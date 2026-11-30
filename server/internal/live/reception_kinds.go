@@ -49,11 +49,9 @@ func (k holdKind) precautionary() bool {
 }
 
 // switched reports a kind that only runs for an entry whose source has its switch «Vorladen für
-// Sender dieser Quelle» on (E-28-02 (b), architecture 6.1): preload and automatic, and since the
-// review of stage 3 (S1, a decision of the coordinator beyond DR-29) the checks of resting channels
-// too, so that no precautionary connection goes to a source the administrator did not provide for
-// it.
-func (k holdKind) switched() bool { return k == holdPreload || k == holdAutomatic || k == holdCheck }
+// Sender dieser Quelle» on (E-28-02 (b), architecture 6.1): preload and automatic, never checks
+// (NF-1, DR-29, LTV-017.04, confirmed by Marco on 29 November 2026).
+func (k holdKind) switched() bool { return k == holdPreload || k == holdAutomatic }
 
 // Strategy is the reception strategy of a channel (live_channels.strategy, live_config
 // .default_strategy; architecture 6.1).

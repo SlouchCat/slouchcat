@@ -350,7 +350,6 @@ func TestPatternViewerTakesTheConnection(t *testing.T) {
 			e.sim.SetAccess("acc", livetest.Access{Mode: c.mode, Max: 1})
 			e.channel(1, "a", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
 			e.channel(2, "b", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
-			e.switchOn(1) // a check follows the switch of its source (S1)
 			low, err := e.svc.acquireKind(t.Context(), 1, c.kind, "low")
 			if err != nil {
 				t.Fatal(err)
@@ -381,6 +380,45 @@ func TestPatternViewerTakesTheConnection(t *testing.T) {
 			e.checkNoLock(t, 1)
 		})
 	}
+}
+
+// TestPatternAGivesWayInOrder (H1; NF-3, AK-L-334 (b), AK-L-335): a source allows two connections,
+// a permanent channel and a check have them. A viewer takes the one of the check, the permanent
+// channel stays; a second viewer takes the one of the permanent channel, last of all. Each viewer
+// makes at most three attempts.
+func TestPatternAGivesWayInOrder(t *testing.T) {
+	e := newEnv(t, speed)
+	e.sim.SetAccess("acc", livetest.Access{Mode: livetest.RejectNext, Max: 2})
+	for i, n := range []string{"a", "b", "c", "d"} {
+		e.channel(int64(i+1), n, 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
+	}
+	held := map[holdKind]*Hold{}
+	for id, kind := range []holdKind{holdPermanent, holdCheck} {
+		h, err := e.svc.acquireKind(t.Context(), int64(id+1), kind, "low")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Wait(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		held[kind] = h
+	}
+	v1 := e.acquire(3, "s1")
+	if held[holdCheck].Err() == nil || held[holdPermanent].Err() != nil {
+		t.Fatalf("after the first viewer: check %v, permanent %v", held[holdCheck].Err(), held[holdPermanent].Err())
+	}
+	v2 := e.acquire(4, "s2")
+	if held[holdPermanent].Err() == nil || v1.Err() != nil {
+		t.Fatalf("after the second viewer: permanent %v, first viewer %v", held[holdPermanent].Err(), v1.Err())
+	}
+	for _, id := range []int64{3, 4} {
+		if n := len(e.attemptsOf(id)); n > 3 {
+			t.Fatalf("channel %d: %d attempts, want at most 3", id, n)
+		}
+	}
+	v1.Release(EndOther)
+	v2.Release(EndOther)
+	e.idle(2 * time.Second)
 }
 
 // TestChannelDisabled is AK-L-313 (without recordings): disabling a channel ends nothing that

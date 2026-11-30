@@ -894,18 +894,11 @@ func TestReceptionResumeRetry(t *testing.T) {
 			t.Fatalf("failure %d: %+v", i+1, d)
 		}
 	}
-	// The criterion of the cause source: 60 s without a connection of a viewer or a durable
-	// channel to the source; a precautionary connection gives way to the restart (M3).
+	// The criterion of the cause source: 60 s without another connection to the source.
 	d := r.deferred[1]
 	d.NextAttempt = time.Time{}
 	src := e.s.sourceLocked(9)
-	pre := &stream{holds: map[*Hold]struct{}{{kind: holdPreload}: {}}}
-	src.open[pre] = now
-	if !r.resumeDueLocked(d, now) && d.fitSince.IsZero() {
-		t.Fatal("a preload holds the criterion off")
-	}
-	d.fitSince = time.Time{}
-	src.open[&stream{holds: map[*Hold]struct{}{{kind: holdViewer}: {}}}] = now
+	src.open[&stream{}] = now
 	if r.resumeDueLocked(d, now) || !d.fitSince.IsZero() {
 		t.Fatal("criterion with another connection open")
 	}
@@ -971,28 +964,60 @@ func TestReceptionResumeBackoff(t *testing.T) {
 	})
 }
 
-// TestReceptionResumeBeforePrecaution (review of stage 3, M3): preloads, «automatisch» and checks
-// do not keep a deferred durable channel away; its restart frees them (steps 1 to 3 of 8.2) once
-// the criterion held 60 s, as the admission of a durable channel would.
-func TestReceptionResumeBeforePrecaution(t *testing.T) {
-	e := rcpNew(t, 7, 4)
+// TestReceptionDeferredNotKeptAway (review of stage 3, M3; AK-L-337, 04 5.3 rule 2): the restart of
+// a deferred channel frees nothing, so nothing precautionary may keep it away. While it waits for a
+// place, «automatisch» pauses and no preload, «automatisch» or check starts; it comes back by itself
+// after 60 s. For the cause source that holds for its source only, and a channel that can never fit
+// blocks nothing.
+func TestReceptionDeferredNotKeptAway(t *testing.T) {
+	e := rcpNew(t, 8, 4)
+	release, _ := e.s.AdmitSession(t.Context())
+	defer release()
 	e.rcpFill(1, 2, 3, 4)
 	h := e.viewer(5, "s5")
 	e.gone(4)
 	h.Release(EndOther)
 	e.gone(5)
-	p := e.preload(6, "p6") // the free place goes to a preload
-	if e.deferral(4) == nil {
-		t.Fatal("no deferral")
+	e.store.strategy(6, StrategyAutomatic, 0)
+	e.s.Reconcile(nil)
+	for _, kind := range []holdKind{holdPreload, holdCheck} {
+		if _, err := e.s.acquireKind(t.Context(), 7, kind, "p"); !errors.Is(err, ErrPrecautionRefused) {
+			t.Fatalf("%s while a channel waits: %v", kind, err)
+		}
 	}
 	e.ticks(62)
 	e.settle()
-	if got := e.running()[4]; !slices.Equal(got, []string{ReasonPermanent}) {
-		t.Fatalf("channel 4 beside a preload: %v, deferrals %+v", got, e.s.Deferrals())
+	got := e.running()
+	if !slices.Equal(got[4], []string{ReasonPermanent}) || got[6] != nil {
+		t.Fatalf("after 60 s: %v, deferrals %+v", got, e.s.Deferrals())
 	}
-	if p.Err() == nil {
-		t.Fatal("the preload kept its place")
+
+	e = rcpNew(t, 4, 4)
+	release2, _ := e.s.AdmitSession(t.Context())
+	defer release2()
+	e.store.strategy(1, StrategyAutomatic, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.settle()
+	e.s.mu.Lock()
+	r := e.s.rcp
+	r.want[2] = holdPermanent
+	r.deferLocked(2, holdPermanent, DeferSourceRejected, 2, 0, e.now())
+	one, two, place := e.s.deferralWaitsLocked(1), e.s.deferralWaitsLocked(2), e.s.deferralWaitsLocked(0)
+	delete(r.deferred, 2)
+	r.deferLocked(2, holdPermanent, DeferCapacity, 0, hub.MaxBytes, e.now())
+	never := e.s.deferralWaitsLocked(1)
+	delete(r.deferred, 2)
+	r.deferLocked(2, holdPermanent, DeferCapacity, 0, 0, e.now())
+	waits := e.s.deferralWaitsLocked(1)
+	e.s.mu.Unlock()
+	if one || !two || place || never || !waits {
+		t.Fatalf("blocked: other source %v, its source %v, place %v, never fits %v, waits %v", one, two, place, never, waits)
 	}
+	e.store.strategy(2, StrategyPermanent, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.gone(1) // «automatisch» pauses
 }
 
 // TestReceptionSwitchedHoldsFollowTheSwitch (review of stage 3, M4; E-28-02 (b)): a preload or

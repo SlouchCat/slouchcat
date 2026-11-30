@@ -16,12 +16,14 @@ import (
 //
 //   - capacity, memory, yielded: when the admission would have succeeded for 60 s without a break
 //     (checked at every tick of the clock, so at every release and at least once a minute);
-//   - source_rejected: when no connection of a viewer or another durable channel to its source
-//     was open for 60 s; yielded for the one connection of a source: both;
+//   - source_rejected (the source refused, or a viewer needed its connection): when no other
+//     connection to its source was open for 60 s;
 //   - the longest deferred first, at most two starts a second;
-//   - a restart frees only what a durable channel may free, preloads, «automatisch» and checks
-//     (steps 0 to 3 of 8.2, the dry run of the criterion at the same level; review of stage 3,
-//     M3), never a viewer or another durable channel, so it never disturbs a viewer;
+//   - a restart counts like a precautionary attempt (5.3 rule 2, AK-L-337): it frees nothing,
+//     does not retry at once and opens no second connection in single-stream operation, so it
+//     never disturbs a viewer. So that nothing precautionary keeps it away, no preload,
+//     «automatisch» or check starts while it waits, and «automatisch» pauses (deferralWaitsLocked;
+//     review of stage 3, M3);
 //   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min,
 //     whatever made it fail (review of stage 3, M2);
 //   - a viewer who tunes to the channel starts it as for any viewer, and the durable hold hangs
@@ -38,7 +40,7 @@ type Deferral struct {
 	Attempts    int       // failed restarts
 	NextAttempt time.Time // the earliest restart; zero: as soon as the criterion holds 60 s
 
-	sourceID  int64     // the source that refused, or whose one connection it gave up; 0: none
+	sourceID  int64     // the source that refused or whose connection it gave up (source_rejected)
 	ring      int64     // the ring it had, for the criterion (0: the least ring)
 	fitSince  time.Time // since when the criterion holds; zero: it does not
 	resuming  bool      // a restart runs
@@ -74,7 +76,8 @@ func (r *reception) resumedLocked(ch int64, d *Deferral) {
 }
 
 // yieldLocked defers the durable channel of st, which gives way to a viewer (8.2 step 5). sourceID
-// is the source whose one connection it gives up (giveWayLocked), 0 when it gives up its place.
+// is the source whose connection it gives up (giveWayLocked, then the cause is the source, 04 5.3),
+// 0 when it gives up its place.
 func (s *Service) yieldLocked(st *stream, sourceID int64) {
 	r := s.rcp
 	if r == nil {
@@ -86,10 +89,52 @@ func (s *Service) yieldLocked(st *stream, sourceID int64) {
 				d.resuming = false // a restart that runs and yields is a new deferral
 				delete(r.deferred, st.channelID)
 			}
-			r.deferLocked(st.channelID, h.kind, DeferYielded, sourceID, st.ring, s.now())
+			cause := DeferYielded
+			if sourceID != 0 {
+				cause = DeferSourceRejected
+			}
+			r.deferLocked(st.channelID, h.kind, cause, sourceID, st.ring, s.now())
 			return
 		}
 	}
+}
+
+// ringLocked is the ring the restart needs.
+func (d *Deferral) ringLocked() int64 {
+	if d.ring > 0 {
+		return d.ring
+	}
+	return hub.Reservation(0, hub.MinLength)
+}
+
+// deferralWaitsLocked reports whether a deferred channel waits for what a precautionary start would
+// take: its source (sourceID, for the cause source), or a place it gets once the viewers leave. A
+// channel that does not fit beside the other durable ones waits for nothing and blocks nothing.
+// sourceID 0: only the place (the pause of «automatisch»).
+func (s *Service) deferralWaitsLocked(sourceID int64) bool {
+	if s.rcp == nil || len(s.rcp.deferred) == 0 {
+		return false
+	}
+	ingests, rings := 0, s.buffers
+	for _, st := range s.streams {
+		if !st.ending && st.durableLocked() {
+			ingests++
+			rings += st.ring
+		}
+	}
+	for _, d := range s.rcp.deferred {
+		if d.Cause == DeferSourceRejected {
+			if sourceID != 0 && d.sourceID == sourceID {
+				return true
+			}
+			continue
+		}
+		if ingests < s.limits.maxIngests && float64(rings-s.buffers+d.ringLocked()) <= ringShare*float64(s.limits.budget) &&
+			rings+d.ringLocked() <= s.limits.budget {
+			return true
+		}
+	}
+	return false
 }
 
 // resumeDueLocked updates the criterion of a deferral and reports whether its restart is due.
@@ -98,20 +143,12 @@ func (r *reception) resumeDueLocked(d *Deferral, now time.Time) bool {
 		return false
 	}
 	s := r.s
-	holds := true
-	if src := s.sources[d.sourceID]; d.sourceID != 0 && src != nil {
-		for o := range src.open {
-			if o.stepLocked() >= stepDurable { // precautionary connections give way to it
-				holds = false
-			}
-		}
-	}
-	if holds && d.Cause != DeferSourceRejected {
-		ring := d.ring
-		if ring <= 0 {
-			ring = hub.Reservation(0, hub.MinLength)
-		}
-		holds = s.fitsLocked(s.limits, ring, levelDurable)
+	var holds bool
+	if d.Cause == DeferSourceRejected {
+		src := s.sources[d.sourceID]
+		holds = src == nil || len(src.open) == 0
+	} else {
+		holds = s.fitsLocked(s.limits, d.ringLocked(), levelPrecaution)
 	}
 	switch {
 	case !holds:

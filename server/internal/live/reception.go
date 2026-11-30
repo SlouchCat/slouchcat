@@ -308,8 +308,9 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 			delete(r.held, ch)
 			h.gone = true
 			s.dropHoldLocked(h, EndOther)
-		case kind == holdAutomatic && r.restingLocked(h.st):
-			// Precautionary reception of the source rests: the automatic hold ends at once.
+		case kind == holdAutomatic && (r.restingLocked(h.st) || s.deferralWaitsLocked(h.st.cur.SourceID)):
+			// Precautionary reception of the source rests, or a deferred channel waits: the
+			// automatic hold ends at once and comes back by its own rule.
 			delete(r.held, ch)
 			h.gone = true
 			s.dropHoldLocked(h, EndOther)
@@ -350,7 +351,7 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 			if !r.resumeDueLocked(d, now) {
 				continue
 			}
-			req.resume = true
+			req.level, req.resume = levelPrecaution, true
 			resume = append(resume, req)
 			continue
 		}
@@ -427,7 +428,8 @@ func (r *reception) endedLocked(ch int64, kind holdKind, h *Hold, now time.Time)
 	default:
 		delete(r.deferred, ch)
 		o := r.outage[ch]
-		if o == nil {
+		if o == nil || (o.code == CodeNotPermitted) != (code == CodeNotPermitted) {
+			// A missing confirmation is no outage: what comes after it counts from now.
 			o = &outageMark{since: now}
 			r.outage[ch] = o
 		}

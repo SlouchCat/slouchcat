@@ -30,10 +30,11 @@ import (
 //	  that wants to start is deferred (capacity), a precautionary one ends without a word
 //
 // Who may free what is the level of the request: a viewer frees steps 0 to 5, a durable channel
-// that starts or restarts after a deferral steps 0 to 3 (never another durable channel; review of
-// stage 3, M3: otherwise preloads, «automatisch» and checks would keep a deferred channel away for
-// good), a precautionary request only step 0 (it gives way, 5.3). A stream with a viewer is never
-// freed, and neither is a durable channel for anything but a viewer.
+// that starts steps 0 to 3 (never another durable channel), a precautionary request and the
+// restart of a deferred channel only step 0 (they give way, 5.3). While a deferred channel waits,
+// nothing precautionary starts (deferralWaitsLocked), so it is not kept away for good (review of
+// stage 3, M3). A stream with a viewer is never freed, and neither is a durable channel for
+// anything but a viewer.
 
 // TranscodeBufferBytes is the reservation of one transcode without timeshift: feeder and output
 // pieces, 16.8 MB (04 8.1, 14.3).
@@ -183,13 +184,20 @@ func (s *Service) freeableLocked(except *stream, level int) []*stream {
 	return sts
 }
 
+// Causes of the end of a stream that gave way: for room on the server, for a connection of its
+// source.
+const (
+	causePlace   = "place"
+	causeGaveWay = "yielded"
+)
+
 // freeLocked ends a stream for room. A durable channel is deferred (yielded) first, so that its
 // hold stays and it comes back by itself.
 func (s *Service) freeLocked(st *stream) {
 	if st.stepLocked() == stepDurable {
 		s.yieldLocked(st, 0)
 	}
-	s.endLocked(st, &StreamError{Code: CodeCapacity}, "place")
+	s.endLocked(st, &StreamError{Code: CodeCapacity}, causePlace)
 }
 
 // makeRoomLocked frees what a request of level may free, in the order of 8.2, until a place under
@@ -283,7 +291,7 @@ func (s *Service) admitStreamLocked(l limits, ring int64, level int) error {
 
 // fitsLocked reports whether a new receiver with a ring of ring bytes would be admitted now for a
 // request of level, freeing what that level may free (a dry run of admitStreamLocked; the criterion
-// of the restart of a deferred channel, 5.3, at levelDurable).
+// of the restart of a deferred channel, 5.3, at levelPrecaution: it frees nothing that is held).
 func (s *Service) fitsLocked(l limits, ring int64, level int) bool {
 	fits := func(credit int64) bool {
 		_, rings := s.usageLocked()

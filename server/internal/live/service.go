@@ -402,7 +402,8 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			s.mu.Unlock()
 			continue
 		}
-		if kind.switched() && !s.precautionEntryLocked(entries) {
+		if (kind.switched() && !s.precautionEntryLocked(entries)) ||
+			(kind.precautionary() && s.deferralWaitsLocked(s.entrySourceLocked(kind, entries))) {
 			s.mu.Unlock()
 			return nil, ErrPrecautionRefused
 		}
@@ -420,6 +421,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			}
 			return nil, err
 		}
+		st.restart = kind.durable() && level == levelPrecaution
 		h := s.addHoldLocked(st, kind, owner)
 		if kind == holdViewer {
 			s.attachViewerLocked(st)
@@ -427,6 +429,19 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		s.mu.Unlock()
 		return h, nil
 	}
+}
+
+// entrySourceLocked is the source a new precautionary stream of kind would connect to, 0 without
+// one.
+func (s *Service) entrySourceLocked(kind holdKind, entries []Entry) int64 {
+	now := s.now()
+	for _, e := range entries {
+		if e.Skip == "" && (e.PreloadEnabled || !kind.switched()) && !now.Before(e.AccessRetryAt) &&
+			!now.Before(s.sourceLocked(e.SourceID).accessUntil) {
+			return e.SourceID
+		}
+	}
+	return 0
 }
 
 // precautionEntryLocked reports whether a precautionary stream of the switched kinds may start on

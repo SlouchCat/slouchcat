@@ -221,9 +221,8 @@ func (st *stream) oneAttemptLocked() bool {
 	return true
 }
 
-// switchedOnlyLocked reports a stream held only by preloads, automatic holds and checks: it connects
-// only to entries whose source has the switch «Vorladen für Sender dieser Quelle» on (architecture
-// 6.1).
+// switchedOnlyLocked reports a stream held only by preloads and automatic holds: it connects only
+// to entries whose source has the switch «Vorladen für Sender dieser Quelle» on (architecture 6.1).
 func (st *stream) switchedOnlyLocked() bool {
 	if len(st.holds) == 0 {
 		return false
@@ -236,16 +235,16 @@ func (st *stream) switchedOnlyLocked() bool {
 	return true
 }
 
-// entryAllowedLocked reports whether the stream may connect to e: a stream held only by preloads,
-// automatic holds and checks takes the first entry of a source with the switch on; every other stream
+// entryAllowedLocked reports whether the stream may connect to e: a stream held only by preloads
+// and automatic holds takes the first entry of a source with the switch on; every other stream
 // takes any entry (the ranking and the quarantine decide, 5.3).
 func (st *stream) entryAllowedLocked(e Entry) bool {
 	return e.PreloadEnabled || !st.switchedOnlyLocked()
 }
 
-// switchedAllowedLocked reports whether holds of the switched kinds (preload, «automatisch», check)
-// may be on the stream: its current entry comes from a source with the switch «Vorladen für Sender
-// dieser Quelle» on, or another hold (a viewer, a durable channel) keeps the stream anyway
+// switchedAllowedLocked reports whether holds of the switched kinds (preload, «automatisch») may
+// be on the stream: its current entry comes from a source with the switch «Vorladen für Sender
+// dieser Quelle» on, or another hold (a viewer, a durable channel, a check) keeps the stream anyway
 // (E-28-02 (b); review of stage 3, M4). They never keep a connection to a source with the switch
 // off by themselves. A stream that has not picked its first entry yet takes them: held only by them
 // it picks an entry of a source with the switch on (entryAllowedLocked).

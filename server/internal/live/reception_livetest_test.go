@@ -60,8 +60,8 @@ func TestReceptionYieldsOnOneConnection(t *testing.T) {
 	}
 	eventually(t, 10*time.Second, "the permanent channel runs", func() bool { return e.rcpReasons(1) != nil })
 	h := e.acquire(2, "s2")
-	if d := e.rcpDeferral(1); d == nil || d.Cause != DeferYielded {
-		t.Fatalf("deferral %+v, want yielded", d)
+	if d := e.rcpDeferral(1); d == nil || d.Cause != DeferSourceRejected {
+		t.Fatalf("deferral %+v, want the source as cause (04 5.3)", d)
 	}
 	attempts, rejected := len(e.attemptsOf(1)), e.sim.AccessStats("acc").Rejected
 	// What must not happen within the time of three restart criteria has no condition to wait for.

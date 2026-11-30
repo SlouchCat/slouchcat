@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -19,67 +20,124 @@ func (f chkStore) favorites(context.Context, time.Time) ([]int64, error) {
 }
 func (chkStore) channels(context.Context) ([]int64, error) { return nil, nil }
 
-// TestCheckBounds (review of stage 3, S1): the checks of resting channels follow the switch
-// «Vorladen für Sender dieser Quelle», keep at least 10 minutes between two checks at the same
-// source and stay under the cap of checks per cycle of idle_check_hours; a time and a switch,
-// never a number of connections per source.
-func TestCheckBounds(t *testing.T) {
-	e := rcpNew(t, 6, 8)
-	e.res.chans[2].entries[0].SourceID = 1           // channels 1 and 2 share source 1
-	e.res.chans[3].entries[0].PreloadEnabled = false // source 3 has the switch off
+// chkEnv is a reception environment with n channels, channel i on source i, whose checks are
+// counted; favs are the favourites.
+func chkEnv(t *testing.T, n int, favs ...int64) (e *rcpEnv, run func(ticks int), got func() map[int64]int) {
+	t.Helper()
+	e = rcpNew(t, n, 8)
 	e.res.setConfig(func(c *model.LiveConfig) { c.IdleCheckHours = 6 })
 	var mu sync.Mutex
-	checked := map[int64][]time.Time{}
-	e.s.k.mon.store = chkStore{favs: []int64{1, 2, 3, 4, 5, 6}}
-	e.s.k.mon.checkCap = 2
+	checked := map[int64]int{}
+	e.s.k.mon.store = chkStore{favs: favs}
 	e.s.k.mon.observe = func(ch int64, kind, _ string) {
 		if kind == EventCheckOK || kind == EventCheckFailed {
 			mu.Lock()
-			checked[ch] = append(checked[ch], e.now())
+			checked[ch]++
 			mu.Unlock()
 		}
 	}
 	c := e.s.mon.(*monitor).chk
-	idle := func() {
-		rcpEventually(t, "the check is done", func() bool {
-			e.s.mu.Lock()
-			defer e.s.mu.Unlock()
-			return !c.busy
-		})
-	}
-	run := func(n int) {
-		for range n {
+	c.byID = true
+	run = func(ticks int) {
+		for range ticks {
 			e.tick(6 * time.Second)
-			idle()
+			rcpEventually(t, "the check is done", func() bool {
+				e.s.mu.Lock()
+				defer e.s.mu.Unlock()
+				return !c.busy
+			})
 		}
 	}
-	got := func() map[int64]int {
+	return e, run, func() map[int64]int {
 		mu.Lock()
 		defer mu.Unlock()
-		out := map[int64]int{}
-		for ch, ts := range checked {
-			out[ch] = len(ts)
+		return maps.Clone(checked)
+	}
+}
+
+// TestCheckCapRotates (review of stage 3, S1): at most checkCap checks per cycle of
+// idle_check_hours, the one checked longest ago first, so every favourite gets its turn; with the
+// other channels turned on each of the two has half of the cap, so neither takes all turns. The
+// order of channels never checked differs between two starts of the server.
+func TestCheckCapRotates(t *testing.T) {
+	e, run, got := chkEnv(t, 5, 1, 2, 3, 4, 5)
+	e.s.k.mon.checkCap = 2
+	for _, want := range []map[int64]int{{1: 1, 2: 1}, {1: 1, 2: 1, 3: 1, 4: 1}, {1: 2, 2: 1, 3: 1, 4: 1, 5: 1}} {
+		run(20)
+		if g := got(); !maps.Equal(g, want) {
+			t.Fatalf("checks %v, want %v", g, want)
+		}
+		e.clock.Add(int64(6 * time.Hour))
+	}
+
+	c := e.s.mon.(*monitor).chk
+	c.cfg.CheckOthers = true
+	e.s.k.mon.checkCap = 20
+	if f, o, w := c.capOf(checkFavorite), c.capOf(checkOther), c.cycleN[checkSchedule]; f != 10 || o != 10 || w != 0 {
+		t.Fatalf("caps %d and %d", f, o)
+	}
+	order := func() (out []bool) {
+		x := newChecker(e.s.mon.(*monitor))
+		for id := int64(1); id < 64; id++ {
+			out = append(out, x.before(id, id+1))
 		}
 		return out
 	}
-	run(20)
-	if g := got(); len(g) != 2 || g[1] != 1 || g[4] != 1 {
-		t.Fatalf("first cycle: checks %v, want channels 1 and 4 (2 waits for its source, 3 has the switch off, cap 2)", g)
+	if slices.Equal(order(), order()) {
+		t.Fatal("the same order after each start of the server")
 	}
-	e.tick(6 * time.Hour)
-	idle()
-	run(20)
-	g := got()
-	if g[3] != 0 {
-		t.Fatalf("a channel of a source with the switch off was checked: %v", g)
+}
+
+// TestCheckSourceGap (review of stage 3, S1): at least 10 minutes between two checks of favourites
+// at one source; the channel that waits keeps its turn. A check before a window does not wait:
+// five channels of one source are all checked in the 30 minutes before it.
+func TestCheckSourceGap(t *testing.T) {
+	e, run, got := chkEnv(t, 2, 1, 2)
+	e.res.chans[2].entries[0].SourceID = 1
+	run(95) // 9.5 minutes
+	if g := got(); !maps.Equal(g, map[int64]int{1: 1}) {
+		t.Fatalf("checks within the gap: %v", g)
 	}
-	if g[2] != 1 || g[5] != 1 || len(g) != 4 {
-		t.Fatalf("second cycle: checks %v, want 2 and 5 more", g)
+	run(10)
+	if g := got(); !maps.Equal(g, map[int64]int{1: 1, 2: 1}) {
+		t.Fatalf("checks after the gap: %v", g)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if d := checked[2][0].Sub(checked[1][0]); d < e.s.k.mon.checkSourceGap {
-		t.Fatalf("two checks at source 1 within %v", d)
+
+	e, run, got = chkEnv(t, 5)
+	e.store.set(func(p *receptionPlan) { // rcpStart is Monday 12:00
+		p.Schedules[5] = Schedule{ID: 5, Zone: time.UTC, Windows: []ScheduleWindow{{Weekdays: 127, Start: 12*60 + 25, End: 13 * 60}}}
+	})
+	for id := int64(1); id <= 5; id++ {
+		e.res.chans[id].entries[0].SourceID = 1
+		e.store.strategy(id, StrategyScheduled, 5)
+	}
+	e.s.Reconcile(nil)
+	run(100)
+	if g := got(); len(g) != 5 {
+		t.Fatalf("checked before the window: %v, want all five channels of the source", g)
+	}
+}
+
+// TestCheckGivesWay (review of stage 3, H1, S1): a check that gives way to a viewer is no result,
+// and the channel keeps its turn.
+func TestCheckGivesWay(t *testing.T) {
+	e, run, got := chkEnv(t, 2, 1)
+	e.res.setConfig(func(c *model.LiveConfig) { c.MaxIngests = 1 })
+	e.setMode(1, "wait")
+	e.tick(6 * time.Second)
+	rcpEventually(t, "the check connects", func() bool { return e.running()[1] != nil })
+	h := e.viewer(2, "s2")
+	e.gone(1)
+	run(5)
+	if g := got(); len(g) != 0 {
+		t.Fatalf("a check that gave way is a result: %v", g)
+	}
+	h.Release(EndOther)
+	e.gone(2)
+	e.setMode(1, "")
+	run(105)
+	if g := got(); !maps.Equal(g, map[int64]int{1: 1}) {
+		t.Fatalf("after the viewer left: %v, want one check of channel 1", g)
 	}
 }
 

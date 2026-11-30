@@ -68,6 +68,7 @@ type stream struct {
 	frozenBy    string                // what ended the attempt as a stall: clock, no_audio, no_video
 	downSince   time.Time             // when the stream lost its connection; zero while it runs
 	paramsSince time.Time             // a new section: the parameters count from then on
+	restart     bool                  // started as the restart of a deferred channel (restartingLocked)
 }
 
 func (st *stream) isReady() bool {
@@ -259,8 +260,8 @@ func (st *stream) loop() *StreamError {
 
 		if ie != nil && ie.Rejection() {
 			s.mu.Lock()
-			if st.precautionOnlyLocked() {
-				// A precautionary attempt that is refused drops silently, without a retry and
+			if st.precautionOnlyLocked() || st.restartingLocked() {
+				// A precautionary attempt (the restart of a deferred channel counts as one) that is refused drops silently, without a retry and
 				// never with «Zugang prüfen»; with another connection open it is pattern A (5.3).
 				if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
 					s.markPatternLocked(src, st, patternRejection, now)
@@ -269,25 +270,19 @@ func (st *stream) loop() *StreamError {
 				return &StreamError{Code: CodeRejected}
 			}
 			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
-				// Pattern A: the source refuses a further connection. A viewer gets the one
-				// connection: what ranks below him on the source gives way (a preload,
-				// «automatisch», a check, a durable channel without consumer, 8.2) and he
-				// connects again at once; a durable channel likewise takes it from precautionary
-				// streams. Otherwise try again after 1 s and 2 s, then give up without a lock.
+				// Pattern A: the source refuses a further connection. Before each further
+				// attempt what ranks below st on the source gives way (giveWayLocked); the
+				// attempts come after 1 s and 2 s, at most three in all (AK-L-335), then it
+				// gives up without a lock.
 				s.markPatternLocked(src, st, patternRejection, now)
-				if st.stepLocked() >= stepDurable {
-					if waits, ended := s.giveWayLocked(st, src.id); ended {
-						s.mu.Unlock()
-						for _, w := range waits {
-							st.waitEnd(w)
-						}
-						continue
-					}
-				}
 				if rejectTries < len(s.k.rejectRetries) {
 					d := s.k.rejectRetries[rejectTries]
 					rejectTries++
+					waits := s.giveWayLocked(st, src, false)
 					s.mu.Unlock()
+					for _, w := range waits {
+						st.waitEnd(w)
+					}
 					if !st.sleep(d) {
 						return nil
 					}
@@ -411,8 +406,8 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	s.mu.Lock()
 	src := s.sourceLocked(e.SourceID)
 	var waits []<-chan struct{}
-	if src.single(s.now()) && st.stepLocked() >= stepDurable {
-		waits, _ = s.giveWayLocked(st, e.SourceID)
+	if src.single(s.now()) {
+		waits = s.giveWayLocked(st, src, true)
 	}
 	for _, o := range s.streams {
 		if o == st || o.cur.SourceID != e.SourceID {
@@ -441,30 +436,51 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	return src, c, nil
 }
 
-// giveWayLocked ends the streams on the source that rank below st in the order of 8.2, so that a
-// viewer or a durable channel gets the one connection of a source that allows only one (patterns A
-// and B, 5.3; review of stage 3, H1): below a viewer a stream without hold, a preload,
-// «automatisch», a check and a durable channel without consumer, below a durable channel the
-// precautionary ones. A durable channel is deferred first (yielded, E-28-30 (a)) and comes back by
-// itself. It returns the ends to wait for and whether it ended a stream now.
-func (s *Service) giveWayLocked(st *stream, sourceID int64) (waits []<-chan struct{}, ended bool) {
-	below := st.stepLocked()
+// restartingLocked reports the restart of a deferred channel before it ran, without a consumer: it
+// counts as a precautionary attempt, so it frees nothing and does not retry at once (04 5.3 rule 2,
+// AK-L-337).
+func (st *stream) restartingLocked() bool {
+	return st.restart && !st.isReady() && st.consumersLocked() == 0
+}
+
+// giveWayLocked ends streams on the source that rank below st, so that a viewer or a durable
+// channel that starts gets a connection of a source that gives no further one (patterns A and B,
+// 5.3; review of stage 3, H1). First everything precautionary and without a hold gives way; only
+// when there is nothing of it, and only for a viewer, a durable channel without consumer that is
+// connected, the last started first (8.2, NF-3, AK-L-334, AK-L-335). It is deferred (cause source)
+// and comes back by itself. A precautionary attempt, the restart of a deferred channel included,
+// ends nothing. all (single-stream operation: there is one connection) goes on to the durable
+// channels when a connection is still open. It returns the ends to wait for.
+func (s *Service) giveWayLocked(st *stream, src *source, all bool) (waits []<-chan struct{}) {
+	if st.stepLocked() < stepDurable || st.restartingLocked() {
+		return nil
+	}
+	var durable []*stream
+	open := false // a connection that does not end now
 	for _, o := range s.streams {
-		if o == st || o.cur.SourceID != sourceID {
+		if o == st || o.cur.SourceID != src.id || o.ending {
 			continue
 		}
-		if !o.ending && o.stepLocked() < below {
-			if o.stepLocked() == stepDurable {
-				s.yieldLocked(o, sourceID)
-			}
-			s.endLocked(o, &StreamError{Code: CodeRejected}, "yielded")
-			ended = true
-		}
-		if o.ending {
+		_, connected := src.open[o]
+		switch step := o.stepLocked(); {
+		case step < stepDurable:
+			s.endLocked(o, &StreamError{Code: CodeRejected}, causeGaveWay)
 			waits = append(waits, o.done)
+			continue
+		case step == stepDurable && connected:
+			durable = append(durable, o)
 		}
+		open = open || connected
 	}
-	return waits, ended
+	if st.consumersLocked() == 0 || len(durable) == 0 || (len(waits) > 0 && (!all || !open)) {
+		return waits
+	}
+	last := slices.MaxFunc(durable, func(a, b *stream) int {
+		return a.newestLocked(true).Compare(b.newestLocked(true))
+	})
+	s.yieldLocked(last, src.id)
+	s.endLocked(last, &StreamError{Code: CodeRejected}, causeGaveWay)
+	return append(waits, last.done)
 }
 
 // receive makes one connection attempt and receives until it ends. kicked: a command ended it

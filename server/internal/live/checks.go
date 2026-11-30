@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"hash/maphash"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -25,11 +26,15 @@ import (
 //   - every other visible channel only when the administrator turned idle_check_others on, then at
 //     most once a day per channel in the night window (02:00 to 05:00, interpretation Z-7).
 //
-// At most one check at a time with at least 5 s between two; at most 20 checks of favourites and
-// other channels per cycle of idle_check_hours; at least 10 minutes between two checks at the same
-// source. Checks follow the switch «Vorladen für Sender dieser Quelle» like preloads: only entries
-// of a source with the switch on are checked (review of stage 3, S1; a time and a switch, never a
-// number of connections per source, rule 11). Never for a channel that runs or that the reception
+// At most one check at a time with at least 5 s between two. The brakes of the review of stage 3
+// (S1; a time, never a number of connections per source, rule 11): at most 20 checks of favourites
+// and other channels per cycle of idle_check_hours, half of them for each while the others are
+// turned on, so neither takes all turns; at least 10 minutes before such a check at a source that
+// was checked. A check before a window is bound by neither: more than three channels of one source
+// would not fit into its 30 minutes. The one checked longest ago is next, a channel that could not
+// be checked keeps its turn, and channels never checked start in another order after each start of
+// the server: none is left out for good. The switch «Vorladen für Sender dieser Quelle» does not
+// apply to checks (NF-1, DR-29, LTV-017.04). Never for a channel that runs or that the reception
 // wants, never at a source a stream receives from right now (the provider's limit is unknown, a
 // check could take a viewer's connection), never at a source whose precautionary reception rests
 // (pattern A or B) or which is in «Zugang prüfen». An import checks nothing.
@@ -68,12 +73,36 @@ type checker struct {
 	sourceAt  map[int64]time.Time // the last check at a source
 	notBefore map[int64]time.Time // a channel waits for the gap of its source
 	cycleAt   time.Time           // the start of the cycle of idle_check_hours
-	cycleN    int                 // the checks of favourites and other channels in the cycle
+	cycleN    map[string]int      // the checks in the cycle, by why (favorite, other)
+	seed      maphash.Seed        // the order of the channels never checked, new at each start
+	byID      bool                // that order is the id (tests)
+}
+
+// before orders channels checked at the same time (or never).
+func (c *checker) before(a, b int64) bool {
+	if c.byID {
+		return a < b
+	}
+	return maphash.Comparable(c.seed, a) < maphash.Comparable(c.seed, b)
+}
+
+// capOf is the number of checks of why per cycle: the whole cap for the favourites, half for each
+// while the other channels are checked too; a check before a window has none.
+func (c *checker) capOf(why string) int {
+	n := c.m.s.k.mon.checkCap
+	switch {
+	case why == checkOther:
+		return n / 2
+	case c.cfg.CheckOthers:
+		return n - n/2
+	}
+	return n
 }
 
 func newChecker(m *monitor) *checker {
 	c := &checker{m: m, last: map[int64]time.Time{}, sourceAt: map[int64]time.Time{},
-		notBefore: map[int64]time.Time{}, nextStart: map[int64]time.Time{}}
+		notBefore: map[int64]time.Time{}, nextStart: map[int64]time.Time{}, cycleN: map[string]int{},
+		seed: maphash.MakeSeed()}
 	c.dirty.Store(true)
 	return c
 }
@@ -123,7 +152,7 @@ func (c *checker) tick(now time.Time) {
 			c.endedAt = s.now()
 		}
 		if waits && c.last[next.id].Equal(now) {
-			// The source was checked a moment ago: the channel keeps its turn for later.
+			// It was not checked: the channel keeps its turn for later (notBefore).
 			if had {
 				c.last[next.id] = prev
 			} else {
@@ -215,13 +244,13 @@ func (c *checker) nextLocked(now time.Time, starts map[int64]time.Time) (candida
 		every = time.Duration(float64(every) / s.k.scale)
 	}
 	if c.cycleAt.IsZero() || now.Sub(c.cycleAt) >= every {
-		c.cycleAt, c.cycleN = now, 0
+		c.cycleAt = now
+		clear(c.cycleN)
 	}
-	capped := c.cycleN >= k.checkCap
 	var cands []candidate
 	add := func(id int64, why string, prio int, due func(last time.Time, ok bool) bool) {
 		last, ok := c.last[id]
-		if (prio > 0 && capped) || now.Before(c.notBefore[id]) {
+		if (prio > 0 && c.cycleN[why] >= c.capOf(why)) || now.Before(c.notBefore[id]) {
 			return
 		}
 		if due(last, ok) && c.restingLocked(id) {
@@ -265,7 +294,7 @@ func (c *checker) nextLocked(now time.Time, starts map[int64]time.Time) (candida
 		if !a.last.Equal(b.last) {
 			return a.last.Before(b.last)
 		}
-		return a.id < b.id
+		return c.before(a.id, b.id)
 	})
 	return cands[0], true
 }
@@ -288,39 +317,47 @@ func (c *checker) restingLocked(id int64) bool {
 	return true
 }
 
+// waitLocked lets a channel that was not checked wait until until; it keeps its turn. Marks that
+// passed go.
+func (c *checker) waitLocked(id int64, until, now time.Time) {
+	for other, t := range c.notBefore {
+		if !now.Before(t) {
+			delete(c.notBefore, other)
+		}
+	}
+	c.notBefore[id] = until
+}
+
 // run checks one channel; it reports whether it connected (the pause counts from its end) and
-// whether the channel waits for the gap of its source (it keeps its turn).
+// whether the channel waits (it was not checked and keeps its turn).
 func (c *checker) run(cd candidate) (connected, waits bool) {
 	s := c.m.s
 	ctx := c.m.ctx
-	entries, err := s.res.Entries(ctx, cd.id)
-	if err != nil {
-		return false, false
+	k := s.k.mon
+	// A check that could not run comes again after the gap, one before a window after checkPlan.
+	later := k.checkSourceGap
+	if cd.why == checkSchedule {
+		later = k.checkPlan
 	}
+	entries, err := s.res.Entries(ctx, cd.id)
 	s.mu.Lock()
 	now := s.now()
-	e, ok := c.allowedLocked(cd.id, entries, now)
+	var e Entry
+	ok := err == nil
 	if ok {
-		if at, seen := c.sourceAt[e.SourceID]; seen && now.Sub(at) < s.k.mon.checkSourceGap {
-			c.notBefore[cd.id] = at.Add(s.k.mon.checkSourceGap)
-			s.mu.Unlock()
-			return false, true
-		}
-		c.sourceAt[e.SourceID] = now
-		delete(c.notBefore, cd.id)
-		if cd.why != checkSchedule {
-			c.cycleN++
-		}
-		for id, t := range c.notBefore {
-			if !now.Before(t) {
-				delete(c.notBefore, id)
-			}
-		}
+		e, ok = c.allowedLocked(cd.id, entries, now)
+	}
+	if !ok {
+		c.waitLocked(cd.id, now.Add(later), now)
+		s.mu.Unlock()
+		return false, true
+	}
+	if at, seen := c.sourceAt[e.SourceID]; cd.why != checkSchedule && seen && now.Sub(at) < k.checkSourceGap {
+		c.waitLocked(cd.id, at.Add(k.checkSourceGap), now)
+		s.mu.Unlock()
+		return false, true
 	}
 	s.mu.Unlock()
-	if !ok {
-		return false, false
-	}
 	start := s.now()
 	h, err := s.acquireKind(ctx, cd.id, holdCheck, checkOwner)
 	if err != nil {
@@ -331,9 +368,16 @@ func (c *checker) run(cd candidate) (connected, waits bool) {
 				s.log.Warn("live check", "channel_id", cd.id, "err", err)
 			}
 		}
-		return false, false
+		s.mu.Lock()
+		c.waitLocked(cd.id, now.Add(later), now)
+		s.mu.Unlock()
+		return false, true
 	}
 	defer h.Release(EndOther)
+	s.mu.Lock()
+	c.sourceAt[e.SourceID] = now
+	c.cycleN[cd.why]++
+	s.mu.Unlock()
 	t := time.NewTimer(s.k.firstByte + s.k.runningDeadline(e.GOP) + s.k.endWait)
 	defer t.Stop()
 	kind, code := EventCheckOK, cd.why
@@ -350,22 +394,28 @@ func (c *checker) run(cd candidate) (connected, waits bool) {
 		code = CodeUnreachable
 	}
 	s.mu.Lock()
+	if end := h.st.endCause; kind == EventCheckFailed && (end == causeGaveWay || end == causePlace) {
+		// It gave way to a viewer or a durable channel: no word about the channel, and it keeps
+		// its turn.
+		c.waitLocked(cd.id, s.now().Add(later), s.now())
+		s.mu.Unlock()
+		return true, true
+	}
 	s.monEvent(h.st, kind, code, map[string]any{"reason": cd.why, "ms": s.now().Sub(start).Milliseconds()})
 	s.mu.Unlock()
 	return true, false
 }
 
-// allowedLocked returns the entry a check would connect to (the first usable one of a source with
-// the switch on, like a new stream of a switched kind) and whether the check may run: the channel
-// still rests, its source is not received from right now, its precautionary reception does not
-// rest, it is not in «Zugang prüfen».
+// allowedLocked returns the entry a check would connect to (the first usable one, like a new
+// stream) and whether the check may run: the channel still rests, its source is not received from
+// right now, its precautionary reception does not rest, it is not in «Zugang prüfen».
 func (c *checker) allowedLocked(id int64, entries []Entry, now time.Time) (Entry, bool) {
 	s := c.m.s
 	if !c.restingLocked(id) {
 		return Entry{}, false
 	}
 	for _, e := range entries {
-		if e.Skip != "" || !e.PreloadEnabled || now.Before(e.AccessRetryAt) {
+		if e.Skip != "" || now.Before(e.AccessRetryAt) {
 			continue
 		}
 		src := s.sourceLocked(e.SourceID)

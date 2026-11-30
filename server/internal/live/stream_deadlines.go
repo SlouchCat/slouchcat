@@ -82,8 +82,9 @@ type monKnobs struct {
 	checkZone                        *time.Location
 	// Bounds of the checks (review of stage 3, S1): the favourites of the profiles that watched
 	// live TV within checkActive (14 days) only, at most checkCap checks of favourites and other
-	// channels per cycle of idle_check_hours, and at least checkSourceGap (10 min) between two
-	// checks at the same source. A time, never a number of connections per source (rule 11).
+	// channels per cycle of idle_check_hours, and at least checkSourceGap (10 min) before one of
+	// them at a source that was checked; a check before a window does not wait for it. A time, never
+	// a number of connections per source (rule 11).
 	checkActive, checkSourceGap time.Duration
 	checkCap                    int
 
