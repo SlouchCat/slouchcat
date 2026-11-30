@@ -62,7 +62,7 @@ func liveConflict(rec *bytes.Buffer) string {
 }
 
 // The 13 operations of stage 1b through the catalogue: groups from the list and own groups,
-// a bulk change with the partial success of assign_numbers, duplicates, merge and split with their
+// a bulk change with the refusal of assign_numbers (all or nothing, 409), duplicates, merge and split with their
 // conflicts, the PNG upload and the held list; without the services every operation answers 501.
 // A profile that is no administrator gets 403 at all 13 and changes nothing.
 func TestLiveManageThroughTheCatalogue(t *testing.T) {
@@ -133,9 +133,10 @@ func TestLiveManageThroughTheCatalogue(t *testing.T) {
 		t.Errorf("bulk language: %s", b.String())
 	}
 	if b := call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[2],"action":"assign_numbers","sort":"name","numbers":{"start":1,"overwrite":true}}`,
-		http.StatusOK); !strings.Contains(b.String(), `{"channelId":2,"code":"number_taken","otherChannelId":1}`) {
-		t.Errorf("assign a taken number: %s", b.String())
+		http.StatusConflict); b.String() != `{"changed":0,"errors":[{"channelId":2,"code":"number_taken","otherChannelId":1}]}`+"\n" {
+		t.Errorf("assign a taken number (all or nothing): %q", b.String())
 	}
+	call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[2],"action":"assign_numbers","numbers":{"start":1,"step":0}}`, http.StatusUnprocessableEntity)
 	call(http.MethodPost, "/admin/live/channels/bulk", `{"action":"enable"}`, http.StatusUnprocessableEntity)
 	call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[1],"filter":{},"action":"enable"}`, http.StatusUnprocessableEntity)
 

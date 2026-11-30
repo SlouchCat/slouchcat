@@ -33,9 +33,9 @@ var bulkLock = map[string]string{
 }
 
 // BulkUpdateChannels applies one action to the channels of req (bulkUpdateLiveChannels). A
-// filter takes the channels as of the request. assign_numbers numbers the channels in the order
-// req.Sort; a number a channel outside the numbering holds is an entry number_taken of the
-// result with that channel, the other changes apply.
+// filter takes the channels as of the request, at most maxBulkIDs. assign_numbers numbers the
+// channels in the order req.Sort, all or nothing: with an entry in Errors (number_taken with the
+// holder, out_of_range) no channel changed and Changed is 0.
 func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequest) (model.LiveBulkResult, error) {
 	value, err := s.checkBulk(ctx, &req)
 	if err != nil {
@@ -111,13 +111,16 @@ func (s *Service) checkBulk(ctx context.Context, req *model.LiveBulkRequest) (st
 			verr = verr.Add("value", "invalid_value")
 		}
 	case model.LiveBulkAssignNumbers:
-		if req.NumberStep == 0 {
-			req.NumberStep = 1
-		}
-		if req.NumberStart < 1 || req.NumberStart > maxChannelNumber {
+		switch {
+		case req.NumberStart == 0:
+			verr = verr.Add("numbers.start", "invalid")
+		case req.NumberStart < 1 || req.NumberStart > maxChannelNumber:
 			verr = verr.Add("numbers.start", "out_of_range")
 		}
-		if req.NumberStep < 1 || req.NumberStep > 100 {
+		switch {
+		case req.NumberStep == 0:
+			verr = verr.Add("numbers.step", "invalid")
+		case req.NumberStep < 1 || req.NumberStep > 100:
 			verr = verr.Add("numbers.step", "out_of_range")
 		}
 		if !slices.Contains([]string{"", "number", "name", "status"}, req.Sort) {
@@ -146,6 +149,11 @@ func (s *Service) bulkSelection(ctx context.Context, req model.LiveBulkRequest) 
 			if matchChannel(v, *req.Filter, needle) {
 				sel = append(sel, v)
 			}
+		}
+		// A filter names at most as many channels as ids may (security review of stage 1b, S1).
+		if len(sel) > maxBulkIDs {
+			var verr *model.ValidationError
+			return nil, verr.Add("filter", "too_many")
 		}
 	} else {
 		byID := make(map[int64]*channelView, len(views))
@@ -207,10 +215,11 @@ func bulkApply(ctx context.Context, q *liveq.Queries, ids []int64, req model.Liv
 
 // assignNumbers gives the channels ids (in their order) the numbers start, start+step, … (the
 // number is the order by hand, E-28-17 (A)); without overwrite only the channels without a number
-// take part. A number another channel keeps is no silent overwrite: the channel stays as it was
-// with an entry number_taken naming the holder. A channel of the numbering that fails keeps its
-// number, so a later one whose new number it is fails too (repeated until stable). The numbers
-// are written in two phases (clear, then set), so a swap never meets the unique index.
+// take part. All or nothing (15 3.5, the form prevents doubled numbers with an error per row): a
+// number beyond 9999 (out_of_range) or one a channel outside the numbering holds (number_taken
+// with that channel) changes no channel and returns every such channel; a number a channel of the
+// numbering holds is free, since that channel moves too. One pass over the channels, O(n); the
+// numbers are written in two phases (clear, then set), so a swap never meets the unique index.
 func assignNumbers(ctx context.Context, q *liveq.Queries, ids []int64, req model.LiveBulkRequest, now int64) ([]int64, []model.LiveBulkError, error) {
 	rows, err := q.ListLiveChannelNumbers(ctx)
 	if err != nil {
@@ -228,42 +237,27 @@ func assignNumbers(ctx context.Context, q *liveq.Queries, ids []int64, req model
 		}
 	}
 	inPart := make(map[int64]bool, len(part))
-	target := make(map[int64]int64, len(part))
-	for i, id := range part {
-		inPart[id] = true
-		target[id] = int64(req.NumberStart + i*req.NumberStep)
-	}
-	failed := map[int64]model.LiveBulkError{}
-	for id, n := range target {
-		if n > maxChannelNumber {
-			failed[id] = model.LiveBulkError{ChannelID: id, Code: bulkOutOfRange}
-		}
-	}
-	// A number stays with its holder when the holder does not take part or failed.
-	for {
-		grown := false
-		for _, id := range part {
-			if _, ok := failed[id]; ok {
-				continue
-			}
-			if h, ok := holder[target[id]]; ok && h != id {
-				if _, hf := failed[h]; !inPart[h] || hf {
-					failed[id] = model.LiveBulkError{ChannelID: id, Code: bulkNumberTaken, OtherChannelID: h}
-					grown = true
-				}
-			}
-		}
-		if !grown {
-			break
-		}
-	}
-	var changed, locked []int64
 	for _, id := range part {
-		if _, ok := failed[id]; !ok {
-			locked = append(locked, id)
-			if cur[id] != target[id] {
-				changed = append(changed, id)
-			}
+		inPart[id] = true
+	}
+	target := make(map[int64]int64, len(part))
+	var errs []model.LiveBulkError
+	for i, id := range part {
+		n := int64(req.NumberStart) + int64(i)*int64(req.NumberStep)
+		target[id] = n
+		if n > maxChannelNumber {
+			errs = append(errs, model.LiveBulkError{ChannelID: id, Code: bulkOutOfRange})
+		} else if h, ok := holder[n]; ok && h != id && !inPart[h] {
+			errs = append(errs, model.LiveBulkError{ChannelID: id, Code: bulkNumberTaken, OtherChannelID: h})
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errs, nil
+	}
+	var changed []int64
+	for _, id := range part {
+		if cur[id] != target[id] {
+			changed = append(changed, id)
 		}
 	}
 	for _, phase := range []bool{false, true} {
@@ -279,14 +273,8 @@ func assignNumbers(ctx context.Context, q *liveq.Queries, ids []int64, req model
 			}
 		}
 	}
-	if err := lockChannels(ctx, q, locked, "number", now); err != nil {
+	if err := lockChannels(ctx, q, part, "number", now); err != nil {
 		return nil, nil, err
 	}
-	errs := make([]model.LiveBulkError, 0, len(failed))
-	for _, id := range part {
-		if e, ok := failed[id]; ok {
-			errs = append(errs, e)
-		}
-	}
-	return changed, errs, nil
+	return changed, nil, nil
 }

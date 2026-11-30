@@ -121,8 +121,9 @@ func TestBulkFiveHundred(t *testing.T) {
 }
 
 // TestBulkAssignNumbers covers AK-L-055 for «Nummern vergeben» (E-28-17 (A): the number is the
-// order by hand): a swap of 1 and 2 in one action, only empty ones, and a number another channel
-// keeps is number_taken with that channel, never overwritten silently; the rest applies (R-4).
+// order by hand): a swap of 1 and 2 in one action, only empty ones, and all or nothing (15 3.5): a
+// number a channel outside the numbering keeps (number_taken with that channel) or one beyond 9999
+// changes no channel and names every failed row; start or step 0 is invalid.
 func TestBulkAssignNumbers(t *testing.T) {
 	h := newHarness(t)
 	src := h.createURLSource("L", h.put("/l.m3u", m3u(streamBase, 8, nil)))
@@ -132,34 +133,35 @@ func TestBulkAssignNumbers(t *testing.T) {
 		return ids[[]string{"", "s001.invalid", "s002.invalid", "s003.invalid", "s004.invalid", "s005.invalid", "s006.invalid", "s007.invalid", "s008.invalid"}[i]]
 	}
 	number := func(i int) int { return h.count(`SELECT coalesce(number, 0) FROM live_channels WHERE id = ?`, ch(i)) }
+	numberLocks := func() int { return h.count(`SELECT count(*) FROM live_channel_locks WHERE field = 'number'`) }
 
 	// Swap 1 and 2: channel 2 first by name.
 	must(h.svc.UpdateChannel(h.ctx, ch(2), model.LiveChannelUpdate{Name: ptr("Aaa")}))
 	res := must(h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(1), ch(2)},
-		Sort: "name", NumberStart: 1, NumberOverwrite: true}))
+		Sort: "name", NumberStart: 1, NumberStep: 1, NumberOverwrite: true}))
 	if res.Changed != 2 || len(res.Errors) != 0 || number(2) != 1 || number(1) != 2 {
 		t.Errorf("swap: %+v, numbers %d %d", res, number(1), number(2))
 	}
-	if h.count(`SELECT count(*) FROM live_channel_locks WHERE field = 'number'`) != 2 {
+	if numberLocks() != 2 {
 		t.Error("swap without the lock number")
 	}
 
-	// 3 and 4 from 7 with overwrite: 7 is free once channel 7 does not hold it? It does: 3 fails,
-	// 4 gets 8 only if 8 is free; channel 8 holds 8 too. Both are refused, nothing moves.
+	// 3 and 4 from 7 with overwrite: channels 7 and 8 outside the numbering hold 7 and 8. Both rows
+	// are named, nothing moves.
 	res = must(h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(3), ch(4)},
-		NumberStart: 7, NumberOverwrite: true}))
+		NumberStart: 7, NumberStep: 1, NumberOverwrite: true}))
 	if res.Changed != 0 || len(res.Errors) != 2 || res.Errors[0] != (model.LiveBulkError{ChannelID: ch(3), Code: bulkNumberTaken, OtherChannelID: ch(7)}) ||
-		res.Errors[1].OtherChannelID != ch(8) || number(3) != 3 || number(4) != 4 {
+		res.Errors[1] != (model.LiveBulkError{ChannelID: ch(4), Code: bulkNumberTaken, OtherChannelID: ch(8)}) || number(3) != 3 || number(4) != 4 {
 		t.Errorf("taken: %+v", res)
 	}
 
-	// 5 and 6 from 6: 5 takes the number of 6, which moves on to 7, held by channel 7: 6 fails
-	// and keeps 6, so 5 fails too (it would take the number 6 keeps). Nothing is overwritten.
+	// 5 and 6 from 6: 5 may take the 6 of channel 6, which moves on to 7, held by channel 7 outside:
+	// only 6 is named, and nothing moves, 5 neither (all or nothing).
 	res = must(h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(5), ch(6)},
-		NumberStart: 6, NumberOverwrite: true}))
-	if res.Changed != 0 || len(res.Errors) != 2 || res.Errors[0].OtherChannelID != ch(6) || res.Errors[1].OtherChannelID != ch(7) ||
-		number(5) != 5 || number(6) != 6 {
-		t.Errorf("cascade: %+v, numbers %d %d", res, number(5), number(6))
+		NumberStart: 6, NumberStep: 1, NumberOverwrite: true}))
+	if res.Changed != 0 || len(res.Errors) != 1 || res.Errors[0] != (model.LiveBulkError{ChannelID: ch(6), Code: bulkNumberTaken, OtherChannelID: ch(7)}) ||
+		number(5) != 5 || number(6) != 6 || numberLocks() != 2 {
+		t.Errorf("chain: %+v, numbers %d %d, %d locks", res, number(5), number(6), numberLocks())
 	}
 
 	// Only empty ones: 7 and 8 lose their number by hand, 3 keeps 3; numbers from 20, step 10.
@@ -171,17 +173,56 @@ func TestBulkAssignNumbers(t *testing.T) {
 		t.Errorf("only empty: %+v, numbers %d %d %d", res, number(3), number(7), number(8))
 	}
 
-	// Beyond 9999: out_of_range for that channel, the one before still applies.
+	// Beyond 9999: out_of_range for that row, and the row before keeps its number too.
 	must(h.svc.UpdateChannel(h.ctx, ch(8), model.LiveChannelUpdate{Number: ptr(0)}))
 	res = must(h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(7), ch(8)},
-		NumberStart: 9999, NumberOverwrite: true}))
-	if res.Changed != 1 || len(res.Errors) != 1 || res.Errors[0].Code != bulkOutOfRange || number(7) != 9999 || number(8) != 0 {
+		NumberStart: 9999, NumberStep: 1, NumberOverwrite: true}))
+	if res.Changed != 0 || len(res.Errors) != 1 || res.Errors[0] != (model.LiveBulkError{ChannelID: ch(8), Code: bulkOutOfRange}) ||
+		number(7) != 20 || number(8) != 0 {
 		t.Errorf("range: %+v", res)
+	}
+
+	// Start or step 0 is invalid, never a silent default.
+	for field, req := range map[string]model.LiveBulkRequest{
+		"numbers.start": {Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(8)}, NumberStep: 1},
+		"numbers.step":  {Action: model.LiveBulkAssignNumbers, IDs: []int64{ch(8)}, NumberStart: 1},
+	} {
+		var verr *model.ValidationError
+		if _, err := h.svc.BulkUpdateChannels(h.ctx, req); !errors.As(err, &verr) || len(verr.Fields) != 1 ||
+			verr.Fields[0] != (model.FieldError{Field: field, Code: "invalid"}) {
+			t.Errorf("%s 0: %v", field, err)
+		}
 	}
 
 	// The order by number stays the order of the list after an import (locks).
 	h.runImport(src.ID)
-	if number(1) != 2 || number(2) != 1 || number(7) != 9999 {
+	if number(1) != 2 || number(2) != 1 || number(7) != 20 {
 		t.Errorf("an import changed numbers by hand: %d %d %d", number(1), number(2), number(7))
+	}
+}
+
+// TestBulkFilterCapped: a filter that matches more channels than ids may name is refused before
+// anything is written (security review of stage 1b, S1).
+func TestBulkFilterCapped(t *testing.T) {
+	h := newHarness(t)
+	tx, err := h.db.Write.BeginTx(h.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= maxBulkIDs+1; i++ {
+		if _, err := tx.ExecContext(h.ctx, `INSERT INTO live_channels (id, name, name_norm, sort_key, created_at, updated_at) VALUES (?, 'K', 'k', 'k', 0, 0)`, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	var verr *model.ValidationError
+	_, err = h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkDisable, Filter: &model.AdminLiveChannelQuery{}})
+	if !errors.As(err, &verr) || verr.Fields[0] != (model.FieldError{Field: "filter", Code: "too_many"}) {
+		t.Fatalf("a filter of %d channels: %v", maxBulkIDs+1, err)
+	}
+	if n := h.count(`SELECT count(*) FROM live_channels WHERE enabled = 0`); n != 0 {
+		t.Errorf("%d channels disabled", n)
 	}
 }

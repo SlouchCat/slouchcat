@@ -7495,10 +7495,13 @@ export interface paths {
          *     and sets the lock of every field it changes, so the import keeps the change. `assign_numbers`
          *     numbers the channels from `numbers.start` with `numbers.step` in the order `sort` (the number
          *     is the manual order, E-28-17 (A)); without `numbers.overwrite` only channels without a number
-         *     get one. A number another channel outside the selection holds is no silent overwrite: that
-         *     channel is listed in `errors` with `code: number_taken` and `otherChannelId`, the other changes
-         *     apply (200, a partial success). `changed` counts the channels that changed. Disabling is no
-         *     security measure (T-29); running playback goes on.
+         *     get one. `assign_numbers` is all or nothing (15 3.5): when a number of the numbering is held by
+         *     a channel outside it (`number_taken` with `otherChannelId`) or lies beyond 9999
+         *     (`out_of_range`), no channel changes and the answer is 409 with `changed: 0` and every such
+         *     channel in `errors`, one entry per row; a number a channel of the numbering holds is free, as
+         *     that channel gets its new number too. `numbers.start` or `numbers.step` 0 is 422 `invalid`. A
+         *     `filter` that matches more than 10000 channels is 422 `filter` `too_many`. `changed` counts the
+         *     channels that changed. Disabling is no security measure (T-29); running playback goes on.
          */
         post: operations["bulkUpdateLiveChannels"];
         delete?: never;
@@ -16574,7 +16577,10 @@ export interface components {
         };
         LiveBulkResult: {
             changed: number;
-            /** @description Channels left unchanged, with a stable code (`number_taken` with `otherChannelId`). */
+            /**
+             * @description Empty on 200. On 409 (`assign_numbers`, all or nothing) every channel that failed, with a stable
+             *     code: `number_taken` with `otherChannelId`, or `out_of_range`.
+             */
             errors: components["schemas"]["LiveBulkError"][];
         };
         LiveBulkError: {
@@ -31184,6 +31190,18 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+            /**
+             * @description `assign_numbers` changed nothing: `changed` is 0 and `errors` names every channel whose number
+             *     is taken by a channel outside the numbering or beyond 9999.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBulkResult"];
+                };
+            };
             422: components["responses"]["LiveValidationFailed"];
         };
     };

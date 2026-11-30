@@ -69,7 +69,10 @@ func fromLiveBulkRequest(b gen.LiveBulkRequest) (model.LiveBulkRequest, error) {
 		out.Sort = string(*b.Sort)
 	}
 	if n := b.Numbers; n != nil {
-		out.NumberStart, out.NumberStep, out.NumberOverwrite = n.Start, deref(n.Step), deref(n.Overwrite)
+		out.NumberStart, out.NumberStep, out.NumberOverwrite = n.Start, 1, deref(n.Overwrite)
+		if n.Step != nil {
+			out.NumberStep = *n.Step
+		}
 	}
 	return out, nil
 }
@@ -147,6 +150,10 @@ func (s *server) BulkUpdateLiveChannels(ctx context.Context, req gen.BulkUpdateL
 	res, err := s.opts.LiveBulk.BulkUpdateChannels(ctx, in)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
+	}
+	if len(res.Errors) > 0 {
+		// assign_numbers is all or nothing: nothing changed, every failed row is named.
+		return gen.BulkUpdateLiveChannels409JSONResponse(toLiveBulkResult(res)), nil
 	}
 	return gen.BulkUpdateLiveChannels200JSONResponse(toLiveBulkResult(res)), nil
 }

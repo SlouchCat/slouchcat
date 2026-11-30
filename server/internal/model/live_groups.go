@@ -64,13 +64,15 @@ type LiveBulkRequest struct {
 	GroupID int64  // add_group, remove_group
 	Value   string // set_country, set_language, add_category, remove_category
 	Sort    string // assign_numbers: number (default), name, status
-	// NumberStart, NumberStep and NumberOverwrite configure assign_numbers (step 0 = 1).
+	// NumberStart, NumberStep and NumberOverwrite configure assign_numbers (0 is invalid; the
+	// handler maps an absent step to 1).
 	NumberStart, NumberStep int
 	NumberOverwrite         bool
 }
 
-// LiveBulkResult is the result of a bulk action: the number of changed channels and the ones left
-// unchanged with a stable code.
+// LiveBulkResult is the result of a bulk action: the number of changed channels and, for an
+// assign_numbers that changed nothing (all or nothing), every channel that failed with a stable
+// code.
 type LiveBulkResult struct {
 	Changed int
 	Errors  []LiveBulkError
