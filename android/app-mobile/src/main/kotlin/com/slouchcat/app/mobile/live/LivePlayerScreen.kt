@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,7 +183,7 @@ private fun touchExploration(): Boolean {
  * empty); [now] is the clock of [LiveState.since].
  *
  * Since stage 3 a fallback source is no error: the small sign «Ersatzquelle» stands beside the name
- * in the info (upright the card, across the banner, which shows again, and the controls; `14` 4.12,
+ * in the info (upright the card, across the banner, which shows again; `14` 4.12,
  * mockup `handy` `hp-info-h`), the toast comes once per session from the core. Whatever switches
  * channels says when it is open ([LivePlayerEvents.onZapUi]).
  */
@@ -343,7 +344,6 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                     ChannelStateLine(channel)
                     // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
-                    if (across && state.fallback) FallbackSign()
                     if (across && state.audioOmitted) AudioOmitted()
                 }
             }
@@ -496,7 +496,8 @@ private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, mo
         Column {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (state.fallback) FallbackSign()
+                // Silent here: the banner is a live region, a screen reader hears the toast once.
+                if (state.fallback) FallbackSign(Modifier.clearAndSetSemantics { testTag = LivePlayerKeys.FALLBACK })
             }
             ChannelStateLine(channel)
         }
@@ -642,7 +643,7 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(channel.name, style = SlouchcatType.strong.copy(fontSize = 19.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                if (fallback) FallbackSign()
+                if (fallback) FallbackSign(Modifier.testTag(LivePlayerKeys.FALLBACK))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -690,16 +691,17 @@ private fun AudioOmitted() {
 
 /**
  * «Ersatzquelle» beside the name (stage 3, `14` 4.12 «in der Info ein kleines Zeichen»; mockup
- * `handy` `hp-info-h small`): the word in the quiet colour of the info, no frame, no address.
+ * `handy` `hp-info-h small`): the word in the quietest colour of the info, like «Keine
+ * Programmdaten», no frame, no address.
  */
 @Composable
-private fun FallbackSign() {
+private fun FallbackSign(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.live_player_fallbackBadge),
         style = SlouchcatType.caption,
-        color = SlouchcatTheme.colors.tx2,
+        color = SlouchcatTheme.colors.tx3,
         maxLines = 1,
-        modifier = Modifier.testTag(LivePlayerKeys.FALLBACK),
+        modifier = modifier,
     )
 }
 

@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.IconAction
@@ -485,12 +486,16 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
     }
 }
 
-/** «↻ Ersatzquelle» of the banner: the symbol and the word in the quiet colour of the info. */
+/**
+ * «↻ Ersatzquelle» of the banner: the symbol and the word in the quiet colour of the info. A screen
+ * reader hears it once from the toast, not again from the banner, a polite live region that opens
+ * with it: the sign itself is silent.
+ */
 @Composable
 private fun FallbackSign(modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Row(
-        modifier.testTag(LivePlayerKeys.FALLBACK),
+        modifier.clearAndSetSemantics { testTag = LivePlayerKeys.FALLBACK },
         horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {

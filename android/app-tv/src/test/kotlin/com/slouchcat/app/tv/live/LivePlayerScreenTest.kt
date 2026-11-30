@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -288,7 +289,9 @@ class LivePlayerScreenTest {
         state = playing.copy(fallback = true)
         remote.settle()
         compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
-        compose.onNodeWithText(s(R.string.live_player_fallbackBadge), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true).assertIsDisplayed()
+        // The banner is a polite live region: the sign is silent there, the toast says it once.
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(s(R.string.live_player_fallbackBadge), substring = true)).assertDoesNotExist()
         compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
         // The picture keeps the focus: the keys go on working.
         remote.assertFocused(channels[1].name)

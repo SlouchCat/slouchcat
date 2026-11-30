@@ -307,7 +307,7 @@ class LivePlayerScreenTest {
 
     /**
      * Across the picture stands alone: the banner shows again with the sign when the stream goes to a
-     * fallback source, and the controls name it on a tap, beside the name of the channel.
+     * fallback source; the bar of the controls stays as it was.
      */
     private fun aFallbackSourceShowsTheBannerAgainAcross() {
         var state by mutableStateOf(playing)
@@ -318,8 +318,12 @@ class LivePlayerScreenTest {
         state = playing.copy(fallback = true)
         compose.waitForIdle()
         compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
-        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(s(R.string.live_player_fallbackBadge), substring = true)).assertIsDisplayed()
-        compose.onNode(hasTestTag(LivePlayerKeys.CONTROLS) and hasAnyDescendant(hasTestTag(LivePlayerKeys.FALLBACK)), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasAnyDescendant(hasTestTag(LivePlayerKeys.FALLBACK)), useUnmergedTree = true).assertIsDisplayed()
+        // The banner is a polite live region: the sign is silent there, the snackbar says it once.
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(s(R.string.live_player_fallbackBadge), substring = true)).assertDoesNotExist()
+        // The bar of the controls stays as in the mockup (`hp-top`): no sign there.
+        compose.onNode(hasTestTag(LivePlayerKeys.CONTROLS) and hasAnyDescendant(hasTestTag(LivePlayerKeys.FALLBACK)), useUnmergedTree = true).assertDoesNotExist()
+        fallbackSigns().assertCountEquals(1)
         compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
         compose.assertEveryControlLabelledAndTappable()
         compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()

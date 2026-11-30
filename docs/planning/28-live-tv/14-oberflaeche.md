@@ -1529,7 +1529,7 @@ Vorschläge; Gliederung `live.<bereich>.<name>`.
 | `live.player.loading` | {{channel}} wird geladen | Loading {{channel}} |
 | `live.player.slow` | Dauert länger als üblich … | Taking longer than usual … |
 | `live.player.reconnecting` | Verbindung wird wiederhergestellt … | Reconnecting … |
-| `live.player.fallback` | Auf eine Ersatzquelle umgeschaltet. | Switched to a backup source. |
+| `live.player.fallback` | Auf eine Ersatzquelle umgeschaltet. | Switched to a fallback source. |
 | `live.errors.unreachable` | {{channel}} ist gerade nicht erreichbar. Slouchcat versucht es weiter. | {{channel}} is not reachable right now. Slouchcat keeps trying. |
 | `live.errors.rightRevoked` | Live-TV ist für dieses Profil nicht mehr freigegeben. | Live TV is no longer enabled for this profile. |
 | `live.errors.noTimeshift` | Anhalten und Zurückspulen sind für dieses Profil nicht freigegeben. | Pausing and rewinding are not enabled for this profile. |
