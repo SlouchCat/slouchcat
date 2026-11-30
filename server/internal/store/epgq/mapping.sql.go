@@ -139,13 +139,14 @@ func (q *Queries) MapPreview(ctx context.Context, arg MapPreviewParams) ([]MapPr
 const mapSearchChannels = `-- name: MapSearchChannels :many
 SELECT id, source_id, xmltv_id, display_names
 FROM epg_channels
-WHERE instr(name_norm, CAST(?1 AS TEXT)) > 0 OR instr(lower(xmltv_id), CAST(?1 AS TEXT)) > 0
-   OR instr(lower(display_names), CAST(?1 AS TEXT)) > 0
+WHERE instr(name_norm, CAST(?1 AS TEXT)) > 0 OR instr(lower(xmltv_id), CAST(?2 AS TEXT)) > 0
+   OR instr(lower(display_names), CAST(?2 AS TEXT)) > 0
 ORDER BY name_norm, source_id, id
-LIMIT ?2
+LIMIT ?3
 `
 
 type MapSearchChannelsParams struct {
+	Folded string
 	Needle string
 	Lim    int64
 }
@@ -157,10 +158,10 @@ type MapSearchChannelsRow struct {
 	DisplayNames string
 }
 
-// The EPG channels whose first name (folded), id or any name (lower case) contains the needle, for
-// the manual mapping (searchLiveEpgChannels).
+// The EPG channels whose first name contains the folded needle (xmltv.NormTitle) or whose id or any
+// name (lower case) contains the needle, for the manual mapping (searchLiveEpgChannels).
 func (q *Queries) MapSearchChannels(ctx context.Context, arg MapSearchChannelsParams) ([]MapSearchChannelsRow, error) {
-	rows, err := q.db.QueryContext(ctx, mapSearchChannels, arg.Needle, arg.Lim)
+	rows, err := q.db.QueryContext(ctx, mapSearchChannels, arg.Folded, arg.Needle, arg.Lim)
 	if err != nil {
 		return nil, err
 	}

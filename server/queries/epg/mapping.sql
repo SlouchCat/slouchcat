@@ -42,11 +42,11 @@ LIMIT @lim;
 SELECT CAST(COALESCE(MAX(COALESCE(stop_utc, start_utc)), 0) AS INTEGER) FROM epg_programmes WHERE epg_channel_id = @epg_channel_id;
 
 -- name: MapSearchChannels :many
--- The EPG channels whose first name (folded), id or any name (lower case) contains the needle, for
--- the manual mapping (searchLiveEpgChannels).
+-- The EPG channels whose first name contains the folded needle (xmltv.NormTitle) or whose id or any
+-- name (lower case) contains the needle, for the manual mapping (searchLiveEpgChannels).
 SELECT id, source_id, xmltv_id, display_names
 FROM epg_channels
-WHERE instr(name_norm, CAST(@needle AS TEXT)) > 0 OR instr(lower(xmltv_id), CAST(@needle AS TEXT)) > 0
+WHERE instr(name_norm, CAST(@folded AS TEXT)) > 0 OR instr(lower(xmltv_id), CAST(@needle AS TEXT)) > 0
    OR instr(lower(display_names), CAST(@needle AS TEXT)) > 0
 ORDER BY name_norm, source_id, id
 LIMIT @lim;
