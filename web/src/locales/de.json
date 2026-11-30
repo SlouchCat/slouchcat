@@ -4372,9 +4372,23 @@
         "limits": {
           "title": "Reserve und volle Datenträger",
           "summary": "{{reserve}} bleiben frei",
-          "reserve": "Frei bleibt immer der grössere Wert: 5 GB oder 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile.",
-          "warn": "Slouchcat warnt, sobald weniger frei ist als die Reserve und weitere 10 % des Datenträgers. Beide Werte sind fest.",
+          "reserve": "Frei bleibt immer die Reserve aus «Grenzen», ab Werk der grössere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile.",
+          "warn": "Slouchcat warnt, sobald weniger frei ist als die Reserve und weitere 10 % des Datenträgers. Diese Schwelle ist fest.",
           "fallback": "Slouchcat schreibt nur in den Ordner, den du gewählt hast. Ist er voll oder fehlt er, weicht es nicht aus: Live läuft ohne Zeitversatz weiter, und Administratoren bekommen eine Meldung."
+        },
+        "reserve": {
+          "title": "Grenzen",
+          "bytes": "Mindestens frei lassen: Timeshift, in GB",
+          "bytesHelp": "Ab Werk 5 GB. Frei bleibt der grössere der beiden Werte.",
+          "pct": "Mindestens frei lassen: Timeshift, in % des Datenträgers",
+          "pctHelp": "Ab Werk 5 %. Eine ganze Zahl von 0 bis 50.",
+          "inForce": "Auf diesem Datenträger bleiben damit {{size}} frei.",
+          "range": "Gib die GB als Zahl ab 0 ein (höchstens drei Nachkommastellen) und den Anteil als ganze Zahl von 0 bis {{max}}.",
+          "saved": "Reserve für Timeshift gespeichert.",
+          "noRoomTitle": "Über dieser Reserve bleibt kein Platz für Timeshift",
+          "noRoom": "Neue Zuschauer schauen dann ohne Zeitversatz, und laufende Puffer bekommen keine neuen Teile mehr.",
+          "noneTitle": "Keine Reserve",
+          "none": "Mit 0 GB und 0 % darf Timeshift den Datenträger ganz füllen. Liegt der Ordner im Cache, fehlt dann auch der Platz für die Umwandlung von Filmen und für Downloads."
         },
         "cleanup": {
           "title": "Aufräumen",

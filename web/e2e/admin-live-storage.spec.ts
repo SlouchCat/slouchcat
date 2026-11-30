@@ -26,6 +26,8 @@ type Schemas = components['schemas'];
 
 const patched = (calls: readonly Call[]) =>
   calls.filter((call) => call.method === 'PATCH' && call.url === '/config');
+const reserveSaved = (calls: readonly Call[]) =>
+  calls.filter((call) => call.method === 'PATCH' && call.url === '/storage/timeshift');
 
 /** A server of stage 4 that keeps what is saved; `changes` start the location in another state. */
 function storageStubs(
@@ -68,6 +70,20 @@ function storageStubs(
         health: 'ready',
         freeBytes: 1_600_000_000_000,
         totalBytes: 1_800_000_000_000,
+      };
+      return location;
+    }
+    if (method === 'PATCH' && path === '/storage/timeshift') {
+      const sent = (body() as Schemas['LiveStorageLocationUpdate']).reserve ?? {};
+      const reserve = {
+        bytes: sent.bytes ?? location.reserve?.bytes ?? 0,
+        pct: sent.pct ?? location.reserve?.pct ?? 0,
+      };
+      const total = location.totalBytes ?? 0;
+      location = {
+        ...location,
+        reserve,
+        reserveBytes: Math.max(reserve.bytes, Math.floor(total / 100) * reserve.pct),
       };
       return location;
     }
@@ -547,4 +563,93 @@ test('LA-01 and LA-12: the storage tile, its entry, the meter and a shifted view
     .first()
     .press('Enter');
   await expect(page.getByText(/Wohnzimmer · .* · zeitversetzt/)).toBeVisible();
+});
+
+test('LA-16 «Grenzen»: the reserve of Timeshift in GB and percent, one form @keyboard', async ({
+  page,
+}) => {
+  const calls = await storageStubs(page);
+  await page.goto('/admin/live/storage?tab=storage');
+  const card = page.getByRole('region', { name: 'Timeshift', exact: true });
+  await expect(card).toContainText(/25[.,]6\sGB/);
+
+  // The factory reserve (04 14.6): 5 GB and 5 %, of 512 GB the 5 % stay free.
+  const gb = page.getByRole('textbox', { name: 'Mindestens frei lassen: Timeshift, in GB' });
+  const pct = page.getByRole('textbox', {
+    name: 'Mindestens frei lassen: Timeshift, in % des Datenträgers',
+  });
+  await expect(gb).toHaveValue('5');
+  await expect(pct).toHaveValue('5');
+  await expect(
+    page.getByText(/Auf diesem Datenträger bleiben damit 25[.,]6\sGB frei\./),
+  ).toBeVisible();
+
+  // Keyboard: from «Prüfen» into the form, in its order, then the save bar.
+  await resetFocus(page);
+  await tabTo(page, gb, 60);
+  await gb.fill('300');
+  // Above what is free and used together: no room is left for Timeshift.
+  const noRoom = page.getByText('Über dieser Reserve bleibt kein Platz für Timeshift');
+  await expect(noRoom).toBeVisible();
+  await gb.fill('30');
+  await expect(noRoom).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, pct);
+  await pct.fill('51');
+  const bar = page.getByRole('region', { name: 'Speichern' });
+  const save = bar.getByRole('button', { name: 'Speichern' });
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, bar.getByRole('button', { name: 'Verwerfen' }));
+  await save.press('Enter');
+  await expect(
+    page.getByRole('alert').filter({ hasText: /den Anteil als ganze Zahl von 0 bis 50\./ }),
+  ).toBeVisible();
+  expect(reserveSaved(calls)).toHaveLength(0);
+
+  // A look at the other tab keeps what was typed.
+  await pct.fill('0');
+  await expect(page.getByText(/Auf diesem Datenträger bleiben damit 30\sGB frei\./)).toBeVisible();
+  await page.getByRole('tab', { name: 'Timeshift' }).click();
+  await page.getByRole('tab', { name: 'Speicher' }).click();
+  await expect(gb).toHaveValue('30');
+  await expect(bar).toContainText('Ungespeicherte Änderungen');
+  await save.press('Enter');
+  await expect(page.getByText('Reserve für Timeshift gespeichert.')).toBeVisible();
+  expect(reserveSaved(calls).map((call) => call.body)).toEqual([
+    { reserve: { bytes: 30_000_000_000, pct: 0 } },
+  ]);
+  await expect(card).toContainText(/30\sGB/);
+  await expect(bar).toContainText('Gespeichert');
+
+  // No reserve at all is allowed and says what it means; «Verwerfen» takes it away.
+  await gb.fill('0');
+  await expect(page.getByText('Keine Reserve', { exact: true })).toBeVisible();
+  await bar.getByRole('button', { name: 'Verwerfen' }).press('Enter');
+  await expect(gb).toHaveValue('30');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Timeshift und Speicher' }),
+  ).toBeFocused();
+
+  // The rules below say the reserve is a setting and only the warning threshold is fixed.
+  const limits = page.getByRole('button', { name: 'Reserve und volle Datenträger' });
+  await expect(limits).toHaveAccessibleDescription(/30\sGB bleiben frei/);
+  await limits.press('Enter');
+  await expect(page.getByText('Diese Schwelle ist fest.', { exact: false })).toBeVisible();
+  expect(reserveSaved(calls)).toHaveLength(1);
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+test('LA-16 «Grenzen»: leaving with a changed reserve asks first', async ({ page }) => {
+  await storageStubs(page);
+  await page.goto('/admin/live');
+  await areaTab(page, 'Timeshift und Speicher').press('Enter');
+  await page.getByRole('tab', { name: 'Speicher' }).click();
+  await page.getByRole('textbox', { name: 'Mindestens frei lassen: Timeshift, in GB' }).fill('8');
+  await page.goBack();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(/tab=storage/);
 });

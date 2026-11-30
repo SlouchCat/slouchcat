@@ -1037,6 +1037,7 @@ export function storageLocation(changes: Partial<Schemas['LiveStorageLocation']>
     totalBytes: 512_000_000_000,
     usedBytes: 18_400_000_000,
     reserveBytes: 25_600_000_000,
+    reserve: { bytes: 5_000_000_000, pct: 5 },
     capBytes: 50_000_000_000,
     buffers: 3,
     ...changes,

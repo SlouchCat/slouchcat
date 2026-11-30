@@ -103,6 +103,8 @@ export type LiveStorageOrphans = Schemas['LiveStorageOrphans'];
 export type LiveStorageCandidate = Schemas['LiveStorageCandidate'];
 export type LiveStorageCheck = Schemas['LiveStorageCheck'];
 export type LiveStorageValidation = Schemas['LiveStorageValidation'];
+export type LiveStorageReserve = Schemas['LiveStorageReserve'];
+export type LiveStorageLocationUpdate = Schemas['LiveStorageLocationUpdate'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

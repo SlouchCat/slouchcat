@@ -9,6 +9,8 @@ import type {
   LiveStorageCheck,
   LiveStorageHealth,
   LiveStorageLocation,
+  LiveStorageLocationUpdate,
+  LiveStorageReserve,
   LiveTimeshiftConfigUpdate,
   LiveTimeshiftMinutes,
 } from './types';
@@ -94,6 +96,68 @@ export const timeshiftDirty = (
   stored !== undefined &&
   draft !== null &&
   (!timeshiftValid(draft) || Object.keys(timeshiftChanges(stored, draft)).length > 0);
+
+/** The largest percent of the reserve (07 3.1); the factory sets 5 GB and 5 % (04 14.6). */
+export const RESERVE_MAX_PCT = 50;
+
+/** The GB of the reserve as typed, 0 included; undefined for no number. */
+export function parseReserveGb(text: string): number | undefined {
+  if (!/^\d{1,6}(?:[.,]\d{1,3})?$/.test(text)) return undefined;
+  return Math.round(Number(text.replace(',', '.')) * 1e9);
+}
+
+/** The percent of the reserve as typed: a whole number from 0 to 50. */
+export function parseReservePct(text: string): number | undefined {
+  if (!/^\d{1,2}$/.test(text)) return undefined;
+  const pct = Number(text);
+  return pct <= RESERVE_MAX_PCT ? pct : undefined;
+}
+
+/** What «Mindestens frei lassen: Timeshift» (LA-16) holds before «Speichern», as typed. */
+export interface ReserveDraft {
+  gb: string;
+  pct: string;
+}
+
+export const reserveDraftOf = (stored: LiveStorageReserve, locale: string): ReserveDraft => ({
+  gb: gbText(stored.bytes, locale),
+  pct: String(stored.pct),
+});
+
+export const reserveValid = (draft: ReserveDraft) =>
+  parseReserveGb(draft.gb) !== undefined && parseReservePct(draft.pct) !== undefined;
+
+/** What differs from the stored reserve; only these fields are sent. */
+export function reserveChanges(
+  stored: LiveStorageReserve,
+  draft: ReserveDraft,
+): NonNullable<LiveStorageLocationUpdate['reserve']> {
+  const changes: NonNullable<LiveStorageLocationUpdate['reserve']> = {};
+  const bytes = parseReserveGb(draft.gb);
+  // The field shows three decimals: what it shows unchanged is no change of an exact value.
+  if (
+    bytes !== undefined &&
+    bytes !== stored.bytes &&
+    bytes !== parseReserveGb(gbText(stored.bytes, 'en'))
+  )
+    changes.bytes = bytes;
+  const pct = parseReservePct(draft.pct);
+  if (pct !== undefined && pct !== stored.pct) changes.pct = pct;
+  return changes;
+}
+
+/** The draft differs from what the server holds; a number that cannot be saved counts too. */
+export const reserveDirty = (
+  stored: LiveStorageReserve | undefined,
+  draft: ReserveDraft | null,
+): boolean =>
+  stored !== undefined &&
+  draft !== null &&
+  (!reserveValid(draft) || Object.keys(reserveChanges(stored, draft)).length > 0);
+
+/** The free space that stays on a volume of `totalBytes`: the larger of the two values. */
+export const reserveOn = (reserve: LiveStorageReserve, totalBytes: number) =>
+  Math.max(reserve.bytes, Math.floor(totalBytes / 100) * reserve.pct);
 
 /** The location of the role «Timeshift»; none while its set-up failed. */
 export const timeshiftLocation = (

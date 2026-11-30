@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
@@ -8,6 +8,7 @@ import { FactList, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
 import { AriaButton, BandPanel, DashCard, StorageMeter } from '@/ui/aria';
 import { clockText, liveProblem } from './format';
 import { MoveStorageDialog } from './MoveStorageDialog';
+import { ReservePanel } from './ReservePanel';
 import {
   checkLiveStorage,
   cleanupLiveStorage,
@@ -15,7 +16,7 @@ import {
   liveOverviewQuery,
   liveStorageQuery,
 } from './queries';
-import { fsText, HEALTH_DOT, timeshiftLocation } from './storageFormat';
+import { fsText, HEALTH_DOT, timeshiftLocation, type ReserveDraft } from './storageFormat';
 import type { LiveConfig, LiveStorage, LiveStorageLocation, LiveStorageOrphans } from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -27,13 +28,19 @@ interface StorageTabProps {
   moving: boolean;
   onMovingChange: (moving: boolean) => void;
   onMessage: (text: string) => void;
+  /** The page holds the draft of the reserve; null = nothing changed since the last save. */
+  reserveDraft: ReserveDraft | null;
+  onReserveDraftChange: (draft: ReserveDraft | null) => void;
+  /** The page's h1: it takes the focus when «Verwerfen» took the changes away. */
+  titleRef: RefObject<HTMLHeadingElement | null>;
 }
 
 /**
  * LA-16 «Speicher» (15 section 3.16, stage 4): the start buffer (its size only, always in memory,
  * E-28-10 (b)) and the location «Timeshift» with its health, use, reserve and cap, «Prüfen» and
- * «Ort ändern …»; below, folded, the rules of the reserve and «Aufräumen». The recordings join
- * with their stage.
+ * «Ort ändern …»; the limits with «Mindestens frei lassen: Timeshift» (LTV-019.13) and their save
+ * bar; below, folded, the rules of the reserve and «Aufräumen». The recordings join with their
+ * stage.
  */
 export function StorageTab({
   config,
@@ -41,6 +48,9 @@ export function StorageTab({
   moving,
   onMovingChange,
   onMessage,
+  reserveDraft,
+  onReserveDraftChange,
+  titleRef,
 }: StorageTabProps) {
   const { i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -57,6 +67,17 @@ export function StorageTab({
           onMessage={onMessage}
         />
       </div>
+      {location?.reserve && (
+        <ReservePanel
+          location={location}
+          stored={location.reserve}
+          locale={locale}
+          draft={reserveDraft}
+          onDraftChange={onReserveDraftChange}
+          onMessage={onMessage}
+          titleRef={titleRef}
+        />
+      )}
       <div className={styles.stack}>
         <LimitsPanel location={location} locale={locale} />
         <CleanupPanel orphans={storage.orphans} locale={locale} onMessage={onMessage} />

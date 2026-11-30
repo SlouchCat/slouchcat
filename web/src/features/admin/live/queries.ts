@@ -26,6 +26,7 @@ import type {
   LiveStrategyFilter,
   LiveSourceTestRequest,
   LiveSourceWrite,
+  LiveStorageLocationUpdate,
 } from './types';
 
 /**
@@ -567,6 +568,11 @@ export const validateLiveStorage = (path: string) =>
 /** Moves the location: new buffers go there, running ones stay at the old place. */
 export const setLiveStorage = (path: string) =>
   request(api.PUT('/admin/live/storage/{role}', { ...TIMESHIFT_ROLE, body: { path } }));
+
+/** Changes the reserve of the location (LTV-019.13); only the sent fields change. */
+export const updateLiveStorageReserve = (
+  reserve: NonNullable<LiveStorageLocationUpdate['reserve']>,
+) => request(api.PATCH('/admin/live/storage/{role}', { ...TIMESHIFT_ROLE, body: { reserve } }));
 
 /** Checks the location in use now, like the server does every minute. */
 export const checkLiveStorage = () =>

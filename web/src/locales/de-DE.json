@@ -474,7 +474,10 @@
           "checked": "Speicherort „Timeshift“ geprüft: {{state}}."
         },
         "limits": {
-          "reserve": "Frei bleibt immer der größere Wert: 5 GB oder 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile."
+          "reserve": "Frei bleibt immer die Reserve aus „Grenzen“, ab Werk der größere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile."
+        },
+        "reserve": {
+          "bytesHelp": "Ab Werk 5 GB. Frei bleibt der größere der beiden Werte."
         },
         "move": {
           "title": "Speicherort „Timeshift“ ändern"

@@ -16,6 +16,12 @@ import {
   minutesOn,
   minutesText,
   parseGb,
+  parseReserveGb,
+  parseReservePct,
+  reserveChanges,
+  reserveDirty,
+  reserveDraftOf,
+  reserveOn,
   roomFor,
   storageProblem,
   timeshiftChanges,
@@ -207,5 +213,40 @@ describe('the location «Timeshift» (LA-16)', () => {
     expect(
       storageProblem(t, problem(422, 'validation_failed', [{ field: 'path', code: 'space' }])),
     ).toMatch(/besteht die Prüfungen nicht mehr/);
+  });
+});
+
+describe('«Mindestens frei lassen: Timeshift» (LA-16, LTV-019.13, 04 14.6)', () => {
+  const factoryReserve = { bytes: 5_000_000_000, pct: 5 };
+
+  it('reads GB from 0 and a whole percent from 0 to 50', () => {
+    expect(parseReserveGb('0')).toBe(0);
+    expect(parseReserveGb('7,5')).toBe(7_500_000_000);
+    for (const text of ['', '-1', '1,2345', '1.2.3', 'x'])
+      expect(parseReserveGb(text)).toBeUndefined();
+    expect(parseReservePct('0')).toBe(0);
+    expect(parseReservePct('50')).toBe(50);
+    for (const text of ['', '51', '5.5', '-1', '100'])
+      expect(parseReservePct(text)).toBeUndefined();
+  });
+
+  it('keeps the larger of the two values free, like the server', () => {
+    expect(reserveOn(factoryReserve, 512_000_000_000)).toBe(25_600_000_000);
+    expect(reserveOn(factoryReserve, 50_000_000_000)).toBe(5_000_000_000);
+    expect(reserveOn({ bytes: 0, pct: 0 }, 512_000_000_000)).toBe(0);
+  });
+
+  it('sends only what changed, and a number that cannot be saved counts as a change', () => {
+    const draft = reserveDraftOf(factoryReserve, 'de-CH');
+    expect(draft).toEqual({ gb: '5', pct: '5' });
+    expect(reserveChanges(factoryReserve, draft)).toEqual({});
+    expect(reserveDirty(factoryReserve, draft)).toBe(false);
+    expect(reserveChanges(factoryReserve, { gb: '5', pct: '0' })).toEqual({ pct: 0 });
+    expect(reserveChanges(factoryReserve, { gb: '0', pct: '5' })).toEqual({ bytes: 0 });
+    expect(reserveDirty(factoryReserve, { gb: '5', pct: '51' })).toBe(true);
+    expect(reserveDirty(undefined, { gb: '1', pct: '1' })).toBe(false);
+    // Three decimals shown: an exact value the field rounds is no change.
+    const exact = { bytes: 5_000_000_123, pct: 5 };
+    expect(reserveChanges(exact, reserveDraftOf(exact, 'en'))).toEqual({});
   });
 });

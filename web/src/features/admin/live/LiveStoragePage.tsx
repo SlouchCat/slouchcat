@@ -20,8 +20,10 @@ import { LIVE_POLL_MS, liveConfigQuery, liveStorageQuery } from './queries';
 import { STORAGE_TABS } from './search';
 import {
   healthTone,
+  reserveDirty,
   timeshiftDirty,
   timeshiftLocation,
+  type ReserveDraft,
   type TimeshiftDraft,
 } from './storageFormat';
 import { StorageTab } from './StorageTab';
@@ -30,10 +32,10 @@ import styles from './Live.module.css';
 
 /**
  * «Timeshift und Speicher» (concept 28, 15 sections 3.15 and 3.16, stage 4): the settings of
- * Timeshift (LA-15, `?tab=timeshift`) and where the buffers lie (LA-16, `?tab=storage`). Sums
- * only: the administration never sees the buffer of a profile or a channel. The draft of the
- * settings lives here, so a look at the other tab keeps what was typed (Tabs mount only the
- * selected panel).
+ * Timeshift (LA-15, `?tab=timeshift`) and where the buffers lie with their reserve (LA-16,
+ * `?tab=storage`). Sums only: the administration never sees the buffer of a profile or a channel.
+ * The drafts of both forms live here, so a look at the other tab keeps what was typed (Tabs mount
+ * only the selected panel).
  */
 export function LiveStoragePage() {
   const { t } = useTranslation();
@@ -53,6 +55,7 @@ function StorageContent() {
     normalise: true,
   });
   const [draft, setDraft] = useState<TimeshiftDraft | null>(null);
+  const [reserveDraft, setReserveDraft] = useState<ReserveDraft | null>(null);
   const [moving, setMoving] = useState(false);
   const config = useQuery(liveConfigQuery);
   const storage = useQuery({
@@ -60,8 +63,10 @@ function StorageContent() {
     // The poll waits while the dialog «Ort ändern» is open (15 section 2).
     refetchInterval: moving ? false : LIVE_POLL_MS,
   });
-  const unsaved = useUnsavedChanges(timeshiftDirty(config.data?.timeshift, draft));
   const location = timeshiftLocation(storage.data);
+  const unsaved = useUnsavedChanges(
+    timeshiftDirty(config.data?.timeshift, draft) || reserveDirty(location?.reserve, reserveDraft),
+  );
   const problem = location && location.health !== 'ready' ? location.health : undefined;
   const failed = config.error ?? storage.error;
 
@@ -136,6 +141,9 @@ function StorageContent() {
                   moving={moving}
                   onMovingChange={setMoving}
                   onMessage={setMessage}
+                  reserveDraft={reserveDraft}
+                  onReserveDraftChange={setReserveDraft}
+                  titleRef={titleRef}
                 />
               ),
             },
