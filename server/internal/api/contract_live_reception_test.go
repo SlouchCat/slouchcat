@@ -225,6 +225,15 @@ func TestLiveAdminNotPermitted(t *testing.T) {
 			t.Errorf("detail %s, %s, disturbed since %v", d.Status, d.State, d.DisturbedSince)
 		}
 	}
+	// S-12: the preview names the rows of the blocked entries, absent without any.
+	rows := []model.LiveLocalNotAllowed{{Network: "233.252.0.0/24", Port: 5000, Scheme: "udp", Entries: 3}}
+	if got := toLiveSourceTest(model.LiveSourceTest{Result: "playlist", LocalNotAllowed: rows}).LocalNotAllowed; got == nil ||
+		len(*got) != 1 || (*got)[0].Network != "233.252.0.0/24" || (*got)[0].Port != 5000 || *(*got)[0].Scheme != "udp" || (*got)[0].Entries != 3 {
+		t.Errorf("localNotAllowed of a preview: %+v", got)
+	}
+	if got := toLiveSourceTest(model.LiveSourceTest{Result: "playlist"}).LocalNotAllowed; got != nil {
+		t.Errorf("localNotAllowed without blocked entries: %+v", *got)
+	}
 	// S-11: the decision of source_not_permitted per source, always present.
 	for _, c := range []struct {
 		src  model.LiveSource

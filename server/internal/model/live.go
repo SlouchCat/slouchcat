@@ -554,6 +554,10 @@ type LiveSourceTest struct {
 	Stream          *LiveStreamTest
 	PreviewImportID int64
 	LocalHint       *LiveLocalHint // stage H: only for an address the request itself names (12 O-10)
+	// LocalNotAllowed are the rows of LiveSource.LocalNotAllowed as they would be after the import of
+	// the preview, with the targets of the request (contract 1.50.0, 15 3.4). Only in this answer,
+	// never stored or logged.
+	LocalNotAllowed []LiveLocalNotAllowed
 }
 
 // LiveImport is an import run or a preview.

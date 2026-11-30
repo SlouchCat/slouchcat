@@ -17103,6 +17103,16 @@ export interface components {
              * @description A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
              */
             previewImportId?: number;
+            /**
+             * @description Since contract 1.50.0 (15 3.4, 12 4.5). Only with `previewImportId`: the entries of the
+             *     list in the home network outside the fixed targets, per network (/24 or /64), port and
+             *     scheme, the rows `LiveSource.localNotAllowed` would have after this import. The targets of
+             *     the request count as confirmed, without any in the request the stored ones of the source.
+             *     An entry the list names twice counts once, so the sum can be less than
+             *     `LiveImport.counts.blockedLocal`. Never an address. Absent without such entries. Only in
+             *     this answer, nothing of it is stored or logged.
+             */
+            localNotAllowed?: components["schemas"]["LiveLocalNotAllowed"][];
             localHint?: components["schemas"]["LiveLocalHint"];
         };
         /**

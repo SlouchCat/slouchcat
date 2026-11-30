@@ -243,7 +243,8 @@ func toLiveStreamTest(t model.LiveStreamTest) gen.LiveStreamTest {
 
 func toLiveSourceTest(t model.LiveSourceTest) gen.LiveSourceTest {
 	out := gen.LiveSourceTest{Result: gen.LiveSourceTestResult(t.Result), ErrorLine: optPositive(t.ErrorLine),
-		PreviewImportId: optInt64(t.PreviewImportID), LocalHint: toLiveLocalHint(t.LocalHint)}
+		PreviewImportId: optInt64(t.PreviewImportID), LocalHint: toLiveLocalHint(t.LocalHint),
+		LocalNotAllowed: toLiveLocalNotAllowed(t.LocalNotAllowed)}
 	if t.Error != "" {
 		e := gen.LiveSourceTestError(t.Error)
 		out.Error = &e

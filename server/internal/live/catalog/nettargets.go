@@ -313,13 +313,23 @@ func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.
 	if err != nil {
 		return nil, fmt.Errorf("list live local sites: %w", err)
 	}
+	sites := make(map[string]int, len(rows))
+	for _, r := range rows {
+		sites[r.Site.String] += int(r.Entries)
+	}
+	return localRows(sites), nil
+}
+
+// localRows groups the blocked entries per site into the rows of localNotAllowed, for a source and
+// for the preview of an import (LiveSourceTest): only networks, never an address (12 4.5).
+func localRows(sites map[string]int) []model.LiveLocalNotAllowed {
 	type key struct {
 		network, scheme string
 		port            int
 	}
 	sum := map[key]int{}
-	for _, r := range rows {
-		scheme, host, port, ok := siteTarget(r.Site.String)
+	for site, entries := range sites {
+		scheme, host, port, ok := siteTarget(site)
 		a, err := netip.ParseAddr(strings.Trim(host, "[]"))
 		if !ok || err != nil {
 			continue
@@ -329,7 +339,7 @@ func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.
 		if a.Is4() {
 			bits = 24
 		}
-		sum[key{network: netip.PrefixFrom(a, bits).Masked().String(), scheme: scheme, port: int(port)}] += int(r.Entries)
+		sum[key{network: netip.PrefixFrom(a, bits).Masked().String(), scheme: scheme, port: int(port)}] += entries
 	}
 	out := make([]model.LiveLocalNotAllowed, 0, len(sum))
 	for k, n := range sum {
@@ -351,7 +361,7 @@ func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.
 	if len(out) > maxLocalRows {
 		out = out[:maxLocalRows]
 	}
-	return out, nil
+	return out
 }
 
 // targetPorts checks a port or a range of ports: "" or the code of the field.
