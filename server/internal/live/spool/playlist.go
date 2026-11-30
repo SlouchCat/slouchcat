@@ -3,14 +3,18 @@ package spool
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // The playlists of a live output (streaming 4.4, 08 4.1), built per request like the radio's
 // (server/internal/radio/playlist.go). Without session buffer a live list holds the newest
-// complete segments only: no EXT-X-PLAYLIST-TYPE, no EXT-X-ENDLIST, no delta updates. The
-// discontinuity sequence counts every discontinuity up to the first listed segment, its own
-// included (RFC 8216 6.2.2), so that segment carries no EXT-X-DISCONTINUITY; every later one
-// with a discontinuity does.
+// complete segments only: no EXT-X-PLAYLIST-TYPE, no EXT-X-ENDLIST, no delta updates. The list of
+// a session buffer (stage 4, 10 11) reaches from the rewind limit to the live edge, still without a
+// playlist type (segments fall out in front), and offers delta updates (CAN-SKIP-UNTIL, RFC 8216bis
+// 6.2.5.1, W-2) after the pattern of the radio. The discontinuity sequence counts every
+// discontinuity up to the first listed segment, its own included (RFC 8216 6.2.2), so that segment
+// carries no EXT-X-DISCONTINUITY; every later one with a discontinuity does, also the first after
+// EXT-X-SKIP. A delta never skips a discontinuity: the skip stops before the next one.
 
 // dateFormat is EXT-X-PROGRAM-DATE-TIME with milliseconds in UTC.
 const dateFormat = "2006-01-02T15:04:05.000Z07:00"
@@ -29,13 +33,25 @@ type MediaList struct {
 	Start float64
 	// URI is the address of a segment relative to the list.
 	URI func(Segment) string
+	// SkipUntil is CAN-SKIP-UNTIL of EXT-X-SERVER-CONTROL (the list of a session buffer, stage 4);
+	// 0 leaves the tag out and answers no delta update.
+	SkipUntil time.Duration
+	// Skip answers a delta update (_HLS_skip=YES).
+	Skip bool
 }
 
 // Media writes the media playlist.
 func Media(l MediaList) []byte {
 	var b strings.Builder
-	b.WriteString("#EXTM3U\n#EXT-X-VERSION:6\n")
+	version := 6
+	if l.SkipUntil > 0 {
+		version = 9 // EXT-X-SKIP (RFC 8216bis 4.4.5.2)
+	}
+	fmt.Fprintf(&b, "#EXTM3U\n#EXT-X-VERSION:%d\n", version)
 	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", max(l.Target, MinTarget))
+	if l.SkipUntil > 0 {
+		fmt.Fprintf(&b, "#EXT-X-SERVER-CONTROL:CAN-SKIP-UNTIL=%.1f\n", l.SkipUntil.Seconds())
+	}
 	seq, dsn := l.NextSeq, l.DiscSeq
 	if len(l.Segments) > 0 {
 		seq, dsn = l.Segments[0].Seq, l.Segments[0].DiscSeq
@@ -46,8 +62,20 @@ func Media(l MediaList) []byte {
 	if l.Start >= 0 && len(l.Segments) > 0 {
 		fmt.Fprintf(&b, "#EXT-X-START:TIME-OFFSET=%.3f,PRECISE=YES\n", l.Start)
 	}
-	for i, seg := range l.Segments {
-		if seg.Discontinuity && i > 0 {
+	skipped := 0
+	if l.Skip && l.SkipUntil > 0 && len(l.Segments) > 0 {
+		last := l.Segments[len(l.Segments)-1]
+		boundary := last.At.Add(last.Duration - l.SkipUntil)
+		for skipped < len(l.Segments)-1 && !l.Segments[skipped].At.Add(l.Segments[skipped].Duration).After(boundary) &&
+			(skipped == 0 || !l.Segments[skipped].Discontinuity) {
+			skipped++
+		}
+		if skipped > 0 {
+			fmt.Fprintf(&b, "#EXT-X-SKIP:SKIPPED-SEGMENTS=%d\n", skipped)
+		}
+	}
+	for i, seg := range l.Segments[skipped:] {
+		if seg.Discontinuity && skipped+i > 0 {
 			b.WriteString("#EXT-X-DISCONTINUITY\n")
 		}
 		fmt.Fprintf(&b, "#EXT-X-PROGRAM-DATE-TIME:%s\n", seg.At.UTC().Format(dateFormat))
