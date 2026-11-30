@@ -218,7 +218,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 			}
 			<-done
 			liveTC.Close()
-		}, close: epgSvc.Close}, nil
+		}, close: func() error {
+			guide.Close() // the image fetches write into epg.db (C9 of the review of stage 2)
+			return epgSvc.Close()
+		}}, nil
 }
 
 // liveHostNetwork reports whether the server sits in the household's network with an interface

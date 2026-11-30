@@ -66,13 +66,20 @@ type imageStore struct {
 	log   *slog.Logger
 	now   func() time.Time
 	slots chan struct{}
+	// ctx ends the fetches in the background when the guide closes; wg waits for them.
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
 
 	mu       sync.Mutex
+	closed   bool
 	inflight map[string]chan struct{}
 }
 
 func newImageStore(fetch catalog.Fetcher, cacheDir string, log *slog.Logger, now func() time.Time) *imageStore {
-	s := &imageStore{fetch: fetch, log: log, now: now, slots: make(chan struct{}, guideImageSlots), inflight: map[string]chan struct{}{}}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &imageStore{fetch: fetch, log: log, now: now, slots: make(chan struct{}, guideImageSlots), inflight: map[string]chan struct{}{},
+		ctx: ctx, cancel: cancel}
 	if cacheDir != "" {
 		s.dir = filepath.Join(cacheDir, "images", "live", "epg")
 	}
@@ -138,7 +145,8 @@ func guidePublicURL(address string) bool {
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
-// start fetches key in the background, once per key at a time; the channel closes when it is done.
+// start fetches key in the background, once per key at a time; the channel closes when it is done
+// (at once after close).
 func (s *imageStore) start(key, address string, w *epgq.Queries) <-chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -146,26 +154,50 @@ func (s *imageStore) start(key, address string, w *epgq.Queries) <-chan struct{}
 		return done
 	}
 	done := make(chan struct{})
+	if s.closed {
+		close(done)
+		return done
+	}
 	s.inflight[key] = done
+	s.wg.Add(1)
 	go func() {
+		defer s.wg.Done()
 		defer func() {
 			s.mu.Lock()
 			delete(s.inflight, key)
 			s.mu.Unlock()
 			close(done)
 		}()
-		s.slots <- struct{}{}
+		select {
+		case s.slots <- struct{}{}:
+		case <-s.ctx.Done():
+			return
+		}
 		defer func() { <-s.slots }()
-		ctx, cancel := context.WithTimeout(context.Background(), guideImageTimeout)
+		ctx, cancel := context.WithTimeout(s.ctx, guideImageTimeout)
 		defer cancel()
 		s.load(ctx, key, address, w)
 	}()
 	return done
 }
 
-// load fetches, checks and stores one image and records the outcome in epg_images.
+// close ends the fetches in the background and waits for them (C9 of the review): none writes
+// into epg.db or the cache after the guide closed.
+func (s *imageStore) close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.cancel()
+	s.wg.Wait()
+}
+
+// load fetches, checks and stores one image and records the outcome in epg_images. A fetch the
+// closing guide ended records nothing, so the image is tried again at the next start.
 func (s *imageStore) load(ctx context.Context, key, address string, w *epgq.Queries) {
-	n, err := s.fetchAndStore(ctx, key, address)
+	n, err := s.fetchSafe(ctx, key, address)
+	if s.ctx.Err() != nil {
+		return
+	}
 	now := s.now().UnixMilli()
 	arg := epgq.GuideSetImageParams{UrlSha256: key, Url: address, State: "ok", Bytes: sql.NullInt64{Int64: n, Valid: true}, FetchedAt: now}
 	if err != nil {
@@ -176,6 +208,18 @@ func (s *imageStore) load(ctx context.Context, key, address string, w *epgq.Quer
 	if err := w.GuideSetImage(ctx, arg); err != nil {
 		s.log.Warn("live programme image state not stored", "error", err)
 	}
+}
+
+// fetchSafe is fetchAndStore that turns a panic (a decoder on a hostile image) into the code
+// panic: the server keeps running, the image counts as failed, and the log names only the code
+// (S4 of the review).
+func (s *imageStore) fetchSafe(ctx context.Context, key, address string) (n int64, err error) {
+	defer func() {
+		if recover() != nil {
+			n, err = 0, &guideImageError{code: "panic"}
+		}
+	}()
+	return s.fetchAndStore(ctx, key, address)
 }
 
 // guideImageError is a failed image with a stable code for the log (never the address).

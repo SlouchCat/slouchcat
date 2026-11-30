@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -328,5 +329,89 @@ func TestGuideProgrammeImageNeedsVisibleProgramme(t *testing.T) {
 	guideExec(t, h.db.Write, `DELETE FROM live_channel_epg WHERE channel_id = ?`, h.a)
 	if _, err := h.g.ProgrammeImage(h.ctx, h.adult, imageKey(seen), "w320", false); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("only a disabled channel: err = %v", err)
+	}
+}
+
+// guideFetchFn adapts a function to catalog.Fetcher.
+type guideFetchFn func(ctx context.Context, r catalog.Request) (*catalog.Response, error)
+
+func (f guideFetchFn) Get(ctx context.Context, r catalog.Request) (*catalog.Response, error) { return f(ctx, r) }
+
+// guideRecorder keeps the log records of the image store.
+type guideRecorder struct {
+	mu   sync.Mutex
+	recs []slog.Record
+}
+
+func (r *guideRecorder) Enabled(context.Context, slog.Level) bool { return true }
+func (r *guideRecorder) Handle(_ context.Context, rec slog.Record) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.recs = append(r.recs, rec)
+	return nil
+}
+func (r *guideRecorder) WithAttrs([]slog.Attr) slog.Handler { return r }
+func (r *guideRecorder) WithGroup(string) slog.Handler      { return r }
+
+// S4 of the review: a panic in the fetch of an image in the background (a decoder on a hostile
+// image) ends that fetch only. The image counts as failed, and the log names only a code.
+func TestGuideImagePanicIsRecovered(t *testing.T) {
+	t.Parallel()
+	h := newGuideHarness(t, guideNow)
+	rec := &guideRecorder{}
+	const address = "https://bilder.example.invalid/boese.png"
+	s := newImageStore(guideFetchFn(func(context.Context, catalog.Request) (*catalog.Response, error) {
+		panic("decoder on a hostile image")
+	}), h.cache, slog.New(rec), func() time.Time { return guideNow })
+	t.Cleanup(s.close)
+	<-s.start(imageKey(address), address, epgq.New(h.epgDB.Write))
+	st, err := epgq.New(h.epgDB.Read).GuideImage(h.ctx, imageKey(address))
+	if err != nil || st.State != "failed" {
+		t.Fatalf("state after a panic %+v, %v", st, err)
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.recs) != 1 {
+		t.Fatalf("%d log records", len(rec.recs))
+	}
+	rec.recs[0].Attrs(func(a slog.Attr) bool {
+		if a.Key != "code" || a.Value.String() != "panic" {
+			t.Errorf("log attribute %s=%v", a.Key, a.Value)
+		}
+		return true
+	})
+}
+
+// C9 of the review: Close ends the fetches in the background and waits for them; an ended fetch
+// records no state, and a fetch after Close does not start.
+func TestGuideImagesCloseWaits(t *testing.T) {
+	t.Parallel()
+	h := newGuideHarness(t, guideNow)
+	started, finished := make(chan struct{}), atomic.Bool{}
+	s := newImageStore(guideFetchFn(func(ctx context.Context, _ catalog.Request) (*catalog.Response, error) {
+		close(started)
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond) // a fetch that takes a moment to give up
+		finished.Store(true)
+		return nil, ctx.Err()
+	}), h.cache, guideLog(), func() time.Time { return guideNow })
+	const address = "https://bilder.example.invalid/langsam.png"
+	done := s.start(imageKey(address), address, epgq.New(h.epgDB.Write))
+	<-started
+	s.close()
+	if !finished.Load() {
+		t.Fatal("close returned before the fetch ended")
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("the fetch is still in flight")
+	}
+	if _, err := epgq.New(h.epgDB.Read).GuideImage(h.ctx, imageKey(address)); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("a state of an ended fetch: %v", err)
+	}
+	<-s.start(imageKey(address+"2"), address+"2", epgq.New(h.epgDB.Write))
+	if _, err := epgq.New(h.epgDB.Read).GuideImage(h.ctx, imageKey(address+"2")); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("a fetch after close: %v", err)
 	}
 }

@@ -103,6 +103,10 @@ func NewGuide(o GuideOptions) *Guide {
 	return g
 }
 
+// Close ends the fetches of programme images in the background and waits for them; call it
+// before epg.db closes.
+func (g *Guide) Close() { g.images.close() }
+
 // WithClock replaces the clock (tests) and returns the receiver.
 func (g *Guide) WithClock(now func() time.Time) *Guide {
 	g.now = now

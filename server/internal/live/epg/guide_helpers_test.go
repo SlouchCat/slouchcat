@@ -123,6 +123,7 @@ func newGuideHarness(t testing.TB, now time.Time) *guideHarness {
 	h.g = NewGuide(GuideOptions{DB: db, EPG: h.epgFile, Channels: h.viewer, Fetch: guideFetchFunc(h.fetchVia), CacheDir: h.cache, Log: log}).
 		WithClock(func() time.Time { return h.now })
 	h.viewer.WithProgrammes(h.g)
+	t.Cleanup(h.g.Close) // before epg.db closes
 	return h
 }
 
