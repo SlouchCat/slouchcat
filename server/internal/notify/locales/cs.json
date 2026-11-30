@@ -79,11 +79,11 @@
   "live_outage_subject": "Kanál nefunguje: {{channel}}",
   "live_outage_body": "Kanál {{channel}} se od {{time}} nepřijímá (zdroj {{source}}). Slouchcat to sám zkouší dál.",
   "live_outage_body_channel": "Kanál {{channel}} se od {{time}} nepřijímá. Slouchcat to sám zkouší dál.",
-  "live_deferred_subject": "Trvalý kanál odložen: {{channel}}",
-  "live_deferred_capacity": "Kanál {{channel}} je od {{time}} odložen: nemohl se spustit, protože byl dosažen limit vstupních streamů nebo paměti pro buffery. Slouchcat ho spustí sám, jakmile bude místo.",
-  "live_deferred_source_rejected": "Kanál {{channel}} je od {{time}} odložen: nemohl se spustit, protože zdroj odmítá další připojení. Slouchcat ho spustí sám, jakmile ke zdroji 60 sekund nebude otevřené žádné jiné připojení.",
-  "live_deferred_memory": "Kanál {{channel}} je od {{time}} odložen: nemohl se spustit, protože operační systém má příliš málo paměti. Slouchcat ho spustí sám, jakmile bude místo.",
-  "live_deferred_yielded": "Kanál {{channel}} je od {{time}} odložen: běžel bez diváků a uvolnil místo novému divákovi. Slouchcat ho spustí sám, jakmile bude místo.",
-  "live_deferred_start_subject": "Trvalé kanály po spuštění odloženy",
-  "live_deferred_start_body": "Po spuštění serveru jsou trvalé kanály odloženy (počet: {{count}}). Zatím se nemohly spustit; Slouchcat je spustí sám, jakmile bude místo nebo jejich zdroj povolí připojení."
+  "live_deferred_subject": "Trvalý kanál odsunut: {{channel}}",
+  "live_deferred_capacity": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože byl dosažen limit vstupů nebo paměti pro buffery. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_source_rejected": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože zdroj odmítá další připojení. Slouchcat ho spustí sám, jakmile ke zdroji 60 sekund nebude otevřené žádné jiné připojení.",
+  "live_deferred_memory": "Kanál {{channel}} je od {{time}} odsunut: nemohl se spustit, protože operační systém má příliš málo paměti. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_yielded": "Kanál {{channel}} je od {{time}} odsunut: běžel bez diváků a uvolnil místo novému divákovi. Slouchcat ho spustí sám, jakmile bude místo.",
+  "live_deferred_start_subject": "Trvalé kanály po spuštění odsunuty",
+  "live_deferred_start_body": "Po spuštění serveru jsou trvalé kanály odsunuty (počet: {{count}}). Zatím se nemohly spustit; Slouchcat je spustí sám, jakmile bude místo nebo jejich zdroj povolí připojení."
 }

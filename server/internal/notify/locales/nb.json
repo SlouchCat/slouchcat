@@ -80,7 +80,7 @@
   "live_outage_body": "Kanalen {{channel}} har ikke blitt mottatt siden {{time}} (kilde {{source}}). Slouchcat fortsetter å prøve av seg selv.",
   "live_outage_body_channel": "Kanalen {{channel}} har ikke blitt mottatt siden {{time}}. Slouchcat fortsetter å prøve av seg selv.",
   "live_deferred_subject": "Permanent kanal utsatt: {{channel}}",
-  "live_deferred_capacity": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi grensen for mottak eller minnet til bufferne er nådd. Slouchcat starter den av seg selv så snart det er plass.",
+  "live_deferred_capacity": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi grensen for innganger eller minnet til bufferne er nådd. Slouchcat starter den av seg selv så snart det er plass.",
   "live_deferred_source_rejected": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi kilden avviser en ekstra tilkobling. Slouchcat starter den av seg selv så snart ingen annen tilkobling til kilden har vært åpen på 60 sekunder.",
   "live_deferred_memory": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi operativsystemet har for lite minne. Slouchcat starter den av seg selv så snart det er plass.",
   "live_deferred_yielded": "Kanalen {{channel}} har vært utsatt siden {{time}}: den gikk uten seere og ga plass til en ny seer. Slouchcat starter den av seg selv så snart det er plass.",

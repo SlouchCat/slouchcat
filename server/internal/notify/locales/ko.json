@@ -79,11 +79,11 @@
   "live_outage_subject": "채널 수신 중단: {{channel}}",
   "live_outage_body": "{{channel}} 채널이 {{time}}부터 수신되지 않아요(소스: {{source}}). Slouchcat이 계속 자동으로 시도해요.",
   "live_outage_body_channel": "{{channel}} 채널이 {{time}}부터 수신되지 않아요. Slouchcat이 계속 자동으로 시도해요.",
-  "live_deferred_subject": "상시 수신 채널 대기 중: {{channel}}",
-  "live_deferred_capacity": "{{channel}} 채널이 {{time}}부터 대기 중이에요. 수신 한도나 버퍼용 메모리 한도에 도달해 시작하지 못했어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
-  "live_deferred_source_rejected": "{{channel}} 채널이 {{time}}부터 대기 중이에요. 소스가 추가 연결을 거부해 시작하지 못했어요. 소스에 다른 연결이 60초 동안 열려 있지 않으면 Slouchcat이 자동으로 시작해요.",
-  "live_deferred_memory": "{{channel}} 채널이 {{time}}부터 대기 중이에요. 운영 체제의 메모리가 부족해 시작하지 못했어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
-  "live_deferred_yielded": "{{channel}} 채널이 {{time}}부터 대기 중이에요. 시청자 없이 수신하다가 새 시청자에게 자리를 내줬어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
-  "live_deferred_start_subject": "시작 후 상시 수신 채널 대기 중",
-  "live_deferred_start_body": "서버가 시작된 뒤 상시 수신 채널이 대기 중이에요(개수: {{count}}). 아직 시작하지 못했어요. 자리가 나거나 소스가 연결을 허용하면 Slouchcat이 자동으로 시작해요."
+  "live_deferred_subject": "상시 수신 채널 연기됨: {{channel}}",
+  "live_deferred_capacity": "{{channel}} 채널이 {{time}}부터 연기됐어요. 수신 한도나 버퍼용 메모리 한도에 도달해 시작하지 못했어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
+  "live_deferred_source_rejected": "{{channel}} 채널이 {{time}}부터 연기됐어요. 소스가 추가 연결을 거부해 시작하지 못했어요. 소스에 다른 연결이 60초 동안 열려 있지 않으면 Slouchcat이 자동으로 시작해요.",
+  "live_deferred_memory": "{{channel}} 채널이 {{time}}부터 연기됐어요. 운영 체제의 메모리가 부족해 시작하지 못했어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
+  "live_deferred_yielded": "{{channel}} 채널이 {{time}}부터 연기됐어요. 시청자 없이 수신하다가 새 시청자에게 자리를 내줬어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
+  "live_deferred_start_subject": "시작 후 상시 수신 채널 연기됨",
+  "live_deferred_start_body": "서버가 시작된 뒤 상시 수신 채널이 연기됐어요(개수: {{count}}). 아직 시작하지 못했어요. 자리가 나거나 소스가 연결을 허용하면 Slouchcat이 자동으로 시작해요."
 }

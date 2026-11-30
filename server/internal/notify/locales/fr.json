@@ -79,11 +79,11 @@
   "live_outage_subject": "Chaîne hors service : {{channel}}",
   "live_outage_body": "La chaîne {{channel}} n’est plus reçue depuis {{time}} (source {{source}}). Slouchcat continue d’essayer de lui-même.",
   "live_outage_body_channel": "La chaîne {{channel}} n’est plus reçue depuis {{time}}. Slouchcat continue d’essayer de lui-même.",
-  "live_deferred_subject": "Chaîne permanente mise en attente : {{channel}}",
-  "live_deferred_capacity": "La chaîne {{channel}} est mise en attente depuis {{time}} : elle n’a pas pu démarrer, car la limite de flux entrants ou celle de la mémoire des tampons est atteinte. Slouchcat la démarre de lui-même dès qu’il y a de la place.",
-  "live_deferred_source_rejected": "La chaîne {{channel}} est mise en attente depuis {{time}} : elle n’a pas pu démarrer, car la source refuse une connexion supplémentaire. Slouchcat la démarre de lui-même dès qu’aucune autre connexion à la source n’aura été ouverte pendant 60 secondes.",
-  "live_deferred_memory": "La chaîne {{channel}} est mise en attente depuis {{time}} : elle n’a pas pu démarrer, car le système d’exploitation manque de mémoire. Slouchcat la démarre de lui-même dès qu’il y a de la place.",
-  "live_deferred_yielded": "La chaîne {{channel}} est mise en attente depuis {{time}} : elle tournait sans spectateur et a laissé la place à un nouveau spectateur. Slouchcat la redémarre de lui-même dès qu’il y a de la place.",
-  "live_deferred_start_subject": "Chaînes permanentes mises en attente après le démarrage",
-  "live_deferred_start_body": "Après le démarrage du serveur, des chaînes permanentes sont mises en attente (nombre : {{count}}). Elles n’ont pas encore pu démarrer ; Slouchcat les démarre de lui-même dès qu’il y a de la place ou que leur source accepte une connexion."
+  "live_deferred_subject": "Chaîne permanente reportée : {{channel}}",
+  "live_deferred_capacity": "La chaîne {{channel}} est reportée depuis {{time}} : elle n’a pas pu démarrer, car la limite d’entrées ou celle de la mémoire des tampons est atteinte. Slouchcat la démarre de lui-même dès qu’il y a de la place.",
+  "live_deferred_source_rejected": "La chaîne {{channel}} est reportée depuis {{time}} : elle n’a pas pu démarrer, car la source refuse une connexion supplémentaire. Slouchcat la démarre de lui-même dès qu’aucune autre connexion à la source n’aura été ouverte pendant 60 secondes.",
+  "live_deferred_memory": "La chaîne {{channel}} est reportée depuis {{time}} : elle n’a pas pu démarrer, car le système d’exploitation manque de mémoire. Slouchcat la démarre de lui-même dès qu’il y a de la place.",
+  "live_deferred_yielded": "La chaîne {{channel}} est reportée depuis {{time}} : elle tournait sans spectateur et a laissé la place à un nouveau spectateur. Slouchcat la redémarre de lui-même dès qu’il y a de la place.",
+  "live_deferred_start_subject": "Chaînes permanentes reportées après le démarrage",
+  "live_deferred_start_body": "Après le démarrage du serveur, des chaînes permanentes sont reportées (nombre : {{count}}). Elles n’ont pas encore pu démarrer ; Slouchcat les démarre de lui-même dès qu’il y a de la place ou que leur source accepte une connexion."
 }
