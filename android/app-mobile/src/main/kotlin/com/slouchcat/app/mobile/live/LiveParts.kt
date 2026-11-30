@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -209,6 +210,8 @@ fun ChannelRow(
     onFavorite: (() -> Unit)? = null,
     busy: Boolean = false,
     current: Boolean = false,
+    /** Since stage 2 (`14` LS-02 «Menü ⋯»): the sheet of the channel. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val line = channelLine(channel)
@@ -255,6 +258,9 @@ fun ChannelRow(
                 enabled = !busy,
                 modifier = Modifier.semantics { selected = channel.favorite },
             )
+        }
+        if (onMenu != null) {
+            SlouchcatIconButton(SlouchcatIcon.Dots, stringResource(R.string.live_guide_actions, channel.name), onClick = onMenu, tint = c.tx2, modifier = Modifier.testTag(LiveChannelsKeys.menu(channel.id)))
         }
     }
 }

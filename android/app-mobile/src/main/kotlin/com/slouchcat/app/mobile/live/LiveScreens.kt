@@ -52,6 +52,7 @@ import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveStart
 import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.ListRow
 import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SectionTitle
 import com.slouchcat.core.design.SheetActions
@@ -102,6 +103,12 @@ interface LiveChannelsEvents {
     fun onWatch(channel: LiveChannel)
     fun onNearEnd()
     fun onRetry()
+
+    /** «Senderprogramm» of the menu ⋯ (stage 2). */
+    fun onChannelProgramme(channel: LiveChannel) = Unit
+
+    /** «Details zu …» of what runs now, from the menu ⋯ (stage 2). */
+    fun onDetails(ref: String) = Unit
 }
 
 /** What LS-03 can be asked to do. */
@@ -346,6 +353,7 @@ fun LiveChannelsScreen(
     guide: Boolean = false,
 ) {
     var sheet by rememberSaveable { mutableStateOf(initialFilterSheet) }
+    var menu by rememberSaveable { mutableStateOf<Long?>(null) }
     val query = ui.query
     val all = ui.all
     val count = when {
@@ -367,7 +375,14 @@ fun LiveChannelsScreen(
             when (val items = channels.items) {
                 is Loadable.Ready -> {
                     items(items.value, key = { it.id }) { channel ->
-                        ChannelRow(channel, server, onWatch = { events.onWatch(channel) }, onFavorite = { events.onFavorite(channel) }, busy = channel.id in ui.busy)
+                        ChannelRow(
+                            channel,
+                            server,
+                            onWatch = { events.onWatch(channel) },
+                            onFavorite = { events.onFavorite(channel) },
+                            busy = channel.id in ui.busy,
+                            onMenu = if (guide) ({ menu = channel.id }) else null,
+                        )
                         HorizontalDivider(color = SlouchcatTheme.colors.line)
                     }
                     item("more") {
@@ -387,6 +402,43 @@ fun LiveChannelsScreen(
         }
     }
     if (sheet) FilterSheet(ui, channels, events, onClose = { sheet = false })
+    val chosen = menu?.let { id -> (channels.items as? Loadable.Ready)?.value?.firstOrNull { it.id == id } }
+    if (chosen != null) ChannelMenuSheet(chosen, events, onClose = { menu = null })
+}
+
+/**
+ * The menu ⋯ of a channel row (`14` LS-02, mockup `channels.js` `chMenu`): «Senderprogramm»,
+ * «Details zu …» of what runs now (with programme data), «… zu Meine Sender» or «… aus Meine
+ * Sender»; «Schliessen».
+ */
+@Composable
+private fun ChannelMenuSheet(channel: LiveChannel, events: LiveChannelsEvents, onClose: () -> Unit) {
+    val title = channelTitle(channel)
+    SlouchcatSheet(title, onDismiss = onClose) {
+        SheetTitle(title)
+        ListRow(stringResource(R.string.live_programme_channelProgramme), icon = SlouchcatIcon.List, onClick = {
+            onClose()
+            events.onChannelProgramme(channel)
+        }, modifier = Modifier.testTag(LiveChannelsKeys.MENU_PROGRAMME))
+        channel.now?.let { running ->
+            ListRow(stringResource(R.string.live_programme_details, running.title), icon = SlouchcatIcon.Info, subtitle = programmeRange(running), onClick = {
+                onClose()
+                events.onDetails(running.ref)
+            }, modifier = Modifier.testTag(LiveChannelsKeys.MENU_DETAILS))
+        }
+        ListRow(
+            stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name),
+            icon = if (channel.favorite) SlouchcatIcon.HeartOn else SlouchcatIcon.Heart,
+            onClick = {
+                onClose()
+                events.onFavorite(channel)
+            },
+            modifier = Modifier.testTag(LiveChannelsKeys.MENU_FAVORITE),
+        )
+        SheetActions {
+            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f))
+        }
+    }
 }
 
 /** The search and «Filter (n)», below them the active filters (`ActiveFilters` of the phone). */
@@ -616,6 +668,12 @@ private fun ArrangeRow(channel: LiveChannel, index: Int, count: Int, server: Htt
 /** The test tags of LS-02. */
 object LiveChannelsKeys {
     const val GROUP_HEAD = "live-channels-group-head"
+    const val MENU_PROGRAMME = "live-channel-menu-programme"
+    const val MENU_DETAILS = "live-channel-menu-details"
+    const val MENU_FAVORITE = "live-channel-menu-favorite"
+
+    /** The button ⋯ of a channel row. */
+    fun menu(channelId: Long) = "live-channel-menu-$channelId"
 
     /** An entry of «Gruppe» in LD-09. */
     fun list(list: LiveZapList) = "live-channels-list-${listKey(list)}"

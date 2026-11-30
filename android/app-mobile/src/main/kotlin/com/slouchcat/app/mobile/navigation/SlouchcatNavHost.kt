@@ -135,13 +135,17 @@ fun SlouchcatNavHost(graph: AppGraph) {
                 },
                 accessory = graph.registry.accessory?.let { accessory -> { if (profile != null) accessory(app) } },
             ) {
-                NavHost(navController = nav, startDestination = start, modifier = Modifier.fillMaxSize().background(SlouchcatTheme.colors.bg)) {
-                    setupDestination(graph, navigator)
-                    signInDestination(graph, navigator)
-                    profilesDestination(graph, navigator)
-                    for (feature in graph.registry.features) {
-                        with(feature) { register(app) }
+                Box(Modifier.fillMaxSize()) {
+                    NavHost(navController = nav, startDestination = start, modifier = Modifier.fillMaxSize().background(SlouchcatTheme.colors.bg)) {
+                        setupDestination(graph, navigator)
+                        signInDestination(graph, navigator)
+                        profilesDestination(graph, navigator)
+                        for (feature in graph.registry.features) {
+                            with(feature) { register(app) }
+                        }
                     }
+                    // Bands over every page (a live TV reminder that is due), only with a chosen profile.
+                    if (profile != null) graph.registry.banners.forEach { banner -> banner(app) }
                 }
             }
         }

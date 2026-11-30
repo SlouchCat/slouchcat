@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -161,6 +162,41 @@ class LiveTvFeature(
     }
 
     /**
+     * The band of a due reminder over every page (`14` 3.13), only with the right and on a server
+     * with the guide; «Einschalten» tunes the channel (in place of a player that runs).
+     */
+    override val banner: @Composable (AppScope) -> Unit = { app -> ReminderBand(app) }
+
+    @Composable
+    private fun ReminderBand(app: AppScope) {
+        val graph = app.graph
+        val access = accessOf(graph)
+        val tv by access.tv.collectAsStateWithLifecycle()
+        val guide by access.guide.collectAsStateWithLifecycle()
+        val active = tv && guide
+        val watch = remember(graph) { LiveReminderWatch(repository(graph)) { graph.session.server } }
+        val bell by graph.media.unreadCount.count.collectAsStateWithLifecycle()
+        // When the app comes to the front, when the bell changes (a push arrived) and every few minutes.
+        var started by remember { mutableIntStateOf(0) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { started++ }
+        LaunchedEffect(active, bell, started) { if (active) watch.refresh() }
+        RefreshEvery(watch, active)
+        if (!active) return
+        val reminders by watch.reminders.collectAsStateWithLifecycle()
+        val dismissed by watch.dismissed.collectAsStateWithLifecycle()
+        val now = rememberNow()
+        LiveReminderBandHost(
+            dueReminder(reminders, now, dismissed),
+            now,
+            onWatch = { reminder ->
+                watch.dismiss(reminder)
+                app.navigator.openTab(LiveWatchRoute(reminder.channel.id), setOf(LiveWatchRoute::class))
+            },
+            onClose = watch::dismiss,
+        )
+    }
+
+    /**
      * The links of the push messages of reminders (`notify` stage 2): `live/reminders` and
      * `live/programs/<ref>`, each above the start page of the area, so Back leads out.
      */
@@ -238,6 +274,8 @@ class LiveTvFeature(
                     override fun onWatch(channel: LiveChannel) = watch(channel, vm.zapList())
                     override fun onNearEnd() = vm.onNearEnd()
                     override fun onRetry() = vm.retry()
+                    override fun onChannelProgramme(channel: LiveChannel) = channelProgramme(channel)
+                    override fun onDetails(ref: String) = details(ref)
                 },
                 snackbar = snackbar,
             )

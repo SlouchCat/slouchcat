@@ -1,6 +1,7 @@
 package com.slouchcat.app.mobile.live
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -467,7 +469,7 @@ private fun GuideGrid(ui: LiveGuideUi, rows: List<LiveGuideRow>, server: HttpUrl
                         )
                     }
                 }
-                for (row in rows) GridRow(row, ui.from, ui.to, width, now, events)
+                for (row in rows) GridRow(row, ui.from, ui.to, width, now, scroll, events)
             }
         }
         LaunchedEffect(rows.size) { events.onNearEnd() }
@@ -476,13 +478,13 @@ private fun GuideGrid(ui: LiveGuideUi, rows: List<LiveGuideRow>, server: HttpUrl
 }
 
 @Composable
-private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.compose.ui.unit.Dp, now: Long, events: LiveGuideEvents) {
+private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.compose.ui.unit.Dp, now: Long, scroll: ScrollState, events: LiveGuideEvents) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(8.dp)
     Box(Modifier.width(width).height(GRID_ROW).padding(vertical = 3.dp)) {
         if (row.programmes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(horizontal = 1.dp).clip(shape).background(c.s1), contentAlignment = Alignment.CenterStart) {
-                Text(stringResource(R.string.live_epg_noneButPlays), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.padding(horizontal = 10.dp))
+                Text(stringResource(R.string.live_epg_noneButPlays), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.keepInView(scroll, 0.dp).padding(horizontal = 10.dp))
             }
         }
         for (p in row.programmes) {
@@ -511,8 +513,11 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(p.title, style = SlouchcatType.label, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(clockText(p.start), style = SlouchcatType.caption, color = c.tx2, maxLines = 1)
+                // A programme that began left of the visible part keeps its title in view (`14` 4.1).
+                Column(Modifier.fillMaxWidth().keepInView(scroll, x), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(p.title, style = SlouchcatType.label, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(clockText(p.start), style = SlouchcatType.caption, color = c.tx2, maxLines = 1)
+                }
                 if (time == ProgrammeTime.Running) p.progressAt(now)?.let { ProgrammeProgress(it) }
             }
         }
@@ -520,6 +525,18 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
             Box(Modifier.offset(x = GRID_DP_PER_MINUTE * ((now - from) / MINUTE_MS).toInt()).width(2.dp).fillMaxHeight().background(c.accent))
         }
     }
+}
+
+/**
+ * Moves the content of a cell that begins at [start] in the swiped grid right as far as the grid
+ * is swiped past it, and narrows it by as much, so its title stays in view; the last
+ * [GRID_MIN_CELL] of the cell keep it. Read while placing: swiping recomposes nothing.
+ */
+private fun Modifier.keepInView(scroll: ScrollState, start: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val room = (constraints.maxWidth - GRID_MIN_CELL.roundToPx()).coerceAtLeast(0)
+    val shift = (scroll.value - start.roundToPx()).coerceIn(0, room)
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - shift))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(shift, 0) }
 }
 
 /**
