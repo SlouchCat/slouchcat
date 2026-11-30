@@ -42,7 +42,8 @@ const updateLiveConfig = `-- name: UpdateLiveConfig :exec
 UPDATE live_config
 SET max_ingests = ?1, ring_budget_mb = ?2, grace_seconds = ?3,
     max_sessions = ?4, transcode_share_pct = ?5,
-    alert_after_minutes = ?6, alert_used_only = ?7, updated_at = ?8
+    alert_after_minutes = ?6, alert_used_only = ?7,
+    epg_days = ?8, epg_lookback_hours = ?9, epg_images = ?10, updated_at = ?11
 WHERE id = 1
 `
 
@@ -54,9 +55,13 @@ type UpdateLiveConfigParams struct {
 	TranscodeSharePct int64
 	AlertAfterMinutes int64
 	AlertUsedOnly     int64
+	EpgDays           int64
+	EpgLookbackHours  int64
+	EpgImages         int64
 	Now               int64
 }
 
+// The epg_* columns are the guide window and the programme images of stage 2 (migration 00094).
 // ring_budget_mb NULL: an eighth of the memory, at most 512 MB (04 14.3).
 func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigParams) error {
 	_, err := q.db.ExecContext(ctx, updateLiveConfig,
@@ -67,6 +72,9 @@ func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigPara
 		arg.TranscodeSharePct,
 		arg.AlertAfterMinutes,
 		arg.AlertUsedOnly,
+		arg.EpgDays,
+		arg.EpgLookbackHours,
+		arg.EpgImages,
 		arg.Now,
 	)
 	return err
