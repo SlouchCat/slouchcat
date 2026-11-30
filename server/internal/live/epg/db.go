@@ -305,7 +305,8 @@ func (s *Service) removeSourceFiles(id int64) {
 	}
 }
 
-// removeStrayFiles removes the files of sources that no longer exist.
+// removeStrayFiles removes the files of sources that no longer exist; a file of the last hour
+// stays (a source created after known was read).
 func (s *Service) removeStrayFiles(known map[int64]bool) int64 {
 	entries, err := os.ReadDir(s.epgDir())
 	if err != nil {
@@ -315,6 +316,9 @@ func (s *Service) removeStrayFiles(known map[int64]bool) int64 {
 	for _, e := range entries {
 		id, ok := fileSourceID(e.Name())
 		if !ok || known[id] {
+			continue
+		}
+		if fi, err := e.Info(); err != nil || time.Since(fi.ModTime()) < time.Hour {
 			continue
 		}
 		if os.Remove(filepath.Join(s.epgDir(), e.Name())) == nil {

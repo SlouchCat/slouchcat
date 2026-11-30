@@ -385,6 +385,8 @@ func TestImpRebuildAndReconcile(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(h.svc.sourceFile(777), []byte("x"), 0o600)
+	old := time.Now().Add(-2 * time.Hour)
+	_ = os.Chtimes(h.svc.sourceFile(777), old, old)
 	_ = h.svc.Close()
 	h.open()
 	if h.epgCount(`SELECT count(*) FROM epg_channels WHERE source_id = 777`) != 0 {
@@ -392,6 +394,13 @@ func TestImpRebuildAndReconcile(t *testing.T) {
 	}
 	if _, err := os.Stat(h.svc.sourceFile(777)); !errors.Is(err, os.ErrNotExist) {
 		t.Error("file of a deleted source kept")
+	}
+	// And by the cleanup, when the source went with its Xtream source while the server ran.
+	if _, err := h.svc.epg.Write.ExecContext(h.ctx, `INSERT INTO epg_channels (source_id, xmltv_id, display_names, name_norm, last_seen_at) VALUES (778, 'x', '[]', '', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.Prune(h.ctx); err != nil || h.epgCount(`SELECT count(*) FROM epg_channels WHERE source_id = 778`) != 0 {
+		t.Errorf("cleanup left rows of a deleted source: %v", err)
 	}
 	if err := h.svc.DeleteEPGSource(h.ctx, id); err != nil {
 		t.Fatal(err)

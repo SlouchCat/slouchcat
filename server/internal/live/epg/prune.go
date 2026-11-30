@@ -9,8 +9,8 @@ import (
 )
 
 // Prune is the cleanup of epg.db, a task of jobs.prune (09 11): programmes that ended before the
-// lookback, titles without a programme (not while an import runs: its stage names titles by text)
-// and the files of sources that no longer exist, 500 rows per transaction. It returns the number
+// lookback, titles without a programme (not while an import runs: its stage names titles by text),
+// the rows and files of sources that no longer exist, 500 rows per transaction. It returns the number
 // of rows and files removed. epg.db gets no VACUUM while the server runs. The programme images and
 // the reminders have cleanups of their own (images.go, package reminder).
 func (s *Service) Prune(ctx context.Context) (int64, error) {
@@ -58,6 +58,13 @@ func (s *Service) Prune(ctx context.Context) (int64, error) {
 			}
 		}
 	}
+	// A source removed with its Xtream source (the cascade of slouchcat.db) leaves its rows in
+	// epg.db (RD-23). epg.db is read first: a source created after the list of slouchcat.db has
+	// no rows in it yet, and ids are never used twice (AUTOINCREMENT).
+	held, err := w.ImpSourceIDs(ctx)
+	if err != nil {
+		return total, fmt.Errorf("prune live epg sources: %w", err)
+	}
 	ids, err := s.read.ListLiveEPGSourceIDs(ctx)
 	if err != nil {
 		return total, fmt.Errorf("prune live epg files: %w", err)
@@ -65,6 +72,14 @@ func (s *Service) Prune(ctx context.Context) (int64, error) {
 	known := make(map[int64]bool, len(ids))
 	for _, id := range ids {
 		known[id] = true
+	}
+	for _, id := range held {
+		if !known[id] {
+			if err := s.dropSourceData(ctx, id); err != nil {
+				return total, err
+			}
+			total++
+		}
 	}
 	return total + s.removeStrayFiles(known), nil
 }
