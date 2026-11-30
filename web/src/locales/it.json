@@ -11608,6 +11608,7 @@
       "pausedLabel": "{{pill}}, {{offset}} indietro rispetto alla diretta, torna alla diretta",
       "sinceMax": "dalle {{time}} (al massimo {{duration}})",
       "liveEdge": "Diretta {{time}}",
+      "positionAt": "Posizione {{time}}",
       "programmeFrom": "dalle {{time}} {{title}}",
       "later": "{{time}} (più tardi)",
       "programmeProgress": "Avanzamento del programma",

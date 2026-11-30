@@ -10714,6 +10714,7 @@
       "pausedLabel": "{{pill}}, 라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
       "sinceMax": "{{time}}부터(최대 {{duration}})",
       "liveEdge": "라이브 {{time}}",
+      "positionAt": "재생 위치 {{time}}",
       "programmeFrom": "{{time}}부터 {{title}}",
       "later": "{{time}} (이후)",
       "programmeProgress": "프로그램 진행 상황",

@@ -11608,6 +11608,7 @@
       "pausedLabel": "{{pill}}, {{offset}} de retard sur le direct, retour au direct",
       "sinceMax": "dès {{time}} (au plus {{duration}})",
       "liveEdge": "Direct {{time}}",
+      "positionAt": "Position {{time}}",
       "programmeFrom": "dès {{time}} {{title}}",
       "later": "{{time}} (plus tard)",
       "programmeProgress": "Progression de l’émission",

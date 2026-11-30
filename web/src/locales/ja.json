@@ -10714,6 +10714,7 @@
       "pausedLabel": "{{pill}}、ライブより{{offset}}遅れ、ライブに戻る",
       "sinceMax": "{{time}}から（最長{{duration}}）",
       "liveEdge": "ライブ {{time}}",
+      "positionAt": "再生位置 {{time}}",
       "programmeFrom": "{{time}}から {{title}}",
       "later": "{{time}}（この後）",
       "programmeProgress": "番組の進行状況",

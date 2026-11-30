@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, {{offset}} efter live, tillbaka till live",
       "sinceMax": "från {{time}} (högst {{duration}})",
       "liveEdge": "Live {{time}}",
+      "positionAt": "Position {{time}}",
       "programmeFrom": "från {{time}} {{title}}",
       "later": "{{time}} (senare)",
       "programmeProgress": "Programmets förlopp",

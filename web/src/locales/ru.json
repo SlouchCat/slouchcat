@@ -12055,6 +12055,7 @@
       "pausedLabel": "{{pill}}, отставание от эфира на {{offset}}, вернуться в эфир",
       "sinceMax": "с {{time}} (не более {{duration}})",
       "liveEdge": "В эфире {{time}}",
+      "positionAt": "Позиция {{time}}",
       "programmeFrom": "с {{time}} {{title}}",
       "later": "{{time}} (позже)",
       "programmeProgress": "Ход передачи",

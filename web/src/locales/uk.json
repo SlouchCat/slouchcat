@@ -12055,6 +12055,7 @@
       "pausedLabel": "{{pill}}, відставання від ефіру: {{offset}}, повернутися в ефір",
       "sinceMax": "з {{time}} (щонайбільше {{duration}})",
       "liveEdge": "Наживо {{time}}",
+      "positionAt": "Позиція {{time}}",
       "programmeFrom": "з {{time}} {{title}}",
       "later": "{{time}} (пізніше)",
       "programmeProgress": "Перебіг передачі",

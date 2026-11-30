@@ -11164,6 +11164,7 @@
       "pausedLabel": "{{pill}}, {{offset}} zeitversetzt, zurück zu Live",
       "sinceMax": "ab {{time}} (höchstens {{duration}})",
       "liveEdge": "Live {{time}}",
+      "positionAt": "Position {{time}}",
       "programmeFrom": "ab {{time}} {{title}}",
       "later": "{{time}} (später)",
       "programmeProgress": "Fortschritt der Sendung",

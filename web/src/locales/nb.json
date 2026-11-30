@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, {{offset}} bak direkte, tilbake til direkte",
       "sinceMax": "fra {{time}} (høyst {{duration}})",
       "liveEdge": "Direkte {{time}}",
+      "positionAt": "Posisjon {{time}}",
       "programmeFrom": "fra {{time}} {{title}}",
       "later": "{{time}} (senere)",
       "programmeProgress": "Programmets framdrift",

@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, {{offset}} achter op live, terug naar live",
       "sinceMax": "vanaf {{time}} (maximaal {{duration}})",
       "liveEdge": "Live {{time}}",
+      "positionAt": "Positie {{time}}",
       "programmeFrom": "vanaf {{time}} {{title}}",
       "later": "{{time}} (later)",
       "programmeProgress": "Voortgang van het programma",

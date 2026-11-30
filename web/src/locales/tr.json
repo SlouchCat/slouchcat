@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, canlının {{offset}} gerisinde, canlıya dön",
       "sinceMax": "{{time}} itibarıyla (en fazla {{duration}})",
       "liveEdge": "Canlı {{time}}",
+      "positionAt": "Oynatma konumu {{time}}",
       "programmeFrom": "{{time}} başlangıçlı {{title}}",
       "later": "{{time}} (daha sonra)",
       "programmeProgress": "Programın ilerlemesi",

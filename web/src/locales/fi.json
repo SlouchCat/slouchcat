@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, {{offset}} livestä jäljessä, takaisin liveen",
       "sinceMax": "alkaen {{time}} (enintään {{duration}})",
       "liveEdge": "Live {{time}}",
+      "positionAt": "Toistokohta {{time}}",
       "programmeFrom": "{{time}} alkaen {{title}}",
       "later": "{{time}} (myöhemmin)",
       "programmeProgress": "Ohjelman eteneminen",

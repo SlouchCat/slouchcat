@@ -12055,6 +12055,7 @@
       "pausedLabel": "{{pill}}, {{offset}} za transmisją, wróć do transmisji",
       "sinceMax": "od {{time}} (najwyżej {{duration}})",
       "liveEdge": "Na żywo {{time}}",
+      "positionAt": "Pozycja {{time}}",
       "programmeFrom": "od {{time}} {{title}}",
       "later": "{{time}} (później)",
       "programmeProgress": "Postęp programu",

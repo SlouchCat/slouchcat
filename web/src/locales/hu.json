@@ -11161,6 +11161,7 @@
       "pausedLabel": "{{pill}}, {{offset}} az élőadás mögött, vissza az élőhöz",
       "sinceMax": "innen: {{time}} (legfeljebb {{duration}})",
       "liveEdge": "Élő {{time}}",
+      "positionAt": "Pozíció {{time}}",
       "programmeFrom": "Kezdete: {{time}} {{title}}",
       "later": "{{time}} (később)",
       "programmeProgress": "A műsor előrehaladása",

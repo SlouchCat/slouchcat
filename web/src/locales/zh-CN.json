@@ -10714,6 +10714,7 @@
       "pausedLabel": "{{pill}}，落后直播 {{offset}}，回到直播",
       "sinceMax": "自 {{time}} 起（最长 {{duration}}）",
       "liveEdge": "直播 {{time}}",
+      "positionAt": "播放位置 {{time}}",
       "programmeFrom": "{{time}} 起 {{title}}",
       "later": "{{time}}（稍后）",
       "programmeProgress": "节目进度",

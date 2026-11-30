@@ -11164,6 +11164,7 @@
       "pausedLabel": "{{pill}}, {{offset}} behind live, back to live",
       "sinceMax": "from {{time}} (at most {{duration}})",
       "liveEdge": "Live {{time}}",
+      "positionAt": "Position {{time}}",
       "programmeFrom": "from {{time}} {{title}}",
       "later": "{{time}} (later)",
       "programmeProgress": "Programme progress",
