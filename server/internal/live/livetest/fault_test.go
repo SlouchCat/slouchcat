@@ -216,7 +216,7 @@ func TestFaultCutAndDrop(t *testing.T) {
 // Counters per path and channel, with the request headers.
 func TestCounters(t *testing.T) {
 	s := startSim(t, 1, map[string]SynthOptions{"a": {}})
-	for _, p := range []string{"/ts/a/1.ts", "/ts/a/2.ts", "/ts/a/2.ts"} {
+	for i, p := range []string{"/ts/a/1.ts", "/ts/a/2.ts", "/ts/a/2.ts"} {
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, s.URL(p), nil)
 		req.Header.Set("User-Agent", "LivetestClient/1.0")
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -226,8 +226,11 @@ func TestCounters(t *testing.T) {
 			resp.Body.Close()
 		}
 		cancel()
+		// One request after the other: the simulator notices a hang-up a moment after the
+		// client, and under load the next request could otherwise overlap the last one
+		// (MaxOpen 2).
+		eventually(t, "closed connections", func() bool { return s.ChannelStats("a").Closed == i+1 })
 	}
-	eventually(t, "closed connections", func() bool { return s.ChannelStats("a").Closed == 3 })
 	if st := s.Stats("/ts/a/2.ts"); st.Requests != 2 || st.Bytes == 0 || st.MaxOpen != 1 {
 		t.Errorf("path stats %+v", st)
 	}
