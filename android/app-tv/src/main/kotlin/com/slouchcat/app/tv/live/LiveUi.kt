@@ -32,6 +32,9 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +48,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.ControlChip
 import com.slouchcat.app.tv.browse.PageHead
+import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.CardShape
 import com.slouchcat.app.tv.ui.FocusMemory
@@ -56,6 +60,11 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.browse.live.ProgrammeTime
+import com.slouchcat.core.browse.live.minutesLeft
+import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
@@ -75,8 +84,8 @@ import java.util.Locale
  * number entry (`ChannelNumberEntry`, `14` 6.7).
  */
 
-/** The tabs of the live TV area in stage 1a (`14` 1.1: Programm, Aufnahmen, Erinnerungen come later). */
-enum class LiveTab { Start, Channels }
+/** The tabs of the live TV area (`14` 1.1): since stage 2 Programm and Erinnerungen (on a server with the guide); Aufnahmen come with stage 5. */
+enum class LiveTab { Start, Channels, Guide, Reminders }
 
 /** The logo of [channel] as an address of its own server, `null` without a stored logo (initials). */
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): String? {
@@ -115,27 +124,42 @@ fun channelTitle(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_player_title, it.toString(), channel.name) } ?: channel.name
 
 /**
- * The second line of a channel without programme data (stage 1a has none), as a screen reader says
- * it: «Gestört · Gerade nicht erreichbar», or «Keine Programmdaten».
+ * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar»,
+ * since stage 2 what runs now («Jetzt: Testsendung, 20:10–22:00»), or «Keine Programmdaten».
  */
 @Composable
-fun channelLine(channel: LiveChannel): String =
-    if (channel.state == LiveChannelState.DISTURBED) {
-        stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
-    } else {
-        stringResource(R.string.live_epg_none)
+fun channelLine(channel: LiveChannel): String {
+    val running = channel.now
+    return when {
+        channel.state == LiveChannelState.DISTURBED ->
+            stringResource(R.string.live_channels_disturbed) + stringResource(R.string.format_separator) + stringResource(R.string.live_channels_unavailable)
+        running != null -> stringResource(R.string.live_epg_now) + ": " + running.title + ", " + programmeRange(running)
+        else -> stringResource(R.string.live_epg_none)
     }
+}
 
 /**
  * The head of a live TV page: the title with its icon and count, below it the tab row as chips
  * (`14` 1.1 TV: ↑ from the first content row leads into it, ↓ back).
  */
 @Composable
-fun LiveHead(title: String, count: String?, tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier) {
+fun LiveHead(title: String, count: String?, tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) {
     Column(modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
         PageHead(SlouchcatIcon.Tv.vector, title, count)
+        LiveTabRow(tab, focus, onTab, Modifier.padding(top = TvDimens.xs), guide)
+    }
+}
+
+/** The tab row alone (LS-04, which needs the height for its rows). */
+@Composable
+fun LiveTabs(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) =
+    LiveTabRow(tab, focus, onTab, modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX), guide)
+
+@Composable
+private fun LiveTabRow(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier, guide: Boolean) {
+    run {
         Row(
-            Modifier.padding(top = TvDimens.xs),
+            modifier,
             horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
         ) {
             ControlChip(
@@ -152,6 +176,23 @@ fun LiveHead(title: String, count: String?, tab: LiveTab, focus: FocusMemory, on
                 on = tab == LiveTab.Channels,
                 modifier = Modifier.focusKey(focus, LiveKeys.TAB_CHANNELS),
             )
+            // Only on a server with the programme guide (contract 1.49.0, `docs/dev/VERTRAEGLICHKEIT.md`).
+            if (guide) {
+                ControlChip(
+                    stringResource(R.string.live_tabs_guide),
+                    SlouchcatIcon.Grid.vector,
+                    onClick = { onTab(LiveTab.Guide) },
+                    on = tab == LiveTab.Guide,
+                    modifier = Modifier.focusKey(focus, LiveKeys.TAB_GUIDE).testTag(LiveKeys.TAB_GUIDE),
+                )
+                ControlChip(
+                    stringResource(R.string.live_tabs_reminders),
+                    SlouchcatIcon.Bell.vector,
+                    onClick = { onTab(LiveTab.Reminders) },
+                    on = tab == LiveTab.Reminders,
+                    modifier = Modifier.focusKey(focus, LiveKeys.TAB_REMINDERS).testTag(LiveKeys.TAB_REMINDERS),
+                )
+            }
         }
     }
 }
@@ -245,7 +286,18 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onClick: () -> Unit, mod
 fun StateLine(channel: LiveChannel, modifier: Modifier = Modifier, ink: Color? = null) {
     val c = SlouchcatTheme.colors
     if (channel.state != LiveChannelState.DISTURBED) {
-        Text(stringResource(R.string.live_epg_none), style = TvType.small, color = ink ?: c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        val running = channel.now
+        if (running == null) {
+            Text(stringResource(R.string.live_epg_none), style = TvType.small, color = ink ?: c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        } else {
+            // Since stage 2: what runs now, its time and how far it is (`14` 6.1).
+            val now = rememberNow()
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(TvDimens.s), verticalAlignment = Alignment.CenterVertically) {
+                Text(running.title, style = TvType.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = ink ?: c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(programmeRange(running), style = TvType.small, color = ink ?: c.tx2, maxLines = 1)
+                running.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Progress * PROGRESS_WIDTH) }
+            }
+        }
         return
     }
     val tone = ink ?: c.warn
@@ -383,10 +435,81 @@ fun liveLanguageName(code: String): String {
     return runCatching { Locale.forLanguageTag(code).getDisplayLanguage(locale) }.getOrNull()?.ifBlank { null }?.replaceFirstChar { it.titlecase(locale) } ?: code
 }
 
+/** The width of the progress of a running programme in a line, in heights of the bar. */
+const val PROGRESS_WIDTH = 16
+
+/** The time now for a page, again every [LIVE_TICK_MS] (the line «jetzt», the progress, «noch 12 Min.»). */
+@Composable
+fun rememberNow(clock: () -> Long = System::currentTimeMillis): Long {
+    val now by produceState(clock()) {
+        while (true) {
+            delay(LIVE_TICK_MS)
+            value = clock()
+        }
+    }
+    return now
+}
+
+const val LIVE_TICK_MS = 30_000L
+
+/** A time of day in the device's format («20:15» or «8:15 PM»). */
+@Composable
+fun clockText(ms: Long): String {
+    val context = LocalContext.current
+    return remember(ms, context) { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(ms)) }
+}
+
+/** «20:15–21:45»; an unknown end shows the start alone («20:15 · Ende unbekannt»). */
+@Composable
+fun programmeRange(p: LiveProgrammeBrief): String {
+    val stop = p.stop ?: return clockText(p.start) + stringResource(R.string.format_separator) + stringResource(R.string.live_epg_endUnknown)
+    return stringResource(R.string.live_epg_range, clockText(p.start), clockText(stop))
+}
+
+/** «Heute», «Morgen» or the short date of the device («Mo., 30. Nov.»). */
+@Composable
+fun dayText(ms: Long, today: java.time.LocalDate = java.time.LocalDate.now()): String {
+    val day = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    return when (day) {
+        today -> stringResource(R.string.live_guide_today)
+        today.plusDays(1) -> stringResource(R.string.live_guide_tomorrow)
+        else -> {
+            val context = LocalContext.current
+            remember(ms, context) {
+                android.text.format.DateUtils.formatDateTime(
+                    context,
+                    ms,
+                    android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY or
+                        android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+                )
+            }
+        }
+    }
+}
+
+/** «Heute, 20:15–21:45». */
+@Composable
+fun programmeWhen(p: LiveProgrammeBrief): String = stringResource(R.string.live_epg_when, dayText(p.start), programmeRange(p))
+
+/** «Läuft · noch 64 Min.», «Vorbei», or the day and the length («Morgen · 90 Min.»). */
+@Composable
+fun programmeState(p: LiveProgrammeBrief, now: Long): String {
+    val sep = stringResource(R.string.format_separator)
+    return when (p.timeAt(now)) {
+        ProgrammeTime.Running -> stringResource(R.string.live_epg_running) + (p.minutesLeft(now)?.let { sep + stringResource(R.string.live_epg_remaining, it.toString()) } ?: "")
+        ProgrammeTime.Past -> stringResource(R.string.live_epg_ended)
+        ProgrammeTime.Future -> dayText(p.start) + (p.stop?.let { sep + stringResource(R.string.live_epg_duration, ((it - p.start) / MINUTE_MS).toString()) } ?: "")
+    }
+}
+
+private const val MINUTE_MS = 60_000L
+
 /** Focus keys and test tags of the live TV pages. */
 object LiveKeys {
     const val TAB_START = "live-tab-start"
     const val TAB_CHANNELS = "live-tab-channels"
+    const val TAB_GUIDE = "live-tab-guide"
+    const val TAB_REMINDERS = "live-tab-reminders"
     const val WAIT = "live-wait"
     const val RETRY = "live-retry"
     const val CLEAR_RECENT = "live-recent-clear"
@@ -401,6 +524,12 @@ object LiveKeys {
     const val ARRANGE = "live-arrange"
     const val NUMBER = "live-number"
     const val GROUP_HEAD = "live-group-head"
+    const val NOW_ROW = "now"
+    const val SOON_ROW = "soon"
+    const val GENRE_ROW = "genre"
+    const val LINK_GUIDE = "live-link-guide"
+    const val LINK_REMINDERS = "live-link-reminders"
+    fun genre(name: String) = "live-genre-$name"
     const val RECENT_ROW = "recent"
     const val FAVORITES_ROW = "fav"
     fun row(id: Long) = "live-row-$id"

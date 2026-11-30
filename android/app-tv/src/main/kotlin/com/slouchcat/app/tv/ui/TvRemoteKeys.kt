@@ -25,8 +25,22 @@ class TvRemoteKeys {
     private val events = MutableSharedFlow<RemoteKey>(extraBufferCapacity = BUFFER)
     val keys: SharedFlow<RemoteKey> = events.asSharedFlow()
 
+    private val guides = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
+
+    /**
+     * The key GUIDE no page took (concept 28 `14` 4.13: it opens the programme guide from
+     * everywhere); live TV subscribes while the profile has the guide. Not a media key: the audio
+     * player and the video player never see it.
+     */
+    val guide: SharedFlow<Unit> = guides.asSharedFlow()
+
     /** `true` when a page takes the key; the release of a taken key is taken as well. */
     fun dispatch(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_GUIDE) {
+            if (guides.subscriptionCount.value == 0) return false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) guides.tryEmit(Unit)
+            return true
+        }
         val key = KEYS[event.keyCode] ?: return false
         if (events.subscriptionCount.value == 0) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) events.tryEmit(key)

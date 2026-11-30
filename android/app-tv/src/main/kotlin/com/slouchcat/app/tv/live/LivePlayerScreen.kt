@@ -52,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.IconAction
+import com.slouchcat.app.tv.browse.ProgressBar
+import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.app.tv.ui.OnRemoteKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
@@ -95,6 +97,9 @@ interface LivePlayerEvents {
 
     /** «Zur Startseite» (the right was taken away). */
     fun onHome()
+
+    /** The banner shows: read now and next again (stage 2). */
+    fun onBanner() = Unit
 }
 
 /** Focus keys and test tags of the live player. */
@@ -116,6 +121,8 @@ object LivePlayerKeys {
     const val LEAVE = "live-leave"
     const val LIVE = "live-pill"
     const val AUDIO_OMITTED = "live-audio-omitted"
+    const val GUIDE = "live-guide"
+    const val GUIDE_OVERLAY = "live-guide-overlay"
     fun zap(id: Long) = "live-zap-$id"
 }
 
@@ -139,12 +146,18 @@ fun LivePlayerScreen(
     surface: @Composable () -> Unit = {},
     autoHide: Boolean = true,
     now: () -> Long = System::currentTimeMillis,
+    /**
+     * The programme guide over the picture (`14` 4.9, key GUIDE or «Programm»), `null` on a server
+     * without it; its argument closes it.
+     */
+    guide: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
     var controls by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(true) }
+    var guideOpen by remember { mutableStateOf(false) }
     // Every key is a sign of life: the controls and the banner stay a while after the last one.
     var touched by remember { mutableIntStateOf(0) }
     val channel = state.channel
@@ -157,6 +170,7 @@ fun LivePlayerScreen(
     // The sound needs a transcode the server cannot run: the banner says so once it is known.
     LaunchedEffect(state.audioOmitted) { if (state.audioOmitted) info = true }
     LaunchedEffect(info, panel) {
+        if (info && !panel) events.onBanner()
         if (!info || panel) return@LaunchedEffect
         delay(LiveRules.BANNER_MS)
         info = false
@@ -179,6 +193,14 @@ fun LivePlayerScreen(
         controls = false
         panel = false
         focus.focus(LivePlayerKeys.SURFACE)
+    }
+
+    fun openGuide() {
+        if (guide == null) return
+        guideOpen = true
+        controls = false
+        panel = false
+        info = false
     }
 
     fun openPanel() {
@@ -211,7 +233,14 @@ fun LivePlayerScreen(
         modifier
             .fillMaxSize()
             .background(c.bg)
-            .onPreviewKeyEvent { event -> playerKey(event, state, error, numbers, controls, panel, events, onTouch = { touched++ }, onControls = ::showControls, onPanel = ::openPanel, onInfo = { info = !info }, onHide = ::hide) },
+            .onPreviewKeyEvent { event ->
+                if (guideOpen) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && guide != null) {
+                    openGuide()
+                    return@onPreviewKeyEvent true
+                }
+                playerKey(event, state, error, numbers, controls, panel, events, onTouch = { touched++ }, onControls = ::showControls, onPanel = ::openPanel, onInfo = { info = !info }, onHide = ::hide)
+            },
     ) {
         // The picture only with a picture of this tune: never the frozen picture of the channel before.
         if (state.picture && error == null) surface()
@@ -219,7 +248,7 @@ fun LivePlayerScreen(
             Modifier
                 .fillMaxSize()
                 // Only while nothing else shows: a focus on the picture behind a menu would be invisible.
-                .focusProperties { canFocus = error == null && !controls && !panel }
+                .focusProperties { canFocus = error == null && !controls && !panel && !guideOpen }
                 .focusKey(focus, LivePlayerKeys.SURFACE)
                 .testTag(LivePlayerKeys.SURFACE)
                 .semantics { contentDescription = channel?.name.orEmpty() }
@@ -230,15 +259,23 @@ fun LivePlayerScreen(
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
-            Banner(channel, server, state.audioOmitted, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
         }
         if (controls && error == null) {
-            Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, modifier = Modifier.align(Alignment.BottomCenter))
+            Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null, modifier = Modifier.align(Alignment.BottomCenter))
         }
         if (panel) {
             ZapPanel(list, channel, ui.list, server, focus, events, onClose = ::hide, modifier = Modifier.align(Alignment.CenterStart))
         }
         NumberBox(numbers, ui.all.ifEmpty { list }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
+        if (guideOpen && guide != null) {
+            Box(Modifier.fillMaxSize().testTag(LivePlayerKeys.GUIDE_OVERLAY)) {
+                guide {
+                    guideOpen = false
+                    focus.focus(if (controls) LivePlayerKeys.GUIDE else LivePlayerKeys.SURFACE)
+                }
+            }
+        }
     }
     val start = when {
         error == null -> LivePlayerKeys.SURFACE
@@ -381,7 +418,7 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
  * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
  */
 @Composable
-private fun Banner(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, modifier: Modifier) {
+private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -398,9 +435,25 @@ private fun Banner(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean
             Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (channel.state == LiveChannelState.DISTURBED) StateLine(channel)
         }
+        val running = (nowNext ?: channel).now
+        val next = (nowNext ?: channel).next
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.live_epg_now).uppercase(), style = TvType.section, color = c.tx2)
-            Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+            if (running == null) {
+                Text(stringResource(R.string.live_epg_none), style = TvType.large, color = c.tx2)
+            } else {
+                // Since stage 2 (`14` 4.10): «Jetzt 20:10–22:00 Happy Day» with the progress.
+                Text(programmeRange(running), style = TvType.large, color = c.tx2, maxLines = 1)
+                Text(running.title, style = TvType.largeStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
+        }
+        if (running != null) running.progressAt(rememberNow())?.let { ProgressBar(it, TvDimens.Browse.ProfileList / 2) }
+        if (next != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.live_epg_next).uppercase(), style = TvType.section, color = c.tx2)
+                Text(clockText(next.start), style = TvType.large, color = c.tx2, maxLines = 1)
+                Text(next.title, style = TvType.large, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
         if (audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED))
@@ -409,7 +462,7 @@ private fun Banner(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean
 
 /** The controls at the bottom (OK, `tvpBarHtml` without timeshift and recording): channel −, LIVE, channel +, list, info. */
 @Composable
-private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, modifier: Modifier) {
+private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Row(
         modifier
@@ -428,6 +481,7 @@ private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePla
         LivePill()
         Box(Modifier.weight(1f))
         TvButton(stringResource(R.string.live_player_channelList), onClick = onPanel, icon = SlouchcatIcon.List.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.LIST).testTag(LivePlayerKeys.LIST))
+        if (onGuide != null) TvButton(stringResource(R.string.live_tabs_guide), onClick = onGuide, icon = SlouchcatIcon.Grid.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.GUIDE).testTag(LivePlayerKeys.GUIDE))
         TvButton(stringResource(R.string.live_player_info), onClick = onInfo, icon = SlouchcatIcon.Info.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.INFO).testTag(LivePlayerKeys.INFO))
     }
 }

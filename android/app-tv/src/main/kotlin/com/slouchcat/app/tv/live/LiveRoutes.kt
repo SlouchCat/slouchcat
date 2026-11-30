@@ -1,6 +1,8 @@
 package com.slouchcat.app.tv.live
 
+import com.slouchcat.core.media.data.LiveProgrammeQuery
 import com.slouchcat.core.media.data.LiveQuery
+import com.slouchcat.core.media.data.LiveWhen
 import com.slouchcat.core.media.data.LiveZapList
 import kotlinx.serialization.Serializable
 
@@ -68,3 +70,22 @@ data class LiveWatchRoute(
         }
     }
 }
+
+/** LS-04 «Programmzeitschrift» (`14` 4.3; mockup `#/live/guide`), also the key GUIDE. */
+@Serializable
+data object LiveGuideRoute
+
+/** LS-05 «Programmsuche» (`14` 3.5; mockup `#/live/guide/search?q=&genre=&when=`); [now]: «Wann: Jetzt» (from «Nach Genre»). */
+@Serializable
+data class LiveSearchRoute(val q: String = "", val genre: String? = null, val now: Boolean = false) {
+    val query: LiveProgrammeQuery
+        get() = LiveProgrammeQuery(text = q, genres = listOfNotNull(genre), whenStarts = if (now) LiveWhen.Now else LiveWhen.Week)
+}
+
+/** LS-15 «Senderprogramm» (`14` 3.15; mockup `#/live/guide/channel/:id`). */
+@Serializable
+data class LiveDayRoute(val channelId: Long)
+
+/** LS-13 «Erinnerungen» (`14` 3.13; mockup `#/live/reminders`). */
+@Serializable
+data object LiveRemindersRoute
