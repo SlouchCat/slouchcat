@@ -534,7 +534,7 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   (dauerhaft, zeitgesteuert auf «Fiktiv-Abends», automatisch, «bei Bedarf» als Ausnahme), der Schalter
   «Vorladen für Sender dieser Quelle» einer Quelle an, die Einstellungen weg vom Werkszustand (Vorgabe
   zeitgesteuert auf «Fiktiv-Nacht», Vorladen global aus, 2 je Richtung, höchstens 6, «automatisch» 5 ohne
-  Favoriten, Prüfungen alle 24 Stunden und der übrigen Sender), das Protokoll jeder Ereignisart der Stufe 3,
+  Favoriten, Prüfungen alle 6 Stunden, seit 00097 nicht mehr der Werkswert 24, und der übrigen Sender), das Protokoll jeder Ereignisart der Stufe 3,
   die ein Lauf schreibt (`deferred`, `resume_failed`, `resumed`, `quarantine`, `source_switched` als Ersatz und
   Rückkehr nur mit dem Host, `frozen`, `no_audio`, `still_picture`, `check_ok`, `check_failed`), die letzte Prüfung
   von drei Sendern mit je einem der drei Gründe (`live_channel_checks`) und die drei

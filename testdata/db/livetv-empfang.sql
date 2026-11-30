@@ -2711,7 +2711,7 @@ CREATE TABLE live_config (
     CHECK ((default_strategy IS 'scheduled') = (default_schedule_id IS NOT NULL)), preload_global INTEGER NOT NULL DEFAULT 1 CHECK (preload_global IN (0, 1)), preload_per_direction INTEGER NOT NULL DEFAULT 1
     CHECK (preload_per_direction BETWEEN 0 AND 2), preload_max INTEGER NOT NULL DEFAULT 4 CHECK (preload_max BETWEEN 0 AND 16), automatic_keep INTEGER NOT NULL DEFAULT 3 CHECK (automatic_keep BETWEEN 0 AND 10), automatic_favorites INTEGER NOT NULL DEFAULT 1 CHECK (automatic_favorites IN (0, 1)), idle_check_hours INTEGER DEFAULT 6
     CHECK (idle_check_hours IS NULL OR idle_check_hours IN (6, 24)), idle_check_others INTEGER NOT NULL DEFAULT 0 CHECK (idle_check_others IN (0, 1))) STRICT;
-INSERT INTO "live_config" VALUES (1, 6, NULL, 20, 12, 40, 10, 1, 1796090400000, 3, 48, 0, 'scheduled', 2, 0, 2, 6, 5, 0, 24, 1);
+INSERT INTO "live_config" VALUES (1, 6, NULL, 20, 12, 40, 10, 1, 1796090400000, 3, 48, 0, 'scheduled', 2, 0, 2, 6, 5, 0, 6, 1);
 CREATE TABLE live_sources (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL CHECK (kind IN ('m3u_url', 'm3u_file', 'xtream', 'single')),

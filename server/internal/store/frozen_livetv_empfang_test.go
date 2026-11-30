@@ -9,7 +9,7 @@ import "testing"
 // to 24:00), a channel of each strategy (permanent, scheduled on «Fiktiv-Abends», automatic, on demand
 // as an exception), the switch «Vorladen» of a source on, the settings away from the shipped values
 // (default scheduled on «Fiktiv-Nacht», preload globally off, 2 per direction, 6 at most, «automatisch»
-// 5 without favourites, checks every 24 h and of the other channels), the log of every stage 3 kind
+// 5 without favourites, checks every 6 h, since 00097 no longer the shipped 24 h, and of the other channels), the log of every stage 3 kind
 // that a run writes (deferred, resume_failed, resumed, quarantine, source_switched as fallback and
 // return with the host only, frozen, no_audio, still_picture, check_ok, check_failed), the last check
 // of three channels, one for each reason, and the three
@@ -34,7 +34,7 @@ func frozenLiveTVEmpfangCoversTheStage(t *testing.T, db *DB) {
 		"a source with the switch Vorladen on": `SELECT count(*) = 1 FROM live_sources WHERE preload_enabled = 1`,
 		"the default on a schedule":            `SELECT count(*) FROM live_config WHERE default_strategy = 'scheduled' AND default_schedule_id = 2`,
 		"the reception settings away from the shipped values": `SELECT count(*) FROM live_config WHERE preload_global = 0 AND preload_per_direction = 2 AND preload_max = 6
-			AND automatic_keep = 5 AND automatic_favorites = 0 AND idle_check_hours = 24 AND idle_check_others = 1`,
+			AND automatic_keep = 5 AND automatic_favorites = 0 AND idle_check_hours = 6 AND idle_check_others = 1`,
 		"the log of the stage 3 kinds": `SELECT count(DISTINCT kind) = 10 FROM live_stream_events WHERE kind IN ('deferred', 'resume_failed', 'resumed',
 			'quarantine', 'source_switched', 'frozen', 'no_audio', 'still_picture', 'check_ok', 'check_failed')`,
 		"switches with the host only":           `SELECT count(*) = 2 FROM live_stream_events WHERE kind = 'source_switched' AND json_extract(detail, '$.host') NOT GLOB '*/*'`,
