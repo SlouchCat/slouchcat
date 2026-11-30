@@ -28,6 +28,8 @@ type fakeRes struct {
 	// calls counts the reads of Channel, fail makes them fail (the reception tests).
 	calls map[int64]int
 	fail  map[int64]error
+	// gate holds a read of Channel back until it is closed (the preloading tests).
+	gate map[int64]chan struct{}
 }
 
 type fakeChan struct {
@@ -36,14 +38,19 @@ type fakeChan struct {
 }
 
 func newFakeRes() *fakeRes {
-	return &fakeRes{chans: map[int64]*fakeChan{}, calls: map[int64]int{}, fail: map[int64]error{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
+	return &fakeRes{chans: map[int64]*fakeChan{}, calls: map[int64]int{}, fail: map[int64]error{}, gate: map[int64]chan struct{}{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
 		EffectiveRingBudgetMB: 512, GraceSeconds: 30, TranscodeSharePct: 50}}
 }
 
 func (r *fakeRes) Channel(_ context.Context, id int64) (Channel, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.calls[id]++
+	if g := r.gate[id]; g != nil {
+		r.mu.Unlock()
+		<-g
+		r.mu.Lock()
+	}
+	defer r.mu.Unlock()
 	if err := r.fail[id]; err != nil {
 		return Channel{}, err
 	}
