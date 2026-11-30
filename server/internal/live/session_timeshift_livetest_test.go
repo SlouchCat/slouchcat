@@ -493,3 +493,268 @@ func TestTimeshiftSessionOutputKeepsThePlace(t *testing.T) {
 		t.Errorf("startPosition on the direct path = %v, want the place of the third segment", ls.StartPosition)
 	}
 }
+
+// Review H-1 (10 13 «Ruht --> Ohne», 10 5): a session paused for longer than the pause period with
+// a buffer does not end when the buffer goes; its pause counts from then, and the heartbeat says
+// timeshift_unavailable without a window.
+func TestTimeshiftSessionPausedLosesTheBuffer(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	p := te.profile("A", model.PlaybackLimits{})
+	v := te.mustCreate(te.timeshiftLogin(p), 1)
+	te.waitBuffer(v, 10*time.Second)
+	te.beatUntil(v, false, 5*time.Second, func(hb model.LiveHeartbeat) bool { return hb.State == model.LiveStatePaused })
+	for range 2 {
+		te.clock.advance(50 * time.Second)
+		if _, err := v.beat(false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	te.rights.TimeshiftRevoked(context.Background(), p.AccountID, p.ID)
+	time.Sleep(200 * time.Millisecond) // many sweeps
+	if !te.sess.Alive(v.ls.ID) {
+		t.Fatalf("the paused session ended with its buffer (%s)", te.endedBy(v.ls.ID))
+	}
+	te.clock.advance(2 * time.Second)
+	hb, err := v.beat(false)
+	if err != nil || !hb.WindowStart.IsZero() || !hasNotice(hb, model.LiveNoticeTimeshiftUnavailable) {
+		t.Fatalf("heartbeat after the loss: %+v %v", hb, err)
+	}
+	te.clock.advance(PauseTimeout + time.Second)
+	_, _ = v.beat(false)
+	te.waitEndedBy(v.ls.ID, endedByPaused)
+}
+
+// Review H-2 (10 3.2, 11): after a seek with a transcode the program date-time of the new output is
+// the time of the buffer at the place, not the time of the encode.
+func TestTimeshiftSessionTranscodeKeepsTheBufferTime(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	for len(b.Segments()) < 40 { // 4 s of arrival at the speed of the simulator
+		time.Sleep(20 * time.Millisecond)
+	}
+	tn := te.tuneOf(v)
+	back := b.Segments()[2]
+	if err := tn.restartOutputAt(back.Entry); err != nil {
+		t.Fatal(err)
+	}
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	select {
+	case <-out.seg.First():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the new output has no segment")
+	}
+	first := out.seg.Segments()[0]
+	if d := first.At.Sub(back.At); d < -500*time.Millisecond || d > 500*time.Millisecond+back.Duration {
+		t.Errorf("first segment of the new output at %v, the place in the buffer at %v (%v apart)", first.At, back.At, d)
+	}
+}
+
+// Review M-4 (10 6 «Umwandlung, Pause»): a pause of a transcode that reads the ring moves it onto
+// the buffer at the place of the viewer, and that is no seek: two seeks stay possible.
+func TestTimeshiftSessionPauseHoldsThePlace(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	segs := v.waitSegments(1, 10*time.Second)
+	if _, err := v.segment(segs[len(segs)-1]); err != nil {
+		t.Fatal(err)
+	}
+	tn := te.tuneOf(v)
+	tn.mu.Lock()
+	old := tn.out
+	tn.mu.Unlock()
+	if old.src != nil {
+		t.Fatal("the transcode reads the buffer before the pause")
+	}
+	te.clock.advance(2 * time.Second)
+	if _, err := v.beat(false); err != nil {
+		t.Fatal(err)
+	}
+	var out *output
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		tn.mu.Lock()
+		out = tn.out
+		tn.mu.Unlock()
+		if out != old && out != nil && out.src != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the paused transcode still reads the ring")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if bs := b.Segments(); out.from.At.After(bs[len(bs)-1].At) {
+		t.Errorf("the pause holds %v, after the live edge %v", out.from.At, bs[len(bs)-1].At)
+	}
+	e := b.Segments()[0].Entry
+	for i := range 2 {
+		if err := tn.restartOutputAt(e); err != nil {
+			t.Fatalf("seek %d after the pause: %v", i+1, err)
+		}
+	}
+}
+
+// Review M-5: the right «Timeshift» that goes while the buffer is being opened leaves no buffer.
+func TestTimeshiftSessionRevokeWhileOpening(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	slow := &tssSlowPool{Pool: te.pool, release: make(chan struct{}), waiting: make(chan struct{}, 1)}
+	te.sess.WithTimeshift(slow)
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	select {
+	case <-slow.waiting:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the buffer was not opened")
+	}
+	v.login.Profile.CanLiveTimeshift = false
+	te.clock.advance(2 * time.Second)
+	if _, err := v.beat(true); err != nil {
+		t.Fatal(err)
+	}
+	close(slow.release)
+	time.Sleep(500 * time.Millisecond)
+	tn := te.tuneOf(v)
+	if b := tn.buf.buffer(); b != nil {
+		t.Fatal("a buffer opened after the right went")
+	}
+	if n := files(te.folder(v, 1)); n > 0 {
+		t.Errorf("%d pieces after the right went", n)
+	}
+}
+
+// Review L-8: taking «Timeshift» from a channel with long segments sends it back to the transcode.
+func TestTimeshiftSessionRevokeLongSegments(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "long", 12*time.Second, livetest.Channel{Loop: synthLoop(t, "long",
+		livetest.SynthOptions{GOP: 12 * time.Second, Duration: 48 * time.Second})})
+	p := te.profile("A", model.PlaybackLimits{})
+	v := te.mustCreate(te.timeshiftLogin(p), 1)
+	te.waitBuffer(v, 20*time.Second)
+	tn := te.tuneOf(v)
+	for deadline := time.Now().Add(20 * time.Second); ; {
+		if pr, ok := channelParams(tn.hold.Hub()); ok && pr.Segment >= 12*time.Second {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the hub did not learn the long segments")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tn.section() // decide with the known segments
+	for deadline := time.Now().Add(10 * time.Second); len(tn.poke) > 0 || tn.path() != PathOriginal; {
+		if time.Now().After(deadline) {
+			t.Fatalf("with the buffer: %s, want original", tn.path())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond) // the run loop took the poke
+	te.rights.TimeshiftRevoked(context.Background(), p.AccountID, p.ID)
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		tn.mu.Lock()
+		path, reason := tn.dec.Path, tn.dec.Reason
+		tn.mu.Unlock()
+		if path == PathVideoTranscode && reason == ReasonLongSegment {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("after the revocation: %s (%s), want video_transcode (long_segment)", path, reason)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Review L-10 (04 8.5, 10 6): one count of the restarts of ffmpeg per session; a parked transcode
+// that plays again and is sought at once starts ffmpeg once.
+func TestTimeshiftSessionOneRestartCount(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	v.waitSegments(1, 10*time.Second)
+	for len(b.Segments()) < 8 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	// A place behind the live edge, after the run-up (piece 0 goes).
+	place := func() timeshift.Entry { s := b.Segments(); return s[len(s)-5].Entry }
+	tn := te.tuneOf(v)
+	if _, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{Quality: model.QualityAuto}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tn.restartOutputAt(place()); err != nil {
+		t.Fatal(err)
+	}
+	var tf *model.LiveTooFastError
+	if err := tn.restartOutputAt(place()); !errors.As(err, &tf) {
+		t.Fatalf("the third restart of the session in 10 s: %v", err)
+	}
+	// Parked, then playing and a seek at once: one start.
+	te.clock.advance(PauseTimeout + time.Second)
+	if _, err := v.beat(false); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); te.tc.runningFor(v.ls.ID) != 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("not parked")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	before := te.startsSettled(v.ls.ID, 100*time.Millisecond)
+	te.clock.advance(2 * time.Second)
+	if _, err := v.beat(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := tn.restartOutputAt(place()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2500 * time.Millisecond) // beyond the grace for a seek
+	if n := te.startsSettled(v.ls.ID, 200*time.Millisecond) - before; n != 1 {
+		t.Errorf("%d starts of ffmpeg for playing again and a seek, want 1", n)
+	}
+}
+
+// Review M-3 (10 4, 10 6): a change of the output from the transcode to the direct path keeps the
+// place of a viewer behind the live edge: the answer names it in the playlist of the whole window.
+func TestTimeshiftSessionTranscodeToOriginalKeepsThePlace(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio, livetest.TypeAAC}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	for len(b.Segments()) < 12 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if v.ls.Decision.Path != PathAudioTranscode {
+		t.Fatalf("path %s, want audio_transcode", v.ls.Decision.Path)
+	}
+	tn := te.tuneOf(v)
+	segs := b.Segments()
+	back := segs[len(segs)-8]
+	if err := tn.restartOutputAt(back.Entry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.segment(v.waitSegments(1, 10*time.Second)[0]); err != nil {
+		t.Fatal(err)
+	}
+	te.clock.advance(RestartWindow)
+	aac := 1
+	ls, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{AudioTrack: &aac})
+	if err != nil {
+		t.Fatal(err)
+	}
+	segs = b.Segments()
+	window := bufferSegments(segs, 0)
+	want := startOffset(window, back.At)
+	live := startOffset(window, segs[len(segs)-1].At)
+	if ls.StartPosition < want-0.5 || ls.StartPosition >= live {
+		t.Errorf("startPosition %v: the place is at %v, the live edge at %v", ls.StartPosition, want, live)
+	}
+}

@@ -85,17 +85,14 @@ type tune struct {
 	isSettled  bool
 	shown      bool
 	delivered  map[segKey]struct{}
-	restarts   []time.Time
 	beatGaps   int64 // Gaps of the ffmpeg input at the last heartbeat (notice transcode_too_slow)
 	// The transcode with a session buffer (session_timeshift.go): from is the entry the next output
 	// reads the buffer from (nil: the ring), restart asks for that output, parked stops the
-	// transcode until a seek or playing again, seeks are the restarts of the last RestartWindow,
-	// installed is closed when the next output runs.
+	// transcode until a seek or playing again, installed is closed when the next output runs.
 	from      *timeshift.Entry
 	outSince  time.Time // when the output in use started (sessions clock): parking counts from it
 	restart   bool
 	parked    bool
-	seeks     []time.Time
 	installed chan struct{}
 	// The marks of the partial times of the answer (Server-Timing, streaming 8.5), monotonic: the
 	// request came, the hold was admitted, the stream ran, the path was decided, the first
@@ -435,6 +432,14 @@ func (t *tune) run() {
 				if !force && sameDecision(t.decide(), out.dec) {
 					continue
 				}
+				if out.src != nil {
+					t.mu.Lock()
+					none := t.from == nil
+					t.mu.Unlock()
+					if none {
+						t.holdPlace(false) // a new output generation stays where the viewer is (10 6)
+					}
+				}
 				out.stop()
 				next = true
 			}
@@ -701,8 +706,8 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		disc = true
 	}
 	target := t.params.Segment
-	from := t.from // a transcode reads the session buffer from here (restartOutputAt)
-	t.from = nil
+	from := t.from                 // a transcode reads the session buffer from here (restartOutputAt)
+	t.from, t.restart = nil, false // this output answers a restart that waits
 	t.mu.Unlock()
 	if !d.Playable {
 		return nil, transcodeBusy
@@ -738,7 +743,7 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	var input pumpInput
 	if b := t.bufferAt(from); b != nil {
 		if c, err := b.Open(*from); err == nil {
-			out.src, out.from = newBufferInput(t, out, b, c, d.Drop), *from
+			out.src, out.from = newBufferInput(t, out, b, c, *from, d.Drop), *from
 			input = out.src
 		}
 	}
@@ -828,11 +833,19 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 			}
 		}()
 		var werr error
+		bi, fromBuffer := in.(*bufferInput)
+		if fromBuffer {
+			bi.rebase() // a new run starts its clock anew
+		}
 		for {
 			n, err := p.Read(buf)
 			if n > 0 {
 				if pkts = al.Align(pkts[:0], buf[:n]); len(pkts) > 0 {
-					werr = out.Write(pkts, t.s.now())
+					at := t.s.now()
+					if fromBuffer {
+						at = bi.stamp(pkts) // the time of the buffer (10 3.2, 11)
+					}
+					werr = out.Write(pkts, at)
 				}
 			}
 			if werr != nil {
@@ -851,7 +864,7 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 		if werr != nil {
 			return werr
 		}
-		if bi, ok := in.(*bufferInput); ok {
+		if fromBuffer {
 			if err := bi.left(); err != nil {
 				return err // the next output reads the ring or the start of the window
 			}
@@ -883,23 +896,10 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 	}
 }
 
-// waitRestart keeps the restarts of ffmpeg at RestartsPer in RestartWindow.
+// waitRestart keeps the restarts of ffmpeg of the session at RestartsPer in RestartWindow, one
+// count with the seeks (04 8.5, 10 6).
 func (t *tune) waitRestart(ctx context.Context) error {
-	t.mu.Lock()
-	now := t.s.now()
-	keep := t.restarts[:0]
-	for _, at := range t.restarts {
-		if now.Sub(at) < RestartWindow {
-			keep = append(keep, at)
-		}
-	}
-	t.restarts = keep
-	var wait time.Duration
-	if len(t.restarts) >= RestartsPer {
-		wait = RestartWindow - now.Sub(t.restarts[len(t.restarts)-RestartsPer])
-	}
-	t.restarts = append(t.restarts, now.Add(wait))
-	t.mu.Unlock()
+	wait, _ := t.ss.bookRestart(t.s.now(), false)
 	if wait <= 0 {
 		return nil
 	}

@@ -54,7 +54,7 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	}
 	t := ss.cur
 	ss.mu.Unlock()
-	if t != nil && t.buf != nil && !session.LiveRights().Timeshift && t.buf.buffer() != nil {
+	if t != nil && t.buf != nil && !session.LiveRights().Timeshift {
 		// Only «Timeshift» went: the buffer goes, the playback stays (a heartbeat is at most 10 s
 		// away, the hook of auth comes first).
 		s.dropTimeshift(func(o *liveSession) bool { return o == ss })
@@ -93,6 +93,8 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 			}
 			if hb.Playing {
 				t.unpark() // a transcode parked in the pause runs again
+			} else {
+				t.pauseOnBuffer() // a transcode from the ring keeps the place of the pause
 			}
 		}
 		t.mu.Lock()

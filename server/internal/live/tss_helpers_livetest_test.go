@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
@@ -208,4 +209,34 @@ func hasNotice(hb model.LiveHeartbeat, n string) bool {
 		}
 	}
 	return false
+}
+
+// tssSlowPool is the pool whose Open waits until the test lets it go (a disk that spins up).
+type tssSlowPool struct {
+	*timeshift.Pool
+	release chan struct{}
+	waiting chan struct{}
+}
+
+func (p *tssSlowPool) Open(o timeshift.Owner, h *hub.Hub, at time.Time) (*timeshift.Buffer, error) {
+	select {
+	case p.waiting <- struct{}{}:
+	default:
+	}
+	<-p.release
+	return p.Pool.Open(o, h, at)
+}
+
+// startsSettled waits until the starts of ffmpeg of a session stay the same for quiet and
+// returns their number.
+func (te *tssEnv) startsSettled(id string, quiet time.Duration) int {
+	n := te.tc.startsOf(id)
+	for {
+		time.Sleep(quiet)
+		m := te.tc.startsOf(id)
+		if m == n {
+			return n
+		}
+		n = m
+	}
 }

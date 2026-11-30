@@ -53,6 +53,8 @@ const (
 	aheadPoll = 50 * time.Millisecond
 	// restartWait bounds how long restartOutputAt waits for the new output.
 	restartWait = 5 * time.Second
+	// unparkGrace is how long a parked transcode that should play again waits for a seek.
+	unparkGrace = 2 * time.Second
 )
 
 // errBufferLeft ends a transcode output that read the session buffer and cannot read on (the buffer
@@ -252,6 +254,13 @@ func (ts *tsSession) reap() {
 func (ts *tsSession) retire(b *timeshift.Buffer) {
 	ts.mu.Lock()
 	mine := ts.buf == b
+	ts.mu.Unlock()
+	if !mine {
+		return
+	}
+	ts.pauseAnew() // before the buffer goes: the sweep must not see a pause without one
+	ts.mu.Lock()
+	mine = ts.buf == b
 	if mine {
 		ts.buf = nil
 		if err := b.Err(); err != nil {
@@ -264,15 +273,39 @@ func (ts *tsSession) retire(b *timeshift.Buffer) {
 	ts.mu.Unlock()
 	if mine {
 		ts.t.s.log.Info("live session buffer ended", "session", ts.t.ss.id, "tune", ts.t.seq, "reason", string(timeshift.ReasonOf(b.Err())))
-		ts.t.section()
+		ts.t.section() // long segments need the transcode without a buffer
 	}
+}
+
+// pauseAnew lets a paused session count its pause from now when its buffer goes (10 5: «endet nach
+// 60 Sekunden», not at once for a pause it began with a buffer; 10 13 «Ruht --> Ohne»). It runs
+// before the buffer leaves the tune and under no lock of the buffer.
+func (ts *tsSession) pauseAnew() {
+	ss := ts.t.ss
+	now := ts.t.s.now()
+	ss.mu.Lock()
+	if !ss.playing {
+		ss.pausedSince = now
+	}
+	ss.mu.Unlock()
 }
 
 // drop ends the buffer for reason and reports whether there was one or one was opening.
 func (ts *tsSession) drop(reason timeshift.Reason) bool {
 	ts.mu.Lock()
+	had := ts.buf != nil
+	ts.mu.Unlock()
+	if had {
+		ts.pauseAnew()
+	}
+	ts.mu.Lock()
 	b, opening := ts.buf, ts.opening
 	ts.buf, ts.reason = nil, reason
+	if b != nil {
+		// The player learns it as from an end on its own (04 9: a shifted or paused viewer jumps to
+		// the live edge).
+		ts.notices = append(ts.notices, model.LiveNoticeTimeshiftUnavailable)
+	}
 	ts.decideLocked()
 	ts.mu.Unlock()
 	if b != nil {
@@ -393,19 +426,11 @@ func (t *tune) restartOutputAt(e timeshift.Entry) error {
 		t.mu.Unlock()
 		return nil
 	}
-	keep := t.seeks[:0]
-	for _, at := range t.seeks {
-		if now.Sub(at) < RestartWindow {
-			keep = append(keep, at)
-		}
+	t.mu.Unlock()
+	if wait, ok := t.ss.bookRestart(now, true); !ok {
+		return &model.LiveTooFastError{RetryAfter: wait}
 	}
-	t.seeks = keep
-	if len(t.seeks) >= RestartsPer {
-		retry := RestartWindow - now.Sub(t.seeks[len(t.seeks)-RestartsPer])
-		t.mu.Unlock()
-		return &model.LiveTooFastError{RetryAfter: retry}
-	}
-	t.seeks = append(t.seeks, now)
+	t.mu.Lock()
 	ec := e
 	t.from, t.restart, t.parked = &ec, true, false
 	installed := t.installed
@@ -485,10 +510,112 @@ func (t *tune) waitParked() bool {
 			return false
 		case <-t.ctl:
 		}
-		if restart, parked := t.control(); restart || !parked {
+		restart, parked := t.control()
+		if restart {
 			return true
 		}
+		if !parked {
+			// Playing again: a seek of the client usually follows at once and starts the output at
+			// its place; wait for it briefly, so that ffmpeg does not start twice (review L-10).
+			return t.graceForSeek()
+		}
 	}
+}
+
+// graceForSeek waits up to unparkGrace for a seek after a parked transcode should play again;
+// without one the output starts where the viewer paused (holdPlace).
+func (t *tune) graceForSeek() bool {
+	tm := time.NewTimer(unparkGrace)
+	defer tm.Stop()
+	for {
+		select {
+		case <-t.ctx.Done():
+			return false
+		case <-t.hold.Done():
+			t.holdEnded(t.hold.Err())
+			return false
+		case <-tm.C:
+			t.holdPlace(false)
+			return true
+		case <-t.ctl:
+			if restart, _ := t.control(); restart {
+				return true
+			}
+		}
+	}
+}
+
+// holdPlace makes the next transcode output read the buffer at the place of the viewer (behind:
+// only when it is behind the live edge) and reports whether it did. Nothing is counted: it is no
+// seek of the client.
+func (t *tune) holdPlace(behind bool) bool {
+	if t.buf == nil {
+		return false
+	}
+	b := t.buf.buffer()
+	if b == nil {
+		return false
+	}
+	segs := b.Segments()
+	i, _, ok := t.viewerPlace(b, segs)
+	if !ok || behind && i >= len(segs)-Window {
+		return false
+	}
+	ec := segs[i].Entry
+	t.mu.Lock()
+	t.from = &ec
+	t.mu.Unlock()
+	return true
+}
+
+// pauseOnBuffer moves a transcode that reads the ring onto the buffer at the place of a viewer who
+// paused (10 6 «Umwandlung, Pause»: ffmpeg gets only what the client fetches): the output ring
+// would overwrite the place within seconds. Nothing is counted.
+func (t *tune) pauseOnBuffer() {
+	t.mu.Lock()
+	o := t.out
+	ring := o != nil && o.dec.Target != nil && o.in != nil && !t.parked && !t.restart
+	t.mu.Unlock()
+	if !ring || !t.holdPlace(false) {
+		return
+	}
+	t.mu.Lock()
+	t.restart = true
+	t.mu.Unlock()
+	t.s.log.Info("live transcode holds the place of the pause", "session", t.ss.id, "tune", t.seq)
+	t.wake()
+}
+
+// stamp is the program date-time of output packets of a run that reads the buffer: the time of its
+// entry plus the media time of the output clock (PCR) since the run began (10 3.2, 11: the time
+// of the buffer, also after a transcode).
+func (in *bufferInput) stamp(pkts []byte) time.Time {
+	for i := 0; i+mpegts.PacketSize <= len(pkts); i += mpegts.PacketSize {
+		h, err := mpegts.ParseHeader(pkts[i : i+mpegts.PacketSize])
+		if err != nil || !h.HasPCR {
+			continue
+		}
+		if !in.havePCR0 {
+			in.pcr0, in.havePCR0 = h.PCR, true
+		}
+		d := h.PCR - in.pcr0
+		if d < 0 {
+			d += 1 << 33 // the 33-bit clock wrapped
+		}
+		in.lastStamp = in.base.Add(time.Duration(d * int64(time.Second) / 90_000))
+	}
+	if in.lastStamp.IsZero() {
+		return in.base
+	}
+	return in.lastStamp
+}
+
+// rebase starts the clock of stamp again for a new run (a handover restarts the output clock).
+func (in *bufferInput) rebase() {
+	if !in.lastStamp.IsZero() {
+		in.base = in.lastStamp
+	}
+	in.havePCR0 = false
 }
 
 // ahead counts the segments of output o after the last one the client fetched.
@@ -540,10 +667,17 @@ type bufferInput struct {
 	havePCR bool
 	mu      sync.Mutex
 	err     error
+	// the clock of stamp: base is the time of the entry (then of the last stamp at a new run),
+	// pcr0 the first output clock of the run.
+	base      time.Time
+	pcr0      int64
+	havePCR0  bool
+	lastStamp time.Time
 }
 
-func newBufferInput(t *tune, out *output, b *timeshift.Buffer, c *timeshift.Cursor, drop []uint16) *bufferInput {
-	return &bufferInput{t: t, out: out, b: b, c: c, filter: mpegts.NewFilter(drop...), buf: make([]byte, hub.BlockSize+hub.MinRead)}
+func newBufferInput(t *tune, out *output, b *timeshift.Buffer, c *timeshift.Cursor, from timeshift.Entry, drop []uint16) *bufferInput {
+	return &bufferInput{t: t, out: out, b: b, c: c, filter: mpegts.NewFilter(drop...), buf: make([]byte, hub.BlockSize+hub.MinRead),
+		base: from.At}
 }
 
 // SetDrop implements pumpInput.
@@ -740,8 +874,9 @@ func (t *tune) viewerPlace(b *timeshift.Buffer, segs []timeshift.Segment) (int, 
 // keepPlace prepares a new output generation of SetOutput (10 6 «an der aktuellen Stelle»): when
 // the viewer is behind the live edge of the buffer, a transcode starts at the keyframe of the buffer
 // segment that holds its place, and the direct path keeps that place as the start point of the
-// playlist. It returns the place in seconds from the start of the playlist the client loads next;
-// 0 at live, without a buffer and when the viewer fetched nothing.
+// playlist. From a transcode to the direct path the playlist lists the whole window again, so the
+// place (at live: the newest segment) becomes its start point. It returns the place in seconds from
+// the start of the playlist the client loads next; 0 at live on the same path, without a buffer.
 func (t *tune) keepPlace() float64 {
 	if t.buf == nil {
 		return 0
@@ -751,12 +886,32 @@ func (t *tune) keepPlace() float64 {
 		return 0
 	}
 	segs := b.Segments()
+	if len(segs) == 0 {
+		return 0
+	}
 	i, off, ok := t.viewerPlace(b, segs)
-	if !ok || i >= len(segs)-Window {
+	live := !ok || i >= len(segs)-Window
+	_, d := t.plan()
+	t.mu.Lock()
+	out := t.out
+	t.mu.Unlock()
+	if d.Target == nil && out != nil && out.dec.Target != nil {
+		// From a transcode to the direct path the playlist lists the whole window of the buffer again
+		// from the rewind limit (P6, review M-3): 0 is its start, so live is the newest segment.
+		at := segs[len(segs)-1].At
+		if !live {
+			at = segs[i].At.Add(off)
+		}
+		t.src.mu.Lock()
+		t.src.startAt = at
+		t.src.mu.Unlock()
+		return startOffset(bufferSegments(segs, 0), at)
+	}
+	if live {
 		return 0 // at live: the new output starts at the live edge as without a buffer
 	}
 	seg := segs[i]
-	if _, d := t.plan(); d.Target != nil {
+	if d.Target != nil {
 		ec := seg.Entry
 		t.mu.Lock()
 		t.from = &ec
@@ -769,12 +924,7 @@ func (t *tune) keepPlace() float64 {
 		}
 		return 0
 	}
-	t.mu.Lock()
-	out := t.out
-	t.mu.Unlock()
-	if out == nil || out.dec.Target != nil {
-		// From a transcode to the direct path the playlist of the buffer starts after the output
-		// listed last (P6, session_play.go): it has no earlier place to point at.
+	if out == nil {
 		return 0
 	}
 	at := seg.At.Add(off)
