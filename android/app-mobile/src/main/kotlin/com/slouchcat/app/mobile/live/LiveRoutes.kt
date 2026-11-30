@@ -15,10 +15,17 @@ import kotlin.reflect.KClass
 @Serializable
 data object LiveStartRoute
 
-/** LS-02 «Senderübersicht» with its filter (`14` 3.2; mockup `#/live/channels`). */
+/** LS-02 «Senderübersicht» with its filter (`14` 3.2; mockup `#/live/channels`), since stage 1b with a group and its name. */
 @Serializable
-data class LiveChannelsRoute(val q: String = "", val country: String? = null, val language: String? = null, val favorites: Boolean = false) {
-    val query: LiveQuery get() = LiveQuery(text = q, country = country, language = language, favorites = favorites)
+data class LiveChannelsRoute(
+    val q: String = "",
+    val country: String? = null,
+    val language: String? = null,
+    val favorites: Boolean = false,
+    val group: Long? = null,
+    val groupName: String? = null,
+) {
+    val query: LiveQuery get() = LiveQuery(text = q, country = country, language = language, favorites = favorites, group = group)
 }
 
 /** LS-03 «Meine Sender» (`14` 3.3; mockup `#/live/channels/favorites`). */

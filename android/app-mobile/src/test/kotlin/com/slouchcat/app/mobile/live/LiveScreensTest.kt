@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
@@ -16,6 +17,7 @@ import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveFacetCount
+import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
@@ -63,6 +65,7 @@ private class ChannelsCalls : LiveChannelsEvents {
     override fun onCountry(code: String?) { calls += "country:$code" }
     override fun onLanguage(code: String?) { calls += "language:$code" }
     override fun onFavoritesOnly(on: Boolean) { calls += "favorites:$on" }
+    override fun onGroup(group: LiveGroupFacet?) { calls += "group:${group?.id}" }
     override fun onClear() { calls += "clear" }
     override fun onFavorite(channel: LiveChannel) { calls += "heart:${channel.id}" }
     override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
@@ -214,6 +217,71 @@ class LiveChannelsScreenTest {
 
     @Test @Config(qualifiers = TABLET)
     fun filterSheetTablet() = filterSheet()
+
+    private val groups = listOf(LiveGroupFacet(2, "Testgruppe Nord", 3), LiveGroupFacet(1, "Testgruppe Süd", 4))
+
+    /** Stage 1b (`14` 5.9, mockup `chFilterSheet`): «Gruppe» first, the groups in the order of the administration. */
+    private fun filterSheetWithGroups() {
+        show(ui.copy(groups = groups), sheet = true)
+        val group = compose.onNode(hasText(s(R.string.live_channels_group).uppercase()) and isHeading()).fetchSemanticsNode()
+        val country = compose.onNode(hasText(s(R.string.live_channels_country).uppercase()) and isHeading()).fetchSemanticsNode()
+        assertTrue("Gruppe above Land", group.boundsInRoot.top < country.boundsInRoot.top)
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
+        val nord = compose.onNode(hasText("Testgruppe Nord") and hasClickAction()).fetchSemanticsNode()
+        val sued = compose.onNode(hasText("Testgruppe Süd") and hasClickAction()).fetchSemanticsNode()
+        assertTrue("the order of the administration", nord.boundsInRoot.left < sued.boundsInRoot.left || nord.boundsInRoot.top < sued.boundsInRoot.top)
+        compose.reveal(compose.onNode(hasText("Testgruppe Süd") and hasClickAction())).performClick()
+        compose.reveal(compose.onNode(hasText(s(R.string.live_channels_allChannels)) and hasClickAction())).performClick()
+        assertEquals(listOf("group:1", "group:null"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun filterSheetWithGroupsPhone() = filterSheetWithGroups()
+
+    @Test @Config(qualifiers = TABLET)
+    fun filterSheetWithGroupsTablet() = filterSheetWithGroups()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun filterSheetWithGroupsPhoneLargeFont() = filterSheetWithGroups()
+
+    @Test @Config(qualifiers = PHONE)
+    fun aServerWithoutGroupsHasNoGroupFilter() {
+        // Before contract 1.48.0 the facets carry no `group` (`docs/dev/VERTRAEGLICHKEIT.md`): the filters of stage 1a.
+        show(sheet = true)
+        compose.onNode(hasText(s(R.string.live_channels_country).uppercase())).assertExists()
+        compose.onNode(hasText(s(R.string.live_channels_group).uppercase())).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aGroupHiddenBySearchStaysChosenAndCanBeTakenAway() {
+        show(ui.copy(query = LiveQuery(text = "x", group = 1), groups = emptyList(), groupName = "Testgruppe Süd"), sheet = true)
+        compose.reveal(compose.onNode(hasText(s(R.string.live_channels_allChannels)) and hasClickAction())).performClick()
+        assertEquals(listOf("group:null"), events.calls)
+    }
+
+    private fun groupChosen() {
+        val shown = CHANNELS.filter { it.id % 2 == 1L }
+        show(ui.copy(query = LiveQuery(group = 1), groups = groups, groupName = "Testgruppe Süd"), Paged(Loadable.Ready(shown), shown.size))
+        // The head of the group «Testgruppe Süd · 4 Sender» as a heading, «Filter (1)», the group as an active filter.
+        val head = ApplicationProvider.getApplicationContext<Context>().resources
+            .getQuantityString(R.plurals.live_channels_groupHead, shown.size, shown.size.toString(), "Testgruppe Süd")
+        compose.onNodeWithTag(LiveChannelsKeys.GROUP_HEAD).assertIsDisplayed()
+        compose.onNode(hasText(head.uppercase()) and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText(pluralOf(R.plurals.live_channels_filters_open, 1)) and hasClickAction()).assertExists()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasContentDescription(watch(shown[1]), substring = true) and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription(s(R.string.live_channels_filters_remove, "Testgruppe Süd")) and hasClickAction()).performClick()
+        assertEquals(listOf("watch:3", "group:null"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aChosenGroupShowsItsHeadPhone() = groupChosen()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aChosenGroupShowsItsHeadTablet() = groupChosen()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun aChosenGroupShowsItsHeadPhoneLargeFont() = groupChosen()
 
     @Test @Config(qualifiers = PHONE)
     fun theActiveFiltersRemoveThemselves() {

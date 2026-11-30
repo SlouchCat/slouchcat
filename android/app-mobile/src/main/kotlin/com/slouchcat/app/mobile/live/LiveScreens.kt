@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -44,6 +45,7 @@ import com.slouchcat.app.mobile.media.RowHeader
 import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.app.mobile.shell.ShellTopBar
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveStart
@@ -85,6 +87,9 @@ interface LiveChannelsEvents {
     fun onCountry(code: String?)
     fun onLanguage(code: String?)
     fun onFavoritesOnly(on: Boolean)
+
+    /** A group of the facet, `null` for every group (stage 1b). */
+    fun onGroup(group: LiveGroupFacet?)
     fun onClear()
     fun onFavorite(channel: LiveChannel)
     fun onWatch(channel: LiveChannel)
@@ -233,9 +238,10 @@ private fun CardRow(channels: List<LiveChannel>, server: HttpUrl?, onWatch: (Liv
 /**
  * LS-02 «Senderübersicht» (concept 28 `14` 3.2, stage 1a without now and next; mockup `handy`
  * `#/live/channels`, pattern `RadioScreen`): the count in the bar, the search in name and number,
- * «Filter (n)» as a sheet (LD-09: Land, Sprache, Meine Sender), the active filters as chips, the
- * channels as two-line rows with the heart. A tap switches the channel on; the zap list is the
- * filtered list.
+ * «Filter (n)» as a sheet (LD-09: Gruppe since stage 1b and only when the server sends groups,
+ * Land, Sprache, Meine Sender), the active filters as chips, with a group the head of the group
+ * («Schweiz · 6 Sender»), the channels as two-line rows with the heart. A tap switches the channel
+ * on; the zap list is the filtered list, a group alone zaps through the group (`14` 4.8).
  */
 @Composable
 fun LiveChannelsScreen(
@@ -257,6 +263,11 @@ fun LiveChannelsScreen(
     LivePage(stringResource(R.string.live_channels_title), LiveTab.Channels, events::onTab, snackbar, end = count) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item("tools") { ChannelTools(ui, events, onFilters = { sheet = true }) }
+            val groupName = ui.groupName
+            if (query.group != null && groupName != null && channels.items is Loadable.Ready) {
+                // The head of the group (mockup `.sec` «Gruppe Schweiz · 6 Sender»).
+                item("group") { SectionTitle(pluralCount(R.plurals.live_channels_groupHead, channels.total, groupName), Modifier.testTag(LiveChannelsKeys.GROUP_HEAD)) }
+            }
             when (val items = channels.items) {
                 is Loadable.Ready -> {
                     items(items.value, key = { it.id }) { channel ->
@@ -323,6 +334,7 @@ private fun ChannelTools(ui: LiveChannelsUi, events: LiveChannelsEvents, onFilte
         )
         if (filters > 0) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (query.group != null) ActiveFilter(ui.groupName ?: stringResource(R.string.live_channels_group)) { events.onGroup(null) }
                 query.country?.let { code -> ActiveFilter(liveCountryName(code)) { events.onCountry(null) } }
                 query.language?.let { code -> ActiveFilter(liveLanguageName(code)) { events.onLanguage(null) } }
                 if (query.favorites) ActiveFilter(stringResource(R.string.live_channels_myChannels)) { events.onFavoritesOnly(false) }
@@ -346,9 +358,11 @@ private fun ActiveFilter(label: String, onRemove: () -> Unit) {
 }
 
 /**
- * LD-09 «Filter» of the phone (`14` 5.9): «Land» and «Sprache» with their counts, «Meine Sender»
- * as a switch; every choice applies at once, «N Sender zeigen» closes, «Alle Filter entfernen»
- * clears. Back and a tap outside close it.
+ * LD-09 «Filter» of the phone (`14` 5.9): «Gruppe» first (stage 1b, mockup `chFilterSheet`; only
+ * when the server sends groups, `docs/dev/VERTRAEGLICHKEIT.md`) with the visible groups in the
+ * order of the administration, «Land» and «Sprache» by their counts, «Meine Sender» as a switch;
+ * every choice applies at once, «N Sender zeigen» closes, «Alle Filter entfernen» clears. Back and
+ * a tap outside close it.
  */
 @Composable
 private fun FilterSheet(ui: LiveChannelsUi, channels: Paged<LiveChannel>, events: LiveChannelsEvents, onClose: () -> Unit) {
@@ -356,6 +370,18 @@ private fun FilterSheet(ui: LiveChannelsUi, channels: Paged<LiveChannel>, events
     val query = ui.query
     SlouchcatSheet(title, onDismiss = onClose) {
         SheetTitle(title)
+        ui.groups?.let { groups ->
+            SectionTitle(stringResource(R.string.live_channels_group))
+            FacetChips(
+                groups,
+                groups.firstOrNull { it.id == query.group },
+                name = { it.name },
+                onPick = events::onGroup,
+                all = stringResource(R.string.live_channels_allChannels),
+                // A group a search hides from the facet is still chosen: «Alle Sender» takes it away.
+                chosenElsewhere = query.group != null,
+            )
+        }
         SectionTitle(stringResource(R.string.live_channels_country))
         FacetChips(ui.countries.map { it.`value` }, query.country, { liveCountryName(it) }, events::onCountry)
         SectionTitle(stringResource(R.string.live_channels_language))
@@ -373,15 +399,25 @@ private fun FilterSheet(ui: LiveChannelsUi, channels: Paged<LiveChannel>, events
     }
 }
 
-/** The values of a facet as chips (most channels first): «Alle» first; the chosen one marked. */
+/**
+ * The values of a facet as chips in the order given: [all] first («Alle»), the chosen one marked.
+ * [chosenElsewhere]: a value is chosen that [values] no longer lists, so [all] is not marked.
+ */
 @Composable
-private fun FacetChips(values: List<String>, chosen: String?, name: @Composable (String) -> String, onPick: (String?) -> Unit) {
-    if (values.isEmpty()) {
+private fun <T> FacetChips(
+    values: List<T>,
+    chosen: T?,
+    name: @Composable (T) -> String,
+    onPick: (T?) -> Unit,
+    all: String = stringResource(R.string.live_home_all),
+    chosenElsewhere: Boolean = chosen != null,
+) {
+    if (values.isEmpty() && !chosenElsewhere) {
         Text(stringResource(R.string.live_channels_filters_none), style = SlouchcatType.caption, color = SlouchcatTheme.colors.tx3, modifier = Modifier.padding(horizontal = gutter()))
         return
     }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = gutter()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SlouchcatChip(stringResource(R.string.live_home_all), selected = chosen == null, onClick = { onPick(null) }, modifier = Modifier.heightIn(min = 48.dp))
+        SlouchcatChip(all, selected = !chosenElsewhere, onClick = { onPick(null) }, modifier = Modifier.heightIn(min = 48.dp))
         for (value in values) {
             SlouchcatChip(
                 name(value),
@@ -475,6 +511,11 @@ private fun ArrangeRow(channel: LiveChannel, index: Int, count: Int, server: Htt
         SlouchcatIconButton(SlouchcatIcon.Down, stringResource(R.string.live_favorites_moveDown, channel.name), onClick = { events.onStep(channel, 1) }, enabled = index < count - 1)
         SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.live_favorites_remove, channel.name), onClick = { events.onRemove(channel) })
     }
+}
+
+/** The test tags of LS-02. */
+object LiveChannelsKeys {
+    const val GROUP_HEAD = "live-channels-group-head"
 }
 
 /** The pause after the last key before the search runs (as the radio). */

@@ -9,6 +9,7 @@ import com.slouchcat.core.media.data.LiveRepository
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.media.data.all
 import com.slouchcat.core.media.data.zapList
+import com.slouchcat.core.media.data.zapLists
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.LiveMessage
 import com.slouchcat.core.player.LiveState
@@ -26,7 +27,7 @@ import okhttp3.HttpUrl
 data class LivePlayerUi(
     /** The list «next» and «previous» go through (`14` 4.8: the list it came from). */
     val list: LiveZapList,
-    /** The lists the sheet «Liste wählen» offers, the one it came from first. */
+    /** The lists the sheet «Liste wählen» offers: the one it came from first, then all, «Meine Sender» and the groups. */
     val lists: List<LiveZapList>,
     /** The channels of [list] (also while the session has not started): the list under the picture. */
     val zap: List<LiveChannel> = emptyList(),
@@ -39,7 +40,8 @@ data class LivePlayerUi(
 /**
  * LS-07 of the phone app (concept 28 `14` 4.5, 4.8; mockup `handy` `#/live/watch/:id`): the
  * [LiveController] of the page (one player for every switch), the zap list it came from and the
- * other lists of the sheet «Liste wählen». Leaving the page ends the session ([onCleared]); the app
+ * other lists of the sheet «Liste wählen» (since stage 1b also the groups: «aus einer Gruppe durch
+ * die Gruppe»). Leaving the page ends the session ([onCleared]); the app
  * in the background pauses, and after 30 s the session ends ([onBackground], [onForeground]).
  *
  * The same page model as the TV app's (`app-tv` `LivePlayerViewModel`) without the number entry and
@@ -81,6 +83,9 @@ class LivePlayerViewModel(
                 return@launch
             }
             live.start(channel, list)
+            // The groups of the list choice after the start: tuning in waits for nothing.
+            val lists = repository.zapLists(base, route.zapList)
+            _ui.update { it.copy(lists = lists) }
         }
     }
 

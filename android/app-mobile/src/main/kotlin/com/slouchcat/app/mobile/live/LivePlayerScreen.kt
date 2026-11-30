@@ -644,7 +644,7 @@ private fun SidePanel(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, even
     }
 }
 
-/** «Liste wählen»: the list it came from, «Alle Sender», «Meine Sender»; the chosen one ticked. */
+/** «Liste wählen»: the list it came from, «Alle Sender», «Meine Sender», the groups (stage 1b); the chosen one ticked. */
 @Composable
 private fun ListSheet(ui: LivePlayerUi, events: LivePlayerEvents, onClose: () -> Unit) {
     val title = stringResource(R.string.live_player_listChoice)
