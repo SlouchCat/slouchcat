@@ -10,10 +10,9 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 )
 
-// Every test of this file runs in parallel with the others: each has its own simulator, service and
-// knobs, and most of its time is waiting for scaled thresholds, not CPU (internal/live took 420 of the
-// 600 s Go allows a package in the livetest run). The checks for leaked goroutines stay in serial
-// tests (stream_livetest_test.go, preload_livetest_test.go), which never run beside these.
+// The tests of this file stay serial: they measure when a signal comes from the data rate of a
+// stream, and other streams of parallel tests made one of them late by 2 s (TestMonitorStillPicture
+// in the whole livetest run, 30 November 2026).
 
 // The monitoring runs ten times faster than real time: the thresholds of 15 s and 30 s become
 // 1.5 s and 3 s, long against the 500 ms in which the distributor copies its per-track figures.
@@ -51,7 +50,6 @@ func monWithin(t *testing.T, what string, ev monEv, start time.Time, lo, hi time
 // marked «hat keinen Ton» expects nothing; a sound track that goes from the PMT is a change of the
 // parameters, no outage.
 func TestMonitorNoAudio(t *testing.T) {
-	t.Parallel()
 	t.Run("missing", func(t *testing.T) {
 		obs := &monObs{}
 		e := monEnv(t, obs, nil, nil)
@@ -110,7 +108,6 @@ func TestMonitorNoAudio(t *testing.T) {
 // TestMonitorNoVideo is the picture part of streaming 9.2: an announced picture without data warns
 // after 15 s and counts as a stall after 60 s, while the clock goes on (no stall of the clock).
 func TestMonitorNoVideo(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := monEnv(t, obs, nil, nil)
 	h := e.acquire(1, "s1")
@@ -130,7 +127,6 @@ func TestMonitorNoVideo(t *testing.T) {
 // TestMonitorLowBitrate is the bitrate part of AK-L-096: the bitrate falls to 5 % of the picture;
 // the warning comes after 30 s below 20 % of the mean, without a reconnect.
 func TestMonitorLowBitrate(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := monEnv(t, obs, monLoop(t, "a", 2_000_000, false), nil)
 	h := e.acquire(1, "s1")
@@ -149,7 +145,6 @@ func TestMonitorLowBitrate(t *testing.T) {
 // TestMonitorCCErrors is the continuity part of AK-L-096: 2 % of the packets are lost; the warning
 // comes after 30 s above 1 %, and the stream switches to no fallback by itself.
 func TestMonitorCCErrors(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := newEnv(t, monSpeed, monWith(monSpeed, obs, nil))
 	e.monTwo(1, "a", "b", 1, 2)
@@ -170,7 +165,6 @@ func TestMonitorCCErrors(t *testing.T) {
 // TestMonitorParams is the parameter part of AK-L-096: the codec changes in the middle of the
 // stream; at once a new section, the event and a new probe of the parameters, without a reconnect.
 func TestMonitorParams(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := monEnv(t, obs, nil, nil)
 	hevc, err := livetest.ParseLoop("a-hevc", livetest.Synthetic(livetest.SynthOptions{GOP: time.Second, Duration: 4 * time.Second,
@@ -202,7 +196,6 @@ func TestMonitorParams(t *testing.T) {
 // TestMonitorStillPicture is AK-L-094 (d) in stage 3: the picture packets shrink below 5 % for
 // 60 s; that is a suspicion in the diagnosis only, no switch.
 func TestMonitorStillPicture(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := monEnv(t, obs, monLoop(t, "a", 2_000_000, false), nil)
 	h := e.acquire(1, "s1")
@@ -222,7 +215,6 @@ func TestMonitorStillPicture(t *testing.T) {
 // both are a stall after the limit (HLS: the larger of 10 s and 1.5 target durations) and a
 // reconnect.
 func TestMonitorStall(t *testing.T) {
-	t.Parallel()
 	t.Run("ts", func(t *testing.T) {
 		obs := &monObs{}
 		e := monEnv(t, obs, nil, nil)
@@ -264,7 +256,6 @@ func TestMonitorStall(t *testing.T) {
 // TestMonitorOutage is the report of AK-L-099 that the monitoring makes: a permanent channel
 // without reception for 10 minutes (here 1 s) is reported once per source and hour.
 func TestMonitorOutage(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	alerts := &monAlerts{}
 	e := newEnv(t, speed, rcpWith(rcpPermanent(1), speed), monWith(speed, obs, func(k *monKnobs) {
@@ -292,7 +283,6 @@ func TestMonitorOutage(t *testing.T) {
 // start buffer in memory only, no file is opened for them, and the ring holds at most its length
 // (15 s for these segments) within the byte budget; the stream time does not pile up behind.
 func TestMonitorPermanentInMemory(t *testing.T) {
-	t.Parallel()
 	obs := &monObs{}
 	e := newEnv(t, speed, rcpWith(rcpPermanent(1, 2), speed), monWith(speed, obs, nil))
 	for i, n := range []string{"a", "b"} {
