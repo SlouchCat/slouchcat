@@ -4,8 +4,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"encoding/binary"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -178,4 +180,109 @@ func TestUnpackedLimit(t *testing.T) {
 		t.Fatalf("unpacked %d", res.rep.UnpackedBytes)
 	}
 	wantCode(t, parseBytes(t, raw, Options{Limits: Limits{MaxPacked: 1000}}).err, CodeTooLargePacked)
+}
+
+// manyEntries is a zip of one real entry whose central directory header is repeated n times,
+// with records in the end record (archive/zip compares only its low 16 bits).
+func manyEntries(t testing.TB, n int, records uint16) []byte {
+	t.Helper()
+	data := zipOf(t, zipEntry{"guide.xml", zip.Deflate, []byte("<tv/>")})
+	end := bytes.LastIndex(data, []byte{0x50, 0x4B, 0x05, 0x06})
+	le := binary.LittleEndian
+	dirOff, dirSize := int(le.Uint32(data[end+16:])), int(le.Uint32(data[end+12:]))
+	dir := data[dirOff : dirOff+dirSize]
+	var out bytes.Buffer
+	out.Write(data[:dirOff])
+	for range n {
+		out.Write(dir)
+	}
+	e := bytes.Clone(data[end : end+22])
+	le.PutUint16(e[8:], records)
+	le.PutUint16(e[10:], records)
+	le.PutUint32(e[12:], uint32(dirSize*n))
+	le.PutUint32(e[16:], uint32(dirOff))
+	out.Write(e)
+	return out.Bytes()
+}
+
+// S1 of the review: a small zip with hundreds of thousands of directory entries is refused
+// before archive/zip reads its directory, and opening it allocates next to nothing.
+func TestZipManyEntriesBoundedAllocation(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		n       int
+		records uint16
+	}{
+		{"count in the end record", 200_000, uint16(200_000 % 65536)},
+		{"end record says one", 65_537, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := manyEntries(t, c.n, c.records)
+			runtime.GC()
+			var m0, m1 runtime.MemStats
+			runtime.ReadMemStats(&m0)
+			res := parseBytes(t, b, Options{})
+			runtime.ReadMemStats(&m1)
+			wantCode(t, res.err, CodeZipEntries)
+			if alloc := m1.TotalAlloc - m0.TotalAlloc; alloc > 4<<20 {
+				t.Fatalf("opening a %d byte zip of %d entries allocated %d bytes", len(b), c.n, alloc)
+			}
+		})
+	}
+}
+
+// The checks of the directory accept what zip writers produce: a comment and zip64 records.
+func TestZipDirectoryCheckAcceptsCommentAndZip64(t *testing.T) {
+	raw := small()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	if err := w.SetComment("guide of the simulator"); err != nil {
+		t.Fatal(err)
+	}
+	f, err := w.Create("guide.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write(raw)
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustParse(t, buf.Bytes(), Options{}); len(got.programmes) != 24 {
+		t.Fatalf("%d programmes with a comment", len(got.programmes))
+	}
+	if got := mustParse(t, zip64Of(t, raw), Options{}); len(got.programmes) != 24 {
+		t.Fatalf("%d programmes with a zip64 end record", len(got.programmes))
+	}
+}
+
+// zip64Of turns the end record of a one-entry zip into a zip64 end record, locator and a
+// classic end record with full fields, as streaming writers do.
+func zip64Of(t testing.TB, raw []byte) []byte {
+	t.Helper()
+	data := zipOf(t, zipEntry{"guide.xml", zip.Deflate, raw})
+	end := bytes.LastIndex(data, []byte{0x50, 0x4B, 0x05, 0x06})
+	le := binary.LittleEndian
+	dirOff, dirSize := le.Uint32(data[end+16:]), le.Uint32(data[end+12:])
+	out := bytes.Clone(data[:end])
+	e64 := make([]byte, 56)
+	copy(e64, []byte{0x50, 0x4B, 0x06, 0x06})
+	le.PutUint64(e64[4:], 44)
+	le.PutUint64(e64[24:], 1)
+	le.PutUint64(e64[32:], 1)
+	le.PutUint64(e64[40:], uint64(dirSize))
+	le.PutUint64(e64[48:], uint64(dirOff))
+	e64Off := len(out)
+	out = append(out, e64...)
+	loc := make([]byte, 20)
+	copy(loc, []byte{0x50, 0x4B, 0x06, 0x07})
+	le.PutUint64(loc[8:], uint64(e64Off))
+	le.PutUint32(loc[16:], 1)
+	out = append(out, loc...)
+	e := make([]byte, 22)
+	copy(e, []byte{0x50, 0x4B, 0x05, 0x06})
+	le.PutUint16(e[8:], 0xFFFF)
+	le.PutUint16(e[10:], 0xFFFF)
+	le.PutUint32(e[12:], 0xFFFFFFFF)
+	le.PutUint32(e[16:], 0xFFFFFFFF)
+	return append(out, e...)
 }

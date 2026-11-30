@@ -140,7 +140,16 @@ func (p *parser) open(src io.ReaderAt, size int64) (io.Reader, error) {
 // central directory. The sizes in the archive are never trusted: the entry is read through the
 // counters, and archive/zip checks its size and CRC at the end.
 func (p *parser) openZip(src io.ReaderAt, size int64) (io.Reader, error) {
-	zr, err := zip.NewReader(&ctxReaderAt{ctx: p.ctx, r: src}, size)
+	// archive/zip reads the whole central directory before anyone can count it, and it reads
+	// headers until one is broken whatever the end record says: a small file of a million
+	// entries costs gigabytes. The end record and the single entry are checked here first, and
+	// the directory is read through a budget, so opening never reads more than zipDirBudget.
+	if err := zipOneEntry(&ctxReaderAt{ctx: p.ctx, r: src}, size); err != nil {
+		return nil, p.readErr(err, CodeZipInvalid)
+	}
+	budget := &budgetReaderAt{r: &ctxReaderAt{ctx: p.ctx, r: src}, left: zipDirBudget}
+	zr, err := zip.NewReader(budget, size)
+	budget.open()
 	if err != nil {
 		return nil, p.readErr(err, CodeZipInvalid)
 	}
@@ -188,6 +197,113 @@ func (p *parser) openZip(src io.ReaderAt, size int64) (io.Reader, error) {
 		return nil, p.readErr(err, CodeZipInvalid)
 	}
 	return rc, nil
+}
+
+// zipDirMax is the largest central directory of one entry (46 bytes and three fields of at most
+// 64 KiB, rounded up); zipDirBudget adds the search for the end record (at most 65 KiB).
+const (
+	zipDirMax    = 1 << 20
+	zipDirBudget = zipDirMax + 128<<10
+)
+
+var (
+	sigDirEnd    = []byte{0x50, 0x4B, 0x05, 0x06}
+	sigDir64End  = []byte{0x50, 0x4B, 0x06, 0x06}
+	sigDir64Loc  = []byte{0x50, 0x4B, 0x06, 0x07}
+	sigDirHeader = []byte{0x50, 0x4B, 0x01, 0x02}
+)
+
+// zipOneEntry reads the end of central directory record the way archive/zip finds it (last
+// 1 KiB, then last 65 KiB, zip64 when a field is full) and the first directory header, and
+// refuses an archive that is not exactly one entry directly in front of the end record before
+// anything is allocated for its entries (12 7.2).
+func zipOneEntry(r io.ReaderAt, size int64) error {
+	var end []byte
+	var endOff int64
+	for i, n := range []int64{1024, 65 * 1024} {
+		n = min(n, size)
+		buf := make([]byte, n)
+		if _, err := r.ReadAt(buf, size-n); err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		if at := zipEndInBlock(buf); at >= 0 {
+			end, endOff = buf[at:], size-n+int64(at)
+			break
+		}
+		if i == 1 || n == size {
+			return fail(CodeZipInvalid)
+		}
+	}
+	le := binary.LittleEndian
+	records, dirSize, dirOff := uint64(le.Uint16(end[10:])), uint64(le.Uint32(end[12:])), uint64(le.Uint32(end[16:]))
+	if records == 0xFFFF || dirSize == 0xFFFFFFFF || dirOff == 0xFFFFFFFF {
+		var loc [20]byte
+		if endOff < 20 {
+			return fail(CodeZipInvalid)
+		}
+		if _, err := r.ReadAt(loc[:], endOff-20); err != nil || !bytes.Equal(loc[:4], sigDir64Loc) {
+			return fail(CodeZipInvalid)
+		}
+		off := le.Uint64(loc[8:])
+		var e64 [56]byte
+		if off > uint64(endOff) || uint64(endOff)-off < 56 {
+			return fail(CodeZipInvalid)
+		}
+		if _, err := r.ReadAt(e64[:], int64(off)); err != nil || !bytes.Equal(e64[:4], sigDir64End) {
+			return fail(CodeZipInvalid)
+		}
+		records, dirSize, dirOff, endOff = le.Uint64(e64[32:]), le.Uint64(e64[40:]), le.Uint64(e64[48:]), int64(off)
+	}
+	if records != 1 || dirSize > zipDirMax {
+		return fail(CodeZipEntries)
+	}
+	// The directory lies directly in front of the end record (no base offset), so archive/zip
+	// reads it from where it is checked here.
+	if dirSize < 46 || dirOff+dirSize != uint64(endOff) {
+		return fail(CodeZipInvalid)
+	}
+	var h [46]byte
+	if _, err := r.ReadAt(h[:], int64(dirOff)); err != nil || !bytes.Equal(h[:4], sigDirHeader) {
+		return fail(CodeZipInvalid)
+	}
+	if n := 46 + uint64(le.Uint16(h[28:])) + uint64(le.Uint16(h[30:])) + uint64(le.Uint16(h[32:])); n != dirSize {
+		return fail(CodeZipEntries)
+	}
+	return nil
+}
+
+// zipEndInBlock is findSignatureInBlock of archive/zip: the last end record whose comment fits.
+func zipEndInBlock(b []byte) int {
+	for i := len(b) - 22; i >= 0; i-- {
+		if bytes.Equal(b[i:i+4], sigDirEnd) {
+			if n := int(binary.LittleEndian.Uint16(b[i+20:])); n+22+i > len(b) {
+				return -1
+			}
+			return i
+		}
+	}
+	return -1
+}
+
+// budgetReaderAt hands out at most left bytes until open is called: archive/zip reads the end
+// record and the directory through it, the entry itself afterwards without a budget.
+type budgetReaderAt struct {
+	r    io.ReaderAt
+	left int64
+	free bool
+}
+
+func (b *budgetReaderAt) open() { b.free = true }
+
+func (b *budgetReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	if b.free {
+		return b.r.ReadAt(p, off)
+	}
+	if int64(len(p)) > b.left {
+		return 0, fail(CodeZipEntries)
+	}
+	b.left -= int64(len(p))
+	return b.r.ReadAt(p, off)
 }
 
 // readErr turns a read error into an *Error: limit and context errors as they are, an early end
