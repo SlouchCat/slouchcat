@@ -10385,11 +10385,12 @@
       "previousPage": "Előző csatornák",
       "nextPage": "További csatornák",
       "tools": "Nap, időpont és csoport",
-      "keys": "A rácsban: nyílbillentyűk műsorról műsorra · Enter részletek · szóköz megnézés · E emlékeztető · Home most · Ctrl+←/→ 2 óra · Alt+Page Up/Down egy nap · Tab kilép a rácsból",
+      "keys": "A rácsban: nyílbillentyűk műsorról műsorra · Enter részletek · szóköz megnézés · E emlékeztető · Shift+F10 menü · Home most · Ctrl+←/→ 2 óra · Alt+Page Up/Down egy nap · Tab kilép a rácsból",
       "otherTimeTitle": "Időpont kiválasztása",
       "jump": "Ugrás",
       "at": "{{time}} órakor",
-      "actions": "Műveletek: {{title}}"
+      "actions": "Műveletek: {{title}}",
+      "preview": "Előnézet"
     },
     "player": {
       "label": "Élő lejátszó",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Emlékeztető: „{{title}}”",
       "lead": "Időpont",
       "undo": "Visszavonás",
-      "setLabel": "Emlékeztető: {{title}}"
+      "setLabel": "Emlékeztető: {{title}}",
+      "startsNow": "{{title}} most kezdődik itt: {{channel}}"
     },
     "profile": {
       "block": "Élő TV",

@@ -10385,11 +10385,12 @@
       "previousPage": "Vorige zenders",
       "nextPage": "Meer zenders",
       "tools": "Dag, tijd en groep",
-      "keys": "In het raster: pijltoetsen van programma naar programma · Enter details · Spatie kijken · E herinneren · Home nu · Ctrl+←/→ 2 uur · Alt+Page Up/Down een dag · Tab verlaat het raster",
+      "keys": "In het raster: pijltoetsen van programma naar programma · Enter details · Spatie kijken · E herinneren · Shift+F10 menu · Home nu · Ctrl+←/→ 2 uur · Alt+Page Up/Down een dag · Tab verlaat het raster",
       "otherTimeTitle": "Kies een tijd",
       "jump": "Ga",
       "at": "Om {{time}}",
-      "actions": "Acties voor {{title}}"
+      "actions": "Acties voor {{title}}",
+      "preview": "Voorbeeld"
     },
     "player": {
       "label": "Live-tv-speler",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Herinneren aan “{{title}}”",
       "lead": "Tijdstip",
       "undo": "Ongedaan maken",
-      "setLabel": "Herinner me aan {{title}}"
+      "setLabel": "Herinner me aan {{title}}",
+      "startsNow": "{{title}} begint nu op {{channel}}"
     },
     "profile": {
       "block": "Live-tv",

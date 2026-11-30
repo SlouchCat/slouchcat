@@ -10385,11 +10385,12 @@
       "previousPage": "Forrige kanaler",
       "nextPage": "Flere kanaler",
       "tools": "Dag, tidspunkt og gruppe",
-      "keys": "I gitteret: piletasterne fra program til program · Enter detaljer · Mellemrum se · E påmind · Home nu · Ctrl+←/→ 2 timer · Alt+Page Up/Down en dag · Tab forlader gitteret",
+      "keys": "I gitteret: piletasterne fra program til program · Enter detaljer · Mellemrum se · E påmind · Shift+F10 menu · Home nu · Ctrl+←/→ 2 timer · Alt+Page Up/Down en dag · Tab forlader gitteret",
       "otherTimeTitle": "Vælg tidspunkt",
       "jump": "Gå",
       "at": "Kl. {{time}}",
-      "actions": "Handlinger for {{title}}"
+      "actions": "Handlinger for {{title}}",
+      "preview": "Forhåndsvisning"
     },
     "player": {
       "label": "Live-afspiller",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Påmind om »{{title}}«",
       "lead": "Tidspunkt",
       "undo": "Fortryd",
-      "setLabel": "Påmind mig om {{title}}"
+      "setLabel": "Påmind mig om {{title}}",
+      "startsNow": "{{title}} starter nu på {{channel}}"
     },
     "profile": {
       "block": "Live-tv",

@@ -11201,11 +11201,12 @@
       "previousPage": "Předchozí kanály",
       "nextPage": "Další kanály",
       "tools": "Den, čas a skupina",
-      "keys": "V mřížce: šipky z pořadu na pořad · Enter podrobnosti · mezerník sledovat · E připomenout · Home teď · Ctrl+←/→ 2 hodiny · Alt+Page Up/Down o den · Tab opustí mřížku",
+      "keys": "V mřížce: šipky z pořadu na pořad · Enter podrobnosti · mezerník sledovat · E připomenout · Shift+F10 nabídka · Home teď · Ctrl+←/→ 2 hodiny · Alt+Page Up/Down o den · Tab opustí mřížku",
       "otherTimeTitle": "Vyberte čas",
       "jump": "Přejít",
       "at": "V {{time}}",
-      "actions": "Akce pro {{title}}"
+      "actions": "Akce pro {{title}}",
+      "preview": "Náhled"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -11398,7 +11399,8 @@
       "dialogTitle": "Připomenout „{{title}}“",
       "lead": "Kdy",
       "undo": "Vrátit zpět",
-      "setLabel": "Připomenout {{title}}"
+      "setLabel": "Připomenout {{title}}",
+      "startsNow": "{{title}} začíná teď na kanálu {{channel}}"
     },
     "profile": {
       "block": "Živá TV",

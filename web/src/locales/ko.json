@@ -9977,11 +9977,12 @@
       "previousPage": "이전 채널",
       "nextPage": "더 많은 채널",
       "tools": "날짜, 시간, 그룹",
-      "keys": "편성표에서: 방향키로 방송 간 이동 · Enter 상세 정보 · 스페이스 시청 · E 알림 받기 · Home 지금 · Ctrl+←/→ 2시간 · Alt+Page Up/Down 하루 · Tab 편성표 나가기",
+      "keys": "편성표에서: 방향키로 방송 간 이동 · Enter 상세 정보 · 스페이스 시청 · E 알림 받기 · Shift+F10 메뉴 · Home 지금 · Ctrl+←/→ 2시간 · Alt+Page Up/Down 하루 · Tab 편성표 나가기",
       "otherTimeTitle": "시간 선택",
       "jump": "이동",
       "at": "{{time}} 방송",
-      "actions": "{{title}} 작업"
+      "actions": "{{title}} 작업",
+      "preview": "미리보기"
     },
     "player": {
       "label": "실시간 플레이어",
@@ -10165,7 +10166,8 @@
       "dialogTitle": "“{{title}}” 알림 받기",
       "lead": "알림 시점",
       "undo": "실행 취소",
-      "setLabel": "{{title}} 알림 받기"
+      "setLabel": "{{title}} 알림 받기",
+      "startsNow": "{{channel}}에서 {{title}}이(가) 지금 시작해요"
     },
     "profile": {
       "block": "실시간 TV",

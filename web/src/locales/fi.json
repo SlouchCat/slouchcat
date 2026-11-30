@@ -10385,11 +10385,12 @@
       "previousPage": "Edelliset kanavat",
       "nextPage": "Lisää kanavia",
       "tools": "Päivä, kellonaika ja ryhmä",
-      "keys": "Ruudukossa: nuolinäppäimet ohjelmasta toiseen · Enter tiedot · Välilyönti katso · E muistuta · Home nyt · Ctrl+←/→ 2 tuntia · Alt+Page Up/Down yksi päivä · Sarkain poistuu ruudukosta",
+      "keys": "Ruudukossa: nuolinäppäimet ohjelmasta toiseen · Enter tiedot · Välilyönti katso · E muistuta · Vaihto+F10 valikko · Home nyt · Ctrl+←/→ 2 tuntia · Alt+Page Up/Down yksi päivä · Sarkain poistuu ruudukosta",
       "otherTimeTitle": "Valitse kellonaika",
       "jump": "Siirry",
       "at": "Klo {{time}}",
-      "actions": "Toiminnot: {{title}}"
+      "actions": "Toiminnot: {{title}}",
+      "preview": "Esikatselu"
     },
     "player": {
       "label": "Live-soitin",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Muistutus: ”{{title}}”",
       "lead": "Ajankohta",
       "undo": "Kumoa",
-      "setLabel": "Muistuta ohjelmasta {{title}}"
+      "setLabel": "Muistuta ohjelmasta {{title}}",
+      "startsNow": "{{title}} alkaa nyt kanavalla {{channel}}"
     },
     "profile": {
       "block": "Live-TV",

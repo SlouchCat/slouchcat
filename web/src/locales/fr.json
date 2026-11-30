@@ -10793,11 +10793,12 @@
       "previousPage": "Chaînes précédentes",
       "nextPage": "Chaînes suivantes",
       "tools": "Jour, heure et groupe",
-      "keys": "Dans la grille : flèches d’une émission à l’autre · Entrée détails · Espace regarder · E rappel · Début maintenant · Ctrl+←/→ 2 heures · Alt+Pg préc./Pg suiv. un jour · Tab quitte la grille",
+      "keys": "Dans la grille : flèches d’une émission à l’autre · Entrée détails · Espace regarder · E rappel · Maj+F10 menu · Début maintenant · Ctrl+←/→ 2 heures · Alt+Pg préc./Pg suiv. un jour · Tab quitte la grille",
       "otherTimeTitle": "Choisir une heure",
       "jump": "Aller",
       "at": "À {{time}}",
-      "actions": "Actions pour {{title}}"
+      "actions": "Actions pour {{title}}",
+      "preview": "Aperçu"
     },
     "player": {
       "label": "Lecteur TV en direct",
@@ -10987,7 +10988,8 @@
       "dialogTitle": "Rappel pour « {{title}} »",
       "lead": "Quand",
       "undo": "Annuler",
-      "setLabel": "Créer un rappel pour {{title}}"
+      "setLabel": "Créer un rappel pour {{title}}",
+      "startsNow": "{{title}} commence maintenant sur {{channel}}"
     },
     "profile": {
       "block": "TV en direct",

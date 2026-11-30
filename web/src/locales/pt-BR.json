@@ -10793,11 +10793,12 @@
       "previousPage": "Canais anteriores",
       "nextPage": "Mais canais",
       "tools": "Dia, horário e grupo",
-      "keys": "Na grade: setas de programa em programa · Enter detalhes · Espaço assistir · E lembrar · Home agora · Ctrl+←/→ 2 horas · Alt+Page Up/Down um dia · Tab sai da grade",
+      "keys": "Na grade: setas de programa em programa · Enter detalhes · Espaço assistir · E lembrar · Shift+F10 menu · Home agora · Ctrl+←/→ 2 horas · Alt+Page Up/Down um dia · Tab sai da grade",
       "otherTimeTitle": "Escolher horário",
       "jump": "Ir",
       "at": "Às {{time}}",
-      "actions": "Ações para {{title}}"
+      "actions": "Ações para {{title}}",
+      "preview": "Prévia"
     },
     "player": {
       "label": "Player de TV ao vivo",
@@ -10987,7 +10988,8 @@
       "dialogTitle": "Lembrar de “{{title}}”",
       "lead": "Quando",
       "undo": "Desfazer",
-      "setLabel": "Criar lembrete para {{title}}"
+      "setLabel": "Criar lembrete para {{title}}",
+      "startsNow": "{{title}} começa agora em {{channel}}"
     },
     "profile": {
       "block": "TV ao vivo",

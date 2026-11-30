@@ -9977,11 +9977,12 @@
       "previousPage": "上一页频道",
       "nextPage": "更多频道",
       "tools": "日期、时间和分组",
-      "keys": "在节目表中：方向键在节目间移动・Enter 查看详情・空格键观看・E 提醒我・Home 回到现在・Ctrl+←/→ 2 小时・Alt+Page Up/Down 一天・Tab 离开节目表",
+      "keys": "在节目表中：方向键在节目间移动・Enter 查看详情・空格键观看・E 提醒我・Shift+F10 打开菜单・Home 回到现在・Ctrl+←/→ 2 小时・Alt+Page Up/Down 一天・Tab 离开节目表",
       "otherTimeTitle": "选择时间",
       "jump": "跳转",
       "at": "{{time}} 的节目",
-      "actions": "{{title}} 的操作"
+      "actions": "{{title}} 的操作",
+      "preview": "预览"
     },
     "player": {
       "label": "直播播放器",
@@ -10165,7 +10166,8 @@
       "dialogTitle": "提醒我观看“{{title}}”",
       "lead": "提醒时间",
       "undo": "撤销",
-      "setLabel": "提醒我观看 {{title}}"
+      "setLabel": "提醒我观看 {{title}}",
+      "startsNow": "{{title}} 现已在 {{channel}} 开播"
     },
     "profile": {
       "block": "电视直播",

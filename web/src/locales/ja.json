@@ -9977,11 +9977,12 @@
       "previousPage": "前のチャンネル",
       "nextPage": "ほかのチャンネル",
       "tools": "日付、時刻、グループ",
-      "keys": "番組表内：矢印キーで番組間を移動・Enterで詳細・スペースで視聴・Eで通知・Homeで現在・Ctrl+←/→で2時間・Alt+Page Up/Downで1日・Tabで番組表から出る",
+      "keys": "番組表内：矢印キーで番組間を移動・Enterで詳細・スペースで視聴・Eで通知・Shift+F10でメニュー・Homeで現在・Ctrl+←/→で2時間・Alt+Page Up/Downで1日・Tabで番組表から出る",
       "otherTimeTitle": "時刻を選択",
       "jump": "移動",
       "at": "{{time}}の番組",
-      "actions": "{{title}}の操作"
+      "actions": "{{title}}の操作",
+      "preview": "プレビュー"
     },
     "player": {
       "label": "ライブプレーヤー",
@@ -10165,7 +10166,8 @@
       "dialogTitle": "「{{title}}」のリマインダー",
       "lead": "タイミング",
       "undo": "元に戻す",
-      "setLabel": "{{title}}を通知する"
+      "setLabel": "{{title}}を通知する",
+      "startsNow": "{{channel}}で「{{title}}」が今から始まります"
     },
     "profile": {
       "block": "ライブTV",

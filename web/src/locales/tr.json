@@ -10385,11 +10385,12 @@
       "previousPage": "Önceki kanallar",
       "nextPage": "Diğer kanallar",
       "tools": "Gün, saat ve grup",
-      "keys": "Izgarada: ok tuşları programdan programa · Enter ayrıntılar · Boşluk izle · E hatırlat · Home şimdi · Ctrl+←/→ 2 saat · Alt+Page Up/Down bir gün · Tab ızgaradan çıkar",
+      "keys": "Izgarada: ok tuşları programdan programa · Enter ayrıntılar · Boşluk izle · E hatırlat · Shift+F10 menü · Home şimdi · Ctrl+←/→ 2 saat · Alt+Page Up/Down bir gün · Tab ızgaradan çıkar",
       "otherTimeTitle": "Saat seçin",
       "jump": "Git",
       "at": "Saat {{time}}",
-      "actions": "{{title}} için işlemler"
+      "actions": "{{title}} için işlemler",
+      "preview": "Önizleme"
     },
     "player": {
       "label": "Canlı oynatıcı",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "“{{title}}” için hatırlatıcı",
       "lead": "Ne zaman",
       "undo": "Geri al",
-      "setLabel": "{{title}} için bana hatırlat"
+      "setLabel": "{{title}} için bana hatırlat",
+      "startsNow": "{{title}}, {{channel}} kanalında şimdi başlıyor"
     },
     "profile": {
       "block": "Canlı TV",

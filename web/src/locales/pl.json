@@ -11201,11 +11201,12 @@
       "previousPage": "Poprzednie kanały",
       "nextPage": "Kolejne kanały",
       "tools": "Dzień, godzina i grupa",
-      "keys": "W siatce: strzałki od programu do programu · Enter szczegóły · spacja oglądaj · E przypomnij · Home teraz · Ctrl+←/→ 2 godziny · Alt+Page Up/Down jeden dzień · Tab opuszcza siatkę",
+      "keys": "W siatce: strzałki od programu do programu · Enter szczegóły · spacja oglądaj · E przypomnij · Shift+F10 menu · Home teraz · Ctrl+←/→ 2 godziny · Alt+Page Up/Down jeden dzień · Tab opuszcza siatkę",
       "otherTimeTitle": "Wybierz godzinę",
       "jump": "Przejdź",
       "at": "O {{time}}",
-      "actions": "Akcje: {{title}}"
+      "actions": "Akcje: {{title}}",
+      "preview": "Podgląd"
     },
     "player": {
       "label": "Odtwarzacz na żywo",
@@ -11398,7 +11399,8 @@
       "dialogTitle": "Przypomnij o „{{title}}”",
       "lead": "Kiedy",
       "undo": "Cofnij",
-      "setLabel": "Przypomnij o {{title}}"
+      "setLabel": "Przypomnij o {{title}}",
+      "startsNow": "{{title}} zaczyna się teraz na kanale {{channel}}"
     },
     "profile": {
       "block": "Telewizja na żywo",

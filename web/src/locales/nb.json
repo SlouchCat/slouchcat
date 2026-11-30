@@ -10385,11 +10385,12 @@
       "previousPage": "Forrige kanaler",
       "nextPage": "Flere kanaler",
       "tools": "Dag, tid og gruppe",
-      "keys": "I rutenettet: piltastene fra program til program · Enter detaljer · Mellomrom se · E minn meg på · Home nå · Ctrl+←/→ 2 timer · Alt+Page Up/Down én dag · Tab forlater rutenettet",
+      "keys": "I rutenettet: piltastene fra program til program · Enter detaljer · Mellomrom se · E minn meg på · Shift+F10 meny · Home nå · Ctrl+←/→ 2 timer · Alt+Page Up/Down én dag · Tab forlater rutenettet",
       "otherTimeTitle": "Velg tidspunkt",
       "jump": "Gå",
       "at": "Kl. {{time}}",
-      "actions": "Handlinger for {{title}}"
+      "actions": "Handlinger for {{title}}",
+      "preview": "Forhåndsvisning"
     },
     "player": {
       "label": "Direktespiller",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Minn meg på «{{title}}»",
       "lead": "Tidspunkt",
       "undo": "Angre",
-      "setLabel": "Minn meg på {{title}}"
+      "setLabel": "Minn meg på {{title}}",
+      "startsNow": "{{title}} starter nå på {{channel}}"
     },
     "profile": {
       "block": "Direkte-TV",

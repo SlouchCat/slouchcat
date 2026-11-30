@@ -10793,11 +10793,12 @@
       "previousPage": "Canali precedenti",
       "nextPage": "Altri canali",
       "tools": "Giorno, orario e gruppo",
-      "keys": "Nella griglia: frecce da un programma all’altro · Invio dettagli · Spazio guarda · E promemoria · Home ora · Ctrl+←/→ 2 ore · Alt+Pag↑/Pag↓ un giorno · Tab esce dalla griglia",
+      "keys": "Nella griglia: frecce da un programma all’altro · Invio dettagli · Spazio guarda · E promemoria · Maiusc+F10 menu · Home ora · Ctrl+←/→ 2 ore · Alt+Pag↑/Pag↓ un giorno · Tab esce dalla griglia",
       "otherTimeTitle": "Scegli un orario",
       "jump": "Vai",
       "at": "Alle {{time}}",
-      "actions": "Azioni per {{title}}"
+      "actions": "Azioni per {{title}}",
+      "preview": "Anteprima"
     },
     "player": {
       "label": "Lettore TV in diretta",
@@ -10987,7 +10988,8 @@
       "dialogTitle": "Promemoria per «{{title}}»",
       "lead": "Quando",
       "undo": "Annulla",
-      "setLabel": "Imposta un promemoria per {{title}}"
+      "setLabel": "Imposta un promemoria per {{title}}",
+      "startsNow": "{{title}} inizia ora su {{channel}}"
     },
     "profile": {
       "block": "TV in diretta",

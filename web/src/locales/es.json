@@ -10793,11 +10793,12 @@
       "previousPage": "Canales anteriores",
       "nextPage": "Más canales",
       "tools": "Día, hora y grupo",
-      "keys": "En la cuadrícula: flechas de programa en programa · Intro detalles · Espacio ver · E recordar · Inicio ahora · Ctrl+←/→ 2 horas · Alt+Re Pág/Av Pág un día · Tab sale de la cuadrícula",
+      "keys": "En la cuadrícula: flechas de programa en programa · Intro detalles · Espacio ver · E recordar · Mayús+F10 menú · Inicio ahora · Ctrl+←/→ 2 horas · Alt+Re Pág/Av Pág un día · Tab sale de la cuadrícula",
       "otherTimeTitle": "Elegir hora",
       "jump": "Ir",
       "at": "A las {{time}}",
-      "actions": "Acciones para {{title}}"
+      "actions": "Acciones para {{title}}",
+      "preview": "Vista previa"
     },
     "player": {
       "label": "Reproductor de TV en directo",
@@ -10987,7 +10988,8 @@
       "dialogTitle": "Recordar «{{title}}»",
       "lead": "Cuándo",
       "undo": "Deshacer",
-      "setLabel": "Crear recordatorio para {{title}}"
+      "setLabel": "Crear recordatorio para {{title}}",
+      "startsNow": "{{title}} empieza ahora en {{channel}}"
     },
     "profile": {
       "block": "TV en directo",

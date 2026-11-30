@@ -10385,11 +10385,12 @@
       "previousPage": "Föregående kanaler",
       "nextPage": "Fler kanaler",
       "tools": "Dag, tid och grupp",
-      "keys": "I rutnätet: piltangenterna från program till program · Enter detaljer · Mellanslag titta · E påminn · Home nu · Ctrl+←/→ 2 timmar · Alt+Page Up/Down en dag · Tab lämnar rutnätet",
+      "keys": "I rutnätet: piltangenterna från program till program · Enter detaljer · Mellanslag titta · E påminn · Shift+F10 meny · Home nu · Ctrl+←/→ 2 timmar · Alt+Page Up/Down en dag · Tab lämnar rutnätet",
       "otherTimeTitle": "Välj tid",
       "jump": "Hoppa",
       "at": "Kl. {{time}}",
-      "actions": "Åtgärder för {{title}}"
+      "actions": "Åtgärder för {{title}}",
+      "preview": "Förhandsvisning"
     },
     "player": {
       "label": "Live-spelare",
@@ -10576,7 +10577,8 @@
       "dialogTitle": "Påminn om ”{{title}}”",
       "lead": "Tidpunkt",
       "undo": "Ångra",
-      "setLabel": "Påminn mig om {{title}}"
+      "setLabel": "Påminn mig om {{title}}",
+      "startsNow": "{{title}} börjar nu på {{channel}}"
     },
     "profile": {
       "block": "Live-tv",
