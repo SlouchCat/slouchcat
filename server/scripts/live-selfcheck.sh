@@ -245,9 +245,12 @@ done
 #    recording part, stage 5; the still picture, stage E) stand under «Not covered» in
 #    docs/dev/CURRENT_STATUS.md. The web and app parts (LA-09, LS-07, Dpad and XScreenTest) are in
 #    their own suites. A row says that a test exists, not that it proves the whole criterion; this
-#    list can only name whole criteria. AK-L-092 is proven in part only: its limit of the checks in
-#    24 hours is not met with the factory value idle_check_hours = 6, Marco decides. The comment of
-#    TestCheckRestingChannels names the parts.
+#    list can only name whole criteria. Two criteria are proven in part only:
+#    - AK-L-092: every number but one is proven for two days and over restarts, with the factory
+#      value of 24 hours (Marco, 30 November 2026). Not «jede höchstens 10 s», which contradicts
+#      streaming 9.5 and architecture 5.3, and not channels with a recording (stage 5).
+#    - AK-L-361: not the counter «Vorladen mangels Platz unterlassen». It does not exist, and the
+#      concept names no place that shows it.
 stage_3=(
   "AK-L-005|server/internal/live/reception_livetest_test.go|TestReceptionPermanentSim"
   "AK-L-006|server/internal/live/reception_test.go|TestReceptionAutomatic"
@@ -275,6 +278,7 @@ stage_3=(
   "AK-L-089|server/internal/live/preload_test.go|TestPreloadNeighbours"
   "AK-L-089|server/internal/live/preload_livetest_test.go|TestPreloadSwitchPerSource"
   "AK-L-092|server/internal/live/checks_livetest_test.go|TestCheckRestingChannels"
+  "AK-L-092|server/internal/live/checks_day_test.go|TestCheckWholeDay"
   "AK-L-094|server/internal/live/monitor_livetest_test.go|TestMonitorStall"
   "AK-L-094|server/internal/live/monitor_livetest_test.go|TestMonitorStillPicture"
   "AK-L-095|server/internal/live/monitor_livetest_test.go|TestMonitorNoAudio"
@@ -308,10 +312,13 @@ stage_3=(
   "AK-L-316|server/internal/live/preload_livetest_test.go|TestPreloadGivesWay"
   "AK-L-334|server/internal/live/reception_test.go|TestReceptionDurableNeverYieldsToPrecaution"
   "AK-L-335|server/internal/live/preload_livetest_test.go|TestPreloadPatternA"
+  "AK-L-335|server/internal/live/reception_places_test.go|TestPlacesLateRelease"
+  "AK-L-335|server/internal/live/reception_places_test.go|TestPlacesForeignUse"
   "AK-L-336|server/internal/live/preload_livetest_test.go|TestPreloadPatternB"
   "AK-L-336|server/internal/live/service_test.go|TestRestingEscalation"
   "AK-L-337|server/internal/live/reception_test.go|TestReceptionResumeRetry"
   "AK-L-358|server/internal/live/preload_livetest_test.go|TestPreloadSwitchPerSource"
+  "AK-L-358|server/internal/live/reception_switch_test.go|TestSwitchOffMovesPrecaution"
   "AK-L-359|server/internal/live/reception_test.go|TestReceptionDeferAndResume"
   "AK-L-359|server/internal/live/reception_livetest_test.go|TestReceptionSingleStreamYields"
   "AK-L-360|server/internal/live/reception_test.go|TestReceptionViewerNeverFreed"

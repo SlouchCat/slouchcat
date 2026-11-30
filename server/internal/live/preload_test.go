@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -213,8 +214,11 @@ func TestPreloadStalePlanStops(t *testing.T) {
 }
 
 // TestPreloadStopWaits (review of stage 3, L10): stop returns only when the plans under way are
-// done, so none outlives the shutdown.
-func TestPreloadStopWaits(t *testing.T) {
+// done, so none outlives the shutdown. In the bubble of synctest «stop has not returned» needs no
+// time to pass: every goroutine waits, and the gate is all they wait for.
+func TestPreloadStopWaits(t *testing.T) { synctest.Test(t, testPreloadStopWaits) }
+
+func testPreloadStopWaits(t *testing.T) {
 	e, p := preEnv(t, 1, 4)
 	a := e.viewer(1, "A")
 	defer a.Release(EndOther)
@@ -230,11 +234,12 @@ func TestPreloadStopWaits(t *testing.T) {
 		p.stop()
 		close(stopped)
 	}()
+	synctest.Wait()
 	select {
 	case <-stopped:
 		close(gate)
 		t.Fatal("stop returned while a plan was under way")
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 	close(gate)
 	<-stopped

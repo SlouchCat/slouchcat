@@ -343,3 +343,33 @@ func TestPlacesViewerLeaves(t *testing.T) {
 	e.connected(h)
 	e.wantDeferred("with the next viewer connected")
 }
+
+// TestPlacesNoTryWhileWatched (H1, AK-L-337): while a viewer has the only connection of a source, the
+// permanent channel that gave it up makes no attempt there, for hours and with room on the server. It
+// is back 60 s after the viewer left, not before.
+func TestPlacesNoTryWhileWatched(t *testing.T) {
+	e, p, w := placesEnv(t, 2, 1, 1)
+	p.mu.Lock()
+	p.delay = 0
+	p.mu.Unlock()
+	h := e.tune(2, "s1")
+	w.waits(t, 1)
+	w.advance(time.Second)
+	e.connected(h)
+	e.wantDeferred("with the viewer connected", 1)
+	before := p.triesOf(1)
+	for end := e.now().Add(3 * time.Hour); e.now().Before(end); {
+		e.tick(10 * time.Second)
+	}
+	if n := p.triesOf(1) - before; n != 0 || h.Err() != nil {
+		t.Fatalf("%d attempts while the viewer watches, viewer %v", n, h.Err())
+	}
+	h.Release(EndOther)
+	e.gone(2)
+	e.ticks(60)
+	if n := p.triesOf(1) - before; n != 0 {
+		t.Fatalf("%d attempts within 60 s after the viewer left", n)
+	}
+	e.ticks(2)
+	rcpEventually(t, "the permanent channel is back", func() bool { return len(e.deferred()) == 0 && e.running()[1] != nil })
+}
