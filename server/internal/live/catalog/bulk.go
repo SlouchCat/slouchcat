@@ -70,6 +70,9 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 		return model.LiveBulkResult{}, err
 	}
 	res.Changed = len(changed)
+	// Warn and not Info like the changes of a source (SM-41): ids and counts only (rule 10).
+	s.log.WarnContext(ctx, "live channels changed in bulk", "action", req.Action, "channels", len(ids), "changed", res.Changed,
+		"failed", len(res.Errors), "group_id", req.GroupID, "by_filter", req.Filter != nil)
 	if req.Action == model.LiveBulkEnable || req.Action == model.LiveBulkDisable {
 		for _, id := range changed {
 			s.tellChannel(ChannelChange{ChannelID: id, Enabled: req.Action == model.LiveBulkEnable})

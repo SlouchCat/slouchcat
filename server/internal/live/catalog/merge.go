@@ -279,6 +279,8 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 			_ = os.RemoveAll(filepath.Join(s.cacheDir, "logos", strconv.FormatInt(id, 10)))
 		}
 	}
+	s.log.WarnContext(ctx, "live channels merged", "keep_id", keep.ID, "merged_ids", req.MergeIDs, "streams", len(p.order),
+		"union_groups", req.UnionGroups)
 	if upd.LogoState == "queued" {
 		s.queueLogos(ctx)
 	}

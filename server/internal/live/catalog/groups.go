@@ -96,6 +96,11 @@ func (s *Service) CreateGroup(ctx context.Context, w model.LiveGroupWrite) (mode
 	if err != nil {
 		return model.LiveGroup{}, err
 	}
+	members := -1
+	if w.ChannelIDs != nil {
+		members = len(*w.ChannelIDs)
+	}
+	s.log.WarnContext(ctx, "live group created", "group_id", id, "visible", visible, "channels", members)
 	return s.group(ctx, id)
 }
 
@@ -115,6 +120,7 @@ func (s *Service) UpdateGroup(ctx context.Context, groupID int64, w model.LiveGr
 	if verr != nil {
 		return model.LiveGroup{}, verr
 	}
+	renamed := false
 	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		g, err := q.GetLiveGroup(ctx, groupID)
 		if err != nil {
@@ -122,7 +128,7 @@ func (s *Service) UpdateGroup(ctx context.Context, groupID int64, w model.LiveGr
 		}
 		p := liveq.UpdateLiveGroupParams{ID: groupID, Name: g.Name, NameLocked: g.NameLocked, Visible: g.Visible, Now: s.nowMs()}
 		if w.Name != nil && name != g.Name {
-			p.Name = name
+			p.Name, renamed = name, true
 			if g.SourceID.Valid {
 				p.NameLocked = 1
 			}
@@ -141,6 +147,11 @@ func (s *Service) UpdateGroup(ctx context.Context, groupID int64, w model.LiveGr
 	if err != nil {
 		return model.LiveGroup{}, err
 	}
+	members := -1
+	if w.ChannelIDs != nil {
+		members = len(*w.ChannelIDs)
+	}
+	s.log.WarnContext(ctx, "live group changed", "group_id", groupID, "renamed", renamed, "visible_set", w.Visible != nil, "channels", members)
 	return s.group(ctx, groupID)
 }
 
@@ -201,7 +212,7 @@ func lockChannels(ctx context.Context, q *liveq.Queries, ids []int64, field stri
 // its source still delivers is a *model.LiveConflictError from_source: it can only be hidden
 // (15 LA-08).
 func (s *Service) DeleteGroup(ctx context.Context, groupID int64) error {
-	return s.inTx(ctx, func(q *liveq.Queries) error {
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		g, err := q.GetLiveGroup(ctx, groupID)
 		if err != nil {
 			return notFound(err)
@@ -220,6 +231,10 @@ func (s *Service) DeleteGroup(ctx context.Context, groupID int64) error {
 		}
 		return nil
 	})
+	if err == nil {
+		s.log.WarnContext(ctx, "live group deleted", "group_id", groupID)
+	}
+	return err
 }
 
 // SetGroupOrder stores the complete order of every group (setLiveGroupOrder); another set is a
@@ -245,6 +260,7 @@ func (s *Service) SetGroupOrder(ctx context.Context, groupIDs []int64) ([]model.
 	if err != nil {
 		return nil, err
 	}
+	s.log.WarnContext(ctx, "live groups ordered", "groups", len(groupIDs))
 	return s.Groups(ctx)
 }
 

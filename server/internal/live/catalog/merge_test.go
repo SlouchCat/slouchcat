@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -497,5 +499,46 @@ func TestDuplicateCountCached(t *testing.T) {
 	}
 	if n, _ := h.svc.DuplicateCount(h.ctx); n != 4 {
 		t.Errorf("after a write: %d, want 4 (5 less the dismissed pair)", n)
+	}
+}
+
+// TestChannelManagementIsLogged: every bulk action, merge, split, change of a group, «Kein
+// Duplikat» and logo upload leaves one WARN line with ids and counts only, never a name (security
+// review of stage 1b, S4; rule 10).
+func TestChannelManagementIsLogged(t *testing.T) {
+	var buf bytes.Buffer
+	h := newHarness(t, func(_ *harness, o *Options) {
+		o.Logger = slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	})
+	a, b, _, _ := twoSources(h)
+	buf.Reset()
+	g := must(h.svc.CreateGroup(h.ctx, model.LiveGroupWrite{Name: ptr("NAME-MARKER"), ChannelIDs: &[]int64{a["s001.invalid"]}}))
+	must(h.svc.UpdateGroup(h.ctx, g.ID, model.LiveGroupWrite{Name: ptr("NAME-MARKER 2"), Visible: ptr(false)}))
+	var order []int64
+	for _, x := range must(h.svc.Groups(h.ctx)) {
+		order = append(order, x.ID)
+	}
+	must(h.svc.SetGroupOrder(h.ctx, order))
+	if err := h.svc.DeleteGroup(h.ctx, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	must(h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkSetLanguage, Value: "de", IDs: []int64{a["s002.invalid"]}}))
+	if err := h.svc.DismissDuplicate(h.ctx, []int64{a["s004.invalid"], b["x4.invalid"]}); err != nil {
+		t.Fatal(err)
+	}
+	must(h.svc.MergeChannels(h.ctx, model.LiveMergeRequest{KeepID: a["s001.invalid"], MergeIDs: []int64{b["s001.invalid"]}}, ptr(0)))
+	var sb int64
+	_ = h.db.Read.QueryRow(`SELECT id FROM live_channel_streams WHERE channel_id = ? ORDER BY rank DESC LIMIT 1`, a["s001.invalid"]).Scan(&sb)
+	must(h.svc.SplitStream(h.ctx, a["s001.invalid"], sb, ptr(0)))
+	must(h.svc.UploadLogo(h.ctx, a["s003.invalid"], bytes.NewReader(testPNG(t, 20, 20))))
+	out := buf.String()
+	for _, msg := range []string{"live group created", "live group changed", "live groups ordered", "live group deleted",
+		"live channels changed in bulk", "live duplicate dismissed", "live channels merged", "live stream split off", "live logo uploaded"} {
+		if strings.Count(out, `"msg":"`+msg+`"`) != 1 {
+			t.Errorf("not one line %q:\n%s", msg, out)
+		}
+	}
+	if strings.Contains(out, "NAME-MARKER") || strings.Contains(out, "Sender 0") {
+		t.Errorf("a name in the log:\n%s", out)
 	}
 }

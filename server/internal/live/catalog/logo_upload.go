@@ -75,6 +75,7 @@ func (s *Service) UploadLogo(ctx context.Context, channelID int64, r io.Reader) 
 		return model.AdminLiveChannel{}, err
 	}
 	s.pruneLogos(channelID, hash)
+	s.log.WarnContext(ctx, "live logo uploaded", "channel_id", channelID, "bytes", len(data))
 	return s.AdminChannel(ctx, channelID)
 }
 

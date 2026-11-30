@@ -369,7 +369,7 @@ func (s *Service) DismissDuplicate(ctx context.Context, channelIDs []int64) erro
 		}
 	}
 	now := s.nowMs()
-	return s.inTx(ctx, func(q *liveq.Queries) error {
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		for i, a := range ids {
 			for _, b := range ids[i+1:] {
 				if err := q.DismissLiveDuplicatePair(ctx, liveq.DismissLiveDuplicatePairParams{ChannelA: a, ChannelB: b, Now: now}); err != nil {
@@ -379,4 +379,8 @@ func (s *Service) DismissDuplicate(ctx context.Context, channelIDs []int64) erro
 		}
 		return nil
 	})
+	if err == nil {
+		s.log.WarnContext(ctx, "live duplicate dismissed", "channel_ids", ids)
+	}
+	return err
 }

@@ -88,6 +88,7 @@ func (s *Service) SplitStream(ctx context.Context, channelID, streamID int64, co
 	if err != nil {
 		return model.AdminLiveChannel{}, err
 	}
+	s.log.WarnContext(ctx, "live stream split off", "channel_id", channelID, "stream_id", streamID, "new_channel_id", newID)
 	s.tellEnd(ReceiverEnd{ChannelID: channelID, StreamID: streamID})
 	if p.LogoState == "queued" {
 		s.queueLogos(ctx)
