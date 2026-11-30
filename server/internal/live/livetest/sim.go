@@ -71,7 +71,8 @@ type Sim struct {
 	reqs     map[string][]Request
 	conns    map[*conn]struct{}
 	tcp      TCPStats
-	hits     map[string]int // stateful hostile cases
+	hits     map[string]int        // stateful hostile cases
+	guides   map[string]guideAlias // XMLTV aliases (xmltv_serve.go)
 }
 
 // Request is one request the simulator answered, with its headers (test plan 2.1 "Anfragen mit
@@ -414,6 +415,10 @@ func (s *Sim) route(c *conn, r *http.Request) {
 		s.serveXtreamAPI(c, r)
 	case path == "/get.php":
 		s.serveXtreamM3U(c, r)
+	case path == "/xmltv.php":
+		s.serveXtreamXMLTV(c, r)
+	case parts[0] == "epg" && len(parts) == 2:
+		s.serveGuide(c, r, parts[1])
 	case parts[0] == "live" && len(parts) == 4:
 		s.serveXtreamStream(c, r, parts[1], parts[2], parts[3])
 	case parts[0] == "m3u" && len(parts) == 2:

@@ -5,8 +5,9 @@
 // plays every *.ts file of -media (made by `task testdata:live`) as a channel named after the
 // file, adds synthetic channels so it works without them, and serves the control API below
 // /_sim/. With -udp, -rtp and -multicast it also sends a channel as UDP datagrams (stage H; a
-// group with TTL 0, so nothing leaves the machine). With -write-corpora it writes the M3U
-// corpora to a folder and exits.
+// group with TTL 0, so nothing leaves the machine). The XMLTV guides (stage 2) are below /epg/ and
+// /xmltv.php. With -write-corpora it writes the M3U corpora and the XMLTV guides (all but the
+// large one, which is only a stream) to a folder and exits.
 //
 // Test code behind the build tag livetest: never part of the release image.
 package main
@@ -62,7 +63,7 @@ func parse(args []string) (config, error) {
 	fs.BoolVar(&c.burst, "burst", false, "HTTP-TS starts at the last keyframe and sends up to now at once")
 	fs.BoolVar(&c.synthetic, "synthetic", true, "add the synthetic channels syn-h264, syn-hevc, syn-mpeg2 and syn-noaudio")
 	fs.StringVar(&c.dnsAnswers, "dns-answers", "", "start the rebinding resolver on 127.0.0.1 with these comma-separated addresses")
-	fs.StringVar(&c.writeCorpora, "write-corpora", "", "write every M3U corpus into this folder and exit")
+	fs.StringVar(&c.writeCorpora, "write-corpora", "", "write every M3U corpus and XMLTV guide into this folder and exit")
 	fs.StringVar(&c.base, "base", "http://127.0.0.1:8190", "simulator URL the written corpora point at")
 	fs.StringVar(&c.udp, "udp", "", "send -udp-channel as plain UDP (MPEG-TS) to this address:port")
 	fs.StringVar(&c.rtp, "rtp", "", "send -udp-channel as RTP (MPEG-TS, payload type 33) to this address:port")
@@ -144,6 +145,22 @@ func writeCorpora(dir, base string, channels []string) error {
 			return err
 		}
 	}
+	for _, g := range livetest.Guides {
+		if g == livetest.GuideLarge {
+			continue // a stream of over 1 GB, never a file (17 2.3)
+		}
+		f, err := os.Create(filepath.Join(dir, g.FileName())) //nolint:gosec // G304: the folder the caller names
+		if err != nil {
+			return err
+		}
+		err = livetest.WriteGuide(f, g, livetest.GuideOptions{URL: base})
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -168,7 +185,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		if err := writeCorpora(c.writeCorpora, c.base, names); err != nil {
 			return err
 		}
-		log.Info("corpora written", "dir", c.writeCorpora, "count", len(livetest.Corpora))
+		log.Info("corpora written", "dir", c.writeCorpora, "count", len(livetest.Corpora), "guides", len(livetest.Guides)-1)
 		return nil
 	}
 	sim, err := livetest.Start(livetest.Options{Addr: c.listen, TLSAddr: c.tlsListen, Speed: c.speed, Control: true})

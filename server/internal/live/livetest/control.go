@@ -129,6 +129,7 @@ func (s *Sim) control(w http.ResponseWriter, r *http.Request) {
 		s.SetList(r.PathValue("alias"), c)
 		answer(w, nil)
 	})
+	s.controlGuides(mux)
 	mux.ServeHTTP(w, r)
 }
 
