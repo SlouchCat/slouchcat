@@ -100,8 +100,16 @@ func (t *tune) seekTo(ctx context.Context, b *timeshift.Buffer, at time.Time) (f
 			return 0, model.ErrLiveSessionGone
 		}
 	}
+	pos := 0.0
 	if d := at.Sub(seg.At); d > 0 && d < seg.Duration {
-		return d.Seconds(), nil
+		pos = d.Seconds()
 	}
-	return 0, nil
+	if o != nil {
+		if first := o.seg.Segments(); len(first) > 0 {
+			t.src.mu.Lock()
+			t.src.seekOut, t.src.seekFirst, t.src.seekOff = o, first[0].Seq, pos
+			t.src.mu.Unlock()
+		}
+	}
+	return pos, nil
 }

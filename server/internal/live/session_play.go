@@ -495,6 +495,17 @@ type bufferSource struct {
 	fetchedSeq int64
 	startAt    time.Time
 	seekBehind bool
+	// The output the list showed last and the output request (quality, tracks) when it first did:
+	// a change of the request from a transcode to the direct path lists the whole window of the
+	// buffer again (10 4: the rewind limit stays), a change of the path without one (a new section)
+	// goes on after the last listed segment.
+	lastOut *output
+	outSig  string
+	// The output a seek started with a transcode, the number of its first segment and the place of
+	// the seek in it: EXT-X-START while that segment leads the list.
+	seekOut   *output
+	seekFirst int64
+	seekOff   float64
 }
 
 // listing is one playlist of a tune with a session buffer, in list numbers.
@@ -532,15 +543,16 @@ func (t *tune) listing(out *output, wall time.Time, record bool) listing {
 	if out != nil && out.dec.Target == nil {
 		b, k = t.buf.current()
 	}
+	sig := t.outputSig()
 	src := &t.src
 	src.mu.Lock()
 	defer src.mu.Unlock()
 	l, ok := listing{}, false
 	if b != nil {
-		l, ok = src.fromBuffer(b, k)
+		l, ok = src.fromBuffer(b, k, sig)
 	}
 	if !ok {
-		l = src.fromOutput(t, out, wall)
+		l = src.fromOutput(t, out, wall, sig)
 	}
 	if record && len(l.segs) > 0 {
 		last := l.segs[len(l.segs)-1]
@@ -580,12 +592,15 @@ func (src *bufferSource) renumber(segs []spool.Segment) []spool.Segment {
 }
 
 // fromBuffer lists buffer b, the k-th of the tune (under mu); ok is false while a new buffer has
-// no segment after the last listed one (the output lists on until then).
-func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int) (listing, bool) {
+// no segment after the last listed one (the output lists on until then). After a transcode whose
+// output request the viewer changed (SetOutput) it lists the whole window: the client loads the
+// list anew at the startPosition of that answer, and the rewind limit stays (10 4, review M-3).
+func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int, sig string) (listing, bool) {
 	from := src.from
 	if src.buf != b {
 		from = time.Time{}
-		if src.listed {
+		changed := src.lastOut != nil && src.lastOut.dec.Target != nil && sig != src.outSig
+		if src.listed && !changed {
 			from = src.lastAt
 		}
 	}
@@ -594,7 +609,11 @@ func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int) (listing, bool) 
 		if len(segs) == 0 {
 			return listing{}, false
 		}
+		if from.IsZero() && src.listed && src.startAt.IsZero() {
+			src.startAt = segs[len(segs)-1].At // the whole window after a transcode from live: start at live
+		}
 		src.buf, src.k, src.from, src.fetchedSeq = b, k, from, -1
+		src.lastOut, src.seekOut = nil, nil
 		src.open(segs[0])
 	}
 	l := listing{segs: src.renumber(segs), off: src.seqOff, target: b.Target(), buffer: true}
@@ -604,7 +623,7 @@ func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int) (listing, bool) 
 
 // fromOutput lists the output (under mu): the newest three segments as without a buffer, after
 // the end of a buffer epoch only those after the last listed one.
-func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time) listing {
+func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time, sig string) listing {
 	if src.buf != nil {
 		src.buf, src.k, src.pending, src.seekBehind = nil, 0, true, false
 		src.from = time.Time{}
@@ -619,6 +638,17 @@ func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time) listin
 	if out == nil {
 		return l
 	}
+	if out != src.lastOut {
+		src.lastOut, src.outSig = out, sig
+		if out.dec.Target != nil {
+			// The place a transcode starts at, for a later change to the direct path when SetOutput
+			// names none: its entry in the buffer, or live from the ring.
+			src.startAt = time.Time{}
+			if out.src != nil {
+				src.startAt = out.from.At
+			}
+		}
+	}
 	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) }), src.from)
 	l.target = out.seg.Target()
 	if src.pending {
@@ -626,6 +656,11 @@ func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time) listin
 			return l
 		}
 		src.open(segs[0])
+	}
+	if out != src.seekOut {
+		src.seekOut = nil
+	} else if len(segs) > 0 && segs[0].Seq == src.seekFirst {
+		l.start = src.seekOff
 	}
 	next, _, dsn := out.seg.Next()
 	l.segs, l.off, l.next, l.disc = src.renumber(segs), src.seqOff, next+src.seqOff, dsn+src.discOff
@@ -717,4 +752,19 @@ func (t *tune) shiftState(time.Time) string {
 		return model.LiveStateShifted
 	}
 	return ""
+}
+
+// outputSig is the output request of the session (quality and tracks) as one value.
+func (t *tune) outputSig() string {
+	t.ss.mu.Lock()
+	o := t.ss.output
+	t.ss.mu.Unlock()
+	a, sub := "-", "-"
+	if o.AudioTrack != nil {
+		a = strconv.Itoa(*o.AudioTrack)
+	}
+	if o.SubtitleTrack != nil {
+		sub = strconv.Itoa(*o.SubtitleTrack)
+	}
+	return o.Quality + "/" + a + "/" + sub
 }
