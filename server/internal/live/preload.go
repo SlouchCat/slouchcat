@@ -57,9 +57,11 @@ func init() {
 }
 
 // zap is what a live session reports of a switch: it is on channel now (dir the direction of the
-// switch), list is the list it switches through.
+// switch), list is the list it switches through. seq is the number of its tune: one that was
+// overtaken while it acquired its stream may report later than the newer one.
 type zap struct {
 	session string
+	seq     int
 	channel int64
 	dir     string
 	list    zapList
@@ -116,6 +118,7 @@ type preloader struct {
 // zapState is the zapping of one session.
 type zapState struct {
 	id        string
+	seq       int // the number of the last tune
 	cur, prev int64
 	dir       string
 	list      zapList
@@ -184,6 +187,11 @@ func (p *preloader) zapped(z zap) {
 		st = &zapState{id: z.session, planned: -1, holds: map[int64]*Hold{}, failed: map[int64]time.Time{}}
 		p.sessions[z.session] = st
 	}
+	if z.seq < st.seq {
+		p.mu.Unlock()
+		return
+	}
+	st.seq = z.seq
 	if st.cur != 0 && st.cur != z.channel {
 		st.prev = st.cur
 	}

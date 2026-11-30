@@ -151,7 +151,7 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	}
 	hold, err := s.streams.Acquire(ctx, ch.ID, ss.id)
 	admitted := time.Now()
-	s.zapped(ss, ch.ID, dir)
+	s.zapped(ss, seq, ch.ID, dir)
 	if err != nil {
 		if errors.Is(err, ErrShuttingDown) {
 			err = &model.LiveCapacityError{}
@@ -213,7 +213,7 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 
 // zapped reports the switch of a session to the preloading of the stream management (after the
 // hold of the new channel, so that its preload can go).
-func (s *Sessions) zapped(ss *liveSession, channelID int64, dir string) {
+func (s *Sessions) zapped(ss *liveSession, seq int, channelID int64, dir string) {
 	zp, ok := s.streams.(zapper)
 	if !ok {
 		return
@@ -225,7 +225,7 @@ func (s *Sessions) zapped(ss *liveSession, channelID int64, dir string) {
 		return
 	}
 	l, _ := s.channels.(zapLister)
-	zp.zapped(zap{session: ss.id, channel: channelID, dir: dir, list: newZapList(l, ss.login, list)})
+	zp.zapped(zap{session: ss.id, seq: seq, channel: channelID, dir: dir, list: newZapList(l, ss.login, list)})
 }
 
 // timing returns the partial times of the tune up to now (Server-Timing, 05 8.5): admit (rights,

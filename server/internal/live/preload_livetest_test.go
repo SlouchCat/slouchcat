@@ -144,10 +144,12 @@ func TestPreloadFastZapping(t *testing.T) {
 	se.preConfig(true, 1, 4)
 	v := se.mustCreate(se.login(se.profile("A", model.PlaybackLimits{})), 1)
 	se.waitPreloaded(3*time.Second, 2, 20)
-	// The tunes come one after the other, so their order is fixed; the dwell is far longer than one
-	// of them takes, also under load (review of stage 3, L13).
+	// The tunes come one after the other, so their order is fixed (tunes that overlap are
+	// TestPreloadOverlappingTunes). No dwell passes while they run, however long they take on a busy
+	// machine: it is an hour until the last one is done (second review of stage 3, finding 10).
 	k := se.preloader().k
-	k.dwell = 3 * time.Second
+	dwell := k.dwell
+	k.dwell = time.Hour
 	se.preloader().setKnobs(k)
 	var seen atomic.Int64
 	stop := make(chan struct{})
@@ -169,14 +171,10 @@ func TestPreloadFastZapping(t *testing.T) {
 	tooFastN := atomic.Int64{}
 	for i := 2; i <= 20; i++ {
 		v.se.clock.advance(time.Second)
-		at := time.Now()
 		_, err := se.sess.Tune(context.Background(), v.login, v.ls.ID, model.LiveTuneRequest{ChannelID: int64(i), Direction: model.LiveTuneNext})
 		var tf *model.LiveTooFastError
 		if preTooFast(err, &tf) {
 			tooFastN.Add(1)
-		}
-		if d := time.Since(at); d >= k.dwell {
-			t.Fatalf("the tune to %d took %v, not faster than the dwell of %v", i, d, k.dwell)
 		}
 	}
 	if n := se.liveStreams(); n > 2 {
@@ -188,7 +186,9 @@ func TestPreloadFastZapping(t *testing.T) {
 		t.Fatalf("a channel passed was preloaded: %d", id)
 	}
 	// After the dwell on 20: its neighbours 1 and 19.
-	se.waitPreloaded(k.dwell+5*time.Second, 1, 19)
+	k.dwell = dwell
+	se.preloader().setKnobs(k)
+	se.waitPreloaded(10*time.Second, 1, 19)
 
 	// Faster than the throttle (5 at once, then 1 a second on the session clock): «zu schnell».
 	for i := range 8 {
@@ -200,6 +200,69 @@ func TestPreloadFastZapping(t *testing.T) {
 	}
 	if tooFastN.Load() == 0 {
 		t.Fatal("no tune was throttled")
+	}
+}
+
+// TestPreloadOverlappingTunes (L13, second review of stage 3, finding 10): tunes of one session that
+// overlap, held at gates instead of by sleeps. An overtaken tune ends as «live_superseded», whether it
+// still acquires its stream or already waits for its picture. Its stream goes, the last tune counts,
+// also for the preloading: an overtaken tune that comes back later does not move it.
+func TestPreloadOverlappingTunes(t *testing.T) {
+	se := newSessEnv(t, sessOpt{})
+	preTen(se, 10, livetest.Channel{})
+	se.preConfig(true, 1, 4)
+	v := se.mustCreate(se.login(se.profile("A", model.PlaybackLimits{})), 1)
+	tune := func(id int64) <-chan error {
+		v.se.clock.advance(time.Second)
+		done := make(chan error, 1)
+		go func() {
+			_, err := se.sess.Tune(context.Background(), v.login, v.ls.ID, model.LiveTuneRequest{ChannelID: id, Direction: model.LiveTuneNext})
+			done <- err
+		}()
+		return done
+	}
+	// (a) The tune to 8 is held while it acquires its stream, the one to 4 overtakes it.
+	gate := make(chan struct{})
+	se.res.mu.Lock()
+	before := se.res.calls[8]
+	se.res.gate[8] = gate
+	se.res.mu.Unlock()
+	first := tune(8)
+	eventually(t, 10*time.Second, "the tune to 8 acquires its stream", func() bool { return se.res.channelCalls(8) > before })
+	if err := <-tune(4); err != nil {
+		t.Fatalf("the tune that overtook: %v", err)
+	}
+	close(gate)
+	if err := <-first; !errors.Is(err, model.ErrLiveSuperseded) {
+		t.Fatalf("the overtaken tune: %v", err)
+	}
+	se.preloader().mu.Lock()
+	cur := se.preloader().sessions[v.ls.ID].cur
+	se.preloader().mu.Unlock()
+	if cur != 4 {
+		t.Fatalf("the preloading follows channel %d, the session is on 4", cur)
+	}
+	eventually(t, 10*time.Second, "channel 8 has no stream", func() bool { return se.preSource(8) == 0 })
+	se.waitPreloaded(10*time.Second, 1, 3, 5) // 1 was seen before
+	se.res.mu.Lock()
+	delete(se.res.gate, 8)
+	se.res.mu.Unlock()
+
+	// (b) The tune to 8 has its stream and waits for the picture, the one to 6 overtakes it.
+	if err := se.sim.SetFault("p8", livetest.Fault{FirstByte: time.Hour}); err != nil {
+		t.Fatal(err)
+	}
+	first = tune(8)
+	eventually(t, 10*time.Second, "the tune to 8 waits for the picture", func() bool { return se.holds(8) == 1 })
+	if err := <-tune(6); err != nil {
+		t.Fatalf("the tune that overtook: %v", err)
+	}
+	if err := <-first; !errors.Is(err, model.ErrLiveSuperseded) {
+		t.Fatalf("the overtaken tune: %v", err)
+	}
+	eventually(t, 10*time.Second, "channel 8 has no stream", func() bool { return se.preSource(8) == 0 })
+	if n := se.holds(6); n != 1 {
+		t.Fatalf("%d viewer holds on channel 6, want 1", n)
 	}
 }
 
