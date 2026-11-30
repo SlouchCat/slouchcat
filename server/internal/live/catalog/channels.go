@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -305,6 +306,9 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 		n := s.running.ChannelViewers(channelID)
 		out.RunningViewers = &n
 	}
+	if out.EPG, err = s.channelEPG(ctx, channelID); err != nil {
+		return model.AdminLiveChannel{}, err
+	}
 	for _, st := range streams {
 		out.Streams = append(out.Streams, model.AdminLiveStream{ID: st.ID, Rank: int(st.Rank), SourceID: st.SourceID,
 			SourceName: st.SourceName, NameInSource: st.NameInSource, Site: st.Site.String, Scheme: st.Scheme,
@@ -312,6 +316,25 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 			MissingSince: msTime(st.MissingSince)})
 	}
 	return out, nil
+}
+
+// channelEPG is the EPG mapping of a channel as slouchcat.db has it (AdminLiveChannel.epg, LA-06
+// «Programmdaten»; stage 2): nil without one. The names of the EPG channel, «Programmdaten bis»
+// and the preview are in epg.db, which only package live/epg reads (listLiveEpgMappings).
+func (s *Service) channelEPG(ctx context.Context, channelID int64) (*model.LiveEPGMappingState, error) {
+	e, err := s.read.GetLiveChannelEPG(ctx, channelID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get live epg mapping: %w", err)
+	}
+	st := &model.LiveEPGMappingState{Mode: e.Mode, Reason: e.Reason.String, EPGSourceID: e.SourceID.Int64, SourceName: e.SourceName,
+		XMLTVID: e.XmltvID.String, ShiftMinutes: int(e.ShiftMinutes), ShiftOrigin: e.ShiftOrigin, OrphanedSince: msTime(e.OrphanedSince)}
+	if e.Mode != "none" && e.OrphanedSince.Valid {
+		st.Mode = "orphaned"
+	}
+	return st, nil
 }
 
 // UpdateChannel changes a channel by hand (updateLiveChannel); every changed field of the list

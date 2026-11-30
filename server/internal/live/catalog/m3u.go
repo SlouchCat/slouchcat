@@ -59,7 +59,10 @@ type List struct {
 	VODSkipped     int    // films and series episodes left out (rule 11, AK-L-177)
 	DroppedHeaders int    // request headers of the list other than User-Agent and Referer (04 10.5)
 	Charset        string // utf-8 or windows-1252 (legacy lists, ISO-8859-1 included)
-	EPGURL         bool   // the header names a programme guide (url-tvg; used from stage 2)
+	EPGURL         bool   // the header names a programme guide (url-tvg)
+	// EPGAddress is the first address of url-tvg or x-tvg-url (a list of them separated by
+	// commas): only offered as an EPG source, never fetched on its own (stage 2, Z-6).
+	EPGAddress string
 }
 
 // ParseError is a list that cannot be read at all: nothing of it is applied (LTV-018.20).
@@ -165,6 +168,11 @@ func (p *m3uParser) line(n int, s string) error {
 			p.started = true
 			attrs := parseAttrs(strings.TrimPrefix(s, "#EXTM3U"))
 			p.list.EPGURL = attrs["url-tvg"] != "" || attrs["x-tvg-url"] != ""
+			for _, v := range []string{attrs["url-tvg"], attrs["x-tvg-url"]} {
+				if first, _, _ := strings.Cut(v, ","); p.list.EPGAddress == "" && strings.TrimSpace(first) != "" {
+					p.list.EPGAddress = strings.TrimSpace(first)
+				}
+			}
 			return nil
 		case strings.HasPrefix(s, "#EXTINF"):
 			p.started = true // a list without its header line (Auslegung, 12 7.3)

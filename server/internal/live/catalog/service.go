@@ -122,7 +122,8 @@ type Service struct {
 	mu        sync.Mutex
 	sourceFns []func(SourceChange)
 	chanFns   []func(ChannelChange)
-	endFns    []func(ReceiverEnd) // merge and split (merge.go)
+	epgFns    []func(context.Context, int64) // the EPG mapping (stage 2, OnEPGMapping in importer.go)
+	endFns    []func(ReceiverEnd)            // merge and split (merge.go)
 	progress  map[int64]model.LiveProgress
 	lastTest  time.Time
 	testing   bool
