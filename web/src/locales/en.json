@@ -2559,7 +2559,8 @@
           "channels_without_epg_one": "{{count}} active channel without programme data.",
           "channels_without_epg_other": "{{count}} active channels without programme data.",
           "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused.",
-          "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room."
+          "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
+          "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2569,9 +2570,16 @@
           "mapping": "Open mappings",
           "jobs": "Open background jobs",
           "streams": "Open streams",
-          "reception": "Open reception"
+          "reception": "Open reception",
+          "storage": "Open storage"
         },
-        "all": "All in live TV"
+        "all": "All in live TV",
+        "storage": {
+          "low": "The storage location “Timeshift” has been almost full since {{time}}.",
+          "full": "The storage location “Timeshift” has been full since {{time}}. No new buffers start, live playback carries on.",
+          "missing": "The storage location “Timeshift” has been missing since {{time}}. No new buffers start, live playback carries on.",
+          "unwritable": "The storage location “Timeshift” has not been writable since {{time}}. No new buffers start, live playback carries on."
+        }
       },
       "overview": {
         "title": "Live TV",
@@ -2593,7 +2601,10 @@
           "targetsNote_one": "for {{number}} source",
           "targetsNote_other": "for {{number}} sources",
           "ingestsDeferred_one": "{{number}} of them deferred",
-          "ingestsDeferred_other": "{{number}} of them deferred"
+          "ingestsDeferred_other": "{{number}} of them deferred",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} buffer running",
+          "timeshiftNote_other": "{{number}} buffers running"
         },
         "state": {
           "ready": "Ready",
@@ -2617,7 +2628,9 @@
           "missing": "– (not available on this system)",
           "precaution": "Precautionary reception",
           "precautionValue_one": "{{number}} receiver without viewers",
-          "precautionValue_other": "{{number}} receivers without viewers"
+          "precautionValue_other": "{{number}} receivers without viewers",
+          "timeshift": "Timeshift buffers",
+          "timeshiftOf": "Timeshift buffers: {{usage}}"
         },
         "epg": {
           "title": "Programme data",
@@ -3252,7 +3265,8 @@
         },
         "nextSource": "Switch source",
         "nextSourceLabel": "{{name}}: switch to the next source",
-        "switching": "{{name}} switches to the next source."
+        "switching": "{{name}} switches to the next source.",
+        "shifted": "time-shifted"
       },
       "diagnostics": {
         "title": "Monitoring and diagnosis",
@@ -4247,6 +4261,211 @@
         "attempts_other": "{{count}} attempts",
         "next": "next attempt {{time}}",
         "comesBack": "Slouchcat starts it by itself once admission would succeed for 60 seconds."
+      },
+      "storage": {
+        "title": "Timeshift and storage",
+        "intro": "How far viewers can rewind, how much space their buffers take and where they are stored. You see totals only, never the buffer of a profile.",
+        "tabs": {
+          "label": "View",
+          "timeshift": "Timeshift",
+          "storage": "Storage"
+        },
+        "toStorage": "To storage",
+        "health": {
+          "ready": "Ready",
+          "low": "Almost full",
+          "full": "Full",
+          "missing": "Missing",
+          "unwritable": "Not writable"
+        },
+        "problem": {
+          "low": {
+            "title": "The storage location “Timeshift” is almost full",
+            "body": "The free space is getting close to the reserve. Free up space or choose a larger volume. Timeshift still runs normally."
+          },
+          "full": {
+            "title": "The storage location “Timeshift” is full",
+            "body": "The free space has reached the reserve. Slouchcat stops writing to the buffers; new viewers watch without time shift. Live playback carries on. Free up space: new buffers start by themselves after 60 seconds."
+          },
+          "missing": {
+            "title": "The storage location “Timeshift” is missing",
+            "body": "Slouchcat cannot find the folder, its marker file or the volume it was set up on. A drive may not be mounted. Slouchcat writes neither to the disk below nor to any other folder. Everybody carries on live without time shift. Once the drive is back, new buffers start by themselves after 60 seconds. If only the marker file is missing, for example after the cache was emptied, set the location up again with “Change location …”."
+          },
+          "unwritable": {
+            "title": "The storage location “Timeshift” is not writable",
+            "body": "Slouchcat cannot create files in the folder and does not switch to another one. Everybody carries on live without time shift. Check the permissions of the folder. Once the location has been fine for 60 seconds, new buffers start by themselves."
+          }
+        },
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "timeshift": {
+          "principleTitle": "Every viewer has a buffer of their own",
+          "principle": "The buffer begins when the viewer tunes in. Slouchcat deletes it on a channel change and at the end of playback. There is no shared buffer and no archive. The short start buffer for quick channel changes (15 seconds, with long segments up to 30 seconds) is separate; its length cannot be set.",
+          "figures": "Timeshift in numbers",
+          "buffers": "Running buffers",
+          "buffersNote": "one per viewer",
+          "used": "Used",
+          "usedNote": "of at most {{cap}}",
+          "full": "A full buffer",
+          "fullValue": "about {{size}}",
+          "fullNote": "{{duration}} at 8 Mbit/s",
+          "fits": "Room for",
+          "fitsValue_one": "{{number}} full buffer",
+          "fitsValue_other": "{{number}} full buffers",
+          "fitsNote": "within the cap",
+          "card": "Settings",
+          "maxMinutes": "Longest time shift per viewer",
+          "maxMinutesHelp": "This is how far a viewer can rewind at most, never to before they tuned in. A change takes effect at once, on running buffers too.",
+          "factory": "{{value}} (default)",
+          "cap": "Cap over all buffers",
+          "capHelp": "All buffers together take at most this much. The default is the smaller value: 50 GB or 20 % of the space that was free when the location was set up.",
+          "capFactory": "Default",
+          "capFactoryValue": "Default ({{size}})",
+          "capOwn": "Own value",
+          "capGb": "Own cap in GB",
+          "capRoom": "The volume has room for buffers up to {{room}}, the reserve is already deducted.",
+          "capRange": "Enter the cap in GB, at least {{min}}.",
+          "capAboveTitle": "The cap is larger than the space",
+          "capAbove": "There is only room for buffers up to {{room}}. You can still save the cap. The reserve takes effect first: Slouchcat never writes into the space that has to stay free.",
+          "reached": "When the cap is reached",
+          "reachedHelp": "Slouchcat first shortens the oldest part of the largest buffer, never below 5 minutes. The viewers concerned see the shorter rewind limit. If that is not enough, new viewers watch without time shift. Live playback carries on.",
+          "rights": "Who may use Timeshift",
+          "rightsHelp": "You set this per account; the primary profile decides for its profiles.",
+          "rightsValue_one": "{{number}} of {{count}} account with live TV",
+          "rightsValue_other": "{{number}} of {{count}} accounts with live TV",
+          "toAccounts": "To the accounts",
+          "saved": "Timeshift saved.",
+          "missing": "This server provides no Timeshift settings.",
+          "reachedSummary": "the largest buffer is shortened first"
+        },
+        "location": {
+          "startBuffer": "Start buffer",
+          "startBufferHelp": "The start buffer always lives in memory. Only its size can be set, it has no storage location.",
+          "changeSize": "Change the size",
+          "place": "Location",
+          "memory": "Memory of the server",
+          "startBufferUsage": "Usage of the start buffer",
+          "timeshiftUsage": "Usage of the Timeshift buffers",
+          "usageOf": "{{used}} of at most {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} since {{time}}",
+          "kind": "Type",
+          "kinds": {
+            "memory": "RAM disk (tmpfs)",
+            "network": "Network drive ({{type}})",
+            "unknown": "unknown"
+          },
+          "free": "Free on the volume",
+          "freeOf": "{{free}} of {{total}}",
+          "reserve": "Always stays free",
+          "buffers": "Running buffers",
+          "lastCheck": "Last checked",
+          "check": "Check",
+          "checking": "Checking …",
+          "checked": "Storage location “Timeshift” checked: {{state}}.",
+          "change": "Change location …",
+          "changeCap": "Change the cap",
+          "none": "No storage location is set up for Timeshift. New viewers watch without time shift. Choose a folder."
+        },
+        "limits": {
+          "title": "Reserve and full volumes",
+          "summary": "{{reserve}} stay free",
+          "reserve": "The larger value always stays free: 5 GB or 5 % of the volume. Below it, Slouchcat writes no new buffer parts.",
+          "warn": "Slouchcat warns as soon as less is free than the reserve plus another 10 % of the volume. Both values are fixed.",
+          "fallback": "Slouchcat only writes to the folder you chose. When it is full or missing, it does not switch to another one: live playback carries on without time shift, and administrators get a message."
+        },
+        "cleanup": {
+          "title": "Clean up",
+          "none": "No orphaned files",
+          "orphans": "Orphaned files: {{size}}",
+          "last": "last {{time}}",
+          "body": "Buffer files can be left behind after a crash. Slouchcat deletes them by itself when it starts, otherwise after 60 seconds without playback. It never touches running buffers or files of others.",
+          "run": "Clean up now",
+          "running": "Cleaning up …",
+          "done_one": "{{number}} orphaned buffer deleted ({{size}}).",
+          "done_other": "{{number}} orphaned buffers deleted ({{size}}).",
+          "doneNone": "There was nothing to clean up."
+        },
+        "move": {
+          "title": "Change the storage location “Timeshift”",
+          "stepsLabel": "Steps",
+          "steps": {
+            "folder": "New folder",
+            "checks": "Checks",
+            "contents": "Running buffers",
+            "confirm": "Confirm"
+          },
+          "heading": "Step {{n}} of {{total}} · {{step}}",
+          "folderHelp": "You can choose the folders that are mounted writable in the container. Slouchcat checks the chosen folder before anything changes.",
+          "folders": "Folders for Timeshift",
+          "current": "current location",
+          "freeOn": "{{free}} free",
+          "empty": "No folders found.",
+          "onlyCurrent": "No other folder is mounted writable in the container. Mount a folder in the compose file and restart the container.",
+          "sandboxTitle": "In test mode only the cache folder is possible",
+          "sandbox": "This server is a copy. So that it never touches the folders of the original, Timeshift may only use this server’s cache folder.",
+          "checking": "Slouchcat is checking the folder …",
+          "allPassed": "All checks passed.",
+          "passedWithHint": "All checks passed, with a note.",
+          "failed_one": "{{number}} check failed.",
+          "failed_other": "{{number}} checks failed.",
+          "result": {
+            "ok": "Passed:",
+            "failed": "Failed:",
+            "warning": "Passed with a note:",
+            "skipped": "Not checked:"
+          },
+          "check": {
+            "writable": "Folder exists and is writable",
+            "space": "Enough free space",
+            "kind": "Type of volume recognised",
+            "mounted": "Volume is mounted",
+            "not_media": "Neither a media folder nor /config",
+            "not_same": "Not the current location",
+            "other": "Further check ({{name}})"
+          },
+          "spaceDetail": "{{free}} free, {{reserve}} of it always stay free",
+          "whyTitle": "Why is the change not possible?",
+          "whyNext": "Fix this on the server and check again, or choose another folder.",
+          "again": "Check again",
+          "code": {
+            "missing": "Slouchcat cannot find the folder or cannot open it.",
+            "unwritable": "Slouchcat cannot create a file in the folder. Check its permissions and whether it is mounted read-only.",
+            "below_reserve": "The free space does not go beyond the reserve.",
+            "not_mounted": "No volume is mounted here. Slouchcat never writes to the disk below.",
+            "media": "The folder overlaps with the folder of a library.",
+            "config": "The folder overlaps with /config.",
+            "same": "Timeshift is already stored in this folder.",
+            "other": "The check failed ({{code}})."
+          },
+          "tmpfsTitle": "RAM disk: only for short buffers and few viewers",
+          "tmpfs": "Its content counts towards the memory of the container. At 8 Mbit/s, {{size}} hold about {{minutes}} minutes for all viewers together.",
+          "networkTitle": "Network drive: possible, but not recommended",
+          "network": "If the connection drops for a moment, the buffer has a gap. An SSD in the server is recommended.",
+          "contents": "Running buffers stay at the old location until they end. New ones are created at the new location.",
+          "capAgain": "If the default cap applies, Slouchcat works it out again for the new location.",
+          "old": "Previous location",
+          "new": "New location",
+          "confirm": "From now on, Timeshift writes new buffers to this folder:",
+          "next": "Next",
+          "submit": "Change location",
+          "submitting": "Changing …",
+          "done": "Timeshift is now stored in {{path}}.",
+          "notCandidate": "This folder is no longer available. Go back and choose again.",
+          "changed": "The folder no longer passes the checks. Go back and check it again.",
+          "skippedDetail": "Not checked because another check failed",
+          "renew": {
+            "label": "Set up here again",
+            "check": "The location is missing and can be set up again",
+            "contents": "Slouchcat creates a new marker file in this folder. No buffer is running at the missing location any more. Once the location has been fine for 60 seconds, new buffers start by themselves.",
+            "confirm": "Slouchcat sets Timeshift up again in this folder:",
+            "submit": "Set up again",
+            "submitting": "Setting up …",
+            "done": "Timeshift is set up again in {{path}}."
+          }
+        }
       }
     },
     "editor": {
@@ -6181,6 +6400,9 @@
       },
       "liveReception": {
         "title": "Reception"
+      },
+      "liveStorage": {
+        "title": "Timeshift and storage"
       }
     },
     "server": {
@@ -7181,7 +7403,14 @@
         "chip": "Live TV",
         "help": "The account may use live TV. The primary profile decides for its profiles.",
         "revoke": "Running live TV playback of the profiles ends on saving.",
-        "noAgeCheck": "Live TV has no age check. Profiles with an age limit see every channel when the primary profile allows them."
+        "noAgeCheck": "Live TV has no age check. Profiles with an age limit see every channel when the primary profile allows them.",
+        "on": "on",
+        "off": "off",
+        "summaryOn": "on · Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Pause and rewind, back to when the viewer tuned in.",
+        "timeshiftLocked": "Timeshift needs “Live TV”. Switch on live TV first.",
+        "timeshiftRevoke": "On saving, Slouchcat deletes the running buffers of the profiles. Whoever is watching carries on live."
       }
     },
     "backup": {

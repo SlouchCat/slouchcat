@@ -2559,7 +2559,8 @@
           "channels_without_epg_one": "{{count}} aktiver Sender ohne Programmdaten.",
           "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
           "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert.",
-          "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist."
+          "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist.",
+          "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2569,9 +2570,16 @@
           "mapping": "Zuordnungen öffnen",
           "jobs": "Hintergrundjobs öffnen",
           "streams": "Streams öffnen",
-          "reception": "Empfang öffnen"
+          "reception": "Empfang öffnen",
+          "storage": "Speicher öffnen"
         },
-        "all": "Alle in Live-TV"
+        "all": "Alle in Live-TV",
+        "storage": {
+          "low": "Der Speicherort «Timeshift» ist seit {{time}} fast voll.",
+          "full": "Der Speicherort «Timeshift» ist seit {{time}} voll. Es entstehen keine neuen Puffer, live läuft weiter.",
+          "missing": "Der Speicherort «Timeshift» fehlt seit {{time}}. Es entstehen keine neuen Puffer, live läuft weiter.",
+          "unwritable": "Der Speicherort «Timeshift» ist seit {{time}} nicht beschreibbar. Es entstehen keine neuen Puffer, live läuft weiter."
+        }
       },
       "overview": {
         "title": "Live-TV",
@@ -2593,7 +2601,10 @@
           "targetsNote_one": "bei {{number}} Quelle",
           "targetsNote_other": "bei {{number}} Quellen",
           "ingestsDeferred_one": "davon {{number}} zurückgestellt",
-          "ingestsDeferred_other": "davon {{number}} zurückgestellt"
+          "ingestsDeferred_other": "davon {{number}} zurückgestellt",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} Puffer läuft",
+          "timeshiftNote_other": "{{number}} Puffer laufen"
         },
         "state": {
           "ready": "Bereit",
@@ -2617,7 +2628,9 @@
           "missing": "– (nicht verfügbar auf diesem System)",
           "precaution": "Vorsorglicher Empfang",
           "precautionValue_one": "{{number}} Eingang ohne Zuschauer",
-          "precautionValue_other": "{{number}} Eingänge ohne Zuschauer"
+          "precautionValue_other": "{{number}} Eingänge ohne Zuschauer",
+          "timeshift": "Timeshift-Puffer",
+          "timeshiftOf": "Timeshift-Puffer: {{usage}}"
         },
         "epg": {
           "title": "Programmdaten",
@@ -3252,7 +3265,8 @@
         },
         "nextSource": "Quelle wechseln",
         "nextSourceLabel": "{{name}}: zur nächsten Quelle wechseln",
-        "switching": "{{name}} wechselt zur nächsten Quelle."
+        "switching": "{{name}} wechselt zur nächsten Quelle.",
+        "shifted": "zeitversetzt"
       },
       "diagnostics": {
         "title": "Überwachung und Diagnose",
@@ -4247,6 +4261,211 @@
         "attempts_other": "{{count}} Versuche",
         "next": "nächster Versuch {{time}}",
         "comesBack": "Slouchcat startet ihn von selbst, sobald die Zulassung 60 Sekunden lang gelänge."
+      },
+      "storage": {
+        "title": "Timeshift und Speicher",
+        "intro": "Wie weit Zuschauer zurückspulen können, wie viel Platz ihre Puffer belegen und wo sie liegen. Du siehst nur Summen, nie den Puffer eines Profils.",
+        "tabs": {
+          "label": "Ansicht",
+          "timeshift": "Timeshift",
+          "storage": "Speicher"
+        },
+        "toStorage": "Zum Speicher",
+        "health": {
+          "ready": "Bereit",
+          "low": "Fast voll",
+          "full": "Voll",
+          "missing": "Fehlt",
+          "unwritable": "Nicht beschreibbar"
+        },
+        "problem": {
+          "low": {
+            "title": "Der Speicherort «Timeshift» ist fast voll",
+            "body": "Der freie Platz nähert sich der Reserve. Gib Platz frei oder wähle einen grösseren Datenträger. Noch läuft Timeshift normal."
+          },
+          "full": {
+            "title": "Der Speicherort «Timeshift» ist voll",
+            "body": "Der freie Platz hat die Reserve erreicht. Slouchcat schreibt nicht weiter in die Puffer; neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Nach 60 Sekunden beginnen neue Puffer von selbst."
+          },
+          "missing": {
+            "title": "Der Speicherort «Timeshift» fehlt",
+            "body": "Slouchcat findet den Ordner, seine Markerdatei oder den bisherigen Datenträger nicht. Vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt nicht auf die Platte darunter und in keinen anderen Ordner. Alle schauen ohne Zeitversatz live weiter. Ist das Laufwerk wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Fehlt nur die Markerdatei, zum Beispiel nach dem Leeren des Caches, richte den Ort mit «Ort ändern …» neu ein."
+          },
+          "unwritable": {
+            "title": "Der Speicherort «Timeshift» ist nicht beschreibbar",
+            "body": "Slouchcat kann im Ordner keine Dateien anlegen und weicht in keinen anderen Ordner aus. Alle schauen ohne Zeitversatz live weiter. Prüfe die Rechte des Ordners. Ist der Ort 60 Sekunden lang wieder in Ordnung, beginnen neue Puffer von selbst."
+          }
+        },
+        "minutes_one": "{{count}} Minute",
+        "minutes_other": "{{count}} Minuten",
+        "hours_one": "{{count}} Stunde",
+        "hours_other": "{{count}} Stunden",
+        "timeshift": {
+          "principleTitle": "Jeder Zuschauer hat seinen eigenen Puffer",
+          "principle": "Der Puffer beginnt beim Einschalten. Beim Senderwechsel und am Ende der Wiedergabe löscht ihn Slouchcat. Es gibt keinen gemeinsamen Puffer und kein Archiv. Der kurze Startpuffer für schnelles Umschalten (15 Sekunden, bei langen Segmenten bis 30 Sekunden) ist davon getrennt; seine Länge ist nicht einstellbar.",
+          "figures": "Timeshift in Zahlen",
+          "buffers": "Laufende Puffer",
+          "buffersNote": "einer je Zuschauer",
+          "used": "Belegt",
+          "usedNote": "von höchstens {{cap}}",
+          "full": "Ein voller Puffer",
+          "fullValue": "etwa {{size}}",
+          "fullNote": "{{duration}} bei 8 Mbit/s",
+          "fits": "Platz für",
+          "fitsValue_one": "{{number}} vollen Puffer",
+          "fitsValue_other": "{{number}} volle Puffer",
+          "fitsNote": "innerhalb des Deckels",
+          "card": "Einstellungen",
+          "maxMinutes": "Höchstdauer je Zuschauer",
+          "maxMinutesHelp": "So weit kann ein Zuschauer höchstens zurückspulen, nie vor sein Einschalten. Eine Änderung wirkt sofort, auch auf laufende Puffer.",
+          "factory": "{{value}} (ab Werk)",
+          "cap": "Deckel über alle Puffer",
+          "capHelp": "So viel belegen alle Puffer zusammen höchstens. Ab Werk gilt der kleinere Wert: 50 GB oder 20 % des Platzes, der beim Einrichten des Speicherorts frei war.",
+          "capFactory": "Ab Werk",
+          "capFactoryValue": "Ab Werk ({{size}})",
+          "capOwn": "Eigener Wert",
+          "capGb": "Eigener Deckel in GB",
+          "capRoom": "Für Puffer ist auf dem Datenträger Platz bis {{room}}, die Reserve ist schon abgezogen.",
+          "capRange": "Gib den Deckel in GB ein, mindestens {{min}}.",
+          "capAboveTitle": "Der Deckel ist grösser als der Platz",
+          "capAbove": "Für Puffer ist nur Platz bis {{room}}. Du kannst den Deckel trotzdem speichern. Vorher greift die Reserve: Slouchcat schreibt nie in den Platz, der frei bleiben muss.",
+          "reached": "Wenn der Deckel erreicht ist",
+          "reachedHelp": "Slouchcat kürzt zuerst den ältesten Teil des grössten Puffers, nie unter 5 Minuten. Die betroffenen Zuschauer sehen die kürzere Rückspulgrenze. Reicht das nicht, schauen neue Zuschauer ohne Zeitversatz. Live läuft weiter.",
+          "rights": "Wer Timeshift nutzen darf",
+          "rightsHelp": "Das legst du je Konto fest; das Hauptprofil entscheidet für seine Profile.",
+          "rightsValue_one": "{{number}} von {{count}} Konto mit Live-TV",
+          "rightsValue_other": "{{number}} von {{count}} Konten mit Live-TV",
+          "toAccounts": "Zu den Konten",
+          "saved": "Timeshift gespeichert.",
+          "missing": "Dieser Server liefert keine Einstellungen für Timeshift.",
+          "reachedSummary": "der grösste Puffer wird zuerst kürzer"
+        },
+        "location": {
+          "startBuffer": "Startpuffer",
+          "startBufferHelp": "Der Startpuffer liegt immer im Arbeitsspeicher. Einstellbar ist nur seine Grösse, einen Speicherort gibt es nicht.",
+          "changeSize": "Grösse ändern",
+          "place": "Ort",
+          "memory": "Arbeitsspeicher des Servers",
+          "startBufferUsage": "Belegung des Startpuffers",
+          "timeshiftUsage": "Belegung der Timeshift-Puffer",
+          "usageOf": "{{used}} von höchstens {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} seit {{time}}",
+          "kind": "Art",
+          "kinds": {
+            "memory": "RAM-Disk (tmpfs)",
+            "network": "Netzlaufwerk ({{type}})",
+            "unknown": "unbekannt"
+          },
+          "free": "Frei auf dem Datenträger",
+          "freeOf": "{{free}} von {{total}}",
+          "reserve": "Bleibt immer frei",
+          "buffers": "Laufende Puffer",
+          "lastCheck": "Zuletzt geprüft",
+          "check": "Prüfen",
+          "checking": "Wird geprüft …",
+          "checked": "Speicherort «Timeshift» geprüft: {{state}}.",
+          "change": "Ort ändern …",
+          "changeCap": "Deckel ändern",
+          "none": "Für Timeshift ist kein Speicherort eingerichtet. Neue Zuschauer schauen ohne Zeitversatz. Wähle einen Ordner."
+        },
+        "limits": {
+          "title": "Reserve und volle Datenträger",
+          "summary": "{{reserve}} bleiben frei",
+          "reserve": "Frei bleibt immer der grössere Wert: 5 GB oder 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile.",
+          "warn": "Slouchcat warnt, sobald weniger frei ist als die Reserve und weitere 10 % des Datenträgers. Beide Werte sind fest.",
+          "fallback": "Slouchcat schreibt nur in den Ordner, den du gewählt hast. Ist er voll oder fehlt er, weicht es nicht aus: Live läuft ohne Zeitversatz weiter, und Administratoren bekommen eine Meldung."
+        },
+        "cleanup": {
+          "title": "Aufräumen",
+          "none": "Keine verwaisten Dateien",
+          "orphans": "Verwaiste Dateien: {{size}}",
+          "last": "zuletzt {{time}}",
+          "body": "Nach einem Absturz können Pufferdateien liegen bleiben. Slouchcat löscht sie beim Start und sonst nach 60 Sekunden ohne Wiedergabe von selbst. Laufende Puffer und fremde Dateien rührt es nie an.",
+          "run": "Jetzt aufräumen",
+          "running": "Wird aufgeräumt …",
+          "done_one": "{{number}} verwaister Puffer gelöscht ({{size}}).",
+          "done_other": "{{number}} verwaiste Puffer gelöscht ({{size}}).",
+          "doneNone": "Es gab nichts aufzuräumen."
+        },
+        "move": {
+          "title": "Speicherort «Timeshift» ändern",
+          "stepsLabel": "Schritte",
+          "steps": {
+            "folder": "Neuer Ordner",
+            "checks": "Prüfungen",
+            "contents": "Laufende Puffer",
+            "confirm": "Bestätigen"
+          },
+          "heading": "Schritt {{n}} von {{total}} · {{step}}",
+          "folderHelp": "Zur Wahl stehen die Ordner, die im Container beschreibbar eingebunden sind. Slouchcat prüft den gewählten Ordner, bevor sich etwas ändert.",
+          "folders": "Ordner für Timeshift",
+          "current": "jetziger Ort",
+          "freeOn": "{{free}} frei",
+          "empty": "Keine Ordner gefunden.",
+          "onlyCurrent": "Im Container ist kein anderer Ordner beschreibbar eingebunden. Binde einen Ordner in der Compose-Datei ein und starte den Container neu.",
+          "sandboxTitle": "Im Testbetrieb geht nur der Cache-Ordner",
+          "sandbox": "Dieser Server ist eine Kopie. Damit er keine Ordner des Originals anfasst, darf Timeshift hier nur im Cache-Ordner des Servers liegen.",
+          "checking": "Slouchcat prüft den Ordner …",
+          "allPassed": "Alle Prüfungen bestanden.",
+          "passedWithHint": "Alle Prüfungen bestanden, mit Hinweis.",
+          "failed_one": "{{number}} Prüfung nicht bestanden.",
+          "failed_other": "{{number}} Prüfungen nicht bestanden.",
+          "result": {
+            "ok": "Bestanden:",
+            "failed": "Nicht bestanden:",
+            "warning": "Bestanden mit Hinweis:",
+            "skipped": "Nicht geprüft:"
+          },
+          "check": {
+            "writable": "Ordner vorhanden und beschreibbar",
+            "space": "Genug freier Platz",
+            "kind": "Art des Datenträgers erkannt",
+            "mounted": "Datenträger eingehängt",
+            "not_media": "Kein Medienordner und nicht /config",
+            "not_same": "Nicht der jetzige Ort",
+            "other": "Weitere Prüfung ({{name}})"
+          },
+          "spaceDetail": "{{free}} frei, davon bleiben {{reserve}} immer frei",
+          "whyTitle": "Warum geht der Wechsel nicht?",
+          "whyNext": "Behebe das auf dem Server und prüfe noch einmal, oder wähle einen anderen Ordner.",
+          "again": "Noch einmal prüfen",
+          "code": {
+            "missing": "Slouchcat findet den Ordner nicht oder kann ihn nicht öffnen.",
+            "unwritable": "Slouchcat kann im Ordner keine Datei anlegen. Prüfe seine Rechte und ob er schreibgeschützt eingebunden ist.",
+            "below_reserve": "Der freie Platz reicht nicht über die Reserve hinaus.",
+            "not_mounted": "Hier ist kein Datenträger eingehängt. Slouchcat schreibt nie auf die Platte darunter.",
+            "media": "Der Ordner überschneidet sich mit dem Ordner einer Bibliothek.",
+            "config": "Der Ordner überschneidet sich mit /config.",
+            "same": "Timeshift liegt schon in diesem Ordner.",
+            "other": "Die Prüfung ist nicht bestanden ({{code}})."
+          },
+          "tmpfsTitle": "RAM-Disk: nur für kurze Puffer und wenige Zuschauer",
+          "tmpfs": "Der Inhalt zählt zum Arbeitsspeicher des Containers. {{size}} fassen bei 8 Mbit/s rund {{minutes}} Minuten, für alle Zuschauer zusammen.",
+          "networkTitle": "Netzlaufwerk: möglich, aber nicht empfohlen",
+          "network": "Bricht die Verbindung kurz ab, hat der Puffer eine Lücke. Empfohlen ist eine SSD im Server.",
+          "contents": "Laufende Puffer bleiben am alten Ort, bis sie enden. Neue entstehen am neuen Ort.",
+          "capAgain": "Gilt der Deckel ab Werk, berechnet ihn Slouchcat für den neuen Ort neu.",
+          "old": "Bisheriger Ort",
+          "new": "Neuer Ort",
+          "confirm": "Timeshift schreibt neue Puffer ab jetzt in diesen Ordner:",
+          "next": "Weiter",
+          "submit": "Ort wechseln",
+          "submitting": "Wird gewechselt …",
+          "done": "Timeshift liegt jetzt in {{path}}.",
+          "notCandidate": "Dieser Ordner steht nicht mehr zur Wahl. Geh zurück und wähle neu.",
+          "changed": "Der Ordner besteht die Prüfungen nicht mehr. Geh zurück und prüfe ihn noch einmal.",
+          "skippedDetail": "Nicht geprüft, weil eine andere Prüfung nicht bestanden ist",
+          "renew": {
+            "label": "Hier neu einrichten",
+            "check": "Der Ort fehlt und lässt sich neu einrichten",
+            "contents": "Slouchcat legt in diesem Ordner eine neue Markerdatei an. Am fehlenden Ort läuft kein Puffer mehr. Ist der Ort 60 Sekunden lang in Ordnung, beginnen neue Puffer von selbst.",
+            "confirm": "Slouchcat richtet Timeshift in diesem Ordner neu ein:",
+            "submit": "Neu einrichten",
+            "submitting": "Wird eingerichtet …",
+            "done": "Timeshift ist in {{path}} neu eingerichtet."
+          }
+        }
       }
     },
     "editor": {
@@ -6181,6 +6400,9 @@
       },
       "liveReception": {
         "title": "Empfang"
+      },
+      "liveStorage": {
+        "title": "Timeshift und Speicher"
       }
     },
     "server": {
@@ -7181,7 +7403,14 @@
         "chip": "Live-TV",
         "help": "Das Konto darf Live-TV nutzen. Das Hauptprofil entscheidet für seine Profile.",
         "revoke": "Laufende Live-TV-Wiedergaben der Profile enden beim Speichern.",
-        "noAgeCheck": "Live-TV kennt keine Altersprüfung. Profile mit Altersgrenze sehen alle Sender, wenn das Hauptprofil sie freigibt."
+        "noAgeCheck": "Live-TV kennt keine Altersprüfung. Profile mit Altersgrenze sehen alle Sender, wenn das Hauptprofil sie freigibt.",
+        "on": "an",
+        "off": "aus",
+        "summaryOn": "an · Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Anhalten und zurückspulen, bis zum eigenen Einschalten.",
+        "timeshiftLocked": "Timeshift braucht «Live-TV». Schalte zuerst Live-TV ein.",
+        "timeshiftRevoke": "Beim Speichern löscht Slouchcat die laufenden Puffer der Profile. Wer gerade schaut, schaut live weiter."
       }
     },
     "backup": {
