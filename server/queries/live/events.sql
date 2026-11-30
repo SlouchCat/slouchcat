@@ -40,10 +40,11 @@ WHERE (CAST(@channel_id AS INTEGER) = 0 OR e.channel_id = @channel_id)
   AND (CAST(@kinds AS TEXT) = '[]' OR e.kind IN (SELECT value FROM json_each(@kinds)));
 
 -- name: ListLiveOutageEvents :many
--- Outages and reconnects since the given time for the 7 days of the diagnosis (LA-13).
+-- Outages, reconnects and switches to another source entry (stage 3) since the given time for the
+-- 7 days of the diagnosis (LA-13).
 SELECT e.at, e.channel_id, e.kind, e.code
 FROM live_stream_events e
-WHERE e.at >= @since AND e.kind IN ('disturbed', 'reconnect')
+WHERE e.at >= @since AND e.kind IN ('disturbed', 'reconnect', 'source_switched')
 ORDER BY e.at;
 
 -- name: ListLiveChannelLastErrors :many
@@ -58,8 +59,14 @@ WHERE e.at >= @since AND e.code IS NOT NULL AND e.channel_id IS NOT NULL
 SELECT id, name FROM live_channels WHERE id IN (sqlc.slice('ids'));
 
 -- name: ListLiveSourceAccess :many
--- The access state of every source for the diagnosis.
-SELECT id, name, access_state, access_retry_at FROM live_sources ORDER BY name, id;
+-- The access state and the switch preload (stage 3) of every source for the diagnosis.
+SELECT id, name, access_state, access_retry_at, preload_enabled FROM live_sources ORDER BY name, id;
+
+-- name: GetLiveAlertNames :one
+-- The names a report of the reception to the administrators gives (stage 3): the channel and,
+-- with a source id other than 0, the source; empty when it is gone.
+SELECT CAST(coalesce((SELECT c.name FROM live_channels c WHERE c.id = @channel_id), '') AS TEXT) AS channel_name,
+       CAST(coalesce((SELECT s.name FROM live_sources s WHERE s.id = @source_id), '') AS TEXT) AS source_name;
 
 -- name: SetLiveSourceAccessCheck :execrows
 -- "Zugang pruefen" (check): a quarantine with a next attempt (04 5.3, 14.1). Only the current rule revision.

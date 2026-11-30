@@ -179,14 +179,19 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	if err != nil {
 		return model.LiveOverview{}, err
 	}
-	out.Ingests = len(ingests)
+	now := a.Service.now() // the clock of the deferrals
 	for _, in := range ingests {
-		if in.State == StateDisturbed {
+		switch {
+		case in.State == StateDisturbed:
 			out.Disturbed++
 			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_disturbed", ChannelID: in.ChannelID,
 				ChannelName: in.ChannelName, SourceName: in.SourceName, Code: in.Error, Since: in.Since})
+		case in.State == StateDeferred && in.Deferred != nil && now.Sub(in.Deferred.Since) >= a.deferAttention():
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: "channel_deferred", ChannelID: in.ChannelID,
+				ChannelName: in.ChannelName, Code: in.Deferred.Cause, Since: in.Deferred.Since})
 		}
 	}
+	a.receptionOverview(&out)
 	for _, src := range sources {
 		since := src.LastImportAt
 		if since.IsZero() {
@@ -231,6 +236,55 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		out.RAMBytes = &rss
 	}
 	return out, nil
+}
+
+// receptionOverview adds the receivers and the reception of stage 3 to the overview (LA-01,
+// contract 1.50.0): ingests counts the receivers (a deferred channel has none), precautionIngests
+// those held only for preload, «automatisch» or a check, and deferredPermanent the deferred
+// permanent and scheduled channels with overHalf: the channels the strategies want received
+// durably are more than half of the cap of receivers (04 8.2, 15 LA-01). Without the reception
+// (no database) the card is left out.
+func (a *Admin) receptionOverview(out *model.LiveOverview) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	precaution := 0
+	for _, st := range a.streams {
+		if st.ending {
+			continue
+		}
+		out.Ingests++
+		if st.precautionOnlyLocked() {
+			precaution++
+		}
+	}
+	out.PrecautionIngests = &precaution
+	r := a.rcp
+	if r == nil {
+		return
+	}
+	card := &model.LiveDeferredPermanent{}
+	for ch, d := range r.deferred {
+		if !d.resuming && a.streams[ch] == nil {
+			card.Count++
+		}
+	}
+	durable := 0
+	for _, kind := range r.want {
+		if kind.durable() {
+			durable++
+		}
+	}
+	card.OverHalf = a.limits.maxIngests > 0 && 2*durable > a.limits.maxIngests
+	out.DeferredPermanent = card
+}
+
+// deferAttention is how long a channel is deferred before «Braucht Aufmerksamkeit» names it: the
+// time after which the administrator gets a report (10 min, E-28-32 (A)).
+func (a *Admin) deferAttention() time.Duration {
+	if a.rcp != nil {
+		return a.rcp.k.alertAfter
+	}
+	return defaultRcpKnobs().alertAfter
 }
 
 // epgOverview adds the programme data of stage 2 to the overview (LA-01, contract 1.49.0): the
@@ -366,7 +420,14 @@ func (a *Admin) DashboardLive(ctx context.Context) (*model.DashboardLive, error)
 	if err != nil {
 		return nil, err
 	}
-	d := &model.DashboardLive{Ingests: len(ingests), Containment: a.containment}
+	d := &model.DashboardLive{Containment: a.containment}
+	a.mu.Lock()
+	for _, st := range a.streams {
+		if !st.ending {
+			d.Ingests++ // a deferred channel (stage 3) has no receiver
+		}
+	}
+	a.mu.Unlock()
 	for _, in := range ingests {
 		if in.State == StateDisturbed && in.Viewers > 0 {
 			d.Disturbed++
