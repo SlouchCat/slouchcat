@@ -25,7 +25,7 @@ const (
 	codeNotMounted   = "not_mounted"   // mounted
 	codeMedia        = "media"         // not_media: a media folder
 	codeConfig       = "config"        // not_media: /config
-	codeSameLocation = "same_location" // not_same
+	codeSame         = "same"          // not_same
 )
 
 const (
@@ -222,7 +222,7 @@ func (m *Manager) validate(path string, media []string, mounts []Mount) model.Li
 		failed(&notMedia, codeConfig)
 	}
 	if cur := m.snapshot(); cur.ID != 0 && cur.Path == path && cur.Health != HealthMissing {
-		failed(&notSame, codeSameLocation)
+		failed(&notSame, codeSame)
 	}
 	var err error
 	if path == m.factoryDir() && notMedia.OK {
