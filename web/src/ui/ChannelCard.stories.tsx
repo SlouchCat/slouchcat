@@ -45,8 +45,8 @@ export const NotPermitted: Story = {
   args: {
     status: {
       kind: 'notPermitted',
-      label: 'Nicht freigegeben',
-      text: 'Der Server-Admin muss die Quelle freigeben',
+      label: 'Noch nicht freigegeben',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
     },
   },
 };

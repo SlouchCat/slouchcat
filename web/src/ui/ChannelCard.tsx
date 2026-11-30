@@ -18,8 +18,8 @@ interface ChannelCardProps {
   /** The line under the name («Keine Programmdaten»; the programme from stage 2). */
   caption?: string;
   /**
-   * Why the channel does not play («Gestört · Gerade nicht erreichbar», 14 section 3.2, «Nicht
-   * freigegeben»): the line takes the place of the caption.
+   * Why the channel does not play («Gestört · Gerade nicht erreichbar», 14 section 3.2, «Noch
+   * nicht freigegeben»): the line takes the place of the caption.
    */
   status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */

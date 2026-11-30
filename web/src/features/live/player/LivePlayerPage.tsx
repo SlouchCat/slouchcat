@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { api, apiUrl, request } from '@/api/client';
 import { paths } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
+import { useActiveSession } from '@/app/session';
 import { useControlsVisibility } from '@/features/player/useControlsVisibility';
 import { useFullscreen } from '@/features/player/useFullscreen';
 import { useVolume } from '@/features/player/useVolume';
@@ -22,6 +23,7 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
   Button,
+  ButtonLink,
   ChannelNumberEntry,
   ChannelZapList,
   Chip,
@@ -96,6 +98,7 @@ function shownPhase(snapshot: LiveSnapshot, now: number) {
  * (E-28-65 (a)); leaving it ends the session and leaves no mini player.
  */
 export function LivePlayerPage() {
+  const session = useActiveSession();
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
   const { channelId: param } = route.useParams();
@@ -477,8 +480,12 @@ export function LivePlayerPage() {
     ...(omitted ? [t('live.player.audioOmitted')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
+  // While the player tunes, the banner says what the list says of the channel; as soon as the
+  // session plays or reconnects, the player itself knows better (a list may be out of date).
+  const tuning = snapshot.phase === 'switching' || snapshot.phase === 'starting';
+  const bannerStatus = tuning && airing ? channelStatus(t, airing) : undefined;
   // «Jetzt 20:10–22:00 Beispielshow», «Danach 22:00 Nachrichten»; without programme data the
-  // channel plays all the same (14 section 4.10).
+  // channel plays all the same (14 section 4.10), unless nobody can watch it.
   const bannerLines =
     airing?.now || airing?.next
       ? [
@@ -499,7 +506,13 @@ export function LivePlayerPage() {
               ]
             : []),
         ]
-      : [{ text: t('live.epg.noneButPlays') }];
+      : [
+          {
+            text: t(
+              bannerStatus?.kind === 'notPermitted' ? 'live.epg.none' : 'live.epg.noneButPlays',
+            ),
+          },
+        ];
   const errorText = (() => {
     const error = snapshot.error;
     if (!error) return '';
@@ -523,6 +536,7 @@ export function LivePlayerPage() {
     }
   })();
   const errorKind = snapshot.error?.kind;
+  const canAdminister = session.account.role === 'admin' && session.profile.isPrimary;
   const otherChannel =
     errorKind &&
     [
@@ -620,7 +634,7 @@ export function LivePlayerPage() {
       )}
 
       {phase === 'error' && (
-        <div className={styles.center} role="alert" data-testid="live-error">
+        <div className={`${styles.center} ${styles.error}`} role="alert" data-testid="live-error">
           {channel && (
             <NowNextBanner
               number={channel.number}
@@ -644,6 +658,12 @@ export function LivePlayerPage() {
               >
                 {t('live.errors.otherChannel')}
               </Button>
+            )}
+            {errorKind === 'notPermitted' && canAdminister && (
+              // Who may open the administration gets the way there; the server decides (12).
+              <ButtonLink href={paths.adminLiveSources} variant="secondary" icon="settings">
+                {t('live.errors.manageSources')}
+              </ButtonLink>
             )}
             {errorKind === 'rightRevoked' && (
               <Button variant="primary" onPress={() => void navigate({ to: '/' })}>
@@ -760,6 +780,7 @@ export function LivePlayerPage() {
               name={channel.name}
               logoUrl={channelLogo(channel, 'w256')}
               lines={bannerLines}
+              status={bannerStatus}
               notes={notes}
               badges={
                 snapshot.onFallback ? (
@@ -804,12 +825,17 @@ export function LivePlayerPage() {
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
-            <span className={styles.separator} aria-hidden="true" />
-            <LiveIndicator
-              text={t('live.player.live')}
-              label={t('live.player.liveLabel')}
-              time={clock}
-            />
+            {/* Nothing is live beside an error. */}
+            {phase !== 'error' && (
+              <>
+                <span className={styles.separator} aria-hidden="true" />
+                <LiveIndicator
+                  text={t('live.player.live')}
+                  label={t('live.player.liveLabel')}
+                  time={clock}
+                />
+              </>
+            )}
             <span className={styles.spacer} />
             <VolumeControl
               volume={volume.volume}

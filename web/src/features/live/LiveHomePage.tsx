@@ -21,6 +21,8 @@ import { LinkCard } from '@/ui/aria';
 import {
   channelCaption,
   channelStatus,
+  isBlocked,
+  programmeStatus,
   channelLogo,
   channelProgress,
   channelWatchAction,
@@ -122,7 +124,10 @@ export function LiveHomePage() {
           : rangeOf(t, programme.start, programme.stop, language)
       }
       imageUrl={programmeImage(programme.image, 'w640')}
-      progress={soon ? undefined : channelProgress(t, programme, now)?.value}
+      progress={
+        soon || isBlocked(programme.channel) ? undefined : channelProgress(t, programme, now)?.value
+      }
+      status={programmeStatus(t, programme.channel, !soon)}
       actionLabel={soon ? t('live.programme.open') : channelWatchAction(t)}
       href={
         soon ? paths.liveProgramme(programme.ref) : paths.liveWatch(programme.channel.id, ALL_LIST)

@@ -14,11 +14,11 @@ import {
   SpatialGroup,
   SpatialPage,
 } from '@/ui';
-import { channelLogo } from './labels';
+import { channelLogo, programmeStatus } from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { remindersQuery, type LiveReminder } from './programmes';
-import { clockOf, dayLabel, localDay, rangeOf } from './time';
+import { clockOf, dayLabel, isRunning, localDay, rangeOf } from './time';
 import { leadLabel, useReminderDialog } from './useReminderDialog';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -132,6 +132,11 @@ export function LiveRemindersPage() {
                       number: item.channel.number,
                       logoUrl: channelLogo(item.channel),
                     }}
+                    status={programmeStatus(
+                      t,
+                      item.channel,
+                      isRunning(item.programme.start, item.programme.stop, now),
+                    )}
                     reminder={t('live.reminders.reminds', { lead: leadLabel(t, item.leadMinutes) })}
                     href={paths.liveProgramme(item.programme.ref)}
                     focusKey={`live-reminder-${item.id}`}

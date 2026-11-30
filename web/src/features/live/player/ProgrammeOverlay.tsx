@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import {
+  ChannelStatus,
   Button,
   GuideGrid,
   Notice,
@@ -13,7 +14,14 @@ import {
   type GuideFocus,
   type GuideRow,
 } from '@/ui';
-import { channelLogo, channelTitle } from '../labels';
+import {
+  channelLogo,
+  channelStatus,
+  channelTitle,
+  isBlocked,
+  noProgrammeText,
+  programmeStatus,
+} from '../labels';
 import { guideQuery, programmeQuery, remindersQuery } from '../programmes';
 import { clockOf, dayLabel, HOUR, localDay, MINUTE, rangeOf } from '../time';
 import { leadLabel, useReminderDialog } from '../useReminderDialog';
@@ -74,6 +82,12 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
   const today = localDay(now);
   const gridRows: GuideRow[] = rows.map((row) => {
     const to = from + WINDOW;
+    const blocked = isBlocked(row.channel);
+    // As in the guide: the spoken name of a cell says what its channel's column shows.
+    const channelOf = (running: boolean) =>
+      [channelTitle(row.channel), programmeStatus(t, row.channel, running)?.label]
+        .filter(Boolean)
+        .join(t('format.listSeparator'));
     const sorted = [...row.programmes].sort((a, b) => a.start - b.start);
     const cells: GuideCell[] = [];
     let edge = from;
@@ -86,7 +100,7 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
           stop: programme.start,
           title: t('live.epg.none'),
           label: t('live.guide.cell', {
-            channel: channelTitle(row.channel),
+            channel: channelOf(false),
             title: t('live.epg.none'),
             time: rangeOf(t, edge, programme.start, language),
           }),
@@ -100,25 +114,26 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
         stop,
         title: programme.title,
         time: clockOf(programme.start, language),
-        label: t(state === 'live' ? 'live.guide.cellNow' : 'live.guide.cell', {
-          channel: channelTitle(row.channel),
+        label: t(state === 'live' && !blocked ? 'live.guide.cellNow' : 'live.guide.cell', {
+          channel: channelOf(state === 'live'),
           title: programme.title,
           time: rangeOf(t, programme.start, programme.stop, language),
         }),
         state,
+        blocked,
         reminder: byRef.has(programme.ref),
       });
       edge = Math.max(edge, stop);
     });
     if (to - edge >= MINUTE) {
-      const text = row.channel.hasEpg === false ? t('live.epg.noneButPlays') : t('live.epg.none');
+      const text = noProgrammeText(t, row.channel);
       cells.push({
         key: `gap-${edge}`,
         start: edge,
         stop: to,
         title: text,
         label: t('live.guide.cell', {
-          channel: channelTitle(row.channel),
+          channel: channelOf(false),
           title: text,
           time: rangeOf(t, edge, to, language),
         }),
@@ -130,6 +145,7 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
       number: row.channel.number,
       name: row.channel.name,
       logoUrl: channelLogo(row.channel),
+      status: channelStatus(t, row.channel),
       watchLabel: t('live.channels.menu.watch'),
       cells,
     };
@@ -185,6 +201,10 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
   };
   const programme = details.data;
   const set = programme ? byRef.get(programme.ref) : undefined;
+  const status =
+    programme && programme.state !== 'past'
+      ? programmeStatus(t, programme.channel, programme.state === 'live')
+      : undefined;
 
   return (
     // The overlay's own keys (G, Esc) wherever its focus is; the grid and the buttons keep theirs.
@@ -261,6 +281,7 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
                     }),
                   ].join(' · ')}
                 </p>
+                {status && <ChannelStatus status={status} />}
                 {set && (
                   <p className={styles.muted}>
                     {t('live.reminders.reminds', { lead: leadLabel(t, set.leadMinutes) })}

@@ -43,6 +43,23 @@ export const WithChannel: Story = {
   },
 };
 
+/** On a channel that is not allowed yet: the status takes a line of its own. */
+export const NotPermitted: Story = {
+  args: {
+    channel: { number: 2, name: 'Testkanal Zwei' },
+    status: {
+      kind: 'notPermitted',
+      label: 'Noch nicht freigegeben',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+    actions: (
+      <Button variant="ghost" size="sm" icon="reminder">
+        Erinnern
+      </Button>
+    ),
+  },
+};
+
 /** Running now: the ground of the guide's running cell and the progress. */
 export const Live: Story = {
   args: {

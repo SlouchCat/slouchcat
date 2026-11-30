@@ -99,13 +99,34 @@ const rows: GuideRow[] = [
   },
 ];
 
-function Guide() {
+/** The same channels: one is not allowed yet (its running programme looks like a coming one). */
+const rowsWithStatus: GuideRow[] = rows.slice(0, 3).map((row) => {
+  if (row.key === '2') {
+    return {
+      ...row,
+      status: {
+        kind: 'notPermitted',
+        label: 'Noch nicht freigegeben',
+        text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+      },
+      cells: row.cells?.map((cell) => ({ ...cell, blocked: true, progress: undefined })),
+    };
+  }
+  return row.key === '17'
+    ? {
+        ...row,
+        status: { kind: 'disturbed', label: 'Gestört', text: 'Gerade nicht erreichbar' },
+      }
+    : row;
+});
+
+function Guide({ rows: shown = rows }: { rows?: GuideRow[] }) {
   const [focus, setFocus] = useState<GuideFocus | null>({ row: '1', at: NOW });
   return (
     <GuideGrid
       label="Programm"
       channelsLabel="Sender"
-      rows={rows}
+      rows={shown}
       from={FROM}
       to={TO}
       now={NOW}
@@ -140,3 +161,6 @@ export const Default: Story = {};
 
 /** The roving focus: Tab lands on the running programme of the first channel, ↓ keeps the time. */
 export const Focused: Story = { tags: ['press:Tab+ArrowDown'] };
+
+/** A channel that is not allowed yet and one that is disturbed: the status under the name. */
+export const WithStatus: Story = { args: { rows: rowsWithStatus } };

@@ -9,6 +9,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  ChannelStatus,
   Chip,
   FactList,
   Notice,
@@ -22,10 +23,10 @@ import {
   SpatialPage,
   StationLogo,
 } from '@/ui';
-import { channelLogo, channelProgress } from './labels';
+import { channelLogo, channelProgress, isBlocked, programmeStatus } from './labels';
 import { LiveTabs } from './LiveTabs';
 import { programmeImage, programmeQuery, remindersQuery, type LiveProgramme } from './programmes';
-import { clockOf, dayLabel, localDay, MINUTE, rangeOf } from './time';
+import { clockOf, dayLabel, isRunning, localDay, MINUTE, rangeOf } from './time';
 import { leadLabel, useReminderDialog } from './useReminderDialog';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -107,7 +108,12 @@ export function LiveProgrammePage() {
   const image = data && programmeImage(data.image, 'w1280');
   const minutes =
     data?.stop !== undefined ? Math.round((data.stop - data.start) / MINUTE) : undefined;
-  const progress = data?.state === 'live' ? channelProgress(t, data, now) : undefined;
+  const playing = data?.state === 'live' && !isBlocked(data.channel);
+  const progress = playing ? channelProgress(t, data, now) : undefined;
+  const status =
+    data && data.state !== 'past'
+      ? programmeStatus(t, data.channel, data.state === 'live')
+      : undefined;
   const episode = data && episodeText(t, data.episode);
   const facts: [string, string][] = [];
   if (episode) facts.push([t('live.programme.episode'), episode]);
@@ -185,7 +191,8 @@ export function LiveProgrammePage() {
                   </div>
                 )}
                 <div className={styles.stateLine} role="status">
-                  {data.state === 'live' && (
+                  {status && <ChannelStatus status={status} />}
+                  {playing && (
                     <>
                       <p>{[t('live.epg.running'), progress?.label].filter(Boolean).join(' · ')}</p>
                       {progress && <ProgressBar value={progress.value} label={progress.label} />}
@@ -274,6 +281,15 @@ export function LiveProgrammePage() {
                             ? undefined
                             : t('live.reminders.reminds', { lead: leadLabel(t, lead) });
                         })()}
+                        status={
+                          airing.start > now || isRunning(airing.start, airing.stop, now)
+                            ? programmeStatus(
+                                t,
+                                airing.channel,
+                                isRunning(airing.start, airing.stop, now),
+                              )
+                            : undefined
+                        }
                         href={paths.liveProgramme(airing.ref)}
                         focusKey={`live-airing-${airing.ref}`}
                       />

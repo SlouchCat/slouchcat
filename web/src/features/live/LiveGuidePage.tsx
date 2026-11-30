@@ -10,6 +10,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useWideScreen } from '@/lib/useWideScreen';
 import {
+  ChannelStatus,
   cellAt,
   ChoiceChips,
   GuideGrid,
@@ -31,7 +32,15 @@ import {
 import { AriaButton, ContextMenu, FormDialog, type ActionMenuItem } from '@/ui/aria';
 import { GuidePreview } from './GuidePreview';
 import { groupParams, groupValue, withGroup, type LiveGuideSearch } from './guideSearch';
-import { channelLogo, channelProgress, channelTitle } from './labels';
+import {
+  channelLogo,
+  channelProgress,
+  channelStatus,
+  channelTitle,
+  isBlocked,
+  noProgrammeText,
+  programmeStatus,
+} from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { guideQuery, remindersQuery, type LiveGuideRow, type LiveReminder } from './programmes';
@@ -96,20 +105,27 @@ function cellsOf(
   language: string,
   reminders: ReadonlyMap<string, LiveReminder>,
 ): GuideCell[] {
-  const channel = channelTitle(row.channel);
+  const blocked = isBlocked(row.channel);
+  // The spoken name of a cell says what its channel's column shows.
+  const channelOf = (running: boolean) =>
+    [channelTitle(row.channel), programmeStatus(t, row.channel, running)?.label]
+      .filter(Boolean)
+      .join(t('format.listSeparator'));
   const gap = (start: number, stop: number, text: string): GuideCell => ({
     key: `gap-${start}`,
     start,
     stop,
     title: text,
-    label: t('live.guide.cell', { channel, title: text, time: rangeOf(t, start, stop, language) }),
+    label: t('live.guide.cell', {
+      channel: channelOf(false),
+      title: text,
+      time: rangeOf(t, start, stop, language),
+    }),
     state: 'gap',
   });
   const programmes = [...row.programmes].sort((a, b) => a.start - b.start);
   if (programmes.length === 0) {
-    return [
-      gap(from, to, row.channel.hasEpg === false ? t('live.epg.noneButPlays') : t('live.epg.none')),
-    ];
+    return [gap(from, to, noProgrammeText(t, row.channel))];
   }
   const cells: GuideCell[] = [];
   let edge = from;
@@ -119,12 +135,15 @@ function cellsOf(
       cells.push(gap(edge, programme.start, t('live.epg.none')));
     const state = stop <= now ? 'past' : programme.start <= now ? 'live' : 'upcoming';
     const values = {
-      channel,
+      channel: channelOf(state === 'live'),
       title: programme.title,
       time: rangeOf(t, programme.start, programme.stop, language),
     };
     const reminder = reminders.get(programme.ref);
-    const label = t(state === 'live' ? 'live.guide.cellNow' : 'live.guide.cell', values);
+    const label = t(
+      state === 'live' && !blocked ? 'live.guide.cellNow' : 'live.guide.cell',
+      values,
+    );
     cells.push({
       key: programme.ref,
       start: programme.start,
@@ -138,8 +157,9 @@ function cellsOf(
           })
         : label,
       state,
+      blocked,
       progress:
-        state === 'live' && programme.stop !== undefined
+        state === 'live' && !blocked && programme.stop !== undefined
           ? ((now - programme.start) / (programme.stop - programme.start)) * 100
           : undefined,
       reminder: reminder !== undefined,
@@ -227,6 +247,7 @@ export function LiveGuidePage() {
     number: row.channel.number,
     name: row.channel.name,
     logoUrl: channelLogo(row.channel),
+    status: channelStatus(t, row.channel),
     watchHref: paths.liveWatch(row.channel.id, list),
     watchLabel: t('live.channels.menu.watch'),
     cells: cellsOf(
@@ -687,6 +708,11 @@ function PhoneGuide({
           const index = sorted.findIndex((entry) => isRunning(entry.start, entry.stop, at));
           const current = index >= 0 ? sorted[index] : undefined;
           const after = sorted.find((entry) => entry.start > at);
+          const playing =
+            current !== undefined &&
+            isRunning(current.start, current.stop, now) &&
+            !isBlocked(row.channel);
+          const status = channelStatus(t, row.channel);
           return (
             <li key={row.channel.id} className={styles.phoneRow}>
               <SpatialGroup>
@@ -701,17 +727,14 @@ function PhoneGuide({
                   </span>
                 </SpatialButtonLink>
               </SpatialGroup>
+              {status && <ChannelStatus status={status} />}
               {current ? (
                 <ProgrammeRow
                   time={rangeOf(t, current.start, current.stop, language)}
                   title={current.title}
                   subtitle={current.subtitle}
-                  state={isRunning(current.start, current.stop, now) ? 'live' : 'upcoming'}
-                  progress={
-                    isRunning(current.start, current.stop, now)
-                      ? channelProgress(t, current, now)
-                      : undefined
-                  }
+                  state={playing ? 'live' : 'upcoming'}
+                  progress={playing ? channelProgress(t, current, now) : undefined}
                   meta={
                     after
                       ? `${t('live.epg.next')} ${clockOf(after.start, language)} ${after.title}`
@@ -722,9 +745,7 @@ function PhoneGuide({
               ) : (
                 <ProgrammeRow
                   time=""
-                  title={
-                    row.channel.hasEpg === false ? t('live.epg.noneButPlays') : t('live.epg.none')
-                  }
+                  title={noProgrammeText(t, row.channel)}
                   meta={
                     after
                       ? `${t('live.epg.next')} ${clockOf(after.start, language)} ${after.title}`

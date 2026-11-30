@@ -73,6 +73,11 @@ a.main:hover {
   white-space: nowrap;
 }
 
+/* A line of its own over every column: the text's one is narrow on a tablet. */
+.status {
+  grid-column: 1 / -1;
+}
+
 .text {
   display: grid;
   gap: var(--sc-space-1);

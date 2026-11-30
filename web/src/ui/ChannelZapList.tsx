@@ -17,7 +17,7 @@ export interface ZapChannel {
   name: string;
   logoUrl?: string;
   caption?: string;
-  /** Why the channel does not play («Gestört», «Nicht freigegeben»). */
+  /** Why the channel does not play («Gestört», «Noch nicht freigegeben»). */
   status?: ChannelStatusInfo;
   /** What a press does («Einschalten»), for screen readers only. */
   actionLabel: string;

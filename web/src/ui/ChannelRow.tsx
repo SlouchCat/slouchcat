@@ -24,7 +24,7 @@ interface ChannelRowProps {
   /** The line under the name («Keine Programmdaten» until the programme guide, stage 2). */
   caption?: string;
   /**
-   * Why the channel does not play («Gestört · Gerade nicht erreichbar», «Nicht freigegeben»): it
+   * Why the channel does not play («Gestört · Gerade nicht erreichbar», «Noch nicht freigegeben»): it
    * stays visible and can be tuned (LS-02); the line takes the place of the caption.
    */
   status?: ChannelStatusInfo;

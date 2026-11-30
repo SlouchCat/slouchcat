@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
 import { StationLogo } from './StationLogo';
 import styles from './NowNextBanner.module.css';
 
@@ -14,6 +15,8 @@ interface NowNextBannerProps {
   logoUrl?: string;
   /** The programme lines, or one line «Keine Programmdaten» without programme data. */
   lines: readonly { label?: string; text: string }[];
+  /** Why the channel does not play, as far as a list says it; after the programme. */
+  status?: ChannelStatusInfo;
   /** Notes about the channel («Dieser Sender hat keinen Ton.»). */
   notes?: readonly string[];
   /** Signs after the name, `Chip`s («Ersatzquelle» while a fallback source plays, LS-07). */
@@ -25,6 +28,7 @@ export function NowNextBanner({
   name,
   logoUrl,
   lines,
+  status,
   notes = [],
   badges,
 }: NowNextBannerProps) {
@@ -42,6 +46,7 @@ export function NowNextBanner({
           <span>{line.text}</span>
         </p>
       ))}
+      {status && <ChannelStatus status={status} />}
       {notes.map((note) => (
         <p key={note} className={styles.note}>
           {note}

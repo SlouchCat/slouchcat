@@ -1,11 +1,22 @@
-/* The status line of a channel's row or tile: its sign, the word and what it means. */
+/* The status line of a channel's row or tile: its sign, the word and what it means, one text. */
 .status {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sc-space-1);
+  display: block;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-xs);
+}
+
+.mark {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.sign {
+  display: inline-flex;
+  margin-inline-end: var(--sc-space-1);
+  vertical-align: middle;
 }
 
 .label {
