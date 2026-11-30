@@ -41,6 +41,10 @@ type knobs struct {
 
 	// Stage 3: fallback sources, monitoring and checks (fallback.go, monitor.go, checks.go).
 	mon monKnobs
+
+	// after replaces the timer of the waits between the attempts of a stream (tests with a set
+	// clock); nil: a timer of the system.
+	after func(d time.Duration) <-chan time.Time
 }
 
 // monKnobs are the timings and thresholds of the fallback sources, the monitoring of a stream

@@ -85,6 +85,18 @@ func (r rcpReceiver) Site() string { return "" }
 
 func (r rcpReceiver) Run(ctx context.Context, _ *hub.Hub) error {
 	r.e.connects.Add(1)
+	if pl := r.e.places.Load(); pl != nil {
+		// Like the real receiver: Connect comes with the attempt, before the answer of the source.
+		r.o.Events.Connect()
+		if !pl.take(r.id, r.e.now()) {
+			return &ingest.Error{Code: ingest.CodeAuthRejected}
+		}
+		defer func() { pl.give(r.e.now()) }()
+		r.o.Events.FirstByte()
+		r.o.Events.Running()
+		<-ctx.Done()
+		return &ingest.Error{Code: ingest.CodeStopped}
+	}
 	switch r.e.mode(r.id) {
 	case "reject":
 		return &ingest.Error{Code: ingest.CodeClosedEarly}
@@ -115,6 +127,8 @@ type rcpEnv struct {
 	alerts   *rcpAlerts
 	clock    atomic.Int64 // unix nanoseconds
 	connects atomic.Int64
+	// places is a provider with few places that all channels share (reception_places_test.go).
+	places atomic.Pointer[rcpPlaces]
 
 	mu    sync.Mutex
 	modes map[int64]string

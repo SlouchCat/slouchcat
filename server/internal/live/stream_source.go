@@ -125,18 +125,109 @@ func (src *source) otherOpenOrRecent(st *stream, now time.Time, window time.Dura
 type closeMark struct {
 	at time.Time
 	st *stream
+	// place: the source had taken the connection, so a place becomes free there, at some providers
+	// only a few seconds later (5.3). An attempt the source refused has none.
+	place bool
+	// by is the viewer's stream the place counts for (claimPlaceLocked).
+	by *stream
 }
 
-// closedLocked records the end of the connection of st; marks older than the window go.
-func (src *source) closedLocked(st *stream, now time.Time, window time.Duration) {
+// closedLocked records the end of the connection of st; place: the source had taken it. Marks
+// older than the window go, except a place a viewer still waits for.
+func (src *source) closedLocked(st *stream, place bool, now time.Time, window time.Duration) {
 	delete(src.open, st)
 	kept := src.closes[:0]
 	for _, c := range src.closes {
-		if now.Sub(c.at) <= window {
+		if now.Sub(c.at) <= window || c.by.waitsLocked() {
 			kept = append(kept, c)
 		}
 	}
-	src.closes = append(kept, closeMark{at: now, st: st})
+	by := st.placeFor
+	st.placeFor = nil
+	if !place {
+		by = nil
+	}
+	src.closes = append(kept, closeMark{at: now, st: st, place: place, by: by})
+}
+
+// The places a viewer waits for (pattern A, 5.3 «Manche Anbieter geben einen Platz erst kurz nach
+// dem Schliessen frei»; second review of stage 3, finding 1). While a connection that closed within
+// the window, or closes now, still becomes free for him, no durable channel gives way for him. Each
+// such place counts for one viewer only. The source's number of places stays unknown: these are the
+// ends of our own connections, in memory, and nothing is reserved at the provider (LTV-017).
+
+// waitsLocked reports a stream that has a consumer and does not end: only for it a place counts.
+func (st *stream) waitsLocked() bool { return st != nil && !st.ending && st.consumersLocked() > 0 }
+
+// claimPlaceLocked reports whether a place becomes free for st: the one it counts on already, or
+// else the oldest one that counts for nobody, which counts for st from now on.
+func (src *source) claimPlaceLocked(st *stream, now time.Time, window time.Duration) bool {
+	for o := range src.open {
+		if o.ending && o.placeFor == st {
+			return true
+		}
+	}
+	free := -1
+	for i, c := range src.closes {
+		switch {
+		case c.place && c.by == st:
+			return true
+		case free < 0 && c.place && now.Sub(c.at) <= window && !c.by.waitsLocked():
+			free = i
+		}
+	}
+	if free >= 0 {
+		src.closes[free].by = st
+		return true
+	}
+	for o := range src.open {
+		if o != st && o.ending && !o.placeFor.waitsLocked() {
+			o.placeFor = st
+			return true
+		}
+	}
+	return false
+}
+
+// dropPlaceLocked ends the wait of st: the place it counted on counts for another viewer again.
+func (src *source) dropPlaceLocked(st *stream) {
+	for o := range src.open {
+		if o.placeFor == st {
+			o.placeFor = nil
+		}
+	}
+	for i := range src.closes {
+		if src.closes[i].by == st {
+			src.closes[i].by = nil
+		}
+	}
+}
+
+// takePlaceLocked notes that the source took the connection of st. One place that became free is
+// gone with it: the one st counted on, else the one of its own last connection, else the oldest one
+// that counts for nobody.
+func (src *source) takePlaceLocked(st *stream) {
+	taken := -1
+	for i, c := range src.closes {
+		switch {
+		case !c.place:
+		case c.by == st:
+			src.closes[i].place, src.closes[i].by = false, nil
+			return
+		case c.by.waitsLocked():
+		case taken < 0, c.st == st && src.closes[taken].st != st:
+			taken = i
+		}
+	}
+	for o := range src.open {
+		if o.placeFor == st {
+			o.placeFor = nil // another place became free first: this one counts for the next viewer
+			return
+		}
+	}
+	if taken >= 0 {
+		src.closes[taken].place = false
+	}
 }
 
 // recentConnector returns another stream that built a connection to the source within the window

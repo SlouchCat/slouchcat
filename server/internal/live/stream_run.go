@@ -69,6 +69,7 @@ type stream struct {
 	downSince   time.Time             // when the stream lost its connection; zero while it runs
 	paramsSince time.Time             // a new section: the parameters count from then on
 	restart     bool                  // started as the restart of a deferred channel (restartingLocked)
+	placeFor    *stream               // this stream ends: the viewer's stream its place counts for (claimPlaceLocked)
 }
 
 func (st *stream) isReady() bool {
@@ -131,6 +132,7 @@ func (st *stream) loop() *StreamError {
 	s := st.s
 	ladder := 0      // attempts on the ladder since the last healthy run
 	rejectTries := 0 // further attempts after a rejection of pattern A
+	gaveWay := false // a durable channel gave way in this series of attempts
 	displaced := false
 	stale := 0 // entries older than the known rule revision in a row
 	for {
@@ -198,7 +200,7 @@ func (st *stream) loop() *StreamError {
 		}
 		st.frozenBy = ""
 		if ran {
-			rejectTries = 0
+			rejectTries, gaveWay = 0, false
 		}
 		if healthy {
 			ladder = 0
@@ -270,15 +272,30 @@ func (st *stream) loop() *StreamError {
 				return &StreamError{Code: CodeRejected}
 			}
 			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
-				// Pattern A: the source refuses a further connection. Before each further
-				// attempt what ranks below st on the source gives way (giveWayLocked); the
-				// attempts come after 1 s and 2 s, at most three in all (AK-L-335), then it
+				// Pattern A: the source refuses a further connection. What is precautionary on
+				// the source gives way first (giveWayLocked). A durable channel gives way only
+				// for a viewer no place becomes free for, one in a series of attempts: at once,
+				// or when all of them failed, so that the viewer's next one gets its connection.
+				// The attempts come after 1 s and 2 s, at most three in all (AK-L-335), then it
 				// gives up without a lock.
 				s.markPatternLocked(src, st, patternRejection, now)
-				if rejectTries < len(s.k.rejectRetries) {
+				last := rejectTries >= len(s.k.rejectRetries)
+				var waits []<-chan struct{}
+				if !last {
+					waits = s.giveWayLocked(st, src)
+				}
+				if !gaveWay && st.waitsLocked() && (last || !src.claimPlaceLocked(st, now, s.k.patternWindow)) {
+					if o := s.lastDurableLocked(st, src); o != nil {
+						gaveWay = true
+						if !last {
+							o.placeFor = st
+						}
+						waits = append(waits, s.deferForLocked(o, src))
+					}
+				}
+				if !last {
 					d := s.k.rejectRetries[rejectTries]
 					rejectTries++
-					waits := s.giveWayLocked(st, src, false)
 					s.mu.Unlock()
 					for _, w := range waits {
 						st.waitEnd(w)
@@ -299,10 +316,11 @@ func (st *stream) loop() *StreamError {
 			}
 			s.mu.Unlock()
 		}
-		rejectTries = 0
+		rejectTries, gaveWay = 0, false
 
 		// Preloads and checks have no ladder: one attempt, then the end (04 5.3).
 		s.mu.Lock()
+		src.dropPlaceLocked(st)
 		once := st.oneAttemptLocked()
 		s.mu.Unlock()
 		if once {
@@ -398,7 +416,8 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 // prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):
 // streams of the same source without a hold end first and the server waits for the end of their
 // connection, at most 1 s. In single-stream operation a viewer or a durable channel gets the one
-// connection from what ranks below it on the source (giveWayLocked); a holder that cannot gets
+// connection from what ranks below it on the source (giveWayLocked, lastDurableLocked); a holder
+// that cannot gets
 // «Quelle lehnt eine weitere Verbindung ab» while another connection is open. A nil client:
 // resolve again.
 func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
@@ -407,7 +426,10 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	src := s.sourceLocked(e.SourceID)
 	var waits []<-chan struct{}
 	if src.single(s.now()) {
-		waits = s.giveWayLocked(st, src, true)
+		waits = s.giveWayLocked(st, src)
+		if o := s.lastDurableLocked(st, src); o != nil {
+			waits = append(waits, s.deferForLocked(o, src))
+		}
 	}
 	for _, o := range s.streams {
 		if o == st || o.cur.SourceID != e.SourceID {
@@ -443,44 +465,46 @@ func (st *stream) restartingLocked() bool {
 	return st.restart && !st.isReady() && st.consumersLocked() == 0
 }
 
-// giveWayLocked ends streams on the source that rank below st, so that a viewer or a durable
-// channel that starts gets a connection of a source that gives no further one (patterns A and B,
-// 5.3; review of stage 3, H1). First everything precautionary and without a hold gives way; only
-// when there is nothing of it, and only for a viewer, a durable channel without consumer that is
-// connected, the last started first (8.2, NF-3, AK-L-334, AK-L-335). It is deferred (cause source)
-// and comes back by itself. A precautionary attempt, the restart of a deferred channel included,
-// ends nothing. all (single-stream operation: there is one connection) goes on to the durable
-// channels when a connection is still open. It returns the ends to wait for.
-func (s *Service) giveWayLocked(st *stream, src *source, all bool) (waits []<-chan struct{}) {
+// giveWayLocked ends the streams on the source that are precautionary or without a hold, so that a
+// viewer or a durable channel that starts gets a connection of a source that gives no further one
+// (patterns A and B, 5.3; NF-3, AK-L-334, AK-L-335). A precautionary attempt, the restart of a
+// deferred channel included, ends nothing. It returns the ends to wait for.
+func (s *Service) giveWayLocked(st *stream, src *source) (waits []<-chan struct{}) {
 	if st.stepLocked() < stepDurable || st.restartingLocked() {
 		return nil
 	}
-	var durable []*stream
-	open := false // a connection that does not end now
 	for _, o := range s.streams {
-		if o == st || o.cur.SourceID != src.id || o.ending {
-			continue
-		}
-		_, connected := src.open[o]
-		switch step := o.stepLocked(); {
-		case step < stepDurable:
+		if o != st && o.cur.SourceID == src.id && !o.ending && o.stepLocked() < stepDurable {
 			s.endLocked(o, &StreamError{Code: CodeRejected}, causeGaveWay)
 			waits = append(waits, o.done)
-			continue
-		case step == stepDurable && connected:
-			durable = append(durable, o)
 		}
-		open = open || connected
 	}
-	if st.consumersLocked() == 0 || len(durable) == 0 || (len(waits) > 0 && (!all || !open)) {
-		return waits
+	return waits
+}
+
+// lastDurableLocked returns the durable channel that gives way on the source for a viewer on st: of
+// those without a consumer that are connected, the one started last (8.2, AK-L-335). nil without
+// one, and for a stream without a consumer (a durable channel never gives way for another one).
+func (s *Service) lastDurableLocked(st *stream, src *source) *stream {
+	if st.consumersLocked() == 0 {
+		return nil
 	}
-	last := slices.MaxFunc(durable, func(a, b *stream) int {
-		return a.newestLocked(true).Compare(b.newestLocked(true))
-	})
-	s.yieldLocked(last, src.id)
-	s.endLocked(last, &StreamError{Code: CodeRejected}, causeGaveWay)
-	return append(waits, last.done)
+	var last *stream
+	for o := range src.open {
+		if o != st && !o.ending && o.cur.SourceID == src.id && o.stepLocked() == stepDurable &&
+			(last == nil || o.newestLocked(true).After(last.newestLocked(true))) {
+			last = o
+		}
+	}
+	return last
+}
+
+// deferForLocked ends the durable channel of o for a viewer who needs its connection: it is deferred
+// (cause source, 5.3) and comes back by itself. It returns its end to wait for.
+func (s *Service) deferForLocked(o *stream, src *source) <-chan struct{} {
+	s.yieldLocked(o, src.id)
+	s.endLocked(o, &StreamError{Code: CodeRejected}, causeGaveWay)
+	return o.done
 }
 
 // receive makes one connection attempt and receives until it ends. kicked: a command ended it
@@ -513,7 +537,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 		Events: ingest.Events{
 			Connect:   func() { st.onConnect(src) },
 			Format:    func(f ingest.Format) { hls.Store(f == ingest.FormatHLS) },
-			FirstByte: func() { st.onFirstByte() },
+			FirstByte: func() { st.onFirstByte(src) },
 			Running:   func() { st.onRunning(src) },
 		},
 	}
@@ -533,7 +557,10 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	err = rec.Run(ctx, st.hub)
 	s.mu.Lock()
 	if _, ok := src.open[st]; ok {
-		src.closedLocked(st, s.now(), s.k.patternWindow)
+		// A connection we closed before its first byte counts as taken: the source had not refused
+		// it, and it may hold its place.
+		place := st.gotByte || ingest.CodeOf(err) == ingest.CodeStopped
+		src.closedLocked(st, place, s.now(), s.k.patternWindow)
 	}
 	if isUDP && udp {
 		st.udpLive = nil
@@ -563,9 +590,10 @@ func (st *stream) onConnect(src *source) {
 	}
 }
 
-func (st *stream) onFirstByte() {
+func (st *stream) onFirstByte(src *source) {
 	st.s.mu.Lock()
 	st.gotByte = true
+	src.takePlaceLocked(st)
 	st.s.mu.Unlock()
 }
 
@@ -706,10 +734,16 @@ func (st *stream) grow(bytes int64) {
 
 // sleep waits d or until the stream is woken or ends; false when it ends.
 func (st *stream) sleep(d time.Duration) bool {
-	t := time.NewTimer(d)
-	defer t.Stop()
+	var due <-chan time.Time
+	if st.s.k.after != nil {
+		due = st.s.k.after(d)
+	} else {
+		t := time.NewTimer(d)
+		defer t.Stop()
+		due = t.C
+	}
 	select {
-	case <-t.C:
+	case <-due:
 	case <-st.wake:
 	case <-st.ctx.Done():
 		return false
@@ -744,8 +778,9 @@ func (st *stream) finish() {
 	}
 	for _, src := range s.sources {
 		if _, ok := src.open[st]; ok {
-			src.closedLocked(st, s.now(), s.k.patternWindow)
+			src.closedLocked(st, st.gotByte, s.now(), s.k.patternWindow)
 		}
+		src.dropPlaceLocked(st)
 		if src.lastConnector == st {
 			src.lastConnector = nil
 		}
