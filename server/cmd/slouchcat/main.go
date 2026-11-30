@@ -658,6 +658,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			LiveAdmin: liveSvc.admin,
 			// Stage H: fixed targets in the home network (resolveLiveNetTarget).
 			LiveNetTargets: liveSvc.netTargets,
+			// Stage 1b: the channel management of the catalogue (groups, bulk changes, duplicates,
+			// merge and split, the own logo, the held back list).
+			LiveGroups: liveSvc.manage, LiveBulk: liveSvc.manage, LiveMerge: liveSvc.manage,
+			LiveLogoUpload: liveSvc.manage, LiveHeldImports: liveSvc.manage,
 
 			Integrations: integrationSvc,
 		}),

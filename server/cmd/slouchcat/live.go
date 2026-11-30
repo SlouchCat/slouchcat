@@ -24,12 +24,21 @@ import (
 // Live TV (concept 28 stage 1a, ADR 0046 to 0048): the catalogue of sources and channels, the
 // stream management, the live sessions, the right «Live-TV» and the contained live ffmpeg, wired
 // to playback (one limit system, T-26), to auth (the hooks of RD-01 and of the right) and to the
-// administration (statistics, stream overview, dashboard).
+// administration (statistics, stream overview, dashboard). Stage 1b adds the channel management of
+// the catalogue (groups, bulk changes, duplicates, merge and split, own logos, the held back list)
+// and the refresh on a schedule (job type livetv.sources.poll).
 
 var (
 	_ api.LiveService          = liveViewer{}
 	_ api.LiveAdminService     = (*live.Admin)(nil)
 	_ api.LiveNetTargetService = (*catalog.Service)(nil)
+	// Stage 1b (contract 1.48.0): the channel management of the catalogue.
+	_ api.LiveGroupService      = (*catalog.Service)(nil)
+	_ api.LiveBulkService       = (*catalog.Service)(nil)
+	_ api.LiveMergeService      = (*catalog.Service)(nil)
+	_ api.LiveLogoUploadService = (*catalog.Service)(nil)
+	_ api.LiveHeldImportService = (*catalog.Service)(nil)
+	_ catalog.StreamRunning     = (*liveRunning)(nil)
 )
 
 // liveViewer is api.LiveService: the channels and favourites of the Viewer and the sessions.
@@ -44,6 +53,9 @@ type liveTV struct {
 	admin  *live.Admin
 	// netTargets resolves fixed targets in the home network (stage H, resolveLiveNetTarget).
 	netTargets *catalog.Service
+	// manage is the channel management of stage 1b: groups, bulk changes, duplicates with merge
+	// and split, the own logo and the held back list (the catalogue serves all five services).
+	manage *catalog.Service
 	// run does the background work until ctx ends and returns when the streams and sessions are
 	// down; serve closes the transcode manager and the database only afterwards.
 	run func(ctx context.Context)
@@ -125,6 +137,8 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// transaction.
 	d.auth.WithLiveRightRevoked(rights.Revoked).WithProfileDeletePrepare(rights.PrepareProfileDelete).
 		WithAccountDeletePrepare(rights.PrepareAccountDelete)
+	// The job types livetv.sources.refresh, livetv.sources.poll (the planner of the refresh on a
+	// schedule, stage 1b) and livetv.logo.fetch.
 	cat.RegisterJobs(d.registry)
 	if err := cat.Recover(ctx); err != nil {
 		return nil, err
@@ -132,7 +146,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	if err := la.ApplyShare(ctx); err != nil {
 		d.log.Warn("live transcode share not applied", "err", err)
 	}
-	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, run: func(ctx context.Context) {
+	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, manage: cat, run: func(ctx context.Context) {
 		defer removeTargets()
 		done := make(chan struct{})
 		go func() {
@@ -183,4 +197,13 @@ func (r *liveRunning) ChannelViewers(channelID int64) int {
 		return 0
 	}
 	return r.s.ChannelViewers(channelID)
+}
+
+// StreamViewers forwards catalog.StreamRunning: a split asks the confirmation only of the viewers
+// whose receiver runs on the split source entry (interpretation B-9).
+func (r *liveRunning) StreamViewers(channelID, streamID int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.StreamViewers(channelID, streamID)
 }

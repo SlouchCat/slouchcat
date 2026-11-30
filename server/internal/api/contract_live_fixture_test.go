@@ -40,6 +40,10 @@ const (
 	liveSource   int64 = 1 // «Fiktivquelle», M3U address with user, password and header X-Fake
 	liveImport   int64 = 1
 	liveStream   int64 = 1
+	// The groups of the fixture list (stage 1b): «Nachrichten» with channel 1, «Sport» with
+	// channel 2, both delivered by the fixture source.
+	liveGroupNews  int64 = 1
+	liveGroupSport int64 = 2
 	// liveUnknownSession is a well-formed live session id that no session has.
 	liveUnknownSession = "01J9FAKE00000000000000000X"
 	// liveFixtureSecret is in the user, the password and the header value of the source; no
@@ -77,6 +81,11 @@ func (l *liveServices) api() (LiveService, LiveAdminService) {
 		*live.Viewer
 		*live.Sessions
 	}{l.viewer, l.sess}, l.admin
+}
+
+// wireManage sets the catalogue as the channel management of stage 1b in o (as main does).
+func (l *liveServices) wireManage(o *Options) {
+	o.LiveGroups, o.LiveBulk, o.LiveMerge, o.LiveLogoUpload, o.LiveHeldImports = l.cat, l.cat, l.cat, l.cat, l.cat
 }
 
 // listFetcher serves the fixture list for every GET.
@@ -183,6 +192,14 @@ func (r *fixtureRunning) ChannelViewers(id int64) int {
 	return r.s.ChannelViewers(id)
 }
 
+// StreamViewers is catalog.StreamRunning as in main: a split asks only the viewers of its entry.
+func (r *fixtureRunning) StreamViewers(channelID, streamID int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.StreamViewers(channelID, streamID)
+}
+
 // grantLive gives the right «Live-TV» to the owner's primary profile, the guest's adult profile
 // and the second administrator's primary profile (and their accounts); every other profile of the
 // fixture has it off.
@@ -267,5 +284,13 @@ func seedLive(t testing.TB, f *vistest.Fixture, l *liveServices) {
 	}
 	if len(streams.Streams) != 1 || streams.Streams[0].ID != liveStream {
 		t.Fatalf("live fixture streams %+v", streams.Streams)
+	}
+	groups, err := l.cat.Groups(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 2 || groups[0].ID != liveGroupNews || groups[0].Name != "Nachrichten" || groups[1].ID != liveGroupSport ||
+		groups[1].Name != "Sport" {
+		t.Fatalf("live fixture groups %+v", groups)
 	}
 }

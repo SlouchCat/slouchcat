@@ -137,9 +137,9 @@ var liveAdminRegistry = map[string]adminCall{
 	"testLiveChannelStream": {contract: "POST /admin/live/streams/{streamId}/test", path: fmt.Sprint("/admin/live/streams/", liveStream, "/test"),
 		ownerStatus: http.StatusOK},
 	"getLiveConfig": {contract: "GET /admin/live/config", path: "/admin/live/config", ownerStatus: http.StatusOK},
-	// Stage 1b (contract 1.48.0) through the fake of livegroupsfake_test.go until the catalogue
-	// manages channels (P6): the fixture import is not held, the group of the fixture source cannot
-	// be deleted, a merge without confirm and an order of another set are refused.
+	// Stage 1b (contract 1.48.0) through the catalogue: the fixture import is not held, the group
+	// of the fixture source cannot be deleted, a merge without confirm and an order of another set
+	// are refused.
 	"applyHeldLiveSourceImport": {contract: "POST /admin/live/imports/{importId}/apply", path: fmt.Sprint("/admin/live/imports/", liveImport, "/apply"),
 		ownerStatus: http.StatusConflict},
 	"bulkUpdateLiveChannels": {contract: "POST /admin/live/channels/bulk", path: "/admin/live/channels/bulk",
@@ -153,13 +153,13 @@ var liveAdminRegistry = map[string]adminCall{
 	"listLiveDuplicates": {contract: "GET /admin/live/duplicates", path: "/admin/live/duplicates?limit=20", ownerStatus: http.StatusOK},
 	"dismissLiveDuplicate": {contract: "POST /admin/live/duplicates/dismiss", path: "/admin/live/duplicates/dismiss",
 		body: `{"channelIds":[9998,9999]}`, ownerStatus: http.StatusNotFound},
-	"uploadLiveChannelLogo": {contract: "PUT /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo", body: liveFakePNG,
+	"uploadLiveChannelLogo": {contract: "PUT /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo", body: liveTestPNG,
 		header: map[string]string{"Content-Type": "image/png"}, ownerStatus: http.StatusNotFound},
 	"listLiveGroups":  {contract: "GET /admin/live/groups", path: "/admin/live/groups", ownerStatus: http.StatusOK},
 	"createLiveGroup": {contract: "POST /admin/live/groups", path: "/admin/live/groups", body: `{"name":"Eigene"}`, ownerStatus: http.StatusCreated},
 	"updateLiveGroup": {contract: "PATCH /admin/live/groups/{groupId}", path: "/admin/live/groups/9999", body: `{"visible":false}`,
 		ownerStatus: http.StatusNotFound},
-	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: fmt.Sprint("/admin/live/groups/", liveFakeSourceGroup),
+	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: fmt.Sprint("/admin/live/groups/", liveGroupNews),
 		ownerStatus: http.StatusConflict},
 	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order", body: `{"groupIds":[]}`,
 		ownerStatus: http.StatusUnprocessableEntity},
