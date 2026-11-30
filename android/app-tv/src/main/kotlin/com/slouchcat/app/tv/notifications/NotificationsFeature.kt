@@ -35,6 +35,9 @@ import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.browse.notifications.badge
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.app.tv.live.LiveRemindersRoute
+import com.slouchcat.app.tv.live.LiveWatchRoute
+import com.slouchcat.core.media.LiveInboxTarget
 import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.NotificationsRepository
@@ -105,6 +108,14 @@ class NotificationsFeature(
                         }
                     },
                     home = navigator.openerOf(graph.registry.home.key),
+                    live = { target ->
+                        when (target) {
+                            // A reminder fired: its channel (the programme begins now or in a few minutes).
+                            is LiveInboxTarget.Channel -> if (navigator.canOpen(LiveWatchRoute::class)) navigator.navigate(LiveWatchRoute(target.channelId))
+                            LiveInboxTarget.Reminders -> if (navigator.canOpen(LiveRemindersRoute::class)) navigator.navigate(LiveRemindersRoute)
+                            LiveInboxTarget.None -> Unit
+                        }
+                    },
                 )
             }
             val server = graph.session.server ?: return@composable

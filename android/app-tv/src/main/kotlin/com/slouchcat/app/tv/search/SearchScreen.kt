@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -59,9 +60,18 @@ class SearchLinks(
      * the card «„…“ wünschen»; `null` without the wishes' pages. Draws nothing the profile may not request.
      */
     val missing: (@Composable (query: String, focus: FocusMemory) -> Unit)? = null,
+    /**
+     * LS-24 (concept 28 stage 2): «Im TV-Programm suchen: «…»» for the query, only a link into the
+     * programme search of live TV (E-28-23 (a): the search shows no programmes itself); `null`
+     * without the right or on a server without the guide.
+     */
+    val liveGuide: ((query: String) -> Unit)? = null,
 )
 
 private const val RETRY = "retry"
+
+/** The link of LS-24 into the programme search of live TV. */
+const val LIVE_GUIDE = "search-live-guide"
 
 /** The groups of titles, in the mockup's order. */
 private val GROUPS = listOf(
@@ -201,6 +211,18 @@ private fun Results(state: SearchUiState, images: ServerImages, links: SearchLin
         val hits = state.hits
         if (missing != null && state.query.isNotEmpty() && (hits is Loadable.Ready || hits is Loadable.Empty)) {
             item(key = "missing") { missing(state.query, focus) }
+        }
+        val liveGuide = links.liveGuide
+        if (liveGuide != null && state.query.isNotEmpty() && (hits is Loadable.Ready || hits is Loadable.Empty)) {
+            item(key = "live") {
+                com.slouchcat.app.tv.ui.TvButton(
+                    stringResource(R.string.live_search_inGuide, state.query),
+                    onClick = { liveGuide(state.query) },
+                    icon = SlouchcatIcon.Tv.vector,
+                    kind = com.slouchcat.app.tv.ui.TvButtonKind.Ghost,
+                    modifier = Modifier.padding(top = TvDimens.l).focusKey(focus, LIVE_GUIDE).testTag(LIVE_GUIDE),
+                )
+            }
         }
     }
 }

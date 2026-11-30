@@ -66,13 +66,22 @@ import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MediaItem
 import com.slouchcat.core.media.MoreState
+import com.slouchcat.core.media.InboxKind
+import com.slouchcat.core.media.LiveInboxTarget
 import com.slouchcat.core.media.NotificationTarget
+import com.slouchcat.core.media.inboxKind
+import com.slouchcat.core.media.liveTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
 import com.slouchcat.core.strings.R
 
 /** Where an entry leads ([NotificationTarget]) and «Start» for the empty page. */
-class NotificationsLinks(val open: (NotificationTarget) -> Unit, val home: (() -> Unit)?)
+class NotificationsLinks(
+    val open: (NotificationTarget) -> Unit,
+    val home: (() -> Unit)?,
+    /** An entry about live TV (stage 2): its channel or the reminders. */
+    val live: (LiveInboxTarget) -> Unit = {},
+)
 
 /** Focus keys of «Benachrichtigungen». */
 object NotificationsKeys {
@@ -153,7 +162,10 @@ fun NotificationsScreen(state: NotificationsUiState, images: ServerImages, links
                         state.isUnread(entry),
                         images,
                         focus,
-                        onOpen = { links.open(vm.onOpen(entry)) },
+                        onOpen = {
+                            val target = vm.onOpen(entry)
+                            entry.liveTarget()?.let(links.live) ?: links.open(target)
+                        },
                         modifier = Modifier.onFocusChanged { if (it.hasFocus && items.value.indexOf(entry) >= items.value.size - NEAR_END) vm.onMore() },
                     )
                 }
@@ -268,9 +280,18 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, fo
     }
 }
 
-/** «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile does not see it. */
+/**
+ * «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile
+ * does not see it; since stage 2 the programme of a reminder as the entry was written; for a kind
+ * this app does not know, «Diese Fassung der App kennt diese Art noch nicht.».
+ */
 @Composable
 private fun entryTitle(entry: Notification): String {
+    when (entry.inboxKind) {
+        InboxKind.LiveReminder, InboxKind.LiveReminderDropped, InboxKind.LiveScheduleMoved -> return liveTitle(entry)
+        InboxKind.Other -> return stringResource(R.string.notifications_otherBody)
+        InboxKind.Episode, InboxKind.Wish -> Unit
+    }
     val item = entry.item ?: return entry.wish?.title.orEmpty()
     val season = item.seasonNumber
     val episode = item.episodeNumber
@@ -281,6 +302,13 @@ private fun entryTitle(entry: Notification): String {
 /** What happened: a new episode of a series, or what became of a wish (web `entryContext`). */
 @Composable
 private fun entryContext(entry: Notification): String {
+    when (entry.inboxKind) {
+        InboxKind.LiveReminder -> return stringResource(R.string.notifications_live_reminder)
+        InboxKind.LiveReminderDropped -> return stringResource(R.string.notifications_live_reminder_dropped)
+        InboxKind.LiveScheduleMoved -> return stringResource(R.string.notifications_live_schedule_moved)
+        InboxKind.Other -> return stringResource(R.string.notifications_other)
+        InboxKind.Episode, InboxKind.Wish -> Unit
+    }
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -300,3 +328,22 @@ private fun entryContext(entry: Notification): String {
 private const val NEAR_END = 4
 private const val BODY_LINES = 3
 private const val POSTER = 2f / 3f
+
+/** «Testsendung um 20:05 auf Testsender 1», «… beginnt neu um …», «… steht nicht mehr im Programm.» (what the entry names). */
+@Composable
+private fun liveTitle(entry: Notification): String {
+    val live = entry.live
+    val title = live?.title ?: stringResource(R.string.notifications_live_programme)
+    val at = live?.at
+    val channel = live?.channelName
+    return when {
+        entry.inboxKind == InboxKind.LiveReminderDropped -> stringResource(R.string.notifications_live_gone, title)
+        at != null && channel != null -> stringResource(
+            if (entry.inboxKind == InboxKind.LiveScheduleMoved) R.string.notifications_live_movedTo else R.string.notifications_live_startsAt,
+            title,
+            com.slouchcat.app.tv.live.clockText(at),
+            channel,
+        )
+        else -> title
+    }
+}
