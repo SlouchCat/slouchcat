@@ -279,11 +279,11 @@ func fromLiveZapList(z *gen.LiveZapList) *model.LiveZapList {
 }
 
 // liveServerTiming renders the partial times of a tune as the header Server-Timing (05 8.5):
-// fixed names and milliseconds only (rule 10); nil without any, and for everybody but an
-// administrator: the times tell whether somebody else receives the channel already (review of
-// stage 3, S2).
+// fixed names and milliseconds only (rule 10); nil without any, and for everybody but the main
+// profile of an administrator, like the operations of the administration (ADR 0005, ADR 0014): the
+// times tell whether somebody else receives the channel already (review of stage 3, S2).
 func liveServerTiming(session model.Session, parts []model.LiveTiming) *string {
-	if len(parts) == 0 || !session.IsAdmin() {
+	if len(parts) == 0 || !session.IsAdmin() || !session.IsPrimary() {
 		return nil
 	}
 	b := make([]byte, 0, 16*len(parts))

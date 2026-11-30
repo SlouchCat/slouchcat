@@ -220,7 +220,7 @@ info:
     viewer («zurückgestellt», `LiveIngest.deferred`), fallback sources (`switchLiveIngestSource`, the
     notice `source_switched`), the monitoring of the streams and the checks of idle channels
     (`LiveConfig.monitoring`). `createLiveSession` and `tuneLiveSession` name their partial times in
-    the header `Server-Timing` (only for an administrator).
+    the header `Server-Timing` (only for the main profile of an administrator).
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -13789,8 +13789,8 @@ paths:
                 the receiver runs), `params` (until the stream parameters are known), `segment` (until
                 the first segment of the session is ready) and `total`; a part that did not happen is
                 absent, for example `receive` of a channel already received. For the measuring hooks of
-                the clients, no target value. Only for an administrator: the times tell whether
-                somebody else receives the channel already.
+                the clients, no target value. Only for the main profile of an administrator: the
+                times tell whether somebody else receives the channel already.
               schema:
                 type: string
           content:
@@ -13857,8 +13857,8 @@ paths:
                 the receiver runs), `params` (until the stream parameters are known), `segment` (until
                 the first segment of the session is ready) and `total`; a part that did not happen is
                 absent, for example `receive` of a channel already received. For the measuring hooks of
-                the clients, no target value. Only for an administrator: the times tell whether
-                somebody else receives the channel already.
+                the clients, no target value. Only for the main profile of an administrator: the
+                times tell whether somebody else receives the channel already.
               schema:
                 type: string
           content:

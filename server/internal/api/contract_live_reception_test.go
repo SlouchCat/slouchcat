@@ -233,7 +233,7 @@ func TestLiveAdminNotPermitted(t *testing.T) {
 // The partial times render as Server-Timing with fixed names and milliseconds only (rule 10).
 func TestLiveServerTiming(t *testing.T) {
 	t.Parallel()
-	admin := model.Session{Account: model.Account{Role: model.RoleAdmin}}
+	admin := model.Session{Account: model.Account{Role: model.RoleAdmin}, Profile: model.Profile{ID: 1, IsPrimary: true}}
 	if got := liveServerTiming(admin, nil); got != nil {
 		t.Errorf("no parts: %q, want no header", *got)
 	}
@@ -243,10 +243,16 @@ func TestLiveServerTiming(t *testing.T) {
 	if got == nil || *got != "admit;dur=1.5, segment;dur=412, total;dur=414" {
 		t.Errorf("Server-Timing %v", got)
 	}
-	// Only for an administrator: the times tell whether somebody else receives the channel
-	// already (review of stage 3, S2).
-	if got := liveServerTiming(model.Session{Account: model.Account{Role: model.RoleUser}}, parts); got != nil {
-		t.Errorf("Server-Timing for a user: %q", *got)
+	// Only for the main profile of an administrator (review of stage 3, S2); both routes with every
+	// kind of profile: TestLiveReceptionServerTiming.
+	for what, s := range map[string]model.Session{
+		"a user":                              {Account: model.Account{Role: model.RoleUser}, Profile: model.Profile{ID: 1, IsPrimary: true}},
+		"another profile of an administrator": {Account: admin.Account, Profile: model.Profile{ID: 2}},
+		"an administrator without a profile":  {Account: admin.Account},
+	} {
+		if got := liveServerTiming(s, parts); got != nil {
+			t.Errorf("Server-Timing for %s: %q", what, *got)
+		}
 	}
 }
 

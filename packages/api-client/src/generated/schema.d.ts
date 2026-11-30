@@ -32091,8 +32091,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value. Only for an administrator: the times tell whether
-                     *     somebody else receives the channel already.
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;
@@ -32155,8 +32155,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value. Only for an administrator: the times tell whether
-                     *     somebody else receives the channel already.
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;
