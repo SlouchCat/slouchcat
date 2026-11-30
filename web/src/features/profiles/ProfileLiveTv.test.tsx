@@ -67,12 +67,16 @@ describe('profile form: live TV', () => {
       [profiles[0]!, { ...profiles[1]!, canLiveTv: true, liveCapped: ['tv'] }],
       { 'PATCH /profiles/2': () => json(profiles[1]!) },
     );
-    expect(within(dialog).getByRole('switch', { name: 'Live-TV' })).toBeDisabled();
-    expect(
-      within(dialog).getByText(
-        'Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.',
-      ),
-    ).toBeVisible();
+    // Locked, but focusable with its reason (LS-21); a press changes nothing.
+    const toggle = within(dialog).getByRole('switch', { name: 'Live-TV' });
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).toHaveAccessibleDescription(
+      'Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.',
+    );
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(calls.find((call) => call.method === 'PATCH')?.body).not.toHaveProperty('canLiveTv');

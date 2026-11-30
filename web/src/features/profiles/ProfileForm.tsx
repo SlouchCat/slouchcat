@@ -156,6 +156,7 @@ export function ProfileForm({
     : liveShown
       ? 'live.profile.timeshiftHelp'
       : 'live.profile.needsLive';
+  const liveHintId = useId();
   const timeshiftHintId = useId();
   const onOff = (on: boolean) => t(on ? 'live.profile.on' : 'live.profile.off');
   // The playback preferences as the profile holds them. A new profile leaves them to the server
@@ -333,15 +334,17 @@ export function ProfileForm({
         ].join(' · ')}
       >
         <div className={styles.liveBlock}>
+          {/* Locked under the cap of the account, but focusable with its reason (LS-21). */}
           <Switch
             name="canLiveTv"
             isSelected={liveShown}
-            isDisabled={liveCapped}
+            isLocked={liveCapped}
+            aria-describedby={liveHintId}
             onChange={switchLive}
           >
             {t('live.profile.liveTv')}
           </Switch>
-          <Text tone="secondary" variant="caption">
+          <Text tone="secondary" variant="caption" id={liveHintId}>
             {t(liveCapped ? 'live.profile.capped' : 'live.profile.liveTvHelp')}
           </Text>
           {hasTimeshift && (
