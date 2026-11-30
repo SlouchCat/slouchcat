@@ -305,6 +305,20 @@ const paths = {
       fill="none"
     />
   ),
+  /** A reminder of a programme (concept 28, 14 section 6.11): an alarm clock, not the bell. */
+  reminder: (
+    <>
+      <circle cx="12" cy="13" r="7" fill="none" />
+      <path d="M12 9.5V13l2.5 1.5M4.5 6.5 7 4M19.5 6.5 17 4" fill="none" />
+    </>
+  ),
+  /** A point in time (concept 28, 14 section 6.11): «Jetzt» of the programme guide. */
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="none" />
+      <path d="M12 7.5V12l3 2" fill="none" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M4 7h9.5M18.5 7H20M4 17h3.5M12.5 17H20" fill="none" />

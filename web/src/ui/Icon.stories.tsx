@@ -59,6 +59,8 @@ const names: IconName[] = [
   'live',
   'book',
   'sliders',
+  'reminder',
+  'clock',
 ];
 
 const meta = {

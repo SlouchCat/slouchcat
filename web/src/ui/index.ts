@@ -33,6 +33,14 @@ export { EpisodeRow } from './EpisodeRow';
 export { FactList } from './FactList';
 export { FilterChips } from './FilterChips';
 export { GenreChip } from './GenreChip';
+export {
+  cellAt,
+  GuideGrid,
+  type GuideCell,
+  type GuideCommand,
+  type GuideFocus,
+  type GuideRow,
+} from './GuideGrid';
 export { dismissHeroPrepaint, HeroCarousel, HERO_PLAY_KEY, type HeroSlide } from './HeroCarousel';
 export { Icon, type IconName } from './Icon';
 export { InboxEntry } from './InboxEntry';
@@ -53,6 +61,8 @@ export { Panel } from './Panel';
 export { dismissPosterPrepaint, PosterCard } from './PosterCard';
 export { PosterFallback } from './PosterFallback';
 export { ProfileAvatar, ProfileTile } from './ProfileTile';
+export { ProgrammeCard } from './ProgrammeCard';
+export { ProgrammeRow } from './ProgrammeRow';
 export { ProgressBar } from './ProgressBar';
 export { RequestMark } from './RequestMark';
 export { RoundAction } from './RoundAction';

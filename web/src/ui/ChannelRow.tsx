@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
 import { Icon } from './Icon';
+import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
 import { StatusDot } from './StatusDot';
@@ -27,6 +28,8 @@ interface ChannelRowProps {
    * «Gestört» with its sign and «Gerade nicht erreichbar» take the place of the caption.
    */
   disturbed?: { label: string; text: string };
+  /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
+  progress?: { value: number; label: string };
   /** The channel plays in the player (the player's channel list). */
   current?: { label: string };
   /** What a press does («Einschalten»), for screen readers only, after the name. */
@@ -110,6 +113,7 @@ export function ChannelRow({
   logoUrl,
   caption,
   disturbed,
+  progress,
   current,
   actionLabel,
   href,
@@ -134,6 +138,7 @@ export function ChannelRow({
         ) : (
           caption && <span className={styles.caption}>{caption}</span>
         )}
+        {progress && !disturbed && <ProgressBar value={progress.value} label={progress.label} />}
       </span>
       {current && (
         <span className={styles.current}>

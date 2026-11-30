@@ -495,3 +495,31 @@ describe('text over artwork (concept 24, Z-6: at least 4.5:1 over a white pictur
     ).toBeDefined();
   });
 });
+
+// The programme guide of live TV (concept 28, 14 section 6.12): the text of a cell keeps 8:1 on a
+// running and on a past programme (no greyed-out text), the line of the current time stands out
+// from the guide's grounds.
+describe('live TV guide (concept 28, 14 section 6.12)', () => {
+  const { live } = tokens.color;
+  it('keeps the text of a programme cell at 8:1 on every cell ground', () => {
+    const rows = Object.entries({ current: live.cell.current, past: live.cell.past }).flatMap(
+      ([name, ground]) => [
+        measure(`text.primary / live.cell.${name}`, text.primary, ground),
+        measure(`text.secondary / live.cell.${name}`, text.secondary, ground),
+      ],
+    );
+    expect(failing(rows, 8)).toEqual([]);
+  });
+
+  it('draws the line of the current time at 3:1 against every cell ground', () => {
+    const grounds = {
+      ...surfaces,
+      'live.cell.current': live.cell.current,
+      'live.cell.past': live.cell.past,
+    };
+    const rows = Object.entries(grounds).map(([name, ground]) =>
+      measure(`live.now-line / ${name}`, live.nowLine, ground),
+    );
+    expect(failing(rows, 3)).toEqual([]);
+  });
+});
