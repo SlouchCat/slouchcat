@@ -129,6 +129,36 @@ class LivePlayerScreenTest {
     }
 
     @Test
+    fun theChannelListOfAGroupNamesTheGroupAndCyclesOn() {
+        val events = Events()
+        // Stage 1b: from a group through the group (`14` 4.8); the choice names it «Liste: Testgruppe Süd».
+        val group = LiveZapList.Group(1, "Testgruppe Süd")
+        val members = channels.filter { it.id % 2 == 0L }
+        var shown by mutableStateOf(ui.copy(list = group, lists = listOf(group, LiveZapList.All, LiveZapList.Favorites), zap = members))
+        remote.show { LivePlayerScreen(playing.copy(list = members), shown, null, events, autoHide = false, now = { clock }) }
+        remote.left()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        remote.assertFocused(s(R.string.live_player_current))
+        // ↓ reaches the last channel of the group and stays in the list (← and → would close it).
+        remote.down(members.size + 1)
+        remote.assertFocused(s(R.string.live_channels_watchNumber, "6", channels[5].name))
+        remote.up(members.size + 1)
+        remote.assertFocused(s(R.string.live_player_listOf, "Testgruppe Süd"))
+        remote.ok()
+        assertEquals("list", events.calls.last())
+        // The next list: every channel; the choice keeps the focus.
+        shown = shown.copy(list = LiveZapList.All, zap = channels)
+        remote.settle()
+        remote.assertFocused(s(R.string.live_player_listOf, s(R.string.live_channels_allChannels)))
+        // ↓ into the new list: the channel that plays, which the list keeps in view.
+        remote.down()
+        remote.assertFocused(s(R.string.live_player_current))
+        remote.back()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
+        assertTrue(backLeaves())
+    }
+
+    @Test
     fun digitsTuneTheChannelWithThatNumber() {
         val events = Events()
         val many = (1L..12L).map { testChannel(it) }

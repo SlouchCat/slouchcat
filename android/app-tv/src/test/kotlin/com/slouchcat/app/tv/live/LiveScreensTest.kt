@@ -19,6 +19,7 @@ import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveFacetCount
+import com.slouchcat.core.api.generated.models.LiveGroupFacet
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.browse.live.LiveArrange
 import com.slouchcat.core.browse.live.LiveChannelsUi
@@ -125,6 +126,7 @@ class LiveScreensTest {
         override fun onCountry(code: String?) { calls += "country:$code" }
         override fun onLanguage(code: String?) { calls += "language:$code" }
         override fun onFavoritesOnly(on: Boolean) { calls += "favorites:$on" }
+        override fun onGroup(group: LiveGroupFacet?) { calls += "group:${group?.id}" }
         override fun onClear() { calls += "clear" }
         override fun onFavorite(channel: LiveChannel) { calls += "heart:${channel.id}" }
         override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
@@ -205,6 +207,87 @@ class LiveScreensTest {
         ui = ui.copy(query = LiveQuery(country = "DE"))
         remote.settle()
         compose.onNodeWithTag(LiveKeys.CLEAR).assertIsDisplayed()
+    }
+
+    private val groups = listOf(LiveGroupFacet(2, "Testgruppe Nord", 3), LiveGroupFacet(1, "Testgruppe Süd", 4))
+
+    /** The filters of LS-02 open from the chip «Filter» (↑ from the first row, maybe → past the search). */
+    private fun openFilters() {
+        remote.up()
+        if (!remote.focusedLabel().contains(s(R.string.live_channels_filters_label))) remote.right()
+        remote.assertFocused(s(R.string.live_channels_filters_label))
+        remote.ok()
+    }
+
+    @Test
+    fun theGroupComesFirstInTheFiltersAndShowsItsHead() {
+        val events = ChannelEvents()
+        var ui by mutableStateOf(LiveChannelsUi(countries = facets, groups = groups, all = 8))
+        var shown by mutableStateOf(Paged(Loadable.Ready(channels), total = 8))
+        remote.show { LiveChannelsScreen(ui, shown, null, events) }
+        openFilters()
+        // Stage 1b: «Gruppe» first (mockup `ltv02FilterHtml`), then Land, Sprache, Meine Sender.
+        remote.assertFocused(s(R.string.live_channels_group))
+        remote.assertEveryControlReachable(hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)))
+        remote.ok()
+        // The groups in the order of the administration with their counts; the first entry takes the filter away.
+        remote.assertFocused(s(R.string.live_channels_filters_clear))
+        remote.assertEveryControlReachable(hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)))
+        remote.down(2)
+        remote.assertFocused("Testgruppe Süd")
+        remote.assertFocused(context.resources.getQuantityString(R.plurals.live_channels_count, 4, "4"))
+        remote.ok()
+        assertEquals("group:1", events.calls.last())
+        // Back in the filters on «Gruppe»; Back closes them, the list keeps the focus it had.
+        remote.assertFocused(s(R.string.live_channels_group))
+        remote.back()
+        assertTrue(backLeaves())
+        // The group chosen: its head «Testgruppe Süd · 4 Sender», «Filter (1)» and «Filter entfernen».
+        ui = ui.copy(query = LiveQuery(group = 1), groupName = "Testgruppe Süd")
+        shown = Paged(Loadable.Ready(channels.filter { it.id % 2 == 1L }), total = 4)
+        remote.settle()
+        compose.onNodeWithTag(LiveKeys.GROUP_HEAD).assertIsDisplayed()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.live_channels_groupHead, 4, "4", "Testgruppe Süd")).assertIsDisplayed()
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.live_channels_filters_open, 1, 1)).assertIsDisplayed()
+        compose.onNodeWithTag(LiveKeys.CLEAR).assertIsDisplayed()
+        remote.assertEveryControlReachable()
+        // The chosen group has the focus in its choice, and «Gruppe» names it.
+        openFilters()
+        compose.onNodeWithText("Testgruppe Süd").assertIsDisplayed()
+        remote.ok()
+        remote.assertFocused("Testgruppe Süd")
+        remote.up(2)
+        remote.assertFocused(s(R.string.live_channels_filters_clear))
+        remote.ok()
+        assertEquals("group:null", events.calls.last())
+        remote.back()
+        assertTrue(backLeaves())
+    }
+
+    @Test
+    fun aCountryChosenBringsTheFocusBackToLand() {
+        val events = ChannelEvents()
+        remote.show { LiveChannelsScreen(LiveChannelsUi(countries = facets, groups = groups, all = 8), Paged(Loadable.Ready(channels), total = 8), null, events) }
+        openFilters()
+        remote.down()
+        remote.assertFocused(s(R.string.live_channels_country))
+        remote.ok()
+        remote.down()
+        remote.ok()
+        assertEquals("country:CH", events.calls.last())
+        remote.assertFocused(s(R.string.live_channels_country))
+    }
+
+    @Test
+    fun aServerWithoutGroupsHasNoGroupFilter() {
+        // Before contract 1.48.0 the facets carry no `group` (`docs/dev/VERTRAEGLICHKEIT.md`): the filters of stage 1a.
+        remote.show { LiveChannelsScreen(LiveChannelsUi(countries = facets, all = 8), Paged(Loadable.Ready(channels), total = 8), null, ChannelEvents()) }
+        openFilters()
+        remote.assertFocused(s(R.string.live_channels_country))
+        compose.onNodeWithTag(LiveKeys.filter("group")).assertDoesNotExist()
+        compose.onNodeWithTag(LiveKeys.GROUP_HEAD).assertDoesNotExist()
+        remote.back()
+        assertTrue(backLeaves())
     }
 
     @Test

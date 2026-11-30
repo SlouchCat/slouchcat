@@ -11,6 +11,8 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveRights
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeLive
+import com.slouchcat.core.browse.testing.TestGroup
+import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.testing.FakeEngine
 import com.slouchcat.core.player.testing.FakeLiveServer
@@ -82,6 +84,40 @@ class LiveTvFlowTest {
     @Test
     @Config(qualifiers = "w1280dp-h720dp-land-television-mdpi")
     fun theSameWayOnALargerTv() = walk()
+
+    @Test
+    fun aGroupOfTheFiltersIsTheListThePlayerZapsThrough() {
+        // Stage 1b (`14` 3.2, 4.8): the even channels in «Testgruppe Süd».
+        live.channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 0L })) }
+        live.groups = listOf(TestGroup(1, "Testgruppe Süd"))
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_allChannels))
+        remote.ok()
+        pages.waitFor("Testsender 1")
+        remote.up()
+        if (!remote.focusedLabel().contains(s(R.string.live_channels_filters_label))) remote.right()
+        remote.ok()
+        remote.assertFocused(s(R.string.live_channels_group))
+        remote.ok()
+        remote.down()
+        remote.assertFocused("Testgruppe Süd")
+        remote.ok()
+        until { "channels::null:null:false:0:group=1" in live.calls }
+        remote.back()
+        pages.waitFor(compose.activity.resources.getQuantityString(R.plurals.live_channels_groupHead, 4, "4", "Testgruppe Süd"))
+        remote.down()
+        remote.assertFocused("Testsender 2")
+        remote.ok()
+        until { server.calls.isNotEmpty() && engine.loads.isNotEmpty() }
+        assertEquals("create:2", server.calls.first())
+        // Through the group: after 2 comes 4, not 3.
+        remote.up()
+        until { "tune:4" in server.calls }
+        remote.back()
+        until { engine.released }
+    }
 
     private fun walk() {
         pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))

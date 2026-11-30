@@ -454,16 +454,15 @@ private fun LivePill(modifier: Modifier = Modifier) {
     }
 }
 
-/** The name of a zap list («Liste: Meine Sender»). */
+/** The name of a zap list («Liste: Meine Sender», a group by its name «Liste: Schweiz»). */
 @Composable
-private fun listName(list: LiveZapList): String = stringResource(
-    when (list) {
-        LiveZapList.All -> R.string.live_channels_allChannels
-        LiveZapList.Favorites -> R.string.live_channels_myChannels
-        LiveZapList.Recent -> R.string.live_home_recent
-        is LiveZapList.Filtered -> R.string.live_channels_filters_active
-    },
-)
+private fun listName(list: LiveZapList): String = when (list) {
+    LiveZapList.All -> stringResource(R.string.live_channels_allChannels)
+    LiveZapList.Favorites -> stringResource(R.string.live_channels_myChannels)
+    LiveZapList.Recent -> stringResource(R.string.live_home_recent)
+    is LiveZapList.Group -> list.name
+    is LiveZapList.Filtered -> stringResource(R.string.live_channels_filters_active)
+}
 
 /**
  * The channel list over the picture (`ChannelZapList`, `14` 6.4 TV: a column on the left): the list

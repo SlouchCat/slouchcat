@@ -374,6 +374,7 @@ object LiveKeys {
     const val CLEAR = "live-clear"
     const val ARRANGE = "live-arrange"
     const val NUMBER = "live-number"
+    const val GROUP_HEAD = "live-group-head"
     const val RECENT_ROW = "recent"
     const val FAVORITES_ROW = "fav"
     fun row(id: Long) = "live-row-$id"
