@@ -288,9 +288,6 @@ func (ts *tsSession) current() (*timeshift.Buffer, int) {
 	return ts.buf, ts.buffers
 }
 
-// The accessor of P6 is referenced here until P6 calls it.
-var _ = (*tsSession).current
-
 // usable reports whether the tune has a buffer or opens one (the decision of a channel with long
 // segments, decide.go).
 func (ts *tsSession) usable() bool {
@@ -355,17 +352,6 @@ func (t *tune) timeshiftState(now time.Time, playing bool) string {
 	}
 	return t.shiftState(now)
 }
-
-// shiftState is model.LiveStateShifted when the last request of the tune lay behind the live edge
-// of its buffer, "" for live (P6 builds it with the playlist from the buffer). The paused state
-// comes from the heartbeat (timeshiftState).
-func (t *tune) shiftState(now time.Time) string {
-	_ = now
-	return ""
-}
-
-// The seam of P6 is referenced here until P6 calls it.
-var _ = (*tune).shiftState
 
 // restartOutputAt starts the transcode of the tune again with the session buffer from entry e as
 // its input: a new output generation with a discontinuity (fallback 05 4.5, W-1), at most

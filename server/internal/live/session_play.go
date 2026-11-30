@@ -680,3 +680,37 @@ func startOffset(segs []spool.Segment, at time.Time) float64 {
 	}
 	return off.Seconds()
 }
+
+// shiftState is model.LiveStateShifted when the viewer is behind the live edge of the buffer (10
+// 13 «Anfrage hinter der Live-Kante»), "" for live: on the direct path the segment it fetched last
+// is not among the newest Window of the buffer; with a transcode its output reads the buffer since
+// a seek behind them. The paused state comes from the heartbeat (timeshiftState).
+func (t *tune) shiftState(time.Time) string {
+	if t.buf == nil {
+		return ""
+	}
+	b := t.buf.buffer()
+	if b == nil {
+		return ""
+	}
+	t.mu.Lock()
+	out := t.out
+	t.mu.Unlock()
+	src := &t.src
+	src.mu.Lock()
+	seq, behind, listed := src.fetchedSeq, src.seekBehind, src.buf == b
+	src.mu.Unlock()
+	if out != nil && out.src != nil {
+		if behind {
+			return model.LiveStateShifted
+		}
+		return ""
+	}
+	if !listed || seq < 0 {
+		return ""
+	}
+	if segs := b.Segments(); len(segs) >= Window && seq < segs[len(segs)-Window].Seq {
+		return model.LiveStateShifted
+	}
+	return ""
+}

@@ -192,3 +192,39 @@ func TestTimeshiftPlayDeltaUpdate(t *testing.T) {
 		break
 	}
 }
+
+// 10 13 «Live → Zeitversetzt: Anfrage hinter der Live-Kante» (Z-6): a request behind the newest
+// three segments of the buffer makes the tune shifted, in the heartbeat and at the receiver; a
+// request at the live edge makes it live again.
+func TestTimeshiftPlayShiftedState(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	te.waitBuffer(v, 10*time.Second)
+	l := v.waitList(8, 10*time.Second)
+	if _, err := v.fetch(l.segs[0]); err != nil {
+		t.Fatal(err)
+	}
+	te.beatUntil(v, true, 5*time.Second, func(hb model.LiveHeartbeat) bool { return hb.State == model.LiveStateShifted })
+	if vw, ok := te.sess.Viewer(v.ls.ID); !ok || !vw.Shifted {
+		t.Errorf("receiver view of a shifted viewer: %+v", vw)
+	}
+	// Back at the live edge: the newest segment of a fresh list.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		l, err := v.list(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := v.fetch(l.segs[len(l.segs)-1]); err != nil {
+			t.Fatal(err)
+		}
+		te.clock.advance(2 * time.Second)
+		if hb, err := v.beat(true); err == nil && hb.State == stateLive {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("not live again after a request at the live edge")
+		}
+	}
+}
