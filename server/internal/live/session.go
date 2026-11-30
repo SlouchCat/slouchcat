@@ -214,6 +214,7 @@ type Sessions struct {
 	streams Streams
 
 	mu       sync.Mutex
+	pool     TimeshiftPool // the session buffers (stage 4); nil: none
 	sessions map[string]*liveSession
 	gone     map[string]goneSession
 	profiles map[int64]*ratelimit.Limiter // tune throttle per profile
@@ -306,6 +307,9 @@ type liveSession struct {
 	// zapList is the list the client switches through, as it named it last (stage 3: the
 	// preloading of the neighbours); nil = all channels by number.
 	zapList *model.LiveZapList
+	// tsRight is the effective right «Timeshift» as the last tune or check saw it (stage 4): a
+	// buffer after a failed location comes back only with it.
+	tsRight bool
 }
 
 // endState reports whether the session ended and why.
@@ -416,7 +420,7 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 			return model.LiveSession{}, fmt.Errorf("insert live session: %w", err)
 		}
 	}
-	out, err := s.tune(ctx, ss, ch, model.LiveTuneDirect, start)
+	out, err := s.tune(ctx, ss, ch, model.LiveTuneDirect, start, session.LiveRights().Timeshift)
 	if err != nil && !errors.Is(err, model.ErrLiveSuperseded) {
 		s.finish(ss, endedByClient, EndOther)
 	}
@@ -526,7 +530,7 @@ func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionI
 	if dir == "" {
 		dir = model.LiveTuneDirect
 	}
-	return s.tune(ctx, ss, ch, dir, start)
+	return s.tune(ctx, ss, ch, dir, start, session.LiveRights().Timeshift)
 }
 
 // SetOutput implements api.LiveService: a new output generation of the current tune with the
@@ -666,11 +670,17 @@ func (s *Sessions) endWhere(match func(*liveSession) bool, by string, e End) int
 }
 
 // revoked is the subscriber of the event «Recht entzogen» (Rights.OnRevoked): the live sessions of
-// the profile, or of every profile of the account, end at once (T-29: within 10 s).
+// the profile, or of every profile of the account, end at once (T-29: within 10 s). When only
+// «Timeshift» went off, their session buffers go and the playback stays (04 9, AK-L-029).
 func (s *Sessions) revoked(_ context.Context, rv Revocation) error {
-	s.endWhere(func(ss *liveSession) bool {
+	match := func(ss *liveSession) bool {
 		return ss.accountID == rv.AccountID && (rv.ProfileID == 0 || ss.profileID == rv.ProfileID)
-	}, endedByRevoked, EndOther)
+	}
+	if rv.Reason == RevokedTimeshift {
+		s.dropTimeshift(match)
+		return nil
+	}
+	s.endWhere(match, endedByRevoked, EndOther)
 	return nil
 }
 
@@ -785,9 +795,14 @@ func (s *Sessions) Viewer(owner string) (model.LiveIngestViewer, bool) {
 	if ss == nil {
 		return model.LiveIngestViewer{}, false
 	}
+	// Paused or behind the live edge (Z-6), outside the lock of the session: the buffer has its own.
+	ss.mu.Lock()
+	cur, playing := ss.cur, ss.playing
+	ss.mu.Unlock()
+	shifted := cur != nil && cur.timeshiftState(s.now(), playing) != ""
 	ss.mu.Lock()
 	defer ss.mu.Unlock()
-	v := model.LiveIngestViewer{AccountEmail: ss.email, ProfileName: ss.profile, DeviceName: ss.deviceName}
+	v := model.LiveIngestViewer{AccountEmail: ss.email, ProfileName: ss.profile, DeviceName: ss.deviceName, Shifted: shifted}
 	if ss.cur != nil {
 		v.Mode = ss.cur.path()
 		ss.cur.mu.Lock()

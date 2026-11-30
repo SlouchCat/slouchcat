@@ -22,6 +22,9 @@ import (
 const (
 	RevokedRight  = "right"  // a switch «Live-TV» went off
 	RevokedDelete = "delete" // the profile or account is about to be deleted
+	// RevokedTimeshift: only a switch «Timeshift» went off (stage 4): the session buffers go, the
+	// playback stays (04 9, AK-L-029).
+	RevokedTimeshift = "timeshift"
 )
 
 // prepareTimeout bounds how long a deletion waits for the live subscribers (07 10.1: 10 s).
@@ -88,6 +91,19 @@ func (r *Rights) Revoked(ctx context.Context, accountID, profileID int64) {
 	defer cancel()
 	if err := r.notify(nctx, rv); err != nil {
 		r.log.WarnContext(ctx, "live right revoked: ending live playback failed", "account_id", accountID,
+			"profile_id", profileID, "err", err)
+	}
+}
+
+// TimeshiftRevoked is the hook of auth.Service.WithLiveTimeshiftRevoked: only the switch
+// «Timeshift» of an account (profileID 0) or of a profile went off. Every subscriber runs with
+// RevokedTimeshift, together at most 10 seconds; their errors are logged.
+func (r *Rights) TimeshiftRevoked(ctx context.Context, accountID, profileID int64) {
+	rv := Revocation{AccountID: accountID, ProfileID: profileID, Reason: RevokedTimeshift}
+	nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prepareTimeout)
+	defer cancel()
+	if err := r.notify(nctx, rv); err != nil {
+		r.log.WarnContext(ctx, "live timeshift revoked: ending session buffers failed", "account_id", accountID,
 			"profile_id", profileID, "err", err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/live/spool"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -64,6 +65,9 @@ type tune struct {
 	poke    chan bool // a new section (false) or a changed output (true)
 	done    chan struct{}
 	settled chan struct{} // closed with the first segment or the failure of the start
+	// buf is the session buffer of the tune (stage 4); nil without a pool of buffers.
+	buf *tsSession
+	ctl chan struct{} // wakes the run loop for a restart at a buffer entry or a park
 
 	mu         sync.Mutex
 	token      string
@@ -81,6 +85,16 @@ type tune struct {
 	delivered  map[segKey]struct{}
 	restarts   []time.Time
 	beatGaps   int64 // Gaps of the ffmpeg input at the last heartbeat (notice transcode_too_slow)
+	// The transcode with a session buffer (session_timeshift.go): from is the entry the next output
+	// reads the buffer from (nil: the ring), restart asks for that output, parked stops the
+	// transcode until a seek or playing again, seeks are the restarts of the last RestartWindow,
+	// installed is closed when the next output runs.
+	from      *timeshift.Entry
+	outSince  time.Time // when the output in use started (sessions clock): parking counts from it
+	restart   bool
+	parked    bool
+	seeks     []time.Time
+	installed chan struct{}
 	// The marks of the partial times of the answer (Server-Timing, streaming 8.5), monotonic: the
 	// request came, the hold was admitted, the stream ran, the path was decided, the first
 	// segment was cut. Zero: not yet.
@@ -89,8 +103,9 @@ type tune struct {
 
 type output struct {
 	seg    *spool.Segmenter
-	in     *hub.Reader // the reader that feeds ffmpeg; nil on the direct path
-	drop   []uint16    // dropped on reading a segment (direct path)
+	in     *hub.Reader  // the reader that feeds ffmpeg from the ring; nil on the direct path
+	src    *bufferInput // the input of ffmpeg from the session buffer; nil else
+	drop   []uint16     // dropped on reading a segment (direct path)
 	dec    Decision
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -121,8 +136,9 @@ func (o *output) stop() {
 // tune switches the session to channel ch: the old tune ends (no grace: switching is no leaving,
 // T-17), the new one takes a hold and starts; the answer waits up to 3 s for the first segment.
 // dir is the direction of the switch for the preloading; start is when the request came (the
-// partial times of the answer).
-func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChannel, dir string, start time.Time) (model.LiveSession, error) {
+// partial times of the answer); right is the effective right «Timeshift» of the request (stage 4:
+// a right that comes during the session holds from the next tune, 10 5).
+func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChannel, dir string, start time.Time, right bool) (model.LiveSession, error) {
 	ss.mu.Lock()
 	if ss.ended {
 		ss.mu.Unlock()
@@ -164,7 +180,10 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	t := &tune{s: s, ss: ss, seq: seq, channel: ch, at: time.Now(), hold: hold, ctx: tctx, cancel: cancel,
 		poke: make(chan bool, 1), done: make(chan struct{}), settled: make(chan struct{}), token: tok,
 		issued: time.Unix(now.Unix(), 0), state: stateStarting, reason: reasonConnecting, delivered: map[segKey]struct{}{},
-		tStart: start, tAdmit: admitted}
+		tStart: start, tAdmit: admitted, ctl: make(chan struct{}, 1), installed: make(chan struct{})}
+	if pool := s.timeshiftPool(); pool != nil {
+		t.buf = newTsSession(t, pool, right)
+	}
 	ss.mu.Lock()
 	if ss.closed || ss.seq != seq {
 		closed := ss.closed
@@ -179,6 +198,7 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	prev := ss.cur
 	ss.cur = t
 	ss.lastSegment = now // the idle time counts from the tune
+	ss.tsRight = right
 	ss.mu.Unlock()
 	if prev != nil { // the same channel again: the new hold joined the stream before the old one went
 		prev.halt(EndOther)
@@ -195,6 +215,9 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	defer wait.Stop()
 	select {
 	case <-t.settled:
+		if t.buf != nil && t.status().state != stateFailed {
+			t.buf.waitDecided(min(bufferWait, time.Until(start.Add(s.tm.tuneWait))))
+		}
 	case <-wait.C:
 	case <-sup:
 		return model.LiveSession{}, model.ErrLiveSuperseded
@@ -257,9 +280,13 @@ func (t *tune) mark(at *time.Time) {
 	t.mu.Unlock()
 }
 
-// halt cancels the tune and lets go of its hold; its goroutine ends on its own.
+// halt cancels the tune and lets go of its hold; its goroutine ends on its own. Its session buffer
+// goes at once (10 2: switching, the end of the session).
 func (t *tune) halt(e End) {
 	t.cancel()
+	if t.buf != nil {
+		t.buf.stop()
+	}
 	t.hold.Release(e)
 }
 
@@ -304,6 +331,9 @@ func (t *tune) run() {
 	}
 	t.mark(&t.tReady)
 	t.setReason(reasonFirstSegment)
+	if t.buf != nil {
+		t.buf.open(t.at) // beside the tune: live does not wait for the disk
+	}
 	first := true
 	for t.ctx.Err() == nil {
 		dec := t.decide()
@@ -320,7 +350,9 @@ func (t *tune) run() {
 			return
 		}
 		t.mu.Lock()
-		t.out = out
+		t.out, t.outSince = out, t.s.now()
+		close(t.installed)
+		t.installed = make(chan struct{})
 		t.mu.Unlock()
 		if first {
 			first = false
@@ -375,11 +407,23 @@ func (t *tune) run() {
 					return
 				default:
 				}
-				if err := out.failure(); !errors.Is(err, errRedecide) {
+				if err := out.failure(); !errors.Is(err, errRedecide) && !errors.Is(err, errBufferLeft) {
 					t.fail(outputCode(err))
 					return
 				}
 				next = true
+			case <-t.ctl:
+				switch restart, parked := t.control(); {
+				case restart:
+					out.stop()
+					next = true
+				case parked:
+					out.stop()
+					if !t.waitParked() {
+						return
+					}
+					next = true
+				}
 			case force := <-t.poke:
 				if !force && sameDecision(t.decide(), out.dec) {
 					continue
@@ -479,6 +523,9 @@ func (t *tune) fail(code string) {
 		close(t.settled)
 	}
 	t.mu.Unlock()
+	if t.buf != nil {
+		t.buf.stop()
+	}
 	t.hold.Release(EndOther)
 	t.s.releaseTranscode(t)
 	t.s.log.Info("live tune failed", "session", t.ss.id, "tune", t.seq, "channel_id", t.channel.ID, "code", code)
@@ -587,7 +634,7 @@ func (t *tune) decide() Decision {
 	ss.mu.Unlock()
 	req := DecideRequest{Channel: p, Caps: ss.caps, InterlacedOK: ss.interlaced, Player: ss.player,
 		Limits: ss.login.Profile.Effective, Quality: out.Quality, AudioTrack: out.AudioTrack, SubtitleTrack: out.SubtitleTrack,
-		Transcode: Host{Available: t.s.tc != nil && t.s.budget != nil && t.s.tc.Available(), Caps: t.s.host}}
+		SessionBuffer: t.buf != nil && t.buf.usable(), Transcode: Host{Available: t.s.tc != nil && t.s.budget != nil && t.s.tc.Available(), Caps: t.s.host}}
 	var d Decision
 	if p.VideoPID == 0 {
 		// A channel without picture plays its sound as it comes (no video to decide on).
@@ -641,6 +688,8 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		disc = true
 	}
 	target := t.params.Segment
+	from := t.from // a transcode reads the session buffer from here (restartOutputAt)
+	t.from = nil
 	t.mu.Unlock()
 	if !d.Playable {
 		return nil, transcodeBusy
@@ -673,20 +722,37 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		cancel()
 		return nil, CodeCapacity
 	}
-	in, err := t.hold.Hub().NewReader(hub.ReaderOptions{MaxGaps: 3})
-	if err != nil {
-		cancel()
-		outHub.Close(nil)
-		return nil, CodeUnreachable
+	var input pumpInput
+	if b := t.bufferAt(from); b != nil {
+		if c, err := b.Open(*from); err == nil {
+			out.src = newBufferInput(t, out, b, c, d.Drop)
+			input = out.src
+		}
+	}
+	if input == nil {
+		in, err := t.hold.Hub().NewReader(hub.ReaderOptions{MaxGaps: 3})
+		if err != nil {
+			cancel()
+			outHub.Close(nil)
+			return nil, CodeUnreachable
+		}
+		out.in, input = in, transcode.NewHubInput(in, d.Drop...)
+	}
+	closeInput := func() {
+		if out.in != nil {
+			out.in.Close()
+		}
+		if out.src != nil {
+			out.src.close()
+		}
 	}
 	or, err := outHub.NewReader(hub.ReaderOptions{})
 	if err != nil {
 		cancel()
-		in.Close()
+		closeInput()
 		outHub.Close(nil)
 		return nil, CodeCapacity
 	}
-	out.in = in
 	opts.Target = spool.MinDuration // the 2-second grid of the encode
 	opts.OnSection = nil            // the input hands a new section over itself
 	out.seg = spool.New(outHub, opts)
@@ -697,13 +763,13 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 		t.guard(out, func() error { _ = out.seg.Run(octx, or); return nil })
 	})
 	wg.Go(func() {
-		t.guard(out, func() error { return t.pump(octx, transcode.NewHubInput(in, d.Drop...), *d.Target, outHub) })
+		t.guard(out, func() error { return t.pump(octx, input, *d.Target, outHub) })
 		outHub.Close(nil) // the segmenter ends with the output ring
 	})
 	go func() {
 		wg.Wait()
 		or.Close()
-		in.Close()
+		closeInput()
 		close(out.done)
 	}()
 	return out, ""
@@ -728,7 +794,7 @@ func (t *tune) guard(out *output, fn func() error) {
 // at a source keyframe (clock wrap, renewal before 24 hours) starts the next run with the same
 // input and a discontinuity in the output; a new section decides again and runs on when the path
 // stays a transcode. At most RestartsPer restarts in RestartWindow (04 8.5).
-func (t *tune) pump(ctx context.Context, in *transcode.HubInput, target transcode.LiveTarget, out *hub.Hub) error {
+func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarget, out *hub.Hub) error {
 	var al mpegts.Aligner
 	buf := make([]byte, 64<<10)
 	var pkts []byte
@@ -768,6 +834,11 @@ func (t *tune) pump(ctx context.Context, in *transcode.HubInput, target transcod
 		}
 		if werr != nil {
 			return werr
+		}
+		if bi, ok := in.(*bufferInput); ok {
+			if err := bi.left(); err != nil {
+				return err // the next output reads the ring or the start of the window
+			}
 		}
 		reason := p.Reason()
 		switch {
@@ -908,6 +979,9 @@ func (s *Sessions) view(ss *liveSession, t *tune) model.LiveSession {
 	ch := t.channel
 	ls.Channel = &ch
 	ls.Tune = t.seq
+	if t.buf != nil {
+		ls.Timeshift, ls.Actions = t.buf.view(int(s.maxShift() / time.Minute))
+	}
 	st := t.status()
 	ls.State, ls.StartingReason, ls.StartError = st.state, st.reason, st.startErr
 	t.mu.Lock()
