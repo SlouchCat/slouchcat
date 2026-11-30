@@ -122,6 +122,10 @@ test('LA-15: the longest time shift and the cap in one form @keyboard', async ({
   const strip = page.getByRole('group', { name: 'Timeshift in Zahlen' });
   await expect(strip).toContainText(/etwa 3[.,]6\sGB/);
   await expect(strip).toContainText('13 volle Puffer');
+  // How many fit in total, the running ones included: no free space (review N3).
+  await expect(strip).toContainText('Fasst insgesamt');
+  await expect(strip).toContainText('laufende Puffer mitgezählt');
+  await expect(strip).not.toContainText('Platz für');
   await expect(strip).toContainText(/18[.,]4\sGB/);
 
   // Keyboard: the tabs with →/←, then the form in its order.
@@ -243,9 +247,9 @@ test('LA-15: without a readable location no number of full buffers', async ({ pa
   await storageStubs(page, { health: 'missing', freeBytes: 0 });
   await page.goto('/admin/live/storage');
   const strip = page.getByRole('group', { name: 'Timeshift in Zahlen' });
-  await expect(strip).toContainText('Platz für');
+  await expect(strip).toContainText('Fasst insgesamt');
   await expect(strip).not.toContainText('volle Puffer');
-  await expect(strip).toContainText('innerhalb von Deckel und freiem Platz');
+  await expect(strip).toContainText('begrenzt durch Deckel und Platz');
 });
 
 test('LA-15: leaving with a changed setting asks first, browser back too @keyboard', async ({
@@ -575,10 +579,21 @@ test('LA-16: a missing location is set up again only with a confirmation @keyboa
   const dialog = page.getByRole('dialog', { name: 'Speicherort «Timeshift» neu einrichten' });
   await expectFocusOn(page, dialog.getByRole('heading', { name: 'Schritt 2 von 4 · Prüfungen' }));
   await expect(dialog.getByRole('status')).toHaveText(
-    'Alle Prüfungen bestanden. Der Ordner braucht deine Bestätigung.',
+    'Nicht alles lässt sich beweisen. Der Ordner braucht deine Bestätigung.',
   );
   await expect(dialog).toContainText('Der Ort fehlt und lässt sich neu einrichten');
   await expect(dialog).not.toContainText('Nicht der jetzige Ort');
+  // The drive is what the checks cannot prove: no plain ✓ beside the warning (review M2).
+  const mounted = dialog
+    .getByRole('list', { name: 'Prüfungen' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Datenträger eingehängt' });
+  await expect(mounted).toHaveAttribute('data-result', 'warning');
+  await expect(mounted).toContainText('Nicht beweisbar: Datenträger eingehängt');
+  await expect(mounted).toContainText(
+    'Ob es das richtige Laufwerk ist, lässt sich nicht beweisen.',
+  );
+  await expect(dialog).not.toContainText('Alle Prüfungen bestanden');
   // Why it is not proven, the file systems, and the way that is right for a missing drive.
   await expect(dialog).toContainText('Ist das richtige Laufwerk eingehängt?');
   await expect(dialog).toContainText(
@@ -715,6 +730,12 @@ test('LA-16: a changed folder is checked again, a foreign one refused, another m
   // The marker of another location: a move like any other, but only with a confirmation.
   await dialog.getByRole('option', { name: '/mnt/ssd-beispiel' }).click();
   await expect(dialog).toContainText('Der Ordner gehört zu einem anderen Speicherort');
+  await expect(
+    dialog
+      .getByRole('list', { name: 'Prüfungen' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Nicht der jetzige Ort' }),
+  ).toContainText('Nicht beweisbar: Nicht der jetzige OrtDer Ordner trägt die Markerdatei');
   await expect(dialog).not.toContainText('Dateisystem beim Einrichten');
   const next = dialog.getByRole('button', { name: 'Weiter' });
   await next.click();
@@ -734,7 +755,7 @@ test('LA-16: a changed folder is checked again, a foreign one refused, another m
   await alert.getByRole('button', { name: 'Noch einmal prüfen' }).click();
   await expect(dialog.getByRole('heading', { name: 'Schritt 2 von 4 · Prüfungen' })).toBeFocused();
   await expect(dialog.getByRole('status')).toHaveText(
-    'Alle Prüfungen bestanden. Der Ordner braucht deine Bestätigung.',
+    'Nicht alles lässt sich beweisen. Der Ordner braucht deine Bestätigung.',
   );
   await next.click();
   await next.click();

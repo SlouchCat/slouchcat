@@ -265,6 +265,7 @@ export function MoveStorageDialog({
                 checks={validate.data.checks}
                 folder={folder}
                 renew={renew}
+                renewal={renewal}
                 ownCapBytes={ownCapBytes}
                 locale={locale}
               />
@@ -498,9 +499,17 @@ function RenewalNotice({ renewal }: { renewal: LiveStorageRenewal }) {
   );
 }
 
+/** The result of the row a renewal puts in doubt: passed, but not proven («Nicht beweisbar»). */
+const DOUBT = 'doubt' as const;
+
+/** The check a renewal puts in doubt: the marker of another location, else the mounted drive. */
+const doubtful = (renewal: LiveStorageRenewal) =>
+  renewal.reason === 'other_marker' ? 'not_same' : 'mounted';
+
 const RESULT_ICON = {
   ok: 'check',
   warning: 'warning',
+  doubt: 'warning',
   failed: 'close',
   skipped: 'info',
 } as const;
@@ -513,12 +522,14 @@ function CheckResults({
   checks,
   folder,
   renew,
+  renewal,
   ownCapBytes,
   locale,
 }: {
   checks: readonly LiveStorageCheck[];
   folder: LiveStorageCandidate | null;
   renew: boolean;
+  renewal: LiveStorageRenewal | undefined;
   ownCapBytes: number;
   locale: string;
 }) {
@@ -537,10 +548,23 @@ function CheckResults({
     <>
       <ul className={styles.checks} aria-label={t('admin.live.storage.move.steps.checks')}>
         {checks.map((check) => {
-          const result = checkResult(check);
-          const detail = checkDetail(t, check, locale);
+          // A renewal is what the checks cannot prove (review M2): the drive, or whose the marker
+          // is; that row says so instead of a plain ✓.
+          const doubt = renewal && check.ok && check.name === doubtful(renewal);
+          const result: keyof typeof RESULT_ICON = doubt ? DOUBT : checkResult(check);
+          const detail = doubt
+            ? t(
+                renewal.reason === 'other_marker'
+                  ? 'admin.live.storage.move.renewal.rowMarker'
+                  : 'admin.live.storage.move.renewal.rowDrive',
+              )
+            : checkDetail(t, check, locale);
           return (
-            <li key={check.name} className={styles.check} data-result={result}>
+            <li
+              key={check.name}
+              className={styles.check}
+              data-result={result === 'doubt' ? 'warning' : result}
+            >
               <Icon name={RESULT_ICON[result]} size="sm" />
               <span className={styles.checkText}>
                 <span>

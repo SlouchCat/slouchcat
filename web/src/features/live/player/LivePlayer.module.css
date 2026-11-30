@@ -1,6 +1,9 @@
 /* The live player (concept 28, 14 section 4.5): the picture over the whole window, the bar at
    the bottom and the back button at the top, as in the video player; the channel list on the left. */
 .player {
+  /* Where the content of the head ends: nothing of the bottom may lie over it (review M1). */
+  --live-head: calc(var(--sc-space-4) + var(--sc-control-height));
+
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -39,8 +42,17 @@
   display: flex;
   align-items: center;
   gap: var(--sc-space-4);
-  padding: var(--sc-space-4) var(--sc-space-6);
-  background: linear-gradient(var(--sc-color-scrim-strong), var(--sc-color-scrim-clear));
+
+  /* As in the video player (PlayerChrome, concept 24 Z-6): the content lies on scrim.strong and
+     the scrim fades out only in the padding below it, so «Zurück» and the title stay readable on
+     a bright picture (review H1). */
+  padding: var(--sc-space-4) var(--sc-space-6) var(--sc-space-16);
+  background-image: linear-gradient(
+    to bottom,
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
+  );
 }
 
 .heading {
@@ -67,7 +79,9 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--sc-space-3);
-  max-height: 100%;
+
+  /* Never over «Zurück» and the title (review M1, 14 4.5): the question gives way. */
+  max-height: calc(100% - var(--live-head) - var(--sc-space-2));
   pointer-events: none;
 }
 
@@ -430,6 +444,46 @@
 
   .question ~ .banner {
     display: none;
+  }
+
+  /* The words around the track give way to the question, so its answers stay on the screen
+     between the head and the bar (review M1). */
+  .question ~ .bar [data-live-seek-words],
+  .question ~ .bar [data-live-seek-limits] {
+    display: none;
+  }
+
+  /* With the bar there is no room for the banner as well: the bar names the programme. Without
+     it the bar leaves the column, so the banner lies at the bottom instead of over the head. */
+  .player[data-controls='shown'] .banner {
+    display: none;
+  }
+
+  /* The message of loading right under the head, clear of the bar. */
+  .center {
+    top: calc(var(--live-head) + var(--sc-space-2));
+    transform: translateX(-50%);
+  }
+
+  .bar:not([data-shown], :focus-within) {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+  }
+}
+
+/* The field of the time shift bar tells the time and the programme at the thumb: the banner
+   steps back while it shows, instead of lying under it (review N1). */
+.bottom:has([data-live-seek-field]) .banner {
+  visibility: hidden;
+}
+
+/* A phone upright: the bar takes three lines, so the banner rises to the middle; the message
+   of loading moves up to stay clear of it (review N2). */
+@media (width < 768px) {
+  .player:has(.banner) .center {
+    top: calc(var(--live-head) + var(--sc-space-4));
+    transform: translateX(-50%);
   }
 }
 

@@ -20,7 +20,7 @@ export const Shifted: Story = {
   render: () => (
     <LiveShiftIndicator
       text="−12:30 · Zurück zu Live"
-      label="12 Minuten 30 Sekunden zeitversetzt, zurück zu Live"
+      label="−12:30 · Zurück zu Live, 12 Minuten 30 Sekunden zeitversetzt"
       time="20:28"
       onPress={() => undefined}
     />
@@ -32,7 +32,7 @@ export const Paused: Story = {
   render: () => (
     <LiveShiftIndicator
       text="Pausiert · −3:10"
-      label="Pausiert, 3 Minuten 10 Sekunden zeitversetzt, zurück zu Live"
+      label="Pausiert · −3:10, 3 Minuten 10 Sekunden zeitversetzt, zurück zu Live"
       time="20:37"
       onPress={() => undefined}
     />

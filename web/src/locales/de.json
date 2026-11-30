@@ -4315,10 +4315,10 @@
           "full": "Ein voller Puffer",
           "fullValue": "etwa {{size}}",
           "fullNote": "{{duration}} bei 8 Mbit/s",
-          "fits": "Platz für",
+          "fits": "Fasst insgesamt",
           "fitsValue_one": "{{number}} vollen Puffer",
           "fitsValue_other": "{{number}} volle Puffer",
-          "fitsNote": "innerhalb von Deckel und freiem Platz",
+          "fitsNote": "laufende Puffer mitgezählt, begrenzt durch Deckel und Platz",
           "card": "Einstellungen",
           "maxMinutes": "Höchstdauer je Zuschauer",
           "maxMinutesHelp": "So weit kann ein Zuschauer höchstens zurückspulen, nie vor sein Einschalten. Eine Änderung wirkt sofort, auch auf laufende Puffer.",
@@ -4445,7 +4445,8 @@
             "ok": "Bestanden:",
             "failed": "Nicht bestanden:",
             "warning": "Bestanden mit Hinweis:",
-            "skipped": "Nicht geprüft:"
+            "skipped": "Nicht geprüft:",
+            "doubt": "Nicht beweisbar:"
           },
           "check": {
             "writable": "Ordner vorhanden und beschreibbar",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "Der Datenträger antwortet nicht. Prüfe die Verbindung und dann den Ordner noch einmal.",
           "notRespondingNote": "antwortet nicht",
-          "needsConfirmation": "Alle Prüfungen bestanden. Der Ordner braucht deine Bestätigung.",
+          "needsConfirmation": "Nicht alles lässt sich beweisen. Der Ordner braucht deine Bestätigung.",
           "renewal": {
             "titleDrive": "Ist das richtige Laufwerk eingehängt?",
             "titleMarker": "Der Ordner gehört zu einem anderen Speicherort",
@@ -4538,7 +4539,9 @@
             "required": "Bestätige zuerst, dass das richtige Laufwerk eingehängt ist.",
             "changed": "Der Ordner hat sich seit der Prüfung verändert, zum Beispiel weil ein Laufwerk eingehängt wurde. Prüfe ihn noch einmal.",
             "markerWarnTitle": "Nutzt ein anderer Server den Ordner noch?",
-            "markerWarn": "Dann wähle einen anderen Ordner. Bestätige nur, wenn ihn niemand mehr braucht."
+            "markerWarn": "Dann wähle einen anderen Ordner. Bestätige nur, wenn ihn niemand mehr braucht.",
+            "rowDrive": "Ob es das richtige Laufwerk ist, lässt sich nicht beweisen.",
+            "rowMarker": "Der Ordner trägt die Markerdatei eines anderen Speicherorts."
           }
         }
       }
@@ -11059,9 +11062,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, pausiert, {{offset}} zeitversetzt",
       "shiftedPill": "−{{offset}} · Zurück zu Live",
-      "shiftedLabel": "{{offset}} zeitversetzt, zurück zu Live",
+      "shiftedLabel": "{{pill}}, {{offset}} zeitversetzt",
       "pausedPill": "Pausiert · −{{offset}}",
-      "pausedLabel": "Pausiert, {{offset}} zeitversetzt, zurück zu Live",
+      "pausedLabel": "{{pill}}, {{offset}} zeitversetzt, zurück zu Live",
       "sinceMax": "ab {{time}} (höchstens {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "ab {{time}} {{title}}",

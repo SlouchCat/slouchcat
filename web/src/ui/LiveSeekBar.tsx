@@ -125,7 +125,7 @@ export function LiveSeekBar({
       data-stub={unavailableText ? '' : undefined}
     >
       {(isDisabled || programme || next) && (
-        <div className={styles.programmes}>
+        <div className={styles.programmes} data-live-seek-words="">
           {isDisabled && EMPTY_LINE}
           {!isDisabled && programme && <Programme {...programme} />}
           {!isDisabled && next && <Programme {...next} isNext />}
@@ -222,7 +222,7 @@ export function LiveSeekBar({
         </div>
         {!isDisabled && <span className={styles.edge}>{liveText}</span>}
       </div>
-      <div className={styles.limits}>
+      <div className={styles.limits} data-live-seek-limits="">
         <span className={styles.start}>{isDisabled ? EMPTY_LINE : startText}</span>
         {unavailableText && (
           <span id={unavailableId} className={styles.unavailable}>

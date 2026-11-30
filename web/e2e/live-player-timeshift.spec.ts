@@ -220,8 +220,41 @@ async function open(page: Page, options: Options = {}): Promise<Player> {
   return {
     server,
     bar: page.getByRole('slider', { name: 'Zeitversatz' }),
-    pill: page.getByRole('button', { name: /zurück zu Live$/ }),
+    pill: page.locator('[data-live-pill]').getByRole('button'),
   };
+}
+
+/**
+ * The rule label-content-name-mismatch of axe (WCAG 2.5.3): the spoken name of a control begins
+ * with the words it shows.
+ */
+async function expectNameStartsWithText(control: Locator): Promise<void> {
+  const shown = (await control.innerText()).replace(/\s+/g, ' ').trim();
+  expect(shown.length).toBeGreaterThan(0);
+  expect((await control.getAttribute('aria-label')) ?? '').toMatch(
+    new RegExp(`^${shown.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+  );
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** No two of what is visible lie on each other (14 4.5, WCAG 2.4.11). */
+async function expectApart(parts: Record<string, Locator>): Promise<void> {
+  const boxes: [string, Box][] = [];
+  for (const [name, locator] of Object.entries(parts)) {
+    if (!(await locator.isVisible())) continue;
+    const box = await locator.boundingBox();
+    if (box) boxes.push([name, box]);
+  }
+  const clashes = boxes.flatMap(([name, box], index) =>
+    boxes
+      .slice(index + 1)
+      .filter(([, other]) => overlaps(box, other))
+      .map(([other]) => `${name} × ${other}`),
+  );
+  expect(clashes).toEqual([]);
 }
 
 const paused = (page: Page) =>
@@ -257,7 +290,11 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   // Space on the picture pauses: the picture stands, the distance grows, the controls stay.
   await page.keyboard.press('Space');
   await expect.poll(() => paused(page)).toBe(true);
-  await expect(pill).toHaveAccessibleName(/^Pausiert, \d Sekunden? zeitversetzt, zurück zu Live$/);
+  // The name begins with what the pill shows (WCAG 2.5.3, review M3).
+  await expect(pill).toHaveAccessibleName(
+    /^Pausiert · −0:0\d, \d Sekunden? zeitversetzt, zurück zu Live$/,
+  );
+  await expectNameStartsWithText(pill);
   await expect(bar).toHaveAttribute(
     'aria-valuetext',
     /^20:41, pausiert, \d+ Sekunden? zeitversetzt$/,
@@ -271,7 +308,8 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   // K resumes where it stood, behind live.
   await page.keyboard.press('k');
   await expect.poll(() => paused(page)).toBe(false);
-  await expect(pill).toHaveAccessibleName(/^\d+ Sekunden zeitversetzt, zurück zu Live$/);
+  await expect(pill).toHaveAccessibleName(/^−0:\d\d · Zurück zu Live, \d+ Sekunden zeitversetzt$/);
+  await expectNameStartsWithText(pill);
   // L goes back to live; the pill is no button any more.
   await page.keyboard.press('l');
   await expect(pill).toHaveCount(0);
@@ -703,6 +741,63 @@ test('until the first picture the bar is empty and its keys say so @keyboard', a
   expect((await region.boundingBox())?.height).toBe(before?.height);
 });
 
+for (const [width, height] of [
+  [844, 390],
+  [390, 844],
+  [1440, 900],
+]) {
+  test(`nothing lies over the head, the loading message, the banner or the field (${width} × ${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const server = new Server({});
+    let release = () => undefined as void;
+    server.listsAfter = new Promise((resolve) => (release = resolve));
+    await server.start(page);
+    await page.goto('/live/watch/2');
+    const parts = {
+      back: page.locator('[data-live-top]').getByRole('button', { name: 'Zurück' }),
+      title: page.getByRole('heading', { level: 1, name: '2 Testkanal 2' }),
+      loading: page.getByRole('status').filter({ hasText: 'Testkanal 2 wird geladen' }),
+      banner: page.getByTestId('live-banner'),
+      question: page.getByTestId('live-switch-question'),
+      field: page.locator('[data-live-seek-field]'),
+      track: page.locator('[data-live-seek-track]'),
+      toolbar: page.getByRole('toolbar', { name: 'Bedienung' }),
+    };
+    // While the first picture is on its way (review N2, M1).
+    await expect(parts.loading).toBeVisible();
+    await expect(parts.banner).toBeAttached();
+    await expectApart(parts);
+
+    release();
+    await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+    await expectApart(parts);
+    // The field at the thumb and the banner (review N1).
+    const bar = page.getByRole('slider', { name: 'Zeitversatz' });
+    await page.keyboard.press('k');
+    await expect.poll(() => paused(page)).toBe(true);
+    await bar.focus();
+    await bar.press('Home');
+    await expect(parts.field).toBeVisible();
+    // I brings the banner back while the field shows at the left (review N1).
+    await page.keyboard.press('i');
+    await expect(parts.banner).toBeAttached();
+    await expect(parts.field).toBeVisible();
+    await expectApart(parts);
+    // The question before a switch (review M1).
+    await page.keyboard.press('n');
+    await expect(parts.question).toBeVisible();
+    await expect(parts.question).toBeInViewport({ ratio: 1 });
+    // Its answers are on the screen, not scrolled away inside it.
+    for (const answer of ['Wechseln', 'Bleiben'])
+      await expect(parts.question.getByRole('button', { name: answer })).toBeInViewport({
+        ratio: 1,
+      });
+    await expectApart(parts);
+  });
+}
+
 /** The parts of the time shift bar; the frame of the pill is drawn in the same place. */
 const PARTS: Part[] = [
   { name: 'track', selector: '[data-live-seek-track]', property: 'background-color' },
@@ -762,6 +857,16 @@ for (const [width, height] of [
       expect(
         measured.filter(({ kind, ratio }) => ratio < (kind === 'text' ? 4.5 : 3)),
         picture,
+      ).toEqual([]);
+      // The head as well: «Zurück», its arrow and the title (review H1).
+      const head = await contrastsIn(page, '[data-live-top]', []);
+      expect(head.map(({ name }) => name)).toEqual(
+        expect.arrayContaining(['Zurück', '2 Testkanal 2']),
+      );
+      expect(head.some(({ kind }) => kind === 'icon')).toBe(true);
+      expect(
+        head.filter(({ kind, ratio }) => ratio < (kind === 'text' ? 4.5 : 3)),
+        `head ${picture}`,
       ).toEqual([]);
     }
 

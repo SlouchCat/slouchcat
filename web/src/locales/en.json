@@ -4315,10 +4315,10 @@
           "full": "A full buffer",
           "fullValue": "about {{size}}",
           "fullNote": "{{duration}} at 8 Mbit/s",
-          "fits": "Room for",
+          "fits": "Holds in total",
           "fitsValue_one": "{{number}} full buffer",
           "fitsValue_other": "{{number}} full buffers",
-          "fitsNote": "within the cap and the free space",
+          "fitsNote": "running buffers included, limited by the cap and the space",
           "card": "Settings",
           "maxMinutes": "Longest time shift per viewer",
           "maxMinutesHelp": "This is how far a viewer can rewind at most, never to before they tuned in. A change takes effect at once, on running buffers too.",
@@ -4445,7 +4445,8 @@
             "ok": "Passed:",
             "failed": "Failed:",
             "warning": "Passed with a note:",
-            "skipped": "Not checked:"
+            "skipped": "Not checked:",
+            "doubt": "Cannot be proven:"
           },
           "check": {
             "writable": "Folder exists and is writable",
@@ -4518,7 +4519,7 @@
           },
           "notResponding": "The volume is not responding. Check the connection, then check the folder again.",
           "notRespondingNote": "not responding",
-          "needsConfirmation": "All checks passed. The folder needs your confirmation.",
+          "needsConfirmation": "Not everything can be proven. The folder needs your confirmation.",
           "renewal": {
             "titleDrive": "Is the right drive mounted?",
             "titleMarker": "The folder belongs to another storage location",
@@ -4538,7 +4539,9 @@
             "required": "First confirm that the right drive is mounted.",
             "changed": "The folder has changed since the check, for example because a drive was mounted. Check it again.",
             "markerWarnTitle": "Is another server still using the folder?",
-            "markerWarn": "Then choose another folder. Only confirm if nobody needs it any more."
+            "markerWarn": "Then choose another folder. Only confirm if nobody needs it any more.",
+            "rowDrive": "Whether it is the right drive cannot be proven.",
+            "rowMarker": "The folder holds the marker file of another storage location."
           }
         }
       }
@@ -11059,9 +11062,9 @@
       "positionLive": "{{time}}, live",
       "positionPaused": "{{time}}, paused, {{offset}} behind live",
       "shiftedPill": "−{{offset}} · Back to live",
-      "shiftedLabel": "{{offset}} behind live, back to live",
+      "shiftedLabel": "{{pill}}, {{offset}} behind live",
       "pausedPill": "Paused · −{{offset}}",
-      "pausedLabel": "Paused, {{offset}} behind live, back to live",
+      "pausedLabel": "{{pill}}, {{offset}} behind live, back to live",
       "sinceMax": "from {{time}} (at most {{duration}})",
       "liveEdge": "Live {{time}}",
       "programmeFrom": "from {{time}} {{title}}",

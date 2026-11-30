@@ -629,6 +629,12 @@ export function LivePlayerPage() {
   const title = channel ? channelTitle(channel) : '';
   // The wall-clock time of the position (4.6).
   const clock = clockOf(position?.position ?? wall, language);
+  // What the pill shows behind live or paused (4.6).
+  const pillText = position
+    ? t(paused ? 'live.player.pausedPill' : 'live.player.shiftedPill', {
+        offset: shownOffset(position.behind),
+      })
+    : '';
   const asked = question ? known.get(question.id) : undefined;
   const zapChannels: ZapChannel[] = zapList.map((entry) => ({
     id: entry.id,
@@ -758,6 +764,7 @@ export function LivePlayerPage() {
 
       <header
         className={styles.top}
+        data-live-top=""
         data-shown={controlsShown && overlay !== 'list' && overlay !== 'guide' ? '' : undefined}
       >
         <Button variant="ghost" icon="back" onPress={goBack}>
@@ -1053,10 +1060,10 @@ export function LivePlayerPage() {
             {position && (paused || position.behind > 0) ? (
               <span data-live-pill="">
                 <LiveShiftIndicator
-                  text={t(paused ? 'live.player.pausedPill' : 'live.player.shiftedPill', {
-                    offset: shownOffset(position.behind),
-                  })}
+                  text={pillText}
+                  // The name begins with what the pill shows (WCAG 2.5.3, review M3).
                   label={t(paused ? 'live.player.pausedLabel' : 'live.player.shiftedLabel', {
+                    pill: pillText,
                     offset: spokenOffset(t, position.behind),
                   })}
                   time={clock}

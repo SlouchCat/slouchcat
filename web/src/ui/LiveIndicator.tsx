@@ -29,7 +29,10 @@ export function LiveIndicator({ text, label, time }: LiveIndicatorProps) {
 interface LiveShiftIndicatorProps {
   /** «−12:30 · Zurück zu Live», or «Pausiert · −3:10». */
   text: string;
-  /** The spoken name («12 Minuten 30 Sekunden zeitversetzt, zurück zu Live»). */
+  /**
+   * The spoken name; it begins with `text` (WCAG 2.5.3): «−12:30 · Zurück zu Live, 12 Minuten 30
+   * Sekunden zeitversetzt».
+   */
   label: string;
   /** The wall-clock time of the position beside the pill («20:28»). */
   time?: string;
