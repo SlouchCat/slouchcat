@@ -17,6 +17,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // The stream management of live TV (concept 28 stage 1a, step 1.4; architecture T-2, T-17, T-19,
@@ -107,6 +108,10 @@ type Options struct {
 	// seams of the package's tests
 	knobs       *knobs
 	newReceiver func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
+	// reception replaces the reads of the reception (default: the database of DB; without DB and
+	// without it there is no reception), rcpKnobs its timings.
+	reception receptionStore
+	rcpKnobs  *rcpKnobs
 }
 
 // Service is the stream management. The live sessions (P8) take a Hold with Acquire and let go
@@ -127,6 +132,8 @@ type Service struct {
 	// pre and mon are the parts of P4 and P5 (reception_kinds.go); never nil.
 	pre precaution
 	mon watcher
+	// rcp is the reception core (reception.go); nil without a store.
+	rcp *reception
 
 	mu      sync.Mutex
 	streams map[int64]*stream // by channel
@@ -135,10 +142,12 @@ type Service struct {
 	// of their last attempt (attention multicast_no_packets, A-5), by channel.
 	noPackets map[int64]noPacketMark
 	sessions  int
-	buffers   int64
-	limits    limits
-	grace     time.Duration
-	closed    bool
+	// lastSession is when the last admitted live session ended (the tail of «automatisch», 6.2).
+	lastSession time.Time
+	buffers     int64
+	limits      limits
+	grace       time.Duration
+	closed      bool
 }
 
 // New returns the stream management. Run starts its background work.
@@ -168,6 +177,17 @@ func New(o Options) *Service {
 		}
 	}
 	s.ev = newEventLog(s)
+	store := o.reception
+	if store == nil && o.DB != nil {
+		store = sqlReceptionStore{q: liveq.New(o.DB.Read)}
+	}
+	if store != nil {
+		k := defaultRcpKnobs()
+		if o.rcpKnobs != nil {
+			k = *o.rcpKnobs
+		}
+		s.rcp = newReception(s, store, k)
+	}
 	s.pre = newPrecaution(s)
 	s.mon = newWatcher(s)
 	return s
@@ -287,6 +307,19 @@ var ErrPrecautionRefused = errors.New("live: precaution refused")
 // precautionary reception does not rest (ErrPrecautionRefused). A second hold of the same kind
 // and owner on a stream returns the one it has.
 func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKind, owner string) (*Hold, error) {
+	level := levelPrecaution
+	switch {
+	case kind == holdViewer:
+		level = levelViewer
+	case kind.durable():
+		level = levelDurable
+	}
+	return s.acquireAs(ctx, channelID, kind, owner, level)
+}
+
+// acquireAs is acquireKind with the level of the request in the rank order (admission.go): what a
+// new stream may free.
+func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind, owner string, level int) (*Hold, error) {
 	ch, err := s.res.Channel(ctx, channelID)
 	if err != nil {
 		return nil, err
@@ -317,6 +350,9 @@ func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKin
 				return nil, model.ErrNotFound
 			}
 			h := s.addHoldLocked(st, kind, owner)
+			if kind == holdViewer {
+				s.attachViewerLocked(st)
+			}
 			s.mu.Unlock()
 			return h, nil
 		}
@@ -341,7 +377,7 @@ func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKin
 			s.mu.Unlock()
 			return nil, ErrPrecautionRefused
 		}
-		st, err := s.startLocked(ch, entries)
+		st, err := s.startLocked(ch, entries, level)
 		if err != nil {
 			s.mu.Unlock()
 			var rp *roomPending
@@ -356,6 +392,9 @@ func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKin
 			return nil, err
 		}
 		h := s.addHoldLocked(st, kind, owner)
+		if kind == holdViewer {
+			s.attachViewerLocked(st)
+		}
 		s.mu.Unlock()
 		return h, nil
 	}
@@ -379,8 +418,15 @@ func (s *Service) precautionEntryLocked(entries []Entry) bool {
 	return false
 }
 
-// startLocked admits and starts the stream of a channel.
-func (s *Service) startLocked(ch Channel, entries []Entry) (*stream, error) {
+// ringMemoryError is the refusal «ausgelastet» when the system gives no memory for a ring (04 5.3);
+// a durable channel is then deferred with the cause memory.
+type ringMemoryError struct{ capErr *model.LiveCapacityError }
+
+func (e *ringMemoryError) Error() string { return e.capErr.Error() }
+func (e *ringMemoryError) Unwrap() error { return e.capErr }
+
+// startLocked admits and starts the stream of a channel for a request of level (admission.go).
+func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
 	var first *Entry
 	for i := range entries {
 		if entries[i].Skip == "" {
@@ -395,14 +441,14 @@ func (s *Service) startLocked(ch Channel, entries []Entry) (*stream, error) {
 		bitrate = int64(first.BitrateKbps) * 1000
 	}
 	ring := hub.Reservation(bitrate, length)
-	if err := s.admitStreamLocked(s.limits, ring); err != nil {
+	if err := s.admitStreamLocked(s.limits, ring, level); err != nil {
 		return nil, err
 	}
 	h, err := hub.New(hub.Config{Bytes: ring, Length: length})
 	if err != nil {
 		// The system did not give the memory for the ring: «ausgelastet» (04 5.3).
 		s.log.Warn("live ring", "channel_id", ch.ID, "err", err)
-		return nil, &model.LiveCapacityError{}
+		return nil, &ringMemoryError{capErr: &model.LiveCapacityError{}}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	now := s.now()

@@ -1,0 +1,967 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// The tests of the reception core run «mit eingestellter Uhr»: the clock of the service is a
+// variable, and the test drives the reception clock tick by tick (rcpEnv.tick). The receivers
+// connect nowhere: rcpReceiver reports «läuft» at once (or refuses, or waits), so the tests see the
+// decisions of the reception and of the admission without a source.
+
+// rcpStore is a receptionStore over fixed values.
+type rcpStore struct {
+	mu   sync.Mutex
+	p    receptionPlan
+	use  []channelUse
+	favs []int64
+}
+
+func (f *rcpStore) plan(context.Context) (receptionPlan, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p := f.p
+	p.Channels = slices.Clone(f.p.Channels)
+	return p, nil
+}
+
+func (f *rcpStore) useDays(context.Context, time.Time, time.Time, time.Duration) ([]channelUse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.use), nil
+}
+
+func (f *rcpStore) watchingFavorites(context.Context) ([]int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.favs), nil
+}
+
+// set changes the plan.
+func (f *rcpStore) set(fn func(p *receptionPlan)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn(&f.p)
+}
+
+// strategy gives channel id the strategy in force (StrategyOnDemand: off the plan).
+func (f *rcpStore) strategy(id int64, st Strategy, schedule int64) {
+	f.set(func(p *receptionPlan) {
+		p.Channels = slices.DeleteFunc(p.Channels, func(c planChannel) bool { return c.ID == id })
+		if st != StrategyOnDemand {
+			p.Channels = append(p.Channels, planChannel{ID: id, Number: id, Strategy: st, ScheduleID: schedule,
+				Switched: true, FirstSource: id})
+			slices.SortFunc(p.Channels, func(a, b planChannel) int { return int(a.Number - b.Number) })
+		}
+	})
+}
+
+// rcpReceiver is a receiver that connects nowhere. Mode per channel: "" reports «läuft» at once,
+// "wait" reports it when the test releases the channel, "reject" refuses the connection.
+type rcpReceiver struct {
+	e  *rcpEnv
+	id int64
+	o  ingest.Options
+}
+
+func (r rcpReceiver) Site() string { return "" }
+
+func (r rcpReceiver) Run(ctx context.Context, _ *hub.Hub) error {
+	r.e.connects.Add(1)
+	switch r.e.mode(r.id) {
+	case "reject":
+		return &ingest.Error{Code: ingest.CodeClosedEarly}
+	case "wait":
+		r.o.Events.Connect()
+		select {
+		case <-r.e.release(r.id):
+		case <-ctx.Done():
+			return &ingest.Error{Code: ingest.CodeStopped}
+		}
+	default:
+		r.o.Events.Connect()
+	}
+	r.o.Events.FirstByte()
+	r.o.Events.Running()
+	<-ctx.Done()
+	return &ingest.Error{Code: ingest.CodeStopped}
+}
+
+// rcpEnv is a service with the reception on a fake store and a set clock.
+type rcpEnv struct {
+	t        *testing.T
+	s        *Service
+	res      *fakeRes
+	store    *rcpStore
+	alerts   *rcpAlerts
+	clock    atomic.Int64 // unix nanoseconds
+	connects atomic.Int64
+
+	mu    sync.Mutex
+	modes map[int64]string
+	rel   map[int64]chan struct{}
+}
+
+func (e *rcpEnv) mode(id int64) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.modes[id]
+}
+
+func (e *rcpEnv) setMode(id int64, m string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.modes[id] = m
+}
+
+func (e *rcpEnv) release(id int64) chan struct{} {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.rel[id] == nil {
+		e.rel[id] = make(chan struct{})
+	}
+	return e.rel[id]
+}
+
+// rcpAlerts records the reports.
+type rcpAlerts struct {
+	mu       sync.Mutex
+	deferred []int64
+	atStart  []int
+}
+
+func (a *rcpAlerts) Outage(context.Context, int64, int64, time.Time) {}
+func (a *rcpAlerts) Deferred(_ context.Context, ch int64, _ string, _ time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.deferred = append(a.deferred, ch)
+}
+
+func (a *rcpAlerts) DeferredAtStart(_ context.Context, n int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.atStart = append(a.atStart, n)
+}
+
+// rcpStart is Monday 30 November 2026, 12:00 UTC.
+var rcpStart = time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+
+// rcpNew returns a reception on channels 1 to n, channel i on source i with the switch on, at most
+// maxIngests receivers.
+func rcpNew(t *testing.T, n, maxIngests int) *rcpEnv {
+	t.Helper()
+	e := &rcpEnv{t: t, res: newFakeRes(), store: &rcpStore{p: receptionPlan{PreloadGlobal: true, AutomaticKeep: 3,
+		AutomaticFavorites: true, Schedules: map[int64]Schedule{}}}, alerts: &rcpAlerts{},
+		modes: map[int64]string{}, rel: map[int64]chan struct{}{}}
+	e.clock.Store(rcpStart.UnixNano())
+	for i := 1; i <= n; i++ {
+		e.res.chans[int64(i)] = &fakeChan{ch: Channel{ID: int64(i), Name: "Testsender", Number: i, Visible: true},
+			entries: []Entry{{StreamID: int64(i), SourceID: int64(i), Rank: 1, RulesRev: 1, Site: "http://a.invalid:80",
+				PreloadEnabled: true, Target: ingest.Target{URL: &url.URL{Scheme: "http", Host: "a.invalid",
+					Path: "/" + strconv.Itoa(i)}}}}}
+	}
+	// 96 MiB: four rings of the default bitrate fit into the three quarters, five do not.
+	e.res.setConfig(func(c *model.LiveConfig) { c.MaxIngests, c.EffectiveRingBudgetMB = maxIngests, 96 })
+	k := defaultKnobs()
+	k.ladder = []time.Duration{time.Millisecond, time.Millisecond}
+	k.rejectRetries = []time.Duration{time.Millisecond}
+	k.endWait = 200 * time.Millisecond
+	e.s = New(Options{Resolver: e.res, Logger: slog.New(slog.DiscardHandler), Alerts: e.alerts, reception: e.store,
+		knobs: &k, Now: func() time.Time { return time.Unix(0, e.clock.Load()).UTC() },
+		newReceiver: func(_ *ingest.Client, tg ingest.Target, o ingest.Options) (ingest.Receiver, error) {
+			id, _ := strconv.ParseInt(strings.TrimPrefix(tg.URL.Path, "/"), 10, 64)
+			return rcpReceiver{e: e, id: id, o: o}, nil
+		}})
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = e.s.Shutdown(ctx)
+	})
+	return e
+}
+
+func (e *rcpEnv) now() time.Time { return time.Unix(0, e.clock.Load()).UTC() }
+
+// at sets the clock.
+func (e *rcpEnv) at(t time.Time) { e.clock.Store(t.UnixNano()) }
+
+// tick moves the clock on by d and runs one tick of the reception clock.
+func (e *rcpEnv) tick(d time.Duration) {
+	e.clock.Add(int64(d))
+	e.s.clockTick(e.t.Context(), e.now())
+}
+
+// ticks runs n ticks a second apart.
+func (e *rcpEnv) ticks(n int) {
+	for range n {
+		e.tick(time.Second)
+	}
+}
+
+// running returns the channels with a stream that runs, and their reasons.
+func (e *rcpEnv) running() map[int64][]string {
+	e.s.mu.Lock()
+	defer e.s.mu.Unlock()
+	out := map[int64][]string{}
+	for id, st := range e.s.streams {
+		if !st.ending {
+			out[id] = st.reasonsLocked()
+		}
+	}
+	return out
+}
+
+// settle waits until every stream that is not ending runs (the receivers report it at once).
+func (e *rcpEnv) settle() {
+	e.t.Helper()
+	rcpEventually(e.t, "streams run", func() bool {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		for _, st := range e.s.streams {
+			if st.ending || e.modes[st.channelID] == "wait" || e.modes[st.channelID] == "reject" {
+				continue
+			}
+			if !st.isReady() {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// gone waits until the channel has no stream.
+func (e *rcpEnv) gone(id int64) {
+	e.t.Helper()
+	rcpEventually(e.t, "stream gone", func() bool {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		return e.s.streams[id] == nil
+	})
+}
+
+func (e *rcpEnv) deferral(id int64) *Deferral {
+	for _, d := range e.s.Deferrals() {
+		if d.ChannelID == id {
+			return &d
+		}
+	}
+	return nil
+}
+
+func rcpEventually(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("not within 5 s: %s", what)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// TestReceptionScheduleWindows is the calendar part of AK-L-007: a window 08:00 to 09:00 daily in
+// Europe/Zurich runs at the local time, also on the day of the change to summer time; a window
+// over midnight belongs to the day it starts; 1440 is midnight.
+func TestReceptionScheduleWindows(t *testing.T) {
+	zurich, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		t.Fatal(err)
+	}
+	daily := Schedule{Zone: zurich, Windows: []ScheduleWindow{{Weekdays: 127, Start: 8 * 60, End: 9 * 60}}}
+	for _, c := range []struct {
+		at   time.Time
+		want bool
+	}{
+		{time.Date(2026, 11, 30, 7, 59, 59, 0, zurich), false},
+		{time.Date(2026, 11, 30, 8, 0, 0, 0, zurich), true},
+		{time.Date(2026, 11, 30, 8, 30, 0, 0, zurich), true},
+		{time.Date(2026, 11, 30, 9, 0, 0, 0, zurich), false},
+		{time.Date(2026, 11, 30, 7, 30, 0, 0, time.UTC), true}, // 08:30 in Zurich (CET)
+		// 28 March 2027: summer time; 08:00 local is 06:00 UTC, not 07:00.
+		{time.Date(2027, 3, 28, 6, 0, 0, 0, time.UTC), true},
+		{time.Date(2027, 3, 28, 7, 0, 0, 0, time.UTC), false},
+		{time.Date(2027, 3, 28, 5, 59, 0, 0, time.UTC), false},
+	} {
+		if got := daily.Active(c.at); got != c.want {
+			t.Errorf("daily at %v: %v, want %v", c.at, got, c.want)
+		}
+	}
+	// Monday only, 23:00 to 01:00: Monday night and the early Tuesday, not Tuesday night.
+	night := Schedule{Zone: zurich, Windows: []ScheduleWindow{{Weekdays: 1, Start: 23 * 60, End: 60}}}
+	for _, c := range []struct {
+		at   time.Time
+		want bool
+	}{
+		{time.Date(2026, 11, 30, 23, 30, 0, 0, zurich), true}, // Monday
+		{time.Date(2026, 12, 1, 0, 30, 0, 0, zurich), true},   // Tuesday early
+		{time.Date(2026, 12, 1, 1, 0, 0, 0, zurich), false},
+		{time.Date(2026, 12, 1, 23, 30, 0, 0, zurich), false}, // Tuesday night
+		{time.Date(2026, 11, 30, 0, 30, 0, 0, zurich), false}, // Monday early: Sunday is not set
+	} {
+		if got := night.Active(c.at); got != c.want {
+			t.Errorf("night at %v: %v, want %v", c.at, got, c.want)
+		}
+	}
+	evening := Schedule{Zone: zurich, Windows: []ScheduleWindow{{Weekdays: 127, Start: 20 * 60, End: 1440}}}
+	if !evening.Active(time.Date(2026, 11, 30, 23, 59, 0, 0, zurich)) || evening.Active(time.Date(2026, 12, 1, 0, 0, 0, 0, zurich)) {
+		t.Error("a window to 1440 ends at midnight")
+	}
+	if (Schedule{Zone: zurich}).Active(rcpStart) {
+		t.Error("a schedule without a window runs")
+	}
+	if !(ScheduleWindow{Weekdays: 1, Start: 0, End: 1440}).Valid() || (ScheduleWindow{Weekdays: 0, Start: 0, End: 10}).Valid() ||
+		(ScheduleWindow{Weekdays: 1, Start: 10, End: 10}).Valid() {
+		t.Error("Valid")
+	}
+}
+
+// TestReceptionStrategies is AK-L-061 with the release part of AK-L-315: a channel without a
+// strategy of its own follows the default, its own entry comes first, and a change takes effect at
+// the next tick of the clock (≤ 5 s): the stream starts, or ends at once without grace when
+// nothing else holds it.
+func TestReceptionStrategies(t *testing.T) {
+	e := rcpNew(t, 3, 8)
+	e.store.strategy(1, StrategyPermanent, 0)
+	e.tick(time.Second)
+	e.settle()
+	got := e.running()
+	if len(got) != 1 || !slices.Equal(got[1], []string{ReasonPermanent}) {
+		t.Fatalf("after the first tick: %v", got)
+	}
+	// The default becomes permanent: channel 3 has no strategy of its own and follows it (the
+	// store resolves the default, as the query does); channel 2 keeps its own «bei Bedarf».
+	e.store.strategy(3, StrategyPermanent, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.settle()
+	if got := e.running(); len(got) != 2 || got[3] == nil || got[2] != nil {
+		t.Fatalf("after the default changed: %v", got)
+	}
+	// Channel 1 back to «bei Bedarf» with a viewer on it: the viewer keeps the stream.
+	h, err := e.s.Acquire(t.Context(), 1, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.store.strategy(1, StrategyOnDemand, 0)
+	e.s.Reconcile([]int64{1})
+	e.tick(time.Second)
+	if got := e.running(); !slices.Equal(got[1], []string{ReasonViewer}) {
+		t.Fatalf("channel 1 after its strategy changed: %v", got[1])
+	}
+	h.Release(EndOther)
+	e.gone(1)
+	// Channel 3 off: no grace, it ends at the next tick.
+	e.store.strategy(3, StrategyOnDemand, 0)
+	e.s.Reconcile([]int64{3})
+	e.tick(time.Second)
+	e.s.mu.Lock()
+	st := e.s.streams[3]
+	ending := st == nil || st.ending
+	e.s.mu.Unlock()
+	if !ending {
+		t.Fatal("a permanent channel whose strategy went away did not end at once")
+	}
+	e.gone(3)
+}
+
+// TestReceptionSchedule is AK-L-007 with the clock of the service: the stream starts at the first
+// tick in the window and ends at the first tick after it; a start of the server in the middle of
+// the window starts it at once.
+func TestReceptionSchedule(t *testing.T) {
+	zurich, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := rcpNew(t, 1, 8)
+	e.store.set(func(p *receptionPlan) {
+		p.Schedules[7] = Schedule{ID: 7, Name: "Morgen", Zone: zurich,
+			Windows: []ScheduleWindow{{Weekdays: 127, Start: 8 * 60, End: 9 * 60}}}
+	})
+	e.store.strategy(1, StrategyScheduled, 7)
+	e.at(time.Date(2026, 11, 30, 7, 59, 50, 0, zurich))
+	for range 9 {
+		e.tick(time.Second)
+	}
+	if len(e.running()) != 0 || e.connects.Load() != 0 {
+		t.Fatal("a stream before the window")
+	}
+	e.tick(time.Second) // 08:00:00
+	e.settle()
+	if got := e.running(); !slices.Equal(got[1], []string{ReasonScheduled}) {
+		t.Fatalf("at 08:00: %v", got)
+	}
+	e.at(time.Date(2026, 11, 30, 8, 59, 59, 0, zurich))
+	e.tick(0)
+	if len(e.running()) != 1 {
+		t.Fatal("the stream ended before the end of the window")
+	}
+	e.tick(time.Second) // 09:00:00
+	e.gone(1)
+	if e.connects.Load() != 1 {
+		t.Fatalf("%d connections, want 1", e.connects.Load())
+	}
+
+	// A start of the server at 08:30: the stream runs after the first tick.
+	e2 := rcpNew(t, 1, 8)
+	e2.store.set(func(p *receptionPlan) { p.Schedules = e.store.p.Schedules })
+	e2.store.strategy(1, StrategyScheduled, 7)
+	e2.at(time.Date(2026, 12, 1, 8, 30, 0, 0, zurich))
+	e2.tick(time.Second)
+	e2.settle()
+	if got := e2.running(); !slices.Equal(got[1], []string{ReasonScheduled}) {
+		t.Fatalf("start at 08:30: %v", got)
+	}
+}
+
+// TestReceptionAutomatic is AK-L-062 with part (e) of AK-L-006: of 10 channels «automatisch» the
+// 3 most used are held while someone watches live TV, favourites of the watching profiles first,
+// and they end 10 minutes after the last session; a channel without an entry of a source with the
+// switch on is never held; with preloading off globally there is no «automatisch» (Z-1).
+func TestReceptionAutomatic(t *testing.T) {
+	e := rcpNew(t, 10, 8)
+	for i := int64(1); i <= 10; i++ {
+		e.store.strategy(i, StrategyAutomatic, 0)
+	}
+	e.store.set(func(p *receptionPlan) {
+		p.Channels[9].Switched = false // channel 10: its source has the switch off
+	})
+	e.store.use = []channelUse{
+		{ChannelID: 4, Days: 9, LastShown: rcpStart.Add(-time.Hour)},
+		{ChannelID: 7, Days: 12, LastShown: rcpStart.Add(-2 * time.Hour)},
+		{ChannelID: 2, Days: 9, LastShown: rcpStart.Add(-30 * time.Minute)},
+		{ChannelID: 10, Days: 14, LastShown: rcpStart},
+		{ChannelID: 5, Days: 1, LastShown: rcpStart},
+	}
+	e.ticks(3)
+	if len(e.running()) != 0 {
+		t.Fatal("«automatisch» without anyone watching")
+	}
+	release, err := e.s.AdmitSession(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Second)
+	e.tick(time.Second) // at most two starts a second
+	e.settle()
+	got := e.running()
+	if len(got) != 3 || got[7] == nil || got[2] == nil || got[4] == nil {
+		t.Fatalf("held: %v, want 7, 2, 4", got)
+	}
+	if !slices.Equal(got[7], []string{ReasonAutomatic}) {
+		t.Fatalf("reasons %v", got[7])
+	}
+	if s := e.s.automaticRankLocked(4); s != 2 {
+		t.Fatalf("rank of 4: %d", s)
+	}
+	// A favourite of a watching profile goes first: 5 replaces the last one, 4.
+	e.store.mu.Lock()
+	e.store.favs = []int64{5}
+	e.store.mu.Unlock()
+	e.tick(time.Minute)
+	e.tick(time.Second)
+	e.settle()
+	got = e.running()
+	if len(got) != 3 || got[5] == nil || got[4] != nil {
+		t.Fatalf("with the favourite: %v", got)
+	}
+	release()
+	e.tick(9 * time.Minute)
+	if len(e.running()) != 3 {
+		t.Fatal("«automatisch» ended before 10 minutes after the last session")
+	}
+	e.tick(time.Minute + time.Second)
+	for _, id := range []int64{7, 2, 5} {
+		e.gone(id)
+	}
+	// Preloading off globally: no «automatisch» even while someone watches.
+	e.store.set(func(p *receptionPlan) { p.PreloadGlobal = false })
+	e.s.Reconcile(nil)
+	release, _ = e.s.AdmitSession(t.Context())
+	defer release()
+	e.ticks(3)
+	if len(e.running()) != 0 {
+		t.Fatal("«automatisch» with preloading off")
+	}
+}
+
+// rcpFill starts permanent channels ids one per tick (so each started later than the one
+// before) and waits until they run.
+func (e *rcpEnv) rcpFill(ids ...int64) {
+	for _, id := range ids {
+		e.store.strategy(id, StrategyPermanent, 0)
+		e.s.Reconcile(nil)
+		e.tick(time.Second)
+		e.settle()
+	}
+}
+
+// TestReceptionRankOrder is AK-L-066: for each step of the rank order 0 to 6 a case in which
+// exactly this step gives way first to a viewer. Step 4 (offline downloads, deferrable jobs) is
+// only transcode units: transcode.Manager preempts downloads for live (TestLivePreemptsOnlyDownloads
+// in package transcode); a shortage of receivers or bytes has nothing of step 4 to free, so a
+// viewer goes on to step 5 (interpretation Z-6).
+func TestReceptionRankOrder(t *testing.T) {
+	type setup func(e *rcpEnv) // fills the 4 places; the stream that must give way is channel 4
+	cases := map[string]setup{
+		"0 grace": func(e *rcpEnv) {
+			e.rcpFill(1, 2)
+			e.preload(3, "p3")
+			h := e.viewer(4, "s4")
+			h.Release(EndByViewer)
+		},
+		"1 preload, the youngest": func(e *rcpEnv) {
+			e.rcpFill(1)
+			e.preload(2, "p2")
+			e.preload(3, "p3")
+			e.tick(time.Second)
+			e.preload(4, "p4")
+		},
+		"2 automatic, the last of the list": func(e *rcpEnv) {
+			e.rcpFill(1, 2)
+			e.store.strategy(3, StrategyAutomatic, 0)
+			e.store.strategy(4, StrategyAutomatic, 0)
+			e.store.use = []channelUse{{ChannelID: 3, Days: 5}, {ChannelID: 4, Days: 2}}
+			e.s.Reconcile(nil)
+			e.tick(time.Second)
+			e.settle()
+		},
+		"3 check": func(e *rcpEnv) {
+			e.rcpFill(1, 2, 3)
+			if _, err := e.s.acquireKind(e.t.Context(), 4, holdCheck, "check"); err != nil {
+				e.t.Fatal(err)
+			}
+			e.settle()
+		},
+		"5 durable without consumer, the last started": func(e *rcpEnv) {
+			e.rcpFill(1, 2, 3, 4)
+		},
+	}
+	for name, fill := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := rcpNew(t, 5, 4)
+			release, _ := e.s.AdmitSession(t.Context()) // someone watches (automatic)
+			defer release()
+			fill(e)
+			before := e.running()
+			if len(before) != 4 && name != "0 grace" {
+				t.Fatalf("filled: %v", before)
+			}
+			h, err := e.s.Acquire(t.Context(), 5, "viewer")
+			if err != nil {
+				t.Fatalf("the viewer got no place: %v", err)
+			}
+			e.settle()
+			after := e.running()
+			if after[4] != nil {
+				t.Fatalf("channel 4 did not give way: %v", after)
+			}
+			for id := range before {
+				if id != 4 && after[id] == nil {
+					t.Fatalf("channel %d gave way too: %v", id, after)
+				}
+			}
+			d := e.deferral(4)
+			if (d != nil) != (name == "5 durable without consumer, the last started") {
+				t.Fatalf("deferral of 4: %+v", d)
+			}
+			if d != nil && d.Cause != DeferYielded {
+				t.Fatalf("cause %q", d.Cause)
+			}
+			h.Release(EndOther)
+		})
+	}
+	t.Run("6 refused", func(t *testing.T) {
+		e := rcpNew(t, 5, 4)
+		e.rcpFill(1, 2)
+		var hs []*Hold
+		for _, id := range []int64{1, 3, 4} {
+			hs = append(hs, e.viewer(id, "s"+strconv.FormatInt(id, 10)))
+		}
+		// 1 is durable with a consumer, 2 durable without, 3 and 4 viewers: the new viewer
+		// takes the place of 2.
+		h, err := e.s.Acquire(t.Context(), 5, "s5")
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.settle()
+		if e.deferral(2) == nil || e.deferral(1) != nil {
+			t.Fatalf("deferrals %+v", e.s.Deferrals())
+		}
+		// Now every place has a consumer: the next one is refused, nothing ends.
+		e.res.chans[6] = &fakeChan{ch: Channel{ID: 6, Name: "Testsender", Number: 6, Visible: true},
+			entries: []Entry{{StreamID: 6, SourceID: 6, Rank: 1, RulesRev: 1, Site: "http://a.invalid:80"}}}
+		var ce *model.LiveCapacityError
+		if _, err := e.s.Acquire(t.Context(), 6, "s6"); !errors.As(err, &ce) {
+			t.Fatalf("err %v, want «ausgelastet»", err)
+		}
+		for _, x := range append(hs, h) {
+			if x.Err() != nil {
+				t.Fatalf("a held stream ended: %v", x.Err())
+			}
+		}
+	})
+}
+
+// viewer takes a viewer hold and waits until the stream runs.
+func (e *rcpEnv) viewer(id int64, owner string) *Hold {
+	e.t.Helper()
+	h, err := e.s.Acquire(e.t.Context(), id, owner)
+	if err != nil {
+		e.t.Fatalf("viewer %d: %v", id, err)
+	}
+	e.settle()
+	return h
+}
+
+// preload takes a preload hold (P4 does it for a session that zaps).
+func (e *rcpEnv) preload(id int64, owner string) *Hold {
+	e.t.Helper()
+	h, err := e.s.acquireKind(e.t.Context(), id, holdPreload, owner)
+	if err != nil {
+		e.t.Fatalf("preload %d: %v", id, err)
+	}
+	e.settle()
+	return h
+}
+
+// TestReceptionDurableNeverYieldsToPrecaution is AK-L-334 (d) and AK-L-361 (100 rounds): with the
+// places full of durable channels without a consumer, a preload, «automatisch», a check and
+// another durable channel that wants to start get nothing (0 ends of a durable channel); the
+// precautionary requests drop, the starting durable channel is deferred itself; a viewer gets his
+// channel by the last started durable channel giving way.
+func TestReceptionDurableNeverYieldsToPrecaution(t *testing.T) {
+	e := rcpNew(t, 7, 4)
+	e.rcpFill(1, 2, 3, 4)
+	release, _ := e.s.AdmitSession(t.Context())
+	defer release()
+	held := map[int64]*Hold{}
+	e.s.mu.Lock()
+	for id, h := range e.s.rcp.held {
+		held[id] = h
+	}
+	e.s.mu.Unlock()
+	for round := range 100 {
+		switch rand.IntN(3) {
+		case 0:
+			_, err := e.s.acquireKind(t.Context(), 5, holdPreload, "p")
+			if !errors.Is(err, model.ErrLiveCapacity) {
+				t.Fatalf("round %d: preload %v", round, err)
+			}
+		case 1:
+			_, err := e.s.acquireKind(t.Context(), 6, holdCheck, "check")
+			if !errors.Is(err, model.ErrLiveCapacity) {
+				t.Fatalf("round %d: check %v", round, err)
+			}
+		case 2:
+			_, err := e.s.acquireAs(t.Context(), 7, holdAutomatic, receptionOwner, levelPrecaution)
+			if !errors.Is(err, model.ErrLiveCapacity) {
+				t.Fatalf("round %d: automatic %v", round, err)
+			}
+		}
+	}
+	// Another durable channel wants to start: it is deferred itself (capacity).
+	e.store.strategy(5, StrategyPermanent, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	if d := e.deferral(5); d == nil || d.Cause != DeferCapacity {
+		t.Fatalf("deferral of 5: %+v", e.s.Deferrals())
+	}
+	for id, h := range held {
+		if h.Err() != nil {
+			t.Fatalf("durable channel %d ended: %v", id, h.Err())
+		}
+	}
+	// A viewer: the last started of 1 to 4 gives way.
+	h := e.viewer(6, "s6")
+	defer h.Release(EndOther)
+	if held[4].Err() == nil || held[3].Err() != nil {
+		t.Fatal("not the last started gave way")
+	}
+	if d := e.deferral(4); d == nil || d.Cause != DeferYielded {
+		t.Fatalf("deferral of 4: %+v", e.s.Deferrals())
+	}
+}
+
+// TestReceptionViewerNeverFreed is the viewer part of AK-L-360 (100 rounds in random order): every
+// durable channel has a viewer; a further viewer gets «ausgelastet», no durable channel with a
+// consumer gives way or is deferred, no viewer ends; when the last viewer of a durable channel
+// goes, it may give way from then on.
+func TestReceptionViewerNeverFreed(t *testing.T) {
+	e := rcpNew(t, 6, 4)
+	e.rcpFill(1, 2, 3, 4)
+	var viewers []*Hold
+	for id := int64(1); id <= 4; id++ {
+		viewers = append(viewers, e.viewer(id, "s"+strconv.FormatInt(id, 10)))
+	}
+	for round := range 100 {
+		id := int64(5 + rand.IntN(2))
+		var err error
+		switch rand.IntN(2) {
+		case 0:
+			_, err = e.s.Acquire(t.Context(), id, "x"+strconv.Itoa(round))
+		default:
+			_, err = e.s.ReserveBuffer(t.Context())
+			if err == nil {
+				continue // the buffers beside the rings may fit; they free nothing held
+			}
+		}
+		if err != nil && !errors.Is(err, model.ErrLiveCapacity) {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		if err == nil {
+			t.Fatalf("round %d: a viewer got a place that a consumer holds", round)
+		}
+		e.tick(time.Second)
+		for _, v := range viewers {
+			if v.Err() != nil {
+				t.Fatalf("round %d: a viewer ended: %v", round, v.Err())
+			}
+		}
+		if len(e.s.Deferrals()) != 0 {
+			t.Fatalf("round %d: deferred %+v", round, e.s.Deferrals())
+		}
+	}
+	viewers[2].Release(EndOther) // channel 3 without a consumer now
+	h := e.viewer(5, "s5")
+	defer h.Release(EndOther)
+	if d := e.deferral(3); d == nil || d.Cause != DeferYielded {
+		t.Fatalf("deferrals %+v", e.s.Deferrals())
+	}
+}
+
+// TestReceptionDeferAndResume is AK-L-314, AK-L-337 (a) and AK-L-359 (a, c, d): four durable
+// channels fill the places; a viewer on a fifth defers the last started; the place free for 30 s
+// brings nothing back (no flutter), free for 60 s without a break it comes back by itself; a
+// viewer on a deferred channel starts it at once and the durable hold hangs itself on; a changed
+// strategy ends the deferral; a deferral longer than 10 minutes is reported, then hourly.
+func TestReceptionDeferAndResume(t *testing.T) {
+	e := rcpNew(t, 6, 4)
+	e.rcpFill(1, 2, 3, 4)
+	h := e.viewer(5, "s5")
+	d := e.deferral(4)
+	if d == nil || d.Cause != DeferYielded || d.Reason != ReasonPermanent {
+		t.Fatalf("deferral %+v", d)
+	}
+	e.gone(4)
+	h.Release(EndOther)
+	e.gone(5)
+	e.tick(30 * time.Second)
+	e.tick(29 * time.Second)
+	if e.running()[4] != nil {
+		t.Fatal("restart before 60 s")
+	}
+	// The viewer comes back for 20 s: the 60 s start again.
+	h = e.viewer(5, "s5")
+	e.tick(20 * time.Second)
+	h.Release(EndOther)
+	e.gone(5)
+	e.tick(time.Second) // the criterion holds from here
+	e.tick(59 * time.Second)
+	if e.running()[4] != nil {
+		t.Fatal("restart before 60 s without a break")
+	}
+	e.tick(time.Second)
+	e.settle()
+	if got := e.running()[4]; !slices.Equal(got, []string{ReasonPermanent}) {
+		t.Fatalf("channel 4 after 60 s: %v", got)
+	}
+	e.tick(time.Second)
+	if e.deferral(4) != nil {
+		t.Fatal("deferral stays after the restart")
+	}
+
+	// A viewer on a deferred channel starts it at once; the durable hold hangs itself on.
+	h = e.viewer(5, "s5")
+	if e.deferral(4) == nil {
+		t.Fatal("no deferral")
+	}
+	h.Release(EndOther)
+	e.gone(5)
+	v := e.viewer(4, "s4")
+	if got := e.running()[4]; !slices.Equal(got, []string{ReasonViewer, ReasonPermanent}) || e.deferral(4) != nil {
+		t.Fatalf("channel 4 with a viewer: %v, %+v", got, e.deferral(4))
+	}
+	v.Release(EndByViewer)
+	if e.running()[4] == nil {
+		t.Fatal("the durable hold did not keep the stream")
+	}
+
+	// Deferred and the strategy changes: the deferral ends, the channel rests.
+	h = e.viewer(5, "s5")
+	defer h.Release(EndOther)
+	if e.deferral(4) == nil {
+		t.Fatal("no deferral")
+	}
+	e.store.strategy(4, StrategyOnDemand, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	if len(e.s.Deferrals()) != 0 {
+		t.Fatalf("deferrals after the strategy changed: %+v", e.s.Deferrals())
+	}
+
+	// The report: after 10 minutes, then hourly.
+	e.store.strategy(4, StrategyPermanent, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	if d := e.deferral(4); d == nil || d.Cause != DeferCapacity {
+		t.Fatalf("deferral %+v", d)
+	}
+	e.tick(9 * time.Minute)
+	e.tick(time.Minute)
+	e.tick(30 * time.Minute)
+	e.tick(30 * time.Minute)
+	e.alerts.mu.Lock()
+	n := len(e.alerts.deferred)
+	e.alerts.mu.Unlock()
+	if n != 2 {
+		t.Fatalf("%d reports, want 2 (after 10 min, after an hour more)", n)
+	}
+}
+
+// TestReceptionResumeRetry is the escalation of AK-L-337: after a failed restart the next one
+// waits 60 s, 5 min, then every 15 min.
+func TestReceptionResumeRetry(t *testing.T) {
+	e := rcpNew(t, 1, 4)
+	r := e.s.rcp
+	now := rcpStart
+	e.s.mu.Lock()
+	defer e.s.mu.Unlock()
+	r.deferLocked(1, holdPermanent, DeferCapacity, 0, 0, now)
+	for i, want := range []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 15 * time.Minute} {
+		r.deferred[1].resuming = true
+		r.deferLocked(1, holdPermanent, DeferSourceRejected, 9, 0, now)
+		d := r.deferred[1]
+		if d.Attempts != i+1 || d.NextAttempt.Sub(now) != want || d.Cause != DeferSourceRejected || d.Since != now {
+			t.Fatalf("failure %d: %+v", i+1, d)
+		}
+	}
+	// The criterion of the cause source: 60 s without another connection to the source.
+	d := r.deferred[1]
+	d.NextAttempt = time.Time{}
+	src := e.s.sourceLocked(9)
+	src.open[&stream{}] = now
+	if r.resumeDueLocked(d, now) || !d.fitSince.IsZero() {
+		t.Fatal("criterion with another connection open")
+	}
+	clear(src.open)
+	r.resumeDueLocked(d, now)
+	if r.resumeDueLocked(d, now.Add(59*time.Second)) || !r.resumeDueLocked(d, now.Add(time.Minute)) {
+		t.Fatal("criterion of 60 s without a connection")
+	}
+}
+
+// TestReceptionStaggeredStart is the CI part of AK-L-280 and AK-L-065 (without recordings): 20
+// permanent channels on 2 sources start by themselves after the start of the server, at most
+// 2 starts a second and never two at once on the same source; those the caps do not carry are
+// deferred and reported once with their number.
+func TestReceptionStaggeredStart(t *testing.T) {
+	e := rcpNew(t, 20, 16)
+	e.res.setConfig(func(c *model.LiveConfig) { c.EffectiveRingBudgetMB = 512 })
+	for i := int64(1); i <= 20; i++ {
+		e.res.chans[i].entries[0].SourceID = 1 + i%2
+		e.setMode(i, "wait")
+		e.store.strategy(i, StrategyPermanent, 0)
+		e.store.set(func(p *receptionPlan) {
+			for j := range p.Channels {
+				p.Channels[j].FirstSource = 1 + p.Channels[j].ID%2
+			}
+		})
+	}
+	started := 0
+	for tick := range 40 {
+		before := e.connectsSoon(started)
+		e.tick(time.Second)
+		now := e.connectsSoon(before)
+		if now-before > 2 {
+			t.Fatalf("tick %d: %d starts", tick, now-before)
+		}
+		// Never two pending at once on the same source.
+		e.s.mu.Lock()
+		pending := map[int64]int{}
+		for _, st := range e.s.streams {
+			if !st.ending && !st.isReady() {
+				pending[st.cur.SourceID]++
+			}
+		}
+		e.s.mu.Unlock()
+		for src, n := range pending {
+			if n > 1 {
+				t.Fatalf("tick %d: %d pending starts on source %d", tick, n, src)
+			}
+		}
+		// Let the pending ones run.
+		e.s.mu.Lock()
+		var ids []int64
+		for id, st := range e.s.streams {
+			if !st.isReady() && !st.ending {
+				ids = append(ids, id)
+			}
+		}
+		e.s.mu.Unlock()
+		for _, id := range ids {
+			e.setMode(id, "")
+			select {
+			case <-e.release(id):
+			default:
+				close(e.release(id))
+			}
+		}
+		started = now
+	}
+	e.settle()
+	if n := len(e.running()); n != 16 {
+		t.Fatalf("%d running, want 16", n)
+	}
+	if n := len(e.s.Deferrals()); n != 4 {
+		t.Fatalf("%d deferred, want 4", n)
+	}
+	e.alerts.mu.Lock()
+	defer e.alerts.mu.Unlock()
+	if !slices.Equal(e.alerts.atStart, []int{4}) {
+		t.Fatalf("report at the start: %v", e.alerts.atStart)
+	}
+}
+
+// connectsSoon waits briefly for the receivers of the starts of a tick and returns the count.
+func (e *rcpEnv) connectsSoon(prev int) int {
+	deadline := time.Now().Add(100 * time.Millisecond)
+	n := int(e.connects.Load())
+	for time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+		if m := int(e.connects.Load()); m != n {
+			n, deadline = m, time.Now().Add(50*time.Millisecond)
+		}
+	}
+	_ = prev
+	return n
+}
+
+// TestReceptionHiddenChannel: a channel that is disabled loses its holds other than viewers at
+// once (T-29, 5.3): a durable channel without a viewer ends, one with a viewer runs on.
+func TestReceptionHiddenChannel(t *testing.T) {
+	e := rcpNew(t, 2, 4)
+	e.rcpFill(1, 2)
+	v := e.viewer(2, "s2")
+	defer v.Release(EndOther)
+	e.s.ChannelChanged(1, false)
+	e.s.ChannelChanged(2, false)
+	e.gone(1)
+	if got := e.running()[2]; !slices.Equal(got, []string{ReasonViewer}) {
+		t.Fatalf("channel 2: %v", got)
+	}
+}
