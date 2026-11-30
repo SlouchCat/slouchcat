@@ -33,6 +33,24 @@ func (q *Queries) CountLiveNetTargets(ctx context.Context, sourceID sql.NullInt6
 	return count, err
 }
 
+const deleteLiveEPGNetTarget = `-- name: DeleteLiveEPGNetTarget :execrows
+DELETE FROM live_net_targets WHERE id = ?1 AND epg_source_id = ?2
+`
+
+type DeleteLiveEPGNetTargetParams struct {
+	ID          int64
+	EpgSourceID sql.NullInt64
+}
+
+// Revoking one target of an EPG source (stage 2, LA-10).
+func (q *Queries) DeleteLiveEPGNetTarget(ctx context.Context, arg DeleteLiveEPGNetTargetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteLiveEPGNetTarget, arg.ID, arg.EpgSourceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteLiveNetTarget = `-- name: DeleteLiveNetTarget :execrows
 DELETE FROM live_net_targets WHERE id = ?1 AND source_id = ?2
 `
@@ -95,15 +113,16 @@ func (q *Queries) GetLiveNetTarget(ctx context.Context, arg GetLiveNetTargetPara
 }
 
 const insertLiveNetTarget = `-- name: InsertLiveNetTarget :one
-INSERT INTO live_net_targets (source_id, proto, family, address, prefix_len, port_from, port_to, hostname,
-                              confirmed_by, confirmed_at, wide_confirmed_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11)
+INSERT INTO live_net_targets (source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to,
+                              hostname, confirmed_by, confirmed_at, wide_confirmed_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+        ?10, ?11, ?12)
 RETURNING id
 `
 
 type InsertLiveNetTargetParams struct {
 	SourceID        sql.NullInt64
+	EpgSourceID     sql.NullInt64
 	Proto           string
 	Family          int64
 	Address         string
@@ -116,9 +135,11 @@ type InsertLiveNetTargetParams struct {
 	WideConfirmedAt sql.NullInt64
 }
 
+// Exactly one of source_id and epg_source_id (the CHECK of the table).
 func (q *Queries) InsertLiveNetTarget(ctx context.Context, arg InsertLiveNetTargetParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveNetTarget,
 		arg.SourceID,
+		arg.EpgSourceID,
 		arg.Proto,
 		arg.Family,
 		arg.Address,
@@ -136,12 +157,55 @@ func (q *Queries) InsertLiveNetTarget(ctx context.Context, arg InsertLiveNetTarg
 }
 
 const listAllLiveNetTargets = `-- name: ListAllLiveNetTargets :many
-SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets ORDER BY source_id, proto, family, address, prefix_len, port_from, id
+SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE source_id IS NOT NULL
+ORDER BY source_id, proto, family, address, prefix_len, port_from, id
 `
 
-// The targets of every source, for the guards per source and rule version.
+// The targets of every live source, for the guards per source and rule version.
 func (q *Queries) ListAllLiveNetTargets(ctx context.Context) ([]LiveNetTarget, error) {
 	rows, err := q.db.QueryContext(ctx, listAllLiveNetTargets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveNetTarget{}
+	for rows.Next() {
+		var i LiveNetTarget
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceID,
+			&i.EpgSourceID,
+			&i.Proto,
+			&i.Family,
+			&i.Address,
+			&i.PrefixLen,
+			&i.PortFrom,
+			&i.PortTo,
+			&i.Hostname,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.WideConfirmedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveEPGNetTargets = `-- name: ListLiveEPGNetTargets :many
+SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_from, port_to, hostname, confirmed_by, confirmed_at, wide_confirmed_at FROM live_net_targets WHERE epg_source_id = ? ORDER BY proto, family, address, prefix_len, port_from, id
+`
+
+// The targets of one EPG source (stage 2).
+func (q *Queries) ListLiveEPGNetTargets(ctx context.Context, epgSourceID sql.NullInt64) ([]LiveNetTarget, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveEPGNetTargets, epgSourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +252,9 @@ SELECT id, source_id, epg_source_id, proto, family, address, prefix_len, port_fr
 // holds a secret: address, ports and hostname are part of the backup. The service checks the rules
 // the schema cannot (at most 16 rows per source, no gateway, nothing that can never be confirmed)
 // and raises live_sources.rules_rev with BumpLiveSourceRules in the same transaction as every
-// change here. Times are Unix milliseconds.
+// change here. Times are Unix milliseconds. Since stage 2 a row belongs to a live source
+// (source_id) or to an EPG source (epg_source_id, tcp only, E-28-25 (a)); an EPG source has no
+// rule revision in the table, the catalogue ends its running fetch in memory.
 func (q *Queries) ListLiveNetTargets(ctx context.Context, sourceID sql.NullInt64) ([]LiveNetTarget, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveNetTargets, sourceID)
 	if err != nil {

@@ -134,6 +134,8 @@ type Service struct {
 	spent     map[[sha256.Size]byte]time.Time
 	imports   map[int64]context.CancelCauseFunc
 	testScope int64
+	// epg is the dialer of the EPG sources (epgdialer.go, stage 2).
+	epg epgState
 
 	// logoMu keeps an uploaded logo and the logo job of the same channel apart (logo_upload.go);
 	// logoSem holds the decodeSlots of logos decoded at once (logo.go).
