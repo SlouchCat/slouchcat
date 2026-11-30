@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -37,6 +38,8 @@ type Admin struct {
 	share       func(pct int) error
 	now         func() time.Time
 	network     string
+	timeshift   AdminTimeshift
+	storage     AdminStorage
 }
 
 // AdminOptions configure NewAdmin.
@@ -59,6 +62,23 @@ type AdminOptions struct {
 	// RemindersPaused reports whether the job type livetv.reminder.fire is paused (the warning
 	// reminders_paused of LA-01); nil reports nothing.
 	RemindersPaused func(ctx context.Context) (bool, error)
+	// Timeshift are the session buffers of stage 4 (timeshift.Pool) and Storage the location
+	// «Timeshift» (storage.Manager); nil without stage 4, then the overview reports neither.
+	Timeshift AdminTimeshift
+	Storage   AdminStorage
+}
+
+// AdminTimeshift is the part of the session buffers the administration needs (timeshift.Pool): the
+// settings of LA-15, which act at once, and the sums of LA-01.
+type AdminTimeshift interface {
+	SetSettings(maxMinutes int, capBytes int64)
+	Stats() timeshift.Stats
+}
+
+// AdminStorage is the health of the location «Timeshift» (storage.Manager, timeshift.Space). It
+// reads no file system, so a share that hangs holds up no overview.
+type AdminStorage interface {
+	Health() (health string, since time.Time)
 }
 
 // AdminEPG is the part of the EPG sources the administration needs (epg.Service): the sources
@@ -79,7 +99,7 @@ const (
 // NewAdmin returns the administration of live TV.
 func NewAdmin(o AdminOptions) *Admin {
 	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now,
-		network: o.Network, epg: o.EPG, paused: o.RemindersPaused}
+		network: o.Network, epg: o.EPG, paused: o.RemindersPaused, timeshift: o.Timeshift, storage: o.Storage}
 	if a.network == "" {
 		a.network = NetworkBridge
 	}
@@ -104,9 +124,23 @@ func (a *Admin) ApplyShare(ctx context.Context) error {
 	return a.share(cfg.TranscodeSharePct)
 }
 
+// ApplyTimeshift hands the stored longest time shift and cap to the session buffers (at the start).
+func (a *Admin) ApplyTimeshift(ctx context.Context) error {
+	if a.timeshift == nil {
+		return nil
+	}
+	cfg, err := a.Config(ctx)
+	if err != nil {
+		return err
+	}
+	a.timeshift.SetSettings(cfg.TimeshiftMaxMinutes, cfg.TimeshiftCapBytes)
+	return nil
+}
+
 // UpdateConfig changes the settings and applies the transcode share at once. A change of the
 // guide window (days ahead, hours back) reads every EPG source again (09 2.3: the cached file,
-// the source is not asked).
+// the source is not asked). A change of the longest time shift or of the cap acts on the running
+// session buffers at once (AK-L-154, 10 3.3): SetSettings returns without waiting for the disk.
 func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
 	window := a.epg != nil && (u.EPGDays != nil || u.EPGLookbackHours != nil)
 	var before model.LiveConfig
@@ -119,6 +153,9 @@ func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (mod
 	cfg, err := a.Catalog.UpdateConfig(ctx, u)
 	if err != nil {
 		return cfg, err
+	}
+	if a.timeshift != nil && (u.TimeshiftMaxMinutes != nil || u.TimeshiftCapBytes != nil) {
+		a.timeshift.SetSettings(cfg.TimeshiftMaxMinutes, cfg.TimeshiftCapBytes)
 	}
 	if window && (cfg.EPGDays != before.EPGDays || cfg.EPGLookbackHours != before.EPGLookbackHours) {
 		if err := a.epg.Reimport(ctx, 0); err != nil {
@@ -266,6 +303,7 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 	if err := a.epgOverview(ctx, &out); err != nil {
 		return model.LiveOverview{}, err
 	}
+	a.timeshiftOverview(&out)
 	noPackets := a.NoPackets()
 	out.Attention = append(out.Attention, noPackets...)
 	out.Network = a.networkState(len(noPackets) > 0)
@@ -321,6 +359,26 @@ func (a *Admin) receptionOverview(out *model.LiveOverview) {
 	}
 	card.OverHalf = a.limits.maxIngests > 0 && 2*durable > a.limits.maxIngests
 	out.DeferredPermanent = card
+}
+
+// timeshiftOverview adds the session buffers of stage 4 to the overview (LA-01, contract 1.51.0):
+// the bytes on the location in use, which the cap counts, the running buffers and the health of the
+// location «Timeshift»; a location that is not ready is storage_problem in «Braucht Aufmerksamkeit»
+// with its health as code (the report to the administrators goes through notify,
+// LiveStorageProblem). Sums only: no buffer per profile or channel (12, 15 4).
+func (a *Admin) timeshiftOverview(out *model.LiveOverview) {
+	if a.timeshift != nil {
+		st := a.timeshift.Stats()
+		out.TimeshiftBytes, out.TimeshiftBuffers = &st.PlaceBytes, &st.Buffers
+	}
+	if a.storage == nil {
+		return
+	}
+	health, since := a.storage.Health()
+	out.TimeshiftStorage = health
+	if health != "" && health != model.LiveStorageReady {
+		out.Attention = append(out.Attention, model.LiveAttention{Kind: "storage_problem", Code: health, Since: since})
+	}
 }
 
 // deferAttention is how long a channel is deferred before «Braucht Aufmerksamkeit» names it: the
