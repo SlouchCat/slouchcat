@@ -108,7 +108,12 @@ describe('profile form: live TV', () => {
     const toggle = within(dialog).getByRole('switch', { name: 'Timeshift' });
     expect(toggle).toBeChecked();
     await user.click(within(dialog).getByRole('switch', { name: 'Live-TV' }));
-    expect(toggle).toBeDisabled();
+    // Locked, but focusable with its reason (LS-21); a press changes nothing.
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription('Zuerst Live-TV einschalten.');
+    await user.click(toggle);
     expect(toggle).not.toBeChecked();
     expect(within(dialog).getByText('Zuerst Live-TV einschalten.')).toBeVisible();
     expect(dialog).toHaveTextContent('Live-TV: aus · Timeshift: aus');
@@ -126,13 +131,12 @@ describe('profile form: live TV', () => {
     ]);
     expect(within(dialog).getByRole('switch', { name: 'Live-TV' })).toBeEnabled();
     const toggle = within(dialog).getByRole('switch', { name: 'Timeshift' });
-    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toBeDisabled();
     expect(toggle).not.toBeChecked();
-    expect(
-      within(dialog).getByText(
-        'Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.',
-      ),
-    ).toBeVisible();
+    expect(toggle).toHaveAccessibleDescription(
+      'Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.',
+    );
   });
 
   it('shows no «Timeshift» on a server that does not know it', async () => {

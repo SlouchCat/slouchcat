@@ -1,6 +1,6 @@
 import type { AccountAccessUpdate, AdminAccount } from '@slouchcat/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, type FormEvent } from 'react';
+import { useId, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
@@ -324,6 +324,7 @@ export function LiveFields({
   onChange: (next: LiveSwitches) => void;
 }) {
   const { t } = useTranslation();
+  const timeshiftHint = useId();
   const timeshift = value.tv && value.timeshift;
   const state = (on: boolean) => t(on ? 'admin.accounts.live.on' : 'admin.accounts.live.off');
   return (
@@ -345,15 +346,17 @@ export function LiveFields({
             {t('admin.accounts.live.revoke')}
           </Notice>
         )}
+        {/* Locked without «Live-TV», but focusable with its reason (LS-21, review 21). */}
         <Switch
           name="liveTimeshift"
           isSelected={timeshift}
-          isDisabled={!value.tv}
+          isLocked={!value.tv}
+          aria-describedby={timeshiftHint}
           onChange={(next) => onChange({ ...value, timeshift: next })}
         >
           {t('admin.accounts.live.timeshift')}
         </Switch>
-        <Text tone="secondary" variant="caption">
+        <Text tone="secondary" variant="caption" id={timeshiftHint}>
           {t(
             value.tv ? 'admin.accounts.live.timeshiftHelp' : 'admin.accounts.live.timeshiftLocked',
           )}

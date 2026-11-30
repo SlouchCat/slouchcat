@@ -419,14 +419,19 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
     const timeshift = within(other).getByRole('switch', { name: 'Timeshift' });
     expect(timeshift).toBeChecked();
 
-    // Without «Live-TV» it is off and locked; back on, it has its value again (DR-22).
+    // Without «Live-TV» it is off and locked, but focusable with its reason (LS-21); a press
+    // changes nothing. Back on, it has its value again (DR-22).
     await user.click(tv);
-    expect(timeshift).toBeDisabled();
+    expect(timeshift).toHaveAttribute('aria-disabled', 'true');
+    expect(timeshift).not.toBeDisabled();
     expect(timeshift).not.toBeChecked();
+    expect(timeshift).toHaveAccessibleDescription(/^Timeshift braucht «Live-TV»\./);
     expect(within(other).getByText(/^Timeshift braucht «Live-TV»\./)).toBeVisible();
+    await user.click(timeshift);
+    expect(timeshift).not.toBeChecked();
     expect(fold).toHaveAccessibleDescription('aus');
     await user.click(tv);
-    expect(timeshift).toBeEnabled();
+    expect(timeshift).not.toHaveAttribute('aria-disabled');
     expect(timeshift).toBeChecked();
 
     // Only «Timeshift» away: what ends stands below, and only this switch is sent.

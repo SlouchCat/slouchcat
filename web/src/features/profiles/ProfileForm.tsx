@@ -1,7 +1,7 @@
 import type { PlaybackPrefs, Profile, ProfileRequest } from '@slouchcat/api-client';
 import { accentNames, type AccentName } from '@slouchcat/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
@@ -156,6 +156,7 @@ export function ProfileForm({
     : liveShown
       ? 'live.profile.timeshiftHelp'
       : 'live.profile.needsLive';
+  const timeshiftHintId = useId();
   const onOff = (on: boolean) => t(on ? 'live.profile.on' : 'live.profile.off');
   // The playback preferences as the profile holds them. A new profile leaves them to the server
   // until they are changed: it starts them from the language chosen above (F-12), so the fields
@@ -345,10 +346,13 @@ export function ProfileForm({
           </Text>
           {hasTimeshift && (
             <>
+              {/* Locked under the cap of the account or without «Live-TV», but focusable with
+                  its reason (LS-21, review 21). */}
               <Switch
                 name="canLiveTimeshift"
                 isSelected={timeshiftShown}
-                isDisabled={timeshiftLocked}
+                isLocked={timeshiftLocked}
+                aria-describedby={timeshiftHintId}
                 onChange={(on) => {
                   setTimeshiftTouched(true);
                   setCanTimeshift(on);
@@ -356,7 +360,7 @@ export function ProfileForm({
               >
                 {t('live.profile.timeshift')}
               </Switch>
-              <Text tone="secondary" variant="caption">
+              <Text tone="secondary" variant="caption" id={timeshiftHintId}>
                 {t(timeshiftHint)}
               </Text>
             </>
