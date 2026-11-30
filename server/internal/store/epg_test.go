@@ -407,3 +407,23 @@ func TestEPGSourcesNoTitleTables(t *testing.T) {
 		}
 	}
 }
+
+// C8 of the review of stage 2: FTSQueryRefused names a refused MATCH expression and nothing else.
+func TestFTSQueryRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := openTestEPG(t, filepath.Join(t.TempDir(), "epg.db"))
+	for _, expr := range []string{`"open`, `AND`, `tatort AND`, `(`} {
+		_, err := db.Read.ExecContext(ctx, `SELECT rowid FROM epg_titles_fts WHERE epg_titles_fts MATCH ?`, expr)
+		if !FTSQueryRefused(err) {
+			t.Errorf("%q: syntax error not refused: %v", expr, err)
+		}
+	}
+	_, err := db.Read.ExecContext(ctx, `SELECT rowid FROM epg_titles_gone WHERE x MATCH ?`, `a`)
+	if err == nil || FTSQueryRefused(err) {
+		t.Errorf("another error counted as refused: %v", err)
+	}
+	if FTSQueryRefused(nil) || FTSQueryRefused(errors.New("fts5: not from sqlite")) {
+		t.Error("nil or a foreign error counted as refused")
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/epg/xmltv"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
+	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/epgq"
 )
 
@@ -54,14 +55,36 @@ func guideMatch(text string) string {
 	return strings.Join(terms, " ")
 }
 
+// guideSearcher is the bucket of one profile with the time of its last search.
+type guideSearcher struct {
+	l    *ratelimit.Limiter
+	last time.Time
+}
+
+// guideSearchIdle is how long a bucket stays after the last search of its profile. A bucket is
+// full again after guideSearchBurst/guideSearchPerSecond (2 s), so a bucket idle this long is
+// the same as a new one, and the map does not grow with every profile that ever searched.
+const guideSearchIdle = time.Minute
+
 // allowSearch takes one search of the profile from its bucket.
 func (g *Guide) allowSearch(profileID int64) error {
+	now := g.now()
 	g.searchMu.Lock()
-	l, ok := g.search[profileID]
-	if !ok {
-		l = ratelimit.New("live-programme-search", guideSearchPerSecond, guideSearchBurst, ratelimit.WithClock(g.now))
-		g.search[profileID] = l
+	if now.Sub(g.searchSwept) >= guideSearchIdle {
+		for id, b := range g.search {
+			if now.Sub(b.last) >= guideSearchIdle {
+				delete(g.search, id)
+			}
+		}
+		g.searchSwept = now
 	}
+	b, ok := g.search[profileID]
+	if !ok {
+		b = &guideSearcher{l: ratelimit.New("live-programme-search", guideSearchPerSecond, guideSearchBurst, ratelimit.WithClock(g.now))}
+		g.search[profileID] = b
+	}
+	b.last = now
+	l := b.l
 	g.searchMu.Unlock()
 	if !l.Allow() {
 		return &model.LiveTooFastError{RetryAfter: time.Second / guideSearchPerSecond}
@@ -180,10 +203,14 @@ func (g *Guide) searchText(ctx context.Context, m guideMapped, ids []int64, text
 		return nil
 	}
 	titles, err := m.q.GuideSearchTitleIDs(ctx, epgq.GuideSearchTitleIDsParams{Expr: expr, Lim: guideSearchTitles})
-	if err != nil {
+	switch {
+	case store.FTSQueryRefused(err):
 		// A refused expression is no hit (AK-L-259); nothing of the input goes into the log.
 		g.log.Debug("live programme search refused by fts5")
 		return nil
+	case err != nil:
+		// Any other error (busy, I/O, a damaged index) is one of the server (C8 of the review).
+		return fmt.Errorf("search programme titles: %w", err)
 	}
 	if len(titles) == 0 {
 		return nil

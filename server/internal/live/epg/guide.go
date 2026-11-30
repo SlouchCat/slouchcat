@@ -19,7 +19,6 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/model"
-	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/epgq"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -73,8 +72,9 @@ type Guide struct {
 	log      *slog.Logger
 	now      func() time.Time
 
-	searchMu sync.Mutex
-	search   map[int64]*ratelimit.Limiter // per profile, like listLiveChannels with q (08 8)
+	searchMu    sync.Mutex
+	search      map[int64]*guideSearcher // per profile, like listLiveChannels with q (08 8)
+	searchSwept time.Time
 }
 
 // Limits of the guide.
@@ -98,7 +98,7 @@ func NewGuide(o GuideOptions) *Guide {
 		log = slog.Default()
 	}
 	g := &Guide{read: liveq.New(o.DB.Read), epg: o.EPG, channels: o.Channels, log: log, now: time.Now,
-		search: map[int64]*ratelimit.Limiter{}}
+		search: map[int64]*guideSearcher{}}
 	g.images = newImageStore(o.Fetch, o.CacheDir, log, func() time.Time { return g.now() })
 	return g
 }

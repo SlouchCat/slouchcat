@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
-	"github.com/slouchcat/slouchcat/server/internal/ratelimit"
 )
 
 // Details, search and start page of the guide (AK-L-110 genres, AK-L-259 hostile search input,
@@ -141,7 +140,7 @@ func TestGuideSearch(t *testing.T) {
 		if q.Limit == 0 {
 			q.Limit = 50
 		}
-		h.g.search = map[int64]*ratelimit.Limiter{} // no throttling between the cases
+		h.g.search = map[int64]*guideSearcher{} // no throttling between the cases
 		page, err := h.g.SearchProgrammes(h.ctx, h.adult, q)
 		if err != nil {
 			t.Fatalf("%+v: %v", q, err)
@@ -201,7 +200,7 @@ func TestGuideSearch(t *testing.T) {
 		`tatort AND`, `OR`, `NOT tatort`, `(`, `)`, `-tatort`, `+`, `'; DROP TABLE epg_titles; --`, "\x00\x01", strings.Repeat("ä", 100),
 		`{text}: tatort`, `tat ort`, "\u202etatort"} {
 		page, err := h.g.SearchProgrammes(h.ctx, h.adult, model.LiveProgrammeSearch{Q: q, Limit: 10})
-		h.g.search = map[int64]*ratelimit.Limiter{}
+		h.g.search = map[int64]*guideSearcher{}
 		var verr *model.ValidationError
 		if utf8.RuneCountInString(q) < 2 && errors.As(err, &verr) {
 			continue // one character is too short, as the contract says
@@ -236,7 +235,7 @@ func TestGuideSearch(t *testing.T) {
 		t.Errorf("no right: %v", err)
 	}
 	var tooFast *model.LiveTooFastError
-	h.g.search = map[int64]*ratelimit.Limiter{}
+	h.g.search = map[int64]*guideSearcher{}
 	for i := range 11 {
 		_, err := h.g.SearchProgrammes(h.ctx, h.adult, model.LiveProgrammeSearch{Q: "tatort", Limit: 10})
 		if i < 10 && err != nil || i == 10 && !errors.As(err, &tooFast) {
@@ -294,5 +293,33 @@ func TestGuideHomeRows(t *testing.T) {
 	}
 	if len(home.Favorites) != 1 || !home.Favorites[0].HasEPG {
 		t.Errorf("favourites = %+v", home.Favorites)
+	}
+}
+
+// C8 of the review of stage 2: only a refused FTS5 expression is an empty page; another error of
+// epg.db (here the search index is gone) is an error. The buckets of profiles that stopped
+// searching go after a minute.
+func TestGuideSearchErrorsAndBuckets(t *testing.T) {
+	t.Parallel()
+	h := newGuideHarness(t, guideNow)
+	h.add(h.epgA, guideProg{Start: guideNow.Add(time.Hour), Stop: guideNow.Add(2 * time.Hour), Title: "Tatort"})
+	for _, s := range []model.Session{h.owner, h.adult, h.child} {
+		if _, err := h.g.SearchProgrammes(h.ctx, s, model.LiveProgrammeSearch{Q: "tatort", Limit: 10}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(h.g.search); n != 3 {
+		t.Fatalf("%d buckets", n)
+	}
+	h.now = guideNow.Add(2 * time.Minute)
+	if _, err := h.g.SearchProgrammes(h.ctx, h.adult, model.LiveProgrammeSearch{Q: "tatort", Limit: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := h.g.search[h.adult.Profile.ID]; !ok || len(h.g.search) != 1 {
+		t.Errorf("buckets after a minute: %d", len(h.g.search))
+	}
+	guideExec(t, h.epgDB.Write, `DROP TABLE epg_titles_fts`)
+	if _, err := h.g.SearchProgrammes(h.ctx, h.adult, model.LiveProgrammeSearch{Q: "tatort", Limit: 10}); err == nil {
+		t.Error("a search without its index answered an empty page")
 	}
 }

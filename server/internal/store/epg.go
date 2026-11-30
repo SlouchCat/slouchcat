@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"runtime"
+	"strings"
 	"sync"
 
 	"modernc.org/sqlite"
@@ -191,4 +192,18 @@ func checkEPGFile(ctx context.Context, tx *sql.Tx) error {
 		return fmt.Errorf("%w: quick check failed", ErrEPGCorrupt)
 	}
 	return nil
+}
+
+// FTSQueryRefused reports whether err is SQLite refusing an FTS5 query expression (a syntax
+// error of the MATCH text): the search of the guide answers it as no hit. Any other error, busy,
+// I/O or a damaged index among them, is not.
+func FTSQueryRefused(err error) bool {
+	var se *sqlite.Error
+	if !errors.As(err, &se) || se.Code()&0xFF != sqlite3.SQLITE_ERROR {
+		return false
+	}
+	// The messages of the expression parser of FTS5 ("fts5: syntax error near ...", "fts5: ...
+	// queries are not supported", "unterminated string").
+	msg := se.Error()
+	return strings.Contains(msg, "fts5:") || strings.Contains(msg, "unterminated string")
 }
