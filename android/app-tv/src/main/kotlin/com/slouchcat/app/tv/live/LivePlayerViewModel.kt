@@ -11,9 +11,14 @@ import com.slouchcat.core.media.data.all
 import com.slouchcat.core.media.data.contract
 import com.slouchcat.core.media.data.zapList
 import com.slouchcat.core.media.data.zapLists
+import com.slouchcat.core.player.LiveAskStore
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.LiveMessage
+import com.slouchcat.core.player.LivePosition
+import com.slouchcat.core.player.LiveSeekEnd
+import com.slouchcat.core.player.LiveShiftMessage
 import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.player.MemoryLiveAskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +45,10 @@ data class LivePlayerUi(
     val missing: Boolean = false,
     /** The channel that plays with what runs on it now and next (stage 2, the banner); absent on an older server. */
     val nowNext: LiveChannel? = null,
+    /** The player asks before a switch away from a shifted position (LD-10; «Nicht mehr fragen» turns it off on this device). */
+    val ask: Boolean = true,
+    /** A switch chosen from a list waits for the answer of LD-10 (stage 4). */
+    val question: LiveChannel? = null,
 )
 
 /**
@@ -47,16 +56,20 @@ data class LivePlayerUi(
  * the page (one player for every switch), the zap list it came from and the other lists of the
  * channel list (since stage 1b also the groups: «aus einer Gruppe durch die Gruppe»), every channel
  * for the number entry, «letzter Sender» ([last]). Leaving the page ends the session ([onCleared]).
+ * Since stage 4 the time shift of the controller and LD-10: a channel chosen from a list ([pick])
+ * from a shifted position waits for [answer]; «Nicht mehr fragen» is kept in [askStore].
  */
 class LivePlayerViewModel(
     private val route: LiveWatchRoute,
     private val repository: LiveRepository,
     private val server: () -> HttpUrl?,
+    private val askStore: LiveAskStore = MemoryLiveAskStore(),
     controller: (CoroutineScope) -> LiveController,
 ) : ViewModel() {
     val live: LiveController = controller(viewModelScope)
     val state: StateFlow<LiveState> = live.state
     val messages: Flow<LiveMessage> = live.messages
+    val shiftMessages: Flow<LiveShiftMessage> = live.shiftMessages
 
     private val _ui = MutableStateFlow(LivePlayerUi(list = route.zapList, lists = listOf(route.zapList, LiveZapList.All, LiveZapList.Favorites).distinct()))
     val ui: StateFlow<LivePlayerUi> = _ui.asStateFlow()
@@ -70,6 +83,7 @@ class LivePlayerViewModel(
 
     init {
         load()
+        viewModelScope.launch { askStore.ask.collect { ask -> _ui.update { it.copy(ask = ask) } } }
         // The banner of every channel with what runs on it (`14` 4.10); again when the banner asks.
         viewModelScope.launch {
             state.map { it.channel?.id }.distinctUntilChanged().collect { id -> if (id != null) refreshNow(id) }
@@ -123,6 +137,39 @@ class LivePlayerViewModel(
         state.value.channel?.let { previous = it }
         live.zap(direction)
     }
+
+    /**
+     * A channel chosen from a list, the guide over the picture or a reminder: from a paused position
+     * or one at least a minute behind live it asks first (LD-10, `14` 4.8), else it switches.
+     */
+    fun pick(channel: LiveChannel) {
+        if (channel.id != state.value.channel?.id && _ui.value.ask && live.shifted()) {
+            _ui.update { it.copy(question = channel) }
+        } else {
+            select(channel)
+        }
+    }
+
+    /** The answer of LD-10: [switch] or stay; without [askAgain] the device never asks again. */
+    fun answer(switch: Boolean, askAgain: Boolean = true) {
+        val channel = _ui.value.question ?: return
+        _ui.update { it.copy(question = null) }
+        if (!switch) return
+        if (!askAgain) viewModelScope.launch { askStore.stopAsking() }
+        select(channel)
+    }
+
+    fun togglePause() = live.togglePause()
+
+    fun seekBy(seconds: Int): LiveSeekEnd? = live.seekBy(seconds)
+
+    fun seekTo(dateMs: Long): LiveSeekEnd? = live.seekTo(dateMs)
+
+    fun toLive() = live.toLive()
+
+    fun position(): LivePosition? = live.position()
+
+    fun shifted(): Boolean = live.shifted()
 
     /** LAST_CHANNEL: back to the channel before. */
     fun last() {
