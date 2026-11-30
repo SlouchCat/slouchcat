@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { imageUrl } from '@/api/client';
 import { intlLocale } from '@/i18n';
 import { usePagedList, type PlaceRange } from '@/lib/pagedList';
+import { useWideScreen } from '@/lib/useWideScreen';
 import { Chip, Notice, SearchField, Skeleton, StationLogo, Text } from '@/ui';
 import {
   ActionMenu,
@@ -33,6 +34,8 @@ import styles from './Live.module.css';
 
 /** Typing waits this long before the table follows. */
 const DEBOUNCE_MS = 300;
+/** Cards of a phone per step of «Weitere anzeigen». */
+const CARD_PAGE = 50;
 
 /** The best suggestion by name is «sicher» at rank 90 (09 5.1, E-28-26 (a)). */
 const SURE_RANK = 90;
@@ -80,8 +83,11 @@ export function EpgMappingTab({
     [mode, q],
   );
   const [span, setSpan] = useState<PlaceRange>({ start: 0, end: 0 });
+  // A phone shows the mappings as cards (the table's columns do not fit 390 px): page by page.
+  const wide = useWideScreen();
+  const [shown, setShown] = useState(CARD_PAGE);
   const source = useMemo(() => liveEpgMappingsSource(filter), [filter]);
-  const paged = usePagedList(source, span);
+  const paged = usePagedList(source, wide ? span : { start: 0, end: shown });
   const page: LiveEpgMappingPage | undefined = paged.first.data;
   const counts = page?.counts;
 
@@ -346,17 +352,55 @@ export function EpgMappingTab({
           <Text tone="secondary">
             {t('admin.live.epg.mapping.count', { count: total, number: number.format(total) })}
           </Text>
-          <div className={styles.mappingTable}>
-            <DataTable
-              caption={t('admin.live.epg.mapping.caption')}
-              columns={columns}
-              rows={paged.slots}
-              rowKey={(mapping) => String(mapping.channelId)}
-              layout="fixed"
-              virtual
-              onRange={setSpan}
-            />
-          </div>
+          {wide ? (
+            <div className={styles.mappingTable}>
+              <DataTable
+                caption={t('admin.live.epg.mapping.caption')}
+                columns={columns}
+                rows={paged.slots}
+                rowKey={(mapping) => String(mapping.channelId)}
+                layout="fixed"
+                virtual
+                onRange={setSpan}
+              />
+            </div>
+          ) : (
+            <>
+              <ul className={styles.mappingCards} aria-label={t('admin.live.epg.mapping.caption')}>
+                {paged.slots.slice(0, shown).map((mapping, index) =>
+                  mapping ? (
+                    <li key={mapping.channelId} className={styles.mappingCard}>
+                      {columns.map((column) =>
+                        column.rowHeader ? (
+                          <div key={column.key} className={styles.mappingCardHead}>
+                            {column.cell(mapping)}
+                          </div>
+                        ) : (
+                          <div key={column.key} className={styles.mappingCardField}>
+                            {!column.hideHeader && (
+                              <span className={styles.mappingCardTerm}>{column.header}</span>
+                            )}
+                            <span>{column.cell(mapping)}</span>
+                          </div>
+                        ),
+                      )}
+                    </li>
+                  ) : (
+                    <li key={`slot-${index}`}>
+                      <Skeleton shape="line" />
+                    </li>
+                  ),
+                )}
+              </ul>
+              {shown < total && (
+                <span>
+                  <AriaButton onPress={() => setShown((count) => count + CARD_PAGE)}>
+                    {t('admin.live.epg.mapping.more')}
+                  </AriaButton>
+                </span>
+              )}
+            </>
+          )}
           {paged.failed && (
             <Notice
               tone="danger"

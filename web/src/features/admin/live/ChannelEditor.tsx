@@ -96,6 +96,7 @@ export function ChannelEditor({
       }
       imageUrl={data?.logo.hash ? imageUrl(data.logo) : undefined}
       imageShape="square"
+      imageFallback={data && <StationLogo name={data.name} size="fill" />}
       closeLabel={t('admin.live.editor.close')}
     >
       {channel.isError ? (

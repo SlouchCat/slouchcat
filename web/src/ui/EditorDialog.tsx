@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { useDensityPortalProps } from './adminDensity';
 import { AriaButton } from './AriaButton';
@@ -18,6 +18,11 @@ interface EditorDialogProps {
    * something without a picture (a channel group): the head has no picture place at all.
    */
   imageShape?: 'portrait' | 'landscape' | 'square' | 'none';
+  /**
+   * What the picture place shows without a picture or when it does not load (a channel's
+   * initials), never the browser's sign of a broken image.
+   */
+  imageFallback?: ReactNode;
   /** A link next to the heading («In der Verwaltung öffnen»). */
   link?: ReactNode;
   closeLabel: string;
@@ -39,11 +44,14 @@ export function EditorDialog({
   subtitle,
   imageUrl,
   imageShape = 'portrait',
+  imageFallback,
   link,
   closeLabel,
   children,
 }: EditorDialogProps) {
   const density = useDensityPortalProps();
+  const [failed, setFailed] = useState<string | undefined>(undefined);
+  const shown = imageUrl !== undefined && imageUrl !== failed ? imageUrl : undefined;
   return (
     <ModalOverlay
       className={styles.overlay}
@@ -58,7 +66,16 @@ export function EditorDialog({
           <div className={styles.head}>
             {imageShape !== 'none' && (
               <span className={styles.thumb} data-shape={imageShape} aria-hidden="true">
-                {imageUrl && <img src={imageUrl} alt="" referrerPolicy="no-referrer" />}
+                {shown ? (
+                  <img
+                    src={shown}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailed(shown)}
+                  />
+                ) : (
+                  imageFallback
+                )}
               </span>
             )}
             <div className={styles.heading}>

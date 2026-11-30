@@ -119,6 +119,13 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
   await expect(table.getByRole('row', { name: /Programmdaten Xtream/ })).toContainText(
     'Programmdaten vom',
   );
+  // The hints are folded, their summary in the head; Enter opens them.
+  const hints = page.getByRole('button', { name: /^3 Hinweise/ });
+  await expect(hints).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    page.getByText('1 Import fehlgeschlagen · 1 Datei zurückgehalten · 1 Angebot einer Liste'),
+  ).toBeVisible();
+  await hints.press('Enter');
   // A failed import leaves the old data; TV runs on (09 3.6).
   await expect(
     page.getByText('Import «Programmdaten Xtream» fehlgeschlagen: Server nicht erreichbar'),
@@ -136,14 +143,17 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
   await table.getByRole('button', { name: 'XMLTV Beispiel', exact: true }).press('Enter');
   const runs = page.getByRole('list', { name: 'Letzte Läufe' });
   await expect(runs).toContainText('41 Sendungen mit Ende vor Beginn übersprungen');
-  await expect(runs).toContainText('2 Zeiten in der Lücke der Sommerzeit verschoben (UTC)');
-  await expect(runs).toContainText('Die Liste ist zu gross.');
+  await expect(runs).toContainText(
+    '2 Zeiten lagen in der Stunde, die bei der Umstellung auf Sommerzeit ausfällt, und wurden verschoben (UTC)',
+  );
+  await expect(runs).toContainText('Die Programmdatei ist zu gross.');
+  await expect(runs).toContainText('Fehlerstelle: Byte');
   await expect(page.getByText('https · epg.example.invalid · 443', { exact: true })).toBeVisible();
 
   // The offer of a list (Z-6): the dialog takes its address, never fetched on its own.
   await expect(page.getByText('Die Liste «Kabel Beispiel» nennt Programmdaten')).toBeVisible();
   await expect(
-    page.getByText('Adresse der Programmdaten: https · epg.example.invalid · 443.', {
+    page.getByText('Adresse der Programmdaten: epg.example.invalid.', {
       exact: false,
     }),
   ).toBeVisible();
@@ -197,10 +207,10 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
   await expect(dialog).toContainText('+0100');
   // «Abruf und Zeiten» is folded with its summary; the zone of times without an offset.
   const times = dialog.getByRole('button', { name: /^Abruf und Zeiten/ });
-  await expect(dialog).toContainText('alle 24 Stunden · Zeiten ohne Angabe: UTC');
+  await expect(dialog).toContainText('alle 24 Stunden · Zeitzone der Datei: UTC');
   await times.press('Enter');
   await dialog
-    .getByRole('combobox', { name: 'Zeiten ohne Angabe gelten als' })
+    .getByRole('combobox', { name: 'Zeitzone, wenn die Datei keine angibt' })
     .selectOption('Europe/Zurich');
   await dialog.getByRole('button', { name: 'Quelle anlegen' }).press('Enter');
   await expect(dialog).toHaveCount(0);

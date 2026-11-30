@@ -496,3 +496,41 @@
 .mappingTable {
   --sc-table-fixed-min-width: 72rem;
 }
+
+/* LA-11 on a phone: each mapping as a card, the table's columns one under the other. */
+.mappingCards {
+  display: grid;
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mappingCard {
+  display: grid;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+  font-size: var(--sc-font-size-sm);
+}
+
+.mappingCardHead {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.mappingCardField {
+  display: grid;
+  gap: var(--sc-space-0);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mappingCardTerm {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+  text-transform: uppercase;
+}

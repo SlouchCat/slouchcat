@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ButtonLink, Notice } from '@/ui';
 import { epgOfferHref } from './epgFormat';
-import { siteText } from './format';
+import { siteAddress } from './format';
 import type { LiveSource } from './types';
 
 /**
@@ -23,7 +23,7 @@ export function EpgOfferNotice({ source }: { source: LiveSource }) {
         </ButtonLink>
       }
     >
-      {t('admin.live.epg.offer.body', { site: siteText(t, source.epgOffer.site) ?? '–' })}
+      {t('admin.live.epg.offer.body', { site: siteAddress(source.epgOffer.site) ?? '–' })}
     </Notice>
   );
 }

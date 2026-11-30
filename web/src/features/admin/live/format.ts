@@ -41,6 +41,21 @@ export function siteParts(site: string | undefined): string[] | undefined {
 export const siteText = (t: TFunction, site: string | undefined) =>
   siteParts(site)?.join(t('format.separator'));
 
+/**
+ * The address of a site as people read it: the host, the port only when it is not the scheme's
+ * default («epg.example.invalid», «epg.example.invalid:8080»), for running text such as the offer
+ * of a list (Z-6); the tables keep scheme, host and port apart (`siteText`).
+ */
+export function siteAddress(site: string | undefined): string | undefined {
+  if (!site) return undefined;
+  try {
+    const url = new URL(site);
+    return url.port ? `${url.hostname}:${url.port}` : url.hostname;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The codes the server stores for an import, a test or a stream; unknown ones keep their code. */
 const KNOWN_CODES = new Set([
   'not_a_playlist',
@@ -73,6 +88,8 @@ const KNOWN_CODES = new Set([
   'zip_entries',
   'charset_unknown',
   'not_xmltv',
+  // A held file or an upload without room above the reserve of the cache volume.
+  'disk_reserve',
 ]);
 
 /**
@@ -93,6 +110,10 @@ export function codeText(t: TFunction, code: string | undefined, of?: 'epg'): st
  */
 export function liveProblem(t: TFunction, error: unknown): string {
   if (isApiError(error)) {
+    // An upload without room above the reserve of the cache volume (commit 487fe632).
+    if (error.problem?.errors?.some((entry) => entry.code === 'disk_reserve')) {
+      return t('admin.live.code.disk_reserve');
+    }
     if (error.code === 'live_import_running') return t('admin.live.errors.importRunning');
     if (error.code === 'live_too_fast') return t('admin.live.errors.tooFast');
     if (error.code === 'live_conflict') {

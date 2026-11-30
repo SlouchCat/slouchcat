@@ -162,8 +162,10 @@ test('the switch «Aktiv» asks when something runs; the editor by keyboard @key
   await expect(page).toHaveURL(/edit=1/);
   const dialog = page.getByRole('dialog', { name: 'Testkanal 1' });
   await expect(dialog).toBeVisible();
-  // The logo shows twice: in the head, as in the table (a grey square before), and in «Logo».
-  await expect(dialog.locator('img[src*="/channels/1/logo/"]')).toHaveCount(2);
+  // The logo shows in the head and in «Logo»; a logo that does not load (the stubs have none)
+  // leaves the channel's initials in the head, never the sign of a broken image.
+  await expect(dialog.locator('img[src*="/channels/1/logo/"]')).toHaveCount(1);
+  await expect(dialog.locator('[data-initials]').first()).toBeVisible();
   const panel = (name: string) => dialog.getByRole('button', { name: new RegExp(`^${name}`) });
   for (const name of [
     'Allgemein',

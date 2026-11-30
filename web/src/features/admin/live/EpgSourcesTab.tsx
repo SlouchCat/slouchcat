@@ -30,7 +30,7 @@ import {
 import { EpgSourceDialog } from './EpgSourceDialog';
 import { EPG_STATE_DOT, counterTexts, dayText, heldText, shiftText } from './epgFormat';
 import { EpgTestResult } from './EpgTestResult';
-import { clockText, codeText, intervalText, liveProblem, siteText } from './format';
+import { clockText, codeText, intervalText, liveProblem, siteAddress, siteText } from './format';
 import {
   acceptHeldLiveEpgImport,
   deleteLiveEpgSource,
@@ -135,6 +135,9 @@ export function EpgSourcesTab({
     },
   });
   const [removing, setRemoving] = useState<LiveEpgSource | null>(null);
+  // The hints above the table fold away with their summary in the head (Marco's rule); a run
+  // that needs the reader («Läufe ansehen») opens its row below.
+  const [hintsOpen, setHintsOpen] = useState(false);
   const remove = useMutation({
     mutationFn: (source: LiveEpgSource) => deleteLiveEpgSource(source.id),
     onSuccess: async (_result, source) => {
@@ -152,6 +155,21 @@ export function EpgSourcesTab({
   const failed = list.filter((source) => source.state === 'failed');
   const held = list.filter((source) => source.state === 'held');
   const offers = (channelSources.data ?? []).filter((source) => source.epgOffer);
+  const hintCount = failed.length + held.length + offers.length;
+  // «1 Import fehlgeschlagen · 1 Datei zurückgehalten · 1 Angebot einer Liste» in the head.
+  const hintSummary = [
+    failed.length > 0
+      ? t('admin.live.epg.sources.hintFailed', { count: failed.length, number: failed.length })
+      : undefined,
+    held.length > 0
+      ? t('admin.live.epg.sources.hintHeld', { count: held.length, number: held.length })
+      : undefined,
+    offers.length > 0
+      ? t('admin.live.epg.sources.hintOffer', { count: offers.length, number: offers.length })
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
 
   const columns: DataColumn<LiveEpgSource>[] = [
     {
@@ -268,72 +286,90 @@ export function EpgSourcesTab({
 
   return (
     <div className={styles.stack}>
-      {failed.map((source) => (
-        <Notice
-          key={`failed-${source.id}`}
-          tone="warning"
-          live={false}
-          title={t('admin.live.epg.sources.failedTitle', {
-            name: source.name,
-            reason: codeText(t, source.stateReason, 'epg'),
-          })}
-          actions={
-            <>
-              <AriaButton icon="refresh" onPress={() => refresh.mutate(source)}>
-                {t('admin.live.epg.sources.retry')}
-              </AriaButton>
-              <AriaButton variant="ghost" onPress={() => openRow(source.id)}>
-                {t('admin.live.epg.sources.showRuns')}
-              </AriaButton>
-            </>
-          }
+      {hintCount > 0 && (
+        <BandPanel
+          collapsible
+          isExpanded={hintsOpen}
+          onExpandedChange={setHintsOpen}
+          icon="warning"
+          title={t('admin.live.epg.sources.hints', { count: hintCount })}
+          meta={hintSummary}
         >
-          {source.until === undefined
-            ? t('admin.live.epg.sources.failedBodyEmpty')
-            : t('admin.live.epg.sources.failedBody', {
-                until: clockText(source.until, now, locale),
-              })}
-        </Notice>
-      ))}
-      {held.map((source) => (
-        <Notice
-          key={`held-${source.id}`}
-          tone="warning"
-          live={false}
-          title={t('admin.live.epg.sources.heldTitle', { name: source.name })}
-          actions={
-            <>
-              <AriaButton
-                icon="check"
-                isPending={accept.isPending && accept.variables?.id === source.id}
-                onPress={() => accept.mutate(source)}
+          <div className={styles.stack}>
+            {failed.map((source) => (
+              <Notice
+                key={`failed-${source.id}`}
+                tone="warning"
+                live={false}
+                title={t('admin.live.epg.sources.failedTitle', {
+                  name: source.name,
+                  reason: codeText(t, source.stateReason, 'epg'),
+                })}
+                actions={
+                  <>
+                    <AriaButton icon="refresh" onPress={() => refresh.mutate(source)}>
+                      {t('admin.live.epg.sources.retry')}
+                    </AriaButton>
+                    <AriaButton variant="ghost" onPress={() => openRow(source.id)}>
+                      {t('admin.live.epg.sources.showRuns')}
+                    </AriaButton>
+                  </>
+                }
               >
-                {t('admin.live.epg.sources.acceptHeld')}
-              </AriaButton>
-              <AriaButton variant="ghost" onPress={() => openRow(source.id)}>
-                {t('admin.live.epg.sources.showRuns')}
-              </AriaButton>
-            </>
-          }
-        >
-          {t('admin.live.epg.sources.heldBody')}
-        </Notice>
-      ))}
-      {offers.map((source) => (
-        <Notice
-          key={`offer-${source.id}`}
-          tone="info"
-          live={false}
-          title={t('admin.live.epg.offer.title', { name: source.name })}
-          actions={
-            <AriaButton icon="plus" onPress={() => onDialogChange({ kind: 'new', offer: source })}>
-              {t('admin.live.epg.offer.action')}
-            </AriaButton>
-          }
-        >
-          {t('admin.live.epg.offer.body', { site: siteText(t, source.epgOffer?.site) ?? '–' })}
-        </Notice>
-      ))}
+                {source.until === undefined
+                  ? t('admin.live.epg.sources.failedBodyEmpty')
+                  : t('admin.live.epg.sources.failedBody', {
+                      until: clockText(source.until, now, locale),
+                    })}
+              </Notice>
+            ))}
+            {held.map((source) => (
+              <Notice
+                key={`held-${source.id}`}
+                tone="warning"
+                live={false}
+                title={t('admin.live.epg.sources.heldTitle', { name: source.name })}
+                actions={
+                  <>
+                    <AriaButton
+                      icon="check"
+                      isPending={accept.isPending && accept.variables?.id === source.id}
+                      onPress={() => accept.mutate(source)}
+                    >
+                      {t('admin.live.epg.sources.acceptHeld')}
+                    </AriaButton>
+                    <AriaButton variant="ghost" onPress={() => openRow(source.id)}>
+                      {t('admin.live.epg.sources.showRuns')}
+                    </AriaButton>
+                  </>
+                }
+              >
+                {t('admin.live.epg.sources.heldBody')}
+              </Notice>
+            ))}
+            {offers.map((source) => (
+              <Notice
+                key={`offer-${source.id}`}
+                tone="info"
+                live={false}
+                title={t('admin.live.epg.offer.title', { name: source.name })}
+                actions={
+                  <AriaButton
+                    icon="plus"
+                    onPress={() => onDialogChange({ kind: 'new', offer: source })}
+                  >
+                    {t('admin.live.epg.offer.action')}
+                  </AriaButton>
+                }
+              >
+                {t('admin.live.epg.offer.body', {
+                  site: siteAddress(source.epgOffer?.site) ?? '–',
+                })}
+              </Notice>
+            ))}
+          </div>
+        </BandPanel>
+      )}
       {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
       {tested && (
         <EpgTestResult

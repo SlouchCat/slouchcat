@@ -26,7 +26,7 @@ import {
 } from './epgDraft';
 import { EPG_INTERVALS, EPG_SHIFTS, shiftText, timeZones } from './epgFormat';
 import { EpgTestResult } from './EpgTestResult';
-import { intervalText, liveProblem, siteText } from './format';
+import { intervalText, liveProblem, siteAddress, siteText } from './format';
 import { NetTargetList, type TargetPrefill } from './NetTargetList';
 import {
   hasNewTargets,
@@ -414,7 +414,7 @@ function AddressPart({
       <div className={styles.stack}>
         <Text>{t('admin.live.epg.form.offerLabel', { name: offer.name })}</Text>
         <span className={styles.state}>
-          <code>{siteText(t, offer.epgOffer.site) ?? '–'}</code>
+          <code>{siteAddress(offer.epgOffer.site) ?? '–'}</code>
           <Chip tone="info">{t('admin.live.epg.form.offerChip')}</Chip>
         </span>
         <Text tone="secondary" variant="caption">
