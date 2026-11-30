@@ -82,6 +82,13 @@ class LiveReminderBandTest {
 
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
     fun bandPhoneLargeFont() = band()
+
+    /** At the start (lead «zum Beginn»): «… beginnt jetzt auf …», never «in 0 Min.». */
+    @Test @Config(qualifiers = PHONE)
+    fun atTheStartTheBandSaysNow() {
+        compose.setContent { LiveTest { LiveReminderBandHost(due, due.programme.start, onWatch = {}, onClose = {}) } }
+        compose.onNode(hasText(s(R.string.live_reminder_startsNow, due.programme.title, CHANNELS[1].name))).assertIsDisplayed()
+    }
 }
 
 /** LS-02 «Menü ⋯» of a channel row (`14` 3.2): Senderprogramm, Details zu what runs, Meine Sender. */

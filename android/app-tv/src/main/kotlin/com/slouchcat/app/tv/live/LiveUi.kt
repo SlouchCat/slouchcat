@@ -144,16 +144,17 @@ fun channelLine(channel: LiveChannel): String {
  */
 @Composable
 fun LiveHead(title: String, count: String?, tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) {
+    // The tab row first, at the same place on every page (the guide has it without a title), then the title (mockup `livePage`).
     Column(modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
-        PageHead(SlouchcatIcon.Tv.vector, title, count)
         LiveTabRow(tab, focus, onTab, Modifier.padding(top = TvDimens.xs), guide)
+        PageHead(SlouchcatIcon.Tv.vector, title, count)
     }
 }
 
 /** The tab row alone (LS-04, which needs the height for its rows). */
 @Composable
 fun LiveTabs(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) =
-    LiveTabRow(tab, focus, onTab, modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX), guide)
+    LiveTabRow(tab, focus, onTab, modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.xs), guide)
 
 @Composable
 private fun LiveTabRow(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Unit, modifier: Modifier, guide: Boolean) {

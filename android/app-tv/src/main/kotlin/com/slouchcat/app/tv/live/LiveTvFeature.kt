@@ -504,6 +504,7 @@ private fun guideEvents(
     override fun onChannelProgramme(channel: LiveChannel) = onChannel(channel)
     override fun onSearch() = onSearch()
     override fun onRetry() = vm.retry()
+    override fun onPreview(ref: String?) = vm.onPreview(ref)
 }
 
 /** LS-06 with its model (one per programme of the page) and the messages of its reminder. */

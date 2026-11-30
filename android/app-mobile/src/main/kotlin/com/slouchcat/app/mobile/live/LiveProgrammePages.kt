@@ -413,7 +413,8 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                         Text(programmeState(p, now), style = SlouchcatType.label, color = c.tx)
                     }
                     ProgrammeTime.Past -> Text(stringResource(R.string.live_epg_past), style = SlouchcatType.bodySmall, color = c.tx)
-                    ProgrammeTime.Future -> Text(dayName(dayOf(p.start)) + sep + stringResource(R.string.live_epg_from, clockText(p.start)), style = SlouchcatType.label, color = c.tx)
+                    // The day and the time stand in the line above (once, review 12).
+                    ProgrammeTime.Future -> Unit
                 }
                 if (programme.epgStale == true) programme.epgAsOf?.let { Note(stringResource(R.string.live_epg_asOf, dayName(dayOf(it)) + " " + clockText(it))) }
                 if (programme.channel.state == LiveChannelState.DISTURBED && time == ProgrammeTime.Running) {

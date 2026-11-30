@@ -214,6 +214,30 @@ class LiveGuideScreensTest {
         remote.assertFocused("Seite")
     }
 
+    /** At the start the notice says «beginnt jetzt», never «in 0 Min.». */
+    @Test
+    fun atTheStartTheNoticeSaysNow() {
+        val p = programmes(3)[1]
+        val reminder = LiveReminder(id = "r1", leadMinutes = LiveReminderLead._0, remindAt = p.start, state = LiveReminderState.SENT, matchState = LiveReminder.MatchState.EXACT, programme = p, channel = channels[2])
+        remote.show { LiveReminderNotice(reminder, p.start + 30_000L, onWatch = {}, onClose = {}) }
+        compose.onNodeWithText(s(R.string.live_reminder_startsNow, p.title, channels[2].name), substring = true).assertIsDisplayed()
+    }
+
+    /** The preview asks for the description of the programme the focus rests on. */
+    @Test
+    fun thePreviewAsksForTheFocusedProgramme() {
+        val asked = mutableListOf<String?>()
+        val events = object : LiveGuideEvents by GuideEvents() {
+            override fun onPreview(ref: String?) { asked += ref }
+        }
+        remote.show { LiveGuideScreen(guide.copy(previewRef = programmes(1)[0].ref, previewText = "Beschreibung eins"), null, events, details, now = now) }
+        compose.onNodeWithText("Beschreibung eins").assertIsDisplayed()
+        remote.right()
+        assertEquals(programmes(1)[1].ref, asked.last())
+        remote.left(2)
+        assertEquals(null, asked.last())
+    }
+
     @Test
     fun aChannelWithoutDataIsOneGapThatLeadsToItsProgramme() {
         val events = GuideEvents()
@@ -330,6 +354,11 @@ class LiveGuideScreensTest {
         remote.assertFocused(s(R.string.live_reminder_leadDefault, s(R.string.live_reminder_leadMinutes, "5")))
         remote.right()
         remote.assertFocused(s(R.string.live_reminder_leadMinutes, "15"))
+        // No wrap: after 30 minutes → stays, and the field is named «Zeitpunkt».
+        remote.right(3)
+        remote.assertFocused(s(R.string.live_reminder_leadMinutes, "30"))
+        remote.assertFocused(s(R.string.live_reminder_lead))
+        remote.left()
         remote.assertEveryControlReachable()
         remote.down()
         repeat(2) { if (!remote.focusedLabel().contains(s(R.string.common_cancel))) remote.left() }

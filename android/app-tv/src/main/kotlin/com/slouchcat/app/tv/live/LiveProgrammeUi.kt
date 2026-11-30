@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -393,13 +395,13 @@ fun ReminderDialog(
     val first = remember { FocusRequester() }
     var index by rememberSaveable { mutableStateOf(LIVE_REMINDER_LEADS.indexOf(current ?: DEFAULT_REMINDER_LEAD).coerceAtLeast(0)) }
     val lead = LIVE_REMINDER_LEADS[index]
+    // ← and → step through the leads without wrapping (zum Beginn … 30 Min. vorher).
     fun step(by: Int) {
-        index = (index + by + LIVE_REMINDER_LEADS.size) % LIVE_REMINDER_LEADS.size
+        index = (index + by).coerceIn(0, LIVE_REMINDER_LEADS.lastIndex)
     }
-    TvDialog(stringResource(if (reminded) R.string.live_reminder_edit else R.string.live_reminder_set), onDismiss = onDismiss, initialFocus = first) {
-        Text(programme.title, style = TvType.largeStrong, color = c.tx)
+    TvDialog(stringResource(R.string.live_reminder_dialogTitle, programme.title), onDismiss = onDismiss, initialFocus = first) {
         Text(listOf(programmeWhen(programme.brief()), programme.channel.name).joinToString(stringResource(R.string.format_separator)), style = TvType.body, color = c.tx2)
-        val label = stringResource(R.string.live_reminder_set)
+        val label = stringResource(R.string.live_reminder_lead)
         val value = leadText(lead, standard = true)
         val at = stringResource(R.string.live_reminder_at, clockText(programme.start - lead.value * MINUTE))
         Surface(
@@ -424,9 +426,10 @@ fun ReminderDialog(
         ) {
             Row(Modifier.padding(horizontal = TvDimens.l, vertical = TvDimens.m), horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = TvType.body, modifier = Modifier.weight(1f))
-                TvIcon(SlouchcatIcon.Prev, TvDimens.Button.Icon)
+                // Chevrons, dimmed at the ends: there is nothing before «zum Beginn» or after 30 minutes.
+                TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.rotate(HALF_TURN).alpha(if (index == 0) TvMotion.disabled else 1f))
                 Text(value, style = TvType.largeStrong)
-                TvIcon(SlouchcatIcon.Next, TvDimens.Button.Icon)
+                TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.alpha(if (index == LIVE_REMINDER_LEADS.lastIndex) TvMotion.disabled else 1f))
             }
         }
         Text(at, style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.xs))
@@ -458,3 +461,4 @@ object ProgrammeKeys {
 
 private const val MINUTE = 60_000L
 private const val MORE = 4
+private const val HALF_TURN = 180f

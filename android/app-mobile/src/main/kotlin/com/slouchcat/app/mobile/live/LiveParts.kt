@@ -150,13 +150,15 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tabs = listOf(LiveTab.Start to R.string.live_tabs_start, LiveTab.Channels to R.string.live_tabs_channels) +
-            if (guide) listOf(LiveTab.Guide to R.string.live_tabs_guide, LiveTab.Reminders to R.string.live_tabs_reminders) else emptyList()
-        for ((value, text) in tabs) {
+        // With their icons (as on the TV): the tabs never look like the day or filter chips of a page.
+        val tabs = listOf(Triple(LiveTab.Start, R.string.live_tabs_start, SlouchcatIcon.Home), Triple(LiveTab.Channels, R.string.live_tabs_channels, SlouchcatIcon.List)) +
+            if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid), Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList()
+        for ((value, text, icon) in tabs) {
             SlouchcatChip(
                 stringResource(text),
                 selected = value == tab,
                 onClick = { onTab(value) },
+                icon = icon,
                 modifier = Modifier.heightIn(min = 48.dp).semantics { selected = value == tab },
             )
         }

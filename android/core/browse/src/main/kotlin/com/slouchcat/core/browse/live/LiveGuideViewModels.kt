@@ -21,6 +21,7 @@ import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.media.data.zapLists
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,6 +135,9 @@ data class LiveGuideUi(
     val rebuilding: Boolean = false,
     /** The lists of «Gruppe»: all, «Meine Sender», the visible groups. */
     val lists: List<LiveZapList> = listOf(LiveZapList.All, LiveZapList.Favorites),
+    /** The programme the focus rests on ([LiveGuideViewModel.onPreview]) and its description, for the preview of the TV (`14` 4.3). */
+    val previewRef: String? = null,
+    val previewText: String? = null,
 ) {
     val loaded: List<LiveGuideRow> get() = (rows as? Loadable.Ready)?.value.orEmpty()
 }
@@ -222,6 +226,26 @@ class LiveGuideViewModel(
         }
     }
 
+    private var previewing: Job? = null
+
+    /**
+     * The focus rests on the programme [ref] (`null`: a gap or a channel): its description for the
+     * preview, read after [PREVIEW_SETTLE_MS] so walking through the grid asks nothing; the guide
+     * itself carries no descriptions.
+     */
+    fun onPreview(ref: String?) {
+        if (ref == _ui.value.previewRef) return
+        previewing?.cancel()
+        _ui.update { it.copy(previewRef = ref, previewText = null) }
+        val server = session.server ?: return
+        if (ref == null) return
+        previewing = viewModelScope.launch {
+            delay(PREVIEW_SETTLE_MS)
+            val text = (repository.programme(server, ref) as? ApiResult.Ok)?.value?.description
+            _ui.update { if (it.previewRef == ref) it.copy(previewText = text) else it }
+        }
+    }
+
     private fun moveTo(target: Long, refused: LiveGuideMessage) {
         val ui = _ui.value
         if (target == ui.from) return
@@ -288,6 +312,7 @@ class LiveGuideViewModel(
         /** The TV shows 2½ hours (`14` 4.3). */
         const val DEFAULT_SPAN_MINUTES = 150
         const val PAGE = 50
+        const val PREVIEW_SETTLE_MS = 600L
         private const val OPEN_BEFORE = 37 * MINUTE
         private const val HALF_HOUR = 30 * MINUTE
         private const val UNPROCESSABLE = 422

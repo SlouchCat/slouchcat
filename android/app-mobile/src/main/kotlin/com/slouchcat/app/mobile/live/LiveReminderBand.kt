@@ -72,7 +72,12 @@ fun LiveReminderBand(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onC
     ) {
         SlouchcatIconImage(SlouchcatIcon.Bell, contentDescription = null, size = 20.dp, tint = c.accent)
         Text(
-            stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name),
+            // At the start (lead «zum Beginn», or late): «… beginnt jetzt auf …», never «in 0 Min.».
+            if (minutes <= 0) {
+                stringResource(R.string.live_reminder_startsNow, reminder.programme.title, reminder.channel.name)
+            } else {
+                stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name)
+            },
             style = SlouchcatType.bodySmall,
             color = c.tx,
             modifier = Modifier.weight(1f),
@@ -84,11 +89,14 @@ fun LiveReminderBand(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onC
     }
 }
 
-/** The band over the page at the top, below the status bar; while [reminder] is `null` nothing. */
+/**
+ * The band at the top, below the status bar; the shell puts it above the page, which moves down
+ * (title, tabs and Back stay visible). While [reminder] is `null` nothing.
+ */
 @Composable
 fun LiveReminderBandHost(reminder: LiveReminder?, now: Long, onWatch: (LiveReminder) -> Unit, onClose: (LiveReminder) -> Unit) {
     reminder ?: return
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = gutter(), vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = gutter(), vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
         LiveReminderBand(reminder, now, onWatch = { onWatch(reminder) }, onClose = { onClose(reminder) })
     }
 }

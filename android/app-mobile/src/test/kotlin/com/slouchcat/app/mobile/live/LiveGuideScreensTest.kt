@@ -172,7 +172,7 @@ class LiveGuideScreenTest {
     @Test @Config(qualifiers = TABLET, fontScale = 2f)
     fun gridTabletLargeFont() = grid()
 
-    /** «Uhrzeit»: Jetzt · 20:15 · 22:00 · Andere Uhrzeit with the half hours of the day. */
+    /** «Uhrzeit»: Jetzt · 20:15 · 22:00 · Andere Uhrzeit with the hours and their quarter hours (LD-08). */
     @Test @Config(qualifiers = PHONE)
     fun theTimeSheet() {
         show()
@@ -182,7 +182,12 @@ class LiveGuideScreenTest {
         compose.onNode(hasText(time(late), substring = true) and hasClickAction()).performClick()
         compose.onNodeWithTag(LiveGuideKeys.TIME).performClick()
         compose.onNodeWithTag(LiveGuideKeys.OTHER_TIME).performClick()
+        // LD-08: the hour, then its quarter hours, «Springen».
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
+        compose.reveal(compose.onNodeWithTag(LiveGuideKeys.hour(7))).performClick()
+        compose.reveal(compose.onNodeWithTag(LiveGuideKeys.time(7 * 60 + 45))).assertExists()
         compose.reveal(compose.onNodeWithTag(LiveGuideKeys.time(7 * 60 + 30))).performClick()
+        compose.reveal(compose.onNodeWithTag(LiveGuideKeys.JUMP)).performClick()
         assertEquals(listOf("at:2026-11-30T22:00", "at:2026-11-30T07:30"), events.calls)
     }
 

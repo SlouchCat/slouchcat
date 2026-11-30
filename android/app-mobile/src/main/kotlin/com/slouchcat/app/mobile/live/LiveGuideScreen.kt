@@ -3,6 +3,11 @@ package com.slouchcat.app.mobile.live
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import com.slouchcat.core.design.SlouchcatTokens
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -110,6 +115,9 @@ interface LiveGuideEvents {
 
 /** Test tags of LS-04. */
 object LiveGuideKeys {
+    const val NOW_MARK = "live-guide-now-mark"
+    const val JUMP = "live-guide-jump"
+    fun hour(hour: Int) = "live-guide-hour-$hour"
     const val TIME = "live-guide-time"
     const val GROUP = "live-guide-group"
     const val SEARCH = "live-guide-search"
@@ -468,6 +476,21 @@ private fun GuideGrid(ui: LiveGuideUi, rows: List<LiveGuideRow>, server: HttpUrl
                             modifier = Modifier.offset(x = GRID_DP_PER_MINUTE * step).padding(start = 4.dp, top = 8.dp),
                         )
                     }
+                    // The mark of now on the axis («20:41», `14` 4.1.2), over the ticks.
+                    if (now in ui.from until ui.to) {
+                        Text(
+                            clockText(now),
+                            style = SlouchcatType.caption,
+                            color = c.bg,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .offset(x = GRID_DP_PER_MINUTE * ((now - ui.from) / MINUTE_MS).toInt())
+                                .padding(top = 6.dp)
+                                .background(SlouchcatTokens.Color.Live.NowLine, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp)
+                                .testTag(LiveGuideKeys.NOW_MARK),
+                        )
+                    }
                 }
                 for (row in rows) GridRow(row, ui.from, ui.to, width, now, scroll, events)
             }
@@ -483,8 +506,14 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
     val shape = RoundedCornerShape(8.dp)
     Box(Modifier.width(width).height(GRID_ROW).padding(vertical = 3.dp)) {
         if (row.programmes.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 1.dp).clip(shape).background(c.s1), contentAlignment = Alignment.CenterStart) {
-                Text(stringResource(R.string.live_epg_noneButPlays), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.keepInView(scroll, 0.dp).padding(horizontal = 10.dp))
+            // «Keine Programmdaten» with the stripes of a gap (`14` 4.1, the web's `live.cell.gap`); the text on a plate.
+            Box(Modifier.fillMaxSize().padding(horizontal = 1.dp).clip(shape).background(c.s1).drawBehind { stripes(GAP_STRIPE) }, contentAlignment = Alignment.CenterStart) {
+                Text(
+                    stringResource(R.string.live_epg_noneButPlays),
+                    style = SlouchcatType.caption,
+                    color = c.tx2,
+                    modifier = Modifier.keepInView(scroll, 0.dp).padding(horizontal = 10.dp).background(c.s1, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                )
             }
         }
         for (p in row.programmes) {
@@ -522,7 +551,7 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
             }
         }
         if (now in from until to) {
-            Box(Modifier.offset(x = GRID_DP_PER_MINUTE * ((now - from) / MINUTE_MS).toInt()).width(2.dp).fillMaxHeight().background(c.accent))
+            Box(Modifier.offset(x = GRID_DP_PER_MINUTE * ((now - from) / MINUTE_MS).toInt()).width(2.dp).fillMaxHeight().background(SlouchcatTokens.Color.Live.NowLine))
         }
     }
 }
@@ -564,13 +593,26 @@ private fun TimeSheet(at: Long?, today: LocalDate, point: Long, onPick: (Long?) 
                     Choice(stringResource(R.string.live_guide_otherTime), selected = false) { other = true }
                 }
             } else {
-                SectionTitle(dayName(day))
-                for (half in 0 until HALF_HOURS) {
-                    val time = LocalTime.of(half / 2, (half % 2) * 30)
-                    Box(Modifier.testTag(LiveGuideKeys.time(half * 30))) {
-                        Choice(clockText(on(time)), selected = at != null && shown == time) { onPick(on(time)) }
+                // LD-08 of the phone: the hour, then its quarter hours (15-min steps as the web's time field), «Springen».
+                SectionTitle(stringResource(R.string.live_guide_otherTimeTitle) + stringResource(R.string.format_separator) + dayName(day))
+                var hour by rememberSaveable { mutableStateOf(if (at != null) shown.hour else PRIME_TIME.hour) }
+                var minute by rememberSaveable { mutableStateOf(if (at != null) shown.minute / QUARTER * QUARTER else 0) }
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (h in 0 until HOURS) {
+                        SlouchcatChip(clockText(on(LocalTime.of(h, 0))), selected = h == hour, onClick = { hour = h }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveGuideKeys.hour(h)))
                     }
                 }
+                Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (q in 0 until MINUTES_PER_HOUR step QUARTER) {
+                        SlouchcatChip(clockText(on(LocalTime.of(hour, q))), selected = q == minute, onClick = { minute = q }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveGuideKeys.time(hour * MINUTES_PER_HOUR + q)))
+                    }
+                }
+                SlouchcatButton(
+                    stringResource(R.string.live_guide_jump),
+                    onClick = { onPick(on(LocalTime.of(hour, minute))) },
+                    kind = ButtonKind.Accent,
+                    modifier = Modifier.padding(horizontal = gutter(), vertical = 8.dp).testTag(LiveGuideKeys.JUMP),
+                )
             }
         }
     }
@@ -598,9 +640,24 @@ const val GUIDE_DAYS = 7
 /** The span of the window of the phone (the most the server gives, 6 h): now and next fit in it. */
 const val PHONE_GUIDE_SPAN_MINUTES = 360
 
+/** Diagonal stripes over the whole area (a gap without programme data). */
+internal fun DrawScope.stripes(color: Color) {
+    val step = 12.dp.toPx()
+    var x0 = -size.height
+    while (x0 < size.width) {
+        drawLine(color, Offset(x0, size.height), Offset(x0 + size.height, 0f), strokeWidth = 1.dp.toPx())
+        x0 += step
+    }
+}
+
+/** The stripes of a gap: the token of the web (`live.cell.gap`, ≥ 3:1 against surface.1). */
+internal val GAP_STRIPE: Color = SlouchcatTokens.Color.Live.Cell.Gap
+
 private val PRIME_TIME: LocalTime = LocalTime.of(20, 15)
 private val LATE_TIME: LocalTime = LocalTime.of(22, 0)
-private const val HALF_HOURS = 48
+private const val HOURS = 24
+private const val QUARTER = 15
+private const val MINUTES_PER_HOUR = 60
 private const val SHIFT_MINUTES = 120
 private const val AXIS_STEP_MINUTES = 30
 private const val GRID_LEAD_MINUTES = 20L

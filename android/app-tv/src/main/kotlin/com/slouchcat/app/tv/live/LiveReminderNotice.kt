@@ -86,7 +86,12 @@ fun LiveReminderNotice(reminder: LiveReminder, now: Long, onWatch: () -> Unit, o
             TvIcon(SlouchcatIcon.Bell, TvDimens.Browse.Icon, tint = c.accent)
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
                 Text(
-                    stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name),
+                    // At the start (lead «zum Beginn», or late): «… beginnt jetzt auf …», never «in 0 Min.».
+                    if (minutes <= 0) {
+                        stringResource(R.string.live_reminder_startsNow, reminder.programme.title, reminder.channel.name)
+                    } else {
+                        stringResource(R.string.live_reminder_startsIn, reminder.programme.title, minutes.toString(), reminder.channel.name)
+                    },
                     style = TvType.bodyStrong,
                     color = c.tx,
                     maxLines = 3,

@@ -32,6 +32,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.design.SlouchcatTokens
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -66,6 +72,8 @@ import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.OnRemoteKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
+import com.slouchcat.app.tv.ui.TvButton
+import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvMotion
@@ -113,6 +121,9 @@ interface LiveGuideEvents {
     fun onChannelProgramme(channel: LiveChannel)
     fun onSearch()
     fun onRetry()
+
+    /** The focus rests on the programme [ref] (`null`: a gap or a channel): its description for the preview. */
+    fun onPreview(ref: String?) = Unit
 }
 
 /** A piece of a row in the window: a programme, or a gap without programme data. */
@@ -126,12 +137,13 @@ private fun segments(row: LiveGuideRow, from: Long, to: Long): List<Segment> {
         val a = maxOf(p.start, from)
         val b = minOf(p.stop ?: to, to)
         if (b <= cursor) continue
-        if (a > cursor) out += Segment("gap-$cursor", cursor, a, null)
+        // A gap under two minutes (a source that rounds) is no piece of its own: no sliver to focus.
+        if (a - cursor >= MIN_GAP_MS) out += Segment("gap-$cursor", cursor, a, null)
         out += Segment(p.ref, maxOf(a, cursor), b, p)
         cursor = b
         if (cursor >= to) break
     }
-    if (cursor < to) out += Segment("gap-$cursor", cursor, to, null)
+    if (to - cursor >= MIN_GAP_MS || out.isEmpty()) out += Segment("gap-$cursor", cursor, to, null)
     return out
 }
 
@@ -285,7 +297,7 @@ fun LiveGuideScreen(
         ) {
             // The tab row without the title: the grid needs the height (`14` 4.3: seven rows).
             if (!overlay) LiveTabs(LiveTab.Guide, focus, events::onTab, guide = true)
-            Preview(rows, segmentsOf, focused, now, Modifier.padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m))
+            Preview(rows, segmentsOf, focused, now, ui.previewText.takeIf { ui.previewRef != null }, Modifier.padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m))
             Tools(ui, overlay, focus, events, onMenu = { menu = it }, onShift = ::shift, onNow = {
                 pending = focused?.let { Pending(it.first, now) }
                 events.onNow()
@@ -305,10 +317,11 @@ fun LiveGuideScreen(
                     current = current,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m)
+                        .padding(start = if (overlay) TvDimens.safeX else LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.m, bottom = TvDimens.safeY)
                         .onFocusChanged { inGrid = it.hasFocus },
                     onFocused = { channel, key, index ->
                         focused = channel to key
+                        events.onPreview(segmentsOf[channel]?.firstOrNull { it.key == key }?.programme?.ref)
                         if (index >= rows.size - NEAR_END) events.onNearEnd()
                     },
                     onEdge = { channelId, right ->
@@ -399,27 +412,42 @@ fun LiveGuideScreen(
     }
 }
 
-/** The preview of the focused piece (`tvg-pv`): title «episode», channel · time · state; a gap says «Keine Programmdaten». */
+/**
+ * The preview of the focused piece (`tvg-pv`, `14` 4.3): title «episode» with the clock on the right,
+ * channel · time · state, two lines of description (read once the focus rests); a gap says «Keine
+ * Programmdaten». Its height stays the same, so the grid does not jump.
+ */
 @Composable
-private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment>>, focused: Pair<Long, String>?, now: Long, modifier: Modifier) {
+private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment>>, focused: Pair<Long, String>?, now: Long, description: String?, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val row = rows.firstOrNull { it.channel.id == focused?.first } ?: rows.firstOrNull()
     val segment = row?.let { r -> segmentsOf[r.channel.id].orEmpty().let { s -> s.firstOrNull { it.key == focused?.second } ?: s.firstOrNull { now >= it.from && now < it.to } } }
+    val p = segment?.programme
     Column(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(TvDimens.xs),
+        verticalArrangement = Arrangement.spacedBy(TvDimens.xs / 2),
     ) {
-        if (row == null) return@Column
-        val p = segment?.programme
-        if (p == null) {
-            Text(row.channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.live_epg_noneButPlays), style = TvType.body, color = c.tx2)
-        } else {
-            Text(listOfNotNull(p.title, p.subtitle).joinToString(stringResource(R.string.format_separator)), style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val disturbed = row.channel.state == LiveChannelState.DISTURBED && p.timeAt(now) == ProgrammeTime.Running
-            val parts = listOfNotNull(row.channel.name, programmeRange(p), programmeState(p, now), stringResource(R.string.live_channels_unavailable).takeIf { disturbed })
-            Text(parts.joinToString(stringResource(R.string.format_separator)), style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            val title = when {
+                row == null -> ""
+                p == null -> row.channel.name
+                else -> listOfNotNull(p.title, p.subtitle).joinToString(stringResource(R.string.format_separator))
+            }
+            Text(title, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // The clock of the guide (`tvg-pv-h span`).
+            Text(clockText(now), style = TvType.large, color = c.tx3, maxLines = 1)
         }
+        val meta = when {
+            row == null -> ""
+            p == null -> stringResource(R.string.live_epg_noneButPlays)
+            else -> {
+                val disturbed = row.channel.state == LiveChannelState.DISTURBED && p.timeAt(now) == ProgrammeTime.Running
+                listOfNotNull(row.channel.name, programmeRange(p), programmeState(p, now), stringResource(R.string.live_channels_unavailable).takeIf { disturbed })
+                    .joinToString(stringResource(R.string.format_separator))
+            }
+        }
+        Text(meta, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(description.orEmpty(), style = TvType.small, color = c.tx3, minLines = PREVIEW_LINES, maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -436,9 +464,11 @@ private fun Tools(ui: LiveGuideUi, overlay: Boolean, focus: FocusMemory, events:
         if (!overlay) {
             ControlChip(zapListName(ui.list), SlouchcatIcon.List.vector, onClick = { onMenu(GuideMenu.Group) }, menu = true, on = ui.list != LiveZapList.All, modifier = Modifier.focusKey(focus, GuideKeys.GROUP).testTag(GuideKeys.GROUP))
         }
-        // ± 2 hours and the search as round buttons (their name shows in focus): the row stays one line.
-        IconAction(SlouchcatIcon.Rew.vector, stringResource(R.string.live_guide_earlierLabel), onClick = { onShift(-SPOOL_MINUTES) }, modifier = Modifier.focusKey(focus, GuideKeys.EARLIER).testTag(GuideKeys.EARLIER))
-        IconAction(SlouchcatIcon.Fwd.vector, stringResource(R.string.live_guide_laterLabel), onClick = { onShift(SPOOL_MINUTES) }, modifier = Modifier.focusKey(focus, GuideKeys.LATER).testTag(GuideKeys.LATER))
+        // «− 2 Std.» and «+ 2 Std.» as labelled chips (`14` 4.3); the screen reader says «2 Stunden zurück».
+        val earlier = stringResource(R.string.live_guide_earlierLabel)
+        val later = stringResource(R.string.live_guide_laterLabel)
+        TvButton(stringResource(R.string.live_guide_earlier), onClick = { onShift(-SPOOL_MINUTES) }, kind = TvButtonKind.Ghost, small = true, modifier = Modifier.align(Alignment.CenterVertically).focusKey(focus, GuideKeys.EARLIER).testTag(GuideKeys.EARLIER).semantics { contentDescription = earlier })
+        TvButton(stringResource(R.string.live_guide_later), onClick = { onShift(SPOOL_MINUTES) }, kind = TvButtonKind.Ghost, small = true, modifier = Modifier.align(Alignment.CenterVertically).focusKey(focus, GuideKeys.LATER).testTag(GuideKeys.LATER).semantics { contentDescription = later })
         ControlChip(stringResource(R.string.live_guide_jumpNow), SlouchcatIcon.Tv.vector, onClick = onNow, modifier = Modifier.focusKey(focus, GuideKeys.NOW).testTag(GuideKeys.NOW))
         if (!overlay) {
             IconAction(SlouchcatIcon.Search.vector, stringResource(R.string.live_guide_searchProgram), onClick = events::onSearch, modifier = Modifier.focusKey(focus, GuideKeys.SEARCH).testTag(GuideKeys.SEARCH))
@@ -446,7 +476,10 @@ private fun Tools(ui: LiveGuideUi, overlay: Boolean, focus: FocusMemory, events:
     }
 }
 
-/** The grid: the time axis, then one row per channel with its pieces, the line «jetzt» through them. */
+/**
+ * The grid: the time axis with the mark of now, then one row per channel with its pieces. Seven rows
+ * fill the height (`14` 4.3); the corner counts the rows shown in full.
+ */
 @Composable
 private fun Grid(
     ui: LiveGuideUi,
@@ -464,21 +497,25 @@ private fun Grid(
     onSegment: (LiveGuideRow, Segment) -> Unit,
 ) {
     val c = SlouchcatTheme.colors
+    val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val channelWidth = TvDimens.Settings.Pane * CHANNEL_SHARE
         val cells = maxWidth - channelWidth - TvDimens.s
         val span = (ui.to - ui.from).coerceAtLeast(1)
         fun x(t: Long): Dp = cells * ((t - ui.from).toFloat() / span)
+        val axis = TvDimens.l * 2
+        val rowHeight = ((maxHeight - axis - TvDimens.xs * (VISIBLE_ROWS - 1)) / VISIBLE_ROWS).coerceAtLeast(TvDimens.Browse.Icon)
+        // Two lines (title and start) where the row has the height, else the title alone.
+        val twoLines = rowHeight >= with(density) { CellType.title.lineHeight.toDp() + CellType.time.lineHeight.toDp() } + TvDimens.xs
         Column(Modifier.fillMaxSize()) {
-            // The axis: the day in the corner, a tick every half hour.
-            Row(Modifier.fillMaxWidth().height(TvDimens.l * 2), verticalAlignment = Alignment.CenterVertically) {
-                // The corner says which channels show («Sender 1–7 von 40»); the day is the chip above.
-                val first = list.firstVisibleItemIndex
-                val shown = list.layoutInfo.visibleItemsInfo.size
+            Row(Modifier.fillMaxWidth().height(axis), verticalAlignment = Alignment.CenterVertically) {
+                // The corner counts the channels shown in full («Sender 1–7 von 40»); the day is the chip above.
+                val info = list.layoutInfo
+                val full = info.visibleItemsInfo.filter { it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
                 Text(
-                    if (ui.total > 0 && shown > 0) {
+                    if (ui.total > 0 && full.isNotEmpty()) {
                         // The count comes first in the generated resource («Sender %2$s–%3$s von %1$d»).
-                        stringResource(R.string.live_guide_page, ui.total, (first + 1).toString(), minOf(ui.total, first + shown).toString())
+                        stringResource(R.string.live_guide_page, ui.total, (full.first().index + 1).toString(), (full.last().index + 1).toString())
                     } else {
                         dayText(ui.from)
                     },
@@ -494,17 +531,17 @@ private fun Grid(
                         Text(clockText(t), style = TvType.small, color = c.tx2, maxLines = 1, modifier = Modifier.offset(x = x(t)).align(Alignment.CenterStart))
                         t += HALF_HOUR
                     }
-                    if (now >= ui.from && now < ui.to) Box(Modifier.offset(x = x(now)).width(NOW_LINE).fillMaxHeight().background(c.accent))
+                    // The mark of now on the axis; in the rows the line runs behind the texts of the cells.
+                    if (now >= ui.from && now < ui.to) Box(Modifier.offset(x = x(now)).width(NOW_LINE).fillMaxHeight().background(SlouchcatTokens.Color.Live.NowLine))
                 }
             }
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize().testTag(GuideKeys.GRID),
-                contentPadding = PaddingValues(bottom = TvDimens.safeY),
                 verticalArrangement = Arrangement.spacedBy(TvDimens.xs),
             ) {
                 itemsIndexed(rows, key = { _, row -> row.channel.id }) { index, row ->
-                    Row(Modifier.fillMaxWidth().height(TvDimens.Browse.HeadHeight), horizontalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                    Row(Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(TvDimens.s)) {
                         ChannelCell(row.channel, server, current = row.channel.id == current, onClick = { onChannel(row.channel) }, modifier = Modifier
                             .width(channelWidth)
                             .fillMaxHeight()
@@ -514,14 +551,19 @@ private fun Grid(
                         Box(Modifier.width(cells).fillMaxHeight()) {
                             val pieces = segmentsOf[row.channel.id].orEmpty()
                             pieces.forEachIndexed { i, segment ->
+                                val width = (x(segment.to) - x(segment.from) - CELL_GAP).coerceAtLeast(MIN_CELL)
+                                val nowAt = if (now >= segment.from && now < segment.to) (x(now) - x(segment.from)) / width else null
                                 Cell(
                                     row = row,
                                     segment = segment,
                                     now = now,
+                                    width = width,
+                                    nowAt = nowAt,
+                                    twoLines = twoLines,
                                     onClick = { onSegment(row, segment) },
                                     modifier = Modifier
                                         .offset(x = x(segment.from))
-                                        .width((x(segment.to) - x(segment.from) - CELL_GAP).coerceAtLeast(MIN_CELL))
+                                        .width(width)
                                         .fillMaxHeight()
                                         .focusKey(focus, cellKey(row.channel.id, segment.key))
                                         .testTag(cellKey(row.channel.id, segment.key))
@@ -536,13 +578,18 @@ private fun Grid(
                                         },
                                 )
                             }
-                            if (now >= ui.from && now < ui.to) Box(Modifier.offset(x = x(now)).width(NOW_LINE).fillMaxHeight().background(c.accent))
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** The texts of a cell: tight lines, so two fit into a row of the seven. */
+private object CellType {
+    val title = TvType.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, lineHeight = TvType.small.fontSize * CELL_LINE)
+    val time = TvType.small.copy(lineHeight = TvType.small.fontSize * CELL_LINE)
 }
 
 /** The channel column of a row: number, logo, name; OK switches on. */
@@ -573,9 +620,14 @@ private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean
     }
 }
 
-/** One piece of a row: a programme with title and start, or a gap «Keine Programmdaten». */
+/**
+ * One piece of a row (`14` 4.1): a programme with title and start (a running one on its own ground
+ * with the progress at its bottom, a past one quieter), or a gap «Keine Programmdaten» with stripes.
+ * The line of now runs behind the texts. A very narrow cell keeps only its ground (a mark); a gap
+ * says its text only where it has room.
+ */
 @Composable
-private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, onClick: () -> Unit, modifier: Modifier) {
+private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowAt: Float?, twoLines: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     val p = segment.programme
@@ -587,15 +639,18 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, onClick: () -> 
         else -> stringResource(R.string.live_guide_cell, row.channel.name, p.title, programmeRange(p))
     }
     var focused by remember { mutableStateOf(false) }
+    val stripe = GAP_STRIPE
+    val progress = if (time == ProgrammeTime.Running) p.progressAt(now) else null
+    val accent = c.accent
     Surface(
         onClick = onClick,
         modifier = modifier.onFocusChanged { focused = it.isFocused }.semantics(mergeDescendants = true) { contentDescription = said },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = when {
-                p == null -> Color.Transparent
-                time == ProgrammeTime.Past -> c.bg
-                time == ProgrammeTime.Running -> c.s2
+                p == null -> c.s1
+                time == ProgrammeTime.Past -> SlouchcatTokens.Color.Live.Cell.Past
+                time == ProgrammeTime.Running -> SlouchcatTokens.Color.Live.Cell.Current
                 else -> c.s1
             },
             contentColor = c.tx,
@@ -605,17 +660,54 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, onClick: () -> 
             pressedContentColor = c.bg,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(TvDimens.borderThin, if (p == null) c.frame else Color.Transparent), shape = shape),
+            border = Border(BorderStroke(TvDimens.borderThin, if (time == ProgrammeTime.Running) accent else c.frame), shape = shape),
             focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = TvDimens.s, vertical = TvDimens.xs), verticalArrangement = Arrangement.Center) {
-            if (p == null) {
-                Text(none, style = TvType.small, color = if (focused) c.bg else c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                Text(p.title, style = TvType.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(clockText(p.start), style = TvType.small, color = if (focused) c.bg else c.tx2, maxLines = 1)
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                // The stripes of «Keine Programmdaten» (the web's `live.cell.gap`), not while focused.
+                if (p == null && !focused) {
+                    val step = STRIPE_STEP.toPx()
+                    var x0 = -size.height
+                    while (x0 < size.width) {
+                        drawLine(stripe, Offset(x0, size.height), Offset(x0 + size.height, 0f), strokeWidth = STRIPE_WIDTH.toPx())
+                        x0 += step
+                    }
+                }
+                // The line of now, behind the texts.
+                if (nowAt != null && !focused) {
+                    val lx = size.width * nowAt
+                    drawRect(SlouchcatTokens.Color.Live.NowLine, topLeft = Offset(lx, 0f), size = Size(NOW_LINE.toPx(), size.height))
+                }
+                // How far a running programme is, at the bottom of its cell.
+                if (progress != null) {
+                    val h = PROGRESS.toPx()
+                    drawRect(accent, topLeft = Offset(0f, size.height - h), size = Size(size.width * progress, h))
+                }
+            },
+        ) {
+            val ink = if (focused) c.bg else c.tx2
+            Column(Modifier.fillMaxSize().padding(horizontal = TvDimens.s, vertical = TvDimens.xs / 2), verticalArrangement = Arrangement.Center) {
+                when {
+                    p == null -> if (width >= GAP_TEXT_MIN) {
+                        // On a plate over the stripes, so the text keeps its contrast.
+                        Text(
+                            none,
+                            style = CellType.time,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.background(if (focused) Color.Transparent else c.s1, RoundedCornerShape(TvDimens.radiusBadge)).padding(horizontal = TvDimens.xs),
+                        )
+                    }
+                    width < TEXT_MIN -> Unit
+                    else -> {
+                        Text(p.title, style = CellType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (twoLines) Text(clockText(p.start), style = CellType.time, color = ink, maxLines = 1, overflow = TextOverflow.Clip)
+                    }
+                }
             }
         }
     }
@@ -743,3 +835,17 @@ private const val CHANNEL_SHARE = 0.8f
 private val NOW_LINE = TvDimens.borderThick
 private val CELL_GAP = TvDimens.xs
 private val MIN_CELL = TvDimens.s
+private val PROGRESS = TvDimens.Card.Progress
+private val STRIPE_STEP = TvDimens.m
+private val STRIPE_WIDTH = TvDimens.borderThin
+
+/** Below this width a cell shows no text (only its ground); a gap says «Keine Programmdaten» from [GAP_TEXT_MIN]. */
+private val TEXT_MIN = TvDimens.Browse.HeadHeight
+private val GAP_TEXT_MIN = TvDimens.Card.Wide / 2
+
+/** The stripes of a gap: the token of the web (`live.cell.gap`, ≥ 3:1 against surface.1). */
+private val GAP_STRIPE = SlouchcatTokens.Color.Live.Cell.Gap
+private const val VISIBLE_ROWS = 7
+private const val PREVIEW_LINES = 2
+private const val CELL_LINE = 1.15f
+private const val MIN_GAP_MS = 120_000L

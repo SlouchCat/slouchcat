@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.tv.material3.Text
@@ -539,9 +540,26 @@ private fun ReminderRow(reminder: LiveReminder, server: HttpUrl?, now: Long, foc
         modifier = Modifier.focusKey(focus, RemindersKeys.row(reminder.id)).testTag(RemindersKeys.row(reminder.id)),
         outer = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-            IconAction(SlouchcatIcon.Bell.vector, stringResource(R.string.live_reminders_editLabel, reminder.programme.title), onClick = onChange, modifier = Modifier.focusKey(focus, RemindersKeys.change(reminder.id)).testTag(RemindersKeys.change(reminder.id)))
-            IconAction(SlouchcatIcon.Trash.vector, stringResource(R.string.live_reminders_removeLabel, reminder.programme.title), onClick = { events.onRemove(reminder) }, modifier = Modifier.focusKey(focus, RemindersKeys.remove(reminder.id)).testTag(RemindersKeys.remove(reminder.id)))
+        Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+            // Text buttons (`14` 3.13 «Ändern», «Entfernen»); the screen reader names the programme.
+            val change = stringResource(R.string.live_reminders_editLabel, reminder.programme.title)
+            val remove = stringResource(R.string.live_reminders_removeLabel, reminder.programme.title)
+            TvButton(
+                stringResource(R.string.live_reminders_edit),
+                onClick = onChange,
+                icon = SlouchcatIcon.Clock.vector,
+                kind = TvButtonKind.Ghost,
+                small = true,
+                modifier = Modifier.focusKey(focus, RemindersKeys.change(reminder.id)).testTag(RemindersKeys.change(reminder.id)).semantics { contentDescription = change },
+            )
+            TvButton(
+                stringResource(R.string.live_reminders_remove),
+                onClick = { events.onRemove(reminder) },
+                icon = SlouchcatIcon.Trash.vector,
+                kind = TvButtonKind.Ghost,
+                small = true,
+                modifier = Modifier.focusKey(focus, RemindersKeys.remove(reminder.id)).testTag(RemindersKeys.remove(reminder.id)).semantics { contentDescription = remove },
+            )
         }
     }
 }
