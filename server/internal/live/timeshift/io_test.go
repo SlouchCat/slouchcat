@@ -136,15 +136,11 @@ func TestTimeshiftReadHangs(t *testing.T) {
 			t.Fatalf("read beside the late one: %v", err)
 		}
 	}
-	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrNotResponding) ||
-		ReasonOf(err) != ReasonStorageMissing {
-		t.Fatalf("open beside the late read: %v", err)
-	}
 	if n := g.begun("read"); n != begun || b.isEnded() {
 		t.Fatalf("%d reads begun, want %d; ended %t", n, begun, b.isEnded())
 	}
 	release()
-	waitFor(t, "the late read to return", func() bool { return !r.pool.hangs(b.place) })
+	waitFor(t, "the late read to return", func() bool { return !b.readHangs() })
 	if err := <-read(); err != nil {
 		t.Fatalf("read afterwards: %v", err)
 	}
@@ -158,6 +154,90 @@ func TestTimeshiftReadHangs(t *testing.T) {
 		t.Fatalf("read of an ended buffer: %v", err)
 	}
 	<-b.Deleted()
+}
+
+// TestTimeshiftReadHangsOneBuffer: a read that hangs holds up the reads of its own buffer only
+// (review H5): another buffer at the same location reads on, and a new buffer starts there.
+func TestTimeshiftReadHangsOneBuffer(t *testing.T) {
+	r := newRig(t, nil)
+	g := r.gate()
+	r.write(5 * time.Second)
+	a, b := r.open(sessA, 1), r.open(sessB, 1)
+	r.advance(30*time.Second, a, b)
+	release := g.hold("read", a)
+	defer release()
+	res := make(chan error, 1)
+	go func() { _, err := a.Read(a.Segments()[0]); res <- err }()
+	<-g.in
+	g.fire(readLimit)
+	if err := <-res; !errors.Is(err, ErrNotResponding) {
+		t.Fatalf("read of A: %v", err)
+	}
+	if _, err := b.Read(b.Segments()[0]); err != nil {
+		t.Fatalf("read of B beside the late read of A: %v", err)
+	}
+	if _, err := a.Read(a.Segments()[0]); !errors.Is(err, ErrNotResponding) {
+		t.Fatalf("a second read of A: %v", err)
+	}
+	c, err := r.pool.Open(Owner{Session: sessC, Tune: 1}, r.h, r.now)
+	if err != nil {
+		t.Fatalf("open beside the late read: %v", err)
+	}
+	r.advance(10*time.Second, c)
+}
+
+// TestTimeshiftEdgeWaitsBounded: a reader at the live edge whose writer waits for the disk gives up
+// after edgeLimit, so live goes on from the ring; at a quiet source it waits on (10 9 Nr. 3,
+// review H5).
+func TestTimeshiftEdgeWaitsBounded(t *testing.T) {
+	r := newRig(t, nil)
+	g := r.gate()
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(30*time.Second, b)
+	segs := b.Segments()
+	e, _ := b.Entry(segs[len(segs)-1].Seq)
+	c, err := b.Open(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	buf := make([]byte, hub.BlockSize)
+	for {
+		ch, err := c.Read(context.Background(), buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.mu.Lock()
+		p, _ := b.pieceLocked(c.piece)
+		at := p != nil && c.off == p.flushed && p == b.pieces[len(b.pieces)-1]
+		b.mu.Unlock()
+		if at && len(ch.Data) > 0 {
+			break
+		}
+	}
+	res := make(chan error, 1)
+	go func() { _, err := c.Read(context.Background(), buf); res <- err }()
+	waitFor(t, "the reader to wait at the edge", func() bool { return g.pending(edgeLimit) == 1 })
+	g.fire(edgeLimit) // a quiet source: the writer does not wait
+	waitFor(t, "the reader to wait again", func() bool { return g.pending(edgeLimit) == 1 })
+	select {
+	case err := <-res:
+		t.Fatalf("the reader gave up at a quiet source: %v", err)
+	default:
+	}
+	open := g.hold("write", b)
+	defer open()
+	r.write(30 * time.Second) // more than a block: the writer writes, and waits
+	<-g.in
+	if !b.stalled() {
+		t.Fatal("the writer does not count as waiting")
+	}
+	waitFor(t, "the reader to wait", func() bool { return g.pending(edgeLimit) == 1 })
+	g.fire(edgeLimit)
+	if err := <-res; !errors.Is(err, ErrNotResponding) {
+		t.Fatalf("read at the edge of a waiting writer: %v", err)
+	}
 }
 
 // TestTimeshiftReadFIFO: a system call that really blocks (a named pipe in place of the piece)
@@ -192,7 +272,7 @@ func TestTimeshiftReadFIFO(t *testing.T) {
 		return err == nil
 	})
 	_ = w.Close()
-	waitFor(t, "the late read to return", func() bool { return !r.pool.hangs(b.place) })
+	waitFor(t, "the late read to return", func() bool { return !b.readHangs() })
 }
 
 // TestTimeshiftCursorHangs: a cursor gets the error in time, the late read does not touch the
@@ -219,7 +299,7 @@ func TestTimeshiftCursorHangs(t *testing.T) {
 	}
 	clear(buf)
 	release()
-	waitFor(t, "the late read to return", func() bool { return !r.pool.hangs(b.place) })
+	waitFor(t, "the late read to return", func() bool { return !b.readHangs() })
 	for _, x := range buf {
 		if x != 0 {
 			t.Fatal("the late read wrote into the memory of the caller")

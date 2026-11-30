@@ -50,8 +50,12 @@ type Buffer struct {
 	ended   bool  // closed or failed: nothing is delivered any more
 	left    int64 // bytes of dropped pieces that could not be deleted; they go with the folder
 	failed  bool  // a piece could not be deleted: shortening it frees nothing
-	done    chan struct{}
-	drops   sync.WaitGroup // deletions of dropped pieces
+	// readsLate counts the reads that did not return in time; writerWaits says that the writer
+	// waits for a step on the disk or for room.
+	readsLate   int
+	writerWaits bool
+	done        chan struct{}
+	drops       sync.WaitGroup // deletions of dropped pieces
 }
 
 // Owner is the tune the buffer belongs to.

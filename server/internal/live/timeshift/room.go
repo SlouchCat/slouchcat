@@ -163,6 +163,7 @@ var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
 // A location that does not answer gets no new piece either; room asks again every Tick until it
 // answers or the buffer ends (the location counts as missing only after its hang limit, O-2).
 func (p *Pool) room(b *Buffer, need int64) error {
+	defer b.waits(false)
 	for {
 		changed := p.spaceChanged()
 		wait, err := p.tryRoom(b, need)
@@ -173,6 +174,7 @@ func (p *Pool) room(b *Buffer, need int64) error {
 		case !wait:
 			return err
 		}
+		b.waits(true)
 		select {
 		case <-changed:
 		case <-again:

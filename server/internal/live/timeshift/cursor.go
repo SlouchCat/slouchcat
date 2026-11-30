@@ -42,8 +42,9 @@ func (c *Cursor) Close() { c.mem = nil }
 
 // Read returns the next packets (at most len(buf) bytes, whole packets). It waits at the live
 // edge; it returns ErrGone when the piece under it was dropped, ErrClosed when the buffer ended,
-// ErrNotResponding when the location does not answer in time, or the context's error. It stays
-// where it is after an error.
+// ErrNotResponding when the location does not answer in time or when it has waited edgeLimit at
+// the live edge while the writer waits for the disk or for room (the caller goes on from the ring),
+// or the context's error. It stays where it is after an error.
 func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 	room := len(buf) / mpegts.PacketSize * mpegts.PacketSize
 	if room <= len(c.tables) {
@@ -100,10 +101,30 @@ func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 			c.entry, c.disc, c.newSec = &e, e.Discontinuity, e.NewSection
 			continue
 		}
+		if err := c.edge(ctx, wait); err != nil {
+			return Chunk{}, err
+		}
+	}
+}
+
+// edge waits at the live edge until the window changes. Once edgeLimit has gone by while the
+// writer waits, it gives up with ErrNotResponding.
+func (c *Cursor) edge(ctx context.Context, changed <-chan struct{}) error {
+	b := c.b
+	for {
+		late := make(chan struct{})
+		stop := b.p.after(edgeLimit, func() { close(late) })
 		select {
-		case <-wait:
+		case <-changed:
+			stop()
+			return nil
 		case <-ctx.Done():
-			return Chunk{}, ctx.Err()
+			stop()
+			return ctx.Err()
+		case <-late:
+			if b.stalled() {
+				return ErrNotResponding
+			}
 		}
 	}
 }

@@ -16,8 +16,11 @@ import (
 //     (Pool.take), so a late call never meets the folder of another buffer.
 //   - A read runs in a goroutine with a file and a memory of its own, at most readSlots of them
 //     per buffer. After readLimit without progress the caller gets ErrNotResponding.
-//   - While one of these calls is late, the location starts no further read and no new buffer, so
-//     later attempts add no goroutine.
+//   - While a write is late, the location starts no new buffer; while a read is late, its buffer
+//     starts no further read (review H5: the other buffers of the location read on). So later
+//     attempts add no goroutine.
+//   - A reader that waits at the live edge while the writer of its buffer waits for the disk or for
+//     room gets ErrNotResponding after edgeLimit: live goes on from the ring (10 9 Nr. 3).
 const (
 	// writeLimit lies above the backlog (16 MiB, 17 s at 8 Mbit/s), a disk that spins up (5 to
 	// 15 s) and a network share that reconnects (15 to 60 s, 10 10.1): those cost at most a gap
@@ -26,6 +29,9 @@ const (
 	// readLimit lies above a disk that spins up. A read that is late ends no buffer.
 	readLimit = 20 * time.Second
 	readSlots = 4 // two requests of the session and its cursors
+	// edgeLimit is how long a reader waits at the live edge for a writer that waits itself; like
+	// readLimit it lies above a disk that spins up.
+	edgeLimit = readLimit
 	// closeLimit is how long Close waits for the deletions, less than the grace of a container
 	// stop (10 s). The next start deletes what is left.
 	closeLimit = 5 * time.Second
@@ -38,6 +44,34 @@ func (p *Pool) late(pl Place, n int) {
 	if p.lateAt[pl.Root.Dir()] += n; p.lateAt[pl.Root.Dir()] <= 0 {
 		delete(p.lateAt, pl.Root.Dir())
 	}
+}
+
+// lateRead counts a read of b that did not return in time (1) and its return after all (-1).
+func (b *Buffer) lateRead(n int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.readsLate += n
+}
+
+// readHangs reports whether a read of b is late.
+func (b *Buffer) readHangs() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.readsLate > 0
+}
+
+// waits notes that the writer of b waits for the disk or for room (on) or goes on (off).
+func (b *Buffer) waits(on bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.writerWaits = on
+}
+
+// stalled reports whether the writer of b waits.
+func (b *Buffer) stalled() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.writerWaits
 }
 
 // hangs reports whether a data step at pl is late.
@@ -71,8 +105,10 @@ func (w *writer) step(op string, fn func() error) error {
 		p.o.Space.Failed(b.place, ErrNotResponding)
 		b.end(errors.Join(ErrStorageMissing, ErrNotResponding))
 	})
+	b.waits(true)
 	p.enter(op, b.dir)
 	err := fn()
+	b.waits(false)
 	stop()
 	mu.Lock()
 	done = true
@@ -89,7 +125,7 @@ func (w *writer) step(op string, fn func() error) error {
 // progress, ErrGone when the buffer ended or the piece cannot be read, or the context's.
 func (b *Buffer) load(ctx context.Context, n int, off int64, out []byte) error {
 	p := b.p
-	if p.hangs(b.place) {
+	if b.readHangs() {
 		return ErrNotResponding
 	}
 	tick := make(chan struct{}, 1)
@@ -117,7 +153,7 @@ func (b *Buffer) load(ctx context.Context, n int, off int64, out []byte) error {
 		mu.Lock()
 		returned = true
 		if late {
-			p.late(b.place, -1)
+			b.lateRead(-1)
 		}
 		mu.Unlock()
 		<-b.slots
@@ -139,7 +175,7 @@ func (b *Buffer) load(ctx context.Context, n int, off int64, out []byte) error {
 			mu.Lock()
 			late = !returned
 			if late {
-				p.late(b.place, 1)
+				b.lateRead(1)
 			}
 			mu.Unlock()
 			return ErrNotResponding
