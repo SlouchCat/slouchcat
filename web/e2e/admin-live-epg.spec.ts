@@ -311,7 +311,9 @@ test('LA-10: EPG sources, held file, offer, add with a home target, edit and rem
 test('LA-10: hints without a failed or held import stay folded, one that fails opens them', async ({
   page,
 }) => {
-  let list = epgSources.filter((source) => source.state === 'ok');
+  let list: components['schemas']['LiveEpgSource'][] = epgSources.filter(
+    (source) => source.state === 'ok',
+  );
   await stubLive(page, (method, path, url) => {
     if (method === 'GET' && path === '/sources') return [offerSource, sources[1]];
     if (method === 'GET' && path === '/overview') return overview();
