@@ -1,6 +1,8 @@
 package com.slouchcat.core.browse.live
 
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.api.generated.models.SessionInfo
@@ -83,6 +85,34 @@ class LiveGuideViewModelsTest {
         assertNull(vm.ui.value.previewText)
         settle()
         assertEquals("", vm.ui.value.previewText)
+    }
+
+    /** Over the picture the player hears the channels of every page as it arrives, and nothing from a refused one. */
+    @Test
+    fun theChannelsOfEachPageAreToldAsTheyArrive() = runTest(dispatcher) {
+        val live = guide().apply { channels = (1L..60L).map { testChannel(it) } }
+        val heard = mutableListOf<List<Long>>()
+        val vm = LiveGuideViewModel(ready(), live, clock, onRead = { page -> heard += page.map { it.id } })
+        settle()
+        assertEquals(listOf((1L..50L).toList()), heard)
+        vm.onNearEnd()
+        settle()
+        assertEquals((51L..60L).toList(), heard.last())
+        live.refuseGuide = ApiResult.Failed(422, "validation_failed")
+        vm.onShift(-120)
+        settle()
+        assertEquals(2, heard.size)
+    }
+
+    /** The rows with another channel, everything else as it was; without rows nothing changes. */
+    @Test
+    fun theRowsTakeTheChannelsTheyAreGiven() {
+        val rows = listOf(LiveGuideRow(testChannel(1), testDay(1, midnight)), LiveGuideRow(testChannel(2), emptyList()))
+        val ui = LiveGuideUi(from = midnight, to = midnight + HOUR, rows = Loadable.Ready(rows), total = 2)
+        val shown = ui.withChannels { if (it.id == 1L) it.copy(state = LiveChannelState.NOT_PERMITTED) else it }
+        assertEquals(ui.copy(rows = Loadable.Ready(listOf(rows[0].copy(channel = testChannel(1, state = LiveChannelState.NOT_PERMITTED)), rows[1]))), shown)
+        val loading = ui.copy(rows = Loadable.Loading)
+        assertEquals(loading, loading.withChannels { error("no channel to show") })
     }
 
     @Test

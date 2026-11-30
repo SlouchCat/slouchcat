@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveDayProgramme
+import com.slouchcat.core.api.generated.models.LiveGuide
 import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
@@ -143,6 +144,10 @@ data class LiveGuideUi(
     val previewText: String? = null,
 ) {
     val loaded: List<LiveGuideRow> get() = (rows as? Loadable.Ready)?.value.orEmpty()
+
+    /** The same rows with each channel as [shown] gives it: over the picture the chosen one follows the session. */
+    fun withChannels(shown: (LiveChannel) -> LiveChannel): LiveGuideUi =
+        if (rows is Loadable.Ready) copy(rows = Loadable.Ready(rows.value.map { it.copy(channel = shown(it.channel)) })) else this
 }
 
 /**
@@ -151,7 +156,8 @@ data class LiveGuideUi(
  * hours). The window opens around now (on the half hour at least seven minutes before now, the
  * mockup's `tvgSnap`), moves by [onShift], jumps to a day ([onDay]), a time ([onTime]) or back to
  * now ([onNow]). A window beyond the look-back or the preview of the server (422) stays where it
- * was with «Weiter zurück gibt es nichts» or «Das Programm reicht nicht weiter».
+ * was with «Weiter zurück gibt es nichts» or «Das Programm reicht nicht weiter». [onRead] hears the
+ * channels of each page as its answer arrives (over the picture: how the chosen one is now).
  */
 class LiveGuideViewModel(
     private val session: SessionManager,
@@ -159,6 +165,7 @@ class LiveGuideViewModel(
     private val clock: LiveClock = LiveClock(),
     private val spanMinutes: Int = DEFAULT_SPAN_MINUTES,
     initial: LiveZapList = LiveZapList.All,
+    private val onRead: (List<LiveChannel>) -> Unit = {},
 ) : ViewModel() {
     private val span = spanMinutes * MINUTE
 
@@ -217,6 +224,7 @@ class LiveGuideViewModel(
         _ui.update { it.copy(busy = true) }
         loading = viewModelScope.launch {
             val page = repository.guide(server, ui.list, ui.from, ui.to, ui.loaded.size, PAGE)
+            heard(page)
             val now = _ui.value
             if (now.from != ui.from || now.list != ui.list) return@launch
             _ui.update {
@@ -274,6 +282,7 @@ class LiveGuideViewModel(
                     failure = page
                     break
                 }
+                heard(page)
                 total = page.value.total
                 rows += page.value.rows
                 if (page.value.rows.isEmpty() || rows.size >= total) break
@@ -296,6 +305,10 @@ class LiveGuideViewModel(
                 }
             }
         }
+    }
+
+    private fun heard(page: ApiResult<LiveGuide>) {
+        if (page is ApiResult.Ok) onRead(page.value.rows.map { it.channel })
     }
 
     private fun loadLists() {

@@ -125,21 +125,32 @@ data class LiveState(
      * server before 1.50.0.
      */
     val fallback: Boolean = false,
+    /**
+     * The state of [channel] in the newest answer since its choice: the session's, or one read
+     * beside it ([LiveController.onRead]), whichever came last. `null` before the first: then an
+     * entry's own state counts, the chosen one may come from an older list.
+     */
+    val known: LiveChannelState? = null,
+    /** An error for another reason came after the newest answer: a lock read before it no longer shows. */
+    val lockOutdated: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
 
     /**
-     * [entry] (a row of the channel list, the channel with now and next) as the player knows it: a
-     * list read earlier keeps an old state, so the chosen channel takes the one of [channel] (the
-     * session's answer). A start that failed for want of a confirmation says so whatever was read
-     * before, and a picture proves an old lock wrong. Every other channel stays as it is.
+     * [entry] (a row of the channel list or of the guide over the picture, the channel with now and
+     * next) as the player knows it: a list read earlier keeps an old state, so the chosen channel
+     * takes the newest one ([known]), an outage as much as none. Only the lock is corrected beyond
+     * that: a start that failed for want of a confirmation says so whatever was read, a picture
+     * proves a lock wrong, and beside another error, which says why the channel does not play, an
+     * older lock goes. Every other channel stays as it is.
      */
     fun shown(entry: LiveChannel): LiveChannel {
-        val fresh = channel?.takeIf { it.id == entry.id } ?: return entry
+        if (entry.id != channel?.id) return entry
+        val newest = known ?: entry.state
         val state = when {
             error == LiveError.NotPermitted -> LiveChannelState.NOT_PERMITTED
-            error == null && picture && fresh.state == LiveChannelState.NOT_PERMITTED -> LiveChannelState.UNKNOWN
-            else -> fresh.state
+            newest == LiveChannelState.NOT_PERMITTED && (lockOutdated || error == null && picture) -> LiveChannelState.UNKNOWN
+            else -> newest
         }
         return entry.copy(state = state)
     }
@@ -248,10 +259,24 @@ class LiveController(
         select(channel)
     }
 
-    /** Replaces the zap list (the list of the channel list was changed), the channel stays; the server hears it at the next tune. */
+    /**
+     * Replaces the zap list (the list of the channel list was changed and read, [onRead]), the
+     * channel stays; the server hears it at the next tune.
+     */
     fun setList(list: List<LiveChannel>, zapList: LiveZapList? = this.zapList) {
         this.zapList = zapList
         mutable.update { it.copy(list = list) }
+        onRead(list)
+    }
+
+    /**
+     * The server just answered [channels] beside the session (now and next, a list, the guide over
+     * the picture): when the chosen one is among them, its state there is the newest. Called as each
+     * answer arrives, never again for one shown later: the order of the answers is their age.
+     */
+    fun onRead(channels: List<LiveChannel>) = mutable.update { state ->
+        val read = channels.firstOrNull { it.id == state.channel?.id } ?: return@update state
+        state.copy(known = read.state, lockOutdated = false)
     }
 
     /**
@@ -284,8 +309,13 @@ class LiveController(
         val mine = ++seq
         // The old picture goes at once: black and the banner of the new channel.
         stopPicture()
+        // Another channel: what was heard of the one before says nothing. The same once more keeps it.
+        val same = current.channel?.id == channel.id
         mutable.update {
-            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false)
+            it.copy(
+                channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false,
+                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same,
+            )
         }
         chosen(direction)
         request(mine, channel, direction)
@@ -424,6 +454,7 @@ class LiveController(
         mutable.update {
             it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision))
         }
+        onRead(listOfNotNull(tuned.channel))
         when (tuned.state) {
             LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
             LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
@@ -584,7 +615,7 @@ class LiveController(
 
     private fun fail(error: LiveError) {
         stopPicture()
-        mutable.update { it.copy(error = error, playing = false, reconnecting = false) }
+        mutable.update { it.copy(error = error, playing = false, reconnecting = false, lockOutdated = error != LiveError.NotPermitted) }
     }
 
     /** The session ended on the server's side: no `endLiveSession` of ours. */
