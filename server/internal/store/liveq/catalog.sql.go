@@ -193,7 +193,7 @@ func (q *Queries) GetLiveChannelStreamTarget(ctx context.Context, id int64) (Get
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site FROM live_sources WHERE id = ?
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site, preload_enabled FROM live_sources WHERE id = ?
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -233,6 +233,7 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.NextRefreshAt,
 		&i.GuardIncomplete,
 		&i.EpgOfferSite,
+		&i.PreloadEnabled,
 	)
 	return i, err
 }
@@ -565,7 +566,7 @@ func (q *Queries) ListLiveSourceOrphans(ctx context.Context, sourceID int64) ([]
 
 const listLiveSources = `-- name: ListLiveSources :many
 
-SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site FROM live_sources ORDER BY name COLLATE NOCASE, id
+SELECT id, kind, name, enabled, url_enc, site, username_enc, password_enc, user_agent_enc, file_sha256, etag, last_modified, content_sha256, new_enabled, take_groups, take_numbers, import_state, import_error, last_import_at, last_success_at, access_state, access_since, access_retry_at, rules_rev, host_mismatch, created_at, updated_at, listen_interface, refresh_minutes, refresh_at_minute, next_refresh_at, guard_incomplete, epg_offer_site, preload_enabled FROM live_sources ORDER BY name COLLATE NOCASE, id
 `
 
 // Live TV sources (package store/liveq, concept 28, 07-datenmodell.md 3.2, 6, 10.3; owner: package
@@ -614,6 +615,7 @@ func (q *Queries) ListLiveSources(ctx context.Context) ([]LiveSource, error) {
 			&i.NextRefreshAt,
 			&i.GuardIncomplete,
 			&i.EpgOfferSite,
+			&i.PreloadEnabled,
 		); err != nil {
 			return nil, err
 		}

@@ -42,11 +42,10 @@ func TestMigration00087LiveCatalog(t *testing.T) {
 	// No column of a later stage (07 11.2; CLAUDE.md rule 11). live_sources.listen_interface came
 	// with stage H (00091), refresh_minutes, refresh_at_minute, next_refresh_at and guard_incomplete
 	// with stage 1b (00092), the guide columns of live_config (epg_days, epg_lookback_hours,
-	// epg_images) with stage 2 (00094); each is tested there.
+	// epg_images) with stage 2 (00094), the reception columns of live_config, live_sources and
+	// live_channels with stage 3 (00096); each is tested there.
 	for table, columns := range map[string][]string{
-		"live_config":   {"default_strategy", "preload_max", "idle_check_hours", "timeshift_max_minutes", "dvr_pre_minutes", "default_quota_bytes"},
-		"live_sources":  {"preload_enabled"},
-		"live_channels": {"strategy", "schedule_id"},
+		"live_config": {"timeshift_max_minutes", "dvr_pre_minutes", "default_quota_bytes"},
 	} {
 		for _, c := range columns {
 			if n := queryInt(t, db.Read, `SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, table, c).Int64; n != 0 {
@@ -155,8 +154,8 @@ func TestLiveForeignKeysHaveIndexes(t *testing.T) {
 	for _, r := range textRows(t, db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'live_*' AND name <> 'live_config' ORDER BY name`) {
 		tables = append(tables, r[0])
 	}
-	if len(tables) != 23 {
-		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b and the 4 of stage 2 besides live_config", tables)
+	if len(tables) != 25 {
+		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2 and the 2 of stage 3 besides live_config", tables)
 	}
 	partial := regexp.MustCompile(`(?is)\bWHERE\s+(\w+)\s+IS\s+NOT\s+NULL\s*$`)
 	for _, table := range tables {

@@ -366,7 +366,7 @@ func (q *Queries) FirstLiveChannelStreamName(ctx context.Context, channelID int6
 }
 
 const getLiveChannel = `-- name: GetLiveChannel :one
-SELECT id, name, name_norm, sort_key, number, country, language, enabled, disabled_at, missing_since, deleted_at, merged_into, no_audio, no_video, logo_mode, logo_url_enc, logo_state, logo_hash, logo_tried_at, bitrate_kbps, created_at, updated_at FROM live_channels WHERE id = ? AND deleted_at IS NULL
+SELECT id, name, name_norm, sort_key, number, country, language, enabled, disabled_at, missing_since, deleted_at, merged_into, no_audio, no_video, logo_mode, logo_url_enc, logo_state, logo_hash, logo_tried_at, bitrate_kbps, created_at, updated_at, strategy, schedule_id FROM live_channels WHERE id = ? AND deleted_at IS NULL
 `
 
 func (q *Queries) GetLiveChannel(ctx context.Context, id int64) (LiveChannel, error) {
@@ -395,6 +395,8 @@ func (q *Queries) GetLiveChannel(ctx context.Context, id int64) (LiveChannel, er
 		&i.BitrateKbps,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Strategy,
+		&i.ScheduleID,
 	)
 	return i, err
 }

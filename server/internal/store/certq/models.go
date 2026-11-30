@@ -579,6 +579,8 @@ type LiveChannel struct {
 	BitrateKbps  sql.NullInt64
 	CreatedAt    int64
 	UpdatedAt    int64
+	Strategy     sql.NullString
+	ScheduleID   sql.NullInt64
 }
 
 type LiveChannelCategory struct {
@@ -637,18 +639,27 @@ type LiveChannelStream struct {
 }
 
 type LiveConfig struct {
-	ID                int64
-	MaxIngests        int64
-	RingBudgetMb      sql.NullInt64
-	GraceSeconds      int64
-	MaxSessions       int64
-	TranscodeSharePct int64
-	AlertAfterMinutes int64
-	AlertUsedOnly     int64
-	UpdatedAt         int64
-	EpgDays           int64
-	EpgLookbackHours  int64
-	EpgImages         int64
+	ID                  int64
+	MaxIngests          int64
+	RingBudgetMb        sql.NullInt64
+	GraceSeconds        int64
+	MaxSessions         int64
+	TranscodeSharePct   int64
+	AlertAfterMinutes   int64
+	AlertUsedOnly       int64
+	UpdatedAt           int64
+	EpgDays             int64
+	EpgLookbackHours    int64
+	EpgImages           int64
+	DefaultStrategy     string
+	DefaultScheduleID   sql.NullInt64
+	PreloadGlobal       int64
+	PreloadPerDirection int64
+	PreloadMax          int64
+	AutomaticKeep       int64
+	AutomaticFavorites  int64
+	IdleCheckHours      sql.NullInt64
+	IdleCheckOthers     int64
 }
 
 type LiveDuplicateDismissal struct {
@@ -745,6 +756,22 @@ type LiveRecentChannel struct {
 	WatchedAt int64
 }
 
+type LiveReceptionSchedule struct {
+	ID        int64
+	Name      string
+	Tz        string
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+type LiveReceptionWindow struct {
+	ID          int64
+	ScheduleID  int64
+	Weekdays    int64
+	StartMinute int64
+	EndMinute   int64
+}
+
 type LiveReminder struct {
 	ID                  string
 	ProfileID           int64
@@ -825,6 +852,7 @@ type LiveSource struct {
 	NextRefreshAt   sql.NullInt64
 	GuardIncomplete int64
 	EpgOfferSite    sql.NullString
+	PreloadEnabled  int64
 }
 
 type LiveSourceHeader struct {
