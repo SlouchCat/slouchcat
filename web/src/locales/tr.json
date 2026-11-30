@@ -3550,10 +3550,17 @@
           "several": "Sonraki her hedefi aynı şekilde girin.",
           "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
           "saveWizard": "İzni onaylayın ve “{{next}}” seçeneğini seçin. Hedefler ancak “{{apply}}” ile kaydedilir; bunu ilk “{{check}}” işleminden en geç {{minutes}} dakika sonra yapın.",
-          "widenRange_one": "{{port}} numaralı bağlantı noktasındaki kanallar hâlâ bekliyor. Bunlar {{network}} içindeki, {{port}} numaralı bağlantı noktasını içermeyen hedefinizin ağındaysa bu hedefin iznini kaldırın ve hedefi {{from}}–{{to}} aralığıyla yeniden girin.",
-          "widenRange_other": "{{port}} numaralı bağlantı noktasındaki kanallar hâlâ bekliyor. {{network}} içindeki hedeflerinizden, ağında bu kanalların bulunduğu her birinin iznini kaldırın ve {{from}}–{{to}} aralığıyla yeniden girin. Slouchcat bunların hangi hedefler olduğunu göstermez: Emin değilseniz {{port}} numaralı bağlantı noktasını içermeyen {{count}} hedefin tümü.",
-          "widenFar": "{{port}} numaralı bağlantı noktası, {{network}} içindeki hedeflerinizin bağlantı noktalarından çok uzak: Hepsini kapsayan bir aralık {{ports}} bağlantı noktasından fazlasını içerirdi. Bu kanallara ancak ihtiyacınız olmayan hedeflerin iznini kaldırdığınızda yer açılır.",
-          "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir."
+          "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir.",
+          "widenGroup_one": "Hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar varsa hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
+          "widenGroup_other": "{{count}} hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar bulunan her hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
+          "widenFar_one": "Hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
+          "widenFar_other": "{{count}} hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
+          "whichUnknown_one": "Hedefleriniz {{network}} ağının tamamını kapsıyor. Slouchcat, {{port}} numaralı bağlantı noktasındaki kanalların bunlardan hangilerinde olduğunu göstermez: emin değilseniz bunu, bu bağlantı noktası olmayan {{count}} hedefin tümüne uygulayın.",
+          "whichUnknown_other": "Hedefleriniz {{network}} ağının tamamını kapsıyor. Slouchcat, {{port}} numaralı bağlantı noktasındaki kanalların bunlardan hangilerinde olduğunu göstermez: emin değilseniz bunu, bu bağlantı noktası olmayan {{count}} hedefin tümüne uygulayın.",
+          "outside": "Hedefleriniz {{network}} ağının tamamını kapsamıyor: {{port}} numaralı bağlantı noktasındaki kanallar bunların dışında da olabilir ve bu durumda ek bir hedef gerekir.",
+          "roomAtLimit": "Bunun için ancak ihtiyacınız olmayan bir hedefin iznini kaldırdığınızda ya da tek tek adresleri bir {{prefix}} ağıyla değiştirdiğinizde yer açılır.",
+          "rangeNote": "Bir aralık, aradaki tüm bağlantı noktalarına da izin verir. Bir hedefin iznini kaldırdığınızda, onun üzerinden süren alımlar kaydettikten sonra 5 saniye içinde sona erer.",
+          "portRange": "Bunun için alanda zaten yazılı olan {{from}}–{{to}} aralığını ve UDP veya RTP üzerinden alımı kullanın. Bu aralık, {{port}} numaralı bağlantı noktasını ve bu ağdaki diğer hedeflerinizin bağlantı noktalarını kapsar."
         },
         "progress": "Onaylanan hedefler: {{confirmed}} / en fazla {{max}}",
         "unsavedCount": "henüz kaydedilmedi: {{number}}",
@@ -3582,7 +3589,9 @@
         "ownGroup_other": "{{count}} ({{ports}})",
         "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
         "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz."
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
+        "takeSingle": "Hedef olarak al",
+        "takeNewSingle": "Yeni adresi al"
       },
       "refresh": {
         "byHand": "yalnızca elle",

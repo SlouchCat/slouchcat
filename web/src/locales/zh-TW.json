@@ -3410,9 +3410,14 @@
           "several": "其餘每個目標都依同樣方式輸入。",
           "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
           "saveWizard": "確認許可，然後選擇「{{next}}」。目標要到選擇「{{apply}}」時才會儲存，最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內完成。",
-          "widenRange_other": "連接埠 {{port}} 上的頻道仍在等待。請撤銷你在 {{network}} 中網段包含這些頻道的每個目標，然後用範圍 {{from}}–{{to}} 重新輸入。Slouchcat 不會顯示是哪些目標：如有疑問，就撤銷全部 {{count}} 個不含連接埠 {{port}} 的目標。",
-          "widenFar": "連接埠 {{port}} 與你在 {{network}} 中目標的連接埠相距太遠：涵蓋所有這些連接埠的範圍會超過 {{ports}} 個連接埠。只有撤銷不需要的目標後，這些頻道才有空間。",
-          "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。"
+          "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。",
+          "widenGroup_other": "你有 {{count}} 個使用{{ports}} 的目標：凡網段內有連接埠 {{port}} 上頻道的目標，請撤銷並以範圍 {{from}}–{{to}} 重新輸入。",
+          "widenFar_other": "你的 {{count}} 個使用{{ports}} 的目標無法容納連接埠 {{port}}：同時包含兩者的範圍將超過 {{span}} 個連接埠。",
+          "whichUnknown_other": "你的目標涵蓋整個 {{network}}。Slouchcat 不會顯示其中哪些包含連接埠 {{port}} 上的頻道：如有疑問，就處理所有 {{count}} 個沒有這個連接埠的目標。",
+          "outside": "你的目標沒有涵蓋整個 {{network}}：連接埠 {{port}} 上的頻道也可能位於其外，此時需要再新增一個目標。",
+          "roomAtLimit": "只有撤銷一個不需要的目標，或用一個 {{prefix}} 網段取代單一位址後，才有空位新增它。",
+          "rangeNote": "範圍也會允許其間的所有連接埠。撤銷目標後，經由它進行的接收將在儲存後 5 秒內結束。",
+          "portRange": "使用欄位中已填入的範圍 {{from}}–{{to}}，並透過 UDP 或 RTP 接收。這個範圍涵蓋連接埠 {{port}}，以及你在這個網段中其他目標的連接埠。"
         },
         "progress": "已確認的目標：{{confirmed}} 個，最多 {{max}} 個",
         "unsavedCount": "尚未儲存：{{number}}",
@@ -3439,7 +3444,9 @@
         "own": "你在 {{network}} 中的目標：{{groups}}。",
         "ownGroup_other": "{{count}} 個使用{{ports}}",
         "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
-        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。"
+        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
+        "takeSingle": "設為目標",
+        "takeNewSingle": "採用新位址"
       },
       "refresh": {
         "byHand": "僅限手動",

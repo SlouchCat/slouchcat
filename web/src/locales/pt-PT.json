@@ -3690,11 +3690,20 @@
           "several": "Introduza cada destino seguinte da mesma forma.",
           "together": "Pode guardar vários destinos em conjunto, até {{minutes}} minutos após o primeiro «{{check}}».",
           "saveWizard": "Confirme a permissão e escolha «{{next}}». Os destinos só são guardados com «{{apply}}», até {{minutes}} minutos após o primeiro «{{check}}».",
-          "widenRange_one": "Há canais na porta {{port}} ainda à espera. Se estiverem na rede do seu destino em {{network}} sem a porta {{port}}, revogue esse destino e introduza-o novamente com o intervalo {{from}}–{{to}}.",
-          "widenRange_many": "Há canais na porta {{port}} ainda à espera. Revogue cada um dos seus destinos em {{network}} em cuja rede estejam e introduza-o novamente com o intervalo {{from}}–{{to}}. O Slouchcat não mostra que destinos são: em caso de dúvida, todos os {{count}} sem a porta {{port}}.",
-          "widenRange_other": "Há canais na porta {{port}} ainda à espera. Revogue cada um dos seus destinos em {{network}} em cuja rede estejam e introduza-o novamente com o intervalo {{from}}–{{to}}. O Slouchcat não mostra que destinos são: em caso de dúvida, todos os {{count}} sem a porta {{port}}.",
-          "widenFar": "A porta {{port}} está demasiado afastada das portas dos seus destinos em {{network}}: um intervalo com todas teria mais de {{ports}} portas. Estes canais só têm espaço quando revogar destinos de que não precisa.",
-          "afterRevoke": "Depois de revogar, «{{add}}» volta a aparecer, com os passos para introduzir um destino."
+          "afterRevoke": "Depois de revogar, «{{add}}» volta a aparecer, com os passos para introduzir um destino.",
+          "widenGroup_one": "O seu destino ({{ports}}): se houver canais na porta {{port}} na rede dele, revogue-o e introduza-o novamente com o intervalo {{from}}–{{to}}.",
+          "widenGroup_many": "Os seus {{count}} de destinos ({{ports}}): revogue cada um cuja rede contenha canais na porta {{port}} e introduza-o novamente com o intervalo {{from}}–{{to}}.",
+          "widenGroup_other": "Os seus {{count}} destinos ({{ports}}): revogue cada um cuja rede contenha canais na porta {{port}} e introduza-o novamente com o intervalo {{from}}–{{to}}.",
+          "widenFar_one": "O seu destino ({{ports}}) não pode incluir a porta {{port}}: um intervalo com ambas teria mais de {{span}} portas.",
+          "widenFar_many": "Os seus {{count}} de destinos ({{ports}}) não podem incluir a porta {{port}}: um intervalo com ambas teria mais de {{span}} portas.",
+          "widenFar_other": "Os seus {{count}} destinos ({{ports}}) não podem incluir a porta {{port}}: um intervalo com ambas teria mais de {{span}} portas.",
+          "whichUnknown_one": "Os seus destinos cobrem toda a rede {{network}}. O Slouchcat não mostra quais deles contêm os canais na porta {{port}}: em caso de dúvida, todos os {{count}} sem essa porta.",
+          "whichUnknown_many": "Os seus destinos cobrem toda a rede {{network}}. O Slouchcat não mostra quais deles contêm os canais na porta {{port}}: em caso de dúvida, todos os {{count}} sem essa porta.",
+          "whichUnknown_other": "Os seus destinos cobrem toda a rede {{network}}. O Slouchcat não mostra quais deles contêm os canais na porta {{port}}: em caso de dúvida, todos os {{count}} sem essa porta.",
+          "outside": "Os seus destinos não cobrem toda a rede {{network}}: os canais na porta {{port}} também podem estar fora deles e, nesse caso, precisam de mais um destino.",
+          "roomAtLimit": "Só haverá espaço para ele quando revogar um destino de que não precisa ou substituir endereços individuais por uma rede {{prefix}}.",
+          "rangeNote": "Um intervalo também permite todas as portas intermédias. Ao revogar um destino, a receção em curso através dele termina dentro de 5 segundos após guardar.",
+          "portRange": "Use o intervalo {{from}}–{{to}}, que já está no campo, e a receção por UDP ou RTP. Abrange a porta {{port}} e as portas dos seus outros destinos nesta rede."
         },
         "progress": "Destinos confirmados: {{confirmed}} de no máximo {{max}}",
         "unsavedCount": "ainda não guardados: {{number}}",
@@ -3725,7 +3734,9 @@
         "limitBody_one": "{{number}} canal continua fora deles e permanece bloqueado. O Slouchcat não permite mais destinos para uma fonte.",
         "limitBody_many": "{{number}} de canais continuam fora deles e permanecem bloqueados. O Slouchcat não permite mais destinos para uma fonte.",
         "limitBody_other": "{{number}} canais continuam fora deles e permanecem bloqueados. O Slouchcat não permite mais destinos para uma fonte.",
-        "limitUnsaved": "Todos os {{max}} destinos estão em uso. Depois de guardar, vê se ainda há canais à espera."
+        "limitUnsaved": "Todos os {{max}} destinos estão em uso. Depois de guardar, vê se ainda há canais à espera.",
+        "takeSingle": "Adicionar como destino",
+        "takeNewSingle": "Usar novo endereço"
       },
       "refresh": {
         "byHand": "só manualmente",

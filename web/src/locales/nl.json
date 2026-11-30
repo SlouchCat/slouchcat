@@ -3550,10 +3550,17 @@
           "several": "Voer elk volgend doel op dezelfde manier in.",
           "together": "Meerdere doelen sla je samen op, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
           "saveWizard": "Bevestig de toestemming en kies “{{next}}”. De doelen worden pas opgeslagen met “{{apply}}”, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
-          "widenRange_one": "Zenders op poort {{port}} wachten nog. Liggen ze in het netwerk van je doel in {{network}} zonder poort {{port}}, trek dat doel dan in en voer het opnieuw in met het bereik {{from}}–{{to}}.",
-          "widenRange_other": "Zenders op poort {{port}} wachten nog. Trek in {{network}} elk doel in waarvan het netwerk ze bevat, en voer het opnieuw in met het bereik {{from}}–{{to}}. Welke doelen dat zijn, toont Slouchcat niet: trek bij twijfel alle {{count}} doelen zonder poort {{port}} in.",
-          "widenFar": "Poort {{port}} ligt te ver van de poorten van je doelen in {{network}}: een bereik met al die poorten zou meer dan {{ports}} poorten hebben. Deze zenders krijgen pas ruimte als je doelen intrekt die je niet nodig hebt.",
-          "afterRevoke": "Na het intrekken verschijnt “{{add}}” weer, met de stappen om een doel in te voeren."
+          "afterRevoke": "Na het intrekken verschijnt “{{add}}” weer, met de stappen om een doel in te voeren.",
+          "widenGroup_one": "Je doel met {{ports}}: liggen er zenders op poort {{port}} in zijn netwerk, trek het dan in en voer het opnieuw in met het bereik {{from}}–{{to}}.",
+          "widenGroup_other": "Je {{count}} doelen met {{ports}}: trek elk doel in waarvan het netwerk zenders op poort {{port}} bevat, en voer het opnieuw in met het bereik {{from}}–{{to}}.",
+          "widenFar_one": "Je doel met {{ports}} kan poort {{port}} niet opnemen: een bereik met beide zou meer dan {{span}} poorten hebben.",
+          "widenFar_other": "Je {{count}} doelen met {{ports}} kunnen poort {{port}} niet opnemen: een bereik met beide zou meer dan {{span}} poorten hebben.",
+          "whichUnknown_one": "Je doelen dekken {{network}} volledig. Slouchcat laat niet zien welke ervan de zenders op poort {{port}} bevatten: bij twijfel alle {{count}} zonder deze poort.",
+          "whichUnknown_other": "Je doelen dekken {{network}} volledig. Slouchcat laat niet zien welke ervan de zenders op poort {{port}} bevatten: bij twijfel alle {{count}} zonder deze poort.",
+          "outside": "Je doelen dekken {{network}} niet volledig: zenders op poort {{port}} kunnen ook daarbuiten liggen en hebben dan een extra doel nodig.",
+          "roomAtLimit": "Daarvoor is pas plaats als je een doel intrekt dat je niet nodig hebt, of losse adressen vervangt door een {{prefix}}-netwerk.",
+          "rangeNote": "Een bereik staat ook alle poorten daartussen toe. Trek je een doel in, dan stopt de lopende ontvangst via dat doel binnen 5 seconden na het opslaan.",
+          "portRange": "Gebruik het bereik {{from}}–{{to}} dat al in het veld staat, en ontvangst via UDP of RTP. Het omvat poort {{port}} en de poorten van je andere doelen in dit netwerk."
         },
         "progress": "Bevestigde doelen: {{confirmed}} van maximaal {{max}}",
         "unsavedCount": "nog niet opgeslagen: {{number}}",
@@ -3582,7 +3589,9 @@
         "ownGroup_other": "{{count}} met {{ports}}",
         "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
         "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
-        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten."
+        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
+        "takeSingle": "Als doel overnemen",
+        "takeNewSingle": "Nieuw adres overnemen"
       },
       "refresh": {
         "byHand": "alleen met de hand",

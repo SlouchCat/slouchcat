@@ -3410,9 +3410,14 @@
           "several": "其余每个目标都按同样方式输入。",
           "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
           "saveWizard": "确认许可，然后选择“{{next}}”。目标要到选择“{{apply}}”时才会保存，最迟须在第一次“{{check}}”后 {{minutes}} 分钟内完成。",
-          "widenRange_other": "端口 {{port}} 上的频道仍在等待。请撤销你在 {{network}} 中网段包含这些频道的每个目标，然后用范围 {{from}}–{{to}} 重新输入。Slouchcat 不会显示是哪些目标：如有疑问，就撤销全部 {{count}} 个不含端口 {{port}} 的目标。",
-          "widenFar": "端口 {{port}} 与你在 {{network}} 中目标的端口相距太远：涵盖所有这些端口的范围会超过 {{ports}} 个端口。只有撤销不需要的目标后，这些频道才有空间。",
-          "afterRevoke": "撤销后，“{{add}}”会再次出现，并附有输入目标的步骤。"
+          "afterRevoke": "撤销后，“{{add}}”会再次出现，并附有输入目标的步骤。",
+          "widenGroup_other": "你有 {{count}} 个使用{{ports}} 的目标：凡网段内有端口 {{port}} 上频道的目标，请撤销并使用范围 {{from}}–{{to}} 重新输入。",
+          "widenFar_other": "你的 {{count}} 个使用{{ports}} 的目标无法容纳端口 {{port}}：同时包含两者的范围将超过 {{span}} 个端口。",
+          "whichUnknown_other": "你的目标涵盖整个 {{network}}。Slouchcat 不显示其中哪些包含端口 {{port}} 上的频道：如有疑问，就处理所有 {{count}} 个没有此端口的目标。",
+          "outside": "你的目标没有涵盖整个 {{network}}：端口 {{port}} 上的频道也可能位于其外，此时需要再添加一个目标。",
+          "roomAtLimit": "只有撤销一个不需要的目标，或用一个 {{prefix}} 网段取代单个地址后，才有空位添加它。",
+          "rangeNote": "范围也会允许其间的所有端口。撤销目标后，经由它进行的接收将在保存后 5 秒内结束。",
+          "portRange": "使用字段中已填入的范围 {{from}}–{{to}}，并通过 UDP 或 RTP 接收。该范围涵盖端口 {{port}} 以及你在此网段中其他目标的端口。"
         },
         "progress": "已确认的目标：{{confirmed}} 个，最多 {{max}} 个",
         "unsavedCount": "尚未保存：{{number}}",
@@ -3439,7 +3444,9 @@
         "own": "你在 {{network}} 中的目标：{{groups}}。",
         "ownGroup_other": "{{count}} 个使用{{ports}}",
         "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
-        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。"
+        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
+        "takeSingle": "设为目标",
+        "takeNewSingle": "采用新地址"
       },
       "refresh": {
         "byHand": "仅手动",

@@ -3690,11 +3690,20 @@
           "several": "Introduce cada destino adicional de la misma manera.",
           "together": "Puedes guardar varios destinos a la vez, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
           "saveWizard": "Confirma el permiso y elige «{{next}}». Los destinos solo se guardan con «{{apply}}», como muy tarde {{minutes}} minutos después del primer «{{check}}».",
-          "widenRange_one": "Todavía hay canales esperando en el puerto {{port}}. Si están en la red de tu destino en {{network}} sin el puerto {{port}}, revoca ese destino y vuelve a introducirlo con el rango {{from}}–{{to}}.",
-          "widenRange_many": "Todavía hay canales esperando en el puerto {{port}}. Revoca cada uno de tus destinos en {{network}} en cuya red se encuentren y vuelve a introducirlo con el rango {{from}}–{{to}}. Slouchcat no muestra qué destinos son: en caso de duda, los {{count}} de destinos sin el puerto {{port}}.",
-          "widenRange_other": "Todavía hay canales esperando en el puerto {{port}}. Revoca cada uno de tus destinos en {{network}} en cuya red se encuentren y vuelve a introducirlo con el rango {{from}}–{{to}}. Slouchcat no muestra qué destinos son: en caso de duda, los {{count}} destinos sin el puerto {{port}}.",
-          "widenFar": "El puerto {{port}} está demasiado lejos de los puertos de tus destinos en {{network}}: un rango que los incluyera a todos tendría más de {{ports}} puertos. Estos canales solo tendrán sitio cuando revoques destinos que no necesites.",
-          "afterRevoke": "Después de revocar, vuelve a aparecer «{{add}}», con los pasos para introducir un destino."
+          "afterRevoke": "Después de revocar, vuelve a aparecer «{{add}}», con los pasos para introducir un destino.",
+          "widenGroup_one": "Tu destino con {{ports}}: si en su red hay canales del puerto {{port}}, revócalo y vuelve a introducirlo con el rango {{from}}–{{to}}.",
+          "widenGroup_many": "Tus {{count}} de destinos con {{ports}}: revoca cada uno cuya red contenga canales del puerto {{port}} y vuelve a introducirlo con el rango {{from}}–{{to}}.",
+          "widenGroup_other": "Tus {{count}} destinos con {{ports}}: revoca cada uno cuya red contenga canales del puerto {{port}} y vuelve a introducirlo con el rango {{from}}–{{to}}.",
+          "widenFar_one": "Tu destino con {{ports}} no puede incluir el puerto {{port}}: un rango con ambos tendría más de {{span}} puertos.",
+          "widenFar_many": "Tus {{count}} de destinos con {{ports}} no pueden incluir el puerto {{port}}: un rango con ambos tendría más de {{span}} puertos.",
+          "widenFar_other": "Tus {{count}} destinos con {{ports}} no pueden incluir el puerto {{port}}: un rango con ambos tendría más de {{span}} puertos.",
+          "whichUnknown_one": "Tus destinos abarcan toda la red {{network}}. Slouchcat no muestra cuáles de ellos contienen los canales del puerto {{port}}: en caso de duda, todos los que no tienen ese puerto ({{count}}).",
+          "whichUnknown_many": "Tus destinos abarcan toda la red {{network}}. Slouchcat no muestra cuáles de ellos contienen los canales del puerto {{port}}: en caso de duda, todos los que no tienen ese puerto ({{count}}).",
+          "whichUnknown_other": "Tus destinos abarcan toda la red {{network}}. Slouchcat no muestra cuáles de ellos contienen los canales del puerto {{port}}: en caso de duda, todos los que no tienen ese puerto ({{count}}).",
+          "outside": "Tus destinos no abarcan toda la red {{network}}: los canales del puerto {{port}} también pueden estar fuera de ellos y entonces necesitan otro destino.",
+          "roomAtLimit": "Solo habrá sitio para él cuando revoques un destino que no necesites o sustituyas direcciones sueltas por una red {{prefix}}.",
+          "rangeNote": "Un rango también permite todos los puertos intermedios. Si revocas un destino, las recepciones en curso a través de él terminan como máximo 5 segundos después de guardar.",
+          "portRange": "Usa para ello el rango {{from}}–{{to}}, que ya está en el campo, y la recepción por UDP o RTP. Abarca el puerto {{port}} y los puertos de tus otros destinos en esta red."
         },
         "progress": "Destinos confirmados: {{confirmed}} de un máximo de {{max}}",
         "unsavedCount": "aún sin guardar: {{number}}",
@@ -3725,7 +3734,9 @@
         "limitBody_one": "{{number}} canal sigue fuera de ellos y permanece bloqueado. Slouchcat no permite más destinos por fuente.",
         "limitBody_many": "{{number}} de canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
         "limitBody_other": "{{number}} canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
-        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay canales esperando."
+        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay canales esperando.",
+        "takeSingle": "Añadir como destino",
+        "takeNewSingle": "Usar nueva dirección"
       },
       "refresh": {
         "byHand": "solo a mano",

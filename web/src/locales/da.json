@@ -3550,10 +3550,17 @@
           "several": "Hvert yderligere mål angiver du på samme måde.",
           "together": "Du kan gemme flere mål samlet, senest {{minutes}} minutter efter den første »{{check}}«.",
           "saveWizard": "Bekræft tilladelsen, og vælg »{{next}}«. Målene gemmes først med »{{apply}}«, senest {{minutes}} minutter efter den første »{{check}}«.",
-          "widenRange_one": "Kanaler på port {{port}} venter stadig. Ligger de i netværket for dit mål i {{network}} uden port {{port}}, så tilbagekald dette mål, og angiv det igen med området {{from}}–{{to}}.",
-          "widenRange_other": "Kanaler på port {{port}} venter stadig. Tilbagekald hvert af dine mål i {{network}}, hvis netværk de ligger i, og angiv det igen med området {{from}}–{{to}}. Slouchcat viser ikke, hvilke mål det drejer sig om: i tvivlstilfælde alle {{count}} uden port {{port}}.",
-          "widenFar": "Port {{port}} ligger for langt fra portene for dine mål i {{network}}: et område med dem alle ville have mere end {{ports}} porte. Der bliver først plads til disse kanaler, når du tilbagekalder mål, du ikke har brug for.",
-          "afterRevoke": "Når et mål er tilbagekaldt, vises »{{add}}« igen med trinene til at angive et nyt."
+          "afterRevoke": "Når et mål er tilbagekaldt, vises »{{add}}« igen med trinene til at angive et nyt.",
+          "widenGroup_one": "Dit mål med {{ports}}: Hvis der ligger kanaler på port {{port}} i dets netværk, så tilbagekald det, og angiv det igen med området {{from}}–{{to}}.",
+          "widenGroup_other": "Dine {{count}} mål med {{ports}}: Tilbagekald hvert mål, hvis netværk indeholder kanaler på port {{port}}, og angiv det igen med området {{from}}–{{to}}.",
+          "widenFar_one": "Dit mål med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville have mere end {{span}} porte.",
+          "widenFar_other": "Dine {{count}} mål med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville have mere end {{span}} porte.",
+          "whichUnknown_one": "Dine mål dækker hele {{network}}. Slouchcat viser ikke, hvilke af dem der indeholder kanalerne på port {{port}}: i tvivlstilfælde alle {{count}} uden denne port.",
+          "whichUnknown_other": "Dine mål dækker hele {{network}}. Slouchcat viser ikke, hvilke af dem der indeholder kanalerne på port {{port}}: i tvivlstilfælde alle {{count}} uden denne port.",
+          "outside": "Dine mål dækker ikke hele {{network}}: Kanaler på port {{port}} kan også ligge uden for dem og har så brug for endnu et mål.",
+          "roomAtLimit": "Der er først plads til det, når du tilbagekalder et mål, du ikke har brug for, eller erstatter enkelte adresser med et {{prefix}}-netværk.",
+          "rangeNote": "Et område tillader også alle porte imellem. Tilbagekalder du et mål, stopper igangværende modtagelse via det inden for 5 sekunder, efter at du har gemt.",
+          "portRange": "Brug området {{from}}–{{to}}, som allerede står i feltet, og modtagelse via UDP eller RTP. Det omfatter port {{port}} og portene for dine andre mål i dette netværk."
         },
         "progress": "Bekræftede mål: {{confirmed}} af højst {{max}}",
         "unsavedCount": "ikke gemt endnu: {{number}}",
@@ -3582,7 +3589,9 @@
         "ownGroup_other": "{{count}} med {{ports}}",
         "limitBody_one": "{{number}} kanal ligger stadig uden for dem og forbliver spærret. Slouchcat tillader ikke flere mål for én kilde.",
         "limitBody_other": "{{number}} kanaler ligger stadig uden for dem og forbliver spærret. Slouchcat tillader ikke flere mål for én kilde.",
-        "limitUnsaved": "Alle {{max}} mål er i brug. Når du har gemt, kan du se, om der stadig venter kanaler."
+        "limitUnsaved": "Alle {{max}} mål er i brug. Når du har gemt, kan du se, om der stadig venter kanaler.",
+        "takeSingle": "Brug som mål",
+        "takeNewSingle": "Brug ny adresse"
       },
       "refresh": {
         "byHand": "kun manuelt",

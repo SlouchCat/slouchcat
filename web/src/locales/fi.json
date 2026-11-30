@@ -3550,10 +3550,17 @@
           "several": "Anna jokainen seuraava kohde samalla tavalla.",
           "together": "Useita kohteita voi tallentaa yhdessä, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
           "saveWizard": "Vahvista lupa ja valitse ”{{next}}”. Kohteet tallennetaan vasta valinnalla ”{{apply}}”, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
-          "widenRange_one": "Portin {{port}} kanavat odottavat vielä. Jos ne kuuluvat verkossa {{network}} olevan kohteen verkkoon ja kohteelta puuttuu portti {{port}}, peru tämän kohteen lupa ja anna se uudelleen porttialueella {{from}}–{{to}}.",
-          "widenRange_other": "Portin {{port}} kanavat odottavat vielä. Peru jokaisen verkossa {{network}} olevan oman kohteen lupa, jonka verkkoon ne kuuluvat, ja anna kohde uudelleen porttialueella {{from}}–{{to}}. Slouchcat ei näytä, mitkä kohteet ovat kyseessä: epävarmassa tapauksessa kaikki {{count}} kohdetta, joilta portti {{port}} puuttuu.",
-          "widenFar": "Portti {{port}} on liian kaukana verkon {{network}} omien kohteiden porteista: kaikki ne kattavassa alueessa olisi yli {{ports}} porttia. Näille kanaville vapautuu tilaa vasta, kun tarpeettomien kohteiden lupa perutaan.",
-          "afterRevoke": "Kun lupa on peruttu, ”{{add}}” näkyy taas ja sen mukana vaiheet kohteen antamiseen."
+          "afterRevoke": "Kun lupa on peruttu, ”{{add}}” näkyy taas ja sen mukana vaiheet kohteen antamiseen.",
+          "widenGroup_one": "Oma kohde ({{ports}}): jos sen verkossa on kanavia portissa {{port}}, peru sen lupa ja anna se uudelleen alueella {{from}}–{{to}}.",
+          "widenGroup_other": "{{count}} omaa kohdetta ({{ports}}): peru jokaisen sellaisen kohteen lupa, jonka verkossa on kanavia portissa {{port}}, ja anna se uudelleen alueella {{from}}–{{to}}.",
+          "widenFar_one": "Oma kohde ({{ports}}) ei voi kattaa porttia {{port}}: alueessa, joka kattaisi molemmat, olisi yli {{span}} porttia.",
+          "widenFar_other": "{{count}} omaa kohdetta ({{ports}}) ei voi kattaa porttia {{port}}: alueessa, joka kattaisi molemmat, olisi yli {{span}} porttia.",
+          "whichUnknown_one": "Omat kohteet kattavat koko verkon {{network}}. Slouchcat ei näytä, mitkä niistä sisältävät portin {{port}} kanavat: epäselvässä tapauksessa kaikki kohteet, joilla tätä porttia ei ole ({{count}}).",
+          "whichUnknown_other": "Omat kohteet kattavat koko verkon {{network}}. Slouchcat ei näytä, mitkä niistä sisältävät portin {{port}} kanavat: epäselvässä tapauksessa kaikki kohteet, joilla tätä porttia ei ole ({{count}}).",
+          "outside": "Omat kohteet eivät kata koko verkkoa {{network}}: portin {{port}} kanavia voi olla myös niiden ulkopuolella, ja silloin ne tarvitsevat lisäkohteen.",
+          "roomAtLimit": "Sille on tilaa vasta, kun tarpeettoman kohteen lupa perutaan tai yksittäiset osoitteet korvataan {{prefix}}-verkolla.",
+          "rangeNote": "Alue sallii myös kaikki välissä olevat portit. Kun kohteen lupa perutaan, sen kautta kulkeva vastaanotto päättyy 5 sekunnin kuluessa tallennuksesta.",
+          "portRange": "Käytä tähän kentässä jo olevaa aluetta {{from}}–{{to}} ja vastaanottoa UDP:n tai RTP:n kautta. Se kattaa portin {{port}} ja muiden omien kohteiden portit tässä verkossa."
         },
         "progress": "Vahvistetut kohteet: {{confirmed}}, enintään {{max}}",
         "unsavedCount": "tallentamatta: {{number}}",
@@ -3582,7 +3589,9 @@
         "ownGroup_other": "{{count}} ({{ports}})",
         "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
         "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
-        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia."
+        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia.",
+        "takeSingle": "Ota kohteeksi",
+        "takeNewSingle": "Ota uusi osoite"
       },
       "refresh": {
         "byHand": "vain käsin",

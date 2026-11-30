@@ -3550,10 +3550,17 @@
           "several": "Ange varje ytterligare mål på samma sätt.",
           "together": "Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första ”{{check}}”.",
           "saveWizard": "Bekräfta tillståndet och välj ”{{next}}”. Målen sparas först med ”{{apply}}”, senast {{minutes}} minuter efter första ”{{check}}”.",
-          "widenRange_one": "Kanaler på port {{port}} väntar fortfarande. Om de ligger i nätverket för ditt mål i {{network}} utan port {{port}}, återkalla det målet och ange det igen med intervallet {{from}}–{{to}}.",
-          "widenRange_other": "Kanaler på port {{port}} väntar fortfarande. Återkalla vart och ett av dina mål i {{network}} vars nätverk de ligger i, och ange det igen med intervallet {{from}}–{{to}}. Slouchcat visar inte vilka mål det är: om du är osäker, alla {{count}} utan port {{port}}.",
-          "widenFar": "Port {{port}} ligger för långt från portarna för dina mål i {{network}}: ett intervall med alla skulle ha fler än {{ports}} portar. De här kanalerna får plats först när du återkallar mål som du inte behöver.",
-          "afterRevoke": "När du har återkallat visas ”{{add}}” igen, med stegen för att ange ett mål."
+          "afterRevoke": "När du har återkallat visas ”{{add}}” igen, med stegen för att ange ett mål.",
+          "widenGroup_one": "Ditt mål med {{ports}}: om dess nätverk innehåller kanaler på port {{port}}, återkalla det och ange det igen med intervallet {{from}}–{{to}}.",
+          "widenGroup_other": "Dina {{count}} mål med {{ports}}: återkalla vart och ett vars nätverk innehåller kanaler på port {{port}}, och ange det igen med intervallet {{from}}–{{to}}.",
+          "widenFar_one": "Ditt mål med {{ports}} kan inte ta med port {{port}}: ett intervall med båda skulle ha fler än {{span}} portar.",
+          "widenFar_other": "Dina {{count}} mål med {{ports}} kan inte ta med port {{port}}: ett intervall med båda skulle ha fler än {{span}} portar.",
+          "whichUnknown_one": "Dina mål täcker hela {{network}}. Slouchcat visar inte vilka av dem som innehåller kanalerna på port {{port}}: vid tvekan alla {{count}} utan den porten.",
+          "whichUnknown_other": "Dina mål täcker hela {{network}}. Slouchcat visar inte vilka av dem som innehåller kanalerna på port {{port}}: vid tvekan alla {{count}} utan den porten.",
+          "outside": "Dina mål täcker inte hela {{network}}: kanaler på port {{port}} kan också ligga utanför dem och behöver då ytterligare ett mål.",
+          "roomAtLimit": "Det finns plats för det först när du återkallar ett mål som du inte behöver, eller ersätter enskilda adresser med ett {{prefix}}-nätverk.",
+          "rangeNote": "Ett intervall tillåter även alla portar däremellan. När du återkallar ett mål avslutas pågående mottagning via det inom 5 sekunder efter att du har sparat.",
+          "portRange": "Använd intervallet {{from}}–{{to}} som redan står i fältet, och mottagning via UDP eller RTP. Det omfattar port {{port}} och portarna för dina andra mål i det här nätverket."
         },
         "progress": "Bekräftade mål: {{confirmed}} av högst {{max}}",
         "unsavedCount": "inte sparade än: {{number}}",
@@ -3582,7 +3589,9 @@
         "ownGroup_other": "{{count}} med {{ports}}",
         "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
         "limitBody_other": "{{number}} kanaler ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
-        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar."
+        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar.",
+        "takeSingle": "Använd som mål",
+        "takeNewSingle": "Använd ny adress"
       },
       "refresh": {
         "byHand": "bara manuellt",
