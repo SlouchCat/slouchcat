@@ -488,8 +488,10 @@ func goneErr(endedBy string) error {
 
 // Tune implements api.LiveService: right, own session, channel, throttle per session and
 // profile; then the tune, which waits up to 3 s for the first segment and answers
-// model.ErrLiveSuperseded when a newer tune overtakes it.
-func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionID string, channelID int64) (model.LiveSession, error) {
+// model.ErrLiveSuperseded when a newer tune overtakes it. The direction and the zap list of req
+// serve the preload (stage 3, package P4).
+func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionID string, req model.LiveTuneRequest) (model.LiveSession, error) {
+	channelID := req.ChannelID
 	if err := s.rights.Check(session); err != nil {
 		return model.LiveSession{}, err
 	}

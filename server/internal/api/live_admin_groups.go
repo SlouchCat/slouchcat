@@ -43,7 +43,8 @@ func fromLiveGroupWrite(b *gen.LiveGroupWrite) model.LiveGroupWrite {
 // fromLiveBulkFilter maps the filter of «Alle Treffer auswählen» to the query of the channel table.
 func fromLiveBulkFilter(f gen.LiveBulkFilter) *model.AdminLiveChannelQuery {
 	q := &model.AdminLiveChannelQuery{Q: deref(f.Q), SourceIDs: deref(f.Source), Group: deref(f.Group), GroupIDs: deref(f.GroupId),
-		Countries: deref(f.Country), Languages: deref(f.Language), Categories: fromLiveCategories(f.Category)}
+		Countries: deref(f.Country), Languages: deref(f.Language), Categories: fromLiveCategories(f.Category),
+		Strategies: fromLiveStrategyFilter(f.Strategy)}
 	for _, st := range deref(f.Status) {
 		q.Statuses = append(q.Statuses, string(st))
 	}
@@ -59,7 +60,7 @@ func fromLiveBulkRequest(b gen.LiveBulkRequest) (model.LiveBulkRequest, error) {
 	case b.Ids != nil && b.Filter != nil:
 		return model.LiveBulkRequest{}, (&model.ValidationError{}).Add("filter", "not_allowed")
 	}
-	out := model.LiveBulkRequest{Action: string(b.Action), GroupID: deref(b.GroupId), Value: deref(b.Value)}
+	out := model.LiveBulkRequest{Action: string(b.Action), GroupID: deref(b.GroupId), Value: deref(b.Value), ScheduleID: deref(b.ScheduleId)}
 	if b.Ids != nil {
 		out.IDs = append([]int64{}, *b.Ids...)
 	} else {

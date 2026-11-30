@@ -210,6 +210,18 @@ var liveAdminRegistry = map[string]adminCall{
 		body: `{}`, ownerStatus: http.StatusUnprocessableEntity},
 	"runLiveEpgAutoMapping": {contract: "POST /admin/live/epg/mappings/auto", path: "/admin/live/epg/mappings/auto", ownerStatus: http.StatusOK},
 	"searchLiveEpgChannels": {contract: "GET /admin/live/epg/channels", path: "/admin/live/epg/channels?q=fiktiv&limit=10", ownerStatus: http.StatusOK},
+	// Stage 3 (contract 1.50.0) through the fake of livereceptionfake_test.go until the catalogue
+	// and the live service serve the reception (P8): a new schedule, the default schedule cannot
+	// be deleted, an unknown schedule and a channel without a running receiver answer 404.
+	"listLiveSchedules": {contract: "GET /admin/live/schedules", path: "/admin/live/schedules", ownerStatus: http.StatusOK},
+	"createLiveSchedule": {contract: "POST /admin/live/schedules", path: "/admin/live/schedules",
+		body: `{"name":"Fiktiv-Morgens","windows":[{"weekdays":[1,2,3,4,5],"from":"06:00","to":"09:00"}]}`, ownerStatus: http.StatusCreated},
+	"updateLiveSchedule": {contract: "PATCH /admin/live/schedules/{scheduleId}", path: "/admin/live/schedules/9999", body: `{"name":"Neu"}`,
+		ownerStatus: http.StatusNotFound},
+	"deleteLiveSchedule": {contract: "DELETE /admin/live/schedules/{scheduleId}", path: fmt.Sprint("/admin/live/schedules/", liveFakeSchedule),
+		ownerStatus: http.StatusConflict},
+	"switchLiveIngestSource": {contract: "POST /admin/live/ingests/{channelId}/next-source", path: "/admin/live/ingests/9999/next-source",
+		ownerStatus: http.StatusNotFound},
 }
 
 // liveContract returns the parsed contract and its live operations (paths below /live and
@@ -314,16 +326,17 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // binaryRoutes, resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6), the 13 of stage 1b
 // (contract 1.48.0, 18 4.3), uploadLiveChannelLogo a binary route too, and the 24 of stage 2
 // (contract 1.49.0, 18 4.4: programme 5 with the binary route getLiveProgrammeImage, reminders 4,
-// EPG administration 15); viewers scoped with x-clients [app, tv] and 426, the administration
-// admin without x-clients; tags live and live-admin; contract version 1.49.0.
+// EPG administration 15) and the 5 of stage 3 (contract 1.50.0, 18 4.5: switchLiveIngestSource and
+// the four schedule operations, admin); viewers scoped with x-clients [app, tv] and 426, the
+// administration admin without x-clients; tags live and live-admin; contract version 1.50.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.49.0" {
-		t.Errorf("info.version %s, want 1.49.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.50.0" {
+		t.Errorf("info.version %s, want 1.50.0", v)
 	}
-	if len(ops) != 83 {
-		t.Errorf("%d live operations, want 83 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2)", len(ops))
+	if len(ops) != 88 {
+		t.Errorf("%d live operations, want 88 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -350,9 +363,9 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (3, 4, 5, 6) is described before its producer.
-	for _, later := range []string{"seekLiveSession", "switchLiveIngestSource", "listLiveRecordings", "createLiveRecording",
-		"listLiveRecordingRules", "listLiveSchedules", "getLiveStorage", "getProfileLiveUsage", "getLiveRecordingUsage",
+	// ADR 0009: no operation of a later stage (4, 5, 6) is described before its producer.
+	for _, later := range []string{"seekLiveSession", "listLiveRecordings", "createLiveRecording",
+		"listLiveRecordingRules", "getLiveStorage", "getProfileLiveUsage", "getLiveRecordingUsage",
 		"listLiveRecordingWarnings", "listProfileLiveRecordings"} {
 		if _, ok := ops[later]; ok {
 			t.Errorf("operation %s belongs to a later stage", later)

@@ -58,6 +58,10 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	if o.CPUPct != nil || o.GPUPct != nil || o.RAMBytes != nil || o.RingBytes != nil {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
 	}
+	out.Counts.PrecautionIngests = o.PrecautionIngests
+	if d := o.DeferredPermanent; d != nil {
+		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
+	}
 	return out
 }
 
@@ -109,6 +113,7 @@ func toLiveIngest(in model.LiveIngest) gen.LiveIngest {
 		out.RingBytes = &in.RingBytes
 	}
 	out.Udp = toLiveUDPCounters(in.UDP)
+	out.Deferred, out.ScheduleName = toLiveDeferral(in.Deferred), optString(in.ScheduleName)
 	if len(in.ViewersDetail) > 0 {
 		viewers := make([]gen.LiveIngestViewer, 0, len(in.ViewersDetail))
 		for _, v := range in.ViewersDetail {
@@ -149,13 +154,22 @@ func toLiveDiagnostics(d model.LiveDiagnostics) gen.LiveDiagnostics {
 	}
 	for _, src := range d.Sources {
 		out.Sources = append(out.Sources, gen.LiveSourceDiagnosis{SourceId: src.SourceID, Name: src.Name,
-			AccessState: gen.LiveAccessState(src.AccessState), AccessRetryAt: optMs(src.AccessRetryAt), Runtime: toLiveSourceRuntime(src.Runtime)})
+			AccessState: gen.LiveAccessState(src.AccessState), AccessRetryAt: optMs(src.AccessRetryAt), Runtime: toLiveSourceRuntime(src.Runtime),
+			PreloadEnabled: &src.PreloadEnabled, Hint: toLiveSourceHint(src.Hint)})
+	}
+	if d.Deferred != nil {
+		deferred := make([]gen.LiveDeferredChannel, 0, len(d.Deferred))
+		for _, c := range d.Deferred {
+			deferred = append(deferred, gen.LiveDeferredChannel{ChannelId: c.ChannelID, Name: c.Name, Cause: gen.LiveDeferralCause(c.Cause),
+				Since: c.Since.UnixMilli(), Attempts: c.Attempts, NextAttempt: optMs(c.NextAttempt)})
+		}
+		out.Deferred = &deferred
 	}
 	for _, c := range d.PerChannel {
 		out.PerChannel = append(out.PerChannel, gen.LiveChannelDiagnosis{ChannelId: c.ChannelID, Name: c.Name, Outages7d: c.Outages7d,
 			Reconnects7d: c.Reconnects7, LastError: optString(c.LastError)})
 	}
-	out.Days7.Outages, out.Days7.Reconnects, out.Days7.Heat = d.Outages, d.Reconnects, d.Heat
+	out.Days7.Outages, out.Days7.Reconnects, out.Days7.Heat, out.Days7.Switches = d.Outages, d.Reconnects, d.Heat, d.Switches
 	if out.Days7.Heat == nil {
 		out.Days7.Heat = [][]int{}
 	}
@@ -182,6 +196,7 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	if src.EPGOffer != "" {
 		out.EpgOffer = &gen.LiveEpgOffer{Site: src.EPGOffer}
 	}
+	out.PreloadEnabled, out.Hint = &src.PreloadEnabled, toLiveSourceHint(src.Hint)
 	// Every source with a list has a refresh, also by hand only (everyMinutes 0) with its kept
 	// minute of the day; a single stream and an uploaded file have none (07 3.2).
 	if src.RefreshEveryMinutes > 0 || src.RefreshAtMinute != nil || src.Kind == "m3u_url" || src.Kind == "xtream" {
@@ -197,7 +212,7 @@ func fromLiveSourceWrite(b gen.LiveSourceWrite, adminID int64) model.LiveSourceW
 		UploadID: b.UploadId, PreviewImportID: b.PreviewImportId, ExcludeEntries: deref(b.ExcludeEntries), Origins: b.Origins,
 		NewChannelsEnabled: b.NewChannelsEnabled, TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled,
 		LocalTargets: fromLiveNetTargetWrites(b.LocalTargets), ListenInterface: b.ListenInterface, AdminID: adminID,
-		RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute}
+		RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute, PreloadEnabled: b.PreloadEnabled}
 	if b.Kind != nil {
 		kind := string(*b.Kind)
 		out.Kind = &kind
@@ -300,7 +315,8 @@ func toAdminLiveChannelRow(r model.AdminLiveChannelRow) gen.AdminLiveChannelRow 
 	return gen.AdminLiveChannelRow{Id: r.ID, Number: optPositive(r.Number), Name: r.Name, SourceName: optString(r.SourceName),
 		Logo: &logo, GroupNames: optStrings(r.GroupNames), Country: optString(r.Country), Language: optString(r.Language),
 		Categories: toLiveCategories(r.Categories), StreamCount: r.StreamCount, ActiveSourceName: optString(r.ActiveSourceName),
-		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince), GroupIds: optIDs(r.GroupIDs)}
+		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince), GroupIds: optIDs(r.GroupIDs),
+		Strategy: toLiveChannelStrategy(r.Strategy), ScheduleId: optInt64(r.ScheduleID)}
 }
 
 func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
@@ -350,12 +366,17 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 	}
 	out.HasEpg, out.Now, out.Next = base.HasEpg, base.Now, base.Next
 	out.Epg = toLiveEPGMappingState(c.EPG)
+	out.Strategy, out.ScheduleId = toLiveChannelStrategy(c.Strategy), optInt64(c.ScheduleID)
 	return out
 }
 
 func fromLiveChannelUpdate(b gen.LiveChannelUpdate) model.LiveChannelUpdate {
 	out := model.LiveChannelUpdate{Name: b.Name, ResetName: deref(b.ResetName), Number: b.Number, Country: b.Country,
-		Language: b.Language, Enabled: b.Enabled, NoAudio: b.NoAudio, NoVideo: b.NoVideo}
+		Language: b.Language, Enabled: b.Enabled, NoAudio: b.NoAudio, NoVideo: b.NoVideo, ScheduleID: b.ScheduleId}
+	if b.Strategy != nil {
+		strategy := string(*b.Strategy)
+		out.Strategy = &strategy
+	}
 	if b.Categories != nil {
 		categories := fromLiveCategories(b.Categories)
 		out.Categories = &categories
@@ -380,6 +401,15 @@ func toLiveConfig(c model.LiveConfig) gen.LiveConfig {
 	out.Monitoring.AlertAfterMinutes = gen.LiveConfigMonitoringAlertAfterMinutes(c.AlertAfterMinutes)
 	out.Monitoring.AlertUsedOnly = c.AlertUsedOnly
 	out.Epg.Days, out.Epg.LookbackHours, out.Epg.ProgrammeImages = c.EPGDays, c.EPGLookbackHours, c.EPGImages
+	// The reception of stage 3 (contract 1.50.0); a service before it leaves DefaultStrategy empty
+	// and the fields out.
+	if c.DefaultStrategy != "" {
+		strategy, hours := gen.LiveStrategy(c.DefaultStrategy), gen.LiveConfigMonitoringIdleCheckHours(c.IdleCheckHours)
+		r.DefaultStrategy, r.DefaultScheduleId = &strategy, optInt64(c.DefaultScheduleID)
+		r.Preload, r.PreloadPerDirection, r.PreloadMax = &c.Preload, &c.PreloadPerDirection, &c.PreloadMax
+		r.AutomaticKeep, r.AutomaticFavorites = &c.AutomaticKeep, &c.AutomaticFavorites
+		out.Monitoring.IdleCheckHours, out.Monitoring.CheckOthers = &hours, &c.CheckOthers
+	}
 	return out
 }
 
@@ -388,6 +418,12 @@ func fromLiveConfigUpdate(b gen.LiveConfigUpdate) model.LiveConfigUpdate {
 	if r := b.Reception; r != nil {
 		out.GraceSeconds, out.MaxIngests, out.RingBudgetMB, out.MaxSessions, out.TranscodeSharePct = r.GraceSeconds, r.MaxIngests,
 			r.RingBudgetMb, r.MaxSessions, r.TranscodeSharePct
+		if r.DefaultStrategy != nil {
+			strategy := string(*r.DefaultStrategy)
+			out.DefaultStrategy = &strategy
+		}
+		out.DefaultScheduleID, out.Preload, out.PreloadPerDirection, out.PreloadMax = r.DefaultScheduleId, r.Preload, r.PreloadPerDirection, r.PreloadMax
+		out.AutomaticKeep, out.AutomaticFavorites = r.AutomaticKeep, r.AutomaticFavorites
 	}
 	if m := b.Monitoring; m != nil {
 		if m.AlertAfterMinutes != nil {
@@ -395,6 +431,11 @@ func fromLiveConfigUpdate(b gen.LiveConfigUpdate) model.LiveConfigUpdate {
 			out.AlertAfterMinutes = &v
 		}
 		out.AlertUsedOnly = m.AlertUsedOnly
+		if m.IdleCheckHours != nil {
+			v := int(*m.IdleCheckHours)
+			out.IdleCheckHours = &v
+		}
+		out.CheckOthers = m.CheckOthers
 	}
 	if e := b.Epg; e != nil {
 		out.EPGDays, out.EPGLookbackHours, out.EPGImages = e.Days, e.LookbackHours, e.ProgrammeImages
@@ -520,7 +561,8 @@ func (s *server) TestLiveSource(ctx context.Context, req gen.TestLiveSourceReque
 		Headers: b.Headers, UserAgent: b.UserAgent, UploadId: b.UploadId, PreviewImportId: b.PreviewImportId,
 		ExcludeEntries: b.ExcludeEntries, Single: b.Single, Origins: b.Origins, NewChannelsEnabled: b.NewChannelsEnabled,
 		TakeGroups: b.TakeGroups, TakeNumbers: b.TakeNumbers, Enabled: b.Enabled, LocalTargets: b.LocalTargets,
-		ListenInterface: b.ListenInterface, RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute}, adminAccountID(ctx))
+		ListenInterface: b.ListenInterface, RefreshEveryMinutes: b.RefreshEveryMinutes, RefreshAtMinute: b.RefreshAtMinute,
+		PreloadEnabled: b.PreloadEnabled}, adminAccountID(ctx))
 	t, err := s.opts.LiveAdmin.TestSource(ctx, deref(b.SourceId), w)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
@@ -652,7 +694,8 @@ func (s *server) ListAdminLiveChannels(ctx context.Context, req gen.ListAdminLiv
 		return s.liveProblem(ctx, err), nil
 	}
 	q := model.AdminLiveChannelQuery{Q: deref(pr.Q), SourceIDs: deref(pr.Source), Group: deref(pr.Group), GroupIDs: deref(pr.GroupId), Countries: deref(pr.Country),
-		Languages: deref(pr.Language), Categories: fromLiveCategories(pr.Category), Offset: offset, Limit: limit}
+		Languages: deref(pr.Language), Categories: fromLiveCategories(pr.Category), Strategies: fromLiveStrategyFilter(pr.Strategy),
+		Offset: offset, Limit: limit}
 	for _, st := range deref(pr.Status) {
 		q.Statuses = append(q.Statuses, string(st))
 	}

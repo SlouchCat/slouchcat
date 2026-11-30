@@ -1417,6 +1417,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	pf.opts.LiveNetTargets = pf.live.cat    // stage H: the catalogue resolves fixed targets
 	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
 	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
+	newLiveReceptionFake().wire(&pf.opts)   // stage 3: the fake until the catalogue and the live service serve it (P8 replaces it)
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

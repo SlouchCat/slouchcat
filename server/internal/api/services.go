@@ -763,8 +763,9 @@ type LiveService interface {
 	CreateSession(ctx context.Context, session model.Session, req model.LiveSessionRequest) (model.LiveSession, error)
 	// Tune tunes another channel in the same live session. Besides the errors of CreateSession:
 	// model.ErrLiveSuperseded (a newer tune overtook this one), model.ErrLiveSessionGone (the own
-	// session ended) and a *model.LiveConflictError.
-	Tune(ctx context.Context, session model.Session, liveSessionID string, channelID int64) (model.LiveSession, error)
+	// session ended) and a *model.LiveConflictError. Since stage 3 the request names the direction
+	// and the zap list for the preload of the neighbours.
+	Tune(ctx context.Context, session model.Session, liveSessionID string, req model.LiveTuneRequest) (model.LiveSession, error)
 	// Heartbeat keeps the live session alive. model.ErrLiveSessionGone when the own session ended
 	// or the right or the sign-in check (at most 30 s old) fails; *model.WatchLimitError when it
 	// ended at the daily limit.
@@ -1019,4 +1020,29 @@ type LiveEPGMappingService interface {
 	RunEPGAutoMapping(ctx context.Context) (model.LiveEPGAutoMappingResult, error)
 	// SearchEPGChannels searches the EPG channels of all sources (q at least 2 characters).
 	SearchEPGChannels(ctx context.Context, q string, limit int) ([]model.LiveEPGChannel, error)
+}
+
+// LiveScheduleService manages the named reception schedules of the administration (stage 3,
+// contract 1.50.0, LA-09, 07 3.4). A change takes effect within 5 s and ends no running playback.
+type LiveScheduleService interface {
+	// Schedules answers every schedule by name with its windows and the number of its channels.
+	Schedules(ctx context.Context) ([]model.LiveSchedule, error)
+	// CreateSchedule adds a schedule: a *model.ValidationError for a missing name or window, a name
+	// taken (name taken), an unknown zone (timeZone) or a window that starts where it ends.
+	CreateSchedule(ctx context.Context, w model.LiveScheduleWrite) (model.LiveSchedule, error)
+	// UpdateSchedule changes the given fields; model.ErrNotFound, *model.ValidationError as above.
+	UpdateSchedule(ctx context.Context, scheduleID int64, w model.LiveScheduleWrite) (model.LiveSchedule, error)
+	// DeleteSchedule sets the channels of the schedule back to the default in the same transaction,
+	// deletes it and returns their number; a *model.LiveConflictError (default_schedule) for the
+	// default schedule, model.ErrNotFound.
+	DeleteSchedule(ctx context.Context, scheduleID int64) (channelsReset int, err error)
+}
+
+// LiveSourceSwitchService switches a running receiver to the next stream of its channel (stage 3,
+// contract 1.50.0, LA-12).
+type LiveSourceSwitchService interface {
+	// SwitchIngestSource connects the next stream in rank; model.ErrNotFound without a running
+	// receiver, a *model.LiveConflictError (no_other_source) without a further stream outside
+	// quarantine.
+	SwitchIngestSource(ctx context.Context, channelID int64) error
 }

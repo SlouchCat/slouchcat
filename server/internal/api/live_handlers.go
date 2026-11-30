@@ -270,6 +270,33 @@ func toLiveHeartbeat(sessionID string, hb model.LiveHeartbeat) gen.LiveHeartbeat
 	return out
 }
 
+// fromLiveZapList maps the list a client switches through (stage 3); absent stays nil.
+func fromLiveZapList(z *gen.LiveZapList) *model.LiveZapList {
+	if z == nil {
+		return nil
+	}
+	return &model.LiveZapList{Kind: string(z.Kind), GroupID: deref(z.GroupId)}
+}
+
+// liveServerTiming renders the partial times of a tune as the header Server-Timing (05 8.5):
+// fixed names and milliseconds only (rule 10); nil without any.
+func liveServerTiming(parts []model.LiveTiming) *string {
+	if len(parts) == 0 {
+		return nil
+	}
+	b := make([]byte, 0, 16*len(parts))
+	for i, p := range parts {
+		if i > 0 {
+			b = append(b, ", "...)
+		}
+		b = append(b, p.Name...)
+		b = append(b, ";dur="...)
+		b = strconv.AppendFloat(b, float64(p.Duration.Microseconds())/1000, 'f', -1, 64)
+	}
+	v := string(b)
+	return &v
+}
+
 func fromLiveOutput(o *gen.LiveOutputRequest) model.LiveOutput {
 	if o == nil {
 		return model.LiveOutput{}
@@ -440,7 +467,8 @@ func (s *server) CreateLiveSession(ctx context.Context, req gen.CreateLiveSessio
 		return s.liveProblem(ctx, err), nil
 	}
 	b := deref(req.Body)
-	in := model.LiveSessionRequest{ChannelID: b.ChannelId, Capabilities: fromCapabilities(b.Capabilities), Output: fromLiveOutput(b.Output)}
+	in := model.LiveSessionRequest{ChannelID: b.ChannelId, Capabilities: fromCapabilities(b.Capabilities), Output: fromLiveOutput(b.Output),
+		ZapList: fromLiveZapList(b.ZapList)}
 	if b.Capabilities != nil {
 		in.InterlacedOK = deref(b.Capabilities.InterlacedOk)
 	}
@@ -448,7 +476,8 @@ func (s *server) CreateLiveSession(ctx context.Context, req gen.CreateLiveSessio
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.CreateLiveSession201JSONResponse(toLiveSession(ls)), nil
+	return gen.CreateLiveSession201JSONResponse{Body: toLiveSession(ls),
+		Headers: gen.CreateLiveSession201ResponseHeaders{ServerTiming: liveServerTiming(ls.Timing)}}, nil
 }
 
 func (s *server) TuneLiveSession(ctx context.Context, req gen.TuneLiveSessionRequestObject) (gen.TuneLiveSessionResponseObject, error) {
@@ -456,11 +485,17 @@ func (s *server) TuneLiveSession(ctx context.Context, req gen.TuneLiveSessionReq
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	ls, err := s.opts.Live.Tune(ctx, session, req.SessionId, deref(req.Body).ChannelId)
+	b := deref(req.Body)
+	in := model.LiveTuneRequest{ChannelID: b.ChannelId, Direction: model.LiveTuneDirect, ZapList: fromLiveZapList(b.ZapList)}
+	if b.Direction != nil {
+		in.Direction = string(*b.Direction)
+	}
+	ls, err := s.opts.Live.Tune(ctx, session, req.SessionId, in)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.TuneLiveSession200JSONResponse(toLiveSession(ls)), nil
+	return gen.TuneLiveSession200JSONResponse{Body: toLiveSession(ls),
+		Headers: gen.TuneLiveSession200ResponseHeaders{ServerTiming: liveServerTiming(ls.Timing)}}, nil
 }
 
 func (s *server) HeartbeatLiveSession(ctx context.Context, req gen.HeartbeatLiveSessionRequestObject) (gen.HeartbeatLiveSessionResponseObject, error) {
@@ -469,7 +504,7 @@ func (s *server) HeartbeatLiveSession(ctx context.Context, req gen.HeartbeatLive
 		return s.liveProblem(ctx, err), nil
 	}
 	b := deref(req.Body)
-	in := model.LiveHeartbeatRequest{Playing: b.Playing == nil || *b.Playing}
+	in := model.LiveHeartbeatRequest{Playing: b.Playing == nil || *b.Playing, ZapUIOpen: deref(b.ZapUiOpen)}
 	if b.PositionDateTime != nil {
 		in.PositionDateTime = time.UnixMilli(*b.PositionDateTime)
 	}
