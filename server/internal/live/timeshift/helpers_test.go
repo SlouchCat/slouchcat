@@ -271,6 +271,33 @@ func (r *rig) open(session string, tune int) *Buffer {
 	return b
 }
 
+// moveTo makes a new folder the location in use and returns it; the one before stays an earlier
+// place.
+func (r *rig) moveTo(id int64) string {
+	r.t.Helper()
+	dir := r.t.TempDir()
+	root, err := paths.NewRoot(dir)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.space.set(func(s *fakeSpace) {
+		s.others = append(s.others, s.place)
+		s.place = Place{ID: id, Root: root}
+	})
+	return dir
+}
+
+func diskBytes(t *testing.T, dir string) int64 {
+	t.Helper()
+	var sum int64
+	for _, f := range files(t, dir) {
+		if fi, err := os.Lstat(filepath.Join(dir, f)); err == nil {
+			sum += fi.Size()
+		}
+	}
+	return sum
+}
+
 // waitFor polls cond until it holds; it fails the test after 10 s.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()

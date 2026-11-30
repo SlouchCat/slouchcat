@@ -29,6 +29,8 @@ type Buffer struct {
 	dir    string
 	at     time.Time // the key press: the first keyframe at or after it starts piece 1
 	cancel context.CancelFunc
+	q      *queue
+	slots  chan struct{} // holds a token for each read that runs
 
 	finished chan struct{} // the feed and the writer returned
 	deleted  chan struct{} // the files are gone after the end
@@ -141,20 +143,16 @@ func (b *Buffer) Deleted() <-chan struct{} { return b.deleted }
 func (b *Buffer) Close() { b.end(nil) }
 
 // Read copies segment seg out of its piece with PAT and PMT before it. ErrGone when the segment
-// is not in the window any more.
+// is not in the window any more; ErrNotResponding when the location does not answer in time: the
+// segment is still in the window, and the buffer goes on.
 func (b *Buffer) Read(seg Segment) ([]byte, error) {
 	if _, ok := b.Lookup(seg.Seq); !ok {
 		return nil, ErrGone
 	}
-	f, err := openPiece(b.place, b.dir, seg.Piece)
-	if err != nil {
-		return nil, ErrGone
-	}
-	defer f.Close()
 	out := make([]byte, len(seg.Tables)+int(seg.Length))
 	copy(out, seg.Tables)
-	if _, err := f.ReadAt(out[len(seg.Tables):], seg.Offset); err != nil {
-		return nil, ErrGone
+	if err := b.load(context.Background(), seg.Piece, seg.Offset, out[len(seg.Tables):]); err != nil {
+		return nil, err
 	}
 	if _, ok := b.Lookup(seg.Seq); !ok {
 		return nil, ErrGone // dropped while reading: the window has moved on
@@ -330,6 +328,7 @@ func (b *Buffer) end(err error) {
 	close(b.done)
 	b.mu.Unlock()
 	b.cancel()
+	b.q.discard()
 	b.p.ended(b, err)
 	go func() {
 		<-b.finished
@@ -373,16 +372,26 @@ type item struct {
 type queue struct {
 	mu     sync.Mutex
 	items  []item
-	bytes  int64
-	closed bool
+	bytes  int64 // waiting and in the hands of the writer
+	closed bool  // nothing more comes
 	wake   chan struct{}
+	give   func(n int64) // returns bytes to the budget
 }
 
-func (q *queue) push(it item) {
+// push adds it; false once the queue is closed.
+func (q *queue) push(it item) bool {
 	q.mu.Lock()
-	q.items = append(q.items, it)
-	q.bytes += int64(len(it.data))
+	closed := q.closed
+	if !closed {
+		q.items = append(q.items, it)
+		q.bytes += int64(len(it.data))
+	}
 	q.mu.Unlock()
+	q.signal()
+	return !closed
+}
+
+func (q *queue) signal() {
 	select {
 	case q.wake <- struct{}{}:
 	default:
@@ -395,39 +404,56 @@ func (q *queue) size() int64 {
 	return q.bytes
 }
 
+// close ends the queue; the writer still gets what waits.
 func (q *queue) close() {
 	q.mu.Lock()
 	q.closed = true
 	q.mu.Unlock()
-	select {
-	case q.wake <- struct{}{}:
-	default:
-	}
+	q.signal()
 }
 
-// take returns the waiting items, waiting for one; ok false once closed and empty.
-func (q *queue) take() ([]item, bool) {
+// discard ends the queue and drops what waits: the buffer ended. It returns its bytes to the
+// budget at once, also while the writer hangs with the item it took.
+func (q *queue) discard() {
+	q.mu.Lock()
+	var n int64
+	for _, it := range q.items {
+		n += int64(len(it.data))
+	}
+	q.items, q.closed = nil, true
+	q.bytes -= n
+	q.mu.Unlock()
+	q.give(n)
+	q.signal()
+}
+
+// take returns the next item, waiting for one; ok false once closed and empty. The writer
+// releases each item it took.
+func (q *queue) take() (item, bool) {
 	for {
 		q.mu.Lock()
 		if len(q.items) > 0 {
-			out := q.items
-			q.items = nil
+			it := q.items[0]
+			q.items[0] = item{}
+			q.items = q.items[1:]
 			q.mu.Unlock()
-			return out, true
+			return it, true
 		}
 		closed := q.closed
 		q.mu.Unlock()
 		if closed {
-			return nil, false
+			return item{}, false
 		}
 		<-q.wake
 	}
 }
 
-func (q *queue) taken(n int64) {
+func (q *queue) release(it item) {
+	n := int64(len(it.data))
 	q.mu.Lock()
 	q.bytes -= n
 	q.mu.Unlock()
+	q.give(n)
 }
 
 // openSeg is the segment being cut by the feed.
@@ -552,7 +578,10 @@ func (f *feed) push(it item) bool {
 			return false
 		}
 	}
-	f.q.push(it)
+	if !f.q.push(it) {
+		f.b.p.giveBacklog(n)
+		return false // the buffer ended
+	}
 	return true
 }
 
@@ -576,52 +605,21 @@ type writer struct {
 func (w *writer) run() error {
 	defer func() { _ = w.closeFile() }()
 	for {
-		items, ok := w.q.take()
+		it, ok := w.q.take()
 		if !ok {
 			return nil
 		}
-		for i, it := range items {
-			err := w.item(it)
-			if err == nil && w.b.isEnded() {
-				err = ErrClosed
+		err := w.item(it)
+		w.q.release(it)
+		if err == nil && w.b.isEnded() {
+			err = ErrClosed
+		}
+		if err != nil {
+			if !errors.Is(err, ErrClosed) {
+				w.b.end(err) // stops the feed and drops what waits
 			}
-			if err != nil {
-				for _, rest := range items[i:] {
-					w.release(rest)
-				}
-				if !errors.Is(err, ErrClosed) {
-					w.b.end(err) // stops the feed, so the queue closes and drain returns
-				}
-				w.drain()
-				return err
-			}
-			w.release(it)
+			return err
 		}
-	}
-}
-
-func (w *writer) release(it item) {
-	if n := int64(len(it.data)); n > 0 {
-		w.q.taken(n)
-		w.b.p.giveBacklog(n)
-	}
-}
-
-// drain gives back what is left in the queue after the writer stopped.
-func (w *writer) drain() {
-	for {
-		w.q.mu.Lock()
-		items := w.q.items
-		w.q.items = nil
-		closed := w.q.closed
-		w.q.mu.Unlock()
-		for _, it := range items {
-			w.release(it)
-		}
-		if closed {
-			return
-		}
-		<-w.q.wake
 	}
 }
 
@@ -650,7 +648,14 @@ func (w *writer) startPiece(it item) error {
 	if err := b.p.room(b, b.p.pieceNeed()); err != nil {
 		return err
 	}
-	f, err := createPiece(b.place, b.dir, it.n)
+	var f *os.File
+	err := w.step("create", func() (err error) {
+		f, err = createPiece(b.place, b.dir, it.n)
+		return err
+	})
+	if errors.Is(err, ErrClosed) && f != nil {
+		_ = f.Close()
+	}
 	if err != nil {
 		return w.fail(err)
 	}
@@ -693,7 +698,11 @@ func (w *writer) flush() error {
 	if w.f == nil || len(w.block) == 0 {
 		return nil
 	}
-	n, err := w.f.Write(w.block)
+	var n int
+	err := w.step("write", func() (err error) {
+		n, err = w.f.Write(w.block)
+		return err
+	})
 	w.b.mu.Lock()
 	w.cur.flushed += int64(n)
 	w.b.signalLocked()
@@ -705,12 +714,17 @@ func (w *writer) flush() error {
 	return nil
 }
 
+// closeFile ends the piece. An ended buffer writes nothing more, its folder goes.
 func (w *writer) closeFile() error {
 	if w.f == nil {
 		return nil
 	}
-	err := w.flush()
-	if cerr := w.f.Close(); err == nil && cerr != nil {
+	var err error
+	if !w.b.isEnded() {
+		err = w.flush()
+	}
+	w.block = w.block[:0]
+	if cerr := w.step("close", w.f.Close); err == nil && cerr != nil {
 		err = w.fail(cerr)
 	}
 	w.b.mu.Lock()
@@ -725,6 +739,9 @@ func (w *writer) closeFile() error {
 // fail turns a write error into a state of the location (never a program error, 10 10.3): no
 // space is ErrStorageFull, anything else ErrStorageMissing; the location learns of it.
 func (w *writer) fail(err error) error {
+	if errors.Is(err, ErrClosed) {
+		return err // the step was late and has ended the buffer
+	}
 	w.b.p.o.Space.Failed(w.b.place, err)
 	if errors.Is(err, errNoSpace) || errors.Is(err, io.ErrShortWrite) {
 		return errors.Join(ErrStorageFull, err)

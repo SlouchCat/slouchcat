@@ -47,7 +47,11 @@ type Pool struct {
 	lastCleanup time.Time
 	wg          sync.WaitGroup // deletions
 
+	lateMu sync.Mutex
+	lateAt map[string]int // data steps that did not return in time, by the path of the location
+
 	after func(d time.Duration, fn func()) (stop func() bool) // time.AfterFunc; tests replace it
+	probe func(op, dir string)                                // tests: runs before every data step
 }
 
 // takeLimit is how long Open waits for the owner of its folder name: a deletion of a leftover.
@@ -76,7 +80,7 @@ func NewPool(o Options) *Pool {
 	if o.OrphanTick <= 0 {
 		o.OrphanTick = time.Minute
 	}
-	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), notAlive: map[Owner]time.Time{},
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), lateAt: map[string]int{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[string]time.Time{}}
 	p.after = func(d time.Duration, fn func()) func() bool { return time.AfterFunc(d, fn).Stop }
 	p.SetSettings(o.MaxMinutes, o.CapBytes)
@@ -190,7 +194,8 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		}
 	}()
 	b := &Buffer{p: p, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
-		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{})}
+		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{}),
+		q: &queue{wake: make(chan struct{}, 1), give: p.giveBacklog}, slots: make(chan struct{}, readSlots)}
 	if err := p.room(nil, p.pieceNeed()); err != nil {
 		p.lost(err)
 		return nil, err
@@ -225,16 +230,15 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 	p.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
-	q := &queue{wake: make(chan struct{}, 1)}
-	f := &feed{b: b, q: q, piece: -1, pieceDur: p.o.PieceDuration, minSeg: p.o.MinSegment}
-	w := &writer{b: b, q: q, block: make([]byte, 0, BlockSize)}
+	f := &feed{b: b, q: b.q, piece: -1, pieceDur: p.o.PieceDuration, minSeg: p.o.MinSegment}
+	w := &writer{b: b, q: b.q, block: make([]byte, 0, BlockSize)}
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		_ = f.run(ctx, r)
 		r.Close()
-		q.close()
+		b.q.close()
 	}()
 	go func() {
 		defer wg.Done()
@@ -263,8 +267,11 @@ func (p *Pool) take(owner Owner) (Place, error) {
 			p.mu.Unlock()
 			return Place{}, fmt.Errorf("timeshift: buffer of %s open: %w", owner.Dir(), ErrOwner)
 		}
-		if !p.busy[owner.Dir()] {
-			place, err := p.o.Space.Place()
+		place, err := p.o.Space.Place()
+		if err == nil && p.hangs(place) {
+			err = errors.Join(ErrStorageMissing, ErrNotResponding)
+		}
+		if err != nil || !p.busy[owner.Dir()] {
 			if err == nil {
 				p.lastPlace = place.ID
 				p.busy[owner.Dir()] = true
@@ -430,7 +437,8 @@ func (p *Pool) release(dir string) {
 	p.freed = make(chan struct{})
 }
 
-// Close ends every buffer (shutdown) and waits until their files are deleted.
+// Close ends every buffer (shutdown) and waits until their files are deleted, at most closeLimit;
+// the next start deletes the rest.
 func (p *Pool) Close() {
 	p.mu.Lock()
 	p.closed = true
@@ -439,7 +447,17 @@ func (p *Pool) Close() {
 	for _, b := range list {
 		b.end(ErrClosed)
 	}
-	p.wg.Wait()
+	late, done := make(chan struct{}), make(chan struct{})
+	defer p.after(closeLimit, func() { close(late) })()
+	go func() {
+		p.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-late:
+		p.log().Warn("live timeshift: closed before every buffer was deleted")
+	}
 }
 
 // --- clock and sweeps (Z-2: by the clock of the live service, no job) ---------------------------

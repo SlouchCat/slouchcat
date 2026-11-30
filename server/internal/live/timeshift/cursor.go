@@ -2,7 +2,7 @@ package timeshift
 
 import (
 	"context"
-	"os"
+	"errors"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 )
@@ -19,8 +19,7 @@ type Cursor struct {
 	entry  *Entry // reported with the next chunk
 	disc   bool
 	newSec bool
-	f      *os.File
-	fpiece int
+	mem    []byte // the memory of the next read; a read that is late keeps it
 }
 
 // Open returns a cursor at entry e; ErrGone when its piece is not in the buffer any more.
@@ -35,20 +34,16 @@ func (b *Buffer) Open(e Entry) (*Cursor, error) {
 	}
 	ec := e
 	return &Cursor{b: b, piece: e.Piece, off: e.Offset, tables: e.Tables, entry: &ec, disc: e.Discontinuity,
-		newSec: e.NewSection, fpiece: -1}, nil
+		newSec: e.NewSection}, nil
 }
 
-// Close releases the open piece.
-func (c *Cursor) Close() {
-	if c.f != nil {
-		_ = c.f.Close()
-		c.f = nil
-	}
-}
+// Close ends the cursor. It holds no open file between two reads.
+func (c *Cursor) Close() { c.mem = nil }
 
 // Read returns the next packets (at most len(buf) bytes, whole packets). It waits at the live
 // edge; it returns ErrGone when the piece under it was dropped, ErrClosed when the buffer ended,
-// or the context's error.
+// ErrNotResponding when the location does not answer in time, or the context's error. It stays
+// where it is after an error.
 func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 	room := len(buf) / mpegts.PacketSize * mpegts.PacketSize
 	if room <= len(c.tables) {
@@ -81,20 +76,24 @@ func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 			if want == 0 {
 				want = min(avail, int64(room-n))
 			}
-			if err := c.openPiece(); err != nil {
+			mem := c.mem
+			if c.mem = nil; int64(cap(mem)) < want {
+				mem = make([]byte, want)
+			}
+			if err := b.load(ctx, c.piece, c.off, mem[:want]); err != nil {
+				if errors.Is(err, ErrGone) && b.isEnded() {
+					err = ErrClosed
+				}
 				return Chunk{}, err
 			}
-			got, err := c.f.ReadAt(buf[n:n+int(want)], c.off)
-			if got == 0 && err != nil {
-				return Chunk{}, ErrGone
-			}
-			c.off += int64(got)
+			got := copy(buf[n:], mem[:want])
+			c.mem = mem
+			c.off += want
 			c.tables, c.inFile, c.entry, c.disc, c.newSec = nil, 0, nil, false, false
 			ch.Data = buf[:n+got]
 			return ch, nil
 		case next != nil:
 			// The next piece starts with its own tables and keyframe in the file.
-			c.Close()
 			c.piece, c.off = next.n, 0
 			e := next.first
 			c.inFile = int(e.Offset)
@@ -107,17 +106,4 @@ func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 			return Chunk{}, ctx.Err()
 		}
 	}
-}
-
-func (c *Cursor) openPiece() error {
-	if c.f != nil && c.fpiece == c.piece {
-		return nil
-	}
-	c.Close()
-	f, err := openPiece(c.b.place, c.b.dir, c.piece)
-	if err != nil {
-		return ErrGone
-	}
-	c.f, c.fpiece = f, c.piece
-	return nil
 }

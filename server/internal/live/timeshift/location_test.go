@@ -94,11 +94,8 @@ func TestTimeshiftOneOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	in, gate, waiting := make(chan struct{}), make(chan struct{}), make(chan func(), 2)
-	r.pool.after = func(d time.Duration, fn func()) func() bool {
-		waiting <- fn
-		return func() bool { return true }
-	}
+	g := r.gate()
+	in, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	r.space.set(func(s *fakeSpace) {
 		s.onDo = func() {
@@ -117,12 +114,12 @@ func TestTimeshiftOneOwner(t *testing.T) {
 	opened := make(chan result, 1)
 	open := func() { b, err := r.pool.Open(owner, r.h, r.now); opened <- result{b, err} }
 	go open()
-	(<-waiting)() // the time is up
+	waitFor(t, "Open to wait for the sweep", func() bool { return g.fire(takeLimit) == 1 })
 	if o := <-opened; !errors.Is(o.err, errOccupied) || !errors.Is(o.err, ErrStorageMissing) {
 		t.Fatalf("open beside the sweep: %v", o.err)
 	}
 	go open()
-	<-waiting
+	waitFor(t, "Open to wait again", func() bool { return g.pending(takeLimit) == 1 })
 	close(gate)
 	if err := <-swept; err != nil {
 		t.Fatal(err)
