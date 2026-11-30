@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -458,6 +459,18 @@ func (r *Registry) Attach(w *Worker, pools ...Pool) {
 			continue
 		}
 		w.Handle(t.Name, t.Handler)
+	}
+}
+
+// AttachTypes gives w the handlers of the named types only: a worker of its own for a type that
+// must not wait behind the other jobs of its pool (livetv.reminder.fire beside the deliveries of
+// the pool notify, concept 28 stage 2).
+func (r *Registry) AttachTypes(w *Worker, names ...string) {
+	w.runs = r.runs
+	for _, t := range r.Types() {
+		if t.Handler != nil && slices.Contains(names, t.Name) {
+			w.Handle(t.Name, t.Handler)
+		}
 	}
 }
 

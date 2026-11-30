@@ -41,6 +41,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -741,6 +742,14 @@ func startWorkers(ctx context.Context, wg *sync.WaitGroup, queue *jobs.Queue, re
 			}
 			wg.Go(func() { w.Run(ctx) })
 		}
+	}
+	// Live TV stage 2: the reminders fire on a worker of their own beside notify-1, so a slow
+	// mail server or Telegram never holds a reminder past its moment (09 10.3, AK-L-114); the
+	// type stays in the pool notify, and notify-1 takes it too when it is free.
+	w := jobs.NewWorker(queue, "notify-reminder", log)
+	registry.AttachTypes(w, reminder.JobFire)
+	if len(w.Handlers()) > 0 {
+		wg.Go(func() { w.Run(ctx) })
 	}
 }
 

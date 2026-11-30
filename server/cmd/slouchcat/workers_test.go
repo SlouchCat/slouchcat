@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/storetest"
 )
@@ -108,5 +109,58 @@ func TestIndexWorker(t *testing.T) {
 	defer mu.Unlock()
 	if most != 1 {
 		t.Errorf("index jobs at once = %d, want 1", most)
+	}
+}
+
+// Open question (a) of the review of live TV stage 2: a delivery that hangs on a slow mail server
+// holds notify-1, but a reminder still fires at once on notify-reminder (09 10.3, AK-L-114).
+func TestReminderWorkerBesideSlowDeliveries(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	db, err := storetest.Open(ctx, store.Options{ConfigDir: t.TempDir(), Version: "test", Logger: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	queue := jobs.NewQueue(db.Write, nil)
+	registry := jobs.NewRegistry(queue, log)
+	slow, release := make(chan struct{}), make(chan struct{})
+	registry.Register(jobs.Type{Name: "test.deliver", Group: jobs.GroupDelivery, Pool: jobs.PoolNotify, Trigger: jobs.TriggerEvent, Priority: 3,
+		Handler: func(context.Context, *jobs.Job) error {
+			close(slow)
+			<-release
+			return nil
+		}})
+	fired := make(chan time.Time, 1)
+	registry.Register(jobs.Type{Name: reminder.JobFire, Group: jobs.Group("livetv"), Pool: jobs.PoolNotify, Trigger: jobs.TriggerEvent, Priority: 6,
+		Handler: func(context.Context, *jobs.Job) error {
+			fired <- time.Now()
+			return nil
+		}})
+	var wg sync.WaitGroup
+	startWorkers(ctx, &wg, queue, registry, poolWorkers(1), log)
+	defer wg.Wait()
+	defer cancel()
+	defer close(release)
+	if _, err := queue.Enqueue(ctx, jobs.NewJob{Type: "test.deliver"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-slow:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the delivery did not start")
+	}
+	queued := time.Now()
+	if _, err := queue.Enqueue(ctx, jobs.NewJob{Type: reminder.JobFire, Priority: 6}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case at := <-fired:
+		if d := at.Sub(queued); d > 5*time.Second {
+			t.Errorf("the reminder fired after %v", d)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the reminder waited behind the hanging delivery")
 	}
 }
