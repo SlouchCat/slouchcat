@@ -16,8 +16,11 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/live/epg"
+	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/notify"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -73,6 +76,11 @@ type liveServices struct {
 	viewer  *live.Viewer
 	admin   *live.Admin
 	rights  *live.Rights
+	// Stage 2: the EPG sources, the mapping, the guide and the reminders (nil without notify).
+	epg     *epg.Service
+	mapping *epg.Mapping
+	guide   *epg.Guide
+	rem     *reminder.Service
 }
 
 // api returns the services as the API takes them.
@@ -86,6 +94,27 @@ func (l *liveServices) api() (LiveService, LiveAdminService) {
 // wireManage sets the catalogue as the channel management of stage 1b in o (as main does).
 func (l *liveServices) wireManage(o *Options) {
 	o.LiveGroups, o.LiveBulk, o.LiveMerge, o.LiveLogoUpload, o.LiveHeldImports = l.cat, l.cat, l.cat, l.cat, l.cat
+}
+
+// wireEPG sets the services of stage 2 in o as main does: the guide, the reminders, the switch
+// liveTitles of notify, the EPG sources and the mappings.
+func (l *liveServices) wireEPG(o *Options, n *notify.Service) {
+	o.LiveProgrammes, o.LiveEPGSources, o.LiveEPGMappings = l.guide, l.epg, l.mapping
+	if l.rem != nil {
+		o.LiveReminders = l.rem
+	}
+	if n != nil {
+		o.LiveNotifyTitle = n
+	}
+}
+
+// registerEPGJobs registers the job types of stage 2 on r as main does.
+func (l *liveServices) registerEPGJobs(r *jobs.Registry) {
+	l.epg.RegisterJobs(r)
+	if l.rem != nil {
+		l.rem.RegisterJobs(r)
+		l.epg.OnImported(l.rem.Imported)
+	}
 }
 
 // listFetcher serves the fixture list for every GET.
@@ -103,6 +132,10 @@ type liveOptions struct {
 	fetcher catalog.Fetcher
 	local   func(host string) bool
 	lookup  func(ctx context.Context, host string) ([]netip.Addr, error)
+	// notify writes the reminders and hears of failed EPG runs (stage 2); nil: no reminders.
+	notify *notify.Service
+	// images fetches the programme images (nil: none is fetched).
+	images catalog.Fetcher
 }
 
 // liveFixtureLookup resolves the hostnames of fixed targets in the fixture without DNS: only
@@ -155,8 +188,30 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	streams.Watch(cat)
 	sess.Bind(streams)
 	pb.SetLiveTV(sess)
+	// Stage 2 as in main, on a cache of its own: a second set of services on the same database
+	// (the simulator tests) opens its own epg.db.
+	mapping := &epg.Mapping{}
+	eo := epg.Options{CacheDir: t.TempDir(), ConfigDir: t.TempDir(), Targets: cat, Queue: queue, AutoMap: mapping.AutoMap,
+		EPGOffer: cat.EPGOfferURL, Language: "de", Pause: -1, Logger: log}
+	if o.notify != nil {
+		eo.Failed = o.notify.LiveEPGFailed
+	}
+	epgSvc, err := epg.Open(context.Background(), f.DB, keys, eo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = epgSvc.Close() })
+	mapping.Attach(epgSvc)
+	mapping.Watch(cat)
+	guide := epg.NewGuide(epg.GuideOptions{DB: f.DB, EPG: epgSvc.File, Channels: viewer, Fetch: o.images, CacheDir: eo.CacheDir, Log: log})
+	viewer.WithProgrammes(guide)
+	var rem *reminder.Service
+	if o.notify != nil {
+		rem = reminder.New(reminder.Options{DB: f.DB, Channels: viewer, Programmes: guide, Notifier: o.notify, Queue: queue, Log: log})
+	}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: f.DB,
-		Containment: model.LiveContainment{Reason: "landlock_missing"}})
+		Containment: model.LiveContainment{Reason: "landlock_missing"}, EPG: epgSvc,
+		RemindersPaused: func(ctx context.Context) (bool, error) { return queue.TypePaused(ctx, reminder.JobFire) }})
 	if adm != nil {
 		adm.WithLiveWatch(sess).WithLive(la)
 	}
@@ -173,7 +228,8 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		<-done
 		<-done
 	})
-	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights}
+	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights, epg: epgSvc, mapping: mapping,
+		guide: guide, rem: rem}
 }
 
 type fixtureRunning struct{ s *live.Service }

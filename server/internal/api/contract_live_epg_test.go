@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -17,8 +18,8 @@ import (
 // Contract tests of the programme guide, concept 28 stage 2 (contract 1.49.0): the shape of the
 // additive values (only the notification kinds stage 2 produces, Z-3), the right before the
 // values (404 before 422, 08 3.1), the live problems of stage 2, the reminders through the
-// handlers, the mapping of the answers and 501 without the services. The services are the fake of
-// liveepgfake_test.go until P10 wires the real ones; the registry entries are in
+// handlers, the mapping of the answers and 501 without the services. The services are the real
+// ones of the fixture (contract_live_epg_fixture_test.go); the registry entries are in
 // contract_live_test.go.
 
 // Only the kinds and events with a producer in stage 2 are in the contract (ADR 0009, plan Z-3):
@@ -68,15 +69,15 @@ func TestLiveEPGContractValues(t *testing.T) {
 func TestLiveEPGRightBeforeValues(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
-	from := liveFakeNow.UnixMilli()
+	from := liveEPGNow.UnixMilli()
 	for _, call := range []struct{ method, path, body string }{
 		{http.MethodGet, fmt.Sprintf("/live/guide?from=%d&to=%d", from, from+7*int64(time.Hour/time.Millisecond)), ""},
 		{http.MethodGet, fmt.Sprintf("/live/guide?from=%d&to=%d", from, from), ""},
 		{http.MethodGet, "/live/programmes?q=x", ""},
 		{http.MethodGet, "/live/programmes", ""},
-		{http.MethodGet, "/live/channels/" + liveCh1 + "/programmes?day=2026-12-01&tz=%20", ""},
+		{http.MethodGet, "/live/channels/" + liveCh1 + "/programmes?day=" + liveEPGDay + "&tz=%20", ""},
 		{http.MethodGet, "/live/reminders?limit=201", ""},
-		{http.MethodPost, "/live/reminders", `{"programmeRef":"` + liveFakeNextRef + `","leadMinutes":10}`},
+		{http.MethodPost, "/live/reminders", `{"programmeRef":"` + liveNextRef + `","leadMinutes":10}`},
 	} {
 		for _, token := range []string{"p12", "pg"} {
 			if rec := send(t, pf.h, call.method, BasePath+call.path, token, call.body, nil); rec.Code != http.StatusNotFound ||
@@ -90,9 +91,9 @@ func TestLiveEPGRightBeforeValues(t *testing.T) {
 		}
 	}
 	// An invisible channel and an unknown programme are the same 404 as no right.
-	for _, path := range []string{"/live/channels/" + fmt.Sprint(liveHidden) + "/programmes?day=2026-12-01&tz=UTC",
-		"/live/programmes/" + liveProgrammeRefOf(liveChannel1, liveFakeNow, "00000000"), "/live/images/programme/ffffffffffffffff/w640",
-		"/live/images/programme/" + liveFakeImageKey + "/w99", "/live/images/programme/NOT-A-KEY/w640"} {
+	for _, path := range []string{"/live/channels/" + fmt.Sprint(liveHidden) + "/programmes?day=" + liveEPGDay + "&tz=UTC",
+		"/live/programmes/" + liveProgrammeRefOf(liveChannel1, liveEPGNow, "00000000"), "/live/images/programme/ffffffffffffffff/w640",
+		"/live/images/programme/" + liveEPGImageKey + "/w99", "/live/images/programme/NOT-A-KEY/w640"} {
 		if rec := send(t, pf.h, http.MethodGet, BasePath+path, "p18", "", nil); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d %s, want 404", path, rec.Code, rec.Body.String())
 		}
@@ -106,12 +107,12 @@ func TestLiveEPGReminders(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	h := pf.h
-	body := `{"programmeRef":"` + liveFakeNextRef + `"}`
+	body := `{"programmeRef":"` + liveNextRef + `"}`
 	rec := send(t, h, http.MethodPost, BasePath+"/live/reminders", "p18", body, nil)
 	var r gen.LiveReminder
 	decode(t, rec, &r)
-	if rec.Code != http.StatusCreated || r.LeadMinutes != 5 || r.State != gen.LiveReminderStatePlanned || r.Programme.Ref != liveFakeNextRef ||
-		r.Channel.Id != liveChannel1 || r.RemindAt != liveFakeClock.next().Start.Add(-5*time.Minute).UnixMilli() {
+	if rec.Code != http.StatusCreated || r.LeadMinutes != 5 || r.State != gen.LiveReminderStatePlanned || r.Programme.Ref != liveNextRef ||
+		r.Channel.Id != liveChannel1 || r.RemindAt != liveNextStart.Add(-5*time.Minute).UnixMilli() {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
 	}
 	again := send(t, h, http.MethodPost, BasePath+"/live/reminders", "p18", body, nil)
@@ -120,7 +121,7 @@ func TestLiveEPGReminders(t *testing.T) {
 	if again.Code != http.StatusOK || r2.Id != r.Id {
 		t.Errorf("create again: %d %s, want 200 with %s", again.Code, again.Body.String(), r.Id)
 	}
-	past := send(t, h, http.MethodPost, BasePath+"/live/reminders", "p18", `{"programmeRef":"`+liveFakeClock.past().Ref+`"}`, nil)
+	past := send(t, h, http.MethodPost, BasePath+"/live/reminders", "p18", `{"programmeRef":"`+livePastRef+`"}`, nil)
 	if past.Code != http.StatusUnprocessableEntity || problemCode(t, past) != "live_programme_past" {
 		t.Errorf("past programme: %d %s", past.Code, past.Body.String())
 	}
@@ -161,16 +162,16 @@ func TestLiveEPGProgrammeAnswers(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	h := pf.h
-	rec := send(t, h, http.MethodGet, BasePath+"/live/programmes/"+liveFakeRunningRef, "p18", "", nil)
+	rec := send(t, h, http.MethodGet, BasePath+"/live/programmes/"+liveRunningRef, "p18", "", nil)
 	var p gen.LiveProgramme
 	decode(t, rec, &p)
-	if rec.Code != http.StatusOK || p.Ref != liveFakeRunningRef || p.Title != liveFakeTitle || p.State != gen.LiveProgrammeStateLive ||
-		!p.Actions.Watch || p.Actions.Remind || p.Image == nil || p.Image.Url != BasePath+"/live/images/programme/"+liveFakeImageKey+"/w640" ||
+	if rec.Code != http.StatusOK || p.Ref != liveRunningRef || p.Title != liveEPGTitle || p.State != gen.LiveProgrammeStateLive ||
+		!p.Actions.Watch || p.Actions.Remind || p.Image == nil || p.Image.Url != BasePath+"/live/images/programme/"+liveEPGImageKey+"/w640" ||
 		p.Episode == nil || deref(p.Episode.Season) != 1 || p.EpgAsOf == nil {
 		t.Errorf("programme: %d %s", rec.Code, rec.Body.String())
 	}
 	img := send(t, h, http.MethodGet, p.Image.Url, "p18", "", nil)
-	if img.Code != http.StatusOK || img.Header().Get("Content-Type") != "image/jpeg" || img.Body.String() != string(liveFakeJPEG) ||
+	if img.Code != http.StatusOK || img.Header().Get("Content-Type") != "image/jpeg" || !bytes.HasPrefix(img.Body.Bytes(), []byte{0xff, 0xd8, 0xff}) ||
 		!strings.Contains(img.Header().Get("Cache-Control"), "immutable") || img.Header().Get("Vary") != "Accept" {
 		t.Errorf("image: %d %v", img.Code, img.Header())
 	}
@@ -182,20 +183,28 @@ func TestLiveEPGProgrammeAnswers(t *testing.T) {
 		t.Errorf("guide: %d %s", rec.Code, rec.Body.String())
 	}
 	var d gen.LiveDayProgramme
-	rec = send(t, h, http.MethodGet, BasePath+"/live/channels/"+liveCh1+"/programmes?day=2026-12-01&tz=Europe%2FZurich", "p18", "", nil)
+	rec = send(t, h, http.MethodGet, BasePath+"/live/channels/"+liveCh1+"/programmes?day="+liveEPGDay+"&tz=Europe%2FZurich", "p18", "", nil)
 	decode(t, rec, &d)
-	if rec.Code != http.StatusOK || !d.HasEpg || d.Tz != "Europe/Zurich" || d.Day.Format(time.DateOnly) != "2026-12-01" || len(d.Entries) != 3 ||
-		d.Entries[1].Programme != nil || d.Entries[1].GapFrom == nil || d.Entries[1].GapTo == nil {
+	// The day of the running programme holds it; between the past programme and it lies a gap of
+	// three hours when both start on that day.
+	running, gap := false, false
+	for _, e := range d.Entries {
+		running = running || (e.Programme != nil && e.Programme.Ref == liveRunningRef)
+		gap = gap || (e.Programme == nil && e.GapFrom != nil && e.GapTo != nil)
+	}
+	sameDay := livePastStart.In(liveZurich()).Format(time.DateOnly) == liveEPGDay
+	if rec.Code != http.StatusOK || !d.HasEpg || d.Tz != "Europe/Zurich" || d.Day.Format(time.DateOnly) != liveEPGDay || !running ||
+		(sameDay && !gap) {
 		t.Errorf("day: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = send(t, h, http.MethodGet, BasePath+"/live/channels/"+liveCh1+"/programmes?day=2026-12-01&tz=Mars%2FOlympus", "p18", "", nil)
+	rec = send(t, h, http.MethodGet, BasePath+"/live/channels/"+liveCh1+"/programmes?day="+liveEPGDay+"&tz=Mars%2FOlympus", "p18", "", nil)
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Errorf("unknown time zone: %d %s", rec.Code, rec.Body.String())
 	}
 	var sp gen.LiveProgrammeSearchPage
 	rec = send(t, h, http.MethodGet, BasePath+"/live/programmes?q=fiktivs", "p18", "", nil)
 	decode(t, rec, &sp)
-	if rec.Code != http.StatusOK || sp.Total != 1 || sp.Items[0].Ref != liveFakeRunningRef || sp.Items[0].Channel.Id != liveChannel1 ||
+	if rec.Code != http.StatusOK || sp.Total != 1 || sp.Items[0].Ref != liveRunningRef || sp.Items[0].Channel.Id != liveChannel1 ||
 		sp.MissingEpgChannels != 1 || len(sp.Genres) != 1 {
 		t.Errorf("search: %d %s", rec.Code, rec.Body.String())
 	}
@@ -318,8 +327,8 @@ func TestLiveEPGWithoutServices(t *testing.T) {
 	h := NewHandler(o)
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodGet, liveGuidePath, ""},
-		{http.MethodGet, "/live/programmes/" + liveFakeRunningRef, ""},
-		{http.MethodGet, "/live/images/programme/" + liveFakeImageKey + "/w640", ""},
+		{http.MethodGet, "/live/programmes/" + liveRunningRef, ""},
+		{http.MethodGet, "/live/images/programme/" + liveEPGImageKey + "/w640", ""},
 		{http.MethodGet, "/live/reminders", ""},
 		{http.MethodGet, "/admin/live/epg/sources", ""},
 		{http.MethodGet, "/admin/live/epg/mappings", ""},

@@ -96,19 +96,19 @@ var liveProfileRegistry = map[string]profileCall{
 		want: radioStatus(http.StatusNotFound)},
 	"getLivePlaySegment": {contract: "GET /live/play/{sessionId}/{tune}/seg/{gen}/{n}", path: livePlayBase + "seg/0/0" + livePlayLT,
 		want: radioStatus(http.StatusNotFound)},
-	// Stage 2 (contract 1.49.0) through the fake of liveepgfake_test.go until the programme guide is
-	// wired (P10): the guide, a day of channel 1, the running fixture programme, a search, its
-	// image; a reminder of the next programme (201 per profile, the fake keeps them per profile),
-	// update and delete of an unknown reminder (404 for everybody).
+	// Stage 2 (contract 1.49.0) on the real programme guide of the fixture
+	// (contract_live_epg_fixture_test.go): the guide, the day of channel 1, the running fixture
+	// programme, a search, its image; a reminder of the next programme (201 per profile, reminders
+	// are private to a profile), update and delete of an unknown reminder (404 for everybody).
 	"getLiveGuide": {contract: "GET /live/guide", path: liveGuidePath, want: liveStatus(http.StatusOK)},
 	"listLiveChannelProgrammes": {contract: "GET /live/channels/{channelId}/programmes",
-		path: "/live/channels/" + liveCh1 + "/programmes?day=2026-12-01&tz=Europe%2FZurich", want: liveStatus(http.StatusOK)},
-	"getLiveProgramme":     {contract: "GET /live/programmes/{programmeRef}", path: "/live/programmes/" + liveFakeRunningRef, want: liveStatus(http.StatusOK)},
+		path: "/live/channels/" + liveCh1 + "/programmes?day=" + liveEPGDay + "&tz=Europe%2FZurich", want: liveStatus(http.StatusOK)},
+	"getLiveProgramme":     {contract: "GET /live/programmes/{programmeRef}", path: "/live/programmes/" + liveRunningRef, want: liveStatus(http.StatusOK)},
 	"searchLiveProgrammes": {contract: "GET /live/programmes", path: "/live/programmes?q=Fi&when=week&limit=20", want: liveStatus(http.StatusOK)},
-	"getLiveProgrammeImage": {contract: "GET /live/images/programme/{id}/{size}", path: "/live/images/programme/" + liveFakeImageKey + "/w640",
+	"getLiveProgrammeImage": {contract: "GET /live/images/programme/{id}/{size}", path: "/live/images/programme/" + liveEPGImageKey + "/w640",
 		want: liveStatus(http.StatusOK)},
 	"listLiveReminders": {contract: "GET /live/reminders", path: "/live/reminders?limit=50", want: liveStatus(http.StatusOK)},
-	"createLiveReminder": {contract: "POST /live/reminders", path: "/live/reminders", body: `{"programmeRef":"` + liveFakeNextRef + `","leadMinutes":15}`,
+	"createLiveReminder": {contract: "POST /live/reminders", path: "/live/reminders", body: `{"programmeRef":"` + liveNextRef + `","leadMinutes":15}`,
 		want: liveStatus(http.StatusCreated)},
 	"updateLiveReminder": {contract: "PATCH /live/reminders/{reminderId}", path: "/live/reminders/" + liveUnknownReminder, body: `{"leadMinutes":5}`,
 		want: radioStatus(http.StatusNotFound)},
@@ -182,9 +182,9 @@ var liveAdminRegistry = map[string]adminCall{
 	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order", body: `{"groupIds":[]}`,
 		ownerStatus: http.StatusUnprocessableEntity},
 	"updateLiveConfig": {contract: "PATCH /admin/live/config", path: "/admin/live/config", body: `{"reception":{"graceSeconds":5}}`, ownerStatus: http.StatusUnprocessableEntity},
-	// Stage 2 (contract 1.49.0) through the fake of liveepgfake_test.go until the EPG services are
-	// wired (P10): unknown EPG sources and channels answer 404, the fixture source is not held, an
-	// order of another set and an acceptance without channels or rank are refused.
+	// Stage 2 (contract 1.49.0) on the real EPG services of the fixture: unknown EPG sources and
+	// channels answer 404, the fixture source is not held, an order of another set and an
+	// acceptance without channels or rank are refused.
 	"listLiveEpgSources": {contract: "GET /admin/live/epg/sources", path: "/admin/live/epg/sources", ownerStatus: http.StatusOK},
 	"testLiveEpgSource": {contract: "POST /admin/live/epg/source-tests", path: "/admin/live/epg/source-tests",
 		body: `{"kind":"url","name":"Test","url":"https://epg.invalid/guide.xml.gz"}`, ownerStatus: http.StatusOK},
@@ -195,11 +195,11 @@ var liveAdminRegistry = map[string]adminCall{
 	"deleteLiveEpgSource":  {contract: "DELETE /admin/live/epg/sources/{epgSourceId}", path: "/admin/live/epg/sources/9999", ownerStatus: http.StatusNotFound},
 	"refreshLiveEpgSource": {contract: "POST /admin/live/epg/sources/{epgSourceId}/refresh", path: "/admin/live/epg/sources/9999/refresh", ownerStatus: http.StatusNotFound},
 	"acceptHeldLiveEpgImport": {contract: "POST /admin/live/epg/sources/{epgSourceId}/accept-held",
-		path: fmt.Sprint("/admin/live/epg/sources/", liveFakeEPGSourceID, "/accept-held"), ownerStatus: http.StatusConflict},
+		path: fmt.Sprint("/admin/live/epg/sources/", liveEPGSource, "/accept-held"), ownerStatus: http.StatusConflict},
 	"setLiveEpgSourceOrder": {contract: "PUT /admin/live/epg/sources/order", path: "/admin/live/epg/sources/order", body: `{"epgSourceIds":[]}`,
 		ownerStatus: http.StatusUnprocessableEntity},
 	"listLiveEpgImports": {contract: "GET /admin/live/epg/sources/{epgSourceId}/imports",
-		path: fmt.Sprint("/admin/live/epg/sources/", liveFakeEPGSourceID, "/imports"), ownerStatus: http.StatusOK},
+		path: fmt.Sprint("/admin/live/epg/sources/", liveEPGSource, "/imports"), ownerStatus: http.StatusOK},
 	"listLiveEpgMappings": {contract: "GET /admin/live/epg/mappings", path: "/admin/live/epg/mappings?mode=missing&mode=orphaned&limit=50",
 		ownerStatus: http.StatusOK},
 	"setLiveEpgMapping": {contract: "PUT /admin/live/epg/mappings/{channelId}", path: "/admin/live/epg/mappings/9999", body: `{"mode":"none"}`,
@@ -211,16 +211,6 @@ var liveAdminRegistry = map[string]adminCall{
 	"runLiveEpgAutoMapping": {contract: "POST /admin/live/epg/mappings/auto", path: "/admin/live/epg/mappings/auto", ownerStatus: http.StatusOK},
 	"searchLiveEpgChannels": {contract: "GET /admin/live/epg/channels", path: "/admin/live/epg/channels?q=fiktiv&limit=10", ownerStatus: http.StatusOK},
 }
-
-// The programme references and the guide window of the registry: the fake keeps its programmes
-// around the time the test binary starts (liveepgfake_test.go).
-var (
-	liveFakeClock      = newLiveEPGFake()
-	liveFakeRunningRef = liveFakeClock.running().Ref
-	liveFakeNextRef    = liveFakeClock.next().Ref
-	liveGuidePath      = fmt.Sprintf("/live/guide?from=%d&to=%d&limit=20", liveFakeClock.now.Add(-time.Hour).UnixMilli(),
-		liveFakeClock.now.Add(2*time.Hour).UnixMilli())
-)
 
 // liveContract returns the parsed contract and its live operations (paths below /live and
 // /admin/live) by operationId.
