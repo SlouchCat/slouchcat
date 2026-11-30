@@ -177,6 +177,8 @@ var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
 // answers or the buffer ends (the location counts as missing only after its hang limit, O-2).
 func (p *Pool) room(b *Buffer, need int64) error {
 	defer b.waits(false)
+	shed := func() bool { return false }
+	defer func() { shed() }()
 	for {
 		changed := p.spaceChanged()
 		wait, retry, err := p.tryRoom(b, need)
@@ -187,6 +189,9 @@ func (p *Pool) room(b *Buffer, need int64) error {
 		if retry {
 			// Others may free space on the volume, which tells nobody.
 			stop = p.after(p.o.Tick, func() { close(again) })
+		}
+		if !b.stalled() { // the first wait: after edgeLimit the backlog goes (review M-C)
+			shed = p.after(edgeLimit, b.q.shedAll)
 		}
 		b.waits(true)
 		select {
@@ -426,10 +431,35 @@ func (b *Buffer) least() int64 {
 }
 
 // minimum is what b takes with MinKeep of the stream: the measure of «space for 5 minutes of every
-// buffer» (Marco's decision of 30 November 2026).
+// buffer» (Marco's decision of 30 November 2026). It is the bytes of the newest MinKeep in the
+// window, not a rate: a spike of the bitrate long ago, or one minute of many, does not end a buffer
+// whose 5 minutes fit (review H-A). A buffer younger than MinKeep counts what it holds and the
+// rest at its mean rate.
 func (b *Buffer) minimum() int64 {
-	rate, _ := b.pace()
-	return int64(math.Ceil(rate * b.p.o.MinKeep.Seconds()))
+	keep := b.p.o.MinKeep
+	var n, all int64
+	var d, span time.Duration
+	b.mu.Lock()
+	for i := len(b.segs) - 1; i >= 0; i-- {
+		s := b.segs[i]
+		if d < keep {
+			n += s.Length
+			d += s.Duration
+		}
+		all += s.Length
+		span += s.Duration
+	}
+	b.mu.Unlock()
+	if d >= keep {
+		return n
+	}
+	rate := 0.0
+	if span > 0 {
+		rate = float64(all) / span.Seconds()
+	} else {
+		rate, _ = b.pace()
+	}
+	return n + int64(math.Ceil(rate*(keep-d).Seconds()))
 }
 
 // admit lets the new buffer b in if the least windows of all buffers fit with it, below the cap of

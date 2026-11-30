@@ -17,6 +17,9 @@ type Dir struct {
 	f *os.File // the directory itself, for the listing
 }
 
+// afterLook runs between the look at a directory and its open (tests: a swap in between).
+var afterLook func()
+
 // OpenDir opens the directory rel below root. Anything but a directory, a symlink above all, is
 // ErrNotDir; an entry that changed between the look and the open is ErrChanged.
 func OpenDir(root Root, rel string) (*Dir, error) {
@@ -34,6 +37,9 @@ func OpenDir(root Root, rel string) (*Dir, error) {
 	}
 	if !fi.IsDir() || fi.Mode()&fs.ModeSymlink != 0 {
 		return nil, fmt.Errorf("open directory %s: %w", rel, ErrNotDir)
+	}
+	if afterLook != nil {
+		afterLook()
 	}
 	sub, err := r.OpenRoot(rel)
 	if err != nil {

@@ -247,8 +247,17 @@ func (b *Buffer) trim(window time.Duration) {
 			gone = append(gone, b.dropLocked())
 		}
 	}
+	b.counting(gone)
 	b.mu.Unlock()
 	b.removePieces(gone)
+}
+
+// counting counts the deletion of dropped pieces for deleteAll (under mu, before the end): taken
+// out of the window and counted in one step, so the end never misses one (review H-B).
+func (b *Buffer) counting(gone []*piece) {
+	if len(gone) > 0 {
+		b.drops.Add(1)
+	}
 }
 
 // shrink drops the oldest piece when the window keeps at least keep of the stream afterwards (the
@@ -272,6 +281,7 @@ func (b *Buffer) shrink(keep time.Duration) bool {
 	}
 	p := b.dropLocked()
 	b.notices = appendNotice(b.notices, NoticeShortened)
+	b.counting([]*piece{p})
 	b.mu.Unlock()
 	b.removePieces([]*piece{p})
 	return true
@@ -293,7 +303,7 @@ func appendNotice(list []Notice, n Notice) []Notice {
 	return append(list, n)
 }
 
-// removePieces deletes dropped pieces in a goroutine of its own, so neither the writer nor a room
+// removePieces deletes dropped pieces (counted with counting) in a goroutine of its own, so neither the writer nor a room
 // check waits for the disk. Their bytes count as being freed until then and come off the pool once
 // deleted. A piece that cannot be deleted stays counted, with the folder at the end of the buffer;
 // the location hears of a failure that is no hang (10 10.3).
@@ -307,7 +317,6 @@ func (b *Buffer) removePieces(list []*piece) {
 	}
 	p := b.p
 	p.at(b.place, func(u *usage) { u.freeing += size })
-	b.drops.Add(1)
 	go func() {
 		defer b.drops.Done()
 		for _, x := range list {
@@ -321,14 +330,14 @@ func (b *Buffer) removePieces(list []*piece) {
 			if err == nil {
 				continue
 			}
+			// The piece stays counted, and this buffer is shortened no more. The location is not
+			// blamed: one folder that cannot be written (a file busy on a share) ends no other
+			// buffer there (review M-A); the minute check finds a location that really fails.
 			p.log().Warn("live timeshift: piece not deleted", "buffer", b.dir, "piece", x.n, "error", err)
 			b.mu.Lock()
 			b.left += x.size
 			b.failed = true
 			b.mu.Unlock()
-			if !errors.Is(err, ErrNotResponding) {
-				p.o.Space.Failed(b.place, err)
-			}
 		}
 		p.freedSpace()
 	}()
@@ -423,21 +432,42 @@ type queue struct {
 	items  []item
 	bytes  int64 // waiting and in the hands of the writer
 	closed bool  // nothing more comes
+	shed   bool  // shedAll dropped what waited; the feed hears it with its next push
 	wake   chan struct{}
 	give   func(n int64) // returns bytes to the budget
 }
 
-// push adds it; false once the queue is closed.
-func (q *queue) push(it item) bool {
+// push adds it; false once the queue is closed, and once after shedAll (shed true): then it is
+// not added, and the feed starts anew at the next keyframe.
+func (q *queue) push(it item) (ok, shed bool) {
 	q.mu.Lock()
-	closed := q.closed
-	if !closed {
+	closed, shed := q.closed, q.shed
+	q.shed = false
+	if !closed && !shed {
 		q.items = append(q.items, it)
 		q.bytes += int64(len(it.data))
 	}
 	q.mu.Unlock()
 	q.signal()
-	return !closed
+	return !closed && !shed, shed
+}
+
+// shedAll drops what waits and gives its bytes back to the budget: a writer that waits for room
+// does not hold the shared budget for long, nor write old data once room comes (review M-C).
+func (q *queue) shedAll() {
+	q.mu.Lock()
+	var n int64
+	for _, it := range q.items {
+		n += int64(len(it.data))
+	}
+	if !q.closed {
+		q.items, q.shed = nil, true
+		q.bytes -= n
+	} else {
+		n = 0
+	}
+	q.mu.Unlock()
+	q.give(n)
 }
 
 func (q *queue) signal() {
@@ -627,9 +657,13 @@ func (f *feed) push(it item) bool {
 			return false
 		}
 	}
-	if !f.q.push(it) {
+	if ok, shed := f.q.push(it); !ok {
 		f.b.p.giveBacklog(n)
-		return false // the buffer ended
+		if shed { // what waited is gone: no segment over it, a new piece at the next keyframe
+			f.open = nil
+			f.breakHere()
+		}
+		return false // or the buffer ended
 	}
 	return true
 }
@@ -639,7 +673,7 @@ func (f *feed) complete(o *openSeg, end int64, d time.Duration) {
 	if end <= o.e.Offset || d <= 0 {
 		return
 	}
-	f.q.push(item{kind: itemSegment, seg: Segment{Entry: o.e, Length: end - o.e.Offset, Duration: d}})
+	f.push(item{kind: itemSegment, seg: Segment{Entry: o.e, Length: end - o.e.Offset, Duration: d}})
 }
 
 // writer writes the items of the queue to the pieces in blocks of BlockSize.
@@ -836,6 +870,7 @@ func (b *Buffer) publish(seg Segment) {
 	if seg.Piece >= 1 && len(b.pieces) > 0 && b.pieces[0].n == 0 {
 		gone = append(gone, b.dropLocked())
 	}
+	b.counting(gone)
 	b.signalLocked()
 	b.mu.Unlock()
 	b.removePieces(gone)

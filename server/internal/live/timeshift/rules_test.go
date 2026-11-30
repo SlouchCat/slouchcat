@@ -453,7 +453,8 @@ func TestTimeshiftLeftCounted(t *testing.T) {
 }
 
 // TestTimeshiftDeleteFails: a piece that cannot be deleted stops the shortening (review M2): the
-// buffer loses that one piece and no more, the location hears of it, and the room is refused.
+// buffer loses that one piece and no more, the location is not blamed for one folder (review M-A),
+// and the room waits.
 func TestTimeshiftDeleteFails(t *testing.T) {
 	r := newRig(t, nil)
 	r.write(5 * time.Second)
@@ -471,13 +472,14 @@ func TestTimeshiftDeleteFails(t *testing.T) {
 	r.pool.capBytes = r.pool.Stats().Bytes
 	res := make(chan error, 1)
 	go func() { res <- r.pool.room(b, b.pieceNeed()) }()
-	failed := func() int {
-		r.space.mu.Lock()
-		defer r.space.mu.Unlock()
-		return len(r.space.failed)
-	}
-	waitFor(t, "the location to hear of the failed deletion", func() bool { return failed() > 0 })
+	waitFor(t, "the deletion to fail", a.stuck)
 	waitFor(t, "room to wait", b.stalled)
+	r.space.mu.Lock()
+	failed := len(r.space.failed)
+	r.space.mu.Unlock()
+	if failed != 0 {
+		t.Fatalf("one folder that cannot be written blames the location: %d", failed) // review M-A
+	}
 	if got := content(a); got < before-12*time.Second || a.isEnded() {
 		t.Fatalf("A shortened from %s to %s without any space coming free (%v)", before, got, a.Err())
 	}

@@ -57,3 +57,28 @@ func TestOpenDirRefusesLinks(t *testing.T) {
 		t.Fatal("the link went")
 	}
 }
+
+// A directory swapped for a link between the look and the open is refused (ErrChanged).
+func TestOpenDirSwapped(t *testing.T) {
+	base := t.TempDir()
+	root, err := NewRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"dir", "other"} {
+		if err := os.Mkdir(filepath.Join(base, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	afterLook = func() {
+		_ = os.Rename(filepath.Join(base, "dir"), filepath.Join(base, "gone"))
+		_ = os.Symlink("other", filepath.Join(base, "dir"))
+	}
+	t.Cleanup(func() { afterLook = nil })
+	if d, err := OpenDir(root, "dir"); !errors.Is(err, ErrChanged) {
+		if d != nil {
+			_ = d.Close()
+		}
+		t.Fatalf("open of a swapped directory: %v", err)
+	}
+}

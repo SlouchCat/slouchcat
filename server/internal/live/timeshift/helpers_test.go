@@ -75,13 +75,17 @@ func (s *fakeSpace) Place() (Place, error) {
 
 func (s *fakeSpace) Room(p Place, need int64) (int64, error) {
 	s.mu.Lock()
-	hook, hookOf := s.onRoom, s.onRoomOf[p.ID]
+	hook, hookOf, size := s.onRoom, s.onRoomOf[p.ID], s.poolSize
 	s.mu.Unlock()
 	if hook != nil {
 		hook()
 	}
 	if hookOf != nil {
 		hookOf()
+	}
+	var pool int64 // read outside the lock: the pool asks the location for its cap
+	if size != nil {
+		pool = size()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -101,7 +105,7 @@ func (s *fakeSpace) Room(p Place, need int64) (int64, error) {
 	case s.fixed > 0:
 		free = s.fixed
 	case s.base > 0:
-		free = s.base - s.poolSize()
+		free = s.base - pool
 	default:
 		return 1 << 50, nil
 	}
