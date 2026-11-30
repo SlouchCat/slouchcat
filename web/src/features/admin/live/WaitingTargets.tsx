@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Notice, Text } from '@/ui';
@@ -13,7 +15,8 @@ import {
   portsText,
   shapeOf,
   waitingRowsByKind,
-  widenFor,
+  waitingSuggestion,
+  portAdvice,
   type NetTargetDraft,
   type WaitingRows,
 } from './netTargets';
@@ -74,7 +77,9 @@ export function WaitingTargets({
   ]
     .filter(Boolean)
     .join(t('format.separator'));
-  const steps = { phase, targets, listenInterface, savedIn };
+  // The range the adder holds for the one waiting row, when own targets of its network lack the port.
+  const range = waitingSuggestion(rows, targets)?.range;
+  const steps = { phase, targets, listenInterface, savedIn, range };
   return (
     <section className={styles.waiting} aria-labelledby="live-targets-waiting">
       <h3 id="live-targets-waiting" className={styles.sectionTitle}>
@@ -168,6 +173,7 @@ function Steps({
   targets,
   listenInterface,
   savedIn,
+  range,
 }: {
   /** Absent without a network: the text above says where the address and port stand. */
   waiting?: WaitingRows;
@@ -175,10 +181,12 @@ function Steps({
   targets: readonly NetTargetDraft[];
   listenInterface: string;
   savedIn: TargetsSavedIn;
+  /** The range in the port field of the adder (`waitingSuggestion`). */
+  range?: { from: number; to: number } | undefined;
 }) {
   const { t } = useTranslation();
   const check = t('admin.live.netTargets.check');
-  const take = t('admin.live.netTargets.take', { count: 1 });
+  const take = t('admin.live.netTargets.takeSingle');
   const add = t('admin.live.netTargets.add');
   const overUdp = waiting !== undefined && waiting.kind !== 'http';
   const chooseInterface = overUdp && listenInterface === '' && (
@@ -210,47 +218,28 @@ function Steps({
       </ol>
     );
 
+  const advice = portAdviceItems(t, waiting?.rows ?? [], targets, phase === 'revoke');
+
   // The limit is reached: first make room. The adder and its steps come back with a free place.
-  if (phase === 'revoke') {
-    const ports = new Map((waiting?.rows ?? []).map((row) => [`${row.network} ${row.port}`, row]));
-    const widen = [...ports.values()].flatMap((row) => {
-      const fit = widenFor(row, targets);
-      return fit ? [{ row, fit }] : [];
-    });
+  if (phase === 'revoke')
     return (
       <ol className={styles.guide}>
-        {widen.length === 0 ? (
+        {advice.length === 0 ? (
           <li>{t('admin.live.netTargets.steps.revokeFirst', { add })}</li>
         ) : (
           <>
-            {widen.map(({ row, fit }) => (
-              <li key={`${row.network} ${row.port}`}>
-                {fit.kind === 'range'
-                  ? t('admin.live.netTargets.steps.widenRange', {
-                      count: fit.count,
-                      port: row.port,
-                      network: row.network,
-                      from: fit.from,
-                      to: fit.to,
-                    })
-                  : t('admin.live.netTargets.steps.widenFar', {
-                      port: row.port,
-                      network: row.network,
-                      ports: MAX_SPAN,
-                    })}
-              </li>
-            ))}
+            {advice}
             <li>{t('admin.live.netTargets.steps.afterRevoke', { add })}</li>
           </>
         )}
         {chooseInterface}
       </ol>
     );
-  }
 
   return (
     <ol className={styles.guide}>
       {chooseInterface}
+      {advice}
       {waiting?.kind === 'http' && <li>{t('admin.live.netTargets.steps.device')}</li>}
       {waiting?.kind === 'multicast' && (
         <li>
@@ -265,7 +254,17 @@ function Steps({
         </li>
       )}
       {waiting?.kind === 'udp' && <li>{t('admin.live.netTargets.steps.sender')}</li>}
-      {overUdp && <li>{t('admin.live.netTargets.steps.port')}</li>}
+      {overUdp && (
+        <li>
+          {range && waiting.rows.length === 1
+            ? t('admin.live.netTargets.steps.portRange', {
+                from: range.from,
+                to: range.to,
+                port: waiting.rows[0]?.port,
+              })
+            : t('admin.live.netTargets.steps.port')}
+        </li>
+      )}
       <li>
         {waiting?.kind === 'multicast'
           ? t('admin.live.netTargets.steps.checkWide', { check, take })
@@ -285,6 +284,74 @@ function Steps({
       {save}
     </ol>
   );
+}
+
+/**
+ * When own targets of a waiting network lack the waiting port (12 4.5): per group of them with the
+ * same ports, the range that would hold both, or that none of 16 ports does; whether the channels
+ * may lie outside the own targets (only when those do not take the whole network, then «im Zweifel
+ * alle» would be wrong); that a range allows the ports in between, and that revoking ends running
+ * receptions (15 LA-03). No item when every own target of the network has the port.
+ */
+function portAdviceItems(
+  t: TFunction,
+  rows: readonly LiveLocalNotAllowed[],
+  targets: readonly NetTargetDraft[],
+  atLimit: boolean,
+): ReactNode[] {
+  const distinct = [...new Map(rows.map((row) => [`${row.network} ${row.port}`, row])).values()];
+  const items = distinct.flatMap((row) => {
+    const advice = portAdvice(row, targets);
+    if (!advice) return [];
+    const key = `${row.network} ${row.port}`;
+    const values = { port: row.port, network: row.network };
+    return [
+      ...advice.groups.map((group) => ({
+        key: `${key} ${group.portFrom}-${group.portTo}`,
+        text: group.range
+          ? t('admin.live.netTargets.steps.widenGroup', {
+              ...values,
+              count: group.count,
+              ports: portsText(t, group),
+              from: group.range.from,
+              to: group.range.to,
+            })
+          : t('admin.live.netTargets.steps.widenFar', {
+              ...values,
+              count: group.count,
+              ports: portsText(t, group),
+              span: MAX_SPAN,
+            }),
+      })),
+      advice.covered
+        ? advice.lacking > 1
+          ? {
+              key: `${key} which`,
+              text: t('admin.live.netTargets.steps.whichUnknown', {
+                ...values,
+                count: advice.lacking,
+              }),
+            }
+          : undefined
+        : {
+            key: `${key} outside`,
+            text: [
+              t('admin.live.netTargets.steps.outside', values),
+              ...(atLimit
+                ? [
+                    t('admin.live.netTargets.steps.roomAtLimit', {
+                      prefix: isV6Row(row) ? '/124' : '/28',
+                    }),
+                  ]
+                : []),
+            ].join(' '),
+          },
+      ...(advice.groups.some((group) => group.range)
+        ? [{ key: `${key} note`, text: t('admin.live.netTargets.steps.rangeNote') }]
+        : []),
+    ].filter((item) => item !== undefined);
+  });
+  return items.map((item) => <li key={item.key}>{item.text}</li>);
 }
 
 /**

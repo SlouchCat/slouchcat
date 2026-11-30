@@ -111,6 +111,11 @@
   background-color: var(--sc-color-surface-1);
 }
 
+/* A part of a line that does not break inside (a network, «Port 5520»). */
+.keep {
+  white-space: nowrap;
+}
+
 .rowHead {
   display: flex;
   flex-wrap: wrap;

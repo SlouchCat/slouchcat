@@ -53,7 +53,12 @@ interface NetTargetListProps {
   showUnconfirmed: boolean;
   prefill?: TargetPrefill;
   /** The one port and protocol the source waits for, until the reader enters others (12 4.5). */
-  suggestion?: { port: number; protocol: LiveNetProtocol };
+  /**
+   * The ports and protocol the source waits for, until the reader enters others (12 4.5): one
+   * port, or the range that also holds the ports of own targets of the network («5510-5520»),
+   * entered as a network.
+   */
+  suggestion?: { port: string; protocol: LiveNetProtocol; range?: { from: number; to: number } };
   /** The stored source the targets are for: its resolutions are bound to it. */
   sourceId?: number;
   /**
@@ -73,7 +78,8 @@ interface Entry {
   host: string;
   /** null until the reader enters one: the port the source waits for, else empty. */
   port: string | null;
-  wide: boolean;
+  /** null follows the suggestion: a suggested range is entered as a network. */
+  wide: boolean | null;
   /** The protocol the reader chose; null follows the context (a multicast group, a UDP source). */
   protocol: LiveNetProtocol | null;
 }
@@ -99,7 +105,7 @@ const PROBLEM_FIELD: Record<Problem, 'host' | 'port'> = {
 };
 
 /** The adder's fields as a request of `resolveLiveNetTarget`, or what is wrong with them. */
-function parse(entry: Entry & { port: string }): Parsed {
+function parse(entry: Omit<Entry, 'port' | 'wide'> & { port: string; wide: boolean }): Parsed {
   const host = entry.host.trim();
   const port = entry.port.trim();
   if (host === '') return { problem: 'hostMissing' };
@@ -173,10 +179,11 @@ export function NetTargetList({
   const [entry, setEntry] = useState<Entry>(() => ({
     host: prefill?.host ?? '',
     port: prefill?.port === undefined ? null : String(prefill.port),
-    wide: false,
+    wide: prefill === undefined ? null : false,
     protocol: prefill?.protocol ?? null,
   }));
-  const port = entry.port ?? (suggestion ? String(suggestion.port) : '');
+  const port = entry.port ?? suggestion?.port ?? '';
+  const wideMode = entry.wide ?? suggestion?.range !== undefined;
   // Preselected from the context: what the source waits for, UDP for a multicast group or a
   // source with UDP entries.
   const protocol: LiveNetProtocol = epgSource
@@ -222,7 +229,7 @@ export function NetTargetList({
       resolve.mutate(bound(again.request, again.protocol));
       return;
     }
-    const parsed = parse({ ...entry, port });
+    const parsed = parse({ ...entry, port, wide: wideMode });
     if ('problem' in parsed) {
       setProblem(parsed.problem);
       return;
@@ -301,7 +308,7 @@ export function NetTargetList({
       })),
     ]);
     onConfirmedChange(false);
-    setEntry((was) => ({ host: '', port: null, wide: false, protocol: was.protocol }));
+    setEntry((was) => ({ host: '', port: null, wide: null, protocol: was.protocol }));
     setResolution(null);
     setReplacing(null);
     focusNext.current = 'field';
@@ -439,13 +446,13 @@ export function NetTargetList({
               <span className={styles.grow}>
                 <TextField
                   label={t(
-                    entry.wide ? 'admin.live.netTargets.network' : 'admin.live.netTargets.target',
+                    wideMode ? 'admin.live.netTargets.network' : 'admin.live.netTargets.target',
                   )}
                   description={
                     <FieldHelp
                       error={hostError}
                       help={
-                        entry.wide
+                        wideMode
                           ? t('admin.live.netTargets.networkHelp')
                           : // An EPG source has no multicast group: its intro gives the example.
                             epgSource
@@ -465,10 +472,10 @@ export function NetTargetList({
                   mono
                 />
               </span>
-              <span className={entry.wide ? styles.rangeField : styles.portField}>
+              <span className={wideMode ? styles.rangeField : styles.portField}>
                 <TextField
                   label={t(
-                    entry.wide
+                    wideMode
                       ? 'admin.live.netTargets.portRange'
                       : 'admin.live.netTargets.portLabel',
                   )}
@@ -480,7 +487,7 @@ export function NetTargetList({
                         epgSource
                           ? ''
                           : t(
-                              entry.wide
+                              wideMode
                                 ? 'admin.live.netTargets.portRangeHelp'
                                 : 'admin.live.netTargets.portHelp',
                             )
@@ -519,8 +526,8 @@ export function NetTargetList({
               <AriaButton icon="search" isPending={resolve.isPending} onPress={() => check()}>
                 {t('admin.live.netTargets.check')}
               </AriaButton>
-              <AriaButton variant="ghost" size="sm" onPress={() => edit({ wide: !entry.wide })}>
-                {t(entry.wide ? 'admin.live.netTargets.toSingle' : 'admin.live.netTargets.toWide')}
+              <AriaButton variant="ghost" size="sm" onPress={() => edit({ wide: !wideMode })}>
+                {t(wideMode ? 'admin.live.netTargets.toSingle' : 'admin.live.netTargets.toWide')}
               </AriaButton>
             </span>
           </>
@@ -544,9 +551,18 @@ export function NetTargetList({
               isDisabled={(wide && !wideConfirmed) || full || !resolution.confirmToken}
               onPress={take}
             >
-              {t(replacing ? 'admin.live.netTargets.takeNew' : 'admin.live.netTargets.take', {
-                count: candidates.length,
-              })}
+              {
+                // One target without a number: in some languages the form «one» also takes 0 or 21.
+                candidates.length === 1
+                  ? t(
+                      replacing
+                        ? 'admin.live.netTargets.takeNewSingle'
+                        : 'admin.live.netTargets.takeSingle',
+                    )
+                  : t(replacing ? 'admin.live.netTargets.takeNew' : 'admin.live.netTargets.take', {
+                      count: candidates.length,
+                    })
+              }
             </AriaButton>
             {full && (
               <Text tone="secondary">{t('admin.live.netTargets.max', { count: MAX_TARGETS })}</Text>

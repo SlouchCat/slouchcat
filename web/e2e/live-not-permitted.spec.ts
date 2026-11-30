@@ -397,7 +397,9 @@ test('LA-01 with 55 newer entries: the source that waits for targets stands firs
   }
 });
 
-test('LA-01 on a phone: «Diese Ziele freigeben» is a target of 44 px', async ({ page }) => {
+test('LA-01: «Diese Ziele freigeben» is a target of 44 px on a phone, of 24 px with a mouse', async ({
+  page,
+}) => {
   await stubLive(page, (method, path) => {
     if (method !== 'GET') return undefined;
     if (path === '/overview') return blockedOverview;
@@ -417,6 +419,13 @@ test('LA-01 on a phone: «Diese Ziele freigeben» is a target of 44 px', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  // With a mouse from 768 px the link keeps its line, but stays a target of at least 24 px
+  // (WCAG 2.5.8).
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24);
+  }
 });
 
 test('LA-02 and LA-03 with text at 200 %, and every control of LA-02 wholly in view by Tab @keyboard', async ({

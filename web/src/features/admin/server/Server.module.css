@@ -67,13 +67,17 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* On a phone or by touch the way on of a hint is a target of 44 px (LA-01 «Diese Ziele freigeben»);
-   a mouse from 768 px keeps the line of text. */
+/* The way on of a hint is a target of at least 24 px (WCAG 2.5.8), on a phone or by touch of 44 px
+   (LA-01 «Diese Ziele freigeben»); a mouse from 768 px keeps the line of text. */
+.hintAction > a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sc-space-6);
+}
+
 @media (width < 48rem), (pointer: coarse) {
   .hintAction > a {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
     min-block-size: var(--sc-control-height);
   }
 }

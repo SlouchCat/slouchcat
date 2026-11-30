@@ -54,15 +54,21 @@ export const needsTargets = (source: LiveSource): boolean =>
 
 /**
  * The port and protocol of the adder when the source waits for exactly one network and port;
- * never an address (12 4.5: rows name networks, and only the administrator enters a device).
+ * never an address (12 4.5: rows name networks, and only the administrator enters a device). When
+ * own targets of that network lack the port, the range of the largest group of them that holds it
+ * (a network then: «Netz statt Adresse …»), so a target entered again keeps its ports.
  */
 export function waitingSuggestion(
   rows: readonly LiveLocalNotAllowed[],
-): { port: number; protocol: LiveNetProtocol } | undefined {
+  drafts: readonly NetTargetDraft[] = [],
+): { port: string; protocol: LiveNetProtocol; range?: { from: number; to: number } } | undefined {
   const [only, ...more] = rows;
-  return only && more.length === 0
-    ? { port: only.port, protocol: protocolOfScheme(only.scheme) }
-    : undefined;
+  if (!only || more.length > 0) return undefined;
+  const protocol = protocolOfScheme(only.scheme);
+  const range = portAdvice(only, drafts)?.groups.find((group) => group.range)?.range;
+  return range
+    ? { port: `${range.from}-${range.to}`, protocol, range }
+    : { port: String(only.port), protocol };
 }
 
 /**
@@ -312,26 +318,74 @@ export const ownTargetsIn = (
       inNetwork(shapeOf(draft).address, row.network),
   );
 
+/** The addresses of a target as a half-open range of numbers (IPv4 only). */
+const ipv4Range = (shape: TargetShape): [number, number] | undefined => {
+  const base = ipv4(shape.address);
+  return base === undefined || shape.prefixLength > 32
+    ? undefined
+    : [base, base + 2 ** (32 - shape.prefixLength)];
+};
+
+/** The own targets of a network take every one of its addresses (only an IPv4 network can be). */
+function coversNetwork(network: string, shapes: readonly TargetShape[]): boolean {
+  const [base = '', length = ''] = network.split('/');
+  const start = ipv4(base);
+  if (start === undefined || isV6(base)) return false;
+  const end = start + 2 ** (32 - Number(length));
+  let reached = start;
+  const ranges = shapes
+    .map(ipv4Range)
+    .filter((range): range is [number, number] => range !== undefined)
+    .sort((a, b) => a[0] - b[0]);
+  for (const [from, to] of ranges) {
+    if (from > reached) return false;
+    reached = Math.max(reached, to);
+  }
+  return reached >= end;
+}
+
+/** Own targets of a network with the same ports, which lack the waiting port. */
+export interface PortGroup {
+  portFrom: number;
+  portTo: number;
+  count: number;
+  /** The range of at most 16 ports that holds theirs and the waiting one; absent when none does. */
+  range?: { from: number; to: number };
+}
+
 /**
- * At the limit of 16 targets, how the port of a waiting row fits into the own targets of its
- * network (12 4.5): which of them lack the port and the one range of at most 16 ports that holds
- * it and all of theirs (`range`), or that no such range exists (`far`). Undefined when no own
- * target of the network lacks the port: then only a target the reader does not need makes room.
- * Which targets the waiting channels lie in, the page does not know (only the /24 or /64).
+ * How the port of a waiting row fits into the own targets of its network (12 4.5): the groups of
+ * them that lack the port, each with its own range of at most 16 ports that would hold it, and
+ * whether the own targets take the whole network, so the waiting channels lie in one of those
+ * lacking the port. Undefined when no own target of the network lacks the port. Which targets the
+ * channels lie in, the page does not know (only the /24 or /64).
  */
-export function widenFor(
+export function portAdvice(
   row: LiveLocalNotAllowed,
   drafts: readonly NetTargetDraft[],
-): { kind: 'range'; from: number; to: number; count: number } | { kind: 'far' } | undefined {
-  const lacking = ownTargetsIn(row, drafts)
-    .map(shapeOf)
-    .filter((shape) => row.port < shape.portFrom || row.port > shape.portTo);
-  if (lacking.length === 0) return undefined;
-  const from = Math.min(row.port, ...lacking.map((shape) => shape.portFrom));
-  const to = Math.max(row.port, ...lacking.map((shape) => shape.portTo));
-  return to - from + 1 > MAX_SPAN
-    ? { kind: 'far' }
-    : { kind: 'range', from, to, count: lacking.length };
+): { groups: PortGroup[]; lacking: number; covered: boolean } | undefined {
+  const own = ownTargetsIn(row, drafts).map(shapeOf);
+  const byPorts = new Map<string, PortGroup>();
+  for (const shape of own) {
+    if (row.port >= shape.portFrom && row.port <= shape.portTo) continue;
+    const key = `${shape.portFrom}-${shape.portTo}`;
+    const was = byPorts.get(key);
+    const from = Math.min(row.port, shape.portFrom);
+    const to = Math.max(row.port, shape.portTo);
+    byPorts.set(key, {
+      portFrom: shape.portFrom,
+      portTo: shape.portTo,
+      count: (was?.count ?? 0) + 1,
+      ...(to - from + 1 <= MAX_SPAN ? { range: { from, to } } : {}),
+    });
+  }
+  const groups = [...byPorts.values()].sort((a, b) => b.count - a.count || a.portFrom - b.portFrom);
+  if (groups.length === 0) return undefined;
+  return {
+    groups,
+    lacking: groups.reduce((sum, group) => sum + group.count, 0),
+    covered: coversNetwork(row.network, own),
+  };
 }
 
 /** `host` lies in the target's address or network (IPv4 by numbers, IPv6 only as itself). */

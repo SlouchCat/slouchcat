@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import type { LiveLocalNotAllowed } from './types';
@@ -16,10 +17,16 @@ export function LocalNotAllowedRows({ rows }: { rows: readonly LiveLocalNotAllow
       {rows.map((row) => (
         <li key={`${row.network} ${row.port} ${row.scheme ?? ''}`} className={styles.row}>
           <span className={styles.rowHead}>
+            {/* Each part on one line: on a phone «Port 5520» does not break before its number. */}
             <code>
               {[row.scheme, row.network, t('admin.live.netTargets.port', { port: row.port })]
                 .filter(Boolean)
-                .join(t('format.separator'))}
+                .map((part, index) => (
+                  <Fragment key={part}>
+                    {index > 0 && t('format.separator')}
+                    <span className={styles.keep}>{part}</span>
+                  </Fragment>
+                ))}
             </code>
           </span>
           <span className={styles.detail}>

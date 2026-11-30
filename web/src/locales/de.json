@@ -3550,11 +3550,18 @@
           "several": "Jedes weitere Ziel trägst du auf dieselbe Weise ein.",
           "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder.",
           "saveWizard": "Bestätige die Freigabe und wähle «{{next}}». Gespeichert werden die Ziele erst mit «{{apply}}», spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
-          "widenRange_one": "Sender auf Port {{port}} warten noch. Liegen sie im Netz deines Ziels in {{network}} ohne Port {{port}}, entziehe dieses Ziel und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
-          "widenRange_other": "Sender auf Port {{port}} warten noch. Entziehe jedes deiner Ziele in {{network}}, in dessen Netz sie liegen, und trage es mit dem Bereich {{from}}–{{to}} neu ein. Welche Ziele das sind, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne Port {{port}}.",
-          "widenFar": "Port {{port}} liegt zu weit von den Ports deiner Ziele in {{network}}: Ein Bereich mit allen hätte mehr als {{ports}} Ports. Platz für diese Sender gibt es erst, wenn du Ziele entziehst, die du nicht brauchst.",
           "afterRevoke": "Nach dem Entziehen erscheint «{{add}}» wieder, mit den Schritten zum Eintragen.",
-          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten «{{check}}»."
+          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "widenGroup_one": "Dein Ziel mit {{ports}}: Liegen Sender von Port {{port}} in seinem Netz, entziehe es und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
+          "widenGroup_other": "Deine {{count}} Ziele mit {{ports}}: Entziehe jedes, in dessen Netz Sender von Port {{port}} liegen, und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
+          "widenFar_one": "Dein Ziel mit {{ports}} kann Port {{port}} nicht aufnehmen: Ein Bereich mit beiden hätte mehr als {{span}} Ports.",
+          "widenFar_other": "Deine {{count}} Ziele mit {{ports}} können Port {{port}} nicht aufnehmen: Ein Bereich mit beiden hätte mehr als {{span}} Ports.",
+          "whichUnknown_one": "Deine Ziele decken {{network}} ganz. Welche davon die Sender von Port {{port}} enthalten, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne diesen Port.",
+          "whichUnknown_other": "Deine Ziele decken {{network}} ganz. Welche davon die Sender von Port {{port}} enthalten, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne diesen Port.",
+          "outside": "Deine Ziele decken {{network}} nicht ganz: Sender von Port {{port}} können auch ausserhalb davon liegen und brauchen dann ein weiteres Ziel.",
+          "roomAtLimit": "Dafür ist erst Platz, wenn du ein Ziel entziehst, das du nicht brauchst, oder einzelne Adressen durch ein Netz {{prefix}} ersetzt.",
+          "rangeNote": "Ein Bereich gibt auch alle Ports dazwischen frei. Entziehst du ein Ziel, enden laufende Empfänge darüber innert 5 Sekunden nach dem Speichern.",
+          "portRange": "Nimm dazu den Bereich {{from}}–{{to}}, der schon im Feld steht, und den Empfang über UDP oder RTP. Er umfasst Port {{port}} und die Ports deiner anderen Ziele in diesem Netz."
         },
         "progress": "Bestätigte Ziele: {{confirmed}} von höchstens {{max}}",
         "unsavedCount": "noch nicht gespeichert: {{number}}",
@@ -3582,7 +3589,9 @@
         "summaryNoInterface": "Schnittstelle fehlt",
         "own": "Deine Ziele in {{network}}: {{groups}}.",
         "ownGroup_one": "{{count}} mit {{ports}}",
-        "ownGroup_other": "{{count}} mit {{ports}}"
+        "ownGroup_other": "{{count}} mit {{ports}}",
+        "takeSingle": "Als Ziel übernehmen",
+        "takeNewSingle": "Neue Adresse übernehmen"
       },
       "refresh": {
         "byHand": "nur von Hand",

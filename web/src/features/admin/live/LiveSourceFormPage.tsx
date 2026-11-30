@@ -1079,7 +1079,7 @@ function HomeNetworkFields({
   const rows = source ? (source.localNotAllowed ?? []) : previewRows;
   const typedUdp = localScheme(address) !== undefined;
   const udp = typedUdp || rows.some((row) => protocolOfScheme(row.scheme) === 'udp');
-  const suggestion = waitingSuggestion(rows);
+  const suggestion = waitingSuggestion(rows, draft.targets);
   const noInterface =
     draft.listenInterface === '' &&
     (typedUdp ||

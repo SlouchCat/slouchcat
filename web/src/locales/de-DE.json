@@ -328,7 +328,8 @@
           "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint „{{add}}“ wieder.",
           "saveWizard": "Bestätige die Freigabe und wähle „{{next}}“. Gespeichert werden die Ziele erst mit „{{apply}}“, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“.",
           "afterRevoke": "Nach dem Entziehen erscheint „{{add}}“ wieder, mit den Schritten zum Eintragen.",
-          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“."
+          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten „{{check}}“.",
+          "outside": "Deine Ziele decken {{network}} nicht ganz: Sender von Port {{port}} können auch außerhalb davon liegen und brauchen dann ein weiteres Ziel."
         },
         "many": {
           "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst."

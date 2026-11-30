@@ -120,6 +120,106 @@ const MANY_GROUPS = [
   RATE,
 ];
 
+const WIDEN_16 =
+  'Deine 16 Ziele mit Port 5510: Entziehe jedes, in dessen Netz Sender von Port 5520 liegen, und trage es mit dem Bereich 5510–5520 neu ein.';
+const OUTSIDE =
+  'Deine Ziele decken 233.252.0.0/24 nicht ganz: Sender von Port 5520 können auch ausserhalb davon liegen und brauchen dann ein weiteres Ziel.';
+const ROOM =
+  'Dafür ist erst Platz, wenn du ein Ziel entziehst, das du nicht brauchst, oder einzelne Adressen durch ein Netz /28 ersetzt.';
+const RANGE_NOTE =
+  'Ein Bereich gibt auch alle Ports dazwischen frei. Entziehst du ein Ziel, enden laufende Empfänge darüber innert 5 Sekunden nach dem Speichern.';
+const AFTER_REVOKE =
+  'Nach dem Entziehen erscheint «Ziel hinzufügen» wieder, mit den Schritten zum Eintragen.';
+
+/** A stored target of one address of `GROUPS`, or of a device over HTTP (invented addresses). */
+const singleTarget = (index: number, protocol: 'udp' | 'tcp' = 'udp') =>
+  ({
+    id: 300 + index,
+    protocol,
+    address: protocol === 'udp' ? `233.252.0.${index + 1}` : `192.168.1.${index + 20}`,
+    prefixLength: 32,
+    portFrom: protocol === 'udp' ? GROUPS.port : 9981,
+    portTo: protocol === 'udp' ? GROUPS.port : 9981,
+    wide: false,
+    confirmedAt: minutesAgo(20),
+  }) satisfies Schemas['LiveNetTarget'];
+
+/** A source at the limit with `targets`, whose channels of port 5520 still wait. */
+const waitingOn5520 = (targets: Schemas['LiveNetTarget'][]) =>
+  ({
+    ...multicastSource(targets),
+    counts: { ...homeSource.counts, channels: 254, active: 254, notPermitted: 12 },
+    localNotAllowed: [{ network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 }],
+  }) satisfies Schemas['LiveSource'];
+
+test('at the limit, «all» only when the own targets take the whole network @keyboard', async ({
+  page,
+}) => {
+  // 16 single addresses: the waiting channels may lie outside them; no «im Zweifel alle».
+  const { waiting } = await open(
+    page,
+    waitingOn5520(Array.from({ length: 16 }, (_, index) => singleTarget(index))),
+  );
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    WIDEN_16,
+    `${OUTSIDE} ${ROOM}`,
+    RANGE_NOTE,
+    AFTER_REVOKE,
+  ]);
+  await expect(waiting).not.toContainText('im Zweifel');
+
+  // One /28 of the network and 15 devices elsewhere: one target lacks the port.
+  const mixed = [
+    groupTarget(0),
+    ...Array.from({ length: 15 }, (_, index) => singleTarget(index, 'tcp')),
+  ];
+  await open(page, { ...waitingOn5520(mixed), id: 8, name: 'Gemischt Beispiel' });
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    'Dein Ziel mit Port 5510: Liegen Sender von Port 5520 in seinem Netz, entziehe es und trage es mit dem Bereich 5510–5520 neu ein.',
+    `${OUTSIDE} ${ROOM}`,
+    RANGE_NOTE,
+    AFTER_REVOKE,
+  ]);
+  await expect(waiting).not.toContainText('im Zweifel');
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
+test('at the limit with two ports: a range per group, «too far» for none @keyboard', async ({
+  page,
+}) => {
+  const targets = [
+    ...Array.from({ length: 15 }, (_, index) => groupTarget(index)),
+    { ...groupTarget(15), portFrom: 5530, portTo: 5530 },
+  ];
+  const { waiting } = await open(page, waitingOn5520(targets));
+  await expect(
+    waiting.getByText('Deine Ziele in 233.252.0.0/24: 15 mit Port 5510, 1 mit Port 5530.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    WIDEN_16.replace('16 Ziele', '15 Ziele'),
+    'Dein Ziel mit Port 5530: Liegen Sender von Port 5520 in seinem Netz, entziehe es und trage es mit dem Bereich 5520–5530 neu ein.',
+    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    RANGE_NOTE,
+    AFTER_REVOKE,
+  ]);
+  await expect(waiting).not.toContainText('nicht aufnehmen');
+  // On a phone «Port 5520» of the row stays on one line.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const port = waiting
+    .getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' })
+    .getByText('Port 5520', { exact: true });
+  expect(await port.evaluate((element) => element.getClientRects().length)).toBe(1);
+  expect(await fits(page)).toBe(true);
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
 test('242 groups, one of 16 networks confirmed: what to do, and the next one by keyboard @keyboard', async ({
   page,
 }) => {
@@ -348,14 +448,17 @@ test('the limit is reached and entries still wait: said clearly, one target make
   ).toBeVisible();
   // The own targets of the network with their port; a further port next to theirs needs no
   // further place (12 4.5), but which targets hold the waiting groups is not shown: all of them,
-  // if in doubt. No steps to enter a target while there is no field for it.
+  // if in doubt, because the 16 /28 take the whole /24. No steps to enter a target while there is
+  // no field for it.
   await expect(
     waiting.getByText('Deine Ziele in 233.252.0.0/24: 16 mit Port 5510.', { exact: true }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem')).toHaveText([
     /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    'Sender auf Port 5520 warten noch. Entziehe jedes deiner Ziele in 233.252.0.0/24, in dessen Netz sie liegen, und trage es mit dem Bereich 5510–5520 neu ein. Welche Ziele das sind, zeigt Slouchcat nicht: im Zweifel alle 16 ohne Port 5520.',
-    'Nach dem Entziehen erscheint «Ziel hinzufügen» wieder, mit den Schritten zum Eintragen.',
+    WIDEN_16,
+    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    RANGE_NOTE,
+    AFTER_REVOKE,
   ]);
   await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'Prüfen' })).toHaveCount(0);
@@ -375,17 +478,29 @@ test('the limit is reached and entries still wait: said clearly, one target make
     page.getByRole('button', { name: 'Ziel UDP/RTP · 233.252.0.16/28 · Port 5510 entziehen' }),
   );
   await expectVisibleFocus(page);
-  await tabTo(page, host(page), 40);
   await expect(waiting.getByText('Alle 16 Ziele dieser Quelle sind vergeben')).toHaveCount(0);
 
-  // The same network again, now with both ports in one range: still 16 targets.
-  await tabTo(page, page.getByRole('button', { name: 'Netz statt Adresse …' }), 6);
-  await page.keyboard.press('Enter');
+  // One place is free: the advice stays with the 15 left (they no longer take the whole /24), the
+  // steps name the range, and the adder holds it as a network, so the target entered again keeps
+  // its port 5510 (running receptions of the other channels stay).
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    WIDEN_16.replace('16 Ziele', '15 Ziele'),
+    OUTSIDE,
+    RANGE_NOTE,
+    GROUP_STEPS[0],
+    'Nimm dazu den Bereich 5510–5520, der schon im Feld steht, und den Empfang über UDP oder RTP. Er umfasst Port 5520 und die Ports deiner anderen Ziele in diesem Netz.',
+    ...GROUP_STEPS.slice(2),
+  ]);
   const net = page.getByRole('textbox', { name: 'Netz', exact: true });
-  await net.fill('233.252.0.0/28');
   const ports = page.getByRole('textbox', { name: 'Port oder Bereich' });
-  await ports.fill('5510-5520');
-  await ports.press('Enter');
+  await expect(ports).toHaveValue('5510-5520');
+  await tabTo(page, net, 40);
+  await expect(page.getByRole('button', { name: 'Einzelne Adresse statt Netz' })).toBeVisible();
+
+  // The same network again, now with both ports in one range: still 16 targets.
+  await page.keyboard.type('233.252.0.0/28');
+  await page.keyboard.press('Enter');
   await tabTo(
     page,
     page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 11 Ports frei/ }),

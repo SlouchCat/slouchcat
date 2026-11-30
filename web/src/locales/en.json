@@ -3550,11 +3550,18 @@
           "several": "Enter each further target the same way.",
           "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again.",
           "saveWizard": "Confirm the permission and choose “{{next}}”. The targets are only saved with “{{apply}}”, at the latest {{minutes}} minutes after the first “{{check}}”.",
-          "widenRange_one": "Channels on port {{port}} are still waiting. If they lie in the network of your target in {{network}} without port {{port}}, revoke that target and enter it again with the range {{from}}–{{to}}.",
-          "widenRange_other": "Channels on port {{port}} are still waiting. Revoke each of your targets in {{network}} whose network they lie in, and enter it again with the range {{from}}–{{to}}. Slouchcat does not show which targets these are: if in doubt, all {{count}} without port {{port}}.",
-          "widenFar": "Port {{port}} is too far from the ports of your targets in {{network}}: a range with all of them would have more than {{ports}} ports. These channels only get room once you revoke targets you do not need.",
           "afterRevoke": "After revoking, “{{add}}” appears again, with the steps to enter a target.",
-          "together": "You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”."
+          "together": "You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "widenGroup_one": "Your target with {{ports}}: if channels on port {{port}} lie in its network, revoke it and enter it again with the range {{from}}–{{to}}.",
+          "widenGroup_other": "Your {{count}} targets with {{ports}}: revoke each one whose network holds channels on port {{port}}, and enter it again with the range {{from}}–{{to}}.",
+          "widenFar_one": "Your target with {{ports}} cannot take port {{port}}: a range with both would have more than {{span}} ports.",
+          "widenFar_other": "Your {{count}} targets with {{ports}} cannot take port {{port}}: a range with both would have more than {{span}} ports.",
+          "whichUnknown_one": "Your targets cover all of {{network}}. Slouchcat does not show which of them hold the channels on port {{port}}: if in doubt, all {{count}} without that port.",
+          "whichUnknown_other": "Your targets cover all of {{network}}. Slouchcat does not show which of them hold the channels on port {{port}}: if in doubt, all {{count}} without that port.",
+          "outside": "Your targets do not cover all of {{network}}: channels on port {{port}} may also lie outside them and then need a further target.",
+          "roomAtLimit": "There is only room for it once you revoke a target you do not need, or replace single addresses with a {{prefix}} network.",
+          "rangeNote": "A range also allows every port in between. When you revoke a target, receptions running through it end within 5 seconds of saving.",
+          "portRange": "Use the range {{from}}–{{to}} that is already in the field, and reception over UDP or RTP. It covers port {{port}} and the ports of your other targets in this network."
         },
         "progress": "Confirmed targets: {{confirmed}} of at most {{max}}",
         "unsavedCount": "not saved yet: {{number}}",
@@ -3582,7 +3589,9 @@
         "summaryNoInterface": "interface missing",
         "own": "Your targets in {{network}}: {{groups}}.",
         "ownGroup_one": "{{count}} with {{ports}}",
-        "ownGroup_other": "{{count}} with {{ports}}"
+        "ownGroup_other": "{{count}} with {{ports}}",
+        "takeSingle": "Take as target",
+        "takeNewSingle": "Take new address"
       },
       "refresh": {
         "byHand": "by hand only",

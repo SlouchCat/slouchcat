@@ -17,7 +17,7 @@ import {
   waitingChannels,
   waitingRowsByKind,
   waitingSuggestion,
-  widenFor,
+  portAdvice,
   writeOfTargets,
   type NetTargetDraft,
 } from './netTargets';
@@ -98,8 +98,8 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
   it('suggests port and protocol only for exactly one row, never an address', () => {
     const http = { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 } as const;
     const udp = { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 } as const;
-    expect(waitingSuggestion([http])).toEqual({ port: 9981, protocol: 'tcp' });
-    expect(waitingSuggestion([udp])).toEqual({ port: 5000, protocol: 'udp' });
+    expect(waitingSuggestion([http])).toEqual({ port: '9981', protocol: 'tcp' });
+    expect(waitingSuggestion([udp])).toEqual({ port: '5000', protocol: 'udp' });
     expect(waitingSuggestion([http, udp])).toBeUndefined();
     expect(waitingSuggestion([])).toBeUndefined();
   });
@@ -311,24 +311,89 @@ describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
     },
   });
 
-  it('names the range that holds the waiting port and the ports of the targets lacking it', () => {
+  const single = (index: number, port: number): NetTargetDraft => ({
+    key: `stored:single:${index}`,
+    kind: 'stored',
+    target: {
+      id: 100 + index,
+      protocol: 'udp',
+      address: `233.252.0.${index + 1}`,
+      prefixLength: 32,
+      portFrom: port,
+      portTo: port,
+      wide: false,
+      confirmedAt: 1,
+    },
+  });
+
+  it('names the range of the targets lacking the port, and «all» only when they take the /24', () => {
     const all = Array.from({ length: 16 }, (_, index) => stored(index, 5510));
-    expect(widenFor(row, all)).toEqual({ kind: 'range', from: 5510, to: 5520, count: 16 });
+    expect(portAdvice(row, all)).toEqual({
+      groups: [{ portFrom: 5510, portTo: 5510, count: 16, range: { from: 5510, to: 5520 } }],
+      lacking: 16,
+      covered: true,
+    });
     // A target that holds the port already is not one to replace.
-    expect(widenFor(row, [stored(0, 5510, 5520), stored(1, 5510)])).toEqual({
-      kind: 'range',
-      from: 5510,
-      to: 5520,
-      count: 1,
+    expect(portAdvice(row, [stored(0, 5510, 5520), stored(1, 5510)])).toMatchObject({
+      groups: [{ count: 1, range: { from: 5510, to: 5520 } }],
+      lacking: 1,
+      covered: false,
     });
   });
 
-  it('says when no range of 16 ports holds them, and nothing when every target has the port', () => {
-    expect(widenFor({ ...row, port: 6000 }, [stored(0, 5510)])).toEqual({ kind: 'far' });
-    expect(widenFor(row, [stored(0, 5510, 5525)])).toBeUndefined();
+  it('does not take 16 single addresses or one /28 for the whole /24', () => {
+    const singles = Array.from({ length: 16 }, (_, index) => single(index, 5510));
+    expect(portAdvice(row, singles)).toMatchObject({ lacking: 16, covered: false });
+    // One /28 here, 15 targets in another network: one target lacks the port, the rest is open.
+    const elsewhere = Array.from({ length: 15 }, (_, index) => ({
+      ...stored(index + 1, 5510),
+      target: {
+        ...(stored(index + 1, 5510) as { target: LiveNetTarget }).target,
+        address: `233.252.${index + 1}.0`,
+      },
+    })) as NetTargetDraft[];
+    expect(portAdvice(row, [stored(0, 5510), ...elsewhere])).toMatchObject({
+      lacking: 1,
+      covered: false,
+    });
+  });
+
+  it('forms a range per group of ports; «too far» only for a group that needs more than 16', () => {
+    const mixed = [
+      ...Array.from({ length: 15 }, (_, index) => stored(index, 5510)),
+      stored(15, 5530),
+    ];
+    expect(portAdvice(row, mixed)).toEqual({
+      groups: [
+        { portFrom: 5510, portTo: 5510, count: 15, range: { from: 5510, to: 5520 } },
+        { portFrom: 5530, portTo: 5530, count: 1, range: { from: 5520, to: 5530 } },
+      ],
+      lacking: 16,
+      covered: true,
+    });
+    expect(portAdvice({ ...row, port: 6000 }, [stored(0, 5510)])?.groups).toEqual([
+      { portFrom: 5510, portTo: 5510, count: 1 },
+    ]);
+    expect(portAdvice(row, [stored(0, 5510, 5525)])).toBeUndefined();
     // Targets of another network or over HTTP are not the row's.
-    expect(widenFor({ ...row, network: '233.252.1.0/24' }, [stored(0, 5510)])).toBeUndefined();
-    expect(widenFor({ ...row, scheme: 'http' }, [stored(0, 5510)])).toBeUndefined();
+    expect(portAdvice({ ...row, network: '233.252.1.0/24' }, [stored(0, 5510)])).toBeUndefined();
+    expect(portAdvice({ ...row, scheme: 'http' }, [stored(0, 5510)])).toBeUndefined();
+  });
+
+  it('suggests the range of the largest group lacking the port for the adder', () => {
+    const mixed = [
+      ...Array.from({ length: 15 }, (_, index) => stored(index, 5510)),
+      stored(15, 5530),
+    ];
+    expect(waitingSuggestion([row], mixed)).toEqual({
+      port: '5510-5520',
+      protocol: 'udp',
+      range: { from: 5510, to: 5520 },
+    });
+    expect(waitingSuggestion([row], [stored(0, 5510, 5525)])).toEqual({
+      port: '5520',
+      protocol: 'udp',
+    });
   });
 
   it('tells the wait of ten checks a minute from a fault', () => {
