@@ -2559,7 +2559,9 @@
           "channels_without_epg_one": "Program verisi olmayan {{count}} etkin kanal.",
           "channels_without_epg_other": "Program verisi olmayan {{count}} etkin kanal.",
           "reminders_paused": "Hatırlatıcılar bekliyor: “Hatırlatıcıyı ilet” görev türü duraklatıldı.",
-          "channel_deferred": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: {{reason}} Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır."
+          "channel_deferred": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: {{reason}} Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
+          "source_not_permitted_one": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. Ev ağındaki hedefine izin verene kadar bu kanal izlenemez.",
+          "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. Ev ağındaki hedeflerine izin verene kadar bu kanallar izlenemez."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -2600,6 +2602,8 @@
           "limited": "Kısıtlı",
           "limitedNote_one": "{{number}} kanal sorunlu",
           "limitedNote_other": "{{number}} kanal sorunlu",
+          "notPermittedNote_one": "{{number}} kanala izin verilmedi",
+          "notPermittedNote_other": "{{number}} kanala izin verilmedi",
           "noSource": "Kaynak yok"
         },
         "ingests": {
@@ -4251,6 +4255,13 @@
         "attempts_other": "{{count}} deneme",
         "next": "sonraki deneme: {{time}}",
         "comesBack": "Kabul 60 saniye boyunca başarılı olacak duruma gelir gelmez Slouchcat kanalı kendiliğinden başlatır."
+      },
+      "notPermitted": {
+        "body": "Bu bir arıza değil: Adresler ev ağında ve bunlara henüz izin vermediniz. Kanallar ancak hedeflere izin verdiğinizde izlenebilir. O zamana kadar izleyiciler “İzin verilmedi” ifadesini görür.",
+        "title_one": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "title_other": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "badge_one": "İzin verilmeyen: {{number}}",
+        "badge_other": "İzin verilmeyen: {{number}}"
       }
     },
     "editor": {
@@ -10554,6 +10565,8 @@
       },
       "unavailable": "Şu anda kullanılamıyor",
       "disturbed": "Parazitli",
+      "notPermitted": "İzin verilmedi",
+      "notPermittedText": "Sunucu yöneticisinin kaynağa izin vermesi gerekiyor",
       "noAudio": "Ses yok",
       "noVideo": "Yalnızca ses",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10756,6 +10769,7 @@
       "transcodeOff": "Bu kanal bu cihazda yalnızca dönüştürmeyle oynatılabilir ve dönüştürme bu sunucuda şu anda kapalı.",
       "gone": "Bu kanal artık yok.",
       "unavailable": "Bu kanal artık kullanılamıyor.",
+      "notPermitted": "Bu kanala henüz izin verilmedi. Önce sunucu yöneticisinin kaynağa izin vermesi gerekiyor.",
       "busy": "Sunucu meşgul. Lütfen kısa süre sonra tekrar deneyin.",
       "sourceRefused": "Bu kanal için şu anda başka bağlantı kurulamıyor. Başka bir kanal deneyin.",
       "failed": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",

@@ -2559,7 +2559,9 @@
           "channels_without_epg_one": "{{count}} aktív csatorna műsoradat nélkül.",
           "channels_without_epg_other": "{{count}} aktív csatorna műsoradat nélkül.",
           "reminders_paused": "Az emlékeztetők várakoznak: az „Emlékeztető kézbesítése” feladattípus szünetel.",
-          "channel_deferred": "A(z) {{channel}} csatorna {{time}} óta félre van téve: {{reason}} A Slouchcat magától elindítja, amint lesz hely."
+          "channel_deferred": "A(z) {{channel}} csatorna {{time}} óta félre van téve: {{reason}} A Slouchcat magától elindítja, amint lesz hely.",
+          "source_not_permitted_one": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett, és nem nézhető, amíg Ön nem engedélyezi az otthoni hálózatban lévő célt.",
+          "source_not_permitted_other": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett, és nem nézhető, amíg Ön nem engedélyezi az otthoni hálózatban lévő célokat."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -2600,6 +2602,8 @@
           "limited": "Korlátozott",
           "limitedNote_one": "{{number}} csatorna zavart",
           "limitedNote_other": "{{number}} csatorna zavart",
+          "notPermittedNote_one": "{{number}} csatorna nem engedélyezett",
+          "notPermittedNote_other": "{{number}} csatorna nem engedélyezett",
           "noSource": "Nincs forrás"
         },
         "ingests": {
@@ -4251,6 +4255,13 @@
         "attempts_other": "{{count}} próbálkozás",
         "next": "következő próbálkozás: {{time}}",
         "comesBack": "A Slouchcat magától elindítja, amint az indítás 60 másodpercen át sikerülne."
+      },
+      "notPermitted": {
+        "body": "Ez nem üzemzavar: a címek az otthoni hálózatban vannak, és még nem engedélyezte őket. A csatornák csak a célok engedélyezése után nézhetők. Addig a nézők a „Nem engedélyezett” feliratot látják.",
+        "title_one": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
+        "title_other": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
+        "badge_one": "{{number}} nem engedélyezett",
+        "badge_other": "{{number}} nem engedélyezett"
       }
     },
     "editor": {
@@ -10554,6 +10565,8 @@
       },
       "unavailable": "Jelenleg nem elérhető",
       "disturbed": "Zavart",
+      "notPermitted": "Nem engedélyezett",
+      "notPermittedText": "A kiszolgáló-adminisztrátornak engedélyeznie kell a forrást",
       "noAudio": "Nincs hang",
       "noVideo": "Csak hang",
       "groupHead_one": "{{group}} · {{count, number}} csatorna",
@@ -10756,6 +10769,7 @@
       "transcodeOff": "Ez a csatorna ezen az eszközön csak átalakítással játszható le, az átalakítás pedig most ki van kapcsolva ezen a kiszolgálón.",
       "gone": "Ez a csatorna már nem létezik.",
       "unavailable": "Ez a csatorna már nem érhető el.",
+      "notPermitted": "Ez a csatorna még nem engedélyezett. A kiszolgáló-adminisztrátornak előbb engedélyeznie kell a forrást.",
       "busy": "A kiszolgáló elfoglalt. Próbálja újra egy kis idő múlva.",
       "sourceRefused": "Ehhez a csatornához most nem lehetséges további kapcsolat. Próbáljon másik csatornát.",
       "failed": "Hiba történt. Próbálja újra.",

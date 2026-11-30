@@ -190,6 +190,10 @@ Zuschauer Platz gemacht hat oder nicht starten konnte und von selbst wiederkommt
 statt «en attente», ru «в очереди» statt «в ожидании», ja «延期中» statt «待機中». «Zeitplan» ist dasselbe
 Wort wie bei den Zeitplänen der Hintergrundjobs. Die Strategien stehen als Zustand oder Auswahl, im
 Spanischen, Italienischen und Portugiesischen in der Form von «estrategia» (weiblich).
+«nicht freigegeben» ist eine fehlende Freigabe des Administrators und keine Störung: dasselbe Verb wie
+«Ziele freigeben» in `admin.live.netTargets`, nie «gestört» oder «nicht erreichbar» und nicht das Wort für
+«für dein Konto nicht freigeschaltet» (`live.profile.capped`). Ausnahme: Im Tschechischen und Ungarischen
+ist es dasselbe Verb (povolit, engedélyezni); dort geht das Verb von `admin.live.netTargets` vor.
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -198,6 +202,7 @@ Spanischen, Italienischen und Portugiesischen in der Form von «estrategia» (we
 | Vorladen | Preload | Préchargement (précharger) | Precarga (precargar) | Precarica (precaricare) | Vooraf laden | Pré-carga (pré-carregar) | Pré-carga (pré-carregar) | Wstępne ładowanie | Förladdning | Forhåndsindlæsning | Forhåndslasting | Esilataus | Přednačítání | Előtöltés | Ön yükleme | Предзагрузка | Передзавантаження | 先読み | 미리 불러오기 | 预加载 | 預先載入 |
 | vorsorglicher Empfang | precautionary reception | réception préventive | recepción preventiva | ricezione preventiva | preventieve ontvangst | recepção preventiva | receção preventiva | odbiór zapobiegawczy | förebyggande mottagning | forebyggende modtagelse | forebyggende mottak | ennakoiva vastaanotto | preventivní příjem | megelőző vétel | önleyici alım | упреждающий прием | запобіжне приймання | 事前受信 | 사전 수신 | 预防性接收 | 預防性接收 |
 | zurückgestellt (Sender, kommt von selbst wieder) | deferred | reportée | aplazado | rinviato | uitgesteld | adiado | adiado | odłożony | uppskjuten | udsat | utsatt | lykätty | odsunuto | félretéve | ertelendi | в очереди | у черзі | 延期中 | 연기됨 | 已推迟 | 已延後 |
+| nicht freigegeben (Sender, dessen Ziel im Heimnetz nicht bestätigt ist) | not allowed | non autorisée | no permitido | non consentito | niet toegestaan | não permitido | não permitido | niedozwolony | inte tillåten | ikke tilladt | ikke tillatt | ei sallittu | nepovoleno | nem engedélyezett | izin verilmedi | не разрешен | не дозволено | 未許可 | 허용되지 않음 | 未获允许 | 未獲允許 |
 | Zeitplan (benannt, mit Zeitfenstern) | Schedule | Planification | Programación | Pianificazione | Schema | Agendamento | Agendamento | Harmonogram | Schema | Tidsplan | Tidsplan | Aikataulu | Plán | Ütemezés | Zamanlama | Расписание | Розклад | スケジュール | 일정 | 计划 | 排程 |
 | Zeitfenster | Window | Plage horaire | Franja horaria | Fascia oraria | Tijdvenster | Janela de horário | Janela horária | Okno czasowe | Tidsfönster | Tidsvindue | Tidsvindu | Aikaikkuna | Časové okno | Időablak | Zaman aralığı | Временное окно | Часове вікно | 時間枠 | 시간 범위 | 时间窗口 | 時段 |
 | Dauerhaft (Strategie) | Permanent | Permanent | Permanente | Permanente | Permanent | Permanente | Permanente | Stale | Permanent | Permanent | Permanent | Pysyvä | Trvale | Állandóan | Kalıcı | Постоянно | Постійно | 常時 | 상시 | 常驻 | 常駐 |

@@ -2478,7 +2478,8 @@
           "epg_held": "「{{source}}」の新しいファイルを保留しています。番組数が以前より大幅に少なくなっています。これまでの番組情報はそのまま残ります。",
           "channels_without_epg_other": "有効なチャンネルのうち{{count}}チャンネルに番組情報がありません。",
           "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。",
-          "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。"
+          "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。",
+          "source_not_permitted_other": "「{{source}}」の{{count, number}}チャンネルが許可されていません。ホームネットワーク内の接続先を許可するまで視聴できません。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -2515,6 +2516,7 @@
           "ready": "準備完了",
           "limited": "制限あり",
           "limitedNote_other": "{{number}}チャンネルが受信不安定",
+          "notPermittedNote_other": "{{number}}チャンネルが未許可",
           "noSource": "ソースなし"
         },
         "ingests": {
@@ -4062,6 +4064,11 @@
         "attempts_other": "{{count}}回試行",
         "next": "次の試行：{{time}}",
         "comesBack": "60秒間続けて開始できる状態になると、Slouchcatが自動的に開始します。"
+      },
+      "notPermitted": {
+        "body": "これは障害ではありません。アドレスがホームネットワーク内にあり、まだ許可されていません。接続先を許可すると視聴できるようになります。それまで、視聴者には「未許可」と表示されます。",
+        "title_other": "「{{name}}」の{{number}}チャンネルが許可されていません。",
+        "badge_other": "{{number}}件が未許可"
       }
     },
     "editor": {
@@ -10132,6 +10139,8 @@
       },
       "unavailable": "現在利用できません",
       "disturbed": "受信状態が不安定",
+      "notPermitted": "未許可",
+      "notPermittedText": "サーバー管理者によるソースの許可が必要です",
       "noAudio": "音声なし",
       "noVideo": "音声のみ",
       "groupHead_other": "{{group}}・{{count, number}}チャンネル",
@@ -10333,6 +10342,7 @@
       "transcodeOff": "このチャンネルをこのデバイスで再生するには変換が必要ですが、このサーバーでは現在変換がオフになっています。",
       "gone": "このチャンネルはもう存在しません。",
       "unavailable": "このチャンネルはもう利用できません。",
+      "notPermitted": "このチャンネルはまだ許可されていません。先にサーバー管理者がソースを許可する必要があります。",
       "busy": "サーバーが混み合っています。しばらくしてからもう一度お試しください。",
       "sourceRefused": "このチャンネルには現在これ以上接続できません。別のチャンネルをお試しください。",
       "failed": "問題が発生しました。もう一度お試しください。",

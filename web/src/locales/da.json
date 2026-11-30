@@ -2559,7 +2559,9 @@
           "channels_without_epg_one": "{{count}} aktiv kanal uden programdata.",
           "channels_without_epg_other": "{{count}} aktive kanaler uden programdata.",
           "reminders_paused": "Påmindelser venter: jobtypen »Lever påmindelse« er sat på pause.",
-          "channel_deferred": "{{channel}} har været udsat siden {{time}}: {{reason}} Slouchcat starter den af sig selv, så snart der er plads."
+          "channel_deferred": "{{channel}} har været udsat siden {{time}}: {{reason}} Slouchcat starter den af sig selv, så snart der er plads.",
+          "source_not_permitted_one": "{{count, number}} kanal fra »{{source}}« er ikke tilladt og kan ikke ses, før du tillader dens mål på hjemmenetværket.",
+          "source_not_permitted_other": "{{count, number}} kanaler fra »{{source}}« er ikke tilladt og kan ikke ses, før du tillader deres mål på hjemmenetværket."
         },
         "link": {
           "diagnostics": "Åbn diagnose",
@@ -2600,6 +2602,8 @@
           "limited": "Begrænset",
           "limitedNote_one": "{{number}} kanal forstyrret",
           "limitedNote_other": "{{number}} kanaler forstyrret",
+          "notPermittedNote_one": "{{number}} kanal ikke tilladt",
+          "notPermittedNote_other": "{{number}} kanaler ikke tilladt",
           "noSource": "Ingen kilde"
         },
         "ingests": {
@@ -4251,6 +4255,13 @@
         "attempts_other": "{{count}} forsøg",
         "next": "næste forsøg {{time}}",
         "comesBack": "Slouchcat starter den af sig selv, så snart en start har været mulig i 60 sekunder i træk."
+      },
+      "notPermitted": {
+        "body": "Det er ikke en driftsforstyrrelse: Adresserne ligger på hjemmenetværket, og du har ikke tilladt dem endnu. Kanalerne kan først ses, når du tillader målene. Indtil da ser seerne »Ikke tilladt«.",
+        "title_one": "{{number}} kanal fra »{{name}}« er ikke tilladt.",
+        "title_other": "{{number}} kanaler fra »{{name}}« er ikke tilladt.",
+        "badge_one": "{{number}} ikke tilladt",
+        "badge_other": "{{number}} ikke tilladt"
       }
     },
     "editor": {
@@ -10554,6 +10565,8 @@
       },
       "unavailable": "Ikke tilgængelig lige nu",
       "disturbed": "Forstyrret",
+      "notPermitted": "Ikke tilladt",
+      "notPermittedText": "Serveradministratoren skal tillade kilden",
       "noAudio": "Ingen lyd",
       "noVideo": "Kun lyd",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10756,6 +10769,7 @@
       "transcodeOff": "Denne kanal kan kun afspilles på denne enhed med konvertering, og konvertering er slået fra på denne server lige nu.",
       "gone": "Denne kanal findes ikke mere.",
       "unavailable": "Denne kanal er ikke længere tilgængelig.",
+      "notPermitted": "Denne kanal er ikke tilladt endnu. Serveradministratoren skal først tillade kilden.",
       "busy": "Serveren er optaget. Prøv igen om lidt.",
       "sourceRefused": "Ingen yderligere forbindelse er mulig for denne kanal lige nu. Prøv en anden kanal.",
       "failed": "Noget gik galt. Prøv igen.",

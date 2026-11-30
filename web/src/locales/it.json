@@ -2640,7 +2640,10 @@
           "channels_without_epg_many": "{{count}} di canali attivi senza dati di programmazione.",
           "channels_without_epg_other": "{{count}} canali attivi senza dati di programmazione.",
           "reminders_paused": "Ci sono promemoria in attesa: il tipo di attività «Invia un promemoria» è in pausa.",
-          "channel_deferred": "Il canale {{channel}} è rinviato dalle {{time}}: {{reason}} Slouchcat lo riavvia da solo appena c’è posto."
+          "channel_deferred": "Il canale {{channel}} è rinviato dalle {{time}}: {{reason}} Slouchcat lo riavvia da solo appena c’è posto.",
+          "source_not_permitted_one": "{{count, number}} canale di «{{source}}» non è consentito e non si può guardare finché non consenti la sua destinazione nella rete domestica.",
+          "source_not_permitted_many": "{{count, number}} di canali di «{{source}}» non sono consentiti e non si possono guardare finché non consenti le loro destinazioni nella rete domestica.",
+          "source_not_permitted_other": "{{count, number}} canali di «{{source}}» non sono consentiti e non si possono guardare finché non consenti le loro destinazioni nella rete domestica."
         },
         "link": {
           "diagnostics": "Apri la diagnosi",
@@ -2685,6 +2688,9 @@
           "limitedNote_one": "{{number}} canale disturbato",
           "limitedNote_many": "{{number}} di canali disturbati",
           "limitedNote_other": "{{number}} canali disturbati",
+          "notPermittedNote_one": "{{number}} canale non consentito",
+          "notPermittedNote_many": "{{number}} di canali non consentiti",
+          "notPermittedNote_other": "{{number}} canali non consentiti",
           "noSource": "Nessuna sorgente"
         },
         "ingests": {
@@ -4440,6 +4446,15 @@
         "attempts_other": "{{count}} tentativi",
         "next": "prossimo tentativo: {{time}}",
         "comesBack": "Slouchcat lo riavvia da solo non appena l’ammissione è possibile per 60 secondi di fila."
+      },
+      "notPermitted": {
+        "body": "Non è un guasto: gli indirizzi si trovano nella rete domestica e non li hai ancora consentiti. La visione sarà possibile solo quando consentirai le destinazioni. Fino ad allora gli spettatori vedranno «Non consentito».",
+        "title_one": "{{number}} canale di «{{name}}» non è consentito.",
+        "title_many": "{{number}} di canali di «{{name}}» non sono consentiti.",
+        "title_other": "{{number}} canali di «{{name}}» non sono consentiti.",
+        "badge_one": "{{number}} non consentito",
+        "badge_many": "{{number}} non consentiti",
+        "badge_other": "{{number}} non consentiti"
       }
     },
     "editor": {
@@ -10976,6 +10991,8 @@
       },
       "unavailable": "Al momento non disponibile",
       "disturbed": "Disturbato",
+      "notPermitted": "Non consentito",
+      "notPermittedText": "L’amministratore del server deve consentire la sorgente",
       "noAudio": "Senza audio",
       "noVideo": "Solo audio",
       "groupHead_one": "{{group}} · {{count, number}} canale",
@@ -11179,6 +11196,7 @@
       "transcodeOff": "Su questo dispositivo il canale si riproduce solo con la conversione, e al momento la conversione è disattivata su questo server.",
       "gone": "Questo canale non esiste più.",
       "unavailable": "Questo canale non è più disponibile.",
+      "notPermitted": "Questo canale non è ancora consentito. Prima l’amministratore del server deve consentire la sorgente.",
       "busy": "Il server è occupato. Riprova tra poco.",
       "sourceRefused": "Al momento non è possibile un’altra connessione per questo canale. Prova un altro canale.",
       "failed": "Qualcosa è andato storto. Riprova.",

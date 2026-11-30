@@ -2478,7 +2478,8 @@
           "epg_held": "「{{source}}」的新檔案已暫緩：其中的節目比之前少很多。先前的節目資料仍然保留。",
           "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
           "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
-          "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。"
+          "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
+          "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許，在你允許其位於家用網路中的目標之前無法觀看。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2515,6 +2516,7 @@
           "ready": "就緒",
           "limited": "受限",
           "limitedNote_other": "{{number}} 個頻道訊號不穩",
+          "notPermittedNote_other": "{{number}} 個頻道未獲允許",
           "noSource": "沒有來源"
         },
         "ingests": {
@@ -4062,6 +4064,11 @@
         "attempts_other": "{{count}} 次嘗試",
         "next": "下次嘗試 {{time}}",
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
+      },
+      "notPermitted": {
+        "body": "這不是故障：這些位址位於家用網路中，而你尚未允許它們。允許這些目標後才能觀看。在此之前，觀眾會看到「未獲允許」。",
+        "title_other": "「{{name}}」的 {{number}} 個頻道未獲允許。",
+        "badge_other": "{{number}} 個未獲允許"
       }
     },
     "editor": {
@@ -10132,6 +10139,8 @@
       },
       "unavailable": "目前無法使用",
       "disturbed": "訊號不穩",
+      "notPermitted": "未獲允許",
+      "notPermittedText": "需要伺服器管理員允許這個來源",
       "noAudio": "無聲音",
       "noVideo": "僅聲音",
       "groupHead_other": "{{group}} · {{count, number}} 個頻道",
@@ -10333,6 +10342,7 @@
       "transcodeOff": "這個頻道必須經過轉換才能在這部裝置上播放，而這部伺服器目前已關閉轉換。",
       "gone": "這個頻道已不存在。",
       "unavailable": "這個頻道已無法使用。",
+      "notPermitted": "這個頻道尚未獲得允許。伺服器管理員需要先允許這個來源。",
       "busy": "伺服器忙碌中。請稍後再試。",
       "sourceRefused": "這個頻道目前無法再建立連線。請試試其他頻道。",
       "failed": "發生問題。請再試一次。",

@@ -2721,7 +2721,11 @@
           "channels_without_epg_many": "{{count}} aktywnych kanałów bez danych programowych.",
           "channels_without_epg_other": "{{count}} aktywnego kanału bez danych programowych.",
           "reminders_paused": "Przypomnienia czekają: typ zadania „Dostarcz przypomnienie” jest wstrzymany.",
-          "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce."
+          "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce.",
+          "source_not_permitted_one": "{{count, number}} kanał źródła „{{source}}” jest niedozwolony i nie można go oglądać, dopóki nie zezwolisz na jego cel w sieci domowej.",
+          "source_not_permitted_few": "{{count, number}} kanały źródła „{{source}}” są niedozwolone i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej.",
+          "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej.",
+          "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone i nie można ich oglądać, dopóki nie zezwolisz na ich cele w sieci domowej."
         },
         "link": {
           "diagnostics": "Otwórz diagnostykę",
@@ -2770,6 +2774,10 @@
           "limitedNote_few": "{{number}} kanały zakłócone",
           "limitedNote_many": "{{number}} kanałów zakłóconych",
           "limitedNote_other": "{{number}} kanału zakłóconego",
+          "notPermittedNote_one": "{{number}} kanał niedozwolony",
+          "notPermittedNote_few": "{{number}} kanały niedozwolone",
+          "notPermittedNote_many": "{{number}} kanałów niedozwolonych",
+          "notPermittedNote_other": "{{number}} kanału niedozwolonego",
           "noSource": "Brak źródła"
         },
         "ingests": {
@@ -4629,6 +4637,17 @@
         "attempts_other": "{{count}} próby",
         "next": "następna próba: {{time}}",
         "comesBack": "Slouchcat uruchomi go sam, gdy przez 60 sekund uruchomienie byłoby możliwe."
+      },
+      "notPermitted": {
+        "body": "To nie jest awaria: adresy znajdują się w sieci domowej i brakuje jeszcze Twojego zezwolenia na nie. Oglądanie będzie możliwe, dopiero gdy zezwolisz na cele. Do tego czasu widzowie widzą „Niedozwolony”.",
+        "title_one": "{{number}} kanał źródła „{{name}}” jest niedozwolony.",
+        "title_few": "{{number}} kanały źródła „{{name}}” są niedozwolone.",
+        "title_many": "{{number}} kanałów źródła „{{name}}” jest niedozwolonych.",
+        "title_other": "{{number}} kanału źródła „{{name}}” jest niedozwolone.",
+        "badge_one": "{{number}} niedozwolony",
+        "badge_few": "{{number}} niedozwolone",
+        "badge_many": "{{number}} niedozwolonych",
+        "badge_other": "{{number}} niedozwolonego"
       }
     },
     "editor": {
@@ -11398,6 +11417,8 @@
       },
       "unavailable": "Chwilowo niedostępny",
       "disturbed": "Zakłócenia",
+      "notPermitted": "Niedozwolony",
+      "notPermittedText": "Administrator serwera musi zezwolić na źródło",
       "noAudio": "Brak dźwięku",
       "noVideo": "Tylko dźwięk",
       "groupHead_one": "{{group}} · {{count, number}} kanał",
@@ -11602,6 +11623,7 @@
       "transcodeOff": "Ten kanał można odtworzyć na tym urządzeniu tylko z konwersją, a konwersja jest teraz wyłączona na tym serwerze.",
       "gone": "Ten kanał już nie istnieje.",
       "unavailable": "Ten kanał nie jest już dostępny.",
+      "notPermitted": "Ten kanał nie jest jeszcze dozwolony. Administrator serwera musi najpierw zezwolić na źródło.",
       "busy": "Serwer jest zajęty. Spróbuj za chwilę.",
       "sourceRefused": "Dla tego kanału nie jest teraz możliwe kolejne połączenie. Spróbuj innego kanału.",
       "failed": "Coś poszło nie tak. Spróbuj ponownie.",

@@ -2478,7 +2478,8 @@
           "epg_held": "“{{source}}”的新文件已暂缓：其中的节目比之前少很多。之前的节目数据仍然保留。",
           "channels_without_epg_other": "{{count}} 个已启用的频道没有节目数据。",
           "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。",
-          "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。"
+          "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
+          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许，在你允许其位于家庭网络中的目标之前无法观看。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2515,6 +2516,7 @@
           "ready": "就绪",
           "limited": "受限",
           "limitedNote_other": "{{number}} 个频道信号不稳",
+          "notPermittedNote_other": "{{number}} 个频道未获允许",
           "noSource": "没有源"
         },
         "ingests": {
@@ -4062,6 +4064,11 @@
         "attempts_other": "{{count}} 次尝试",
         "next": "下次尝试 {{time}}",
         "comesBack": "一旦连续 60 秒都能成功启动，Slouchcat 就会自动启动它。"
+      },
+      "notPermitted": {
+        "body": "这不是故障：这些地址位于家庭网络中，而你尚未允许它们。允许这些目标后才能观看。在此之前，观众会看到“未获允许”。",
+        "title_other": "“{{name}}”的 {{number}} 个频道未获允许。",
+        "badge_other": "{{number}} 个未获允许"
       }
     },
     "editor": {
@@ -10132,6 +10139,8 @@
       },
       "unavailable": "暂时无法使用",
       "disturbed": "信号不稳",
+      "notPermitted": "未获允许",
+      "notPermittedText": "需要服务器管理员允许该源",
       "noAudio": "无声音",
       "noVideo": "仅声音",
       "groupHead_other": "{{group}} · {{count, number}} 个频道",
@@ -10333,6 +10342,7 @@
       "transcodeOff": "此频道只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
       "gone": "此频道已不存在。",
       "unavailable": "此频道已不可用。",
+      "notPermitted": "此频道尚未获得允许。服务器管理员需要先允许该源。",
       "busy": "服务器繁忙。请稍后重试。",
       "sourceRefused": "此频道目前无法再建立连接。请尝试其他频道。",
       "failed": "出了点问题。请重试。",

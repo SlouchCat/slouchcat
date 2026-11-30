@@ -2640,7 +2640,10 @@
           "channels_without_epg_many": "{{count}} de chaînes actives sans données de programme.",
           "channels_without_epg_other": "{{count}} chaînes actives sans données de programme.",
           "reminders_paused": "Des rappels sont en attente : le type de tâche « Envoyer un rappel » est en pause.",
-          "channel_deferred": "La chaîne {{channel}} est reportée depuis {{time}} : {{reason}} Slouchcat la relance automatiquement dès qu’il y a de la place."
+          "channel_deferred": "La chaîne {{channel}} est reportée depuis {{time}} : {{reason}} Slouchcat la relance automatiquement dès qu’il y a de la place.",
+          "source_not_permitted_one": "{{count, number}} chaîne de la source « {{source}} » n’est pas autorisée et ne peut pas être regardée tant que vous n’avez pas autorisé sa cible dans le réseau local.",
+          "source_not_permitted_many": "{{count, number}} de chaînes de la source « {{source}} » ne sont pas autorisées et ne peuvent pas être regardées tant que vous n’avez pas autorisé leurs cibles dans le réseau local.",
+          "source_not_permitted_other": "{{count, number}} chaînes de la source « {{source}} » ne sont pas autorisées et ne peuvent pas être regardées tant que vous n’avez pas autorisé leurs cibles dans le réseau local."
         },
         "link": {
           "diagnostics": "Ouvrir le diagnostic",
@@ -2685,6 +2688,9 @@
           "limitedNote_one": "{{number}} chaîne perturbée",
           "limitedNote_many": "{{number}} de chaînes perturbées",
           "limitedNote_other": "{{number}} chaînes perturbées",
+          "notPermittedNote_one": "{{number}} chaîne non autorisée",
+          "notPermittedNote_many": "{{number}} de chaînes non autorisées",
+          "notPermittedNote_other": "{{number}} chaînes non autorisées",
           "noSource": "Aucune source"
         },
         "ingests": {
@@ -4440,6 +4446,15 @@
         "attempts_other": "{{count}} tentatives",
         "next": "prochaine tentative : {{time}}",
         "comesBack": "Slouchcat relance automatiquement la chaîne dès que l’admission est possible pendant 60 secondes d’affilée."
+      },
+      "notPermitted": {
+        "body": "Ce n’est pas une panne : les adresses se trouvent dans le réseau local et vous ne les avez pas encore autorisées. On ne pourra regarder ces chaînes qu’une fois les cibles autorisées. D’ici là, « Non autorisée » s’affiche pour les spectateurs.",
+        "title_one": "{{number}} chaîne de la source « {{name}} » n’est pas autorisée.",
+        "title_many": "{{number}} de chaînes de la source « {{name}} » ne sont pas autorisées.",
+        "title_other": "{{number}} chaînes de la source « {{name}} » ne sont pas autorisées.",
+        "badge_one": "{{number}} non autorisée",
+        "badge_many": "{{number}} non autorisées",
+        "badge_other": "{{number}} non autorisées"
       }
     },
     "editor": {
@@ -10976,6 +10991,8 @@
       },
       "unavailable": "Indisponible pour le moment",
       "disturbed": "Perturbée",
+      "notPermitted": "Non autorisée",
+      "notPermittedText": "L’administrateur du serveur doit autoriser la source",
       "noAudio": "Sans son",
       "noVideo": "Son seul",
       "groupHead_one": "{{group}} · {{count, number}} chaîne",
@@ -11179,6 +11196,7 @@
       "transcodeOff": "Cette chaîne ne peut être lue sur cet appareil qu’avec conversion, et la conversion est désactivée sur ce serveur pour le moment.",
       "gone": "Cette chaîne n’existe plus.",
       "unavailable": "Cette chaîne n’est plus disponible.",
+      "notPermitted": "Cette chaîne n’est pas encore autorisée. L’administrateur du serveur doit d’abord autoriser la source.",
       "busy": "Le serveur est occupé. Veuillez réessayer dans un instant.",
       "sourceRefused": "Aucune autre connexion n’est possible pour cette chaîne pour le moment. Essayez une autre chaîne.",
       "failed": "Une erreur s’est produite. Veuillez réessayer.",

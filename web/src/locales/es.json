@@ -2640,7 +2640,10 @@
           "channels_without_epg_many": "{{count}} de canales activos sin datos de programación.",
           "channels_without_epg_other": "{{count}} canales activos sin datos de programación.",
           "reminders_paused": "Hay recordatorios en espera: el tipo de tarea «Enviar un recordatorio» está en pausa.",
-          "channel_deferred": "El canal {{channel}} está aplazado desde las {{time}}: {{reason}} Slouchcat lo reinicia por sí solo en cuanto haya sitio."
+          "channel_deferred": "El canal {{channel}} está aplazado desde las {{time}}: {{reason}} Slouchcat lo reinicia por sí solo en cuanto haya sitio.",
+          "source_not_permitted_one": "{{count, number}} canal de «{{source}}» no está permitido y no se puede ver hasta que permitas su destino en la red doméstica.",
+          "source_not_permitted_many": "{{count, number}} de canales de «{{source}}» no están permitidos y no se pueden ver hasta que permitas sus destinos en la red doméstica.",
+          "source_not_permitted_other": "{{count, number}} canales de «{{source}}» no están permitidos y no se pueden ver hasta que permitas sus destinos en la red doméstica."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
@@ -2685,6 +2688,9 @@
           "limitedNote_one": "{{number}} canal con interferencias",
           "limitedNote_many": "{{number}} de canales con interferencias",
           "limitedNote_other": "{{number}} canales con interferencias",
+          "notPermittedNote_one": "{{number}} canal no permitido",
+          "notPermittedNote_many": "{{number}} de canales no permitidos",
+          "notPermittedNote_other": "{{number}} canales no permitidos",
           "noSource": "Sin fuente"
         },
         "ingests": {
@@ -4440,6 +4446,15 @@
         "attempts_other": "{{count}} intentos",
         "next": "próximo intento: {{time}}",
         "comesBack": "Slouchcat lo reinicia por sí solo en cuanto la admisión sea posible durante 60 segundos seguidos."
+      },
+      "notPermitted": {
+        "body": "No es una avería: las direcciones están en la red doméstica y todavía no las has permitido. Estos canales solo se podrán ver cuando permitas los destinos. Hasta entonces, los espectadores verán «No permitido».",
+        "title_one": "{{number}} canal de «{{name}}» no está permitido.",
+        "title_many": "{{number}} de canales de «{{name}}» no están permitidos.",
+        "title_other": "{{number}} canales de «{{name}}» no están permitidos.",
+        "badge_one": "{{number}} no permitido",
+        "badge_many": "{{number}} no permitidos",
+        "badge_other": "{{number}} no permitidos"
       }
     },
     "editor": {
@@ -10976,6 +10991,8 @@
       },
       "unavailable": "No disponible ahora",
       "disturbed": "Con interferencias",
+      "notPermitted": "No permitido",
+      "notPermittedText": "El administrador del servidor debe permitir la fuente",
       "noAudio": "Sin sonido",
       "noVideo": "Solo sonido",
       "groupHead_one": "{{group}} · {{count, number}} canal",
@@ -11179,6 +11196,7 @@
       "transcodeOff": "Este canal solo se puede reproducir en este dispositivo con conversión, y la conversión está desactivada en este servidor.",
       "gone": "Este canal ya no existe.",
       "unavailable": "Este canal ya no está disponible.",
+      "notPermitted": "Este canal aún no está permitido. Primero, el administrador del servidor debe permitir la fuente.",
       "busy": "El servidor está ocupado. Inténtalo de nuevo en un momento.",
       "sourceRefused": "Ahora no es posible otra conexión para este canal. Prueba con otro canal.",
       "failed": "Algo ha salido mal. Inténtalo de nuevo.",

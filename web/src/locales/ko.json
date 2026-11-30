@@ -2478,7 +2478,8 @@
           "epg_held": "소스 “{{source}}”의 새 파일을 보류했어요. 이전보다 프로그램이 훨씬 적어요. 기존 프로그램 정보는 그대로 남아요.",
           "channels_without_epg_other": "활성 채널 {{count}}개에 프로그램 정보가 없어요.",
           "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요.",
-          "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요."
+          "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요.",
+          "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크의 대상을 허용할 때까지 시청할 수 없어요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2515,6 +2516,7 @@
           "ready": "준비됨",
           "limited": "제한됨",
           "limitedNote_other": "채널 {{number}}개 수신 불안정",
+          "notPermittedNote_other": "채널 {{number}}개 허용되지 않음",
           "noSource": "소스 없음"
         },
         "ingests": {
@@ -4062,6 +4064,11 @@
         "attempts_other": "{{count}}회 시도",
         "next": "다음 시도 {{time}}",
         "comesBack": "60초 동안 계속 시작할 수 있는 상태가 되면 Slouchcat이 자동으로 시작해요."
+      },
+      "notPermitted": {
+        "body": "장애가 아니에요. 주소가 홈 네트워크 안에 있고 아직 허용하지 않았어요. 대상을 허용해야 시청할 수 있어요. 그때까지 시청자에게는 “허용되지 않음”으로 표시돼요.",
+        "title_other": "“{{name}}”의 채널 {{number}}개가 허용되지 않았어요.",
+        "badge_other": "{{number}}개 허용되지 않음"
       }
     },
     "editor": {
@@ -10132,6 +10139,8 @@
       },
       "unavailable": "지금은 이용할 수 없음",
       "disturbed": "수신 불안정",
+      "notPermitted": "허용되지 않음",
+      "notPermittedText": "서버 관리자가 소스를 허용해야 함",
       "noAudio": "소리 없음",
       "noVideo": "소리만",
       "groupHead_other": "{{group}} · 채널 {{count, number}}개",
@@ -10333,6 +10342,7 @@
       "transcodeOff": "이 채널은 이 기기에서 변환해야만 재생할 수 있는데, 이 서버에서는 지금 변환이 꺼져 있어요.",
       "gone": "이 채널은 더 이상 없어요.",
       "unavailable": "이 채널은 더 이상 이용할 수 없어요.",
+      "notPermitted": "이 채널은 아직 허용되지 않았어요. 먼저 서버 관리자가 소스를 허용해야 해요.",
       "busy": "서버가 바빠요. 잠시 후 다시 시도하세요.",
       "sourceRefused": "지금은 이 채널에 더 연결할 수 없어요. 다른 채널을 시도하세요.",
       "failed": "문제가 발생했어요. 다시 시도하세요.",
