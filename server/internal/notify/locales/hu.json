@@ -75,5 +75,15 @@
   "live_reminder_earlier": "A korábbi műsorrend szerint: a műsor már nem található meg egyértelműen az aktuális műsorújságban.",
   "live_epg_failed_subject": "A műsoradatok nem töltődtek be: {{source}}",
   "live_epg_failed_body": "A forrás ({{source}}) műsoradatait nem sikerült betölteni (ok: {{code}}). A korábbi műsoradatok megmaradnak.",
-  "live_epg_held_body": "A forrás ({{source}}) új fájlját a rendszer visszatartotta (ok: {{code}}): nincs benne műsor, vagy sokkal kevesebb, mint korábban. A korábbi műsoradatok megmaradnak. Az Adminisztráció › Élő TV részben mégis alkalmazhatja."
+  "live_epg_held_body": "A forrás ({{source}}) új fájlját a rendszer visszatartotta (ok: {{code}}): nincs benne műsor, vagy sokkal kevesebb, mint korábban. A korábbi műsoradatok megmaradnak. Az Adminisztráció › Élő TV részben mégis alkalmazhatja.",
+  "live_outage_subject": "A csatorna kiesett: {{channel}}",
+  "live_outage_body": "A(z) {{channel}} csatorna {{time}} óta nem érkezik (forrás: {{source}}). A Slouchcat magától tovább próbálkozik.",
+  "live_outage_body_channel": "A(z) {{channel}} csatorna {{time}} óta nem érkezik. A Slouchcat magától tovább próbálkozik.",
+  "live_deferred_subject": "Állandó csatorna félretéve: {{channel}}",
+  "live_deferred_capacity": "A(z) {{channel}} csatorna {{time}} óta félre van téve: nem tudott elindulni, mert betelt a bejövő adatfolyamok korlátja vagy a pufferek memóriája. A Slouchcat magától elindítja, amint lesz hely.",
+  "live_deferred_source_rejected": "A(z) {{channel}} csatorna {{time}} óta félre van téve: nem tudott elindulni, mert a forrás elutasít egy további kapcsolatot. A Slouchcat magától elindítja, amint 60 másodpercig nincs nyitva más kapcsolat a forráshoz.",
+  "live_deferred_memory": "A(z) {{channel}} csatorna {{time}} óta félre van téve: nem tudott elindulni, mert az operációs rendszernek túl kevés a memóriája. A Slouchcat magától elindítja, amint lesz hely.",
+  "live_deferred_yielded": "A(z) {{channel}} csatorna {{time}} óta félre van téve: nézők nélkül futott, és helyet adott egy új nézőnek. A Slouchcat magától elindítja, amint lesz hely.",
+  "live_deferred_start_subject": "Állandó csatornák félretéve az indítás után",
+  "live_deferred_start_body": "A szerver indítása után állandó csatornák vannak félretéve (darabszám: {{count}}). Még nem tudtak elindulni; a Slouchcat magától elindítja őket, amint lesz hely, vagy a forrásuk engedélyez egy kapcsolatot."
 }

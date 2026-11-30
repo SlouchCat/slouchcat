@@ -75,5 +75,15 @@
   "live_reminder_earlier": "根據先前的節目表：目前的節目表中已無法明確找到這個節目。",
   "live_epg_failed_subject": "節目表資料未載入：{{source}}",
   "live_epg_failed_body": "無法載入來源 {{source}} 的節目表資料（原因：{{code}}）。先前的節目表資料維持不變。",
-  "live_epg_held_body": "來源 {{source}} 的新檔案已被暫緩（原因：{{code}}）：其中沒有節目，或節目比先前少很多。先前的節目表資料維持不變。仍可在「管理 › 電視直播」中套用。"
+  "live_epg_held_body": "來源 {{source}} 的新檔案已被暫緩（原因：{{code}}）：其中沒有節目，或節目比先前少很多。先前的節目表資料維持不變。仍可在「管理 › 電視直播」中套用。",
+  "live_outage_subject": "頻道中斷：{{channel}}",
+  "live_outage_body": "頻道 {{channel}} 自 {{time}} 起無法接收（來源：{{source}}）。Slouchcat 會繼續自動重試。",
+  "live_outage_body_channel": "頻道 {{channel}} 自 {{time}} 起無法接收。Slouchcat 會繼續自動重試。",
+  "live_deferred_subject": "常駐頻道已延後：{{channel}}",
+  "live_deferred_capacity": "頻道 {{channel}} 自 {{time}} 起已延後：已達到接收數上限或緩衝區記憶體上限，因此無法啟動。一有空位，Slouchcat 會自動啟動它。",
+  "live_deferred_source_rejected": "頻道 {{channel}} 自 {{time}} 起已延後：來源拒絕了額外的連線，因此無法啟動。只要 60 秒內沒有其他連線到該來源，Slouchcat 就會自動啟動它。",
+  "live_deferred_memory": "頻道 {{channel}} 自 {{time}} 起已延後：作業系統記憶體不足，因此無法啟動。一有空位，Slouchcat 會自動啟動它。",
+  "live_deferred_yielded": "頻道 {{channel}} 自 {{time}} 起已延後：它在無人觀看時運作，已讓位給新的觀眾。一有空位，Slouchcat 會自動啟動它。",
+  "live_deferred_start_subject": "啟動後常駐頻道已延後",
+  "live_deferred_start_body": "伺服器啟動後，有常駐頻道已延後（數量：{{count}}）。它們暫時無法啟動；一有空位或其來源允許連線，Slouchcat 會自動啟動它們。"
 }

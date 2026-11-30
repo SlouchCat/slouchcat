@@ -75,5 +75,15 @@
   "live_reminder_earlier": "De acordo com a programação anterior: o programa não aparece mais de forma clara no guia atual.",
   "live_epg_failed_subject": "Dados da programação não carregados: {{source}}",
   "live_epg_failed_body": "Não foi possível carregar os dados da programação da fonte {{source}} (motivo: {{code}}). Os dados anteriores continuam valendo.",
-  "live_epg_held_body": "O novo arquivo da fonte {{source}} foi retido (motivo: {{code}}): ele não tem programas ou tem muito menos que antes. Os dados anteriores continuam valendo. Em Administração › TV ao vivo é possível aplicá-lo mesmo assim."
+  "live_epg_held_body": "O novo arquivo da fonte {{source}} foi retido (motivo: {{code}}): ele não tem programas ou tem muito menos que antes. Os dados anteriores continuam valendo. Em Administração › TV ao vivo é possível aplicá-lo mesmo assim.",
+  "live_outage_subject": "Canal fora do ar: {{channel}}",
+  "live_outage_body": "O canal {{channel}} não é recebido desde as {{time}} (fonte {{source}}). O Slouchcat continua tentando sozinho.",
+  "live_outage_body_channel": "O canal {{channel}} não é recebido desde as {{time}}. O Slouchcat continua tentando sozinho.",
+  "live_deferred_subject": "Canal permanente adiado: {{channel}}",
+  "live_deferred_capacity": "O canal {{channel}} está adiado desde as {{time}}: não pôde iniciar porque o limite de recepções ou a memória para os buffers foi atingido. O Slouchcat o inicia sozinho assim que houver espaço.",
+  "live_deferred_source_rejected": "O canal {{channel}} está adiado desde as {{time}}: não pôde iniciar porque a fonte recusa mais uma conexão. O Slouchcat o inicia sozinho assim que não houver outra conexão aberta com a fonte por 60 segundos.",
+  "live_deferred_memory": "O canal {{channel}} está adiado desde as {{time}}: não pôde iniciar porque o sistema operacional tem pouca memória. O Slouchcat o inicia sozinho assim que houver espaço.",
+  "live_deferred_yielded": "O canal {{channel}} está adiado desde as {{time}}: estava rodando sem espectadores e deu lugar a um novo espectador. O Slouchcat o inicia sozinho assim que houver espaço.",
+  "live_deferred_start_subject": "Canais permanentes adiados após a inicialização",
+  "live_deferred_start_body": "Após a inicialização do servidor, há canais permanentes adiados (quantidade: {{count}}). Eles ainda não puderam iniciar; o Slouchcat os inicia sozinho assim que houver espaço ou a fonte permitir uma conexão."
 }

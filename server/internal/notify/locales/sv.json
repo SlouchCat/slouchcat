@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Enligt den tidigare tablån: programmet finns inte längre entydigt i den aktuella tablån.",
   "live_epg_failed_subject": "Tablådata har inte lästs in: {{source}}",
   "live_epg_failed_body": "Tablådata från källan {{source}} kunde inte läsas in (orsak: {{code}}). Tidigare tablådata finns kvar.",
-  "live_epg_held_body": "Den nya filen från källan {{source}} hölls tillbaka (orsak: {{code}}): den innehåller inga eller mycket färre program än förut. Tidigare tablådata finns kvar. Under Administration › Live-tv kan du ändå använda den."
+  "live_epg_held_body": "Den nya filen från källan {{source}} hölls tillbaka (orsak: {{code}}): den innehåller inga eller mycket färre program än förut. Tidigare tablådata finns kvar. Under Administration › Live-tv kan du ändå använda den.",
+  "live_outage_subject": "Kanal ur funktion: {{channel}}",
+  "live_outage_body": "Kanalen {{channel}} har inte tagits emot sedan {{time}} (källa {{source}}). Slouchcat fortsätter att försöka på egen hand.",
+  "live_outage_body_channel": "Kanalen {{channel}} har inte tagits emot sedan {{time}}. Slouchcat fortsätter att försöka på egen hand.",
+  "live_deferred_subject": "Permanent kanal uppskjuten: {{channel}}",
+  "live_deferred_capacity": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den kunde inte starta eftersom gränsen för inkommande strömmar eller minnet för buffertarna är nådd. Slouchcat startar den på egen hand så snart det finns plats.",
+  "live_deferred_source_rejected": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den kunde inte starta eftersom källan nekar ytterligare en anslutning. Slouchcat startar den på egen hand så snart ingen annan anslutning till källan har varit öppen på 60 sekunder.",
+  "live_deferred_memory": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den kunde inte starta eftersom operativsystemet har för lite minne. Slouchcat startar den på egen hand så snart det finns plats.",
+  "live_deferred_yielded": "Kanalen {{channel}} är uppskjuten sedan {{time}}: den gick utan tittare och lämnade plats åt en ny tittare. Slouchcat startar den på egen hand så snart det finns plats.",
+  "live_deferred_start_subject": "Permanenta kanaler uppskjutna efter starten",
+  "live_deferred_start_body": "Efter att servern startat är permanenta kanaler uppskjutna (antal: {{count}}). De kunde inte starta än; Slouchcat startar dem på egen hand så snart det finns plats eller deras källa tillåter en anslutning."
 }

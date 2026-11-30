@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Ifølge tidligere programoversikt: programmet finnes ikke lenger entydig i den gjeldende oversikten.",
   "live_epg_failed_subject": "Programdata ble ikke lastet inn: {{source}}",
   "live_epg_failed_body": "Programdata fra kilden {{source}} kunne ikke lastes inn (årsak: {{code}}). De tidligere programdataene beholdes.",
-  "live_epg_held_body": "Den nye filen fra kilden {{source}} ble holdt tilbake (årsak: {{code}}): den inneholder ingen eller langt færre programmer enn før. De tidligere programdataene beholdes. Under Administrasjon › Direkte-TV kan du likevel ta den i bruk."
+  "live_epg_held_body": "Den nye filen fra kilden {{source}} ble holdt tilbake (årsak: {{code}}): den inneholder ingen eller langt færre programmer enn før. De tidligere programdataene beholdes. Under Administrasjon › Direkte-TV kan du likevel ta den i bruk.",
+  "live_outage_subject": "Kanal ute av drift: {{channel}}",
+  "live_outage_body": "Kanalen {{channel}} har ikke blitt mottatt siden {{time}} (kilde {{source}}). Slouchcat fortsetter å prøve av seg selv.",
+  "live_outage_body_channel": "Kanalen {{channel}} har ikke blitt mottatt siden {{time}}. Slouchcat fortsetter å prøve av seg selv.",
+  "live_deferred_subject": "Permanent kanal utsatt: {{channel}}",
+  "live_deferred_capacity": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi grensen for mottak eller minnet til bufferne er nådd. Slouchcat starter den av seg selv så snart det er plass.",
+  "live_deferred_source_rejected": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi kilden avviser en ekstra tilkobling. Slouchcat starter den av seg selv så snart ingen annen tilkobling til kilden har vært åpen på 60 sekunder.",
+  "live_deferred_memory": "Kanalen {{channel}} har vært utsatt siden {{time}}: den kunne ikke starte fordi operativsystemet har for lite minne. Slouchcat starter den av seg selv så snart det er plass.",
+  "live_deferred_yielded": "Kanalen {{channel}} har vært utsatt siden {{time}}: den gikk uten seere og ga plass til en ny seer. Slouchcat starter den av seg selv så snart det er plass.",
+  "live_deferred_start_subject": "Permanente kanaler utsatt etter oppstarten",
+  "live_deferred_start_body": "Etter at serveren startet, er permanente kanaler utsatt (antall: {{count}}). De kunne ikke starte ennå; Slouchcat starter dem av seg selv så snart det er plass eller kilden deres tillater en tilkobling."
 }

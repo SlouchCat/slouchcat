@@ -75,5 +75,15 @@
   "live_reminder_earlier": "以前の番組表による情報です。現在の番組表ではこの番組を特定できなくなりました。",
   "live_epg_failed_subject": "番組表データを読み込めませんでした：{{source}}",
   "live_epg_failed_body": "ソース「{{source}}」の番組表データを読み込めませんでした（理由：{{code}}）。以前の番組表データはそのまま残ります。",
-  "live_epg_held_body": "ソース「{{source}}」の新しいファイルは保留されました（理由：{{code}}）。番組がないか、以前よりも大幅に少なくなっています。以前の番組表データはそのまま残ります。管理 › ライブTVで適用することもできます。"
+  "live_epg_held_body": "ソース「{{source}}」の新しいファイルは保留されました（理由：{{code}}）。番組がないか、以前よりも大幅に少なくなっています。以前の番組表データはそのまま残ります。管理 › ライブTVで適用することもできます。",
+  "live_outage_subject": "チャンネルを受信できません：{{channel}}",
+  "live_outage_body": "チャンネル{{channel}}は{{time}}から受信できていません（ソース：{{source}}）。Slouchcatは自動で再試行を続けます。",
+  "live_outage_body_channel": "チャンネル{{channel}}は{{time}}から受信できていません。Slouchcatは自動で再試行を続けます。",
+  "live_deferred_subject": "常時受信チャンネルが待機中：{{channel}}",
+  "live_deferred_capacity": "チャンネル{{channel}}は{{time}}から待機中です。受信数の上限またはバッファ用メモリの上限に達したため、開始できませんでした。空きができしだい、Slouchcatが自動で開始します。",
+  "live_deferred_source_rejected": "チャンネル{{channel}}は{{time}}から待機中です。ソースが追加の接続を拒否しているため、開始できませんでした。ソースへのほかの接続が60秒間なくなりしだい、Slouchcatが自動で開始します。",
+  "live_deferred_memory": "チャンネル{{channel}}は{{time}}から待機中です。オペレーティングシステムのメモリが不足しているため、開始できませんでした。空きができしだい、Slouchcatが自動で開始します。",
+  "live_deferred_yielded": "チャンネル{{channel}}は{{time}}から待機中です。視聴者なしで受信していたため、新しい視聴者に枠を譲りました。空きができしだい、Slouchcatが自動で開始します。",
+  "live_deferred_start_subject": "起動後に常時受信チャンネルが待機中です",
+  "live_deferred_start_body": "サーバーの起動後、常時受信チャンネルが待機中です（件数：{{count}}）。まだ開始できていません。空きができるか、ソースが接続を許可ししだい、Slouchcatが自動で開始します。"
 }

@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Önceki yayın akışına göre: program güncel yayın akışında artık açıkça bulunamıyor.",
   "live_epg_failed_subject": "Yayın akışı verileri yüklenemedi: {{source}}",
   "live_epg_failed_body": "{{source}} kaynağının yayın akışı verileri yüklenemedi (neden: {{code}}). Önceki veriler korunuyor.",
-  "live_epg_held_body": "{{source}} kaynağının yeni dosyası bekletildi (neden: {{code}}): hiç program içermiyor veya öncekinden çok daha az program içeriyor. Önceki veriler korunuyor. Yönetim › Canlı TV bölümünden yine de uygulayabilirsiniz."
+  "live_epg_held_body": "{{source}} kaynağının yeni dosyası bekletildi (neden: {{code}}): hiç program içermiyor veya öncekinden çok daha az program içeriyor. Önceki veriler korunuyor. Yönetim › Canlı TV bölümünden yine de uygulayabilirsiniz.",
+  "live_outage_subject": "Kanal çalışmıyor: {{channel}}",
+  "live_outage_body": "{{channel}} kanalı {{time}} saatinden beri alınamıyor (kaynak: {{source}}). Slouchcat kendiliğinden denemeye devam ediyor.",
+  "live_outage_body_channel": "{{channel}} kanalı {{time}} saatinden beri alınamıyor. Slouchcat kendiliğinden denemeye devam ediyor.",
+  "live_deferred_subject": "Kalıcı kanal ertelendi: {{channel}}",
+  "live_deferred_capacity": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: giriş akışı sınırına veya arabellek belleğinin sınırına ulaşıldığı için başlatılamadı. Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
+  "live_deferred_source_rejected": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: kaynak ek bir bağlantıyı reddettiği için başlatılamadı. Slouchcat, kaynağa 60 saniye boyunca başka bir bağlantı açık olmadığında kanalı kendiliğinden başlatır.",
+  "live_deferred_memory": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: işletim sisteminde yeterli bellek olmadığı için başlatılamadı. Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
+  "live_deferred_yielded": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: izleyicisiz çalışıyordu ve yeni bir izleyiciye yer açtı. Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
+  "live_deferred_start_subject": "Sunucu başladıktan sonra kalıcı kanallar ertelendi",
+  "live_deferred_start_body": "Sunucu başladıktan sonra kalıcı kanallar ertelendi (sayı: {{count}}). Henüz başlatılamadılar; Slouchcat yer açılır açılmaz veya kaynakları bir bağlantıya izin verdiğinde onları kendiliğinden başlatır."
 }

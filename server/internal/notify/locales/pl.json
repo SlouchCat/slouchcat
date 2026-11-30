@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Według wcześniejszej ramówki: programu nie można już jednoznacznie znaleźć w aktualnym przewodniku.",
   "live_epg_failed_subject": "Nie wczytano danych programu: {{source}}",
   "live_epg_failed_body": "Nie udało się wczytać danych programu ze źródła {{source}} (powód: {{code}}). Dotychczasowe dane pozostają.",
-  "live_epg_held_body": "Nowy plik ze źródła {{source}} został wstrzymany (powód: {{code}}): nie zawiera programów albo ma ich znacznie mniej niż wcześniej. Dotychczasowe dane pozostają. W sekcji Administracja › Telewizja na żywo można go mimo to zastosować."
+  "live_epg_held_body": "Nowy plik ze źródła {{source}} został wstrzymany (powód: {{code}}): nie zawiera programów albo ma ich znacznie mniej niż wcześniej. Dotychczasowe dane pozostają. W sekcji Administracja › Telewizja na żywo można go mimo to zastosować.",
+  "live_outage_subject": "Kanał nie działa: {{channel}}",
+  "live_outage_body": "Kanał {{channel}} nie jest odbierany od {{time}} (źródło {{source}}). Slouchcat sam próbuje dalej.",
+  "live_outage_body_channel": "Kanał {{channel}} nie jest odbierany od {{time}}. Slouchcat sam próbuje dalej.",
+  "live_deferred_subject": "Kanał stały odłożony: {{channel}}",
+  "live_deferred_capacity": "Kanał {{channel}} jest odłożony od {{time}}: nie mógł się uruchomić, bo osiągnięto limit strumieni wejściowych lub pamięci na bufory. Slouchcat sam go uruchomi, gdy zwolni się miejsce.",
+  "live_deferred_source_rejected": "Kanał {{channel}} jest odłożony od {{time}}: nie mógł się uruchomić, bo źródło odmawia kolejnego połączenia. Slouchcat sam go uruchomi, gdy przez 60 sekund nie będzie otwarte żadne inne połączenie ze źródłem.",
+  "live_deferred_memory": "Kanał {{channel}} jest odłożony od {{time}}: nie mógł się uruchomić, bo system operacyjny ma za mało pamięci. Slouchcat sam go uruchomi, gdy zwolni się miejsce.",
+  "live_deferred_yielded": "Kanał {{channel}} jest odłożony od {{time}}: działał bez widzów i zwolnił miejsce dla nowego widza. Slouchcat sam go uruchomi, gdy zwolni się miejsce.",
+  "live_deferred_start_subject": "Kanały stałe odłożone po uruchomieniu",
+  "live_deferred_start_body": "Po uruchomieniu serwera kanały stałe są odłożone (liczba: {{count}}). Nie mogły się jeszcze uruchomić; Slouchcat sam je uruchomi, gdy zwolni się miejsce lub ich źródło pozwoli na połączenie."
 }

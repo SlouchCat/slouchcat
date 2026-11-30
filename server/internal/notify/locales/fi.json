@@ -75,5 +75,15 @@
   "live_reminder_earlier": "Aiempien ohjelmatietojen mukaan: ohjelmaa ei enää löydy yksiselitteisesti nykyisestä ohjelmaoppaasta.",
   "live_epg_failed_subject": "Ohjelmatietoja ei ladattu: {{source}}",
   "live_epg_failed_body": "Lähteen {{source}} ohjelmatietoja ei voitu ladata (syy: {{code}}). Aiemmat ohjelmatiedot säilyvät.",
-  "live_epg_held_body": "Lähteen {{source}} uusi tiedosto pidätettiin (syy: {{code}}): siinä ei ole ohjelmia tai niitä on paljon aiempaa vähemmän. Aiemmat ohjelmatiedot säilyvät. Kohdassa Hallinta › Live-TV tiedoston voi silti ottaa käyttöön."
+  "live_epg_held_body": "Lähteen {{source}} uusi tiedosto pidätettiin (syy: {{code}}): siinä ei ole ohjelmia tai niitä on paljon aiempaa vähemmän. Aiemmat ohjelmatiedot säilyvät. Kohdassa Hallinta › Live-TV tiedoston voi silti ottaa käyttöön.",
+  "live_outage_subject": "Kanava ei toimi: {{channel}}",
+  "live_outage_body": "Kanavaa {{channel}} ei ole vastaanotettu kello {{time}} jälkeen (lähde {{source}}). Slouchcat yrittää edelleen itsestään.",
+  "live_outage_body_channel": "Kanavaa {{channel}} ei ole vastaanotettu kello {{time}} jälkeen. Slouchcat yrittää edelleen itsestään.",
+  "live_deferred_subject": "Pysyvä kanava lykätty: {{channel}}",
+  "live_deferred_capacity": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se ei voinut käynnistyä, koska vastaanottojen enimmäismäärä tai puskurien muistiraja on saavutettu. Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
+  "live_deferred_source_rejected": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se ei voinut käynnistyä, koska lähde hylkää uuden yhteyden. Slouchcat käynnistää sen itsestään heti, kun mitään muuta yhteyttä lähteeseen ei ole ollut auki 60 sekuntiin.",
+  "live_deferred_memory": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se ei voinut käynnistyä, koska käyttöjärjestelmällä on liian vähän muistia. Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
+  "live_deferred_yielded": "Kanava {{channel}} on ollut lykättynä kello {{time}} lähtien: se oli käynnissä ilman katsojia ja teki tilaa uudelle katsojalle. Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
+  "live_deferred_start_subject": "Pysyviä kanavia lykätty käynnistyksen jälkeen",
+  "live_deferred_start_body": "Palvelimen käynnistyksen jälkeen pysyviä kanavia on lykättynä (määrä: {{count}}). Ne eivät vielä voineet käynnistyä; Slouchcat käynnistää ne itsestään heti, kun tilaa on tai niiden lähde sallii yhteyden."
 }
