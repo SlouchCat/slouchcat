@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import {
   ChannelStatus,
   Button,
+  cellAt,
   GuideGrid,
   Notice,
   Skeleton,
@@ -23,6 +24,7 @@ import {
   programmeStatus,
 } from '../labels';
 import { guideQuery, programmeQuery, remindersQuery } from '../programmes';
+import type { LiveChannel } from '../queries';
 import { clockOf, dayLabel, HOUR, localDay, MINUTE, rangeOf } from '../time';
 import { leadLabel, useReminderDialog } from '../useReminderDialog';
 import styles from './LivePlayer.module.css';
@@ -35,6 +37,10 @@ interface ProgrammeOverlayProps {
   /** The group of the zapping list (`getLiveGuide` `group`, `favorites`). */
   group: { group?: number[]; favorites?: boolean };
   channelId: number;
+  /** A channel as the player knows it: the chosen one may differ from what the guide read. */
+  shown: (channel: LiveChannel) => LiveChannel;
+  /** Tells the player the channels of a new answer. */
+  onRead: (channels: readonly LiveChannel[]) => void;
   /** Tunes a channel in this player (a running programme). */
   onTune: (channelId: number) => void;
   onClose: () => void;
@@ -48,7 +54,14 @@ interface ProgrammeOverlayProps {
  * gives the focus back to «Programm». There is one picture, and it is covered: no picture in
  * picture (LTV-016).
  */
-export function ProgrammeOverlay({ group, channelId, onTune, onClose }: ProgrammeOverlayProps) {
+export function ProgrammeOverlay({
+  group,
+  channelId,
+  shown,
+  onRead,
+  onTune,
+  onClose,
+}: ProgrammeOverlayProps) {
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
   const [now] = useState(() => Date.now());
@@ -65,6 +78,26 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
     [reminders.data],
   );
   const details = useQuery({ ...programmeQuery(chosen ?? ''), enabled: chosen !== null });
+  // Each answer since the guide is open tells the player its channels, once: data of another page
+  // or of a window seen before says less than the player knows already.
+  const readUntil = useRef(now - 1);
+  const read = useEffectEvent((at: number, channels: readonly LiveChannel[]) => {
+    if (at <= readUntil.current) return;
+    readUntil.current = at;
+    onRead(channels);
+  });
+  const { data: guideData, dataUpdatedAt: guideAt, isPlaceholderData } = guide;
+  useEffect(() => {
+    if (guideData && !isPlaceholderData)
+      read(
+        guideAt,
+        guideData.rows.map((row) => row.channel),
+      );
+  }, [guideAt, guideData, isPlaceholderData]);
+  const { data: detailsData, dataUpdatedAt: detailsAt } = details;
+  useEffect(() => {
+    if (detailsData) read(detailsAt, [detailsData.channel]);
+  }, [detailsAt, detailsData]);
   const reminder = useReminderDialog();
   const root = useRef<HTMLDivElement>(null);
 
@@ -78,8 +111,11 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
     );
   }, [guide.data]);
 
-  const rows = guide.data?.rows ?? [];
+  const rows = (guide.data?.rows ?? []).map((row) => ({ ...row, channel: shown(row.channel) }));
   const today = localDay(now);
+  /** Enter on this cell switches to its channel, also where nobody can watch it now (4.9). */
+  const tunes = (cell: Pick<GuideCell, 'state' | 'start' | 'stop'>) =>
+    cell.state === 'live' || (cell.state === 'gap' && cell.start <= now && now < cell.stop);
   const gridRows: GuideRow[] = rows.map((row) => {
     const to = from + WINDOW;
     const blocked = isBlocked(row.channel);
@@ -147,9 +183,24 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
       logoUrl: channelLogo(row.channel),
       status: channelStatus(t, row.channel),
       watchLabel: t('live.channels.menu.watch'),
-      cells,
+      // What is on looks like what is to come there, so it says that Enter switches.
+      cells: blocked
+        ? cells.map((cell) =>
+            tunes(cell)
+              ? { ...cell, label: t('live.guide.cellSwitch', { cell: cell.label }) }
+              : cell,
+          )
+        : cells,
     };
   });
+  const focusRow = gridRows.find((row) => row.key === focus?.row);
+  const focusCell = focus && focusRow?.cells ? cellAt(focusRow.cells, focus.at) : undefined;
+  const hint =
+    focusRow?.status?.kind === 'notPermitted' && focusCell && tunes(focusCell)
+      ? t('live.guide.overlaySwitchHint', {
+          channel: focusRow.name,
+        })
+      : t('live.guide.overlayHint');
 
   const onCommand = (command: GuideCommand) => {
     switch (command.kind) {
@@ -195,11 +246,10 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
   };
 
   const open = (row: GuideRow, cell: GuideCell) => {
-    if (cell.state === 'live' || (cell.state === 'gap' && cell.start <= now && now < cell.stop)) {
-      onTune(Number(row.key));
-    } else if (cell.state !== 'gap') setChosen(cell.key);
+    if (tunes(cell)) onTune(Number(row.key));
+    else if (cell.state !== 'gap') setChosen(cell.key);
   };
-  const programme = details.data;
+  const programme = details.data && { ...details.data, channel: shown(details.data.channel) };
   const set = programme ? byRef.get(programme.ref) : undefined;
   const status =
     programme && programme.state !== 'past'
@@ -239,6 +289,8 @@ export function ProgrammeOverlay({ group, channelId, onTune, onClose }: Programm
           {t('common.close')}
         </Button>
       </div>
+      {/* Always there, so the grid does not move with the focus. */}
+      <p className={styles.guideHint}>{hint}</p>
       {reminder.status}
       {guide.isPending && <Skeleton shape="block" />}
       {guide.isError && <Notice tone="danger" title={problemMessage(t, guide.error)} />}

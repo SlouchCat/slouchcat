@@ -356,6 +356,19 @@
   gap: var(--sc-space-3);
 }
 
+/* What Enter does on the focused cell; a touch screen has no such key. */
+.guideHint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .guideHint {
+    display: none;
+  }
+}
+
 .guideBody {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

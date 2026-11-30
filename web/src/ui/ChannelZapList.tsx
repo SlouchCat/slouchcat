@@ -34,8 +34,8 @@ interface ChannelZapListProps {
   listChoice?: ReactNode;
   channels: readonly ZapChannel[];
   currentId?: number;
-  /** «Läuft gerade» on the current row. */
-  currentLabel: string;
+  /** «Läuft gerade» on the current row; absent when the chosen channel does not play (an error). */
+  currentLabel?: string;
   /** Shown when the list has no channels. */
   emptyText: string;
   onChoose: (id: number) => void;

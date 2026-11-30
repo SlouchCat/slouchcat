@@ -727,7 +727,11 @@ function PhoneGuide({
                   </span>
                 </SpatialButtonLink>
               </SpatialGroup>
-              {status && <ChannelStatus status={status} />}
+              {status && (
+                <span className={styles.phoneStatus}>
+                  <ChannelStatus status={status} />
+                </span>
+              )}
               {current ? (
                 <ProgrammeRow
                   time={rangeOf(t, current.start, current.stop, language)}

@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client';
 import type { LiveEngine, LiveEngineEvents } from './engine';
 import {
   LiveController,
+  shownChannel,
   startErrorKind,
   type LiveApi,
   type LiveHeartbeat,
@@ -374,5 +375,80 @@ describe('LiveController', () => {
     } finally {
       delete window.__slouchcatLiveTimings;
     }
+  });
+});
+
+describe('shownChannel: the chosen channel as the player knows it (LiveState.shown of the apps)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const entry = (id: number, state: NonNullable<LiveSession['channel']>['state']) => ({
+    ...session(id, 1).channel!,
+    state,
+  });
+
+  it('takes the state of the session, not the one of a list read before', async () => {
+    const f = fakes();
+    const shown = (id: number, state: Parameters<typeof entry>[1]) =>
+      shownChannel(f.controller.getSnapshot(), entry(id, state)).state;
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    // Before any answer an entry keeps its own state.
+    expect(shown(1, 'not_permitted')).toBe('not_permitted');
+    await flush();
+    expect(shown(1, 'not_permitted')).toBe('ok');
+    // Every other channel stays as its list says.
+    expect(shown(2, 'not_permitted')).toBe('not_permitted');
+  });
+
+  it('follows the newest answer, and a picture proves a lock wrong', async () => {
+    const f = fakes();
+    const shown = (state: Parameters<typeof entry>[1]) =>
+      shownChannel(f.controller.getSnapshot(), entry(1, state)).state;
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    f.controller.onRead([entry(2, 'ok'), entry(1, 'disturbed')]);
+    expect(shown('ok')).toBe('disturbed');
+    f.controller.onRead([entry(2, 'not_permitted')]);
+    expect(shown('ok')).toBe('disturbed');
+    f.controller.onRead([entry(1, 'not_permitted')]);
+    expect(shown('ok')).toBe('not_permitted');
+    f.controller.onPlaying();
+    expect(shown('ok')).toBe('unknown');
+    // Another channel: nothing is known of it yet.
+    f.controller.watch(2);
+    expect(shownChannel(f.controller.getSnapshot(), entry(2, 'disturbed')).state).toBe('disturbed');
+  });
+
+  it('shows the lock of a refused start, and none older than another error', async () => {
+    const f = fakes();
+    const shown = (state: Parameters<typeof entry>[1]) =>
+      shownChannel(f.controller.getSnapshot(), entry(1, state)).state;
+    f.api.create.mockResolvedValueOnce({
+      session: {
+        ...session(1, 1, 'start_failed'),
+        startError: { code: 'live_channel_not_permitted' },
+      },
+    });
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    expect(shown('ok')).toBe('not_permitted');
+
+    f.api.tune.mockResolvedValueOnce({
+      session: {
+        ...session(1, 2, 'start_failed'),
+        startError: { code: 'live_source_unreachable' },
+        channel: entry(1, 'not_permitted'),
+      },
+    });
+    f.controller.retry();
+    await flush();
+    expect(f.controller.getSnapshot().error?.kind).toBe('unreachable');
+    expect(shown('ok')).toBe('unknown');
+    // A newer answer brings it back.
+    f.controller.onRead([entry(1, 'not_permitted')]);
+    expect(shown('ok')).toBe('not_permitted');
   });
 });

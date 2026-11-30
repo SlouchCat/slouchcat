@@ -53,7 +53,12 @@ import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search
 import { clockOf, rangeOf } from '../time';
 import { liveApi } from './api';
 import { liveCapabilities } from './capabilities';
-import { LiveController, type LiveSnapshot, type LiveStartingReason } from './controller';
+import {
+  LiveController,
+  shownChannel,
+  type LiveSnapshot,
+  type LiveStartingReason,
+} from './controller';
 import { createLiveEngine } from './engine';
 import { liveKeyAction, LIVE_KEY_HELP } from './keymap';
 import { ProgrammeOverlay } from './ProgrammeOverlay';
@@ -166,7 +171,10 @@ export function LivePlayerPage() {
           params: { query: { ...zapParams, offset: pageParam, limit: ZAP_PAGE, now: true } },
           signal,
         }),
-      ),
+      ).then((page) => {
+        controller.onRead(page.items);
+        return page;
+      }),
     initialPageParam: 0,
     getNextPageParam: (last) => {
       const next = last.offset + last.items.length;
@@ -235,7 +243,10 @@ export function LivePlayerPage() {
           params: { query: { ids: [snapshot.channelId], now: true } },
           signal,
         }),
-      ),
+      ).then((page) => {
+        controller.onRead(page.items);
+        return page;
+      }),
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
@@ -466,13 +477,14 @@ export function LivePlayerPage() {
   const clock = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(
     new Date(),
   );
+  // The chosen channel as the session knows it: the list may be older than it.
   const zapChannels: ZapChannel[] = zapList.map((entry) => ({
     id: entry.id,
     number: entry.number,
     name: entry.name,
     logoUrl: channelLogo(entry),
     caption: channelCaption(t, entry),
-    status: channelStatus(t, entry),
+    status: channelStatus(t, shownChannel(snapshot, entry)),
     actionLabel: channelWatchAction(t),
   }));
   const notes = [
@@ -480,10 +492,11 @@ export function LivePlayerPage() {
     ...(omitted ? [t('live.player.audioOmitted')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
-  // While the player tunes, the banner says what the list says of the channel; as soon as the
-  // session plays or reconnects, the player itself knows better (a list may be out of date).
+  // While the player tunes, the banner says what is known of the channel; as soon as the session
+  // plays or reconnects, the player itself says how it is.
   const tuning = snapshot.phase === 'switching' || snapshot.phase === 'starting';
-  const bannerStatus = tuning && airing ? channelStatus(t, airing) : undefined;
+  const bannerStatus =
+    tuning && airing ? channelStatus(t, shownChannel(snapshot, airing)) : undefined;
   // «Jetzt 20:10–22:00 Beispielshow», «Danach 22:00 Nachrichten»; without programme data the
   // channel plays all the same (14 section 4.10), unless nobody can watch it.
   const bannerLines =
@@ -729,7 +742,8 @@ export function LivePlayerPage() {
             }
             channels={zapChannels}
             currentId={snapshot.channelId}
-            currentLabel={t('live.player.current')}
+            // Beside an error nothing runs: the channel is only the chosen one (4.8).
+            currentLabel={phase === 'error' ? undefined : t('live.player.current')}
             emptyText={t('live.player.listEmpty')}
             onChoose={(id) => {
               setOverlay('none');
@@ -764,6 +778,8 @@ export function LivePlayerPage() {
         <ProgrammeOverlay
           group={guideGroup}
           channelId={snapshot.channelId}
+          shown={(entry) => shownChannel(snapshot, entry)}
+          onRead={controller.onRead}
           onTune={(id) => {
             closeOverlay();
             tune(id);
@@ -825,8 +841,8 @@ export function LivePlayerPage() {
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
-            {/* Nothing is live beside an error. */}
-            {phase !== 'error' && (
+            {/* Nothing is live beside an error or the lock of the channel it switches to. */}
+            {phase !== 'error' && bannerStatus?.kind !== 'notPermitted' && (
               <>
                 <span className={styles.separator} aria-hidden="true" />
                 <LiveIndicator

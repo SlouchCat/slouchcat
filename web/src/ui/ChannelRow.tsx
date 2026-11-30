@@ -30,8 +30,11 @@ interface ChannelRowProps {
   status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
   progress?: { value: number; label: string };
-  /** The channel plays in the player (the player's channel list). */
-  current?: { label: string };
+  /**
+   * The channel chosen in the player (the player's channel list); `label` says that it plays
+   * («Läuft gerade»), absent beside an error.
+   */
+  current?: { label?: string };
   /** What a press does («Einschalten»), for screen readers only, after the name. */
   actionLabel: string;
   /** A link to the player (the channel lists) … */
@@ -137,7 +140,7 @@ export function ChannelRow({
         {progress && !status && <ProgressBar value={progress.value} label={progress.label} />}
       </span>
       {/* A channel that is not allowed is chosen, but it does not play. */}
-      {current && status?.kind !== 'notPermitted' && (
+      {current?.label !== undefined && status?.kind !== 'notPermitted' && (
         <span className={styles.current}>
           <Icon name="volume" size="sm" />
           {current.label}

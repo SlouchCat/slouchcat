@@ -197,9 +197,9 @@ test('LS-06 and LS-15: nothing runs, the status beside «Erinnern», «Einschalt
   await expect(page.getByRole('heading', { level: 1, name: 'Testfilm gestört' })).toBeVisible();
   await expect(page.getByText('Gerade nicht erreichbar')).toHaveCount(0);
 
-  // LS-15: the status in the head, nothing in the day runs.
+  // LS-15: the status in the head and beside what is on and to come, nothing in the day runs.
   await page.goto('/live/guide/channel/2');
-  await expect(page.getByRole('main').getByText(WHO)).toBeVisible();
+  await expect(page.getByRole('main').getByText(WHO, { exact: true }).first()).toBeVisible();
   const day = page.getByRole('list', { name: 'Senderprogramm' });
   await expect(day.getByRole('link', { name: /Testshow gesperrt/ })).not.toContainText('Läuft');
   await expect(day.getByRole('link', { name: /Testshow gesperrt/ })).toContainText('20:10–22:00');
@@ -216,6 +216,64 @@ test('LS-06 and LS-15: nothing runs, the status beside «Erinnern», «Einschalt
   await page.goto('/live/guide/channel/1');
   await expect(page.getByRole('link', { name: /Testshow frei/ })).toContainText('Läuft');
   expect(await watch.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(blockedGround);
+});
+
+test('LS-15: in the evening the head is out of view, the rows say the status @keyboard', async ({
+  page,
+}) => {
+  await stub(page);
+  // A whole day, one programme an hour, so 20:00 opens far below the head.
+  const hours = Array.from({ length: 23 }, (_, hour) =>
+    programme(2, `Testsendung ${hour}`, at(hour), at(hour + 1)),
+  );
+  await page.route(/\/api\/v1\/live\/channels\/2\/programmes/, (route) =>
+    route.fulfill({
+      json: dayProgramme(blocked, new Map([[2, hours]]), '2026-11-28', at(0)),
+    }),
+  );
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/live/guide/channel/2');
+    const day = page.getByRole('list', { name: 'Senderprogramm' });
+    const row = (hour: number) =>
+      day.getByRole('listitem').filter({ hasText: new RegExp(`Testsendung ${hour}(?!\\d)`) });
+    // What is on is in view and marked (14 section 3.15), but nothing «läuft» and no progress.
+    await expect(row(20)).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+    await expect(row(20).locator('[data-state="live"]')).toHaveCount(1);
+    await expect(row(20)).toContainText(/20:00–21:00\s*Jetzt/);
+    await expect(row(20)).not.toContainText('Läuft');
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    // The row says the whole status, a coming one the sign and the word, and speaks the rest.
+    await expect(row(20).getByText(STATUS)).toBeInViewport();
+    await expect(row(20).getByText(WHO)).toBeInViewport();
+    await expect(row(21).getByText(STATUS)).toBeInViewport();
+    await expect(row(21).getByRole('link')).toHaveAccessibleName(
+      /Testsendung 21.*Noch nicht freigegeben ?\. Gilt für alle Profile\./,
+    );
+    await expect(row(19)).not.toContainText(STATUS);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+  await page.getByRole('link', { name: /Testsendung 20/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expectFocusOn(page, page.getByRole('link', { name: /Testsendung 21/ }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/live\/programs\//);
+  await page.goBack();
+  await expect(page.getByRole('link', { name: /Testsendung 20/ })).toBeVisible();
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+
+  // «Gestört» stands beside what runs only, and that still «läuft».
+  await page.goto('/live/guide/channel/3');
+  const rows = page.getByRole('list', { name: 'Senderprogramm' }).getByRole('listitem');
+  await expect(rows.filter({ hasText: 'Testshow gestört' })).toContainText(/Läuft.*Gestört/s);
+  await expect(rows.filter({ hasText: 'Testfilm gestört' })).not.toContainText('Gestört');
 });
 
 test('LS-04: the guide shows and says the status, on a computer and a phone @keyboard', async ({
@@ -291,6 +349,16 @@ test('LS-04: the guide shows and says the status, on a computer and a phone @key
   await page.goto('/live/guide');
   const row = (name: string) => page.getByRole('listitem').filter({ hasText: name });
   await expect(row('Testkanal 2')).toContainText(STATUS);
+  // In line with the programme below it.
+  const left = (text: string) =>
+    row('Testkanal 2')
+      .getByText(text)
+      .evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.closest('[data-kind]') ?? element);
+        return Math.round(range.getBoundingClientRect().x);
+      });
+  expect(await left(STATUS)).toBe(await left('Testshow gesperrt'));
   await expect(row('Testkanal 2').getByRole('progressbar')).toHaveCount(0);
   await expect(row('Testkanal 2')).toContainText('20:10–22:00');
   await expect(row('Testkanal 4')).toContainText('Keine Programmdaten');

@@ -27,6 +27,7 @@ import {
   channelTitle,
   favoriteOf,
   isBlocked,
+  programmeStatus,
 } from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
@@ -192,8 +193,11 @@ export function LiveChannelProgrammePage() {
               }
               const running = isRunning(item.start, item.stop, now);
               const past = !running && item.start < now;
-              // The head says that nobody can watch the channel: nothing on it runs.
+              // Nobody can watch the channel: nothing on it runs, but what is on stays marked
+              // (14 section 3.15) by its ground and «Jetzt», the time of the programme.
               const playing = running && !blocked;
+              // The head is out of view in the evening, so the rows say why it does not play.
+              const status = past || !head ? undefined : programmeStatus(t, head, running);
               const set = byRef.get(item.ref);
               return (
                 <li key={item.ref} data-running={running ? '' : undefined}>
@@ -202,11 +206,19 @@ export function LiveChannelProgrammePage() {
                     title={item.title}
                     subtitle={item.subtitle}
                     meta={item.flags?.includes('new') ? t('live.epg.new') : undefined}
-                    state={playing ? 'live' : past ? 'past' : 'upcoming'}
+                    state={running ? 'live' : past ? 'past' : 'upcoming'}
                     stateText={
-                      playing ? t('live.epg.running') : past ? t('live.epg.ended') : undefined
+                      playing
+                        ? t('live.epg.running')
+                        : running
+                          ? t('live.epg.now')
+                          : past
+                            ? t('live.epg.ended')
+                            : undefined
                     }
                     progress={playing ? channelProgress(t, item, now) : undefined}
+                    status={running ? status : undefined}
+                    statusMark={running ? undefined : status}
                     reminder={
                       set
                         ? t('live.reminders.reminds', { lead: leadLabel(t, set.leadMinutes) })
