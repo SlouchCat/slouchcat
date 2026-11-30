@@ -51,7 +51,7 @@ export function EpgTestResult({
     return (
       <Notice tone="danger" title={title ?? t('admin.live.epg.test.failed')} actions={actions}>
         {[
-          codeText(t, result.error),
+          codeText(t, result.error, 'epg'),
           result.errorOffset !== undefined
             ? t('admin.live.epg.test.offset', { offset: number.format(result.errorOffset) })
             : undefined,

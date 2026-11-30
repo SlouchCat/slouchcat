@@ -75,9 +75,13 @@ const KNOWN_CODES = new Set([
   'not_xmltv',
 ]);
 
-/** A stable code of the server in words («Server nicht erreichbar (Zeitüberschreitung).»). */
-export function codeText(t: TFunction, code: string | undefined): string {
+/**
+ * A stable code of the server in words («Server nicht erreichbar (Zeitüberschreitung).»). For the
+ * programme data (`epg`) a file too large is the programme file, not the list.
+ */
+export function codeText(t: TFunction, code: string | undefined, of?: 'epg'): string {
   if (!code) return t('admin.live.code.unknown', { code: '–' });
+  if (of === 'epg' && code === 'too_large') return t('admin.live.code.epgTooLarge');
   return KNOWN_CODES.has(code)
     ? t(`admin.live.code.${code}` as 'admin.live.code.timeout')
     : t('admin.live.code.unknown', { code });

@@ -275,7 +275,7 @@ export function EpgSourcesTab({
           live={false}
           title={t('admin.live.epg.sources.failedTitle', {
             name: source.name,
-            reason: codeText(t, source.stateReason),
+            reason: codeText(t, source.stateReason, 'epg'),
           })}
           actions={
             <>
@@ -614,7 +614,7 @@ function SourceDetails({
                 <span className={styles.detail}>
                   {run.outcome === 'failed'
                     ? [
-                        codeText(t, run.error),
+                        codeText(t, run.error, 'epg'),
                         run.errorOffset !== undefined
                           ? t('admin.live.epg.test.offset', {
                               offset: number.format(run.errorOffset),
