@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -48,4 +49,66 @@ func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 	if e.deferral(2) != nil || e.running()[2] == nil {
 		t.Fatalf("channel 2 did not come back: %v, %+v", e.running(), e.deferral(2))
 	}
+}
+
+// TestDisplacedRestartIsReported (second review of stage 3, finding 9; E-28-32 (A), 04 5.3 rule 3):
+// a deferred channel whose restarts give way to viewers again and again before they run was never
+// received in between. It has been deferred since the first time, keeps its number of failed
+// restarts, and is reported after 10 minutes. A restart that ran ends the deferral: giving way after
+// that is a new one.
+func TestDisplacedRestartIsReported(t *testing.T) {
+	e := rcpNew(t, 3, 1)
+	e.rcpFill(1)
+	v := e.viewer(2, "v")
+	e.gone(1)
+	first := e.deferral(1)
+	if first == nil {
+		t.Fatal("channel 1 is not deferred")
+	}
+	e.s.mu.Lock()
+	e.s.rcp.deferred[1].Attempts = 2
+	e.s.mu.Unlock()
+	e.setMode(1, "wait")
+	displaced := 0
+	for e.now().Sub(first.Since) < 13*time.Minute {
+		v.Release(EndOther)
+		e.gone(2)
+		for range 70 {
+			e.tick(time.Second)
+			if e.running()[1] != nil {
+				displaced++
+				break
+			}
+		}
+		v = e.viewer(2, "v")
+		e.gone(1)
+		d := e.deferral(1)
+		if d == nil || !d.Since.Equal(first.Since) || d.Attempts != 2 || d.Cause != DeferYielded {
+			t.Fatalf("after %d restarts that gave way: %+v, want since %v and 2 failed restarts", displaced, d, first.Since)
+		}
+	}
+	e.tick(time.Second)
+	e.alerts.mu.Lock()
+	reports := slices.Clone(e.alerts.deferred)
+	e.alerts.mu.Unlock()
+	if displaced < 5 || !slices.Equal(reports, []int64{1}) {
+		t.Fatalf("%d restarts gave way, reports %v, want one of channel 1", displaced, reports)
+	}
+
+	e.setMode(1, "")
+	v.Release(EndOther)
+	e.gone(2)
+	for range 70 {
+		e.tick(time.Second)
+		if e.running()[1] != nil {
+			break
+		}
+	}
+	e.settle()
+	v = e.viewer(2, "v") // before the next tick notes that channel 1 runs
+	e.gone(1)
+	if d := e.deferral(1); d == nil || d.Since.Equal(first.Since) || d.Attempts != 0 {
+		t.Fatalf("after a restart that ran: %+v, want a new deferral", d)
+	}
+	v.Release(EndOther)
 }

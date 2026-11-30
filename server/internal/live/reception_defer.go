@@ -22,8 +22,12 @@ import (
 //   - a restart counts like a precautionary attempt (5.3 rule 2, AK-L-337): it frees nothing,
 //     does not retry at once and opens no second connection in single-stream operation, so it
 //     never disturbs a viewer. So that nothing precautionary keeps it away, no preload,
-//     «automatisch» or check starts while it waits, and «automatisch» pauses (deferralWaitsLocked;
-//     review of stage 3, M3);
+//     «automatisch» or check starts while it waits for something they would take, and
+//     «automatisch» pauses; a preload or check that runs already goes on to its own end. For the
+//     cause source_rejected that holds for its source only, and not while another durable channel
+//     is connected there; a channel that does not fit beside the other durable ones keeps nothing
+//     away (deferralWaitsLocked; review of stage 3, M3; second review, finding 4);
+//   - a restart that gives way before it runs leaves the channel deferred as it was;
 //   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min,
 //     whatever made it fail (review of stage 3, M2);
 //   - a viewer who tunes to the channel starts it as for any viewer, and the durable hold hangs
@@ -85,13 +89,21 @@ func (s *Service) yieldLocked(st *stream, sourceID int64) {
 	}
 	for h := range st.holds {
 		if h.kind.durable() && h.owner == receptionOwner {
-			if d := r.deferred[st.channelID]; d != nil && d.resuming {
-				d.resuming = false // a restart that runs and yields is a new deferral
-				delete(r.deferred, st.channelID)
-			}
 			cause := DeferYielded
 			if sourceID != 0 {
 				cause = DeferSourceRejected
+			}
+			if d := r.deferred[st.channelID]; d != nil && d.resuming {
+				d.resuming = false
+				if !st.isReady() {
+					// A restart that gives way before it runs: the channel was not received in
+					// between, so it stays deferred since then and is reported (E-28-32; second
+					// review of stage 3, finding 9). It is no failed restart (5.3 rule 3).
+					d.Cause, d.sourceID, d.ring, d.fitSince = cause, sourceID, st.ring, time.Time{}
+					r.event(st.channelID, EventResumeFailed, cause, map[string]any{"attempts": d.Attempts})
+					return
+				}
+				r.resumedLocked(st.channelID, d) // it ran: giving way now is a new deferral
 			}
 			r.deferLocked(st.channelID, h.kind, cause, sourceID, st.ring, s.now())
 			return
