@@ -1,5 +1,5 @@
 import { useMutation, useQueries } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Chip, Notice, SelectField, Text, TextLink } from '@/ui';
 import { AriaButton, CheckboxGroup, RadioGroup, TextField } from '@/ui/aria';
@@ -153,6 +153,22 @@ export function NetTargetList({
 }: NetTargetListProps) {
   const { t } = useTranslation();
   const hostField = useRef<HTMLInputElement>(null);
+  const limit = useRef<HTMLParagraphElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // A pressed button may go away with its target or its resolution, the fields with the last free
+  // place: where the focus goes once the change is drawn. A number is the place of a target.
+  const focusNext = useRef<'field' | number | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    if (next === null) return;
+    focusNext.current = null;
+    const rows = typeof next === 'number' ? [...(list.current?.children ?? [])] : [];
+    const button =
+      rows[Math.min(Number(next), rows.length - 1)]?.querySelector<HTMLElement>(
+        'button:last-of-type',
+      );
+    (button ?? hostField.current ?? limit.current)?.focus();
+  });
   const [entry, setEntry] = useState<Entry>(() => ({
     host: prefill?.host ?? '',
     port: prefill?.port === undefined ? null : String(prefill.port),
@@ -265,6 +281,9 @@ export function NetTargetList({
     ? targets.filter((draft) => draft.kind !== 'stored' || draft.target.hostname !== replacing)
     : targets;
   const full = kept.length + candidates.length > MAX_TARGETS;
+  // No place for a further target: no fields and no buttons that do nothing. What a changed
+  // hostname resolves to still replaces its own targets.
+  const atLimit = targets.length >= MAX_TARGETS;
   const take = () => {
     if (!resolution?.confirmToken) return;
     const token = resolution.confirmToken;
@@ -284,11 +303,12 @@ export function NetTargetList({
     setEntry((was) => ({ host: '', port: null, wide: false, protocol: was.protocol }));
     setResolution(null);
     setReplacing(null);
-    // The button that was pressed goes away with the resolution: the focus goes to the field.
-    hostField.current?.focus();
+    focusNext.current = 'field';
   };
-  const remove = (draft: NetTargetDraft) =>
+  const remove = (draft: NetTargetDraft) => {
+    focusNext.current = targets.indexOf(draft);
     onTargetsChange(targets.filter((other) => other.key !== draft.key));
+  };
   const confirmAgain = (draft: NetTargetDraft) => {
     const shape = shapeOf(draft);
     const hostname = hostnameOf(draft) ?? shape.address;
@@ -308,6 +328,7 @@ export function NetTargetList({
       },
       protocol: kept,
     });
+    // At the limit the pressed button keeps the focus: there is no field.
     hostField.current?.focus();
   };
 
@@ -335,7 +356,7 @@ export function NetTargetList({
       {targets.length === 0 ? (
         <Text tone="secondary">{t('admin.live.netTargets.none')}</Text>
       ) : (
-        <ul className={styles.headers} aria-label={t('admin.live.netTargets.label')}>
+        <ul ref={list} className={styles.headers} aria-label={t('admin.live.netTargets.label')}>
           {targets.map((draft) => {
             const shape = shapeOf(draft);
             // The protocol first: one device may have a target for HTTP and one for UDP.
@@ -404,101 +425,106 @@ export function NetTargetList({
         <h4 id="live-target-add" className={styles.sectionTitle}>
           {t('admin.live.netTargets.add')}
         </h4>
-        <div className={styles.fieldRow}>
-          <span className={styles.grow}>
-            <TextField
-              label={t(
-                entry.wide ? 'admin.live.netTargets.network' : 'admin.live.netTargets.target',
-              )}
-              description={
-                <FieldHelp
-                  error={hostError}
-                  help={
-                    entry.wide
-                      ? t('admin.live.netTargets.networkHelp')
-                      : // An EPG source has no multicast group: its intro gives the example.
-                        epgSource
-                        ? ''
-                        : t('admin.live.netTargets.targetHelp')
-                  }
-                />
-              }
-              value={entry.host}
-              onChange={(host) => edit({ host })}
-              onKeyDown={onEnter}
-              isInvalid={hostError !== null}
-              inputRef={hostField}
-              autoFocus={prefill !== undefined}
-              autoComplete="off"
-              spellCheck="false"
-              mono
-            />
-          </span>
-          <span className={entry.wide ? styles.rangeField : styles.portField}>
-            <TextField
-              label={t(
-                entry.wide ? 'admin.live.netTargets.portRange' : 'admin.live.netTargets.portLabel',
-              )}
-              description={
-                <FieldHelp
-                  error={portError}
-                  help={
-                    // The help speaks of UDP and RTP, which an EPG source never uses (Z-5).
-                    epgSource
-                      ? ''
-                      : t(
-                          entry.wide
-                            ? 'admin.live.netTargets.portRangeHelp'
-                            : 'admin.live.netTargets.portHelp',
-                        )
-                  }
-                />
-              }
-              value={port}
-              onChange={(port) => edit({ port })}
-              onKeyDown={onEnter}
-              isInvalid={portError !== null}
-              inputMode="numeric"
-              autoComplete="off"
-              mono
-            />
-          </span>
-        </div>
-        {epgSource ? (
-          // An EPG source reads its file over HTTP only (Z-5): no choice of protocol.
-          <Text tone="secondary" variant="caption">
-            {t('admin.live.netTargets.protocol.epgOnly')}
-          </Text>
+        {atLimit ? (
+          <p ref={limit} tabIndex={-1} className={`${styles.limit} ${styles.focusTitle}`}>
+            {t('admin.live.netTargets.max', { count: MAX_TARGETS })}{' '}
+            {t('admin.live.netTargets.maxNext')}
+          </p>
         ) : (
-          <RadioGroup
-            label={t('admin.live.netTargets.protocol.label')}
-            description={t('admin.live.netTargets.protocol.help')}
-            orientation="vertical"
-            value={protocol}
-            onChange={(value) => edit({ protocol: value === 'udp' ? 'udp' : 'tcp' })}
-            options={[
-              { value: 'tcp', label: t('admin.live.netTargets.protocol.tcp') },
-              { value: 'udp', label: t('admin.live.netTargets.protocol.udp') },
-            ]}
-          />
+          <>
+            <div className={styles.fieldRow}>
+              <span className={styles.grow}>
+                <TextField
+                  label={t(
+                    entry.wide ? 'admin.live.netTargets.network' : 'admin.live.netTargets.target',
+                  )}
+                  description={
+                    <FieldHelp
+                      error={hostError}
+                      help={
+                        entry.wide
+                          ? t('admin.live.netTargets.networkHelp')
+                          : // An EPG source has no multicast group: its intro gives the example.
+                            epgSource
+                            ? ''
+                            : t('admin.live.netTargets.targetHelp')
+                      }
+                    />
+                  }
+                  value={entry.host}
+                  onChange={(host) => edit({ host })}
+                  onKeyDown={onEnter}
+                  isInvalid={hostError !== null}
+                  inputRef={hostField}
+                  autoFocus={prefill !== undefined}
+                  autoComplete="off"
+                  spellCheck="false"
+                  mono
+                />
+              </span>
+              <span className={entry.wide ? styles.rangeField : styles.portField}>
+                <TextField
+                  label={t(
+                    entry.wide
+                      ? 'admin.live.netTargets.portRange'
+                      : 'admin.live.netTargets.portLabel',
+                  )}
+                  description={
+                    <FieldHelp
+                      error={portError}
+                      help={
+                        // The help speaks of UDP and RTP, which an EPG source never uses (Z-5).
+                        epgSource
+                          ? ''
+                          : t(
+                              entry.wide
+                                ? 'admin.live.netTargets.portRangeHelp'
+                                : 'admin.live.netTargets.portHelp',
+                            )
+                      }
+                    />
+                  }
+                  value={port}
+                  onChange={(port) => edit({ port })}
+                  onKeyDown={onEnter}
+                  isInvalid={portError !== null}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  mono
+                />
+              </span>
+            </div>
+            {epgSource ? (
+              // An EPG source reads its file over HTTP only (Z-5): no choice of protocol.
+              <Text tone="secondary" variant="caption">
+                {t('admin.live.netTargets.protocol.epgOnly')}
+              </Text>
+            ) : (
+              <RadioGroup
+                label={t('admin.live.netTargets.protocol.label')}
+                description={t('admin.live.netTargets.protocol.help')}
+                orientation="vertical"
+                value={protocol}
+                onChange={(value) => edit({ protocol: value === 'udp' ? 'udp' : 'tcp' })}
+                options={[
+                  { value: 'tcp', label: t('admin.live.netTargets.protocol.tcp') },
+                  { value: 'udp', label: t('admin.live.netTargets.protocol.udp') },
+                ]}
+              />
+            )}
+            <span className={styles.actions}>
+              <AriaButton icon="search" isPending={resolve.isPending} onPress={() => check()}>
+                {t('admin.live.netTargets.check')}
+              </AriaButton>
+              <AriaButton variant="ghost" size="sm" onPress={() => edit({ wide: !entry.wide })}>
+                {t(entry.wide ? 'admin.live.netTargets.toSingle' : 'admin.live.netTargets.toWide')}
+              </AriaButton>
+            </span>
+          </>
         )}
-        <span className={styles.actions}>
-          <AriaButton
-            icon="search"
-            isPending={resolve.isPending}
-            isDisabled={targets.length >= MAX_TARGETS}
-            onPress={() => check()}
-          >
-            {t('admin.live.netTargets.check')}
-          </AriaButton>
-          <AriaButton variant="ghost" size="sm" onPress={() => edit({ wide: !entry.wide })}>
-            {t(entry.wide ? 'admin.live.netTargets.toSingle' : 'admin.live.netTargets.toWide')}
-          </AriaButton>
-        </span>
-        {targets.length >= MAX_TARGETS && (
-          <Text tone="secondary">{t('admin.live.netTargets.max', { count: MAX_TARGETS })}</Text>
+        {remote && (atLimit || remoteField === undefined) && (
+          <Notice tone="danger" title={remote} />
         )}
-        {remote && remoteField === undefined && <Notice tone="danger" title={remote} />}
         {resolution && (
           <Resolution
             resolution={resolution}

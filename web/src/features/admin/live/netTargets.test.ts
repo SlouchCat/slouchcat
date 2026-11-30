@@ -7,11 +7,13 @@ import {
   isMulticast,
   listFromInternet,
   localScheme,
+  missesInterface,
   mostlyWaiting,
   netTargetProblem,
   protocolOfScheme,
   revokedTargets,
   waitingChannels,
+  waitingRowsByKind,
   waitingSuggestion,
   writeOfTargets,
   type NetTargetDraft,
@@ -93,6 +95,34 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
     expect(waitingSuggestion([udp])).toEqual({ port: 5000, protocol: 'udp' });
     expect(waitingSuggestion([http, udp])).toBeUndefined();
     expect(waitingSuggestion([])).toBeUndefined();
+  });
+
+  it('tells a multicast group from a single sender by the shown network', () => {
+    const row = (network: string, scheme?: 'http' | 'https' | 'udp' | 'rtp') => ({
+      network,
+      port: 5510,
+      entries: 1,
+      ...(scheme ? { scheme } : {}),
+    });
+    const http = row('192.168.1.0/24', 'http');
+    const none = row('192.168.3.0/24');
+    const group = row('233.252.0.0/24', 'rtp');
+    const group6 = row('ff0e::/64', 'udp');
+    const sender = row('192.168.2.0/24', 'udp');
+    expect(waitingRowsByKind([sender, group, http, group6, none])).toEqual([
+      { kind: 'http', rows: [http, none] },
+      { kind: 'multicast', rows: [group, group6] },
+      { kind: 'udp', rows: [sender] },
+    ]);
+    expect(waitingRowsByKind([])).toEqual([]);
+  });
+
+  it('misses the interface only for UDP and RTP, waiting or confirmed', () => {
+    const udp = { network: '233.252.0.0/24', port: 5510, scheme: 'udp', entries: 3 } as const;
+    expect(missesInterface(undefined, [{ protocol: 'udp' }], [])).toBe(true);
+    expect(missesInterface('', [], [udp])).toBe(true);
+    expect(missesInterface('eth0', [{ protocol: 'udp' }], [udp])).toBe(false);
+    expect(missesInterface('', [{ protocol: 'tcp' }], [{ ...udp, scheme: 'http' }])).toBe(false);
   });
 });
 

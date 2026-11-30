@@ -287,6 +287,13 @@
   background-color: var(--sc-color-bg-elevated);
 }
 
+/* Instead of the adder's fields: the source has as many targets as it may have. */
+.limit {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-text-body-size);
+}
+
 /* The error of an adder field, in front of its help (both are its description). */
 .fieldError {
   display: block;
@@ -313,13 +320,36 @@
   max-inline-size: calc(100cqi - 2 * var(--sc-space-4) - 2px);
 }
 
-/* The steps from a waiting network and port to a confirmed target (LA-03 step 2a). */
+/* «Ziele im Heimnetz» (LA-03 step 2a): what waits, the targets and the interface, with more room
+   between them than within. Outside the compact density its running text would be larger than its
+   titles and fill a phone with the steps. */
+.homeNetwork {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+@media (width < 48rem), (pointer: coarse) {
+  .homeNetwork {
+    --sc-text-body-size: var(--sc-font-size-md);
+  }
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+/* The steps from a waiting network and port to a confirmed target, as large as the text above. */
 .guide {
   display: grid;
   gap: var(--sc-space-1);
   margin: 0;
   padding-inline-start: var(--sc-space-6);
   color: var(--sc-color-text-secondary);
+  font-size: var(--sc-text-body-size);
+  line-height: var(--sc-font-line-height-normal);
 }
 
 /* The target of a jump link stands below the fixed header, so its focus is not covered. */

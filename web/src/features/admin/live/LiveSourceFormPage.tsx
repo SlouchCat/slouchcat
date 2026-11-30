@@ -36,7 +36,10 @@ import {
   hostOf,
   listFromInternet,
   localScheme,
+  MAX_TARGETS,
+  missesInterface,
   netTargetProblem,
+  protocolOf,
   protocolOfScheme,
   protocolText,
   PRELOAD_ID,
@@ -670,6 +673,7 @@ function EditSource({ source }: { source: LiveSource }) {
       queryClient.setQueryData(liveSourceQuery(source.id).queryKey, next);
       setDraft(draftOfSource(next));
       const waits = waitingChannels(next);
+      const entries = waitingEntries(next);
       setMessage(
         [
           t('admin.live.form.saved', { name: next.name }),
@@ -678,6 +682,15 @@ function EditSource({ source }: { source: LiveSource }) {
                 t('admin.live.notPermitted.stillBlocked', {
                   count: waits,
                   number: number.format(waits),
+                }),
+              ]
+            : []),
+          // More entries than channels: further ones, also of channels that are off.
+          ...(entries > waits
+            ? [
+                t('admin.live.notPermitted.stillWaiting', {
+                  count: entries,
+                  number: number.format(entries),
                 }),
               ]
             : []),
@@ -692,10 +705,14 @@ function EditSource({ source }: { source: LiveSource }) {
   });
   const [asking, setAsking] = useState(false);
   // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben»), when its new
-  // targets wait for the confirmation, and when something waits for one, also entries of channels
-  // that are off (a fold with a problem opens itself); else it stays folded with its summary.
+  // targets wait for the confirmation, when something waits for one, also entries of channels that
+  // are off, and when the interface of its UDP targets is missing (a fold with a problem opens
+  // itself); else it stays folded with its summary.
   const [targetsOpen, setTargetsOpen] = useState(
-    () => window.location.hash === `#${TARGETS_ID}` || anythingWaits(source),
+    () =>
+      window.location.hash === `#${TARGETS_ID}` ||
+      anythingWaits(source) ||
+      sourceMissesInterface(source),
   );
   // «Vorladen» opens for its jump link (`#vorladen`, LA-13) and when the source seems to allow
   // only one connection while its switch is on (a fold with a problem opens itself).
@@ -982,6 +999,9 @@ function EditSource({ source }: { source: LiveSource }) {
   );
 }
 
+const sourceMissesInterface = (source: LiveSource) =>
+  missesInterface(source.listenInterface, source.localTargets ?? [], source.localNotAllowed ?? []);
+
 /** «2 bestätigt · Schnittstelle eth0», «keine · 15 Sender warten» in the band of the targets. */
 function targetsSummary(t: TFunction, source: LiveSource, number: Intl.NumberFormat): string {
   const count = source.localTargets?.length ?? 0;
@@ -1001,7 +1021,9 @@ function targetsSummary(t: TFunction, source: LiveSource, number: Intl.NumberFor
         : undefined,
     source.listenInterface
       ? t('admin.live.netTargets.summaryInterface', { name: source.listenInterface })
-      : undefined,
+      : sourceMissesInterface(source)
+        ? t('admin.live.netTargets.summaryNoInterface')
+        : undefined,
   ]
     .filter(Boolean)
     .join(t('format.separator'));
@@ -1024,17 +1046,33 @@ function HomeNetworkFields({
   prefill?: TargetPrefill;
   showUnconfirmed: boolean;
 }) {
+  const { t } = useTranslation();
   const overview = useQuery(liveOverviewQuery);
   const network = overview.data?.network;
   const address = source && !draft.replaceUrl ? source.site : draft.url;
-  const udp =
-    localScheme(address) !== undefined ||
-    (source?.localNotAllowed ?? []).some((row) => row.scheme === 'udp' || row.scheme === 'rtp');
   const rows = source?.localNotAllowed ?? [];
+  const typedUdp = localScheme(address) !== undefined;
+  const udp = typedUdp || rows.some((row) => protocolOfScheme(row.scheme) === 'udp');
   const suggestion = waitingSuggestion(rows);
+  const noInterface =
+    draft.listenInterface === '' &&
+    (typedUdp ||
+      missesInterface(
+        '',
+        draft.targets.map((target) => ({ protocol: protocolOf(target) })),
+        rows,
+      ));
   return (
-    <div className={styles.stack}>
-      {source && anythingWaits(source) && <WaitingTargets rows={rows} />}
+    <div className={styles.homeNetwork}>
+      {source && anythingWaits(source) && (
+        <WaitingTargets
+          rows={rows}
+          confirmed={source.localTargets?.length ?? 0}
+          unsaved={draft.targets.filter((target) => target.kind === 'new').length}
+          full={draft.targets.length >= MAX_TARGETS}
+          listenInterface={draft.listenInterface}
+        />
+      )}
       <NetworkHints network={network} />
       <NetTargetList
         targets={draft.targets}
@@ -1054,6 +1092,12 @@ function HomeNetworkFields({
         onChange={(value) => set('listenInterface', value)}
         network={network}
       />
+      {/* Below its field: choosing an interface does not move the field under the focus. */}
+      {noInterface && (
+        <Notice tone="warning" live={false} title={t('admin.live.netTargets.interfaceMissing')}>
+          {t('admin.live.netTargets.interfaceMissingBody')}
+        </Notice>
+      )}
     </div>
   );
 }

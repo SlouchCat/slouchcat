@@ -2478,7 +2478,8 @@
         "capacity": "Obergrenze erreicht.",
         "source_rejected": "Die Quelle lehnt eine weitere Verbindung ab.",
         "memory": "Zu wenig Arbeitsspeicher.",
-        "yielded": "Hat einem Zuschauer Platz gemacht."
+        "yielded": "Hat einem Zuschauer Platz gemacht.",
+        "invalid_target": "Ungültiges Ziel. Prüfe bei UDP, RTP und Multicast die Schnittstelle der Quelle."
       },
       "duration": {
         "days": "{{days}} Tage {{hours}} Std.",
@@ -3396,8 +3397,8 @@
       "netTargets": {
         "step": "2a · Feste Ziele im Heimnetz",
         "panel": "Ziele im Heimnetz",
-        "intro": "Gib jedes Gerät im Heimnetz einzeln frei, das diese Quelle erreichen darf: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
-        "none": "Keine Ziele im Heimnetz.",
+        "intro": "Gib jedes Ziel im Heimnetz einzeln frei, das diese Quelle erreichen darf: je eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
+        "none": "Noch keine Ziele freigegeben.",
         "label": "Feste Ziele im Heimnetz",
         "fromHostname": "aus {{hostname}}",
         "wide": "Netz oder Bereich",
@@ -3539,8 +3540,37 @@
         "steps": {
           "device": "Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.",
           "check": "Wähle «{{check}}» und danach «{{take}}».",
-          "save": "Bestätige die Freigabe und wähle «{{save}}»."
-        }
+          "save": "Bestätige die Freigabe und wähle «{{save}}».",
+          "interface": "Wähle unten bei «{{field}}» die Schnittstelle, an der der Stream ankommt.",
+          "group": "Trage eine Gruppe aus einem dieser Netze ein. Mehrere aufeinanderfolgende Gruppen gibst du über «{{wide}}» frei, höchstens {{prefix}} je Ziel.",
+          "sender": "Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.",
+          "port": "Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.",
+          "checkWide": "Wähle «{{check}}». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «{{take}}».",
+          "several": "Für jedes weitere Ziel beginnst du wieder mit dem Eintragen. Du kannst mehrere Ziele zusammen speichern, spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder."
+        },
+        "progress": "Bestätigte Ziele: {{confirmed}} von höchstens {{max}}",
+        "unsavedCount": "noch nicht gespeichert: {{number}}",
+        "kinds": {
+          "http": "Abruf über HTTP oder HTTPS",
+          "multicast": "Multicast-Gruppen über UDP oder RTP",
+          "udp": "UDP oder RTP direkt von einer Absenderadresse"
+        },
+        "many": {
+          "title": "Viele Gruppen",
+          "size": "Ein Netz /24 besteht aus 16 Netzen /28. Ihre letzte Zahl beginnt bei 0, 16, 32 und so weiter bis 240.",
+          "each": "Jedes Netz /28 ist ein eigenes Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.",
+          "limit": "Mehr als {{max}} Ziele je Quelle gehen nicht. Sie decken genau ein Netz /24 mit einem Port. Für ein zweites Netz /24 oder einen weiteren Port ist dann kein Ziel mehr frei.",
+          "v6": "Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch {{max}} Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst."
+        },
+        "limitTitle": "Alle {{max}} Ziele dieser Quelle sind vergeben",
+        "limitBody_one": "{{number}} Eintrag liegt noch ausserhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitBody_other": "{{number}} Einträge liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitUnsaved": "Alle {{max}} Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Einträge warten.",
+        "maxNext": "Für ein weiteres Ziel entziehe oder entferne zuerst eines.",
+        "interfaceMissing": "Keine Schnittstelle gewählt",
+        "interfaceMissingBody": "Ohne Schnittstelle empfängt Slouchcat für diese Quelle nichts über UDP, RTP oder Multicast, auch nicht von bestätigten Zielen.",
+        "summaryNoInterface": "Schnittstelle fehlt"
       },
       "refresh": {
         "byHand": "nur von Hand",
@@ -4284,7 +4314,9 @@
         "waiting_one": "{{number}} Sender wartet",
         "waiting_other": "{{number}} Sender warten",
         "waitingEntries_one": "{{number}} Eintrag wartet",
-        "waitingEntries_other": "{{number}} Einträge warten"
+        "waitingEntries_other": "{{number}} Einträge warten",
+        "stillWaiting_one": "{{number}} Eintrag wartet noch auf die Freigabe.",
+        "stillWaiting_other": "{{number}} Einträge warten noch auf die Freigabe."
       }
     },
     "editor": {
@@ -10697,7 +10729,10 @@
       "at": "Um {{time}}",
       "actions": "Aktionen für {{title}}",
       "preview": "Vorschau",
-      "chooseTime": "Uhrzeit wählen"
+      "chooseTime": "Uhrzeit wählen",
+      "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schliesst",
+      "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schliesst",
+      "cellSwitch": "{{cell}}, Enter schaltet um"
     },
     "player": {
       "label": "Live-Player",
@@ -10916,7 +10951,9 @@
       "channelsHint": "OK schaltet ein · → Herz · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
       "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung",
       "guideHint": "OK zeigt die Sendung · OK auf dem Sender schaltet ein · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
-      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schliesst"
+      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schliesst",
+      "reminderHint": "OK: einschalten",
+      "guideOverlaySwitchHint": "OK schaltet {{channel}} ein · Zurück oder Guide schliesst"
     },
     "programme": {
       "channelProgramme": "Senderprogramm",

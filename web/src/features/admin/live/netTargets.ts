@@ -68,6 +68,49 @@ export function waitingSuggestion(
     : undefined;
 }
 
+/**
+ * How a waiting row is allowed: a device that is fetched from, a multicast group, or the sender of
+ * a stream that comes over UDP or RTP to the server alone. Multicast or not follows from the
+ * network the row shows.
+ */
+export type WaitingKind = 'http' | 'multicast' | 'udp';
+
+export interface WaitingRows {
+  kind: WaitingKind;
+  rows: LiveLocalNotAllowed[];
+}
+
+const waitingKind = (row: LiveLocalNotAllowed): WaitingKind =>
+  protocolOfScheme(row.scheme) === 'tcp'
+    ? 'http'
+    : isMulticast(networkAddress(row))
+      ? 'multicast'
+      : 'udp';
+
+const networkAddress = ({ network }: LiveLocalNotAllowed) => network.replace(/\/\d+$/, '');
+
+/** The row is a network of IPv6 (/64), not of IPv4 (/24). */
+export const isV6Row = (row: LiveLocalNotAllowed) => isV6(networkAddress(row));
+
+/** The waiting rows by how they are allowed, so each kind has its own steps. */
+export const waitingRowsByKind = (rows: readonly LiveLocalNotAllowed[]): WaitingRows[] =>
+  (['http', 'multicast', 'udp'] as const)
+    .map((kind) => ({ kind, rows: rows.filter((row) => waitingKind(row) === kind) }))
+    .filter((entry) => entry.rows.length > 0);
+
+/**
+ * The source has or waits for targets over UDP or RTP but listens on no interface: nothing arrives,
+ * also not from a confirmed target.
+ */
+export const missesInterface = (
+  listenInterface: string | undefined,
+  targets: readonly Pick<LiveNetTarget, 'protocol'>[],
+  rows: readonly LiveLocalNotAllowed[],
+): boolean =>
+  !listenInterface &&
+  (targets.some((target) => target.protocol === 'udp') ||
+    rows.some((row) => protocolOfScheme(row.scheme) === 'udp'));
+
 /** The installation guide on the home network: the compose files and the consequences of «host». */
 export const NET_GUIDE =
   'https://github.com/SlouchCat/slouchcat/blob/main/docs/INSTALLATION.md#live-tv-aus-dem-heimnetz-ab-1470-freiwillig';
@@ -75,6 +118,8 @@ export const NET_GUIDE =
 /** At most 16 fixed targets per source, a network of 16 addresses, a range of 16 ports (12 4.5). */
 export const MAX_TARGETS = 16;
 export const MAX_SPAN = 16;
+/** A checked target is to be saved within this many minutes (`resolveLiveNetTarget`). */
+export const CONFIRM_MINUTES = 10;
 
 /**
  * One fixed target of the form (LA-03 step 2a): a stored one of the source, kept by its id, or a

@@ -109,7 +109,7 @@ test('«Quelle hinzufügen»: a multicast stream with its fixed targets in step 
   await expect(
     page.getByRole('heading', { level: 3, name: '2a · Feste Ziele im Heimnetz' }),
   ).toBeVisible();
-  await expect(page.getByText('Keine Ziele im Heimnetz.')).toBeVisible();
+  await expect(page.getByText('Noch keine Ziele freigegeben.')).toBeVisible();
   // The protocol follows the UDP address: «Empfang über UDP oder RTP»; ↑/↓ change it.
   const receive = page.getByRole('radio', { name: /Empfang über UDP oder RTP/ });
   const fetch = page.getByRole('radio', { name: /Abruf über HTTP oder HTTPS/ });

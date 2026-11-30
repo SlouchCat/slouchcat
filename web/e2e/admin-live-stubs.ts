@@ -312,6 +312,59 @@ export const blockedOverview = {
   ],
 } satisfies Schemas['LiveOverview'];
 
+/**
+ * A list of 242 multicast groups with one port, all invented and in MCAST-TEST-NET (233.252.0.0/24,
+ * RFC 5771, for documentation): 233.252.0.4 to 233.252.0.245. The first /28 holds 12 of them, the
+ * last one 6, every other 16.
+ */
+export const GROUPS = {
+  network: '233.252.0.0/24',
+  port: 5510,
+  addresses: Array.from({ length: 242 }, (_, index) => index + 4),
+} as const;
+
+/** Its source with the given fixed targets: what waits follows from them, as the server counts. */
+export function multicastSource(
+  targets: readonly Schemas['LiveNetTarget'][],
+  listenInterface: string | undefined = 'eth0',
+) {
+  const covered = new Set(
+    targets
+      .filter((target) => target.protocol === 'udp' && target.portFrom === GROUPS.port)
+      .flatMap((target) => {
+        const first = Number(target.address.split('.')[3]);
+        return Array.from({ length: 2 ** (32 - target.prefixLength) }, (_, index) => first + index);
+      }),
+  );
+  const waiting = GROUPS.addresses.filter((group) => !covered.has(group)).length;
+  return {
+    ...homeSource,
+    id: 6,
+    name: 'Multicast Beispiel',
+    running: { viewers: 0 },
+    counts: { ...homeSource.counts, channels: 242, active: 242, notPermitted: waiting },
+    listenInterface,
+    localTargets: [...targets],
+    localNotAllowed:
+      waiting > 0
+        ? [{ network: GROUPS.network, port: GROUPS.port, scheme: 'udp', entries: waiting }]
+        : [],
+  } satisfies Schemas['LiveSource'];
+}
+
+/** The stored target of the /28 of `GROUPS` that begins at `16 * index`. */
+export const groupTarget = (index: number) =>
+  ({
+    id: 100 + index,
+    protocol: 'udp',
+    address: `233.252.0.${index * 16}`,
+    prefixLength: 28,
+    portFrom: GROUPS.port,
+    portTo: GROUPS.port,
+    wide: true,
+    confirmedAt: minutesAgo(30 - index),
+  }) satisfies Schemas['LiveNetTarget'];
+
 /** The answer of `resolveLiveNetTarget` for one address or network as the server forms it. */
 export function resolution(
   host: string,

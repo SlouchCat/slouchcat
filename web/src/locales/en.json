@@ -2478,7 +2478,8 @@
         "capacity": "The limit is reached.",
         "source_rejected": "The source refuses a further connection.",
         "memory": "Too little memory.",
-        "yielded": "Gave way to a viewer."
+        "yielded": "Gave way to a viewer.",
+        "invalid_target": "Invalid target. For UDP, RTP and multicast, check the interface of the source."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -3396,8 +3397,8 @@
       "netTargets": {
         "step": "2a · Fixed targets in the home network",
         "panel": "Targets in the home network",
-        "intro": "Allow one by one each device in the home network that this source may reach: per target one address and one port, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
-        "none": "No targets in the home network.",
+        "intro": "Allow each target in the home network that this source may reach one by one: one address and one port each, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
+        "none": "No targets allowed yet.",
         "label": "Fixed targets in the home network",
         "fromHostname": "from {{hostname}}",
         "wide": "Network or range",
@@ -3539,8 +3540,37 @@
         "steps": {
           "device": "Enter the device from this network with this port; with several rows, each one separately.",
           "check": "Choose “{{check}}”, then “{{take}}”.",
-          "save": "Confirm the permission and choose “{{save}}”."
-        }
+          "save": "Confirm the permission and choose “{{save}}”.",
+          "interface": "Below, at “{{field}}”, choose the interface the stream arrives on.",
+          "group": "Enter a group from one of these networks. Allow several consecutive groups with “{{wide}}”, at most {{prefix}} per target.",
+          "sender": "From one of these networks, enter the address the stream comes from.",
+          "port": "Use the port of the same row and reception over UDP or RTP.",
+          "checkWide": "Choose “{{check}}”. For a network, then give the second confirmation. Then choose “{{take}}”.",
+          "several": "For each further target, start again with the address. You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again."
+        },
+        "progress": "Confirmed targets: {{confirmed}} of at most {{max}}",
+        "unsavedCount": "not saved yet: {{number}}",
+        "kinds": {
+          "http": "Fetched over HTTP or HTTPS",
+          "multicast": "Multicast groups over UDP or RTP",
+          "udp": "UDP or RTP directly from a sender address"
+        },
+        "many": {
+          "title": "Many groups",
+          "size": "A /24 network consists of 16 /28 networks. Their last number starts at 0, 16, 32 and so on up to 240.",
+          "each": "Each /28 network is a target of its own with its own second confirmation. Use only the networks you really need.",
+          "limit": "More than {{max}} targets per source are not possible. They cover exactly one /24 network with one port. No target is then left for a second /24 network or a further port.",
+          "v6": "For IPv6, Slouchcat shows /64 networks. A target covers at most one /124 network, which is 16 addresses. So even {{max}} targets never cover a whole /64 network. Use only the groups or small networks you really need."
+        },
+        "limitTitle": "All {{max}} targets of this source are in use",
+        "limitBody_one": "{{number}} entry is still outside them and stays blocked. Slouchcat does not allow more targets for one source.",
+        "limitBody_other": "{{number}} entries are still outside them and stay blocked. Slouchcat does not allow more targets for one source.",
+        "limitUnsaved": "All {{max}} targets are in use. After saving you see whether entries are still waiting.",
+        "maxNext": "To add another target, first revoke or remove one.",
+        "interfaceMissing": "No interface chosen",
+        "interfaceMissingBody": "Without an interface, Slouchcat receives nothing over UDP, RTP or multicast for this source, not even from confirmed targets.",
+        "summaryNoInterface": "interface missing"
       },
       "refresh": {
         "byHand": "by hand only",
@@ -4284,7 +4314,9 @@
         "waiting_one": "{{number}} channel waiting",
         "waiting_other": "{{number}} channels waiting",
         "waitingEntries_one": "{{number}} entry waiting",
-        "waitingEntries_other": "{{number}} entries waiting"
+        "waitingEntries_other": "{{number}} entries waiting",
+        "stillWaiting_one": "{{number}} entry is still waiting for permission.",
+        "stillWaiting_other": "{{number}} entries are still waiting for permission."
       }
     },
     "editor": {
@@ -10697,7 +10729,10 @@
       "at": "At {{time}}",
       "actions": "Actions for {{title}}",
       "preview": "Preview",
-      "chooseTime": "Choose a time"
+      "chooseTime": "Choose a time",
+      "overlayHint": "Enter: watch a programme on now, a future one shows its details · Esc or G closes",
+      "overlaySwitchHint": "Enter watches {{channel}} · Esc or G closes",
+      "cellSwitch": "{{cell}}, Enter switches to it"
     },
     "player": {
       "label": "Live player",
@@ -10916,7 +10951,9 @@
       "channelsHint": "OK watches · → heart · Channel +/− one page · Digits: channel by number",
       "playerHint": "↑ ↓ change channel · ← channel list · → info · OK controls",
       "guideHint": "OK shows the programme · OK on the channel watches · Channel +/− one page · Digits: channel by number",
-      "guideOverlayHint": "OK: watch a programme on now, a future one shows its details · Back or Guide closes"
+      "guideOverlayHint": "OK: watch a programme on now, a future one shows its details · Back or Guide closes",
+      "reminderHint": "OK: watch now",
+      "guideOverlaySwitchHint": "OK watches {{channel}} · Back or Guide closes"
     },
     "programme": {
       "channelProgramme": "Channel schedule",
