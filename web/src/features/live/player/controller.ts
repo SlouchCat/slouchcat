@@ -3,6 +3,7 @@ import { isApiError } from '@/api/client';
 import { problemExtension } from '@/api/errors';
 import type { LiveEngine, LiveEngineEvents } from './engine';
 import { LiveMeter, type LiveTuneDirection } from './measure';
+import { LiveTimeShift, type LiveToast } from './timeShift';
 
 // The live session of the player (concept 28, 04 T-9, 08 section 3): one session per player, a
 // tune per channel, the heartbeat every 10 s, and the one engine that plays the playlist of the
@@ -38,7 +39,15 @@ export interface LiveApi {
   ): Promise<LiveAnswer>;
   tune(sessionId: string, channelId: number, how: LiveTuneHow): Promise<LiveAnswer>;
   /** `zapUiOpen`: the channel list is open, the server preloads again (contract 1.50.0). */
-  heartbeat(sessionId: string, playing: boolean, zapUiOpen: boolean): Promise<LiveHeartbeat>;
+  heartbeat(
+    sessionId: string,
+    playing: boolean,
+    zapUiOpen: boolean,
+    /** With time shift (contract 1.51.0): where playback is, Unix milliseconds. */
+    positionDateTime?: number,
+  ): Promise<LiveHeartbeat>;
+  /** Plays a converted session from a wall-clock time (contract 1.51.0). */
+  seek(sessionId: string, positionDateTime: number): Promise<LiveSession>;
   output(sessionId: string, output: LiveOutputRequest): Promise<LiveSession>;
   /** Ends the session (keepalive, the page may be going away). */
   end(sessionId: string): void;
@@ -93,6 +102,12 @@ export interface LiveSnapshot {
    * shows the toast «Auf eine Ersatzquelle umgeschaltet.» then (14 section 4.12).
    */
   fallbackToasts: number;
+  /** Paused in the session buffer (stage 4); never without one. */
+  paused: boolean;
+  /** A jump of a converted session is under way to this time, Unix milliseconds. */
+  seeking?: number;
+  /** The last thing the time shift said; a new `id` is a new toast. */
+  toast?: LiveToast;
 }
 
 /** The heartbeat of a running session (contract: `heartbeatSeconds`, 10). */
@@ -117,6 +132,13 @@ export interface LiveControllerOptions {
   url: (path: string) => string;
   now?: () => number;
 }
+
+/**
+ * The session plays: `live`, and since contract 1.51.0 `shifted` and `paused`. A state the player
+ * does not know counts as `live` (contract: LiveSessionState).
+ */
+const plays = (state: LiveSession['state']): boolean =>
+  state !== 'starting' && state !== 'start_failed' && state !== 'reconnecting';
 
 const START_ERRORS: Record<string, LiveErrorKind> = {
   live_source_unreachable: 'unreachable',
@@ -163,15 +185,47 @@ export class LiveController {
   private zapUiOpen = false;
   private zapList: LiveZapList | undefined;
   private lastBeat = Number.NEGATIVE_INFINITY;
+  /** Where the next list goes on when the server names no start position. */
+  private goOnAt: number | undefined;
   /** The session whose switch to a fallback source was told (once per session). */
   private fallbackTold: string | null = null;
+  /** Pause, seeking and back to live in the session buffer (stage 4). */
+  readonly shift: LiveTimeShift;
 
   constructor(channelId: number, opts: LiveControllerOptions) {
     this.opts = opts;
     this.now = opts.now ?? (() => performance.now());
     this.wanted = channelId;
-    this.snapshot = { channelId, phase: 'switching', since: this.now(), fallbackToasts: 0 };
+    this.snapshot = {
+      channelId,
+      phase: 'switching',
+      since: this.now(),
+      fallbackToasts: 0,
+      paused: false,
+    };
     this.meter.command(channelId, 'direct', this.snapshot.since);
+    this.shift = new LiveTimeShift({
+      now: this.now,
+      snapshot: this.getSnapshot,
+      set: (patch) => this.set(patch),
+      engine: () => this.engine,
+      video: () => this.video,
+      seek: (date) => this.opts.api.seek(this.sessionId ?? '', date),
+      accept: (session) => {
+        this.loadedTune = 0;
+        this.accept(session);
+      },
+      reload: () => {
+        this.loadedTune = 0;
+        this.set({ phase: 'starting', since: this.now() });
+        this.loadIfLive();
+      },
+      beat: () => void this.beat(),
+      reopen: () => {
+        this.set({ phase: 'switching', since: this.now() });
+        this.request(this.wanted, true);
+      },
+    });
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -195,6 +249,7 @@ export class LiveController {
         onNetworkError: () => void this.beat(),
         onMediaError: () => this.fail({ kind: 'notPlayable' }),
         onLoaded: (what) => this.meter.loaded(this.loadedTune, what, this.now()),
+        onWindowLeft: () => this.shift.onWindowLeft(),
       })
       .then((engine) => {
         if (this.destroyed) {
@@ -229,6 +284,7 @@ export class LiveController {
     // The old picture goes at once, never a still picture of the old channel (4.11).
     this.engine?.stop();
     this.loadedTune = 0;
+    this.shift.reset();
     this.set({
       channelId,
       phase: 'switching',
@@ -248,6 +304,7 @@ export class LiveController {
     this.reopened = false;
     this.engine?.stop();
     this.loadedTune = 0;
+    this.shift.reset();
     this.set({ phase: 'switching', since: this.now(), error: undefined, retryIn: undefined });
     this.request(this.wanted, this.sessionId === null);
   }
@@ -280,10 +337,25 @@ export class LiveController {
     if (this.snapshot.phase === 'starting' || this.snapshot.phase === 'reconnecting') {
       this.set({ phase: 'live', startingReason: undefined, retryIn: undefined });
     }
+    this.shift.landed();
+  }
+
+  /** A picture is there; while paused nothing more comes, so it ends the loading picture. */
+  onFrame(): void {
+    if (this.snapshot.paused && this.snapshot.phase === 'starting') {
+      this.set({ phase: 'live', startingReason: undefined });
+    }
+    if (this.snapshot.paused) this.shift.landed();
+  }
+
+  onPlay(): void {
+    this.shift.onPlay();
   }
 
   onPause(): void {
     this.playing = false;
+    this.shift.onPause();
+    if (this.video && this.video.readyState >= this.video.HAVE_CURRENT_DATA) this.onFrame();
   }
 
   /** Quality, sound track or subtitles of the session. */
@@ -291,6 +363,11 @@ export class LiveController {
     if (!this.sessionId) return;
     try {
       const session = await this.opts.api.output(this.sessionId, output);
+      // With time shift the new output starts where the viewer was (04 7.5): its list is new.
+      if (this.shift.enabled) {
+        this.goOnAt = this.shift.position()?.position;
+        this.loadedTune = 0;
+      }
       this.accept(session);
     } catch (error) {
       this.problem(error, false);
@@ -301,6 +378,7 @@ export class LiveController {
     this.destroyed = true;
     window.clearTimeout(this.settleTimer);
     window.clearTimeout(this.beatTimer);
+    this.shift.destroy();
     this.engine?.destroy();
     this.engine = null;
     if (this.sessionId) this.opts.api.end(this.sessionId);
@@ -391,6 +469,7 @@ export class LiveController {
     this.reopened = true;
     this.engine?.stop();
     this.loadedTune = 0;
+    this.shift.reset();
     this.request(this.wanted, true);
   }
 
@@ -414,12 +493,14 @@ export class LiveController {
         });
         return;
       case 'reconnecting':
-        this.set({ phase: 'reconnecting', retryIn });
+        // Behind live the picture goes on from the buffer (`10` 13).
+        if (!this.shift.playsFromBuffer) this.set({ phase: 'reconnecting', retryIn });
         break;
       case 'starting':
         this.set({ phase: 'starting', startingReason: reason });
         break;
-      case 'live':
+      default:
+        // `live`, `shifted`, `paused`, and any state the player does not know.
         if (this.snapshot.phase !== 'live')
           this.set({ phase: 'starting', startingReason: undefined });
         this.loadIfLive();
@@ -431,12 +512,17 @@ export class LiveController {
   /** Loads the playlist of the current tune once the server reports it `live`. */
   private loadIfLive(): void {
     const session = this.snapshot.session;
-    if (!this.engine || !session || session.state !== 'live') return;
+    if (!this.engine || !session || !plays(session.state)) return;
     if (session.channel && session.channel.id !== this.wanted) return;
     if (this.loadedTune === session.tune) return;
     this.loadedTune = session.tune;
     this.loadedUrl = session.playlistUrl;
-    this.engine.load(this.opts.url(session.playlistUrl), session.startPosition);
+    this.engine.load(this.opts.url(session.playlistUrl), session.startPosition, {
+      timeShift: this.shift.enabled,
+      paused: this.snapshot.paused,
+      at: this.goOnAt,
+    });
+    this.goOnAt = undefined;
     this.meter.watchFrame(this.video, session.tune, this.engine.reportsLoads);
   }
 
@@ -450,12 +536,19 @@ export class LiveController {
     const id = this.sessionId;
     this.lastBeat = this.now();
     try {
-      const beat = await this.opts.api.heartbeat(id, this.playing, this.zapUiOpen);
+      const at = this.shift.position()?.position;
+      const beat = await this.opts.api.heartbeat(
+        id,
+        this.playing,
+        this.zapUiOpen,
+        ...(at === undefined ? [] : [Math.round(at)]),
+      );
       if (this.destroyed || id !== this.sessionId) return;
       this.reopened = false;
       this.fallback(id, beat.notices?.includes('source_switched') ?? false);
+      this.shift.onBeat(beat);
       const session = this.snapshot.session;
-      if (session && beat.state === 'live' && session.state !== 'live') {
+      if (session && plays(beat.state) && !plays(session.state)) {
         this.set({ session: { ...session, state: 'live' } });
       }
       if (beat.playlistUrl && session && beat.playlistUrl !== this.loadedUrl && this.loadedTune) {
@@ -479,7 +572,7 @@ export class LiveController {
           },
         });
       }
-      if (beat.state === 'live' && this.snapshot.phase === 'reconnecting') this.engine?.retry();
+      if (plays(beat.state) && this.snapshot.phase === 'reconnecting') this.engine?.retry();
       // An error picture stays until the viewer acts; a new command answers for itself.
       if (this.snapshot.phase === 'switching' || this.snapshot.phase === 'error') {
         this.scheduleBeat(HEARTBEAT_MS);
@@ -496,7 +589,8 @@ export class LiveController {
       if (this.destroyed) return;
       if (isApiError(error, 410) || isApiError(error, 404)) {
         this.sessionId = null;
-        this.reopen();
+        if (this.shift.expire()) this.engine?.stop();
+        else this.reopen();
         return;
       }
       if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
@@ -550,6 +644,7 @@ export class LiveController {
   private fail(error: LiveError): void {
     this.engine?.stop();
     this.loadedTune = 0;
+    this.shift.reset();
     this.set({ phase: 'error', error });
     // The session stays and may tune again; its heartbeat keeps it.
     if (this.sessionId) this.scheduleBeat(HEARTBEAT_MS);

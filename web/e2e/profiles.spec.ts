@@ -497,6 +497,22 @@ test.describe('profile management', () => {
     await expect(ask).toBeHidden();
     await expectFocusOn(page, liveSwitch);
     await expect(liveSwitch).not.toBeChecked();
+    // «Timeshift» (stage 4) needs «Live-TV»: locked with its reason and no Tab stop until then.
+    const timeshift = form.getByRole('switch', { name: 'Timeshift' });
+    await expect(timeshift).toBeDisabled();
+    await expect(form.getByText('Zuerst Live-TV einschalten.')).toBeVisible();
+    await expect(form.getByText('Live-TV: aus · Timeshift: aus')).toBeVisible();
+    await page.keyboard.press('Space');
+    await ask.getByRole('button', { name: 'Einschalten' }).press('Enter');
+    await expect(ask).toBeHidden();
+    await expect(liveSwitch).toBeChecked();
+    await expectFocusOn(page, liveSwitch);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, timeshift);
+    await expect(timeshift).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(timeshift).toBeChecked();
+    await expect(form.getByText('Live-TV: an · Timeshift: an')).toBeVisible();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel(/^PIN/));
     await page.keyboard.press('Tab');

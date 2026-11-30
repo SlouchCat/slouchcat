@@ -59,6 +59,7 @@ function fakes() {
       }),
     ),
     heartbeat: vi.fn(() => Promise.resolve<LiveHeartbeat>({ state: 'live', expiresInSeconds: 60 })),
+    seek: vi.fn(() => Promise.resolve(session(1, tune))),
     output: vi.fn(() => Promise.resolve(session(1, tune))),
     end: vi.fn(),
   } satisfies LiveApi;
@@ -70,6 +71,10 @@ function fakes() {
       reportsLoads: false,
       load: vi.fn((url: string) => void loads.push(url)),
       swap: vi.fn(),
+      timeline: vi.fn(() => null),
+      seekTo: vi.fn(() => false),
+      toLive: vi.fn(),
+      setTimeShift: vi.fn(),
       stop: vi.fn(),
       retry: vi.fn(),
       destroy,

@@ -71,6 +71,9 @@
 }
 
 .bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-2);
   align-self: stretch;
   padding: var(--sc-space-6) var(--sc-space-6) var(--sc-space-4);
   background: linear-gradient(var(--sc-color-scrim-clear), var(--sc-color-scrim-strong));
@@ -236,6 +239,54 @@
   max-width: 100%;
 }
 
+/* LD-10: over the bar, at its end; it covers nothing a viewer needs to answer it. */
+.question {
+  /* Over the field of the time shift bar below it, which rises when the bar has the focus. */
+  position: relative;
+  z-index: var(--sc-z-overlay);
+  display: grid;
+  gap: var(--sc-space-3);
+  align-self: flex-end;
+  width: min(26rem, calc(100% - var(--sc-space-3) * 2));
+  margin-inline: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  border: 1px solid var(--sc-color-state-warning);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-overlay);
+  pointer-events: auto;
+}
+
+.never {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--sc-space-2);
+  align-items: center;
+  min-height: var(--sc-space-8);
+  cursor: pointer;
+}
+
+.never > input {
+  width: var(--sc-space-5);
+  height: var(--sc-space-5);
+  margin: 0;
+  accent-color: var(--sc-accent);
+}
+
+.never > .muted {
+  grid-column: 2;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+}
+
+.progress {
+  display: grid;
+  gap: var(--sc-space-2);
+}
+
 .help {
   position: absolute;
   top: 50%;
@@ -303,7 +354,34 @@
   }
 }
 
+/*
+ * With the buttons of the time shift the bar is longer: below 1600 px sound, quality and guide
+ * (after the spacer) give up their words first, so the channel buttons keep theirs.
+ */
+@media (width < 1600px) {
+  .toolbar[data-shift] .spacer ~ * .wideLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .toolbar[data-shift] .spacer ~ button:has(> .wideLabel),
+  .toolbar[data-shift] .spacer ~ * button:has(> .wideLabel) {
+    gap: 0;
+    min-width: var(--sc-control-height);
+    padding-inline: 0;
+  }
+}
+
 @media (width < 768px) {
+  /* The buttons of the time shift fill the first line: a line at its end would part nothing. */
+  .toolbar[data-shift] .separator {
+    display: none;
+  }
+
   /* The channel list covers the whole picture on a phone (ChannelZapList, opaque there). */
   .zap {
     inset-inline-end: 0;

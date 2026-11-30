@@ -1,21 +1,27 @@
 import { hasShortcutModifier } from '@/features/player/keymap';
-import { VOLUME_STEP } from '@/ui/aria';
+import {
+  LIVE_SEEK_LONG_STEP_SECONDS as LONG_STEP,
+  LIVE_SEEK_STEP_SECONDS as STEP,
+  VOLUME_STEP,
+} from '@/ui/aria';
 
 // The key map of the live player (concept 28, 14 section 4.8 «Tastenkarte Web Live-Player»),
 // beside the video player's (`features/player/keymap.ts`): 0–9 are channel numbers here, because a
 // jump in per cent means nothing for live TV; N/P and Page↑/Page↓ change the channel, C opens the
-// channel list. Pause and seeking (Space, K, ←/→, L) need the right «Timeshift» (stage 4): without
-// it they only say so. G opens the guide over the picture (stage 2); the recording (R) comes with
-// stage 5.
+// channel list. Pause (Space, K, Enter on the picture), seeking (←/→ ±10 s, with Shift ±60 s) and
+// back to live (L, End) need a session buffer (stage 4): without one they only say so. G opens the
+// guide over the picture (stage 2); the recording (R) comes with stage 5.
 
 export type LiveKeyAction =
   | { kind: 'zap'; step: -1 | 1 }
   | { kind: 'digit'; digit: string }
   | { kind: 'volume'; delta: number }
-  /** Space, K, ←/→, L, End: the time shift the profile does not have (14 section 4.7). */
-  | { kind: 'timeshift' }
+  /** ←/→ and with Shift, in seconds. */
+  | { kind: 'seek'; seconds: number }
   | {
       kind:
+        | 'pause'
+        | 'toLive'
         | 'channelList'
         | 'guide'
         | 'info'
@@ -43,8 +49,8 @@ const letters: Record<string, LiveKeyAction> = {
   u: { kind: 'subtitles' },
   q: { kind: 'quality' },
   f: { kind: 'fullscreen' },
-  k: { kind: 'timeshift' },
-  l: { kind: 'timeshift' },
+  k: { kind: 'pause' },
+  l: { kind: 'toLive' },
   '?': { kind: 'help' },
 };
 
@@ -62,10 +68,13 @@ export function liveKeyAction(event: KeyInput): LiveKeyAction | null {
     case 'ArrowDown':
       return event.shiftKey ? null : { kind: 'volume', delta: -VOLUME_STEP };
     case ' ':
+      return { kind: 'pause' };
     case 'ArrowLeft':
+      return { kind: 'seek', seconds: -(event.shiftKey ? LONG_STEP : STEP) };
     case 'ArrowRight':
+      return { kind: 'seek', seconds: event.shiftKey ? LONG_STEP : STEP };
     case 'End':
-      return { kind: 'timeshift' };
+      return { kind: 'toLive' };
     case 'Enter':
       return { kind: 'commit' };
     case 'Escape':
@@ -76,6 +85,13 @@ export function liveKeyAction(event: KeyInput): LiveKeyAction | null {
       return letters[key] ?? null;
   }
 }
+
+/** The keys of the time shift, in the help panel only with a session buffer. */
+export const LIVE_SHIFT_KEY_HELP = [
+  { keys: ['K'], text: 'pause' },
+  { keys: ['←', '→'], text: 'seek' },
+  { keys: ['L'], text: 'toLive' },
+] as const;
 
 /** The keys of the help panel, in the order of the key map. */
 export const LIVE_KEY_HELP = [

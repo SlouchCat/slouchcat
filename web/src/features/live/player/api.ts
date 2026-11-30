@@ -15,7 +15,7 @@ async function timed(
   return { session, serverTiming };
 }
 
-/** The live session calls of the contract (1.46.0, the zap list and direction 1.50.0). */
+/** The live session calls of the contract (1.46.0, the zap list 1.50.0, the time shift 1.51.0). */
 export const liveApi: LiveApi = {
   create: (channelId, capabilities, zapList) =>
     timed(api.POST('/live/sessions', { body: { channelId, capabilities, zapList } })),
@@ -26,12 +26,23 @@ export const liveApi: LiveApi = {
         body: { channelId, direction: how.direction, zapList: how.zapList },
       }),
     ),
-  heartbeat: (sessionId, playing, zapUiOpen) =>
+  heartbeat: (sessionId, playing, zapUiOpen, positionDateTime) =>
     request(
       api.POST('/live/sessions/{sessionId}/heartbeat', {
         params: { path: { sessionId } },
         // Absent = closed (contract 1.50.0); an older server reads only `playing`.
-        body: zapUiOpen ? { playing, zapUiOpen } : { playing },
+        body: {
+          playing,
+          ...(zapUiOpen && { zapUiOpen }),
+          ...(positionDateTime !== undefined && { positionDateTime }),
+        },
+      }),
+    ),
+  seek: (sessionId, positionDateTime) =>
+    request(
+      api.POST('/live/sessions/{sessionId}/seek', {
+        params: { path: { sessionId } },
+        body: { positionDateTime },
       }),
     ),
   output: (sessionId, output) =>
