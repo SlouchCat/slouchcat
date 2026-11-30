@@ -7,7 +7,7 @@ import _ "embed" // embeds epg.sql
 
 // Version is the schema version of epg.db. Raise it with every change of epg.sql: a file with
 // another version is rebuilt, never migrated.
-const Version = 1
+const Version = 2
 
 // SQL is the whole schema, applied in one transaction.
 //

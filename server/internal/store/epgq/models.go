@@ -20,6 +20,7 @@ type EpgChannel struct {
 
 type EpgImage struct {
 	UrlSha256  string
+	Url        string
 	State      string
 	Bytes      sql.NullInt64
 	FetchedAt  int64

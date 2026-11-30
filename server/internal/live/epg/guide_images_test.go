@@ -3,6 +3,7 @@ package epg
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -283,5 +284,49 @@ func TestGuidePruneImages(t *testing.T) {
 	guideExec(t, h.epgDB.Write, `UPDATE epg_images SET bytes = ? WHERE url_sha256 = ?`, int64(3<<30), imageKey(kept))
 	if n, err := h.g.PruneImages(h.ctx); err != nil || n != 1 {
 		t.Errorf("over the cap: pruned %d, %v", n, err)
+	}
+}
+
+// S3 of the review: a stored image is served only while a programme on a channel the profile
+// sees names it. The key of an image of an EPG channel no visible channel shows, or of an address
+// no programme names any more, is 404 like an unknown key.
+func TestGuideProgrammeImageNeedsVisibleProgramme(t *testing.T) {
+	t.Parallel()
+	h := newGuideHarness(t, guideNow)
+	img := image.NewNRGBA(image.Rect(0, 0, 32, 18))
+	stored := func(u string) string {
+		key := imageKey(u)
+		if _, err := h.g.images.store(key, img); err != nil {
+			t.Fatal(err)
+		}
+		if err := epgq.New(h.epgDB.Write).GuideSetImage(h.ctx, epgq.GuideSetImageParams{UrlSha256: key, Url: u, State: "ok",
+			Bytes: sql.NullInt64{Int64: 1, Valid: true}, FetchedAt: guideNow.UnixMilli()}); err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	seen, unseen, gone := "https://bilder.example.invalid/sichtbar.jpg", "https://bilder.example.invalid/fremd.jpg",
+		"https://bilder.example.invalid/weg.jpg"
+	other := h.epgChannel("niemand.invalid") // in epg.db, but no channel shows it
+	start := guideNow.Add(time.Hour)
+	h.add(h.epgA, guideProg{Start: start, Stop: start.Add(time.Hour), Title: "Sichtbar", Icon: seen})
+	h.add(other, guideProg{Start: start, Stop: start.Add(time.Hour), Title: "Fremd", Icon: unseen})
+	for _, u := range []string{seen, unseen, gone} {
+		stored(u)
+	}
+	src, err := h.g.ProgrammeImage(h.ctx, h.adult, imageKey(seen), "w320", false)
+	if err != nil {
+		t.Fatalf("visible programme: %v", err)
+	}
+	_ = src.File.Close()
+	for name, u := range map[string]string{"no visible channel": unseen, "no programme": gone} {
+		if _, err := h.g.ProgrammeImage(h.ctx, h.adult, imageKey(u), "w320", false); !errors.Is(err, model.ErrNotFound) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	// Only the disabled channel shows the programme data of a: 404 too.
+	guideExec(t, h.db.Write, `DELETE FROM live_channel_epg WHERE channel_id = ?`, h.a)
+	if _, err := h.g.ProgrammeImage(h.ctx, h.adult, imageKey(seen), "w320", false); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("only a disabled channel: err = %v", err)
 	}
 }

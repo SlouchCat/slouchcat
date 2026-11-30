@@ -52,10 +52,18 @@ const guideImage = `-- name: GuideImage :one
 SELECT url_sha256, state, bytes, fetched_at, retry_after FROM epg_images WHERE url_sha256 = ?1
 `
 
+type GuideImageRow struct {
+	UrlSha256  string
+	State      string
+	Bytes      sql.NullInt64
+	FetchedAt  int64
+	RetryAfter sql.NullInt64
+}
+
 // The state of a programme image by the SHA-256 of its address (09 9).
-func (q *Queries) GuideImage(ctx context.Context, urlSha256 string) (EpgImage, error) {
+func (q *Queries) GuideImage(ctx context.Context, urlSha256 string) (GuideImageRow, error) {
 	row := q.db.QueryRowContext(ctx, guideImage, urlSha256)
-	var i EpgImage
+	var i GuideImageRow
 	err := row.Scan(
 		&i.UrlSha256,
 		&i.State,
@@ -64,6 +72,44 @@ func (q *Queries) GuideImage(ctx context.Context, urlSha256 string) (EpgImage, e
 		&i.RetryAfter,
 	)
 	return i, err
+}
+
+const guideImageChannels = `-- name: GuideImageChannels :many
+SELECT DISTINCT c.source_id, c.xmltv_id
+FROM epg_images i
+JOIN epg_programmes p ON p.icon_url = i.url
+JOIN epg_channels c ON c.id = p.epg_channel_id
+WHERE i.url_sha256 = ?1 AND i.state = 'ok'
+`
+
+type GuideImageChannelsRow struct {
+	SourceID int64
+	XmltvID  string
+}
+
+// The EPG channels whose programmes name the stored image of a key: getLiveProgrammeImage serves
+// it only when one of them is the programme data of a channel the profile sees.
+func (q *Queries) GuideImageChannels(ctx context.Context, urlSha256 string) ([]GuideImageChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, guideImageChannels, urlSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GuideImageChannelsRow{}
+	for rows.Next() {
+		var i GuideImageChannelsRow
+		if err := rows.Scan(&i.SourceID, &i.XmltvID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const guideImageStates = `-- name: GuideImageStates :many
@@ -387,14 +433,15 @@ func (q *Queries) GuideSearchTitleIDs(ctx context.Context, arg GuideSearchTitleI
 }
 
 const guideSetImage = `-- name: GuideSetImage :exec
-INSERT INTO epg_images (url_sha256, state, bytes, fetched_at, retry_after)
-VALUES (?1, ?2, ?3, ?4, ?5)
-ON CONFLICT (url_sha256) DO UPDATE SET state = excluded.state, bytes = excluded.bytes,
+INSERT INTO epg_images (url_sha256, url, state, bytes, fetched_at, retry_after)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+ON CONFLICT (url_sha256) DO UPDATE SET url = excluded.url, state = excluded.state, bytes = excluded.bytes,
     fetched_at = excluded.fetched_at, retry_after = excluded.retry_after
 `
 
 type GuideSetImageParams struct {
 	UrlSha256  string
+	Url        string
 	State      string
 	Bytes      sql.NullInt64
 	FetchedAt  int64
@@ -405,6 +452,7 @@ type GuideSetImageParams struct {
 func (q *Queries) GuideSetImage(ctx context.Context, arg GuideSetImageParams) error {
 	_, err := q.db.ExecContext(ctx, guideSetImage,
 		arg.UrlSha256,
+		arg.Url,
 		arg.State,
 		arg.Bytes,
 		arg.FetchedAt,

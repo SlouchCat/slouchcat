@@ -85,6 +85,8 @@ CREATE INDEX epg_programmes_channel_start ON epg_programmes (epg_channel_id, sta
 CREATE INDEX epg_programmes_title_start ON epg_programmes (title_id, start_utc);
 CREATE INDEX epg_programmes_stop ON epg_programmes (stop_utc);
 CREATE INDEX epg_programmes_subtitle ON epg_programmes (subtitle_id) WHERE subtitle_id IS NOT NULL;
+-- getLiveProgrammeImage serves an image only while a programme on a visible channel names it.
+CREATE INDEX epg_programmes_icon ON epg_programmes (icon_url) WHERE icon_url IS NOT NULL;
 
 -- The parsed programmes of one import, emptied at the start of every import of a source; the
 -- import swaps them in per channel and time window (09 3).
@@ -109,9 +111,11 @@ CREATE TABLE epg_stage (
 ) STRICT;
 CREATE INDEX epg_stage_channel ON epg_stage (source_id, epg_channel_id, start_utc);
 
--- Programme images fetched through the server (09 9): state per address hash.
+-- Programme images fetched through the server (09 9): state per address hash, with the address
+-- itself so that an image is served only for the programmes that name it.
 CREATE TABLE epg_images (
     url_sha256   TEXT PRIMARY KEY CHECK (length(url_sha256) = 64),
+    url          TEXT NOT NULL,
     state        TEXT NOT NULL CHECK (state IN ('ok', 'failed')),
     bytes        INTEGER,
     fetched_at   INTEGER NOT NULL,

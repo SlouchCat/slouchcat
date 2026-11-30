@@ -264,7 +264,7 @@ func TestEPGSeparateFromMainDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, "INSERT INTO epg_images (url_sha256, state, fetched_at) VALUES (?, 'ok', 1)", strings.Repeat("b", 64)); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO epg_images (url_sha256, url, state, fetched_at) VALUES (?, 'https://x.invalid/b', 'ok', 1)", strings.Repeat("b", 64)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := main.Write.ExecContext(ctx, "CREATE TABLE test_epg_probe (id INTEGER PRIMARY KEY) STRICT"); err != nil {

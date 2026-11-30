@@ -53,10 +53,19 @@ SELECT url_sha256 FROM epg_images WHERE state = 'ok' AND url_sha256 IN (sqlc.sli
 
 -- name: GuideSetImage :exec
 -- Stores the outcome of a fetch: ok with its bytes, or failed with the time of the next try.
-INSERT INTO epg_images (url_sha256, state, bytes, fetched_at, retry_after)
-VALUES (@url_sha256, @state, @bytes, @fetched_at, @retry_after)
-ON CONFLICT (url_sha256) DO UPDATE SET state = excluded.state, bytes = excluded.bytes,
+INSERT INTO epg_images (url_sha256, url, state, bytes, fetched_at, retry_after)
+VALUES (@url_sha256, @url, @state, @bytes, @fetched_at, @retry_after)
+ON CONFLICT (url_sha256) DO UPDATE SET url = excluded.url, state = excluded.state, bytes = excluded.bytes,
     fetched_at = excluded.fetched_at, retry_after = excluded.retry_after;
+
+-- name: GuideImageChannels :many
+-- The EPG channels whose programmes name the stored image of a key: getLiveProgrammeImage serves
+-- it only when one of them is the programme data of a channel the profile sees.
+SELECT DISTINCT c.source_id, c.xmltv_id
+FROM epg_images i
+JOIN epg_programmes p ON p.icon_url = i.url
+JOIN epg_channels c ON c.id = p.epg_channel_id
+WHERE i.url_sha256 = @url_sha256 AND i.state = 'ok';
 
 -- name: GuideImageStates :many
 -- Every programme image with its state, oldest fetch first (the cleanup of the images).

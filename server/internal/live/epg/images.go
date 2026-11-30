@@ -167,10 +167,10 @@ func (s *imageStore) start(key, address string, w *epgq.Queries) <-chan struct{}
 func (s *imageStore) load(ctx context.Context, key, address string, w *epgq.Queries) {
 	n, err := s.fetchAndStore(ctx, key, address)
 	now := s.now().UnixMilli()
-	arg := epgq.GuideSetImageParams{UrlSha256: key, State: "ok", Bytes: sql.NullInt64{Int64: n, Valid: true}, FetchedAt: now}
+	arg := epgq.GuideSetImageParams{UrlSha256: key, Url: address, State: "ok", Bytes: sql.NullInt64{Int64: n, Valid: true}, FetchedAt: now}
 	if err != nil {
 		s.log.Info("live programme image not stored", "code", guideImageCode(err))
-		arg = epgq.GuideSetImageParams{UrlSha256: key, State: "failed", FetchedAt: now,
+		arg = epgq.GuideSetImageParams{UrlSha256: key, Url: address, State: "failed", FetchedAt: now,
 			RetryAfter: sql.NullInt64{Int64: now + guideImageRetry.Milliseconds(), Valid: true}}
 	}
 	if err := w.GuideSetImage(ctx, arg); err != nil {
@@ -323,7 +323,9 @@ func guideScale(img image.Image, w int) *image.NRGBA {
 // ProgrammeImage opens the stored image of key in width size (09 9). Without the right, for an
 // unknown key, with programme images switched off and after a failed fetch the answer is
 // model.ErrNotFound (the client shows no image). The key is the SHA-256 of an address that only
-// the details of a programme on a visible channel hand out.
+// the details of a programme on a visible channel hand out, and the image is served only while a
+// programme on a channel the profile sees names it: a key of another profile's channel, or one
+// no programme names any more, is model.ErrNotFound as well.
 func (g *Guide) ProgrammeImage(ctx context.Context, session model.Session, key, size string, _ bool) (model.StreamSource, error) {
 	if err := g.channels.CheckRight(session); err != nil {
 		return model.StreamSource{}, err
@@ -349,6 +351,9 @@ func (g *Guide) ProgrammeImage(ctx context.Context, session model.Session, key, 
 	if err != nil {
 		return model.StreamSource{}, fmt.Errorf("get programme image: %w", err)
 	}
+	if err := g.imageVisible(ctx, session, epgq.New(db.Read), key); err != nil {
+		return model.StreamSource{}, err
+	}
 	f, err := os.Open(g.images.path(key, size))
 	if errors.Is(err, fs.ErrNotExist) {
 		return model.StreamSource{}, model.ErrNotFound
@@ -363,6 +368,43 @@ func (g *Guide) ProgrammeImage(ctx context.Context, session model.Session, key, 
 	}
 	return model.StreamSource{File: f, MediaType: "image/jpeg", Size: fi.Size(), ModTime: fi.ModTime(), Name: "live programme image",
 		ETag: `"` + key[:16] + "-" + size + `"`}, nil
+}
+
+// imageVisible is nil when a programme that names the image of key lies on an EPG channel that is
+// the programme data of a channel the profile sees, else model.ErrNotFound.
+func (g *Guide) imageVisible(ctx context.Context, session model.Session, q *epgq.Queries, key string) error {
+	named, err := q.GuideImageChannels(ctx, key)
+	if err != nil {
+		return fmt.Errorf("list programme image channels: %w", err)
+	}
+	if len(named) == 0 {
+		return model.ErrNotFound
+	}
+	type epgKey struct {
+		source int64
+		xmltv  string
+	}
+	want := make(map[epgKey]bool, len(named))
+	for _, n := range named {
+		want[epgKey{n.SourceID, n.XmltvID}] = true
+	}
+	rows, err := g.read.GuideListChannelEPG(ctx)
+	if err != nil {
+		return fmt.Errorf("list live channel mappings: %w", err)
+	}
+	for _, r := range rows {
+		if !want[epgKey{r.SourceID.Int64, r.XmltvID.String}] {
+			continue
+		}
+		_, err := g.channels.Channel(ctx, session, r.ChannelID)
+		switch {
+		case err == nil:
+			return nil
+		case !errors.Is(err, model.ErrNotFound):
+			return err
+		}
+	}
+	return model.ErrNotFound
 }
 
 // PruneImages is the cleanup of the programme images (09 9, called by the cleanup of the
