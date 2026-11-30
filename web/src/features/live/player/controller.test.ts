@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client';
 import type { LiveEngine, LiveEngineEvents } from './engine';
 import {
   LiveController,
+  startErrorKind,
   type LiveApi,
   type LiveHeartbeat,
   type LiveAnswer,
@@ -221,6 +222,12 @@ describe('LiveController', () => {
     f.controller.watch(4);
     await vi.advanceTimersByTimeAsync(1_100);
     expect(f.controller.getSnapshot().error).toEqual({ kind: 'gone' });
+  });
+
+  it('keeps a missing confirmation apart from an outage, and an unknown code general', () => {
+    expect(startErrorKind('live_channel_not_permitted')).toBe('notPermitted');
+    expect(startErrorKind('live_source_unreachable')).toBe('unreachable');
+    expect(startErrorKind('live_something_newer')).toBe('failed');
   });
 
   it('answers «not found» when the first channel is invisible', async () => {

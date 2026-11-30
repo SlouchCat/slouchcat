@@ -1,0 +1,27 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { ChannelStatus } from './ChannelStatus';
+
+const meta = {
+  title: 'UI/ChannelStatus',
+  component: ChannelStatus,
+  args: {
+    status: { kind: 'disturbed', label: 'Gestört', text: 'Gerade nicht erreichbar' },
+  },
+} satisfies Meta<typeof ChannelStatus>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** An outage: the warning dot and colour (concept 28, 14 section 3.2). */
+export const Disturbed: Story = {};
+
+/** A missing confirmation, not an outage (contract 1.50.0): a lock, no warning colour. */
+export const NotPermitted: Story = {
+  args: {
+    status: {
+      kind: 'notPermitted',
+      label: 'Nicht freigegeben',
+      text: 'Der Server-Admin muss die Quelle freigeben',
+    },
+  },
+};

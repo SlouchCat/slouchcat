@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './Button';
 import { ChannelRow } from './ChannelRow';
+import type { ChannelStatusInfo } from './ChannelStatus';
 import styles from './ChannelZapList.module.css';
 
 // The channel list over the picture of the live player (concept 28, 14 sections 4.8 and 6.4):
@@ -16,8 +17,8 @@ export interface ZapChannel {
   name: string;
   logoUrl?: string;
   caption?: string;
-  /** The server reports the channel disturbed («Gestört», «Gerade nicht erreichbar»). */
-  disturbed?: { label: string; text: string };
+  /** Why the channel does not play («Gestört», «Nicht freigegeben»). */
+  status?: ChannelStatusInfo;
   /** What a press does («Einschalten»), for screen readers only. */
   actionLabel: string;
 }
@@ -138,7 +139,7 @@ export function ChannelZapList({
                 name={channel.name}
                 logoUrl={channel.logoUrl}
                 caption={channel.caption}
-                disturbed={channel.disturbed}
+                status={channel.status}
                 actionLabel={channel.actionLabel}
                 current={channel.id === currentId ? { label: currentLabel } : undefined}
                 onWatch={() => onChoose(channel.id)}

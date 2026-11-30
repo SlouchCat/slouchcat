@@ -34,7 +34,7 @@ import {
 import { MenuButton, VolumeControl } from '@/ui/aria';
 import {
   channelCaption,
-  channelDisturbed,
+  channelStatus,
   channelLogo,
   channelTitle,
   channelWatchAction,
@@ -469,7 +469,7 @@ export function LivePlayerPage() {
     name: entry.name,
     logoUrl: channelLogo(entry),
     caption: channelCaption(t, entry),
-    disturbed: channelDisturbed(t, entry),
+    status: channelStatus(t, entry),
     actionLabel: channelWatchAction(t),
   }));
   const notes = [
@@ -525,9 +525,15 @@ export function LivePlayerPage() {
   const errorKind = snapshot.error?.kind;
   const otherChannel =
     errorKind &&
-    ['unreachable', 'sourceRefused', 'gone', 'transcodeOff', 'notPlayable', 'unsupported'].includes(
-      errorKind,
-    );
+    [
+      'unreachable',
+      'notPermitted',
+      'sourceRefused',
+      'gone',
+      'transcodeOff',
+      'notPlayable',
+      'unsupported',
+    ].includes(errorKind);
   const canRetry =
     errorKind && ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
 

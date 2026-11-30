@@ -1,0 +1,18 @@
+/* The status line of a channel's row or tile: its sign, the word and what it means. */
+.status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-1);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.label {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.status[data-kind='disturbed'] .label {
+  color: var(--sc-color-state-warning);
+}

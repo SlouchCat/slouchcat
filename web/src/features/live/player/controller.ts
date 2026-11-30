@@ -49,6 +49,7 @@ export type LiveErrorKind =
   | 'notFound'
   | 'gone'
   | 'unreachable'
+  | 'notPermitted'
   | 'sourceRefused'
   | 'busy'
   | 'transcodeOff'
@@ -123,6 +124,8 @@ const START_ERRORS: Record<string, LiveErrorKind> = {
   live_source_no_picture: 'unreachable',
   live_start_timeout: 'unreachable',
   live_source_rejected: 'sourceRefused',
+  // A missing confirmation, not an outage (contract 1.50.0): no «Erneut versuchen».
+  live_channel_not_permitted: 'notPermitted',
   live_capacity: 'busy',
   transcode_busy: 'busy',
 };

@@ -22,6 +22,7 @@ export { CandidateCard } from './CandidateCard';
 export { ChannelCard } from './ChannelCard';
 export { ChannelNumberEntry } from './ChannelNumberEntry';
 export { ChannelRow } from './ChannelRow';
+export type { ChannelStatusInfo } from './ChannelStatus';
 export { ChannelZapList, type ZapChannel } from './ChannelZapList';
 export { CastCard } from './CastCard';
 export { Chip } from './Chip';

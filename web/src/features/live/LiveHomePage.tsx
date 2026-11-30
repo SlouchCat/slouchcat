@@ -20,7 +20,7 @@ import {
 import { LinkCard } from '@/ui/aria';
 import {
   channelCaption,
-  channelDisturbed,
+  channelStatus,
   channelLogo,
   channelProgress,
   channelWatchAction,
@@ -99,7 +99,7 @@ export function LiveHomePage() {
         logoUrl={channelLogo(channel, 'w256')}
         caption={on ? on.title : channelCaption(t, channel)}
         progress={on ? channelProgress(t, on, now) : undefined}
-        disturbed={channelDisturbed(t, channel)}
+        status={channelStatus(t, channel)}
         actionLabel={channelWatchAction(t)}
         href={paths.liveWatch(channel.id, list)}
         favorite={favoriteOf(t, channel, toggle)}

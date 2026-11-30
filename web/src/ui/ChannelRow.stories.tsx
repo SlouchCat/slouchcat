@@ -41,7 +41,18 @@ export const Favorite: Story = {
 
 /** The server reports the channel disturbed; it stays visible and can be tuned (LS-02). */
 export const Disturbed: Story = {
-  args: { disturbed: { label: 'Gestört', text: 'Gerade nicht erreichbar' } },
+  args: { status: { kind: 'disturbed', label: 'Gestört', text: 'Gerade nicht erreichbar' } },
+};
+
+/** A missing confirmation, not an outage (contract 1.50.0): a lock, no warning colour. */
+export const NotPermitted: Story = {
+  args: {
+    status: {
+      kind: 'notPermitted',
+      label: 'Nicht freigegeben',
+      text: 'Der Server-Admin muss die Quelle freigeben',
+    },
+  },
 };
 
 /** A channel without a number comes at the end of the list. */

@@ -29,7 +29,7 @@ import {
   categoryName,
   channelCaption,
   channelProgress,
-  channelDisturbed,
+  channelStatus,
   channelLogo,
   channelWatchAction,
   favoriteOf,
@@ -252,7 +252,7 @@ export function LiveChannelsPage() {
       };
 
   const caption = (channel: LiveChannel) => channelCaption(t, channel);
-  const disturbedOf = (channel: LiveChannel) => channelDisturbed(t, channel);
+  const statusOf = (channel: LiveChannel) => channelStatus(t, channel);
   const watchAction = channelWatchAction(t);
 
   const countText = !first.isSuccess
@@ -399,7 +399,7 @@ export function LiveChannelsPage() {
                 logoUrl={channelLogo(channel)}
                 caption={caption(channel)}
                 progress={channelProgress(t, channel.now)}
-                disturbed={disturbedOf(channel)}
+                status={statusOf(channel)}
                 actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}
                 favorite={favoriteOf(t, channel, toggle)}
@@ -430,7 +430,7 @@ export function LiveChannelsPage() {
                 logoUrl={channelLogo(channel, 'w256')}
                 caption={caption(channel)}
                 progress={channelProgress(t, channel.now)}
-                disturbed={disturbedOf(channel)}
+                status={statusOf(channel)}
                 actionLabel={watchAction}
                 href={paths.liveWatch(channel.id, list)}
                 favorite={favoriteOf(t, channel, toggle)}

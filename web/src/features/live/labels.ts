@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { imageUrl } from '@/api/client';
 import { currentLanguage, intlLocale } from '@/i18n';
+import type { ChannelStatusInfo } from '@/ui';
 import type { LiveChannel } from './queries';
 import { clockOf, MINUTE, progressOf, rangeOf } from './time';
 
@@ -54,11 +55,30 @@ export function channelProgress(
   return { value, label: t('live.epg.remaining', { minutes }) };
 }
 
-/** A disturbed channel: the word «Gestört» and «Gerade nicht erreichbar» (14 section 3.2). */
-export const channelDisturbed = (t: TFunction, channel: LiveChannel) =>
-  channel.state === 'disturbed'
-    ? { label: t('live.channels.disturbed'), text: t('live.channels.unavailable') }
-    : undefined;
+/**
+ * Why a channel does not play: «Gestört» and «Gerade nicht erreichbar» (14 section 3.2), or «Nicht
+ * freigegeben» and who can change it when its source waits for a confirmation of the
+ * administrator (contract 1.50.0, never an address, a host or the source's name). Every other
+ * state, also one a newer server adds, says nothing, as `unknown` does.
+ */
+export function channelStatus(t: TFunction, channel: LiveChannel): ChannelStatusInfo | undefined {
+  switch (channel.state) {
+    case 'disturbed':
+      return {
+        kind: 'disturbed',
+        label: t('live.channels.disturbed'),
+        text: t('live.channels.unavailable'),
+      };
+    case 'not_permitted':
+      return {
+        kind: 'notPermitted',
+        label: t('live.channels.notPermitted'),
+        text: t('live.channels.notPermittedText'),
+      };
+    default:
+      return undefined;
+  }
+}
 
 /**
  * What a press on a channel's tile or row does («Einschalten»): hidden text after the name, so the
