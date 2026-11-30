@@ -186,7 +186,14 @@ export function DataTable<T>({
       </tr>
     ) : null;
   return (
-    <div className={styles.frame}>
+    <div
+      className={styles.frame}
+      // Firefox makes a box that scrolls sideways a Tab stop and brings it into view. A virtual
+      // table is as tall as all its rows (480'000 px with 10'000), so Tab jumped to its middle and
+      // the first rows were gone. Its rows' controls scroll sideways by themselves; a table that
+      // is drawn whole keeps the stop, which may be the only way to scroll it by keyboard.
+      tabIndex={virtual ? -1 : undefined}
+    >
       <table
         className={`${styles.table} ${layout === 'fixed' ? styles.fixed : ''}`}
         // A virtual table has only some of its rows in the document: their count and positions.

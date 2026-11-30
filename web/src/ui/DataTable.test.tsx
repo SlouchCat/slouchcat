@@ -36,6 +36,30 @@ const table = () =>
     />,
   );
 
+describe('DataTable frame, a Tab stop of Firefox once it scrolls sideways', () => {
+  const frame = (virtual: boolean) => {
+    render(
+      <DataTable
+        caption="Jobarten"
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        layout="fixed"
+        virtual={virtual}
+      />,
+    );
+    return screen.getByRole('table', { name: 'Jobarten' }).parentElement;
+  };
+
+  it('is none in a virtual table, as tall as all its rows', () => {
+    expect(frame(true)).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('stays one in a table that is drawn whole', () => {
+    expect(frame(false)).not.toHaveAttribute('tabindex');
+  });
+});
+
 describe('DataTable with rows that fold out (concept 12, 11.2)', () => {
   it('keeps the table, its headers and the roles row and cell', () => {
     table();
