@@ -83,8 +83,10 @@ func TestTimeshiftEndRacesShortening(t *testing.T) {
 }
 
 // TestTimeshiftWaitingWriterGivesBack: a writer that waits for room longer than edgeLimit gives its
-// backlog back to the shared budget, and once room comes it does not write that old data but goes
-// on with a discontinuity (review M-C).
+// backlog back to the shared budget and takes nothing more while it waits (review M-C, M-G); once
+// room comes it does not write that old data but goes on with a discontinuity, every segment
+// reads (M-H), and no piece without a segment holds the window past the longest time shift
+// (H-C, 10 3.3).
 func TestTimeshiftWaitingWriterGivesBack(t *testing.T) {
 	bud := &fakeBudget{}
 	r := newRig(t, func(o *Options) { o.Budget = bud })
@@ -107,19 +109,72 @@ func TestTimeshiftWaitingWriterGivesBack(t *testing.T) {
 	if n := bud.inUse(); n > 2<<20 {
 		t.Fatalf("%d bytes of the budget held by a waiting writer", n)
 	}
+	r.write(30 * time.Second) // it still waits: nothing is taken again
+	if n := bud.inUse(); n > 2<<20 || !b.stalled() {
+		t.Fatalf("%d bytes of the budget held again while the writer waits (%v)", n, b.stalled())
+	}
 	r.space.set(func(s *fakeSpace) { s.base, s.reserve = 0, 0 })
 	waitFor(t, "the writer to ask again", func() bool {
 		g.fire(r.pool.o.Tick)
 		return !b.stalled()
 	})
 	r.write(8 * time.Second)
-	r.advance(12*time.Second, b)
+	r.advance(80*time.Second, b)
 	gap := false
 	for _, s := range b.Segments() {
 		gap = gap || s.Seq > last && s.Discontinuity
+		if s.Seq > last {
+			if _, err := b.Read(s); err != nil {
+				t.Fatalf("segment %d after the shed: %v", s.Seq, err)
+			}
+		}
 	}
 	if !gap {
 		t.Fatal("no discontinuity where the backlog went")
+	}
+	b.mu.Lock()
+	with := map[int]bool{}
+	for _, s := range b.segs {
+		with[s.Piece] = true
+	}
+	for i, x := range b.pieces {
+		if x.closed && !with[x.n] && i < len(b.pieces)-1 {
+			b.mu.Unlock()
+			t.Fatalf("piece %d holds no segment", x.n)
+		}
+	}
+	b.mu.Unlock()
+	b.trim(20 * time.Second)
+	b.mu.Lock()
+	span := b.liveEndLocked().Sub(b.segs[0].At)
+	b.mu.Unlock()
+	if span > 40*time.Second {
+		t.Fatalf("the window holds %s after trim(20 s)", span)
+	}
+}
+
+// TestTimeshiftTrimEmptyPiece: a closed piece without a segment (a gap right after its keyframe)
+// does not stop the window from rolling (review H-C, 10 3.3).
+func TestTimeshiftTrimEmptyPiece(t *testing.T) {
+	r := newRig(t, nil)
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(60*time.Second, b)
+	r.quiet(b)
+	b.mu.Lock()
+	empty := &piece{n: b.pieces[0].n - 1, closed: true}
+	if empty.n < 1 {
+		empty.n = 1000 // a number that no segment has
+	}
+	b.pieces = append([]*piece{empty}, b.pieces...)
+	b.mu.Unlock()
+	b.trim(20 * time.Second)
+	b.mu.Lock()
+	span := b.liveEndLocked().Sub(b.segs[0].At)
+	first := b.pieces[0]
+	b.mu.Unlock()
+	if first == empty || span > 40*time.Second {
+		t.Fatalf("the window holds %s, first piece %d", span, first.n)
 	}
 }
 
@@ -253,5 +308,39 @@ func TestTimeshiftAdmitLeast(t *testing.T) {
 	r.pool.tick(t0.Add(2 * time.Hour))
 	if recovered != 0 {
 		t.Fatal("recovered without room for the least window of the refused tune")
+	}
+}
+
+// TestTimeshiftShedThenRoomAtOnce: room comes right after the shed, before the next keyframe: the
+// segment that was open over the shed bytes is not published, so every segment reads (review M-H).
+func TestTimeshiftShedThenRoomAtOnce(t *testing.T) {
+	r := newRig(t, nil)
+	r.g.SetFrameBytes(60_000, 20_000)
+	g := r.gate()
+	r.write(5 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(20*time.Second, b)
+	base := 1<<30 + r.pool.Stats().Bytes + int64(15*perSecond(b))
+	r.space.set(func(s *fakeSpace) { s.base, s.reserve = base, 1<<30 })
+	r.write(30*time.Second + 500*time.Millisecond) // ends between two keyframes
+	waitFor(t, "the writer to wait", b.stalled)
+	waitFor(t, "the backlog", func() bool { return b.q.size() > 2<<20 })
+	last := b.Segments()[len(b.Segments())-1].Seq
+	waitFor(t, "the limit", func() bool { return g.fire(edgeLimit) == 1 })
+	r.write(300 * time.Millisecond) // a few frames, no keyframe: the feed hears of the shed
+	r.space.set(func(s *fakeSpace) { s.base, s.reserve = 0, 0 })
+	waitFor(t, "the writer to go on", func() bool {
+		g.fire(r.pool.o.Tick)
+		return !b.stalled()
+	})
+	r.write(8 * time.Second)
+	r.advance(12*time.Second, b)
+	for _, s := range b.Segments() {
+		if s.Seq <= last {
+			continue
+		}
+		if _, err := b.Read(s); err != nil {
+			t.Fatalf("segment %d (piece %d) after the shed: %v", s.Seq, s.Piece, err)
+		}
 	}
 }

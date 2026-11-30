@@ -30,9 +30,9 @@ func (m *Manager) SetReserve(ctx context.Context, u model.LiveStorageReserveUpda
 		return model.LiveStorageLocation{}, verr
 	}
 	m.setMu.Lock()
-	defer m.setMu.Unlock()
 	loc := m.snapshot()
 	if loc.ID == 0 {
+		m.setMu.Unlock()
 		return model.LiveStorageLocation{}, &model.LiveConflictError{Reason: model.LiveConflictNoLocation}
 	}
 	r := model.LiveStorageReserve{Bytes: loc.ReserveBytes, Pct: loc.ReservePct}
@@ -44,6 +44,7 @@ func (m *Manager) SetReserve(ctx context.Context, u model.LiveStorageReserveUpda
 	}
 	if err := liveq.New(m.db.Write).UpdateLiveStorageReserve(ctx, liveq.UpdateLiveStorageReserveParams{ID: loc.ID,
 		ReserveBytes: r.Bytes, ReservePct: nullInt(int64(r.Pct))}); err != nil {
+		m.setMu.Unlock()
 		return model.LiveStorageLocation{}, fmt.Errorf("live storage: save reserve: %w", err)
 	}
 	m.mu.Lock()
@@ -53,16 +54,21 @@ func (m *Manager) SetReserve(ctx context.Context, u model.LiveStorageReserveUpda
 		m.old[id] = old
 	}
 	m.mu.Unlock()
+	m.setMu.Unlock()
 	// The free space is judged against the new reserve now, not only at the next piece or check;
-	// only a check with its write probe lifts «missing» and «unwritable».
+	// only a check with its write probe lifts «missing» and «unwritable». It is measured outside
+	// setMu, so a folder that is slow holds up no other call of the administration (review N-j).
 	if usable(loc.Health) && !m.notResponding(loc.Path) {
 		if free, total, err := m.free(loc.Path); err == nil {
+			m.setMu.Lock()
 			m.mu.Lock()
 			if m.cur.ID == loc.ID && usable(m.cur.Health) {
 				m.setHealthLocked(spaceHealth(m.cur, free, total), free, total)
 			}
 			m.mu.Unlock()
-			if err := m.save(ctx); err != nil {
+			err := m.save(ctx)
+			m.setMu.Unlock()
+			if err != nil {
 				return model.LiveStorageLocation{}, err
 			}
 		}

@@ -70,12 +70,11 @@ func TestOpenDirSwapped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	afterLook = func() {
+	swap := func() {
 		_ = os.Rename(filepath.Join(base, "dir"), filepath.Join(base, "gone"))
 		_ = os.Symlink("other", filepath.Join(base, "dir"))
 	}
-	t.Cleanup(func() { afterLook = nil })
-	if d, err := OpenDir(root, "dir"); !errors.Is(err, ErrChanged) {
+	if d, err := openDirLooked(root, "dir", swap); !errors.Is(err, ErrChanged) {
 		if d != nil {
 			_ = d.Close()
 		}

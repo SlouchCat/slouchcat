@@ -178,7 +178,10 @@ var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
 func (p *Pool) room(b *Buffer, need int64) error {
 	defer b.waits(false)
 	shed := func() bool { return false }
-	defer func() { shed() }()
+	defer func() {
+		shed()
+		b.q.resume()
+	}()
 	for {
 		changed := p.spaceChanged()
 		wait, retry, err := p.tryRoom(b, need)
@@ -191,7 +194,8 @@ func (p *Pool) room(b *Buffer, need int64) error {
 			stop = p.after(p.o.Tick, func() { close(again) })
 		}
 		if !b.stalled() { // the first wait: after edgeLimit the backlog goes (review M-C)
-			shed = p.after(edgeLimit, b.q.shedAll)
+			gen := b.q.wait()
+			shed = p.after(edgeLimit, func() { b.q.shedAll(gen) })
 		}
 		b.waits(true)
 		select {

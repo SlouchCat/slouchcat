@@ -241,8 +241,8 @@ func (b *Buffer) trim(window time.Duration) {
 			if ok && live.Sub(start) <= window {
 				break
 			}
-			if !ok && b.pieces[0].n != 0 {
-				break
+			if !ok && b.pieces[0].n != 0 && !b.pieces[0].closed {
+				break // the piece written to, before its first segment
 			}
 			gone = append(gone, b.dropLocked())
 		}
@@ -432,39 +432,75 @@ type queue struct {
 	items  []item
 	bytes  int64 // waiting and in the hands of the writer
 	closed bool  // nothing more comes
-	shed   bool  // shedAll dropped what waited; the feed hears it with its next push
-	wake   chan struct{}
-	give   func(n int64) // returns bytes to the budget
+	// While the writer waits for room: waiting and its round gen; shedding after shedAll, until
+	// the writer goes on: nothing is taken (review M-G); skipped tells the writer that the piece it
+	// waited to start lost its data (review H-C).
+	waiting, shedding, skipped bool
+	gen                        int
+	wake                       chan struct{}
+	give                       func(n int64) // returns bytes to the budget
 }
 
-// push adds it; false once the queue is closed, and once after shedAll (shed true): then it is
-// not added, and the feed starts anew at the next keyframe.
-func (q *queue) push(it item) (ok, shed bool) {
+// push adds it; false once the queue is closed, and while the writer waits after shedAll
+// (shedding true): then it is not added, and the feed starts anew at the next keyframe.
+func (q *queue) push(it item) (ok, shedding bool) {
 	q.mu.Lock()
-	closed, shed := q.closed, q.shed
-	q.shed = false
-	if !closed && !shed {
+	closed, shedding := q.closed, q.shedding
+	if !closed && !shedding {
 		q.items = append(q.items, it)
 		q.bytes += int64(len(it.data))
 	}
 	q.mu.Unlock()
 	q.signal()
-	return !closed && !shed, shed
+	return !closed && !shedding, shedding
+}
+
+// refusing reports whether push takes nothing now.
+func (q *queue) refusing() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.closed || q.shedding
+}
+
+// wait notes that the writer waits for room from now on and returns the round.
+func (q *queue) wait() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.gen++
+	q.waiting = true
+	return q.gen
+}
+
+// resume notes that the writer goes on: the feed may hand over again.
+func (q *queue) resume() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.waiting, q.shedding = false, false
+}
+
+// takeSkipped reports once whether the data the writer waited to write was shed.
+func (q *queue) takeSkipped() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	v := q.skipped
+	q.skipped = false
+	return v
 }
 
 // shedAll drops what waits and gives its bytes back to the budget: a writer that waits for room
 // does not hold the shared budget for long, nor write old data once room comes (review M-C).
-func (q *queue) shedAll() {
+//
+// It acts only while the writer still waits in the round gen, and from then on the queue takes
+// nothing until the writer goes on.
+func (q *queue) shedAll(gen int) {
 	q.mu.Lock()
 	var n int64
-	for _, it := range q.items {
-		n += int64(len(it.data))
-	}
-	if !q.closed {
-		q.items, q.shed = nil, true
+	if !q.closed && q.waiting && q.gen == gen {
+		for _, it := range q.items {
+			n += int64(len(it.data))
+		}
+		q.items, q.shedding, q.skipped = nil, true, true
 		q.bytes -= n
-	} else {
-		n = 0
 	}
 	q.mu.Unlock()
 	q.give(n)
@@ -651,6 +687,11 @@ func (f *feed) breakHere() {
 // it is dropped and the feed waits for the next keyframe.
 func (f *feed) push(it item) bool {
 	n := int64(len(it.data))
+	if f.q.refusing() { // the buffer ended, or its writer waits and gave the backlog back
+		f.open = nil
+		f.breakHere()
+		return false
+	}
 	if n > 0 {
 		if f.q.size()+n > MaxBacklog || !f.b.p.takeBacklog(n) {
 			f.breakHere()
@@ -734,6 +775,13 @@ func (w *writer) startPiece(it item) error {
 	if err := b.p.room(b, need); err != nil {
 		return err
 	}
+	if b.q.takeSkipped() {
+		// The data of this piece was shed while it waited: no piece without a segment, which
+		// would hold the window past the longest time shift (review H-C). The next keyframe
+		// starts a piece with a discontinuity.
+		b.p.settle(b)
+		return nil
+	}
 	var f *os.File
 	err := w.step("create", func() (err error) {
 		f, err = createPiece(b.place, b.dir, it.n)
@@ -767,6 +815,7 @@ func (w *writer) write(data []byte) error {
 		if err := w.b.p.spend(w.b, int64(n)); err != nil {
 			return err
 		}
+		w.b.q.takeSkipped() // mid-piece the piece goes on with what it holds
 		w.block = append(w.block, data[:n]...)
 		data = data[n:]
 		w.b.mu.Lock()

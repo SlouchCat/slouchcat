@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -161,4 +163,33 @@ func TestStorageReserveHoldsForThePool(t *testing.T) {
 	_, err = r.setReserve(model.LiveStorageReserve{Bytes: 5 * gb, Pct: 5})
 	must(t, err)
 	must(t, open())
+}
+
+// Review N-j: the reserve is set at once; the free space against it is measured outside the lock of
+// the administration, so a slow folder holds up no other call meanwhile.
+func TestStorageReserveDoesNotHoldTheLock(t *testing.T) {
+	r := newRig(t).start()
+	r.m.stepTimeout = 10 * time.Second
+	release := sync.OnceFunc(r.block(r.row().Path))
+	defer release()
+	pct := 7
+	done := make(chan error, 1)
+	go func() {
+		_, err := r.m.SetReserve(t.Context(), model.LiveStorageReserveUpdate{Pct: &pct})
+		done <- err
+	}()
+	r.wait("the measure to hang", func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return r.hung > 0
+	})
+	if !r.m.setMu.TryLock() {
+		t.Fatal("SetReserve holds the lock of the administration while it measures")
+	}
+	r.m.setMu.Unlock()
+	if row := r.row(); row.ReservePct.Int64 != 7 {
+		t.Fatalf("reserve %d", row.ReservePct.Int64)
+	}
+	release()
+	must(t, <-done)
 }
