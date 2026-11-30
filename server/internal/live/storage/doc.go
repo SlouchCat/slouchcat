@@ -5,7 +5,8 @@
 // check, the candidates and the validation of a new folder. The start buffer has no location: it
 // lives in memory (E-28-10 (b)); the role recordings comes with stage 5.
 //
-// Manager fulfils timeshift.Space for the role timeshift (P3 builds it; the seams of P4 name it).
+// Manager fulfils timeshift.Space and api.LiveStorageService for the role timeshift. It sends
+// nothing itself; the notice «Speicher» goes through Notifier.
 package storage
 
 import (
@@ -39,6 +40,3 @@ type Location struct {
 	CheckedAt    time.Time
 	CreatedAt    time.Time
 }
-
-// Manager keeps the locations (P3).
-type Manager struct{}

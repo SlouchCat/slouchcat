@@ -1,0 +1,469 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
+	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+var _ timeshift.Space = (*Manager)(nil)
+
+// FSTmpfs is the type of a RAM disk: allowed as a location, with a warning (Z-7).
+const FSTmpfs = "tmpfs"
+
+// The limits of the location «Timeshift» (10 9, 04 14.6).
+const (
+	// The reserve: the larger of 5 GB and 5 % of the volume, the formula of catalog.BelowReserve.
+	defaultReserveBytes = 5_000_000_000
+	defaultReservePct   = 5
+	// The factory cap: the smaller of 20 % of the free space at the set-up and 50 GB (W-7).
+	factoryCapPct = 20
+	factoryCapMax = 50_000_000_000
+	// The warning threshold «reserve + 10 %» (W-8), read as 10 % of the volume (interpretation of
+	// the build session).
+	lowPct = 10
+
+	checkEvery    = time.Minute      // the check in operation (Z-2, AK-L-158: at most 60 s)
+	noticeQuiet   = 10 * time.Minute // a location ready for this long starts a new event (AK-L-155)
+	notifyTimeout = 30 * time.Second
+)
+
+// Mount is a mount of the server's mount namespace (proc(5), mountinfo).
+type Mount struct {
+	ID       int
+	Device   string // major:minor
+	Root     string // the folder of the file system that is mounted (a bind mount: its source)
+	Point    string
+	FSType   string
+	ReadOnly bool
+}
+
+// Notifier sends the notice «Speicher» to the administrators (P8). It gets the role and numbers,
+// never the path; 0 is unknown. The Manager calls it in a goroutine of its own, once per event.
+type Notifier interface {
+	LiveStorageProblem(ctx context.Context, role, health string, freeBytes, reserveBytes int64, since time.Time)
+}
+
+// Buffers are the session buffers (timeshift.Pool) for the sums and the cleanup of the
+// administration.
+type Buffers interface {
+	Stats() timeshift.Stats
+	Cleanup(ctx context.Context) (model.LiveStorageCleanup, error)
+}
+
+// Options configure a Manager.
+type Options struct {
+	// CacheDir is the cache directory; the location of the factory is <CacheDir>/live/timeshift.
+	CacheDir string
+	// ConfigDir is never a location.
+	ConfigDir string
+	// Sandbox is sandbox mode: only the folder of the factory is a location, another one is
+	// neither opened nor written to (W-3, ADR 0057).
+	Sandbox bool
+	// MediaRoots returns the media folders, which are never a location.
+	MediaRoots func(ctx context.Context) ([]string, error)
+	// Notifier may be nil.
+	Notifier Notifier
+	// Free returns the free and the total bytes of the volume of dir (nil: statfs). Tests set a
+	// test free space (O-7).
+	Free func(dir string) (free, total uint64, err error)
+	// Mounts returns the mounts (nil: /proc/self/mountinfo).
+	Mounts func() ([]Mount, error)
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+// Manager keeps the location «Timeshift» (10 10, T-25). It fulfils timeshift.Space and
+// api.LiveStorageService; its methods may be called from any goroutine. Call Start before the
+// first buffer, SetBuffers once the pool exists, and run Run.
+type Manager struct {
+	db   *store.DB
+	read *liveq.Queries
+	o    Options
+	info func(*os.File) (folderInfo, error) // dirInfo; tests replace it
+
+	setMu   sync.Mutex // serialises Start, the checks and SetLocation
+	probeMu sync.Mutex // one write probe at a time: it has a fixed name
+
+	mu       sync.Mutex
+	cur      Location           // the location in use; ID 0: the set-up of the factory failed
+	old      map[int64]Location // earlier locations, which running buffers may still use
+	buffers  Buffers
+	notified map[string]bool // what was reported in this event
+
+	dirty chan struct{} // cur changed outside a check; Run saves it
+}
+
+// New returns a Manager over db. Start loads or creates the location.
+func New(db *store.DB, o Options) *Manager {
+	if o.Free == nil {
+		o.Free = volumeFree
+	}
+	if o.Mounts == nil {
+		o.Mounts = procMounts
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{},
+		notified: map[string]bool{}, dirty: make(chan struct{}, 1)}
+}
+
+// SetBuffers hands over the session buffers, which need the Manager first.
+func (m *Manager) SetBuffers(b Buffers) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.buffers = b
+}
+
+func (m *Manager) factoryDir() string { return filepath.Join(m.o.CacheDir, "live", "timeshift") }
+
+// Start loads the location and checks it. Without a row it sets up the folder of the factory; a
+// folder that cannot be set up is a state of the location and no error (10 10.3), and every
+// check tries again.
+func (m *Manager) Start(ctx context.Context) error {
+	m.setMu.Lock()
+	defer m.setMu.Unlock()
+	row, err := m.read.GetLiveStorageActive(ctx, model.LiveStorageRoleTimeshift)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("live storage: %w", err)
+	}
+	if err == nil {
+		m.mu.Lock()
+		m.cur = fromRow(row)
+		m.mu.Unlock()
+	}
+	return m.check(ctx)
+}
+
+// Run checks the location every minute and saves what changed in between, until ctx ends.
+func (m *Manager) Run(ctx context.Context) {
+	t := time.NewTicker(checkEvery)
+	defer t.Stop()
+	for {
+		var err error
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			m.setMu.Lock()
+			err = m.check(ctx)
+			m.setMu.Unlock()
+		case <-m.dirty:
+			m.setMu.Lock()
+			err = m.save(ctx)
+			m.setMu.Unlock()
+		}
+		if err != nil && ctx.Err() == nil {
+			m.o.Logger.WarnContext(ctx, "live storage check", "err", err)
+		}
+	}
+}
+
+// setupFactory creates <cache>/live/timeshift and its row. Called under setMu.
+func (m *Manager) setupFactory(ctx context.Context) error {
+	err := m.makeFactoryDir()
+	var loc Location
+	if err == nil {
+		loc, err = m.prepare(m.factoryDir())
+	}
+	if err == nil {
+		return m.use(ctx, loc)
+	}
+	m.o.Logger.WarnContext(ctx, "live storage set-up", "err", err)
+	health := HealthUnwritable
+	if noSpace(err) {
+		health = HealthFull
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.cur.Role, m.cur.Path, m.cur.ReserveBytes = model.LiveStorageRoleTimeshift, m.factoryDir(), defaultReserveBytes
+	m.cur.CheckedAt = m.o.Now()
+	m.setHealthLocked(health, 0, 0)
+	return nil
+}
+
+// makeFactoryDir creates the folder of the factory (0700) below the root of the cache.
+func (m *Manager) makeFactoryDir() error {
+	root, err := paths.NewRoot(m.o.CacheDir)
+	if err != nil {
+		return err
+	}
+	r, err := paths.Open(root)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	rel := filepath.Join("live", "timeshift")
+	if err := r.MkdirAll(rel, dirMode); err != nil {
+		return err
+	}
+	return r.Chmod(rel, dirMode)
+}
+
+// use makes loc the location in use. Its row replaces the old one under a higher id; running
+// buffers keep the old location. Called under setMu.
+func (m *Manager) use(ctx context.Context, loc Location) error {
+	loc, err := m.insert(ctx, loc)
+	if err != nil {
+		return fmt.Errorf("live storage: save location: %w", err)
+	}
+	free, total, _ := m.o.Free(loc.Path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cur.ID != 0 {
+		m.old[m.cur.ID] = m.cur
+	}
+	m.cur = loc
+	clear(m.notified)
+	m.reportLocked(free, total)
+	return nil
+}
+
+func (m *Manager) insert(ctx context.Context, loc Location) (Location, error) {
+	tx, err := m.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return Location{}, err
+	}
+	defer func() { _ = tx.Rollback() }() // without effect after the commit
+	q := liveq.New(tx)
+	id, err := q.NextLiveStorageID(ctx)
+	if err != nil {
+		return Location{}, err
+	}
+	if err := q.DeleteLiveStorageActive(ctx, loc.Role); err != nil {
+		return Location{}, err
+	}
+	row, err := q.InsertLiveStorage(ctx, liveq.InsertLiveStorageParams{ID: id, Role: loc.Role, Path: loc.Path,
+		MarkerID: loc.MarkerID, FsType: loc.FSType, DeviceNo: nullInt(loc.DeviceNo), ReserveBytes: loc.ReserveBytes,
+		ReservePct: nullInt(int64(loc.ReservePct)), CapBytes: nullInt(loc.CapBytes), Health: loc.Health,
+		HealthSince: loc.HealthSince.UnixMilli(), CheckedAt: loc.CheckedAt.UnixMilli(), CreatedAt: loc.CreatedAt.UnixMilli()})
+	if err != nil {
+		return Location{}, err
+	}
+	return fromRow(row), tx.Commit()
+}
+
+func nullInt(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: v != 0} }
+
+func fromRow(r liveq.LiveStorage) Location {
+	return Location{ID: r.ID, Role: r.Role, Path: r.Path, MarkerID: r.MarkerID, FSType: r.FsType,
+		DeviceNo: r.DeviceNo.Int64, ReserveBytes: r.ReserveBytes, ReservePct: int(r.ReservePct.Int64),
+		CapBytes: r.CapBytes.Int64, Health: r.Health, HealthSince: time.UnixMilli(r.HealthSince),
+		CheckedAt: time.UnixMilli(r.CheckedAt), CreatedAt: time.UnixMilli(r.CreatedAt)}
+}
+
+// check runs every check of the location in use (10 10.2) and saves the result: marker, file
+// system and mount, then the write probe and the free space. Without a row it tries the set-up of
+// the factory again. Called under setMu.
+func (m *Manager) check(ctx context.Context) error {
+	loc := m.snapshot()
+	if loc.ID == 0 {
+		return m.setupFactory(ctx)
+	}
+	health, dev, free, total, err := m.examine(loc)
+	if err != nil {
+		m.o.Logger.WarnContext(ctx, "live storage", "location_id", loc.ID, "health", health, "err", err)
+	}
+	m.mu.Lock()
+	m.cur.DeviceNo, m.cur.CheckedAt = dev, m.o.Now()
+	m.setHealthLocked(health, free, total)
+	m.mu.Unlock()
+	return m.save(ctx)
+}
+
+// examine is the full check of loc with the write probe; err says why it is not usable.
+func (m *Manager) examine(loc Location) (health string, dev int64, free, total uint64, err error) {
+	if dev, err = m.verify(loc); err != nil {
+		return HealthMissing, loc.DeviceNo, 0, 0, err
+	}
+	if free, total, err = m.o.Free(loc.Path); err != nil {
+		return HealthMissing, dev, 0, 0, err
+	}
+	f, err := m.openFolder(loc.Path)
+	if err != nil {
+		return HealthMissing, dev, free, total, err
+	}
+	defer f.close()
+	if f.info.dev != dev {
+		return HealthMissing, dev, 0, 0, errNotMounted // unmounted since verify: no probe there
+	}
+	switch err = m.probe(f); {
+	case noSpace(err):
+		return HealthFull, dev, free, total, err
+	case err != nil:
+		return HealthUnwritable, dev, free, total, err
+	}
+	return spaceHealth(loc, free, total), dev, free, total, nil
+}
+
+// save writes what the checks found of the location in use. Called under setMu.
+func (m *Manager) save(ctx context.Context) error {
+	loc := m.snapshot()
+	if loc.ID == 0 {
+		return nil
+	}
+	if err := liveq.New(m.db.Write).UpdateLiveStorageCheck(ctx, liveq.UpdateLiveStorageCheckParams{ID: loc.ID,
+		DeviceNo: nullInt(loc.DeviceNo), Health: loc.Health, HealthSince: loc.HealthSince.UnixMilli(),
+		CheckedAt: loc.CheckedAt.UnixMilli()}); err != nil {
+		return fmt.Errorf("live storage: save check: %w", err)
+	}
+	return nil
+}
+
+func (m *Manager) snapshot() Location {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.cur
+}
+
+// setHealthLocked takes a new health of the location in use and reports a problem. A location
+// that was ready for noticeQuiet starts a new event, so one that swings around a threshold is
+// reported once (AK-L-155).
+func (m *Manager) setHealthLocked(health string, free, total uint64) {
+	if m.cur.Health == health {
+		return
+	}
+	now := m.o.Now()
+	if m.cur.Health == HealthReady && now.Sub(m.cur.HealthSince) >= noticeQuiet {
+		clear(m.notified)
+	}
+	m.cur.Health, m.cur.HealthSince = health, now
+	m.reportLocked(free, total)
+}
+
+// reportLocked reports the health of the location in use, if it is a problem that this event has
+// not reported yet. It never blocks.
+func (m *Manager) reportLocked(free, total uint64) {
+	health, since := m.cur.Health, m.cur.HealthSince
+	if health == HealthReady || m.notified[health] {
+		return
+	}
+	m.notified[health] = true
+	if m.o.Notifier == nil {
+		return
+	}
+	reserve := reserveOf(m.cur, total)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
+		defer cancel()
+		m.o.Notifier.LiveStorageProblem(ctx, model.LiveStorageRoleTimeshift, health, toInt64(free), reserve, since)
+	}()
+}
+
+// reserveOf is the reserve of loc on a volume of total bytes: the larger of its two values.
+func reserveOf(loc Location, total uint64) int64 {
+	return max(loc.ReserveBytes, toInt64(total/100)*int64(loc.ReservePct))
+}
+
+// spaceHealth judges the free space against the reserve and the warning threshold.
+func spaceHealth(loc Location, free, total uint64) string {
+	reserve := reserveOf(loc, total)
+	switch f := toInt64(free); {
+	case f < reserve:
+		return HealthFull
+	case f < reserve+toInt64(total/100)*lowPct:
+		return HealthLow
+	}
+	return HealthReady
+}
+
+// toInt64 is v, at most 2^62 (the column and the contract are signed).
+func toInt64(v uint64) int64 {
+	return int64(min(v, 1<<62))
+}
+
+func usable(health string) bool { return health != HealthMissing && health != HealthUnwritable }
+
+// Place returns the location in use while it is neither missing nor unwritable.
+func (m *Manager) Place() (timeshift.Place, error) {
+	loc := m.snapshot()
+	if loc.ID == 0 || !usable(loc.Health) {
+		return timeshift.Place{}, fmt.Errorf("live storage %s: %w", loc.Health, timeshift.ErrStorageMissing)
+	}
+	root, err := paths.NewRoot(loc.Path)
+	if err != nil {
+		return timeshift.Place{}, errors.Join(timeshift.ErrStorageMissing, err)
+	}
+	return timeshift.Place{ID: loc.ID, Root: root}, nil
+}
+
+// Room checks p before a new piece of need bytes: marker, file system and mount, then the
+// reserve. What it finds becomes the health of the location in use; only a check with its write
+// probe lifts «missing» and «unwritable».
+func (m *Manager) Room(p timeshift.Place, need int64) error {
+	m.mu.Lock()
+	loc, ok := m.old[p.ID]
+	if p.ID == m.cur.ID {
+		loc, ok = m.cur, p.ID != 0 && usable(m.cur.Health)
+	}
+	m.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("live storage %d: %w", p.ID, timeshift.ErrStorageMissing)
+	}
+	_, err := m.verify(loc)
+	var free, total uint64
+	if err == nil {
+		free, total, err = m.o.Free(loc.Path)
+	}
+	if err != nil {
+		m.found(p.ID, HealthMissing, 0, 0)
+		return errors.Join(timeshift.ErrStorageMissing, err)
+	}
+	reserve := reserveOf(loc, total)
+	if toInt64(free)-max(need, 0) < reserve {
+		m.found(p.ID, HealthFull, free, total)
+		return fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, timeshift.ErrStorageFull)
+	}
+	m.found(p.ID, spaceHealth(loc, free, total), free, total)
+	return nil
+}
+
+// Failed takes a write error on p (10 10.3): a full disk is «full», anything else «unwritable».
+func (m *Manager) Failed(p timeshift.Place, err error) {
+	health := HealthUnwritable
+	if noSpace(err) {
+		health = HealthFull
+	}
+	m.o.Logger.Warn("live storage write", "location_id", p.ID, "health", health, "err", err)
+	m.found(p.ID, health, 0, 0)
+}
+
+// found takes a health that a writer found, if id is the location in use, and has Run save it. It
+// neither blocks nor waits for the database.
+func (m *Manager) found(id int64, health string, free, total uint64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if id == 0 || id != m.cur.ID || !usable(m.cur.Health) || m.cur.Health == health {
+		return
+	}
+	m.setHealthLocked(health, free, total)
+	select {
+	case m.dirty <- struct{}{}:
+	default:
+	}
+}
+
+// Health is the health of the location in use and since when.
+func (m *Manager) Health() (string, time.Time) {
+	loc := m.snapshot()
+	return loc.Health, loc.HealthSince
+}
+
+// FactoryCap is the factory cap of the location in use (W-7); 0 without a location.
+func (m *Manager) FactoryCap() int64 { return m.snapshot().CapBytes }
