@@ -30,6 +30,28 @@ func pieceName(n int) string { return fmt.Sprintf("%06d.ts", n) }
 
 func piecePath(dir string, n int) string { return path.Join(dir, pieceName(n)) }
 
+// errOccupied: the folder name of the tune is taken (a foreign file in an old folder, an owner that
+// does not let go). It says nothing about the location.
+var errOccupied = errors.New("timeshift: the folder of the tune is taken")
+
+// newDir creates the folder of a new buffer. When the tune had a buffer before whose folder could
+// not be deleted (the share was away), its leftover goes first: a buffer never writes into a
+// folder that it did not create. The caller holds the name (Pool.take).
+func newDir(s Space, p Place, dir string) error {
+	create := func() error { return makeDir(p, dir) }
+	err := s.Do(p, create)
+	if !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	if _, _, err = removeDir(s, p, dir); errors.Is(err, ErrNotResponding) {
+		return err
+	}
+	if err = s.Do(p, create); errors.Is(err, fs.ErrExist) {
+		return errors.Join(errOccupied, err)
+	}
+	return err
+}
+
 // makeDir creates the folder of a buffer (0700). An existing entry of that name is an error: a
 // folder is never taken over.
 func makeDir(p Place, dir string) error {

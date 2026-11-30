@@ -31,11 +31,12 @@ type Pool struct {
 	capBytes   int64
 	capAt      time.Time // when the cap last left no room; zero = not since its last change
 	open       map[Owner]*Buffer
-	// busy counts the buffers per folder name, from before the folder exists until its files are
-	// gone. The name (session and tune) belongs to one buffer, so it alone protects a folder: a
-	// location has another ID after every move, and links, bind mounts or a share mounted twice
-	// show one folder under several paths, device and inode numbers.
-	busy        map[string]int
+	// busy holds the folder names that have an owner: a buffer, from before its folder exists until
+	// its files are gone, or a sweep that deletes the folder. The name (session and tune) alone
+	// protects a folder: a location has another ID after every move, and links, bind mounts or a
+	// share mounted twice show one folder under several paths, device and inode numbers.
+	busy        map[string]bool
+	freed       chan struct{} // closed and replaced when a folder name is free again
 	closed      bool
 	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
 	lastPlace   int64     // the ID of the location in use at the last look
@@ -45,7 +46,12 @@ type Pool struct {
 	orphanCount int
 	lastCleanup time.Time
 	wg          sync.WaitGroup // deletions
+
+	after func(d time.Duration, fn func()) (stop func() bool) // time.AfterFunc; tests replace it
 }
+
+// takeLimit is how long Open waits for the owner of its folder name: a deletion of a leftover.
+const takeLimit = 20 * time.Second
 
 // NewPool returns a pool with the settings of o.
 func NewPool(o Options) *Pool {
@@ -70,8 +76,9 @@ func NewPool(o Options) *Pool {
 	if o.OrphanTick <= 0 {
 		o.OrphanTick = time.Minute
 	}
-	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]int{}, notAlive: map[Owner]time.Time{},
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), notAlive: map[Owner]time.Time{},
 		orphanSeen: map[string]time.Time{}}
+	p.after = func(d time.Duration, fn func()) func() bool { return time.AfterFunc(d, fn).Stop }
 	p.SetSettings(o.MaxMinutes, o.CapBytes)
 	return p
 }
@@ -171,23 +178,11 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 	if !owner.Valid() {
 		return nil, ErrOwner
 	}
-	place, err := p.o.Space.Place()
+	place, err := p.take(owner)
 	if err != nil {
 		p.lost(err)
 		return nil, err
 	}
-	p.mu.Lock()
-	if p.closed {
-		p.mu.Unlock()
-		return nil, ErrClosed
-	}
-	if _, dup := p.open[owner]; dup {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("timeshift: buffer of %s open: %w", owner.Dir(), ErrOwner)
-	}
-	p.lastPlace = place.ID
-	p.busy[owner.Dir()]++
-	p.mu.Unlock()
 	opened := false
 	defer func() {
 		if !opened {
@@ -200,7 +195,13 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		p.lost(err)
 		return nil, err
 	}
-	if err := p.o.Space.Do(place, func() error { return makeDir(place, b.dir) }); err != nil {
+	err = newDir(p.o.Space, place, b.dir)
+	if errors.Is(err, errOccupied) { // the state of one folder, not of the location
+		err = errors.Join(ErrStorageMissing, err)
+		p.lost(err)
+		return nil, err
+	}
+	if err != nil {
 		p.o.Space.Failed(place, err)
 		if errors.Is(err, errNoSpace) {
 			return nil, errors.Join(ErrStorageFull, err)
@@ -245,6 +246,44 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		close(b.finished)
 	}()
 	return b, nil
+}
+
+// take gives the folder name of owner to its new buffer and returns the location in use. Two
+// owners of one name would delete or write each other's pieces, so it waits for the one before (a
+// sweep or the buffer before that still deletes), at most takeLimit.
+func (p *Pool) take(owner Owner) (Place, error) {
+	var late chan struct{}
+	for {
+		p.mu.Lock()
+		if p.closed {
+			p.mu.Unlock()
+			return Place{}, ErrClosed
+		}
+		if _, dup := p.open[owner]; dup {
+			p.mu.Unlock()
+			return Place{}, fmt.Errorf("timeshift: buffer of %s open: %w", owner.Dir(), ErrOwner)
+		}
+		if !p.busy[owner.Dir()] {
+			place, err := p.o.Space.Place()
+			if err == nil {
+				p.lastPlace = place.ID
+				p.busy[owner.Dir()] = true
+			}
+			p.mu.Unlock()
+			return place, err
+		}
+		freed := p.freed
+		p.mu.Unlock()
+		if late == nil {
+			late = make(chan struct{})
+			defer p.after(takeLimit, func() { close(late) })()
+		}
+		select {
+		case <-freed:
+		case <-late:
+			return Place{}, errors.Join(ErrStorageMissing, errOccupied)
+		}
+	}
 }
 
 // room makes room for need bytes before a new piece of b (nil: a new buffer): the cap over all
@@ -382,13 +421,13 @@ func (p *Pool) gone(b *Buffer) {
 	p.wg.Done()
 }
 
-// release ends the protection of the folder name dir by one buffer.
+// release gives the folder name dir back.
 func (p *Pool) release(dir string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.busy[dir]--; p.busy[dir] <= 0 {
-		delete(p.busy, dir)
-	}
+	delete(p.busy, dir)
+	close(p.freed)
+	p.freed = make(chan struct{})
 }
 
 // Close ends every buffer (shutdown) and waits until their files are deleted.
@@ -524,10 +563,13 @@ func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanu
 		for _, dir := range dirs {
 			key := path.Join(pl.Root.Dir(), dir)
 			p.mu.Lock()
-			active := p.busy[dir] > 0
+			active := p.busy[dir]
 			first, ok := p.orphanSeen[key]
 			if !active && !ok {
 				p.orphanSeen[key], first = now, now
+			}
+			if !active && now.Sub(first) >= after {
+				p.busy[dir] = true // no buffer takes the name while its folder is deleted
 			}
 			p.mu.Unlock()
 			if active {
@@ -540,6 +582,7 @@ func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanu
 				continue
 			}
 			files, n, err := removeDir(p.o.Space, pl, dir)
+			p.release(dir)
 			res.NotResponding = res.NotResponding || errors.Is(err, ErrNotResponding)
 			if err != nil {
 				p.log().Warn("live timeshift: orphan not fully deleted", "buffer", dir, "files", files, "error", err)
