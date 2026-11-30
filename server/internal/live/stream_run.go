@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -268,10 +269,21 @@ func (st *stream) loop() *StreamError {
 				return &StreamError{Code: CodeRejected}
 			}
 			if src.otherOpenOrRecent(st, now, s.k.patternWindow) {
-				// Pattern A: the source refuses a further connection. Nothing of lower rank
-				// holds a connection in stage 1a (streams without a hold gave way before the
-				// attempt), so try again after 1 s and 2 s, then give up without a lock.
+				// Pattern A: the source refuses a further connection. A viewer gets the one
+				// connection: what ranks below him on the source gives way (a preload,
+				// «automatisch», a check, a durable channel without consumer, 8.2) and he
+				// connects again at once; otherwise try again after 1 s and 2 s, then give up
+				// without a lock.
 				s.markPatternLocked(src, st, patternRejection, now)
+				if st.consumersLocked() > 0 {
+					if waits, ended := s.giveWayLocked(st, src.id); ended {
+						s.mu.Unlock()
+						for _, w := range waits {
+							st.waitEnd(w)
+						}
+						continue
+					}
+				}
 				if rejectTries < len(s.k.rejectRetries) {
 					d := s.k.rejectRetries[rejectTries]
 					rejectTries++
@@ -385,13 +397,17 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 
 // prepare makes room for a connection to the source of e (04 5.3 «Vor einem Verbindungsaufbau»):
 // streams of the same source without a hold end first and the server waits for the end of their
-// connection, at most 1 s. In single-stream operation no second connection is opened: a holder
-// gets «Quelle lehnt eine weitere Verbindung ab». A nil client: resolve again.
+// connection, at most 1 s. In single-stream operation a viewer gets the one connection: what ranks
+// below him on the source gives way first (giveWayLocked); every other holder gets «Quelle lehnt
+// eine weitere Verbindung ab» while another connection is open. A nil client: resolve again.
 func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	s := st.s
 	s.mu.Lock()
 	src := s.sourceLocked(e.SourceID)
 	var waits []<-chan struct{}
+	if src.single(s.now()) && st.consumersLocked() > 0 {
+		waits, _ = s.giveWayLocked(st, e.SourceID)
+	}
 	for _, o := range s.streams {
 		if o == st || o.cur.SourceID != e.SourceID {
 			continue
@@ -399,7 +415,7 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 		if !o.ending && len(o.holds) == 0 {
 			s.endLocked(o, &StreamError{Code: CodeCapacity}, "connection")
 		}
-		if o.ending {
+		if o.ending && !slices.Contains(waits, o.done) {
 			waits = append(waits, o.done)
 		}
 	}
@@ -417,6 +433,30 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 		return src, nil, nil
 	}
 	return src, c, nil
+}
+
+// giveWayLocked ends the streams on the source that rank below a consumer in the order of 8.2 (no
+// hold, preload, «automatisch», check, a durable channel without consumer), so that a viewer gets
+// the one connection of a source that allows only one (patterns A and B, 5.3; review of stage 3,
+// H1). A durable channel is deferred first (yielded, E-28-30 (a)) and comes back by itself. It
+// returns the ends to wait for and whether it ended a stream now.
+func (s *Service) giveWayLocked(st *stream, sourceID int64) (waits []<-chan struct{}, ended bool) {
+	for _, o := range s.streams {
+		if o == st || o.cur.SourceID != sourceID {
+			continue
+		}
+		if !o.ending && o.stepLocked() < stepConsumer {
+			if o.stepLocked() == stepDurable {
+				s.yieldLocked(o)
+			}
+			s.endLocked(o, &StreamError{Code: CodeRejected}, "yielded")
+			ended = true
+		}
+		if o.ending {
+			waits = append(waits, o.done)
+		}
+	}
+	return waits, ended
 }
 
 // receive makes one connection attempt and receives until it ends. kicked: a command ended it

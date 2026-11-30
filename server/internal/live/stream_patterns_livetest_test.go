@@ -3,6 +3,7 @@
 package live
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -324,6 +325,61 @@ func TestPatternB(t *testing.T) {
 	h1.Release(EndOther)
 	e.idle(2 * time.Second)
 	e.checkNoLock(t, 1)
+}
+
+// TestPatternViewerTakesTheConnection (review of stage 3, H1): a source that allows one connection
+// gives it to a viewer; what ranks below him in 8.2 gives way instead of the viewer being refused.
+// Pattern A (the source refuses the second connection): a check or a permanent channel without a
+// consumer holds the connection, the first attempt of the viewer is refused, the lower stream ends
+// and the viewer connects. Pattern B (single-stream operation after an earlier displacement): the
+// permanent channel holds the connection, the viewer's stream ends it before it connects.
+func TestPatternViewerTakesTheConnection(t *testing.T) {
+	cases := []struct {
+		name   string
+		mode   livetest.AccessMode
+		kind   holdKind
+		single bool
+	}{
+		{"A check", livetest.RejectNext, holdCheck, false},
+		{"A permanent", livetest.RejectNext, holdPermanent, false},
+		{"B permanent", livetest.DropOlder, holdPermanent, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t, speed)
+			e.sim.SetAccess("acc", livetest.Access{Mode: c.mode, Max: 1})
+			e.channel(1, "a", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
+			e.channel(2, "b", 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
+			low, err := e.svc.acquireKind(t.Context(), 1, c.kind, "low")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			if err := low.Wait(ctx); err != nil {
+				t.Fatalf("the %s stream: %v", c.kind, err)
+			}
+			if c.single {
+				e.svc.mu.Lock()
+				e.svc.markPatternLocked(e.svc.sourceLocked(1), e.svc.streams[1], patternDisplacement, e.svc.now())
+				e.svc.mu.Unlock()
+			}
+			h := e.acquire(2, "s2")
+			if code := waitHoldEnd(t, low, 3*time.Second); code != CodeRejected {
+				t.Fatalf("the %s stream ended with %q, want %q", c.kind, code, CodeRejected)
+			}
+			readSome(t, h, 200_000)
+			if h.Err() != nil {
+				t.Fatalf("the viewer was ended: %v", h.Err())
+			}
+			if n := e.sim.AccessStats("acc").Open; n != 1 {
+				t.Fatalf("%d connections open, want the viewer's", n)
+			}
+			h.Release(EndOther)
+			e.idle(2 * time.Second)
+			e.checkNoLock(t, 1)
+		})
+	}
 }
 
 // TestChannelDisabled is AK-L-313 (without recordings): disabling a channel ends nothing that
