@@ -60,6 +60,12 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	if ended, by := ss.endState(); ended {
 		return model.LiveHeartbeat{}, goneErr(by)
 	}
+	if hb.ZapUIOpen {
+		// The channel list or the zap overlay is open: the preloading starts again (05 6).
+		if zp, ok := s.streams.(zapper); ok {
+			zp.zapUIOpen(ss.id)
+		}
+	}
 	out := model.LiveHeartbeat{State: stateStarting, ExpiresInSeconds: int(HeartbeatTimeout / time.Second)}
 	if t != nil {
 		st := t.status()

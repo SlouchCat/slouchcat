@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -105,5 +106,31 @@ func TestPreloadKnobs(t *testing.T) {
 	}
 	if k := defaultPreKnobs(10); k.dwell.Milliseconds() != 200 || k.hold.Seconds() != 18 {
 		t.Fatalf("scaled knobs %+v", k)
+	}
+}
+
+// TestPreloadServerTiming: the partial times of a tune in their order with the fixed names; a part
+// not reached yet is left out, total is always last (05 8.5, AK-L-086 server part).
+func TestPreloadServerTiming(t *testing.T) {
+	base := time.Now()
+	at := func(ms int) time.Time { return base.Add(time.Duration(ms) * time.Millisecond) }
+	tn := &tune{tStart: base, tAdmit: at(5)}
+	names := func(ts []model.LiveTiming) []string {
+		var out []string
+		for _, x := range ts {
+			out = append(out, x.Name)
+		}
+		return out
+	}
+	if got := tn.timing(at(100)); !slices.Equal(names(got), []string{"admit", "total"}) || got[1].Duration != 100*time.Millisecond {
+		t.Fatalf("connecting: %+v", got)
+	}
+	tn.tReady, tn.tParams, tn.tSegment = at(20), at(30), at(70)
+	got := tn.timing(at(80))
+	want := []model.LiveTiming{{Name: "admit", Duration: 5 * time.Millisecond}, {Name: "receive", Duration: 15 * time.Millisecond},
+		{Name: "params", Duration: 10 * time.Millisecond}, {Name: "segment", Duration: 40 * time.Millisecond},
+		{Name: "total", Duration: 80 * time.Millisecond}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("live: %+v", got)
 	}
 }
