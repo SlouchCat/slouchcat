@@ -2,9 +2,12 @@ import type { Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import {
+  channel as adminChannel,
   blockedOverview,
   blockedSource,
+  channelRow,
   config,
+  diagnostics,
   homeSource,
   importItems,
   imports,
@@ -16,13 +19,7 @@ import {
   sources,
   stubLive,
 } from './admin-live-stubs';
-import {
-  expectFocusOn,
-  expectNoFocusTrap,
-  expectVisibleFocus,
-  resetFocus,
-  tabTo,
-} from './keyboard';
+import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
 import {
   channel,
   channelPage,
@@ -34,8 +31,8 @@ import {
   type StubChannel,
 } from './live-stubs';
 
-// «Nicht freigegeben» (contract 1.50.0): the streams of a channel are targets in the home network
-// that nobody confirmed. A missing confirmation is no outage: viewers read who can change it and
+// «Noch nicht freigegeben» (contract 1.50.0): the streams of a channel are targets in the home
+// network that nobody confirmed. A missing confirmation is no outage: viewers read who can change it and
 // get no «Erneut versuchen» (LS-01 to LS-03, LS-07), the administration says how many channels
 // cannot be watched and leads to «Ziele im Heimnetz» of the source (LA-01 to LA-04). Rule 8: Tab,
 // Enter, Escape, browser back, visible focus, no focus trap. Against typed stubs; the same against
@@ -45,8 +42,8 @@ test.use({ serviceWorkers: 'block' });
 
 type Schemas = components['schemas'];
 
-const STATUS = 'Nicht freigegeben';
-const WHO = 'Der Server-Admin muss die Quelle freigeben';
+const STATUS = 'Noch nicht freigegeben';
+const WHO = 'Gilt für alle Profile. Der Server-Admin kann das ändern.';
 
 const channels: StubChannel[] = [
   channel(1, { favorite: true }),
@@ -125,10 +122,16 @@ test('viewers: «Nicht freigegeben» with who can change it, no outage, no retry
   // LS-07: one sentence, «Anderer Sender» and nothing to try again, which would never help.
   const error = page.getByTestId('live-error');
   await expect(error).toContainText(
-    'Dieser Sender ist noch nicht freigegeben. Der Server-Admin muss die Quelle zuerst freigeben.',
+    'Dieser Sender ist noch nicht freigegeben. Das gilt für alle Profile. Der Server-Admin kann das ändern.',
   );
   await expect(error).not.toContainText('nicht erreichbar');
   await expect(error.getByRole('button')).toHaveText(['Anderer Sender']);
+  // This profile may open the administration: the way to the sources (LA-02). Nothing is live.
+  await expect(error.getByRole('link', { name: 'Quellen verwalten' })).toHaveAttribute(
+    'href',
+    '/admin/live/sources',
+  );
+  await expect(page.getByText('LIVE', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/\.invalid|\d+\.\d+\.\d+\.\d+|:\/\//)).toHaveCount(0);
   const tunes = () =>
     calls.filter((call) => call.method === 'POST' && /sessions$|tune$/.test(call.url)).length;
@@ -138,7 +141,12 @@ test('viewers: «Nicht freigegeben» with who can change it, no outage, no retry
   const other = error.getByRole('button', { name: 'Anderer Sender' });
   await resetFocus(page);
   await tabTo(page, other, 20);
+  await tabTo(page, error.getByRole('link', { name: 'Quellen verwalten' }), 2);
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusOn(page, other);
   await page.keyboard.press('Enter');
+  // The list answers the error: the card does not shine through it.
+  await expect(error).toBeHidden();
   const zap = page.getByRole('region', { name: 'Senderliste' });
   const current = zap.getByRole('button', { name: /^2 Testkanal 2 Einschalten/ });
   await expect(current).toContainText(STATUS);
@@ -155,6 +163,28 @@ test('viewers: «Nicht freigegeben» with who can change it, no outage, no retry
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/\/live\/watch\//);
 });
+
+for (const [who, change] of [
+  ['a user', { role: 'user' }],
+  ['a profile that is not the primary one of an administrator', { isPrimary: false }],
+] as const) {
+  test(`the player of ${who} has no way into the administration`, async ({ page }) => {
+    await stubWatching(page);
+    await page.route('**/api/v1/auth/session', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as Schemas['SessionInfo'];
+      body.live = { tv: true };
+      if ('role' in change) body.account.role = change.role;
+      else if (body.profile) body.profile.isPrimary = change.isPrimary;
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/live/watch/2');
+    const error = page.getByTestId('live-error');
+    await expect(error).toContainText('Dieser Sender ist noch nicht freigegeben.');
+    await expect(error.getByRole('button')).toHaveText(['Anderer Sender']);
+    await expect(error.getByRole('link')).toHaveCount(0);
+  });
+}
 
 /** «Ziele im Heimnetz» of LA-03 is open and has the focus. */
 async function expectInTargets(page: Page, sourceId: number) {
@@ -175,7 +205,7 @@ async function expectInTargets(page: Page, sourceId: number) {
 }
 
 const NOTICE = /^1.204 Sender von «Heimliste Beispiel» sind nicht freigegeben\.$/;
-const BODY = /Das ist keine Störung: .* Schauen ist erst möglich, wenn du die Ziele freigibst\./;
+const BODY = 'Das ist keine Störung. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.';
 
 test('LA-01 and LA-02: the count, the notice and the jump to «Ziele im Heimnetz» @keyboard', async ({
   page,
@@ -197,14 +227,15 @@ test('LA-01 and LA-02: the count, the notice and the jump to «Ziele im Heimnetz
   await page.goto('/admin/live');
   const strip = page.getByRole('group', { name: 'Live-TV in Zahlen' });
   await expect(strip).toContainText('Eingeschränkt');
-  await expect(strip).toContainText(/1.204 Sender nicht freigegeben/);
+  // «Sender» says the number, «Zustand» only why.
+  await expect(strip).toContainText('EingeschränktSender nicht freigegeben');
   await expect(strip).toContainText(/von 1.616 · 0 gestört · 1.204 nicht freigegeben/);
   const attention = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' });
   await expect(attention.getByRole('listitem')).toHaveText([
-    /1.204 Sender von «Heimliste Beispiel» sind nicht freigegeben und lassen sich nicht schauen, bis du die Ziele im Heimnetz freigibst\./,
+    /1.204 Sender von «Heimliste Beispiel» sind nicht freigegeben\. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst\./,
   ]);
   await resetFocus(page);
-  await tabTo(page, attention.getByRole('link', { name: 'Ziele im Heimnetz öffnen' }), 60);
+  await tabTo(page, attention.getByRole('link', { name: 'Diese Ziele freigeben' }), 60);
   await page.keyboard.press('Enter');
   await expectInTargets(page, 5);
   await page.goBack();
@@ -227,24 +258,41 @@ test('LA-01 and LA-02: the count, the notice and the jump to «Ziele im Heimnetz
   await expect(notice.getByText(NOTICE)).toBeVisible();
   await expect(notice).toContainText(BODY);
   await resetFocus(page);
-  await tabTo(page, notice.getByRole('link', { name: 'Ziele im Heimnetz öffnen' }), 60);
+  // The notice is said once: the fold-out of its source names only networks and ports, the one of
+  // the other source the number and the way as well. Every way has the same name.
+  await table.getByRole('button', { name: 'Heimliste Beispiel', exact: true }).press('Enter');
+  await expect(
+    page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' }),
+  ).toContainText('192.168.1.0/24');
+  await expect(page.getByText(/Ohne Freigabe verbindet Slouchcat nicht\./)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveCount(1);
+  await table.getByRole('button', { name: 'Heimnetz Beispiel', exact: true }).press('Enter');
+  await expect(
+    page.getByText(
+      '15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveCount(2);
+  await resetFocus(page);
+  await tabTo(page, notice.getByRole('link', { name: 'Diese Ziele freigeben' }), 60);
   await page.keyboard.press('Enter');
   await expectInTargets(page, 5);
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 });
 
-test('LA-03: the fold opens itself, a saved target takes the notice away @keyboard', async ({
+test('LA-03: from the notice to the network and port, a target, and the notice is gone @keyboard', async ({
   page,
 }) => {
   let stored: Schemas['LiveSource'] = blockedSource;
   const calls = await stubLive(page, (method, path, _url, route) => {
     if (method === 'GET' && path === '/sources/5') return stored;
     if (method === 'GET' && path === '/sources') return [stored];
-    if (method === 'GET' && path === '/overview') return overview({ network: network() });
+    if (method === 'GET' && path === '/overview')
+      return stored.counts.notPermitted === 0 ? overview({ network: network() }) : blockedOverview;
     if (method === 'POST' && path === '/net-targets/resolve') {
       const body = route.request().postDataJSON() as Schemas['LiveNetTargetResolveRequest'];
-      return resolution(body.host, { portFrom: body.portFrom });
+      return resolution(body.host, { portFrom: body.portFrom, protocol: body.protocol });
     }
     if (method === 'PATCH' && path === '/sources/5') {
       stored = {
@@ -268,40 +316,180 @@ test('LA-03: the fold opens itself, a saved target takes the notice away @keyboa
     }
     return undefined;
   });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/live/sources/5');
-  const notice = page.getByRole('status').filter({ hasText: 'nicht freigegeben' });
-  await expect(notice.getByText(NOTICE)).toBeVisible();
-  await expect(notice).toContainText(BODY);
+  await expect(page.getByText(NOTICE)).toBeVisible();
+  await expect(page.getByText(BODY)).toBeVisible();
   const fold = page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true });
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(/^keine · 1.204 Sender warten$/)).toBeVisible();
+  // On a phone the save bar does not cover the button before anything is scrolled.
+  const jump = page.getByRole('button', { name: 'Diese Ziele freigeben' });
+  expect(
+    await jump.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const bar = document.querySelector('[data-save-bar]')!.getBoundingClientRect();
+      return window.scrollY === 0 && box.bottom < bar.top;
+    }),
+  ).toBe(true);
 
   // Folded by hand, the button of the notice opens it again and moves into it.
   await fold.press('Enter');
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await resetFocus(page);
-  await tabTo(page, notice.getByRole('button', { name: 'Ziele im Heimnetz öffnen' }), 40);
+  await tabTo(page, jump, 40);
   await page.keyboard.press('Enter');
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expectFocusOn(page, fold);
 
-  // From there Tab reaches the target; checked, taken, confirmed and saved by keyboard.
-  await tabTo(page, page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' }), 10);
+  // There the network and port to allow, and the steps; never an address (12 4.5). The one row
+  // brings its port and protocol, the device stays empty.
+  const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
+  await expect(waiting.getByRole('listitem').first()).toContainText(
+    'http · 192.168.1.0/24 · Port 9981',
+  );
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /192\.168\.1\.0\/24.*1.204 Sender$/,
+    'Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.',
+    'Wähle «Prüfen» und danach «Als Ziel übernehmen».',
+    'Bestätige die Freigabe und wähle «Speichern».',
+  ]);
+  const device = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
+  const port = page.getByRole('textbox', { name: 'Port', exact: true });
+  await expect(device).toHaveValue('');
+  await expect(port).toHaveValue('9981');
+  await expect(page.getByRole('radio', { name: /Abruf über HTTP oder HTTPS/ })).toBeChecked();
+  await expect(page.getByText('192.168.1.20', { exact: true })).toHaveCount(0);
+
+  // Device, «Prüfen», «Als Ziel übernehmen», the confirmation, «Speichern»: all by Tab and key.
+  await tabTo(page, device, 10);
   await page.keyboard.type('192.168.1.20');
-  await tabTo(page, page.getByRole('textbox', { name: 'Port', exact: true }), 5);
-  await page.keyboard.type('9981');
+  await tabTo(page, port, 5);
+  await tabTo(page, page.getByRole('button', { name: 'Prüfen' }), 5);
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Als Ziel übernehmen' }).press('Enter');
-  const v3 = page.getByRole('checkbox', { name: /Mit dieser Freigabe darf Slouchcat/ });
-  await v3.focus();
+  const take = page.getByRole('button', { name: 'Als Ziel übernehmen' });
+  await expect(take).toBeVisible();
+  await tabTo(page, take, 5);
+  await page.keyboard.press('Enter');
+  await expectFocusOn(page, device);
+  await tabTo(page, page.getByRole('checkbox', { name: /Mit dieser Freigabe darf Slouchcat/ }), 12);
   await page.keyboard.press('Space');
-  const save = page.getByRole('button', { name: 'Speichern' });
-  await save.focus();
-  await expectVisibleFocus(page);
+  await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 20);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('«Heimliste Beispiel» ist gespeichert.')).toBeVisible();
-  await expect(notice).toHaveCount(0);
+  await expect(
+    page.getByText('«Heimliste Beispiel» ist gespeichert.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText('1 bestätigt', { exact: true })).toBeVisible();
+  expect(calls.find((call) => call.url === '/net-targets/resolve')?.body).toEqual({
+    host: '192.168.1.20',
+    portFrom: 9981,
+    protocol: 'tcp',
+    sourceId: 5,
+  });
   expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
 });
+
+test('LA-03: below half the fold opens without the notice, a save says what still waits @keyboard', async ({
+  page,
+}) => {
+  const counts = { ...homeSource.counts, notPermitted: 15 };
+  const some = { ...homeSource, counts } satisfies Schemas['LiveSource'];
+  await stubLive(page, (method, path, _url, route) => {
+    if (method === 'GET' && path === '/sources/4') return some;
+    if (method === 'GET' && path === '/sources') return [some];
+    // Not in «Braucht Aufmerksamkeit»: the server says it is less than half.
+    if (method === 'GET' && path === '/overview') return overview({ network: network() });
+    if (method === 'POST' && path === '/net-targets/resolve') {
+      const body = route.request().postDataJSON() as Schemas['LiveNetTargetResolveRequest'];
+      return resolution(body.host, { portFrom: body.portFrom, hostname: true });
+    }
+    if (method === 'PATCH' && path === '/sources/4') return { ...some, name: 'Heimnetz neu' };
+    return undefined;
+  });
+  await page.goto('/admin/live/sources/4');
+  await expect(page.getByRole('heading', { level: 1, name: 'Heimnetz Beispiel' })).toBeVisible();
+  await expect(page.getByText(BODY)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('2 bestätigt · 15 Sender warten · Schnittstelle eth0')).toBeVisible();
+  // Two rows: none of them is the port to suggest.
+  const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
+  await expect(waiting).toContainText('udp · 239.10.1.0/24 · Port 5000');
+  await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('');
+
+  await page.getByRole('button', { name: 'Allgemein', exact: true }).press('Enter');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Heimnetz neu');
+  const save = page.getByRole('button', { name: 'Speichern' });
+  await resetFocus(page);
+  await tabTo(page, save, 60);
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('status').filter({
+      hasText: '«Heimnetz neu» ist gespeichert. 15 Sender sind noch nicht freigegeben.',
+    }),
+  ).toBeVisible();
+});
+
+test('one blocked channel, and an old import whose targets are allowed now', async ({ page }) => {
+  const run = {
+    ...imports[0],
+    counts: { ...imports[0].counts, blockedLocal: 15 },
+  } satisfies Schemas['LiveImport'];
+  const one = {
+    ...blockedSource,
+    counts: { ...blockedSource.counts, channels: 1, active: 1, notPermitted: 1 },
+    localNotAllowed: [{ network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 1 }],
+  } satisfies Schemas['LiveSource'];
+  let current: Schemas['LiveSource'] = one;
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/sources') return [current];
+    if (path === '/sources/5') return current;
+    if (path === '/overview')
+      return {
+        ...blockedOverview,
+        attention: [{ ...blockedOverview.attention[0], count: 1 }],
+      } satisfies Schemas['LiveOverview'];
+    if (path.endsWith('/imports')) return [run];
+    if (path === '/imports/9') return run;
+    if (path === '/imports/9/items') return { items: [], total: 0, offset: 0 };
+    return undefined;
+  });
+  await page.goto('/admin/live/sources');
+  await expect(
+    page.getByText('1 Sender von «Heimliste Beispiel» ist nicht freigegeben.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(BODY)).toBeVisible();
+
+  // LA-04 says what is blocked now (one entry), not what the run had (15).
+  await page.goto('/admin/live/sources/5/import/9');
+  await expect(
+    page.getByText('1 Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Dieser Eintrag lässt sich erst nach der Freigabe schauen.'),
+  ).toBeVisible();
+  // Once allowed, the run only says what it was: nothing to do, no warning.
+  current = {
+    ...one,
+    counts: { ...one.counts, notPermitted: 0 },
+    localNotAllowed: [],
+  };
+  await page.reload();
+  await expect(
+    page.getByText(
+      'Bei diesem Import zeigten 15 Einträge auf Ziele im Heimnetz ausserhalb der Freigabe.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveCount(0);
+  await expect(page.getByText(/erst nach der Freigabe/)).toHaveCount(0);
+});
+
+const ENTRIES = 'Diese Einträge lassen sich erst nach der Freigabe schauen.';
 
 test('a new source and its import: the notice stands where the administrator lands @keyboard', async ({
   page,
@@ -326,12 +514,12 @@ test('a new source and its import: the notice stands where the administrator lan
     if (path === '/sources') return created ? [blockedSource] : [];
     if (path === '/sources/5') return blockedSource;
     if (path.endsWith('/imports')) return [run];
-    if (path === '/imports/9') return run;
+    if (path === '/imports/9') return created ? run : { ...run, outcome: 'preview' };
     if (path === '/imports/9/items') {
       const items = importItems[url.searchParams.get('kind') ?? 'new'] ?? [];
       return { items, total: items.length, offset: 0 };
     }
-    if (path === '/overview') return overview({ network: network() });
+    if (path === '/overview') return created ? blockedOverview : overview({ network: network() });
     return undefined;
   });
   await page.goto('/admin/live/sources/new');
@@ -346,7 +534,13 @@ test('a new source and its import: the notice stands where the administrator lan
   await next.press('Enter');
   // The preview says it before anything is stored (LA-04, with the way back to step 2a).
   await expect(page.getByText(/^1.204 Einträge zeigen auf Ziele im Heimnetz/)).toBeVisible();
-  await expect(page.getByText(BODY)).toBeVisible();
+  await expect(page.getByText(ENTRIES)).toBeVisible();
+  // The preview knows no networks yet (contract): it says where they stand.
+  await expect(
+    page.getByText(
+      'Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter «Ziele im Heimnetz».',
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
   await next.press('Enter');
   await next.press('Enter');
@@ -357,15 +551,206 @@ test('a new source and its import: the notice stands where the administrator lan
   const notice = page.getByRole('status').filter({ hasText: 'nicht freigegeben' });
   await expect(notice.getByText(NOTICE)).toBeVisible();
   await resetFocus(page);
-  await tabTo(page, notice.getByRole('link', { name: 'Ziele im Heimnetz öffnen' }), 60);
+  await tabTo(page, notice.getByRole('link', { name: 'Diese Ziele freigeben' }), 60);
   await page.keyboard.press('Enter');
   await expectInTargets(page, 5);
 
-  // LA-04 of a later import: the same words, its button leads there as well.
+  // LA-04 of a later import: what is blocked now with its networks, and the same way.
   await page.goto('/admin/live/sources/5/import/9');
-  await expect(page.getByText(BODY)).toBeVisible();
+  await expect(page.getByText(ENTRIES)).toBeVisible();
+  await expect(page.getByText('http · 192.168.1.0/24 · Port 9981')).toBeVisible();
   await resetFocus(page);
   await tabTo(page, page.getByRole('link', { name: 'Diese Ziele freigeben' }), 80);
   await page.keyboard.press('Enter');
   await expectInTargets(page, 5);
+});
+
+/** LA-06 of a channel whose every stream is blocked. */
+const channel3 = () => ({
+  ...adminChannel(3),
+  status: 'not_permitted',
+  state: 'not_permitted',
+});
+
+test('channels imported but off: no count, but the fold and LA-04 say what to do @keyboard', async ({
+  page,
+}) => {
+  // Nobody sees the channels, so none counts and nothing is in «Braucht Aufmerksamkeit».
+  const off = {
+    ...blockedSource,
+    newChannelsEnabled: false,
+    counts: { ...blockedSource.counts, active: 0, notPermitted: 0 },
+  } satisfies Schemas['LiveSource'];
+  const run = {
+    ...imports[0],
+    counts: { new: 1_204, blockedLocal: 1_204 },
+  } satisfies Schemas['LiveImport'];
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/sources') return [off];
+    if (path === '/sources/5') return off;
+    if (path === '/overview') return overview({ network: network() });
+    if (path.endsWith('/imports')) return [run];
+    if (path === '/imports/9') return run;
+    if (path === '/imports/9/items') return { items: [], total: 0, offset: 0 };
+    return undefined;
+  });
+  // LA-04, where the import ends: the entries, their networks and the way to them.
+  await page.goto('/admin/live/sources/5/import/9');
+  await expect(page.getByText(ENTRIES)).toBeVisible();
+  await expect(page.getByText('http · 192.168.1.0/24 · Port 9981')).toBeVisible();
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('link', { name: 'Diese Ziele freigeben' }), 80);
+  await page.keyboard.press('Enter');
+  await expectInTargets(page, 5);
+
+  // LA-03 without the jump: no notice about channels, but the open fold with what waits.
+  await page.goto('/admin/live/sources/5');
+  await expect(
+    page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(/^keine · 1.204 Einträge warten$/)).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' }),
+  ).toContainText('192.168.1.0/24');
+  await expect(page.getByText(BODY)).toHaveCount(0);
+
+  // LA-02: no notice, the fold-out has the networks and the way.
+  await page.goto('/admin/live/sources?open=5');
+  await expect(page.getByText(/Ohne Freigabe verbindet Slouchcat nicht\./)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveCount(1);
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
+test('LA-01, LA-05, LA-06, LA-12 and LA-13 show the state and count no outage @keyboard', async ({
+  page,
+}) => {
+  const rows = [
+    { ...channelRow(2), notPermittedStreams: 1 },
+    {
+      ...channelRow(3),
+      status: 'not_permitted',
+      activeSourceName: undefined,
+      streamCount: 2,
+      notPermittedStreams: 2,
+    },
+  ] satisfies Schemas['AdminLiveChannelRow'][];
+  const waiting = {
+    channelId: 3,
+    channelName: 'Testkanal 3',
+    number: 3,
+    state: 'not_permitted',
+    error: 'live_channel_not_permitted',
+    reasons: ['permanent'],
+    since: minutesAgo(12),
+    viewers: 0,
+  } satisfies Schemas['LiveIngest'];
+  await stubLive(page, (method, path, url) => {
+    if (method !== 'GET') return undefined;
+    // Fewer than half of a source's channels: the server sends no entry.
+    if (path === '/overview')
+      return {
+        ...overview(),
+        counts: { ...overview().counts, disturbed: 0, ingests: 1, channelsNotPermitted: 1 },
+        attention: [],
+      } satisfies Schemas['LiveOverview'];
+    if (path === '/config') return config;
+    if (path === '/ingests') return [ingests[0], waiting];
+    if (path === '/diagnostics')
+      return {
+        ...diagnostics,
+        now: [
+          {
+            channelId: 15,
+            name: 'Testkanal Info',
+            kind: 'unreachable',
+            since: minutesAgo(29),
+          },
+          {
+            channelId: 3,
+            name: 'Testkanal 3',
+            kind: 'not_permitted',
+            since: minutesAgo(12),
+          },
+        ] satisfies Schemas['LiveDisturbance'][],
+      };
+    if (path === '/events') return { items: [], total: 0, offset: 0 };
+    if (path === '/sources') return sources;
+    if (path === '/groups' || path === '/schedules') return [];
+    if (path === '/duplicates') return { items: [], total: 0, offset: 0 };
+    if (path === '/channels') {
+      const items = url.searchParams.get('status') === 'not_permitted' ? [rows[1]] : rows;
+      return {
+        items,
+        total: items.length,
+        offset: 0,
+        counts: { active: 2, total: 2, byStatus: { not_permitted: 1 } },
+      };
+    }
+    if (path === '/channels/3')
+      return {
+        ...channel3(),
+        streams: channel3().streams.map((stream) => ({ ...stream, state: 'local_not_allowed' })),
+      };
+    return undefined;
+  });
+
+  // LA-01: never «Alles in Ordnung» beside «Eingeschränkt»; the waiting channel has no receiver.
+  await page.goto('/admin/live');
+  const attention = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' });
+  await expect(attention.getByRole('listitem')).toHaveText([
+    /^1 Sender ist noch nicht freigegeben\.Quellen verwalten$/,
+  ]);
+  await expect(page.getByText('Alles in Ordnung.')).toHaveCount(0);
+  await expect(
+    page.getByRole('list', { name: 'Aktive Eingänge' }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await resetFocus(page);
+  await tabTo(page, attention.getByRole('link', { name: 'Quellen verwalten' }), 60);
+
+  // LA-05: the mixed channel is available and shows its blocked stream; the filter by keyboard.
+  await page.goto('/admin/live/channels');
+  const table = page.getByRole('table', { name: 'Sender von Live-TV' });
+  const mixed = table.getByRole('row', { name: /Testkanal 2\b/ });
+  await expect(mixed).toContainText('Verfügbar');
+  await expect(mixed).toContainText('1 Stream nicht freigegeben');
+  // All of it is to be read, not cut off.
+  expect(
+    await mixed
+      .getByText('1 Stream nicht freigegeben')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await expect(mixed).not.toContainText('Gestört');
+  const all = table.getByRole('row', { name: /Testkanal 3\b/ });
+  await expect(all).toContainText('Ziel im Heimnetz nicht freigegeben');
+  await expect(all).not.toContainText(/Gestört|aktiv:|Streams nicht freigegeben/);
+  await page.getByLabel('Zustand').selectOption('not_permitted');
+  await expect(page).toHaveURL(/status=not_permitted/);
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+
+  // LA-06: the state, and no stream is the active one.
+  await page.goto('/admin/live/channels?edit=3');
+  const dialog = page.getByRole('dialog', { name: 'Testkanal 3' });
+  await expect(dialog).toContainText('Ziel im Heimnetz nicht freigegeben');
+  await expect(dialog.getByText('2 Quellen, keine freigegeben')).toBeVisible();
+  await expect(dialog.getByText(/aktiv: /)).toHaveCount(0);
+
+  // LA-12: one receiver, the waiting channel with its state and nothing to renew or to move.
+  await page.goto('/admin/live/streams');
+  await expect(page.getByText('1 von 8', { exact: true })).toBeVisible();
+  const ingest = page.getByRole('row', { name: /Testkanal 3/ });
+  await expect(ingest.getByText('Ziel im Heimnetz nicht freigegeben')).toHaveCount(1);
+  await expect(ingest.getByRole('button', { name: /neu verbinden/i })).toHaveCount(0);
+
+  // LA-13: not under «Jetzt gestört», but in a table of its own.
+  await page.goto('/admin/live/diagnostics');
+  const numbers = page.getByRole('group', { name: 'Überwachung in Zahlen' });
+  await expect(numbers).toContainText(/Jetzt gestört1(?!\d)/);
+  const disturbedNow = page.getByRole('table', { name: 'Jetzt gestört' });
+  await expect(disturbedNow).not.toContainText('Testkanal 3');
+  await expect(page.getByRole('heading', { level: 3, name: 'Nicht freigegeben' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Nicht freigegeben' })).toContainText('Testkanal 3');
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
 });

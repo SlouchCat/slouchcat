@@ -328,12 +328,17 @@ test('«Quelle ändern»: a changed resolution asks again, revoking asks with th
   });
   await page.goto('/admin/live/sources/4');
   await expect(page.getByRole('heading', { level: 1, name: 'Heimnetz Beispiel' })).toBeVisible();
-  // Folded with its summary (Marco's rule); Enter opens it.
+  // Entries wait outside the targets (stage 3): the fold opens itself and its summary says so.
+  // Enter folds it and opens it again.
   const panel = page.getByRole('button', { name: /Ziele im Heimnetz/ });
-  await expect(panel).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByText('2 bestätigt · Schnittstelle eth0')).toBeVisible();
+  await expect(panel).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    page.getByText('2 bestätigt · 15 Einträge warten · Schnittstelle eth0'),
+  ).toBeVisible();
   await resetFocus(page);
   await tabTo(page, panel, 40);
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Enter');
   await expect(panel).toHaveAttribute('aria-expanded', 'true');
 
@@ -453,7 +458,7 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   ).toBeVisible();
   await expect(
     page.getByText(
-      '15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.',
+      '15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.',
     ),
   ).toBeVisible();
   const rows = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
