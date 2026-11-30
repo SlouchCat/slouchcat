@@ -95,7 +95,7 @@ test('the list and the guide follow the session: a start that was refused shows 
   const listed = [channel(1), channel(2)];
   await watch(page, 2, {
     listed,
-    tuned: (id) => failed(listed[id - 1]!, 'live_channel_not_permitted'),
+    tuned: (id) => failed(listed[id - 1], 'live_channel_not_permitted'),
   });
   await expect(page.getByTestId('live-error')).toContainText('noch nicht freigegeben');
   await page.keyboard.press('c');
@@ -149,7 +149,7 @@ test('beside «nicht erreichbar» the chosen channel is marked but does not «l�
   const listed = [channel(1), channel(2)];
   await watch(page, 2, {
     listed,
-    tuned: (id) => failed(listed[id - 1]!, 'live_source_unreachable'),
+    tuned: (id) => failed(listed[id - 1], 'live_source_unreachable'),
   });
   const error = page.getByTestId('live-error');
   await expect(error).toContainText('nicht erreichbar');
@@ -178,9 +178,9 @@ test('the guide says that Enter switches to a channel that is not allowed yet @k
   const calls = await watch(page, 1, {
     listed,
     tuned: (id) =>
-      listed[id - 1]!.state === 'not_permitted'
-        ? failed(listed[id - 1]!, 'live_channel_not_permitted')
-        : liveSession(listed[id - 1]!, 1, { state: 'starting', startingReason: 'connecting' }),
+      listed[id - 1].state === 'not_permitted'
+        ? failed(listed[id - 1], 'live_channel_not_permitted')
+        : liveSession(listed[id - 1], 1, { state: 'starting', startingReason: 'connecting' }),
   });
   await page.keyboard.press('g');
   const guide = page.getByTestId('live-guide-overlay');

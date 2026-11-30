@@ -372,6 +372,50 @@ test('LA-01 on a phone: «Diese Ziele freigeben» is a target of 44 px', async (
   );
 });
 
+test('LA-02 and LA-03 with text at 200 %, and every control of LA-02 wholly in view by Tab @keyboard', async ({
+  page,
+}) => {
+  await stubLive(page, (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/overview') return blockedOverview;
+    if (path === '/sources') return [...sources, homeSource, blockedSource];
+    if (path === '/sources/5') return blockedSource;
+    if (path.endsWith('/imports')) return imports;
+    return undefined;
+  });
+  // The button of the notice breaks its label instead of widening the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const url of ['/admin/live/sources', '/admin/live/sources/5']) {
+    await page.goto(url);
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const free = page.getByRole('main').getByRole(url.endsWith('5') ? 'button' : 'link', {
+      name: 'Diese Ziele freigeben',
+    });
+    await expect
+      .poll(() => free.evaluate((element) => element.getBoundingClientRect().right))
+      .toBeLessThanOrEqual(390);
+  }
+
+  // At 1280 px the table scrolls sideways: a control it showed only in part comes wholly into view.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/admin/live/sources');
+  const frame = page.getByRole('table', { name: 'Quellen von Live-TV' }).locator('..');
+  await expect(frame).toBeVisible();
+  await resetFocus(page);
+  for (let presses = 0; presses < 60; presses += 1) {
+    await page.keyboard.press('Tab');
+    const cut = await frame.evaluate((box) => {
+      const focused = document.activeElement;
+      if (!focused || focused === box || !box.contains(focused)) return 0;
+      const own = focused.getBoundingClientRect();
+      const edge = box.getBoundingClientRect();
+      return Math.max(0, edge.left - own.left, own.right - edge.right);
+    });
+    expect(cut, `Tab ${presses + 1}`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('LA-03: from the notice to the network and port, a target, and the notice is gone @keyboard', async ({
   page,
 }) => {

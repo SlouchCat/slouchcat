@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent,
   type ReactNode,
 } from 'react';
 import { Icon } from './Icon';
@@ -125,6 +126,21 @@ function moveBetweenRows(event: KeyboardEvent) {
 }
 
 /**
+ * Tab to a control the frame shows only in part brings its whole width into view. Chromium and
+ * Firefox scroll a sideways box only for a control wholly outside it: at 1280 px «jetzt
+ * aktualisieren» of LA-02 stood 37 of 182 px in view with its focus ring cut off.
+ */
+function showWhole(event: FocusEvent<HTMLDivElement>) {
+  const frame = event.currentTarget;
+  if (event.target === frame) return;
+  const box = frame.getBoundingClientRect();
+  const own = event.target.getBoundingClientRect();
+  if (own.left < box.left) frame.scrollLeft -= box.left - own.left;
+  else if (own.right > box.right)
+    frame.scrollLeft += Math.min(own.right - box.right, own.left - box.left);
+}
+
+/**
  * A table of records (devices, streams) with header row and row headers. Each row's controls
  * (buttons, links) are in the Tab order; ↑/↓ jump between rows. On narrow screens the table
  * scrolls sideways inside its frame instead of widening the page. With `expand` a row folds out
@@ -195,6 +211,7 @@ export function DataTable<T>({
       // ends, measured in Firefox and Chromium. A table drawn whole keeps the stop: without a
       // control it may be the only way to scroll it by keyboard.
       tabIndex={virtual ? -1 : undefined}
+      onFocus={showWhole}
     >
       <table
         className={`${styles.table} ${layout === 'fixed' ? styles.fixed : ''}`}
