@@ -166,13 +166,6 @@ func (s *Service) CreateReminder(ctx context.Context, session model.Session, ref
 	case ok:
 		return toModel(open, t.Channel), false, nil
 	}
-	n, err := s.read.RemCountOpen(ctx, session.Profile.ID)
-	if err != nil {
-		return model.LiveReminder{}, false, fmt.Errorf("count open live reminders: %w", err)
-	}
-	if n >= model.MaxLiveOpenReminders {
-		return model.LiveReminder{}, false, (&model.ValidationError{}).Add("programmeRef", "limit")
-	}
 	id, err := ulid.New(ulid.Timestamp(now), rand.Reader) // never sequential (07 W-3)
 	if err != nil {
 		return model.LiveReminder{}, false, fmt.Errorf("live reminder id: %w", err)
@@ -182,8 +175,10 @@ func (s *Service) CreateReminder(ctx context.Context, session model.Session, ref
 		RemindAt: at.UnixMilli(), ChannelID: t.Channel.ID, EpgSourceID: nullInt(t.EPGSourceID), EpgXmltvID: nullString(t.XMLTVID),
 		ProgStartUtc: t.Start.UnixMilli(), ProgStopUtc: nullTime(t.Stop), ProgTitle: t.Title, ProgTitleNorm: t.TitleNorm,
 		ProgSubtitle: nullString(t.Subtitle), ProgEpisodeNs: nullString(t.EpisodeNS), ProgEpisodeOnscreen: nullString(t.Onscreen),
-		ProgExtID: nullString(t.ExtID), Now: now.UnixMilli()}
-	if err := s.write.RemInsert(ctx, p); err != nil {
+		ProgExtID: nullString(t.ExtID), Now: now.UnixMilli(), MaxOpen: model.MaxLiveOpenReminders}
+	// The limit of open reminders is checked by the insert itself (C6 of the review of stage 2).
+	inserted, err := s.write.RemInsert(ctx, p)
+	if err != nil {
 		if uniqueViolation(err) { // a second request for the same programme at the same moment
 			if r, ok, err2 := s.openFor(ctx, session.Profile.ID, t); err2 == nil && ok {
 				return toModel(r, t.Channel), false, nil
@@ -191,7 +186,15 @@ func (s *Service) CreateReminder(ctx context.Context, session model.Session, ref
 		}
 		return model.LiveReminder{}, false, fmt.Errorf("insert live reminder: %w", err)
 	}
+	if inserted == 0 {
+		return model.LiveReminder{}, false, (&model.ValidationError{}).Add("programmeRef", "limit")
+	}
+	// A reminder without its job would never fire: when the job cannot be queued the reminder
+	// goes again and the request fails (C7 of the review of stage 2).
 	if err := s.schedule(ctx, p.ID, at); err != nil {
+		if derr := s.write.RemDelete(context.WithoutCancel(ctx), p.ID); derr != nil {
+			err = errors.Join(err, fmt.Errorf("delete live reminder: %w", derr))
+		}
 		return model.LiveReminder{}, false, err
 	}
 	r, err := s.read.RemOpenFor(ctx, liveq.RemOpenForParams{ProfileID: session.Profile.ID, ChannelID: t.Channel.ID,
@@ -239,6 +242,11 @@ func (s *Service) UpdateReminder(ctx context.Context, session model.Session, rem
 	}
 	if at.UnixMilli() != r.RemindAt {
 		if err := s.schedule(ctx, r.ID, at); err != nil {
+			// The old job still knows the old moment: the old lead time stays (C7 of the review).
+			if _, rerr := s.write.RemSetLead(context.WithoutCancel(ctx), liveq.RemSetLeadParams{LeadMinutes: r.LeadMinutes,
+				RemindAt: r.RemindAt, Now: now.UnixMilli(), ID: r.ID}); rerr != nil {
+				err = errors.Join(err, fmt.Errorf("restore live reminder: %w", rerr))
+			}
 			return model.LiveReminder{}, err
 		}
 	}

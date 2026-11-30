@@ -57,15 +57,14 @@ func (q *Queries) RemClaim(ctx context.Context, arg RemClaimParams) (int64, erro
 	return result.RowsAffected()
 }
 
-const remCountOpen = `-- name: RemCountOpen :one
-SELECT count(*) FROM live_reminders WHERE profile_id = ?1 AND state = 'planned'
+const remDelete = `-- name: RemDelete :exec
+DELETE FROM live_reminders WHERE id = ?1 AND state = 'planned'
 `
 
-func (q *Queries) RemCountOpen(ctx context.Context, profileID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, remCountOpen, profileID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+// Removes a reminder whose job could not be queued (the create fails as a whole).
+func (q *Queries) RemDelete(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, remDelete, id)
+	return err
 }
 
 const remDrop = `-- name: RemDrop :execrows
@@ -186,15 +185,16 @@ func (q *Queries) RemGetVisible(ctx context.Context, arg RemGetVisibleParams) (R
 	return i, err
 }
 
-const remInsert = `-- name: RemInsert :exec
+const remInsert = `-- name: RemInsert :execrows
 
 INSERT INTO live_reminders (id, profile_id, account_id, lead_minutes, remind_at, state, channel_id, epg_source_id,
                             epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle,
                             prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, 'planned', ?6, ?7,
-        ?8, ?9, ?10, ?11, ?12,
-        ?13, ?14, ?15,
-        ?16, 'exact', ?17, ?17)
+SELECT ?1, ?2, ?3, ?4, ?5, 'planned', ?6, ?7,
+       ?8, ?9, ?10, ?11, ?12,
+       ?13, ?14, ?15,
+       ?16, 'exact', ?17, ?17
+WHERE (SELECT count(*) FROM live_reminders AS o WHERE o.profile_id = ?2 AND o.state = 'planned') < ?18
 `
 
 type RemInsertParams struct {
@@ -215,6 +215,7 @@ type RemInsertParams struct {
 	ProgEpisodeOnscreen sql.NullString
 	ProgExtID           sql.NullString
 	Now                 int64
+	MaxOpen             int64
 }
 
 // The reminders of the profiles (package store/liveq, concept 28 stage 2, 07-datenmodell.md 3.6,
@@ -222,8 +223,10 @@ type RemInsertParams struct {
 // programme reference (column group P, 07 3.10) with the start as the guide shows it (with the
 // shift of the mapping). Reads for the viewers join the view live_visible_channels: a reminder on
 // a channel that is switched off, missing or deleted is not there (404, 09 10.5).
-func (q *Queries) RemInsert(ctx context.Context, arg RemInsertParams) error {
-	_, err := q.db.ExecContext(ctx, remInsert,
+// A new open reminder, unless the profile has @max_open open ones already (09 10.1): the count
+// and the insert are one statement, so two requests at once cannot pass the limit together.
+func (q *Queries) RemInsert(ctx context.Context, arg RemInsertParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, remInsert,
 		arg.ID,
 		arg.ProfileID,
 		arg.AccountID,
@@ -241,8 +244,12 @@ func (q *Queries) RemInsert(ctx context.Context, arg RemInsertParams) error {
 		arg.ProgEpisodeOnscreen,
 		arg.ProgExtID,
 		arg.Now,
+		arg.MaxOpen,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const remList = `-- name: RemList :many
@@ -341,7 +348,9 @@ const remListToReconcile = `-- name: RemListToReconcile :many
 SELECT r.id, r.profile_id, r.account_id, r.lead_minutes, r.remind_at, r.state, r.channel_id, r.epg_source_id, r.epg_xmltv_id, r.prog_start_utc, r.prog_stop_utc, r.prog_title, r.prog_title_norm, r.prog_subtitle, r.prog_episode_ns, r.prog_episode_onscreen, r.prog_ext_id, r.prog_match_state, r.created_at, r.updated_at, CAST(c.name AS TEXT) AS channel_name
 FROM live_reminders r
 JOIN live_visible_channels c ON c.id = r.channel_id
-WHERE r.state = 'planned' AND r.remind_at > ?1
+JOIN profiles p ON p.id = r.profile_id
+JOIN accounts a ON a.id = r.account_id
+WHERE r.state = 'planned' AND r.remind_at > ?1 AND a.can_live_tv = 1 AND p.can_live_tv = 1
 ORDER BY r.channel_id, r.prog_start_utc, r.id
 `
 
@@ -351,7 +360,8 @@ type RemListToReconcileRow struct {
 }
 
 // The open reminders before their moment on active channels (09 6.3 step 1), with the name of the
-// channel for the inbox.
+// channel for the inbox; like RemForFire only those whose profile and account have the right
+// "Live-TV": without it nothing is moved, dropped or told (09 10.5).
 func (q *Queries) RemListToReconcile(ctx context.Context, now int64) ([]RemListToReconcileRow, error) {
 	rows, err := q.db.QueryContext(ctx, remListToReconcile, now)
 	if err != nil {

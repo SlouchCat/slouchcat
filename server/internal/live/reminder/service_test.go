@@ -2,7 +2,10 @@ package reminder
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -416,5 +419,108 @@ func TestRemPrune(t *testing.T) {
 	var n int
 	if err := h.db.Read.QueryRow(`SELECT count(*) FROM live_reminders WHERE id = ?`, old.ID).Scan(&n); err != nil || n != 0 {
 		t.Errorf("old reminder stays: %d %v", n, err)
+	}
+}
+
+// C6 of the review of stage 2: the limit of 200 open reminders holds when requests come at once;
+// the count and the insert are one statement.
+func TestRemLimitHoldsUnderConcurrency(t *testing.T) {
+	t.Parallel()
+	h := newRemHarness(t, remNow)
+	base := remNow.Add(4 * time.Hour)
+	for i := range model.MaxLiveOpenReminders - 5 {
+		at := base.Add(time.Duration(i) * time.Minute)
+		remExec(t, h.db.Write, `INSERT INTO live_reminders (id, profile_id, account_id, remind_at, channel_id, prog_start_utc, prog_title,
+			prog_title_norm, created_at, updated_at) VALUES (printf('01KAAAAAAAAAAAAAAAAAAA%04d', ?), 1, 1, ?, ?, ?, 'x', printf('x%d', ?), 1, 1)`,
+			i, at.UnixMilli(), h.a, at.UnixMilli(), i)
+	}
+	const n = 20
+	for i := range n {
+		s := remNow.Add(time.Hour + time.Duration(i)*time.Minute)
+		h.add(h.epgA, remProg{Start: s, Stop: s.Add(time.Minute), Title: fmt.Sprintf("Gleichzeitig %d", i)})
+	}
+	var wg sync.WaitGroup
+	var ok, limited atomic.Int32
+	for i := range n {
+		wg.Go(func() {
+			s := remNow.Add(time.Hour + time.Duration(i)*time.Minute)
+			_, _, err := h.s.CreateReminder(h.ctx, h.adult, ref(h.a, s, fmt.Sprintf("Gleichzeitig %d", i)), 5)
+			var verr *model.ValidationError
+			switch {
+			case err == nil:
+				ok.Add(1)
+			case errors.As(err, &verr):
+				limited.Add(1)
+			default:
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	var open int
+	if err := h.db.Read.QueryRowContext(h.ctx, `SELECT count(*) FROM live_reminders WHERE profile_id = 1 AND state = 'planned'`).Scan(&open); err != nil {
+		t.Fatal(err)
+	}
+	if open != model.MaxLiveOpenReminders || ok.Load() != 5 || limited.Load() != n-5 {
+		t.Errorf("open %d, created %d, refused %d", open, ok.Load(), limited.Load())
+	}
+}
+
+// C7 of the review of stage 2: when the job of a new reminder cannot be queued, the reminder goes
+// again (no row without a job), and a new lead time whose job cannot be queued keeps the old one.
+func TestRemNoRowWithoutJob(t *testing.T) {
+	t.Parallel()
+	h := newRemHarness(t, remNow)
+	start := remNow.Add(time.Hour)
+	h.add(h.epgA, remProg{Start: start, Stop: start.Add(time.Hour), Title: "Ohne Auftrag"})
+	h.add(h.epgA, remProg{Start: start.Add(time.Hour), Stop: start.Add(2 * time.Hour), Title: "Mit Auftrag"})
+	kept := h.create(h.adult, ref(h.a, start.Add(time.Hour), "Mit Auftrag"), 5)
+	h.s.queue = nil // queueing fails from now on
+	if _, _, err := h.s.CreateReminder(h.ctx, h.adult, ref(h.a, start, "Ohne Auftrag"), 5); err == nil {
+		t.Fatal("created without a job")
+	}
+	var rows int
+	if err := h.db.Read.QueryRowContext(h.ctx, `SELECT count(*) FROM live_reminders WHERE prog_title = 'Ohne Auftrag'`).Scan(&rows); err != nil || rows != 0 {
+		t.Errorf("%d rows without a job, %v", rows, err)
+	}
+	if _, err := h.s.UpdateReminder(h.ctx, h.adult, kept.ID, 30); err == nil {
+		t.Fatal("a new lead time without a job")
+	}
+	if _, _, _, at := h.row(kept.ID); !at.Equal(kept.RemindAt) {
+		t.Errorf("moment %v, want the old %v", at, kept.RemindAt)
+	}
+}
+
+// S6 of the review of stage 2: the reconcile run leaves the reminders of a profile or an account
+// without the right «Live-TV» alone: nothing is moved, dropped or told.
+func TestRemReconcileNeedsTheRight(t *testing.T) {
+	t.Parallel()
+	for name, revoke := range map[string]string{
+		"profile": `UPDATE profiles SET can_live_tv = 0 WHERE id = 1`,
+		"account": `UPDATE accounts SET can_live_tv = 0 WHERE id = 1`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newRemHarness(t, remNow)
+			start := remNow.Add(3 * time.Hour)
+			h.add(h.epgA, remProg{Start: start, Stop: start.Add(time.Hour), Title: "Wandert", ExtID: "EP0001"})
+			h.add(h.epgA, remProg{Start: start.Add(time.Hour), Stop: start.Add(2 * time.Hour), Title: "Verschwindet"})
+			moved := h.create(h.adult, ref(h.a, start, "Wandert"), 5)
+			gone := h.create(h.adult, ref(h.a, start.Add(time.Hour), "Verschwindet"), 5)
+			h.clear(h.epgA)
+			h.add(h.epgA, remProg{Start: start.Add(20 * time.Minute), Stop: start.Add(80 * time.Minute), Title: "Wandert", ExtID: "EP0001"})
+			remExec(t, h.db.Write, revoke)
+			h.s.Imported(h.ctx, h.source)
+			h.now = h.now.Add(3 * time.Second)
+			h.runJobs()
+			for _, r := range []model.LiveReminder{moved, gone} {
+				if state, match, s, _ := h.row(r.ID); state != statePlanned || match != MatchExact || !s.Equal(r.Programme.Start) {
+					t.Errorf("%s = %s %s %v", r.Programme.Title, state, match, s)
+				}
+			}
+			if len(h.sent.moves) != 0 || len(h.sent.drops) != 0 {
+				t.Errorf("told %d moves, %d drops", len(h.sent.moves), len(h.sent.drops))
+			}
+		})
 	}
 }

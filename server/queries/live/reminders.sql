@@ -4,23 +4,27 @@
 -- shift of the mapping). Reads for the viewers join the view live_visible_channels: a reminder on
 -- a channel that is switched off, missing or deleted is not there (404, 09 10.5).
 
--- name: RemInsert :exec
+-- name: RemInsert :execrows
+-- A new open reminder, unless the profile has @max_open open ones already (09 10.1): the count
+-- and the insert are one statement, so two requests at once cannot pass the limit together.
 INSERT INTO live_reminders (id, profile_id, account_id, lead_minutes, remind_at, state, channel_id, epg_source_id,
                             epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle,
                             prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, created_at, updated_at)
-VALUES (@id, @profile_id, @account_id, @lead_minutes, @remind_at, 'planned', @channel_id, sqlc.narg('epg_source_id'),
-        sqlc.narg('epg_xmltv_id'), @prog_start_utc, sqlc.narg('prog_stop_utc'), @prog_title, @prog_title_norm,
-        sqlc.narg('prog_subtitle'), sqlc.narg('prog_episode_ns'), sqlc.narg('prog_episode_onscreen'),
-        sqlc.narg('prog_ext_id'), 'exact', @now, @now);
+SELECT @id, @profile_id, @account_id, @lead_minutes, @remind_at, 'planned', @channel_id, sqlc.narg('epg_source_id'),
+       sqlc.narg('epg_xmltv_id'), @prog_start_utc, sqlc.narg('prog_stop_utc'), @prog_title, @prog_title_norm,
+       sqlc.narg('prog_subtitle'), sqlc.narg('prog_episode_ns'), sqlc.narg('prog_episode_onscreen'),
+       sqlc.narg('prog_ext_id'), 'exact', @now, @now
+WHERE (SELECT count(*) FROM live_reminders AS o WHERE o.profile_id = @profile_id AND o.state = 'planned') < @max_open;
+
+-- name: RemDelete :exec
+-- Removes a reminder whose job could not be queued (the create fails as a whole).
+DELETE FROM live_reminders WHERE id = @id AND state = 'planned';
 
 -- name: RemOpenFor :one
 -- The open reminder of the profile for one programme (RD-20: at most one).
 SELECT * FROM live_reminders
 WHERE profile_id = @profile_id AND channel_id = @channel_id AND prog_start_utc = @start_utc
   AND prog_title_norm = @title_norm AND state = 'planned';
-
--- name: RemCountOpen :one
-SELECT count(*) FROM live_reminders WHERE profile_id = @profile_id AND state = 'planned';
 
 -- name: RemGetVisible :one
 -- A reminder of the profile on a visible channel that the profile has not deleted and that was
@@ -84,11 +88,14 @@ WHERE id = @id AND state = 'sent' AND remind_at = @remind_at;
 
 -- name: RemListToReconcile :many
 -- The open reminders before their moment on active channels (09 6.3 step 1), with the name of the
--- channel for the inbox.
+-- channel for the inbox; like RemForFire only those whose profile and account have the right
+-- "Live-TV": without it nothing is moved, dropped or told (09 10.5).
 SELECT sqlc.embed(r), CAST(c.name AS TEXT) AS channel_name
 FROM live_reminders r
 JOIN live_visible_channels c ON c.id = r.channel_id
-WHERE r.state = 'planned' AND r.remind_at > @now
+JOIN profiles p ON p.id = r.profile_id
+JOIN accounts a ON a.id = r.account_id
+WHERE r.state = 'planned' AND r.remind_at > @now AND a.can_live_tv = 1 AND p.can_live_tv = 1
 ORDER BY r.channel_id, r.prog_start_utc, r.id;
 
 -- name: RemMove :execrows
