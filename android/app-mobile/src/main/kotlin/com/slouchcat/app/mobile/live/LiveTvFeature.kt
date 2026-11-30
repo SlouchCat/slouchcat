@@ -70,7 +70,6 @@ import com.slouchcat.core.player.DataStoreDeviceSettingsStore
 import com.slouchcat.core.player.DeviceFactsReader
 import com.slouchcat.core.player.DeviceType
 import com.slouchcat.core.player.LiveController
-import com.slouchcat.core.player.LiveMessage
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.Media3Engine
@@ -458,15 +457,7 @@ class LiveTvFeature(
         val snackbar = remember { SnackbarHostState() }
         val resources = LocalResources.current
         LaunchedEffect(vm) {
-            vm.messages.collect { message ->
-                val text = when (message) {
-                    is LiveMessage.Wrapped -> resources.getString(R.string.live_player_wrapped, listOfNotNull(message.channel.number?.toString(), message.channel.name).joinToString(" "))
-                    LiveMessage.Retuned -> resources.getString(R.string.live_player_retuned)
-                    // Contract 1.50.0: the stream plays from a fallback source (once per session, `14` 4.12).
-                    LiveMessage.SourceSwitched -> resources.getString(R.string.live_player_fallback)
-                }
-                snackbar.showSnackbar(text)
-            }
+            vm.messages.collect { message -> snackbar.showSnackbar(resources.livePlayerText(message)) }
         }
         val across = LocalWindowInfo.current.containerSize.let { it.width > it.height }
         LiveWindow(across = across, playing = state.playing)
@@ -518,6 +509,7 @@ class LiveTvFeature(
                 override fun onBack() = navigator.back()
                 override fun onHome() = navigator.toHome()
                 override fun onDetails(ref: String) = leaveFor(ref)
+                override fun onZapUi(open: Boolean) = vm.setZapUiOpen(open)
             },
             guide = guideSheet,
         )

@@ -1,6 +1,7 @@
 package com.slouchcat.app.mobile.live
 
 import android.content.Context
+import android.content.res.Resources
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -88,6 +91,7 @@ import com.slouchcat.core.design.gutter
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveError
 import com.slouchcat.core.player.LiveLoading
+import com.slouchcat.core.player.LiveMessage
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveState
 import com.slouchcat.core.strings.R
@@ -115,6 +119,23 @@ interface LivePlayerEvents {
 
     /** «Details» of the programme running now: leaves the player (`14` 4.9, Grundsatz 6). */
     fun onDetails(ref: String) = Unit
+
+    /**
+     * The controls with ◂ and ▸, the channel list from the right or the sheet «Programm» opened
+     * ([open]) or all closed (stage 3, `zapUiOpen`, `05` 6): the server preloads again.
+     */
+    fun onZapUi(open: Boolean) = Unit
+}
+
+/**
+ * The text of a short message of the live player (a snackbar): past the end of the list, tuned
+ * again, and since contract 1.50.0 the switch to a fallback source (once per session from the core,
+ * `14` 4.12 «Auf eine Ersatzquelle umgeschaltet.»).
+ */
+fun Resources.livePlayerText(message: LiveMessage): String = when (message) {
+    is LiveMessage.Wrapped -> getString(R.string.live_player_wrapped, listOfNotNull(message.channel.number?.toString(), message.channel.name).joinToString(" "))
+    LiveMessage.Retuned -> getString(R.string.live_player_retuned)
+    LiveMessage.SourceSwitched -> getString(R.string.live_player_fallback)
 }
 
 /** Test tags of the live player. */
@@ -127,6 +148,7 @@ object LivePlayerKeys {
     const val PANEL = "live-panel"
     const val LIST = "live-list"
     const val AUDIO_OMITTED = "live-audio-omitted"
+    const val FALLBACK = "live-fallback"
     const val INFO = "live-info"
     const val DETAILS = "live-info-details"
     const val GUIDE = "live-info-guide"
@@ -158,6 +180,11 @@ private fun touchExploration(): Boolean {
  * last picture under «Verbindung wird wiederhergestellt …». An error covers the picture with
  * logo, name, one sentence and at most two buttons. [surface] draws the video (tests leave it
  * empty); [now] is the clock of [LiveState.since].
+ *
+ * Since stage 3 a fallback source is no error: the small sign «Ersatzquelle» stands beside the name
+ * in the info (upright the card, across the banner, which shows again, and the controls; `14` 4.12,
+ * mockup `handy` `hp-info-h`), the toast comes once per session from the core. Whatever switches
+ * channels says when it is open ([LivePlayerEvents.onZapUi]).
  */
 @Composable
 fun LivePlayerScreen(
@@ -189,6 +216,9 @@ fun LivePlayerScreen(
         }
     }
     val poke: () -> Unit = { wake++ }
+    // The controls with ◂ ▸, the list from the right or the guide sheet: the heartbeat says so (`zapUiOpen`).
+    val zapUi = ((controls || !state.playing) && !failed) || panel || guiding
+    LaunchedEffect(zapUi) { events.onZapUi(zapUi) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -313,6 +343,7 @@ private fun Controls(state: LiveState, nowNext: LiveChannel?, events: LivePlayer
                     Text(channelTitle(channel), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                     ChannelStateLine(channel)
                     // Upright the card under the picture says it, across the controls (they show at the start and on a tap).
+                    if (across && state.fallback) FallbackSign()
                     if (across && state.audioOmitted) AudioOmitted()
                 }
             }
@@ -436,11 +467,14 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
 }
 
 /** The banner of the channel after each switch (`NowNextBanner`, `14` 4.10), for [LiveRules.BANNER_MS]. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, modifier: Modifier) {
     val channel = state.channel?.let { playing -> nowNext?.takeIf { it.id == playing.id } ?: playing } ?: return
     var shown by remember(state.since) { mutableStateOf(true) }
-    LaunchedEffect(state.since) {
+    LaunchedEffect(state.since, state.fallback) {
+        // A switch to a fallback source shows the banner again with its sign (stage 3).
+        if (state.fallback) shown = true
         delay(LiveRules.BANNER_MS)
         shown = false
     }
@@ -460,7 +494,10 @@ private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, mo
         channel.number?.let { Text(it.toString(), style = SlouchcatType.strong, color = c.tx) }
         ChannelLogo(channel, server, width = 40.dp)
         Column {
-            Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (state.fallback) FallbackSign()
+            }
             ChannelStateLine(channel)
         }
     }
@@ -554,7 +591,7 @@ private fun Below(
     LazyColumn(modifier.fillMaxWidth().testTag(LivePlayerKeys.LIST), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item("info") {
             state.channel?.let { playing ->
-                InfoCard(ui.nowNext?.takeIf { it.id == playing.id } ?: playing, server, state.audioOmitted, onDetails = events::onDetails, onGuide = onGuide)
+                InfoCard(ui.nowNext?.takeIf { it.id == playing.id } ?: playing, server, state.audioOmitted, state.fallback, onDetails = events::onDetails, onGuide = onGuide)
             }
         }
         item("head") {
@@ -589,16 +626,24 @@ private fun Below(
  * Programmdaten»); «Details» of what runs (leaves the player) and «Programm» (the sheet of the
  * guide, [onGuide] on a server with the guide); the quiet notes «Dieser Sender hat keinen Ton.» and,
  * when the sound needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders
- * braucht eine Umwandlung …».
+ * braucht eine Umwandlung …»; since stage 3 the sign «Ersatzquelle» beside the name ([fallback]).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
+private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, onDetails: (String) -> Unit, onGuide: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 14.dp).testTag(LivePlayerKeys.INFO), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             channel.number?.let { Text(it.toString(), style = SlouchcatType.strong, color = c.tx2) }
             ChannelLogo(channel, server)
-            Text(channel.name, style = SlouchcatType.strong.copy(fontSize = 19.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            // The sign goes under the name when both do not fit (a long name, a large font).
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(channel.name, style = SlouchcatType.strong.copy(fontSize = 19.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                if (fallback) FallbackSign()
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
@@ -640,6 +685,21 @@ private fun AudioOmitted() {
         style = SlouchcatType.caption,
         color = SlouchcatTheme.colors.tx2,
         modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED),
+    )
+}
+
+/**
+ * «Ersatzquelle» beside the name (stage 3, `14` 4.12 «in der Info ein kleines Zeichen»; mockup
+ * `handy` `hp-info-h small`): the word in the quiet colour of the info, no frame, no address.
+ */
+@Composable
+private fun FallbackSign() {
+    Text(
+        stringResource(R.string.live_player_fallbackBadge),
+        style = SlouchcatType.caption,
+        color = SlouchcatTheme.colors.tx2,
+        maxLines = 1,
+        modifier = Modifier.testTag(LivePlayerKeys.FALLBACK),
     )
 }
 

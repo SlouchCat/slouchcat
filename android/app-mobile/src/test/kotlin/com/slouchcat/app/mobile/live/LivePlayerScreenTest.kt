@@ -1,6 +1,20 @@
 package com.slouchcat.app.mobile.live
 
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
+import com.slouchcat.core.design.SlouchcatButton
+import com.slouchcat.core.player.LiveMessage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -35,6 +49,8 @@ private class PlayerCalls : LivePlayerEvents {
     override fun onChooseList(list: LiveZapList) { calls += "list:$list" }
     override fun onBack() { calls += "back" }
     override fun onHome() { calls += "home" }
+    val zapUi = mutableListOf<Boolean>()
+    override fun onZapUi(open: Boolean) { zapUi += open }
 }
 
 /** A phone on its side and a tablet upright, beside the two widths of the other pages. */
@@ -60,6 +76,9 @@ class LivePlayerScreenTest {
     private fun show(state: LiveState = playing, ui: LivePlayerUi = this.ui, now: Long = 0) = compose.setContent {
         SlouchcatTheme { LivePlayerScreen(state, ui, null, events, now = { now }, screenReader = true) }
     }
+
+    /** The sign «Ersatzquelle» beside a name (stage 3). */
+    private fun fallbackSigns() = compose.onAllNodesWithTag(LivePlayerKeys.FALLBACK, useUnmergedTree = true)
 
     private fun upright() {
         show()
@@ -253,5 +272,132 @@ class LivePlayerScreenTest {
         compose.assertEveryControlLabelledAndTappable()
         compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
         assertEquals(listOf("back"), events.calls)
+    }
+
+    /**
+     * Stage 3 (`14` 4.12 «Ersatzquelle aktiv», mockup `handy` `hp-info-h`): no error picture, the
+     * small sign «Ersatzquelle» beside the name in the card under the picture; every control stays
+     * labelled and reachable, back leaves. Without the notice (a server before 1.50.0) no sign.
+     */
+    private fun aFallbackSourceIsASignInTheCard() {
+        var state by mutableStateOf(playing)
+        compose.setContent { SlouchcatTheme { LivePlayerScreen(state, ui, null, events, now = { 0 }, screenReader = true) } }
+        fallbackSigns().assertCountEquals(0)
+        state = playing.copy(fallback = true)
+        compose.waitForIdle()
+        compose.onNode(hasTestTag(LivePlayerKeys.INFO) and hasAnyDescendant(hasText(s(R.string.live_player_fallbackBadge))), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+        compose.assertEveryControlLabelledAndTappable()
+        // Back to the main source: the sign goes.
+        state = playing
+        compose.waitForIdle()
+        fallbackSigns().assertCountEquals(0)
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aFallbackSourceIsASignInTheCardUprightPhone() = aFallbackSourceIsASignInTheCard()
+
+    @Test @Config(qualifiers = TABLET_UPRIGHT)
+    fun aFallbackSourceIsASignInTheCardUprightTablet() = aFallbackSourceIsASignInTheCard()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun aFallbackSourceIsASignInTheCardUprightPhoneLargeFont() = aFallbackSourceIsASignInTheCard()
+
+    /**
+     * Across the picture stands alone: the banner shows again with the sign when the stream goes to a
+     * fallback source, and the controls name it on a tap, beside the name of the channel.
+     */
+    private fun aFallbackSourceShowsTheBannerAgainAcross() {
+        var state by mutableStateOf(playing)
+        compose.setContent { SlouchcatTheme { LivePlayerScreen(state, ui, null, events, now = { 0 }, screenReader = true) } }
+        compose.mainClock.advanceTimeBy(LiveRules.BANNER_MS + 500)
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertDoesNotExist()
+        fallbackSigns().assertCountEquals(0)
+        state = playing.copy(fallback = true)
+        compose.waitForIdle()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(s(R.string.live_player_fallbackBadge), substring = true)).assertIsDisplayed()
+        compose.onNode(hasTestTag(LivePlayerKeys.CONTROLS) and hasAnyDescendant(hasTestTag(LivePlayerKeys.FALLBACK)), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertDoesNotExist()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun aFallbackSourceShowsTheBannerAgainAcrossPhone() = aFallbackSourceShowsTheBannerAgainAcross()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aFallbackSourceShowsTheBannerAgainAcrossTablet() = aFallbackSourceShowsTheBannerAgainAcross()
+
+    @Test @Config(qualifiers = PHONE_ACROSS, fontScale = 2f)
+    fun aFallbackSourceShowsTheBannerAgainAcrossPhoneLargeFont() = aFallbackSourceShowsTheBannerAgainAcross()
+
+    /** «Server ausgelastet» (`14` 4.12): the sentence without its cause and only «Erneut versuchen». */
+    private fun aBusyServerOffersRetry() {
+        error(LiveError.Busy, R.string.live_errors_retry)
+        compose.onNode(hasText(s(R.string.live_errors_busy))).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.live_errors_otherChannel))).assertDoesNotExist()
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("retry", "back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aBusyServerOffersRetryPhone() = aBusyServerOffersRetry()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aBusyServerOffersRetryTablet() = aBusyServerOffersRetry()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun aBusyServerOffersRetryPhoneLargeFont() = aBusyServerOffersRetry()
+
+    /**
+     * Stage 3 (`05` 6, `zapUiOpen`): across the controls with ◂ ▸ and the channel list from the right
+     * say they are open, and closed again once the controls hide.
+     */
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun theControlsAndTheListAcrossSayWhenTheyAreOpen() {
+        compose.setContent { SlouchcatTheme { LivePlayerScreen(playing, ui, null, events, now = { 0 }, screenReader = false) } }
+        assertEquals(listOf(true), events.zapUi)
+        compose.mainClock.advanceTimeBy(CONTROLS_HIDE_MS + 500)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        assertEquals(listOf(true, false), events.zapUi)
+        compose.onNode(hasContentDescription(s(R.string.app_player_showControls)) and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription(s(R.string.live_player_channelList)) and hasClickAction()).performClick()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertIsDisplayed()
+        compose.onNode(hasContentDescription(s(R.string.common_close)) and hasClickAction()).performClick()
+        compose.onNodeWithTag(LivePlayerKeys.PANEL).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(CONTROLS_HIDE_MS + 500)
+        assertEquals(listOf(true, false, true, false), events.zapUi)
+    }
+
+    /** Upright the sheet «Programm» switches channels too: open, it says so; closed, no more. */
+    @Test @Config(qualifiers = PHONE)
+    fun theGuideSheetUprightSaysWhenItIsOpen() {
+        compose.setContent {
+            SlouchcatTheme {
+                LivePlayerScreen(playing, ui, null, events, now = { 0 }, screenReader = false, initialControls = false, guide = { close ->
+                    SlouchcatButton(s(R.string.common_close), onClick = close, modifier = Modifier.testTag("guide-close"))
+                })
+            }
+        }
+        assertEquals(listOf(false), events.zapUi)
+        compose.reveal(compose.onNode(hasText(s(R.string.live_player_guide)) and hasClickAction())).performClick()
+        compose.onNodeWithTag("guide-close").assertIsDisplayed()
+        assertEquals(listOf(false, true), events.zapUi)
+        compose.onNodeWithTag("guide-close").performClick()
+        compose.onNodeWithTag("guide-close").assertDoesNotExist()
+        assertEquals(listOf(false, true, false), events.zapUi)
+    }
+
+    /** The short messages of the player in words; the switch to a fallback source in the words of `14` 4.12. */
+    @Test @Config(qualifiers = PHONE)
+    fun theMessagesOfThePlayerInWords() {
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        assertEquals(s(R.string.live_player_fallback), resources.livePlayerText(LiveMessage.SourceSwitched))
+        assertEquals(s(R.string.live_player_retuned), resources.livePlayerText(LiveMessage.Retuned))
+        assertEquals(s(R.string.live_player_wrapped, "1 ${CHANNELS[0].name}"), resources.livePlayerText(LiveMessage.Wrapped(CHANNELS[0], toStart = true)))
     }
 }

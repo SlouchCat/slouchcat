@@ -4,6 +4,13 @@ import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.HTTP_SERVER
 import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveHeartbeat
+import com.slouchcat.core.api.generated.models.LiveSessionState
+import com.slouchcat.core.api.generated.models.LiveTuneRequest.Direction
+import com.slouchcat.core.player.LiveMessage
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveController
@@ -26,6 +33,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.slouchcat.core.api.generated.models.LiveZapList as ContractZapList
 
 /**
  * The page model of LS-07 in the phone app (concept 28 `14` 4.5, 4.8): the zap list it came from,
@@ -108,6 +116,66 @@ class LivePlayerViewModelTest {
         runCurrent()
         assertEquals(listOf(1L, 2L), vm.ui.value.zap.map { it.id })
         assertEquals(listOf(1L, 2L), vm.state.value.list.map { it.id })
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun theServerHearsTheListTheDirectionAndAnOpenChannelList() = runTest(dispatcher) {
+        // Stage 3 (`05` 6, contract 1.50.0): the list as the server names it, for its preload.
+        live.channels = (1L..8L).map { id -> testChannel(id, groupIds = listOfNotNull(1L.takeIf { id % 2 == 0L })) }
+        live.groups = listOf(TestGroup(1, "Testgruppe Süd"))
+        val vm = vm(LiveWatchRoute.of(4, LiveZapList.Group(1, "Testgruppe Süd")))
+        runCurrent()
+        assertEquals(listOf<ContractZapList?>(ContractZapList(ContractZapList.Kind.GROUP, groupId = 1)), server.zapLists)
+        vm.zap(-1)
+        runCurrent()
+        assertEquals(Direction.PREVIOUS, server.directions.last())
+        // «Liste wählen»: all channels; the next tune names them.
+        vm.chooseList(LiveZapList.All)
+        runCurrent()
+        vm.zap(1)
+        runCurrent()
+        assertEquals(Direction.NEXT, server.directions.last())
+        assertEquals(ContractZapList(ContractZapList.Kind.ALL), server.zapLists.last())
+        // A row of the list under the picture.
+        vm.select(live.channels[6])
+        runCurrent()
+        assertEquals(Direction.DIRECT, server.directions.last())
+        // The controls or the channel list open: one heartbeat says it at once.
+        vm.setZapUiOpen(true)
+        runCurrent()
+        assertEquals(listOf(true), server.zapUiOpen)
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun anEmptyOriginNamesAllChannels() = runTest(dispatcher) {
+        // «Meine Sender» emptied meanwhile: every channel stands in, and the server hears all channels.
+        live.favoriteOrder = mutableListOf()
+        val vm = vm(LiveWatchRoute.of(3, LiveZapList.Favorites))
+        runCurrent()
+        assertEquals(8, vm.state.value.list.size)
+        assertEquals(listOf<ContractZapList?>(ContractZapList(ContractZapList.Kind.ALL)), server.zapLists)
+        vm.end()
+        runCurrent()
+    }
+
+    @Test
+    fun aFallbackSourceIsToldOnceAndAnOlderServerTellsNothing() = runTest(dispatcher) {
+        val vm = vm(LiveWatchRoute(3))
+        val messages = mutableListOf<LiveMessage>()
+        backgroundScope.launch { vm.messages.toList(messages) }
+        runCurrent()
+        // A server before 1.50.0: heartbeats without notices, no sign, no message.
+        advanceTimeBy(25_000)
+        assertFalse(vm.state.value.fallback)
+        assertTrue(messages.isEmpty())
+        server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60, notices = listOf(LiveHeartbeat.Notices.SOURCE_SWITCHED))) }
+        advanceTimeBy(25_000)
+        assertTrue(vm.state.value.fallback)
+        assertEquals(listOf<LiveMessage>(LiveMessage.SourceSwitched), messages)
         vm.end()
         runCurrent()
     }
