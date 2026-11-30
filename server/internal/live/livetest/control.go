@@ -178,8 +178,12 @@ func parseFault(q url.Values) (Fault, error) {
 	f.Stall, f.Freeze, f.NoAudio, f.FreezePlaylist = on("stall"), on("freeze"), on("noaudio"), on("freezeplaylist")
 	f.LossEvery, f.CorruptEvery = num("loss"), num("corrupt")
 	f.CutAfter = dur("cut")
+	f.NoVideo, f.StripAudio = on("novideo"), on("stripaudio")
 	if v := q.Get("rate"); v != "" && err == nil {
 		f.Rate, err = strconv.ParseFloat(v, 64)
+	}
+	if v := q.Get("videoshare"); v != "" && err == nil {
+		f.VideoShare, err = strconv.ParseFloat(v, 64)
 	}
 	return f, err
 }
