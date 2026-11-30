@@ -609,7 +609,7 @@ function EditorForm({
 
         <BandPanel
           collapsible
-          icon="activity"
+          icon="live"
           title={t('admin.live.editor.panels.reception')}
           meta={channelStrategyText(
             t,
@@ -642,6 +642,9 @@ function EditorForm({
                   strategy === 'default'
                     ? channelStrategyText(t, 'default', config.data?.reception.defaultStrategy)
                     : t(`admin.live.reception.strategy.${strategy}`),
+                ...(strategy === 'default'
+                  ? {}
+                  : { description: t(`admin.live.reception.explain.${strategy}`) }),
               }))}
             />
             {draft.strategy === 'scheduled' &&

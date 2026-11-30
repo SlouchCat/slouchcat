@@ -95,7 +95,7 @@ export const adminSections: readonly AdminSection[] = [
   { key: 'liveSources', href: paths.adminLiveSources, icon: 'list', area: 'livetv' },
   { key: 'liveChannels', href: paths.adminLiveChannels, icon: 'tv', area: 'livetv' },
   { key: 'liveEpg', href: paths.adminLiveEpg, icon: 'book', area: 'livetv' },
-  { key: 'liveReception', href: paths.adminLiveReception, icon: 'sliders', area: 'livetv' },
+  { key: 'liveReception', href: paths.adminLiveReception, icon: 'live', area: 'livetv' },
   { key: 'liveStreams', href: paths.adminLiveStreams, icon: 'play', area: 'livetv' },
   { key: 'liveDiagnostics', href: paths.adminLiveDiagnostics, icon: 'activity', area: 'livetv' },
   { key: 'accounts', href: paths.adminAccounts, icon: 'users', area: 'people' },

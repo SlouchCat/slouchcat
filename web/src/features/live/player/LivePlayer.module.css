@@ -191,18 +191,22 @@
   }
 }
 
+/* Centred by auto margins between both edges, not by a shift from the middle: a shifted box may
+   only take the half of the width right of the middle, and a toast wrapped into three lines on a
+   phone (design review stage 3, nit 6). */
 .osd,
 .note {
   position: absolute;
-  inset-inline-start: 50%;
+  inset-inline: 0;
   z-index: var(--sc-z-overlay);
+  width: fit-content;
   max-width: min(30rem, calc(100% - var(--sc-space-8)));
+  margin-inline: auto;
   padding: var(--sc-space-2) var(--sc-space-4);
   border-radius: var(--sc-radius-full);
   background-color: var(--sc-color-bg-overlay);
   font-weight: var(--sc-font-weight-semibold);
   text-align: center;
-  transform: translateX(-50%);
 }
 
 .osd {

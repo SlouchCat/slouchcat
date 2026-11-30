@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
-import { Chip, Notice, SelectField, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
+import { Notice, SelectField, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -24,7 +24,6 @@ import {
   updateLiveSource,
 } from './queries';
 import { FACTORY_STRATEGY, STRATEGIES, precautionText } from './receptionFormat';
-import { Responsibility } from './Responsibility';
 import type { LiveConfig, LiveConfigUpdate, LiveSchedule, LiveSource, LiveStrategy } from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -246,7 +245,7 @@ function StrategyForm({
 
   return (
     <div className={styles.stack}>
-      <BandPanel title={t('admin.live.reception.settings.cardDefault')} icon="sliders">
+      <BandPanel title={t('admin.live.reception.settings.cardDefault')} icon="live">
         <SettingRow
           label={t('admin.live.reception.settings.default')}
           help={t('admin.live.reception.settings.defaultHelp')}
@@ -271,12 +270,15 @@ function StrategyForm({
             options={STRATEGIES.map((strategy) => ({
               value: strategy,
               label: t(`admin.live.reception.strategy.${strategy}`),
+              // What the choice does; for «Dauerhaft» what it means as the default of every channel.
+              description: t(
+                strategy === 'permanent'
+                  ? 'admin.live.reception.explain.permanentDefault'
+                  : `admin.live.reception.explain.${strategy}`,
+              ),
             }))}
           />
         </SettingRow>
-        <Text tone="secondary" variant="caption">
-          {t(`admin.live.reception.explain.${draft.defaultStrategy}`)}
-        </Text>
         {draft.defaultStrategy === 'scheduled' && (
           <SettingRow label={t('admin.live.reception.settings.defaultSchedule')}>
             {schedules.length === 0 ? (
@@ -305,6 +307,7 @@ function StrategyForm({
             )}
           </SettingRow>
         )}
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v4')} />
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardPreload')} icon="activity">
@@ -360,6 +363,7 @@ function StrategyForm({
         <Text tone="secondary" variant="caption">
           {t('admin.live.reception.settings.resting')}
         </Text>
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v7')} />
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardAutomatic')} icon="star">
@@ -391,9 +395,6 @@ function StrategyForm({
             <VisuallyHidden>{t('admin.live.reception.settings.automaticFavorites')}</VisuallyHidden>
           </Switch>
         </SettingRow>
-        <Text tone="secondary" variant="caption">
-          {t('admin.live.reception.explain.automatic')}
-        </Text>
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardIngests')} icon="server">
@@ -491,10 +492,12 @@ function StrategyForm({
         meta={
           sources.length === 0
             ? undefined
-            : t('admin.live.overview.strip.ofMax', {
-                count: number.format(preloading),
-                max: number.format(sources.length),
-              })
+            : preloading === 0
+              ? t('admin.live.reception.settings.sourcesMetaNone')
+              : t('admin.live.reception.settings.sourcesMeta', {
+                  number: number.format(preloading),
+                  max: number.format(sources.length),
+                })
         }
       >
         <Text tone="secondary" variant="caption">
@@ -512,11 +515,6 @@ function StrategyForm({
               <Fragment key={source.id}>
                 <SettingRow
                   label={source.name}
-                  labelAddon={
-                    single ? (
-                      <Chip tone="warning">{t('admin.live.precaution.hintChip')}</Chip>
-                    ) : undefined
-                  }
                   help={
                     <>
                       {precautionText(t, { ...source, preloadEnabled: on }, now, locale)}
@@ -554,8 +552,8 @@ function StrategyForm({
         <Text tone="secondary" variant="caption">
           {t('admin.live.reception.schedules.independent')}
         </Text>
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v7')} />
       </BandPanel>
-      <Responsibility texts={['v4', 'v7']} />
 
       <SaveBar
         dirty={dirty}

@@ -5,7 +5,7 @@ import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { usePagedList, type PlaceRange } from '@/lib/pagedList';
 import { Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
-import { AriaButton, DataTable, StatusStrip, type DataColumn } from '@/ui/aria';
+import { ActionMenu, AriaButton, DataTable, StatusStrip, type DataColumn } from '@/ui/aria';
 import { INGEST_DOT, channelLabel, liveProblem } from './format';
 import {
   LIVE_POLL_MS,
@@ -58,9 +58,6 @@ export function ReceptionExceptionsTab({
   );
   const scheduleName = (id: number | undefined) =>
     schedules?.find((schedule) => schedule.id === id)?.name;
-  const permanentRunning = (ingests.data ?? []).filter(
-    (ingest) => ingest.reasons.includes('permanent') && ingest.state !== 'deferred',
-  ).length;
 
   const reset = useMutation({
     mutationFn: (row: AdminLiveChannelRow) => updateLiveChannel(row.id, { strategy: 'default' }),
@@ -78,9 +75,19 @@ export function ReceptionExceptionsTab({
       rowHeader: true,
       width: '28%',
       cell: (row) => (
-        <TextLink href={`${paths.adminLiveChannels}?edit=${row.id}`}>
-          {channelLabel({ channelId: row.id, number: row.number, channelName: row.name })}
-        </TextLink>
+        <span className={styles.rowName}>
+          <TextLink href={`${paths.adminLiveChannels}?edit=${row.id}`}>
+            {channelLabel({ channelId: row.id, number: row.number, channelName: row.name })}
+          </TextLink>
+          {/* Below 768 px «Auf Standard zurück» is a menu at the name. */}
+          <span className={styles.narrowOnly}>
+            <ActionMenu
+              rowName={row.name}
+              items={[{ id: 'reset', label: t('admin.live.reception.exceptions.reset') }]}
+              onAction={() => reset.mutate(row)}
+            />
+          </span>
+        </span>
       ),
     },
     {
@@ -105,17 +112,19 @@ export function ReceptionExceptionsTab({
       header: t('admin.live.reception.exceptions.columns.actions'),
       hideHeader: true,
       align: 'end',
-      width: '11rem',
+      width: '13rem',
       cell: (row) => (
-        <AriaButton
-          variant="ghost"
-          size="sm"
-          isPending={reset.isPending && reset.variables?.id === row.id}
-          aria-label={t('admin.live.reception.exceptions.resetLabel', { name: row.name })}
-          onPress={() => reset.mutate(row)}
-        >
-          {t('admin.live.reception.exceptions.reset')}
-        </AriaButton>
+        <span className={`${styles.actions} ${styles.wideOnly}`}>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            isPending={reset.isPending && reset.variables?.id === row.id}
+            aria-label={t('admin.live.reception.exceptions.resetLabel', { name: row.name })}
+            onPress={() => reset.mutate(row)}
+          >
+            {t('admin.live.reception.exceptions.reset')}
+          </AriaButton>
+        </span>
       ),
     },
   ];
@@ -136,12 +145,15 @@ export function ReceptionExceptionsTab({
             key: 'permanent',
             label: t('admin.live.reception.exceptions.permanent'),
             value: count(permanent.data),
-            note: config
-              ? t('admin.live.reception.exceptions.permanentNote', {
-                  count: number.format(permanentRunning),
-                  max: number.format(config.reception.maxIngests),
-                })
-              : undefined,
+            // The same count as the warning «mehr als die Hälfte»: permanent and scheduled
+            // channels against the receivers (04 8.2).
+            note:
+              config && permanent.data !== undefined && scheduled.data !== undefined
+                ? t('admin.live.reception.exceptions.permanentNote', {
+                    count: number.format(permanent.data + scheduled.data),
+                    max: number.format(config.reception.maxIngests),
+                  })
+                : undefined,
             href: `${paths.adminLiveChannels}?strategy=permanent`,
           },
           {
