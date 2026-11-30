@@ -468,10 +468,11 @@ class LiveTvFeature(
         // «Programm» as a sheet from below with «Jetzt und danach» (`14` 4.9 Handy-App); a channel switches in this player.
         val guideSheet: (@Composable (() -> Unit) -> Unit)? = if (!guideKnown) null else { close ->
             val list = route.zapList.takeIf { it == LiveZapList.All || it == LiveZapList.Favorites || it is LiveZapList.Group } ?: LiveZapList.All
-            val guideVm = viewModel(key = "live-guide-sheet") { LiveGuideViewModel(graph.session, repository(graph), spanMinutes = PHONE_GUIDE_SPAN_MINUTES, initial = list) }
+            val guideVm = viewModel(key = "live-guide-sheet") { LiveGuideViewModel(graph.session, repository(graph), spanMinutes = PHONE_GUIDE_SPAN_MINUTES, initial = list, onRead = vm.live::onRead) }
             val guideUi by guideVm.ui.collectAsStateWithLifecycle()
             LiveGuideSheet(
-                ui = guideUi,
+                // The chosen channel as the session knows it, like the rows under the picture.
+                ui = remember(guideUi, state) { guideUi.withChannels(state::shown) },
                 server = graph.session.server,
                 events = guideEvents(
                     guideVm,

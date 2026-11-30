@@ -521,7 +521,8 @@ object LiveDayKeys {
 /**
  * LS-15 «Senderprogramm» (concept 28 `14` 3.15; mockup `handy` `#/live/guide/channel/:id`): logo,
  * number and name with the heart, «Einschalten»; today and the next six days; the programme of the
- * day as rows, the running one marked and in view, past ones quieter; gaps as rows of their own
+ * day as rows, the running one marked and in view (with the head scrolled away in the evening: the
+ * rows say the status of the channel themselves), past ones quieter; gaps as rows of their own
  * («20:00–24:00 · Keine Programmdaten»). Without programme data «Für diesen Sender gibt es keine
  * Programmdaten.» and «Einschalten» (recording a time comes with stage 5).
  */
@@ -575,7 +576,7 @@ fun LiveDayScreen(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents, snackb
                                 val to = entry.gapTo
                                 item("entry-$index") {
                                     if (programme != null) {
-                                        ProgrammeRow(programme, null, server, onOpen = { events.onOpen(programme.ref) }, onMenu = { events.onMenu(programme.ref) }, onWatch = { ui.channel?.let(events::onWatch) }, now = now, notPermitted = ui.channel?.notPermitted == true)
+                                        ProgrammeRow(programme, null, server, onOpen = { events.onOpen(programme.ref) }, onMenu = { events.onMenu(programme.ref) }, onWatch = { ui.channel?.let(events::onWatch) }, now = now, of = ui.channel)
                                     } else if (from != null && to != null) {
                                         GapRow(from, to)
                                     }

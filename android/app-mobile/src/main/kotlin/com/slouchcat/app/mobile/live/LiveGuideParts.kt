@@ -76,6 +76,7 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.media.ImageSet
@@ -225,6 +226,11 @@ fun Resources.liveGuideText(message: LiveGuideMessage): String = getString(
  * the genres; a past one on a quieter ground («Vorbei», text ≥ 8:1). A tap opens the details, a long
  * press and the button ⋯ the sheet of the programme ([onMenu]); a running one has «Einschalten»
  * ([onWatch]). [note]: a word after the title («Zeit geändert»).
+ *
+ * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation also of what is
+ * to come): the sign and the word, the label says the whole line. Without its confirmation the times
+ * stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
+ * the same (`14` 3.15), by «Jetzt» and the ground of the web's row of what is on.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -239,17 +245,15 @@ fun ProgrammeRow(
     genres: List<String> = emptyList(),
     note: String? = null,
     now: Long = rememberNow(),
-    /**
-     * The channel waits for its confirmation (on its own programme [channel] is `null`): the times
-     * stay, but nothing «runs» there. A row that names its channel has the mark of its status
-     * ([statusAt]: an outage only of what runs).
-     */
-    notPermitted: Boolean = channel?.notPermitted == true,
+    /** Whose status the row says, also where it does not name the channel: its head may be scrolled away. */
+    of: LiveChannel? = channel,
 ) {
     val c = SlouchcatTheme.colors
     val time = programme.timeAt(now)
+    val notPermitted = of?.notPermitted == true
     val runs = time == ProgrammeTime.Running && !notPermitted
-    val status = channel?.statusAt(time)
+    val onWithoutRunning = time == ProgrammeTime.Running && notPermitted && channel == null
+    val status = of?.statusAt(time)
     val range = programmeRange(programme)
     val sep = stringResource(R.string.format_separator)
     val said = listOfNotNull(
@@ -259,13 +263,20 @@ fun ProgrammeRow(
         range,
         note,
         programmeState(programme, now).takeIf { runs || time == ProgrammeTime.Past },
-        status?.let { statusWord(it) },
+        stringResource(R.string.live_epg_now).takeIf { onWithoutRunning },
+        status?.let { statusLine(it) },
     ).joinToString(", ")
     val menuLabel = stringResource(R.string.live_guide_actions, programme.title)
     Row(
         modifier
             .fillMaxWidth()
-            .background(if (time == ProgrammeTime.Past) c.s1 else c.bg)
+            .background(
+                when {
+                    time == ProgrammeTime.Past -> c.s1
+                    onWithoutRunning -> SlouchcatTokens.Color.Live.Cell.Current
+                    else -> c.bg
+                },
+            )
             .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -299,6 +310,7 @@ fun ProgrammeRow(
                 Text(programme.title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val second = listOfNotNull(programme.subtitle, note).joinToString(sep)
                 if (second.isNotEmpty()) Text(second, style = SlouchcatType.caption, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (onWithoutRunning) Text(stringResource(R.string.live_epg_now), style = SlouchcatType.label, color = c.tx)
                 if (status != null) StatusMark(status)
                 if (runs) programme.progressAt(now)?.let { ProgrammeProgress(it, Modifier.padding(top = 4.dp)) }
                 val meta = listOfNotNull(
@@ -309,7 +321,7 @@ fun ProgrammeRow(
             }
         }
         if (onWatch != null && time == ProgrammeTime.Running) {
-            SlouchcatIconButton(SlouchcatIcon.Play, stringResource(R.string.live_programme_watchLabel, programme.title, channel?.name.orEmpty()), onClick = onWatch)
+            SlouchcatIconButton(SlouchcatIcon.Play, stringResource(R.string.live_programme_watchLabel, programme.title, of?.name.orEmpty()), onClick = onWatch)
         }
         if (onMenu != null) SlouchcatIconButton(SlouchcatIcon.Dots, menuLabel, onClick = onMenu, tint = c.tx2)
     }

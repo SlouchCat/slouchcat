@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappableWhenScrolled
 import com.slouchcat.app.mobile.testing.reveal
@@ -40,6 +41,7 @@ import com.slouchcat.core.api.generated.models.LiveDayProgramme
 import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveProgrammeSearchPage
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.api.generated.models.LiveReminderLead
@@ -50,7 +52,9 @@ import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.LiveStart
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.browse.testing.testDay
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.Paged
 import com.slouchcat.core.media.data.LiveProgrammeQuery
@@ -73,6 +77,8 @@ import org.robolectric.shadows.ShadowDialog
 
 private const val ACROSS = "w915dp-h412dp-land"
 private const val UPRIGHT_TABLET = "w800dp-h1280dp"
+private const val NARROW = "de-rCH-w360dp-h800dp"
+private const val MEDIUM = "de-rCH-w393dp-h852dp"
 private const val MINUTES = 60_000L
 
 /** A main button is light all over; another one only has light letters. */
@@ -108,12 +114,14 @@ class LiveNotPermittedScreensTest {
     private var warn = 0
     private var accent = 0
     private var light = 0
+    private var nowGround = 0
 
     private fun show(content: @Composable () -> Unit) = compose.setContent {
         LiveTest {
             warn = SlouchcatTheme.colors.warn.toArgb()
             accent = SlouchcatTheme.colors.accent.toArgb()
             light = SlouchcatTheme.colors.tx.toArgb()
+            nowGround = SlouchcatTokens.Color.Live.Cell.Current.toArgb()
             Box(Modifier.fillMaxSize()) { content() }
         }
     }
@@ -134,8 +142,8 @@ class LiveNotPermittedScreensTest {
     }
 
     /** Neither «Läuft» nor «noch 29 Min.» (the clock of these tests). */
-    private fun assertNothingRuns() {
-        for (text in listOf(s(R.string.live_epg_running), s(R.string.live_epg_remaining, "29"))) {
+    private fun assertNothingRuns(minutes: String = "29") {
+        for (text in listOf(s(R.string.live_epg_running), s(R.string.live_epg_remaining, minutes))) {
             // (The heading «Jetzt im Fernsehen» has the same words in English.)
             compose.onAllNodes((hasText(text, substring = true) or hasContentDescription(text, substring = true)) and !isHeading(), useUnmergedTree = true).assertCountEquals(0)
         }
@@ -487,7 +495,7 @@ class LiveNotPermittedScreensTest {
         "r1", LiveReminderLead._5, following(refused).start - 5 * MINUTES, LiveReminderState.PLANNED, LiveReminder.MatchState.EXACT, following(refused), refused,
     )
 
-    /** LS-13: the row names the channel and says the word, also to a screen reader. */
+    /** LS-13: the row names the channel and shows the word; its label says the whole line. */
     private fun reminders() {
         val events = object : LiveRemindersEvents {
             override fun onTab(tab: LiveTab) = Unit
@@ -498,7 +506,7 @@ class LiveNotPermittedScreensTest {
             override fun onRetry() = Unit
         }
         show { LiveRemindersScreen(Loadable.Ready(listOf(reminder)), null, events) }
-        compose.onNode(hasContentDescription(following(refused).title, substring = true) and hasContentDescription(s(R.string.live_channels_notPermitted), substring = true) and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasContentDescription(following(refused).title, substring = true) and hasContentDescription(line, substring = true) and hasClickAction()).assertIsDisplayed()
         assertWhole(compose.onNode(word, useUnmergedTree = true))
         assertCalm()
         compose.assertEveryControlLabelledAndTappableWhenScrolled()
@@ -534,7 +542,86 @@ class LiveNotPermittedScreensTest {
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
     fun bandPhoneLargeFont() = band()
 
-    /** LS-05: the word in the rows, also of what is to come; a running one keeps its times without the progress. */
+    /**
+     * The band in its host (its margins take 2 × 16 dp) in German, whose word is the longest: no text
+     * breaks inside a word, «Einschalten» is one line, and everything stays between the margins.
+     */
+    private fun hostedBand(reminder: LiveReminder = this.reminder) {
+        show { LiveReminderBandHost(reminder, NOW + 24 * MINUTES, onWatch = { calls += "watch" }, onClose = { calls += "close" }) }
+        assertEquals("Noch nicht freigegeben", s(R.string.live_channels_notPermitted))
+        val band = compose.onNodeWithTag(LiveReminderBandKeys.BAND).fetchSemanticsNode()
+        val root = compose.onRoot().fetchSemanticsNode()
+        // (The node is the content of the band, inside its own 14 and 4 dp.)
+        assertEquals(with(compose.density) { (16 + 14).dp.toPx() }, band.boundsInRoot.left, 1f)
+        assertEquals(root.size.width - with(compose.density) { (16 + 4).dp.toPx() }, band.boundsInRoot.right, 1f)
+        val text = compose.onNode(hasText(reminder.programme.title, substring = true), useUnmergedTree = true)
+        val button = compose.onNode(hasText(s(R.string.live_reminder_switchOn)), useUnmergedTree = true)
+        assertWhole(text)
+        if (reminder.channel == refused) assertWhole(compose.onNode(word, useUnmergedTree = true))
+        val layout = mutableListOf<TextLayoutResult>()
+        button.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertEquals("the button breaks", 1, layout.single().lineCount)
+        for (node in listOf(text, button, compose.onNodeWithTag(LiveReminderBandKeys.CLOSE))) {
+            val at = node.fetchSemanticsNode()
+            assertEquals("cut off at the side", at.size.width.toFloat(), at.boundsInRoot.width, 0.5f)
+            assertTrue("${band.boundsInRoot} ${at.boundsInRoot}", at.boundsInRoot.left >= band.boundsInRoot.left && at.boundsInRoot.right <= band.boundsInRoot.right)
+        }
+        assertCalm()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasText(s(R.string.live_reminder_switchOn)) and hasClickAction()).performClick()
+        compose.onNodeWithTag(LiveReminderBandKeys.CLOSE).performClick()
+        assertEquals(listOf("watch", "close"), calls)
+    }
+
+    @Test @Config(qualifiers = NARROW)
+    fun bandInItsHost360() = hostedBand()
+
+    @Test @Config(qualifiers = NARROW, fontScale = 1.15f)
+    fun bandInItsHost360At115() = hostedBand()
+
+    @Test @Config(qualifiers = NARROW, fontScale = 1.3f)
+    fun bandInItsHost360At130() = hostedBand()
+
+    @Test @Config(qualifiers = NARROW, fontScale = 2f)
+    fun bandInItsHost360At200() = hostedBand()
+
+    @Test @Config(qualifiers = MEDIUM)
+    fun bandInItsHost393() = hostedBand()
+
+    @Test @Config(qualifiers = MEDIUM, fontScale = 1.15f)
+    fun bandInItsHost393At115() = hostedBand()
+
+    @Test @Config(qualifiers = MEDIUM, fontScale = 1.3f)
+    fun bandInItsHost393At130() = hostedBand()
+
+    @Test @Config(qualifiers = MEDIUM, fontScale = 2f)
+    fun bandInItsHost393At200() = hostedBand()
+
+    /** Every reminder: one long word of its title is enough (no lock here). */
+    @Test @Config(qualifiers = NARROW)
+    fun aLongWordInTheTitleStaysWhole() = hostedBand(
+        reminder.copy(channel = channels[0], programme = following(refused).copy(title = "Nachrichtensendung")),
+    )
+
+    /** A column of six short lines beside the button is no room either: the band would be higher than with the button below. */
+    @Test @Config(qualifiers = NARROW)
+    fun theButtonGoesBelowWhereThatIsLower() {
+        hostedBand(reminder.copy(channel = channels[0], programme = following(refused).copy(title = "Das Berghaus")))
+        val text = compose.onNode(hasText("Das Berghaus", substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithTag(LiveReminderBandKeys.WATCH).fetchSemanticsNode().boundsInRoot
+        assertTrue("$text $button", button.top >= text.bottom)
+    }
+
+    /** The room decides, not the font: where both fit, the button stays beside the text, also at 200 %. */
+    @Test @Config(qualifiers = "de-rCH-w800dp-h1280dp", fontScale = 2f)
+    fun withRoomTheButtonStaysBesideTheText() {
+        show { LiveReminderBandHost(reminder, NOW + 24 * MINUTES, onWatch = {}, onClose = {}) }
+        val text = compose.onNode(hasText(reminder.programme.title, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithTag(LiveReminderBandKeys.WATCH).fetchSemanticsNode().boundsInRoot
+        assertTrue("$text $button", button.left >= text.right)
+    }
+
+    /** LS-05: the word in the rows (the whole line in their labels), also of what is to come; a running one keeps its times without the progress. */
     private fun search() {
         val hits = listOf(card(running(refused), refused), card(following(refused), refused), card(following(newer), newer))
         val events = object : LiveSearchEvents {
@@ -554,7 +641,7 @@ class LiveNotPermittedScreensTest {
         )
         show { LiveSearchScreen(ui, null, events) }
         for (hit in hits.take(2)) {
-            compose.reveal(compose.onNode(hasContentDescription(hit.title, substring = true) and hasContentDescription(s(R.string.live_channels_notPermitted), substring = true)))
+            compose.reveal(compose.onNode(hasContentDescription(hit.title, substring = true) and hasContentDescription(line, substring = true)))
         }
         compose.onNode(hasContentDescription(hits[2].title, substring = true) and hasContentDescription(s(R.string.live_channels_notPermitted), substring = true)).assertDoesNotExist()
         assertNothingRuns()
@@ -583,7 +670,71 @@ class LiveNotPermittedScreensTest {
         assertCalm()
     }
 
-    private fun showDay(programme: LiveDayProgramme) {
+    private val wholeDay = testDay(2, TODAY.atStartOfDay(ZONE).toInstant().toEpochMilli())
+
+    /** The row (its details) of the half hour from [hour]:[minute], and what shows in it. */
+    private fun half(hour: Int, minute: Int) = wholeDay.single { it.start == TODAY.atTime(hour, minute).atZone(ZONE).toInstant().toEpochMilli() }
+    private fun rowOf(p: LiveProgrammeBrief) = hasContentDescription(p.title, substring = true) and hasContentDescription(range(p), substring = true) and hasClickAction()
+
+    /**
+     * LS-15 with a whole day opens on what is on now (`14` 3.15), far below its head with the line:
+     * what is on and what is to come say the missing confirmation themselves. What is on stays marked,
+     * by its ground and «Jetzt», never by «Läuft» or the progress.
+     */
+    private fun evening() {
+        showDay(LiveDayProgramme(refused, TODAY, ZONE.id, true, wholeDay.map { LiveDayEntry(programme = it) }))
+        compose.waitForIdle()
+        compose.onAllNodes(hasTestTag(LiveDayKeys.WATCH)).assertCountEquals(0)
+        compose.onAllNodes(sentence, useUnmergedTree = true).assertCountEquals(0)
+        val on = half(20, 30)
+        val next = half(21, 0)
+        val now = s(R.string.live_epg_now)
+        for (p in listOf(on, next)) {
+            compose.reveal(compose.onNode(rowOf(p) and hasContentDescription(line, substring = true))).assertIsDisplayed()
+            assertWhole(compose.onNode(word and hasAnyAncestor(rowOf(p)), useUnmergedTree = true))
+        }
+        compose.reveal(compose.onNode(rowOf(on) and hasContentDescription(now, substring = true)))
+        compose.onNode(hasText(now) and hasAnyAncestor(rowOf(on)), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(rowOf(next) and hasContentDescription(now, substring = true)).assertDoesNotExist()
+        assertTrue("no mark", share(compose.onNode(rowOf(on)), nowGround) > 0.5f)
+        assertEquals("a mark on the next one", 0f, share(compose.onNode(rowOf(next)), nowGround))
+        // A past one says nothing of it.
+        val past = compose.reveal(compose.onNode(rowOf(half(20, 0))))
+        assertFalse(past.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().contains(s(R.string.live_channels_notPermitted)))
+        assertNothingRuns("19")
+        assertEquals("a progress bar", 0f, share(compose.onRoot(), accent))
+        assertCalm()
+        // The controls of its row in the middle of the page (the ones at its edges are cut off there).
+        compose.reveal(compose.onNode(rowOf(on)))
+        for (label in listOf(on.title, s(R.string.live_programme_watchLabel, on.title, refused.name), s(R.string.live_guide_actions, on.title))) {
+            val bounds = compose.onAllNodes(hasContentDescription(label, substring = label == on.title) and hasClickAction()).fetchSemanticsNodes()
+                .filter { label != on.title || it.config[SemanticsProperties.ContentDescription].single().startsWith(label) }
+                .first().touchBoundsInRoot
+            assertTrue("«$label» $bounds", with(compose.density) { minOf(bounds.width, bounds.height).toDp() } >= 47.5.dp)
+        }
+        assertBackLeaves()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun eveningPhone() = evening()
+
+    @Test @Config(qualifiers = UPRIGHT_TABLET)
+    fun eveningTablet() = evening()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun eveningPhoneLargeFont() = evening()
+
+    /** The same with an outage: only what runs says it, beside its progress. */
+    @Test @Config(qualifiers = PHONE)
+    fun theEveningSaysAnOutageOnlyOfWhatRuns() {
+        showDay(LiveDayProgramme(disturbed, TODAY, ZONE.id, true, wholeDay.map { LiveDayEntry(programme = it) }), disturbed)
+        compose.waitForIdle()
+        compose.onNode(rowOf(half(20, 30)) and hasContentDescription(outage, substring = true) and hasContentDescription(s(R.string.live_epg_remaining, "19"), substring = true)).assertIsDisplayed()
+        compose.onAllNodes(hasText(s(R.string.live_channels_disturbed)), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNode(rowOf(half(21, 0)) and hasContentDescription(outage, substring = true)).assertDoesNotExist()
+    }
+
+    private fun showDay(programme: LiveDayProgramme, channel: LiveChannel = refused) {
         val events = object : LiveDayEvents {
             override fun onBack() { calls += "back" }
             override fun onDay(day: LocalDate) = Unit
@@ -593,7 +744,7 @@ class LiveNotPermittedScreensTest {
             override fun onMenu(ref: String) = Unit
             override fun onRetry() = Unit
         }
-        show { LiveDayScreen(LiveDayUi((0L until 7L).map { TODAY.plusDays(it) }, TODAY, Loadable.Ready(programme), refused), null, events) }
+        show { LiveDayScreen(LiveDayUi((0L until 7L).map { TODAY.plusDays(it) }, TODAY, Loadable.Ready(programme), channel), null, events) }
     }
 
     private fun day() {

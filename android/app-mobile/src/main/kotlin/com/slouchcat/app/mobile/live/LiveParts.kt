@@ -379,7 +379,11 @@ fun NotPermittedLine(modifier: Modifier = Modifier) {
     }
 }
 
-/** Only the sign and the word of a status, in a row among many (the web's `ChannelStatusMark`). */
+/**
+ * Only the sign and the word of a status, in a row among many, whose label says the whole line
+ * ([statusLine]). The web shows that line in such a row and keeps the short sign for the column of
+ * its guide; here it would take most of every row.
+ */
 @Composable
 fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
