@@ -531,6 +531,47 @@ einem Ausfall selbst auf den nächsten; wer schaut, bleibt dabei und sieht kurz 
 Ausfälle und zurückgestellte Dauersender gehen an die Administratoren über das Ereignis «Fehler» der
 Benachrichtigungen.
 
+### Timeshift für Live-TV: Speicherplanung (ab 1.51.0)
+
+Wer das Recht «Timeshift» hat (Verwaltung → Konten, im Profil der Schalter «Timeshift»; ab Werk wie «Live-TV»),
+kann im Player anhalten, zurückspulen bis zum eigenen Einschalten und wieder zu «Live» springen. Dafür schreibt der
+Server für **jeden Zuschauer einen eigenen Puffer** auf einen Datenträger; beim Umschalten und am Ende der Sitzung
+ist er sofort weg. Ab Werk liegt er im Cache unter `/cache/live/timeshift`; ändern kannst du den Ort unter
+Verwaltung → Live-TV → Speicher.
+
+**Wie viel Platz?** Je Zuschauer und Stunde Zeitversatz rund **3,6 GB bei 8 Mbit/s** (HD), 1,8 GB bei 4 Mbit/s,
+7,2 GB bei 16 Mbit/s. Belegt ist höchstens die eingestellte Höchstdauer (ab Werk 60 Minuten) je Zuschauer, also
+bei drei Zuschauern in HD höchstens rund 10,8 GB. Über alle Puffer gilt ein Deckel, ab Werk der kleinere Wert aus
+20 % des freien Platzes beim Einrichten und 50 GB. Daneben bleibt immer eine **Reserve** frei, ab Werk der grössere
+Wert aus 5 GB und 5 % des Datenträgers (einstellbar unter Speicher → Grenzen); darunter schreibt Live-TV nichts
+Neues mehr. So schützt die Reserve auch Filmwiedergabe und Downloads, die im selben Cache liegen.
+
+**Welcher Datenträger?** Eine **SSD oder NVMe wird empfohlen**: Drei Personen, die täglich vier Stunden schauen,
+schreiben rund 43 GB am Tag; eine SSD mit 600 TBW hält das rund 38 Jahre. Eine Festplatte geht, wenn sie nicht
+schlafen geht (das Anlaufen dauert länger, als der Server überbrücken kann). Von einem **Netzlaufwerk (SMB, NFS)
+wird abgeraten**: Ein Neuaufbau der Verbindung dauert oft länger, als der Puffer überbrücken kann, und ein
+hängendes Laufwerk hält die Puffer an. Eine **RAM-Disk (`tmpfs`)** geht nur für kurze Fenster und wenige
+Zuschauer: Ihr Inhalt zählt zum Arbeitsspeicher des Containers; die Verwaltung rechnet beim Wählen vor, wie viele
+Minuten hineinpassen, und setzt den Deckel darunter.
+
+**Einen eigenen Ordner einbinden.** Soll der Puffer auf einem anderen Datenträger liegen, binde ihn in
+`deploy/compose.yaml` als eigenes Volume ein (zum Beispiel `- /mnt/ssd/slouchcat-timeshift:/timeshift`), starte neu
+und wähle ihn unter Speicher → «Speicherort ändern». Nur eingehängte, beschreibbare Ordner stehen zur Wahl, nie
+der Medienordner und nie `/config`. Der Server legt dort eine Markerdatei `.slouchcat-live-timeshift` an und prüft
+sie vor jedem Stück und jede Minute. Fehlt sie oder ist das Dateisystem ein anderes (zum Beispiel weil der
+Datenträger nicht eingehängt ist), gilt der Ort als «fehlt»: Slouchcat schreibt dann **nirgends sonst** hin, Live
+läuft ohne Zeitversatz weiter, und die Administratoren bekommen die Meldung «Speicher». Hänge den Datenträger
+wieder ein; neu einrichten musst du ihn nur, wenn der Ordner wirklich leer ist.
+
+**Wenn der Platz knapp wird:** Der grösste Puffer verliert zuerst seine älteste Minute, aber keiner fällt unter 5
+Minuten. Reicht der Platz auch dann nicht für 5 Minuten je Puffer, beendet der Server einzelne Puffer, den grössten
+zuerst; wer schaut, sieht live weiter, nur Zurückspulen fehlt mit einem Hinweis. Neue Sitzungen bekommen dann keinen
+Puffer, bis wieder Platz ist.
+
+**Testinstanzen:** Im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) bleibt der Ort immer unter `/cache/live/timeshift`.
+Nach dem Auffrischen von test oder dev aus einer Datenbankkopie ohne Cache steht der Ort auf «fehlt»; richte ihn
+unter Speicher mit «Hier neu einrichten» wieder ein.
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die
@@ -751,6 +792,9 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
 - **AMD-Grafikchips (VAAPI).** Gebaut, nie auf echter Hardware gemessen.
 - **Dauerhaftigkeit der Downloads über 30 Tage.** Geprüft sind drei Tage am Rechner; länger wurde nicht
   beobachtet, und auf Android wurde es nicht durchgeführt.
+- **Timeshift auf echten Datenträgern (ab 1.51.0).** Geprüft gegen einen nachgestellten freien Platz und mit dem
+  Testsender des Projekts. Eine wirklich volle Platte, ein Netzlaufwerk, das hängt, eigene Volumes und der Player
+  am Rand des Fensters auf Fernseher und Handy sind nicht nachgewiesen.
 
 Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis steht im Abnahmebericht
 (`docs/dev/ABNAHME-1.0.md`).

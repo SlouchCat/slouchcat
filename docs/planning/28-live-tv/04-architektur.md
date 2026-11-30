@@ -1139,6 +1139,10 @@ mehr als die Hälfte der Obergrenze belegen, und zeigt zurückgestellte Sender m
 | Zu viele FFmpeg-Prozesse | Begrenzt durch die Einheiten, die Grenze für Neustarts (8.5) und, in einer gehärteten Compose-Datei, durch eine Prozessgrenze des Containers. |
 | Quelle fehlerhaft oder nicht erreichbar | Abschnitt 5.3; kein Einfluss auf andere Sender. |
 
+**Nachtrag 30. November 2026 (Stufe 4, so gebaut):** «Datenträger Timeshift voll»: Reicht das Kürzen nicht für
+5 Minuten je laufendem Puffer, enden einzelne Puffer (Marcos Wort «Puffer beenden», sechster Nachtrag zu Frage 37);
+die Reihenfolge (grösster zuerst, einzeln) ist Auslegung der Bau-Session, ADR 0052. Live läuft weiter.
+
 ### 8.4 Prozessprioritäten
 
 | Klasse | Wer | `nice` | `oom_score_adj` |
@@ -1484,6 +1488,14 @@ präzisieren und nach E-28-25 (a) auf EPG-Quellen zu erweitern.
 | Löschen | Datei für Datei über `paths.Remove` und leere Ordner über `paths.RemoveEmptyDir`: Diese beiden sind der einzige erlaubte Weg, löschen nie rekursiv und folgen keinem Symlink aus der Wurzel (`server/internal/paths/remove.go:9-13`; ein Lint verbietet das rekursive Löschen auf einer Wurzel). Die Namen kennt der Server aus seinem Verzeichnis; beim Start löscht er nur Dateien, deren Name seinem Muster entspricht, unter einer Wurzel mit eigener Markerdatei. Ein Symlink im Ordner bleibt unberührt. |
 | Marker und Art | Markerdatei mit zufälliger Kennung und der beim Einrichten erkannte Dateisystemtyp je Speicherort; geprüft vor jedem neuen Stück. |
 | Startpuffer in einem Ordner | entfällt auf Marcos Wort (E-28-10 (b), 28. November 2026): Der Ring liegt immer im Arbeitsspeicher des Servers. Die zweite Bauform des Rings (eine Datei fester Grösse je Sender) wird nicht gebaut. |
+
+**Nachtrag 30. November 2026 (Stufe 4, so gebaut, Auslegungen der Bau-Session wo nicht anders gesagt):** Der
+Werksdeckel steht beim Einrichten in `live_storage.cap_bytes` (W-7), ein eigener Deckel in
+`live_config.timeshift_cap_bytes`. Die Mindestreserve ist einstellbar über `updateLiveStorageLocation` (Bytes und
+Prozent, gespeichert in der Zeile des Orts, sofort wirksam); 0 ist erlaubt, die Verwaltung warnt (Frage an Marco
+zur Untergrenze am Werksort). Kürzen am Deckel wie oben, nie unter 5 Minuten; reicht es nicht, enden einzelne
+Puffer (Marcos Wort «Puffer beenden», 8.3). Ein hängender Ort zeigt sofort «antwortet nicht» und gilt nach 75
+Sekunden als «fehlt». Ein früherer Ort wird nur zum Aufräumen gemerkt (`live_storage_cleanup`). ADR 0052.
 
 ## 11. Verworfene Architekturen
 

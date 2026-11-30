@@ -1510,6 +1510,14 @@ war in keiner der 69 Fragen enthalten. Deine Antwort, wörtlich: «Mach 24h, das
 Koordinator-Session; `04-entscheidungen.md`, fünfter Nachtrag zu Frage 37). Ab Werk gilt 24 Stunden, 6 und «aus»
 bleiben wählbar. NF-1 gilt unverändert: Prüfungen hängen nicht am Schalter «Vorladen für Sender dieser Quelle».
 
+Nachtrag vom 30. November 2026 (Stufe 4): Was gelten soll, wenn der Platz nicht für 5 Minuten je laufendem
+Timeshift-Puffer reicht, war ebenfalls in keiner der 69 Fragen enthalten (`10` 9 und `04` 8.3 sagten «keiner ganz
+gelöscht», `AK-L-152` «nie über Deckel und Reserve»; beides zugleich geht dann nicht). Deine Antwort, wörtlich:
+«Puffer beenden» (Auswahl gegen «Unter 5 Min. kürzen»; `04-entscheidungen.md`, sechster Nachtrag zu Frage 37).
+Zuerst wird weiter gekürzt, nie unter 5 Minuten; erst danach enden einzelne Puffer, Live läuft weiter. Wie sie
+enden (der grösste zuerst, einzeln, nie für eine neue Sitzung), ist Auslegung der Bau-Session (ADR 0052). E-28-35
+bis E-28-38 gelten unverändert.
+
 Fassung 5 → 6 (29. November 2026): Marco hat «Konzept freigegeben» gesagt. Kopf und Kurzfassung sagen das;
 offen ist nur noch die Baufreigabe je Stufe. Im Abschnitt «Deine Antworten vom 28. November 2026» ist der Satz
 zum Stand ergänzt. Keine Antwort, keine Vorgabe und keine Zählung geändert; die Abschnitte «Das Wichtigste
