@@ -61,6 +61,7 @@ import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvRemoteKeys
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
@@ -100,6 +101,12 @@ interface LivePlayerEvents {
 
     /** The banner shows: read now and next again (stage 2). */
     fun onBanner() = Unit
+
+    /**
+     * The channel list, the controls with «Nächster Sender» or the programme guide over the picture
+     * opened ([open]) or all closed (stage 3, `zapUiOpen`, `05` 6): the server preloads again.
+     */
+    fun onZapUi(open: Boolean) = Unit
 }
 
 /** Focus keys and test tags of the live player. */
@@ -121,6 +128,7 @@ object LivePlayerKeys {
     const val LEAVE = "live-leave"
     const val LIVE = "live-pill"
     const val AUDIO_OMITTED = "live-audio-omitted"
+    const val FALLBACK = "live-fallback"
     const val GUIDE = "live-guide"
     const val GUIDE_OVERLAY = "live-guide-overlay"
     fun zap(id: Long) = "live-zap-$id"
@@ -171,6 +179,11 @@ fun LivePlayerScreen(
     LaunchedEffect(channel?.id) { info = true }
     // The sound needs a transcode the server cannot run: the banner says so once it is known.
     LaunchedEffect(state.audioOmitted) { if (state.audioOmitted) info = true }
+    // A fallback source (stage 3): the banner shows its sign «Ersatzquelle» for a while (mockup `tvpPhase`).
+    LaunchedEffect(state.fallback) { if (state.fallback) info = true }
+    // Whatever switches channels is open: the heartbeat says so (`zapUiOpen`), the server preloads again.
+    val zapUi = panel || controls || guideOpen
+    LaunchedEffect(zapUi) { events.onZapUi(zapUi) }
     LaunchedEffect(info, panel) {
         if (info && !panel) events.onBanner()
         if (!info || panel) return@LaunchedEffect
@@ -268,7 +281,7 @@ fun LivePlayerScreen(
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
-            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, state.fallback, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
         }
         if (controls && error == null) {
             Controls(focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null, modifier = Modifier.align(Alignment.BottomCenter))
@@ -425,9 +438,11 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
  * The info banner (`NowNextBanner`, `14` 4.10): number, logo, name, Jetzt and Danach («Keine
  * Programmdaten» in stage 1a); the quiet notes «Dieser Sender hat keinen Ton.» and, when the sound
  * needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders braucht eine Umwandlung …».
+ * Since stage 3 the sign «Ersatzquelle» beside the name while the stream plays from a fallback
+ * source ([fallback], `14` 4.12; mockup `tvpBannerHtml`: a quiet mark, no frame, no address).
  */
 @Composable
-private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, modifier: Modifier) {
+private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -441,7 +456,8 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
             channel.number?.let { Text(it.toString(), style = TvType.h1, color = c.tx) }
             ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
-            Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (fallback) FallbackSign()
             if (channel.state == LiveChannelState.DISTURBED) StateLine(channel)
         }
         val running = (nowNext ?: channel).now
@@ -466,6 +482,20 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
         }
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
         if (audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED))
+    }
+}
+
+/** «↻ Ersatzquelle» of the banner: the symbol and the word in the quiet colour of the info. */
+@Composable
+private fun FallbackSign(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier.testTag(LivePlayerKeys.FALLBACK),
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TvIcon(SlouchcatIcon.Refresh, TvDimens.Browse.Icon, tint = c.tx2)
+        Text(stringResource(R.string.live_player_fallbackBadge), style = TvType.label, color = c.tx2, maxLines = 1)
     }
 }
 

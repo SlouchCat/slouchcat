@@ -428,6 +428,7 @@ class LiveTvFeature(
                     override fun onLast() = vm.last()
                     override fun onRetry() = vm.retry()
                     override fun onCycleList() = vm.cycleList()
+                    override fun onZapUi(open: Boolean) = vm.setZapUiOpen(open)
                     override fun onBack() {
                         navigator.back()
                     }

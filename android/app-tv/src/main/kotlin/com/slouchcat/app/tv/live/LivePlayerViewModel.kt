@@ -8,6 +8,7 @@ import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveRepository
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.media.data.all
+import com.slouchcat.core.media.data.contract
 import com.slouchcat.core.media.data.zapList
 import com.slouchcat.core.media.data.zapLists
 import com.slouchcat.core.player.LiveController
@@ -100,7 +101,8 @@ class LivePlayerViewModel(
                 _ui.update { it.copy(missing = true) }
                 return@launch
             }
-            live.start(channel, list)
+            // The list as the server names it, for the preload of its neighbours (stage 3, `05` 6).
+            live.start(channel, list, route.zapList.contract())
             // The groups of the list choice after the start: tuning in waits for nothing.
             val lists = repository.zapLists(base, route.zapList)
             _ui.update { it.copy(lists = lists) }
@@ -139,9 +141,12 @@ class LivePlayerViewModel(
             val channels = (repository.zapList(base, next, now = true) as? ApiResult.Ok)?.value ?: return@launch
             if (_ui.value.list != next) return@launch
             _ui.update { it.copy(zap = channels) }
-            live.setList(channels)
+            live.setList(channels, next.contract())
         }
     }
+
+    /** The channel list, the controls or the guide over the picture are open (`zapUiOpen`, stage 3). */
+    fun setZapUiOpen(open: Boolean) = live.setZapUiOpen(open)
 
     fun onBackground() = live.onBackground()
 
