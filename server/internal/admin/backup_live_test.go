@@ -3,7 +3,9 @@ package admin
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -107,5 +109,64 @@ func TestBackupWithoutSecretsLivePlaceholder(t *testing.T) {
 	db2, _ := entryDB(t, readArchive(t, filepath.Join(st.dir, "backups", withSecrets.Name), testPassphrase))
 	if count(t, db2, `SELECT count(*) FROM live_sources WHERE url_enc LIKE 'v2:%'`) != 1 {
 		t.Error("a backup with secrets lost the live values")
+	}
+}
+
+// RD-08 for stage 2 (ADR 0049): a backup without secrets holds the address of an EPG source of
+// kind url as the placeholder v0:, a file source keeps its row, and no archive holds the
+// programme data (epg.db, also as <config>/live-epg.db on a network share).
+func TestBackupWithoutSecretsEPGSource(t *testing.T) {
+	ctx := context.Background()
+	st := newStack(t, "0.9.0")
+	st.seed(t)
+	const plain = "https://FAKE-epg.example.invalid/FAKE-guide.xml.gz?token=FAKE-epg-token"
+	sealed, err := st.ring.EncryptBound(plain, secrets.Binding{Table: "live_epg_sources", Column: "url_enc", Row: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Write.Exec(`INSERT INTO live_epg_sources (id, kind, name, position, url_enc, site, every_minutes, created_at, updated_at)
+		VALUES (1, 'url', 'EPG', 0, ?, 'https://fake-epg.example.invalid', 1440, 1, 1)`, sealed); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, st.db.Write, `INSERT INTO live_epg_sources (id, kind, name, position, file_sha256, created_at, updated_at)
+		VALUES (2, 'file', 'Datei', 1, '`+strings.Repeat("b", 64)+`', 1, 1)`)
+	if err := os.WriteFile(filepath.Join(st.dir, "live-epg.db"), []byte("FAKE-programme-data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, req := range []model.BackupRequest{{}, {IncludeSecrets: true, Passphrase: testPassphrase}} {
+		b, err := st.svc.CreateBackup(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pass := ""
+		if req.IncludeSecrets {
+			pass = testPassphrase
+		}
+		entries := readArchive(t, filepath.Join(st.dir, "backups", b.Name), pass)
+		for _, e := range entries {
+			if e.name != manifestEntry && e.name != databaseEntry && e.name != keyEntry {
+				t.Errorf("archive entry %q (programme data never go into a backup)", e.name)
+			}
+			if bytes.Contains(e.data, []byte("FAKE-programme-data")) {
+				t.Errorf("archive entry %q holds the programme data", e.name)
+			}
+		}
+		db, raw := entryDB(t, entries)
+		want := `SELECT count(*) FROM live_epg_sources WHERE id = 1 AND url_enc = 'v0:'`
+		if req.IncludeSecrets {
+			want = `SELECT count(*) FROM live_epg_sources WHERE id = 1 AND url_enc LIKE 'v2:%'`
+		} else {
+			for _, v := range []string{plain, "FAKE-epg-token", "v2:"} {
+				if bytes.Contains(raw, []byte(v)) {
+					t.Errorf("the copy without secrets contains %q", v)
+				}
+			}
+		}
+		if got := count(t, db, want); got != 1 {
+			t.Errorf("secrets %t: %s = %d, want 1", req.IncludeSecrets, want, got)
+		}
+		if got := count(t, db, `SELECT count(*) FROM live_epg_sources WHERE id = 2 AND url_enc IS NULL AND site IS NULL`); got != 1 {
+			t.Errorf("secrets %t: the file source changed", req.IncludeSecrets)
+		}
 	}
 }
