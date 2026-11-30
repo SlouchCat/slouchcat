@@ -16,6 +16,10 @@
 #   6. stage 2 (programme guide: EPG sources, XMLTV, epg.db, mapping, guide, reminders, EPG in the
 #      home network; plan of stage 2, section 3): the same for its acceptance criteria and the
 #      cross tests of P10, and the test fake of the contract (liveepgfake_test.go) is gone.
+#   7. stage 3 (reception: strategies, schedules, deferral, preloading, fallback sources,
+#      monitoring, checks of resting channels, reports; plan of stage 3, section 3): the same for
+#      its acceptance criteria and the cross tests and the end to end test of P8, and the test fake
+#      of the contract (livereceptionfake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -43,7 +47,7 @@ kinds=(
   "Langzeit|server/internal/live/stream_livetest_test.go|TestManyStartsNoLeak"
   "Neustart|server/internal/live/stream_livetest_test.go|TestShutdown"
   "Ausfall|server/internal/live/livetest/fault_test.go|TestFaultCutAndDrop"
-  "Performance-Benchmark|-|stage 3: the zapping benchmark comes with stage 3 (plan of stage 1a, 5a: AK-L-309 «Benchmark 3»)"
+  "Performance-Benchmark|server/internal/live/preload_livetest_test.go|TestPreloadTiming"
   "Client-Kompatibilität|server/internal/live/decide_test.go|TestDecisionWithoutContainment"
   "Regression|server/internal/store/frozen_livetv_test.go|frozenLiveTVCoversTheStage"
 )
@@ -235,9 +239,102 @@ done
 [ ! -e "$root/server/internal/api/liveepgfake_test.go" ] ||
   fail "stage 2: the test fake liveepgfake_test.go still stands in for the programme guide (plan of stage 2, R-10)"
 
+# 7. Stage 3: AK-L | file below the repository | test function. The parts without CI (the CT parts
+#    of AK-L-005, -008 (c), -066, -087, -171, -201, -280; the benchmark AK-L-082 to -085 and the long
+#    runs -103, -301, -302 on a CT, -305, -306, -307; the device parts of -086, -102, -296, -297; every
+#    recording part, stage 5; the still picture, stage E) stand under «Not covered» in
+#    docs/dev/CURRENT_STATUS.md. The web and app parts (LA-09, LS-07, Dpad and XScreenTest) are in
+#    their own suites.
+stage_3=(
+  "AK-L-005|server/internal/live/reception_livetest_test.go|TestReceptionPermanentSim"
+  "AK-L-006|server/internal/live/reception_test.go|TestReceptionAutomatic"
+  "AK-L-006|server/internal/live/preload_livetest_test.go|TestPreloadEnds"
+  "AK-L-007|server/internal/live/reception_test.go|TestReceptionSchedule"
+  "AK-L-007|server/internal/live/reception_test.go|TestReceptionScheduleWindows"
+  "AK-L-007|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionScheduledWindowSim"
+  "AK-L-008|server/internal/live/preload_livetest_test.go|TestPreloadNeighboursAfterDwell"
+  "AK-L-008|server/internal/live/preload_livetest_test.go|TestPreloadFastZapping"
+  "AK-L-008|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionPreloadSim"
+  "AK-L-024|server/internal/live/fallback_livetest_test.go|TestFallbackBreak"
+  "AK-L-024|server/internal/live/fallback_livetest_test.go|TestFallbackRejected"
+  "AK-L-024|server/internal/live/fallback_livetest_test.go|TestFallbackFrozen"
+  "AK-L-024|server/internal/live/fallback_livetest_test.go|TestFallbackReturn"
+  "AK-L-024|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionFallbackSim"
+  "AK-L-061|server/internal/live/reception_test.go|TestReceptionStrategies"
+  "AK-L-062|server/internal/live/reception_test.go|TestReceptionAutomatic"
+  "AK-L-062|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionAutomaticFavouriteSim"
+  "AK-L-065|server/internal/live/reception_test.go|TestReceptionStaggeredStart"
+  "AK-L-065|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionPermanentAtBootSim"
+  "AK-L-066|server/internal/live/reception_test.go|TestReceptionRankOrder"
+  "AK-L-086|server/internal/live/preload_test.go|TestPreloadServerTiming"
+  "AK-L-086|server/internal/live/preload_livetest_test.go|TestPreloadTiming"
+  "AK-L-087|server/internal/live/monitor_livetest_test.go|TestMonitorPermanentInMemory"
+  "AK-L-089|server/internal/live/preload_test.go|TestPreloadNeighbours"
+  "AK-L-089|server/internal/live/preload_livetest_test.go|TestPreloadSwitchPerSource"
+  "AK-L-092|server/internal/live/checks_livetest_test.go|TestCheckRestingChannels"
+  "AK-L-094|server/internal/live/monitor_livetest_test.go|TestMonitorStall"
+  "AK-L-094|server/internal/live/monitor_livetest_test.go|TestMonitorStillPicture"
+  "AK-L-095|server/internal/live/monitor_livetest_test.go|TestMonitorNoAudio"
+  "AK-L-096|server/internal/live/monitor_livetest_test.go|TestMonitorLowBitrate"
+  "AK-L-096|server/internal/live/monitor_livetest_test.go|TestMonitorCCErrors"
+  "AK-L-096|server/internal/live/monitor_livetest_test.go|TestMonitorParams"
+  "AK-L-099|server/internal/live/monitor_livetest_test.go|TestMonitorOutage"
+  "AK-L-099|server/internal/notify/live_test.go|TestLiveAlerts"
+  "AK-L-100|server/internal/live/fallback_test.go|TestFallbackQuarantineSteps"
+  "AK-L-100|server/internal/live/preload_livetest_test.go|TestPreloadNoticeSourceSwitched"
+  "AK-L-101|server/internal/live/preload_livetest_test.go|TestPreloadPatternA"
+  "AK-L-102|server/internal/live/fallback_livetest_test.go|TestFallbackBreak"
+  "AK-L-171|server/internal/live/monitor_livetest_test.go|TestMonitorPermanentInMemory"
+  "AK-L-201|server/internal/live/overview_test.go|TestOverviewReception"
+  "AK-L-209|server/internal/live/catalog/schedules_test.go|TestReceptionScheduleCRUD"
+  "AK-L-209|server/internal/live/catalog/schedules_test.go|TestReceptionScheduleDelete"
+  "AK-L-209|server/internal/live/catalog/schedules_test.go|TestReceptionBulkStrategy"
+  "AK-L-209|server/internal/live/catalog/schedules_test.go|TestReceptionPreloadSwitch"
+  "AK-L-212|server/internal/live/overview_test.go|TestOverviewReception"
+  "AK-L-213|server/internal/live/events_test.go|TestDiagnosticsReception"
+  "AK-L-245|server/internal/api/live_reception_cross_test.go|TestLiveReceptionThroughTheAPI"
+  "AK-L-266|server/internal/api/live_reception_cross_test.go|TestLiveReceptionViewerFields404"
+  "AK-L-279|server/internal/store/migration00096_test.go|TestMigration00096LiveReception"
+  "AK-L-280|server/internal/live/reception_test.go|TestReceptionStaggeredStart"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-286|server/internal/api/contract_live_reception_test.go|TestLiveReceptionContractShape"
+  "AK-L-302|server/internal/live/preload_livetest_test.go|TestPreloadManySwitches"
+  "AK-L-314|server/internal/live/reception_test.go|TestReceptionDeferAndResume"
+  "AK-L-314|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionDeferralSim"
+  "AK-L-315|server/internal/live/reception_test.go|TestReceptionStrategies"
+  "AK-L-316|server/internal/live/preload_livetest_test.go|TestPreloadGivesWay"
+  "AK-L-334|server/internal/live/reception_test.go|TestReceptionDurableNeverYieldsToPrecaution"
+  "AK-L-335|server/internal/live/preload_livetest_test.go|TestPreloadPatternA"
+  "AK-L-336|server/internal/live/preload_livetest_test.go|TestPreloadPatternB"
+  "AK-L-336|server/internal/live/service_test.go|TestRestingEscalation"
+  "AK-L-337|server/internal/live/reception_test.go|TestReceptionResumeRetry"
+  "AK-L-358|server/internal/live/preload_livetest_test.go|TestPreloadSwitchPerSource"
+  "AK-L-359|server/internal/live/reception_test.go|TestReceptionDeferAndResume"
+  "AK-L-359|server/internal/live/reception_livetest_test.go|TestReceptionSingleStreamYields"
+  "AK-L-360|server/internal/live/reception_test.go|TestReceptionViewerNeverFreed"
+  "AK-L-361|server/internal/live/reception_test.go|TestReceptionDurableNeverYieldsToPrecaution"
+  "Ende zu Ende 3|server/internal/api/live_reception_sim_livetest_test.go|TestLiveReceptionAdminSwitchSim"
+  "Querschnitt 3|server/internal/api/live_reception_cross_test.go|TestLiveReceptionOnlyAdministrator"
+  "Querschnitt 3|server/internal/api/contract_live_reception_test.go|TestLiveReceptionSchedules"
+  "Regel 13|server/internal/notify/sandbox_test.go|TestSandboxDeliveriesSkipped"
+  "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
+  "Regression 3|server/internal/store/frozen_livetv_empfang_test.go|frozenLiveTVEmpfangCoversTheStage"
+)
+for row in "${stage_3[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/livereceptionfake_test.go" ] ||
+  fail "stage 3: the test fake livereceptionfake_test.go still stands in for the reception (plan of stage 3, R-8)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
-  "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2"
+  "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2," \
+  "${#stage_3[@]} tests of stage 3"
