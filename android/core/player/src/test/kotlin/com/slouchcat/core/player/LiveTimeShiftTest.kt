@@ -253,16 +253,21 @@ class LiveTimeShiftTest {
         assertEquals(listOf<LiveShiftMessage>(LiveShiftMessage.Shortened(moved)), got)
         assertEquals(moved, live.state.value.session?.timeshift?.windowStart)
         assertTrue(live.position()!!.moved)
-        // The buffer ended (write error): live plays on from the edge, the keys say why.
+        // The buffer ended (write error) while paused: live plays on from the edge, the keys say why.
+        live.togglePause()
+        runCurrent()
         val loads = engine.loads.size
         server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60, notices = listOf(LiveHeartbeat.Notices.TIMESHIFT_UNAVAILABLE))) }
-        advanceTimeBy(10_000)
+        // The pause ran the heartbeat due now; the next one comes 10 s later.
+        advanceTimeBy(10_001)
         assertEquals(LiveShiftMessage.Unavailable, got.last())
         assertFalse(live.state.value.shift.enabled)
         assertEquals(LiveShiftRefusal.Unavailable, live.state.value.shift.refusal)
         assertFalse(engine.timeShift)
         assertEquals(loads + 1, engine.loads.size)
         assertEquals(PlayerEngine.LIVE_EDGE, engine.loads.last().second)
+        assertTrue(engine.loads.last().third)
+        assertFalse(live.state.value.shift.paused)
         // The location is in order again: a new buffer from now on.
         val renewed = testScheduler.currentTime
         server.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.LIVE, expiresInSeconds = 60, windowStart = renewed)) }

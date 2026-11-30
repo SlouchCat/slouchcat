@@ -298,9 +298,15 @@ internal class LiveTimeShift(private val host: Host) {
     private fun pause() {
         position()
         pausedAt = host.now()
-        host.update { it.copy(shift = it.shift.copy(paused = true)) }
         // At once, not with Media3's event a moment later: a second press would pause again.
+        host.update { it.copy(wantsToPlay = false, shift = it.shift.copy(paused = true)) }
         host.engine.pause()
+    }
+
+    /** Plays on; the wish is known at once, so a list loaded right after it plays as well. */
+    private fun play() {
+        host.update { it.copy(wantsToPlay = true) }
+        host.engine.play()
     }
 
     /** Media3 stopped wanting to play (a headphone, the media session) while the page is in front. */
@@ -330,7 +336,7 @@ internal class LiveTimeShift(private val host: Host) {
         val left = leftWindow || at != null && raw < at.startMs
         leftWindow = false
         if (at != null && left) host.message(LiveShiftMessage.OldestGone(at.startMs))
-        host.engine.play()
+        play()
         if (at != null && converted && host.now() - pausedAt >= LiveShiftRules.CONVERSION_PAUSE_MS) {
             jump(at.positionMs, 0)
             return
@@ -377,7 +383,7 @@ internal class LiveTimeShift(private val host: Host) {
         leftWindow = false
         host.update { it.copy(shift = it.shift.copy(paused = false)) }
         if (converted) {
-            host.engine.play()
+            play()
             jump(at.liveMs, 0)
             jumpToLive = true
             return
@@ -387,7 +393,7 @@ internal class LiveTimeShift(private val host: Host) {
         host.timeline?.seekToLiveEdge()
         // Live is wherever the player lands: its distance to the edge of the list is its own.
         anchored = false
-        if (paused) host.engine.play()
+        if (paused) play()
     }
 
     private fun jump(dateMs: Long, settle: Long = LiveShiftRules.JUMP_SETTLE_MS) {
@@ -538,7 +544,7 @@ internal class LiveTimeShift(private val host: Host) {
         host.message(LiveShiftMessage.Unavailable)
         host.timeline?.setTimeShift(false)
         if (away) {
-            host.engine.play()
+            play()
             host.reload(atStart = false)
         }
     }
