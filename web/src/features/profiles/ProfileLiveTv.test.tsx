@@ -7,7 +7,8 @@ import { accountLibraries, profiles } from '@/test/fixtures';
 
 // LS-21 (concept 28, 14 section 1.3, AK-L-218): the block «Live-TV» of the profile form with its
 // switch; a profile with an age limit gets it only after an explicit «yes» and always sees that
-// live TV checks no age ratings; the account's cap locks the switch with its reason.
+// live TV checks no age ratings; the account's cap locks the switch with its reason. Since stage 4
+// the switch «Timeshift», only with «Live-TV» and under its own cap.
 
 const routes = (list: Profile[], extra: Routes = {}): Routes => ({
   ...signedIn,
@@ -75,5 +76,68 @@ describe('profile form: live TV', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(calls.find((call) => call.method === 'PATCH')?.body).not.toHaveProperty('canLiveTv');
+  });
+
+  it('switches «Timeshift» and sends only what was switched', async () => {
+    const lena = { ...profiles[1]!, canLiveTv: true, canLiveTimeshift: false };
+    const { calls, user, dialog } = await openLena([profiles[0]!, lena], {
+      'PATCH /profiles/2': () => json(lena),
+    });
+    expect(dialog).toHaveTextContent('Live-TV: an · Timeshift: aus');
+    const toggle = within(dialog).getByRole('switch', { name: 'Timeshift' });
+    expect(toggle).not.toBeChecked();
+    expect(
+      within(dialog).getByText('Live-TV anhalten und zurückspulen, bis zum eigenen Einschalten.'),
+    ).toBeVisible();
+    await user.click(toggle);
+    // No age question: timeshift shows nothing live TV does not show.
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(dialog).toHaveTextContent('Timeshift: an');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const body = calls.find((call) => call.method === 'PATCH')?.body;
+    expect(body).toMatchObject({ canLiveTimeshift: true });
+    expect(body).not.toHaveProperty('canLiveTv');
+  });
+
+  it('locks «Timeshift» without «Live-TV» and keeps its value', async () => {
+    const lena = { ...profiles[1]!, canLiveTv: true, canLiveTimeshift: true };
+    const { calls, user, dialog } = await openLena([profiles[0]!, lena], {
+      'PATCH /profiles/2': () => json(lena),
+    });
+    const toggle = within(dialog).getByRole('switch', { name: 'Timeshift' });
+    expect(toggle).toBeChecked();
+    await user.click(within(dialog).getByRole('switch', { name: 'Live-TV' }));
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(within(dialog).getByText('Zuerst Live-TV einschalten.')).toBeVisible();
+    expect(dialog).toHaveTextContent('Live-TV: aus · Timeshift: aus');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const body = calls.find((call) => call.method === 'PATCH')?.body;
+    expect(body).toMatchObject({ canLiveTv: false });
+    expect(body).not.toHaveProperty('canLiveTimeshift');
+  });
+
+  it('locks «Timeshift» under its own cap and leaves «Live-TV» free', async () => {
+    const { dialog } = await openLena([
+      profiles[0]!,
+      { ...profiles[1]!, canLiveTv: true, canLiveTimeshift: true, liveCapped: ['timeshift'] },
+    ]);
+    expect(within(dialog).getByRole('switch', { name: 'Live-TV' })).toBeEnabled();
+    const toggle = within(dialog).getByRole('switch', { name: 'Timeshift' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(
+      within(dialog).getByText(
+        'Für dein Konto nicht freigeschaltet. Das kann der Server-Admin ändern.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows no «Timeshift» on a server that does not know it', async () => {
+    const { dialog } = await openLena([profiles[0]!, { ...profiles[1]!, canLiveTv: true }]);
+    expect(within(dialog).queryByRole('switch', { name: 'Timeshift' })).toBeNull();
+    expect(dialog).not.toHaveTextContent('Timeshift');
   });
 });
