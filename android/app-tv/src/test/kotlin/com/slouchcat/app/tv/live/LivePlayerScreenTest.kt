@@ -331,4 +331,20 @@ class LivePlayerScreenTest {
         remote.ok()
         compose.onNodeWithTag(LivePlayerKeys.GUIDE).assertDoesNotExist()
     }
+
+    /** A reminder notice shows (`14` 3.13): OK on the picture switches to its channel, not the controls. */
+    @Test
+    fun okWithAReminderNoticeSwitchesToItsChannel() {
+        var switched = 0
+        var notice by mutableStateOf(true)
+        remote.show { LivePlayerScreen(playing, ui, null, Events(), autoHide = false, now = { clock }, onReminder = if (notice) ({ switched++ }) else null) }
+        remote.ok()
+        assertEquals(1, switched)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        notice = false
+        remote.settle()
+        remote.ok()
+        assertEquals(1, switched)
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+    }
 }

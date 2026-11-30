@@ -8,6 +8,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
@@ -149,6 +152,66 @@ class LiveGuideScreensTest {
         remote.back()
         remote.assertFocused(s(R.string.live_tabs_guide))
         assertTrue(backLeaves())
+    }
+
+    /** INFO (`14` 4.13) opens the details of the focused programme; on a gap it does nothing. */
+    @Test
+    fun infoOpensTheDetailsOfTheFocusedProgramme() {
+        val events = GuideEvents()
+        remote.show { LiveGuideScreen(guide, null, events, details, now = now) }
+        remote.assertFocused("Sendung 1-0")
+        remote.press(Key.Info)
+        assertEquals(programmes(1).first().ref, opened.last())
+        remote.back()
+        remote.assertFocused("Sendung 1-0")
+        remote.right(3)
+        remote.assertFocused(s(R.string.live_epg_none))
+        remote.press(Key.Info)
+        assertEquals(1, opened.size)
+        remote.assertFocused(s(R.string.live_epg_none))
+    }
+
+    /**
+     * The notice of a due reminder (`14` 3.13) over a page: it takes no focus, the arrows reach
+     * «Einschalten», OK switches on; without focus it goes after 15 s, with focus it stays.
+     */
+    @Test
+    fun theReminderNoticeTakesNoFocusAndIsReachedWithTheArrows() {
+        val p = programmes(3)[1]
+        val reminder = LiveReminder(id = "r1", leadMinutes = LiveReminderLead._5, remindAt = p.start - 5 * MINUTE, state = LiveReminderState.PLANNED, matchState = LiveReminder.MatchState.EXACT, programme = p, channel = channels[2])
+        val calls = mutableListOf<String>()
+        var shown by androidx.compose.runtime.mutableStateOf(true)
+        remote.show {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                TvButton("Seite", onClick = { calls += "page" }, modifier = Modifier.testTag("page"))
+                if (shown) LiveReminderNotice(reminder, p.start - 4 * MINUTE, onWatch = { calls += "watch" }, onClose = { calls += "close"; shown = false })
+            }
+        }
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_reminder_startsIn, p.title, "4", channels[2].name), substring = true).assertIsDisplayed()
+        // The page keeps its focus.
+        compose.onNodeWithTag("page").requestFocus()
+        remote.settle()
+        remote.assertFocused("Seite")
+        remote.down()
+        repeat(3) { if (!remote.focusedLabel().contains(s(R.string.live_reminder_switchOn))) remote.right() }
+        remote.assertFocused(s(R.string.live_reminder_switchOn))
+        // With the focus it stays beyond 15 s.
+        compose.mainClock.advanceTimeBy(NOTICE_MS + 1_000)
+        remote.settle()
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertIsDisplayed()
+        remote.ok()
+        assertEquals("watch", calls.last())
+        remote.right()
+        remote.assertFocused(s(R.string.common_close))
+        // Back to the page: without the focus it goes after 15 s.
+        compose.onNodeWithTag("page").requestFocus()
+        remote.settle()
+        compose.mainClock.advanceTimeBy(NOTICE_MS + 1_000)
+        remote.settle()
+        assertEquals("close", calls.last())
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertDoesNotExist()
+        remote.assertFocused("Seite")
     }
 
     @Test

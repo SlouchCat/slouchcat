@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,12 +34,15 @@ import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.app.tv.shell.isRoute
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.api.generated.models.SessionInfo
 import com.slouchcat.core.browse.live.LiveChannelsViewModel
 import com.slouchcat.core.browse.live.LiveDayViewModel
 import com.slouchcat.core.browse.live.LiveGuideMessage
 import com.slouchcat.core.browse.live.LiveGuideViewModel
 import com.slouchcat.core.browse.live.LiveProgrammeViewModel
+import com.slouchcat.core.browse.live.LiveReminderWatch
+import com.slouchcat.core.browse.live.dueReminder
 import com.slouchcat.core.browse.live.LiveRemindersViewModel
 import com.slouchcat.core.browse.live.LiveSearchViewModel
 import com.slouchcat.core.browse.live.ReminderFailure
@@ -61,6 +65,7 @@ import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
@@ -140,6 +145,53 @@ class LiveTvFeature(
         if (tv && guide) {
             LaunchedEffect(app.graph) { app.graph.remoteKeys.guide.collect { app.navigator.navigate(LiveGuideRoute) } }
         }
+        ReminderNotice(app, active = tv && guide)
+    }
+
+    /** The reminder that is due now (the notice shows it); the player switches to it with OK. */
+    private var due by mutableStateOf<LiveReminder?>(null)
+    private val watches = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveReminderWatch>())
+    private var tuneTo: ((LiveChannel) -> Unit)? = null
+
+    /**
+     * «Erinnern im Moment selbst» (`14` 3.13): the open reminders are read when the app comes to the
+     * front, when the bell changes and every 10 minutes, only with the right on a server with the
+     * guide; a due one shows as [LiveReminderNotice] over every page.
+     */
+    @Composable
+    private fun ReminderNotice(app: TvScope, active: Boolean) {
+        val graph = app.graph
+        val watch = remember(graph) { watches.getOrPut(graph) { LiveReminderWatch(repository(graph)) { graph.session.server } } }
+        val bell by graph.media.unreadCount.count.collectAsStateWithLifecycle()
+        var started by remember { mutableIntStateOf(0) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { started++ }
+        LaunchedEffect(active, bell, started) { if (active) watch.refresh() }
+        LaunchedEffect(watch, active) {
+            while (active) {
+                delay(LiveReminderWatch.REFRESH_MS)
+                watch.refresh()
+            }
+        }
+        val reminders by watch.reminders.collectAsStateWithLifecycle()
+        val dismissed by watch.dismissed.collectAsStateWithLifecycle()
+        val now = rememberNow()
+        val reminder = if (active) dueReminder(reminders, now, dismissed) else null
+        LaunchedEffect(reminder) { due = reminder }
+        reminder ?: return
+        LiveReminderNotice(
+            reminder,
+            now,
+            onWatch = { watchReminder(app, watch, reminder) },
+            onClose = { watch.dismiss(reminder) },
+        )
+    }
+
+    /** «Einschalten»: in the live player the channel switches there, elsewhere the player opens on it. */
+    private fun watchReminder(app: TvScope, watch: LiveReminderWatch, reminder: LiveReminder) {
+        watch.dismiss(reminder)
+        due = null
+        val tune = tuneTo
+        if (tune != null) tune(reminder.channel) else app.navigator.navigate(LiveWatchRoute.of(reminder.channel.id, LiveZapList.All))
     }
 
     override fun NavGraphBuilder.register(app: TvScope) {
@@ -353,7 +405,14 @@ class LiveTvFeature(
                     },
                 )
             }
+            // While this player shows, «Einschalten» of a reminder switches in it (one player, `14` 0 Grundsatz 6).
+            DisposableEffect(vm) {
+                tuneTo = { channel -> vm.select(channel) }
+                onDispose { tuneTo = null }
+            }
+            val reminder = due
             LivePlayerScreen(
+                onReminder = reminder?.let { r -> { watches[graph]?.let { watchReminder(app, it, r) } ?: Unit } },
                 state = state,
                 ui = ui,
                 server = graph.session.server,

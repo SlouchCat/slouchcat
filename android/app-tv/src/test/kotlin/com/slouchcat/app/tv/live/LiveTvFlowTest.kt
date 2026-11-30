@@ -198,6 +198,33 @@ class LiveTvFlowTest {
         pages.waitFor("Nachtzug")
     }
 
+    /** `14` 3.13: a due reminder shows over the page; «Einschalten» opens the player on its channel. */
+    @Test
+    fun aDueReminderShowsOverThePageAndSwitchesOn() {
+        val now = System.currentTimeMillis()
+        live.guideKnown = true
+        live.now = now
+        val programme = testProgramme(3, now + 3 * 60_000L, 30, "Sendung bald")
+        live.programmes = mutableMapOf(3L to listOf(programme))
+        live.reminders += com.slouchcat.core.api.generated.models.LiveReminder(
+            id = "r1", leadMinutes = com.slouchcat.core.api.generated.models.LiveReminderLead._5, remindAt = now - 2 * 60_000L,
+            state = com.slouchcat.core.api.generated.models.LiveReminderState.PLANNED, matchState = com.slouchcat.core.api.generated.models.LiveReminder.MatchState.EXACT,
+            programme = programme, channel = live.channels[2],
+        )
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_reminder_switchOn))
+        until { "reminders" in live.calls }
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertIsDisplayed()
+        // The page keeps its focus; the notice is reached on purpose.
+        assertTrue(!remote.focusedLabel().contains(s(R.string.live_reminder_switchOn)))
+        compose.onNodeWithTag(ReminderNoticeKeys.WATCH).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        until { server.calls.isNotEmpty() && engine.loads.isNotEmpty() }
+        assertEquals("create:3", server.calls.first())
+        compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertDoesNotExist()
+        remote.back()
+        until { engine.released }
+    }
+
     private fun walk() {
         pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
         pages.waitFor(s(R.string.live_nav_title))

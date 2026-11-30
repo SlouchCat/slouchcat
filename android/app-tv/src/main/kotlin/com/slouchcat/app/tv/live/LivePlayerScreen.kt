@@ -151,6 +151,8 @@ fun LivePlayerScreen(
      * without it; its argument closes it.
      */
     guide: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+    /** A reminder notice shows (`14` 3.13): OK on the picture switches to its channel instead of showing the controls. */
+    onReminder: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -237,6 +239,13 @@ fun LivePlayerScreen(
                 if (guideOpen) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && guide != null) {
                     openGuide()
+                    return@onPreviewKeyEvent true
+                }
+                val reminder = onReminder
+                if (reminder != null && event.type == KeyEventType.KeyDown && !controls && !panel && error == null && !numbers.active &&
+                    (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)
+                ) {
+                    reminder()
                     return@onPreviewKeyEvent true
                 }
                 playerKey(event, state, error, numbers, controls, panel, events, onTouch = { touched++ }, onControls = ::showControls, onPanel = ::openPanel, onInfo = { info = !info }, onHide = ::hide)

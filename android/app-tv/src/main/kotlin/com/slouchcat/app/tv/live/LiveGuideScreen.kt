@@ -151,7 +151,7 @@ private data class Pending(val channelId: Long, val at: Long)
  * «+ 2 Std.», «Jetzt», «Suche»; the grid: the channels in rows, 2½ hours wide, the line «jetzt», the
  * focus from programme to programme. → at the right edge moves the window by 30 minutes, ← at the
  * left edge back; the spool keys move 2 hours; Kanal +/− one page of seven rows; digits jump to the
- * channel with that number; Play on a running programme switches on. OK on a programme opens its
+ * channel with that number; Play on a running programme switches on; INFO and OK on a programme open its
  * details as a side menu ([details]), on the channel column switches on, on a gap opens the
  * programme of the channel. Back from the grid goes to the tab row, then leaves the page.
  *
@@ -254,6 +254,13 @@ fun LiveGuideScreen(
             }
             Key.Guide -> if (overlay) {
                 onClose()
+                return true
+            }
+            // INFO (`14` 4.13): the details of the focused programme; a gap has none.
+            Key.Info -> {
+                val (channel, key) = focused ?: return false
+                val programme = segmentsOf[channel]?.firstOrNull { it.key == key }?.programme ?: return true
+                open = programme.ref
                 return true
             }
             Key.ChannelDown, Key.ChannelUp, Key.PageDown, Key.PageUp -> {
