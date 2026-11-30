@@ -358,11 +358,14 @@ export interface PortGroup {
  * them that lack the port, each with its own range of at most 16 ports that would hold it, and
  * whether the own targets take the whole network, so the waiting channels lie in one of those
  * lacking the port. Undefined when no own target of the network lacks the port. Which targets the
- * channels lie in, the page does not know (only the /24 or /64).
+ * channels lie in, the page does not know (only the /24 or /64). Whether they take the whole
+ * network follows `stored`, the targets the server counted the waiting channels against, when
+ * given: a target revoked in the form, not saved yet, still holds its channels.
  */
 export function portAdvice(
   row: LiveLocalNotAllowed,
   drafts: readonly NetTargetDraft[],
+  stored?: readonly NetTargetDraft[],
 ): { groups: PortGroup[]; lacking: number; covered: boolean } | undefined {
   const own = ownTargetsIn(row, drafts).map(shapeOf);
   const byPorts = new Map<string, PortGroup>();
@@ -384,7 +387,7 @@ export function portAdvice(
   return {
     groups,
     lacking: groups.reduce((sum, group) => sum + group.count, 0),
-    covered: coversNetwork(row.network, own),
+    covered: coversNetwork(row.network, stored ? ownTargetsIn(row, stored).map(shapeOf) : own),
   };
 }
 

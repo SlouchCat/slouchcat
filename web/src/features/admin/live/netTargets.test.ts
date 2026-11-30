@@ -358,6 +358,12 @@ describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
     });
   });
 
+  it('takes the whole /24 from the saved targets when given: a revoked one still holds its channels', () => {
+    const all = Array.from({ length: 16 }, (_, index) => stored(index, 5510));
+    expect(portAdvice(row, all.slice(1))).toMatchObject({ lacking: 15, covered: false });
+    expect(portAdvice(row, all.slice(1), all)).toMatchObject({ lacking: 15, covered: true });
+  });
+
   it('forms a range per group of ports; «too far» only for a group that needs more than 16', () => {
     const mixed = [
       ...Array.from({ length: 15 }, (_, index) => stored(index, 5510)),

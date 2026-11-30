@@ -7,6 +7,7 @@ import { DisclosureGroup } from '@/ui/aria';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
 import {
   CHECKS_PER_MINUTE,
+  draftsOfTargets,
   CONFIRM_MINUTES,
   isV6Row,
   MAX_SPAN,
@@ -20,7 +21,7 @@ import {
   type NetTargetDraft,
   type WaitingRows,
 } from './netTargets';
-import type { LiveLocalNotAllowed } from './types';
+import type { LiveLocalNotAllowed, LiveNetTarget } from './types';
 import styles from './Live.module.css';
 
 /**
@@ -44,6 +45,11 @@ interface WaitingTargetsProps {
   /** The interface of the form; '' for none. */
   listenInterface: string;
   savedIn: TargetsSavedIn;
+  /**
+   * The targets the source has saved, which the server counted the waiting channels against;
+   * absent for a new source, whose preview counted against the targets of the form.
+   */
+  stored?: readonly LiveNetTarget[] | undefined;
 }
 
 /**
@@ -60,6 +66,7 @@ export function WaitingTargets({
   targets,
   listenInterface,
   savedIn,
+  stored,
 }: WaitingTargetsProps) {
   const { t, i18n } = useTranslation();
   const format = new Intl.NumberFormat(intlLocale(i18n.language));
@@ -79,7 +86,8 @@ export function WaitingTargets({
     .join(t('format.separator'));
   // The range the adder holds for the one waiting row, when own targets of its network lack the port.
   const range = waitingSuggestion(rows, targets)?.range;
-  const steps = { phase, targets, listenInterface, savedIn, range };
+  const storedDrafts = stored ? draftsOfTargets(stored) : undefined;
+  const steps = { phase, targets, listenInterface, savedIn, range, stored: storedDrafts };
   return (
     <section className={styles.waiting} aria-labelledby="live-targets-waiting">
       <h3 id="live-targets-waiting" className={styles.sectionTitle}>
@@ -174,6 +182,7 @@ function Steps({
   listenInterface,
   savedIn,
   range,
+  stored,
 }: {
   /** Absent without a network: the text above says where the address and port stand. */
   waiting?: WaitingRows;
@@ -183,6 +192,8 @@ function Steps({
   savedIn: TargetsSavedIn;
   /** The range in the port field of the adder (`waitingSuggestion`). */
   range?: { from: number; to: number } | undefined;
+  /** The saved targets the waiting channels were counted against (`portAdvice`). */
+  stored?: readonly NetTargetDraft[] | undefined;
 }) {
   const { t } = useTranslation();
   const check = t('admin.live.netTargets.check');
@@ -218,19 +229,18 @@ function Steps({
       </ol>
     );
 
-  const advice = portAdviceItems(t, waiting?.rows ?? [], targets, phase === 'revoke');
+  const advice = portAdviceItems(t, waiting?.rows ?? [], targets, stored, phase === 'revoke');
 
   // The limit is reached: first make room. The adder and its steps come back with a free place.
   if (phase === 'revoke')
     return (
       <ol className={styles.guide}>
-        {advice.length === 0 ? (
+        {advice.items}
+        {/* A row with no range to widen to needs a free place; else the range is the way. */}
+        {advice.needsRoom ? (
           <li>{t('admin.live.netTargets.steps.revokeFirst', { add })}</li>
         ) : (
-          <>
-            {advice}
-            <li>{t('admin.live.netTargets.steps.afterRevoke', { add })}</li>
-          </>
+          <li>{t('admin.live.netTargets.steps.afterRevoke', { add })}</li>
         )}
         {chooseInterface}
       </ol>
@@ -239,7 +249,7 @@ function Steps({
   return (
     <ol className={styles.guide}>
       {chooseInterface}
-      {advice}
+      {advice.items}
       {waiting?.kind === 'http' && <li>{t('admin.live.netTargets.steps.device')}</li>}
       {waiting?.kind === 'multicast' && (
         <li>
@@ -290,18 +300,24 @@ function Steps({
  * When own targets of a waiting network lack the waiting port (12 4.5): per group of them with the
  * same ports, the range that would hold both, or that none of 16 ports does; whether the channels
  * may lie outside the own targets (only when those do not take the whole network, then «im Zweifel
- * alle» would be wrong); that a range allows the ports in between, and that revoking ends running
- * receptions (15 LA-03). No item when every own target of the network has the port.
+ * alle» would be wrong); once, that a range allows the ports in between and that revoking ends
+ * running receptions (15 LA-03). `needsRoom`: some waiting row has no range to widen to (it waits
+ * on a port the own targets have, or on one too far away), so at the limit only a target the
+ * reader does not need makes room.
  */
 function portAdviceItems(
   t: TFunction,
   rows: readonly LiveLocalNotAllowed[],
   targets: readonly NetTargetDraft[],
+  stored: readonly NetTargetDraft[] | undefined,
   atLimit: boolean,
-): ReactNode[] {
+): { items: ReactNode[]; needsRoom: boolean } {
   const distinct = [...new Map(rows.map((row) => [`${row.network} ${row.port}`, row])).values()];
-  const items = distinct.flatMap((row) => {
-    const advice = portAdvice(row, targets);
+  const advised = distinct.map((row) => ({ row, advice: portAdvice(row, targets, stored) }));
+  const ranged = (advice: ReturnType<typeof portAdvice>) =>
+    advice?.groups.some((group) => group.range) ?? false;
+  const needsRoom = advised.some(({ advice }) => !ranged(advice));
+  const items = advised.flatMap(({ row, advice }) => {
     if (!advice) return [];
     const key = `${row.network} ${row.port}`;
     const values = { port: row.port, network: row.network };
@@ -323,8 +339,9 @@ function portAdviceItems(
               span: MAX_SPAN,
             }),
       })),
+      // «All of them» only with a range to enter them again with; without, making room is the way.
       advice.covered
-        ? advice.lacking > 1
+        ? ranged(advice) && advice.lacking > 1
           ? {
               key: `${key} which`,
               text: t('admin.live.netTargets.steps.whichUnknown', {
@@ -337,7 +354,8 @@ function portAdviceItems(
             key: `${key} outside`,
             text: [
               t('admin.live.netTargets.steps.outside', values),
-              ...(atLimit
+              // With «Entziehe … ein Ziel, das du nicht brauchst» below, said there once.
+              ...(atLimit && !needsRoom
                 ? [
                     t('admin.live.netTargets.steps.roomAtLimit', {
                       prefix: isV6Row(row) ? '/124' : '/28',
@@ -346,12 +364,11 @@ function portAdviceItems(
                 : []),
             ].join(' '),
           },
-      ...(advice.groups.some((group) => group.range)
-        ? [{ key: `${key} note`, text: t('admin.live.netTargets.steps.rangeNote') }]
-        : []),
     ].filter((item) => item !== undefined);
   });
-  return items.map((item) => <li key={item.key}>{item.text}</li>);
+  if (advised.some(({ advice }) => ranged(advice)))
+    items.push({ key: 'note', text: t('admin.live.netTargets.steps.rangeNote') });
+  return { items: items.map((item) => <li key={item.key}>{item.text}</li>), needsRoom };
 }
 
 /**

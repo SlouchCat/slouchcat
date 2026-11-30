@@ -1097,6 +1097,7 @@ function HomeNetworkFields({
           targets={draft.targets}
           listenInterface={draft.listenInterface}
           savedIn={source ? 'form' : 'wizard'}
+          stored={source?.localTargets}
         />
       )}
       <NetworkHints network={network} />

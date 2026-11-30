@@ -128,6 +128,10 @@ const ROOM =
   'Dafür ist erst Platz, wenn du ein Ziel entziehst, das du nicht brauchst, oder einzelne Adressen durch ein Netz /28 ersetzt.';
 const RANGE_NOTE =
   'Ein Bereich gibt auch alle Ports dazwischen frei. Entziehst du ein Ziel, enden laufende Empfänge darüber innert 5 Sekunden nach dem Speichern.';
+const WHICH_15 =
+  'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 15 ohne diesen Port.';
+const REVOKE_FIRST =
+  'Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «Ziel hinzufügen» wieder.';
 const AFTER_REVOKE =
   'Nach dem Entziehen erscheint «Ziel hinzufügen» wieder, mit den Schritten zum Eintragen.';
 
@@ -185,6 +189,67 @@ test('at the limit, «all» only when the own targets take the whole network @ke
   await expect(waiting).not.toContainText('im Zweifel');
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
+});
+
+test('at the limit, a waiting port with no range to widen to says how to make room @keyboard', async ({
+  page,
+}) => {
+  // 16 single addresses; channels wait on their own port 5510 (outside them) and on 5520.
+  const singles = Array.from({ length: 16 }, (_, index) => singleTarget(index));
+  const { waiting } = await open(page, {
+    ...waitingOn5520(singles),
+    localNotAllowed: [
+      { network: GROUPS.network, port: 5510, scheme: 'udp', entries: 215 },
+      { network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 },
+    ],
+  });
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 5510215 Sender$/,
+    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
+    WIDEN_16,
+    OUTSIDE,
+    RANGE_NOTE,
+    REVOKE_FIRST,
+  ]);
+
+  // All on 5510 in 16 /28, waiting on 5540: no range of 16 ports holds both, so no «all of them»,
+  // but how to make room.
+  const all = Array.from({ length: 16 }, (_, index) => groupTarget(index));
+  await open(page, {
+    ...waitingOn5520(all),
+    id: 9,
+    name: 'Weit Beispiel',
+    localNotAllowed: [{ network: GROUPS.network, port: 5540, scheme: 'udp', entries: 12 }],
+  });
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /^udp · 233\.252\.0\.0\/24 · Port 554012 Sender$/,
+    'Deine 16 Ziele mit Port 5510 können Port 5540 nicht aufnehmen: Ein Bereich mit beiden hätte mehr als 16 Ports.',
+    REVOKE_FIRST,
+  ]);
+  await expect(waiting).not.toContainText('im Zweifel');
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
+
+test('at the limit with two waiting ports: the note on ranges stands once', async ({ page }) => {
+  const all = Array.from({ length: 16 }, (_, index) => groupTarget(index));
+  const { waiting } = await open(page, {
+    ...waitingOn5520(all),
+    localNotAllowed: [
+      { network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 },
+      { network: GROUPS.network, port: 5525, scheme: 'udp', entries: 4 },
+    ],
+  });
+  await expect(waiting.getByRole('listitem')).toHaveText([
+    /Port 552012 Sender$/,
+    /Port 55254 Sender$/,
+    WIDEN_16,
+    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    'Deine 16 Ziele mit Port 5510: Entziehe jedes, in dessen Netz Sender von Port 5525 liegen, und trage es mit dem Bereich 5510–5525 neu ein.',
+    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5525 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    RANGE_NOTE,
+    AFTER_REVOKE,
+  ]);
 });
 
 test('at the limit with two ports: a range per group, «too far» for none @keyboard', async ({
@@ -486,7 +551,8 @@ test('the limit is reached and entries still wait: said clearly, one target make
   await expect(waiting.getByRole('listitem')).toHaveText([
     /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
     WIDEN_16.replace('16 Ziele', '15 Ziele'),
-    OUTSIDE,
+    // The revoked target is not saved yet: the 16 still take the /24 the channels were counted in.
+    WHICH_15,
     RANGE_NOTE,
     GROUP_STEPS[0],
     'Nimm dazu den Bereich 5510–5520, der schon im Feld steht, und den Empfang über UDP oder RTP. Er umfasst Port 5520 und die Ports deiner anderen Ziele in diesem Netz.',
