@@ -206,7 +206,7 @@ test('LS-24: the search of the library only points to the guide, with the right 
 
 test('LS-13: a reminder that fires shows a band at the top until a button is pressed @keyboard', async ({
   page,
-}) => {
+}, testInfo) => {
   const now = new Date('2026-11-28T20:00:00+01:00').getTime();
   await page.clock.setFixedTime(now);
   await liveRight(page, true);
@@ -254,6 +254,28 @@ test('LS-13: a reminder that fires shows a band at the top until a button is pre
   await page.goto('/watchlist');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(band).toHaveCount(0);
+
+  // It pushes the page down instead of covering its top, as the apps do: under the header, the
+  // page's title under the band; «Schliessen» gives the room back.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto('/watchlist');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(band).toBeVisible();
+  await expect(title).toBeVisible();
+  const header = (await page.getByRole('banner').boundingBox())!;
+  const shown = (await band.boundingBox())!;
+  const below = (await title.boundingBox())!;
+  expect(shown.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(below.y).toBeGreaterThanOrEqual(shown.y + shown.height);
+  await testInfo.attach('reminder-band-pushes-page', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+  await band.getByRole('button', { name: 'Schliessen' }).click();
+  await expect(band).toHaveCount(0);
+  await expect
+    .poll(async () => below.y - (await title.boundingBox())!.y)
+    .toBeGreaterThanOrEqual(shown.height);
 
   // At the start of the programme it says so; ten minutes after it no band any more.
   await page.evaluate(() => sessionStorage.clear());
