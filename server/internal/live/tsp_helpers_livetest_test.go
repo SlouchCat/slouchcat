@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // The playlist and the seek of a tune with a session buffer against the simulator (concept 28
@@ -116,6 +117,11 @@ func (v *viewer) waitList(n int, within time.Duration) tspList {
 
 // fetch reads one listed segment.
 func (v *viewer) fetch(s tspSeg) ([]byte, error) { return v.segment(s.listed) }
+
+// seek is seekLiveSession of the viewer.
+func (v *viewer) seek(at time.Time) (model.LiveSession, error) {
+	return v.se.sess.Seek(context.Background(), v.login, v.ls.ID, at)
+}
 
 // tspWaitSegments waits until buffer b holds at least n segments.
 func tspWaitSegments(t *testing.T, b *timeshift.Buffer, n int, within time.Duration) []timeshift.Segment {
