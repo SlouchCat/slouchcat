@@ -6926,7 +6926,8 @@ export interface paths {
          *     session middleware (CLAUDE.md rule 6); `id` is the content key from `LiveImageRef.url` of a programme.
          *     Only the server fetches the image, only from public addresses and never at a fixed target in
          *     the home network (SM-13); the client never loads it from the foreign host. Scaled to the width
-         *     `size` (16:9); WebP when `Accept` lists `image/webp`, JPEG otherwise (`Vary: Accept`);
+         *     `size` (16:9); always JPEG, also when `Accept` lists `image/webp` (the server has no WebP encoder;
+         *     `Vary: Accept` stays so a later WebP is no break);
          *     `Cache-Control: private, max-age=31536000, immutable`. Without the right, for an unknown key,
          *     with programme images switched off (`LiveConfig.epg.programmeImages`) or an image that failed the
          *     answer is 404 (the client shows no image).
@@ -13352,8 +13353,11 @@ export interface components {
             group: "library" | "metadata" | "delivery" | "system" | "livetv";
             /** @enum {string} */
             trigger: "schedule" | "event" | "manual";
-            /** @enum {string} */
-            pool: "general" | "download" | "notify" | "index" | "trickplay";
+            /**
+             * @description Since contract 1.49.0 also `podcast` (concept 19 part A) and `epg` (concept 28 stage 2).
+             * @enum {string}
+             */
+            pool: "general" | "download" | "notify" | "index" | "trickplay" | "podcast" | "epg";
             paused: boolean;
             /** Format: date-time */
             pausedAt?: string;
@@ -13398,10 +13402,12 @@ export interface components {
             /**
              * @description `index` has one worker: the full keyframe reads (concept 14; since contract 1.13.0). `trickplay` has
              *     one worker: the preview tiles of the seek bar (concept 18; since contract 1.23.0). `podcast` has five
-             *     workers: the stored podcast episodes (concept 19 part A; since contract 1.27.0).
+             *     workers: the stored podcast episodes (concept 19 part A; since contract 1.27.0). `epg` has one
+             *     worker: the imports of the EPG sources of live TV, one at a time (concept 28 stage 2; since
+             *     contract 1.49.0).
              * @enum {string}
              */
-            pool: "general" | "download" | "notify" | "index" | "trickplay" | "podcast";
+            pool: "general" | "download" | "notify" | "index" | "trickplay" | "podcast" | "epg";
             workers: number;
             /** @description Estimated work waiting in the pool, divided by its workers; absent without any median. */
             backlogSeconds?: number;
@@ -15021,8 +15027,9 @@ export interface components {
              * @description Since contract 1.49.0 (SM-56). The switch `LiveNotifyTitles.enabled` of the active profile;
              *     absent = unchanged. Every profile with the right «Live-TV» sets its own switch: a profile that
              *     is not the primary one may send it only with `enabled` and `events` as stored (otherwise
-             *     403 `primary_profile_required`), and a session without an active profile gets 422
-             *     (`liveTitles` `profile_required`).
+             *     403 `primary_profile_required`), a session without an active profile gets 422
+             *     (`liveTitles` `profile_required`) and a profile without the right «Live-TV» 422 (`liveTitles`
+             *     `not_allowed`).
              */
             liveTitles?: boolean;
         };
@@ -27053,7 +27060,8 @@ export interface operations {
             /**
              * @description `channel_unavailable` (the server has the channel not configured; switching it off is always
              *     allowed), `event_not_allowed` (`errors` or `wish_review` on an account that is no administrator), `validation_failed`
-             *     (`email.address` `invalid_email`, an unknown event).
+             *     (`email.address` `invalid_email`, an unknown event; since contract 1.49.0 `liveTitles` `profile_required`
+             *     without an active profile and `liveTitles` `not_allowed` for a profile without the right «Live-TV»).
              */
             422: {
                 headers: {
@@ -31493,13 +31501,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The image. */
+            /** @description The image (JPEG). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "image/webp": string;
                     "image/jpeg": string;
                 };
             };
