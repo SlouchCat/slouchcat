@@ -90,8 +90,9 @@ func (e *chanEnv) assertSandboxSkipped(t *testing.T, wantDeliveries int) {
 	}
 }
 
-// Every channel and the events «invitation accepted» and «device linked»: in sandbox mode the
-// delivery ends skipped with the reason and nothing is sent; with the switch off the fake is called.
+// Every channel and the events «invitation accepted», «device linked» and «live reminder» (concept
+// 28 stage 2): in sandbox mode the delivery ends skipped with the reason and nothing is sent; with
+// the switch off the fake is called.
 func TestSandboxDeliveriesSkipped(t *testing.T) {
 	t.Parallel()
 	channels := []struct {
@@ -100,19 +101,19 @@ func TestSandboxDeliveriesSkipped(t *testing.T) {
 		sent  func(e *chanEnv) int
 	}{
 		{"email", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelEmail, model.EventInvitations)
+			e.enable(t, e.owner(), model.ChannelEmail, model.EventInvitations, model.EventLiveReminder)
 		}, func(e *chanEnv) int { return len(e.mailer.sent()) }},
 		{"push", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations)
+			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder)
 			e.subscribe(t, e.owner(), "https://push.example.test/owner")
 		}, func(e *chanEnv) int { return len(e.pusher.sent()) }},
 		{"push relay", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations)
+			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder)
 			e.subscribe(t, e.owner(), push.DefaultRelayOrigin+"/v1/push/1.phone")
 		}, func(e *chanEnv) int { return len(e.pusher.sent()) }},
 		{"telegram", func(t *testing.T, e *chanEnv) {
 			e.cfg.set(func(c *fakeConfig) { c.token = testBotToken })
-			e.enable(t, e.owner(), model.ChannelTelegram, model.EventInvitations)
+			e.enable(t, e.owner(), model.ChannelTelegram, model.EventInvitations, model.EventLiveReminder)
 			e.linkChat(t, e.f.Account.ID, 4242)
 		}, func(e *chanEnv) int { return len(e.tg.sent()) }},
 	}
@@ -125,6 +126,17 @@ func TestSandboxDeliveriesSkipped(t *testing.T) {
 		}},
 		{"device linked", func(e *chanEnv) error {
 			return e.svc.DeviceLinked(context.Background(), e.f.Account.ID, "tv", "Wohnzimmer", "Android TV 14", e.now)
+		}},
+		// A live TV reminder (concept 28 stage 2): its bell entry is written in sandbox mode too.
+		{"live reminder", func(e *chanEnv) error {
+			if err := e.svc.LiveReminder(context.Background(), liveNotice(e, e.f.P18, e.now.Add(time.Hour))); err != nil {
+				return err
+			}
+			var n int
+			if err := e.f.DB.Read.QueryRow(`SELECT count(*) FROM notifications WHERE kind = 'live_reminder'`).Scan(&n); err != nil || n != 1 {
+				return fmt.Errorf("%d bell entries of the reminder: %w", n, err)
+			}
+			return nil
 		}},
 	}
 	for _, ch := range channels {

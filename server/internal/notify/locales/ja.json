@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}}がこのTV番組をリクエストしました。Seerrで承認を待っています。",
   "device_linked_subject": "新しいデバイスが接続されました",
   "device_linked_body": "{{time}}に、{{kind}}がアカウントに接続されました。デバイス名は「{{name}}」（{{system}}）で、この情報はデバイス自身から送られたものです。心当たりがない場合は、「マイデバイス」でデバイスをログアウトし、パスワードを変更してください。",
-  "device_kind_tv": "テレビ"
+  "device_kind_tv": "テレビ",
+  "live_reminder_subject": "リマインダー：{{title}}",
+  "live_reminder_body": "{{title}}は{{time}}に{{channel}}で始まります。",
+  "live_reminder_now": "{{title}}が{{channel}}で今始まります（{{time}}）。",
+  "live_reminder_started": "{{title}}は{{minutes}}分前に{{channel}}で始まりました（{{time}}）。",
+  "live_reminder_hidden_subject": "番組のリマインダー",
+  "live_reminder_hidden_body": "リマインダーに登録した番組が{{time}}に始まります。",
+  "live_reminder_hidden_now": "リマインダーに登録した番組が今始まります（{{time}}）。",
+  "live_reminder_hidden_started": "リマインダーに登録した番組が{{minutes}}分前に始まりました（{{time}}）。",
+  "live_reminder_earlier": "以前の番組表による情報です。現在の番組表ではこの番組を特定できなくなりました。",
+  "live_epg_failed_subject": "番組表データを読み込めませんでした：{{source}}",
+  "live_epg_failed_body": "ソース「{{source}}」の番組表データを読み込めませんでした（理由：{{code}}）。以前の番組表データはそのまま残ります。",
+  "live_epg_held_body": "ソース「{{source}}」の新しいファイルは保留されました（理由：{{code}}）。番組がないか、以前よりも大幅に少なくなっています。以前の番組表データはそのまま残ります。管理 › ライブTVで適用することもできます。"
 }

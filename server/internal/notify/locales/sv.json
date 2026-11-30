@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} önskar sig serien. I Seerr väntar den på godkännande.",
   "device_linked_subject": "Ny enhet ansluten",
   "device_linked_body": "Den {{time}} anslöts en {{kind}} till ditt konto. Enheten kallar sig ”{{name}}” ({{system}}); uppgifterna kommer från enheten själv. Om det inte var du, logga ut enheten under ”Mina enheter” och byt lösenord.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "live_reminder_subject": "Påminnelse: {{title}}",
+  "live_reminder_body": "{{title}} börjar kl. {{time}} på {{channel}}.",
+  "live_reminder_now": "{{title}} börjar nu på {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} på {{channel}} började för {{minutes}} min sedan ({{time}}).",
+  "live_reminder_hidden_subject": "Påminnelse om ett program",
+  "live_reminder_hidden_body": "Ett program bland dina påminnelser börjar kl. {{time}}.",
+  "live_reminder_hidden_now": "Ett program bland dina påminnelser börjar nu ({{time}}).",
+  "live_reminder_hidden_started": "Ett program bland dina påminnelser började för {{minutes}} min sedan ({{time}}).",
+  "live_reminder_earlier": "Enligt den tidigare tablån: programmet finns inte längre entydigt i den aktuella tablån.",
+  "live_epg_failed_subject": "Tablådata har inte lästs in: {{source}}",
+  "live_epg_failed_body": "Tablådata från källan {{source}} kunde inte läsas in (orsak: {{code}}). Tidigare tablådata finns kvar.",
+  "live_epg_held_body": "Den nya filen från källan {{source}} hölls tillbaka (orsak: {{code}}): den innehåller inga eller mycket färre program än förut. Tidigare tablådata finns kvar. Under Administration › Live-tv kan du ändå använda den."
 }

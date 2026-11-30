@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} wenst de serie. Ze wacht in Seerr op goedkeuring.",
   "device_linked_subject": "Nieuw apparaat verbonden",
   "device_linked_body": "Op {{time}} is een {{kind}} met je account verbonden. Het apparaat noemt zich “{{name}}” ({{system}}); deze gegevens komen van het apparaat zelf. Was jij dit niet, log het apparaat dan uit onder “Mijn apparaten” en wijzig je wachtwoord.",
-  "device_kind_tv": "tv"
+  "device_kind_tv": "tv",
+  "live_reminder_subject": "Herinnering: {{title}}",
+  "live_reminder_body": "{{title}} begint om {{time}} op {{channel}}.",
+  "live_reminder_now": "{{title}} begint nu op {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} op {{channel}} is {{minutes}} min geleden begonnen ({{time}}).",
+  "live_reminder_hidden_subject": "Herinnering aan een programma",
+  "live_reminder_hidden_body": "Een programma uit je herinneringen begint om {{time}}.",
+  "live_reminder_hidden_now": "Een programma uit je herinneringen begint nu ({{time}}).",
+  "live_reminder_hidden_started": "Een programma uit je herinneringen is {{minutes}} min geleden begonnen ({{time}}).",
+  "live_reminder_earlier": "Volgens de eerdere programmagegevens: het programma staat niet meer eenduidig in de huidige gids.",
+  "live_epg_failed_subject": "Programmagegevens niet geladen: {{source}}",
+  "live_epg_failed_body": "De programmagegevens van de bron {{source}} konden niet worden geladen (reden: {{code}}). De vorige programmagegevens blijven staan.",
+  "live_epg_held_body": "Het nieuwe bestand van de bron {{source}} is tegengehouden (reden: {{code}}): het bevat geen of veel minder programma’s dan eerst. De vorige programmagegevens blijven staan. Onder Beheer › Live-tv kun je het toch overnemen."
 }

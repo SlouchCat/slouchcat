@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} ønsker serien. Den venter på godkendelse i Seerr.",
   "device_linked_subject": "Ny enhed forbundet",
   "device_linked_body": "Den {{time}} blev et {{kind}} forbundet med din konto. Enheden kalder sig »{{name}}« ({{system}}); oplysningerne kommer fra enheden selv. Hvis det ikke var dig, så log enheden ud under »Mine enheder«, og skift din adgangskode.",
-  "device_kind_tv": "tv"
+  "device_kind_tv": "tv",
+  "live_reminder_subject": "Påmindelse: {{title}}",
+  "live_reminder_body": "{{title}} begynder kl. {{time}} på {{channel}}.",
+  "live_reminder_now": "{{title}} begynder nu på {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} på {{channel}} begyndte for {{minutes}} min. siden ({{time}}).",
+  "live_reminder_hidden_subject": "Påmindelse om et program",
+  "live_reminder_hidden_body": "Et program fra dine påmindelser begynder kl. {{time}}.",
+  "live_reminder_hidden_now": "Et program fra dine påmindelser begynder nu ({{time}}).",
+  "live_reminder_hidden_started": "Et program fra dine påmindelser begyndte for {{minutes}} min. siden ({{time}}).",
+  "live_reminder_earlier": "Ifølge det tidligere program: udsendelsen findes ikke længere entydigt i det aktuelle program.",
+  "live_epg_failed_subject": "Programdata ikke indlæst: {{source}}",
+  "live_epg_failed_body": "Programdata fra kilden {{source}} kunne ikke indlæses (årsag: {{code}}). De tidligere programdata bevares.",
+  "live_epg_held_body": "Den nye fil fra kilden {{source}} blev holdt tilbage (årsag: {{code}}): den indeholder ingen eller langt færre udsendelser end før. De tidligere programdata bevares. Under Administration › Live-tv kan du alligevel tage den i brug."
 }

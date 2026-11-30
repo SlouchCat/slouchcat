@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} prosi o serial. W Seerr czeka na zatwierdzenie.",
   "device_linked_subject": "Połączono nowe urządzenie",
   "device_linked_body": "Dnia {{time}} z Twoim kontem połączono {{kind}}. Urządzenie przedstawia się jako „{{name}}” ({{system}}); te dane pochodzą od samego urządzenia. Jeśli to nie Ty, wyloguj urządzenie w sekcji „Moje urządzenia” i zmień hasło.",
-  "device_kind_tv": "telewizor"
+  "device_kind_tv": "telewizor",
+  "live_reminder_subject": "Przypomnienie: {{title}}",
+  "live_reminder_body": "Program {{title}} zaczyna się o {{time}}, kanał: {{channel}}.",
+  "live_reminder_now": "Program {{title}} zaczyna się teraz, kanał: {{channel}} ({{time}}).",
+  "live_reminder_started": "Program {{title}} zaczął się {{minutes}} min temu, kanał: {{channel}} ({{time}}).",
+  "live_reminder_hidden_subject": "Przypomnienie o programie",
+  "live_reminder_hidden_body": "Program z przypomnień zaczyna się o {{time}}.",
+  "live_reminder_hidden_now": "Program z przypomnień zaczyna się teraz ({{time}}).",
+  "live_reminder_hidden_started": "Program z przypomnień zaczął się {{minutes}} min temu ({{time}}).",
+  "live_reminder_earlier": "Według wcześniejszej ramówki: programu nie można już jednoznacznie znaleźć w aktualnym przewodniku.",
+  "live_epg_failed_subject": "Nie wczytano danych programu: {{source}}",
+  "live_epg_failed_body": "Nie udało się wczytać danych programu ze źródła {{source}} (powód: {{code}}). Dotychczasowe dane pozostają.",
+  "live_epg_held_body": "Nowy plik ze źródła {{source}} został wstrzymany (powód: {{code}}): nie zawiera programów albo ma ich znacznie mniej niż wcześniej. Dotychczasowe dane pozostają. W sekcji Administracja › Telewizja na żywo można go mimo to zastosować."
 }

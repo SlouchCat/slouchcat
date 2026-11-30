@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} kéri a sorozatot. A Seerrben jóváhagyásra vár.",
   "device_linked_subject": "Új eszköz csatlakoztatva",
   "device_linked_body": "{{time}} időpontban egy {{kind}} csatlakozott a fiókjához. Az eszköz saját megadása szerint „{{name}}” ({{system}}); ezek az adatok magától az eszköztől származnak. Ha nem ismeri fel ezt a csatlakozást, jelentkeztesse ki az eszközt az „Eszközeim” oldalon, és változtassa meg a jelszavát.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "live_reminder_subject": "Emlékeztető: {{title}}",
+  "live_reminder_body": "{{title}} – kezdés: {{time}}, csatorna: {{channel}}.",
+  "live_reminder_now": "{{title}} most kezdődik – csatorna: {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} {{minutes}} perce kezdődött – csatorna: {{channel}} ({{time}}).",
+  "live_reminder_hidden_subject": "Műsoremlékeztető",
+  "live_reminder_hidden_body": "Az emlékeztetői között szereplő egyik műsor hamarosan kezdődik (kezdés: {{time}}).",
+  "live_reminder_hidden_now": "Az emlékeztetői között szereplő egyik műsor most kezdődik ({{time}}).",
+  "live_reminder_hidden_started": "Az emlékeztetői között szereplő egyik műsor {{minutes}} perce kezdődött ({{time}}).",
+  "live_reminder_earlier": "A korábbi műsorrend szerint: a műsor már nem található meg egyértelműen az aktuális műsorújságban.",
+  "live_epg_failed_subject": "A műsoradatok nem töltődtek be: {{source}}",
+  "live_epg_failed_body": "A forrás ({{source}}) műsoradatait nem sikerült betölteni (ok: {{code}}). A korábbi műsoradatok megmaradnak.",
+  "live_epg_held_body": "A forrás ({{source}}) új fájlját a rendszer visszatartotta (ok: {{code}}): nincs benne műsor, vagy sokkal kevesebb, mint korábban. A korábbi műsoradatok megmaradnak. Az Adminisztráció › Élő TV részben mégis alkalmazhatja."
 }

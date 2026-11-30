@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} pide la serie. En Seerr espera aprobación.",
   "device_linked_subject": "Nuevo dispositivo conectado",
   "device_linked_body": "El {{time}} se conectó un {{kind}} a tu cuenta. El dispositivo se identifica como «{{name}}» ({{system}}); estos datos proceden del propio dispositivo. Si no has sido tú, cierra la sesión del dispositivo en «Mis dispositivos» y cambia tu contraseña.",
-  "device_kind_tv": "televisor"
+  "device_kind_tv": "televisor",
+  "live_reminder_subject": "Recordatorio: {{title}}",
+  "live_reminder_body": "{{title}} empieza a las {{time}} en {{channel}}.",
+  "live_reminder_now": "{{title}} empieza ahora en {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} en {{channel}} empezó hace {{minutes}} min ({{time}}).",
+  "live_reminder_hidden_subject": "Recordatorio de un programa",
+  "live_reminder_hidden_body": "Un programa de tus recordatorios empieza a las {{time}}.",
+  "live_reminder_hidden_now": "Un programa de tus recordatorios empieza ahora ({{time}}).",
+  "live_reminder_hidden_started": "Un programa de tus recordatorios empezó hace {{minutes}} min ({{time}}).",
+  "live_reminder_earlier": "Según la programación anterior: el programa ya no aparece de forma inequívoca en la guía actual.",
+  "live_epg_failed_subject": "Datos de programación no cargados: {{source}}",
+  "live_epg_failed_body": "No se pudieron cargar los datos de programación de la fuente {{source}} (motivo: {{code}}). Se mantienen los datos anteriores.",
+  "live_epg_held_body": "Se retuvo el nuevo archivo de la fuente {{source}} (motivo: {{code}}): no contiene programas o contiene muchos menos que antes. Se mantienen los datos anteriores. En Administración › TV en directo puedes aplicarlo de todos modos."
 }

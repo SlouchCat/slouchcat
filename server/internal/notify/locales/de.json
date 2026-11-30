@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} wünscht die Serie. In Seerr wartet sie auf Freigabe.",
   "device_linked_subject": "Neues Gerät verbunden",
   "device_linked_body": "Am {{time}} wurde ein {{kind}} mit deinem Konto verbunden. Das Gerät nennt sich «{{name}}» ({{system}}); diese Angaben stammen vom Gerät selbst. Warst du das nicht, melde das Gerät unter «Meine Geräte» ab und ändere dein Passwort.",
-  "device_kind_tv": "Fernseher"
+  "device_kind_tv": "Fernseher",
+  "live_reminder_subject": "Erinnerung: {{title}}",
+  "live_reminder_body": "{{title}} beginnt um {{time}} auf {{channel}}.",
+  "live_reminder_now": "{{title}} beginnt jetzt auf {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} auf {{channel}} hat vor {{minutes}} min begonnen ({{time}}).",
+  "live_reminder_hidden_subject": "Erinnerung an eine Sendung",
+  "live_reminder_hidden_body": "Eine Sendung aus deinen Erinnerungen beginnt um {{time}}.",
+  "live_reminder_hidden_now": "Eine Sendung aus deinen Erinnerungen beginnt jetzt ({{time}}).",
+  "live_reminder_hidden_started": "Eine Sendung aus deinen Erinnerungen hat vor {{minutes}} min begonnen ({{time}}).",
+  "live_reminder_earlier": "Laut früherem Programm: Die Sendung ist im aktuellen Programm nicht mehr eindeutig zu finden.",
+  "live_epg_failed_subject": "Programmdaten nicht geladen: {{source}}",
+  "live_epg_failed_body": "Die Programmdaten der Quelle {{source}} konnten nicht geladen werden (Grund: {{code}}). Die bisherigen Programmdaten bleiben.",
+  "live_epg_held_body": "Die neue Datei der Quelle {{source}} wurde zurückgehalten (Grund: {{code}}): Sie enthält keine oder viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben. Unter Verwaltung › Live-TV lässt sie sich trotzdem übernehmen."
 }

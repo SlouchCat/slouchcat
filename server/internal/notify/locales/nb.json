@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} ønsker seg serien. Den venter på godkjenning i Seerr.",
   "device_linked_subject": "Ny enhet koblet til",
   "device_linked_body": "Den {{time}} ble en {{kind}} koblet til kontoen din. Enheten kaller seg «{{name}}» ({{system}}); opplysningene kommer fra enheten selv. Var det ikke deg, logg ut enheten under «Mine enheter» og bytt passord.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "live_reminder_subject": "Påminnelse: {{title}}",
+  "live_reminder_body": "{{title}} begynner kl. {{time}} på {{channel}}.",
+  "live_reminder_now": "{{title}} begynner nå på {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} på {{channel}} begynte for {{minutes}} min siden ({{time}}).",
+  "live_reminder_hidden_subject": "Påminnelse om et program",
+  "live_reminder_hidden_body": "Et program fra påminnelsene dine begynner kl. {{time}}.",
+  "live_reminder_hidden_now": "Et program fra påminnelsene dine begynner nå ({{time}}).",
+  "live_reminder_hidden_started": "Et program fra påminnelsene dine begynte for {{minutes}} min siden ({{time}}).",
+  "live_reminder_earlier": "Ifølge tidligere programoversikt: programmet finnes ikke lenger entydig i den gjeldende oversikten.",
+  "live_epg_failed_subject": "Programdata ble ikke lastet inn: {{source}}",
+  "live_epg_failed_body": "Programdata fra kilden {{source}} kunne ikke lastes inn (årsak: {{code}}). De tidligere programdataene beholdes.",
+  "live_epg_held_body": "Den nye filen fra kilden {{source}} ble holdt tilbake (årsak: {{code}}): den inneholder ingen eller langt færre programmer enn før. De tidligere programdataene beholdes. Under Administrasjon › Direkte-TV kan du likevel ta den i bruk."
 }

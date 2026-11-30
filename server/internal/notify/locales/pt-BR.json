@@ -63,5 +63,17 @@
   "wish_review_show_body": "{{account}} · {{profile}} pediu a série. No Seerr, ela aguarda aprovação.",
   "device_linked_subject": "Novo dispositivo conectado",
   "device_linked_body": "Em {{time}}, uma {{kind}} foi conectada à sua conta. O dispositivo se identifica como “{{name}}” ({{system}}); essas informações vêm do próprio dispositivo. Se não foi você, desconecte o dispositivo em “Meus dispositivos” e altere sua senha.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "live_reminder_subject": "Lembrete: {{title}}",
+  "live_reminder_body": "{{title}} começa às {{time}} em {{channel}}.",
+  "live_reminder_now": "{{title}} está começando agora em {{channel}} ({{time}}).",
+  "live_reminder_started": "{{title}} em {{channel}} começou há {{minutes}} min ({{time}}).",
+  "live_reminder_hidden_subject": "Lembrete de programa",
+  "live_reminder_hidden_body": "Um programa dos seus lembretes começa às {{time}}.",
+  "live_reminder_hidden_now": "Um programa dos seus lembretes está começando agora ({{time}}).",
+  "live_reminder_hidden_started": "Um programa dos seus lembretes começou há {{minutes}} min ({{time}}).",
+  "live_reminder_earlier": "De acordo com a programação anterior: o programa não aparece mais de forma clara no guia atual.",
+  "live_epg_failed_subject": "Dados da programação não carregados: {{source}}",
+  "live_epg_failed_body": "Não foi possível carregar os dados da programação da fonte {{source}} (motivo: {{code}}). Os dados anteriores continuam valendo.",
+  "live_epg_held_body": "O novo arquivo da fonte {{source}} foi retido (motivo: {{code}}): ele não tem programas ou tem muito menos que antes. Os dados anteriores continuam valendo. Em Administração › TV ao vivo é possível aplicá-lo mesmo assim."
 }

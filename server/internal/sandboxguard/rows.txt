@@ -4,7 +4,7 @@
 #
 # <row>  <guard tests, comma-separated>  <label>
 
-1   TestSandboxDeliveriesSkipped,TestSandboxCopiedQueueSkipped,TestSandboxPushKeepsSubscriptions,TestSandboxSendersRefuse  notify delivery (deliver, sendOn): e-mail, Web Push, phone app push, Telegram, invitations and «device linked»; copied queue ends skipped
+1   TestSandboxDeliveriesSkipped,TestSandboxCopiedQueueSkipped,TestSandboxPushKeepsSubscriptions,TestSandboxSendersRefuse  notify delivery (deliver, sendOn): e-mail, Web Push, phone app push, Telegram, invitations, «device linked» and live TV reminders (live_reminder); copied queue ends skipped
 2   TestSandboxTestMessagesRefused,TestSandboxNonManagerKeepsItsError,TestSandboxNotifyRefusedAtTheAPI  test messages, SendTestEmail included, are refused
 3   TestSandboxTelegramNoPollNoLink,TestSandboxSendersRefuse,TestSandboxNonManagerKeepsItsError,TestSandboxNotifyRefusedAtTheAPI  Telegram: no send, no getUpdates poll, no link confirmation; getMe stays
 4   TestSandboxSeerrRefusesWrites,TestSandboxSeerrOffSendsWrites,TestSandboxSeerrUnknownWriteFailsClosed,TestSandboxCallClassCoversEveryCall,TestSandboxServiceClientsRefuseWrites,TestSandboxSubmitJobSkipped,TestSandboxWithdrawJobSkipped,TestSandboxProvisionJobSkipped,TestSandboxAdminCallsRefused,TestSandboxWishesRefused  Seerr writes: jobs end skipped, approve, decline, retry and provisioning from the UI are refused
