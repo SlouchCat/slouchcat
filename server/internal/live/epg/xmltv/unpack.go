@@ -249,21 +249,23 @@ func zipOneEntry(r io.ReaderAt, size int64) error {
 		if off > uint64(endOff) || uint64(endOff)-off < 56 {
 			return fail(CodeZipInvalid)
 		}
-		if _, err := r.ReadAt(e64[:], int64(off)); err != nil || !bytes.Equal(e64[:4], sigDir64End) {
+		at := int64(off) //nolint:gosec // G115: off lies below endOff, an int64
+		if _, err := r.ReadAt(e64[:], at); err != nil || !bytes.Equal(e64[:4], sigDir64End) {
 			return fail(CodeZipInvalid)
 		}
-		records, dirSize, dirOff, endOff = le.Uint64(e64[32:]), le.Uint64(e64[40:]), le.Uint64(e64[48:]), int64(off)
+		records, dirSize, dirOff, endOff = le.Uint64(e64[32:]), le.Uint64(e64[40:]), le.Uint64(e64[48:]), at
 	}
 	if records != 1 || dirSize > zipDirMax {
 		return fail(CodeZipEntries)
 	}
 	// The directory lies directly in front of the end record (no base offset), so archive/zip
 	// reads it from where it is checked here.
-	if dirSize < 46 || dirOff+dirSize != uint64(endOff) {
+	if dirSize < 46 || dirOff > uint64(endOff) || dirOff+dirSize != uint64(endOff) {
 		return fail(CodeZipInvalid)
 	}
 	var h [46]byte
-	if _, err := r.ReadAt(h[:], int64(dirOff)); err != nil || !bytes.Equal(h[:4], sigDirHeader) {
+	start := int64(dirOff) //nolint:gosec // G115: dirOff lies below endOff, an int64
+	if _, err := r.ReadAt(h[:], start); err != nil || !bytes.Equal(h[:4], sigDirHeader) {
 		return fail(CodeZipInvalid)
 	}
 	if n := 46 + uint64(le.Uint16(h[28:])) + uint64(le.Uint16(h[30:])) + uint64(le.Uint16(h[32:])); n != dirSize {

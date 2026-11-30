@@ -58,7 +58,7 @@ func TestUploadBelowReserve(t *testing.T) {
 	h := newHarness(t, func(_ *harness, o *Options) {
 		o.Free = func(string) (uint64, uint64, error) { return free, 1 << 40, nil }
 	})
-	reserve := uint64(max(reserveMin, (1<<40)/100*reservePercent))
+	var reserve uint64 = max(reserveMin, (1<<40)/100*reservePercent)
 	body := `<?xml version="1.0"?><tv/>`
 	for _, c := range []struct {
 		kind  string
