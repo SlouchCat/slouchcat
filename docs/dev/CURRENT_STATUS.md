@@ -316,6 +316,108 @@ ein Nicht-Ziel.
     Prüfliste (12) und (13) nur in Marcos Abnahme auf dev; die App-Ausgaben bis zum gebündelten App-Release; das
     Bild im Player gegen den echten Server (die e2e-Prüfung belegt Wechsel und Liste, nicht die Wiedergabe). Noch
     offen: Versionscommit 1.48.0, `task ci`, Pull Request, dev-deploy.
+- **Stufe 2 «Programmzeitschrift»: Server gebaut und verdrahtet (30. November 2026, Zweig `claude/live-tv-epg`,
+  gestapelt auf 1b, nach dem Merge von 1b mit `main` zusammengeführt; Vertrag 1.49.0 additiv, noch ohne
+  Versionscommit; Migrationen 00093 bis 00095), nur gegen den Simulator geprüft, Reviews stehen aus:** EPG-Quellen
+  der Arten `file` (Upload `xmltv` bis 1 GiB), `url` und `xtream` (`xmltv.php` der Eingangsquelle) mit Test der
+  ersten 5 MiB, Reihenfolge für die Automatik, Intervall, Zeitzone und Verschiebung; streamender XMLTV-Parser mit
+  Grenzen und den Regeln der Datenqualität; eigene Datei `epg.db` mit Neubau statt Migration, nicht in der
+  Sicherung (ADR 0049); Import über eine Bühne mit Tausch je Sender und Zeitfenster auf eigener Verbindung,
+  zurückgehaltene Läufe mit «Trotzdem übernehmen»; Zuordnung Sender ↔ EPG-Kanal (genau eine je Sender) über
+  Xtream-Kennung und `tvg-id`, Namen nur als Vorschlag, von Hand, «bewusst ohne», verwaist, `tvg-shift` der Liste,
+  `take.epg` beim Zusammenführen; Programmzeitschrift der Zuschauer (Raster seitenweise, jetzt/danach, Tagesprogramm,
+  Details, Suche FTS5 über Titel und Episodentitel, Genre, Sendungsbilder nur über den Server und nur öffentlich,
+  kein Altersfilter); Erinnerungen je Profil mit Glocke und Kanälen des Kontos; feste Ziele der EPG-Quellen im
+  Heimnetz (Nachtrag zu ADR 0051). 24 neue Operationen, dazu additive Felder an 1a- und 1b-Operationen. Pakete und
+  Commits: P2 `epg.db` (`eafbe30c`, `92542d66`), P1 Migrationen (`858f8264`, `8a935d06`), P9 Ziele der EPG-Quellen
+  (`4edcca68`, `7d941fa5`), P3 Vertrag (`e2b9a183`), P4 Parser und Simulator (`5e6cbd11`, `16d0a0a7`), P7 Programm
+  der Zuschauer (`7461abca`, `c1d3c9f9`), P5 Import, Quellen, Jobs (`e1001178` bis `124c61b6`), P8 Erinnerungen
+  und Meldungen (`6e21677f`, `4972f57d`, `fa32713b`), P6 Zuordnung (`b28c23e4`, `5d7243c6`, `7f06e95f`), P11
+  Web-Verwaltung (`f1f14c9c`, `99d80cd9`, `e84ec53b`), P13 Kern der Apps (`e4f5d374`, `1f95d850`, `1acac18f`,
+  Texte `ef185e28`), P10 Teil 1 Verdrahtung und Querschnitt (`1120e23d` bis `b26e3853`, dieser Stand). Web-Zuschauer
+  (P12), TV-App (P13) und Handy-App (P14) laufen noch.
+  - **Verdrahtung (P10):** `cmd/slouchcat` öffnet `epg.db` vor allen Diensten (ein Neubau nach anderer Fassung
+    läuft damit beim Start) und verdrahtet die EPG-Quellen, die Zuordnung (Haken am Katalog, Automatik im Import,
+    Angebot `url-tvg`), die Programmzeitschrift mit einem eigenen Abrufer nur für öffentliche Adressen, die
+    Erinnerungen (`livetv.reminder.fire` im Pool `notify`, `livetv.epg.reconcile` nach jedem Import mit geänderten
+    Daten, Aufräumen nach 7 Tagen) und das Aufräumen der Sendungsbilder in `jobs.prune` (Ordner höchstens 2 GiB).
+    Neuer Pool `epg` mit genau einem Arbeiter; `epg.db` schliesst nach den Arbeitern und vor `slouchcat.db`. Die
+    Zeiten der Erinnerungen ausserhalb der Glocke stehen in der Zeitzone der Jobfenster (`notify.WithLocation`,
+    Z-8). Die Attrappe aus P3 (`internal/api/liveepgfake_test.go`) ist gelöscht; der Vertragstest läuft über die
+    echten Dienste: Die Fixture lädt eine kleine XMLTV-Datei hoch, importiert sie auf dem Arbeiter des Pools `epg`,
+    die Automatik ordnet Sender 1 über seine `tvg-id` zu, das Sendungsbild kommt von einem Abrufer des Tests (R-10;
+    die Selbstprüfung schlägt fehl, falls die Datei zurückkommt). Die Übersicht LA-01 zählt die EPG-Quellen und die
+    aktiven Sender ohne Programmdaten, zeigt die Karte «Programmdaten» (neuester Stand, reicht bis, Quellen,
+    Warnungen) und die Einträge `epg_import_failed`, `epg_held`, `channels_without_epg` und `reminders_paused`.
+    Eine Änderung des Programmfensters (Tage voraus, Stunden zurück) liest jede EPG-Quelle aus ihrer
+    Zwischenablage neu. Eine Sicherung ohne Geheimnisse leert `live_epg_sources.url_enc` zu `v0:` (RD-08); kein
+    Archiv enthält `epg.db` oder `live-epg.db`.
+  - **Korrektur beim Verdrahten:** `updateLiveConfig` nahm `epg.days`, `epg.lookbackHours` und
+    `epg.programmeImages` an, speicherte aber keinen davon, und `getLiveConfig` antwortete 0 (Lücke zwischen P3 und
+    P5). Der Katalog liest und schreibt jetzt die drei Spalten aus 00094 mit den Grenzen des Vertrags (`6966c02f`).
+  - **Vertrag 1.49.0, Nachträge P10 (unveröffentlicht):** `JobPool` und `JobTypeInfo.pool` nennen `podcast` (fehlte
+    in `JobTypeInfo.pool` seit 1.27.0) und `epg`; `updateMyChannel` nennt 422 `liveTitles` `not_allowed` für ein
+    Profil ohne Recht «Live-TV»; `getLiveProgrammeImage` antwortet nur JPEG (der Server hat keinen WebP-Kodierer,
+    `image/webp` ist aus der Antwort gestrichen, `Vary: Accept` bleibt). 1.49.0 ist nicht veröffentlicht, darum
+    ist das Streichen kein Bruch.
+  - **Prüfwege:** Die Pakettests von P1 bis P9; dazu `internal/api/live_epg_cross_test.go` (gleiches 404 ohne Recht
+    an den 9 Programm- und Erinnerungsoperationen wie für eine unbekannte Sendung, eine Erinnerung eines anderen
+    Profils gleich einer unbekannten, 403 für Nicht-Administratoren an den 15 EPG-Operationen, keine Adresse einer
+    EPG-Quelle in Quellen, Läufen, Zuordnungen, Übersicht, Einstellungen und Jobseite, ein deaktivierter Sender zeigt
+    nie Programmdaten, die Übersicht mit Programmdaten und Warnungen, Neulesen nach Änderung des Fensters, der
+    Schalter `liveTitles` mit 403 und 422), `live_epg_sim_livetest_test.go` (Ende zu Ende gegen den Simulator:
+    Liste mit `tvg-id`, EPG-Quelle «klein» als Adresse über die API, Import auf dem Arbeiter des Pools `epg`,
+    Zuordnung über `tvg-id`, Raster eines Zuschauers, Erinnerung über die API, ihr Job zu ihrem Zeitpunkt, Eintrag
+    in der Glocke), `admin/backup_live_test.go` (`TestBackupWithoutSecretsEPGSource`), der eingefrorene Stand
+    `testdata/db/livetv-programm.sql` (`frozenLiveTVProgrammCoversTheStage`) und `scripts/live-selfcheck.sh` mit 51
+    Tests der Stufe 2. Regel 13: Abrufe von EPG-Dateien und Bildern sind GET; Erinnerungen gehen nur über
+    `notify.deliver` (`TestSandboxDeliveriesSkipped` mit `live_reminder`); `TestSandboxCoversEveryOutwardSite` grün.
+    Belegt mit `go test ./internal/api` und `go test -tags livetest ./internal/api` (ganzes Paket),
+    `go test ./cmd/slouchcat ./internal/live/... ./internal/notify ./internal/admin ./internal/sandboxguard`,
+    `TestFrozenStatesMigrate`, golangci-lint mit und ohne Tag `livetest` und `itemsaccess` für die berührten
+    Pakete, ein Start und Ende des Servers auf leeren Ordnern.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-14:** Z-1 EPG im Heimnetz in
+    Stufe 2 gebaut, nicht nur die Form; Z-2 zwei Migrationen (00093 Meldungen, 00094 EPG und Ziele), dazu 00095
+    (Angebot `url-tvg`, aus P6); Z-3 «Sendung verschoben» nutzt `live_schedule_moved`, keine neue Art; Z-4 Suche nur
+    über Titel und Episodentitel; Z-5 feste Ziele einer EPG-Quelle nur `tcp`; Z-6 `url-tvg` nur als Angebot, nie
+    still abgerufen; Z-7 Sendungsbilder mit den Grenzen aus 1a (16 MP, 4096 px) statt 50 MP; Z-8 Zeiten in E-Mail,
+    Push und Telegram in der Zeitzone der Jobfenster; Z-9 `live_reminder` nachträglich nur in eingeschalteten
+    Push-Kanälen, neue Konten bekommen es nicht als Vorgabe; Z-10 Testbetrieb bleibt auf dev an, Push der Erinnerung
+    nicht vor produktiv geprüft; Z-11 `tvg-shift` in Stunden, positiv später, zusätzlich zur Verschiebung der
+    Quelle; Z-12 `programmeRef` ohne zweite Unterscheidung; Z-13 keine Kopfzeilen und kein eigener User-Agent für
+    EPG-Quellen; Z-14 `epgq`-Regel in ADR 0049 und `.golangci.yml`, Regel 2 nur als Vorschlag (unten).
+  - **Weitere Auslegungen aus den Paketen:** P1: Der Neubau von `deliveries` nimmt `pushed_to` aus 00085 mit (der
+    Entwurf in `07` 3.11 vergass sie, dort nachgetragen); `TestMigration00072` hält jetzt vor 00093 an,
+    `TestMigration00091` vor 00094 (bestehende Tests angepasst, weil die späteren Migrationen ihre Tabellen neu
+    bauen). P3: im Vertrag nur Arten und Ereignisse mit Erzeuger in Stufe 2 (ADR 0009); die Arten der Stufen 5 und 6
+    stehen nur im CHECK. P4: zusätzlich höchstens 100'000 Elemente und 1'000 Direktiven je Datei. P5: zurückgehalten
+    wird ein Lauf ohne Sendungen oder unter der Hälfte des heutigen Stands; ein XMLTV-Upload verfällt nach einer
+    Stunde wie die M3U-Uploads; das Aufräumen lässt eine Datei der letzten Stunde stehen. P6: Vorschläge über Namen
+    mit Rang 90, 70 und 50 bis 69, «Alle sicheren übernehmen» nimmt nur Rang 90; eine geänderte Zuordnung liest die
+    Zwischenablage neu, die Quelle wird nicht gefragt; ein Grabstein löscht seine Zuordnung. P7: Sendungsbilder nur
+    JPEG, auf 16:9 zugeschnitten in w320, w640, w1280, höchstens 4 Abrufe zugleich, ein Fehlschlag erst nach 7 Tagen
+    wieder; «Programmdaten vom …» ab zwei Intervallen ohne Erfolg; ein Suchbegriff wird als Zeichenkette mit
+    Präfix gebaut, eine böse Eingabe gibt eine leere Seite. P8: eine Erinnerung, die mehr als 10 Minuten nach dem
+    Beginn käme, ist verpasst; Erinnerungen fremder Profile sind 404. P9: ein eigener Transport je EPG-Quelle und
+    Regelstand; eine Änderung der Ziele beendet einen laufenden Abruf mit `interrupted`. P10: (a) die
+    «Sprache des Servers» für Titel ohne Sprache ist die erste Metadatensprache beim Start; (b) die Antwort 503
+    `live_epg_rebuilding` kommt in dieser Fassung nicht vor, weil der Neubau vor allen Diensten läuft; (c)
+    `channels_without_epg` zählt aktive Sender ohne Zuordnung oder mit verwaister Zuordnung, «bewusst ohne» zählt
+    nicht, und der Eintrag erscheint nur, solange es eine EPG-Quelle gibt; (d) `localTargets` und
+    `localTargetSources` der Übersicht zählen die Ziele der EPG-Quellen mit (so zählte `CountAllLiveNetTargets`
+    schon seit P9); (e) die Fehlerfelder der Programmeinstellungen heissen `epg.days` und `epg.lookbackHours`; (f)
+    `TestLiveJobTypes` erwartet jetzt auch die vier Jobarten der Stufe 2 (bestehender Test angepasst, `AK-L-224`).
+    **403 statt 404 für Nicht-Administratoren** in der Verwaltung wie in 1a, H und 1b (offene Frage an Marco).
+  - **Vorschlag für Regel 2 in `CLAUDE.md` (Z-14, Marco entscheidet):** nach dem Satz zu `store/liveq` ergänzen:
+    «Die Programmdaten liegen in der eigenen Datei `epg.db` (ADR 0049); ihre Abfragen in `store/epgq` lesen und
+    schreiben nur die Pakete unter `internal/live` (`depguard` `epgq`), `itemsaccess` prüft auch `store/epgq`.»
+  - **Not covered (Stufe 2):** Messungen `09` M-1 bis M-9 und `05` M-1 mit Programm; die Zahlen von `AK-L-118`,
+    `AK-L-304` und der CT-Teil von `AK-L-023`; die Laufzeit einer Erinnerung bis zum Gerät (`AK-L-114`, M-8) und Push
+    im Testbetrieb überhaupt; die Aufnahme-, Timeshift- und Serienteile von `AK-L-112`, `-113`, `-186`, `-189`,
+    `-191`, `-192`, `-200`, `-219`, `-350` (Stufen 4 bis 6); der CT-Teil von `AK-L-367` (Marcos Prüfung (4) auf
+    dev); xz und zstd; die Geräteteile von `AK-L-296` und `-297`; Safari, iPhone, iPad (E-28-12 (b)); die
+    App-Ausgaben bis zum gebündelten App-Release. Noch offen (P10 Teil 2): die e2e-Gegenprobe der Web-Seiten
+    gegen den echten Server, Versionscommit 1.49.0, `task ci`, Pull Request, dev-deploy.
 - **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
   gestapelt darauf (Versionscommit 1.48.0, `task ci`, Pull Request).
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort

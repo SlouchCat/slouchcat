@@ -482,6 +482,32 @@ in ein eigenes Netz (VLAN). `compose.live-udp.yaml` veröffentlicht die Ports nu
 Mit dem eigenen Netz (`compose.live-macvlan.yaml`) bleibt das Standardnetz mit Port 8096 bestehen; Begleiter und
 Caddy laufen dort wie bisher.
 
+### Programmzeitschrift für Live-TV (ab 1.49.0)
+
+Die Programmdaten kommen aus **EPG-Quellen** im Format XMLTV, die du unter Verwaltung → Live-TV → EPG einträgst:
+eine Adresse, eine hochgeladene Datei (höchstens 1 GiB, roh, gzip, zip mit genau einer Datei oder bzip2) oder die
+Programmdaten einer eingetragenen Xtream-Quelle. Eine Adresse speichert der Server verschlüsselt und zeigt danach
+nur noch ihren Ort (Schema, Host und Port). Er holt sie in einem einstellbaren Abstand (Vorgabe einmal am Tag)
+und nur lesend; eine Adresse im Heimnetz geht nur über feste Ziele wie bei den Senderquellen (Abschnitt oben).
+Die Sender ordnet er über ihre Kennung (`tvg-id` oder Xtream) selbst zu; ähnliche Namen schlägt er nur vor, unter
+«Zuordnung» bestätigst du sie. Nennt eine Liste selbst eine Programmadresse (`url-tvg`), bietet die Verwaltung sie
+nur an, sie wird nie von selbst abgerufen.
+
+**Die Datei `epg.db`.** Die Programmdaten liegen nicht in der Datenbank `slouchcat.db`, sondern in einer eigenen
+Datei: `cache/live/epg.db`. Liegt `cache` auf einem Netzlaufwerk (NFS, SMB), nimmt der Server stattdessen
+`config/live-epg.db`, weil die Datenbank auf einem Netzlaufwerk nicht sicher schreibt. Die Datei kann gross werden
+(viele Sender über eine Woche: rund 1 GiB); der Server hält auf dem Laufwerk von `cache` eine Reserve frei und
+räumt Sendungen ausserhalb der Rückschau auf. Nach einer neuen Fassung mit anderem Aufbau der Datei löscht der
+Server sie und lädt die Quellen neu; bis dahin zeigen die Sender «Keine Programmdaten» und lassen sich weiter
+schauen. Sendungsbilder (in den Einstellungen der Programmdaten abschaltbar) holt der Server nur von öffentlichen Adressen
+und legt sie als JPEG unter `cache/images/live/epg/` ab, höchstens 2 GiB.
+
+**Erinnerungen.** Jedes Profil kann sich an eine Sendung erinnern lassen (zur Startzeit, 5, 15 oder 30 Minuten
+vorher). Die Erinnerung steht immer in der Glocke des Profils; auf E-Mail, Push und Telegram des Kontos kommt sie,
+wenn der Kanal das Ereignis «Live-TV: Erinnerungen» hat. Dort nennt sie ab Werk nur die Uhrzeit, Titel und
+Sender erst, wenn das Profil in seinen Benachrichtigungen die Titel einschaltet, und bei einem Profil mit PIN nie. Die Uhrzeit steht in der
+Zeitzone der Jobfenster des Servers (`TZ`).
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die
@@ -544,6 +570,11 @@ Einstellungen, **keine Mediendatei**. Zwei Fassungen:
 
 Die Archive liegen unter `config/backups`. Kopiere sie regelmässig irgendwo anders hin — ein Archiv
 auf derselben Platte hilft nicht, wenn die Platte ausfällt.
+
+**Programmdaten von Live-TV sind nie im Archiv** (`epg.db` beziehungsweise `config/live-epg.db`, ab 1.49.0): Sie kommen
+nach einer Wiederherstellung von den EPG-Quellen wieder, sobald diese laufen. Eine Sicherung ohne Schlüssel behält
+die EPG-Quellen ohne ihre Adresse («Zugang neu eingeben»); eine hochgeladene Programmdatei lädst du nach einer
+Wiederherstellung auf einem anderen Rechner neu hoch.
 
 Vor jeder Datenbank-Änderung durch eine neue Fassung sichert der Server die Datenbank von selbst und
 behält die letzten fünf Stände.

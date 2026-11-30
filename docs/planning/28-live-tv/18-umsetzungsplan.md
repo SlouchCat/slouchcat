@@ -419,6 +419,13 @@ und suchen und dich an eine Sendung erinnern lassen.
 | **Verträglichkeit** | neue Vertragsfassung; neue `NotificationKind`-Werte an alle Clients, kein Filter nach App-Fassung (`08` 7.2, RD-27) |
 | **Grösse** | **gross** (Parser, eigene Datenbankdatei, Zuordnung, Raster); mit dem Raster in TV-App und Handy-App deutlich grösser als in Fassung 3 |
 
+**So gebaut (30. November 2026, Zweig `claude/live-tv-epg`, Vertrag 1.49.0, Migrationen 00093 bis 00095):** Wie oben,
+mit diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort; Einzelheiten in `docs/dev/CURRENT_STATUS.md`):
+die festen Ziele einer EPG-Quelle sind in Stufe 2 **gebaut**, nicht nur ihre Form (Stufe H kam vorher, 4.6
+Nachtrag); zwei Migrationen statt einer (00093 Meldungen, 00094 EPG und Ziele) und 00095 für das Angebot einer
+Liste (`url-tvg`); Sendungsbilder nur als JPEG mit den Grenzen der Logos aus 1a (16 MP, 4096 px); die Messungen
+sind gestrichen, die beim Bau angefallenen Werte stehen in `docs/perf/28-live-tv.md`; ADR 0049 ist geschrieben.
+
 ### 4.5 Stufe 3: Empfang und Umschalten
 
 **Ziel in einem Satz für dich:** Wichtige Sender laufen dauernd oder nach Zeitplan, Nachbarsender sind
@@ -466,7 +473,9 @@ Reihenfolge seit dem vierten Nachtrag zu Frage 37 «0, 1a, H, 1b, 2 bis 6» ist,
 den EPG-Quellen gebaut: LA-10 (Ziele einer EPG-Quelle im Heimnetz), die Spalte `live_net_targets.epg_source_id` (Stufe 2
 baut die kleine Tabelle mit dieser Spalte und dem CHECK «genau ein Besitzer» neu, weil sich ein Tabellen-CHECK nicht
 per `ALTER` anfügen lässt, `07` 11.2), die Ziele an den Operationen der EPG-Quellen, der H-Teil von `AK-L-367` und
-Punkt (4) der Prüfliste. H baut `live_net_targets` mit `source_id NOT NULL` (Migration `00091`). Bis Stufe 2 lehnt der
+Punkt (4) der Prüfliste. H baut `live_net_targets` mit `source_id NOT NULL` (Migration `00091`). **So gebaut in Stufe 2
+(30. November 2026):** Migration 00094 baut die Tabelle mit `epg_source_id` neu, nur `tcp` für EPG-Quellen; Regeln,
+Transport und Abnahme `AK-L-367` stehen im Nachtrag zu ADR 0051. Bis Stufe 2 lehnt der
 Server für EPG-Quellen Loopback und Adressen im Heimnetz ab, wie in 4.4 beschrieben. Ebenso nicht in H: der DASH-Teil
 von `AK-L-240` (Stufe W). Die Messungen V-6 und `AK-L-044` sind gestrichen (dritter Nachtrag zu Frage 37).
 

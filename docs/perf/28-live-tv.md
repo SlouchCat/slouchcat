@@ -1,7 +1,7 @@
 # Konzept 28 «Live-TV»: Werte beim Bau
 
 Stand 30. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`), Stufe H «Quellen im
-Heimnetz» und Stufe 1b «Senderverwaltung erweitert» (Abschnitte unten). Die Messungen der Stufe V
+Heimnetz», Stufe 1b «Senderverwaltung erweitert» und Stufe 2 «Programmzeitschrift» (Abschnitte unten). Die Messungen der Stufe V
 (`docs/planning/28-live-tv/18-umsetzungsplan.md` Abschnitt 2.2, V-1 bis V-13) und die Messungen während des Baus
 (`17` Abschnitt 8.2: `05` M-1, M-6, M-7, M-8, M-22, `13` M-2, M-5, M-6) hat Marco am 29. November 2026 gestrichen
 (dritter Nachtrag zu Frage 37); sie sind kein Tor und hier **nicht** gemacht. Was unten steht, sind Werte, die beim
@@ -47,11 +47,27 @@ Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner (28 Kerne), ke
 | Zusammenführen Ende zu Ende über die API | Empfänger des aufgegebenen Senders schon bei der ersten Abfrage nach der Antwort zu (Grenze 5 s); der ganze Test 28,7 s unter `-race`, fast alles Warten auf «läuft» und den Herzschlag (höchstens ein Aufruf je 2 s) | `TestLiveMergeEndToEndSim` | P6 |
 | Zurückgehaltene Liste Ende zu Ende über die API (1'000 Einträge, dann 100) | 21,3 s unter `-race` für drei Läufe und die Abfragen | `TestLiveHeldListEndToEndSim` | P6 |
 
+### Stufe 2 «Programmzeitschrift» (Zweig `claude/live-tv-epg`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner (28 Kerne) gegen den Simulator, kein Tor. Die
+Messungen `09` M-1 bis M-9 und `05` M-1 mit Programm sind gestrichen; die Zahlen von `AK-L-118` und `AK-L-304`
+entfallen als Tor.
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Import von 10'000 zugeordneten Sendern über 7 Tage | 649 s für den ganzen Lauf (Bühne, Tausch je Sender in kleinen Transaktionen auf der eigenen Verbindung); `epg.db` danach 1168 MiB | `BenchmarkImpLarge10000x7` gegen den Erzeuger «gross» des Simulators (`import_livetest_test.go`) | P5 |
+| Raster einer Seite mit 500 Sendern über 24 Stunden | 96 ms | `TestGuideGrid500Channels24Hours` (`guide_perf_test.go`) | P7 |
+| Vertragstests mit den echten Diensten der Stufe 2 | `go test ./internal/api` 52,6 s ohne Tag, mit `-tags livetest` 76,6 s für das ganze Paket; die Fixture importiert dafür je Test eine kleine XMLTV-Datei auf dem Arbeiter des Pools `epg` | lokaler Lauf ohne `-race` | P10 |
+| Ende zu Ende gegen den Simulator: Liste, EPG-Quelle über die API, Import, Zuordnung, Raster, Erinnerung, Eintrag in der Glocke | 1,1 s | `TestLiveEPGSimEndToEnd` (`go test -tags livetest ./internal/api -run Sim`) | P10 |
+| Start des Servers mit `epg.db` | Datei beim ersten Start angelegt (leer 4 KiB plus WAL), sauberes Ende ohne Fehlerzeile | Rauchtest mit `bin/slouchcat serve` auf leeren Ordnern | P10 |
+
 **Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 (Benchmark ab Stufe 3), 20 Clients
 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend (QSV, NVENC), Langläufe (72 Stunden,
 7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari); für Stufe H Paketverlust unter Last
 je Netzmodus (Bridge mit Port, «host», `macvlan`/`ipvlan`) auf CT, Multicast durch `vmbr` auf pve2; für Stufe 1b
-die Zeiten der Massenbearbeitung und der Duplikate mit 10'000 Sendern auf CT 190.
+die Zeiten der Massenbearbeitung und der Duplikate mit 10'000 Sendern auf CT 190; für Stufe 2 die Zahlen von
+`AK-L-118` (Grösse und Zeit auf CT 190), `AK-L-304`, der CT-Teil von `AK-L-023` und die Laufzeit einer Erinnerung
+bis zum Gerät (`09` M-8, Push im Testbetrieb gesperrt).
 
 **Bekannte Grösse ohne Messung:** `getLivePlaySegment` liefert ein Segment als Kopie aus dem Ring (`[]byte`). Der
 Ring überschreibt sich laufend; eine Antwort, die während des Sendens aus dem Ring liest, müsste mitten im Segment
