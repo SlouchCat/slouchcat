@@ -67,6 +67,8 @@ type tune struct {
 	settled chan struct{} // closed with the first segment or the failure of the start
 	// buf is the session buffer of the tune (stage 4); nil without a pool of buffers.
 	buf *tsSession
+	// src numbers the playlist over the ring and the buffers of the tune (session_play.go, P6).
+	src bufferSource
 	ctl chan struct{} // wakes the run loop for a restart at a buffer entry or a park
 
 	mu         sync.Mutex

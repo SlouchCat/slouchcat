@@ -8,10 +8,12 @@ import (
 	"maps"
 	"net/url"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/spool"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -19,10 +21,20 @@ import (
 
 // The play routes of a tune (08 4, streaming 3.7 and 4.4) and the watch time (03 DR-12, 04 10.3):
 // the token is checked first, then the session in memory; a playlist request also checks right
-// and sign-in, at most 30 s old. A segment answers only inside the window of the newest three
-// segments, and a segment of the run-up only until one ring length plus 5 s after the tune (the
-// rewind limit is the tune, E-28-35 (a)). Every delivered, distinct segment adds its duration to
-// the watch time of the profile; segment requests keep no session alive.
+// and sign-in, at most 30 s old. Without a session buffer a segment answers only inside the window
+// of the newest three segments, and a segment of the run-up only until one ring length plus 5 s
+// after the tune (the rewind limit is the tune, E-28-35 (a)). Every delivered, distinct segment
+// adds its duration to the watch time of the profile; segment requests keep no session alive.
+//
+// With a session buffer (stage 4, 10 11, 05 4.4) the direct path lists the segments of the buffer
+// from the rewind limit to the live edge, byte ranges of its pieces with PAT and PMT before them
+// (piece 0 only until the first segment of piece 1 is complete, 10 4), with delta updates and the
+// start point in EXT-X-START. A transcode lists what it produced, as without a buffer; a jump
+// back is seekLiveSession (session_seek.go). The media sequence of a tune never falls: when the list
+// changes its source (the ring while a buffer opens, the buffer, the ring again after the buffer
+// ended, a new buffer after the location recovered) the next source goes on after the last listed
+// number with a discontinuity, and lists nothing that starts before the end of what was listed
+// (bufferSource). Every segment outside the window of its own tune is the same 404.
 
 // quarterMs is a quarter hour in milliseconds (live_watch_time.quarter).
 const quarterMs = int64(15 * time.Minute / time.Millisecond)
@@ -133,8 +145,8 @@ func (s *Sessions) Master(_ context.Context, g model.LiveGrant) ([]byte, error) 
 	return spool.Master(v), nil
 }
 
-// Media implements api.LiveService: the newest three segments of the output (T-10); an empty
-// list while the tune starts.
+// Media implements api.LiveService: the newest three segments of the output (T-10), with a session
+// buffer on the direct path its window (bufferSource); an empty list while the tune starts.
 func (s *Sessions) Media(_ context.Context, g model.LiveGrant) ([]byte, error) {
 	_, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
@@ -144,6 +156,9 @@ func (s *Sessions) Media(_ context.Context, g model.LiveGrant) ([]byte, error) {
 	t.mu.Lock()
 	out, token := t.out, t.token
 	t.mu.Unlock()
+	if t.buf != nil {
+		return t.listing(out, wall, true).media(token, g.Skip), nil
+	}
 	uri := func(seg spool.Segment) string {
 		return "seg/" + strconv.Itoa(seg.Gen) + "/" + strconv.FormatInt(seg.Seq, 10) + "?lt=" + url.QueryEscape(token)
 	}
@@ -165,7 +180,8 @@ func (t *tune) inWindow(seg spool.Segment, now time.Time) bool {
 }
 
 // Segment implements api.LiveService: segment n of generation gen, at most two requests of a
-// session at once; the channel closes when the session ends.
+// session at once; the channel closes when the session ends. A generation from bufferGenBase on
+// addresses a segment of the session buffer.
 func (s *Sessions) Segment(ctx context.Context, g model.LiveGrant, gen int, n int64) ([]byte, <-chan struct{}, error) {
 	ss, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
@@ -180,6 +196,9 @@ func (s *Sessions) Segment(ctx context.Context, g model.LiveGrant, gen int, n in
 		return nil, nil, model.ErrNotFound
 	}
 	now := s.now()
+	if gen >= bufferGenBase {
+		return s.bufferSegment(ctx, ss, t, gen, n, now)
+	}
 	t.mu.Lock()
 	out := t.out
 	t.mu.Unlock()
@@ -204,13 +223,49 @@ func (s *Sessions) Segment(ctx context.Context, g model.LiveGrant, gen int, n in
 	ss.mu.Lock()
 	ss.lastSegment = now
 	ss.mu.Unlock()
-	s.delivered(ss, t, seg, now)
+	s.delivered(ss, t, seg, now, 0)
+	return data, ss.done, nil
+}
+
+// bufferSegment serves segment n of the session buffer of generation gen: only of the buffer the
+// playlist lists now, only inside its window. A location that does not answer is no 404 (the
+// segment is still in the window, 10 10.3): the error goes on, the client tries again.
+func (s *Sessions) bufferSegment(ctx context.Context, ss *liveSession, t *tune, gen int, n int64, now time.Time) ([]byte, <-chan struct{}, error) {
+	b, from, ok := t.src.buffer(gen)
+	if !ok {
+		return nil, nil, model.ErrNotFound
+	}
+	seg, ok := b.Lookup(n)
+	if !ok || (!from.IsZero() && !seg.At.After(from)) {
+		return nil, nil, model.ErrNotFound
+	}
+	if s.overLimit(ctx, ss) {
+		return nil, nil, model.ErrNotFound
+	}
+	data, err := b.Read(seg)
+	switch {
+	case errors.Is(err, timeshift.ErrNotResponding):
+		return nil, nil, fmt.Errorf("read a segment of the session buffer: %w", err)
+	case err != nil:
+		return nil, nil, model.ErrNotFound
+	}
+	ss.mu.Lock()
+	ss.lastSegment = now
+	ss.mu.Unlock()
+	floor := n
+	if segs := b.Segments(); len(segs) > 0 {
+		floor = segs[0].Seq
+	}
+	t.src.fetched(b, seg)
+	s.delivered(ss, t, spool.Segment{Seq: n, Gen: gen, Duration: seg.Duration}, now, floor)
 	return data, ss.done, nil
 }
 
 // delivered counts a delivered segment once into the watch time of the profile (AK-L-344), and
-// with the first one of a tune writes the tune row and «Zuletzt gesehen».
-func (s *Sessions) delivered(ss *liveSession, t *tune, seg spool.Segment, now time.Time) {
+// with the first one of a tune writes the tune row and «Zuletzt gesehen». A segment of a session
+// buffer counts once while it is in the window (floor: its first number), also when the viewer
+// fetches it again after a jump back.
+func (s *Sessions) delivered(ss *liveSession, t *tune, seg spool.Segment, now time.Time, floor int64) {
 	k := segKey{gen: seg.Gen, seq: seg.Seq}
 	t.mu.Lock()
 	if _, ok := t.delivered[k]; ok {
@@ -219,8 +274,15 @@ func (s *Sessions) delivered(ss *liveSession, t *tune, seg spool.Segment, now ti
 	}
 	t.delivered[k] = struct{}{}
 	for old := range t.delivered {
-		if old.seq < seg.Seq-4*Window {
-			delete(t.delivered, old)
+		switch {
+		case old.gen >= bufferGenBase && seg.Gen >= bufferGenBase:
+			if old.gen != seg.Gen || old.seq < floor {
+				delete(t.delivered, old)
+			}
+		case old.gen < bufferGenBase && seg.Gen < bufferGenBase:
+			if old.seq < seg.Seq-4*Window {
+				delete(t.delivered, old)
+			}
 		}
 	}
 	first := !t.shown
@@ -386,4 +448,235 @@ func (s *Sessions) WatchByQuarter(ctx context.Context, fromMs, toMs int64) (map[
 		out[r.Quarter] += r.WatchedMs
 	}
 	return out, nil
+}
+
+// bufferGenBase is the first generation of the segment addresses of a session buffer: the k-th
+// buffer of a tune has bufferGenBase+k (seg/{gen}/{n}, n its number in the buffer). The output
+// generations of a tune count from 0 and never get near it (at most two restarts in 10 seconds).
+const bufferGenBase = 1 << 30
+
+// skipUntil is the least CAN-SKIP-UNTIL of the list of a session buffer: at least six target
+// durations (RFC 8216bis 4.4.3.8), like the radio's 36 seconds.
+const skipUntil = 36 * time.Second
+
+// bufferSource numbers the playlist of a tune with a session buffer over its sources (10 11; the
+// expectation of the clients: the media sequence only rises, a change of the source is a
+// discontinuity). An epoch lists one source: the output (the ring on the direct path, or the
+// transcode) or one buffer. A new epoch goes on after the last listed number and discontinuity and
+// lists only segments that start after the newest listed one (the sources cut at the keyframes of
+// the same ring, so a segment of the new source that begins there is the one that follows), so a
+// player gets no part twice.
+// It also keeps what the viewer fetched for the state shifted and the start point.
+type bufferSource struct {
+	mu sync.Mutex
+	// The epoch: buf is the listed buffer (k its number in the tune), nil the output. from hides the
+	// segments that start at or before it. A new output epoch waits (pending) for its first segment after
+	// from before it fixes its offsets: list number = number in the source + seqOff, the
+	// discontinuity sequence likewise with discOff.
+	buf     *timeshift.Buffer
+	k       int
+	from    time.Time
+	pending bool
+	seqOff  int64
+	discOff int64
+	// What the player was given last: the number, discontinuity sequence and start of the newest
+	// listed segment.
+	listed   bool
+	lastSeq  int64
+	lastDisc int64
+	lastAt   time.Time
+	// The viewer: the number of the segment of buf it fetched last (-1 none), the start point of
+	// the list (EXT-X-START: the last seek or fetched segment, zero = the start of the window), and
+	// whether a transcode reads the buffer behind the live edge since a seek.
+	fetchedSeq int64
+	startAt    time.Time
+	seekBehind bool
+}
+
+// listing is one playlist of a tune with a session buffer, in list numbers.
+type listing struct {
+	segs   []spool.Segment
+	off    int64 // list number less offset = the number in the address
+	next   int64 // the header of an empty list
+	disc   int64
+	target int
+	start  float64
+	buffer bool
+}
+
+// media writes the playlist with the addresses of the token lt.
+func (l listing) media(token string, skip bool) []byte {
+	uri := func(seg spool.Segment) string {
+		return "seg/" + strconv.Itoa(seg.Gen) + "/" + strconv.FormatInt(seg.Seq-l.off, 10) + "?lt=" + url.QueryEscape(token)
+	}
+	ml := spool.MediaList{Segments: l.segs, NextSeq: l.next, DiscSeq: l.disc, Target: l.target, Start: l.start, URI: uri}
+	if l.buffer {
+		ml.SkipUntil, ml.Skip = max(skipUntil, 6*time.Duration(max(l.target, spool.MinTarget))*time.Second), skip
+	}
+	if len(l.segs) == 0 {
+		ml.Start = -1
+	}
+	return spool.Media(ml)
+}
+
+// listing returns the playlist of the tune: on the direct path from its running buffer once it has
+// a segment after the last listed one, else from the output. record notes what was listed (the
+// playlist request); a seek computes without it.
+func (t *tune) listing(out *output, wall time.Time, record bool) listing {
+	var b *timeshift.Buffer
+	k := 0
+	if out != nil && out.dec.Target == nil {
+		b, k = t.buf.current()
+	}
+	src := &t.src
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	l, ok := listing{}, false
+	if b != nil {
+		l, ok = src.fromBuffer(b, k)
+	}
+	if !ok {
+		l = src.fromOutput(t, out, wall)
+	}
+	if record && len(l.segs) > 0 {
+		last := l.segs[len(l.segs)-1]
+		src.listed, src.lastSeq, src.lastDisc, src.lastAt = true, last.Seq, last.DiscSeq, last.At
+	}
+	return l
+}
+
+// after returns the segments that start after from; all for a zero from.
+func (src *bufferSource) after(segs []spool.Segment, from time.Time) []spool.Segment {
+	i := 0
+	for !from.IsZero() && i < len(segs) && !segs[i].At.After(from) {
+		i++
+	}
+	return segs[i:]
+}
+
+// open fixes the offsets of an epoch whose first segment is first (under mu).
+func (src *bufferSource) open(first spool.Segment) {
+	src.pending = false
+	src.seqOff, src.discOff = 0, 0
+	if src.listed {
+		src.seqOff, src.discOff = src.lastSeq+1-first.Seq, src.lastDisc+1-first.DiscSeq
+	}
+}
+
+// renumber maps the segments of the epoch to list numbers (under mu).
+func (src *bufferSource) renumber(segs []spool.Segment) []spool.Segment {
+	for i := range segs {
+		segs[i].Seq += src.seqOff
+		segs[i].DiscSeq += src.discOff
+	}
+	if len(segs) > 0 && src.listed && segs[0].Seq == src.lastSeq+1 && segs[0].DiscSeq == src.lastDisc+1 {
+		segs[0].Discontinuity = true // the first of a new epoch
+	}
+	return segs
+}
+
+// fromBuffer lists buffer b, the k-th of the tune (under mu); ok is false while a new buffer has
+// no segment after the last listed one (the output lists on until then).
+func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int) (listing, bool) {
+	from := src.from
+	if src.buf != b {
+		from = time.Time{}
+		if src.listed {
+			from = src.lastAt
+		}
+	}
+	segs := src.after(bufferSegments(b.Segments(), k), from)
+	if src.buf != b {
+		if len(segs) == 0 {
+			return listing{}, false
+		}
+		src.buf, src.k, src.from, src.fetchedSeq = b, k, from, -1
+		src.open(segs[0])
+	}
+	l := listing{segs: src.renumber(segs), off: src.seqOff, target: b.Target(), buffer: true}
+	l.start = startOffset(l.segs, src.startAt)
+	return l, true
+}
+
+// fromOutput lists the output (under mu): the newest three segments as without a buffer, after
+// the end of a buffer epoch only those after the last listed one.
+func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time) listing {
+	if src.buf != nil {
+		src.buf, src.k, src.pending, src.seekBehind = nil, 0, true, false
+		src.from = time.Time{}
+		if src.listed {
+			src.from = src.lastAt
+		}
+	}
+	l := listing{target: spool.MinTarget, next: src.lastSeq + 1, disc: src.lastDisc}
+	if !src.listed {
+		l.next, l.disc = 0, 0
+	}
+	if out == nil {
+		return l
+	}
+	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) }), src.from)
+	l.target = out.seg.Target()
+	if src.pending {
+		if len(segs) == 0 {
+			return l
+		}
+		src.open(segs[0])
+	}
+	next, _, dsn := out.seg.Next()
+	l.segs, l.off, l.next, l.disc = src.renumber(segs), src.seqOff, next+src.seqOff, dsn+src.discOff
+	return l
+}
+
+// buffer returns the listed buffer when gen addresses it, and the start of its epoch.
+func (src *bufferSource) buffer(gen int) (*timeshift.Buffer, time.Time, bool) {
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.buf == nil || gen != bufferGenBase+src.k {
+		return nil, time.Time{}, false
+	}
+	return src.buf, src.from, true
+}
+
+// fetched notes a delivered segment of buffer b: the position of the viewer.
+func (src *bufferSource) fetched(b *timeshift.Buffer, seg timeshift.Segment) {
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.buf == b {
+		src.fetchedSeq, src.startAt = seg.Seq, seg.At
+	}
+}
+
+// bufferSegments are the segments of the k-th buffer of a tune as segments of a playlist.
+func bufferSegments(segs []timeshift.Segment, k int) []spool.Segment {
+	out := make([]spool.Segment, len(segs))
+	for i, sg := range segs {
+		out[i] = spool.Segment{Seq: sg.Seq, Gen: bufferGenBase + k, DiscSeq: sg.DiscSeq, Duration: sg.Duration, PTS: sg.PTS,
+			At: sg.At, Discontinuity: sg.Discontinuity, Section: sg.Section}
+	}
+	return out
+}
+
+// startOffset is the place of at in a list in seconds from its start: the start of the list for a
+// zero at or one before the list, inside the segment that holds it, at the start of the newest
+// segment for one after the live edge.
+func startOffset(segs []spool.Segment, at time.Time) float64 {
+	if at.IsZero() || len(segs) == 0 || at.Before(segs[0].At) {
+		return 0
+	}
+	var off time.Duration
+	for i, sg := range segs {
+		if i == len(segs)-1 {
+			if end := sg.At.Add(sg.Duration); at.Before(end) {
+				off += min(at.Sub(sg.At), sg.Duration)
+			}
+			break
+		}
+		if at.Before(segs[i+1].At) {
+			off += min(at.Sub(sg.At), sg.Duration)
+			break
+		}
+		off += sg.Duration
+	}
+	return off.Seconds()
 }

@@ -243,6 +243,8 @@ type LiveGrant struct {
 	SessionID string
 	Tune      int
 	ProfileID int64
+	// Skip asks the media playlist for a delta update (_HLS_skip, stage 4, W-2).
+	Skip bool
 }
 
 // LiveContainment says whether the containment of live ffmpeg is in force (T-27).

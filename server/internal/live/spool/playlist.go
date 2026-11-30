@@ -64,10 +64,15 @@ func Media(l MediaList) []byte {
 	}
 	skipped := 0
 	if l.Skip && l.SkipUntil > 0 && len(l.Segments) > 0 {
-		last := l.Segments[len(l.Segments)-1]
-		boundary := last.At.Add(last.Duration - l.SkipUntil)
-		for skipped < len(l.Segments)-1 && !l.Segments[skipped].At.Add(l.Segments[skipped].Duration).After(boundary) &&
+		// The skip boundary lies SkipUntil before the end of the list in playlist time (the sum of
+		// the durations); a segment that ends at or before it may go.
+		var total, end time.Duration
+		for _, seg := range l.Segments {
+			total += seg.Duration
+		}
+		for skipped < len(l.Segments)-1 && end+l.Segments[skipped].Duration <= total-l.SkipUntil &&
 			(skipped == 0 || !l.Segments[skipped].Discontinuity) {
+			end += l.Segments[skipped].Duration
 			skipped++
 		}
 		if skipped > 0 {

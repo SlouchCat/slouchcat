@@ -60,6 +60,11 @@ func (p problems) liveAuth(live LiveService) func(http.Handler) http.Handler {
 				p.write(w, r, http.StatusNotFound, "not_found", "")
 				return
 			}
+			// A delta update of the media playlist (stage 4, W-2); v2 skips date ranges too, of which
+			// a live list has none.
+			if skip := r.URL.Query().Get("_HLS_skip"); playlist && (skip == "YES" || skip == "v2") {
+				g.Skip = true
+			}
 			ctx := context.WithValue(r.Context(), requestKey{}, r)
 			ctx = context.WithValue(ctx, liveGrantKey{}, g)
 			next.ServeHTTP(w, r.WithContext(ctx))
