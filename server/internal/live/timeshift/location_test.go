@@ -193,7 +193,7 @@ func TestTimeshiftSharedVolume(t *testing.T) {
 	used := func() int64 { return diskBytes(t, r.dir) + diskBytes(t, dirB) }
 	total := used() + need - 1 + 1<<20 // one byte short of the need above the reserve
 	r.space.set(func(s *fakeSpace) { s.reserve, s.free = 1<<20, func() int64 { return total - used() } })
-	if err := r.pool.room(b.place, nil, need); err != nil {
+	if err := r.pool.room(b, need); err != nil {
 		t.Fatal(err)
 	}
 	if !a.WindowStart().After(startA) || !b.WindowStart().Equal(startB) {
@@ -203,8 +203,8 @@ func TestTimeshiftSharedVolume(t *testing.T) {
 	// The cap is each location's own: B is over it, and only B could be shortened for it.
 	startA = a.WindowStart()
 	r.space.set(func(s *fakeSpace) { s.free = nil })
-	r.pool.capBytes = r.pool.used(b.place)
-	if err := r.pool.room(b.place, nil, need); !errors.Is(err, ErrStorageFull) {
+	r.pool.capBytes = b.Bytes()
+	if err := r.pool.room(b, need); !errors.Is(err, ErrStorageFull) {
 		t.Fatalf("room over the cap: %v", err)
 	}
 	if !a.WindowStart().Equal(startA) {

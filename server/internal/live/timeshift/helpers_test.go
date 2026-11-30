@@ -66,7 +66,7 @@ func (s *fakeSpace) Place() (Place, error) {
 	return s.place, nil
 }
 
-func (s *fakeSpace) Room(p Place, need int64) error {
+func (s *fakeSpace) Room(p Place, need int64) (int64, error) {
 	s.mu.Lock()
 	hook, hookOf := s.onRoom, s.onRoomOf[p.ID]
 	s.mu.Unlock()
@@ -80,7 +80,7 @@ func (s *fakeSpace) Room(p Place, need int64) error {
 	defer s.mu.Unlock()
 	s.rooms++
 	if s.missing || p.ID != s.place.ID && !slices.ContainsFunc(s.others, func(o Place) bool { return o.ID == p.ID }) {
-		return fmt.Errorf("fake: %w", ErrStorageMissing)
+		return 0, fmt.Errorf("fake: %w", ErrStorageMissing)
 	}
 	var free int64
 	switch {
@@ -93,12 +93,12 @@ func (s *fakeSpace) Room(p Place, need int64) error {
 	case s.base > 0:
 		free = s.base - s.poolSize()
 	default:
-		return nil
+		return 1 << 50, nil
 	}
 	if free-need < s.reserve {
-		return fmt.Errorf("fake: below the reserve: %w", ErrStorageFull)
+		return free - s.reserve, fmt.Errorf("fake: below the reserve: %w", ErrStorageFull)
 	}
-	return nil
+	return free - s.reserve, nil
 }
 
 // Do runs fn, or leaves it out like a share that hangs.

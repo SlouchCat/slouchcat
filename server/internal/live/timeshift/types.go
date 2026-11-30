@@ -118,10 +118,11 @@ type Space interface {
 	// Place returns the location in use, or an error wrapping ErrStorageMissing while it is
 	// missing, unwritable or carries another marker or file system.
 	Place() (Place, error)
-	// Room checks p before a new piece of need bytes: marker, file system type and the reserve
-	// (max of reserve_bytes and reserve_pct of the volume). nil, or an error wrapping
-	// ErrStorageFull (the free space would fall below the reserve) or ErrStorageMissing.
-	Room(p Place, need int64) error
+	// Room checks p before need more bytes: marker, file system type and the reserve (max of
+	// reserve_bytes and reserve_pct of the volume). The error is nil or wraps ErrStorageFull (the
+	// free space would fall below the reserve) or ErrStorageMissing. With nil and ErrStorageFull
+	// spare is the free space above the reserve now, without need; negative below it.
+	Room(p Place, need int64) (spare int64, err error)
 	// Volume identifies the volume of p (its device number): locations with the same number share
 	// their free space. 0 is unknown.
 	Volume(p Place) int64

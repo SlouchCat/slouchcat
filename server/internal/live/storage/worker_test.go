@@ -65,7 +65,7 @@ func TestStorageHangs(t *testing.T) {
 				t.Errorf("location %+v", l)
 			}
 		})
-		wantErr(t, r.m.Room(p, 1), timeshift.ErrStorageMissing)
+		wantErr(t, r.room(p, 1), timeshift.ErrStorageMissing)
 		start := time.Now()
 		if err := r.m.Do(p, func() error { t.Error("ran beside the stuck step"); return nil }); !errors.Is(err, timeshift.ErrNotResponding) {
 			t.Errorf("step: %v", err)
@@ -105,7 +105,7 @@ func TestStorageHangs(t *testing.T) {
 	if l := r.check(); l.NotResponding || l.Health != HealthReady {
 		t.Fatalf("location %+v", l)
 	}
-	must(t, r.m.Room(p, 1))
+	must(t, r.room(p, 1))
 }
 
 // A move away from a share that hangs works, and a set-up that hung writes nothing when its call

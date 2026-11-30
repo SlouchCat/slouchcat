@@ -422,10 +422,10 @@ func (m *Manager) Place() (timeshift.Place, error) {
 	return timeshift.Place{ID: loc.ID, Root: root}, nil
 }
 
-// Room checks p before a new piece of need bytes: marker, file system and mount, then the
-// reserve. What it finds becomes the health of the location in use; only a check with its write
+// Room checks p before need more bytes: marker, file system and mount, then the reserve. spare is
+// the free space above the reserve. What it finds becomes the health of the location in use; only a check with its write
 // probe lifts «missing» and «unwritable».
-func (m *Manager) Room(p timeshift.Place, need int64) error {
+func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	m.mu.Lock()
 	loc, ok := m.old[p.ID]
 	if p.ID == m.cur.ID {
@@ -433,7 +433,7 @@ func (m *Manager) Room(p timeshift.Place, need int64) error {
 	}
 	m.mu.Unlock()
 	if !ok {
-		return fmt.Errorf("live storage %d: %w", p.ID, timeshift.ErrStorageMissing)
+		return 0, fmt.Errorf("live storage %d: %w", p.ID, timeshift.ErrStorageMissing)
 	}
 	type space struct{ free, total uint64 }
 	s, err := step(m, loc.Path, func(context.Context) (s space, err error) {
@@ -445,15 +445,16 @@ func (m *Manager) Room(p timeshift.Place, need int64) error {
 	free, total := s.free, s.total
 	if err != nil {
 		m.found(p.ID, HealthMissing, 0, 0)
-		return errors.Join(timeshift.ErrStorageMissing, err)
+		return 0, errors.Join(timeshift.ErrStorageMissing, err)
 	}
 	reserve := reserveOf(loc, total)
-	if toInt64(free)-max(need, 0) < reserve {
+	spare = toInt64(free) - reserve
+	if spare < max(need, 0) {
 		m.found(p.ID, HealthFull, free, total)
-		return fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, timeshift.ErrStorageFull)
+		return spare, fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, timeshift.ErrStorageFull)
 	}
 	m.found(p.ID, spaceHealth(loc, free, total), free, total)
-	return nil
+	return spare, nil
 }
 
 // Failed takes a write error on p (10 10.3): a full disk is «full», anything else «unwritable».

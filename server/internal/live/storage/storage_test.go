@@ -159,6 +159,11 @@ func (r *rig) place() timeshift.Place {
 	return p
 }
 
+func (r *rig) room(p timeshift.Place, need int64) error {
+	_, err := r.m.Room(p, need)
+	return err
+}
+
 func (r *rig) wantHealth(want string) {
 	r.t.Helper()
 	if got, _ := r.m.Health(); got != want {
@@ -310,7 +315,7 @@ func TestStorageSetupFails(t *testing.T) {
 	r.wantNotice(HealthUnwritable)
 	_, err := r.m.Place()
 	wantErr(t, err, timeshift.ErrStorageMissing)
-	wantErr(t, r.m.Room(timeshift.Place{}, 1), timeshift.ErrStorageMissing)
+	wantErr(t, r.room(timeshift.Place{}, 1), timeshift.ErrStorageMissing)
 	if l := r.check(); l.Path != filepath.Join(live, "timeshift") || l.Health != HealthUnwritable {
 		t.Fatalf("location %+v", l)
 	}
@@ -374,7 +379,7 @@ func TestStorageMissing(t *testing.T) {
 						t.Fatalf("row %+v", row)
 					}
 				}
-				wantErr(t, r.m.Room(p, 1), timeshift.ErrStorageMissing)
+				wantErr(t, r.room(p, 1), timeshift.ErrStorageMissing)
 				r.wantHealth(HealthMissing)
 				r.wantNotice(HealthMissing)
 				_, err := r.m.Place()
@@ -384,10 +389,10 @@ func TestStorageMissing(t *testing.T) {
 					t.Fatalf("%s: files %v, before %v", found, after, before)
 				}
 				restore()
-				wantErr(t, r.m.Room(p, 1), timeshift.ErrStorageMissing)
+				wantErr(t, r.room(p, 1), timeshift.ErrStorageMissing)
 				r.check()
 				r.wantHealth(HealthReady)
-				must(t, r.m.Room(p, 1))
+				must(t, r.room(p, 1))
 			}
 		})
 	}
@@ -445,12 +450,12 @@ func TestStorageUnwritable(t *testing.T) {
 	r.wantNotice(HealthUnwritable)
 	_, err := r.m.Place()
 	wantErr(t, err, timeshift.ErrStorageMissing)
-	wantErr(t, r.m.Room(p, 1), timeshift.ErrStorageMissing)
+	wantErr(t, r.room(p, 1), timeshift.ErrStorageMissing)
 	r.wantHealth(HealthUnwritable)
 	wantFiles(t, p.Root.Dir(), probeName, markerName)
 	must(t, os.Remove(probe))
 	r.check()
-	must(t, r.m.Room(p, 1))
+	must(t, r.room(p, 1))
 }
 
 // AK-L-152: the reserve (the larger of 5 GB and 5 %) stays free with every piece.
@@ -474,7 +479,7 @@ func TestStorageReserve(t *testing.T) {
 			r := newRig(t).start()
 			p := r.place()
 			r.set(func() { r.free, r.total = c.free, c.total })
-			err := r.m.Room(p, c.need)
+			err := r.room(p, c.need)
 			if c.full {
 				wantErr(t, err, timeshift.ErrStorageFull)
 			} else {
@@ -482,7 +487,7 @@ func TestStorageReserve(t *testing.T) {
 			}
 			r.wantHealth(c.health)
 			r.set(func() { r.free, r.total = 400*gb, 1000*gb })
-			must(t, r.m.Room(p, c.need))
+			must(t, r.room(p, c.need))
 			r.wantHealth(HealthReady)
 		})
 	}
@@ -679,7 +684,7 @@ func TestStorageMove(t *testing.T) {
 	if got := r.m.FactoryCap(first); got != 50*gb || r.m.Volume(first) != factory.DeviceNo.Int64 || r.m.FactoryCap(timeshift.Place{}) != 40*gb {
 		t.Fatalf("the location before has the cap %d on volume %d, want its own", got, r.m.Volume(first))
 	}
-	must(t, r.m.Room(first, 1))
+	must(t, r.room(first, 1))
 	r.m.Failed(first, syscall.EIO) // an earlier location says nothing about the one in use
 	r.wantHealth(HealthReady)
 
@@ -688,9 +693,9 @@ func TestStorageMove(t *testing.T) {
 	if third := r.place(); third.ID <= second.ID || r.row().MarkerID != factory.MarkerID {
 		t.Fatalf("place %+v, marker %s, was %s", third, r.row().MarkerID, factory.MarkerID)
 	}
-	must(t, r.m.Room(first, 1))
-	must(t, r.m.Room(second, 1))
-	wantErr(t, r.m.Room(timeshift.Place{ID: 99, Root: first.Root}, 1), timeshift.ErrStorageMissing)
+	must(t, r.room(first, 1))
+	must(t, r.room(second, 1))
+	wantErr(t, r.room(timeshift.Place{ID: 99, Root: first.Root}, 1), timeshift.ErrStorageMissing)
 }
 
 // An emptied cache leaves the location missing; only the administrator sets it up again.
@@ -783,7 +788,7 @@ func TestSandboxTimeshiftLocationStaysInCache(t *testing.T) {
 	r.wantHealth(HealthMissing)
 	_, err = r.m.Place()
 	wantErr(t, err, timeshift.ErrStorageMissing)
-	wantErr(t, r.m.Room(outside, 1), timeshift.ErrStorageMissing)
+	wantErr(t, r.room(outside, 1), timeshift.ErrStorageMissing)
 	if l := r.check(); l.FreeBytes != 0 {
 		t.Fatalf("location %+v", l)
 	}

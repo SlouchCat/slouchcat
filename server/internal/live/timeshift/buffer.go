@@ -24,6 +24,7 @@ type piece struct {
 // Buffer is the session buffer of one tune. Its methods may be called from any goroutine.
 type Buffer struct {
 	p      *Pool
+	h      *hub.Hub
 	owner  Owner
 	place  Place
 	dir    string
@@ -31,6 +32,8 @@ type Buffer struct {
 	cancel context.CancelFunc
 	q      *queue
 	slots  chan struct{} // holds a token for each read that runs
+	grant  int64         // promised to the running piece and not written yet (Pool.useMu)
+	more   int64         // what a piece that outgrows its promise asks for (writer only)
 
 	finished chan struct{} // the feed and the writer returned
 	deleted  chan struct{} // the files are gone after the end
@@ -239,8 +242,9 @@ func (b *Buffer) trim(window time.Duration) {
 	_ = b.removePieces(gone)
 }
 
-// shrink drops the oldest piece when the window keeps at least keep afterwards (the cap, 10 9):
-// never the piece written to, never the last complete one. It reports whether it did; the error
+// shrink drops the oldest piece when the window keeps at least keep of the stream afterwards (the
+// cap and the reserve, 10 9): never the piece written to, never the last complete one. Outages of
+// the source do not count. It reports whether it did; the error
 // (ErrNotResponding) says that the piece is still on the disk and more would not help.
 func (b *Buffer) shrink(keep time.Duration) (bool, error) {
 	b.mu.Lock()
@@ -248,8 +252,13 @@ func (b *Buffer) shrink(keep time.Duration) (bool, error) {
 		b.mu.Unlock()
 		return false, nil
 	}
-	start, ok := b.pieceStartLocked(b.pieces[1].n)
-	if !ok || b.liveEndLocked().Sub(start) < keep {
+	var left time.Duration
+	for _, s := range b.segs {
+		if s.Piece != b.pieces[0].n {
+			left += s.Duration
+		}
+	}
+	if left < keep {
 		b.mu.Unlock()
 		return false, nil
 	}
@@ -259,9 +268,8 @@ func (b *Buffer) shrink(keep time.Duration) (bool, error) {
 	return true, b.removePieces([]*piece{p})
 }
 
-// roll drops the own oldest piece of a buffer that finds no room for its next one: its window
-// stops growing instead of growing over the cap. The piece just finished stays, so the window
-// never ends wholly. Its results are those of shrink.
+// roll drops the own oldest piece of a buffer also below the least window (only for squeeze). The
+// piece just finished stays, so the window never ends wholly. Its results are those of shrink.
 func (b *Buffer) roll() (bool, error) {
 	b.mu.Lock()
 	if b.ended || len(b.pieces) < 2 || b.pieces[0].n == 0 {
@@ -344,7 +352,10 @@ func (b *Buffer) end(err error) {
 		if derr != nil {
 			b.p.log().Warn("live timeshift: buffer not fully deleted", "buffer", b.dir, "bytes", n, "error", derr)
 		}
-		b.p.add(b.place, -size)
+		b.p.at(b.place, func(u *usage) {
+			u.bytes -= size
+			u.dying--
+		})
 		b.p.gone(b)
 		close(b.deleted)
 	}()
@@ -638,15 +649,21 @@ func (w *writer) item(it item) error {
 	}
 }
 
-// startPiece closes the running piece and opens the next after the room check: the cap, the
+// startPiece closes the running piece and opens the next once it has its room: the cap, the
 // reserve, the marker and the file system of the location (10 9, 10.2).
 func (w *writer) startPiece(it item) error {
 	if err := w.closeFile(); err != nil {
 		return err
 	}
 	b := w.b
-	if err := b.p.room(b.place, b, b.p.pieceNeed()); err != nil {
-		return err
+	need := b.pieceNeed()
+	b.more = max(need/16, 1)
+	rerr := b.p.room(b, need)
+	if errors.Is(rerr, ErrStorageFull) {
+		rerr = b.p.squeeze(b, need, rerr)
+	}
+	if rerr != nil {
+		return rerr
 	}
 	var f *os.File
 	err := w.step("create", func() (err error) {
@@ -680,10 +697,10 @@ func (w *writer) write(data []byte) error {
 		n := min(len(data), BlockSize-len(w.block))
 		w.block = append(w.block, data[:n]...)
 		data = data[n:]
+		w.b.p.spend(w.b, int64(n))
 		w.b.mu.Lock()
 		w.cur.size += int64(n)
 		w.b.mu.Unlock()
-		w.b.p.add(w.b.place, int64(n))
 		if len(w.block) == BlockSize {
 			if err := w.flush(); err != nil {
 				return err
@@ -707,11 +724,17 @@ func (w *writer) flush() error {
 	w.cur.flushed += int64(n)
 	w.b.signalLocked()
 	w.b.mu.Unlock()
-	w.block = w.block[:0]
+	w.dropBlock()
 	if err != nil {
 		return w.fail(err)
 	}
 	return nil
+}
+
+func (w *writer) dropBlock() {
+	n := int64(len(w.block))
+	w.b.p.at(w.b.place, func(u *usage) { u.block -= n })
+	w.block = w.block[:0]
 }
 
 // closeFile ends the piece. An ended buffer writes nothing more, its folder goes.
@@ -723,7 +746,7 @@ func (w *writer) closeFile() error {
 	if !w.b.isEnded() {
 		err = w.flush()
 	}
-	w.block = w.block[:0]
+	w.dropBlock()
 	if cerr := w.step("close", w.f.Close); err == nil && cerr != nil {
 		err = w.fail(cerr)
 	}
@@ -731,7 +754,7 @@ func (w *writer) closeFile() error {
 	w.cur.closed = true
 	w.b.signalLocked()
 	w.b.mu.Unlock()
-	w.b.p.pieceClosed(w.cur.size)
+	w.b.p.settle(w.b)
 	w.f, w.cur = nil, nil
 	return err
 }

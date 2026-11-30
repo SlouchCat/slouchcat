@@ -252,8 +252,9 @@ func TestTimeshiftWindow(t *testing.T) {
 }
 
 // TestTimeshiftCap: at the cap the largest buffer loses its oldest piece first, none falls below
-// MinKeep, none goes wholly, the shortened one hears it, the bytes stay at most the cap plus one
-// piece, and a new tune without room gets no buffer (W-10; AK-L-128, -025, -260, CI part -293).
+// MinKeep, none goes wholly, the shortened one hears it, the bytes stay at most the cap, and a new
+// tune without room gets no buffer (W-10; the parts of AK-L-128, -025, -260 and the CI part of
+// -293 with a cap that holds the least windows; rules_test.go has the rest).
 func TestTimeshiftCap(t *testing.T) {
 	retries := 0
 	r := newRig(t, func(o *Options) { o.OnRecover = func() { retries++ } })
@@ -263,8 +264,7 @@ func TestTimeshiftCap(t *testing.T) {
 	b := r.open(sessB, 1)
 	r.advance(10*time.Second, a, b)
 	aBefore, bBefore := a.WindowStart(), b.WindowStart()
-	piece := r.pool.pieceNeed()
-	limit := a.Bytes() + b.Bytes() + 2*piece
+	limit := a.least() + b.least()
 	r.pool.SetSettings(60, limit)
 
 	maxOver := int64(0)
@@ -272,8 +272,8 @@ func TestTimeshiftCap(t *testing.T) {
 		r.advance(5*time.Second, a, b)
 		maxOver = max(maxOver, r.pool.Stats().Bytes-limit)
 	}
-	if maxOver > r.pool.pieceNeed()+BlockSize {
-		t.Fatalf("bytes over the cap by %d, more than one piece (%d)", maxOver, r.pool.pieceNeed())
+	if maxOver > 0 {
+		t.Fatalf("bytes over the cap by %d", maxOver)
 	}
 	if !a.WindowStart().After(aBefore) {
 		t.Fatal("the largest buffer A was not shortened")
@@ -281,13 +281,13 @@ func TestTimeshiftCap(t *testing.T) {
 	if b.WindowStart().Before(bBefore) {
 		t.Fatal("B's window start moved back")
 	}
-	// None ends, none goes wholly, none falls below MinKeep less the piece it may roll (30 − 10 s).
+	// None ends, none goes wholly, none falls below MinKeep (30 s).
 	for _, x := range []*Buffer{a, b} {
 		segs := x.Segments()
 		if x.isEnded() || len(segs) == 0 {
 			t.Fatalf("buffer %s ended or emptied by the cap", x.dir)
 		}
-		if w := segs[len(segs)-1].End().Sub(segs[0].At); w < 20*time.Second {
+		if w := content(x); w < 30*time.Second {
 			t.Fatalf("buffer %s shortened to %s", x.dir, w)
 		}
 	}
@@ -324,10 +324,10 @@ func hasNotice(list []Notice, n Notice) bool {
 	return false
 }
 
-// TestTimeshiftReserve: below the reserve of the location no new piece starts; the buffer gives
-// up its own oldest pieces first, then ends with storage_full and timeshift_unavailable and its
-// files go; a new tune gets no buffer; the free space returning for 60 s calls OnRecover once
-// (AK-L-025, -157, -260).
+// TestTimeshiftReserve: others fill the volume below the reserve: no new piece starts, and a new
+// tune gets no buffer; the free space returning for 60 s calls OnRecover once (parts of AK-L-025,
+// -157 and -260). That the running buffer gives up its own pieces and then ends with storage_full
+// is what squeeze does until it is decided, and not what AK-L-128 and 10 10.3 want.
 func TestTimeshiftReserve(t *testing.T) {
 	recovered := 0
 	r := newRig(t, func(o *Options) { o.OnRecover = func() { recovered++ } })
@@ -681,7 +681,8 @@ func TestTimeshiftCapReached(t *testing.T) {
 	if r.pool.Stats().CapReached {
 		t.Fatal("reached by an empty pool")
 	}
-	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, r.h, r.now); !errors.Is(err, ErrStorageFull) {
+	other := newRig(t, nil) // the own channel has ended
+	if _, err := r.pool.Open(Owner{Session: sessB, Tune: 1}, other.h, r.now); !errors.Is(err, ErrStorageFull) {
 		t.Fatalf("open over the cap: %v", err)
 	}
 	for _, step := range []struct {

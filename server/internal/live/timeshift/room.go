@@ -4,8 +4,12 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 )
 
 // The cap and the reserve (10 9 and 10). The cap counts the buffers of one location («Summe aller
@@ -13,31 +17,82 @@ import (
 // volume. Buffers that still run at an earlier location count there. Tight space shortens only
 // buffers that share it: those of the location for its cap, those of the volume for its reserve.
 
+//
+// Two things keep the sum at most the cap and the free space at least the reserve all the time:
+//
+//   - A piece starts only with a promise for all it is likely to need, and a running one that
+//     outgrows its promise asks for more before it writes. What is promised to others counts as
+//     used, so pieces that grow side by side do not pass a limit together.
+//   - A buffer starts only when the least windows of all buffers and the pieces on top of them fit
+//     (admit). At its least window a buffer drops its oldest piece only after it has written the
+//     next one, so it needs the space of both. Then there is always a buffer to shorten for the
+//     next piece, and none ever falls below MinKeep.
+//
+// Three things can undo the second one later: a bitrate that grows, a lowered cap and the use of
+// others on the volume. What happens then is in squeeze.
+
 // usage is what the buffers of one location take.
 type usage struct {
+	place Place
 	bytes int64 // their pieces, deletions in progress included
+	block int64 // the part of bytes that is not on the disk yet
+	grant int64 // promised to running pieces and not written yet
+	dying int   // ended buffers whose files are not gone yet
 }
 
-// add counts n bytes at pl.
-func (p *Pool) add(pl Place, n int64) {
+// at changes the usage of pl.
+func (p *Pool) at(pl Place, fn func(u *usage)) {
 	p.useMu.Lock()
 	defer p.useMu.Unlock()
 	u := p.use[pl.Root.Dir()]
 	if u == nil {
-		u = &usage{}
+		u = &usage{place: pl}
 		p.use[pl.Root.Dir()] = u
 	}
-	u.bytes += n
+	fn(u)
 }
 
-// used are the bytes at pl.
-func (p *Pool) used(pl Place) int64 {
-	p.useMu.Lock()
-	defer p.useMu.Unlock()
-	if u := p.use[pl.Root.Dir()]; u != nil {
-		return u.bytes
+// add counts n bytes at pl.
+func (p *Pool) add(pl Place, n int64) { p.at(pl, func(u *usage) { u.bytes += n }) }
+
+// grant promises n bytes to the running piece of b.
+func (p *Pool) grant(b *Buffer, n int64) {
+	p.at(b.place, func(u *usage) {
+		b.grant += n
+		u.grant += n
+	})
+}
+
+// settle ends what is promised to the piece of b.
+func (p *Pool) settle(b *Buffer) {
+	p.at(b.place, func(u *usage) {
+		u.grant -= b.grant
+		b.grant = 0
+	})
+}
+
+// spend counts n bytes that the running piece of b takes, out of its promise. A piece that
+// outgrows it gets more like a new piece does; without room it goes on all the same.
+func (p *Pool) spend(b *Buffer, n int64) {
+	for done := false; !done; {
+		short := int64(0)
+		p.at(b.place, func(u *usage) {
+			if short = n - b.grant; short > 0 {
+				return
+			}
+			b.grant -= n
+			u.grant -= n
+			u.bytes += n
+			u.block += n
+			done = true
+		})
+		if !done {
+			more := max(short, b.more)
+			if err := p.room(b, more); err != nil {
+				p.grant(b, more)
+			}
+		}
 	}
-	return 0
 }
 
 // sameLocation: after a move and back one folder has several IDs.
@@ -76,51 +131,214 @@ func (p *Pool) effectiveCap(pl Place) int64 {
 	return p.o.Space.FactoryCap(pl)
 }
 
-// room makes room for need bytes at place before a new piece of b (nil: a new buffer): the cap of
-// the location and the reserve of its volume (10 9, 10.2). It shortens the largest buffer that
-// keeps at least MinKeep, then the requesting buffer stops growing (its own oldest piece goes). A
-// new buffer without room is refused, and so is a piece below the reserve with nothing left to
-// drop.
-func (p *Pool) room(place Place, b *Buffer, need int64) error {
-	defer p.lockRoom(place)()
+// errCap: the cap leaves no room.
+var errCap = fmt.Errorf("timeshift: cap reached: %w", ErrStorageFull)
+
+// freeLimit is how long room waits for the deletions of ended buffers.
+const freeLimit = 20 * time.Second
+
+// room promises need more bytes to the running piece of b: below the cap of its location and
+// above the reserve of its volume (10 9, 10.2). It shortens the largest buffers that keep at
+// least MinKeep, and when none does it waits for buffers that are being deleted (a viewer who
+// switches the channel near the cap). ErrStorageFull when there still is no room; then nothing is
+// promised.
+func (p *Pool) room(b *Buffer, need int64) error {
+	var late chan struct{}
 	for {
-		cp := p.effectiveCap(place)
-		overCap := cp > 0 && p.used(place)+need > cp
-		var err error
-		if overCap {
-			p.atCap()
-		} else {
-			err = p.o.Space.Room(place, need)
-			if err == nil {
-				return nil
-			}
-			if !errors.Is(err, ErrStorageFull) {
-				return err
-			}
+		p.mu.Lock()
+		freed := p.freed
+		p.mu.Unlock()
+		err := p.tryRoom(b, need)
+		if !errors.Is(err, ErrStorageFull) || !p.dying(b.place, errors.Is(err, errCap)) {
+			return err
+		}
+		if late == nil {
+			late = make(chan struct{})
+			defer p.after(freeLimit, func() { close(late) })()
+		}
+		select {
+		case <-freed:
+		case <-b.done:
+			return ErrClosed
+		case <-late:
+			return err
+		}
+	}
+}
+
+// dying reports whether an ended buffer is being deleted at the location of pl, or with the
+// reserve on its volume.
+func (p *Pool) dying(pl Place, locationOnly bool) bool {
+	p.useMu.Lock()
+	defer p.useMu.Unlock()
+	for _, u := range p.use {
+		if u.dying > 0 && (sameLocation(u.place, pl) || !locationOnly && p.sameVolume(u.place, pl)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Pool) tryRoom(b *Buffer, need int64) error {
+	defer p.lockRoom(b.place)()
+	for {
+		err := p.promise(b, need)
+		if !errors.Is(err, ErrStorageFull) {
+			return err
 		}
 		done, stuck := p.shrinkLargest(func(x Place) bool {
-			return sameLocation(x, place) || !overCap && p.sameVolume(x, place)
+			return sameLocation(x, b.place) || !errors.Is(err, errCap) && p.sameVolume(x, b.place)
 		})
-		if !done && b != nil {
-			done, stuck = b.roll()
-		}
 		if stuck != nil {
 			return errors.Join(ErrStorageMissing, stuck)
 		}
-		if done {
-			continue
-		}
-		if b != nil {
-			if overCap {
-				return nil // a buffer of one piece may pass the cap by that piece
-			}
+		if !done {
 			return err
 		}
-		if err == nil {
-			err = fmt.Errorf("timeshift: cap of %d bytes reached: %w", cp, ErrStorageFull)
-		}
+	}
+}
+
+// promise grants need bytes to b if they fit now; the caller holds lockRoom. It adds up what is
+// promised before it looks at the free space: bytes written in between then count twice, never
+// not at all.
+func (p *Pool) promise(b *Buffer, need int64) error {
+	limit, over := p.effectiveCap(b.place), false
+	p.at(b.place, func(u *usage) { over = limit > 0 && u.bytes+u.grant+need > limit })
+	if over {
+		p.atCap()
+		return errCap
+	}
+	if _, err := p.o.Space.Room(b.place, need+p.pending(b.place)); err != nil {
 		return err
 	}
+	p.grant(b, need)
+	return nil
+}
+
+// pending is what the buffers on the volume of pl still write without asking again.
+func (p *Pool) pending(pl Place) (n int64) {
+	p.useMu.Lock()
+	defer p.useMu.Unlock()
+	for _, u := range p.use {
+		if p.sameVolume(u.place, pl) {
+			n += u.grant + u.block
+		}
+	}
+	return n
+}
+
+// squeeze starts a piece of b although room finds nothing to shorten (full says why), because the
+// bitrate grew, the cap was lowered or others filled the volume since admit. The rules of 10 9
+// cannot all hold then: no piece below the reserve or over the cap, no window below MinKeep, no
+// buffer ended by either of them, and live goes on, whose edge comes out of the buffer (05 4.4).
+// Until that is decided this keeps what was built first: b drops its own oldest pieces up to the
+// last complete one, then its piece passes the cap, and below the reserve b ends. AK-L-128 and
+// AK-L-152 are not met here.
+func (p *Pool) squeeze(b *Buffer, need int64, full error) error {
+	for {
+		dropped, stuck := b.roll()
+		if stuck != nil {
+			return errors.Join(ErrStorageMissing, stuck)
+		}
+		if !dropped {
+			break
+		}
+		if full = p.room(b, need); !errors.Is(full, ErrStorageFull) {
+			return full
+		}
+	}
+	if errors.Is(full, errCap) {
+		p.grant(b, need)
+		return nil
+	}
+	return full
+}
+
+// pace is the byte rate (per second) and the longest length of a piece to plan with for b: what
+// the hub measures now, and more if a piece still in the window had more.
+func (b *Buffer) pace() (rate float64, piece time.Duration) {
+	st := b.h.Stats()
+	rate, piece = float64(st.Bitrate)/8, b.p.o.PieceDuration+st.MaxGOP
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	length := map[int]time.Duration{}
+	for _, s := range b.segs {
+		length[s.Piece] += s.Duration
+	}
+	for _, x := range b.pieces {
+		// A break can leave a short piece that is mostly one keyframe.
+		if d := length[x.n]; x.closed && x.n > 0 && d >= b.p.o.PieceDuration/2 {
+			rate, piece = max(rate, float64(x.size)/d.Seconds()), max(piece, d)
+		}
+	}
+	if rate == 0 { // nothing measured yet
+		rate = hub.DefaultBitrate / 8
+	}
+	return rate, piece
+}
+
+// pieceNeed is the room the next piece of b asks for.
+func (b *Buffer) pieceNeed() int64 {
+	rate, piece := b.pace()
+	return int64(math.Ceil(rate * piece.Seconds()))
+}
+
+// least is the most b takes at its least window: MinKeep, up to one piece that still reaches into
+// it and cannot go, and the piece that is written. When all pieces are equally long and MinKeep is
+// a multiple of them the middle part is empty (5 minutes and one piece); a break of the stream
+// makes shorter pieces, and it is not.
+func (b *Buffer) least() int64 {
+	rate, piece := b.pace()
+	return int64(math.Ceil(rate * (b.p.o.MinKeep + 2*piece).Seconds()))
+}
+
+// admit lets the new buffer b in if the least windows of all buffers fit with it, below the cap of
+// its location and above the reserve of its volume; else ErrStorageFull (W-10), and nobody is
+// shortened. What ended buffers still hold is free soon and does not count.
+func (p *Pool) admit(b *Buffer) error {
+	defer p.lockRoom(b.place)()
+	p.mu.Lock()
+	list := make([]*Buffer, 0, len(p.members))
+	for x := range p.members {
+		list = append(list, x)
+	}
+	p.mu.Unlock()
+	need := b.least()
+	location, volume := need, need
+	for _, x := range list {
+		if sameLocation(x.place, b.place) {
+			location += x.least()
+		}
+		if p.sameVolume(x.place, b.place) {
+			volume += x.least()
+		}
+	}
+	if limit := p.effectiveCap(b.place); limit > 0 && location > limit {
+		p.atCap()
+		return errCap
+	}
+	var held int64 // on the disk: the buffers can give it back
+	p.useMu.Lock()
+	for _, u := range p.use {
+		if p.sameVolume(u.place, b.place) {
+			held += u.bytes - u.block
+		}
+	}
+	p.useMu.Unlock()
+	spare, err := p.o.Space.Room(b.place, 0)
+	if err != nil && !errors.Is(err, ErrStorageFull) {
+		return err
+	}
+	if volume > spare+held {
+		return fmt.Errorf("timeshift: %d bytes above the reserve, %d needed: %w", spare+held, volume, ErrStorageFull)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return ErrClosed
+	}
+	p.members[b] = true
+	return nil
 }
 
 // shrinkLargest shortens the largest buffer at the places of in that keeps at least MinKeep by its
@@ -148,8 +366,8 @@ func (p *Pool) shrinkLargest(in func(Place) bool) (bool, error) {
 	return false, nil
 }
 
-// enforceCap shortens buffers while the pieces of their location lie over its cap (a lowered cap
-// acts at once).
+// enforceCap shortens buffers while their location lies over its cap with what is promised (a
+// lowered cap acts at once, by the same rule).
 func (p *Pool) enforceCap() {
 	p.mu.Lock()
 	places := map[string]Place{}
@@ -166,7 +384,9 @@ func (p *Pool) enforceCapAt(place Place) {
 	defer p.lockRoom(place)()
 	for {
 		cp := p.effectiveCap(place)
-		if cp <= 0 || p.used(place) <= cp {
+		over := false
+		p.at(place, func(u *usage) { over = cp > 0 && u.bytes+u.grant > cp })
+		if !over {
 			return
 		}
 		p.atCap()

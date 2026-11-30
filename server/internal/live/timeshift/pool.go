@@ -8,7 +8,6 @@ import (
 	"path"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
@@ -19,9 +18,7 @@ import (
 // buffers, the reserve before each piece, the deletions, the sweeps and the recovery after a
 // failure of the location. Its methods may be called from any goroutine.
 type Pool struct {
-	o   Options
-	avg atomic.Int64 // the size of the last closed piece (the room a new piece asks for)
-
+	o      Options
 	roomMu sync.Mutex
 	rooms  map[string]*sync.Mutex // one room check at a time per volume (roomKey)
 
@@ -35,6 +32,7 @@ type Pool struct {
 	capBytes   int64
 	capAt      time.Time // when the cap last left no room; zero = not since its last change
 	open       map[Owner]*Buffer
+	members    map[*Buffer]bool // admitted: the open buffers and those being opened
 	// busy holds the folder names that have an owner: a buffer, from before its folder exists until
 	// its files are gone, or a sweep that deletes the folder. The name (session and tune) alone
 	// protects a folder: a location has another ID after every move, and links, bind mounts or a
@@ -84,7 +82,7 @@ func NewPool(o Options) *Pool {
 	if o.OrphanTick <= 0 {
 		o.OrphanTick = time.Minute
 	}
-	p := &Pool{o: o, open: map[Owner]*Buffer{}, busy: map[string]bool{}, freed: make(chan struct{}), lateAt: map[string]int{},
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, members: map[*Buffer]bool{}, busy: map[string]bool{}, freed: make(chan struct{}), lateAt: map[string]int{},
 		rooms: map[string]*sync.Mutex{}, use: map[string]*usage{}, notAlive: map[Owner]time.Time{},
 		orphanSeen: map[string]time.Time{}}
 	p.after = func(d time.Duration, fn func()) func() bool { return time.AfterFunc(d, fn).Stop }
@@ -174,18 +172,10 @@ func (p *Pool) giveBacklog(n int64) {
 	}
 }
 
-// pieceNeed is the room a new piece asks for: the size of the last closed piece.
-func (p *Pool) pieceNeed() int64 { return max(p.avg.Load(), BlockSize) }
-
-func (p *Pool) pieceClosed(size int64) {
-	if size > 0 {
-		p.avg.Store(size)
-	}
-}
-
 // Open starts the buffer of owner on hub h; at is the key press (the rewind limit). It checks the
-// location, the reserve and the cap first; without room it shortens the largest buffers and
-// refuses when that is not enough (ErrStorageFull, W-10), on a missing location ErrStorageMissing.
+// location, the cap and the reserve first (admit) and refuses without room (ErrStorageFull, W-10)
+// or location (ErrStorageMissing). Its steps on the disk are bounded, but a disk that spins up or a
+// share that hangs takes seconds: live does not wait for it.
 func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 	if !owner.Valid() {
 		return nil, ErrOwner
@@ -195,16 +185,25 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		p.lost(err)
 		return nil, err
 	}
+	r, err := h.NewReader(hub.ReaderOptions{}) // before the disk: the ring keeps the run-up only briefly
+	if err != nil {
+		p.release(owner.Dir())
+		return nil, err
+	}
+	b := &Buffer{p: p, h: h, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
+		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{}),
+		q: &queue{wake: make(chan struct{}, 1), give: p.giveBacklog}, slots: make(chan struct{}, readSlots)}
 	opened := false
 	defer func() {
 		if !opened {
-			p.release(owner.Dir())
+			r.Close()
+			p.mu.Lock()
+			delete(p.members, b)
+			p.mu.Unlock()
+			p.release(b.dir)
 		}
 	}()
-	b := &Buffer{p: p, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
-		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{}),
-		q: &queue{wake: make(chan struct{}, 1), give: p.giveBacklog}, slots: make(chan struct{}, readSlots)}
-	if err := p.room(place, nil, p.pieceNeed()); err != nil {
+	if err := p.admit(b); err != nil {
 		p.lost(err)
 		return nil, err
 	}
@@ -221,15 +220,9 @@ func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
 		}
 		return nil, errors.Join(ErrStorageMissing, err)
 	}
-	r, err := h.NewReader(hub.ReaderOptions{})
-	if err != nil {
-		_, _, _ = removeDir(p.o.Space, place, b.dir)
-		return nil, err
-	}
 	p.mu.Lock()
 	if p.closed {
 		p.mu.Unlock()
-		r.Close()
 		_, _, _ = removeDir(p.o.Space, place, b.dir)
 		return nil, ErrClosed
 	}
@@ -308,7 +301,9 @@ func (p *Pool) ended(b *Buffer, err error) {
 	if p.open[b.owner] == b {
 		delete(p.open, b.owner)
 	}
+	delete(p.members, b)
 	delete(p.notAlive, b.owner)
+	p.at(b.place, func(u *usage) { u.dying++ })
 	p.wg.Add(1)
 	if err != nil && (errors.Is(err, ErrStorageFull) || errors.Is(err, ErrStorageMissing)) && p.lostAt.IsZero() {
 		p.lostAt = p.o.Now()
