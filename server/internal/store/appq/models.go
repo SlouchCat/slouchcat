@@ -824,6 +824,7 @@ type LiveSource struct {
 	RefreshAtMinute sql.NullInt64
 	NextRefreshAt   sql.NullInt64
 	GuardIncomplete int64
+	EpgOfferSite    sql.NullString
 }
 
 type LiveSourceHeader struct {
