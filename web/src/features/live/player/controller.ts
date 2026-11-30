@@ -11,6 +11,7 @@ import { LiveTimeShift, type LiveToast } from './timeShift';
 // page reads its state with useSyncExternalStore. The server decides (rule 12): the controller
 // only shows what the session's state says.
 
+type LiveChannel = components['schemas']['LiveChannel'];
 export type LiveSession = components['schemas']['LiveSession'];
 export type LiveHeartbeat = components['schemas']['LiveHeartbeat'];
 export type LiveStartingReason = components['schemas']['LiveStartingReason'];
@@ -58,6 +59,7 @@ export type LiveErrorKind =
   | 'notFound'
   | 'gone'
   | 'unreachable'
+  | 'notPermitted'
   | 'sourceRefused'
   | 'busy'
   | 'transcodeOff'
@@ -92,6 +94,15 @@ export interface LiveSnapshot {
   /** With `reconnecting`: seconds to the next attempt of the server. */
   retryIn?: number;
   error?: LiveError;
+  /** The first picture of this tune was on screen. */
+  picture?: boolean;
+  /**
+   * The state of the chosen channel in the newest answer since its choice: the session's, or one
+   * read beside it (`onRead`), whichever came last. Before the first one an entry's own counts.
+   */
+  known?: LiveChannel['state'];
+  /** An error for another reason came after that answer: a lock it had no longer shows. */
+  lockOutdated?: boolean;
   /**
    * The receiver of the tune plays from a fallback source (heartbeat notice `source_switched`,
    * LS-07): the info shows the sign «Ersatzquelle» while it lasts.
@@ -145,9 +156,28 @@ const START_ERRORS: Record<string, LiveErrorKind> = {
   live_source_no_picture: 'unreachable',
   live_start_timeout: 'unreachable',
   live_source_rejected: 'sourceRefused',
+  // A missing confirmation, not an outage (contract 1.50.0): no «Erneut versuchen».
+  live_channel_not_permitted: 'notPermitted',
   live_capacity: 'busy',
   transcode_busy: 'busy',
 };
+
+/**
+ * An entry (a row of the channel list or of the guide over the picture, the channel with now and
+ * next) as the player knows it, the rule of the apps (`LiveState.shown`): a list read earlier keeps
+ * an old state, so the chosen channel takes the newest one. Only the lock is corrected beyond that:
+ * a start that failed for want of a confirmation says so whatever was read, a picture proves a lock
+ * wrong, and beside another error, which says why the channel does not play, an older lock goes.
+ * Every other channel stays as it is.
+ */
+export function shownChannel(snapshot: LiveSnapshot, entry: LiveChannel): LiveChannel {
+  if (entry.id !== snapshot.channelId) return entry;
+  const { error, picture, lockOutdated } = snapshot;
+  const newest = snapshot.known ?? entry.state;
+  if (error?.kind === 'notPermitted') return { ...entry, state: 'not_permitted' };
+  const refuted = newest === 'not_permitted' && (lockOutdated || (!error && picture));
+  return { ...entry, state: refuted ? 'unknown' : newest };
+}
 
 /** The error picture of a start that failed (`startError`), with the session's decision. */
 export function startErrorKind(code: string, session?: LiveSession): LiveErrorKind {
@@ -292,6 +322,8 @@ export class LiveController {
       startingReason: undefined,
       retryIn: undefined,
       error: undefined,
+      picture: undefined,
+      ...(channelId !== this.snapshot.channelId && { known: undefined, lockOutdated: undefined }),
       // The next heartbeat says whether the new channel plays from a fallback source.
       onFallback: undefined,
     });
@@ -305,9 +337,25 @@ export class LiveController {
     this.engine?.stop();
     this.loadedTune = 0;
     this.shift.reset();
-    this.set({ phase: 'switching', since: this.now(), error: undefined, retryIn: undefined });
+    this.set({
+      phase: 'switching',
+      since: this.now(),
+      error: undefined,
+      picture: undefined,
+      retryIn: undefined,
+    });
     this.request(this.wanted, this.sessionId === null);
   }
+
+  /**
+   * The server just answered these channels beside the session (a list, now and next, the guide
+   * over the picture): the chosen one's state there is the newest. Called as each answer arrives,
+   * never for one shown later, so the order of the calls is the age of the answers.
+   */
+  readonly onRead = (channels: readonly LiveChannel[]): void => {
+    const read = channels.find((channel) => channel.id === this.snapshot.channelId);
+    if (read && !this.destroyed) this.set({ known: read.state, lockOutdated: undefined });
+  };
 
   /**
    * The list the viewer switches through (contract 1.50.0): named with the next tune, so the
@@ -335,7 +383,7 @@ export class LiveController {
     this.playing = true;
     if (this.loadedTune) this.meter.frame(this.loadedTune, this.now(), 'playing');
     if (this.snapshot.phase === 'starting' || this.snapshot.phase === 'reconnecting') {
-      this.set({ phase: 'live', startingReason: undefined, retryIn: undefined });
+      this.set({ phase: 'live', picture: true, startingReason: undefined, retryIn: undefined });
     }
     this.shift.landed();
   }
@@ -470,11 +518,13 @@ export class LiveController {
     this.engine?.stop();
     this.loadedTune = 0;
     this.shift.reset();
+    this.set({ picture: undefined });
     this.request(this.wanted, true);
   }
 
   private accept(session: LiveSession): void {
     this.set({ session });
+    if (session.channel) this.onRead([session.channel]);
     this.applyState(session.state, session, session.startingReason, undefined);
   }
 
@@ -645,7 +695,7 @@ export class LiveController {
     this.engine?.stop();
     this.loadedTune = 0;
     this.shift.reset();
-    this.set({ phase: 'error', error });
+    this.set({ phase: 'error', error, lockOutdated: error.kind !== 'notPermitted' });
     // The session stays and may tune again; its heartbeat keeps it.
     if (this.sessionId) this.scheduleBeat(HEARTBEAT_MS);
   }

@@ -118,7 +118,7 @@ func (r *CatalogResolver) Entries(ctx context.Context, channelID int64) ([]Entry
 			e.Skip = "source_disabled"
 		case t.AccessMissing:
 			e.Skip = "access_missing"
-		case t.State == "local_not_allowed" || t.State == "drm" || t.State == "unsupported" || t.State == "encrypted":
+		case !model.LiveStreamConnects(t.State):
 			e.Skip = t.State
 		}
 		if e.Skip == "" {

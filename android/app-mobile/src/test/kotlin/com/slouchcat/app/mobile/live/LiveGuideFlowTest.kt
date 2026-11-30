@@ -2,6 +2,7 @@ package com.slouchcat.app.mobile.live
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -19,7 +20,10 @@ import com.slouchcat.app.mobile.navigation.SlouchcatNavHost
 import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveRights
+import com.slouchcat.core.api.generated.models.LiveSessionState
+import com.slouchcat.core.api.generated.models.LiveStartError
 import com.slouchcat.core.browse.testing.EMAIL
 import com.slouchcat.core.browse.testing.FakeAccounts
 import com.slouchcat.core.browse.testing.FakeLibraries
@@ -41,6 +45,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * The programme guide in the real shell of the phone app (concept 28 stage 2, rule 8, AK-L-296,
@@ -57,10 +62,11 @@ class LiveGuideFlowTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val live = FakeLive()
+    private val server = FakeLiveServer()
 
     private val feature = LiveTvFeature(
         repository = { live },
-        server = { FakeLiveServer() },
+        server = { server },
         engine = { _, _ -> FakeEngine { 0 } },
         rights = { { ApiResult.Ok(sessionInfo().copy(live = LiveRights(tv = true))) } },
         capabilities = { _, _ -> { null } },
@@ -168,6 +174,58 @@ class LiveGuideFlowTest {
 
     @Test @Config(qualifiers = TABLET)
     fun fromTheGuideToAReminderAndBackOutTablet() = guideToReminder()
+
+    /** The player on channel 1 from «Jetzt im Fernsehen» and the sheet «Programm» over it, once [beforeSheet] is done. */
+    private fun programmeInThePlayer(beforeSheet: () -> Unit) {
+        val now = System.currentTimeMillis()
+        live.guideKnown = true
+        live.now = now
+        live.programmes = (1L..8L).associateWith { id -> listOf(testProgramme(id, now - 10 * 60_000L, 30, "Testsendung $id")) }.toMutableMap()
+        openLiveTv()
+        val card = hasContentDescription("Testsendung 1", substring = true) and hasClickAction()
+        waitFor(card)
+        compose.reveal(compose.onAllNodes(card).onFirst()).performClick()
+        compose.waitUntil(10_000) { "create:1" in server.calls }
+        beforeSheet()
+        waitFor(hasTestTag(LivePlayerKeys.GUIDE))
+        compose.onNode(hasText(s(R.string.live_player_guide)) and hasClickAction()).performClick()
+        waitFor(hasTestTag(LiveGuideKeys.head(1)))
+    }
+
+    private fun closeSheet() {
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(LiveGuideKeys.head(1))).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private val sheetHead get() = hasTestTag(LiveGuideKeys.head(1))
+
+    /** `14` 4.9 over a failed start: the sheet says the missing confirmation the session told, not what its rows read. */
+    @Test @Config(qualifiers = PHONE)
+    fun theProgrammeInThePlayerFollowsTheSession() {
+        server.createAnswer = { channel ->
+            ApiResult.Ok(FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED).copy(startError = LiveStartError(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED)))
+        }
+        programmeInThePlayer { waitFor(hasTestTag(LivePlayerKeys.ERROR)) }
+        compose.onNode(sheetHead and hasContentDescription(s(R.string.live_channels_notPermitted), substring = true)).assertExists()
+        compose.onNode(hasTestTag(LiveGuideKeys.now(1)) and hasContentDescription(s(R.string.live_epg_remaining, "20"), substring = true)).assertDoesNotExist()
+        // Another channel stays as its row says.
+        compose.onNode(hasTestTag(LiveGuideKeys.head(2)) and hasContentDescription(s(R.string.live_channels_notPermitted), substring = true)).assertDoesNotExist()
+        closeSheet()
+        compose.onNode(hasTestTag(LivePlayerKeys.ERROR)).assertExists()
+    }
+
+    /** The programme read while the channel plays is newer than the session's answer: its «Gestört» shows in the list too. */
+    @Test @Config(qualifiers = PHONE)
+    fun anOutageOfTheProgrammeInThePlayerShowsInTheList() {
+        programmeInThePlayer {
+            compose.waitForIdle()
+            live.channels = live.channels.map { if (it.id == 1L) it.copy(state = LiveChannelState.DISTURBED) else it }
+        }
+        val outage = hasContentDescription(s(R.string.live_channels_disturbed), substring = true)
+        compose.onNode(sheetHead and outage).assertExists()
+        closeSheet()
+        waitFor(hasContentDescription(watch(live.channels[0]), substring = true) and outage and hasClickAction())
+    }
 
     /** The links of the push messages of reminders lead to the reminders and to a programme, above the start of the area. */
     @Test

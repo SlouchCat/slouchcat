@@ -356,6 +356,9 @@ function BulkFields({
                 strategy === 'default'
                   ? channelStrategyText(t, 'default', defaultStrategy)
                   : t(`admin.live.reception.strategy.${strategy}`),
+              ...(strategy === 'default'
+                ? {}
+                : { description: t(`admin.live.reception.explain.${strategy}`) }),
             }))}
           />
           {draft.strategy === 'scheduled' &&

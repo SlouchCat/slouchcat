@@ -1,6 +1,7 @@
 package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSessionState
@@ -98,6 +99,165 @@ class LiveControllerTest {
         assertEquals(LiveError.SourceRefused, live.state.value.error)
         assertEquals(LiveError.Unreachable, LiveController.startError(LiveStartError(LiveStartError.Code.LIVE_START_TIMEOUT)))
         assertEquals(LiveError.Busy, LiveController.startError(LiveStartError(LiveStartError.Code.LIVE_CAPACITY)))
+    }
+
+    /** Contract 1.50.0: a missing confirmation, in the answer of the start and in the heartbeat. */
+    @Test
+    fun aChannelWithoutItsConfirmationIsNoOutageAndTheNextOnePlays() = runTest {
+        val refused = LiveStartError(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED)
+        val server = FakeLiveServer()
+        server.createAnswer = { channel -> ApiResult.Ok(FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED).copy(startError = refused)) }
+        val engine = FakeEngine { testScheduler.currentTime }
+        val live = controller(server, engine)
+        live.start(channels[0], channels)
+        runCurrent()
+        assertEquals(LiveError.NotPermitted, live.state.value.error)
+        assertEquals(channels[0].id, live.state.value.channel?.id)
+        assertTrue(engine.loads.isEmpty())
+        // «Anderer Sender»: the same session tunes on.
+        live.select(channels[1])
+        runCurrent()
+        assertNull(live.state.value.error)
+        assertEquals(1, engine.loads.size)
+        // The heartbeat while it starts says it too.
+        val starting = FakeLiveServer().apply { tuneState = LiveSessionState.STARTING }
+        starting.heartbeatAnswer = { ApiResult.Ok(LiveHeartbeat(state = LiveSessionState.START_FAILED, expiresInSeconds = 60, startError = refused)) }
+        val later = controller(starting, FakeEngine { testScheduler.currentTime })
+        later.start(channels[0], channels)
+        advanceTimeBy(LiveRules.STARTING_POLL_MS + 1)
+        assertEquals(LiveError.NotPermitted, later.state.value.error)
+    }
+
+    /** The row of the chosen channel follows the session, not the list read earlier, in both directions. */
+    @Test
+    fun theChosenRowTakesItsStateFromTheSession() = runTest {
+        val locked = channels[0].copy(state = LiveChannelState.NOT_PERMITTED)
+        val server = FakeLiveServer().apply { tuneState = LiveSessionState.STARTING }
+        val engine = FakeEngine { testScheduler.currentTime }
+        val live = controller(server, engine)
+        // The list still has the lock. Before the answer: the lock, and no «Läuft gerade» beside it.
+        live.start(locked, listOf(locked, channels[1]))
+        assertEquals(LiveChannelState.NOT_PERMITTED, live.state.value.shown(locked).state)
+        assertFalse(live.state.value.plays(locked))
+        // The session answers with the state of now: no old lock hides a channel that plays.
+        runCurrent()
+        assertEquals(LiveChannelState.OK, live.state.value.shown(locked).state)
+        assertTrue(live.state.value.plays(locked))
+        assertFalse(live.state.value.plays(channels[1]))
+        assertEquals(channels[1], live.state.value.shown(channels[1]))
+        // The other direction: a list from before says nothing, the start fails. No «Läuft gerade».
+        val failed = LiveState(channel = channels[0], error = LiveError.NotPermitted)
+        assertEquals(LiveChannelState.NOT_PERMITTED, failed.shown(channels[0]).state)
+        for (error in LiveError.entries) assertFalse(error.name, failed.copy(error = error).plays(channels[0]))
+        // A picture proves an old lock wrong, also one the session's answer still had.
+        val playing = LiveState(channel = locked, picture = true)
+        assertEquals(LiveChannelState.UNKNOWN, playing.shown(locked).state)
+        assertTrue(playing.plays(locked))
+        // The rest of the entry (now and next) stays the one of the list.
+        assertEquals(locked.name, playing.shown(locked).name)
+    }
+
+    /** «Gestört» of the chosen channel is the one of the newest answer, in both orders of a list and the session. */
+    @Test
+    fun theNewestAnswerSaysWhetherTheChosenChannelIsDisturbed() = runTest {
+        val disturbed = channels[0].copy(state = LiveChannelState.DISTURBED)
+        val server = FakeLiveServer()
+        val live = controller(server, FakeEngine { testScheduler.currentTime })
+        // The session answers, then «Liste: …» reads the channels again: the list is newer.
+        live.start(channels[0], channels)
+        runCurrent()
+        assertEquals(LiveChannelState.OK, live.state.value.shown(channels[0]).state)
+        live.setList(listOf(disturbed, channels[1]))
+        for (entry in listOf(disturbed, channels[0])) assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(entry).state)
+        // A list without the chosen channel says nothing about it.
+        live.setList(listOf(channels[1]))
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(channels[0]).state)
+        // Away and back, the list is read while the tune still waits: the answer of the session is newer.
+        live.select(channels[1])
+        advanceTimeBy(5_000)
+        val gate = CompletableDeferred<Unit>()
+        server.tuneGate = gate
+        live.select(disturbed)
+        advanceTimeBy(5_000)
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(disturbed).state)
+        live.setList(listOf(disturbed, channels[1]))
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(channels[0]).state)
+        gate.complete(Unit)
+        runCurrent()
+        for (entry in listOf(disturbed, channels[0])) assertEquals(LiveChannelState.OK, live.state.value.shown(entry).state)
+    }
+
+    /** Before any answer since the choice a row says what its own list read: the chosen entry may be older. */
+    @Test
+    fun beforeAnAnswerARowKeepsWhatItsListSays() = runTest {
+        val server = FakeLiveServer().apply { createGate = CompletableDeferred() }
+        val live = controller(server, FakeEngine { testScheduler.currentTime })
+        live.start(channels[0], channels)
+        runCurrent()
+        val disturbed = channels[0].copy(state = LiveChannelState.DISTURBED)
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(disturbed).state)
+        assertEquals(LiveChannelState.OK, live.state.value.shown(channels[0]).state)
+    }
+
+    /** A newer «Gestört» stays beside «nicht erreichbar», also in the rows of a list read before it. */
+    @Test
+    fun aNewerOutageStaysBesideTheErrorPicture() = runTest {
+        val server = FakeLiveServer()
+        server.createAnswer = { channel ->
+            ApiResult.Ok(FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED).copy(startError = LiveStartError(LiveStartError.Code.LIVE_SOURCE_UNREACHABLE)))
+        }
+        val live = controller(server, FakeEngine { testScheduler.currentTime })
+        live.start(channels[0], channels)
+        runCurrent()
+        assertEquals(LiveError.Unreachable, live.state.value.error)
+        live.setList(listOf(channels[0].copy(state = LiveChannelState.DISTURBED)))
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(channels[0]).state)
+    }
+
+    /**
+     * Without an answer of the session an old lock goes beside another error: that says why the
+     * channel does not play. An answer read after it counts again; only a missing confirmation
+     * always shows the lock.
+     */
+    @Test
+    fun anOldLockGoesBesideAnotherError() = runTest {
+        val locked = channels[0].copy(state = LiveChannelState.NOT_PERMITTED)
+        val server = FakeLiveServer()
+        server.createAnswer = { ApiResult.Failed(409, LiveController.STREAM_LIMIT) }
+        val live = controller(server, FakeEngine { testScheduler.currentTime })
+        live.start(locked, listOf(locked, channels[1]))
+        assertEquals(LiveChannelState.NOT_PERMITTED, live.state.value.shown(locked).state)
+        runCurrent()
+        assertEquals(LiveError.StreamLimit, live.state.value.error)
+        assertEquals(LiveChannelState.UNKNOWN, live.state.value.shown(locked).state)
+        assertFalse(live.state.value.plays(locked))
+        // «Gestört» is no lock: it stays.
+        assertEquals(LiveChannelState.DISTURBED, live.state.value.shown(locked.copy(state = LiveChannelState.DISTURBED)).state)
+        // Trying again brings the old lock back neither while it waits nor at the same error.
+        live.retry()
+        assertEquals(LiveChannelState.UNKNOWN, live.state.value.shown(locked).state)
+        runCurrent()
+        assertEquals(LiveChannelState.UNKNOWN, live.state.value.shown(locked).state)
+        // A list read after the error is newer than it.
+        live.setList(listOf(locked, channels[1]))
+        assertEquals(LiveChannelState.NOT_PERMITTED, live.state.value.shown(locked).state)
+        // Another channel starts anew.
+        server.createAnswer = { ApiResult.Failed(503, null) }
+        live.select(channels[1].copy(state = LiveChannelState.NOT_PERMITTED))
+        assertEquals(LiveChannelState.NOT_PERMITTED, live.state.value.shown(channels[1].copy(state = LiveChannelState.NOT_PERMITTED)).state)
+    }
+
+    /** Every code has its picture; one of a newer server (or none) is the general error, never an outage. */
+    @Test
+    fun anUnknownStartErrorIsTheGeneralOne() {
+        val pictures = LiveStartError.Code.entries.associateWith { LiveController.startError(LiveStartError(it)) }
+        assertEquals(LiveError.Failed, pictures[LiveStartError.Code.UNKNOWN_DEFAULT_OPEN_API])
+        assertEquals(LiveError.Failed, LiveController.startError(null))
+        assertEquals(
+            setOf(LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT),
+            pictures.filterValues { it == LiveError.Unreachable }.keys,
+        )
+        assertEquals(setOf(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED), pictures.filterValues { it == LiveError.NotPermitted }.keys)
     }
 
     @Test

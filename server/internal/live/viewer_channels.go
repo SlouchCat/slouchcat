@@ -18,10 +18,6 @@ import (
 // administration's list (10 000 channels); the counts of a facet ignore its own selection (the
 // pattern of getRadioFacets).
 
-// disturbedStreamStates are the states of the first present source entry that make a channel
-// «gestört» for the viewers; the same list as the administration's (catalog, LA-05).
-var disturbedStreamStates = []string{"failing", "drm", "encrypted", "unsupported", "local_not_allowed"}
-
 // Sort orders of listLiveChannels.
 const (
 	sortNumber = "number"
@@ -31,13 +27,13 @@ const (
 // viewerChannel maps a visible channel row (without categories and favourite mark).
 func viewerChannel(r liveq.ListLiveVisibleChannelsRow) model.LiveChannel {
 	c := model.LiveChannel{ID: r.ID, Number: int(r.Number.Int64), Name: r.Name, Country: r.Country.String,
-		Language: r.Language.String, NoAudio: r.NoAudio == 1, NoVideo: r.NoVideo == 1, State: "unknown"}
-	switch {
-	case r.StreamState == "ok":
-		c.State = "ok"
-	case slices.Contains(disturbedStreamStates, r.StreamState):
-		c.State = "disturbed"
+		Language: r.Language.String, NoAudio: r.NoAudio == 1, NoVideo: r.NoVideo == 1}
+	// The query picks the entry that decides, "" without one that counts.
+	var states []string
+	if r.StreamState != "" {
+		states = append(states, r.StreamState)
 	}
+	c.State, _, _ = model.LiveHealthOf(states)
 	if r.LogoState == "ok" || r.LogoState == "queued" {
 		c.LogoHash = r.LogoHash.String
 	}
@@ -53,7 +49,11 @@ type catalogEntry struct {
 
 // entries returns every visible channel with its categories and the favourite marks of profileID.
 func (v *Viewer) entries(ctx context.Context, profileID int64) ([]catalogEntry, error) {
-	rows, err := v.read.ListLiveVisibleChannels(ctx)
+	noAccess, err := v.noAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := v.read.ListLiveVisibleChannels(ctx, noAccess)
 	if err != nil {
 		return nil, fmt.Errorf("list live channels: %w", err)
 	}

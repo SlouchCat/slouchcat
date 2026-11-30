@@ -2560,6 +2560,8 @@
           "channels_without_epg_other": "{{count}} actieve zenders zonder programmagegevens.",
           "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd.",
           "channel_deferred": "{{channel}} is sinds {{time}} uitgesteld: {{reason}} Slouchcat start hem vanzelf zodra er plaats is.",
+          "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
+          "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem."
         },
         "link": {
@@ -2611,6 +2613,7 @@
           "limited": "Beperkt",
           "limitedNote_one": "{{number}} zender gestoord",
           "limitedNote_other": "{{number}} zenders gestoord",
+          "notPermittedNote": "Zenders niet toegestaan",
           "noSource": "Geen bron"
         },
         "ingests": {
@@ -2969,9 +2972,12 @@
         "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
         "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
         "deleted": "“{{name}}” is verwijderd.",
-        "blockedLocal_one": "{{number}} item verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
-        "blockedLocal_other": "{{number}} items verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
-        "blockedLocalBody": "Slouchcat heeft ze niet aangeroepen en maakt er nooit verbinding mee, totdat je hun doel voor deze bron toestaat.",
+        "blockedLocal_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocal_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalBody_one": "Deze zender kun je pas bekijken als het doel ervan is toegestaan.",
+        "blockedLocalBody_other": "Deze zenders kun je pas bekijken als hun doelen zijn toegestaan.",
+        "blockedLocalPast_one": "Bij deze import verwees {{number}} zender naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalPast_other": "Bij deze import verwezen {{number}} zenders naar doelen in het thuisnetwerk buiten de toestemming.",
         "held": {
           "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
           "renamed_one": "In de nieuwe lijst heeft {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
@@ -2995,7 +3001,8 @@
         },
         "wouldMissNote": "Deze zenders ontbreken in de nieuwe lijst. Zolang de lijst is tegengehouden, blijven ze zichtbaar voor kijkers.",
         "groupsSkipped_one": "{{number}} nieuwe groep niet aangemaakt (hoogstens {{max}} per import). Die volgt bij de volgende import.",
-        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import."
+        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import.",
+        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”."
       },
       "channels": {
         "title": "Zenders",
@@ -3050,13 +3057,16 @@
         "inSource": "Bron: {{name}}",
         "sourcesValue_one": "{{number}} (actief: {{name}})",
         "sourcesValue_other": "{{number}} (actief: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream niet toegestaan",
+        "notPermittedStreams_other": "{{number}} streams niet toegestaan",
         "status": {
           "available": "Beschikbaar",
           "disturbed": "Gestoord",
           "missing": "Verdwenen",
           "no_source": "Zonder bron",
           "inactive": "Inactief",
-          "new": "Nieuw"
+          "new": "Nieuw",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "statusSince": {
           "disturbed": "Gestoord sinds {{time}}",
@@ -3117,6 +3127,8 @@
         "groupsHelp": "Eigen groepen en groepen uit bronnen. Wat je hier kiest, houdt de zender ook bij vernieuwingen.",
         "streamsSummary_one": "{{number}} bron, actief: {{name}}",
         "streamsSummary_other": "{{number}} bronnen, actief: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} bron, niet toegestaan",
+        "streamsSummaryBlocked_other": "{{number}} bronnen, geen enkele toegestaan",
         "streamsHelp": "Valt de eerste bron uit, dan schakelt Slouchcat over naar de volgende.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3210,7 +3222,8 @@
           "reconnecting": "Wacht",
           "disturbed": "Gestoord",
           "grace": "Uitloop",
-          "deferred": "Uitgesteld"
+          "deferred": "Uitgesteld",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "attempt": "Poging {{n}} van {{of}}",
         "reason": {
@@ -3294,7 +3307,8 @@
           "unreachable": "Niet bereikbaar",
           "no_audio": "Geen geluid",
           "reconnecting": "Herverbinding",
-          "frozen": "Stilstand"
+          "frozen": "Stilstand",
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
         },
         "since": "sinds {{time}}",
         "next": "volgende poging {{time}}",
@@ -3396,8 +3410,16 @@
       "netTargets": {
         "step": "2a · Vaste doelen in het thuisnetwerk",
         "panel": "Doelen in het thuisnetwerk",
-        "intro": "Sta elk apparaat in het thuisnetwerk dat deze bron mag bereiken één voor één toe: per doel een adres en een poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
-        "none": "Geen doelen in het thuisnetwerk.",
+        "intro": "Sta elk doel in het thuisnetwerk toe dat deze bron mag bereiken. Een doel is één adres met één poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000; met “{{wide}}” ook een klein netwerk of een bereik van poorten. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
+        "own": "Je doelen in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} met {{ports}}",
+        "ownGroup_other": "{{count}} met {{ports}}",
+        "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
+        "takeSingle": "Als doel overnemen",
+        "takeNewSingle": "Nieuw adres overnemen",
+        "none": "Nog geen doelen toegestaan.",
         "label": "Vaste doelen in het thuisnetwerk",
         "fromHostname": "via {{hostname}}",
         "wide": "Netwerk of bereik",
@@ -3497,7 +3519,9 @@
           "interface": "Deze interface bestaat niet (meer). Kies er een uit de lijst.",
           "badUrl": "Ongeldig adres. UDP en RTP luisteren alleen op poorten vanaf 1024.",
           "protocol": "Kies hoe Slouchcat het doel bereikt: ophalen via HTTP of ontvangen via UDP of RTP.",
-          "privilegedPort": "UDP en RTP luisteren alleen op poorten vanaf 1024."
+          "privilegedPort": "UDP en RTP luisteren alleen op poorten vanaf 1024.",
+          "tooFast_one": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht nog {{count}} seconde en kies dan opnieuw “{{check}}”. Doelen die je al hebt overgenomen, blijven in de lijst staan.",
+          "tooFast_other": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht nog {{count}} seconden en kies dan opnieuw “{{check}}”. Doelen die je al hebt overgenomen, blijven in de lijst staan."
         },
         "toStep": "Terug naar stap 2: doel bevestigen",
         "open": "Doelen in het thuisnetwerk openen",
@@ -3515,11 +3539,12 @@
         "revokeIdle": "Er loopt nu niets via deze bron.",
         "revokeAction": "Intrekken",
         "outsideTitle": "Doelen in het thuisnetwerk buiten de toestemming",
-        "outside_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
-        "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Slouchcat maakt er nooit verbinding mee.",
+        "outside_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming. Zonder toestemming maakt Slouchcat geen verbinding.",
+        "outside_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming. Zonder toestemming maakt Slouchcat geen verbinding.",
         "outsideLabel": "Netwerken en poorten buiten de toestemming",
         "outsideEntries_one": "{{number}} zender",
         "outsideEntries_other": "{{number}} zenders",
+        "noNetwork": "Slouchcat kent voor deze zenders geen netwerk. Het adres en de poort staan in de zenderlijst.",
         "udpTitle": "Een apparaat in het thuisnetwerk kan deze zender vervalsen",
         "multicastMissingBody": "Voor multicast heeft de container het netwerk van de host nodig (extra bestand compose.live-hostnet.yaml) of een eigen netwerk. De installatiehandleiding beschrijft beide.",
         "guide": "Installatiehandleiding: live-tv uit het thuisnetwerk",
@@ -3534,7 +3559,53 @@
           },
           "epgOnly": "Alleen ophalen via HTTP of HTTPS: zo haalt een EPG-bron zijn bestand op."
         },
-        "epgIntro": "Sta elk apparaat in het thuisnetwerk waarvan deze EPG-bron zijn bestand ophaalt, afzonderlijk toe: per doel één adres en één poort, bijvoorbeeld 192.168.1.20 en 8080. Een hostnaam zet Slouchcat bij het controleren om. Loopback en de server zelf zijn nooit toegestaan."
+        "epgIntro": "Sta elk apparaat in het thuisnetwerk waarvan deze EPG-bron zijn bestand ophaalt, afzonderlijk toe: per doel één adres en één poort, bijvoorbeeld 192.168.1.20 en 8080. Een hostnaam zet Slouchcat bij het controleren om. Loopback en de server zelf zijn nooit toegestaan.",
+        "steps": {
+          "device": "Voer het apparaat uit dit netwerk met deze poort in; bij meerdere regels elk apart.",
+          "check": "Kies “{{check}}” en daarna “{{take}}”.",
+          "save": "Bevestig de toestemming en kies “{{save}}”.",
+          "interface": "Kies hieronder bij “{{field}}” de interface waarop de stream binnenkomt.",
+          "group": "Voer een multicastgroep uit een van deze netwerken in. Met “{{wide}}” omvat één doel meerdere opeenvolgende groepen, maximaal {{prefix}}, en zo nodig een bereik van maximaal {{ports}} aangrenzende poorten.",
+          "sender": "Voer uit een van deze netwerken het afzenderadres in waar de stream vandaan komt.",
+          "port": "Gebruik de poort van dezelfde regel en ontvangst via UDP of RTP.",
+          "checkWide": "Kies “{{check}}”. Geef bij een netwerk daarna de tweede bevestiging. Kies dan “{{take}}”.",
+          "revokeFirst": "Trek hieronder eerst een doel in dat je niet nodig hebt. Daarna verschijnt “{{add}}” weer.",
+          "several": "Voer elk volgend doel op dezelfde manier in.",
+          "together": "Meerdere doelen sla je samen op, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
+          "saveWizard": "Bevestig de toestemming en kies “{{next}}”. De doelen worden pas opgeslagen met “{{apply}}”, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
+          "afterRevoke": "Na het intrekken verschijnt “{{add}}” weer, met de stappen om een doel in te voeren.",
+          "widenGroup_one": "Je doel met {{ports}}: liggen er zenders op poort {{port}} in zijn netwerk, trek het dan in en voer het opnieuw in met het bereik {{from}}–{{to}}.",
+          "widenGroup_other": "Je {{count}} doelen met {{ports}}: trek elk doel in waarvan het netwerk zenders op poort {{port}} bevat, en voer het opnieuw in met het bereik {{from}}–{{to}}.",
+          "widenFar_one": "Je doel met {{ports}} kan poort {{port}} niet opnemen: een bereik met beide zou meer dan {{span}} poorten hebben.",
+          "widenFar_other": "Je {{count}} doelen met {{ports}} kunnen poort {{port}} niet opnemen: een bereik met beide zou meer dan {{span}} poorten hebben.",
+          "whichUnknown_one": "Je doelen dekken {{network}} volledig. Slouchcat laat niet zien welke ervan de zenders op poort {{port}} bevatten: bij twijfel alle {{count}} zonder deze poort.",
+          "whichUnknown_other": "Je doelen dekken {{network}} volledig. Slouchcat laat niet zien welke ervan de zenders op poort {{port}} bevatten: bij twijfel alle {{count}} zonder deze poort.",
+          "outside": "Je doelen dekken {{network}} niet volledig: zenders op poort {{port}} kunnen ook daarbuiten liggen en hebben dan een extra doel nodig.",
+          "roomAtLimit": "Daarvoor is pas plaats als je een doel intrekt dat je niet nodig hebt, of losse adressen vervangt door een {{prefix}}-netwerk.",
+          "rangeNote": "Een bereik staat ook alle poorten daartussen toe. Trek je een doel in, dan stopt de lopende ontvangst via dat doel binnen 5 seconden na het opslaan.",
+          "portRange": "Gebruik het bereik {{from}}–{{to}} dat al in het veld staat, en ontvangst via UDP of RTP. Het omvat poort {{port}} en de poorten van je andere doelen in dit netwerk."
+        },
+        "progress": "Bevestigde doelen: {{confirmed}} van maximaal {{max}}",
+        "unsavedCount": "nog niet opgeslagen: {{number}}",
+        "kinds": {
+          "http": "Ophalen via HTTP of HTTPS",
+          "multicast": "Multicastgroepen via UDP of RTP",
+          "udp": "UDP of RTP rechtstreeks van een afzenderadres"
+        },
+        "many": {
+          "title": "Veel groepen",
+          "size": "Een /24-netwerk bestaat uit 16 /28-netwerken. Hun laatste getal begint bij 0, 16, 32 enzovoort tot 240.",
+          "each": "Elk /28-netwerk is een apart doel met een eigen tweede bevestiging. Gebruik alleen de netwerken die je echt nodig hebt.",
+          "limit": "Meer dan {{max}} doelen per bron kan niet. Met één poort dekken ze precies één /24-netwerk.",
+          "ports": "Een doel kan ook een bereik van maximaal {{ports}} aangrenzende poorten omvatten. De {{max}} doelen dekken dan hetzelfde /24-netwerk met alle poorten van dat bereik. Voor een tweede /24-netwerk of voor poorten die verder uit elkaar liggen, is geen doel meer vrij.",
+          "rate": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht bij meer netwerken na {{max}} controles een minuut voordat je de volgende controleert.",
+          "v6": "Bij IPv6 toont Slouchcat /64-netwerken. Een doel omvat maximaal één /124-netwerk, dus 16 adressen. Ook {{max}} doelen dekken daarom nooit een heel /64-netwerk. Gebruik alleen de groepen of kleine netwerken die je echt nodig hebt."
+        },
+        "limitTitle": "Alle {{max}} doelen van deze bron zijn in gebruik",
+        "maxNext": "Trek eerst een doel in of haal er een weg om een nieuw doel toe te voegen.",
+        "interfaceMissing": "Geen interface gekozen",
+        "interfaceMissingBody": "Zonder interface ontvangt Slouchcat voor deze bron niets via UDP, RTP of multicast, ook niet van bevestigde doelen.",
+        "summaryNoInterface": "interface ontbreekt"
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -4083,7 +4154,7 @@
           "label": "Ontvangst",
           "strategy": "Strategie",
           "schedules": "Schema’s",
-          "exceptions": "Uitzonderingen per zender"
+          "exceptions": "Uitzonderingen"
         },
         "strategy": {
           "on_demand": "Op aanvraag",
@@ -4104,12 +4175,13 @@
           "permanent": "Slouchcat ontvangt de zender de klok rond, ook zonder kijkers.",
           "automatic": "Zolang iemand in het huishouden live-tv kijkt, houdt de server de meest bekeken zenders van de afgelopen 14 dagen klaar, en nog 10 minuten daarna.",
           "on_demand": "Ontvangst pas als iemand kijkt.",
-          "scheduled": "Ontvangst op vaste tijden."
+          "scheduled": "Ontvangst in de tijdvensters van een schema (tabblad “Schema’s”), ook zonder kijkers; daarbuiten zoals “Op aanvraag”.",
+          "permanentDefault": "Elke actieve zender zonder eigen strategie wordt de klok rond ontvangen, ook zonder kijkers, en gebruikt een ingang en een verbinding met zijn bron."
         },
         "settings": {
-          "cardDefault": "Standaard voor alle zenders",
+          "cardDefault": "Ontvangststrategie",
           "default": "Standaard voor alle zenders",
-          "defaultHelp": "Geldt voor elke zender zonder eigen strategie (tabblad “Uitzonderingen per zender”).",
+          "defaultHelp": "Geldt voor elke zender zonder eigen strategie (tabblad “Uitzonderingen”).",
           "defaultSchedule": "Schema van de standaard",
           "noSchedule": "Nog geen schema. Maak er eerst een aan.",
           "toSchedules": "Naar de schema’s",
@@ -4159,7 +4231,10 @@
           "sourcesNone": "Nog geen bron.",
           "sourceSwitch": "Vooraf laden voor zenders van “{{name}}”",
           "toDiagnostics": "Diagnose",
-          "saved": "Ontvangst opgeslagen."
+          "saved": "Ontvangst opgeslagen.",
+          "sourcesMeta": "Vooraf laden voor {{number}} van {{max}} bronnen",
+          "sourcesMetaNone": "Vooraf laden voor geen enkele bron",
+          "idleCheckSix": "Elke 6 uur: Slouchcat controleert een favoriete zender tot vier keer per dag."
         },
         "overHalfTitle": "Permanent en volgens schema ontvangen zenders gebruiken meer dan de helft van de ingangen.",
         "overHalfBody": "Loopt een ervan zonder kijker, dan maakt hij plaats voor nieuwe kijkers; de permanente ontvangst heeft dan gaten.",
@@ -4193,7 +4268,7 @@
           "weekdays": "Weekdagen",
           "from": "Van",
           "to": "Tot",
-          "toHelp": "Tot 00:00 betekent tot middernacht. Een venster dat eindigt voordat het begint, loopt over middernacht door naar de volgende dag.",
+          "toHelp": "Een venster dat eindigt voordat het begint, loopt over middernacht door naar de volgende dag.",
           "addWindow": "Tijdvenster toevoegen",
           "removeWindow": "Tijdvenster {{n}} verwijderen",
           "timeZone": "Tijdzone: {{zone}}",
@@ -4208,7 +4283,8 @@
           "saved": "Schema “{{name}}” opgeslagen.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "tot middernacht (24:00)"
         },
         "exceptions": {
           "strip": "Uitzonderingen in cijfers",
@@ -4217,7 +4293,7 @@
           "deferred": "Uitgesteld",
           "channels_one": "{{number}} zender",
           "channels_other": "{{number}} zenders",
-          "permanentNote": "gebruiken permanent {{count}} van {{max}} ingangen",
+          "permanentNote": "met “Volgens schema” {{count}} van {{max}} ingangen",
           "caption": "Zenders met een eigen strategie",
           "columns": {
             "channel": "Zender",
@@ -4261,6 +4337,22 @@
         "attempts_other": "{{count}} pogingen",
         "next": "volgende poging {{time}}",
         "comesBack": "Slouchcat start hem vanzelf zodra hij 60 seconden aan één stuk zou kunnen starten."
+      },
+      "notPermitted": {
+        "body": "Dit is geen storing. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
+        "title_one": "{{number}} zender van “{{name}}” is niet toegestaan.",
+        "title_other": "{{number}} zenders van “{{name}}” zijn niet toegestaan.",
+        "badge_one": "{{number}} niet toegestaan",
+        "badge_other": "{{number}} niet toegestaan",
+        "label": "Niet toegestaan",
+        "stillBlocked_one": "{{number}} zender is nog niet toegestaan.",
+        "stillBlocked_other": "{{number}} zenders zijn nog niet toegestaan.",
+        "waiting_one": "{{number}} zender wacht",
+        "waiting_other": "{{number}} zenders wachten",
+        "stillWaiting_one": "{{number}} zender wacht nog op toestemming.",
+        "stillWaiting_other": "{{number}} zenders wachten nog op toestemming.",
+        "stillWaitingAll_one": "Met de uitgeschakelde erbij: {{number}}.",
+        "stillWaitingAll_other": "Met de uitgeschakelde erbij: {{number}}."
       },
       "storage": {
         "title": "Timeshift en opslag",
@@ -10857,6 +10949,8 @@
       },
       "unavailable": "Momenteel niet beschikbaar",
       "disturbed": "Gestoord",
+      "notPermitted": "Nog niet toegestaan",
+      "notPermittedText": "Geldt voor alle profielen. De serverbeheerder kan dit wijzigen.",
       "noAudio": "Geen geluid",
       "noVideo": "Alleen geluid",
       "groupHead_one": "{{group}} · {{count, number}} zender",
@@ -10961,7 +11055,10 @@
       "at": "Om {{time}}",
       "actions": "Acties voor {{title}}",
       "preview": "Voorbeeld",
-      "chooseTime": "Kies een tijd"
+      "chooseTime": "Kies een tijd",
+      "overlayHint": "Enter: een lopend programma bekijken, bij een toekomstig de details · Esc of G sluit",
+      "overlaySwitchHint": "Enter kijkt naar {{channel}} · Esc of G sluit",
+      "cellSwitch": "{{cell}}, Enter schakelt naar deze zender"
     },
     "player": {
       "label": "Live-tv-speler",
@@ -11079,12 +11176,14 @@
       "transcodeOff": "Deze zender kan op dit apparaat alleen met omzetting worden afgespeeld, en omzetting staat op deze server nu uit.",
       "gone": "Deze zender bestaat niet meer.",
       "unavailable": "Deze zender is niet meer beschikbaar.",
+      "notPermitted": "Deze zender is nog niet toegestaan. Dit geldt voor alle profielen. De serverbeheerder kan dit wijzigen.",
       "busy": "De server is druk bezig. Probeer het zo opnieuw.",
       "sourceRefused": "Er is nu geen verdere verbinding mogelijk voor deze zender. Probeer een andere zender.",
       "failed": "Er ging iets mis. Probeer het opnieuw.",
       "title": "Kan niet afspelen",
       "retry": "Opnieuw proberen",
       "otherChannel": "Andere zender",
+      "manageSources": "Bronnen beheren",
       "toStart": "Naar de startpagina",
       "back": "Terug"
     },
@@ -11203,7 +11302,9 @@
       "channelsHint": "OK kijkt · → hartje · Zender +/− een pagina · Cijfers: zender op nummer",
       "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening",
       "guideHint": "OK toont het programma · OK op de zender kijkt · Zender +/− een pagina · Cijfers: zender op nummer",
-      "guideOverlayHint": "OK: een lopend programma bekijken, bij een toekomstig de details · Terug of Guide sluit"
+      "guideOverlayHint": "OK: een lopend programma bekijken, bij een toekomstig de details · Terug of Guide sluit",
+      "reminderHint": "OK: nu kijken",
+      "guideOverlaySwitchHint": "OK kijkt naar {{channel}} · Terug of Guide sluit"
     },
     "programme": {
       "channelProgramme": "Programma van de zender",

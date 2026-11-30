@@ -625,7 +625,7 @@ func (s *Service) TestSource(ctx context.Context, sourceID int64, w model.LiveSo
 	if err != nil {
 		return model.LiveSourceTest{}, err
 	}
-	out := model.LiveSourceTest{PreviewImportID: previewID}
+	out := model.LiveSourceTest{PreviewImportID: previewID, LocalNotAllowed: localRows(pl.local)}
 	entries, groups, logos := len(lr.list.Entries), map[string]bool{}, 0
 	for _, e := range lr.list.Entries {
 		if e.Group != "" {

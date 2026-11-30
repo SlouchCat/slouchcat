@@ -115,6 +115,9 @@ type outageMark struct {
 	since, next time.Time
 	attempts    int
 	code        string
+	// skipped: no entry could be connected to (StreamError.skipped): it waits for a change of the
+	// catalogue, a confirmation, an interface or a source turned on (recheckSkipped).
+	skipped bool
 }
 
 func newReception(s *Service, store receptionStore, k rcpKnobs) *reception {
@@ -152,6 +155,7 @@ func (s *Service) runClock(stop <-chan struct{}) {
 
 // clockTick is one tick of the reception clock.
 func (s *Service) clockTick(ctx context.Context, now time.Time) {
+	s.refreshSwitches(ctx)
 	if s.rcp != nil {
 		s.rcp.tick(ctx, now)
 	}
@@ -164,11 +168,18 @@ func (s *Service) clockTick(ctx context.Context, now time.Time) {
 // monitoring (P6). nil means every channel. The change takes effect within 5 s (the next tick of
 // the clock); Reconcile does not block.
 func (s *Service) Reconcile(channelIDs []int64) {
+	s.entriesChanged()
+	s.pre.reconcile(channelIDs)
+	s.mon.reconcile(channelIDs)
+}
+
+// entriesChanged has the next tick of the clock read the plan, the switches of the sources and the
+// channels that wait for a confirmation again; an attempt under way reads its entries again (pick).
+func (s *Service) entriesChanged() {
+	s.switchRev.Add(1)
 	if s.rcp != nil {
 		s.rcp.dirty.Store(true)
 	}
-	s.pre.reconcile(channelIDs)
-	s.mon.reconcile(channelIDs)
 }
 
 // SourceTouched is told by the catalogue after the administrator changed a source without
@@ -177,6 +188,7 @@ func (s *Service) Reconcile(channelIDs []int64) {
 // 30 minutes, and «Zugang prüfen» is tried again at once (architecture 5.3). Running receivers
 // stay.
 func (s *Service) SourceTouched(sourceID int64) {
+	s.entriesChanged()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sourceLocked(sourceID).resetLearnedLocked()
@@ -193,6 +205,7 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 		if _, err := s.config(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("live reception config", "err", err)
 		}
+		r.recheckSkipped(ctx)
 	}
 	s.mu.Lock()
 	if fresh {
@@ -214,6 +227,39 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 
 	r.startDue(ctx, starts, now)
 	r.alert(ctx, now)
+}
+
+// recheckSkipped forgets the wait of the channels that had no entry to connect to and have one now,
+// so that they connect at once (5.3 «verbindet … sofort neu»; second review of stage 3, finding 8):
+// a confirmed target, a chosen interface, a source turned on. One whose reason changed tries again
+// as well, so that its state is right. It asks the resolver beside the starts: a channel that still
+// waits takes none of the two starts a second. A channel with an entry to connect to keeps its
+// extended ladder. It runs with every plan, so also after SourceChanged, SourceTouched and
+// Reconcile, and at least once a minute for a list whose import changed an address.
+func (r *reception) recheckSkipped(ctx context.Context) {
+	s := r.s
+	s.mu.Lock()
+	waiting := map[int64]string{}
+	for ch, o := range r.outage {
+		if o.skipped {
+			waiting[ch] = o.code
+		}
+	}
+	s.mu.Unlock()
+	for ch, code := range waiting {
+		entries, err := s.res.Entries(ctx, ch)
+		if err != nil {
+			continue
+		}
+		if now := unusable(entries); now.skipped && now.Code == code {
+			continue
+		}
+		s.mu.Lock()
+		if o := r.outage[ch]; o != nil && o.skipped && o.code == code {
+			delete(r.outage, ch)
+		}
+		s.mu.Unlock()
+	}
 }
 
 // loadPlan reads the plan when Reconcile asked for it or a minute passed. fresh false: keep the
@@ -308,8 +354,9 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 			delete(r.held, ch)
 			h.gone = true
 			s.dropHoldLocked(h, EndOther)
-		case kind == holdAutomatic && r.restingLocked(h.st):
-			// Precautionary reception of the source rests: the automatic hold ends at once.
+		case kind == holdAutomatic && s.precautionPausedLocked(h.st):
+			// Precautionary reception of the source rests, or a deferred channel waits: the
+			// automatic hold ends at once and comes back by its own rule.
 			delete(r.held, ch)
 			h.gone = true
 			s.dropHoldLocked(h, EndOther)
@@ -372,18 +419,16 @@ func (r *reception) compareLocked(now time.Time) []startReq {
 	return append(append(resume, durable...), auto...)
 }
 
-// restingLocked reports whether precautionary reception of the source of st rests (5.3).
-func (r *reception) restingLocked(st *stream) bool {
-	src := r.s.sources[st.cur.SourceID]
-	return src != nil && r.s.now().Before(src.restingUntil)
-}
-
 // attachLocked hangs the wanted hold of the channel on its stream when one runs anyway (a viewer
 // started it): no second connection, and a deferred channel runs again (5.3 restart rule 4).
+// «Automatisch» hangs itself only on a stream it may keep (switchedAllowedLocked), and not while it
+// pauses (precautionPausedLocked): otherwise it would end the grace of 5.3 «Freigabe» when the viewer
+// leaves (second review of stage 3, finding 5).
 func (r *reception) attachLocked(channelID int64, kind holdKind) bool {
 	s := r.s
 	st := s.streams[channelID]
-	if st == nil || st.ending || st.hidden {
+	if st == nil || st.ending || st.hidden ||
+		(kind.switched() && (!st.switchedAllowedLocked() || s.precautionPausedLocked(st))) {
 		return false
 	}
 	r.held[channelID] = s.addHoldLocked(st, kind, receptionOwner)
@@ -426,13 +471,18 @@ func (r *reception) endedLocked(ch int64, kind holdKind, h *Hold, now time.Time)
 	default:
 		delete(r.deferred, ch)
 		o := r.outage[ch]
-		if o == nil {
+		if o == nil || (o.code == CodeNotPermitted) != (code == CodeNotPermitted) {
+			// A missing confirmation is no outage: what comes after it counts from now.
 			o = &outageMark{since: now}
 			r.outage[ch] = o
 		}
 		o.code = code
 		o.next = now.Add(r.outageWait(o, now))
 		o.attempts++
+		if o.skipped = h.st.endErr != nil && h.st.endErr.skipped; o.skipped {
+			// The change it waits for may have come since the attempt read its entries: ask once more.
+			r.dirty.Store(true)
+		}
 	}
 }
 
@@ -507,6 +557,14 @@ func (r *reception) startingSources() map[int64]bool {
 func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 	s := r.s
 	h, err := s.acquireAs(ctx, req.channelID, req.kind, receptionOwner, req.level)
+	// A durable channel that cannot start keeps the reservation of its real ring for the criterion
+	// of its restart, not the least ring (review of stage 3, M2).
+	var ring int64
+	if err != nil && req.kind.durable() && ctx.Err() == nil {
+		if es, rerr := s.res.Entries(ctx, req.channelID); rerr == nil {
+			_, ring = ringFor(es)
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
@@ -529,14 +587,30 @@ func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 		return
 	}
 	var ce *model.LiveCapacityError
-	switch {
-	case errors.As(err, &ce):
-		cause := DeferCapacity
-		var me *ringMemoryError
-		if errors.As(err, &me) {
-			cause = DeferMemory
+	capacity := errors.As(err, &ce)
+	cause := DeferCapacity
+	var me *ringMemoryError
+	if errors.As(err, &me) {
+		cause = DeferMemory
+	}
+	if d := r.deferred[req.channelID]; req.resume && d != nil && !errors.Is(err, ErrShuttingDown) && ctx.Err() == nil {
+		// A restart that failed, for whatever reason, stays deferred and waits for the next step
+		// of its backoff, never for the next tick (review of stage 3, M2).
+		if !capacity {
+			cause = d.Cause
 		}
-		r.deferLocked(req.channelID, req.kind, cause, 0, 0, now)
+		if errors.Is(err, model.ErrNotFound) {
+			r.dirty.Store(true)
+		} else if !capacity {
+			s.log.Warn("live reception restart", "channel_id", req.channelID, "err", err)
+		}
+		d.resuming = true
+		r.deferLocked(req.channelID, req.kind, cause, d.sourceID, ring, now)
+		return
+	}
+	switch {
+	case capacity:
+		r.deferLocked(req.channelID, req.kind, cause, 0, ring, now)
 	case errors.Is(err, model.ErrNotFound):
 		r.dirty.Store(true) // the channel went away: the plan is stale
 	case errors.Is(err, ErrShuttingDown) || ctx.Err() != nil:
@@ -553,7 +627,10 @@ func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 }
 
 // sqlReceptionStore is the receptionStore over the database (queries/live/reception.sql).
-type sqlReceptionStore struct{ q *liveq.Queries }
+type sqlReceptionStore struct {
+	q   *liveq.Queries
+	loc func() *time.Location // the zone of the job windows: the fallback of an unknown zone
+}
 
 func (st sqlReceptionStore) plan(ctx context.Context) (receptionPlan, error) {
 	cfg, err := st.q.GetLiveReceptionConfig(ctx)
@@ -575,7 +652,7 @@ func (st sqlReceptionStore) plan(ctx context.Context) (receptionPlan, error) {
 		return receptionPlan{}, fmt.Errorf("list live reception schedules: %w", err)
 	}
 	for _, sc := range scheds {
-		p.Schedules[sc.ID] = Schedule{ID: sc.ID, Name: sc.Name, Zone: loadZone(sc.Tz)}
+		p.Schedules[sc.ID] = Schedule{ID: sc.ID, Name: sc.Name, Zone: loadZone(sc.Tz, st.loc())}
 	}
 	wins, err := st.q.ListLiveReceptionWindows(ctx)
 	if err != nil {

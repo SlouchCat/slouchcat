@@ -1,6 +1,7 @@
 package com.slouchcat.app.tv.live
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -9,7 +10,10 @@ import com.slouchcat.app.tv.shell.ShellTags
 import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveRights
+import com.slouchcat.core.api.generated.models.LiveSessionState
+import com.slouchcat.core.api.generated.models.LiveStartError
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.TestGroup
@@ -221,6 +225,66 @@ class LiveTvFlowTest {
         until { server.calls.isNotEmpty() && engine.loads.isNotEmpty() }
         assertEquals("create:3", server.calls.first())
         compose.onNodeWithTag(ReminderNoticeKeys.NOTICE).assertDoesNotExist()
+        remote.back()
+        until { engine.released }
+    }
+
+    /** A server with the guide, the player on channel 1 from «Jetzt im Fernsehen», and its programme over the picture. */
+    private fun programmeOverThePicture(beforeGuide: () -> Unit = {}) {
+        val now = System.currentTimeMillis()
+        val half = 30 * 60_000L
+        live.guideKnown = true
+        live.now = now
+        val from = (now / half) * half
+        live.programmes = (1L..8L).associateWith { id -> (0..5).map { testProgramme(id, from + it * half, 30, "Sendung $id-$it") } }.toMutableMap()
+        pages.show({ it.copy(home = FakeHome()) }, features = features(tv = true))
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_now))
+        remote.assertFocused("Sendung 1-0")
+        remote.ok()
+        until { "create:1" in server.calls }
+        remote.settle()
+        beforeGuide()
+        val read = live.calls.count { it.startsWith("guide:") }
+        remote.press(Key.Guide)
+        until { live.calls.count { it.startsWith("guide:") } > read }
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.GUIDE_OVERLAY).assertIsDisplayed()
+        remote.assertFocused("Sendung 1-0")
+    }
+
+    /** `14` 4.9 over a failed start: the programme says the missing confirmation the session told, not what its rows read. */
+    @Test
+    fun theProgrammeOverThePictureFollowsTheSession() {
+        server.createAnswer = { channel ->
+            ApiResult.Ok(FakeLiveServer.session("s-1", 1, channel, LiveSessionState.START_FAILED).copy(startError = LiveStartError(LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED)))
+        }
+        programmeOverThePicture { pages.waitFor(s(R.string.live_errors_notPermitted)) }
+        remote.assertFocused(s(R.string.live_channels_notPermitted))
+        val cell = remote.focusedLabel()
+        assertTrue(cell, !cell.contains(s(R.string.live_guide_cellNow, "", "", "").substringAfterLast(", ")))
+        // ← over the gap before it (the window opens earlier), then the channel.
+        remote.left(2)
+        remote.assertFocused(s(R.string.live_channels_notPermittedText))
+        // Another channel stays as its row says.
+        remote.down()
+        assertTrue(remote.focusedLabel(), !remote.focusedLabel().contains(s(R.string.live_channels_notPermitted)))
+        remote.back()
+        remote.assertFocused(s(R.string.live_errors_otherChannel))
+        remote.back()
+        until { engine.released }
+    }
+
+    /** The programme read while the channel plays is newer than the session's answer: its «Gestört» shows in the channel list too. */
+    @Test
+    fun anOutageOfTheProgrammeOverThePictureShowsInTheChannelList() {
+        programmeOverThePicture { live.channels = live.channels.map { if (it.id == 1L) it.copy(state = LiveChannelState.DISTURBED) else it } }
+        remote.assertFocused(s(R.string.live_channels_disturbed))
+        remote.back()
+        remote.left()
+        remote.assertFocused(s(R.string.live_channels_unavailable))
+        remote.back()
         remote.back()
         until { engine.released }
     }

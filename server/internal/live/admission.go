@@ -31,8 +31,10 @@ import (
 //
 // Who may free what is the level of the request: a viewer frees steps 0 to 5, a durable channel
 // that starts steps 0 to 3 (never another durable channel), a precautionary request and the
-// restart of a deferred channel only step 0 (they give way, 5.3). A stream with a viewer is never
-// freed, and neither is a durable channel for anything but a viewer.
+// restart of a deferred channel only step 0 (they give way, 5.3). While a deferred channel waits,
+// nothing precautionary starts (deferralWaitsLocked), so it is not kept away for good (review of
+// stage 3, M3). A stream with a viewer is never freed, and neither is a durable channel for
+// anything but a viewer.
 
 // TranscodeBufferBytes is the reservation of one transcode without timeshift: feeder and output
 // pieces, 16.8 MB (04 8.1, 14.3).
@@ -182,13 +184,20 @@ func (s *Service) freeableLocked(except *stream, level int) []*stream {
 	return sts
 }
 
+// Causes of the end of a stream that gave way: for room on the server, for a connection of its
+// source.
+const (
+	causePlace   = "place"
+	causeGaveWay = "yielded"
+)
+
 // freeLocked ends a stream for room. A durable channel is deferred (yielded) first, so that its
 // hold stays and it comes back by itself.
 func (s *Service) freeLocked(st *stream) {
 	if st.stepLocked() == stepDurable {
-		s.yieldLocked(st)
+		s.yieldLocked(st, 0)
 	}
-	s.endLocked(st, &StreamError{Code: CodeCapacity}, "place")
+	s.endLocked(st, &StreamError{Code: CodeCapacity}, causePlace)
 }
 
 // makeRoomLocked frees what a request of level may free, in the order of 8.2, until a place under
@@ -199,13 +208,31 @@ func (s *Service) freeLocked(st *stream) {
 func (s *Service) makeRoomLocked(except *stream, level int, needSlot bool, maxIngests int,
 	fits func(credit int64) bool,
 ) (now bool, wait []<-chan struct{}) {
+	pick, ok := s.planRoomLocked(except, level, needSlot, maxIngests, fits)
+	if !ok {
+		return false, nil
+	}
+	for _, st := range pick {
+		s.freeLocked(st)
+	}
+	if fits(0) {
+		return true, nil
+	}
+	_, wait = s.endingLocked()
+	return false, wait
+}
+
+// planRoomLocked is the plan of makeRoomLocked without freeing anything: the streams it would end,
+// and whether that makes room (also once the streams that end now are gone).
+func (s *Service) planRoomLocked(except *stream, level int, needSlot bool, maxIngests int,
+	fits func(credit int64) bool,
+) (pick []*stream, ok bool) {
 	ingests, _ := s.usageLocked()
 	slot := func(freed int) bool { return !needSlot || ingests-freed < maxIngests }
 	if slot(0) && fits(0) {
-		return true, nil
+		return nil, true
 	}
 	credit, _ := s.endingLocked()
-	var pick []*stream
 	freed := 0
 	for _, st := range s.freeableLocked(except, level) {
 		if slot(freed) && fits(credit) {
@@ -220,17 +247,7 @@ func (s *Service) makeRoomLocked(except *stream, level int, needSlot bool, maxIn
 			freed++
 		}
 	}
-	if !slot(freed) || !fits(credit) {
-		return false, nil
-	}
-	for _, st := range pick {
-		s.freeLocked(st)
-	}
-	if fits(0) {
-		return true, nil
-	}
-	_, wait = s.endingLocked()
-	return false, wait
+	return pick, slot(freed) && fits(credit)
 }
 
 // roomPending is the refusal of an admission that fits once the streams that end are gone; the
@@ -272,12 +289,17 @@ func (s *Service) admitStreamLocked(l limits, ring int64, level int) error {
 	return &model.LiveCapacityError{}
 }
 
-// fitsLocked reports whether a new receiver with a ring of ring bytes would be admitted now
-// without freeing anything (the criterion of the restart of a deferred channel, 5.3).
-func (s *Service) fitsLocked(l limits, ring int64) bool {
-	ingests, rings := s.usageLocked()
-	rings += ring
-	return ingests < l.maxIngests && float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
+// fitsLocked reports whether a new receiver with a ring of ring bytes would be admitted now for a
+// request of level, freeing what that level may free (a dry run of admitStreamLocked; the criterion
+// of the restart of a deferred channel, 5.3, at levelPrecaution: it frees nothing that is held).
+func (s *Service) fitsLocked(l limits, ring int64, level int) bool {
+	fits := func(credit int64) bool {
+		_, rings := s.usageLocked()
+		rings += ring - credit
+		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
+	}
+	_, ok := s.planRoomLocked(nil, level, true, l.maxIngests, fits)
+	return ok
 }
 
 // growLocked asks whether the ring of st may grow to bytes (a bitrate above the reservation,
@@ -323,7 +345,8 @@ func (s *Service) AdmitSession(ctx context.Context) (release func(), err error) 
 }
 
 // ReserveBuffer reserves the buffers of one transcode without timeshift (TranscodeBufferBytes)
-// from the part of the byte budget beside the rings, freeing streams without a hold if needed.
+// from the part of the byte budget beside the rings, freeing what a viewer may free if needed
+// (steps 0 to 5 of 8.2: the transcode serves a viewer).
 // The error is ErrBufferBudget (errors.Is model.ErrLiveCapacity).
 func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error) {
 	cfg, err := s.config(ctx)

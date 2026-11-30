@@ -72,7 +72,9 @@ function receptionStubs(page: Parameters<typeof stubLive>[0]) {
         const items = [3, 4].map(receptionRow);
         return { items, total: 2, offset: 0, counts: { active: 2, total: 2, byStatus: {} } };
       }
-      const total = strategy.includes('permanent') ? 1 : strategy.includes('scheduled') ? 1 : 0;
+      // 3 permanent and 2 scheduled channels take 5 of 8 receivers: more than half, as the
+      // overview says (deferredPermanent.overHalf).
+      const total = strategy.includes('permanent') ? 3 : strategy.includes('scheduled') ? 2 : 0;
       return {
         items: total ? [receptionRow(strategy.includes('permanent') ? 3 : 4)] : [],
         total,
@@ -115,8 +117,20 @@ test('LA-09 strategy: default, preload and the switch of a source in one form @k
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(radios.getByRole('radio', { name: 'Dauerhaft' })).toBeChecked();
+  // Each option says what it does, spoken with the radio (aria-describedby); «Dauerhaft» names
+  // what it means as the default of every channel.
+  await expect(radios.getByRole('radio', { name: 'Dauerhaft' })).toHaveAccessibleDescription(
+    /Jeder aktive Sender ohne eigene Strategie läuft rund um die Uhr/,
+  );
+  await expect(radios.getByRole('radio', { name: 'Nach Zeitplan' })).toHaveAccessibleDescription(
+    /ausserhalb davon wie «Bei Bedarf»/,
+  );
+  // V-4 and V-7 stand open, not in a folded panel.
   await expect(
-    page.getByText('Slouchcat empfängt den Sender rund um die Uhr, auch ohne Zuschauer.'),
+    page.getByText(/Jeder dauerhaft, vorgeladen oder nach Zeitplan empfangene Sender belegt/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/^Zugang mit nur einer Verbindung\? Dann lass/).first(),
   ).toBeVisible();
 
   // The switch of «Beispielanbieter Xtream» off with Space; the save bar says it changed.
@@ -200,6 +214,8 @@ test('LA-09 exceptions: state per channel and «Auf Standard zurück» @keyboard
   await page.goto('/admin/live/reception?tab=exceptions');
   const strip = page.getByRole('group', { name: 'Ausnahmen in Zahlen' });
   await expect(strip).toContainText('Dauerhaft');
+  // The same count as the warning above: permanent and scheduled channels against 8 receivers.
+  await expect(strip).toContainText('mit «Nach Zeitplan» zusammen 5 von 8 Eingängen');
   await expect(strip).toContainText('Zurückgestellt');
   const table = page.getByRole('table', { name: 'Sender mit eigener Strategie' });
   const three = table.getByRole('row', { name: /3 Testkanal 3/ });
@@ -219,7 +235,7 @@ test('LA-09 exceptions: state per channel and «Auf Standard zurück» @keyboard
     },
   );
   // The tabs: ← goes back to «Zeitpläne», the address follows.
-  await page.getByRole('tab', { name: /Ausnahmen je Sender/ }).focus();
+  await page.getByRole('tab', { name: /^Ausnahmen/ }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(page).toHaveURL(/tab=schedules/);
   await resetFocus(page);

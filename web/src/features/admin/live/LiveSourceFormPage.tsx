@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { FactList, Notice, SelectField, Skeleton, Text, TextLink } from '@/ui';
 import {
   AdminPage,
@@ -30,18 +31,27 @@ import {
   type TargetPrefill,
 } from './NetTargetList';
 import {
+  anythingWaits,
+  focusFold,
   hasNewTargets,
   hostOf,
   listFromInternet,
   localScheme,
+  missesInterface,
+  needsTargets,
   netTargetProblem,
+  protocolOf,
   protocolOfScheme,
   protocolText,
   PRELOAD_ID,
   revokedTargets,
   TARGETS_ID,
   targetText,
+  waitingChannels,
+  waitingEntries,
+  waitingSuggestion,
 } from './netTargets';
+import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   createLiveSource,
   liveAdminKeys,
@@ -77,8 +87,9 @@ import {
 } from './sourceDraft';
 import { precautionText } from './receptionFormat';
 import { SourceTestResult } from './TestResult';
-import type { LiveSource, LiveSourceTest, LiveSourceWrite } from './types';
+import type { LiveLocalNotAllowed, LiveSource, LiveSourceTest, LiveSourceWrite } from './types';
 import { useNow } from './useNow';
+import { WaitingTargets } from './WaitingTargets';
 import styles from './Live.module.css';
 
 const editRoute = getRouteApi('/_authed/_active/_chrome/admin/live/sources/$sourceId');
@@ -169,9 +180,15 @@ function NewSource() {
   };
 
   const [tested, setTested] = useState<LiveSourceTest | null>(null);
+  // The networks and ports of the last preview outside the targets of its request (15 3.4): for
+  // the preview and for step 2a. They stay while targets are added, until the next test.
+  const [previewRows, setPreviewRows] = useState<readonly LiveLocalNotAllowed[]>([]);
   const test = useMutation({
     mutationFn: (body: LiveSourceWrite) => testLiveSource(body),
-    onSuccess: (result) => setTested(result),
+    onSuccess: (result) => {
+      setTested(result);
+      setPreviewRows(result.localNotAllowed ?? []);
+    },
   });
   const [excluded, setExcluded] = useState<Excluded>(new Set());
   const [single, setSingle] = useState<SingleChoice>({
@@ -325,6 +342,7 @@ function NewSource() {
                 key={prefill?.key ?? 0}
                 draft={draft}
                 set={set}
+                previewRows={previewRows}
                 prefill={prefill?.value}
                 showUnconfirmed={targetsUnconfirmed}
               />
@@ -394,6 +412,7 @@ function NewSource() {
         ) : (
           <PreviewRun
             importId={tested?.previewImportId}
+            rows={previewRows}
             excluded={excluded}
             onExcludedChange={setExcluded}
             onFreeTargets={() => toTargets()}
@@ -501,11 +520,14 @@ function NewSource() {
 /** Step 4 of a list: what the import would change, with «übernehmen» per new entry (LA-04). */
 function PreviewRun({
   importId,
+  rows,
   excluded,
   onExcludedChange,
   onFreeTargets,
 }: {
   importId: number | undefined;
+  /** The networks and ports of the entries outside the targets (`LiveSourceTest`). */
+  rows: readonly LiveLocalNotAllowed[];
   excluded: Excluded;
   onExcludedChange: (next: Excluded) => void;
   /** «Diese Ziele freigeben»: back to step 2a (LA-04, stage H). */
@@ -520,6 +542,7 @@ function PreviewRun({
   return (
     <ImportView
       run={run.data}
+      previewRows={rows}
       excluded={excluded}
       onExcludedChange={onExcludedChange}
       freeTargets={
@@ -646,6 +669,7 @@ function EditSource({ source }: { source: LiveSource }) {
   const queryClient = useQueryClient();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [message, setMessage] = useStatusMessage();
+  const phone = useMediaQuery('(width < 768px)');
   const [draft, setDraft] = useState<SourceDraft>(() => draftOfSource(source));
   const set: SetDraft = (key, value) => setDraft((previous) => ({ ...previous, [key]: value }));
   const body = writeOf(draft, source);
@@ -659,16 +683,50 @@ function EditSource({ source }: { source: LiveSource }) {
     onSuccess: async (next) => {
       queryClient.setQueryData(liveSourceQuery(source.id).queryKey, next);
       setDraft(draftOfSource(next));
-      setMessage(t('admin.live.form.saved', { name: next.name }));
+      const waits = waitingChannels(next);
+      const entries = waitingEntries(next);
+      setMessage(
+        [
+          t('admin.live.form.saved', { name: next.name }),
+          ...(waits > 0
+            ? [
+                t('admin.live.notPermitted.stillBlocked', {
+                  count: waits,
+                  number: number.format(waits),
+                }),
+              ]
+            : []),
+          // More entries than channels: also channels that are off (or a source that is off).
+          ...(entries > waits
+            ? [
+                t(
+                  waits > 0
+                    ? 'admin.live.notPermitted.stillWaitingAll'
+                    : 'admin.live.notPermitted.stillWaiting',
+                  { count: entries, number: number.format(entries) },
+                ),
+              ]
+            : []),
+        ].join(' '),
+      );
+      // What was saved points to targets that are not confirmed: the fold with the problem opens.
+      if (anythingWaits(next) && !anythingWaits(source)) setTargetsOpen(true);
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources });
     },
     // A changed number of viewers: the source anew, so the question names the new number.
     onError: () => queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey }),
   });
   const [asking, setAsking] = useState(false);
-  // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben») and when its
-  // new targets wait for the confirmation; else it stays folded with its summary.
-  const [targetsOpen, setTargetsOpen] = useState(() => window.location.hash === `#${TARGETS_ID}`);
+  // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben»), when its new
+  // targets wait for the confirmation, when something waits for one, also entries of channels that
+  // are off, and when the interface of its UDP targets is missing (a fold with a problem opens
+  // itself); else it stays folded with its summary.
+  const [targetsOpen, setTargetsOpen] = useState(
+    () =>
+      window.location.hash === `#${TARGETS_ID}` ||
+      anythingWaits(source) ||
+      sourceMissesInterface(source),
+  );
   // «Vorladen» opens for its jump link (`#vorladen`, LA-13) and when the source seems to allow
   // only one connection while its switch is on (a fold with a problem opens itself).
   const [preloadOpen, setPreloadOpen] = useState(
@@ -692,10 +750,8 @@ function EditSource({ source }: { source: LiveSource }) {
     else save.mutate(body);
   };
   useEffect(() => {
-    if (window.location.hash === `#${TARGETS_ID}`)
-      document.getElementById(TARGETS_ID)?.scrollIntoView({ block: 'start' });
-    if (window.location.hash === `#${PRELOAD_ID}`)
-      document.getElementById(PRELOAD_ID)?.scrollIntoView({ block: 'start' });
+    const asked = window.location.hash.slice(1);
+    if (asked === TARGETS_ID || asked === PRELOAD_ID) focusFold(asked);
   }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
@@ -752,7 +808,26 @@ function EditSource({ source }: { source: LiveSource }) {
       }
     >
       <div className={styles.page}>
-        <BackLink />
+        {/* The way back first, as in LA-04. A phone has no room for it there: the button of the
+            notice must stand above the save bar before anything is scrolled. */}
+        {!phone && <BackLink />}
+        {needsTargets(source) && (
+          <NotPermittedNotice
+            source={source}
+            action={
+              <AriaButton
+                icon="home"
+                onPress={() => {
+                  setTargetsOpen(true);
+                  focusFold(TARGETS_ID);
+                }}
+              >
+                {t('admin.live.netTargets.free')}
+              </AriaButton>
+            }
+          />
+        )}
+        {phone && <BackLink />}
         <StatusRegion message={message} />
         <EpgOfferNotice source={source} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
@@ -765,6 +840,17 @@ function EditSource({ source }: { source: LiveSource }) {
                   {t('admin.live.netTargets.open')}
                 </AriaButton>
               ) : undefined
+            }
+            freeTargets={
+              <AriaButton
+                icon="home"
+                onPress={() => {
+                  setTargetsOpen(true);
+                  focusFold(TARGETS_ID);
+                }}
+              >
+                {t('admin.live.netTargets.free')}
+              </AriaButton>
             }
           />
         )}
@@ -827,7 +913,7 @@ function EditSource({ source }: { source: LiveSource }) {
             collapsible
             icon="home"
             title={t('admin.live.netTargets.panel')}
-            meta={targetsSummary(t, source)}
+            meta={targetsSummary(t, source, number)}
             isExpanded={targetsOpen}
             onExpandedChange={setTargetsOpen}
           >
@@ -939,16 +1025,28 @@ function EditSource({ source }: { source: LiveSource }) {
   );
 }
 
-/** «2 bestätigt · Schnittstelle eth0» or «keine» in the band of «Ziele im Heimnetz». */
-function targetsSummary(t: TFunction, source: LiveSource): string {
+const sourceMissesInterface = (source: LiveSource) =>
+  missesInterface(source.listenInterface, source.localTargets ?? [], source.localNotAllowed ?? []);
+
+/** «2 bestätigt · Schnittstelle eth0», «keine · 15 Sender warten» in the band of the targets. */
+function targetsSummary(t: TFunction, source: LiveSource, number: Intl.NumberFormat): string {
   const count = source.localTargets?.length ?? 0;
+  const waits = waitingChannels(source);
+  const entries = waitingEntries(source);
   return [
     count === 0
       ? t('admin.live.netTargets.summaryNone')
       : t('admin.live.netTargets.summary', { count }),
+    waits > 0
+      ? t('admin.live.notPermitted.waiting', { count: waits, number: number.format(waits) })
+      : entries > 0
+        ? t('admin.live.notPermitted.waiting', { count: entries, number: number.format(entries) })
+        : undefined,
     source.listenInterface
       ? t('admin.live.netTargets.summaryInterface', { name: source.listenInterface })
-      : undefined,
+      : sourceMissesInterface(source)
+        ? t('admin.live.netTargets.summaryNoInterface')
+        : undefined,
   ]
     .filter(Boolean)
     .join(t('format.separator'));
@@ -962,23 +1060,46 @@ function HomeNetworkFields({
   draft,
   set,
   source,
+  previewRows = [],
   prefill,
   showUnconfirmed,
 }: {
   draft: SourceDraft;
   set: SetDraft;
   source?: LiveSource;
+  /** A new source: the networks and ports of its last preview (15 3.4), for want of stored ones. */
+  previewRows?: readonly LiveLocalNotAllowed[];
   prefill?: TargetPrefill;
   showUnconfirmed: boolean;
 }) {
+  const { t } = useTranslation();
   const overview = useQuery(liveOverviewQuery);
   const network = overview.data?.network;
   const address = source && !draft.replaceUrl ? source.site : draft.url;
-  const udp =
-    localScheme(address) !== undefined ||
-    (source?.localNotAllowed ?? []).some((row) => row.scheme === 'udp' || row.scheme === 'rtp');
+  const rows = source ? (source.localNotAllowed ?? []) : previewRows;
+  const typedUdp = localScheme(address) !== undefined;
+  const udp = typedUdp || rows.some((row) => protocolOfScheme(row.scheme) === 'udp');
+  const suggestion = waitingSuggestion(rows, draft.targets);
+  const noInterface =
+    draft.listenInterface === '' &&
+    (typedUdp ||
+      missesInterface(
+        '',
+        draft.targets.map((target) => ({ protocol: protocolOf(target) })),
+        rows,
+      ));
   return (
-    <div className={styles.stack}>
+    <div className={styles.homeNetwork}>
+      {(source ? anythingWaits(source) : rows.length > 0) && (
+        <WaitingTargets
+          rows={rows}
+          confirmed={source?.localTargets?.length ?? 0}
+          targets={draft.targets}
+          listenInterface={draft.listenInterface}
+          savedIn={source ? 'form' : 'wizard'}
+          stored={source?.localTargets}
+        />
+      )}
       <NetworkHints network={network} />
       <NetTargetList
         targets={draft.targets}
@@ -989,6 +1110,7 @@ function HomeNetworkFields({
         fromInternet={listFromInternet(draft.kind, hostOf(address), draft.targets)}
         showUnconfirmed={showUnconfirmed}
         prefill={prefill}
+        {...(suggestion ? { suggestion } : {})}
         {...(source ? { sourceId: source.id } : {})}
         recheck={source !== undefined}
       />
@@ -997,6 +1119,12 @@ function HomeNetworkFields({
         onChange={(value) => set('listenInterface', value)}
         network={network}
       />
+      {/* Below its field: choosing an interface does not move the field under the focus. */}
+      {noInterface && (
+        <Notice tone="warning" live={false} title={t('admin.live.netTargets.interfaceMissing')}>
+          {t('admin.live.netTargets.interfaceMissingBody')}
+        </Notice>
+      )}
     </div>
   );
 }

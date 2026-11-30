@@ -2479,6 +2479,7 @@
           "channels_without_epg_other": "활성 채널 {{count}}개에 프로그램 정보가 없어요.",
           "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요.",
           "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요.",
+          "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
           "storage_problem": "저장 위치 “타임시프트”에서 {{time}}부터 문제가 보고되고 있어요."
         },
         "link": {
@@ -2525,6 +2526,7 @@
           "ready": "준비됨",
           "limited": "제한됨",
           "limitedNote_other": "채널 {{number}}개 수신 불안정",
+          "notPermittedNote": "허용되지 않은 채널 있음",
           "noSource": "소스 없음"
         },
         "ingests": {
@@ -2872,8 +2874,9 @@
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
         "deleted": "“{{name}}”을(를) 삭제했어요.",
-        "blockedLocal_other": "항목 {{number}}개가 허용되지 않은 홈 네트워크 안의 대상을 가리켜요.",
-        "blockedLocalBody": "Slouchcat은 이 항목에 접속한 적이 없고, 이 소스에서 해당 대상을 허용하기 전까지는 절대 접속하지 않아요.",
+        "blockedLocal_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요.",
+        "blockedLocalBody_other": "이 채널들은 대상이 허용되어야 시청할 수 있어요.",
+        "blockedLocalPast_other": "이 가져오기에서는 채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켰어요.",
         "held": {
           "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
           "renamed_other": "새 목록에서 채널 {{before}}개 중 {{after}}개의 이름이 한꺼번에 바뀌었어요. Slouchcat이 목록을 보류했고 아무것도 바꾸지 않았어요.",
@@ -2891,7 +2894,8 @@
           "confirmAction": "적용"
         },
         "wouldMissNote": "이 채널들은 새 목록에 없어요. 목록이 보류된 동안에는 시청자에게 계속 보여요.",
-        "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요."
+        "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요.",
+        "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요."
       },
       "channels": {
         "title": "채널",
@@ -2944,13 +2948,15 @@
         },
         "inSource": "소스: {{name}}",
         "sourcesValue_other": "{{number}}(사용 중: {{name}})",
+        "notPermittedStreams_other": "스트림 {{number}}개 허용되지 않음",
         "status": {
           "available": "이용 가능",
           "disturbed": "수신 불안정",
           "missing": "사라짐",
           "no_source": "소스 없음",
           "inactive": "비활성",
-          "new": "신규"
+          "new": "신규",
+          "not_permitted": "홈 네트워크 안의 대상은 허용되지 않음"
         },
         "statusSince": {
           "disturbed": "{{time}}부터 수신 불안정",
@@ -3008,6 +3014,7 @@
         "noGroups": "그룹 없음",
         "groupsHelp": "직접 만든 그룹과 소스의 그룹이에요. 여기서 고른 그룹은 새로 고침 후에도 채널에 남아요.",
         "streamsSummary_other": "소스 {{number}}개, 사용 중: {{name}}",
+        "streamsSummaryBlocked_other": "소스 {{number}}개, 허용된 소스 없음",
         "streamsHelp": "첫 번째 소스가 중단되면 Slouchcat이 다음 소스로 전환해요.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3096,7 +3103,8 @@
           "reconnecting": "대기 중",
           "disturbed": "수신 불안정",
           "grace": "유예 중",
-          "deferred": "연기됨"
+          "deferred": "연기됨",
+          "not_permitted": "홈 네트워크 안의 대상은 허용되지 않음"
         },
         "attempt": "{{of}}회 중 {{n}}회째 시도",
         "reason": {
@@ -3173,7 +3181,8 @@
           "unreachable": "연결할 수 없음",
           "no_audio": "소리 없음",
           "reconnecting": "재접속",
-          "frozen": "멈춤"
+          "frozen": "멈춤",
+          "not_permitted": "홈 네트워크 안의 대상은 허용되지 않음"
         },
         "since": "{{time}}부터",
         "next": "다음 시도 {{time}}",
@@ -3272,8 +3281,14 @@
       "netTargets": {
         "step": "2a · 홈 네트워크의 고정 대상",
         "panel": "홈 네트워크의 대상",
-        "intro": "이 소스가 접근해도 되는 홈 네트워크의 기기를 하나씩 허용하세요. 대상마다 주소와 포트를 하나씩 정해요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
-        "none": "홈 네트워크의 대상이 없어요.",
+        "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상은 주소 하나와 포트 하나로 이루어져요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. “{{wide}}”을(를) 사용하면 작은 네트워크나 포트 범위도 지정할 수 있어요. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
+        "own": "{{network}}의 대상: {{groups}}.",
+        "ownGroup_other": "{{ports}}에 {{count}}개",
+        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
+        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요.",
+        "takeSingle": "대상으로 추가",
+        "takeNewSingle": "새 주소 반영",
+        "none": "아직 허용한 대상이 없어요.",
         "label": "홈 네트워크의 고정 대상",
         "fromHostname": "{{hostname}}에서",
         "wide": "네트워크 또는 범위",
@@ -3368,7 +3383,8 @@
           "interface": "이 인터페이스는 (더 이상) 없어요. 목록에서 하나를 선택하세요.",
           "badUrl": "주소가 올바르지 않아요. UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요.",
           "protocol": "Slouchcat이 대상에 접근하는 방식을 고르세요: HTTP로 가져오기 또는 UDP나 RTP로 수신.",
-          "privilegedPort": "UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요."
+          "privilegedPort": "UDP와 RTP는 1024번 이상의 포트에서만 수신 대기해요.",
+          "tooFast_other": "“{{check}}”은(는) 1분에 최대 {{max}}번까지 할 수 있어요. {{count}}초 더 기다린 다음 “{{check}}”을(를) 다시 선택하세요. 이미 추가한 대상은 목록에 그대로 남아요."
         },
         "toStep": "2단계로 돌아가기: 대상 확정",
         "open": "홈 네트워크의 대상 열기",
@@ -3382,9 +3398,10 @@
         "revokeIdle": "지금 이 소스로 재생 중인 것이 없어요.",
         "revokeAction": "철회",
         "outsideTitle": "허용되지 않은 홈 네트워크의 대상",
-        "outside_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요. Slouchcat은 이 채널에 절대 접속하지 않아요.",
+        "outside_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요. 허용하지 않으면 Slouchcat은 접속하지 않아요.",
         "outsideLabel": "허용되지 않은 네트워크와 포트",
         "outsideEntries_other": "채널 {{number}}개",
+        "noNetwork": "이 채널의 네트워크를 알 수 없어요. 주소와 포트는 채널 목록에 있어요.",
         "udpTitle": "홈 네트워크의 기기가 이 채널을 위조할 수 있어요",
         "multicastMissingBody": "멀티캐스트를 쓰려면 컨테이너에 호스트의 네트워크(추가 파일 compose.live-hostnet.yaml)나 전용 네트워크가 필요해요. 두 방법 모두 설치 안내에 나와 있어요.",
         "guide": "설치 안내: 홈 네트워크에서 받는 실시간 TV",
@@ -3399,7 +3416,50 @@
           },
           "epgOnly": "HTTP 또는 HTTPS로 가져오기만 가능해요. EPG 소스는 이 방식으로 파일을 가져와요."
         },
-        "epgIntro": "이 EPG 소스가 파일을 가져오는 홈 네트워크의 기기를 하나씩 허용하세요. 대상마다 주소와 포트를 하나씩 정해요. 예: 192.168.1.20 및 8080. 호스트 이름은 확인할 때 Slouchcat이 조회해요. Loopback과 서버 자체는 절대 허용되지 않아요."
+        "epgIntro": "이 EPG 소스가 파일을 가져오는 홈 네트워크의 기기를 하나씩 허용하세요. 대상마다 주소와 포트를 하나씩 정해요. 예: 192.168.1.20 및 8080. 호스트 이름은 확인할 때 Slouchcat이 조회해요. Loopback과 서버 자체는 절대 허용되지 않아요.",
+        "steps": {
+          "device": "이 네트워크의 기기를 이 포트로 입력하세요. 행이 여러 개면 기기를 하나씩 입력하세요.",
+          "check": "“{{check}}”을(를) 선택한 다음 “{{take}}”을(를) 선택하세요.",
+          "save": "허용을 확정하고 “{{save}}”을(를) 선택하세요.",
+          "interface": "아래 “{{field}}”에서 스트림이 들어오는 인터페이스를 선택하세요.",
+          "group": "이 네트워크 중 하나에서 멀티캐스트 그룹을 입력하세요. “{{wide}}”을(를) 사용하면 대상 하나로 연속된 여러 그룹(최대 {{prefix}})과, 필요하면 인접한 포트 최대 {{ports}}개의 범위를 지정할 수 있어요.",
+          "sender": "이 네트워크 중 하나에서 스트림이 오는 발신 주소를 입력하세요.",
+          "port": "같은 행의 포트와 UDP 또는 RTP 수신을 사용하세요.",
+          "checkWide": "“{{check}}”을(를) 선택하세요. 네트워크라면 이어서 두 번째 확인을 하세요. 그런 다음 “{{take}}”을(를) 선택하세요.",
+          "revokeFirst": "먼저 아래에서 필요 없는 대상을 철회하세요. 그러면 “{{add}}”이(가) 다시 나타나요.",
+          "several": "다른 대상도 같은 방법으로 입력하세요.",
+          "together": "여러 대상을 한꺼번에 저장할 수 있어요. 단, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 저장해야 해요.",
+          "saveWizard": "허용을 확정하고 “{{next}}”을(를) 선택하세요. 대상은 “{{apply}}”을(를) 선택해야 저장되며, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 해야 해요.",
+          "afterRevoke": "철회하면 “{{add}}”이(가) 대상을 입력하는 단계와 함께 다시 나타나요.",
+          "widenGroup_other": "{{ports}}의 대상 {{count}}개: 네트워크에 포트 {{port}}의 채널이 있는 대상을 철회하고 {{from}}–{{to}} 범위로 다시 입력하세요.",
+          "widenFar_other": "{{ports}}의 대상 {{count}}개는 포트 {{port}}까지 포함할 수 없어요. 둘 다 포함하는 범위는 포트가 {{span}}개를 넘어요.",
+          "whichUnknown_other": "대상이 {{network}} 전체를 포함해요. Slouchcat은 포트 {{port}}의 채널이 어느 대상에 있는지 보여 주지 않아요. 확실하지 않으면 이 포트가 없는 대상 {{count}}개 모두에 적용하세요.",
+          "outside": "대상이 {{network}} 전체를 포함하지 않아요. 포트 {{port}}의 채널이 대상 밖에 있을 수도 있고, 그러면 대상이 하나 더 필요해요.",
+          "roomAtLimit": "필요 없는 대상을 철회하거나 개별 주소를 {{prefix}} 네트워크로 바꿔야 그 자리가 생겨요.",
+          "rangeNote": "범위는 그 사이의 모든 포트도 허용해요. 대상을 철회하면 그 대상을 거치는 수신은 저장 후 5초 안에 끝나요.",
+          "portRange": "이때 입력란에 이미 있는 {{from}}–{{to}} 범위와 UDP 또는 RTP 수신을 사용하세요. 이 범위에는 포트 {{port}}, 그리고 이 네트워크에 있는 다른 대상의 포트가 모두 포함돼요."
+        },
+        "progress": "확인된 대상: {{confirmed}}개 / 최대 {{max}}개",
+        "unsavedCount": "아직 저장 안 됨: {{number}}",
+        "kinds": {
+          "http": "HTTP 또는 HTTPS로 가져오기",
+          "multicast": "UDP 또는 RTP를 통한 멀티캐스트 그룹",
+          "udp": "발신 주소에서 바로 오는 UDP 또는 RTP"
+        },
+        "many": {
+          "title": "그룹이 많을 때",
+          "size": "/24 네트워크는 /28 네트워크 16개로 이루어져요. 각 네트워크의 마지막 숫자는 0, 16, 32와 같이 시작해 240까지 이어져요.",
+          "each": "/28 네트워크 하나하나가 별도의 대상이고, 각각 두 번째 확인이 필요해요. 정말 필요한 네트워크만 사용하세요.",
+          "limit": "소스당 대상은 최대 {{max}}개까지만 가능해요. 포트가 하나면 대상들이 정확히 /24 네트워크 하나를 포함해요.",
+          "ports": "대상 하나에 인접한 포트 최대 {{ports}}개의 범위도 포함할 수 있어요. 그러면 대상 {{max}}개가 같은 /24 네트워크를 그 범위의 모든 포트와 함께 포함해요. 두 번째 /24 네트워크나 더 멀리 떨어진 포트에 쓸 대상은 남지 않아요.",
+          "rate": "“{{check}}”은(는) 1분에 최대 {{max}}번까지 할 수 있어요. 네트워크가 더 많으면 {{max}}번 확인한 뒤 1분 기다렸다가 다음 네트워크를 확인하세요.",
+          "v6": "IPv6에서는 Slouchcat이 /64 네트워크를 보여 줘요. 대상 하나는 최대 /124 네트워크 하나, 즉 주소 16개를 포함해요. 그래서 대상 {{max}}개로도 /64 네트워크 전체를 포함할 수는 없어요. 정말 필요한 그룹이나 작은 네트워크만 사용하세요."
+        },
+        "limitTitle": "이 소스의 대상 {{max}}개를 모두 사용 중이에요",
+        "maxNext": "대상을 더 추가하려면 먼저 하나를 철회하거나 제거하세요.",
+        "interfaceMissing": "선택한 인터페이스 없음",
+        "interfaceMissingBody": "인터페이스가 없으면 Slouchcat은 이 소스에 대해 UDP, RTP, 멀티캐스트로 아무것도 수신하지 않아요. 확인된 대상에서도 마찬가지예요.",
+        "summaryNoInterface": "인터페이스 없음"
       },
       "refresh": {
         "byHand": "직접만",
@@ -3901,7 +3961,7 @@
           "label": "수신",
           "strategy": "방식",
           "schedules": "일정",
-          "exceptions": "채널별 예외"
+          "exceptions": "예외"
         },
         "strategy": {
           "on_demand": "필요할 때",
@@ -3922,12 +3982,13 @@
           "permanent": "시청자가 없어도 Slouchcat이 채널을 24시간 수신해요.",
           "automatic": "가구의 누군가가 실시간 TV를 보는 동안과 그 후 10분 동안, 서버가 지난 14일 동안 가장 많이 본 채널을 준비해 둬요.",
           "on_demand": "누군가 볼 때만 수신해요.",
-          "scheduled": "정해진 시간에 수신해요."
+          "scheduled": "일정의 시간 범위 안에서 수신해요(“일정” 탭). 시청자가 없어도 수신하며, 시간 범위 밖에서는 “필요할 때”와 같아요.",
+          "permanentDefault": "개별 방식이 없는 모든 활성 채널을 시청자가 없어도 24시간 수신하며, 채널마다 수신 1개와 소스 연결 1개를 사용해요."
         },
         "settings": {
-          "cardDefault": "모든 채널의 기본값",
+          "cardDefault": "수신 방식",
           "default": "모든 채널의 기본값",
-          "defaultHelp": "개별 방식이 없는 모든 채널에 적용돼요(“채널별 예외” 탭).",
+          "defaultHelp": "개별 방식이 없는 모든 채널에 적용돼요(“예외” 탭).",
           "defaultSchedule": "기본값의 일정",
           "noSchedule": "아직 일정이 없어요. 먼저 일정을 만드세요.",
           "toSchedules": "일정으로",
@@ -3974,7 +4035,10 @@
           "sourcesNone": "아직 소스가 없어요.",
           "sourceSwitch": "“{{name}}”의 채널 미리 불러오기",
           "toDiagnostics": "진단",
-          "saved": "수신 설정을 저장했어요."
+          "saved": "수신 설정을 저장했어요.",
+          "sourcesMeta": "미리 불러오기: 소스 {{max}}개 중 {{number}}개",
+          "sourcesMetaNone": "미리 불러오기: 해당 소스 없음",
+          "idleCheckSix": "6시간마다: Slouchcat이 즐겨찾는 채널을 하루 최대 네 번 확인해요."
         },
         "overHalfTitle": "상시 수신과 일정 수신 채널이 수신의 절반 넘게 사용하고 있어요.",
         "overHalfBody": "그중 시청자 없이 실행되는 채널은 새 시청자에게 자리를 내주므로 상시 수신이 끊기게 돼요.",
@@ -4006,7 +4070,7 @@
           "weekdays": "요일",
           "from": "시작",
           "to": "종료",
-          "toHelp": "종료를 00:00으로 하면 자정까지예요. 시작보다 먼저 끝나는 시간 범위는 자정을 넘어 다음 날까지 이어져요.",
+          "toHelp": "시작보다 먼저 끝나는 시간 범위는 자정을 넘어 다음 날까지 이어져요.",
           "addWindow": "시간 범위 추가",
           "removeWindow": "시간 범위 {{n}} 제거",
           "timeZone": "시간대: {{zone}}",
@@ -4021,7 +4085,8 @@
           "saved": "“{{name}}” 일정을 저장했어요.",
           "dayRange": "{{from}}~{{to}}",
           "timeRange": "{{from}}~{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "자정까지(24:00)"
         },
         "exceptions": {
           "strip": "예외 지표",
@@ -4029,7 +4094,7 @@
           "scheduled": "일정에 따라",
           "deferred": "연기됨",
           "channels_other": "채널 {{number}}개",
-          "permanentNote": "수신 {{max}}개 중 {{count}}개를 상시 사용",
+          "permanentNote": "“일정에 따라”와 합쳐 수신 {{max}}개 중 {{count}}개",
           "caption": "개별 방식이 있는 채널",
           "columns": {
             "channel": "채널",
@@ -4071,6 +4136,16 @@
         "attempts_other": "{{count}}회 시도",
         "next": "다음 시도 {{time}}",
         "comesBack": "60초 동안 계속 시작할 수 있는 상태가 되면 Slouchcat이 자동으로 시작해요."
+      },
+      "notPermitted": {
+        "body": "장애가 아니에요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
+        "title_other": "“{{name}}”의 채널 {{number}}개가 허용되지 않았어요.",
+        "badge_other": "{{number}}개 허용되지 않음",
+        "label": "허용되지 않음",
+        "stillBlocked_other": "채널 {{number}}개가 아직 허용되지 않았어요.",
+        "waiting_other": "채널 {{number}}개 대기 중",
+        "stillWaiting_other": "채널 {{number}}개가 아직 허용을 기다리고 있어요.",
+        "stillWaitingAll_other": "꺼진 채널을 포함하면 {{number}}개예요."
       },
       "storage": {
         "title": "타임시프트와 저장 공간",
@@ -10428,6 +10503,8 @@
       },
       "unavailable": "지금은 이용할 수 없음",
       "disturbed": "수신 불안정",
+      "notPermitted": "아직 허용되지 않음",
+      "notPermittedText": "모든 프로필에 적용돼요. 서버 관리자가 바꿀 수 있어요.",
       "noAudio": "소리 없음",
       "noVideo": "소리만",
       "groupHead_other": "{{group}} · 채널 {{count, number}}개",
@@ -10531,7 +10608,10 @@
       "at": "{{time}} 방송",
       "actions": "{{title}} 작업",
       "preview": "미리보기",
-      "chooseTime": "시간 선택"
+      "chooseTime": "시간 선택",
+      "overlayHint": "Enter: 방송 중이면 시청, 예정 방송이면 상세 정보 · Esc 또는 G로 닫기",
+      "overlaySwitchHint": "Enter로 {{channel}} 시청 · Esc 또는 G로 닫기",
+      "cellSwitch": "{{cell}}, Enter로 이 채널로 전환"
     },
     "player": {
       "label": "실시간 플레이어",
@@ -10649,12 +10729,14 @@
       "transcodeOff": "이 채널은 이 기기에서 변환해야만 재생할 수 있는데, 이 서버에서는 지금 변환이 꺼져 있어요.",
       "gone": "이 채널은 더 이상 없어요.",
       "unavailable": "이 채널은 더 이상 이용할 수 없어요.",
+      "notPermitted": "이 채널은 아직 허용되지 않았어요. 모든 프로필에 적용돼요. 서버 관리자가 바꿀 수 있어요.",
       "busy": "서버가 바빠요. 잠시 후 다시 시도하세요.",
       "sourceRefused": "지금은 이 채널에 더 연결할 수 없어요. 다른 채널을 시도하세요.",
       "failed": "문제가 발생했어요. 다시 시도하세요.",
       "title": "재생할 수 없음",
       "retry": "다시 시도",
       "otherChannel": "다른 채널",
+      "manageSources": "소스 관리",
       "toStart": "홈으로 이동",
       "back": "뒤로"
     },
@@ -10770,7 +10852,9 @@
       "channelsHint": "OK 시청 · → 하트 · 채널 +/− 한 페이지 · 숫자: 번호로 채널 선택",
       "playerHint": "↑ ↓ 채널 변경 · ← 채널 목록 · → 정보 · OK 조작",
       "guideHint": "OK 방송 정보 · 채널에서 OK 시청 · 채널 +/− 한 페이지 · 숫자: 번호로 채널 선택",
-      "guideOverlayHint": "OK: 방송 중이면 시청, 예정 방송이면 상세 정보 · 뒤로 또는 Guide로 닫기"
+      "guideOverlayHint": "OK: 방송 중이면 시청, 예정 방송이면 상세 정보 · 뒤로 또는 Guide로 닫기",
+      "reminderHint": "OK: 지금 시청",
+      "guideOverlaySwitchHint": "OK로 {{channel}} 시청 · 뒤로 또는 Guide로 닫기"
     },
     "programme": {
       "channelProgramme": "채널 편성표",

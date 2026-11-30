@@ -2641,6 +2641,9 @@
           "channels_without_epg_other": "{{count}} canali attivi senza dati di programmazione.",
           "reminders_paused": "Ci sono promemoria in attesa: il tipo di attività «Invia un promemoria» è in pausa.",
           "channel_deferred": "Il canale {{channel}} è rinviato dalle {{time}}: {{reason}} Slouchcat lo riavvia da solo appena c’è posto.",
+          "source_not_permitted_one": "{{count, number}} canale di «{{source}}» non è consentito. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
+          "source_not_permitted_many": "{{count, number}} di canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
+          "source_not_permitted_other": "{{count, number}} canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
           "storage_problem": "La posizione di archiviazione «Timeshift» segnala un problema dalle {{time}}."
         },
         "link": {
@@ -2697,6 +2700,7 @@
           "limitedNote_one": "{{number}} canale disturbato",
           "limitedNote_many": "{{number}} di canali disturbati",
           "limitedNote_other": "{{number}} canali disturbati",
+          "notPermittedNote": "Canali non consentiti",
           "noSource": "Nessuna sorgente"
         },
         "ingests": {
@@ -3066,10 +3070,15 @@
         "deleteBody_many": "{{count}} di profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleteBody_other": "{{count}} profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleted": "«{{name}}» è stato eliminato.",
-        "blockedLocal_one": "{{number}} voce punta a una destinazione della rete domestica non consentita.",
-        "blockedLocal_many": "{{number}} di voci puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocal_other": "{{number}} voci puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocalBody": "Slouchcat non le ha contattate e non vi si collega mai finché non consenti la loro destinazione per questa sorgente.",
+        "blockedLocal_one": "{{number}} canale punta a una destinazione della rete domestica non consentita.",
+        "blockedLocal_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocal_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocalBody_one": "Questo canale si potrà guardare solo quando la sua destinazione sarà consentita.",
+        "blockedLocalBody_many": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalBody_other": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalPast_one": "In questa importazione, {{number}} canale puntava a una destinazione della rete domestica non consentita.",
+        "blockedLocalPast_many": "In questa importazione, {{number}} di canali puntavano a destinazioni della rete domestica non consentite.",
+        "blockedLocalPast_other": "In questa importazione, {{number}} canali puntavano a destinazioni della rete domestica non consentite.",
         "held": {
           "missing": "Il nuovo elenco ha il {{share}}% di canali in meno rispetto a prima. Slouchcat l’ha trattenuto e non ha nascosto alcun canale.",
           "renamed_one": "Nel nuovo elenco {{after}} canale su {{before}} cambia nome contemporaneamente. Slouchcat l’ha trattenuto e non ha cambiato nulla.",
@@ -3099,7 +3108,8 @@
         "wouldMissNote": "Questi canali mancano nel nuovo elenco. Finché l’elenco è trattenuto, restano visibili agli spettatori.",
         "groupsSkipped_one": "{{number}} nuovo gruppo non creato (al massimo {{max}} per importazione). Verrà creato alla prossima importazione.",
         "groupsSkipped_many": "{{number}} di nuovi gruppi non creati (al massimo {{max}} per esecuzione). Arriveranno alla prossima esecuzione.",
-        "groupsSkipped_other": "{{number}} nuovi gruppi non creati (al massimo {{max}} per importazione). Verranno creati alla prossima importazione."
+        "groupsSkipped_other": "{{number}} nuovi gruppi non creati (al massimo {{max}} per importazione). Verranno creati alla prossima importazione.",
+        "blockedLocalWhere": "Dopo il salvataggio, la sorgente mostra le reti e le porte in «{{panel}}»."
       },
       "channels": {
         "title": "Canali",
@@ -3156,13 +3166,17 @@
         "sourcesValue_one": "{{number}} (attiva: {{name}})",
         "sourcesValue_many": "{{number}} (attiva: {{name}})",
         "sourcesValue_other": "{{number}} (attiva: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream non consentito",
+        "notPermittedStreams_many": "{{number}} di stream non consentiti",
+        "notPermittedStreams_other": "{{number}} stream non consentiti",
         "status": {
           "available": "Disponibile",
           "disturbed": "Disturbato",
           "missing": "Scomparso",
           "no_source": "Senza sorgente",
           "inactive": "Non attivo",
-          "new": "Nuovo"
+          "new": "Nuovo",
+          "not_permitted": "Destinazione nella rete domestica non consentita"
         },
         "statusSince": {
           "disturbed": "Disturbato dalle {{time}}",
@@ -3226,6 +3240,9 @@
         "streamsSummary_one": "{{number}} sorgente, attiva: {{name}}",
         "streamsSummary_many": "{{number}} di sorgenti, attiva: {{name}}",
         "streamsSummary_other": "{{number}} sorgenti, attiva: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} sorgente, non consentita",
+        "streamsSummaryBlocked_many": "{{number}} di sorgenti, nessuna consentita",
+        "streamsSummaryBlocked_other": "{{number}} sorgenti, nessuna consentita",
         "streamsHelp": "Se la prima sorgente non funziona, Slouchcat passa alla successiva.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3324,7 +3341,8 @@
           "reconnecting": "In attesa",
           "disturbed": "Disturbato",
           "grace": "Tolleranza",
-          "deferred": "Rinviato"
+          "deferred": "Rinviato",
+          "not_permitted": "Destinazione nella rete domestica non consentita"
         },
         "attempt": "Tentativo {{n}} di {{of}}",
         "reason": {
@@ -3415,7 +3433,8 @@
           "unreachable": "Non raggiungibile",
           "no_audio": "Nessun audio",
           "reconnecting": "Riconnessione",
-          "frozen": "Blocco"
+          "frozen": "Blocco",
+          "not_permitted": "Destinazione nella rete domestica non consentita"
         },
         "since": "dalle {{time}}",
         "next": "prossimo tentativo {{time}}",
@@ -3520,8 +3539,18 @@
       "netTargets": {
         "step": "2a · Destinazioni fisse nella rete domestica",
         "panel": "Destinazioni nella rete domestica",
-        "intro": "Consenti uno per uno ogni dispositivo della rete domestica che questa sorgente può raggiungere: per ogni destinazione un indirizzo e una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000. Se inserisci un nome host, Slouchcat lo risolve durante la verifica e salva gli indirizzi trovati.",
-        "none": "Nessuna destinazione nella rete domestica.",
+        "intro": "Consenti ogni destinazione della rete domestica che questa sorgente può raggiungere. Una destinazione è un indirizzo con una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000; con «{{wide}}» anche una piccola rete o un intervallo di porte. Slouchcat risolve un nome host durante la verifica e salva gli indirizzi trovati.",
+        "own": "Le tue destinazioni in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} con {{ports}}",
+        "ownGroup_many": "{{count}} con {{ports}}",
+        "ownGroup_other": "{{count}} con {{ports}}",
+        "limitBody_one": "{{number}} canale è ancora fuori da queste destinazioni e resta bloccato. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_many": "{{number}} di canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_other": "{{number}} canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitUnsaved": "Tutte le {{max}} destinazioni sono occupate. Dopo il salvataggio vedrai se ci sono ancora canali in attesa.",
+        "takeSingle": "Aggiungi come destinazione",
+        "takeNewSingle": "Usa nuovo indirizzo",
+        "none": "Ancora nessuna destinazione consentita.",
         "label": "Destinazioni fisse nella rete domestica",
         "fromHostname": "da {{hostname}}",
         "wide": "Rete o intervallo",
@@ -3626,7 +3655,10 @@
           "interface": "Questa interfaccia non esiste (più). Scegline una dall’elenco.",
           "badUrl": "Indirizzo non valido. UDP e RTP sono in ascolto solo su porte da 1024 in su.",
           "protocol": "Scegli come Slouchcat raggiunge la destinazione: recupero via HTTP o ricezione via UDP o RTP.",
-          "privilegedPort": "UDP e RTP sono in ascolto solo su porte da 1024 in su."
+          "privilegedPort": "UDP e RTP sono in ascolto solo su porte da 1024 in su.",
+          "tooFast_one": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondo, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista.",
+          "tooFast_many": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} di secondi, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista.",
+          "tooFast_other": "«{{check}}» funziona al massimo {{max}} volte al minuto. Aspetta ancora {{count}} secondi, poi scegli di nuovo «{{check}}». Le destinazioni che hai già aggiunto restano nella lista."
         },
         "toStep": "Torna al passaggio 2: conferma destinazione",
         "open": "Apri destinazioni nella rete domestica",
@@ -3648,13 +3680,14 @@
         "revokeIdle": "Al momento non passa nulla da questa sorgente.",
         "revokeAction": "Revoca",
         "outsideTitle": "Destinazioni della rete domestica non consentite",
-        "outside_one": "{{number}} canale punta a una destinazione della rete domestica non consentita. Slouchcat non vi si collega mai.",
-        "outside_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite. Slouchcat non vi si collega mai.",
-        "outside_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite. Slouchcat non vi si collega mai.",
+        "outside_one": "{{number}} canale punta a una destinazione della rete domestica non consentita. Senza autorizzazione Slouchcat non si collega.",
+        "outside_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite. Senza autorizzazione Slouchcat non si collega.",
+        "outside_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite. Senza autorizzazione Slouchcat non si collega.",
         "outsideLabel": "Reti e porte non consentite",
         "outsideEntries_one": "{{number}} canale",
         "outsideEntries_many": "{{number}} di canali",
         "outsideEntries_other": "{{number}} canali",
+        "noNetwork": "Slouchcat non conosce alcuna rete per questi canali. Indirizzo e porta sono nell’elenco dei canali.",
         "udpTitle": "Un dispositivo della rete domestica può falsificare questo canale",
         "multicastMissingBody": "Per il multicast il container ha bisogno della rete dell’host (file aggiuntivo compose.live-hostnet.yaml) o di una rete propria. La guida all’installazione mostra entrambe le soluzioni.",
         "guide": "Guida all’installazione: TV in diretta dalla rete domestica",
@@ -3669,7 +3702,56 @@
           },
           "epgOnly": "Solo recupero via HTTP o HTTPS: è così che una sorgente EPG ottiene il suo file."
         },
-        "epgIntro": "Consenti uno per uno ogni dispositivo della rete domestica da cui questa sorgente EPG recupera il suo file: per ogni destinazione un indirizzo e una porta, per esempio 192.168.1.20 e 8080. Se inserisci un nome host, Slouchcat lo risolve durante la verifica. Il loopback e il server stesso non sono mai consentiti."
+        "epgIntro": "Consenti uno per uno ogni dispositivo della rete domestica da cui questa sorgente EPG recupera il suo file: per ogni destinazione un indirizzo e una porta, per esempio 192.168.1.20 e 8080. Se inserisci un nome host, Slouchcat lo risolve durante la verifica. Il loopback e il server stesso non sono mai consentiti.",
+        "steps": {
+          "device": "Inserisci il dispositivo di questa rete con questa porta; con più righe, uno alla volta.",
+          "check": "Scegli «{{check}}» e poi «{{take}}».",
+          "save": "Conferma l’autorizzazione e scegli «{{save}}».",
+          "interface": "Più sotto, in «{{field}}», scegli l’interfaccia su cui arriva lo stream.",
+          "group": "Inserisci un gruppo multicast di una di queste reti. Con «{{wide}}» una destinazione comprende più gruppi consecutivi, al massimo {{prefix}}, e se serve un intervallo di al massimo {{ports}} porte adiacenti.",
+          "sender": "Inserisci l’indirizzo del mittente da cui arriva lo stream, preso da una di queste reti.",
+          "port": "Usa la porta della stessa riga e la ricezione tramite UDP o RTP.",
+          "checkWide": "Scegli «{{check}}». Per una rete dai poi la seconda conferma. Quindi scegli «{{take}}».",
+          "revokeFirst": "Più sotto, revoca prima una destinazione che non ti serve. Poi «{{add}}» ricompare.",
+          "several": "Inserisci ogni altra destinazione allo stesso modo.",
+          "together": "Puoi salvare più destinazioni insieme, al più tardi {{minutes}} minuti dopo il primo «{{check}}».",
+          "saveWizard": "Conferma l’autorizzazione e scegli «{{next}}». Le destinazioni vengono salvate solo con «{{apply}}», al più tardi {{minutes}} minuti dopo il primo «{{check}}».",
+          "afterRevoke": "Dopo la revoca, «{{add}}» ricompare con i passaggi per inserire una destinazione.",
+          "widenGroup_one": "La tua destinazione con {{ports}}: se nella sua rete ci sono canali della porta {{port}}, revocala e inseriscila di nuovo con l’intervallo {{from}}–{{to}}.",
+          "widenGroup_many": "Le tue {{count}} di destinazioni con {{ports}}: revoca ognuna la cui rete contiene canali della porta {{port}} e inseriscila di nuovo con l’intervallo {{from}}–{{to}}.",
+          "widenGroup_other": "Le tue {{count}} destinazioni con {{ports}}: revoca ognuna la cui rete contiene canali della porta {{port}} e inseriscila di nuovo con l’intervallo {{from}}–{{to}}.",
+          "widenFar_one": "La tua destinazione con {{ports}} non può comprendere la porta {{port}}: un intervallo con entrambe avrebbe più di {{span}} porte.",
+          "widenFar_many": "Le tue {{count}} di destinazioni con {{ports}} non possono comprendere la porta {{port}}: un intervallo con entrambe avrebbe più di {{span}} porte.",
+          "widenFar_other": "Le tue {{count}} destinazioni con {{ports}} non possono comprendere la porta {{port}}: un intervallo con entrambe avrebbe più di {{span}} porte.",
+          "whichUnknown_one": "Le tue destinazioni coprono tutta la rete {{network}}. Slouchcat non mostra quali contengano i canali della porta {{port}}: nel dubbio, tutte quelle senza questa porta ({{count}}).",
+          "whichUnknown_many": "Le tue destinazioni coprono tutta la rete {{network}}. Slouchcat non mostra quali contengano i canali della porta {{port}}: nel dubbio, tutte quelle senza questa porta ({{count}}).",
+          "whichUnknown_other": "Le tue destinazioni coprono tutta la rete {{network}}. Slouchcat non mostra quali contengano i canali della porta {{port}}: nel dubbio, tutte quelle senza questa porta ({{count}}).",
+          "outside": "Le tue destinazioni non coprono tutta la rete {{network}}: i canali della porta {{port}} possono trovarsi anche fuori da esse e in quel caso richiedono un’altra destinazione.",
+          "roomAtLimit": "C’è posto solo quando revochi una destinazione che non ti serve o sostituisci singoli indirizzi con una rete {{prefix}}.",
+          "rangeNote": "Un intervallo consente anche tutte le porte intermedie. Se revochi una destinazione, le ricezioni in corso tramite essa terminano entro 5 secondi dal salvataggio.",
+          "portRange": "Usa l’intervallo {{from}}–{{to}} già presente nel campo e la ricezione tramite UDP o RTP. Comprende la porta {{port}} e le porte delle tue altre destinazioni in questa rete."
+        },
+        "progress": "Destinazioni confermate: {{confirmed}} su un massimo di {{max}}",
+        "unsavedCount": "non ancora salvate: {{number}}",
+        "kinds": {
+          "http": "Recupero tramite HTTP o HTTPS",
+          "multicast": "Gruppi multicast tramite UDP o RTP",
+          "udp": "UDP o RTP direttamente da un indirizzo del mittente"
+        },
+        "many": {
+          "title": "Molti gruppi",
+          "size": "Una rete /24 è composta da 16 reti /28. Il loro ultimo numero inizia da 0, 16, 32 e così via fino a 240.",
+          "each": "Ogni rete /28 è una destinazione a sé, con una propria seconda conferma. Usa solo le reti che ti servono davvero.",
+          "limit": "Non sono possibili più di {{max}} destinazioni per sorgente. Con una porta coprono esattamente una rete /24.",
+          "ports": "Una destinazione può anche comprendere un intervallo di al massimo {{ports}} porte adiacenti. Le {{max}} destinazioni coprono allora la stessa rete /24 con tutte le porte di quell’intervallo. Non resta alcuna destinazione per una seconda rete /24 o per porte più distanti tra loro.",
+          "rate": "«{{check}}» funziona al massimo {{max}} volte al minuto. Con più reti, dopo {{max}} verifiche aspetta un minuto prima di verificare le successive.",
+          "v6": "Con IPv6 Slouchcat mostra reti /64. Una destinazione comprende al massimo una rete /124, cioè 16 indirizzi. Per questo nemmeno {{max}} destinazioni coprono mai un’intera rete /64. Usa solo i gruppi o le piccole reti che ti servono davvero."
+        },
+        "limitTitle": "Tutte le {{max}} destinazioni di questa sorgente sono occupate",
+        "maxNext": "Per un’altra destinazione, prima revocane o rimuovine una.",
+        "interfaceMissing": "Nessuna interfaccia scelta",
+        "interfaceMissingBody": "Senza interfaccia Slouchcat non riceve nulla tramite UDP, RTP o multicast per questa sorgente, nemmeno dalle destinazioni confermate.",
+        "summaryNoInterface": "interfaccia mancante"
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4265,7 +4347,7 @@
           "label": "Ricezione",
           "strategy": "Strategia",
           "schedules": "Pianificazioni",
-          "exceptions": "Eccezioni per canale"
+          "exceptions": "Eccezioni"
         },
         "strategy": {
           "on_demand": "Su richiesta",
@@ -4286,12 +4368,13 @@
           "permanent": "Slouchcat riceve il canale 24 ore su 24, anche senza spettatori.",
           "automatic": "Finché qualcuno del nucleo domestico guarda la TV in diretta, il server tiene pronti i canali più guardati degli ultimi 14 giorni, e ancora per 10 minuti dopo.",
           "on_demand": "Ricezione solo quando qualcuno guarda.",
-          "scheduled": "Ricezione in orari fissi."
+          "scheduled": "Ricezione nelle fasce orarie di una pianificazione (scheda «Pianificazioni»), anche senza spettatori; al di fuori, come «Su richiesta».",
+          "permanentDefault": "Ogni canale attivo senza una strategia propria viene ricevuto 24 ore su 24, anche senza spettatori, e occupa un ingresso e una connessione alla sua sorgente."
         },
         "settings": {
-          "cardDefault": "Predefinita per tutti i canali",
+          "cardDefault": "Strategia di ricezione",
           "default": "Predefinita per tutti i canali",
-          "defaultHelp": "Vale per ogni canale senza una strategia propria (scheda «Eccezioni per canale»).",
+          "defaultHelp": "Vale per ogni canale senza una strategia propria (scheda «Eccezioni»).",
           "defaultSchedule": "Pianificazione dell’impostazione predefinita",
           "noSchedule": "Ancora nessuna pianificazione. Creane prima una.",
           "toSchedules": "Vai alle pianificazioni",
@@ -4344,7 +4427,10 @@
           "sourcesNone": "Ancora nessuna sorgente.",
           "sourceSwitch": "Precarica i canali di «{{name}}»",
           "toDiagnostics": "Diagnosi",
-          "saved": "Impostazioni di ricezione salvate."
+          "saved": "Impostazioni di ricezione salvate.",
+          "sourcesMeta": "Precarica per {{number}} di {{max}} sorgenti",
+          "sourcesMetaNone": "Precarica per nessuna sorgente",
+          "idleCheckSix": "Ogni 6 ore: Slouchcat controlla un canale preferito fino a quattro volte al giorno."
         },
         "overHalfTitle": "I canali ricevuti in modo permanente e secondo una pianificazione occupano più della metà degli ingressi.",
         "overHalfBody": "Se uno di essi è in corso senza spettatori, lascia il posto ai nuovi spettatori; la ricezione permanente ha allora delle interruzioni.",
@@ -4380,7 +4466,7 @@
           "weekdays": "Giorni della settimana",
           "from": "Dalle",
           "to": "Alle",
-          "toHelp": "Alle 00:00 significa fino a mezzanotte. Una fascia che finisce prima di iniziare supera la mezzanotte e prosegue nel giorno successivo.",
+          "toHelp": "Una fascia che finisce prima di iniziare supera la mezzanotte e prosegue nel giorno successivo.",
           "addWindow": "Aggiungi fascia oraria",
           "removeWindow": "Rimuovi fascia oraria {{n}}",
           "timeZone": "Fuso orario: {{zone}}",
@@ -4395,7 +4481,8 @@
           "saved": "Pianificazione «{{name}}» salvata.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "fino a mezzanotte (24:00)"
         },
         "exceptions": {
           "strip": "Eccezioni in cifre",
@@ -4405,7 +4492,7 @@
           "channels_one": "{{number}} canale",
           "channels_many": "{{number}} di canali",
           "channels_other": "{{number}} canali",
-          "permanentNote": "occupano in modo permanente {{count}} su {{max}} ingressi",
+          "permanentNote": "con «Pianificata», {{count}} su {{max}} ingressi",
           "caption": "Canali con strategia propria",
           "columns": {
             "channel": "Canale",
@@ -4451,6 +4538,28 @@
         "attempts_other": "{{count}} tentativi",
         "next": "prossimo tentativo: {{time}}",
         "comesBack": "Slouchcat lo riavvia da solo non appena l’ammissione è possibile per 60 secondi di fila."
+      },
+      "notPermitted": {
+        "body": "Non è un guasto. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
+        "title_one": "{{number}} canale di «{{name}}» non è consentito.",
+        "title_many": "{{number}} di canali di «{{name}}» non sono consentiti.",
+        "title_other": "{{number}} canali di «{{name}}» non sono consentiti.",
+        "badge_one": "{{number}} non consentito",
+        "badge_many": "{{number}} non consentiti",
+        "badge_other": "{{number}} non consentiti",
+        "label": "Non consentiti",
+        "stillBlocked_one": "{{number}} canale non è ancora consentito.",
+        "stillBlocked_many": "{{number}} di canali non sono ancora consentiti.",
+        "stillBlocked_other": "{{number}} canali non sono ancora consentiti.",
+        "waiting_one": "{{number}} canale in attesa",
+        "waiting_many": "{{number}} di canali in attesa",
+        "waiting_other": "{{number}} canali in attesa",
+        "stillWaiting_one": "{{number}} canale è ancora in attesa di autorizzazione.",
+        "stillWaiting_many": "{{number}} di canali sono ancora in attesa di autorizzazione.",
+        "stillWaiting_other": "{{number}} canali sono ancora in attesa di autorizzazione.",
+        "stillWaitingAll_one": "Contando quelli disattivati: {{number}}.",
+        "stillWaitingAll_many": "Contando quelli disattivati: {{number}}.",
+        "stillWaitingAll_other": "Contando quelli disattivati: {{number}}."
       },
       "storage": {
         "title": "Timeshift e archiviazione",
@@ -11286,6 +11395,8 @@
       },
       "unavailable": "Al momento non disponibile",
       "disturbed": "Disturbato",
+      "notPermitted": "Non ancora consentito",
+      "notPermittedText": "Vale per tutti i profili. L’amministratore del server può cambiarlo.",
       "noAudio": "Senza audio",
       "noVideo": "Solo audio",
       "groupHead_one": "{{group}} · {{count, number}} canale",
@@ -11391,7 +11502,10 @@
       "at": "Alle {{time}}",
       "actions": "Azioni per {{title}}",
       "preview": "Anteprima",
-      "chooseTime": "Scegli un orario"
+      "chooseTime": "Scegli un orario",
+      "overlayHint": "Invio: guarda un programma in onda, per uno futuro mostra i dettagli · Esc o G chiude",
+      "overlaySwitchHint": "Invio guarda {{channel}} · Esc o G chiude",
+      "cellSwitch": "{{cell}}, Invio passa a questo canale"
     },
     "player": {
       "label": "Lettore TV in diretta",
@@ -11509,12 +11623,14 @@
       "transcodeOff": "Su questo dispositivo il canale si riproduce solo con la conversione, e al momento la conversione è disattivata su questo server.",
       "gone": "Questo canale non esiste più.",
       "unavailable": "Questo canale non è più disponibile.",
+      "notPermitted": "Questo canale non è ancora consentito. Ciò vale per tutti i profili. L’amministratore del server può cambiarlo.",
       "busy": "Il server è occupato. Riprova tra poco.",
       "sourceRefused": "Al momento non è possibile un’altra connessione per questo canale. Prova un altro canale.",
       "failed": "Qualcosa è andato storto. Riprova.",
       "title": "Impossibile riprodurre",
       "retry": "Riprova",
       "otherChannel": "Altro canale",
+      "manageSources": "Gestisci sorgenti",
       "toStart": "Vai alla home",
       "back": "Indietro"
     },
@@ -11636,7 +11752,9 @@
       "channelsHint": "OK guarda · → cuore · Canale +/− una pagina · Cifre: canale per numero",
       "playerHint": "↑ ↓ cambia canale · ← elenco dei canali · → info · OK comandi",
       "guideHint": "OK mostra il programma · OK sul canale guarda · Canale +/− una pagina · Cifre: canale per numero",
-      "guideOverlayHint": "OK: guarda un programma in onda, per uno futuro mostra i dettagli · Indietro o Guide chiude"
+      "guideOverlayHint": "OK: guarda un programma in onda, per uno futuro mostra i dettagli · Indietro o Guide chiude",
+      "reminderHint": "OK: guarda ora",
+      "guideOverlaySwitchHint": "OK guarda {{channel}} · Indietro o Guide chiude"
     },
     "programme": {
       "channelProgramme": "Programmazione del canale",

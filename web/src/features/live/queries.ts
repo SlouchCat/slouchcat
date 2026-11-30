@@ -68,13 +68,21 @@ export const liveFavoritesQuery = queryOptions({
   queryFn: ({ signal }): Promise<LiveChannel[]> => request(api.GET('/live/favorites', { signal })),
 });
 
+const readChannel = (id: number, signal: AbortSignal): Promise<LiveChannel> =>
+  request(api.GET('/live/channels/{channelId}', { params: { path: { channelId: id } }, signal }));
+
 export const liveChannelQuery = (id: number) =>
   queryOptions({
     queryKey: liveKeys.channel(id),
-    queryFn: ({ signal }): Promise<LiveChannel> =>
-      request(
-        api.GET('/live/channels/{channelId}', { params: { path: { channelId: id } }, signal }),
-      ),
+    queryFn: ({ signal }) => readChannel(id, signal),
+    retry: false,
+  });
+
+/** The channel of a reminder that fires: read when its band comes, never an older answer. */
+export const reminderChannelQuery = (id: number, notificationId: number) =>
+  queryOptions({
+    queryKey: [...liveKeys.channel(id), 'reminder', notificationId] as const,
+    queryFn: ({ signal }) => readChannel(id, signal),
     retry: false,
   });
 

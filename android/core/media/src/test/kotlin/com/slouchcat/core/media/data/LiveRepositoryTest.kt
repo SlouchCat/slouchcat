@@ -5,6 +5,7 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.ClientIdentity
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.SlouchcatHttp
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -49,6 +50,18 @@ class LiveRepositoryTest {
         json("""{"items":[${channel(1)}],"total":1,"offset":0}""")
         live.channels(server.url("/"), LiveQuery(), 0, 60)
         assertNull(server.takeRequest().url.queryParameter("group"))
+    }
+
+    /** Contract 1.50.0 adds `not_permitted`; a server before it never sends it, a newer one may send another state. */
+    @Test
+    fun theStateOfAChannelReadsTheNewValueAndOneNobodyKnowsYet() = runTest {
+        val states = listOf("ok", "disturbed", "unknown", "not_permitted", "something_newer")
+        json("""{"items":[${states.mapIndexed { i, state -> channel(i + 1L).replace("\"state\":\"ok\"", "\"state\":\"$state\"") }.joinToString(",")}],"total":5,"offset":0}""")
+        val page = (live.channels(server.url("/"), LiveQuery(), 0, 60) as ApiResult.Ok).value
+        assertEquals(
+            listOf(LiveChannelState.OK, LiveChannelState.DISTURBED, LiveChannelState.UNKNOWN, LiveChannelState.NOT_PERMITTED, LiveChannelState.UNKNOWN_DEFAULT_OPEN_API),
+            page.items.map { it.state },
+        )
     }
 
     @Test

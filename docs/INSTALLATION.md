@@ -508,6 +508,29 @@ wenn der Kanal das Ereignis «Live-TV: Erinnerungen» hat. Dort nennt sie ab Wer
 Sender erst, wenn das Profil in seinen Benachrichtigungen die Titel einschaltet, und bei einem Profil mit PIN nie. Die Uhrzeit steht in der
 Zeitzone der Jobfenster des Servers (`TZ`).
 
+### Empfang von Live-TV: dauerhaft, nach Zeitplan, Vorladen (ab 1.50.0)
+
+Unter Verwaltung → Live-TV → Empfang legst du fest, wie Sender empfangen werden: ab Werk «bei Bedarf» (ein Sender
+läuft, solange jemand schaut), dazu «dauerhaft», «zeitgesteuert» mit benannten Zeitplänen und «automatisch» (die
+Favoriten und die meistgeschauten Sender halten sich bereit, solange jemand schaut). Die Vorgabe gilt für alle
+Sender, eine Ausnahme je Sender geht vor. Dauerhafte Sender und Zeitplan-Sender in ihrem Fenster startet der Server
+**nach einem Neustart von selbst**, gestaffelt im Hintergrund. Sind alle Eingänge belegt, weicht ein dauerhafter
+Sender, den gerade niemand schaut, einem Zuschauer; er heisst dann «zurückgestellt» und kommt von selbst wieder,
+sobald eine Minute lang Platz ist. Ein Sender, den jemand schaut, wird nie unterbrochen.
+
+**Zugänge mit nur einer Verbindung.** Viele Anbieter erlauben nur eine oder wenige gleichzeitige Verbindungen.
+Vorladen (die Nachbarn beim Umschalten) und «automatisch» brauchen zusätzliche Verbindungen. Darum ist der Schalter
+**«Vorladen für Sender dieser Quelle»** bei jeder Quelle ab Werk **aus**; schalte ihn nur bei Quellen ein, die
+mehrere Verbindungen erlauben. Für einen Zugang mit nur einer Verbindung lass ihn aus. Schaltest du ihn trotzdem ein
+und lehnt die Quelle eine weitere Verbindung ab oder trennt sie die ältere, ruht der vorsorgliche Empfang dieser
+Quelle von selbst (30 Minuten, beim nächsten Mal 6, dann 24 Stunden); die Diagnose zeigt «bis wann» und den Hinweis
+«Zugang mit nur einer Verbindung». Ein Neustart vergisst das.
+
+**Ersatzquellen.** Hat ein Sender Ströme aus mehreren Quellen (zusammengeführte Sender), wechselt der Server bei
+einem Ausfall selbst auf den nächsten; wer schaut, bleibt dabei und sieht kurz «Ersatzquelle». Meldungen über
+Ausfälle und zurückgestellte Dauersender gehen an die Administratoren über das Ereignis «Fehler» der
+Benachrichtigungen.
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die

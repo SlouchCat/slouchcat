@@ -574,11 +574,21 @@ function EditorForm({
           collapsible
           icon="list"
           title={t('admin.live.editor.panels.streams')}
-          meta={t('admin.live.editor.streamsSummary', {
-            count: channel.streams.length,
-            number: number.format(channel.streams.length),
-            name: streams[0]?.sourceName ?? '–',
-          })}
+          meta={
+            // Blocked streams are never the active one (the server's rule, contract 1.50.0).
+            channel.status === 'not_permitted'
+              ? t('admin.live.editor.streamsSummaryBlocked', {
+                  count: channel.streams.length,
+                  number: number.format(channel.streams.length),
+                })
+              : t('admin.live.editor.streamsSummary', {
+                  count: channel.streams.length,
+                  number: number.format(channel.streams.length),
+                  name:
+                    streams.find((stream) => stream.state !== 'local_not_allowed')?.sourceName ??
+                    '–',
+                })
+          }
         >
           <div className={styles.stack}>
             <Text tone="secondary">{t('admin.live.editor.streamsHelp')}</Text>
@@ -609,7 +619,7 @@ function EditorForm({
 
         <BandPanel
           collapsible
-          icon="activity"
+          icon="live"
           title={t('admin.live.editor.panels.reception')}
           meta={channelStrategyText(
             t,
@@ -642,6 +652,9 @@ function EditorForm({
                   strategy === 'default'
                     ? channelStrategyText(t, 'default', config.data?.reception.defaultStrategy)
                     : t(`admin.live.reception.strategy.${strategy}`),
+                ...(strategy === 'default'
+                  ? {}
+                  : { description: t(`admin.live.reception.explain.${strategy}`) }),
               }))}
             />
             {draft.strategy === 'scheduled' &&

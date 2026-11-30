@@ -471,6 +471,89 @@ func (q *Queries) ListLiveChannelStreamTargets(ctx context.Context, channelID in
 	return items, nil
 }
 
+const listLiveNotPermittedChannels = `-- name: ListLiveNotPermittedChannels :many
+WITH counted AS (
+    SELECT s.channel_id, s.source_id, s.state
+    FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+    WHERE s.missing_since IS NULL AND src.enabled = 1
+      AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(?1 AS TEXT)) j)
+      AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+      AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+)
+SELECT DISTINCT n.channel_id, n.source_id
+FROM counted n
+JOIN live_visible_channels c ON c.id = n.channel_id
+WHERE n.channel_id IN (SELECT o.channel_id FROM counted o
+                       GROUP BY o.channel_id HAVING sum(o.state <> 'local_not_allowed') = 0)
+ORDER BY n.channel_id, n.source_id
+`
+
+type ListLiveNotPermittedChannelsRow struct {
+	ChannelID int64
+	SourceID  int64
+}
+
+// The one rule for every count of not_permitted (contract 1.50.0): the visible channels (enabled,
+// not missing, not deleted) the viewers see as not_permitted, because every entry that counts is
+// local_not_allowed (model.LiveHealthOf; no_access as in viewer.sql), each with every source it has
+// such an entry of. Per source the rows count; the overview counts each channel once.
+func (q *Queries) ListLiveNotPermittedChannels(ctx context.Context, noAccess string) ([]ListLiveNotPermittedChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveNotPermittedChannels, noAccess)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveNotPermittedChannelsRow{}
+	for rows.Next() {
+		var i ListLiveNotPermittedChannelsRow
+		if err := rows.Scan(&i.ChannelID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSourceHeaderValues = `-- name: ListLiveSourceHeaderValues :many
+SELECT source_id, name, value_enc FROM live_source_headers ORDER BY source_id, position, name
+`
+
+type ListLiveSourceHeaderValuesRow struct {
+	SourceID int64
+	Name     string
+	ValueEnc string
+}
+
+// Every encrypted header value (catalog.SourcesWithoutAccess: can all of them be read?).
+func (q *Queries) ListLiveSourceHeaderValues(ctx context.Context) ([]ListLiveSourceHeaderValuesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceHeaderValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceHeaderValuesRow{}
+	for rows.Next() {
+		var i ListLiveSourceHeaderValuesRow
+		if err := rows.Scan(&i.SourceID, &i.Name, &i.ValueEnc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveSourceHeaders = `-- name: ListLiveSourceHeaders :many
 SELECT source_id, name, value_enc, position FROM live_source_headers WHERE source_id = ? ORDER BY position, name
 `
@@ -638,6 +721,8 @@ SELECT s.source_id,
        count(DISTINCT s.channel_id) AS channels,
        count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL THEN c.id END) AS active,
        count(DISTINCT CASE WHEN c.missing_since IS NOT NULL THEN c.id END) AS missing,
+       count(DISTINCT CASE WHEN c.enabled = 1 AND c.missing_since IS NULL AND s.missing_since IS NULL
+             THEN c.id END) AS offered,
        (SELECT count(*) FROM live_groups g WHERE g.source_id = s.source_id) AS group_count
 FROM live_channel_streams s
 JOIN live_channels c ON c.id = s.channel_id
@@ -650,11 +735,13 @@ type LiveSourceChannelCountsRow struct {
 	Channels   int64
 	Active     int64
 	Missing    int64
+	Offered    int64
 	GroupCount int64
 }
 
 // Numbers of LA-02 per source: channels, active, missing, groups of the list (the groups the source
-// delivers, live_groups, stage 1b).
+// delivers, live_groups, stage 1b); offered: visible channels with a present entry of the source, the
+// denominator of source_not_permitted (stage 3, ListLiveNotPermittedChannels).
 func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChannelCountsRow, error) {
 	rows, err := q.db.QueryContext(ctx, liveSourceChannelCounts)
 	if err != nil {
@@ -669,6 +756,7 @@ func (q *Queries) LiveSourceChannelCounts(ctx context.Context) ([]LiveSourceChan
 			&i.Channels,
 			&i.Active,
 			&i.Missing,
+			&i.Offered,
 			&i.GroupCount,
 		); err != nil {
 			return nil, err

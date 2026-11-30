@@ -46,7 +46,6 @@ import com.slouchcat.app.tv.browse.IconAction
 import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.app.tv.common.LoadableContent
 import com.slouchcat.app.tv.ui.CardShape
-import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.TvActions
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
@@ -59,15 +58,17 @@ import com.slouchcat.app.tv.ui.TvSideMenu
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminderLead
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
+import com.slouchcat.core.browse.live.notPermitted
 import com.slouchcat.core.browse.live.progressAt
+import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -104,6 +105,11 @@ fun programmeImage(server: HttpUrl?, image: com.slouchcat.core.api.generated.mod
  * A row of a programme (`tvp-prw`): the time with the progress or «Vorbei», the channel (not on
  * the channel's own programme, [channel] `null`), title and episode title; OK opens the details.
  * [end]: the actions after the row (a running one: «Einschalten»).
+ *
+ * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation also of what is
+ * to come): the sign and the word, the label says the whole line. Without its confirmation the times
+ * stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
+ * the same (`14` 3.15): by the frame and, as the focus covers that, by «Jetzt».
  */
 @Composable
 fun ProgrammeRow(
@@ -114,6 +120,8 @@ fun ProgrammeRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
+    /** Whose status the row says, also where it does not name the channel: its head may be scrolled away. */
+    of: LiveChannel? = channel,
     /** Around the row and its actions (the page's margins). */
     outer: Modifier = Modifier,
     end: @Composable () -> Unit = {},
@@ -123,7 +131,20 @@ fun ProgrammeRow(
     val time = programme.timeAt(now)
     val range = programmeRange(programme)
     var focused by remember { mutableStateOf(false) }
-    val said = listOfNotNull(range, channel?.name, programme.title, programme.subtitle, note, programmeState(programme, now).takeIf { time != ProgrammeTime.Future }).joinToString(", ")
+    val notPermitted = of?.notPermitted == true
+    val runs = time == ProgrammeTime.Running && !notPermitted
+    val onWithoutRunning = time == ProgrammeTime.Running && notPermitted && channel == null
+    val status = of?.statusAt(time)
+    val said = listOfNotNull(
+        range,
+        stringResource(R.string.live_epg_now).takeIf { onWithoutRunning },
+        channel?.name,
+        programme.title,
+        programme.subtitle,
+        note,
+        programmeState(programme, now).takeIf { runs || time == ProgrammeTime.Past },
+        status?.let { statusLine(it) },
+    ).joinToString(", ")
     Row(outer.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = onClick,
@@ -143,7 +164,7 @@ fun ProgrammeRow(
                 pressedContentColor = c.bg,
             ),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(TvDimens.borderThin, if (time == ProgrammeTime.Running) c.accent else c.frame), shape = shape),
+                border = Border(BorderStroke(TvDimens.borderThin, if (runs || onWithoutRunning) c.accent else c.frame), shape = shape),
                 focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
@@ -157,7 +178,10 @@ fun ProgrammeRow(
                 Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
                     Text(range, style = TvType.bodyStrong, maxLines = 1)
                     when (time) {
-                        ProgrammeTime.Running -> programme.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Progress * PROGRESS_WIDTH) }
+                        ProgrammeTime.Running -> when {
+                            runs -> programme.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Progress * PROGRESS_WIDTH) }
+                            onWithoutRunning -> Text(stringResource(R.string.live_epg_now), style = TvType.label, color = ink ?: c.tx)
+                        }
                         ProgrammeTime.Past -> Text(stringResource(R.string.live_epg_ended), style = TvType.small, color = ink ?: c.tx2)
                         ProgrammeTime.Future -> Unit
                     }
@@ -172,6 +196,7 @@ fun ProgrammeRow(
                     Text(programme.title, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val second = listOfNotNull(programme.subtitle, note).joinToString(stringResource(R.string.format_separator))
                     if (second.isNotEmpty()) Text(second, style = TvType.small, color = ink ?: c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) StatusMark(status, ink = ink)
                 }
                 if (programme.flags.orEmpty().contains(LiveProgrammeFlag.NEW)) Text(stringResource(R.string.live_epg_new), style = TvType.badge, color = ink ?: c.tx2)
             }
@@ -183,7 +208,9 @@ fun ProgrammeRow(
 /**
  * A card of «Jetzt im Fernsehen» and «Gleich im Fernsehen» (`tvpCard`): the image of the programme
  * if there is one, else the logo large on a calm plate; number and name, title, «20:10–22:00 · noch
- * 12 Min.» with the progress, or «ab 21:45».
+ * 12 Min.» with the progress, or «ab 21:45». A channel that waits for its confirmation keeps the
+ * times («20:10–22:00», «ab 21:45») without the rest, then says so; an outage of what runs takes
+ * the place of that line. The label always says the times, and never «Läuft» beside a status.
  */
 @Composable
 fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -191,9 +218,16 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
     val corner = RoundedCornerShape(TvDimens.radiusCard)
     val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
     val p = card.brief()
-    val running = p.timeAt(now) == ProgrammeTime.Running
-    val line = if (running) programmeState(p, now) else stringResource(R.string.live_epg_from, clockText(p.start))
-    val said = listOf(channelTitle(card.channel), card.title, programmeRange(p), line).joinToString(", ")
+    val time = p.timeAt(now)
+    val running = time == ProgrammeTime.Running
+    val status = card.channel.statusAt(time)
+    val range = programmeRange(p)
+    val line = when {
+        !running -> stringResource(R.string.live_epg_from, clockText(p.start))
+        status != null -> range
+        else -> programmeState(p, now)
+    }
+    val said = listOfNotNull(channelTitle(card.channel), card.title, range, line.takeIf { it != range }, status?.let { statusLine(it) }).joinToString(", ")
     Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
         Surface(
             onClick = onClick,
@@ -231,9 +265,10 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
             }
         }
         Text(card.title, style = TvType.bodyStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (card.channel.state == LiveChannelState.DISTURBED && running) StateLine(card.channel)
+        if (status == LiveChannelStatus.Disturbed) StateLine(card.channel)
         else Text(line, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (running) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
+        if (status == LiveChannelStatus.NotPermitted) NotPermittedLine()
+        if (running && status != LiveChannelStatus.NotPermitted) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
     }
 }
 
@@ -285,22 +320,31 @@ fun ProgrammeMenu(
                 programme.subtitle?.let { Text(it, style = TvType.large, color = c.tx, modifier = Modifier.padding(top = TvDimens.s)) }
                 val genres = programme.genres.orEmpty()
                 if (genres.isNotEmpty()) Text(genres.joinToString(stringResource(R.string.format_separator)), style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.xs))
-                Text(
-                    if (time == ProgrammeTime.Past) stringResource(R.string.live_epg_past) else programmeState(p, now),
-                    style = TvType.bodyStrong,
-                    color = c.tx,
-                    modifier = Modifier.padding(top = TvDimens.s),
-                )
-                if (time == ProgrammeTime.Running) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Menu.Width / 2, Modifier.padding(top = TvDimens.xs)) }
+                // A missing confirmation first; the times above stay, but nothing «runs» there.
+                val status = programme.channel.statusAt(time)
+                val notPermitted = status == LiveChannelStatus.NotPermitted
+                val runs = time == ProgrammeTime.Running && !notPermitted
+                if (notPermitted) StatusNote(programme.channel, Modifier.padding(top = TvDimens.s), status)
+                if (runs || time != ProgrammeTime.Running) {
+                    Text(
+                        if (time == ProgrammeTime.Past) stringResource(R.string.live_epg_past) else programmeState(p, now),
+                        style = TvType.bodyStrong,
+                        color = c.tx,
+                        modifier = Modifier.padding(top = TvDimens.s),
+                    )
+                }
+                if (runs) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Menu.Width / 2, Modifier.padding(top = TvDimens.xs)) }
                 if (programme.epgStale == true) {
                     programme.epgAsOf?.let { TvNote(stringResource(R.string.live_epg_asOf, dayText(it) + " " + clockText(it)), small = true, modifier = Modifier.padding(top = TvDimens.s)) }
                 }
-                if (programme.channel.state == LiveChannelState.DISTURBED && time == ProgrammeTime.Running) {
-                    TvNote(stringResource(R.string.live_errors_unreachable, programme.channel.name), tone = NoteTone.Warn, small = true, modifier = Modifier.padding(top = TvDimens.s))
-                }
+                if (status == LiveChannelStatus.Disturbed) StatusNote(programme.channel, Modifier.padding(top = TvDimens.s), status)
                 val reminded = programme.mine?.reminderId != null
                 TvActions(vertical = true) {
-                    var focusSet = false
+                    // «Einschalten» stays where the server offers it (the state may be old), but for a
+                    // channel that waits for its confirmation it is neither the main button nor the
+                    // first focus: «Senderprogramm» is.
+                    val channelFirst = programme.actions.watch && notPermitted
+                    var focusSet = channelFirst
                     fun Modifier.firstFocus(): Modifier = if (!focusSet) {
                         focusSet = true
                         focusRequester(first)
@@ -308,7 +352,13 @@ fun ProgrammeMenu(
                         this
                     }
                     if (programme.actions.watch) {
-                        TvButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(programme.channel) }, icon = SlouchcatIcon.Play.vector, kind = TvButtonKind.Primary, modifier = Modifier.firstFocus().testTag(ProgrammeKeys.WATCH))
+                        TvButton(
+                            stringResource(R.string.live_reminder_switchOn),
+                            onClick = { events.onWatch(programme.channel) },
+                            icon = SlouchcatIcon.Play.vector,
+                            kind = if (notPermitted) TvButtonKind.Standard else TvButtonKind.Primary,
+                            modifier = Modifier.firstFocus().testTag(ProgrammeKeys.WATCH),
+                        )
                     }
                     if (programme.actions.remind || reminded) {
                         val at = lead?.let { programme.start - it.value * MINUTE }
@@ -320,7 +370,7 @@ fun ProgrammeMenu(
                             modifier = Modifier.firstFocus().testTag(ProgrammeKeys.REMIND),
                         )
                     }
-                    TvButton(stringResource(R.string.live_programme_channelProgramme), onClick = { events.onChannelProgramme(programme.channel) }, icon = SlouchcatIcon.List.vector, kind = TvButtonKind.Ghost, modifier = Modifier.firstFocus().testTag(ProgrammeKeys.CHANNEL))
+                    TvButton(stringResource(R.string.live_programme_channelProgramme), onClick = { events.onChannelProgramme(programme.channel) }, icon = SlouchcatIcon.List.vector, kind = TvButtonKind.Ghost, modifier = (if (channelFirst) Modifier.focusRequester(first) else Modifier.firstFocus()).testTag(ProgrammeKeys.CHANNEL))
                 }
                 programme.description?.let { Text(it, style = TvType.body, color = c.tx, modifier = Modifier.padding(top = TvDimens.l)) }
                 val facts = listOfNotNull(

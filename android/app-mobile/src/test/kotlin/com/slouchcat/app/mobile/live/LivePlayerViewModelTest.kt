@@ -5,6 +5,7 @@ import com.slouchcat.core.browse.testing.HTTP_SERVER
 import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSessionState
 import com.slouchcat.core.api.generated.models.LiveTuneRequest.Direction
@@ -176,6 +177,28 @@ class LivePlayerViewModelTest {
         advanceTimeBy(25_000)
         assertTrue(vm.state.value.fallback)
         assertEquals(listOf<LiveMessage>(LiveMessage.SourceSwitched), messages)
+        vm.end()
+        runCurrent()
+    }
+
+    /** What is read after the session's answer is newer: «Jetzt und Danach» of the card and another list. */
+    @Test
+    fun anOutageReadAfterTheSessionsAnswerShows() = runTest(dispatcher) {
+        val vm = LivePlayerViewModel(LiveWatchRoute(2), live, { HTTP_SERVER.address }, guide = { true }) { scope: CoroutineScope ->
+            LiveController(scope, backgroundScope, server, engine, capabilities = { null }, clock = { testScheduler.currentTime })
+        }
+        runCurrent()
+        val row = vm.ui.value.zap.first { it.id == 2L }
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
+        val calm = live.channels
+        live.channels = calm.map { if (it.id == 2L) it.copy(state = LiveChannelState.DISTURBED) else it }
+        vm.refreshNow()
+        runCurrent()
+        assertEquals(LiveChannelState.DISTURBED, vm.state.value.shown(row).state)
+        live.channels = calm
+        vm.chooseList(LiveZapList.Favorites)
+        runCurrent()
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
         vm.end()
         runCurrent()
     }

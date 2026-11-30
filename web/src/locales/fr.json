@@ -2641,6 +2641,9 @@
           "channels_without_epg_other": "{{count}} chaînes actives sans données de programme.",
           "reminders_paused": "Des rappels sont en attente : le type de tâche « Envoyer un rappel » est en pause.",
           "channel_deferred": "La chaîne {{channel}} est reportée depuis {{time}} : {{reason}} Slouchcat la relance automatiquement dès qu’il y a de la place.",
+          "source_not_permitted_one": "{{count, number}} chaîne de la source « {{source}} » n’est pas autorisée. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
+          "source_not_permitted_many": "{{count, number}} de chaînes de la source « {{source}} » ne sont pas autorisées. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
+          "source_not_permitted_other": "{{count, number}} chaînes de la source « {{source}} » ne sont pas autorisées. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
           "storage_problem": "L’emplacement de stockage « Timeshift » signale un problème depuis {{time}}."
         },
         "link": {
@@ -2697,6 +2700,7 @@
           "limitedNote_one": "{{number}} chaîne perturbée",
           "limitedNote_many": "{{number}} de chaînes perturbées",
           "limitedNote_other": "{{number}} chaînes perturbées",
+          "notPermittedNote": "Chaînes non autorisées",
           "noSource": "Aucune source"
         },
         "ingests": {
@@ -3066,10 +3070,15 @@
         "deleteBody_many": "{{count}} de profils l’ont en favori ; ces favoris seront perdus.",
         "deleteBody_other": "{{count}} profils l’ont en favori ; ces favoris seront perdus.",
         "deleted": "Chaîne « {{name}} » supprimée.",
-        "blockedLocal_one": "{{number}} entrée pointe vers une cible du réseau local hors autorisation.",
-        "blockedLocal_many": "{{number}} d’entrées pointent vers des cibles du réseau local hors autorisation.",
-        "blockedLocal_other": "{{number}} entrées pointent vers des cibles du réseau local hors autorisation.",
-        "blockedLocalBody": "Slouchcat ne les a pas appelées et ne s’y connectera jamais tant que vous n’aurez pas autorisé leur cible pour cette source.",
+        "blockedLocal_one": "{{number}} chaîne pointe vers une cible du réseau local hors autorisation.",
+        "blockedLocal_many": "{{number}} de chaînes pointent vers des cibles du réseau local hors autorisation.",
+        "blockedLocal_other": "{{number}} chaînes pointent vers des cibles du réseau local hors autorisation.",
+        "blockedLocalBody_one": "Cette chaîne ne pourra être regardée qu’une fois sa cible autorisée.",
+        "blockedLocalBody_many": "Ces chaînes ne pourront être regardées qu’une fois leurs cibles autorisées.",
+        "blockedLocalBody_other": "Ces chaînes ne pourront être regardées qu’une fois leurs cibles autorisées.",
+        "blockedLocalPast_one": "Lors de cette importation, {{number}} chaîne pointait vers une cible du réseau local hors autorisation.",
+        "blockedLocalPast_many": "Lors de cette importation, {{number}} de chaînes pointaient vers des cibles du réseau local hors autorisation.",
+        "blockedLocalPast_other": "Lors de cette importation, {{number}} chaînes pointaient vers des cibles du réseau local hors autorisation.",
         "held": {
           "missing": "La nouvelle liste compte {{share}} % de chaînes en moins qu’avant. Slouchcat l’a retenue et n’a masqué aucune chaîne.",
           "renamed_one": "Dans la nouvelle liste, {{after}} chaîne sur {{before}} change de nom à la fois. Slouchcat l’a retenue et n’a rien modifié.",
@@ -3099,7 +3108,8 @@
         "wouldMissNote": "Ces chaînes manquent dans la nouvelle liste. Tant que la liste est retenue, elles restent visibles pour les spectateurs.",
         "groupsSkipped_one": "{{number}} nouveau groupe non créé (au plus {{max}} par importation). Il sera créé à la prochaine importation.",
         "groupsSkipped_many": "{{number}} de nouveaux groupes non créés (au plus {{max}} par passage). Ils suivront au prochain passage.",
-        "groupsSkipped_other": "{{number}} nouveaux groupes non créés (au plus {{max}} par importation). Ils seront créés à la prochaine importation."
+        "groupsSkipped_other": "{{number}} nouveaux groupes non créés (au plus {{max}} par importation). Ils seront créés à la prochaine importation.",
+        "blockedLocalWhere": "Après l’enregistrement, la source affiche les réseaux et les ports sous « {{panel}} »."
       },
       "channels": {
         "title": "Chaînes",
@@ -3156,13 +3166,17 @@
         "sourcesValue_one": "{{number}} (active : {{name}})",
         "sourcesValue_many": "{{number}} (active : {{name}})",
         "sourcesValue_other": "{{number}} (active : {{name}})",
+        "notPermittedStreams_one": "{{number}} flux non autorisé",
+        "notPermittedStreams_many": "{{number}} de flux non autorisés",
+        "notPermittedStreams_other": "{{number}} flux non autorisés",
         "status": {
           "available": "Disponible",
           "disturbed": "Perturbée",
           "missing": "Disparue",
           "no_source": "Sans source",
           "inactive": "Désactivée",
-          "new": "Nouvelle"
+          "new": "Nouvelle",
+          "not_permitted": "Cible dans le réseau local non autorisée"
         },
         "statusSince": {
           "disturbed": "Perturbée depuis {{time}}",
@@ -3226,6 +3240,9 @@
         "streamsSummary_one": "{{number}} source, active : {{name}}",
         "streamsSummary_many": "{{number}} de sources, active : {{name}}",
         "streamsSummary_other": "{{number}} sources, active : {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} source, non autorisée",
+        "streamsSummaryBlocked_many": "{{number}} de sources, aucune autorisée",
+        "streamsSummaryBlocked_other": "{{number}} sources, aucune autorisée",
         "streamsHelp": "Si la première source tombe en panne, Slouchcat passe à la suivante.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3324,7 +3341,8 @@
           "reconnecting": "En attente",
           "disturbed": "Perturbée",
           "grace": "Sursis",
-          "deferred": "Reportée"
+          "deferred": "Reportée",
+          "not_permitted": "Cible dans le réseau local non autorisée"
         },
         "attempt": "Tentative {{n}} sur {{of}}",
         "reason": {
@@ -3415,7 +3433,8 @@
           "unreachable": "Injoignable",
           "no_audio": "Pas de son",
           "reconnecting": "Reconnexion",
-          "frozen": "Blocage"
+          "frozen": "Blocage",
+          "not_permitted": "Cible dans le réseau local non autorisée"
         },
         "since": "depuis {{time}}",
         "next": "prochaine tentative à {{time}}",
@@ -3520,8 +3539,18 @@
       "netTargets": {
         "step": "2a · Cibles fixes dans le réseau local",
         "panel": "Cibles dans le réseau local",
-        "intro": "Autorisez un à un chaque appareil du réseau local que cette source a le droit de joindre : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
-        "none": "Aucune cible dans le réseau local.",
+        "intro": "Autorisez chaque cible du réseau local que cette source peut atteindre. Une cible est une adresse avec un port, par exemple 192.168.1.20 et 9981 ou le groupe multicast 239.10.0.1 et 5000 ; avec « {{wide}} », aussi un petit réseau ou une plage de ports. Lors de la vérification, Slouchcat résout un nom d’hôte et enregistre les adresses trouvées.",
+        "own": "Vos cibles dans {{network}} : {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_many": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} chaîne se trouve encore en dehors de ces cibles et reste bloquée. Slouchcat n’autorise pas plus de cibles par source.",
+        "limitBody_many": "{{number}} de chaînes se trouvent encore en dehors de ces cibles et restent bloquées. Slouchcat n’autorise pas plus de cibles par source.",
+        "limitBody_other": "{{number}} chaînes se trouvent encore en dehors de ces cibles et restent bloquées. Slouchcat n’autorise pas plus de cibles par source.",
+        "limitUnsaved": "Les {{max}} cibles sont toutes utilisées. Après l’enregistrement, vous verrez si des chaînes attendent encore.",
+        "takeSingle": "Ajouter comme cible",
+        "takeNewSingle": "Utiliser la nouvelle adresse",
+        "none": "Aucune cible autorisée pour l’instant.",
         "label": "Cibles fixes dans le réseau local",
         "fromHostname": "depuis {{hostname}}",
         "wide": "Réseau ou plage",
@@ -3626,7 +3655,10 @@
           "interface": "Cette interface n’existe pas (ou plus). Choisissez-en une dans la liste.",
           "badUrl": "Adresse non valide. UDP et RTP n’écoutent que sur les ports à partir de 1024.",
           "protocol": "Choisissez comment Slouchcat atteint la cible : récupération via HTTP ou réception via UDP ou RTP.",
-          "privilegedPort": "UDP et RTP n’écoutent que sur les ports à partir de 1024."
+          "privilegedPort": "UDP et RTP n’écoutent que sur les ports à partir de 1024.",
+          "tooFast_one": "« {{check}} » fonctionne au plus {{max}} fois par minute. Attendez encore {{count}} seconde, puis choisissez à nouveau « {{check}} ». Les cibles déjà ajoutées restent dans la liste.",
+          "tooFast_many": "« {{check}} » fonctionne au plus {{max}} fois par minute. Attendez encore {{count}} de secondes, puis choisissez à nouveau « {{check}} ». Les cibles déjà ajoutées restent dans la liste.",
+          "tooFast_other": "« {{check}} » fonctionne au plus {{max}} fois par minute. Attendez encore {{count}} secondes, puis choisissez à nouveau « {{check}} ». Les cibles déjà ajoutées restent dans la liste."
         },
         "toStep": "Retour à l’étape 2 : confirmer la cible",
         "open": "Ouvrir les cibles du réseau local",
@@ -3648,13 +3680,14 @@
         "revokeIdle": "Rien ne passe actuellement par cette source.",
         "revokeAction": "Révoquer",
         "outsideTitle": "Cibles du réseau local hors autorisation",
-        "outside_one": "{{number}} chaîne pointe vers une cible du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
-        "outside_many": "{{number}} de chaînes pointent vers des cibles du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
-        "outside_other": "{{number}} chaînes pointent vers des cibles du réseau local hors autorisation. Slouchcat ne s’y connecte jamais.",
+        "outside_one": "{{number}} chaîne pointe vers une cible du réseau local hors autorisation. Sans autorisation, Slouchcat ne s’y connecte pas.",
+        "outside_many": "{{number}} de chaînes pointent vers des cibles du réseau local hors autorisation. Sans autorisation, Slouchcat ne s’y connecte pas.",
+        "outside_other": "{{number}} chaînes pointent vers des cibles du réseau local hors autorisation. Sans autorisation, Slouchcat ne s’y connecte pas.",
         "outsideLabel": "Réseaux et ports hors autorisation",
         "outsideEntries_one": "{{number}} chaîne",
         "outsideEntries_many": "{{number}} de chaînes",
         "outsideEntries_other": "{{number}} chaînes",
+        "noNetwork": "Slouchcat ne connaît aucun réseau pour ces chaînes. L’adresse et le port figurent dans la liste des chaînes.",
         "udpTitle": "Un appareil du réseau local peut falsifier cette chaîne",
         "multicastMissingBody": "Pour le multicast, le conteneur a besoin du réseau de l’hôte (fichier complémentaire compose.live-hostnet.yaml) ou de son propre réseau. Le guide d’installation présente les deux.",
         "guide": "Guide d’installation : TV en direct depuis le réseau local",
@@ -3669,7 +3702,56 @@
           },
           "epgOnly": "Récupération via HTTP ou HTTPS uniquement : c’est ainsi qu’une source EPG obtient son fichier."
         },
-        "epgIntro": "Autorisez un à un chaque appareil du réseau local depuis lequel cette source EPG récupère son fichier : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 8080. Lors de la vérification, Slouchcat résout un nom d’hôte. Le loopback et le serveur lui-même ne sont jamais autorisés."
+        "epgIntro": "Autorisez un à un chaque appareil du réseau local depuis lequel cette source EPG récupère son fichier : pour chaque cible, une adresse et un port, par exemple 192.168.1.20 et 8080. Lors de la vérification, Slouchcat résout un nom d’hôte. Le loopback et le serveur lui-même ne sont jamais autorisés.",
+        "steps": {
+          "device": "Saisissez l’appareil de ce réseau avec ce port ; s’il y a plusieurs lignes, saisissez chaque appareil séparément.",
+          "check": "Choisissez « {{check}} », puis « {{take}} ».",
+          "save": "Confirmez l’autorisation et choisissez « {{save}} ».",
+          "interface": "Plus bas, dans « {{field}} », choisissez l’interface sur laquelle arrive le flux.",
+          "group": "Saisissez un groupe multicast de l’un de ces réseaux. Avec « {{wide}} », une cible couvre plusieurs groupes consécutifs, {{prefix}} au maximum, et si nécessaire une plage de {{ports}} ports adjacents au maximum.",
+          "sender": "Saisissez l’adresse de l’émetteur d’où provient le flux ; elle appartient à l’un de ces réseaux.",
+          "port": "Utilisez le port de la même ligne et la réception via UDP ou RTP.",
+          "checkWide": "Choisissez « {{check}} ». Pour un réseau, donnez ensuite la seconde confirmation. Choisissez ensuite « {{take}} ».",
+          "revokeFirst": "Plus bas, révoquez d’abord une cible dont vous n’avez pas besoin. « {{add}} » réapparaît ensuite.",
+          "several": "Saisissez chaque cible supplémentaire de la même façon.",
+          "together": "Vous pouvez enregistrer plusieurs cibles ensemble, au plus tard {{minutes}} minutes après le premier « {{check}} ».",
+          "saveWizard": "Confirmez l’autorisation et choisissez « {{next}} ». Les cibles ne sont enregistrées qu’avec « {{apply}} », au plus tard {{minutes}} minutes après le premier « {{check}} ».",
+          "afterRevoke": "Après la révocation, « {{add}} » réapparaît, avec les étapes pour saisir une cible.",
+          "widenGroup_one": "{{count}} de vos cibles ({{ports}}) : si des chaînes du port {{port}} se trouvent dans son réseau, révoquez-la et saisissez-la de nouveau avec la plage {{from}}–{{to}}.",
+          "widenGroup_many": "Vos {{count}} de cibles ({{ports}}) : révoquez chacune de celles dont le réseau contient des chaînes du port {{port}}, puis saisissez-la de nouveau avec la plage {{from}}–{{to}}.",
+          "widenGroup_other": "Vos {{count}} cibles ({{ports}}) : révoquez chacune de celles dont le réseau contient des chaînes du port {{port}}, puis saisissez-la de nouveau avec la plage {{from}}–{{to}}.",
+          "widenFar_one": "{{count}} de vos cibles ({{ports}}) ne peut pas inclure le port {{port}} : une plage contenant les deux aurait plus de {{span}} ports.",
+          "widenFar_many": "Vos {{count}} de cibles ({{ports}}) ne peuvent pas inclure le port {{port}} : une plage contenant les deux aurait plus de {{span}} ports.",
+          "widenFar_other": "Vos {{count}} cibles ({{ports}}) ne peuvent pas inclure le port {{port}} : une plage contenant les deux aurait plus de {{span}} ports.",
+          "whichUnknown_one": "Vos cibles couvrent tout le réseau {{network}}. Slouchcat n’indique pas lesquelles contiennent les chaînes du port {{port}} : dans le doute, toutes celles qui n’ont pas ce port ({{count}}).",
+          "whichUnknown_many": "Vos cibles couvrent tout le réseau {{network}}. Slouchcat n’indique pas lesquelles contiennent les chaînes du port {{port}} : dans le doute, toutes celles qui n’ont pas ce port ({{count}}).",
+          "whichUnknown_other": "Vos cibles couvrent tout le réseau {{network}}. Slouchcat n’indique pas lesquelles contiennent les chaînes du port {{port}} : dans le doute, toutes celles qui n’ont pas ce port ({{count}}).",
+          "outside": "Vos cibles ne couvrent pas tout le réseau {{network}} : des chaînes du port {{port}} peuvent aussi se trouver en dehors et ont alors besoin d’une cible supplémentaire.",
+          "roomAtLimit": "Il n’y a de la place pour elle qu’après avoir révoqué une cible dont vous n’avez pas besoin ou remplacé des adresses isolées par un réseau {{prefix}}.",
+          "rangeNote": "Une plage autorise aussi tous les ports intermédiaires. Si vous révoquez une cible, les réceptions en cours qui passent par elle s’arrêtent dans les 5 secondes qui suivent l’enregistrement.",
+          "portRange": "Utilisez pour cela la plage {{from}}–{{to}}, déjà indiquée dans le champ, et la réception via UDP ou RTP. Elle couvre le port {{port}} et les ports de vos autres cibles dans ce réseau."
+        },
+        "progress": "Cibles confirmées : {{confirmed}} sur {{max}} au maximum",
+        "unsavedCount": "pas encore enregistrées : {{number}}",
+        "kinds": {
+          "http": "Récupération via HTTP ou HTTPS",
+          "multicast": "Groupes multicast via UDP ou RTP",
+          "udp": "UDP ou RTP directement depuis une adresse de l’émetteur"
+        },
+        "many": {
+          "title": "Nombreux groupes",
+          "size": "Un réseau /24 se compose de 16 réseaux /28. Leur dernier nombre commence à 0, 16, 32 et ainsi de suite jusqu’à 240.",
+          "each": "Chaque réseau /28 est une cible à part, avec sa propre seconde confirmation. N’utilisez que les réseaux dont vous avez vraiment besoin.",
+          "limit": "Plus de {{max}} cibles par source, ce n’est pas possible. Avec un seul port, elles couvrent exactement un réseau /24.",
+          "ports": "Une cible peut aussi couvrir une plage de {{ports}} ports adjacents au maximum. Les {{max}} cibles couvrent alors le même réseau /24 avec tous les ports de cette plage. Il ne reste aucune cible pour un second réseau /24 ni pour des ports plus éloignés les uns des autres.",
+          "rate": "« {{check}} » fonctionne au plus {{max}} fois par minute. Avec davantage de réseaux, attendez une minute après {{max}} vérifications avant de vérifier les suivants.",
+          "v6": "En IPv6, Slouchcat affiche des réseaux /64. Une cible couvre au plus un réseau /124, soit 16 adresses. Même {{max}} cibles ne couvrent donc jamais un réseau /64 entier. N’utilisez que les groupes ou petits réseaux dont vous avez vraiment besoin."
+        },
+        "limitTitle": "Les {{max}} cibles de cette source sont toutes utilisées",
+        "maxNext": "Pour ajouter une autre cible, révoquez ou retirez-en d’abord une.",
+        "interfaceMissing": "Aucune interface choisie",
+        "interfaceMissingBody": "Sans interface, Slouchcat ne reçoit rien via UDP, RTP ou multicast pour cette source, pas même depuis les cibles confirmées.",
+        "summaryNoInterface": "interface manquante"
       },
       "refresh": {
         "byHand": "manuellement",
@@ -4265,7 +4347,7 @@
           "label": "Réception",
           "strategy": "Stratégie",
           "schedules": "Planifications",
-          "exceptions": "Exceptions par chaîne"
+          "exceptions": "Exceptions"
         },
         "strategy": {
           "on_demand": "À la demande",
@@ -4286,12 +4368,13 @@
           "permanent": "Slouchcat reçoit la chaîne 24 h/24, même sans spectateurs.",
           "automatic": "Tant que quelqu’un du foyer regarde la TV en direct, le serveur garde prêtes les chaînes les plus regardées des 14 derniers jours, et ce jusqu’à 10 minutes après.",
           "on_demand": "Réception uniquement lorsque quelqu’un regarde.",
-          "scheduled": "Réception à des heures fixes."
+          "scheduled": "Réception dans les plages horaires d’une planification (onglet « Planifications »), même sans spectateurs ; en dehors, comme « À la demande ».",
+          "permanentDefault": "Chaque chaîne active sans stratégie propre est reçue 24 h/24, même sans spectateurs, et occupe une entrée et une connexion à sa source."
         },
         "settings": {
-          "cardDefault": "Réglage par défaut pour toutes les chaînes",
+          "cardDefault": "Stratégie de réception",
           "default": "Réglage par défaut pour toutes les chaînes",
-          "defaultHelp": "S’applique à chaque chaîne sans stratégie propre (onglet « Exceptions par chaîne »).",
+          "defaultHelp": "S’applique à chaque chaîne sans stratégie propre (onglet « Exceptions »).",
           "defaultSchedule": "Planification du réglage par défaut",
           "noSchedule": "Aucune planification pour le moment. Créez-en d’abord une.",
           "toSchedules": "Vers les planifications",
@@ -4344,7 +4427,10 @@
           "sourcesNone": "Aucune source pour le moment.",
           "sourceSwitch": "Précharger les chaînes de la source « {{name}} »",
           "toDiagnostics": "Diagnostic",
-          "saved": "Réglages de réception enregistrés."
+          "saved": "Réglages de réception enregistrés.",
+          "sourcesMeta": "Préchargement pour {{number}} sur {{max}} sources",
+          "sourcesMetaNone": "Préchargement pour aucune source",
+          "idleCheckSix": "Toutes les 6 heures : Slouchcat vérifie une chaîne favorite jusqu’à quatre fois par jour."
         },
         "overHalfTitle": "Les chaînes reçues en permanence et selon une planification occupent plus de la moitié des entrées.",
         "overHalfBody": "Si l’une d’elles fonctionne sans spectateur, elle cède la place aux nouveaux spectateurs ; la réception permanente présente alors des interruptions.",
@@ -4380,7 +4466,7 @@
           "weekdays": "Jours de la semaine",
           "from": "De",
           "to": "À",
-          "toHelp": "À 00:00 signifie jusqu’à minuit. Une plage qui se termine avant de commencer passe minuit et se poursuit le jour suivant.",
+          "toHelp": "Une plage qui se termine avant de commencer passe minuit et se poursuit le jour suivant.",
           "addWindow": "Ajouter une plage horaire",
           "removeWindow": "Retirer la plage horaire {{n}}",
           "timeZone": "Fuseau horaire : {{zone}}",
@@ -4395,7 +4481,8 @@
           "saved": "Planification « {{name}} » enregistrée.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "jusqu’à minuit (24:00)"
         },
         "exceptions": {
           "strip": "Exceptions en chiffres",
@@ -4405,7 +4492,7 @@
           "channels_one": "{{number}} chaîne",
           "channels_many": "{{number}} de chaînes",
           "channels_other": "{{number}} chaînes",
-          "permanentNote": "occupent en permanence {{count}} des {{max}} entrées",
+          "permanentNote": "avec « Planifié », {{count}} entrées sur {{max}}",
           "caption": "Chaînes avec une stratégie propre",
           "columns": {
             "channel": "Chaîne",
@@ -4451,6 +4538,28 @@
         "attempts_other": "{{count}} tentatives",
         "next": "prochaine tentative : {{time}}",
         "comesBack": "Slouchcat relance automatiquement la chaîne dès que l’admission est possible pendant 60 secondes d’affilée."
+      },
+      "notPermitted": {
+        "body": "Ce n’est pas une panne. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
+        "title_one": "{{number}} chaîne de la source « {{name}} » n’est pas autorisée.",
+        "title_many": "{{number}} de chaînes de la source « {{name}} » ne sont pas autorisées.",
+        "title_other": "{{number}} chaînes de la source « {{name}} » ne sont pas autorisées.",
+        "badge_one": "{{number}} non autorisée",
+        "badge_many": "{{number}} non autorisées",
+        "badge_other": "{{number}} non autorisées",
+        "label": "Non autorisées",
+        "stillBlocked_one": "{{number}} chaîne n’est pas encore autorisée.",
+        "stillBlocked_many": "{{number}} de chaînes ne sont pas encore autorisées.",
+        "stillBlocked_other": "{{number}} chaînes ne sont pas encore autorisées.",
+        "waiting_one": "{{number}} chaîne en attente",
+        "waiting_many": "{{number}} de chaînes en attente",
+        "waiting_other": "{{number}} chaînes en attente",
+        "stillWaiting_one": "{{number}} chaîne attend encore l’autorisation.",
+        "stillWaiting_many": "{{number}} de chaînes attendent encore l’autorisation.",
+        "stillWaiting_other": "{{number}} chaînes attendent encore l’autorisation.",
+        "stillWaitingAll_one": "En comptant les chaînes désactivées : {{number}}.",
+        "stillWaitingAll_many": "En comptant les chaînes désactivées : {{number}}.",
+        "stillWaitingAll_other": "En comptant les chaînes désactivées : {{number}}."
       },
       "storage": {
         "title": "Timeshift et stockage",
@@ -11286,6 +11395,8 @@
       },
       "unavailable": "Indisponible pour le moment",
       "disturbed": "Perturbée",
+      "notPermitted": "Pas encore autorisée",
+      "notPermittedText": "S’applique à tous les profils. L’administrateur du serveur peut le modifier.",
       "noAudio": "Sans son",
       "noVideo": "Son seul",
       "groupHead_one": "{{group}} · {{count, number}} chaîne",
@@ -11391,7 +11502,10 @@
       "at": "À {{time}}",
       "actions": "Actions pour {{title}}",
       "preview": "Aperçu",
-      "chooseTime": "Choisir une heure"
+      "chooseTime": "Choisir une heure",
+      "overlayHint": "Entrée : regarder une émission en cours, ou voir les détails d’une émission à venir · Échap ou G ferme",
+      "overlaySwitchHint": "Entrée regarde {{channel}} · Échap ou G ferme",
+      "cellSwitch": "{{cell}}, Entrée bascule sur cette chaîne"
     },
     "player": {
       "label": "Lecteur TV en direct",
@@ -11509,12 +11623,14 @@
       "transcodeOff": "Cette chaîne ne peut être lue sur cet appareil qu’avec conversion, et la conversion est désactivée sur ce serveur pour le moment.",
       "gone": "Cette chaîne n’existe plus.",
       "unavailable": "Cette chaîne n’est plus disponible.",
+      "notPermitted": "Cette chaîne n’est pas encore autorisée. Cela vaut pour tous les profils. L’administrateur du serveur peut le modifier.",
       "busy": "Le serveur est occupé. Veuillez réessayer dans un instant.",
       "sourceRefused": "Aucune autre connexion n’est possible pour cette chaîne pour le moment. Essayez une autre chaîne.",
       "failed": "Une erreur s’est produite. Veuillez réessayer.",
       "title": "Lecture impossible",
       "retry": "Réessayer",
       "otherChannel": "Autre chaîne",
+      "manageSources": "Gérer les sources",
       "toStart": "Aller à l’accueil",
       "back": "Retour"
     },
@@ -11636,7 +11752,9 @@
       "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
       "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes",
       "guideHint": "OK affiche l’émission · OK sur la chaîne regarde · Chaîne +/− une page · Chiffres : chaîne par numéro",
-      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme"
+      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme",
+      "reminderHint": "OK : regarder maintenant",
+      "guideOverlaySwitchHint": "OK regarde {{channel}} · Retour ou Guide ferme"
     },
     "programme": {
       "channelProgramme": "Programme de la chaîne",

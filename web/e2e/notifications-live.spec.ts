@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
-import { liveRight } from './live-stubs';
+import { channel, liveRight } from './live-stubs';
 
 // Live TV in the bell, in the notification channels and in the search (concept 28, stage 2):
 // LS-23 the entries of the kinds live_reminder, live_reminder_dropped and live_schedule_moved with
@@ -231,10 +231,12 @@ test('LS-13: a reminder that fires shows a band at the top until a button is pre
   });
   await page.goto('/');
   const band = page.getByTestId('reminder-band');
-  // The text is the live region; the buttons stand beside it, outside the region.
-  await expect(band.getByRole('status')).toHaveText(
+  // The text is a live region, an empty one for a status that comes later stands beside it; the
+  // buttons are outside of both.
+  await expect(band.getByRole('status')).toHaveText([
     'Beispielkrimi beginnt in 5 Min. auf Testkanal 2',
-  );
+    '',
+  ]);
   await expect(band.getByRole('status').getByRole('link')).toHaveCount(0);
   // It takes no focus; Tab reaches «Einschalten», Enter tunes the channel and the entry is read.
   await expect(band.getByRole('link', { name: 'Einschalten' })).not.toBeFocused();
@@ -286,4 +288,75 @@ test('LS-13: a reminder that fires shows a band at the top until a button is pre
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await expect(band).toHaveCount(0);
+});
+
+test('LS-13: the band says when nobody can watch the channel of the reminder @keyboard', async ({
+  page,
+}) => {
+  const now = new Date('2026-11-28T20:00:00+01:00').getTime();
+  await page.clock.setFixedTime(now);
+  await liveRight(page, true);
+  await stubBell(page, [
+    {
+      id: 9902,
+      kind: 'live_reminder',
+      createdAt: '2026-11-28T19:00:00Z',
+      live: {
+        ref: '01JD0000000000000000000010',
+        title: 'Beispielkrimi mit einem langen Titel',
+        channelId: 2,
+        channelName: 'Testkanal 2',
+        at: now + 5 * 60_000,
+        leadMinutes: 5,
+      },
+    } satisfies Notification,
+  ]);
+  let state: 'not_permitted' | 'ok' | 'error' = 'not_permitted';
+  let reads = 0;
+  await page.route(/\/api\/v1\/live\/channels\/2$/, (route) => {
+    reads += 1;
+    return state === 'error'
+      ? route.fulfill({ status: 500, json: { code: 'internal', status: 500 } })
+      : route.fulfill({ json: channel(2, { state }) });
+  });
+  const band = page.getByTestId('reminder-band');
+  const text = 'Beispielkrimi mit einem langen Titel beginnt in 5 Min. auf Testkanal 2';
+  const watch = band.getByRole('link', { name: 'Einschalten' });
+  const ground = () => watch.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    reads = 0;
+    await page.goto('/watchlist');
+    // The status comes in a region of its own: the text is not read again.
+    await expect(band.getByRole('status')).toHaveText([
+      text,
+      'Noch nicht freigegeben\u00a0· Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    ]);
+    expect(reads).toBe(1);
+    // No button is cut off and nothing is wider than the page.
+    for (const button of [watch, band.getByRole('button', { name: 'Schliessen' })]) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+  const second = await ground();
+  await resetFocus(page);
+  await tabTo(page, watch, 60);
+  await tabTo(page, band.getByRole('button', { name: 'Schliessen' }), 2);
+
+  // Allowed, or no answer: the band as it always is, «Einschalten» first.
+  for (const next of ['ok', 'error'] as const) {
+    state = next;
+    await page.goto('/watchlist');
+    await expect(band.getByRole('status')).toHaveText([text, '']);
+    await expect.poll(ground).not.toBe(second);
+  }
+  await tabTo(page, watch, 60);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/live\/watch\/2$/);
 });

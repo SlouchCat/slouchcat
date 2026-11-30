@@ -382,14 +382,26 @@ function ChannelsContent() {
       key: 'sources',
       header: t('admin.live.channels.columns.sources'),
       width: '15%',
-      cell: (row) =>
-        row.activeSourceName
-          ? t('admin.live.channels.sourcesValue', {
-              count: row.streamCount,
-              number: number.format(row.streamCount),
-              name: row.activeSourceName,
-            })
-          : number.format(row.streamCount),
+      cell: (row) => (
+        <span className={styles.nameText}>
+          {row.activeSourceName
+            ? t('admin.live.channels.sourcesValue', {
+                count: row.streamCount,
+                number: number.format(row.streamCount),
+                name: row.activeSourceName,
+              })
+            : number.format(row.streamCount)}
+          {/* Blocked streams of a channel that runs on another one; else the state says it. */}
+          {row.notPermittedStreams !== undefined && row.status !== 'not_permitted' && (
+            <span className={styles.detail}>
+              {t('admin.live.channels.notPermittedStreams', {
+                count: row.notPermittedStreams,
+                number: number.format(row.notPermittedStreams),
+              })}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'strategy',
@@ -673,12 +685,22 @@ function ChannelsContent() {
                         total: number.format(counts.total),
                       }),
                     },
-                    ...(['disturbed', 'new', 'missing'] as const).map((status) => ({
+                    ...(
+                      [
+                        'disturbed',
+                        ...((counts.byStatus.not_permitted ?? 0) > 0
+                          ? (['not_permitted'] as const)
+                          : []),
+                        'new',
+                        'missing',
+                      ] as const
+                    ).map((status) => ({
                       key: status,
                       label: t(`admin.live.channels.status.${status}`),
                       value: number.format(counts.byStatus[status] ?? 0),
                       tone:
-                        status === 'disturbed' && (counts.byStatus[status] ?? 0) > 0
+                        (status === 'disturbed' || status === 'not_permitted') &&
+                        (counts.byStatus[status] ?? 0) > 0
                           ? ('warning' as const)
                           : undefined,
                     })),

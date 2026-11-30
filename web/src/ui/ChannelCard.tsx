@@ -1,9 +1,9 @@
 import { AppLink } from './AppLink';
+import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
 import { StationLogo } from './StationLogo';
-import { StatusDot } from './StatusDot';
 import { VisuallyHidden } from './VisuallyHidden';
 import styles from './ChannelCard.module.css';
 
@@ -18,10 +18,10 @@ interface ChannelCardProps {
   /** The line under the name («Keine Programmdaten»; the programme from stage 2). */
   caption?: string;
   /**
-   * The server reports the channel disturbed: the word «Gestört» with its sign and the text
-   * «Gerade nicht erreichbar» (14 section 3.2) take the place of the caption.
+   * Why the channel does not play («Gestört · Gerade nicht erreichbar», 14 section 3.2, «Noch
+   * nicht freigegeben»): the line takes the place of the caption.
    */
-  disturbed?: { label: string; text: string };
+  status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
   progress?: { value: number; label: string };
   /**
@@ -68,7 +68,7 @@ export function ChannelCard({
   name,
   logoUrl,
   caption,
-  disturbed,
+  status,
   progress,
   actionLabel,
   href,
@@ -76,12 +76,8 @@ export function ChannelCard({
   focusKey,
 }: ChannelCardProps) {
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({ focusKey });
-  const line = disturbed ? (
-    <span className={styles.disturbed}>
-      <StatusDot state="warning" />
-      <span className={styles.badge}>{disturbed.label}</span>
-      <span>{disturbed.text}</span>
-    </span>
+  const line = status ? (
+    <ChannelStatus status={status} />
   ) : caption ? (
     <span className={styles.caption}>{caption}</span>
   ) : null;
@@ -97,7 +93,7 @@ export function ChannelCard({
         <span className={styles.name}>{name}</span>
         <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
         {line}
-        {progress && !disturbed && <ProgressBar value={progress.value} label={progress.label} />}
+        {progress && !status && <ProgressBar value={progress.value} label={progress.label} />}
       </AppLink>
       {favorite && (
         <FavoriteButton {...favorite} focusKey={focusKey ? `${focusKey}-favorite` : undefined} />

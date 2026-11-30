@@ -296,6 +296,9 @@ type LiveOverview struct {
 	// and the card of the deferred permanent channels; nil = not reported.
 	PrecautionIngests *int
 	DeferredPermanent *LiveDeferredPermanent
+	// NotPermitted is the number of channels the viewers see as not_permitted (contract 1.50.0);
+	// nil = not reported.
+	NotPermitted *int
 	// Stage 4 (contract 1.51.0): the bytes and the number of the session buffers (nil = not reported)
 	// and the health of the location «Timeshift» (empty = not reported).
 	TimeshiftBytes   *int64
@@ -482,6 +485,11 @@ type LiveSource struct {
 	RunningViewers                                              *int // nil = not reported
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
+	// NotPermitted counts the visible channels with a present entry of the source that the viewers
+	// see as not_permitted (contract 1.50.0), Offered all visible channels with one: the
+	// denominator of the attention source_not_permitted.
+	// NotPermittedAttention decides from them.
+	NotPermitted, Offered int
 	// Stage H (contract 1.47.0): the fixed targets in the home network, the interface UDP and RTP
 	// listen on, and the entries of the list outside the targets counted per network and port.
 	LocalTargets    []LiveNetTarget
@@ -563,6 +571,10 @@ type LiveSourceTest struct {
 	Stream          *LiveStreamTest
 	PreviewImportID int64
 	LocalHint       *LiveLocalHint // stage H: only for an address the request itself names (12 O-10)
+	// LocalNotAllowed are the rows of LiveSource.LocalNotAllowed as they would be after the import of
+	// the preview, with the targets of the request (contract 1.50.0, 15 3.4). Only in this answer,
+	// never stored or logged.
+	LocalNotAllowed []LiveLocalNotAllowed
 }
 
 // LiveImport is an import run or a preview.
@@ -643,10 +655,12 @@ type AdminLiveChannelRow struct {
 	Categories       []string
 	StreamCount      int
 	ActiveSourceName string
-	Enabled          bool
-	Status           string
-	StatusSince      time.Time
-	GroupIDs         []int64 // stage 1b: all groups of the channel; nil = absent
+	// NotPermittedStreams counts the present entries that are LiveStreamBlocked (contract 1.50.0).
+	NotPermittedStreams int
+	Enabled             bool
+	Status              string
+	StatusSince         time.Time
+	GroupIDs            []int64 // stage 1b: all groups of the channel; nil = absent
 	// Stage 3: the strategy (LiveStrategyDefault or an exception; empty = absent) and the schedule
 	// of the strategy scheduled.
 	Strategy   string

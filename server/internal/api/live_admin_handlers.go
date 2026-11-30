@@ -58,7 +58,7 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	if o.CPUPct != nil || o.GPUPct != nil || o.RAMBytes != nil || o.RingBytes != nil {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
 	}
-	out.Counts.PrecautionIngests = o.PrecautionIngests
+	out.Counts.PrecautionIngests, out.Counts.ChannelsNotPermitted = o.PrecautionIngests, o.NotPermitted
 	if d := o.DeferredPermanent; d != nil {
 		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
 	}
@@ -193,6 +193,9 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	}
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
+	out.Counts.NotPermitted = &src.NotPermitted
+	needsTargets := src.NotPermittedAttention()
+	out.NotPermittedAttention = &needsTargets
 	out.GuardIncomplete = optTrue(src.GuardIncomplete)
 	if src.EPGOffer != "" {
 		out.EpgOffer = &gen.LiveEpgOffer{Site: src.EPGOffer}
@@ -241,7 +244,8 @@ func toLiveStreamTest(t model.LiveStreamTest) gen.LiveStreamTest {
 
 func toLiveSourceTest(t model.LiveSourceTest) gen.LiveSourceTest {
 	out := gen.LiveSourceTest{Result: gen.LiveSourceTestResult(t.Result), ErrorLine: optPositive(t.ErrorLine),
-		PreviewImportId: optInt64(t.PreviewImportID), LocalHint: toLiveLocalHint(t.LocalHint)}
+		PreviewImportId: optInt64(t.PreviewImportID), LocalHint: toLiveLocalHint(t.LocalHint),
+		LocalNotAllowed: toLiveLocalNotAllowed(t.LocalNotAllowed)}
 	if t.Error != "" {
 		e := gen.LiveSourceTestError(t.Error)
 		out.Error = &e
@@ -317,7 +321,8 @@ func toAdminLiveChannelRow(r model.AdminLiveChannelRow) gen.AdminLiveChannelRow 
 		Logo: &logo, GroupNames: optStrings(r.GroupNames), Country: optString(r.Country), Language: optString(r.Language),
 		Categories: toLiveCategories(r.Categories), StreamCount: r.StreamCount, ActiveSourceName: optString(r.ActiveSourceName),
 		Enabled: r.Enabled, Status: gen.AdminLiveChannelStatus(r.Status), StatusSince: optMs(r.StatusSince), GroupIds: optIDs(r.GroupIDs),
-		Strategy: toLiveChannelStrategy(r.Strategy), ScheduleId: optInt64(r.ScheduleID)}
+		Strategy: toLiveChannelStrategy(r.Strategy), ScheduleId: optInt64(r.ScheduleID),
+		NotPermittedStreams: optPositive(r.NotPermittedStreams)}
 }
 
 func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {

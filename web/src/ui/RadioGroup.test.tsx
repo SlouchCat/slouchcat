@@ -44,3 +44,23 @@ describe('RadioGroup vertical (concept 12)', () => {
     expect(daily).toBeChecked();
   });
 });
+
+describe('RadioGroup options with a description (LA-09)', () => {
+  it('describes each radio button by its own line, outside its name', () => {
+    render(
+      <RadioGroup
+        label="Strategie"
+        orientation="vertical"
+        options={[
+          { value: 'a', label: 'Dauerhaft', description: 'Rund um die Uhr.' },
+          { value: 'b', label: 'Bei Bedarf' },
+        ]}
+      />,
+    );
+    const permanent = screen.getByRole('radio', { name: 'Dauerhaft' });
+    expect(permanent).toHaveAccessibleDescription('Rund um die Uhr.');
+    expect(screen.getByRole('radio', { name: 'Bei Bedarf' })).not.toHaveAttribute(
+      'aria-describedby',
+    );
+  });
+});

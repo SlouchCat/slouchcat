@@ -4,6 +4,7 @@ import { TextLink } from '@/ui';
 import type { Hint } from '../server/parts';
 import { epgMappingHref, epgSourceHref } from './epgFormat';
 import { attentionText, attentionTone, clockText } from './format';
+import { targetsHref } from './netTargets';
 import type { LiveAttention } from './types';
 
 /** Where an entry of «Braucht Aufmerksamkeit» leads (15 section 3.1). */
@@ -23,6 +24,8 @@ function attentionHref(entry: LiveAttention): string {
   )
     return `${paths.adminLiveDiagnostics}?channel=${entry.channelId}`;
   if (entry.sourceId !== undefined) {
+    // Targets that are not confirmed (stage 3): straight to «Ziele im Heimnetz» of the source.
+    if (entry.kind === 'source_not_permitted') return targetsHref(entry.sourceId);
     // A failed or held back import opens the source's last runs (LA-02), the way to LA-04.
     return entry.kind === 'source_import_failed' || entry.kind === 'source_held'
       ? `${paths.adminLiveSources}?open=${entry.sourceId}`
@@ -43,13 +46,16 @@ const LINK_KEY = {
   channels_without_epg: 'admin.live.attention.link.mapping',
   reminders_paused: 'admin.live.attention.link.jobs',
   channel_deferred: 'admin.live.attention.link.streams',
+  source_not_permitted: 'admin.live.netTargets.free',
   storage_problem: 'admin.live.attention.link.storage',
 } as const;
 
 /**
- * The entries of «Braucht Aufmerksamkeit» as hints of the overview (HintList): errors first, then
- * warnings, newest first within each; each with its sentence and the link to its page. The
- * administration's overview (LA-20) shows the first few of them.
+ * The entries of «Braucht Aufmerksamkeit» as hints of the overview (HintList): sources whose
+ * channels wait for «Ziele im Heimnetz» first (`source_not_permitted`, which the server keeps beyond
+ * its 50 entries: so it never ends below them), then errors, then warnings, newest first within
+ * each; each with its sentence and the link to its page. The administration's overview (LA-20)
+ * shows the first few of them.
  */
 export function liveHints(
   t: TFunction,
@@ -60,6 +66,7 @@ export function liveHints(
   return [...attention]
     .sort(
       (a, b) =>
+        Number(a.kind !== 'source_not_permitted') - Number(b.kind !== 'source_not_permitted') ||
         Number(attentionTone(a) !== 'danger') - Number(attentionTone(b) !== 'danger') ||
         b.since - a.since,
     )

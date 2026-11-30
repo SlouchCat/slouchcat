@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
-import { Chip, Notice, SelectField, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
+import { Notice, SelectField, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -24,7 +24,6 @@ import {
   updateLiveSource,
 } from './queries';
 import { FACTORY_STRATEGY, STRATEGIES, precautionText } from './receptionFormat';
-import { Responsibility } from './Responsibility';
 import type { LiveConfig, LiveConfigUpdate, LiveSchedule, LiveSource, LiveStrategy } from './types';
 import { useNow } from './useNow';
 import styles from './Live.module.css';
@@ -34,6 +33,8 @@ const GRACE_SECONDS = [15, 30, 45, 60, 90, 120, 180, 240, 300] as const;
 /** «Arbeitsspeicher für Startpuffer»: 0 = automatic, otherwise 64 MB to 8 GB (04 14.3). */
 const RING_BUDGETS = [0, 64, 128, 256, 512, 1024, 2048, 4096, 8192] as const;
 const IDLE_CHECK_HOURS = [6, 24, 0] as const;
+/** «Ruhende Sender prüfen» every 24 hours from the factory (05 9.5, Marco on 30 November 2026). */
+const IDLE_CHECK_DEFAULT = 24;
 const PER_DIRECTION = [0, 1, 2] as const;
 const PRELOAD_MAX = Array.from({ length: 17 }, (_, index) => index);
 const AUTOMATIC_KEEP = Array.from({ length: 11 }, (_, index) => index);
@@ -72,7 +73,7 @@ export function draftOf(config: LiveConfig, sources: readonly LiveSource[]): Rec
     graceSeconds: reception.graceSeconds,
     maxIngests: String(reception.maxIngests),
     ringBudgetMb: reception.ringBudgetMb,
-    idleCheckHours: config.monitoring.idleCheckHours ?? 6,
+    idleCheckHours: config.monitoring.idleCheckHours ?? IDLE_CHECK_DEFAULT,
     checkOthers: config.monitoring.checkOthers ?? false,
     sources: Object.fromEntries(
       sources.map((source) => [source.id, source.preloadEnabled ?? false]),
@@ -246,7 +247,7 @@ function StrategyForm({
 
   return (
     <div className={styles.stack}>
-      <BandPanel title={t('admin.live.reception.settings.cardDefault')} icon="sliders">
+      <BandPanel title={t('admin.live.reception.settings.cardDefault')} icon="live">
         <SettingRow
           label={t('admin.live.reception.settings.default')}
           help={t('admin.live.reception.settings.defaultHelp')}
@@ -271,12 +272,15 @@ function StrategyForm({
             options={STRATEGIES.map((strategy) => ({
               value: strategy,
               label: t(`admin.live.reception.strategy.${strategy}`),
+              // What the choice does; for «Dauerhaft» what it means as the default of every channel.
+              description: t(
+                strategy === 'permanent'
+                  ? 'admin.live.reception.explain.permanentDefault'
+                  : `admin.live.reception.explain.${strategy}`,
+              ),
             }))}
           />
         </SettingRow>
-        <Text tone="secondary" variant="caption">
-          {t(`admin.live.reception.explain.${draft.defaultStrategy}`)}
-        </Text>
         {draft.defaultStrategy === 'scheduled' && (
           <SettingRow label={t('admin.live.reception.settings.defaultSchedule')}>
             {schedules.length === 0 ? (
@@ -305,6 +309,7 @@ function StrategyForm({
             )}
           </SettingRow>
         )}
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v4')} />
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardPreload')} icon="activity">
@@ -360,6 +365,7 @@ function StrategyForm({
         <Text tone="secondary" variant="caption">
           {t('admin.live.reception.settings.resting')}
         </Text>
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v7')} />
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardAutomatic')} icon="star">
@@ -391,9 +397,6 @@ function StrategyForm({
             <VisuallyHidden>{t('admin.live.reception.settings.automaticFavorites')}</VisuallyHidden>
           </Switch>
         </SettingRow>
-        <Text tone="secondary" variant="caption">
-          {t('admin.live.reception.explain.automatic')}
-        </Text>
       </BandPanel>
 
       <BandPanel title={t('admin.live.reception.settings.cardIngests')} icon="server">
@@ -457,7 +460,15 @@ function StrategyForm({
       <BandPanel title={t('admin.live.reception.settings.cardChecks')} icon="clock">
         <SettingRow
           label={t('admin.live.reception.settings.idleCheck')}
-          help={t('admin.live.reception.settings.idleCheckHelp')}
+          help={[
+            t('admin.live.reception.settings.idleCheckHelp'),
+            // Every 6 hours checks a favourite up to four times a day (15 LA-09).
+            draft.idleCheckHours === 6
+              ? t('admin.live.reception.settings.idleCheckSix')
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           <SelectField
             label={t('admin.live.reception.settings.idleCheck')}
@@ -471,7 +482,10 @@ function StrategyForm({
                   : t('admin.live.reception.settings.idleCheckEvery', { count: hours }),
             }))}
             onChange={(value) =>
-              set('idleCheckHours', IDLE_CHECK_HOURS.find((hours) => String(hours) === value) ?? 6)
+              set(
+                'idleCheckHours',
+                IDLE_CHECK_HOURS.find((hours) => String(hours) === value) ?? IDLE_CHECK_DEFAULT,
+              )
             }
           />
         </SettingRow>
@@ -491,10 +505,12 @@ function StrategyForm({
         meta={
           sources.length === 0
             ? undefined
-            : t('admin.live.overview.strip.ofMax', {
-                count: number.format(preloading),
-                max: number.format(sources.length),
-              })
+            : preloading === 0
+              ? t('admin.live.reception.settings.sourcesMetaNone')
+              : t('admin.live.reception.settings.sourcesMeta', {
+                  number: number.format(preloading),
+                  max: number.format(sources.length),
+                })
         }
       >
         <Text tone="secondary" variant="caption">
@@ -512,11 +528,6 @@ function StrategyForm({
               <Fragment key={source.id}>
                 <SettingRow
                   label={source.name}
-                  labelAddon={
-                    single ? (
-                      <Chip tone="warning">{t('admin.live.precaution.hintChip')}</Chip>
-                    ) : undefined
-                  }
                   help={
                     <>
                       {precautionText(t, { ...source, preloadEnabled: on }, now, locale)}
@@ -554,8 +565,8 @@ function StrategyForm({
         <Text tone="secondary" variant="caption">
           {t('admin.live.reception.schedules.independent')}
         </Text>
+        <Notice tone="info" live={false} title={t('admin.live.responsibility.v7')} />
       </BandPanel>
-      <Responsibility texts={['v4', 'v7']} />
 
       <SaveBar
         dirty={dirty}

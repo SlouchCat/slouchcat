@@ -153,6 +153,7 @@ type plan struct {
 	missing     []int64
 	items       []planItem
 	counts      counters
+	local       map[string]int // the blocked entries per site, each once (LiveSourceTest.LocalNotAllowed); in memory only
 	seen        int
 	present     int // present entries before the run
 	hostMis     bool
@@ -208,7 +209,7 @@ func (s *Service) readState(ctx context.Context, sourceID int64) ([]*existing, m
 // the list and in the source, only with a second matching feature (RD-02); stage 2 the
 // fingerprint of the address (M3U); stage 3 the name with group when unique; otherwise new.
 func (s *Service) compare(list *List, acct *xtreamAccount, tg []netguard.Target, ex []*existing, locks map[int64]map[string]bool, favs map[int64]int) *plan {
-	pl := &plan{epgOffer: offerSite(list.EPGAddress)}
+	pl := &plan{epgOffer: offerSite(list.EPGAddress), local: map[string]int{}}
 	byX := map[int64]*existing{}
 	byTvg := map[string][]*existing{}
 	byFP := map[string][]*existing{}
@@ -285,6 +286,9 @@ func (s *Service) compare(list *List, acct *xtreamAccount, tg []netguard.Target,
 				continue
 			}
 			seenFP[p.fp] = true
+		}
+		if p.local && p.site != "" {
+			pl.local[p.site]++
 		}
 		var match, conflict *existing
 		// Stage 1 with the counter-check of RD-02.

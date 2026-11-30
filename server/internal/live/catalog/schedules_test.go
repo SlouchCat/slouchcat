@@ -370,14 +370,14 @@ func TestReceptionBulkStrategy(t *testing.T) {
 }
 
 // TestReceptionConfig covers LiveConfig.reception and .monitoring of stage 3: the defaults of
-// migration 00096, the ranges (422), the schedule of the default and the change told for every
+// the migrations 00096 and 00097 (checks every 24 hours, 6 can still be chosen), the ranges (422), the schedule of the default and the change told for every
 // channel.
 func TestReceptionConfig(t *testing.T) {
 	h := newHarness(t)
 	rec := listenReception(h)
 	c := must(h.svc.Config(h.ctx))
 	if c.DefaultStrategy != model.LiveStrategyOnDemand || c.DefaultScheduleID != 0 || !c.Preload || c.PreloadPerDirection != 1 ||
-		c.PreloadMax != 4 || c.AutomaticKeep != 3 || !c.AutomaticFavorites || c.IdleCheckHours != 6 || c.CheckOthers {
+		c.PreloadMax != 4 || c.AutomaticKeep != 3 || !c.AutomaticFavorites || c.IdleCheckHours != 24 || c.CheckOthers {
 		t.Errorf("defaults %+v", c)
 	}
 	_, err := h.svc.UpdateConfig(h.ctx, model.LiveConfigUpdate{PreloadPerDirection: ptr(3), PreloadMax: ptr(17), AutomaticKeep: ptr(11),
@@ -408,6 +408,9 @@ func TestReceptionConfig(t *testing.T) {
 	}
 	if !must(h.svc.Schedule(h.ctx, ev.ID)).IsDefault {
 		t.Error("isDefault")
+	}
+	if c = must(h.svc.UpdateConfig(h.ctx, model.LiveConfigUpdate{IdleCheckHours: ptr(6)})); c.IdleCheckHours != 6 {
+		t.Errorf("6 hours: %+v", c)
 	}
 	// Another field keeps the schedule of the default; another default drops it.
 	if c = must(h.svc.UpdateConfig(h.ctx, model.LiveConfigUpdate{IdleCheckHours: ptr(24)})); c.DefaultScheduleID != ev.ID || c.IdleCheckHours != 24 {

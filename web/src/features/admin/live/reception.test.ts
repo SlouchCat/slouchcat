@@ -18,7 +18,12 @@ const config: LiveConfig = {
     automaticKeep: 3,
     automaticFavorites: true,
   },
-  monitoring: { alertAfterMinutes: 10, alertUsedOnly: true, idleCheckHours: 6, checkOthers: false },
+  monitoring: {
+    alertAfterMinutes: 10,
+    alertUsedOnly: true,
+    idleCheckHours: 24,
+    checkOthers: false,
+  },
   epg: { days: 7, lookbackHours: 24, programmeImages: true },
 };
 
@@ -73,7 +78,11 @@ describe('LA-09 «Strategie»: one form for the settings and the switches', () =
       monitoring: { alertAfterMinutes: 10, alertUsedOnly: true },
     };
     const draft = draftOf(older, []);
-    expect(draft).toMatchObject({ defaultStrategy: 'on_demand', preload: true, idleCheckHours: 6 });
+    expect(draft).toMatchObject({
+      defaultStrategy: 'on_demand',
+      preload: true,
+      idleCheckHours: 24,
+    });
   });
 
   it('keeps a typed number of receivers out of range unsaved, but dirty', () => {

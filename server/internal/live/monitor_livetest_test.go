@@ -10,6 +10,10 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 )
 
+// The tests of this file stay serial: they measure when a signal comes from the data rate of a
+// stream, and other streams of parallel tests made one of them late by 2 s (TestMonitorStillPicture
+// in the whole livetest run, 30 November 2026).
+
 // The monitoring runs ten times faster than real time: the thresholds of 15 s and 30 s become
 // 1.5 s and 3 s, long against the 500 ms in which the distributor copies its per-track figures.
 const monSpeed = 10
@@ -30,11 +34,14 @@ func monEnv(t *testing.T, obs *monObs, l *livetest.Loop, fn func(*monKnobs)) *en
 	return e
 }
 
-// monWithin checks that ev came between lo and hi after start.
+// monWithin checks that ev came between lo and hi after start. The upper bound stays as it is on a
+// machine that keeps up; it grows only by the time the machine did not run a timer of the test that
+// was due (monLag), so a loaded machine is not a late event (review of stage 3, L13).
 func monWithin(t *testing.T, what string, ev monEv, start time.Time, lo, hi time.Duration) {
 	t.Helper()
-	if d := ev.at.Sub(start); d < lo || d > hi {
-		t.Fatalf("%s after %v, want %v to %v", what, d, lo, hi)
+	lag := monLag.between(start, ev.at)
+	if d := ev.at.Sub(start); d < lo || d > hi+lag {
+		t.Fatalf("%s after %v, want %v to %v (the machine was late by %v)", what, d, lo, hi, lag)
 	}
 }
 

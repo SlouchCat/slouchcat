@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
 import {
+  ActionMenu,
   AriaButton,
   ConfirmDialog,
   DataTable,
@@ -70,11 +71,33 @@ export function ReceptionSchedulesTab({
       header: t('admin.live.reception.schedules.columns.name'),
       rowHeader: true,
       cell: (schedule) => (
-        <span className={styles.state}>
-          {schedule.name}
-          {schedule.isDefault && (
-            <Chip tone="info">{t('admin.live.reception.schedules.isDefault')}</Chip>
-          )}
+        <span className={styles.rowName}>
+          <span className={styles.state}>
+            {schedule.name}
+            {schedule.isDefault && (
+              <Chip tone="info">{t('admin.live.reception.schedules.isDefault')}</Chip>
+            )}
+          </span>
+          {/* Below 768 px the actions are a menu at the name, never beyond a sideways scroll. */}
+          <span className={styles.narrowOnly}>
+            <ActionMenu
+              rowName={schedule.name}
+              items={[
+                { id: 'edit', label: t('admin.live.reception.schedules.edit'), icon: 'pen' },
+                {
+                  id: 'delete',
+                  label: t('admin.live.reception.schedules.delete'),
+                  icon: 'trash',
+                  danger: true,
+                  disabled: schedule.isDefault,
+                },
+              ]}
+              onAction={(id) => {
+                if (id === 'edit') setEditing(schedule);
+                if (id === 'delete') setDeleting(schedule);
+              }}
+            />
+          </span>
         </span>
       ),
     },
@@ -102,7 +125,7 @@ export function ReceptionSchedulesTab({
       hideHeader: true,
       align: 'end',
       cell: (schedule) => (
-        <span className={`${styles.actions} ${styles.noWrap}`}>
+        <span className={`${styles.actions} ${styles.noWrap} ${styles.wideOnly}`}>
           <AriaButton
             variant="ghost"
             size="sm"

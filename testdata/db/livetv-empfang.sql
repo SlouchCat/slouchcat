@@ -100,6 +100,7 @@ INSERT INTO "goose_db_version" VALUES (93, 93, 1, '2026-11-30 05:00:01 +0000 UTC
 INSERT INTO "goose_db_version" VALUES (94, 94, 1, '2026-11-30 05:00:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (95, 95, 1, '2026-11-30 05:00:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (96, 96, 1, '2026-11-30 09:21:16 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (97, 97, 1, '2026-11-30 13:09:26 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -2710,7 +2711,7 @@ CREATE TABLE live_config (
     CHECK ((default_strategy IS 'scheduled') = (default_schedule_id IS NOT NULL)), preload_global INTEGER NOT NULL DEFAULT 1 CHECK (preload_global IN (0, 1)), preload_per_direction INTEGER NOT NULL DEFAULT 1
     CHECK (preload_per_direction BETWEEN 0 AND 2), preload_max INTEGER NOT NULL DEFAULT 4 CHECK (preload_max BETWEEN 0 AND 16), automatic_keep INTEGER NOT NULL DEFAULT 3 CHECK (automatic_keep BETWEEN 0 AND 10), automatic_favorites INTEGER NOT NULL DEFAULT 1 CHECK (automatic_favorites IN (0, 1)), idle_check_hours INTEGER DEFAULT 6
     CHECK (idle_check_hours IS NULL OR idle_check_hours IN (6, 24)), idle_check_others INTEGER NOT NULL DEFAULT 0 CHECK (idle_check_others IN (0, 1))) STRICT;
-INSERT INTO "live_config" VALUES (1, 6, NULL, 20, 12, 40, 10, 1, 1796090400000, 3, 48, 0, 'scheduled', 2, 0, 2, 6, 5, 0, 24, 1);
+INSERT INTO "live_config" VALUES (1, 6, NULL, 20, 12, 40, 10, 1, 1796090400000, 3, 48, 0, 'scheduled', 2, 0, 2, 6, 5, 0, 6, 1);
 CREATE TABLE live_sources (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL CHECK (kind IN ('m3u_url', 'm3u_file', 'xtream', 'single')),
@@ -3290,6 +3291,14 @@ CREATE TABLE live_reception_windows (
 INSERT INTO "live_reception_windows" VALUES (1, 1, 31, 1080, 1410);
 INSERT INTO "live_reception_windows" VALUES (2, 1, 96, 1320, 120);
 INSERT INTO "live_reception_windows" VALUES (3, 2, 127, 1200, 1440);
+CREATE TABLE live_channel_checks (
+    channel_id INTEGER NOT NULL PRIMARY KEY REFERENCES live_channels (id),
+    checked_at INTEGER NOT NULL,
+    reason     TEXT    NOT NULL CHECK (reason IN ('favorite', 'other', 'schedule'))
+) STRICT, WITHOUT ROWID;
+INSERT INTO "live_channel_checks" VALUES (1, 1796095800000, 'schedule');
+INSERT INTO "live_channel_checks" VALUES (2, 1796101500000, 'favorite');
+INSERT INTO "live_channel_checks" VALUES (6, 1796101600000, 'other');
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');

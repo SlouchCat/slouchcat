@@ -16335,10 +16335,17 @@ export interface components {
         LiveCategory: "general" | "news" | "sports" | "movies_series" | "documentary" | "kids" | "music" | "culture" | "regional" | "entertainment" | "other";
         /**
          * @description Health of the channel on the server: `disturbed` when a stream fails longer than the threshold.
-         *     A disturbed channel stays visible and may be tuned (LS-02).
+         *     A disturbed channel stays visible and may be tuned (LS-02). `not_permitted` since contract
+         *     1.50.0: every stream of the channel that counts points to the home network outside the fixed
+         *     targets the administrator confirmed («Ziel im Heimnetz nicht freigegeben», 12 4.5). That is a
+         *     missing confirmation, not an outage: the server never connects, and a tune ends with
+         *     `live_channel_not_permitted`. A stream counts when it is present, its source is turned on and
+         *     the access of the source is there; the first one the server connects to decides. Without a
+         *     stream that counts the state is `unknown`. A client that does not know the value treats it
+         *     like `unknown`.
          * @enum {string}
          */
-        LiveChannelState: "ok" | "disturbed" | "unknown";
+        LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted";
         /**
          * @default number
          * @enum {string}
@@ -16502,10 +16509,12 @@ export interface components {
              * @description `live_source_unreachable`: no first byte within deadline 1 (15 s) on every stream.
              *     `live_source_no_picture`: no tables and keyframe within deadline 2. `live_start_timeout`: no
              *     first segment within deadline 3 or 90 s in total. `live_source_rejected`: the source refuses a
-             *     further connection (04 5.3).
+             *     further connection (04 5.3). `live_channel_not_permitted` (since contract 1.50.0): every
+             *     stream of the channel is a target in the home network the administrator has not confirmed
+             *     (`LiveChannelState` `not_permitted`); nothing was connected, and trying again does not help.
              * @enum {string}
              */
-            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity";
+            code: "live_source_unreachable" | "live_source_no_picture" | "live_start_timeout" | "live_source_rejected" | "transcode_busy" | "live_capacity" | "live_channel_not_permitted";
         };
         LiveTrack: {
             index: number;
@@ -16693,8 +16702,19 @@ export interface components {
                  *     `automatic` or a check («Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer», LA-01).
                  */
                 precautionIngests?: number;
+                /**
+                 * @description Since contract 1.50.0. Channels the viewers see as `not_permitted`
+                 *     (`LiveChannelState`), by the same rule as `LiveSource.counts.notPermitted`, each
+                 *     counted once, also when several of its sources are blocked. So it can be less than
+                 *     the sum over the sources.
+                 */
+                channelsNotPermitted?: number;
             };
-            /** @description «Braucht Aufmerksamkeit», newest first. */
+            /**
+             * @description «Braucht Aufmerksamkeit», newest first. At most 50 entries, the newest ones; since contract
+             *     1.50.0 an entry `source_not_permitted` is never cut, however old it is, so only more than 50
+             *     of those make the list longer.
+             */
             attention: components["schemas"]["LiveAttention"][];
             resources?: components["schemas"]["LiveResources"];
             setup: {
@@ -16754,8 +16774,13 @@ export interface components {
              *     `reminders_paused` (the job type `livetv.reminder.fire` is paused: reminders wait); since
              *     contract 1.50.0 `channel_deferred` (a permanent or scheduled channel has been «zurückgestellt»
              *     for more than 10 minutes, `channelId`, `channelName`, `code` the cause of
-             *     `LiveDeferral.cause`); since contract 1.51.0 `storage_problem` (the location «Timeshift» is
-             *     not ready, `code` its health `low`, `full`, `missing` or `unwritable`).
+             *     `LiveDeferral.cause`) and `source_not_permitted` (an enabled source: at least one and at
+             *     least half of its channels are `not_permitted` for the viewers, `sourceId`, `sourceName`,
+             *     `count` = `LiveSource.counts.notPermitted`; the half is of the channels that are enabled,
+             *     not missing, not deleted and have a present entry of this source, not of
+             *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source); since
+             *     contract 1.51.0 `storage_problem` (the location «Timeshift» is not ready, `code` its health
+             *     `low`, `full`, `missing` or `unwritable`).
              */
             kind: string;
             /**
@@ -16789,10 +16814,13 @@ export interface components {
         /**
          * @description «grace» = the last viewer left, the receiver runs on for the grace time. Since contract 1.50.0
          *     `deferred` («zurückgestellt»): a permanent or scheduled channel that could not start, or one
-         *     without a consumer that gave way to a viewer; it comes back by itself (`LiveIngest.deferred`).
+         *     without a consumer that gave way to a viewer; it comes back by itself (`LiveIngest.deferred`);
+         *     and `not_permitted` («Ziel im Heimnetz nicht freigegeben»): a permanent or scheduled channel
+         *     that waits for the confirmation of its targets in the home network, with the error
+         *     `live_channel_not_permitted`. It has no receiver and is no outage.
          * @enum {string}
          */
-        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace" | "deferred";
+        LiveIngestState: "connecting" | "running" | "reconnecting" | "disturbed" | "grace" | "deferred" | "not_permitted";
         /**
          * @description Since contract 1.50.0 (04 5.3, 8.2, E-28-30 (a), SM-58). Why a permanent or scheduled channel is
          *     «zurückgestellt»: `capacity` (the cap of receivers or the byte budget is reached), `source_rejected`
@@ -17038,7 +17066,25 @@ export interface components {
                 groups: number;
                 orphans: number;
                 orphanFavorites: number;
+                /**
+                 * @description Since contract 1.50.0. Channels with an entry of this source that counts and that the
+                 *     viewers see as `not_permitted` (`LiveChannelState`): enabled, not missing, not deleted,
+                 *     and every entry that counts, of every source, is `local_not_allowed`. A disabled
+                 *     channel or one that another source serves does not count, and a source that is off or
+                 *     without its access has none. A channel blocked at several sources
+                 *     counts at each of them. `localNotAllowed` names the networks and ports of the list of
+                 *     this source.
+                 */
+                notPermitted?: number;
             };
+            /**
+             * @description Since contract 1.50.0. This source needs «Ziele im Heimnetz»: it is turned on, and at least
+             *     one and at least half of the channels it offers are `not_permitted` for the viewers
+             *     (`counts.notPermitted`). The same decision as the entry `source_not_permitted` of
+             *     `LiveOverview.attention`, so a page of the source needs no overview. Always present,
+             *     `false` without the need; decided at every read. Absent on an older server.
+             */
+            notPermittedAttention?: boolean;
             /**
              * @description Since contract 1.47.0 (stage H). The fixed targets in the home network confirmed for this
              *     source; every connection of the source (list, channel, redirect, variant, segment, key) may
@@ -17334,6 +17380,16 @@ export interface components {
              * @description A run with outcome `preview`, kept 1 hour; read with `getLiveSourceImport`.
              */
             previewImportId?: number;
+            /**
+             * @description Since contract 1.50.0 (15 3.4, 12 4.5). Only with `previewImportId`: the entries of the
+             *     list in the home network outside the fixed targets, per network (/24 or /64), port and
+             *     scheme, the rows `LiveSource.localNotAllowed` would have after this import. The targets of
+             *     the request count as confirmed, without any in the request the stored ones of the source.
+             *     An entry the list names twice counts once, so the sum can be less than
+             *     `LiveImport.counts.blockedLocal`. Never an address. Absent without such entries. Only in
+             *     this answer, nothing of it is stored or logged.
+             */
+            localNotAllowed?: components["schemas"]["LiveLocalNotAllowed"][];
             localHint?: components["schemas"]["LiveLocalHint"];
         };
         /**
@@ -17432,8 +17488,17 @@ export interface components {
             /** Format: int64 */
             jobId: number;
         };
-        /** @enum {string} */
-        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new";
+        /**
+         * @description The state of LA-05, its filter and the key of `AdminLiveChannelPage.counts.byStatus`. Since
+         *     contract 1.50.0 `not_permitted` («Ziel im Heimnetz nicht freigegeben»): every stream of an
+         *     enabled channel that counts (`LiveChannelState`) is `local_not_allowed`. That is a missing
+         *     confirmation, not an outage, as for the viewers. With a further stream that is not blocked,
+         *     that one decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
+         *     `AdminLiveChannel.streams[].state` show the blocked ones. Without a stream that counts the
+         *     health is unknown, which is `available` here.
+         * @enum {string}
+         */
+        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted";
         /** @description One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28). */
         AdminLiveChannelRow: {
             /** Format: int64 */
@@ -17450,7 +17515,17 @@ export interface components {
             language?: string;
             categories?: components["schemas"]["LiveCategory"][];
             streamCount: number;
+            /**
+             * @description The source of the stream that decides the state (`LiveChannelState`); absent without one
+             *     that counts and when that one is blocked (`local_not_allowed`).
+             */
             activeSourceName?: string;
+            /**
+             * @description Since contract 1.50.0. Streams that count (`LiveChannelState`) and are `local_not_allowed`
+             *     («Ziel im Heimnetz nicht freigegeben»), whatever the status; absent without one. With `status` `available`
+             *     the channel runs on another stream and is no outage.
+             */
+            notPermittedStreams?: number;
             enabled: boolean;
             status: components["schemas"]["AdminLiveChannelStatus"];
             /** Format: int64 */
@@ -17813,7 +17888,8 @@ export interface components {
                 alertUsedOnly: boolean;
                 /**
                  * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
-                 *     before their window are checked, in hours; 0 = no checks (default 6).
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
                  * @enum {integer}
                  */
                 idleCheckHours?: 0 | 6 | 24;
@@ -17901,7 +17977,8 @@ export interface components {
                 alertUsedOnly?: boolean;
                 /**
                  * @description Since contract 1.50.0 (05 9.5). How often idle favourites and channels with a schedule
-                 *     before their window are checked, in hours; 0 = no checks (default 6).
+                 *     before their window are checked, in hours; 0 = no checks (default 24). A channel is never
+                 *     checked again before this time passed.
                  * @enum {integer}
                  */
                 idleCheckHours?: 0 | 6 | 24;
@@ -18533,9 +18610,12 @@ export interface components {
              * @description Since contract 1.50.0 also `frozen`: the transport stands still (no data, the clock of the
              *     stream stands or an HLS list does not move on, 05 9.1). A still picture with moving data is
              *     not detected (stage E). `no_audio` since 1.50.0 also for announced sound without data.
+             *     `not_permitted` since 1.50.0 («Ziel im Heimnetz nicht freigegeben»): a permanent or
+             *     scheduled channel waits for the confirmation of its targets. It is no outage, was never
+             *     connected and has no retry that helps (`nextAttempt` is absent).
              * @enum {string}
              */
-            kind: "unreachable" | "frozen" | "no_audio" | "reconnecting";
+            kind: "unreachable" | "frozen" | "no_audio" | "reconnecting" | "not_permitted";
             /** Format: int64 */
             since: number;
             /** Format: int64 */
@@ -32549,7 +32629,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value.
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;
@@ -32612,7 +32693,8 @@ export interface operations {
                      *     the receiver runs), `params` (until the stream parameters are known), `segment` (until
                      *     the first segment of the session is ready) and `total`; a part that did not happen is
                      *     absent, for example `receive` of a channel already received. For the measuring hooks of
-                     *     the clients, no target value.
+                     *     the clients, no target value. Only for the main profile of an administrator: the
+                     *     times tell whether somebody else receives the channel already.
                      */
                     "Server-Timing"?: string;
                     [name: string]: unknown;

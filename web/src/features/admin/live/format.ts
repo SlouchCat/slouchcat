@@ -5,6 +5,7 @@ import { formatBitrate } from '@/lib/format';
 import type {
   AdminLiveChannelStatus,
   LiveAttention,
+  LiveIngest,
   LiveIngestState,
   LiveSourceRefresh,
   LiveEvent,
@@ -20,6 +21,8 @@ export const STATUS_DOT = {
   no_source: 'warning',
   inactive: 'pending',
   new: 'active',
+  // Waits for «Ziele im Heimnetz», no outage (contract 1.50.0).
+  not_permitted: 'warning',
 } as const satisfies Record<AdminLiveChannelStatus, string>;
 
 /** The dot of a receiver's state (LA-12 «Empfang»; «zurückgestellt» since stage 3). */
@@ -30,7 +33,14 @@ export const INGEST_DOT = {
   grace: 'pending',
   disturbed: 'danger',
   deferred: 'warning',
+  not_permitted: 'warning',
 } as const satisfies Record<LiveIngestState, string>;
+
+/**
+ * A channel that waits for a confirmation stands in the list of the receivers but has none and
+ * takes no place (contract 1.50.0).
+ */
+export const hasReceiver = (ingest: Pick<LiveIngest, 'state'>) => ingest.state !== 'not_permitted';
 
 /**
  * Scheme, host and port of an address as the administration shows it (15 Grundsatz 5): «https ·
@@ -115,6 +125,9 @@ const KNOWN_CODES = new Set([
 export function codeText(t: TFunction, code: string | undefined, of?: 'epg'): string {
   if (!code) return t('admin.live.code.unknown', { code: '–' });
   if (of === 'epg' && code === 'too_large') return t('admin.live.code.epgTooLarge');
+  // The start of a channel that ended because none of its targets is confirmed (LA-12): the same
+  // words as at its streams.
+  if (code === 'live_channel_not_permitted') return t('admin.live.code.local_not_allowed');
   return KNOWN_CODES.has(code)
     ? t(`admin.live.code.${code}` as 'admin.live.code.timeout')
     : t('admin.live.code.unknown', { code });
@@ -262,6 +275,8 @@ const ATTENTION_KINDS = new Set([
   'reminders_paused',
   // Reception (stage 3, contract 1.50.0): a permanent or scheduled channel deferred > 10 min.
   'channel_deferred',
+  // At least half of the channels of a source wait for «Ziele im Heimnetz» (stage 3).
+  'source_not_permitted',
   // The storage location «Timeshift» (stage 4, contract 1.51.0); its health is the code.
   'storage_problem',
 ]);

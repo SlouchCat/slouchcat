@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -31,7 +32,7 @@ func TestPreloadNeighbours(t *testing.T) {
 		{"round at the end", 60, 0, model.LiveTuneNext, 1, 4, []int64{10, 50}},
 		{"round at the start", 10, 0, model.LiveTunePrevious, 1, 4, []int64{60, 20}},
 		{"more than 2 per direction is 2", 30, 0, model.LiveTuneNext, 5, 16, []int64{40, 20, 50, 10}},
-		{"none per direction: only the one seen before", 30, 50, model.LiveTuneNext, 0, 4, []int64{50}},
+		{"none per direction: nothing, not even the one seen before", 30, 50, model.LiveTuneNext, 0, 4, nil},
 		{"cap 0: nothing", 30, 50, model.LiveTuneNext, 1, 0, nil},
 		{"not in the list: where the client would switch", 99, 0, model.LiveTuneNext, 1, 4, []int64{10, 60}},
 	} {
@@ -132,5 +133,142 @@ func TestPreloadServerTiming(t *testing.T) {
 		{Name: "total", Duration: 80 * time.Millisecond}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("live: %+v", got)
+	}
+}
+
+// preEnv is a reception environment (set clock, receivers that connect nowhere) with the
+// preloading on channels 1 to 10, every source with the switch on.
+func preEnv(t *testing.T, perDir, limit int) (*rcpEnv, *preloader) {
+	t.Helper()
+	e := rcpNew(t, 10, 16)
+	e.res.setConfig(func(c *model.LiveConfig) {
+		c.Preload, c.PreloadPerDirection, c.PreloadMax, c.EffectiveRingBudgetMB = true, perDir, limit, 512
+	})
+	return e, e.s.pre.(*preloader)
+}
+
+// preZap reports a switch of session to channel on the list of channels 1 to 10.
+func preZap(p *preloader, session string, channel int64) {
+	list := zapList{key: "all", channels: func(context.Context) ([]int64, error) {
+		return []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, nil
+	}}
+	p.zapped(zap{session: session, channel: channel, dir: model.LiveTuneNext, list: list})
+}
+
+// planning reports whether a plan of the session runs.
+func (p *preloader) planningOf(session string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	st := p.sessions[session]
+	return st != nil && st.planning
+}
+
+// TestPreloadMaxConcurrentPlans (review of stage 3, M5): two sessions plan at once under
+// preload_max 1; the place counts from the moment a plan acquires it, so the second plan takes
+// nothing while the first one is still acquiring.
+func TestPreloadMaxConcurrentPlans(t *testing.T) {
+	e, p := preEnv(t, 1, 1)
+	a, b := e.viewer(1, "A"), e.viewer(5, "B")
+	defer a.Release(EndOther)
+	defer b.Release(EndOther)
+	gate := make(chan struct{})
+	e.res.mu.Lock()
+	e.res.gate[2], e.res.gate[6] = gate, gate
+	e.res.mu.Unlock()
+	preZap(p, "A", 1)
+	preZap(p, "B", 5)
+	e.tick(3 * time.Second)
+	rcpEventually(t, "one plan acquires, the other is done or acquires too", func() bool {
+		n := e.res.channelCalls(2) + e.res.channelCalls(6)
+		return n == 2 || (n == 1 && (!p.planningOf("A") || !p.planningOf("B")))
+	})
+	n := e.res.channelCalls(2) + e.res.channelCalls(6)
+	close(gate)
+	if n != 1 {
+		t.Fatalf("%d preloads acquired at once under preload_max 1", n)
+	}
+	rcpEventually(t, "the plans end", func() bool { return !p.planningOf("A") && !p.planningOf("B") })
+	p.mu.Lock()
+	got := len(p.preloadedLocked())
+	p.mu.Unlock()
+	if got != 1 {
+		t.Fatalf("%d channels preloaded, want 1", got)
+	}
+}
+
+// TestPreloadStalePlanStops (review of stage 3, L7): a plan that waits for the start of a neighbour
+// ends at once when the session switches on, not after the deadline of the first byte.
+func TestPreloadStalePlanStops(t *testing.T) {
+	e, p := preEnv(t, 1, 4)
+	a := e.viewer(1, "A")
+	defer a.Release(EndOther)
+	e.setMode(2, "wait") // the neighbour connects and never runs
+	preZap(p, "A", 1)
+	e.tick(3 * time.Second)
+	rcpEventually(t, "the plan waits for channel 2", func() bool { return e.res.channelCalls(2) == 1 })
+	if !p.planningOf("A") {
+		t.Fatal("no plan under way")
+	}
+	preZap(p, "A", 7) // a switch: the plan is stale
+	rcpEventually(t, "the stale plan ends", func() bool { return !p.planningOf("A") })
+}
+
+// TestPreloadStopWaits (review of stage 3, L10): stop returns only when the plans under way are
+// done, so none outlives the shutdown. In the bubble of synctest «stop has not returned» needs no
+// time to pass: every goroutine waits, and the gate is all they wait for.
+func TestPreloadStopWaits(t *testing.T) { synctest.Test(t, testPreloadStopWaits) }
+
+func testPreloadStopWaits(t *testing.T) {
+	e, p := preEnv(t, 1, 4)
+	a := e.viewer(1, "A")
+	defer a.Release(EndOther)
+	gate := make(chan struct{})
+	e.res.mu.Lock()
+	e.res.gate[2] = gate
+	e.res.mu.Unlock()
+	preZap(p, "A", 1)
+	e.tick(3 * time.Second)
+	rcpEventually(t, "the plan acquires channel 2", func() bool { return e.res.channelCalls(2) == 1 })
+	stopped := make(chan struct{})
+	go func() {
+		p.stop()
+		close(stopped)
+	}()
+	synctest.Wait()
+	select {
+	case <-stopped:
+		close(gate)
+		t.Fatal("stop returned while a plan was under way")
+	default:
+	}
+	close(gate)
+	<-stopped
+}
+
+// TestPreloadZapUIOpenBound (review of stage 3, S4): zapUiOpen extends the preloads only within
+// 10 minutes after the last switch; an overlay left open holds no connection for good.
+func TestPreloadZapUIOpenBound(t *testing.T) {
+	e, p := preEnv(t, 1, 4)
+	preZap(p, "A", 1)
+	expired := func() bool {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.sessions["A"].expired
+	}
+	e.tick(4 * time.Minute)
+	if !expired() {
+		t.Fatal("the preloads did not end after 3 minutes")
+	}
+	p.zapUIOpen("A")
+	if expired() {
+		t.Fatal("zapUiOpen within 10 minutes did not start them again")
+	}
+	e.tick(7 * time.Minute)
+	if !expired() {
+		t.Fatal("the preloads did not end again")
+	}
+	p.zapUIOpen("A") // 11 minutes after the switch
+	if !expired() {
+		t.Fatal("zapUiOpen 11 minutes after the last switch started the preloads again")
 	}
 }

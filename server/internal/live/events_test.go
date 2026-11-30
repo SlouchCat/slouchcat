@@ -156,7 +156,7 @@ func TestNotifyAlerts(t *testing.T) {
 	cancel()
 	a.Outage(t.Context(), 1, 0, since)
 	a.Outage(t.Context(), 99, 1, since) // the channel is gone
-	a.Deferred(t.Context(), 1, DeferCapacity, since)
+	a.Deferred(t.Context(), []DeferredReport{{ChannelID: 1, Cause: DeferCapacity, Since: since}})
 	a.DeferredAtStart(t.Context(), 4)
 	a.Wait()
 	got := map[string]alertCall{}
@@ -184,6 +184,9 @@ func TestNotifyAlerts(t *testing.T) {
 	start := time.Now()
 	for range alertSlots + 3 {
 		a.DeferredAtStart(t.Context(), 1)
+	}
+	if a.Outage(t.Context(), 1, 1, since) || a.Deferred(t.Context(), []DeferredReport{{ChannelID: 1}}) {
+		t.Error("a report without a free place counts as taken")
 	}
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("the calls waited %v for the notifier", d)

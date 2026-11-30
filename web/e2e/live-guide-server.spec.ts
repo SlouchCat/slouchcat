@@ -372,7 +372,7 @@ test('LS-13 and LS-23: a reminder that fires is in the bell and in the band @key
   // The band at the top of every page, under the header, until a button is pressed.
   await page.goto(`${server.url}/live/guide`);
   const band = page.getByTestId('reminder-band');
-  await expect(band.getByRole('status')).toHaveText(
+  await expect(band.getByRole('status').first()).toHaveText(
     /^Kochstudio beginnt in \d Min\. auf Testsender 001$/,
   );
   const header = (await page.getByRole('banner').boundingBox())!;

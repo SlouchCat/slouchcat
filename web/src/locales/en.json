@@ -2560,6 +2560,8 @@
           "channels_without_epg_other": "{{count}} active channels without programme data.",
           "reminders_paused": "Reminders are waiting: the job type «Deliver a reminder» is paused.",
           "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
+          "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
+          "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network.",
           "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}."
         },
         "link": {
@@ -2611,6 +2613,7 @@
           "limited": "Limited",
           "limitedNote_one": "{{number}} channel disturbed",
           "limitedNote_other": "{{number}} channels disturbed",
+          "notPermittedNote": "Channels not allowed",
           "noSource": "No source"
         },
         "ingests": {
@@ -2969,9 +2972,13 @@
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
         "deleted": "«{{name}}» is deleted.",
-        "blockedLocal_one": "{{number}} entry points to a target in the home network outside the allowed ones.",
-        "blockedLocal_other": "{{number}} entries point to targets in the home network outside the allowed ones.",
-        "blockedLocalBody": "Slouchcat did not call them and never connects to them until you allow their target for this source.",
+        "blockedLocal_one": "{{number}} channel points to a target in the home network outside the allowed ones.",
+        "blockedLocal_other": "{{number}} channels point to targets in the home network outside the allowed ones.",
+        "blockedLocalBody_one": "This channel can only be watched once its target is allowed.",
+        "blockedLocalBody_other": "These channels can only be watched once their targets are allowed.",
+        "blockedLocalWhere": "After saving, the source shows the networks and ports under “{{panel}}”.",
+        "blockedLocalPast_one": "In this import, {{number}} channel pointed to a target in the home network outside the allowed ones.",
+        "blockedLocalPast_other": "In this import, {{number}} channels pointed to targets in the home network outside the allowed ones.",
         "held": {
           "missing": "The new list has {{share}}% fewer channels than before. Slouchcat held it back and hid no channel.",
           "renamed_one": "{{after}} of {{before}} channels in the new list changed its name at once. Slouchcat held it back and changed nothing.",
@@ -3050,13 +3057,16 @@
         "inSource": "Source: {{name}}",
         "sourcesValue_one": "{{number}} (active: {{name}})",
         "sourcesValue_other": "{{number}} (active: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream not allowed",
+        "notPermittedStreams_other": "{{number}} streams not allowed",
         "status": {
           "available": "Available",
           "disturbed": "Disturbed",
           "missing": "Missing",
           "no_source": "Without source",
           "inactive": "Disabled",
-          "new": "New"
+          "new": "New",
+          "not_permitted": "Target in the home network not allowed"
         },
         "statusSince": {
           "disturbed": "Disturbed since {{time}}",
@@ -3117,6 +3127,8 @@
         "groupsHelp": "Own groups and groups from sources. What you choose here the channel keeps at refreshes too.",
         "streamsSummary_one": "{{number}} source, active: {{name}}",
         "streamsSummary_other": "{{number}} sources, active: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} source, none allowed",
+        "streamsSummaryBlocked_other": "{{number}} sources, none allowed",
         "streamsHelp": "When the first source fails, Slouchcat switches to the next one.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3210,7 +3222,8 @@
           "reconnecting": "Waiting",
           "disturbed": "Disturbed",
           "grace": "Grace",
-          "deferred": "Deferred"
+          "deferred": "Deferred",
+          "not_permitted": "Target in the home network not allowed"
         },
         "attempt": "Attempt {{n}} of {{of}}",
         "reason": {
@@ -3294,7 +3307,8 @@
           "unreachable": "Unreachable",
           "no_audio": "No sound",
           "reconnecting": "Reconnecting",
-          "frozen": "Stall"
+          "frozen": "Stall",
+          "not_permitted": "Target in the home network not allowed"
         },
         "since": "since {{time}}",
         "next": "next attempt {{time}}",
@@ -3396,8 +3410,8 @@
       "netTargets": {
         "step": "2a · Fixed targets in the home network",
         "panel": "Targets in the home network",
-        "intro": "Allow one by one each device in the home network that this source may reach: per target one address and one port, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
-        "none": "No targets in the home network.",
+        "intro": "Allow each target in the home network that this source may reach. A target is one address with one port, for example 192.168.1.20 and 9981 or the multicast group 239.10.0.1 and 5000; with “{{wide}}” also a small network or a range of ports. Slouchcat resolves a hostname when you check it and stores the addresses it finds.",
+        "none": "No targets allowed yet.",
         "label": "Fixed targets in the home network",
         "fromHostname": "from {{hostname}}",
         "wide": "Network or range",
@@ -3497,7 +3511,9 @@
           "interface": "This interface does not exist (any more). Choose one from the list.",
           "badUrl": "Invalid address. UDP and RTP only listen on ports from 1024.",
           "protocol": "Choose how Slouchcat reaches the target: fetch over HTTP or receive over UDP or RTP.",
-          "privilegedPort": "UDP and RTP only listen on ports from 1024."
+          "privilegedPort": "UDP and RTP only listen on ports from 1024.",
+          "tooFast_one": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more second, then choose “{{check}}” again. The targets you have already taken stay in the list.",
+          "tooFast_other": "“{{check}}” works at most {{max}} times a minute. Wait {{count}} more seconds, then choose “{{check}}” again. The targets you have already taken stay in the list."
         },
         "toStep": "Back to step 2: confirm target",
         "open": "Open targets in the home network",
@@ -3515,11 +3531,12 @@
         "revokeIdle": "Nothing runs through this source right now.",
         "revokeAction": "Revoke",
         "outsideTitle": "Targets in the home network outside the allowed ones",
-        "outside_one": "{{number}} channel points to a target in the home network outside the allowed ones. Slouchcat never opens a connection to it.",
-        "outside_other": "{{number}} channels point to targets in the home network outside the allowed ones. Slouchcat never opens a connection to them.",
+        "outside_one": "{{number}} channel points to a target in the home network outside the allowed ones. Slouchcat does not connect without your permission.",
+        "outside_other": "{{number}} channels point to targets in the home network outside the allowed ones. Slouchcat does not connect without your permission.",
         "outsideLabel": "Networks and ports outside the allowed ones",
         "outsideEntries_one": "{{number}} channel",
         "outsideEntries_other": "{{number}} channels",
+        "noNetwork": "Slouchcat knows no network for these channels. Their address and port are in the channel list.",
         "udpTitle": "A device in the home network can fake this channel",
         "multicastMissingBody": "For multicast the container needs the network of the host (extra file compose.live-hostnet.yaml) or a network of its own. The installation guide shows both.",
         "guide": "Installation guide: live TV from the home network",
@@ -3534,7 +3551,61 @@
           },
           "epgOnly": "Only fetching over HTTP or HTTPS: that is how an EPG source gets its file."
         },
-        "epgIntro": "Allow each device in the home network on its own that this EPG source fetches its file from: one address and one port per target, for example 192.168.1.20 and 8080. Slouchcat resolves a hostname when checking. Loopback and the server itself are never allowed."
+        "epgIntro": "Allow each device in the home network on its own that this EPG source fetches its file from: one address and one port per target, for example 192.168.1.20 and 8080. Slouchcat resolves a hostname when checking. Loopback and the server itself are never allowed.",
+        "steps": {
+          "device": "Enter the device from this network with this port; with several rows, each one separately.",
+          "check": "Choose “{{check}}”, then “{{take}}”.",
+          "save": "Confirm the permission and choose “{{save}}”.",
+          "interface": "Below, at “{{field}}”, choose the interface the stream arrives on.",
+          "group": "Enter a group from one of these networks. With “{{wide}}” one target covers several consecutive groups, at most {{prefix}}, and if needed a range of at most {{ports}} adjacent ports.",
+          "sender": "From one of these networks, enter the address the stream comes from.",
+          "port": "Use the port of the same row and reception over UDP or RTP.",
+          "checkWide": "Choose “{{check}}”. For a network, then give the second confirmation. Then choose “{{take}}”.",
+          "several": "Enter each further target the same way.",
+          "revokeFirst": "Below, first revoke a target you do not need. “{{add}}” then appears again.",
+          "saveWizard": "Confirm the permission and choose “{{next}}”. The targets are only saved with “{{apply}}”, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "afterRevoke": "After revoking, “{{add}}” appears again, with the steps to enter a target.",
+          "together": "You can save several targets together, at the latest {{minutes}} minutes after the first “{{check}}”.",
+          "widenGroup_one": "Your target with {{ports}}: if channels on port {{port}} lie in its network, revoke it and enter it again with the range {{from}}–{{to}}.",
+          "widenGroup_other": "Your {{count}} targets with {{ports}}: revoke each one whose network holds channels on port {{port}}, and enter it again with the range {{from}}–{{to}}.",
+          "widenFar_one": "Your target with {{ports}} cannot take port {{port}}: a range with both would have more than {{span}} ports.",
+          "widenFar_other": "Your {{count}} targets with {{ports}} cannot take port {{port}}: a range with both would have more than {{span}} ports.",
+          "whichUnknown_one": "Your targets cover all of {{network}}. Slouchcat does not show which of them hold the channels on port {{port}}: if in doubt, all {{count}} without that port.",
+          "whichUnknown_other": "Your targets cover all of {{network}}. Slouchcat does not show which of them hold the channels on port {{port}}: if in doubt, all {{count}} without that port.",
+          "outside": "Your targets do not cover all of {{network}}: channels on port {{port}} may also lie outside them and then need a further target.",
+          "roomAtLimit": "There is only room for it once you revoke a target you do not need, or replace single addresses with a {{prefix}} network.",
+          "rangeNote": "A range also allows every port in between. When you revoke a target, receptions running through it end within 5 seconds of saving.",
+          "portRange": "Use the range {{from}}–{{to}} that is already in the field, and reception over UDP or RTP. It covers port {{port}} and the ports of your other targets in this network."
+        },
+        "progress": "Confirmed targets: {{confirmed}} of at most {{max}}",
+        "unsavedCount": "not saved yet: {{number}}",
+        "kinds": {
+          "http": "Fetched over HTTP or HTTPS",
+          "multicast": "Multicast groups over UDP or RTP",
+          "udp": "UDP or RTP directly from a sender address"
+        },
+        "many": {
+          "title": "Many groups",
+          "size": "A /24 network consists of 16 /28 networks. Their last number starts at 0, 16, 32 and so on up to 240.",
+          "each": "Each /28 network is a target of its own with its own second confirmation. Use only the networks you really need.",
+          "limit": "More than {{max}} targets per source are not possible. With one port they cover exactly one /24 network.",
+          "ports": "A target can also cover a range of at most {{ports}} adjacent ports. The {{max}} targets then cover the same /24 network with every port of that range. No target is left for a second /24 network or for ports further apart.",
+          "rate": "“{{check}}” works at most {{max}} times a minute. With more networks, wait a minute after {{max}} checks before you check the next ones.",
+          "v6": "For IPv6, Slouchcat shows /64 networks. A target covers at most one /124 network, which is 16 addresses. So even {{max}} targets never cover a whole /64 network. Use only the groups or small networks you really need."
+        },
+        "limitTitle": "All {{max}} targets of this source are in use",
+        "limitBody_one": "{{number}} channel is still outside them and stays blocked. Slouchcat does not allow more targets for one source.",
+        "limitBody_other": "{{number}} channels are still outside them and stay blocked. Slouchcat does not allow more targets for one source.",
+        "limitUnsaved": "All {{max}} targets are in use. After saving you see whether channels are still waiting.",
+        "maxNext": "To add another target, first revoke or remove one.",
+        "interfaceMissing": "No interface chosen",
+        "interfaceMissingBody": "Without an interface, Slouchcat receives nothing over UDP, RTP or multicast for this source, not even from confirmed targets.",
+        "summaryNoInterface": "interface missing",
+        "own": "Your targets in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} with {{ports}}",
+        "ownGroup_other": "{{count}} with {{ports}}",
+        "takeSingle": "Take as target",
+        "takeNewSingle": "Take new address"
       },
       "refresh": {
         "byHand": "by hand only",
@@ -4083,7 +4154,7 @@
           "label": "Reception",
           "strategy": "Strategy",
           "schedules": "Schedules",
-          "exceptions": "Exceptions per channel"
+          "exceptions": "Exceptions"
         },
         "strategy": {
           "on_demand": "On demand",
@@ -4104,12 +4175,13 @@
           "permanent": "Slouchcat receives the channel around the clock, also without viewers.",
           "automatic": "While somebody in the household watches live TV, the server keeps the most watched channels of the last 14 days ready, and for 10 minutes after.",
           "on_demand": "Reception only once somebody watches.",
-          "scheduled": "Reception at fixed times."
+          "scheduled": "Reception in the windows of a schedule (tab “Schedules”), also without viewers; outside them as “On demand”.",
+          "permanentDefault": "Every active channel without a strategy of its own runs around the clock, also without viewers, and takes a receiver and a connection to its source."
         },
         "settings": {
-          "cardDefault": "Default for every channel",
+          "cardDefault": "Reception strategy",
           "default": "Default for every channel",
-          "defaultHelp": "Applies to every channel without a strategy of its own (tab “Exceptions per channel”).",
+          "defaultHelp": "Applies to every channel without a strategy of its own (tab “Exceptions”).",
           "defaultSchedule": "Schedule of the default",
           "noSchedule": "No schedule yet. Add one first.",
           "toSchedules": "To the schedules",
@@ -4149,6 +4221,7 @@
           "cardChecks": "Check of resting channels",
           "idleCheck": "Check resting channels",
           "idleCheckHelp": "Favourite channels and channels with a schedule before their window; one check at a time, never at a source that is being received.",
+          "idleCheckSix": "Every 6 hours: Slouchcat checks a favourite channel up to four times a day.",
           "idleCheckEvery_one": "every hour",
           "idleCheckEvery_other": "every {{count}} hours",
           "idleCheckOff": "off",
@@ -4159,7 +4232,9 @@
           "sourcesNone": "No source yet.",
           "sourceSwitch": "Preload channels of “{{name}}”",
           "toDiagnostics": "Diagnosis",
-          "saved": "Reception saved."
+          "saved": "Reception saved.",
+          "sourcesMeta": "Preload for {{number}} of {{max}} sources",
+          "sourcesMetaNone": "Preload for no source"
         },
         "overHalfTitle": "Permanent and scheduled channels take more than half of the receivers.",
         "overHalfBody": "When one of them runs without a viewer, it gives way to new viewers; the permanent reception then has gaps.",
@@ -4193,7 +4268,7 @@
           "weekdays": "Weekdays",
           "from": "From",
           "to": "To",
-          "toHelp": "To 00:00 means until midnight. A window that ends before it begins runs over midnight into the next day.",
+          "toHelp": "A window that ends before it begins runs over midnight into the next day.",
           "addWindow": "Add window",
           "removeWindow": "Remove window {{n}}",
           "timeZone": "Time zone: {{zone}}",
@@ -4208,7 +4283,8 @@
           "saved": "Schedule “{{name}}” saved.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "until midnight (24:00)"
         },
         "exceptions": {
           "strip": "Exceptions in numbers",
@@ -4217,7 +4293,7 @@
           "deferred": "Deferred",
           "channels_one": "{{number}} channel",
           "channels_other": "{{number}} channels",
-          "permanentNote": "take {{count}} of {{max}} receivers permanently",
+          "permanentNote": "with “On a schedule” {{count}} of {{max}} receivers",
           "caption": "Channels with a strategy of their own",
           "columns": {
             "channel": "Channel",
@@ -4261,6 +4337,22 @@
         "attempts_other": "{{count}} attempts",
         "next": "next attempt {{time}}",
         "comesBack": "Slouchcat starts it by itself once admission would succeed for 60 seconds."
+      },
+      "notPermitted": {
+        "title_one": "{{number}} channel of “{{name}}” is not allowed.",
+        "title_other": "{{number}} channels of “{{name}}” are not allowed.",
+        "body": "This is not an outage. Watching is only possible once you allow access in the home network.",
+        "badge_one": "{{number}} not allowed",
+        "badge_other": "{{number}} not allowed",
+        "label": "Not allowed",
+        "stillBlocked_one": "{{number}} channel is not allowed yet.",
+        "stillBlocked_other": "{{number}} channels are not allowed yet.",
+        "waiting_one": "{{number}} channel waiting",
+        "waiting_other": "{{number}} channels waiting",
+        "stillWaiting_one": "{{number}} channel is still waiting for permission.",
+        "stillWaiting_other": "{{number}} channels are still waiting for permission.",
+        "stillWaitingAll_one": "Counting the ones that are off: {{number}}.",
+        "stillWaitingAll_other": "Counting the ones that are off: {{number}}."
       },
       "storage": {
         "title": "Timeshift and storage",
@@ -10860,6 +10952,8 @@
       },
       "unavailable": "Currently unavailable",
       "disturbed": "Disturbed",
+      "notPermitted": "Not allowed yet",
+      "notPermittedText": "Applies to all profiles. The server admin can change this.",
       "noAudio": "No sound",
       "noVideo": "Sound only",
       "groupHead_one": "{{group}} · {{count, number}} channel",
@@ -10964,7 +11058,10 @@
       "at": "At {{time}}",
       "actions": "Actions for {{title}}",
       "preview": "Preview",
-      "chooseTime": "Choose a time"
+      "chooseTime": "Choose a time",
+      "overlayHint": "Enter: watch a programme on now, a future one shows its details · Esc or G closes",
+      "overlaySwitchHint": "Enter watches {{channel}} · Esc or G closes",
+      "cellSwitch": "{{cell}}, Enter switches to it"
     },
     "player": {
       "label": "Live player",
@@ -11082,12 +11179,14 @@
       "transcodeOff": "This channel can only be played on this device with conversion, and conversion is switched off on this server right now.",
       "gone": "This channel no longer exists.",
       "unavailable": "This channel is no longer available.",
+      "notPermitted": "This channel is not allowed yet. This applies to all profiles. The server admin can change this.",
       "busy": "The server is busy. Please try again shortly.",
       "sourceRefused": "No further connection is possible for this channel right now. Try another channel.",
       "failed": "Something went wrong. Please try again.",
       "title": "Cannot play",
       "retry": "Try again",
       "otherChannel": "Another channel",
+      "manageSources": "Manage sources",
       "toStart": "Go to start page",
       "back": "Back"
     },
@@ -11206,7 +11305,9 @@
       "channelsHint": "OK watches · → heart · Channel +/− one page · Digits: channel by number",
       "playerHint": "↑ ↓ change channel · ← channel list · → info · OK controls",
       "guideHint": "OK shows the programme · OK on the channel watches · Channel +/− one page · Digits: channel by number",
-      "guideOverlayHint": "OK: watch a programme on now, a future one shows its details · Back or Guide closes"
+      "guideOverlayHint": "OK: watch a programme on now, a future one shows its details · Back or Guide closes",
+      "reminderHint": "OK: watch now",
+      "guideOverlaySwitchHint": "OK watches {{channel}} · Back or Guide closes"
     },
     "programme": {
       "channelProgramme": "Channel schedule",

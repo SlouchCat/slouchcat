@@ -4,6 +4,7 @@ import com.slouchcat.core.browse.testing.FakeLive
 import com.slouchcat.core.browse.testing.HTTP_SERVER
 import com.slouchcat.core.browse.testing.TestGroup
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveTuneRequest.Direction
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveController
@@ -141,6 +142,27 @@ class LivePlayerViewModelTest {
         vm.setZapUiOpen(true)
         runCurrent()
         assertEquals(listOf(true), server.zapUiOpen)
+        vm.end()
+        runCurrent()
+    }
+
+    /** What is read after the session's answer is newer: «Jetzt und Danach» of the banner and another list. */
+    @Test
+    fun anOutageReadAfterTheSessionsAnswerShows() = runTest(dispatcher) {
+        val vm = vm(LiveWatchRoute(2))
+        runCurrent()
+        val row = vm.ui.value.zap.first { it.id == 2L }
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
+        val calm = live.channels
+        live.channels = calm.map { if (it.id == 2L) it.copy(state = LiveChannelState.DISTURBED) else it }
+        vm.refreshNow()
+        runCurrent()
+        assertEquals(LiveChannelState.DISTURBED, vm.state.value.shown(row).state)
+        live.channels = calm
+        vm.cycleList()
+        vm.cycleList()
+        runCurrent()
+        assertEquals(LiveChannelState.OK, vm.state.value.shown(row).state)
         vm.end()
         runCurrent()
     }

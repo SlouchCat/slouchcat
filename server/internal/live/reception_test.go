@@ -85,9 +85,23 @@ func (r rcpReceiver) Site() string { return "" }
 
 func (r rcpReceiver) Run(ctx context.Context, _ *hub.Hub) error {
 	r.e.connects.Add(1)
+	if pl := r.e.places.Load(); pl != nil {
+		// Like the real receiver: Connect comes with the attempt, before the answer of the source.
+		r.o.Events.Connect()
+		if !pl.take(r.id, r.e.now()) {
+			return &ingest.Error{Code: ingest.CodeAuthRejected}
+		}
+		defer func() { pl.give(r.e.now()) }()
+		r.o.Events.FirstByte()
+		r.o.Events.Running()
+		<-ctx.Done()
+		return &ingest.Error{Code: ingest.CodeStopped}
+	}
 	switch r.e.mode(r.id) {
 	case "reject":
 		return &ingest.Error{Code: ingest.CodeClosedEarly}
+	case "refuse":
+		return &ingest.Error{Code: ingest.CodeAuthRejected}
 	case "wait":
 		r.o.Events.Connect()
 		select {
@@ -113,6 +127,8 @@ type rcpEnv struct {
 	alerts   *rcpAlerts
 	clock    atomic.Int64 // unix nanoseconds
 	connects atomic.Int64
+	// places is a provider with few places that all channels share (reception_places_test.go).
+	places atomic.Pointer[rcpPlaces]
 
 	mu    sync.Mutex
 	modes map[int64]string
@@ -143,15 +159,42 @@ func (e *rcpEnv) release(id int64) chan struct{} {
 // rcpAlerts records the reports.
 type rcpAlerts struct {
 	mu       sync.Mutex
+	refuse   int // so many reports are not taken
 	deferred []int64
+	bundles  int // the calls of Deferred that were taken
+	outages  []int64
 	atStart  []int
 }
 
-func (a *rcpAlerts) Outage(context.Context, int64, int64, time.Time) {}
-func (a *rcpAlerts) Deferred(_ context.Context, ch int64, _ string, _ time.Time) {
+func (a *rcpAlerts) taken() bool {
+	if a.refuse > 0 {
+		a.refuse--
+		return false
+	}
+	return true
+}
+
+func (a *rcpAlerts) Outage(_ context.Context, ch, _ int64, _ time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.deferred = append(a.deferred, ch)
+	if !a.taken() {
+		return false
+	}
+	a.outages = append(a.outages, ch)
+	return true
+}
+
+func (a *rcpAlerts) Deferred(_ context.Context, reports []DeferredReport) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.taken() {
+		return false
+	}
+	a.bundles++
+	for _, r := range reports {
+		a.deferred = append(a.deferred, r.ChannelID)
+	}
+	return true
 }
 
 func (a *rcpAlerts) DeferredAtStart(_ context.Context, n int) {
@@ -325,6 +368,21 @@ func TestReceptionScheduleWindows(t *testing.T) {
 	}
 	if (Schedule{Zone: zurich}).Active(rcpStart) {
 		t.Error("a schedule without a window runs")
+	}
+	// NextStart (review of stage 3, S5): the next start of a window after t, in the zone of the
+	// schedule, over the end of the week and on the day of the change to summer time.
+	monday := Schedule{Zone: zurich, Windows: []ScheduleWindow{{Weekdays: 1, Start: 23 * 60, End: 60}, {Weekdays: 1, Start: 8 * 60, End: 9 * 60}}}
+	if got := monday.NextStart(time.Date(2026, 11, 30, 8, 0, 0, 0, zurich)); !got.Equal(time.Date(2026, 11, 30, 23, 0, 0, 0, zurich)) {
+		t.Errorf("next start on Monday 08:00: %v", got)
+	}
+	if got := monday.NextStart(time.Date(2026, 11, 30, 23, 30, 0, 0, zurich)); !got.Equal(time.Date(2026, 12, 7, 8, 0, 0, 0, zurich)) {
+		t.Errorf("next start after the last of the week: %v", got)
+	}
+	if got := daily.NextStart(time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)); !got.Equal(time.Date(2026, 3, 29, 8, 0, 0, 0, zurich)) {
+		t.Errorf("next start on the day of summer time: %v", got)
+	}
+	if !(Schedule{Zone: zurich}).NextStart(rcpStart).IsZero() {
+		t.Error("a schedule without a window starts")
 	}
 	if !(ScheduleWindow{Weekdays: 1, Start: 0, End: 1440}).Valid() || (ScheduleWindow{Weekdays: 0, Start: 0, End: 10}).Valid() ||
 		(ScheduleWindow{Weekdays: 1, Start: 10, End: 10}).Valid() {
@@ -867,6 +925,292 @@ func TestReceptionResumeRetry(t *testing.T) {
 	}
 }
 
+// TestReceptionResumeBackoff (review of stage 3, M2): a restart that fails waits for its backoff
+// (60 s, 5 min, 15 min) whatever made it fail, never the next tick; and a durable channel that
+// cannot start keeps the reservation of its real ring, so that the criterion of its restart does
+// not hold while that ring does not fit.
+func TestReceptionResumeBackoff(t *testing.T) {
+	t.Run("read error", func(t *testing.T) {
+		e := rcpNew(t, 6, 4)
+		e.rcpFill(1, 2, 3, 4)
+		h := e.viewer(5, "s5")
+		e.gone(4)
+		h.Release(EndOther)
+		e.gone(5)
+		e.res.setFail(4, errors.New("database busy"))
+		e.ticks(62) // the criterion holds 60 s, then the restart fails
+		d := e.deferral(4)
+		if d == nil || d.Attempts != 1 || d.NextAttempt.Sub(e.now()) <= 55*time.Second {
+			t.Fatalf("after the failed restart: %+v", d)
+		}
+		calls := e.res.channelCalls(4)
+		e.ticks(55)
+		if n := e.res.channelCalls(4) - calls; n != 0 {
+			t.Fatalf("%d restarts within the backoff of 60 s", n)
+		}
+		e.res.setFail(4, nil)
+		e.ticks(10)
+		e.settle()
+		if got := e.running()[4]; !slices.Equal(got, []string{ReasonPermanent}) {
+			t.Fatalf("channel 4 after the backoff: %v", got)
+		}
+	})
+	t.Run("real ring", func(t *testing.T) {
+		e := rcpNew(t, 1, 4)
+		e.res.chans[1].entries[0].BitrateKbps = 40_000 // a ring above three quarters of 96 MiB
+		_, want := ringFor(e.res.chans[1].entries)
+		e.store.strategy(1, StrategyPermanent, 0)
+		e.s.Reconcile(nil)
+		e.tick(time.Second)
+		e.s.mu.Lock()
+		d := e.s.rcp.deferred[1]
+		var ring int64
+		if d != nil {
+			ring = d.ring
+		}
+		e.s.mu.Unlock()
+		if d == nil || d.Cause != DeferCapacity || ring != want {
+			t.Fatalf("deferral %+v with ring %d, want %d", d, ring, want)
+		}
+		calls := e.res.channelCalls(1)
+		e.ticks(150)
+		if n := e.res.channelCalls(1) - calls; n != 0 || e.connects.Load() != 0 {
+			t.Fatalf("%d restarts, %d connections of a ring that never fits", n, e.connects.Load())
+		}
+	})
+}
+
+// TestReceptionRestartOneAttempt (AK-L-337, 04 5.3 rule 2): the restart of a deferred channel that
+// the source refuses is one attempt, without a retry at once and without «Zugang prüfen»; the
+// channel stays deferred and waits for its backoff.
+func TestReceptionRestartOneAttempt(t *testing.T) {
+	e := rcpNew(t, 1, 4)
+	e.setMode(1, "refuse")
+	e.store.strategy(1, StrategyPermanent, 0)
+	e.s.mu.Lock()
+	e.s.rcp.deferLocked(1, holdPermanent, DeferCapacity, 0, 0, e.now())
+	e.s.mu.Unlock()
+	for range 70 {
+		e.tick(time.Second)
+		if e.connects.Load() > 0 {
+			break
+		}
+	}
+	rcpEventually(t, "the restart connects", func() bool { return e.connects.Load() > 0 })
+	e.gone(1)
+	e.tick(time.Second)
+	d := e.deferral(1)
+	e.s.mu.Lock()
+	checks := e.s.sourceLocked(1).accessChecks
+	e.s.mu.Unlock()
+	if n := e.connects.Load(); n != 1 || checks != 0 || d == nil || d.Attempts != 1 || d.Cause != DeferSourceRejected {
+		t.Fatalf("%d attempts, %d access checks, deferral %+v", n, checks, d)
+	}
+}
+
+// TestReceptionDeferredNotKeptAway (review of stage 3, M3; AK-L-337, 04 5.3 rule 2): the restart of
+// a deferred channel frees nothing, so nothing precautionary may keep it away. While it waits for a
+// place, «automatisch» pauses and no preload, «automatisch» or check starts; it comes back by itself
+// after 60 s. For the cause source that holds for its source only, and a channel that can never fit
+// blocks nothing.
+func TestReceptionDeferredNotKeptAway(t *testing.T) {
+	e := rcpNew(t, 8, 4)
+	release, _ := e.s.AdmitSession(t.Context())
+	defer release()
+	e.rcpFill(1, 2, 3, 4)
+	h := e.viewer(5, "s5")
+	e.gone(4)
+	h.Release(EndOther)
+	e.gone(5)
+	e.store.strategy(6, StrategyAutomatic, 0)
+	e.s.Reconcile(nil)
+	for _, kind := range []holdKind{holdPreload, holdCheck} {
+		if _, err := e.s.acquireKind(t.Context(), 7, kind, "p"); !errors.Is(err, ErrPrecautionRefused) {
+			t.Fatalf("%s while a channel waits: %v", kind, err)
+		}
+	}
+	e.ticks(62)
+	e.settle()
+	got := e.running()
+	if !slices.Equal(got[4], []string{ReasonPermanent}) || got[6] != nil {
+		t.Fatalf("after 60 s: %v, deferrals %+v", got, e.s.Deferrals())
+	}
+
+	e = rcpNew(t, 4, 4)
+	release2, _ := e.s.AdmitSession(t.Context())
+	defer release2()
+	e.store.strategy(1, StrategyAutomatic, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.settle()
+	e.s.mu.Lock()
+	r := e.s.rcp
+	r.want[2] = holdPermanent
+	r.deferLocked(2, holdPermanent, DeferSourceRejected, 2, 0, e.now())
+	one, two, place := e.s.deferralWaitsLocked(1), e.s.deferralWaitsLocked(2), e.s.deferralWaitsLocked(0)
+	delete(r.deferred, 2)
+	r.deferLocked(2, holdPermanent, DeferCapacity, 0, hub.MaxBytes, e.now())
+	never := e.s.deferralWaitsLocked(1)
+	delete(r.deferred, 2)
+	r.deferLocked(2, holdPermanent, DeferCapacity, 0, 0, e.now())
+	waits := e.s.deferralWaitsLocked(1)
+	e.s.mu.Unlock()
+	if one || !two || place || never || !waits {
+		t.Fatalf("blocked: other source %v, its source %v, place %v, never fits %v, waits %v", one, two, place, never, waits)
+	}
+	e.store.strategy(2, StrategyPermanent, 0)
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	e.gone(1) // «automatisch» pauses
+}
+
+// TestReceptionSwitchedHoldsFollowTheSwitch (review of stage 3, M4; E-28-02 (b)): a preload or
+// «automatisch» that hangs itself on the stream of a viewer from a source with the switch off ends
+// with the viewer instead of keeping that connection; «automatisch» starts again on the entry of a
+// source with the switch on.
+func TestReceptionSwitchedHoldsFollowTheSwitch(t *testing.T) {
+	e := rcpNew(t, 3, 4)
+	off := e.res.chans[3].entries[0]
+	off.StreamID, off.SourceID, off.PreloadEnabled = 31, 31, false
+	on := e.res.chans[3].entries[0]
+	on.StreamID, on.SourceID, on.Rank = 32, 32, 2
+	e.res.setEntries(3, []Entry{off, on})
+	source := func() int64 {
+		e.s.mu.Lock()
+		defer e.s.mu.Unlock()
+		if st := e.s.streams[3]; st != nil && !st.ending {
+			return st.cur.SourceID
+		}
+		return 0
+	}
+
+	v := e.viewer(3, "s3")
+	p, err := e.s.acquireKind(t.Context(), 3, holdPreload, "s9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Release(EndOther)
+	if p.Err() == nil {
+		t.Fatal("the preload keeps the connection to a source with the switch off")
+	}
+	e.gone(3)
+
+	e.store.strategy(3, StrategyAutomatic, 0)
+	release, _ := e.s.AdmitSession(t.Context())
+	defer release()
+	v = e.viewer(3, "s3")
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	if got := e.running()[3]; !slices.Equal(got, []string{ReasonViewer, ReasonAutomatic}) || source() != 31 {
+		t.Fatalf("with the viewer: %v on source %d", got, source())
+	}
+	v.Release(EndByViewer)
+	e.tick(time.Second)
+	e.settle()
+	if got := e.running()[3]; !slices.Equal(got, []string{ReasonAutomatic}) || source() != 32 {
+		t.Fatalf("«automatisch» after the viewer: %v on source %d, want source 32", got, source())
+	}
+}
+
+// TestReceptionAlertsTaken (review of stage 3, S3 and L11): the deferrals of one tick are one
+// bundle; a report that is not taken comes again at the next tick, for a deferral and for an
+// outage; two channels without a known source do not share one outage report, and the mark of a
+// report goes after its hour.
+func TestReceptionAlertsTaken(t *testing.T) {
+	e := rcpNew(t, 5, 2)
+	e.rcpFill(1, 2)
+	for id := int64(3); id <= 5; id++ {
+		e.store.strategy(id, StrategyPermanent, 0)
+	}
+	e.s.Reconcile(nil)
+	e.ticks(3)
+	if n := len(e.s.Deferrals()); n != 3 {
+		t.Fatalf("%d deferred, want 3", n)
+	}
+	e.alerts.mu.Lock()
+	e.alerts.refuse = 1
+	e.alerts.mu.Unlock()
+	e.tick(11 * time.Minute)
+	e.tick(time.Second)
+	e.tick(time.Second)
+	e.alerts.mu.Lock()
+	got, bundles := slices.Sorted(slices.Values(e.alerts.deferred)), e.alerts.bundles
+	e.alerts.mu.Unlock()
+	if bundles != 1 || !slices.Equal(got, []int64{3, 4, 5}) {
+		t.Fatalf("reports %v in %d bundles, want 3, 4, 5 in one", got, bundles)
+	}
+
+	m := e.s.mon.(*monitor)
+	e.s.mu.Lock()
+	for _, ch := range []int64{3, 4} {
+		delete(e.s.rcp.deferred, ch)
+		e.s.rcp.outage[ch] = &outageMark{since: e.now(), next: e.now().Add(24 * time.Hour)}
+		for i := range e.s.rcp.plan.Channels {
+			e.s.rcp.plan.Channels[i].FirstSource = 0
+		}
+	}
+	e.s.mu.Unlock()
+	e.alerts.mu.Lock()
+	e.alerts.refuse = 2
+	e.alerts.mu.Unlock()
+	now := e.now().Add(11 * time.Minute)
+	m.outages(now) // both refused
+	m.outages(now.Add(time.Second))
+	m.outages(now.Add(2 * time.Second))
+	e.alerts.mu.Lock()
+	out := slices.Sorted(slices.Values(e.alerts.outages))
+	e.alerts.mu.Unlock()
+	if !slices.Equal(out, []int64{3, 4}) {
+		t.Fatalf("outages %v, want 3 and 4 once each", out)
+	}
+	e.s.mu.Lock()
+	clear(e.s.rcp.outage)
+	e.s.mu.Unlock()
+	m.outages(now.Add(2 * time.Hour))
+	e.s.mu.Lock()
+	marks := len(m.alerted)
+	e.s.mu.Unlock()
+	if marks != 0 {
+		t.Fatalf("%d marks of reports stay after their hour", marks)
+	}
+}
+
+// TestEventPerTrack (review of stage 3, L12): the same kind of event on another track within a
+// second is another event; on the same track it is dropped.
+func TestEventPerTrack(t *testing.T) {
+	s := New(Options{Resolver: newFakeRes()})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, pid := range []uint16{257, 258, 257} {
+		s.event(&stream{channelID: 1}, EventNoAudio, "warning", map[string]any{"pid": pid})
+	}
+	if n := len(s.ev.last); n != 2 {
+		t.Fatalf("%d events, want one per track", n)
+	}
+}
+
+// TestSwitchedHoldBeforeFirstEntry (review of stage 3, M4): a stream that has not picked its first
+// entry yet takes a preload beside «automatisch», and the end of one leaves the other: it will pick
+// only an entry of a source with the switch on.
+func TestSwitchedHoldBeforeFirstEntry(t *testing.T) {
+	s := New(Options{Resolver: newFakeRes()})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	st := &stream{s: s, channelID: 1, ctx: ctx, cancel: cancel, holds: map[*Hold]struct{}{}, state: StateConnecting}
+	a := s.addHoldLocked(st, holdAutomatic, receptionOwner)
+	if !st.switchedAllowedLocked() {
+		t.Fatal("a preload is refused before the first entry is picked")
+	}
+	p := s.addHoldLocked(st, holdPreload, "s1")
+	a.gone = true
+	s.dropHoldLocked(a, EndOther)
+	if p.gone || st.ending {
+		t.Fatal("the end of «automatisch» ended the preload before the first entry was picked")
+	}
+}
+
 // TestReceptionStaggeredStart is the CI part of AK-L-280 and AK-L-065 (without recordings): 20
 // permanent channels on 2 sources start by themselves after the start of the server, at most
 // 2 starts a second and never two at once on the same source; those the caps do not carry are
@@ -980,7 +1324,7 @@ func TestReceptionStore(t *testing.T) {
 	base := rcpStart.UnixMilli()
 	for _, q := range []string{
 		`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at, preload_enabled) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0, 1), (2, 'single', 'Q2', 'v1:x', 0, 0, 0)`,
-		`INSERT INTO live_reception_schedules (id, name, tz, created_at, updated_at) VALUES (5, 'Abends', 'Europe/Zurich', 0, 0)`,
+		`INSERT INTO live_reception_schedules (id, name, tz, created_at, updated_at) VALUES (5, 'Abends', 'Europe/Zurich', 0, 0), (6, 'Alt', 'Gone/Zone', 0, 0)`,
 		`INSERT INTO live_reception_windows (schedule_id, weekdays, start_minute, end_minute) VALUES (5, 127, 1200, 1440), (5, 1, 1380, 60)`,
 		`INSERT INTO live_channels (id, name, name_norm, sort_key, number, created_at, updated_at, strategy, schedule_id) VALUES
 			(1, 'A', 'a', 'a', 3, 0, 0, NULL, NULL),
@@ -1037,7 +1381,8 @@ func TestReceptionStore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	st := sqlReceptionStore{q: liveq.New(db.Read)}
+	jobZone := time.FixedZone("Jobs", 3*3600)
+	st := sqlReceptionStore{q: liveq.New(db.Read), loc: func() *time.Location { return jobZone }}
 	p, err := st.plan(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -1056,6 +1401,10 @@ func TestReceptionStore(t *testing.T) {
 	sc := p.Schedules[5]
 	if sc.Name != "Abends" || sc.Zone.String() != "Europe/Zurich" || len(sc.Windows) != 2 || sc.Windows[1] != (ScheduleWindow{Weekdays: 1, Start: 1380, End: 60}) {
 		t.Fatalf("schedule %+v", sc)
+	}
+	// An unknown zone counts in the zone of the job windows, not in the zone of the process (L6).
+	if z := p.Schedules[6].Zone; z != jobZone {
+		t.Fatalf("zone of an unknown name: %v, want the zone of the job windows", z)
 	}
 	use, err := st.useDays(ctx, rcpStart.Add(-14*24*time.Hour), rcpStart, 30*time.Second)
 	if err != nil {

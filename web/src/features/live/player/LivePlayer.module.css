@@ -176,18 +176,27 @@
 .center {
   position: absolute;
   top: 50%;
-  inset-inline-start: 50%;
+
+  /* Both sides at 0: the width follows the text up to its limit, not up to half the player. */
+  inset-inline: 0;
   z-index: var(--sc-z-raised);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--sc-space-3);
+  width: fit-content;
   max-width: min(32rem, calc(100% - var(--sc-space-8)));
+  margin-inline: auto;
   padding: var(--sc-space-6);
   border-radius: var(--sc-radius-xl);
   background-color: var(--sc-color-scrim-strong);
   text-align: center;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
+}
+
+/* The open channel list is the answer to the error: the card does not shine through it. */
+.player[data-overlay='list'] .error {
+  visibility: hidden;
 }
 
 .muted {
@@ -223,18 +232,22 @@
   }
 }
 
+/* Centred by auto margins between both edges, not by a shift from the middle: a shifted box may
+   only take the half of the width right of the middle, and a toast wrapped into three lines on a
+   phone (design review stage 3, nit 6). */
 .osd,
 .note {
   position: absolute;
-  inset-inline-start: 50%;
+  inset-inline: 0;
   z-index: var(--sc-z-overlay);
+  width: fit-content;
   max-width: min(30rem, calc(100% - var(--sc-space-8)));
+  margin-inline: auto;
   padding: var(--sc-space-2) var(--sc-space-4);
   border-radius: var(--sc-radius-full);
   background-color: var(--sc-color-bg-overlay);
   font-weight: var(--sc-font-weight-semibold);
   text-align: center;
-  transform: translateX(-50%);
 }
 
 .osd {
@@ -459,10 +472,10 @@
     display: none;
   }
 
-  /* The message of loading right under the head, clear of the bar. */
+  /* The message of loading right under the head, clear of the bar (centred by its auto margins). */
   .center {
     top: calc(var(--live-head) + var(--sc-space-2));
-    transform: translateX(-50%);
+    transform: none;
   }
 
   .bar:not([data-shown], :focus-within) {
@@ -483,7 +496,7 @@
 @media (width < 768px) {
   .player:has(.banner) .center {
     top: calc(var(--live-head) + var(--sc-space-4));
-    transform: translateX(-50%);
+    transform: none;
   }
 }
 
@@ -530,6 +543,19 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sc-space-3);
+}
+
+/* What Enter does on the focused cell; a touch screen has no such key. */
+.guideHint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .guideHint {
+    display: none;
+  }
 }
 
 .guideBody {

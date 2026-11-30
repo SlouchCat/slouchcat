@@ -20,7 +20,9 @@ import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard'
 // administration shows the groups of the list (LA-08), «Nummern vergeben» numbers and a numbering
 // that collides changes nothing and names every row (all or nothing, 15 3.5), the two channels of
 // the same name merge through LA-07 with the confirmation of the one viewer of the given up
-// channel (B-9); viewers filter LS-02 by «Gruppe» and zap through the group in LS-07. Rule 8.
+// channel (B-9); viewers filter LS-02 by «Gruppe» and zap through the group in LS-07. Last, a list
+// with addresses of the home network and no confirmed target (contract 1.50.0): what
+// live-not-permitted.spec.ts checks against stubs, as the server really answers it. Rule 8.
 //
 // A server of its own (fresh-server.ts), so the live data of this spec never meets another spec,
 // and each browser starts from the same state. The source and the viewer session are made through
@@ -421,4 +423,117 @@ test('LS-07: the player zaps within the group and the list choice changes it @ke
     page.getByRole('heading', { level: 1, name: `${head.number} ${head.name}` }),
   ).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/live/watch/${head.id}\\?list=group%3A${first}$`));
+});
+
+test('a list of the home network without a target: «Noch nicht freigegeben», and the whole way to watching it @keyboard', async () => {
+  // The server decides from the address alone and never connects, so any private address will do.
+  const upload = await json<{ uploadId: string }>(
+    await api.put('/api/v1/admin/live/uploads/m3u', {
+      headers: { 'Content-Type': 'application/octet-stream' },
+      data: Buffer.from(
+        [
+          '#EXTM3U',
+          ...[1, 2].flatMap((n) => [
+            `#EXTINF:-1 tvg-id="heim${n}.invalid",Heimsender ${n}`,
+            `http://10.20.30.40:9981/stream/${n}`,
+          ]),
+          '',
+        ].join('\n'),
+      ),
+    }),
+  );
+  const source = await json<{ id: number }>(
+    await api.post('/api/v1/admin/live/sources', {
+      data: { kind: 'm3u_file', name: 'Heimliste', uploadId: upload.uploadId },
+    }),
+  );
+  await expect
+    .poll(
+      async () =>
+        (
+          await json<{ counts: { notPermitted?: number } }>(
+            await api.get(`/api/v1/admin/live/sources/${source.id}`),
+          )
+        ).counts.notPermitted,
+      { timeout: 20_000 },
+    )
+    .toBe(2);
+
+  // Viewers: the row says it, the player too, with nothing to try again.
+  await page.goto(`${server.url}/live/channels?q=Heimsender`);
+  const row = page
+    .getByRole('list', { name: 'Sender von Live-TV' })
+    .getByRole('link', { name: /Heimsender 1 Einschalten/ });
+  await expect(row).toContainText('Noch nicht freigegeben');
+  await expect(row).not.toContainText('Gestört');
+  await resetFocus(page);
+  await tabTo(page, row, 60);
+  await page.keyboard.press('Enter');
+  const error = page.getByTestId('live-error');
+  await expect(error).toContainText('Dieser Sender ist noch nicht freigegeben.');
+  await expect(error.getByRole('button')).toHaveText(['Anderer Sender']);
+
+  // LA-01: the entry of «Braucht Aufmerksamkeit» leads into «Ziele im Heimnetz» of the source.
+  await page.goto(`${server.url}/admin/live`);
+  const attention = page.getByRole('list', { name: 'Braucht Aufmerksamkeit' });
+  const entry = attention.getByRole('listitem').filter({ hasText: 'Heimliste' });
+  await expect(entry).toContainText('2 Sender von «Heimliste» sind nicht freigegeben');
+  await resetFocus(page);
+  await tabTo(page, entry.getByRole('link', { name: 'Diese Ziele freigeben' }), 60);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/admin/live/sources/${source.id}#heimnetz$`));
+  const fold = page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true });
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expectFocusOn(page, fold);
+  await expect(page.getByText('2 Sender von «Heimliste» sind nicht freigegeben.')).toBeVisible();
+
+  // LA-02 says the same.
+  await page.goto(`${server.url}/admin/live/sources`);
+  await expect(page.getByText('2 Sender von «Heimliste» sind nicht freigegeben.')).toBeVisible();
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+
+  // LA-03 names the network and port of the server, never the address of the list (12 4.5), and
+  // takes over port and protocol of the only row.
+  await page.goto(`${server.url}/admin/live/sources/${source.id}#heimnetz`);
+  const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
+  await expect(waiting).toContainText('http · 10.20.30.0/24 · Port 9981');
+  expect(await page.locator('main').innerText()).not.toContain('10.20.30.40');
+  const device = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
+  await expect(device).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('9981');
+
+  // The device, «Prüfen», «Als Ziel übernehmen», the confirmation and «Speichern» by keyboard.
+  await resetFocus(page);
+  await tabTo(page, device, 60);
+  await page.keyboard.type('10.20.30.40');
+  await tabTo(page, page.getByRole('button', { name: 'Prüfen' }), 6);
+  await page.keyboard.press('Enter');
+  const take = page.getByRole('button', { name: 'Als Ziel übernehmen' });
+  await expect(take).toBeVisible();
+  await tabTo(page, take, 5);
+  await page.keyboard.press('Enter');
+  await tabTo(page, page.getByRole('checkbox', { name: /Mit dieser Freigabe darf Slouchcat/ }), 14);
+  await page.keyboard.press('Space');
+  await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 24);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('«Heimliste» ist gespeichert.', { exact: true })).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText(/Sender von «Heimliste» (ist|sind) nicht freigegeben/)).toHaveCount(
+    0,
+  );
+
+  // The server agrees everywhere: no count, no entry of «Braucht Aufmerksamkeit», no state.
+  const after = await json<{ counts: { notPermitted?: number }; localNotAllowed?: unknown[] }>(
+    await api.get(`/api/v1/admin/live/sources/${source.id}`),
+  );
+  expect(after.counts.notPermitted).toBe(0);
+  expect(after.localNotAllowed ?? []).toEqual([]);
+  const overview = await json<{ attention: { kind: string }[] }>(
+    await api.get('/api/v1/admin/live/overview'),
+  );
+  expect(overview.attention.map((item) => item.kind)).not.toContain('source_not_permitted');
+  await page.goto(`${server.url}/live/channels?q=Heimsender`);
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText('freigegeben');
 });

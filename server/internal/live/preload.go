@@ -21,7 +21,9 @@ import (
 //     at most preload_per_direction per direction and preload_max on the server.
 //   - When: once the viewer stayed 2 s on a channel and it plays; who switches quickly preloads
 //     nothing for the channels he passes. The preloads end 3 minutes after the last switch of the session; the
-//     channel list or the zap overlay open (zapUiOpen in the heartbeat) starts them again.
+//     channel list or the zap overlay open (zapUiOpen in the heartbeat) starts them again, but only
+//     within 10 minutes after the last switch: an overlay left open holds no connections for good
+//     (review of stage 3, S4).
 //   - Where not: the global switch off (live_config.preload_global), a channel without an entry
 //     of a source with the switch «Vorladen für Sender dieser Quelle» on, a source whose
 //     precautionary reception rests after pattern A or B: nothing, silently (acquireKind refuses
@@ -36,13 +38,15 @@ type preKnobs struct {
 	dwell time.Duration // a session stays this long on a channel before its neighbours load (2 s)
 	hold  time.Duration // the preloads end this long after the last switch or zapUiOpen (3 min)
 	retry time.Duration // a channel whose preload failed waits this long for the session (3 min)
+	uiMax time.Duration // zapUiOpen extends the preloads only this long after the last switch (10 min)
 }
 
 func defaultPreKnobs(scale float64) preKnobs {
-	k := preKnobs{dwell: 2 * time.Second, hold: 3 * time.Minute}
+	k := preKnobs{dwell: 2 * time.Second, hold: 3 * time.Minute, uiMax: 10 * time.Minute}
 	if scale > 1 {
 		k.dwell = time.Duration(float64(k.dwell) / scale)
 		k.hold = time.Duration(float64(k.hold) / scale)
+		k.uiMax = time.Duration(float64(k.uiMax) / scale)
 	}
 	k.retry = k.hold
 	return k
@@ -53,9 +57,11 @@ func init() {
 }
 
 // zap is what a live session reports of a switch: it is on channel now (dir the direction of the
-// switch), list is the list it switches through.
+// switch), list is the list it switches through. seq is the number of its tune: one that was
+// overtaken while it acquired its stream may report later than the newer one.
 type zap struct {
 	session string
+	seq     int
 	channel int64
 	dir     string
 	list    zapList
@@ -95,6 +101,8 @@ type preloader struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
+	wg sync.WaitGroup // the plans and checks under way; stop waits for them
+
 	mu       sync.Mutex
 	k        preKnobs
 	sessions map[string]*zapState
@@ -102,11 +110,15 @@ type preloader struct {
 	all      bool           // Reconcile(nil): check every preload
 	checking bool
 	stopped  bool
+	// pending counts the preloads a plan is acquiring now, by channel: they count against
+	// preload_max before their hold exists (review of stage 3, M5).
+	pending map[int64]int
 }
 
 // zapState is the zapping of one session.
 type zapState struct {
 	id        string
+	seq       int // the number of the last tune
 	cur, prev int64
 	dir       string
 	list      zapList
@@ -116,8 +128,11 @@ type zapState struct {
 	gen       int       // rises with every switch (and zapUiOpen after the end, and Reconcile)
 	planned   int       // the gen of the last plan
 	planning  bool
-	holds     map[int64]*Hold
-	failed    map[int64]time.Time // a preload that failed or was refused, and when
+	// cancelPlan ends the plan under way when its gen goes stale (a switch, the end of the session),
+	// so that it does not wait for the start of a neighbour no longer wanted (review of stage 3, L7).
+	cancelPlan context.CancelFunc
+	holds      map[int64]*Hold
+	failed     map[int64]time.Time // a preload that failed or was refused, and when
 	// the list and the caps of the last plan: the neighbours of the next switch before its plan
 	cached        []int64
 	cachedKey     string
@@ -127,7 +142,20 @@ type zapState struct {
 func newPreloader(s *Service) *preloader {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &preloader{s: s, ctx: ctx, cancel: cancel, k: defaultPreKnobs(s.k.scale),
-		sessions: map[string]*zapState{}, recheck: map[int64]bool{}}
+		sessions: map[string]*zapState{}, recheck: map[int64]bool{}, pending: map[int64]int{}}
+}
+
+// bump makes the plans of the session stale: gen rises and a plan under way ends. Under p.mu.
+func (st *zapState) bump() {
+	st.gen++
+	st.stopPlan()
+}
+
+// stopPlan ends a plan under way. Under p.mu.
+func (st *zapState) stopPlan() {
+	if st.cancelPlan != nil {
+		st.cancelPlan()
+	}
 }
 
 // setKnobs replaces the timings (tests).
@@ -159,12 +187,17 @@ func (p *preloader) zapped(z zap) {
 		st = &zapState{id: z.session, planned: -1, holds: map[int64]*Hold{}, failed: map[int64]time.Time{}}
 		p.sessions[z.session] = st
 	}
+	if z.seq < st.seq {
+		p.mu.Unlock()
+		return
+	}
+	st.seq = z.seq
 	if st.cur != 0 && st.cur != z.channel {
 		st.prev = st.cur
 	}
 	st.cur, st.dir, st.list = z.channel, z.dir, z.list
 	st.zappedAt, st.armedAt, st.expired = now, now, false
-	st.gen++
+	st.bump()
 	var keep []int64
 	if st.cachedKey == z.list.key {
 		keep = neighbours(st.cached, st.cur, st.prev, st.dir, st.perDir, st.limit)
@@ -181,19 +214,19 @@ func (p *preloader) zapped(z zap) {
 }
 
 // zapUIOpen notes that the session shows the channel list or the zap overlay: the 3 minutes start
-// again, and preloads that had ended load again.
+// again, and preloads that had ended load again; not later than 10 minutes after the last switch.
 func (p *preloader) zapUIOpen(session string) {
 	now := p.s.now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	st := p.sessions[session]
-	if st == nil || p.stopped {
+	if st == nil || p.stopped || now.Sub(st.zappedAt) >= p.k.uiMax {
 		return
 	}
 	st.armedAt = now
 	if st.expired {
 		st.expired = false
-		st.gen++
+		st.bump()
 	}
 }
 
@@ -204,6 +237,7 @@ func (p *preloader) zapEnded(session string) {
 	delete(p.sessions, session)
 	var drop []*Hold
 	if st != nil {
+		st.stopPlan()
 		for _, h := range st.holds {
 			drop = append(drop, h)
 		}
@@ -226,7 +260,8 @@ func (p *preloader) reconcile(channelIDs []int64) {
 	}
 }
 
-// stop implements precaution: every preload ends, no new one starts.
+// stop implements precaution: every preload ends, no new one starts, and it returns once the plans
+// and checks under way are done (review of stage 3, L10).
 func (p *preloader) stop() {
 	p.mu.Lock()
 	p.stopped = true
@@ -241,12 +276,15 @@ func (p *preloader) stop() {
 	p.mu.Unlock()
 	p.cancel()
 	releaseAll(drop)
+	p.wg.Wait()
 }
 
-// planJob is a plan of the neighbours of a session for one gen of its zapping.
+// planJob is a plan of the neighbours of a session for one gen of its zapping; ctx ends when the
+// gen goes stale.
 type planJob struct {
 	st  *zapState
 	gen int
+	ctx context.Context
 }
 
 // tick implements precaution: the ends of preloads (the session is gone, a hold ended, the
@@ -266,14 +304,20 @@ func (p *preloader) tick(now time.Time) {
 			for _, h := range st.holds {
 				drop = append(drop, h)
 			}
+			st.stopPlan()
 			delete(p.sessions, id)
 			continue
 		}
 		for ch, h := range st.holds {
 			select {
 			case <-h.Done():
-				// Ended by the server: the stream failed, gave way or its channel went. No retry.
 				delete(st.holds, ch)
+				if h.moved {
+					// The switch of its source went off: no failure, the neighbours are planned again.
+					st.planned = -1
+					continue
+				}
+				// Ended by the server: the stream failed, gave way or its channel went. No retry.
 				st.failed[ch] = now
 			default:
 			}
@@ -292,8 +336,9 @@ func (p *preloader) tick(now time.Time) {
 			continue
 		}
 		if !st.expired && !st.planning && st.planned != st.gen && now.Sub(st.zappedAt) >= p.k.dwell && s.runsNow(st.cur) {
-			st.planning = true
-			plans = append(plans, planJob{st: st, gen: st.gen})
+			ctx, cancel := context.WithCancel(p.ctx)
+			st.planning, st.cancelPlan = true, cancel
+			plans = append(plans, planJob{st: st, gen: st.gen, ctx: ctx})
 		}
 	}
 	drop = append(drop, p.restingLocked(now)...)
@@ -306,6 +351,11 @@ func (p *preloader) tick(now time.Time) {
 		}
 		p.all = false
 		clear(p.recheck)
+	}
+	// Added under p.mu while not stopped: stop waits for every goroutine started here.
+	p.wg.Add(len(plans))
+	if startCheck {
+		p.wg.Add(1)
 	}
 	p.mu.Unlock()
 	releaseAll(drop)
@@ -355,14 +405,17 @@ func (p *preloader) staleLocked(j planJob) bool {
 	return p.stopped || p.sessions[j.st.id] != j.st || j.st.gen != j.gen
 }
 
-// preloadedLocked counts the channels with a preload of any session (preload_max is the cap of
-// the server, architecture 6.3 «Vorgeladene Sender insgesamt»).
+// preloadedLocked counts the channels with a preload of any session, or one a plan is acquiring
+// now (preload_max is the cap of the server, architecture 6.3 «Vorgeladene Sender insgesamt»).
 func (p *preloader) preloadedLocked() map[int64]bool {
 	out := map[int64]bool{}
 	for _, st := range p.sessions {
 		for ch := range st.holds {
 			out[ch] = true
 		}
+	}
+	for ch := range p.pending {
+		out[ch] = true
 	}
 	return out
 }
@@ -372,12 +425,15 @@ func (p *preloader) preloadedLocked() map[int64]bool {
 // new preload goes over preload_max on the server. A refused or failed acquire is dropped silently.
 func (p *preloader) plan(j planJob) {
 	s, st := p.s, j.st
+	defer p.wg.Done()
 	defer func() {
 		p.mu.Lock()
 		st.planning = false
+		st.stopPlan()
+		st.cancelPlan = nil
 		p.mu.Unlock()
 	}()
-	ctx := p.ctx
+	ctx := j.ctx
 	// A read that fails waits for the next switch, zapUiOpen or Reconcile, not for the next tick.
 	failed := func() {
 		p.mu.Lock()
@@ -440,6 +496,9 @@ func (p *preloader) plan(j planJob) {
 		_, failed := st.failed[ch]
 		pre := p.preloadedLocked()
 		full := !pre[ch] && len(pre) >= limit
+		if !held && !failed && !full {
+			p.pending[ch]++ // the place under preload_max is this plan's until its acquire returns
+		}
 		p.mu.Unlock()
 		if held || failed {
 			continue
@@ -449,6 +508,9 @@ func (p *preloader) plan(j planJob) {
 		}
 		h, err := s.acquireKind(ctx, ch, holdPreload, st.id)
 		p.mu.Lock()
+		if p.pending[ch]--; p.pending[ch] <= 0 {
+			delete(p.pending, ch)
+		}
 		switch {
 		case err != nil:
 			if !errors.Is(err, ErrShuttingDown) && ctx.Err() == nil {
@@ -484,6 +546,7 @@ func (p *preloader) plan(j planJob) {
 func (p *preloader) check(ids []int64, all bool) {
 	s := p.s
 	ctx := p.ctx
+	defer p.wg.Done()
 	defer func() {
 		p.mu.Lock()
 		p.checking = false
@@ -539,7 +602,7 @@ func (p *preloader) check(ids []int64, all bool) {
 		}
 	}
 	for _, st := range p.sessions {
-		st.gen++
+		st.bump()
 		clear(st.failed) // a changed catalogue or setting is a new chance (a resting source still refuses)
 	}
 	p.mu.Unlock()

@@ -43,7 +43,7 @@ func TestMigration00087LiveCatalog(t *testing.T) {
 	// with stage H (00091), refresh_minutes, refresh_at_minute, next_refresh_at and guard_incomplete
 	// with stage 1b (00092), the guide columns of live_config (epg_days, epg_lookback_hours,
 	// epg_images) with stage 2 (00094), the reception columns of live_config, live_sources and
-	// live_channels with stage 3 (00096), the timeshift columns of live_config with stage 4 (00097);
+	// live_channels with stage 3 (00096), the timeshift columns of live_config with stage 4 (00098);
 	// each is tested there.
 	for table, columns := range map[string][]string{
 		"live_config": {"dvr_pre_minutes", "default_quota_bytes"},
@@ -155,8 +155,8 @@ func TestLiveForeignKeysHaveIndexes(t *testing.T) {
 	for _, r := range textRows(t, db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'live_*' AND name <> 'live_config' ORDER BY name`) {
 		tables = append(tables, r[0])
 	}
-	if len(tables) != 27 {
-		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2, the 2 of stage 3 and live_storage and live_storage_cleanup of stage 4 besides live_config", tables)
+	if len(tables) != 28 {
+		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2, the 3 of stage 3 and live_storage and live_storage_cleanup of stage 4 besides live_config", tables)
 	}
 	partial := regexp.MustCompile(`(?is)\bWHERE\s+(\w+)\s+IS\s+NOT\s+NULL\s*$`)
 	for _, table := range tables {

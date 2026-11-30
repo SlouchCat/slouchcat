@@ -2,9 +2,11 @@ package live
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Hold reasons of a stream (T-17, architecture 5.2): viewers, and since stage 3 the reasons in
@@ -20,6 +22,9 @@ const (
 	StateReconnecting = "reconnecting"
 	StateDisturbed    = "disturbed"
 	StateGrace        = "grace"
+	// StateNotPermitted: a durable channel without a receiver that waits for the confirmation of
+	// its targets in the home network (CodeNotPermitted, contract 1.50.0), no outage.
+	StateNotPermitted = model.LiveHealthNotPermitted
 )
 
 // Codes with which a hold ends (StreamError.Code). The first five are the codes of
@@ -30,9 +35,12 @@ const (
 	CodeNoPicture   = "live_source_no_picture"  // no tables and keyframe within deadline 2
 	CodeRejected    = "live_source_rejected"    // the source refuses a further connection (04 5.3)
 	CodeCapacity    = "live_capacity"           // a server cap is reached (T-19, 04 8.2 step 6)
-	// CodeUnavailable: the channel has no usable source entry (removed source, address in the
-	// home network, the access missing): «Sender nicht verfügbar».
+	// CodeUnavailable: the channel has no usable source entry (removed source, the access
+	// missing): «Sender nicht verfügbar».
 	CodeUnavailable = "live_channel_unavailable"
+	// CodeNotPermitted: every entry of the channel is a target in the home network the
+	// administrator has not confirmed (12 4.5): a missing confirmation, not an outage.
+	CodeNotPermitted = "live_channel_not_permitted"
 	// CodeInvalidData: the source made the analysis fail (a programming error caught at the root).
 	CodeInvalidData = "live_source_invalid_data"
 	CodeEndedNow    = "live_ended_now"  // endLiveChannelNow on a disabled or missing channel (T-29)
@@ -44,9 +52,12 @@ const (
 // StreamError is how a hold ended from the server's side. Its text is the code only.
 type StreamError struct {
 	Code string
-	// cause is the code of the end in the log when it says more than Code (local_not_allowed:
-	// every entry of the channel is a target in the home network that is not confirmed).
+	// cause is the code of the end in the log when it says more than Code (local_not_allowed: an
+	// entry of the channel is a target in the home network that is not confirmed).
 	cause string
+	// skipped: no entry of the channel could be connected to at all (Entry.Skip), so only a change
+	// of the catalogue helps (unusable).
+	skipped bool
 }
 
 func (e *StreamError) Error() string { return "live stream: " + e.Code }
@@ -75,6 +86,7 @@ type Hold struct {
 	at    time.Time
 	done  chan struct{} // closed when the server ended the hold
 	err   error         // *StreamError, set before done closes
+	moved bool          // ended because the switch of its source is off, no failure; set before done closes
 	gone  bool          // released or ended, under Service.mu
 }
 
@@ -237,6 +249,85 @@ func (st *stream) switchedOnlyLocked() bool {
 // takes any entry (the ranking and the quarantine decide, 5.3).
 func (st *stream) entryAllowedLocked(e Entry) bool {
 	return e.PreloadEnabled || !st.switchedOnlyLocked()
+}
+
+// switchedAllowedLocked reports whether holds of the switched kinds (preload, «automatisch») may
+// be on the stream: its current entry comes from a source with the switch «Vorladen für Sender
+// dieser Quelle» on, or another hold (a viewer, a durable channel, a check) keeps the stream anyway
+// (E-28-02 (b); review of stage 3, M4). They never keep a connection to a source with the switch
+// off by themselves. A stream that has not picked its first entry yet takes them: held only by them
+// it picks an entry of a source with the switch on (entryAllowedLocked).
+func (st *stream) switchedAllowedLocked() bool {
+	if st.cur.StreamID == 0 || st.cur.PreloadEnabled {
+		return true
+	}
+	for h := range st.holds {
+		if !h.kind.switched() {
+			return true
+		}
+	}
+	return false
+}
+
+// moveSwitchedLocked ends the holds of a stream that only preloads and «automatisch» hold while the
+// switch of its source is off. They are no failures: the preloading and the reception start them
+// again on an entry of a source with the switch on, if the channel has one (6.1).
+func (st *stream) moveSwitchedLocked() {
+	for o := range st.holds {
+		o.gone, o.moved = true, true
+		o.err = &StreamError{Code: CodeUnavailable}
+		close(o.done)
+	}
+	clear(st.holds)
+}
+
+// refreshSwitches reads the switches of the sources again for every stream after Reconcile. A
+// stream keeps the switch it read with its entry until then: without this a stream held only by
+// preloads and «automatisch» would stay on a source whose switch went off (E-28-02 (b), NF-2, 5.3
+// and 6.1; second review of stage 3, finding 2). Such a stream ends. An attempt that read its entries
+// before the change reads them again (pick). On the clock goroutine.
+func (s *Service) refreshSwitches(ctx context.Context) {
+	rev := s.switchRev.Load()
+	if rev == s.switchSeen {
+		return
+	}
+	s.switchSeen = rev
+	s.mu.Lock()
+	streams := make([]*stream, 0, len(s.streams))
+	for _, st := range s.streams {
+		if !st.ending {
+			streams = append(streams, st)
+		}
+	}
+	s.mu.Unlock()
+	for _, st := range streams {
+		entries, err := s.res.Entries(ctx, st.channelID)
+		if err != nil {
+			if ctx.Err() == nil && !errors.Is(err, model.ErrNotFound) {
+				s.log.Warn("live switches", "channel_id", st.channelID, "err", err)
+				s.switchSeen = rev - 1 // again at the next tick
+			}
+			continue
+		}
+		on := map[int64]bool{}
+		for _, e := range entries {
+			on[e.SourceID] = e.PreloadEnabled
+		}
+		s.mu.Lock()
+		if v, ok := on[st.cur.SourceID]; ok {
+			st.cur.PreloadEnabled = v
+		}
+		for i, e := range st.known {
+			if v, ok := on[e.SourceID]; ok {
+				st.known[i].PreloadEnabled = v
+			}
+		}
+		if !st.ending && len(st.holds) > 0 && !st.switchedAllowedLocked() {
+			st.moveSwitchedLocked()
+			s.endLocked(st, nil, "precaution")
+		}
+		s.mu.Unlock()
+	}
 }
 
 // keepsAgainstLocked decides pattern B (architecture 5.3): st broke right after other built a

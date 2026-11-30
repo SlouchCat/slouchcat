@@ -306,9 +306,11 @@ func fromLiveZapList(z *gen.LiveZapList) *model.LiveZapList {
 }
 
 // liveServerTiming renders the partial times of a tune as the header Server-Timing (05 8.5):
-// fixed names and milliseconds only (rule 10); nil without any.
-func liveServerTiming(parts []model.LiveTiming) *string {
-	if len(parts) == 0 {
+// fixed names and milliseconds only (rule 10); nil without any, and for everybody but the main
+// profile of an administrator, like the operations of the administration (ADR 0005, ADR 0014): the
+// times tell whether somebody else receives the channel already (review of stage 3, S2).
+func liveServerTiming(session model.Session, parts []model.LiveTiming) *string {
+	if len(parts) == 0 || !session.IsAdmin() || !session.IsPrimary() {
 		return nil
 	}
 	b := make([]byte, 0, 16*len(parts))
@@ -504,7 +506,7 @@ func (s *server) CreateLiveSession(ctx context.Context, req gen.CreateLiveSessio
 		return s.liveProblem(ctx, err), nil
 	}
 	return gen.CreateLiveSession201JSONResponse{Body: toLiveSession(ls),
-		Headers: gen.CreateLiveSession201ResponseHeaders{ServerTiming: liveServerTiming(ls.Timing)}}, nil
+		Headers: gen.CreateLiveSession201ResponseHeaders{ServerTiming: liveServerTiming(session, ls.Timing)}}, nil
 }
 
 func (s *server) TuneLiveSession(ctx context.Context, req gen.TuneLiveSessionRequestObject) (gen.TuneLiveSessionResponseObject, error) {
@@ -522,7 +524,7 @@ func (s *server) TuneLiveSession(ctx context.Context, req gen.TuneLiveSessionReq
 		return s.liveProblem(ctx, err), nil
 	}
 	return gen.TuneLiveSession200JSONResponse{Body: toLiveSession(ls),
-		Headers: gen.TuneLiveSession200ResponseHeaders{ServerTiming: liveServerTiming(ls.Timing)}}, nil
+		Headers: gen.TuneLiveSession200ResponseHeaders{ServerTiming: liveServerTiming(session, ls.Timing)}}, nil
 }
 
 func (s *server) HeartbeatLiveSession(ctx context.Context, req gen.HeartbeatLiveSessionRequestObject) (gen.HeartbeatLiveSessionResponseObject, error) {

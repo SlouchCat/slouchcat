@@ -2722,6 +2722,10 @@
           "channels_without_epg_other": "{{count}} aktywnego kanału bez danych programowych.",
           "reminders_paused": "Przypomnienia czekają: typ zadania „Dostarcz przypomnienie” jest wstrzymany.",
           "channel_deferred": "Kanał {{channel}} jest odłożony od {{time}}: {{reason}} Slouchcat uruchomi go sam, gdy zwolni się miejsce.",
+          "source_not_permitted_one": "{{count, number}} kanał źródła „{{source}}” jest niedozwolony. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_few": "{{count, number}} kanały źródła „{{source}}” są niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+          "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
           "storage_problem": "Miejsce przechowywania „Timeshift” zgłasza problem od {{time}}."
         },
         "link": {
@@ -2783,6 +2787,7 @@
           "limitedNote_few": "{{number}} kanały zakłócone",
           "limitedNote_many": "{{number}} kanałów zakłóconych",
           "limitedNote_other": "{{number}} kanału zakłóconego",
+          "notPermittedNote": "Niedozwolone kanały",
           "noSource": "Brak źródła"
         },
         "ingests": {
@@ -3163,11 +3168,18 @@
         "deleteBody_many": "{{count}} profili ma go w ulubionych; te wpisy zostaną utracone.",
         "deleteBody_other": "{{count}} profilu ma go w ulubionych; te wpisy zostaną utracone.",
         "deleted": "Usunięto „{{name}}”.",
-        "blockedLocal_one": "{{number}} pozycja wskazuje cel w sieci domowej spoza dozwolonych.",
-        "blockedLocal_few": "{{number}} pozycje wskazują cele w sieci domowej spoza dozwolonych.",
-        "blockedLocal_many": "{{number}} pozycji wskazuje cele w sieci domowej spoza dozwolonych.",
-        "blockedLocal_other": "{{number}} pozycji wskazuje cele w sieci domowej spoza dozwolonych.",
-        "blockedLocalBody": "Slouchcat ich nie wywołał i nigdy się z nimi nie połączy, dopóki nie zezwolisz na ich cel dla tego źródła.",
+        "blockedLocal_one": "{{number}} kanał wskazuje cel w sieci domowej spoza dozwolonych.",
+        "blockedLocal_few": "{{number}} kanały wskazują cele w sieci domowej spoza dozwolonych.",
+        "blockedLocal_many": "{{number}} kanałów wskazuje cele w sieci domowej spoza dozwolonych.",
+        "blockedLocal_other": "{{number}} kanału wskazuje cele w sieci domowej spoza dozwolonych.",
+        "blockedLocalBody_one": "Ten kanał można oglądać dopiero po zezwoleniu na jego cel.",
+        "blockedLocalBody_few": "Te kanały można oglądać dopiero po zezwoleniu na ich cele.",
+        "blockedLocalBody_many": "Te kanały można oglądać dopiero po zezwoleniu na ich cele.",
+        "blockedLocalBody_other": "Te kanały można oglądać dopiero po zezwoleniu na ich cele.",
+        "blockedLocalPast_one": "W tym imporcie {{number}} kanał wskazywał cel w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_few": "W tym imporcie {{number}} kanały wskazywały cele w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_many": "W tym imporcie {{number}} kanałów wskazywało cele w sieci domowej spoza dozwolonych.",
+        "blockedLocalPast_other": "W tym imporcie {{number}} kanału wskazywało cele w sieci domowej spoza dozwolonych.",
         "held": {
           "missing": "Nowa lista ma o {{share}}% mniej kanałów niż dotąd. Slouchcat ją wstrzymał i nie ukrył żadnego kanału.",
           "renamed_one": "W nowej liście {{after}} z {{before}} kanałów ma naraz inną nazwę. Slouchcat ją wstrzymał i niczego nie zmienił.",
@@ -3203,7 +3215,8 @@
         "groupsSkipped_one": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostanie utworzona przy następnym imporcie.",
         "groupsSkipped_few": "Nie utworzono {{number}} nowych grup (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
         "groupsSkipped_many": "Nie utworzono {{number}} nowych grup (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
-        "groupsSkipped_other": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie."
+        "groupsSkipped_other": "Nie utworzono {{number}} nowej grupy (najwyżej {{max}} na import). Zostaną utworzone przy następnym imporcie.",
+        "blockedLocalWhere": "Po zapisaniu źródło pokazuje sieci i porty w sekcji „{{panel}}”."
       },
       "channels": {
         "title": "Kanały",
@@ -3262,13 +3275,18 @@
         "sourcesValue_few": "{{number}} (aktywne: {{name}})",
         "sourcesValue_many": "{{number}} (aktywne: {{name}})",
         "sourcesValue_other": "{{number}} (aktywne: {{name}})",
+        "notPermittedStreams_one": "{{number}} strumień niedozwolony",
+        "notPermittedStreams_few": "{{number}} strumienie niedozwolone",
+        "notPermittedStreams_many": "{{number}} strumieni niedozwolonych",
+        "notPermittedStreams_other": "{{number}} strumienia niedozwolonego",
         "status": {
           "available": "Dostępny",
           "disturbed": "Zakłócony",
           "missing": "Zniknął",
           "no_source": "Bez źródła",
           "inactive": "Wyłączony",
-          "new": "Nowy"
+          "new": "Nowy",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "statusSince": {
           "disturbed": "Zakłócony od {{time}}",
@@ -3335,6 +3353,10 @@
         "streamsSummary_few": "{{number}} źródła, aktywne: {{name}}",
         "streamsSummary_many": "{{number}} źródeł, aktywne: {{name}}",
         "streamsSummary_other": "{{number}} źródła, aktywne: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} źródło, niedozwolone",
+        "streamsSummaryBlocked_few": "{{number}} źródła, żadne nie jest dozwolone",
+        "streamsSummaryBlocked_many": "{{number}} źródeł, żadne nie jest dozwolone",
+        "streamsSummaryBlocked_other": "{{number}} źródła, żadne nie jest dozwolone",
         "streamsHelp": "Gdy pierwsze źródło zawiedzie, Slouchcat przełączy na następne.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3438,7 +3460,8 @@
           "reconnecting": "Oczekiwanie",
           "disturbed": "Zakłócony",
           "grace": "Karencja",
-          "deferred": "Odłożony"
+          "deferred": "Odłożony",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "attempt": "Próba {{n}} z {{of}}",
         "reason": {
@@ -3536,7 +3559,8 @@
           "unreachable": "Nieosiągalny",
           "no_audio": "Brak dźwięku",
           "reconnecting": "Ponowne łączenie",
-          "frozen": "Zastój"
+          "frozen": "Zastój",
+          "not_permitted": "Cel w sieci domowej jest niedozwolony"
         },
         "since": "od {{time}}",
         "next": "następna próba {{time}}",
@@ -3644,8 +3668,20 @@
       "netTargets": {
         "step": "2a · Stałe cele w sieci domowej",
         "panel": "Cele w sieci domowej",
-        "intro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którym to źródło może się łączyć: dla każdego celu adres i port, na przykład 192.168.1.20 i 9981 albo grupę multicast 239.10.0.1 i 5000. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania i zapisuje znalezione adresy.",
-        "none": "Brak celów w sieci domowej.",
+        "intro": "Zezwól na każdy cel w sieci domowej, z którym to źródło może się łączyć. Cel to jeden adres z jednym portem, na przykład 192.168.1.20 i 9981 albo grupa multicast 239.10.0.1 i 5000; dzięki „{{wide}}” także mała sieć lub zakres portów. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania i zapisuje znalezione adresy.",
+        "own": "Twoje cele w {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_few": "{{count}} ({{ports}})",
+        "ownGroup_many": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanał nadal leży poza celami i pozostaje zablokowany. Slouchcat nie pozwala na więcej celów dla jednego źródła.",
+        "limitBody_few": "{{number}} kanały nadal leżą poza celami i pozostają zablokowane. Slouchcat nie pozwala na więcej celów dla jednego źródła.",
+        "limitBody_many": "{{number}} kanałów nadal leży poza celami i pozostaje zablokowanych. Slouchcat nie pozwala na więcej celów dla jednego źródła.",
+        "limitBody_other": "{{number}} kanału nadal leży poza celami i pozostaje zablokowane. Slouchcat nie pozwala na więcej celów dla jednego źródła.",
+        "limitUnsaved": "Wszystkie cele ({{max}}) są zajęte. Po zapisaniu będzie widać, czy jakieś kanały nadal czekają.",
+        "takeSingle": "Dodaj jako cel",
+        "takeNewSingle": "Użyj nowego adresu",
+        "none": "Nie zezwolono jeszcze na żaden cel.",
         "label": "Stałe cele w sieci domowej",
         "fromHostname": "z nazwy {{hostname}}",
         "wide": "Sieć lub zakres",
@@ -3755,7 +3791,11 @@
           "interface": "Ten interfejs nie istnieje (albo już nie istnieje). Wybierz interfejs z listy.",
           "badUrl": "Nieprawidłowy adres. UDP i RTP nasłuchują tylko na portach od 1024.",
           "protocol": "Wybierz, jak Slouchcat łączy się z celem: pobieranie przez HTTP albo odbiór przez UDP lub RTP.",
-          "privilegedPort": "UDP i RTP nasłuchują tylko na portach od 1024."
+          "privilegedPort": "UDP i RTP nasłuchują tylko na portach od 1024.",
+          "tooFast_one": "„{{check}}” działa najwyżej {{max}} razy na minutę. Odczekaj jeszcze {{count}} sekundę, a potem znowu wybierz „{{check}}”. Cele, które już dodano, pozostają na liście.",
+          "tooFast_few": "„{{check}}” działa najwyżej {{max}} razy na minutę. Odczekaj jeszcze {{count}} sekundy, a potem znowu wybierz „{{check}}”. Cele, które już dodano, pozostają na liście.",
+          "tooFast_many": "„{{check}}” działa najwyżej {{max}} razy na minutę. Odczekaj jeszcze {{count}} sekund, a potem znowu wybierz „{{check}}”. Cele, które już dodano, pozostają na liście.",
+          "tooFast_other": "„{{check}}” działa najwyżej {{max}} razy na minutę. Odczekaj jeszcze {{count}} sekundy, a potem znowu wybierz „{{check}}”. Cele, które już dodano, pozostają na liście."
         },
         "toStep": "Wróć do kroku 2: potwierdź cel",
         "open": "Otwórz cele w sieci domowej",
@@ -3781,15 +3821,16 @@
         "revokeIdle": "Przez to źródło nic teraz nie jest odtwarzane.",
         "revokeAction": "Wycofaj",
         "outsideTitle": "Cele w sieci domowej spoza dozwolonych",
-        "outside_one": "{{number}} kanał wskazuje cel w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nim nie łączy.",
-        "outside_few": "{{number}} kanały wskazują cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
-        "outside_many": "{{number}} kanałów wskazuje cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
-        "outside_other": "{{number}} kanału wskazuje cele w sieci domowej spoza dozwolonych. Slouchcat nigdy się z nimi nie łączy.",
+        "outside_one": "{{number}} kanał wskazuje cel w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_few": "{{number}} kanały wskazują cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_many": "{{number}} kanałów wskazuje cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
+        "outside_other": "{{number}} kanału wskazuje cele w sieci domowej spoza dozwolonych. Bez zezwolenia Slouchcat się nie łączy.",
         "outsideLabel": "Sieci i porty spoza dozwolonych",
         "outsideEntries_one": "{{number}} kanał",
         "outsideEntries_few": "{{number}} kanały",
         "outsideEntries_many": "{{number}} kanałów",
         "outsideEntries_other": "{{number}} kanału",
+        "noNetwork": "Slouchcat nie zna sieci dla tych kanałów. Adres i port znajdują się na liście kanałów.",
         "udpTitle": "Urządzenie w sieci domowej może podrobić ten kanał",
         "multicastMissingBody": "Dla multicastu kontener potrzebuje sieci hosta (dodatkowy plik compose.live-hostnet.yaml) albo własnej sieci. Instrukcja instalacji opisuje oba warianty.",
         "guide": "Instrukcja instalacji: telewizja na żywo z sieci domowej",
@@ -3804,7 +3845,59 @@
           },
           "epgOnly": "Tylko pobieranie przez HTTP lub HTTPS: w ten sposób źródło EPG pobiera swój plik."
         },
-        "epgIntro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którego to źródło EPG pobiera swój plik: dla każdego celu adres i port, na przykład 192.168.1.20 i 8080. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania. Loopback i sam serwer nigdy nie są dozwolone."
+        "epgIntro": "Zezwól pojedynczo na każde urządzenie w sieci domowej, z którego to źródło EPG pobiera swój plik: dla każdego celu adres i port, na przykład 192.168.1.20 i 8080. Nazwę hosta Slouchcat rozwiązuje podczas sprawdzania. Loopback i sam serwer nigdy nie są dozwolone.",
+        "steps": {
+          "device": "Wpisz urządzenie z tej sieci z tym portem; przy kilku wierszach każde osobno.",
+          "check": "Wybierz „{{check}}”, a potem „{{take}}”.",
+          "save": "Potwierdź zezwolenie i wybierz „{{save}}”.",
+          "interface": "Poniżej, w polu „{{field}}”, wybierz interfejs, na który przychodzi strumień.",
+          "group": "Wpisz grupę multicast z jednej z tych sieci. Dzięki „{{wide}}” jeden cel obejmuje kilka kolejnych grup, najwyżej {{prefix}}, a w razie potrzeby zakres najwyżej {{ports}} sąsiednich portów.",
+          "sender": "Wpisz z jednej z tych sieci adres nadawcy, z którego przychodzi strumień.",
+          "port": "Użyj portu z tego samego wiersza i odbioru przez UDP lub RTP.",
+          "checkWide": "Wybierz „{{check}}”. W przypadku sieci daj potem drugie potwierdzenie. Następnie wybierz „{{take}}”.",
+          "revokeFirst": "Poniżej najpierw wycofaj cel, którego nie potrzebujesz. Potem „{{add}}” pojawi się znowu.",
+          "several": "Każdy kolejny cel wpisz w ten sam sposób.",
+          "together": "Kilka celów można zapisać razem, najpóźniej {{minutes}} min po pierwszym „{{check}}”.",
+          "saveWizard": "Potwierdź zezwolenie i wybierz „{{next}}”. Cele zostaną zapisane dopiero przyciskiem „{{apply}}”, najpóźniej {{minutes}} min po pierwszym „{{check}}”.",
+          "afterRevoke": "Po wycofaniu znowu pojawi się „{{add}}” z krokami do wpisania celu.",
+          "widenGroup_one": "Twój cel ({{ports}}): jeśli w jego sieci są kanały na porcie {{port}}, wycofaj go i wpisz ponownie z zakresem {{from}}–{{to}}.",
+          "widenGroup_few": "Twoje cele ({{ports}}): {{count}}. Wycofaj każdy, w którego sieci są kanały na porcie {{port}}, i wpisz go ponownie z zakresem {{from}}–{{to}}.",
+          "widenGroup_many": "Twoje cele ({{ports}}): {{count}}. Wycofaj każdy, w którego sieci są kanały na porcie {{port}}, i wpisz go ponownie z zakresem {{from}}–{{to}}.",
+          "widenGroup_other": "Twoje cele ({{ports}}): {{count}}. Wycofaj każdy, w którego sieci są kanały na porcie {{port}}, i wpisz go ponownie z zakresem {{from}}–{{to}}.",
+          "widenFar_one": "Twój cel ({{ports}}) nie może objąć portu {{port}}: zakres obejmujący wszystkie te porty miałby więcej niż {{span}} portów.",
+          "widenFar_few": "Twoje cele ({{ports}}): {{count}}. Nie mogą objąć portu {{port}}: zakres obejmujący wszystkie te porty miałby więcej niż {{span}} portów.",
+          "widenFar_many": "Twoje cele ({{ports}}): {{count}}. Nie mogą objąć portu {{port}}: zakres obejmujący wszystkie te porty miałby więcej niż {{span}} portów.",
+          "widenFar_other": "Twoje cele ({{ports}}): {{count}}. Nie mogą objąć portu {{port}}: zakres obejmujący wszystkie te porty miałby więcej niż {{span}} portów.",
+          "whichUnknown_one": "Twoje cele obejmują całą sieć {{network}}. Slouchcat nie pokazuje, które z nich zawierają kanały na porcie {{port}}: w razie wątpliwości wszystkie bez tego portu ({{count}}).",
+          "whichUnknown_few": "Twoje cele obejmują całą sieć {{network}}. Slouchcat nie pokazuje, które z nich zawierają kanały na porcie {{port}}: w razie wątpliwości wszystkie bez tego portu ({{count}}).",
+          "whichUnknown_many": "Twoje cele obejmują całą sieć {{network}}. Slouchcat nie pokazuje, które z nich zawierają kanały na porcie {{port}}: w razie wątpliwości wszystkie bez tego portu ({{count}}).",
+          "whichUnknown_other": "Twoje cele obejmują całą sieć {{network}}. Slouchcat nie pokazuje, które z nich zawierają kanały na porcie {{port}}: w razie wątpliwości wszystkie bez tego portu ({{count}}).",
+          "outside": "Twoje cele nie obejmują całej sieci {{network}}: kanały na porcie {{port}} mogą leżeć także poza nimi i wtedy potrzebują kolejnego celu.",
+          "roomAtLimit": "Miejsce na niego będzie dopiero wtedy, gdy wycofasz cel, którego nie potrzebujesz, albo zastąpisz pojedyncze adresy siecią {{prefix}}.",
+          "rangeNote": "Zakres zezwala też na wszystkie porty pomiędzy. Gdy wycofasz cel, odbiór, który przez niego trwa, zakończy się w ciągu 5 sekund od zapisania.",
+          "portRange": "Użyj zakresu {{from}}–{{to}}, który jest już w polu, i odbioru przez UDP lub RTP. Obejmuje on port {{port}} i porty Twoich pozostałych celów w tej sieci."
+        },
+        "progress": "Potwierdzone cele: {{confirmed}} z najwyżej {{max}}",
+        "unsavedCount": "jeszcze niezapisane: {{number}}",
+        "kinds": {
+          "http": "Pobieranie przez HTTP lub HTTPS",
+          "multicast": "Grupy multicast przez UDP lub RTP",
+          "udp": "UDP lub RTP bezpośrednio z adresu nadawcy"
+        },
+        "many": {
+          "title": "Wiele grup",
+          "size": "Sieć /24 składa się z 16 sieci /28. Ich ostatnia liczba zaczyna się od 0, 16, 32 i tak dalej aż do 240.",
+          "each": "Każda sieć /28 to osobny cel z własnym drugim potwierdzeniem. Używaj tylko sieci, których naprawdę potrzebujesz.",
+          "limit": "Więcej niż {{max}} celów na źródło nie jest możliwe. Z jednym portem obejmują dokładnie jedną sieć /24.",
+          "ports": "Cel może też obejmować zakres najwyżej {{ports}} sąsiednich portów. Wtedy {{max}} celów obejmuje tę samą sieć /24 ze wszystkimi portami tego zakresu. Na drugą sieć /24 albo na porty położone dalej od siebie nie zostaje już żaden cel.",
+          "rate": "„{{check}}” działa najwyżej {{max}} razy na minutę. Przy większej liczbie sieci odczekaj minutę po {{max}} sprawdzeniach, zanim sprawdzisz kolejne.",
+          "v6": "Dla IPv6 Slouchcat pokazuje sieci /64. Cel obejmuje najwyżej jedną sieć /124, czyli 16 adresów. Dlatego nawet {{max}} celów nigdy nie obejmie całej sieci /64. Używaj tylko grup lub małych sieci, których naprawdę potrzebujesz."
+        },
+        "limitTitle": "Wszystkie cele tego źródła ({{max}}) są zajęte",
+        "maxNext": "Aby dodać kolejny cel, najpierw wycofaj lub usuń jeden z istniejących.",
+        "interfaceMissing": "Nie wybrano interfejsu",
+        "interfaceMissingBody": "Bez interfejsu Slouchcat nie odbiera dla tego źródła niczego przez UDP, RTP ani multicast, nawet z potwierdzonych celów.",
+        "summaryNoInterface": "brak interfejsu"
       },
       "refresh": {
         "byHand": "tylko ręcznie",
@@ -4447,7 +4540,7 @@
           "label": "Odbiór",
           "strategy": "Strategia",
           "schedules": "Harmonogramy",
-          "exceptions": "Wyjątki dla kanałów"
+          "exceptions": "Wyjątki"
         },
         "strategy": {
           "on_demand": "Na żądanie",
@@ -4468,12 +4561,13 @@
           "permanent": "Slouchcat odbiera kanał przez całą dobę, także bez widzów.",
           "automatic": "Dopóki ktoś w gospodarstwie domowym ogląda telewizję na żywo, serwer trzyma w gotowości najczęściej oglądane kanały z ostatnich 14 dni, a potem jeszcze przez 10 minut.",
           "on_demand": "Odbiór dopiero wtedy, gdy ktoś ogląda.",
-          "scheduled": "Odbiór w stałych godzinach."
+          "scheduled": "Odbiór w oknach czasowych harmonogramu (karta „Harmonogramy”), także bez widzów; poza nimi jak „Na żądanie”.",
+          "permanentDefault": "Każdy aktywny kanał bez własnej strategii jest odbierany przez całą dobę, także bez widzów, i zajmuje jeden odbiornik oraz jedno połączenie ze swoim źródłem."
         },
         "settings": {
-          "cardDefault": "Domyślnie dla wszystkich kanałów",
+          "cardDefault": "Strategia odbioru",
           "default": "Domyślnie dla wszystkich kanałów",
-          "defaultHelp": "Dotyczy każdego kanału bez własnej strategii (karta „Wyjątki dla kanałów”).",
+          "defaultHelp": "Dotyczy każdego kanału bez własnej strategii (karta „Wyjątki”).",
           "defaultSchedule": "Domyślny harmonogram",
           "noSchedule": "Nie ma jeszcze harmonogramu. Najpierw go utwórz.",
           "toSchedules": "Do harmonogramów",
@@ -4529,7 +4623,10 @@
           "sourcesNone": "Nie ma jeszcze źródeł.",
           "sourceSwitch": "Wstępne ładowanie kanałów źródła „{{name}}”",
           "toDiagnostics": "Diagnostyka",
-          "saved": "Zapisano ustawienia odbioru."
+          "saved": "Zapisano ustawienia odbioru.",
+          "sourcesMeta": "Wstępne ładowanie: {{number}} z {{max}} źródeł",
+          "sourcesMetaNone": "Wstępne ładowanie: żadne źródło",
+          "idleCheckSix": "Co 6 godzin: Slouchcat sprawdza ulubiony kanał do czterech razy dziennie."
         },
         "overHalfTitle": "Kanały odbierane stale i według harmonogramu zajmują ponad połowę odbiorników.",
         "overHalfBody": "Gdy jeden z nich działa bez widza, ustępuje miejsca nowym widzom; stały odbiór ma wtedy przerwy.",
@@ -4567,7 +4664,7 @@
           "weekdays": "Dni tygodnia",
           "from": "Od",
           "to": "Do",
-          "toHelp": "Do 00:00 oznacza do północy. Okno, które kończy się przed swoim początkiem, trwa przez północ do następnego dnia.",
+          "toHelp": "Okno, które kończy się przed swoim początkiem, trwa przez północ do następnego dnia.",
           "addWindow": "Dodaj okno",
           "removeWindow": "Usuń okno czasowe {{n}}",
           "timeZone": "Strefa czasowa: {{zone}}",
@@ -4582,7 +4679,8 @@
           "saved": "Zapisano harmonogram „{{name}}”.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "do północy (24:00)"
         },
         "exceptions": {
           "strip": "Wyjątki w liczbach",
@@ -4593,7 +4691,7 @@
           "channels_few": "{{number}} kanały",
           "channels_many": "{{number}} kanałów",
           "channels_other": "{{number}} kanału",
-          "permanentNote": "zajmują stale {{count}} z {{max}} odbiorników",
+          "permanentNote": "razem z „Według harmonogramu”: {{count}} z {{max}} odbiorników",
           "caption": "Kanały z własną strategią",
           "columns": {
             "channel": "Kanał",
@@ -4641,6 +4739,34 @@
         "attempts_other": "{{count}} próby",
         "next": "następna próba: {{time}}",
         "comesBack": "Slouchcat uruchomi go sam, gdy przez 60 sekund uruchomienie byłoby możliwe."
+      },
+      "notPermitted": {
+        "body": "To nie jest awaria. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
+        "title_one": "{{number}} kanał źródła „{{name}}” jest niedozwolony.",
+        "title_few": "{{number}} kanały źródła „{{name}}” są niedozwolone.",
+        "title_many": "{{number}} kanałów źródła „{{name}}” jest niedozwolonych.",
+        "title_other": "{{number}} kanału źródła „{{name}}” jest niedozwolone.",
+        "badge_one": "{{number}} niedozwolony",
+        "badge_few": "{{number}} niedozwolone",
+        "badge_many": "{{number}} niedozwolonych",
+        "badge_other": "{{number}} niedozwolonego",
+        "label": "Niedozwolone",
+        "stillBlocked_one": "{{number}} kanał nie jest jeszcze dozwolony.",
+        "stillBlocked_few": "{{number}} kanały nie są jeszcze dozwolone.",
+        "stillBlocked_many": "{{number}} kanałów nie jest jeszcze dozwolonych.",
+        "stillBlocked_other": "{{number}} kanału nie jest jeszcze dozwolone.",
+        "waiting_one": "{{number}} kanał czeka",
+        "waiting_few": "{{number}} kanały czekają",
+        "waiting_many": "{{number}} kanałów czeka",
+        "waiting_other": "{{number}} kanału czeka",
+        "stillWaiting_one": "{{number}} kanał nadal czeka na zezwolenie.",
+        "stillWaiting_few": "{{number}} kanały nadal czekają na zezwolenie.",
+        "stillWaiting_many": "{{number}} kanałów nadal czeka na zezwolenie.",
+        "stillWaiting_other": "{{number}} kanału nadal czeka na zezwolenie.",
+        "stillWaitingAll_one": "Razem z wyłączonymi: {{number}}.",
+        "stillWaitingAll_few": "Razem z wyłączonymi: {{number}}.",
+        "stillWaitingAll_many": "Razem z wyłączonymi: {{number}}.",
+        "stillWaitingAll_other": "Razem z wyłączonymi: {{number}}."
       },
       "storage": {
         "title": "Timeshift i pamięć masowa",
@@ -11715,6 +11841,8 @@
       },
       "unavailable": "Chwilowo niedostępny",
       "disturbed": "Zakłócenia",
+      "notPermitted": "Jeszcze niedozwolony",
+      "notPermittedText": "Dotyczy wszystkich profili. Administrator serwera może to zmienić.",
       "noAudio": "Brak dźwięku",
       "noVideo": "Tylko dźwięk",
       "groupHead_one": "{{group}} · {{count, number}} kanał",
@@ -11821,7 +11949,10 @@
       "at": "O {{time}}",
       "actions": "Akcje: {{title}}",
       "preview": "Podgląd",
-      "chooseTime": "Wybierz godzinę"
+      "chooseTime": "Wybierz godzinę",
+      "overlayHint": "Enter: włącza trwający program, dla przyszłego pokazuje szczegóły · Esc lub G zamyka",
+      "overlaySwitchHint": "Enter włącza {{channel}} · Esc lub G zamyka",
+      "cellSwitch": "{{cell}}, Enter przełącza na ten kanał"
     },
     "player": {
       "label": "Odtwarzacz na żywo",
@@ -11939,12 +12070,14 @@
       "transcodeOff": "Ten kanał można odtworzyć na tym urządzeniu tylko z konwersją, a konwersja jest teraz wyłączona na tym serwerze.",
       "gone": "Ten kanał już nie istnieje.",
       "unavailable": "Ten kanał nie jest już dostępny.",
+      "notPermitted": "Ten kanał nie jest jeszcze dozwolony. Dotyczy to wszystkich profili. Administrator serwera może to zmienić.",
       "busy": "Serwer jest zajęty. Spróbuj za chwilę.",
       "sourceRefused": "Dla tego kanału nie jest teraz możliwe kolejne połączenie. Spróbuj innego kanału.",
       "failed": "Coś poszło nie tak. Spróbuj ponownie.",
       "title": "Nie można odtworzyć",
       "retry": "Spróbuj ponownie",
       "otherChannel": "Inny kanał",
+      "manageSources": "Zarządzaj źródłami",
       "toStart": "Przejdź do strony głównej",
       "back": "Wstecz"
     },
@@ -12069,7 +12202,9 @@
       "channelsHint": "OK ogląda · → serce · Kanał +/− o stronę · Cyfry: kanał według numeru",
       "playerHint": "↑ ↓ zmiana kanału · ← lista kanałów · → informacje · OK sterowanie",
       "guideHint": "OK pokazuje program · OK na kanale włącza · Kanał +/− o stronę · Cyfry: kanał według numeru",
-      "guideOverlayHint": "OK: włącza trwający program, dla przyszłego pokazuje szczegóły · Wstecz lub Guide zamyka"
+      "guideOverlayHint": "OK: włącza trwający program, dla przyszłego pokazuje szczegóły · Wstecz lub Guide zamyka",
+      "reminderHint": "OK: włącz teraz",
+      "guideOverlaySwitchHint": "OK włącza {{channel}} · Wstecz lub Guide zamyka"
     },
     "programme": {
       "channelProgramme": "Program kanału",

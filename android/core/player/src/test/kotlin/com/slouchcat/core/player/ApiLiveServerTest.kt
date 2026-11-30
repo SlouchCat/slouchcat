@@ -6,7 +6,9 @@ import com.slouchcat.core.api.ClientIdentity
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.SlouchcatHttp
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveSession
+import com.slouchcat.core.api.generated.models.LiveSessionState
 import com.slouchcat.core.api.generated.models.LiveTuneRequest
 import com.slouchcat.core.api.generated.models.LiveZapList
 import com.slouchcat.core.api.log.Log
@@ -15,6 +17,7 @@ import com.slouchcat.core.player.testing.FakeLiveServer
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
@@ -129,6 +132,38 @@ class ApiLiveServerTest {
         val busy = live.create(3, null)
         assertEquals(503, (busy as ApiResult.Failed).status)
         assertEquals(LiveController.CAPACITY, busy.code)
+    }
+
+    /**
+     * `live_channel_not_permitted` and `not_permitted` (contract 1.50.0) in the answer of a tune and in
+     * the heartbeat, next to a code and a state no app knows yet: each is read, and the code of a newer
+     * server is the general error.
+     */
+    @Test
+    fun theStartErrorsAndChannelStatesOfANewerServerAreRead() = runTest {
+        fun failed(code: String, state: String): String {
+            val tuned = SlouchcatApi.json.parseToJsonElement(session()).jsonObject
+            return JsonObject(
+                tuned + mapOf(
+                    "state" to JsonPrimitive("start_failed"),
+                    "startError" to JsonObject(mapOf("code" to JsonPrimitive(code))),
+                    "channel" to JsonObject(tuned.getValue("channel").jsonObject + ("state" to JsonPrimitive(state))),
+                ),
+            ).toString()
+        }
+        answer(failed("live_channel_not_permitted", "not_permitted"))
+        val refused = (live.tune("s-1", 3) as ApiResult.Ok).value
+        assertEquals(LiveSessionState.START_FAILED, refused.state)
+        assertEquals(LiveChannelState.NOT_PERMITTED, refused.channel?.state)
+        assertEquals(LiveError.NotPermitted, LiveController.startError(refused.startError, refused.decision))
+        answer(failed("live_something_newer", "something_newer"))
+        val newer = (live.tune("s-1", 3) as ApiResult.Ok).value
+        assertEquals(LiveChannelState.UNKNOWN_DEFAULT_OPEN_API, newer.channel?.state)
+        assertEquals(LiveError.Failed, LiveController.startError(newer.startError, newer.decision))
+        answer("""{"state":"start_failed","expiresInSeconds":60,"startError":{"code":"live_channel_not_permitted"}}""")
+        assertEquals(LiveError.NotPermitted, LiveController.startError((live.heartbeat("s-1", playing = true) as ApiResult.Ok).value.startError))
+        answer("""{"state":"start_failed","expiresInSeconds":60,"startError":{"code":"live_something_newer"}}""")
+        assertEquals(LiveError.Failed, LiveController.startError((live.heartbeat("s-1", playing = true) as ApiResult.Ok).value.startError))
     }
 
     @Test

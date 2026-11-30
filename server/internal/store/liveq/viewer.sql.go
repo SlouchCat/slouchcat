@@ -53,12 +53,22 @@ func (q *Queries) CountLiveVisibleChannels(ctx context.Context) (int64, error) {
 const getLiveVisibleChannel = `-- name: GetLiveVisibleChannel :one
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,
-       CAST(COALESCE((SELECT s.state FROM live_channel_streams s
-                      WHERE s.channel_id = c.id AND s.missing_since IS NULL
-                      ORDER BY s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
+       CAST(COALESCE((SELECT s.state FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+                      WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1
+                        AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(?1 AS TEXT)) j)
+                        AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+                        AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+                      ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
+                                    WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
 FROM live_visible_channels c
-WHERE c.id = ?1
+WHERE c.id = ?2
 `
+
+type GetLiveVisibleChannelParams struct {
+	NoAccess string
+	ID       int64
+}
 
 type GetLiveVisibleChannelRow struct {
 	ID          int64
@@ -75,8 +85,8 @@ type GetLiveVisibleChannelRow struct {
 	StreamState string
 }
 
-func (q *Queries) GetLiveVisibleChannel(ctx context.Context, id int64) (GetLiveVisibleChannelRow, error) {
-	row := q.db.QueryRowContext(ctx, getLiveVisibleChannel, id)
+func (q *Queries) GetLiveVisibleChannel(ctx context.Context, arg GetLiveVisibleChannelParams) (GetLiveVisibleChannelRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveVisibleChannel, arg.NoAccess, arg.ID)
 	var i GetLiveVisibleChannelRow
 	err := row.Scan(
 		&i.ID,
@@ -256,9 +266,14 @@ const listLiveVisibleChannels = `-- name: ListLiveVisibleChannels :many
 
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,
-       CAST(COALESCE((SELECT s.state FROM live_channel_streams s
-                      WHERE s.channel_id = c.id AND s.missing_since IS NULL
-                      ORDER BY s.rank, s.id LIMIT 1), 'unknown') AS TEXT) AS stream_state
+       CAST(COALESCE((SELECT s.state FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+                      WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1
+                        AND s.source_id NOT IN (SELECT j.value FROM json_each(CAST(?1 AS TEXT)) j)
+                        AND COALESCE(s.url_enc, '') NOT GLOB 'v0:*' AND COALESCE(s.list_user_agent_enc, '') NOT GLOB 'v0:*'
+                        AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
+                      ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
+                                    WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
 FROM live_visible_channels c
 `
 
@@ -282,10 +297,14 @@ type ListLiveVisibleChannelsRow struct {
 // live_visible_channels, never the table (TestLiveViewerQueriesUseVisibleChannels): a disabled,
 // missing or deleted channel does not exist for a viewer. Favourites and recently watched channels
 // are bound to the profile of the sign-in; the id never comes from the request.
-// Every visible channel with the state of its first present source entry (the viewer state ok,
-// disturbed or unknown is derived in Go). The list is filtered and paged in memory.
-func (q *Queries) ListLiveVisibleChannels(ctx context.Context) ([]ListLiveVisibleChannelsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveVisibleChannels)
+// Every visible channel with the state of the source entry that decides its health
+// (model.LiveHealthOf, which derives the viewer state from it), ” without an entry that counts. An
+// entry counts when it is present, its source is on and its access is there: no_access is a JSON
+// array of the sources without it (catalog.SourcesWithoutAccess), v0: the placeholder of a backup
+// without secrets. The first entry the server connects to decides; local_not_allowed only when
+// every entry that counts is. The list is filtered and paged in memory.
+func (q *Queries) ListLiveVisibleChannels(ctx context.Context, noAccess string) ([]ListLiveVisibleChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveVisibleChannels, noAccess)
 	if err != nil {
 		return nil, err
 	}

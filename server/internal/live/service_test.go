@@ -25,6 +25,13 @@ type fakeRes struct {
 	mu    sync.Mutex
 	chans map[int64]*fakeChan
 	cfg   model.LiveConfig
+	// calls counts the reads of Channel, fail makes them fail (the reception tests).
+	calls map[int64]int
+	fail  map[int64]error
+	// gate holds a read of Channel back until it is closed (the preloading tests).
+	gate map[int64]chan struct{}
+	// read is called after a read of Entries, before the caller gets what it read.
+	read func(id int64)
 }
 
 type fakeChan struct {
@@ -33,13 +40,22 @@ type fakeChan struct {
 }
 
 func newFakeRes() *fakeRes {
-	return &fakeRes{chans: map[int64]*fakeChan{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
+	return &fakeRes{chans: map[int64]*fakeChan{}, calls: map[int64]int{}, fail: map[int64]error{}, gate: map[int64]chan struct{}{}, cfg: model.LiveConfig{MaxIngests: 8, MaxSessions: 20,
 		EffectiveRingBudgetMB: 512, GraceSeconds: 30, TranscodeSharePct: 50}}
 }
 
 func (r *fakeRes) Channel(_ context.Context, id int64) (Channel, error) {
 	r.mu.Lock()
+	r.calls[id]++
+	if g := r.gate[id]; g != nil {
+		r.mu.Unlock()
+		<-g
+		r.mu.Lock()
+	}
 	defer r.mu.Unlock()
+	if err := r.fail[id]; err != nil {
+		return Channel{}, err
+	}
 	c := r.chans[id]
 	if c == nil {
 		return Channel{}, model.ErrNotFound
@@ -49,12 +65,17 @@ func (r *fakeRes) Channel(_ context.Context, id int64) (Channel, error) {
 
 func (r *fakeRes) Entries(_ context.Context, id int64) ([]Entry, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	c := r.chans[id]
+	c, read := r.chans[id], r.read
 	if c == nil {
+		r.mu.Unlock()
 		return nil, model.ErrNotFound
 	}
-	return slices.Clone(c.entries), nil
+	out := slices.Clone(c.entries)
+	r.mu.Unlock()
+	if read != nil {
+		read(id)
+	}
+	return out, nil
 }
 
 func (r *fakeRes) Config(ctx context.Context) (model.LiveConfig, error) {
@@ -76,6 +97,20 @@ func (r *fakeRes) setVisible(id int64, v bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.chans[id].ch.Visible = v
+}
+
+// setFail makes the reads of a channel fail with err (nil: they work again).
+func (r *fakeRes) setFail(id int64, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fail[id] = err
+}
+
+// channelCalls returns how often Channel read the channel.
+func (r *fakeRes) channelCalls(id int64) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.calls[id]
 }
 
 // setEntries replaces the entries of a channel.
@@ -504,5 +539,56 @@ func TestAccessStateNeverDropped(t *testing.T) {
 			t.Fatalf("access state %q with a full event queue, want check", state)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestNotPermitted (contract 1.50.0): a channel whose every entry is a target in the home network
+// that is not confirmed ends with a code of its own, without a connection, and the session passes it
+// on. An entry of a source that is off or without its access does not count (second review of stage
+// 3, finding 7), so only such entries are «nicht verfügbar», as is a channel with an entry the server
+// cannot use (DRM); an entry that is usable is taken.
+func TestNotPermitted(t *testing.T) {
+	s, res := offline(t, 6, nil)
+	entry := func(id int64, skip string) Entry {
+		return Entry{StreamID: id, SourceID: id, Rank: int(id), RulesRev: 1, Skip: skip, Site: "http://a.invalid:80"}
+	}
+	for _, c := range []struct {
+		name    string
+		channel int64
+		entries []Entry
+		want    string // "" : it connects
+	}{
+		{"every entry", 1, []Entry{entry(1, "local_not_allowed"), entry(2, "local_not_allowed")}, CodeNotPermitted},
+		{"another reason too", 2, []Entry{entry(1, "local_not_allowed"), entry(2, "drm")}, CodeUnavailable},
+		{"the other source is off", 4, []Entry{entry(1, "local_not_allowed"), entry(2, "source_disabled")}, CodeNotPermitted},
+		{"the other source has no access", 5, []Entry{entry(1, "access_missing"), entry(2, "local_not_allowed")}, CodeNotPermitted},
+		{"only a source that is off", 6, []Entry{entry(1, "source_disabled")}, CodeUnavailable},
+		{"a usable entry", 3, []Entry{entry(1, "local_not_allowed"), entry(2, "")}, ""},
+	} {
+		res.setEntries(c.channel, c.entries)
+		h, err := s.Acquire(t.Context(), c.channel, "s")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if c.want == "" {
+			rcpEventually(t, "the usable entry is taken", func() bool {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return h.st.cur.StreamID == 2
+			})
+			h.Release(EndOther)
+			continue
+		}
+		select {
+		case <-h.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the hold did not end", c.name)
+		}
+		if got := codeOfErr(h.Err()); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := liveStartCode(CodeNotPermitted); got != "live_channel_not_permitted" {
+		t.Errorf("start error %q", got)
 	}
 }

@@ -2560,6 +2560,8 @@
           "channels_without_epg_other": "{{count}} aktive kanaler uden programdata.",
           "reminders_paused": "Påmindelser venter: jobtypen »Lever påmindelse« er sat på pause.",
           "channel_deferred": "{{channel}} har været udsat siden {{time}}: {{reason}} Slouchcat starter den af sig selv, så snart der er plads.",
+          "source_not_permitted_one": "{{count, number}} kanal fra »{{source}}« er ikke tilladt. Afspilning er først mulig, når du tillader adgangen på hjemmenetværket.",
+          "source_not_permitted_other": "{{count, number}} kanaler fra »{{source}}« er ikke tilladt. Afspilning er først mulig, når du tillader adgangen på hjemmenetværket.",
           "storage_problem": "Lagerplaceringen »Timeshift« har meldt et problem siden {{time}}."
         },
         "link": {
@@ -2611,6 +2613,7 @@
           "limited": "Begrænset",
           "limitedNote_one": "{{number}} kanal forstyrret",
           "limitedNote_other": "{{number}} kanaler forstyrret",
+          "notPermittedNote": "Kanaler ikke tilladt",
           "noSource": "Ingen kilde"
         },
         "ingests": {
@@ -2969,9 +2972,12 @@
         "deleteBody_one": "{{count}} profil har den som favorit; favoritten går tabt.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
         "deleted": "»{{name}}« er slettet.",
-        "blockedLocal_one": "{{number}} post peger på et mål på hjemmenetværket uden for de tilladte.",
-        "blockedLocal_other": "{{number}} poster peger på mål på hjemmenetværket uden for de tilladte.",
-        "blockedLocalBody": "Slouchcat har ikke kaldt dem og forbinder aldrig til dem, før du tillader deres mål for denne kilde.",
+        "blockedLocal_one": "{{number}} kanal peger på et mål på hjemmenetværket uden for de tilladte.",
+        "blockedLocal_other": "{{number}} kanaler peger på mål på hjemmenetværket uden for de tilladte.",
+        "blockedLocalBody_one": "Denne kanal kan først ses, når dens mål er tilladt.",
+        "blockedLocalBody_other": "Disse kanaler kan først ses, når deres mål er tilladt.",
+        "blockedLocalPast_one": "Ved denne import pegede {{number}} kanal på et mål på hjemmenetværket uden for de tilladte.",
+        "blockedLocalPast_other": "Ved denne import pegede {{number}} kanaler på mål på hjemmenetværket uden for de tilladte.",
         "held": {
           "missing": "Den nye liste har {{share}} % færre kanaler end før. Slouchcat har tilbageholdt den og ikke skjult nogen kanal.",
           "renamed_one": "I den nye liste har {{after}} af {{before}} kanaler skiftet navn på én gang. Slouchcat har tilbageholdt den og intet ændret.",
@@ -2995,7 +3001,8 @@
         },
         "wouldMissNote": "Disse kanaler mangler i den nye liste. Så længe listen er tilbageholdt, forbliver de synlige for seerne.",
         "groupsSkipped_one": "{{number}} ny gruppe ikke oprettet (højst {{max}} pr. import). Den følger ved næste import.",
-        "groupsSkipped_other": "{{number}} nye grupper ikke oprettet (højst {{max}} pr. import). De følger ved næste import."
+        "groupsSkipped_other": "{{number}} nye grupper ikke oprettet (højst {{max}} pr. import). De følger ved næste import.",
+        "blockedLocalWhere": "Når du har gemt, viser kilden netværkene og portene under »{{panel}}«."
       },
       "channels": {
         "title": "Kanaler",
@@ -3050,13 +3057,16 @@
         "inSource": "Kilde: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
         "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "notPermittedStreams_one": "{{number}} stream ikke tilladt",
+        "notPermittedStreams_other": "{{number}} streams ikke tilladt",
         "status": {
           "available": "Tilgængelig",
           "disturbed": "Forstyrret",
           "missing": "Forsvundet",
           "no_source": "Uden kilde",
           "inactive": "Deaktiveret",
-          "new": "Ny"
+          "new": "Ny",
+          "not_permitted": "Mål på hjemmenetværket er ikke tilladt"
         },
         "statusSince": {
           "disturbed": "Forstyrret siden {{time}}",
@@ -3117,6 +3127,8 @@
         "groupsHelp": "Egne grupper og grupper fra kilder. Det, du vælger her, beholder kanalen også ved opdateringer.",
         "streamsSummary_one": "{{number}} kilde, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} kilder, aktiv: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} kilde, ikke tilladt",
+        "streamsSummaryBlocked_other": "{{number}} kilder, ingen tilladt",
         "streamsHelp": "Hvis den første kilde svigter, skifter Slouchcat til den næste.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3210,7 +3222,8 @@
           "reconnecting": "Venter",
           "disturbed": "Forstyrret",
           "grace": "Henstand",
-          "deferred": "Udsat"
+          "deferred": "Udsat",
+          "not_permitted": "Mål på hjemmenetværket er ikke tilladt"
         },
         "attempt": "Forsøg {{n}} af {{of}}",
         "reason": {
@@ -3294,7 +3307,8 @@
           "unreachable": "Kan ikke nås",
           "no_audio": "Ingen lyd",
           "reconnecting": "Genforbinder",
-          "frozen": "Stilstand"
+          "frozen": "Stilstand",
+          "not_permitted": "Mål på hjemmenetværket er ikke tilladt"
         },
         "since": "siden {{time}}",
         "next": "næste forsøg {{time}}",
@@ -3396,8 +3410,16 @@
       "netTargets": {
         "step": "2a · Faste mål på hjemmenetværket",
         "panel": "Mål på hjemmenetværket",
-        "intro": "Tillad hver enhed på hjemmenetværket, som denne kilde må nå, én ad gangen: pr. mål én adresse og én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000. Slouchcat slår et værtsnavn op, når du kontrollerer det, og gemmer de fundne adresser.",
-        "none": "Ingen mål på hjemmenetværket.",
+        "intro": "Tillad hvert mål på hjemmenetværket, som denne kilde må nå. Et mål er én adresse med én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000; med »{{wide}}« også et lille netværk eller et område af porte. Et værtsnavn slår Slouchcat op ved kontrollen, og de fundne adresser gemmes.",
+        "own": "Dine mål i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "limitBody_one": "{{number}} kanal ligger stadig uden for dem og forbliver spærret. Slouchcat tillader ikke flere mål for én kilde.",
+        "limitBody_other": "{{number}} kanaler ligger stadig uden for dem og forbliver spærret. Slouchcat tillader ikke flere mål for én kilde.",
+        "limitUnsaved": "Alle {{max}} mål er i brug. Når du har gemt, kan du se, om der stadig venter kanaler.",
+        "takeSingle": "Brug som mål",
+        "takeNewSingle": "Brug ny adresse",
+        "none": "Ingen mål tilladt endnu.",
         "label": "Faste mål på hjemmenetværket",
         "fromHostname": "fra {{hostname}}",
         "wide": "Netværk eller område",
@@ -3497,7 +3519,9 @@
           "interface": "Dette interface findes ikke (længere). Vælg et fra listen.",
           "badUrl": "Ugyldig adresse. UDP og RTP lytter kun på porte fra 1024.",
           "protocol": "Vælg, hvordan Slouchcat når målet: hentning via HTTP eller modtagelse via UDP eller RTP.",
-          "privilegedPort": "UDP og RTP lytter kun på porte fra 1024."
+          "privilegedPort": "UDP og RTP lytter kun på porte fra 1024.",
+          "tooFast_one": "»{{check}}« virker højst {{max}} gange i minuttet. Vent {{count}} sekund mere, og vælg så »{{check}}« igen. De mål, du allerede har taget med, bliver på listen.",
+          "tooFast_other": "»{{check}}« virker højst {{max}} gange i minuttet. Vent {{count}} sekunder mere, og vælg så »{{check}}« igen. De mål, du allerede har taget med, bliver på listen."
         },
         "toStep": "Tilbage til trin 2: bekræft mål",
         "open": "Åbn mål på hjemmenetværket",
@@ -3515,11 +3539,12 @@
         "revokeIdle": "Der kører intet via denne kilde lige nu.",
         "revokeAction": "Tilbagekald",
         "outsideTitle": "Mål på hjemmenetværket uden for de tilladte",
-        "outside_one": "{{number}} kanal peger på et mål på hjemmenetværket uden for de tilladte. Slouchcat forbinder aldrig til det.",
-        "outside_other": "{{number}} kanaler peger på mål på hjemmenetværket uden for de tilladte. Slouchcat forbinder aldrig til dem.",
+        "outside_one": "{{number}} kanal peger på et mål på hjemmenetværket uden for de tilladte. Uden tilladelse opretter Slouchcat ikke forbindelse.",
+        "outside_other": "{{number}} kanaler peger på mål på hjemmenetværket uden for de tilladte. Uden tilladelse opretter Slouchcat ikke forbindelse.",
         "outsideLabel": "Netværk og porte uden for de tilladte",
         "outsideEntries_one": "{{number}} kanal",
         "outsideEntries_other": "{{number}} kanaler",
+        "noNetwork": "Slouchcat kender ikke noget netværk for disse kanaler. Adressen og porten står på kanallisten.",
         "udpTitle": "En enhed på hjemmenetværket kan forfalske denne kanal",
         "multicastMissingBody": "Til multicast skal containeren bruge værtens netværk (tillægsfilen compose.live-hostnet.yaml) eller sit eget netværk. Installationsvejledningen viser begge dele.",
         "guide": "Installationsvejledning: Live-tv fra hjemmenetværket",
@@ -3534,7 +3559,53 @@
           },
           "epgOnly": "Kun hentning via HTTP eller HTTPS: sådan henter en EPG-kilde sin fil."
         },
-        "epgIntro": "Tillad hver enhed på hjemmenetværket, som denne EPG-kilde henter sin fil fra, enkeltvis: én adresse og én port pr. mål, for eksempel 192.168.1.20 og 8080. Et værtsnavn slår Slouchcat op ved kontrollen. Loopback og selve serveren er aldrig tilladt."
+        "epgIntro": "Tillad hver enhed på hjemmenetværket, som denne EPG-kilde henter sin fil fra, enkeltvis: én adresse og én port pr. mål, for eksempel 192.168.1.20 og 8080. Et værtsnavn slår Slouchcat op ved kontrollen. Loopback og selve serveren er aldrig tilladt.",
+        "steps": {
+          "device": "Angiv enheden fra dette netværk med denne port; ved flere rækker hver for sig.",
+          "check": "Vælg »{{check}}« og derefter »{{take}}«.",
+          "save": "Bekræft tilladelsen, og vælg »{{save}}«.",
+          "interface": "Vælg nedenfor ved »{{field}}« det netværksinterface, som streamen kommer ind på.",
+          "group": "Angiv en multicastgruppe fra et af disse netværk. Med »{{wide}}« omfatter ét mål flere grupper i træk, højst {{prefix}}, og om nødvendigt et område på højst {{ports}} tilstødende porte.",
+          "sender": "Angiv fra et af disse netværk den afsenderadresse, som streamen kommer fra.",
+          "port": "Brug porten fra samme række og modtagelse via UDP eller RTP.",
+          "checkWide": "Vælg »{{check}}«. Ved et netværk giver du derefter den anden bekræftelse. Vælg så »{{take}}«.",
+          "revokeFirst": "Tilbagekald først et mål nedenfor, som du ikke har brug for. Derefter vises »{{add}}« igen.",
+          "several": "Hvert yderligere mål angiver du på samme måde.",
+          "together": "Du kan gemme flere mål samlet, senest {{minutes}} minutter efter den første »{{check}}«.",
+          "saveWizard": "Bekræft tilladelsen, og vælg »{{next}}«. Målene gemmes først med »{{apply}}«, senest {{minutes}} minutter efter den første »{{check}}«.",
+          "afterRevoke": "Når et mål er tilbagekaldt, vises »{{add}}« igen med trinene til at angive et nyt.",
+          "widenGroup_one": "Dit mål med {{ports}}: Hvis der ligger kanaler på port {{port}} i dets netværk, så tilbagekald det, og angiv det igen med området {{from}}–{{to}}.",
+          "widenGroup_other": "Dine {{count}} mål med {{ports}}: Tilbagekald hvert mål, hvis netværk indeholder kanaler på port {{port}}, og angiv det igen med området {{from}}–{{to}}.",
+          "widenFar_one": "Dit mål med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville have mere end {{span}} porte.",
+          "widenFar_other": "Dine {{count}} mål med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville have mere end {{span}} porte.",
+          "whichUnknown_one": "Dine mål dækker hele {{network}}. Slouchcat viser ikke, hvilke af dem der indeholder kanalerne på port {{port}}: i tvivlstilfælde alle {{count}} uden denne port.",
+          "whichUnknown_other": "Dine mål dækker hele {{network}}. Slouchcat viser ikke, hvilke af dem der indeholder kanalerne på port {{port}}: i tvivlstilfælde alle {{count}} uden denne port.",
+          "outside": "Dine mål dækker ikke hele {{network}}: Kanaler på port {{port}} kan også ligge uden for dem og har så brug for endnu et mål.",
+          "roomAtLimit": "Der er først plads til det, når du tilbagekalder et mål, du ikke har brug for, eller erstatter enkelte adresser med et {{prefix}}-netværk.",
+          "rangeNote": "Et område tillader også alle porte imellem. Tilbagekalder du et mål, stopper igangværende modtagelse via det inden for 5 sekunder, efter at du har gemt.",
+          "portRange": "Brug området {{from}}–{{to}}, som allerede står i feltet, og modtagelse via UDP eller RTP. Det omfatter port {{port}} og portene for dine andre mål i dette netværk."
+        },
+        "progress": "Bekræftede mål: {{confirmed}} af højst {{max}}",
+        "unsavedCount": "ikke gemt endnu: {{number}}",
+        "kinds": {
+          "http": "Hentning via HTTP eller HTTPS",
+          "multicast": "Multicastgrupper via UDP eller RTP",
+          "udp": "UDP eller RTP direkte fra en afsenderadresse"
+        },
+        "many": {
+          "title": "Mange grupper",
+          "size": "Et /24-netværk består af 16 /28-netværk. Deres sidste tal begynder ved 0, 16, 32 og så videre op til 240.",
+          "each": "Hvert /28-netværk er et selvstændigt mål med sin egen anden bekræftelse. Brug kun de netværk, du virkelig har brug for.",
+          "limit": "Mere end {{max}} mål pr. kilde er ikke muligt. Med én port dækker de præcis ét /24-netværk.",
+          "ports": "Et mål kan også omfatte et område på højst {{ports}} tilstødende porte. Så dækker de {{max}} mål det samme /24-netværk med alle porte i dette område. Der er ikke flere mål til et andet /24-netværk eller til porte, der ligger længere fra hinanden.",
+          "rate": "»{{check}}« virker højst {{max}} gange i minuttet. Med flere netværk venter du et minut efter {{max}} kontroller, før du kontrollerer de næste.",
+          "v6": "Ved IPv6 viser Slouchcat /64-netværk. Et mål omfatter højst ét /124-netværk, altså 16 adresser. Derfor dækker selv {{max}} mål aldrig et helt /64-netværk. Brug kun de grupper eller små netværk, du virkelig har brug for."
+        },
+        "limitTitle": "Alle {{max}} mål for denne kilde er i brug",
+        "maxNext": "Tilbagekald eller fjern først et mål for at tilføje et nyt.",
+        "interfaceMissing": "Intet netværksinterface valgt",
+        "interfaceMissingBody": "Uden netværksinterface modtager Slouchcat intet via UDP, RTP eller multicast for denne kilde, heller ikke fra bekræftede mål.",
+        "summaryNoInterface": "netværksinterface mangler"
       },
       "refresh": {
         "byHand": "kun manuelt",
@@ -4083,7 +4154,7 @@
           "label": "Modtagelse",
           "strategy": "Strategi",
           "schedules": "Tidsplaner",
-          "exceptions": "Undtagelser pr. kanal"
+          "exceptions": "Undtagelser"
         },
         "strategy": {
           "on_demand": "Efter behov",
@@ -4104,12 +4175,13 @@
           "permanent": "Slouchcat modtager kanalen døgnet rundt, også uden seere.",
           "automatic": "Så længe nogen i husstanden ser Live-tv, holder serveren de mest sete kanaler fra de seneste 14 dage klar, og i 10 minutter derefter.",
           "on_demand": "Modtagelse først, når nogen ser.",
-          "scheduled": "Modtagelse på faste tidspunkter."
+          "scheduled": "Modtagelse i tidsvinduerne i en tidsplan (fanen »Tidsplaner«), også uden seere; uden for dem som »Efter behov«.",
+          "permanentDefault": "Hver aktiv kanal uden egen strategi modtages døgnet rundt, også uden seere, og optager en indgang og en forbindelse til sin kilde."
         },
         "settings": {
-          "cardDefault": "Standard for alle kanaler",
+          "cardDefault": "Modtagelsesstrategi",
           "default": "Standard for alle kanaler",
-          "defaultHelp": "Gælder for hver kanal uden egen strategi (fanen »Undtagelser pr. kanal«).",
+          "defaultHelp": "Gælder for hver kanal uden egen strategi (fanen »Undtagelser«).",
           "defaultSchedule": "Standardens tidsplan",
           "noSchedule": "Ingen tidsplan endnu. Opret først en.",
           "toSchedules": "Til tidsplanerne",
@@ -4159,7 +4231,10 @@
           "sourcesNone": "Ingen kilde endnu.",
           "sourceSwitch": "Forhåndsindlæs kanaler fra »{{name}}«",
           "toDiagnostics": "Diagnose",
-          "saved": "Modtagelsen er gemt."
+          "saved": "Modtagelsen er gemt.",
+          "sourcesMeta": "Forhåndsindlæsning for {{number}} af {{max}} kilder",
+          "sourcesMetaNone": "Forhåndsindlæsning for ingen kilde",
+          "idleCheckSix": "Hver 6. time: Slouchcat kontrollerer en favoritkanal op til fire gange om dagen."
         },
         "overHalfTitle": "Permanente kanaler og kanaler efter tidsplan optager mere end halvdelen af indgangene.",
         "overHalfBody": "Kører en af dem uden seer, giver den plads til nye seere; den permanente modtagelse får så huller.",
@@ -4193,7 +4268,7 @@
           "weekdays": "Ugedage",
           "from": "Fra",
           "to": "Til",
-          "toHelp": "Til 00:00 betyder til midnat. Et vindue, der slutter, før det begynder, går over midnat ind i næste dag.",
+          "toHelp": "Et vindue, der slutter, før det begynder, går over midnat ind i næste dag.",
           "addWindow": "Tilføj tidsvindue",
           "removeWindow": "Fjern tidsvindue {{n}}",
           "timeZone": "Tidszone: {{zone}}",
@@ -4208,7 +4283,8 @@
           "saved": "Tidsplanen »{{name}}« er gemt.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "til midnat (24:00)"
         },
         "exceptions": {
           "strip": "Undtagelser i tal",
@@ -4217,7 +4293,7 @@
           "deferred": "Udsatte",
           "channels_one": "{{number}} kanal",
           "channels_other": "{{number}} kanaler",
-          "permanentNote": "optager permanent {{count}} af {{max}} indgange",
+          "permanentNote": "med »Efter tidsplan« {{count}} af {{max}} indgange",
           "caption": "Kanaler med egen strategi",
           "columns": {
             "channel": "Kanal",
@@ -4261,6 +4337,22 @@
         "attempts_other": "{{count}} forsøg",
         "next": "næste forsøg {{time}}",
         "comesBack": "Slouchcat starter den af sig selv, så snart en start har været mulig i 60 sekunder i træk."
+      },
+      "notPermitted": {
+        "body": "Det er ikke en driftsforstyrrelse. Afspilning er først mulig, når du tillader adgangen på hjemmenetværket.",
+        "title_one": "{{number}} kanal fra »{{name}}« er ikke tilladt.",
+        "title_other": "{{number}} kanaler fra »{{name}}« er ikke tilladt.",
+        "badge_one": "{{number}} ikke tilladt",
+        "badge_other": "{{number}} ikke tilladt",
+        "label": "Ikke tilladt",
+        "stillBlocked_one": "{{number}} kanal er ikke tilladt endnu.",
+        "stillBlocked_other": "{{number}} kanaler er ikke tilladt endnu.",
+        "waiting_one": "{{number}} kanal venter",
+        "waiting_other": "{{number}} kanaler venter",
+        "stillWaiting_one": "{{number}} kanal venter stadig på tilladelse.",
+        "stillWaiting_other": "{{number}} kanaler venter stadig på tilladelse.",
+        "stillWaitingAll_one": "Medregnet dem, der er slået fra: {{number}}.",
+        "stillWaitingAll_other": "Medregnet dem, der er slået fra: {{number}}."
       },
       "storage": {
         "title": "Timeshift og lager",
@@ -10857,6 +10949,8 @@
       },
       "unavailable": "Ikke tilgængelig lige nu",
       "disturbed": "Forstyrret",
+      "notPermitted": "Ikke tilladt endnu",
+      "notPermittedText": "Gælder for alle profiler. Serveradministratoren kan ændre det.",
       "noAudio": "Ingen lyd",
       "noVideo": "Kun lyd",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
@@ -10961,7 +11055,10 @@
       "at": "Kl. {{time}}",
       "actions": "Handlinger for {{title}}",
       "preview": "Forhåndsvisning",
-      "chooseTime": "Vælg tidspunkt"
+      "chooseTime": "Vælg tidspunkt",
+      "overlayHint": "Enter: se et program, der vises nu, et kommende viser detaljer · Esc eller G lukker",
+      "overlaySwitchHint": "Enter ser {{channel}} · Esc eller G lukker",
+      "cellSwitch": "{{cell}}, Enter skifter til denne kanal"
     },
     "player": {
       "label": "Live-afspiller",
@@ -11079,12 +11176,14 @@
       "transcodeOff": "Denne kanal kan kun afspilles på denne enhed med konvertering, og konvertering er slået fra på denne server lige nu.",
       "gone": "Denne kanal findes ikke mere.",
       "unavailable": "Denne kanal er ikke længere tilgængelig.",
+      "notPermitted": "Denne kanal er ikke tilladt endnu. Det gælder for alle profiler. Serveradministratoren kan ændre det.",
       "busy": "Serveren er optaget. Prøv igen om lidt.",
       "sourceRefused": "Ingen yderligere forbindelse er mulig for denne kanal lige nu. Prøv en anden kanal.",
       "failed": "Noget gik galt. Prøv igen.",
       "title": "Kan ikke afspilles",
       "retry": "Prøv igen",
       "otherChannel": "Anden kanal",
+      "manageSources": "Administrer kilder",
       "toStart": "Gå til startsiden",
       "back": "Tilbage"
     },
@@ -11203,7 +11302,9 @@
       "channelsHint": "OK ser · → hjerte · Kanal +/− en side · Cifre: kanal efter nummer",
       "playerHint": "↑ ↓ skift kanal · ← kanalliste · → info · OK betjening",
       "guideHint": "OK viser programmet · OK på kanalen ser · Kanal +/− en side · Cifre: kanal efter nummer",
-      "guideOverlayHint": "OK: se et program, der vises nu, et kommende viser detaljer · Tilbage eller Guide lukker"
+      "guideOverlayHint": "OK: se et program, der vises nu, et kommende viser detaljer · Tilbage eller Guide lukker",
+      "reminderHint": "OK: se nu",
+      "guideOverlaySwitchHint": "OK ser {{channel}} · Tilbage eller Guide lukker"
     },
     "programme": {
       "channelProgramme": "Kanalens program",

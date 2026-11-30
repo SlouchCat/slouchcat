@@ -16,11 +16,20 @@ import (
 //
 //   - capacity, memory, yielded: when the admission would have succeeded for 60 s without a break
 //     (checked at every tick of the clock, so at every release and at least once a minute);
-//   - source_rejected: when no other connection to its source was open for 60 s;
+//   - source_rejected (the source refused, or a viewer needed its connection): when no other
+//     connection to its source was open for 60 s;
 //   - the longest deferred first, at most two starts a second;
-//   - a restart counts like a precautionary attempt: it frees nothing, does not retry at once and
-//     opens no second connection in single-stream operation, so it never disturbs a viewer;
-//   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min;
+//   - a restart counts like a precautionary attempt (5.3 rule 2, AK-L-337): it frees nothing,
+//     does not retry at once and opens no second connection in single-stream operation, so it
+//     never disturbs a viewer. So that nothing precautionary keeps it away, no preload,
+//     «automatisch» or check starts while it waits for something they would take, and
+//     «automatisch» pauses; a preload or check that runs already goes on to its own end. For the
+//     cause source_rejected that holds for its source only, and not while another durable channel
+//     is connected there; a channel that does not fit beside the other durable ones keeps nothing
+//     away (deferralWaitsLocked; review of stage 3, M3; second review, finding 4);
+//   - a restart that gives way before it runs leaves the channel deferred as it was;
+//   - after a failed restart it stays deferred, the next try after 60 s, 5 min, then every 15 min,
+//     whatever made it fail (review of stage 3, M2);
 //   - a viewer who tunes to the channel starts it as for any viewer, and the durable hold hangs
 //     itself on that stream (attachLocked).
 //
@@ -35,7 +44,7 @@ type Deferral struct {
 	Attempts    int       // failed restarts
 	NextAttempt time.Time // the earliest restart; zero: as soon as the criterion holds 60 s
 
-	sourceID  int64     // the source that refused (source_rejected)
+	sourceID  int64     // the source that refused or whose connection it gave up (source_rejected)
 	ring      int64     // the ring it had, for the criterion (0: the least ring)
 	fitSince  time.Time // since when the criterion holds; zero: it does not
 	resuming  bool      // a restart runs
@@ -70,22 +79,86 @@ func (r *reception) resumedLocked(ch int64, d *Deferral) {
 	r.event(ch, EventResumed, d.Cause, map[string]any{"attempts": d.Attempts})
 }
 
-// yieldLocked defers the durable channel of st, which gives way to a viewer (8.2 step 5).
-func (s *Service) yieldLocked(st *stream) {
+// yieldLocked defers the durable channel of st, which gives way to a viewer (8.2 step 5). sourceID
+// is the source whose connection it gives up (giveWayLocked, then the cause is the source, 04 5.3),
+// 0 when it gives up its place.
+func (s *Service) yieldLocked(st *stream, sourceID int64) {
 	r := s.rcp
 	if r == nil {
 		return
 	}
 	for h := range st.holds {
 		if h.kind.durable() && h.owner == receptionOwner {
-			if d := r.deferred[st.channelID]; d != nil && d.resuming {
-				d.resuming = false // a restart that runs and yields is a new deferral
-				delete(r.deferred, st.channelID)
+			cause := DeferYielded
+			if sourceID != 0 {
+				cause = DeferSourceRejected
 			}
-			r.deferLocked(st.channelID, h.kind, DeferYielded, 0, st.ring, s.now())
+			if d := r.deferred[st.channelID]; d != nil && d.resuming {
+				d.resuming = false
+				if !st.isReady() {
+					// A restart that gives way before it runs: the channel was not received in
+					// between, so it stays deferred since then and is reported (E-28-32; second
+					// review of stage 3, finding 9). It is no failed restart (5.3 rule 3), so the
+					// log says it was deferred again (third review, N4).
+					d.Cause, d.sourceID, d.ring, d.fitSince = cause, sourceID, st.ring, time.Time{}
+					r.event(st.channelID, EventDeferred, cause, nil)
+					return
+				}
+				r.resumedLocked(st.channelID, d) // it ran: giving way now is a new deferral
+			}
+			r.deferLocked(st.channelID, h.kind, cause, sourceID, st.ring, s.now())
 			return
 		}
 	}
+}
+
+// ringLocked is the ring the restart needs.
+func (d *Deferral) ringLocked() int64 {
+	if d.ring > 0 {
+		return d.ring
+	}
+	return hub.Reservation(0, hub.MinLength)
+}
+
+// deferralWaitsLocked reports whether a deferred channel waits for what a precautionary start would
+// take: its source (sourceID, for the cause source), or a place it gets once the viewers leave. A
+// channel that does not fit beside the other durable ones waits for nothing and blocks nothing, and
+// neither does one whose source another durable channel is connected to: its criterion cannot hold
+// (second review of stage 3, finding 4). sourceID 0: only the place (the pause of «automatisch»).
+func (s *Service) deferralWaitsLocked(sourceID int64) bool {
+	if s.rcp == nil || len(s.rcp.deferred) == 0 {
+		return false
+	}
+	ingests, rings := 0, s.buffers
+	for _, st := range s.streams {
+		if !st.ending && st.durableLocked() {
+			ingests++
+			rings += st.ring
+		}
+	}
+	for _, d := range s.rcp.deferred {
+		if d.Cause == DeferSourceRejected {
+			if sourceID != 0 && d.sourceID == sourceID && !s.sourceLocked(sourceID).durableOpenLocked() {
+				return true
+			}
+			continue
+		}
+		if ingests < s.limits.maxIngests && float64(rings-s.buffers+d.ringLocked()) <= ringShare*float64(s.limits.budget) &&
+			rings+d.ringLocked() <= s.limits.budget {
+			return true
+		}
+	}
+	return false
+}
+
+// durableOpenLocked reports a durable channel with an open connection to the source.
+func (src *source) durableOpenLocked() bool {
+	for st := range src.open {
+		if !st.ending && st.durableLocked() {
+			return true
+		}
+	}
+	return false
 }
 
 // resumeDueLocked updates the criterion of a deferral and reports whether its restart is due.
@@ -99,11 +172,7 @@ func (r *reception) resumeDueLocked(d *Deferral, now time.Time) bool {
 		src := s.sources[d.sourceID]
 		holds = src == nil || len(src.open) == 0
 	} else {
-		ring := d.ring
-		if ring <= 0 {
-			ring = hub.Reservation(0, hub.MinLength)
-		}
-		holds = s.fitsLocked(s.limits, ring)
+		holds = s.fitsLocked(s.limits, d.ringLocked(), levelPrecaution)
 	}
 	switch {
 	case !holds:
@@ -128,27 +197,30 @@ func (r *reception) event(ch int64, kind, code string, detail map[string]any) {
 }
 
 // alert reports the channels deferred for more than 10 minutes, each again after an hour while it
-// stays deferred (E-28-32 (A); notify debounces per channel and hour as well).
+// stays deferred (E-28-32 (A); notify debounces per channel and hour as well). The reports of one
+// tick go as one bundle, and a deferral counts as reported only once the bundle was taken (review
+// of stage 3, S3).
 func (r *reception) alert(ctx context.Context, now time.Time) {
 	s := r.s
-	type due struct {
-		ch    int64
-		cause string
-		since time.Time
-	}
-	var out []due
+	var out []DeferredReport
+	var ds []*Deferral
 	s.mu.Lock()
 	for ch, d := range r.deferred {
 		if now.Sub(d.Since) < r.k.alertAfter || (!d.alertedAt.IsZero() && now.Sub(d.alertedAt) < r.k.alertEvery) {
 			continue
 		}
-		d.alertedAt = now
-		out = append(out, due{ch, d.Cause, d.Since})
+		out = append(out, DeferredReport{ChannelID: ch, Cause: d.Cause, Since: d.Since})
+		ds = append(ds, d)
 	}
 	s.mu.Unlock()
-	for _, d := range out {
-		s.alerts.Deferred(ctx, d.ch, d.cause, d.since)
+	if len(out) == 0 || !s.alerts.Deferred(ctx, out) {
+		return
 	}
+	s.mu.Lock()
+	for _, d := range ds {
+		d.alertedAt = now
+	}
+	s.mu.Unlock()
 }
 
 // Deferrals returns the deferred channels (listLiveIngests, getLiveDiagnostics, getLiveOverview),
@@ -176,7 +248,7 @@ func (s *Service) Deferrals() []Deferral {
 
 // waitingLocked returns the durable channels without a receiver as rows of listLiveIngests: the
 // deferred ones (state deferred) and those on their extended ladder after an outage (state
-// disturbed); the caller adds names and numbers.
+// disturbed) or without a confirmed target (state not_permitted); the caller adds names and numbers.
 func (s *Service) waitingLocked() []model.LiveIngest {
 	r := s.rcp
 	if r == nil {
@@ -196,7 +268,11 @@ func (s *Service) waitingLocked() []model.LiveIngest {
 			continue
 		}
 		kind := r.want[ch]
-		out = append(out, model.LiveIngest{ChannelID: ch, State: StateDisturbed, Reasons: []string{string(kind)},
+		state := StateDisturbed
+		if o.code == CodeNotPermitted {
+			state = StateNotPermitted
+		}
+		out = append(out, model.LiveIngest{ChannelID: ch, State: state, Reasons: []string{string(kind)},
 			Since: o.since, Error: o.code, Attempt: o.attempts, ScheduleName: s.scheduleNameLocked(ch)})
 	}
 	return out

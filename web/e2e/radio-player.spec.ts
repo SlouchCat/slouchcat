@@ -155,8 +155,10 @@ test('AAC in copy mode plays; mini player and «Jetzt läuft» by keyboard; navi
   // radio stops and ends its listen session on the server.
   await page.getByRole('link', { name: 'Suche öffnen' }).click();
   await page.getByRole('searchbox', { name: 'Suchbegriff' }).fill(H264_TITLE);
+  // The search also offers «Im TV-Programm suchen: «…»» (live TV, LS-24); the title is the other link.
   await page
     .getByRole('link', { name: new RegExp(H264_TITLE) })
+    .filter({ hasNotText: 'TV-Programm' })
     .first()
     .click();
   await expect(page.getByRole('heading', { level: 1, name: H264_TITLE })).toBeVisible();

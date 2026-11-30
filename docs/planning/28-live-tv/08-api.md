@@ -1388,7 +1388,7 @@ LiveConfig:
     monitoring:
       type: object
       properties:
-        idleCheckHours: {type: integer, enum: [6, 24], nullable: true}
+        idleCheckHours: {type: integer, enum: [6, 24], nullable: true, description: 'Werkswert 24 (30. November 2026). Gebaut: 0, 6 oder 24; 0 = aus.'}
         alertAfterMinutes: {type: integer, enum: [5, 10, 15, 30, 60]}
         alertUsedOnly: {type: boolean}
     epg: {type: object, properties: {days: {type: integer, minimum: 1, maximum: 14}, lookbackHours: {type: integer, minimum: 6, maximum: 72}, images: {type: boolean}}}

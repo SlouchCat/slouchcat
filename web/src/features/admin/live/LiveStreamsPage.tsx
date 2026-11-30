@@ -23,6 +23,7 @@ import {
   audioText,
   channelLabel,
   codeText,
+  hasReceiver,
   durationText,
   kbpsText,
   liveProblem,
@@ -51,9 +52,13 @@ const STATES = [
   'reconnecting',
   'grace',
   'deferred',
+  'not_permitted',
   'disturbed',
 ] as const satisfies readonly LiveIngestState[];
 type Filter = 'all' | LiveIngestState;
+
+/** The channel has a receiver. */
+const received = (ingest: LiveIngest) => ingest.state !== 'deferred' && hasReceiver(ingest);
 
 /**
  * LA-12, the receivers Slouchcat runs now (concept 28, 15 section 3.12, stage 1a); since stage 3
@@ -111,6 +116,7 @@ function StreamsContent() {
   });
 
   const list = ingests.data ?? [];
+  const receivers = list.filter(hasReceiver);
   const now = ingests.dataUpdatedAt || clock;
   const shown = filter === 'all' ? list : list.filter((ingest) => ingest.state === filter);
   const viewers = list.reduce((sum, ingest) => sum + ingest.viewers, 0);
@@ -151,7 +157,8 @@ function StreamsContent() {
           {ingest.deferred && (
             <span className={styles.detail}>{deferralText(t, ingest.deferred, now, locale)}</span>
           )}
-          {(ingest.attempt || ingest.error) && (
+          {/* The state names the cause of `not_permitted` already. */}
+          {(ingest.attempt || ingest.error) && ingest.state !== 'not_permitted' && (
             <span className={styles.detail}>
               {[
                 ingest.attempt
@@ -202,8 +209,9 @@ function StreamsContent() {
       align: 'end',
       cell: (ingest) => (
         <span className={styles.actions}>
-          {/* A deferred channel has no connection to renew or to move (it comes back by itself). */}
-          {ingest.state !== 'deferred' && (
+          {/* A deferred channel, or one that waits for a confirmation, has no connection to renew
+              or to move. */}
+          {received(ingest) && (
             <AriaButton
               variant="ghost"
               size="sm"
@@ -214,7 +222,7 @@ function StreamsContent() {
               {t('admin.live.streams.reconnect')}
             </AriaButton>
           )}
-          {ingest.state !== 'deferred' && (
+          {received(ingest) && (
             <AriaButton
               variant="ghost"
               size="sm"
@@ -258,10 +266,10 @@ function StreamsContent() {
               value:
                 known && config.data
                   ? t('admin.live.overview.strip.ofMax', {
-                      count: number.format(list.length),
+                      count: number.format(receivers.length),
                       max: number.format(config.data.reception.maxIngests),
                     })
-                  : value(list.length),
+                  : value(receivers.length),
             },
             {
               key: 'viewers',

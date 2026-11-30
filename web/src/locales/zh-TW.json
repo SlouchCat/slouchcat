@@ -2479,6 +2479,7 @@
           "channels_without_epg_other": "{{count}} 個已啟用的頻道沒有節目資料。",
           "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
+          "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許。只有在你允許存取家用網路中的目標後才能觀看。",
           "storage_problem": "儲存位置「時移」自 {{time}} 起出現問題。"
         },
         "link": {
@@ -2525,6 +2526,7 @@
           "ready": "就緒",
           "limited": "受限",
           "limitedNote_other": "{{number}} 個頻道訊號不穩",
+          "notPermittedNote": "有頻道未獲允許",
           "noSource": "沒有來源"
         },
         "ingests": {
@@ -2872,8 +2874,9 @@
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleted": "已刪除「{{name}}」。",
-        "blockedLocal_other": "{{number}} 個項目指向家用網路中未獲允許的目標。",
-        "blockedLocalBody": "Slouchcat 沒有存取這些項目；在你為這個來源允許其目標之前，也絕不會連線到它們。",
+        "blockedLocal_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。",
+        "blockedLocalBody_other": "目標獲得允許後，才能觀看相關頻道。",
+        "blockedLocalPast_other": "這次匯入中，有 {{number}} 個頻道指向家用網路中未獲允許的目標。",
         "held": {
           "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
           "renamed_other": "新清單中 {{before}} 個頻道裡有 {{after}} 個同時改了名稱。Slouchcat 已暫緩這份清單，沒有做任何變更。",
@@ -2891,7 +2894,8 @@
           "confirmAction": "套用"
         },
         "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
-        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。"
+        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。",
+        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。"
       },
       "channels": {
         "title": "頻道",
@@ -2944,13 +2948,15 @@
         },
         "inSource": "來源：{{name}}",
         "sourcesValue_other": "{{number}}（目前：{{name}}）",
+        "notPermittedStreams_other": "{{number}} 個串流未獲允許",
         "status": {
           "available": "可用",
           "disturbed": "訊號不穩",
           "missing": "已消失",
           "no_source": "沒有來源",
           "inactive": "已停用",
-          "new": "新"
+          "new": "新",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起訊號不穩",
@@ -3008,6 +3014,7 @@
         "noGroups": "沒有群組",
         "groupsHelp": "自訂群組和來自來源的群組。在這裡選擇的群組，頻道在更新後也會保留。",
         "streamsSummary_other": "{{number}} 個來源，目前：{{name}}",
+        "streamsSummaryBlocked_other": "{{number}} 個來源，未獲允許",
         "streamsHelp": "如果第一個來源發生故障，Slouchcat 會切換到下一個來源。",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3016,7 +3023,7 @@
           "failing": "故障",
           "drm": "受防拷保護",
           "encrypted": "已加密",
-          "local_not_allowed": "不允許連線到家用網路中的目標",
+          "local_not_allowed": "家用網路中的目標未獲允許",
           "unsupported": "不支援"
         },
         "testLabel": "測試 {{name}}",
@@ -3096,7 +3103,8 @@
           "reconnecting": "等待中",
           "disturbed": "訊號不穩",
           "grace": "寬限期",
-          "deferred": "已延後"
+          "deferred": "已延後",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "attempt": "第 {{n}} 次嘗試，共 {{of}} 次",
         "reason": {
@@ -3173,7 +3181,8 @@
           "unreachable": "無法連線",
           "no_audio": "沒有聲音",
           "reconnecting": "重新連線",
-          "frozen": "停滯"
+          "frozen": "停滯",
+          "not_permitted": "家用網路中的目標未獲允許"
         },
         "since": "自 {{time}} 起",
         "next": "下次嘗試 {{time}}",
@@ -3272,8 +3281,14 @@
       "netTargets": {
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
-        "intro": "請逐一允許這個來源可以存取的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000。對於主機名稱，Slouchcat 會在檢查時解析，並儲存找到的位址。",
-        "none": "家用網路中沒有目標。",
+        "intro": "請逐一允許這個來源可以存取的家用網路目標。一個目標是一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000；透過「{{wide}}」，也可以是一個小網段或一個連接埠範圍。Slouchcat 會在檢查時解析主機名稱，並儲存找到的位址。",
+        "own": "你在 {{network}} 中的目標：{{groups}}。",
+        "ownGroup_other": "{{count}} 個使用{{ports}}",
+        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
+        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
+        "takeSingle": "設為目標",
+        "takeNewSingle": "採用新位址",
+        "none": "尚未允許任何目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
         "wide": "網段或範圍",
@@ -3368,7 +3383,8 @@
           "interface": "這個網路介面不存在（或已不存在）。請從清單中選擇一個。",
           "badUrl": "位址無效。UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
           "protocol": "請選擇 Slouchcat 存取目標的方式：透過 HTTP 擷取，或透過 UDP 或 RTP 接收。",
-          "privilegedPort": "UDP 和 RTP 只會在 1024 以上的連接埠監聽。"
+          "privilegedPort": "UDP 和 RTP 只會在 1024 以上的連接埠監聽。",
+          "tooFast_other": "「{{check}}」每分鐘最多可用 {{max}} 次。請再等待 {{count}} 秒，然後再次選擇「{{check}}」。已新增的目標會保留在清單中。"
         },
         "toStep": "返回步驟 2：確認目標",
         "open": "開啟家用網路中的目標",
@@ -3382,9 +3398,10 @@
         "revokeIdle": "目前沒有內容透過這個來源播放。",
         "revokeAction": "撤銷",
         "outsideTitle": "家用網路中未獲允許的目標",
-        "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。Slouchcat 絕不會連線到它們。",
+        "outside_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。未經允許，Slouchcat 不會連線。",
         "outsideLabel": "未獲允許的網段和連接埠",
         "outsideEntries_other": "{{number}} 個頻道",
+        "noNetwork": "Slouchcat 不知道這些頻道所在的網路。位址和連接埠在頻道清單中。",
         "udpTitle": "家用網路中的裝置可以偽造這個頻道",
         "multicastMissingBody": "若要使用群播，容器需要使用主機的網路（附加檔案 compose.live-hostnet.yaml）或獨立的網路。安裝指南說明了這兩種方式。",
         "guide": "安裝指南：來自家用網路的電視直播",
@@ -3399,7 +3416,50 @@
           },
           "epgOnly": "僅透過 HTTP 或 HTTPS 擷取：EPG 來源以這種方式擷取檔案。"
         },
-        "epgIntro": "請逐一允許這個 EPG 來源從中擷取檔案的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 8080。對於主機名稱，Slouchcat 會在檢查時解析。Loopback 和伺服器本身一律不允許。"
+        "epgIntro": "請逐一允許這個 EPG 來源從中擷取檔案的家用網路裝置：每個目標一個位址加一個連接埠，例如 192.168.1.20 和 8080。對於主機名稱，Slouchcat 會在檢查時解析。Loopback 和伺服器本身一律不允許。",
+        "steps": {
+          "device": "輸入這個網路中的裝置和這個連接埠；如有多列，請逐一輸入各個裝置。",
+          "check": "選擇「{{check}}」，然後選擇「{{take}}」。",
+          "save": "確認許可，然後選擇「{{save}}」。",
+          "interface": "在下方的「{{field}}」中，選擇串流到達的網路介面。",
+          "group": "輸入這些網段之一中的群播群組。透過「{{wide}}」，一個目標可涵蓋多個連續的群播群組，最多 {{prefix}}，必要時還可涵蓋最多 {{ports}} 個相鄰連接埠的範圍。",
+          "sender": "輸入串流來源的傳送端位址，該位址須位於這些網段之一。",
+          "port": "使用同一列中的連接埠，並透過 UDP 或 RTP 接收。",
+          "checkWide": "選擇「{{check}}」。如果是網段，接著進行第二次確認。然後選擇「{{take}}」。",
+          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
+          "several": "其餘每個目標都依同樣方式輸入。",
+          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
+          "saveWizard": "確認許可，然後選擇「{{next}}」。目標要到選擇「{{apply}}」時才會儲存，最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內完成。",
+          "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。",
+          "widenGroup_other": "你有 {{count}} 個使用{{ports}} 的目標：凡網段內有連接埠 {{port}} 上頻道的目標，請撤銷並以範圍 {{from}}–{{to}} 重新輸入。",
+          "widenFar_other": "你的 {{count}} 個使用{{ports}} 的目標無法容納連接埠 {{port}}：同時包含兩者的範圍將超過 {{span}} 個連接埠。",
+          "whichUnknown_other": "你的目標涵蓋整個 {{network}}。Slouchcat 不會顯示其中哪些包含連接埠 {{port}} 上的頻道：如有疑問，就處理所有 {{count}} 個沒有這個連接埠的目標。",
+          "outside": "你的目標沒有涵蓋整個 {{network}}：連接埠 {{port}} 上的頻道也可能位於其外，此時需要再新增一個目標。",
+          "roomAtLimit": "只有撤銷一個不需要的目標，或用一個 {{prefix}} 網段取代單一位址後，才有空位新增它。",
+          "rangeNote": "範圍也會允許其間的所有連接埠。撤銷目標後，經由它進行的接收將在儲存後 5 秒內結束。",
+          "portRange": "使用欄位中已填入的範圍 {{from}}–{{to}}，並透過 UDP 或 RTP 接收。這個範圍涵蓋連接埠 {{port}}，以及你在這個網段中其他目標的連接埠。"
+        },
+        "progress": "已確認的目標：{{confirmed}} 個，最多 {{max}} 個",
+        "unsavedCount": "尚未儲存：{{number}}",
+        "kinds": {
+          "http": "透過 HTTP 或 HTTPS 擷取",
+          "multicast": "透過 UDP 或 RTP 接收的群播群組",
+          "udp": "直接來自傳送端位址的 UDP 或 RTP"
+        },
+        "many": {
+          "title": "群播群組較多時",
+          "size": "一個 /24 網段由 16 個 /28 網段組成。它們的最後一個數字依序從 0、16、32 開始，直到 240。",
+          "each": "每個 /28 網段都是一個獨立的目標，各自需要第二次確認。只使用真正需要的網段。",
+          "limit": "每個來源最多只能有 {{max}} 個目標。若只用一個連接埠，它們正好涵蓋一個 /24 網段。",
+          "ports": "一個目標也可以涵蓋最多 {{ports}} 個相鄰連接埠的範圍。這樣，{{max}} 個目標就以該範圍內的所有連接埠涵蓋同一個 /24 網段。第二個 /24 網段或相距更遠的連接埠就沒有可用的目標了。",
+          "rate": "「{{check}}」每分鐘最多可用 {{max}} 次。網段更多時，每檢查 {{max}} 次後請等待一分鐘，再檢查後面的網段。",
+          "v6": "對於 IPv6，Slouchcat 會顯示 /64 網段。一個目標最多涵蓋一個 /124 網段，即 16 個位址。因此，即使 {{max}} 個目標也無法涵蓋整個 /64 網段。只使用真正需要的群播群組或小網段。"
+        },
+        "limitTitle": "這個來源的 {{max}} 個目標已全部占用",
+        "maxNext": "若要新增目標，請先撤銷或移除一個目標。",
+        "interfaceMissing": "未選擇網路介面",
+        "interfaceMissingBody": "沒有網路介面時，Slouchcat 不會為這個來源透過 UDP、RTP 或群播接收任何內容，即使來自已確認的目標也是如此。",
+        "summaryNoInterface": "缺少網路介面"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -3901,7 +3961,7 @@
           "label": "接收",
           "strategy": "策略",
           "schedules": "排程",
-          "exceptions": "各頻道的例外"
+          "exceptions": "例外"
         },
         "strategy": {
           "on_demand": "依需求",
@@ -3922,12 +3982,13 @@
           "permanent": "即使沒有觀眾，Slouchcat 也會全天候接收這個頻道。",
           "automatic": "只要家庭中有人在看電視直播，伺服器就會讓過去 14 天最常收看的頻道保持就緒，並在之後繼續保留 10 分鐘。",
           "on_demand": "有人收看時才接收。",
-          "scheduled": "在固定時段接收。"
+          "scheduled": "在排程的時段內接收（「排程」分頁），即使沒有觀眾；時段之外與「依需求」相同。",
+          "permanentDefault": "每個沒有自訂策略的啟用頻道都會全天候接收，即使沒有觀眾；每個頻道占用一個接收端和一條到其來源的連線。"
         },
         "settings": {
-          "cardDefault": "所有頻道的預設",
+          "cardDefault": "接收策略",
           "default": "所有頻道的預設",
-          "defaultHelp": "適用於沒有自訂策略的所有頻道（「各頻道的例外」分頁）。",
+          "defaultHelp": "適用於沒有自訂策略的所有頻道（「例外」分頁）。",
           "defaultSchedule": "預設的排程",
           "noSchedule": "還沒有排程。請先新增一個。",
           "toSchedules": "前往排程",
@@ -3974,7 +4035,10 @@
           "sourcesNone": "還沒有來源。",
           "sourceSwitch": "預先載入「{{name}}」的頻道",
           "toDiagnostics": "診斷",
-          "saved": "已儲存接收設定。"
+          "saved": "已儲存接收設定。",
+          "sourcesMeta": "預先載入：{{max}} 個來源中的 {{number}} 個",
+          "sourcesMetaNone": "預先載入：無來源",
+          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。"
         },
         "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
         "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
@@ -4006,7 +4070,7 @@
           "weekdays": "星期",
           "from": "開始",
           "to": "結束",
-          "toHelp": "結束時間設為 00:00 表示到午夜為止。結束早於開始的時段會跨過午夜，延續到隔天。",
+          "toHelp": "結束早於開始的時段會跨過午夜，延續到隔天。",
           "addWindow": "新增時段",
           "removeWindow": "移除時段 {{n}}",
           "timeZone": "時區：{{zone}}",
@@ -4021,7 +4085,8 @@
           "saved": "已儲存排程「{{name}}」。",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "到午夜為止（24:00）"
         },
         "exceptions": {
           "strip": "例外數據",
@@ -4029,7 +4094,7 @@
           "scheduled": "依排程",
           "deferred": "已延後",
           "channels_other": "{{number}} 個頻道",
-          "permanentNote": "常駐占用 {{max}} 個接收端中的 {{count}} 個",
+          "permanentNote": "與「依排程」合計占用 {{max}} 個接收端中的 {{count}} 個",
           "caption": "使用自訂策略的頻道",
           "columns": {
             "channel": "頻道",
@@ -4071,6 +4136,16 @@
         "attempts_other": "{{count}} 次嘗試",
         "next": "下次嘗試 {{time}}",
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
+      },
+      "notPermitted": {
+        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
+        "title_other": "「{{name}}」的 {{number}} 個頻道未獲允許。",
+        "badge_other": "{{number}} 個未獲允許",
+        "label": "未獲允許",
+        "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
+        "waiting_other": "{{number}} 個頻道正在等待",
+        "stillWaiting_other": "仍有 {{number}} 個頻道在等待許可。",
+        "stillWaitingAll_other": "包括已關閉的頻道：{{number}} 個。"
       },
       "storage": {
         "title": "時移與儲存空間",
@@ -10428,6 +10503,8 @@
       },
       "unavailable": "目前無法使用",
       "disturbed": "訊號不穩",
+      "notPermitted": "尚未獲允許",
+      "notPermittedText": "這適用於所有個人資料。伺服器管理員可以變更。",
       "noAudio": "無聲音",
       "noVideo": "僅聲音",
       "groupHead_other": "{{group}} · {{count, number}} 個頻道",
@@ -10531,7 +10608,10 @@
       "at": "{{time}} 的節目",
       "actions": "{{title}} 的操作",
       "preview": "預覽",
-      "chooseTime": "選擇時間"
+      "chooseTime": "選擇時間",
+      "overlayHint": "Enter：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按 Esc 或 G 關閉",
+      "overlaySwitchHint": "Enter 觀看 {{channel}}・按 Esc 或 G 關閉",
+      "cellSwitch": "{{cell}}，按 Enter 切換到這個頻道"
     },
     "player": {
       "label": "直播播放器",
@@ -10649,12 +10729,14 @@
       "transcodeOff": "這個頻道必須經過轉換才能在這部裝置上播放，而這部伺服器目前已關閉轉換。",
       "gone": "這個頻道已不存在。",
       "unavailable": "這個頻道已無法使用。",
+      "notPermitted": "這個頻道尚未獲得允許。這適用於所有個人資料。伺服器管理員可以變更。",
       "busy": "伺服器忙碌中。請稍後再試。",
       "sourceRefused": "這個頻道目前無法再建立連線。請試試其他頻道。",
       "failed": "發生問題。請再試一次。",
       "title": "無法播放",
       "retry": "再試一次",
       "otherChannel": "其他頻道",
+      "manageSources": "管理來源",
       "toStart": "前往首頁",
       "back": "返回"
     },
@@ -10770,7 +10852,9 @@
       "channelsHint": "OK 觀看・→ 愛心・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
       "playerHint": "↑ ↓ 切換頻道・← 頻道清單・→ 資訊・OK 操作",
       "guideHint": "OK 查看節目・在頻道上按 OK 觀看・頻道 +/− 翻一頁・數字鍵：依編號選頻道",
-      "guideOverlayHint": "OK：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按返回或 Guide 關閉"
+      "guideOverlayHint": "OK：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按返回或 Guide 關閉",
+      "reminderHint": "OK：立即觀看",
+      "guideOverlaySwitchHint": "OK 觀看 {{channel}}・按返回或 Guide 關閉"
     },
     "programme": {
       "channelProgramme": "頻道節目表",

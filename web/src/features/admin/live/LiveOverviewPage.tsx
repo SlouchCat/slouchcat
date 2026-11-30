@@ -11,7 +11,7 @@ import { HintList } from '../server/parts';
 import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
 import { dayText } from './epgFormat';
-import { channelLabel, clockText, kbpsText, liveProblem } from './format';
+import { channelLabel, clockText, hasReceiver, kbpsText, liveProblem } from './format';
 import { ContainmentNotice, containmentTile } from './containment';
 import { NetworkHints } from './NetTargetList';
 import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
@@ -45,6 +45,7 @@ function OverviewContent() {
 
   const value = (count: number | undefined) => (count === undefined ? '–' : number.format(count));
   const counts = data?.counts;
+  const notPermitted = counts?.channelsNotPermitted ?? 0;
   const status = (
     <StatusStrip
       label={t('admin.live.overview.strip.label')}
@@ -59,10 +60,20 @@ function OverviewContent() {
               })
             : '–',
           note: counts
-            ? t('admin.live.overview.strip.channelsNote', {
-                total: number.format(counts.channels),
-                disturbed: number.format(counts.disturbed),
-              })
+            ? [
+                t('admin.live.overview.strip.channelsNote', {
+                  total: number.format(counts.channels),
+                  disturbed: number.format(counts.disturbed),
+                }),
+                ...(notPermitted > 0
+                  ? [
+                      t('admin.live.notPermitted.badge', {
+                        count: notPermitted,
+                        number: number.format(notPermitted),
+                      }),
+                    ]
+                  : []),
+              ].join(t('format.separator'))
             : undefined,
           href: paths.adminLiveChannels,
         },
@@ -146,7 +157,7 @@ function OverviewContent() {
         {data && data.setup.hasSource && (
           <div className={styles.panels}>
             <AttentionCard overview={data} now={overview.dataUpdatedAt} />
-            <IngestsCard ingests={ingests.data} failed={ingests.isError} />
+            <IngestsCard ingests={ingests.data?.filter(hasReceiver)} failed={ingests.isError} />
             <EpgCard overview={data} now={overview.dataUpdatedAt} />
             <ResourcesCard
               overview={data}
@@ -171,16 +182,29 @@ function stateTile(
   if (!data) return { ...base, value: '–' };
   if (!data.setup.hasSource)
     return { ...base, value: t('admin.live.overview.state.noSource'), tone: 'warning' as const };
-  if (data.counts.disturbed > 0)
+  // Channels nobody can watch because their targets are not confirmed are no outage, but live TV
+  // is not «Bereit» either (contract 1.50.0).
+  const { disturbed, channelsNotPermitted: notPermitted = 0 } = data.counts;
+  if (disturbed > 0 || notPermitted > 0)
     return {
       ...base,
       value: t('admin.live.overview.state.limited'),
-      note: t('admin.live.overview.state.limitedNote', {
-        count: data.counts.disturbed,
-        number: number.format(data.counts.disturbed),
-      }),
+      note: [
+        ...(disturbed > 0
+          ? [
+              t('admin.live.overview.state.limitedNote', {
+                count: disturbed,
+                number: number.format(disturbed),
+              }),
+            ]
+          : []),
+        ...(notPermitted > 0
+          ? // Without its number: «Sender» names it.
+            [t('admin.live.overview.state.notPermittedNote')]
+          : []),
+      ].join(t('format.separator')),
       tone: 'warning' as const,
-      href: paths.adminLiveDiagnostics,
+      href: disturbed > 0 ? paths.adminLiveDiagnostics : paths.adminLiveSources,
     };
   // The missing containment limits live TV (E-28-04 (b)): the state says so, not «Bereit».
   if (data.containment.state !== 'available')
@@ -287,6 +311,27 @@ function AttentionCard({ overview, now }: { overview: LiveOverview; now: number 
   const { t, i18n } = useTranslation();
   const hints = [
     ...liveHints(t, overview.attention, now, intlLocale(i18n.language)),
+    // Fewer than half of a source's channels: no entry of the server, but not «Alles in Ordnung»
+    // beside «Eingeschränkt» either.
+    ...((overview.counts.channelsNotPermitted ?? 0) > 0 &&
+    !overview.attention.some((entry) => entry.kind === 'source_not_permitted')
+      ? [
+          {
+            key: 'not_permitted',
+            place: 'overview' as const,
+            tone: 'warning' as const,
+            title: t('admin.live.notPermitted.stillBlocked', {
+              count: overview.counts.channelsNotPermitted ?? 0,
+              number: new Intl.NumberFormat(intlLocale(i18n.language)).format(
+                overview.counts.channelsNotPermitted ?? 0,
+              ),
+            }),
+            action: (
+              <TextLink href={paths.adminLiveSources}>{t('live.errors.manageSources')}</TextLink>
+            ),
+          },
+        ]
+      : []),
     // Permanent and scheduled channels take more than half of the receivers (stage 3, 04 8.2).
     ...(overview.deferredPermanent?.overHalf
       ? [

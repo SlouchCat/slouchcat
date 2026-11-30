@@ -2560,6 +2560,8 @@
           "channels_without_epg_other": "{{count}} aktive Sender ohne Programmdaten.",
           "reminders_paused": "Erinnerungen warten: Die Jobart «Erinnerung zustellen» ist pausiert.",
           "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist.",
+          "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
+          "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem."
         },
         "link": {
@@ -2611,6 +2613,7 @@
           "limited": "Eingeschränkt",
           "limitedNote_one": "{{number}} Sender gestört",
           "limitedNote_other": "{{number}} Sender gestört",
+          "notPermittedNote": "Sender nicht freigegeben",
           "noSource": "Keine Quelle"
         },
         "ingests": {
@@ -2969,9 +2972,13 @@
         "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
         "deleted": "«{{name}}» ist gelöscht.",
-        "blockedLocal_one": "{{number}} Eintrag zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocal_other": "{{number}} Einträge zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
-        "blockedLocalBody": "Slouchcat hat sie nicht aufgerufen und verbindet sie nie, bis du ihr Ziel für diese Quelle freigibst.",
+        "blockedLocal_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocal_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalBody_one": "Dieser Sender lässt sich erst nach der Freigabe schauen.",
+        "blockedLocalBody_other": "Diese Sender lassen sich erst nach der Freigabe schauen.",
+        "blockedLocalWhere": "Welche Netze und Ports es sind, siehst du nach dem Speichern bei der Quelle unter «{{panel}}».",
+        "blockedLocalPast_one": "Bei diesem Import zeigte {{number}} Sender auf ein Ziel im Heimnetz ausserhalb der Freigabe.",
+        "blockedLocalPast_other": "Bei diesem Import zeigten {{number}} Sender auf Ziele im Heimnetz ausserhalb der Freigabe.",
         "held": {
           "missing": "Die neue Liste hat {{share}} % weniger Sender als bisher. Slouchcat hat sie zurückgehalten und keine Sender ausgeblendet.",
           "renamed_one": "In der neuen Liste hat {{after}} von {{before}} Sendern zugleich einen anderen Namen. Slouchcat hat sie zurückgehalten und nichts geändert.",
@@ -3050,13 +3057,16 @@
         "inSource": "Quelle: {{name}}",
         "sourcesValue_one": "{{number}} (aktiv: {{name}})",
         "sourcesValue_other": "{{number}} (aktiv: {{name}})",
+        "notPermittedStreams_one": "{{number}} Stream nicht freigegeben",
+        "notPermittedStreams_other": "{{number}} Streams nicht freigegeben",
         "status": {
           "available": "Verfügbar",
           "disturbed": "Gestört",
           "missing": "Verschwunden",
           "no_source": "Ohne Quelle",
           "inactive": "Inaktiv",
-          "new": "Neu"
+          "new": "Neu",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "statusSince": {
           "disturbed": "Gestört seit {{time}}",
@@ -3117,6 +3127,8 @@
         "groupsHelp": "Eigene Gruppen und Gruppen aus Quellen. Was du hier wählst, behält der Sender auch bei Aktualisierungen.",
         "streamsSummary_one": "{{number}} Quelle, aktiv: {{name}}",
         "streamsSummary_other": "{{number}} Quellen, aktiv: {{name}}",
+        "streamsSummaryBlocked_one": "{{number}} Quelle, keine freigegeben",
+        "streamsSummaryBlocked_other": "{{number}} Quellen, keine freigegeben",
         "streamsHelp": "Fällt die erste Quelle aus, wechselt Slouchcat zur nächsten.",
         "rank": "{{rank}}. {{name}}",
         "streamState": {
@@ -3210,7 +3222,8 @@
           "reconnecting": "Wartet",
           "disturbed": "Gestört",
           "grace": "Karenz",
-          "deferred": "Zurückgestellt"
+          "deferred": "Zurückgestellt",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "attempt": "Versuch {{n}} von {{of}}",
         "reason": {
@@ -3294,7 +3307,8 @@
           "unreachable": "Nicht erreichbar",
           "no_audio": "Kein Ton",
           "reconnecting": "Wiederverbindung",
-          "frozen": "Stillstand"
+          "frozen": "Stillstand",
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
         },
         "since": "seit {{time}}",
         "next": "nächster Versuch {{time}}",
@@ -3396,8 +3410,8 @@
       "netTargets": {
         "step": "2a · Feste Ziele im Heimnetz",
         "panel": "Ziele im Heimnetz",
-        "intro": "Gib jedes Gerät im Heimnetz einzeln frei, das diese Quelle erreichen darf: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
-        "none": "Keine Ziele im Heimnetz.",
+        "intro": "Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über «{{wide}}» auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
+        "none": "Noch keine Ziele freigegeben.",
         "label": "Feste Ziele im Heimnetz",
         "fromHostname": "aus {{hostname}}",
         "wide": "Netz oder Bereich",
@@ -3497,7 +3511,9 @@
           "interface": "Diese Schnittstelle gibt es nicht (mehr). Wähle eine aus der Liste.",
           "badUrl": "Ungültige Adresse. UDP und RTP lauschen nur an Ports ab 1024.",
           "protocol": "Wähle, wie Slouchcat das Ziel erreicht: Abruf über HTTP oder Empfang über UDP oder RTP.",
-          "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024."
+          "privilegedPort": "UDP und RTP lauschen nur an Ports ab 1024.",
+          "tooFast_one": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunde und wähle dann wieder «{{check}}». Ziele, die du schon übernommen hast, bleiben in der Liste.",
+          "tooFast_other": "«{{check}}» geht höchstens {{max}}-mal je Minute. Warte noch {{count}} Sekunden und wähle dann wieder «{{check}}». Ziele, die du schon übernommen hast, bleiben in der Liste."
         },
         "toStep": "Zurück zu Schritt 2: Ziel bestätigen",
         "open": "Ziele im Heimnetz öffnen",
@@ -3515,11 +3531,12 @@
         "revokeIdle": "Gerade läuft nichts über diese Quelle.",
         "revokeAction": "Entziehen",
         "outsideTitle": "Ziele im Heimnetz ausserhalb der Freigabe",
-        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihm nie eine Verbindung auf.",
-        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Slouchcat baut zu ihnen nie eine Verbindung auf.",
+        "outside_one": "{{number}} Sender zeigt auf ein Ziel im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
+        "outside_other": "{{number}} Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe. Ohne Freigabe verbindet Slouchcat nicht.",
         "outsideLabel": "Netze und Ports ausserhalb der Freigabe",
         "outsideEntries_one": "{{number}} Sender",
         "outsideEntries_other": "{{number}} Sender",
+        "noNetwork": "Für diese Sender kennt Slouchcat kein Netz. Adresse und Port stehen in der Senderliste.",
         "udpTitle": "Ein Gerät im Heimnetz kann diesen Sender fälschen",
         "multicastMissingBody": "Für Multicast braucht der Container das Netz des Hosts (Zusatzdatei compose.live-hostnet.yaml) oder ein eigenes Netz. Die Installationsanleitung zeigt beides.",
         "guide": "Installationsanleitung: Live-TV aus dem Heimnetz",
@@ -3534,7 +3551,61 @@
           },
           "epgOnly": "Nur Abruf über HTTP oder HTTPS: So holt eine EPG-Quelle ihre Datei."
         },
-        "epgIntro": "Gib jedes Gerät im Heimnetz einzeln frei, von dem diese EPG-Quelle ihre Datei holt: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 8080. Einen Hostnamen löst Slouchcat beim Prüfen auf. Nie erlaubt sind Loopback und der Server selbst."
+        "epgIntro": "Gib jedes Gerät im Heimnetz einzeln frei, von dem diese EPG-Quelle ihre Datei holt: je Ziel eine Adresse und einen Port, zum Beispiel 192.168.1.20 und 8080. Einen Hostnamen löst Slouchcat beim Prüfen auf. Nie erlaubt sind Loopback und der Server selbst.",
+        "steps": {
+          "device": "Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.",
+          "check": "Wähle «{{check}}» und danach «{{take}}».",
+          "save": "Bestätige die Freigabe und wähle «{{save}}».",
+          "interface": "Wähle unten bei «{{field}}» die Schnittstelle, an der der Stream ankommt.",
+          "group": "Trage eine Gruppe aus einem dieser Netze ein. Über «{{wide}}» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
+          "sender": "Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.",
+          "port": "Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.",
+          "checkWide": "Wähle «{{check}}». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «{{take}}».",
+          "several": "Jedes weitere Ziel trägst du auf dieselbe Weise ein.",
+          "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «{{add}}» wieder.",
+          "saveWizard": "Bestätige die Freigabe und wähle «{{next}}». Gespeichert werden die Ziele erst mit «{{apply}}», spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "afterRevoke": "Nach dem Entziehen erscheint «{{add}}» wieder, mit den Schritten zum Eintragen.",
+          "together": "Mehrere Ziele speicherst du zusammen, spätestens {{minutes}} Minuten nach dem ersten «{{check}}».",
+          "widenGroup_one": "Dein Ziel mit {{ports}}: Liegen Sender von Port {{port}} in seinem Netz, entziehe es und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
+          "widenGroup_other": "Deine {{count}} Ziele mit {{ports}}: Entziehe jedes, in dessen Netz Sender von Port {{port}} liegen, und trage es mit dem Bereich {{from}}–{{to}} neu ein.",
+          "widenFar_one": "Dein Ziel mit {{ports}} kann Port {{port}} nicht aufnehmen: Ein Bereich mit beiden hätte mehr als {{span}} Ports.",
+          "widenFar_other": "Deine {{count}} Ziele mit {{ports}} können Port {{port}} nicht aufnehmen: Ein Bereich mit beiden hätte mehr als {{span}} Ports.",
+          "whichUnknown_one": "Deine Ziele decken {{network}} ganz. Welche davon die Sender von Port {{port}} enthalten, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne diesen Port.",
+          "whichUnknown_other": "Deine Ziele decken {{network}} ganz. Welche davon die Sender von Port {{port}} enthalten, zeigt Slouchcat nicht: im Zweifel alle {{count}} ohne diesen Port.",
+          "outside": "Deine Ziele decken {{network}} nicht ganz: Sender von Port {{port}} können auch ausserhalb davon liegen und brauchen dann ein weiteres Ziel.",
+          "roomAtLimit": "Dafür ist erst Platz, wenn du ein Ziel entziehst, das du nicht brauchst, oder einzelne Adressen durch ein Netz {{prefix}} ersetzt.",
+          "rangeNote": "Ein Bereich gibt auch alle Ports dazwischen frei. Entziehst du ein Ziel, enden laufende Empfänge darüber innert 5 Sekunden nach dem Speichern.",
+          "portRange": "Nimm dazu den Bereich {{from}}–{{to}}, der schon im Feld steht, und den Empfang über UDP oder RTP. Er umfasst Port {{port}} und die Ports deiner anderen Ziele in diesem Netz."
+        },
+        "progress": "Bestätigte Ziele: {{confirmed}} von höchstens {{max}}",
+        "unsavedCount": "noch nicht gespeichert: {{number}}",
+        "kinds": {
+          "http": "Abruf über HTTP oder HTTPS",
+          "multicast": "Multicast-Gruppen über UDP oder RTP",
+          "udp": "UDP oder RTP direkt von einer Absenderadresse"
+        },
+        "many": {
+          "title": "Viele Gruppen",
+          "size": "Ein Netz /24 besteht aus 16 Netzen /28. Ihre letzte Zahl beginnt bei 0, 16, 32 und so weiter bis 240.",
+          "each": "Jedes Netz /28 ist ein eigenes Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.",
+          "limit": "Mehr als {{max}} Ziele je Quelle gehen nicht. Mit einem Port decken sie genau ein Netz /24.",
+          "ports": "Ein Ziel kann auch einen Bereich von höchstens {{ports}} Ports umfassen, die nebeneinander liegen. Dann decken die {{max}} Ziele dasselbe Netz /24 mit allen Ports dieses Bereichs. Für ein zweites Netz /24 oder für Ports, die weiter auseinanderliegen, ist kein Ziel mehr frei.",
+          "rate": "«{{check}}» geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst.",
+          "v6": "Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch {{max}} Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst."
+        },
+        "limitTitle": "Alle {{max}} Ziele dieser Quelle sind vergeben",
+        "limitBody_one": "{{number}} Sender liegt noch ausserhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitBody_other": "{{number}} Sender liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
+        "limitUnsaved": "Alle {{max}} Ziele sind vergeben. Nach dem Speichern siehst du, ob noch Sender warten.",
+        "maxNext": "Für ein weiteres Ziel entziehe oder entferne zuerst eines.",
+        "interfaceMissing": "Keine Schnittstelle gewählt",
+        "interfaceMissingBody": "Ohne Schnittstelle empfängt Slouchcat für diese Quelle nichts über UDP, RTP oder Multicast, auch nicht von bestätigten Zielen.",
+        "summaryNoInterface": "Schnittstelle fehlt",
+        "own": "Deine Ziele in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} mit {{ports}}",
+        "ownGroup_other": "{{count}} mit {{ports}}",
+        "takeSingle": "Als Ziel übernehmen",
+        "takeNewSingle": "Neue Adresse übernehmen"
       },
       "refresh": {
         "byHand": "nur von Hand",
@@ -4083,7 +4154,7 @@
           "label": "Empfang",
           "strategy": "Strategie",
           "schedules": "Zeitpläne",
-          "exceptions": "Ausnahmen je Sender"
+          "exceptions": "Ausnahmen"
         },
         "strategy": {
           "on_demand": "Bei Bedarf",
@@ -4104,12 +4175,13 @@
           "permanent": "Slouchcat empfängt den Sender rund um die Uhr, auch ohne Zuschauer.",
           "automatic": "Solange jemand im Haushalt Live-TV schaut, hält der Server die meistgenutzten Sender der letzten 14 Tage bereit, und noch 10 Minuten danach.",
           "on_demand": "Empfang erst, wenn jemand schaut.",
-          "scheduled": "Empfang in festen Zeiten."
+          "scheduled": "Empfang in den Zeitfenstern eines Zeitplans (Reiter «Zeitpläne»), auch ohne Zuschauer; ausserhalb davon wie «Bei Bedarf».",
+          "permanentDefault": "Jeder aktive Sender ohne eigene Strategie läuft rund um die Uhr, auch ohne Zuschauer, und belegt dabei einen Eingang und eine Verbindung zur Quelle."
         },
         "settings": {
-          "cardDefault": "Standard für alle Sender",
+          "cardDefault": "Empfangsstrategie",
           "default": "Standard für alle Sender",
-          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter «Ausnahmen je Sender»).",
+          "defaultHelp": "Gilt für jeden Sender ohne eigene Strategie (Reiter «Ausnahmen»).",
           "defaultSchedule": "Zeitplan des Standards",
           "noSchedule": "Noch kein Zeitplan. Lege zuerst einen an.",
           "toSchedules": "Zu den Zeitplänen",
@@ -4149,6 +4221,7 @@
           "cardChecks": "Prüfung ruhender Sender",
           "idleCheck": "Ruhende Sender prüfen",
           "idleCheckHelp": "Lieblingssender und Sender mit Zeitplan vor ihrem Fenster; eine Prüfung zugleich, nie bei einer Quelle, von der gerade empfangen wird.",
+          "idleCheckSix": "Alle 6 Stunden: Slouchcat prüft einen Lieblingssender bis zu viermal am Tag.",
           "idleCheckEvery_one": "jede Stunde",
           "idleCheckEvery_other": "alle {{count}} Stunden",
           "idleCheckOff": "aus",
@@ -4159,7 +4232,9 @@
           "sourcesNone": "Noch keine Quelle.",
           "sourceSwitch": "Vorladen für Sender von «{{name}}»",
           "toDiagnostics": "Diagnose",
-          "saved": "Empfang gespeichert."
+          "saved": "Empfang gespeichert.",
+          "sourcesMeta": "Vorladen für {{number}} von {{max}} Quellen",
+          "sourcesMetaNone": "Vorladen für keine Quelle"
         },
         "overHalfTitle": "Dauerhaft und nach Zeitplan empfangene Sender belegen mehr als die Hälfte der Eingänge.",
         "overHalfBody": "Läuft einer davon ohne Zuschauer, macht er neuen Zuschauern Platz; der Dauerempfang hat dann Lücken.",
@@ -4193,7 +4268,7 @@
           "weekdays": "Wochentage",
           "from": "Von",
           "to": "Bis",
-          "toHelp": "Bis 00:00 heisst bis Mitternacht. Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
+          "toHelp": "Endet ein Fenster vor seinem Beginn, läuft es über Mitternacht in den nächsten Tag.",
           "addWindow": "Zeitfenster hinzufügen",
           "removeWindow": "Zeitfenster {{n}} entfernen",
           "timeZone": "Zeitzone: {{zone}}",
@@ -4208,7 +4283,8 @@
           "saved": "Zeitplan «{{name}}» gespeichert.",
           "dayRange": "{{from}}–{{to}}",
           "timeRange": "{{from}}–{{to}}",
-          "windowText": "{{days}} {{times}}"
+          "windowText": "{{days}} {{times}}",
+          "midnight": "bis Mitternacht (24:00)"
         },
         "exceptions": {
           "strip": "Ausnahmen in Zahlen",
@@ -4217,7 +4293,7 @@
           "deferred": "Zurückgestellt",
           "channels_one": "{{number}} Sender",
           "channels_other": "{{number}} Sender",
-          "permanentNote": "belegen dauerhaft {{count}} von {{max}} Eingängen",
+          "permanentNote": "mit «Nach Zeitplan» zusammen {{count}} von {{max}} Eingängen",
           "caption": "Sender mit eigener Strategie",
           "columns": {
             "channel": "Sender",
@@ -4261,6 +4337,22 @@
         "attempts_other": "{{count}} Versuche",
         "next": "nächster Versuch {{time}}",
         "comesBack": "Slouchcat startet ihn von selbst, sobald die Zulassung 60 Sekunden lang gelänge."
+      },
+      "notPermitted": {
+        "title_one": "{{number}} Sender von «{{name}}» ist nicht freigegeben.",
+        "title_other": "{{number}} Sender von «{{name}}» sind nicht freigegeben.",
+        "body": "Das ist keine Störung. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
+        "badge_one": "{{number}} nicht freigegeben",
+        "badge_other": "{{number}} nicht freigegeben",
+        "label": "Nicht freigegeben",
+        "stillBlocked_one": "{{number}} Sender ist noch nicht freigegeben.",
+        "stillBlocked_other": "{{number}} Sender sind noch nicht freigegeben.",
+        "waiting_one": "{{number}} Sender wartet",
+        "waiting_other": "{{number}} Sender warten",
+        "stillWaiting_one": "{{number}} Sender wartet noch auf die Freigabe.",
+        "stillWaiting_other": "{{number}} Sender warten noch auf die Freigabe.",
+        "stillWaitingAll_one": "Mit den ausgeschalteten ist es {{number}}.",
+        "stillWaitingAll_other": "Mit den ausgeschalteten sind es {{number}}."
       },
       "storage": {
         "title": "Timeshift und Speicher",
@@ -10860,6 +10952,8 @@
       },
       "unavailable": "Gerade nicht erreichbar",
       "disturbed": "Gestört",
+      "notPermitted": "Noch nicht freigegeben",
+      "notPermittedText": "Gilt für alle Profile. Der Server-Admin kann das ändern.",
       "noAudio": "Ohne Ton",
       "noVideo": "Nur Ton",
       "groupHead_one": "{{group}} · {{count, number}} Sender",
@@ -10964,7 +11058,10 @@
       "at": "Um {{time}}",
       "actions": "Aktionen für {{title}}",
       "preview": "Vorschau",
-      "chooseTime": "Uhrzeit wählen"
+      "chooseTime": "Uhrzeit wählen",
+      "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schliesst",
+      "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schliesst",
+      "cellSwitch": "{{cell}}, Enter schaltet um"
     },
     "player": {
       "label": "Live-Player",
@@ -11082,12 +11179,14 @@
       "transcodeOff": "Dieser Sender lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.",
       "gone": "Diesen Sender gibt es nicht mehr.",
       "unavailable": "Dieser Sender ist nicht mehr verfügbar.",
+      "notPermitted": "Dieser Sender ist noch nicht freigegeben. Das gilt für alle Profile. Der Server-Admin kann das ändern.",
       "busy": "Der Server ist gerade ausgelastet. Versuche es gleich nochmals.",
       "sourceRefused": "Für diesen Sender ist gerade keine weitere Verbindung möglich. Versuche einen anderen Sender.",
       "failed": "Etwas ist schiefgegangen. Versuche es nochmals.",
       "title": "Wiedergabe nicht möglich",
       "retry": "Erneut versuchen",
       "otherChannel": "Anderer Sender",
+      "manageSources": "Quellen verwalten",
       "toStart": "Zur Startseite",
       "back": "Zurück"
     },
@@ -11206,7 +11305,9 @@
       "channelsHint": "OK schaltet ein · → Herz · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
       "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung",
       "guideHint": "OK zeigt die Sendung · OK auf dem Sender schaltet ein · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
-      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schliesst"
+      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schliesst",
+      "reminderHint": "OK: einschalten",
+      "guideOverlaySwitchHint": "OK schaltet {{channel}} ein · Zurück oder Guide schliesst"
     },
     "programme": {
       "channelProgramme": "Senderprogramm",

@@ -49,7 +49,8 @@ func (k holdKind) precautionary() bool {
 }
 
 // switched reports a kind that only runs for an entry whose source has its switch «Vorladen für
-// Sender dieser Quelle» on (E-28-02 (b), architecture 6.1): preload and automatic, not checks.
+// Sender dieser Quelle» on (E-28-02 (b), architecture 6.1): preload and automatic, never checks
+// (NF-1, DR-29, LTV-017.04, confirmed by Marco on 29 November 2026).
 func (k holdKind) switched() bool { return k == holdPreload || k == holdAutomatic }
 
 // Strategy is the reception strategy of a channel (live_channels.strategy, live_config
@@ -113,21 +114,31 @@ const (
 
 // Alerts receives the reports of the reception to the administrator (E-28-32 (A), architecture
 // 10.2). Package notify implements it (P7) and main wires it (P8); the debouncing per source,
-// channel and hour is in notify. Calls never block: the implementation queues.
+// channel and hour is in notify. Calls never block: the implementation queues. Outage and Deferred
+// report whether they took the report; one they did not take comes again at the next tick (review
+// of stage 3, S3).
 type Alerts interface {
 	// Outage: a permanent or scheduled channel was not received for 10 minutes (P5).
-	Outage(ctx context.Context, channelID, sourceID int64, since time.Time)
-	// Deferred: a durable channel is deferred for more than 10 minutes (reception).
-	Deferred(ctx context.Context, channelID int64, cause string, since time.Time)
+	Outage(ctx context.Context, channelID, sourceID int64, since time.Time) bool
+	// Deferred: durable channels deferred for more than 10 minutes (reception), all those of one
+	// tick of the clock at once.
+	Deferred(ctx context.Context, reports []DeferredReport) bool
 	// DeferredAtStart: after the staggered start of the server n durable channels are deferred.
 	DeferredAtStart(ctx context.Context, n int)
 }
 
+// DeferredReport is one deferred durable channel of Alerts.Deferred.
+type DeferredReport struct {
+	ChannelID int64
+	Cause     string
+	Since     time.Time
+}
+
 type noAlerts struct{}
 
-func (noAlerts) Outage(context.Context, int64, int64, time.Time)    {}
-func (noAlerts) Deferred(context.Context, int64, string, time.Time) {}
-func (noAlerts) DeferredAtStart(context.Context, int)               {}
+func (noAlerts) Outage(context.Context, int64, int64, time.Time) bool { return true }
+func (noAlerts) Deferred(context.Context, []DeferredReport) bool      { return true }
+func (noAlerts) DeferredAtStart(context.Context, int)                 {}
 
 // precaution is the preloading of neighbours (P4, preload.go) as the reception clock drives it.
 // All methods are called without Service.mu held.

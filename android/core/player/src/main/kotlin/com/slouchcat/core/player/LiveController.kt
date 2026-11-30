@@ -2,6 +2,7 @@ package com.slouchcat.core.player
 
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveSession
@@ -31,6 +32,13 @@ import kotlinx.coroutines.withContext
 enum class LiveError {
     /** No first byte, no picture or no first segment within the start deadlines (`live_source_*`, `live_start_timeout`). */
     Unreachable,
+
+    /**
+     * Every source of the channel waits for the confirmation of the administrator
+     * (`live_channel_not_permitted`, contract 1.50.0): no outage, the server connected to nothing, and
+     * trying again does not help. Only «Anderer Sender».
+     */
+    NotPermitted,
 
     /** The source refuses a further connection (`live_source_rejected`, `04` 5.3). */
     SourceRefused,
@@ -117,8 +125,43 @@ data class LiveState(
      * server before 1.50.0.
      */
     val fallback: Boolean = false,
+    /**
+     * The state of [channel] in the newest answer since its choice: the session's, or one read
+     * beside it ([LiveController.onRead]), whichever came last. `null` before the first: then an
+     * entry's own state counts, the chosen one may come from an older list.
+     */
+    val known: LiveChannelState? = null,
+    /** An error for another reason came after the newest answer: a lock read before it no longer shows. */
+    val lockOutdated: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
+
+    /**
+     * [entry] (a row of the channel list or of the guide over the picture, the channel with now and
+     * next) as the player knows it: a list read earlier keeps an old state, so the chosen channel
+     * takes the newest one ([known]), an outage as much as none. Only the lock is corrected beyond
+     * that: a start that failed for want of a confirmation says so whatever was read, a picture
+     * proves a lock wrong, and beside another error, which says why the channel does not play, an
+     * older lock goes. Every other channel stays as it is.
+     */
+    fun shown(entry: LiveChannel): LiveChannel {
+        if (entry.id != channel?.id) return entry
+        val newest = known ?: entry.state
+        val state = when {
+            error == LiveError.NotPermitted -> LiveChannelState.NOT_PERMITTED
+            newest == LiveChannelState.NOT_PERMITTED && (lockOutdated || error == null && picture) -> LiveChannelState.UNKNOWN
+            else -> newest
+        }
+        return entry.copy(state = state)
+    }
+
+    /**
+     * «Läuft gerade» for [entry]: the chosen channel without an error, whatever the list says of it.
+     * Only before the session has answered for a channel that shows the lock it says nothing yet:
+     * a row never has the lock and the sign of playing at once.
+     */
+    fun plays(entry: LiveChannel): Boolean =
+        entry.id == channel?.id && error == null && shown(entry).state != LiveChannelState.NOT_PERMITTED
 }
 
 /**
@@ -216,10 +259,24 @@ class LiveController(
         select(channel)
     }
 
-    /** Replaces the zap list (the list of the channel list was changed), the channel stays; the server hears it at the next tune. */
+    /**
+     * Replaces the zap list (the list of the channel list was changed and read, [onRead]), the
+     * channel stays; the server hears it at the next tune.
+     */
     fun setList(list: List<LiveChannel>, zapList: LiveZapList? = this.zapList) {
         this.zapList = zapList
         mutable.update { it.copy(list = list) }
+        onRead(list)
+    }
+
+    /**
+     * The server just answered [channels] beside the session (now and next, a list, the guide over
+     * the picture): when the chosen one is among them, its state there is the newest. Called as each
+     * answer arrives, never again for one shown later: the order of the answers is their age.
+     */
+    fun onRead(channels: List<LiveChannel>) = mutable.update { state ->
+        val read = channels.firstOrNull { it.id == state.channel?.id } ?: return@update state
+        state.copy(known = read.state, lockOutdated = false)
     }
 
     /**
@@ -252,8 +309,13 @@ class LiveController(
         val mine = ++seq
         // The old picture goes at once: black and the banner of the new channel.
         stopPicture()
+        // Another channel: what was heard of the one before says nothing. The same once more keeps it.
+        val same = current.channel?.id == channel.id
         mutable.update {
-            it.copy(channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false)
+            it.copy(
+                channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false,
+                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same,
+            )
         }
         chosen(direction)
         request(mine, channel, direction)
@@ -392,6 +454,7 @@ class LiveController(
         mutable.update {
             it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision))
         }
+        onRead(listOfNotNull(tuned.channel))
         when (tuned.state) {
             LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
             LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
@@ -552,7 +615,7 @@ class LiveController(
 
     private fun fail(error: LiveError) {
         stopPicture()
-        mutable.update { it.copy(error = error, playing = false, reconnecting = false) }
+        mutable.update { it.copy(error = error, playing = false, reconnecting = false, lockOutdated = error != LiveError.NotPermitted) }
     }
 
     /** The session ended on the server's side: no `endLiveSession` of ours. */
@@ -616,13 +679,16 @@ class LiveController(
         /**
          * The picture of a failed start (`LiveStartError.code`). A refused transcode whose [decision]
          * names [CONTAINMENT_UNAVAILABLE] is «Umwandlung nicht verfügbar» (`14` 4.12), not «ausgelastet».
+         * A code this app does not know (a newer server), or none, is the general error: never an
+         * outage of the channel (`docs/dev/VERTRAEGLICHKEIT.md`).
          */
         fun startError(error: LiveStartError?, decision: LiveDecision? = null): LiveError = when (error?.code) {
             LiveStartError.Code.TRANSCODE_BUSY if decision?.reason == CONTAINMENT_UNAVAILABLE -> LiveError.TranscodeOff
             LiveStartError.Code.LIVE_SOURCE_REJECTED -> LiveError.SourceRefused
             LiveStartError.Code.TRANSCODE_BUSY, LiveStartError.Code.LIVE_CAPACITY -> LiveError.Busy
             LiveStartError.Code.LIVE_SOURCE_UNREACHABLE, LiveStartError.Code.LIVE_SOURCE_NO_PICTURE, LiveStartError.Code.LIVE_START_TIMEOUT -> LiveError.Unreachable
-            else -> LiveError.Unreachable
+            LiveStartError.Code.LIVE_CHANNEL_NOT_PERMITTED -> LiveError.NotPermitted
+            LiveStartError.Code.UNKNOWN_DEFAULT_OPEN_API, null -> LiveError.Failed
         }
     }
 }

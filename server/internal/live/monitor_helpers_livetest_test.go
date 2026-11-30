@@ -31,6 +31,10 @@ func monScale(k *monKnobs, f float64) {
 	k.lowWindow, k.ccWindow, k.stillWindow = d(k.lowWindow), d(k.ccWindow), d(k.stillWindow)
 	k.outageAfter, k.outageEvery = d(k.outageAfter), d(k.outageEvery)
 	k.checkPause, k.checkPlan = d(k.checkPause), d(k.checkPlan)
+	// These tests check soon after the start; the waits after it and the gap of a source have tests
+	// with a set clock (checks_test.go). The gap stays above 0: a channel that could not be checked
+	// waits for it.
+	k.checkStart, k.checkSourceGap = 0, k.checkPause
 }
 
 // monWith scales the knobs of the part by f, records its events in obs and lets fn set more.
@@ -105,6 +109,7 @@ type monStore struct {
 	noAudio map[int64]bool
 	favs    []int64
 	all     []int64
+	marks   checkMarks
 }
 
 func (f *monStore) trackFlags(_ context.Context, id int64) (bool, bool, error) {
@@ -113,16 +118,22 @@ func (f *monStore) trackFlags(_ context.Context, id int64) (bool, bool, error) {
 	return f.noAudio[id], false, nil
 }
 
-func (f *monStore) favorites(context.Context) ([]int64, error) {
+func (f *monStore) favorites(context.Context) ([]checkChannel, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.favs), nil
+	return checkChannels(f.favs), nil
 }
 
-func (f *monStore) channels(context.Context) ([]int64, error) {
+func (f *monStore) channels(context.Context) ([]checkChannel, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.all), nil
+	return checkChannels(f.all), nil
+}
+
+func (f *monStore) checks(context.Context) ([]checkMark, error)    { return f.marks.list(), nil }
+func (f *monStore) saveCheck(_ context.Context, m checkMark) error { return f.marks.save(m) }
+func (f *monStore) dropCheck(_ context.Context, channelID int64) error {
+	return f.marks.drop(channelID)
 }
 
 // monAlerts records the outage reports.
@@ -136,13 +147,14 @@ type monOutage struct {
 	since   time.Time
 }
 
-func (a *monAlerts) Outage(_ context.Context, ch, src int64, since time.Time) {
+func (a *monAlerts) Outage(_ context.Context, ch, src int64, since time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.outages = append(a.outages, monOutage{ch, src, since})
+	return true
 }
-func (a *monAlerts) Deferred(context.Context, int64, string, time.Time) {}
-func (a *monAlerts) DeferredAtStart(context.Context, int)               {}
+func (a *monAlerts) Deferred(context.Context, []DeferredReport) bool { return true }
+func (a *monAlerts) DeferredAtStart(context.Context, int)            {}
 
 func (a *monAlerts) list() []monOutage {
 	a.mu.Lock()
@@ -241,4 +253,49 @@ func monGaps(t *testing.T, h *Hold) func(from time.Time) time.Duration {
 		}
 		return gap
 	}
+}
+
+// lagMeter notes how late a 10 ms timer ran. It runs for the whole test binary, so the checks for
+// leaked goroutines see it before and after.
+type lagMeter struct {
+	mu   sync.Mutex
+	late []lagMark
+}
+
+type lagMark struct {
+	at time.Time
+	by time.Duration
+}
+
+var monLag = startLagMeter()
+
+func startLagMeter() *lagMeter {
+	m := &lagMeter{}
+	go func() {
+		const every = 10 * time.Millisecond
+		for {
+			due := time.Now().Add(every)
+			time.Sleep(every)
+			now := time.Now()
+			if by := now.Sub(due); by > every {
+				m.mu.Lock()
+				m.late = append(m.late, lagMark{now, by})
+				m.mu.Unlock()
+			}
+		}
+	}()
+	return m
+}
+
+// between sums how late the timer was from from to to.
+func (m *lagMeter) between(from, to time.Time) time.Duration {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var sum time.Duration
+	for _, x := range m.late {
+		if x.at.After(from) && !x.at.Add(-x.by).After(to) {
+			sum += x.by
+		}
+	}
+	return sum
 }

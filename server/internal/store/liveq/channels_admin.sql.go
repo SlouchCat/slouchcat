@@ -548,7 +548,9 @@ func (q *Queries) ListAdminLiveChannelRows(ctx context.Context) ([]ListAdminLive
 
 const listAdminLiveChannelStreams = `-- name: ListAdminLiveChannelStreams :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
-       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name
+       s.format, s.state, s.state_since, s.last_error, s.missing_since, src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 ORDER BY s.channel_id, s.rank, s.id
@@ -569,6 +571,8 @@ type ListAdminLiveChannelStreamsRow struct {
 	LastError     sql.NullString
 	MissingSince  sql.NullInt64
 	SourceName    string
+	SourceEnabled int64
+	NoValue       int64
 }
 
 func (q *Queries) ListAdminLiveChannelStreams(ctx context.Context) ([]ListAdminLiveChannelStreamsRow, error) {
@@ -595,6 +599,8 @@ func (q *Queries) ListAdminLiveChannelStreams(ctx context.Context) ([]ListAdminL
 			&i.LastError,
 			&i.MissingSince,
 			&i.SourceName,
+			&i.SourceEnabled,
+			&i.NoValue,
 		); err != nil {
 			return nil, err
 		}
@@ -753,7 +759,9 @@ func (q *Queries) ListLiveChannelStreamIDs(ctx context.Context, channelID int64)
 const listLiveChannelStreamsAdmin = `-- name: ListLiveChannelStreamsAdmin :many
 SELECT s.id, s.channel_id, s.source_id, s.rank, s.name_in_source, s.group_in_source, s.site, s.scheme,
        s.format, s.state, s.state_since, s.last_error, s.missing_since, s.params, s.params_at,
-       src.name AS source_name
+       src.name AS source_name, src.enabled AS source_enabled,
+       CAST(COALESCE(s.url_enc, '') GLOB 'v0:*' OR COALESCE(s.list_user_agent_enc, '') GLOB 'v0:*'
+            OR COALESCE(s.list_referer_enc, '') GLOB 'v0:*' AS INTEGER) AS no_value
 FROM live_channel_streams s
 JOIN live_sources src ON src.id = s.source_id
 WHERE s.channel_id = ?
@@ -777,6 +785,8 @@ type ListLiveChannelStreamsAdminRow struct {
 	Params        sql.NullString
 	ParamsAt      sql.NullInt64
 	SourceName    string
+	SourceEnabled int64
+	NoValue       int64
 }
 
 func (q *Queries) ListLiveChannelStreamsAdmin(ctx context.Context, channelID int64) ([]ListLiveChannelStreamsAdminRow, error) {
@@ -805,6 +815,8 @@ func (q *Queries) ListLiveChannelStreamsAdmin(ctx context.Context, channelID int
 			&i.Params,
 			&i.ParamsAt,
 			&i.SourceName,
+			&i.SourceEnabled,
+			&i.NoValue,
 		); err != nil {
 			return nil, err
 		}

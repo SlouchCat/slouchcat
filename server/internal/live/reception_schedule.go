@@ -51,6 +51,30 @@ func (sc Schedule) Active(t time.Time) bool {
 	return false
 }
 
+// NextStart returns the first start of a window of the schedule after t, zero without a window.
+// A start that a change of the clock skips (summer time) counts where time.Date puts it.
+func (sc Schedule) NextStart(t time.Time) time.Time {
+	zone := sc.Zone
+	if zone == nil {
+		zone = time.UTC
+	}
+	lt := t.In(zone)
+	var next time.Time
+	for _, w := range sc.Windows {
+		for d := 0; d <= 7; d++ {
+			at := time.Date(lt.Year(), lt.Month(), lt.Day()+d, w.Start/60, w.Start%60, 0, 0, zone)
+			if w.Weekdays&weekdayBit(at.Weekday()) == 0 || !at.After(t) {
+				continue
+			}
+			if next.IsZero() || at.Before(next) {
+				next = at
+			}
+			break
+		}
+	}
+	return next
+}
+
 // active reports whether the window runs at minute of a day whose weekday bit is today (yesterday:
 // the bit of the day before, for a window over midnight).
 func (w ScheduleWindow) active(today, yesterday uint8, minute int) bool {
@@ -67,11 +91,12 @@ func (w ScheduleWindow) Valid() bool {
 		w.End >= 1 && w.End <= minutesPerDay && w.End != w.Start
 }
 
-// loadZone returns the zone of an IANA name; an unknown name counts in the zone of the server
-// (the catalogue checks the name before it stores it, so this is a stale entry at most).
-func loadZone(name string) *time.Location {
+// loadZone returns the zone of an IANA name; an unknown name counts in fallback, the zone of the
+// job windows of the server (the catalogue checks the name before it stores it, so this is a stale
+// entry at most; review of stage 3, L6).
+func loadZone(name string, fallback *time.Location) *time.Location {
 	if z, err := time.LoadLocation(name); err == nil && name != "" {
 		return z
 	}
-	return time.Local
+	return fallback
 }

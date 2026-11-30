@@ -88,7 +88,6 @@ export function ScheduleDialog({ schedule, onClose, onSaved }: ScheduleDialogPro
           ? t('admin.live.reception.schedules.titleEdit', { name: schedule.name })
           : t('admin.live.reception.schedules.titleNew')
       }
-      size="wide"
     >
       <Form
         className={styles.stack}
@@ -134,6 +133,9 @@ export function ScheduleDialog({ schedule, onClose, onSaved }: ScheduleDialogPro
                     name={`to-${window.key}`}
                     type="time"
                     label={t('admin.live.reception.schedules.to')}
+                    // 00:00 as the end is midnight; the list writes it 24:00 (contract). The
+                    // line stands below the row, so the two time fields stay level.
+                    aria-describedby={window.to === '00:00' ? `midnight-${window.key}` : undefined}
                     value={window.to}
                     onChange={(to) => change(window.key, { to })}
                     isInvalid={problem === 'badTo' || problem === 'sameTime'}
@@ -150,6 +152,13 @@ export function ScheduleDialog({ schedule, onClose, onSaved }: ScheduleDialogPro
                   </AriaButton>
                 )}
               </div>
+              {window.to === '00:00' && (
+                <span id={`midnight-${window.key}`}>
+                  <Text tone="secondary" variant="caption" as="span">
+                    {t('admin.live.reception.schedules.midnight')}
+                  </Text>
+                </span>
+              )}
               {(problem === 'badFrom' || problem === 'badTo') && (
                 <Text tone="primary">{t('admin.live.reception.schedules.badTime')}</Text>
               )}

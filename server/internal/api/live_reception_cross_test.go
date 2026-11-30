@@ -122,6 +122,45 @@ func TestLiveReceptionViewerFields404(t *testing.T) {
 	}
 }
 
+// The header Server-Timing tells whether somebody else receives the channel already (part
+// «receive»), so only the administration gets it: a session of an administrator's main profile. The
+// answers of createLiveSession and tuneLiveSession carry it for the main profile of the owner and of
+// the second administrator, never for another profile of their accounts (a child) nor for a normal
+// account (ADR 0005, ADR 0014; second review of stage 3, finding 3).
+func TestLiveReceptionServerTiming(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	if _, err := pf.f.DB.Write.ExecContext(t.Context(), `UPDATE profiles SET can_live_tv = 1 WHERE id IN (?, ?)`,
+		pf.f.P16.ID, pf.f.PA2K.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		token   string
+		profile model.Profile
+		want    bool
+	}{
+		{"p18", pf.f.P18, true}, {"pa2", pf.f.PA2, true},
+		{"p16", pf.f.P16, false}, {"pa2k", pf.f.PA2K, false}, {"pg18", pf.f.PG18, false},
+	} {
+		pf.newSession(t, c.token, c.profile)
+		rec := send(t, pf.h, http.MethodPost, BasePath+"/live/sessions", c.token, `{"channelId":`+liveCh1+`}`, nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("createLiveSession as %s: %d %s", c.token, rec.Code, rec.Body.String())
+		}
+		var ls gen.LiveSession
+		decode(t, rec, &ls)
+		tune := send(t, pf.h, http.MethodPost, BasePath+"/live/sessions/"+ls.Id+"/tune", c.token, fmt.Sprintf(`{"channelId":%d}`, liveChannel2), nil)
+		if tune.Code != http.StatusOK {
+			t.Fatalf("tuneLiveSession as %s: %d %s", c.token, tune.Code, tune.Body.String())
+		}
+		for name, h := range map[string]string{"createLiveSession": rec.Header().Get("Server-Timing"), "tuneLiveSession": tune.Header().Get("Server-Timing")} {
+			if (h != "") != c.want || (c.want && !strings.Contains(h, "total;dur=")) {
+				t.Errorf("%s as %s: Server-Timing %q, want it: %v", name, c.token, h, c.want)
+			}
+		}
+	}
+}
+
 // A change of the strategy through the API takes effect within 5 s (LTV-002.06): channel 1
 // «dauerhaft» gets a receiver of the reason permanent without a viewer, back on the default it has
 // none. The source, the diagnosis, the overview, the ingests and the log name no secret of the

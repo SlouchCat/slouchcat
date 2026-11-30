@@ -150,6 +150,8 @@ class LiveTvFeature(
 
     /** The reminder that is due now (the notice shows it); the player switches to it with OK. */
     private var due by mutableStateOf<LiveReminder?>(null)
+    /** OK on the picture of the live player switches to [due] right now: the notice says so. */
+    private var okSwitches by mutableStateOf(false)
     private val watches = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveReminderWatch>())
     private var tuneTo: ((LiveChannel) -> Unit)? = null
 
@@ -183,6 +185,7 @@ class LiveTvFeature(
             now,
             onWatch = { watchReminder(app, watch, reminder) },
             onClose = { watch.dismiss(reminder) },
+            okSwitches = okSwitches,
         )
     }
 
@@ -392,11 +395,12 @@ class LiveTvFeature(
             // The programme over the picture (`14` 4.9): a running programme switches in this player.
             val overlayGuide: (@Composable (() -> Unit) -> Unit)? = if (!guideKnown) null else { close ->
                 val list = route.zapList.takeIf { it == LiveZapList.All || it == LiveZapList.Favorites || it is LiveZapList.Group } ?: LiveZapList.All
-                val guideVm = viewModel(key = "live-guide-overlay") { LiveGuideViewModel(graph.session, repository(graph), initial = list) }
+                val guideVm = viewModel(key = "live-guide-overlay") { LiveGuideViewModel(graph.session, repository(graph), initial = list, onRead = vm.live::onRead) }
                 val guideUi by guideVm.ui.collectAsStateWithLifecycle()
                 GuideMessages(guideVm.messages, graph)
                 LiveGuideScreen(
-                    ui = guideUi,
+                    // The chosen channel as the session knows it, like the rows of the channel list.
+                    ui = remember(guideUi, state) { guideUi.withChannels(state::shown) },
                     server = graph.session.server,
                     overlay = true,
                     current = state.channel?.id,
@@ -415,6 +419,8 @@ class LiveTvFeature(
             val reminder = due
             LivePlayerScreen(
                 onReminder = reminder?.let { r -> { watches[graph]?.let { watchReminder(app, it, r) } ?: Unit } },
+                reminderChannel = reminder?.channel,
+                onReminderOk = { okSwitches = it },
                 state = state,
                 ui = ui,
                 server = graph.session.server,

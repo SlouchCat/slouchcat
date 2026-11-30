@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
@@ -104,6 +105,10 @@ type Options struct {
 	Alerts Alerts
 	Logger *slog.Logger
 	Now    func() time.Time
+	// Location is the time zone of the job windows of the server (jobs.Queue.Location): the night
+	// window of the checks and the fallback zone of a schedule with an unknown zone. nil: the zone
+	// of the process.
+	Location func() *time.Location
 
 	// seams of the package's tests
 	knobs       *knobs
@@ -124,6 +129,7 @@ type Service struct {
 	owners Owners
 	log    *slog.Logger
 	now    func() time.Time
+	loc    func() *time.Location
 	k      knobs
 	newRec func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
 	ev     *eventLog
@@ -134,6 +140,10 @@ type Service struct {
 	mon watcher
 	// rcp is the reception core (reception.go); nil without a store.
 	rcp *reception
+	// switchRev counts the changes after which the switches of the sources are read again
+	// (entriesChanged); switchSeen is the last one refreshSwitches applied, on the clock goroutine only.
+	switchRev  atomic.Int64
+	switchSeen int64
 
 	mu      sync.Mutex
 	streams map[int64]*stream // by channel
@@ -153,7 +163,7 @@ type Service struct {
 // New returns the stream management. Run starts its background work.
 func New(o Options) *Service {
 	s := &Service{
-		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, k: defaultKnobs(),
+		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, loc: o.Location, k: defaultKnobs(),
 		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{}, noPackets: map[int64]noPacketMark{},
 		grace: 30 * time.Second, limits: limits{maxIngests: 8, maxSessions: 20, budget: 512 << 20},
 	}
@@ -179,7 +189,7 @@ func New(o Options) *Service {
 	s.ev = newEventLog(s)
 	store := o.reception
 	if store == nil && o.DB != nil {
-		store = sqlReceptionStore{q: liveq.New(o.DB.Read)}
+		store = sqlReceptionStore{q: liveq.New(o.DB.Read), loc: s.location}
 	}
 	if store != nil {
 		k := defaultRcpKnobs()
@@ -191,6 +201,16 @@ func New(o Options) *Service {
 	s.pre = newPrecaution(s)
 	s.mon = newWatcher(s)
 	return s
+}
+
+// location is the time zone of the job windows of the server (Options.Location).
+func (s *Service) location() *time.Location {
+	if s.loc != nil {
+		if l := s.loc(); l != nil {
+			return l
+		}
+	}
+	return time.Local
 }
 
 func (s *Service) newClient(cfg ingest.Config) *ingest.Client { return ingest.NewClient(cfg) }
@@ -328,6 +348,19 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		return nil, model.ErrNotFound
 	}
 	var entries []Entry
+	read := func() error {
+		if _, err := s.config(ctx); err != nil { // the caps of the admission
+			return err
+		}
+		var err error
+		if entries, err = s.res.Entries(ctx, channelID); err != nil {
+			return err
+		}
+		if entries == nil {
+			entries = []Entry{}
+		}
+		return nil
+	}
 	waited := false // for the rings of streams that end (admitStreamLocked, roomPending)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -349,6 +382,41 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 				s.mu.Unlock()
 				return nil, model.ErrNotFound
 			}
+			if kind.switched() && !st.switchedAllowedLocked() {
+				// The stream receives from a source with the switch off (a viewer started it):
+				// a preload or «automatisch» does not hang itself on it. Without a hold (grace)
+				// it ends, and the new stream takes an entry of a source with the switch on, but
+				// only when that stream may start: what is refused ends no grace (5.3 «Freigabe»;
+				// second review of stage 3, finding 5).
+				if len(st.holds) > 0 {
+					s.mu.Unlock()
+					return nil, ErrPrecautionRefused
+				}
+				if entries == nil {
+					s.mu.Unlock()
+					if err := read(); err != nil {
+						return nil, err
+					}
+					continue
+				}
+				if s.precautionRefusedLocked(kind, entries) {
+					s.mu.Unlock()
+					return nil, ErrPrecautionRefused
+				}
+				if _, ring := ringFor(entries); !s.fitsLocked(s.limits, ring, level) {
+					s.mu.Unlock()
+					return nil, &model.LiveCapacityError{}
+				}
+				s.endLocked(st, nil, "precaution")
+				done := st.done
+				s.mu.Unlock()
+				waitDone(ctx, done, s.k.endWait)
+				continue
+			}
+			if kind.switched() && s.precautionPausedLocked(st) {
+				s.mu.Unlock()
+				return nil, ErrPrecautionRefused
+			}
 			h := s.addHoldLocked(st, kind, owner)
 			if kind == holdViewer {
 				s.attachViewerLocked(st)
@@ -358,14 +426,8 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		}
 		s.mu.Unlock()
 		if entries == nil {
-			if _, err := s.config(ctx); err != nil { // the caps of the admission
+			if err := read(); err != nil {
 				return nil, err
-			}
-			if entries, err = s.res.Entries(ctx, channelID); err != nil {
-				return nil, err
-			}
-			if entries == nil {
-				entries = []Entry{}
 			}
 		}
 		s.mu.Lock()
@@ -373,7 +435,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			s.mu.Unlock()
 			continue
 		}
-		if kind.switched() && !s.precautionEntryLocked(entries) {
+		if s.precautionRefusedLocked(kind, entries) || (kind == holdCheck && s.receivedLocked(s.entrySourceLocked(kind, entries))) {
 			s.mu.Unlock()
 			return nil, ErrPrecautionRefused
 		}
@@ -391,6 +453,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			}
 			return nil, err
 		}
+		st.restart = kind.durable() && level == levelPrecaution
 		h := s.addHoldLocked(st, kind, owner)
 		if kind == holdViewer {
 			s.attachViewerLocked(st)
@@ -398,6 +461,48 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 		s.mu.Unlock()
 		return h, nil
 	}
+}
+
+// precautionRefusedLocked reports whether a new stream of kind on entries is refused silently: no
+// entry of a source with the switch on that does not rest, or a deferred channel waits. Never for a
+// viewer or a durable channel.
+func (s *Service) precautionRefusedLocked(kind holdKind, entries []Entry) bool {
+	return (kind.switched() && !s.precautionEntryLocked(entries)) ||
+		(kind.precautionary() && s.deferralWaitsLocked(s.entrySourceLocked(kind, entries)))
+}
+
+// receivedLocked reports whether a stream receives from the source now. A check decides it before
+// it writes its mark (checker.allowedLocked) and its start asks again: a viewer may have started on
+// the source in between (AK-L-092; third review of stage 3, N8).
+func (s *Service) receivedLocked(sourceID int64) bool {
+	for _, st := range s.streams {
+		if !st.ending && sourceID != 0 && st.cur.SourceID == sourceID {
+			return true
+		}
+	}
+	return false
+}
+
+// precautionPausedLocked reports whether preloads and «automatisch» leave the stream alone now, also
+// when somebody else holds it: precautionary reception of its source rests (patterns A and B, 5.3),
+// or a deferred channel waits. On the stream of a viewer they would be dropped a second later, again
+// and again, and take the grace after him.
+func (s *Service) precautionPausedLocked(st *stream) bool {
+	src := s.sources[st.cur.SourceID]
+	return (src != nil && s.now().Before(src.restingUntil)) || s.deferralWaitsLocked(st.cur.SourceID)
+}
+
+// entrySourceLocked is the source a new precautionary stream of kind would connect to, 0 without
+// one.
+func (s *Service) entrySourceLocked(kind holdKind, entries []Entry) int64 {
+	now := s.now()
+	for _, e := range entries {
+		if e.Skip == "" && (e.PreloadEnabled || !kind.switched()) && !now.Before(e.AccessRetryAt) &&
+			!now.Before(s.sourceLocked(e.SourceID).accessUntil) {
+			return e.SourceID
+		}
+	}
+	return 0
 }
 
 // precautionEntryLocked reports whether a precautionary stream of the switched kinds may start on
@@ -425,22 +530,24 @@ type ringMemoryError struct{ capErr *model.LiveCapacityError }
 func (e *ringMemoryError) Error() string { return e.capErr.Error() }
 func (e *ringMemoryError) Unwrap() error { return e.capErr }
 
-// startLocked admits and starts the stream of a channel for a request of level (admission.go).
-func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
-	var first *Entry
-	for i := range entries {
-		if entries[i].Skip == "" {
-			first = &entries[i]
+// ringFor returns the length and the reservation of the ring of a new stream on entries: from the
+// parameters stored with the first usable entry, the least ring without one.
+func ringFor(entries []Entry) (length time.Duration, ring int64) {
+	length = hub.MinLength
+	bitrate := int64(0)
+	for _, e := range entries {
+		if e.Skip == "" {
+			length = hub.RingLength(e.Segment)
+			bitrate = int64(e.BitrateKbps) * 1000
 			break
 		}
 	}
-	length := hub.MinLength
-	bitrate := int64(0)
-	if first != nil {
-		length = hub.RingLength(first.Segment)
-		bitrate = int64(first.BitrateKbps) * 1000
-	}
-	ring := hub.Reservation(bitrate, length)
+	return length, hub.Reservation(bitrate, length)
+}
+
+// startLocked admits and starts the stream of a channel for a request of level (admission.go).
+func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
+	length, ring := ringFor(entries)
 	if err := s.admitStreamLocked(s.limits, ring, level); err != nil {
 		return nil, err
 	}
@@ -498,6 +605,12 @@ func (s *Service) dropHoldLocked(h *Hold, e End) {
 		return
 	}
 	delete(st.holds, h)
+	if len(st.holds) > 0 && !st.ending && !st.switchedAllowedLocked() {
+		// Only preloads and «automatisch» are left on a source with the switch off: they end
+		// (E-28-02 (b); review of stage 3, M4). The reception and the preloading start them again
+		// on an entry of a source with the switch on, if the channel has one.
+		st.moveSwitchedLocked()
+	}
 	if len(st.holds) > 0 || st.ending {
 		return
 	}
@@ -628,6 +741,7 @@ func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *i
 // new rule revision, or with the next entry of the ranking; streams without a hold end. The
 // patterns and «Zugang prüfen» of the source are forgotten.
 func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
+	s.entriesChanged()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	src := s.sourceLocked(sourceID)
@@ -767,7 +881,7 @@ func (s *Service) reconcile() {
 //
 // Since stage 3 the list also has the durable channels without a receiver: the deferred ones
 // (state deferred with the deferral) and those that wait on their extended ladder after an
-// outage (state disturbed), and the name of the schedule of a channel held by its window.
+// outage (state disturbed) or for the confirmation of their targets (state not_permitted), and the name of the schedule of a channel held by its window.
 func (s *Service) Ingests(ctx context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error) {
 	type row struct {
 		in     model.LiveIngest

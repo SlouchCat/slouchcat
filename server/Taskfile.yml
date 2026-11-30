@@ -71,10 +71,14 @@ tasks:
         # test builds swap files by tag (the simulator dialer), and the release paths stay tested
         # by the run above. The API runs once more with the tag only for its tests against the
         # simulator (TestLiveSessionFlowSim and the other ...Sim tests: the server as main wires it).
+        # The same -gcflags as above: the live tests with the tag read and write SQLite as much as
+        # the others, and with checkptr in modernc.org internal/live took 420 of the 600 s Go allows
+        # a package (TestCheckWholeDay and TestChannelHealthEveryCombination 132 s, without 58 s;
+        # measured 30 November 2026).
         case "{{.GROUP}}" in
           all|rest)
-            ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
-            ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/ ;;
+            ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+            ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest -run 'Sim$' ./internal/api/ ;;
         esac
 
   fuzz:live:
@@ -111,8 +115,9 @@ tasks:
       The live TV packages with the tag livetest (the simulator internal/live/livetest, cmd/livesim and
       the live tests against it) under the race detector; `test` without the tag skips those parts
     cmds:
-      - ../scripts/heavy-slot.sh go test -race -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
-      - go test -race -count=1 -tags livetest -run 'Sim$' ./internal/api/
+      # checkptr off inside modernc.org only, as in test (Marco's decision of 4 November 2026).
+      - ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
+      - go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest -run 'Sim$' ./internal/api/
 
   test:livemedia:
     desc: >-

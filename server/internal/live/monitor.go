@@ -43,12 +43,17 @@ type monitorStore interface {
 	// trackFlags: the administrator marked the channel without sound or without picture.
 	trackFlags(ctx context.Context, channelID int64) (noAudio, noVideo bool, err error)
 	// favorites: the visible channels that are a favourite of any profile.
-	favorites(ctx context.Context) ([]int64, error)
+	favorites(ctx context.Context) ([]checkChannel, error)
 	// channels: every visible channel in number order.
-	channels(ctx context.Context) ([]int64, error)
+	channels(ctx context.Context) ([]checkChannel, error)
+	// checks: the last check of every channel; saveCheck stores one, dropCheck forgets it.
+	checks(ctx context.Context) ([]checkMark, error)
+	saveCheck(ctx context.Context, m checkMark) error
+	dropCheck(ctx context.Context, channelID int64) error
 }
 
-type sqlMonitorStore struct{ q *liveq.Queries }
+// sqlMonitorStore is the monitorStore over the database; q reads, w writes.
+type sqlMonitorStore struct{ q, w *liveq.Queries }
 
 func (st sqlMonitorStore) trackFlags(ctx context.Context, channelID int64) (bool, bool, error) {
 	r, err := st.q.GetLiveChannelTrackFlags(ctx, channelID)
@@ -58,12 +63,44 @@ func (st sqlMonitorStore) trackFlags(ctx context.Context, channelID int64) (bool
 	return r.NoAudio == 1, r.NoVideo == 1, err
 }
 
-func (st sqlMonitorStore) favorites(ctx context.Context) ([]int64, error) {
-	return st.q.ListLiveCheckFavorites(ctx)
+// A channel without a source (0) has nothing to check.
+func (st sqlMonitorStore) favorites(ctx context.Context) ([]checkChannel, error) {
+	rows, err := st.q.ListLiveCheckFavorites(ctx)
+	out := make([]checkChannel, 0, len(rows))
+	for _, r := range rows {
+		if r.SourceID != 0 {
+			out = append(out, checkChannel{id: r.ID, source: r.SourceID})
+		}
+	}
+	return out, err
 }
 
-func (st sqlMonitorStore) channels(ctx context.Context) ([]int64, error) {
-	return st.q.ListLiveCheckChannels(ctx)
+func (st sqlMonitorStore) channels(ctx context.Context) ([]checkChannel, error) {
+	rows, err := st.q.ListLiveCheckChannels(ctx)
+	out := make([]checkChannel, 0, len(rows))
+	for _, r := range rows {
+		if r.SourceID != 0 {
+			out = append(out, checkChannel{id: r.ID, source: r.SourceID})
+		}
+	}
+	return out, err
+}
+
+func (st sqlMonitorStore) checks(ctx context.Context) ([]checkMark, error) {
+	rows, err := st.q.ListLiveChannelChecks(ctx)
+	out := make([]checkMark, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, checkMark{id: r.ChannelID, at: time.UnixMilli(r.CheckedAt), why: r.Reason})
+	}
+	return out, err
+}
+
+func (st sqlMonitorStore) saveCheck(ctx context.Context, m checkMark) error {
+	return st.w.SaveLiveChannelCheck(ctx, liveq.SaveLiveChannelCheckParams{ChannelID: m.id, CheckedAt: m.at.UnixMilli(), Reason: m.why})
+}
+
+func (st sqlMonitorStore) dropCheck(ctx context.Context, channelID int64) error {
+	return st.w.DeleteLiveChannelCheck(ctx, channelID)
 }
 
 // monEvent writes an event of the fallback, the monitoring or the checks (under Service.mu).
@@ -99,7 +136,17 @@ type monitor struct {
 
 	// under Service.mu
 	down    map[int64]downMark  // durable channels without reception, by channel
-	alerted map[int64]time.Time // the last outage report, by source
+	alerted map[int64]time.Time // the last outage report, by alertKey
+}
+
+// alertKey is the key of the last outage report: the source, or for a channel without a known
+// source the channel (as a negative number), so that two such channels do not share one report
+// (review of stage 3, L11).
+func alertKey(d downMark, channelID int64) int64 {
+	if d.src != 0 {
+		return d.src
+	}
+	return -channelID
 }
 
 // downMark is a durable channel without reception since since, on source src.
@@ -110,7 +157,7 @@ type downMark struct {
 
 func newMonitor(s *Service) *monitor {
 	if s.k.mon.store == nil && s.db != nil {
-		s.k.mon.store = sqlMonitorStore{q: liveq.New(s.db.Read)}
+		s.k.mon.store = sqlMonitorStore{q: liveq.New(s.db.Read), w: liveq.New(s.db.Write)}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &monitor{s: s, ctx: ctx, cancel: cancel, down: map[int64]downMark{}, alerted: map[int64]time.Time{}}
@@ -149,7 +196,9 @@ func (m *monitor) returns(now time.Time) {
 // outages reports the permanent and scheduled channels without reception for outageAfter: a held
 // stream that lost its connection or never ran, or a channel the reception keeps on its extended
 // ladder after the stream ended. At most one report per source and hour (notify debounces too);
-// resting and deferred channels are no outage (the reception reports a deferral itself).
+// resting and deferred channels are no outage (the reception reports a deferral itself), and
+// neither is a channel whose targets in the home network are not confirmed (CodeNotPermitted): the
+// attention source_not_permitted names its source.
 func (m *monitor) outages(now time.Time) {
 	s := m.s
 	k := s.k.mon
@@ -177,30 +226,42 @@ func (m *monitor) outages(now time.Time) {
 	}
 	if r := s.rcp; r != nil {
 		for id, o := range r.outage {
-			if kind, ok := r.want[id]; seen[id] || !ok || !kind.durable() {
+			if kind, ok := r.want[id]; seen[id] || !ok || !kind.durable() || o.code == CodeNotPermitted {
 				continue
 			}
 			seen[id] = true
 			m.noteDownLocked(id, o.since, firstSourceOf(r.plan, id))
 		}
 	}
+	for key, t := range m.alerted {
+		if now.Sub(t) >= k.outageEvery {
+			delete(m.alerted, key) // the hour is over: the mark goes (L11)
+		}
+	}
+	keys := map[int64]bool{}
 	for id, d := range m.down {
 		if !seen[id] {
 			delete(m.down, id)
 			continue
 		}
-		if now.Sub(d.since) < k.outageAfter {
+		key := alertKey(d, id)
+		if now.Sub(d.since) < k.outageAfter || keys[key] {
 			continue
 		}
-		if t, ok := m.alerted[d.src]; ok && now.Sub(t) < k.outageEvery {
+		if _, ok := m.alerted[key]; ok {
 			continue
 		}
-		m.alerted[d.src] = now
+		keys[key] = true
 		out = append(out, report{id, d.src, d.since})
 	}
 	s.mu.Unlock()
 	for _, r := range out {
-		s.alerts.Outage(m.ctx, r.ch, r.src, r.since)
+		// A report counts once it was taken; otherwise it comes again at the next tick (S3).
+		if s.alerts.Outage(m.ctx, r.ch, r.src, r.since) {
+			s.mu.Lock()
+			m.alerted[alertKey(downMark{src: r.src}, r.ch)] = now
+			s.mu.Unlock()
+		}
 	}
 }
 

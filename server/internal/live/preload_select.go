@@ -96,8 +96,8 @@ func newZapList(l zapLister, login model.Session, z *model.LiveZapList) zapList 
 // cur itself and duplicates are never in it.
 func neighbours(list []int64, cur, prev int64, dir string, perDir, limit int) []int64 {
 	perDir = min(perDir, preloadPerDirectionMax)
-	if limit <= 0 {
-		return nil
+	if limit <= 0 || perDir <= 0 {
+		return nil // 0 per direction: no preload, not even the channel seen before (review of stage 3, L8)
 	}
 	at := -1
 	for i, id := range list {
