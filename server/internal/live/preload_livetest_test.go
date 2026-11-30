@@ -142,9 +142,13 @@ func TestPreloadFastZapping(t *testing.T) {
 	se := newSessEnv(t, sessOpt{})
 	preTen(se, 20, livetest.Channel{})
 	se.preConfig(true, 1, 4)
-	k := se.preloader().k
 	v := se.mustCreate(se.login(se.profile("A", model.PlaybackLimits{})), 1)
 	se.waitPreloaded(3*time.Second, 2, 20)
+	// The tunes come one after the other, so their order is fixed; the dwell is far longer than one
+	// of them takes, also under load (review of stage 3, L13).
+	k := se.preloader().k
+	k.dwell = 3 * time.Second
+	se.preloader().setKnobs(k)
 	var seen atomic.Int64
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
@@ -162,30 +166,29 @@ func TestPreloadFastZapping(t *testing.T) {
 			}
 		}
 	})
-	var tunes sync.WaitGroup
 	tooFastN := atomic.Int64{}
 	for i := 2; i <= 20; i++ {
 		v.se.clock.advance(time.Second)
-		tunes.Go(func() {
-			_, err := se.sess.Tune(context.Background(), v.login, v.ls.ID, model.LiveTuneRequest{ChannelID: int64(i), Direction: model.LiveTuneNext})
-			var tf *model.LiveTooFastError
-			if preTooFast(err, &tf) {
-				tooFastN.Add(1)
-			}
-		})
-		time.Sleep(k.dwell / 4)
+		at := time.Now()
+		_, err := se.sess.Tune(context.Background(), v.login, v.ls.ID, model.LiveTuneRequest{ChannelID: int64(i), Direction: model.LiveTuneNext})
+		var tf *model.LiveTooFastError
+		if preTooFast(err, &tf) {
+			tooFastN.Add(1)
+		}
+		if d := time.Since(at); d >= k.dwell {
+			t.Fatalf("the tune to %d took %v, not faster than the dwell of %v", i, d, k.dwell)
+		}
 	}
 	if n := se.liveStreams(); n > 2 {
 		t.Errorf("%d streams right after zapping through 20, want at most 2", n)
 	}
 	close(stop)
 	wg.Wait()
-	tunes.Wait()
 	if id := seen.Load(); id != 0 {
 		t.Fatalf("a channel passed was preloaded: %d", id)
 	}
 	// After the dwell on 20: its neighbours 1 and 19.
-	se.waitPreloaded(3*time.Second, 1, 19)
+	se.waitPreloaded(k.dwell+5*time.Second, 1, 19)
 
 	// Faster than the throttle (5 at once, then 1 a second on the session clock): «zu schnell».
 	for i := range 8 {

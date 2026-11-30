@@ -243,3 +243,48 @@ func monGaps(t *testing.T, h *Hold) func(from time.Time) time.Duration {
 		return gap
 	}
 }
+
+// lagMeter notes how late a 10 ms timer ran. It runs for the whole test binary, so the checks for
+// leaked goroutines see it before and after.
+type lagMeter struct {
+	mu   sync.Mutex
+	late []lagMark
+}
+
+type lagMark struct {
+	at time.Time
+	by time.Duration
+}
+
+var monLag = startLagMeter()
+
+func startLagMeter() *lagMeter {
+	m := &lagMeter{}
+	go func() {
+		const every = 10 * time.Millisecond
+		for {
+			due := time.Now().Add(every)
+			time.Sleep(every)
+			now := time.Now()
+			if by := now.Sub(due); by > every {
+				m.mu.Lock()
+				m.late = append(m.late, lagMark{now, by})
+				m.mu.Unlock()
+			}
+		}
+	}()
+	return m
+}
+
+// between sums how late the timer was from from to to.
+func (m *lagMeter) between(from, to time.Time) time.Duration {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var sum time.Duration
+	for _, x := range m.late {
+		if x.at.After(from) && !x.at.Add(-x.by).After(to) {
+			sum += x.by
+		}
+	}
+	return sum
+}
