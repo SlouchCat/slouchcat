@@ -2390,7 +2390,8 @@
         "nested_compression": "ファイルが多重に圧縮されています。Slouchcatが展開するのは1層だけです。",
         "zip_entries": "zipアーカイブには、ファイルを1つだけ含める必要があります。",
         "charset_unknown": "不明な文字コードです。",
-        "not_xmltv": "このファイルはXMLTVファイルではありません。"
+        "not_xmltv": "このファイルはXMLTVファイルではありません。",
+        "epgTooLarge": "番組情報のファイルが大きすぎます。"
       },
       "duration": {
         "days": "{{days}}日{{hours}}時間",
@@ -6888,7 +6889,8 @@
         "backlog": "滞留 約{{duration}}",
         "free": "空き",
         "noEstimate": "見積もりなし",
-        "line": "{{pool}}：{{workers}} · {{state}}"
+        "line": "{{pool}}：{{workers}} · {{state}}",
+        "epg": "番組情報"
       },
       "pausedBanner": {
         "title_other": "{{count}}件のジョブが一時停止中",
@@ -8764,7 +8766,18 @@
     "wish_season_available": "リクエストしたシーズンが届きました",
     "wish_approved": "リクエストが承認されました",
     "wish_declined": "リクエストが却下されました",
-    "wish_failed": "リクエストが失敗しました"
+    "wish_failed": "リクエストが失敗しました",
+    "live_reminder": "番組のリマインダー",
+    "live_reminder_dropped": "リマインダーの取り消し",
+    "live_schedule_moved": "放送時間の変更",
+    "live": {
+      "startsAt": "{{channel}}で{{time}}から{{title}}",
+      "movedTo": "{{title}}は{{channel}}で{{time}}からに変更されました",
+      "gone": "{{title}}は番組表から削除されました。",
+      "programme": "ある番組"
+    },
+    "other": "通知",
+    "otherBody": "このバージョンのアプリは、この種類の通知にまだ対応していません。"
   },
   "settings": {
     "devices": {
@@ -8947,7 +8960,12 @@
       "testSent": "テストメッセージを送信しました。",
       "unsaved": "未保存の変更があります",
       "enabledHelp": "アカウント全体（すべてのプロフィール）に適用されます。",
-      "noEvents": "なし"
+      "noEvents": "なし",
+      "liveTitles": {
+        "label": "Slouchcat外へのメッセージに番組名とチャンネルを含める",
+        "help": "このプロフィールにのみ適用されます。オンにすると、メール、プッシュ通知、Telegramのリマインダーに番組名とチャンネルが含まれます。オフの場合は時刻だけです。Slouchcat内のベルには常に表示されます。",
+        "pinLocked": "このプロフィールにはPINが設定されているため、Slouchcat外へのメッセージに番組名とチャンネルは含まれません。"
+      }
     }
   },
   "announcements": {
@@ -9803,7 +9821,9 @@
       "empty": {
         "title": "チャンネルはまだありません",
         "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
-      }
+      },
+      "guideHint": "放送中とこれからの番組",
+      "remindersHint": "Slouchcatが通知する番組"
     },
     "channels": {
       "title": "チャンネル",
@@ -9912,14 +9932,56 @@
       "next": "次",
       "from": "{{time}}から",
       "remaining": "残り{{minutes}}分",
-      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。"
+      "past": "この番組は終了しました。Slouchcatは見逃し配信を提供していません。",
+      "range": "{{from}}〜{{to}}",
+      "when": "{{day}} {{range}}",
+      "endUnknown": "終了時刻不明",
+      "running": "放送中",
+      "ended": "終了",
+      "duration": "{{minutes}}分",
+      "new": "初回",
+      "asOf": "{{date}}時点の番組情報",
+      "stale": "番組情報を更新できませんでした。{{date}}時点の情報を表示しています。",
+      "rebuilding": "番組情報を再構築しています。視聴はできます。"
     },
     "guide": {
       "jumpNow": "現在",
       "today": "今日",
       "tomorrow": "明日",
       "primeTime": "プライムタイム",
-      "searchProgram": "番組表を検索"
+      "searchProgram": "番組表を検索",
+      "day": "日付",
+      "time": "時刻",
+      "morning": "朝",
+      "noon": "昼",
+      "evening": "夕方",
+      "late": "夜",
+      "night": "深夜",
+      "otherTime": "別の時刻…",
+      "earlier": "− 2時間",
+      "later": "+ 2時間",
+      "earlierLabel": "2時間前へ",
+      "laterLabel": "2時間後へ",
+      "noEarlier": "これより前の番組はありません。",
+      "noLater": "これより先の番組表はありません。",
+      "page": "{{count}}チャンネル中{{from}}〜{{to}}",
+      "noChannels": {
+        "title": "このグループにはチャンネルがありません",
+        "body": "別のグループを選択してください。"
+      },
+      "cell": "{{channel}}、{{title}}、{{time}}",
+      "cellNow": "{{channel}}、{{title}}、{{time}}、放送中",
+      "notInGroup": "{{channel}}は選択したグループに含まれていません。",
+      "timeChange": "夏時間の切り替え",
+      "withReminder": "{{cell}}、リマインダー：{{reminder}}",
+      "previousPage": "前のチャンネル",
+      "nextPage": "ほかのチャンネル",
+      "tools": "日付、時刻、グループ",
+      "keys": "番組表内：矢印キーで番組間を移動・Enterで詳細・スペースで視聴・Eで通知・Homeで現在・Ctrl+←/→で2時間・Alt+Page Up/Downで1日・Tabで番組表から出る",
+      "otherTimeTitle": "時刻を選択",
+      "jump": "移動",
+      "at": "{{time}}の番組",
+      "actions": "{{title}}の操作"
     },
     "player": {
       "label": "ライブプレーヤー",
@@ -9998,12 +10060,14 @@
         "audio": "音声",
         "quality": "画質",
         "help": "このヘルプ",
-        "back": "メニューを閉じる。メニューがなければプレーヤーを終了"
+        "back": "メニューを閉じる。メニューがなければプレーヤーを終了",
+        "guide": "映像の上に番組表を表示"
       },
       "listFiltered": "絞り込んだリスト",
       "audioButton": "音声：{{track}}",
       "qualityButton": "画質：{{quality}}",
-      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。"
+      "audioOmitted": "このチャンネルの音声には変換が必要ですが、このサーバーでは変換用の隔離環境を利用できません。映像は音声なしで再生されます。",
+      "guide": "番組表"
     },
     "errors": {
       "unreachable": "{{channel}}に現在接続できません。Slouchcatは接続を試み続けます。",
@@ -10084,7 +10148,24 @@
     "reminder": {
       "set": "通知する",
       "startsIn": "{{channel}}で「{{title}}」が{{minutes}}分後に始まります",
-      "switchOn": "今すぐ見る"
+      "switchOn": "今すぐ見る",
+      "at": "{{time}}に通知",
+      "edit": "リマインダーを変更",
+      "remove": "リマインダーを解除",
+      "leadStart": "開始時",
+      "leadMinutes": "{{minutes}}分前",
+      "leadDefault": "{{lead}}（既定）",
+      "way": "リマインダーはSlouchcat内と、アカウントの通知チャンネルに届きます。",
+      "saved": "リマインダーを保存しました",
+      "removed": "リマインダーを解除しました",
+      "past": "この番組はすでに始まっています。リマインダーはこれから放送される番組にのみ設定できます。",
+      "noEpg": "番組情報のないチャンネルにはリマインダーを設定できません。",
+      "limit": "未通知のリマインダーがすでに200件あります。先に1件解除してください。",
+      "failed": "リマインダーを保存できませんでした。もう一度お試しください。",
+      "dialogTitle": "「{{title}}」のリマインダー",
+      "lead": "タイミング",
+      "undo": "元に戻す",
+      "setLabel": "{{title}}を通知する"
     },
     "profile": {
       "block": "ライブTV",
@@ -10110,7 +10191,57 @@
     "tv": {
       "arrangeHint": "OKで行をつかみます。↑と↓で移動し、OKで置き、戻るでキャンセルします。",
       "channelsHint": "OK視聴・→ハート・チャンネル +/− 1ページ・数字：番号でチャンネル選択",
-      "playerHint": "↑ ↓ チャンネル切替・← チャンネル一覧・→ 情報・OK 操作"
+      "playerHint": "↑ ↓ チャンネル切替・← チャンネル一覧・→ 情報・OK 操作",
+      "guideHint": "OKで番組を表示・チャンネル上でOKで視聴・チャンネル +/− 1ページ・数字：番号でチャンネル選択",
+      "guideOverlayHint": "OK：放送中の番組は視聴、これからの番組は詳細を表示・戻るまたはGuideで閉じる"
+    },
+    "programme": {
+      "channelProgramme": "チャンネルの番組表",
+      "more": "ほかの放送日時",
+      "gone": "この番組は番組表から削除されました。",
+      "toGuide": "番組表へ",
+      "episode": "エピソード",
+      "year": "年",
+      "seasonEpisode": "シーズン{{season}} 第{{episode}}話",
+      "episodeOnly": "第{{episode}}話",
+      "details": "{{title}}の詳細",
+      "watchLabel": "{{channel}}で{{title}}を見る",
+      "open": "詳細"
+    },
+    "reminders": {
+      "title": "リマインダー",
+      "count_other": "{{count, number}}件のリマインダー",
+      "reminds": "{{lead}}に通知",
+      "moved": "時間変更",
+      "ambiguous": "以前の番組表による",
+      "editLabel": "{{title}}のリマインダーを変更",
+      "removeLabel": "{{title}}のリマインダーを解除",
+      "empty": {
+        "title": "リマインダーはありません",
+        "body": "番組を開いて「通知する」を選択してください。"
+      },
+      "edit": "変更",
+      "remove": "解除",
+      "hint": "リマインダーの時刻になると、ベルに通知が表示され、アカウントの通知チャンネルにもメッセージが届きます。過去のリマインダーは番組の開始後に消えます。"
+    },
+    "search": {
+      "title": "番組表を検索",
+      "field": "番組を検索",
+      "placeholder": "番組名またはエピソード名",
+      "when": "日時",
+      "week": "今後7日間",
+      "genre": "ジャンル",
+      "allGenres": "すべてのジャンル",
+      "start": "タイトルを入力するか、ジャンルを選択してください。",
+      "none": "番組が見つかりません。",
+      "missing_other": "{{count, number}}チャンネルには番組情報がありません。",
+      "inGuide": "番組表で検索：「{{q}}」",
+      "filters": "検索とフィルター",
+      "count_other": "{{count, number}}件の番組"
+    },
+    "channelProgramme": {
+      "noEpg": "このチャンネルには番組情報がありません。",
+      "noDay": "この日の番組情報はありません。"
     }
   }
 }

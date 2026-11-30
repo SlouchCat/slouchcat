@@ -2546,7 +2546,8 @@
         "nested_compression": "O arquivo foi compactado mais de uma vez. O Slouchcat descompacta só uma camada.",
         "zip_entries": "O arquivo zip precisa conter exatamente um arquivo.",
         "charset_unknown": "Conjunto de caracteres desconhecido.",
-        "not_xmltv": "O arquivo não é um arquivo XMLTV."
+        "not_xmltv": "O arquivo não é um arquivo XMLTV.",
+        "epgTooLarge": "O arquivo de dados de programação é grande demais."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -7500,7 +7501,8 @@
         "backlog": "fila de cerca de {{duration}}",
         "free": "livre",
         "noEstimate": "sem estimativa",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Dados de programação"
       },
       "pausedBanner": {
         "title_one": "{{count}} tarefa pausada",
@@ -9496,7 +9498,18 @@
     "wish_season_available": "Uma temporada do seu pedido chegou",
     "wish_approved": "Seu pedido foi aprovado",
     "wish_declined": "Seu pedido foi recusado",
-    "wish_failed": "Seu pedido falhou"
+    "wish_failed": "Seu pedido falhou",
+    "live_reminder": "Lembrete de programa",
+    "live_reminder_dropped": "Lembrete cancelado",
+    "live_schedule_moved": "Programa mudou de horário",
+    "live": {
+      "startsAt": "{{title}} às {{time}} em {{channel}}",
+      "movedTo": "{{title}} agora começa às {{time}} em {{channel}}",
+      "gone": "{{title}} não está mais na programação.",
+      "programme": "Um programa"
+    },
+    "other": "Notificação",
+    "otherBody": "Esta versão do app ainda não conhece este tipo de notificação."
   },
   "settings": {
     "devices": {
@@ -9687,7 +9700,12 @@
       "testSent": "Mensagem de teste enviada.",
       "unsaved": "Alterações não salvas",
       "enabledHelp": "Vale para a conta inteira, com todos os perfis.",
-      "noEvents": "Nenhum"
+      "noEvents": "Nenhum",
+      "liveTitles": {
+        "label": "Mostrar título e canal nas mensagens fora do Slouchcat",
+        "help": "Vale só para este perfil. Com a opção ativada, e-mail, push e Telegram mostram título e canal nos lembretes; sem ela, só o horário. O sino do Slouchcat sempre os mostra.",
+        "pinLocked": "Este perfil tem PIN: as mensagens fora do Slouchcat nunca mostram título e canal."
+      }
     }
   },
   "announcements": {
@@ -10609,7 +10627,9 @@
       "empty": {
         "title": "Nenhum canal ainda",
         "body": "Os canais aparecem aqui assim que o administrador do servidor os configurar."
-      }
+      },
+      "guideHint": "O que passa agora e depois",
+      "remindersHint": "Programas com lembrete do Slouchcat"
     },
     "channels": {
       "title": "Canais",
@@ -10728,14 +10748,56 @@
       "next": "Depois",
       "from": "a partir de {{time}}",
       "remaining": "faltam {{minutes}} min",
-      "past": "Acabou. O Slouchcat não oferece programas perdidos."
+      "past": "Acabou. O Slouchcat não oferece programas perdidos.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Término desconhecido",
+      "running": "No ar",
+      "ended": "Terminou",
+      "duration": "{{minutes}} min",
+      "new": "Inédito",
+      "asOf": "Dados de programação de {{date}}",
+      "stale": "Não foi possível atualizar os dados de programação. Exibindo os dados de {{date}}.",
+      "rebuilding": "Os dados de programação estão sendo reconstruídos. Você ainda pode assistir à TV."
     },
     "guide": {
       "jumpNow": "Agora",
       "today": "Hoje",
       "tomorrow": "Amanhã",
       "primeTime": "Horário nobre",
-      "searchProgram": "Buscar no guia"
+      "searchProgram": "Buscar no guia",
+      "day": "Dia",
+      "time": "Horário",
+      "morning": "Manhã",
+      "noon": "Meio-dia",
+      "evening": "Fim de tarde",
+      "late": "Noite",
+      "night": "Madrugada",
+      "otherTime": "Outro horário…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 horas para trás",
+      "laterLabel": "2 horas para frente",
+      "noEarlier": "Não há nada mais para trás.",
+      "noLater": "O guia não vai além disso.",
+      "page": "Canais {{from}}–{{to}} de {{count}}",
+      "noChannels": {
+        "title": "Nenhum canal neste grupo",
+        "body": "Escolha outro grupo."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, no ar",
+      "notInGroup": "{{channel}} não faz parte do grupo escolhido.",
+      "timeChange": "Mudança de horário",
+      "withReminder": "{{cell}}, lembrete {{reminder}}",
+      "previousPage": "Canais anteriores",
+      "nextPage": "Mais canais",
+      "tools": "Dia, horário e grupo",
+      "keys": "Na grade: setas de programa em programa · Enter detalhes · Espaço assistir · E lembrar · Home agora · Ctrl+←/→ 2 horas · Alt+Page Up/Down um dia · Tab sai da grade",
+      "otherTimeTitle": "Escolher horário",
+      "jump": "Ir",
+      "at": "Às {{time}}",
+      "actions": "Ações para {{title}}"
     },
     "player": {
       "label": "Player de TV ao vivo",
@@ -10814,12 +10876,14 @@
         "audio": "Áudio",
         "quality": "Qualidade",
         "help": "Esta ajuda",
-        "back": "Fechar o menu; se não houver, sair do player"
+        "back": "Fechar o menu; se não houver, sair do player",
+        "guide": "Guia sobre a imagem"
       },
       "listFiltered": "Lista filtrada",
       "audioButton": "Áudio: {{track}}",
       "qualityButton": "Qualidade: {{quality}}",
-      "audioOmitted": "O som deste canal precisa de conversão, e o isolamento para ela não está disponível neste servidor. A imagem é reproduzida sem som."
+      "audioOmitted": "O som deste canal precisa de conversão, e o isolamento para ela não está disponível neste servidor. A imagem é reproduzida sem som.",
+      "guide": "Guia"
     },
     "errors": {
       "unreachable": "{{channel}} não está acessível no momento. O Slouchcat continua tentando.",
@@ -10906,7 +10970,24 @@
     "reminder": {
       "set": "Lembrar-me",
       "startsIn": "{{title}} começa em {{minutes}} min em {{channel}}",
-      "switchOn": "Assistir agora"
+      "switchOn": "Assistir agora",
+      "at": "Lembrete às {{time}}",
+      "edit": "Alterar lembrete",
+      "remove": "Remover lembrete",
+      "leadStart": "no início",
+      "leadMinutes": "{{minutes}} min antes",
+      "leadDefault": "{{lead}} (padrão)",
+      "way": "Você recebe o lembrete no Slouchcat e pelos canais de notificação da sua conta.",
+      "saved": "Lembrete salvo",
+      "removed": "Lembrete removido",
+      "past": "Este programa já começou. Só há lembretes para programas futuros.",
+      "noEpg": "Não há lembretes para canais sem dados de programação.",
+      "limit": "Você já tem 200 lembretes pendentes. Remova um primeiro.",
+      "failed": "Não foi possível salvar o lembrete. Tente novamente.",
+      "dialogTitle": "Lembrar de “{{title}}”",
+      "lead": "Quando",
+      "undo": "Desfazer",
+      "setLabel": "Criar lembrete para {{title}}"
     },
     "profile": {
       "block": "TV ao vivo",
@@ -10932,7 +11013,63 @@
     "tv": {
       "arrangeHint": "OK pega uma linha. Mova com ↑ e ↓, OK solta, Voltar cancela.",
       "channelsHint": "OK assiste · → coração · Canal +/− uma página · Dígitos: canal por número",
-      "playerHint": "↑ ↓ trocar de canal · ← lista de canais · → informações · OK controles"
+      "playerHint": "↑ ↓ trocar de canal · ← lista de canais · → informações · OK controles",
+      "guideHint": "OK mostra o programa · OK no canal assiste · Canal +/− uma página · Dígitos: canal por número",
+      "guideOverlayHint": "OK: assistir a um programa no ar; em um futuro, mostra os detalhes · Voltar ou Guide fecha"
+    },
+    "programme": {
+      "channelProgramme": "Programação do canal",
+      "more": "Outros horários",
+      "gone": "Este programa não está mais na programação.",
+      "toGuide": "Ir para o guia",
+      "episode": "Episódio",
+      "year": "Ano",
+      "seasonEpisode": "Temporada {{season}}, episódio {{episode}}",
+      "episodeOnly": "Episódio {{episode}}",
+      "details": "Detalhes de {{title}}",
+      "watchLabel": "Assistir a {{title}} em {{channel}}",
+      "open": "Detalhes"
+    },
+    "reminders": {
+      "title": "Lembretes",
+      "count_one": "{{count, number}} lembrete",
+      "count_many": "{{count, number}} de lembretes",
+      "count_other": "{{count, number}} lembretes",
+      "reminds": "Avisa {{lead}}",
+      "moved": "Horário alterado",
+      "ambiguous": "Segundo a programação anterior",
+      "editLabel": "Alterar o lembrete de {{title}}",
+      "removeLabel": "Remover o lembrete de {{title}}",
+      "empty": {
+        "title": "Nenhum lembrete",
+        "body": "Abra um programa e escolha “Lembrar-me”."
+      },
+      "edit": "Alterar",
+      "remove": "Remover",
+      "hint": "Na hora do lembrete, aparece um aviso no sino e uma mensagem é enviada pelos canais de notificação da sua conta. Lembretes passados somem depois que o programa começa."
+    },
+    "search": {
+      "title": "Buscar no guia",
+      "field": "Buscar programas",
+      "placeholder": "Título ou título do episódio",
+      "when": "Quando",
+      "week": "Próximos 7 dias",
+      "genre": "Gênero",
+      "allGenres": "Todos os gêneros",
+      "start": "Digite um título ou escolha um gênero.",
+      "none": "Nenhum programa encontrado.",
+      "missing_one": "Não há dados de programação para {{count, number}} canal.",
+      "missing_many": "Não há dados de programação para {{count, number}} de canais.",
+      "missing_other": "Não há dados de programação para {{count, number}} canais.",
+      "inGuide": "Buscar no guia de TV: “{{q}}”",
+      "filters": "Busca e filtros",
+      "count_one": "{{count, number}} programa",
+      "count_many": "{{count, number}} de programas",
+      "count_other": "{{count, number}} programas"
+    },
+    "channelProgramme": {
+      "noEpg": "Não há dados de programação para este canal.",
+      "noDay": "Sem dados de programação para este dia."
     }
   }
 }

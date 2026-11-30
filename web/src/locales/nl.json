@@ -2468,7 +2468,8 @@
         "nested_compression": "Het bestand is meer dan eens ingepakt. Slouchcat pakt maar één laag uit.",
         "zip_entries": "Het zip-archief moet precies één bestand bevatten.",
         "charset_unknown": "Onbekende tekenset.",
-        "not_xmltv": "Het bestand is geen XMLTV-bestand."
+        "not_xmltv": "Het bestand is geen XMLTV-bestand.",
+        "epgTooLarge": "Het bestand met programmagegevens is te groot."
       },
       "duration": {
         "days": "{{days}} d {{hours}} u",
@@ -7194,7 +7195,8 @@
         "backlog": "achterstand ongeveer {{duration}}",
         "free": "vrij",
         "noEstimate": "geen schatting",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programmagegevens"
       },
       "pausedBanner": {
         "title_one": "{{count}} taak gepauzeerd",
@@ -9130,7 +9132,18 @@
     "wish_season_available": "Een seizoen van je wens is er",
     "wish_approved": "Je wens is goedgekeurd",
     "wish_declined": "Je wens is afgewezen",
-    "wish_failed": "Je wens is mislukt"
+    "wish_failed": "Je wens is mislukt",
+    "live_reminder": "Herinnering aan een programma",
+    "live_reminder_dropped": "Herinnering vervalt",
+    "live_schedule_moved": "Programma verschoven",
+    "live": {
+      "startsAt": "{{title}} om {{time}} op {{channel}}",
+      "movedTo": "{{title}} begint nu om {{time}} op {{channel}}",
+      "gone": "{{title}} staat niet meer in de gids.",
+      "programme": "Een programma"
+    },
+    "other": "Melding",
+    "otherBody": "Deze versie van de app kent dit soort melding nog niet."
   },
   "settings": {
     "devices": {
@@ -9317,7 +9330,12 @@
       "testSent": "Testbericht verstuurd.",
       "unsaved": "Niet-opgeslagen wijzigingen",
       "enabledHelp": "Geldt voor het hele account met al zijn profielen.",
-      "noEvents": "Geen"
+      "noEvents": "Geen",
+      "liveTitles": {
+        "label": "Titel en zender noemen in berichten buiten Slouchcat",
+        "help": "Geldt alleen voor dit profiel. Met de schakelaar aan noemen e-mail, push en Telegram in herinneringen de titel en de zender, anders alleen de tijd. De meldingen in Slouchcat noemen ze altijd.",
+        "pinLocked": "Dit profiel heeft een pincode: berichten buiten Slouchcat noemen nooit titel en zender."
+      }
     }
   },
   "announcements": {
@@ -10206,7 +10224,9 @@
       "empty": {
         "title": "Nog geen zenders",
         "body": "Zenders verschijnen hier zodra de serverbeheerder ze heeft ingesteld."
-      }
+      },
+      "guideHint": "Wat er nu en straks op is",
+      "remindersHint": "Programma’s waaraan Slouchcat je herinnert"
     },
     "channels": {
       "title": "Zenders",
@@ -10320,14 +10340,56 @@
       "next": "Straks",
       "from": "vanaf {{time}}",
       "remaining": "nog {{minutes}} min",
-      "past": "Dit is afgelopen. Slouchcat biedt geen gemiste programma’s aan."
+      "past": "Dit is afgelopen. Slouchcat biedt geen gemiste programma’s aan.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Einde onbekend",
+      "running": "Nu bezig",
+      "ended": "Afgelopen",
+      "duration": "{{minutes}} min",
+      "new": "Nieuw",
+      "asOf": "Programmagegevens van {{date}}",
+      "stale": "De programmagegevens konden niet worden bijgewerkt. Je ziet de stand van {{date}}.",
+      "rebuilding": "De programmagegevens worden opnieuw opgebouwd. Tv kijken kan wel."
     },
     "guide": {
       "jumpNow": "Nu",
       "today": "Vandaag",
       "tomorrow": "Morgen",
       "primeTime": "Primetime",
-      "searchProgram": "In de gids zoeken"
+      "searchProgram": "In de gids zoeken",
+      "day": "Dag",
+      "time": "Tijd",
+      "morning": "Ochtend",
+      "noon": "Middag",
+      "evening": "Vooravond",
+      "late": "Late avond",
+      "night": "Nacht",
+      "otherTime": "Andere tijd…",
+      "earlier": "− 2 u",
+      "later": "+ 2 u",
+      "earlierLabel": "2 uur terug",
+      "laterLabel": "2 uur vooruit",
+      "noEarlier": "Verder terug is er niets.",
+      "noLater": "De gids reikt niet verder.",
+      "page": "Zenders {{from}}–{{to}} van {{count}}",
+      "noChannels": {
+        "title": "Geen zenders in deze groep",
+        "body": "Kies een andere groep."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, nu bezig",
+      "notInGroup": "{{channel}} hoort niet bij de gekozen groep.",
+      "timeChange": "Tijdsomschakeling",
+      "withReminder": "{{cell}}, herinnering {{reminder}}",
+      "previousPage": "Vorige zenders",
+      "nextPage": "Meer zenders",
+      "tools": "Dag, tijd en groep",
+      "keys": "In het raster: pijltoetsen van programma naar programma · Enter details · Spatie kijken · E herinneren · Home nu · Ctrl+←/→ 2 uur · Alt+Page Up/Down een dag · Tab verlaat het raster",
+      "otherTimeTitle": "Kies een tijd",
+      "jump": "Ga",
+      "at": "Om {{time}}",
+      "actions": "Acties voor {{title}}"
     },
     "player": {
       "label": "Live-tv-speler",
@@ -10406,12 +10468,14 @@
         "audio": "Audio",
         "quality": "Kwaliteit",
         "help": "Deze hulp",
-        "back": "Menu sluiten, anders de speler verlaten"
+        "back": "Menu sluiten, anders de speler verlaten",
+        "guide": "Gids over het beeld"
       },
       "listFiltered": "Gefilterde lijst",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Kwaliteit: {{quality}}",
-      "audioOmitted": "Het geluid van deze zender heeft een conversie nodig, en de afscherming daarvoor is op deze server niet beschikbaar. Het beeld speelt zonder geluid."
+      "audioOmitted": "Het geluid van deze zender heeft een conversie nodig, en de afscherming daarvoor is op deze server niet beschikbaar. Het beeld speelt zonder geluid.",
+      "guide": "Gids"
     },
     "errors": {
       "unreachable": "{{channel}} is nu niet bereikbaar. Slouchcat blijft het proberen.",
@@ -10495,7 +10559,24 @@
     "reminder": {
       "set": "Herinner me eraan",
       "startsIn": "{{title}} begint over {{minutes}} min op {{channel}}",
-      "switchOn": "Nu kijken"
+      "switchOn": "Nu kijken",
+      "at": "Herinnering om {{time}}",
+      "edit": "Herinnering wijzigen",
+      "remove": "Herinnering verwijderen",
+      "leadStart": "bij het begin",
+      "leadMinutes": "{{minutes}} min van tevoren",
+      "leadDefault": "{{lead}} (standaard)",
+      "way": "Je krijgt de herinnering in Slouchcat en via de meldingskanalen van je account.",
+      "saved": "Herinnering opgeslagen",
+      "removed": "Herinnering verwijderd",
+      "past": "Dit programma is al begonnen. Herinneringen zijn er alleen voor toekomstige programma’s.",
+      "noEpg": "Voor zenders zonder programmagegevens zijn er geen herinneringen.",
+      "limit": "Je hebt al 200 openstaande herinneringen. Verwijder er eerst een.",
+      "failed": "De herinnering kon niet worden opgeslagen. Probeer het opnieuw.",
+      "dialogTitle": "Herinneren aan “{{title}}”",
+      "lead": "Tijdstip",
+      "undo": "Ongedaan maken",
+      "setLabel": "Herinner me aan {{title}}"
     },
     "profile": {
       "block": "Live-tv",
@@ -10521,7 +10602,60 @@
     "tv": {
       "arrangeHint": "OK pakt een rij op. Verplaats met ↑ en ↓, OK zet neer, Terug annuleert.",
       "channelsHint": "OK kijkt · → hartje · Zender +/− een pagina · Cijfers: zender op nummer",
-      "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening"
+      "playerHint": "↑ ↓ zender wisselen · ← zenderlijst · → info · OK bediening",
+      "guideHint": "OK toont het programma · OK op de zender kijkt · Zender +/− een pagina · Cijfers: zender op nummer",
+      "guideOverlayHint": "OK: een lopend programma bekijken, bij een toekomstig de details · Terug of Guide sluit"
+    },
+    "programme": {
+      "channelProgramme": "Programma van de zender",
+      "more": "Meer uitzendingen",
+      "gone": "Dit programma staat niet meer in de gids.",
+      "toGuide": "Naar de gids",
+      "episode": "Aflevering",
+      "year": "Jaar",
+      "seasonEpisode": "Seizoen {{season}}, aflevering {{episode}}",
+      "episodeOnly": "Aflevering {{episode}}",
+      "details": "Details van {{title}}",
+      "watchLabel": "{{title}} op {{channel}} bekijken",
+      "open": "Details"
+    },
+    "reminders": {
+      "title": "Herinneringen",
+      "count_one": "{{count, number}} herinnering",
+      "count_other": "{{count, number}} herinneringen",
+      "reminds": "Herinnering {{lead}}",
+      "moved": "Tijd gewijzigd",
+      "ambiguous": "Volgens de eerdere gids",
+      "editLabel": "Herinnering voor {{title}} wijzigen",
+      "removeLabel": "Herinnering voor {{title}} verwijderen",
+      "empty": {
+        "title": "Geen herinneringen",
+        "body": "Open een programma en kies “Herinner me eraan”."
+      },
+      "edit": "Wijzigen",
+      "remove": "Verwijderen",
+      "hint": "Op het moment van de herinnering verschijnt er een melding in Slouchcat en gaat er een bericht uit via de meldingskanalen van je account. Verlopen herinneringen verdwijnen zodra het programma begonnen is."
+    },
+    "search": {
+      "title": "In de gids zoeken",
+      "field": "Programma’s zoeken",
+      "placeholder": "Titel of afleveringstitel",
+      "when": "Wanneer",
+      "week": "Komende 7 dagen",
+      "genre": "Genre",
+      "allGenres": "Alle genres",
+      "start": "Voer een titel in of kies een genre.",
+      "none": "Geen programma gevonden.",
+      "missing_one": "Voor {{count, number}} zender zijn er geen programmagegevens.",
+      "missing_other": "Voor {{count, number}} zenders zijn er geen programmagegevens.",
+      "inGuide": "In de tv-gids zoeken: “{{q}}”",
+      "filters": "Zoeken en filters",
+      "count_one": "{{count, number}} programma",
+      "count_other": "{{count, number}} programma’s"
+    },
+    "channelProgramme": {
+      "noEpg": "Voor deze zender zijn er geen programmagegevens.",
+      "noDay": "Geen programmagegevens voor deze dag."
     }
   }
 }

@@ -2390,7 +2390,8 @@
         "nested_compression": "文件经过多重压缩。Slouchcat 只解压一层。",
         "zip_entries": "zip 压缩包必须只包含一个文件。",
         "charset_unknown": "未知的字符集。",
-        "not_xmltv": "该文件不是 XMLTV 文件。"
+        "not_xmltv": "该文件不是 XMLTV 文件。",
+        "epgTooLarge": "节目数据文件过大。"
       },
       "duration": {
         "days": "{{days}} 天 {{hours}} 小时",
@@ -6888,7 +6889,8 @@
         "backlog": "积压约 {{duration}}",
         "free": "空闲",
         "noEstimate": "无法估算",
-        "line": "{{pool}}：{{workers}} · {{state}}"
+        "line": "{{pool}}：{{workers}} · {{state}}",
+        "epg": "节目数据"
       },
       "pausedBanner": {
         "title_other": "{{count}} 个任务已暂停",
@@ -8764,7 +8766,18 @@
     "wish_season_available": "你心愿中的一季已可观看",
     "wish_approved": "你的心愿已获批准",
     "wish_declined": "你的心愿已被拒绝",
-    "wish_failed": "你的心愿失败了"
+    "wish_failed": "你的心愿失败了",
+    "live_reminder": "节目提醒",
+    "live_reminder_dropped": "提醒已取消",
+    "live_schedule_moved": "节目时间变更",
+    "live": {
+      "startsAt": "{{title}}，{{time}} 于 {{channel}} 播出",
+      "movedTo": "{{title}} 改为 {{time}} 于 {{channel}} 播出",
+      "gone": "{{title}} 已不在节目单中。",
+      "programme": "某个节目"
+    },
+    "other": "通知",
+    "otherBody": "此版本的应用尚不支持这类通知。"
   },
   "settings": {
     "devices": {
@@ -8947,7 +8960,12 @@
       "testSent": "测试消息已发送。",
       "unsaved": "有未保存的更改",
       "enabledHelp": "适用于整个账户及其所有个人资料。",
-      "noEvents": "无"
+      "noEvents": "无",
+      "liveTitles": {
+        "label": "在 Slouchcat 之外的消息中显示标题和频道",
+        "help": "仅适用于此个人资料。开启后，电子邮件、推送和 Telegram 的提醒会显示标题和频道；关闭时只显示时间。Slouchcat 中的铃铛始终会显示它们。",
+        "pinLocked": "此个人资料设有 PIN 码：Slouchcat 之外的消息绝不会显示标题和频道。"
+      }
     }
   },
   "announcements": {
@@ -9803,7 +9821,9 @@
       "empty": {
         "title": "还没有频道",
         "body": "服务器管理员设置好后，频道会显示在这里。"
-      }
+      },
+      "guideHint": "正在播出和即将播出",
+      "remindersHint": "Slouchcat 会提醒你的节目"
     },
     "channels": {
       "title": "频道",
@@ -9912,14 +9932,56 @@
       "next": "接下来",
       "from": "{{time}} 起",
       "remaining": "还剩 {{minutes}} 分钟",
-      "past": "该节目已结束。Slouchcat 不提供错过节目的回看。"
+      "past": "该节目已结束。Slouchcat 不提供错过节目的回看。",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}} {{range}}",
+      "endUnknown": "结束时间未知",
+      "running": "正在播出",
+      "ended": "已结束",
+      "duration": "{{minutes}} 分钟",
+      "new": "首播",
+      "asOf": "{{date}} 的节目数据",
+      "stale": "节目数据未能更新。当前显示的是 {{date}} 的数据。",
+      "rebuilding": "节目数据正在重建。你仍然可以观看。"
     },
     "guide": {
       "jumpNow": "现在",
       "today": "今天",
       "tomorrow": "明天",
       "primeTime": "黄金时段",
-      "searchProgram": "搜索节目指南"
+      "searchProgram": "搜索节目指南",
+      "day": "日期",
+      "time": "时间",
+      "morning": "早上",
+      "noon": "中午",
+      "evening": "傍晚",
+      "late": "晚间",
+      "night": "深夜",
+      "otherTime": "其他时间…",
+      "earlier": "− 2 小时",
+      "later": "+ 2 小时",
+      "earlierLabel": "往前 2 小时",
+      "laterLabel": "往后 2 小时",
+      "noEarlier": "没有更早的内容了。",
+      "noLater": "节目指南只到这里。",
+      "page": "第 {{from}}–{{to}} 个频道，共 {{count}} 个",
+      "noChannels": {
+        "title": "此分组中没有频道",
+        "body": "请选择其他分组。"
+      },
+      "cell": "{{channel}}，{{title}}，{{time}}",
+      "cellNow": "{{channel}}，{{title}}，{{time}}，正在播出",
+      "notInGroup": "{{channel}} 不在所选分组中。",
+      "timeChange": "夏令时切换",
+      "withReminder": "{{cell}}，提醒：{{reminder}}",
+      "previousPage": "上一页频道",
+      "nextPage": "更多频道",
+      "tools": "日期、时间和分组",
+      "keys": "在节目表中：方向键在节目间移动・Enter 查看详情・空格键观看・E 提醒我・Home 回到现在・Ctrl+←/→ 2 小时・Alt+Page Up/Down 一天・Tab 离开节目表",
+      "otherTimeTitle": "选择时间",
+      "jump": "跳转",
+      "at": "{{time}} 的节目",
+      "actions": "{{title}} 的操作"
     },
     "player": {
       "label": "直播播放器",
@@ -9998,12 +10060,14 @@
         "audio": "音频",
         "quality": "画质",
         "help": "此帮助",
-        "back": "关闭菜单，否则退出播放器"
+        "back": "关闭菜单，否则退出播放器",
+        "guide": "在画面上显示节目指南"
       },
       "listFiltered": "已筛选的列表",
       "audioButton": "音频：{{track}}",
       "qualityButton": "画质：{{quality}}",
-      "audioOmitted": "此频道的声音需要转换，但此服务器上没有用于转换的隔离环境。画面将无声播放。"
+      "audioOmitted": "此频道的声音需要转换，但此服务器上没有用于转换的隔离环境。画面将无声播放。",
+      "guide": "节目指南"
     },
     "errors": {
       "unreachable": "目前无法连接 {{channel}}。Slouchcat 会继续尝试。",
@@ -10084,7 +10148,24 @@
     "reminder": {
       "set": "提醒我",
       "startsIn": "{{title}} 将在 {{minutes}} 分钟后于 {{channel}} 开始",
-      "switchOn": "立即观看"
+      "switchOn": "立即观看",
+      "at": "{{time}} 提醒",
+      "edit": "更改提醒",
+      "remove": "移除提醒",
+      "leadStart": "开始时",
+      "leadMinutes": "提前 {{minutes}} 分钟",
+      "leadDefault": "{{lead}}（默认）",
+      "way": "你会在 Slouchcat 中以及通过账户的通知渠道收到提醒。",
+      "saved": "提醒已保存",
+      "removed": "提醒已移除",
+      "past": "该节目已经开始。只能为尚未播出的节目设置提醒。",
+      "noEpg": "没有节目数据的频道无法设置提醒。",
+      "limit": "你已有 200 个未到期的提醒。请先移除一个。",
+      "failed": "提醒未能保存。请重试。",
+      "dialogTitle": "提醒我观看“{{title}}”",
+      "lead": "提醒时间",
+      "undo": "撤销",
+      "setLabel": "提醒我观看 {{title}}"
     },
     "profile": {
       "block": "电视直播",
@@ -10110,7 +10191,57 @@
     "tv": {
       "arrangeHint": "按 OK 拿起一行。用 ↑ 和 ↓ 移动，按 OK 放下，按返回取消。",
       "channelsHint": "OK 观看・→ 爱心・频道 +/− 翻一页・数字键：按编号选频道",
-      "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作"
+      "playerHint": "↑ ↓ 切换频道・← 频道列表・→ 信息・OK 操作",
+      "guideHint": "OK 查看节目・在频道上按 OK 观看・频道 +/− 翻一页・数字键：按编号选频道",
+      "guideOverlayHint": "OK：正在播出的节目直接观看，未播出的显示详情・按返回或 Guide 关闭"
+    },
+    "programme": {
+      "channelProgramme": "频道节目单",
+      "more": "其他播出时间",
+      "gone": "该节目已不在节目单中。",
+      "toGuide": "前往节目指南",
+      "episode": "单集",
+      "year": "年份",
+      "seasonEpisode": "第 {{season}} 季第 {{episode}} 集",
+      "episodeOnly": "第 {{episode}} 集",
+      "details": "{{title}} 的详情",
+      "watchLabel": "在 {{channel}} 观看 {{title}}",
+      "open": "详情"
+    },
+    "reminders": {
+      "title": "提醒",
+      "count_other": "{{count, number}} 个提醒",
+      "reminds": "{{lead}}提醒",
+      "moved": "时间已变更",
+      "ambiguous": "依据先前的节目单",
+      "editLabel": "更改 {{title}} 的提醒",
+      "removeLabel": "移除 {{title}} 的提醒",
+      "empty": {
+        "title": "没有提醒",
+        "body": "打开一个节目，然后选择“提醒我”。"
+      },
+      "edit": "更改",
+      "remove": "移除",
+      "hint": "到了提醒时间，铃铛中会出现一条通知，同时通过你账户的通知渠道发送消息。节目开始后，过去的提醒会消失。"
+    },
+    "search": {
+      "title": "搜索节目指南",
+      "field": "搜索节目",
+      "placeholder": "标题或单集标题",
+      "when": "时间",
+      "week": "未来 7 天",
+      "genre": "类型",
+      "allGenres": "所有类型",
+      "start": "输入标题或选择类型。",
+      "none": "未找到节目。",
+      "missing_other": "有 {{count, number}} 个频道没有节目数据。",
+      "inGuide": "在电视节目指南中搜索：“{{q}}”",
+      "filters": "搜索和筛选",
+      "count_other": "{{count, number}} 个节目"
+    },
+    "channelProgramme": {
+      "noEpg": "此频道没有节目数据。",
+      "noDay": "这一天没有节目数据。"
     }
   }
 }

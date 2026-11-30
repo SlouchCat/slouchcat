@@ -2546,7 +2546,8 @@
         "nested_compression": "Il file è compresso più volte. Slouchcat decomprime un solo livello.",
         "zip_entries": "L’archivio zip deve contenere esattamente un file.",
         "charset_unknown": "Set di caratteri sconosciuto.",
-        "not_xmltv": "Il file non è un file XMLTV."
+        "not_xmltv": "Il file non è un file XMLTV.",
+        "epgTooLarge": "Il file dei dati di programmazione è troppo grande."
       },
       "duration": {
         "days": "{{days}} g {{hours}} h",
@@ -7500,7 +7501,8 @@
         "backlog": "arretrato di circa {{duration}}",
         "free": "libero",
         "noEstimate": "nessuna stima",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Dati di programmazione"
       },
       "pausedBanner": {
         "title_one": "{{count}} attività in pausa",
@@ -9496,7 +9498,18 @@
     "wish_season_available": "È arrivata una stagione del tuo desiderio",
     "wish_approved": "Il tuo desiderio è approvato",
     "wish_declined": "Il tuo desiderio è stato rifiutato",
-    "wish_failed": "Il tuo desiderio non è riuscito"
+    "wish_failed": "Il tuo desiderio non è riuscito",
+    "live_reminder": "Promemoria di un programma",
+    "live_reminder_dropped": "Promemoria annullato",
+    "live_schedule_moved": "Programma spostato",
+    "live": {
+      "startsAt": "{{title}} alle {{time}} su {{channel}}",
+      "movedTo": "{{title}} ora inizia alle {{time}} su {{channel}}",
+      "gone": "{{title}} non è più in programmazione.",
+      "programme": "Un programma"
+    },
+    "other": "Notifica",
+    "otherBody": "Questa versione dell’app non conosce ancora questo tipo di notifica."
   },
   "settings": {
     "devices": {
@@ -9687,7 +9700,12 @@
       "testSent": "Messaggio di prova inviato.",
       "unsaved": "Modifiche non salvate",
       "enabledHelp": "Vale per l’intero account con tutti i profili.",
-      "noEvents": "Nessuno"
+      "noEvents": "Nessuno",
+      "liveTitles": {
+        "label": "Indica titolo e canale nei messaggi fuori da Slouchcat",
+        "help": "Vale solo per questo profilo. Con l’interruttore attivo, e-mail, push e Telegram indicano titolo e canale nei promemoria; senza, solo l’orario. La campanella di Slouchcat li indica sempre.",
+        "pinLocked": "Questo profilo ha un PIN: i messaggi fuori da Slouchcat non indicano mai titolo e canale."
+      }
     }
   },
   "announcements": {
@@ -10609,7 +10627,9 @@
       "empty": {
         "title": "Ancora nessun canale",
         "body": "I canali compaiono qui non appena l’amministratore del server li configura."
-      }
+      },
+      "guideHint": "Cosa c’è ora e dopo",
+      "remindersHint": "Programmi di cui Slouchcat ti avvisa"
     },
     "channels": {
       "title": "Canali",
@@ -10728,14 +10748,56 @@
       "next": "Dopo",
       "from": "dalle {{time}}",
       "remaining": "mancano {{minutes}} min",
-      "past": "È finito. Slouchcat non offre i programmi persi."
+      "past": "È finito. Slouchcat non offre i programmi persi.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Fine sconosciuta",
+      "running": "In onda",
+      "ended": "Finito",
+      "duration": "{{minutes}} min",
+      "new": "Nuovo",
+      "asOf": "Dati di programmazione del {{date}}",
+      "stale": "Non è stato possibile aggiornare i dati di programmazione. Viene mostrato lo stato del {{date}}.",
+      "rebuilding": "I dati di programmazione sono in fase di ricostruzione. Puoi comunque guardare la TV."
     },
     "guide": {
       "jumpNow": "Ora",
       "today": "Oggi",
       "tomorrow": "Domani",
       "primeTime": "Prima serata",
-      "searchProgram": "Cerca nella guida"
+      "searchProgram": "Cerca nella guida",
+      "day": "Giorno",
+      "time": "Orario",
+      "morning": "Mattina",
+      "noon": "Mezzogiorno",
+      "evening": "Preserale",
+      "late": "Seconda serata",
+      "night": "Notte",
+      "otherTime": "Altro orario…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 ore indietro",
+      "laterLabel": "2 ore avanti",
+      "noEarlier": "Più indietro non c’è nulla.",
+      "noLater": "La guida non va oltre.",
+      "page": "Canali {{from}}–{{to}} di {{count}}",
+      "noChannels": {
+        "title": "Nessun canale in questo gruppo",
+        "body": "Scegli un altro gruppo."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, in onda",
+      "notInGroup": "{{channel}} non fa parte del gruppo scelto.",
+      "timeChange": "Cambio dell’ora",
+      "withReminder": "{{cell}}, promemoria {{reminder}}",
+      "previousPage": "Canali precedenti",
+      "nextPage": "Altri canali",
+      "tools": "Giorno, orario e gruppo",
+      "keys": "Nella griglia: frecce da un programma all’altro · Invio dettagli · Spazio guarda · E promemoria · Home ora · Ctrl+←/→ 2 ore · Alt+Pag↑/Pag↓ un giorno · Tab esce dalla griglia",
+      "otherTimeTitle": "Scegli un orario",
+      "jump": "Vai",
+      "at": "Alle {{time}}",
+      "actions": "Azioni per {{title}}"
     },
     "player": {
       "label": "Lettore TV in diretta",
@@ -10814,12 +10876,14 @@
         "audio": "Audio",
         "quality": "Qualità",
         "help": "Questo aiuto",
-        "back": "Chiudi il menu, altrimenti esci dal lettore"
+        "back": "Chiudi il menu, altrimenti esci dal lettore",
+        "guide": "Guida sopra l’immagine"
       },
       "listFiltered": "Elenco filtrato",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Qualità: {{quality}}",
-      "audioOmitted": "L’audio di questo canale richiede una conversione e l’isolamento necessario non è disponibile su questo server. L’immagine viene riprodotta senza audio."
+      "audioOmitted": "L’audio di questo canale richiede una conversione e l’isolamento necessario non è disponibile su questo server. L’immagine viene riprodotta senza audio.",
+      "guide": "Guida"
     },
     "errors": {
       "unreachable": "{{channel}} al momento non è raggiungibile. Slouchcat continua a provare.",
@@ -10906,7 +10970,24 @@
     "reminder": {
       "set": "Ricordamelo",
       "startsIn": "{{title}} inizia tra {{minutes}} min su {{channel}}",
-      "switchOn": "Guarda ora"
+      "switchOn": "Guarda ora",
+      "at": "Promemoria alle {{time}}",
+      "edit": "Modifica promemoria",
+      "remove": "Rimuovi promemoria",
+      "leadStart": "all’inizio",
+      "leadMinutes": "{{minutes}} min prima",
+      "leadDefault": "{{lead}} (predefinito)",
+      "way": "Ricevi il promemoria in Slouchcat e tramite i canali di notifica del tuo account.",
+      "saved": "Promemoria salvato",
+      "removed": "Promemoria rimosso",
+      "past": "Questo programma è già iniziato. I promemoria esistono solo per i programmi futuri.",
+      "noEpg": "Per i canali senza dati di programmazione non ci sono promemoria.",
+      "limit": "Hai già 200 promemoria in sospeso. Rimuovine prima uno.",
+      "failed": "Non è stato possibile salvare il promemoria. Riprova.",
+      "dialogTitle": "Promemoria per «{{title}}»",
+      "lead": "Quando",
+      "undo": "Annulla",
+      "setLabel": "Imposta un promemoria per {{title}}"
     },
     "profile": {
       "block": "TV in diretta",
@@ -10932,7 +11013,63 @@
     "tv": {
       "arrangeHint": "OK solleva una riga. Spostala con ↑ e ↓, OK la posa, Indietro annulla.",
       "channelsHint": "OK guarda · → cuore · Canale +/− una pagina · Cifre: canale per numero",
-      "playerHint": "↑ ↓ cambia canale · ← elenco dei canali · → info · OK comandi"
+      "playerHint": "↑ ↓ cambia canale · ← elenco dei canali · → info · OK comandi",
+      "guideHint": "OK mostra il programma · OK sul canale guarda · Canale +/− una pagina · Cifre: canale per numero",
+      "guideOverlayHint": "OK: guarda un programma in onda, per uno futuro mostra i dettagli · Indietro o Guide chiude"
+    },
+    "programme": {
+      "channelProgramme": "Programmazione del canale",
+      "more": "Altre messe in onda",
+      "gone": "Questo programma non è più in programmazione.",
+      "toGuide": "Vai alla guida",
+      "episode": "Episodio",
+      "year": "Anno",
+      "seasonEpisode": "Stagione {{season}}, episodio {{episode}}",
+      "episodeOnly": "Episodio {{episode}}",
+      "details": "Dettagli di {{title}}",
+      "watchLabel": "Guarda {{title}} su {{channel}}",
+      "open": "Dettagli"
+    },
+    "reminders": {
+      "title": "Promemoria",
+      "count_one": "{{count, number}} promemoria",
+      "count_many": "{{count, number}} di promemoria",
+      "count_other": "{{count, number}} promemoria",
+      "reminds": "Avvisa {{lead}}",
+      "moved": "Orario cambiato",
+      "ambiguous": "Secondo la programmazione precedente",
+      "editLabel": "Modifica il promemoria per {{title}}",
+      "removeLabel": "Rimuovi il promemoria per {{title}}",
+      "empty": {
+        "title": "Nessun promemoria",
+        "body": "Apri un programma e scegli «Ricordamelo»."
+      },
+      "edit": "Modifica",
+      "remove": "Rimuovi",
+      "hint": "All’ora del promemoria compare una voce nella campanella e parte un messaggio tramite i canali di notifica del tuo account. I promemoria passati scompaiono quando il programma è iniziato."
+    },
+    "search": {
+      "title": "Cerca nella guida",
+      "field": "Cerca programmi",
+      "placeholder": "Titolo o titolo dell’episodio",
+      "when": "Quando",
+      "week": "Prossimi 7 giorni",
+      "genre": "Genere",
+      "allGenres": "Tutti i generi",
+      "start": "Inserisci un titolo o scegli un genere.",
+      "none": "Nessun programma trovato.",
+      "missing_one": "Non ci sono dati di programmazione per {{count, number}} canale.",
+      "missing_many": "Non ci sono dati di programmazione per {{count, number}} di canali.",
+      "missing_other": "Non ci sono dati di programmazione per {{count, number}} canali.",
+      "inGuide": "Cerca nella guida TV: «{{q}}»",
+      "filters": "Ricerca e filtri",
+      "count_one": "{{count, number}} programma",
+      "count_many": "{{count, number}} di programmi",
+      "count_other": "{{count, number}} programmi"
+    },
+    "channelProgramme": {
+      "noEpg": "Per questo canale non ci sono dati di programmazione.",
+      "noDay": "Nessun dato di programmazione per questo giorno."
     }
   }
 }

@@ -2468,7 +2468,8 @@
         "nested_compression": "Tiedosto on pakattu useaan kertaan. Slouchcat purkaa vain yhden kerroksen.",
         "zip_entries": "Zip-arkistossa on oltava täsmälleen yksi tiedosto.",
         "charset_unknown": "Tuntematon merkistö.",
-        "not_xmltv": "Tiedosto ei ole XMLTV-tiedosto."
+        "not_xmltv": "Tiedosto ei ole XMLTV-tiedosto.",
+        "epgTooLarge": "Ohjelmatietotiedosto on liian suuri."
       },
       "duration": {
         "days": "{{days}} pv {{hours}} h",
@@ -7194,7 +7195,8 @@
         "backlog": "jonoa noin {{duration}}",
         "free": "vapaa",
         "noEstimate": "ei arviota",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Ohjelmatiedot"
       },
       "pausedBanner": {
         "title_one": "{{count}} työ tauolla",
@@ -9130,7 +9132,18 @@
     "wish_season_available": "Toiveen kausi on nyt saatavilla",
     "wish_approved": "Toive on hyväksytty",
     "wish_declined": "Toive on hylätty",
-    "wish_failed": "Toive epäonnistui"
+    "wish_failed": "Toive epäonnistui",
+    "live_reminder": "Ohjelmamuistutus",
+    "live_reminder_dropped": "Muistutus peruttu",
+    "live_schedule_moved": "Ohjelma siirtyi",
+    "live": {
+      "startsAt": "{{title}} klo {{time}} kanavalla {{channel}}",
+      "movedTo": "{{title}} alkaa nyt klo {{time}} kanavalla {{channel}}",
+      "gone": "{{title}} ei ole enää ohjelmistossa.",
+      "programme": "Ohjelma"
+    },
+    "other": "Ilmoitus",
+    "otherBody": "Tämä sovellusversio ei vielä tunne tätä tyyppiä."
   },
   "settings": {
     "devices": {
@@ -9317,7 +9330,12 @@
       "testSent": "Testiviesti lähetetty.",
       "unsaved": "Tallentamattomia muutoksia",
       "enabledHelp": "Koskee koko tiliä kaikkine profiileineen.",
-      "noEvents": "Ei yhtään"
+      "noEvents": "Ei yhtään",
+      "liveTitles": {
+        "label": "Näytä nimi ja kanava Slouchcatin ulkopuolisissa viesteissä",
+        "help": "Koskee vain tätä profiilia. Kun kytkin on päällä, sähköposti, push ja Telegram näyttävät muistutuksissa nimen ja kanavan, muuten vain kellonajan. Slouchcatin ilmoitukset näyttävät ne aina.",
+        "pinLocked": "Tällä profiililla on PIN-koodi: Slouchcatin ulkopuoliset viestit eivät koskaan näytä nimeä ja kanavaa."
+      }
     }
   },
   "announcements": {
@@ -10206,7 +10224,9 @@
       "empty": {
         "title": "Ei vielä kanavia",
         "body": "Kanavat näkyvät tässä heti, kun palvelimen ylläpitäjä on ottanut ne käyttöön."
-      }
+      },
+      "guideHint": "Mitä nyt ja seuraavaksi",
+      "remindersHint": "Ohjelmat, joista Slouchcat muistuttaa"
     },
     "channels": {
       "title": "Kanavat",
@@ -10320,14 +10340,56 @@
       "next": "Seuraavaksi",
       "from": "alkaen {{time}}",
       "remaining": "{{minutes}} min jäljellä",
-      "past": "Tämä on päättynyt. Slouchcat ei tarjoa missattuja ohjelmia."
+      "past": "Tämä on päättynyt. Slouchcat ei tarjoa missattuja ohjelmia.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Päättymisaika tuntematon",
+      "running": "Nyt ohjelmassa",
+      "ended": "Päättynyt",
+      "duration": "{{minutes}} min",
+      "new": "Uusi",
+      "asOf": "Ohjelmatiedot päivältä {{date}}",
+      "stale": "Ohjelmatietoja ei voitu päivittää. Näytetään tiedot päivältä {{date}}.",
+      "rebuilding": "Ohjelmatietoja rakennetaan parhaillaan uudelleen. Voit silti katsoa."
     },
     "guide": {
       "jumpNow": "Nyt",
       "today": "Tänään",
       "tomorrow": "Huomenna",
       "primeTime": "Parhaaseen katseluaikaan",
-      "searchProgram": "Hae oppaasta"
+      "searchProgram": "Hae oppaasta",
+      "day": "Päivä",
+      "time": "Kellonaika",
+      "morning": "Aamu",
+      "noon": "Keskipäivä",
+      "evening": "Alkuilta",
+      "late": "Myöhäisilta",
+      "night": "Yö",
+      "otherTime": "Muu aika…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 tuntia taaksepäin",
+      "laterLabel": "2 tuntia eteenpäin",
+      "noEarlier": "Aiempia ohjelmatietoja ei ole.",
+      "noLater": "Opas ei ulotu pidemmälle.",
+      "page": "Kanavat {{from}}–{{to}}/{{count}}",
+      "noChannels": {
+        "title": "Tässä ryhmässä ei ole kanavia",
+        "body": "Valitse toinen ryhmä."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, nyt ohjelmassa",
+      "notInGroup": "{{channel}} ei kuulu valittuun ryhmään.",
+      "timeChange": "Kellojen siirto",
+      "withReminder": "{{cell}}, muistutus {{reminder}}",
+      "previousPage": "Edelliset kanavat",
+      "nextPage": "Lisää kanavia",
+      "tools": "Päivä, kellonaika ja ryhmä",
+      "keys": "Ruudukossa: nuolinäppäimet ohjelmasta toiseen · Enter tiedot · Välilyönti katso · E muistuta · Home nyt · Ctrl+←/→ 2 tuntia · Alt+Page Up/Down yksi päivä · Sarkain poistuu ruudukosta",
+      "otherTimeTitle": "Valitse kellonaika",
+      "jump": "Siirry",
+      "at": "Klo {{time}}",
+      "actions": "Toiminnot: {{title}}"
     },
     "player": {
       "label": "Live-soitin",
@@ -10406,12 +10468,14 @@
         "audio": "Ääni",
         "quality": "Laatu",
         "help": "Tämä ohje",
-        "back": "Sulje valikko, muuten poistu soittimesta"
+        "back": "Sulje valikko, muuten poistu soittimesta",
+        "guide": "Opas kuvan päällä"
       },
       "listFiltered": "Suodatettu lista",
       "audioButton": "Ääni: {{track}}",
       "qualityButton": "Laatu: {{quality}}",
-      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä."
+      "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä.",
+      "guide": "Opas"
     },
     "errors": {
       "unreachable": "{{channel}} ei ole tavoitettavissa juuri nyt. Slouchcat yrittää edelleen.",
@@ -10495,7 +10559,24 @@
     "reminder": {
       "set": "Muistuta minua",
       "startsIn": "{{title}} alkaa {{minutes}} min kuluttua kanavalla {{channel}}",
-      "switchOn": "Katso nyt"
+      "switchOn": "Katso nyt",
+      "at": "Muistutus klo {{time}}",
+      "edit": "Muuta muistutusta",
+      "remove": "Poista muistutus",
+      "leadStart": "ohjelman alkaessa",
+      "leadMinutes": "{{minutes}} min ennen alkua",
+      "leadDefault": "{{lead}} (oletus)",
+      "way": "Muistutus näkyy Slouchcatissa ja tulee tilin ilmoituskanavien kautta.",
+      "saved": "Muistutus tallennettu",
+      "removed": "Muistutus poistettu",
+      "past": "Ohjelma on jo alkanut. Muistutuksia voi asettaa vain tuleville ohjelmille.",
+      "noEpg": "Kanaville, joilla ei ole ohjelmatietoja, ei voi asettaa muistutuksia.",
+      "limit": "Avoimia muistutuksia on jo 200. Poista ensin yksi.",
+      "failed": "Muistutusta ei voitu tallentaa. Yritä uudelleen.",
+      "dialogTitle": "Muistutus: ”{{title}}”",
+      "lead": "Ajankohta",
+      "undo": "Kumoa",
+      "setLabel": "Muistuta ohjelmasta {{title}}"
     },
     "profile": {
       "block": "Live-TV",
@@ -10521,7 +10602,60 @@
     "tv": {
       "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",
       "channelsHint": "OK katsoo · → sydän · Kanava +/− yksi sivu · Numerot: kanava numerolla",
-      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet"
+      "playerHint": "↑ ↓ vaihda kanavaa · ← kanavalista · → tiedot · OK ohjaimet",
+      "guideHint": "OK näyttää ohjelman · OK kanavan kohdalla katsoo · Kanava +/− yksi sivu · Numerot: kanava numerolla",
+      "guideOverlayHint": "OK: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Takaisin tai Guide sulkee"
+    },
+    "programme": {
+      "channelProgramme": "Kanavan ohjelmisto",
+      "more": "Muut esitysajat",
+      "gone": "Ohjelma ei ole enää ohjelmistossa.",
+      "toGuide": "Oppaaseen",
+      "episode": "Jakso",
+      "year": "Vuosi",
+      "seasonEpisode": "Kausi {{season}}, jakso {{episode}}",
+      "episodeOnly": "Jakso {{episode}}",
+      "details": "Tiedot: {{title}}",
+      "watchLabel": "Katso {{title}} kanavalla {{channel}}",
+      "open": "Tiedot"
+    },
+    "reminders": {
+      "title": "Muistutukset",
+      "count_one": "{{count, number}} muistutus",
+      "count_other": "{{count, number}} muistutusta",
+      "reminds": "Muistutus {{lead}}",
+      "moved": "Aika muuttui",
+      "ambiguous": "Aiemman ohjelmiston mukaan",
+      "editLabel": "Muuta muistutusta: {{title}}",
+      "removeLabel": "Poista muistutus: {{title}}",
+      "empty": {
+        "title": "Ei muistutuksia",
+        "body": "Avaa ohjelma ja valitse ”Muistuta minua”."
+      },
+      "edit": "Muuta",
+      "remove": "Poista",
+      "hint": "Muistutuksen aikaan Slouchcatiin tulee ilmoitus, ja tilin ilmoituskanaviin lähtee viesti. Menneet muistutukset katoavat, kun ohjelma on alkanut."
+    },
+    "search": {
+      "title": "Hae oppaasta",
+      "field": "Hae ohjelmia",
+      "placeholder": "Nimi tai jakson nimi",
+      "when": "Milloin",
+      "week": "Seuraavat 7 päivää",
+      "genre": "Lajityyppi",
+      "allGenres": "Kaikki lajityypit",
+      "start": "Kirjoita nimi tai valitse lajityyppi.",
+      "none": "Ohjelmia ei löytynyt.",
+      "missing_one": "{{count, number}} kanavalla ei ole ohjelmatietoja.",
+      "missing_other": "{{count, number}} kanavalla ei ole ohjelmatietoja.",
+      "inGuide": "Hae TV-oppaasta: ”{{q}}”",
+      "filters": "Haku ja suodattimet",
+      "count_one": "{{count, number}} ohjelma",
+      "count_other": "{{count, number}} ohjelmaa"
+    },
+    "channelProgramme": {
+      "noEpg": "Tällä kanavalla ei ole ohjelmatietoja.",
+      "noDay": "Tälle päivälle ei ole ohjelmatietoja."
     }
   }
 }

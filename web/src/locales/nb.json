@@ -2468,7 +2468,8 @@
         "nested_compression": "Filen er pakket mer enn én gang. Slouchcat pakker bare ut ett lag.",
         "zip_entries": "Zip-arkivet må inneholde nøyaktig én fil.",
         "charset_unknown": "Ukjent tegnsett.",
-        "not_xmltv": "Filen er ikke en XMLTV-fil."
+        "not_xmltv": "Filen er ikke en XMLTV-fil.",
+        "epgTooLarge": "Filen med programdata er for stor."
       },
       "duration": {
         "days": "{{days}} d {{hours}} t",
@@ -7194,7 +7195,8 @@
         "backlog": "etterslep på omtrent {{duration}}",
         "free": "ledig",
         "noEstimate": "ingen prognose",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Programdata"
       },
       "pausedBanner": {
         "title_one": "{{count}} jobb på pause",
@@ -9130,7 +9132,18 @@
     "wish_season_available": "En sesong av ønsket ditt er her",
     "wish_approved": "Ønsket ditt er godkjent",
     "wish_declined": "Ønsket ditt ble avslått",
-    "wish_failed": "Ønsket ditt mislyktes"
+    "wish_failed": "Ønsket ditt mislyktes",
+    "live_reminder": "Påminnelse om et program",
+    "live_reminder_dropped": "Påminnelsen faller bort",
+    "live_schedule_moved": "Programmet er flyttet",
+    "live": {
+      "startsAt": "{{title}} kl. {{time}} på {{channel}}",
+      "movedTo": "{{title}} starter nå kl. {{time}} på {{channel}}",
+      "gone": "{{title}} står ikke lenger i sendeplanen.",
+      "programme": "Et program"
+    },
+    "other": "Varsel",
+    "otherBody": "Denne versjonen av appen kjenner ikke denne typen ennå."
   },
   "settings": {
     "devices": {
@@ -9317,7 +9330,12 @@
       "testSent": "Testmelding sendt.",
       "unsaved": "Ulagrede endringer",
       "enabledHelp": "Gjelder hele kontoen med alle profilene.",
-      "noEvents": "Ingen"
+      "noEvents": "Ingen",
+      "liveTitles": {
+        "label": "Vis tittel og kanal i meldinger utenfor Slouchcat",
+        "help": "Gjelder bare denne profilen. Når bryteren er på, viser e-post, push og Telegram tittel og kanal i påminnelser, ellers bare klokkeslettet. Varslene i Slouchcat viser dem alltid.",
+        "pinLocked": "Denne profilen har en PIN-kode: meldinger utenfor Slouchcat viser aldri tittel og kanal."
+      }
     }
   },
   "announcements": {
@@ -10206,7 +10224,9 @@
       "empty": {
         "title": "Ingen kanaler ennå",
         "body": "Kanalene vises her så snart serveradministratoren har satt dem opp."
-      }
+      },
+      "guideHint": "Hva som går nå og senere",
+      "remindersHint": "Programmer Slouchcat minner deg på"
     },
     "channels": {
       "title": "Kanaler",
@@ -10320,14 +10340,56 @@
       "next": "Neste",
       "from": "fra {{time}}",
       "remaining": "{{minutes}} min igjen",
-      "past": "Dette er over. Slouchcat tilbyr ikke programmer du har gått glipp av."
+      "past": "Dette er over. Slouchcat tilbyr ikke programmer du har gått glipp av.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Slutt ukjent",
+      "running": "Går nå",
+      "ended": "Avsluttet",
+      "duration": "{{minutes}} min",
+      "new": "Ny",
+      "asOf": "Programdata fra {{date}}",
+      "stale": "Programdata kunne ikke oppdateres. Det som vises, er fra {{date}}.",
+      "rebuilding": "Programdata bygges opp på nytt. Du kan fortsatt se."
     },
     "guide": {
       "jumpNow": "Nå",
       "today": "I dag",
       "tomorrow": "I morgen",
       "primeTime": "Beste sendetid",
-      "searchProgram": "Søk i TV-guiden"
+      "searchProgram": "Søk i TV-guiden",
+      "day": "Dag",
+      "time": "Tid",
+      "morning": "Morgen",
+      "noon": "Midt på dagen",
+      "evening": "Tidlig kveld",
+      "late": "Sen kveld",
+      "night": "Natt",
+      "otherTime": "Annet tidspunkt…",
+      "earlier": "− 2 t",
+      "later": "+ 2 t",
+      "earlierLabel": "2 timer tilbake",
+      "laterLabel": "2 timer fram",
+      "noEarlier": "Det finnes ikke noe lenger tilbake.",
+      "noLater": "TV-guiden rekker ikke lenger.",
+      "page": "Kanaler {{from}}–{{to}} av {{count}}",
+      "noChannels": {
+        "title": "Ingen kanaler i denne gruppen",
+        "body": "Velg en annen gruppe."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, går nå",
+      "notInGroup": "{{channel}} er ikke i den valgte gruppen.",
+      "timeChange": "Tidsomstilling",
+      "withReminder": "{{cell}}, påminnelse {{reminder}}",
+      "previousPage": "Forrige kanaler",
+      "nextPage": "Flere kanaler",
+      "tools": "Dag, tid og gruppe",
+      "keys": "I rutenettet: piltastene fra program til program · Enter detaljer · Mellomrom se · E minn meg på · Home nå · Ctrl+←/→ 2 timer · Alt+Page Up/Down én dag · Tab forlater rutenettet",
+      "otherTimeTitle": "Velg tidspunkt",
+      "jump": "Gå",
+      "at": "Kl. {{time}}",
+      "actions": "Handlinger for {{title}}"
     },
     "player": {
       "label": "Direktespiller",
@@ -10406,12 +10468,14 @@
         "audio": "Lyd",
         "quality": "Kvalitet",
         "help": "Denne hjelpen",
-        "back": "Lukk menyen, ellers forlat spilleren"
+        "back": "Lukk menyen, ellers forlat spilleren",
+        "guide": "TV-guide over bildet"
       },
       "listFiltered": "Filtrert liste",
       "audioButton": "Lyd: {{track}}",
       "qualityButton": "Kvalitet: {{quality}}",
-      "audioOmitted": "Lyden på denne kanalen krever en konvertering, og innkapslingen for den er ikke tilgjengelig på denne serveren. Bildet spilles av uten lyd."
+      "audioOmitted": "Lyden på denne kanalen krever en konvertering, og innkapslingen for den er ikke tilgjengelig på denne serveren. Bildet spilles av uten lyd.",
+      "guide": "TV-guide"
     },
     "errors": {
       "unreachable": "{{channel}} er ikke tilgjengelig akkurat nå. Slouchcat prøver fortsatt.",
@@ -10495,7 +10559,24 @@
     "reminder": {
       "set": "Minn meg på det",
       "startsIn": "{{title}} starter om {{minutes}} min på {{channel}}",
-      "switchOn": "Se nå"
+      "switchOn": "Se nå",
+      "at": "Påminnelse kl. {{time}}",
+      "edit": "Endre påminnelse",
+      "remove": "Fjern påminnelse",
+      "leadStart": "ved start",
+      "leadMinutes": "{{minutes}} min før",
+      "leadDefault": "{{lead}} (standard)",
+      "way": "Du får påminnelsen i Slouchcat og via varslingskanalene til kontoen.",
+      "saved": "Påminnelsen er lagret",
+      "removed": "Påminnelsen er fjernet",
+      "past": "Programmet har allerede begynt. Påminnelser finnes bare for kommende programmer.",
+      "noEpg": "Det finnes ingen påminnelser for kanaler uten programdata.",
+      "limit": "Du har allerede 200 aktive påminnelser. Fjern én først.",
+      "failed": "Påminnelsen kunne ikke lagres. Prøv igjen.",
+      "dialogTitle": "Minn meg på «{{title}}»",
+      "lead": "Tidspunkt",
+      "undo": "Angre",
+      "setLabel": "Minn meg på {{title}}"
     },
     "profile": {
       "block": "Direkte-TV",
@@ -10521,7 +10602,60 @@
     "tv": {
       "arrangeHint": "OK plukker opp en rad. Flytt med ↑ og ↓, OK legger ned, Tilbake avbryter.",
       "channelsHint": "OK ser · → hjerte · Kanal +/− én side · Sifre: kanal etter nummer",
-      "playerHint": "↑ ↓ bytt kanal · ← kanalliste · → info · OK kontroller"
+      "playerHint": "↑ ↓ bytt kanal · ← kanalliste · → info · OK kontroller",
+      "guideHint": "OK viser programmet · OK på kanalen ser · Kanal +/− én side · Sifre: kanal etter nummer",
+      "guideOverlayHint": "OK: se et program som går nå, et kommende viser detaljene · Tilbake eller Guide lukker"
+    },
+    "programme": {
+      "channelProgramme": "Kanalens sendeplan",
+      "more": "Flere sendinger",
+      "gone": "Programmet står ikke lenger i sendeplanen.",
+      "toGuide": "Til TV-guiden",
+      "episode": "Episode",
+      "year": "År",
+      "seasonEpisode": "Sesong {{season}}, episode {{episode}}",
+      "episodeOnly": "Episode {{episode}}",
+      "details": "Detaljer om {{title}}",
+      "watchLabel": "Se {{title}} på {{channel}}",
+      "open": "Detaljer"
+    },
+    "reminders": {
+      "title": "Påminnelser",
+      "count_one": "{{count, number}} påminnelse",
+      "count_other": "{{count, number}} påminnelser",
+      "reminds": "Påminnelse {{lead}}",
+      "moved": "Tiden er endret",
+      "ambiguous": "Ifølge den tidligere sendeplanen",
+      "editLabel": "Endre påminnelsen om {{title}}",
+      "removeLabel": "Fjern påminnelsen om {{title}}",
+      "empty": {
+        "title": "Ingen påminnelser",
+        "body": "Åpne et program og velg «Minn meg på det»."
+      },
+      "edit": "Endre",
+      "remove": "Fjern",
+      "hint": "Når det er tid for påminnelsen, vises et varsel i Slouchcat, og en melding sendes via varslingskanalene til kontoen. Tidligere påminnelser forsvinner når programmet har begynt."
+    },
+    "search": {
+      "title": "Søk i TV-guiden",
+      "field": "Søk etter programmer",
+      "placeholder": "Tittel eller episodetittel",
+      "when": "Når",
+      "week": "Neste 7 dager",
+      "genre": "Sjanger",
+      "allGenres": "Alle sjangre",
+      "start": "Skriv inn en tittel eller velg en sjanger.",
+      "none": "Fant ingen programmer.",
+      "missing_one": "{{count, number}} kanal har ingen programdata.",
+      "missing_other": "{{count, number}} kanaler har ingen programdata.",
+      "inGuide": "Søk i TV-guiden: «{{q}}»",
+      "filters": "Søk og filtre",
+      "count_one": "{{count, number}} program",
+      "count_other": "{{count, number}} programmer"
+    },
+    "channelProgramme": {
+      "noEpg": "Det finnes ingen programdata for denne kanalen.",
+      "noDay": "Ingen programdata for denne dagen."
     }
   }
 }

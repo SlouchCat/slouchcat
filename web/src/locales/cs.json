@@ -2624,7 +2624,8 @@
         "nested_compression": "Soubor je zabalen vícekrát. Slouchcat rozbalí jen jednu vrstvu.",
         "zip_entries": "Archiv zip musí obsahovat právě jeden soubor.",
         "charset_unknown": "Neznámá znaková sada.",
-        "not_xmltv": "Soubor není ve formátu XMLTV."
+        "not_xmltv": "Soubor není ve formátu XMLTV.",
+        "epgTooLarge": "Soubor s daty o programu je příliš velký."
       },
       "duration": {
         "days": "{{days}} d {{hours}} h",
@@ -7806,7 +7807,8 @@
         "backlog": "fronta asi {{duration}}",
         "free": "volný",
         "noEstimate": "bez odhadu",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Data o programu"
       },
       "pausedBanner": {
         "title_one": "{{count}} úloha pozastavena",
@@ -9862,7 +9864,18 @@
     "wish_season_available": "Řada z vašeho přání je k dispozici",
     "wish_approved": "Vaše přání je schváleno",
     "wish_declined": "Vaše přání bylo zamítnuto",
-    "wish_failed": "Vaše přání selhalo"
+    "wish_failed": "Vaše přání selhalo",
+    "live_reminder": "Připomínka pořadu",
+    "live_reminder_dropped": "Připomínka zrušena",
+    "live_schedule_moved": "Pořad přesunut",
+    "live": {
+      "startsAt": "{{title}} v {{time}} na kanálu {{channel}}",
+      "movedTo": "{{title}} nově začíná v {{time}} na kanálu {{channel}}",
+      "gone": "{{title}} už není v programu.",
+      "programme": "Pořad"
+    },
+    "other": "Upozornění",
+    "otherBody": "Tato verze aplikace tento druh upozornění zatím nezná."
   },
   "settings": {
     "devices": {
@@ -10057,7 +10070,12 @@
       "testSent": "Zkušební zpráva odeslána.",
       "unsaved": "Neuložené změny",
       "enabledHelp": "Platí pro celý účet se všemi profily.",
-      "noEvents": "Žádné"
+      "noEvents": "Žádné",
+      "liveTitles": {
+        "label": "Uvádět název a kanál ve zprávách mimo Slouchcat",
+        "help": "Platí jen pro tento profil. Se zapnutým přepínačem uvádějí e-mail, push a Telegram v připomínkách název a kanál, bez něj jen čas. Zvonek ve Slouchcatu je uvádí vždy.",
+        "pinLocked": "Tento profil má PIN: zprávy mimo Slouchcat nikdy neuvádějí název a kanál."
+      }
     }
   },
   "announcements": {
@@ -11012,7 +11030,9 @@
       "empty": {
         "title": "Zatím žádné kanály",
         "body": "Kanály se zde zobrazí, jakmile je správce serveru nastaví."
-      }
+      },
+      "guideHint": "Co běží a co následuje",
+      "remindersHint": "Pořady, které vám Slouchcat připomene"
     },
     "channels": {
       "title": "Kanály",
@@ -11136,14 +11156,56 @@
       "next": "Potom",
       "from": "od {{time}}",
       "remaining": "zbývá {{minutes}} min",
-      "past": "Pořad skončil. Slouchcat nenabízí zmeškané pořady."
+      "past": "Pořad skončil. Slouchcat nenabízí zmeškané pořady.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Konec neznámý",
+      "running": "Právě běží",
+      "ended": "Skončilo",
+      "duration": "{{minutes}} min",
+      "new": "Nové",
+      "asOf": "Data o programu ze dne {{date}}",
+      "stale": "Data o programu se nepodařilo aktualizovat. Zobrazuje se stav ze dne {{date}}.",
+      "rebuilding": "Data o programu se právě znovu sestavují. Sledovat televizi můžete i tak."
     },
     "guide": {
       "jumpNow": "Teď",
       "today": "Dnes",
       "tomorrow": "Zítra",
       "primeTime": "Hlavní vysílací čas",
-      "searchProgram": "Hledat v průvodci"
+      "searchProgram": "Hledat v průvodci",
+      "day": "Den",
+      "time": "Čas",
+      "morning": "Ráno",
+      "noon": "Poledne",
+      "evening": "Podvečer",
+      "late": "Pozdní večer",
+      "night": "Noc",
+      "otherTime": "Jiný čas…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "O 2 hodiny zpět",
+      "laterLabel": "O 2 hodiny dopředu",
+      "noEarlier": "Dál zpět už nic není.",
+      "noLater": "Průvodce dál nesahá.",
+      "page": "Kanály {{from}}–{{to}} z {{count}}",
+      "noChannels": {
+        "title": "V této skupině nejsou žádné kanály",
+        "body": "Vyberte jinou skupinu."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, právě běží",
+      "notInGroup": "Kanál {{channel}} nepatří do vybrané skupiny.",
+      "timeChange": "Změna času",
+      "withReminder": "{{cell}}, připomínka {{reminder}}",
+      "previousPage": "Předchozí kanály",
+      "nextPage": "Další kanály",
+      "tools": "Den, čas a skupina",
+      "keys": "V mřížce: šipky z pořadu na pořad · Enter podrobnosti · mezerník sledovat · E připomenout · Home teď · Ctrl+←/→ 2 hodiny · Alt+Page Up/Down o den · Tab opustí mřížku",
+      "otherTimeTitle": "Vyberte čas",
+      "jump": "Přejít",
+      "at": "V {{time}}",
+      "actions": "Akce pro {{title}}"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -11222,12 +11284,14 @@
         "audio": "Zvuk",
         "quality": "Kvalita",
         "help": "Tato nápověda",
-        "back": "Zavře nabídku, jinak opustí přehrávač"
+        "back": "Zavře nabídku, jinak opustí přehrávač",
+        "guide": "Průvodce přes obraz"
       },
       "listFiltered": "Filtrovaný seznam",
       "audioButton": "Zvuk: {{track}}",
       "qualityButton": "Kvalita: {{quality}}",
-      "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku."
+      "audioOmitted": "Zvuk této stanice vyžaduje převod a izolace pro něj není na tomto serveru k dispozici. Obraz běží bez zvuku.",
+      "guide": "Průvodce"
     },
     "errors": {
       "unreachable": "Kanál {{channel}} teď není dostupný. Slouchcat to zkouší dál.",
@@ -11317,7 +11381,24 @@
     "reminder": {
       "set": "Připomenout",
       "startsIn": "{{title}} začíná za {{minutes}} min na kanálu {{channel}}",
-      "switchOn": "Sledovat teď"
+      "switchOn": "Sledovat teď",
+      "at": "Připomínka v {{time}}",
+      "edit": "Změnit připomínku",
+      "remove": "Odebrat připomínku",
+      "leadStart": "na začátku",
+      "leadMinutes": "{{minutes}} min předem",
+      "leadDefault": "{{lead}} (výchozí)",
+      "way": "Připomínku dostanete ve Slouchcatu a přes kanály upozornění vašeho účtu.",
+      "saved": "Připomínka uložena",
+      "removed": "Připomínka odebrána",
+      "past": "Tento pořad už začal. Připomínky jsou jen pro budoucí pořady.",
+      "noEpg": "Pro kanály bez dat o programu připomínky nejsou.",
+      "limit": "Už máte 200 otevřených připomínek. Nejdřív jednu odeberte.",
+      "failed": "Připomínku se nepodařilo uložit. Zkuste to znovu.",
+      "dialogTitle": "Připomenout „{{title}}“",
+      "lead": "Kdy",
+      "undo": "Vrátit zpět",
+      "setLabel": "Připomenout {{title}}"
     },
     "profile": {
       "block": "Živá TV",
@@ -11343,7 +11424,66 @@
     "tv": {
       "arrangeHint": "OK zvedne řádek. Posuňte ho pomocí ↑ a ↓, OK ho položí, Zpět zruší.",
       "channelsHint": "OK přehraje · → srdce · Kanál +/− o stránku · Číslice: kanál podle čísla",
-      "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání"
+      "playerHint": "↑ ↓ změna kanálu · ← seznam kanálů · → info · OK ovládání",
+      "guideHint": "OK zobrazí pořad · OK na kanálu přehraje · Kanál +/− o stránku · Číslice: kanál podle čísla",
+      "guideOverlayHint": "OK: běžící pořad přehraje, u budoucího ukáže podrobnosti · Zpět nebo Guide zavře"
+    },
+    "programme": {
+      "channelProgramme": "Program kanálu",
+      "more": "Další vysílání",
+      "gone": "Tento pořad už není v programu.",
+      "toGuide": "Do průvodce",
+      "episode": "Díl",
+      "year": "Rok",
+      "seasonEpisode": "Řada {{season}}, díl {{episode}}",
+      "episodeOnly": "Díl {{episode}}",
+      "details": "Podrobnosti: {{title}}",
+      "watchLabel": "Sledovat {{title}} na kanálu {{channel}}",
+      "open": "Podrobnosti"
+    },
+    "reminders": {
+      "title": "Připomínky",
+      "count_one": "{{count, number}} připomínka",
+      "count_few": "{{count, number}} připomínky",
+      "count_many": "{{count, number}} připomínky",
+      "count_other": "{{count, number}} připomínek",
+      "reminds": "Připomene {{lead}}",
+      "moved": "Čas změněn",
+      "ambiguous": "Podle dřívějšího programu",
+      "editLabel": "Změnit připomínku pořadu {{title}}",
+      "removeLabel": "Odebrat připomínku pořadu {{title}}",
+      "empty": {
+        "title": "Žádné připomínky",
+        "body": "Otevřete pořad a zvolte „Připomenout“."
+      },
+      "edit": "Změnit",
+      "remove": "Odebrat",
+      "hint": "V čase připomínky se ve zvonku objeví záznam a k tomu zpráva přes kanály upozornění vašeho účtu. Minulé připomínky po začátku pořadu zmizí."
+    },
+    "search": {
+      "title": "Hledat v průvodci",
+      "field": "Hledat pořady",
+      "placeholder": "Název nebo název dílu",
+      "when": "Kdy",
+      "week": "Příštích 7 dní",
+      "genre": "Žánr",
+      "allGenres": "Všechny žánry",
+      "start": "Zadejte název nebo vyberte žánr.",
+      "none": "Nenalezen žádný pořad.",
+      "missing_one": "Pro {{count, number}} kanál nejsou data o programu.",
+      "missing_few": "Pro {{count, number}} kanály nejsou data o programu.",
+      "missing_many": "Pro {{count, number}} kanálu nejsou data o programu.",
+      "missing_other": "Pro {{count, number}} kanálů nejsou data o programu.",
+      "inGuide": "Hledat v TV programu: „{{q}}“",
+      "filters": "Hledání a filtry",
+      "count_one": "{{count, number}} pořad",
+      "count_few": "{{count, number}} pořady",
+      "count_many": "{{count, number}} pořadu",
+      "count_other": "{{count, number}} pořadů"
+    },
+    "channelProgramme": {
+      "noEpg": "Pro tento kanál nejsou data o programu.",
+      "noDay": "Pro tento den nejsou data o programu."
     }
   }
 }

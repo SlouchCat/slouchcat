@@ -2390,7 +2390,8 @@
         "nested_compression": "파일이 여러 번 압축되어 있어요. Slouchcat은 압축을 한 겹만 풀어요.",
         "zip_entries": "zip 압축 파일에는 파일이 정확히 하나만 있어야 해요.",
         "charset_unknown": "알 수 없는 문자 집합이에요.",
-        "not_xmltv": "이 파일은 XMLTV 파일이 아니에요."
+        "not_xmltv": "이 파일은 XMLTV 파일이 아니에요.",
+        "epgTooLarge": "프로그램 정보 파일이 너무 커요."
       },
       "duration": {
         "days": "{{days}}일 {{hours}}시간",
@@ -6888,7 +6889,8 @@
         "backlog": "밀린 작업 약 {{duration}}",
         "free": "여유",
         "noEstimate": "예상치 없음",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "프로그램 정보"
       },
       "pausedBanner": {
         "title_other": "작업 {{count}}개 일시정지됨",
@@ -8764,7 +8766,18 @@
     "wish_season_available": "신청한 작품의 시즌이 도착했어요",
     "wish_approved": "신청이 승인됐어요",
     "wish_declined": "신청이 거절됐어요",
-    "wish_failed": "신청이 실패했어요"
+    "wish_failed": "신청이 실패했어요",
+    "live_reminder": "방송 알림",
+    "live_reminder_dropped": "알림 취소됨",
+    "live_schedule_moved": "방송 시간 변경",
+    "live": {
+      "startsAt": "{{time}}에 {{channel}}에서 {{title}} 방송",
+      "movedTo": "{{title}}이(가) 이제 {{time}}에 {{channel}}에서 시작해요",
+      "gone": "{{title}}이(가) 더 이상 편성표에 없어요.",
+      "programme": "어떤 방송"
+    },
+    "other": "알림",
+    "otherBody": "이 버전의 앱은 아직 이 유형의 알림을 지원하지 않아요."
   },
   "settings": {
     "devices": {
@@ -8947,7 +8960,12 @@
       "testSent": "테스트 메시지를 보냈어요.",
       "unsaved": "저장 안 된 변경 사항",
       "enabledHelp": "계정의 모든 프로필에 적용돼요.",
-      "noEvents": "없음"
+      "noEvents": "없음",
+      "liveTitles": {
+        "label": "Slouchcat 밖으로 보내는 메시지에 제목과 채널 표시",
+        "help": "이 프로필에만 적용돼요. 켜면 이메일, 푸시, Telegram 알림에 제목과 채널이 표시되고, 끄면 시간만 표시돼요. Slouchcat의 알림 벨에는 항상 표시돼요.",
+        "pinLocked": "이 프로필에는 PIN이 있어요. Slouchcat 밖으로 보내는 메시지에는 제목과 채널이 표시되지 않아요."
+      }
     }
   },
   "announcements": {
@@ -9803,7 +9821,9 @@
       "empty": {
         "title": "채널이 아직 없어요",
         "body": "서버 관리자가 설정하면 채널이 여기에 표시돼요."
-      }
+      },
+      "guideHint": "지금 방송과 다음 방송",
+      "remindersHint": "Slouchcat이 알려 줄 방송"
     },
     "channels": {
       "title": "채널",
@@ -9912,14 +9932,56 @@
       "next": "다음",
       "from": "{{time}}부터",
       "remaining": "{{minutes}}분 남음",
-      "past": "이미 끝난 방송이에요. Slouchcat은 놓친 방송을 제공하지 않아요."
+      "past": "이미 끝난 방송이에요. Slouchcat은 놓친 방송을 제공하지 않아요.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "종료 시간 미정",
+      "running": "방송 중",
+      "ended": "종료",
+      "duration": "{{minutes}}분",
+      "new": "첫 방송",
+      "asOf": "{{date}} 기준 프로그램 정보",
+      "stale": "프로그램 정보를 업데이트하지 못했어요. {{date}} 기준 정보를 표시해요.",
+      "rebuilding": "프로그램 정보를 다시 만드는 중이에요. 시청은 할 수 있어요."
     },
     "guide": {
       "jumpNow": "지금",
       "today": "오늘",
       "tomorrow": "내일",
       "primeTime": "프라임 타임",
-      "searchProgram": "편성표 검색"
+      "searchProgram": "편성표 검색",
+      "day": "날짜",
+      "time": "시간",
+      "morning": "아침",
+      "noon": "점심",
+      "evening": "초저녁",
+      "late": "밤",
+      "night": "심야",
+      "otherTime": "다른 시간…",
+      "earlier": "− 2시간",
+      "later": "+ 2시간",
+      "earlierLabel": "2시간 전으로",
+      "laterLabel": "2시간 후로",
+      "noEarlier": "더 이전 방송은 없어요.",
+      "noLater": "편성표는 여기까지예요.",
+      "page": "전체 {{count}}개 중 채널 {{from}}–{{to}}",
+      "noChannels": {
+        "title": "이 그룹에 채널이 없어요",
+        "body": "다른 그룹을 선택하세요."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, 방송 중",
+      "notInGroup": "{{channel}}은(는) 선택한 그룹에 없어요.",
+      "timeChange": "서머타임 전환",
+      "withReminder": "{{cell}}, 알림 {{reminder}}",
+      "previousPage": "이전 채널",
+      "nextPage": "더 많은 채널",
+      "tools": "날짜, 시간, 그룹",
+      "keys": "편성표에서: 방향키로 방송 간 이동 · Enter 상세 정보 · 스페이스 시청 · E 알림 받기 · Home 지금 · Ctrl+←/→ 2시간 · Alt+Page Up/Down 하루 · Tab 편성표 나가기",
+      "otherTimeTitle": "시간 선택",
+      "jump": "이동",
+      "at": "{{time}} 방송",
+      "actions": "{{title}} 작업"
     },
     "player": {
       "label": "실시간 플레이어",
@@ -9998,12 +10060,14 @@
         "audio": "오디오",
         "quality": "화질",
         "help": "이 도움말",
-        "back": "메뉴 닫기, 메뉴가 없으면 플레이어 나가기"
+        "back": "메뉴 닫기, 메뉴가 없으면 플레이어 나가기",
+        "guide": "화면 위에 편성표 표시"
       },
       "listFiltered": "필터링된 목록",
       "audioButton": "오디오: {{track}}",
       "qualityButton": "화질: {{quality}}",
-      "audioOmitted": "이 채널의 소리는 변환이 필요하지만 이 서버에서는 변환용 격리 환경을 사용할 수 없습니다. 영상은 소리 없이 재생됩니다."
+      "audioOmitted": "이 채널의 소리는 변환이 필요하지만 이 서버에서는 변환용 격리 환경을 사용할 수 없습니다. 영상은 소리 없이 재생됩니다.",
+      "guide": "편성표"
     },
     "errors": {
       "unreachable": "지금은 {{channel}}에 연결할 수 없어요. Slouchcat이 계속 시도하고 있어요.",
@@ -10084,7 +10148,24 @@
     "reminder": {
       "set": "알림 받기",
       "startsIn": "{{channel}}에서 {{title}}이(가) {{minutes}}분 후 시작해요",
-      "switchOn": "지금 시청"
+      "switchOn": "지금 시청",
+      "at": "{{time}}에 알림",
+      "edit": "알림 변경",
+      "remove": "알림 해제",
+      "leadStart": "시작할 때",
+      "leadMinutes": "{{minutes}}분 전",
+      "leadDefault": "{{lead}}(기본값)",
+      "way": "알림은 Slouchcat과 계정의 알림 채널로 받아요.",
+      "saved": "알림을 저장했어요",
+      "removed": "알림을 해제했어요",
+      "past": "이 방송은 이미 시작했어요. 알림은 앞으로 방송될 프로그램에만 설정할 수 있어요.",
+      "noEpg": "프로그램 정보가 없는 채널에는 알림을 설정할 수 없어요.",
+      "limit": "이미 대기 중인 알림이 200개예요. 먼저 하나를 해제하세요.",
+      "failed": "알림을 저장하지 못했어요. 다시 시도하세요.",
+      "dialogTitle": "“{{title}}” 알림 받기",
+      "lead": "알림 시점",
+      "undo": "실행 취소",
+      "setLabel": "{{title}} 알림 받기"
     },
     "profile": {
       "block": "실시간 TV",
@@ -10110,7 +10191,57 @@
     "tv": {
       "arrangeHint": "OK로 행을 집어 올려요. ↑와 ↓로 옮기고, OK로 내려놓고, 뒤로로 취소해요.",
       "channelsHint": "OK 시청 · → 하트 · 채널 +/− 한 페이지 · 숫자: 번호로 채널 선택",
-      "playerHint": "↑ ↓ 채널 변경 · ← 채널 목록 · → 정보 · OK 조작"
+      "playerHint": "↑ ↓ 채널 변경 · ← 채널 목록 · → 정보 · OK 조작",
+      "guideHint": "OK 방송 정보 · 채널에서 OK 시청 · 채널 +/− 한 페이지 · 숫자: 번호로 채널 선택",
+      "guideOverlayHint": "OK: 방송 중이면 시청, 예정 방송이면 상세 정보 · 뒤로 또는 Guide로 닫기"
+    },
+    "programme": {
+      "channelProgramme": "채널 편성표",
+      "more": "다른 방송 시간",
+      "gone": "이 방송은 더 이상 편성표에 없어요.",
+      "toGuide": "편성표로",
+      "episode": "회차",
+      "year": "연도",
+      "seasonEpisode": "시즌 {{season}}, {{episode}}회",
+      "episodeOnly": "{{episode}}회",
+      "details": "{{title}} 상세 정보",
+      "watchLabel": "{{channel}}에서 {{title}} 시청",
+      "open": "상세 정보"
+    },
+    "reminders": {
+      "title": "알림",
+      "count_other": "알림 {{count, number}}개",
+      "reminds": "{{lead}} 알림",
+      "moved": "시간 변경됨",
+      "ambiguous": "이전 편성표 기준",
+      "editLabel": "{{title}} 알림 변경",
+      "removeLabel": "{{title}} 알림 해제",
+      "empty": {
+        "title": "알림이 없어요",
+        "body": "방송을 열고 “알림 받기”를 선택하세요."
+      },
+      "edit": "변경",
+      "remove": "해제",
+      "hint": "알림 시간이 되면 알림 벨에 항목이 표시되고, 계정의 알림 채널로 메시지도 보내요. 지난 알림은 방송이 시작되면 사라져요."
+    },
+    "search": {
+      "title": "편성표 검색",
+      "field": "방송 검색",
+      "placeholder": "제목 또는 회차 제목",
+      "when": "언제",
+      "week": "앞으로 7일",
+      "genre": "장르",
+      "allGenres": "모든 장르",
+      "start": "제목을 입력하거나 장르를 선택하세요.",
+      "none": "방송을 찾지 못했어요.",
+      "missing_other": "채널 {{count, number}}개에는 프로그램 정보가 없어요.",
+      "inGuide": "편성표에서 검색: “{{q}}”",
+      "filters": "검색 및 필터",
+      "count_other": "방송 {{count, number}}개"
+    },
+    "channelProgramme": {
+      "noEpg": "이 채널에는 프로그램 정보가 없어요.",
+      "noDay": "이 날짜의 프로그램 정보가 없어요."
     }
   }
 }

@@ -2468,7 +2468,8 @@
         "nested_compression": "Dosya birden çok kez sıkıştırılmış. Slouchcat yalnızca bir katmanı açar.",
         "zip_entries": "Zip arşivi tam olarak bir dosya içermelidir.",
         "charset_unknown": "Bilinmeyen karakter kümesi.",
-        "not_xmltv": "Dosya bir XMLTV dosyası değil."
+        "not_xmltv": "Dosya bir XMLTV dosyası değil.",
+        "epgTooLarge": "Program verisi dosyası çok büyük."
       },
       "duration": {
         "days": "{{days}} gün {{hours}} sa",
@@ -2668,7 +2669,7 @@
         },
         "removeRunning_one": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatma 5 saniye içinde sona erer.",
         "removeRunning_other": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatmalar 5 saniye içinde sona erer.",
-        "removeKept": "Tutulan kanallarda favoriler ve atamalar korunur.",
+        "removeKept": "Tutulan kanallarda favoriler ve eşleştirmeler korunur.",
         "viewersChanged_one": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
         "viewersChanged_other": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
         "details": {
@@ -2884,7 +2885,7 @@
           "blockedLocal": "Ev ağındaki hedefe izin verilmiyor",
           "wouldMiss": "Kaybolacak"
         },
-        "keptAlways": "Her zaman korunur: kendi adlarınız, kendi logolarınız, gruplar, kanal numaraları, izleyicilerin favorileri ve atamalar.",
+        "keptAlways": "Her zaman korunur: kendi adlarınız, kendi logolarınız, gruplar, kanal numaraları, izleyicilerin favorileri ve eşleştirmeler.",
         "missingNote": "Kaybolan kanallar izleyicilerden gizlenir; bilgileri kayıtlı kalır.",
         "emptyGroup": "Bu türde kayıt yok.",
         "firstOnly": "{{total}} kaydın ilk {{shown}} tanesi.",
@@ -7004,7 +7005,7 @@
       "live": {
         "title": "Yedekte Canlı TV",
         "summary": "Kaynaklar ve kanallar, ara bellek yok",
-        "holds": "Kayıtlar ve ara bellekler yedeğe dahil değildir. Kaynaklar, kanallar, atamalar ve planlamalar yedeklenir.",
+        "holds": "Kayıtlar ve ara bellekler yedeğe dahil değildir. Kaynaklar, kanallar, eşleştirmeler ve planlamalar yedeklenir.",
         "secrets": "Gizli bilgiler olmadan alınan bir yedek, kaynakların erişim bilgilerini boşaltır. Geri yüklemeden sonra kaynakların erişimini yeniden girmeniz gerekir.",
         "epg": "Program verisi ayrı bir dosyada durur ve geri yüklemeden sonra yeniden yüklenir."
       }
@@ -7194,7 +7195,8 @@
         "backlog": "birikim yaklaşık {{duration}}",
         "free": "boş",
         "noEstimate": "tahmin yok",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Program verisi"
       },
       "pausedBanner": {
         "title_one": "{{count}} görev duraklatıldı",
@@ -9130,7 +9132,18 @@
     "wish_season_available": "İsteğinizin bir sezonu hazır",
     "wish_approved": "İsteğiniz onaylandı",
     "wish_declined": "İsteğiniz reddedildi",
-    "wish_failed": "İsteğiniz başarısız oldu"
+    "wish_failed": "İsteğiniz başarısız oldu",
+    "live_reminder": "Program hatırlatıcısı",
+    "live_reminder_dropped": "Hatırlatıcı iptal edildi",
+    "live_schedule_moved": "Program saati değişti",
+    "live": {
+      "startsAt": "{{title}}, saat {{time}}, {{channel}} kanalında",
+      "movedTo": "{{title}} için yeni başlangıç: saat {{time}}, {{channel}} kanalında",
+      "gone": "{{title}} artık yayın akışında yok.",
+      "programme": "Bir program"
+    },
+    "other": "Bildirim",
+    "otherBody": "Uygulamanın bu sürümü bu türü henüz tanımıyor."
   },
   "settings": {
     "devices": {
@@ -9317,7 +9330,12 @@
       "testSent": "Test iletisi gönderildi.",
       "unsaved": "Kaydedilmemiş değişiklikler",
       "enabledHelp": "Tüm profilleriyle birlikte tüm hesap için geçerlidir.",
-      "noEvents": "Yok"
+      "noEvents": "Yok",
+      "liveTitles": {
+        "label": "Slouchcat dışındaki iletilerde başlığı ve kanalı belirt",
+        "help": "Yalnızca bu profil için geçerlidir. Anahtar açıkken e-posta, push ve Telegram hatırlatıcılarda başlığı ve kanalı belirtir; kapalıyken yalnızca saati. Slouchcat’teki zil bunları her zaman gösterir.",
+        "pinLocked": "Bu profilin PIN’i var: Slouchcat dışındaki iletiler başlığı ve kanalı hiçbir zaman belirtmez."
+      }
     }
   },
   "announcements": {
@@ -10195,18 +10213,20 @@
       "allFavorites": "Tüm favori kanallar",
       "clearRecent": "Listeyi temizle",
       "recentCleared": "“Son izlenenler” listesi boş.",
-      "recentEmpty": "En son izlediğin kanallar burada görünür.",
-      "favoritesEmpty": "Henüz favori kanal yok. Kanal listesinde kalbe dokun.",
+      "recentEmpty": "En son izlediğiniz kanallar burada görünür.",
+      "favoritesEmpty": "Henüz favori kanal yok. Kanal listesinde kalbe dokunun.",
       "entries": "Kısayollar",
       "allChannels": "Tüm kanallar",
-      "allChannelsHint": "Kanalları bul, filtrele ve izle",
-      "myChannelsHint": "Favori kanallarını gör ve sırala",
+      "allChannelsHint": "Kanalları bulun, filtreleyin ve izleyin",
+      "myChannelsHint": "Favori kanallarınızı görün ve sıralayın",
       "guide": "TV rehberi",
-      "noEpg": "Şu anda kanallar için program verisi yok. Yine de izleyebilirsin.",
+      "noEpg": "Şu anda kanallar için program verisi yok. Yine de izleyebilirsiniz.",
       "empty": {
         "title": "Henüz kanal yok",
         "body": "Kanallar, sunucu yöneticisi onları kurar kurmaz burada görünür."
-      }
+      },
+      "guideHint": "Şimdi ne var, sırada ne var",
+      "remindersHint": "Slouchcat’in size hatırlatacağı programlar"
     },
     "channels": {
       "title": "Kanallar",
@@ -10262,7 +10282,7 @@
         "remove": "{{name}} kanalını Kanallarım’dan kaldır",
         "added": "{{name}} artık Kanallarım’da.",
         "removed": "{{name}} artık Kanallarım’da değil.",
-        "failed": "Olmadı. Lütfen tekrar dene.",
+        "failed": "Olmadı. Lütfen tekrar deneyin.",
         "undo": "Geri al"
       },
       "unavailable": "Şu anda kullanılamıyor",
@@ -10308,7 +10328,7 @@
       "position": "{{name}}, {{count}} içinde {{position}}. sıra",
       "empty": {
         "title": "Henüz favori kanal yok",
-        "body": "Kanal listesinde kalbe dokun.",
+        "body": "Kanal listesinde kalbe dokunun.",
         "action": "Kanallara git"
       },
       "orderKept": "Sıra değişmedi"
@@ -10320,14 +10340,56 @@
       "next": "Sıradaki",
       "from": "{{time}} itibarıyla",
       "remaining": "{{minutes}} dk kaldı",
-      "past": "Bu bitti. Slouchcat kaçırılan programları sunmaz."
+      "past": "Bu bitti. Slouchcat kaçırılan programları sunmaz.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Bitiş bilinmiyor",
+      "running": "Şimdi yayında",
+      "ended": "Bitti",
+      "duration": "{{minutes}} dk",
+      "new": "Yeni",
+      "asOf": "Program verisi tarihi: {{date}}",
+      "stale": "Program verisi güncellenemedi. Gösterilen durumun tarihi: {{date}}.",
+      "rebuilding": "Program verisi şu anda yeniden oluşturuluyor. Yine de izleyebilirsiniz."
     },
     "guide": {
       "jumpNow": "Şimdi",
       "today": "Bugün",
       "tomorrow": "Yarın",
       "primeTime": "Prime time",
-      "searchProgram": "Rehberde ara"
+      "searchProgram": "Rehberde ara",
+      "day": "Gün",
+      "time": "Saat",
+      "morning": "Sabah",
+      "noon": "Öğle",
+      "evening": "Akşamüstü",
+      "late": "Geç akşam",
+      "night": "Gece",
+      "otherTime": "Başka bir saat…",
+      "earlier": "− 2 sa",
+      "later": "+ 2 sa",
+      "earlierLabel": "2 saat geri",
+      "laterLabel": "2 saat ileri",
+      "noEarlier": "Daha geride bir şey yok.",
+      "noLater": "Yayın akışı daha ileriye uzanmıyor.",
+      "page": "Kanallar {{from}}–{{to}} / {{count}}",
+      "noChannels": {
+        "title": "Bu grupta kanal yok",
+        "body": "Başka bir grup seçin."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, şimdi yayında",
+      "notInGroup": "{{channel}} kanalı seçilen grupta değil.",
+      "timeChange": "Saat değişikliği",
+      "withReminder": "{{cell}}, hatırlatıcı {{reminder}}",
+      "previousPage": "Önceki kanallar",
+      "nextPage": "Diğer kanallar",
+      "tools": "Gün, saat ve grup",
+      "keys": "Izgarada: ok tuşları programdan programa · Enter ayrıntılar · Boşluk izle · E hatırlat · Home şimdi · Ctrl+←/→ 2 saat · Alt+Page Up/Down bir gün · Tab ızgaradan çıkar",
+      "otherTimeTitle": "Saat seçin",
+      "jump": "Git",
+      "at": "Saat {{time}}",
+      "actions": "{{title}} için işlemler"
     },
     "player": {
       "label": "Canlı oynatıcı",
@@ -10406,12 +10468,14 @@
         "audio": "Ses",
         "quality": "Kalite",
         "help": "Bu yardım",
-        "back": "Menüyü kapatır, yoksa oynatıcıdan çıkar"
+        "back": "Menüyü kapatır, yoksa oynatıcıdan çıkar",
+        "guide": "Görüntünün üzerinde yayın akışı"
       },
       "listFiltered": "Filtrelenmiş liste",
       "audioButton": "Ses: {{track}}",
       "qualityButton": "Kalite: {{quality}}",
-      "audioOmitted": "Bu kanalın sesi dönüştürme gerektiriyor ve bunun için gereken yalıtım bu sunucuda kullanılamıyor. Görüntü sessiz oynatılıyor."
+      "audioOmitted": "Bu kanalın sesi dönüştürme gerektiriyor ve bunun için gereken yalıtım bu sunucuda kullanılamıyor. Görüntü sessiz oynatılıyor.",
+      "guide": "Yayın akışı"
     },
     "errors": {
       "unreachable": "{{channel}} şu anda erişilemiyor. Slouchcat denemeye devam ediyor.",
@@ -10422,9 +10486,9 @@
       "transcodeOff": "Bu kanal bu cihazda yalnızca dönüştürmeyle oynatılabilir ve dönüştürme bu sunucuda şu anda kapalı.",
       "gone": "Bu kanal artık yok.",
       "unavailable": "Bu kanal artık kullanılamıyor.",
-      "busy": "Sunucu meşgul. Lütfen kısa süre sonra tekrar dene.",
-      "sourceRefused": "Bu kanal için şu anda başka bağlantı kurulamıyor. Başka bir kanal dene.",
-      "failed": "Bir şeyler ters gitti. Lütfen tekrar dene.",
+      "busy": "Sunucu meşgul. Lütfen kısa süre sonra tekrar deneyin.",
+      "sourceRefused": "Bu kanal için şu anda başka bağlantı kurulamıyor. Başka bir kanal deneyin.",
+      "failed": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
       "title": "Oynatılamıyor",
       "retry": "Tekrar dene",
       "otherChannel": "Başka kanal",
@@ -10437,8 +10501,8 @@
       "action": "Başlangıca git"
     },
     "zap": {
-      "confirm": "Canlının {{offset}} gerisindesin. Kanal değiştirmek bunu siler.",
-      "pressAgain": "Değiştirmek için tekrar bas",
+      "confirm": "Canlının {{offset}} gerisindesiniz. Kanal değiştirmek bunu siler.",
+      "pressAgain": "Değiştirmek için tekrar basın",
       "switch": "Değiştir",
       "stay": "Kal",
       "dontAsk": "Bir daha sorma"
@@ -10453,7 +10517,7 @@
       "padBefore": "Erken başla",
       "padAfter": "Geç bitir",
       "keep": "Sakla",
-      "keepUntilDeleted": "sen silene kadar",
+      "keepUntilDeleted": "siz silene kadar",
       "keepLast_one": "son bölüm",
       "keepLast_other": "son {{count}} bölüm",
       "episodesKnown": "Bölümler tanınıyor. Önceden kaydedilen bölümler atlanır.",
@@ -10495,22 +10559,39 @@
     "reminder": {
       "set": "Bana hatırlat",
       "startsIn": "{{title}}, {{channel}} kanalında {{minutes}} dk sonra başlıyor",
-      "switchOn": "Şimdi izle"
+      "switchOn": "Şimdi izle",
+      "at": "Hatırlatıcı: saat {{time}}",
+      "edit": "Hatırlatıcıyı değiştir",
+      "remove": "Hatırlatıcıyı kaldır",
+      "leadStart": "başlangıçta",
+      "leadMinutes": "{{minutes}} dk önce",
+      "leadDefault": "{{lead}} (varsayılan)",
+      "way": "Hatırlatıcıyı Slouchcat’te ve hesabınızın bildirim kanalları üzerinden alırsınız.",
+      "saved": "Hatırlatıcı kaydedildi",
+      "removed": "Hatırlatıcı kaldırıldı",
+      "past": "Bu program zaten başladı. Hatırlatıcılar yalnızca ileriki programlar için kurulabilir.",
+      "noEpg": "Program verisi olmayan kanallar için hatırlatıcı yok.",
+      "limit": "Zaten 200 açık hatırlatıcınız var. Önce birini kaldırın.",
+      "failed": "Hatırlatıcı kaydedilemedi. Lütfen tekrar deneyin.",
+      "dialogTitle": "“{{title}}” için hatırlatıcı",
+      "lead": "Ne zaman",
+      "undo": "Geri al",
+      "setLabel": "{{title}} için bana hatırlat"
     },
     "profile": {
       "block": "Canlı TV",
       "liveTv": "Canlı TV",
-      "liveTvHelp": "TV izle ve programı gör.",
+      "liveTvHelp": "TV izleyin ve programı görün.",
       "recordings": "Kayıtlar",
-      "recordingsHelp": "Programları kaydet. Kayıtlar hesabın depolama alanını kullanır.",
+      "recordingsHelp": "Programları kaydedin. Kayıtlar hesabın depolama alanını kullanır.",
       "timeshift": "Zaman kaydırma",
-      "timeshiftHelp": "Canlı TV’yi duraklat ve kanala girdiğin ana kadar geri sar.",
-      "needsLive": "Önce Canlı TV’yi aç.",
+      "timeshiftHelp": "Canlı TV’yi duraklatın ve kanala girdiğiniz ana kadar geri sarın.",
+      "needsLive": "Önce Canlı TV’yi açın.",
       "on": "açık",
       "off": "kapalı",
       "summary": "Canlı TV: {{state}}",
       "noAgeCheck": "Canlı TV, kanalın yayınladığı her şeyi gösterir. Slouchcat kanalların veya programların yaş sınırını denetlemez.",
-      "capped": "Hesabın için etkin değil. Sunucu yöneticisi bunu değiştirebilir.",
+      "capped": "Hesabınız için etkin değil. Sunucu yöneticisi bunu değiştirebilir.",
       "confirm": {
         "title": "{{name}} için Canlı TV açılsın mı?",
         "body": "{{name}} bundan sonra tüm kanalları ve programları yaş denetimi olmadan görecek.",
@@ -10521,7 +10602,60 @@
     "tv": {
       "arrangeHint": "OK bir satırı alır. ↑ ve ↓ ile taşıyın, OK bırakır, Geri iptal eder.",
       "channelsHint": "OK izler · → kalp · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
-      "playerHint": "↑ ↓ kanal değiştir · ← kanal listesi · → bilgi · OK kumandalar"
+      "playerHint": "↑ ↓ kanal değiştir · ← kanal listesi · → bilgi · OK kumandalar",
+      "guideHint": "OK programı gösterir · Kanalda OK izler · Kanal +/− bir sayfa · Rakamlar: numarayla kanal",
+      "guideOverlayHint": "OK: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Geri veya Guide kapatır"
+    },
+    "programme": {
+      "channelProgramme": "Kanal yayın akışı",
+      "more": "Diğer yayın saatleri",
+      "gone": "Bu program artık yayın akışında yok.",
+      "toGuide": "Yayın akışına git",
+      "episode": "Bölüm",
+      "year": "Yıl",
+      "seasonEpisode": "{{season}}. sezon, {{episode}}. bölüm",
+      "episodeOnly": "{{episode}}. bölüm",
+      "details": "Ayrıntılar: {{title}}",
+      "watchLabel": "{{title}} programını {{channel}} kanalında izle",
+      "open": "Ayrıntılar"
+    },
+    "reminders": {
+      "title": "Hatırlatıcılar",
+      "count_one": "{{count, number}} hatırlatıcı",
+      "count_other": "{{count, number}} hatırlatıcı",
+      "reminds": "Hatırlatma: {{lead}}",
+      "moved": "Saat değişti",
+      "ambiguous": "Önceki yayın akışına göre",
+      "editLabel": "{{title}} hatırlatıcısını değiştir",
+      "removeLabel": "{{title}} hatırlatıcısını kaldır",
+      "empty": {
+        "title": "Hatırlatıcı yok",
+        "body": "Bir program açın ve “Bana hatırlat” seçeneğini seçin."
+      },
+      "edit": "Değiştir",
+      "remove": "Kaldır",
+      "hint": "Hatırlatma zamanı geldiğinde zilde bir kayıt görünür ve hesabınızın bildirim kanalları üzerinden bir ileti gönderilir. Geçmiş hatırlatıcılar program başladıktan sonra kaybolur."
+    },
+    "search": {
+      "title": "Yayın akışında ara",
+      "field": "Program ara",
+      "placeholder": "Başlık veya bölüm başlığı",
+      "when": "Ne zaman",
+      "week": "Sonraki 7 gün",
+      "genre": "Tür",
+      "allGenres": "Tüm türler",
+      "start": "Bir başlık girin veya bir tür seçin.",
+      "none": "Program bulunamadı.",
+      "missing_one": "{{count, number}} kanal için program verisi yok.",
+      "missing_other": "{{count, number}} kanal için program verisi yok.",
+      "inGuide": "TV rehberinde ara: “{{q}}”",
+      "filters": "Arama ve filtreler",
+      "count_one": "{{count, number}} program",
+      "count_other": "{{count, number}} program"
+    },
+    "channelProgramme": {
+      "noEpg": "Bu kanal için program verisi yok.",
+      "noDay": "Bu gün için program verisi yok."
     }
   }
 }

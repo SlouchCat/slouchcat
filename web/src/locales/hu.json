@@ -2468,7 +2468,8 @@
         "nested_compression": "A fájl többszörösen van tömörítve. A Slouchcat csak egy réteget bont ki.",
         "zip_entries": "A zip-archívumnak pontosan egy fájlt kell tartalmaznia.",
         "charset_unknown": "Ismeretlen karakterkészlet.",
-        "not_xmltv": "A fájl nem XMLTV-fájl."
+        "not_xmltv": "A fájl nem XMLTV-fájl.",
+        "epgTooLarge": "A műsoradat-fájl túl nagy."
       },
       "duration": {
         "days": "{{days}} nap {{hours}} óra",
@@ -7194,7 +7195,8 @@
         "backlog": "elmaradás kb. {{duration}}",
         "free": "szabad",
         "noEstimate": "nincs becslés",
-        "line": "{{pool}}: {{workers}} · {{state}}"
+        "line": "{{pool}}: {{workers}} · {{state}}",
+        "epg": "Műsoradat"
       },
       "pausedBanner": {
         "title_one": "{{count}} feladat szünetel",
@@ -9130,7 +9132,18 @@
     "wish_season_available": "A kívánt sorozat egyik évada megérkezett",
     "wish_approved": "A kívánsága jóváhagyva",
     "wish_declined": "A kívánságát elutasították",
-    "wish_failed": "A kívánsága meghiúsult"
+    "wish_failed": "A kívánsága meghiúsult",
+    "live_reminder": "Műsor-emlékeztető",
+    "live_reminder_dropped": "Az emlékeztető elmarad",
+    "live_schedule_moved": "Időpontváltozás",
+    "live": {
+      "startsAt": "{{title}} {{time}} órakor itt: {{channel}}",
+      "movedTo": "{{title}} mostantól {{time}} órakor kezdődik itt: {{channel}}",
+      "gone": "{{title}} már nem szerepel a műsorrendben.",
+      "programme": "Egy műsor"
+    },
+    "other": "Értesítés",
+    "otherBody": "Az alkalmazás ezen verziója még nem ismeri ezt a fajtát."
   },
   "settings": {
     "devices": {
@@ -9317,7 +9330,12 @@
       "testSent": "A tesztüzenet elküldve.",
       "unsaved": "Nem mentett módosítások",
       "enabledHelp": "Az egész fiókra érvényes az összes profiljával.",
-      "noEvents": "Nincs"
+      "noEvents": "Nincs",
+      "liveTitles": {
+        "label": "Cím és csatorna megnevezése a Slouchcaton kívüli üzenetekben",
+        "help": "Csak erre a profilra érvényes. Bekapcsolva az e-mail, a push és a Telegram az emlékeztetőkben megnevezi a címet és a csatornát, kikapcsolva csak az időpontot. A Slouchcat csengője mindig megnevezi őket.",
+        "pinLocked": "Ennek a profilnak PIN-kódja van: a Slouchcaton kívüli üzenetek soha nem nevezik meg a címet és a csatornát."
+      }
     }
   },
   "announcements": {
@@ -10196,17 +10214,19 @@
       "clearRecent": "Lista törlése",
       "recentCleared": "A „Legutóbb nézett” lista üres.",
       "recentEmpty": "Az utoljára nézett csatornák itt jelennek meg.",
-      "favoritesEmpty": "Még nincs kedvenc csatorna. Koppints a szívre a csatornalistában.",
+      "favoritesEmpty": "Még nincs kedvenc csatorna. Koppintson a szívre a csatornalistában.",
       "entries": "Parancsikonok",
       "allChannels": "Összes csatorna",
       "allChannelsHint": "Csatornák keresése, szűrése és nézése",
-      "myChannelsHint": "Kedvenc csatornáid megtekintése és rendezése",
+      "myChannelsHint": "Kedvenc csatornák megtekintése és rendezése",
       "guide": "TV-műsor",
-      "noEpg": "Most nincs műsoradat a csatornákhoz. Nézni így is tudod őket.",
+      "noEpg": "Most nincs műsoradat a csatornákhoz. Nézni így is tudja őket.",
       "empty": {
         "title": "Még nincs csatorna",
         "body": "A csatornák itt jelennek meg, amint a kiszolgáló-adminisztrátor beállítja őket."
-      }
+      },
+      "guideHint": "Mi megy most, mi jön ezután",
+      "remindersHint": "Műsorok, amelyekre a Slouchcat emlékezteti"
     },
     "channels": {
       "title": "Csatornák",
@@ -10262,7 +10282,7 @@
         "remove": "{{name}} eltávolítása a Saját csatornáimból",
         "added": "{{name}} mostantól a Saját csatornáim között van.",
         "removed": "{{name}} már nincs a Saját csatornáim között.",
-        "failed": "Ez nem sikerült. Próbáld újra.",
+        "failed": "Ez nem sikerült. Próbálja újra.",
         "undo": "Visszavonás"
       },
       "unavailable": "Jelenleg nem elérhető",
@@ -10308,7 +10328,7 @@
       "position": "{{name}}, {{position}}. hely / {{count}}",
       "empty": {
         "title": "Még nincs kedvenc csatorna",
-        "body": "Koppints a szívre a csatornalistában.",
+        "body": "Koppintson a szívre a csatornalistában.",
         "action": "Ugrás a csatornákhoz"
       },
       "orderKept": "A sorrend nem változott"
@@ -10320,14 +10340,56 @@
       "next": "Következő",
       "from": "{{time}}-tól",
       "remaining": "{{minutes}} perc van hátra",
-      "past": "Ez véget ért. A Slouchcat nem kínál lekésett műsorokat."
+      "past": "Ez véget ért. A Slouchcat nem kínál lekésett műsorokat.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Vége ismeretlen",
+      "running": "Most megy",
+      "ended": "Véget ért",
+      "duration": "{{minutes}} perc",
+      "new": "Új",
+      "asOf": "Műsoradat, állapot: {{date}}",
+      "stale": "Nem sikerült frissíteni a műsoradatot. A megjelenített állapot dátuma: {{date}}.",
+      "rebuilding": "A műsoradat éppen újraépül. Nézni így is lehet."
     },
     "guide": {
       "jumpNow": "Most",
       "today": "Ma",
       "tomorrow": "Holnap",
       "primeTime": "Főműsoridő",
-      "searchProgram": "Keresés a műsorfüzetben"
+      "searchProgram": "Keresés a műsorfüzetben",
+      "day": "Nap",
+      "time": "Időpont",
+      "morning": "Reggel",
+      "noon": "Dél",
+      "evening": "Kora este",
+      "late": "Késő este",
+      "night": "Éjszaka",
+      "otherTime": "Más időpont…",
+      "earlier": "− 2 óra",
+      "later": "+ 2 óra",
+      "earlierLabel": "2 órával vissza",
+      "laterLabel": "2 órával előre",
+      "noEarlier": "Korábbra nincs semmi.",
+      "noLater": "A műsorfüzet nem tart tovább.",
+      "page": "Csatornák: {{from}}–{{to}} / {{count}}",
+      "noChannels": {
+        "title": "Ebben a csoportban nincs csatorna",
+        "body": "Válasszon másik csoportot."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, most megy",
+      "notInGroup": "{{channel}}: nem tartozik a kiválasztott csoporthoz.",
+      "timeChange": "Óraátállítás",
+      "withReminder": "{{cell}}, emlékeztető: {{reminder}}",
+      "previousPage": "Előző csatornák",
+      "nextPage": "További csatornák",
+      "tools": "Nap, időpont és csoport",
+      "keys": "A rácsban: nyílbillentyűk műsorról műsorra · Enter részletek · szóköz megnézés · E emlékeztető · Home most · Ctrl+←/→ 2 óra · Alt+Page Up/Down egy nap · Tab kilép a rácsból",
+      "otherTimeTitle": "Időpont kiválasztása",
+      "jump": "Ugrás",
+      "at": "{{time}} órakor",
+      "actions": "Műveletek: {{title}}"
     },
     "player": {
       "label": "Élő lejátszó",
@@ -10406,12 +10468,14 @@
         "audio": "Hang",
         "quality": "Minőség",
         "help": "Ez a súgó",
-        "back": "Bezárja a menüt, egyébként kilép a lejátszóból"
+        "back": "Bezárja a menüt, egyébként kilép a lejátszóból",
+        "guide": "Műsorfüzet a kép fölött"
       },
       "listFiltered": "Szűrt lista",
       "audioButton": "Hang: {{track}}",
       "qualityButton": "Minőség: {{quality}}",
-      "audioOmitted": "Ennek a csatornának a hangja átalakítást igényel, de az ehhez szükséges elszigetelés nem érhető el ezen a szerveren. A kép hang nélkül megy."
+      "audioOmitted": "Ennek a csatornának a hangja átalakítást igényel, de az ehhez szükséges elszigetelés nem érhető el ezen a szerveren. A kép hang nélkül megy.",
+      "guide": "Műsorfüzet"
     },
     "errors": {
       "unreachable": "{{channel}} most nem érhető el. A Slouchcat tovább próbálkozik.",
@@ -10422,9 +10486,9 @@
       "transcodeOff": "Ez a csatorna ezen az eszközön csak átalakítással játszható le, az átalakítás pedig most ki van kapcsolva ezen a kiszolgálón.",
       "gone": "Ez a csatorna már nem létezik.",
       "unavailable": "Ez a csatorna már nem érhető el.",
-      "busy": "A kiszolgáló elfoglalt. Próbáld újra egy kis idő múlva.",
-      "sourceRefused": "Ehhez a csatornához most nem lehetséges további kapcsolat. Próbálj másik csatornát.",
-      "failed": "Hiba történt. Próbáld újra.",
+      "busy": "A kiszolgáló elfoglalt. Próbálja újra egy kis idő múlva.",
+      "sourceRefused": "Ehhez a csatornához most nem lehetséges további kapcsolat. Próbáljon másik csatornát.",
+      "failed": "Hiba történt. Próbálja újra.",
       "title": "Nem játszható le",
       "retry": "Újrapróbálás",
       "otherChannel": "Másik csatorna",
@@ -10438,10 +10502,10 @@
     },
     "zap": {
       "confirm": "{{offset}} van lemaradva az élőtől. A csatornaváltás elveti ezt.",
-      "pressAgain": "Nyomd meg újra a váltáshoz",
+      "pressAgain": "Nyomja meg újra a váltáshoz",
       "switch": "Váltás",
       "stay": "Maradás",
-      "dontAsk": "Ne kérdezd újra"
+      "dontAsk": "Ne kérdezze újra"
     },
     "rec": {
       "record": "Felvétel",
@@ -10453,7 +10517,7 @@
       "padBefore": "Korábbi kezdés",
       "padAfter": "Későbbi befejezés",
       "keep": "Megtartás",
-      "keepUntilDeleted": "amíg nem törlöd",
+      "keepUntilDeleted": "amíg nem törli",
       "keepLast_one": "az utolsó epizód",
       "keepLast_other": "az utolsó {{count}} epizód",
       "episodesKnown": "Az epizódok felismerhetők. A már felvett epizódok kimaradnak.",
@@ -10493,9 +10557,26 @@
       "timeChanged": "Új időpont a műsorváltozás után: {{from}}–{{to}}."
     },
     "reminder": {
-      "set": "Emlékeztess",
+      "set": "Emlékeztessen",
       "startsIn": "{{title}} {{minutes}} perc múlva kezdődik itt: {{channel}}",
-      "switchOn": "Megnézem most"
+      "switchOn": "Megnézem most",
+      "at": "Emlékeztető {{time}} órakor",
+      "edit": "Emlékeztető módosítása",
+      "remove": "Emlékeztető eltávolítása",
+      "leadStart": "kezdéskor",
+      "leadMinutes": "{{minutes}} perccel előtte",
+      "leadDefault": "{{lead}} (alapértelmezett)",
+      "way": "Az emlékeztetőt a Slouchcatben és a fiókja értesítési csatornáin kapja meg.",
+      "saved": "Emlékeztető mentve",
+      "removed": "Emlékeztető eltávolítva",
+      "past": "Ez a műsor már elkezdődött. Emlékeztető csak későbbi műsorokhoz állítható be.",
+      "noEpg": "Műsoradat nélküli csatornákhoz nincs emlékeztető.",
+      "limit": "Már 200 nyitott emlékeztetője van. Előbb távolítson el egyet.",
+      "failed": "Az emlékeztetőt nem sikerült menteni. Próbálja újra.",
+      "dialogTitle": "Emlékeztető: „{{title}}”",
+      "lead": "Időpont",
+      "undo": "Visszavonás",
+      "setLabel": "Emlékeztető: {{title}}"
     },
     "profile": {
       "block": "Élő TV",
@@ -10505,23 +10586,76 @@
       "recordingsHelp": "Műsorok felvétele. A felvételek a fiók tárhelyét használják.",
       "timeshift": "Időeltolás",
       "timeshiftHelp": "Az élő TV szüneteltetése és visszatekerése a behangolásig.",
-      "needsLive": "Először kapcsold be az Élő TV-t.",
+      "needsLive": "Először kapcsolja be az Élő TV-t.",
       "on": "be",
       "off": "ki",
       "summary": "Élő TV: {{state}}",
       "noAgeCheck": "Az Élő TV mindent mutat, amit a csatorna sugároz. A Slouchcat nem ellenőrzi a csatornák és műsorok korhatárát.",
-      "capped": "A fiókodnál nincs engedélyezve. A kiszolgáló-adminisztrátor megváltoztathatja.",
+      "capped": "A fiókjánál nincs engedélyezve. A kiszolgáló-adminisztrátor megváltoztathatja.",
       "confirm": {
-        "title": "Bekapcsolod az Élő TV-t ennél a profilnál: {{name}}?",
+        "title": "Bekapcsolja az Élő TV-t ennél a profilnál: {{name}}?",
         "body": "{{name}} ezután korellenőrzés nélkül látja az összes csatornát és műsort.",
         "action": "Bekapcsolás",
         "cancel": "Mégse"
       }
     },
     "tv": {
-      "arrangeHint": "Az OK felvesz egy sort. A ↑ és ↓ gombbal mozgathatod, az OK leteszi, a Vissza megszakítja.",
+      "arrangeHint": "Az OK felvesz egy sort. A ↑ és ↓ gombbal mozgathatja, az OK leteszi, a Vissza megszakítja.",
       "channelsHint": "OK megnézi · → szív · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
-      "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők"
+      "playerHint": "↑ ↓ csatornaváltás · ← csatornalista · → infó · OK vezérlők",
+      "guideHint": "OK megmutatja a műsort · OK a csatornán megnézi · Csatorna +/− egy oldal · Számjegyek: csatorna szám szerint",
+      "guideOverlayHint": "OK: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Vissza vagy Guide bezárja"
+    },
+    "programme": {
+      "channelProgramme": "A csatorna műsora",
+      "more": "További időpontok",
+      "gone": "Ez a műsor már nem szerepel a műsorrendben.",
+      "toGuide": "A műsorfüzethez",
+      "episode": "Epizód",
+      "year": "Év",
+      "seasonEpisode": "{{season}}. évad, {{episode}}. epizód",
+      "episodeOnly": "{{episode}}. epizód",
+      "details": "Részletek: {{title}}",
+      "watchLabel": "{{title}} megnézése itt: {{channel}}",
+      "open": "Részletek"
+    },
+    "reminders": {
+      "title": "Emlékeztetők",
+      "count_one": "{{count, number}} emlékeztető",
+      "count_other": "{{count, number}} emlékeztető",
+      "reminds": "Emlékeztet: {{lead}}",
+      "moved": "Új időpont",
+      "ambiguous": "A korábbi műsorrend szerint",
+      "editLabel": "Emlékeztető módosítása: {{title}}",
+      "removeLabel": "Emlékeztető eltávolítása: {{title}}",
+      "empty": {
+        "title": "Nincsenek emlékeztetők",
+        "body": "Nyisson meg egy műsort, és válassza az „Emlékeztessen” lehetőséget."
+      },
+      "edit": "Módosítás",
+      "remove": "Eltávolítás",
+      "hint": "Az emlékeztető idején bejegyzés jelenik meg a csengőben, és üzenet érkezik a fiókja értesítési csatornáin. A lejárt emlékeztetők a műsor kezdete után eltűnnek."
+    },
+    "search": {
+      "title": "Keresés a műsorfüzetben",
+      "field": "Műsorok keresése",
+      "placeholder": "Cím vagy epizódcím",
+      "when": "Mikor",
+      "week": "Következő 7 nap",
+      "genre": "Műfaj",
+      "allGenres": "Minden műfaj",
+      "start": "Adjon meg egy címet, vagy válasszon műfajt.",
+      "none": "Nem található műsor.",
+      "missing_one": "{{count, number}} csatornához nincs műsoradat.",
+      "missing_other": "{{count, number}} csatornához nincs műsoradat.",
+      "inGuide": "Keresés a TV-műsorban: „{{q}}”",
+      "filters": "Keresés és szűrők",
+      "count_one": "{{count, number}} műsor",
+      "count_other": "{{count, number}} műsor"
+    },
+    "channelProgramme": {
+      "noEpg": "Ehhez a csatornához nincs műsoradat.",
+      "noDay": "Erre a napra nincs műsoradat."
     }
   }
 }

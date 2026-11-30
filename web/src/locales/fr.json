@@ -2546,7 +2546,8 @@
         "nested_compression": "Le fichier est compressé plusieurs fois. Slouchcat ne décompresse qu’une seule couche.",
         "zip_entries": "L’archive zip doit contenir exactement un fichier.",
         "charset_unknown": "Jeu de caractères inconnu.",
-        "not_xmltv": "Le fichier n’est pas un fichier XMLTV."
+        "not_xmltv": "Le fichier n’est pas un fichier XMLTV.",
+        "epgTooLarge": "Le fichier de données de programme est trop volumineux."
       },
       "duration": {
         "days": "{{days}} j {{hours}} h",
@@ -7500,7 +7501,8 @@
         "backlog": "retard d’environ {{duration}}",
         "free": "libre",
         "noEstimate": "sans estimation",
-        "line": "{{pool}} : {{workers}} · {{state}}"
+        "line": "{{pool}} : {{workers}} · {{state}}",
+        "epg": "Données de programme"
       },
       "pausedBanner": {
         "title_one": "{{count}} tâche en pause",
@@ -9496,7 +9498,18 @@
     "wish_season_available": "Une saison de votre souhait est disponible",
     "wish_approved": "Votre souhait est approuvé",
     "wish_declined": "Votre souhait a été refusé",
-    "wish_failed": "Votre souhait a échoué"
+    "wish_failed": "Votre souhait a échoué",
+    "live_reminder": "Rappel d’émission",
+    "live_reminder_dropped": "Rappel annulé",
+    "live_schedule_moved": "Émission déplacée",
+    "live": {
+      "startsAt": "{{title}} à {{time}} sur {{channel}}",
+      "movedTo": "{{title}} commence désormais à {{time}} sur {{channel}}",
+      "gone": "{{title}} ne figure plus au programme.",
+      "programme": "Une émission"
+    },
+    "other": "Notification",
+    "otherBody": "Cette version de l’app ne connaît pas encore ce type de notification."
   },
   "settings": {
     "devices": {
@@ -9687,7 +9700,12 @@
       "testSent": "Message de test envoyé.",
       "unsaved": "Modifications non enregistrées",
       "enabledHelp": "S’applique à l’ensemble du compte et à tous ses profils.",
-      "noEvents": "Aucun"
+      "noEvents": "Aucun",
+      "liveTitles": {
+        "label": "Indiquer le titre et la chaîne dans les messages hors de Slouchcat",
+        "help": "S’applique uniquement à ce profil. Réglage activé, l’e-mail, les notifications push et Telegram indiquent le titre et la chaîne dans les rappels ; sinon, seulement l’heure. La cloche de Slouchcat les indique toujours.",
+        "pinLocked": "Ce profil a un code PIN : les messages hors de Slouchcat n’indiquent jamais le titre ni la chaîne."
+      }
     }
   },
   "announcements": {
@@ -10609,7 +10627,9 @@
       "empty": {
         "title": "Aucune chaîne",
         "body": "Les chaînes apparaissent ici dès que l’administrateur du serveur les a configurées."
-      }
+      },
+      "guideHint": "En ce moment et à suivre",
+      "remindersHint": "Les émissions que Slouchcat vous rappellera"
     },
     "channels": {
       "title": "Chaînes",
@@ -10728,14 +10748,56 @@
       "next": "Ensuite",
       "from": "dès {{time}}",
       "remaining": "{{minutes}} min restantes",
-      "past": "Terminée. Slouchcat ne propose pas les émissions manquées."
+      "past": "Terminée. Slouchcat ne propose pas les émissions manquées.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Fin inconnue",
+      "running": "En cours",
+      "ended": "Terminée",
+      "duration": "{{minutes}} min",
+      "new": "Inédit",
+      "asOf": "Données de programme du {{date}}",
+      "stale": "Les données de programme n’ont pas pu être mises à jour. Affichage des données du {{date}}.",
+      "rebuilding": "Les données de programme sont en cours de reconstruction. Vous pouvez quand même regarder la TV."
     },
     "guide": {
       "jumpNow": "Maintenant",
       "today": "Aujourd’hui",
       "tomorrow": "Demain",
       "primeTime": "Prime time",
-      "searchProgram": "Rechercher dans le guide"
+      "searchProgram": "Rechercher dans le guide",
+      "day": "Jour",
+      "time": "Heure",
+      "morning": "Matin",
+      "noon": "Midi",
+      "evening": "Début de soirée",
+      "late": "Fin de soirée",
+      "night": "Nuit",
+      "otherTime": "Autre heure…",
+      "earlier": "− 2 h",
+      "later": "+ 2 h",
+      "earlierLabel": "2 heures en arrière",
+      "laterLabel": "2 heures en avant",
+      "noEarlier": "Il n’y a rien plus tôt.",
+      "noLater": "Le guide ne va pas plus loin.",
+      "page": "Chaînes {{from}}–{{to}} sur {{count}}",
+      "noChannels": {
+        "title": "Aucune chaîne dans ce groupe",
+        "body": "Choisissez un autre groupe."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, en cours",
+      "notInGroup": "La chaîne {{channel}} ne fait pas partie du groupe choisi.",
+      "timeChange": "Changement d’heure",
+      "withReminder": "{{cell}}, rappel {{reminder}}",
+      "previousPage": "Chaînes précédentes",
+      "nextPage": "Chaînes suivantes",
+      "tools": "Jour, heure et groupe",
+      "keys": "Dans la grille : flèches d’une émission à l’autre · Entrée détails · Espace regarder · E rappel · Début maintenant · Ctrl+←/→ 2 heures · Alt+Pg préc./Pg suiv. un jour · Tab quitte la grille",
+      "otherTimeTitle": "Choisir une heure",
+      "jump": "Aller",
+      "at": "À {{time}}",
+      "actions": "Actions pour {{title}}"
     },
     "player": {
       "label": "Lecteur TV en direct",
@@ -10814,12 +10876,14 @@
         "audio": "Audio",
         "quality": "Qualité",
         "help": "Cette aide",
-        "back": "Fermer le menu, sinon quitter le lecteur"
+        "back": "Fermer le menu, sinon quitter le lecteur",
+        "guide": "Guide sur l’image"
       },
       "listFiltered": "Liste filtrée",
       "audioButton": "Audio : {{track}}",
       "qualityButton": "Qualité : {{quality}}",
-      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son."
+      "audioOmitted": "Le son de cette chaîne nécessite une conversion, et le confinement prévu pour celle-ci n’est pas disponible sur ce serveur. L’image est lue sans son.",
+      "guide": "Guide"
     },
     "errors": {
       "unreachable": "{{channel}} est injoignable pour le moment. Slouchcat continue d’essayer.",
@@ -10906,7 +10970,24 @@
     "reminder": {
       "set": "Me le rappeler",
       "startsIn": "{{title}} commence dans {{minutes}} min sur {{channel}}",
-      "switchOn": "Regarder maintenant"
+      "switchOn": "Regarder maintenant",
+      "at": "Rappel à {{time}}",
+      "edit": "Modifier le rappel",
+      "remove": "Supprimer le rappel",
+      "leadStart": "au début",
+      "leadMinutes": "{{minutes}} min avant",
+      "leadDefault": "{{lead}} (par défaut)",
+      "way": "Vous recevez le rappel dans Slouchcat et sur les canaux de notification de votre compte.",
+      "saved": "Rappel enregistré",
+      "removed": "Rappel supprimé",
+      "past": "Cette émission a déjà commencé. Les rappels ne concernent que les émissions à venir.",
+      "noEpg": "Pas de rappels pour les chaînes sans données de programme.",
+      "limit": "Vous avez déjà 200 rappels en attente. Supprimez-en d’abord un.",
+      "failed": "Le rappel n’a pas pu être enregistré. Veuillez réessayer.",
+      "dialogTitle": "Rappel pour « {{title}} »",
+      "lead": "Quand",
+      "undo": "Annuler",
+      "setLabel": "Créer un rappel pour {{title}}"
     },
     "profile": {
       "block": "TV en direct",
@@ -10932,7 +11013,63 @@
     "tv": {
       "arrangeHint": "OK saisit une ligne. Déplacez-la avec ↑ et ↓, OK la dépose, Retour annule.",
       "channelsHint": "OK regarde · → cœur · Chaîne +/− une page · Chiffres : chaîne par numéro",
-      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes"
+      "playerHint": "↑ ↓ changer de chaîne · ← liste des chaînes · → infos · OK commandes",
+      "guideHint": "OK affiche l’émission · OK sur la chaîne regarde · Chaîne +/− une page · Chiffres : chaîne par numéro",
+      "guideOverlayHint": "OK : regarder une émission en cours, ou voir les détails d’une émission à venir · Retour ou Guide ferme"
+    },
+    "programme": {
+      "channelProgramme": "Programme de la chaîne",
+      "more": "Autres diffusions",
+      "gone": "Cette émission ne figure plus au programme.",
+      "toGuide": "Aller au guide",
+      "episode": "Épisode",
+      "year": "Année",
+      "seasonEpisode": "Saison {{season}}, épisode {{episode}}",
+      "episodeOnly": "Épisode {{episode}}",
+      "details": "Détails : {{title}}",
+      "watchLabel": "Regarder {{title}} sur {{channel}}",
+      "open": "Détails"
+    },
+    "reminders": {
+      "title": "Rappels",
+      "count_one": "{{count, number}} rappel",
+      "count_many": "{{count, number}} de rappels",
+      "count_other": "{{count, number}} rappels",
+      "reminds": "Rappel {{lead}}",
+      "moved": "Horaire modifié",
+      "ambiguous": "Selon l’ancien programme",
+      "editLabel": "Modifier le rappel pour {{title}}",
+      "removeLabel": "Supprimer le rappel pour {{title}}",
+      "empty": {
+        "title": "Aucun rappel",
+        "body": "Ouvrez une émission et choisissez « Me le rappeler »."
+      },
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "hint": "À l’heure du rappel, une entrée apparaît dans la cloche et un message part sur les canaux de notification de votre compte. Les rappels passés disparaissent une fois l’émission commencée."
+    },
+    "search": {
+      "title": "Rechercher dans le guide",
+      "field": "Rechercher des émissions",
+      "placeholder": "Titre ou titre d’épisode",
+      "when": "Quand",
+      "week": "7 prochains jours",
+      "genre": "Genre",
+      "allGenres": "Tous les genres",
+      "start": "Saisissez un titre ou choisissez un genre.",
+      "none": "Aucune émission trouvée.",
+      "missing_one": "Aucune donnée de programme pour {{count, number}} chaîne.",
+      "missing_many": "Aucune donnée de programme pour {{count, number}} de chaînes.",
+      "missing_other": "Aucune donnée de programme pour {{count, number}} chaînes.",
+      "inGuide": "Rechercher dans le guide TV : « {{q}} »",
+      "filters": "Recherche et filtres",
+      "count_one": "{{count, number}} émission",
+      "count_many": "{{count, number}} d’émissions",
+      "count_other": "{{count, number}} émissions"
+    },
+    "channelProgramme": {
+      "noEpg": "Aucune donnée de programme pour cette chaîne.",
+      "noDay": "Aucune donnée de programme pour ce jour."
     }
   }
 }
