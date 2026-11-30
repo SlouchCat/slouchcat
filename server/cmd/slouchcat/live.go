@@ -170,7 +170,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	mapping.Watch(cat)
 	// The programme images come only from public addresses (SM-13): a fetcher of no source.
 	guide := epg.NewGuide(epg.GuideOptions{DB: d.db, EPG: epgSvc.File, Channels: viewer,
-		Fetch: catalog.NewHTTPFetcher(catalog.FetcherOptions{HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)}),
+		Fetch:    catalog.NewHTTPFetcher(catalog.FetcherOptions{HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)}),
 		CacheDir: d.cfg.CacheDir, Log: d.log})
 	viewer.WithProgrammes(guide)
 	rem := reminder.New(reminder.Options{DB: d.db, Channels: viewer, Programmes: guide, Notifier: d.notify, Queue: d.queue, Log: d.log})
@@ -205,20 +205,20 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	}
 	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, manage: cat, programmes: guide, reminders: rem,
 		epgSources: epgSvc, mappings: mapping, run: func(ctx context.Context) {
-		defer removeTargets()
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			if err := streams.Run(ctx); err != nil {
-				d.log.Warn("live stream management stopped", "err", err)
+			defer removeTargets()
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				if err := streams.Run(ctx); err != nil {
+					d.log.Warn("live stream management stopped", "err", err)
+				}
+			}()
+			if err := sess.Run(ctx); err != nil {
+				d.log.Warn("live sessions stopped", "err", err)
 			}
-		}()
-		if err := sess.Run(ctx); err != nil {
-			d.log.Warn("live sessions stopped", "err", err)
-		}
-		<-done
-		liveTC.Close()
-	}, close: epgSvc.Close}, nil
+			<-done
+			liveTC.Close()
+		}, close: epgSvc.Close}, nil
 }
 
 // liveHostNetwork reports whether the server sits in the household's network with an interface
