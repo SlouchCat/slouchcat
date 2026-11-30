@@ -183,9 +183,20 @@ export function LivePlayerPage() {
     if (zapGroup !== undefined && !groups.some((group) => group.id === zapGroup)) {
       options.push({ value: String(zapGroup), label: t('live.channels.group') });
     }
-    if (listValue === 'own') options.push({ value: 'own', label: t('live.player.listFiltered') });
+    // A filtered list says the entry of «Gruppe» it holds, as the apps do: «Meine Sender» or the
+    // group (by its name, «Gruppe» while unknown); only without one «Gefilterte Liste».
+    if (listValue === 'own') {
+      const { fav, group } = searchOfList(list);
+      const label = fav
+        ? t('live.channels.myChannels')
+        : group !== undefined
+          ? (groupFacets.data?.group?.find((entry) => entry.id === group)?.name ??
+            t('live.channels.group'))
+          : t('live.player.listFiltered');
+      options.push({ value: 'own', label });
+    }
     return options;
-  }, [groupFacets.data, listValue, t, zapGroup]);
+  }, [groupFacets.data, list, listValue, t, zapGroup]);
   // Every channel for the number entry: the zapping list may be the favourites.
   const all = useQuery(liveChannelListQuery({}, ZAP_PAGE));
   const known = useMemo(() => {

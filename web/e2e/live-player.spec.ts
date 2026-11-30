@@ -279,6 +279,30 @@ test('an unknown group of the address says «Gruppe»', async ({ page }) => {
   await expect(choice.locator('option:checked')).toHaveText('Gruppe');
 });
 
+test('a filtered list names its entry of «Gruppe», as the apps do', async ({ page }) => {
+  const all = Array.from({ length: 4 }, (_, i) =>
+    channel(i + 1, { groupIds: [2], favorite: i < 2 }),
+  );
+  await stubPlayer(page, { channels: all, groups: [{ id: 2, name: 'Testgruppe 02' }] });
+  const chosen = async (list: string) => {
+    await page.goto(`/live/watch/2?list=${encodeURIComponent(list)}`);
+    await expect(page.getByRole('heading', { level: 1, name: '2 Testkanal 2' })).toBeVisible();
+    await page.keyboard.press('c');
+    return page
+      .getByRole('region', { name: 'Senderliste' })
+      .getByRole('combobox', { name: 'Liste wählen' })
+      .locator('option:checked');
+  };
+  // A group with another filter: the group by its name, not «Gefilterte Liste».
+  await expect(await chosen('group=2&country=DE')).toHaveText('Testgruppe 02');
+  // «Meine Sender» with another filter.
+  await expect(await chosen('fav=1&country=DE')).toHaveText('Meine Sender');
+  // A group the facets do not know: «Gruppe».
+  await expect(await chosen('group=7&country=DE')).toHaveText('Gruppe');
+  // Without an entry of «Gruppe» the list is a filtered one.
+  await expect(await chosen('country=DE')).toHaveText('Gefilterte Liste');
+});
+
 test('error pictures of the server, «Anderer Sender» opens the list @keyboard', async ({
   page,
 }) => {
