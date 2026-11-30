@@ -405,15 +405,20 @@ func TestPatternAGivesWayInOrder(t *testing.T) {
 				e.channel(int64(i+1), n, 1, livetest.Channel{Burst: true, Access: "acc"}, time.Second)
 			}
 			held := map[holdKind]*Hold{}
-			for id, kind := range []holdKind{holdPermanent, holdCheck} {
-				h, err := e.svc.acquireKind(t.Context(), int64(id+1), kind, "low")
+			// The check first: none starts beside a stream of its source (AK-L-092, third review
+			// of stage 3, N8), a durable channel starts beside a check.
+			for _, c := range []struct {
+				id   int64
+				kind holdKind
+			}{{2, holdCheck}, {1, holdPermanent}} {
+				h, err := e.svc.acquireKind(t.Context(), c.id, c.kind, "low")
 				if err != nil {
 					t.Fatal(err)
 				}
 				if err := h.Wait(t.Context()); err != nil {
 					t.Fatal(err)
 				}
-				held[kind] = h
+				held[c.kind] = h
 			}
 			v1 := e.acquire(3, "s1")
 			if held[holdCheck].Err() == nil || held[holdPermanent].Err() != nil {

@@ -29,13 +29,18 @@ func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 	if d := e.deferral(2); d == nil || d.Attempts != 0 {
 		t.Fatalf("channel 2 beside channel 1: deferral %+v", d)
 	}
-	for _, kind := range []holdKind{holdPreload, holdAutomatic, holdCheck} {
+	for _, kind := range []holdKind{holdPreload, holdAutomatic} {
 		h, err := e.s.acquireKind(t.Context(), 3, kind, "p")
 		if err != nil {
 			t.Fatalf("%s after 48 h: %v", kind, err)
 		}
 		h.Release(EndOther)
 		e.gone(3)
+	}
+	// A check stays away from the source anyway while channel 1 receives from it (AK-L-092, third
+	// review of stage 3, N8).
+	if _, err := e.s.acquireKind(t.Context(), 3, holdCheck, "p"); !errors.Is(err, ErrPrecautionRefused) {
+		t.Fatalf("a check beside channel 1 on its source: %v", err)
 	}
 	e.store.strategy(1, StrategyOnDemand, 0)
 	e.s.Reconcile(nil)
