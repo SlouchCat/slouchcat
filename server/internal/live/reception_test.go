@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/url"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // The tests of the reception core run «mit eingestellter Uhr»: the clock of the service is a
@@ -963,5 +965,152 @@ func TestReceptionHiddenChannel(t *testing.T) {
 	e.gone(1)
 	if got := e.running()[2]; !slices.Equal(got, []string{ReasonViewer}) {
 		t.Fatalf("channel 2: %v", got)
+	}
+}
+
+// TestReceptionStore reads the plan, the use and the favourites from a migrated database
+// (queries/live/reception.sql): a channel follows the default without a strategy of its own, its
+// own entry comes first, hidden channels and «bei Bedarf» are not in the plan, switched names an
+// entry of a source with the switch on; a day counts with 30 s shown; the favourites are those of
+// profiles with an open live session.
+func TestReceptionStore(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	day := int64(86_400_000)
+	base := rcpStart.UnixMilli()
+	for _, q := range []string{
+		`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at, preload_enabled) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0, 1), (2, 'single', 'Q2', 'v1:x', 0, 0, 0)`,
+		`INSERT INTO live_reception_schedules (id, name, tz, created_at, updated_at) VALUES (5, 'Abends', 'Europe/Zurich', 0, 0)`,
+		`INSERT INTO live_reception_windows (schedule_id, weekdays, start_minute, end_minute) VALUES (5, 127, 1200, 1440), (5, 1, 1380, 60)`,
+		`INSERT INTO live_channels (id, name, name_norm, sort_key, number, created_at, updated_at, strategy, schedule_id) VALUES
+			(1, 'A', 'a', 'a', 3, 0, 0, NULL, NULL),
+			(2, 'B', 'b', 'b', 1, 0, 0, 'permanent', NULL),
+			(3, 'C', 'c', 'c', 2, 0, 0, 'scheduled', 5),
+			(4, 'D', 'd', 'd', 4, 0, 0, 'on_demand', NULL),
+			(5, 'E', 'e', 'e', 5, 0, 0, 'permanent', NULL)`,
+		`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 5`,
+		`INSERT INTO live_channel_streams (channel_id, source_id, rank, name_in_source, name_key, scheme, url_enc, state, state_since, seen_at, created_at, updated_at) VALUES
+			(1, 2, 1, 'a', 'a', 'http', 'v1:x', 'unknown', 1, 1, 1, 1), (1, 1, 2, 'a', 'a', 'http', 'v1:x', 'unknown', 1, 1, 1, 1),
+			(2, 2, 1, 'b', 'b', 'http', 'v1:x', 'unknown', 1, 1, 1, 1)`,
+		`UPDATE live_config SET default_strategy = 'automatic', automatic_keep = 5, automatic_favorites = 0 WHERE id = 1`,
+		`INSERT INTO accounts (id, email, password_hash, role, created_at, updated_at) VALUES (1, 'r@example.invalid', 'x', 'user', 1, 1)`,
+		`INSERT INTO profiles (id, account_id, name, max_rating, created_at, updated_at) VALUES (7, 1, 'P', 18, 1, 1), (8, 1, 'Q', 18, 1, 1)`,
+		`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (7, 3, 1, 1), (7, 2, 0, 1), (8, 1, 0, 1)`,
+		`INSERT INTO live_sessions (id, account_id, profile_id, kind, started_at, last_seen_at) VALUES ('AAAAAAAAAAAAAAAAAAAAAAAAAA', 1, 7, 'live', 1, 1)`,
+		`INSERT INTO live_sessions (id, account_id, profile_id, kind, started_at, last_seen_at, ended_at, ended_by) VALUES ('BBBBBBBBBBBBBBBBBBBBBBBBBB', 1, 8, 'live', 1, 1, 2, 'client')`,
+	} {
+		if _, err := db.Write.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	// Tunes: channel 1 on two days with 40 s and on one with 20 s; channel 2 on one day with
+	// 10 s + 25 s; channel 3 open since 31 s; a tune older than 14 days does not count.
+	tunes := []struct {
+		seq   int
+		ch    int64
+		at    int64
+		ended *int64
+	}{}
+	add := func(ch, at, ms int64, open bool) {
+		var e *int64
+		if !open {
+			x := at + ms
+			e = &x
+		}
+		tunes = append(tunes, struct {
+			seq   int
+			ch    int64
+			at    int64
+			ended *int64
+		}{len(tunes) + 1, ch, at, e})
+	}
+	add(1, base-day, 40_000, false)
+	add(1, base-2*day, 40_000, false)
+	add(1, base-3*day, 20_000, false)
+	add(2, base-day, 10_000, false)
+	add(2, base-day+60_000, 25_000, false)
+	add(1, base-20*day, 60_000, false)
+	add(3, base-31_000, 0, true)
+	for _, tu := range tunes {
+		if _, err := db.Write.ExecContext(ctx, `INSERT INTO live_session_tunes (session_id, seq, channel_id, shown_at, ended_at) VALUES ('AAAAAAAAAAAAAAAAAAAAAAAAAA', ?, ?, ?, ?)`,
+			tu.seq, tu.ch, tu.at, tu.ended); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st := sqlReceptionStore{q: liveq.New(db.Read)}
+	p, err := st.plan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.PreloadGlobal || p.AutomaticKeep != 5 || p.AutomaticFavorites {
+		t.Fatalf("settings %+v", p)
+	}
+	want := []planChannel{
+		{ID: 2, Number: 1, Strategy: StrategyPermanent, FirstSource: 2},
+		{ID: 3, Number: 2, Strategy: StrategyScheduled, ScheduleID: 5},
+		{ID: 1, Number: 3, Strategy: StrategyAutomatic, Switched: true, FirstSource: 2},
+	}
+	if !slices.Equal(p.Channels, want) {
+		t.Fatalf("channels %+v", p.Channels)
+	}
+	sc := p.Schedules[5]
+	if sc.Name != "Abends" || sc.Zone.String() != "Europe/Zurich" || len(sc.Windows) != 2 || sc.Windows[1] != (ScheduleWindow{Weekdays: 1, Start: 1380, End: 60}) {
+		t.Fatalf("schedule %+v", sc)
+	}
+	use, err := st.useDays(ctx, rcpStart.Add(-14*24*time.Hour), rcpStart, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]int{}
+	for _, u := range use {
+		got[u.ChannelID] = u.Days
+	}
+	if !maps.Equal(got, map[int64]int{1: 2, 2: 1, 3: 1}) {
+		t.Fatalf("use %v", got)
+	}
+	favs, err := st.watchingFavorites(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(favs, []int64{2, 3}) {
+		t.Fatalf("favourites %v", favs)
+	}
+	// The resolver: the switch of the entry's source and the strategy in force.
+	res := &CatalogResolver{read: liveq.New(db.Read)}
+	ch, err := res.Channel(ctx, 1)
+	if err != nil || ch.Strategy != StrategyAutomatic {
+		t.Fatalf("channel 1: %+v %v", ch, err)
+	}
+	if ch, _ := res.Channel(ctx, 4); ch.Strategy != StrategyDefault {
+		t.Fatalf("channel 4 on demand: %+v", ch)
+	}
+}
+
+// TestReceptionIngests: listLiveIngests shows a deferred channel with state deferred, its hold
+// reason and the deferral, a running durable channel with its reason, and filters by state.
+func TestReceptionIngests(t *testing.T) {
+	e := rcpNew(t, 3, 2)
+	e.rcpFill(1, 2)
+	h := e.viewer(3, "s3")
+	defer h.Release(EndOther)
+	ins, err := e.s.Ingests(t.Context(), model.LiveIngestQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[int64]model.LiveIngest{}
+	for _, in := range ins {
+		byID[in.ChannelID] = in
+	}
+	d := byID[2]
+	if d.State != StateDeferred || d.Deferred == nil || d.Deferred.Cause != DeferYielded || !slices.Equal(d.Reasons, []string{ReasonPermanent}) ||
+		d.ChannelName != "Testsender" || d.Number != 2 {
+		t.Fatalf("deferred row %+v", d)
+	}
+	if r := byID[1]; r.State != StateRunning || !slices.Equal(r.Reasons, []string{ReasonPermanent}) || r.Viewers != 0 {
+		t.Fatalf("running row %+v", r)
+	}
+	only, _ := e.s.Ingests(t.Context(), model.LiveIngestQuery{States: []string{StateDeferred}})
+	if len(only) != 1 || only[0].ChannelID != 2 {
+		t.Fatalf("filtered %+v", only)
 	}
 }

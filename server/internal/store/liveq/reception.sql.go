@@ -9,6 +9,27 @@ import (
 	"context"
 )
 
+const getLiveChannelStrategy = `-- name: GetLiveChannelStrategy :one
+SELECT CAST(coalesce(c.strategy, cfg.default_strategy) AS TEXT) AS strategy,
+       CAST(CASE WHEN c.strategy IS NULL THEN coalesce(cfg.default_schedule_id, 0)
+                 ELSE coalesce(c.schedule_id, 0) END AS INTEGER) AS schedule_id
+FROM live_channels c CROSS JOIN live_config cfg
+WHERE c.id = ? AND cfg.id = 1
+`
+
+type GetLiveChannelStrategyRow struct {
+	Strategy   string
+	ScheduleID int64
+}
+
+// The strategy in force of one channel: its own, or the default (Channel.Strategy).
+func (q *Queries) GetLiveChannelStrategy(ctx context.Context, id int64) (GetLiveChannelStrategyRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveChannelStrategy, id)
+	var i GetLiveChannelStrategyRow
+	err := row.Scan(&i.Strategy, &i.ScheduleID)
+	return i, err
+}
+
 const getLiveReceptionConfig = `-- name: GetLiveReceptionConfig :one
 
 SELECT default_strategy, CAST(coalesce(default_schedule_id, 0) AS INTEGER) AS default_schedule_id,

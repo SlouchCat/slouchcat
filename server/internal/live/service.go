@@ -764,7 +764,11 @@ func (s *Service) reconcile() {
 }
 
 // Ingests lists the running receivers (listLiveIngests), ordered by channel number and name.
-func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error) {
+//
+// Since stage 3 the list also has the durable channels without a receiver: the deferred ones
+// (state deferred with the deferral) and those that wait on their extended ladder after an
+// outage (state disturbed), and the name of the schedule of a channel held by its window.
+func (s *Service) Ingests(ctx context.Context, q model.LiveIngestQuery) ([]model.LiveIngest, error) {
 	type row struct {
 		in     model.LiveIngest
 		owners []string
@@ -779,7 +783,7 @@ func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.L
 			ChannelID: st.channelID, ChannelName: st.ch.Name, Number: st.ch.Number,
 			SourceName: st.cur.SourceName, SourceRank: st.cur.Rank, SourceSite: st.cur.Site,
 			State: st.state, Since: st.since, Viewers: st.viewersLocked(), RingBytes: st.ring, Error: st.lastErr,
-			Reasons: st.reasonsLocked(), UDP: st.udpIngest(),
+			Reasons: st.reasonsLocked(), UDP: st.udpIngest(), ScheduleName: s.scheduleNameLocked(st.channelID),
 		}
 		if in.Since.IsZero() {
 			in.Since = st.stateSince
@@ -795,7 +799,14 @@ func (s *Service) Ingests(_ context.Context, q model.LiveIngestQuery) ([]model.L
 		}
 		rows = append(rows, row{in: in, owners: owners})
 	}
+	waiting := s.waitingLocked()
 	s.mu.Unlock()
+	for _, in := range waiting {
+		if ch, err := s.res.Channel(ctx, in.ChannelID); err == nil {
+			in.ChannelName, in.Number = ch.Name, ch.Number
+		}
+		rows = append(rows, row{in: in})
+	}
 	out := make([]model.LiveIngest, 0, len(rows))
 	for _, r := range rows {
 		in := r.in

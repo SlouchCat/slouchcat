@@ -65,3 +65,11 @@ ORDER BY position, f.channel_id;
 -- name: ListLivePreloadSources :many
 -- The sources whose switch "Vorladen fuer Sender dieser Quelle" is on (Entry.PreloadEnabled).
 SELECT id FROM live_sources WHERE preload_enabled = 1;
+
+-- name: GetLiveChannelStrategy :one
+-- The strategy in force of one channel: its own, or the default (Channel.Strategy).
+SELECT CAST(coalesce(c.strategy, cfg.default_strategy) AS TEXT) AS strategy,
+       CAST(CASE WHEN c.strategy IS NULL THEN coalesce(cfg.default_schedule_id, 0)
+                 ELSE coalesce(c.schedule_id, 0) END AS INTEGER) AS schedule_id
+FROM live_channels c CROSS JOIN live_config cfg
+WHERE c.id = ? AND cfg.id = 1;

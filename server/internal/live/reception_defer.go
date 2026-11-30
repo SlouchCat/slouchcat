@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // «Zurückgestellt» (architecture 5.1, 5.3; E-28-30 (a)): the hold of a durable channel stays, but
@@ -171,4 +172,47 @@ func (s *Service) Deferrals() []Deferral {
 		return out[i].ChannelID < out[j].ChannelID
 	})
 	return out
+}
+
+// waitingLocked returns the durable channels without a receiver as rows of listLiveIngests: the
+// deferred ones (state deferred) and those on their extended ladder after an outage (state
+// disturbed); the caller adds names and numbers.
+func (s *Service) waitingLocked() []model.LiveIngest {
+	r := s.rcp
+	if r == nil {
+		return nil
+	}
+	var out []model.LiveIngest
+	for ch, d := range r.deferred {
+		if d.resuming || s.streams[ch] != nil {
+			continue
+		}
+		out = append(out, model.LiveIngest{ChannelID: ch, State: StateDeferred, Reasons: []string{d.Reason},
+			Since: d.Since, ScheduleName: s.scheduleNameLocked(ch),
+			Deferred: &model.LiveDeferral{Cause: d.Cause, Since: d.Since, Attempts: d.Attempts, NextAttempt: d.NextAttempt}})
+	}
+	for ch, o := range r.outage {
+		if s.streams[ch] != nil {
+			continue
+		}
+		kind := r.want[ch]
+		out = append(out, model.LiveIngest{ChannelID: ch, State: StateDisturbed, Reasons: []string{string(kind)},
+			Since: o.since, Error: o.code, Attempt: o.attempts, ScheduleName: s.scheduleNameLocked(ch)})
+	}
+	return out
+}
+
+// scheduleNameLocked returns the name of the schedule that holds the channel in its window now
+// (LiveIngest.scheduleName), "" otherwise.
+func (s *Service) scheduleNameLocked(ch int64) string {
+	r := s.rcp
+	if r == nil || r.want[ch] != holdScheduled {
+		return ""
+	}
+	for _, c := range r.plan.Channels {
+		if c.ID == ch {
+			return r.plan.Schedules[c.ScheduleID].Name
+		}
+	}
+	return ""
 }
