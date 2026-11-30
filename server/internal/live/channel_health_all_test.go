@@ -84,8 +84,10 @@ func (r healthReceiver) Run(ctx context.Context, _ *hub.Hub) error {
 // missing: the list and the channel of the viewers, the row, the filter, the counts and the detail of
 // the administration, the counts of the source and of the overview, and what a start of the channel
 // does all agree. A start connects to an entry exactly when the viewers may expect one, and ends with
-// live_channel_not_permitted exactly when they see not_permitted.
+// live_channel_not_permitted exactly when they see not_permitted. Its own database and service, no
+// real waits: it runs in parallel beside the other tests of the package.
 func TestChannelHealthEveryCombination(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	keys, err := secrets.Load(t.TempDir(), discardViewerLog())
 	if err != nil {

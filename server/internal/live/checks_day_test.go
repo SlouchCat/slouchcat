@@ -167,7 +167,12 @@ const (
 // With 6 hours set by hand the same check of the numbers finds a favourite that is checked up to
 // four times a day, so it can tell. Not here: «jede höchstens 10 s», which 05 9.5 and 04 5.3 replace
 // by the deadlines of the start (TestCheckFailure), and channels with a recording (stage 5).
+//
+// Each case has its own database, service and set clock and waits for nothing real, so the cases run
+// in parallel, beside the other tests of the package (the case of 10'000 channels alone takes half a
+// minute under -race).
 func TestCheckWholeDay(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		others   bool
 		hours    int // 0: the factory value
@@ -179,6 +184,7 @@ func TestCheckWholeDay(t *testing.T) {
 		"6 hours set by hand break it": {channels: 60, hours: 6, breaks: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			e, eligible := newDayEnv(t, c.channels)
 			if c.others || c.hours != 0 {
 				u := model.LiveConfigUpdate{CheckOthers: &c.others}
