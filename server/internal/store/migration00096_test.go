@@ -47,7 +47,10 @@ func TestMigration00096LiveReception(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err = Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// Up to 00096 only: stage 4 (00097) adds the timeshift columns of live_config; its test checks them.
+	opts = Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	opts.migrations = migrationsBefore(t, "00097")
+	db, err = Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

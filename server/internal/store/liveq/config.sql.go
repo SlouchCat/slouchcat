@@ -12,7 +12,7 @@ import (
 
 const getLiveConfig = `-- name: GetLiveConfig :one
 
-SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images, default_strategy, default_schedule_id, preload_global, preload_per_direction, preload_max, automatic_keep, automatic_favorites, idle_check_hours, idle_check_others FROM live_config WHERE id = 1
+SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images, default_strategy, default_schedule_id, preload_global, preload_per_direction, preload_max, automatic_keep, automatic_favorites, idle_check_hours, idle_check_others, timeshift_max_minutes, timeshift_cap_bytes FROM live_config WHERE id = 1
 `
 
 // Live TV settings (package store/liveq, concept 28, 07-datenmodell.md 3.1; owner: package live,
@@ -43,6 +43,8 @@ func (q *Queries) GetLiveConfig(ctx context.Context) (LiveConfig, error) {
 		&i.AutomaticFavorites,
 		&i.IdleCheckHours,
 		&i.IdleCheckOthers,
+		&i.TimeshiftMaxMinutes,
+		&i.TimeshiftCapBytes,
 	)
 	return i, err
 }
