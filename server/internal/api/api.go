@@ -198,6 +198,10 @@ type Options struct {
 	// source of a receiver; a nil service answers 501 on its operations.
 	LiveSchedules    LiveScheduleService
 	LiveSourceSwitch LiveSourceSwitchService
+	// The personal timeshift of stage 4 (contract 1.51.0): «spiele ab Uhrzeit» of a live session and the
+	// storage location «Timeshift» of the administration; a nil service answers 501 on its operations.
+	LiveSeek    LiveSeekService
+	LiveStorage LiveStorageService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

@@ -131,6 +131,7 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	inv, err := svc.CreateInvitation(ctx, session.Account, model.InvitationRequest{
 		Note: deref(b.Note), MaxRating: b.MaxRating, AllLibraries: b.AllLibraries, LibraryIDs: deref(b.LibraryIds),
 		CanRequest: b.CanRequest, WishLimit: fromInvitationWishLimit(b.WishLimit), LiveTV: liveTVSent(b.Live),
+		LiveTimeshift: b.Live != nil && deref(b.Live.Timeshift),
 	})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -171,7 +172,7 @@ func toInvitation(inv model.Invitation) gen.Invitation {
 		AllLibraries: inv.AllLibraries, LibraryIds: nonNil(inv.LibraryIDs),
 		CreatedAt: inv.CreatedAt.UTC(), ExpiresAt: inv.ExpiresAt.UTC(), UsedAt: utc(inv.UsedAt),
 		CanRequest: &inv.CanRequest, WishLimit: toInvitationWishLimit(inv.WishLimit),
-		Live: &gen.AccountLiveRights{Tv: inv.LiveTV},
+		Live: &gen.AccountLiveRights{Tv: inv.LiveTV, Timeshift: &inv.LiveTimeshift},
 	}
 	if inv.UsedByEmail != "" {
 		e := openapi_types.Email(inv.UsedByEmail)

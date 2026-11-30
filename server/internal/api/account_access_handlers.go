@@ -32,7 +32,7 @@ func (s *server) UpdateAccountAccess(ctx context.Context, req gen.UpdateAccountA
 		Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
 	}
 	if b.Live != nil {
-		upd.LiveTV = b.Live.Tv
+		upd.LiveTV, upd.LiveTimeshift = b.Live.Tv, b.Live.Timeshift
 	}
 	err = svc.UpdateAccountAccess(ctx, req.Id, upd)
 	s.forgetDashboardCounts()

@@ -249,13 +249,40 @@ func toLiveSession(ls model.LiveSession) gen.LiveSession {
 		c := toLiveChannel(*ls.Channel)
 		out.Channel = &c
 	}
+	out.Timeshift, out.Actions = toLiveTimeshift(ls.Timeshift), toLiveSessionActions(ls.Actions)
 	return out
+}
+
+// toLiveTimeshift maps the session buffer of a tune (stage 4, contract 1.51.0); nil stays absent
+// (W-5: no timeshift).
+func toLiveTimeshift(t *model.LiveTimeshift) *gen.LiveTimeshift {
+	if t == nil {
+		return nil
+	}
+	out := &gen.LiveTimeshift{Enabled: t.Enabled, WindowStart: optMs(t.WindowStart)}
+	if !t.Enabled && t.Reason != "" {
+		reason := gen.LiveTimeshiftReason(t.Reason)
+		out.Reason = &reason
+	}
+	if t.MaxMinutes > 0 {
+		m := gen.LiveTimeshiftMinutes(t.MaxMinutes)
+		out.MaxMinutes = &m
+	}
+	return out
+}
+
+// toLiveSessionActions maps what the player may offer (stage 4); nil stays absent.
+func toLiveSessionActions(a *model.LiveSessionActions) *gen.LiveSessionActions {
+	if a == nil {
+		return nil
+	}
+	return &gen.LiveSessionActions{Pause: &a.Pause}
 }
 
 func toLiveHeartbeat(sessionID string, hb model.LiveHeartbeat) gen.LiveHeartbeat {
 	out := gen.LiveHeartbeat{State: gen.LiveSessionState(hb.State), StartingReason: toLiveStartingReason(hb.StartingReason),
 		StartError: toLiveStartError(hb.StartError), ExpiresInSeconds: hb.ExpiresInSeconds, LiveEdge: optMs(hb.LiveEdge),
-		RetryInSeconds: optPositive(hb.RetryInSeconds), RemainingWatchMinutes: hb.RemainingWatchMinutes}
+		RetryInSeconds: optPositive(hb.RetryInSeconds), RemainingWatchMinutes: hb.RemainingWatchMinutes, WindowStart: optMs(hb.WindowStart)}
 	if hb.Token != "" {
 		u := livePlaylistURL(sessionID, hb.Tune, hb.Token)
 		out.PlaylistUrl = &u
@@ -527,6 +554,23 @@ func (s *server) SetLiveSessionOutput(ctx context.Context, req gen.SetLiveSessio
 	return gen.SetLiveSessionOutput200JSONResponse(toLiveSession(ls)), nil
 }
 
+// SeekLiveSession plays a live session from a time of its session buffer (stage 4, contract
+// 1.51.0, «spiele ab Uhrzeit»); a server without the service answers 501.
+func (s *server) SeekLiveSession(ctx context.Context, req gen.SeekLiveSessionRequestObject) (gen.SeekLiveSessionResponseObject, error) {
+	session, err := s.liveSession(ctx)
+	if err == nil && s.opts.LiveSeek == nil {
+		err = model.ErrNotImplemented
+	}
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	ls, err := s.opts.LiveSeek.Seek(ctx, session, req.SessionId, time.UnixMilli(deref(req.Body).PositionDateTime))
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.SeekLiveSession200JSONResponse(toLiveSession(ls)), nil
+}
+
 func (s *server) EndLiveSession(ctx context.Context, req gen.EndLiveSessionRequestObject) (gen.EndLiveSessionResponseObject, error) {
 	session, err := s.liveSession(ctx)
 	if err != nil {
@@ -564,4 +608,5 @@ func (e liveProblem) VisitHeartbeatLiveSessionResponse(w http.ResponseWriter) er
 func (e liveProblem) VisitSetLiveSessionOutputResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
-func (e liveProblem) VisitEndLiveSessionResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e liveProblem) VisitEndLiveSessionResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e liveProblem) VisitSeekLiveSessionResponse(w http.ResponseWriter) error { return e.visit(w) }

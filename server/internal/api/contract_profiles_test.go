@@ -1418,6 +1418,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
 	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
 	pf.live.wireReception(&pf.opts)         // stage 3: the reception schedules and the switch to the next source
+	newLiveTimeshiftFake().wire(&pf.opts)   // stage 4: the fake until the storage and the session buffers serve it (P9 replaces it)
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

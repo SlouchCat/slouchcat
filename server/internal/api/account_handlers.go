@@ -28,7 +28,7 @@ func (s *server) ListAccounts(ctx context.Context, _ gen.ListAccountsRequestObje
 			Id: a.ID, Email: types.Email(a.Email), Role: gen.AdminAccountRole(a.Role), IsOwner: a.IsOwner, MaxRating: a.MaxRating,
 			AllLibraries: a.AllLibraries, LibraryIds: nonNil(a.LibraryIDs), LastSeenAt: utc(a.LastSeenAt), CreatedAt: a.CreatedAt.UTC(),
 			Profiles: make([]gen.ProfileRef, 0, len(a.Profiles)), Channels: make([]gen.ChannelSummary, 0, len(a.Channels)),
-			Limits: toPlaybackLimits(a.Limits), CanRequest: &a.CanRequest, Live: &gen.AccountLiveRights{Tv: a.LiveTV},
+			Limits: toPlaybackLimits(a.Limits), CanRequest: &a.CanRequest, Live: &gen.AccountLiveRights{Tv: a.LiveTV, Timeshift: &a.LiveTimeshift},
 		}
 		for _, p := range a.Profiles {
 			item.Profiles = append(item.Profiles, gen.ProfileRef{Id: p.ID, Name: p.Name, MaxRating: p.MaxRating, IsPrimary: p.IsPrimary})
