@@ -18,26 +18,37 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
-// Uploaded lists (uploadLiveFile, LA-03): at most 200 MiB, kept 1 hour below
-// <cache>/live/uploads until a source takes one (07 9).
+// Uploaded files (uploadLiveFile): M3U lists (LA-03) of at most 200 MiB and, since stage 2, XMLTV
+// files (LA-10) of at most 1 GiB as they come, packed or not; kept 1 hour below <cache>/live/uploads
+// until a source takes one (07 9). Package live/epg takes an XMLTV upload (XMLTVUpload).
 
 const uploadTTL = time.Hour
 
 var uploadID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// Upload stores an uploaded M3U list and returns its id, size and checksum. The content is
-// checked like a fetched list when a test or a source reads it (12 7.3).
+// uploadExt is the file name ending and the size limit of each kind of upload.
+var uploadExt = map[string]struct {
+	ext   string
+	limit int64
+}{
+	"m3u":   {".m3u", maxListBytes},
+	"xmltv": {".xmltv", model.MaxLiveXMLTVUploadBytes},
+}
+
+// Upload stores an uploaded M3U list or XMLTV file and returns its id, size and checksum. The
+// content is checked like a fetched list or guide when a test or a source reads it (12 7.3, 7.4).
 func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.LiveUpload, error) {
 	var verr *model.ValidationError
-	if kind != "m3u" {
-		return model.LiveUpload{}, verr.Add("kind", "invalid") // xmltv comes with stage 2
+	k, ok := uploadExt[kind]
+	if !ok {
+		return model.LiveUpload{}, verr.Add("kind", "invalid")
 	}
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return model.LiveUpload{}, err
 	}
 	id := hex.EncodeToString(raw[:])
-	final, err := s.cachePath("uploads", id+".m3u")
+	final, err := s.cachePath("uploads", id+k.ext)
 	if err != nil {
 		return model.LiveUpload{}, err
 	}
@@ -47,7 +58,7 @@ func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.Liv
 		return model.LiveUpload{}, fmt.Errorf("store live upload: %w", err)
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, maxListBytes+1))
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, k.limit+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -55,7 +66,7 @@ func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.Liv
 	case err != nil:
 		_ = os.Remove(part)
 		return model.LiveUpload{}, fmt.Errorf("store live upload: %w", err)
-	case n > maxListBytes:
+	case n > k.limit:
 		_ = os.Remove(part)
 		return model.LiveUpload{}, model.ErrLiveUploadTooLarge
 	}
@@ -65,12 +76,23 @@ func (s *Service) Upload(_ context.Context, kind string, r io.Reader) (model.Liv
 	return model.LiveUpload{ID: id, Bytes: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
 }
 
-// uploadPath returns the file of an upload that has not expired.
+// uploadPath returns the file of an M3U upload that has not expired.
 func (s *Service) uploadPath(id string) (string, error) {
+	return s.uploadFile(id, ".m3u")
+}
+
+// XMLTVUpload returns the file of an XMLTV upload that has not expired (uploadLiveFile kind xmltv)
+// for package live/epg, which moves it to the cached file of its EPG source; model.ErrNotFound for
+// an unknown or expired id.
+func (s *Service) XMLTVUpload(id string) (string, error) {
+	return s.uploadFile(id, ".xmltv")
+}
+
+func (s *Service) uploadFile(id, ext string) (string, error) {
 	if !uploadID.MatchString(id) {
 		return "", model.ErrNotFound
 	}
-	p, err := s.cachePath("uploads", id+".m3u")
+	p, err := s.cachePath("uploads", id+ext)
 	if err != nil {
 		return "", err
 	}
@@ -125,7 +147,7 @@ func (s *Service) Sweep(ctx context.Context) (int64, error) {
 		}
 		for _, e := range entries {
 			fi, err := e.Info()
-			if err != nil || s.now().Sub(fi.ModTime()) <= uploadTTL || !strings.HasSuffix(e.Name(), ".m3u") && !strings.HasSuffix(e.Name(), ".part") {
+			if err != nil || s.now().Sub(fi.ModTime()) <= uploadTTL || !strings.HasSuffix(e.Name(), ".m3u") && !strings.HasSuffix(e.Name(), ".xmltv") && !strings.HasSuffix(e.Name(), ".part") {
 				continue
 			}
 			if os.Remove(filepath.Join(s.cacheDir, "uploads", e.Name())) == nil {
