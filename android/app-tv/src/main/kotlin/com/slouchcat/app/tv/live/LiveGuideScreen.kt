@@ -477,19 +477,18 @@ private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment
 
 /**
  * What OK does over the picture. On a channel that waits for its confirmation ([locked]) nothing
- * shows what is on now, so where OK switches to it the hint says that alone; else the general one.
+ * shows what is on now, so where OK switches to it the hint says that alone («OK schaltet SRF 1 ein
+ * · Zurück oder Guide schliesst», as the web's `ProgrammeOverlay`); else the general one.
  */
 @Composable
 private fun OverlayHint(locked: LiveChannel?) {
     val c = SlouchcatTheme.colors
-    Row(
-        Modifier.padding(start = TvDimens.safeX, bottom = TvDimens.safeY),
-        horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (locked != null) com.slouchcat.app.tv.ui.TvIcon(SlouchcatIcon.Play, with(LocalDensity.current) { TvType.small.fontSize.toDp() }, tint = c.tx2)
-        Text(if (locked == null) stringResource(R.string.live_tv_guideOverlayHint) else watchLabel(locked), style = TvType.small, color = c.tx2)
-    }
+    Text(
+        if (locked == null) stringResource(R.string.live_tv_guideOverlayHint) else stringResource(R.string.live_tv_guideOverlaySwitchHint, locked.name),
+        style = TvType.small,
+        color = c.tx2,
+        modifier = Modifier.padding(start = TvDimens.safeX, bottom = TvDimens.safeY),
+    )
 }
 
 /** The tool row (`tvg-tools`): day, time, group, ± 2 hours, «Jetzt», «Suche» (not in the overlay). */

@@ -45,7 +45,8 @@ import kotlinx.coroutines.delay
  * «Erinnern im Moment selbst» of the TV app (concept 28 `14` 3.13): a due reminder shows as a notice
  * at the bottom right over every page and over the picture of the player, «Tatort beginnt in 5 Min.
  * auf SRF 1» with «Einschalten» and ×. It takes no focus itself: the arrows reach its buttons from
- * the page; in the live player OK switches to its channel while it shows. It goes after
+ * the page; in the live player OK switches to its channel while it shows, and then the notice says
+ * «OK: einschalten» (`live.tv.reminderHint`). It goes after
  * [NOTICE_MS] unless it has the focus. Which reminder is due decides `dueReminder` in `:core:browse`
  * (shared with the phone app's band); the entry in the bell comes from the server as before.
  */
@@ -55,10 +56,11 @@ const val NOTICE_MS = 15_000L
 
 /**
  * The notice of [reminder] at the bottom right. [onWatch] switches to its channel, [onClose] and
- * the end of [NOTICE_MS] without focus dismiss it for this session.
+ * the end of [NOTICE_MS] without focus dismiss it for this session. [okSwitches]: OK on the picture
+ * of the player switches to its channel right now; only then the line «OK: einschalten» shows.
  */
 @Composable
-fun LiveReminderNotice(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun LiveReminderNotice(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, okSwitches: Boolean = false) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusPanel)
     var focused by remember { mutableStateOf(false) }
@@ -110,6 +112,9 @@ fun LiveReminderNotice(reminder: LiveReminder, now: Long, onWatch: () -> Unit, o
                     )
                     IconAction(SlouchcatIcon.Close.vector, stringResource(R.string.common_close), onClick = onClose, modifier = Modifier.testTag(ReminderNoticeKeys.CLOSE))
                 }
+                if (okSwitches) {
+                    Text(stringResource(R.string.live_tv_reminderHint), style = TvType.small, color = c.tx2, modifier = Modifier.testTag(ReminderNoticeKeys.HINT))
+                }
             }
         }
     }
@@ -120,6 +125,7 @@ object ReminderNoticeKeys {
     const val NOTICE = "live-reminder-notice"
     const val WATCH = "live-reminder-notice-watch"
     const val CLOSE = "live-reminder-notice-close"
+    const val HINT = "live-reminder-notice-hint"
 }
 
 private const val MINUTE_MS = 60_000L

@@ -150,6 +150,8 @@ class LiveTvFeature(
 
     /** The reminder that is due now (the notice shows it); the player switches to it with OK. */
     private var due by mutableStateOf<LiveReminder?>(null)
+    /** OK on the picture of the live player switches to [due] right now: the notice says so. */
+    private var okSwitches by mutableStateOf(false)
     private val watches = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveReminderWatch>())
     private var tuneTo: ((LiveChannel) -> Unit)? = null
 
@@ -183,6 +185,7 @@ class LiveTvFeature(
             now,
             onWatch = { watchReminder(app, watch, reminder) },
             onClose = { watch.dismiss(reminder) },
+            okSwitches = okSwitches,
         )
     }
 
@@ -417,6 +420,7 @@ class LiveTvFeature(
             LivePlayerScreen(
                 onReminder = reminder?.let { r -> { watches[graph]?.let { watchReminder(app, it, r) } ?: Unit } },
                 reminderChannel = reminder?.channel,
+                onReminderOk = { okSwitches = it },
                 state = state,
                 ui = ui,
                 server = graph.session.server,

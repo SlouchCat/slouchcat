@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -168,6 +169,11 @@ fun LivePlayerScreen(
     onReminder: (() -> Unit)? = null,
     /** The channel of that notice: on the picture a screen reader says what OK does. */
     reminderChannel: LiveChannel? = null,
+    /**
+     * Whether OK on the picture switches to the channel of the notice right now (nothing else open,
+     * no number typed): the notice says «OK: einschalten» only then.
+     */
+    onReminderOk: (Boolean) -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -197,6 +203,10 @@ fun LivePlayerScreen(
     // an older [openPanel].
     val listStart by rememberUpdatedState(list.firstOrNull { it.id == channel?.id }?.let { LivePlayerKeys.zap(it.id) } ?: LivePlayerKeys.LIST_CHOICE)
     val numbers = rememberNumberInput({ ui.all.ifEmpty { list } }) { events.onSelect(it) }
+    val reminderOk = onReminder != null && reminderSwitches != null && !numbers.active
+    val reportReminderOk by rememberUpdatedState(onReminderOk)
+    LaunchedEffect(reminderOk) { reportReminderOk(reminderOk) }
+    DisposableEffect(Unit) { onDispose { reportReminderOk(false) } }
 
     // The banner of the new channel at every switch (`14` 4.10: 5 s).
     LaunchedEffect(channel?.id) { info = true }

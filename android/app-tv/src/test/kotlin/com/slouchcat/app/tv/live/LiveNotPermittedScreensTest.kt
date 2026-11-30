@@ -393,13 +393,16 @@ class LiveNotPermittedScreensTest {
         }
         val hint = compose.onNodeWithText(s(R.string.live_tv_guideOverlayHint))
         val switches = s(R.string.live_channels_watchNumber, "2", refused.name)
+        // The hint of the web (`live.tv.guideOverlaySwitchHint`): «OK schaltet … ein · Zurück oder Guide schliesst».
+        val switchHint = compose.onNodeWithText(s(R.string.live_tv_guideOverlaySwitchHint, refused.name))
         remote.assertFocused("Sendung 1")
         hint.assertIsDisplayed()
+        switchHint.assertDoesNotExist()
         remote.down()
         remote.assertFocused("Sendung 2")
         remote.assertFocused(switches)
         hint.assertDoesNotExist()
-        compose.onNodeWithText(switches).assertIsDisplayed()
+        switchHint.assertIsDisplayed()
         assertCalm()
         remote.ok()
         assertEquals(listOf("watch:2"), events.calls)
@@ -408,12 +411,12 @@ class LiveNotPermittedScreensTest {
         remote.assertFocused("Danach 2")
         assertFalse(remote.focusedLabel(), remote.focusedLabel().contains(switches))
         hint.assertIsDisplayed()
-        compose.onNodeWithText(switches).assertDoesNotExist()
+        switchHint.assertDoesNotExist()
         // A gap switches as well.
         remote.right()
         remote.assertFocused(s(R.string.live_epg_none))
         remote.assertFocused(switches)
-        compose.onNodeWithText(switches).assertIsDisplayed()
+        switchHint.assertIsDisplayed()
         remote.ok()
         assertEquals(listOf("watch:2", "watch:2"), events.calls)
         remote.left()
@@ -736,6 +739,46 @@ class LiveNotPermittedScreensTest {
         remote.ok()
         compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
         assertEquals(2, done.size)
+    }
+
+    /**
+     * `14` 3.13: over the picture the notice says «OK: einschalten» (`live.tv.reminderHint`), wired
+     * as the feature does it, and only while OK on the picture does that: not with the channel list
+     * open, not while a number is typed.
+     */
+    @Test
+    fun theNoticeSaysOkSwitchesOnlyWhileItDoes() {
+        val done = mutableListOf<String>()
+        var okSwitches by mutableStateOf(false)
+        val plays = LiveState(channel = channels[0], list = channels, since = 0, picture = true, playing = true)
+        show {
+            androidx.compose.foundation.layout.Box {
+                LivePlayerScreen(
+                    // Channel 12 keeps «1» open: the entry waits for a second digit.
+                    plays, ui.copy(all = channels + testChannel(12)), null, PlayerEvents(), autoHide = false, now = { 0L },
+                    onReminder = { done += "switch" }, reminderChannel = refused, onReminderOk = { okSwitches = it },
+                )
+                LiveReminderNotice(reminder, now, onWatch = {}, onClose = {}, okSwitches = okSwitches)
+            }
+        }
+        val hint = compose.onNodeWithText(s(R.string.live_tv_reminderHint))
+        remote.assertFocused(channels[0].name)
+        hint.assertIsDisplayed()
+        remote.left()
+        hint.assertDoesNotExist()
+        remote.back()
+        hint.assertIsDisplayed()
+        remote.press(Key.One)
+        compose.onNodeWithTag(LiveKeys.NUMBER).assertIsDisplayed()
+        hint.assertDoesNotExist()
+        remote.back()
+        hint.assertIsDisplayed()
+        remote.ok()
+        assertEquals(listOf("switch"), done)
+        // Outside the player nothing takes OK for the notice: it does not say so.
+        okSwitches = false
+        remote.settle()
+        hint.assertDoesNotExist()
     }
 
     private class PlayerEvents : LivePlayerEvents {
