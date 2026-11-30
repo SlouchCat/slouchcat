@@ -58,6 +58,7 @@ interface Ingest {
   state: string;
   reasons?: string[];
   viewers: number;
+  error?: string;
 }
 
 async function json<T>(response: Awaited<ReturnType<APIRequestContext['get']>>): Promise<T> {
@@ -216,7 +217,9 @@ test('LA-06 «Dauerhaft»: the channel receives without a viewer, LA-09 and LA-1
   await dialog.getByRole('button', { name: 'Speichern' }).press('Enter');
   await expect(page.getByText('«Dauertest» ist gespeichert.')).toBeVisible();
 
-  // Within 5 s (04 6.2) a receiver with the hold reason «permanent» and no viewer.
+  // A receiver with the hold reason «permanent» and no viewer. The 5 s of 04 6.2 are the bound of
+  // TestLiveReceptionThroughTheAPI on the server; the 15 s here leave room for a loaded runner and
+  // promise no time.
   await expect
     .poll(
       async () =>
@@ -360,7 +363,7 @@ test('a multicast list without a target: «Noch nicht freigegeben», then a /28 
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
   await expect(waiting).toContainText(`udp · 233.252.0.0/24 · Port ${GROUP_PORT}`);
   await expect(waiting).toContainText(`${GROUPS.length} Sender`);
-  expect(await page.locator('main').innerText()).not.toContain('233.252.0.1:');
+  expect(await page.locator('main').innerText()).not.toMatch(/233\.252\.0\.\d+:/);
   const host = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
   await expect(host).toHaveValue('');
 
@@ -401,10 +404,18 @@ test('a multicast list without a target: «Noch nicht freigegeben», then a /28 
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 
-  // The server agrees: 5 groups wait, the permanent channel is no longer «not permitted» (it has
-  // no listening interface, so it still connects nowhere), and viewers see only .16 to .20 locked.
+  // The server agrees: 5 groups wait, the permanent channel is no longer «not permitted» but keeps
+  // its receiver, which is disturbed with live_channel_unavailable: the source has no listening
+  // interface, so it still connects nowhere (S-13, ADR 0050 second addendum,
+  // TestMulticastWithoutInterface). Viewers see only .16 to .20 locked.
   await expect.poll(notPermitted, { timeout: 10_000 }).toBe(rest);
-  await expect.poll(state, { timeout: 15_000 }).not.toBe('not_permitted');
+  const receiver = async () => {
+    const entry = (await ingests()).find((ingest) => ingest.channelId === first);
+    return entry && { state: entry.state, error: entry.error };
+  };
+  await expect
+    .poll(receiver, { timeout: 15_000 })
+    .toEqual({ state: 'disturbed', error: 'live_channel_unavailable' });
   await page.goto(`${server.url}/live/channels?q=Gruppensender`);
   await expect(sixteen).toContainText('Noch nicht freigegeben');
   await expect(one).toBeVisible();

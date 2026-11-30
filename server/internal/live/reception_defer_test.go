@@ -9,8 +9,10 @@ import (
 
 // TestDeferredBehindDurableBlocksNothing (second review of stage 3, finding 4; 04 5.3): a channel
 // deferred because its source gave no connection waits until no other connection is open there. While
-// another durable channel keeps one open, that never comes, so it keeps no preload, «automatisch» or
-// check of the source away. Once that channel is gone it does again (M3), until it is back itself.
+// another durable channel keeps one open, that never comes, so it keeps no preload and no «automatisch»
+// of the source away (one rule for both, holdKind.precautionary). Once that channel is gone it does
+// again (M3), until it is back itself. A check is refused beside channel 1 all the same, for another
+// reason: the source is received (N8). The test does not tell the two reasons apart.
 func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 	e := rcpNew(t, 4, 8)
 	for id := int64(1); id <= 4; id++ {
@@ -37,8 +39,9 @@ func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 		h.Release(EndOther)
 		e.gone(3)
 	}
-	// A check stays away from the source anyway while channel 1 receives from it (AK-L-092, third
-	// review of stage 3, N8).
+	// A check stays away from the source while channel 1 receives from it (AK-L-092, third review of
+	// stage 3, N8). That refusal is the same error as the one of a deferral, so this line does not show
+	// that the deferral keeps the check away; it shows only that no check starts here.
 	if _, err := e.s.acquireKind(t.Context(), 3, holdCheck, "p"); !errors.Is(err, ErrPrecautionRefused) {
 		t.Fatalf("a check beside channel 1 on its source: %v", err)
 	}
@@ -59,8 +62,8 @@ func TestDeferredBehindDurableBlocksNothing(t *testing.T) {
 // TestDisplacedRestartIsReported (second review of stage 3, finding 9; E-28-32 (A), 04 5.3 rule 3):
 // a deferred channel whose restarts give way to viewers again and again before they run was never
 // received in between. It has been deferred since the first time, keeps its number of failed
-// restarts, is logged as deferred again (not as a failed restart), and is reported after 10 minutes. A restart that ran ends the deferral: giving way after
-// that is a new one.
+// restarts, is logged as deferred again (not as a failed restart), and is reported after 10 minutes.
+// A restart that ran ends the deferral: giving way after that is a new one.
 func TestDisplacedRestartIsReported(t *testing.T) {
 	e := rcpNew(t, 3, 1)
 	e.rcpFill(1)

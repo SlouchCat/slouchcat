@@ -4,16 +4,16 @@ import "testing"
 
 // The frozen state after live TV stage 3 (concept 28, migrations 00096 and 00097;
 // testdata/db/livetv-empfang.sql) is livetv-programm.sql migrated to 00097 with invented rows of the
-// reception: two schedules
-// («Fiktiv-Abends» in Europe/Zurich with a window over midnight at the weekend, «Fiktiv-Nacht» in UTC
-// to 24:00), a channel of each strategy (permanent, scheduled on «Fiktiv-Abends», automatic, on demand
-// as an exception), the switch «Vorladen» of a source on, the settings away from the shipped values
-// (default scheduled on «Fiktiv-Nacht», preload globally off, 2 per direction, 6 at most, «automatisch»
-// 5 without favourites, checks every 6 h, since 00097 no longer the shipped 24 h, and of the other channels), the log of every stage 3 kind
-// that a run writes (deferred, resume_failed, resumed, quarantine, source_switched as fallback and
-// return with the host only, frozen, no_audio, still_picture, check_ok, check_failed), the last check
-// of three channels, one for each reason, and the three
-// reports of the reception as deliveries of the event errors (outage, deferred, after the start).
+// reception: two schedules («Fiktiv-Abends» in Europe/Zurich with a window over midnight at the
+// weekend, «Fiktiv-Nacht» in UTC to 24:00), a channel of each strategy (permanent, scheduled on
+// «Fiktiv-Abends», automatic, on demand as an exception), the switch «Vorladen» of a source on, the
+// settings away from the shipped values (default scheduled on «Fiktiv-Nacht», preload globally off,
+// 2 per direction, 6 at most, «automatisch» 5 without favourites, checks every 6 h, since 00097 no
+// longer the shipped 24 h, and of the other channels), the log of every stage 3 kind that a run
+// writes (deferred, resume_failed, resumed, quarantine, source_switched as fallback and return with
+// the host only, frozen, no_audio, still_picture, check_ok, check_failed), the last check of three
+// channels, one for each reason, and the three reports of the reception as deliveries of the event
+// errors (outage, deferred, after the start).
 // Stamp 1 December 2026, 06:00 UTC. TestFrozenStatesMigrate replays and migrates it like every
 // state and runs this check on that database (regression AK-L-279).
 func init() {
