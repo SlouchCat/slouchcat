@@ -318,7 +318,8 @@ ein Nicht-Ziel.
     offen: Versionscommit 1.48.0, `task ci`, Pull Request, dev-deploy.
 - **Stufe 2 «Programmzeitschrift»: Server gebaut und verdrahtet (30. November 2026, Zweig `claude/live-tv-epg`,
   gestapelt auf 1b, nach dem Merge von 1b mit `main` zusammengeführt; Vertrag 1.49.0 additiv, noch ohne
-  Versionscommit; Migrationen 00093 bis 00095), nur gegen den Simulator geprüft, Reviews stehen aus:** EPG-Quellen
+  Versionscommit; Migrationen 00093 bis 00095), nur gegen den Simulator geprüft; Code-, Sicherheits- und
+  Design-Reviews eingearbeitet, die Web-Seiten zusätzlich gegen den echten Server geprüft:** EPG-Quellen
   der Arten `file` (Upload `xmltv` bis 1 GiB), `url` und `xtream` (`xmltv.php` der Eingangsquelle) mit Test der
   ersten 5 MiB, Reihenfolge für die Automatik, Intervall, Zeitzone und Verschiebung; streamender XMLTV-Parser mit
   Grenzen und den Regeln der Datenqualität; eigene Datei `epg.db` mit Neubau statt Migration, nicht in der
@@ -334,8 +335,10 @@ ein Nicht-Ziel.
   der Zuschauer (`7461abca`, `c1d3c9f9`), P5 Import, Quellen, Jobs (`e1001178` bis `124c61b6`), P8 Erinnerungen
   und Meldungen (`6e21677f`, `4972f57d`, `fa32713b`), P6 Zuordnung (`b28c23e4`, `5d7243c6`, `7f06e95f`), P11
   Web-Verwaltung (`f1f14c9c`, `99d80cd9`, `e84ec53b`), P13 Kern der Apps (`e4f5d374`, `1f95d850`, `1acac18f`,
-  Texte `ef185e28`), P10 Teil 1 Verdrahtung und Querschnitt (`1120e23d` bis `b26e3853`, dieser Stand). Web-Zuschauer
-  (P12), TV-App (P13) und Handy-App (P14) laufen noch.
+  Texte `ef185e28`), P10 Teil 1 Verdrahtung und Querschnitt (`1120e23d` bis `b26e3853`), P12 Web-Zuschauer
+  (`5ddd566d`, `9a6e94e3`, `983230a4`, `f0f392c3`, `496d3089`, `5c10988d`, `79433746`, `b7ba1da5`, `1d287808`),
+  P13 TV-App (`4410969b`, `5074a097`, `32b2bb3a`), P14 Handy-App (`25ea6e8f`, `4aba7821`, `bd8c9afc`, `5d6160e8`),
+  Review-Korrekturen (unten) und P10 Teil 2 (`63019376` bis `36ceb19f`, dieser Stand).
   - **Verdrahtung (P10):** `cmd/slouchcat` öffnet `epg.db` vor allen Diensten (ein Neubau nach anderer Fassung
     läuft damit beim Start) und verdrahtet die EPG-Quellen, die Zuordnung (Haken am Katalog, Automatik im Import,
     Angebot `url-tvg`), die Programmzeitschrift mit einem eigenen Abrufer nur für öffentliche Adressen, die
@@ -408,6 +411,47 @@ ein Nicht-Ziel.
     schon seit P9); (e) die Fehlerfelder der Programmeinstellungen heissen `epg.days` und `epg.lookbackHours`; (f)
     `TestLiveJobTypes` erwartet jetzt auch die vier Jobarten der Stufe 2 (bestehender Test angepasst, `AK-L-224`).
     **403 statt 404 für Nicht-Administratoren** in der Verwaltung wie in 1a, H und 1b (offene Frage an Marco).
+  - **Korrekturen aus dem Code- und Sicherheits-Review des Servers** (`fe31d85c` bis `0f2c1c27`): ein Zip prüft
+    sein Verzeichnis, bevor `archive/zip` es liest (eine Million Einträge füllten sonst den Speicher); Upload und
+    zurückgehaltene Datei prüfen die Reserve des Cache-Laufwerks; ein Sendungsbild kommt nur für eine Sendung auf
+    einem sichtbaren Sender; ein Bildabruf fängt eine Panik und das Herunterfahren wartet auf die Abrufe;
+    `epg.db` prüft ihr Schema (Fassung 2, `trusted_schema` aus) und wird nur bei anderem Schema oder kaputter Datei
+    neu gebaut, nicht bei jedem Fehler; ein Import, der während eines laufenden verlangt wird, geht nicht mehr
+    verloren, ein durch Herunterfahren oder Pause beendeter läuft wieder; nach einer Änderung der Zuordnung werden
+    die Erinnerungen abgeglichen, der Abgleich prüft das Recht «Live-TV»; das Aufräumen entfernt keinen Titel,
+    solange ein Import Zeilen auf der Bühne hat; das Limit der offenen Erinnerungen prüft eine einzige Anweisung,
+    eine Erinnerung ohne ihren Job gibt es nicht; nur ein abgewiesener FTS5-Ausdruck ergibt eine leere Suchseite;
+    eine zu grosse Programmdatei hat ihren eigenen Text. **Entscheide des Koordinators:** Erinnerungen feuern auf
+    einem eigenen Arbeiter `notify-reminder` (nicht hinter den Zustellungen); das Zusammenführen von Sendern
+    verschiebt die offenen Erinnerungen auf den bleibenden Sender (`f27aa51d`); feste Ziele der EPG-Quellen nur
+    `tcp` (Z-5); `url-tvg` nur als Angebot (Z-6); Sendungsbilder nur JPEG.
+  - **Korrekturen aus den Design-Reviews:** Web (`979b712d`, `de4f3d27`, Texte `66c4227d`): Zuschauerseiten und
+    Verwaltung der Programmdaten nach 6 Sollpunkten und 10 Kleinigkeiten, Token `live.cell.gap` für die Streifen
+    «Keine Programmdaten» (`b79450e7`). Android (`c447e70d`): 12 Punkte im Raster der TV- und der Handy-App, die
+    Vorschau der TV-App lädt die Details nach 0,6 s. Nachbau aus dem Konzept: Fokus-Vorschau und Kontextmenü der
+    Zelle im Web, Erinnerungsband in Web, TV- und Handy-App, Taste INFO in der TV-App, ⋯-Menü der Sender in der
+    Handy-App; «Meine Sender» fragt einen Server vor 1.49.0 nicht nach jetzt und danach (`bd8c9afc`). **Entscheide
+    des Koordinators:** TV- und Handy-App lesen die fälligen Erinnerungen alle 10 Minuten;
+    eine zugeklappte Stelle mit einem Fehler öffnet sich selbst (Marcos Regel): die Hinweise von LA-10
+    öffnen sich bei einem fehlgeschlagenen oder zurückgehaltenen Import (`63019376`); das Erinnerungsband im Web
+    schiebt die Seite nach unten, statt ihren oberen Rand zu verdecken, wie in den Apps (`5408eb65`).
+  - **Gegen den echten Server geprüft (P10 Teil 2, `web/e2e/live-guide-server.spec.ts`, Chromium und Firefox):**
+    eigener Server (`fresh-server.ts`) mit der Liste `valid-100` und dem Programm «klein» des Simulators (Basis
+    37 Minuten vor dem Lauf), Import und Zuordnung über `tvg-id`; dann mit der Tastatur: LA-10 mit Quelle, Zahlen
+    und letztem Lauf (ohne Angebot, weil die Quelle die Adresse der Liste schon nimmt), LA-11 mit der Zuordnung und
+    ihrer Vorschau, LS-04 mit den Zeiten in der Zeitzone des Browsers (Asia/Kolkata, UTC+5:30; der fünfte Sender
+    schreibt dieselben Zeiten mit `+0100`), Fokus-Vorschau und Kontextmenü der Zelle, LS-06 und LS-15, eine
+    Erinnerung in LS-13 und als `mine.reminderId`, eine Erinnerung, deren Zeitpunkt schon vorbei ist und darum
+    sofort feuert, in der Glocke und im Band (Seite darunter, «Schliessen» liest den Eintrag), LS-05 findet einen
+    Titel, und ein fehlgeschlagener Import (Simulator 503) öffnet die zugeklappten Hinweise. Der Server hat keine
+    Testuhr; ein Feuern zu einem späteren Zeitpunkt prüft nur der Go-Test. **Produktfehler, nur gegen Stubs
+    unsichtbar** (`8ee20076`): «Jetzt laden» und «Trotzdem übernehmen» stellen einen Job ein, den der Arbeiter des
+    Pools `epg` einen Moment später startet; LA-10 fragte nur nach, solange eine Quelle lief, und zeigte bis zum
+    Neuladen den alten Stand. Die Liste fragt jetzt nach, bis die Quelle einen neuen Versuch zeigt (höchstens
+    10 Minuten), und solange eine neue eingeschaltete Quelle auf ihren ersten Import wartet; die Läufe im
+    Aufklappteil folgen. Die Stubs aus `web/e2e/live-stubs.ts` und `admin-live-stubs.ts` und die Antworten in den
+    Specs der Stufe 2 tragen `satisfies` gegen die Schemas von 1.49.0 (`36ceb19f`, Übersicht, Netz, Startseite,
+    Suche, Zuordnung, Jobs nachgezogen).
   - **Vorschlag für Regel 2 in `CLAUDE.md` (Z-14, Marco entscheidet):** nach dem Satz zu `store/liveq` ergänzen:
     «Die Programmdaten liegen in der eigenen Datei `epg.db` (ADR 0049); ihre Abfragen in `store/epgq` lesen und
     schreiben nur die Pakete unter `internal/live` (`depguard` `epgq`), `itemsaccess` prüft auch `store/epgq`.»
@@ -416,8 +460,10 @@ ein Nicht-Ziel.
     im Testbetrieb überhaupt; die Aufnahme-, Timeshift- und Serienteile von `AK-L-112`, `-113`, `-186`, `-189`,
     `-191`, `-192`, `-200`, `-219`, `-350` (Stufen 4 bis 6); der CT-Teil von `AK-L-367` (Marcos Prüfung (4) auf
     dev); xz und zstd; die Geräteteile von `AK-L-296` und `-297`; Safari, iPhone, iPad (E-28-12 (b)); die
-    App-Ausgaben bis zum gebündelten App-Release. Noch offen (P10 Teil 2): die e2e-Gegenprobe der Web-Seiten
-    gegen den echten Server, Versionscommit 1.49.0, `task ci`, Pull Request, dev-deploy.
+    App-Ausgaben bis zum gebündelten App-Release; das Feuern einer Erinnerung zu einem späteren Zeitpunkt im
+    e2e-Lauf (keine Testuhr im Server). Noch offen: Versionscommit 1.49.0, `task ci`, Pull Request, dev-deploy;
+    LA-02 (Quellen der Sender, Stufe 1a) fragt ebenfalls nur während `running` nach und könnte denselben alten
+    Stand nach «Jetzt laden» zeigen (nicht geprüft, nicht geändert).
 - **Nächster Schritt:** Pull Request der Stufe H mit `task ci`, dev-deploy und Marcos Abnahme auf dev; Stufe 1b
   gestapelt darauf (Versionscommit 1.48.0, `task ci`, Pull Request).
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
