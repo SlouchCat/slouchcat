@@ -491,29 +491,30 @@ func (q *Queries) InsertAccountLibrary(ctx context.Context, arg InsertAccountLib
 }
 
 const insertInvitation = `-- name: InsertInvitation :one
-INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, wish_limit_mode,
+INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, wish_limit_mode,
                          wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, created_by, created_at, expires_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10, ?11,
-        ?12, ?13, ?14)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+        ?9, ?10, ?11, ?12,
+        ?13, ?14, ?15)
 RETURNING id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift
 `
 
 type InsertInvitationParams struct {
-	TokenHash      string
-	Note           sql.NullString
-	MaxRating      int64
-	AllLibraries   int64
-	CanRequest     int64
-	CanLiveTv      int64
-	WishLimitMode  string
-	WishMovieLimit sql.NullInt64
-	WishMovieDays  sql.NullInt64
-	WishTvLimit    sql.NullInt64
-	WishTvDays     sql.NullInt64
-	CreatedBy      sql.NullInt64
-	Now            int64
-	ExpiresAt      int64
+	TokenHash        string
+	Note             sql.NullString
+	MaxRating        int64
+	AllLibraries     int64
+	CanRequest       int64
+	CanLiveTv        int64
+	CanLiveTimeshift int64
+	WishLimitMode    string
+	WishMovieLimit   sql.NullInt64
+	WishMovieDays    sql.NullInt64
+	WishTvLimit      sql.NullInt64
+	WishTvDays       sql.NullInt64
+	CreatedBy        sql.NullInt64
+	Now              int64
+	ExpiresAt        int64
 }
 
 func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationParams) (Invitation, error) {
@@ -524,6 +525,7 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		arg.AllLibraries,
 		arg.CanRequest,
 		arg.CanLiveTv,
+		arg.CanLiveTimeshift,
 		arg.WishLimitMode,
 		arg.WishMovieLimit,
 		arg.WishMovieDays,
@@ -573,20 +575,21 @@ func (q *Queries) InsertInvitationLibrary(ctx context.Context, arg InsertInvitat
 }
 
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
-INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, invited_by, created_at, updated_at)
-VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, invited_by, created_at, updated_at)
+VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift
 `
 
 type InsertInvitedAccountParams struct {
-	Email        string
-	PasswordHash string
-	MaxRating    int64
-	AllLibraries int64
-	CanRequest   int64
-	CanLiveTv    int64
-	InvitedBy    sql.NullInt64
-	Now          int64
+	Email            string
+	PasswordHash     string
+	MaxRating        int64
+	AllLibraries     int64
+	CanRequest       int64
+	CanLiveTv        int64
+	CanLiveTimeshift int64
+	InvitedBy        sql.NullInt64
+	Now              int64
 }
 
 // An invitation never creates an administrator: the role is a literal in this file, not a
@@ -599,6 +602,7 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		arg.AllLibraries,
 		arg.CanRequest,
 		arg.CanLiveTv,
+		arg.CanLiveTimeshift,
 		arg.InvitedBy,
 		arg.Now,
 	)
@@ -1272,6 +1276,26 @@ func (q *Queries) RevokePlaybackSessionsByProfile(ctx context.Context, arg Revok
 	return items, nil
 }
 
+const setAccountCanLiveTimeshift = `-- name: SetAccountCanLiveTimeshift :execrows
+UPDATE accounts SET can_live_timeshift = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetAccountCanLiveTimeshiftParams struct {
+	CanLiveTimeshift int64
+	Now              int64
+	ID               int64
+}
+
+// The switch Timeshift of an account, the cap of its profiles (concept 28 stage 4, 07 4.2); set by
+// an administrator. Stored on its own: it acts only with Live-TV. No trigger ties it to max_rating.
+func (q *Queries) SetAccountCanLiveTimeshift(ctx context.Context, arg SetAccountCanLiveTimeshiftParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountCanLiveTimeshift, arg.CanLiveTimeshift, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setAccountCanLiveTv = `-- name: SetAccountCanLiveTv :execrows
 UPDATE accounts SET can_live_tv = ?1, updated_at = ?2 WHERE id = ?3
 `
@@ -1337,6 +1361,23 @@ func (q *Queries) SetAccountRole(ctx context.Context, arg SetAccountRoleParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setProfileCanLiveTimeshift = `-- name: SetProfileCanLiveTimeshift :exec
+UPDATE profiles SET can_live_timeshift = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetProfileCanLiveTimeshiftParams struct {
+	CanLiveTimeshift int64
+	Now              int64
+	ID               int64
+}
+
+// The switch Timeshift of a profile, set by the primary profile; effective only with the profile's
+// Live-TV and the account's two switches. It may be on beyond the account's (07 4.1, 4.2).
+func (q *Queries) SetProfileCanLiveTimeshift(ctx context.Context, arg SetProfileCanLiveTimeshiftParams) error {
+	_, err := q.db.ExecContext(ctx, setProfileCanLiveTimeshift, arg.CanLiveTimeshift, arg.Now, arg.ID)
+	return err
 }
 
 const setProfileCanLiveTv = `-- name: SetProfileCanLiveTv :exec

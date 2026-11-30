@@ -21,6 +21,7 @@ import (
 type liveRecorder struct {
 	mu       sync.Mutex
 	revoked  [][2]int64
+	shifted  [][2]int64 // the hook of WithLiveTimeshiftRevoked (stage 4)
 	prepared []string
 	released []string
 	fail     error
@@ -31,6 +32,11 @@ func (r *liveRecorder) install(s *Service) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.revoked = append(r.revoked, [2]int64{accountID, profileID})
+	})
+	s.WithLiveTimeshiftRevoked(func(_ context.Context, accountID, profileID int64) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.shifted = append(r.shifted, [2]int64{accountID, profileID})
 	})
 	prep := func(what string) (func(), error) {
 		r.mu.Lock()
@@ -57,6 +63,12 @@ func (r *liveRecorder) revocations() [][2]int64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.revoked)
+}
+
+func (r *liveRecorder) timeshiftRevocations() [][2]int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.shifted)
 }
 
 // resolved reloads a session the way every request does.
@@ -109,7 +121,7 @@ func TestLiveTVFactorySetting(t *testing.T) {
 		t.Errorf("guest: account %v, profile %v, effective %v; want off, on, off (E-28-09 (a))",
 			guest.Account.CanLiveTV, guest.Profile.CanLiveTV, guest.LiveRights().TV)
 	}
-	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTV}) {
+	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift}) {
 		t.Errorf("guest profile liveCapped = %v", guest.Profile.LiveCapped)
 	}
 	inv, err = s.CreateInvitation(ctxOn(deviceA), ownerSess.Account, model.InvitationRequest{MaxRating: 12, AllLibraries: true, LiveTV: true})
@@ -211,7 +223,7 @@ func TestLiveTVCapAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	kid, err := s.CreateProfile(ctxOn(deviceA), guest, model.ProfileInput{Name: new("Kind"), MaxRating: new(6), CanLiveTV: new(true)})
-	if err != nil || !kid.CanLiveTV || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTV}) || kid.LiveTV() {
+	if err != nil || !kid.CanLiveTV || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift}) || kid.LiveTV() {
 		t.Fatalf("profile above the cap = %+v, %v; want stored, capped, not effective", kid, err)
 	}
 	// A profile that is not the primary one cannot change its own rights (08 3.10: 403 as today).
@@ -319,13 +331,13 @@ func TestLiveDeletePrepare(t *testing.T) {
 	}
 }
 
-// insertDefaultProfile is the primary profile of a test account with the ceiling maxRating; the
-// switch «Live-TV» comes from the one definition as in the service.
+// insertDefaultProfile is the primary profile of a test account with the ceiling 12; the switches
+// «Live-TV» and «Timeshift» come from the one definition as in the service.
 func insertDefaultProfile(accountID int64, maxRating int64) appq.InsertProfileParams {
 	audio, mode, subs := prefColumns(initialPrefs("de"))
 	return appq.InsertProfileParams{AccountID: accountID, Name: "Haupt", MaxRating: maxRating, Language: "de", AllLibraries: 1, IsDefault: 1,
 		AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs, Now: 1,
-		CanLiveTv: boolInt(model.LiveTVDefault(int(maxRating), 12))}
+		CanLiveTv: boolInt(model.LiveTVDefault(int(maxRating), 12)), CanLiveTimeshift: boolInt(model.LiveTVDefault(int(maxRating), 12))}
 }
 
 // A change of the switch «Live-TV» of an account or a profile leaves a WARN line with the ids and

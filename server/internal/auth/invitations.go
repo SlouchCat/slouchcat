@@ -106,7 +106,7 @@ func (s *Service) CreateInvitation(ctx context.Context, creator model.Account, r
 		TokenHash: hashToken(token), Note: sql.NullString{String: note, Valid: note != ""}, MaxRating: int64(req.MaxRating),
 		AllLibraries: boolInt(req.AllLibraries), CreatedBy: sql.NullInt64{Int64: creator.ID, Valid: creator.ID != 0},
 		Now: now.UnixMilli(), ExpiresAt: now.Add(InvitationLifetime).UnixMilli(),
-		CanRequest: boolInt(canRequest), CanLiveTv: boolInt(req.LiveTV), WishLimitMode: wl.Mode,
+		CanRequest: boolInt(canRequest), CanLiveTv: boolInt(req.LiveTV), CanLiveTimeshift: boolInt(req.LiveTimeshift), WishLimitMode: wl.Mode,
 		WishMovieLimit: limitPart(wl.Movie, true), WishMovieDays: limitPart(wl.Movie, false),
 		WishTvLimit: limitPart(wl.TV, true), WishTvDays: limitPart(wl.TV, false),
 	})
@@ -213,7 +213,7 @@ func toInvitation(row appq.Invitation, libs []int64, usedByEmail string, now tim
 		AllLibraries: row.AllLibraries == 1, LibraryIDs: libs, CreatedAt: time.UnixMilli(row.CreatedAt),
 		ExpiresAt: time.UnixMilli(row.ExpiresAt), UsedByEmail: usedByEmail,
 		CanRequest: row.CanRequest == 1, WishLimit: model.InvitationWishLimit{Mode: row.WishLimitMode},
-		LiveTV: row.CanLiveTv == 1,
+		LiveTV: row.CanLiveTv == 1, LiveTimeshift: row.CanLiveTimeshift == 1,
 	}
 	if row.WishLimitMode == model.WishLimitCustom {
 		inv.WishLimit.Movie = &model.WishLimit{Limit: int(row.WishMovieLimit.Int64), Days: int(row.WishMovieDays.Int64)}
@@ -246,7 +246,7 @@ func (s *Service) ListInvitations(ctx context.Context) ([]model.Invitation, erro
 		inv := appq.Invitation{
 			ID: r.ID, TokenHash: r.TokenHash, Note: r.Note, MaxRating: r.MaxRating, AllLibraries: r.AllLibraries,
 			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, UsedAt: r.UsedAt, UsedBy: r.UsedBy, RevokedAt: r.RevokedAt,
-			CanLiveTv: r.CanLiveTv,
+			CanLiveTv: r.CanLiveTv, CanLiveTimeshift: r.CanLiveTimeshift,
 		}
 		out = append(out, toInvitation(inv, libs[r.ID], r.UsedByEmail.String, now))
 	}
@@ -373,7 +373,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, in model.AcceptInvitatio
 	}
 	acc, err := q.InsertInvitedAccount(ctx, appq.InsertInvitedAccountParams{
 		Email: email, PasswordHash: hash, MaxRating: inv.MaxRating, AllLibraries: inv.AllLibraries,
-		CanRequest: inv.CanRequest, CanLiveTv: inv.CanLiveTv, InvitedBy: inv.CreatedBy, Now: now,
+		CanRequest: inv.CanRequest, CanLiveTv: inv.CanLiveTv, CanLiveTimeshift: inv.CanLiveTimeshift, InvitedBy: inv.CreatedBy, Now: now,
 	})
 	if err != nil {
 		return model.Session{}, "", fmt.Errorf("insert guest account: %w", err)
@@ -400,7 +400,8 @@ func (s *Service) AcceptInvitation(ctx context.Context, in model.AcceptInvitatio
 	prof, err := q.InsertProfile(ctx, appq.InsertProfileParams{
 		AccountID: acc.ID, Name: name, MaxRating: inv.MaxRating, Language: lang, AllLibraries: 1, IsDefault: 1,
 		AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs,
-		CanLiveTv: boolInt(model.LiveTVDefault(int(inv.MaxRating), int(acc.MaxRating))), Now: now,
+		CanLiveTv:        boolInt(model.LiveTVDefault(int(inv.MaxRating), int(acc.MaxRating))),
+		CanLiveTimeshift: boolInt(model.LiveTVDefault(int(inv.MaxRating), int(acc.MaxRating))), Now: now,
 	})
 	if err != nil {
 		return model.Session{}, "", fmt.Errorf("insert guest profile: %w", err)
