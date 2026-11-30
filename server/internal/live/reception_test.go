@@ -326,6 +326,21 @@ func TestReceptionScheduleWindows(t *testing.T) {
 	if (Schedule{Zone: zurich}).Active(rcpStart) {
 		t.Error("a schedule without a window runs")
 	}
+	// NextStart (review of stage 3, S5): the next start of a window after t, in the zone of the
+	// schedule, over the end of the week and on the day of the change to summer time.
+	monday := Schedule{Zone: zurich, Windows: []ScheduleWindow{{Weekdays: 1, Start: 23 * 60, End: 60}, {Weekdays: 1, Start: 8 * 60, End: 9 * 60}}}
+	if got := monday.NextStart(time.Date(2026, 11, 30, 8, 0, 0, 0, zurich)); !got.Equal(time.Date(2026, 11, 30, 23, 0, 0, 0, zurich)) {
+		t.Errorf("next start on Monday 08:00: %v", got)
+	}
+	if got := monday.NextStart(time.Date(2026, 11, 30, 23, 30, 0, 0, zurich)); !got.Equal(time.Date(2026, 12, 7, 8, 0, 0, 0, zurich)) {
+		t.Errorf("next start after the last of the week: %v", got)
+	}
+	if got := daily.NextStart(time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)); !got.Equal(time.Date(2026, 3, 29, 8, 0, 0, 0, zurich)) {
+		t.Errorf("next start on the day of summer time: %v", got)
+	}
+	if !(Schedule{Zone: zurich}).NextStart(rcpStart).IsZero() {
+		t.Error("a schedule without a window starts")
+	}
 	if !(ScheduleWindow{Weekdays: 1, Start: 0, End: 1440}).Valid() || (ScheduleWindow{Weekdays: 0, Start: 0, End: 10}).Valid() ||
 		(ScheduleWindow{Weekdays: 1, Start: 10, End: 10}).Valid() {
 		t.Error("Valid")
@@ -1114,7 +1129,7 @@ func TestReceptionStore(t *testing.T) {
 	base := rcpStart.UnixMilli()
 	for _, q := range []string{
 		`INSERT INTO live_sources (id, kind, name, url_enc, created_at, updated_at, preload_enabled) VALUES (1, 'single', 'Q1', 'v1:x', 0, 0, 1), (2, 'single', 'Q2', 'v1:x', 0, 0, 0)`,
-		`INSERT INTO live_reception_schedules (id, name, tz, created_at, updated_at) VALUES (5, 'Abends', 'Europe/Zurich', 0, 0)`,
+		`INSERT INTO live_reception_schedules (id, name, tz, created_at, updated_at) VALUES (5, 'Abends', 'Europe/Zurich', 0, 0), (6, 'Alt', 'Gone/Zone', 0, 0)`,
 		`INSERT INTO live_reception_windows (schedule_id, weekdays, start_minute, end_minute) VALUES (5, 127, 1200, 1440), (5, 1, 1380, 60)`,
 		`INSERT INTO live_channels (id, name, name_norm, sort_key, number, created_at, updated_at, strategy, schedule_id) VALUES
 			(1, 'A', 'a', 'a', 3, 0, 0, NULL, NULL),
@@ -1171,7 +1186,8 @@ func TestReceptionStore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	st := sqlReceptionStore{q: liveq.New(db.Read)}
+	jobZone := time.FixedZone("Jobs", 3*3600)
+	st := sqlReceptionStore{q: liveq.New(db.Read), loc: func() *time.Location { return jobZone }}
 	p, err := st.plan(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -1191,6 +1207,10 @@ func TestReceptionStore(t *testing.T) {
 	if sc.Name != "Abends" || sc.Zone.String() != "Europe/Zurich" || len(sc.Windows) != 2 || sc.Windows[1] != (ScheduleWindow{Weekdays: 1, Start: 1380, End: 60}) {
 		t.Fatalf("schedule %+v", sc)
 	}
+	// An unknown zone counts in the zone of the job windows, not in the zone of the process (L6).
+	if z := p.Schedules[6].Zone; z != jobZone {
+		t.Fatalf("zone of an unknown name: %v, want the zone of the job windows", z)
+	}
 	use, err := st.useDays(ctx, rcpStart.Add(-14*24*time.Hour), rcpStart, 30*time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -1208,6 +1228,23 @@ func TestReceptionStore(t *testing.T) {
 	}
 	if !slices.Equal(favs, []int64{2, 3}) {
 		t.Fatalf("favourites %v", favs)
+	}
+	// The favourites of the checks: only of profiles that watched since (review of stage 3, S1).
+	ms := sqlMonitorStore{q: liveq.New(db.Read)}
+	for _, c := range []struct {
+		since int64
+		want  []int64
+	}{{0, []int64{1, 2, 3}}, {2, nil}} {
+		got, err := ms.favorites(ctx, time.UnixMilli(c.since))
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Fatalf("check favourites since %d: %v %v, want %v", c.since, got, err, c.want)
+		}
+	}
+	if _, err := db.Write.ExecContext(ctx, `UPDATE live_sessions SET last_seen_at = 10 WHERE profile_id = 7`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := ms.favorites(ctx, time.UnixMilli(2)); !slices.Equal(got, []int64{2, 3}) {
+		t.Fatalf("check favourites of the profile active since 2: %v", got)
 	}
 	// The resolver: the switch of the entry's source and the strategy in force.
 	res := &CatalogResolver{read: liveq.New(db.Read)}

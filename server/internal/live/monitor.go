@@ -42,8 +42,9 @@ func init() {
 type monitorStore interface {
 	// trackFlags: the administrator marked the channel without sound or without picture.
 	trackFlags(ctx context.Context, channelID int64) (noAudio, noVideo bool, err error)
-	// favorites: the visible channels that are a favourite of any profile.
-	favorites(ctx context.Context) ([]int64, error)
+	// favorites: the visible channels that are a favourite of a profile that watched live TV
+	// since since.
+	favorites(ctx context.Context, since time.Time) ([]int64, error)
 	// channels: every visible channel in number order.
 	channels(ctx context.Context) ([]int64, error)
 }
@@ -58,8 +59,8 @@ func (st sqlMonitorStore) trackFlags(ctx context.Context, channelID int64) (bool
 	return r.NoAudio == 1, r.NoVideo == 1, err
 }
 
-func (st sqlMonitorStore) favorites(ctx context.Context) ([]int64, error) {
-	return st.q.ListLiveCheckFavorites(ctx)
+func (st sqlMonitorStore) favorites(ctx context.Context, since time.Time) ([]int64, error) {
+	return st.q.ListLiveCheckFavorites(ctx, since.UnixMilli())
 }
 
 func (st sqlMonitorStore) channels(ctx context.Context) ([]int64, error) {

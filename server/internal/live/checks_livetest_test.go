@@ -26,6 +26,7 @@ func TestCheckRestingChannels(t *testing.T) {
 		e.channel(int64(i+1), n, int64(i+1), burst, time.Second)
 	}
 	e.channel(5, "e", 3, burst, time.Second) // channel 3 and 5 share source 3
+	e.switchOn(1, 2, 3, 4, 5)
 	e.acquire(5, "viewer")
 	e.svc.mu.Lock()
 	e.svc.sourceLocked(2).restingUntil = time.Now().Add(time.Hour) // pattern A on source 2
@@ -108,6 +109,7 @@ func TestCheckFailure(t *testing.T) {
 	st := &monStore{favs: []int64{1}}
 	e := newEnv(t, speed, monWith(speed, obs, func(k *monKnobs) { k.store = st }))
 	e.channel(1, "a", 1, burst, time.Second)
+	e.switchOn(1)
 	time.Sleep(500 * time.Millisecond)
 	if n := len(e.attemptsOf(1)); n != 0 {
 		t.Fatalf("checks are off: %d connections", n)
@@ -143,11 +145,24 @@ func TestCheckBeforeWindow(t *testing.T) {
 	rs.strategy(1, StrategyScheduled, 7)
 	e := newEnv(t, speed, rcpWith(rs, speed), monWith(speed, obs, func(k *monKnobs) { k.store = &monStore{} }))
 	e.channel(1, "a", 1, burst, time.Second)
+	e.switchOn(1)
 	e.res.setConfig(func(c *model.LiveConfig) { c.IdleCheckHours = 24 })
 	e.svc.Reconcile(nil)
 	obs.wait(t, 5*time.Second, 1, EventCheckOK, checkSchedule)
 	time.Sleep(10 * e.svc.k.mon.checkPause)
 	if n := obs.count(1, EventCheckOK); n != 1 {
 		t.Fatalf("checked %d times before the window", n)
+	}
+}
+
+// switchOn turns the switch «Vorladen für Sender dieser Quelle» on for the entries of the channels:
+// checks follow it (review of stage 3, S1).
+func (e *env) switchOn(ids ...int64) {
+	e.res.mu.Lock()
+	defer e.res.mu.Unlock()
+	for _, id := range ids {
+		for i := range e.res.chans[id].entries {
+			e.res.chans[id].entries[i].PreloadEnabled = true
+		}
 	}
 }

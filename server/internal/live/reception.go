@@ -578,7 +578,10 @@ func (r *reception) start(ctx context.Context, req startReq, now time.Time) {
 }
 
 // sqlReceptionStore is the receptionStore over the database (queries/live/reception.sql).
-type sqlReceptionStore struct{ q *liveq.Queries }
+type sqlReceptionStore struct {
+	q   *liveq.Queries
+	loc func() *time.Location // the zone of the job windows: the fallback of an unknown zone
+}
 
 func (st sqlReceptionStore) plan(ctx context.Context) (receptionPlan, error) {
 	cfg, err := st.q.GetLiveReceptionConfig(ctx)
@@ -600,7 +603,7 @@ func (st sqlReceptionStore) plan(ctx context.Context) (receptionPlan, error) {
 		return receptionPlan{}, fmt.Errorf("list live reception schedules: %w", err)
 	}
 	for _, sc := range scheds {
-		p.Schedules[sc.ID] = Schedule{ID: sc.ID, Name: sc.Name, Zone: loadZone(sc.Tz)}
+		p.Schedules[sc.ID] = Schedule{ID: sc.ID, Name: sc.Name, Zone: loadZone(sc.Tz, st.loc())}
 	}
 	wins, err := st.q.ListLiveReceptionWindows(ctx)
 	if err != nil {

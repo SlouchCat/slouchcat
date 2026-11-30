@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
 	"github.com/slouchcat/slouchcat/server/internal/api"
@@ -166,8 +167,15 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// Stage 3: with DB the reception runs on its clock inside Run; its reports reach the
 	// administrators over notify (debounced there per source, channel and hour).
 	alerts := live.NewNotifyAlerts(d.db, d.notify, d.log)
+	// The night window of the checks and the fallback zone of a schedule follow the job windows.
+	jobZone := func() *time.Location {
+		if d.queue == nil {
+			return nil
+		}
+		return d.queue.Location()
+	}
 	streams := live.New(live.Options{Resolver: live.NewCatalogResolver(cat, d.db), DB: d.db, Owners: sess, Alerts: alerts,
-		Logger: d.log})
+		Location: jobZone, Logger: d.log})
 	running.s = streams
 	streams.Watch(cat)
 	// A change of a strategy, a schedule, the default, the switch of a source or the settings of

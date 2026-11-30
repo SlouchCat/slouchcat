@@ -113,7 +113,7 @@ func (f *monStore) trackFlags(_ context.Context, id int64) (bool, bool, error) {
 	return f.noAudio[id], false, nil
 }
 
-func (f *monStore) favorites(context.Context) ([]int64, error) {
+func (f *monStore) favorites(context.Context, time.Time) ([]int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.favs), nil

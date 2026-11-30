@@ -104,6 +104,10 @@ type Options struct {
 	Alerts Alerts
 	Logger *slog.Logger
 	Now    func() time.Time
+	// Location is the time zone of the job windows of the server (jobs.Queue.Location): the night
+	// window of the checks and the fallback zone of a schedule with an unknown zone. nil: the zone
+	// of the process.
+	Location func() *time.Location
 
 	// seams of the package's tests
 	knobs       *knobs
@@ -124,6 +128,7 @@ type Service struct {
 	owners Owners
 	log    *slog.Logger
 	now    func() time.Time
+	loc    func() *time.Location
 	k      knobs
 	newRec func(*ingest.Client, ingest.Target, ingest.Options) (ingest.Receiver, error)
 	ev     *eventLog
@@ -153,7 +158,7 @@ type Service struct {
 // New returns the stream management. Run starts its background work.
 func New(o Options) *Service {
 	s := &Service{
-		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, k: defaultKnobs(),
+		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, loc: o.Location, k: defaultKnobs(),
 		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{}, noPackets: map[int64]noPacketMark{},
 		grace: 30 * time.Second, limits: limits{maxIngests: 8, maxSessions: 20, budget: 512 << 20},
 	}
@@ -179,7 +184,7 @@ func New(o Options) *Service {
 	s.ev = newEventLog(s)
 	store := o.reception
 	if store == nil && o.DB != nil {
-		store = sqlReceptionStore{q: liveq.New(o.DB.Read)}
+		store = sqlReceptionStore{q: liveq.New(o.DB.Read), loc: s.location}
 	}
 	if store != nil {
 		k := defaultRcpKnobs()
@@ -191,6 +196,16 @@ func New(o Options) *Service {
 	s.pre = newPrecaution(s)
 	s.mon = newWatcher(s)
 	return s
+}
+
+// location is the time zone of the job windows of the server (Options.Location).
+func (s *Service) location() *time.Location {
+	if s.loc != nil {
+		if l := s.loc(); l != nil {
+			return l
+		}
+	}
+	return time.Local
 }
 
 func (s *Service) newClient(cfg ingest.Config) *ingest.Client { return ingest.NewClient(cfg) }
