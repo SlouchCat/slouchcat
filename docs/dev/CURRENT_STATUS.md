@@ -559,10 +559,12 @@ ein Nicht-Ziel.
     die dem Konzept widersprachen: Prüfungen hingen am Schalter der Quelle (NF-1, DR-29, LTV-017.04), ein Wiederanlauf
     machte Vorsorgliches frei (`04` 5.3 Regel 2, `AK-L-337`), und Dauersender wichen zugleich mit Vorsorglichem (NF-3,
     `AK-L-334`, `AK-L-335`). Einzelheiten und Begründungen stehen im Nachtrag von ADR 0050.
-    - **Auslegung der Bau-Session, Bremsen der Prüfungen:** nur Favoriten von Profilen mit einer Live-Sitzung in den
-      letzten 14 Tagen (enger als `05` 9.5 Regel 1 und `15` LA-13); höchstens 20 Prüfungen je Durchgang, je zur Hälfte,
-      wenn die übrigen Sender eingeschaltet sind; 10 Minuten Abstand je Quelle. Für die Prüfung vor einem Fenster
-      gelten Deckel und Abstand nicht. Der am längsten nicht geprüfte Sender kommt zuerst.
+    - **Auslegung der Bau-Session, Bremsen der Prüfungen:** zusammen höchstens 20 Prüfungen je Durchgang, je zur
+      Hälfte, wenn die übrigen Sender eingeschaltet sind; 10 Minuten Abstand je Quelle. Für die Prüfung vor einem
+      Fenster gelten Deckel und Abstand nicht. Der am längsten nicht geprüfte Sender kommt zuerst. Geprüft werden die
+      Favoriten irgendeines Profils; die Grenze von 14 Tagen ist zurückgenommen (`05` 9.5 Regel 1, `15` LA-13). Auch
+      wenn ein Zuschauer jeden Sender als Favorit markiert, sind es im Werkszustand 80 Verbindungen in vier Durchgängen
+      und höchstens 100 in beliebigen 24 Stunden, auch an einer einzigen Quelle (`TestCheckFavoritesFlood`).
     - **Auslegung der Bau-Session, Wiederanlauf (M3):** Solange ein zurückgestellter Dauersender auf einen möglichen
       Platz oder seine Quelle wartet, beginnt dort nichts Vorsorgliches; «automatisch» pausiert.
     - **Auslegung der Bau-Session, `not_permitted`:** Vertrag 1.50.0 additiv: `LiveChannelState` `not_permitted`,
@@ -572,8 +574,10 @@ ein Nicht-Ziel.
     - **Auslegung der Bau-Session, Rest:** `Server-Timing` nur für Administratoren; `zapUiOpen` verlängert das Vorladen
       höchstens bis 10 Minuten nach dem letzten Wechsel; Meldungen gelten erst, wenn sie angenommen sind; Nachtfenster
       und unbekannte Zonen richten sich nach der Zone der Jobfenster.
-    - **Offen:** `AK-L-092` verlangt «Zahl der Prüfungen in 24 h ≤ Zahl der berechtigten Sender». Im Werkszustand
-      (`idle_check_hours` 6) wird ein Favorit aber bis zu viermal am Tag geprüft. Das galt schon vor den Fixes.
+    - **Offen, Marco entscheidet:** `AK-L-092` ist nur zum Teil belegt. Es verlangt «Zahl der Prüfungen in 24 h ≤ Zahl
+      der berechtigten Sender» (`17`); mit dem Werkswert `idle_check_hours` = 6 (`07`) wird ein Favorit aber bis zu
+      viermal am Tag geprüft. Werkswert und Migration bleiben. `TestCheckRestingChannels` nennt die belegten Teile,
+      `live-selfcheck.sh` sagt, dass das Kriterium nur zum Teil belegt ist.
   - **Not covered (Stufe 3):** V-8 und die Messungen `05` M-1, M-12, M-13, M-15, M-17, `13` M-1, M-2, M-6, M-7; das
     Benchmark-Protokoll mit Median und Streuung (`AK-L-082` bis `-085`, Prüfliste (4)); `AK-L-103` (24 Stunden ohne
     Fehlalarm), `-301`, `-302` (1'000 Wechsel auf CT; der CI-Kurzlauf mit 100 Wechseln ist `TestPreloadManySwitches`),

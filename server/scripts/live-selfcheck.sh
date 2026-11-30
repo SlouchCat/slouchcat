@@ -244,7 +244,10 @@ done
 #    runs -103, -301, -302 on a CT, -305, -306, -307; the device parts of -086, -102, -296, -297; every
 #    recording part, stage 5; the still picture, stage E) stand under «Not covered» in
 #    docs/dev/CURRENT_STATUS.md. The web and app parts (LA-09, LS-07, Dpad and XScreenTest) are in
-#    their own suites.
+#    their own suites. A row says that a test exists, not that it proves the whole criterion; this
+#    list can only name whole criteria. AK-L-092 is proven in part only: its limit of the checks in
+#    24 hours is not met with the factory value idle_check_hours = 6, Marco decides. The comment of
+#    TestCheckRestingChannels names the parts.
 stage_3=(
   "AK-L-005|server/internal/live/reception_livetest_test.go|TestReceptionPermanentSim"
   "AK-L-006|server/internal/live/reception_test.go|TestReceptionAutomatic"

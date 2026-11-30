@@ -12,10 +12,17 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// TestCheckRestingChannels is AK-L-092: favourites are checked, at most one at a time with the pause
-// between two, each within the deadline of the start; never a channel at a source a stream receives
-// from, never one whose source rests (pattern A or B), never one that deserves no check while the
-// other channels are off; with them on (night window) every other channel once a day.
+// TestCheckRestingChannels proves these parts of AK-L-092: at most one check at a time with the
+// pause (5 s, scaled) between two; 0 check connections to a source a stream receives from and to one
+// whose precautionary reception rests; a favourite is checked, a channel that deserves no check is
+// not, and with the other channels turned on one of them once.
+//
+// It does not prove all of AK-L-092. «Zahl der Prüfungen in 24 h ≤ Zahl der berechtigten Sender» is
+// not met with the factory value idle_check_hours = 6 (07): a favourite is checked up to four times a
+// day. The two contradict each other, Marco decides. The duration (10 s there) follows the deadlines
+// of the start (04 5.3); TestCheckFailure checks the one of a failed check. Not here either: the
+// channel before its window (TestCheckBeforeWindow), channels with a recording (stage 5) and that an
+// import checks nothing.
 func TestCheckRestingChannels(t *testing.T) {
 	obs := &monObs{}
 	st := &monStore{favs: []int64{1, 2, 3}, all: []int64{1, 2, 3, 4, 5}}

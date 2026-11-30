@@ -141,13 +141,22 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
 - **Auslegung der Bau-Session, M3:** Solange ein zurückgestellter Dauersender auf einen Platz wartet, den er neben den
   anderen Dauersendern bekommen kann, beginnt kein Vorladen, kein «automatisch» und keine Prüfung, und «automatisch»
   pausiert. Bei der Ursache «Quelle» gilt das nur für diese Quelle. Ein Dauersender, der nie passt, sperrt nichts.
-- **Auslegung der Bau-Session, Bremsen der Prüfungen (S1):** Geprüft werden nur Favoriten von Profilen mit einer
-  Live-Sitzung in den letzten 14 Tagen. Das ist enger als «Favoriten irgendeines Profils» in `05` 9.5 Regel 1 und
-  `15` LA-13; eine von Marco einzeln bestätigte Festlegung oder ein `AK-L` dazu gibt es nicht. Je Durchgang von
-  `idle_check_hours` laufen höchstens 20 Prüfungen von Favoriten und übrigen Sendern. Sind die übrigen eingeschaltet,
-  bekommt jede der beiden Gruppen die Hälfte. Bei mehr Favoriten dauert eine Runde deshalb länger als ein Durchgang.
-  Vor einer solchen Prüfung vergehen mindestens 10 Minuten seit der letzten an derselben Quelle. Das ist eine Zeit,
-  keine Zahl von Verbindungen (Regel 11).
+- **Auslegung der Bau-Session, Bremsen der Prüfungen (S1):** Geprüft werden die Favoriten irgendeines Profils (`05`
+  9.5 Regel 1, `15` LA-13), auch ohne eine einzige Live-Sitzung. Je Durchgang von `idle_check_hours` laufen zusammen
+  höchstens 20 Prüfungen von Favoriten und übrigen Sendern. Sind die übrigen eingeschaltet, bekommt jede der beiden
+  Gruppen die Hälfte. Bei mehr Favoriten dauert eine Runde deshalb länger als ein Durchgang. Vor einer solchen Prüfung
+  vergehen mindestens 10 Minuten seit der letzten an derselben Quelle. Das ist eine Zeit, keine Zahl von Verbindungen
+  (Regel 11).
+- **Grenze gegen einen Scan (S1):** Markiert ein Zuschauer jeden Sender als Favorit, begrenzen schon Deckel und Abstand
+  die Verbindungen (`TestCheckFavoritesFlood`). Im Werkszustand (6 h) sind es 80 in vier Durchgängen und höchstens 100
+  in beliebigen 24 Stunden, die fünf Durchgänge berühren können; bei 24 h sind es 20 und höchstens 40. Liegen alle
+  Sender auf einer Quelle, gilt dieselbe Tageszahl auch für sie, und der Abstand erlaubt höchstens 6 in einer Stunde.
+  Dazu kommen die Prüfungen vor Fenstern, die nur der Administrator einrichtet. Deckel und Abstand liegen im Speicher
+  (Z-9): Jeder Neustart beginnt einen neuen Durchgang mit höchstens 20 weiteren Prüfungen.
+- **Offen, Marco entscheidet (`AK-L-092`):** Der Werkswert `idle_check_hours` = 6 (`07`) und «Zahl der Prüfungen in
+  24 h ≤ Zahl der berechtigten Sender» (`17`) widersprechen sich, denn ein Favorit wird bis zu viermal am Tag geprüft.
+  Werkswert und Migration bleiben. `TestCheckRestingChannels` belegt `AK-L-092` nur zum Teil und nennt in seinem
+  Kommentar, welche Teile das sind.
 - **Auslegung der Bau-Session, Prüfung vor einem Fenster:** Für sie gelten Deckel und Abstand nicht, weil sonst nur
   etwa drei Sender je Quelle in die 30 Minuten davor passen (`05` 9.5 Regel 1). Eine zugleich und 5 s Pause gelten.
 - **Auslegung der Bau-Session, Reihenfolge der Prüfungen:** Der am längsten nicht geprüfte Sender kommt zuerst. Nie
