@@ -16623,7 +16623,14 @@ export interface components {
              *     `ingest_ended`, `reconnect`, `disturbed`, `recovered`, `precaution_resting`, `single_stream`,
              *     `access_check`, `import_done`, `import_failed`; since contract 1.47.0 `net_target_confirmed`
              *     and `net_target_revoked` (a fixed target in the home network, with `host`, `port` and
-             *     `accountEmail`).
+             *     `accountEmail`); since contract 1.50.0 (stage 3) the reception: `deferred` and
+             *     `resume_failed` (`code` the cause of LiveDeferralCause), `resumed`; the fallback sources:
+             *     `source_switched` (to a fallback or back, by itself or by hand) and `quarantine` (a source
+             *     entry of the channel rests in quarantine); the monitoring: `frozen` (no data, the clock or
+             *     the HLS list stands still), `no_audio`, `no_video`, `low_bitrate`, `cc_errors`,
+             *     `params_changed` and `still_picture` (a suspicion only, the stream stays); the checks of
+             *     resting channels: `check_ok`, `check_failed` (`code`). These name the host of the source
+             *     only.
              */
             kind: string;
             /** Format: int64 */

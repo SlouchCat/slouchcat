@@ -675,6 +675,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			// EPG sources and the mappings.
 			LiveProgrammes: liveSvc.programmes, LiveReminders: liveSvc.reminders, LiveNotifyTitle: notifySvc,
 			LiveEPGSources: liveSvc.epgSources, LiveEPGMappings: liveSvc.mappings,
+			// Stage 3: the reception schedules and the switch of a receiver to its next source.
+			LiveSchedules: liveSvc.schedules, LiveSourceSwitch: liveSvc.sourceSwitch,
 
 			Integrations: integrationSvc,
 		}),
