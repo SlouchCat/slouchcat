@@ -1091,6 +1091,20 @@
     },
     "warn": {
       "overlap": "Überschneidet sich mit „{{title}}“. Beide werden aufgenommen."
+    },
+    "reminder": {
+      "failed": "Die Erinnerung ließ sich nicht speichern. Versuche es nochmals."
+    },
+    "reminders": {
+      "empty": {
+        "body": "Öffne eine Sendung und wähle „Erinnern“."
+      }
+    },
+    "search": {
+      "inGuide": "Im TV-Programm suchen: „{{q}}“"
+    },
+    "tv": {
+      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schließt"
     }
   }
 }

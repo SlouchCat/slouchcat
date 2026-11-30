@@ -9130,7 +9130,18 @@
     "wish_season_available": "Eine Staffel deines Wunsches ist da",
     "wish_approved": "Dein Wunsch ist freigegeben",
     "wish_declined": "Dein Wunsch wurde abgelehnt",
-    "wish_failed": "Dein Wunsch ist fehlgeschlagen"
+    "wish_failed": "Dein Wunsch ist fehlgeschlagen",
+    "live_reminder": "Erinnerung an eine Sendung",
+    "live_reminder_dropped": "Erinnerung entfällt",
+    "live_schedule_moved": "Sendung verschoben",
+    "live": {
+      "startsAt": "{{title}} um {{time}} auf {{channel}}",
+      "movedTo": "{{title}} beginnt neu um {{time}} auf {{channel}}",
+      "gone": "{{title}} steht nicht mehr im Programm.",
+      "programme": "Eine Sendung"
+    },
+    "other": "Benachrichtigung",
+    "otherBody": "Diese Fassung der App kennt diese Art noch nicht."
   },
   "settings": {
     "devices": {
@@ -10209,7 +10220,9 @@
       "empty": {
         "title": "Noch keine Sender",
         "body": "Sobald der Server-Admin Sender einrichtet, erscheinen sie hier."
-      }
+      },
+      "guideHint": "Was läuft, was kommt",
+      "remindersHint": "Sendungen, an die Slouchcat dich erinnert"
     },
     "channels": {
       "title": "Sender",
@@ -10323,14 +10336,47 @@
       "next": "Danach",
       "from": "ab {{time}}",
       "remaining": "noch {{minutes}} Min.",
-      "past": "Vorbei. Slouchcat bietet keine verpassten Sendungen an."
+      "past": "Vorbei. Slouchcat bietet keine verpassten Sendungen an.",
+      "range": "{{from}}–{{to}}",
+      "when": "{{day}}, {{range}}",
+      "endUnknown": "Ende unbekannt",
+      "running": "Läuft",
+      "ended": "Vorbei",
+      "duration": "{{minutes}} Min.",
+      "new": "Neu",
+      "asOf": "Programmdaten vom {{date}}",
+      "stale": "Die Programmdaten konnten nicht aktualisiert werden. Angezeigt wird der Stand vom {{date}}.",
+      "rebuilding": "Die Programmdaten werden gerade neu aufgebaut. Fernsehen geht trotzdem."
     },
     "guide": {
       "jumpNow": "Jetzt",
       "today": "Heute",
       "tomorrow": "Morgen",
       "primeTime": "Hauptabend",
-      "searchProgram": "Im Programm suchen"
+      "searchProgram": "Im Programm suchen",
+      "day": "Tag",
+      "time": "Uhrzeit",
+      "morning": "Morgens",
+      "noon": "Mittag",
+      "evening": "Vorabend",
+      "late": "Spätabend",
+      "night": "Nacht",
+      "otherTime": "Andere Uhrzeit …",
+      "earlier": "− 2 Std.",
+      "later": "+ 2 Std.",
+      "earlierLabel": "2 Stunden zurück",
+      "laterLabel": "2 Stunden vor",
+      "noEarlier": "Weiter zurück gibt es nichts.",
+      "noLater": "Das Programm reicht nicht weiter.",
+      "page": "Sender {{from}}–{{to}} von {{count}}",
+      "noChannels": {
+        "title": "Keine Sender in dieser Gruppe",
+        "body": "Wähle eine andere Gruppe."
+      },
+      "cell": "{{channel}}, {{title}}, {{time}}",
+      "cellNow": "{{channel}}, {{title}}, {{time}}, läuft",
+      "notInGroup": "{{channel}} gehört nicht zur gewählten Gruppe.",
+      "timeChange": "Zeitumstellung"
     },
     "player": {
       "label": "Live-Player",
@@ -10498,7 +10544,20 @@
     "reminder": {
       "set": "Erinnern",
       "startsIn": "{{title}} beginnt in {{minutes}} Min. auf {{channel}}",
-      "switchOn": "Einschalten"
+      "switchOn": "Einschalten",
+      "at": "Erinnerung um {{time}}",
+      "edit": "Erinnerung ändern",
+      "remove": "Erinnerung entfernen",
+      "leadStart": "zum Beginn",
+      "leadMinutes": "{{minutes}} Min. vorher",
+      "leadDefault": "{{lead}} (Standard)",
+      "way": "Du bekommst die Erinnerung in Slouchcat und über die Meldewege deines Kontos.",
+      "saved": "Erinnerung gespeichert",
+      "removed": "Erinnerung entfernt",
+      "past": "Diese Sendung hat schon begonnen. Erinnerungen gibt es nur für künftige Sendungen.",
+      "noEpg": "Für Sender ohne Programmdaten gibt es keine Erinnerungen.",
+      "limit": "Du hast schon 200 offene Erinnerungen. Entferne zuerst eine.",
+      "failed": "Die Erinnerung liess sich nicht speichern. Versuche es nochmals."
     },
     "profile": {
       "block": "Live-TV",
@@ -10524,7 +10583,52 @@
     "tv": {
       "arrangeHint": "OK nimmt eine Zeile auf. Mit ↑ und ↓ verschieben, OK legt ab, Zurück bricht ab.",
       "channelsHint": "OK schaltet ein · → Herz · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
-      "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung"
+      "playerHint": "↑ ↓ Sender wechseln · ← Senderliste · → Info · OK Bedienung",
+      "guideHint": "OK zeigt die Sendung · OK auf dem Sender schaltet ein · Kanal +/− eine Seite · Ziffern: Sender mit Nummer",
+      "guideOverlayHint": "OK: laufende Sendung einschalten, künftige zeigt Details · Zurück oder Guide schliesst"
+    },
+    "programme": {
+      "channelProgramme": "Senderprogramm",
+      "more": "Weitere Termine",
+      "gone": "Diese Sendung steht nicht mehr im Programm.",
+      "toGuide": "Zum Programm",
+      "episode": "Folge",
+      "year": "Jahr",
+      "seasonEpisode": "Staffel {{season}}, Folge {{episode}}",
+      "episodeOnly": "Folge {{episode}}",
+      "details": "Details zu {{title}}"
+    },
+    "reminders": {
+      "title": "Erinnerungen",
+      "count_one": "{{count, number}} Erinnerung",
+      "count_other": "{{count, number}} Erinnerungen",
+      "reminds": "Erinnert {{lead}}",
+      "moved": "Zeit geändert",
+      "ambiguous": "Laut früherem Programm",
+      "editLabel": "Erinnerung an {{title}} ändern",
+      "removeLabel": "Erinnerung an {{title}} entfernen",
+      "empty": {
+        "title": "Keine Erinnerungen",
+        "body": "Öffne eine Sendung und wähle «Erinnern»."
+      }
+    },
+    "search": {
+      "title": "Programm durchsuchen",
+      "field": "Sendungen suchen",
+      "placeholder": "Titel oder Episodentitel",
+      "when": "Wann",
+      "week": "Nächste 7 Tage",
+      "genre": "Genre",
+      "allGenres": "Alle Genres",
+      "start": "Gib einen Titel ein oder wähle ein Genre.",
+      "none": "Keine Sendung gefunden.",
+      "missing_one": "Für {{count, number}} Sender gibt es keine Programmdaten.",
+      "missing_other": "Für {{count, number}} Sender gibt es keine Programmdaten.",
+      "inGuide": "Im TV-Programm suchen: «{{q}}»"
+    },
+    "channelProgramme": {
+      "noEpg": "Für diesen Sender gibt es keine Programmdaten.",
+      "noDay": "Keine Programmdaten für diesen Tag."
     }
   }
 }
