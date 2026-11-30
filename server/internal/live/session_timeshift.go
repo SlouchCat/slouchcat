@@ -8,6 +8,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
+	"github.com/slouchcat/slouchcat/server/internal/live/spool"
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -228,6 +229,27 @@ func (ts *tsSession) decideLocked() {
 // again.
 func (ts *tsSession) watch(b *timeshift.Buffer) {
 	<-b.Done()
+	ts.retire(b)
+}
+
+// reap retires the buffer of the tune when it ended and watch has not seen it yet.
+func (ts *tsSession) reap() {
+	ts.mu.Lock()
+	b := ts.buf
+	ts.mu.Unlock()
+	if b == nil {
+		return
+	}
+	select {
+	case <-b.Done():
+		ts.retire(b)
+	default:
+	}
+}
+
+// retire takes the ended buffer b out of the tune once: its reason and notices stay for the next
+// heartbeat, and the path is decided again.
+func (ts *tsSession) retire(b *timeshift.Buffer) {
 	ts.mu.Lock()
 	mine := ts.buf == b
 	if mine {
@@ -313,7 +335,9 @@ func (ts *tsSession) waitDecided(d time.Duration) {
 }
 
 // beat returns the rewind limit (zero without a buffer) and the notices since the last heartbeat.
+// A buffer that ended counts as gone at once, also before watch saw it end.
 func (ts *tsSession) beat() (time.Time, []string) {
+	ts.reap()
 	ts.mu.Lock()
 	b, out := ts.buf, ts.notices
 	ts.notices = nil
@@ -331,6 +355,7 @@ func (ts *tsSession) beat() (time.Time, []string) {
 // buffer is still being opened, enabled is false without a reason; the heartbeat brings windowStart
 // once it runs.
 func (ts *tsSession) view(maxMinutes int) (*model.LiveTimeshift, *model.LiveSessionActions) {
+	ts.reap()
 	ts.mu.Lock()
 	b, reason := ts.buf, ts.reason
 	ts.mu.Unlock()
@@ -629,4 +654,132 @@ func (t *tune) bufferAt(from *timeshift.Entry) *timeshift.Buffer {
 		return nil
 	}
 	return t.buf.buffer()
+}
+
+// noteBase keeps the PTS of the first segment of an output that reads the buffer.
+func (o *output) noteBase() {
+	select {
+	case <-o.seg.First():
+	case <-o.done:
+		return
+	}
+	if segs := o.seg.Segments(); len(segs) > 0 {
+		o.mu.Lock()
+		o.basePTS, o.haveBase = segs[0].PTS, true
+		o.mu.Unlock()
+	}
+}
+
+// viewerPlace is where the viewer is in buffer b: the index of the buffer segment and the media
+// time into it. On the direct path that is the buffer segment it fetched last (or its seek); with a
+// transcode that reads the buffer, the entry of the output plus the media time (PTS) up to the
+// output segment it fetched last; with a transcode from the ring, the arrival of that segment. ok
+// is false when it fetched nothing.
+func (t *tune) viewerPlace(b *timeshift.Buffer, segs []timeshift.Segment) (int, time.Duration, bool) {
+	if len(segs) == 0 {
+		return 0, 0, false
+	}
+	t.mu.Lock()
+	o := t.out
+	var last *spool.Segment
+	if o != nil {
+		if os := o.seg.Segments(); len(os) > 0 {
+			gen := os[len(os)-1].Gen
+			for i := range os {
+				if _, ok := t.delivered[segKey{gen: gen, seq: os[i].Seq}]; ok && os[i].Gen == gen {
+					last = &os[i]
+				}
+			}
+		}
+	}
+	t.mu.Unlock()
+	byTime := func(at time.Time) (int, time.Duration, bool) {
+		if at.IsZero() {
+			return 0, 0, false
+		}
+		i := 0
+		for i+1 < len(segs) && !segs[i+1].At.After(at) {
+			i++
+		}
+		return i, max(0, min(at.Sub(segs[i].At), segs[i].Duration)), true
+	}
+	switch {
+	case o == nil:
+		return 0, 0, false
+	case o.dec.Target == nil:
+		src := &t.src
+		src.mu.Lock()
+		at, mine := src.startAt, src.buf == b
+		src.mu.Unlock()
+		if !mine {
+			return 0, 0, false
+		}
+		return byTime(at)
+	case o.src != nil:
+		o.mu.Lock()
+		base, have := o.basePTS, o.haveBase
+		o.mu.Unlock()
+		target := o.from.PTS
+		if last != nil && have && last.PTS > base {
+			target += last.PTS - base
+		}
+		i := 0
+		for i+1 < len(segs) && segs[i+1].PTS <= target {
+			i++
+		}
+		if target < segs[i].PTS {
+			return i, 0, true
+		}
+		return i, min(time.Duration((target-segs[i].PTS)*int64(time.Second)/90_000), segs[i].Duration), true
+	case last != nil:
+		return byTime(last.At)
+	}
+	return 0, 0, false
+}
+
+// keepPlace prepares a new output generation of SetOutput (10 6 «an der aktuellen Stelle»): when
+// the viewer is behind the live edge of the buffer, a transcode starts at the keyframe of the buffer
+// segment that holds its place, and the direct path keeps that place as the start point of the
+// playlist. It returns the place in seconds from the start of the playlist the client loads next;
+// 0 at live, without a buffer and when the viewer fetched nothing.
+func (t *tune) keepPlace() float64 {
+	if t.buf == nil {
+		return 0
+	}
+	b := t.buf.buffer()
+	if b == nil {
+		return 0
+	}
+	segs := b.Segments()
+	i, off, ok := t.viewerPlace(b, segs)
+	if !ok || i >= len(segs)-Window {
+		return 0 // at live: the new output starts at the live edge as without a buffer
+	}
+	seg := segs[i]
+	if _, d := t.plan(); d.Target != nil {
+		ec := seg.Entry
+		t.mu.Lock()
+		t.from = &ec
+		t.mu.Unlock()
+		t.src.mu.Lock()
+		t.src.seekBehind = true
+		t.src.mu.Unlock()
+		if off > 0 && off < seg.Duration {
+			return off.Seconds()
+		}
+		return 0
+	}
+	t.mu.Lock()
+	out := t.out
+	t.mu.Unlock()
+	if out == nil || out.dec.Target != nil {
+		// From a transcode to the direct path the playlist of the buffer starts after the output
+		// listed last (P6, session_play.go): it has no earlier place to point at.
+		return 0
+	}
+	at := seg.At.Add(off)
+	t.src.mu.Lock()
+	t.src.startAt = at
+	t.src.mu.Unlock()
+	return startOffset(t.listing(out, time.Now(), false).segs, at)
 }

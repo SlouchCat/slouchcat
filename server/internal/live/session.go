@@ -567,10 +567,15 @@ func (s *Sessions) SetOutput(ctx context.Context, session model.Session, liveSes
 		ss.output.SubtitleTrack = &v
 	}
 	ss.mu.Unlock()
+	var pos float64
 	if t != nil {
+		// With a session buffer the new output starts where the viewer is (10 6), not at live.
+		pos = t.keepPlace()
 		t.redecide()
 	}
-	return s.view(ss, t), nil
+	ls := s.view(ss, t)
+	ls.StartPosition = pos
+	return ls, nil
 }
 
 // EndSession implements api.LiveService: the client ends its session (idempotent); the stream

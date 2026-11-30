@@ -104,15 +104,20 @@ type tune struct {
 }
 
 type output struct {
-	seg    *spool.Segmenter
-	in     *hub.Reader  // the reader that feeds ffmpeg from the ring; nil on the direct path
-	src    *bufferInput // the input of ffmpeg from the session buffer; nil else
-	drop   []uint16     // dropped on reading a segment (direct path)
-	dec    Decision
-	cancel context.CancelFunc
-	done   chan struct{}
-	mu     sync.Mutex
-	err    error
+	seg *spool.Segmenter
+	in  *hub.Reader  // the reader that feeds ffmpeg from the ring; nil on the direct path
+	src *bufferInput // the input of ffmpeg from the session buffer; nil else
+	// from is the buffer entry src starts at; basePTS the PTS of the first segment of the output
+	// (under mu, haveBase once known): the place of the viewer in the buffer (viewerAt).
+	from     timeshift.Entry
+	basePTS  int64
+	haveBase bool
+	drop     []uint16 // dropped on reading a segment (direct path)
+	dec      Decision
+	cancel   context.CancelFunc
+	done     chan struct{}
+	mu       sync.Mutex
+	err      error
 }
 
 func (o *output) setErr(err error) {
@@ -623,6 +628,15 @@ func channelParams(h *hub.Hub) (ChannelParams, bool) {
 
 // decide reads the parameters of the stream and decides the path of the tune (T-14).
 func (t *tune) decide() Decision {
+	p, d := t.plan()
+	t.mu.Lock()
+	t.params, t.haveParams, t.dec, t.haveDec = p, true, d, true
+	t.mu.Unlock()
+	return d
+}
+
+// plan reads the parameters of the stream and returns the decision of the tune without keeping it.
+func (t *tune) plan() (ChannelParams, Decision) {
 	var p ChannelParams
 	ok := false
 	for i := 0; i < 40 && !ok && t.ctx.Err() == nil; i++ { // the figures of the hub follow within 0.5 s
@@ -651,10 +665,7 @@ func (t *tune) decide() Decision {
 	} else {
 		d = Decide(req)
 	}
-	t.mu.Lock()
-	t.params, t.haveParams, t.dec, t.haveDec = p, true, d, true
-	t.mu.Unlock()
-	return d
+	return p, d
 }
 
 // validOutput checks the tracks of a SetOutput against the stream (422 on field audioTrack or
@@ -727,7 +738,7 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	var input pumpInput
 	if b := t.bufferAt(from); b != nil {
 		if c, err := b.Open(*from); err == nil {
-			out.src = newBufferInput(t, out, b, c, d.Drop)
+			out.src, out.from = newBufferInput(t, out, b, c, d.Drop), *from
 			input = out.src
 		}
 	}
@@ -758,6 +769,9 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	opts.Target = spool.MinDuration // the 2-second grid of the encode
 	opts.OnSection = nil            // the input hands a new section over itself
 	out.seg = spool.New(outHub, opts)
+	if out.src != nil {
+		go out.noteBase()
+	}
 	t.setReason(reasonFirstSegment)
 	var wg sync.WaitGroup
 	wg.Go(func() {

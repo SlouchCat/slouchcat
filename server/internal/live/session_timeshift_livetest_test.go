@@ -386,3 +386,110 @@ func TestTimeshiftSessionTranscodeFromTheBuffer(t *testing.T) {
 		t.Errorf("%d transcodes after playing again, want 1", n)
 	}
 }
+
+// A buffer that ended on its own names no window in the next heartbeat, also before the goroutine
+// that watches it saw the end (review of P6: windowStart beside timeshift_unavailable).
+func TestTimeshiftSessionEndedBufferNamesNoWindow(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	te.waitBuffer(v, 10*time.Second)
+	tn := te.tuneOf(v)
+	// A session buffer of its own, without the watching goroutine.
+	b, err := te.pool.Open(timeshift.Owner{Session: v.ls.ID, Tune: 99}, tn.hold.Hub(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := &tsSession{t: tn, pool: te.pool, decided: make(chan struct{}), buf: b}
+	te.space.set(model.LiveStorageMissing)
+	select {
+	case <-b.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the buffer did not end with its location")
+	}
+	ws, notices := ts.beat()
+	if !ws.IsZero() || len(notices) == 0 || notices[0] != model.LiveNoticeTimeshiftUnavailable {
+		t.Fatalf("heartbeat of an ended buffer: windowStart %v, notices %v", ws, notices)
+	}
+	if v, _ := ts.view(60); v.Enabled || v.Reason != model.LiveTimeshiftStorageMissing {
+		t.Fatalf("view of an ended buffer: %+v", v)
+	}
+}
+
+// 10 6 «Qualitäts- oder Tonspurwechsel: neue Ausgabe-Generation an der aktuellen Stelle»: a viewer
+// behind the live edge keeps its place when it changes the output; with a transcode the new output
+// reads the buffer from there, on the direct path the answer names the place in the playlist.
+func TestTimeshiftSessionOutputKeepsThePlace(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	te.liveChannel(2, "x", time.Second, livetest.Channel{})
+	p := te.profile("A", model.PlaybackLimits{})
+
+	// The transcode: seek back, fetch from the new output, change the output.
+	v := te.mustCreate(te.timeshiftLogin(p), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	for len(b.Segments()) < 8 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	tn := te.tuneOf(v)
+	back := b.Segments()[1]
+	if err := tn.restartOutputAt(back.Entry); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range v.waitSegments(2, 10*time.Second)[:2] {
+		if _, err := v.segment(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	te.clock.advance(RestartWindow)
+	tn.mu.Lock()
+	old := tn.out
+	tn.mu.Unlock()
+	ls, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{Quality: model.QualityAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out *output
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		tn.mu.Lock()
+		out = tn.out
+		tn.mu.Unlock()
+		if out != nil && out != old {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no new output generation")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if out.src == nil {
+		t.Fatal("the new output reads the ring, not the buffer at the place of the viewer")
+	}
+	// The viewer stays behind the live edge: the heartbeat says shifted.
+	te.beatUntil(v, true, 5*time.Second, func(hb model.LiveHeartbeat) bool { return hb.State == model.LiveStateShifted })
+	if ls.StartPosition < 0 {
+		t.Errorf("startPosition %v", ls.StartPosition)
+	}
+
+	// The direct path: fetch an old segment of the buffer, change the sound track.
+	w := te.mustCreate(te.timeshiftLogin(p), 2)
+	wb := te.waitBuffer(w, 10*time.Second)
+	for len(wb.Segments()) < 8 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	segs, _, err := w.media()
+	if err != nil || len(segs) < 6 {
+		t.Fatalf("buffer playlist: %d segments, %v", len(segs), err)
+	}
+	if _, err := w.segment(segs[2]); err != nil {
+		t.Fatal(err)
+	}
+	ls, err = te.sess.SetOutput(context.Background(), w.login, w.ls.ID, model.LiveOutput{Quality: model.QualityAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls.StartPosition <= 0 {
+		t.Errorf("startPosition on the direct path = %v, want the place of the third segment", ls.StartPosition)
+	}
+}
