@@ -1,0 +1,277 @@
+package timeshift
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts/mpegtstest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
+)
+
+// The test rig of the package: a hub fed by the stream generator with arrival times of a set
+// clock (Europe/Zurich, no wall clock in the assertions), a fake location with a test free space
+// (O-7) and the pool. Tests wait for conditions, never for fixed times.
+
+var zurich = func() *time.Location {
+	l, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		panic(err)
+	}
+	return l
+}()
+
+var t0 = time.Date(2026, 11, 30, 20, 0, 0, 0, zurich)
+
+// fakeSpace is the location «Timeshift» with a test free space: free = base − the pool's bytes,
+// and the reserve is a fixed number (the formula of the location is P3's).
+type fakeSpace struct {
+	mu       sync.Mutex
+	place    Place
+	missing  bool
+	base     int64 // 0 = unlimited
+	fixed    int64 // >0: the free space regardless of the pool
+	reserve  int64
+	cap      int64
+	health   string
+	since    time.Time
+	failed   []error
+	poolSize func() int64
+	rooms    int
+}
+
+func (s *fakeSpace) Place() (Place, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.missing {
+		return Place{}, fmt.Errorf("fake: %w", ErrStorageMissing)
+	}
+	return s.place, nil
+}
+
+func (s *fakeSpace) Room(p Place, need int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rooms++
+	if s.missing || p.ID != s.place.ID {
+		return fmt.Errorf("fake: %w", ErrStorageMissing)
+	}
+	var free int64
+	switch {
+	case s.fixed > 0:
+		free = s.fixed
+	case s.base > 0:
+		free = s.base - s.poolSize()
+	default:
+		return nil
+	}
+	if free-need < s.reserve {
+		return fmt.Errorf("fake: below the reserve: %w", ErrStorageFull)
+	}
+	return nil
+}
+
+func (s *fakeSpace) Failed(_ Place, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failed = append(s.failed, err)
+}
+
+func (s *fakeSpace) Health() (string, time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.health == "" {
+		return model.LiveStorageReady, time.Time{}
+	}
+	return s.health, s.since
+}
+
+func (s *fakeSpace) FactoryCap() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cap
+}
+
+func (s *fakeSpace) set(fn func(s *fakeSpace)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn(s)
+}
+
+// fakeBudget refuses while refuse is set and counts what is taken.
+type fakeBudget struct {
+	mu      sync.Mutex
+	refuse  bool
+	taken   int64
+	refused int
+}
+
+func (b *fakeBudget) TakeBacklog(n int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.refuse {
+		b.refused++
+		return false
+	}
+	b.taken += n
+	return true
+}
+
+func (b *fakeBudget) GiveBacklog(n int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.taken -= n
+}
+
+func (b *fakeBudget) inUse() int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.taken
+}
+
+// rig is one channel (a hub and its generator) and a pool on a temporary location.
+type rig struct {
+	t     *testing.T
+	h     *hub.Hub
+	g     *mpegtstest.Generator
+	now   time.Time
+	space *fakeSpace
+	pool  *Pool
+	dir   string
+	mu    sync.Mutex
+	clock time.Time
+}
+
+func newRig(t *testing.T, mod func(*Options)) *rig {
+	t.Helper()
+	t.Setenv("TZ", "Europe/Zurich")
+	dir := t.TempDir()
+	root, err := paths.NewRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := hub.New(hub.Config{Bytes: 16 << 20, Length: hub.MaxLength})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.Close(nil) })
+	r := &rig{t: t, h: h, now: t0, dir: dir, clock: t0,
+		g: mpegtstest.New(mpegtstest.Config{FPS: 10, GOP: 2 * time.Second, KeyBytes: 3000, FrameBytes: 500, AudioBytes: 100})}
+	r.space = &fakeSpace{place: Place{ID: 1, Root: root}}
+	o := Options{Space: r.space, Now: r.clockNow, PieceDuration: 10 * time.Second, MinKeep: 30 * time.Second}
+	if mod != nil {
+		mod(&o)
+	}
+	r.pool = NewPool(o)
+	r.space.poolSize = func() int64 { return r.pool.Stats().Bytes }
+	t.Cleanup(r.pool.Close)
+	return r
+}
+
+func (r *rig) clockNow() time.Time {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.clock
+}
+
+// write writes d of stream into the hub, the arrival following the stream clock.
+func (r *rig) write(d time.Duration) {
+	r.t.Helper()
+	fps := r.g.Config().FPS
+	for range int(d * time.Duration(fps) / time.Second) {
+		if err := r.h.Write(r.g.Frame(), r.now); err != nil {
+			r.t.Fatal(err)
+		}
+		r.now = r.now.Add(time.Second / time.Duration(fps))
+	}
+}
+
+// advance writes d of stream in steps the buffers keep up with (the ring holds 30 s): after each
+// step it waits until every buffer of bs has cut a segment ending at most 8 s before the newest
+// arrival, or has ended.
+func (r *rig) advance(d time.Duration, bs ...*Buffer) {
+	r.t.Helper()
+	const step = 4 * time.Second
+	for d > 0 {
+		n := min(step, d)
+		r.write(n)
+		d -= n
+		for _, b := range bs {
+			waitFor(r.t, fmt.Sprintf("buffer %s keeps up at %s", b.dir, r.now.Format(time.TimeOnly)), func() bool {
+				if b.isEnded() {
+					return true
+				}
+				b.mu.Lock()
+				defer b.mu.Unlock()
+				return !b.liveEndLocked().Before(r.now.Add(-8 * time.Second))
+			})
+		}
+	}
+}
+
+func (r *rig) open(session string, tune int) *Buffer {
+	r.t.Helper()
+	b, err := r.pool.Open(Owner{Session: session, Tune: tune}, r.h, r.now)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return b
+}
+
+// waitFor polls cond until it holds; it fails the test after 10 s.
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting: %s", what)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// files lists the regular files and symlinks below dir (relative), sorted.
+func files(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		out = append(out, rel)
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func exists(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
+}
+
+// Session identifiers of the tests (ULIDs, invented).
+const (
+	sessA = "01JDZ8Q4A0AAAAAAAAAAAAAAAA"
+	sessB = "01JDZ8Q4B0BBBBBBBBBBBBBBBB"
+	sessC = "01JDZ8Q4C0CCCCCCCCCCCCCCCC"
+	sessD = "01JDZ8Q4D0DDDDDDDDDDDDDDDD"
+)

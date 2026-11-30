@@ -1,0 +1,526 @@
+package timeshift
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// Pool keeps every session buffer on the location «Timeshift»: the settings, the cap over all
+// buffers, the reserve before each piece, the deletions, the sweeps and the recovery after a
+// failure of the location. Its methods may be called from any goroutine.
+type Pool struct {
+	o      Options
+	bytes  atomic.Int64 // the pieces on disk, deletions in progress included
+	avg    atomic.Int64 // the size of the last closed piece (the room a new piece asks for)
+	roomMu sync.Mutex   // one room check at a time: the shrinking of one does not race another
+
+	mu          sync.Mutex
+	maxMinutes  int
+	capBytes    int64
+	open        map[Owner]*Buffer
+	deleting    map[string]bool // folders whose deletion runs
+	closed      bool
+	lostAt      time.Time // buffers ended on the location; zero = none waiting for recovery
+	lastPlace   int64     // the ID of the location in use at the last look
+	notAlive    map[Owner]time.Time
+	orphanSeen  map[string]time.Time // folder (place ID and name) without an active tune since
+	orphanBytes int64
+	orphanCount int
+	lastCleanup time.Time
+	wg          sync.WaitGroup // deletions
+}
+
+// NewPool returns a pool with the settings of o.
+func NewPool(o Options) *Pool {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+	if o.PieceDuration <= 0 {
+		o.PieceDuration = PieceDuration
+	}
+	if o.MinKeep <= 0 {
+		o.MinKeep = MinKeep
+	}
+	if o.MinSegment <= 0 {
+		o.MinSegment = 2 * time.Second
+	}
+	if o.Tick <= 0 {
+		o.Tick = time.Second
+	}
+	if o.OrphanTick <= 0 {
+		o.OrphanTick = time.Minute
+	}
+	p := &Pool{o: o, open: map[Owner]*Buffer{}, deleting: map[string]bool{}, notAlive: map[Owner]time.Time{},
+		orphanSeen: map[string]time.Time{}}
+	p.SetSettings(o.MaxMinutes, o.CapBytes)
+	return p
+}
+
+func (p *Pool) log() *slog.Logger { return p.o.Logger }
+
+// SetSettings takes the longest time shift (15, 30, 60, 120 or 240 minutes; anything else is the
+// factory 60) and the cap over all buffers (0 = the factory cap of the location). Both act at
+// once: a shorter window drops the surplus pieces now, a lower cap shortens the largest buffers.
+func (p *Pool) SetSettings(maxMinutes int, capBytes int64) {
+	if !slices.Contains(MaxMinutesChoices, maxMinutes) {
+		maxMinutes = DefaultMaxMinutes
+	}
+	p.mu.Lock()
+	p.maxMinutes, p.capBytes = maxMinutes, max(capBytes, 0)
+	list := p.buffersLocked()
+	p.mu.Unlock()
+	for _, b := range list {
+		b.trim(p.window())
+	}
+	p.enforceCap()
+}
+
+// window is the longest time shift in force.
+func (p *Pool) window() time.Duration {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return time.Duration(p.maxMinutes) * time.Minute
+}
+
+// effectiveCap is the cap in force: the setting, else the factory cap of the location; 0 = none.
+func (p *Pool) effectiveCap() int64 {
+	p.mu.Lock()
+	c := p.capBytes
+	p.mu.Unlock()
+	if c > 0 {
+		return c
+	}
+	return p.o.Space.FactoryCap()
+}
+
+// Stats returns the sums for the administration.
+func (p *Pool) Stats() Stats {
+	cp := p.effectiveCap()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return Stats{Bytes: p.bytes.Load(), Buffers: len(p.open), OrphanBytes: p.orphanBytes, OrphanBuffers: p.orphanCount,
+		LastCleanup: p.lastCleanup, MaxMinutes: p.maxMinutes, CapBytes: p.capBytes, EffectiveCap: cp}
+}
+
+func (p *Pool) buffersLocked() []*Buffer {
+	out := make([]*Buffer, 0, len(p.open))
+	for _, b := range p.open {
+		out = append(out, b)
+	}
+	return out
+}
+
+func (p *Pool) takeBacklog(n int64) bool {
+	if p.o.Budget == nil {
+		return true
+	}
+	return p.o.Budget.TakeBacklog(n)
+}
+
+func (p *Pool) giveBacklog(n int64) {
+	if p.o.Budget != nil {
+		p.o.Budget.GiveBacklog(n)
+	}
+}
+
+// pieceNeed is the room a new piece asks for: the size of the last closed piece.
+func (p *Pool) pieceNeed() int64 { return max(p.avg.Load(), BlockSize) }
+
+func (p *Pool) pieceClosed(size int64) {
+	if size > 0 {
+		p.avg.Store(size)
+	}
+}
+
+// Open starts the buffer of owner on hub h; at is the key press (the rewind limit). It checks the
+// location, the reserve and the cap first; without room it shortens the largest buffers and
+// refuses when that is not enough (ErrStorageFull, W-10), on a missing location ErrStorageMissing.
+func (p *Pool) Open(owner Owner, h *hub.Hub, at time.Time) (*Buffer, error) {
+	if !owner.Valid() {
+		return nil, ErrOwner
+	}
+	place, err := p.o.Space.Place()
+	if err != nil {
+		p.lost(err)
+		return nil, err
+	}
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return nil, ErrClosed
+	}
+	if _, dup := p.open[owner]; dup {
+		p.mu.Unlock()
+		return nil, fmt.Errorf("timeshift: buffer of %s open: %w", owner.Dir(), ErrOwner)
+	}
+	p.lastPlace = place.ID
+	p.mu.Unlock()
+	b := &Buffer{p: p, owner: owner, place: place, dir: owner.Dir(), at: at, changed: make(chan struct{}),
+		done: make(chan struct{}), finished: make(chan struct{}), deleted: make(chan struct{})}
+	if err := p.room(nil, p.pieceNeed()); err != nil {
+		p.lost(err)
+		return nil, err
+	}
+	if err := makeDir(place, b.dir); err != nil {
+		p.o.Space.Failed(place, err)
+		if errors.Is(err, errNoSpace) {
+			return nil, errors.Join(ErrStorageFull, err)
+		}
+		return nil, errors.Join(ErrStorageMissing, err)
+	}
+	r, err := h.NewReader(hub.ReaderOptions{})
+	if err != nil {
+		_, _, _ = removeDir(place, b.dir)
+		return nil, err
+	}
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		r.Close()
+		_, _, _ = removeDir(place, b.dir)
+		return nil, ErrClosed
+	}
+	p.open[owner] = b
+	p.mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
+	b.cancel = cancel
+	q := &queue{wake: make(chan struct{}, 1)}
+	f := &feed{b: b, q: q, piece: -1, pieceDur: p.o.PieceDuration, minSeg: p.o.MinSegment}
+	w := &writer{b: b, q: q, block: make([]byte, 0, BlockSize)}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_ = f.run(ctx, r)
+		r.Close()
+		q.close()
+	}()
+	go func() {
+		defer wg.Done()
+		_ = w.run() // a storage error ended the buffer inside
+
+	}()
+	go func() {
+		wg.Wait()
+		close(b.finished)
+	}()
+	return b, nil
+}
+
+// room makes room for need bytes before a new piece of b (nil: a new buffer): the cap over all
+// buffers and the reserve of the location (10 9, 10.2). It shortens the largest buffer that keeps
+// at least MinKeep, then the requesting buffer stops growing (its own oldest piece goes). A new
+// buffer without room is refused, and so is a piece below the reserve with nothing left to drop.
+func (p *Pool) room(b *Buffer, need int64) error {
+	p.roomMu.Lock()
+	defer p.roomMu.Unlock()
+	for {
+		place := p.placeOf(b)
+		cp := p.effectiveCap()
+		overCap := cp > 0 && p.bytes.Load()+need > cp
+		var err error
+		if !overCap {
+			err = p.o.Space.Room(place, need)
+			if err == nil {
+				return nil
+			}
+			if !errors.Is(err, ErrStorageFull) {
+				return err
+			}
+		}
+		if p.shrinkLargest() {
+			continue
+		}
+		if b != nil {
+			if _, ok := b.roll(); ok {
+				continue
+			}
+			if overCap {
+				return nil // a buffer of one piece may pass the cap by that piece
+			}
+			return err
+		}
+		if err == nil {
+			err = fmt.Errorf("timeshift: cap of %d bytes reached: %w", cp, ErrStorageFull)
+		}
+		return err
+	}
+}
+
+// placeOf is the place of b, or the location in use for a new buffer.
+func (p *Pool) placeOf(b *Buffer) Place {
+	if b != nil {
+		return b.place
+	}
+	pl, _ := p.o.Space.Place()
+	return pl
+}
+
+// shrinkLargest shortens the largest buffer that keeps at least MinKeep by its oldest piece.
+func (p *Pool) shrinkLargest() bool {
+	p.mu.Lock()
+	list := p.buffersLocked()
+	p.mu.Unlock()
+	type sized struct {
+		b *Buffer
+		n int64
+	}
+	all := make([]sized, 0, len(list))
+	for _, b := range list {
+		all = append(all, sized{b, b.Bytes()})
+	}
+	slices.SortFunc(all, func(x, y sized) int {
+		switch {
+		case x.n > y.n:
+			return -1
+		case x.n < y.n:
+			return 1
+		}
+		return 0
+	})
+	for _, s := range all {
+		if _, ok := s.b.shrink(p.o.MinKeep); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// enforceCap shortens buffers while the pieces lie over the cap (a lowered cap acts at once).
+func (p *Pool) enforceCap() {
+	p.roomMu.Lock()
+	defer p.roomMu.Unlock()
+	for {
+		cp := p.effectiveCap()
+		if cp <= 0 || p.bytes.Load() <= cp || !p.shrinkLargest() {
+			return
+		}
+	}
+}
+
+// ended takes an ended buffer out of the open ones; its folder counts as deleting until gone.
+func (p *Pool) ended(b *Buffer, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.open[b.owner] == b {
+		delete(p.open, b.owner)
+	}
+	delete(p.notAlive, b.owner)
+	p.deleting[folderKey(b.place.ID, b.dir)] = true
+	p.wg.Add(1)
+	if err != nil && (errors.Is(err, ErrStorageFull) || errors.Is(err, ErrStorageMissing)) && p.lostAt.IsZero() {
+		p.lostAt = p.o.Now()
+	}
+}
+
+// lost notes a tune that got no buffer for want of storage: once the location has been in order
+// for RecoverAfter, OnRecover lets every running tune with the right try again.
+func (p *Pool) lost(err error) {
+	if !errors.Is(err, ErrStorageFull) && !errors.Is(err, ErrStorageMissing) {
+		return
+	}
+	p.mu.Lock()
+	if p.lostAt.IsZero() {
+		p.lostAt = p.o.Now()
+	}
+	p.mu.Unlock()
+}
+
+// gone is called when the files of an ended buffer are deleted.
+func (p *Pool) gone(b *Buffer) {
+	p.mu.Lock()
+	delete(p.deleting, folderKey(b.place.ID, b.dir))
+	p.mu.Unlock()
+	p.wg.Done()
+}
+
+func folderKey(place int64, dir string) string { return fmt.Sprintf("%d/%s", place, dir) }
+
+// Close ends every buffer (shutdown) and waits until their files are deleted.
+func (p *Pool) Close() {
+	p.mu.Lock()
+	p.closed = true
+	list := p.buffersLocked()
+	p.mu.Unlock()
+	for _, b := range list {
+		b.end(ErrClosed)
+	}
+	p.wg.Wait()
+}
+
+// --- clock and sweeps (Z-2: by the clock of the live service, no job) ---------------------------
+
+// Run is the clock of the pool until ctx ends: every Tick the health of the location (a missing
+// location ends its buffers, its return for RecoverAfter calls OnRecover) and the liveness of the
+// owners, every OrphanTick the orphan sweep.
+func (p *Pool) Run(ctx context.Context) error {
+	t := time.NewTicker(p.o.Tick)
+	defer t.Stop()
+	last := p.o.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+		now := p.o.Now()
+		p.tick(now)
+		if now.Sub(last) >= p.o.OrphanTick {
+			last = now
+			p.sweepOrphans(now)
+		}
+	}
+}
+
+// tick checks the location and the owners at now.
+func (p *Pool) tick(now time.Time) {
+	health, since := p.o.Space.Health()
+	bad := health == model.LiveStorageMissing || health == model.LiveStorageUnwritable
+	p.mu.Lock()
+	var fail, dead []*Buffer
+	for o, b := range p.open {
+		if bad && b.place.ID == p.lastPlace {
+			fail = append(fail, b)
+			continue
+		}
+		if p.o.Alive != nil && !p.o.Alive(o) {
+			first, seen := p.notAlive[o]
+			if !seen {
+				p.notAlive[o] = now
+			} else if now.Sub(first) >= OrphanAfter {
+				dead = append(dead, b)
+			}
+		} else {
+			delete(p.notAlive, o)
+		}
+	}
+	if pl, err := p.o.Space.Place(); err == nil {
+		p.lastPlace = pl.ID
+	}
+	recovered := false
+	if !p.lostAt.IsZero() && (health == model.LiveStorageReady || health == model.LiveStorageLow) &&
+		now.Sub(later(since, p.lostAt)) >= RecoverAfter {
+		p.lostAt, recovered = time.Time{}, true
+	}
+	p.mu.Unlock()
+	for _, b := range fail {
+		b.end(fmt.Errorf("timeshift: location %s: %w", health, ErrStorageMissing))
+	}
+	for _, b := range dead {
+		b.Close()
+	}
+	if recovered && p.o.OnRecover != nil {
+		p.o.OnRecover()
+	}
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// sweepOrphans deletes the folders of the own pattern that have had no active tune for
+// OrphanAfter (04 9 «Verwaiste Dateien»), on the location in use and on the places of running
+// buffers, and counts what is left for the administration.
+func (p *Pool) sweepOrphans(now time.Time) {
+	p.sweep(now, OrphanAfter)
+}
+
+// Sweep empties the location at the start (LTV-019.19): only under the own marker (the location
+// answers only then) and only folders and pieces of the own pattern; a foreign file stays. Call
+// it before the first tune is admitted.
+func (p *Pool) Sweep(context.Context) (model.LiveStorageCleanup, error) {
+	if _, err := p.o.Space.Place(); err != nil {
+		return model.LiveStorageCleanup{}, err
+	}
+	return p.sweep(p.o.Now(), 0), nil
+}
+
+// Cleanup deletes every folder without an active tune now (cleanupLiveStorage).
+func (p *Pool) Cleanup(ctx context.Context) (model.LiveStorageCleanup, error) { return p.Sweep(ctx) }
+
+// sweep deletes folders without an active tune for at least after and returns what went.
+func (p *Pool) sweep(now time.Time, after time.Duration) model.LiveStorageCleanup {
+	places := map[int64]Place{}
+	if pl, err := p.o.Space.Place(); err == nil {
+		places[pl.ID] = pl
+	}
+	p.mu.Lock()
+	for _, b := range p.open {
+		places[b.place.ID] = b.place
+	}
+	p.mu.Unlock()
+	res := model.LiveStorageCleanup{At: now}
+	seen := map[string]bool{}
+	var leftBytes int64
+	left := 0
+	for _, pl := range places {
+		dirs, err := bufferDirs(pl)
+		if err != nil {
+			p.log().Warn("live timeshift: location not readable", "error", err)
+			continue
+		}
+		for _, dir := range dirs {
+			key := folderKey(pl.ID, dir)
+			p.mu.Lock()
+			active := p.deleting[key]
+			for _, b := range p.open {
+				if b.place.ID == pl.ID && b.dir == dir {
+					active = true
+				}
+			}
+			first, ok := p.orphanSeen[key]
+			if !active && !ok {
+				p.orphanSeen[key], first = now, now
+			}
+			p.mu.Unlock()
+			if active {
+				continue
+			}
+			seen[key] = true
+			if now.Sub(first) < after {
+				leftBytes += dirSize(pl, dir)
+				left++
+				continue
+			}
+			files, n, err := removeDir(pl, dir)
+			if err != nil {
+				p.log().Warn("live timeshift: orphan not fully deleted", "buffer", dir, "files", files, "error", err)
+			}
+			if files > 0 || err == nil {
+				res.Buffers++
+				res.Bytes += n
+			}
+			if err != nil {
+				leftBytes += dirSize(pl, dir)
+				left++
+			}
+		}
+	}
+	p.mu.Lock()
+	for key := range p.orphanSeen {
+		if !seen[key] {
+			delete(p.orphanSeen, key)
+		}
+	}
+	p.orphanBytes, p.orphanCount, p.lastCleanup = leftBytes, left, now
+	p.mu.Unlock()
+	if res.Buffers > 0 {
+		p.log().Info("live timeshift: orphans deleted", "buffers", res.Buffers, "bytes", res.Bytes)
+	}
+	return res
+}
