@@ -613,13 +613,16 @@ ein Nicht-Ziel.
     (`85b7df39`), LA-05 bei 768 px (`ec67955b`), Hinweis aus `LiveSource.notPermittedAttention` und Netze der
     Vorschau (`079c7883`), de-DE und Glossar (`b94943fa`), Tabelle und Hinweisknopf bei 200 % (`08c724e8`), zwei
     Storybook-Bilder (`034e3eae`), 20 Sprachen mit Zweitlesung (`248ef952`), «Testen» einer bestehenden Quelle
-    nennt Netze und Ports (`234b7dc4`), zwei Hinweise der TV-App (`89f61ae2`). Was so gebaut ist, steht in `14`
+    nennt Netze und Ports (`234b7dc4`), zwei Hinweise der TV-App (`89f61ae2`), Runde 5 nach der dritten
+    Design-Nachprüfung (`fc5261b0`: volle, ungespeicherte Ziele, Limit mit Portbereich, Knopfnamen im Assistenten,
+    `source_not_permitted` zuoberst in LA-01; `aa9de64d`: 20 Sprachen). Was so gebaut ist, steht in `14`
     Abschnitt 16 und in `15` LA-03, LA-04 und LA-05, jeweils als Auslegung der Bau-Session.
     - **Belege (Berichte der Agenten):** `task web:check:fast BASE=857414a3` Exit 0 (2496 Tests); 28 Live- und
       Verwaltungs-Specs Chromium 128/128 und Firefox 104/104 (Stand `08c724e8`, nur gegen nachgestellte Antworten);
       neue Specs vorher rot; `task i18n:check` Exit 0 nach `248ef952`; TV-App 323 Tests und Lint ohne Fehler.
     - **e2e gegen den echten Server (P8 Teil 2, `0735d469`, `79c3b703`):** `web/e2e/live-reception-server.spec.ts`
-      auf `79c3b703` Chromium 4/4 und Firefox 3/3 (LS-07 läuft im Firefox-Projekt nicht, Projektfilter). Grenze:
+      auf `79c3b703` und auf dem Stand mit Runde 5 Chromium 4/4 und Firefox 3/3 (LS-07 läuft im Firefox-Projekt
+      nicht, Projektfilter). Grenze:
       nur synthetische Sender, kein dekodierbares Bild.
   - **Stand der Abnahmekriterien, ehrlich:** `AK-L-092` nicht ganz erfüllt (offen «jede höchstens 10 s», das `05` 9.5
     und `04` 5.3 widerspricht, und Sender mit Aufnahme, Stufe 5). `AK-L-361` nur zum Teil (Zähler fehlt).
@@ -633,10 +636,9 @@ ein Nicht-Ziel.
     `-212`, `-307` Teile 4 und 5, `-315`, `-359` (b), `-360`; Stufe 5); das stehende Bild (Stufe E, `-094` (d));
     echte Anbieter mit nur einer Verbindung; Safari, iPhone, iPad (E-28-12 (b)); die App-Ausgaben bis zum
     gebündelten App-Release; Multicast mit Bild und Ton beim Zuschauer (auf dev empfängt der Server laut Datenbank
-    drei Sender, gesehen hat das niemand). Noch offen: Web-Runde 5 (Befunde der dritten Design-Nachprüfung, lief beim
-    Schreiben), unabhängige Nachprüfung von Web und Apps, Versionscommit 1.50.0, `task ci`, Pull Request,
+    drei Sender, gesehen hat das niemand). Noch offen: unabhängige Nachprüfung von Web (nach Runde 5) und Apps, Versionscommit 1.50.0, `task ci`, Pull Request,
     dev-deploy mit `--keep-data` und Marcos Prüfliste auf dev.
-- **Nächster Schritt:** Stufe 3 abschliessen (Web-Runde 5, Nachprüfung, main einmergen, Versionscommit 1.50.0,
+- **Nächster Schritt:** Stufe 3 abschliessen (Nachprüfung von Web und Apps, main einmergen, Versionscommit 1.50.0,
   `task ci`, Pull Request, Merge, Kandidat v1.50.0, dev mit `--keep-data`); danach Stufe 4 auf dieser Grundlage.
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,

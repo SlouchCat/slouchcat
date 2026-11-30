@@ -405,18 +405,23 @@ eine Gruppe eintragen oder über «Netz statt Adresse …» ein Netz bis /28 (IP
 UDP oder RTP die Absenderadresse. Gemischte Quellen bekommen die Schritte je Art getrennt. Bei vielen Gruppen
 erklärt ein eigener Teil, dass ein /24 aus 16 Netzen /28 besteht, jedes ein eigenes Ziel mit eigener zweiter
 Bestätigung ist und 16 Ziele genau ein /24 decken (mit einem Port oder einem Portbereich); bei IPv6 fehlt diese
-Rechnung, weil 16 × /124 kein /64 decken. «Prüfen» geht höchstens 10-mal je Minute (`08`
-`resolveLiveNetTarget`); die Anleitung sagt das, und eine Antwort 429 `live_too_fast` nennt die Wartezeit aus
-`Retry-After`. Mehrere Ziele lassen sich nacheinander eintragen und zusammen speichern, spätestens 10 Minuten
-nach dem ersten «Prüfen» (so lange gilt eine Prüfung). Sind 16 Ziele vergeben,
-fehlen Feld und Knopf, und die Seite sagt, wie es weitergeht. Fehlt bei UDP- oder RTP-Zielen die Schnittstelle,
+Rechnung, weil 16 × /124 kein /64 decken. Dieser Teil ist zugeklappt, sobald die Quelle ein Ziel hat. «Prüfen» geht höchstens 10-mal je Minute (`08`
+`resolveLiveNetTarget`); die Anleitung sagt das, und eine Antwort 429 `live_too_fast` nennt als Information (kein
+Fehler) die Wartezeit aus `Retry-After`. Mehrere Ziele lassen sich nacheinander eintragen und zusammen speichern, spätestens 10 Minuten
+nach dem ersten «Prüfen» (so lange gilt eine Prüfung). Sind 16 Ziele im
+Formular, aber nicht alle gespeichert, nennt die Anleitung nur noch «bestätigen und speichern» (im Assistenten
+«Weiter»; gespeichert wird dort erst mit «Quelle speichern und Sender übernehmen»). Sind 16 Ziele gespeichert und
+warten noch Einträge, fehlen Feld und Knopf. Die Seite zählt dann die eigenen Ziele je Netz nach Ports (eigene Ziele
+dürfen einzeln erscheinen, `12` 4.5) und rät für einen wartenden Port: jedes eigene Ziel, in dessen Netz solche
+Einträge liegen, entziehen und mit einem Portbereich neu eintragen, der die Ports umfasst. Welche Netze das sind,
+zeigt Slouchcat nicht, im Zweifel alle. Fehlt bei UDP- oder RTP-Zielen die Schnittstelle,
 steht ein eigener Hinweis da, und der Aufklapper ist offen (ohne Schnittstelle empfängt die Quelle nichts über
 UDP, RTP oder Multicast; ADR 0050, S-13). **Laut Konzept** (`04` 5.1, T-29, `12` SM-47) verbindet jede Änderung der
 Ziele die laufenden Empfänger der Quelle einmal neu, auch ein zusätzliches Ziel.
 Der grosse Hinweis in LA-02 und LA-03 erscheint, wenn mindestens ein und mindestens die Hälfte der Sender der
 Quelle «nicht freigegeben» sind (`LiveSource.notPermittedAttention`, dieselbe Regel wie `source_not_permitted` in
-LA-01); die Anleitung in LA-03 steht schon ab einem wartenden Eintrag da, auch für ausgeschaltete Sender und für
-gesperrte Ersatzströme.
+LA-01, wo er zuoberst in «Braucht Aufmerksamkeit» steht); die Anleitung in LA-03 steht schon ab einem wartenden
+Eintrag da, auch für ausgeschaltete Sender und für gesperrte Ersatzströme.
 
 **Schritt 3 · Testen** (Knopf «Testen», auch später in LA-02 und im Ändern-Modus): Slouchcat ruft die
 Adresse einmal ab und zeigt das Ergebnis als `Notice` mit `FactList`:
