@@ -375,7 +375,7 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.switchRev.Load() != rev {
-		return Entry{}, false, nil // the switch of a source may have changed since the read
+		return Entry{}, false, nil // the entries may have changed since the read (entriesChanged)
 	}
 	var usable []Entry
 	known := make([]Entry, 0, len(entries))

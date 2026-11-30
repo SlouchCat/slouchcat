@@ -90,3 +90,93 @@ func TestNotPermittedIsNoOutage(t *testing.T) {
 		t.Fatalf("%d reports of the real outage, want 1", n)
 	}
 }
+
+// TestPermissionTakesEffectAtOnce (second review of stage 3, finding 8; 04 5.3 «verbindet … sofort
+// neu»): a permanent channel has waited for hours for the confirmation of its target, its next try
+// is up to 15 minutes away. Whatever tells the live service about the confirmation, the channel
+// connects within 5 s. A channel that still waits makes no start of it.
+func TestPermissionTakesEffectAtOnce(t *testing.T) {
+	for name, tell := range map[string]func(s *Service){
+		"SourceChanged": func(s *Service) { s.SourceChanged(1, 2, false) },
+		"SourceTouched": func(s *Service) { s.SourceTouched(1) },
+		"Reconcile":     func(s *Service) { s.Reconcile(nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			const channels = 12
+			e := rcpNew(t, channels, 16)
+			e.res.setConfig(func(c *model.LiveConfig) { c.EffectiveRingBudgetMB = 512 })
+			var open []Entry
+			for id := int64(1); id <= channels; id++ {
+				es := slices.Clone(e.res.chans[id].entries)
+				es[0].SourceID = 1
+				if id == channels {
+					open = slices.Clone(es)
+				}
+				es[0].Skip = "local_not_allowed"
+				e.res.setEntries(id, es)
+				e.store.strategy(id, StrategyPermanent, 0)
+			}
+			e.s.Reconcile(nil)
+			waiting := func() (n int) {
+				e.s.mu.Lock()
+				defer e.s.mu.Unlock()
+				for _, o := range e.s.rcp.outage {
+					if o.code == CodeNotPermitted {
+						n++
+					}
+				}
+				return n
+			}
+			for end := e.now().Add(3 * time.Hour); e.now().Before(end); {
+				e.tick(30 * time.Second)
+				for id := int64(1); id <= channels; id++ {
+					e.gone(id)
+				}
+			}
+			if n := waiting(); n != channels || e.connects.Load() != 0 {
+				t.Fatalf("%d channels wait, %d connections", n, e.connects.Load())
+			}
+			open[0].RulesRev = 2
+			e.res.setEntries(channels, open)
+			calls := e.res.channelCalls(1)
+			tell(e.s)
+			e.within5s("the confirmed channel connects", func() bool { return e.running()[channels] != nil })
+			if n := e.res.channelCalls(1) - calls; n != 0 {
+				t.Errorf("%d starts of a channel that still waits", n)
+			}
+			if n := waiting(); n != channels-1 {
+				t.Errorf("%d channels wait, want %d", n, channels-1)
+			}
+		})
+	}
+}
+
+// TestPermissionDuringTheAttempt (finding 8): the confirmation comes while the start of a waiting
+// channel has read its entries and not used them yet. It connects within 5 s all the same.
+func TestPermissionDuringTheAttempt(t *testing.T) {
+	e := rcpNew(t, 1, 4)
+	open := slices.Clone(e.res.chans[1].entries)
+	open[0].RulesRev = 2
+	blocked := slices.Clone(e.res.chans[1].entries)
+	blocked[0].Skip = "local_not_allowed"
+	e.res.setEntries(1, blocked)
+	e.store.strategy(1, StrategyPermanent, 0)
+	reads, used := 0, make(chan struct{})
+	e.res.mu.Lock()
+	e.res.read = func(int64) {
+		e.res.mu.Lock()
+		reads++
+		second := reads == 2 // the first is the admission, the second the attempt of the stream
+		e.res.mu.Unlock()
+		if second {
+			e.res.setEntries(1, open)
+			e.s.SourceChanged(1, 2, false)
+			close(used)
+		}
+	}
+	e.res.mu.Unlock()
+	e.s.Reconcile(nil)
+	e.tick(time.Second)
+	<-used
+	e.within5s("the channel connects", func() bool { return e.connects.Load() > 0 })
+}

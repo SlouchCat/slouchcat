@@ -141,7 +141,7 @@ type Service struct {
 	// rcp is the reception core (reception.go); nil without a store.
 	rcp *reception
 	// switchRev counts the changes after which the switches of the sources are read again
-	// (Reconcile); switchSeen is the last one refreshSwitches applied, on the clock goroutine only.
+	// (entriesChanged); switchSeen is the last one refreshSwitches applied, on the clock goroutine only.
 	switchRev  atomic.Int64
 	switchSeen int64
 
@@ -729,6 +729,7 @@ func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *i
 // new rule revision, or with the next entry of the ranking; streams without a hold end. The
 // patterns and «Zugang prüfen» of the source are forgotten.
 func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
+	s.entriesChanged()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	src := s.sourceLocked(sourceID)

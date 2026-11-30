@@ -165,12 +165,18 @@ func (s *Service) clockTick(ctx context.Context, now time.Time) {
 // monitoring (P6). nil means every channel. The change takes effect within 5 s (the next tick of
 // the clock); Reconcile does not block.
 func (s *Service) Reconcile(channelIDs []int64) {
+	s.entriesChanged()
+	s.pre.reconcile(channelIDs)
+	s.mon.reconcile(channelIDs)
+}
+
+// entriesChanged has the next tick of the clock read the plan, the switches of the sources and the
+// channels that wait for a confirmation again; an attempt under way reads its entries again (pick).
+func (s *Service) entriesChanged() {
 	s.switchRev.Add(1)
 	if s.rcp != nil {
 		s.rcp.dirty.Store(true)
 	}
-	s.pre.reconcile(channelIDs)
-	s.mon.reconcile(channelIDs)
 }
 
 // SourceTouched is told by the catalogue after the administrator changed a source without
@@ -179,6 +185,7 @@ func (s *Service) Reconcile(channelIDs []int64) {
 // 30 minutes, and «Zugang prüfen» is tried again at once (architecture 5.3). Running receivers
 // stay.
 func (s *Service) SourceTouched(sourceID int64) {
+	s.entriesChanged()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sourceLocked(sourceID).resetLearnedLocked()
@@ -195,6 +202,7 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 		if _, err := s.config(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("live reception config", "err", err)
 		}
+		r.recheckPermitted(ctx)
 	}
 	s.mu.Lock()
 	if fresh {
@@ -216,6 +224,34 @@ func (r *reception) tick(ctx context.Context, now time.Time) {
 
 	r.startDue(ctx, starts, now)
 	r.alert(ctx, now)
+}
+
+// recheckPermitted forgets the wait of the channels whose targets are confirmed now, so that they
+// connect at once (5.3 «verbindet … sofort neu»; second review of stage 3, finding 8). It asks the
+// resolver beside the starts: a channel that still waits takes none of the two starts a second. It
+// runs with every plan, so also after SourceChanged, SourceTouched and Reconcile, and at least once
+// a minute for a list whose import changed an address.
+func (r *reception) recheckPermitted(ctx context.Context) {
+	s := r.s
+	s.mu.Lock()
+	var waiting []int64
+	for ch, o := range r.outage {
+		if o.code == CodeNotPermitted {
+			waiting = append(waiting, ch)
+		}
+	}
+	s.mu.Unlock()
+	for _, ch := range waiting {
+		entries, err := s.res.Entries(ctx, ch)
+		if err != nil || unusable(entries).Code == CodeNotPermitted {
+			continue
+		}
+		s.mu.Lock()
+		if o := r.outage[ch]; o != nil && o.code == CodeNotPermitted {
+			delete(r.outage, ch)
+		}
+		s.mu.Unlock()
+	}
 }
 
 // loadPlan reads the plan when Reconcile asked for it or a minute passed. fresh false: keep the
@@ -435,6 +471,10 @@ func (r *reception) endedLocked(ch int64, kind holdKind, h *Hold, now time.Time)
 		o.code = code
 		o.next = now.Add(r.outageWait(o, now))
 		o.attempts++
+		if code == CodeNotPermitted {
+			// The confirmation may have come since the attempt read its entries: ask once more.
+			r.dirty.Store(true)
+		}
 	}
 }
 
