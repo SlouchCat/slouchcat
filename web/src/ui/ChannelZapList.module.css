@@ -16,6 +16,9 @@
 
 .head {
   display: grid;
+
+  /* A long list name in the choice shortens it, never pushes the close button out of the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-2);
   padding: 0 var(--sc-space-2);
 }

@@ -2,6 +2,7 @@
   display: inline-flex;
   gap: var(--sc-space-2);
   align-items: center;
+  max-inline-size: 100%;
 }
 
 /* With a description: label, select and sentence one below the other, as the form fields. */
@@ -23,7 +24,10 @@
   font-size: var(--sc-font-size-sm);
 }
 
+/* A long option (a group's name) shortens the select instead of pushing it out of its box. */
 .select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   min-height: var(--sc-control-height);
   padding: 0 var(--sc-space-4);
   border: 1px solid var(--sc-color-border-control);

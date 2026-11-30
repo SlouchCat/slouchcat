@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Dialog, Popover } from 'react-aria-components';
 import { useDensityPortalProps } from './adminDensity';
 import { AriaButton } from './AriaButton';
 import styles from './FacetSelect.module.css';
 import { FilterSheet } from './FilterSheet';
+import { focusOnMount } from './focusOnMount';
 import { Icon } from './Icon';
 import { useSpatialItem } from './spatial';
 
@@ -96,6 +97,19 @@ function FacetShell({
   // The popover hangs from the button's box; the button itself belongs to norigin.
   const anchor = useRef<HTMLSpanElement>(null);
   const { ref, onFocus } = useSpatialItem<HTMLButtonElement>({ focusKey });
+  // A pick that closes the popover removes the focused value with it: the focus goes back to the
+  // button when nothing else took it (react-aria gives it back on Escape and «Fertig» itself).
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    const closed = wasOpen.current && !isOpen;
+    wasOpen.current = isOpen;
+    if (!closed) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) anchor.current?.querySelector('button')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
   return (
     <span ref={anchor} className={styles.anchor}>
       <button
@@ -221,7 +235,22 @@ interface FacetChoiceProps {
   focusKey?: string;
 }
 
-/** A facet with exactly one value: the button names it, a pick applies it and closes. */
+/** ↑ and ↓ (Home, End) move between the values of a FacetChoice; Tab does as well. */
+function moveAmongValues(event: KeyboardEvent<HTMLButtonElement>) {
+  const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[event.key];
+  const group = event.currentTarget.parentElement;
+  if (step === undefined || !group) return;
+  const buttons = [...group.querySelectorAll('button')];
+  const at = buttons.indexOf(event.currentTarget);
+  const next = Math.min(buttons.length - 1, Math.max(0, at + step));
+  event.preventDefault();
+  buttons[next]?.focus();
+}
+
+/**
+ * A facet with exactly one value: the button names it, a pick applies it and closes. Open, the
+ * focus starts on the chosen value.
+ */
 export function FacetChoice({
   label,
   options,
@@ -258,10 +287,12 @@ export function FacetChoice({
           return (
             <button
               key={option.value}
+              ref={selected ? focusOnMount : undefined}
               type="button"
               className={styles.option}
               aria-pressed={selected}
               data-single=""
+              onKeyDown={moveAmongValues}
               data-zero={option.count === 0 && !selected ? '' : undefined}
               onClick={() => {
                 setOpen(false);
