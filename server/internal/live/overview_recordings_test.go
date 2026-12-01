@@ -33,6 +33,11 @@ func (f *fakeAdminRecordings) ConfigChanged(context.Context) error {
 	return nil
 }
 
+func (f *fakeAdminRecordings) AccountRecordings(context.Context) (map[int64]model.AccountLiveRecordings, error) {
+	q := int64(100)
+	return map[int64]model.AccountLiveRecordings{50: {QuotaBytes: &q, UsedBytes: 142, Count: 3, OverQuota: true}}, nil
+}
+
 func (f *fakeAdminRecordings) Backlog() int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -197,6 +202,13 @@ func TestOverviewRecordings(t *testing.T) {
 	cfg, err := a.Config(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	use, err := a.AccountRecordings(ctx)
+	if err != nil || use[50].UsedBytes != 142 {
+		t.Fatalf("use per account %+v %v", use, err)
+	}
+	if none, err := NewAdmin(AdminOptions{Catalog: cat, Streams: s, DB: db}).AccountRecordings(ctx); none != nil || err != nil {
+		t.Fatalf("without stage 5: %+v %v", none, err)
 	}
 	for _, v := range []any{o, d, cfg} {
 		b, err := json.Marshal(v)

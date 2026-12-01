@@ -88,9 +88,11 @@ type AdminOptions struct {
 }
 
 // AdminRecordings is the part of the recordings the administration needs (dvr.Service): a change of
-// the recording settings reaches the planner at once (LA-14).
+// the recording settings reaches the planner at once (LA-14), and the account list shows the use of
+// every account (LA-22).
 type AdminRecordings interface {
 	ConfigChanged(ctx context.Context) error
+	AccountRecordings(ctx context.Context) (map[int64]model.AccountLiveRecordings, error)
 }
 
 // AdminRecorder is the part of the writers of the recordings the overview needs (dvr.Recorder): the
@@ -159,6 +161,15 @@ func (a *Admin) withZone(c *model.LiveConfig) {
 	if c.Recordings != nil {
 		c.Recordings.ServerTimeZone = a.timeZone
 	}
+}
+
+// AccountRecordings answers the use of every account in the location «Aufnahmen» for the account
+// list (admin.ListAccounts, LA-22): own quota, bytes, number, above the quota; nil without stage 5.
+func (a *Admin) AccountRecordings(ctx context.Context) (map[int64]model.AccountLiveRecordings, error) {
+	if a.recordings == nil {
+		return nil, nil
+	}
+	return a.recordings.AccountRecordings(ctx)
 }
 
 // ApplyShare hands the stored transcode share to the budget (at the start).
