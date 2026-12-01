@@ -52,10 +52,15 @@ Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf
 - **Eindämmung (Landlock):** auf pve2 seit dem Neustart vom 29. November 2026 (15:40 UTC) aktiv, auf dev
   «live ffmpeg containment available» (Eintrag zu Stufe 1a). Auf test und produktiv nicht nachgeprüft, weil dort
   kein Kandidat mit Live-TV läuft; arm64 bleibt ohne Hülle (nur Direktweg).
-- **Fragen an Marco aus dem Bau** (blockieren nicht): Stufe 3 («Offen für Marco»: Wert 6 aus 00096, Dauer 10 s
-  in `AK-L-092`, Zustand bei einziger ausgeschalteter Quelle, fehlende Schnittstelle), Stufe 4 («Fragen an
-  Marco»: Untergrenze der Reserve, «Zurück zu Live» an der Pille, «Nicht mehr fragen», Segmente über 10 s),
-  Stufe 5 (Widersprüche X-1 bis X-8 im Eintrag des Zweigs).
+- **Fragen an Marco aus den Stufen 3 und 4: beantwortet am 1. Dezember 2026** (siebter Nachtrag zu Frage 37,
+  neun Antworten). Daraus **Nacharbeit nach Stufe 5** (eigener Planschritt mit Pull Request, nichts vorziehen):
+  Zustand «Quelle aus» für einen Sender, dessen einzige Quelle ausgeschaltet ist; Fehler «Schnittstelle fehlt» an
+  einer Multicast-Quelle ohne Schnittstelle (S-13), die Quelle lässt sich erst mit Schnittstelle einschalten;
+  Schalter «Vor dem Senderwechsel mit Zeitversatz fragen» in den Profileinstellungen jedes Clients (je Gerät);
+  Pille «Pausiert» springt zur Live-Kante; Sender mit Segmenten über 10 s laufen ohne Sperre im Direktweg mit einem
+  Ring von drei Segmenten (höchstens 30 s); `AK-L-092` ohne die 10-s-Grenze. Bestätigt wie gebaut: Warten auf
+  einen Platz bei Muster A, kein Pufferende, wenn 5 Minuten passen, Reserve 0 mit Warnung. Stufe 5: die
+  Widersprüche X-1 bis X-8 legt die Bau-Session Marco gesondert vor.
 - **App-Releases mit Live-TV:** Handy-App und TV-App brauchen je ein gebündeltes Release und Marcos Signatur,
   bevor Live-TV auf einem Gerät geprüft werden kann.
 - **Nach Stufe 6:** die Stufen L, W und E nur nach eigener Baufreigabe.
