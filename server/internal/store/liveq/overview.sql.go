@@ -45,6 +45,28 @@ func (q *Queries) CountLiveChannelsOverview(ctx context.Context) (CountLiveChann
 	return i, err
 }
 
+const countLiveRecordingsOverview = `-- name: CountLiveRecordingsOverview :one
+SELECT CAST(ifnull(sum(state IN ('waiting', 'recording', 'recording_gap')), 0) AS INTEGER) AS running,
+       CAST(ifnull(sum(state = 'scheduled' AND core_start - pre_minutes * 60000 < ?1), 0) AS INTEGER) AS scheduled
+FROM live_recordings
+WHERE state IN ('scheduled', 'waiting', 'recording', 'recording_gap')
+`
+
+type CountLiveRecordingsOverviewRow struct {
+	Running   int64
+	Scheduled int64
+}
+
+// The recordings of all profiles as numbers only (LA-01, LA-20, contract 1.52.0): running = waiting
+// for the stream or writing, scheduled = appointments whose writing begins before @until (the
+// next 24 hours, 15 LA-01). No title, account or channel.
+func (q *Queries) CountLiveRecordingsOverview(ctx context.Context, until int64) (CountLiveRecordingsOverviewRow, error) {
+	row := q.db.QueryRowContext(ctx, countLiveRecordingsOverview, until)
+	var i CountLiveRecordingsOverviewRow
+	err := row.Scan(&i.Running, &i.Scheduled)
+	return i, err
+}
+
 const mergeLiveChannelStreamParams = `-- name: MergeLiveChannelStreamParams :execrows
 UPDATE live_channel_streams
 SET params = json_patch(coalesce(params, '{}'), ?1),

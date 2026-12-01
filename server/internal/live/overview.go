@@ -3,10 +3,13 @@ package live
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
@@ -40,6 +43,13 @@ type Admin struct {
 	network     string
 	timeshift   AdminTimeshift
 	storage     AdminStorage
+	// Stage 5: the recordings, their writers, the location «Aufnahmen» and the zone of the server.
+	recordings AdminRecordings
+	recorder   AdminRecorder
+	recStorage AdminStorage
+	timeZone   string
+	budgetMu   sync.Mutex
+	budgetLow  time.Time // since when the byte budget holds not even the least parts; zero = it does
 }
 
 // AdminOptions configure NewAdmin.
@@ -66,6 +76,27 @@ type AdminOptions struct {
 	// «Timeshift» (storage.Manager); nil without stage 4, then the overview reports neither.
 	Timeshift AdminTimeshift
 	Storage   AdminStorage
+	// Stage 5 (contract 1.52.0): Recordings is the planner (dvr.Service), which takes changed
+	// recording settings at once; Recorder the writers (dvr.Recorder), whose write queues the
+	// overview sums; RecordingStorage the location «Aufnahmen» (storage.Recordings); TimeZone the
+	// IANA name of the zone the server plans in (LiveRecordingConfig.serverTimeZone). nil or empty
+	// without stage 5: the overview then reports no recording part.
+	Recordings       AdminRecordings
+	Recorder         AdminRecorder
+	RecordingStorage AdminStorage
+	TimeZone         string
+}
+
+// AdminRecordings is the part of the recordings the administration needs (dvr.Service): a change of
+// the recording settings reaches the planner at once (LA-14).
+type AdminRecordings interface {
+	ConfigChanged(ctx context.Context) error
+}
+
+// AdminRecorder is the part of the writers of the recordings the overview needs (dvr.Recorder): the
+// bytes in their write queues.
+type AdminRecorder interface {
+	Backlog() int64
 }
 
 // AdminTimeshift is the part of the session buffers the administration needs (timeshift.Pool): the
@@ -99,7 +130,8 @@ const (
 // NewAdmin returns the administration of live TV.
 func NewAdmin(o AdminOptions) *Admin {
 	a := &Admin{Catalog: o.Catalog, Service: o.Streams, sess: o.Sessions, containment: o.Containment, share: o.Share, now: o.Now,
-		network: o.Network, epg: o.EPG, paused: o.RemindersPaused, timeshift: o.Timeshift, storage: o.Storage}
+		network: o.Network, epg: o.EPG, paused: o.RemindersPaused, timeshift: o.Timeshift, storage: o.Storage,
+		recordings: o.Recordings, recorder: o.Recorder, recStorage: o.RecordingStorage, timeZone: o.TimeZone}
 	if a.network == "" {
 		a.network = NetworkBridge
 	}
@@ -110,6 +142,23 @@ func NewAdmin(o AdminOptions) *Admin {
 		a.now = time.Now
 	}
 	return a
+}
+
+// Config returns the settings with the time zone of the server in the recording section.
+func (a *Admin) Config(ctx context.Context) (model.LiveConfig, error) {
+	c, err := a.Catalog.Config(ctx)
+	if err != nil {
+		return c, err
+	}
+	a.withZone(&c)
+	return c, nil
+}
+
+// withZone sets the time zone of the server in the recording section (read only, LA-14).
+func (a *Admin) withZone(c *model.LiveConfig) {
+	if c.Recordings != nil {
+		c.Recordings.ServerTimeZone = a.timeZone
+	}
 }
 
 // ApplyShare hands the stored transcode share to the budget (at the start).
@@ -140,7 +189,9 @@ func (a *Admin) ApplyTimeshift(ctx context.Context) error {
 // UpdateConfig changes the settings and applies the transcode share at once. A change of the
 // guide window (days ahead, hours back) reads every EPG source again (09 2.3: the cached file,
 // the source is not asked). A change of the longest time shift or of the cap acts on the running
-// session buffers at once (AK-L-154, 10 3.3): SetSettings returns without waiting for the disk.
+// session buffers at once (AK-L-154, 10 3.3): SetSettings returns without waiting for the disk. A
+// change of the recording settings reaches the planner at once (stage 5, LA-14): the warm-up of the
+// appointments follows; their pre- and post-roll stay as stored.
 func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
 	window := a.epg != nil && (u.EPGDays != nil || u.EPGLookbackHours != nil)
 	var before model.LiveConfig
@@ -154,8 +205,14 @@ func (a *Admin) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (mod
 	if err != nil {
 		return cfg, err
 	}
+	a.withZone(&cfg)
 	if a.timeshift != nil && (u.TimeshiftMaxMinutes != nil || u.TimeshiftCapBytes != nil) {
 		a.timeshift.SetSettings(cfg.TimeshiftMaxMinutes, cfg.TimeshiftCapBytes)
+	}
+	if a.recordings != nil && u.Recordings != nil {
+		if err := a.recordings.ConfigChanged(ctx); err != nil {
+			return model.LiveConfig{}, fmt.Errorf("apply live recording settings: %w", err)
+		}
 	}
 	if window && (cfg.EPGDays != before.EPGDays || cfg.EPGLookbackHours != before.EPGLookbackHours) {
 		if err := a.epg.Reimport(ctx, 0); err != nil {
@@ -304,6 +361,9 @@ func (a *Admin) Overview(ctx context.Context) (model.LiveOverview, error) {
 		return model.LiveOverview{}, err
 	}
 	a.timeshiftOverview(&out)
+	if err := a.recordingOverview(ctx, &out); err != nil {
+		return model.LiveOverview{}, err
+	}
 	noPackets := a.NoPackets()
 	out.Attention = append(out.Attention, noPackets...)
 	out.Network = a.networkState(len(noPackets) > 0)
@@ -379,6 +439,74 @@ func (a *Admin) timeshiftOverview(out *model.LiveOverview) {
 	if health != "" && health != model.LiveStorageReady {
 		out.Attention = append(out.Attention, model.LiveAttention{Kind: "storage_problem", Code: health, Since: since})
 	}
+}
+
+// Attention of the recordings (contract 1.52.0): the kind of a location that is not ready and its
+// code while none is chosen (Z-3), and the hint «Byte-Budget knapp: Aufnahmen ohne Reserve».
+const (
+	attentionStorage         = "storage_problem"
+	attentionNotSetUp        = "not_set_up"
+	attentionBudgetLow       = "recording_budget_low"
+	recordingsScheduleWindow = 24 * time.Hour // «geplant (nächste 24 h)», 15 LA-01
+)
+
+// recordingOverview adds the recordings of stage 5 to the overview (LA-01, contract 1.52.0): the
+// running recordings and the appointments of the next 24 hours as numbers, the bytes in the write
+// queues, the health of the location «Aufnahmen» and the attention entries storage_problem with
+// role recordings (not_set_up while none is chosen, Z-3: nothing is recorded until then) and
+// recording_budget_low. Numbers only: no title, account, profile or channel (DR-17, 15 4).
+func (a *Admin) recordingOverview(ctx context.Context, out *model.LiveOverview) error {
+	if a.read != nil {
+		c, err := a.read.CountLiveRecordingsOverview(ctx, a.now().Add(recordingsScheduleWindow).UnixMilli())
+		if err != nil {
+			return fmt.Errorf("count live recordings: %w", err)
+		}
+		out.Recordings = &model.LiveOverviewRecordings{Running: int(c.Running), Scheduled: int(c.Scheduled)}
+	}
+	if a.recorder != nil {
+		b := a.recorder.Backlog()
+		out.RecordingBytes = &b
+	}
+	if a.recStorage != nil && a.read != nil {
+		_, err := a.read.GetLiveStorageActive(ctx, model.LiveStorageRoleRecordings)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionStorage, Role: model.LiveStorageRoleRecordings,
+				Code: attentionNotSetUp, Since: a.now()})
+		case err != nil:
+			return fmt.Errorf("get live storage recordings: %w", err)
+		default:
+			health, since := a.recStorage.Health()
+			if since.IsZero() {
+				since = a.now()
+			}
+			out.RecordingStorage = health
+			if health != "" && health != model.LiveStorageReady {
+				out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionStorage, Role: model.LiveStorageRoleRecordings,
+					Code: health, Since: since})
+			}
+		}
+	}
+	if since := a.budgetLowSince(); !since.IsZero() {
+		out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionBudgetLow, Since: since})
+	}
+	return nil
+}
+
+// budgetLowSince is since when the byte budget holds not even the least parts of the running
+// recordings (13 8.2, 04 8.1), zero while it does: the first overview that sees it keeps the time
+// until one sees it no more.
+func (a *Admin) budgetLowSince() time.Time {
+	low := a.Service != nil && a.RecordingBudgetLow()
+	a.budgetMu.Lock()
+	defer a.budgetMu.Unlock()
+	switch {
+	case !low:
+		a.budgetLow = time.Time{}
+	case a.budgetLow.IsZero():
+		a.budgetLow = a.now()
+	}
+	return a.budgetLow
 }
 
 // deferAttention is how long a channel is deferred before «Braucht Aufmerksamkeit» names it: the
@@ -537,11 +665,22 @@ func (a *Admin) DashboardLive(ctx context.Context) (*model.DashboardLive, error)
 		}
 	}
 	d.Viewers, _ = a.viewers()
+	if a.read != nil { // stage 5: the running recordings as a number (LA-20)
+		c, err := a.read.CountLiveRecordingsOverview(ctx, a.now().UnixMilli())
+		if err != nil {
+			return nil, fmt.Errorf("count live recordings: %w", err)
+		}
+		n := int(c.Running)
+		d.Recordings = &n
+	}
 	return d, nil
 }
 
 // LiveStreams returns the open live sessions for the stream overview (listStreams, kind live):
-// no title, the session id as item and media file, the channel name as title, source feed.
+// no title, the session id as item and media file, the channel name as title, source feed. The
+// playback of a recording (stage 5, LA-21 «Private Aufnahme») is kind live_recording with account,
+// profile, device and the coarse technique only (direct or transcode): no title, no channel, no
+// parameters of the source (SM-45, RT-19).
 func (a *Admin) LiveStreams(context.Context) ([]model.AdminStream, error) {
 	if a.sess == nil {
 		return []model.AdminStream{}, nil
@@ -564,6 +703,11 @@ func (a *Admin) LiveStreams(context.Context) ([]model.AdminStream, error) {
 			Source: model.StreamSourceFeed}
 		if s.DeviceID != "" {
 			st.Device = &model.DeviceRef{ID: s.DeviceID, Name: s.DeviceName}
+		}
+		if s.Recording {
+			st.Kind, st.ItemTitle = model.StreamKindLiveRecording, ""
+			out = append(out, st)
+			continue
 		}
 		if s.ChannelID != 0 {
 			st.LiveChannel = &model.AdminStreamChannel{ID: s.ChannelID, Name: s.ChannelName, Number: s.ChannelNumber}
