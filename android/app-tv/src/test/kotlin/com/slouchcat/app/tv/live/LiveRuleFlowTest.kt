@@ -202,6 +202,79 @@ class LiveRuleFlowTest {
         assertTrue(recordings.rows.none { it.ruleId == "s1" })
     }
 
+    @Test
+    fun ls11OpensTheProgrammeOfAnAppointmentOrSaysItIsGone() {
+        val now = System.currentTimeMillis()
+        val half = 30 * 60_000L
+        live.guideKnown = true
+        live.now = now
+        recordings.now = now
+        val from = (now / half) * half
+        live.programmes = mutableMapOf(1L to (0..3).map { testProgramme(1, from + it * half, 30, "Testsendung $it") })
+        val shown = live.programmes.getValue(1L)[2]
+        recordings.rows += testRecording("a-1", state = LiveRecordingState.SCHEDULED, start = shown.start, title = shown.title, programmeRef = shown.ref)
+        recordings.rows += testRecording("a-2", state = LiveRecordingState.SCHEDULED, start = shown.start + 26 * 60 * 60_000L, title = "Testsendung Weg", programmeRef = "1-0-gone")
+        pages.show({ it.copy(home = FakeHome()) }, features = features())
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_now))
+        dvr()
+        pages.waitFor(s(R.string.live_recordings_title))
+        compose.onNodeWithTag(RecordingKeys.SCHEDULED).requestFocus()
+        remote.settle()
+        remote.ok()
+        pages.waitFor(shown.title)
+        remote.assertFocused(shown.title)
+        // «Zur Sendung»: LS-06 of its programme over the page.
+        remote.ok()
+        walk(s(R.string.item_details)) { remote.down() }
+        remote.ok()
+        until { live.calls.any { it == "programme:${shown.ref}" } }
+        pages.waitFor(s(R.string.live_programme_channelProgramme))
+        remote.back()
+        remote.assertFocused(shown.title)
+        // A programme no longer in the guide says so (404).
+        remote.down()
+        remote.assertFocused("Testsendung Weg")
+        remote.ok()
+        walk(s(R.string.item_details)) { remote.down() }
+        remote.ok()
+        until { live.calls.any { it == "programme:1-0-gone" } }
+        pages.waitFor(s(R.string.live_programme_gone))
+    }
+
+    @Test
+    fun ls09KeepsOneEpisodeOfASeries() {
+        val now = System.currentTimeMillis()
+        recordings.now = now
+        recordings.rows += testRecording(
+            "e-1", kind = LiveRecordingKind.RULE, start = now - 300 * 60_000L, title = "Testserie Beta", ruleId = "s1", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie Beta",
+            retention = com.slouchcat.core.api.generated.models.LiveRecordingRetention(mode = com.slouchcat.core.api.generated.models.LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10),
+        )
+        pages.show({ it.copy(home = FakeHome()) }, features = features())
+        pages.waitFor(s(R.string.live_nav_title))
+        pages.openRail(s(R.string.live_nav_title))
+        pages.waitFor(s(R.string.live_home_allChannels))
+        dvr()
+        pages.waitFor(s(R.string.live_recordings_title))
+        compose.onNodeWithTag(RecordingKeys.card(RecordingKeys.ROW_NEW, "e-1")).requestFocus()
+        remote.settle()
+        remote.ok()
+        until { recordings.count("get:e-1") > 0 }
+        pages.waitFor(s(R.string.live_recordings_detail_retentionAction))
+        compose.onNodeWithTag(RecordingKeys.RETENTION).requestFocus()
+        remote.settle()
+        remote.ok()
+        // LD-11 with «Diese Folge immer behalten (zählt nicht zu den 10)»: on, then «Speichern».
+        pages.waitFor(s(R.string.live_recordings_retention_title))
+        remote.down()
+        remote.ok()
+        walk(s(R.string.common_save), steps = 4) { remote.down() }
+        remote.ok()
+        until { recordings.updates.isNotEmpty() }
+        assertEquals(true, recordings.updates.single().second.keep)
+    }
+
     private companion object {
         const val WAIT_STEPS = 60
         const val STEP_MS = 100L

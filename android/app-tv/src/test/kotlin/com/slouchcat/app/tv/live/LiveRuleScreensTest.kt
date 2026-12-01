@@ -42,6 +42,7 @@ import com.slouchcat.core.browse.live.LiveRecordingOrigin
 import com.slouchcat.core.browse.live.LiveRecordingsUi
 import com.slouchcat.core.browse.live.LiveRecurringUi
 import com.slouchcat.core.browse.live.LiveRepeat
+import com.slouchcat.core.browse.live.LiveRetentionUi
 import com.slouchcat.core.browse.live.LiveRuleAsk
 import com.slouchcat.core.browse.live.LiveRuleDetail
 import com.slouchcat.core.browse.live.LiveRuleQuestion
@@ -525,6 +526,95 @@ class LiveRuleScreensTest {
         remote.assertFocused(s(R.string.live_rec_seriesPlanned))
         remote.ok()
         assertEquals(listOf<LiveSeriesMark>(LiveSeriesMark.Planned("s1")), marks)
+    }
+
+    private class KeepEvents : RetentionKeepEvents {
+        val calls = mutableListOf<String>()
+        override fun onDays(choice: LiveRetentionSuggestion) { calls += "days:${choice.value}" }
+        override fun onAlways(on: Boolean) { calls += "always:$on" }
+        override fun onSave() { calls += "save" }
+        override fun onClose() { calls += "close" }
+    }
+
+    private val episode = testRecording(
+        "e-9", kind = LiveRecordingKind.RULE, start = now - 300 * minute, title = "Testserie Beta", ruleId = "s1", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie Beta",
+        retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10),
+    ).brief()
+
+    @Test
+    fun ld11KeepsOneEpisodeOfASeriesBesideItsN() {
+        val events = KeepEvents()
+        remote.show { RetentionKeepDialog(LiveRetentionUi.of(episode), "Testserie Beta", events) }
+        // «Aufbewahren» first, then «Diese Folge immer behalten (zählt nicht zu den 10)».
+        remote.assertFocused(s(R.string.live_recordings_retention_label))
+        remote.right()
+        assertEquals("days:7", events.calls.last())
+        remote.down()
+        remote.assertFocused(q(R.plurals.live_recordings_retention_keepAlways, 10))
+        remote.ok()
+        assertEquals("always:true", events.calls.last())
+        remote.down()
+        focusTo(RecordingDialogKeys.SAVE)
+        remote.ok()
+        assertEquals("save", events.calls.last())
+        remote.assertEveryControlReachable()
+        remote.back()
+        assertEquals("close", events.calls.last())
+    }
+
+    @Test
+    fun ld11RestsTheDaysWhileTheEpisodeIsKept() {
+        val events = KeepEvents()
+        val kept = episode.copy(retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEPT, keepLast = 10))
+        remote.show { RetentionKeepDialog(LiveRetentionUi.of(kept), "Testserie Beta", events) }
+        // The days rest (Z-12): no field to step, the switch has the focus.
+        compose.onNodeWithTag(RecordingDialogKeys.RETENTION).assertDoesNotExist()
+        remote.assertFocused(q(R.plurals.live_recordings_retention_keepAlways, 10))
+        remote.ok()
+        assertEquals("always:false", events.calls.last())
+        remote.assertEveryControlReachable()
+    }
+
+    @Test
+    fun ld11WithoutTheNOfARuleHasNoSwitch() {
+        val single = testRecording("x-9", start = now - 300 * minute, title = "Testsendung Einzeln").brief()
+        remote.show { RetentionKeepDialog(LiveRetentionUi.of(single), "Testsendung Einzeln", KeepEvents()) }
+        remote.assertFocused(s(R.string.live_recordings_retention_label))
+        compose.onNodeWithTag(RuleKeys.KEEP_ALWAYS).assertDoesNotExist()
+    }
+
+    private class ProgrammeEvents : LiveScheduledEvents {
+        val calls = mutableListOf<String>()
+        override fun onTab(tab: LiveTab) = Unit
+        override fun onNew() = Unit
+        override fun onWarnings() = Unit
+        override fun onChange(row: LiveRecordingBrief) { calls += "change:${row.id}" }
+        override fun onCancel(row: LiveRecordingBrief) { calls += "cancel:${row.id}" }
+        override fun onGuide() = Unit
+        override fun onNearEnd() = Unit
+        override fun onRetry() = Unit
+        override fun onProgramme(row: LiveRecordingBrief) { calls += "programme:${row.programmeRef}" }
+    }
+
+    @Test
+    fun ls11LeadsFromAnAppointmentToItsProgramme() {
+        val withRef = testRecording("a-5", state = LiveRecordingState.SCHEDULED, start = now + 120 * minute, title = "Testsendung Mit", programmeRef = "1-ref-a").brief()
+        val without = testRecording("a-6", state = LiveRecordingState.SCHEDULED, kind = LiveRecordingKind.MANUAL, start = now + 240 * minute, title = "Testsendung Ohne").brief()
+        val days = listOf(withRef, without).groupBy { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.map { (d, rows) -> com.slouchcat.core.browse.live.LiveScheduledDay(d, rows) }
+        val events = ProgrammeEvents()
+        remote.show { LiveScheduledScreen(LiveScheduledUi(days = Loadable.Ready(days), total = 2), events, now = now) }
+        remote.assertFocused("Testsendung Mit")
+        remote.ok()
+        repeat(4) { if (!remote.focusedLabel().contains(s(R.string.item_details))) remote.down() }
+        remote.assertFocused(s(R.string.item_details))
+        remote.ok()
+        assertEquals("programme:1-ref-a", events.calls.last())
+        remote.assertFocused("Testsendung Mit")
+        // Without a programme (a manual one): no «Zur Sendung».
+        remote.down()
+        remote.assertFocused("Testsendung Ohne")
+        remote.ok()
+        compose.onNodeWithTag(RuleKeys.MENU_PROGRAMME).assertDoesNotExist()
     }
 
     private class PlanEvents : PlanDialogEvents {

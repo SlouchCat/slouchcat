@@ -83,6 +83,9 @@ interface LiveScheduledEvents {
     fun onGuide()
     fun onNearEnd()
     fun onRetry()
+
+    /** Stage 6: «Zur Sendung» of an appointment with its programme (`programmeRef`): LS-06. */
+    fun onProgramme(row: LiveRecordingBrief) = Unit
 }
 
 /**
@@ -190,6 +193,10 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
         }, onDismiss = {
             menu = null
             focus.restore()
+        }, onProgramme = {
+            menu = null
+            focus.restore()
+            events.onProgramme(open)
         })
     }
 }
@@ -270,7 +277,7 @@ private fun ScheduledRow(row: LiveRecordingBrief, now: Long, onClick: () -> Unit
 
 /** OK on a row of LS-11 (`tvOcc`): the appointment, its state and warnings, the expected size, «Ändern», «Nicht aufnehmen». */
 @Composable
-private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit) {
+private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit, onProgramme: () -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val sep = stringResource(R.string.format_separator)
@@ -295,6 +302,10 @@ private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Un
             }
             if (row.actions.delete) {
                 TvMenuItem(stringResource(R.string.live_recordings_delete_notRecord), onClick = onCancel, icon = SlouchcatIcon.Close.vector, modifier = Modifier.firstItem().testTag(RecordingKeys.MENU_CANCEL))
+            }
+            // Stage 6 (`14` 3.11 TV «Zur Sendung»): the details of its programme, while the appointment has one.
+            if (row.programmeRef != null) {
+                TvMenuItem(stringResource(R.string.item_details), onClick = onProgramme, icon = SlouchcatIcon.Info.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_PROGRAMME))
             }
             TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Back.vector, chevron = false, modifier = Modifier.firstItem())
         }

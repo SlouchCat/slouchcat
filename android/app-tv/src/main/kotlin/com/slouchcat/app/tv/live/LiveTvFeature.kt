@@ -293,7 +293,7 @@ class LiveTvFeature(
         }
         page<LiveScheduledTabRoute> { entry ->
             val guide by access.guide.collectAsStateWithLifecycle()
-            ScheduledPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator, rulesOf(graph), LiveScheduledTab.of(entry.toRoute<LiveScheduledTabRoute>().tab))
+            ScheduledPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator, rulesOf(graph), LiveScheduledTab.of(entry.toRoute<LiveScheduledTabRoute>().tab), programme = details)
         }
         page<LiveRecordingRoute> { entry ->
             val guide by access.guide.collectAsStateWithLifecycle()
@@ -301,7 +301,7 @@ class LiveTvFeature(
         }
         page<LiveScheduledRoute> {
             val guide by access.guide.collectAsStateWithLifecycle()
-            ScheduledPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator, rulesOf(graph))
+            ScheduledPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator, rulesOf(graph), programme = details)
         }
         page<LiveWarningsRoute> {
             val guide by access.guide.collectAsStateWithLifecycle()

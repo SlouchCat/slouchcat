@@ -71,6 +71,8 @@ import com.slouchcat.core.browse.live.LiveRecordingPlanner
 import com.slouchcat.core.browse.live.LiveRecurringPlanner
 import com.slouchcat.core.browse.live.LiveRecurringUi
 import com.slouchcat.core.browse.live.LiveRepeat
+import com.slouchcat.core.browse.live.LiveRetentionDialog
+import com.slouchcat.core.browse.live.LiveRetentionUi
 import com.slouchcat.core.browse.live.LiveRuleAsk
 import com.slouchcat.core.browse.live.LiveRuleDialogs
 import com.slouchcat.core.browse.live.LiveRuleFailure
@@ -832,6 +834,83 @@ fun RuleQuestionDialog(question: LiveRuleQuestion, events: RuleQuestionEvents) {
             )
         }
     }
+}
+
+// ---- LD-11 with «Diese Folge immer behalten» ----
+
+/** What LD-11 can be asked to do (the core's [com.slouchcat.core.browse.live.LiveRetentionDialog]). */
+interface RetentionKeepEvents {
+    fun onDays(choice: LiveRetentionSuggestion)
+    fun onAlways(on: Boolean)
+    fun onSave()
+    fun onClose()
+}
+
+/**
+ * LD-11 «Aufbewahrung ändern» on the TV with the part of stage 6 (`14` 5.11, `11` 8.2, Z-12; web
+ * `recordings/retention.tsx`): «Aufbewahren» (bis du löschst · 7 · 14 · 30 · 90 Tage ab dem Ende),
+ * for a recording of a rule that keeps the last N the switch «Diese Folge immer behalten (zählt
+ * nicht zu den 10)»; while it is on, the days rest and show without focus. The focus starts on the
+ * first control, Back closes.
+ */
+@Composable
+fun RetentionKeepDialog(ui: LiveRetentionUi, title: String, events: RetentionKeepEvents) {
+    val c = SlouchcatTheme.colors
+    val freshOk = remember { FreshOk() }
+    val first = remember { FocusRequester() }
+    TvDialog(stringResource(R.string.live_recordings_retention_title), onDismiss = events::onClose, initialFocus = first, modifier = Modifier.onPreviewKeyEvent(freshOk::swallow)) {
+        Text(title, style = TvType.body, color = c.tx2)
+        Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+            if (ui.daysLocked) {
+                // Kept goes first (Z-12): the days rest while the switch is on.
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(R.string.live_recordings_retention_label), style = TvType.body, color = c.tx2)
+                    Text(retentionChoice(ui.days), style = TvType.largeStrong, color = c.tx2)
+                }
+            } else {
+                ChoiceField(
+                    stringResource(R.string.live_recordings_retention_label),
+                    LIVE_RETENTION_CHOICES,
+                    ui.days,
+                    text = { retentionChoice(it) },
+                    onChange = events::onDays,
+                    modifier = Modifier.focusRequester(first).testTag(RecordingDialogKeys.RETENTION),
+                    hint = stringResource(R.string.live_recordings_retention_fromEnd),
+                )
+            }
+            val keepLast = ui.keepLast
+            if (ui.offersAlways && keepLast != null) {
+                TvSwitch(
+                    pluralCount(R.plurals.live_recordings_retention_keepAlways, keepLast),
+                    ui.always,
+                    events::onAlways,
+                    (if (ui.daysLocked) Modifier.focusRequester(first) else Modifier).testTag(RuleKeys.KEEP_ALWAYS),
+                )
+            }
+        }
+        Text(stringResource(R.string.live_recordings_retention_auto), style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.m))
+        TvActions {
+            TvButton(stringResource(R.string.common_cancel), onClick = events::onClose, icon = SlouchcatIcon.Close.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.CANCEL))
+            TvButton(stringResource(R.string.common_save), onClick = events::onSave, icon = SlouchcatIcon.Check.vector, kind = TvButtonKind.Primary, modifier = Modifier.testTag(RecordingDialogKeys.SAVE))
+        }
+    }
+}
+
+/** LD-11 of [dialog] while it is open. */
+@Composable
+internal fun RetentionKeepHost(dialog: LiveRetentionDialog) {
+    val ui by dialog.ui.collectAsStateWithLifecycle()
+    val open = ui ?: return
+    RetentionKeepDialog(
+        open,
+        fullTitle(open.row.title, open.row.subtitle),
+        object : RetentionKeepEvents {
+            override fun onDays(choice: LiveRetentionSuggestion) = dialog.setDays(choice)
+            override fun onAlways(on: Boolean) = dialog.setAlways(on)
+            override fun onSave() = dialog.save()
+            override fun onClose() = dialog.close()
+        },
+    )
 }
 
 private const val MENU_CHANNEL = "channel"

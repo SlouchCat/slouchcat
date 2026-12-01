@@ -45,7 +45,6 @@ import com.slouchcat.core.browse.live.LiveRecordingWarningsViewModel
 import com.slouchcat.core.browse.live.LiveRecordingWrites
 import com.slouchcat.core.browse.live.LiveRecordingsViewModel
 import com.slouchcat.core.browse.live.LiveScheduledViewModel
-import com.slouchcat.core.browse.live.choice
 import com.slouchcat.core.browse.live.deleteQuestion
 import com.slouchcat.core.browse.live.liveRecordingFailureRes
 import com.slouchcat.core.browse.live.toBrief
@@ -357,7 +356,6 @@ internal fun RecordingPage(id: String, graph: TvGraph, nav: RecordingNav, reposi
     LaunchedEffect(gone) { if (gone) nav.back() }
     RecordingMessages(vm.messages, graph, navigator)
     var ask by remember { mutableStateOf<DeleteAsk?>(null) }
-    var retention by remember { mutableStateOf(false) }
     val row = (state as? com.slouchcat.core.media.Loadable.Ready)?.value?.recording
     LiveRecordingScreen(
         state = state,
@@ -367,8 +365,9 @@ internal fun RecordingPage(id: String, graph: TvGraph, nav: RecordingNav, reposi
         events = object : LiveRecordingEvents {
             override fun onTab(tab: LiveTab) = nav.tab(tab)
             override fun onPlay(from: String) = nav.play(id, from)
+            // Stage 6: LD-11 with «Diese Folge immer behalten» of a recording of a rule.
             override fun onRetention() {
-                retention = true
+                row?.let { vm.retention.open(it.toBrief()) }
             }
             override fun onStop() {
                 val q = vm.question() ?: return
@@ -383,16 +382,12 @@ internal fun RecordingPage(id: String, graph: TvGraph, nav: RecordingNav, reposi
             override fun onRule(kind: LiveRuleKind) = nav.scheduledTab(kind)
         },
         dialogs = { restore ->
-            RestoreAfter(ask != null || retention, restore)
+            val retention by vm.retention.ui.collectAsStateWithLifecycle()
+            RestoreAfter(ask != null || retention != null, restore)
             DeleteHost(ask, vm.writes, onDone = { ask = null }, onDelete = { a ->
                 if (a.question.running) vm.onStopAndDelete() else vm.onDelete()
             })
-            if (retention && row != null) {
-                RetentionDialog(fullTitle(row.title, row.subtitle), row.retention.choice(), onSave = { choice ->
-                    retention = false
-                    vm.onRetention(choice)
-                }, onDismiss = { retention = false })
-            }
+            RetentionKeepHost(vm.retention)
         },
     )
 }
@@ -413,7 +408,10 @@ internal fun ScheduledPage(
     navigator: TvNavigator,
     rules: LiveRuleRepository? = null,
     initialTab: LiveScheduledTab = LiveScheduledTab.Upcoming,
+    /** Stage 6: LS-06 of a programme as a side menu over the page («Zur Sendung»). */
+    programme: (@Composable (String, () -> Unit) -> Unit)? = null,
 ) {
+    var programmeOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val vm = viewModel { LiveScheduledViewModel(graph.session, repository, rules = rules) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
@@ -457,6 +455,9 @@ internal fun ScheduledPage(
             override fun onWarnings() = nav.warnings()
             override fun onChange(row: LiveRecordingBrief) = vm.onChange(row)
             override fun onCancel(row: LiveRecordingBrief) = cancel(vm, row) { ask = it }
+            override fun onProgramme(row: LiveRecordingBrief) {
+                if (programme != null) programmeOpen = row.programmeRef
+            }
             override fun onGuide() = nav.guide()
             override fun onNearEnd() = vm.onNearEnd()
             override fun onRetry() = vm.retry()
@@ -468,7 +469,8 @@ internal fun ScheduledPage(
             val series = tabVm?.series?.ui?.collectAsStateWithLifecycle()?.value
             val tabRecurring = tabVm?.recurring?.ui?.collectAsStateWithLifecycle()?.value
             val tabQuestion = tabVm?.dialogs?.question?.collectAsStateWithLifecycle()?.value
-            RestoreAfter(ask != null || plan != null || recurring != null || question != null || series != null || tabRecurring != null || tabQuestion != null, restore)
+            RestoreAfter(ask != null || plan != null || recurring != null || question != null || series != null || tabRecurring != null || tabQuestion != null || programmeOpen != null, restore)
+            programmeOpen?.let { ref -> programme?.invoke(ref) { programmeOpen = null } }
             PlannerHost(vm.planner, graph, live, onAbort = { row -> cancel(vm, row) { ask = it } }, recurring = vm.recurring)
             DeleteHost(ask, vm.writes, onDone = { ask = null })
             vm.recurring?.let { RecurringHost(it, graph, live, vm.planner, onEnd = { rule -> vm.ruleDialogs?.endRule(rule) }) }

@@ -119,6 +119,8 @@ object RuleKeys {
     const val MENU_END = "rule-menu-end"
     const val MENU_EPISODES = "rule-menu-episodes"
     const val MENU_CLOSE = "rule-menu-close"
+    const val MENU_PROGRAMME = "rec-menu-programme"
+    const val KEEP_ALWAYS = "dlg-keep-always"
     const val ROW_SERIES = "stacks"
     const val ORIGIN = "rec-origin"
     const val ALL_RECORDINGS = "rec-all"
