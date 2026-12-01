@@ -796,16 +796,21 @@ function EditSource({ source }: { source: LiveSource }) {
     ),
   ].join(t('format.separator'));
 
+  const testButton = (
+    <AriaButton icon="activity" isPending={test.isPending} onPress={() => test.mutate()}>
+      {t('admin.live.sources.test')}
+    </AriaButton>
+  );
+  // On a phone the notice of the waiting channels comes before «Testen», so its button stands
+  // above the save bar before anything is scrolled, also with a third line of area tabs.
+  const noticeFirst = phone && needsTargets(source);
+
   return (
     <AdminPage
       title={source.name}
       help={t('admin.live.form.editIntro')}
       titleRef={titleRef}
-      actions={
-        <AriaButton icon="activity" isPending={test.isPending} onPress={() => test.mutate()}>
-          {t('admin.live.sources.test')}
-        </AriaButton>
-      }
+      actions={noticeFirst ? undefined : testButton}
     >
       <div className={styles.page}>
         {/* The way back first, as in LA-04. A phone has no room for it there: the button of the
@@ -827,6 +832,7 @@ function EditSource({ source }: { source: LiveSource }) {
             }
           />
         )}
+        {noticeFirst && <span>{testButton}</span>}
         {phone && <BackLink />}
         <StatusRegion message={message} />
         <EpgOfferNotice source={source} />
