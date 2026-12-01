@@ -11404,7 +11404,7 @@
     },
     "rules": {
       "skipped": {
-        "no_end": "A műsor vége ismeretlen",
+        "no_end": "a műsor vége ismeretlen",
         "already_recorded": "az epizód már fel van véve",
         "already_scheduled": "az epizód már ütemezve van",
         "other_channel": "ugyanaz a műsor már ütemezve van egy másik csatornán",
@@ -11435,7 +11435,7 @@
       "profileRules_other": "{{count, number}} szabály",
       "allChannels": "minden csatorna",
       "channelGone": "Csatorna törölve",
-      "keepAll": "mind megmarad",
+      "keepAll": "összes megtartása",
       "keepLast_one": "{{count, number}} megtartása",
       "keepLast_other": "{{count, number}} megtartása",
       "firstRunOnly": "csak új epizódok",
