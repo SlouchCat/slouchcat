@@ -89,7 +89,7 @@
   "live_storage_low_subject": "Live-tv: opslaglocatie “Timeshift” bijna vol",
   "live_storage_low_body": "Sinds {{time}} heeft de opslaglocatie “Timeshift” nog maar {{free}} vrij; de reserve is {{reserve}}. Timeshift werkt nog normaal. Maak ruimte vrij of kies een grotere schijf onder Beheer › Live-tv › Timeshift en opslag.",
   "live_storage_full_subject": "Live-tv: opslaglocatie “Timeshift” vol",
-  "live_storage_full_body": "De opslaglocatie “Timeshift” is sinds {{time}} vol: {{free}} vrij, de reserve is {{reserve}}. Slouchcat kort de grootste buffers in en nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: zodra er 60 seconden lang genoeg ruimte is, starten nieuwe buffers vanzelf.",
+  "live_storage_full_body": "De opslaglocatie “Timeshift” is sinds {{time}} vol: {{free}} vrij, de reserve is {{reserve}}. Slouchcat kort de grootste buffers in, maar geen enkele tot onder 5 minuten; is dat niet genoeg, dan beëindigt het afzonderlijke buffers. Nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: zodra er 60 seconden lang genoeg ruimte is, starten nieuwe buffers vanzelf.",
   "live_storage_missing_subject": "Live-tv: opslaglocatie “Timeshift” ontbreekt",
   "live_storage_missing_body": "De opslaglocatie “Timeshift” ontbreekt sinds {{time}}; misschien is een schijf niet gekoppeld. Slouchcat schrijft naar geen andere map en iedereen kijkt live verder zonder timeshift. Zodra de locatie terug is, starten nieuwe buffers na 60 seconden vanzelf. Meer onder Beheer › Live-tv › Timeshift en opslag.",
   "live_storage_unwritable_subject": "Live-tv: opslaglocatie “Timeshift” niet beschrijfbaar",

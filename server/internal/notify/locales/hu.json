@@ -89,7 +89,7 @@
   "live_storage_low_subject": "Élő TV: az „Időeltolás” tárolási hely majdnem tele van",
   "live_storage_low_body": "Az „Időeltolás” tárolási helyen {{time}} óta már csak {{free}} szabad; a tartalék {{reserve}}. Az időeltolás még rendben működik. Szabadítson fel helyet, vagy válasszon nagyobb meghajtót az Adminisztráció › Élő TV › Időeltolás és tárhely részben.",
   "live_storage_full_subject": "Élő TV: az „Időeltolás” tárolási hely tele van",
-  "live_storage_full_body": "Az „Időeltolás” tárolási hely {{time}} óta tele van: {{free}} szabad, a tartalék {{reserve}}. A Slouchcat rövidíti a legnagyobb puffereket, az új nézők időeltolás nélkül néznek. Az élő adás megy tovább. Szabadítson fel helyet: ha 60 másodpercig elég a hely, új pufferek maguktól indulnak.",
+  "live_storage_full_body": "Az „Időeltolás” tárolási hely {{time}} óta tele van: {{free}} szabad, a tartalék {{reserve}}. A Slouchcat rövidíti a legnagyobb puffereket, de egyiket sem 5 perc alá; ha ez nem elég, egyes puffereket leállít. Az új nézők időeltolás nélkül néznek. Az élő adás megy tovább. Szabadítson fel helyet: ha 60 másodpercig elég a hely, új pufferek maguktól indulnak.",
   "live_storage_missing_subject": "Élő TV: az „Időeltolás” tárolási hely hiányzik",
   "live_storage_missing_body": "Az „Időeltolás” tárolási hely {{time}} óta hiányzik; lehet, hogy egy meghajtó nincs csatlakoztatva. A Slouchcat más mappába nem ír, mindenki időeltolás nélkül nézi tovább az élő adást. Ha a tárolási hely ismét elérhető, 60 másodperc után új pufferek maguktól indulnak. Részletek: Adminisztráció › Élő TV › Időeltolás és tárhely.",
   "live_storage_unwritable_subject": "Élő TV: az „Időeltolás” tárolási helyre nem lehet írni",

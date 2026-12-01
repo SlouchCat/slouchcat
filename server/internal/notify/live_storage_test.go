@@ -2,6 +2,8 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +85,38 @@ func TestLiveStorageSize(t *testing.T) {
 	} {
 		if got := liveStorageSize(c.lang, c.b); got != c.want {
 			t.Errorf("%s %d = %q, want %q", c.lang, c.b, got, c.want)
+		}
+	}
+}
+
+// The report «voll» says what the server does since Marco's word «Puffer beenden» (30 November
+// 2026, review of P8/P9 M-3): it shortens the largest buffers, none below 5 minutes, and ends single
+// buffers when that is not enough; new viewers watch without timeshift. Every language names the
+// 5 minutes, German and English name the end in their words.
+func TestLiveStorageFullSaysBuffersEnd(t *testing.T) {
+	t.Parallel()
+	files, err := localeFiles.ReadDir("locales")
+	if err != nil {
+		t.Fatal(err)
+	}
+	five := regexp.MustCompile(`(^|[^0-9])5([^0-9]|$)`)
+	for _, f := range files {
+		b, err := localeFiles.ReadFile("locales/" + f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts map[string]string
+		if err := json.Unmarshal(b, &texts); err != nil {
+			t.Fatal(err)
+		}
+		if body := texts["live_storage_full_body"]; !five.MatchString(body) {
+			t.Errorf("%s: the report «voll» names no 5 minutes: %s", f.Name(), body)
+		}
+	}
+	for lang, want := range map[string]string{"de": "beendet es einzelne Puffer", "en": "ends some buffers"} {
+		b, _ := localeFiles.ReadFile("locales/" + lang + ".json")
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s: the report «voll» does not say %q", lang, want)
 		}
 	}
 }

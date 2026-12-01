@@ -89,7 +89,7 @@
   "live_storage_low_subject": "Direkte-TV: lagringsstedet «Timeshift» er nesten fullt",
   "live_storage_low_body": "Siden {{time}} har lagringsstedet «Timeshift» bare {{free}} ledig; reserven er {{reserve}}. Timeshift fungerer fortsatt normalt. Frigjør plass, eller velg en større disk under Administrasjon › Direkte-TV › Timeshift og lagring.",
   "live_storage_full_subject": "Direkte-TV: lagringsstedet «Timeshift» er fullt",
-  "live_storage_full_body": "Lagringsstedet «Timeshift» har vært fullt siden {{time}}: {{free}} ledig, reserven er {{reserve}}. Slouchcat korter ned de største bufferne, og nye seere ser uten tidsforskyvning. Direktevisningen fortsetter. Frigjør plass: Når det har vært nok plass i 60 sekunder, starter nye buffere av seg selv.",
+  "live_storage_full_body": "Lagringsstedet «Timeshift» har vært fullt siden {{time}}: {{free}} ledig, reserven er {{reserve}}. Slouchcat korter ned de største bufferne, men ingen til under 5 minutter; er det ikke nok, avslutter Slouchcat enkelte buffere. Nye seere ser uten tidsforskyvning. Direktevisningen fortsetter. Frigjør plass: Når det har vært nok plass i 60 sekunder, starter nye buffere av seg selv.",
   "live_storage_missing_subject": "Direkte-TV: lagringsstedet «Timeshift» mangler",
   "live_storage_missing_body": "Lagringsstedet «Timeshift» har manglet siden {{time}}; kanskje en stasjon ikke er montert. Slouchcat skriver ikke til noen annen mappe, og alle ser videre direkte uten tidsforskyvning. Når lagringsstedet er tilbake, starter nye buffere av seg selv etter 60 sekunder. Mer under Administrasjon › Direkte-TV › Timeshift og lagring.",
   "live_storage_unwritable_subject": "Direkte-TV: lagringsstedet «Timeshift» er ikke skrivbart",
