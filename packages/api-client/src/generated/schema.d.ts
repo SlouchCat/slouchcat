@@ -19283,6 +19283,19 @@ export interface components {
              * @description Since contract 1.52.0. Bytes in memory in the write queues of the running recordings.
              */
             recordingBytes?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0 (15 3.1 point 7, StorageMeter of LA-01). Bytes of the recordings on the
+             *     location «Aufnahmen» in use; absent without a location (Z-3).
+             */
+            recordingStorageBytes?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0. The bar of `recordingStorageBytes`: the limit «insgesamt höchstens» of the
+             *     location, without one the size of its volume; absent while neither is known (a location that is
+             *     missing or does not answer).
+             */
+            recordingStorageLimitBytes?: number;
         };
         /**
          * @description Since contract 1.51.0. The role of a storage location: `timeshift`; since contract 1.52.0

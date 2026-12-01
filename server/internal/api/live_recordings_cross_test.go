@@ -261,3 +261,39 @@ func TestLiveRunningRecordings(t *testing.T) {
 		}
 	}
 }
+
+// The StorageMeter of the location «Aufnahmen» in LA-01 (15 3.1 point 7): the overview names the
+// bytes of the recordings and the limit «insgesamt höchstens», else the size of the volume; nothing
+// while no location is set up (Z-3).
+func TestLiveRecordingsOverviewMeter(t *testing.T) {
+	t.Parallel()
+	pf, h := recordingFixture(t)
+	read := func() gen.LiveResources {
+		t.Helper()
+		var o gen.LiveOverview
+		decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/overview", "p18", "", nil), &o)
+		if o.Resources == nil {
+			return gen.LiveResources{}
+		}
+		return *o.Resources
+	}
+	if r := read(); r.RecordingStorageBytes != nil || r.RecordingStorageLimitBytes != nil {
+		t.Errorf("meter without a location: %v of %v, want none", deref(r.RecordingStorageBytes), deref(r.RecordingStorageLimitBytes))
+	}
+	recordingLocation(t, pf)
+	seedRecording(t, pf, "01JFAKEREC0000000000000801", pf.f.P18, model.LiveRecStateCompleted, 3<<20, time.Now().Add(-time.Hour))
+	if _, err := pf.f.DB.Write.Exec(`INSERT INTO live_recording_parts (recording_id, seq, storage_id, started_at, ended_at, bytes, state)
+		SELECT '01JFAKEREC0000000000000801', 1, id, 1, 2, ?, 'closed' FROM live_storage WHERE role = 'recordings'`, 3<<20); err != nil {
+		t.Fatal(err)
+	}
+	if r := read(); deref(r.RecordingStorageBytes) != 3<<20 || deref(r.RecordingStorageLimitBytes) != liveStorageTotal {
+		t.Errorf("meter: %v of %v, want %d of the volume %d", deref(r.RecordingStorageBytes), deref(r.RecordingStorageLimitBytes),
+			3<<20, liveStorageTotal)
+	}
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/storage/recordings", "p18", `{"capBytes":400000000000}`, nil); rec.Code != http.StatusOK {
+		t.Fatalf("cap: %d %s", rec.Code, rec.Body.String())
+	}
+	if r := read(); deref(r.RecordingStorageLimitBytes) != 400_000_000_000 {
+		t.Errorf("meter with a limit: %v, want the limit 400 GB", deref(r.RecordingStorageLimitBytes))
+	}
+}

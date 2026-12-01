@@ -353,6 +353,10 @@ type LiveOverview struct {
 	// location «Aufnahmen» (empty = not reported or not set up).
 	Recordings       *LiveOverviewRecordings
 	RecordingBytes   *int64
+	// RecordingStorageBytes and RecordingStorageLimitBytes are the StorageMeter of the location
+	// «Aufnahmen» in LA-01 (stage 5, 15 3.1 point 7): the bytes of its recordings and its limit
+	// «insgesamt höchstens», else the size of its volume; nil while unknown.
+	RecordingStorageBytes, RecordingStorageLimitBytes *int64
 	RecordingStorage string
 }
 

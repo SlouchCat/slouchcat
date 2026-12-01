@@ -95,6 +95,13 @@ type AdminRecordings interface {
 	AccountRecordings(ctx context.Context) (map[int64]model.AccountLiveRecordings, error)
 }
 
+// AdminRecordingMeter is what the location «Aufnahmen» (storage.Recordings) may also report for the
+// StorageMeter of LA-01 (15 3.1 point 7): the bytes of its recordings and its limit, else the size of
+// its volume; known is false without a location or while it does not answer.
+type AdminRecordingMeter interface {
+	Meter(ctx context.Context) (used, limit int64, known bool)
+}
+
 // AdminRecorder is the part of the writers of the recordings the overview needs (dvr.Recorder): the
 // bytes in their write queues.
 type AdminRecorder interface {
@@ -492,6 +499,11 @@ func (a *Admin) recordingOverview(ctx context.Context, out *model.LiveOverview) 
 				since = a.now()
 			}
 			out.RecordingStorage = health
+			if m, ok := a.recStorage.(AdminRecordingMeter); ok {
+				if used, limit, known := m.Meter(ctx); known {
+					out.RecordingStorageBytes, out.RecordingStorageLimitBytes = &used, &limit
+				}
+			}
 			if health != "" && health != model.LiveStorageReady {
 				out.Attention = append(out.Attention, model.LiveAttention{Kind: attentionStorage, Role: model.LiveStorageRoleRecordings,
 					Code: health, Since: since})

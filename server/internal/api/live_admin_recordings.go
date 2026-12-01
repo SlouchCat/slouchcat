@@ -38,6 +38,12 @@ func toLiveOverviewRecordings(o model.LiveOverview, out *gen.LiveOverview) {
 		}
 		out.Resources.RecordingBytes = o.RecordingBytes
 	}
+	if o.RecordingStorageBytes != nil && o.RecordingStorageLimitBytes != nil {
+		if out.Resources == nil {
+			out.Resources = &gen.LiveResources{}
+		}
+		out.Resources.RecordingStorageBytes, out.Resources.RecordingStorageLimitBytes = o.RecordingStorageBytes, o.RecordingStorageLimitBytes
+	}
 	if o.RecordingStorage != "" {
 		h := gen.LiveStorageHealth(o.RecordingStorage)
 		out.RecordingStorage = &h
