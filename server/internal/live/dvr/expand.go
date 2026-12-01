@@ -127,6 +127,10 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			if cur.UpdatedAt != row.UpdatedAt || cur.State != row.State {
 				return errRuleChanged
 			}
+			// the cancelled appointments without data whose time is over go first: their keys bar nothing
+			if _, err := q.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(now.UnixMilli()), RuleID: ruleID}); err != nil {
+				return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
+			}
 			_, w, err = s.selectPlan(ctx, q, r, in, now)
 			if err != nil {
 				return err
@@ -359,8 +363,7 @@ func changeable(row liveq.LiveRecording, r Rule, newCoreStart, now time.Time) bo
 }
 
 // writePlan writes w in the transaction of q: first the rows that go (their keys are free then),
-// then the new times, then the new appointments; and the cancelled appointments of the rule without
-// data whose time is over go.
+// then the new times, then the new appointments.
 func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ruleWrites, now time.Time) error {
 	nowMs := now.UnixMilli()
 	for _, id := range w.remove {
@@ -418,9 +421,6 @@ func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ru
 			}
 			w.changed = append(w.changed, id)
 		}
-	}
-	if _, err := q.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(nowMs), RuleID: r.ID}); err != nil {
-		return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
 	}
 	return nil
 }

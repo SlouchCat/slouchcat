@@ -229,7 +229,10 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 				matched[row.ID] = nil // the same episode: reconcile moves it, expand leaves it (RD-09)
 				skip(a, SkipAlreadyScheduled)
 				continue
-			case row.State == StateCancelled && Reason(row.CancelReason.String) == CancelSkipped:
+			case row.State == StateCancelled && Reason(row.CancelReason.String) == CancelSkipped && recordingOf(row).WriteEnd().After(now):
+				// Interpretation of the build session (review M-5): leaving out concerns the airing of
+				// the appointment; while its row stands (until its time is over, 07 3.9, W-17) a later
+				// airing of the same episode is skipped with by_profile, afterwards it is planned.
 				skip(a, SkipByProfile)
 				continue
 			case recorded(row):

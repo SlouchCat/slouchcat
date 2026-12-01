@@ -548,6 +548,27 @@ func TestDvrExpandGuideUnknownKeeps(t *testing.T) {
 	}
 }
 
+// M-5 of the review of expand, interpretation of the build session: leaving out concerns the airing.
+// While the left-out appointment stands, a later airing of its episode is skipped with by_profile;
+// once its time is over, the later airing is planned.
+func TestDvrExpandSkippedEpisodeLater(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45, ns(1, 1)), dvxAiring(1, at(3, 20, 15), 45, ns(1, 1)))
+	id := r.rule(dvxRule{})
+	r.expand(id)
+	rows := r.rows(id)
+	r.exec(`UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'skipped', rev = rev + 1 WHERE id = ?`, rows[0].id)
+	r.expand(id)
+	if p := r.plan(id); len(p.Upcoming) != 0 || reasons(p)[dvr.SkipByProfile] != 2 {
+		t.Fatalf("while the left-out appointment stands: %d upcoming, %v", len(p.Upcoming), reasons(p))
+	}
+	r.clock.Jump(26 * time.Hour) // day 1, 22:00: the left-out appointment ended at 21:10 with its post-roll
+	r.expand(id)
+	if got := starts(r.rows(id)); !slices.Equal(got, []time.Time{at(3, 20, 15)}) {
+		t.Fatalf("after its time %v", got)
+	}
+}
+
 // m-4: a run that finds conflicts for several new appointments of a rule rings the bell once.
 func TestDvrExpandOneConflictNote(t *testing.T) {
 	r := newDvxRig(t, nil)
