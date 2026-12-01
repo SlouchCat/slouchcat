@@ -10930,24 +10930,24 @@
         "skipped": "내가 제외함"
       },
       "retention": {
-        "keepLast_other": "최근 {{count, number}}편 보관",
-        "keepAlways_other": "이 에피소드 항상 보관 (최근 {{count, number}}편에 포함 안 함)"
+        "keepLast_other": "최근 {{count, number}}회 보관",
+        "keepAlways_other": "이 회차 항상 보관 (최근 {{count, number}}회에 포함 안 함)"
       },
       "plan": {
         "insteadSeries": "대신 시리즈 녹화",
         "insteadTitle": "대신 이 제목의 모든 방송 녹화"
       },
       "series": {
-        "stack_other": "{{title}} · {{count, number}}편",
-        "keepAll": "모든 에피소드 보관",
+        "stack_other": "{{title}} · {{count, number}}회",
+        "keepAll": "모든 회차 보관",
         "back": "모든 녹화"
       }
     },
     "rules": {
       "skipped": {
         "no_end": "방송 종료 시각을 알 수 없음",
-        "already_recorded": "이미 녹화한 에피소드",
-        "already_scheduled": "이미 예약된 에피소드",
+        "already_recorded": "이미 녹화한 회차",
+        "already_scheduled": "이미 예약된 회차",
         "other_channel": "같은 방송이 다른 채널에 이미 예약됨",
         "rule_limit": "예약 50개가 이미 잡혀 있음",
         "by_profile": "내가 제외함"
@@ -10985,7 +10985,7 @@
       },
       "recurringTime": "{{days}} {{time}}부터 {{minutes, number}}분",
       "scheduled_other": "예약 {{count, number}}개",
-      "episodesUnknown": "에피소드를 구분할 수 없어서 재방송도 녹화돼요.",
+      "episodesUnknown": "회차를 구분할 수 없어서 재방송도 녹화돼요.",
       "state": {
         "suspended": "쉬는 중: “녹화” 권한 없음",
         "channel_gone": "채널 삭제됨"
@@ -11025,18 +11025,18 @@
         "none": "요일을 하나 이상 선택하세요."
       },
       "window": {
-        "label": "시간대",
+        "label": "시간 범위",
         "hint": "방송 시작 시각을 기준으로 해요. 자정을 넘겨도 돼요.",
         "any": "언제든지",
-        "between": "특정 시간대만",
+        "between": "특정 시간에만",
         "from": "시작",
         "to": "끝",
-        "invalid": "시간대에 서로 다른 두 시각을 선택하세요."
+        "invalid": "시간 범위에 서로 다른 두 시각을 선택하세요."
       },
       "keep": {
         "label": "보관",
         "all": "모두",
-        "allEpisodes": "모든 에피소드",
+        "allEpisodes": "모든 회차",
         "last_other": "최근 {{count, number}}개",
         "hint": "새 녹화가 끝나면 Slouchcat이 가장 오래된 녹화(방송 시작 시각 기준)를 삭제해요. 실패한 녹화는 세지 않아요.",
         "drops_other": "저장하면 오래된 녹화 {{count, number}}개가 삭제돼요."
@@ -11070,10 +11070,10 @@
         "allChannels": "볼 수 있는 모든 채널",
         "allChannelsHint": "같은 방송이 같은 시간에 여러 채널에서 나오면 예약은 하나만 생겨요.",
         "found": "찾은 채널: {{names}}",
-        "episodes": "에피소드",
-        "episodesKnown": "에피소드를 인식해요(시즌과 에피소드). 이미 녹화한 에피소드는 건너뛰어요.",
-        "episodesUnknown": "에피소드를 구분할 수 없어서 재방송도 녹화돼요.",
-        "uncertain": "불확실한 에피소드 정보도 사용",
+        "episodes": "회차",
+        "episodesKnown": "회차를 인식해요(시즌과 회차). 이미 녹화한 회차는 건너뛰어요.",
+        "episodesUnknown": "회차를 구분할 수 없어서 재방송도 녹화돼요.",
+        "uncertain": "불확실한 회차 정보도 사용",
         "filters": "시리즈 조건",
         "submit": "시리즈 녹화",
         "end": "시리즈 녹화 종료",
@@ -11140,10 +11140,10 @@
       "episodes": {
         "action": "기록 지우기",
         "label": "“{{title}}” 기록 지우기",
-        "hint": "시리즈가 녹화한 에피소드 기록을 잊고, 방송되면 다시 예약해요.",
+        "hint": "시리즈가 녹화한 회차 기록을 잊고, 방송되면 다시 예약해요.",
         "title": "기록을 지울까요?",
-        "question": "“{{title}}”에서 이미 녹화한 에피소드 기록을 지울까요?",
-        "kept": "아직 녹화로 남아 있는 에피소드는 삭제할 때까지 계속 건너뛰어요.",
+        "question": "“{{title}}”에서 이미 녹화한 회차 기록을 지울까요?",
+        "kept": "아직 녹화로 남아 있는 회차는 삭제할 때까지 계속 건너뛰어요.",
         "confirm": "기록 지우기",
         "done": "“{{title}}” 기록을 지웠어요."
       }
