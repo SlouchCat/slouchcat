@@ -68,11 +68,12 @@ func (q *Queries) DvqEndAppointments(ctx context.Context, ruleID sql.NullString)
 
 const dvqEndedRecordings = `-- name: DvqEndedRecordings :many
 SELECT id FROM live_recordings
-WHERE rule_id = ?1 AND state IN ('completed', 'incomplete', 'failed', 'cancelled')
+WHERE rule_id = ?1 AND state IN ('completed', 'incomplete', 'failed', 'cancelled') AND keep = 0
 ORDER BY id
 `
 
-// The ended recordings of a rule that "Regel beenden" with "loeschen" deletes (running ones stay).
+// The ended recordings of a rule that "Regel beenden" with "loeschen" deletes (running ones stay, and
+// one the profile marked "Immer behalten" stays: keep wins, review N-2).
 func (q *Queries) DvqEndedRecordings(ctx context.Context, ruleID sql.NullString) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, dvqEndedRecordings, ruleID)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -121,9 +122,13 @@ func (s *Service) rules(ctx context.Context, session model.Session, q model.Live
 		return model.LiveRulePage{}, fmt.Errorf("list live recording rules: %w", err)
 	}
 	out := model.LiveRulePage{Items: make([]model.LiveRule, 0, len(rows)), Total: int(total), Offset: q.Offset}
+	flags := &listFlags{}
+	if slices.ContainsFunc(rows, func(r liveq.DvqListRow) bool { return r.LiveRecordingRule.Kind == string(RuleSeries) }) {
+		flags.reruns = s.rerunChannels(ctx)
+	}
 	for _, r := range rows {
 		v, err := s.ruleView(ctx, session, ruleAccess{row: r.LiveRecordingRule, ownerName: r.OwnerName, channelName: r.ChannelName,
-			own: own}, false)
+			own: own}, false, flags)
 		if err != nil {
 			return model.LiveRulePage{}, err
 		}
@@ -138,13 +143,20 @@ func (s *Service) rule(ctx context.Context, session model.Session, ruleID string
 	if err != nil {
 		return model.LiveRule{}, err
 	}
-	return s.ruleView(ctx, session, a, true)
+	return s.ruleView(ctx, session, a, true, nil)
 }
 
-// ruleView maps a rule to what the session sees (rule 12: the actions are the server's): the plan of
-// the rule now for the flags of LS-11, its numbers and its next appointment; with detail its
-// appointments (at most MaxRuleScheduled) and the airings it skips.
-func (s *Service) ruleView(ctx context.Context, session model.Session, a ruleAccess, detail bool) (model.LiveRule, error) {
+// listFlags is what a list of rules asks the guide once for all its rules (security review M-3): the
+// channels whose programme data mark reruns.
+type listFlags struct{ reruns map[int64]bool }
+
+// ruleView maps a rule to what the session sees (rule 12: the actions are the server's): its numbers
+// and its next appointment; with detail (getLiveRecordingRule) the plan of the rule now for the flags
+// of LS-11, its appointments (at most MaxRuleScheduled) and the airings it skips; in a list (flags
+// set) the flags from the rows of the rule and flags.reruns, without asking the guide per rule. The
+// primary profile sees of the rule of another profile only the rows made while that profile had an age
+// limit, and no skipped airings (security review M-1, 07 4.3, E-28-07 part A (b)).
+func (s *Service) ruleView(ctx context.Context, session model.Session, a ruleAccess, detail bool, flags *listFlags) (model.LiveRule, error) {
 	r := ruleOf(a.row)
 	out := model.LiveRule{ID: r.ID, Kind: string(r.Kind), Name: r.Name, State: r.State, UpdatedAt: r.UpdatedAt, ChannelID: r.ChannelID,
 		AllChannels: r.AllChannels, Weekdays: weekdaysOf(r.Weekdays), FirstRunOnly: r.FirstRunOnly, MatchOnscreen: r.MatchOnscreen,
@@ -164,23 +176,31 @@ func (s *Service) ruleView(ctx context.Context, session model.Session, a ruleAcc
 	} else {
 		out.OwnedBy = &model.LiveRecordingOwner{ProfileID: r.ProfileID, ProfileName: a.ownerName}
 	}
-	plan, err := s.planRule(ctx, s.read, r, s.o.Clock.Now())
-	if err != nil {
-		// The flags of the rule wait for the guide; the rule itself is answered (11 2.1).
-		s.o.Logger.WarnContext(ctx, "plan live recording rule", "rule_id", r.ID, "err", err)
-		plan = RulePlan{}
+	limited := int64(0)
+	if !a.own {
+		limited = 1
 	}
-	out.EpisodesDetectable, out.FirstRunDetectable, out.LimitReached = plan.EpisodesDetectable, plan.FirstRunDetectable, plan.LimitReached
-	c, err := s.read.DvqCounts(ctx, nstr(r.ID))
+	c, err := s.read.DvqCounts(ctx, liveq.DvqCountsParams{RuleID: nstr(r.ID), Limited: limited})
 	if err != nil {
 		return model.LiveRule{}, fmt.Errorf("count live recordings of a rule: %w", err)
 	}
 	out.Counts = model.LiveRuleCounts{Scheduled: int(c.Scheduled), Recordings: int(c.Recordings), Bytes: c.Bytes}
+	var plan RulePlan
+	if flags == nil {
+		if plan, err = s.planRule(ctx, s.read, r, s.o.Clock.Now()); err != nil {
+			// The flags of the rule wait for the guide; the rule itself is answered (11 2.1).
+			s.o.Logger.WarnContext(ctx, "plan live recording rule", "rule_id", r.ID, "err", err)
+			plan = RulePlan{}
+		}
+		out.EpisodesDetectable, out.FirstRunDetectable, out.LimitReached = plan.EpisodesDetectable, plan.FirstRunDetectable, plan.LimitReached
+	} else if err := s.listedFlags(ctx, &out, r, limited, *flags); err != nil {
+		return model.LiveRule{}, err
+	}
 	lim := int64(1)
 	if detail {
 		lim = MaxRuleScheduled
 	}
-	rows, err := s.read.DvqUpcoming(ctx, liveq.DvqUpcomingParams{RuleID: nstr(r.ID), Lim: lim})
+	rows, err := s.read.DvqUpcoming(ctx, liveq.DvqUpcomingParams{RuleID: nstr(r.ID), Limited: limited, Lim: lim})
 	if err != nil {
 		return model.LiveRule{}, fmt.Errorf("list appointments of a rule: %w", err)
 	}
@@ -198,10 +218,63 @@ func (s *Service) ruleView(ctx context.Context, session model.Session, a ruleAcc
 		out.Next = &next
 	}
 	if detail {
-		out.Upcoming = briefs
-		out.Skipped = s.skippedOf(ctx, plan.Skipped)
+		out.Upcoming, out.Skipped = briefs, []model.LiveRuleSkipped{}
+		if a.own {
+			out.Skipped = s.skippedOf(ctx, plan.Skipped)
+		}
 	}
 	return out, nil
+}
+
+// listedFlags sets the flags of a rule in a list without the guide (security review M-3): limitReached
+// from the number of its appointments; episodesDetectable for a series whose latest rows with a
+// programme have a reliable mark (09 7.1), and for one without such rows yet; firstRunDetectable for
+// a series with a channel that marks reruns (Z-13).
+func (s *Service) listedFlags(ctx context.Context, out *model.LiveRule, r Rule, limited int64, flags listFlags) error {
+	out.LimitReached = out.Counts.Scheduled >= MaxRuleScheduled
+	if r.Kind != RuleSeries {
+		return nil
+	}
+	marks, err := s.read.DvqMarks(ctx, liveq.DvqMarksParams{RuleID: nstr(r.ID), Limited: limited})
+	if err != nil {
+		return fmt.Errorf("list episode marks of a rule: %w", err)
+	}
+	out.EpisodesDetectable = len(marks) == 0
+	for _, m := range marks {
+		if reliable(Programme{EpisodeNS: m.ProgEpisodeNs.String, ExtID: m.ProgExtID.String}) {
+			out.EpisodesDetectable = true
+			break
+		}
+	}
+	for id, marked := range flags.reruns {
+		if marked && (r.AllChannels || id == r.ChannelID) {
+			out.FirstRunDetectable = true
+			break
+		}
+	}
+	return nil
+}
+
+// rerunChannels asks the guide once which visible channels mark reruns (for listFlags).
+func (s *Service) rerunChannels(ctx context.Context) map[int64]bool {
+	if s.o.Series == nil {
+		return nil
+	}
+	rows, err := s.read.DvxChannels(ctx)
+	if err != nil {
+		s.o.Logger.WarnContext(ctx, "list live channels", "err", err)
+		return nil
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, c := range rows {
+		ids = append(ids, c.ID)
+	}
+	m, err := s.o.Series.MarksReruns(ctx, ids)
+	if err != nil {
+		s.o.Logger.WarnContext(ctx, "live series reruns", "err", err)
+		return nil
+	}
+	return m
 }
 
 // skippedOf maps the skipped airings of a plan, with the names of their channels.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -22,6 +23,10 @@ import (
 
 // maxRuleName is the longest name of a rule (07 3.9).
 const maxRuleName = model.MaxLiveRuleNameRunes
+
+// MaxRulesPerProfile is the most rules a profile may have (security review M-3; the concept names no
+// number, interpretation of the build session): a create above it is 422 too_many_rules.
+const MaxRulesPerProfile = 100
 
 // draft turns a valid create request into the rule it makes (ID empty): a series from its programme
 // (the title, the channel unless all channels, the source of the episode marks), a recurring rule
@@ -74,7 +79,7 @@ func (s *Service) draft(ctx context.Context, session model.Session, c model.Live
 		if err != nil {
 			return Rule{}, err
 		}
-		r.ChannelID, r.Name, r.StartMinute, r.DurationMinutes = ch.ID, c.Name, minuteOf(c.StartLocal), c.DurationMinutes
+		r.ChannelID, r.Name, r.StartMinute, r.DurationMinutes = ch.ID, strings.TrimSpace(c.Name), minuteOf(c.StartLocal), c.DurationMinutes
 	}
 	if c.PreMinutes != nil {
 		pre = *c.PreMinutes
@@ -170,6 +175,16 @@ func (s *Service) createRule(ctx context.Context, session model.Session, c model
 	if _, err := s.location(r); err != nil {
 		return model.LiveRuleCreated{}, zoneProblem(err)
 	}
+	if n, err := s.read.DvqProfileRules(ctx, r.ProfileID); err != nil {
+		return model.LiveRuleCreated{}, fmt.Errorf("count live recording rules: %w", err)
+	} else if n >= MaxRulesPerProfile {
+		if id, ok, err := s.sameRule(ctx, s.read, r); err != nil {
+			return model.LiveRuleCreated{}, err
+		} else if ok { // the same rule again stays idempotent (RD-10)
+			return s.ruleCreated(ctx, session, id, false)
+		}
+		return model.LiveRuleCreated{}, (&model.ValidationError{}).Add("kind", "too_many_rules")
+	}
 	r.ID = newID(now)
 	col := columnsOf(r)
 	arg := liveq.DvqInsertParams{ID: r.ID, Kind: string(r.Kind), ProfileID: r.ProfileID, AccountID: r.AccountID, ChannelID: col.channel,
@@ -209,7 +224,7 @@ func (s *Service) ruleCreated(ctx context.Context, session model.Session, id str
 	if err != nil {
 		return model.LiveRuleCreated{}, err
 	}
-	v, err := s.ruleView(ctx, session, a, true)
+	v, err := s.ruleView(ctx, session, a, true, nil)
 	if err != nil {
 		return model.LiveRuleCreated{}, err
 	}
@@ -221,7 +236,7 @@ func (s *Service) ruleCreated(ctx context.Context, session model.Session, id str
 // session).
 func (s *Service) ruleAfter(ctx context.Context, session model.Session, r Rule, u model.LiveRuleUpdate) (Rule, error) {
 	if u.Name != nil {
-		r.Name = *u.Name
+		r.Name = strings.TrimSpace(*u.Name)
 	}
 	if u.AllChannels != nil && r.Kind == RuleSeries {
 		switch {
@@ -357,7 +372,7 @@ func (s *Service) updateRule(ctx context.Context, session model.Session, ruleID 
 	if err != nil {
 		return model.LiveRule{}, err
 	}
-	return s.ruleView(ctx, session, a, true)
+	return s.ruleView(ctx, session, a, true, nil)
 }
 
 // deleteRule is RuleService.Delete (LD-06, interpretation Z-8): the appointments that have not

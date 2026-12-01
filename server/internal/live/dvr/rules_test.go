@@ -2,6 +2,7 @@ package dvr_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -430,5 +431,98 @@ func TestDvrRuleUnknownZone(t *testing.T) {
 	}
 	if n := r.count(`SELECT count(*) FROM live_recording_rules`); n != 1 {
 		t.Fatalf("%d rules, want 1", n)
+	}
+}
+
+// Security review M-1 (07 4.3, E-28-07 part A (b)): the primary profile sees of the rule of a profile
+// with an age limit only what was made while the limit was there: the appointments planned while the
+// profile was adult stay hidden, in the numbers, the next appointment, the list and the skipped ones.
+func TestDvrRuleAgeLimitLater(t *testing.T) {
+	r := newDvqRig(t)
+	ctx := t.Context()
+	rule := r.create(2, dvqSeries()).Rule.ID
+	r.exec(`UPDATE profiles SET max_rating = 6 WHERE id = 2`)
+	got, err := r.rules.Rule(ctx, r.session(1), rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Counts != (model.LiveRuleCounts{}) || got.Next != nil || len(got.Upcoming) != 0 || len(got.Skipped) != 0 {
+		t.Fatalf("the primary profile sees the time before the limit: %+v", got)
+	}
+	page, err := r.rules.Rules(ctx, r.session(1), model.LiveRuleQuery{ProfileID: 2})
+	if err != nil || len(page.Items) != 1 || page.Items[0].Counts != (model.LiveRuleCounts{}) || page.Items[0].Next != nil {
+		t.Fatalf("the list of the primary profile %+v, %v", page, err)
+	}
+	if own, err := r.rules.Rule(ctx, r.session(2), rule); err != nil || own.Counts.Scheduled != 2 || len(own.Upcoming) != 2 {
+		t.Fatalf("the owner sees its appointments: %+v, %v", own, err)
+	}
+}
+
+// Security review M-3: a profile has at most dvr.MaxRulesPerProfile rules (interpretation of the build
+// session; 422 too_many_rules like too_many_profiles), and the list asks the guide once, not once per
+// rule; its flags come from the rows of the rules and the channels that mark reruns.
+func TestDvrRuleLimitAndCheapList(t *testing.T) {
+	r := newDvqRig(t)
+	ctx, s := t.Context(), r.session(1)
+	r.series.Add(dvxAiring(1, at(3, 20, 15), 45, ns(0, 6), rerun))
+	r.create(1, dvqSeries())
+	r.create(1, dvqSeries(func(c *model.LiveRuleCreate) { c.AllChannels = true }))
+	before := r.series.Calls()
+	page, err := r.rules.Rules(ctx, s, model.LiveRuleQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("list %+v, %v", page, err)
+	}
+	if n := r.series.Calls() - before; n != 0 {
+		t.Errorf("the list asked the guide for airings %d times, want 0", n)
+	}
+	for _, it := range page.Items {
+		if !it.EpisodesDetectable || !it.FirstRunDetectable || it.LimitReached {
+			t.Errorf("flags of a listed series %+v", it)
+		}
+	}
+	for i := range dvr.MaxRulesPerProfile - 2 {
+		r.rule(dvxRule{id: fmt.Sprintf("01KB000000000000000RUL%04d", i), kind: dvr.RuleRecurring, channel: 2, weekdays: 1,
+			startMinute: i, dur: 5})
+	}
+	_, err = r.rules.Create(ctx, s, dvqRecurring())
+	invalid(t, "one rule above the most", "kind", err)
+	if _, err := r.rules.Create(ctx, r.session(3), dvqRecurring()); err != nil {
+		t.Errorf("another profile may still create: %v", err)
+	}
+}
+
+// Security review N-2: «Regel beenden» with «löschen» leaves a recording marked «Immer behalten».
+func TestDvrRuleDeleteKeepsKept(t *testing.T) {
+	r := newDvqRig(t)
+	ctx, s := t.Context(), r.session(1)
+	rule := r.create(1, dvqSeries()).Rule.ID
+	r.ruleRow("01KB0000000000000000KEPT01", rule, "ns:1:0.2.", at(-2, 20, 15), "exact", "0.2.")
+	r.exec(`UPDATE live_recordings SET state = 'completed', bytes = 5000, keep = 1 WHERE id = '01KB0000000000000000KEPT01'`)
+	if err := r.rules.Delete(ctx, s, rule, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.stateOf("01KB0000000000000000KEPT01"); got != "completed" {
+		t.Fatalf("a kept recording went to %s", got)
+	}
+}
+
+// Security review N-4: the name of a recurring rule is trimmed; only white space or a control
+// character is 422.
+func TestDvrRuleName(t *testing.T) {
+	r := newDvqRig(t)
+	ctx, s := t.Context(), r.session(1)
+	for _, name := range []string{"   ", "Abend\x07", "Abend\nNacht"} {
+		_, err := r.rules.Create(ctx, s, dvqRecurring(func(c *model.LiveRuleCreate) { c.Name = name }))
+		invalid(t, fmt.Sprintf("create with the name %q", name), "name", err)
+	}
+	got := r.create(1, dvqRecurring(func(c *model.LiveRuleCreate) { c.Name = "  Testkanal am Abend  " })).Rule
+	if got.Name != "Testkanal am Abend" {
+		t.Fatalf("name %q, want it trimmed", got.Name)
+	}
+	_, err := r.rules.Update(ctx, s, got.ID, model.LiveRuleUpdate{Name: new("\t")})
+	invalid(t, "change to white space", "name", err)
+	changed, err := r.rules.Update(ctx, s, got.ID, model.LiveRuleUpdate{Name: new(" Spät ")})
+	if err != nil || changed.Name != "Spät" {
+		t.Fatalf("changed name %q, %v", changed.Name, err)
 	}
 }

@@ -3,7 +3,9 @@ package model
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // The rules of the recordings of live TV (concept 28 stage 6, contract 1.53.0, 08 2.5, 3.6, 11-dvr.md
@@ -253,11 +255,16 @@ func validWeekdays(days []int) bool {
 	return true
 }
 
-// validRuleName checks the name of a recurring rule.
+// validRuleName checks the name of a recurring rule as the service stores it, trimmed: not empty or
+// only white space, no control character (a line break, a bell), at most MaxLiveRuleNameRunes runes
+// (security review N-4).
 func validRuleName(v *ValidationError, name string) *ValidationError {
+	name = strings.TrimSpace(name)
 	switch {
 	case name == "":
 		return v.Add("name", "required")
+	case strings.ContainsFunc(name, unicode.IsControl):
+		return v.Add("name", "invalid_value")
 	case len([]rune(name)) > MaxLiveRuleNameRunes:
 		return v.Add("name", "too_long")
 	}

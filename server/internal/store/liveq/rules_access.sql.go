@@ -124,8 +124,13 @@ SELECT CAST(ifnull(sum(state IN ('scheduled', 'suspended', 'waiting')), 0) AS IN
        CAST(ifnull(sum(state IN ('recording', 'recording_gap', 'completed', 'incomplete', 'failed')), 0) AS INTEGER) AS recordings,
        CAST(ifnull(sum(CASE WHEN state IN ('recording', 'recording_gap', 'completed', 'incomplete', 'failed') THEN bytes END), 0)
             AS INTEGER) AS bytes
-FROM live_recordings WHERE rule_id = ?1
+FROM live_recordings WHERE rule_id = ?1 AND (CAST(?2 AS INTEGER) = 0 OR owner_age_limited = 1)
 `
+
+type DvqCountsParams struct {
+	RuleID  sql.NullString
+	Limited int64
+}
 
 type DvqCountsRow struct {
 	Scheduled  int64
@@ -134,9 +139,10 @@ type DvqCountsRow struct {
 }
 
 // The numbers of a rule (LS-11): its appointments, its recordings (running and ended, not left out,
-// not in deletion) and their bytes.
-func (q *Queries) DvqCounts(ctx context.Context, ruleID sql.NullString) (DvqCountsRow, error) {
-	row := q.db.QueryRowContext(ctx, dvqCounts, ruleID)
+// not in deletion) and their bytes. @limited 1 counts only the rows made while the profile had an age
+// limit (the primary profile, 07 4.3, E-28-07 part A (b)).
+func (q *Queries) DvqCounts(ctx context.Context, arg DvqCountsParams) (DvqCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, dvqCounts, arg.RuleID, arg.Limited)
 	var i DvqCountsRow
 	err := row.Scan(&i.Scheduled, &i.Recordings, &i.Bytes)
 	return i, err
@@ -249,6 +255,60 @@ func (q *Queries) DvqList(ctx context.Context, arg DvqListParams) ([]DvqListRow,
 	return items, nil
 }
 
+const dvqMarks = `-- name: DvqMarks :many
+SELECT prog_episode_ns, prog_ext_id FROM live_recordings
+WHERE rule_id = ?1 AND prog_start_utc IS NOT NULL AND (CAST(?2 AS INTEGER) = 0 OR owner_age_limited = 1)
+ORDER BY core_start DESC
+LIMIT 20
+`
+
+type DvqMarksParams struct {
+	RuleID  sql.NullString
+	Limited int64
+}
+
+type DvqMarksRow struct {
+	ProgEpisodeNs sql.NullString
+	ProgExtID     sql.NullString
+}
+
+// The episode marks of the latest rows of a rule with a programme (the list of LS-11 tells from them
+// whether episodes can be told, without asking the guide); @limited as in DvqCounts.
+func (q *Queries) DvqMarks(ctx context.Context, arg DvqMarksParams) ([]DvqMarksRow, error) {
+	rows, err := q.db.QueryContext(ctx, dvqMarks, arg.RuleID, arg.Limited)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DvqMarksRow{}
+	for rows.Next() {
+		var i DvqMarksRow
+		if err := rows.Scan(&i.ProgEpisodeNs, &i.ProgExtID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dvqProfileRules = `-- name: DvqProfileRules :one
+SELECT CAST(count(*) AS INTEGER) AS n FROM live_recording_rules WHERE profile_id = ?1
+`
+
+// The number of rules of a profile (the most it may have, interpretation of the build session).
+func (q *Queries) DvqProfileRules(ctx context.Context, profileID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, dvqProfileRules, profileID)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const dvqRuleBrief = `-- name: DvqRuleBrief :one
 SELECT kind, name, keep_last FROM live_recording_rules WHERE id = ?1
 `
@@ -328,18 +388,21 @@ func (q *Queries) DvqSeries(ctx context.Context, arg DvqSeriesParams) ([]DvqSeri
 const dvqUpcoming = `-- name: DvqUpcoming :many
 SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at, rule_id, rule_key FROM live_recordings
 WHERE rule_id = ?1 AND state IN ('scheduled', 'suspended', 'waiting')
+  AND (CAST(?2 AS INTEGER) = 0 OR owner_age_limited = 1)
 ORDER BY core_start, id
-LIMIT ?2
+LIMIT ?3
 `
 
 type DvqUpcomingParams struct {
-	RuleID sql.NullString
-	Lim    int64
+	RuleID  sql.NullString
+	Limited int64
+	Lim     int64
 }
 
-// The appointments of a rule by start (LS-11 opened: "naechste Termine"), at most @lim.
+// The appointments of a rule by start (LS-11 opened: "naechste Termine"), at most @lim; @limited as in
+// DvqCounts.
 func (q *Queries) DvqUpcoming(ctx context.Context, arg DvqUpcomingParams) ([]LiveRecording, error) {
-	rows, err := q.db.QueryContext(ctx, dvqUpcoming, arg.RuleID, arg.Lim)
+	rows, err := q.db.QueryContext(ctx, dvqUpcoming, arg.RuleID, arg.Limited, arg.Lim)
 	if err != nil {
 		return nil, err
 	}

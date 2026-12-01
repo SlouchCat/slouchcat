@@ -48,9 +48,10 @@ WHERE rule_id = @rule_id AND (state IN ('scheduled', 'suspended') OR (state = 'c
 RETURNING id;
 
 -- name: DvqEndedRecordings :many
--- The ended recordings of a rule that "Regel beenden" with "loeschen" deletes (running ones stay).
+-- The ended recordings of a rule that "Regel beenden" with "loeschen" deletes (running ones stay, and
+-- one the profile marked "Immer behalten" stays: keep wins, review N-2).
 SELECT id FROM live_recordings
-WHERE rule_id = @rule_id AND state IN ('completed', 'incomplete', 'failed', 'cancelled')
+WHERE rule_id = @rule_id AND state IN ('completed', 'incomplete', 'failed', 'cancelled') AND keep = 0
 ORDER BY id;
 
 -- name: DvqDelete :execrows

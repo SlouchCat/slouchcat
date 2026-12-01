@@ -48,17 +48,20 @@ WHERE r.profile_id = @target
 
 -- name: DvqCounts :one
 -- The numbers of a rule (LS-11): its appointments, its recordings (running and ended, not left out,
--- not in deletion) and their bytes.
+-- not in deletion) and their bytes. @limited 1 counts only the rows made while the profile had an age
+-- limit (the primary profile, 07 4.3, E-28-07 part A (b)).
 SELECT CAST(ifnull(sum(state IN ('scheduled', 'suspended', 'waiting')), 0) AS INTEGER) AS scheduled,
        CAST(ifnull(sum(state IN ('recording', 'recording_gap', 'completed', 'incomplete', 'failed')), 0) AS INTEGER) AS recordings,
        CAST(ifnull(sum(CASE WHEN state IN ('recording', 'recording_gap', 'completed', 'incomplete', 'failed') THEN bytes END), 0)
             AS INTEGER) AS bytes
-FROM live_recordings WHERE rule_id = @rule_id;
+FROM live_recordings WHERE rule_id = @rule_id AND (CAST(@limited AS INTEGER) = 0 OR owner_age_limited = 1);
 
 -- name: DvqUpcoming :many
--- The appointments of a rule by start (LS-11 opened: "naechste Termine"), at most @lim.
+-- The appointments of a rule by start (LS-11 opened: "naechste Termine"), at most @lim; @limited as in
+-- DvqCounts.
 SELECT * FROM live_recordings
 WHERE rule_id = @rule_id AND state IN ('scheduled', 'suspended', 'waiting')
+  AND (CAST(@limited AS INTEGER) = 0 OR owner_age_limited = 1)
 ORDER BY core_start, id
 LIMIT @lim;
 
@@ -87,3 +90,15 @@ ORDER BY rr.name, r.rule_id;
 -- without "behalten".
 SELECT CAST(count(*) AS INTEGER) AS n FROM live_recordings
 WHERE rule_id = @rule_id AND state IN ('completed', 'incomplete') AND keep = 0;
+
+-- name: DvqMarks :many
+-- The episode marks of the latest rows of a rule with a programme (the list of LS-11 tells from them
+-- whether episodes can be told, without asking the guide); @limited as in DvqCounts.
+SELECT prog_episode_ns, prog_ext_id FROM live_recordings
+WHERE rule_id = @rule_id AND prog_start_utc IS NOT NULL AND (CAST(@limited AS INTEGER) = 0 OR owner_age_limited = 1)
+ORDER BY core_start DESC
+LIMIT 20;
+
+-- name: DvqProfileRules :one
+-- The number of rules of a profile (the most it may have, interpretation of the build session).
+SELECT CAST(count(*) AS INTEGER) AS n FROM live_recording_rules WHERE profile_id = @profile_id;
