@@ -295,7 +295,7 @@ fun LiveSeekBar(
 /**
  * The sign of the live position (`LiveIndicator`, `14` 4.6): at the live edge the pill «● LIVE»
  * ([LivePill]); behind it a button «−12:30 · Zurück zu Live», paused «Pausiert · −3:10», both lead
- * back to live. Told with the distance in words.
+ * back to live. Its name is what it shows.
  */
 @Composable
 fun ShiftPill(position: LivePosition?, paused: Boolean, focus: FocusMemory, onLive: () -> Unit, modifier: Modifier = Modifier) {
@@ -303,11 +303,9 @@ fun ShiftPill(position: LivePosition?, paused: Boolean, focus: FocusMemory, onLi
         LivePill(modifier)
         return
     }
-    val resources = LocalResources.current
     val offset = shownOffset(position.behindMs)
     val text = if (paused) stringResource(R.string.live_player_pausedPill, offset) else stringResource(R.string.live_player_shiftedPill, offset)
-    val spoken = spokenOffset(resources, position.behindMs)
-    val label = if (paused) stringResource(R.string.live_player_pausedLabel, text, spoken) else stringResource(R.string.live_player_shiftedLabel, text, spoken)
+    // Its name is what it shows, the distance once («−12:30 · Zurück zu Live»), as on the phone.
     TvButton(
         text,
         onClick = onLive,
@@ -315,9 +313,7 @@ fun ShiftPill(position: LivePosition?, paused: Boolean, focus: FocusMemory, onLi
         small = true,
         modifier = modifier
             .focusKey(focus, LivePlayerKeys.TO_LIVE)
-            .testTag(LivePlayerKeys.TO_LIVE)
-            // The distance in words for a screen reader («3 Minuten 10 Sekunden»), not «−3:10».
-            .semantics { contentDescription = label },
+            .testTag(LivePlayerKeys.TO_LIVE),
     )
 }
 

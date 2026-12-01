@@ -160,12 +160,12 @@ class LivePlayerTimeShiftTest {
         remote.down()
         compose.onNodeWithTag(LivePlayerKeys.TO_LIVE).assertIsDisplayed()
         val pill = s(R.string.live_player_pausedPill, "3:10")
-        val label = s(R.string.live_player_pausedLabel, pill, spokenOffset(context.resources, 190_000))
         remote.left(8)
         remote.assertFocused(s(R.string.live_player_previousChannel))
         // Vorheriger Sender, −10 s, Weiter, +10 s, Nächster Sender, then the sign.
         remote.right(5)
-        remote.assertFocused(label)
+        // Its name is what it shows: the distance once.
+        assertEquals(pill, remote.focusedLabel())
         remote.ok()
         assertEquals("live", events.calls.last())
         // Back closes the controls, then leaves.
