@@ -10,6 +10,7 @@ Slouchcat läuft als ein Container (Plan 3.7, ADR 0001 "Auslieferung"). Dieser O
 | `compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml` | GPU-Overrides |
 | `compose.podcasts.yaml` | Freiwillig: legt nur den Podcast-Ordner schreibbar über `/media` (`PODCAST_DIR`, `PODCAST_TARGET`), damit der Server neue Folgen speichern kann (Konzept 19 Teil A, ADR 0029) |
 | `compose.live-udp.yaml`, `compose.live-hostnet.yaml`, `compose.live-macvlan.yaml` | Freiwillig, nur für Live-TV aus dem Heimnetz (Konzept 28 Stufe H, ADR 0051): veröffentlichte UDP-Ports für Unicast, Netzmodus «host» oder ein eigenes Netz (`macvlan`/`ipvlan`) für Multicast. Benannte Lockerungen (A-9), siehe «Live-TV aus dem Heimnetz» |
+| `compose.live.yaml` | Freiwillig, nur für Aufnahmen von Live-TV (Konzept 28 Stufe 5, ADR 0053): bindet `RECORDINGS_DIR` schreibbar als `/recordings` ein; diesen Ordner wählt die Verwaltung als Speicherort «Aufnahmen» |
 | `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone); am Release als `env.example` |
 | `licenses/FFMPEG-NOTICE.md` | GPL-Hinweis und schriftliches Quellcode-Angebot für ffmpeg, landet in `/licenses` |
 | `scripts/measure-healthy.sh` | Misst Zeit bis `healthy` und Leerlauf-RSS (DoD M0) |
@@ -133,7 +134,7 @@ curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Cadd
 
 Die übrigen Compose-Dateien (`compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml`,
 `compose.podcasts.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`, `compose.live-udp.yaml`,
-`compose.live-hostnet.yaml`, `compose.live-macvlan.yaml`) liegen unter derselben
+`compose.live-hostnet.yaml`, `compose.live-macvlan.yaml`, `compose.live.yaml`) liegen unter derselben
 Adresse. Die heruntergeladene `.env` trägt schon die Fassung des Releases in `SLOUCHCAT_VERSION`. Die Fassung ist bewusst festgenagelt: eine
 Aktualisierung ist ein eigener Schritt (`SLOUCHCAT_VERSION` in `.env` ändern, dann
 `docker compose pull && docker compose up -d`), die Update-Prüfung sagt nur, dass es eine gibt.

@@ -1,0 +1,14 @@
+# Live TV recordings (optional; concept 28 stage 5, 11-dvr.md 10, ADR 0053).
+# compose.yaml mounts every medium read-only, and /cache holds what may be lost. Recordings are
+# neither: they need a writable folder of their own, on a disk with room (the server keeps a reserve
+# of max(20 GB, 5 %) free and never writes anywhere else, T-25). Switch it on in .env:
+#   COMPOSE_FILE=compose.yaml:compose.live.yaml
+#   RECORDINGS_DIR=/srv/slouchcat/recordings      (the folder on the host, owned by PUID:PGID)
+# Then choose /recordings as the location «Aufnahmen» in the administration (Verwaltung > Live-TV >
+# Aufnahmen und Speicher). The folder is no media folder: the library refuses it as a root
+# (AK-L-148), and the backup holds only the data of the recordings, not their files.
+services:
+  slouchcat:
+    volumes:
+      # The location «Aufnahmen»: writable, with the same user as the server (PUID:PGID).
+      - ${RECORDINGS_DIR:?}:/recordings
