@@ -39,14 +39,6 @@ SET name = @name, channel_id = sqlc.narg('channel_id'), all_channels = @all_chan
     updated_at = @now
 WHERE id = @id AND updated_at = @was;
 
--- name: DvqRolls :many
--- The appointments of a series that take a changed pre- or post-roll: scheduled and before the
--- pre-roll, old and new (11 2.1, RD-15).
-UPDATE live_recordings SET pre_minutes = @pre_minutes, post_minutes = @post_minutes, rev = rev + 1, updated_at = @now
-WHERE rule_id = @rule_id AND state = 'scheduled' AND (pre_minutes <> @pre_minutes OR post_minutes <> @post_minutes)
-  AND core_start - pre_minutes * 60000 > @now AND core_start - @pre_minutes * 60000 > @now
-RETURNING id;
-
 -- name: DvqEndAppointments :many
 -- Ending a rule (interpretation Z-8): its appointments that have not begun and its left-out ones
 -- without data go; waiting and running ones stay and end as planned.

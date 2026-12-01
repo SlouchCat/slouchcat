@@ -280,21 +280,12 @@ func seriesChannels(r Rule, visible map[int64]chanInfo) []int64 {
 	return out
 }
 
-// ruleWrites are the writes of a plan: rows that go, rows that take new times, new appointments.
+// ruleWrites are the writes of a plan: rows that go and new appointments.
 // The ids of the rows written are filled by writePlan.
 type ruleWrites struct {
 	remove  []string
-	retime  []retimed
 	insert  []newAppointment
 	changed []string // the rows writePlan changed: planner and conflicts
-}
-
-type retimed struct {
-	id                 string
-	coreStart, coreEnd time.Time
-	pre, post          int
-	expected           int64
-	title              string // "": the title stays
 }
 
 type newAppointment struct {
@@ -355,17 +346,8 @@ func limit(p *RulePlan, w *ruleWrites, kept []RuleAppointment, fresh []newAppoin
 	slices.SortStableFunc(p.Skipped, func(a, b RuleSkip) int { return a.Airing.Start.Compare(b.Airing.Start) })
 }
 
-// changeable reports whether a scheduled row takes a change of its rule (Z-10): the rule changed
-// after the row was written last (a change the profile made to the appointment itself stays), and the
-// pre-roll of the row and the one of newCoreStart with the pre-roll of the rule both lie ahead (review
-// H-1, 11 2.1, RD-15).
-func changeable(row liveq.LiveRecording, r Rule, newCoreStart, now time.Time) bool {
-	return row.State == StateScheduled && ms(row.UpdatedAt).Before(r.UpdatedAt) && recordingOf(row).WriteStart().After(now) &&
-		newCoreStart.Add(-time.Duration(r.PreMinutes)*time.Minute).After(now)
-}
-
 // writePlan writes w in the transaction of q: first the rows that go (their keys are free then),
-// then the new times, then the new appointments.
+// then the new appointments.
 func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ruleWrites, now time.Time) error {
 	nowMs := now.UnixMilli()
 	for _, id := range w.remove {
@@ -375,17 +357,6 @@ func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ru
 		}
 		if n > 0 {
 			w.changed = append(w.changed, id)
-		}
-	}
-	for _, t := range w.retime {
-		n, err := q.DvxRetime(ctx, liveq.DvxRetimeParams{CoreStart: t.coreStart.UnixMilli(), CoreEnd: nint(t.coreEnd.UnixMilli()),
-			PreMinutes: int64(t.pre), PostMinutes: int64(t.post), Title: nstr(t.title), ExpectedBytes: nint(t.expected), Now: nowMs, ID: t.id,
-			RuleID: nstr(r.ID)})
-		if err != nil {
-			return fmt.Errorf("retime live recording of a rule: %w", err)
-		}
-		if n > 0 {
-			w.changed = append(w.changed, t.id)
 		}
 	}
 	if len(w.insert) > 0 {

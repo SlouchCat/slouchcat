@@ -52,3 +52,28 @@ func RuleKey(k RuleKind, loc *time.Location, sourceID int64, p Programme, coreSt
 func LocalStart(day time.Time, minute int, loc *time.Location) (time.Time, bool) {
 	return localStart(day, minute, loc)
 }
+
+// StoredRule is the stored rule ruleID.
+func (s *Service) StoredRule(ctx context.Context, ruleID string) (Rule, error) {
+	row, err := s.read.DvxRule(ctx, ruleID)
+	if err != nil {
+		return Rule{}, err
+	}
+	return ruleOf(row), nil
+}
+
+// RollRule carries the change of the stored rule from cur to its appointments, as the transaction of
+// the change does.
+func (s *Service) RollRule(ctx context.Context, cur Rule) ([]string, error) {
+	r, err := s.StoredRule(ctx, cur.ID)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		var err error
+		out, err = s.rollRule(ctx, q, cur, r, s.o.Clock.Now())
+		return err
+	})
+	return out, err
+}

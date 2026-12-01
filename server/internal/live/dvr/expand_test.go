@@ -209,7 +209,7 @@ func TestDvrExpandRecurringChange(t *testing.T) {
 
 // M-1 of the review of expand (Z-10): a new pre- and post-roll of a series reaches its scheduled
 // appointments (same row, same core, rev + 1, a new forecast); an appointment the profile changed
-// after the rule keeps its own.
+// itself keeps its own (N-1).
 func TestDvrExpandSeriesPreRollChange(t *testing.T) {
 	r := newDvxRig(t, nil)
 	r.series.Set(dvxAiring(1, at(1, 20, 15), 45), dvxAiring(1, at(2, 20, 15), 45))
@@ -217,9 +217,8 @@ func TestDvrExpandSeriesPreRollChange(t *testing.T) {
 	r.expand(id)
 	rows := r.rows(id)
 	before := r.column(rows[0].id, "expected_bytes").String
+	r.exec(`UPDATE live_recordings SET pre_minutes = 7, rev = rev + 1 WHERE id = ?`, rows[1].id) // the profile changed it
 	r.change(id, `pre_minutes = 5, post_minutes = 20`)
-	r.clock.Jump(time.Minute)
-	r.exec(`UPDATE live_recordings SET pre_minutes = 7, updated_at = ? WHERE id = ?`, r.clock.Now().UnixMilli(), rows[1].id)
 	r.expand(id)
 	got := r.rows(id)
 	if got[0].id != rows[0].id || !got[0].start.Equal(rows[0].start) || r.column(rows[0].id, "pre_minutes").String != "5" ||

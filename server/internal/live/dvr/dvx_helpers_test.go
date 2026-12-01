@@ -245,11 +245,19 @@ func (r *dvxRig) strings(q string, args ...any) []string {
 	return out
 }
 
-// change changes the rule as its request does: the columns of set and updated_at after every row.
+// change changes the rule as its request does: the columns of set and updated_at, and in the same
+// step the scheduled appointments that still carry the old values (rollRule).
 func (r *dvxRig) change(ruleID, set string) {
 	r.t.Helper()
+	cur, err := r.svc.StoredRule(r.t.Context(), ruleID)
+	if err != nil {
+		r.t.Fatal(err)
+	}
 	r.clock.Jump(time.Millisecond)
 	r.exec(`UPDATE live_recording_rules SET `+set+`, updated_at = ? WHERE id = ?`, r.clock.Now().UnixMilli(), ruleID)
+	if _, err := r.svc.RollRule(r.t.Context(), cur); err != nil {
+		r.t.Fatal(err)
+	}
 }
 
 // guideUntil gives channel programme data until the local day and hour after dvwT0 (Programmes.Window

@@ -42,8 +42,9 @@ func localStart(day time.Time, minute int, loc *time.Location) (time.Time, bool)
 }
 
 // planRecurring plans a recurring rule: an appointment per chosen weekday within RecurringHorizon
-// whose pre-roll has not begun; a row with the key of a day keeps its id and takes changed times; a
-// scheduled row whose day the rule no longer has, or on another channel, goes. On a channel that is
+// whose pre-roll has not begun; a row with the key of a day stays the appointment of the day (a
+// change of the rule reaches it through rollRule); a scheduled row whose day the rule no longer has,
+// or on another channel, goes. On a channel that is
 // not visible (DR-16) the rule plans nothing new and its rows stay.
 func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time) (RulePlan, ruleWrites) {
 	var (
@@ -80,23 +81,17 @@ func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time)
 		row, ok := byKey[key]
 		switch {
 		case ok && (row.State == StateScheduled || row.State == StateSuspended):
-			// The row of the day stays the appointment of the day (H-1); it takes a change of the rule
-			// only while its own pre-roll and the new one both lie ahead (11 2.1, RD-15).
+			// The row of the day stays the appointment of the day (H-1). A change of the time, the
+			// pre- and post-roll or the name reached it in the transaction of the change (rollRule,
+			// review N-1); expand moves it only to the channel of the rule, before its pre-roll.
 			wanted[key] = true
-			change := changeable(row, r, start, now)
-			if change && visible && row.ChannelID.Int64 != r.ChannelID {
-				// the rule moved to another channel: the row goes below, a new one takes its key
-				wanted[key] = false
+			if visible && newStart && row.ChannelID.Int64 != r.ChannelID && row.State == StateScheduled &&
+				recordingOf(row).WriteStart().After(now) {
+				wanted[key] = false // the row goes below, a new one takes its key
 				fresh = append(fresh, newAppointment{RuleAppointment: appt, channel: ch, title: r.Name})
 				continue
 			}
-			if change && (row.CoreStart != start.UnixMilli() || row.CoreEnd.Int64 != appt.CoreEnd.UnixMilli() ||
-				int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes || row.Title != r.Name) {
-				w.retime = append(w.retime, retimed{id: row.ID, coreStart: start, coreEnd: appt.CoreEnd, pre: r.PreMinutes, post: r.PostMinutes,
-					expected: Expected(ch.BitrateKbps, dur+pre+time.Duration(r.PostMinutes)*time.Minute), title: r.Name})
-			} else if !change {
-				appt.CoreStart, appt.CoreEnd, appt.DSTGap = ms(row.CoreStart), nms(row.CoreEnd), false
-			}
+			appt.CoreStart, appt.CoreEnd, appt.DSTGap = ms(row.CoreStart), nms(row.CoreEnd), false
 			kept = append(kept, appt)
 			continue
 		case ok && isRunning(row.State):

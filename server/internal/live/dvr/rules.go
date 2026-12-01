@@ -321,10 +321,8 @@ func (s *Service) updateRule(ctx context.Context, session model.Session, ruleID 
 		if n == 0 {
 			return errRuleStale
 		}
-		if r.Kind == RuleSeries && (r.PreMinutes != cur.PreMinutes || r.PostMinutes != cur.PostMinutes) {
-			rolled, err = q.DvqRolls(ctx, liveq.DvqRollsParams{PreMinutes: int64(r.PreMinutes), PostMinutes: int64(r.PostMinutes),
-				Now: now.UnixMilli(), RuleID: nstr(r.ID)})
-		}
+		// the scheduled appointments that still carry the old values take the new ones (review N-1)
+		rolled, err = s.rollRule(ctx, q, cur, r, now)
 		return err
 	})
 	switch {

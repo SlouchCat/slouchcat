@@ -171,50 +171,6 @@ func (q *Queries) DvqInsert(ctx context.Context, arg DvqInsertParams) error {
 	return err
 }
 
-const dvqRolls = `-- name: DvqRolls :many
-UPDATE live_recordings SET pre_minutes = ?1, post_minutes = ?2, rev = rev + 1, updated_at = ?3
-WHERE rule_id = ?4 AND state = 'scheduled' AND (pre_minutes <> ?1 OR post_minutes <> ?2)
-  AND core_start - pre_minutes * 60000 > ?3 AND core_start - ?1 * 60000 > ?3
-RETURNING id
-`
-
-type DvqRollsParams struct {
-	PreMinutes  int64
-	PostMinutes int64
-	Now         int64
-	RuleID      sql.NullString
-}
-
-// The appointments of a series that take a changed pre- or post-roll: scheduled and before the
-// pre-roll, old and new (11 2.1, RD-15).
-func (q *Queries) DvqRolls(ctx context.Context, arg DvqRollsParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, dvqRolls,
-		arg.PreMinutes,
-		arg.PostMinutes,
-		arg.Now,
-		arg.RuleID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const dvqSameRecurring = `-- name: DvqSameRecurring :one
 SELECT id FROM live_recording_rules
 WHERE kind = 'recurring' AND profile_id = ?1 AND channel_id = ?2 AND weekdays = ?3
