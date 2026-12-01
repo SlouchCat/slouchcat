@@ -4346,7 +4346,7 @@
           "notResponding": "有一个存储位置没有响应。那里可能还留有文件；它恢复响应后，Slouchcat 会立即清理。",
           "recordingOrphans_other": "孤立的录制文件：{{number}}",
           "recordingTitle": "孤立的录制文件",
-          "recordingBody": "对于“录制”位置中不属于任何录制的文件，Slouchcat 只会统计数量，每天一次，以及在点按“检查”时。只有你在这里确认后，这些文件才会被删除。属于某个录制的文件绝不会被动。",
+          "recordingBody": "对于“录制”位置中不属于任何录制的文件，Slouchcat 只会统计数量，每天一次，以及在点按“检查”时。只有你在这里确认后，这些文件才会被删除。Slouchcat 绝不会动属于某个录制的文件。",
           "recordingNone": "没有孤立的录制文件。",
           "recordingCount_other": "{{number}} 个孤立文件，{{size}}。",
           "recordingDelete": "删除孤立的录制文件…",
@@ -4560,7 +4560,7 @@
           "followEpg": "根据节目变更调整已预约的录制",
           "followEpgHelp": "正在进行的录制只会延长，绝不会缩短。",
           "warmup": "预热时间（秒）",
-          "warmupHelp": "接收会在提前开始前 {{seconds}} 秒启动，以便第一帧画面准时出现。",
+          "warmupHelp": "接收会在提前开始时间之前 {{seconds}} 秒启动，以便第一帧画面准时出现。",
           "warmupRange": "请将预热时间输入为 {{min}} 到 {{max}} 秒之间的整数。",
           "maxConcurrent": "同时录制的最大数量",
           "maxConcurrentHelp": "保护的是硬件，而不是提供商。达到此数量后，后续录制不会开始，并会报告为“服务器繁忙”。正在进行的录制绝不会因此结束。",
@@ -7482,7 +7482,7 @@
         "recordings": "录制",
         "recordingsHelp": "个人资料的私人录制，使用账户的配额。主个人资料为其下的个人资料做决定。",
         "recordingsLocked": "录制需要“电视直播”。请先开启电视直播。",
-        "recordingsRevoke": "正在进行的录制会以“已取消”结束。已预约的录制会暂停。现有录制会继续保存并计入配额，但在权限恢复之前，个人资料看不到它们。",
+        "recordingsRevoke": "正在进行的录制会以“已中止”结束。已预约的录制会暂停。现有录制会继续保存并计入配额，但在权限恢复之前，个人资料看不到它们。",
         "revokeA12": "主个人资料仍可查看和删除其设有年龄限制的个人资料的录制，但不能播放。",
         "quota": "录制配额（GB）",
         "quotaHelp": "留空表示使用默认配额 {{size}}。账户的各个人资料共享此配额。",
@@ -9203,7 +9203,7 @@
         "title": "要删除个人资料“{{name}}”吗？",
         "body": "此个人资料的播放进度和设置将会丢失。此操作无法撤销。",
         "confirm": "删除个人资料",
-        "recordings_other": "它的 {{count}} 个录制（{{size}}）也会被删除；正在进行的录制会先结束。"
+        "recordings_other": "其 {{count}} 个录制（{{size}}）也会被删除；正在进行的录制会先结束。"
       },
       "pin": {
         "set": "设置 PIN",
@@ -11130,7 +11130,7 @@
         "ofProfile": "{{name}} 的录制",
         "noProgress": "不会保存播放进度",
         "whole": "整个录制",
-        "padding": "前后延长部分以浅色显示",
+        "padding": "提前开始和延后结束部分以浅色显示",
         "gaps_other": "{{count}} 处缺失以斜线标示",
         "running": "正在录制",
         "toEdge": "跳到最新进度",
@@ -11140,11 +11140,11 @@
         "gone": "此录制已不存在。",
         "notPlayable": "此录制无法在此设备上播放。",
         "filesMissing": "服务器上缺少此录制的文件。无法播放。",
-        "transcodeOff": "此录制只有经过转换才能在此设备上播放，而此服务器目前已关闭转换。",
+        "transcodeOff": "此录制只有经过转码才能在此设备上播放，而此服务器目前已关闭转码。",
         "resumeBody": "你已经开始观看此录制。",
         "resume": "从 {{time}} 继续",
         "restart": "从头播放",
-        "fromPreRoll": "从录制开始处播放（含提前部分）"
+        "fromPreRoll": "从录制开始处播放（含提前开始部分）"
       }
     },
     "warn": {
@@ -11307,7 +11307,7 @@
       "from": "{{time}} 起",
       "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
       "writingSince": "正在录制：{{range}} · 目前 {{size}}",
-      "cancelledBecause": "已取消：{{reason}}",
+      "cancelledBecause": "已中止：{{reason}}",
       "empty": {
         "title": "还没有录制",
         "body": "在节目指南中预约录制，或在播放器中开始录制。",
@@ -11321,7 +11321,7 @@
         "completed": "已完成",
         "incomplete": "不完整",
         "failed": "失败",
-        "cancelled": "已取消"
+        "cancelled": "已中止"
       },
       "kind": {
         "instant": "即时录制",
@@ -11341,7 +11341,7 @@
         "unknown": "未录制。"
       },
       "cancel": {
-        "profile": "被你停止",
+        "profile": "由你停止",
         "right_revoked": "权限已撤销",
         "channel_deleted": "频道已删除",
         "merged": "已与相同的录制合并"
@@ -11390,7 +11390,7 @@
       "delete": {
         "title": "要删除录制吗？",
         "titleMany": "要删除这些录制吗？",
-        "titleAppointment": "要跳过此录制吗？",
+        "titleAppointment": "要取消此录制吗？",
         "one": "要删除“{{title}}”吗？",
         "oneSized": "要删除“{{title}}”（{{size}}）吗？",
         "many_other": "要删除 {{count, number}} 个录制（{{size}}）吗？",
@@ -11413,9 +11413,9 @@
         "facts": "详细信息",
         "when": "时间",
         "length": "时长",
-        "retention": "保留",
+        "retention": "保留期限",
         "origin": "创建方式",
-        "lengthPadded": "{{length}}，含提前 {{pre}} 分钟和延后 {{post}} 分钟",
+        "lengthPadded": "{{length}}，其中提前开始 {{pre}} 分钟，延后结束 {{post}} 分钟",
         "sizeSoFar": "目前 {{size}}",
         "play": "播放",
         "resume": "从 {{time}} 继续",
@@ -11428,7 +11428,7 @@
         "noGaps": "录制无缺失",
         "gapsHatched_other": "{{count, number}} 处缺失以斜线标示",
         "now": "现在",
-        "legendPadding": "节目前后的延长部分",
+        "legendPadding": "提前开始和延后结束",
         "legendGap": "缺失",
         "switched": "{{time}} 切换到了备用源。",
         "audio": "音轨：{{names}}",
@@ -11465,7 +11465,7 @@
         "past": "此节目已经结束。",
         "noEpg": "此频道没有节目数据。请改为按时间录制。",
         "changed": "此录制在此期间已被更改。请关闭对话框后重试。",
-        "quotaFull": "你的账户存储空间已没有可用空间。请删除一些录制后再录制。",
+        "quotaFull": "你的账户存储空间已满。请删除一些录制后再录制。",
         "storage": "服务器目前没有可用于录制的存储空间。服务器管理员可以更改。"
       },
       "manual": {
@@ -11493,7 +11493,7 @@
         "kind": "类型",
         "state": "状态",
         "actions": "操作",
-        "padding": "提前 {{pre}} · 延后 {{post}} 分钟",
+        "padding": "提前开始 {{pre}} · 延后结束 {{post}} 分钟",
         "noPadding": "不提前开始，也不延后结束",
         "soon_other": "{{count, number}} 分钟后开始",
         "warning": "警告：{{kind}}",
