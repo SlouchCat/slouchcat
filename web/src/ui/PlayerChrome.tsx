@@ -373,6 +373,8 @@ interface PlayerChromeProps {
   onTimeDisplayChange: (display: 'elapsed' | 'remaining') => void;
   chapters?: readonly SeekBarChapter[];
   segments?: { intro?: SeekBarSegment; outro?: SeekBarSegment };
+  /** Stretches with nothing to play, hatched (the gaps of a live TV recording, LS-10). */
+  gaps?: readonly SeekBarSegment[];
   onSeek: (ms: number) => void;
   /** Preview tiles of the timeline (concept 18 part A); absent: chapter images as before. */
   trickplay?: SeekBarTrickplay;
@@ -478,6 +480,7 @@ export function PlayerChrome({
   onTimeDisplayChange,
   chapters,
   segments,
+  gaps,
   onSeek,
   trickplay,
   keySeeks,
@@ -829,6 +832,7 @@ export function PlayerChrome({
         onSeek={onSeek}
         chapters={chapters}
         segments={segments}
+        gaps={gaps}
         onPreviousChapter={onPreviousChapter}
         onNextChapter={onNextChapter}
         trickplay={trickplay}

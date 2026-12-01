@@ -312,6 +312,13 @@ const paths = {
       <path d="M12 9.5V13l2.5 1.5M4.5 6.5 7 4M19.5 6.5 17 4" fill="none" />
     </>
   ),
+  /** A recording (concept 28, 14 section 6.11): the dot ● in a ring; «nimmt auf» fills it red. */
+  record: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="none" />
+      <circle cx="12" cy="12" r="4.5" />
+    </>
+  ),
   /** A point in time (concept 28, 14 section 6.11): «Jetzt» of the programme guide. */
   clock: (
     <>
