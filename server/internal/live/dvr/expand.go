@@ -2,45 +2,400 @@ package dvr
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
-// The appointments of the rules (stage 6, P4; 11-dvr.md 2.1, 3.5; plan of stage 6 U-5). This file
-// holds the seams of the first commit of P3; P4 fills the bodies and drops the line var _ below.
+// The appointments of the rules (stage 6, P4; 11-dvr.md 2.1, 2.4, 3.5; plan of stage 6 U-5). A run
+// plans each rule in one write transaction that reads the rule anew (M-6): idempotent (the same key
+// is the same appointment, RD-09), only rows in the state scheduled whose pre-roll has not begun are
+// written (11 2.1, RD-15), and an appointment is never moved (Z-5). The series are in
+// expand_series.go, the recurring rules in expand_recurring.go.
 
-// The seams that are not called yet.
-var (
-	_ = (*Service).expandRule
-	_ = (*Service).planRule
-)
+// expandTries is how often a run plans a rule that changes under it anew before it leaves it to the
+// next run (the change itself plans the rule in its request).
+const expandTries = 3
 
-// Expand is the job livetv.dvr.expand (key dvr-expand): the appointments of every active rule. It
-// runs after livetv.epg.reconcile, daily, and never at the same time as reconcile (rulesMu, Z-24).
+// errRuleChanged: the rule changed between reading it and writing its plan (M-6).
+var errRuleChanged = errors.New("dvr: rule changed during expand")
+
+// Expand is the job livetv.dvr.expand (key dvr-expand): the appointments of every active rule, and
+// the left-out appointments whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
+// daily, and never at the same time as reconcile (rulesMu, Z-24). A rule that fails is logged; the
+// others are planned.
 func (s *Service) Expand(ctx context.Context) error {
 	s.rulesMu.Lock()
 	defer s.rulesMu.Unlock()
-	return nil
+	if _, err := s.write.DvxDropSkipped(ctx, liveq.DvxDropSkippedParams{Now: nint(s.o.Clock.Now().UnixMilli())}); err != nil {
+		return fmt.Errorf("drop left-out live recordings: %w", err)
+	}
+	ids, err := s.read.DvxActiveRules(ctx)
+	if err != nil {
+		return fmt.Errorf("list live recording rules: %w", err)
+	}
+	return s.expandAll(ctx, ids)
 }
 
 // ExpandProfile plans the active rules of the profile again (the right «Aufnahmen» came back, 11
 // 2.1).
-func (s *Service) ExpandProfile(ctx context.Context, accountID, profileID int64) error { return nil }
+func (s *Service) ExpandProfile(ctx context.Context, accountID, profileID int64) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
+	ids, err := s.read.DvxProfileRules(ctx, profileID)
+	if err != nil {
+		return fmt.Errorf("list live recording rules of a profile: %w", err)
+	}
+	return s.expandAll(ctx, ids)
+}
 
 // ExpandChannel plans the rules that may use the channel again (the channel is visible again: enabled
-// again or found again, 11 2.1, catalog.OnChannelChange).
-func (s *Service) ExpandChannel(ctx context.Context, channelID int64) error { return nil }
+// again or found again, 11 2.1, catalog.OnChannelChange): its own and the series on all channels.
+func (s *Service) ExpandChannel(ctx context.Context, channelID int64) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
+	ids, err := s.read.DvxChannelRules(ctx, nint(channelID))
+	if err != nil {
+		return fmt.Errorf("list live recording rules of a channel: %w", err)
+	}
+	return s.expandAll(ctx, ids)
+}
 
 // expandRule writes the plan of the rule in one write transaction that reads updated_at and state
 // of the rule anew (M-6): new appointments, the scheduled ones that no longer fit removed, every
 // write only WHERE state = 'scheduled'. The service calls it in the request that creates or changes
-// a rule.
-func (s *Service) expandRule(ctx context.Context, ruleID string) error { return nil }
+// a rule, after its own transaction; it takes rulesMu itself, so the caller must not hold it.
+func (s *Service) expandRule(ctx context.Context, ruleID string) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
+	return s.expandOne(ctx, ruleID)
+}
+
+// expandAll plans the rules of ids one after the other; rulesMu is held.
+func (s *Service) expandAll(ctx context.Context, ids []string) error {
+	var errs []error
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := s.expandOne(ctx, id); err != nil {
+			s.o.Logger.WarnContext(ctx, "expand live recording rule", "rule_id", id, "err", err)
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// expandOne plans one rule; rulesMu is held. The programme guide is read outside the transaction;
+// the transaction reads the rule again and drops the run when it changed or ended (M-6).
+func (s *Service) expandOne(ctx context.Context, ruleID string) error {
+	for range expandTries {
+		row, err := s.read.DvxRule(ctx, ruleID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // the rule ended
+		}
+		if err != nil {
+			return fmt.Errorf("get live recording rule: %w", err)
+		}
+		r := ruleOf(row)
+		if r.State != RuleActive || s.blocked(r.AccountID, r.ProfileID) || (r.Kind == RuleSeries && s.o.Series == nil) {
+			return nil
+		}
+		now := s.o.Clock.Now()
+		in, err := s.ruleInput(ctx, s.read, r, now)
+		if err != nil {
+			return err
+		}
+		var w ruleWrites
+		err = s.tx(ctx, func(q *liveq.Queries) error {
+			cur, err := q.DvxRule(ctx, ruleID)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("get live recording rule: %w", err)
+			}
+			if cur.UpdatedAt != row.UpdatedAt || cur.State != row.State {
+				return errRuleChanged
+			}
+			_, w, err = s.selectPlan(ctx, q, r, in, now)
+			if err != nil {
+				return err
+			}
+			return s.writePlan(ctx, q, r, &w, now)
+		})
+		if errors.Is(err, errRuleChanged) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		s.afterPlan(ctx, w)
+		return nil
+	}
+	s.o.Logger.InfoContext(ctx, "live recording rule changed during expand", "rule_id", ruleID)
+	return nil
+}
 
 // planRule computes what r plans at now without writing, reading the memory and the appointments of
 // the rule through q: expandRule writes it, the preview (LD-02, LD-03) shows it. r may be a rule that
 // is not stored yet (ID "").
 func (s *Service) planRule(ctx context.Context, q *liveq.Queries, r Rule, now time.Time) (RulePlan, error) {
-	return RulePlan{}, nil
+	if r.Kind == RuleSeries && s.o.Series == nil {
+		return RulePlan{}, nil
+	}
+	in, err := s.ruleInput(ctx, q, r, now)
+	if err != nil {
+		return RulePlan{}, err
+	}
+	p, _, err := s.selectPlan(ctx, q, r, in, now)
+	return p, err
+}
+
+// ruleOf is the row r as the service sees it.
+func ruleOf(r liveq.LiveRecordingRule) Rule {
+	var weekdays uint8 // 1 to 127 by the CHECK of the table
+	if v := r.Weekdays.Int64; v > 0 && v < 128 {
+		weekdays = uint8(v)
+	}
+	return Rule{ID: r.ID, Kind: RuleKind(r.Kind), ProfileID: r.ProfileID, AccountID: r.AccountID, ChannelID: r.ChannelID.Int64,
+		AllChannels: r.AllChannels == 1, Name: r.Name, TitleNorm: r.TitleNorm.String, EPGSourceID: r.EpgSourceID.Int64,
+		OriginProgStart: nms(r.OriginProgStart), MatchOnscreen: r.MatchOnscreen == 1, MatchSubtitle: r.MatchSubtitle == 1,
+		Weekdays: weekdays, StartMinute: int(r.StartMinute.Int64), DurationMinutes: int(r.DurationMinutes.Int64),
+		TZ: r.Tz.String, HasWindow: r.WindowFromMinute.Valid, WindowFrom: int(r.WindowFromMinute.Int64),
+		WindowTo: int(r.WindowToMinute.Int64), FirstRunOnly: r.FirstRunOnly == 1, PreMinutes: int(r.PreMinutes),
+		PostMinutes: int(r.PostMinutes), RetentionDays: int(r.RetentionDays.Int64), KeepLast: int(r.KeepLast.Int64), State: r.State,
+		CreatedAt: ms(r.CreatedAt), UpdatedAt: ms(r.UpdatedAt)}
+}
+
+// location is the zone of a rule (11 3.5, Z-15), the zone of the server for a rule without one.
+func (s *Service) location(r Rule) *time.Location {
+	if r.TZ != "" {
+		if l, err := time.LoadLocation(r.TZ); err == nil {
+			return l
+		}
+	}
+	return s.o.Location
+}
+
+// ruleIn is what a plan needs from outside the rows of the rule: the visible channels, the zone and,
+// for a series, the airings of its title and the channels that mark reruns.
+type ruleIn struct {
+	loc      *time.Location
+	channels map[int64]chanInfo // the visible channels
+	airings  []SeriesAiring
+	reruns   map[int64]bool
+}
+
+// seriesHorizon bounds the airings a series reads: it plans as far as the programme data go (11
+// 2.1, Z-16), which hold far fewer days.
+const seriesHorizon = 60 * 24 * time.Hour
+
+// ruleInput reads the input of a plan; for a series the guide is asked outside any transaction.
+func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now time.Time) (ruleIn, error) {
+	in := ruleIn{loc: s.location(r), channels: map[int64]chanInfo{}}
+	rows, err := q.DvxChannels(ctx)
+	if err != nil {
+		return ruleIn{}, fmt.Errorf("list live channels: %w", err)
+	}
+	for _, c := range rows {
+		in.channels[c.ID] = chanInfo{ID: c.ID, Name: c.Name, Number: int(c.Number.Int64), BitrateKbps: c.BitrateKbps.Int64}
+	}
+	if r.Kind != RuleSeries {
+		return in, nil
+	}
+	ids := seriesChannels(r, in.channels)
+	if len(ids) == 0 {
+		return in, nil
+	}
+	from := now
+	if o := r.OriginProgStart; !o.IsZero() && o.Before(from) && now.Sub(o) < 24*time.Hour {
+		from = o // the programme the series starts from may run already (EpisodesDetectable)
+	}
+	if in.airings, err = s.o.Series.Airings(ctx, r.TitleNorm, ids, from, now.Add(seriesHorizon)); err != nil {
+		return ruleIn{}, fmt.Errorf("live series airings: %w", err)
+	}
+	if in.reruns, err = s.o.Series.MarksReruns(ctx, ids); err != nil {
+		return ruleIn{}, fmt.Errorf("live series reruns: %w", err)
+	}
+	return in, nil
+}
+
+// seriesChannels are the channels a series plans new appointments on: its channel or every visible
+// one, by id.
+func seriesChannels(r Rule, visible map[int64]chanInfo) []int64 {
+	var out []int64
+	for id := range visible {
+		if r.AllChannels || id == r.ChannelID {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// ruleWrites are the writes of a plan: rows that go, rows that take new times, new appointments.
+// The ids of the rows written are filled by writePlan.
+type ruleWrites struct {
+	remove  []string
+	retime  []retimed
+	insert  []newAppointment
+	changed []string // the rows writePlan changed: planner and conflicts
+}
+
+type retimed struct {
+	id                 string
+	coreStart, coreEnd time.Time
+	pre, post          int
+	expected           int64
+}
+
+type newAppointment struct {
+	RuleAppointment
+	channel chanInfo
+	title   string
+}
+
+// selectPlan computes the plan of r and the writes that make the rows of the rule match it, reading
+// the rows and the memory of the rule through q.
+func (s *Service) selectPlan(ctx context.Context, q *liveq.Queries, r Rule, in ruleIn, now time.Time) (RulePlan, ruleWrites, error) {
+	var rows []liveq.LiveRecording
+	if r.ID != "" {
+		var err error
+		if rows, err = q.DvxRuleRows(ctx, nstr(r.ID)); err != nil {
+			return RulePlan{}, ruleWrites{}, fmt.Errorf("list live recordings of a rule: %w", err)
+		}
+	}
+	if r.Kind == RuleRecurring {
+		p, w := planRecurring(r, in, rows, now)
+		return p, w, nil
+	}
+	mem, err := memoryOf(ctx, q, r.ID)
+	if err != nil {
+		return RulePlan{}, ruleWrites{}, err
+	}
+	p, w := s.planSeries(ctx, r, in, rows, mem, now)
+	return p, w, nil
+}
+
+// limit keeps at most MaxRuleScheduled appointments: the kept rows always, the new ones by start
+// while there is room; the others are skipped with SkipRuleLimit (11 2.1).
+func limit(p *RulePlan, w *ruleWrites, kept []RuleAppointment, fresh []newAppointment, skipAiring func(newAppointment) SeriesAiring) {
+	room := MaxRuleScheduled - len(kept)
+	p.Upcoming = append(p.Upcoming, kept...)
+	for _, n := range fresh {
+		if room <= 0 {
+			p.LimitReached = true
+			p.Skipped = append(p.Skipped, RuleSkip{Airing: skipAiring(n), Reason: SkipRuleLimit})
+			continue
+		}
+		room--
+		p.Upcoming = append(p.Upcoming, n.RuleAppointment)
+		w.insert = append(w.insert, n)
+	}
+	slices.SortStableFunc(p.Upcoming, func(a, b RuleAppointment) int {
+		if c := a.CoreStart.Compare(b.CoreStart); c != 0 {
+			return c
+		}
+		return int(a.ChannelID - b.ChannelID)
+	})
+	slices.SortStableFunc(p.Skipped, func(a, b RuleSkip) int { return a.Airing.Start.Compare(b.Airing.Start) })
+}
+
+// writePlan writes w in the transaction of q: first the rows that go (their keys are free then),
+// then the new times, then the new appointments; and the left-out appointments of the rule whose
+// time is over go.
+func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ruleWrites, now time.Time) error {
+	nowMs := now.UnixMilli()
+	for _, id := range w.remove {
+		n, err := q.DvxRemove(ctx, liveq.DvxRemoveParams{ID: id, RuleID: nstr(r.ID), Now: nowMs})
+		if err != nil {
+			return fmt.Errorf("remove live recording of a rule: %w", err)
+		}
+		if n > 0 {
+			w.changed = append(w.changed, id)
+		}
+	}
+	for _, t := range w.retime {
+		n, err := q.DvxRetime(ctx, liveq.DvxRetimeParams{CoreStart: t.coreStart.UnixMilli(), CoreEnd: nint(t.coreEnd.UnixMilli()),
+			PreMinutes: int64(t.pre), PostMinutes: int64(t.post), ExpectedBytes: nint(t.expected), Now: nowMs, ID: t.id, RuleID: nstr(r.ID)})
+		if err != nil {
+			return fmt.Errorf("retime live recording of a rule: %w", err)
+		}
+		if n > 0 {
+			w.changed = append(w.changed, t.id)
+		}
+	}
+	if len(w.insert) > 0 {
+		limited, err := q.DvxOwner(ctx, r.ProfileID)
+		if err != nil {
+			return fmt.Errorf("get owner of a live recording rule: %w", err)
+		}
+		for _, n := range w.insert {
+			id := newID(now)
+			arg := liveq.DvxInsertParams{ID: id, ProfileID: nint(r.ProfileID), AccountID: nint(r.AccountID), OwnerAgeLimited: limited,
+				ChannelID: nint(n.channel.ID), ChannelName: n.channel.Name, RuleID: nstr(r.ID), RuleKey: nstr(n.Key),
+				CoreStart: n.CoreStart.UnixMilli(), CoreEnd: nint(n.CoreEnd.UnixMilli()), PreMinutes: int64(r.PreMinutes),
+				PostMinutes: int64(r.PostMinutes), Title: n.title, Now: nowMs,
+				ExpectedBytes: nint(Expected(n.channel.BitrateKbps, n.CoreEnd.Sub(n.CoreStart)+time.Duration(r.PreMinutes+r.PostMinutes)*time.Minute))}
+			if n.channel.Number > 0 {
+				arg.ChannelNumber = nint(int64(n.channel.Number))
+			}
+			if r.RetentionDays > 0 {
+				arg.RetentionDays = nint(int64(r.RetentionDays))
+			}
+			if a := n.Airing; a != nil {
+				arg.Subtitle = nstr(a.Subtitle)
+				arg.EpgSourceID, arg.EpgXmltvID = nint(a.EPGSourceID), nstr(a.XMLTVID)
+				arg.ProgStartUtc, arg.ProgStopUtc = nint(a.Start.UnixMilli()), nint(a.Stop.UnixMilli())
+				arg.ProgTitle, arg.ProgTitleNorm, arg.ProgSubtitle = nstr(a.Title), nstr(a.TitleNorm), nstr(a.Subtitle)
+				arg.ProgEpisodeNs, arg.ProgEpisodeOnscreen, arg.ProgExtID = nstr(a.EpisodeNS), nstr(a.Onscreen), nstr(a.ExtID)
+				arg.ProgMatchState = nstr(model.LiveRecMatchExact)
+			}
+			if err := q.DvxInsert(ctx, arg); err != nil {
+				return fmt.Errorf("insert live recording of a rule: %w", err)
+			}
+			w.changed = append(w.changed, id)
+		}
+	}
+	if _, err := q.DvxDropSkipped(ctx, liveq.DvxDropSkippedParams{Now: nint(nowMs), RuleID: r.ID}); err != nil {
+		return fmt.Errorf("drop left-out live recordings: %w", err)
+	}
+	return nil
+}
+
+// afterPlan hands the rows a plan wrote to the planner and checks the conflicts of the new and the
+// changed appointments: at most one bell entry live_schedule_conflict per rule and run (m-4).
+func (s *Service) afterPlan(ctx context.Context, w ruleWrites) {
+	noted := false
+	for _, id := range w.changed {
+		if err := s.Replan(ctx, id); err != nil {
+			s.o.Logger.WarnContext(ctx, "plan live recording", "recording_id", id, "err", err)
+		}
+		row, err := s.read.DvpGet(ctx, id)
+		if err != nil || row.State != StateScheduled {
+			continue
+		}
+		_, bits, err := s.warnings(ctx, candidateOf(row))
+		if err != nil {
+			s.o.Logger.WarnContext(ctx, "live recording conflicts", "recording_id", id, "err", err)
+			continue
+		}
+		if bits == row.Conflicts {
+			continue
+		}
+		if err := s.write.DvpConflicts(ctx, liveq.DvpConflictsParams{Conflicts: bits, ID: id}); err != nil {
+			s.o.Logger.WarnContext(ctx, "store live recording conflicts", "recording_id", id, "err", err)
+			continue
+		}
+		if bits&^row.Conflicts != 0 && !noted {
+			noted = true
+			s.note(ctx, noteOf(NoteConflict, row, ""))
+		}
+	}
 }

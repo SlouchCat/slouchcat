@@ -1,0 +1,291 @@
+package dvr
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// The appointments of a series (11 2.1, 2.4; 09 7.1 to 7.3; interpretations Z-1, Z-5, Z-6, Z-13,
+// Z-15, Z-17, M-5). The airings are the programmes with the title of the series in full on its
+// channel or on every visible channel; the filters count in the zone of the rule; an episode with a
+// reliable mark is planned once, at its earliest airing; an airing without one is planned each time
+// (E-28-52 (a)).
+
+// ambiguousBefore and ambiguousAfter are the search window of reconcile around the start of an
+// appointment that is not unique any more (09 6.3): an airing in it on the same channel is one of its
+// candidates, and expand plans no second appointment beside it (M-5).
+const (
+	ambiguousBefore = 6 * time.Hour
+	ambiguousAfter  = 24 * time.Hour
+)
+
+// exactKey is an appointment by the programme it records: channel, start in the guide and title
+// (M-5: an airing that meets a living appointment of the rule is that appointment, whatever its key).
+type exactKey struct {
+	channel int64
+	start   int64
+	title   string
+}
+
+// fits reports whether an airing passes the filters of a series (E-28-53 (B)): the weekday and the
+// window of its start in the zone of the rule (a window from > to runs over midnight) and «nur
+// Erstausstrahlungen», which leaves out only what the source marks as a rerun.
+func (r Rule) fits(a SeriesAiring, loc *time.Location) bool {
+	lt := a.Start.In(loc)
+	if r.Weekdays != 0 && r.Weekdays&weekdayBit(lt.Weekday()) == 0 {
+		return false
+	}
+	if r.HasWindow {
+		m := lt.Hour()*60 + lt.Minute()
+		if r.WindowFrom <= r.WindowTo {
+			if m < r.WindowFrom || m >= r.WindowTo {
+				return false
+			}
+		} else if m < r.WindowFrom && m >= r.WindowTo {
+			return false
+		}
+	}
+	return !r.FirstRunOnly || !a.Rerun
+}
+
+// weekdayBit is the bit of a weekday in live_recording_rules.weekdays: bit 0 is Monday.
+func weekdayBit(d time.Weekday) uint8 { return 1 << ((int(d) + 6) % 7) }
+
+// living reports whether a row of a rule is an appointment or a running recording.
+func living(state string) bool { return isAppointment(state) || isRunning(state) }
+
+// rowMarks are the marks of the programme a row records, within its source.
+func rowMarks(row liveq.LiveRecording, r Rule) []markKey {
+	if !row.EpgSourceID.Valid {
+		return nil
+	}
+	return marksIn(row.EpgSourceID.Int64, Programme{TitleNorm: row.ProgTitleNorm.String, Subtitle: row.ProgSubtitle.String,
+		EpisodeNS: row.ProgEpisodeNs.String, Onscreen: row.ProgEpisodeOnscreen.String, ExtID: row.ProgExtID.String}, r)
+}
+
+func marksIn(source int64, p Programme, r Rule) []markKey {
+	ms := episodeMarks(p, r.MatchOnscreen, r.MatchSubtitle)
+	out := make([]markKey, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, markKey{source, m})
+	}
+	return out
+}
+
+func anyIn(marks []markKey, set map[markKey]bool) bool {
+	return slices.ContainsFunc(marks, func(m markKey) bool { return set[m] })
+}
+
+// planSeries plans a series: the appointments it keeps and adds, the airings it skips, and the rows
+// that go.
+func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []liveq.LiveRecording, mem map[markKey]bool,
+	now time.Time) (RulePlan, ruleWrites) {
+	var (
+		p RulePlan
+		w ruleWrites
+	)
+	for _, marks := range in.reruns {
+		p.FirstRunDetectable = p.FirstRunDetectable || marks
+	}
+	p.EpisodesDetectable = slices.ContainsFunc(in.airings, func(a SeriesAiring) bool { return reliable(a.Programme) })
+	if o := r.OriginProgStart; !o.IsZero() {
+		if i := slices.IndexFunc(in.airings, func(a SeriesAiring) bool {
+			return a.Start.Equal(o) && (r.ChannelID == 0 || a.ChannelID == r.ChannelID)
+		}); i >= 0 {
+			p.EpisodesDetectable = reliable(in.airings[i].Programme) // the chosen programme decides (09 7.2)
+		}
+	}
+
+	byKey := map[string]liveq.LiveRecording{}
+	exact := map[exactKey]liveq.LiveRecording{}
+	claimed := map[markKey]bool{}
+	var ambiguous []liveq.LiveRecording
+	for _, row := range rows {
+		if row.RuleKey.Valid {
+			byKey[row.RuleKey.String] = row
+		}
+		if !living(row.State) {
+			continue
+		}
+		if row.ProgStartUtc.Valid {
+			exact[exactKey{row.ChannelID.Int64, row.ProgStartUtc.Int64, row.ProgTitleNorm.String}] = row
+		}
+		for _, m := range rowMarks(row, r) {
+			claimed[m] = true
+		}
+		if row.ProgMatchState.String == model.LiveRecMatchAmbiguous {
+			ambiguous = append(ambiguous, row)
+		}
+	}
+	// rowFor is the living row an airing is: the same programme (M-5), or its key on the same channel
+	// and start.
+	rowFor := func(a SeriesAiring, key string) (liveq.LiveRecording, bool) {
+		if row, ok := exact[exactKey{a.ChannelID, a.Start.UnixMilli(), a.TitleNorm}]; ok {
+			return row, true
+		}
+		row, ok := byKey[key]
+		return row, ok && living(row.State) && row.ChannelID.Int64 == a.ChannelID && row.ProgStartUtc.Int64 == a.Start.UnixMilli()
+	}
+	nearAmbiguous := func(a SeriesAiring) bool {
+		return slices.ContainsFunc(ambiguous, func(row liveq.LiveRecording) bool {
+			ps := ms(row.ProgStartUtc.Int64)
+			return row.ChannelID.Int64 == a.ChannelID && !a.Start.Before(ps.Add(-ambiguousBefore)) && !a.Start.After(ps.Add(ambiguousAfter))
+		})
+	}
+
+	// The airings that may be or become an appointment: in the future, with an end, on a channel of
+	// the rule, through the filters; one per start (the same programme on several channels, 11 2.1).
+	var cands []SeriesAiring
+	for _, a := range in.airings {
+		_, visible := in.channels[a.ChannelID]
+		if visible && a.Start.After(now) && a.Stop.After(a.Start) && (r.AllChannels || a.ChannelID == r.ChannelID) && r.fits(a, in.loc) {
+			cands = append(cands, a)
+		}
+	}
+	slices.SortStableFunc(cands, func(a, b SeriesAiring) int {
+		return cmp.Or(a.Start.Compare(b.Start), cmp.Compare(a.ChannelID, b.ChannelID))
+	})
+
+	var (
+		fresh   []newAppointment
+		used    = map[string]bool{}
+		matched = map[string]*SeriesAiring{} // the living rows an airing is, with it
+		remove  = map[string]bool{}
+	)
+	skip := func(a SeriesAiring, why SkipReason) { p.Skipped = append(p.Skipped, RuleSkip{Airing: a, Reason: why}) }
+	for i := 0; i < len(cands); {
+		k := i
+		for k < len(cands) && cands[k].Start.Equal(cands[i].Start) {
+			k++
+		}
+		group := cands[i:k]
+		i = k
+		pick := s.pickAiring(r, in, group, func(a SeriesAiring) bool {
+			_, ok := rowFor(a, ruleKey(RuleSeries, in.loc, a.EPGSourceID, a.Programme, a.Start))
+			return ok
+		})
+		for j, a := range group {
+			if j != pick {
+				skip(a, SkipOtherChannel)
+			}
+		}
+		a := group[pick]
+		key := ruleKey(RuleSeries, in.loc, a.EPGSourceID, a.Programme, a.Start)
+		marks := marksIn(a.EPGSourceID, a.Programme, r)
+		if row, ok := rowFor(a, key); ok {
+			if row.State == StateScheduled && anyIn(marks, mem) {
+				remove[row.ID] = true // the episode was recorded at another airing meanwhile (11 2.4)
+				skip(a, SkipAlreadyRecorded)
+				continue
+			}
+			matched[row.ID] = &a
+			continue
+		}
+		if row, ok := byKey[key]; ok {
+			switch {
+			case living(row.State):
+				matched[row.ID] = nil // the same episode: reconcile moves it, expand leaves it (RD-09)
+				skip(a, SkipAlreadyScheduled)
+			case row.State == StateCancelled && Reason(row.CancelReason.String) == CancelSkipped:
+				skip(a, SkipByProfile)
+			case row.State == StateCompleted || row.State == StateIncomplete || row.State == StateDeleting:
+				skip(a, SkipAlreadyRecorded)
+			default:
+				skip(a, SkipAlreadyScheduled)
+			}
+			continue
+		}
+		switch {
+		case nearAmbiguous(a):
+			skip(a, SkipAlreadyScheduled) // a candidate of an appointment that is not unique any more (M-5)
+			continue
+		case anyIn(marks, mem):
+			skip(a, SkipAlreadyRecorded)
+			continue
+		case anyIn(marks, claimed) || used[key]:
+			skip(a, SkipAlreadyScheduled)
+			continue
+		case !a.Start.Add(-time.Duration(r.PreMinutes) * time.Minute).After(now):
+			continue // its pre-roll began: only LD-01 records it from now (Z-1)
+		}
+		used[key] = true
+		for _, m := range marks {
+			claimed[m] = true
+		}
+		fresh = append(fresh, newAppointment{RuleAppointment: RuleAppointment{Key: key, ChannelID: a.ChannelID, CoreStart: a.Start,
+			CoreEnd: a.Stop, Airing: &a}, channel: in.channels[a.ChannelID], title: a.Title})
+	}
+
+	// The appointments the rule has: kept unless they no longer fit (11 2.1). A row whose pre-roll
+	// began, a row that is not unique any more and a row on a channel that is not visible now (DR-16)
+	// stay; a row on a channel whose programme data are not known yet stays too (nothing may be
+	// concluded, 09 6.3).
+	var kept []RuleAppointment
+	for _, row := range rows {
+		if row.State != StateScheduled && row.State != StateSuspended {
+			continue
+		}
+		airing, isMatched := matched[row.ID]
+		if row.State == StateScheduled && !remove[row.ID] && !isMatched && recordingOf(row).WriteStart().After(now) &&
+			row.ProgMatchState.String != model.LiveRecMatchAmbiguous && s.misfit(ctx, r, in, row) {
+			remove[row.ID] = true
+		}
+		if remove[row.ID] {
+			w.remove = append(w.remove, row.ID)
+			continue
+		}
+		kept = append(kept, RuleAppointment{Key: row.RuleKey.String, ChannelID: row.ChannelID.Int64, CoreStart: ms(row.CoreStart),
+			CoreEnd: nms(row.CoreEnd), Airing: airing})
+	}
+	limit(&p, &w, kept, fresh, func(n newAppointment) SeriesAiring { return *n.Airing })
+	return p, w
+}
+
+// pickAiring chooses the airing of a group with the same start (11 2.1, Z-5): the one a row of the
+// rule is already (expand never moves an appointment), else the channel of the rule, else the
+// smallest channel number (a channel without one last), then the smallest id.
+func (s *Service) pickAiring(r Rule, in ruleIn, group []SeriesAiring, hasRow func(SeriesAiring) bool) int {
+	if i := slices.IndexFunc(group, hasRow); i >= 0 {
+		return i
+	}
+	if i := slices.IndexFunc(group, func(a SeriesAiring) bool { return a.ChannelID == r.ChannelID }); i >= 0 {
+		return i
+	}
+	number := func(a SeriesAiring) int {
+		if n := in.channels[a.ChannelID].Number; n > 0 {
+			return n
+		}
+		return int(^uint(0) >> 1)
+	}
+	best := 0
+	for i, a := range group[1:] {
+		if c := cmp.Or(cmp.Compare(number(a), number(group[best])), cmp.Compare(a.ChannelID, group[best].ChannelID)); c < 0 {
+			best = i + 1
+		}
+	}
+	return best
+}
+
+// misfit reports whether a scheduled row of a series that no airing is no longer fits: on a channel
+// that is not the rule's any more, or on a visible channel of the rule whose programme data are known
+// and no longer hold the programme in the filters (Z-6, Z-10).
+func (s *Service) misfit(ctx context.Context, r Rule, in ruleIn, row liveq.LiveRecording) bool {
+	ch := row.ChannelID.Int64
+	if !r.AllChannels && ch != r.ChannelID {
+		return true
+	}
+	if _, visible := in.channels[ch]; !visible {
+		return false // DR-16: the appointment stays and fails when due, channel_unavailable
+	}
+	if s.o.Programmes == nil || !row.ProgStartUtc.Valid {
+		return true
+	}
+	ps := ms(row.ProgStartUtc.Int64)
+	_, _, err := s.o.Programmes.Window(ctx, ch, ps.Add(-time.Minute), ps.Add(time.Minute))
+	return err == nil
+}
