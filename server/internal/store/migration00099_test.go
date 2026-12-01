@@ -50,7 +50,7 @@ func TestMigration00099LiveRecordings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Up to 00099 only: stage 6 (00100) adds the rules and the rule columns; its test checks them.
+	// Up to 00099 only: stage 6 (00101) adds the rules and the rule columns; its test checks them.
 	opts = Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	opts.migrations = migrationsBefore(t, "00100")
 	db, err = Open(ctx, opts)

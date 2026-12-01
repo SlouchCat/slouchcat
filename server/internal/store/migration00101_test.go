@@ -9,20 +9,20 @@ import (
 	"testing"
 )
 
-// Migration 00100 (concept 28 stage 6, 07-datenmodell.md 3.9 and 11.2; regression AK-L-279, DB part
+// Migration 00101 (concept 28 stage 6, 07-datenmodell.md 3.9 and 11.2; regression AK-L-279, DB part
 // of AK-L-330) on a copy of the frozen state livetv-aufnahmen.sql: the recordings of stage 5 keep
 // every value and get rule_id and rule_key empty; the rules and the memory of episodes are new and
 // empty. The CHECKs of 07 3.9 hold, among them (kind = 'rule') = (rule_key IS NOT NULL) as a column
 // CHECK on rule_key; the same series, the same recurring time and the same key of one rule exist once
 // (RD-10, RD-09); a deleted rule leaves its recordings without rule, a deleted profile takes its rules
 // and their episodes along.
-func TestMigration00100LiveRecordingRules(t *testing.T) {
+func TestMigration00101LiveRecordingRules(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	cfg := t.TempDir()
 	replay(t, cfg+"/"+FileName, frozenState(t, "livetv-aufnahmen.sql"))
 	opts := Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	opts.migrations = migrationsBefore(t, "00100")
+	opts.migrations = migrationsBefore(t, "00101")
 	db, err := Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)

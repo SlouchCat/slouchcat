@@ -13,15 +13,14 @@ import (
 )
 
 // TestFreezeLiveTVSerien writes testdata/db/livetv-serien.sql, the frozen state after live TV stage 6
-// (concept 28): livetv-aufnahmen.sql migrated to the newest migration (the rules, 00100 at the time
-// of writing) with the invented rows of liveTVSerienRows, dumped with Dump. It only exists with the
-// build tag freeze, so no normal run writes into testdata:
+// (concept 28): livetv-aufnahmen.sql migrated to the newest migration (the rules, 00101 since the
+// merge with stage 5, whose own 00100 comes first) with the invented rows of liveTVSerienRows, dumped
+// with Dump. It only exists with the build tag freeze, so no normal run writes into testdata:
 //
 //	go test -tags freeze ./internal/store -run TestFreezeLiveTVSerien
 //
-// When the migration of the rules gets another number (the merge with stage 5 brings its own 00100,
-// then the rules are 00101), run it again: the state then records the right versions. The rows do
-// not depend on the number.
+// When the migration of the rules gets another number, run it again: the state then records the right
+// versions. The rows do not depend on the number.
 func TestFreezeLiveTVSerien(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "testdata", "db")
 	script, err := os.ReadFile(filepath.Join(dir, "livetv-aufnahmen.sql"))
