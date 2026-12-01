@@ -2584,7 +2584,7 @@
         "v1": "Odpovídáte za to, že zadané zdroje smíte používat a sdílet ve své domácnosti. Slouchcat práva k užití nekontroluje.",
         "v2": "Slouchcat nepočítá spojení podle poskytovatele a nezná žádná předplatná. Kolik současných spojení váš poskytovatel povoluje, musíte hlídat sami. Každý sledovaný kanál zabírá jedno spojení; více diváků stejného kanálu ho sdílí.",
         "v5": "Slouchcat nepřehrává streamy chráněné proti kopírování a neobchází žádnou ochranu.",
-        "v6": "Z přístupů Xtream přebírá Slouchcat jen živé TV. Filmy a seriály poskytovatele se nepřebírají.",
+        "v6": "Z přístupů Xtream přebírá Slouchcat jen živou TV. Filmy a seriály poskytovatele se nepřebírají.",
         "v4": "Každý kanál přijímaný trvale, s přednačítáním nebo podle plánu zabírá jedno spojení se zdrojem, i bez diváků.",
         "v7": "Přístup jen s jedním spojením? Pak nechte „Přednačítání kanálů tohoto zdroje“ vypnuté; to je výchozí stav z výroby. Slouchcat pak pro kanály tohoto zdroje nic preventivně nepřijímá. Slouchcat nepočítá spojení a nezná limity poskytovatelů."
       },
@@ -2682,7 +2682,7 @@
         "unavailable": "Izolace není dostupná",
         "unavailableNote": "Překódování živé TV vypnuto",
         "noticeTitle": "Izolace není dostupná: překódování živé TV vypnuto",
-        "noticeBody": "{{reason}} Živé TV se přehrává jen v originále; kanály, které zařízení umí přehrát jen s překódováním, se na něm nespustí. Překódování bez izolace neexistuje.",
+        "noticeBody": "{{reason}} Živá TV se přehrává jen v originále; kanály, které zařízení umí přehrát jen s překódováním, se na něm nespustí. Překódování bez izolace neexistuje.",
         "reason": {
           "landlock_missing": "Jádro hostitele nenabízí Landlock.",
           "seccomp_missing": "Jádro hostitele nenabízí seccomp.",
@@ -2690,8 +2690,8 @@
         }
       },
       "setup": {
-        "title": "Nastavit živé TV",
-        "body": "Zatím žádný zdroj. Takto se živé TV dostane do domácnosti:",
+        "title": "Nastavit živou TV",
+        "body": "Zatím žádný zdroj. Takto se živá TV dostane do domácnosti:",
         "done": "hotovo",
         "steps": {
           "source": "Přidat zdroj",
@@ -2712,7 +2712,7 @@
           "source_import_failed": "Import zdroje „{{source}}“ selhal: {{reason}} Dosavadní seznam zůstává aktivní.",
           "source_access_check": "Zdroj „{{source}}“: zkontrolujte přístup. {{reason}}",
           "source_host_mismatch": "Zdroj „{{source}}“ uvádí hostitele mimo své původy; přístupové údaje tam neodcházejí.",
-          "other": "Živé TV hlásí problém od {{time}}.",
+          "other": "Živá TV hlásí problém od {{time}}.",
           "multicast_no_packets": "Kanál {{channel}} od {{time}} nepřijímá žádné multicastové pakety. Pravděpodobně chybí síť pro multicast. Viz návod k instalaci.",
           "source_held": "Nový seznam zdroje „{{source}}“ je zadržen: najednou se změnilo příliš mnoho. Dosavadní kanály zůstávají.",
           "epg_import_failed": "Data o programu ze zdroje „{{source}}“ se nepodařilo načíst: {{reason}} Dosavadní data o programu zůstávají.",
@@ -2757,11 +2757,11 @@
         }
       },
       "overview": {
-        "title": "Živé TV",
+        "title": "Živá TV",
         "intro": "Stav zdrojů, kanálů a příjmu na první pohled.",
         "manageChannels": "Spravovat kanály",
         "strip": {
-          "label": "Živé TV v číslech",
+          "label": "Živá TV v číslech",
           "state": "Stav",
           "channels": "Kanály",
           "channelsValue": "{{active}} aktivních",
@@ -3003,7 +3003,7 @@
           "help": {
             "m3u_url": "Poskytovatel vám dá adresu seznamu kanálů.",
             "m3u_file": "Máte soubor s kanály.",
-            "xtream": "Poskytovatel vám dá server, uživatelské jméno a heslo. Převezme se jen živé TV, žádné filmy ani seriály.",
+            "xtream": "Poskytovatel vám dá server, uživatelské jméno a heslo. Převezme se jen živá TV, žádné filmy ani seriály.",
             "single": "Jedna adresa pro jeden kanál: HTTP(S) s MPEG-TS nebo HLS; v domácí síti také UDP, RTP a multicast, například udp://@239.10.0.1:5000."
           }
         },
@@ -3867,7 +3867,7 @@
         "noNetwork": "Slouchcat pro tyto kanály nezná žádnou síť. Adresa a port jsou v seznamu kanálů.",
         "udpTitle": "Zařízení v domácí síti může tento kanál podvrhnout",
         "multicastMissingBody": "Pro multicast potřebuje kontejner síť hostitele (doplňkový soubor compose.live-hostnet.yaml) nebo vlastní síť. Návod k instalaci ukazuje obojí.",
-        "guide": "Návod k instalaci: živé TV z domácí sítě",
+        "guide": "Návod k instalaci: živá TV z domácí sítě",
         "protocol": {
           "label": "Jak Slouchcat cíl osloví?",
           "help": "Cíl povoluje právě jeden způsob. Zařízení, které potřebuje oba, dostane dva cíle.",
@@ -4046,7 +4046,7 @@
         "noSchedules": "Zatím žádný plán. Vytvořte ho v části Příjem › Plány."
       },
       "groups": {
-        "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živé TV, vidí všechny aktivní kanály.",
+        "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živou TV, vidí všechny aktivní kanály.",
         "add": "Přidat skupinu",
         "addTitle": "Přidat skupinu",
         "editTitle": "Upravit skupinu „{{name}}“",
@@ -4609,7 +4609,7 @@
         "scheduledWith": "Podle plánu „{{name}}“",
         "explain": {
           "permanent": "Slouchcat přijímá kanál nepřetržitě, i bez diváků.",
-          "automatic": "Dokud někdo v domácnosti sleduje živé TV, drží server připravené nejsledovanější kanály za posledních 14 dní, a ještě 10 minut potom.",
+          "automatic": "Dokud někdo v domácnosti sleduje živou TV, drží server připravené nejsledovanější kanály za posledních 14 dní, a ještě 10 minut potom.",
           "on_demand": "Příjem až ve chvíli, kdy někdo sleduje.",
           "scheduled": "Příjem v časových oknech plánu (karta „Plány“), i bez diváků; mimo ně jako „Na vyžádání“.",
           "permanentDefault": "Každý aktivní kanál bez vlastní strategie se přijímá nepřetržitě, i bez diváků, a zabírá jeden vstup a jedno připojení ke svému zdroji."
@@ -4899,10 +4899,10 @@
           "reached": "Když je limit dosažen",
           "rights": "Kdo smí používat časový posun",
           "rightsHelp": "Nastavuje se to pro každý účet; hlavní profil rozhoduje za své profily.",
-          "rightsValue_one": "{{number}} z {{count}} účtu s živým TV",
-          "rightsValue_few": "{{number}} z {{count}} účtů s živým TV",
-          "rightsValue_many": "{{number}} z {{count}} účtu s živým TV",
-          "rightsValue_other": "{{number}} z {{count}} účtů s živým TV",
+          "rightsValue_one": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_few": "{{number}} z {{count}} účtů s živou TV",
+          "rightsValue_many": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_other": "{{number}} z {{count}} účtů s živou TV",
           "toAccounts": "K účtům",
           "saved": "Nastavení časového posunu uloženo.",
           "missing": "Tento server neposkytuje nastavení časového posunu.",
@@ -5242,10 +5242,10 @@
           "timeZoneHelp": "Slouchcat plánuje v tomto časovém pásmu. Jen pro zobrazení.",
           "rights": "Kdo smí nahrávat",
           "rightsHelp": "Nastavuje se to pro každý účet, spolu s kvótou; hlavní profil rozhoduje za své profily.",
-          "rightsValue_one": "{{number}} z {{count}} účtu s živým TV",
-          "rightsValue_few": "{{number}} z {{count}} účtů s živým TV",
-          "rightsValue_many": "{{number}} z {{count}} účtu s živým TV",
-          "rightsValue_other": "{{number}} z {{count}} účtů s živým TV",
+          "rightsValue_one": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_few": "{{number}} z {{count}} účtů s živou TV",
+          "rightsValue_many": "{{number}} z {{count}} účtu s živou TV",
+          "rightsValue_other": "{{number}} z {{count}} účtů s živou TV",
           "toStorage": "Umístění úložiště, meze a výchozí kvóta v části „Úložiště“",
           "saved": "Výchozí hodnoty nahrávek uloženy. Již naplánované nahrávky si ponechají své hodnoty."
         },
@@ -5311,7 +5311,7 @@
           "below": "Využito je {{used}}. Nové nahrávky se odmítají, dokud účet neuvolní místo. Běžící nahrávky poběží do konce. Nic se nesmaže.",
           "save": "Uložit",
           "saved": "Kvóta pro {{email}}: {{size}}.",
-          "forecastNone": "nic naplánováno"
+          "forecastNone": "nic není naplánováno"
         }
       }
     },
@@ -6364,7 +6364,7 @@
         "audiobook": "Audioknihy",
         "podcast": "Podcasty",
         "radio": "Rádio",
-        "live": "Živé TV",
+        "live": "Živá TV",
         "unknown": "Neznámé"
       },
       "kinds": {
@@ -6374,7 +6374,7 @@
         "audiobook": "Audiokniha",
         "podcast": "Podcast",
         "radio": "Rádio",
-        "live": "Živé TV",
+        "live": "Živá TV",
         "recording": "Nahrávka"
       },
       "partial": {
@@ -6958,13 +6958,13 @@
       "kind": {
         "library": "Knihovna",
         "radio": "Rádio",
-        "livetv": "Živé TV",
+        "livetv": "Živá TV",
         "collections": "Kolekce",
         "picks": "Tipy"
       },
       "name": {
         "radio": "Rádio",
-        "livetv": "Živé TV",
+        "livetv": "Živá TV",
         "collections": "Kolekce",
         "picks": "Tipy uživatelů"
       },
@@ -7301,7 +7301,7 @@
       "overview": "Přehled",
       "areas": {
         "media": "Média",
-        "livetv": "Živé TV",
+        "livetv": "Živá TV",
         "people": "Uživatelé a zařízení",
         "home": "Úvodní stránka",
         "automation": "Automatizace",
@@ -7665,7 +7665,7 @@
         },
         "live": {
           "title": "Běží nahrávky",
-          "body": "{{what}}. Aktualizace je přeruší (mezera asi minuta).",
+          "body": "{{what}}. Aktualizace je přeruší (mezera asi jedné minuty).",
           "running_one": "Běží {{count}} nahrávka",
           "running_few": "Běží {{count}} nahrávky",
           "running_many": "Běží {{count}} nahrávky",
@@ -7793,7 +7793,7 @@
         "toUntagged": "Zobrazit chybějící štítky"
       },
       "liveSetup": "Přidat zdroj, zkontrolovat kanály, povolit účtům",
-      "liveOpen": "Otevřít živé TV",
+      "liveOpen": "Otevřít živou TV",
       "liveMore_one": "{{count}} další upozornění v živé TV",
       "liveMore_few": "{{count}} další upozornění v živé TV",
       "liveMore_many": "{{count}} dalšího upozornění v živé TV",
@@ -8522,22 +8522,22 @@
         "savedOff": "{{email}} už nesmí žádat o tituly."
       },
       "live": {
-        "title": "Živé TV",
-        "switch": "Živé TV",
-        "chip": "Živé TV",
-        "help": "Účet smí používat živé TV. Hlavní profil rozhoduje za své profily.",
+        "title": "Živá TV",
+        "switch": "Živá TV",
+        "chip": "Živá TV",
+        "help": "Účet smí používat živou TV. Hlavní profil rozhoduje za své profily.",
         "revoke": "Probíhající přehrávání živé TV v profilech skončí při uložení.",
-        "noAgeCheck": "Živé TV nemá kontrolu věku. Profily s věkovým omezením vidí všechny kanály, pokud jim to hlavní profil povolí.",
+        "noAgeCheck": "Živá TV nemá kontrolu věku. Profily s věkovým omezením vidí všechny kanály, pokud jim to hlavní profil povolí.",
         "on": "zapnuto",
         "off": "vypnuto",
         "summaryOn": "zapnuto · časový posun {{state}}",
         "timeshift": "Časový posun",
         "timeshiftHelp": "Pozastavení a přetáčení zpět až do okamžiku, kdy se divák naladil.",
-        "timeshiftLocked": "Časový posun vyžaduje „Živé TV“. Nejdřív zapněte živé TV.",
+        "timeshiftLocked": "Časový posun vyžaduje volbu „Živá TV“. Nejdřív zapněte živou TV.",
         "timeshiftRevoke": "Při uložení Slouchcat smaže běžící vyrovnávací paměti profilů. Kdo právě sleduje, sleduje dál živě.",
         "recordings": "Nahrávky",
         "recordingsHelp": "Soukromé nahrávky profilů v rámci kvóty účtu. Hlavní profil rozhoduje za své profily.",
-        "recordingsLocked": "Nahrávky vyžadují „Živé TV“. Nejdřív zapněte živé TV.",
+        "recordingsLocked": "Nahrávky vyžadují volbu „Živá TV“. Nejdřív zapněte živou TV.",
         "recordingsRevoke": "Běžící nahrávky skončí jako „přerušeno“. Naplánované nahrávky se pozastaví. Stávající nahrávky zůstanou uložené a počítají se do kvóty, ale profily je neuvidí, dokud se oprávnění nevrátí.",
         "revokeA12": "Hlavní profil může nahrávky svých profilů s věkovým omezením dál vidět a mazat, ale ne přehrávat.",
         "quota": "Kvóta pro nahrávky v GB",
@@ -8638,7 +8638,7 @@
         "noSecrets": "Záloha neobsahuje přihlašovací údaje: klíče, e-mailový server a bot Telegram poté zadejte znovu v části Integrace."
       },
       "live": {
-        "title": "Živé TV v záloze",
+        "title": "Živá TV v záloze",
         "summary": "Zdroje a kanály, žádné vyrovnávací paměti",
         "holds": "Nahrávky a vyrovnávací paměti nejsou součástí zálohy. Zálohují se zdroje, kanály, přiřazení a plány.",
         "secrets": "Záloha bez tajných údajů vymaže přístupové údaje zdrojů. Po obnově zadáte přístupy ke zdrojům znovu.",
@@ -8898,7 +8898,7 @@
         "metadata": "Metadata",
         "delivery": "Doručování",
         "system": "Systém",
-        "livetv": "Živé TV"
+        "livetv": "Živá TV"
       },
       "card": {
         "queued": "Ve frontě",
@@ -11079,9 +11079,9 @@
         "wish_review": "Přání: nutné schválení",
         "help": "Pro které události se zpráva posílá.",
         "helpAdmin": "Pro které události se zpráva posílá. „Chyby“ jsou jen pro správce.",
-        "live_reminder": "Živé TV: připomínky",
-        "live_recording_done": "Živé TV: nahrávka hotova",
-        "live_recording_failed": "Živé TV: nahrávka selhala"
+        "live_reminder": "Živá TV: připomínky",
+        "live_recording_done": "Živá TV: nahrávka hotova",
+        "live_recording_failed": "Živá TV: nahrávka selhala"
       },
       "unavailable": {
         "body": "Hlavní uživatel tento kanál nastavuje ve správě v části Integrace.",
@@ -12069,7 +12069,7 @@
   },
   "live": {
     "nav": {
-      "title": "Živé TV",
+      "title": "Živá TV",
       "count_one": "{{count, number}} kanál",
       "count_few": "{{count, number}} kanály",
       "count_many": "{{count, number}} kanálu",
@@ -12088,7 +12088,7 @@
       "reminders": "Připomínky"
     },
     "home": {
-      "title": "Živé TV",
+      "title": "Živá TV",
       "now": "Právě běží",
       "soon": "Brzy",
       "recent": "Naposledy sledované",
@@ -12376,7 +12376,7 @@
       "exitFullscreen": "Ukončit celou obrazovku",
       "help": "Klávesové zkratky",
       "keys": {
-        "title": "Klávesy v přehrávači živé TV",
+        "title": "Klávesy v přehrávači živé TV",
         "zap": "Další nebo předchozí kanál, také Page Up a Page Down",
         "pageUp": "Page Up",
         "pageDown": "Page Down",
@@ -12420,7 +12420,7 @@
     },
     "errors": {
       "unreachable": "Kanál {{channel}} teď není dostupný. Slouchcat to zkouší dál.",
-      "rightRevoked": "Živé TV už není pro tento profil povoleno.",
+      "rightRevoked": "Živá TV už není pro tento profil povolena.",
       "noTimeshift": "Pozastavení a přetáčení zpět nejsou pro tento profil povoleny.",
       "timeshiftUnavailable": "Přetáčení zpět teď není možné.",
       "notPlayable": "Tento kanál nelze na tomto zařízení přehrát.",
@@ -12549,7 +12549,7 @@
         "gaps_many": "{{count}} mezery šrafovaně",
         "gaps_other": "{{count}} mezer šrafovaně",
         "running": "Nahrává se",
-        "toEdge": "Na aktuální stav",
+        "toEdge": "Přejít na nejnovější místo",
         "loading": "Načítání „{{title}}“…",
         "ended": "Konec nahrávky",
         "again": "Přehrát znovu",
@@ -12593,21 +12593,21 @@
       "startsNow": "{{title}} začíná teď na kanálu {{channel}}"
     },
     "profile": {
-      "block": "Živé TV",
-      "liveTv": "Živé TV",
+      "block": "Živá TV",
+      "liveTv": "Živá TV",
       "liveTvHelp": "Sledujte televizi a prohlížejte program.",
       "recordings": "Nahrávky",
       "recordingsHelp": "Nahrávejte pořady. Nahrávky zabírají úložiště účtu.",
       "timeshift": "Časový posun",
-      "timeshiftHelp": "Pozastavte a přetáčejte živé TV zpět až do chvíle, kdy jste se naladili.",
-      "needsLive": "Nejdřív zapněte živé TV.",
+      "timeshiftHelp": "Pozastavte a přetáčejte živou TV zpět až do chvíle, kdy jste se naladili.",
+      "needsLive": "Nejdřív zapněte živou TV.",
       "on": "zapnuto",
       "off": "vypnuto",
-      "summary": "Živé TV: {{state}}",
-      "noAgeCheck": "Živé TV zobrazuje vše, co kanál vysílá. Slouchcat nekontroluje věková omezení kanálů ani pořadů.",
+      "summary": "Živá TV: {{state}}",
+      "noAgeCheck": "Živá TV zobrazuje vše, co kanál vysílá. Slouchcat nekontroluje věková omezení kanálů ani pořadů.",
       "capped": "Pro váš účet není povoleno. Správce serveru to může změnit.",
       "confirm": {
-        "title": "Zapnout živé TV pro profil {{name}}?",
+        "title": "Zapnout živou TV pro profil {{name}}?",
         "body": "Profil {{name}} pak uvidí všechny kanály a pořady bez kontroly věku.",
         "action": "Zapnout",
         "cancel": "Zrušit"
@@ -12996,7 +12996,7 @@
         "toScheduled": "K naplánovaným nahrávkám"
       },
       "warningKind": {
-        "quota": "Úložiště účtu",
+        "quota": "Kvóta",
         "storage": "Úložiště serveru",
         "server_busy": "Server vytížen",
         "channel_gone": "Kanál nedostupný",
@@ -13008,8 +13008,8 @@
         "dst_gap": "Letní a zimní čas"
       },
       "warning": {
-        "quota": "Vaše úložiště účtu pravděpodobně nebude stačit. Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
-        "quotaBytes": "Vaše úložiště účtu pravděpodobně nebude stačit (volné {{free}}, potřeba {{needed}}). Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
+        "quota": "Vaše kvóta pravděpodobně nebude stačit. Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
+        "quotaBytes": "Vaše kvóta pravděpodobně nebude stačit (volné {{free}}, potřeba {{needed}}). Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
         "storage": "Na serveru dochází úložiště pro nahrávky. V nahrávce může vzniknout mezera. Správce serveru je informován.",
         "server_busy": "V tuto dobu je na serveru naplánováno už mnoho nahrávek. Pokud nebude dost místa, tato nahrávka se nepořídí.",
         "channel_gone": "Kanál {{channel}} už není v nabídce. Nahrávání nemůže začít.",
@@ -13028,7 +13028,7 @@
         "title": "Nahrávky mých profilů",
         "intro": "Tady vidíte nahrávky profilů s věkovým omezením. Nahrávky profilů bez věkového omezení zůstávají soukromé.",
         "toProfiles": "Profily",
-        "noPlay": "K přehrávání potřebuje živé TV i váš profil.",
+        "noPlay": "K přehrávání potřebuje živou TV i váš profil.",
         "noPlayBody": "Prohlížet a mazat je přesto můžete, a uvolnit tak úložiště.",
         "scheduled_one": "Naplánováno: {{count, number}}",
         "scheduled_few": "Naplánováno: {{count, number}}",
