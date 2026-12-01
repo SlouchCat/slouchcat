@@ -59,6 +59,7 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
 	}
 	out.Counts.PrecautionIngests, out.Counts.ChannelsNotPermitted = o.PrecautionIngests, o.NotPermitted
+	out.Counts.PreloadsSkippedForRoom = o.PreloadsSkippedForRoom
 	if d := o.DeferredPermanent; d != nil {
 		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
 	}

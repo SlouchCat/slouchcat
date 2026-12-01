@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -113,6 +114,25 @@ type preloader struct {
 	// pending counts the preloads a plan is acquiring now, by channel: they count against
 	// preload_max before their hold exists (review of stage 3, M5).
 	pending map[int64]int
+	// noRoom counts the preloads that stayed away because a cap of the server left no room
+	// (receivers, byte budget, memory), since the start of the server: the counter «Vorladen
+	// mangels Platz unterlassen» of LA-01 (AK-L-361, X-3 of the eighth addendum to question 37).
+	noRoom atomic.Int64
+}
+
+// PreloadsSkippedForRoom is the number of preloads that stayed away for lack of room since the
+// start of the server; no channel is kept.
+func (s *Service) PreloadsSkippedForRoom() int64 {
+	if p, ok := s.pre.(*preloader); ok {
+		return p.noRoom.Load()
+	}
+	return 0
+}
+
+// preloadOverview adds the counter of preloads skipped for lack of room to the overview (LA-01).
+func (s *Service) preloadOverview(out *model.LiveOverview) {
+	n := s.PreloadsSkippedForRoom()
+	out.PreloadsSkippedForRoom = &n
 }
 
 // zapState is the zapping of one session.
@@ -515,6 +535,9 @@ func (p *preloader) plan(j planJob) {
 		case err != nil:
 			if !errors.Is(err, ErrShuttingDown) && ctx.Err() == nil {
 				st.failed[ch] = s.now() // refused (switch, resting), no room, no channel: silently
+				if errors.Is(err, model.ErrLiveCapacity) {
+					p.noRoom.Add(1)
+				}
 			}
 			p.mu.Unlock()
 			continue

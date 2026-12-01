@@ -17138,6 +17138,14 @@ export interface components {
                  */
                 precautionIngests?: number;
                 /**
+                 * Format: int64
+                 * @description Since contract 1.52.0 (AK-L-361, eighth addendum to question 37, X-3). Preloads that stayed
+                 *     away because a cap of the server left no room (receivers, byte budget, memory), counted since
+                 *     the start of the server («Vorladen mangels Platz unterlassen», LA-01 next to the precautionary
+                 *     reception). A number only, no channel.
+                 */
+                preloadsSkippedForRoom?: number;
+                /**
                  * @description Since contract 1.50.0. Channels the viewers see as `not_permitted`
                  *     (`LiveChannelState`), by the same rule as `LiveSource.counts.notPermitted`, each
                  *     counted once, also when several of its sources are blocked. So it can be less than

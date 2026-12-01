@@ -419,6 +419,7 @@ func (a *Admin) receptionOverview(out *model.LiveOverview) {
 		}
 	}
 	out.PrecautionIngests = &precaution
+	a.preloadOverview(out)
 	r := a.rcp
 	if r == nil {
 		return
