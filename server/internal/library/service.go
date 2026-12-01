@@ -85,6 +85,9 @@ type Service struct {
 	// browseRoots are the directories a new library root must lie below (WithBrowseRoots, E14);
 	// empty switches the rule off.
 	browseRoots []string
+	// liveRecordingRoots answers the folders of the live recordings, never a library root
+	// (WithLiveRecordingRoots, AK-L-148); nil refuses none.
+	liveRecordingRoots func(ctx context.Context) ([]string, error)
 	// deleteCheckFn replaces the check before «Auch die Dateien löschen» (a test seam for a
 	// read-only mount; nil outside tests, then paths.ReadOnlyAt and paths.MayDeleteIn decide).
 	deleteCheckFn func(root paths.Root, dir string) error

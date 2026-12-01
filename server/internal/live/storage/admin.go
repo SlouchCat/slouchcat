@@ -48,7 +48,10 @@ var virtualFS = []string{"proc", "sysfs", "devpts", "devtmpfs", "cgroup", "cgrou
 	"rpc_pipefs", "selinuxfs", "squashfs", "overlay"}
 
 // Storage answers the location with its health and use and the orphans: sums only.
-func (m *Manager) Storage(context.Context) (model.LiveStorage, error) {
+func (m *Manager) Storage(ctx context.Context) (model.LiveStorage, error) {
+	if !m.role.factory {
+		return m.recordingsStorage(ctx)
+	}
 	out := model.LiveStorage{Locations: []model.LiveStorageLocation{m.location()}}
 	if b := m.sessionBuffers(); b != nil {
 		st := b.Stats()
@@ -68,7 +71,10 @@ func (m *Manager) sessionBuffers() Buffers {
 // space of a missing location would be that of the disk below an empty mount point.
 func (m *Manager) location() model.LiveStorageLocation {
 	loc := m.snapshot()
-	out := model.LiveStorageLocation{Role: model.LiveStorageRoleTimeshift, Path: loc.Path, FSType: loc.FSType,
+	if !m.role.factory {
+		return m.describe(context.Background(), loc)
+	}
+	out := model.LiveStorageLocation{Role: m.role.name, Path: loc.Path, FSType: loc.FSType,
 		Health: loc.Health, HealthSince: loc.HealthSince, LastCheck: loc.CheckedAt, ReserveBytes: loc.ReserveBytes,
 		CapBytes: loc.CapBytes}
 	if loc.ID != 0 {
@@ -88,8 +94,9 @@ func (m *Manager) location() model.LiveStorageLocation {
 }
 
 // Candidates answers the folders the location may move to (15 LA-16, rule 4: no free typing): the
-// folder of the factory, then every writable mount that is neither the system, the cache, /config
-// nor a media folder. In sandbox mode only the folder of the factory (W-3).
+// folder of the factory (timeshift), then every writable mount that is neither the system, the
+// cache, /config nor a media folder. In sandbox mode only the folder of the factory (W-3), for the
+// role recordings <cache>/live/recordings (Z-2).
 func (m *Manager) Candidates(ctx context.Context) ([]model.LiveStorageCandidate, error) {
 	cur := m.snapshot()
 	if m.o.Sandbox {
@@ -116,7 +123,11 @@ func (m *Manager) Candidates(ctx context.Context) ([]model.LiveStorageCandidate,
 		found = append(found, p)
 	}
 	slices.Sort(found)
-	found = append([]string{m.factoryDir()}, slices.Compact(found)...)
+	found = slices.Compact(found)
+	factory := m.factoryDir()
+	if factory != "" {
+		found = append([]string{factory}, found...)
+	}
 	found = found[:min(len(found), maxCandidates)]
 	// Side by side, so that several shares that hang cost the time of one.
 	list, writable := make([]model.LiveStorageCandidate, len(found)), make([]bool, len(found))
@@ -127,7 +138,7 @@ func (m *Manager) Candidates(ctx context.Context) ([]model.LiveStorageCandidate,
 	wg.Wait()
 	var out []model.LiveStorageCandidate
 	for i, c := range list {
-		if i == 0 || writable[i] {
+		if i == 0 && factory != "" || writable[i] {
 			out = append(out, c)
 		}
 	}
@@ -229,7 +240,11 @@ func (m *Manager) Validate(ctx context.Context, path string) (model.LiveStorageV
 	if err != nil {
 		return model.LiveStorageValidation{}, err
 	}
-	return m.validate(path, media, mounts), nil
+	v := m.validate(path, media, mounts)
+	if !m.role.factory {
+		m.warnTimeshift(ctx, &v, path, mounts)
+	}
+	return v, nil
 }
 
 // validate checks the candidate path. The write probe comes last and only where the server may
@@ -293,7 +308,7 @@ func (m *Manager) checkFolder(ctx context.Context, path string, mayWrite bool) f
 	if err == nil {
 		defer func() { f.close() }()
 		if f.path == path {
-			if id, err := readMarker(f.r); err == nil {
+			if id, err := m.readMarker(f.r); err == nil {
 				s.owned = m.owned(path, id, f)
 				mayWrite = mayWrite && s.owned == nil
 			}

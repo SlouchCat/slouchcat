@@ -90,7 +90,26 @@ func newRig(t *testing.T) *rig {
 
 // manager is a server start on the same folders and database.
 func (r *rig) manager(sandbox bool) *Manager {
-	m := New(r.db, Options{CacheDir: r.cache, ConfigDir: r.config, Sandbox: sandbox, Notifier: r,
+	m := New(r.db, r.options(sandbox))
+	m.info = r.info
+	return m
+}
+
+// info is what the descriptor says, with the overrides of the rig.
+func (r *rig) info(d *os.File) (folderInfo, error) {
+	info, err := dirInfo(d)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	info.dev += r.dev
+	if r.fsType != "" {
+		info.fsType = r.fsType
+	}
+	return info, err
+}
+
+// options are those of a server start on the same folders and database.
+func (r *rig) options(sandbox bool) Options {
+	return Options{CacheDir: r.cache, ConfigDir: r.config, Sandbox: sandbox, Notifier: r,
 		MediaRoots: func(context.Context) ([]string, error) { return []string{r.media}, nil },
 		Logger:     slog.New(slog.DiscardHandler),
 		Free: func(dir string) (uint64, uint64, error) {
@@ -118,18 +137,7 @@ func (r *rig) manager(sandbox bool) *Manager {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			return r.now
-		}})
-	m.info = func(d *os.File) (folderInfo, error) {
-		info, err := dirInfo(d)
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		info.dev += r.dev
-		if r.fsType != "" {
-			info.fsType = r.fsType
-		}
-		return info, err
-	}
-	return m
+		}}
 }
 
 func (r *rig) set(fn func()) {

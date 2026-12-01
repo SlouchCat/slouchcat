@@ -3,10 +3,17 @@
 // on the first start with <cache>/live/timeshift, its marker file (a ULID), file system type and
 // device number, the write probe, the free space against the reserve, the health and the minute
 // check, the candidates and the validation of a new folder. The start buffer has no location: it
-// lives in memory (E-28-10 (b)); the role recordings comes with stage 5.
+// lives in memory (E-28-10 (b)).
 //
 // Manager fulfils timeshift.Space and api.LiveStorageService for the role timeshift. It sends
 // nothing itself; the notice «Speicher» goes through Notifier.
+//
+// Since stage 5 (11-dvr.md 10, recordings.go) Recordings keeps the location «Aufnahmen» with a
+// Manager of its own: its marker .slouchcat-live-store (Z-15), the reserve max(20 GB, 5 %), the
+// limit «insgesamt höchstens», no location until the administrator chooses one (Z-3, in sandbox
+// mode only <cache>/live/recordings, Z-2), an earlier location read_only until it is empty
+// (E-28-51 (A)), and the orphan files, only counted (11 10.7, Z-4). It fulfils dvr.Space and
+// api.LiveRecordingStorageService.
 package storage
 
 import (
@@ -27,7 +34,8 @@ const (
 // Location is the active row of a role in live_storage with what the checks found.
 type Location struct {
 	ID           int64
-	Role         string // model.LiveStorageRoleTimeshift
+	Role         string // model.LiveStorageRoleTimeshift or model.LiveStorageRoleRecordings
+	Status       string // model.LiveStorageActive; read_only: an earlier location «Aufnahmen»
 	Path         string
 	MarkerID     string // the content of the marker file (ULID, 26 characters)
 	FSType       string

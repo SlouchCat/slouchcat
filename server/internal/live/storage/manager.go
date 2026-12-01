@@ -29,6 +29,8 @@ const (
 	// The reserve: the larger of 5 GB and 5 % of the volume, the formula of catalog.BelowReserve.
 	defaultReserveBytes = 5_000_000_000
 	defaultReservePct   = 5
+	// The reserve of the location «Aufnahmen»: the larger of 20 GB and 5 % (11 8.3, 04 14.6).
+	recordingsReserveBytes = 20_000_000_000
 	// The factory cap: the smaller of 20 % of the free space at the set-up and 50 GB (W-7).
 	factoryCapPct = 20
 	factoryCapMax = 50_000_000_000
@@ -82,19 +84,44 @@ type Options struct {
 	// Free returns the free and the total bytes of the volume of dir (nil: statfs). Tests set a
 	// test free space (O-7).
 	Free func(dir string) (free, total uint64, err error)
+	// Accounts returns the use of the location «Aufnahmen» per account (LA-16; the role
+	// recordings only, may be nil).
+	Accounts func(ctx context.Context) ([]model.LiveStorageAccount, error)
 	// Mounts returns the mounts (nil: /proc/self/mountinfo).
 	Mounts func() ([]Mount, error)
 	Now    func() time.Time
 	Logger *slog.Logger
 }
 
+// role is what differs between the locations of the two roles.
+type role struct {
+	name         string // model.LiveStorageRoleTimeshift or model.LiveStorageRoleRecordings
+	marker       string // the marker file
+	reserveBytes int64  // the reserve of the factory, with defaultReservePct
+	// factory: the server sets up <cache>/live/<name> on its own at the start (timeshift). Without
+	// it there is no location until the administrator chooses one, and <cache>/live/<name> is the
+	// only candidate in sandbox mode (recordings, interpretations Z-2 and Z-3).
+	factory bool
+	ownDir  func(name string) bool // a folder of the own pattern: a session buffer, a recording
+}
+
+var (
+	roleTimeshift = role{name: model.LiveStorageRoleTimeshift, marker: markerName, reserveBytes: defaultReserveBytes,
+		factory: true, ownDir: timeshift.IsBufferDir}
+	roleRecordings = role{name: model.LiveStorageRoleRecordings, marker: recordingsMarker,
+		reserveBytes: recordingsReserveBytes, ownDir: isRecordingDir}
+)
+
 // Manager keeps the location «Timeshift» (10 10, T-25). It fulfils timeshift.Space and
 // api.LiveStorageService; its methods may be called from any goroutine. Call Start before the
-// first buffer, SetBuffers once the pool exists, and run Run.
+// first buffer, SetBuffers once the pool exists, and run Run. Recordings keeps the location
+// «Aufnahmen» with a Manager of its own.
 type Manager struct {
 	db   *store.DB
 	read *liveq.Queries
 	o    Options
+	role role
+	rec  *recState                          // the role recordings only
 	info func(*os.File) (folderInfo, error) // dirInfo; tests replace it
 
 	stepTimeout time.Duration // tests shorten it
@@ -118,8 +145,10 @@ type Manager struct {
 	dirty chan struct{} // cur changed outside a check; Run saves it
 }
 
-// New returns a Manager over db. Start loads or creates the location.
-func New(db *store.DB, o Options) *Manager {
+// New returns a Manager of the location «Timeshift» over db. Start loads or creates the location.
+func New(db *store.DB, o Options) *Manager { return newManager(db, o, roleTimeshift) }
+
+func newManager(db *store.DB, o Options, r role) *Manager {
 	if o.Free == nil {
 		o.Free = volumeFree
 	}
@@ -132,7 +161,7 @@ func New(db *store.DB, o Options) *Manager {
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
-	return &Manager{db: db, read: liveq.New(db.Read), o: o, info: dirInfo, old: map[int64]Location{}, left: map[int64]bool{},
+	return &Manager{db: db, read: liveq.New(db.Read), o: o, role: r, info: dirInfo, old: map[int64]Location{}, left: map[int64]bool{},
 		stepTimeout: stepTimeout, hangLimit: hangLimit, workers: map[string]*worker{},
 		notified: map[string]bool{}, dirty: make(chan struct{}, 1)}
 }
@@ -144,7 +173,14 @@ func (m *Manager) SetBuffers(b Buffers) {
 	m.buffers = b
 }
 
-func (m *Manager) factoryDir() string { return filepath.Join(m.o.CacheDir, "live", "timeshift") }
+// factoryDir is the folder of the factory, <cache>/live/<role>; empty for a role without one
+// outside sandbox mode.
+func (m *Manager) factoryDir() string {
+	if !m.role.factory && !m.o.Sandbox {
+		return ""
+	}
+	return filepath.Join(m.o.CacheDir, "live", m.role.name)
+}
 
 // Start loads the location and checks it. Without a row it sets up the folder of the factory; a
 // folder that cannot be set up is a state of the location and no error (10 10.3), and every
@@ -152,7 +188,7 @@ func (m *Manager) factoryDir() string { return filepath.Join(m.o.CacheDir, "live
 func (m *Manager) Start(ctx context.Context) error {
 	m.setMu.Lock()
 	defer m.setMu.Unlock()
-	row, err := m.read.GetLiveStorageActive(ctx, model.LiveStorageRoleTimeshift)
+	row, err := m.read.GetLiveStorageActive(ctx, m.role.name)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("live storage: %w", err)
 	}
@@ -160,6 +196,12 @@ func (m *Manager) Start(ctx context.Context) error {
 		m.mu.Lock()
 		m.cur = fromRow(row)
 		m.mu.Unlock()
+	}
+	if !m.role.factory {
+		if err := m.loadReadOnly(ctx); err != nil {
+			return err
+		}
+		return m.check(ctx)
 	}
 	rows, err := m.read.ListLiveStorageCleanup(ctx)
 	if err != nil {
@@ -223,7 +265,7 @@ func (m *Manager) setupFactory(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.cur.Role, m.cur.Path, m.cur.ReserveBytes = model.LiveStorageRoleTimeshift, m.factoryDir(), defaultReserveBytes
+	m.cur.Role, m.cur.Path, m.cur.ReserveBytes = m.role.name, m.factoryDir(), m.role.reserveBytes
 	m.cur.CheckedAt = m.o.Now()
 	m.setHealthLocked(health, 0, 0)
 	return nil
@@ -240,7 +282,7 @@ func (m *Manager) makeFactoryDir() error {
 		return err
 	}
 	defer r.Close()
-	rel := filepath.Join("live", "timeshift")
+	rel := filepath.Join("live", m.role.name)
 	if err := r.MkdirAll(rel, dirMode); err != nil {
 		return err
 	}
@@ -250,6 +292,9 @@ func (m *Manager) makeFactoryDir() error {
 // use makes loc the location in use. Its row replaces the old one under a higher id; running
 // buffers keep the old location, which is cleaned up once they ended. Called under setMu.
 func (m *Manager) use(ctx context.Context, loc Location) error {
+	if !m.role.factory {
+		return m.useRecordings(ctx, loc)
+	}
 	loc, rows, err := m.insert(ctx, loc)
 	if err != nil {
 		return fmt.Errorf("live storage: save location: %w", err)
@@ -313,7 +358,7 @@ func (m *Manager) setLeft(rows []liveq.LiveStorageCleanup) {
 	for _, r := range rows {
 		m.left[r.ID] = true
 		if _, ok := m.old[r.ID]; !ok {
-			m.old[r.ID] = Location{ID: r.ID, Role: model.LiveStorageRoleTimeshift, Path: r.Path, MarkerID: r.MarkerID,
+			m.old[r.ID] = Location{ID: r.ID, Role: m.role.name, Path: r.Path, MarkerID: r.MarkerID,
 				FSType: r.FsType, DeviceNo: r.DeviceNo.Int64, ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}
 		}
 	}
@@ -322,7 +367,7 @@ func (m *Manager) setLeft(rows []liveq.LiveStorageCleanup) {
 func nullInt(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: v != 0} }
 
 func fromRow(r liveq.LiveStorage) Location {
-	return Location{ID: r.ID, Role: r.Role, Path: r.Path, MarkerID: r.MarkerID, FSType: r.FsType,
+	return Location{ID: r.ID, Role: r.Role, Status: r.Status, Path: r.Path, MarkerID: r.MarkerID, FSType: r.FsType,
 		DeviceNo: r.DeviceNo.Int64, ReserveBytes: r.ReserveBytes, ReservePct: int(r.ReservePct.Int64),
 		CapBytes: r.CapBytes.Int64, Health: r.Health, HealthSince: time.UnixMilli(r.HealthSince),
 		CheckedAt: time.UnixMilli(r.CheckedAt), CreatedAt: time.UnixMilli(r.CreatedAt)}
@@ -332,8 +377,14 @@ func fromRow(r liveq.LiveStorage) Location {
 // system and mount, then the write probe and the free space. Without a row it tries the set-up of
 // the factory again. Called under setMu.
 func (m *Manager) check(ctx context.Context) error {
+	if !m.role.factory {
+		defer m.checkRecordings(ctx)
+	}
 	loc := m.snapshot()
 	if loc.ID == 0 {
+		if !m.role.factory {
+			return nil // no location until the administrator chooses one (Z-3)
+		}
 		return m.setupFactory(ctx)
 	}
 	e, err := step(m, loc.Path, func(ctx context.Context) (examined, error) { return m.examine(ctx, loc) })
@@ -474,7 +525,7 @@ func (m *Manager) reportLocked(free, total uint64) {
 		defer m.reports.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
 		defer cancel()
-		m.o.Notifier.LiveStorageProblem(ctx, model.LiveStorageRoleTimeshift, health, toInt64(free), reserve, since)
+		m.o.Notifier.LiveStorageProblem(ctx, m.role.name, health, toInt64(free), reserve, since)
 	}()
 }
 
@@ -550,6 +601,9 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	}
 	reserve := reserveOf(loc, total)
 	spare = toInt64(free) - reserve
+	if err := m.capRoom(loc, need); err != nil {
+		return spare, err
+	}
 	if spare < max(need, 0) {
 		m.found(p.ID, HealthFull, free, total)
 		return spare, fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, timeshift.ErrStorageFull)

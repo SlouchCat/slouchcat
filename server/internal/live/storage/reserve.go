@@ -47,6 +47,15 @@ func (m *Manager) SetReserve(ctx context.Context, u model.LiveStorageReserveUpda
 		m.setMu.Unlock()
 		return model.LiveStorageLocation{}, fmt.Errorf("live storage: save reserve: %w", err)
 	}
+	if !m.role.factory { // the read_only locations «Aufnahmen» keep their rows
+		for _, old := range m.locations()[1:] {
+			if err := liveq.New(m.db.Write).UpdateLiveStorageReserve(ctx, liveq.UpdateLiveStorageReserveParams{ID: old.ID,
+				ReserveBytes: r.Bytes, ReservePct: nullInt(int64(r.Pct))}); err != nil {
+				m.setMu.Unlock()
+				return model.LiveStorageLocation{}, fmt.Errorf("live storage: save reserve: %w", err)
+			}
+		}
+	}
 	m.mu.Lock()
 	m.cur.ReserveBytes, m.cur.ReservePct = r.Bytes, r.Pct
 	for id, old := range m.old {
@@ -81,7 +90,7 @@ func (m *Manager) reserve() Location {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cur.ID == 0 {
-		return Location{ReserveBytes: defaultReserveBytes, ReservePct: defaultReservePct}
+		return Location{ReserveBytes: m.role.reserveBytes, ReservePct: defaultReservePct}
 	}
 	return Location{ReserveBytes: m.cur.ReserveBytes, ReservePct: m.cur.ReservePct}
 }
