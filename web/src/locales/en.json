@@ -11948,7 +11948,7 @@
         "saved": "“{{title}}” will be recorded.",
         "changedSaved": "Recording changed.",
         "cancelRecording": "Cancel recording",
-        "begun": "The early start has begun. Start early and end late can no longer be changed.",
+        "begun": "The pre-roll has already begun. Pre-roll and post-roll can no longer be changed.",
         "past": "This programme is already over.",
         "noEpg": "There is no programme data for this channel. Record a time instead.",
         "changed": "The recording has changed in the meantime. Close the dialog and try again.",

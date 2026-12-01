@@ -11945,7 +11945,7 @@
         "saved": "«{{title}}» blir tatt opp.",
         "changedSaved": "Opptaket er endret.",
         "cancelRecording": "Avbryt opptaket",
-        "begun": "Den tidlige starten har allerede begynt. Start tidligere og slutt senere kan ikke lenger endres.",
+        "begun": "Marginen før har allerede begynt. Margin før og etter kan ikke lenger endres.",
         "past": "Dette programmet er allerede over.",
         "noEpg": "Det finnes ingen programdata for denne kanalen. Ta opp et tidsrom i stedet.",
         "changed": "Opptaket er endret i mellomtiden. Lukk dialogen og prøv igjen.",

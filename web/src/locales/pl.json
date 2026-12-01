@@ -12913,7 +12913,7 @@
         "saved": "Zaplanowano nagranie: „{{title}}”.",
         "changedSaved": "Zmieniono nagranie.",
         "cancelRecording": "Anuluj nagranie",
-        "begun": "Wcześniejszy start już się rozpoczął. Opcji „Zacznij wcześniej” i „Zakończ później” nie można już zmienić.",
+        "begun": "Margines przed już się rozpoczął. Marginesów przed i po nie można już zmienić.",
         "past": "Ten program już się skończył.",
         "noEpg": "Dla tego kanału nie ma danych programowych. Zamiast tego nagraj zakres czasu.",
         "changed": "Nagranie zmieniło się w międzyczasie. Zamknij okno i spróbuj ponownie.",

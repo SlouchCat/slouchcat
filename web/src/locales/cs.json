@@ -12913,7 +12913,7 @@
         "saved": "Nahrávání naplánováno: „{{title}}“.",
         "changedSaved": "Nahrávání změněno.",
         "cancelRecording": "Zrušit nahrávání",
-        "begun": "Předstih už začal. Volby „Začít dříve“ a „Skončit později“ už nelze změnit.",
+        "begun": "Předstih už začal. Předstih a přesah už nelze změnit.",
         "past": "Tento pořad už skončil.",
         "noEpg": "Pro tento kanál nejsou data o programu. Nahrajte místo toho časový úsek.",
         "changed": "Nahrávání se mezitím změnilo. Zavřete dialog a zkuste to znovu.",
