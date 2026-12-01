@@ -348,6 +348,19 @@ func (q *Queries) CountLiveChannelPresentStreams(ctx context.Context, channelID 
 	return count, err
 }
 
+const countLiveChannelRules = `-- name: CountLiveChannelRules :one
+SELECT count(*) FROM live_recording_rules WHERE channel_id = ?
+`
+
+// Stage 6 (LA-06, X-5): the recording rules of all profiles on the channel, a number only; a series
+// on all channels has no channel.
+func (q *Queries) CountLiveChannelRules(ctx context.Context, channelID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLiveChannelRules, channelID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countQueuedLiveLogos = `-- name: CountQueuedLiveLogos :one
 SELECT count(*) FROM live_channels WHERE logo_state = 'queued' AND deleted_at IS NULL
 `

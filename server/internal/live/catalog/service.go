@@ -63,11 +63,15 @@ type SourceChange struct {
 }
 
 // ChannelChange is told after a channel was enabled, disabled or deleted. Disabling ends nothing
-// that runs (T-29); a deleted channel is a tombstone.
+// that runs (T-29); a deleted channel is a tombstone. Returned (stage 6, 11 2.1 «Sender wieder
+// sichtbar»): the channel is visible again, enabled again while it is present, or found again by
+// an import of its list while it is enabled (then Enabled is true as well); the recording rules
+// plan it again.
 type ChannelChange struct {
 	ChannelID int64
 	Enabled   bool
 	Deleted   bool
+	Returned  bool
 }
 
 // Options configure New.

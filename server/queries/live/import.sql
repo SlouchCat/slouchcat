@@ -105,10 +105,13 @@ WHERE missing_since IS NULL AND deleted_at IS NULL
   AND id IN (SELECT s.channel_id FROM live_channel_streams s WHERE s.source_id = @source_id)
   AND NOT EXISTS (SELECT 1 FROM live_channel_streams s WHERE s.channel_id = live_channels.id AND s.missing_since IS NULL);
 
--- name: ClearLiveSourceChannelsMissing :exec
+-- name: ClearLiveSourceChannelsMissing :many
+-- A missing channel is back once one of its source entries is. Stage 6: the enabled ones are visible
+-- again (11 2.1, the channel is visible again), the import tells them after its commit.
 UPDATE live_channels SET missing_since = NULL, updated_at = @now
 WHERE missing_since IS NOT NULL AND deleted_at IS NULL
-  AND id IN (SELECT s.channel_id FROM live_channel_streams s WHERE s.source_id = @source_id AND s.missing_since IS NULL);
+  AND id IN (SELECT s.channel_id FROM live_channel_streams s WHERE s.source_id = @source_id AND s.missing_since IS NULL)
+RETURNING id, enabled;
 
 -- name: InsertLiveSourceImport :one
 INSERT INTO live_source_imports (source_id, trigger, started_at, outcome)

@@ -26,7 +26,9 @@ import (
 // come with stages 2 and 5 (interpretation B-10). Stage 5 (07 7.4, 10.4, 08 3.8): the appointments
 // of the recordings move to the channel that stays, one per profile and programme or time (the
 // others are cancelled with the reason merged, RD-11); a merge while a channel given up records is
-// refused (409 live_conflict running), recordings that ran keep their channel id and name.
+// refused (409 live_conflict running), recordings that ran keep their channel id and name. Stage 6
+// (07 7.4, interpretation Z-22): the recording rules move too, united with an equal rule of the
+// profile on the channel that stays (mergeRules); a deleted channel ends its rules (tombstone).
 
 const maxMergeChannels = 20 // contract LiveMergeRequest.mergeIds
 
@@ -406,6 +408,9 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 	if err := q.CancelLiveMergeRecordings(ctx, liveq.CancelLiveMergeRecordingsParams{Now: now, FromChannel: from}); err != nil {
 		return fmt.Errorf("merge live recordings: %w", err)
 	}
+	if err := mergeRules(ctx, q, keep, id, now); err != nil { // stage 6, before the tombstone ends them
+		return err
+	}
 	if union {
 		if err := q.UniteLiveMergeGroups(ctx, liveq.UniteLiveMergeGroupsParams{FromChannel: id, ToChannel: keep}); err != nil {
 			return fmt.Errorf("unite live groups: %w", err)
@@ -432,6 +437,82 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 	}
 	return nil
 }
+
+// mergeRules moves the recording rules of the channel id given up to keep (stage 6; 07 7.4, 10.4).
+// A rule of the same profile and the same series or time on keep is united with it (interpretation
+// Z-22): the older rule stays with its filters and N, the rows and the episode memory of the other
+// come to it, the other goes. Only this command of the administrator moves rules; an import never
+// does (RD-02, AK-L-323).
+func mergeRules(ctx context.Context, q *liveq.Queries, keep, id, now int64) error {
+	rules, err := q.ListLiveMergeRules(ctx, liveq.ListLiveMergeRulesParams{ToChannel: sql.NullInt64{Int64: keep, Valid: true},
+		FromChannel: sql.NullInt64{Int64: id, Valid: true}})
+	if err != nil {
+		return fmt.Errorf("list live recording rules: %w", err)
+	}
+	for _, r := range rules {
+		if !r.KeepRuleID.Valid {
+			continue
+		}
+		stay, gone := r.KeepRuleID.String, r.ID
+		if older(r.CreatedAt, r.ID, r.KeepCreatedAt.Int64, r.KeepRuleID.String) {
+			stay, gone = r.ID, r.KeepRuleID.String
+		}
+		if err := uniteRules(ctx, q, stay, gone, now); err != nil {
+			return err
+		}
+	}
+	if err := q.MoveLiveMergeRules(ctx, liveq.MoveLiveMergeRulesParams{ToChannel: sql.NullInt64{Int64: keep, Valid: true},
+		Now: now, FromChannel: sql.NullInt64{Int64: id, Valid: true}}); err != nil {
+		return fmt.Errorf("move live recording rules: %w", err)
+	}
+	return nil
+}
+
+// uniteRules gives the rows and the episode memory of the rule gone to the rule stay and deletes
+// gone. Of two rows with one key (RD-09) the older stays; the younger gives its key back (r:<id>)
+// and, as an appointment, is cancelled with the reason merged. When only one of the two is an
+// appointment, the appointment goes: a recording or a running one is never undone.
+func uniteRules(ctx context.Context, q *liveq.Queries, stay, gone string, now int64) error {
+	doubles, err := q.ListLiveMergeRuleDoubles(ctx, liveq.ListLiveMergeRuleDoublesParams{StayRule: nstring(stay), GoneRule: nstring(gone)})
+	if err != nil {
+		return fmt.Errorf("list live recording doubles: %w", err)
+	}
+	for _, d := range doubles {
+		drop := d.GoneRow
+		goneFirst := older(d.GoneCreatedAt, d.GoneRow, d.StayCreatedAt, d.StayRow)
+		if (appointment(d.GoneState) == appointment(d.StayState) && goneFirst) || (appointment(d.StayState) && !appointment(d.GoneState)) {
+			drop = d.StayRow
+		}
+		if err := q.DropLiveMergeRuleDouble(ctx, liveq.DropLiveMergeRuleDoubleParams{Now: now, ID: drop}); err != nil {
+			return fmt.Errorf("drop live recording double: %w", err)
+		}
+	}
+	if err := q.MoveLiveMergeRuleRows(ctx, liveq.MoveLiveMergeRuleRowsParams{StayRule: nstring(stay), Now: now, GoneRule: nstring(gone)}); err != nil {
+		return fmt.Errorf("move live recordings of a rule: %w", err)
+	}
+	if err := q.MoveLiveMergeRuleEpisodes(ctx, liveq.MoveLiveMergeRuleEpisodesParams{StayRule: stay, GoneRule: gone}); err != nil {
+		return fmt.Errorf("move live rule episodes: %w", err)
+	}
+	if err := q.DeleteLiveMergeRule(ctx, gone); err != nil {
+		return fmt.Errorf("delete live recording rule: %w", err)
+	}
+	if err := q.TouchLiveMergeRule(ctx, liveq.TouchLiveMergeRuleParams{Now: now, ID: stay}); err != nil {
+		return fmt.Errorf("touch live recording rule: %w", err)
+	}
+	return nil
+}
+
+// older reports whether the row (created a, id a) came before the row (created b, id b); the ids
+// are ULIDs, so they order a tie.
+func older(a int64, aID string, b int64, bID string) bool {
+	return a < b || (a == b && aID < bID)
+}
+
+// appointment reports whether a row of a rule is an appointment that has not begun (scheduled or
+// suspended): only such a row is cancelled as a double.
+func appointment(state string) bool { return state == "scheduled" || state == "suspended" }
+
+func nstring(s string) sql.NullString { return sql.NullString{String: s, Valid: true} }
 
 // takeLogo sets the logo of channel from on the channel that stays: an own address is encrypted
 // anew for its row (07 6.2), a stored logo is copied under the same hash; what cannot be copied

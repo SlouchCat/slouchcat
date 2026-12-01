@@ -445,6 +445,7 @@ type importRun struct {
 // of it, so an abort leaves everything as it was.
 func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSource, pl *plan, run importRun, validators *liveq.SetLiveSourceValidatorsParams) error {
 	start := time.Now()
+	var returned []int64 // the enabled channels found again
 	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
 		// The plan decided local_not_allowed with the fixed targets of this rule revision: a
@@ -553,8 +554,15 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 		if err := q.MarkLiveSourceChannelsMissing(ctx, liveq.MarkLiveSourceChannelsMissingParams{SourceID: sourceID, Now: sql.NullInt64{Int64: now, Valid: true}}); err != nil {
 			return fmt.Errorf("mark live channels missing: %w", err)
 		}
-		if err := q.ClearLiveSourceChannelsMissing(ctx, liveq.ClearLiveSourceChannelsMissingParams{SourceID: sourceID, Now: now}); err != nil {
+		back, err := q.ClearLiveSourceChannelsMissing(ctx, liveq.ClearLiveSourceChannelsMissingParams{SourceID: sourceID, Now: now})
+		if err != nil {
 			return fmt.Errorf("live channels back: %w", err)
+		}
+		returned = returned[:0]
+		for _, b := range back {
+			if b.Enabled == 1 {
+				returned = append(returned, b.ID)
+			}
 		}
 		skipped, err := s.syncSourceGroups(ctx, q, sourceID, src.TakeGroups == 1, now)
 		if err != nil {
@@ -587,6 +595,10 @@ func (s *Service) apply(ctx context.Context, sourceID int64, src liveq.LiveSourc
 	s.mu.Unlock()
 	if err == nil {
 		s.tellEPGMapping(ctx, 0) // new channels and changed ids get mapped (09 5.2)
+		// Stage 6: the enabled channels found again are visible again (11 2.1).
+		for _, id := range returned {
+			s.tellChannel(ChannelChange{ChannelID: id, Enabled: true, Returned: true})
+		}
 	}
 	return err
 }
@@ -808,6 +820,12 @@ func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, no
 	if err := q.CancelLiveTombstoneRecordings(ctx, liveq.CancelLiveTombstoneRecordingsParams{Now: now,
 		ChannelID: sql.NullInt64{Int64: channelID, Valid: true}}); err != nil {
 		return fmt.Errorf("cancel live recordings: %w", err)
+	}
+	// Stage 6 (07 10.4): its recording rules end as channel_gone; a series on all channels has no
+	// channel and stays active. A merge moved its rules before (mergeRules).
+	if err := q.EndLiveTombstoneRules(ctx, liveq.EndLiveTombstoneRulesParams{Now: now,
+		ChannelID: sql.NullInt64{Int64: channelID, Valid: true}}); err != nil {
+		return fmt.Errorf("end live recording rules: %w", err)
 	}
 	if _, err := q.TombstoneLiveChannel(ctx, liveq.TombstoneLiveChannelParams{ID: channelID, Now: sql.NullInt64{Int64: now, Valid: true}}); err != nil {
 		return fmt.Errorf("tombstone live channel: %w", err)

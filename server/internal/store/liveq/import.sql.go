@@ -10,10 +10,11 @@ import (
 	"database/sql"
 )
 
-const clearLiveSourceChannelsMissing = `-- name: ClearLiveSourceChannelsMissing :exec
+const clearLiveSourceChannelsMissing = `-- name: ClearLiveSourceChannelsMissing :many
 UPDATE live_channels SET missing_since = NULL, updated_at = ?1
 WHERE missing_since IS NOT NULL AND deleted_at IS NULL
   AND id IN (SELECT s.channel_id FROM live_channel_streams s WHERE s.source_id = ?2 AND s.missing_since IS NULL)
+RETURNING id, enabled
 `
 
 type ClearLiveSourceChannelsMissingParams struct {
@@ -21,9 +22,34 @@ type ClearLiveSourceChannelsMissingParams struct {
 	SourceID int64
 }
 
-func (q *Queries) ClearLiveSourceChannelsMissing(ctx context.Context, arg ClearLiveSourceChannelsMissingParams) error {
-	_, err := q.db.ExecContext(ctx, clearLiveSourceChannelsMissing, arg.Now, arg.SourceID)
-	return err
+type ClearLiveSourceChannelsMissingRow struct {
+	ID      int64
+	Enabled int64
+}
+
+// A missing channel is back once one of its source entries is. Stage 6: the enabled ones are visible
+// again (11 2.1, the channel is visible again), the import tells them after its commit.
+func (q *Queries) ClearLiveSourceChannelsMissing(ctx context.Context, arg ClearLiveSourceChannelsMissingParams) ([]ClearLiveSourceChannelsMissingRow, error) {
+	rows, err := q.db.QueryContext(ctx, clearLiveSourceChannelsMissing, arg.Now, arg.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClearLiveSourceChannelsMissingRow{}
+	for rows.Next() {
+		var i ClearLiveSourceChannelsMissingRow
+		if err := rows.Scan(&i.ID, &i.Enabled); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countLiveSourceImportItems = `-- name: CountLiveSourceImportItems :one
