@@ -97,7 +97,7 @@ class LiveNotificationsScreenTest {
 
     private val entries = listOf(
         liveEntry(1, Notification.Kind.LIVE_REMINDER, NotificationLive(ref = "1-1-aa", title = "Testsendung", channelId = 1, channelName = "Testsender 1", at = AT)),
-        liveEntry(2, Notification.Kind.LIVE_SCHEDULE_MOVED, NotificationLive(ref = "2-2-bb", title = "Testkrimi", channelId = 2, channelName = "Testsender 2", at = AT + 600_000, previousAt = AT)),
+        liveEntry(2, Notification.Kind.LIVE_SCHEDULE_MOVED, NotificationLive(ref = "2-2-bb", title = "Testkrimi", channelId = 2, channelName = "Testsender 2", at = AT + 600_000, previousAt = AT, reason = "moved")),
         liveEntry(3, Notification.Kind.LIVE_REMINDER_DROPPED, NotificationLive(ref = "3-3-cc", title = "Testshow")),
         liveEntry(4, Notification.Kind.UNKNOWN_DEFAULT_OPEN_API, null),
     )

@@ -42,7 +42,12 @@ import com.slouchcat.core.browse.notifications.ChannelSettingsViewModel
 import com.slouchcat.core.browse.notifications.NotificationsMessage
 import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.app.mobile.live.LiveProfileRecordingsRoute
+import com.slouchcat.app.mobile.live.LiveRecordingRoute
+import com.slouchcat.app.mobile.live.LiveRecordingsRoute
 import com.slouchcat.app.mobile.live.LiveRemindersRoute
+import com.slouchcat.app.mobile.live.LiveScheduledRoute
+import com.slouchcat.app.mobile.live.LiveWarningsRoute
 import com.slouchcat.app.mobile.live.LiveWatchRoute
 import com.slouchcat.core.media.DevicePush
 import com.slouchcat.core.media.LiveInboxTarget
@@ -103,10 +108,17 @@ class NotificationsFeature(
                     override fun onMore() = vm.onMore()
                     override fun onOpen(entry: Notification) {
                         val target = vm.onOpen(entry)
-                        // An entry about live TV (stage 2): its channel or the reminders; information only otherwise.
+                        // An entry about live TV (stage 2): its channel or the reminders; since stage 5 the
+                        // recording, the appointments, the warnings, «Aufnahmen meiner Profile» or the own
+                        // recordings (a page that is not registered, no right: nothing); information only otherwise.
                         when (val live = entry.liveTarget()) {
                             is LiveInboxTarget.Channel -> return navigator.opener(LiveWatchRoute(live.channelId))?.invoke() ?: Unit
                             LiveInboxTarget.Reminders -> return navigator.opener(LiveRemindersRoute)?.invoke() ?: Unit
+                            is LiveInboxTarget.Recording -> return navigator.opener(LiveRecordingRoute(live.recordingId))?.invoke() ?: Unit
+                            LiveInboxTarget.Recordings -> return navigator.opener(LiveRecordingsRoute)?.invoke() ?: Unit
+                            LiveInboxTarget.Scheduled -> return navigator.opener(LiveScheduledRoute)?.invoke() ?: Unit
+                            LiveInboxTarget.Warnings -> return navigator.opener(LiveWarningsRoute)?.invoke() ?: Unit
+                            LiveInboxTarget.ProfileRecordings -> return navigator.opener(LiveProfileRecordingsRoute)?.invoke() ?: Unit
                             LiveInboxTarget.None -> return
                             null -> Unit
                         }

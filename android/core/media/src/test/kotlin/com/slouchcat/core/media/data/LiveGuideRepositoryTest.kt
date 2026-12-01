@@ -5,6 +5,7 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.ClientIdentity
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.SlouchcatHttp
+import com.slouchcat.core.api.generated.models.LiveRecordingBrief
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.api.generated.models.Notification
 import com.slouchcat.core.api.generated.models.NotificationPage
@@ -12,6 +13,8 @@ import com.slouchcat.core.media.InboxKind
 import com.slouchcat.core.media.LiveInboxTarget
 import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.inboxKind
+import com.slouchcat.core.media.isRecording
+import com.slouchcat.core.media.liveFailReason
 import com.slouchcat.core.media.liveTarget
 import com.slouchcat.core.media.target
 import kotlinx.coroutines.test.runTest
@@ -170,7 +173,7 @@ class LiveGuideRepositoryTest {
             NotificationPage.serializer(),
             """{"notifications":[
               {"id":1,"kind":"live_reminder","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","title":"Testsendung","channelId":5,"channelName":"Testsender 5","at":1,"leadMinutes":5}},
-              {"id":2,"kind":"live_schedule_moved","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","at":2,"previousAt":1}},
+              {"id":2,"kind":"live_schedule_moved","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","at":2,"previousAt":1,"leadMinutes":5,"reason":"moved"}},
               {"id":3,"kind":"live_reminder_dropped","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","reason":"missing"}},
               {"id":4,"kind":"live_kind_of_a_newer_server","createdAt":"2026-11-30T19:55:00Z"},
               {"id":5,"kind":"new_episode","createdAt":"2026-11-30T19:55:00Z"}
@@ -187,5 +190,45 @@ class LiveGuideRepositoryTest {
         assertEquals(LiveInboxTarget.None, n[3].liveTarget())
         assertEquals(NotificationTarget.None, n[3].target())
         assertNull(n[4].liveTarget())
+    }
+    @Test
+    fun theEntriesOfTheBellAboutRecordingsLeadToTheirPages() {
+        val page = com.slouchcat.core.api.generated.infrastructure.Serializer.kotlinxSerializationJson.decodeFromString(
+            NotificationPage.serializer(),
+            """{"notifications":[
+              {"id":1,"kind":"live_recording_done","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC1","title":"Testsendung"}},
+              {"id":2,"kind":"live_recording_incomplete","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC2"}},
+              {"id":3,"kind":"live_recording_failed","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC3","reason":"quota_full"}},
+              {"id":4,"kind":"live_recording_rejected","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC4","reason":"reason_of_a_newer_server"}},
+              {"id":5,"kind":"live_quota_rejected_profile","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC5","profileName":"Testprofil"}},
+              {"id":6,"kind":"live_schedule_unclear","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC6"}},
+              {"id":7,"kind":"live_schedule_conflict","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC7"}},
+              {"id":8,"kind":"live_recording_deleted","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC8"}},
+              {"id":9,"kind":"profile_pin_changed","createdAt":"2026-11-30T19:55:00Z"},
+              {"id":10,"kind":"live_schedule_moved","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC10","at":2,"previousAt":1}}
+            ],"total":10,"offset":0,"limit":50,"unread":10}""",
+        )
+        val n = page.notifications
+        assertEquals(
+            listOf(
+                InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete, InboxKind.LiveRecordingFailed, InboxKind.LiveRecordingRejected,
+                InboxKind.LiveQuotaRejectedProfile, InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict, InboxKind.LiveRecordingDeleted,
+                InboxKind.ProfilePinChanged, InboxKind.LiveRecordingMoved,
+            ),
+            n.map { it.inboxKind },
+        )
+        assertEquals(
+            listOf(
+                LiveInboxTarget.Recording("01JREC1"), LiveInboxTarget.Recording("01JREC2"), LiveInboxTarget.Recording("01JREC3"),
+                LiveInboxTarget.Recording("01JREC4"), LiveInboxTarget.ProfileRecordings, LiveInboxTarget.Warnings, LiveInboxTarget.Warnings,
+                LiveInboxTarget.Recordings, LiveInboxTarget.None, LiveInboxTarget.Scheduled,
+            ),
+            n.map { it.liveTarget() },
+        )
+        assertEquals(LiveRecordingBrief.FailReason.QUOTA_FULL, n[2].liveFailReason)
+        assertEquals(LiveRecordingBrief.FailReason.UNKNOWN_DEFAULT_OPEN_API, n[3].liveFailReason)
+        assertNull(n[0].liveFailReason)
+        assertTrue(n.take(8).all { it.inboxKind.isRecording } && n[9].inboxKind.isRecording)
+        assertFalse(n[8].inboxKind.isRecording)
     }
 }

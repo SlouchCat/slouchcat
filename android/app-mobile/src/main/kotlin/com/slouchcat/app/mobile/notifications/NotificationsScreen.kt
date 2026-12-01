@@ -66,6 +66,10 @@ import com.slouchcat.core.design.isWideLayout
 import com.slouchcat.core.media.ImageSet
 import com.slouchcat.core.media.InboxKind
 import com.slouchcat.core.media.inboxKind
+import com.slouchcat.core.media.isRecording
+import com.slouchcat.core.media.liveFailReason
+import com.slouchcat.core.browse.live.liveRecordingFailRes
+import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.ServerImages
@@ -220,17 +224,23 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
         } else {
             // Live TV and kinds of a newer server have no poster: the sign of the kind on a calm plate.
             Box(Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(c.s2), contentAlignment = Alignment.Center) {
-                SlouchcatIconImage(
-                    when (kind) {
-                        InboxKind.LiveReminder -> SlouchcatIcon.Bell
-                        InboxKind.LiveScheduleMoved -> SlouchcatIcon.Clock
-                        InboxKind.LiveReminderDropped -> SlouchcatIcon.Close
-                        else -> SlouchcatIcon.Info
-                    },
-                    contentDescription = null,
-                    size = 22.dp,
-                    tint = c.tx2,
-                )
+                if (kind.isRecording) {
+                    // The recordings (stage 5): the red dot of «nimmt auf»; the words beside it say what happened.
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(SlouchcatTokens.Color.Live.Record.Base))
+                } else {
+                    SlouchcatIconImage(
+                        when (kind) {
+                            InboxKind.LiveReminder -> SlouchcatIcon.Bell
+                            InboxKind.LiveScheduleMoved -> SlouchcatIcon.Clock
+                            InboxKind.LiveReminderDropped -> SlouchcatIcon.Close
+                            InboxKind.ProfilePinChanged -> SlouchcatIcon.Lock
+                            else -> SlouchcatIcon.Info
+                        },
+                        contentDescription = null,
+                        size = 22.dp,
+                        tint = c.tx2,
+                    )
+                }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -251,6 +261,10 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
 private fun entryTitle(entry: Notification): String {
     when (entry.inboxKind) {
         InboxKind.LiveReminder, InboxKind.LiveReminderDropped, InboxKind.LiveScheduleMoved -> return liveTitle(entry)
+        InboxKind.LiveRecordingMoved, InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete, InboxKind.LiveRecordingFailed,
+        InboxKind.LiveRecordingRejected, InboxKind.LiveQuotaRejectedProfile, InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict,
+        InboxKind.LiveRecordingDeleted, InboxKind.ProfilePinChanged,
+        -> return recordingTitle(entry)
         InboxKind.Other -> return stringResource(R.string.notifications_otherBody)
         InboxKind.Episode, InboxKind.Wish -> Unit
     }
@@ -266,6 +280,16 @@ private fun entryContext(entry: Notification): String {
         InboxKind.LiveReminder -> return stringResource(R.string.notifications_live_reminder)
         InboxKind.LiveReminderDropped -> return stringResource(R.string.notifications_live_reminder_dropped)
         InboxKind.LiveScheduleMoved -> return stringResource(R.string.notifications_live_schedule_moved)
+        InboxKind.LiveRecordingMoved -> return stringResource(R.string.notifications_live_schedule_moved_recording)
+        InboxKind.LiveRecordingDone -> return stringResource(R.string.notifications_live_recording_done)
+        InboxKind.LiveRecordingIncomplete -> return stringResource(R.string.notifications_live_recording_incomplete)
+        InboxKind.LiveRecordingFailed -> return stringResource(R.string.notifications_live_recording_failed)
+        InboxKind.LiveRecordingRejected -> return stringResource(R.string.notifications_live_recording_rejected)
+        InboxKind.LiveQuotaRejectedProfile -> return stringResource(R.string.notifications_live_quota_rejected_profile)
+        InboxKind.LiveScheduleUnclear -> return stringResource(R.string.notifications_live_schedule_unclear)
+        InboxKind.LiveScheduleConflict -> return stringResource(R.string.notifications_live_schedule_conflict)
+        InboxKind.LiveRecordingDeleted -> return stringResource(R.string.notifications_live_recording_deleted)
+        InboxKind.ProfilePinChanged -> return stringResource(R.string.notifications_profile_pin_changed)
         InboxKind.Other -> return stringResource(R.string.notifications_other)
         InboxKind.Episode, InboxKind.Wish -> Unit
     }
@@ -299,6 +323,45 @@ private fun liveTitle(entry: Notification): String {
             com.slouchcat.app.mobile.live.clockText(at),
             channel,
         )
+        else -> title
+    }
+}
+
+/**
+ * The entries of stage 5 (`11` 11, LS-23; web `liveEntries.ts`): «Testsendung ist aufgenommen.»,
+ * «… · Der Speicher des Kontos war voll.», «Eine Aufnahme von Mia wurde nicht gemacht …», «Das
+ * Hauptprofil hat … gelöscht.», «Deine PIN wurde vom Hauptprofil geändert.» (what the entry names).
+ */
+@Composable
+private fun recordingTitle(entry: Notification): String {
+    val live = entry.live
+    val title = live?.title ?: stringResource(R.string.notifications_live_programme)
+    return when (entry.inboxKind) {
+        InboxKind.LiveRecordingDone -> stringResource(R.string.notifications_live_recordingDone, title)
+        InboxKind.LiveRecordingIncomplete -> stringResource(R.string.notifications_live_recordingIncomplete, title)
+        InboxKind.LiveRecordingFailed, InboxKind.LiveRecordingRejected ->
+            stringResource(R.string.notifications_live_recordingFailed, title, stringResource(liveRecordingFailRes(entry.liveFailReason)))
+        InboxKind.LiveQuotaRejectedProfile -> {
+            val profile = live?.profileName.orEmpty()
+            if (live?.title != null) {
+                stringResource(R.string.notifications_live_quotaProfileTitled, title, profile)
+            } else {
+                stringResource(R.string.notifications_live_quotaProfile, profile)
+            }
+        }
+        InboxKind.LiveScheduleUnclear -> stringResource(R.string.notifications_live_scheduleUnclear, title)
+        InboxKind.LiveScheduleConflict -> stringResource(R.string.notifications_live_scheduleConflict, title)
+        InboxKind.LiveRecordingDeleted -> stringResource(R.string.notifications_live_recordingDeleted, title)
+        InboxKind.ProfilePinChanged -> stringResource(R.string.notifications_live_pinChanged)
+        InboxKind.LiveRecordingMoved -> {
+            val at = live?.at
+            val channel = live?.channelName
+            if (at != null && channel != null) {
+                stringResource(R.string.notifications_live_recordingMoved, title, com.slouchcat.app.mobile.live.clockText(at), channel)
+            } else {
+                title
+            }
+        }
         else -> title
     }
 }
