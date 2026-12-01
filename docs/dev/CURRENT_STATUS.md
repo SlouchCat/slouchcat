@@ -25,7 +25,7 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 2 | Programmzeitschrift | **gemergt** 30. November 2026 | #256 | 1.49.0, `v1.49.0` |
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
-| 5 | Aufnahmen | **gebaut, vor dem Pull Request** (Zweig `claude/live-tv-aufnahmen`, Worktree `lt-5`, nicht gepusht): Server verdrahtet, Web, TV-App und Handy-App gebaut, achter Nachtrag zu Frage 37 umgesetzt bis auf den Zähler X-3 (im Bau); offen P16 (20 Sprachen), Versionscommit, `task ci` | noch keiner | 1.52.0 vorbereitet, Migrationen 00099 und 00100, ADR 0053 |
+| 5 | Aufnahmen | **gebaut, vor dem Pull Request** (Zweig `claude/live-tv-aufnahmen`, Worktree `lt-5`, nicht gepusht): Server verdrahtet, Web, TV-App und Handy-App gebaut, achter Nachtrag zu Frage 37 umgesetzt (Teil B mit `ebc573d1`, `3d0d4c30`, `d41b0278`); Nachprüfungen der Gestaltung Web, TV und Handy abnahmereif; offen P16 (20 Sprachen), Versionscommit, `task ci` | noch keiner | 1.52.0 vorbereitet, Migrationen 00099 und 00100, ADR 0053 |
 | 6 | Serien und wiederkehrende Aufnahmen | **im Bau** (Zweig `claude/live-tv-serien`, Worktree `lt-6`, gestapelt auf Stufe 5, nicht gepusht) | – | – |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
@@ -34,8 +34,7 @@ getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 5 «Aufnahmen» in der Bau-Session. Offen vor dem Pull Request: Zähler X-3 fertig bauen, die 20
-Sprachen prüfen (P16), Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf Marcos Wort,
+**Daran:** Stufe 5 «Aufnahmen» in der Bau-Session. Offen vor dem Pull Request: die 20 Sprachen prüfen (P16), Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf Marcos Wort,
 dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `lt-6`, gestapelt auf Stufe 5).
 
 **Was fehlt, über alle Stufen:**
@@ -825,7 +824,12 @@ dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `l
   `83ee16a8`, `32f32d54`, `48183020`) mit den Korrekturrunden nach der Gestaltungsprüfung (`28d72255`, `b58fbdf4`,
   `017944ff`, `bd713100`, `7c75e145`), P17 Android-Kern (`f156bcd0`, `8b836aa9`, `16ab653e`), P18 TV-App
   (`4b6ac444`, `5d40fa0f`, `e72d0a00`, `607f77b3`, `bcec8328`, `4b2578d3`), P19 Handy-App (`3ca0c59a`, `938ef757`,
-  `3a9720c0`, `fb0eca28`, `4899231a`). P16 (die 20 übrigen Sprachen) steht noch aus.
+  `3a9720c0`, `fb0eca28`, `4899231a`). Nach den Reviews: Server M-1, N-1 bis N-3 (`c71d8f67`, `8e8ee88b`), App-Glocke
+  M-2 (`8a27aedf`), O-A (`fb93a194`: Kann eine Aufnahme nach einem Neustart nicht weiterlaufen, weil Sender oder Strom
+  fehlen, endet sie sofort ab ihrem gesicherten Stand mit der Lücke `server_not_running`, `incomplete` oder `failed`
+  mit Meldung, statt ohne Schreiber `recording` zu bleiben; lehnt die Datenbank das Schreiben von `failed` ab, folgt
+  nach 5 s ein neuer Versuch). Die Nachprüfungen der Gestaltung in Web, TV-App und Handy-App sind abnahmereif. P16 (die
+  20 übrigen Sprachen) steht noch aus.
   - **Verdrahtung (P12):** `cmd/slouchcat/live.go` baut den Ort «Aufnahmen» (`storage.NewRecordings`, Testbetrieb,
     Medienwurzeln, `Notifier`, Belegung je Konto aus dem Aufnahmedienst), die Schreiber (`dvr.NewRecorder` auf dem
     Byte-Budget der Stromverwaltung, `live.Service.SetRecorder`) und den Aufnahmedienst (`dvr.NewService` mit
@@ -881,7 +885,12 @@ dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `l
     LS-14 gleich, `8e8ee88b`, Festlegung der Bau-Session nach Review N-1); Meldungsart `live_channel_gone` mit
     Migration 00100 (`168f649b`, `123913e1`, `9d997a97`; in den Apps mit eigenem Text und Ziel, `8a27aedf`); in einer
     Lücke «Speicher voll» Prüfung jede Sekunde (`ebc573d1`); dazu aus der Prüfung der Nachträge ein Start, der
-    scheiterte, öffnet nicht bei jedem Takt neu (`c71d8f67`, Review M-1). Der Zähler «Vorladen mangels Platz unterlassen» (X-3) ist **im Bau** (Server, Vertragsfeld an der Übersicht, Web-Zeile in LA-01; noch nicht committet).
+    scheiterte, öffnet nicht bei jedem Takt neu (`c71d8f67`, Review M-1). Zähler «Vorladen mangels Platz unterlassen» (X-3): Server und Vertragsfeld
+    `LiveOverview.counts.preloadsSkippedForRoom` (`3d0d4c30`), Web-Zeile in LA-01 › Ressourcen direkt nach
+    «Vorsorglicher Empfang» (`d41b0278`). **Auslegung der Bau-Session:** «mangels Platz» heisst, eine Obergrenze des
+    Servers lehnt das Vorladen ab (Eingänge, Byte-Budget, Speicher); nicht gezählt werden ein ausgeschalteter Schalter
+    «Vorladen für Sender dieser Quelle», eine ruhende Quelle und die Höchstzahl `preload_max` (eine Einstellung, kein
+    Platzmangel).
     Die Papiere `07`, `08`, `11`, `14`, `15`, `17` und `18` sind nachgeführt, ADR 0053 hat einen Nachtrag.
   - **Auslegungen der Bau-Session (nicht Marcos Wort, ausser wo vermerkt), aus dem Arbeitsplan Z-1 bis Z-24:** Z-1
     Stufe-6-Werte nur in den geschlossenen Listen der DB, im Vertrag nur Werte mit Erzeuger; Z-2 im Testbetrieb nur
@@ -937,10 +946,8 @@ dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `l
       `role="img"`, das auf den Titel des geschlossenen Dialogs zeigt (Bibliothek, Mängelliste Barrierefreiheit).
     - **N-5, Leichenzeilen:** Ein abgesagter Termin ohne Daten mit `channel_deleted` oder `merged` bleibt als Zeile
       stehen und läuft nie ab (Review der Nachträge, älter als der achte Nachtrag).
-    - **Handy-App, Restbefunde der Gestaltungsprüfung:** K-5 «Behalten» fehlt (kein Vertrag), Abzeichen «Nimmt auf»
-      im Ton Accent statt rot, Vor- und Nachlauf gegen die Sendung nur rund 2,6:1 (mit Muster); der Titel des
-      Tonspur-Blatts im Aufnahme-Player heisst noch «Einstellungen», bis der Text «Ton und Untertitel» in den Locales
-      steht.
+    - **Handy-App:** Der Titel des Tonspur-Blatts im Aufnahme-Player heisst noch «Einstellungen», bis der Text «Ton
+      und Untertitel» in den Locales steht; K-5 «Behalten» fehlt wie in Web und TV (kein Vertrag, Not covered).
     - **Übersicht:** Jede Installation ohne Speicherort «Aufnahmen» zeigt dauerhaft «Braucht Aufmerksamkeit:
       Speicherort Aufnahmen nicht eingerichtet» (Folge von Z-3); Frage an Marco, ob der Hinweis nur mit Recht
       «Aufnahmen» oder geplanter Aufnahme erscheinen soll.
