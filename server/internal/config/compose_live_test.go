@@ -17,9 +17,12 @@ func TestComposeLiveRecordings(t *testing.T) {
 		StopGracePeriod string   `yaml:"stop_grace_period"`
 		Volumes         []string `yaml:"volumes"`
 	}
-	read := func(name string) service {
+	// Each file is named in full, so the CI's map of readings sees deploy/compose*.yaml and not
+	// the whole of deploy/ (.github/scripts/affected-jobs.test.sh).
+	read := func(path string) service {
 		t.Helper()
-		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", name))
+		name := filepath.Base(path)
+		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,10 +38,10 @@ func TestComposeLiveRecordings(t *testing.T) {
 		}
 		return s
 	}
-	if got := read("compose.yaml").StopGracePeriod; got != "30s" {
+	if got := read(filepath.Join("..", "..", "..", "deploy", "compose.yaml")).StopGracePeriod; got != "30s" {
 		t.Errorf("compose.yaml: stop_grace_period %q, want 30s (04 14.8)", got)
 	}
-	if v := read("compose.live.yaml").Volumes; !slices.Equal(v, []string{"${RECORDINGS_DIR:?}:/recordings"}) {
+	if v := read(filepath.Join("..", "..", "..", "deploy", "compose.live.yaml")).Volumes; !slices.Equal(v, []string{"${RECORDINGS_DIR:?}:/recordings"}) {
 		t.Errorf("compose.live.yaml: volumes %v, want the writable location at /recordings", v)
 	}
 }
