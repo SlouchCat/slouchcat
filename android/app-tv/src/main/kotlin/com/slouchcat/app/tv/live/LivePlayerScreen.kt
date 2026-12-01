@@ -1081,7 +1081,8 @@ private fun RecordButton(record: LiveRecordButton, focus: com.slouchcat.app.tv.u
     // Ground, text and dot of each state at rest (`14` 6.12).
     val (ground, ink, dot) = when (record) {
         is LiveRecordButton.Recording -> Triple(SlouchcatTokens.Color.Live.Record.Base, SlouchcatTokens.Color.Live.Record.On, SlouchcatTokens.Color.Live.Record.On)
-        is LiveRecordButton.Planned -> Triple(c.tx2, c.bg, SlouchcatTokens.Color.Live.Record.Base)
+        // «Geplant» on glass with a frame in `live.record`: never the light ground of the focus (rule 8).
+        is LiveRecordButton.Planned -> Triple(SlouchcatTokens.Tv.Color.Glass, c.tx, SlouchcatTokens.Color.Live.Record.Base)
         else -> Triple(Color.Transparent, c.tx, SlouchcatTokens.Color.Live.Record.Base)
     }
     var focused by remember { mutableStateOf(false) }
@@ -1097,7 +1098,17 @@ private fun RecordButton(record: LiveRecordButton, focus: com.slouchcat.app.tv.u
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = ground, contentColor = ink, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(TvDimens.borderThick, if (record == LiveRecordButton.Record) c.tx else Color.Transparent), shape = shape),
+            border = Border(
+                BorderStroke(
+                    TvDimens.borderThick,
+                    when (record) {
+                        LiveRecordButton.Record -> c.tx
+                        is LiveRecordButton.Planned -> SlouchcatTokens.Color.Live.Record.Base
+                        else -> Color.Transparent
+                    },
+                ),
+                shape = shape,
+            ),
             focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),

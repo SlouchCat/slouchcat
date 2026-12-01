@@ -275,7 +275,8 @@ class LiveRecordingReviewTest {
         compose.onNodeWithText(s(R.string.live_recordings_delete_final)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.live_recordings_stop_question, "Testsendung Läuft")).assertIsDisplayed()
         remote.assertFocused(s(R.string.live_recordings_stop_continue))
-        remote.right()
+        // One below the other (round 3, NEU-1).
+        remote.down()
         remote.assertFocused(s(R.string.live_recordings_stop_keep))
         remote.ok()
         assertEquals(listOf("stop"), calls)

@@ -414,7 +414,7 @@ private fun Bar(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.m)) {
             Text(
-                listOfNotNull(stringResource(R.string.player_time, timecode(at), timecode(duration)), stringResource(R.string.live_rec_player_growing).takeIf { state.growing }).joinToString(sep),
+                listOfNotNull(stringResource(R.string.player_time, timecode(at), timecode(duration)), stringResource(R.string.live_rec_player_running).takeIf { state.growing }).joinToString(sep),
                 style = TvType.bodyStrong,
                 color = c.tx,
                 modifier = Modifier.weight(1f),

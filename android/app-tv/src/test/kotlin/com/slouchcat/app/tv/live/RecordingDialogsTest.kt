@@ -222,10 +222,10 @@ class RecordingDialogsTest {
         question = question.copy(running = true)
         remote.settle()
         remote.assertFocused(s(R.string.live_recordings_stop_continue))
-        remote.right()
+        remote.down()
         remote.assertFocused(s(R.string.live_recordings_stop_keep))
         remote.ok()
-        remote.right()
+        remote.down()
         remote.ok()
         assertEquals(listOf("stop", "stopDelete"), events.calls.takeLast(2))
         // An appointment: «Behalten» first.

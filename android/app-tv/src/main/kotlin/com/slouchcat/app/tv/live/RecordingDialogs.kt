@@ -613,7 +613,8 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
         Text(text, style = TvType.large, color = c.tx)
         if (!question.appointment && !question.running) Text(stringResource(R.string.live_recordings_delete_final), style = TvType.body, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
         if (owner != null) Text(stringResource(R.string.live_recordings_delete_owner, owner), style = TvType.body, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
-        TvActions {
+        // Three choices of a running one do not fit in a row of the dialog: one below the other, as LD-07.
+        TvActions(vertical = question.running) {
             when {
                 question.appointment -> {
                     TvButton(stringResource(R.string.live_recordings_delete_keep), onClick = events::onDismiss, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(harmless).testTag(RecordingDialogKeys.CANCEL))

@@ -338,7 +338,8 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
             Text(stringResource(R.string.live_recordings_detail_origin), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
             Text(origin, style = TvType.body, color = c.tx2)
         }
-        Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+        // As wide as its longest button («Ab Aufnahmebeginn (mit Vorlauf)»), at least a card.
+        Column(Modifier.widthIn(min = TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             val play = detail.play.takeIf { canPlay }
             when (play) {
                 is LiveRecordingPlay.Resume -> {
@@ -530,12 +531,13 @@ private fun ProfileOpen(profile: LiveProfileRecordings, opened: LiveProfileOpen,
 private fun ProfileFold(profile: LiveProfileRecordings, summary: String, open: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val state = stringResource(if (open) R.string.app_state_expanded else R.string.app_state_collapsed)
+    val listSeparator = stringResource(R.string.format_listSeparator)
     androidx.tv.material3.Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
-                contentDescription = profile.name + ", " + summary
+                contentDescription = listOf(profile.name, summary).joinToString(listSeparator)
                 stateDescription = state
             },
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape = androidx.compose.foundation.shape.RoundedCornerShape(TvDimens.radiusMenuItem)),
