@@ -2619,7 +2619,7 @@
           "recordings": "Inspelningar",
           "recordingsValue_one": "{{number}} pågår",
           "recordingsValue_other": "{{number}} pågår",
-          "recordingsScheduled": "{{number}} i schemat",
+          "recordingsScheduled": "{{number}} schemalagda",
           "recordingsNoLocation": "lagringsplatsen är inte inställd"
         },
         "state": {
@@ -8634,7 +8634,7 @@
         },
         "livetv_epg_reconcile": {
           "name": "Anpassa påminnelser och inspelningar till ändringar i tablån",
-          "description": "Stämmer efter en import av påminnelser och schemalagda inspelningar mot de nya programdata: flyttade program tar med sig dem, för oklara och försvunna program kommer ett meddelande. Pågående inspelningar förlängs bara.",
+          "description": "Stämmer av påminnelser och schemalagda inspelningar mot de nya programdata efter en import: flyttade program tar dem med sig, och för oklara eller försvunna program kommer ett meddelande. Pågående inspelningar förlängs bara.",
           "trigger": "efter varje import av programdata"
         },
         "livetv_reminder_fire": {
@@ -8644,7 +8644,7 @@
         },
         "livetv_dvr_retention": {
           "name": "Tillämpa inspelningarnas lagringstid",
-          "description": "Frigör inspelningar för borttagning när den lagringstid som profilen själv valt har gått ut. Pågående, schemalagda, behållna och inspelningar som spelas upp just nu finns kvar. Ett fullt lagringsutrymme eller en full kvot tar aldrig bort något.",
+          "description": "Frigör inspelningar för borttagning när den lagringstid som profilen själv valt har gått ut. Pågående, schemalagda och behållna inspelningar samt inspelningar som spelas upp just nu finns kvar. Ett fullt lagringsutrymme eller en full kvot tar aldrig bort något.",
           "trigger": "schema varje timme"
         },
         "livetv_dvr_purge": {
@@ -11200,7 +11200,7 @@
       "scheduled": "Schemalagda",
       "scheduledCount_one": "{{count}} planerad inspelning",
       "scheduledCount_other": "{{count}} planerade inspelningar",
-      "scheduledHint": "Tiderna för dina inspelningar."
+      "scheduledHint": "Dina planerade inspelningar."
     },
     "channels": {
       "title": "Kanaler",
@@ -11578,7 +11578,7 @@
         "leadOpen": "{{channel}} · {{title}}",
         "leadNoEpg": "{{channel}} · Inga programdata",
         "until": "Hur länge",
-        "toEnd": "Tills programmet slutar ({{end}}, med marginal till {{post}})",
+        "toEnd": "Tills programmet slutar ({{end}}, med marginal efter till {{post}})",
         "toEndPlain": "Tills programmet slutar ({{end}})",
         "untilStoppedPlain": "Tills jag stoppar",
         "shiftedTitle": "Du tittar med tidsförskjutning.",
@@ -11612,7 +11612,7 @@
         "gone": "Den här inspelningen finns inte längre.",
         "notPlayable": "Den här inspelningen kan inte spelas upp på den här enheten.",
         "filesMissing": "Filerna för den här inspelningen saknas på servern. Den kan inte spelas upp.",
-        "transcodeOff": "Den här inspelningen kan bara spelas upp på den här enheten med konvertering, och konvertering är avstängd på den här servern just nu.",
+        "transcodeOff": "Den här inspelningen kan bara spelas upp på den här enheten med omkodning, och omkodning är avstängd på den här servern just nu.",
         "resumeBody": "Du har börjat titta på den här inspelningen.",
         "resume": "Fortsätt från {{time}}",
         "restart": "Från början",
@@ -11793,7 +11793,7 @@
       "state": {
         "scheduled": "Schemalagd",
         "suspended": "Vilar",
-        "waiting": "Väntar på signal",
+        "waiting": "Väntar på mottagning",
         "recording": "Spelar in",
         "completed": "Klar",
         "incomplete": "Ofullständig",
@@ -11850,7 +11850,7 @@
         "unlimited": "Behålls tills du tar bort den",
         "unlimitedOther": "Behålls tills den tas bort",
         "kept": "Behålls tills du tar bort den",
-        "title": "Ändra hur länge den behålls",
+        "title": "Ändra lagringstid",
         "auto": "Slouchcat tar bort utgångna inspelningar automatiskt eftersom du har ställt in det så.",
         "saved": "Lagringstiden har sparats."
       },
@@ -11897,12 +11897,12 @@
         "length": "Längd",
         "retention": "Lagringstid",
         "origin": "Ursprung",
-        "lengthPadded": "{{length}}, varav {{pre}} min före och {{post}} min efter",
+        "lengthPadded": "{{length}}, varav marginal före {{pre}} min och marginal efter {{post}} min",
         "sizeSoFar": "{{size}} hittills",
         "play": "Spela upp",
         "resume": "Fortsätt från {{time}}",
         "fromStart": "Från början",
-        "retentionAction": "Behåll",
+        "retentionAction": "Lagringstid",
         "stop": "Stoppa inspelningen",
         "delete": "Ta bort",
         "complete": "Helt inspelad.",
@@ -11911,7 +11911,7 @@
         "gapsHatched_one": "{{count, number}} lucka skrafferad",
         "gapsHatched_other": "{{count, number}} luckor skrafferade",
         "now": "nu",
-        "legendPadding": "Före och efter programmet",
+        "legendPadding": "Marginal före och efter",
         "legendGap": "Lucka",
         "switched": "Bytte till en reservkälla kl. {{time}}.",
         "audio": "Ljud: {{names}}",
@@ -11945,7 +11945,7 @@
         "saved": "”{{title}}” kommer att spelas in.",
         "changedSaved": "Inspelningen har ändrats.",
         "cancelRecording": "Avbryt inspelningen",
-        "begun": "Den tidigare starten har redan börjat. Börja tidigare och sluta senare går inte längre att ändra.",
+        "begun": "Marginalen före har redan börjat. Marginal före och efter går inte längre att ändra.",
         "past": "Det här programmet är redan slut.",
         "noEpg": "Det finns inga programdata för den här kanalen. Spela in en tid i stället.",
         "changed": "Inspelningen har ändrats under tiden. Stäng dialogrutan och försök igen.",
@@ -11978,8 +11978,8 @@
         "kind": "Typ",
         "state": "Läge",
         "actions": "Åtgärder",
-        "padding": "{{pre}} före · {{post}} efter, min",
-        "noPadding": "utan tidigare start eller senare slut",
+        "padding": "Marginal före {{pre}} · marginal efter {{post}} min",
+        "noPadding": "utan marginal före och efter",
         "soon_one": "Startar om {{count, number}} min",
         "soon_other": "Startar om {{count, number}} min",
         "warning": "Varning: {{kind}}",
@@ -12003,8 +12003,8 @@
         "count_one": "{{count, number}} anmärkning",
         "count_other": "{{count, number}} anmärkningar",
         "open": "Visa varningar",
-        "intro": "Slouchcat har inga mottagare och ingen gräns per leverantör. Två inspelningar samtidigt är ingen konflikt; här ser du vad som annars står i vägen för en inspelning.",
-        "affected": "Berörda inspelningar",
+        "intro": "Slouchcat har inga tunrar och ingen gräns per leverantör. Två inspelningar samtidigt är ingen konflikt; här ser du vad som annars står i vägen för en inspelning.",
+        "affected": "Berörda planerade inspelningar",
         "tidy": "Städa bland inspelningar",
         "otherChannel": "Välj en annan kanal",
         "choose": "Välj program…",
@@ -12060,7 +12060,7 @@
         "plannedCaption": "Planerade inspelningar av {{name}}",
         "noRecordings": "{{name}} har inga inspelningar.",
         "noScheduled": "Inga planerade inspelningar.",
-        "readOnly": "Bara {{name}} kan ändra schemat.",
+        "readOnly": "Bara {{name}} själv kan ändra de planerade inspelningarna.",
         "empty": "Profilerna {{names}} har inga inspelningar.",
         "playLabel": "Spela upp ”{{title}}”",
         "deleteLabel": "Ta bort ”{{title}}”"
