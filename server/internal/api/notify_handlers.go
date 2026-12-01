@@ -84,7 +84,8 @@ func toNotificationLive(l *model.NotificationLive) *gen.NotificationLive {
 		return nil
 	}
 	out := &gen.NotificationLive{Ref: l.Ref, Title: optString(l.Title), ChannelId: optInt64(l.ChannelID),
-		ChannelName: optString(l.ChannelName), At: optMs(l.At), PreviousAt: optMs(l.PreviousAt), Reason: optString(l.Reason)}
+		ChannelName: optString(l.ChannelName), At: optMs(l.At), PreviousAt: optMs(l.PreviousAt), Reason: optString(l.Reason),
+		ProfileName: optString(l.ProfileName)}
 	if l.LeadMinutes != nil {
 		lead := gen.LiveReminderLead(*l.LeadMinutes)
 		out.LeadMinutes = &lead

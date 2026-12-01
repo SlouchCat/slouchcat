@@ -649,8 +649,12 @@ class LiveController(
         }
         if (latest) shift.onBeat(beat)
         when (beat.state) {
-            // `shifted`, `paused` (stage 4) and a state this app does not know play like `live`.
-            LiveSessionState.LIVE, LiveSessionState.SHIFTED, LiveSessionState.PAUSED, LiveSessionState.UNKNOWN_DEFAULT_OPEN_API -> {
+            // `shifted`, `paused` (stage 4) and a state this app does not know play like `live`; the
+            // states of a recording session (contract 1.52.0) come only to a session of kind
+            // `recording`, which this controller does not open, so they read like an unknown one.
+            LiveSessionState.LIVE, LiveSessionState.SHIFTED, LiveSessionState.PAUSED, LiveSessionState.RECORDING_LIVE,
+            LiveSessionState.RECORDING_DONE, LiveSessionState.UNKNOWN_DEFAULT_OPEN_API,
+            -> {
                 val renewed = beat.playlistUrl
                 when {
                     // Only for the latest choice: a tune on its way has no playlist yet.

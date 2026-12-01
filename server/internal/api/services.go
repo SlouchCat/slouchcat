@@ -1086,3 +1086,70 @@ type LiveStorageService interface {
 	// Cleanup removes the files of ended session buffers now and answers what it removed.
 	Cleanup(ctx context.Context) (model.LiveStorageCleanup, error)
 }
+
+// LiveRecordingService is the private recordings of the viewers (stage 5, contract 1.52.0, 11-dvr.md,
+// ADR 0053; package live/dvr). Every method checks first the right of the active profile and then
+// the ownership of the row (RT-12): without them model.ErrNotFound, the same 404 as an unknown row.
+// The right is «Aufnahmen» (model.LiveRights.Recordings); the exception A-12 lets the primary
+// profile list, read, measure and delete the recordings of a profile of its account with an age
+// limit also without its own «Live-TV» (never edit, stop or, without «Live-TV», its appointments).
+// Only then values (*model.ValidationError, model.LiveRecordingCreate.Validate), states
+// (*model.LiveRecordingConflictError) and capacity.
+type LiveRecordingService interface {
+	// Recordings answers one page of the own recordings or, with q.ProfileID, of a profile of the
+	// account with an age limit for the primary profile (appointments read only).
+	Recordings(ctx context.Context, session model.Session, q model.LiveRecordingQuery) (model.LiveRecordingPage, error)
+	// Usage answers the storage of the account as the profile (profileID 0) or, for the primary
+	// profile, a profile with an age limit sees it.
+	Usage(ctx context.Context, session model.Session, profileID int64) (model.LiveRecordingUsage, error)
+	// Preview answers times, expected size and warnings of a request; it stores nothing.
+	// model.ErrLiveProgrammePast, model.ErrLiveNoEPG, *model.ValidationError.
+	Preview(ctx context.Context, session model.Session, c model.LiveRecordingCreate) (model.LiveRecordingPreview, error)
+	// Create stores a recording; Created false when the same one existed (RD-10). An instant
+	// recording only: model.ErrLiveQuotaFull, model.ErrLiveStorageFull,
+	// model.ErrLiveStorageUnavailable, *model.LiveCapacityError.
+	Create(ctx context.Context, session model.Session, c model.LiveRecordingCreate) (model.LiveRecordingCreated, error)
+	Recording(ctx context.Context, session model.Session, recordingID string) (model.LiveRecording, error)
+	// Update changes a row of the own profile; *model.LiveRecordingConflictError (changed) for
+	// another rev.
+	Update(ctx context.Context, session model.Session, recordingID string, u model.LiveRecordingUpdate) (model.LiveRecording, error)
+	// Stop ends a running recording and keeps it; an ended one is answered as it is.
+	Stop(ctx context.Context, session model.Session, recordingID string) (model.LiveRecording, error)
+	// Delete deletes a recording or an appointment; *model.LiveRecordingConflictError (running).
+	Delete(ctx context.Context, session model.Session, recordingID string) error
+	// DeleteMany deletes up to 200 like Delete and names the skipped ones (not_found, running).
+	DeleteMany(ctx context.Context, session model.Session, recordingIDs []string) (model.LiveRecordingsDeleted, error)
+	// Warnings answers the own appointments and running recordings with a warning, by start.
+	Warnings(ctx context.Context, session model.Session) ([]model.LiveRecordingWarnings, error)
+	// ProfileRecordings answers the profiles with an age limit for the primary profile (LS-14) with
+	// their total; model.ErrNotFound for every other profile.
+	ProfileRecordings(ctx context.Context, session model.Session, offset, limit int) ([]model.LiveProfileRecordings, int, error)
+}
+
+// ProfileLiveUsageService answers the number and the size of the recordings of a profile for the
+// dialog that deletes it (stage 5, getProfileLiveUsage, DR-04). model.ErrPrimaryProfileRequired
+// for another profile than the primary one, model.ErrNotFound for a profile of another account.
+type ProfileLiveUsageService interface {
+	ProfileLiveUsage(ctx context.Context, session model.Session, profileID int64) (model.ProfileLiveUsage, error)
+}
+
+// LiveRecordingStorageService is the location «Aufnahmen» of the administration (stage 5, LA-16,
+// 11 10; package live/storage): the methods of LiveStorageService for the role recordings (Storage
+// answers its locations, active and read_only, the use per account and the orphan files; Cleanup
+// is not called) and the deletion of the orphan files. In sandbox mode a folder outside the cache
+// is model.ErrSandbox (Z-2).
+type LiveRecordingStorageService interface {
+	LiveStorageService
+	// DeleteOrphanRecordingFiles deletes the files without a recording when confirm is their number
+	// now; otherwise a *model.LiveConflictError (orphans_changed with Files, no_location).
+	DeleteOrphanRecordingFiles(ctx context.Context, confirm int) (model.LiveOrphanRecordingsDeleted, error)
+	// SetCap sets the limit «Aufnahmen insgesamt höchstens» (LA-16; 0 = no limit): a
+	// *model.ValidationError (capBytes out_of_range), a *model.LiveConflictError (no_location).
+	SetCap(ctx context.Context, capBytes int64) (model.LiveStorageLocation, error)
+}
+
+// LiveRecordingAdmin is what the administration asks the recordings (stage 5): what an update would
+// interrupt (getLiveOverview.updateImpact, installUpdate, E-28-48 (a)).
+type LiveRecordingAdmin interface {
+	UpdateImpact(ctx context.Context) (model.LiveUpdateImpact, error)
+}

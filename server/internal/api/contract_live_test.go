@@ -347,17 +347,19 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // (contract 1.49.0, 18 4.4: programme 5 with the binary route getLiveProgrammeImage, reminders 4,
 // EPG administration 15), the 5 of stage 3 (contract 1.50.0, 18 4.5: switchLiveIngestSource and
 // the four schedule operations, admin) and the 7 of stage 4 (contract 1.51.0, 18 4.7:
-// seekLiveSession, scoped, and the six storage operations, admin); viewers scoped with x-clients
-// [app, tv] and 426, the administration admin without x-clients; tags live and live-admin;
-// contract version 1.51.0.
+// seekLiveSession, scoped, and the six storage operations, admin) and the 12 below /live and
+// /admin/live of stage 5 (contract 1.52.0, 18 4.8: the 11 recording operations, scoped, and
+// deleteLiveOrphanRecordingFiles, admin; the 13th, getProfileLiveUsage, lies below /profiles);
+// viewers scoped with x-clients [app, tv] and 426, the administration admin without x-clients; tags
+// live and live-admin; contract version 1.52.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.51.0" {
-		t.Errorf("info.version %s, want 1.51.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.52.0" {
+		t.Errorf("info.version %s, want 1.52.0", v)
 	}
-	if len(ops) != 96 {
-		t.Errorf("%d live operations, want 96 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4)", len(ops))
+	if len(ops) != 108 {
+		t.Errorf("%d live operations, want 108 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4, 18 4.8 stage 5)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -384,10 +386,10 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (5, 6) is described before its producer.
-	for _, later := range []string{"listLiveRecordings", "createLiveRecording", "listLiveRecordingRules",
-		"getProfileLiveUsage", "getLiveRecordingUsage", "listLiveRecordingWarnings", "listProfileLiveRecordings",
-		"deleteLiveOrphanRecordingFiles"} {
+	// ADR 0009: no operation of a later stage (6) is described before its producer (18 4.9: the
+	// rules of series and recurring recordings).
+	for _, later := range []string{"listLiveRecordingRules", "createLiveRecordingRule", "getLiveRecordingRule",
+		"updateLiveRecordingRule", "deleteLiveRecordingRule", "previewLiveRecordingRule", "expandLiveRecordingRule"} {
 		if _, ok := ops[later]; ok {
 			t.Errorf("operation %s belongs to a later stage", later)
 		}
@@ -472,12 +474,18 @@ func TestLiveContractExclusions(t *testing.T) {
 	}
 	// AK-L-174: one channel, no multi-view, picture in picture or second player.
 	checkNoNames(t, "multi-view", all, regexp.MustCompile(`(?i)multi.?view|pip|picture.?in|second.?player|mosaic`))
+	// Since stage 5 a session plays exactly one channel or one recording (08 3.4): LiveSessionRequest
+	// has no required field, the handler answers 422 for both or neither (TestLiveRecordingSessionRequest).
 	for _, name := range []string{"LiveSessionRequest", "LiveTuneRequest"} {
 		s, _ := resolve(doc, "#/components/schemas/"+name).(map[string]any)
 		props, _ := s["properties"].(map[string]any)
 		ch, _ := props["channelId"].(map[string]any)
-		if ch["type"] != "integer" || fmt.Sprint(s["required"]) != "[channelId]" {
-			t.Errorf("%s: channelId %v, required %v; want exactly one required integer channel id", name, ch, s["required"])
+		want := "[channelId]"
+		if name == "LiveSessionRequest" {
+			want = "<nil>"
+		}
+		if ch["type"] != "integer" || fmt.Sprint(s["required"]) != want {
+			t.Errorf("%s: channelId %v, required %v; want exactly one integer channel id, required %s", name, ch, s["required"], want)
 		}
 		for k := range props {
 			if strings.Contains(strings.ToLower(k), "channel") && k != "channelId" {
@@ -513,16 +521,19 @@ func TestLiveContractExclusions(t *testing.T) {
 			t.Errorf("%s stores a state «limit»: %v", name, s["enum"])
 		}
 	}
-	// AK-L-184: exactly the switch «Live-TV» and since stage 4 «Timeshift»; groups are display only;
-	// no allowed channels or groups.
+	// AK-L-184: exactly the switch «Live-TV», since stage 4 «Timeshift» and since stage 5 «Aufnahmen»
+	// with the quota of the account; groups are display only; no allowed channels or groups.
 	rights, _ := resolve(doc, "#/components/schemas/LiveRights").(map[string]any)
-	if got := slices.Sorted(maps.Keys(rights["properties"].(map[string]any))); !slices.Equal(got, []string{"reason", "timeshift", "tv"}) {
-		t.Errorf("LiveRights properties %v, want [reason timeshift tv]", got)
+	if got := slices.Sorted(maps.Keys(rights["properties"].(map[string]any))); !slices.Equal(got,
+		[]string{"profileRecordings", "reason", "recordings", "timeshift", "tv"}) {
+		t.Errorf("LiveRights properties %v, want [profileRecordings reason recordings timeshift tv]", got)
 	}
-	for _, name := range []string{"AccountLiveRights", "AccountLiveRightsUpdate"} {
+	for name, want := range map[string][]string{
+		"AccountLiveRights":       {"overQuota", "quotaBytes", "recordings", "recordingsCount", "timeshift", "tv", "usedBytes"},
+		"AccountLiveRightsUpdate": {"quotaBytes", "recordings", "timeshift", "tv"}} {
 		s, _ := resolve(doc, "#/components/schemas/"+name).(map[string]any)
-		if got := slices.Sorted(maps.Keys(s["properties"].(map[string]any))); !slices.Equal(got, []string{"timeshift", "tv"}) {
-			t.Errorf("%s properties %v, want [timeshift tv]", name, got)
+		if got := slices.Sorted(maps.Keys(s["properties"].(map[string]any))); !slices.Equal(got, want) {
+			t.Errorf("%s properties %v, want %v", name, got, want)
 		}
 	}
 	var rightsProps []string
@@ -538,8 +549,8 @@ func TestLiveContractExclusions(t *testing.T) {
 		}
 	}
 	slices.Sort(liveRightProps)
-	if want := []string{"canLiveTimeshift", "canLiveTimeshift", "canLiveTimeshift", "canLiveTv", "canLiveTv", "canLiveTv", "live", "live",
-		"live", "live", "live", "liveCapped"}; !slices.Equal(liveRightProps, want) {
+	if want := []string{"canLiveRecord", "canLiveRecord", "canLiveRecord", "canLiveTimeshift", "canLiveTimeshift", "canLiveTimeshift",
+		"canLiveTv", "canLiveTv", "canLiveTv", "live", "live", "live", "live", "live", "liveCapped"}; !slices.Equal(liveRightProps, want) {
 		t.Errorf("live rights fields %v, want %v", liveRightProps, want)
 	}
 }

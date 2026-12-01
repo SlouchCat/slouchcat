@@ -1418,11 +1418,12 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Wishes:       pf.wishes,
 	}
 	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
-	pf.opts.LiveNetTargets = pf.live.cat    // stage H: the catalogue resolves fixed targets
-	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
-	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
-	pf.live.wireReception(&pf.opts)         // stage 3: the reception schedules and the switch to the next source
-	pf.live.wireTimeshift(&pf.opts)         // stage 4: the seek of the sessions and the location «Timeshift»
+	pf.opts.LiveNetTargets = pf.live.cat      // stage H: the catalogue resolves fixed targets
+	pf.live.wireManage(&pf.opts)              // stage 1b: the catalogue manages groups, duplicates, logos and held lists
+	pf.live.wireEPG(&pf.opts, pf.notifySvc)   // stage 2: the programme guide, reminders, EPG sources and mappings
+	pf.live.wireReception(&pf.opts)           // stage 3: the reception schedules and the switch to the next source
+	pf.live.wireTimeshift(&pf.opts)           // stage 4: the seek of the sessions and the location «Timeshift»
+	newLiveRecordingFake(f.DB).wire(&pf.opts) // stage 5: the fake of liverecordingfake_test.go until P12 wires the real services
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

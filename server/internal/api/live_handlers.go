@@ -43,15 +43,29 @@ func (e liveProblem) visit(w http.ResponseWriter) error {
 // mapLiveError writes the live problems (08 3.1) and hands every other error to mapError.
 func (p problems) mapLiveError(w http.ResponseWriter, r *http.Request, err error) {
 	var conflict *model.LiveConflictError
+	var recConflict *model.LiveRecordingConflictError
 	var tooFast *model.LiveTooFastError
 	var capacity *model.LiveCapacityError
 	switch {
+	case errors.As(err, &recConflict):
+		body := problemBody(r, http.StatusConflict, "live_conflict", "The state of the recording does not allow this.", nil, nil)
+		reason := recConflict.Reason
+		body.Reason = &reason
+		if recConflict.Reason == model.LiveConflictRecordingChanged {
+			ext := map[string]int{"rev": recConflict.Rev}
+			body.Extensions = &ext
+		}
+		p.send(w, http.StatusConflict, body)
 	case errors.As(err, &conflict):
 		body := problemBody(r, http.StatusConflict, "live_conflict", "The state of live TV does not allow this.", nil, nil)
 		reason := conflict.Reason
 		body.Reason = &reason
-		if conflict.Reason == model.LiveConflictConfirmRunning || conflict.Reason == model.LiveConflictChanged {
+		switch conflict.Reason {
+		case model.LiveConflictConfirmRunning, model.LiveConflictChanged:
 			ext := map[string]int{"viewers": conflict.Viewers}
+			body.Extensions = &ext
+		case model.LiveConflictOrphansChanged: // stage 5: the number of orphan recording files now
+			ext := map[string]int{"files": conflict.Files}
 			body.Extensions = &ext
 		}
 		p.send(w, http.StatusConflict, body)
@@ -77,6 +91,13 @@ func (p problems) mapLiveError(w http.ResponseWriter, r *http.Request, err error
 	case errors.Is(err, model.ErrLiveEPGRebuilding):
 		w.Header().Set("Retry-After", "30")
 		p.write(w, r, http.StatusServiceUnavailable, "live_epg_rebuilding", "The programme data are being rebuilt; the channels keep playing.")
+	case errors.Is(err, model.ErrLiveQuotaFull):
+		p.write(w, r, http.StatusInsufficientStorage, "live_quota_full", "The recording quota of the account is used up.")
+	case errors.Is(err, model.ErrLiveStorageFull):
+		p.write(w, r, http.StatusInsufficientStorage, "live_storage_full", "The storage location for recordings is full.")
+	case errors.Is(err, model.ErrLiveStorageUnavailable):
+		w.Header().Set("Retry-After", "30")
+		p.write(w, r, http.StatusServiceUnavailable, "live_storage_unavailable", "The storage location is not available.")
 	case errors.Is(err, model.ErrLiveCapacity):
 		ext := map[string]int{}
 		if errors.As(err, &capacity) {
@@ -250,6 +271,15 @@ func toLiveSession(ls model.LiveSession) gen.LiveSession {
 		out.Channel = &c
 	}
 	out.Timeshift, out.Actions = toLiveTimeshift(ls.Timeshift), toLiveSessionActions(ls.Actions)
+	// Stage 5 (contract 1.52.0): the playback of a recording and the tracks a recording would not keep.
+	if ls.Kind == model.LiveSessionKindRecording {
+		out.Kind = gen.LiveSessionKindRecording
+	}
+	if ls.Recording != nil {
+		r := toLiveRecordingBrief(*ls.Recording)
+		out.Recording = &r
+	}
+	out.OutOfStreamTracks = toLiveOutOfStreamTracks(ls.OutOfStreamTracks)
 	return out
 }
 
@@ -276,7 +306,7 @@ func toLiveSessionActions(a *model.LiveSessionActions) *gen.LiveSessionActions {
 	if a == nil {
 		return nil
 	}
-	return &gen.LiveSessionActions{Pause: &a.Pause}
+	return &gen.LiveSessionActions{Pause: &a.Pause, Record: &a.Record}
 }
 
 func toLiveHeartbeat(sessionID string, hb model.LiveHeartbeat) gen.LiveHeartbeat {
@@ -351,6 +381,13 @@ func (s *server) GetLiveHome(ctx context.Context, _ gen.GetLiveHomeRequestObject
 	if h.EPGAvailable { // without programme data the rows of stage 2 are absent (contract 1.49.0)
 		now, soon, genres := toLiveProgrammeCards(h.Now), toLiveProgrammeCards(h.Soon), toLiveGenreCounts(h.Genres)
 		out.Now, out.Soon, out.Genres = &now, &soon, &genres
+	}
+	if c := h.Counts; c != nil { // stage 5: only with the right «Aufnahmen»
+		out.Counts = &struct {
+			RecordingsRunning int `json:"recordingsRunning"`
+			Scheduled         int `json:"scheduled"`
+			Warnings          int `json:"warnings"`
+		}{RecordingsRunning: c.RecordingsRunning, Scheduled: c.Scheduled, Warnings: c.Warnings}
 	}
 	return out, nil
 }
@@ -496,8 +533,17 @@ func (s *server) CreateLiveSession(ctx context.Context, req gen.CreateLiveSessio
 		return s.liveProblem(ctx, err), nil
 	}
 	b := deref(req.Body)
-	in := model.LiveSessionRequest{ChannelID: b.ChannelId, Capabilities: fromCapabilities(b.Capabilities), Output: fromLiveOutput(b.Output),
-		ZapList: fromLiveZapList(b.ZapList)}
+	// Exactly one channel or one recording (stage 5, 08 3.4); both or neither is 422, after the
+	// right «Live-TV» (08 3.1: without it the same 404 as for every live operation).
+	if (b.ChannelId == nil) == (b.RecordingId == nil) {
+		err := error((&model.ValidationError{}).Add("channelId", "one_of").Add("recordingId", "one_of"))
+		if !session.LiveRights().TV {
+			err = model.ErrNotFound
+		}
+		return s.liveProblem(ctx, err), nil
+	}
+	in := model.LiveSessionRequest{ChannelID: deref(b.ChannelId), RecordingID: deref(b.RecordingId),
+		Capabilities: fromCapabilities(b.Capabilities), Output: fromLiveOutput(b.Output), ZapList: fromLiveZapList(b.ZapList)}
 	if b.Capabilities != nil {
 		in.InterlacedOK = deref(b.Capabilities.InterlacedOk)
 	}
@@ -536,6 +582,10 @@ func (s *server) HeartbeatLiveSession(ctx context.Context, req gen.HeartbeatLive
 	in := model.LiveHeartbeatRequest{Playing: b.Playing == nil || *b.Playing, ZapUIOpen: deref(b.ZapUiOpen)}
 	if b.PositionDateTime != nil {
 		in.PositionDateTime = time.UnixMilli(*b.PositionDateTime)
+	}
+	if b.PositionMs != nil { // stage 5: the position in a recording, for its progress
+		pos := time.Duration(*b.PositionMs) * time.Millisecond
+		in.Position = &pos
 	}
 	hb, err := s.opts.Live.Heartbeat(ctx, session, req.SessionId, in)
 	if err != nil {

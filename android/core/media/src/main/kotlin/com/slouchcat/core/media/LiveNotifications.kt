@@ -42,7 +42,15 @@ val Notification.inboxKind: InboxKind
         Notification.Kind.LIVE_REMINDER -> InboxKind.LiveReminder
         Notification.Kind.LIVE_REMINDER_DROPPED -> InboxKind.LiveReminderDropped
         Notification.Kind.LIVE_SCHEDULE_MOVED -> InboxKind.LiveScheduleMoved
-        Notification.Kind.UNKNOWN_DEFAULT_OPEN_API -> InboxKind.Other
+        // The kinds of the recordings and the replaced PIN (contract 1.52.0): a general entry
+        // without a target, as an app before 1.52.0 shows them.
+        Notification.Kind.LIVE_RECORDING_DONE, Notification.Kind.LIVE_RECORDING_INCOMPLETE,
+        Notification.Kind.LIVE_RECORDING_FAILED, Notification.Kind.LIVE_RECORDING_REJECTED,
+        Notification.Kind.LIVE_QUOTA_REJECTED_PROFILE, Notification.Kind.LIVE_SCHEDULE_UNCLEAR,
+        Notification.Kind.LIVE_SCHEDULE_CONFLICT, Notification.Kind.LIVE_RECORDING_DELETED,
+        Notification.Kind.PROFILE_PIN_CHANGED,
+        Notification.Kind.UNKNOWN_DEFAULT_OPEN_API,
+        -> InboxKind.Other
     }
 
 /** Where an entry about live TV leads; `null` for the other kinds (their [target]). */

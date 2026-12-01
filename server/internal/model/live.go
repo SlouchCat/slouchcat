@@ -31,7 +31,8 @@ var (
 	ErrLiveUploadTooLarge = errors.New("live: upload too large")
 	// ErrLiveStorageUnavailable: the location «Timeshift» does not answer while a segment of a
 	// session buffer is read (503 live_storage_unavailable with Retry-After, 08 3.1); the segment is
-	// still in the window, so it is no 404.
+	// still in the window, so it is no 404. Since stage 5 also an instant recording without a ready
+	// location «Aufnahmen» (Z-24).
 	ErrLiveStorageUnavailable = errors.New("live: storage location unavailable")
 )
 
@@ -45,6 +46,9 @@ const (
 	LiveConflictChanged        = "changed"         // the number of viewers changed since the question
 	LiveConflictHasSource      = "has_source"      // deleteLiveChannel of a channel with a source
 	LiveConflictSessionKind    = "session_kind"    // the session cannot be tuned
+	// LiveConflictOrphansChanged: deleteLiveOrphanRecordingFiles with a number of files that no
+	// longer fits (stage 5).
+	LiveConflictOrphansChanged = "orphans_changed"
 )
 
 // LiveConflictError is ErrLiveConflict with its reason and, for a confirmation, the current
@@ -52,6 +56,8 @@ const (
 type LiveConflictError struct {
 	Reason  string
 	Viewers int
+	// Files is the number of orphan recording files now (reason LiveConflictOrphansChanged, stage 5).
+	Files int
 }
 
 func (e *LiveConflictError) Error() string { return "live: conflict: " + e.Reason }
@@ -297,6 +303,9 @@ type LiveAttention struct {
 	EPGSourceID   int64
 	EPGSourceName string
 	Count         *int
+	// Role is the storage role of storage_problem since stage 5 (LiveStorageRoleRecordings); empty =
+	// absent.
+	Role string
 }
 
 // LiveOverview is the administration overview (LA-01).

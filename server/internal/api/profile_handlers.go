@@ -119,7 +119,7 @@ func (s *server) CreateProfile(ctx context.Context, req gen.CreateProfileRequest
 	in := model.ProfileInput{
 		Name: &b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), Accent: accentPtr(b.Accent),
 		AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, PIN: b.Pin, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
-		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
+		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, CanLiveRecord: b.CanLiveRecord, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.CreateProfile(ctx, session, in)
 	if err != nil {
@@ -137,7 +137,7 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	in := model.ProfileInput{
 		Name: b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), MetadataLanguage: b.MetadataLanguage,
 		Accent: accentPtr(b.Accent), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
-		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
+		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, CanLiveRecord: b.CanLiveRecord, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.UpdateProfile(ctx, session, req.Id, in)
 	if err != nil {

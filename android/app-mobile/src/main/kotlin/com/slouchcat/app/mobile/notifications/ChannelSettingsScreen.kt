@@ -304,6 +304,9 @@ internal fun eventName(event: EventType): String = stringResource(
         EventType.ERRORS -> R.string.settings_notifications_events_errors
         EventType.WISH_REVIEW -> R.string.settings_notifications_events_wish_review
         EventType.LIVE_REMINDER -> R.string.settings_notifications_events_live_reminder
-        EventType.UNKNOWN_DEFAULT_OPEN_API -> R.string.settings_notifications_events_label
+        // The events of the recordings (contract 1.52.0) are named like an event of a newer server
+        // until their texts exist.
+        EventType.LIVE_RECORDING_DONE, EventType.LIVE_RECORDING_FAILED, EventType.UNKNOWN_DEFAULT_OPEN_API,
+        -> R.string.settings_notifications_events_label
     },
 )

@@ -131,7 +131,8 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	inv, err := svc.CreateInvitation(ctx, session.Account, model.InvitationRequest{
 		Note: deref(b.Note), MaxRating: b.MaxRating, AllLibraries: b.AllLibraries, LibraryIDs: deref(b.LibraryIds),
 		CanRequest: b.CanRequest, WishLimit: fromInvitationWishLimit(b.WishLimit), LiveTV: liveTVSent(b.Live),
-		LiveTimeshift: b.Live != nil && deref(b.Live.Timeshift),
+		LiveTimeshift: b.Live != nil && deref(b.Live.Timeshift), LiveRecord: b.Live != nil && deref(b.Live.Recordings),
+		LiveQuotaBytes: liveQuotaSent(b.Live),
 	})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -172,7 +173,8 @@ func toInvitation(inv model.Invitation) gen.Invitation {
 		AllLibraries: inv.AllLibraries, LibraryIds: nonNil(inv.LibraryIDs),
 		CreatedAt: inv.CreatedAt.UTC(), ExpiresAt: inv.ExpiresAt.UTC(), UsedAt: utc(inv.UsedAt),
 		CanRequest: &inv.CanRequest, WishLimit: toInvitationWishLimit(inv.WishLimit),
-		Live: &gen.AccountLiveRights{Tv: inv.LiveTV, Timeshift: &inv.LiveTimeshift},
+		Live: &gen.AccountLiveRights{Tv: inv.LiveTV, Timeshift: &inv.LiveTimeshift, Recordings: &inv.LiveRecord,
+			QuotaBytes: inv.LiveQuotaBytes},
 	}
 	if inv.UsedByEmail != "" {
 		e := openapi_types.Email(inv.UsedByEmail)
@@ -212,4 +214,12 @@ func toInvitationWishLimit(l model.InvitationWishLimit) *gen.InvitationWishLimit
 // liveTVSent is the switch «Live-TV» of an invitation request (concept 28); absent is off.
 func liveTVSent(l *gen.AccountLiveRightsUpdate) bool {
 	return l != nil && l.Tv != nil && *l.Tv
+}
+
+// liveQuotaSent is the recording quota of an invitation request (stage 5); absent is the default.
+func liveQuotaSent(l *gen.AccountLiveRightsUpdate) *int64 {
+	if l == nil {
+		return nil
+	}
+	return l.QuotaBytes
 }

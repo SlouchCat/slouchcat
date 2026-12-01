@@ -69,7 +69,7 @@ func TestLiveTimeshiftStorageReserve(t *testing.T) {
 		t.Errorf("a refused change was stored: %+v", r)
 	}
 
-	for _, role := range []string{"recordings", "startbuffer"} {
+	for _, role := range []string{"startbuffer", "Recordings"} {
 		rec = send(t, h, http.MethodPatch, BasePath+"/admin/live/storage/"+role, "p18", `{"reserve":{"pct":5}}`, nil)
 		if rec.Code != http.StatusNotFound || problemCode(t, rec) != "not_found" {
 			t.Errorf("role %s: %d %s, want 404", role, rec.Code, rec.Body.String())

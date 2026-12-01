@@ -341,10 +341,24 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set or replace the PIN of a profile */
+        /**
+         * Set or replace the PIN of a profile
+         * @description Since contract 1.52.0 (concept 28 stage 5, E-28-63 (b), NF-5): when the primary profile replaces
+         *     or removes the PIN of another profile without an age limit, the sessions that chose that profile
+         *     lose the choice (not the sign-in: their next `scoped` request answers 403 `profile_required`),
+         *     its live sessions end, and the profile gets `profile_pin_changed` in its bell. Setting a first
+         *     PIN ends nothing. Request and answer are unchanged.
+         */
         put: operations["setProfilePin"];
         post?: never;
-        /** Remove the PIN of a profile */
+        /**
+         * Remove the PIN of a profile
+         * @description Since contract 1.52.0 (concept 28 stage 5, E-28-63 (b), NF-5): when the primary profile replaces
+         *     or removes the PIN of another profile without an age limit, the sessions that chose that profile
+         *     lose the choice (not the sign-in: their next `scoped` request answers 403 `profile_required`),
+         *     its live sessions end, and the profile gets `profile_pin_changed` in its bell. Setting a first
+         *     PIN ends nothing. Request and answer are unchanged.
+         */
         delete: operations["removeProfilePin"];
         options?: never;
         head?: never;
@@ -374,6 +388,28 @@ export interface paths {
          * @description Offline the profile is then guarded by its normal PIN again (if it has one).
          */
         delete: operations["removeOfflinePin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{id}/live-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number and size of the recordings of a profile, for the dialog that deletes it (contract 1.52.0)
+         * @description Since contract 1.52.0 (concept 28 stage 5, LS-21, DR-04). Only the account's primary profile may
+         *     read it, like every profile setting; numbers only, no titles. A profile without recordings has
+         *     0 and 0.
+         */
+        get: operations["getProfileLiveUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4328,7 +4364,10 @@ export interface paths {
          *     itself and refuses one that is not newer than the running server. The companion backs up
          *     `.env`, pulls the image, checks its digest and restarts the server, which goes away during the
          *     restart: follow the progress with `getUpdateInstallStatus` and the health check. Without a
-         *     reachable companion the card shows the manual steps.
+         *     reachable companion the card shows the manual steps. Since contract 1.52.0 (concept 28 stage 5,
+         *     LA-27, E-28-48 (a)): while live recordings run or start within 15 minutes
+         *     (`getLiveOverview.updateImpact`) the install needs `confirmLiveRecordings=true`, otherwise 409
+         *     `live_recordings_running`; the running recordings get a gap `server_not_running`.
          */
         post: operations["installUpdate"];
         delete?: never;
@@ -7003,6 +7042,232 @@ export interface paths {
         patch: operations["updateLiveReminder"];
         trace?: never;
     };
+    "/live/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recordings or the appointments of the active profile (contract 1.52.0)
+         * @description Since contract 1.52.0 (concept 28 stage 5, LS-08, LS-11 «Termine», LS-14). `view=library` (the
+         *     default) lists everything but the appointments (`scheduled`, `suspended`), `view=upcoming` the
+         *     appointments and the running recordings by start. Without `profileId` the own ones only, also
+         *     for the primary profile (DR-02). With `profileId` the primary profile sees the recordings of a
+         *     profile of its account with an age limit (07 4.3), also without its own «Live-TV» (A-12), and
+         *     with `view=upcoming` its appointments, read only (every action false, E-28-43 (B)); the
+         *     appointments need the own «Live-TV». Any other `profileId` and every request without the right
+         *     answer the same 404. Needs the right «Aufnahmen» unless the primary profile asks for a profile.
+         */
+        get: operations["listLiveRecordings"];
+        put?: never;
+        /**
+         * Record now, a programme of the guide or a time by hand (contract 1.52.0)
+         * @description Since contract 1.52.0 (LD-01, LD-03 «einmal», LD-04, 11 1, 2). `kind` `instant` records the
+         *     channel `channelId` from its live edge now, also while the profile watches it shifted
+         *     (E-28-37 (a)), until the programme ends plus the post-roll (`until: programme_end`) or until it
+         *     is stopped, at most `LiveConfig.recordings.instantMaxHours`; `single` records the programme
+         *     `programmeRef` with pre- and post-roll; `manual` records `channelId` from `start` to `end` (UTC
+         *     milliseconds, the client converts the local time of its form) under `name`. Absent `preMinutes`
+         *     and `postMinutes` take the defaults of the administration at this moment for `single` and
+         *     `instant`, 0 for `manual` (Z-7); absent `retentionDays` keeps it until the profile deletes it
+         *     (E-28-47 (a)). Idempotent (RD-10): the same programme, the same manual time or a running
+         *     instant recording of the channel answer 200 with the existing row. An appointment is stored
+         *     despite warnings; the start refuses it when the quota is full and reports it (E-4). Only an
+         *     instant recording is refused at once: 507 `live_quota_full` or `live_storage_full`, 503
+         *     `live_storage_unavailable` without a ready location «Aufnahmen». An unknown programme, an
+         *     invisible channel and every request without the right «Aufnahmen» answer 404.
+         */
+        post: operations["createLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recording storage of the account as the profile sees it (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-08, LS-14). The quota of the account, the bytes of the own recordings,
+         *     the sum of the other profiles (no names, 14 3.8) and what is free. With `profileId` the primary
+         *     profile reads it for a profile of its account with an age limit, also without its own «Live-TV»
+         *     (A-12); otherwise the same 404 as without the right.
+         */
+        get: operations["getLiveRecordingUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Times, expected size and warnings of a recording before it is stored (contract 1.52.0)
+         * @description Since contract 1.52.0 (LD-01, LD-03, LD-04, LD-07, 11 4). The same request as
+         *     `createLiveRecording`; stores nothing. `expectedBytes` is the bitrate of the channel ÷ 8 × the
+         *     duration × 1.05 (8 Mbit/s without a known bitrate) and absent when nothing is known; the
+         *     warnings are those of 11 4.1 (K-1 to K-5, K-7) and the notes. `defaults` are the pre- and
+         *     post-roll and the retention the administration suggests now.
+         */
+        post: operations["previewLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete several recordings of the active profile (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-08 selection). Deletes up to 200 recordings or appointments like
+         *     `deleteLiveRecording`; running ones are skipped (`running`), foreign and unknown ones too with
+         *     the same reason `not_found`. The files go with the job `livetv.dvr.purge`.
+         */
+        post: operations["deleteLiveRecordings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A recording with gaps, tracks, origin, retention and actions (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-09). The own recording or appointment; for the primary profile also a
+         *     recording of a profile of its account with an age limit (also without its own «Live-TV», A-12)
+         *     and, with its own «Live-TV», such an appointment, read only. Every other, an unknown one and a
+         *     request without the right answer the same 404.
+         */
+        get: operations["getLiveRecording"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a recording or cancel an appointment (contract 1.52.0)
+         * @description Since contract 1.52.0 (LD-06, LS-14). A running recording answers 409 `live_conflict`
+         *     (`reason: running`): stop it first («Stoppen und löschen» are two requests). An appointment is
+         *     removed; a recording goes and its files follow with the job `livetv.dvr.purge` (07 10.5). The
+         *     primary profile may delete a recording of a profile of its account with an age limit, also
+         *     without its own «Live-TV» (A-12); that profile gets `live_recording_deleted` in its bell
+         *     (E-28-43 (B)). An appointment of such a profile, a foreign or unknown row and a request
+         *     without the right answer the same 404. Playback sessions of the recording end (410).
+         */
+        delete: operations["deleteLiveRecording"];
+        options?: never;
+        head?: never;
+        /**
+         * Change pre- and post-roll, times, channel, retention or warnings of a recording (contract 1.52.0)
+         * @description Since contract 1.52.0 (LD-01 «Ändern», LD-11, LS-07, LS-12). Pre- and post-roll while the
+         *     pre-roll has not begun; `start`, `end` and `channelId` of a manual appointment; the retention
+         *     and «behalten» of the own recording; `extendToProgrammeEnd` of a running instant recording
+         *     with programme data; `acknowledge` hides notes; `chooseCandidate` resolves an ambiguous match.
+         *     With `rev` a row that changed since answers 409 `live_conflict` (`reason: changed`,
+         *     extensions `rev`). Only the owning profile changes a row; the primary profile never changes a
+         *     row of another profile (404 like a foreign one).
+         */
+        patch: operations["updateLiveRecording"];
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a running recording and keep it (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-07, LS-09, LD-06). Ends the writing now; the recording stays
+         *     (`completed` or `incomplete`). A recording that ended already answers 200 as it is
+         *     (idempotent); an appointment that has not started is no recording (409 `live_conflict`,
+         *     `reason: changed`). Only the owning profile; every other row and a request without the right
+         *     answer the same 404.
+         */
+        post: operations["stopLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The conflicts and notes of the own appointments (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-12, LS-01 band, LS-11, 11 4). Every own appointment or running
+         *     recording with a warning or a match that is `ambiguous` or `missing`, by start, with its
+         *     warnings; acknowledged notes are left out. Needs the right «Aufnahmen» (404 otherwise).
+         */
+        get: operations["listLiveRecordingWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/profile-recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recordings of the profiles with an age limit, for the primary profile (contract 1.52.0)
+         * @description Since contract 1.52.0 (LS-14, E-28-43 (B), RD-28). Only for the primary profile of an account
+         *     with profiles with an age limit today (07 4.4), otherwise 404; it needs neither its own
+         *     «Aufnahmen» nor «Live-TV» (A-12, DR-03). Per profile its name, the number and the size of its
+         *     recordings and, only with the own «Live-TV», the number of its appointments; never a title.
+         *     The recordings of a profile come with `listLiveRecordings?profileId=`.
+         */
+        get: operations["listProfileLiveRecordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/live/sessions": {
         parameters: {
             query?: never;
@@ -7014,8 +7279,13 @@ export interface paths {
         put?: never;
         /**
          * Open a live session and tune a channel (contract 1.46.0)
-         * @description Since contract 1.46.0 (concept 28 04 9, T-9). Tunes exactly one channel (`channelId`); the
-         *     device comes from the sign-in, never from the request, and a session of the same profile on the
+         * @description Since contract 1.46.0 (concept 28 04 9, T-9). Tunes exactly one channel (`channelId`) or, since
+         *     contract 1.52.0, plays one recording (`recordingId`, kind `recording`; both or neither answer
+         *     422). A recording needs the own «Live-TV» and plays only for its profile or for the primary
+         *     profile on a recording of a profile with an age limit (otherwise the same 404, also without
+         *     «Live-TV»); its playlist is complete (`recording_done`) or grows while it runs
+         *     (`recording_live`), and `startPosition` comes from the own progress. The device comes from the
+         *     sign-in, never from the request, and a session of the same profile on the
          *     same device ends before the stream limits count (RD-10). Since contract 1.50.0 `zapList` names
          *     the list the client switches through, for the preload of its neighbours (05 6). The answer waits up to 3 seconds for
          *     the first segment: with it `state` is `live`, otherwise `starting` with `startingReason` and the
@@ -7126,6 +7396,8 @@ export interface paths {
          *     from the window start, a time after the live edge from the live edge. Needs the right
          *     «Timeshift» and a session buffer: without them, for an unknown session and for one of another
          *     profile the answer is the same 404. At most 2 in 10 seconds per session (429 `live_too_fast`).
+         *     Since contract 1.52.0 also a session of kind `recording`: `positionDateTime` is a time inside
+         *     the recording; with a transcode a new output generation from the keyframe before it.
          */
         post: operations["seekLiveSession"];
         delete?: never;
@@ -7148,6 +7420,7 @@ export interface paths {
          * End a live session (contract 1.46.0)
          * @description Since contract 1.46.0. Idempotent for an ended session of the profile; an unknown session or one of
          *     another profile is 404. The receiver of the channel runs on for the grace time of the settings.
+         *     Ending the playback of a recording never stops the recording.
          */
         delete: operations["endLiveSession"];
         options?: never;
@@ -7734,7 +8007,8 @@ export interface paths {
          * @description Since contract 1.46.0 (T-29). Only for a disabled or missing channel, otherwise 409 `live_conflict`
          *     (`reason: active`). Needs `confirm` with the number of viewers from `AdminLiveChannel.running`;
          *     when it changed, 409 (`reason: changed`, extensions `viewers`). The viewers see «Sender nicht
-         *     verfügbar».
+         *     verfügbar». Since contract 1.52.0 it ends the running recordings of the channel too
+         *     (`running.recordings`); they get the gap `channel_disabled` and keep what they wrote.
          */
         post: operations["endLiveChannelNow"];
         delete?: never;
@@ -8483,8 +8757,9 @@ export interface paths {
          *     space against the reserve, the kind of file system (`tmpfs` passes with a warning), mounted
          *     (never an empty mount point), not a media folder and not the location in use. A path outside
          *     `listLiveStorageCandidates` is 422 (`path` `not_candidate`). In sandbox mode a folder other than
-         *     the one below the cache answers 409 `sandbox` and writes no probe there (ADR 0057, W-3). Only the
-         *     role `timeshift`; any other role is 404.
+         *     the one below the cache answers 409 `sandbox` and writes no probe there (ADR 0057, W-3). The role
+         *     `timeshift`; since contract 1.52.0 also `recordings`, where the folder of the location
+         *     «Timeshift» passes `not_same` with a warning (code `timeshift`); any other role is 404.
          *
          *     A path that was the location before and is not proven to be the same folder carries `renewal`:
          *     it may be the disk below a missing drive. Nothing is written to it then, not even the probe
@@ -8516,7 +8791,9 @@ export interface paths {
          *     compares it with the folder it opens and writes nothing before. New session
          *     buffers go to the new location; running ones stay at the old one until they end. The factory
          *     cap is computed again for the new location. In sandbox mode a folder other than the one below
-         *     the cache answers 409 `sandbox` (W-3). Only the role `timeshift`; any other role is 404.
+         *     the cache answers 409 `sandbox` (W-3). The role `timeshift`; since contract 1.52.0 also
+         *     `recordings`: new recordings go to the new location, the earlier one stays `read_only` until it
+         *     is empty (E-28-51 (A)); any other role is 404.
          */
         put: operations["setLiveStorageLocation"];
         post?: never;
@@ -8531,7 +8808,9 @@ export interface paths {
          *     once, also for the buffers that still run at an earlier location, and the next move keeps it.
          *     Out of range is 422
          *     (`reserve.bytes` or `reserve.pct` `out_of_range`); while the location is not set up (its set-up
-         *     failed) 409 `live_conflict` with `reason` `no_location`. Only the role `timeshift`; any other
+         *     failed) 409 `live_conflict` with `reason` `no_location`. The role `timeshift`; since contract
+         *     1.52.0 also `recordings`, which takes `capBytes` too («insgesamt höchstens», 0 = no limit; 422
+         *     `capBytes` `not_allowed` for `timeshift`, whose cap is `LiveConfig.timeshift.capBytes`); any other
          *     role is 404.
          */
         patch: operations["updateLiveStorageLocation"];
@@ -8549,11 +8828,38 @@ export interface paths {
         /**
          * Check the location of a role now (contract 1.51.0)
          * @description Since contract 1.51.0 (LA-16 «Jetzt prüfen», 10 10.2). Checks marker, file system, device and
-         *     free space like the check every minute and answers the location with its health. Only the
-         *     role `timeshift`; any other role is 404.
+         *     free space like the check every minute and answers the location with its health. The role
+         *     `timeshift`; since contract 1.52.0 also `recordings` (without a location «Aufnahmen» 404); any
+         *     other role is 404.
          */
         post: operations["checkLiveStorageLocation"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/storage/orphans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the orphan files of the location «Aufnahmen» (contract 1.52.0)
+         * @description Since contract 1.52.0 (LA-16, E-28-45 (A)). Files in the locations «Aufnahmen» that belong to
+         *     no recording are only counted (`LiveStorage.orphans.recordingFiles`); this deletes them, and only
+         *     with `confirm` set to that number. A number that no longer fits answers 409 `live_conflict`
+         *     (`reason: orphans_changed`, extensions `files` with the number now). A file of a recording with
+         *     a row is never deleted, not even a foreign one. In sandbox mode a location outside the cache
+         *     answers 409 `sandbox` (Z-2); without a location «Aufnahmen» 409 `live_conflict`
+         *     (`no_location`).
+         */
+        delete: operations["deleteLiveOrphanRecordingFiles"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8967,11 +9273,17 @@ export interface components {
              */
             canLiveTimeshift?: boolean;
             /**
+             * @description Since contract 1.52.0 (stage 5): the switch «Aufnahmen» of the profile, set by the primary
+             *     profile; it applies only with «Live-TV» of the profile and the account's «Live-TV» and
+             *     «Aufnahmen». Same factory setting as «Live-TV».
+             */
+            canLiveRecord?: boolean;
+            /**
              * @description Since contract 1.46.0. The live switches the account does not allow («Für dein Konto nicht
              *     freigeschaltet»); the switch of the profile then has no effect. Since contract 1.51.0 also
-             *     `timeshift`.
+             *     `timeshift`, since contract 1.52.0 `recordings`.
              */
-            liveCapped?: ("tv" | "timeshift")[];
+            liveCapped?: ("tv" | "timeshift" | "recordings")[];
         };
         /** @description A profile as the picker shows it; carries no settings beyond the look and whether a PIN is set. */
         ProfileSummary: {
@@ -9037,6 +9349,12 @@ export interface components {
              *     has no effect (`liveCapped`).
              */
             canLiveTimeshift?: boolean;
+            /**
+             * @description Since contract 1.52.0 (stage 5): the switch «Aufnahmen». Absent on creation: the factory
+             *     setting of «Live-TV». The primary profile may set it beyond the account's switch; it then
+             *     has no effect (`liveCapped`).
+             */
+            canLiveRecord?: boolean;
         };
         /** @description Partial update; every field is optional and only sent fields change. */
         ProfileUpdate: {
@@ -9082,6 +9400,12 @@ export interface components {
              *     sessions play on live.
              */
             canLiveTimeshift?: boolean;
+            /**
+             * @description Since contract 1.52.0 (stage 5): the switch «Aufnahmen» of the profile. Changing `maxRating`
+             *     does not change it. Taking it away suspends the profile's appointments and ends its running
+             *     recordings (`right_revoked`); its recordings stay (E-28-41 (a)).
+             */
+            canLiveRecord?: boolean;
         };
         /**
          * @description A language of the playback preferences as an ISO 639-1 code (`de`, `en`), like `Profile.language`
@@ -10764,10 +11088,12 @@ export interface components {
         };
         /**
          * @description Since contract 1.23.0. What a stream plays (concept 18, 17.4); since contract 1.46.0 `live`, a
-         *     live session (concept 28). Clients read an unknown value as unknown.
+         *     live session (concept 28); since contract 1.52.0 `live_recording`, the playback of a recording:
+         *     without title (`itemTitle` empty) and channel, and only coarse technique (no resolution, frame
+         *     rate or bitrate of the source, SM-45, RT-19). Clients read an unknown value as unknown.
          * @enum {string}
          */
-        AdminStreamKind: "movie" | "episode" | "extra" | "audiobook" | "podcast_episode" | "live";
+        AdminStreamKind: "movie" | "episode" | "extra" | "audiobook" | "podcast_episode" | "live" | "live_recording";
         ProgressEvent: {
             mediaFileId?: string;
             /** @description The playback session this event belongs to; the server records the position for the stream overview (W-6). */
@@ -12753,12 +13079,20 @@ export interface components {
          *     `live_reminder_dropped` (the programme of a reminder left the programme data) and
          *     `live_schedule_moved` (the programme of a reminder moved; the reminder followed, Z-3), each with
          *     `live` and without `item`.
+         *     Since contract 1.52.0 (stage 5, 11 11, additive): `live_recording_done`, `live_recording_incomplete`,
+         *     `live_recording_failed`, `live_recording_rejected`, `live_schedule_moved` and
+         *     `live_schedule_unclear` (an appointment moved or is no longer unique), `live_schedule_conflict`
+         *     (an appointment got a conflict), `live_recording_deleted` (the primary profile deleted a
+         *     recording of this profile, E-28-43 (B)), each with `live` (`ref` the recording); to the primary
+         *     profile `live_quota_rejected_profile` (a recording of `live.profileName` was refused for the
+         *     full quota; title, channel and time only for a profile with an age limit, RD-07); and
+         *     `profile_pin_changed` («Deine PIN wurde vom Hauptprofil geändert», E-28-63 (b)) without `live`.
          */
         Notification: {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "live_reminder" | "live_reminder_dropped" | "live_schedule_moved";
+            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "live_reminder" | "live_reminder_dropped" | "live_schedule_moved" | "live_recording_done" | "live_recording_incomplete" | "live_recording_failed" | "live_recording_rejected" | "live_quota_rejected_profile" | "live_schedule_unclear" | "live_schedule_conflict" | "live_recording_deleted" | "profile_pin_changed";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -13535,7 +13869,9 @@ export interface components {
          *     planner of the refresh of sources on a schedule). Since contract 1.49.0 also `livetv.epg.poll`
          *     (the planner of the EPG sources that are due), `livetv.epg.import` (one import of an EPG source),
          *     `livetv.epg.reconcile` (reminders follow the changed programme data) and
-         *     `livetv.reminder.fire` (one reminder).
+         *     `livetv.reminder.fire` (one reminder). Since contract 1.52.0 also `livetv.dvr.retention` (hourly:
+         *     recordings past their retention go to deleting) and `livetv.dvr.purge` (removes the files of
+         *     deleted recordings).
          * @example scan.library
          */
         JobTypeName: string;
@@ -15284,9 +15620,11 @@ export interface components {
          *     is due (per profile, prefixed with the profile name; title and channel only with the profile's
          *     `liveTitles`, never for a profile with a PIN). Accounts that had push on get it on push;
          *     e-mail and Telegram stay off until chosen (Z-9).
+         *     Since contract 1.52.0 (stage 5, additive): `live_recording_done` and `live_recording_failed` a
+         *     recording of a profile ended or failed (per profile, the same rule for title and channel).
          * @enum {string}
          */
-        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review" | "live_reminder";
+        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review" | "live_reminder" | "live_recording_done" | "live_recording_failed";
         ChannelSettings: {
             /** @description email, push and telegram, in this order. */
             channels: components["schemas"]["ChannelSetting"][];
@@ -16308,6 +16646,17 @@ export interface components {
              *     «Timeshift» of account and profile. Absent on older servers = no timeshift.
              */
             timeshift?: boolean;
+            /**
+             * @description Since contract 1.52.0 (stage 5). The right «Aufnahmen» is effective: «Live-TV» and the switch
+             *     «Aufnahmen» of account and profile. Absent on older servers = no recordings.
+             */
+            recordings?: boolean;
+            /**
+             * @description Since contract 1.52.0. The active profile is the primary profile of an account with a profile
+             *     with an age limit and may open «Aufnahmen meiner Profile» (LS-14), also without its own
+             *     «Live-TV» (A-12). Absent = false.
+             */
+            profileRecordings?: boolean;
         };
         /**
          * @description Since contract 1.46.0. The live switches of an account or an invitation, the cap of all its
@@ -16320,6 +16669,29 @@ export interface components {
              *     Administrators have it from the start like «Live-TV», invitations not.
              */
             timeshift?: boolean;
+            /**
+             * @description Since contract 1.52.0 (stage 5). The switch «Aufnahmen»; it acts only with «Live-TV».
+             *     Administrators have it from the start like «Live-TV», invitations not.
+             */
+            recordings?: boolean;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0. The own recording quota of the account or the invitation; absent =
+             *     the default quota (`LiveConfig.recordings.defaultQuotaBytes`, E-28-39).
+             */
+            quotaBytes?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0, accounts only. The bytes of the recordings of all profiles.
+             */
+            readonly usedBytes?: number;
+            /** @description Since contract 1.52.0, accounts only. The number of recordings of all profiles. */
+            readonly recordingsCount?: number;
+            /**
+             * @description Since contract 1.52.0, accounts only. The recordings take more than the quota: new ones are
+             *     refused, nothing is deleted (E-28-46 (a), LA-22).
+             */
+            readonly overQuota?: boolean;
         };
         /** @description Since contract 1.46.0. Only sent fields change. */
         AccountLiveRightsUpdate: {
@@ -16329,6 +16701,18 @@ export interface components {
              *     profiles within 10 seconds; their sessions play on live.
              */
             timeshift?: boolean;
+            /**
+             * @description Since contract 1.52.0. The switch «Aufnahmen». Taking it away suspends the appointments of the
+             *     profiles and ends their running recordings (`cancelled`, `right_revoked`, E-28-41 (a)); the
+             *     recordings stay.
+             */
+            recordings?: boolean;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0. The recording quota of the account; 0 = back to the default quota. A
+             *     quota below the use is stored and answered with `overQuota` (nothing is deleted).
+             */
+            quotaBytes?: number;
         };
         /** @description Since contract 1.46.0 (LA-20). The live TV tile of the dashboard; absent while no source exists. */
         DashboardLive: {
@@ -16338,6 +16722,8 @@ export interface components {
             /** @description Channels in use that are disturbed now. */
             disturbed: number;
             containment?: components["schemas"]["LiveContainmentState"];
+            /** @description Since contract 1.52.0. Running recordings. */
+            recordings?: number;
         };
         /**
          * @description The fixed, translated category list of the channels (E-28-18 (a)).
@@ -16446,17 +16832,27 @@ export interface components {
              *     `searchLiveProgrammes` with `genre` lists them. Absent without programme data.
              */
             genres?: components["schemas"]["LiveGenreCount"][];
+            /** @description Since contract 1.52.0. The entries of the recordings (LS-01); only with the right «Aufnahmen». */
+            counts?: {
+                recordingsRunning: number;
+                scheduled: number;
+                /** @description Appointments with a warning («3 Termine mit Warnungen» → LS-12). */
+                warnings: number;
+            };
         };
         LiveFavoriteOrder: {
             channelIds: number[];
         };
         /**
-         * @description Exactly one channel. There is no device field: the server takes the device from the sign-in
-         *     (RT-11).
+         * @description Exactly one channel or, since contract 1.52.0, exactly one recording: `channelId` or
+         *     `recordingId`, both or neither answer 422. There is no device field: the server takes the
+         *     device from the sign-in (RT-11).
          */
         LiveSessionRequest: {
             /** Format: int64 */
-            channelId: number;
+            channelId?: number;
+            /** @description Since contract 1.52.0. The recording to play (`LiveRecordingBrief.id`). */
+            recordingId?: string;
             capabilities?: components["schemas"]["PlaybackCapabilities"];
             output?: components["schemas"]["LiveOutputRequest"];
             zapList?: components["schemas"]["LiveZapList"];
@@ -16503,11 +16899,13 @@ export interface components {
          *     first segment; `start_failed` with `startError` when a start deadline passed (the session stays
          *     and may tune again); `reconnecting` only for a running playback whose source broke. Since
          *     contract 1.51.0 (stage 4, 10 13) `shifted`: the player plays from the session buffer behind the
-         *     live edge, and `paused`: the player reported a pause while the buffer keeps recording. A client
+         *     live edge, and `paused`: the player reported a pause while the buffer keeps recording. Since
+         *     contract 1.52.0 (stage 5, 11 6) the states of a session of kind `recording`: `recording_live` (the
+         *     recording runs on, its playlist grows) and `recording_done` (the playlist is complete). A client
          *     treats a state it does not know like `live`.
          * @enum {string}
          */
-        LiveSessionState: "starting" | "start_failed" | "live" | "reconnecting" | "shifted" | "paused";
+        LiveSessionState: "starting" | "start_failed" | "live" | "reconnecting" | "shifted" | "paused" | "recording_live" | "recording_done";
         /**
          * @description With state `starting` (04 5.3, three deadlines); `retrying` = one immediate attempt on a waiting
          *     or disturbed stream.
@@ -16568,8 +16966,11 @@ export interface components {
         /** @description A live session (T-9, contract 1.46.0). */
         LiveSession: {
             id: string;
-            /** @enum {string} */
-            kind: "live";
+            /**
+             * @description Since contract 1.52.0 also `recording`, the playback of a recording with `recording`.
+             * @enum {string}
+             */
+            kind: "live" | "recording";
             /** @description Tune number; part of the playlist path and of the token. */
             tune: number;
             /** @description The master playlist (`getLivePlayMaster`) with the live token `lt`. */
@@ -16586,6 +16987,12 @@ export interface components {
             tracks: components["schemas"]["LiveSessionTracks"];
             timeshift?: components["schemas"]["LiveTimeshift"];
             actions?: components["schemas"]["LiveSessionActions"];
+            recording?: components["schemas"]["LiveRecordingBrief"];
+            /**
+             * @description Since contract 1.52.0 (U-16, E-28-44 (a)). Tracks the source delivers outside the transport
+             *     stream; a recording of this channel does not keep them. Absent = none.
+             */
+            outOfStreamTracks?: components["schemas"]["LiveOutOfStreamTrack"][];
         };
         /**
          * @description Since contract 1.51.0 (stage 4, 10 5, W-5). The session buffer of this tune. Absent on older
@@ -16613,6 +17020,11 @@ export interface components {
         LiveSessionActions: {
             /** @description Pause, rewind, forward and «Live»; only with a session buffer. */
             pause?: boolean;
+            /**
+             * @description Since contract 1.52.0. «Aufnehmen» (LD-04): the right «Aufnahmen», a live session and no
+             *     running instant recording of the profile on this channel.
+             */
+            record?: boolean;
         };
         /** @description Since contract 1.51.0 (`seekLiveSession`). */
         LiveSeekRequest: {
@@ -16639,6 +17051,13 @@ export interface components {
              *     preload of the neighbours starts again (05 6). Absent = closed.
              */
             zapUiOpen?: boolean;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0. Sessions of kind `recording` only: the playback position from the start
+             *     of the recording, for the own progress (never for the primary profile on another profile's
+             *     recording, DR-21). Ignored in a live session.
+             */
+            positionMs?: number;
         };
         LiveHeartbeat: {
             state: components["schemas"]["LiveSessionState"];
@@ -16741,6 +17160,22 @@ export interface components {
             epg?: components["schemas"]["LiveOverviewEpg"];
             deferredPermanent?: components["schemas"]["LiveDeferredPermanent"];
             timeshiftStorage?: components["schemas"]["LiveStorageHealth"];
+            /** @description Since contract 1.52.0. Running recordings and appointments of all profiles, numbers only. */
+            recordings?: {
+                running: number;
+                scheduled: number;
+            };
+            recordingStorage?: components["schemas"]["LiveStorageHealth"];
+            updateImpact?: components["schemas"]["LiveUpdateImpact"];
+        };
+        /**
+         * @description Since contract 1.52.0 (LA-27, 04 14.8, E-28-48 (a)). What an update would interrupt: running
+         *     recordings and recordings that start within 15 minutes. With one of them `installUpdate` needs
+         *     `confirmLiveRecordings`.
+         */
+        LiveUpdateImpact: {
+            running: number;
+            startingWithin15Min: number;
         };
         /**
          * @description Since contract 1.50.0 (LA-01, 04 8.2, E-28-30 (a)). `count` permanent and scheduled channels
@@ -16791,7 +17226,10 @@ export interface components {
              *     not missing, not deleted and have a present entry of this source, not of
              *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source); since
              *     contract 1.51.0 `storage_problem` (the location «Timeshift» is not ready, `code` its health
-             *     `low`, `full`, `missing` or `unwritable`).
+             *     `low`, `full`, `missing` or `unwritable`); since contract 1.52.0 `storage_problem` with `role`
+             *     `recordings` for the location «Aufnahmen» (also `code` `not_set_up` while none is chosen,
+             *     Z-3) and `recording_budget_low` (the byte budget does not hold the minimum piece of every
+             *     running recording: recordings run without reserve).
              */
             kind: string;
             /**
@@ -16811,6 +17249,7 @@ export interface components {
             sourceName?: string;
             /** @description Stable code of the error, translated by the client. */
             code?: string;
+            role?: components["schemas"]["LiveStorageRole"];
             /** Format: int64 */
             since: number;
         };
@@ -16818,10 +17257,11 @@ export interface components {
          * @description Why a receiver runs (T-17). `viewer` since contract 1.46.0; since contract 1.50.0 (stage 3)
          *     `permanent` (strategy «dauerhaft»), `scheduled` (in a window of its schedule), `automatic` (in
          *     the ranking of «automatisch»), `preload` (a neighbour of a viewer's channel) and `check` (a
-         *     check of an idle channel). Recordings follow in stage 5.
+         *     check of an idle channel); since contract 1.52.0 (stage 5) `recording` (a recording runs or
+         *     starts within its warm-up time).
          * @enum {string}
          */
-        LiveHoldReason: "viewer" | "permanent" | "scheduled" | "automatic" | "preload" | "check";
+        LiveHoldReason: "viewer" | "permanent" | "scheduled" | "automatic" | "preload" | "check" | "recording";
         /**
          * @description «grace» = the last viewer left, the receiver runs on for the grace time. Since contract 1.50.0
          *     `deferred` («zurückgestellt»): a permanent or scheduled channel that could not start, or one
@@ -16836,7 +17276,7 @@ export interface components {
          * @description Since contract 1.50.0 (04 5.3, 8.2, E-28-30 (a), SM-58). Why a permanent or scheduled channel is
          *     «zurückgestellt»: `capacity` (the cap of receivers or the byte budget is reached), `source_rejected`
          *     (the source refuses a further connection), `memory` (the operating system has too little
-         *     memory) or `yielded` (it gave way to a viewer).
+         *     memory) or `yielded` (it gave way to a viewer or, since contract 1.52.0, a recording).
          * @enum {string}
          */
         LiveDeferralCause: "capacity" | "source_rejected" | "memory" | "yielded";
@@ -16900,6 +17340,13 @@ export interface components {
             deferred?: components["schemas"]["LiveDeferral"];
             /** @description Since contract 1.50.0. The schedule of a channel with the strategy `scheduled`. */
             scheduleName?: string;
+            /**
+             * @description Since contract 1.52.0. At least one recording runs on the receiver. Recordings are never listed
+             *     with an account, a profile or a title (RD-06, SM-45).
+             */
+            recordingsActive?: boolean;
+            /** @description Since contract 1.52.0. The number of recordings, only from 2 on (SM-45). */
+            recordings?: number;
         };
         /**
          * @description Runtime state of a source from memory, not a setting and not stored; empty after a restart
@@ -17585,6 +18032,11 @@ export interface components {
             lastError?: string;
             /** Format: int64 */
             missingSince?: number;
+            /**
+             * @description Since contract 1.52.0 (U-16). Tracks the stream delivers outside the transport stream, which a
+             *     recording does not keep («Spuren ausserhalb des Stroms werden nicht aufgenommen»).
+             */
+            outOfStreamTracks?: components["schemas"]["LiveOutOfStreamTrack"][];
         };
         /**
          * @description `groups` since contract 1.48.0.
@@ -17921,7 +18373,47 @@ export interface components {
                 programmeImages: boolean;
             };
             timeshift?: components["schemas"]["LiveTimeshiftConfig"];
+            recordings?: components["schemas"]["LiveRecordingConfig"];
         };
+        /**
+         * @description Since contract 1.52.0 (stage 5, LA-14, 07 3.1, 11 1, 3.3, 8.3). Pre- and post-roll in minutes (the
+         *     defaults of a new single or instant recording, stored with it), the retention the form
+         *     suggests (0 = «bis ich lösche», E-28-47 (a)), the longest instant recording in hours, whether
+         *     appointments follow the programme data, the warm-up time before the pre-roll, the most
+         *     recordings at a time (0 = no limit, the default, E-28-49 (B)), the default quota of an account
+         *     (20 GB, E-28-39) and the time zone of the server. A change takes effect at once.
+         */
+        LiveRecordingConfig: {
+            preMinutes: number;
+            postMinutes: number;
+            retentionSuggestionDays: components["schemas"]["LiveRetentionSuggestion"];
+            instantMaxHours: number;
+            followEpg: boolean;
+            warmupSeconds: number;
+            maxConcurrent: number;
+            /** Format: int64 */
+            defaultQuotaBytes: number;
+            /** @description IANA name of the zone the server plans in (manual times arrive as UTC). */
+            readonly serverTimeZone: string;
+        };
+        /** @description Since contract 1.52.0. Only sent fields change; values outside the ranges answer 422. */
+        LiveRecordingConfigUpdate: {
+            preMinutes?: number;
+            postMinutes?: number;
+            retentionSuggestionDays?: components["schemas"]["LiveRetentionSuggestion"];
+            instantMaxHours?: number;
+            followEpg?: boolean;
+            warmupSeconds?: number;
+            /** @description 0 = no limit. */
+            maxConcurrent?: number;
+            /** Format: int64 */
+            defaultQuotaBytes?: number;
+        };
+        /**
+         * @description Since contract 1.52.0. Days a recording is kept; 0 = «bis ich lösche».
+         * @enum {integer}
+         */
+        LiveRetentionSuggestion: 0 | 7 | 14 | 30 | 90;
         /**
          * @description Since contract 1.51.0 (stage 4, LA-15, 07 3.1, 10 9). `maxMinutes` the longest time shift per
          *     session (default 60), `capBytes` the cap over all session buffers (0 = the factory cap, the
@@ -18006,6 +18498,7 @@ export interface components {
                 programmeImages?: boolean;
             };
             timeshift?: components["schemas"]["LiveTimeshiftConfigUpdate"];
+            recordings?: components["schemas"]["LiveRecordingConfigUpdate"];
         };
         /**
          * @description Since contract 1.50.0 (04 6.1, 6.2, LA-09). The reception strategy: `on_demand` («bei Bedarf»,
@@ -18143,11 +18636,19 @@ export interface components {
                 watch: boolean;
                 /** @description A reminder may be set (a future programme on a channel with programme data). */
                 remind: boolean;
+                /**
+                 * @description Since contract 1.52.0. «Aufnehmen» (LD-01): the right «Aufnahmen», a programme that has
+                 *     not ended on a channel with programme data. Absent on older servers = false.
+                 */
+                record?: boolean;
             };
             /** @description What the active profile planned for this programme. */
             mine?: {
                 /** @description The open reminder of the active profile. */
                 reminderId?: string;
+                /** @description Since contract 1.52.0. The own recording of this programme. */
+                recordingId?: string;
+                recordingState?: components["schemas"]["LiveRecordingState"];
             };
             /** @description Further airings of the same title on visible channels in the preview. */
             moreAirings?: components["schemas"]["LiveProgrammeCard"][];
@@ -18265,7 +18766,9 @@ export interface components {
          *     reminder (`ref`, its id), the programme with title, channel and start, as the entry was written.
          *     The target may be gone; the client then says «nicht mehr vorhanden». `live_schedule_moved`
          *     («Sendung verschoben», Z-3) names the new start in `at` and the former one in `previousAt`;
-         *     `live_reminder_dropped` («nicht mehr im Programm») has `reason: missing`.
+         *     `live_reminder_dropped` («nicht mehr im Programm») has `reason: missing`. Since contract 1.52.0 the
+         *     entries about recordings: `ref` is the id of the recording, `reason` its fail, cancel or gap
+         *     reason, `profileName` the profile of `live_quota_rejected_profile`.
          */
         NotificationLive: {
             /** @description The id of the reminder. */
@@ -18284,6 +18787,8 @@ export interface components {
             leadMinutes?: components["schemas"]["LiveReminderLead"];
             /** @description Stable code, translated by the client (`missing`, `moved`). */
             reason?: string;
+            /** @description Since contract 1.52.0. The profile a `live_quota_rejected_profile` is about. */
+            profileName?: string;
         };
         /**
          * @description `file` an uploaded XMLTV file, `url` an address, `xtream` the `xmltv.php` of an Xtream source (09 2.1).
@@ -18709,6 +19214,11 @@ export interface components {
          */
         LiveRunning: {
             viewers: number;
+            /**
+             * @description Since contract 1.52.0. Running recordings; they get a gap and connect to another source of the
+             *     channel, or end with «sofort beenden» (`channel_disabled`).
+             */
+            recordings?: number;
         };
         /** @description «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h. */
         LivePrecautionResting: {
@@ -18753,23 +19263,40 @@ export interface components {
             timeshiftBytes?: number;
             /** @description Since contract 1.51.0. Running session buffers. */
             timeshiftBuffers?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0. Bytes in memory in the write queues of the running recordings.
+             */
+            recordingBytes?: number;
         };
         /**
-         * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6).
+         * @description Since contract 1.51.0. The role of a storage location: `timeshift`; since contract 1.52.0
+         *     `recordings` («Aufnahmen»).
          * @enum {string}
          */
-        LiveStorageRole: "timeshift";
+        LiveStorageRole: "timeshift" | "recordings";
         /**
          * @description Since contract 1.51.0 (10 10.2). `ready`; `low` free space below the reserve plus 10 %; `full`
          *     free space at the reserve, no new piece of a buffer; `missing` the folder, its marker or its file
          *     system is gone (never written into an empty mount point); `unwritable` the write probe failed.
-         *     The server never falls back to another folder.
+         *     The server never falls back to another folder. Since contract 1.52.0 the same for the location
+         *     «Aufnahmen»: `full` takes no new recording and no new part, a running one gets a gap.
          * @enum {string}
          */
         LiveStorageHealth: "ready" | "low" | "full" | "missing" | "unwritable";
-        /** @description Since contract 1.51.0 (LA-16). The location of a role with its health and its use. */
+        /**
+         * @description Since contract 1.51.0 (LA-16). The location of a role with its health and its use. Since contract
+         *     1.52.0 also the role `recordings`: `usedBytes` are its recordings, `capBytes` its limit «insgesamt
+         *     höchstens» (0 = none), `buffers` 0.
+         */
         LiveStorageLocation: {
             role: components["schemas"]["LiveStorageRole"];
+            /**
+             * @description Since contract 1.52.0. `read_only`: an earlier location «Aufnahmen» that keeps its recordings
+             *     until they are gone; new recordings go to the `active` one (E-28-51 (A)). Absent = active.
+             * @enum {string}
+             */
+            status?: "active" | "read_only";
             /** @description The folder inside the container. */
             path: string;
             /** @description Type of the file system (`ext4`, `xfs`, `btrfs`, `tmpfs` …); `tmpfs` counts against the memory of the container. */
@@ -18827,9 +19354,16 @@ export interface components {
         };
         /**
          * @description Since contract 1.51.0 (updateLiveStorageLocation). Only sent fields change: `reserve.bytes`
-         *     and `reserve.pct` of `LiveStorageReserve`, each on its own.
+         *     and `reserve.pct` of `LiveStorageReserve`, each on its own; since contract 1.52.0 `capBytes`
+         *     for the role `recordings` only.
          */
         LiveStorageLocationUpdate: {
+            /**
+             * Format: int64
+             * @description Since contract 1.52.0, role `recordings`: the limit «Aufnahmen insgesamt höchstens» (LA-16);
+             *     0 = no limit (the factory setting).
+             */
+            capBytes?: number;
             reserve?: {
                 /** Format: int64 */
                 bytes?: number;
@@ -18838,11 +19372,33 @@ export interface components {
         };
         /**
          * @description Since contract 1.51.0 (getLiveStorage, LA-16). Sums only: no buffer per profile, account or
-         *     channel. The size of the start buffer is `LiveConfig.reception.ringBudgetMb`.
+         *     channel. The size of the start buffer is `LiveConfig.reception.ringBudgetMb`. Since contract
+         *     1.52.0 the locations «Aufnahmen» (the active one and those `read_only`) and the use per account,
+         *     without titles, profiles or channels (07 5.1).
          */
         LiveStorage: {
             locations: components["schemas"]["LiveStorageLocation"][];
             orphans: components["schemas"]["LiveStorageOrphans"];
+            /** @description Since contract 1.52.0. The use of the recordings per account. */
+            accounts?: components["schemas"]["LiveStorageAccount"][];
+        };
+        /**
+         * @description Since contract 1.52.0 (LA-16). The recordings of one account: quota, bytes, number, the forecast
+         *     of the next 7 days and the state (`high` from 90 % of the quota, `full` at the quota).
+         */
+        LiveStorageAccount: {
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /** Format: int64 */
+            quotaBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+            recordings: number;
+            /** Format: int64 */
+            forecast7dBytes: number;
+            /** @enum {string} */
+            state: "ok" | "high" | "full";
         };
         /**
          * @description Since contract 1.51.0. Files of ended buffers still on the location; the server removes them
@@ -18854,6 +19410,19 @@ export interface components {
             timeshiftBuffers: number;
             /** Format: int64 */
             lastCleanup?: number;
+            /**
+             * @description Since contract 1.52.0. Files in the locations «Aufnahmen» without a recording; only counted
+             *     (daily and on «Jetzt prüfen»), deleted only with `deleteLiveOrphanRecordingFiles`.
+             */
+            recordingFiles?: number;
+            /** Format: int64 */
+            recordingBytes?: number;
+        };
+        /** @description Since contract 1.52.0. What `deleteLiveOrphanRecordingFiles` removed. */
+        LiveOrphanRecordingsDeleted: {
+            files: number;
+            /** Format: int64 */
+            bytes: number;
         };
         /** @description Since contract 1.51.0. A writable mounted folder the location may move to. */
         LiveStorageCandidate: {
@@ -18940,6 +19509,353 @@ export interface components {
             at: number;
             /** @description A location did not answer, so files may be left. Absent means false. */
             notResponding?: boolean;
+        };
+        /**
+         * @description Since contract 1.52.0 (11 1). `instant` from the live edge, `single` a programme of the guide,
+         *     `manual` a time by hand.
+         * @enum {string}
+         */
+        LiveRecordingKind: "instant" | "single" | "manual";
+        /**
+         * @description Since contract 1.52.0 (11 3.6, 07 3.9). `scheduled` an appointment, `suspended` its right is gone
+         *     (E-28-41 (a)), `waiting` the reception opened, `recording`, `recording_gap` running inside a gap,
+         *     `completed`, `incomplete` ended with a gap, `failed` with `failReason`, `cancelled` with
+         *     `cancelReason`. A row being deleted is not found.
+         * @enum {string}
+         */
+        LiveRecordingState: "scheduled" | "suspended" | "waiting" | "recording" | "recording_gap" | "completed" | "incomplete" | "failed" | "cancelled";
+        /**
+         * @description Since contract 1.52.0. What the active profile may do with this row; the server decides (rule 12,
+         *     RD-17). The primary profile on a recording of a profile with an age limit gets `play` (only with
+         *     its own «Live-TV») and `delete` (also without, A-12), never edit or stop; on an appointment of
+         *     such a profile every action is false (E-28-43 (B)). A recording with `filesMissing` cannot be
+         *     played; a running one cannot be deleted before it is stopped.
+         */
+        LiveRecordingActions: {
+            play: boolean;
+            /** @description A stored own position exists (never for another profile's recording, DR-21). */
+            resume: boolean;
+            delete: boolean;
+            stop: boolean;
+            /** @description A running instant recording with programme data («Bis Sendungsende verlängern»). */
+            extend: boolean;
+            /** @description An appointment whose pre-roll has not begun. */
+            edit: boolean;
+            retention: boolean;
+        };
+        /**
+         * @description Since contract 1.52.0 (11 8.2). `unlimited` «bis ich lösche», `days` with `days` and `deleteAt`,
+         *     `kept` marked «behalten».
+         */
+        LiveRecordingRetention: {
+            /** @enum {string} */
+            mode: "unlimited" | "days" | "kept";
+            /** @enum {integer} */
+            days?: 7 | 14 | 30 | 90;
+            /** Format: int64 */
+            deleteAt?: number;
+        };
+        /**
+         * @description Since contract 1.52.0 (U-16, E-28-44 (a)). A track of the source outside the transport stream; a
+         *     recording does not keep it. Only subtitles are recognised.
+         */
+        LiveOutOfStreamTrack: {
+            /** @enum {string} */
+            kind: "subtitles";
+            /** @description ISO 639 code, when the source names one. */
+            language?: string;
+        };
+        /**
+         * @description Since contract 1.52.0 (LS-08, LS-11). A recording or an appointment. `start` and `end` are the
+         *     core of the programme, not the pre-roll; `end` is absent «bis ich stoppe» (`untilStopped`).
+         */
+        LiveRecordingBrief: {
+            id: string;
+            kind: components["schemas"]["LiveRecordingKind"];
+            state: components["schemas"]["LiveRecordingState"];
+            /** @description Grows with every change; `updateLiveRecording.rev` (RD-15). */
+            rev: number;
+            /**
+             * Format: int64
+             * @description «Einzeln geplant am …» (LS-09).
+             */
+            createdAt: number;
+            actions: components["schemas"]["LiveRecordingActions"];
+            title: string;
+            subtitle?: string;
+            /**
+             * Format: int64
+             * @description Absent when the channel was deleted.
+             */
+            channelId?: number;
+            /** @description As it was when the recording was created. */
+            channelName: string;
+            channelNumber?: number;
+            /** Format: int64 */
+            start: number;
+            /** Format: int64 */
+            end?: number;
+            preMinutes?: number;
+            postMinutes?: number;
+            untilStopped?: boolean;
+            /** Format: int64 */
+            bytes?: number;
+            /**
+             * Format: int64
+             * @description Absent when the bitrate is unknown («Grösse unbekannt»).
+             */
+            expectedBytes?: number;
+            /** @description The own position; never for the recording of another profile (DR-21). */
+            progress?: {
+                /** Format: int64 */
+                positionMs: number;
+                watched: boolean;
+            };
+            retention: components["schemas"]["LiveRecordingRetention"];
+            /** @enum {string} */
+            failReason?: "quota_full" | "server_busy" | "channel_unavailable" | "source_unreachable" | "source_rejected" | "source_encrypted" | "storage_full" | "storage_missing" | "server_not_running";
+            /** @enum {string} */
+            cancelReason?: "profile" | "right_revoked" | "channel_deleted" | "merged";
+            warnings?: components["schemas"]["LiveWarningKind"][];
+            /**
+             * @description The match to the programme data after the last import (07 3.10).
+             * @enum {string}
+             */
+            matchState?: "exact" | "moved_auto" | "ambiguous" | "missing";
+            /**
+             * Format: int64
+             * @description The core start before the last adjustment to the programme data (LS-11).
+             */
+            adjustedFrom?: number;
+            image?: components["schemas"]["LiveImageRef"];
+            filesMissing?: boolean;
+            /** @description Tracks of the source outside the transport stream that were not recorded (U-16). */
+            outOfStreamTracks?: components["schemas"]["LiveOutOfStreamTrack"][];
+        };
+        /** @description Since contract 1.52.0 (11 5.5). A gap with time and reason; `to` is absent while it runs. */
+        LiveRecordingGap: {
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to?: number;
+            /** @enum {string} */
+            reason: "source_interrupted" | "source_switched" | "source_unreachable" | "source_encrypted" | "storage_full" | "storage_missing" | "disk_too_slow" | "server_not_running" | "stopped_by_admin" | "channel_disabled" | "source_removed";
+        };
+        /** @description Since contract 1.52.0 (LS-09). A recording with gaps, tracks and origin. */
+        LiveRecording: components["schemas"]["LiveRecordingBrief"] & {
+            description?: string;
+            gaps: components["schemas"]["LiveRecordingGap"][];
+            /** @description The audio and subtitle tracks the recording keeps (original quality, all of them). */
+            tracks?: {
+                audio?: components["schemas"]["LiveTrack"][];
+                subtitles?: components["schemas"]["LiveTrack"][];
+            };
+            /** @description Times of a switch to another source; never a source name. */
+            sourceSwitches?: number[];
+            /** @description With `matchState` ambiguous, the programmes to choose from (`chooseCandidate`). */
+            candidates?: components["schemas"]["LiveProgrammeBrief"][];
+            /** @description Only for the primary profile looking at a profile with an age limit (LS-14). */
+            ownedByOtherProfile?: {
+                /** Format: int64 */
+                profileId: number;
+                profileName: string;
+            };
+        };
+        /** @description Since contract 1.52.0. One page of `listLiveRecordings` with the numbers of the filter bar. */
+        LiveRecordingPage: {
+            items: components["schemas"]["LiveRecordingBrief"][];
+            total: number;
+            offset: number;
+            counts: {
+                all: number;
+                recording: number;
+                completed: number;
+                incomplete: number;
+                failed: number;
+            };
+        };
+        /**
+         * @description Since contract 1.52.0 (08 3.5, 11 1). `instant`: `channelId` and `until`; `single`:
+         *     `programmeRef`; `manual`: `channelId`, `start`, `end` and `name`. A field of another kind answers
+         *     422. No fixed durations for an instant recording (X-1).
+         */
+        LiveRecordingCreate: {
+            kind: components["schemas"]["LiveRecordingKind"];
+            /** Format: int64 */
+            channelId?: number;
+            programmeRef?: components["schemas"]["LiveProgrammeRef"];
+            /**
+             * @description Instant only; absent = `programme_end` with programme data, otherwise `until_stopped`.
+             * @enum {string}
+             */
+            until?: "programme_end" | "until_stopped";
+            /**
+             * Format: int64
+             * @description Manual, UTC milliseconds (the client converts the local time of its form).
+             */
+            start?: number;
+            /** Format: int64 */
+            end?: number;
+            /** @description Manual only. */
+            name?: string;
+            /** @description Absent = the default of the administration (single, instant) or 0 (manual, Z-7). */
+            preMinutes?: number;
+            postMinutes?: number;
+            /**
+             * @description Absent = «bis ich lösche»; the suggestion of the administration only if sent (E-28-47 (a)).
+             * @enum {integer}
+             */
+            retentionDays?: 7 | 14 | 30 | 90;
+        };
+        /**
+         * @description Since contract 1.52.0 (11 4.1, 14 LS-12). Conflicts: `quota` (K-1), `storage` (K-2),
+         *     `server_busy` (K-3, also the most recordings at a time), `channel_gone` (K-4), `programme_gone`
+         *     (K-5), `single_stream` (K-7, the source allows one connection only and another channel of it
+         *     is planned at the same time). Notes: `overlap`, `duplicate`, `time_changed`, `dst_gap`. A client
+         *     ignores a kind it does not know.
+         * @enum {string}
+         */
+        LiveWarningKind: "quota" | "storage" | "server_busy" | "channel_gone" | "programme_gone" | "single_stream" | "overlap" | "duplicate" | "time_changed" | "dst_gap";
+        /** @description Since contract 1.52.0. A warning of an appointment. */
+        LiveWarning: {
+            kind: components["schemas"]["LiveWarningKind"];
+            /** @enum {string} */
+            severity: "info" | "warning" | "danger";
+            recordingIds?: string[];
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: int64 */
+            neededBytes?: number;
+            otherRecordingId?: string;
+        };
+        /** @description Since contract 1.52.0. The answer of `createLiveRecording`. */
+        LiveRecordingCreated: {
+            recording: components["schemas"]["LiveRecording"];
+            warnings: components["schemas"]["LiveWarning"][];
+        };
+        /** @description Since contract 1.52.0. The answer of `previewLiveRecording`. */
+        LiveRecordingPreview: {
+            /**
+             * Format: int64
+             * @description Including the pre-roll.
+             */
+            start: number;
+            /**
+             * Format: int64
+             * @description Including the post-roll; for «bis ich stoppe» the longest time.
+             */
+            end: number;
+            /** @description The programme runs already (LD-01). */
+            startsNow?: boolean;
+            /**
+             * Format: int64
+             * @description Absent when the bitrate is unknown («Grösse unbekannt»).
+             */
+            expectedBytes?: number;
+            warnings: components["schemas"]["LiveWarning"][];
+            defaults: {
+                preMinutes: number;
+                postMinutes: number;
+                retentionDays: components["schemas"]["LiveRetentionSuggestion"];
+            };
+        };
+        /** @description Since contract 1.52.0. Only sent fields change. */
+        LiveRecordingUpdate: {
+            preMinutes?: number;
+            postMinutes?: number;
+            /**
+             * Format: int64
+             * @description Manual appointments only.
+             */
+            start?: number;
+            /** Format: int64 */
+            end?: number;
+            /**
+             * Format: int64
+             * @description Manual appointments only («Anderen Sender wählen», LS-12).
+             */
+            channelId?: number;
+            /** @description The `rev` the client saw; another one answers 409 `live_conflict` (`changed`). */
+            rev?: number;
+            retentionDays?: components["schemas"]["LiveRetentionSuggestion"];
+            keep?: boolean;
+            /** @description A running instant recording («Bis Sendungsende verlängern»). */
+            extendToProgrammeEnd?: boolean;
+            /** @description Hide these notes (LS-12 «OK»). */
+            acknowledge?: components["schemas"]["LiveWarningKind"][];
+            chooseCandidate?: components["schemas"]["LiveProgrammeRef"];
+        };
+        /**
+         * @description Since contract 1.52.0 (LS-08, LS-14). The quota of the account, the own recordings, the sum of the
+         *     other profiles (no names, 14 3.8) and what is free.
+         */
+        LiveRecordingUsage: {
+            /** Format: int64 */
+            quotaBytes: number;
+            /** Format: int64 */
+            ownBytes: number;
+            /** Format: int64 */
+            otherProfilesBytes: number;
+            /** Format: int64 */
+            freeBytes: number;
+            /**
+             * Format: int64
+             * @description Forecast of the own appointments.
+             */
+            scheduledBytes?: number;
+        };
+        /** @description Since contract 1.52.0 (`deleteLiveRecordings`). */
+        LiveRecordingIds: {
+            ids: string[];
+        };
+        /**
+         * @description Since contract 1.52.0. `skipped` names running recordings (`running`) and foreign or unknown ids
+         *     with the same reason `not_found`.
+         */
+        LiveRecordingsDeleted: {
+            deleted: number;
+            skipped: {
+                id: string;
+                /** @enum {string} */
+                reason: "not_found" | "running";
+            }[];
+        };
+        /** @description Since contract 1.52.0. An appointment with its warnings (LS-12). */
+        LiveRecordingWarnings: {
+            recording: components["schemas"]["LiveRecordingBrief"];
+            warnings: components["schemas"]["LiveWarning"][];
+        };
+        /** @description Since contract 1.52.0 (`listLiveRecordingWarnings`). */
+        LiveRecordingWarningPage: {
+            items: components["schemas"]["LiveRecordingWarnings"][];
+            total: number;
+        };
+        /**
+         * @description Since contract 1.52.0 (LS-14). A profile with an age limit: name, the number and the size of its
+         *     recordings and, only with the own «Live-TV» of the primary profile, the number of its
+         *     appointments; never a title.
+         */
+        LiveProfileRecordings: {
+            /** Format: int64 */
+            profileId: number;
+            name: string;
+            accent?: components["schemas"]["Accent"];
+            count: number;
+            /** Format: int64 */
+            bytes: number;
+            scheduled?: number;
+        };
+        /** @description Since contract 1.52.0 (`listProfileLiveRecordings`). */
+        LiveProfileRecordingsPage: {
+            items: components["schemas"]["LiveProfileRecordings"][];
+            total: number;
+            offset: number;
+        };
+        /** @description Since contract 1.52.0 (`getProfileLiveUsage`, DR-04). Numbers only, no titles. */
+        ProfileLiveUsage: {
+            recordings: number;
+            /** Format: int64 */
+            bytes: number;
         };
         LiveAvailability: {
             outages7d?: number;
@@ -19190,7 +20106,10 @@ export interface components {
          *     comes from a source that still delivers it, `not_held`: the import run is not the newest held
          *     one, `last_stream`: the only stream of a channel; since contract 1.50.0 `default_schedule`: the
          *     schedule is the default, `no_other_source`: the channel has no further source to switch to; since contract 1.51.0
-         *     `no_location`: the storage location is not set up),
+         *     `no_location`: the storage location is not set up; since contract 1.52.0 `running`: the recording
+         *     runs and must be stopped first, `changed` of a recording: its `rev` changed or it is no running
+         *     recording, extensions `rev`, `orphans_changed`: the number of orphan files changed, extensions
+         *     `files`),
          *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
@@ -19249,6 +20168,47 @@ export interface components {
          *     it as «session gone»: it sends a heartbeat, and only its 410 means «open a new session».
          */
         LivePlayNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.52.0 (08 3.5): `live_programme_past` (the programme is over), `live_no_epg`
+         *     (a single recording or `until: programme_end` on a channel without programme data, DR-09) or
+         *     `validation_failed` with `errors` (for example `channelId` and `programmeRef` together,
+         *     `end` before `start`, a manual recording longer than 24 hours, Z-9).
+         */
+        LiveRecordingRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.52.0. An instant recording cannot start: the location «Aufnahmen» is not set
+         *     up, missing or unwritable (`live_storage_unavailable`, Z-24), or the server runs as much as it
+         *     may (`live_capacity`). `Retry-After` names the pause in seconds.
+         */
+        LiveRecordingStorageUnavailable: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.52.0. An instant recording cannot start: `live_quota_full` (the quota of the
+         *     account is used up, also above it after a recording that ran on, E-28-46 (a)) or
+         *     `live_storage_full` (the location «Aufnahmen» is at its reserve).
+         */
+        LiveRecordingFull: {
             headers: {
                 [name: string]: unknown;
             };
@@ -19396,10 +20356,13 @@ export interface components {
         /** @description Schedule id (`LiveSchedule.id`, since contract 1.50.0). */
         LiveScheduleID: number;
         /**
-         * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
-         *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+         * @description Since contract 1.51.0. The role of a storage location: `timeshift` and, since contract 1.52.0,
+         *     `recordings`. Another value (`startbuffer`) answers 404: the start buffer is always in memory
+         *     (E-28-10 (b)).
          */
         LiveStorageRole: components["schemas"]["LiveStorageRole"];
+        /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
+        LiveRecordingID: string;
     };
     requestBodies: never;
     headers: never;
@@ -20370,6 +21333,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["PrimaryProfileRequired"];
+            /** @description No such profile in this account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getProfileLiveUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ProfileID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recordings of the profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileLiveUsage"];
+                };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["PrimaryProfileRequired"];
@@ -27335,7 +28332,10 @@ export interface operations {
     };
     installUpdate: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Since contract 1.52.0. The administrator confirmed that running live recordings get a gap. */
+                confirmLiveRecordings?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -27361,6 +28361,9 @@ export interface operations {
              * @description An install is already running (`update_running`); a backup or a restore is running
              *     (`backup_busy`); a restart or a restore is scheduled (`restart_pending`). While the
              *     install runs, `restartServer`, the restores and `createBackup` answer `update_running`.
+             *     Since contract 1.52.0 `live_recordings_running` (extensions `running`,
+             *     `startingWithin15Min`): live recordings run or start soon and `confirmLiveRecordings` is
+             *     missing.
              */
             409: {
                 headers: {
@@ -32634,6 +33637,319 @@ export interface operations {
             426: components["responses"]["AppTooOld"];
         };
     };
+    listLiveRecordings: {
+        parameters: {
+            query?: {
+                view?: "library" | "upcoming";
+                state?: components["schemas"]["LiveRecordingState"][];
+                kind?: components["schemas"]["LiveRecordingKind"][];
+                profileId?: number;
+                /** @description Searches title and subtitle (DR-13); each word a plain string. */
+                q?: string;
+                sort?: "newest" | "oldest" | "channel" | "title" | "size" | "expiring";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of recordings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingCreate"];
+            };
+        };
+        responses: {
+            /** @description The same recording existed already (RD-10). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingCreated"];
+                };
+            };
+            /** @description The new recording with the warnings of its appointment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingCreated"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+            503: components["responses"]["LiveRecordingStorageUnavailable"];
+            507: components["responses"]["LiveRecordingFull"];
+        };
+    };
+    getLiveRecordingUsage: {
+        parameters: {
+            query?: {
+                profileId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage of the account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingUsage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    previewLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingCreate"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingPreview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecordings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingIds"];
+            };
+        };
+        responses: {
+            /** @description What was deleted and what was skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingsDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recording. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    updateLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed recording. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    stopLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stopped recording. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveRecordingWarnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingWarningPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listProfileLiveRecordings: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profiles with their numbers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveProfileRecordingsPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
     createLiveSession: {
         parameters: {
             query?: never;
@@ -34748,8 +36064,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
-                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 * @description Since contract 1.51.0. The role of a storage location: `timeshift` and, since contract 1.52.0,
+                 *     `recordings`. Another value (`startbuffer`) answers 404: the start buffer is always in memory
+                 *     (E-28-10 (b)).
                  */
                 role: components["parameters"]["LiveStorageRole"];
             };
@@ -34791,8 +36108,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
-                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 * @description Since contract 1.51.0. The role of a storage location: `timeshift` and, since contract 1.52.0,
+                 *     `recordings`. Another value (`startbuffer`) answers 404: the start buffer is always in memory
+                 *     (E-28-10 (b)).
                  */
                 role: components["parameters"]["LiveStorageRole"];
             };
@@ -34834,8 +36152,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
-                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 * @description Since contract 1.51.0. The role of a storage location: `timeshift` and, since contract 1.52.0,
+                 *     `recordings`. Another value (`startbuffer`) answers 404: the start buffer is always in memory
+                 *     (E-28-10 (b)).
                  */
                 role: components["parameters"]["LiveStorageRole"];
             };
@@ -34869,8 +36188,9 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
-                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 * @description Since contract 1.51.0. The role of a storage location: `timeshift` and, since contract 1.52.0,
+                 *     `recordings`. Another value (`startbuffer`) answers 404: the start buffer is always in memory
+                 *     (E-28-10 (b)).
                  */
                 role: components["parameters"]["LiveStorageRole"];
             };
@@ -34890,6 +36210,40 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveNotFound"];
+        };
+    };
+    deleteLiveOrphanRecordingFiles: {
+        parameters: {
+            query: {
+                /** @description The number of orphan files from `getLiveStorage` (`orphans.recordingFiles`). */
+                confirm: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveOrphanRecordingsDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description `live_conflict` (`orphans_changed` with extensions `files`, `no_location`) or `sandbox`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     cleanupLiveStorage: {

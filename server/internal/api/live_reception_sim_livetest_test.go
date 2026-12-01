@@ -428,7 +428,7 @@ func TestLiveReceptionFallbackSim(t *testing.T) {
 	notice := false
 	for i := 0; i < 5 && !notice; i++ {
 		hb := s.beat("p18", ls)
-		notice = hb.Notices != nil && slices.Contains(*hb.Notices, gen.SourceSwitched)
+		notice = hb.Notices != nil && slices.Contains(*hb.Notices, gen.LiveHeartbeatNoticesSourceSwitched)
 		if hb.State != gen.LiveSessionStateLive && hb.State != gen.LiveSessionStateStarting {
 			t.Fatalf("session after the switch: %s", hb.State)
 		}
@@ -480,7 +480,7 @@ func TestLiveReceptionAdminSwitchSim(t *testing.T) {
 	notice := false
 	for i := 0; i < 5 && !notice; i++ {
 		hb := s.beat("p18", ls)
-		notice = hb.Notices != nil && slices.Contains(*hb.Notices, gen.SourceSwitched)
+		notice = hb.Notices != nil && slices.Contains(*hb.Notices, gen.LiveHeartbeatNoticesSourceSwitched)
 	}
 	if !notice {
 		t.Error("no heartbeat named source_switched after the switch by the administrator")

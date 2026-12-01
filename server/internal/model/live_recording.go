@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -473,4 +474,77 @@ type LiveOrphanRecordingsDeleted struct {
 // and the switch «Aufnahmen» of the account and of the profile.
 func LiveRecordOf(accountTV, profileTV, accountRecord, profileRecord bool) bool {
 	return LiveRightsOf(accountTV, profileTV).TV && accountRecord && profileRecord
+}
+
+// MaxLiveManualRecording is the longest manual recording (interpretation Z-9, 17 AK-L-132).
+const MaxLiveManualRecording = 24 * time.Hour
+
+// Validate checks the shape of a create or preview request (08 3.5): the fields of its kind and no
+// field of another kind, the ranges of pre- and post-roll and the retention. The service calls it
+// after the right and before it resolves channel or programme (08 3.1: the right comes first).
+func (c LiveRecordingCreate) Validate() error {
+	var v *ValidationError
+	notAllowed := func(set bool, field string) {
+		if set {
+			v = v.Add(field, "not_allowed")
+		}
+	}
+	switch c.Kind {
+	case LiveRecordingInstant:
+		if c.ChannelID <= 0 {
+			v = v.Add("channelId", "required")
+		}
+		if c.Until != "" && c.Until != LiveUntilProgrammeEnd && c.Until != LiveUntilStopped {
+			v = v.Add("until", "invalid_value")
+		}
+		notAllowed(c.ProgrammeRef != "", "programmeRef")
+		notAllowed(!c.Start.IsZero(), "start")
+		notAllowed(!c.End.IsZero(), "end")
+		notAllowed(c.Name != "", "name")
+	case LiveRecordingSingle:
+		if c.ProgrammeRef == "" {
+			v = v.Add("programmeRef", "required")
+		}
+		notAllowed(c.ChannelID != 0, "channelId")
+		notAllowed(c.Until != "", "until")
+		notAllowed(!c.Start.IsZero(), "start")
+		notAllowed(!c.End.IsZero(), "end")
+		notAllowed(c.Name != "", "name")
+	case LiveRecordingManual:
+		if c.ChannelID <= 0 {
+			v = v.Add("channelId", "required")
+		}
+		switch {
+		case c.Start.IsZero():
+			v = v.Add("start", "required")
+		case c.End.IsZero():
+			v = v.Add("end", "required")
+		case !c.End.After(c.Start):
+			v = v.Add("end", "before_start")
+		case c.End.Sub(c.Start) > MaxLiveManualRecording:
+			v = v.Add("end", "too_long")
+		}
+		if c.Name == "" {
+			v = v.Add("name", "required")
+		} else if len([]rune(c.Name)) > 200 {
+			v = v.Add("name", "too_long")
+		}
+		notAllowed(c.ProgrammeRef != "", "programmeRef")
+		notAllowed(c.Until != "", "until")
+	default:
+		v = v.Add("kind", "invalid_value")
+	}
+	if c.PreMinutes != nil && (*c.PreMinutes < 0 || *c.PreMinutes > 30) {
+		v = v.Add("preMinutes", "out_of_range")
+	}
+	if c.PostMinutes != nil && (*c.PostMinutes < 0 || *c.PostMinutes > 60) {
+		v = v.Add("postMinutes", "out_of_range")
+	}
+	if d := c.RetentionDays; d != nil && *d != 0 && !slices.Contains(LiveRetentionChoices, *d) {
+		v = v.Add("retentionDays", "invalid_value")
+	}
+	if v != nil {
+		return v
+	}
+	return nil
 }
