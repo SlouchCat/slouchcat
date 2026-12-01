@@ -13089,12 +13089,15 @@ export interface components {
          *     profile `live_quota_rejected_profile` (a recording of `live.profileName` was refused for the
          *     full quota; title, channel and time only for a profile with an age limit, RD-07); and
          *     `profile_pin_changed` («Deine PIN wurde vom Hauptprofil geändert», E-28-63 (b)) without `live`.
+         *     Also since contract 1.52.0 (eighth amendment to question 37, additive): `live_channel_gone`, one entry
+         *     per profile and deleted channel whose appointments were cancelled (`channel_deleted`), with `live`
+         *     (`channelId`, `channelName`, `count` the number of cancelled appointments, `ref` one of them).
          */
         Notification: {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "live_reminder" | "live_reminder_dropped" | "live_schedule_moved" | "live_recording_done" | "live_recording_incomplete" | "live_recording_failed" | "live_recording_rejected" | "live_quota_rejected_profile" | "live_schedule_unclear" | "live_schedule_conflict" | "live_recording_deleted" | "profile_pin_changed";
+            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "live_reminder" | "live_reminder_dropped" | "live_schedule_moved" | "live_recording_done" | "live_recording_incomplete" | "live_recording_failed" | "live_recording_rejected" | "live_quota_rejected_profile" | "live_schedule_unclear" | "live_schedule_conflict" | "live_recording_deleted" | "live_channel_gone" | "profile_pin_changed";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -18797,6 +18800,8 @@ export interface components {
             reason?: string;
             /** @description Since contract 1.52.0. The profile a `live_quota_rejected_profile` is about. */
             profileName?: string;
+            /** @description Since contract 1.52.0. The number of cancelled appointments of a `live_channel_gone`. */
+            count?: number;
         };
         /**
          * @description `file` an uploaded XMLTV file, `url` an address, `xtream` the `xmltv.php` of an Xtream source (09 2.1).

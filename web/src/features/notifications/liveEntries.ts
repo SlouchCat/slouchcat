@@ -12,7 +12,9 @@ import { failText } from '@/features/live/recordings/format';
 // Since contract 1.52.0 (stage 5, 11 11, LS-23) the entries about recordings lead to the recording
 // (LS-09), its appointments (LS-11) or its warnings (LS-12); «Kontingent voll» of a profile to the
 // primary profile leads to «Aufnahmen meiner Profile» (LS-14), «gelöscht» to the own recordings.
-// «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b)) has no target and no content.
+// «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b)) has no target and no content. A deleted
+// channel that cancelled appointments («Sender entfernt», eighth amendment to question 37) leads to
+// the own recordings, where the cancelled appointments stand.
 
 /** The kinds of the bell about reminders (stage 2). */
 const REMINDER_KINDS = ['live_reminder', 'live_reminder_dropped'] as const;
@@ -26,6 +28,7 @@ const RECORDING_KINDS = [
   'live_schedule_unclear',
   'live_schedule_conflict',
   'live_recording_deleted',
+  'live_channel_gone',
 ] as const;
 
 /** The kinds of the bell about live TV, and the replaced PIN of stage 5. */
@@ -184,6 +187,14 @@ export function liveEntry(
     case 'live_recording_deleted':
       return {
         title: t('notifications.live.recordingDeleted', values),
+        context,
+        icon,
+        href: paths.liveRecordings(),
+      };
+    case 'live_channel_gone':
+      // A deleted channel cancelled appointments of the profile (eighth amendment to question 37).
+      return {
+        title: t('notifications.live.channelGone', { channel: values.channel, count: live?.count ?? 1 }),
         context,
         icon,
         href: paths.liveRecordings(),

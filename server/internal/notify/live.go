@@ -55,6 +55,9 @@ type liveDetail struct {
 	// ProfileName names the profile of a recording in an entry of the primary profile
 	// (live_quota_rejected_profile, stage 5).
 	ProfileName string `json:"profileName,omitempty"`
+	// Count is the number of cancelled appointments of live_channel_gone (written by the tombstone
+	// of a deleted channel, package catalog; eighth amendment to question 37).
+	Count int `json:"count,omitempty"`
 }
 
 func liveDetailOf(n model.LiveReminderNotice, reason string) liveDetail {
@@ -212,7 +215,7 @@ func liveEntryOf(r systemq.NotifyListRow) (*model.NotificationLive, error) {
 		return nil, fmt.Errorf("live detail of notification %d: %w", r.ID, err)
 	}
 	out := &model.NotificationLive{Ref: r.LiveRef.String, Title: d.Title, ChannelID: d.ChannelID, ChannelName: d.ChannelName,
-		LeadMinutes: d.LeadMinutes, Reason: d.Reason, ProfileName: d.ProfileName}
+		LeadMinutes: d.LeadMinutes, Reason: d.Reason, ProfileName: d.ProfileName, Count: d.Count}
 	if d.At != 0 {
 		out.At = time.UnixMilli(d.At).UTC()
 	}

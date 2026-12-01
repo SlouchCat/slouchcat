@@ -10087,7 +10087,9 @@
       "scheduleUnclear": "Für {{title}} ist die Sendung nicht mehr eindeutig. Wähle die richtige.",
       "scheduleConflict": "{{title}} hat einen Konflikt.",
       "recordingDeleted": "Das Hauptprofil hat {{title}} gelöscht.",
-      "pinChanged": "Deine PIN wurde vom Hauptprofil geändert."
+      "pinChanged": "Deine PIN wurde vom Hauptprofil geändert.",
+      "channelGone_one": "Der Sender {{channel}} wurde entfernt, deine geplante Aufnahme ist abgesagt.",
+      "channelGone_other": "Der Sender {{channel}} wurde entfernt, {{count}} geplante Aufnahmen sind abgesagt."
     },
     "other": "Benachrichtigung",
     "otherBody": "Diese Fassung der App kennt diese Art noch nicht.",
@@ -10100,6 +10102,7 @@
     "live_schedule_unclear": "Termin nicht eindeutig",
     "live_schedule_conflict": "Konflikt bei einem Termin",
     "live_recording_deleted": "Aufnahme gelöscht",
+    "live_channel_gone": "Sender entfernt",
     "profile_pin_changed": "PIN geändert"
   },
   "settings": {

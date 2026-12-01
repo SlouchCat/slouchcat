@@ -10087,7 +10087,9 @@
       "scheduleUnclear": "The programme of {{title}} is no longer clear. Choose the right one.",
       "scheduleConflict": "{{title}} has a conflict.",
       "recordingDeleted": "The primary profile deleted {{title}}.",
-      "pinChanged": "Your PIN was changed by the primary profile."
+      "pinChanged": "Your PIN was changed by the primary profile.",
+      "channelGone_one": "The channel {{channel}} was removed, your planned recording is cancelled.",
+      "channelGone_other": "The channel {{channel}} was removed, {{count}} planned recordings are cancelled."
     },
     "other": "Notification",
     "otherBody": "This version of the app does not know this kind yet.",
@@ -10100,6 +10102,7 @@
     "live_schedule_unclear": "Appointment unclear",
     "live_schedule_conflict": "Conflict with an appointment",
     "live_recording_deleted": "Recording deleted",
+    "live_channel_gone": "Channel removed",
     "profile_pin_changed": "PIN changed"
   },
   "settings": {

@@ -343,3 +343,25 @@ func TestLiveStorageRecordings(t *testing.T) {
 		t.Errorf("a path in a report: %s", out)
 	}
 }
+
+// Eighth amendment to question 37: the bell entry live_channel_gone (written by the tombstone of a
+// deleted channel, package catalog) shows the channel and the number of the cancelled appointments.
+func TestLiveChannelGoneInTheBell(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	e.exec(t, `UPDATE accounts SET can_live_tv = 1 WHERE id = ?`, e.f.Account.ID)
+	e.exec(t, `UPDATE profiles SET can_live_tv = 1 WHERE account_id = ?`, e.f.Account.ID)
+	e.exec(t, `INSERT INTO notifications (profile_id, kind, live_ref, live_detail, dedupe_key, created_at)
+		VALUES (?, 'live_channel_gone', '01KDVC00000000000000000GA1', '{"channelId":7,"channelName":"Fiktiv Sieben","count":2}',
+		'live:channel:7:1', 1)`, e.f.P16.ID)
+	list, total, _, err := e.svc.Notifications(context.Background(), e.f.P16, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(list) != 1 || list[0].Kind != "live_channel_gone" || list[0].Live == nil {
+		t.Fatalf("inbox %d %+v", total, list)
+	}
+	if l := list[0].Live; l.Count != 2 || l.ChannelID != 7 || l.ChannelName != "Fiktiv Sieben" || l.Ref != "01KDVC00000000000000000GA1" {
+		t.Fatalf("live part %+v", l)
+	}
+}

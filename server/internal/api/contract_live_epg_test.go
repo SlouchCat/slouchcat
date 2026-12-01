@@ -38,7 +38,7 @@ func TestLiveEPGContractValues(t *testing.T) {
 	// Since contract 1.52.0 the kinds of the recordings (stage 5, 11 11) and profile_pin_changed.
 	if want := []string{"live_reminder", "live_reminder_dropped", "live_schedule_moved", "live_recording_done", "live_recording_incomplete",
 		"live_recording_failed", "live_recording_rejected", "live_quota_rejected_profile", "live_schedule_unclear", "live_schedule_conflict",
-		"live_recording_deleted", "profile_pin_changed"}; !slices.Equal(live, want) {
+		"live_recording_deleted", "live_channel_gone", "profile_pin_changed"}; !slices.Equal(live, want) {
 		t.Errorf("NotificationKind live values %v, want %v", live, want)
 	}
 	var events []string

@@ -102,7 +102,9 @@ val Notification.inboxKind: InboxKind
         Notification.Kind.LIVE_SCHEDULE_CONFLICT -> InboxKind.LiveScheduleConflict
         Notification.Kind.LIVE_RECORDING_DELETED -> InboxKind.LiveRecordingDeleted
         Notification.Kind.PROFILE_PIN_CHANGED -> InboxKind.ProfilePinChanged
-        Notification.Kind.UNKNOWN_DEFAULT_OPEN_API -> InboxKind.Other
+        // A deleted channel cancelled appointments (eighth amendment to question 37): the apps show it as a
+        // general entry without a target until they get its own text.
+        Notification.Kind.LIVE_CHANNEL_GONE, Notification.Kind.UNKNOWN_DEFAULT_OPEN_API -> InboxKind.Other
     }
 
 /**

@@ -805,6 +805,11 @@ func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, no
 		}
 	}
 	// Stage 5: its appointments are cancelled (channel_deleted); recordings keep their channel id.
+	// Every profile with one gets one bell entry live_channel_gone with their number, in this
+	// transaction (eighth amendment to question 37).
+	if err := q.InsertLiveChannelGoneBells(ctx, liveq.InsertLiveChannelGoneBellsParams{ChannelID: channelID, Now: now}); err != nil {
+		return fmt.Errorf("bell of the cancelled live recordings: %w", err)
+	}
 	if err := q.CancelLiveTombstoneRecordings(ctx, liveq.CancelLiveTombstoneRecordingsParams{Now: now,
 		ChannelID: sql.NullInt64{Int64: channelID, Valid: true}}); err != nil {
 		return fmt.Errorf("cancel live recordings: %w", err)
