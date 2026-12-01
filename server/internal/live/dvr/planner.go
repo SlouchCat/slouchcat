@@ -232,7 +232,9 @@ func (s *Service) put(e *planEntry, replace bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if old, ok := s.entries[e.rec.ID]; ok {
-		if old.phase != phasePlanned || old.busy || !replace {
+		// A running entry stays; and a row read before the newest change never replaces the entry of
+		// that change (two Replan at once, the older read last: RD-15).
+		if old.phase != phasePlanned || old.busy || !replace || old.rec.Rev > e.rec.Rev {
 			return
 		}
 		if old.rec.Rev == e.rec.Rev && old.endAt.Equal(e.endAt) && old.openAt.Equal(e.openAt) {
@@ -479,6 +481,13 @@ func (s *Service) done(e *planEntry) {
 func (s *Service) open(ctx context.Context, e *planEntry) {
 	if err := s.hold(ctx, e); err != nil {
 		s.finishEntry(e)
+		if errors.Is(err, errStale) {
+			// The row changed after the entry was planned (another rev or state): plan what it is
+			// now, so a moved appointment still runs at its new time (RD-15).
+			if err := s.Replan(ctx, e.rec.ID); err != nil {
+				s.o.Logger.WarnContext(ctx, "replan live recording", "recording_id", e.rec.ID, "err", err)
+			}
+		}
 		return
 	}
 	if !s.o.Clock.Now().Before(e.writeAt) {

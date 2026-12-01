@@ -174,3 +174,47 @@ func TestDvrPlanRestart(t *testing.T) {
 	r.waitState(missed, model.LiveRecStateIncomplete)
 	r.waitState(runFuture, model.LiveRecStateIncomplete)
 }
+
+// O-1 (wire review): two Replan at once where the older read arrives last keep the newer rev in
+// the planner (RD-15).
+func TestDvrPlanReplanKeepsNewerRev(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	ctx := t.Context()
+	s := r.session(1)
+	c := r.manual(s, dvwT0.Add(time.Hour), dvwT0.Add(2*time.Hour), 0, 0)
+	post := 5
+	u, err := r.svc.Update(ctx, s, c.Recording.ID, model.LiveRecordingUpdate{PostMinutes: &post})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.PutStale(ctx, c.Recording.ID, int64(c.Recording.Rev)); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.svc.PlannedRev(c.Recording.ID); got != int64(u.Rev) {
+		t.Fatalf("planned rev %d, want the newer %d", got, u.Rev)
+	}
+}
+
+// O-1 (wire review): an entry whose row changed meanwhile (another rev, new times, the Replan of
+// the change lost) finds that at «Empfang öffnen» and plans the row anew: the appointment runs at
+// its new time instead of not at all.
+func TestDvrPlanStaleOpenReplans(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	start := dvwT0.Add(5 * time.Minute)
+	c := r.manual(r.session(1), start, start.Add(time.Hour), 0, 0)
+	moved := dvwT0.Add(8 * time.Minute)
+	r.exec(`UPDATE live_recordings SET core_start = ?, core_end = ?, rev = rev + 1 WHERE id = ?`, moved.UnixMilli(),
+		moved.Add(time.Hour).UnixMilli(), c.Recording.ID)
+	for r.clock.Now().Before(moved) {
+		r.pass(10 * time.Second)
+		// The stale open drops its entry and plans the row anew in the same action: wait for both.
+		dvwWait(t, "the actions of the planner", func() bool { return !r.svc.Busy() && r.svc.PlannedRev(c.Recording.ID) != -1 })
+		if r.held(c.Recording.ID) && r.clock.Now().Before(moved.Add(-time.Minute)) {
+			t.Fatalf("held at %v, before the new time", r.clock.Now())
+		}
+	}
+	dvwWait(t, "the hold at the new time", func() bool { return r.held(c.Recording.ID) })
+	r.waitState(c.Recording.ID, model.LiveRecStateWaiting)
+}
