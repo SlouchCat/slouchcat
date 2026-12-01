@@ -103,7 +103,8 @@ INSERT INTO "goose_db_version" VALUES (96, 96, 1, '2026-11-30 09:21:16 +0000 UTC
 INSERT INTO "goose_db_version" VALUES (97, 97, 1, '2026-11-30 13:09:26 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (98, 98, 1, '2026-11-30 22:17:26 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (99, 99, 1, '2026-12-01 10:11:57 +0000 UTC');
-INSERT INTO "goose_db_version" VALUES (100, 100, 1, '2026-12-01 17:12:16 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (100, 100, 1, '2026-12-01 23:37:51 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (101, 101, 1, '2026-12-01 23:37:51 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3077,48 +3078,6 @@ CREATE TABLE live_duplicate_dismissals (
     PRIMARY KEY (channel_a, channel_b)
 ) STRICT, WITHOUT ROWID;
 INSERT INTO "live_duplicate_dismissals" VALUES (1, 6, 1796040180000);
-CREATE TABLE "notifications" (
-    id          INTEGER PRIMARY KEY,
-    profile_id  INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    kind        TEXT    NOT NULL CHECK (kind IN (
-                    'new_episode', 'wish_available', 'wish_season_available', 'wish_approved',
-                    'wish_declined', 'wish_failed',
-                    'live_reminder', 'live_reminder_dropped',
-                    'live_recording_done', 'live_recording_incomplete', 'live_recording_failed',
-                    'live_recording_rejected', 'live_quota_rejected_profile', 'live_schedule_moved',
-                    'live_schedule_unclear', 'live_schedule_conflict',
-                    'live_recording_deleted',
-                    'profile_pin_changed')),
-    item_id     TEXT    REFERENCES items(id) ON DELETE CASCADE,
-    parent_id   TEXT    REFERENCES items(id) ON DELETE SET NULL,
-    wish_id     INTEGER REFERENCES wishes(id) ON DELETE CASCADE,
-    live_ref    TEXT    CHECK (live_ref IS NULL OR length(live_ref) = 26),
-    live_detail TEXT    CHECK (live_detail IS NULL OR json_valid(live_detail)),
-    -- 'episode:<item_id>', 'wish:<id>:...' (00070), 'live:<ref>:<kind>', 'pin:<time>'
-    dedupe_key  TEXT    NOT NULL CHECK (dedupe_key <> ''),
-    created_at  INTEGER NOT NULL,
-    read_at     INTEGER,
-    UNIQUE (profile_id, dedupe_key),
-    CHECK ((kind GLOB 'live_*') = (live_detail IS NOT NULL)),
-    CHECK (kind GLOB 'live_*' OR live_ref IS NULL),
-    CHECK (kind IN ('new_episode', 'profile_pin_changed') OR kind GLOB 'live_*' OR wish_id IS NOT NULL),
-    CHECK (kind <> 'new_episode' OR (item_id IS NOT NULL AND wish_id IS NULL)),
-    CHECK (item_id IS NOT NULL OR wish_id IS NOT NULL OR kind GLOB 'live_*' OR kind = 'profile_pin_changed'),
-    CHECK ((kind NOT GLOB 'live_*' AND kind <> 'profile_pin_changed')
-           OR (item_id IS NULL AND parent_id IS NULL AND wish_id IS NULL))
-) STRICT;
-INSERT INTO "notifications" VALUES (1, 1, 'wish_available', '01M6585TWQDRBNT5QQW1HXW2JH', NULL, 3, NULL, NULL, 'wish:3:available', 1795100000000, 1795110000000);
-INSERT INTO "notifications" VALUES (2, 1, 'wish_season_available', NULL, NULL, 2, NULL, NULL, 'wish:2:season:1', 1795100000000, NULL);
-INSERT INTO "notifications" VALUES (3, 2, 'wish_season_available', NULL, NULL, 2, NULL, NULL, 'wish:2:season:1', 1795100000000, NULL);
-INSERT INTO "notifications" VALUES (4, 1, 'wish_approved', NULL, NULL, 8, NULL, NULL, 'wish:8:approved', 1795301000000, NULL);
-INSERT INTO "notifications" VALUES (5, 1, 'wish_declined', NULL, NULL, 6, NULL, NULL, 'wish:6:declined', 1795300000000, NULL);
-INSERT INTO "notifications" VALUES (6, 4, 'wish_failed', NULL, NULL, 4, NULL, NULL, 'wish:4:failed', 1795348800000, NULL);
-INSERT INTO "notifications" VALUES (7, 1, 'live_reminder', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R02', '{"title":"Fiktiv Nachrichten","channelId":1,"channelName":"Fiktiv Eins","at":1796058000000,"leadMinutes":15}', 'live:01KBFR0ZEN0000000000000R02:live_reminder', 1796057100000, NULL);
-INSERT INTO "notifications" VALUES (8, 1, 'live_reminder_dropped', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R03', '{"title":"Fiktiv Spaet","channelId":2,"channelName":"Fiktiv Zwei","at":1796072400000,"reason":"missing"}', 'live:01KBFR0ZEN0000000000000R03:live_reminder_dropped', 1796061600000, NULL);
-INSERT INTO "notifications" VALUES (9, 2, 'live_schedule_moved', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R04', '{"title":"Fiktiv Film","channelId":2,"channelName":"Fiktiv Zwei","at":1796076000000,"previousAt":1796072400000,"reason":"moved"}', 'live:01KBFR0ZEN0000000000000R04:live_schedule_moved', 1796061600000, 1796061700000);
-INSERT INTO "notifications" VALUES (10, 1, 'live_recording_done', NULL, NULL, NULL, '01KBFRZ0REC000000000000001', '{"title":"Testsendung Alpha","channelName":"Fiktiv Eins"}', 'live:01KBFRZ0REC000000000000001:live_recording_done', 1796235300000, NULL);
-INSERT INTO "notifications" VALUES (11, 3, 'live_recording_deleted', NULL, NULL, NULL, '01KBFRZ0REC000000000000006', '{"title":"Testsendung Epsilon","channelName":"Fiktiv Eins"}', 'live:01KBFRZ0REC000000000000006:live_recording_deleted', 1796270000000, NULL);
-INSERT INTO "notifications" VALUES (12, 2, 'profile_pin_changed', NULL, NULL, NULL, NULL, NULL, 'pin:1796271000000', 1796271000000, NULL);
 CREATE TABLE "deliveries" (
     id         INTEGER PRIMARY KEY,
     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -3487,6 +3446,48 @@ CREATE TABLE live_recording_gaps (
     CHECK (ended_at IS NULL OR ended_at >= started_at)
 ) STRICT, WITHOUT ROWID;
 INSERT INTO "live_recording_gaps" VALUES ('01KBFRZ0REC000000000000001', 1, 1796232000000, 1796232060000, 'source_interrupted', 1);
+CREATE TABLE "notifications" (
+    id          INTEGER PRIMARY KEY,
+    profile_id  INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    kind        TEXT    NOT NULL CHECK (kind IN (
+                    'new_episode', 'wish_available', 'wish_season_available', 'wish_approved',
+                    'wish_declined', 'wish_failed',
+                    'live_reminder', 'live_reminder_dropped',
+                    'live_recording_done', 'live_recording_incomplete', 'live_recording_failed',
+                    'live_recording_rejected', 'live_quota_rejected_profile', 'live_schedule_moved',
+                    'live_schedule_unclear', 'live_schedule_conflict',
+                    'live_recording_deleted', 'live_channel_gone',
+                    'profile_pin_changed')),
+    item_id     TEXT    REFERENCES items(id) ON DELETE CASCADE,
+    parent_id   TEXT    REFERENCES items(id) ON DELETE SET NULL,
+    wish_id     INTEGER REFERENCES wishes(id) ON DELETE CASCADE,
+    live_ref    TEXT    CHECK (live_ref IS NULL OR length(live_ref) = 26),
+    live_detail TEXT    CHECK (live_detail IS NULL OR json_valid(live_detail)),
+    -- 'episode:<item_id>', 'wish:<id>:...' (00070), 'live:<ref>:<kind>', 'live:channel:<id>:<time>', 'pin:<time>'
+    dedupe_key  TEXT    NOT NULL CHECK (dedupe_key <> ''),
+    created_at  INTEGER NOT NULL,
+    read_at     INTEGER,
+    UNIQUE (profile_id, dedupe_key),
+    CHECK ((kind GLOB 'live_*') = (live_detail IS NOT NULL)),
+    CHECK (kind GLOB 'live_*' OR live_ref IS NULL),
+    CHECK (kind IN ('new_episode', 'profile_pin_changed') OR kind GLOB 'live_*' OR wish_id IS NOT NULL),
+    CHECK (kind <> 'new_episode' OR (item_id IS NOT NULL AND wish_id IS NULL)),
+    CHECK (item_id IS NOT NULL OR wish_id IS NOT NULL OR kind GLOB 'live_*' OR kind = 'profile_pin_changed'),
+    CHECK ((kind NOT GLOB 'live_*' AND kind <> 'profile_pin_changed')
+           OR (item_id IS NULL AND parent_id IS NULL AND wish_id IS NULL))
+) STRICT;
+INSERT INTO "notifications" VALUES (1, 1, 'wish_available', '01M6585TWQDRBNT5QQW1HXW2JH', NULL, 3, NULL, NULL, 'wish:3:available', 1795100000000, 1795110000000);
+INSERT INTO "notifications" VALUES (2, 1, 'wish_season_available', NULL, NULL, 2, NULL, NULL, 'wish:2:season:1', 1795100000000, NULL);
+INSERT INTO "notifications" VALUES (3, 2, 'wish_season_available', NULL, NULL, 2, NULL, NULL, 'wish:2:season:1', 1795100000000, NULL);
+INSERT INTO "notifications" VALUES (4, 1, 'wish_approved', NULL, NULL, 8, NULL, NULL, 'wish:8:approved', 1795301000000, NULL);
+INSERT INTO "notifications" VALUES (5, 1, 'wish_declined', NULL, NULL, 6, NULL, NULL, 'wish:6:declined', 1795300000000, NULL);
+INSERT INTO "notifications" VALUES (6, 4, 'wish_failed', NULL, NULL, 4, NULL, NULL, 'wish:4:failed', 1795348800000, NULL);
+INSERT INTO "notifications" VALUES (7, 1, 'live_reminder', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R02', '{"title":"Fiktiv Nachrichten","channelId":1,"channelName":"Fiktiv Eins","at":1796058000000,"leadMinutes":15}', 'live:01KBFR0ZEN0000000000000R02:live_reminder', 1796057100000, NULL);
+INSERT INTO "notifications" VALUES (8, 1, 'live_reminder_dropped', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R03', '{"title":"Fiktiv Spaet","channelId":2,"channelName":"Fiktiv Zwei","at":1796072400000,"reason":"missing"}', 'live:01KBFR0ZEN0000000000000R03:live_reminder_dropped', 1796061600000, NULL);
+INSERT INTO "notifications" VALUES (9, 2, 'live_schedule_moved', NULL, NULL, NULL, '01KBFR0ZEN0000000000000R04', '{"title":"Fiktiv Film","channelId":2,"channelName":"Fiktiv Zwei","at":1796076000000,"previousAt":1796072400000,"reason":"moved"}', 'live:01KBFR0ZEN0000000000000R04:live_schedule_moved', 1796061600000, 1796061700000);
+INSERT INTO "notifications" VALUES (10, 1, 'live_recording_done', NULL, NULL, NULL, '01KBFRZ0REC000000000000001', '{"title":"Testsendung Alpha","channelName":"Fiktiv Eins"}', 'live:01KBFRZ0REC000000000000001:live_recording_done', 1796235300000, NULL);
+INSERT INTO "notifications" VALUES (11, 3, 'live_recording_deleted', NULL, NULL, NULL, '01KBFRZ0REC000000000000006', '{"title":"Testsendung Epsilon","channelName":"Fiktiv Eins"}', 'live:01KBFRZ0REC000000000000006:live_recording_deleted', 1796270000000, NULL);
+INSERT INTO "notifications" VALUES (12, 2, 'profile_pin_changed', NULL, NULL, NULL, NULL, NULL, 'pin:1796271000000', 1796271000000, NULL);
 CREATE TABLE live_recording_rules (
     id                 TEXT    PRIMARY KEY CHECK (length(id) = 26),
     kind               TEXT    NOT NULL CHECK (kind IN ('series', 'recurring')),
@@ -4126,12 +4127,6 @@ CREATE INDEX live_group_channels_channel ON live_group_channels (channel_id);
 CREATE INDEX live_duplicate_dismissals_b ON live_duplicate_dismissals (channel_b);
 CREATE INDEX live_sources_due ON live_sources (next_refresh_at)
     WHERE enabled = 1 AND refresh_minutes IS NOT NULL;
-CREATE INDEX notifications_inbox ON notifications (profile_id, created_at DESC, id DESC);
-CREATE INDEX notifications_unread ON notifications (profile_id, read_at);
-CREATE INDEX notifications_item ON notifications (item_id);
-CREATE INDEX notifications_parent ON notifications (parent_id);
-CREATE INDEX notifications_wish ON notifications (wish_id);
-CREATE INDEX notifications_live ON notifications (live_ref) WHERE live_ref IS NOT NULL;
 CREATE INDEX deliveries_state ON deliveries (state, created_at);
 CREATE INDEX deliveries_account ON deliveries (account_id, created_at DESC);
 CREATE INDEX deliveries_dedupe ON deliveries (event, source, created_at) WHERE source IS NOT NULL;
@@ -4170,6 +4165,12 @@ CREATE INDEX live_recording_parts_storage ON live_recording_parts (storage_id);
 CREATE INDEX live_recording_parts_stream ON live_recording_parts (stream_id) WHERE stream_id IS NOT NULL;
 CREATE INDEX live_recording_parts_open ON live_recording_parts (state) WHERE state IN ('open', 'hung');
 CREATE INDEX live_sessions_recording ON live_sessions (recording_id) WHERE recording_id IS NOT NULL;
+CREATE INDEX notifications_inbox ON notifications (profile_id, created_at DESC, id DESC);
+CREATE INDEX notifications_unread ON notifications (profile_id, read_at);
+CREATE INDEX notifications_item ON notifications (item_id);
+CREATE INDEX notifications_parent ON notifications (parent_id);
+CREATE INDEX notifications_wish ON notifications (wish_id);
+CREATE INDEX notifications_live ON notifications (live_ref) WHERE live_ref IS NOT NULL;
 CREATE INDEX live_recording_rules_profile ON live_recording_rules (profile_id, kind);
 CREATE INDEX live_recording_rules_series ON live_recording_rules (title_norm)
     WHERE kind = 'series' AND state = 'active';
