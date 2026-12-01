@@ -963,6 +963,7 @@
       "age_restricted": "年齢制限がある場合、作品をリクエストする権限はありません。",
       "unknown_library": "このライブラリは存在しません。",
       "too_many_profiles": "1つのアカウントに作成できるプロフィールは10個までです。",
+      "too_many_rules": "1つのプロフィールに作成できるルールは100件までです。",
       "already_exists": "このメールアドレスはすでに使われています。",
       "pin_format": "PINは4〜8桁の数字です。",
       "not_burnable": "この字幕トラックは焼き込みできません。",
@@ -2876,6 +2877,7 @@
         "deleted": "「{{name}}」を削除しました。",
         "blockedLocal_other": "{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指しています。",
         "blockedLocalBody_other": "これらのチャンネルは、接続先が許可されると視聴できるようになります。",
+        "blockedLocalWhere": "保存後、ソースの「{{panel}}」にネットワークとポートが表示されます。",
         "blockedLocalPast_other": "このインポートでは、{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指していました。",
         "held": {
           "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
@@ -2894,8 +2896,7 @@
           "confirmAction": "取り込む"
         },
         "wouldMissNote": "これらのチャンネルは新しいリストにありません。リストが保留中の間は、視聴者に引き続き表示されます。",
-        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。",
-        "blockedLocalWhere": "保存後、ソースの「{{panel}}」にネットワークとポートが表示されます。"
+        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。"
       },
       "channels": {
         "title": "チャンネル",
@@ -3037,6 +3038,8 @@
         "availabilitySummary_other": "{{state}}、7日間で{{count}}件の障害",
         "openDiagnostics": "診断を開く",
         "favorites_other": "お気に入り{{number}}件",
+        "rules_other": "録画ルール{{number}}件",
+        "rulesHelp": "録画ルールとは、このチャンネルでの各プロフィールのシリーズ録画と定期録画です。表示されるのは件数だけで、タイトルやプロフィールは表示されません。",
         "save": "保存",
         "saved": "「{{name}}」を保存しました。",
         "endNow": "すぐに終了…",
@@ -3046,6 +3049,7 @@
         "delete": "チャンネルを削除",
         "deleteTitle": "チャンネル「{{name}}」を削除しますか？",
         "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
+        "deleteRules_other": "{{count}}件の録画ルールがこのチャンネルで録画しています。削除後、これらのルールは予約を作成しなくなります。",
         "deleted": "「{{name}}」を削除しました。",
         "groups": "チャンネルのグループ",
         "groupHidden": "視聴者には非表示",
@@ -3282,12 +3286,6 @@
         "step": "2a · ホームネットワーク内の固定接続先",
         "panel": "ホームネットワーク内の接続先",
         "intro": "このソースがアクセスしてよいホームネットワーク内の接続先を、1つずつ許可してください。接続先は1つのアドレスと1つのポートの組み合わせで、例えば192.168.1.20と9981、またはマルチキャストグループ239.10.0.1と5000です。「{{wide}}」を使うと、小さなネットワークやポートの範囲も指定できます。ホスト名は確認時にSlouchcatが名前解決し、見つかったアドレスを保存します。",
-        "own": "{{network}}内の接続先：{{groups}}。",
-        "ownGroup_other": "{{ports}}で{{count}}件",
-        "limitBody_other": "{{number}}件のチャンネルはまだ接続先の範囲外にあり、ブロックされたままです。1つのソースにこれ以上の接続先は追加できません。",
-        "limitUnsaved": "接続先{{max}}件はすべて使用中です。保存すると、まだ待機中のチャンネルがあるかどうかがわかります。",
-        "takeSingle": "接続先として採用",
-        "takeNewSingle": "新しいアドレスを採用",
         "none": "許可された接続先はまだありません。",
         "label": "ホームネットワーク内の固定接続先",
         "fromHostname": "{{hostname}}から",
@@ -3426,11 +3424,11 @@
           "sender": "これらのネットワークのいずれかから、ストリームの送信元アドレスを入力してください。",
           "port": "同じ行のポートと、UDPまたはRTPでの受信を使用してください。",
           "checkWide": "「{{check}}」を選択してください。ネットワークの場合は、続いて2回目の確認を行います。その後「{{take}}」を選択してください。",
-          "revokeFirst": "まず下で、不要な接続先を取り消してください。すると「{{add}}」が再び表示されます。",
           "several": "ほかの接続先も同じ方法で入力してください。",
-          "together": "複数の接続先をまとめて保存できます。期限は最初の「{{check}}」から{{minutes}}分以内です。",
+          "revokeFirst": "まず下で、不要な接続先を取り消してください。すると「{{add}}」が再び表示されます。",
           "saveWizard": "許可を確定し、「{{next}}」を選択してください。接続先が保存されるのは「{{apply}}」を選択したときで、最初の「{{check}}」から{{minutes}}分以内に行う必要があります。",
           "afterRevoke": "取り消すと、「{{add}}」が接続先を入力する手順とともに再び表示されます。",
+          "together": "複数の接続先をまとめて保存できます。期限は最初の「{{check}}」から{{minutes}}分以内です。",
           "widenGroup_other": "{{ports}}の接続先{{count}}件：ネットワークにポート{{port}}のチャンネルがある接続先を取り消し、範囲{{from}}–{{to}}で入力し直してください。",
           "widenFar_other": "{{ports}}の接続先{{count}}件にはポート{{port}}を含められません。両方を含む範囲は{{span}}ポートを超えてしまいます。",
           "whichUnknown_other": "接続先は{{network}}全体をカバーしています。ポート{{port}}のチャンネルがどの接続先にあるかは、Slouchcatには表示されません。判断できない場合は、このポートを含まない接続先{{count}}件すべてが対象です。",
@@ -3456,10 +3454,16 @@
           "v6": "IPv6では、Slouchcatは/64ネットワークを表示します。1つの接続先がカバーするのは最大で/124ネットワーク1つ、つまり16アドレスです。そのため、{{max}}件の接続先でも/64ネットワーク全体をカバーすることはありません。本当に必要なグループや小さなネットワークだけを使用してください。"
         },
         "limitTitle": "このソースの接続先{{max}}件はすべて使用中です",
+        "limitBody_other": "{{number}}件のチャンネルはまだ接続先の範囲外にあり、ブロックされたままです。1つのソースにこれ以上の接続先は追加できません。",
+        "limitUnsaved": "接続先{{max}}件はすべて使用中です。保存すると、まだ待機中のチャンネルがあるかどうかがわかります。",
         "maxNext": "接続先を追加するには、まず既存の接続先を取り消すか外してください。",
         "interfaceMissing": "インターフェイス未選択",
         "interfaceMissingBody": "インターフェイスがないと、Slouchcatはこのソースについて、確認済みの接続先からであってもUDP、RTP、マルチキャストで何も受信しません。",
-        "summaryNoInterface": "インターフェイスなし"
+        "summaryNoInterface": "インターフェイスなし",
+        "own": "{{network}}内の接続先：{{groups}}。",
+        "ownGroup_other": "{{ports}}で{{count}}件",
+        "takeSingle": "接続先として採用",
+        "takeNewSingle": "新しいアドレスを採用"
       },
       "refresh": {
         "byHand": "手動のみ",
@@ -4026,6 +4030,7 @@
           "cardChecks": "休止中のチャンネルの確認",
           "idleCheck": "休止中のチャンネルを確認",
           "idleCheckHelp": "お気に入りのチャンネルと、時間枠の前のスケジュール付きチャンネル。確認は一度に1件で、受信中のソースでは行いません。",
+          "idleCheckSix": "6時間ごと：Slouchcatはお気に入りのチャンネルを1日に最大4回確認します。",
           "idleCheckEvery_other": "{{count}}時間ごと",
           "idleCheckOff": "オフ",
           "checkOthers": "その他の休止中のチャンネルを確認",
@@ -4037,8 +4042,7 @@
           "toDiagnostics": "診断",
           "saved": "受信の設定を保存しました。",
           "sourcesMeta": "先読み：{{max}}件中{{number}}件のソース",
-          "sourcesMetaNone": "先読み：対象のソースなし",
-          "idleCheckSix": "6時間ごと：Slouchcatはお気に入りのチャンネルを1日に最大4回確認します。"
+          "sourcesMetaNone": "先読み：対象のソースなし"
         },
         "overHalfTitle": "常時受信とスケジュール受信のチャンネルが、受信の半分以上を使っています。",
         "overHalfBody": "そのうち視聴者のいないチャンネルは新しい視聴者に枠を譲るため、常時受信に途切れが生じます。",
@@ -4138,8 +4142,8 @@
         "comesBack": "60秒間続けて開始できる状態になると、Slouchcatが自動的に開始します。"
       },
       "notPermitted": {
-        "body": "これは障害ではありません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
         "title_other": "「{{name}}」の{{number}}チャンネルが許可されていません。",
+        "body": "これは障害ではありません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
         "badge_other": "{{number}}件が未許可",
         "label": "未許可",
         "stillBlocked_other": "{{number}}チャンネルがまだ許可されていません。",
@@ -4413,15 +4417,21 @@
             "before": "設定時のファイルシステム",
             "warnTitle": "ドライブがない場合は、設定し直さずにまずマウントしてください。",
             "warn": "ドライブがない場合、このフォルダーはその下のディスクです。ドライブをマウントしてから、もう一度確認してください。このフォルダーで間違いない場合にだけ確定してください。",
-            "markerWarnTitle": "別のサーバーがまだこのフォルダーを使っていますか？",
-            "markerWarn": "その場合は別のフォルダーを選んでください。もう誰も使っていない場合にだけ確定してください。",
             "confirmLabel": "確認",
             "confirm": "これは正しいドライブ上の正しいフォルダーです。Slouchcatがタイムシフト用に設定することを許可します。",
             "required": "まず、正しいドライブがマウントされていることを確認してください。",
             "changed": "チェック後にフォルダーが変わりました。たとえばドライブがマウントされた場合です。もう一度確認してください。",
+            "markerWarnTitle": "別のサーバーがまだこのフォルダーを使っていますか？",
+            "markerWarn": "その場合は別のフォルダーを選んでください。もう誰も使っていない場合にだけ確定してください。",
             "rowDrive": "正しいドライブかどうかは証明できません。",
             "rowMarker": "フォルダーに別の保存場所のマーカーファイルがあります。"
           }
+        },
+        "dvr": {
+          "plan": "予約の作成範囲",
+          "planHelp": "表示のみです。予約はルールごとに最大50件で、前の予約が終わると次の予約が追加されます。",
+          "planValue_other": "シリーズ：番組情報の範囲まで（{{count}}日） · 定期：14日",
+          "toEpg": "EPGで変更"
         }
       }
     },
@@ -8017,6 +8027,11 @@
           "name": "リマインダーを送信",
           "description": "番組の開始前に、ベルとアカウントの通知チャンネルでお知らせします。",
           "trigger": "リマインダーごとに、選択した時刻"
+        },
+        "livetv_dvr_expand": {
+          "name": "シリーズと定期ルールの予約を算出",
+          "description": "すべてのプロフィールのシリーズ録画と定期録画の予約を作成します。新しい放送は追加され、なくなった放送や除外された放送は外されます。予約はルールごとに最大50件です。録画中のものには影響しません。",
+          "trigger": "毎日のスケジュール、および新しい番組情報との照合のたび"
         }
       },
       "tabs": {
@@ -10795,7 +10810,9 @@
         "channelGone": "チャンネルがすでに存在しませんでした。"
       },
       "deletesOn": "{{date}}に削除されます",
-      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中"
+      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中",
+      "seriesPlanned": "シリーズ予約済み",
+      "seriesPlannedLabel": "シリーズ予約済み、変更"
     },
     "warn": {
       "quota": "この録画はアカウントのストレージに収まらない可能性があります。",
@@ -10904,6 +10921,232 @@
     "channelProgramme": {
       "noEpg": "このチャンネルには番組情報がありません。",
       "noDay": "この日の番組情報はありません。"
+    },
+    "recordings": {
+      "kind": {
+        "rule": "ルールによる録画"
+      },
+      "cancel": {
+        "skipped": "自分で除外"
+      },
+      "retention": {
+        "keepLast_other": "最新{{count, number}}話を保存",
+        "keepAlways_other": "このエピソードを常に保存（最新{{count, number}}話に数えない）"
+      },
+      "plan": {
+        "insteadSeries": "代わりにシリーズを録画",
+        "insteadTitle": "代わりにこのタイトルの放送をすべて録画"
+      },
+      "series": {
+        "stack_other": "{{title}} · {{count, number}}話",
+        "keepAll": "全エピソードを保存",
+        "back": "すべての録画"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "番組の終了時刻が不明",
+        "already_recorded": "エピソードは録画済み",
+        "already_scheduled": "エピソードは予約済み",
+        "other_channel": "同じ番組がほかのチャンネルで予約済み",
+        "rule_limit": "予約が50件に達している",
+        "by_profile": "自分で除外"
+      },
+      "tabs": "予約録画",
+      "tab": {
+        "upcoming": "予約",
+        "series": "シリーズ",
+        "recurring": "定期"
+      },
+      "kind": {
+        "series": "シリーズ",
+        "recurring": "定期"
+      },
+      "title": "シリーズ",
+      "name": "名前",
+      "filters": "条件",
+      "when": "日時",
+      "counts": "予約済み・録画済み",
+      "caption": {
+        "series": "シリーズ録画",
+        "recurring": "定期録画"
+      },
+      "profileCaption": "{{name}}のシリーズ録画と定期録画",
+      "profileRules_other": "ルール{{count, number}}件",
+      "allChannels": "すべてのチャンネル",
+      "channelGone": "チャンネル削除済み",
+      "keepAll": "すべて保存",
+      "keepLast_other": "{{count, number}}件まで保存",
+      "firstRunOnly": "初回放送のみ",
+      "firstRunOnlyLabel": "初回放送のみ",
+      "firstRun": {
+        "hint": "番組表で再放送と示されている番組は録画しません。この表示がない番組は録画されます。",
+        "locked": "このチャンネルでは、番組表に再放送の表示がありません。"
+      },
+      "recurringTime": "{{days}} {{time}}から{{minutes, number}}分",
+      "scheduled_other": "予約{{count, number}}件",
+      "episodesUnknown": "エピソードを区別できないため、再放送も録画されます。",
+      "state": {
+        "suspended": "休止中：「録画」の権限なし",
+        "channel_gone": "チャンネル削除済み"
+      },
+      "next": "次の予約：{{when}}",
+      "noNext": "番組表に予約なし",
+      "padding": "開始前・終了後マージン",
+      "upcomingTitle": "次の予約",
+      "noUpcoming": "現在、番組表に予約はありません。",
+      "limitReached": "予約はこの後も追加されます。",
+      "skippedTitle": "スキップ",
+      "noSkipped": "スキップされたものはありません。",
+      "skippedLine": "{{what}}：{{reason}}",
+      "editLabel": "「{{title}}」を変更",
+      "endAction": "終了",
+      "endLabel": "「{{title}}」を終了",
+      "readOnly": "このルールは表示のみできます。",
+      "empty": {
+        "series": "シリーズ録画はありません。",
+        "seriesBody": "番組を開いて「シリーズを録画」を選んでください。",
+        "recurring": "定期録画はありません。"
+      },
+      "origin": {
+        "series": "シリーズ録画「{{name}}」",
+        "recurring": "定期録画「{{name}}」",
+        "ended": {
+          "series": "終了したシリーズ録画から",
+          "recurring": "終了した定期録画から",
+          "rule": "終了したルールから"
+        }
+      },
+      "weekdays": {
+        "label": "曜日",
+        "hint": "選択しない場合は毎日です。番組が始まる日が基準になります。",
+        "daily": "毎日",
+        "range": "{{from}}〜{{to}}",
+        "none": "曜日を1つ以上選んでください。"
+      },
+      "window": {
+        "label": "時間帯",
+        "hint": "番組の開始時刻が基準です。深夜0時をまたぐ設定もできます。",
+        "any": "いつでも",
+        "between": "特定の時間帯のみ",
+        "from": "開始",
+        "to": "終了",
+        "invalid": "時間帯には異なる2つの時刻を選んでください。"
+      },
+      "keep": {
+        "label": "保存",
+        "all": "すべて",
+        "allEpisodes": "すべてのエピソード",
+        "last_other": "最新{{count, number}}件",
+        "hint": "新しい録画が完了すると、Slouchcatは最も古い録画（番組の開始時刻順）を削除します。失敗した録画は数えません。",
+        "drops_other": "保存すると、古い録画{{count, number}}件が削除されます。"
+      },
+      "preview": {
+        "title": "今後の予定",
+        "empty": {
+          "series": "現在、番組表に該当する放送はありません。シリーズ録画は新しい予約を待ちます。",
+          "recurring": "今後14日間に予約はありません。"
+        },
+        "more_other": "ほか{{count, number}}件",
+        "size": "録画1件あたり約{{size}}"
+      },
+      "warning": {
+        "dst_gap": "予約の1件が夏時間への切り替えにかかっています。02:00〜02:59の録画は03:00に始まります。",
+        "overlap": "予約の1件がほかの録画と時間が重なっています。両方とも録画されます。"
+      },
+      "refused": {
+        "exists": "同じ録画がすでにあります。何も変更していません。",
+        "changed": "この録画はその間に変更されました。ダイアログを閉じて、もう一度お試しください。",
+        "invalid": "入力内容が合っていません。各項目を確認して、もう一度お試しください。"
+      },
+      "series": {
+        "title": "シリーズを録画",
+        "changeTitle": "シリーズ録画を変更",
+        "from": "元の番組：{{title}}、{{when}}、{{channel}}",
+        "sameTitle": "Slouchcatは「{{title}}」というタイトルの番組をすべて録画します。",
+        "channels": "チャンネル",
+        "oneChannel": "この番組のチャンネルのみ（{{channel}}）",
+        "oneChannelGone": "この番組のチャンネルのみ",
+        "allChannels": "視聴できるすべてのチャンネル",
+        "allChannelsHint": "同じ番組が同じ時間に複数のチャンネルで放送される場合、予約は1件になります。",
+        "found": "検出：{{names}}",
+        "episodes": "エピソード",
+        "episodesKnown": "エピソードを認識します（シーズンとエピソード）。録画済みのエピソードはスキップします。",
+        "episodesUnknown": "エピソードを識別できないため、再放送も録画されます。",
+        "uncertain": "不確かなエピソード情報も使う",
+        "filters": "シリーズの条件",
+        "submit": "シリーズを録画",
+        "end": "シリーズ録画を終了",
+        "saved": "シリーズ録画「{{title}}」を作成しました。",
+        "exists": "シリーズ「{{title}}」はすでに録画しています。",
+        "changed": "シリーズ録画「{{title}}」を保存しました。"
+      },
+      "repeat": {
+        "label": "繰り返し",
+        "once": "1回",
+        "daily": "毎日",
+        "workdays": "月〜金",
+        "weekly": "曜日を指定"
+      },
+      "recurring": {
+        "intro": "チャンネルと時間を指定して、1回または定期的に録画します。",
+        "changeTitle": "定期録画を変更",
+        "duration": "長さ（分）",
+        "durationInvalid": "長さは1〜{{max, number}}分です。",
+        "until": "{{time}}まで",
+        "untilNextDay": "{{time}}まで、翌日に終了",
+        "defaultName": "{{channel}}、{{days}} {{time}}",
+        "untilEnded": "定期録画は終了するまで続きます。予約は14日先まで作成されます。",
+        "dst": "夏時間への切り替え時には02:00〜02:59が存在しないため、この時間帯の録画は03:00に始まります。長さは変わりません。",
+        "incomplete": "チャンネル、開始時刻、曜日、長さを選んでください。",
+        "end": "定期録画を終了",
+        "saved": "定期録画「{{title}}」を作成しました。",
+        "exists": "定期録画「{{title}}」はすでにあります。",
+        "changed": "定期録画「{{title}}」を保存しました。"
+      },
+      "end": {
+        "title": {
+          "series": "シリーズ録画を終了",
+          "recurring": "定期録画を終了"
+        },
+        "question": {
+          "series": "シリーズ録画「{{title}}」を終了しますか？",
+          "recurring": "定期録画「{{title}}」を終了しますか？"
+        },
+        "appointments_other": "予約{{count, number}}件が取り消されます。",
+        "running": "録画中のものは最後まで録画されます。",
+        "recordings_other": "録画{{count, number}}件",
+        "keep": "保存",
+        "delete": "あわせて削除（{{size}}）",
+        "confirm": "終了",
+        "done": {
+          "series": "シリーズ録画「{{title}}」を終了しました。",
+          "recurring": "定期録画「{{title}}」を終了しました。"
+        },
+        "doneDeleted": {
+          "series_other": "シリーズ録画「{{title}}」を終了し、録画{{count, number}}件を削除しました。",
+          "recurring_other": "定期録画「{{title}}」を終了し、録画{{count, number}}件を削除しました。"
+        }
+      },
+      "skip": {
+        "what": "何を取り消しますか？",
+        "one": "この予約だけを除外",
+        "rule": {
+          "series": "シリーズ録画「{{title}}」全体を終了",
+          "recurring": "定期録画「{{title}}」全体を終了"
+        },
+        "done": "この予約は除外され、再び追加されることはありません。"
+      },
+      "episodes": {
+        "action": "履歴を消去",
+        "label": "「{{title}}」の履歴を消去",
+        "hint": "シリーズは録画したエピソードの履歴を消去し、放送があれば再び予約します。",
+        "title": "履歴を消去しますか？",
+        "question": "「{{title}}」で録画済みのエピソードの履歴を消去しますか？",
+        "kept": "録画として残っているエピソードは、削除するまでスキップされたままです。",
+        "confirm": "履歴を消去",
+        "done": "「{{title}}」の履歴を消去しました。"
+      }
     }
   }
 }
