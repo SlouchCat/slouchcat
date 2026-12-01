@@ -158,7 +158,10 @@ func (p *PartReader) index(ctx context.Context, w *Writer, row liveq.LiveRecordi
 		_, err = ts.ReadAt(idx.tables, 0)
 		return err
 	})
-	if gone {
+	// An open part of a running writer whose file is not there yet is one the writer is starting
+	// (its row comes before its files, H-1): not readable yet, never missing (stage 5, P7: a
+	// session that lists a running recording while a new part starts).
+	if gone && (!open || w == nil) {
 		p.missing(ctx, seq)
 	}
 	if err != nil {
