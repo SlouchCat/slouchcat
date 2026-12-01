@@ -2619,7 +2619,7 @@
           "recordings": "Optagelser",
           "recordingsValue_one": "{{number}} i gang",
           "recordingsValue_other": "{{number}} i gang",
-          "recordingsScheduled": "{{number}} i planen",
+          "recordingsScheduled": "{{number}} planlagt",
           "recordingsNoLocation": "lagerplacering ikke sat op"
         },
         "state": {
@@ -8634,7 +8634,7 @@
         },
         "livetv_epg_reconcile": {
           "name": "Tilpas påmindelser og optagelser til programændringer",
-          "description": "Afstemmer efter en import påmindelser og planlagte optagelser med de nye programdata: flyttede programmer tager dem med, uklare og forsvundne programmer giver besked. Igangværende optagelser forlænges kun.",
+          "description": "Afstemmer påmindelser og planlagte optagelser med de nye programdata efter en import: flyttede programmer tager dem med, og for uklare og forsvundne programmer kommer der en besked. Igangværende optagelser forlænges kun.",
           "trigger": "efter hver import af programdata"
         },
         "livetv_reminder_fire": {
@@ -8644,7 +8644,7 @@
         },
         "livetv_dvr_retention": {
           "name": "Anvend optagelsernes opbevaringstid",
-          "description": "Frigiver optagelser til sletning, hvis opbevaringstid profilen selv har valgt, og som er udløbet. Igangværende, planlagte, beholdte og optagelser, der afspilles lige nu, bliver. Et fuldt lager eller en fuld kvote sletter aldrig noget.",
+          "description": "Frigiver optagelser til sletning, hvis opbevaringstid profilen selv har valgt, og som er udløbet. Igangværende, planlagte og beholdte optagelser samt optagelser, der afspilles lige nu, bliver. Et fuldt lager eller en fuld kvote sletter aldrig noget.",
           "trigger": "Tidsplan hver time"
         },
         "livetv_dvr_purge": {
@@ -11200,7 +11200,7 @@
       "scheduled": "Planlagte",
       "scheduledCount_one": "{{count}} planlagt optagelse",
       "scheduledCount_other": "{{count}} planlagte optagelser",
-      "scheduledHint": "Tidspunkterne for dine optagelser."
+      "scheduledHint": "Dine planlagte optagelser."
     },
     "channels": {
       "title": "Kanaler",
@@ -11578,7 +11578,7 @@
         "leadOpen": "{{channel}} · {{title}}",
         "leadNoEpg": "{{channel}} · Ingen programdata",
         "until": "Hvor længe",
-        "toEnd": "Indtil programmet slutter ({{end}}, med margen til {{post}})",
+        "toEnd": "Indtil programmet slutter ({{end}}, med margen efter til {{post}})",
         "toEndPlain": "Indtil programmet slutter ({{end}})",
         "untilStoppedPlain": "Indtil jeg stopper",
         "shiftedTitle": "Du ser med tidsforskydning.",
@@ -11612,7 +11612,7 @@
         "gone": "Denne optagelse findes ikke længere.",
         "notPlayable": "Denne optagelse kan ikke afspilles på denne enhed.",
         "filesMissing": "Filerne til denne optagelse mangler på serveren. Den kan ikke afspilles.",
-        "transcodeOff": "Denne optagelse kan kun afspilles på denne enhed med konvertering, og konvertering er slået fra på denne server lige nu.",
+        "transcodeOff": "Denne optagelse kan kun afspilles på denne enhed med omkodning, og omkodning er slået fra på denne server lige nu.",
         "resumeBody": "Du er begyndt at se denne optagelse.",
         "resume": "Fortsæt fra {{time}}",
         "restart": "Fra starten",
@@ -11793,7 +11793,7 @@
       "state": {
         "scheduled": "Planlagt",
         "suspended": "Sat i bero",
-        "waiting": "Venter på signal",
+        "waiting": "Venter på modtagelse",
         "recording": "Optager",
         "completed": "Færdig",
         "incomplete": "Ufuldstændig",
@@ -11821,7 +11821,7 @@
         "profile": "stoppet af dig",
         "right_revoked": "rettighed trukket tilbage",
         "channel_deleted": "kanal slettet",
-        "merged": "lagt sammen med en ens optagelse"
+        "merged": "slået sammen med en ens optagelse"
       },
       "gaps_one": "{{count, number}} hul, i alt {{minutes, number}} minutter",
       "gaps_other": "{{count, number}} huller, i alt {{minutes, number}} minutter",
@@ -11850,7 +11850,7 @@
         "unlimited": "Beholdes, indtil du sletter den",
         "unlimitedOther": "Beholdes til sletning",
         "kept": "Beholdes, indtil du sletter den",
-        "title": "Skift, hvor længe den beholdes",
+        "title": "Skift opbevaringstid",
         "auto": "Slouchcat sletter udløbne optagelser automatisk, fordi du har indstillet det sådan.",
         "saved": "Opbevaringstiden er gemt."
       },
@@ -11895,14 +11895,14 @@
         "facts": "Detaljer",
         "when": "Hvornår",
         "length": "Længde",
-        "retention": "Opbevaring",
+        "retention": "Opbevaringstid",
         "origin": "Oprindelse",
-        "lengthPadded": "{{length}}, heraf {{pre}} min før og {{post}} min efter",
+        "lengthPadded": "{{length}}, heraf margen før {{pre}} min og margen efter {{post}} min",
         "sizeSoFar": "{{size}} indtil nu",
         "play": "Afspil",
         "resume": "Fortsæt fra {{time}}",
         "fromStart": "Fra starten",
-        "retentionAction": "Behold",
+        "retentionAction": "Opbevaringstid",
         "stop": "Stop optagelsen",
         "delete": "Slet",
         "complete": "Fuldstændigt optaget.",
@@ -11911,7 +11911,7 @@
         "gapsHatched_one": "{{count, number}} hul skraveret",
         "gapsHatched_other": "{{count, number}} huller skraveret",
         "now": "nu",
-        "legendPadding": "Før og efter programmet",
+        "legendPadding": "Margen før og efter",
         "legendGap": "Hul",
         "switched": "Skiftede til en reservekilde kl. {{time}}.",
         "audio": "Lyd: {{names}}",
@@ -11945,7 +11945,7 @@
         "saved": "»{{title}}« bliver optaget.",
         "changedSaved": "Optagelsen er ændret.",
         "cancelRecording": "Annuller optagelsen",
-        "begun": "Den tidlige start er allerede begyndt. Start tidligere og slut senere kan ikke længere ændres.",
+        "begun": "Margenen før er allerede begyndt. Margen før og efter kan ikke længere ændres.",
         "past": "Dette program er allerede slut.",
         "noEpg": "Der er ingen programdata til denne kanal. Optag et tidsrum i stedet.",
         "changed": "Optagelsen er ændret i mellemtiden. Luk dialogen, og prøv igen.",
@@ -11978,8 +11978,8 @@
         "kind": "Type",
         "state": "Status",
         "actions": "Handlinger",
-        "padding": "{{pre}} før · {{post}} efter, min",
-        "noPadding": "uden tidligere start eller senere slut",
+        "padding": "Margen før {{pre}} · margen efter {{post}} min",
+        "noPadding": "uden margen før og efter",
         "soon_one": "Starter om {{count, number}} min",
         "soon_other": "Starter om {{count, number}} min",
         "warning": "Advarsel: {{kind}}",
@@ -12004,7 +12004,7 @@
         "count_other": "{{count, number}} bemærkninger",
         "open": "Se advarsler",
         "intro": "Slouchcat har ingen modtagere og ingen grænse pr. udbyder. To optagelser på samme tid er ikke en konflikt; her står, hvad der ellers står i vejen for en optagelse.",
-        "affected": "Berørte optagelser",
+        "affected": "Berørte planlagte optagelser",
         "tidy": "Ryd op i optagelser",
         "otherChannel": "Vælg en anden kanal",
         "choose": "Vælg program…",
@@ -12024,7 +12024,7 @@
         "storage": "Serverens lager",
         "server_busy": "Serveren optaget",
         "channel_gone": "Kanal ikke tilgængelig",
-        "programme_gone": "Ikke længere i oversigten",
+        "programme_gone": "Ikke længere i programoversigten",
         "single_stream": "Kun én forbindelse",
         "overlap": "Overlapning",
         "duplicate": "Planlagt to gange",
