@@ -2439,6 +2439,7 @@
         "hasSource": "A csatornának még van forrása. Csak a forrás nélküli vagy az eltűnt csatornák törölhetők.",
         "active": "A csatorna engedélyezve van. Előbb kapcsolja ki.",
         "conflict": "Ez a jelenlegi állapotban nem lehetséges.",
+        "mergeRecording": "Az egyik megszűnő csatorna éppen felvételt készít. Az egyesítés a felvétel befejeződése után lehetséges.",
         "noOtherSource": "Ennek a csatornának nincs másik forrása, amelyre a Slouchcat most átválthatna.",
         "defaultSchedule": "Az alapértelmezett ütemezés nem törölhető. Előbb válasszon másik alapértelmezést."
       },
@@ -2562,7 +2563,8 @@
           "channel_deferred": "A(z) {{channel}} csatorna {{time}} óta félre van téve: {{reason}} A Slouchcat magától elindítja, amint lesz hely.",
           "source_not_permitted_one": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
           "source_not_permitted_other": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
-          "storage_problem": "Az „Időeltolás” tárolási hely {{time}} óta problémát jelez."
+          "storage_problem": "Az „Időeltolás” tárolási hely {{time}} óta problémát jelez.",
+          "recording_budget_low": "{{time}} óta a bájtkeret nem fedezi az összes futó felvétel minimális részeit: a felvételek tartalék nélkül futnak. Növelje a bájtkeretet a „Vétel” alatt."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -2581,6 +2583,13 @@
           "full": "Az „Időeltolás” tárolási hely {{time}} óta tele van. Új pufferek nem indulnak, az élő adás megy tovább.",
           "missing": "Az „Időeltolás” tárolási hely {{time}} óta hiányzik. Új pufferek nem indulnak, az élő adás megy tovább.",
           "unwritable": "Az „Időeltolás” tárolási helyre {{time}} óta nem lehet írni. Új pufferek nem indulnak, az élő adás megy tovább."
+        },
+        "recordingStorage": {
+          "low": "A „Felvételek” tárolási hely {{time}} óta majdnem tele van.",
+          "full": "A „Felvételek” tárolási hely {{time}} óta tele van. A Slouchcat nem vesz fel semmi újat, a futó felvételekben hézag van.",
+          "missing": "A „Felvételek” tárolási hely {{time}} óta hiányzik. A Slouchcat sehová máshová nem ír; a futó felvételekben hézag van.",
+          "unwritable": "A „Felvételek” tárolási helyre {{time}} óta nem lehet írni.",
+          "not_set_up": "Nincs beállítva tárolási hely a felvételekhez. Amíg nem választ mappát, egyetlen felvétel sem indul el."
         }
       },
       "overview": {
@@ -2606,7 +2615,12 @@
           "ingestsDeferred_other": "ebből félretéve: {{number}}",
           "timeshift": "Időeltolás",
           "timeshiftNote_one": "{{number}} puffer fut",
-          "timeshiftNote_other": "{{number}} puffer fut"
+          "timeshiftNote_other": "{{number}} puffer fut",
+          "recordings": "Felvételek",
+          "recordingsValue_one": "{{number}} fut",
+          "recordingsValue_other": "{{number}} fut",
+          "recordingsScheduled": "{{number}} ütemezve",
+          "recordingsNoLocation": "nincs beállítva tárolási hely"
         },
         "state": {
           "ready": "Üzemkész",
@@ -2632,8 +2646,15 @@
           "precaution": "Megelőző vétel",
           "precautionValue_one": "{{number}} bemenet nézők nélkül",
           "precautionValue_other": "{{number}} bemenet nézők nélkül",
+          "preloadNoRoom": "Helyhiány miatt elmaradt előtöltések",
+          "preloadNoRoomValue_one": "{{number}} alkalom a kiszolgáló indítása óta",
+          "preloadNoRoomValue_other": "{{number}} alkalom a kiszolgáló indítása óta",
           "timeshift": "Időeltolási pufferek",
-          "timeshiftOf": "Időeltolási pufferek: {{usage}}"
+          "timeshiftOf": "Időeltolási pufferek: {{usage}}",
+          "recordings": "A felvételek írási pufferei",
+          "storage": "Tárolási helyek",
+          "recordingStorage": "Felvételek",
+          "recordingStorageOf": "Felvételek: {{usage}}"
         },
         "epg": {
           "title": "Műsoradat",
@@ -2644,6 +2665,14 @@
           "sources": "Források",
           "warnings": "Figyelmeztetések",
           "without": "Aktív csatornák műsoradat nélkül"
+        },
+        "recordings": {
+          "title": "Felvételek",
+          "open": "Felvételek és tárhely",
+          "running": "Most futnak",
+          "scheduled": "Ütemezve",
+          "concurrent": "Egyidejű korlát",
+          "location": "Tárolási hely"
         }
       },
       "sources": {
@@ -2703,6 +2732,8 @@
         },
         "removeRunning_one": "Most {{count}} néző használja ezt a forrást. A lejátszás 5 másodpercen belül véget ér.",
         "removeRunning_other": "Most {{count}} néző használja ezt a forrást. A lejátszások 5 másodpercen belül véget érnek.",
+        "removeRecordings_one": "Jelenleg {{count}} felvétel fut ezen a forráson keresztül. Hézag keletkezik benne, és ha lehet, átvált a csatorna egy másik forrására.",
+        "removeRecordings_other": "Jelenleg {{count}} felvétel fut ezen a forráson keresztül. Hézag keletkezik bennük, és ha lehet, átváltanak a csatorna egy másik forrására.",
         "removeKept": "A megtartott csatornáknál a kedvencek és a hozzárendelések megmaradnak.",
         "viewersChanged_one": "Most {{count}} néző használja ezt a forrást. Ellenőrizze, és erősítse meg újra.",
         "viewersChanged_other": "Most {{count}} néző használja ezt a forrást. Ellenőrizze, és erősítse meg újra.",
@@ -2976,6 +3007,7 @@
         "blockedLocal_other": "{{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutat.",
         "blockedLocalBody_one": "Ez a csatorna csak akkor nézhető, ha a célja engedélyezve van.",
         "blockedLocalBody_other": "Ezek a csatornák csak akkor nézhetők, ha a céljaik engedélyezve vannak.",
+        "blockedLocalWhere": "Mentés után a forrás a hálózatokat és a portokat itt mutatja: „{{panel}}”.",
         "blockedLocalPast_one": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célra mutatott.",
         "blockedLocalPast_other": "Ennél az importálásnál {{number}} csatorna az engedélyezetteken kívüli otthoni hálózati célokra mutatott.",
         "held": {
@@ -3001,8 +3033,7 @@
         },
         "wouldMissNote": "Ezek a csatornák hiányoznak az új listából. Amíg a lista vissza van tartva, a nézők továbbra is látják őket.",
         "groupsSkipped_one": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jön létre.",
-        "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre.",
-        "blockedLocalWhere": "Mentés után a forrás a hálózatokat és a portokat itt mutatja: „{{panel}}”."
+        "groupsSkipped_other": "{{number}} új csoport nem jött létre (futásonként legfeljebb {{max}}). A következő futáskor jönnek létre."
       },
       "channels": {
         "title": "Csatornák",
@@ -3081,6 +3112,9 @@
         "disableBody_one": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
         "disableBody_other": "{{count}} néző folytathatja, legfeljebb 12 óráig. Az elrejtés nem biztonsági intézkedés.",
         "disable": "Elrejtés",
+        "disableNoViewers": "Az elrejtés nem biztonsági intézkedés.",
+        "disableRecordings_one": "{{count}} felvétel a végéig folytatódik.",
+        "disableRecordings_other": "{{count}} felvétel a végéig folytatódik.",
         "disableAndEnd": "Elrejtés és azonnali leállítás",
         "tabs": {
           "label": "Csatornák, csoportok és ismétlődések",
@@ -3211,6 +3245,7 @@
           "reason": "Ok",
           "runtime": "Futási idő",
           "viewers": "Nézők",
+          "recordings": "Felvételek",
           "bitrate": "Bitráta",
           "actions": "Műveletek"
         },
@@ -3233,7 +3268,8 @@
           "scheduledNamed": "Ütemezés: „{{name}}”",
           "automatic": "Automatikusan",
           "preload": "Előtöltve",
-          "check": "Ellenőrzés"
+          "check": "Ellenőrzés",
+          "recording": "Felvétel"
         },
         "viewers_one": "{{count}} néző",
         "viewers_other": "{{count}} néző",
@@ -3279,7 +3315,9 @@
         "nextSource": "Forrásváltás",
         "nextSourceLabel": "{{name}}: váltás a következő forrásra",
         "switching": "{{name}}: váltás a következő forrásra folyamatban.",
-        "shifted": "időeltolással"
+        "shifted": "időeltolással",
+        "recordingsRunning": "fut",
+        "stopRecordings": "A futó felvételekben hézag keletkezik."
       },
       "diagnostics": {
         "title": "Felügyelet és diagnosztika",
@@ -3411,14 +3449,6 @@
         "step": "2a · Rögzített célok az otthoni hálózatban",
         "panel": "Célok az otthoni hálózatban",
         "intro": "Engedélyezze az otthoni hálózat minden olyan célját, amelyet ez a forrás elérhet. Egy cél egy cím egy porttal, például 192.168.1.20 és 9981, vagy a 239.10.0.1 multicastcsoport és 5000; a „{{wide}}” lehetőséggel egy kis hálózat vagy egy porttartomány is. A gazdagépnevet a Slouchcat az ellenőrzéskor feloldja, és menti a talált címeket.",
-        "own": "Céljai a hálózatban ({{network}}): {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
-        "limitBody_other": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
-        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még csatornák.",
-        "takeSingle": "Átvétel célként",
-        "takeNewSingle": "Új cím átvétele",
         "none": "Még nincs engedélyezett cél.",
         "label": "Rögzített célok az otthoni hálózatban",
         "fromHostname": "feloldva innen: {{hostname}}",
@@ -3569,11 +3599,11 @@
           "sender": "Adja meg ezen hálózatok egyikéből a küldő címét, ahonnan a stream érkezik.",
           "port": "Használja ugyanannak a sornak a portját és az UDP-n vagy RTP-n keresztüli vételt.",
           "checkWide": "Válassza a következőt: „{{check}}”. Hálózat esetén ezután adja meg a második megerősítést. Majd válassza a következőt: „{{take}}”.",
-          "revokeFirst": "Lent először vonjon vissza egy célt, amelyre nincs szüksége. Ezután újra megjelenik a következő: „{{add}}”.",
           "several": "Minden további célt ugyanígy adjon meg.",
-          "together": "Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
+          "revokeFirst": "Lent először vonjon vissza egy célt, amelyre nincs szüksége. Ezután újra megjelenik a következő: „{{add}}”.",
           "saveWizard": "Erősítse meg az engedélyt, és válassza a következőt: „{{next}}”. A célokat csak ez menti: „{{apply}}”, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
           "afterRevoke": "A visszavonás után újra megjelenik a következő: „{{add}}”, a cél megadásának lépéseivel.",
+          "together": "Több célt együtt is menthet, legkésőbb {{minutes}} perccel az első ellenőrzés („{{check}}”) után.",
           "widenGroup_one": "Az Ön célja ({{ports}}): ha a hálózatában vannak csatornák ezen a porton ({{port}}), vonja vissza, és adja meg újra ezzel a tartománnyal ({{from}}–{{to}}).",
           "widenGroup_other": "Az Ön {{count}} célja ({{ports}}): vonja vissza mindegyiket, amelynek a hálózatában csatornák vannak ezen a porton ({{port}}), és adja meg újra ezzel a tartománnyal ({{from}}–{{to}}).",
           "widenFar_one": "Az Ön célja ({{ports}}) nem tudja felvenni ezt a portot ({{port}}): egy mindkettőt tartalmazó tartomány több mint {{span}} portból állna.",
@@ -3602,10 +3632,18 @@
           "v6": "IPv6 esetén a Slouchcat /64-es hálózatokat mutat. Egy cél legfeljebb egy /124-es hálózatot fed le, azaz 16 címet. Ezért még {{max}} cél sem fed le soha egy teljes /64-es hálózatot. Csak azokat a csoportokat vagy kis hálózatokat használja, amelyekre valóban szüksége van."
         },
         "limitTitle": "A forrás mind a {{max}} célja foglalt",
+        "limitBody_one": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitBody_other": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
+        "limitUnsaved": "Mind a {{max}} cél foglalt. Mentés után látja, hogy várnak-e még csatornák.",
         "maxNext": "Új cél hozzáadásához előbb vonjon vissza vagy távolítson el egyet.",
         "interfaceMissing": "Nincs kiválasztott interfész",
         "interfaceMissingBody": "Interfész nélkül a Slouchcat ehhez a forráshoz semmit sem fogad UDP-n, RTP-n vagy multicaston keresztül, még a megerősített célokból sem.",
-        "summaryNoInterface": "hiányzik az interfész"
+        "summaryNoInterface": "hiányzik az interfész",
+        "own": "Céljai a hálózatban ({{network}}): {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "takeSingle": "Átvétel célként",
+        "takeNewSingle": "Új cím átvétele"
       },
       "refresh": {
         "byHand": "csak kézzel",
@@ -3792,6 +3830,8 @@
         "becomesBackup": "„{{name}}” tartalék forrás lesz, sorszáma: {{rank}}.",
         "favoritesMoved_one": "{{number}} kedvenc átkerül ide: „{{name}}”.",
         "favoritesMoved_other": "{{number}} kedvenc átkerül ide: „{{name}}”.",
+        "scheduledMoved_one": "{{number}} ütemezett felvétel átkerül ide: „{{name}}”.",
+        "scheduledMoved_other": "{{number}} ütemezett felvétel átkerül ide: „{{name}}”.",
         "duplicatesDropped_one": "{{number}} kettőzött bejegyzés megszűnik, mert a profilban már szerepel a megmaradó csatorna.",
         "duplicatesDropped_other": "{{number}} kettőzött bejegyzés megszűnik, mert a profilokban már szerepel a megmaradó csatorna.",
         "viewers_one": "Jelenleg {{number}} néző nézi valamelyik megszűnő csatornát. Az egyesítéssel a lejátszás 5 másodpercen belül véget ér.",
@@ -4221,6 +4261,7 @@
           "cardChecks": "Szünetelő csatornák ellenőrzése",
           "idleCheck": "Szünetelő csatornák ellenőrzése",
           "idleCheckHelp": "Kedvenc csatornák és ütemezéssel rendelkező csatornák az időablakuk előtt; egyszerre egy ellenőrzés, soha nem olyan forrásnál, amelyből éppen vétel folyik.",
+          "idleCheckSix": "6 óránként: a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz.",
           "idleCheckEvery_one": "óránként",
           "idleCheckEvery_other": "{{count}} óránként",
           "idleCheckOff": "ki",
@@ -4233,8 +4274,7 @@
           "toDiagnostics": "Diagnosztika",
           "saved": "A vétel beállításai mentve.",
           "sourcesMeta": "Előtöltés: {{number}} / {{max}} forrás",
-          "sourcesMetaNone": "Előtöltés: egy forrásnál sem",
-          "idleCheckSix": "6 óránként: a Slouchcat egy kedvenc csatornát naponta legfeljebb négyszer ellenőriz."
+          "sourcesMetaNone": "Előtöltés: egy forrásnál sem"
         },
         "overHalfTitle": "Az állandóan és ütemezés szerint vett csatornák a bemenetek több mint felét foglalják le.",
         "overHalfBody": "Ha közülük egy néző nélkül fut, átadja a helyét az új nézőknek; az állandó vételben ilyenkor hézagok vannak.",
@@ -4339,9 +4379,9 @@
         "comesBack": "A Slouchcat magától elindítja, amint az indítás 60 másodpercen át sikerülne."
       },
       "notPermitted": {
-        "body": "Ez nem üzemzavar. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
         "title_one": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
         "title_other": "„{{name}}” forrás: {{number}} csatorna nem engedélyezett.",
+        "body": "Ez nem üzemzavar. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
         "badge_one": "{{number}} nem engedélyezett",
         "badge_other": "{{number}} nem engedélyezett",
         "label": "Nem engedélyezett",
@@ -4355,10 +4395,11 @@
         "stillWaitingAll_other": "A kikapcsoltakkal együtt: {{number}}."
       },
       "storage": {
-        "title": "Időeltolás és tárhely",
-        "intro": "Meddig tekerhetnek vissza a nézők, mennyi helyet foglalnak a puffereik, és hol vannak. Csak összesítéseket lát, egy-egy profil pufferét soha.",
+        "title": "Felvételek és tárhely",
+        "intro": "Hogyan működnek a felvételek és az időeltolás, mennyi helyet foglalnak, és hol vannak. Csak összesítéseket lát, egy-egy felvételt vagy profilpuffert soha.",
         "tabs": {
           "label": "Nézet",
+          "dvr": "Felvételek",
           "timeshift": "Időeltolás",
           "storage": "Tárhely"
         },
@@ -4455,6 +4496,7 @@
           "timeshiftUsage": "Az időeltolási pufferek foglaltsága",
           "usageOf": "{{used}} / legfeljebb {{max}}",
           "timeshift": "Időeltolás",
+          "recordings": "Felvételek",
           "since": "{{state}} {{time}} óta",
           "kind": "Típus",
           "kinds": {
@@ -4474,7 +4516,17 @@
           "change": "Hely módosítása…",
           "changeCap": "Korlát módosítása",
           "none": "Az időeltoláshoz nincs tárolási hely beállítva. Az új nézők időeltolás nélkül nézik az adást. Válasszon egy mappát.",
-          "notResponding": "Nem válaszol"
+          "notResponding": "Nem válaszol",
+          "recordingsUsage": "A felvételek foglaltsága",
+          "usageOn": "{{used}} / {{max}}",
+          "recordingsChecked": "A „Felvételek” tárolási hely ellenőrizve: {{state}}.",
+          "choose": "Hely kiválasztása…",
+          "cap": "Összesen legfeljebb",
+          "noCap": "korlát nélkül",
+          "recordingsNone": "Még nincs beállítva tárolási hely a felvételekhez. Amíg nem választ mappát, egyetlen felvétel sem indul el.",
+          "readOnly": "Korábbi helyek, csak olvashatók, amíg ki nem ürülnek. A rajtuk lévő felvételek továbbra is lejátszhatók; a Slouchcat semmit sem helyez át.",
+          "readOnlyList": "A felvételek korábbi helyei",
+          "readOnlyUsed": "Felvételek: {{size}}"
         },
         "limits": {
           "title": "Tartalék és teli adathordozók",
@@ -4508,7 +4560,24 @@
           "done_one": "{{number}} árva puffer törölve ({{size}}).",
           "done_other": "{{number}} árva puffer törölve ({{size}}).",
           "doneNone": "Nem volt mit takarítani.",
-          "notResponding": "Egy tárolási hely nem válaszolt. Ott még lehetnek fájlok; a Slouchcat eltakarítja őket, amint a hely ismét válaszol."
+          "notResponding": "Egy tárolási hely nem válaszolt. Ott még lehetnek fájlok; a Slouchcat eltakarítja őket, amint a hely ismét válaszol.",
+          "recordingOrphans_one": "Árva felvételfájlok: {{number}}",
+          "recordingOrphans_other": "Árva felvételfájlok: {{number}}",
+          "recordingTitle": "Árva felvételfájlok",
+          "recordingBody": "A „Felvételek” helyeken lévő, egyetlen felvételhez sem tartozó fájlokat a Slouchcat csak megszámolja, naponta és az „Ellenőrzés” gombra. Csak akkor törlődnek, ha itt megerősíti. Egy felvétel fájljaihoz soha nem nyúl.",
+          "recordingNone": "Nincsenek árva felvételfájlok.",
+          "recordingCount_one": "{{number}} árva fájl, {{size}}.",
+          "recordingCount_other": "{{number}} árva fájl, {{size}}.",
+          "recordingDelete": "Árva felvételfájlok törlése…",
+          "recordingAskTitle_one": "{{number}} árva felvételfájl törlése?",
+          "recordingAskTitle_other": "{{number}} árva felvételfájl törlése?",
+          "recordingAsk": "Összesen {{size}}. Egyetlen felvételhez sem tartoznak. Ez nem vonható vissza.",
+          "recordingConfirm": "Végleges törlés",
+          "recordingDeleted_one": "{{number}} árva felvételfájl törölve ({{size}}).",
+          "recordingDeleted_other": "{{number}} árva felvételfájl törölve ({{size}}).",
+          "recordingChanged_one": "Semmi sem törlődött: a szám megváltozott, most {{number}} fájl van. Ellenőrizze, és törölje újra.",
+          "recordingChanged_other": "Semmi sem törlődött: a szám megváltozott, most {{number}} fájl van. Ellenőrizze őket, és törölje újra.",
+          "recordingSandbox": "Tesztmódban a Slouchcat a gyorsítótár-mappán kívül semmit sem töröl."
         },
         "move": {
           "title": "Az „Időeltolás” tárolási hely módosítása",
@@ -4626,15 +4695,171 @@
             "before": "Fájlrendszer beállításkor",
             "warnTitle": "Hiányzik egy meghajtó? Először csatlakoztassa, ne állítsa be újra.",
             "warn": "Ha hiányzik egy meghajtó, ez a mappa a csatlakoztatási pont alatti lemez. Csatlakoztassa a meghajtót, és ellenőrizze újra. Csak akkor erősítse meg, ha pontosan ez a mappa a megfelelő.",
-            "markerWarnTitle": "Használja még egy másik szerver a mappát?",
-            "markerWarn": "Akkor válasszon másik mappát. Csak akkor erősítse meg, ha már senkinek sincs rá szüksége.",
             "confirmLabel": "Megerősítés",
             "confirm": "Ez a megfelelő mappa a megfelelő meghajtón. A Slouchcat beállíthatja az időeltoláshoz.",
             "required": "Először erősítse meg, hogy a megfelelő meghajtó van csatlakoztatva.",
             "changed": "A mappa az ellenőrzés óta megváltozott, például mert csatlakoztattak egy meghajtót. Ellenőrizze újra.",
+            "markerWarnTitle": "Használja még egy másik szerver a mappát?",
+            "markerWarn": "Akkor válasszon másik mappát. Csak akkor erősítse meg, ha már senkinek sincs rá szüksége.",
             "rowDrive": "Nem bizonyítható, hogy a megfelelő meghajtóról van szó.",
             "rowMarker": "A mappában egy másik tárolási hely jelölőfájlja van."
+          },
+          "recordings": {
+            "title": "A „Felvételek” tárolási hely módosítása",
+            "titleFirst": "A „Felvételek” tárolási hely kiválasztása",
+            "renewTitle": "A „Felvételek” tárolási hely újbóli beállítása",
+            "folders": "Mappák a felvételekhez",
+            "folderHelp": "A konténerben írhatóként csatolt mappák közül választhat. A felvételekhez nagy adathordozó való. A Slouchcat a kiválasztott mappát még a változás előtt ellenőrzi.",
+            "sandbox": "Ez a kiszolgáló egy másolat. Hogy ne nyúljon az eredeti mappáihoz, a felvételek itt csak a kiszolgáló gyorsítótár-mappájában lehetnek.",
+            "contentsStep": "Meglévő felvételek",
+            "renewContentsStep": "Mi történik",
+            "contents": "Az új felvételek az új helyre kerülnek; a futó felvétel a régi helyen fejeződik be. A meglévő felvételek a régi helyen továbbra is lejátszhatók. A régi hely „csak olvasható” jelöléssel szerepel a listán, amíg ki nem ürül. A Slouchcat egyetlen felvételt sem helyez át.",
+            "contentsFirst": "Még nincs hely a felvételekhez. Mostantól minden új felvétel ebbe a mappába kerül.",
+            "stays": "A régi helyen marad",
+            "confirm": "Az új felvételek mostantól ebbe a mappába kerülnek:",
+            "done": "Az új felvételek mostantól ide kerülnek: {{path}}",
+            "renewContents": "A Slouchcat új jelölőfájlt hoz létre ebben a mappában: egy kis fájlt, amelyről felismeri a mappát. Ezután ismét ebbe a mappába ír.",
+            "renewConfirm": "A Slouchcat ebben a mappában újra beállítja a felvételek helyét:",
+            "renewDone": "A felvételek helye újra be van állítva: {{path}}",
+            "tmpfs": "A RAM-lemezen lévő felvételek memóriát foglalnak, és újraindításkor elvesznek. A felvételekhez jobb egy adathordozó.",
+            "sameTitle": "Ugyanaz a hely, mint az időeltolásé",
+            "same": "Ez a mappa már az „Időeltolás” tárolási helyeként szolgál. Ez működik, a kettő ilyenkor osztozik a helyen."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Nincs beállítva tárolási hely a felvételekhez",
+            "body": "Amíg nem választ mappát, egyetlen felvétel sem indul el: az ütemezett felvételek a kezdés időpontjában meghiúsulnak, az azonnali felvételeket a rendszer elutasítja. A Slouchcat soha nem választ helyet magától."
+          },
+          "low": {
+            "title": "A „Felvételek” tárolási hely majdnem tele van",
+            "body": "A szabad hely közelít a tartalékhoz. Szabadítson fel helyet, vagy válasszon nagyobb adathordozót. A felvétel egyelőre normálisan működik."
+          },
+          "full": {
+            "title": "A „Felvételek” tárolási hely tele van",
+            "body": "A szabad hely elérte a tartalékot. A Slouchcat nem vesz fel semmi újat, a futó felvételekben hézag keletkezik. Magától semmit sem töröl. Az érintett profilok és a fő profiljuk értesítést kapnak. Szabadítson fel helyet: a felvétel ezután magától folytatódik."
+          },
+          "missing": {
+            "title": "A „Felvételek” tárolási hely hiányzik",
+            "body": "A Slouchcat nem találja a mappát, annak jelölőfájlját (erről ismeri fel a Slouchcat a mappát) vagy az eddigi adathordozót. Lehet, hogy egy meghajtó nincs csatlakoztatva. A Slouchcat nem ír az alatta lévő lemezre és más mappába sem: a futó felvételekben hézag keletkezik, újak nem indulnak. Ha egy meghajtó hiányzik, először csatlakoztassa; a Slouchcat 30 másodpercenként ellenőriz, és utána folytatja az írást."
+          },
+          "unwritable": {
+            "title": "A „Felvételek” tárolási hely nem írható",
+            "body": "A Slouchcat nem tud fájlokat létrehozni a mappában, és nem tér ki másik mappába. A futó felvételekben hézag keletkezik, újak nem indulnak. Ellenőrizze a mappa jogosultságait."
+          },
+          "notResponding": {
+            "title": "A „Felvételek” tárolási hely nem válaszol",
+            "body": "Az adathordozó több mint 20 másodperce nem válaszol, például egy hálózati megosztás elakadt. Addig a Slouchcat nem ír új részeket; a futó felvételekben hézag keletkezik."
+          }
+        },
+        "dvr": {
+          "missing": "Ez a kiszolgáló nem ad beállításokat a felvételekhez.",
+          "principleTitle": "Így működnek a felvételek",
+          "principleSummary": "eredeti minőség, profilonként privát, fiókonkénti kvóta",
+          "principle": {
+            "quality": "A felvételek eredeti minőségben, újrakódolás nélkül tárolják a jelet. Minden vett hang- és feliratsáv megmarad.",
+            "retention": "A megőrzési idő csak javaslat, amelyet az új felvétel űrlapja előre kitölt. Automatikusan csak az törlődik, amit egy profil maga állított be.",
+            "quota": "Ha egy fiók kvótája megtelt, a Slouchcat nem vesz fel, és ezt jelzi a profilnak és a fő profilnak. A futó felvétel a végéig fut, akkor is, ha közben túlnő a kvótán; utána az újakat elutasítja.",
+            "unattended": "A felvételek akkor is futnak, ha senki sincs bejelentkezve. Rendszergazdaként soha nem látja mások felvételeinek címét, csatornáját és időpontját."
+          },
+          "figures": "Felvételek számokban",
+          "running": "Most futnak",
+          "scheduled": "Ütemezve",
+          "concurrent": "Egyszerre legfeljebb",
+          "noLimit": "Nincs korlát",
+          "ownLimit": "Korlát",
+          "card": "Felvételek alapértékei",
+          "pre": "Alapértelmezett korábbi kezdés",
+          "preHelp": "Ennyivel a kezdés előtt indul egy új felvétel. Minden felvétel megtartja azt az értéket, amellyel létrejött.",
+          "post": "Alapértelmezett későbbi befejezés",
+          "postHelp": "Ennyi ideig fut tovább egy új felvétel a vége után.",
+          "noPadding": "Nincs",
+          "retention": "Javasolt megőrzési idő",
+          "retentionHelp": "Csak javaslat. Minden profil maga választja meg az időt felvételenként.",
+          "retentionForever": "Amíg a profil nem törli",
+          "retentionDays_one": "{{count}} nap",
+          "retentionDays_other": "{{count}} nap",
+          "instant": "Leghosszabb azonnali felvétel („amíg le nem állítom”)",
+          "instantHelp": "Ezután az azonnali felvétel magától véget ér.",
+          "followEpg": "Ütemezett felvételek igazítása a műsorváltozásokhoz",
+          "followEpgHelp": "A futó felvételek meghosszabbodnak, de soha nem rövidülnek.",
+          "warmup": "Bemelegítési idő másodpercben",
+          "warmupHelp": "A vétel {{seconds}} másodperccel a korábbi kezdés előtt indul, hogy az első kép időben megjelenjen.",
+          "warmupRange": "Adja meg a bemelegítési időt egész számként, {{min}} és {{max}} másodperc között.",
+          "maxConcurrent": "Egyidejű felvételek száma",
+          "maxConcurrentHelp": "A hardvert védi, nem a szolgáltatót. Ha a szám elérte a határt, a következő felvétel nem indul el, és „A kiszolgáló foglalt” jelzéssel szerepel. Egy futó felvétel emiatt soha nem ér véget.",
+          "maxConcurrentNumber": "Egyszerre legfeljebb",
+          "concurrentRange": "Adja meg a számot egész számként, 1 és {{max}} között.",
+          "timeZone": "A kiszolgáló időzónája",
+          "timeZoneHelp": "A Slouchcat ebben az időzónában ütemez. Csak megjelenítés.",
+          "rights": "Ki vehet fel",
+          "rightsHelp": "Ezt fiókonként állítja be a kvótával együtt; a fő profil dönt a saját profiljairól.",
+          "rightsValue_one": "{{number}} / {{count}} Élő TV-s fiók",
+          "rightsValue_other": "{{number}} / {{count}} Élő TV-s fiók",
+          "toStorage": "Tárolási hely, korlátok és alapértelmezett kvóta a „Tárhely” alatt",
+          "saved": "A felvételek alapértékei mentve. A már ütemezett felvételek megtartják az értékeiket."
+        },
+        "recordingLimits": {
+          "title": "Felvételek",
+          "timeshift": "Időeltolás",
+          "cap": "Felvételek összesen legfeljebb",
+          "capHelp": "Az összes fiók együtt. Korlát nélkül csak a tartalék feletti szabad hely számít.",
+          "capNone": "Korlát nélkül",
+          "capOwn": "Saját korlát",
+          "capGb": "A felvételek korlátja GB-ban",
+          "noLocation": "A korlátot és a tartalékot akkor állíthatja be, ha már van tárolási hely a felvételekhez.",
+          "quota": "Alapértelmezett kvóta fiókonként, GB-ban",
+          "quotaHelp": "Alapértelmezés szerint 20 GB, ez kb. 5,5 óra HD 8 Mbit/s mellett. Minden saját kvóta nélküli fiókra érvényes.",
+          "gbRange": "Adja meg a GB-ot számként, legalább {{min}}.",
+          "saved": "A felvételek korlátai mentve."
+        },
+        "recordingReserve": {
+          "bytes": "Legalább szabadon hagyandó: felvételek, GB-ban",
+          "bytesHelp": "Alapértelmezés szerint 20 GB. A két érték közül a nagyobb marad szabadon.",
+          "pct": "Legalább szabadon hagyandó: felvételek, az adathordozó %-ában",
+          "pctHelp": "Alapértelmezés szerint 5%. Egész szám 0 és 50 között.",
+          "noRoomTitle": "E tartalék felett nem marad hely a felvételeknek",
+          "noRoom": "Az új felvételek ilyenkor nem indulnak el, a futókban hézag keletkezik.",
+          "noneTitle": "Nincs tartalék",
+          "none": "0 GB és 0% mellett a felvételek teljesen megtölthetik az adathordozót. Ekkor semmi másnak nem marad hely rajta."
+        },
+        "usage": {
+          "title": "Foglaltság fiókonként",
+          "caption": "A felvételek foglaltsága fiókonként",
+          "account": "Fiók",
+          "quota": "Kvóta",
+          "used": "Foglalt",
+          "share": "Arány",
+          "shareOf": "{{email}}: a kvóta aránya",
+          "recordings": "Felvételek",
+          "forecast": "Ütemezve 7 napon belül",
+          "forecastValue": "kb. {{size}}",
+          "state": "Állapot",
+          "states": {
+            "ok": "Rendben",
+            "high": "90%-tól",
+            "full": "Tele"
+          },
+          "actions": "Műveletek",
+          "change": "Kvóta módosítása…",
+          "changeLabel": "Kvóta módosítása… – {{email}}",
+          "empty": "Még egyik fióknak sincs felvétele. Amint egy „Felvételek” joggal rendelkező fiók felvételt készít, itt megjelenik a foglaltsága. A jogokat és a kvótát a fiókoknál állíthatja be.",
+          "sums": "Kiosztva {{assigned}} · foglalt {{used}}.",
+          "sumsOf": "Kiosztva {{assigned}} / {{room}} · foglalt {{used}}.",
+          "privacy": "A felvételek címét, profilját, csatornáját és időpontját nem látja.",
+          "overbookedTitle": "A kvóták meghaladják a tárhelyet",
+          "overbooked": "Ez megengedett, amíg nem minden fiók tölti meg a kvótáját. Ha a tárhely megtelik, a Slouchcat nem vesz fel semmi újat, és magától semmit sem töröl.",
+          "dialogTitle": "Kvóta: {{email}}",
+          "dialogLead_one": "A felvételek most {{size}} helyet foglalnak ({{number}} felvétel). Rendszergazdaként ennél többet nem lát.",
+          "dialogLead_other": "A felvételek most {{size}} helyet foglalnak ({{number}} felvétel). Rendszergazdaként ennél többet nem lát.",
+          "quotaGb": "Kvóta GB-ban",
+          "quotaHelp": "A fiók profiljai osztoznak a kvótán. Üresen az alapértelmezett kvóta érvényes: {{size}}.",
+          "quotaRange": "Adja meg a kvótát GB-ban, számként, legalább {{min}}, vagy hagyja üresen a mezőt.",
+          "belowTitle": "A mai foglaltság alatt",
+          "below": "Foglalt: {{used}}. Az új felvételeket a rendszer elutasítja, amíg a fiók nem szabadít fel helyet. A futó felvételek a végéig futnak. Semmi sem törlődik.",
+          "save": "Mentés",
+          "saved": "Kvóta ({{email}}): {{size}}.",
+          "forecastNone": "nincs semmi ütemezve"
         }
       }
     },
@@ -5585,7 +5810,8 @@
         "audiobook": "Hangoskönyv",
         "podcast": "Podcast",
         "radio": "Rádió",
-        "live": "Élő TV"
+        "live": "Élő TV",
+        "recording": "Felvétel"
       },
       "partial": {
         "streams": "A lejátszások hiányoznak a listából, amíg a kérés újra nem sikerül.",
@@ -5594,6 +5820,7 @@
       "facts": {
         "device": "Eszköz",
         "quality": "Minőség",
+        "technique": "Technika",
         "reason": "Ok",
         "format": "Formátum",
         "source": "Forrás",
@@ -5670,7 +5897,18 @@
         "stopConfirm": "Rádió leállítása",
         "stopped": "{{profile}} rádiója leállítva."
       },
-      "live": "Élő"
+      "live": "Élő",
+      "private": {
+        "title": "Privát felvétel",
+        "hint": "A címét, a csatornáját és az időpontját nem látja.",
+        "stopBody": "A privát felvétel lejátszása másodperceken belül leáll az eszközön. Maga a felvétel megmarad.",
+        "position": "Felvételt játszik le"
+      },
+      "technique": {
+        "direct": "Közvetlen",
+        "transcode": "Átalakítás",
+        "transcodeTo": "Átalakítás, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcastok",
@@ -6572,7 +6810,7 @@
         "title": "Vétel"
       },
       "liveStorage": {
-        "title": "Időeltolás és tárhely"
+        "title": "Felvételek és tárhely"
       }
     },
     "server": {
@@ -6782,6 +7020,18 @@
           "command": "Futtassa a telepítési mappában",
           "deployDir": "<deploy-folder>",
           "files": "Ha a Compose-fájlokat a COMPOSE_FILE helyett -f paraméterekkel adja meg, fűzze hozzá ugyanazt az -f listát."
+        },
+        "live": {
+          "title": "Felvételek futnak",
+          "body": "{{what}}. A frissítés megszakítja őket (kb. egyperces hézag).",
+          "running_one": "{{count}} felvétel fut",
+          "running_other": "{{count}} felvétel fut",
+          "starting_one": "{{count}} a következő 15 percben indul",
+          "starting_other": "{{count}} a következő 15 percben indul",
+          "and": ", ",
+          "confirm": "Frissítés mégis",
+          "later": "Később",
+          "changedTitle": "Nincs frissítve: közben felvételek indultak"
         }
       },
       "activity": {
@@ -7580,7 +7830,22 @@
         "timeshift": "Időeltolás",
         "timeshiftHelp": "Szüneteltetés és visszatekerés a néző behangolásáig.",
         "timeshiftLocked": "Az időeltoláshoz az „Élő TV” szükséges. Először kapcsolja be az Élő TV-t.",
-        "timeshiftRevoke": "Mentéskor a Slouchcat törli a profilok futó puffereit. Aki éppen nézi az adást, élőben nézi tovább."
+        "timeshiftRevoke": "Mentéskor a Slouchcat törli a profilok futó puffereit. Aki éppen nézi az adást, élőben nézi tovább.",
+        "recordings": "Felvételek",
+        "recordingsHelp": "A profilok privát felvételei, a fiók kvótáján belül. A fő profil dönt a saját profiljairól.",
+        "recordingsLocked": "A felvételekhez az „Élő TV” szükséges. Először kapcsolja be az Élő TV-t.",
+        "recordingsRevoke": "A futó felvételek „megszakítva” állapottal érnek véget. Az ütemezett felvételek szünetelnek. A meglévő felvételek tárolva maradnak és beleszámítanak a kvótába, de a profilok nem látják őket, amíg a jog vissza nem kerül.",
+        "revokeA12": "A fő profil továbbra is láthatja és törölheti korhatáros profiljai felvételeit, de nem játszhatja le őket.",
+        "quota": "Felvételi kvóta GB-ban",
+        "quotaHelp": "Üresen az alapértelmezett kvóta érvényes: {{size}}. A fiók profiljai osztoznak rajta.",
+        "quotaRange": "Adja meg a kvótát GB-ban, számként, legalább 0,1, vagy hagyja üresen a mezőt.",
+        "usage_one": "Felvételek: {{used}} / {{quota}} · {{number}} felvétel",
+        "usage_other": "Felvételek: {{used}} / {{quota}} · {{number}} felvétel",
+        "overQuota": "Foglalt: {{used}}. Az új felvételeket a rendszer elutasítja, amíg a fiók nem szabadít fel helyet. Semmi sem törlődik.",
+        "recordingsSummary": "Felvételek {{state}} ({{size}})",
+        "recordingsState": "Felvételek {{state}}",
+        "timeshiftState": "Időeltolás {{state}}",
+        "quotaElsewhere": "Kvóta módosítása"
       }
     },
     "backup": {
@@ -7669,7 +7934,8 @@
         "summary": "Források és csatornák, pufferek nélkül",
         "holds": "A felvételek és a pufferek nem részei a biztonsági mentésnek. A források, a csatornák, a hozzárendelések és az ütemezések mentésre kerülnek.",
         "secrets": "A titkos adatok nélküli biztonsági mentés kiüríti a források hozzáférési adatait. Visszaállítás után a források hozzáférését újra meg kell adnia.",
-        "epg": "A műsoradat külön fájlban van, és visszaállítás után újra betöltődik."
+        "epg": "A műsoradat külön fájlban van, és visszaállítás után újra betöltődik.",
+        "recordings": "Visszaállítás után az ütemezett felvételek megmaradnak. Azok a felvételek, amelyek fájljai hiányoznak, a profiljuknál „Hiányzó fájlok” jelöléssel szerepelnek."
       }
     },
     "restart": {
@@ -8367,14 +8633,24 @@
           "trigger": "az EPG-forrás időköze, „Betöltés most”, egy forrás hozzáadása és „Átvétel mégis”"
         },
         "livetv_epg_reconcile": {
-          "name": "Emlékeztetők igazítása a műsorváltozásokhoz",
-          "description": "Importálás után összeveti az emlékeztetőket az új műsoradattal: az áthelyezett műsorok magukkal viszik az emlékeztetőjüket, az eltűntek jelzik ezt.",
+          "name": "Emlékeztetők és felvételek igazítása a műsorváltozásokhoz",
+          "description": "Importálás után összeveti az emlékeztetőket és az ütemezett felvételeket az új műsoradattal: az áthelyezett műsorok magukkal viszik őket, a nem egyértelműek és az eltűntek jelzik ezt. A futó felvételek csak meghosszabbodnak.",
           "trigger": "a műsoradat minden importálása után"
         },
         "livetv_reminder_fire": {
           "name": "Emlékeztető kézbesítése",
           "description": "A kezdés előtt jelzi a műsort a csengőnél és a fiók értesítési csatornáin.",
           "trigger": "emlékeztetőnként a választott időpontban"
+        },
+        "livetv_dvr_retention": {
+          "name": "A felvételek megőrzési idejének alkalmazása",
+          "description": "Törlésre jelöli azokat a felvételeket, amelyeknek a profil által választott megőrzési ideje lejárt. A futó, ütemezett, éppen lejátszott és megtartott felvételek megmaradnak. A megtelt tárhely vagy kvóta soha nem töröl semmit.",
+          "trigger": "Ütemezés óránként"
+        },
+        "livetv_dvr_purge": {
+          "name": "Törölt felvételek fájljainak eltávolítása",
+          "description": "A törölt felvételek fájljait fájlonként távolítja el, csak a „Felvételek” helyeken, és csak e felvételek fájljait.",
+          "trigger": "miután egy profil törölt egy felvételt, vagy lejárt a megőrzési ideje"
         }
       },
       "tabs": {
@@ -8408,7 +8684,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "A frissítés szünetel",
-      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket és az emlékeztetőket, a vételt soha.",
+      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket, az emlékeztetőket és a megőrzési idő utáni törlést, a vételt és a felvételeket soha.",
       "filter": {
         "label": "Feladattípusok szűrése állapot szerint",
         "all": "Mind",
@@ -9332,7 +9608,9 @@
         "action": "Törlés",
         "title": "Törli a(z) „{{name}}” profilt?",
         "body": "A profil előrehaladása és beállításai elvesznek. Ez nem vonható vissza.",
-        "confirm": "Profil törlése"
+        "confirm": "Profil törlése",
+        "recordings_one": "A felvétele ({{size}}) is törlődik; ha még fut, előbb véget ér.",
+        "recordings_other": "A felvételei is törlődnek ({{count}} db, {{size}}); a futó felvételek előbb véget érnek."
       },
       "pin": {
         "set": "PIN-kód beállítása",
@@ -9802,10 +10080,33 @@
       "startsAt": "{{title}} {{time}} órakor itt: {{channel}}",
       "movedTo": "{{title}} mostantól {{time}} órakor kezdődik itt: {{channel}}",
       "gone": "{{title}} már nem szerepel a műsorrendben.",
-      "programme": "Egy műsor"
+      "programme": "Egy műsor",
+      "recordingDone": "{{title}} felvétele elkészült.",
+      "recordingIncomplete": "{{title}} felvétele hiányos lett.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} felvétele mostantól {{time}} órakor készül itt: {{channel}}.",
+      "quotaProfile": "{{profile}} egyik felvétele nem készült el: a fiók tárhelye megtelt.",
+      "quotaProfileTitled": "{{title}} ({{profile}}) nem lett felvéve: a fiók tárhelye megtelt.",
+      "scheduleUnclear": "{{title}} esetében a műsor már nem egyértelmű. Válassza ki a helyeset.",
+      "scheduleConflict": "{{title}} esetében ütközés van.",
+      "recordingDeleted": "A fő profil törölte ezt: {{title}}.",
+      "pinChanged": "A fő profil megváltoztatta a PIN-kódját.",
+      "channelGone_one": "{{channel}} csatorna eltávolítva, az ütemezett felvétele elmarad.",
+      "channelGone_other": "{{channel}} csatorna eltávolítva, {{count}} ütemezett felvétele elmarad."
     },
     "other": "Értesítés",
-    "otherBody": "Az alkalmazás ezen verziója még nem ismeri ezt a fajtát."
+    "otherBody": "Az alkalmazás ezen verziója még nem ismeri ezt a fajtát.",
+    "live_schedule_moved_recording": "Felvétel áthelyezve",
+    "live_recording_done": "Felvétel kész",
+    "live_recording_incomplete": "Hiányos felvétel",
+    "live_recording_failed": "Sikertelen felvétel",
+    "live_recording_rejected": "Nem lett felvéve",
+    "live_quota_rejected_profile": "Kvóta megtelt",
+    "live_schedule_unclear": "Nem egyértelmű időpont",
+    "live_schedule_conflict": "Ütközés egy időponttal",
+    "live_recording_deleted": "Felvétel törölve",
+    "live_channel_gone": "Csatorna eltávolítva",
+    "profile_pin_changed": "PIN-kód módosítva"
   },
   "settings": {
     "devices": {
@@ -9928,7 +10229,9 @@
         "wish_review": "Kívánságok: jóváhagyás szükséges",
         "help": "Mikor küldjön üzenetet.",
         "helpAdmin": "Mikor küldjön üzenetet. A „Hibák” csak a rendszergazdáknak szól.",
-        "live_reminder": "Élő TV: emlékeztetők"
+        "live_reminder": "Élő TV: emlékeztetők",
+        "live_recording_done": "Élő TV: felvétel kész",
+        "live_recording_failed": "Élő TV: sikertelen felvétel"
       },
       "unavailable": {
         "body": "A fő felhasználó ezt a csatornát az adminisztrációban, az Integrációk alatt állítja be.",
@@ -10888,7 +11191,16 @@
         "body": "A csatornák itt jelennek meg, amint a kiszolgáló-adminisztrátor beállítja őket."
       },
       "guideHint": "Mi megy most, mi jön ezután",
-      "remindersHint": "Műsorok, amelyekre a Slouchcat emlékezteti"
+      "remindersHint": "Műsorok, amelyekre a Slouchcat emlékezteti",
+      "warnings_one": "{{count}} ütemezett felvétel figyelmet igényel",
+      "warnings_other": "{{count}} ütemezett felvétel figyelmet igényel",
+      "recordingsRunning_one": "{{count}} fut",
+      "recordingsRunning_other": "{{count}} fut",
+      "recordingsHint": "Felvételei megtekintése és rendezése.",
+      "scheduled": "Ütemezve",
+      "scheduledCount_one": "{{count}} időpont",
+      "scheduledCount_other": "{{count}} időpont",
+      "scheduledHint": "Felvételei időpontjai."
     },
     "channels": {
       "title": "Csatornák",
@@ -11058,7 +11370,8 @@
       "chooseTime": "Időpont kiválasztása",
       "overlayHint": "Enter: a most futó műsort bekapcsolja, egy későbbinél a részleteket mutatja · Esc vagy G bezárja",
       "overlaySwitchHint": "Enter megnézi: {{channel}} · Esc vagy G bezárja",
-      "cellSwitch": "{{cell}}, Enter átvált erre a csatornára"
+      "cellSwitch": "{{cell}}, Enter átvált erre a csatornára",
+      "keysRecord": "A rácsban: nyílbillentyűk műsorról műsorra · Enter részletek · szóköz megnézés · R felvétel · E emlékeztető · Shift+F10 menü · Home most · Ctrl+←/→ 2 óra · Alt+Page Up/Down egy nap · Tab kilép a rácsból"
     },
     "player": {
       "label": "Élő lejátszó",
@@ -11144,7 +11457,8 @@
         "guide": "Műsorfüzet a kép fölött",
         "pause": "Szüneteltetés vagy folytatás, szóközzel is",
         "seek": "10 másodperc vissza vagy előre, Shifttel 60 másodperc",
-        "toLive": "Vissza az élőhöz, az End billentyűvel is"
+        "toLive": "Vissza az élőhöz, az End billentyűvel is",
+        "record": "Felvétel"
       },
       "listFiltered": "Szűrt lista",
       "audioButton": "Hang: {{track}}",
@@ -11186,7 +11500,8 @@
       "otherChannel": "Másik csatorna",
       "manageSources": "Források kezelése",
       "toStart": "Ugrás a kezdőlapra",
-      "back": "Vissza"
+      "back": "Vissza",
+      "profileRequired": "Válassza ki újra a profilját."
     },
     "notFound": {
       "title": "Nem található",
@@ -11245,7 +11560,64 @@
         "channelGone": "A csatorna már nem létezett."
       },
       "deletesOn": "Törlés ideje: {{date}}",
-      "quota": "Fiók tárhelye: {{used}} / {{total}} használva"
+      "quota": "Fiók tárhelye: {{used}} / {{total}} használva",
+      "planned": "Ütemezve",
+      "plannedLabel": "Ütemezve: felvétel szerkesztése",
+      "runningFor": "Felvétel · {{elapsed}}",
+      "runningLabel": "Felvétel · {{elapsed}}, a felvétel menüje",
+      "extend": "Meghosszabbítás a műsor végéig",
+      "stop": "Felvétel leállítása",
+      "stopHint": "Az eddigi rész megmarad",
+      "toMine": "Saját felvételeim",
+      "toMineHint": "Leállítja a lejátszást",
+      "toRecording": "Ugrás a felvételhez",
+      "alreadyPlanned": "„{{title}}” már ütemezve van.",
+      "instant": {
+        "title": "Felvétel most",
+        "lead": "{{channel}} · {{title}} (vége: {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Nincs műsoradat",
+        "until": "Meddig",
+        "toEnd": "A műsor végéig ({{end}}, későbbi befejezéssel: {{post}})",
+        "toEndPlain": "A műsor végéig ({{end}})",
+        "untilStoppedPlain": "Amíg le nem állítom",
+        "shiftedTitle": "Időeltolással nézi.",
+        "shifted": "A felvétel az élő időponttól indul.",
+        "quotaTitle": "Nincs szabad hely",
+        "quotaFull": "A fiókja tárhelye megtelt ({{used}} / {{quota}}). A felvételhez töröljön felvételeket.",
+        "quotaFullPlain": "A fiókja tárhelye megtelt. A felvételhez töröljön felvételeket.",
+        "started": "A felvétel eddig tart: {{time}}.",
+        "startedOpen": "A felvétel addig tart, amíg le nem állítja."
+      },
+      "watchMine": "Felvétel megtekintése",
+      "scheduledLabel": "Felvétel ütemezve, szerkesztés",
+      "recordingOpen": "Felvétel folyamatban, ugrás a felvételhez",
+      "recordTime": "Időszak felvétele",
+      "recordTimeRange": "Időszak felvétele, {{range}}",
+      "player": {
+        "label": "Felvétellejátszó",
+        "documentTitle": "{{title}} · Felvétel",
+        "recording": "Felvétel",
+        "ofProfile": "{{name}} felvétele",
+        "noProgress": "A haladás nem mentődik",
+        "whole": "Teljes felvétel",
+        "padding": "Ráhagyás világosabban",
+        "gaps_one": "{{count}} hézag satírozva",
+        "gaps_other": "{{count}} hézag satírozva",
+        "running": "Felvétel fut",
+        "toEdge": "Ugrás a legfrissebb ponthoz",
+        "loading": "„{{title}}” betöltése…",
+        "ended": "A felvétel vége",
+        "again": "Újra",
+        "gone": "Ez a felvétel már nem létezik.",
+        "notPlayable": "Ez a felvétel ezen az eszközön nem játszható le.",
+        "filesMissing": "A felvétel fájljai hiányoznak a kiszolgálóról. Nem játszható le.",
+        "transcodeOff": "Ez a felvétel ezen az eszközön csak átalakítással játszható le, az átalakítás pedig ezen a kiszolgálón jelenleg ki van kapcsolva.",
+        "resumeBody": "Ezt a felvételt már elkezdte nézni.",
+        "resume": "Folytatás innen: {{time}}",
+        "restart": "Elölről",
+        "fromPreRoll": "A felvétel kezdetétől (korábbi kezdéssel)"
+      }
     },
     "warn": {
       "quota": "Ez a felvétel valószínűleg nem fér el a fiók tárhelyén.",
@@ -11296,7 +11668,8 @@
         "action": "Bekapcsolás",
         "cancel": "Mégse"
       },
-      "summaryTimeshift": "Időeltolás: {{state}}"
+      "summaryTimeshift": "Időeltolás: {{state}}",
+      "summaryRecordings": "Felvételek: {{state}}"
     },
     "tv": {
       "arrangeHint": "Az OK felvesz egy sort. A ↑ és ↓ gombbal mozgathatja, az OK leteszi, a Vissza megszakítja.",
@@ -11357,6 +11730,342 @@
     "channelProgramme": {
       "noEpg": "Ehhez a csatornához nincs műsoradat.",
       "noDay": "Erre a napra nincs műsoradat."
+    },
+    "recordings": {
+      "title": "Saját felvételeim",
+      "count_one": "{{count, number}} felvétel",
+      "count_other": "{{count, number}} felvétel",
+      "scheduledLink": "Ütemezett",
+      "scheduledCount": "Ütemezett ({{count, number}})",
+      "newRecording": "Új felvétel",
+      "profilesLink": "Profiljaim felvételei",
+      "filterLabel": "Szűrés állapot szerint",
+      "filter": {
+        "all": "Összes",
+        "running": "Folyamatban",
+        "completed": "Kész",
+        "incomplete": "Hiányos",
+        "failed": "Sikertelen"
+      },
+      "sortLabel": "Rendezés",
+      "sort": {
+        "newest": "Legújabb elöl",
+        "oldest": "Legrégebbi elöl",
+        "channel": "Csatorna",
+        "title": "Cím",
+        "size": "Méret",
+        "expiring": "Hamarosan lejár"
+      },
+      "chooseStart": "Kijelölés",
+      "chooseEnd": "Kijelölés befejezése",
+      "chooseClear": "Kijelölés törlése",
+      "choose": "kijelölés",
+      "chosen_one": "{{count, number}} kijelölve · {{size}}",
+      "chosen_other": "{{count, number}} kijelölve · {{size}}",
+      "bulkLabel": "Kijelölt felvételek",
+      "bulkMenu": "Műveletek…",
+      "details": "Részletek",
+      "runningTitle": "Most rögzül",
+      "gridTitle": "Felvételek",
+      "failedTitle": "Sikertelen és fel nem vett",
+      "more": "Továbbiak betöltése",
+      "new": "Új",
+      "watched": "Megnézve",
+      "filesMissing": "Hiányzó fájlok",
+      "remove": "Eltávolítás",
+      "removeLabel": "„{{title}}” eltávolítása",
+      "showAll": "Összes megjelenítése",
+      "stopped": "A felvétel leállt. Mentve marad.",
+      "stop": {
+        "continue": "Felvétel folytatása",
+        "keep": "Csak leállítás, megtartás",
+        "question": "„{{title}}” felvétele még tart. Leállítja és megtartja, vagy törli is?"
+      },
+      "from": "kezdés: {{time}}",
+      "titleWithSubtitle": "{{title}} · „{{subtitle}}”",
+      "writingSince": "Felvétel: {{range}} · eddig {{size}}",
+      "cancelledBecause": "Megszakítva: {{reason}}",
+      "empty": {
+        "title": "Még nincsenek felvételek",
+        "body": "Ütemezzen felvételeket a műsorfüzetben, vagy indítson egyet a lejátszóban.",
+        "filtered": "Nincs ilyen állapotú felvétel."
+      },
+      "state": {
+        "scheduled": "Ütemezve",
+        "suspended": "Szünetel",
+        "waiting": "Jelre vár",
+        "recording": "Felvétel",
+        "completed": "Kész",
+        "incomplete": "Hiányos",
+        "failed": "Sikertelen",
+        "cancelled": "Megszakítva"
+      },
+      "kind": {
+        "instant": "Azonnali felvétel",
+        "single": "Egyszeri",
+        "manual": "Kézi"
+      },
+      "fail": {
+        "quota_full": "Nem lett felvéve: a fiók tárhelye megtelt.",
+        "server_busy": "Nem lett felvéve: a kiszolgáló foglalt volt.",
+        "channel_unavailable": "Nem lett felvéve: a csatorna nem volt elérhető.",
+        "source_unreachable": "Nem lett felvéve: a csatornát nem lehetett elérni.",
+        "source_rejected": "Nem lett felvéve: a forrás nem fogadott el több kapcsolatot.",
+        "source_encrypted": "Nem lett felvéve: a csatorna titkosítva volt.",
+        "storage_full": "Nem lett felvéve: a kiszolgálón nem volt szabad hely a felvételeknek.",
+        "storage_missing": "Nem lett felvéve: a felvételek tárolási helye hiányzott a kiszolgálón.",
+        "server_not_running": "Nem lett felvéve: a kiszolgáló akkor nem futott.",
+        "unknown": "Nem lett felvéve."
+      },
+      "cancel": {
+        "profile": "Ön állította le",
+        "right_revoked": "a jogot visszavonták",
+        "channel_deleted": "a csatorna törölve",
+        "merged": "egy azonos felvétellel egyesítve"
+      },
+      "gaps_one": "{{count, number}} hézag, összesen {{minutes, number}} perc",
+      "gaps_other": "{{count, number}} hézag, összesen {{minutes, number}} perc",
+      "gapAt": "{{from}} – {{to}}: {{reason}}",
+      "gapOpen": "{{from}} óta: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "A csatornát nem lehetett elérni.",
+        "source_switched": "Váltás tartalék forrásra.",
+        "source_unreachable": "A csatornát nem lehetett elérni.",
+        "source_encrypted": "A csatorna titkosítva volt.",
+        "storage_full": "A kiszolgálón nem volt szabad hely.",
+        "storage_missing": "A felvételek tárolási helye hiányzott.",
+        "disk_too_slow": "Az adathordozó túl lassú volt.",
+        "server_not_running": "A kiszolgáló nem futott.",
+        "stopped_by_admin": "A kiszolgáló-adminisztrátor azonnal leállította a csatornát.",
+        "channel_disabled": "A csatornát kikapcsolták.",
+        "source_removed": "A csatorna forrását eltávolították."
+      },
+      "retention": {
+        "label": "Megőrzés",
+        "fromEnd": "A felvétel végétől számítva.",
+        "untilDeleted": "amíg nem törli",
+        "days_one": "{{count, number}} nap",
+        "days_other": "{{count, number}} nap",
+        "deleteAt": "Törlés ideje: {{date}}",
+        "unlimited": "Megőrizve, amíg nem törli",
+        "unlimitedOther": "Megőrizve törlésig",
+        "kept": "Megőrizve, amíg nem törli",
+        "title": "Megőrzés módosítása",
+        "auto": "A lejárt felvételeket a Slouchcat automatikusan törli, mert Ön így állította be.",
+        "saved": "Megőrzés mentve."
+      },
+      "usage": {
+        "title": "Fiók tárhelye: {{used}} / {{total}} használva",
+        "label": "Fiók tárhelye",
+        "you": "Ön",
+        "own": "{{who}}: {{size}}",
+        "others": "Többi profil: {{size}}",
+        "free": "Szabad: {{size}}",
+        "nearlyTitle": "A fiók tárhelye majdnem tele van.",
+        "nearly": "Az új felvételek elutasításra kerülhetnek.",
+        "overTitle": "A fiók tárhelye megtelt ({{used}} / {{total}}).",
+        "over": "A futó felvétel a végéig elkészült. Az új felvételek elutasításra kerülnek, amíg ismét nem lesz szabad hely."
+      },
+      "delete": {
+        "title": "Törli a felvételt?",
+        "titleMany": "Törli a felvételeket?",
+        "titleAppointment": "Elhagyja ezt a felvételt?",
+        "one": "Törli ezt: „{{title}}”?",
+        "oneSized": "Törli ezt: „{{title}}” ({{size}})?",
+        "many_one": "{{count, number}} felvétel törlése ({{size}})?",
+        "many_other": "{{count, number}} felvétel törlése ({{size}})?",
+        "running": "„{{title}}” felvétele még tart. Leállítja és törli?",
+        "final": "A törölt felvételek nem állíthatók vissza.",
+        "owner": "{{name}} ezután nem látja a felvételt.",
+        "appointment": "Nem veszi fel ezt: „{{title}}” ({{when}})?",
+        "confirm": "Törlés",
+        "stopOnly": "Csak leállítás",
+        "stopAndDelete": "Leállítás és törlés",
+        "keep": "Megtartás",
+        "notRecord": "Nincs felvétel",
+        "done": "Felvétel törölve.",
+        "doneAppointment": "A felvétel nem készül el.",
+        "doneMany_one": "{{count, number}} felvétel törölve.",
+        "doneMany_other": "{{count, number}} felvétel törölve.",
+        "doneSkipped_one": "{{count, number}} felvétel törölve. {{running, number}} futó felvétel megmarad, amíg le nem állítják.",
+        "doneSkipped_other": "{{count, number}} felvétel törölve. {{running, number}} futó felvétel megmarad, amíg le nem állítják."
+      },
+      "detail": {
+        "state": "Állapot",
+        "facts": "Adatok",
+        "when": "Mikor",
+        "length": "Hossz",
+        "retention": "Megőrzés",
+        "origin": "Eredet",
+        "lengthPadded": "{{length}}, ebből korábbi kezdés {{pre}} perc, későbbi befejezés {{post}} perc",
+        "sizeSoFar": "eddig {{size}}",
+        "play": "Lejátszás",
+        "resume": "Folytatás innen: {{time}}",
+        "fromStart": "Elölről",
+        "retentionAction": "Megőrzés",
+        "stop": "Felvétel leállítása",
+        "delete": "Törlés",
+        "complete": "Teljes egészében felvéve.",
+        "incomplete": "Hiányos: {{gaps}}.",
+        "noGaps": "Hézag nélkül felvéve",
+        "gapsHatched_one": "{{count, number}} hézag satírozva",
+        "gapsHatched_other": "{{count, number}} hézag satírozva",
+        "now": "most",
+        "legendPadding": "A műsor előtt és után",
+        "legendGap": "Hézag",
+        "switched": "Váltás tartalék forrásra, időpont: {{time}}.",
+        "audio": "Hang: {{names}}",
+        "subtitles": "Felirat: {{names}}",
+        "trackUnknown": "ismeretlen",
+        "original": "A fő adatfolyam minden sávja megmarad. A felvétel mindig eredeti minőségben készül.",
+        "notRecordedTitle": "Nem lett felvéve",
+        "notRecorded": "Felirat: {{names}} (a forrás külön sávja). Ez a sáv nem része a felvételnek.",
+        "filesMissing": "A felvétel fájljai hiányoznak a kiszolgálóról. Már nem játszható le.",
+        "quotaReported": "Ön és a fő profil értesítést kapott.",
+        "originInstant": "Azonnali felvétel",
+        "originPlanned": "{{kind}}, ütemezés dátuma: {{date}}",
+        "otherTitle": "{{name}} felvétele",
+        "otherPlay": "Fő profilként látja. Ha lejátssza, a haladás nem mentődik, sem {{name}}, sem az Ön számára."
+      },
+      "plan": {
+        "title": "Felvétel ütemezése",
+        "changeTitle": "Felvétel szerkesztése",
+        "pre": "Korábbi kezdés",
+        "post": "Későbbi befejezés",
+        "standard": "Alapértelmezett ({{minutes, number}} perc)",
+        "minutes_one": "{{count, number}} perc",
+        "minutes_other": "{{count, number}} perc",
+        "summary": "Felvétel: {{from}} – {{to}}",
+        "summarySize": "{{range}} · kb. {{size}}",
+        "summaryUnknown": "{{range}} · ismeretlen méret",
+        "runningTitle": "A műsor már tart.",
+        "running": "A műsor {{time}} óta tart. A felvétel most indul.",
+        "submit": "Felvétel ütemezése",
+        "fromNow": "Felvétel mostantól",
+        "saved": "„{{title}}” felvétele ütemezve.",
+        "changedSaved": "Felvétel módosítva.",
+        "cancelRecording": "Felvétel megszakítása",
+        "begun": "A korábbi kezdés már elindult. A korábbi kezdés és a későbbi befejezés már nem módosítható.",
+        "past": "Ez a műsor már véget ért.",
+        "noEpg": "Ehhez a csatornához nincs műsoradat. Helyette vegyen fel egy időszakot.",
+        "changed": "A felvétel közben megváltozott. Zárja be a párbeszédablakot, és próbálja újra.",
+        "quotaFull": "A fiókja tárhelyén nincs szabad hely. A felvételhez töröljön felvételeket.",
+        "storage": "A kiszolgálón jelenleg nincs kész tárhely a felvételekhez. Ezt a kiszolgáló-adminisztrátor módosíthatja."
+      },
+      "manual": {
+        "title": "Kézi felvétel",
+        "changeTitle": "Kézi felvétel szerkesztése",
+        "intro": "Egy csatorna és egy időpont, egyszer.",
+        "channelSearch": "Csatornák keresése",
+        "channel": "Csatorna",
+        "chooseChannel": "Csatorna kiválasztása…",
+        "date": "Dátum",
+        "begin": "Kezdés",
+        "end": "Vége",
+        "nextDay": "A felvétel a következő napon ér véget.",
+        "name": "Név",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Válasszon csatornát, dátumot, kezdést és véget."
+      },
+      "scheduled": {
+        "title": "Ütemezett",
+        "count_one": "{{count, number}} időpont",
+        "count_other": "{{count, number}} időpont",
+        "caption": "Időpontok: {{day}}",
+        "time": "Idő",
+        "channel": "Csatorna",
+        "programme": "Műsor",
+        "kind": "Típus",
+        "state": "Állapot",
+        "actions": "Műveletek",
+        "padding": "{{pre}} előtte · {{post}} utána, perc",
+        "noPadding": "ráhagyás nélkül",
+        "soon_one": "Indulás {{count, number}} perc múlva",
+        "soon_other": "Indulás {{count, number}} perc múlva",
+        "warning": "Figyelmeztetés: {{kind}}",
+        "note": "Megjegyzés: {{kind}}",
+        "edit": "Szerkesztés",
+        "editLabel": "Szerkesztés: „{{title}}”",
+        "cancel": "Lemondás",
+        "cancelLabel": "Lemondás: „{{title}}” ne legyen felvéve",
+        "expected": "Várható méret",
+        "about": "kb. {{size}}",
+        "sizeUnknown": "ismeretlen méret",
+        "adjusted": "Igazítva a műsorhoz",
+        "adjustedText": "Idő igazítva: most {{now}}, korábban {{before}}",
+        "empty": "Nincs ütemezett felvétel.",
+        "warned_one": "{{count, number}} időpont figyelmeztetéssel",
+        "warned_other": "{{count, number}} időpont figyelmeztetéssel",
+        "warnedBody": "Nézze meg, mi akadályozza a felvételt."
+      },
+      "warnings": {
+        "title": "Ütközések és figyelmeztetések",
+        "count_one": "{{count, number}} megjegyzés",
+        "count_other": "{{count, number}} megjegyzés",
+        "open": "Figyelmeztetések megtekintése",
+        "intro": "A Slouchcat nem ismer vevőegységeket és szolgáltatónkénti korlátot. Két egyidejű felvétel nem ütközés; itt az áll, ami ezen kívül akadályozza a felvételt.",
+        "affected": "Érintett időpontok",
+        "tidy": "Felvételek rendezése",
+        "otherChannel": "Másik csatorna választása",
+        "choose": "Műsor kiválasztása…",
+        "chooseTitle": "Műsor kiválasztása",
+        "chooseSubmit": "Ennek a műsornak a felvétele",
+        "candidates": "Talált műsorok",
+        "noCandidates": "A műsorfüzetben jelenleg nincs megfelelő műsor.",
+        "chosen": "Műsor kiválasztva. A felvétel követi.",
+        "ok": "OK",
+        "hidden": "Megjegyzés elrejtve.",
+        "emptyTitle": "Minden rendben.",
+        "empty": "Egyik ütemezett felvételnél sincs figyelmeztetés.",
+        "toScheduled": "Az ütemezett felvételekhez"
+      },
+      "warningKind": {
+        "quota": "Kvóta",
+        "storage": "A kiszolgáló tárhelye",
+        "server_busy": "Kiszolgáló foglalt",
+        "channel_gone": "A csatorna nem érhető el",
+        "programme_gone": "Már nincs a műsorban",
+        "single_stream": "Csak egy kapcsolat",
+        "overlap": "Átfedés",
+        "duplicate": "Kétszer ütemezve",
+        "time_changed": "Változott az idő",
+        "dst_gap": "Nyári és téli idő"
+      },
+      "warning": {
+        "quota": "A kvótája valószínűleg nem lesz elég. Ha a kezdéskor nincs elég szabad hely, a felvétel nem készül el, és erről értesítést kap.",
+        "quotaBytes": "A kvótája valószínűleg nem lesz elég (szabad: {{free}}, szükséges: {{needed}}). Ha a kezdéskor nincs elég szabad hely, a felvétel nem készül el, és erről értesítést kap.",
+        "storage": "A kiszolgálón fogy a felvételek tárhelye. A felvételben hézag keletkezhet. A kiszolgáló-adminisztrátor értesítést kapott.",
+        "server_busy": "Erre az időre már sok felvétel van ütemezve a kiszolgálón. Ha nem lesz elég hely, ez a felvétel nem készül el.",
+        "channel_gone": "{{channel}} már nem érhető el. A felvétel nem tud elindulni.",
+        "programme_gone": "„{{title}}” már nem szerepel ennek a csatornának a műsorában: {{channel}} ({{date}}). A felvétel ennek ellenére a régi időpontban fut.",
+        "ambiguous": "A műsor megváltozott, és „{{title}}” nem található meg egyértelműen. A felvétel a régi időpontban fut.",
+        "single_stream": "Ez a forrás jelenleg csak egy kapcsolatot enged. Ha a felvétel idején a forrás egy másik csatornája fut, nem készül felvétel.",
+        "overlap": "„{{title}}” átfed egy másik felvétellel. Mindkettő felvételre kerül.",
+        "overlapWith": "„{{title}}” és „{{other}}” ({{otherRange}}) átfedik egymást. Mindkettő felvételre kerül.",
+        "duplicate": "„{{title}}” már ütemezve van.",
+        "duplicateWith": "„{{title}}” már ütemezve van ({{when}}, {{channel}}).",
+        "time_changed": "Új időpont műsorváltozás után: {{range}}. Igazítva.",
+        "time_changedFrom": "Új időpont műsorváltozás után: {{range}}, korábbi kezdés: {{before}}. Igazítva.",
+        "dst_gap": "A felvétel ideje a nyári vagy téli időszámításra való átállásra esik. Az új óraidő szerint ezt az időszakot veszi fel: {{range}}."
+      },
+      "profiles": {
+        "title": "Profiljaim felvételei",
+        "intro": "Itt a korhatáros profilok felvételeit látja. A korhatár nélküli profilok felvételei privátak maradnak.",
+        "toProfiles": "Profilok",
+        "noPlay": "A lejátszáshoz a saját profiljának is Élő TV-re van szüksége.",
+        "noPlayBody": "Megtekintésük és törlésük így is lehetséges, ezzel tárhelyet szabadít fel.",
+        "scheduled_one": "{{count, number}} ütemezve",
+        "scheduled_other": "{{count, number}} ütemezve",
+        "caption": "{{name}} felvételei",
+        "plannedCaption": "{{name}} ütemezett időpontjai",
+        "noRecordings": "{{name}} profilnak nincsenek felvételei.",
+        "noScheduled": "Nincsenek időpontok.",
+        "readOnly": "Az ütemezéseket csak {{name}} módosíthatja.",
+        "empty": "Ezeknek a profiloknak nincsenek felvételei: {{names}}.",
+        "playLabel": "„{{title}}” lejátszása",
+        "deleteLabel": "„{{title}}” törlése"
+      },
+      "sizeSoFar": "eddig {{size}}"
     }
   }
 }
