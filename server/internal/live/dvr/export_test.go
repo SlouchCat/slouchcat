@@ -1,6 +1,11 @@
 package dvr
 
-import "io"
+import (
+	"context"
+	"io"
+	"os"
+	"time"
+)
 
 // The internals the tests of package dvr_test look at (they import dvrtest, which imports dvr).
 
@@ -29,3 +34,9 @@ func (w *Writer) Idle() bool { return w.q.idle() }
 
 // SetProbe runs f before every file step of the writers.
 func (r *Recorder) SetProbe(f func(op, recordingID string)) { r.probe = f }
+
+// RepairPart is the repair of the recovery on a folder; read is how much of the TS it read.
+func RepairPart(ctx context.Context, r *os.Root, recordingID string, seq int, started time.Time) (size, read int64, err error) {
+	res, err := repairPart(ctx, r, recordingID, seq, started)
+	return res.size, res.read, err
+}

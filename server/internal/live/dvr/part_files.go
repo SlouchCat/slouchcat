@@ -65,7 +65,8 @@ type partFiles struct {
 }
 
 // createPart creates the folder of the recording if it is not there (0700) and the files of part
-// seq (0600) in the root r, then saves the folder entries (11 5.3). The files must not exist.
+// seq (0600) in the root r. The files must not exist (fs.ErrExist). The caller saves the folder
+// entries afterwards (syncDir, 11 5.3).
 func createPart(r *os.Root, recordingID string, seq int) (pf partFiles, err error) {
 	if err := r.Mkdir(recordingID, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
 		return pf, err
@@ -98,10 +99,8 @@ func createPart(r *os.Root, recordingID string, seq int) (pf partFiles, err erro
 	if pf.idx, err = open(IndexPath(recordingID, seq)); err != nil {
 		return pf, err
 	}
-	if _, err = pf.idx.Write(indexHeader()); err != nil {
-		return pf, err
-	}
-	return pf, syncDir(r, recordingID)
+	_, err = pf.idx.Write(indexHeader())
+	return pf, err
 }
 
 // syncDir saves the entries of the folder rel of r and of r itself.

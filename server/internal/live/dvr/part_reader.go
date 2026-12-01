@@ -11,7 +11,6 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/live/spool"
-	"github.com/slouchcat/slouchcat/server/internal/paths"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
@@ -142,7 +141,7 @@ func (p *PartReader) index(ctx context.Context, w *Writer, row liveq.LiveRecordi
 		return nil, open, err
 	}
 	idx = &partIndex{place: place, size: row.Bytes}
-	err = readFiles(place, p.id, seq, func(ts, ix fileReader) error {
+	gone, err := readFiles(p.r.o.Space, place, p.id, seq, func(ts, ix fileReader) error {
 		entries, _, _, err := readIndex(ix)
 		if err != nil {
 			return err
@@ -159,7 +158,7 @@ func (p *PartReader) index(ctx context.Context, w *Writer, row liveq.LiveRecordi
 		_, err = ts.ReadAt(idx.tables, 0)
 		return err
 	})
-	if errors.Is(err, fs.ErrNotExist) {
+	if gone {
 		p.missing(ctx, seq)
 	}
 	if err != nil {
@@ -219,7 +218,7 @@ func (p *PartReader) Read(ctx context.Context, seg Segment) ([]byte, error) {
 	})
 	n := len(out)
 	out = out[:n+int(seg.Length)]
-	err = readFiles(idx.place, p.id, seg.Part, func(ts, _ fileReader) error {
+	_, err = readFiles(p.r.o.Space, idx.place, p.id, seg.Part, func(ts, _ fileReader) error {
 		_, err := ts.ReadAt(out[n:], seg.Offset)
 		return err
 	})
@@ -243,24 +242,27 @@ type fileReader interface {
 	io.ReaderAt
 }
 
-// readFiles opens the part seq and its index below the place for reading and hands them to fn.
-func readFiles(place Place, recordingID string, seq int, fn func(ts, idx fileReader) error) error {
-	root, err := paths.Open(place.Root)
+// readFiles opens the part seq and its index for reading below the folder the location opened
+// after checking marker, file system and mount (Space.OpenRoot), and hands them to fn. gone reports
+// that the location was in order and the part's file is not there: only then is a part missing
+// (10.6). An empty mount point fails at OpenRoot and says nothing about the part.
+func readFiles(s Space, place Place, recordingID string, seq int, fn func(ts, idx fileReader) error) (gone bool, err error) {
+	root, err := s.OpenRoot(place)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer root.Close()
 	ts, err := root.Open(PartPath(recordingID, seq))
 	if err != nil {
-		return err
+		return errors.Is(err, fs.ErrNotExist), err
 	}
 	defer ts.Close()
 	ix, err := root.Open(IndexPath(recordingID, seq))
 	if err != nil {
-		return err
+		return errors.Is(err, fs.ErrNotExist), err
 	}
 	defer ix.Close()
-	return fn(ts, ix)
+	return false, fn(ts, ix)
 }
 
 // segmentsOf cuts the segments of part seq from its index: from a keyframe, at least
@@ -298,6 +300,11 @@ func segmentsOf(seq int, entries []entry, readable int64, closed bool) []Segment
 		switch e.Kind {
 		case entryKeyframe:
 			if e.Offset >= readable {
+				// A keyframe at or past the readable end has no bytes (N-6): a closed part ends
+				// before it.
+				if closed {
+					emit(readable, e.PTS)
+				}
 				return segs
 			}
 			switch {

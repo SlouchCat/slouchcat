@@ -30,6 +30,7 @@ type Space struct {
 	missing map[int64]bool
 	full    map[int64]bool
 	refused map[int64]bool
+	marker  string
 	// Free, when set, returns the free space above the reserve of a place; Room refuses a need
 	// above it.
 	Free   func(id int64) int64
@@ -59,6 +60,14 @@ func (s *Space) SetMissing(id int64, on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.missing[id] = on
+}
+
+// RequireMarker makes OpenRoot check that the file name lies in the folder, like the marker of a
+// location: an empty mount point fails. The test writes the file.
+func (s *Space) RequireMarker(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.marker = name
 }
 
 // Refuse makes OpenRoot refuse the place id while Place, Lookup and Room answer: the location
@@ -113,6 +122,15 @@ func (s *Space) OpenRoot(p dvr.Place) (*os.Root, error) {
 	r, err := paths.Open(p.Root)
 	if err != nil {
 		return nil, errors.Join(dvr.ErrStorageMissing, err)
+	}
+	s.mu.Lock()
+	marker := s.marker
+	s.mu.Unlock()
+	if marker != "" {
+		if _, err := r.Lstat(marker); err != nil {
+			_ = r.Close()
+			return nil, errors.Join(dvr.ErrStorageMissing, err)
+		}
 	}
 	return r, nil
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,7 @@ type Options struct {
 	StorageRetry time.Duration
 	HungAfter    time.Duration
 	MaxBacklog   int64 // the backlog of every writer, also below MinBacklog
+	RecoverLimit time.Duration
 }
 
 // Recorder runs the writers of the recordings and reads their parts. Its methods may be called
@@ -134,7 +136,7 @@ func (r *Recorder) Start(ctx context.Context, j Job) (*Writer, error) {
 		return nil, err
 	}
 	w := &Writer{r: r, id: j.RecordingID, st: j.Stream, place: place, from: j.From, fromReason: j.FromReason,
-		nextPart: int(nextPart), nextGap: int(nextGap), changed: make(chan struct{}), done: make(chan struct{}),
+		nextPart: int(nextPart), lastPart: int(nextPart) - 1, nextGap: int(nextGap), changed: make(chan struct{}), done: make(chan struct{}),
 		finished: make(chan struct{})}
 	if w.fromReason == "" {
 		w.fromReason = GapSourceUnreachable
@@ -197,6 +199,7 @@ type Writer struct {
 
 	// writer goroutine state
 	nextPart, nextGap int
+	lastPart          int // the part written last (live_recording_gaps.after_part); 0: none yet
 	gap               *runningGap
 	cur               *openPart
 	block             []byte
@@ -233,7 +236,6 @@ type openPart struct {
 	saved  int64 // bytes synced and saved
 	start  time.Time
 	idxBuf []byte
-	hung   atomic.Bool
 }
 
 // livePart is what readers of a running recording see of the part being written: the index so
@@ -407,10 +409,6 @@ func (w *Writer) stopTimers() {
 // startPart opens the next part at the place: room, the folder opened by the location, the
 // files, the row; the gap that ran ends at the arrival of its first keyframe.
 func (w *Writer) startPart(it item) {
-	if w.nextPart > MaxPart {
-		w.storageDown(it.at, fmt.Errorf("dvr: recording %s has %d parts: %w", w.id, MaxPart, ErrStorageFull))
-		return
-	}
 	limit := backlogLimit(it.params.Bitrate)
 	if w.r.o.MaxBacklog > 0 {
 		limit = w.r.o.MaxBacklog
@@ -420,37 +418,75 @@ func (w *Writer) startPart(it item) {
 		w.storageDown(it.at, err)
 		return
 	}
-	var pf partFiles
-	err := w.step("create", func() error {
-		root, err := w.r.o.Space.OpenRoot(w.place)
-		if err != nil {
-			return err
-		}
-		defer root.Close()
-		pf, err = createPart(root, w.id, w.nextPart)
-		return err
-	})
+	params, err := json.Marshal(PartParams{Stream: it.params.Stream, OutOfStream: it.params.OutOfStream})
 	if err != nil {
+		params = nil
+	}
+	var (
+		seq int
+		pf  partFiles
+	)
+	for {
+		if w.nextPart > MaxPart {
+			w.storageDown(it.at, fmt.Errorf("dvr: recording %s has %d parts: %w", w.id, MaxPart, ErrStorageFull))
+			return
+		}
+		seq = w.nextPart
+		w.nextPart++
+		// The row comes before the files, so no file of a part lies there without its row: a
+		// crash in between leaves an open row without a file, which the start marks missing.
+		ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+		err := w.r.write.DvwInsertPart(ctx, liveq.DvwInsertPartParams{RecordingID: w.id, Seq: int64(seq),
+			StorageID: w.place.ID, StreamID: nullInt(it.params.StreamID), StartedAt: it.at.UnixMilli(),
+			Params: sql.NullString{String: string(params), Valid: params != nil}})
+		cancel()
+		if err != nil {
+			// No row, no file: the part is given up, the next keyframe tries again.
+			w.r.o.Logger.Warn("live recording part", "recording_id", w.id, "seq", seq, "err", err)
+			w.renew.Store(true)
+			return
+		}
+		err = w.stepOn("create", seq, func() error {
+			root, err := w.r.o.Space.OpenRoot(w.place)
+			if err != nil {
+				return err
+			}
+			defer root.Close()
+			pf, err = createPart(root, w.id, seq)
+			return err
+		})
+		if err == nil {
+			err = w.stepOn("syncdir", seq, func() error {
+				root, err := w.r.o.Space.OpenRoot(w.place)
+				if err != nil {
+					return err
+				}
+				defer root.Close()
+				return syncDir(root, w.id)
+			})
+		}
+		if err == nil {
+			break
+		}
+		pf.close()
+		w.dropRow(seq)
+		switch {
+		case errors.Is(err, fs.ErrExist):
+			// A file of this number without its row, left by a crash before the row came
+			// first: it says nothing about the location, the part takes the next number.
+			w.r.o.Logger.Warn("live recording part taken", "recording_id", w.id, "seq", seq)
+			continue
+		case errors.Is(err, errHung):
+			return // stepOn opened the gap; the feed starts a new part
+		}
 		w.failed(it.at, err)
 		return
 	}
 	if w.parts == 0 && w.gap == nil && !w.from.IsZero() && it.at.After(w.from) {
 		w.openGap(w.from, w.fromReason) // no keyframe at the start of writing (11 3.3, 3.7)
 	}
-	p := &openPart{seq: w.nextPart, files: pf, x: newIndexer(it.at), start: it.at, size: 0}
-	w.nextPart++
-	params, err := json.Marshal(PartParams{Stream: it.params.Stream, OutOfStream: it.params.OutOfStream})
-	if err != nil {
-		params = nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
-	defer cancel()
-	if err := w.r.write.DvwInsertPart(ctx, liveq.DvwInsertPartParams{RecordingID: w.id, Seq: int64(p.seq),
-		StorageID: w.place.ID, StreamID: nullInt(it.params.StreamID), StartedAt: it.at.UnixMilli(),
-		Params: sql.NullString{String: string(params), Valid: params != nil}}); err != nil {
-		w.r.o.Logger.Warn("live recording part", "recording_id", w.id, "seq", p.seq, "err", err)
-	}
-	w.cur, w.parts = p, w.parts+1
+	p := &openPart{seq: seq, files: pf, x: newIndexer(it.at), start: it.at}
+	w.cur, w.parts, w.lastPart = p, w.parts+1, seq
 	w.closeGap(it.at)
 	w.state(liveq.DvwWritingParams{ID: w.id, Now: w.r.o.Clock.Now().UnixMilli()})
 	w.mu.Lock()
@@ -459,6 +495,16 @@ func (w *Writer) startPart(it item) {
 	w.lastSeen, w.lastKeyAt = it.at, it.at
 	w.append(it.data)
 	w.armSync()
+}
+
+// dropRow marks the row of a part that got no data «missing» with 0 bytes: the playlist and the
+// start leave it out.
+func (w *Writer) dropRow(seq int) {
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	if err := w.r.write.DvwMissingPart(ctx, liveq.DvwMissingPartParams{RecordingID: w.id, Seq: int64(seq)}); err != nil {
+		w.r.o.Logger.Warn("live recording part", "recording_id", w.id, "seq", seq, "err", err)
+	}
 }
 
 // data writes bytes of the part.
@@ -724,10 +770,7 @@ func (w *Writer) openGap(at time.Time, reason Reason) {
 	if w.gap != nil {
 		return
 	}
-	after := sql.NullInt64{}
-	if w.nextPart > 1 {
-		after = sql.NullInt64{Int64: int64(w.nextPart - 1), Valid: true}
-	}
+	after := sql.NullInt64{Int64: int64(w.lastPart), Valid: w.lastPart > 0}
 	g := &runningGap{seq: w.nextGap, at: at, reason: reason}
 	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
 	defer cancel()
@@ -768,16 +811,28 @@ func (w *Writer) state(arg liveq.DvwWritingParams) {
 // errHung: a write call on the part came back after HungAfter; the part was given up.
 var errHung = errors.New("dvr: part hung")
 
-// step runs fn, one call on the files of the part. When it takes longer than HungAfter, the part
-// counts as «hängt» (11 5.4): its row says so, and once the call returns the part is closed and
-// step returns errHung. The goroutine cannot be ended in between; the feed drops meanwhile.
+// step runs fn, one call on the files of the part being written; stepOn names the part.
 func (w *Writer) step(op string, fn func() error) error {
-	p := w.cur
-	var stop func() bool
-	if p != nil {
-		seq := p.seq
+	seq := 0
+	if w.cur != nil {
+		seq = w.cur.seq
+	}
+	return w.stepOn(op, seq, fn)
+}
+
+// stepOn runs fn, one call on the files of part seq (0: none). When it takes longer than
+// HungAfter, the part counts as «hängt» (11 5.4): its row says so, and once the call returns the
+// part is given up and stepOn returns errHung: the part being written is closed, a gap
+// «disk_too_slow» runs and the feed starts a new part. The goroutine cannot be ended in between;
+// the feed drops meanwhile.
+func (w *Writer) stepOn(op string, seq int, fn func() error) error {
+	var (
+		stop func() bool
+		hung atomic.Bool
+	)
+	if seq != 0 {
 		stop = w.r.o.Clock.AfterFunc(w.r.o.HungAfter, func() {
-			p.hung.Store(true)
+			hung.Store(true)
 			ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
 			defer cancel()
 			if err := w.r.write.DvwHungPart(ctx, liveq.DvwHungPartParams{RecordingID: w.id, Seq: int64(seq)}); err != nil {
@@ -792,15 +847,18 @@ func (w *Writer) step(op string, fn func() error) error {
 	if stop != nil {
 		stop()
 	}
-	if p != nil && p.hung.Load() && op != "close" {
-		w.r.o.Logger.Warn("live recording part hung", "recording_id", w.id, "seq", p.seq, "op", op)
-		end := p.x.endAt()
-		w.release(p, end)
-		w.openGap(end, GapDiskTooSlow)
-		w.renew.Store(true)
-		return errHung
+	if !hung.Load() || op == "close" {
+		return err
 	}
-	return err
+	w.r.o.Logger.Warn("live recording part hung", "recording_id", w.id, "seq", seq, "op", op)
+	end := w.lastSeen
+	if p := w.cur; p != nil && p.seq == seq {
+		end = p.x.endAt()
+		w.release(p, end)
+	}
+	w.openGap(end, GapDiskTooSlow)
+	w.renew.Store(true)
+	return errHung
 }
 
 // backlogLimit is the backlog of a writer: 60 s at the bitrate, at least the least part, at most

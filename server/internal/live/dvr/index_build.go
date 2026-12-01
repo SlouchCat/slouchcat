@@ -16,8 +16,12 @@ import (
 // byte. Not safe for concurrent use.
 type indexer struct {
 	an  *mpegts.Analyzer
-	off int64 // bytes fed
+	off int64 // bytes fed, as an offset in the part
 	u   mpegts.Unwrapper
+	// After resumeAt the analyzer counts packets from pktBase at the offset offBase, and the
+	// unfolded time continues the index before it by shift.
+	pktBase, offBase int64
+	shift            int64
 
 	// The indexed track: its last decode time (raw), whether a picture was seen since the start or
 	// the last break, and the highest unfolded presentation time since.
@@ -79,6 +83,22 @@ func (x *indexer) addBreak(off int64) {
 	x.havePrev, x.haveMax, x.wrapCheck, x.haveBas = false, false, false, false
 }
 
+// resumeAt continues the index of a part at the keyframe k, its last good record, after the
+// tables of the part were fed (the recovery reads only the rest, M-3): the offsets, the unfolded
+// time, the wrap check and the arrival times go on from k. The next bytes fed start at k.Offset.
+func (x *indexer) resumeAt(k entry, first entry) {
+	x.pktBase, x.offBase, x.off = x.an.Packets(), k.Offset, k.Offset
+	x.carry = x.carry[:0]
+	x.an.Boundary()
+	x.u = mpegts.Unwrapper{}
+	x.shift = k.PTS - k.Raw
+	x.havePrev, x.maxPTS, x.haveMax, x.lastRaw = false, k.PTS, true, k.Raw
+	x.lastKeyRaw, x.lastKeyPTS, x.haveKey, x.wrapCheck = k.Raw, k.PTS, true, true
+	x.baseAt, x.basePTS, x.haveBas, x.lastAt = k.At, k.PTS, true, k.At
+	x.firstKey, x.haveFirst = first.PTS, true
+	x.hints, x.out = nil, nil
+}
+
 // feed analyzes the next bytes of the part, also across packets (a block of 1 MiB ends inside
 // one); a rest shorter than a packet waits for the next bytes.
 func (x *indexer) feed(b []byte) {
@@ -111,7 +131,7 @@ func (x *indexer) picture(p mpegts.Picture) {
 	if !p.HasPTS {
 		return
 	}
-	off := p.Packet * mpegts.PacketSize
+	off := x.offBase + (p.Packet-x.pktBase)*mpegts.PacketSize
 	dts := p.PTS
 	if p.HasDTS {
 		dts = p.DTS
@@ -122,7 +142,7 @@ func (x *indexer) picture(p mpegts.Picture) {
 		}
 	}
 	x.prevDTS, x.havePrev = dts, true
-	pts := x.u.Unwrap(p.PTS)
+	pts := x.u.Unwrap(p.PTS) + x.shift
 	if !x.haveMax || pts > x.maxPTS {
 		x.maxPTS, x.haveMax = pts, true
 	}
@@ -171,7 +191,7 @@ func (x *indexer) arrival(off, pts int64) time.Time {
 func (x *indexer) take() []entry {
 	safe := int64(-1)
 	if p, ok := x.an.Pending(); ok {
-		safe = p * mpegts.PacketSize
+		safe = x.offBase + (p-x.pktBase)*mpegts.PacketSize
 	}
 	slices.SortStableFunc(x.out, func(a, b entry) int { return cmpInt(a.Offset, b.Offset) })
 	n := len(x.out)
