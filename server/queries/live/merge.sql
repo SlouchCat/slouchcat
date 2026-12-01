@@ -29,6 +29,39 @@ WHERE channel_id = @from_channel AND state = 'planned';
 UPDATE live_reminders SET state = 'dropped', prog_match_state = 'missing', updated_at = @now
 WHERE channel_id = @from_channel AND state = 'planned';
 
+-- name: CountLiveMergeRecording :one
+-- Stage 5 (08 3.8, 07 7.4): a channel given up that records right now blocks the merge.
+SELECT count(*) FROM live_recordings
+WHERE channel_id = @channel_id AND state IN ('waiting', 'recording', 'recording_gap');
+
+-- name: ListLiveMergeRecordings :many
+-- The recordings of a channel of the merge that count for live_recordings_single_once and
+-- _manual_once, for the number of doubles of the summary.
+SELECT kind, state, profile_id, core_start, core_end, prog_start_utc, prog_title_norm FROM live_recordings
+WHERE channel_id = @channel_id AND state NOT IN ('cancelled', 'deleting');
+
+-- name: MoveLiveMergeRecordings :exec
+-- Stage 5 (07 7.4, 10.4): the appointments of a channel given up go to the channel that stays with
+-- its name; one the profile has there for the same programme or time already stays behind
+-- (live_recordings_single_once, _manual_once). rev tells the planner.
+UPDATE OR IGNORE live_recordings
+SET channel_id = @to_channel, channel_name = @channel_name, channel_number = sqlc.narg('channel_number'), rev = rev + 1,
+    updated_at = @now
+WHERE channel_id = @from_channel AND state IN ('scheduled', 'suspended');
+
+-- name: CancelLiveMergeRecordings :exec
+-- The appointments left on a channel given up are doubles: cancelled with the reason merged (RD-11).
+UPDATE live_recordings
+SET state = 'cancelled', cancel_reason = 'merged', updated_at = @now, ended_at = @now, rev = rev + 1
+WHERE channel_id = @from_channel AND state IN ('scheduled', 'suspended');
+
+-- name: CancelLiveTombstoneRecordings :exec
+-- Stage 5 (07 10.4): the appointments of a deleted channel are cancelled with the reason
+-- channel_deleted; recordings that ran or run keep the channel id and the copy of its name.
+UPDATE live_recordings
+SET state = 'cancelled', cancel_reason = 'channel_deleted', updated_at = @now, ended_at = @now, rev = rev + 1
+WHERE channel_id = @channel_id AND state IN ('scheduled', 'suspended');
+
 -- name: KeepLatestLiveMergeRecent :exec
 -- Before the move: a profile that watched both channels keeps the later time.
 UPDATE live_recent_channels

@@ -23,7 +23,10 @@ import (
 // channels become tombstones with merged_into. Their receivers end within 5 s after the commit, so
 // a channel never has two receivers on one source entry (T-2, interpretation B-9): that needs the
 // confirmation of their viewers like a change of a source. Reminders, schedules and the EPG mapping
-// come with stages 2 and 5 (interpretation B-10).
+// come with stages 2 and 5 (interpretation B-10). Stage 5 (07 7.4, 10.4, 08 3.8): the appointments
+// of the recordings move to the channel that stays, one per profile and programme or time (the
+// others are cancelled with the reason merged, RD-11); a merge while a channel given up records is
+// refused (409 live_conflict running), recordings that ran keep their channel id and name.
 
 const maxMergeChannels = 20 // contract LiveMergeRequest.mergeIds
 
@@ -65,7 +68,7 @@ type mergePlan struct {
 	streams map[int64][]int64 // per channel, in rank order
 	order   []int64           // the ranking after the merge
 	moved   int               // favourites that move
-	dropped int               // favourites and recent entries that fall away
+	dropped int               // favourites, recent entries and appointments that fall away
 }
 
 // PreviewMerge says what MergeChannels would do and changes nothing.
@@ -169,7 +172,61 @@ func (s *Service) planMerge(ctx context.Context, q *liveq.Queries, req model.Liv
 			}
 		}
 	}
+	n, err := mergeRecordingDoubles(ctx, q, all)
+	if err != nil {
+		return nil, err
+	}
+	p.dropped += n
 	return p, nil
+}
+
+// mergeRecordingDoubles counts the appointments of the channels given up (all[1:]) that fall away
+// as doubles: a single appointment of a programme or a manual one of a time the profile has on the
+// channel that stays already, or on a channel given up before it (UPDATE OR IGNORE in the order of
+// mergeIds, live_recordings_single_once and _manual_once).
+func mergeRecordingDoubles(ctx context.Context, q *liveq.Queries, all []int64) (int, error) {
+	have, dropped := map[string]bool{}, 0
+	for i, id := range all {
+		rows, err := q.ListLiveMergeRecordings(ctx, sql.NullInt64{Int64: id, Valid: true})
+		if err != nil {
+			return 0, fmt.Errorf("list live recordings: %w", err)
+		}
+		for _, r := range rows {
+			moves := r.State == "scheduled" || r.State == "suspended"
+			if i > 0 && !moves {
+				continue // stays on the tombstone
+			}
+			var key string
+			switch r.Kind {
+			case "single":
+				key = fmt.Sprintf("s|%d|%d|%s", r.ProfileID.Int64, r.ProgStartUtc.Int64, r.ProgTitleNorm.String)
+			case "manual":
+				key = fmt.Sprintf("m|%d|%d|%d", r.ProfileID.Int64, r.CoreStart, r.CoreEnd.Int64)
+			default:
+				continue
+			}
+			if i > 0 && have[key] {
+				dropped++
+			}
+			have[key] = true
+		}
+	}
+	return dropped, nil
+}
+
+// mergeRecording refuses a merge while a channel given up records (08 3.8): its recording would end
+// with the receivers of the tombstone. Merging works once it ended.
+func mergeRecording(ctx context.Context, q *liveq.Queries, ids []int64) error {
+	for _, id := range ids {
+		n, err := q.CountLiveMergeRecording(ctx, sql.NullInt64{Int64: id, Valid: true})
+		if err != nil {
+			return fmt.Errorf("count live recordings: %w", err)
+		}
+		if n > 0 {
+			return &model.LiveConflictError{Reason: model.LiveConflictRunning}
+		}
+	}
+	return nil
 }
 
 // MergeChannels merges req.MergeIDs into req.KeepID (see the top of the file); confirm is the
@@ -177,6 +234,9 @@ func (s *Service) planMerge(ctx context.Context, q *liveq.Queries, req model.Liv
 func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest, confirm *int) (model.AdminLiveChannel, error) {
 	p, err := s.planMerge(ctx, s.read, req)
 	if err != nil {
+		return model.AdminLiveChannel{}, err
+	}
+	if err := mergeRecording(ctx, s.read, req.MergeIDs); err != nil {
 		return model.AdminLiveChannel{}, err
 	}
 	if n := s.mergeViewers(req.MergeIDs); confirm == nil || *confirm != n {
@@ -232,6 +292,9 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 				return &model.LiveConflictError{Reason: model.LiveConflictChanged}
 			}
 		}
+		if err := mergeRecording(ctx, q, req.MergeIDs); err != nil { // a recording began in between
+			return err
+		}
 		var cats []string
 		if t := req.TakeCountryLanguageCategories; t != 0 && t != keep.ID {
 			var err error
@@ -255,7 +318,7 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 			}
 		}
 		for _, id := range req.MergeIDs {
-			if err := s.mergeOne(ctx, q, keep.ID, id, given, req.UnionGroups, now); err != nil {
+			if err := s.mergeOne(ctx, q, keep.ID, id, given, req.UnionGroups, upd, now); err != nil {
 				return err
 			}
 		}
@@ -305,8 +368,10 @@ func (s *Service) MergeChannels(ctx context.Context, req model.LiveMergeRequest,
 }
 
 // mergeOne moves the profile data, groups and dismissed pairs of one given up channel to keep and
-// makes it a tombstone.
-func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64, given map[int64]bool, union bool, now int64) error {
+// makes it a tombstone. upd holds the name and number the channel that stays takes; its moved
+// appointments take them as their copy.
+func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64, given map[int64]bool, union bool,
+	upd liveq.UpdateLiveMergeKeepParams, now int64) error {
 	if err := q.KeepLatestLiveMergeRecent(ctx, liveq.KeepLatestLiveMergeRecentParams{FromChannel: id, ToChannel: keep}); err != nil {
 		return fmt.Errorf("merge live recent: %w", err)
 	}
@@ -324,6 +389,16 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 	}
 	if err := q.DropLiveMergeReminders(ctx, liveq.DropLiveMergeRemindersParams{FromChannel: id, Now: now}); err != nil {
 		return fmt.Errorf("merge live reminders: %w", err)
+	}
+	// Stage 5: the appointments wander (07 10.4), the doubles are cancelled (RD-11), before the
+	// tombstone would cancel them as deleted; the planner reads them again (dvr.Service.ChannelGone).
+	from := sql.NullInt64{Int64: id, Valid: true}
+	if err := q.MoveLiveMergeRecordings(ctx, liveq.MoveLiveMergeRecordingsParams{ToChannel: sql.NullInt64{Int64: keep, Valid: true},
+		ChannelName: upd.Name, ChannelNumber: upd.Number, Now: now, FromChannel: from}); err != nil {
+		return fmt.Errorf("merge live recordings: %w", err)
+	}
+	if err := q.CancelLiveMergeRecordings(ctx, liveq.CancelLiveMergeRecordingsParams{Now: now, FromChannel: from}); err != nil {
+		return fmt.Errorf("merge live recordings: %w", err)
 	}
 	if union {
 		if err := q.UniteLiveMergeGroups(ctx, liveq.UniteLiveMergeGroupsParams{FromChannel: id, ToChannel: keep}); err != nil {
