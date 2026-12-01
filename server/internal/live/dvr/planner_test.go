@@ -1,0 +1,176 @@
+package dvr_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts/mpegtstest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// AK-L-012, AK-L-135: a planned recording runs without a signed-in user. The hold «Aufnahme» is
+// set 30 s before the pre-roll (the warm-up), writing begins at the pre-roll, ends after the
+// post-roll, and the state goes scheduled → waiting/recording → completed with the message «fertig».
+// Nothing of a session is used after the create.
+func TestDvrPlanRunsWithoutUser(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	start := dvwT0.Add(2 * time.Minute)
+	c := r.manual(r.session(1), start, start.Add(2*time.Minute), 1, 1)
+	id := c.Recording.ID
+	if !c.Created || c.Recording.State != model.LiveRecStateScheduled || c.Recording.PreMinutes != 1 || c.Recording.PostMinutes != 1 {
+		t.Fatalf("created %+v", c.Recording.LiveRecordingBrief)
+	}
+	r.feed(29 * time.Second) // the warm-up begins at 00:30 (pre-roll 01:00 minus 30 s)
+	if r.held(id) {
+		t.Fatal("hold set before the warm-up")
+	}
+	r.feed(time.Second)
+	dvwWait(t, "the hold at the warm-up", func() bool { return r.held(id) })
+	if r.stateOf(id) != model.LiveRecStateScheduled {
+		t.Fatalf("state before the pre-roll %s", r.stateOf(id))
+	}
+	r.feed(30 * time.Second) // the pre-roll begins at 01:00
+	dvwWait(t, "the writer at the pre-roll", func() bool { return r.rec.Running(id) })
+	r.feed(4 * time.Minute) // core 02:00–04:00, post-roll to 05:00
+	r.waitState(id, model.LiveRecStateCompleted)
+	if g := r.gaps(id); len(g) != 0 {
+		t.Fatalf("gaps %+v", g)
+	}
+	parts := r.parts(id)
+	if len(parts) != 1 || parts[0].Bytes == 0 {
+		t.Fatalf("parts %+v", parts)
+	}
+	first := time.UnixMilli(parts[0].StartedAt).UTC()
+	if d := first.Sub(start.Add(-time.Minute)); d > 2*time.Second || d < -2*time.Second {
+		t.Fatalf("first part at %v, pre-roll at %v", first, start.Add(-time.Minute))
+	}
+	if ended := r.column(id, "ended_at"); ended.String != itoa(start.Add(3*time.Minute).UnixMilli()) {
+		t.Fatalf("ended_at %v", ended)
+	}
+	dvwWait(t, "the message", func() bool { return len(r.noteKinds(id)) > 0 })
+	if k := r.noteKinds(id); len(k) != 1 || k[0] != dvr.NoteDone {
+		t.Fatalf("notes %v", k)
+	}
+	if r.st.Released() == 0 {
+		t.Fatal("hold not released at the end (no grace after a recording, T-17)")
+	}
+	dvwWait(t, "the ended recording leaves the planner", func() bool { return !r.svc.Planned(id) })
+}
+
+// AK-L-135: a change of the post-roll of a running recording acts on the future only (the end
+// moves later), the pre-roll of a running one is refused.
+func TestDvrPlanChangeRunningActsOnFuture(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	s := r.session(1)
+	c := r.manual(s, dvwT0.Add(time.Minute), dvwT0.Add(2*time.Minute), 0, 0)
+	id := c.Recording.ID
+	r.feed(time.Minute)
+	dvwWait(t, "the writer", func() bool { return r.rec.Running(id) })
+	pre, post := 1, 2
+	if _, err := r.svc.Update(t.Context(), s, id, model.LiveRecordingUpdate{PreMinutes: &pre}); !isValidation(err, "preMinutes") {
+		t.Fatalf("pre-roll of a running recording: %v", err)
+	}
+	if _, err := r.svc.Update(t.Context(), s, id, model.LiveRecordingUpdate{PostMinutes: &post}); err != nil {
+		t.Fatal(err)
+	}
+	r.feed(90 * time.Second) // 02:30: the old end (02:00) passed, the new one is 04:00
+	if st := r.stateOf(id); st != model.LiveRecStateRecording {
+		t.Fatalf("state after the old end %s", st)
+	}
+	r.feed(90 * time.Second)
+	r.waitState(id, model.LiveRecStateCompleted)
+	if ended := r.column(id, "ended_at"); ended.String != itoa(dvwT0.Add(4*time.Minute).UnixMilli()) {
+		t.Fatalf("ended_at %v", ended)
+	}
+}
+
+// AK-L-278: a jump of the wall clock by +5 and −5 minutes is found within a minute (more than 2 s
+// away from the monotonic clock) and the list is rebuilt; the appointment starts once, at its wall
+// time, never twice and never missed.
+func TestDvrPlanClockJump(t *testing.T) {
+	for _, jump := range []time.Duration{5 * time.Minute, -5 * time.Minute} {
+		t.Run(jump.String(), func(t *testing.T) {
+			r := newDvpRig(t, mpegtstest.Config{}, nil)
+			r.start()
+			c := r.manual(r.session(1), dvwT0.Add(10*time.Minute), dvwT0.Add(11*time.Minute), 0, 0)
+			id := c.Recording.ID
+			r.clock.Jump(jump)
+			r.pass(time.Minute)
+			dvwWait(t, "the rebuilt list", func() bool { return r.svc.Reloads() == 1 })
+			wall := func() time.Time { return r.clock.Now() }
+			for wall().Before(dvwT0.Add(10*time.Minute - 31*time.Second)) {
+				r.pass(time.Second)
+				if r.held(id) {
+					t.Fatalf("hold at wall %v, before the warm-up", wall())
+				}
+			}
+			r.pass(2 * time.Second)
+			dvwWait(t, "the hold at its wall time", func() bool { return r.held(id) })
+			r.pass(10 * time.Minute)
+			n := 0
+			for _, h := range r.streams.Holds() {
+				if h == id {
+					n++
+				}
+			}
+			if n != 1 {
+				t.Fatalf("%d holds, want 1", n)
+			}
+		})
+	}
+}
+
+// AK-L-145: the four situations of 11 3.7 after a restart.
+func TestDvrPlanRestart(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	now := dvwT0
+	const (
+		runFuture = "01KB0000000000000000000R01"
+		runPast   = "01KB0000000000000000000R02"
+		missed    = "01KB0000000000000000000R03"
+		late      = "01KB0000000000000000000R04"
+	)
+	// running, end in the future: continues at once with a gap «server_not_running».
+	r.row(runFuture, 1, 1, "recording", now.Add(-time.Hour), now.Add(3*time.Minute), "")
+	// running, end over: one closed part, then a gap to the end, «incomplete».
+	r.row(runPast, 1, 1, "recording", now.Add(-3*time.Hour), now.Add(-time.Hour), `INSERT INTO live_recording_parts (recording_id,
+		seq, storage_id, started_at, ended_at, bytes, state) VALUES (?, 1, 1, ?, ?, 4000, 'closed')`, runPast,
+		now.Add(-3*time.Hour).UnixMilli(), now.Add(-2*time.Hour).UnixMilli())
+	// scheduled, start over, end in the future: records from now with a gap from its start.
+	r.row(missed, 1, 1, "scheduled", now.Add(-10*time.Minute), now.Add(3*time.Minute), "")
+	// scheduled, end over: «failed» with «server_not_running» and a message.
+	r.row(late, 1, 1, "scheduled", now.Add(-2*time.Hour), now.Add(-time.Hour), "")
+	r.start()
+	if st := r.stateOf(late); st != model.LiveRecStateFailed || r.column(late, "fail_reason").String != string(dvr.FailServerNotRunning) {
+		t.Fatalf("late: %s %v", st, r.column(late, "fail_reason"))
+	}
+	if k := r.noteKinds(late); len(k) != 1 || k[0] != dvr.NoteFailed {
+		t.Fatalf("late notes %v", k)
+	}
+	if st := r.stateOf(runPast); st != model.LiveRecStateIncomplete {
+		t.Fatalf("run past: %s", st)
+	}
+	if g := r.gaps(runPast); len(g) != 1 || g[0].reason != string(dvr.GapServerNotRunning) ||
+		!g[0].from.Equal(now.Add(-2*time.Hour)) || !g[0].to.Equal(now.Add(-time.Hour)) {
+		t.Fatalf("run past gaps %+v", g)
+	}
+	r.feed(5 * time.Second)
+	dvwWait(t, "both writers", func() bool { return r.rec.Running(runFuture) && r.rec.Running(missed) })
+	r.feed(5 * time.Second)
+	for _, id := range []string{runFuture, missed} {
+		r.waitState(id, model.LiveRecStateRecording)
+		g := r.gaps(id)
+		if len(g) != 1 || g[0].reason != string(dvr.GapServerNotRunning) || g[0].running {
+			t.Fatalf("%s gaps %+v", id, g)
+		}
+	}
+	if g := r.gaps(missed); !g[0].from.Equal(now.Add(-10 * time.Minute)) {
+		t.Fatalf("missed gap from %v", g[0].from)
+	}
+	r.feed(3 * time.Minute)
+	r.waitState(missed, model.LiveRecStateIncomplete)
+	r.waitState(runFuture, model.LiveRecStateIncomplete)
+}
