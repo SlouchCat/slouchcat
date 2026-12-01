@@ -4346,7 +4346,7 @@
           "notResponding": "有一個儲存位置沒有回應。那裡可能還留有檔案；它恢復回應後，Slouchcat 會立即清理。",
           "recordingOrphans_other": "孤立的錄製檔案：{{number}}",
           "recordingTitle": "孤立的錄製檔案",
-          "recordingBody": "對於「錄製」位置中不屬於任何錄製的檔案，Slouchcat 只會計算數量，每天一次，以及在按下「檢查」時。只有你在這裡確認後，這些檔案才會被刪除。屬於某個錄製的檔案絕不會被動到。",
+          "recordingBody": "對於「錄製」位置中不屬於任何錄製的檔案，Slouchcat 只會計算數量，每天一次，以及在按下「檢查」時。只有你在這裡確認後，這些檔案才會被刪除。Slouchcat 絕不會動到屬於某個錄製的檔案。",
           "recordingNone": "沒有孤立的錄製檔案。",
           "recordingCount_other": "{{number}} 個孤立檔案，{{size}}。",
           "recordingDelete": "刪除孤立的錄製檔案…",
@@ -4539,7 +4539,7 @@
             "quota": "帳戶的配額已滿時，Slouchcat 不會錄製，並會通知該個人資料和主個人資料。進行中的錄製會錄到結束，即使因此超出配額；之後新的錄製會被拒絕。",
             "unattended": "即使沒有人登入，錄製也會進行。身為管理員，你永遠看不到他人錄製的標題、頻道和時間。"
           },
-          "figures": "錄製數據",
+          "figures": "錄製統計",
           "running": "進行中",
           "scheduled": "已排程",
           "concurrent": "同時最多",
@@ -4560,7 +4560,7 @@
           "followEpg": "依節目變更調整已排程的錄製",
           "followEpgHelp": "進行中的錄製只會延長，絕不會縮短。",
           "warmup": "預熱時間（秒）",
-          "warmupHelp": "接收會在提早開始前 {{seconds}} 秒啟動，讓第一個畫面準時出現。",
+          "warmupHelp": "接收會在提早開始時間之前 {{seconds}} 秒啟動，讓第一個畫面準時出現。",
           "warmupRange": "請將預熱時間輸入為 {{min}} 到 {{max}} 秒之間的整數。",
           "maxConcurrent": "同時錄製的最大數量",
           "maxConcurrentHelp": "保護的是硬體，而不是提供者。達到這個數量後，後續錄製不會開始，並會回報為「伺服器忙碌中」。進行中的錄製絕不會因此結束。",
@@ -4596,7 +4596,7 @@
           "noRoomTitle": "依此預留空間，已沒有可供錄製使用的空間",
           "noRoom": "新的錄製將不會開始，進行中的錄製會出現缺漏。",
           "noneTitle": "無預留空間",
-          "none": "設為 0 GB 和 0% 時，錄製可能佔滿整個磁碟機。這樣這個磁碟機上就沒有空間留給其他任何內容了。"
+          "none": "設為 0 GB 和 0% 時，錄製可能占滿整個磁碟機。這樣這個磁碟機上就沒有空間留給其他任何內容了。"
         },
         "usage": {
           "title": "各帳戶的使用量",
@@ -7482,7 +7482,7 @@
         "recordings": "錄製",
         "recordingsHelp": "個人資料的私人錄製，使用帳戶的配額。主個人資料會為其下的個人資料做決定。",
         "recordingsLocked": "錄製需要「電視直播」。請先開啟電視直播。",
-        "recordingsRevoke": "進行中的錄製會以「已取消」結束。已排程的錄製會暫停。現有的錄製會繼續保存並計入配額，但在權限恢復之前，個人資料看不到它們。",
+        "recordingsRevoke": "進行中的錄製會以「已中止」結束。已排程的錄製會暫停。現有的錄製會繼續保存並計入配額，但在權限恢復之前，個人資料看不到它們。",
         "revokeA12": "主個人資料仍可查看和刪除其設有年齡限制的個人資料的錄製，但不能播放。",
         "quota": "錄製配額（GB）",
         "quotaHelp": "留空表示使用預設配額 {{size}}。帳戶的各個人資料共用此配額。",
@@ -9203,7 +9203,7 @@
         "title": "要刪除個人資料「{{name}}」嗎？",
         "body": "這個個人資料的進度和設定將會遺失。此操作無法復原。",
         "confirm": "刪除個人資料",
-        "recordings_other": "它的 {{count}} 個錄製（{{size}}）也會被刪除；進行中的錄製會先結束。"
+        "recordings_other": "其 {{count}} 個錄製（{{size}}）也會被刪除；進行中的錄製會先結束。"
       },
       "pin": {
         "set": "設定 PIN",
@@ -11130,7 +11130,7 @@
         "ofProfile": "{{name}} 的錄製",
         "noProgress": "不會儲存播放進度",
         "whole": "整個錄製",
-        "padding": "前後延長部分以淺色顯示",
+        "padding": "提早開始和延後結束部分以淺色顯示",
         "gaps_other": "{{count}} 處缺漏以斜線標示",
         "running": "錄製中",
         "toEdge": "跳到最新進度",
@@ -11140,11 +11140,11 @@
         "gone": "這個錄製已不存在。",
         "notPlayable": "這個錄製無法在這部裝置上播放。",
         "filesMissing": "伺服器上找不到這個錄製的檔案。無法播放。",
-        "transcodeOff": "這個錄製必須經過轉換才能在這部裝置上播放，而這部伺服器目前已關閉轉換。",
+        "transcodeOff": "這個錄製必須經過轉碼才能在這部裝置上播放，而這部伺服器目前已關閉轉碼。",
         "resumeBody": "你已經開始觀看這個錄製。",
         "resume": "從 {{time}} 繼續",
         "restart": "從頭播放",
-        "fromPreRoll": "從錄製開始處播放（含提早部分）"
+        "fromPreRoll": "從錄製開始處播放（含提早開始部分）"
       }
     },
     "warn": {
@@ -11307,7 +11307,7 @@
       "from": "{{time}} 起",
       "titleWithSubtitle": "{{title}} · 「{{subtitle}}」",
       "writingSince": "錄製中：{{range}} · 目前 {{size}}",
-      "cancelledBecause": "已取消：{{reason}}",
+      "cancelledBecause": "已中止：{{reason}}",
       "empty": {
         "title": "還沒有錄製",
         "body": "在節目表中排程錄製，或在播放器中開始錄製。",
@@ -11321,7 +11321,7 @@
         "completed": "已完成",
         "incomplete": "不完整",
         "failed": "失敗",
-        "cancelled": "已取消"
+        "cancelled": "已中止"
       },
       "kind": {
         "instant": "立即錄製",
@@ -11390,7 +11390,7 @@
       "delete": {
         "title": "要刪除錄製嗎？",
         "titleMany": "要刪除這些錄製嗎？",
-        "titleAppointment": "要略過這個錄製嗎？",
+        "titleAppointment": "要取消這個錄製嗎？",
         "one": "要刪除「{{title}}」嗎？",
         "oneSized": "要刪除「{{title}}」（{{size}}）嗎？",
         "many_other": "要刪除 {{count, number}} 個錄製（{{size}}）嗎？",
@@ -11413,9 +11413,9 @@
         "facts": "詳細資訊",
         "when": "時間",
         "length": "長度",
-        "retention": "保留",
+        "retention": "保留期限",
         "origin": "建立方式",
-        "lengthPadded": "{{length}}，含提早 {{pre}} 分鐘和延後 {{post}} 分鐘",
+        "lengthPadded": "{{length}}，其中提早開始 {{pre}} 分鐘，延後結束 {{post}} 分鐘",
         "sizeSoFar": "目前 {{size}}",
         "play": "播放",
         "resume": "從 {{time}} 繼續",
@@ -11428,7 +11428,7 @@
         "noGaps": "錄製沒有缺漏",
         "gapsHatched_other": "{{count, number}} 處缺漏以斜線標示",
         "now": "現在",
-        "legendPadding": "節目前後的延長部分",
+        "legendPadding": "提早開始和延後結束",
         "legendGap": "缺漏",
         "switched": "{{time}} 切換到了備用來源。",
         "audio": "音軌：{{names}}",
@@ -11465,7 +11465,7 @@
         "past": "這個節目已經結束。",
         "noEpg": "這個頻道沒有節目資料。請改為依時間錄製。",
         "changed": "這個錄製在此期間已被變更。請關閉對話方塊後再試一次。",
-        "quotaFull": "你的帳戶儲存空間已沒有可用空間。請刪除一些錄製後再錄製。",
+        "quotaFull": "你的帳戶儲存空間已滿。請刪除一些錄製後再錄製。",
         "storage": "伺服器目前沒有可用於錄製的儲存空間。伺服器管理員可以變更。"
       },
       "manual": {
@@ -11493,7 +11493,7 @@
         "kind": "類型",
         "state": "狀態",
         "actions": "操作",
-        "padding": "提早 {{pre}} · 延後 {{post}} 分鐘",
+        "padding": "提早開始 {{pre}} · 延後結束 {{post}} 分鐘",
         "noPadding": "不提早開始，也不延後結束",
         "soon_other": "{{count, number}} 分鐘後開始",
         "warning": "警告：{{kind}}",
