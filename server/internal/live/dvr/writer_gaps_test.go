@@ -106,10 +106,10 @@ func TestDvrWriterOutageGap(t *testing.T) {
 	r.settle(w)
 	cut := r.now
 	r.st.Send(dvr.Event{Kind: dvr.EventOutage, At: cut, Reason: dvr.GapSourceInterrupted})
-	dvwWait(t, "the gap to open", func() bool { return len(r.gaps(dvwRecA)) == 1 })
-	if s := r.state(dvwRecA); s != dvr.StateRecordingGap {
-		t.Fatalf("state %s during the outage", s)
-	}
+	// The gap row and the state are two statements: wait for both.
+	dvwWait(t, "the gap to open", func() bool {
+		return len(r.gaps(dvwRecA)) == 1 && r.state(dvwRecA) == dvr.StateRecordingGap
+	})
 	r.pass(12 * time.Second)
 	r.g.Jump(mpegts.Ticks(12 * time.Second))
 	back := r.now

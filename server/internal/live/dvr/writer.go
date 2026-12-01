@@ -716,7 +716,8 @@ func (w *Writer) storageDown(at time.Time, err error) {
 	w.armRetry()
 }
 
-// checkPlace looks at the location again after StorageRetry; once it is in order, the feed
+// checkPlace looks at the location again after StorageRetry, in a gap for a full disk every
+// StorageFullRetry; once it is in order, the feed
 // starts a new part at the next keyframe (11 5.4, 5.6). It is never another place (T-25).
 func (w *Writer) checkPlace() {
 	w.retry = nil
@@ -755,7 +756,11 @@ func (w *Writer) armRetry() {
 	if w.retry != nil {
 		return
 	}
-	w.retry = w.r.o.Clock.AfterFunc(w.r.o.StorageRetry, func() { w.q.push(item{kind: itemRetry}) })
+	every := w.r.o.StorageRetry
+	if w.gap != nil && w.gap.reason == GapStorageFull {
+		every = min(every, StorageFullRetry) // the gap ends soon after the room is free (AK-L-027 (b))
+	}
+	w.retry = w.r.o.Clock.AfterFunc(every, func() { w.q.push(item{kind: itemRetry}) })
 }
 
 func (w *Writer) armSync() {

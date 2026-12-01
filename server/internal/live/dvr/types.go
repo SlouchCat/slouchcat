@@ -27,6 +27,9 @@ const (
 	SyncEvery = 10 * time.Second
 	// StorageRetry is how often a recording in a gap of its location checks it again (11 5.4).
 	StorageRetry = 30 * time.Second
+	// StorageFullRetry is how often a recording in a gap for a full disk checks the room again
+	// (eighth addendum to question 37, 1 December 2026: every second during the gap, AK-L-027 (b)).
+	StorageFullRetry = time.Second
 	// MaxPart is the highest part number (live_recording_parts.seq).
 	MaxPart = 999999
 )
