@@ -996,6 +996,7 @@
       "age_restricted": "Kun ikäraja on asetettu, oikeutta pyytää nimikkeitä ei ole.",
       "unknown_library": "Tätä kirjastoa ei ole.",
       "too_many_profiles": "Tilillä voi olla enintään 10 profiilia.",
+      "too_many_rules": "Profiililla voi olla enintään 100 sääntöä.",
       "already_exists": "Tämä sähköpostiosoite on jo käytössä.",
       "pin_format": "PIN-koodissa on 4–8 numeroa.",
       "not_burnable": "Tätä tekstitysraitaa ei voi upottaa kuvaan.",
@@ -2976,6 +2977,7 @@
         "blockedLocal_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
         "blockedLocalBody_one": "Tätä kanavaa voi katsoa vasta, kun sen kohde on sallittu.",
         "blockedLocalBody_other": "Näitä kanavia voi katsoa vasta, kun niiden kohteet on sallittu.",
+        "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”.",
         "blockedLocalPast_one": "Tässä tuonnissa {{number}} kanava osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
         "blockedLocalPast_other": "Tässä tuonnissa {{number}} kanavaa osoitti kotiverkon kohteisiin, joita ei ollut sallittu.",
         "held": {
@@ -3001,8 +3003,7 @@
         },
         "wouldMissNote": "Nämä kanavat puuttuvat uudesta listasta. Niin kauan kuin lista on pidätetty, ne näkyvät yhä katsojille.",
         "groupsSkipped_one": "{{number}} uusi ryhmä jäi luomatta (enintään {{max}} kerralla). Se luodaan seuraavalla kerralla.",
-        "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla.",
-        "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”."
+        "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla."
       },
       "channels": {
         "title": "Kanavat",
@@ -3153,6 +3154,9 @@
         "openDiagnostics": "Avaa diagnostiikka",
         "favorites_one": "{{number}} suosikki",
         "favorites_other": "{{number}} suosikkia",
+        "rules_one": "{{number}} tallennussääntö",
+        "rules_other": "{{number}} tallennussääntöä",
+        "rulesHelp": "Tallennussäännöt ovat profiilien sarjatallennuksia ja toistuvia tallennuksia tällä kanavalla. Näkyvissä on vain lukumääriä, ei koskaan nimeä tai profiilia.",
         "save": "Tallenna",
         "saved": "”{{name}}” on tallennettu.",
         "endNow": "Lopeta heti…",
@@ -3164,6 +3168,8 @@
         "deleteTitle": "Poistetaanko kanava ”{{name}}”?",
         "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
+        "deleteRules_one": "{{count}} tallennussääntö tallentaa tältä kanavalta; sen jälkeen se ei enää ajasta tallennuksia.",
+        "deleteRules_other": "{{count}} tallennussääntöä tallentaa tältä kanavalta; sen jälkeen ne eivät enää ajasta tallennuksia.",
         "deleted": "”{{name}}” on poistettu.",
         "groups": "Kanavan ryhmät",
         "groupHidden": "piilotettu katsojilta",
@@ -3411,14 +3417,6 @@
         "step": "2a · Kiinteät kohteet kotiverkossa",
         "panel": "Kotiverkon kohteet",
         "intro": "Salli jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden. Kohde on yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000; valinnalla ”{{wide}}” myös pieni verkko tai porttialue. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä ja tallentaa löytämänsä osoitteet.",
-        "own": "Omat kohteet verkossa {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
-        "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
-        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia.",
-        "takeSingle": "Ota kohteeksi",
-        "takeNewSingle": "Ota uusi osoite",
         "none": "Kohteita ei ole vielä sallittu.",
         "label": "Kiinteät kohteet kotiverkossa",
         "fromHostname": "isäntänimestä {{hostname}}",
@@ -3569,11 +3567,11 @@
           "sender": "Anna jostakin näistä verkoista lähettäjän osoite, josta lähetysvirta tulee.",
           "port": "Käytä saman rivin porttia ja vastaanottoa UDP:n tai RTP:n kautta.",
           "checkWide": "Valitse ”{{check}}”. Anna verkolle sen jälkeen toinen vahvistus. Valitse sitten ”{{take}}”.",
-          "revokeFirst": "Peru alempana ensin tarpeettoman kohteen lupa. Sen jälkeen ”{{add}}” näkyy taas.",
           "several": "Anna jokainen seuraava kohde samalla tavalla.",
-          "together": "Useita kohteita voi tallentaa yhdessä, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
+          "revokeFirst": "Peru alempana ensin tarpeettoman kohteen lupa. Sen jälkeen ”{{add}}” näkyy taas.",
           "saveWizard": "Vahvista lupa ja valitse ”{{next}}”. Kohteet tallennetaan vasta valinnalla ”{{apply}}”, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
           "afterRevoke": "Kun lupa on peruttu, ”{{add}}” näkyy taas ja sen mukana vaiheet kohteen antamiseen.",
+          "together": "Useita kohteita voi tallentaa yhdessä, viimeistään {{minutes}} minuutin kuluttua ensimmäisestä valinnasta ”{{check}}”.",
           "widenGroup_one": "Oma kohde ({{ports}}): jos sen verkossa on kanavia portissa {{port}}, peru sen lupa ja anna se uudelleen alueella {{from}}–{{to}}.",
           "widenGroup_other": "{{count}} omaa kohdetta ({{ports}}): peru jokaisen sellaisen kohteen lupa, jonka verkossa on kanavia portissa {{port}}, ja anna se uudelleen alueella {{from}}–{{to}}.",
           "widenFar_one": "Oma kohde ({{ports}}) ei voi kattaa porttia {{port}}: alueessa, joka kattaisi molemmat, olisi yli {{span}} porttia.",
@@ -3602,10 +3600,18 @@
           "v6": "IPv6:ssa Slouchcat näyttää /64-verkkoja. Kohde kattaa enintään yhden /124-verkon eli 16 osoitetta. Siksi edes {{max}} kohdetta ei koskaan kata kokonaista /64-verkkoa. Käytä vain ryhmiä tai pieniä verkkoja, joita todella tarvitaan."
         },
         "limitTitle": "Tämän lähteen kaikki {{max}} kohdetta ovat käytössä",
+        "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia.",
         "maxNext": "Uutta kohdetta varten peru ensin jonkin kohteen lupa tai poista kohde.",
         "interfaceMissing": "Liitäntää ei ole valittu",
         "interfaceMissingBody": "Ilman liitäntää Slouchcat ei vastaanota tälle lähteelle mitään UDP:n, RTP:n tai multicastin kautta, ei edes vahvistetuista kohteista.",
-        "summaryNoInterface": "liitäntä puuttuu"
+        "summaryNoInterface": "liitäntä puuttuu",
+        "own": "Omat kohteet verkossa {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "takeSingle": "Ota kohteeksi",
+        "takeNewSingle": "Ota uusi osoite"
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -4221,6 +4227,7 @@
           "cardChecks": "Lepäävien kanavien tarkistus",
           "idleCheck": "Tarkista lepäävät kanavat",
           "idleCheckHelp": "Suosikkikanavat ja aikataulun mukaiset kanavat ennen aikaikkunaansa; yksi tarkistus kerrallaan, ei koskaan lähteessä, josta parhaillaan vastaanotetaan.",
+          "idleCheckSix": "6 tunnin välein: Slouchcat tarkistaa suosikkikanavan enintään neljä kertaa päivässä.",
           "idleCheckEvery_one": "kerran tunnissa",
           "idleCheckEvery_other": "{{count}} tunnin välein",
           "idleCheckOff": "pois",
@@ -4233,8 +4240,7 @@
           "toDiagnostics": "Diagnostiikka",
           "saved": "Vastaanotto tallennettu.",
           "sourcesMeta": "Esilataus: {{number}} / {{max}} lähdettä",
-          "sourcesMetaNone": "Esilataus: ei yhtään lähdettä",
-          "idleCheckSix": "6 tunnin välein: Slouchcat tarkistaa suosikkikanavan enintään neljä kertaa päivässä."
+          "sourcesMetaNone": "Esilataus: ei yhtään lähdettä"
         },
         "overHalfTitle": "Pysyvästi ja aikataulun mukaan vastaanotettavat kanavat varaavat yli puolet vastaanotoista.",
         "overHalfBody": "Jos jokin niistä on käynnissä ilman katsojaa, se väistyy uusien katsojien tieltä; pysyvään vastaanottoon tulee silloin katkoja.",
@@ -4339,9 +4345,9 @@
         "comesBack": "Slouchcat käynnistää kanavan itsestään heti, kun käynnistys olisi ollut mahdollinen 60 sekuntia yhtäjaksoisesti."
       },
       "notPermitted": {
-        "body": "Tämä ei ole häiriö. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
         "title_one": "Lähteen ”{{name}}” kanavista {{number}} ei ole sallittu.",
         "title_other": "Lähteen ”{{name}}” kanavista {{number}} ei ole sallittu.",
+        "body": "Tämä ei ole häiriö. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
         "badge_one": "{{number}} ei sallittu",
         "badge_other": "{{number}} ei sallittu",
         "label": "Ei sallittu",
@@ -4626,15 +4632,22 @@
             "before": "Tiedostojärjestelmä määritettäessä",
             "warnTitle": "Puuttuuko asema? Liitä se ensin, älä määritä uudelleen.",
             "warn": "Jos asema puuttuu, tämä kansio on sen alla oleva levy. Liitä asema ja tarkista uudelleen. Vahvista vain, jos juuri tämä kansio on oikea.",
-            "markerWarnTitle": "Käyttääkö toinen palvelin vielä kansiota?",
-            "markerWarn": "Valitse siinä tapauksessa toinen kansio. Vahvista vain, jos kukaan ei enää tarvitse sitä.",
             "confirmLabel": "Vahvistus",
             "confirm": "Tämä on oikea kansio oikealla asemalla. Slouchcat saa määrittää sen aikasiirtoa varten.",
             "required": "Vahvista ensin, että oikea asema on liitetty.",
             "changed": "Kansio on muuttunut tarkistuksen jälkeen, esimerkiksi koska asema on liitetty. Tarkista se uudelleen.",
+            "markerWarnTitle": "Käyttääkö toinen palvelin vielä kansiota?",
+            "markerWarn": "Valitse siinä tapauksessa toinen kansio. Vahvista vain, jos kukaan ei enää tarvitse sitä.",
             "rowDrive": "Sitä, onko asema oikea, ei voida todistaa.",
             "rowMarker": "Kansiossa on toisen tallennuspaikan merkkitiedosto."
           }
+        },
+        "dvr": {
+          "plan": "Ajastukset etukäteen",
+          "planHelp": "Vain tiedoksi. Kullakin säännöllä on suunnitelmassa enintään 50 ajastusta; lisää tulee, kun aiemmat ovat ohi.",
+          "planValue_one": "Sarjat: niin pitkälle kuin ohjelmatiedot ulottuvat ({{count}} päivä) · toistuvat: 14 päivää",
+          "planValue_other": "Sarjat: niin pitkälle kuin ohjelmatiedot ulottuvat ({{count}} päivää) · toistuvat: 14 päivää",
+          "toEpg": "Muuta kohdassa EPG"
         }
       }
     },
@@ -8375,6 +8388,11 @@
           "name": "Toimita muistutus",
           "description": "Ilmoittaa ohjelmasta ennen sen alkua ilmoituksissa ja tilin ilmoituskanavissa.",
           "trigger": "muistutuskohtaisesti valittuna ajankohtana"
+        },
+        "livetv_dvr_expand": {
+          "name": "Laske sarjojen ja toistuvien sääntöjen ajastukset",
+          "description": "Ajastaa kaikkien profiilien sarjatallennukset ja toistuvat tallennukset: uudet lähetykset lisätään, poistuneet ja ohitetut poistetaan, enintään 50 ajastusta sääntöä kohden. Käynnissä oleviin tallennuksiin ei kosketa.",
+          "trigger": "Aikataulu päivittäin ja jokaisen uusien ohjelmatietojen täsmäytyksen jälkeen"
         }
       },
       "tabs": {
@@ -11245,7 +11263,9 @@
         "channelGone": "Kanavaa ei enää ollut."
       },
       "deletesOn": "Poistetaan {{date}}",
-      "quota": "Tilin tallennustila: {{used}} / {{total}} käytössä"
+      "quota": "Tilin tallennustila: {{used}} / {{total}} käytössä",
+      "seriesPlanned": "Sarja ajastettu",
+      "seriesPlannedLabel": "Sarja ajastettu, muokkaa"
     },
     "warn": {
       "quota": "Tämä tallenne ei todennäköisesti mahdu tilin tallennustilaan.",
@@ -11357,6 +11377,245 @@
     "channelProgramme": {
       "noEpg": "Tällä kanavalla ei ole ohjelmatietoja.",
       "noDay": "Tälle päivälle ei ole ohjelmatietoja."
+    },
+    "recordings": {
+      "kind": {
+        "rule": "Säännöstä"
+      },
+      "cancel": {
+        "skipped": "ohitettu itse"
+      },
+      "retention": {
+        "keepLast_one": "Säilytä viimeisin jakso",
+        "keepLast_other": "Säilytä viimeiset {{count, number}} jaksoa",
+        "keepAlways_one": "Säilytä tämä jakso aina (ei lasketa viimeisimmäksi jaksoksi)",
+        "keepAlways_other": "Säilytä tämä jakso aina (ei lasketa {{count, number}} viimeisimmän jakson joukkoon)"
+      },
+      "plan": {
+        "insteadSeries": "Tallenna sen sijaan sarja",
+        "insteadTitle": "Tallenna sen sijaan tämän nimikkeen jokainen lähetys"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} jakso",
+        "stack_other": "{{title}} · {{count, number}} jaksoa",
+        "keepAll": "Kaikki jaksot säilytetään",
+        "back": "Kaikki tallenteet"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Ohjelman loppu tuntematon",
+        "already_recorded": "jakso on jo tallennettu",
+        "already_scheduled": "jakso on jo ajastettu",
+        "other_channel": "sama ohjelma on jo ajastettu toiselta kanavalta",
+        "rule_limit": "50 tallennusta on ajastettu",
+        "by_profile": "jätetty pois itse"
+      },
+      "tabs": "Ajastetut tallennukset",
+      "tab": {
+        "upcoming": "Ajastukset",
+        "series": "Sarjat",
+        "recurring": "Toistuvat"
+      },
+      "kind": {
+        "series": "Sarja",
+        "recurring": "Toistuva"
+      },
+      "title": "Sarja",
+      "name": "Nimi",
+      "filters": "Rajaukset",
+      "when": "Milloin",
+      "counts": "Ajastettu ja tallennettu",
+      "caption": {
+        "series": "Sarjatallennukset",
+        "recurring": "Toistuvat tallennukset"
+      },
+      "profileCaption": "Profiilin {{name}} sarjatallennukset ja toistuvat tallennukset",
+      "profileRules_one": "{{count, number}} sääntö",
+      "profileRules_other": "{{count, number}} sääntöä",
+      "allChannels": "kaikki kanavat",
+      "channelGone": "Kanava poistettu",
+      "keepAll": "säilytä kaikki",
+      "keepLast_one": "säilytä {{count, number}}",
+      "keepLast_other": "säilytä {{count, number}}",
+      "firstRunOnly": "vain uudet jaksot",
+      "firstRunOnlyLabel": "Vain uudet jaksot",
+      "firstRun": {
+        "hint": "Jättää pois ohjelmat, jotka TV-opas merkitsee uusinnoiksi. Ohjelma ilman tätä merkintää tallennetaan.",
+        "locked": "TV-opas ei merkitse uusintoja tällä kanavalla."
+      },
+      "recurringTime": "{{days}} klo {{time}} alkaen, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} ajastus",
+      "scheduled_other": "{{count, number}} ajastusta",
+      "episodesUnknown": "Jaksoja ei voi erottaa toisistaan, myös uusinnat tallennetaan.",
+      "state": {
+        "suspended": "Tauolla: ei oikeutta ”Tallenteet”",
+        "channel_gone": "Kanava poistettu"
+      },
+      "next": "Seuraava ajastus: {{when}}",
+      "noNext": "Ei ajastuksia TV-oppaassa",
+      "padding": "Aikainen aloitus ja myöhäinen lopetus",
+      "upcomingTitle": "Seuraavat ajastukset",
+      "noUpcoming": "TV-oppaassa ei juuri nyt ole ajastuksia.",
+      "limitReached": "Lisää ajastuksia tulee myöhemmin.",
+      "skippedTitle": "Ohitetut",
+      "noSkipped": "Mitään ei ohitettu.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Muokkaa: ”{{title}}”",
+      "endAction": "Lopeta",
+      "endLabel": "Lopeta: ”{{title}}”",
+      "readOnly": "Tätä sääntöä voi vain katsoa.",
+      "empty": {
+        "series": "Ei sarjatallennuksia.",
+        "seriesBody": "Avaa ohjelma ja valitse ”Tallenna sarja”.",
+        "recurring": "Ei toistuvia tallennuksia."
+      },
+      "origin": {
+        "series": "Sarjatallennus ”{{name}}”",
+        "recurring": "Toistuva tallennus ”{{name}}”",
+        "ended": {
+          "series": "Päättyneestä sarjatallennuksesta",
+          "recurring": "Päättyneestä toistuvasta tallennuksesta",
+          "rule": "Päättyneestä säännöstä"
+        }
+      },
+      "weekdays": {
+        "label": "Viikonpäivät",
+        "hint": "Ei valintaa: joka päivä. Ratkaisevaa on ohjelman alkamispäivä.",
+        "daily": "päivittäin",
+        "range": "{{from}}–{{to}}",
+        "none": "Valitse vähintään yksi päivä."
+      },
+      "window": {
+        "label": "Aikaikkuna",
+        "hint": "Ratkaisevaa on ohjelman alku. Myös keskiyön yli onnistuu.",
+        "any": "milloin tahansa",
+        "between": "vain tiettyinä aikoina",
+        "from": "Aikaisintaan",
+        "to": "viimeistään",
+        "invalid": "Valitse aikaikkunalle kaksi eri aikaa."
+      },
+      "keep": {
+        "label": "Säilytä",
+        "all": "kaikki",
+        "allEpisodes": "kaikki jaksot",
+        "last_one": "viimeisin",
+        "last_other": "viimeiset {{count, number}}",
+        "hint": "Kun uusi tallenne valmistuu, Slouchcat poistaa vanhimman (ohjelman alkamisajan mukaan). Epäonnistuneita ei lasketa.",
+        "drops_one": "Muutosten tallentamisen jälkeen poistetaan {{count, number}} vanhempi tallenne.",
+        "drops_other": "Muutosten tallentamisen jälkeen poistetaan {{count, number}} vanhempaa tallennetta."
+      },
+      "preview": {
+        "title": "Tulossa",
+        "empty": {
+          "series": "TV-oppaassa ei juuri nyt ole sopivaa lähetystä. Sarjatallennus odottaa uusia ajastuksia.",
+          "recurring": "Seuraavan 14 päivän aikana ei ole ajastuksia."
+        },
+        "more_one": "ja {{count, number}} muu",
+        "more_other": "ja {{count, number}} muuta",
+        "size": "noin {{size}} tallennetta kohden"
+      },
+      "warning": {
+        "dst_gap": "Ajastus osuu kesäaikaan siirtymiseen. Tallennus väliltä 02.00–02.59 alkaa klo 03.00.",
+        "overlap": "Ajastus menee päällekkäin toisen tallennuksen kanssa. Molemmat tallennetaan."
+      },
+      "refused": {
+        "exists": "Samanlainen tallennus on jo olemassa. Mitään ei muutettu.",
+        "changed": "Tallennus on muuttunut sillä välin. Sulje ikkuna ja yritä uudelleen.",
+        "invalid": "Nämä tiedot eivät sovi yhteen. Tarkista kentät ja yritä uudelleen."
+      },
+      "series": {
+        "title": "Tallenna sarja",
+        "changeTitle": "Muokkaa sarjatallennusta",
+        "from": "Lähtökohta: {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat tallentaa jokaisen ohjelman, jonka nimi on ”{{title}}”.",
+        "channels": "Kanavat",
+        "oneChannel": "vain tämän ohjelman kanava ({{channel}})",
+        "oneChannelGone": "vain tämän ohjelman kanava",
+        "allChannels": "kaikki näkyvissä olevat kanavat",
+        "allChannelsHint": "Sama ohjelma samaan aikaan usealla kanavalla tuottaa yhden ajastuksen.",
+        "found": "Löytyi: {{names}}",
+        "episodes": "Jaksot",
+        "episodesKnown": "Jaksot tunnistetaan (kausi ja jakso). Jo tallennetut jaksot ohitetaan.",
+        "episodesUnknown": "Jaksoja ei voi tunnistaa: myös uusinnat tallennetaan.",
+        "uncertain": "Käytä myös epävarmoja jaksotietoja",
+        "filters": "Sarjan rajaukset",
+        "submit": "Tallenna sarja",
+        "end": "Lopeta sarjatallennus",
+        "saved": "Sarjatallennus ”{{title}}” luotu.",
+        "exists": "Sarjaa ”{{title}}” tallennetaan jo.",
+        "changed": "Sarjatallennuksen ”{{title}}” muutokset tallennettu."
+      },
+      "repeat": {
+        "label": "Toisto",
+        "once": "kerran",
+        "daily": "päivittäin",
+        "workdays": "ma–pe",
+        "weekly": "valittuina päivinä"
+      },
+      "recurring": {
+        "intro": "Yksi kanava ja yksi aika, kerran tai toistuvasti.",
+        "changeTitle": "Muokkaa toistuvaa tallennusta",
+        "duration": "Kesto minuutteina",
+        "durationInvalid": "Kesto on 1–{{max, number}} minuuttia.",
+        "until": "klo {{time}} asti",
+        "untilNextDay": "klo {{time}} asti, päättyy seuraavana päivänä",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Toistuva tallennus jatkuu, kunnes se lopetetaan. Ajastukset tehdään 14 päivää etukäteen.",
+        "dst": "Kun siirrytään kesäaikaan, aikaa 02.00–02.59 ei ole: tuolle tunnille osuva tallennus alkaa klo 03.00. Kesto pysyy samana.",
+        "incomplete": "Valitse kanava, alku, päivät ja kesto.",
+        "end": "Lopeta toistuva tallennus",
+        "saved": "Toistuva tallennus ”{{title}}” luotu.",
+        "exists": "Toistuva tallennus ”{{title}}” on jo olemassa.",
+        "changed": "Toistuvan tallennuksen ”{{title}}” muutokset tallennettu."
+      },
+      "end": {
+        "title": {
+          "series": "Lopeta sarjatallennus",
+          "recurring": "Lopeta toistuva tallennus"
+        },
+        "question": {
+          "series": "Lopetetaanko sarjatallennus ”{{title}}”?",
+          "recurring": "Lopetetaanko toistuva tallennus ”{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} ajastus peruuntuu.",
+        "appointments_other": "{{count, number}} ajastusta peruuntuu.",
+        "running": "Käynnissä oleva tallennus jatkuu loppuun.",
+        "recordings_one": "Oma tallenne ({{count, number}})",
+        "recordings_other": "Omat tallenteet ({{count, number}})",
+        "keep": "säilytä",
+        "delete": "poista myös ({{size}})",
+        "confirm": "Lopeta",
+        "done": {
+          "series": "Sarjatallennus ”{{title}}” lopetettu.",
+          "recurring": "Toistuva tallennus ”{{title}}” lopetettu."
+        },
+        "doneDeleted": {
+          "series_one": "Sarjatallennus ”{{title}}” lopetettu, {{count, number}} tallenne poistettu.",
+          "series_other": "Sarjatallennus ”{{title}}” lopetettu, {{count, number}} tallennetta poistettu.",
+          "recurring_one": "Toistuva tallennus ”{{title}}” lopetettu, {{count, number}} tallenne poistettu.",
+          "recurring_other": "Toistuva tallennus ”{{title}}” lopetettu, {{count, number}} tallennetta poistettu."
+        }
+      },
+      "skip": {
+        "what": "Mikä jätetään pois?",
+        "one": "Jätä pois vain tämä ajastus",
+        "rule": {
+          "series": "Lopeta koko sarjatallennus ”{{title}}”",
+          "recurring": "Lopeta koko toistuva tallennus ”{{title}}”"
+        },
+        "done": "Ajastus jätetään pois eikä se palaa."
+      },
+      "episodes": {
+        "action": "Tyhjennä muisti",
+        "label": "Tyhjennä sarjan ”{{title}}” muisti",
+        "hint": "Sarja unohtaa, mitkä jaksot se on tallentanut, ja ajastaa ne uudelleen, kun niitä esitetään.",
+        "title": "Tyhjennetäänkö muisti?",
+        "question": "Unohdetaanko, mitkä sarjan ”{{title}}” jaksot on jo tallennettu?",
+        "kept": "Jaksot, jotka ovat yhä tallenteina, ohitetaan, kunnes ne poistetaan.",
+        "confirm": "Tyhjennä muisti",
+        "done": "Sarjan ”{{title}}” muisti on tyhjä."
+      }
     }
   }
 }
