@@ -1585,6 +1585,18 @@ neu), `channel_disabled` (T-29 «sofort beenden»: die Aufnahme endet als «unvo
 `source_removed` (Quelle entfernt oder geändert: Lücke, dann Ersatzquelle; kommt bis zum Ende keine, unvollständig;
 `04` 5.3).
 
+**So gebaut (Stufe 5, Migration 00099, 1. Dezember 2026):** `live_recordings`, `live_recording_parts` und
+`live_recording_gaps` wie oben, **ohne** `rule_id`, `rule_key`, die Indizes `live_recordings_rule_key` und
+`live_recordings_rule` und ohne die Tabellen-CHECK-Regel `(kind = 'rule') = (rule_key IS NOT NULL)`; sie kommen mit
+Stufe 6 (11.2). Die geschlossenen Listen sind vollständig (`kind` mit `rule`, `cancel_reason` mit `skipped` und
+`merged`), damit Stufe 6 keinen Neubau braucht; der Vertrag 1.52.0 nennt nur Werte mit Erzeuger, also kein `rule` und
+kein `skipped` (Auslegung der Bau-Session Z-1, ADR 0009). Der Fehlgrund `source_rejected` und der Lückengrund
+`source_removed` stehen wie hier auch im Vertrag (`08` 3.5 nannte sie nicht; Z-13). Die Spuren ausserhalb des TS eines
+Teils stehen im JSON `params` des Teils, ohne eigene Spalte (Auslegung der Bau-Session). Eine abgesagte Aufnahme mit
+Daten läuft nach ihrer Frist ab (5.1a); der Teilindex `live_recordings_retention` nennt nur `completed` und
+`incomplete`, die stündliche Abfrage liest die abgesagten ohne ihn. **Offen (Review N-5):** Ein abgesagter Termin ohne
+Daten mit `channel_deleted` oder `merged` bleibt als Zeile stehen und läuft nie ab.
+
 ### 3.10 Die Spaltengruppe «Programmverweis» (P)
 
 Einmal definiert für `live_reminders` und `live_recordings` (`09` 6.2): `epg_source_id`, `epg_xmltv_id`,
@@ -1685,6 +1697,22 @@ damit beantwortet):
   Hauptprofil geändert». Die Art ist keine Live-Art (sie gilt für alle Profildaten) und trägt weder Titel noch
   Verweis (`live_ref` und `live_detail` leer); `dedupe_key = 'pin:<Zeitpunkt>'`. Das ist eine kleine Änderung am
   Bestand der Anmeldung (`auth`, gebaut in Stufe 5; 10.6). Nur Glocke, nicht über externe Kanäle.
+
+**Dritte Art aus deinem achten Nachtrag zu Frage 37** (1. Dezember 2026, Wortlaut der Option: «Neue Meldungsart»:
+«`live_channel_gone`, eine Glocke je Profil und Sender, nennt die Zahl der abgesagten Termine»):
+
+- `live_channel_gone` (Glocke «Sender weg», 10.4): Wird ein Sender gelöscht und sagt der Server deshalb Termine ab
+  (`cancelled`/`channel_deleted`), bekommt jedes Profil mit einem solchen Termin **einen** Eintrag je Sender, der die
+  Zahl seiner abgesagten Termine nennt. `live_ref` ist einer der abgesagten Termine (die kleinste Kennung),
+  `live_detail` nennt Sender (Name aus der Kopie im Termin) und Zahl; `dedupe_key =
+  'live:channel:<Sender>:<Zeitpunkt>'`. Der Eintrag entsteht in der Transaktion des Grabsteins, vor dem Absagen. Nur
+  Glocke, nicht über externe Kanäle; ins Log kommt kein Sendername.
+
+**So gebaut (Stufe 5, Migration 00100, 1. Dezember 2026):** Die Art steht nicht im Neubau der Stufe 2 (00093), weil
+sie erst mit dem achten Nachtrag entstand; `00100_live_channel_gone.sql` baut `notifications` nach Vorlage neu und
+übernimmt jede Zeile und jeden Index. Der Kopfkommentar von 00100 sagt, `live_ref` bleibe leer; gebaut ist
+`live_ref` = ein abgesagter Termin, weil der Vertrag einen Verweis verlangt (die Migration bleibt unverändert,
+Regel 5; die Abfrage `InsertLiveChannelGoneBells` in `server/queries/live/merge.sql` beschreibt es richtig).
 
 Bei Profilen mit PIN tragen die Einträge über externe Kanäle keinen Titel (`03` DR-05); in der Glocke stehen sie,
 weil sie hinter der PIN liegt. `deliveries` muss beim Neubau `device_linked` aus 00084 mitnehmen.
@@ -1846,15 +1874,24 @@ Start, Vorschau, Planer, LA-16, `Account.live.usedBytes` und `getLiveRecordingUs
 benannten Abfrage in `liveq` (RD-14):
 
 ```sql
--- Entwurf: name: LiveAccountUsage :one
+-- Entwurf nach dem achten Nachtrag zu Frage 37: name: LiveAccountUsage :one
 SELECT ifnull(sum(CASE
          WHEN files_missing = 1 THEN 0
          WHEN state IN ('waiting', 'recording', 'recording_gap') THEN max(bytes, ifnull(expected_bytes, 0))
          ELSE bytes END), 0) AS used_bytes
 FROM live_recordings
 WHERE account_id = @account_id
-  AND state NOT IN ('scheduled', 'suspended', 'cancelled');   -- «deleting» zählt, bis die Dateien weg sind
+  AND state NOT IN ('scheduled', 'suspended');   -- «deleting» zählt, bis die Dateien weg sind; «cancelled» mit Daten zählt
 ```
+
+**Gestoppte Aufnahme mit Daten** (achter Nachtrag zu Frage 37, 1. Dezember 2026, Wortlaut der Option: «Zählt und
+läuft ab»): Jede Aufnahme mit Daten zählt zum Kontingent und läuft nach der Aufbewahrung ab, auch im Zustand
+`cancelled` (Sicherheits-Review der Stufe 5, M-2: Bisher nahm diese Abfrage `cancelled` aus, und eine vom Profil
+gestoppte geplante Aufnahme blieb abspielbar, ohne zu zählen und ohne abzulaufen). Eine abgesagte Aufnahme **ohne**
+Daten zählt nichts. «Mit Daten» heisst: gesicherte Bytes (`bytes > 0`) oder ein Teil, der nicht `missing` ist,
+auch ein noch offener oder hängender Teil einer früh gestoppten Aufnahme (Festlegung der Bau-Session nach Review
+N-1, so wie der Endzustand Teile zählt). Dieselbe Bedeutung gilt für die Aufbewahrung (Abschnitt 9), den Löschdialog
+eines Profils (`getProfileLiveUsage`) und LS-14.
 
 Prüfung und Übergang beim Start laufen in **einer** Schreibtransaktion: Die eine Schreibverbindung mit
 `_txlock=immediate` reiht zwei gleichzeitige Starts desselben Kontos hintereinander, also sieht der zweite die
@@ -2104,7 +2141,7 @@ und `11` (W-18).
 | `live_recent_channels` | die letzten 20 je Profil | beim Schreiben gekürzt | Dienst |
 | `live_watch_time` | wie `radio_listen_time` («older than the K-5 report needs», gebaut: `server/queries/app/radio_listen.sql:72-74`) | gleiche Frist | dieselbe Aufgabe wie Radio |
 | `live_stream_events` | 7 Tage, höchstens 50'000 Zeilen (Annahme) | ältere zuerst | Prune-Aufgabe |
-| `live_recordings` mit Frist | `retention_days` nach `ended_at`, nicht `keep`, nicht laufend, nicht gerade abgespielt | → `deleting` | `livetv.dvr.retention` stündlich (`11` 8.2) |
+| `live_recordings` mit Frist | `retention_days` nach `ended_at`, nicht `keep`, nicht laufend, nicht gerade abgespielt; auch `cancelled` mit Daten (5.1a, achter Nachtrag zu Frage 37) | → `deleting` | `livetv.dvr.retention` stündlich (`11` 8.2) |
 | `live_recordings` «behalte N» | nach jeder fertigen Aufnahme einer Regel | älteste nach Beginn bis auf N → `deleting` | `livetv.dvr.retention` |
 | `live_recordings` in `deleting` | bis alle Dateien weg sind | Datei für Datei, dann Zeile | `livetv.dvr.purge` |
 | `live_recordings` `cancelled/skipped` ohne Daten | bis Ende des Termins | löschen | `livetv.dvr.expand` |
@@ -2192,7 +2229,7 @@ in einer Anweisung und braucht dafür die Indizes auf allen Kindspalten (RD-04: 
 | «sofort beenden» (eigener Befehl, T-29) | wie deaktiviert, dazu enden laufende Wiedergaben (`ended_by = 'channel'`) | bleiben | bleiben | bleiben | bleiben | endet als `incomplete` mit Lücke `channel_disabled` bis zum geplanten Ende | bleiben |
 | verschwunden (`missing_since`) | für alles Neue unsichtbar; Laufendes läuft (T-29) | bleiben | bleiben, feuern nicht | wie oben | bleiben | läuft weiter, solange der Strom liefert (`04` 9) | bleiben |
 | zusammengeführt (Grabstein, `merged_into`) | Kennung 404 | wandern zum bleibenden | wandern | wandern | wandern | läuft am alten Strom weiter bis zum Ende | behalten `channel_id` und Namen |
-| gelöscht (Grabstein) | Kennung 404 | gelöscht | `cancelled` | `cancelled`/`channel_deleted`, Glocke «Sender weg» | `state = 'channel_gone'` (Serien «alle Sender» bleiben aktiv) | endet, Teil wird geschlossen, `completed` oder `incomplete` | behalten `channel_id` und Namen |
+| gelöscht (Grabstein) | Kennung 404 | gelöscht | `cancelled` | `cancelled`/`channel_deleted`, Glocke «Sender weg» (`live_channel_gone`, eine je Profil und Sender mit der Zahl der Termine, 3.11) | `state = 'channel_gone'` (Serien «alle Sender» bleiben aktiv) | endet, Teil wird geschlossen, `completed` oder `incomplete` | behalten `channel_id` und Namen |
 
 Der Grabstein löscht in derselben Transaktion Senderquellen (Geheimnisse), Gruppen-Mitgliedschaften, Kategorien,
 Sperren, EPG-Zuordnung und Duplikat-Paare, setzt `number = NULL`, `enabled = 0`, `deleted_at`. Die Zeile bleibt,
@@ -2283,6 +2320,13 @@ Hinweise für den Bau:
 - Die Sicht `live_visible_channels` nennt ihre Spalten ausdrücklich und braucht `strategy` nicht; sie wird **nicht**
   je Stufe neu angelegt, sondern nur, wenn `live_channels` selbst neu gebaut wird (RD-26, erledigt O-6).
 - Indizes neuer Spalten (zum Beispiel `live_sessions_recording`, `live_recordings_rule`) kommen mit der Spalte.
+
+**So gebaut (Stufe 5, 1. Dezember 2026):** `00099_live_recordings.sql` wie Zeile 5 der Tabelle, ohne Regelspalten
+(3.9, Z-1), ohne Zeile in `live_storage` (ab Werk kein Ort «Aufnahmen», Z-3) und ohne Neubau von `live_sessions`:
+Das Ende einer Wiedergabe durch Löschen der Aufnahme oder durch den PIN-Ersatz ist `ended_by = 'revoked'` (Z-22).
+Dazu `00100_live_channel_gone.sql`, ein Neubau von `notifications` für die Art `live_channel_gone` (achter Nachtrag zu
+Frage 37, 3.11); Stufe 6 bekommt deshalb die nächste Nummer. Der eingefrorene Stand `testdata/db/livetv-aufnahmen.sql`
+steht auf 00099; ob er vor dem Pull Request auf 00100 neu eingefroren wird, ist offen.
 
 ---
 

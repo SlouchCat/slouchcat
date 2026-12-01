@@ -545,15 +545,22 @@ Kontingent des Kontos.
 | **Verträglichkeit** | neue Vertragsfassung; `getProfileLiveUsage` ist `account` mit `x-clients: [app, tv]`; `installUpdate` nur additiv |
 | **Grösse** | **gross**, mit deinen Antworten **deutlich grösser** als in Fassung 3 (Planer, Schreiber, Teile und Lücken, Kontingent, Rechte des Hauptprofils, sechs Zuschauerseiten in drei Clients, dazu Höchstzahl, A-12, Planungen lesend, zwei neue Meldungen und die Änderung am PIN-Ersatz); ein Schnitt in zwei Releases ist möglich, falls der Pull Request zu gross wird |
 
-**So gebaut (1. Dezember 2026, Zweig `claude/live-tv-aufnahmen`, Vertrag 1.52.0, Migration 00099):** Wie oben, mit
-diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort; Einzelheiten in `docs/dev/CURRENT_STATUS.md`
-und ADR 0053): ab Werk kein Speicherort «Aufnahmen», bis du einen wählst (Z-3); im Testbetrieb nur
-`<cache>/live/recordings` (Z-2); verwaiste Dateien ohne eigene Jobart (Z-4); der Planer läuft im Aufnahmedienst,
-die tägliche Konfliktprüfung um 04:00 (Z-23); eine Sofortaufnahme beginnt am ersten Keyframe; der Schalter
-«Aufnahmen» steht nur im Web (Z-16, die Apps zeigen das Recht); feste Dauern der Sofortaufnahme fehlen (X-1). Dazu
+**So gebaut (1. Dezember 2026, Zweig `claude/live-tv-aufnahmen`, Vertrag 1.52.0, Migrationen 00099 und 00100):**
+Server, Web, TV-App und Handy-App wie oben, ohne alles aus Stufe 6, mit diesen Abweichungen (Auslegungen der
+Bau-Session, nicht dein Wort; Einzelheiten in `docs/dev/CURRENT_STATUS.md` und ADR 0053): ab Werk kein Speicherort
+«Aufnahmen», bis du einen wählst (Z-3); im Testbetrieb nur `<cache>/live/recordings` (Z-2); der Planer läuft im
+Aufnahmedienst, die tägliche Konfliktprüfung um 04:00 (Z-23); eine Sofortaufnahme beginnt am ersten Keyframe; der
+Schalter «Aufnahmen» steht nur im Web (Z-16, die Apps zeigen das Recht); «Aufnahme beenden» fragt in allen drei
+Clients «Weiter aufnehmen», «Nur stoppen, behalten» oder «Stoppen und löschen» (`14` 5.6, bis du es bestätigst). Dazu
 kamen additiv `listLiveStorageCandidates?role=`, `LiveMergePreview.scheduledMoved`, der Grund `recording`,
-`LiveRunning.recordingsActive` und die Bytes des Orts in der Übersicht. Die Messungen (V-7, `11` M-1 bis M-6, `13`
-M-4, M-6, M-7) sind gestrichen. Deine Prüfliste, je Punkt der Test: (1) **zum Teil** `TestLiveRecordingsSim` und
+`LiveRunning.recordingsActive` und die Bytes des Orts in der Übersicht. **Deine Antworten vom 1. Dezember 2026**
+(achter Nachtrag zu Frage 37) bestätigen das Gebaute bei den festen Dauern der Sofortaufnahme (keine, X-1), den
+Jobarten nach LA-23 ohne eigene Jobart für verwaiste Dateien (X-4, X-8), dem Ende nur der Live-Wiedergabe beim
+PIN-Ersatz (X-6, Z-21), dem gestrichenen Tonteil von `AK-L-370` (X-7), dem Verlängern ohne Kontingentprüfung und
+«das Hauptprofil» in der Glocke. Geändert wurden vier Dinge: Eine gestoppte Aufnahme mit Daten zählt zum Kontingent
+und läuft ab; die Glocke `live_channel_gone` (Migration 00100); in einer Lücke «Speicher voll» prüft der Schreiber
+jede Sekunde (`AK-L-027` (b)); der Zähler «Vorladen mangels Platz unterlassen» in LA-01 (X-3). Die Messungen (V-7,
+`11` M-1 bis M-6, `13` M-4, M-6, M-7) sind gestrichen. Deine Prüfliste, je Punkt der Test: (1) **zum Teil** `TestLiveRecordingsSim` und
 `TestDvrPlanRunsWithoutUser` (der Termin nimmt ohne Anfrage auf; ein Abmelden ist nicht nachgestellt); (2)
 `TestDvrWriterSimulatorAllTracks`, `TestDvrWriterOriginalBytes`; (3) **zum Teil** `TestLiveRecordingsAccessMatrix`,
 `TestDvrPlanAccessMatrix` (über die API, nicht in den Apps); (4) `TestLiveRecordingsSim`, `TestDvrPlanQuota`; (5)
@@ -561,7 +568,8 @@ M-4, M-6, M-7) sind gestrichen. Deine Prüfliste, je Punkt der Test: (1) **zum T
 `TestDvrPlanRestart`; (7) **zum Teil** `TestDvrPlanQuota` (mit kleinem Kontingent statt 20 GB); (8)
 `TestDvrPlanPrimaryWithoutLiveTV`, `TestLiveRecordingPrimaryProfile`; (9) `TestDvrPlanAccessMatrix`,
 `TestLiveRecordingPrimaryProfile`; (10) `TestLiveRecordingsSim`, `TestProfilePinReplaced`; (11)
-`TestDvrPlanMaxConcurrent`; (12) mit den Apps. Gegen den echten Server läuft `web/e2e/live-recordings-server.spec.ts`.
+`TestDvrPlanMaxConcurrent`; (12) mit den Apps, bisher nur in Robolectric (am Gerät erst mit dem gebündelten
+App-Release). Gegen den echten Server läuft `web/e2e/live-recordings-server.spec.ts`.
 ADR 0053 ist geschrieben.
 
 ### 4.9 Stufe 6: Serien und wiederkehrende Aufnahmen

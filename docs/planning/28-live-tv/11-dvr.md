@@ -189,9 +189,10 @@ Warum nicht das Jobsystem (alles gebaut):
 | Die Pause einer Jobart bricht laufende Jobs ab | `server/internal/jobs/worker.go:124-131` | eine Pause würde Aufnahmen beenden (verboten, `04` Abschnitt 10.1) |
 
 Das Jobsystem bekommt nur Stapelarbeit: Termine berechnen (`livetv.dvr.expand`), Aufbewahrung
-(`livetv.dvr.retention`), Dateien gelöschter Aufnahmen entfernen (`livetv.dvr.purge`), Prüfung auf verwaiste
-Dateien. Eine Pause dieser Jobarten verzögert nur Planung und Aufräumen; die Verwaltung warnt dann
-(«Serientermine werden nicht nachgeführt»).
+(`livetv.dvr.retention`), Dateien gelöschter Aufnahmen entfernen (`livetv.dvr.purge`). Eine Pause dieser Jobarten
+verzögert nur Planung und Aufräumen; die Verwaltung warnt dann («Serientermine werden nicht nachgeführt»). Die
+Prüfung auf verwaiste Dateien ist **keine** Jobart: Sie läuft täglich im Takt des Speicher-Managers und auf «Jetzt
+prüfen» und zählt nur (10.7; achter Nachtrag zu Frage 37, X-8, Wortlaut der Option: «So lassen»; `15` LA-23).
 
 ### 3.2 Wie der Zeitgeber arbeitet
 
@@ -322,7 +323,8 @@ stateDiagram-v2
 ```
 
 Eine vom Profil gestoppte Sofortaufnahme mit Daten gilt als **fertig** (sie endet, wie gewünscht). Eine
-abgebrochene Aufnahme mit Daten bleibt abspielbar. Eine abgesagte Einzelplanung ohne Daten wird sofort
+abgebrochene Aufnahme mit Daten bleibt abspielbar, zählt zum Kontingent und läuft nach ihrer Frist ab (8.1, 8.2;
+achter Nachtrag zu Frage 37). Eine abgesagte Einzelplanung ohne Daten wird sofort
 gelöscht; ein abgesagter Termin einer Regel bleibt als `cancelled`/`skipped` bis zu seinem Ende (2.1). Eine vom
 Administrator nach dem Deaktivieren mit «sofort beenden» gestoppte Aufnahme ist «unvollständig», mit Lücke
 `stopped_by_admin` bis zum geplanten Ende (T-29, `07` 3.9).
@@ -464,7 +466,7 @@ um (`04` T-3); das ist verlustfreies Umpacken. Nach der Aufnahme wird nichts umg
 |---|---|
 | Datenträger stockt kürzer, als der Rückstau reicht | nichts sichtbar. Garantiert ist nur der Mindestteil von 16 MiB je Aufnahme; bei mehreren gleichzeitig stockenden Aufnahmen auf einem Netzspeicher kann eine früher eine Lücke bekommen. |
 | Rückstau voll | Leser überrundet; Teil schliessen, Zustand «läuft mit Lücke», Lücke «Datenträger zu langsam»; sobald der Schreiber wieder nachkommt, neuer Teil ab dem nächsten Keyframe |
-| `ENOSPC` oder Mindestreserve unterschritten | Teil schliessen, Lücke «Speicher voll», keine neuen Teile; Wiederaufnahme mit neuem Teil, sobald der Platz über der Reserve liegt (Prüfung alle 30 Sekunden, Annahme); Meldung an den Administrator |
+| `ENOSPC` oder Mindestreserve unterschritten | Teil schliessen, Lücke «Speicher voll», keine neuen Teile; Wiederaufnahme mit neuem Teil, sobald der Platz über der Reserve liegt: Während einer solchen Lücke prüft der Schreiber den Platz **jede Sekunde**, sonst alle 30 Sekunden, damit die Lücke höchstens eine Bildgruppe und 1 Sekunde nach freiem Platz endet (`17` `AK-L-027` (b); achter Nachtrag zu Frage 37, Wortlaut der Option: «Jede Sekunde während Lücke»); Meldung an den Administrator |
 | `EIO`, Marker fehlt, Dateisystem anders | Teil schliessen (soweit möglich), Lücke «Speicher fehlt», Speicherort im Zustand «fehlt»; Wiederaufnahme wie oben; **nie** ein anderer Ort (T-25) |
 | Schreibaufruf hängt (zum Beispiel ein hart eingehängtes NFS ohne Antwort) | Die Go-Routine kann nicht abgebrochen werden; der Rückstau läuft voll, der Leser wird überrundet, die Aufnahme bekommt eine Lücke. Der Teil gilt als «hängt»; kehrt der Aufruf zurück, wird er geschlossen. Ob ein hängender Aufruf das Herunterfahren aufhält, misst M-2. |
 
@@ -635,7 +637,7 @@ Hauptprofil kann Aufnahmen von Profilen mit Altersgrenze weiter löschen (`03` D
 |---|---|---|
 | Geltung | je Konto; Summe aller Aufnahmen aller Profile des Kontos | LTV-009.09, `03` DR-06 |
 | Werkszustand | **20 GB je Konto**, der Administrator ändert es je Konto. Bei 8 Mbit/s (3.6 GB je Stunde) sind das rund 5.5 Stunden HD, zum Beispiel drei Sendungen von 90 Minuten mit Vor- und Nachlauf (je 6.4 GB, 4.2) | entschieden am 28. November 2026 (E-28-39; `03` F-2), abweichend von der früheren Vorgabe 100 GB |
-| Belegt | **eine** benannte Abfrage in `liveq` für alle Stellen (Start, Planer, Vorschau, Verwaltung, API), über alle Aufnahmen des Kontos ausser `scheduled`, `suspended`, `cancelled`: fehlende Dateien zählen 0, laufende (`waiting`, `recording`, `recording_gap`) das Grössere aus geschrieben und erwartet, alle übrigen (auch `deleting`, bis die Dateien weg sind) die geschriebenen Bytes. Kein laufend geführter Zähler, damit nichts auseinanderläuft (Review 2 RD-14). | spezifiziert |
+| Belegt | **eine** benannte Abfrage in `liveq` für alle Stellen (Start, Planer, Vorschau, Verwaltung, API), über alle Aufnahmen des Kontos ausser `scheduled` und `suspended` (eine abgebrochene zählt mit ihren Daten, ohne Daten nichts; achter Nachtrag zu Frage 37, Wortlaut der Option: «Zählt und läuft ab», `07` 5.1a): fehlende Dateien zählen 0, laufende (`waiting`, `recording`, `recording_gap`) das Grössere aus geschrieben und erwartet, alle übrigen (auch `deleting`, bis die Dateien weg sind) die geschriebenen Bytes. Kein laufend geführter Zähler, damit nichts auseinanderläuft (Review 2 RD-14). | spezifiziert |
 | Laufende Aufnahme | zählt mit dem Grösseren aus geschrieben und erwartet (4.2), damit eine lange Sendung nicht erst am Ende scheitert | `03` DR-06 |
 | Prüfung beim Planen | Konflikt K-1 (Warnung, Speichern geht) | E-4 |
 | Prüfung beim Start | belegt + erwartete Grösse > Kontingent: **abgelehnt und gemeldet** an das Profil **und** das Hauptprofil (Abschnitt 11, ohne Titel bei Profilen ohne Altersgrenze); Zustand «fehlgeschlagen», Grund «Kontingent voll». Nichts wird deshalb gelöscht. | E-4 |
@@ -659,7 +661,8 @@ wieder geprüft; die Regel liegt bis dahin über N. **Empfehlung (klein):** Das 
 als «behalten» markieren; dann gilt für sie weder Frist noch «behalte N».
 
 **Ablauf:** Job `livetv.dvr.retention` stündlich und nach jeder fertigen Aufnahme einer Regel mit «behalte N».
-Er setzt die betroffenen Zeilen auf «wird gelöscht»; `livetv.dvr.purge` entfernt die Dateien. Kein
+Er setzt die betroffenen Zeilen auf «wird gelöscht», auch abgebrochene mit Daten (achter Nachtrag zu Frage 37);
+`livetv.dvr.purge` entfernt die Dateien. Kein
 automatisches Löschen bei vollem Kontingent und keines bei vollem Speicherort (E-4).
 
 ### 8.3 Globale Grenzen
@@ -768,8 +771,9 @@ mit Aufnahmen, Teilen, Lücken, Regeln und Folgengedächtnis ist es.
 ### 10.7 Verwaiste Dateien
 
 Ordner und Dateien unter der Wurzel, die dem eigenen Namensmuster entsprechen, aber keiner Zeile gehören, werden
-**nie** von selbst gelöscht (LTV-019.19, `04` Abschnitt 9). Der Job zur Prüfung (täglich und auf Knopfdruck)
-meldet sie in «DVR und Speicher» als Zahl und Grösse, ohne Inhalt. Löschen kann sie nur der Administrator mit
+**nie** von selbst gelöscht (LTV-019.19, `04` Abschnitt 9). Die Prüfung läuft ohne eigene Jobart täglich im Takt des
+Speicher-Managers und auf «Jetzt prüfen» (achter Nachtrag zu Frage 37, X-8) und meldet sie in «DVR und Speicher» als
+Zahl und Grösse, ohne Inhalt. Löschen kann sie nur der Administrator mit
 «Verwaiste Aufnahmedateien löschen» und Rückfrage (Befehl im Sinn von ADR 0032). Dateien, die nicht dem
 Namensmuster entsprechen, fasst der Server nie an.
 
@@ -794,6 +798,7 @@ Kanäle: `live_recording_done`, `live_recording_failed`).
 | Hauptprofil hat die PIN eines Profils ohne Altersgrenze ersetzt oder entfernt (LTV-009.15, E-28-63 (b)), Ereignisart «PIN geändert» | dieses Profil | nur Glocke | `profile_pin_changed` / – |
 | Termin verschoben, nicht eindeutig, nicht mehr im Programm | Profil | nur Glocke (`09` Abschnitt 6.3) | `live_schedule_moved`, `live_schedule_unclear` |
 | Termin gerät in einen Konflikt | Profil | nur Glocke (4.3) | `live_schedule_conflict` |
+| Sender gelöscht, Termine abgesagt (`channel_deleted`, `07` 10.4); eine Meldung je Profil und Sender mit der Zahl der Termine (achter Nachtrag zu Frage 37) | Profil | nur Glocke | `live_channel_gone` / – |
 | Speicherort voll, fehlt, Reserve unterschritten | Administratoren | bestehendes Ereignis «Fehler» mit Entprellung (`04` Abschnitt 10.2) | – |
 | Sender einer laufenden oder in 30 Minuten beginnenden Aufnahme länger als 10 Minuten gestört | Administratoren | bestehendes Ereignis «Fehler» | – |
 | verwaiste Dateien gefunden | Administratoren | nur Verwaltung | – |
@@ -821,7 +826,7 @@ an das Hauptprofil für ein erwachsenes Profil enthält keinen Titel (Bytesuche,
 | **Update bei laufender Aufnahme** | Vor dem Auslösen fragt die Verwaltung `live`, ob Aufnahmen laufen oder in den nächsten **15 Minuten** beginnen (`04` 14.8); dann Warnung mit Bestätigung (entschieden am 28. November 2026, E-28-48 (a)). Nach dem Update: wie Neustart, mit Lücke. | `04` Abschnitt 9, F-6 |
 | **Quelle entfernt oder geändert** | Ihre Empfänger enden innert 5 Sekunden, auch mit laufender Aufnahme; Lücke «Quelle entfernt», Ersatzquelle einer anderen Quelle oder «unvollständig» (K-4a). Die Verwaltung nennt vor der Bestätigung die Zahl laufender Aufnahmen ohne Profil und Titel. | T-29, `12` |
 | **Sender deaktiviert** | Laufende Aufnahmen laufen bis zum geplanten Ende weiter, eine Sofortaufnahme höchstens bis zu ihrer Höchstdauer (T-29); neue Termine schlagen fehl (K-4). Die Verwaltung zeigt beim Deaktivieren die Zahl laufender Aufnahmen ohne Profil und Titel und bietet «sofort beenden» an. | T-29 |
-| **Pause von Jobarten** | hält nie eine Aufnahme an: Planer und Schreiber laufen im Dienst, nicht im Jobsystem. Pausiert sind höchstens Termine berechnen, Aufbewahrung, Dateien entfernen, Prüfung auf verwaiste Dateien. | T-1, `04` Abschnitt 10.1 |
+| **Pause von Jobarten** | hält nie eine Aufnahme an: Planer und Schreiber laufen im Dienst, nicht im Jobsystem. Pausiert sind höchstens Termine berechnen, Aufbewahrung und Dateien entfernen; die Prüfung auf verwaiste Dateien ist keine Jobart (10.7). | T-1, `04` Abschnitt 10.1 |
 | **Herunterfahren** | Docker beendet nach 10 Sekunden hart, solange `compose.yaml` keine Stoppfrist setzt (`04` Abschnitt 5.3). `live` beginnt beim Signal **gleichzeitig** mit dem Warten auf offene Anfragen (gebaut: `server/cmd/slouchcat/main.go:68`, 10 Sekunden) seinen eigenen Abschluss: keine neuen Aufnahmen, je Schreiber Rückstau und Puffer schreiben, `fdatasync`, Index schliessen, gesicherten Stand in die Datenbank (Ziel unter 3 Sekunden für alle, `04` 14.8, Annahme), dann FFmpeg beenden. Die Aufnahmen bleiben «läuft», damit der Start sie fortsetzt. Mit Stufe 5 bekommt die Standard-Compose-Datei `stop_grace_period: 30s` (`04` 14.8). | `04` Abschnitt 5.3, 10.6 |
 | **Harter Abbruch** (Stromausfall, `kill -9`) | TS bleibt lesbar; beim Start 5.7 | – |
 
@@ -1162,13 +1167,15 @@ die wichtigsten für dieses Papier:
 
 - **3.1, 3.2:** Der Planer ist ein Zeitgeber im Aufnahmedienst `internal/live/dvr`; die tägliche Konfliktprüfung
   läuft dort um 04:00 Serverzeit und nach jedem Start (Z-23). Eine Jobart «Prüfung auf verwaiste Dateien» gibt es nicht;
-  gezählt wird täglich im Speicherort und auf «Jetzt prüfen» (Z-4, X-8).
+  gezählt wird täglich im Speicherort und auf «Jetzt prüfen» (Z-4; von Marco mit dem achten Nachtrag zu Frage 37
+  bestätigt, X-8, 3.1, 10.7 und 12 nachgeführt).
 - **3.6, 2.2:** Eine Sofortaufnahme beginnt mit dem ersten Keyframe an der Live-Kante; die Zeit bis dahin ist keine
   Lücke, eine vom Profil gestoppte Sofortaufnahme mit Daten ist «fertig».
 - **5.2, 5.7:** Index mit 16-Byte-Kopf und 40-Byte-Sätzen mit CRC-32; ein nicht lesbarer Rest wird aus dem TS neu
   gebaut, höchstens 30 Sekunden beim Start (Z-8).
-- **5.4:** Die Lücke `storage_full` endet mit der Prüfung alle 30 Sekunden, nicht innert einer Bildgruppe und einer
-  Sekunde wie `AK-L-027` (b) verlangt (Widerspruch gemeldet).
+- **5.4:** Während einer Lücke `storage_full` prüft der Schreiber den Platz jede Sekunde, sonst (auch bei
+  `storage_missing`) alle 30 Sekunden; die Lücke endet höchstens eine Bildgruppe und 1 Sekunde nach freiem Platz
+  (`AK-L-027` (b), achter Nachtrag zu Frage 37).
 - **7:** Wie gebaut; das Hauptprofil löscht auch über `deleteLiveRecordings` nur Aufnahmen nach A-12, jede andere
   Anfrage ohne Recht ist dasselbe 404.
 - **10:** Ab Werk kein Ort (Z-3), Marker `.slouchcat-live-store` (Z-15); die Bibliothek lehnt den Ort und jeden Ordner
