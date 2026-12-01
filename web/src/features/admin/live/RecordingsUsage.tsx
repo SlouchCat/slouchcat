@@ -71,7 +71,13 @@ export function RecordingsUsage({
       key: 'account',
       header: t('admin.live.storage.usage.account'),
       rowHeader: true,
-      cell: (account) => account.email,
+      // An address never breaks inside a word: it ends in «…» where the column is short, the whole
+      // of it in its title and for screen readers (review R2).
+      cell: (account) => (
+        <span className={styles.email} title={account.email}>
+          {account.email}
+        </span>
+      ),
     },
     {
       key: 'quota',

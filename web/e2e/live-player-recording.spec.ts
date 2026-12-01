@@ -417,3 +417,16 @@ test('LS-10 on a phone: the line above the timeline names the gap (N1)', async (
   await expect(line).toBeVisible();
   expect(await line.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 });
+
+test('LS-10 at 768 px: the line of a running recording fits (N1)', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const server = new Server(detail({ state: 'recording' }));
+  server.running = true;
+  await open(page, server);
+  await playing(page);
+  await page.mouse.move(100, 300);
+  // The chip says it runs; the line names the parts, whole.
+  const line = page.getByText('Vorlauf und Nachlauf heller · 1 Lücke schraffiert', { exact: true });
+  await expect(line).toBeVisible();
+  expect(await line.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});

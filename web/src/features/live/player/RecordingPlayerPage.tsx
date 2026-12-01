@@ -327,12 +327,13 @@ function RecordingPlayer({ recording }: { recording: LiveRecording }) {
     ...(gaps.length > 0 ? [t('live.rec.player.gaps', { count: gaps.length })] : []),
     ...(segments.intro || segments.outro ? [t('live.rec.player.padding')] : []),
   ];
+  // A running recording says so in the chip «Aufnahme läuft» above: the line names only the parts
+  // (at 768 px the long words of a growing recording did not fit, review N1).
   const lineLabel = phone
     ? (lineParts[0] ?? (growing ? t('live.rec.player.running') : t('live.rec.player.whole')))
-    : [
-        growing ? t('live.rec.player.growing') : t('live.rec.player.whole'),
-        ...lineParts.reverse(),
-      ].join(' · ');
+    : growing
+      ? lineParts.reverse().join(' · ') || t('live.rec.player.running')
+      : [t('live.rec.player.whole'), ...lineParts.reverse()].join(' · ');
   const error = snapshot.error;
   const errorText = (() => {
     switch (error?.kind) {

@@ -666,3 +666,13 @@
   letter-spacing: var(--sc-font-letter-spacing-caps);
   text-transform: uppercase;
 }
+
+/* LA-16 «Belegung je Konto»: the address of an account on one line, cut with «…», never inside a
+   word (the table's fixed layout would break it anywhere). */
+.email {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

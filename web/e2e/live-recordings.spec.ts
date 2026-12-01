@@ -308,7 +308,10 @@ test('LS-08: storage, filters and order in the address, «Läuft», failed and a
   await expect(page.getByText('Frei: 9 GB')).toBeVisible();
   // «Läuft» on top, then the grid; the failed one folded with its number.
   await expect(page.getByRole('heading', { level: 2, name: 'Läuft' })).toBeVisible();
-  await expect(page.getByText('Nimmt auf: 20:15–21:45 · 1 GB bisher')).toBeVisible();
+  // The running card: its time, and the size so far on a line of its own (review R1).
+  const writing = page.locator('li').filter({ hasText: 'Testsendung Alpha' }).first();
+  await expect(writing.getByText('20:15–21:45', { exact: true })).toBeVisible();
+  await expect(writing.getByText(/^1\sGB bisher$/)).toBeVisible();
   await expect(page.getByRole('link', { name: /Testsendung Beta/ })).toBeVisible();
   await expect(page.getByText('Wird am 27.12. gelöscht')).toBeVisible();
   await expect(page.getByText('Nicht aufgenommen: Der Speicher des Kontos war voll.')).toBeHidden();
@@ -450,14 +453,21 @@ test('LS-09: gaps in words and on the time line, tracks, LD-11 and «Aufnahme be
   // A running one: «Aufnahme beenden» instead of «Löschen».
   await page.goto(`/live/recordings/${RUNNING}`);
   await expect(page.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
-  // «Aufnahme beenden» asks first (LD-06, review M4): nothing stops before «Nur stoppen».
+  // «Aufnahme beenden» asks first (reviews M4 and R3): nothing stops before «Nur stoppen, behalten»,
+  // the main button; deleting is a third, quiet choice.
   await page.getByRole('button', { name: 'Aufnahme beenden' }).click();
-  const ask = page.getByRole('dialog', { name: 'Aufnahme löschen?' });
+  const ask = page.getByRole('dialog', { name: 'Aufnahme beenden' });
   await expect(ask).toBeVisible();
+  // Opened by a pointer: the focus is there, its ring shows only for the keyboard.
+  await expect(ask.getByRole('button', { name: 'Weiter aufnehmen' })).toBeFocused();
+  await expect(ask.getByRole('button', { name: 'Stoppen und löschen' })).not.toHaveCSS(
+    'background-color',
+    'rgb(242, 119, 122)',
+  );
   expect(
     calls.some((call) => call.method === 'POST' && call.url === `/recordings/${RUNNING}/stop`),
   ).toBe(false);
-  await ask.getByRole('button', { name: 'Nur stoppen' }).click();
+  await ask.getByRole('button', { name: 'Nur stoppen, behalten' }).click();
   await expect(page.getByText('Aufnahme beendet. Sie bleibt gespeichert.')).toBeVisible();
   expect(
     calls.some((call) => call.method === 'POST' && call.url === `/recordings/${RUNNING}/stop`),
@@ -756,7 +766,16 @@ test('LS-08 on a phone: the size on its own line (N2), «Löschen» of a selecti
   await expect(beta).toContainText('120 Min.');
   // The name of the card begins with the channel: the initials of the logo are no words (N12).
   await expect(beta.getByRole('link')).toHaveAccessibleName(/^1 Testkanal 1 Testsendung Beta/);
-  await expect(beta.getByText(/^4\sGB · /)).toBeVisible();
+  // Size and retention each whole on a line of their own (review R1).
+  for (const line of [beta.getByText(/^4\sGB$/), beta.getByText('Wird am 27.12. gelöscht')]) {
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  }
+  // The running card: its time, and «1 GB bisher» on a line of its own, nothing cut (N2).
+  const alpha = page.locator('li').filter({ hasText: 'Testsendung Alpha' }).first();
+  const soFar = alpha.getByText(/^1\sGB bisher$/);
+  await expect(soFar).toBeVisible();
+  expect(await soFar.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   // A selection on a phone: «Löschen» stands as a button, no menu of one entry.
   await page.getByRole('button', { name: 'Auswählen' }).click();
   await page.getByRole('checkbox', { name: /Testsendung Beta/ }).click();

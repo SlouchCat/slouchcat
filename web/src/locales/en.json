@@ -11601,7 +11601,6 @@
         "ofProfile": "Recording of {{name}}",
         "noProgress": "Progress is not saved",
         "whole": "Whole recording",
-        "growing": "Still recording, the timeline grows",
         "padding": "Pre- and post-roll lighter",
         "gaps_one": "{{count}} gap hatched",
         "gaps_other": "{{count}} gaps hatched",
@@ -12065,7 +12064,8 @@
         "empty": "The profiles {{names}} have no recordings.",
         "playLabel": "Play “{{title}}”",
         "deleteLabel": "Delete “{{title}}”"
-      }
+      },
+      "sizeSoFar": "{{size}} so far"
     }
   }
 }

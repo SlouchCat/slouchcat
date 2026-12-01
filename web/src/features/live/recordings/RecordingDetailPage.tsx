@@ -139,15 +139,13 @@ export function RecordingDetailPage() {
                 ownerName: other?.profileName,
               })
             }
-            // «Aufnahme beenden» asks first, as everywhere (LD-06: «Nur stoppen» or «Stoppen und
-            // löschen», review M4).
+            // «Aufnahme beenden» asks first, as everywhere: keep recording, stop and keep it, or
+            // delete it as well (reviews M4 and R3).
             onStop={() =>
               remove.ask({
-                kind: 'recording',
+                kind: 'stop',
                 id: data.id,
                 title: data.title,
-                bytes: data.bytes,
-                running: true,
                 ownerName: other?.profileName,
               })
             }

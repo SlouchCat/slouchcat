@@ -11601,7 +11601,6 @@
         "ofProfile": "Aufnahme von {{name}}",
         "noProgress": "Fortschritt wird nicht gespeichert",
         "whole": "Ganze Aufnahme",
-        "growing": "Aufnahme läuft, die Zeitleiste wächst",
         "padding": "Vorlauf und Nachlauf heller",
         "gaps_one": "{{count}} Lücke schraffiert",
         "gaps_other": "{{count}} Lücken schraffiert",
@@ -12065,7 +12064,8 @@
         "empty": "Die Profile {{names}} haben keine Aufnahmen.",
         "playLabel": "«{{title}}» abspielen",
         "deleteLabel": "«{{title}}» löschen"
-      }
+      },
+      "sizeSoFar": "{{size}} bisher"
     }
   }
 }

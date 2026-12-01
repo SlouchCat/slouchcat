@@ -569,6 +569,17 @@ for (const [width, height] of [
       await expect(cards.getByRole('listitem')).toHaveCount(3);
       await expect(cards.getByRole('listitem').first()).toContainText('Geplant in 7 Tagen');
     } else {
+      // An address on one line, never broken inside a word; the whole of it in its title (R2).
+      const email = page
+        .getByRole('table', { name: 'Belegung der Aufnahmen je Konto' })
+        .getByText('familie@example.test', { exact: true });
+      await expect(email).toHaveAttribute('title', 'familie@example.test');
+      const lines = await email.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
       const frame = await page
         .getByRole('table', { name: 'Belegung der Aufnahmen je Konto' })
         .evaluate((table) => {

@@ -250,14 +250,20 @@ test('LS-07: ● records now (LD-04, R), «Nimmt auf» with its menu stops it (L
   await arrowTo(page, stopItem);
   await expectVisibleFocus(page);
   await page.keyboard.press('Enter');
-  const stopDialog = page.getByRole('dialog', { name: 'Aufnahme löschen?' });
+  // «Aufnahme beenden» asks as in the TV app (review R3): keep recording, stop and keep it, or
+  // delete it as well; the focus on «Weiter aufnehmen», the main button «Nur stoppen, behalten».
+  const stopDialog = page.getByRole('dialog', { name: 'Aufnahme beenden' });
   await expect(stopDialog).toBeVisible();
   await expect(
-    stopDialog.getByText('«Testsendung Alpha» wird noch aufgenommen. Stoppen und löschen?'),
+    stopDialog.getByText('«Testsendung Alpha» läuft noch. Beenden, behalten oder auch löschen?'),
   ).toBeVisible();
-  // The focus starts on the harmless button.
-  await expectFocusOn(page, stopDialog.getByRole('button', { name: 'Abbrechen' }));
-  await tabTo(page, stopDialog.getByRole('button', { name: 'Nur stoppen' }));
+  await expect(stopDialog.getByRole('button')).toHaveText([
+    'Weiter aufnehmen',
+    'Stoppen und löschen',
+    'Nur stoppen, behalten',
+  ]);
+  await expectFocusOn(page, stopDialog.getByRole('button', { name: 'Weiter aufnehmen' }));
+  await tabTo(page, stopDialog.getByRole('button', { name: 'Nur stoppen, behalten' }));
   await page.keyboard.press('Enter');
   await expect(stopDialog).toHaveCount(0);
   expect(server.stops).toEqual([RUNNING]);

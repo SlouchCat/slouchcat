@@ -172,8 +172,8 @@ export function useRecordEntries() {
   );
   const time = useCallback((prefill: ManualPrefill) => createManual(prefill), [createManual]);
   const stop = useCallback(
-    (row: Pick<LiveRecordingBrief, 'id' | 'title' | 'bytes'>) =>
-      ask({ kind: 'recording', id: row.id, title: row.title, bytes: row.bytes, running: true }),
+    (row: Pick<LiveRecordingBrief, 'id' | 'title'>) =>
+      ask({ kind: 'stop', id: row.id, title: row.title }),
     [ask],
   );
 
