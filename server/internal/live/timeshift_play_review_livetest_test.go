@@ -85,10 +85,11 @@ func TestTimeshiftPlaySegmentOfAHangingLocation(t *testing.T) {
 	}
 	start := time.Now()
 	_, err := v.fetch(l.segs[1])
-	if errors.Is(err, model.ErrNotFound) || !errors.Is(err, timeshift.ErrNotResponding) {
+	// The API answers it with 503 live_storage_unavailable, never 404 or 500 (review M-2).
+	if errors.Is(err, model.ErrNotFound) || !errors.Is(err, timeshift.ErrNotResponding) || !errors.Is(err, model.ErrLiveStorageUnavailable) {
 		t.Fatalf("segment on a hanging location after %v: %v", time.Since(start), err)
 	}
-	if _, err := v.fetch(l.segs[len(l.segs)-1]); !errors.Is(err, timeshift.ErrNotResponding) {
+	if _, err := v.fetch(l.segs[len(l.segs)-1]); !errors.Is(err, timeshift.ErrNotResponding) || !errors.Is(err, model.ErrLiveStorageUnavailable) {
 		t.Errorf("another segment while a read hangs: %v", err)
 	}
 	if !te.sess.Alive(v.ls.ID) || b.Err() != nil {

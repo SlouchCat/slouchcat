@@ -344,3 +344,51 @@ func sharedInodes(t *testing.T, a, b string) int {
 	}
 	return n
 }
+
+// SM-37 for seekLiveSession with running sessions (review of P8/P9, L-3 and the surviving mutation
+// in session_seek.go): the own live session of a profile that got «Timeshift» only after its tune
+// has no buffer, and the own session with a buffer of a profile whose «Timeshift» went off: both
+// are the 404 of an unknown session, byte for byte, never 410 or 200.
+func TestLiveTimeshiftSeekWithoutBufferSim(t *testing.T) {
+	s := newSimTimeshift(t)
+	h, f := s.h, s.pf.f
+	setRight := func(profile int64, on int) {
+		t.Helper()
+		if _, err := f.DB.Write.ExecContext(t.Context(), `UPDATE profiles SET can_live_timeshift = ? WHERE id = ?`, on, profile); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seek := func(token, id string) (int, string) {
+		rec := send(t, h, http.MethodPost, BasePath+"/live/sessions/"+id+"/seek", token, fmt.Sprintf(`{"positionDateTime":%d}`, time.Now().UnixMilli()), nil)
+		return rec.Code, liveProblemBody(t, rec.Body.Bytes())
+	}
+	_, want := seek("pg18", liveUnknownSession)
+
+	// PG18 tunes without «Timeshift», then gets it: the running tune keeps no buffer.
+	setRight(f.PG18.ID, 0)
+	rec := send(t, h, http.MethodPost, BasePath+"/live/sessions", "pg18", fmt.Sprintf(`{"channelId":%d,"capabilities":`+
+		`{"video":["h264"],"audio":["aac"],"hls":"mse"}}`, s.ch1), nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("createLiveSession: %d %s", rec.Code, rec.Body.String())
+	}
+	var late gen.LiveSession
+	decode(t, rec, &late)
+	if late.Timeshift == nil || late.Timeshift.Enabled || late.Timeshift.Reason == nil || *late.Timeshift.Reason != gen.LiveTimeshiftReasonNoRight {
+		t.Fatalf("session without the right: %+v", late.Timeshift)
+	}
+	s.waitLive(t, late, "pg18")
+	setRight(f.PG18.ID, 1)
+	if code, body := seek("pg18", late.Id); code != http.StatusNotFound || body != want {
+		t.Errorf("own running session without a buffer: %d %s, want the 404 of an unknown session", code, body)
+	}
+
+	// P18 with a buffer loses «Timeshift» on its profile: the same 404, the session plays on.
+	a, _ := s.tsStart(t, "p18", s.ch2)
+	setRight(f.P18.ID, 0)
+	if code, body := seek("p18", a.Id); code != http.StatusNotFound || body != want {
+		t.Errorf("own session with a buffer, profile without the right: %d %s, want the 404 of an unknown session", code, body)
+	}
+	if hb := s.tsBeat(t, a.Id, "p18", `{"playing":true}`); hb.State != gen.LiveSessionStateLive && hb.State != gen.LiveSessionStateShifted {
+		t.Errorf("the session after the right went off: %+v", hb)
+	}
+}
