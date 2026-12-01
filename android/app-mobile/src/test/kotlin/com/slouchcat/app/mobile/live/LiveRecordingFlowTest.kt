@@ -177,6 +177,7 @@ class LiveRecordingFlowTest {
         waitFor(hasTestTag(LiveScheduledKeys.change("a1")))
         compose.reach(hasTestTag(LiveScheduledKeys.change("a1"))).performClick()
         waitFor(hasText(s(R.string.live_recordings_plan_changeTitle)) and isHeading())
+        compose.reach(hasTestTag(LiveRecordingSheetKeys.FOLD_POST)).performClick()
         compose.reach(hasTestTag(LiveRecordingSheetKeys.post(15))).performClick()
         compose.onNodeWithTagSafe(LiveRecordingSheetKeys.SUBMIT).performClick()
         until { recordings.updates.isNotEmpty() }

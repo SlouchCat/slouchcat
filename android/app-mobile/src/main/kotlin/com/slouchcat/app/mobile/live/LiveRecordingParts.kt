@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,12 +92,18 @@ fun RecordDot(modifier: Modifier = Modifier, size: Dp = 10.dp) {
 /** «1 Std. 42 Min.», «25 Min.» of [ms]. */
 @Composable
 fun lengthText(ms: Long): String {
+    // In the units of the live pages («Min.», review N9), never broken inside («1 Std. 42 Min.»).
     val minutes = (ms.coerceAtLeast(0) + MINUTE_MS / 2) / MINUTE_MS
-    return when {
-        minutes >= MINUTES_PER_HOUR && minutes % MINUTES_PER_HOUR == 0L -> stringResource(R.string.format_hours, (minutes / MINUTES_PER_HOUR).toString())
-        minutes >= MINUTES_PER_HOUR -> stringResource(R.string.format_hoursMinutes, (minutes / MINUTES_PER_HOUR).toString(), (minutes % MINUTES_PER_HOUR).toString())
-        else -> stringResource(R.string.format_minutes, minutes.toString())
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val format = android.icu.text.MeasureFormat.getInstance(locale, android.icu.text.MeasureFormat.FormatWidth.SHORT)
+    val hours = minutes / MINUTES_PER_HOUR
+    val rest = minutes % MINUTES_PER_HOUR
+    val text = when {
+        hours > 0 && rest > 0 -> format.formatMeasures(android.icu.util.Measure(hours, android.icu.util.MeasureUnit.HOUR), android.icu.util.Measure(rest, android.icu.util.MeasureUnit.MINUTE))
+        hours > 0 -> format.format(android.icu.util.Measure(hours, android.icu.util.MeasureUnit.HOUR))
+        else -> pluralCount(R.plurals.live_recordings_plan_minutes, minutes.toInt())
     }
+    return text.replace(' ', '\u00A0')
 }
 
 /** «20:15–21:45» of a recording; «ab 20:15» while it has no end (until stopped). */
@@ -193,13 +200,15 @@ fun RecordingRow(
     val title = r.subtitle?.let { stringResource(R.string.live_recordings_titleWithSubtitle, r.title, it) } ?: r.title
     val meta = recordingMeta(r)
     val chooseLabel = title + " " + stringResource(R.string.live_recordings_choose)
+    // What a screen reader says of the row: the badges and the retention (or the note) too (review M7).
+    val spoken = (listOf(title, meta) + rowBadges(r, showProgress).map { it.first } + listOf(note ?: retentionText(r.retention))).joinToString(sep)
     val main = if (choosing) {
         Modifier
             .toggleable(value = chosen, role = Role.Checkbox, onValueChange = { onToggle() })
             .semantics { contentDescription = chooseLabel }
             .testTag(LiveRecordingKeys.choose(r.id))
     } else {
-        Modifier.clickable(role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = title + sep + meta }
+        Modifier.clickable(role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = spoken }
     }
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(LiveRecordingKeys.row(r.id)), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).then(main).padding(start = gutter(), top = 8.dp, bottom = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +228,7 @@ fun RecordingRow(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(meta, style = SlouchcatType.caption, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = SlouchcatType.caption, color = c.tx2, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 RowBadges(r, showProgress)
                 Text(note ?: retentionText(r.retention), style = SlouchcatType.caption, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -232,16 +241,20 @@ fun RecordingRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The badges of a row (words and tone): «Nimmt auf», «Unvollständig», «Abgebrochen», «Dateien fehlen», «Neu». */
 @Composable
-private fun RowBadges(r: LiveRecordingBrief, withNew: Boolean) {
-    val badges = buildList {
+private fun rowBadges(r: LiveRecordingBrief, withNew: Boolean): List<Pair<String, BadgeTone>> = buildList {
         if (r.state.running) add(stringResource(R.string.live_recordings_state_recording) to BadgeTone.Accent)
         if (r.state == LiveRecordingState.INCOMPLETE) add(stringResource(R.string.live_recordings_state_incomplete) to BadgeTone.Neutral)
         if (r.state == LiveRecordingState.CANCELLED) add(stringResource(R.string.live_recordings_state_cancelled) to BadgeTone.Neutral)
         if (r.filesMissing == true) add(stringResource(R.string.live_recordings_filesMissing) to BadgeTone.Neutral)
         if (withNew && r.unwatched && !r.state.running && r.state !in LIVE_RECORDING_PLANNED && r.state != LiveRecordingState.FAILED) add(stringResource(R.string.live_recordings_new) to BadgeTone.Accent)
     }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RowBadges(r: LiveRecordingBrief, withNew: Boolean) {
+    val badges = rowBadges(r, withNew)
     if (badges.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((text, tone) in badges) Badge(text, tone = tone)
@@ -385,20 +398,34 @@ fun RecordingTimelineBar(
             .fillMaxWidth()
             .height(12.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(c.tx2)
+            .background(c.tx)
             .drawBehind {
                 val w = size.width
                 val pre = ((programmeFrom - start) / span).coerceIn(0f, 1f)
                 val post = ((programmeTo - start) / span).coerceIn(0f, 1f)
-                // The padding around the programme lighter (the ground), the programme itself darker.
-                drawRect(c.tx3, topLeft = androidx.compose.ui.geometry.Offset(pre * w, 0f), size = androidx.compose.ui.geometry.Size((post - pre) * w, size.height))
+                // The padding around the programme lighter (the ground), the programme itself in the accent (review N4).
+                drawRect(c.accent, topLeft = androidx.compose.ui.geometry.Offset(pre * w, 0f), size = androidx.compose.ui.geometry.Size((post - pre) * w, size.height))
                 for ((from, to) in gaps) {
                     val a = ((from - start) / span).coerceIn(0f, 1f) * w
-                    val b = (((to - start) / span).coerceIn(0f, 1f) * w).coerceAtLeast(a + MIN_GAP_PX)
+                    val b = (((to - start) / span).coerceIn(0f, 1f) * w).coerceAtLeast(a + MIN_GAP.toPx())
                     drawRect(c.s1, topLeft = androidx.compose.ui.geometry.Offset(a, 0f), size = androidx.compose.ui.geometry.Size(b - a, size.height))
                     clipRect(left = a, right = b) { stripes(GAP_STRIPE) }
                 }
             }
+            .clearAndSetSemantics {},
+    )
+}
+
+/** A swatch of the legend under the line: the padding, or a gap hatched (review N4). */
+@Composable
+fun LegendSwatch(gap: Boolean) {
+    val c = SlouchcatTheme.colors
+    Box(
+        Modifier
+            .size(width = 16.dp, height = 10.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(if (gap) c.s1 else c.tx)
+            .drawBehind { if (gap) stripes(GAP_STRIPE) }
             .clearAndSetSemantics {},
     )
 }
@@ -414,5 +441,109 @@ fun ToolButton(text: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier:
 }
 
 private const val MINUTES_PER_HOUR = 60L
-private const val MIN_GAP_PX = 3f
+private val MIN_GAP = 3.dp
 private val PICTURE_WIDTH = 96.dp
+
+/** The icons of the recordings (mockup `core.js` `record`, `stop`, `calendar`), as the TV app draws them. */
+object RecordingIcons {
+    val Record: androidx.compose.ui.graphics.vector.ImageVector by lazy { com.slouchcat.core.design.slouchcatIcon("record", """<circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/>""") }
+    val Stop: androidx.compose.ui.graphics.vector.ImageVector by lazy { com.slouchcat.core.design.slouchcatIcon("stop", """<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>""") }
+    val Calendar: androidx.compose.ui.graphics.vector.ImageVector by lazy { com.slouchcat.core.design.slouchcatIcon("calendar", """<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>""") }
+}
+
+/** Test tag of the record symbol (where a page shows «Aufnehmen»). */
+const val RECORD_ICON = "live-record-icon"
+
+/**
+ * The buttons of a sheet (`SheetActions`): side by side while they fit; three of them, a large
+ * font or a narrow screen put them under each other at full width, so no word breaks (review H1, N1).
+ */
+@Composable
+fun SheetButtons(count: Int, content: @Composable (Modifier) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(start = gutter(), end = gutter(), top = 14.dp)) {
+        val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT
+        val stacked = count >= 3 || large || maxWidth < NARROW_SHEET
+        if (stacked) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** A row of a menu sheet (an action, not a choice: no «ausgewählt», review N6). */
+@Composable
+fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+    val c = SlouchcatTheme.colors
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = gutter(), vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Text(text, style = SlouchcatType.rowTitle, color = c.tx)
+        if (detail != null) Text(detail, style = SlouchcatType.caption, color = c.tx2)
+    }
+}
+
+/**
+ * A choice of a dialog closed to one line with its value (`14` 5.1 «Vorlauf [Standard (2 Min.) ▾]»,
+ * Marco's rule «zugeklappt»): a tap opens the choices below it, a choice closes it again (review N12).
+ */
+@Composable
+fun ChoiceFold(label: String, value: String, tag: String, content: @Composable (close: () -> Unit) -> Unit) {
+    val c = SlouchcatTheme.colors
+    val openState = androidx.compose.runtime.saveable.rememberSaveable(tag) { androidx.compose.runtime.mutableStateOf(false) }
+    val open = openState.value
+    val state = androidx.compose.ui.res.stringResource(if (open) R.string.app_state_expanded else R.string.app_state_collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button) { openState.value = !open }
+            .semantics(mergeDescendants = true) { stateDescription = state }
+            .padding(horizontal = gutter(), vertical = 8.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = SlouchcatType.caption, color = c.tx2)
+            Text(value, style = SlouchcatType.rowTitle, color = c.tx)
+        }
+        com.slouchcat.core.design.SlouchcatIconImage(if (open) SlouchcatIcon.Up else SlouchcatIcon.Down, contentDescription = null, size = 20.dp, tint = c.tx2)
+    }
+    if (open) content { openState.value = false }
+}
+
+/** «h:mm» of a running time («0:29», «1:05»), as the concept writes «Nimmt auf · 0:29» (review N9). */
+fun hoursMinutes(ms: Long): String {
+    val minutes = ms.coerceAtLeast(0) / MINUTE_MS
+    return "%d:%02d".format(java.util.Locale.ROOT, minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
+}
+
+private const val LARGE_FONT = 1.3f
+private val NARROW_SHEET = 340.dp
+
+/** `ListRow` with an icon of the live area's own set (the record symbol in the sheet of a programme). */
+@Composable
+fun IconListRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = gutter(), vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.s2), contentAlignment = Alignment.Center) {
+            com.slouchcat.core.design.SlouchcatIconImage(icon, contentDescription = null, size = 22.dp, tint = if (icon === RecordingIcons.Record) SlouchcatTokens.Color.Live.Record.Base else c.tx2, modifier = if (icon === RecordingIcons.Record) Modifier.testTag(RECORD_ICON) else Modifier)
+        }
+        Text(title, style = SlouchcatType.rowTitle, color = c.tx, modifier = Modifier.weight(1f))
+        com.slouchcat.core.design.SlouchcatIconImage(SlouchcatIcon.Right, contentDescription = null, size = 18.dp, tint = c.tx3)
+    }
+}

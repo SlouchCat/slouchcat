@@ -219,6 +219,9 @@ internal fun NavGraphBuilder.recordingPages(
                     override fun onStop(row: LiveRecordingBrief) {
                         vm.writes.stop(row.id)
                     }
+                    override fun onStopAndDelete(row: LiveRecordingBrief) {
+                        vm.writes.stopAndDelete(row.id)
+                    }
                     override fun onMore() = vm.onNearEnd()
                     override fun onMoreFailed() = vm.onNearEndFailed()
                     override fun onRetry() = vm.retry()
@@ -248,8 +251,7 @@ internal fun NavGraphBuilder.recordingPages(
             snackbar = snackbar,
             events = object : LiveRecordingEvents {
                 override fun onBack() = navigator.back()
-                override fun onPlay(play: LiveRecordingPlay, fromStart: Boolean) =
-                    play(route.id, if (play is LiveRecordingPlay.Resume && !fromStart) LiveRecordingPlayRoute.RESUME else LiveRecordingPlayRoute.START)
+                override fun onPlay(from: String) = play(route.id, from)
                 override fun onStop() {
                     vm.onStop()
                 }
@@ -342,6 +344,7 @@ internal fun NavGraphBuilder.recordingPages(
                     vm.onDelete(row)
                 }
                 override fun onRetry() = vm.retry()
+                override fun onOpenRecording(row: LiveRecordingBrief) = navigator.navigate(LiveRecordingRoute(row.id))
             },
         )
     }

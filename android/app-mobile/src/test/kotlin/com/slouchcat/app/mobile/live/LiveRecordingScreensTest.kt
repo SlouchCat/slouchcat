@@ -139,6 +139,9 @@ class LiveRecordingsScreenTest {
         compose.reach(hasText(s(R.string.live_recordings_profilesLink))).assertExists()
         compose.reveal(compose.onNode(hasText(s(R.string.live_recordings_filter_failed) + " 1") and hasClickAction())).assertExists()
         compose.reach(hasTestTag(LiveRecordingsKeys.stop("r1"))).performClick()
+        // «Aufnahme beenden» asks first (LD-06, review M2): nothing stops before «Nur stoppen».
+        assertTrue(events.isEmpty())
+        compose.onNodeWithTag(LiveRecordingSheetKeys.STOP_ONLY).performClick()
         // The failed ones are closed: no «Entfernen» until the section opens.
         assertTrue(compose.onAllNodes(hasTestTag(LiveRecordingsKeys.remove("r4"))).fetchSemanticsNodes().isEmpty())
         compose.reach(hasTestTag(LiveRecordingsKeys.FAILED)).performClick()
@@ -184,7 +187,7 @@ class LiveRecordingScreenTest {
     private val events = mutableListOf<String>()
     private val recorder = object : LiveRecordingEvents {
         override fun onBack() { events += "back" }
-        override fun onPlay(play: LiveRecordingPlay, fromStart: Boolean) { events += "play:${play is LiveRecordingPlay.Resume}:$fromStart" }
+        override fun onPlay(from: String) { events += "play:$from" }
         override fun onStop() { events += "stop" }
         override fun onStopAndDelete() { events += "stopAndDelete" }
         override fun onDelete() { events += "delete" }
@@ -233,7 +236,7 @@ class LiveRecordingScreenTest {
         compose.onNodeWithTag(LiveRecordingSheetKeys.SUBMIT).performClick()
         compose.reach(hasTestTag(LiveRecordingDetailKeys.DELETE)).performClick()
         compose.onNodeWithTag(LiveRecordingSheetKeys.SUBMIT).performClick()
-        assertEquals(listOf("play:true:false", "play:true:true", "retention:30", "delete"), events)
+        assertEquals(listOf("play:resume", "play:start", "retention:30", "delete"), events)
     }
 
     @Test @Config(qualifiers = PHONE)
@@ -249,6 +252,9 @@ class LiveRecordingScreenTest {
         compose.reach(hasTestTag(LiveRecordingDetailKeys.DELETE)).performClick()
         compose.onNodeWithTag(LiveRecordingSheetKeys.STOP_ONLY).performClick()
         compose.reach(hasTestTag(LiveRecordingDetailKeys.STOP)).performClick()
+        // «Aufnahme beenden» asks first (LD-06, review M2).
+        assertEquals(listOf("stop"), events)
+        compose.onNodeWithTag(LiveRecordingSheetKeys.STOP_ONLY).performClick()
         assertEquals(listOf("stop", "stop"), events)
     }
 

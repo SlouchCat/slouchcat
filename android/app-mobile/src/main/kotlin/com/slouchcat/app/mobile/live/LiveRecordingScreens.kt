@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -77,7 +78,6 @@ import com.slouchcat.core.browse.live.toBrief
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SectionTitle
-import com.slouchcat.core.design.SheetActions
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatChip
@@ -136,6 +136,9 @@ interface LiveRecordingsEvents {
     fun chosenQuestion(): LiveDeleteQuestion
     fun onDelete(question: LiveDeleteQuestion)
     fun onStop(row: LiveRecordingBrief)
+
+    /** LD-06 of a running one: «Stoppen und löschen» (review M2). */
+    fun onStopAndDelete(row: LiveRecordingBrief) = Unit
     fun onMore()
     fun onMoreFailed()
     fun onRetry()
@@ -212,10 +215,11 @@ fun LiveRecordingsScreen(
     val rows = running.loaded + grid.loaded + failed.loaded
     val now = rememberNow()
     LivePage(stringResource(R.string.live_recordings_title), LiveTab.Recordings, events::onTab, snackbar, guide = guide) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val nothing = ui.counts?.let { it.all == 0 && it.failed == 0 && it.recording == 0 } == true && running.loaded.isEmpty() && grid.loaded.isEmpty() && failed.loaded.isEmpty()
             val firstFailed = listOf(running.items, grid.items, failed.items).firstOrNull { it is Loadable.Failed }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (ui.choosing) 96.dp else 24.dp)) {
+            // A tablet keeps the list readable instead of stretching it over 1232 dp (review N8).
+            LazyColumn(Modifier.fillMaxSize().widthIn(max = LIST_MAX), contentPadding = PaddingValues(bottom = if (ui.choosing) 96.dp else 24.dp)) {
                 item("tools") {
                     FlowRow(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val scheduled = ui.scheduled?.let { stringResource(R.string.live_recordings_scheduledCount, it.toString()) } ?: stringResource(R.string.live_recordings_scheduledLink)
@@ -292,7 +296,7 @@ fun LiveRecordingsScreen(
                             if (ui.choosing) {
                                 RecordingRow(r, server, onOpen = {}, choosing = true, chosen = r.id in ui.chosen, onToggle = { events.onToggle(r.id) })
                             } else {
-                                RunningCard(r, now, events)
+                                RunningCard(r, now, events, onStop = { asking = r.id })
                             }
                         }
                     }
@@ -368,7 +372,7 @@ fun LiveRecordingsScreen(
                     }
                 }
             }
-            SheetActions { SlouchcatButton(stringResource(R.string.common_close), onClick = { sorting = false }, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f)) }
+            SheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_close), onClick = { sorting = false }, kind = ButtonKind.Ghost, modifier = m) }
         }
     }
     rows.firstOrNull { it.id == asking }?.let { row ->
@@ -376,7 +380,13 @@ fun LiveRecordingsScreen(
         DeleteSheet(question, onDelete = {
             asking = null
             events.onDelete(question)
-        }, onClose = { asking = null })
+        }, onClose = { asking = null }, onStopOnly = {
+            asking = null
+            events.onStop(row)
+        }, onStopAndDelete = {
+            asking = null
+            events.onStopAndDelete(row)
+        })
     }
     if (askingMany) {
         val question = events.chosenQuestion()
@@ -423,7 +433,14 @@ private fun LinkCard(title: String, line: String, onClick: () -> Unit, modifier:
 
 /** A closed or open section with its summary in the head (`hp-fold`, Marco's rule «zugeklappt»). */
 @Composable
-private fun Fold(title: String, summary: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun Fold(
+    title: String,
+    summary: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit = { SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 20.dp, tint = SlouchcatTheme.colors.tx2) },
+) {
     val c = SlouchcatTheme.colors
     val state = stringResource(if (open) R.string.app_state_expanded else R.string.app_state_collapsed)
     Row(
@@ -436,7 +453,7 @@ private fun Fold(title: String, summary: String, open: Boolean, onToggle: () -> 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 20.dp, tint = c.tx2)
+        leading()
         Column(Modifier.weight(1f)) {
             Text(title, style = SlouchcatType.rowTitle, color = c.tx, modifier = Modifier.semantics { heading() })
             Text(summary, style = SlouchcatType.caption, color = c.tx2)
@@ -448,7 +465,7 @@ private fun Fold(title: String, summary: String, open: Boolean, onToggle: () -> 
 /** A running recording on top of LS-08 (`hp-run`): «● Nimmt auf», title, «Testsender 1 · Nimmt auf: 20:12–21:55 · 1,2 GB bisher», Ansehen, Details, Beenden. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RunningCard(r: LiveRecordingBrief, now: Long, events: LiveRecordingsEvents) {
+private fun RunningCard(r: LiveRecordingBrief, now: Long, events: LiveRecordingsEvents, onStop: () -> Unit) {
     val c = SlouchcatTheme.colors
     Column(
         Modifier
@@ -472,7 +489,8 @@ private fun RunningCard(r: LiveRecordingBrief, now: Long, events: LiveRecordings
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r.actions.play) ToolButton(stringResource(R.string.live_recordings_detail_play), SlouchcatIcon.Play, { events.onPlay(r) })
             ToolButton(stringResource(R.string.live_recordings_details), SlouchcatIcon.Info, { events.onOpen(r) }, kind = ButtonKind.Ghost)
-            if (r.actions.stop) ToolButton(stringResource(R.string.live_recordings_detail_stop), SlouchcatIcon.Close, { events.onStop(r) }, Modifier.testTag(LiveRecordingsKeys.stop(r.id)), kind = ButtonKind.Ghost)
+            // «Aufnahme beenden» asks first (LD-06, review M2).
+            if (r.actions.stop) ToolButton(stringResource(R.string.live_recordings_detail_stop), SlouchcatIcon.Close, onStop, Modifier.testTag(LiveRecordingsKeys.stop(r.id)), kind = ButtonKind.Ghost)
         }
     }
 }
@@ -504,7 +522,8 @@ private fun FailedRow(r: LiveRecordingBrief, onOpen: () -> Unit, onRemove: (() -
 /** What LS-09 can be asked to do. */
 interface LiveRecordingEvents {
     fun onBack()
-    fun onPlay(play: LiveRecordingPlay, fromStart: Boolean)
+    /** Plays from [from]: `LiveRecordingPlayRoute.RESUME`, `START` or `BEGINNING` (with the pre-roll). */
+    fun onPlay(from: String)
     fun onStop()
     fun onStopAndDelete()
     fun onDelete()
@@ -518,6 +537,7 @@ object LiveRecordingDetailKeys {
     const val ACTIONS = "live-recording-actions"
     const val PLAY = "live-recording-detail-play"
     const val FROM_START = "live-recording-detail-from-start"
+    const val FROM_PRE_ROLL = "live-recording-detail-from-pre-roll"
     const val STOP = "live-recording-detail-stop"
     const val RETENTION = "live-recording-detail-retention"
     const val DELETE = "live-recording-detail-delete"
@@ -647,23 +667,29 @@ private fun RecordingContent(
                 val play = detail.play
                 if (play != null && canPlay) {
                     val label = if (play is LiveRecordingPlay.Resume) stringResource(R.string.live_recordings_detail_resume, shownOffset(play.positionMs)) else stringResource(R.string.live_recordings_detail_play)
-                    RoundAction(SlouchcatIcon.Play, label, on = false, onClick = { events.onPlay(play, fromStart = false) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.PLAY))
+                    val first = if (play is LiveRecordingPlay.Resume) LiveRecordingPlayRoute.RESUME else LiveRecordingPlayRoute.START
+                    RoundAction(SlouchcatIcon.Play.vector, label, on = false, onClick = { events.onPlay(first) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.PLAY))
                     if (play is LiveRecordingPlay.Resume) {
-                        RoundAction(SlouchcatIcon.Rew, stringResource(R.string.live_recordings_detail_fromStart), on = false, onClick = { events.onPlay(play, fromStart = true) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.FROM_START))
+                        RoundAction(SlouchcatIcon.Rew.vector, stringResource(R.string.live_recordings_detail_fromStart), on = false, onClick = { events.onPlay(LiveRecordingPlayRoute.START) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.FROM_START))
+                    }
+                    // The third start of `14` 3.10 «Ab Aufnahmebeginn (mit Vorlauf)» (review M8, as the web).
+                    if ((r.preMinutes ?: 0) > 0) {
+                        RoundAction(SlouchcatIcon.Rew.vector, stringResource(R.string.live_rec_player_fromPreRoll), on = false, onClick = { events.onPlay(LiveRecordingPlayRoute.BEGINNING) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.FROM_PRE_ROLL))
                     }
                 }
                 if (r.actions.stop) {
-                    RoundAction(SlouchcatIcon.Close, stringResource(R.string.live_recordings_detail_stop), on = false, enabled = !busy, onClick = events::onStop, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.STOP))
+                    // «Aufnahme beenden» asks first (LD-06 «Nur stoppen» or «Stoppen und löschen», review M2).
+                    RoundAction(RecordingIcons.Stop, stringResource(R.string.live_recordings_detail_stop), on = false, enabled = !busy, onClick = onDelete, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.STOP))
                 }
                 if (r.actions.extend) {
-                    RoundAction(SlouchcatIcon.Clock, stringResource(R.string.live_rec_extend), on = false, enabled = !busy, onClick = events::onExtend, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.EXTEND))
+                    RoundAction(SlouchcatIcon.Clock.vector, stringResource(R.string.live_rec_extend), on = false, enabled = !busy, onClick = events::onExtend, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.EXTEND))
                 }
                 if (r.actions.retention && !failed) {
-                    RoundAction(SlouchcatIcon.Clock, stringResource(R.string.live_recordings_detail_retentionAction), on = false, enabled = !busy, onClick = onRetention, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.RETENTION))
+                    RoundAction(RecordingIcons.Calendar, stringResource(R.string.live_recordings_detail_retentionAction), on = false, enabled = !busy, onClick = onRetention, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.RETENTION))
                 }
                 if (r.actions.delete || (r.actions.stop && owner == null)) {
                     val label = stringResource(if (failed) R.string.live_recordings_remove else R.string.live_recordings_detail_delete)
-                    RoundAction(SlouchcatIcon.Trash, label, on = false, enabled = !busy, onClick = onDelete, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.DELETE))
+                    RoundAction(SlouchcatIcon.Trash.vector, label, on = false, enabled = !busy, onClick = onDelete, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.DELETE))
                 }
             }
         }
@@ -696,7 +722,8 @@ private fun RecordingContent(
                         )
                     }
                 }
-                val end = r.end ?: if (r.state.running) now else null
+                // A running one is written up to now, not to its planned end (review N4).
+                val end = if (r.state.running) now else r.end
                 if (!failed && end != null && r.state !in LIVE_RECORDING_PLANNED) {
                     val pre = (r.preMinutes ?: 0) * MINUTE_MS
                     val post = (r.postMinutes ?: 0) * MINUTE_MS
@@ -711,7 +738,20 @@ private fun RecordingContent(
                         )
                     }
                     if (pre > 0 || post > 0 || detail.lost.isNotEmpty()) {
-                        Text(listOfNotNull(stringResource(R.string.live_recordings_detail_legendPadding).takeIf { pre > 0 || post > 0 }, stringResource(R.string.live_recordings_detail_legendGap).takeIf { detail.lost.isNotEmpty() }).joinToString(sep), style = SlouchcatType.caption, color = c.tx2)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (pre > 0 || post > 0) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LegendSwatch(gap = false)
+                                    Text(stringResource(R.string.live_recordings_detail_legendPadding), style = SlouchcatType.caption, color = c.tx2)
+                                }
+                            }
+                            if (detail.lost.isNotEmpty()) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LegendSwatch(gap = true)
+                                    Text(stringResource(R.string.live_recordings_detail_legendGap), style = SlouchcatType.caption, color = c.tx2)
+                                }
+                            }
+                        }
                     }
                 }
                 for (at in detail.switches) Note(stringResource(R.string.live_recordings_detail_switched, clockText(at)))
@@ -772,6 +812,7 @@ object LiveScheduledKeys {
     fun row(id: String) = "live-scheduled-$id"
     fun change(id: String) = "live-scheduled-change-$id"
     fun cancel(id: String) = "live-scheduled-cancel-$id"
+    fun dot(id: String) = "live-scheduled-dot-$id"
 }
 
 /**
@@ -794,7 +835,8 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
         end = if (ui.total > 0) pluralCount(R.plurals.live_recordings_scheduled_count, ui.total) else null,
         guide = guide,
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.fillMaxSize().widthIn(max = LIST_MAX), contentPadding = PaddingValues(bottom = 24.dp)) {
             item("tools") {
                 Box(Modifier.padding(horizontal = gutter(), vertical = 4.dp)) {
                     ToolButton(stringResource(R.string.live_recordings_newRecording), SlouchcatIcon.Plus, events::onNew, Modifier.testTag(LiveScheduledKeys.NEW))
@@ -821,6 +863,7 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
                 }
                 else -> item("state") { LoadableContent(days, onRetry = events::onRetry, modifier = Modifier.padding(horizontal = gutter())) {} }
             }
+        }
         }
     }
     rows.firstOrNull { it.id == cancelling }?.let { row ->
@@ -868,7 +911,12 @@ private fun AppointmentCard(row: LiveRecordingBrief, now: Long, onChange: (() ->
             Text(recordingRange(row.start, row.end) + sep + padding, style = SlouchcatType.caption, color = c.tx2)
             Text(listOfNotNull(row.channelName, liveRecordingKindRes(row.kind)?.let { stringResource(it) }).joinToString(sep), style = SlouchcatType.caption, color = c.tx2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (row.state.running) RecordDot()
+                // `StatusDot` of LS-11 (review N10): red while it records, yellow with a warning, quiet else.
+                val warned = row.warnings.orEmpty().any { it != LiveWarningKind.UNKNOWN_DEFAULT_OPEN_API && it !in NOTE_KINDS }
+                when {
+                    row.state.running -> RecordDot()
+                    else -> androidx.compose.foundation.layout.Box(Modifier.padding(1.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (warned) c.warn else c.tx3).testTag(LiveScheduledKeys.dot(row.id)))
+                }
                 Text(appointmentState(row, now), style = SlouchcatType.label, color = c.tx)
             }
             row.adjustedFrom?.let { before -> Text(stringResource(R.string.live_recordings_scheduled_adjustedText, clockText(row.start), clockText(before)), style = SlouchcatType.caption, color = c.tx2) }
@@ -969,7 +1017,7 @@ fun LiveWarningsScreen(
                     }
                 }
             }
-            SheetActions { SlouchcatButton(stringResource(R.string.common_cancel), onClick = { choosing = null }, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f)) }
+            SheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_cancel), onClick = { choosing = null }, kind = ButtonKind.Ghost, modifier = m) }
         }
     }
     list.firstOrNull { it.recording.id == cancelling }?.let { w ->
@@ -985,14 +1033,15 @@ fun LiveWarningsScreen(
 private fun WarningCard(w: LiveRecordingWarnings, events: LiveWarningsEvents, onChoose: () -> Unit, onCancel: () -> Unit) {
     val c = SlouchcatTheme.colors
     val r = w.recording
-    val danger = w.warnings.any { it.severity == LiveWarning.Severity.DANGER }
+    // The frame in the colour of its notices (review N7: a red frame around yellow notices read as two things).
+    val warned = w.warnings.any { it.severity != LiveWarning.Severity.INFO } || r.matchState == LiveRecordingBrief.MatchState.AMBIGUOUS
     Column(
         Modifier
             .padding(horizontal = gutter(), vertical = 6.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(c.s1)
-            .border(1.dp, if (danger) c.danger else c.frame, RoundedCornerShape(12.dp))
+            .border(1.dp, if (warned) c.warn else c.frame, RoundedCornerShape(12.dp))
             .padding(14.dp)
             .testTag(LiveWarningsKeys.card(r.id)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1034,12 +1083,16 @@ interface LiveProfileRecordingsEvents {
     fun onPlay(row: LiveRecordingBrief)
     fun onDelete(row: LiveRecordingBrief)
     fun onRetry()
+
+    /** A row: the recording's detail (LS-09, review M6). */
+    fun onOpenRecording(row: LiveRecordingBrief) = Unit
 }
 
 /** Test tags of LS-14. */
 object LiveProfileRecordingsKeys {
     const val NO_PLAY = "live-profile-recordings-no-play"
     fun profile(id: Long) = "live-profile-recordings-$id"
+    fun avatar(id: Long) = "live-profile-recordings-avatar-$id"
     fun scheduled(id: String) = "live-profile-recordings-scheduled-$id"
 }
 
@@ -1081,7 +1134,10 @@ fun LiveProfileRecordingsScreen(
                             fileSize(p.bytes),
                             p.scheduled?.takeIf { it > 0 && canPlay }?.let { pluralCount(R.plurals.live_recordings_profiles_scheduled, it) },
                         ).joinToString(sep)
-                        Fold(p.name, summary, opened != null, { events.onOpen(p.profileId) }, Modifier.testTag(LiveProfileRecordingsKeys.profile(p.profileId)))
+                        // The head with the profile's avatar (review M6), not a warning sign.
+                        Fold(p.name, summary, opened != null, { events.onOpen(p.profileId) }, Modifier.testTag(LiveProfileRecordingsKeys.profile(p.profileId))) {
+                            com.slouchcat.core.design.Avatar(p.name, p.accent?.value, Modifier.testTag(LiveProfileRecordingsKeys.avatar(p.profileId)), size = 36.dp)
+                        }
                     }
                     if (opened != null) profileLists(p, opened, canPlay, server, events, onDelete = { deleting = it.id })
                 }
@@ -1113,7 +1169,7 @@ private fun LazyListScope.profileLists(
             RecordingRow(
                 r,
                 server,
-                onOpen = {},
+                onOpen = { events.onOpenRecording(r) },
                 onPlay = if (canPlay && r.actions.play) ({ events.onPlay(r) }) else null,
                 onDelete = if (r.actions.delete) ({ onDelete(r) }) else null,
                 showProgress = false,
@@ -1142,3 +1198,6 @@ private fun LazyListScope.profileLists(
 
 /** «Startet in 4 Min.» up to this many minutes before the pre-roll. */
 private const val SOON_MINUTES = 60
+
+/** The widest a list of the recordings grows on a tablet (review N8). */
+private val LIST_MAX = 840.dp
