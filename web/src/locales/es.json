@@ -1029,6 +1029,7 @@
       "age_restricted": "Con un límite de edad no hay permiso para solicitar títulos.",
       "unknown_library": "Esta biblioteca no existe.",
       "too_many_profiles": "Una cuenta puede tener 10 perfiles como máximo.",
+      "too_many_rules": "Un perfil no puede tener más de 100 reglas.",
       "already_exists": "Este correo electrónico ya está en uso.",
       "pin_format": "El PIN tiene de 4 a 8 dígitos.",
       "not_burnable": "Esta pista de subtítulos no se puede incrustar.",
@@ -3076,6 +3077,7 @@
         "blockedLocalBody_one": "Este canal solo se podrá ver cuando su destino esté permitido.",
         "blockedLocalBody_many": "Estos canales solo se podrán ver cuando sus destinos estén permitidos.",
         "blockedLocalBody_other": "Estos canales solo se podrán ver cuando sus destinos estén permitidos.",
+        "blockedLocalWhere": "Después de guardar, la fuente muestra las redes y los puertos en «{{panel}}».",
         "blockedLocalPast_one": "En esta importación, {{number}} canal apuntaba a un destino de la red doméstica fuera de los permitidos.",
         "blockedLocalPast_many": "En esta importación, {{number}} de canales apuntaban a destinos de la red doméstica fuera de los permitidos.",
         "blockedLocalPast_other": "En esta importación, {{number}} canales apuntaban a destinos de la red doméstica fuera de los permitidos.",
@@ -3108,8 +3110,7 @@
         "wouldMissNote": "Estos canales faltan en la nueva lista. Mientras la lista esté retenida, los espectadores los siguen viendo.",
         "groupsSkipped_one": "{{number}} grupo nuevo no creado (como máximo {{max}} por importación). Se creará en la próxima importación.",
         "groupsSkipped_many": "{{number}} de grupos nuevos no creados (como máximo {{max}} por pasada). Se crearán en la próxima pasada.",
-        "groupsSkipped_other": "{{number}} grupos nuevos no creados (como máximo {{max}} por importación). Se crearán en la próxima importación.",
-        "blockedLocalWhere": "Después de guardar, la fuente muestra las redes y los puertos en «{{panel}}»."
+        "groupsSkipped_other": "{{number}} grupos nuevos no creados (como máximo {{max}} por importación). Se crearán en la próxima importación."
       },
       "channels": {
         "title": "Canales",
@@ -3269,6 +3270,10 @@
         "favorites_one": "{{number}} favorito",
         "favorites_many": "{{number}} de favoritos",
         "favorites_other": "{{number}} favoritos",
+        "rules_one": "{{number}} regla de grabación",
+        "rules_many": "{{number}} de reglas de grabación",
+        "rules_other": "{{number}} reglas de grabación",
+        "rulesHelp": "Las reglas de grabación son las grabaciones de series y periódicas de los perfiles en este canal. Solo ves cifras, nunca un título ni un perfil.",
         "save": "Guardar",
         "saved": "Canal «{{name}}» guardado.",
         "endNow": "Terminar ya…",
@@ -3282,6 +3287,9 @@
         "deleteBody_one": "{{count}} perfil lo tiene como favorito; el favorito se perderá.",
         "deleteBody_many": "{{count}} de perfiles lo tienen como favorito; los favoritos se perderán.",
         "deleteBody_other": "{{count}} perfiles lo tienen como favorito; los favoritos se perderán.",
+        "deleteRules_one": "{{count}} regla de grabación graba en este canal; después ya no programará más grabaciones.",
+        "deleteRules_many": "{{count}} de reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
+        "deleteRules_other": "{{count}} reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
         "deleted": "Canal «{{name}}» eliminado.",
         "groups": "Grupos del canal",
         "groupHidden": "oculto para los espectadores",
@@ -3540,16 +3548,6 @@
         "step": "2a · Destinos fijos en la red doméstica",
         "panel": "Destinos en la red doméstica",
         "intro": "Permite cada destino de la red doméstica al que puede acceder esta fuente. Un destino es una dirección con un puerto, por ejemplo 192.168.1.20 y 9981 o el grupo multicast 239.10.0.1 y 5000; con «{{wide}}», también una red pequeña o un rango de puertos. Slouchcat resuelve los nombres de host al comprobarlos y guarda las direcciones que encuentra.",
-        "own": "Tus destinos en {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} con {{ports}}",
-        "ownGroup_many": "{{count}} con {{ports}}",
-        "ownGroup_other": "{{count}} con {{ports}}",
-        "limitBody_one": "{{number}} canal sigue fuera de ellos y permanece bloqueado. Slouchcat no permite más destinos por fuente.",
-        "limitBody_many": "{{number}} de canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
-        "limitBody_other": "{{number}} canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
-        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay canales esperando.",
-        "takeSingle": "Añadir como destino",
-        "takeNewSingle": "Usar nueva dirección",
         "none": "Aún no hay destinos permitidos.",
         "label": "Destinos fijos en la red doméstica",
         "fromHostname": "de {{hostname}}",
@@ -3712,11 +3710,11 @@
           "sender": "Introduce, de una de estas redes, la dirección del emisor desde la que llega la transmisión.",
           "port": "Usa el puerto de la misma fila y la recepción por UDP o RTP.",
           "checkWide": "Elige «{{check}}». Si es una red, da después la segunda confirmación. Luego elige «{{take}}».",
-          "revokeFirst": "Más abajo, revoca primero un destino que no necesites. Después vuelve a aparecer «{{add}}».",
           "several": "Introduce cada destino adicional de la misma manera.",
-          "together": "Puedes guardar varios destinos a la vez, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
+          "revokeFirst": "Más abajo, revoca primero un destino que no necesites. Después vuelve a aparecer «{{add}}».",
           "saveWizard": "Confirma el permiso y elige «{{next}}». Los destinos solo se guardan con «{{apply}}», como muy tarde {{minutes}} minutos después del primer «{{check}}».",
           "afterRevoke": "Después de revocar, vuelve a aparecer «{{add}}», con los pasos para introducir un destino.",
+          "together": "Puedes guardar varios destinos a la vez, como muy tarde {{minutes}} minutos después del primer «{{check}}».",
           "widenGroup_one": "Tu destino con {{ports}}: si en su red hay canales del puerto {{port}}, revócalo y vuelve a introducirlo con el rango {{from}}–{{to}}.",
           "widenGroup_many": "Tus {{count}} de destinos con {{ports}}: revoca cada uno cuya red contenga canales del puerto {{port}} y vuelve a introducirlo con el rango {{from}}–{{to}}.",
           "widenGroup_other": "Tus {{count}} destinos con {{ports}}: revoca cada uno cuya red contenga canales del puerto {{port}} y vuelve a introducirlo con el rango {{from}}–{{to}}.",
@@ -3748,10 +3746,20 @@
           "v6": "En IPv6, Slouchcat muestra redes /64. Un destino abarca como máximo una red /124, es decir, 16 direcciones. Por eso ni siquiera {{max}} destinos abarcan nunca una red /64 entera. Usa solo los grupos o las redes pequeñas que de verdad necesites."
         },
         "limitTitle": "Los {{max}} destinos de esta fuente están en uso",
+        "limitBody_one": "{{number}} canal sigue fuera de ellos y permanece bloqueado. Slouchcat no permite más destinos por fuente.",
+        "limitBody_many": "{{number}} de canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
+        "limitBody_other": "{{number}} canales siguen fuera de ellos y permanecen bloqueados. Slouchcat no permite más destinos por fuente.",
+        "limitUnsaved": "Los {{max}} destinos están en uso. Después de guardar verás si aún hay canales esperando.",
         "maxNext": "Para añadir otro destino, primero revoca o quita uno.",
         "interfaceMissing": "Ninguna interfaz elegida",
         "interfaceMissingBody": "Sin interfaz, Slouchcat no recibe nada por UDP, RTP o multicast para esta fuente, ni siquiera de destinos confirmados.",
-        "summaryNoInterface": "falta la interfaz"
+        "summaryNoInterface": "falta la interfaz",
+        "own": "Tus destinos en {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} con {{ports}}",
+        "ownGroup_many": "{{count}} con {{ports}}",
+        "ownGroup_other": "{{count}} con {{ports}}",
+        "takeSingle": "Añadir como destino",
+        "takeNewSingle": "Usar nueva dirección"
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4416,6 +4424,7 @@
           "cardChecks": "Comprobación de canales en reposo",
           "idleCheck": "Comprobar canales en reposo",
           "idleCheckHelp": "Canales favoritos y canales con programación antes de su franja horaria; una comprobación a la vez, nunca en una fuente que se está recibiendo.",
+          "idleCheckSix": "Cada 6 horas: Slouchcat comprueba un canal favorito hasta cuatro veces al día.",
           "idleCheckEvery_one": "cada hora",
           "idleCheckEvery_many": "cada {{count}} de horas",
           "idleCheckEvery_other": "cada {{count}} horas",
@@ -4429,8 +4438,7 @@
           "toDiagnostics": "Diagnóstico",
           "saved": "Ajustes de recepción guardados.",
           "sourcesMeta": "Precarga en {{number}} de {{max}} fuentes",
-          "sourcesMetaNone": "Precarga en ninguna fuente",
-          "idleCheckSix": "Cada 6 horas: Slouchcat comprueba un canal favorito hasta cuatro veces al día."
+          "sourcesMetaNone": "Precarga en ninguna fuente"
         },
         "overHalfTitle": "Los canales recibidos de forma permanente y según una programación ocupan más de la mitad de las entradas.",
         "overHalfBody": "Si uno de ellos funciona sin espectadores, cede el sitio a nuevos espectadores; la recepción permanente tiene entonces huecos.",
@@ -4540,10 +4548,10 @@
         "comesBack": "Slouchcat lo reinicia por sí solo en cuanto la admisión sea posible durante 60 segundos seguidos."
       },
       "notPermitted": {
-        "body": "No es una avería. La reproducción solo será posible cuando permitas el acceso en la red doméstica.",
         "title_one": "{{number}} canal de «{{name}}» no está permitido.",
         "title_many": "{{number}} de canales de «{{name}}» no están permitidos.",
         "title_other": "{{number}} canales de «{{name}}» no están permitidos.",
+        "body": "No es una avería. La reproducción solo será posible cuando permitas el acceso en la red doméstica.",
         "badge_one": "{{number}} no permitido",
         "badge_many": "{{number}} no permitidos",
         "badge_other": "{{number}} no permitidos",
@@ -4839,15 +4847,23 @@
             "before": "Sistema de archivos inicial",
             "warnTitle": "¿Falta un disco? Móntalo primero; no vuelvas a configurar.",
             "warn": "Si falta un disco, esta carpeta es el disco de debajo. Monta el disco y vuelve a comprobar. Confirma solo si exactamente esta carpeta es la correcta.",
-            "markerWarnTitle": "¿Otro servidor sigue usando la carpeta?",
-            "markerWarn": "En ese caso, elige otra carpeta. Confirma solo si ya nadie la necesita.",
             "confirmLabel": "Confirmación",
             "confirm": "Esta es la carpeta correcta en el disco correcto. Slouchcat puede configurarla para Timeshift.",
             "required": "Confirma primero que está montado el disco correcto.",
             "changed": "La carpeta ha cambiado desde la comprobación, por ejemplo porque se ha montado un disco. Vuelve a comprobarla.",
+            "markerWarnTitle": "¿Otro servidor sigue usando la carpeta?",
+            "markerWarn": "En ese caso, elige otra carpeta. Confirma solo si ya nadie la necesita.",
             "rowDrive": "No se puede demostrar que sea el disco correcto.",
             "rowMarker": "La carpeta contiene el archivo marcador de otra ubicación de almacenamiento."
           }
+        },
+        "dvr": {
+          "plan": "Programar con antelación",
+          "planHelp": "Solo informativo. Cada regla tiene como máximo 50 grabaciones programadas en el plan; se añaden más cuando pasan las anteriores.",
+          "planValue_one": "Series: hasta donde lleguen los datos de programación ({{count}} día) · periódicas: 14 días",
+          "planValue_many": "Series: hasta donde lleguen los datos de programación ({{count}} de días) · periódicas: 14 días",
+          "planValue_other": "Series: hasta donde lleguen los datos de programación ({{count}} días) · periódicas: 14 días",
+          "toEpg": "Cambiar en EPG"
         }
       }
     },
@@ -8733,6 +8749,11 @@
           "name": "Enviar un recordatorio",
           "description": "Avisa de un programa en la campana de notificaciones y en los canales de la cuenta antes de que empiece.",
           "trigger": "por cada recordatorio, a la hora elegida"
+        },
+        "livetv_dvr_expand": {
+          "name": "Calcular las grabaciones programadas de las reglas de serie y periódicas",
+          "description": "Programa las grabaciones de series y periódicas de todos los perfiles: se añaden las emisiones nuevas y se quitan las suprimidas y las omitidas, como máximo 50 grabaciones programadas por regla. Las grabaciones en curso no se tocan.",
+          "trigger": "Programación diaria y tras cada ajuste con datos de programación nuevos"
         }
       },
       "tabs": {
@@ -11695,7 +11716,9 @@
         "channelGone": "El canal ya no existía."
       },
       "deletesOn": "Se borrará el {{date}}",
-      "quota": "Almacenamiento de la cuenta: {{used}} de {{total}} usados"
+      "quota": "Almacenamiento de la cuenta: {{used}} de {{total}} usados",
+      "seriesPlanned": "Serie programada",
+      "seriesPlannedLabel": "Serie programada, cambiar"
     },
     "warn": {
       "quota": "Es probable que esta grabación no quepa en el almacenamiento de la cuenta.",
@@ -11810,6 +11833,258 @@
     "channelProgramme": {
       "noEpg": "No hay datos de programación para este canal.",
       "noDay": "No hay datos de programación para este día."
+    },
+    "recordings": {
+      "kind": {
+        "rule": "De una regla"
+      },
+      "cancel": {
+        "skipped": "omitida por ti"
+      },
+      "retention": {
+        "keepLast_one": "Conservar el último episodio",
+        "keepLast_many": "Conservar los últimos {{count, number}} de episodios",
+        "keepLast_other": "Conservar los últimos {{count, number}} episodios",
+        "keepAlways_one": "Conservar siempre este episodio (no cuenta como el último episodio)",
+        "keepAlways_many": "Conservar siempre este episodio (no cuenta entre los últimos {{count, number}})",
+        "keepAlways_other": "Conservar siempre este episodio (no cuenta entre los últimos {{count, number}})"
+      },
+      "plan": {
+        "insteadSeries": "Grabar la serie en su lugar",
+        "insteadTitle": "Grabar en su lugar cada emisión de este título"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} episodio",
+        "stack_many": "{{title}} · {{count, number}} de episodios",
+        "stack_other": "{{title}} · {{count, number}} episodios",
+        "keepAll": "Se conservan todos los episodios",
+        "back": "Todas las grabaciones"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Final del programa desconocido",
+        "already_recorded": "episodio ya grabado",
+        "already_scheduled": "episodio ya programado",
+        "other_channel": "mismo programa ya programado en otro canal",
+        "rule_limit": "hay 50 grabaciones programadas",
+        "by_profile": "omitida por ti"
+      },
+      "tabs": "Grabaciones programadas",
+      "tab": {
+        "upcoming": "Programadas",
+        "series": "Series",
+        "recurring": "Periódicas"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Periódica"
+      },
+      "title": "Serie",
+      "name": "Nombre",
+      "filters": "Filtros",
+      "when": "Cuándo",
+      "counts": "Programadas y grabadas",
+      "caption": {
+        "series": "Grabaciones de series",
+        "recurring": "Grabaciones periódicas"
+      },
+      "profileCaption": "Grabaciones de series y periódicas del perfil {{name}}",
+      "profileRules_one": "{{count, number}} regla",
+      "profileRules_many": "{{count, number}} de reglas",
+      "profileRules_other": "{{count, number}} reglas",
+      "allChannels": "todos los canales",
+      "channelGone": "Canal eliminado",
+      "keepAll": "conservar todas",
+      "keepLast_one": "conservar {{count, number}}",
+      "keepLast_many": "conservar {{count, number}}",
+      "keepLast_other": "conservar {{count, number}}",
+      "firstRunOnly": "solo estrenos",
+      "firstRunOnlyLabel": "Solo estrenos",
+      "firstRun": {
+        "hint": "Omite los programas que la guía marca como reposición. Un programa sin esa indicación se graba.",
+        "locked": "La guía no marca las reposiciones en este canal."
+      },
+      "recurringTime": "{{days}} desde las {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} grabación programada",
+      "scheduled_many": "{{count, number}} de grabaciones programadas",
+      "scheduled_other": "{{count, number}} grabaciones programadas",
+      "episodesUnknown": "Los episodios no se distinguen; también se graban las reposiciones.",
+      "state": {
+        "suspended": "En pausa: sin permiso «Grabaciones»",
+        "channel_gone": "Canal eliminado"
+      },
+      "next": "Próxima grabación programada {{when}}",
+      "noNext": "Ninguna grabación programada en la guía",
+      "padding": "Márgenes previo y posterior",
+      "upcomingTitle": "Próximas grabaciones",
+      "noUpcoming": "Ahora mismo no hay ninguna grabación programada en la guía.",
+      "limitReached": "Se añadirán más grabaciones programadas.",
+      "skippedTitle": "Omitidas",
+      "noSkipped": "No se ha omitido nada.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Cambiar «{{title}}»",
+      "endAction": "Finalizar",
+      "endLabel": "Finalizar «{{title}}»",
+      "readOnly": "Solo puedes ver esta regla.",
+      "empty": {
+        "series": "No hay grabaciones de series.",
+        "seriesBody": "Abre un programa y elige «Grabar la serie».",
+        "recurring": "No hay grabaciones periódicas."
+      },
+      "origin": {
+        "series": "Grabación de serie «{{name}}»",
+        "recurring": "Grabación periódica «{{name}}»",
+        "ended": {
+          "series": "De una grabación de serie finalizada",
+          "recurring": "De una grabación periódica finalizada",
+          "rule": "De una regla finalizada"
+        }
+      },
+      "weekdays": {
+        "label": "Días",
+        "hint": "Sin selección: todos los días. Cuenta el día en que empieza el programa.",
+        "daily": "a diario",
+        "range": "{{from}}–{{to}}",
+        "none": "Elige al menos un día."
+      },
+      "window": {
+        "label": "Franja horaria",
+        "hint": "Cuenta el inicio del programa. También se puede pasar de medianoche.",
+        "any": "a cualquier hora",
+        "between": "solo a ciertas horas",
+        "from": "Entre",
+        "to": "y",
+        "invalid": "Elige dos horas distintas para la franja horaria."
+      },
+      "keep": {
+        "label": "Conservar",
+        "all": "todas",
+        "allEpisodes": "todos los episodios",
+        "last_one": "la última",
+        "last_many": "las últimas {{count, number}}",
+        "last_other": "las últimas {{count, number}}",
+        "hint": "Cuando termina una grabación nueva, Slouchcat elimina la más antigua (según el inicio del programa). Las fallidas no cuentan.",
+        "drops_one": "Al guardar se eliminará {{count, number}} grabación más antigua.",
+        "drops_many": "Al guardar se eliminarán {{count, number}} de grabaciones más antiguas.",
+        "drops_other": "Al guardar se eliminarán {{count, number}} grabaciones más antiguas."
+      },
+      "preview": {
+        "title": "Próximamente",
+        "empty": {
+          "series": "Ahora mismo no hay ninguna emisión adecuada en la guía. La grabación de serie espera nuevas grabaciones programadas.",
+          "recurring": "No hay ninguna grabación programada en los próximos 14 días."
+        },
+        "more_one": "y {{count, number}} más",
+        "more_many": "y {{count, number}} más",
+        "more_other": "y {{count, number}} más",
+        "size": "unos {{size}} por grabación"
+      },
+      "warning": {
+        "dst_gap": "Una grabación programada coincide con el cambio al horario de verano. Una grabación entre las 02:00 y las 02:59 empieza a las 03:00.",
+        "overlap": "Una grabación programada se solapa con otra grabación. Se graban ambas."
+      },
+      "refused": {
+        "exists": "Ya existe una grabación igual. No se ha cambiado nada.",
+        "changed": "La grabación ha cambiado mientras tanto. Cierra el diálogo y vuelve a intentarlo.",
+        "invalid": "Estos datos no encajan entre sí. Revisa los campos y vuelve a intentarlo."
+      },
+      "series": {
+        "title": "Grabar la serie",
+        "changeTitle": "Cambiar grabación de serie",
+        "from": "A partir de {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat graba cada programa con el título «{{title}}».",
+        "channels": "Canales",
+        "oneChannel": "solo el canal de este programa ({{channel}})",
+        "oneChannelGone": "solo el canal de este programa",
+        "allChannels": "todos los canales que puedes ver",
+        "allChannelsHint": "El mismo programa a la misma hora en varios canales da una sola grabación programada.",
+        "found": "Encontrado: {{names}}",
+        "episodes": "Episodios",
+        "episodesKnown": "Se reconocen los episodios (temporada y episodio). Los ya grabados se omiten.",
+        "episodesUnknown": "No se pueden identificar los episodios: también se graban las reposiciones.",
+        "uncertain": "Usar también datos de episodio dudosos",
+        "filters": "Filtros de la serie",
+        "submit": "Grabar la serie",
+        "end": "Finalizar grabación de serie",
+        "saved": "Grabación de serie «{{title}}» creada.",
+        "exists": "Ya estás grabando la serie «{{title}}».",
+        "changed": "Grabación de serie «{{title}}» guardada."
+      },
+      "repeat": {
+        "label": "Repetir",
+        "once": "una vez",
+        "daily": "a diario",
+        "workdays": "lun–vie",
+        "weekly": "días elegidos"
+      },
+      "recurring": {
+        "intro": "Un canal y una hora, una vez o de forma periódica.",
+        "changeTitle": "Cambiar grabación periódica",
+        "duration": "Duración en minutos",
+        "durationInvalid": "La duración es de 1 a {{max, number}} minutos.",
+        "until": "hasta las {{time}}",
+        "untilNextDay": "hasta las {{time}}, termina al día siguiente",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Una grabación periódica sigue hasta que la finalices. Las grabaciones se programan con 14 días de antelación.",
+        "dst": "Con el cambio al horario de verano, de 02:00 a 02:59 no existe: una grabación en esa hora empieza a las 03:00. La duración no cambia.",
+        "incomplete": "Elige un canal, un inicio, los días y una duración.",
+        "end": "Finalizar grabación periódica",
+        "saved": "Grabación periódica «{{title}}» creada.",
+        "exists": "La grabación periódica «{{title}}» ya existe.",
+        "changed": "Grabación periódica «{{title}}» guardada."
+      },
+      "end": {
+        "title": {
+          "series": "Finalizar grabación de serie",
+          "recurring": "Finalizar grabación periódica"
+        },
+        "question": {
+          "series": "¿Finalizar la grabación de serie «{{title}}»?",
+          "recurring": "¿Finalizar la grabación periódica «{{title}}»?"
+        },
+        "appointments_one": "Se cancela {{count, number}} grabación programada.",
+        "appointments_many": "Se cancelan {{count, number}} de grabaciones programadas.",
+        "appointments_other": "Se cancelan {{count, number}} grabaciones programadas.",
+        "running": "Una grabación en curso sigue hasta el final.",
+        "recordings_one": "Tu {{count, number}} grabación",
+        "recordings_many": "Tus {{count, number}} de grabaciones",
+        "recordings_other": "Tus {{count, number}} grabaciones",
+        "keep": "conservar",
+        "delete": "eliminar también ({{size}})",
+        "confirm": "Finalizar",
+        "done": {
+          "series": "Grabación de serie «{{title}}» finalizada.",
+          "recurring": "Grabación periódica «{{title}}» finalizada."
+        },
+        "doneDeleted": {
+          "series_one": "Grabación de serie «{{title}}» finalizada, {{count, number}} grabación eliminada.",
+          "series_many": "Grabación de serie «{{title}}» finalizada, {{count, number}} de grabaciones eliminadas.",
+          "series_other": "Grabación de serie «{{title}}» finalizada, {{count, number}} grabaciones eliminadas.",
+          "recurring_one": "Grabación periódica «{{title}}» finalizada, {{count, number}} grabación eliminada.",
+          "recurring_many": "Grabación periódica «{{title}}» finalizada, {{count, number}} de grabaciones eliminadas.",
+          "recurring_other": "Grabación periódica «{{title}}» finalizada, {{count, number}} grabaciones eliminadas."
+        }
+      },
+      "skip": {
+        "what": "¿Qué debe cancelarse?",
+        "one": "Omitir solo esta grabación programada",
+        "rule": {
+          "series": "Finalizar toda la grabación de serie «{{title}}»",
+          "recurring": "Finalizar toda la grabación periódica «{{title}}»"
+        },
+        "done": "La grabación programada se omite y no vuelve."
+      },
+      "episodes": {
+        "action": "Borrar memoria",
+        "label": "Borrar la memoria de «{{title}}»",
+        "hint": "La serie olvida qué episodios ha grabado y los vuelve a programar donde se emitan.",
+        "title": "¿Borrar memoria?",
+        "question": "¿Debe «{{title}}» olvidar qué episodios ya están grabados?",
+        "kept": "Los episodios que aún tienes como grabación siguen omitidos hasta que los elimines.",
+        "confirm": "Borrar memoria",
+        "done": "La memoria de «{{title}}» está vacía."
+      }
     }
   }
 }
