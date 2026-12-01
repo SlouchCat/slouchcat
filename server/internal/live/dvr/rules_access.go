@@ -371,9 +371,15 @@ func minuteOf(clock string) int {
 // in milliseconds and 8 hex digits of the SHA-256 of the normalised title (09 6.2, as package epg
 // forms it).
 func programmeBriefOf(channelID int64, p Programme) model.LiveProgrammeBrief {
-	sum := sha256.Sum256([]byte(p.TitleNorm))
-	ref := strconv.FormatInt(channelID, 10) + "-" + strconv.FormatInt(p.Start.UnixMilli(), 10) + "-" + hex.EncodeToString(sum[:4])
-	return model.LiveProgrammeBrief{Ref: ref, Title: p.Title, Subtitle: p.Subtitle, Start: p.Start, Stop: p.Stop}
+	return model.LiveProgrammeBrief{Ref: programmeRefOf(channelID, p.Start.UnixMilli(), p.TitleNorm), Title: p.Title,
+		Subtitle: p.Subtitle, Start: p.Start, Stop: p.Stop}
+}
+
+// programmeRefOf is the LiveProgrammeRef of a programme: channel, start in milliseconds and 8 hex
+// digits of the SHA-256 of the normalised title (09 6.2, as package epg forms it).
+func programmeRefOf(channelID, startMs int64, titleNorm string) string {
+	sum := sha256.Sum256([]byte(titleNorm))
+	return strconv.FormatInt(channelID, 10) + "-" + strconv.FormatInt(startMs, 10) + "-" + hex.EncodeToString(sum[:4])
 }
 
 // episodeOf is the episode of a programme as the source names it (09 7.1, 7.2): «S2 F5» from

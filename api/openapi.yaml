@@ -35659,6 +35659,13 @@ components:
           description: |
             Since contract 1.53.0. A row of a series: its episode mark is reliable (09 7.1 level A or B,
             7.2); absent for the other kinds.
+        programmeRef:
+          $ref: "#/components/schemas/LiveProgrammeRef"
+          description: |
+            Since contract 1.53.0. The programme the row was planned from or last matched to (07 3.10,
+            09 6.2), for «Zur Sendung» (14 LS-11); absent without one (a manual recording, a recurring
+            rule, an instant recording without programme data, a deleted channel). A programme no longer
+            in the programme data answers 404 at getLiveProgramme.
         warnings:
           type: array
           items:

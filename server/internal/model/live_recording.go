@@ -270,6 +270,9 @@ type LiveRecordingBrief struct {
 	RuleKind        string
 	RuleName        string
 	EpisodeReliable *bool
+	// ProgrammeRef is the programme the row was planned from or last matched to (07 3.10, 09 6.2),
+	// for «Zur Sendung» (14 LS-11); empty without one.
+	ProgrammeRef string
 }
 
 // LiveOutOfStreamTrack is a track a source delivers outside the transport stream (an own subtitle

@@ -100,6 +100,10 @@ func briefOf(session model.Session, a access) model.LiveRecordingBrief {
 		ok := reliable(Programme{EpisodeNS: r.ProgEpisodeNs.String, ExtID: r.ProgExtID.String})
 		b.EpisodeReliable = &ok
 	}
+	// «Zur Sendung» (14 LS-11): the programme reference of the row (07 3.10), as the guide forms it.
+	if r.ChannelID.Valid && r.ProgStartUtc.Valid && r.ProgTitleNorm.String != "" {
+		b.ProgrammeRef = programmeRefOf(r.ChannelID.Int64, r.ProgStartUtc.Int64, r.ProgTitleNorm.String)
+	}
 	// The mode is the first of kept, days and keep_last (interpretation Z-12).
 	switch {
 	case r.Keep == 1:

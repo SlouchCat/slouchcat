@@ -83,7 +83,8 @@ func toLiveRecordingBrief(r model.LiveRecordingBrief) gen.LiveRecordingBrief {
 			Retention: a.Retention},
 		Retention: gen.LiveRecordingRetention{Mode: gen.LiveRecordingRetentionMode(r.Retention.Mode), DeleteAt: optMs(r.Retention.DeleteAt),
 			KeepLast: optPositive(r.Retention.KeepLast)},
-		RuleId: optString(r.RuleID), RuleName: optString(r.RuleName), EpisodeReliable: r.EpisodeReliable}
+		RuleId: optString(r.RuleID), RuleName: optString(r.RuleName), EpisodeReliable: r.EpisodeReliable,
+		ProgrammeRef: optString(r.ProgrammeRef)}
 	if r.RuleKind != "" { // stage 6 (contract 1.53.0)
 		k := gen.LiveRuleKind(r.RuleKind)
 		out.RuleKind = &k

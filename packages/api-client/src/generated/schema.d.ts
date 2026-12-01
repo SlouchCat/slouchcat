@@ -19818,6 +19818,13 @@ export interface components {
              *     7.2); absent for the other kinds.
              */
             episodeReliable?: boolean;
+            /**
+             * @description Since contract 1.53.0. The programme the row was planned from or last matched to (07 3.10,
+             *     09 6.2), for «Zur Sendung» (14 LS-11); absent without one (a manual recording, a recurring
+             *     rule, an instant recording without programme data, a deleted channel). A programme no longer
+             *     in the programme data answers 404 at getLiveProgramme.
+             */
+            programmeRef?: components["schemas"]["LiveProgrammeRef"];
             warnings?: components["schemas"]["LiveWarningKind"][];
             /**
              * @description The match to the programme data after the last import (07 3.10).

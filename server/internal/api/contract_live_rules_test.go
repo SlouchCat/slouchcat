@@ -155,7 +155,7 @@ func TestLiveRuleContractShape(t *testing.T) {
 		t.Errorf("LiveRuleSkipped.reason %s", reasons)
 	}
 	// AK-L-286: every field stage 6 adds to an existing schema is optional; no required list changes.
-	for name, fields := range map[string][]string{"LiveRecordingBrief": {"ruleId", "ruleKind", "ruleName", "episodeReliable"},
+	for name, fields := range map[string][]string{"LiveRecordingBrief": {"ruleId", "ruleKind", "ruleName", "episodeReliable", "programmeRef"},
 		"LiveRecordingRetention": {"keepLast"}, "LiveRecordingPage": {"series"}, "LiveProfileRecordings": {"rules"},
 		"LiveChannelUsage": {"rules"}, "Problem": {"ruleId"}} {
 		s := schema(name)
@@ -249,6 +249,10 @@ func TestLiveRuleFlow(t *testing.T) {
 		deref(created.ChannelId) != liveChannel1 || created.Tz != "Europe/Zurich" {
 		t.Fatalf("create: %d %s, want the series with the next programme planned", rec.Code, rec.Body.String())
 	}
+	// «Zur Sendung» (14 LS-11): the appointment names the programme it was planned from.
+	if got := deref((*created.Upcoming)[0].ProgrammeRef); got != liveNextRef {
+		t.Errorf("the appointment of the series names the programme %q, want %s", got, liveNextRef)
+	}
 	rec = send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", series, nil)
 	var again gen.LiveRule
 	decode(t, rec, &again)
@@ -260,6 +264,11 @@ func TestLiveRuleFlow(t *testing.T) {
 	rec = send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", recurring, nil)
 	var other gen.LiveRule
 	decode(t, rec, &other)
+	for _, b := range deref(other.Upcoming) {
+		if b.ProgrammeRef != nil {
+			t.Errorf("an appointment of a recurring rule names the programme %s, want none", *b.ProgrammeRef)
+		}
+	}
 	if rec.Code != http.StatusCreated || other.Kind != gen.LiveRuleKindRecurring || deref(other.StartLocal) != "19:30" ||
 		deref(other.DurationMinutes) != 25 || deref(other.Weekdays)[4] != 5 {
 		t.Fatalf("create recurring: %d %s", rec.Code, rec.Body.String())
@@ -435,8 +444,12 @@ func TestLiveRuleFieldsMapping(t *testing.T) {
 		deref(b.Retention.KeepLast) != 5 || b.CancelReason == nil || *b.CancelReason != gen.LiveRecordingBriefCancelReasonSkipped {
 		t.Errorf("brief of a rule appointment: %+v", b)
 	}
+	if b := toLiveRecordingBrief(model.LiveRecordingBrief{Kind: model.LiveRecordingSingle, ProgrammeRef: liveNextRef}); deref(b.ProgrammeRef) != liveNextRef {
+		t.Errorf("brief with a programme: programmeRef %v, want %s", b.ProgrammeRef, liveNextRef)
+	}
 	plain := toLiveRecordingBrief(model.LiveRecordingBrief{Kind: model.LiveRecordingSingle})
-	if plain.RuleId != nil || plain.RuleKind != nil || plain.RuleName != nil || plain.EpisodeReliable != nil || plain.Retention.KeepLast != nil {
+	if plain.RuleId != nil || plain.RuleKind != nil || plain.RuleName != nil || plain.EpisodeReliable != nil || plain.Retention.KeepLast != nil ||
+		plain.ProgrammeRef != nil {
 		t.Errorf("brief of a single recording carries rule fields: %+v", plain)
 	}
 	p := toLiveProgramme(model.LiveProgramme{CanRecordSeries: true, RuleID: "01JFAKERVXE000000000000001"})
@@ -451,5 +464,35 @@ func TestLiveRuleFieldsMapping(t *testing.T) {
 	if r.ChannelId != nil || r.ChannelName != nil || r.Weekdays != nil || r.Upcoming != nil || r.Skipped != nil ||
 		r.RetentionDays == nil || *r.RetentionDays != 30 || r.KeepLast != nil {
 		t.Errorf("series on all channels: %+v", r)
+	}
+}
+
+// «Zur Sendung» (14 LS-11, contract 1.53.0): a single recording names the programme it was planned
+// from, and the reference opens LS-06; a manual recording has none.
+func TestLiveRecordingProgrammeRef(t *testing.T) {
+	t.Parallel()
+	_, h := recordingFixture(t)
+	rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", `{"kind":"single","programmeRef":"`+liveNextRef+`"}`, nil)
+	var single gen.LiveRecordingCreated
+	decode(t, rec, &single)
+	if rec.Code != http.StatusCreated || deref(single.Recording.ProgrammeRef) != liveNextRef {
+		t.Fatalf("single recording: %d %s, want programmeRef %s", rec.Code, rec.Body.String(), liveNextRef)
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/live/programmes/"+deref(single.Recording.ProgrammeRef), "p18", "", nil); rec.Code != http.StatusOK {
+		t.Errorf("the programme of the recording: %d %s, want 200", rec.Code, rec.Body.String())
+	}
+	var page gen.LiveRecordingPage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/live/recordings?view=upcoming", "p18", "", nil), &page)
+	if len(page.Items) != 1 || deref(page.Items[0].ProgrammeRef) != liveNextRef {
+		t.Errorf("list of the appointments: %+v, want the single one with programmeRef %s", page.Items, liveNextRef)
+	}
+	start := liveNextStart.Add(48 * time.Hour)
+	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", fmt.Sprintf(
+		`{"kind":"manual","channelId":%d,"start":%d,"end":%d,"name":"Testsendung Alpha"}`, liveChannel1, start.UnixMilli(),
+		start.Add(time.Hour).UnixMilli()), nil)
+	var manual gen.LiveRecordingCreated
+	decode(t, rec, &manual)
+	if rec.Code != http.StatusCreated || manual.Recording.ProgrammeRef != nil {
+		t.Errorf("manual recording: %d %s, want no programmeRef", rec.Code, rec.Body.String())
 	}
 }
