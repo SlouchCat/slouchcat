@@ -2794,7 +2794,7 @@
           "recordingsValue_many": "{{number}} trwa",
           "recordingsValue_other": "{{number}} trwa",
           "recordingsScheduled": "zaplanowane: {{number}}",
-          "recordingsNoLocation": "brak miejsca przechowywania"
+          "recordingsNoLocation": "nie skonfigurowano miejsca przechowywania"
         },
         "state": {
           "ready": "Gotowe",
@@ -2828,7 +2828,7 @@
           "preloadNoRoomValue_one": "{{number}} raz od uruchomienia serwera",
           "preloadNoRoomValue_few": "{{number}} razy od uruchomienia serwera",
           "preloadNoRoomValue_many": "{{number}} razy od uruchomienia serwera",
-          "preloadNoRoomValue_other": "{{number}} raza od uruchomienia serwera",
+          "preloadNoRoomValue_other": "{{number}} razu od uruchomienia serwera",
           "timeshift": "Bufory Timeshift",
           "timeshiftOf": "Bufory Timeshift: {{usage}}",
           "recordings": "Bufory zapisu nagrań",
@@ -2851,7 +2851,7 @@
           "open": "Nagrania i pamięć masowa",
           "running": "Trwające teraz",
           "scheduled": "Zaplanowane",
-          "concurrent": "Limit równoczesnych",
+          "concurrent": "Limit naraz",
           "location": "Miejsce przechowywania"
         }
       },
@@ -5220,7 +5220,7 @@
           "post": "Domyślny margines po",
           "postHelp": "Tyle po końcu programu trwa jeszcze nowe nagranie.",
           "noPadding": "Brak",
-          "retention": "Proponowane przechowywanie",
+          "retention": "Proponowany okres przechowywania",
           "retentionHelp": "Tylko propozycja. Każdy profil sam wybiera okres dla każdego nagrania.",
           "retentionForever": "Do usunięcia przez profil",
           "retentionDays_one": "{{count}} dzień",
@@ -5259,15 +5259,15 @@
           "capGb": "Limit nagrań w GB",
           "noLocation": "Limit i rezerwę ustawisz, gdy zostanie skonfigurowane miejsce przechowywania nagrań.",
           "quota": "Domyślny przydział na konto w GB",
-          "quotaHelp": "Fabrycznie 20 GB, około 5,5 godziny HD przy 8 Mbit/s. Dotyczy każdego konta bez własnego przydziału.",
+          "quotaHelp": "Domyślnie 20 GB, około 5,5 godziny HD przy 8 Mbit/s. Dotyczy każdego konta bez własnego przydziału.",
           "gbRange": "Wpisz liczbę GB, co najmniej {{min}}.",
           "saved": "Zapisano limity nagrań."
         },
         "recordingReserve": {
           "bytes": "Zawsze zostaw wolne: nagrania, w GB",
-          "bytesHelp": "Fabrycznie 20 GB. Wolna pozostaje większa z obu wartości.",
+          "bytesHelp": "Domyślnie 20 GB. Wolna pozostaje większa z obu wartości.",
           "pct": "Zawsze zostaw wolne: nagrania, w % nośnika",
-          "pctHelp": "Fabrycznie 5%. Liczba całkowita od 0 do 50.",
+          "pctHelp": "Domyślnie 5%. Liczba całkowita od 0 do 50.",
           "noRoomTitle": "Powyżej tej rezerwy nie zostaje miejsca na nagrania",
           "noRoom": "Nowe nagrania się wtedy nie rozpoczynają, w trwających powstaje luka.",
           "noneTitle": "Brak rezerwy",
@@ -12528,7 +12528,7 @@
         "quotaTitle": "Brak wolnego miejsca",
         "quotaFull": "Pamięć konta jest pełna ({{used}} z {{quota}}). Usuń nagrania, aby nagrywać.",
         "quotaFullPlain": "Pamięć konta jest pełna. Usuń nagrania, aby nagrywać.",
-        "started": "Nagrywanie do {{time}}.",
+        "started": "Nagrywanie trwa do {{time}}.",
         "startedOpen": "Nagrywanie trwa, dopóki go nie zatrzymasz."
       },
       "watchMine": "Obejrzyj swoje nagranie",
@@ -12548,7 +12548,7 @@
         "gaps_few": "{{count}} luki zakreskowane",
         "gaps_many": "{{count}} luk zakreskowanych",
         "gaps_other": "{{count}} luki zakreskowanej",
-        "running": "Nagrywanie",
+        "running": "Trwa nagrywanie",
         "toEdge": "Do bieżącego miejsca",
         "loading": "Ładowanie „{{title}}”…",
         "ended": "Koniec nagrania",
@@ -12557,10 +12557,10 @@
         "notPlayable": "Tego nagrania nie można odtworzyć na tym urządzeniu.",
         "filesMissing": "Na serwerze brakuje plików tego nagrania. Nie można go odtworzyć.",
         "transcodeOff": "To nagranie można odtworzyć na tym urządzeniu tylko z konwersją, a konwersja jest teraz wyłączona na tym serwerze.",
-        "resumeBody": "To nagranie zostało już rozpoczęte.",
+        "resumeBody": "Zaczęto już oglądać to nagranie.",
         "resume": "Wznów od {{time}}",
         "restart": "Od początku",
-        "fromPreRoll": "Od początku nagrania (z marginesem)"
+        "fromPreRoll": "Od początku nagrania (z marginesem przed)"
       }
     },
     "warn": {
@@ -12613,7 +12613,7 @@
         "cancel": "Anuluj"
       },
       "summaryTimeshift": "Funkcja Timeshift: {{state}}",
-      "summaryRecordings": "Nagrania: {{state}}"
+      "summaryRecordings": "Funkcja nagrywania: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK podnosi wiersz. Przesuń go przyciskami ↑ i ↓, OK odkłada, Wstecz anuluje.",
@@ -12996,7 +12996,7 @@
         "toScheduled": "Do zaplanowanych nagrań"
       },
       "warningKind": {
-        "quota": "Pamięć konta",
+        "quota": "Przydział",
         "storage": "Pamięć serwera",
         "server_busy": "Serwer zajęty",
         "channel_gone": "Kanał niedostępny",
@@ -13008,8 +13008,8 @@
         "dst_gap": "Czas letni i zimowy"
       },
       "warning": {
-        "quota": "Pamięć konta prawdopodobnie nie wystarczy. Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
-        "quotaBytes": "Pamięć konta prawdopodobnie nie wystarczy (wolne: {{free}}, potrzebne: {{needed}}). Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
+        "quota": "Przydział konta prawdopodobnie nie wystarczy. Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
+        "quotaBytes": "Przydział konta prawdopodobnie nie wystarczy (wolne: {{free}}, potrzebne: {{needed}}). Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
         "storage": "Na serwerze kończy się miejsce na nagrania. W nagraniu może powstać luka. Administrator serwera został poinformowany.",
         "server_busy": "Na serwerze zaplanowano już w tym czasie wiele nagrań. Jeśli zabraknie miejsca, to nagranie nie zostanie wykonane.",
         "channel_gone": "Kanał {{channel}} nie jest już dostępny. Nagranie nie może się rozpocząć.",
