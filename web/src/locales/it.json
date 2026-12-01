@@ -4988,10 +4988,10 @@
           "figures": "Registrazioni in numeri",
           "running": "In corso",
           "scheduled": "Programmate",
-          "concurrent": "Massimo simultanee",
+          "concurrent": "Massimo in contemporanea",
           "noLimit": "Nessun limite",
           "ownLimit": "Limite",
-          "card": "Predefiniti delle registrazioni",
+          "card": "Valori predefiniti delle registrazioni",
           "pre": "Margine iniziale predefinito",
           "preHelp": "Quanto prima dell’inizio parte una nuova registrazione. Ogni registrazione mantiene il valore con cui è stata creata.",
           "post": "Margine finale predefinito",
@@ -5012,7 +5012,7 @@
           "warmupRange": "Inserisci il tempo di preparazione come numero intero da {{min}} a {{max}} secondi.",
           "maxConcurrent": "Massimo di registrazioni simultanee",
           "maxConcurrentHelp": "Protegge l’hardware, non il fornitore. Quando si raggiunge il numero, un’altra registrazione non parte e viene segnalata come «Server sovraccarico». Una registrazione in corso non termina mai per questo motivo.",
-          "maxConcurrentNumber": "Massimo simultanee",
+          "maxConcurrentNumber": "Massimo in contemporanea",
           "concurrentRange": "Inserisci il numero massimo come numero intero da 1 a {{max}}.",
           "timeZone": "Fuso orario del server",
           "timeZoneHelp": "Slouchcat pianifica in questo fuso orario. Solo visualizzazione.",
@@ -5030,19 +5030,19 @@
           "cap": "Registrazioni al massimo in totale",
           "capHelp": "Tutti gli account insieme. Senza limite conta solo lo spazio libero sopra la riserva.",
           "capNone": "Senza limite",
-          "capOwn": "Limite proprio",
+          "capOwn": "Limite personalizzato",
           "capGb": "Limite per le registrazioni in GB",
           "noLocation": "Limite e riserva si impostano appena è configurata una posizione di archiviazione per le registrazioni.",
           "quota": "Quota predefinita per account in GB",
-          "quotaHelp": "Di fabbrica 20 GB, circa 5,5 ore di HD a 8 Mbit/s. Vale per ogni account senza una quota propria.",
+          "quotaHelp": "Predefinito: 20 GB, circa 5,5 ore di HD a 8 Mbit/s. Vale per ogni account senza una quota propria.",
           "gbRange": "Inserisci i GB come numero, almeno {{min}}.",
           "saved": "Limiti delle registrazioni salvati."
         },
         "recordingReserve": {
           "bytes": "Lascia sempre libero: registrazioni, in GB",
-          "bytesHelp": "Di fabbrica 20 GB. Resta libero il maggiore dei due valori.",
+          "bytesHelp": "Predefinito: 20 GB. Resta libero il maggiore dei due valori.",
           "pct": "Lascia sempre libero: registrazioni, in % dell’unità",
-          "pctHelp": "Di fabbrica 5%. Un numero intero da 0 a 50.",
+          "pctHelp": "Predefinito: 5%. Un numero intero da 0 a 50.",
           "noRoomTitle": "Sopra questa riserva non resta spazio per le registrazioni",
           "noRoom": "Le nuove registrazioni allora non partono, quelle in corso hanno una lacuna.",
           "noneTitle": "Nessuna riserva",
@@ -5067,7 +5067,7 @@
           },
           "actions": "Azioni",
           "change": "Cambia quota…",
-          "changeLabel": "Cambia quota… di {{email}}",
+          "changeLabel": "Cambia quota… per {{email}}",
           "empty": "Nessun account ha ancora registrazioni. Appena un account con il permesso «Registrazioni» registra, qui compare la sua occupazione. Permessi e quota si impostano negli account.",
           "sums": "Assegnati {{assigned}} · occupati {{used}}.",
           "sumsOf": "Assegnati {{assigned}} di {{room}} · occupati {{used}}.",
@@ -9018,13 +9018,13 @@
         },
         "livetv_dvr_retention": {
           "name": "Applica i periodi di conservazione delle registrazioni",
-          "description": "Rende eliminabili le registrazioni il cui periodo è stato scelto dal profilo stesso ed è scaduto. Le registrazioni in corso, programmate, in riproduzione e conservate restano. Uno spazio pieno o una quota piena non eliminano mai nulla.",
-          "trigger": "pianificazione oraria"
+          "description": "Rende eliminabili le registrazioni il cui periodo di conservazione è stato scelto dal profilo stesso ed è scaduto. Le registrazioni in corso, programmate, in riproduzione e conservate restano. Uno spazio pieno o una quota piena non eliminano mai nulla.",
+          "trigger": "Pianificazione oraria"
         },
         "livetv_dvr_purge": {
           "name": "Rimuovi i file delle registrazioni eliminate",
           "description": "Rimuove i file delle registrazioni eliminate un file alla volta, solo nelle posizioni «Registrazioni» e solo i file di quelle registrazioni.",
-          "trigger": "dopo che un profilo ha eliminato una registrazione o alla scadenza del suo periodo"
+          "trigger": "dopo che un profilo ha eliminato una registrazione o alla scadenza del suo periodo di conservazione"
         }
       },
       "tabs": {
@@ -9060,7 +9060,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aggiornamento in pausa",
-      "livetvPause": "La pausa ferma importazioni, controlli, promemoria e l’eliminazione alla scadenza dei periodi, mai la ricezione e mai una registrazione.",
+      "livetvPause": "La pausa ferma importazioni, controlli, promemoria e l’eliminazione alla scadenza della conservazione, mai la ricezione e mai una registrazione.",
       "filter": {
         "label": "Filtra i tipi di attività per stato",
         "all": "Tutte",
@@ -10526,7 +10526,7 @@
     "live_recording_rejected": "Non registrata",
     "live_quota_rejected_profile": "Quota piena",
     "live_schedule_unclear": "Appuntamento non univoco",
-    "live_schedule_conflict": "Conflitto con un appuntamento",
+    "live_schedule_conflict": "Appuntamento in conflitto",
     "live_recording_deleted": "Registrazione eliminata",
     "live_channel_gone": "Canale rimosso",
     "profile_pin_changed": "PIN cambiato"
@@ -12270,7 +12270,7 @@
       "state": {
         "scheduled": "Programmata",
         "suspended": "Sospesa",
-        "waiting": "In attesa del segnale",
+        "waiting": "In attesa di ricezione",
         "recording": "In registrazione",
         "completed": "Completata",
         "incomplete": "Incompleta",
@@ -12379,7 +12379,7 @@
         "length": "Durata",
         "retention": "Conservazione",
         "origin": "Origine",
-        "lengthPadded": "{{length}}, di cui {{pre}} min prima e {{post}} min dopo",
+        "lengthPadded": "{{length}}, di cui {{pre}} min di margine iniziale e {{post}} min di margine finale",
         "sizeSoFar": "{{size}} finora",
         "play": "Riproduci",
         "resume": "Riprendi da {{time}}",
@@ -12394,7 +12394,7 @@
         "gapsHatched_many": "{{count, number}} di lacune tratteggiate",
         "gapsHatched_other": "{{count, number}} lacune tratteggiate",
         "now": "ora",
-        "legendPadding": "Prima e dopo il programma",
+        "legendPadding": "Margini iniziale e finale",
         "legendGap": "Lacuna",
         "switched": "Passaggio a una sorgente di riserva alle {{time}}.",
         "audio": "Audio: {{names}}",
@@ -12433,7 +12433,7 @@
         "past": "Questo programma è già finito.",
         "noEpg": "Per questo canale non ci sono dati di programmazione. Registra invece una fascia oraria.",
         "changed": "Nel frattempo la registrazione è cambiata. Chiudi la finestra e riprova.",
-        "quotaFull": "Lo spazio del tuo account non ha più posto libero. Elimina delle registrazioni per poter registrare.",
+        "quotaFull": "Lo spazio del tuo account è pieno. Elimina delle registrazioni per poter registrare.",
         "storage": "Al momento sul server non è pronto nessuno spazio per le registrazioni. L’amministratore del server può cambiarlo."
       },
       "manual": {
@@ -12463,7 +12463,7 @@
         "kind": "Tipo",
         "state": "Stato",
         "actions": "Azioni",
-        "padding": "{{pre}} prima · {{post}} dopo, min",
+        "padding": "Margine iniziale {{pre}} · finale {{post}} min",
         "noPadding": "senza margine iniziale né finale",
         "soon_one": "Inizia tra {{count, number}} min",
         "soon_many": "Inizia tra {{count, number}} min",
@@ -12517,7 +12517,7 @@
         "overlap": "Sovrapposizione",
         "duplicate": "Programmata due volte",
         "time_changed": "Orario cambiato",
-        "dst_gap": "Ora legale"
+        "dst_gap": "Cambio dell’ora"
       },
       "warning": {
         "quota": "Probabilmente la tua quota non basterà. Se all’inizio non c’è abbastanza spazio libero, la registrazione non viene fatta e ricevi un avviso.",
