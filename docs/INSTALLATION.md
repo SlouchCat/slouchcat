@@ -566,7 +566,9 @@ wieder ein; neu einrichten musst du ihn nur, wenn der Ordner wirklich leer ist.
 **Wenn der Platz knapp wird:** Der grösste Puffer verliert zuerst seine älteste Minute, aber keiner fällt unter 5
 Minuten. Reicht der Platz auch dann nicht für 5 Minuten je Puffer, beendet der Server einzelne Puffer, den grössten
 zuerst; wer schaut, sieht live weiter, nur Zurückspulen fehlt mit einem Hinweis. Neue Sitzungen bekommen dann keinen
-Puffer, bis wieder Platz ist.
+Puffer, bis wieder Platz ist. Reicht der Platz für 5 Minuten je Puffer, aber nicht für das nächste Stück (etwa nach
+dem Senken des Deckels), schreiben die Puffer nichts Neues, bis Platz frei wird; Live läuft dabei aus dem Ring
+weiter.
 
 **Testinstanzen:** Im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) bleibt der Ort immer unter `/cache/live/timeshift`.
 Nach dem Auffrischen von test oder dev aus einer Datenbankkopie ohne Cache steht der Ort auf «fehlt»; richte ihn

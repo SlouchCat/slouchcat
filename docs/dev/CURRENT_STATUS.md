@@ -708,8 +708,13 @@ ein Nicht-Ziel.
     Puffers `seg/{2^30+k}/{n}`, die Liste zählt über Quellenwechsel weiter; Delta-Listen mit `CAN-SKIP-UNTIL` =
     max(36 s, 6 × Zieldauer); 429 nur für Neustarts von FFmpeg; Meldung «Speicher» je Zustand und Stunde, Zahlen in
     ganzen GB; `timeshiftBytes` zählt den aktuellen Ort, `timeshiftBuffers` alle Puffer. P9: die Medienwurzeln des
-    Orts sind die Wurzeln aller Bibliotheken und die Ordner des Ordnerwählers ausser «/»; der Testbau liest den
-    freien Platz aus einer Datei. Einzelheiten in ADR 0052.
+    Orts sind die Wurzeln aller Bibliotheken und die Ordner des Ordnerwählers ausser «/», auch in der Minutenprüfung
+    (deckt ein Medienordner den Ort später ab, ist er «nicht beschreibbar»); der Testbau liest den freien Platz aus
+    einer Datei. Zählung (Review L-5): Die Übersicht nennt unter `timeshiftBuffers` alle laufenden Puffer, auch an
+    einem früheren Ort, die Speicherseite unter «Puffer» und `usedBytes` nur die des aktuellen Orts; nach einem
+    Wechsel können beide Zahlen also eine Weile verschieden sein. Die Meldung «Speicher» nennt «seit {{time}}» nur
+    die Uhrzeit, ohne Datum (Review L-7, nicht geändert): Sie geht innert Minuten nach dem Ereignis hinaus.
+    Einzelheiten in ADR 0052.
   - **Stand der Abnahmekriterien, ehrlich:** `AK-L-128` erfüllt nur im Rahmen von Marcos Entscheid (Puffer enden,
     wenn 5 Minuten je Puffer nicht passen); der Zwischenfall «5 Minuten passen, das nächste Stück nicht» ist eine
     offene Frage (gebaut: kein neues Stück, nichts endet). `AK-L-025` und `AK-L-152` **zum Teil**: Nach einem

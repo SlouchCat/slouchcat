@@ -58,7 +58,10 @@ nicht für 5 Minuten je laufendem Timeshift-Puffer reicht?» «Puffer beenden» 
    ältestes Stück, nie unter 5 Minuten. **Reicht der Platz auch dann nicht für 5 Minuten je Puffer, endet ein Puffer
    (Marco, 30. November 2026: «Puffer beenden»).** Wie das geschieht, ist Auslegung der Bau-Session: einzeln, der
    grösste zuerst, bei Gleichstand der zuletzt begonnene, der nächste erst nach der Löschung oder 60 Sekunden später;
-   für eine neue Sitzung endet nie ein laufender Puffer, sie bekommt keinen (`storage_full`, W-10). Ein beendeter
+   für eine neue Sitzung endet nie ein laufender Puffer, sie bekommt keinen (`storage_full`, W-10). **Zwischenfall**
+   (offene Frage an Marco): Passen 5 Minuten je Puffer, aber nicht das nächste Stück (etwa nach einem gesenkten
+   Deckel), entsteht kein neues Stück und nichts endet; die Live-Kante dieser Puffer steht, wer an ihr wartet,
+   spielt nach 20 Sekunden aus dem Ring weiter, bis wieder Platz frei ist (Auslegung der Bau-Session). Ein beendeter
    Puffer: Die Sitzung spielt ohne Zeitversatz aus dem Ring weiter, wer zurücklag, springt an die Live-Kante,
    der Herzschlag sagt `timeshift_unavailable`. Ist der Ort 60 Sekunden lang wieder in Ordnung, bekommt jede laufende
    Sitzung mit Recht einen neuen Puffer.
