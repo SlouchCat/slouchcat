@@ -30,6 +30,10 @@
 #      for its acceptance criteria, the cross tests, the wiring test of main, the end to end test of
 #      P12 and its e2e spec against the real server, and the test fake of the contract
 #      (liverecordingfake_test.go) is gone.
+#  10. stage 6 (series and recurring recordings: the rules, their access, expand, keep the last N,
+#      skip, the memory, the EPG reconcile and the care of the channels; plan of stage 6, section 5):
+#      the same for its acceptance criteria, the cross tests, the wiring test of main and the end to
+#      end test of P7, and the test fake of the contract (liverulefake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -571,10 +575,79 @@ done
 [ ! -e "$root/server/internal/api/liverecordingfake_test.go" ] ||
   fail "stage 5: the test fake liverecordingfake_test.go still stands in for the recordings (plan of stage 5, R-9)"
 
+# 10. Stage 6: AK-L | file below the repository | test function or grep:TEXT. The parts without CI
+#     (CT, device, Marco's list 18 4.9 on dev) are named in the pull request and in
+#     docs/dev/CURRENT_STATUS.md.
+stage_6=(
+  "AK-L-279|server/internal/store/migration00100_test.go|TestMigration00100LiveRecordingRules"
+  "AK-L-279|server/internal/store/frozen_livetv_serien_test.go|frozenLiveTVSerienCoversTheStage"
+  "AK-L-286|server/internal/api/contract_live_rules_test.go|TestLiveRuleContractShape"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-178|server/internal/api/contract_live_rules_test.go|TestLiveRuleContractShape"
+  "AK-L-178|server/internal/live/dvr/rules_test.go|TestDvrRuleCreateRefuses"
+  "AK-L-183|server/internal/api/contract_live_rules_test.go|grep:AK-L-183"
+  "AK-L-330|server/internal/store/migration00100_test.go|TestMigration00100LiveRecordingRules"
+  "AK-L-330|server/internal/api/contract_live_rules_test.go|TestLiveRuleFlow"
+  "AK-L-330|server/internal/live/dvr/rules_test.go|TestDvrRuleCreateSeriesOnce"
+  "AK-L-330|server/internal/live/dvr/expand_test.go|TestDvrExpandSeriesEpisodes"
+  "AK-L-364|server/internal/live/dvr/rules_test.go|TestDvrRuleAccess"
+  "AK-L-364|server/internal/api/contract_live_rules_test.go|TestLiveRulePrimaryReadsOnly"
+  "AK-L-364|server/internal/api/live_rules_cross_test.go|TestLiveRulesAccessMatrix"
+  "AK-L-164|server/internal/live/dvr/rules_test.go|TestDvrRuleAccess"
+  "AK-L-164|server/internal/api/live_rules_cross_test.go|TestLiveRulesAccessMatrix"
+  "AK-L-164|server/internal/api/live_rules_cross_test.go|TestLiveRuleIDsAreNotGuessable"
+  "AK-L-346|server/internal/api/live_rules_cross_test.go|TestLiveRulesCheckOrder"
+  "AK-L-139|server/internal/live/dvr/rules_test.go|TestDvrRuleList"
+  "AK-L-139|server/internal/live/dvr/rules_test.go|TestDvrRuleRecordings"
+  "AK-L-133|server/internal/live/dvr/expand_test.go|TestDvrExpandSeriesEpisodes"
+  "AK-L-133|server/internal/live/dvr/expand_test.go|TestDvrExpandEpisodesNotDetectable"
+  "AK-L-134|server/internal/live/dvr/expand_test.go|TestDvrExpandRecurringClockChange"
+  "AK-L-134|server/internal/live/dvr/expand_test.go|TestDvrExpandRuleZone"
+  "AK-L-363|server/internal/live/dvr/expand_test.go|TestDvrExpandFilters"
+  "AK-L-363|server/internal/live/epg/series_livetest_test.go|TestGuideSeriesSim"
+  "AK-L-196|server/internal/live/dvr/expand_test.go|TestDvrExpandSkippedStaysOut"
+  "AK-L-196|server/internal/live/dvr/retention_rules_test.go|TestDvrSkipRuleAppointment"
+  "AK-L-196|server/internal/live/dvr/reconcile_rules_test.go|TestReconcileRuleSkippedStaysOut"
+  "AK-L-115|server/internal/live/epg/series_test.go|TestGuideSeriesAirings"
+  "AK-L-115|server/internal/live/dvr/reconcile_rules_test.go|TestReconcileRuleMissingGoesSilently"
+  "AK-L-138|server/internal/live/dvr/reconcile_rules_test.go|TestReconcileRuleMovedTakesNewKey"
+  "AK-L-138|server/internal/live/dvr/reconcile_rules_test.go|TestReconcileRuleKeyCollision"
+  "AK-L-143|server/internal/live/dvr/retention_rules_test.go|TestDvrKeepLastDeletesOldest"
+  "AK-L-143|server/internal/live/dvr/retention_rules_test.go|TestDvrKeepLastAfterRuleRecording"
+  "AK-L-029|server/internal/live/dvr/retention_rules_test.go|TestDvrRuleRestsWithoutRight"
+  "AK-L-029|server/cmd/slouchcat/live_rules_wire_test.go|TestNewLiveTVWiresTheRules"
+  "AK-L-197|server/internal/live/dvr/retention_rules_test.go|TestDvrRuleDuplicateWarning"
+  "AK-L-022|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesImportKeepsRules"
+  "AK-L-323|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesWander"
+  "AK-L-323|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesKeepTheMoreGenerousN"
+  "AK-L-288|server/internal/live/dvr/expand_test.go|TestDvrExpandJob"
+  "AK-L-288|server/internal/api/live_cross_test.go|TestLiveJobTypes"
+  "Grabstein 6|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesTombstone"
+  "Sender zurueck 6|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesChannelReturned"
+  "Serie aufnehmen 6|server/internal/live/epg/guide_series_programme_test.go|TestGuideProgrammeSeries"
+  "Ende zu Ende 6|server/internal/api/live_rules_sim_livetest_test.go|TestLiveRulesSim"
+  "Verdrahtung 6|server/cmd/slouchcat/live_rules_wire_test.go|TestNewLiveTVWiresTheRules"
+  "Verdrahtung 6|server/cmd/slouchcat/live_rules_wire_test.go|TestLiveChannelReturned"
+  "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
+)
+for row in "${stage_6[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif [[ $fn == grep:* ]]; then
+    grep -qF -- "${fn#grep:}" "$root/$file" || fail "$ak: $file does not name ${fn#grep:}"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/liverulefake_test.go" ] ||
+  fail "stage 6: the test fake liverulefake_test.go still stands in for the rules (plan of stage 6, P7)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
   "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2," \
-  "${#stage_3[@]} tests of stage 3, ${#stage_4[@]} tests of stage 4, ${#stage_5[@]} tests of stage 5"
+  "${#stage_3[@]} tests of stage 3, ${#stage_4[@]} tests of stage 4, ${#stage_5[@]} tests of stage 5," \
+  "${#stage_6[@]} tests of stage 6"

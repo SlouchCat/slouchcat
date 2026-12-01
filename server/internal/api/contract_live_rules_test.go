@@ -128,6 +128,12 @@ func TestLiveRuleContractShape(t *testing.T) {
 				t.Errorf("a rule schema or parameter names %s (AK-L-178)", w)
 			}
 		}
+		// Regression AK-L-183: a rule never compares with the library (09 7.1, DR-10).
+		for _, bad := range []string{"item", "librar", "media"} {
+			if strings.Contains(lw, bad) {
+				t.Errorf("a rule schema or parameter names %s: no link to the library (AK-L-183)", w)
+			}
+		}
 		if w == "q" || w == "title" || w == "titleNorm" {
 			t.Errorf("a rule schema or parameter has the free title field %s (AK-L-178)", w)
 		}
