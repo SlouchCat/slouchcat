@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -122,6 +124,12 @@ interface LivePlayerEvents {
      */
     fun onZapUi(open: Boolean) = Unit
 
+    /**
+     * Next or previous channel after a switch key whose question of LD-10 is answered (its second
+     * press) or never came; [onZap] alone is ◂ and ▸ of the controls, which may still ask (stage 4).
+     */
+    fun onZapConfirmed(direction: Int) = onZap(direction)
+
     /** A channel chosen from the channel list: from a shifted position it may ask first (LD-10, stage 4). */
     fun onPick(channel: LiveChannel) = onSelect(channel)
 
@@ -182,6 +190,7 @@ object LivePlayerKeys {
     const val STAY = "live-stay"
     const val SWITCH = "live-switch"
     const val SHIFT_UNAVAILABLE = "live-shift-unavailable"
+    const val JUMP_SECONDS = "live-jump-seconds"
     fun zap(id: Long) = "live-zap-$id"
 }
 
@@ -285,6 +294,8 @@ fun LivePlayerScreen(
             }
             LiveSwitchGuard.Verdict.Ask -> {
                 spentKey = key
+                // The hint takes the place of the banner, never over «Jetzt».
+                info = false
                 toasts?.show(switchHint(resources, shift.paused, events.position()?.behindMs ?: 0))
             }
             LiveSwitchGuard.Verdict.Ignore -> Unit
@@ -293,7 +304,7 @@ fun LivePlayerScreen(
 
     fun zapBy(direction: Int, repeat: Boolean, key: Key?) {
         val target = LiveRules.step(state.list, state.channel?.id, direction)?.channel
-        if (target == null) events.onZap(direction) else switchKey(target.id, repeat, key) { events.onZap(direction) }
+        if (target == null) events.onZapConfirmed(direction) else switchKey(target.id, repeat, key) { events.onZapConfirmed(direction) }
     }
 
     fun spool(direction: Int, repeat: Boolean, at: Long) {
@@ -392,8 +403,17 @@ fun LivePlayerScreen(
                 RemoteKey.PlayPause, RemoteKey.Play, RemoteKey.Pause -> if (error == null && state.channel != null) {
                     if (key == RemoteKey.PlayPause || (key == RemoteKey.Play) == shift.paused) togglePause()
                 }
-                RemoteKey.Rewind -> if (error == null) events.onSeekBy(-SPOOL_S)
-                RemoteKey.FastForward -> if (error == null) events.onSeekBy(SPOOL_S)
+                // ⏪ and ⏩ spool like the video player (`14` 4.7 «wie heute»): growing steps, the
+                // controls show, one jump when the presses stop. Without a buffer the controller says why.
+                RemoteKey.Rewind, RemoteKey.FastForward -> if (error == null) {
+                    val direction = if (key == RemoteKey.FastForward) 1 else -1
+                    if (shift.enabled && state.picture) {
+                        if (!controls) showControls()
+                        spool(direction, repeat = false, at = now())
+                    } else {
+                        events.onSeekBy(direction * SPOOL_S)
+                    }
+                }
             }
         }
     }
@@ -500,6 +520,16 @@ fun LivePlayerScreen(
     }
     // LD-10 for a channel chosen from a list (stage 4): the question as a dialog over the picture.
     ui.question?.let { asked -> SwitchQuestion(asked, shift.paused, events.position()?.behindMs ?: 0, events::onAnswer) }
+    // Closed, the focus goes back to what asked (`14` 5), or to the picture when that is gone.
+    var asking by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.question != null) {
+        if (ui.question != null) {
+            asking = true
+        } else if (asking) {
+            asking = false
+            focus.restore()
+        }
+    }
     // A new error picture: its first button, not the button the last picture had. It takes the place
     // of the controls, so the first Back leaves the player. Behind the channel list or the guide it
     // waits: closing them leads to its button ([hide]).
@@ -727,11 +757,22 @@ private class ShiftControls(
  */
 @Composable
 private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?, modifier: Modifier) {
-    val c = SlouchcatTheme.colors
+    // With the bar of the time shift a fixed dark ground under it, faded in above (like the video
+    // player's `ShadeStrong`), so its texts and track stay readable on a bright picture.
+    Column(modifier.fillMaxWidth()) {
+        if (shift != null) {
+            Box(Modifier.fillMaxWidth().height(TvDimens.safeY * 2).background(Brush.verticalGradient(listOf(SlouchcatTokens.Tv.Color.ShadeNone, SlouchcatTokens.Tv.Color.ShadeStrong))))
+        }
+        ControlsGround(focus, events, onPanel, onInfo, onGuide, shift)
+    }
+}
+
+@Composable
+private fun ControlsGround(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?) {
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .background(SlouchcatTokens.Tv.Color.ShadeMid)
+            .background(if (shift != null) SlouchcatTokens.Tv.Color.ShadeStrong else SlouchcatTokens.Tv.Color.ShadeMid)
             .padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY)
             .testTag(LivePlayerKeys.CONTROLS)
             // ↑ and ↓ stay in the controls (the picture behind them takes no focus while they show).
@@ -760,7 +801,7 @@ private fun androidx.compose.foundation.layout.RowScope.ControlButtons(
 ) {
         IconAction(SlouchcatIcon.Prev.vector, stringResource(R.string.live_player_previousChannel), onClick = { events.onZap(-1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.PREVIOUS).testTag(LivePlayerKeys.PREVIOUS))
         if (shift != null) {
-            IconAction(SlouchcatIcon.Rew.vector, stringResource(R.string.player_chrome_back10), onClick = { events.onSeekBy(-SPOOL_S) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.BACK10).testTag(LivePlayerKeys.BACK10))
+            NumberAction(SlouchcatIcon.Rew.vector, stringResource(R.string.player_chrome_back10), SPOOL_S.toString(), onClick = { events.onSeekBy(-SPOOL_S) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.BACK10).testTag(LivePlayerKeys.BACK10))
             val paused = shift.shift.paused
             IconAction(
                 if (paused) SlouchcatIcon.Play.vector else SlouchcatIcon.Pause.vector,
@@ -768,7 +809,7 @@ private fun androidx.compose.foundation.layout.RowScope.ControlButtons(
                 onClick = shift.onPause,
                 modifier = Modifier.focusKey(focus, LivePlayerKeys.PAUSE).testTag(LivePlayerKeys.PAUSE),
             )
-            IconAction(SlouchcatIcon.Fwd.vector, stringResource(R.string.player_chrome_forward10), onClick = { events.onSeekBy(SPOOL_S) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.FORWARD10).testTag(LivePlayerKeys.FORWARD10))
+            NumberAction(SlouchcatIcon.Fwd.vector, stringResource(R.string.player_chrome_forward10), SPOOL_S.toString(), onClick = { events.onSeekBy(SPOOL_S) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.FORWARD10).testTag(LivePlayerKeys.FORWARD10))
         }
         IconAction(SlouchcatIcon.Next.vector, stringResource(R.string.live_player_nextChannel), onClick = { events.onZap(1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.NEXT).testTag(LivePlayerKeys.NEXT))
         if (shift != null) ShiftPill(shift.position, shift.shift.paused, focus, onLive = events::onToLive) else LivePill()

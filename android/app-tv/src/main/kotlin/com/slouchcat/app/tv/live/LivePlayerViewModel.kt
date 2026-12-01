@@ -15,6 +15,7 @@ import com.slouchcat.core.player.LiveAskStore
 import com.slouchcat.core.player.LiveController
 import com.slouchcat.core.player.LiveMessage
 import com.slouchcat.core.player.LivePosition
+import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveSeekEnd
 import com.slouchcat.core.player.LiveShiftMessage
 import com.slouchcat.core.player.LiveState
@@ -133,17 +134,36 @@ class LivePlayerViewModel(
         live.select(channel)
     }
 
-    fun zap(direction: Int) {
+    /**
+     * Next (+1) or previous (-1) channel of the zap list. From a shifted position ◂ and ▸ of the
+     * controls ask first (LD-10, `14` 4.8) and switch the same way on «Wechseln»; a key whose
+     * second press already answered the question comes [confirmed].
+     */
+    fun zap(direction: Int, confirmed: Boolean = false) {
+        val target = LiveRules.step(state.value.list, state.value.channel?.id, direction)?.channel
+        if (!confirmed && target != null && asks(target)) {
+            questionZap = direction
+            _ui.update { it.copy(question = target) }
+            return
+        }
         state.value.channel?.let { previous = it }
         live.zap(direction)
     }
+
+    /** ◂ and ▸ waiting for the answer of LD-10: they go on as «previous» and «next». */
+    private var questionZap: Int? = null
+
+    /** Whether a switch to [channel] asks first: another channel, a shifted position, the device still asks. */
+    private fun asks(channel: LiveChannel): Boolean =
+        channel.id != state.value.channel?.id && state.value.error == null && _ui.value.ask && live.shifted()
 
     /**
      * A channel chosen from a list, the guide over the picture or a reminder: from a paused position
      * or one at least a minute behind live it asks first (LD-10, `14` 4.8), else it switches.
      */
     fun pick(channel: LiveChannel) {
-        if (channel.id != state.value.channel?.id && _ui.value.ask && live.shifted()) {
+        if (asks(channel)) {
+            questionZap = null
             _ui.update { it.copy(question = channel) }
         } else {
             select(channel)
@@ -153,10 +173,14 @@ class LivePlayerViewModel(
     /** The answer of LD-10: [switch] or stay; without [askAgain] the device never asks again. */
     fun answer(switch: Boolean, askAgain: Boolean = true) {
         val channel = _ui.value.question ?: return
+        val direction = questionZap
+        questionZap = null
         _ui.update { it.copy(question = null) }
         if (!switch) return
         if (!askAgain) viewModelScope.launch { askStore.stopAsking() }
-        select(channel)
+        // ◂ and ▸ go on as «previous» and «next» while the list still leads there.
+        val step = direction?.let { LiveRules.step(state.value.list, state.value.channel?.id, it) }
+        if (direction != null && step?.channel?.id == channel.id) zap(direction, confirmed = true) else select(channel)
     }
 
     fun togglePause() = live.togglePause()

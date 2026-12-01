@@ -449,6 +449,7 @@ class LiveTvFeature(
                 events = object : LivePlayerEvents {
                     override fun onBanner() = vm.refreshNow()
                     override fun onZap(direction: Int) = vm.zap(direction)
+                    override fun onZapConfirmed(direction: Int) = vm.zap(direction, confirmed = true)
                     override fun onSelect(channel: LiveChannel) = vm.select(channel)
                     override fun onLast() = vm.last()
                     override fun onRetry() = vm.retry()

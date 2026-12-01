@@ -2,11 +2,17 @@ package com.slouchcat.app.tv.live
 
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -17,7 +23,12 @@ import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.ui.TvRemoteKeys
 import com.slouchcat.app.tv.ui.TvToasts
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.browse.testing.FakeLive
+import com.slouchcat.core.browse.testing.HTTP_SERVER
 import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.player.LiveController
+import com.slouchcat.core.player.testing.FakeLiveEngine
+import com.slouchcat.core.player.testing.FakeLiveServer
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LivePosition
 import com.slouchcat.core.player.LiveShift
@@ -169,11 +180,6 @@ class LivePlayerTimeShiftTest {
         assertEquals("pause", events.calls.last())
         compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
         remote.assertFocused(s(R.string.player_pause))
-        // ⏪ and ⏩ jump 10 s.
-        keys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_REWIND))
-        keys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD))
-        remote.settle()
-        assertEquals(listOf("seekBy:-10", "seekBy:10"), events.calls.takeLast(2))
     }
 
     @Test
@@ -274,6 +280,178 @@ class LivePlayerTimeShiftTest {
         assertEquals("pause", events.calls.last())
         compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
         assertFalse(off.shift.enabled)
+    }
+
+    // ---- design review stage 4 (review-4-design-apps.md) -------------------------------------------
+
+    /** H2: ◂ and ▸ of the controls ask from a shifted position like every switch (LD-10), in the page model. */
+    @Test
+    fun theChannelButtonsOfTheControlsAskFirst() {
+        val server = FakeLiveServer().apply { timeshift = FakeLiveServer.buffer(0) }
+        val engine = FakeLiveEngine { System.currentTimeMillis() }
+        val vm = LivePlayerViewModel(LiveWatchRoute(2), FakeLive(), { HTTP_SERVER.address }) { scope ->
+            LiveController(scope, scope, server, engine, capabilities = { null })
+        }
+        val events = object : LivePlayerEvents {
+            override fun onZap(direction: Int) = vm.zap(direction)
+            override fun onSelect(channel: LiveChannel) = vm.select(channel)
+            override fun onLast() = vm.last()
+            override fun onRetry() = vm.retry()
+            override fun onCycleList() = vm.cycleList()
+            override fun onBack() = Unit
+            override fun onHome() = Unit
+            override fun onPick(channel: LiveChannel) = vm.pick(channel)
+            override fun onAnswer(switch: Boolean, askAgain: Boolean) = vm.answer(switch, askAgain)
+            override fun onTogglePause() = vm.togglePause()
+            override fun position(): LivePosition? = vm.position()
+            override fun shifted(): Boolean = vm.shifted()
+        }
+        remote.show {
+            val state by vm.state.collectAsState()
+            val ui by vm.ui.collectAsState()
+            LivePlayerScreen(state, ui, null, events, autoHide = false)
+        }
+        remote.settle()
+        compose.runOnUiThread { engine.ready() }
+        remote.settle()
+        assertTrue(vm.state.value.shift.enabled)
+        // Paused, then OK on «Vorheriger Sender» in the controls.
+        remote.ok()
+        compose.runOnUiThread { vm.togglePause() }
+        remote.settle()
+        remote.left(2)
+        remote.assertFocused(s(R.string.live_player_previousChannel))
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.QUESTION).assertIsDisplayed()
+        assertEquals(0, server.count("tune:"))
+        // «Bleiben»: no switch; ▸ asks again, «Wechseln» switches to the next channel.
+        remote.back()
+        assertEquals(0, server.count("tune:"))
+        compose.onNodeWithTag(LivePlayerKeys.QUESTION).assertDoesNotExist()
+        // The focus is back on the button that asked (`14` 5: back to the trigger).
+        remote.assertFocused(s(R.string.live_player_previousChannel))
+        // Vorheriger Sender, −10 s, Weiter, +10 s, Nächster Sender.
+        remote.right(4)
+        remote.assertFocused(s(R.string.live_player_nextChannel))
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.QUESTION).assertIsDisplayed()
+        assertEquals(0, server.count("tune:"))
+        remote.right()
+        remote.ok()
+        assertEquals(1, server.count("tune:"))
+        compose.runOnUiThread { vm.end() }
+    }
+
+    /** M1: the controls lie on a fixed dark ground: texts ≥ 4.5:1, track and controls ≥ 3:1 on a bright picture. */
+    @Test
+    fun theBarIsReadableOnABrightPicture() {
+        val events = Events().apply { position = at(15 * MINUTE) }
+        remote.show {
+            val bright = com.slouchcat.core.design.SlouchcatTheme.colors.tx
+            LivePlayerScreen(playing.copy(shift = shift.copy(paused = true)), ui, null, events, autoHide = false, now = { 0L }, surface = { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(bright)) })
+        }
+        remote.ok()
+        for (text in listOf(s(R.string.live_player_since, "").trim(), s(R.string.live_player_liveEdge, "").trim())) {
+            val node = compose.onNode(hasText(text, substring = true), useUnmergedTree = true)
+            assertTrue("«$text» ${contrastIn(node)}", contrastIn(node) >= 4.5)
+        }
+        val pill = compose.onNodeWithTag(LivePlayerKeys.TO_LIVE)
+        assertTrue("pill ${contrastIn(pill)}", contrastIn(pill) >= 4.5)
+        for (tag in listOf(LivePlayerKeys.BACK10, LivePlayerKeys.PAUSE, LivePlayerKeys.FORWARD10, LivePlayerKeys.NEXT)) {
+            val button = contrastIn(compose.onNodeWithTag(tag))
+            assertTrue("$tag $button", button >= 3.0)
+        }
+        // The track: the part to come and the part played against the ground above it.
+        val bar = compose.onNodeWithTag(LivePlayerKeys.SEEK).captureToImage().asAndroidBitmap()
+        val ground = bar.getPixel(bar.width / 2, 0)
+        val middle = bar.height / 2
+        val toCome = bar.getPixel(bar.width * 9 / 10, middle)
+        val played = bar.getPixel(bar.width / 4, middle)
+        assertTrue("track ${ratio(toCome, ground)}", ratio(toCome, ground) >= 3.0)
+        assertTrue("played ${ratio(played, ground)}", ratio(played, ground) >= 3.0)
+    }
+
+    /** M2: −10 and +10 carry their number, like the sound player's 15 and 30. */
+    @Test
+    fun theJumpButtonsShowTheirSeconds() {
+        remote.show { LivePlayerScreen(playing, ui, null, Events().apply { position = at(0) }, autoHide = false, now = { 0L }) }
+        remote.ok()
+        for (tag in listOf(LivePlayerKeys.BACK10, LivePlayerKeys.FORWARD10)) {
+            compose.onNode(hasTestTag(LivePlayerKeys.JUMP_SECONDS) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).assertIsDisplayed()
+        }
+    }
+
+    /** N2: the stub before the limit is hatched like a gap of the guide. */
+    @Test
+    fun theStubIsHatched() {
+        val now = com.slouchcat.core.api.generated.models.LiveProgrammeBrief(ref = "p1", title = "Testsendung", start = START - 10 * MINUTE, stop = START + 40 * MINUTE)
+        val channel = channels[1].copy(now = now)
+        remote.show { LivePlayerScreen(playing.copy(channel = channel), ui.copy(nowNext = channel), null, Events().apply { position = at(0) }, autoHide = false, now = { 0L }) }
+        remote.ok()
+        val stub = compose.onNodeWithTag(LivePlayerKeys.STUB, useUnmergedTree = true).captureToImage().asAndroidBitmap()
+        val row = (0 until stub.width).map { luminance(stub.getPixel(it, stub.height / 2)) }
+        assertTrue("stripes ${row.max()} / ${row.min()}", (row.max() + 0.05) / (row.min() + 0.05) >= 1.5)
+    }
+
+    /** N3: the hint of LD-10 never lies over the banner «Jetzt». */
+    @Test
+    fun theHintOfASwitchKeyHidesTheBanner() {
+        val events = Events().apply {
+            position = at(12 * MINUTE)
+            shifted = true
+        }
+        remote.show { LivePlayerScreen(playing, ui, null, events, autoHide = false, now = { 0L }, toasts = TvToasts()) }
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        remote.up()
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertDoesNotExist()
+    }
+
+    /** N4: OK on the bar pauses or plays on, and the bar names that action. */
+    @Test
+    fun theActionOfTheBarSaysWhatItDoes() {
+        var state by mutableStateOf(playing)
+        remote.show { LivePlayerScreen(state, ui, null, Events().apply { position = at(0) }, autoHide = false, now = { 0L }) }
+        remote.ok()
+        fun action() = compose.onNodeWithTag(LivePlayerKeys.SEEK).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label
+        assertEquals(s(R.string.player_pause), action())
+        state = playing.copy(shift = shift.copy(paused = true))
+        remote.settle()
+        assertEquals(s(R.string.player_play), action())
+    }
+
+    /** N5: ⏪ and ⏩ spool like the video player: growing steps, the controls show, one jump when the presses stop. */
+    @Test
+    fun theSpoolKeysOfTheRemoteGrowAndShowTheBar() {
+        val events = Events().apply { position = at(0) }
+        val keys = TvRemoteKeys()
+        remote.show { LivePlayerScreen(playing, ui, null, events, autoHide = false, now = { 0L }, remoteKeys = keys) }
+        keys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_REWIND))
+        keys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_REWIND))
+        keys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_REWIND))
+        remote.settle()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        assertTrue(events.calls.none { it.startsWith("seekBy") })
+        repeat(3) { remote.settle() }
+        // 10 s, 10 s, 20 s (`Scrub`).
+        assertEquals(listOf("seekTo:${START + 30 * MINUTE - 40_000}"), events.calls)
+    }
+
+    private fun luminance(color: Int): Double {
+        fun channel(v: Int): Double = (v / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        return 0.2126 * channel(android.graphics.Color.red(color)) + 0.7152 * channel(android.graphics.Color.green(color)) + 0.0722 * channel(android.graphics.Color.blue(color))
+    }
+
+    private fun ratio(a: Int, b: Int): Double {
+        val (x, y) = luminance(a) to luminance(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+
+    /** The contrast of the strongest pixel of [node] against its most frequent one (its ground). */
+    private fun contrastIn(node: androidx.compose.ui.test.SemanticsNodeInteraction): Double {
+        val bitmap = node.captureToImage().asAndroidBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        val ground = pixels.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
+        return pixels.maxOf { ratio(it, ground) }
     }
 
     private companion object {

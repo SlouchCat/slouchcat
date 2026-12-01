@@ -30,7 +30,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.zIndex
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import com.slouchcat.app.tv.ui.TvIcon
+import com.slouchcat.app.tv.ui.TvMotion
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -43,11 +55,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -157,6 +171,7 @@ fun LiveSeekBar(
     // The running programme began before the limit: why its beginning cannot be reached.
     val stub = now != null && now.start < start
     val label = stringResource(R.string.live_player_seekBar)
+    val toggleLabel = stringResource(if (paused) R.string.player_play else R.string.player_pause)
     val behind = position.liveMs - shown
     val resources = LocalResources.current
     val value = when {
@@ -199,7 +214,8 @@ fun LiveSeekBar(
                     contentDescription = label
                     stateDescription = value
                     progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f)
-                    onClick(label) {
+                    // OK pauses or plays on: the action says so, not the name of the bar.
+                    onClick(toggleLabel) {
                         onToggle()
                         true
                     }
@@ -212,9 +228,25 @@ fun LiveSeekBar(
             val track = if (focused) P.TrackFocus else P.Track
             val shape = RoundedCornerShape(track / 2)
             if (stub) {
-                Box(Modifier.width(stubWidth - P.ChapterMark).height(track).clip(shape).background(SlouchcatTokens.Color.Live.Cell.Gap).testTag(LivePlayerKeys.STUB))
+                // Hatched like a gap of the guide (`14` 4.7: «schraffierter Stummel»).
+                Box(
+                    Modifier
+                        .width(stubWidth - P.ChapterMark)
+                        .height(P.TrackFocus)
+                        .clip(shape)
+                        .drawBehind {
+                            val step = TvDimens.s.toPx()
+                            var x0 = -size.height
+                            while (x0 < size.width) {
+                                drawLine(GAP_STRIPE, Offset(x0, size.height), Offset(x0 + size.height, 0f), strokeWidth = TvDimens.borderThick.toPx())
+                                x0 += step
+                            }
+                        }
+                        .testTag(LivePlayerKeys.STUB),
+                )
             }
-            Box(Modifier.offset(x = stubWidth).width(width).height(track).clip(shape).background(SlouchcatTokens.Tv.Color.GlassStrong))
+            // The part to come in the colour of a control's outline: at least 3:1 on the dark ground.
+            Box(Modifier.offset(x = stubWidth).width(width).height(track).clip(shape).background(c.ctl))
             Box(Modifier.offset(x = stubWidth).width(width * share).height(track).clip(shape).background(c.accent))
             // The starts of programmes inside the window (`14` 4.7 «Sendungsgrenzen»).
             for (mark in listOfNotNull(now?.start, next?.start)) {
@@ -315,6 +347,58 @@ fun SwitchQuestion(channel: LiveChannel, paused: Boolean, behindMs: Long, onAnsw
             TvButton(stringResource(R.string.live_zap_stay), onClick = { onAnswer(false, true) }, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(stay).testTag(LivePlayerKeys.STAY))
             TvButton(stringResource(R.string.live_zap_switch), onClick = { onAnswer(true, !never) }, modifier = Modifier.testTag(LivePlayerKeys.SWITCH))
         }
+    }
+}
+
+/**
+ * A round button of the controls with its seconds under the arrow («10»), like the sound player's
+ * 15 and 30 (`ListenScreen` `RoundButton`); the name shows below it in focus, as [IconAction].
+ */
+@Composable
+fun NumberAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, number: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val size = TvDimens.Browse.IconButton
+    Box(modifier.zIndex(if (focused) 1f else 0f)) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier
+                .size(size)
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = label },
+            shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = SlouchcatTokens.Tv.Color.Glass,
+                contentColor = c.tx,
+                focusedContainerColor = c.tx,
+                focusedContentColor = c.bg,
+                pressedContainerColor = c.tx,
+                pressedContentColor = c.bg,
+            ),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = CircleShape)),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
+        ) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                TvIcon(icon, P.ButtonIcon)
+                // Said with the name («10 Sekunden zurück»), not again on its own.
+                Text(number, style = TvType.label, modifier = Modifier.clearAndSetSemantics { testTag = LivePlayerKeys.JUMP_SECONDS })
+            }
+        }
+        Text(
+            label,
+            style = TvType.label,
+            color = c.tx,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                    layout(0, 0) { placeable.place(-placeable.width / 2, (size + TvDimens.s).roundToPx()) }
+                }
+                .clearAndSetSemantics { }
+                .alpha(if (focused) 1f else 0f),
+        )
     }
 }
 
