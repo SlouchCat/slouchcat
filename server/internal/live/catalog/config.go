@@ -25,6 +25,10 @@ var alertMinutes = []int{5, 10, 15, 30, 60}
 // timeshiftMinutes are the choices of the longest time shift (04 14.6, 15 LA-15).
 var timeshiftMinutes = []int{15, 30, 60, 120, 240}
 
+// retentionSuggestions are the choices of the suggested retention in days (07 3.1, E-28-47 (a)); 0 is
+// «bis ich lösche» (NULL).
+var retentionSuggestions = []int{0, 7, 14, 30, 90}
+
 // defaultStrategies are the values of LiveConfig.DefaultStrategy: «Standard» is no default itself.
 var defaultStrategies = []string{model.LiveStrategyOnDemand, model.LiveStrategyPermanent, model.LiveStrategyAutomatic,
 	model.LiveStrategyScheduled}
@@ -73,6 +77,12 @@ func (s *Service) configModel(c liveq.LiveConfig) model.LiveConfig {
 		// Stage 4 (contract 1.51.0, 07 3.1, LA-15): the longest time shift and the own cap (0 = the
 		// factory cap of the location).
 		TimeshiftMaxMinutes: int(c.TimeshiftMaxMinutes), TimeshiftCapBytes: c.TimeshiftCapBytes.Int64,
+		// Stage 5 (contract 1.52.0, 07 3.1, LA-14): the recording section; the time zone of the
+		// server comes from the caller (live.Admin).
+		Recordings: &model.LiveRecordingConfig{PreMinutes: int(c.DvrPreMinutes), PostMinutes: int(c.DvrPostMinutes),
+			RetentionSuggestionDays: int(c.DvrRetentionSuggestion.Int64), InstantMaxHours: int(c.DvrInstantMaxHours),
+			FollowEPG: c.DvrFollowEpg == 1, WarmupSeconds: int(c.DvrWarmupSeconds), MaxConcurrent: int(c.DvrMaxConcurrent.Int64),
+			DefaultQuotaBytes: c.DefaultQuotaBytes},
 	}
 	if c.RingBudgetMb.Valid {
 		out.RingBudgetMB = int(c.RingBudgetMb.Int64)
@@ -90,7 +100,9 @@ func (s *Service) autoRingMB() int {
 }
 
 // UpdateConfig changes the given settings; a value out of range is a *model.ValidationError
-// (the field name of the contract, code out_of_range). RingBudgetMB 0 means automatic. Stage 3:
+// (the field name of the contract, code out_of_range). RingBudgetMB 0 means automatic. Stage 5:
+// the recording section (fields recordings.*), RetentionSuggestionDays 0 and MaxConcurrent 0 stored
+// as NULL; the planner takes it through the caller (live.Admin). Stage 3:
 // the default strategy scheduled needs a schedule (defaultScheduleId required or not_found), any
 // other default drops it; IdleCheckHours 0 turns the checks off. Stage 4: TimeshiftMaxMinutes one
 // of 15, 30, 60, 120, 240 and TimeshiftCapBytes any number of bytes, 0 for the factory cap (fields
@@ -132,6 +144,9 @@ func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u
 		PreloadPerDirection: cur.PreloadPerDirection, PreloadMax: cur.PreloadMax, AutomaticKeep: cur.AutomaticKeep,
 		AutomaticFavorites: cur.AutomaticFavorites, IdleCheckHours: cur.IdleCheckHours, IdleCheckOthers: cur.IdleCheckOthers,
 		TimeshiftMaxMinutes: cur.TimeshiftMaxMinutes, TimeshiftCapBytes: cur.TimeshiftCapBytes,
+		DvrPreMinutes: cur.DvrPreMinutes, DvrPostMinutes: cur.DvrPostMinutes, DvrRetentionSuggestion: cur.DvrRetentionSuggestion,
+		DvrInstantMaxHours: cur.DvrInstantMaxHours, DvrFollowEpg: cur.DvrFollowEpg, DvrWarmupSeconds: cur.DvrWarmupSeconds,
+		DvrMaxConcurrent: cur.DvrMaxConcurrent, DefaultQuotaBytes: cur.DefaultQuotaBytes,
 	}
 	var verr *model.ValidationError
 	set := func(field string, v *int, lo, hi int, dst *int64) {
@@ -195,6 +210,7 @@ func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u
 		}
 	}
 	verr = timeshiftUpdate(&p, u, verr)
+	verr = recordingsUpdate(&p, u.Recordings, verr)
 	verr, err := defaultReception(ctx, q, &p, u, verr)
 	if err != nil {
 		return p, err
@@ -223,6 +239,62 @@ func timeshiftUpdate(p *liveq.UpdateLiveConfigParams, u model.LiveConfigUpdate, 
 			p.TimeshiftCapBytes = sql.NullInt64{}
 		default:
 			p.TimeshiftCapBytes = sql.NullInt64{Int64: *c, Valid: true}
+		}
+	}
+	return verr
+}
+
+// recordingsUpdate sets the recording section of u in p (stage 5, CHECKs of migration 00099): pre-
+// roll 0 to 30 minutes, post-roll 0 to 60, the suggested retention one of 0 (NULL, «bis ich
+// lösche»), 7, 14, 30, 90 days, the longest instant recording 1 to 12 hours, the warm-up 10 to 120
+// seconds, the most at a time 0 (NULL, no limit) or 1 to 100, the default quota any number of bytes
+// from 0.
+func recordingsUpdate(p *liveq.UpdateLiveConfigParams, r *model.LiveRecordingConfigUpdate, verr *model.ValidationError) *model.ValidationError {
+	if r == nil {
+		return verr
+	}
+	set := func(field string, v *int, lo, hi int, dst *int64) {
+		if v == nil {
+			return
+		}
+		if *v < lo || *v > hi {
+			verr = verr.Add(field, "out_of_range")
+			return
+		}
+		*dst = int64(*v)
+	}
+	set("recordings.preMinutes", r.PreMinutes, 0, 30, &p.DvrPreMinutes)
+	set("recordings.postMinutes", r.PostMinutes, 0, 60, &p.DvrPostMinutes)
+	set("recordings.instantMaxHours", r.InstantMaxHours, 1, 12, &p.DvrInstantMaxHours)
+	set("recordings.warmupSeconds", r.WarmupSeconds, 10, 120, &p.DvrWarmupSeconds)
+	if d := r.RetentionSuggestionDays; d != nil {
+		switch {
+		case !slices.Contains(retentionSuggestions, *d):
+			verr = verr.Add("recordings.retentionSuggestionDays", "out_of_range")
+		case *d == 0:
+			p.DvrRetentionSuggestion = sql.NullInt64{}
+		default:
+			p.DvrRetentionSuggestion = sql.NullInt64{Int64: int64(*d), Valid: true}
+		}
+	}
+	if m := r.MaxConcurrent; m != nil {
+		switch {
+		case *m < 0 || *m > 100:
+			verr = verr.Add("recordings.maxConcurrent", "out_of_range")
+		case *m == 0:
+			p.DvrMaxConcurrent = sql.NullInt64{}
+		default:
+			p.DvrMaxConcurrent = sql.NullInt64{Int64: int64(*m), Valid: true}
+		}
+	}
+	if r.FollowEPG != nil {
+		p.DvrFollowEpg = boolInt(*r.FollowEPG)
+	}
+	if q := r.DefaultQuotaBytes; q != nil {
+		if *q < 0 {
+			verr = verr.Add("recordings.defaultQuotaBytes", "out_of_range")
+		} else {
+			p.DefaultQuotaBytes = *q
 		}
 	}
 	return verr

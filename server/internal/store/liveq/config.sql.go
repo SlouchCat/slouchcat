@@ -67,40 +67,54 @@ SET max_ingests = ?1, ring_budget_mb = ?2, grace_seconds = ?3,
     preload_global = ?13, preload_per_direction = ?14, preload_max = ?15,
     automatic_keep = ?16, automatic_favorites = ?17,
     idle_check_hours = ?18, idle_check_others = ?19,
-    timeshift_max_minutes = ?20, timeshift_cap_bytes = ?21, updated_at = ?22
+    timeshift_max_minutes = ?20, timeshift_cap_bytes = ?21,
+    dvr_pre_minutes = ?22, dvr_post_minutes = ?23,
+    dvr_retention_suggestion = ?24, dvr_instant_max_hours = ?25,
+    dvr_follow_epg = ?26, dvr_warmup_seconds = ?27,
+    dvr_max_concurrent = ?28, default_quota_bytes = ?29, updated_at = ?30
 WHERE id = 1
 `
 
 type UpdateLiveConfigParams struct {
-	MaxIngests          int64
-	RingBudgetMb        sql.NullInt64
-	GraceSeconds        int64
-	MaxSessions         int64
-	TranscodeSharePct   int64
-	AlertAfterMinutes   int64
-	AlertUsedOnly       int64
-	EpgDays             int64
-	EpgLookbackHours    int64
-	EpgImages           int64
-	DefaultStrategy     string
-	DefaultScheduleID   sql.NullInt64
-	PreloadGlobal       int64
-	PreloadPerDirection int64
-	PreloadMax          int64
-	AutomaticKeep       int64
-	AutomaticFavorites  int64
-	IdleCheckHours      sql.NullInt64
-	IdleCheckOthers     int64
-	TimeshiftMaxMinutes int64
-	TimeshiftCapBytes   sql.NullInt64
-	Now                 int64
+	MaxIngests             int64
+	RingBudgetMb           sql.NullInt64
+	GraceSeconds           int64
+	MaxSessions            int64
+	TranscodeSharePct      int64
+	AlertAfterMinutes      int64
+	AlertUsedOnly          int64
+	EpgDays                int64
+	EpgLookbackHours       int64
+	EpgImages              int64
+	DefaultStrategy        string
+	DefaultScheduleID      sql.NullInt64
+	PreloadGlobal          int64
+	PreloadPerDirection    int64
+	PreloadMax             int64
+	AutomaticKeep          int64
+	AutomaticFavorites     int64
+	IdleCheckHours         sql.NullInt64
+	IdleCheckOthers        int64
+	TimeshiftMaxMinutes    int64
+	TimeshiftCapBytes      sql.NullInt64
+	DvrPreMinutes          int64
+	DvrPostMinutes         int64
+	DvrRetentionSuggestion sql.NullInt64
+	DvrInstantMaxHours     int64
+	DvrFollowEpg           int64
+	DvrWarmupSeconds       int64
+	DvrMaxConcurrent       sql.NullInt64
+	DefaultQuotaBytes      int64
+	Now                    int64
 }
 
 // The epg_* columns are the guide window and the programme images of stage 2 (migration 00094).
 // ring_budget_mb NULL: an eighth of the memory, at most 512 MB (04 14.3). The reception columns are
 // stage 3 (migration 00096): default_schedule_id only with 'scheduled', idle_check_hours NULL is no
 // checks. The timeshift columns are stage 4 (migration 00098): timeshift_cap_bytes NULL is the
-// factory cap of the location (live_storage.cap_bytes of the row timeshift, W-7).
+// factory cap of the location (live_storage.cap_bytes of the row timeshift, W-7). The dvr_* columns
+// and default_quota_bytes are stage 5 (migration 00099): dvr_retention_suggestion NULL is "until I
+// delete", dvr_max_concurrent NULL is no limit.
 func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigParams) error {
 	_, err := q.db.ExecContext(ctx, updateLiveConfig,
 		arg.MaxIngests,
@@ -124,6 +138,14 @@ func (q *Queries) UpdateLiveConfig(ctx context.Context, arg UpdateLiveConfigPara
 		arg.IdleCheckOthers,
 		arg.TimeshiftMaxMinutes,
 		arg.TimeshiftCapBytes,
+		arg.DvrPreMinutes,
+		arg.DvrPostMinutes,
+		arg.DvrRetentionSuggestion,
+		arg.DvrInstantMaxHours,
+		arg.DvrFollowEpg,
+		arg.DvrWarmupSeconds,
+		arg.DvrMaxConcurrent,
+		arg.DefaultQuotaBytes,
 		arg.Now,
 	)
 	return err
