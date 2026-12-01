@@ -321,3 +321,100 @@ export function reminder(
 /** A page of `listLiveReminders`. */
 export const reminderPage = (items: components['schemas']['LiveReminder'][]) =>
   ({ items, total: items.length, offset: 0 }) satisfies components['schemas']['LiveReminderPage'];
+
+// ---- The recordings (contract 1.52.0, stage 5) ---------------------------------------------------
+// Made-up recordings of the active profile for live-recordings*.spec.ts (P14); the pages run
+// against these routes until the services are wired (P12, live-recordings-server.spec.ts).
+
+type RecordingBrief = components['schemas']['LiveRecordingBrief'];
+type RecordingState = components['schemas']['LiveRecordingState'];
+
+/**
+ * The effective rights of the active profile in live TV (contract 1.52.0): patches
+ * `SessionInfo.live` of the real session like `liveRight`, with «Aufnahmen» and LS-14.
+ */
+export async function liveRights(
+  page: Page,
+  rights: { tv: boolean; recordings?: boolean; profileRecordings?: boolean },
+): Promise<void> {
+  await page.route('**/api/v1/auth/session', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown> | null;
+    if (body && typeof body === 'object' && body.profile) {
+      body.live = {
+        ...(rights.tv ? { tv: true } : { tv: false, reason: 'account_not_allowed' }),
+        recordings: rights.recordings ?? false,
+        profileRecordings: rights.profileRecordings ?? false,
+      } satisfies components['schemas']['LiveRights'];
+    }
+    await route.fulfill({ response, json: body });
+  });
+}
+
+/** Every action the owning profile has on a finished recording. */
+const OWN_ACTIONS: RecordingBrief['actions'] = {
+  play: true,
+  resume: false,
+  delete: true,
+  stop: false,
+  extend: false,
+  edit: false,
+  retention: true,
+};
+
+/** A recording of the active profile; `start` and `end` are the core of the programme. */
+export function recording(
+  id: string,
+  title: string,
+  start: number,
+  end: number | undefined,
+  extra: Partial<RecordingBrief> = {},
+): RecordingBrief {
+  return {
+    id,
+    kind: 'single',
+    state: 'completed',
+    rev: 1,
+    createdAt: start - 24 * 60 * MINUTE,
+    actions: OWN_ACTIONS,
+    title,
+    channelId: 1,
+    channelName: 'Testkanal 1',
+    channelNumber: 1,
+    start,
+    ...(end !== undefined && { end }),
+    preMinutes: 2,
+    postMinutes: 10,
+    bytes: 4_100_000_000,
+    retention: { mode: 'unlimited' },
+    ...extra,
+  } satisfies RecordingBrief;
+}
+
+/** A page of `listLiveRecordings` with the numbers of the filter bar, filtered like the server. */
+export function recordingPage(all: readonly RecordingBrief[], url: URL) {
+  const upcoming = url.searchParams.get('view') === 'upcoming';
+  const view = all.filter((row) =>
+    upcoming
+      ? ['scheduled', 'suspended', 'waiting'].includes(row.state)
+      : !['scheduled', 'suspended'].includes(row.state),
+  );
+  const states = url.searchParams.getAll('state') as RecordingState[];
+  const items = states.length > 0 ? view.filter((row) => states.includes(row.state)) : view;
+  const count = (wanted: RecordingState[]) =>
+    view.filter((row) => wanted.includes(row.state)).length;
+  const offset = Number(url.searchParams.get('offset') ?? 0);
+  const limit = Number(url.searchParams.get('limit') ?? 50);
+  return {
+    items: items.slice(offset, offset + limit),
+    total: items.length,
+    offset,
+    counts: {
+      all: view.length,
+      recording: count(['waiting', 'recording', 'recording_gap']),
+      completed: count(['completed']),
+      incomplete: count(['incomplete']),
+      failed: count(['failed']),
+    },
+  } satisfies components['schemas']['LiveRecordingPage'];
+}
