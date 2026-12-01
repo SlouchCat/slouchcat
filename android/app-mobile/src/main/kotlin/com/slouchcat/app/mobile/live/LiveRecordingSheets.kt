@@ -217,6 +217,8 @@ fun PlanSheet(
     channels: List<LiveChannel> = emptyList(),
     onChannelSearch: (String) -> Unit = {},
     onCancelRecording: (() -> Unit)? = null,
+    /** Stage 6: what the dialog shows of the rules (LD-03 «Wiederholen», LD-01 «Stattdessen die Serie aufnehmen»). */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val target = ui.target
     val change = target as? LivePlanTarget.Change
@@ -243,6 +245,7 @@ fun PlanSheet(
             }
             else -> Unit
         }
+        extra?.invoke()
         if (ui.startsNow) {
             val begins = (target as LivePlanTarget.Programme).programme.start
             Note(stringResource(R.string.live_recordings_plan_running, clockText(begins)), title = stringResource(R.string.live_recordings_plan_runningTitle), modifier = Modifier.padding(horizontal = gutter()))

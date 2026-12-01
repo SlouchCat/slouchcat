@@ -44,6 +44,8 @@ import com.slouchcat.core.media.data.LiveQuery
 import com.slouchcat.core.media.data.LiveRecordingRepository
 import com.slouchcat.core.media.data.LiveRecordingSort
 import com.slouchcat.core.media.data.LiveRepository
+import com.slouchcat.core.media.data.LiveRuleRepository
+import com.slouchcat.core.browse.live.fromRule
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -144,7 +146,13 @@ internal fun rememberChannelChoice(app: AppScope, live: LiveRepository, active: 
 
 /** LD-01 or LD-03 of [planner] over a page, with the channels of LD-03; «Aufnahme abbrechen» asks LD-06 ([onCancel]). */
 @Composable
-internal fun PlanSheetHost(app: AppScope, live: LiveRepository, planner: LiveRecordingPlanner, onCancel: ((LiveRecordingBrief) -> Unit)? = null) {
+internal fun PlanSheetHost(
+    app: AppScope,
+    live: LiveRepository,
+    planner: LiveRecordingPlanner,
+    onCancel: ((LiveRecordingBrief) -> Unit)? = null,
+    extra: (@Composable (com.slouchcat.core.browse.live.LivePlanUi, List<LiveChannel>) -> Unit)? = null,
+) {
     val ui by planner.ui.collectAsStateWithLifecycle()
     val open = ui
     val (channels, search) = rememberChannelChoice(app, live, open != null)
@@ -153,7 +161,7 @@ internal fun PlanSheetHost(app: AppScope, live: LiveRepository, planner: LiveRec
     PlanSheet(open, planner, channels, search, onCancelRecording = if (change != null && onCancel != null) ({
         planner.close()
         onCancel(change)
-    }) else null)
+    }) else null, extra = extra?.let { e -> { e(open, channels) } })
 }
 
 /** Provides the tab «Aufnahmen» of the chip row while the profile has the right. */
@@ -171,6 +179,8 @@ internal fun NavGraphBuilder.recordingPages(
     rights: LiveRecordingAccess,
     guide: @Composable () -> Boolean,
     tab: (LiveTab) -> Unit,
+    /** Stage 6: the series and recurring rules (contract 1.53.0); `null` leaves the pages as in stage 5. */
+    rules: LiveRuleRepository? = null,
 ) {
     val graph = app.graph
     val navigator = app.navigator
@@ -187,6 +197,7 @@ internal fun NavGraphBuilder.recordingPages(
         val vm = viewModel { LiveRecordingsViewModel(graph.session, repository, rights.rights, initialSort = sort) }
         val plans = viewModel(key = "live-recordings-planner") { LivePlannerModel(graph.session, repository) }
         plans.saved = vm::retry
+        val rulePlans = rules?.let { r -> viewModel(key = "live-recordings-rules") { LiveRulePlannerModel(graph.session, r, repository) } }
         val ui by vm.ui.collectAsStateWithLifecycle()
         val running by vm.running.collectAsStateWithLifecycle()
         val grid by vm.grid.collectAsStateWithLifecycle()
@@ -203,6 +214,8 @@ internal fun NavGraphBuilder.recordingPages(
                 server = graph.session.server,
                 guide = guide(),
                 snackbar = snackbar,
+                // Stage 6: the stacks of the rules («‹Testserie› · 6 Folgen») lead to the list of one stack.
+                onSeries = { s -> navigator.navigate(LiveRecordingSeriesRoute(s.ruleId, s.title)) },
                 events = object : LiveRecordingsEvents {
                     override fun onTab(tab: LiveTab) = tab(tab)
                     override fun onOpen(row: LiveRecordingBrief) = navigator.navigate(LiveRecordingRoute(row.id))
@@ -226,7 +239,12 @@ internal fun NavGraphBuilder.recordingPages(
                 },
             )
         }
-        PlanSheetHost(app, live, plans.planner)
+        if (rulePlans != null) {
+            ruleMessages(rulePlans.messages, toProfiles, snackbar)
+            RulePlanSheetHost(app, live, plans.planner, rulePlans)
+        } else {
+            PlanSheetHost(app, live, plans.planner)
+        }
     }
 
     composable<LiveRecordingRoute> { entry ->
@@ -239,6 +257,10 @@ internal fun NavGraphBuilder.recordingPages(
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
         LaunchedEffect(gone) { if (gone) navigator.back() }
         val snackbar = recordingMessages(vm.messages, toProfiles)
+        // Stage 6: «Herkunft» of an own recording of a rule leads to its tab of LS-11.
+        val own = (state as? com.slouchcat.core.media.Loadable.Ready)?.value?.recording?.ownedByOtherProfile == null
+        // The body keeps the indentation of stage 5, so its later fixes merge cleanly.
+        CompositionLocalProvider(LocalRuleOriginLink provides if (rules != null && r.recordings && own) ({ kind -> navigator.navigate(LiveRulesRoute.of(kind)) }) else null) {
         LiveRecordingScreen(
             state = state,
             busy = busy.isNotEmpty(),
@@ -264,18 +286,32 @@ internal fun NavGraphBuilder.recordingPages(
                 override fun onRetry() = vm.retry()
             },
         )
+        }
     }
 
     composable<LiveScheduledRoute> {
-        val vm = viewModel { LiveScheduledViewModel(graph.session, repository) }
+        val vm = viewModel { LiveScheduledViewModel(graph.session, repository, rules = rules) }
         val ui by vm.ui.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
         val snackbar = recordingMessages(vm.messages, toProfiles)
+        ruleMessages(vm.ruleMessages, toProfiles, snackbar)
+        val ruleDialogs = vm.ruleDialogs
+        // Stage 6: «Abbrechen» of an appointment of a rule asks «Nur diesen Termin auslassen» or the whole rule (LD-06).
+        val leaveOut: (LiveRecordingBrief) -> Boolean = { row ->
+            if (ruleDialogs != null && row.fromRule) {
+                ruleDialogs.leaveOut(row)
+                true
+            } else {
+                false
+            }
+        }
         WithRecordingsTab(rights) {
             LiveScheduledScreen(
                 ui = ui,
                 guide = guide(),
                 snackbar = snackbar,
+                tabs = { ScheduledTabs(ScheduledTab.Upcoming, ui.seriesCount, ui.recurringCount, { openScheduledTab(app, it) }) },
+                onRuleCancel = leaveOut,
                 events = object : LiveScheduledEvents {
                     override fun onTab(tab: LiveTab) = tab(tab)
                     override fun onChange(row: LiveRecordingBrief) = vm.onChange(row)
@@ -290,7 +326,14 @@ internal fun NavGraphBuilder.recordingPages(
                 },
             )
         }
-        PlanSheetHost(app, live, vm.planner, onCancel = { vm.onCancel(it) })
+        val recurring = vm.recurring
+        if (recurring != null) {
+            val zone = LocalLiveClock.current
+            PlanSheetHost(app, live, vm.planner, onCancel = { if (!leaveOut(it)) vm.onCancel(it) }, extra = planExtra(vm.planner, recurring, null, null) { zone.zone() })
+            RuleSheets(app, live, null, recurring, ruleDialogs, onOnce = { channel -> vm.planner.manual(channel) })
+        } else {
+            PlanSheetHost(app, live, vm.planner, onCancel = { vm.onCancel(it) })
+        }
     }
 
     composable<LiveWarningsRoute> {
@@ -321,13 +364,16 @@ internal fun NavGraphBuilder.recordingPages(
     }
 
     composable<LiveProfileRecordingsRoute> {
-        val vm = viewModel { LiveProfileRecordingsViewModel(graph.session, repository, rights.rights) }
+        val vm = viewModel { LiveProfileRecordingsViewModel(graph.session, repository, rights.rights, rules) }
         val state by vm.state.collectAsStateWithLifecycle()
         val open by vm.open.collectAsStateWithLifecycle()
         val usage by vm.usage.collectAsStateWithLifecycle()
         val r by rights.rights.collectAsStateWithLifecycle()
         val snackbar = recordingMessages(vm.messages, toProfiles)
+        // Stage 6: the rules of an opened profile, read only (E-28-43 (B)).
+        val ruleOpen = vm.ruleDetails?.open?.collectAsStateWithLifecycle()
         LiveProfileRecordingsScreen(
+            rules = vm.ruleDetails?.let { d -> ProfileRules(ruleOpen?.value.orEmpty()) { rule -> d.toggle(rule.id) } },
             state = state,
             open = open,
             usage = usage,

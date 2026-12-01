@@ -316,6 +316,9 @@ interface LiveProgrammeEvents : ProgrammeActions {
 
     /** «Zum Programm» from a programme that is gone. */
     fun onGuide()
+
+    /** Stage 6: «Serie aufnehmen» (LD-02) or «Serie geplant» (LD-02 to change the own rule), as [mark] names it. */
+    fun onSeries(programme: LiveProgramme, mark: com.slouchcat.core.browse.live.LiveSeriesMark) = Unit
 }
 
 /** Test tags of LS-06. */
@@ -451,6 +454,8 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 recordMarkText(mark)?.let { text ->
                     RoundAction(SlouchcatIcon.Film, text, on = mark is LiveRecordMark.Planned || mark is LiveRecordMark.Recording, enabled = !busy, onClick = { events.onRecord(programme, mark) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.RECORD))
                 }
+                // Stage 6: «Serie aufnehmen» only with `actions.recordSeries`, «Serie geplant» filled (`14` 3.6, Z-19).
+                SeriesAction(programme, busy, events::onSeries, Modifier.weight(1f))
                 RoundAction(SlouchcatIcon.List, stringResource(R.string.live_programme_channelProgramme), on = false, onClick = { events.onChannelProgramme(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.CHANNEL))
             }
         }

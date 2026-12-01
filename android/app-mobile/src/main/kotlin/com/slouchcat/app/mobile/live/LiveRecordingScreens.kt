@@ -203,6 +203,8 @@ fun LiveRecordingsScreen(
     events: LiveRecordingsEvents,
     guide: Boolean,
     snackbar: SnackbarHostState = SnackbarHostState(),
+    /** Stage 6: a stack of a rule opens the list of its recordings (`?series=`); `null` shows no stacks. */
+    onSeries: ((com.slouchcat.core.api.generated.models.LiveRecordingSeries) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     var sorting by rememberSaveable { mutableStateOf(false) }
@@ -298,7 +300,11 @@ fun LiveRecordingsScreen(
                     }
                     if (grid.loaded.isNotEmpty()) {
                         item("grid-head") { SectionTitle(stringResource(R.string.live_recordings_gridTitle)) }
-                        items(grid.loaded, key = { "rec-${it.id}" }) { r ->
+                        // Stage 6: the recordings of a rule as one stack (filter «Alle», not while choosing, from 2 on).
+                        val stacks = if (onSeries != null && ui.filter == LiveRecordingFilter.All && !ui.choosing) ui.series.filter { it.count >= 2 } else emptyList()
+                        items(stacks, key = { "stack-${it.ruleId}" }) { stack -> SeriesStackCard(stack, onOpen = { onSeries?.invoke(stack) }) }
+                        val stacked = stacks.mapTo(HashSet()) { it.ruleId }
+                        items(if (stacked.isEmpty()) grid.loaded else grid.loaded.filter { it.ruleId !in stacked }, key = { "rec-${it.id}" }) { r ->
                             RecordingRow(
                                 r,
                                 server,
@@ -740,6 +746,8 @@ private fun RecordingContent(
             Text(retentionText(r.retention), style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.padding(horizontal = gutter()))
             SectionTitle(stringResource(R.string.live_recordings_detail_origin))
             val origin = detail.origin
+            // Stage 6: «Serienaufnahme ‹…›» with the way to LS-11, or the words of an ended rule.
+            if (!RuleOrigin(origin)) {
             val kind = liveRecordingKindRes(origin.kind)?.let { stringResource(it) }
             val text = when {
                 origin.kind == com.slouchcat.core.api.generated.models.LiveRecordingKind.INSTANT -> stringResource(R.string.live_recordings_detail_originInstant)
@@ -747,6 +755,7 @@ private fun RecordingContent(
                 else -> dateText(origin.createdAt)
             }
             Text(text, style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.padding(horizontal = gutter()))
+            }
         }
     }
 }
@@ -782,7 +791,16 @@ object LiveScheduledKeys {
  * or LD-03) and «Abbrechen» (LD-06).
  */
 @Composable
-fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide: Boolean, snackbar: SnackbarHostState = SnackbarHostState()) {
+fun LiveScheduledScreen(
+    ui: LiveScheduledUi,
+    events: LiveScheduledEvents,
+    guide: Boolean,
+    snackbar: SnackbarHostState = SnackbarHostState(),
+    /** Stage 6: the chips «Termine · Serien · Wiederkehrend». */
+    tabs: @Composable () -> Unit = {},
+    /** Stage 6: «Abbrechen» of an appointment of a rule asks its own LD-06; `true` when it did. */
+    onRuleCancel: (LiveRecordingBrief) -> Boolean = { false },
+) {
     var cancelling by rememberSaveable { mutableStateOf<String?>(null) }
     val rows = (ui.days as? Loadable.Ready)?.value.orEmpty().flatMap { it.rows }
     val now = rememberNow()
@@ -795,6 +813,7 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
         guide = guide,
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item("tabs") { tabs() }
             item("tools") {
                 Box(Modifier.padding(horizontal = gutter(), vertical = 4.dp)) {
                     ToolButton(stringResource(R.string.live_recordings_newRecording), SlouchcatIcon.Plus, events::onNew, Modifier.testTag(LiveScheduledKeys.NEW))
@@ -812,7 +831,7 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
                 is Loadable.Ready -> {
                     for (day in days.value) {
                         item("day-${day.day}") { SectionTitle(dayName(day.day)) }
-                        items(day.rows, key = { it.id }) { row -> AppointmentCard(row, now, onChange = { events.onChange(row) }, onCancel = { cancelling = row.id }) }
+                        items(day.rows, key = { it.id }) { row -> AppointmentCard(row, now, onChange = { events.onChange(row) }, onCancel = { if (!onRuleCancel(row)) cancelling = row.id }) }
                     }
                     if (ui.more) item("more") { MoreButton(MoreState.Idle, events::onMore) }
                 }
@@ -866,7 +885,7 @@ private fun AppointmentCard(row: LiveRecordingBrief, now: Long, onChange: (() ->
             val post = row.postMinutes ?: 0
             val padding = if (pre > 0 || post > 0) stringResource(R.string.live_recordings_scheduled_padding, pre.toString(), post.toString()) else stringResource(R.string.live_recordings_scheduled_noPadding)
             Text(recordingRange(row.start, row.end) + sep + padding, style = SlouchcatType.caption, color = c.tx2)
-            Text(listOfNotNull(row.channelName, liveRecordingKindRes(row.kind)?.let { stringResource(it) }).joinToString(sep), style = SlouchcatType.caption, color = c.tx2)
+            Text(listOfNotNull(row.channelName, com.slouchcat.core.browse.live.liveRowKindRes(row)?.let { stringResource(it) }).joinToString(sep), style = SlouchcatType.caption, color = c.tx2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (row.state.running) RecordDot()
                 Text(appointmentState(row, now), style = SlouchcatType.label, color = c.tx)
@@ -1061,6 +1080,8 @@ fun LiveProfileRecordingsScreen(
     server: HttpUrl?,
     events: LiveProfileRecordingsEvents,
     snackbar: SnackbarHostState = SnackbarHostState(),
+    /** Stage 6: the rules of the opened profiles, read only; `null` shows none. */
+    rules: ProfileRules? = null,
 ) {
     val c = SlouchcatTheme.colors
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1084,6 +1105,7 @@ fun LiveProfileRecordingsScreen(
                         Fold(p.name, summary, opened != null, { events.onOpen(p.profileId) }, Modifier.testTag(LiveProfileRecordingsKeys.profile(p.profileId)))
                     }
                     if (opened != null) profileLists(p, opened, canPlay, server, events, onDelete = { deleting = it.id })
+                    if (opened != null && rules != null) profileRules(p.profileId, p.name, opened.rules, rules)
                 }
                 Loadable.Empty -> item("empty") { MediaEmpty(stringResource(R.string.live_recordings_empty_title), icon = SlouchcatIcon.Users) }
                 else -> item("state") { LoadableContent(state, onRetry = events::onRetry, modifier = Modifier.padding(horizontal = gutter())) {} }
