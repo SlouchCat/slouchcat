@@ -113,7 +113,7 @@ func (q *Queries) DvxChannels(ctx context.Context) ([]DvxChannelsRow, error) {
 
 const dvxDropCancelled = `-- name: DvxDropCancelled :execrows
 DELETE FROM live_recordings
-WHERE kind = 'rule' AND state = 'cancelled' AND bytes = 0
+WHERE kind = 'rule' AND state = 'cancelled' AND cancel_reason = 'skipped' AND bytes = 0
   AND core_end + post_minutes * 60000 <= ?1
   AND (?2 IS NULL OR rule_id = ?2)
   AND NOT EXISTS (SELECT 1 FROM live_recording_parts p WHERE p.recording_id = live_recordings.id)
@@ -124,10 +124,11 @@ type DvxDropCancelledParams struct {
 	RuleID interface{}
 }
 
-// The cancelled appointments of the rules without data go once their appointment is over (07 3.9,
-// 9, W-17): the ones the profile left out (skipped) and the ones of a deleted or merged channel or a
-// revoked right. With rule_id only those of that rule, without it those of every rule, also of a
-// rule that ended with keep (rule_id null).
+// The appointments of the rules the profile left out (skipped, without data) go once their
+// appointment is over (07 3.9, 9, W-17). With rule_id only those of that rule, without it those of
+// every rule, also of a rule that ended with keep (rule_id null). An appointment cancelled for
+// another reason (a deleted or merged channel, a revoked right) stays like a single one; only its key
+// goes back (DvxFreeKey, review N-2).
 func (q *Queries) DvxDropCancelled(ctx context.Context, arg DvxDropCancelledParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, dvxDropCancelled, arg.Now, arg.RuleID)
 	if err != nil {

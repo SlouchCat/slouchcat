@@ -27,7 +27,7 @@ const expandTries = 3
 var errRuleChanged = errors.New("dvr: rule changed during expand")
 
 // Expand is the job livetv.dvr.expand (key dvr-expand): the appointments of every active rule, and
-// the cancelled appointments without data whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
+// the appointments the profile left out whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
 // daily, and never at the same time as reconcile (rulesMu, Z-24). A rule that fails is logged; the
 // others are planned.
 func (s *Service) Expand(ctx context.Context) error {
@@ -128,7 +128,7 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			if cur.UpdatedAt != row.UpdatedAt || cur.State != row.State {
 				return errRuleChanged
 			}
-			// the cancelled appointments without data whose time is over go first: their keys bar nothing
+			// the left-out appointments whose time is over go first: their keys bar nothing then
 			if _, err := q.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(now.UnixMilli()), RuleID: ruleID}); err != nil {
 				return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
 			}

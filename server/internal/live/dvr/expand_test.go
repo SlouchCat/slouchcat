@@ -317,7 +317,7 @@ func TestDvrExpandAmbiguousAndMoved(t *testing.T) {
 // M-2 of the review of expand (11 2.4): the tombstone of a channel cancels the appointments of a series
 // on all channels there (channel_deleted); a later airing of such an episode on another channel is
 // planned, so is one of a failed episode (Z-3); a completed episode stays recorded. The cancelled row
-// without data goes once its time is over.
+// stays after its time like a single recording, with its key handed back (review N-2).
 func TestDvrExpandFreedKeys(t *testing.T) {
 	r := newDvxRig(t, nil)
 	r.channel(2, "Testkanal 2", 0)
@@ -348,8 +348,8 @@ func TestDvrExpandFreedKeys(t *testing.T) {
 	if err := r.svc.Expand(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if r.stateOf("01KB00000000000000000GONE1") != "" || r.stateOf("01KB00000000000000000FAIL2") != dvr.StateFailed {
-		t.Fatal("after its time the cancelled row stays, or the failed one went")
+	if r.stateOf("01KB00000000000000000GONE1") != dvr.StateCancelled || r.stateOf("01KB00000000000000000FAIL2") != dvr.StateFailed {
+		t.Fatal("after its time the row of the deleted channel or the failed one went (review N-2: only left-out ones go)")
 	}
 }
 
