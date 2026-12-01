@@ -8692,7 +8692,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualisierung pausiert",
-      "livetvPause": "Pausieren hält Importe, Prüfungen, Erinnerungen und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.",
+      "livetvPause": "Pausieren hält Importe, Prüfungen, Erinnerungen, das Planen der Aufnahmeregeln und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.",
       "filter": {
         "label": "Jobarten nach Zustand filtern",
         "all": "Alle",

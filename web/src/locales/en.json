@@ -8692,7 +8692,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates paused",
-      "livetvPause": "Pausing stops imports, checks, reminders and deleting after a retention period, never the reception and never a recording.",
+      "livetvPause": "Pausing stops imports, checks, reminders, planning the recording rules and deleting after a retention period, never the reception and never a recording.",
       "filter": {
         "label": "Filter job types by state",
         "all": "All",
