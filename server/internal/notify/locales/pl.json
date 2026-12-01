@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Od {{time}} nie można znaleźć miejsca przechowywania „Timeshift”; może któryś dysk nie jest zamontowany. Slouchcat nie zapisuje w żadnym innym folderze, a wszyscy oglądają dalej na żywo bez przesunięcia czasowego. Gdy miejsce przechowywania znów będzie dostępne, nowe bufory uruchomią się same po 60 sekundach. Więcej w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa.",
   "live_storage_unwritable_subject": "Telewizja na żywo: nie można zapisywać w miejscu przechowywania „Timeshift”",
   "live_storage_unwritable_body": "Od {{time}} Slouchcat nie może tworzyć plików w miejscu przechowywania „Timeshift” i nie przechodzi do żadnego innego folderu; wszyscy oglądają dalej na żywo bez przesunięcia czasowego. Sprawdź uprawnienia folderu w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa.",
+  "live_storage_media_subject": "Telewizja na żywo: miejsce przechowywania „Timeshift” znajduje się w folderze multimediów",
+  "live_storage_media_body": "Od {{time}} miejsce przechowywania „Timeshift” znajduje się w folderze multimediów lub w folderze konfiguracji albo zawiera taki folder. Slouchcat nic już tam nie zapisuje i nie przechodzi do żadnego innego folderu; wszyscy oglądają dalej na żywo bez przesunięcia czasowego. Wybierz inne miejsce w sekcji Administracja › Telewizja na żywo › Timeshift i pamięć masowa albo usuń folder z biblioteki.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

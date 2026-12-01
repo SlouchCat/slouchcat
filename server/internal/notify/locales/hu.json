@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Az „Időeltolás” tárolási hely {{time}} óta hiányzik; lehet, hogy egy meghajtó nincs csatlakoztatva. A Slouchcat más mappába nem ír, mindenki időeltolás nélkül nézi tovább az élő adást. Ha a tárolási hely ismét elérhető, 60 másodperc után új pufferek maguktól indulnak. Részletek: Adminisztráció › Élő TV › Időeltolás és tárhely.",
   "live_storage_unwritable_subject": "Élő TV: az „Időeltolás” tárolási helyre nem lehet írni",
   "live_storage_unwritable_body": "A Slouchcat {{time}} óta nem tud fájlokat létrehozni az „Időeltolás” tárolási helyen, és más mappára sem tér át; mindenki időeltolás nélkül nézi tovább az élő adást. Ellenőrizze a mappa jogosultságait az Adminisztráció › Élő TV › Időeltolás és tárhely részben.",
+  "live_storage_media_subject": "Élő TV: az „Időeltolás” tárolási hely egy médiamappában van",
+  "live_storage_media_body": "Az „Időeltolás” tárolási hely {{time}} óta egy médiamappában vagy a konfigurációs mappában van, vagy tartalmaz ilyet. A Slouchcat oda már semmit nem ír, és más mappára sem tér át; mindenki időeltolás nélkül nézi tovább az élő adást. Válasszon másik helyet az Adminisztráció › Élő TV › Időeltolás és tárhely részben, vagy vegye ki a mappát a könyvtárból.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Lagringsplatsen ”Timeshift” har saknats sedan {{time}}; kanske är en enhet inte monterad. Slouchcat skriver inte till någon annan mapp, och alla fortsätter titta live utan tidsförskjutning. När lagringsplatsen är tillbaka startar nya buffertar av sig själva efter 60 sekunder. Mer under Administration › Live-tv › Timeshift och lagring.",
   "live_storage_unwritable_subject": "Live-tv: lagringsplatsen ”Timeshift” är inte skrivbar",
   "live_storage_unwritable_body": "Sedan {{time}} kan Slouchcat inte skapa filer på lagringsplatsen ”Timeshift” och byter inte till någon annan mapp; alla fortsätter titta live utan tidsförskjutning. Kontrollera mappens behörigheter under Administration › Live-tv › Timeshift och lagring.",
+  "live_storage_media_subject": "Live-tv: lagringsplatsen ”Timeshift” ligger i en mediemapp",
+  "live_storage_media_body": "Sedan {{time}} ligger lagringsplatsen ”Timeshift” i en mediemapp eller i konfigurationsmappen, eller innehåller en. Slouchcat skriver inte längre något där och byter inte till någon annan mapp; alla fortsätter titta live utan tidsförskjutning. Välj en annan plats under Administration › Live-tv › Timeshift och lagring, eller ta bort mappen från biblioteket.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

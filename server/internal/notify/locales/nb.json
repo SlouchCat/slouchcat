@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Lagringsstedet «Timeshift» har manglet siden {{time}}; kanskje en stasjon ikke er montert. Slouchcat skriver ikke til noen annen mappe, og alle ser videre direkte uten tidsforskyvning. Når lagringsstedet er tilbake, starter nye buffere av seg selv etter 60 sekunder. Mer under Administrasjon › Direkte-TV › Timeshift og lagring.",
   "live_storage_unwritable_subject": "Direkte-TV: lagringsstedet «Timeshift» er ikke skrivbart",
   "live_storage_unwritable_body": "Siden {{time}} kan Slouchcat ikke opprette filer på lagringsstedet «Timeshift» og bytter ikke til en annen mappe; alle ser videre direkte uten tidsforskyvning. Sjekk mappens rettigheter under Administrasjon › Direkte-TV › Timeshift og lagring.",
+  "live_storage_media_subject": "Direkte-TV: lagringsstedet «Timeshift» ligger i en mediemappe",
+  "live_storage_media_body": "Siden {{time}} ligger lagringsstedet «Timeshift» i en mediemappe eller i konfigurasjonsmappen, eller det inneholder en. Slouchcat skriver ikke lenger noe der og bytter ikke til en annen mappe; alle ser videre direkte uten tidsforskyvning. Velg et annet sted under Administrasjon › Direkte-TV › Timeshift og lagring, eller fjern mappen fra biblioteket.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

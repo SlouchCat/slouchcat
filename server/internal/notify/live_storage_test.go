@@ -33,12 +33,13 @@ func TestLiveStorageProblem(t *testing.T) {
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageFull, 400_000_000, 5_000_000_000, since)
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageMissing, 0, 5_000_000_000, since)
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageUnwritable, 0, 5_000_000_000, since)
+	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageReportMedia, 0, 5_000_000_000, since) // review of P9, N-3
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageReady, 90_000_000_000, 5_000_000_000, since)
 	e.svc.LiveStorageProblem(ctx, ts, "strange", 0, 0, since)
 	e.svc.LiveStorageProblem(ctx, "recordings", model.LiveStorageFull, 0, 20_000_000_000, since)
 	d := e.wishDeliveries(t, model.EventErrors)
-	if len(d) != 4 {
-		t.Fatalf("deliveries = %+v, want low, full, missing, unwritable once each", d)
+	if len(d) != 5 {
+		t.Fatalf("deliveries = %+v, want low, full, missing, unwritable, media once each", d)
 	}
 	clock := since.Format(liveTimeLayout)
 	for i, c := range []struct {
@@ -49,6 +50,7 @@ func TestLiveStorageProblem(t *testing.T) {
 		{"full", vars{"time": clock, "free": "400 MB", "reserve": "5 GB"}},
 		{"missing", vars{"time": clock}},
 		{"unwritable", vars{"time": clock}},
+		{"media", vars{"time": clock}},
 	} {
 		if want := localeText(t, "de", "live_storage_"+c.health+"_body", c.v); d[i].body != want {
 			t.Errorf("%s body = %q, want %q", c.health, d[i].body, want)
@@ -66,8 +68,8 @@ func TestLiveStorageProblem(t *testing.T) {
 	}
 	e.now = e.now.Add(61 * time.Minute)
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageLow, 9_000_000_000, 5_000_000_000, e.now)
-	if d := e.wishDeliveries(t, model.EventErrors); len(d) != 5 {
-		t.Fatalf("after an hour: %d deliveries, want 5", len(d))
+	if d := e.wishDeliveries(t, model.EventErrors); len(d) != 6 {
+		t.Fatalf("after an hour: %d deliveries, want 6", len(d))
 	}
 }
 

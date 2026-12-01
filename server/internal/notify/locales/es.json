@@ -94,6 +94,8 @@
   "live_storage_missing_body": "La ubicación de almacenamiento «Timeshift» no se encuentra desde las {{time}}; quizá falte montar un disco. Slouchcat no escribe en ninguna otra carpeta y todos siguen en directo sin desfase temporal. Cuando la ubicación vuelva, los búferes nuevos empiezan por sí solos pasados 60 segundos. Más información en Administración › TV en directo › Timeshift y almacenamiento.",
   "live_storage_unwritable_subject": "TV en directo: la ubicación de almacenamiento «Timeshift» no admite escritura",
   "live_storage_unwritable_body": "Desde las {{time}}, Slouchcat no puede crear archivos en la ubicación de almacenamiento «Timeshift» y no recurre a ninguna otra carpeta; todos siguen en directo sin desfase temporal. Revisa los permisos de la carpeta en Administración › TV en directo › Timeshift y almacenamiento.",
+  "live_storage_media_subject": "TV en directo: la ubicación de almacenamiento «Timeshift» está en una carpeta de medios",
+  "live_storage_media_body": "Desde las {{time}}, la ubicación de almacenamiento «Timeshift» está en una carpeta de medios o en la carpeta de configuración, o contiene una. Slouchcat ya no escribe nada allí y no recurre a ninguna otra carpeta; todos siguen en directo sin desfase temporal. Elige otra ubicación en Administración › TV en directo › Timeshift y almacenamiento, o quita la carpeta de la biblioteca.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

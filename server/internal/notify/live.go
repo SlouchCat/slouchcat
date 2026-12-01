@@ -317,6 +317,7 @@ func (s *Service) LiveDeferredAtStart(ctx context.Context, n int) {
 // liveStorageHealths are the healths with a report; ready has none.
 var liveStorageHealths = map[string]bool{
 	model.LiveStorageLow: true, model.LiveStorageFull: true, model.LiveStorageMissing: true, model.LiveStorageUnwritable: true,
+	model.LiveStorageReportMedia: true, // unwritable because a media folder or /config covers it now
 }
 
 // LiveStorageProblem tells the administrators that the storage location of role (stage 4: only

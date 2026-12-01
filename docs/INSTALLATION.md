@@ -561,7 +561,10 @@ der Medienordner und nie `/config`. Der Server legt dort eine Markerdatei `.slou
 sie vor jedem Stück und jede Minute. Fehlt sie oder ist das Dateisystem ein anderes (zum Beispiel weil der
 Datenträger nicht eingehängt ist), gilt der Ort als «fehlt»: Slouchcat schreibt dann **nirgends sonst** hin, Live
 läuft ohne Zeitversatz weiter, und die Administratoren bekommen die Meldung «Speicher». Hänge den Datenträger
-wieder ein; neu einrichten musst du ihn nur, wenn der Ordner wirklich leer ist.
+wieder ein; neu einrichten musst du ihn nur, wenn der Ordner wirklich leer ist. Der Ort darf nie in einem Medienordner liegen:
+Dazu zählen die Ordner der Bibliotheken und die Ordner, die `SLOUCHCAT_BROWSE_ROOTS` dem Ordnerwähler freigibt
+(ab Werk `/media`). Nimmst du dort `/cache` oder einen Ordner darüber auf, gilt der Ort «Timeshift» als «nicht
+beschreibbar», Slouchcat schreibt nichts mehr hinein und meldet, dass er in einem Medienordner liegt.
 
 **Wenn der Platz knapp wird:** Der grösste Puffer verliert zuerst seine älteste Minute, aber keiner fällt unter 5
 Minuten. Reicht der Platz auch dann nicht für 5 Minuten je Puffer, beendet der Server einzelne Puffer, den grössten

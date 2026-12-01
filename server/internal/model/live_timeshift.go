@@ -59,6 +59,11 @@ const (
 	LiveStorageUnwritable = "unwritable"
 )
 
+// LiveStorageReportMedia is the report «Speicher» of a location that is unwritable because a media
+// folder or /config came to cover it (review of P9, N-3): the health stays unwritable, the report
+// says why. It is no health of the contract.
+const LiveStorageReportMedia = "media"
+
 // LiveStorageLocation is the location of a role with its health and its use (LA-16).
 type LiveStorageLocation struct {
 	Role         string

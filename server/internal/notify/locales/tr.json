@@ -94,6 +94,8 @@
   "live_storage_missing_body": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bulunamıyor; bir sürücü bağlanmamış olabilir. Slouchcat başka hiçbir klasöre yazmıyor, herkes canlı yayını zaman kaydırması olmadan izlemeye devam ediyor. Konum geri geldiğinde yeni ara bellekler 60 saniye sonra kendiliğinden başlar. Ayrıntılar: Yönetim › Canlı TV › Zaman kaydırma ve depolama.",
   "live_storage_unwritable_subject": "Canlı TV: “Zaman kaydırma” depolama konumuna yazılamıyor",
   "live_storage_unwritable_body": "Slouchcat {{time}} saatinden beri “Zaman kaydırma” depolama konumunda dosya oluşturamıyor ve başka bir klasöre geçmiyor; herkes canlı yayını zaman kaydırması olmadan izlemeye devam ediyor. Klasörün izinlerini Yönetim › Canlı TV › Zaman kaydırma ve depolama bölümünden kontrol edin.",
+  "live_storage_media_subject": "Canlı TV: “Zaman kaydırma” depolama konumu bir medya klasöründe",
+  "live_storage_media_body": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bir medya klasöründe ya da yapılandırma klasöründe bulunuyor veya böyle bir klasör içeriyor. Slouchcat oraya artık bir şey yazmıyor ve başka bir klasöre geçmiyor; herkes canlı yayını zaman kaydırması olmadan izlemeye devam ediyor. Yönetim › Canlı TV › Zaman kaydırma ve depolama bölümünden başka bir konum seçin ya da klasörü kitaplıktan çıkarın.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

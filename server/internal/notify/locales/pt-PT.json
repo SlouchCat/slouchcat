@@ -94,6 +94,8 @@
   "live_storage_missing_body": "O local de armazenamento «Timeshift» não é encontrado desde as {{time}}; talvez uma unidade não esteja montada. O Slouchcat não grava em nenhuma outra pasta, e todos continuam a ver em direto sem retrocesso. Quando o local voltar, os buffers novos começam sozinhos após 60 segundos. Mais em Administração › TV em direto › Timeshift e armazenamento.",
   "live_storage_unwritable_subject": "TV em direto: local de armazenamento «Timeshift» não gravável",
   "live_storage_unwritable_body": "Desde as {{time}}, o Slouchcat não consegue criar ficheiros no local de armazenamento «Timeshift» e não passa para nenhuma outra pasta; todos continuam a ver em direto sem retrocesso. Verifique as permissões da pasta em Administração › TV em direto › Timeshift e armazenamento.",
+  "live_storage_media_subject": "TV em direto: local de armazenamento «Timeshift» está numa pasta de multimédia",
+  "live_storage_media_body": "Desde as {{time}}, o local de armazenamento «Timeshift» está numa pasta de multimédia ou na pasta de configuração, ou contém uma. O Slouchcat já não grava nada aí e não passa para nenhuma outra pasta; todos continuam a ver em direto sem retrocesso. Escolha outro local em Administração › TV em direto › Timeshift e armazenamento ou retire a pasta da biblioteca.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

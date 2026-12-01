@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Umístění úložiště „Časový posun“ chybí od {{time}}; možná není připojen disk. Slouchcat nezapisuje do žádné jiné složky a všichni sledují dál živě, bez časového posunu. Až bude umístění zpět, nové vyrovnávací paměti se po 60 sekundách spustí samy. Více v části Správa › Živé TV › Časový posun a úložiště.",
   "live_storage_unwritable_subject": "Živé TV: do umístění úložiště „Časový posun“ nelze zapisovat",
   "live_storage_unwritable_body": "Slouchcat od {{time}} nemůže v umístění úložiště „Časový posun“ vytvářet soubory a nepřechází do žádné jiné složky; všichni sledují dál živě, bez časového posunu. Zkontrolujte oprávnění složky v části Správa › Živé TV › Časový posun a úložiště.",
+  "live_storage_media_subject": "Živé TV: umístění úložiště „Časový posun“ leží ve složce médií",
+  "live_storage_media_body": "Umístění úložiště „Časový posun“ leží od {{time}} ve složce médií nebo v konfigurační složce, případně nějakou obsahuje. Slouchcat do něj už nic nezapisuje a nepřechází do žádné jiné složky; všichni sledují dál živě, bez časového posunu. Vyberte jiné umístění v části Správa › Živé TV › Časový posun a úložiště, nebo složku odeberte z knihovny.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

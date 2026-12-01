@@ -94,6 +94,8 @@
   "live_storage_missing_body": "L’emplacement de stockage « Timeshift » est introuvable depuis {{time}} ; un disque n’est peut-être pas monté. Slouchcat n’écrit dans aucun autre dossier, et chacun continue de regarder en direct sans décalage temporel. Dès que l’emplacement est de retour, de nouveaux tampons démarrent d’eux-mêmes après 60 secondes. Plus d’informations dans Administration › TV en direct › Timeshift et stockage.",
   "live_storage_unwritable_subject": "TV en direct : emplacement de stockage « Timeshift » non accessible en écriture",
   "live_storage_unwritable_body": "Depuis {{time}}, Slouchcat ne peut pas créer de fichiers dans l’emplacement de stockage « Timeshift » et ne se rabat sur aucun autre dossier ; chacun continue de regarder en direct sans décalage temporel. Vérifiez les droits du dossier dans Administration › TV en direct › Timeshift et stockage.",
+  "live_storage_media_subject": "TV en direct : l’emplacement de stockage « Timeshift » se trouve dans un dossier de médias",
+  "live_storage_media_body": "Depuis {{time}}, l’emplacement de stockage « Timeshift » se trouve dans un dossier de médias ou dans le dossier de configuration, ou en contient un. Slouchcat n’y écrit plus rien et ne se rabat sur aucun autre dossier ; chacun continue de regarder en direct sans décalage temporel. Choisissez un autre emplacement dans Administration › TV en direct › Timeshift et stockage, ou retirez le dossier de la bibliothèque.",
   "live_storage_gb": "{{count}} Go",
   "live_storage_mb": "{{count}} Mo"
 }

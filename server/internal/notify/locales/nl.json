@@ -94,6 +94,8 @@
   "live_storage_missing_body": "De opslaglocatie “Timeshift” ontbreekt sinds {{time}}; misschien is een schijf niet gekoppeld. Slouchcat schrijft naar geen andere map en iedereen kijkt live verder zonder timeshift. Zodra de locatie terug is, starten nieuwe buffers na 60 seconden vanzelf. Meer onder Beheer › Live-tv › Timeshift en opslag.",
   "live_storage_unwritable_subject": "Live-tv: opslaglocatie “Timeshift” niet beschrijfbaar",
   "live_storage_unwritable_body": "Sinds {{time}} kan Slouchcat geen bestanden maken in de opslaglocatie “Timeshift” en wijkt het niet uit naar een andere map; iedereen kijkt live verder zonder timeshift. Controleer de rechten van de map onder Beheer › Live-tv › Timeshift en opslag.",
+  "live_storage_media_subject": "Live-tv: opslaglocatie “Timeshift” ligt in een mediamap",
+  "live_storage_media_body": "Sinds {{time}} ligt de opslaglocatie “Timeshift” in een mediamap of in de configuratiemap, of bevat ze er een. Slouchcat schrijft daar niets meer en wijkt niet uit naar een andere map; iedereen kijkt live verder zonder timeshift. Kies een andere locatie onder Beheer › Live-tv › Timeshift en opslag, of haal de map uit de bibliotheek.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

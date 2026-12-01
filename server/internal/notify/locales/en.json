@@ -94,6 +94,8 @@
   "live_storage_missing_body": "The storage location “Timeshift” has been missing since {{time}}; perhaps a drive is not mounted. Slouchcat writes to no other folder, and everyone keeps watching live without timeshift. Once the location is back, new buffers start by themselves after 60 seconds. More under Administration › Live TV › Timeshift and storage.",
   "live_storage_unwritable_subject": "Live TV: storage location “Timeshift” not writable",
   "live_storage_unwritable_body": "Since {{time}} Slouchcat cannot create files in the storage location “Timeshift” and does not switch to another folder; everyone keeps watching live without timeshift. Check the permissions of the folder under Administration › Live TV › Timeshift and storage.",
+  "live_storage_media_subject": "Live TV: storage location “Timeshift” is inside a media folder",
+  "live_storage_media_body": "Since {{time}}, the storage location “Timeshift” has been inside a media folder or the configuration folder, or has contained one. Slouchcat no longer writes anything there and does not switch to another folder; everyone keeps watching live without timeshift. Choose another location under Administration › Live TV › Timeshift and storage, or remove the folder from the library.",
   "live_storage_gb": "{{count}} GB",
   "live_storage_mb": "{{count}} MB"
 }

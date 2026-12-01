@@ -907,8 +907,8 @@ func TestStorageCloseWaitsForReports(t *testing.T) {
 }
 
 // The minute check also asks whether a media folder or /config came to cover the location since it
-// was chosen (review of P8/P9, L-6): then it is unwritable and gets no probe; once that is undone
-// it is ready again.
+// was chosen (review of P8/P9, L-6; of P9, N-2 and N-3): then it is unwritable, gets no probe and
+// the report says why (media, not «check the permissions»); once that is undone it is ready again.
 func TestStorageCheckMediaFolderLater(t *testing.T) {
 	r := newRig(t).start()
 	if l := r.check(); l.Health != HealthReady {
@@ -919,8 +919,24 @@ func TestStorageCheckMediaFolderLater(t *testing.T) {
 	if l := r.check(); l.Health != HealthUnwritable {
 		t.Errorf("location below a media folder: health %s, want unwritable", l.Health)
 	}
+	r.wantNotice(model.LiveStorageReportMedia)
 	r.set(func() { r.media = media })
 	if l := r.check(); l.Health != HealthReady {
 		t.Errorf("after the media folder went: health %s, want ready", l.Health)
+	}
+	// /config over the location, a new event after the quiet time.
+	r.set(func() { r.now = r.now.Add(noticeQuiet) })
+	config := r.m.o.ConfigDir
+	r.m.o.ConfigDir = r.cache
+	if l := r.check(); l.Health != HealthUnwritable {
+		t.Errorf("location below /config: health %s, want unwritable", l.Health)
+	}
+	r.wantNotice(model.LiveStorageReportMedia)
+	r.m.o.ConfigDir = config
+	if l := r.check(); l.Health != HealthReady {
+		t.Errorf("after /config went: health %s, want ready", l.Health)
+	}
+	if len(r.notices) != 0 {
+		t.Errorf("further notice %+v", <-r.notices)
 	}
 }

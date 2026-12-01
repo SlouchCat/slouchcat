@@ -52,7 +52,9 @@ type Mount struct {
 }
 
 // Notifier sends the notice «Speicher» to the administrators (P8). It gets the role and numbers,
-// never the path; 0 is unknown. The Manager calls it in a goroutine of its own, once per event.
+// never the path; 0 is unknown. health is the health of the location, or
+// model.LiveStorageReportMedia for an unwritable one that lies in a media folder or /config now.
+// The Manager calls it in a goroutine of its own, once per event.
 type Notifier interface {
 	LiveStorageProblem(ctx context.Context, role, health string, freeBytes, reserveBytes int64, since time.Time)
 }
@@ -109,6 +111,7 @@ type Manager struct {
 	left     map[int64]bool     // the ids of old with a row in live_storage_cleanup
 	buffers  Buffers
 	notified map[string]bool // what was reported in this event
+	inMedia  bool            // the last check found a media folder or /config over the location
 	closed   bool            // Close ran: no report starts, Cleaned writes no row
 	reports  sync.WaitGroup  // the reports to the Notifier under way
 
@@ -347,6 +350,7 @@ func (m *Manager) check(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	m.cur.DeviceNo, m.cur.CheckedAt = e.dev, m.o.Now()
+	m.inMedia = errors.Is(err, errMediaFolder)
 	m.setHealthLocked(health, free, total)
 	m.mu.Unlock()
 	return m.save(ctx)
@@ -451,6 +455,9 @@ func (m *Manager) setHealthLocked(health string, free, total uint64) {
 // not reported yet. It never blocks.
 func (m *Manager) reportLocked(free, total uint64) {
 	health, since := m.cur.Health, m.cur.HealthSince
+	if health == HealthUnwritable && m.inMedia {
+		health = model.LiveStorageReportMedia
+	}
 	if health == HealthReady || m.notified[health] {
 		return
 	}

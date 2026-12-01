@@ -94,6 +94,8 @@
   "live_storage_missing_body": "Tallennuspaikka ”Aikasiirto” on puuttunut {{time}} alkaen; ehkä jokin asema ei ole liitettynä. Slouchcat ei kirjoita mihinkään muuhun kansioon, ja kaikki jatkavat live-katselua ilman aikasiirtoa. Kun tallennuspaikka on taas käytettävissä, uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua. Lisätietoja kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila.",
   "live_storage_unwritable_subject": "Live-TV: tallennuspaikkaan ”Aikasiirto” ei voi kirjoittaa",
   "live_storage_unwritable_body": "Slouchcat ei ole {{time}} alkaen voinut luoda tiedostoja tallennuspaikkaan ”Aikasiirto” eikä siirry mihinkään muuhun kansioon; kaikki jatkavat live-katselua ilman aikasiirtoa. Tarkista kansion oikeudet kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila.",
+  "live_storage_media_subject": "Live-TV: tallennuspaikka ”Aikasiirto” on mediakansiossa",
+  "live_storage_media_body": "Tallennuspaikka ”Aikasiirto” on ollut {{time}} alkaen mediakansiossa tai asetuskansiossa, tai se sisältää sellaisen. Slouchcat ei enää kirjoita sinne mitään eikä siirry mihinkään muuhun kansioon; kaikki jatkavat live-katselua ilman aikasiirtoa. Valitse toinen paikka kohdassa Hallinta › Live-TV › Aikasiirto ja tallennustila tai poista kansio kirjastosta.",
   "live_storage_gb": "{{count}} Gt",
   "live_storage_mb": "{{count}} Mt"
 }
