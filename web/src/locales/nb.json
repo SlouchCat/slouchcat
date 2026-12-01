@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} kanal fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
           "source_not_permitted_other": "{{count, number}} kanaler fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
           "storage_problem": "Lagringsstedet «Timeshift» har meldt om et problem siden {{time}}.",
-          "recording_budget_low": "Siden {{time}} rommer ikke bytebudsjettet minimumsdelene for alle pågående opptak: opptakene går uten reserve. Øk bytebudsjettet under «Mottak»."
+          "recording_budget_low": "Siden {{time}} rommer ikke bytebudsjettet minimumsdelene for alle pågående opptak: opptakene går uten reserve. Øk «Minne for startbuffere» under «Mottak»."
         },
         "link": {
           "diagnostics": "Åpne diagnose",
@@ -4832,7 +4832,7 @@
           "share": "Andel",
           "shareOf": "{{email}}: andel av kvoten",
           "recordings": "Opptak",
-          "forecast": "Planlagt innen 7 dager",
+          "forecast": "Planlagt, neste 7 dager",
           "forecastValue": "ca. {{size}}",
           "state": "Status",
           "states": {
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Planlegg opptak",
         "changeTitle": "Endre opptak",
-        "pre": "Start tidligere",
-        "post": "Slutt senere",
+        "pre": "Margin før",
+        "post": "Margin etter",
         "standard": "Standard ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",

@@ -2728,7 +2728,7 @@
           "source_not_permitted_many": "{{count, number}} kanálu ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
           "source_not_permitted_other": "{{count, number}} kanálů ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
           "storage_problem": "Umístění úložiště „Časový posun“ hlásí od {{time}} problém.",
-          "recording_budget_low": "Od {{time}} bajtový rozpočet nepojme minimální části všech běžících nahrávek: nahrávky běží bez rezervy. Zvyšte bajtový rozpočet v části „Příjem“."
+          "recording_budget_low": "Od {{time}} bajtový rozpočet nepojme minimální části všech běžících nahrávek: nahrávky běží bez rezervy. Zvyšte „Paměť pro startovací vyrovnávací paměti“ v části „Příjem“."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -5282,7 +5282,7 @@
           "share": "Podíl",
           "shareOf": "{{email}}: podíl na kvótě",
           "recordings": "Nahrávky",
-          "forecast": "Naplánováno na 7 dní",
+          "forecast": "Naplánováno, příštích 7 dní",
           "forecastValue": "asi {{size}}",
           "state": "Stav",
           "states": {
@@ -10949,7 +10949,7 @@
     "live_recording_rejected": "Nenahráno",
     "live_quota_rejected_profile": "Kvóta vyčerpána",
     "live_schedule_unclear": "Nejednoznačný termín",
-    "live_schedule_conflict": "Konflikt termínů",
+    "live_schedule_conflict": "Termín s konfliktem",
     "live_recording_deleted": "Nahrávka smazána",
     "live_channel_gone": "Kanál odebrán",
     "profile_pin_changed": "PIN změněn"
@@ -12896,8 +12896,8 @@
       "plan": {
         "title": "Naplánovat nahrávání",
         "changeTitle": "Změnit nahrávání",
-        "pre": "Začít dříve",
-        "post": "Skončit později",
+        "pre": "Předstih",
+        "post": "Přesah",
         "standard": "Výchozí ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_few": "{{count, number}} min",

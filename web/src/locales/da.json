@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} kanal fra »{{source}}« er ikke tilladt. Afspilning er først mulig, når du tillader adgangen på hjemmenetværket.",
           "source_not_permitted_other": "{{count, number}} kanaler fra »{{source}}« er ikke tilladt. Afspilning er først mulig, når du tillader adgangen på hjemmenetværket.",
           "storage_problem": "Lagerplaceringen »Timeshift« har meldt et problem siden {{time}}.",
-          "recording_budget_low": "Siden {{time}} rummer bytebudgettet ikke minimumsdelene for alle igangværende optagelser: optagelserne kører uden reserve. Hæv bytebudgettet under »Modtagelse«."
+          "recording_budget_low": "Siden {{time}} rummer bytebudgettet ikke minimumsdelene for alle igangværende optagelser: optagelserne kører uden reserve. Hæv »Hukommelse til startbuffere« under »Modtagelse«."
         },
         "link": {
           "diagnostics": "Åbn diagnose",
@@ -4832,7 +4832,7 @@
           "share": "Andel",
           "shareOf": "{{email}}: andel af kvoten",
           "recordings": "Optagelser",
-          "forecast": "Planlagt inden for 7 dage",
+          "forecast": "Planlagt, næste 7 dage",
           "forecastValue": "ca. {{size}}",
           "state": "Status",
           "states": {
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Planlæg optagelse",
         "changeTitle": "Rediger optagelse",
-        "pre": "Start tidligere",
-        "post": "Slut senere",
+        "pre": "Margen før",
+        "post": "Margen efter",
         "standard": "Standard ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",

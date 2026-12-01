@@ -2646,7 +2646,7 @@
           "source_not_permitted_many": "{{count, number}} de chaînes de la source « {{source}} » ne sont pas autorisées. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
           "source_not_permitted_other": "{{count, number}} chaînes de la source « {{source}} » ne sont pas autorisées. Le visionnage ne sera possible qu’une fois que vous aurez autorisé l’accès dans le réseau local.",
           "storage_problem": "L’emplacement de stockage « Timeshift » signale un problème depuis {{time}}.",
-          "recording_budget_low": "Depuis {{time}}, le budget d’octets ne couvre pas les parties minimales de tous les enregistrements en cours : ils tournent sans réserve. Augmentez le budget d’octets sous « Réception »."
+          "recording_budget_low": "Depuis {{time}}, le budget d’octets ne couvre pas les parties minimales de tous les enregistrements en cours : ils tournent sans réserve. Augmentez « Mémoire pour les tampons de démarrage » sous « Réception »."
         },
         "link": {
           "diagnostics": "Ouvrir le diagnostic",
@@ -5057,7 +5057,7 @@
           "share": "Part",
           "shareOf": "{{email}} : part du quota",
           "recordings": "Enregistrements",
-          "forecast": "Programmé sur 7 jours",
+          "forecast": "Programmé, 7 prochains jours",
           "forecastValue": "env. {{size}}",
           "state": "État",
           "states": {
@@ -10526,7 +10526,7 @@
     "live_recording_rejected": "Non enregistré",
     "live_quota_rejected_profile": "Quota plein",
     "live_schedule_unclear": "Programmation incertaine",
-    "live_schedule_conflict": "Conflit de programmation",
+    "live_schedule_conflict": "Programmation en conflit",
     "live_recording_deleted": "Enregistrement supprimé",
     "live_channel_gone": "Chaîne supprimée",
     "profile_pin_changed": "Code PIN modifié"
@@ -12413,8 +12413,8 @@
       "plan": {
         "title": "Programmer l’enregistrement",
         "changeTitle": "Modifier l’enregistrement",
-        "pre": "Commencer plus tôt",
-        "post": "Finir plus tard",
+        "pre": "Marge avant",
+        "post": "Marge après",
         "standard": "Par défaut ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_many": "{{count, number}} min",

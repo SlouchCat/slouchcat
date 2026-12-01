@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
           "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
           "storage_problem": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bir sorun bildiriyor.",
-          "recording_budget_low": "{{time}} saatinden beri bayt bütçesi, süren tüm kayıtların asgari parçalarını karşılamıyor: kayıtlar rezervsiz çalışıyor. Bayt bütçesini “Alım” altında artırın."
+          "recording_budget_low": "{{time}} saatinden beri bayt bütçesi, süren tüm kayıtların asgari parçalarını karşılamıyor: kayıtlar rezervsiz çalışıyor. “Alım” altında “Başlatma ara bellekleri için bellek” değerini artırın."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -4832,7 +4832,7 @@
           "share": "Pay",
           "shareOf": "{{email}}: kotadaki pay",
           "recordings": "Kayıtlar",
-          "forecast": "7 gün içinde planlı",
+          "forecast": "Planlı, önümüzdeki 7 gün",
           "forecastValue": "yaklaşık {{size}}",
           "state": "Durum",
           "states": {
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Kayıt planla",
         "changeTitle": "Kaydı düzenle",
-        "pre": "Erken başla",
-        "post": "Geç bitir",
+        "pre": "Erken başlama",
+        "post": "Geç bitirme",
         "standard": "Varsayılan ({{minutes, number}} dk)",
         "minutes_one": "{{count, number}} dk",
         "minutes_other": "{{count, number}} dk",

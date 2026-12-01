@@ -2646,7 +2646,7 @@
           "source_not_permitted_many": "{{count, number}} de canais de “{{source}}” não estão permitidos. Só será possível assistir quando você permitir o acesso na rede local.",
           "source_not_permitted_other": "{{count, number}} canais de “{{source}}” não estão permitidos. Só será possível assistir quando você permitir o acesso na rede local.",
           "storage_problem": "O local de armazenamento “Timeshift” informa um problema desde {{time}}.",
-          "recording_budget_low": "Desde {{time}}, o orçamento de bytes não comporta as partes mínimas de todas as gravações em andamento: as gravações rodam sem reserva. Aumente o orçamento de bytes em “Recepção”."
+          "recording_budget_low": "Desde {{time}}, o orçamento de bytes não comporta as partes mínimas de todas as gravações em andamento: as gravações rodam sem reserva. Aumente “Memória para buffers de início” em “Recepção”."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
@@ -12413,8 +12413,8 @@
       "plan": {
         "title": "Agendar gravação",
         "changeTitle": "Alterar gravação",
-        "pre": "Começar antes",
-        "post": "Terminar depois",
+        "pre": "Margem inicial",
+        "post": "Margem final",
         "standard": "Padrão ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_many": "{{count, number}} min",

@@ -2482,7 +2482,7 @@
           "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
           "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。",
           "storage_problem": "存储位置“时移”自 {{time}} 起出现问题。",
-          "recording_budget_low": "自 {{time}} 起，内存预算已容纳不下所有正在进行的录制的最小片段：录制在没有余量的情况下进行。请在“接收”中提高内存预算。"
+          "recording_budget_low": "自 {{time}} 起，内存预算已容纳不下所有正在进行的录制的最小片段：录制在没有余量的情况下进行。请在“接收”中提高“启动缓冲的内存”。"
         },
         "link": {
           "diagnostics": "打开诊断",

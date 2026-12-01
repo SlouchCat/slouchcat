@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
           "source_not_permitted_other": "„{{source}}” forrás: {{count, number}} csatorna nem engedélyezett. A megtekintés csak akkor lehetséges, ha Ön engedélyezi a hozzáférést az otthoni hálózatban.",
           "storage_problem": "Az „Időeltolás” tárolási hely {{time}} óta problémát jelez.",
-          "recording_budget_low": "{{time}} óta a bájtkeret nem fedezi az összes futó felvétel minimális részeit: a felvételek tartalék nélkül futnak. Növelje a bájtkeretet a „Vétel” alatt."
+          "recording_budget_low": "{{time}} óta a bájtkeret nem fedezi az összes futó felvétel minimális részeit: a felvételek tartalék nélkül futnak. Növelje a „Memória az indítási puffereknek” értékét a „Vétel” alatt."
         },
         "link": {
           "diagnostics": "Diagnosztika megnyitása",
@@ -4832,7 +4832,7 @@
           "share": "Arány",
           "shareOf": "{{email}}: a kvóta kihasznált aránya",
           "recordings": "Felvételek",
-          "forecast": "Ütemezve 7 napon belül",
+          "forecast": "Ütemezve, következő 7 nap",
           "forecastValue": "kb. {{size}}",
           "state": "Állapot",
           "states": {

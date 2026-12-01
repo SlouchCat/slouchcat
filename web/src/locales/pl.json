@@ -2728,7 +2728,7 @@
           "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
           "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
           "storage_problem": "Miejsce przechowywania „Timeshift” zgłasza problem od {{time}}.",
-          "recording_budget_low": "Od {{time}} budżet bajtów nie mieści minimalnych części wszystkich trwających nagrań: nagrania działają bez rezerwy. Zwiększ budżet bajtów w sekcji „Odbiór”."
+          "recording_budget_low": "Od {{time}} budżet bajtów nie mieści minimalnych części wszystkich trwających nagrań: nagrania działają bez rezerwy. Zwiększ „Pamięć na bufory startowe” w sekcji „Odbiór”."
         },
         "link": {
           "diagnostics": "Otwórz diagnostykę",
@@ -5282,7 +5282,7 @@
           "share": "Udział",
           "shareOf": "{{email}}: udział w przydziale",
           "recordings": "Nagrania",
-          "forecast": "Zaplanowane na 7 dni",
+          "forecast": "Zaplanowane, najbliższe 7 dni",
           "forecastValue": "ok. {{size}}",
           "state": "Stan",
           "states": {
@@ -10949,7 +10949,7 @@
     "live_recording_rejected": "Nie nagrano",
     "live_quota_rejected_profile": "Przydział wyczerpany",
     "live_schedule_unclear": "Niejasny termin",
-    "live_schedule_conflict": "Konflikt terminów",
+    "live_schedule_conflict": "Termin z konfliktem",
     "live_recording_deleted": "Nagranie usunięte",
     "live_channel_gone": "Kanał usunięty",
     "profile_pin_changed": "Zmieniono PIN"
@@ -12896,8 +12896,8 @@
       "plan": {
         "title": "Zaplanuj nagranie",
         "changeTitle": "Zmień nagranie",
-        "pre": "Zacznij wcześniej",
-        "post": "Zakończ później",
+        "pre": "Margines przed",
+        "post": "Margines po",
         "standard": "Domyślnie ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_few": "{{count, number}} min",

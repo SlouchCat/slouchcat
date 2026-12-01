@@ -2482,7 +2482,7 @@
           "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
           "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許。只有在你允許存取家用網路中的目標後才能觀看。",
           "storage_problem": "儲存位置「時移」自 {{time}} 起出現問題。",
-          "recording_budget_low": "自 {{time}} 起，記憶體預算已容納不下所有進行中錄製的最小區段：錄製在沒有餘裕的情況下進行。請在「接收」中提高記憶體預算。"
+          "recording_budget_low": "自 {{time}} 起，記憶體預算已容納不下所有進行中錄製的最小區段：錄製在沒有餘裕的情況下進行。請在「接收」中提高「啟動緩衝的記憶體」。"
         },
         "link": {
           "diagnostics": "開啟診斷",

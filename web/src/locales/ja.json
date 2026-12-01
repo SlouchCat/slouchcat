@@ -2482,7 +2482,7 @@
           "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。",
           "source_not_permitted_other": "「{{source}}」の{{count, number}}チャンネルが許可されていません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
           "storage_problem": "保存場所「タイムシフト」で{{time}}から問題が発生しています。",
-          "recording_budget_low": "{{time}}以降、バイト予算に実行中のすべての録画の最小限の部分が収まりません。録画は予備なしで行われています。「受信」でバイト予算を増やしてください。"
+          "recording_budget_low": "{{time}}以降、バイト予算に実行中のすべての録画の最小限の部分が収まりません。録画は予備なしで行われています。「受信」で「開始バッファー用のメモリー」を増やしてください。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -4607,7 +4607,7 @@
           "share": "割合",
           "shareOf": "{{email}}：割り当て容量に対する割合",
           "recordings": "録画",
-          "forecast": "7日以内の予約",
+          "forecast": "今後7日間の予約",
           "forecastValue": "約{{size}}",
           "state": "状態",
           "states": {
@@ -11447,8 +11447,8 @@
       "plan": {
         "title": "録画を予約",
         "changeTitle": "録画を変更",
-        "pre": "早めに開始",
-        "post": "遅めに終了",
+        "pre": "開始前マージン",
+        "post": "終了後マージン",
         "standard": "既定（{{minutes, number}}分）",
         "minutes_other": "{{count, number}}分",
         "summary": "{{from}}〜{{to}}に録画",

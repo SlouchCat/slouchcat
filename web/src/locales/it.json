@@ -2646,7 +2646,7 @@
           "source_not_permitted_many": "{{count, number}} di canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
           "source_not_permitted_other": "{{count, number}} canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
           "storage_problem": "La posizione di archiviazione «Timeshift» segnala un problema dalle {{time}}.",
-          "recording_budget_low": "Dalle {{time}} il budget di byte non copre le parti minime di tutte le registrazioni in corso: le registrazioni vanno avanti senza riserva. Aumenta il budget di byte in «Ricezione»."
+          "recording_budget_low": "Dalle {{time}} il budget di byte non copre le parti minime di tutte le registrazioni in corso: le registrazioni vanno avanti senza riserva. Aumenta «Memoria per i buffer di avvio» in «Ricezione»."
         },
         "link": {
           "diagnostics": "Apri la diagnosi",
@@ -5057,7 +5057,7 @@
           "share": "Percentuale",
           "shareOf": "{{email}}: percentuale della quota",
           "recordings": "Registrazioni",
-          "forecast": "Programmato in 7 giorni",
+          "forecast": "Programmato, prossimi 7 giorni",
           "forecastValue": "circa {{size}}",
           "state": "Stato",
           "states": {
@@ -12413,8 +12413,8 @@
       "plan": {
         "title": "Programma registrazione",
         "changeTitle": "Modifica registrazione",
-        "pre": "Inizia prima",
-        "post": "Finisci dopo",
+        "pre": "Margine iniziale",
+        "post": "Margine finale",
         "standard": "Predefinito ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_many": "{{count, number}} min",

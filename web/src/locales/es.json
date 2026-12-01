@@ -2646,7 +2646,7 @@
           "source_not_permitted_many": "{{count, number}} de canales de «{{source}}» no están permitidos. La reproducción solo será posible cuando permitas el acceso en la red doméstica.",
           "source_not_permitted_other": "{{count, number}} canales de «{{source}}» no están permitidos. La reproducción solo será posible cuando permitas el acceso en la red doméstica.",
           "storage_problem": "La ubicación de almacenamiento «Timeshift» informa de un problema desde {{time}}.",
-          "recording_budget_low": "Desde {{time}}, el presupuesto de bytes no cubre las partes mínimas de todas las grabaciones en curso: las grabaciones funcionan sin reserva. Aumenta el presupuesto de bytes en «Recepción»."
+          "recording_budget_low": "Desde {{time}}, el presupuesto de bytes no cubre las partes mínimas de todas las grabaciones en curso: las grabaciones funcionan sin reserva. Aumenta «Memoria para los búferes de inicio» en «Recepción»."
         },
         "link": {
           "diagnostics": "Abrir diagnóstico",
@@ -12413,8 +12413,8 @@
       "plan": {
         "title": "Programar grabación",
         "changeTitle": "Cambiar grabación",
-        "pre": "Empezar antes",
-        "post": "Terminar después",
+        "pre": "Margen previo",
+        "post": "Margen posterior",
         "standard": "Predeterminado ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_many": "{{count, number}} min",

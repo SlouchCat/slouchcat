@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem.",
-          "recording_budget_low": "Sinds {{time}} biedt het bytebudget geen ruimte voor de minimale delen van alle lopende opnamen: opnamen lopen zonder reserve. Verhoog het bytebudget onder “Ontvangst”."
+          "recording_budget_low": "Sinds {{time}} biedt het bytebudget geen ruimte voor de minimale delen van alle lopende opnamen: opnamen lopen zonder reserve. Verhoog “Geheugen voor startbuffers” onder “Ontvangst”."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Opname plannen",
         "changeTitle": "Opname wijzigen",
-        "pre": "Eerder beginnen",
-        "post": "Later eindigen",
+        "pre": "Voorloop",
+        "post": "Naloop",
         "standard": "Standaard ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",

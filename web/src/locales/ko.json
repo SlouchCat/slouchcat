@@ -2482,7 +2482,7 @@
           "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요.",
           "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
           "storage_problem": "저장 위치 “타임시프트”에서 {{time}}부터 문제가 보고되고 있어요.",
-          "recording_budget_low": "{{time}}부터 바이트 예산에 진행 중인 모든 녹화의 최소 분량이 들어가지 않아요. 녹화가 예비 없이 진행되고 있어요. “수신”에서 바이트 예산을 늘리세요."
+          "recording_budget_low": "{{time}}부터 바이트 예산에 진행 중인 모든 녹화의 최소 분량이 들어가지 않아요. 녹화가 예비 없이 진행되고 있어요. “수신”에서 “시작 버퍼용 메모리”를 늘리세요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -4607,7 +4607,7 @@
           "share": "비율",
           "shareOf": "{{email}}: 할당량 대비 비율",
           "recordings": "녹화",
-          "forecast": "7일 내 예약",
+          "forecast": "향후 7일 예약",
           "forecastValue": "약 {{size}}",
           "state": "상태",
           "states": {
@@ -11447,8 +11447,8 @@
       "plan": {
         "title": "녹화 예약",
         "changeTitle": "녹화 변경",
-        "pre": "일찍 시작",
-        "post": "늦게 종료",
+        "pre": "시작 전 여유",
+        "post": "종료 후 여유",
         "standard": "기본값({{minutes, number}}분)",
         "minutes_other": "{{count, number}}분",
         "summary": "{{from}}~{{to}} 녹화",

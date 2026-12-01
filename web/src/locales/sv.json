@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} kanal från ”{{source}}” är inte tillåten. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
           "source_not_permitted_other": "{{count, number}} kanaler från ”{{source}}” är inte tillåtna. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
           "storage_problem": "Lagringsplatsen ”Timeshift” har rapporterat ett problem sedan {{time}}.",
-          "recording_budget_low": "Sedan {{time}} rymmer bytebudgeten inte minimidelarna för alla pågående inspelningar: inspelningarna körs utan reserv. Höj bytebudgeten under ”Mottagning”."
+          "recording_budget_low": "Sedan {{time}} rymmer bytebudgeten inte minimidelarna för alla pågående inspelningar: inspelningarna körs utan reserv. Höj ”Minne för startbuffertar” under ”Mottagning”."
         },
         "link": {
           "diagnostics": "Öppna diagnos",
@@ -4832,7 +4832,7 @@
           "share": "Andel",
           "shareOf": "{{email}}: andel av kvoten",
           "recordings": "Inspelningar",
-          "forecast": "Schemalagt inom 7 dagar",
+          "forecast": "Schemalagt, kommande 7 dagar",
           "forecastValue": "cirka {{size}}",
           "state": "Läge",
           "states": {
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Schemalägg inspelning",
         "changeTitle": "Ändra inspelning",
-        "pre": "Börja tidigare",
-        "post": "Sluta senare",
+        "pre": "Marginal före",
+        "post": "Marginal efter",
         "standard": "Standard ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",

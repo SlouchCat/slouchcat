@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
           "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
           "storage_problem": "Tallennuspaikka ”Aikasiirto” on ilmoittanut ongelmasta {{time}} alkaen.",
-          "recording_budget_low": "{{time}} alkaen tavubudjetti ei riitä kaikkien käynnissä olevien tallennusten vähimmäisosiin: tallennukset ovat käynnissä ilman varatilaa. Kasvata tavubudjettia kohdassa ”Vastaanotto”."
+          "recording_budget_low": "{{time}} alkaen tavubudjetti ei riitä kaikkien käynnissä olevien tallennusten vähimmäisosiin: tallennukset ovat käynnissä ilman varatilaa. Kasvata asetusta ”Muisti käynnistyspuskureille” kohdassa ”Vastaanotto”."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -4832,7 +4832,7 @@
           "share": "Osuus",
           "shareOf": "{{email}}: osuus kiintiöstä",
           "recordings": "Tallenteet",
-          "forecast": "Ajastettu 7 päivän sisällä",
+          "forecast": "Ajastettu, seuraavat 7 päivää",
           "forecastValue": "n. {{size}}",
           "state": "Tila",
           "states": {
@@ -11930,8 +11930,8 @@
       "plan": {
         "title": "Ajasta tallennus",
         "changeTitle": "Muokkaa tallennusta",
-        "pre": "Aloita aikaisin",
-        "post": "Lopeta myöhään",
+        "pre": "Aikainen aloitus",
+        "post": "Myöhäinen lopetus",
         "standard": "Oletus ({{minutes, number}} min)",
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",
