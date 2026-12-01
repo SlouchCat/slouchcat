@@ -65,6 +65,10 @@ import (
 // progressEvery is how often the progress of a recording is written at most (T-22).
 const progressEvery = time.Minute
 
+// accessFailures is how many checks of the access rule in a row may fail on an error of the
+// database before the session ends: a recording whose access cannot be checked does not play on.
+const accessFailures = 3
+
 // completed reports whether a position completes a recording: the threshold of file playback,
 // 90 % of the duration (playback.Completed, interpretation Z-11). Package live does not import
 // playback, which reaches the age check of the libraries (AK-L-179); a test keeps both equal.
@@ -191,6 +195,7 @@ type recPlay struct {
 	savedAt  time.Time
 	watched  bool
 	checked  time.Time // the last check of the access rule
+	failures int       // checks of the access rule that failed in a row on an error
 }
 
 // createRecording opens a session that plays a recording (createLiveSession with recordingId):
@@ -933,7 +938,8 @@ func (rp *recPlay) setFailed(code string) {
 	}
 	rp.mu.Unlock()
 	rp.s.releaseRecTranscode(rp.ss)
-	rp.s.log.Info("live recording playback failed", "session", rp.ss.id, "recording_id", rp.id, "code", code)
+	// The recording only, no session: lines with the session name its profile (15 «Protokolle»).
+	rp.s.log.Info("live recording playback failed", "recording_id", rp.id, "code", code)
 }
 
 // startOutput starts a transcode that reads the recording from from.
@@ -1684,13 +1690,19 @@ func (rp *recPlay) checkAccess(ctx context.Context, session model.Session, now t
 	case errors.Is(err, model.ErrNotFound):
 		return false
 	case err != nil:
-		rp.s.log.WarnContext(ctx, "check the access to a recording", "recording_id", rp.id, "err", err)
-		return true
+		// Checked again at the next heartbeat; after accessFailures in a row the session ends.
+		rp.mu.Lock()
+		rp.failures++
+		n := rp.failures
+		rp.checked = time.Time{}
+		rp.mu.Unlock()
+		rp.s.log.WarnContext(ctx, "check the access to a recording", "recording_id", rp.id, "failures", n, "err", err)
+		return n < accessFailures
 	case !rec.Actions.Play:
 		return false
 	}
 	rp.mu.Lock()
-	rp.rec = rec
+	rp.rec, rp.failures = rec, 0
 	rp.mu.Unlock()
 	return true
 }

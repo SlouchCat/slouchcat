@@ -6,7 +6,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -673,4 +677,106 @@ func TestRecordingPlayGrowsATranscodePart(t *testing.T) {
 	if run1.Video.Height != 720 || run1.VideoCopy || run1.Height != 720 {
 		t.Fatalf("target of the first part %+v", run1)
 	}
+}
+
+// rcpFlaky is a recording source whose access check fails while fail is set (an error of the
+// database, not a 404).
+type rcpFlaky struct {
+	RecordingSource
+	fail atomic.Bool
+}
+
+func (f *rcpFlaky) Recording(ctx context.Context, s model.Session, id string) (model.LiveRecording, error) {
+	if f.fail.Load() {
+		return model.LiveRecording{}, errors.New("database is locked")
+	}
+	return f.RecordingSource.Recording(ctx, s, id)
+}
+
+// Security review N-3: an access check that fails on an error of the database lets the session
+// play on only for a few heartbeats; after three failures in a row it ends (revoked). A success in
+// between starts the count anew.
+func TestRecordingPlayAccessErrorsEnd(t *testing.T) {
+	r := newRcpRig(t, sessOpt{})
+	rc := r.recorded(r.owner, mpegtstest.Config{}, rcpT0, 6*time.Second, 2)
+	flaky := &rcpFlaky{RecordingSource: r.sess.recs}
+	r.sess.recs = flaky
+	v := r.mustPlay(r.login, rc.id)
+	beat := func() error {
+		r.clock.advance(RecheckAge)
+		_, err := v.beat(true)
+		return err
+	}
+	flaky.fail.Store(true)
+	for i := range 2 {
+		if err := beat(); err != nil {
+			t.Fatalf("failure %d ended the session: %v", i+1, err)
+		}
+	}
+	flaky.fail.Store(false)
+	if err := beat(); err != nil {
+		t.Fatalf("a success: %v", err)
+	}
+	flaky.fail.Store(true)
+	for i := range 2 {
+		if err := beat(); err != nil {
+			t.Fatalf("failure %d after the success: %v", i+1, err)
+		}
+	}
+	if err := beat(); !rcpGone(err) {
+		t.Fatalf("third failure in a row: %v", err)
+	}
+	if by := r.endedBy(v.ls.ID); by != endedByRevoked {
+		t.Fatalf("ended_by %q", by)
+	}
+}
+
+// Security review N-2, 15 «Protokolle»: the log of a session on a recording names the recording by
+// its identifier only; no line joins it to the profile, neither directly nor over the session.
+func TestRecordingPlayLogsNoProfile(t *testing.T) {
+	r := newRcpRig(t, sessOpt{})
+	var buf syncBuf
+	r.sess.log = slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	rc := r.recorded(r.owner, mpegtstest.Config{}, rcpT0, 6*time.Second, 2)
+	v, err := r.play(r.login, rc.id, nil, model.LiveOutput{Quality: model.Quality360}) // no containment: it fails
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.ls.State != stateFailed {
+		t.Fatalf("state %q, want the failure that is logged", v.ls.State)
+	}
+	if err := r.sess.EndSession(context.Background(), v.login, v.ls.ID); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, rc.id) || !strings.Contains(out, v.ls.ID) {
+		t.Fatalf("the lines of the test are missing:\n%s", out)
+	}
+	profile := "profile_id=" + strconv.FormatInt(r.owner.ID, 10)
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, rc.id) && strings.Contains(line, v.ls.ID) {
+			t.Errorf("a line joins the recording and its session: %s", line)
+		}
+		if strings.Contains(line, v.ls.ID) && strings.Contains(line, profile) {
+			t.Errorf("a line joins the session of the recording and its profile: %s", line)
+		}
+	}
+}
+
+// syncBuf is a buffer the goroutines of the sessions log into.
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuf) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }

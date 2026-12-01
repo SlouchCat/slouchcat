@@ -788,6 +788,12 @@ func (s *Sessions) finish(ss *liveSession, by string, e End) {
 			s.log.Warn("end live session row", "session", ss.id, "err", err)
 		}
 	}
+	if ss.recording != "" {
+		// A session on a recording logs no profile: the log never joins a profile to a recording
+		// (15 «Protokolle»: of a recording only its identifier, without account and profile).
+		s.log.Info("live session ended", "session", ss.id, "ended_by", by)
+		return
+	}
 	s.log.Info("live session ended", "session", ss.id, "profile_id", ss.profileID, "ended_by", by)
 }
 
