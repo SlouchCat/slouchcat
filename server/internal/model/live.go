@@ -351,13 +351,13 @@ type LiveOverview struct {
 	// Stage 5 (contract 1.52.0): the running and scheduled recordings (nil = not reported), the bytes
 	// in the write queues of the running recordings (nil = not reported) and the health of the
 	// location «Aufnahmen» (empty = not reported or not set up).
-	Recordings       *LiveOverviewRecordings
-	RecordingBytes   *int64
+	Recordings     *LiveOverviewRecordings
+	RecordingBytes *int64
 	// RecordingStorageBytes and RecordingStorageLimitBytes are the StorageMeter of the location
 	// «Aufnahmen» in LA-01 (stage 5, 15 3.1 point 7): the bytes of its recordings and its limit
 	// «insgesamt höchstens», else the size of its volume; nil while unknown.
 	RecordingStorageBytes, RecordingStorageLimitBytes *int64
-	RecordingStorage string
+	RecordingStorage                                  string
 }
 
 // LiveStreamParams are the stored parameters of a stream.
