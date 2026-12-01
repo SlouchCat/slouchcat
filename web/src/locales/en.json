@@ -2439,6 +2439,7 @@
         "hasSource": "The channel still has a source. Only channels without a source or missing channels can be deleted.",
         "active": "The channel is enabled. Switch it off first.",
         "conflict": "That is not possible in the current state.",
+        "mergeRecording": "A channel given up records right now. Merging works once the recording has ended.",
         "noOtherSource": "This channel has no further source Slouchcat can switch to right now.",
         "defaultSchedule": "The schedule of the default cannot be deleted. Choose another default first."
       },
@@ -3823,6 +3824,8 @@
         "becomesBackup": "«{{name}}» becomes fallback source {{rank}}.",
         "favoritesMoved_one": "{{number}} favourite moves to «{{name}}».",
         "favoritesMoved_other": "{{number}} favourites move to «{{name}}».",
+        "scheduledMoved_one": "{{number}} planned recording moves to «{{name}}».",
+        "scheduledMoved_other": "{{number}} planned recordings move to «{{name}}».",
         "duplicatesDropped_one": "{{number}} double entry falls away because the profile has the channel that stays already.",
         "duplicatesDropped_other": "{{number}} double entries fall away because the profiles have the channel that stays already.",
         "viewers_one": "{{number}} viewer is watching one of the given up channels. With the merge the playback ends within 5 seconds.",

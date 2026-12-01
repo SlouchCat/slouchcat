@@ -348,6 +348,7 @@ function MergeForm({
             ownerOf={(id) => streamOf.get(id)?.channel.id}
             favoritesMoved={preview.data.favoritesMoved}
             duplicatesDropped={preview.data.duplicatesDropped}
+            scheduledMoved={preview.data.scheduledMoved ?? 0}
             viewers={viewers}
           />
         ) : (
@@ -387,6 +388,7 @@ function MergeSummary({
   ownerOf,
   favoritesMoved,
   duplicatesDropped,
+  scheduledMoved,
   viewers,
 }: {
   keptName: string;
@@ -396,6 +398,8 @@ function MergeSummary({
   ownerOf: (id: number) => number | undefined;
   favoritesMoved: number;
   duplicatesDropped: number;
+  /** Appointments of recordings that move to the channel that stays (stage 5, 08 3.8). */
+  scheduledMoved: number;
   viewers: number;
 }) {
   const { t, i18n } = useTranslation();
@@ -415,6 +419,15 @@ function MergeSummary({
       number: number.format(favoritesMoved),
       name: keptName,
     }),
+    ...(scheduledMoved > 0
+      ? [
+          t('admin.live.merge.scheduledMoved', {
+            count: scheduledMoved,
+            number: number.format(scheduledMoved),
+            name: keptName,
+          }),
+        ]
+      : []),
     ...(duplicatesDropped > 0
       ? [
           t('admin.live.merge.duplicatesDropped', {

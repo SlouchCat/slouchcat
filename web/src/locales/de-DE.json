@@ -385,6 +385,8 @@
         "becomesBackup": "„{{name}}“ wird zur Ersatzquelle {{rank}}.",
         "favoritesMoved_one": "{{number}} Favorit geht auf „{{name}}“ über.",
         "favoritesMoved_other": "{{number}} Favoriten gehen auf „{{name}}“ über.",
+        "scheduledMoved_one": "{{number}} geplante Aufnahme geht auf „{{name}}“ über.",
+        "scheduledMoved_other": "{{number}} geplante Aufnahmen gehen auf „{{name}}“ über.",
         "done_one": "„{{name}}“ hat jetzt {{number}} Quelle.",
         "done_other": "„{{name}}“ hat jetzt {{number}} Quellen in dieser Rangfolge.",
         "viewers_one": "Gerade schaut {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen endet die Wiedergabe innerhalb von 5 Sekunden.",

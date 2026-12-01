@@ -2439,6 +2439,7 @@
         "hasSource": "Der Sender hat noch eine Quelle. Löschen geht nur bei Sendern ohne Quelle oder verschwundenen Sendern.",
         "active": "Der Sender ist aktiv. Schalte ihn zuerst aus.",
         "conflict": "Das geht im jetzigen Zustand nicht.",
+        "mergeRecording": "Ein aufgegebener Sender nimmt gerade auf. Zusammenführen geht, sobald die Aufnahme zu Ende ist.",
         "noOtherSource": "Dieser Sender hat keine weitere Quelle, auf die Slouchcat gerade wechseln kann.",
         "defaultSchedule": "Der Zeitplan des Standards lässt sich nicht löschen. Wähle zuerst einen anderen Standard."
       },
@@ -3823,6 +3824,8 @@
         "becomesBackup": "«{{name}}» wird zur Ersatzquelle {{rank}}.",
         "favoritesMoved_one": "{{number}} Favorit geht auf «{{name}}» über.",
         "favoritesMoved_other": "{{number}} Favoriten gehen auf «{{name}}» über.",
+        "scheduledMoved_one": "{{number}} geplante Aufnahme geht auf «{{name}}» über.",
+        "scheduledMoved_other": "{{number}} geplante Aufnahmen gehen auf «{{name}}» über.",
         "duplicatesDropped_one": "{{number}} doppelter Eintrag entfällt, weil das Profil den bleibenden Sender schon hat.",
         "duplicatesDropped_other": "{{number}} doppelte Einträge entfallen, weil die Profile den bleibenden Sender schon haben.",
         "viewers_one": "Gerade schaut {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen endet die Wiedergabe innert 5 Sekunden.",

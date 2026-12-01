@@ -154,6 +154,8 @@ export function liveProblem(t: TFunction, error: unknown): string {
       // Stage 3: the schedule of the default, a channel without a further source.
       if (reason === 'default_schedule') return t('admin.live.errors.defaultSchedule');
       if (reason === 'no_other_source') return t('admin.live.errors.noOtherSource');
+      // Stage 5: a channel given up records (08 3.8); merging works once it ended.
+      if (reason === 'recording') return t('admin.live.errors.mergeRecording');
       return t('admin.live.errors.conflict');
     }
   }

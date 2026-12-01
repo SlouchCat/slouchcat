@@ -46,6 +46,7 @@ test('duplicates: «Kein Duplikat» and «Zusammenführen …» in four steps @k
         keepId: body.keepId,
         favoritesMoved: 4,
         duplicatesDropped: 1,
+        scheduledMoved: 2,
         running: { viewers: 2 },
         streamIds: body.streamOrder,
       };
@@ -111,6 +112,8 @@ test('duplicates: «Kein Duplikat» and «Zusammenführen …» in four steps @k
   await expect(summary).toContainText('«Testkanal 1 HD» bleibt.');
   await expect(summary).toContainText('«Testkanal 1 HD Xtream» wird zur Hauptquelle.');
   await expect(summary).toContainText('4 Favoriten gehen auf «Testkanal 1 HD» über.');
+  // Stage 5 (08 3.8): the appointments of recordings that move.
+  await expect(summary).toContainText('2 geplante Aufnahmen gehen auf «Testkanal 1 HD» über.');
   await expect(summary).toContainText('1 doppelter Eintrag entfällt');
   await expect(summary).toContainText('Gerade schauen 2 Zuschauer einen der aufgegebenen Sender.');
   const preview = calls.filter((call) => call.url === '/channels/merge/preview').at(-1);
