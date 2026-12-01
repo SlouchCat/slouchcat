@@ -11549,7 +11549,6 @@
       "plannedLabel": "Geplant: Aufnahme ändern",
       "runningFor": "Nimmt auf · {{elapsed}}",
       "runningLabel": "Nimmt auf · {{elapsed}}, Menü der Aufnahme",
-      "menu": "Aktionen der Aufnahme «{{title}}»",
       "extend": "Bis Sendungsende verlängern",
       "stop": "Aufnahme beenden",
       "toMine": "Zu meinen Aufnahmen",

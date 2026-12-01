@@ -32,10 +32,11 @@ import {
   LiveShiftIndicator,
   NowNextBanner,
   ProgressBar,
+  type MenuOption,
   SelectField,
   type ZapChannel,
 } from '@/ui';
-import { ContextMenu, MenuButton, VolumeControl, type ActionMenuItem } from '@/ui/aria';
+import { MenuButton, VolumeControl } from '@/ui/aria';
 import {
   channelCaption,
   channelStatus,
@@ -409,7 +410,6 @@ export function LivePlayerPage() {
   const recordEntries = useRecordEntries();
   const instant = useInstantDialog((text) => say(text, BANNER_MS));
   const extend = useExtendRecording((text) => say(text, BANNER_MS));
-  const recordButton = useRef<HTMLButtonElement>(null);
   const [recordMenu, setRecordMenu] = useState(false);
   useProfileRequired(snapshot.error?.kind === 'profileRequired');
   const showRecord =
@@ -427,15 +427,11 @@ export function LivePlayerPage() {
       });
     }
   };
-  const recordMenuItems: ActionMenuItem[] = recording
+  const recordMenuItems: MenuOption[] = recording
     ? [
-        ...(recording.actions.extend
-          ? [{ id: 'extend', label: t('live.rec.extend'), icon: 'clock' as const }]
-          : []),
-        { id: 'recordings', label: t('live.rec.toMine'), icon: 'list' },
-        ...(recording.actions.stop
-          ? [{ id: 'stop', label: t('live.rec.stop'), icon: 'close' as const, danger: true }]
-          : []),
+        ...(recording.actions.extend ? [{ id: 'extend', label: t('live.rec.extend') }] : []),
+        { id: 'recordings', label: t('live.rec.toMine') },
+        ...(recording.actions.stop ? [{ id: 'stop', label: t('live.rec.stop') }] : []),
       ]
     : [];
   const onRecordMenu = (id: string) => {
@@ -1224,31 +1220,36 @@ export function LivePlayerPage() {
                 )}
               </>
             )}
-            {showRecord && (
-              <Button
-                ref={recordButton}
-                variant="ghost"
-                icon="record"
-                data-record={recording ? 'running' : plannedId ? 'planned' : 'off'}
-                aria-haspopup={recording ? 'menu' : undefined}
-                aria-expanded={recording ? recordMenu : undefined}
-                aria-label={
-                  recording
-                    ? t('live.rec.runningLabel', { elapsed: elapsedText(recording, wall) })
-                    : plannedId
-                      ? t('live.rec.plannedLabel')
-                      : t('live.rec.record')
-                }
-                onPress={pressRecord}
-              >
-                <span className={recording ? undefined : styles.wideLabel}>
-                  {recording
-                    ? t('live.rec.runningFor', { elapsed: elapsedText(recording, wall) })
-                    : plannedId
-                      ? t('live.rec.planned')
-                      : t('live.rec.record')}
-                </span>
-              </Button>
+            {showRecord && recording && (
+              // «Nimmt auf · 0:29» in the colour of a recording, with its menu (14 section 4.10).
+              <span className={styles.record} data-record="running">
+                <MenuButton
+                  label={t('live.rec.runningFor', { elapsed: elapsedText(recording, wall) })}
+                  buttonLabel={t('live.rec.runningLabel', {
+                    elapsed: elapsedText(recording, wall),
+                  })}
+                  icon="record"
+                  variant="ghost"
+                  options={recordMenuItems}
+                  isOpen={recordMenu}
+                  onOpenChange={setRecordMenu}
+                  onSelect={onRecordMenu}
+                />
+              </span>
+            )}
+            {showRecord && !recording && (
+              <span className={styles.record} data-record={plannedId ? 'planned' : 'off'}>
+                <Button
+                  variant="ghost"
+                  icon="record"
+                  aria-label={plannedId ? t('live.rec.plannedLabel') : t('live.rec.record')}
+                  onPress={pressRecord}
+                >
+                  <span className={styles.wideLabel}>
+                    {plannedId ? t('live.rec.planned') : t('live.rec.record')}
+                  </span>
+                </Button>
+              </span>
             )}
             <span className={styles.spacer} />
             <VolumeControl
@@ -1355,14 +1356,6 @@ export function LivePlayerPage() {
           </div>
         </div>
       </div>
-      <ContextMenu
-        anchor={recordButton}
-        isOpen={recordMenu && recording !== undefined}
-        onOpenChange={setRecordMenu}
-        label={t('live.rec.menu', { title: recording?.title ?? '' })}
-        items={recordMenuItems}
-        onAction={onRecordMenu}
-      />
       {instant.dialog}
       {recordEntries.dialogs}
     </main>

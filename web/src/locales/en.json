@@ -11549,7 +11549,6 @@
       "plannedLabel": "Planned: change recording",
       "runningFor": "Recording · {{elapsed}}",
       "runningLabel": "Recording · {{elapsed}}, recording menu",
-      "menu": "Actions for the recording “{{title}}”",
       "extend": "Extend to the end of the programme",
       "stop": "Stop recording",
       "toMine": "Go to my recordings",

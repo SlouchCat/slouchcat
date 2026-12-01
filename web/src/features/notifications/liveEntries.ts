@@ -60,9 +60,14 @@ export interface LiveEntry {
   icon: IconName;
 }
 
-/** An entry about a moved appointment of a recording, not a reminder: it names no lead time. */
+/**
+ * An entry about a moved appointment of a recording, not a reminder: the server writes the lead time
+ * and the reason `moved` into every moved reminder (stage 2), neither into a moved appointment.
+ */
 const isRecordingMove = (entry: Notification) =>
-  entry.kind === 'live_schedule_moved' && entry.live?.leadMinutes === undefined;
+  entry.kind === 'live_schedule_moved' &&
+  entry.live?.leadMinutes === undefined &&
+  entry.live?.reason !== 'moved';
 
 const recordingKinds: readonly string[] = RECORDING_KINDS;
 

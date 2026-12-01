@@ -58,6 +58,9 @@ describe('liveEntry of the recordings', () => {
       'de-CH',
     );
     expect(reminder).toMatchObject({ href: '/live/reminders', icon: 'reminder' });
+    expect(
+      liveEntry(t, entry('live_schedule_moved', { ...recording, reason: 'moved' }), 'de-CH'),
+    ).toMatchObject({ href: '/live/reminders', icon: 'reminder' });
   });
 
   it('tells the primary profile about a full quota of a profile, without a title where none came', () => {

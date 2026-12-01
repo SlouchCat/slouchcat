@@ -623,3 +623,14 @@
   border-radius: var(--sc-radius-lg);
   background-color: var(--sc-color-bg-elevated);
 }
+
+/* The recording button (stage 5, 14 section 4.10): «Nimmt auf» in the colour of a recording, the
+   dot of «Geplant» in it too; the word stands beside the dot, never the colour alone. */
+.record {
+  display: contents;
+}
+
+.record[data-record='running'] button,
+.record[data-record='planned'] svg {
+  color: var(--sc-color-live-record-base);
+}
