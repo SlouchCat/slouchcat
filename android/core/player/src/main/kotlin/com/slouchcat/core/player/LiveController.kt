@@ -138,6 +138,12 @@ data class LiveState(
      * why not, and whether it is paused. Without a `timeshift` of the server (before 1.51.0) all off.
      */
     val shift: LiveShift = LiveShift(),
+    /**
+     * The server answered 403 `profile_required` (contract 1.52.0: the primary profile replaced the
+     * PIN of this profile, NF-5, and the choice of the profile ended): the app shows the profile
+     * picker. The picture shows the general error until then. A server before 1.52.0 never says it.
+     */
+    val profileRequired: Boolean = false,
 ) {
     val active: Boolean get() = channel != null
 
@@ -361,7 +367,7 @@ class LiveController(
         mutable.update {
             it.copy(
                 channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false,
-                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same, shift = LiveShift(),
+                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same, shift = LiveShift(), profileRequired = false,
             )
         }
         chosen(direction)
@@ -624,9 +630,16 @@ class LiveController(
         if (closed || session?.id != current.id) return
         when (answer) {
             is ApiResult.Ok -> onBeat(current, answer.value)
-            is ApiResult.NotAllowed -> if (answer.code == WATCH_LIMIT) {
-                dropSession()
-                fail(LiveError.WatchLimit)
+            is ApiResult.NotAllowed -> when (answer.code) {
+                WATCH_LIMIT -> {
+                    dropSession()
+                    fail(LiveError.WatchLimit)
+                }
+                PROFILE_REQUIRED -> {
+                    dropSession()
+                    fail(LiveError.Failed)
+                    mutable.update { it.copy(profileRequired = true) }
+                }
             }
             is ApiResult.Failed -> if (answer.status == HTTP_GONE) onGone()
             ApiResult.NotFound -> onGone()
@@ -785,7 +798,11 @@ class LiveController(
     /** A refused `create` or `tune` (`14` 4.12). */
     private suspend fun refusal(result: ApiResult<*>): LiveError = when (result) {
         ApiResult.NotFound -> if (rightCheck() == false) LiveError.RightRevoked else LiveError.Gone
-        is ApiResult.NotAllowed -> if (result.code == WATCH_LIMIT) LiveError.WatchLimit else LiveError.Failed
+        is ApiResult.NotAllowed -> when (result.code) {
+            WATCH_LIMIT -> LiveError.WatchLimit
+            PROFILE_REQUIRED -> LiveError.Failed.also { mutable.update { it.copy(profileRequired = true) } }
+            else -> LiveError.Failed
+        }
         ApiResult.Offline -> LiveError.Network
         is ApiResult.Failed -> when {
             result.code == STREAM_LIMIT -> LiveError.StreamLimit
@@ -813,6 +830,9 @@ class LiveController(
         private const val MS_PER_S = 1_000L
         const val SUPERSEDED = "live_superseded"
         const val WATCH_LIMIT = "watch_limit_reached"
+
+        /** 403 of a profile whose choice ended (a replaced PIN, contract 1.52.0). */
+        const val PROFILE_REQUIRED = "profile_required"
         const val STREAM_LIMIT = "stream_limit_reached"
         const val CAPACITY = "live_capacity"
         const val TRANSCODE_BUSY = "transcode_busy"

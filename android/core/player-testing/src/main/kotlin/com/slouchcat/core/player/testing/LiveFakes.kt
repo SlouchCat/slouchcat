@@ -6,6 +6,7 @@ import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveDecision
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveImageRef
+import com.slouchcat.core.api.generated.models.LiveOutputRequest
 import com.slouchcat.core.api.generated.models.LiveSession
 import com.slouchcat.core.api.generated.models.LiveSessionActions
 import com.slouchcat.core.api.generated.models.LiveSessionState
@@ -22,13 +23,15 @@ import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.LiveTimeline
 import com.slouchcat.core.player.LiveWindow
 import com.slouchcat.core.player.PlayerEngine
+import com.slouchcat.core.player.RecordingServer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import java.math.BigDecimal
 
 /*
  * The fakes of live TV (concept 28 stage 1a, the list, direction and zap overlay of stage 3, the time
- * shift of stage 4) for the tests of :core:player and both apps: a live server that answers what a
+ * shift of stage 4, the recording sessions of stage 5) for the tests of :core:player and both apps: a live server that answers what a
  * test sets, a player with a live window, and channels with invented names (never real stations).
  */
 
@@ -295,4 +298,79 @@ class FakeLiveEngine(private val clock: () -> Long) : PlayerEngine, LiveTimeline
     fun leaveWindow() {
         lefts.tryEmit(current)
     }
+}
+
+/**
+ * A server of recording sessions (stage 5, contract 1.52.0) that answers what the test sets and
+ * records the calls in order: the heartbeat's places, the jumps, the outputs.
+ */
+class FakeRecordingServer : RecordingServer {
+    val calls = mutableListOf<String>()
+
+    /** `positionMs` and `positionDateTime` of each heartbeat in order. */
+    val places = mutableListOf<Pair<Long?, Long?>>()
+    val seeks = mutableListOf<Long>()
+    val outputs = mutableListOf<LiveOutputRequest>()
+
+    /** The way of the session (a transcode lists only what it made). */
+    var path: LiveDecision.Path = LiveDecision.Path.ORIGINAL
+
+    /** The state of the session: a finished recording, or one that grows. */
+    var state: LiveSessionState = LiveSessionState.RECORDING_DONE
+
+    /** Where the list starts, in seconds (the own progress or the programme's start). */
+    var startPosition: Double? = 120.0
+    private var generation = 0
+
+    fun session(id: String = "rs-1", startAt: Double? = startPosition) = LiveSession(
+        id = id,
+        kind = LiveSession.Kind.RECORDING,
+        tune = 1,
+        playlistUrl = "/api/v1/live/play/$id/${++generation}/index.m3u8?lt=RECTOKEN$generation",
+        heartbeatSeconds = LiveSession.HeartbeatSeconds._10,
+        state = state,
+        decision = LiveDecision(path = path),
+        tracks = LiveSessionTracks(audio = emptyList(), subtitles = emptyList(), qualities = emptyList()),
+        startPosition = startAt?.let { BigDecimal.valueOf(it) },
+    )
+
+    var createAnswer: (String) -> ApiResult<LiveSession> = { ApiResult.Ok(session()) }
+    var heartbeatAnswer: () -> ApiResult<LiveHeartbeat> = { ApiResult.Ok(LiveHeartbeat(state = state, expiresInSeconds = 60)) }
+
+    /** The answer of a jump: by default the session with the list position of [seekPosition]. */
+    var seekAnswer: (String, Long) -> ApiResult<LiveSession> = { id, _ -> ApiResult.Ok(session(id, seekPosition)) }
+    var seekPosition: Double? = 600.0
+    var outputAnswer: (String, LiveOutputRequest) -> ApiResult<LiveSession> = { id, _ -> ApiResult.Ok(session(id, 300.0)) }
+
+    override suspend fun create(recordingId: String, capabilities: PlaybackCapabilities?): ApiResult<LiveSession> {
+        calls += "create:$recordingId"
+        return createAnswer(recordingId)
+    }
+
+    override suspend fun heartbeat(sessionId: String, playing: Boolean, positionMs: Long?, positionDateTime: Long?): ApiResult<LiveHeartbeat> {
+        calls += "beat:$sessionId:$playing"
+        places += positionMs to positionDateTime
+        return heartbeatAnswer()
+    }
+
+    override suspend fun seek(sessionId: String, positionDateTime: Long): ApiResult<LiveSession> {
+        calls += "seek:$sessionId"
+        seeks += positionDateTime
+        return seekAnswer(sessionId, positionDateTime)
+    }
+
+    override suspend fun output(sessionId: String, output: LiveOutputRequest): ApiResult<LiveSession> {
+        calls += "output:$sessionId"
+        outputs += output
+        return outputAnswer(sessionId, output)
+    }
+
+    override suspend fun end(sessionId: String): ApiResult<Unit> {
+        calls += "end:$sessionId"
+        return ApiResult.Ok(Unit)
+    }
+
+    override fun absolute(path: String): String = "http://server.test$path"
+
+    fun count(prefix: String) = calls.count { it.startsWith(prefix) }
 }
