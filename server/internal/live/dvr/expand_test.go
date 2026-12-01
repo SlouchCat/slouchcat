@@ -167,16 +167,41 @@ func TestDvrExpandRecurringChange(t *testing.T) {
 	if want := []time.Time{at(0, 20, 30), at(2, 20, 30), at(7, 20, 30), at(9, 20, 30)}; !slices.Equal(starts(rows), want) {
 		t.Fatalf("appointments %v, want %v", starts(rows), want)
 	}
-	r.exec(`UPDATE live_recording_rules SET start_minute = 21 * 60, updated_at = 2 WHERE id = ?`, id)
+	r.change(id, `start_minute = 21 * 60`)
 	r.expand(id)
 	moved := r.rows(id)
 	if len(moved) != 4 || moved[1].id != rows[1].id || !moved[1].start.Equal(at(2, 21, 0)) || r.column(moved[1].id, "rev").String != "1" {
 		t.Fatalf("after the change %+v", moved)
 	}
-	r.exec(`UPDATE live_recording_rules SET weekdays = 2, updated_at = 3 WHERE id = ?`, id)
+	r.change(id, `weekdays = 2`)
 	r.expand(id)
 	if got := starts(r.rows(id)); !slices.Equal(got, []time.Time{at(0, 21, 0), at(7, 21, 0)}) {
 		t.Fatalf("Tuesday only %v", got)
+	}
+}
+
+// M-1 of the review of expand (Z-10): a new pre- and post-roll of a series reaches its scheduled
+// appointments (same row, same core, rev + 1, a new forecast); an appointment the profile changed
+// after the rule keeps its own.
+func TestDvrExpandSeriesPreRollChange(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45), dvxAiring(1, at(2, 20, 15), 45))
+	id := r.rule(dvxRule{})
+	r.expand(id)
+	rows := r.rows(id)
+	before := r.column(rows[0].id, "expected_bytes").String
+	r.change(id, `pre_minutes = 5, post_minutes = 20`)
+	r.clock.Jump(time.Minute)
+	r.exec(`UPDATE live_recordings SET pre_minutes = 7, updated_at = ? WHERE id = ?`, r.clock.Now().UnixMilli(), rows[1].id)
+	r.expand(id)
+	got := r.rows(id)
+	if got[0].id != rows[0].id || !got[0].start.Equal(rows[0].start) || r.column(rows[0].id, "pre_minutes").String != "5" ||
+		r.column(rows[0].id, "post_minutes").String != "20" || r.column(rows[0].id, "rev").String != "1" ||
+		r.column(rows[0].id, "expected_bytes").String == before {
+		t.Fatalf("appointment after the change %+v", got[0])
+	}
+	if r.column(rows[1].id, "pre_minutes").String != "7" {
+		t.Fatalf("the change of the profile was overwritten: %s", r.column(rows[1].id, "pre_minutes").String)
 	}
 }
 
@@ -191,7 +216,7 @@ func TestDvrExpandRecurringLargerPreRoll(t *testing.T) {
 		t.Fatalf("first appointment %+v", today)
 	}
 	r.clock.Jump(25 * time.Minute)
-	r.exec(`UPDATE live_recording_rules SET pre_minutes = 10, updated_at = 2 WHERE id = ?`, id)
+	r.change(id, `pre_minutes = 10`)
 	r.expand(id)
 	rows := r.rows(id)
 	if len(rows) == 0 || rows[0].id != today.id || rows[0].state != dvr.StateScheduled || r.column(today.id, "pre_minutes").String != "2" {
@@ -325,7 +350,7 @@ func TestDvrExpandMissingAndChannels(t *testing.T) {
 	if got := starts(r.rows(id)); !slices.Equal(got, []time.Time{at(1, 20, 15)}) {
 		t.Fatalf("on a disabled channel %v", got)
 	}
-	r.exec(`UPDATE live_recording_rules SET channel_id = 2, updated_at = 2 WHERE id = ?`, id)
+	r.change(id, `channel_id = 2`)
 	r.series.Set(dvxAiring(2, at(4, 20, 15), 45))
 	r.expand(id)
 	if rows := r.rows(id); len(rows) != 1 || rows[0].channel != 2 {

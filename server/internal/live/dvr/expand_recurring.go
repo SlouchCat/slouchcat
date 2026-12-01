@@ -83,7 +83,7 @@ func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time)
 			// The row of the day stays the appointment of the day (H-1); it takes a change of the rule
 			// only while its own pre-roll and the new one both lie ahead (11 2.1, RD-15).
 			wanted[key] = true
-			change := row.State == StateScheduled && recordingOf(row).WriteStart().After(now) && newStart
+			change := changeable(row, r, start, now)
 			if change && visible && row.ChannelID.Int64 != r.ChannelID {
 				// the rule moved to another channel: the row goes below, a new one takes its key
 				wanted[key] = false

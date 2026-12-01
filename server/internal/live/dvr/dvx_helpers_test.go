@@ -244,3 +244,10 @@ func (r *dvxRig) strings(q string, args ...any) []string {
 	}
 	return out
 }
+
+// change changes the rule as its request does: the columns of set and updated_at after every row.
+func (r *dvxRig) change(ruleID, set string) {
+	r.t.Helper()
+	r.clock.Jump(time.Millisecond)
+	r.exec(`UPDATE live_recording_rules SET `+set+`, updated_at = ? WHERE id = ?`, r.clock.Now().UnixMilli(), ruleID)
+}

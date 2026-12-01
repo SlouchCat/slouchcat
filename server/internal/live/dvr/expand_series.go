@@ -239,8 +239,15 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 			w.remove = append(w.remove, row.ID)
 			continue
 		}
-		kept = append(kept, RuleAppointment{Key: row.RuleKey.String, ChannelID: row.ChannelID.Int64, CoreStart: ms(row.CoreStart),
-			CoreEnd: nms(row.CoreEnd), Airing: airing})
+		start, end := ms(row.CoreStart), nms(row.CoreEnd)
+		if (int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes) && changeable(row, r, start, now) {
+			// the pre- and post-roll of the rule reach its scheduled appointments (Z-10); the core stays
+			w.retime = append(w.retime, retimed{id: row.ID, coreStart: start, coreEnd: end, pre: r.PreMinutes, post: r.PostMinutes,
+				expected: Expected(in.channels[row.ChannelID.Int64].BitrateKbps,
+					end.Sub(start)+time.Duration(r.PreMinutes+r.PostMinutes)*time.Minute)})
+		}
+		kept = append(kept, RuleAppointment{Key: row.RuleKey.String, ChannelID: row.ChannelID.Int64, CoreStart: start, CoreEnd: end,
+			Airing: airing})
 	}
 	limit(&p, &w, kept, fresh, func(n newAppointment) SeriesAiring { return *n.Airing })
 	return p, w

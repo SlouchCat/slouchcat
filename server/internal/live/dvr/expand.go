@@ -307,6 +307,15 @@ func limit(p *RulePlan, w *ruleWrites, kept []RuleAppointment, fresh []newAppoin
 	slices.SortStableFunc(p.Skipped, func(a, b RuleSkip) int { return a.Airing.Start.Compare(b.Airing.Start) })
 }
 
+// changeable reports whether a scheduled row takes a change of its rule (Z-10): the rule changed
+// after the row was written last (a change the profile made to the appointment itself stays), and the
+// pre-roll of the row and the one of newCoreStart with the pre-roll of the rule both lie ahead (review
+// H-1, 11 2.1, RD-15).
+func changeable(row liveq.LiveRecording, r Rule, newCoreStart, now time.Time) bool {
+	return row.State == StateScheduled && ms(row.UpdatedAt).Before(r.UpdatedAt) && recordingOf(row).WriteStart().After(now) &&
+		newCoreStart.Add(-time.Duration(r.PreMinutes)*time.Minute).After(now)
+}
+
 // writePlan writes w in the transaction of q: first the rows that go (their keys are free then),
 // then the new times, then the new appointments; and the left-out appointments of the rule whose
 // time is over go.
