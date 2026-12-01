@@ -28,12 +28,14 @@ var errRuleChanged = errors.New("dvr: rule changed during expand")
 
 // Expand is the job livetv.dvr.expand (key dvr-expand): the appointments of every active rule, and
 // the appointments the profile left out whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
-// daily, and never at the same time as reconcile (rulesMu, Z-24). A rule that fails is logged; the
-// others are planned.
+// daily, and never at the same time as reconcile: each rule writes under rulesMu (Z-24), which the
+// run takes and gives back per rule, so a reconcile run or a request goes between two rules (review
+// M-3 of the security review). A rule that fails is logged; the others are planned.
 func (s *Service) Expand(ctx context.Context) error {
 	s.rulesMu.Lock()
-	defer s.rulesMu.Unlock()
-	if _, err := s.write.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(s.o.Clock.Now().UnixMilli())}); err != nil {
+	_, err := s.write.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(s.o.Clock.Now().UnixMilli())})
+	s.rulesMu.Unlock()
+	if err != nil {
 		return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
 	}
 	ids, err := s.read.DvxActiveRules(ctx)
@@ -46,8 +48,6 @@ func (s *Service) Expand(ctx context.Context) error {
 // ExpandProfile plans the active rules of the profile again (the right «Aufnahmen» came back, 11
 // 2.1).
 func (s *Service) ExpandProfile(ctx context.Context, accountID, profileID int64) error {
-	s.rulesMu.Lock()
-	defer s.rulesMu.Unlock()
 	ids, err := s.read.DvxProfileRules(ctx, liveq.DvxProfileRulesParams{ProfileID: profileID, AccountID: accountID})
 	if err != nil {
 		return fmt.Errorf("list live recording rules of a profile: %w", err)
@@ -58,8 +58,6 @@ func (s *Service) ExpandProfile(ctx context.Context, accountID, profileID int64)
 // ExpandChannel plans the rules that may use the channel again (the channel is visible again: enabled
 // again or found again, 11 2.1, catalog.OnChannelChange): its own and the series on all channels.
 func (s *Service) ExpandChannel(ctx context.Context, channelID int64) error {
-	s.rulesMu.Lock()
-	defer s.rulesMu.Unlock()
 	ids, err := s.read.DvxChannelRules(ctx, nint(channelID))
 	if err != nil {
 		return fmt.Errorf("list live recording rules of a channel: %w", err)
@@ -72,12 +70,10 @@ func (s *Service) ExpandChannel(ctx context.Context, channelID int64) error {
 // write only WHERE state = 'scheduled'. The service calls it in the request that creates or changes
 // a rule, after its own transaction; it takes rulesMu itself, so the caller must not hold it.
 func (s *Service) expandRule(ctx context.Context, ruleID string) error {
-	s.rulesMu.Lock()
-	defer s.rulesMu.Unlock()
 	return s.expandOne(ctx, ruleID)
 }
 
-// expandAll plans the rules of ids one after the other; rulesMu is held.
+// expandAll plans the rules of ids one after the other.
 func (s *Service) expandAll(ctx context.Context, ids []string) error {
 	var errs []error
 	for _, id := range ids {
@@ -92,8 +88,9 @@ func (s *Service) expandAll(ctx context.Context, ids []string) error {
 	return errors.Join(errs...)
 }
 
-// expandOne plans one rule; rulesMu is held. The programme guide is read outside the transaction;
-// the transaction reads the rule again and drops the run when it changed or ended (M-6).
+// expandOne plans one rule. The programme guide is read outside the transaction and without
+// rulesMu; the transaction runs under rulesMu (rulesMu, then the transaction, then s.mu), reads the
+// rule again and drops the run when it changed or ended (M-6).
 func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 	for range expandTries {
 		row, err := s.read.DvxRule(ctx, ruleID)
@@ -117,6 +114,7 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			return err
 		}
 		var w ruleWrites
+		s.rulesMu.Lock()
 		err = s.tx(ctx, func(q *liveq.Queries) error {
 			cur, err := q.DvxRule(ctx, ruleID)
 			if errors.Is(err, sql.ErrNoRows) {
@@ -138,6 +136,7 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			}
 			return s.writePlan(ctx, q, r, &w, now)
 		})
+		s.rulesMu.Unlock()
 		if errors.Is(err, errRuleChanged) {
 			continue
 		}
