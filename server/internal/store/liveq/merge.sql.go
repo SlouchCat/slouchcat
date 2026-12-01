@@ -145,8 +145,10 @@ type InsertLiveChannelGoneBellsParams struct {
 
 // Eighth amendment to question 37 (07 3.11): before the appointments of a deleted channel are
 // cancelled, every profile that has one gets one bell entry live_channel_gone for the channel with
-// the number of them; live_ref is one of them (the contract wants a reference), the detail names the
-// channel as the appointments copied it. In the transaction of the tombstone.
+// the number of them; live_ref is one of them, the lowest id (the contract wants a reference; the
+// header of migration 00100 says live_ref stays empty, which this query replaces: live_ref = one
+// cancelled appointment), the detail names the channel as the appointments copied it. In the
+// transaction of the tombstone.
 func (q *Queries) InsertLiveChannelGoneBells(ctx context.Context, arg InsertLiveChannelGoneBellsParams) error {
 	_, err := q.db.ExecContext(ctx, insertLiveChannelGoneBells, arg.ChannelID, arg.Now)
 	return err

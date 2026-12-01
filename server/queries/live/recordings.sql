@@ -9,14 +9,17 @@
 -- administration and the API. Missing files count 0, a running recording the larger of written and
 -- expected, every other row (also deleting, until its files are gone) its written bytes.
 -- own_bytes is the part of the profile @profile_id (0: none). A cancelled recording counts its data
--- like any other (eighth amendment to question 37, 1.12.2026); without data it counts nothing.
+-- like any other (eighth amendment to question 37, 1.12.2026); without data it counts nothing. "With
+-- data" is saved bytes or a part that is not missing (the end state counts parts the same way, also
+-- a part still open or hung of a recording stopped early).
 SELECT CAST(ifnull(sum(CASE WHEN files_missing = 1 THEN 0
                             WHEN state IN ('waiting', 'recording', 'recording_gap') THEN max(bytes, ifnull(expected_bytes, 0))
                             ELSE bytes END), 0) AS INTEGER) AS used_bytes,
        CAST(ifnull(sum(CASE WHEN profile_id IS NOT @profile_id OR files_missing = 1 THEN 0
                             WHEN state IN ('waiting', 'recording', 'recording_gap') THEN max(bytes, ifnull(expected_bytes, 0))
                             ELSE bytes END), 0) AS INTEGER) AS own_bytes,
-       CAST(ifnull(sum(state <> 'cancelled' OR bytes > 0), 0) AS INTEGER) AS recordings
+       CAST(ifnull(sum(state <> 'cancelled' OR bytes > 0 OR
+                       EXISTS (SELECT 1 FROM live_recording_parts AS p WHERE p.recording_id = live_recordings.id AND p.state <> 'missing')), 0) AS INTEGER) AS recordings
 FROM live_recordings
 WHERE account_id = @account_id AND state NOT IN ('scheduled', 'suspended');
 
@@ -213,7 +216,9 @@ WHERE (profile_id = @profile_id OR account_id = @account_id) AND state IN ('wait
 -- (eighth amendment to question 37).
 UPDATE live_recordings SET state = 'deleting', rev = rev + 1, updated_at = @now
 WHERE retention_days IS NOT NULL AND keep = 0
-  AND (state IN ('completed', 'incomplete') OR (state = 'cancelled' AND bytes > 0))
+  AND (state IN ('completed', 'incomplete')
+       OR (state = 'cancelled' AND (bytes > 0 OR
+           EXISTS (SELECT 1 FROM live_recording_parts AS p WHERE p.recording_id = live_recordings.id AND p.state <> 'missing'))))
   AND ended_at + retention_days * 86400000 <= @now
   AND NOT EXISTS (SELECT 1 FROM live_sessions AS s WHERE s.recording_id = live_recordings.id AND s.ended_at IS NULL);
 

@@ -278,3 +278,43 @@ func TestDvrPlanCancelledWithDataCounts(t *testing.T) {
 		t.Fatalf("retention %d %v: %s, %s", n, err, r.stateOf(withData), r.stateOf(noData))
 	}
 }
+
+// N-1 (review of the amendments): «with data» is a part that is not missing, as the end state
+// counts it, not the saved bytes: a recording stopped early whose part is still hung (bytes 0)
+// counts and expires like any recording with data.
+func TestDvrPlanCancelledHungPartCounts(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	old := dvwT0.Add(-10 * 24 * time.Hour)
+	const id = "01KB0000000000000000000C03"
+	r.row(id, 1, 1, "cancelled", old, old.Add(time.Hour), `UPDATE live_recordings SET retention_days = 7 WHERE id = ?`, id)
+	r.start() // after the recovery, which would find no file and mark the part missing
+	r.exec(`INSERT INTO live_recording_parts (recording_id, seq, storage_id, started_at, state) VALUES (?, 1, 1, ?, 'hung')`, id,
+		old.UnixMilli())
+	acc, err := r.svc.AccountRecordings(t.Context())
+	if err != nil || acc[1].Count != 1 {
+		t.Fatalf("account use %+v: %v", acc[1], err)
+	}
+	if n, err := r.svc.Retention(t.Context()); err != nil || n != 1 || r.stateOf(id) != model.LiveRecStateDeleting {
+		t.Fatalf("retention %d %v: %s", n, err, r.stateOf(id))
+	}
+}
+
+// N-2 (review of the amendments): the dialog that deletes a profile (DR-04) and the overview of the
+// primary profile (LS-14) count a cancelled recording without data as little as the quota does.
+func TestDvrPlanCancelledWithoutDataNotCounted(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.profile(2, 1, "Kind", 12, false)
+	old := dvwT0.Add(-10 * 24 * time.Hour)
+	r.row("01KB0000000000000000000C04", 2, 1, "cancelled", old, old.Add(time.Hour), "")
+	r.row("01KB0000000000000000000C05", 2, 1, "completed", old.Add(-2*time.Hour), old.Add(-time.Hour), "")
+	r.start()
+	h := r.session(1)
+	u, err := r.svc.ProfileLiveUsage(t.Context(), h, 2)
+	if err != nil || u.Recordings != 1 || u.Bytes != 5000 {
+		t.Fatalf("profile usage %+v: %v", u, err)
+	}
+	ps, _, err := r.svc.ProfileRecordings(t.Context(), h, 0, 10)
+	if err != nil || len(ps) != 1 || ps[0].Count != 1 {
+		t.Fatalf("LS-14 %+v: %v", ps, err)
+	}
+}
