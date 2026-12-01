@@ -11842,7 +11842,7 @@
         "skipped": "ignoré par vous"
       },
       "retention": {
-        "keepLast_one": "Conserver {{count, number}} dernier épisode",
+        "keepLast_one": "Conserver le dernier épisode ({{count, number}})",
         "keepLast_many": "Conserver les {{count, number}} derniers épisodes",
         "keepLast_other": "Conserver les {{count, number}} derniers épisodes",
         "keepAlways_one": "Toujours conserver cet épisode (non compté dans la limite de {{count, number}})",
@@ -12080,7 +12080,7 @@
         "label": "Vider la mémoire de « {{title}} »",
         "hint": "La série oublie quels épisodes elle a enregistrés et les programme de nouveau là où ils sont diffusés.",
         "title": "Vider la mémoire ?",
-        "question": "« {{title}} » doit-il oublier quels épisodes sont déjà enregistrés ?",
+        "question": "Oublier quels épisodes de « {{title}} » sont déjà enregistrés ?",
         "kept": "Les épisodes que vous avez encore en enregistrement restent ignorés jusqu’à ce que vous les supprimiez.",
         "confirm": "Vider la mémoire",
         "done": "La mémoire de « {{title}} » est vide."
