@@ -170,9 +170,12 @@ type SessionOptions struct {
 	Transcoder Transcoder
 	// Host is what the server offers for live transcodes (its backend); Available comes from
 	// Transcoder.
-	Host   transcode.Capabilities
-	Logger *slog.Logger
-	Now    func() time.Time
+	Host transcode.Capabilities
+	// Recordings plays recordings in live sessions (stage 5, NewRecordingSource); nil: a session
+	// with recordingId is 404.
+	Recordings RecordingSource
+	Logger     *slog.Logger
+	Now        func() time.Time
 
 	// knobs of the package's tests
 	timing *sessionTiming
@@ -207,6 +210,7 @@ type Sessions struct {
 	budget   Budget
 	tc       Transcoder
 	host     transcode.Capabilities
+	recs     RecordingSource
 	log      *slog.Logger
 	now      func() time.Time
 	tm       sessionTiming
@@ -235,7 +239,7 @@ type goneSession struct {
 // NewSessions returns the session service; Bind must give it the stream management before use.
 func NewSessions(o SessionOptions) *Sessions {
 	s := &Sessions{db: o.DB, key: o.Key, rights: o.Rights, channels: o.Channels, playback: o.Playback,
-		budget: o.Budget, tc: o.Transcoder, host: o.Host, log: o.Logger, now: o.Now, tm: defaultTiming(),
+		budget: o.Budget, tc: o.Transcoder, host: o.Host, recs: o.Recordings, log: o.Logger, now: o.Now, tm: defaultTiming(),
 		sessions: map[string]*liveSession{}, gone: map[string]goneSession{}, profiles: map[int64]*ratelimit.Limiter{},
 		pending: map[int64]map[int64]int64{}}
 	if o.DB != nil {
@@ -282,6 +286,10 @@ type liveSession struct {
 	player     Player
 	started    time.Time
 	place      func() // the place under max_sessions
+	// recording is the recording the session plays (stage 5, kind recording); "" for live TV. rec
+	// is its playback once it opened (session_recording.go); a recording session has no tune.
+	recording string
+	rec       *recPlay
 
 	tuneLimit, outputLimit, beatLimit *ratelimit.Limiter
 	segSlots                          chan struct{}
@@ -365,9 +373,12 @@ func tooFast() error { return &model.LiveTooFastError{RetryAfter: tooFastRetry} 
 // CreateSession implements api.LiveService: right, channel, throttle, the server cap of live
 // sessions, the stream and watch limits shared with file playback (the open session of the same
 // device and profile ends first, under the same start lock), then the first tune, which waits up
-// to 3 s for the first segment.
+// to 3 s for the first segment. A request with a recording plays it (stage 5, createRecording).
 func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req model.LiveSessionRequest) (model.LiveSession, error) {
 	start := time.Now()
+	if req.RecordingID != "" {
+		return s.createRecording(ctx, session, req)
+	}
 	if err := s.rights.Check(session); err != nil {
 		return model.LiveSession{}, err
 	}
@@ -378,15 +389,44 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 	if !s.allowProfileTune(session.Profile.ID) {
 		return model.LiveSession{}, tooFast()
 	}
+	ss, err := s.admit(ctx, session, req, "")
+	if err != nil {
+		return model.LiveSession{}, err
+	}
+	now := s.now()
+	if s.write != nil {
+		err := s.write.InsertLiveSession(context.WithoutCancel(ctx), liveq.InsertLiveSessionParams{ID: ss.id,
+			SessionID: nullInt(session.ID), AccountID: session.Account.ID, ProfileID: session.Profile.ID,
+			DeviceID: nullStr(session.DeviceID), ChannelID: nullInt(ch.ID), TuneSeq: 0, Now: now.UnixMilli()})
+		if err != nil {
+			s.finish(ss, endedByClient, EndOther)
+			return model.LiveSession{}, fmt.Errorf("insert live session: %w", err)
+		}
+	}
+	out, err := s.tune(ctx, ss, ch, model.LiveTuneDirect, start, session.LiveRights().Timeshift)
+	if err != nil && !errors.Is(err, model.ErrLiveSuperseded) {
+		s.finish(ss, endedByClient, EndOther)
+	}
+	if err == nil {
+		s.liveActions(ctx, session, &out)
+	}
+	return out, err
+}
+
+// admit opens a session after its checks: the server cap of live sessions, the stream and watch
+// limits shared with file playback (the open session of the same device and profile ends first,
+// under the same start lock); it returns the registered session. recordingID names the recording a
+// session plays (stage 5), "" for live TV.
+func (s *Sessions) admit(ctx context.Context, session model.Session, req model.LiveSessionRequest, recordingID string) (*liveSession, error) {
 	if s.streams == nil {
-		return model.LiveSession{}, errors.New("live sessions: no stream management bound")
+		return nil, errors.New("live sessions: no stream management bound")
 	}
 	place, err := s.streams.AdmitSession(ctx)
 	if errors.Is(err, ErrShuttingDown) {
-		return model.LiveSession{}, &model.LiveCapacityError{}
+		return nil, &model.LiveCapacityError{}
 	}
 	if err != nil {
-		return model.LiveSession{}, err
+		return nil, err
 	}
 	now := s.now()
 	ss := &liveSession{id: ulid.Make().String(), loginID: session.ID, accountID: session.Account.ID, profileID: session.Profile.ID,
@@ -394,7 +434,8 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 		interlaced: req.InterlacedOK, player: PlayerFor(req.Capabilities, session.IsBearer()), started: now, place: place,
 		tuneLimit: s.newLimiter("live-tune", tunePerSecond, tuneBurst), outputLimit: s.newLimiter("live-output", outputPerSecond, outputBurst),
 		beatLimit: s.newLimiter("live-heartbeat", heartbeatPerSecond, heartbeatBurst), segSlots: make(chan struct{}, SegmentRequests),
-		output: req.Output, heartbeat: now, playing: true, lastSegment: now, checked: now, touched: now, done: make(chan struct{})}
+		output: req.Output, heartbeat: now, playing: true, lastSegment: now, checked: now, touched: now, done: make(chan struct{}),
+		recording: recordingID}
 	if req.ZapList != nil {
 		z := *req.ZapList
 		ss.zapList = &z
@@ -416,7 +457,7 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 		if err != nil {
 			place()
 			s.finishAll(replaced, endedByClient, EndByViewer)
-			return model.LiveSession{}, err
+			return nil, err
 		}
 	} else {
 		replace()
@@ -434,22 +475,9 @@ func (s *Sessions) CreateSession(ctx context.Context, session model.Session, req
 	s.finishAll(replaced, endedByClient, EndByViewer)
 	if !registered {
 		place()
-		return model.LiveSession{}, &model.LiveCapacityError{}
+		return nil, &model.LiveCapacityError{}
 	}
-	if s.write != nil {
-		err := s.write.InsertLiveSession(context.WithoutCancel(ctx), liveq.InsertLiveSessionParams{ID: ss.id,
-			SessionID: nullInt(session.ID), AccountID: session.Account.ID, ProfileID: session.Profile.ID,
-			DeviceID: nullStr(session.DeviceID), ChannelID: nullInt(ch.ID), TuneSeq: 0, Now: now.UnixMilli()})
-		if err != nil {
-			s.finish(ss, endedByClient, EndOther)
-			return model.LiveSession{}, fmt.Errorf("insert live session: %w", err)
-		}
-	}
-	out, err := s.tune(ctx, ss, ch, model.LiveTuneDirect, start, session.LiveRights().Timeshift)
-	if err != nil && !errors.Is(err, model.ErrLiveSuperseded) {
-		s.finish(ss, endedByClient, EndOther)
-	}
-	return out, err
+	return ss, nil
 }
 
 // deviceKey is the device a session is bound to: the device of the sign-in (app bearer, the
@@ -538,6 +566,10 @@ func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionI
 	if err != nil {
 		return model.LiveSession{}, err
 	}
+	if ss.recording != "" {
+		// A session that plays a recording has no channel to switch (stage 5).
+		return model.LiveSession{}, &model.LiveConflictError{Reason: model.LiveConflictSessionKind}
+	}
 	ch, err := s.channels.Channel(ctx, session, channelID)
 	if err != nil {
 		return model.LiveSession{}, err
@@ -555,7 +587,11 @@ func (s *Sessions) Tune(ctx context.Context, session model.Session, liveSessionI
 	if dir == "" {
 		dir = model.LiveTuneDirect
 	}
-	return s.tune(ctx, ss, ch, dir, start, session.LiveRights().Timeshift)
+	out, err := s.tune(ctx, ss, ch, dir, start, session.LiveRights().Timeshift)
+	if err == nil {
+		s.liveActions(ctx, session, &out)
+	}
+	return out, err
 }
 
 // SetOutput implements api.LiveService: a new output generation of the current tune with the
@@ -572,10 +608,18 @@ func (s *Sessions) SetOutput(ctx context.Context, session model.Session, liveSes
 		return model.LiveSession{}, tooFast()
 	}
 	ss.mu.Lock()
-	t := ss.cur
+	t, rp := ss.cur, ss.rec
 	ss.mu.Unlock()
 	if t != nil {
 		if err := t.validOutput(out); err != nil {
+			return model.LiveSession{}, err
+		}
+	}
+	if rp != nil {
+		rp.mu.Lock()
+		p := rp.params
+		rp.mu.Unlock()
+		if err := validTracks(p, out); err != nil {
 			return model.LiveSession{}, err
 		}
 	}
@@ -592,6 +636,15 @@ func (s *Sessions) SetOutput(ctx context.Context, session model.Session, liveSes
 		ss.output.SubtitleTrack = &v
 	}
 	ss.mu.Unlock()
+	if rp != nil {
+		pos, err := rp.setOutput(ctx)
+		if err != nil {
+			return model.LiveSession{}, err
+		}
+		ls := rp.view()
+		ls.StartPosition = pos
+		return ls, nil
+	}
 	var pos float64
 	if t != nil {
 		// With a session buffer the new output starts where the viewer is (10 6), not at live.
@@ -603,7 +656,53 @@ func (s *Sessions) SetOutput(ctx context.Context, session model.Session, liveSes
 	}
 	ls := s.view(ss, t)
 	ls.StartPosition = pos
+	s.liveActions(ctx, session, &ls)
 	return ls, nil
+}
+
+// validTracks checks the tracks of a SetOutput against the parameters p (422 on field audioTrack
+// or subtitleTrack); nil before the parameters are known.
+func validTracks(p ChannelParams, o model.LiveOutput) error {
+	if p.VideoPID == 0 && len(p.Audio) == 0 {
+		return nil
+	}
+	v := &model.ValidationError{}
+	if a := o.AudioTrack; a != nil && (*a < 0 || *a >= len(p.Audio)) {
+		v = v.Add("audioTrack", "invalid_value")
+	}
+	if st := o.SubtitleTrack; st != nil && *st != -1 && (*st < 0 || *st >= len(p.Subtitles)) {
+		v = v.Add("subtitleTrack", "invalid_value")
+	}
+	if len(v.Fields) > 0 {
+		return v
+	}
+	return nil
+}
+
+// liveActions completes the answer of a live session (stage 5): «Aufnehmen» (LD-04) with the
+// right «Aufnahmen» and without a running instant recording of the profile on the channel, and the
+// tracks of the source outside the transport stream a recording would not keep (U-16, Z-17).
+func (s *Sessions) liveActions(ctx context.Context, session model.Session, ls *model.LiveSession) {
+	if ls.Channel == nil {
+		return
+	}
+	if o, ok := s.streams.(interface {
+		OutOfStreamTracks(channelID int64) []model.LiveOutOfStreamTrack
+	}); ok {
+		ls.OutOfStreamTracks = o.OutOfStreamTracks(ls.Channel.ID)
+	}
+	if s.recs == nil || s.read == nil || !session.LiveRights().Recordings {
+		return
+	}
+	n, err := s.read.RcpRunningInstant(ctx, liveq.RcpRunningInstantParams{ProfileID: nullInt(session.Profile.ID), ChannelID: nullInt(ls.Channel.ID)})
+	if err != nil {
+		s.log.WarnContext(ctx, "count the running instant recordings", "session", ls.ID, "err", err)
+		return
+	}
+	if ls.Actions == nil {
+		ls.Actions = &model.LiveSessionActions{}
+	}
+	ls.Actions.Record = n == 0
 }
 
 // EndSession implements api.LiveService: the client ends its session (idempotent); the stream
@@ -650,8 +749,8 @@ func (s *Sessions) finish(ss *liveSession, by string, e End) {
 	}
 	ss.ended, ss.closed = true, true
 	by = ss.endedBy
-	t := ss.cur
-	ss.cur = nil
+	t, rp := ss.cur, ss.rec
+	ss.cur, ss.rec = nil, nil
 	if ss.superseded != nil {
 		close(ss.superseded)
 		ss.superseded = nil
@@ -667,6 +766,10 @@ func (s *Sessions) finish(ss *liveSession, by string, e End) {
 	if t != nil {
 		t.stop(e)
 		s.endTuneRow(ss, t, now)
+	}
+	if rp != nil {
+		rp.halt()
+		rp.saveProgress(context.Background(), now, true)
 	}
 	if res != nil {
 		res.Release()
@@ -684,6 +787,12 @@ func (s *Sessions) finish(ss *liveSession, by string, e End) {
 		if _, err := s.write.EndLiveSession(context.Background(), liveq.EndLiveSessionParams{Now: now.UnixMilli(), EndedBy: by, ID: ss.id}); err != nil {
 			s.log.Warn("end live session row", "session", ss.id, "err", err)
 		}
+	}
+	if ss.recording != "" {
+		// A session on a recording logs no profile: the log never joins a profile to a recording
+		// (15 «Protokolle»: of a recording only its identifier, without account and profile).
+		s.log.Info("live session ended", "session", ss.id, "ended_by", by)
+		return
 	}
 	s.log.Info("live session ended", "session", ss.id, "profile_id", ss.profileID, "ended_by", by)
 }
@@ -764,6 +873,9 @@ type ActiveSession struct {
 	ChannelNumber                   int
 	Path                            string
 	Started, LastSegment, Heartbeat time.Time
+	// Recording: the session plays a recording (stage 5) and has no channel; the administration
+	// shows it without title, channel or profile of the recording (LA-21 «Private Aufnahme», RD-06).
+	Recording bool
 }
 
 // ActiveSessions lists the open live sessions, oldest first.
@@ -783,6 +895,9 @@ func (s *Sessions) ActiveSessions() []ActiveSession {
 				LastSegment: ss.lastSegment, Heartbeat: ss.heartbeat}
 			if t := ss.cur; t != nil {
 				a.ChannelID, a.ChannelName, a.ChannelNumber, a.Path = t.channel.ID, t.channel.Name, t.channel.Number, t.path()
+			}
+			if rp := ss.rec; rp != nil {
+				a.Recording, a.Path = true, rp.path()
 			}
 			out = append(out, a)
 		}

@@ -15,10 +15,16 @@ import (
 // model.ErrSandbox (409 sandbox, W-3). The timeshift parts of the settings, the overview and the
 // viewers of a receiver are mapped here too.
 
-// liveStorage returns the storage service, or model.ErrNotFound for a role other than timeshift
-// and model.ErrNotImplemented on a server without the service.
+// liveStorage returns the storage service of a role (nil = timeshift): since stage 5 (contract
+// 1.52.0) recordings goes to Options.LiveRecordingStorage. model.ErrNotFound for another role
+// (startbuffer, E-28-10 (b)), model.ErrNotImplemented on a server without the service.
 func (s *server) liveStorage(role *gen.LiveStorageRole) (LiveStorageService, error) {
 	switch {
+	case role != nil && *role == gen.LiveStorageRoleRecordings:
+		if s.opts.LiveRecordingStorage == nil {
+			return nil, model.ErrNotImplemented
+		}
+		return s.opts.LiveRecordingStorage, nil
 	case role != nil && *role != gen.LiveStorageRoleTimeshift:
 		return nil, model.ErrNotFound
 	case s.opts.LiveStorage == nil:
@@ -28,7 +34,7 @@ func (s *server) liveStorage(role *gen.LiveStorageRole) (LiveStorageService, err
 }
 
 func toLiveStorageLocation(l model.LiveStorageLocation) gen.LiveStorageLocation {
-	out := gen.LiveStorageLocation{Role: gen.LiveStorageRole(l.Role), Path: l.Path, FsType: optString(l.FSType),
+	out := gen.LiveStorageLocation{Role: gen.LiveStorageRole(l.Role), Path: l.Path, Status: toLiveStorageStatus(l.Status), FsType: optString(l.FSType),
 		Health: gen.LiveStorageHealth(l.Health), HealthSince: optMs(l.HealthSince), LastCheck: optMs(l.LastCheck),
 		FreeBytes: l.FreeBytes, TotalBytes: optInt64(l.TotalBytes), UsedBytes: l.UsedBytes, ReserveBytes: l.ReserveBytes,
 		CapBytes: l.CapBytes, Buffers: l.Buffers, CapReached: optTrue(l.CapReached), NotResponding: optTrue(l.NotResponding)}
@@ -46,6 +52,31 @@ func toLiveStorage(st model.LiveStorage) gen.LiveStorage {
 		out.Locations = append(out.Locations, toLiveStorageLocation(l))
 	}
 	return out
+}
+
+// toLiveStorageStatus maps the status of a location (stage 5); active stays absent.
+func toLiveStorageStatus(status string) *gen.LiveStorageLocationStatus {
+	if status != model.LiveStorageReadOnly {
+		return nil
+	}
+	st := gen.LiveStorageLocationStatusReadOnly
+	return &st
+}
+
+// addLiveRecordingStorage adds the locations «Aufnahmen», their orphan files and the use per account
+// (stage 5) to the answer of getLiveStorage.
+func addLiveRecordingStorage(st model.LiveStorage, out *gen.LiveStorage) {
+	for _, l := range st.Locations {
+		out.Locations = append(out.Locations, toLiveStorageLocation(l))
+	}
+	files, bytes := st.Orphans.RecordingFiles, st.Orphans.RecordingBytes
+	out.Orphans.RecordingFiles, out.Orphans.RecordingBytes = &files, &bytes
+	accounts := make([]gen.LiveStorageAccount, 0, len(st.Accounts))
+	for _, a := range st.Accounts {
+		accounts = append(accounts, gen.LiveStorageAccount{AccountId: a.AccountID, Email: a.Email, QuotaBytes: a.QuotaBytes,
+			UsedBytes: a.UsedBytes, Recordings: a.Recordings, Forecast7dBytes: a.Forecast7dBytes, State: gen.LiveStorageAccountState(a.State)})
+	}
+	out.Accounts = &accounts
 }
 
 func toLiveStorageValidation(v model.LiveStorageValidation) gen.LiveStorageValidation {
@@ -107,11 +138,19 @@ func (s *server) GetLiveStorage(ctx context.Context, _ gen.GetLiveStorageRequest
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.GetLiveStorage200JSONResponse(toLiveStorage(st)), nil
+	out := toLiveStorage(st)
+	if rec := s.opts.LiveRecordingStorage; rec != nil {
+		rst, err := rec.Storage(ctx)
+		if err != nil {
+			return s.liveProblem(ctx, err), nil
+		}
+		addLiveRecordingStorage(rst, &out)
+	}
+	return gen.GetLiveStorage200JSONResponse(out), nil
 }
 
-func (s *server) ListLiveStorageCandidates(ctx context.Context, _ gen.ListLiveStorageCandidatesRequestObject) (gen.ListLiveStorageCandidatesResponseObject, error) {
-	svc, err := s.liveStorage(nil)
+func (s *server) ListLiveStorageCandidates(ctx context.Context, req gen.ListLiveStorageCandidatesRequestObject) (gen.ListLiveStorageCandidatesResponseObject, error) {
+	svc, err := s.liveStorage(req.Params.Role)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
@@ -157,13 +196,26 @@ func (s *server) UpdateLiveStorageLocation(ctx context.Context, req gen.UpdateLi
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
+	body := deref(req.Body)
+	// Since stage 5 the cap «insgesamt höchstens» of the role recordings; the cap of the session
+	// buffers is LiveConfig.timeshift.capBytes.
+	if body.CapBytes != nil && req.Role != gen.LiveStorageRoleRecordings {
+		return s.liveProblem(ctx, (&model.ValidationError{}).Add("capBytes", "not_allowed")), nil
+	}
 	var u model.LiveStorageReserveUpdate
-	if r := deref(req.Body).Reserve; r != nil {
+	if r := body.Reserve; r != nil {
 		u.Bytes, u.Pct = r.Bytes, r.Pct
 	}
-	l, err := svc.SetReserve(ctx, u)
-	if err != nil {
-		return s.liveProblem(ctx, err), nil
+	var l model.LiveStorageLocation
+	if body.CapBytes != nil {
+		if l, err = s.opts.LiveRecordingStorage.SetCap(ctx, *body.CapBytes); err != nil {
+			return s.liveProblem(ctx, err), nil
+		}
+	}
+	if body.CapBytes == nil || body.Reserve != nil {
+		if l, err = svc.SetReserve(ctx, u); err != nil {
+			return s.liveProblem(ctx, err), nil
+		}
 	}
 	return gen.UpdateLiveStorageLocation200JSONResponse(toLiveStorageLocation(l)), nil
 }

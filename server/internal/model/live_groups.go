@@ -108,6 +108,9 @@ type LiveMergePreview struct {
 	DuplicatesDropped int
 	RunningViewers    int // viewers whose receivers end
 	StreamIDs         []int64
+	// ScheduledMoved are the appointments of recordings of the given up channels that move to the
+	// channel that stays (stage 5, 08 3.8); doubles count in DuplicatesDropped.
+	ScheduledMoved int
 }
 
 // LiveDuplicateQuery pages listLiveDuplicates.

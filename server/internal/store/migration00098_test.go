@@ -48,7 +48,10 @@ func TestMigration00098LiveTimeshift(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err = Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// Up to 00098 only: stage 5 (00099) adds the recording columns; its test checks them.
+	opts = Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	opts.migrations = migrationsBefore(t, "00099")
+	db, err = Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

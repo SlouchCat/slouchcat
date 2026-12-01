@@ -71,6 +71,7 @@ import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.OnRemoteKey
+import com.slouchcat.app.tv.ui.OnRecordKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvButton
@@ -189,6 +190,14 @@ fun LiveGuideScreen(
     current: Long? = null,
     onClose: () -> Unit = {},
     now: Long = rememberNow(),
+    /**
+     * Stage 5, only with the right «Aufnahmen» (else `null`): the key RECORD on a programme that runs
+     * or is to come opens LD-01 for it (`14` 4.13); on a past one [onRecordPast] says why not.
+     */
+    onRecord: ((LiveProgrammeBrief, LiveChannel) -> Unit)? = null,
+    onRecordPast: () -> Unit = {},
+    /** The dialogs of the page over it (LD-01); [restore] gives the focus back to the cell. */
+    dialogs: @Composable (restore: () -> Unit) -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -255,6 +264,15 @@ fun LiveGuideScreen(
                 }
                 else -> Unit
             }
+        }
+    }
+    // RECORD on a programme that runs or is to come: LD-01 at once (`14` 4.13); a past one says why not, a gap has none.
+    if (remoteKeys != null) {
+        OnRecordKey(remoteKeys, enabled = onRecord != null && open == null && menu == null) {
+            val (channel, key) = focused ?: return@OnRecordKey
+            val programme = segmentsOf[channel]?.firstOrNull { it.key == key }?.programme ?: return@OnRecordKey
+            val row = rows.firstOrNull { it.channel.id == channel } ?: return@OnRecordKey
+            if (programme.timeAt(now) == ProgrammeTime.Past) onRecordPast() else onRecord?.invoke(programme, row.channel)
         }
     }
     // Back from the grid: first to the tab row (the page), the overlay closes.
@@ -422,6 +440,7 @@ fun LiveGuideScreen(
             focus.restore()
         }
     }
+    dialogs { focus.restore() }
 }
 
 /**

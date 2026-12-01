@@ -26,6 +26,8 @@ type Account struct {
 	CanRequest       int64
 	CanLiveTv        int64
 	CanLiveTimeshift int64
+	CanLiveRecord    int64
+	LiveQuotaBytes   sql.NullInt64
 }
 
 type AccountChannel struct {
@@ -333,6 +335,8 @@ type Invitation struct {
 	WishTvDays       sql.NullInt64
 	CanLiveTv        int64
 	CanLiveTimeshift int64
+	CanLiveRecord    int64
+	LiveQuotaBytes   sql.NullInt64
 }
 
 type InvitationLibrary struct {
@@ -647,29 +651,37 @@ type LiveChannelStream struct {
 }
 
 type LiveConfig struct {
-	ID                  int64
-	MaxIngests          int64
-	RingBudgetMb        sql.NullInt64
-	GraceSeconds        int64
-	MaxSessions         int64
-	TranscodeSharePct   int64
-	AlertAfterMinutes   int64
-	AlertUsedOnly       int64
-	UpdatedAt           int64
-	EpgDays             int64
-	EpgLookbackHours    int64
-	EpgImages           int64
-	DefaultStrategy     string
-	DefaultScheduleID   sql.NullInt64
-	PreloadGlobal       int64
-	PreloadPerDirection int64
-	PreloadMax          int64
-	AutomaticKeep       int64
-	AutomaticFavorites  int64
-	IdleCheckHours      sql.NullInt64
-	IdleCheckOthers     int64
-	TimeshiftMaxMinutes int64
-	TimeshiftCapBytes   sql.NullInt64
+	ID                     int64
+	MaxIngests             int64
+	RingBudgetMb           sql.NullInt64
+	GraceSeconds           int64
+	MaxSessions            int64
+	TranscodeSharePct      int64
+	AlertAfterMinutes      int64
+	AlertUsedOnly          int64
+	UpdatedAt              int64
+	EpgDays                int64
+	EpgLookbackHours       int64
+	EpgImages              int64
+	DefaultStrategy        string
+	DefaultScheduleID      sql.NullInt64
+	PreloadGlobal          int64
+	PreloadPerDirection    int64
+	PreloadMax             int64
+	AutomaticKeep          int64
+	AutomaticFavorites     int64
+	IdleCheckHours         sql.NullInt64
+	IdleCheckOthers        int64
+	TimeshiftMaxMinutes    int64
+	TimeshiftCapBytes      sql.NullInt64
+	DvrPreMinutes          int64
+	DvrPostMinutes         int64
+	DvrRetentionSuggestion sql.NullInt64
+	DvrInstantMaxHours     int64
+	DvrFollowEpg           int64
+	DvrWarmupSeconds       int64
+	DvrMaxConcurrent       sql.NullInt64
+	DefaultQuotaBytes      int64
 }
 
 type LiveDuplicateDismissal struct {
@@ -782,6 +794,83 @@ type LiveReceptionWindow struct {
 	EndMinute   int64
 }
 
+type LiveRecording struct {
+	ID                  string
+	Kind                string
+	ProfileID           sql.NullInt64
+	AccountID           sql.NullInt64
+	OwnerAgeLimited     int64
+	ChannelID           sql.NullInt64
+	ChannelName         string
+	ChannelNumber       sql.NullInt64
+	Rev                 int64
+	CoreStart           int64
+	CoreEnd             sql.NullInt64
+	MaxEnd              sql.NullInt64
+	PreMinutes          int64
+	PostMinutes         int64
+	PrevCoreStart       sql.NullInt64
+	AdjustedAt          sql.NullInt64
+	Title               string
+	Subtitle            sql.NullString
+	Description         sql.NullString
+	Categories          sql.NullString
+	Year                sql.NullInt64
+	ImageKey            sql.NullString
+	EpgSourceID         sql.NullInt64
+	EpgXmltvID          sql.NullString
+	ProgStartUtc        sql.NullInt64
+	ProgStopUtc         sql.NullInt64
+	ProgTitle           sql.NullString
+	ProgTitleNorm       sql.NullString
+	ProgSubtitle        sql.NullString
+	ProgEpisodeNs       sql.NullString
+	ProgEpisodeOnscreen sql.NullString
+	ProgExtID           sql.NullString
+	ProgMatchState      sql.NullString
+	State               string
+	FailReason          sql.NullString
+	CancelReason        sql.NullString
+	Conflicts           int64
+	AckedWarnings       int64
+	ExpectedBytes       sql.NullInt64
+	Bytes               int64
+	FilesMissing        int64
+	RetentionDays       sql.NullInt64
+	Keep                int64
+	PositionMs          sql.NullInt64
+	Watched             int64
+	PlayedAt            sql.NullInt64
+	CreatedAt           int64
+	UpdatedAt           int64
+	StartedAt           sql.NullInt64
+	EndedAt             sql.NullInt64
+}
+
+type LiveRecordingGap struct {
+	RecordingID string
+	Seq         int64
+	StartedAt   int64
+	EndedAt     sql.NullInt64
+	Reason      string
+	AfterPart   sql.NullInt64
+}
+
+type LiveRecordingPart struct {
+	RecordingID string
+	Seq         int64
+	StorageID   int64
+	StreamID    sql.NullInt64
+	StartedAt   int64
+	EndedAt     sql.NullInt64
+	FirstPts    sql.NullInt64
+	LastPts     sql.NullInt64
+	Bytes       int64
+	DataErrors  int64
+	Params      sql.NullString
+	State       string
+}
+
 type LiveReminder struct {
 	ID                  string
 	ProfileID           int64
@@ -806,18 +895,19 @@ type LiveReminder struct {
 }
 
 type LiveSession struct {
-	ID         string
-	SessionID  sql.NullInt64
-	AccountID  int64
-	ProfileID  int64
-	DeviceID   sql.NullString
-	Kind       string
-	ChannelID  sql.NullInt64
-	TuneSeq    int64
-	StartedAt  int64
-	LastSeenAt int64
-	EndedAt    sql.NullInt64
-	EndedBy    sql.NullString
+	ID          string
+	SessionID   sql.NullInt64
+	AccountID   int64
+	ProfileID   int64
+	DeviceID    sql.NullString
+	Kind        string
+	ChannelID   sql.NullInt64
+	TuneSeq     int64
+	StartedAt   int64
+	LastSeenAt  int64
+	EndedAt     sql.NullInt64
+	EndedBy     sql.NullString
+	RecordingID sql.NullString
 }
 
 type LiveSessionTune struct {
@@ -1157,6 +1247,7 @@ type Profile struct {
 	CanLiveTv         int64
 	LiveNotifyTitles  int64
 	CanLiveTimeshift  int64
+	CanLiveRecord     int64
 }
 
 type ProfileLibrary struct {

@@ -147,6 +147,37 @@ func (q *Queries) GetLiveViewerNames(ctx context.Context, profileID int64) (GetL
 	return i, err
 }
 
+const insertLiveRecordingSession = `-- name: InsertLiveRecordingSession :exec
+INSERT INTO live_sessions (id, session_id, account_id, profile_id, device_id, kind, recording_id, tune_seq,
+                           started_at, last_seen_at)
+VALUES (?1, ?2, ?3, ?4, ?5, 'recording', ?6,
+        1, ?7, ?7)
+`
+
+type InsertLiveRecordingSessionParams struct {
+	ID          string
+	SessionID   sql.NullInt64
+	AccountID   int64
+	ProfileID   int64
+	DeviceID    sql.NullString
+	RecordingID sql.NullString
+	Now         int64
+}
+
+// A session that plays a recording (stage 5, 11 6.1 (A)): kind recording, no channel, no tune row.
+func (q *Queries) InsertLiveRecordingSession(ctx context.Context, arg InsertLiveRecordingSessionParams) error {
+	_, err := q.db.ExecContext(ctx, insertLiveRecordingSession,
+		arg.ID,
+		arg.SessionID,
+		arg.AccountID,
+		arg.ProfileID,
+		arg.DeviceID,
+		arg.RecordingID,
+		arg.Now,
+	)
+	return err
+}
+
 const insertLiveSession = `-- name: InsertLiveSession :exec
 
 INSERT INTO live_sessions (id, session_id, account_id, profile_id, device_id, kind, channel_id, tune_seq,

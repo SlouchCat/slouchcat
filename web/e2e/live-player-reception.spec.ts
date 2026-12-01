@@ -78,6 +78,8 @@ async function stubReception(
     if (method === 'GET' && one) return channels.find((entry) => entry.id === Number(one[1]));
     if (method === 'POST' && (path === '/sessions' || path === `/sessions/${SESSION}/tune`)) {
       const id = (body as TuneBody | CreateBody).channelId;
+      // Since contract 1.52.0 a session plays a channel or a recording; these tunes are channels.
+      if (id === undefined) throw new Error('a tune of the live player names its channel');
       if (busy === id) {
         busy = undefined;
         await route.fulfill({

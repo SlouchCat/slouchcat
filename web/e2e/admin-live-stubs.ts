@@ -1064,7 +1064,7 @@ export function receptionRow(id: number) {
 /** The overview of stage 3: one deferred permanent channel, more than half the receivers taken. */
 export const receptionOverview = {
   ...overview(),
-  counts: { ...overview().counts, precautionIngests: 2 },
+  counts: { ...overview().counts, precautionIngests: 2, preloadsSkippedForRoom: 7 },
   attention: [
     ...overview().attention,
     {
@@ -1233,3 +1233,168 @@ export function storageOverview(health: Schemas['LiveStorageHealth'] = 'ready') 
     ],
   } satisfies Schemas['LiveOverview'];
 }
+
+// Stage 5 (contract 1.52.0): the recordings in the administration. Made up accounts and folders
+// only; sums per account, never a title, a profile or a channel (DR-17). P12 checks the pages
+// against the real server.
+
+/** The settings of a server of 1.52.0: the defaults of the recordings as the factory sets them. */
+export const recordingsConfig = {
+  ...timeshiftConfig,
+  recordings: {
+    preMinutes: 2,
+    postMinutes: 10,
+    retentionSuggestionDays: 0,
+    instantMaxHours: 4,
+    followEpg: true,
+    warmupSeconds: 30,
+    maxConcurrent: 0,
+    defaultQuotaBytes: 20_000_000_000,
+    serverTimeZone: 'Europe/Zurich',
+  },
+} satisfies Schemas['LiveConfig'];
+
+/** The location «Aufnahmen» on a made-up share, by default ready with 1.2 of 4 TB. */
+export function recordingsLocation(changes: Partial<Schemas['LiveStorageLocation']> = {}) {
+  return {
+    role: 'recordings',
+    path: '/mnt/aufnahmen-beispiel',
+    fsType: 'nfs4',
+    health: 'ready',
+    healthSince: minutesAgo(600),
+    lastCheck: minutesAgo(1),
+    freeBytes: 2_800_000_000_000,
+    totalBytes: 4_000_000_000_000,
+    usedBytes: 1_200_000_000_000,
+    reserveBytes: 200_000_000_000,
+    reserve: { bytes: 20_000_000_000, pct: 5 },
+    capBytes: 0,
+    buffers: 0,
+    ...changes,
+  } satisfies Schemas['LiveStorageLocation'];
+}
+
+/** Three accounts with the right «Aufnahmen»: one fine, one from 90 %, one full. */
+export const recordingAccounts = [
+  {
+    accountId: 11,
+    email: 'familie@example.test',
+    quotaBytes: 200_000_000_000,
+    usedBytes: 142_000_000_000,
+    recordings: 31,
+    forecast7dBytes: 12_000_000_000,
+    state: 'ok',
+  },
+  {
+    accountId: 12,
+    email: 'wg@example.test',
+    quotaBytes: 100_000_000_000,
+    usedBytes: 97_000_000_000,
+    recordings: 18,
+    forecast7dBytes: 4_000_000_000,
+    state: 'high',
+  },
+  {
+    accountId: 13,
+    email: 'gast@example.test',
+    quotaBytes: 20_000_000_000,
+    usedBytes: 21_500_000_000,
+    recordings: 5,
+    forecast7dBytes: 0,
+    state: 'full',
+  },
+] satisfies Schemas['LiveStorageAccount'][];
+
+/**
+ * The storage of a server of 1.52.0: Timeshift, the location «Aufnahmen» (none = not chosen yet,
+ * Z-3), earlier locations that are read only, the use per account and the orphan files.
+ */
+export function recordingsStorage(
+  options: {
+    recordings?: Schemas['LiveStorageLocation'] | null;
+    earlier?: Schemas['LiveStorageLocation'][];
+    accounts?: Schemas['LiveStorageAccount'][];
+    recordingFiles?: number;
+  } = {},
+) {
+  const recordings = options.recordings === undefined ? recordingsLocation() : options.recordings;
+  const files = options.recordingFiles ?? 4;
+  return {
+    locations: [storageLocation(), ...(recordings ? [recordings] : []), ...(options.earlier ?? [])],
+    accounts: options.accounts ?? recordingAccounts,
+    orphans: {
+      timeshiftBytes: 0,
+      timeshiftBuffers: 0,
+      lastCleanup: minutesAgo(90),
+      recordingFiles: files,
+      recordingBytes: files * 300_000_000,
+    },
+  } satisfies Schemas['LiveStorage'];
+}
+
+/**
+ * The overview of stage 5: running and scheduled recordings as numbers, the health of the location
+ * «Aufnahmen» and what an update would interrupt (LA-27).
+ */
+export function recordingsOverview(
+  options: {
+    running?: number;
+    scheduled?: number;
+    startingWithin15Min?: number;
+    health?: Schemas['LiveStorageHealth'];
+    notSetUp?: boolean;
+  } = {},
+) {
+  const base = storageOverview();
+  const running = options.running ?? 2;
+  return {
+    ...base,
+    resources: {
+      ...base.resources,
+      recordingBytes: 48_000_000,
+      // The location «Aufnahmen» in use and its limit (contract 1.52.0, the StorageMeter of LA-01).
+      ...(options.notSetUp
+        ? {}
+        : {
+            recordingStorageBytes: 1_200_000_000_000,
+            recordingStorageLimitBytes: 4_000_000_000_000,
+          }),
+    },
+    recordings: { running, scheduled: options.scheduled ?? 23 },
+    ...(options.notSetUp ? {} : { recordingStorage: options.health ?? 'ready' }),
+    updateImpact: { running, startingWithin15Min: options.startingWithin15Min ?? 1 },
+    attention: [
+      ...base.attention,
+      ...(options.notSetUp
+        ? [
+            {
+              kind: 'storage_problem',
+              role: 'recordings' as const,
+              code: 'not_set_up',
+              since: minutesAgo(30),
+            },
+          ]
+        : options.health && options.health !== 'ready'
+          ? [
+              {
+                kind: 'storage_problem',
+                role: 'recordings' as const,
+                code: options.health,
+                since: minutesAgo(8),
+              },
+            ]
+          : []),
+      { kind: 'recording_budget_low', since: minutesAgo(3) },
+    ],
+  } satisfies Schemas['LiveOverview'];
+}
+
+/**
+ * A receiver with two recordings and one with exactly one (only «Aufnahmen laufen», SM-45); built
+ * on the untyped receivers of stage 1a.
+ */
+export const recordingIngests = [
+  { ...ingests[0], reasons: ['viewer', 'recording'], recordingsActive: true, recordings: 2 },
+  { ...ingests[1], reasons: ['recording'], viewers: 0, recordingsActive: true },
+  ...ingests.slice(2),
+];

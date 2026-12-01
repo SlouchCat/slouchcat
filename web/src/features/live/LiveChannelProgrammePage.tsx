@@ -33,7 +33,8 @@ import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { dayProgrammeQuery, remindersQuery } from './programmes';
 import { liveChannelQuery } from './queries';
-import { addDays, dayLabel, deviceTimeZone, isRunning, localDay, rangeOf } from './time';
+import { useRecordEntries, useRecordRight } from './recordActions';
+import { addDays, dayLabel, deviceTimeZone, isRunning, localDay, MINUTE, rangeOf } from './time';
 import { leadLabel } from './useReminderDialog';
 import { useFavoriteToggle } from './useFavoriteToggle';
 import { useNow } from './useNow';
@@ -50,7 +51,9 @@ const DAYS = 7;
  * with logo, number, name, «Einschalten» and the heart; the day bar; the day as a list from
  * midnight, past programmes marked «Vorbei», the running one marked and scrolled into view, the
  * stretches without data as lines of their own («20:00–24:00 · Keine Programmdaten»). A channel
- * without programme data says so and stays watchable. «Zeit aufnehmen» comes with stage 5.
+ * without programme data says so and stays watchable. With the right «Aufnahmen» (stage 5) such a
+ * channel and every stretch without data still to come offer «Zeit aufnehmen» (LD-03 with the channel
+ * and the stretch filled in, 14 section 3.15).
  */
 export function LiveChannelProgrammePage() {
   const { t, i18n } = useTranslation();
@@ -72,6 +75,8 @@ export function LiveChannelProgrammePage() {
     [reminders.data],
   );
   const { toggle, status } = useFavoriteToggle();
+  const recordRight = useRecordRight();
+  const record = useRecordEntries();
   const data = programme.data;
   const head = data?.channel ?? channel.data;
   const blocked = head !== undefined && isBlocked(head);
@@ -158,7 +163,24 @@ export function LiveChannelProgrammePage() {
             }
           />
         )}
-        {data && !data.hasEpg && <Notice title={t('live.channelProgramme.noEpg')} />}
+        {data && !data.hasEpg && (
+          <Notice
+            title={t('live.channelProgramme.noEpg')}
+            actions={
+              recordRight && (
+                <SpatialGroup>
+                  <SpatialButton
+                    variant="secondary"
+                    icon="record"
+                    onPress={() => record.time({ channelId })}
+                  >
+                    {t('live.rec.recordTime')}
+                  </SpatialButton>
+                </SpatialGroup>
+              )
+            }
+          />
+        )}
         {data?.hasEpg && entries.length === 0 && (
           <Notice title={t('live.channelProgramme.noDay')} />
         )}
@@ -182,12 +204,33 @@ export function LiveChannelProgrammePage() {
               const item = entry.programme;
               if (!item) {
                 const from = entry.gapFrom ?? 0;
+                // A stretch still to come can be recorded by time (LD-03), from now at the earliest.
+                const timeFrom = Math.max(from, Math.ceil(now / MINUTE) * MINUTE);
+                const recordable =
+                  recordRight && entry.gapTo !== undefined && entry.gapTo > timeFrom;
                 return (
                   <li key={`gap-${from}`}>
                     <ProgrammeRow
                       time={rangeOf(t, from, entry.gapTo, language)}
                       title={t('live.epg.none')}
                     />
+                    {recordable && (
+                      <SpatialGroup className={styles.actions}>
+                        <SpatialButton
+                          variant="secondary"
+                          size="sm"
+                          icon="record"
+                          aria-label={t('live.rec.recordTimeRange', {
+                            range: rangeOf(t, from, entry.gapTo, language),
+                          })}
+                          onPress={() =>
+                            record.time({ channelId, start: timeFrom, end: entry.gapTo })
+                          }
+                        >
+                          {t('live.rec.recordTime')}
+                        </SpatialButton>
+                      </SpatialGroup>
+                    )}
                   </li>
                 );
               }
@@ -232,6 +275,7 @@ export function LiveChannelProgrammePage() {
             })}
           </ul>
         )}
+        {record.dialogs}
       </main>
     </SpatialPage>
   );

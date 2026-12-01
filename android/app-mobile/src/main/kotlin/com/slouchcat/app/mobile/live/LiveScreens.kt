@@ -87,6 +87,15 @@ interface LiveStartEvents {
 
     /** A chip of «Nach Genre»: the programme search of the genre, «Wann: Jetzt» (stage 2). */
     fun onGenre(genre: String) = Unit
+
+    /** Stage 5: «Meine Aufnahmen» (LS-08). */
+    fun onRecordings() = Unit
+
+    /** Stage 5: «Geplant» (LS-11). */
+    fun onScheduled() = Unit
+
+    /** Stage 5: the notice of the warnings (LS-12). */
+    fun onWarnings() = Unit
 }
 
 /** What LS-02 can be asked to do. */
@@ -201,6 +210,24 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
         if (start.guide && start.noProgrammeData) {
             item("noEpg") { Note(stringResource(R.string.live_home_noEpg), Modifier.padding(horizontal = gutter(), vertical = 8.dp)) }
         }
+        // Stage 5 (`14` 3.1 item 2): the band only when appointments have warnings; the server sends
+        // the counts only with the right «Aufnahmen».
+        val counts = start.home.counts
+        if (counts != null && counts.warnings > 0) {
+            item("warnings") {
+                Column(Modifier.padding(horizontal = gutter(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Note(com.slouchcat.app.mobile.media.pluralCount(R.plurals.live_home_warnings, counts.warnings), warning = true)
+                    SlouchcatButton(
+                        stringResource(R.string.live_recordings_warnings_open),
+                        onClick = events::onWarnings,
+                        kind = ButtonKind.Secondary,
+                        small = true,
+                        leadingIcon = SlouchcatIcon.Alert,
+                        modifier = Modifier.testTag(LiveStartKeys.WARNINGS),
+                    )
+                }
+            }
+        }
         if (running.isNotEmpty()) {
             item("now") {
                 Column {
@@ -281,6 +308,33 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
                         modifier = Modifier.weight(1f),
                     )
                 }
+                // Stage 5: «Meine Aufnahmen · 1 läuft» and «Geplant · 5 Termine», only with the counts (the right).
+                if (counts != null) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = gutter()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LiveShortcut(
+                            stringResource(R.string.live_recordings_title),
+                            if (counts.recordingsRunning > 0) {
+                                com.slouchcat.app.mobile.media.pluralCount(R.plurals.live_home_recordingsRunning, counts.recordingsRunning)
+                            } else {
+                                stringResource(R.string.live_home_recordingsHint)
+                            },
+                            RecordingIcons.Record,
+                            onClick = events::onRecordings,
+                            modifier = Modifier.weight(1f).testTag(LiveStartKeys.RECORDINGS),
+                        )
+                        LiveShortcut(
+                            stringResource(R.string.live_home_scheduled),
+                            if (counts.scheduled > 0) {
+                                com.slouchcat.app.mobile.media.pluralCount(R.plurals.live_home_scheduledCount, counts.scheduled)
+                            } else {
+                                stringResource(R.string.live_home_scheduledHint)
+                            },
+                            SlouchcatIcon.Clock,
+                            onClick = events::onScheduled,
+                            modifier = Modifier.weight(1f).testTag(LiveStartKeys.SCHEDULED),
+                        )
+                    }
+                }
                 if (start.guide) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = gutter()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         LiveShortcut(
@@ -308,6 +362,9 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
 object LiveStartKeys {
     const val GUIDE = "live-start-guide"
     const val REMINDERS = "live-start-reminders"
+    const val RECORDINGS = "live-start-recordings"
+    const val SCHEDULED = "live-start-scheduled"
+    const val WARNINGS = "live-start-warnings"
 
     fun genre(name: String) = "live-start-genre-$name"
 }

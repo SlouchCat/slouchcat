@@ -562,7 +562,7 @@ func toSessionInfo(s model.Session) gen.SessionInfo {
 }
 
 func toLiveRights(r model.LiveRights) *gen.LiveRights {
-	out := &gen.LiveRights{Tv: r.TV, Timeshift: &r.Timeshift}
+	out := &gen.LiveRights{Tv: r.TV, Timeshift: &r.Timeshift, Recordings: &r.Recordings, ProfileRecordings: optTrue(r.ProfileRecordings)}
 	if !r.TV && r.Reason != "" {
 		reason := gen.LiveRightsReason(r.Reason)
 		out.Reason = &reason
@@ -586,7 +586,7 @@ func toProfile(p model.Profile) gen.Profile {
 		Id: p.ID, Name: p.Name, MaxRating: p.MaxRating, Language: gen.Language(p.Language),
 		AllLibraries: p.AllLibraries, LibraryIds: nonNil(p.LibraryIDs), HasPin: p.HasPin, HasOfflinePin: p.HasOfflinePin,
 		IsPrimary: p.IsPrimary, Limits: toPlaybackLimits(p.Limits), EffectiveLimits: toEffectiveLimits(p.Effective),
-		CanRequest: &p.CanRequest, CanLiveTv: &p.CanLiveTV, CanLiveTimeshift: &p.CanLiveTimeshift,
+		CanRequest: &p.CanRequest, CanLiveTv: &p.CanLiveTV, CanLiveTimeshift: &p.CanLiveTimeshift, CanLiveRecord: &p.CanLiveRecord,
 		AudioLanguages: nonNilStrings(p.Prefs.AudioLanguages), SubtitleMode: gen.SubtitleMode(p.Prefs.SubtitleMode),
 		SubtitleLanguages: nonNilStrings(p.Prefs.SubtitleLanguages),
 	}

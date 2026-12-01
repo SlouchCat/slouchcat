@@ -16,7 +16,6 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -25,12 +24,17 @@ import (
 // root of the folder (rule 4). Nothing is written before the read-only checks passed: never into
 // an empty mount point, never into a media folder (SM-33, rule 13).
 
-// The files the server writes into the location besides the session buffers.
+// The files the server writes into the location besides the session buffers and the recordings.
 const (
 	markerName = ".slouchcat-live-" + model.LiveStorageRoleTimeshift
-	probeName  = ".slouchcat-live-probe"
-	dirMode    = 0o700
-	fileMode   = 0o600
+	// recordingsMarker is the marker of the location «Aufnahmen» (interpretation Z-15, 11 10.2).
+	recordingsMarker = ".slouchcat-live-store"
+	probeName        = ".slouchcat-live-probe"
+	// recordingsProbe is the write probe of the location «Aufnahmen»: a name of its own, so the
+	// checks of the two roles in the same folder never take each other's probe (review M-4).
+	recordingsProbe = ".slouchcat-live-store-probe"
+	dirMode         = 0o700
+	fileMode        = 0o600
 )
 
 var (
@@ -139,10 +143,15 @@ func (m *Manager) verify(loc Location) (dev int64, err error) {
 		return 0, err
 	}
 	defer f.close()
+	return m.verifyFolder(f, loc)
+}
+
+// verifyFolder runs the checks of verify on the folder f, opened for loc.
+func (m *Manager) verifyFolder(f folder, loc Location) (dev int64, err error) {
 	if f.info.fsType != loc.FSType {
 		return 0, fmt.Errorf("%w: %s, was %s", errFSType, f.info.fsType, loc.FSType)
 	}
-	id, err := readMarker(f.r)
+	id, err := m.readMarker(f.r)
 	if err != nil {
 		return 0, err
 	}
@@ -155,8 +164,9 @@ func (m *Manager) verify(loc Location) (dev int64, err error) {
 	return f.info.dev, nil
 }
 
-// readMarker reads the marker; anything but a small regular file is none.
-func readMarker(r *os.Root) (string, error) {
+// readMarker reads the marker of the role; anything but a small regular file is none.
+func (m *Manager) readMarker(r *os.Root) (string, error) {
+	markerName := m.role.marker
 	fi, err := r.Lstat(markerName)
 	if err != nil {
 		return "", fmt.Errorf("marker: %w", err)
@@ -176,9 +186,9 @@ func readMarker(r *os.Root) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
-// writeMarker replaces the marker by id. The old file goes first and the new one is created
-// exclusively, so nothing is ever written through a link.
-func writeMarker(f folder, id string) error {
+// writeMarker replaces the marker named markerName by id. The old file goes first and the new one
+// is created exclusively, so nothing is ever written through a link.
+func writeMarker(f folder, markerName, id string) error {
 	if err := paths.Remove(f.root, markerName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("marker: %w", err)
 	}
@@ -207,6 +217,7 @@ func (m *Manager) probe(ctx context.Context, f folder) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	probeName := m.role.probe
 	if err := paths.Remove(f.root, probeName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("write probe: %w", err)
 	}
@@ -251,7 +262,7 @@ func (m *Manager) previous(path string) (prev Location, ok bool) {
 func (m *Manager) renewal(path string, f folder) *model.LiveStorageRenewal {
 	id, err := "", fs.ErrNotExist
 	if f.path == path {
-		id, err = readMarker(f.r)
+		id, err = m.readMarker(f.r)
 	}
 	prev, ok := m.previous(path)
 	if !ok {
@@ -312,7 +323,7 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 		return Location{}, confirmError{"changed"}
 	}
 	if f.path == path {
-		if id, err := readMarker(f.r); err == nil {
+		if id, err := m.readMarker(f.r); err == nil {
 			if err := m.owned(path, id, f); err != nil {
 				return Location{}, err
 			}
@@ -343,21 +354,24 @@ func (m *Manager) setUp(ctx context.Context, path, confirmation string) (Locatio
 	if err := m.probe(ctx, f); err != nil {
 		return Location{}, err
 	}
-	id, err := readMarker(f.r)
+	id, err := m.readMarker(f.r)
 	if err != nil || !m.knownMarker(id) {
 		if err := ctx.Err(); err != nil {
 			return Location{}, err
 		}
 		id = ulid.Make().String()
-		if err := writeMarker(f, id); err != nil {
+		if err := writeMarker(f, m.role.marker, id); err != nil {
 			return Location{}, err
 		}
 	}
 	now, reserve := m.o.Now(), m.reserve()
-	loc := Location{Role: model.LiveStorageRoleTimeshift, Path: path, MarkerID: id, FSType: f.info.fsType,
+	loc := Location{Role: m.role.name, Path: path, MarkerID: id, FSType: f.info.fsType,
 		DeviceNo: f.info.dev, ReserveBytes: reserve.ReserveBytes, ReservePct: reserve.ReservePct,
 		CapBytes:    max(1, min(toInt64(free/100*factoryCapPct), factoryCapMax)),
 		HealthSince: now, CheckedAt: now, CreatedAt: now}
+	if !m.role.factory {
+		loc.CapBytes = m.snapshot().CapBytes // the limit «insgesamt höchstens» stays with a move
+	}
 	loc.Health = spaceHealth(loc, free, total)
 	return loc, nil
 }
@@ -379,8 +393,8 @@ func (m *Manager) knownMarker(id string) bool {
 }
 
 // owned checks the folder f at path, whose marker is id, before it becomes a location: errSame
-// when it is the location in use under another path, errForeign when it holds folders of buffers
-// under a marker this server never had. The folder of the factory lies in the server's own cache;
+// when it is the location in use under another path, errForeign when it holds folders of the own
+// pattern (buffers, recordings) under a marker this server never had. The folder of the factory lies in the server's own cache;
 // a marker there comes from an earlier database of the same server, and what lies below it is its
 // own (after the confirmation, renewal).
 func (m *Manager) owned(path, id string, f folder) error {
@@ -391,14 +405,14 @@ func (m *Manager) owned(path, id string, f folder) error {
 	if m.knownMarker(id) || path == m.factoryDir() {
 		return nil
 	}
-	if found, err := holdsBuffers(f); found || err != nil {
+	if found, err := holdsOwn(f, m.role.ownDir); found || err != nil {
 		return errors.Join(errForeign, err)
 	}
 	return nil
 }
 
-// holdsBuffers reports whether a folder of the buffer pattern lies in f.
-func holdsBuffers(f folder) (bool, error) {
+// holdsOwn reports whether a folder of the own pattern (ownDir) lies in f.
+func holdsOwn(f folder, ownDir func(string) bool) (bool, error) {
 	d, err := f.r.Open(".")
 	if err != nil {
 		return false, err
@@ -406,7 +420,7 @@ func holdsBuffers(f folder) (bool, error) {
 	defer d.Close()
 	for {
 		names, err := d.Readdirnames(256)
-		if slices.ContainsFunc(names, timeshift.IsBufferDir) {
+		if slices.ContainsFunc(names, ownDir) {
 			return true, nil
 		}
 		if errors.Is(err, io.EOF) || err == nil && len(names) == 0 {

@@ -1372,7 +1372,9 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		lookup: liveFixtureLookup, notify: pf.notifySvc, images: imageFetcher{},
 		// Stage 4: the location and the pool as in main. The orphan sweep of this pool waits an hour,
 		// so a second set of services of a simulator test on the same location keeps its buffers.
-		timeshift: &timeshift.Options{OrphanTick: time.Hour}})
+		timeshift: &timeshift.Options{OrphanTick: time.Hour},
+		// Stage 5: the location «Aufnahmen», the writers and the recording service as in main.
+		recordings: true})
 	seedLive(t, f, pf.live)
 	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
 	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
@@ -1380,8 +1382,9 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		t.Fatal(err)
 	}
 	registry := jobs.NewRegistry(pf.queue, log)
-	pf.live.cat.RegisterJobs(registry) // livetv.sources.refresh, livetv.logo.fetch
-	pf.live.registerEPGJobs(registry)  // stage 2: livetv.epg.*, livetv.reminder.fire
+	pf.live.cat.RegisterJobs(registry)        // livetv.sources.refresh, livetv.logo.fetch
+	pf.live.registerEPGJobs(registry)         // stage 2: livetv.epg.*, livetv.reminder.fire
+	pf.live.recordings.RegisterJobs(registry) // stage 5: livetv.dvr.retention, livetv.dvr.purge
 	pf.off.RegisterTypes(registry)
 	pf.notifySvc.RegisterTypes(registry)
 	pods.RegisterTypes(registry)
@@ -1423,6 +1426,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
 	pf.live.wireReception(&pf.opts)         // stage 3: the reception schedules and the switch to the next source
 	pf.live.wireTimeshift(&pf.opts)         // stage 4: the seek of the sessions and the location «Timeshift»
+	pf.live.wireRecordings(&pf.opts)        // stage 5: the recordings and the location «Aufnahmen»
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

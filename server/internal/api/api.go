@@ -202,6 +202,14 @@ type Options struct {
 	// storage location «Timeshift» of the administration; a nil service answers 501 on its operations.
 	LiveSeek    LiveSeekService
 	LiveStorage LiveStorageService
+	// The recordings of stage 5 (contract 1.52.0): the recordings of the viewers, the use of a
+	// profile for the dialog that deletes it, the location «Aufnahmen» and the update impact; a
+	// nil service answers 501 on its operations (LiveRecordingStorage: the role recordings, and
+	// getLiveStorage leaves it out; LiveRecordingAdmin: overview and installUpdate ask nothing).
+	LiveRecordings       LiveRecordingService
+	ProfileLiveUsage     ProfileLiveUsageService
+	LiveRecordingStorage LiveRecordingStorageService
+	LiveRecordingAdmin   LiveRecordingAdmin
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

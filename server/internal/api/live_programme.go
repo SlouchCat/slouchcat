@@ -129,6 +129,9 @@ func toLiveProgramme(p model.LiveProgramme) gen.LiveProgramme {
 		Year: optPositive(p.Year), Image: liveProgrammeImage(p.ImageKey), EpgAsOf: optMs(p.EPGAsOf), EpgStale: optTrue(p.EPGStale),
 		State: gen.LiveProgrammeState(p.State)}
 	out.Actions.Watch, out.Actions.Remind = p.CanWatch, p.CanRemind
+	if p.CanRecord { // stage 5 (contract 1.52.0); absent = false
+		out.Actions.Record = &p.CanRecord
+	}
 	if e := p.Episode; e != nil {
 		out.Episode = &struct {
 			Number   *int    `json:"number,omitempty"`
@@ -137,11 +140,16 @@ func toLiveProgramme(p model.LiveProgramme) gen.LiveProgramme {
 			Season   *int    `json:"season,omitempty"`
 		}{Number: optPositive(e.Number), Onscreen: optString(e.Onscreen), Reliable: &e.Reliable, Season: optPositive(e.Season)}
 	}
-	if p.ReminderID != "" {
-		id := p.ReminderID
+	if p.ReminderID != "" || p.RecordingID != "" {
 		out.Mine = &struct {
-			ReminderId *string `json:"reminderId,omitempty"`
-		}{ReminderId: &id}
+			RecordingId    *string                 `json:"recordingId,omitempty"`
+			RecordingState *gen.LiveRecordingState `json:"recordingState,omitempty"`
+			ReminderId     *string                 `json:"reminderId,omitempty"`
+		}{ReminderId: optString(p.ReminderID), RecordingId: optString(p.RecordingID)}
+		if p.RecordingID != "" && p.RecordingState != "" {
+			st := gen.LiveRecordingState(p.RecordingState)
+			out.Mine.RecordingState = &st
+		}
 	}
 	if len(p.MoreAirings) > 0 {
 		more := toLiveProgrammeCards(p.MoreAirings)

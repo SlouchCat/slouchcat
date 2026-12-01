@@ -47,7 +47,7 @@ func (s *Sessions) AuthorizePlay(ctx context.Context, liveSessionID string, tune
 	}
 	ss, t := s.current(liveSessionID, tuneSeq)
 	if t == nil {
-		return model.LiveGrant{}, model.ErrNotFound
+		return s.authorizeRecording(ctx, liveSessionID, tuneSeq, token, playlist)
 	}
 	if playlist {
 		if err := s.recheck(ctx, ss); err != nil {
@@ -55,6 +55,21 @@ func (s *Sessions) AuthorizePlay(ctx context.Context, liveSessionID string, tune
 		}
 	}
 	return model.LiveGrant{SessionID: ss.id, Tune: t.seq, ProfileID: ss.profileID}, nil
+}
+
+// authorizeRecording authorises the play routes of a session that plays a recording: the token of
+// its playback, and for a playlist the recheck of right and sign-in. Every failure is 404.
+func (s *Sessions) authorizeRecording(ctx context.Context, id string, seq int, token string, playlist bool) (model.LiveGrant, error) {
+	ss, rp := s.currentRec(id, seq)
+	if rp == nil {
+		return model.LiveGrant{}, model.ErrNotFound
+	}
+	if playlist {
+		if err := s.recheck(ctx, ss); err != nil {
+			return model.LiveGrant{}, model.ErrNotFound
+		}
+	}
+	return model.LiveGrant{SessionID: ss.id, Tune: seq, ProfileID: ss.profileID}, nil
 }
 
 // current returns the open session id and its tune seq, nil when either is gone.
@@ -116,44 +131,56 @@ func (s *Sessions) recheck(ctx context.Context, ss *liveSession) error {
 func (s *Sessions) Master(_ context.Context, g model.LiveGrant) ([]byte, error) {
 	_, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
+		if _, rp := s.currentRec(g.SessionID, g.Tune); rp != nil {
+			return rp.master(), nil
+		}
 		return nil, model.ErrNotFound
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	v := spool.Variant{URI: "media.m3u8?lt=" + url.QueryEscape(t.token), Bandwidth: hub.DefaultBitrate}
-	if t.haveDec {
-		p, d := t.params, t.dec
-		audio := ""
-		if d.Audio >= 0 && d.Audio < len(p.Audio) {
-			audio = p.Audio[d.Audio].Codec
+	return spool.Master(variantOf(t.params, t.dec, t.haveDec, "media.m3u8?lt="+url.QueryEscape(t.token))), nil
+}
+
+// variantOf is the one variant of a master playlist: the codecs, size and frame rate of the output
+// of decision d over the parameters p (with have false only the address and a default bandwidth).
+func variantOf(p ChannelParams, d Decision, have bool, uri string) spool.Variant {
+	v := spool.Variant{URI: uri, Bandwidth: hub.DefaultBitrate}
+	if !have {
+		return v
+	}
+	audio := ""
+	if d.Audio >= 0 && d.Audio < len(p.Audio) {
+		audio = p.Audio[d.Audio].Codec
+	}
+	v.Width, v.Height, v.Bandwidth = p.Video.Width, p.Video.Height, p.Bitrate
+	video := p.Video.Codec
+	if tg := d.Target; tg != nil {
+		if !tg.VideoCopy {
+			video, v.Width, v.Height, v.Bandwidth = "h264", tg.Width, tg.Height, int64(tg.VideoBitrate)
 		}
-		v.Width, v.Height, v.Bandwidth = p.Video.Width, p.Video.Height, p.Bitrate
-		video := p.Video.Codec
-		if tg := d.Target; tg != nil {
-			if !tg.VideoCopy {
-				video, v.Width, v.Height, v.Bandwidth = "h264", tg.Width, tg.Height, int64(tg.VideoBitrate)
-			}
-			if !tg.AudioCopy && tg.AudioPID != 0 {
-				audio = "aac"
-				v.Bandwidth += int64(transcode.EncodeAudioBitrate("", max(tg.AudioChannels, 2)))
-			}
-		}
-		if p.VideoPID == 0 {
-			video = ""
-		}
-		v.Codecs = spool.Codecs(video, audio)
-		if p.Video.FrameRateDen > 0 {
-			v.FrameRate = float64(p.Video.FrameRateNum) / float64(p.Video.FrameRateDen)
+		if !tg.AudioCopy && tg.AudioPID != 0 {
+			audio = "aac"
+			v.Bandwidth += int64(transcode.EncodeAudioBitrate("", max(tg.AudioChannels, 2)))
 		}
 	}
-	return spool.Master(v), nil
+	if p.VideoPID == 0 {
+		video = ""
+	}
+	v.Codecs = spool.Codecs(video, audio)
+	if p.Video.FrameRateDen > 0 {
+		v.FrameRate = float64(p.Video.FrameRateNum) / float64(p.Video.FrameRateDen)
+	}
+	return v
 }
 
 // Media implements api.LiveService: the newest three segments of the output (T-10), with a session
 // buffer on the direct path its window (bufferSource); an empty list while the tune starts.
-func (s *Sessions) Media(_ context.Context, g model.LiveGrant) ([]byte, error) {
+func (s *Sessions) Media(ctx context.Context, g model.LiveGrant) ([]byte, error) {
 	_, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
+		if _, rp := s.currentRec(g.SessionID, g.Tune); rp != nil {
+			return rp.media(ctx, g.Skip)
+		}
 		return nil, model.ErrNotFound
 	}
 	wall := time.Now() // the arrival times of the hub are wall clock
@@ -189,7 +216,7 @@ func (t *tune) inWindow(seg spool.Segment, now time.Time) bool {
 func (s *Sessions) Segment(ctx context.Context, g model.LiveGrant, gen int, n int64) ([]byte, <-chan struct{}, error) {
 	ss, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
-		return nil, nil, model.ErrNotFound
+		return s.recordingSegment(ctx, g, gen, n)
 	}
 	select {
 	case ss.segSlots <- struct{}{}:
@@ -228,6 +255,31 @@ func (s *Sessions) Segment(ctx context.Context, g model.LiveGrant, gen int, n in
 	ss.lastSegment = now
 	ss.mu.Unlock()
 	s.delivered(ss, t, seg, now, 0)
+	return data, ss.done, nil
+}
+
+// recordingSegment serves a segment of a session that plays a recording (at most two requests of
+// a session at once, the daily watch limit first).
+func (s *Sessions) recordingSegment(ctx context.Context, g model.LiveGrant, gen int, n int64) ([]byte, <-chan struct{}, error) {
+	ss, rp := s.currentRec(g.SessionID, g.Tune)
+	if rp == nil {
+		return nil, nil, model.ErrNotFound
+	}
+	select {
+	case ss.segSlots <- struct{}{}:
+		defer func() { <-ss.segSlots }()
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	case <-ss.done:
+		return nil, nil, model.ErrNotFound
+	}
+	if s.overLimit(ctx, ss) {
+		return nil, nil, model.ErrNotFound
+	}
+	data, err := rp.segment(ctx, gen, n, s.now())
+	if err != nil {
+		return nil, nil, err
+	}
 	return data, ss.done, nil
 }
 
@@ -292,15 +344,7 @@ func (s *Sessions) delivered(ss *liveSession, t *tune, seg spool.Segment, now ti
 	first := !t.shown
 	t.shown = true
 	t.mu.Unlock()
-	quarter := now.UnixMilli() / quarterMs
-	s.wmu.Lock()
-	m := s.pending[ss.profileID]
-	if m == nil {
-		m = map[int64]int64{}
-		s.pending[ss.profileID] = m
-	}
-	m[quarter] += seg.Duration.Milliseconds()
-	s.wmu.Unlock()
+	s.addWatch(ss.profileID, now, seg.Duration)
 	if !first {
 		return
 	}
@@ -316,6 +360,19 @@ func (s *Sessions) delivered(ss *liveSession, t *tune, seg spool.Segment, now ti
 			s.log.Warn("mark live channel watched", "session", ss.id, "err", err)
 		}
 	}()
+}
+
+// addWatch adds the duration of a delivered segment to the watch time of the profile in memory.
+func (s *Sessions) addWatch(profileID int64, now time.Time, d time.Duration) {
+	quarter := now.UnixMilli() / quarterMs
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	m := s.pending[profileID]
+	if m == nil {
+		m = map[int64]int64{}
+		s.pending[profileID] = m
+	}
+	m[quarter] += d.Milliseconds()
 }
 
 // overLimit checks the daily watch limit of the profile before a segment: at the limit every live

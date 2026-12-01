@@ -2439,6 +2439,7 @@
         "hasSource": "De zender heeft nog een bron. Alleen zenders zonder bron of verdwenen zenders kunnen worden verwijderd.",
         "active": "De zender is actief. Schakel hem eerst uit.",
         "conflict": "Dat kan niet in de huidige toestand.",
+        "mergeRecording": "Een opgegeven zender neemt nu op. Samenvoegen kan zodra de opname is afgelopen.",
         "noOtherSource": "Deze zender heeft geen andere bron waarnaar Slouchcat nu kan overschakelen.",
         "defaultSchedule": "Het schema van de standaard kan niet worden verwijderd. Kies eerst een andere standaard."
       },
@@ -2562,7 +2563,8 @@
           "channel_deferred": "{{channel}} is sinds {{time}} uitgesteld: {{reason}} Slouchcat start hem vanzelf zodra er plaats is.",
           "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
-          "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem."
+          "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem.",
+          "recording_budget_low": "Sinds {{time}} biedt het bytebudget geen ruimte voor de minimale delen van alle lopende opnamen: opnamen lopen zonder reserve. Verhoog “Geheugen voor startbuffers” onder “Ontvangst”."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -2581,6 +2583,13 @@
           "full": "De opslaglocatie “Timeshift” is sinds {{time}} vol. Er starten geen nieuwe buffers, live kijken gaat gewoon door.",
           "missing": "De opslaglocatie “Timeshift” ontbreekt sinds {{time}}. Er starten geen nieuwe buffers, live kijken gaat gewoon door.",
           "unwritable": "De opslaglocatie “Timeshift” is sinds {{time}} niet beschrijfbaar. Er starten geen nieuwe buffers, live kijken gaat gewoon door."
+        },
+        "recordingStorage": {
+          "low": "De opslaglocatie “Opnamen” is sinds {{time}} bijna vol.",
+          "full": "De opslaglocatie “Opnamen” is sinds {{time}} vol. Slouchcat neemt niets nieuws op, lopende opnamen krijgen een gat.",
+          "missing": "De opslaglocatie “Opnamen” ontbreekt sinds {{time}}. Slouchcat schrijft nergens anders heen; lopende opnamen krijgen een gat.",
+          "unwritable": "De opslaglocatie “Opnamen” is sinds {{time}} niet beschrijfbaar.",
+          "not_set_up": "Voor opnamen is geen opslaglocatie ingesteld. Zolang je geen map kiest, start er geen opname."
         }
       },
       "overview": {
@@ -2606,7 +2615,12 @@
           "ingestsDeferred_other": "waarvan {{number}} uitgesteld",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} buffer actief",
-          "timeshiftNote_other": "{{number}} buffers actief"
+          "timeshiftNote_other": "{{number}} buffers actief",
+          "recordings": "Opnamen",
+          "recordingsValue_one": "{{number}} loopt",
+          "recordingsValue_other": "{{number}} lopen",
+          "recordingsScheduled": "{{number}} gepland",
+          "recordingsNoLocation": "opslaglocatie niet ingesteld"
         },
         "state": {
           "ready": "Gereed",
@@ -2632,8 +2646,15 @@
           "precaution": "Preventieve ontvangst",
           "precautionValue_one": "{{number}} ingang zonder kijkers",
           "precautionValue_other": "{{number}} ingangen zonder kijkers",
+          "preloadNoRoom": "Vooraf laden overgeslagen wegens te weinig ruimte",
+          "preloadNoRoomValue_one": "{{number}} keer sinds de serverstart",
+          "preloadNoRoomValue_other": "{{number}} keer sinds de serverstart",
           "timeshift": "Timeshiftbuffers",
-          "timeshiftOf": "Timeshiftbuffers: {{usage}}"
+          "timeshiftOf": "Timeshiftbuffers: {{usage}}",
+          "recordings": "Schrijfbuffers van de opnamen",
+          "storage": "Opslaglocaties",
+          "recordingStorage": "Opnamen",
+          "recordingStorageOf": "Opnamen: {{usage}}"
         },
         "epg": {
           "title": "Programmagegevens",
@@ -2644,6 +2665,14 @@
           "sources": "Bronnen",
           "warnings": "Waarschuwingen",
           "without": "Actieve zenders zonder programmagegevens"
+        },
+        "recordings": {
+          "title": "Opnamen",
+          "open": "Opnamen en opslag",
+          "running": "Lopen nu",
+          "scheduled": "Gepland",
+          "concurrent": "Limiet tegelijk",
+          "location": "Opslaglocatie"
         }
       },
       "sources": {
@@ -2703,6 +2732,8 @@
         },
         "removeRunning_one": "Er kijkt nu {{count}} kijker via deze bron. Het afspelen stopt binnen 5 seconden.",
         "removeRunning_other": "Er kijken nu {{count}} kijkers via deze bron. Het afspelen stopt binnen 5 seconden.",
+        "removeRecordings_one": "Er loopt nu {{count}} opname via deze bron. Die krijgt een gat en stapt waar mogelijk over op een andere bron van de zender.",
+        "removeRecordings_other": "Er lopen nu {{count}} opnamen via deze bron. Ze krijgen een gat en stappen waar mogelijk over op een andere bron van de zender.",
         "removeKept": "Favorieten en koppelingen blijven bij behouden zenders bewaard.",
         "viewersChanged_one": "Nu kijkt {{count}} kijker via deze bron. Controleer en bevestig opnieuw.",
         "viewersChanged_other": "Nu kijken {{count}} kijkers via deze bron. Controleer en bevestig opnieuw.",
@@ -2976,6 +3007,7 @@
         "blockedLocal_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
         "blockedLocalBody_one": "Deze zender kun je pas bekijken als het doel ervan is toegestaan.",
         "blockedLocalBody_other": "Deze zenders kun je pas bekijken als hun doelen zijn toegestaan.",
+        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”.",
         "blockedLocalPast_one": "Bij deze import verwees {{number}} zender naar een doel in het thuisnetwerk buiten de toestemming.",
         "blockedLocalPast_other": "Bij deze import verwezen {{number}} zenders naar doelen in het thuisnetwerk buiten de toestemming.",
         "held": {
@@ -3001,8 +3033,7 @@
         },
         "wouldMissNote": "Deze zenders ontbreken in de nieuwe lijst. Zolang de lijst is tegengehouden, blijven ze zichtbaar voor kijkers.",
         "groupsSkipped_one": "{{number}} nieuwe groep niet aangemaakt (hoogstens {{max}} per import). Die volgt bij de volgende import.",
-        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import.",
-        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”."
+        "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import."
       },
       "channels": {
         "title": "Zenders",
@@ -3081,6 +3112,9 @@
         "disableBody_one": "{{count}} kijker kijkt verder, maximaal 12 uur. Verbergen is geen beveiligingsmaatregel.",
         "disableBody_other": "{{count}} kijkers kijken verder, maximaal 12 uur. Verbergen is geen beveiligingsmaatregel.",
         "disable": "Verbergen",
+        "disableNoViewers": "Verbergen is geen beveiligingsmaatregel.",
+        "disableRecordings_one": "{{count}} opname loopt door tot het einde.",
+        "disableRecordings_other": "{{count}} opnamen lopen door tot hun einde.",
         "disableAndEnd": "Verbergen en meteen beëindigen",
         "tabs": {
           "label": "Zenders, groepen en dubbele zenders",
@@ -3211,6 +3245,7 @@
           "reason": "Reden",
           "runtime": "Looptijd",
           "viewers": "Kijkers",
+          "recordings": "Opnamen",
           "bitrate": "Bitrate",
           "actions": "Acties"
         },
@@ -3233,7 +3268,8 @@
           "scheduledNamed": "Schema “{{name}}”",
           "automatic": "Automatisch",
           "preload": "Vooraf geladen",
-          "check": "Controle"
+          "check": "Controle",
+          "recording": "Opname"
         },
         "viewers_one": "{{count}} kijker",
         "viewers_other": "{{count}} kijkers",
@@ -3279,7 +3315,9 @@
         "nextSource": "Bron wisselen",
         "nextSourceLabel": "{{name}}: overschakelen naar de volgende bron",
         "switching": "{{name}} schakelt over naar de volgende bron.",
-        "shifted": "achter op live"
+        "shifted": "achter op live",
+        "recordingsRunning": "lopend",
+        "stopRecordings": "Lopende opnamen krijgen een gat."
       },
       "diagnostics": {
         "title": "Bewaking en diagnose",
@@ -3411,14 +3449,6 @@
         "step": "2a · Vaste doelen in het thuisnetwerk",
         "panel": "Doelen in het thuisnetwerk",
         "intro": "Sta elk doel in het thuisnetwerk toe dat deze bron mag bereiken. Een doel is één adres met één poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000; met “{{wide}}” ook een klein netwerk of een bereik van poorten. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
-        "own": "Je doelen in {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} met {{ports}}",
-        "ownGroup_other": "{{count}} met {{ports}}",
-        "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
-        "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
-        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
-        "takeSingle": "Als doel overnemen",
-        "takeNewSingle": "Nieuw adres overnemen",
         "none": "Nog geen doelen toegestaan.",
         "label": "Vaste doelen in het thuisnetwerk",
         "fromHostname": "via {{hostname}}",
@@ -3569,11 +3599,11 @@
           "sender": "Voer uit een van deze netwerken het afzenderadres in waar de stream vandaan komt.",
           "port": "Gebruik de poort van dezelfde regel en ontvangst via UDP of RTP.",
           "checkWide": "Kies “{{check}}”. Geef bij een netwerk daarna de tweede bevestiging. Kies dan “{{take}}”.",
-          "revokeFirst": "Trek hieronder eerst een doel in dat je niet nodig hebt. Daarna verschijnt “{{add}}” weer.",
           "several": "Voer elk volgend doel op dezelfde manier in.",
-          "together": "Meerdere doelen sla je samen op, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
+          "revokeFirst": "Trek hieronder eerst een doel in dat je niet nodig hebt. Daarna verschijnt “{{add}}” weer.",
           "saveWizard": "Bevestig de toestemming en kies “{{next}}”. De doelen worden pas opgeslagen met “{{apply}}”, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
           "afterRevoke": "Na het intrekken verschijnt “{{add}}” weer, met de stappen om een doel in te voeren.",
+          "together": "Meerdere doelen sla je samen op, uiterlijk {{minutes}} minuten na het eerste “{{check}}”.",
           "widenGroup_one": "Je doel met {{ports}}: liggen er zenders op poort {{port}} in zijn netwerk, trek het dan in en voer het opnieuw in met het bereik {{from}}–{{to}}.",
           "widenGroup_other": "Je {{count}} doelen met {{ports}}: trek elk doel in waarvan het netwerk zenders op poort {{port}} bevat, en voer het opnieuw in met het bereik {{from}}–{{to}}.",
           "widenFar_one": "Je doel met {{ports}} kan poort {{port}} niet opnemen: een bereik met beide zou meer dan {{span}} poorten hebben.",
@@ -3602,10 +3632,18 @@
           "v6": "Bij IPv6 toont Slouchcat /64-netwerken. Een doel omvat maximaal één /124-netwerk, dus 16 adressen. Ook {{max}} doelen dekken daarom nooit een heel /64-netwerk. Gebruik alleen de groepen of kleine netwerken die je echt nodig hebt."
         },
         "limitTitle": "Alle {{max}} doelen van deze bron zijn in gebruik",
+        "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
         "maxNext": "Trek eerst een doel in of haal er een weg om een nieuw doel toe te voegen.",
         "interfaceMissing": "Geen interface gekozen",
         "interfaceMissingBody": "Zonder interface ontvangt Slouchcat voor deze bron niets via UDP, RTP of multicast, ook niet van bevestigde doelen.",
-        "summaryNoInterface": "interface ontbreekt"
+        "summaryNoInterface": "interface ontbreekt",
+        "own": "Je doelen in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} met {{ports}}",
+        "ownGroup_other": "{{count}} met {{ports}}",
+        "takeSingle": "Als doel overnemen",
+        "takeNewSingle": "Nieuw adres overnemen"
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -3792,6 +3830,8 @@
         "becomesBackup": "“{{name}}” wordt reservebron {{rank}}.",
         "favoritesMoved_one": "{{number}} favoriet gaat over naar “{{name}}”.",
         "favoritesMoved_other": "{{number}} favorieten gaan over naar “{{name}}”.",
+        "scheduledMoved_one": "{{number}} geplande opname gaat over naar “{{name}}”.",
+        "scheduledMoved_other": "{{number}} geplande opnamen gaan over naar “{{name}}”.",
         "duplicatesDropped_one": "{{number}} dubbele vermelding vervalt, omdat het profiel de blijvende zender al heeft.",
         "duplicatesDropped_other": "{{number}} dubbele vermeldingen vervallen, omdat de profielen de blijvende zender al hebben.",
         "viewers_one": "Er kijkt nu {{number}} kijker naar een van de zenders die verdwijnen. Met het samenvoegen eindigt de afspeelsessie binnen 5 seconden.",
@@ -4221,6 +4261,7 @@
           "cardChecks": "Controle van rustende zenders",
           "idleCheck": "Rustende zenders controleren",
           "idleCheckHelp": "Favoriete zenders en zenders met een schema vóór hun tijdvenster; één controle tegelijk, nooit bij een bron waarvan nu wordt ontvangen.",
+          "idleCheckSix": "Elke 6 uur: Slouchcat controleert een favoriete zender tot vier keer per dag.",
           "idleCheckEvery_one": "elk uur",
           "idleCheckEvery_other": "elke {{count}} uur",
           "idleCheckOff": "uit",
@@ -4233,8 +4274,7 @@
           "toDiagnostics": "Diagnose",
           "saved": "Ontvangst opgeslagen.",
           "sourcesMeta": "Vooraf laden voor {{number}} van {{max}} bronnen",
-          "sourcesMetaNone": "Vooraf laden voor geen enkele bron",
-          "idleCheckSix": "Elke 6 uur: Slouchcat controleert een favoriete zender tot vier keer per dag."
+          "sourcesMetaNone": "Vooraf laden voor geen enkele bron"
         },
         "overHalfTitle": "Permanent en volgens schema ontvangen zenders gebruiken meer dan de helft van de ingangen.",
         "overHalfBody": "Loopt een ervan zonder kijker, dan maakt hij plaats voor nieuwe kijkers; de permanente ontvangst heeft dan gaten.",
@@ -4339,9 +4379,9 @@
         "comesBack": "Slouchcat start hem vanzelf zodra hij 60 seconden aan één stuk zou kunnen starten."
       },
       "notPermitted": {
-        "body": "Dit is geen storing. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
         "title_one": "{{number}} zender van “{{name}}” is niet toegestaan.",
         "title_other": "{{number}} zenders van “{{name}}” zijn niet toegestaan.",
+        "body": "Dit is geen storing. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
         "badge_one": "{{number}} niet toegestaan",
         "badge_other": "{{number}} niet toegestaan",
         "label": "Niet toegestaan",
@@ -4355,10 +4395,11 @@
         "stillWaitingAll_other": "Met de uitgeschakelde erbij: {{number}}."
       },
       "storage": {
-        "title": "Timeshift en opslag",
-        "intro": "Hoe ver kijkers kunnen terugspoelen, hoeveel ruimte hun buffers innemen en waar die staan. Je ziet alleen totalen, nooit de buffer van een profiel.",
+        "title": "Opnamen en opslag",
+        "intro": "Hoe opnamen en timeshift werken, hoeveel ruimte ze innemen en waar ze staan. Je ziet alleen totalen, nooit een opname of de buffer van een profiel.",
         "tabs": {
           "label": "Weergave",
+          "dvr": "Opnamen",
           "timeshift": "Timeshift",
           "storage": "Opslag"
         },
@@ -4455,6 +4496,7 @@
           "timeshiftUsage": "Gebruik van de timeshiftbuffers",
           "usageOf": "{{used}} van maximaal {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Opnamen",
           "since": "{{state}} sinds {{time}}",
           "kind": "Type",
           "kinds": {
@@ -4474,7 +4516,17 @@
           "change": "Locatie wijzigen…",
           "changeCap": "Limiet wijzigen",
           "none": "Voor timeshift is geen opslaglocatie ingesteld. Nieuwe kijkers kijken zonder timeshift. Kies een map.",
-          "notResponding": "Reageert niet"
+          "notResponding": "Reageert niet",
+          "recordingsUsage": "Ruimte in gebruik door opnamen",
+          "usageOn": "{{used}} van {{max}}",
+          "recordingsChecked": "Opslaglocatie “Opnamen” gecontroleerd: {{state}}.",
+          "choose": "Locatie kiezen…",
+          "cap": "In totaal maximaal",
+          "noCap": "zonder limiet",
+          "recordingsNone": "Voor opnamen is nog geen opslaglocatie ingesteld. Zolang je geen map kiest, start er geen opname.",
+          "readOnly": "Eerdere locaties, alleen-lezen tot ze leeg zijn. Hun opnamen blijven afspeelbaar; Slouchcat verplaatst niets.",
+          "readOnlyList": "Eerdere locaties van de opnamen",
+          "readOnlyUsed": "{{size}} aan opnamen"
         },
         "limits": {
           "title": "Reserve en volle schijven",
@@ -4508,7 +4560,24 @@
           "done_one": "{{number}} verweesde buffer verwijderd ({{size}}).",
           "done_other": "{{number}} verweesde buffers verwijderd ({{size}}).",
           "doneNone": "Er was niets op te ruimen.",
-          "notResponding": "Een opslaglocatie heeft niet gereageerd. Daar kunnen nog bestanden staan; Slouchcat ruimt ze op zodra de locatie weer reageert."
+          "notResponding": "Een opslaglocatie heeft niet gereageerd. Daar kunnen nog bestanden staan; Slouchcat ruimt ze op zodra de locatie weer reageert.",
+          "recordingOrphans_one": "Verweesde opnamebestanden: {{number}}",
+          "recordingOrphans_other": "Verweesde opnamebestanden: {{number}}",
+          "recordingTitle": "Verweesde opnamebestanden",
+          "recordingBody": "Bestanden in de locaties “Opnamen” die bij geen enkele opname horen, worden door Slouchcat alleen geteld, elke dag en bij “Controleren”. Ze worden pas verwijderd als je dat hier bevestigt. Bestanden van een opname raakt Slouchcat nooit aan.",
+          "recordingNone": "Geen verweesde opnamebestanden.",
+          "recordingCount_one": "{{number}} verweesd bestand, {{size}}.",
+          "recordingCount_other": "{{number}} verweesde bestanden, {{size}}.",
+          "recordingDelete": "Verweesde opnamebestanden verwijderen…",
+          "recordingAskTitle_one": "{{number}} verweesd opnamebestand verwijderen?",
+          "recordingAskTitle_other": "{{number}} verweesde opnamebestanden verwijderen?",
+          "recordingAsk": "Samen {{size}}. Ze horen bij geen enkele opname. Dit kan niet ongedaan worden gemaakt.",
+          "recordingConfirm": "Definitief verwijderen",
+          "recordingDeleted_one": "{{number}} verweesd opnamebestand verwijderd ({{size}}).",
+          "recordingDeleted_other": "{{number}} verweesde opnamebestanden verwijderd ({{size}}).",
+          "recordingChanged_one": "Niets verwijderd: het aantal is veranderd, nu is het {{number}} bestand. Controleer het en verwijder opnieuw.",
+          "recordingChanged_other": "Niets verwijderd: het aantal is veranderd, nu zijn het {{number}} bestanden. Controleer ze en verwijder opnieuw.",
+          "recordingSandbox": "In testmodus verwijdert Slouchcat niets buiten de cachemap."
         },
         "move": {
           "title": "Opslaglocatie “Timeshift” wijzigen",
@@ -4634,7 +4703,163 @@
             "markerWarn": "Kies dan een andere map. Bevestig alleen als niemand hem meer nodig heeft.",
             "rowDrive": "Of het de juiste schijf is, valt niet te bewijzen.",
             "rowMarker": "In de map staat het markeringsbestand van een andere opslaglocatie."
+          },
+          "recordings": {
+            "title": "Opslaglocatie “Opnamen” wijzigen",
+            "titleFirst": "Opslaglocatie “Opnamen” kiezen",
+            "renewTitle": "Opslaglocatie “Opnamen” opnieuw instellen",
+            "folders": "Mappen voor opnamen",
+            "folderHelp": "Je kunt kiezen uit de mappen die beschrijfbaar in de container zijn gekoppeld. Voor opnamen is een grote schijf geschikt. Slouchcat controleert de gekozen map voordat er iets verandert.",
+            "sandbox": "Deze server is een kopie. Zodat hij geen mappen van het origineel aanraakt, mogen opnamen hier alleen in de cachemap van de server staan.",
+            "contentsStep": "Bestaande opnamen",
+            "renewContentsStep": "Wat er gebeurt",
+            "contents": "Nieuwe opnamen gaan naar de nieuwe locatie; een lopende opname schrijft op de oude locatie verder tot het einde. Bestaande opnamen blijven op de oude locatie afspeelbaar. De oude locatie blijft als “alleen-lezen” vermeld tot ze leeg is. Slouchcat verplaatst geen enkele opname.",
+            "contentsFirst": "Er is nog geen locatie voor opnamen. Vanaf nu gaan alle nieuwe opnamen naar deze map.",
+            "stays": "Blijft op de oude locatie",
+            "confirm": "Nieuwe opnamen gaan vanaf nu naar deze map:",
+            "done": "Nieuwe opnamen gaan nu naar {{path}}.",
+            "renewContents": "Slouchcat maakt in deze map een nieuw markeringsbestand aan, een klein bestand waaraan het de map herkent. Daarna schrijft het weer naar deze map.",
+            "renewConfirm": "Slouchcat stelt de locatie voor opnamen in deze map opnieuw in:",
+            "renewDone": "De locatie voor opnamen is opnieuw ingesteld in {{path}}.",
+            "tmpfs": "Opnamen op een RAM-disk nemen geheugen in en gaan bij een herstart verloren. Voor opnamen is een schijf beter.",
+            "sameTitle": "Dezelfde locatie als Timeshift",
+            "same": "Deze map dient al als opslaglocatie “Timeshift”. Dat kan; beide delen dan de ruimte."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Voor opnamen is geen opslaglocatie ingesteld",
+            "body": "Zolang je geen map kiest, start er geen opname: geplande opnamen mislukken op hun starttijd, directe opnamen worden geweigerd. Slouchcat kiest nooit zelf een locatie."
+          },
+          "low": {
+            "title": "De opslaglocatie “Opnamen” is bijna vol",
+            "body": "De vrije ruimte komt in de buurt van de reserve. Maak ruimte vrij of kies een grotere schijf. Slouchcat neemt nog gewoon op."
+          },
+          "full": {
+            "title": "De opslaglocatie “Opnamen” is vol",
+            "body": "De vrije ruimte heeft de reserve bereikt. Slouchcat neemt niets nieuws op, lopende opnamen krijgen een gat. Het verwijdert niets uit zichzelf. De betrokken profielen en hun hoofdprofiel krijgen een melding. Maak ruimte vrij: daarna gaat het opnemen vanzelf verder."
+          },
+          "missing": {
+            "title": "De opslaglocatie “Opnamen” ontbreekt",
+            "body": "Slouchcat kan de map, het markeringsbestand ervan (daaraan herkent Slouchcat de map) of de oorspronkelijke schijf niet vinden. Misschien is een schijf niet gekoppeld. Slouchcat schrijft niet naar de schijf daaronder en ook niet naar een andere map: lopende opnamen krijgen een gat, nieuwe starten niet. Ontbreekt er een schijf, koppel die dan eerst; Slouchcat controleert elke 30 seconden en schrijft daarna verder."
+          },
+          "unwritable": {
+            "title": "De opslaglocatie “Opnamen” is niet beschrijfbaar",
+            "body": "Slouchcat kan in de map geen bestanden aanmaken en wijkt niet uit naar een andere map. Lopende opnamen krijgen een gat, nieuwe starten niet. Controleer de rechten van de map."
+          },
+          "notResponding": {
+            "title": "De opslaglocatie “Opnamen” reageert niet",
+            "body": "De schijf reageert al meer dan 20 seconden niet, bijvoorbeeld een hangende netwerkshare. Zolang schrijft Slouchcat geen nieuwe delen; lopende opnamen krijgen een gat."
+          }
+        },
+        "dvr": {
+          "missing": "Deze server levert geen instellingen voor opnamen.",
+          "principleTitle": "Zo werken opnamen",
+          "principleSummary": "originele kwaliteit, privé per profiel, quotum per account",
+          "principle": {
+            "quality": "Opnamen slaan het signaal op in de originele kwaliteit, zonder hercodering. Alle ontvangen audio- en ondertitelsporen blijven behouden.",
+            "retention": "De bewaartermijn is alleen een voorstel dat het formulier van een nieuwe opname vooraf invult. Automatisch verwijderd wordt alleen wat een profiel zelf heeft ingesteld.",
+            "quota": "Is het quotum van een account vol, dan neemt Slouchcat niet op en meldt het dat aan het profiel en het hoofdprofiel. Een lopende opname loopt door tot het einde, ook als ze daarbij boven het quotum uitgroeit; daarna worden nieuwe geweigerd.",
+            "unattended": "Opnamen lopen ook als niemand is aangemeld. Als beheerder zie je nooit de titels, zenders of tijden van opnamen van anderen."
+          },
+          "figures": "Opnamen in cijfers",
+          "running": "Lopen nu",
+          "scheduled": "Gepland",
+          "concurrent": "Maximaal tegelijk",
+          "noLimit": "Geen limiet",
+          "ownLimit": "Limiet",
+          "card": "Standaardwaarden voor opnamen",
+          "pre": "Standaardvoorloop",
+          "preHelp": "Zo vroeg vóór het begin start een nieuwe opname. Elke opname houdt de waarde waarmee ze is aangemaakt.",
+          "post": "Standaardnaloop",
+          "postHelp": "Zo lang na het einde loopt een nieuwe opname door.",
+          "noPadding": "Geen",
+          "retention": "Voorgestelde bewaartermijn",
+          "retentionHelp": "Alleen een voorstel. Elk profiel kiest de termijn per opname zelf.",
+          "retentionForever": "Tot het profiel verwijdert",
+          "retentionDays_one": "{{count}} dag",
+          "retentionDays_other": "{{count}} dagen",
+          "instant": "Langste directe opname “Tot ik stop”",
+          "instantHelp": "Daarna stopt een directe opname vanzelf.",
+          "followEpg": "Geplande opnamen aanpassen aan programmawijzigingen",
+          "followEpgHelp": "Lopende opnamen worden verlengd, nooit ingekort.",
+          "warmup": "Opwarmtijd in seconden",
+          "warmupHelp": "De ontvangst start {{seconds}} seconden voor het begin van de voorloop, zodat het eerste beeld op tijd binnen is.",
+          "warmupRange": "Voer de opwarmtijd in als geheel getal van {{min}} tot {{max}} seconden.",
+          "maxConcurrent": "Maximaal aantal gelijktijdige opnamen",
+          "maxConcurrentHelp": "Beschermt de hardware, niet de aanbieder. Is het aantal bereikt, dan start een volgende opname niet en wordt die gemeld als “Server bezet”. Een lopende opname stopt daardoor nooit.",
+          "maxConcurrentNumber": "Maximaal tegelijk",
+          "concurrentRange": "Voer het maximum in als geheel getal van 1 tot {{max}}.",
+          "timeZone": "Tijdzone van de server",
+          "timeZoneHelp": "Slouchcat plant in deze tijdzone. Alleen ter informatie.",
+          "rights": "Wie mag opnemen",
+          "rightsHelp": "Dat stel je per account in, met het quotum; het hoofdprofiel beslist voor zijn profielen.",
+          "rightsValue_one": "{{number}} van {{count}} account met live-tv",
+          "rightsValue_other": "{{number}} van {{count}} accounts met live-tv",
+          "toStorage": "Opslaglocatie, grenzen en standaardquotum onder “Opslag”",
+          "saved": "Standaardwaarden voor opnamen opgeslagen. Al geplande opnamen houden hun waarden."
+        },
+        "recordingLimits": {
+          "title": "Opnamen",
+          "timeshift": "Timeshift",
+          "cap": "Opnamen in totaal maximaal",
+          "capHelp": "Alle accounts samen. Zonder limiet telt alleen de vrije ruimte boven de reserve.",
+          "capNone": "Zonder limiet",
+          "capOwn": "Eigen limiet",
+          "capGb": "Limiet voor opnamen in GB",
+          "noLocation": "Limiet en reserve stel je in zodra er een opslaglocatie voor opnamen is ingesteld.",
+          "quota": "Standaardquotum per account in GB",
+          "quotaHelp": "Standaard 20 GB, ongeveer 5,5 uur HD bij 8 Mbit/s. Geldt voor elk account zonder eigen quotum.",
+          "gbRange": "Voer de GB in als getal, minimaal {{min}}.",
+          "saved": "Grenzen voor opnamen opgeslagen."
+        },
+        "recordingReserve": {
+          "bytes": "Minimaal vrij laten: opnamen, in GB",
+          "bytesHelp": "Standaard 20 GB. De grootste van de twee waarden blijft vrij.",
+          "pct": "Minimaal vrij laten: opnamen, in % van de schijf",
+          "pctHelp": "Standaard 5%. Een geheel getal van 0 tot 50.",
+          "noRoomTitle": "Boven deze reserve blijft geen ruimte over voor opnamen",
+          "noRoom": "Nieuwe opnamen starten dan niet, lopende krijgen een gat.",
+          "noneTitle": "Geen reserve",
+          "none": "Met 0 GB en 0% mogen opnamen de schijf helemaal vullen. Dan is er op deze schijf geen ruimte meer voor iets anders."
+        },
+        "usage": {
+          "title": "Gebruik per account",
+          "caption": "Ruimte in gebruik door opnamen per account",
+          "account": "Account",
+          "quota": "Quotum",
+          "used": "Gebruikt",
+          "share": "Aandeel",
+          "shareOf": "{{email}}: aandeel in het quotum",
+          "recordings": "Opnamen",
+          "forecast": "Gepland in de komende 7 dagen",
+          "forecastValue": "ca. {{size}}",
+          "state": "Toestand",
+          "states": {
+            "ok": "In orde",
+            "high": "Vanaf 90%",
+            "full": "Vol"
+          },
+          "actions": "Acties",
+          "change": "Quotum wijzigen…",
+          "changeLabel": "Quotum wijzigen… voor {{email}}",
+          "empty": "Nog geen enkel account heeft opnamen. Zodra een account met het recht “Opnamen” opneemt, staat hier wat het in gebruik heeft. Rechten en quotum stel je in bij de accounts.",
+          "sums": "Toegewezen {{assigned}} · gebruikt {{used}}.",
+          "sumsOf": "Toegewezen {{assigned}} van {{room}} · gebruikt {{used}}.",
+          "privacy": "Titels, profielen, zenders en tijden van de opnamen zie je niet.",
+          "overbookedTitle": "De quota overschrijden de opslag",
+          "overbooked": "Dat mag, zolang niet alle accounts hun quotum vullen. Is de opslag vol, dan neemt Slouchcat niets nieuws op en verwijdert het niets uit zichzelf.",
+          "dialogTitle": "Quotum van {{email}}",
+          "dialogLead_one": "De opnamen nemen nu {{size}} in ({{number}} opname). Meer zie je als beheerder niet.",
+          "dialogLead_other": "De opnamen nemen nu {{size}} in ({{number}} opnamen). Meer zie je als beheerder niet.",
+          "quotaGb": "Quotum in GB",
+          "quotaHelp": "De profielen van het account delen het quotum. Leeg betekent het standaardquotum van {{size}}.",
+          "quotaRange": "Voer het quotum in als getal in GB, minimaal {{min}}, of laat het veld leeg.",
+          "belowTitle": "Onder het huidige gebruik",
+          "below": "Er is {{used}} in gebruik. Nieuwe opnamen worden geweigerd tot het account ruimte vrijmaakt. Lopende opnamen lopen door tot het einde. Er wordt niets verwijderd.",
+          "save": "Opslaan",
+          "saved": "Quotum van {{email}}: {{size}}.",
+          "forecastNone": "niets gepland"
         }
       }
     },
@@ -5585,7 +5810,8 @@
         "audiobook": "Luisterboek",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Live-tv"
+        "live": "Live-tv",
+        "recording": "Opname"
       },
       "partial": {
         "streams": "Afspeelsessies ontbreken in de lijst totdat het verzoek weer slaagt.",
@@ -5594,6 +5820,7 @@
       "facts": {
         "device": "Apparaat",
         "quality": "Kwaliteit",
+        "technique": "Techniek",
         "reason": "Reden",
         "format": "Formaat",
         "source": "Bron",
@@ -5670,7 +5897,18 @@
         "stopConfirm": "Radio stoppen",
         "stopped": "Radio van {{profile}} gestopt."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Privéopname",
+        "hint": "Titel, zender en tijd zie je niet.",
+        "stopBody": "Het afspelen van de privéopname stopt binnen enkele seconden op het apparaat. De opname zelf blijft bestaan.",
+        "position": "Speelt een opname af"
+      },
+      "technique": {
+        "direct": "Direct",
+        "transcode": "Transcoderen",
+        "transcodeTo": "Transcoderen, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasts",
@@ -6572,7 +6810,7 @@
         "title": "Ontvangst"
       },
       "liveStorage": {
-        "title": "Timeshift en opslag"
+        "title": "Opnamen en opslag"
       }
     },
     "server": {
@@ -6782,6 +7020,18 @@
           "command": "Uitvoeren in de deploymap",
           "deployDir": "<deploy-map>",
           "files": "Als je de Compose-bestanden met -f opgeeft in plaats van met COMPOSE_FILE, voeg dan dezelfde -f-lijst toe."
+        },
+        "live": {
+          "title": "Er lopen opnamen",
+          "body": "{{what}}. Een update onderbreekt ze (een gat van ongeveer een minuut).",
+          "running_one": "{{count}} opname loopt",
+          "running_other": "{{count}} opnamen lopen",
+          "starting_one": "{{count}} begint in de komende 15 minuten",
+          "starting_other": "{{count}} beginnen in de komende 15 minuten",
+          "and": ", ",
+          "confirm": "Toch bijwerken",
+          "later": "Later",
+          "changedTitle": "Niet bijgewerkt: inmiddels lopen er opnamen"
         }
       },
       "activity": {
@@ -7580,7 +7830,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Pauzeren en terugspoelen, tot het moment van afstemmen.",
         "timeshiftLocked": "Timeshift heeft “Live-tv” nodig. Zet eerst live-tv aan.",
-        "timeshiftRevoke": "Bij het opslaan verwijdert Slouchcat de actieve buffers van de profielen. Wie nu kijkt, kijkt live verder."
+        "timeshiftRevoke": "Bij het opslaan verwijdert Slouchcat de actieve buffers van de profielen. Wie nu kijkt, kijkt live verder.",
+        "recordings": "Opnamen",
+        "recordingsHelp": "Privéopnamen van de profielen, binnen het quotum van het account. Het hoofdprofiel beslist voor zijn profielen.",
+        "recordingsLocked": "Opnamen hebben “Live-tv” nodig. Zet eerst live-tv aan.",
+        "recordingsRevoke": "Lopende opnamen eindigen als “afgebroken”. Geplande opnamen worden gepauzeerd. Bestaande opnamen blijven opgeslagen en tellen mee voor het quotum, maar de profielen zien ze niet tot het recht terugkomt.",
+        "revokeA12": "Het hoofdprofiel kan de opnamen van zijn profielen met een leeftijdsgrens nog zien en verwijderen, maar niet afspelen.",
+        "quota": "Quotum voor opnamen in GB",
+        "quotaHelp": "Leeg betekent het standaardquotum van {{size}}. De profielen van het account delen het.",
+        "quotaRange": "Voer het quotum in als getal in GB, minimaal 0,1, of laat het veld leeg.",
+        "usage_one": "Opnamen: {{used}} van {{quota}} · {{number}} opname",
+        "usage_other": "Opnamen: {{used}} van {{quota}} · {{number}} opnamen",
+        "overQuota": "Er is {{used}} in gebruik. Nieuwe opnamen worden geweigerd tot het account ruimte vrijmaakt. Er wordt niets verwijderd.",
+        "recordingsSummary": "Opnamen {{state}} ({{size}})",
+        "recordingsState": "Opnamen {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Quotum wijzigen"
       }
     },
     "backup": {
@@ -7669,7 +7934,8 @@
         "summary": "Bronnen en zenders, geen buffers",
         "holds": "Opnamen en buffers maken geen deel uit van de back-up. Bronnen, zenders, koppelingen en planningen worden wel geback-upt.",
         "secrets": "Een back-up zonder geheimen maakt de inloggegevens van de bronnen leeg. Na het herstellen voer je de toegang tot de bronnen opnieuw in.",
-        "epg": "Programmagegevens staan in een eigen bestand en worden na het herstellen opnieuw geladen."
+        "epg": "Programmagegevens staan in een eigen bestand en worden na het herstellen opnieuw geladen.",
+        "recordings": "Na een herstel blijven de geplande opnamen bestaan. Opnamen waarvan de bestanden ontbreken, staan bij hun profiel als “Bestanden ontbreken”."
       }
     },
     "restart": {
@@ -8367,14 +8633,24 @@
           "trigger": "interval van de EPG-bron, “Nu laden”, het toevoegen van een bron en “Toch overnemen”"
         },
         "livetv_epg_reconcile": {
-          "name": "Herinneringen aan programmawijzigingen aanpassen",
-          "description": "Stemt na een import de herinneringen af op de nieuwe programmagegevens: verschoven programma’s nemen hun herinnering mee, voor verdwenen programma’s volgt een melding.",
+          "name": "Herinneringen en opnamen aan programmawijzigingen aanpassen",
+          "description": "Stemt na een import de herinneringen en geplande opnamen af op de nieuwe programmagegevens: verschoven programma’s nemen ze mee, voor onduidelijke en verdwenen programma’s volgt een melding. Lopende opnamen worden alleen verlengd.",
           "trigger": "na elke import van programmagegevens"
         },
         "livetv_reminder_fire": {
           "name": "Herinnering bezorgen",
           "description": "Meldt een programma vóór de start in de meldingen en via de meldingskanalen van het account.",
           "trigger": "per herinnering op het gekozen tijdstip"
+        },
+        "livetv_dvr_retention": {
+          "name": "Bewaartermijnen van opnamen toepassen",
+          "description": "Geeft opnamen vrij voor verwijdering waarvan de termijn door het profiel zelf is gekozen en verstreken is. Lopende, geplande, op dit moment afgespeelde en bewaarde opnamen blijven staan. Een volle opslag of een vol quotum verwijdert nooit iets.",
+          "trigger": "Schema elk uur"
+        },
+        "livetv_dvr_purge": {
+          "name": "Bestanden van verwijderde opnamen verwijderen",
+          "description": "Verwijdert de bestanden van verwijderde opnamen bestand voor bestand, alleen in de locaties “Opnamen” en alleen de bestanden van die opnamen.",
+          "trigger": "nadat een profiel een opname heeft verwijderd of de termijn ervan is verstreken"
         }
       },
       "tabs": {
@@ -8408,7 +8684,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates gepauzeerd",
-      "livetvPause": "Pauzeren stopt imports, controles en herinneringen, nooit de ontvangst.",
+      "livetvPause": "Pauzeren stopt imports, controles, herinneringen en het verwijderen na een bewaartermijn, nooit de ontvangst en nooit een opname.",
       "filter": {
         "label": "Taaktypen filteren op status",
         "all": "Alle",
@@ -9332,7 +9608,9 @@
         "action": "Verwijderen",
         "title": "Profiel “{{name}}” verwijderen?",
         "body": "Voortgang en instellingen van dit profiel gaan verloren. Dit kan niet ongedaan worden gemaakt.",
-        "confirm": "Profiel verwijderen"
+        "confirm": "Profiel verwijderen",
+        "recordings_one": "Ook de opname ervan ({{size}}) wordt verwijderd; loopt die nog, dan stopt ze eerst.",
+        "recordings_other": "Ook de {{count}} opnamen ervan ({{size}}) worden verwijderd; lopende opnamen stoppen eerst."
       },
       "pin": {
         "set": "Pincode instellen",
@@ -9802,10 +10080,33 @@
       "startsAt": "{{title}} om {{time}} op {{channel}}",
       "movedTo": "{{title}} begint nu om {{time}} op {{channel}}",
       "gone": "{{title}} staat niet meer in de gids.",
-      "programme": "Een programma"
+      "programme": "Een programma",
+      "recordingDone": "{{title}} is opgenomen.",
+      "recordingIncomplete": "{{title}} is onvolledig opgenomen.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} wordt nu om {{time}} op {{channel}} opgenomen.",
+      "quotaProfile": "Een opname van {{profile}} is niet gemaakt: de opslag van het account is vol.",
+      "quotaProfileTitled": "{{title}} van {{profile}} is niet opgenomen: de opslag van het account is vol.",
+      "scheduleUnclear": "Voor {{title}} is het programma niet meer eenduidig. Kies het juiste.",
+      "scheduleConflict": "{{title}} heeft een conflict.",
+      "recordingDeleted": "Het hoofdprofiel heeft {{title}} verwijderd.",
+      "pinChanged": "Je pincode is gewijzigd door het hoofdprofiel.",
+      "channelGone_one": "De zender {{channel}} is verwijderd, je geplande opname is geannuleerd.",
+      "channelGone_other": "De zender {{channel}} is verwijderd, {{count}} geplande opnamen zijn geannuleerd."
     },
     "other": "Melding",
-    "otherBody": "Deze versie van de app kent dit soort melding nog niet."
+    "otherBody": "Deze versie van de app kent dit soort melding nog niet.",
+    "live_schedule_moved_recording": "Opname verschoven",
+    "live_recording_done": "Opname klaar",
+    "live_recording_incomplete": "Opname onvolledig",
+    "live_recording_failed": "Opname mislukt",
+    "live_recording_rejected": "Niet opgenomen",
+    "live_quota_rejected_profile": "Quotum vol",
+    "live_schedule_unclear": "Geplande opname onduidelijk",
+    "live_schedule_conflict": "Conflict bij een geplande opname",
+    "live_recording_deleted": "Opname verwijderd",
+    "live_channel_gone": "Zender verwijderd",
+    "profile_pin_changed": "Pincode gewijzigd"
   },
   "settings": {
     "devices": {
@@ -9928,7 +10229,9 @@
         "wish_review": "Wensen: goedkeuring nodig",
         "help": "Waarvoor een bericht wordt verstuurd.",
         "helpAdmin": "Waarvoor een bericht wordt verstuurd. “Fouten” is alleen voor beheerders.",
-        "live_reminder": "Live-tv: herinneringen"
+        "live_reminder": "Live-tv: herinneringen",
+        "live_recording_done": "Live-tv: opname klaar",
+        "live_recording_failed": "Live-tv: opname mislukt"
       },
       "unavailable": {
         "body": "De hoofdgebruiker stelt dit kanaal in bij Beheer onder Integraties.",
@@ -10888,7 +11191,16 @@
         "body": "Zenders verschijnen hier zodra de serverbeheerder ze heeft ingesteld."
       },
       "guideHint": "Wat er nu en straks op is",
-      "remindersHint": "Programma’s waaraan Slouchcat je herinnert"
+      "remindersHint": "Programma’s waaraan Slouchcat je herinnert",
+      "warnings_one": "{{count}} geplande opname vraagt je aandacht",
+      "warnings_other": "{{count}} geplande opnamen vragen je aandacht",
+      "recordingsRunning_one": "{{count}} loopt",
+      "recordingsRunning_other": "{{count}} lopen",
+      "recordingsHint": "Je opnamen bekijken en opruimen.",
+      "scheduled": "Gepland",
+      "scheduledCount_one": "{{count}} geplande opname",
+      "scheduledCount_other": "{{count}} geplande opnamen",
+      "scheduledHint": "Je geplande opnamen."
     },
     "channels": {
       "title": "Zenders",
@@ -11058,7 +11370,8 @@
       "chooseTime": "Kies een tijd",
       "overlayHint": "Enter: een lopend programma bekijken, bij een toekomstig de details · Esc of G sluit",
       "overlaySwitchHint": "Enter kijkt naar {{channel}} · Esc of G sluit",
-      "cellSwitch": "{{cell}}, Enter schakelt naar deze zender"
+      "cellSwitch": "{{cell}}, Enter schakelt naar deze zender",
+      "keysRecord": "In het raster: pijltoetsen van programma naar programma · Enter details · Spatie kijken · R opnemen · E herinneren · Shift+F10 menu · Home nu · Ctrl+←/→ 2 uur · Alt+Page Up/Down één dag · Tab verlaat het raster"
     },
     "player": {
       "label": "Live-tv-speler",
@@ -11144,7 +11457,8 @@
         "guide": "Gids over het beeld",
         "pause": "Pauzeren of hervatten, ook met de spatiebalk",
         "seek": "10 seconden terug of vooruit, 60 seconden met Shift",
-        "toLive": "Terug naar live, ook met de toets End"
+        "toLive": "Terug naar live, ook met de toets End",
+        "record": "Opnemen"
       },
       "listFiltered": "Gefilterde lijst",
       "audioButton": "Audio: {{track}}",
@@ -11186,7 +11500,8 @@
       "otherChannel": "Andere zender",
       "manageSources": "Bronnen beheren",
       "toStart": "Naar de startpagina",
-      "back": "Terug"
+      "back": "Terug",
+      "profileRequired": "Kies je profiel opnieuw."
     },
     "notFound": {
       "title": "Niet gevonden",
@@ -11245,7 +11560,64 @@
         "channelGone": "De zender bestond niet meer."
       },
       "deletesOn": "Wordt verwijderd op {{date}}",
-      "quota": "Opslag van het account: {{used}} van {{total}} gebruikt"
+      "quota": "Opslag van het account: {{used}} van {{total}} gebruikt",
+      "planned": "Gepland",
+      "plannedLabel": "Gepland: opname wijzigen",
+      "runningFor": "Neemt op · {{elapsed}}",
+      "runningLabel": "Neemt op · {{elapsed}}, menu van de opname",
+      "extend": "Verlengen tot het einde van het programma",
+      "stop": "Opname stoppen",
+      "stopHint": "Wat al is opgenomen, blijft bewaard",
+      "toMine": "Naar mijn opnamen",
+      "toMineHint": "Stopt het afspelen",
+      "toRecording": "Naar de opname",
+      "alreadyPlanned": "“{{title}}” is al gepland.",
+      "instant": {
+        "title": "Nu opnemen",
+        "lead": "{{channel}} · {{title}} (tot {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Geen programmagegevens",
+        "until": "Hoelang",
+        "toEnd": "Tot het programma eindigt ({{end}}, met naloop tot {{post}})",
+        "toEndPlain": "Tot het programma eindigt ({{end}})",
+        "untilStoppedPlain": "Tot ik stop",
+        "shiftedTitle": "Je kijkt achter op live.",
+        "shifted": "De opname begint bij het livepunt.",
+        "quotaTitle": "Geen ruimte vrij",
+        "quotaFull": "De opslag van je account is vol ({{used}} van {{quota}}). Verwijder opnamen om op te nemen.",
+        "quotaFullPlain": "De opslag van je account is vol. Verwijder opnamen om op te nemen.",
+        "started": "Opname loopt tot {{time}}.",
+        "startedOpen": "Opname loopt tot je die stopt."
+      },
+      "watchMine": "Je opname bekijken",
+      "scheduledLabel": "Opname gepland, wijzigen",
+      "recordingOpen": "Neemt op, naar de opname",
+      "recordTime": "Tijd opnemen",
+      "recordTimeRange": "Tijd opnemen, {{range}}",
+      "player": {
+        "label": "Opnamespeler",
+        "documentTitle": "{{title}} · Opname",
+        "recording": "Opname",
+        "ofProfile": "Opname van {{name}}",
+        "noProgress": "Voortgang wordt niet opgeslagen",
+        "whole": "Hele opname",
+        "padding": "Voorloop en naloop lichter",
+        "gaps_one": "{{count}} gat gearceerd",
+        "gaps_other": "{{count}} gaten gearceerd",
+        "running": "Opname loopt",
+        "toEdge": "Naar het nieuwste punt",
+        "loading": "“{{title}}” laden…",
+        "ended": "Einde van de opname",
+        "again": "Opnieuw",
+        "gone": "Deze opname bestaat niet meer.",
+        "notPlayable": "Deze opname kan op dit apparaat niet worden afgespeeld.",
+        "filesMissing": "De bestanden van deze opname ontbreken op de server. Ze kan niet worden afgespeeld.",
+        "transcodeOff": "Deze opname is op dit apparaat alleen met omzetting af te spelen, en omzetting staat op deze server nu uit.",
+        "resumeBody": "Je bent al begonnen met kijken naar deze opname.",
+        "resume": "Verder vanaf {{time}}",
+        "restart": "Vanaf het begin",
+        "fromPreRoll": "Vanaf het begin van de opname (met voorloop)"
+      }
     },
     "warn": {
       "quota": "Deze opname past waarschijnlijk niet in de opslag van het account.",
@@ -11296,7 +11668,8 @@
         "action": "Aanzetten",
         "cancel": "Annuleren"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Opnamen: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK pakt een rij op. Verplaats met ↑ en ↓, OK zet neer, Terug annuleert.",
@@ -11357,6 +11730,342 @@
     "channelProgramme": {
       "noEpg": "Voor deze zender zijn er geen programmagegevens.",
       "noDay": "Geen programmagegevens voor deze dag."
+    },
+    "recordings": {
+      "title": "Mijn opnamen",
+      "count_one": "{{count, number}} opname",
+      "count_other": "{{count, number}} opnamen",
+      "scheduledLink": "Gepland",
+      "scheduledCount": "Gepland ({{count, number}})",
+      "newRecording": "Nieuwe opname",
+      "profilesLink": "Opnamen van mijn profielen",
+      "filterLabel": "Filteren op toestand",
+      "filter": {
+        "all": "Alle",
+        "running": "Neemt op",
+        "completed": "Klaar",
+        "incomplete": "Onvolledig",
+        "failed": "Mislukt"
+      },
+      "sortLabel": "Sorteren",
+      "sort": {
+        "newest": "Nieuwste eerst",
+        "oldest": "Oudste eerst",
+        "channel": "Zender",
+        "title": "Titel",
+        "size": "Grootte",
+        "expiring": "Verloopt binnenkort"
+      },
+      "chooseStart": "Selecteren",
+      "chooseEnd": "Selectie beëindigen",
+      "chooseClear": "Selectie wissen",
+      "choose": "selecteren",
+      "chosen_one": "{{count, number}} geselecteerd · {{size}}",
+      "chosen_other": "{{count, number}} geselecteerd · {{size}}",
+      "bulkLabel": "Geselecteerde opnamen",
+      "bulkMenu": "Acties…",
+      "details": "Details",
+      "runningTitle": "Neemt nu op",
+      "gridTitle": "Opnamen",
+      "failedTitle": "Mislukt en niet opgenomen",
+      "more": "Meer laden",
+      "new": "Nieuw",
+      "watched": "Bekeken",
+      "filesMissing": "Bestanden ontbreken",
+      "remove": "Verwijderen",
+      "removeLabel": "“{{title}}” verwijderen",
+      "showAll": "Alle tonen",
+      "stopped": "Opname gestopt. Ze blijft bewaard.",
+      "stop": {
+        "continue": "Verder opnemen",
+        "keep": "Alleen stoppen, bewaren",
+        "question": "“{{title}}” wordt nog opgenomen. Stoppen en bewaren, of ook verwijderen?"
+      },
+      "from": "vanaf {{time}}",
+      "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
+      "writingSince": "Neemt op: {{range}} · tot nu toe {{size}}",
+      "cancelledBecause": "Afgebroken: {{reason}}",
+      "empty": {
+        "title": "Nog geen opnamen",
+        "body": "Plan opnamen in de programmagids of start er een in de speler.",
+        "filtered": "Geen opnamen met deze toestand."
+      },
+      "state": {
+        "scheduled": "Gepland",
+        "suspended": "Gepauzeerd",
+        "waiting": "Wacht op ontvangst",
+        "recording": "Neemt op",
+        "completed": "Klaar",
+        "incomplete": "Onvolledig",
+        "failed": "Mislukt",
+        "cancelled": "Afgebroken"
+      },
+      "kind": {
+        "instant": "Directe opname",
+        "single": "Eenmalig",
+        "manual": "Handmatig"
+      },
+      "fail": {
+        "quota_full": "Niet opgenomen: de opslag van het account was vol.",
+        "server_busy": "Niet opgenomen: de server was bezet.",
+        "channel_unavailable": "Niet opgenomen: de zender was niet beschikbaar.",
+        "source_unreachable": "Niet opgenomen: de zender was niet bereikbaar.",
+        "source_rejected": "Niet opgenomen: de bron accepteerde geen verbinding meer.",
+        "source_encrypted": "Niet opgenomen: de zender was versleuteld.",
+        "storage_full": "Niet opgenomen: op de server was geen opslag vrij voor opnamen.",
+        "storage_missing": "Niet opgenomen: de opslaglocatie voor opnamen ontbrak op de server.",
+        "server_not_running": "Niet opgenomen: de server draaide op dat moment niet.",
+        "unknown": "Niet opgenomen."
+      },
+      "cancel": {
+        "profile": "door jou gestopt",
+        "right_revoked": "recht ingetrokken",
+        "channel_deleted": "zender verwijderd",
+        "merged": "samengevoegd met een gelijke opname"
+      },
+      "gaps_one": "{{count, number}} gat, {{minutes, number}} minuten in totaal",
+      "gaps_other": "{{count, number}} gaten, {{minutes, number}} minuten in totaal",
+      "gapAt": "Van {{from}} tot {{to}}: {{reason}}",
+      "gapOpen": "Sinds {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "De zender was niet bereikbaar.",
+        "source_switched": "Overgeschakeld op een reservebron.",
+        "source_unreachable": "De zender was niet bereikbaar.",
+        "source_encrypted": "De zender was versleuteld.",
+        "storage_full": "Op de server was geen opslag vrij.",
+        "storage_missing": "De opslaglocatie voor opnamen ontbrak.",
+        "disk_too_slow": "De schijf was te traag.",
+        "server_not_running": "De server draaide niet.",
+        "stopped_by_admin": "De serverbeheerder heeft de zender direct beëindigd.",
+        "channel_disabled": "De zender is uitgeschakeld.",
+        "source_removed": "De bron van de zender is verwijderd."
+      },
+      "retention": {
+        "label": "Bewaren",
+        "fromEnd": "Gerekend vanaf het einde van de opname.",
+        "untilDeleted": "tot je verwijdert",
+        "days_one": "{{count, number}} dag",
+        "days_other": "{{count, number}} dagen",
+        "deleteAt": "Wordt verwijderd op {{date}}",
+        "unlimited": "Bewaard tot je verwijdert",
+        "unlimitedOther": "Bewaard tot verwijdering",
+        "kept": "Bewaard tot je verwijdert",
+        "title": "Bewaartermijn wijzigen",
+        "auto": "Slouchcat verwijdert verlopen opnamen automatisch, omdat je dat zo hebt ingesteld.",
+        "saved": "Bewaartermijn opgeslagen."
+      },
+      "usage": {
+        "title": "Opslag van het account: {{used}} van {{total}} gebruikt",
+        "label": "Opslag van het account",
+        "you": "Jij",
+        "own": "{{who}}: {{size}}",
+        "others": "Andere profielen: {{size}}",
+        "free": "Vrij: {{size}}",
+        "nearlyTitle": "De opslag van het account is bijna vol.",
+        "nearly": "Nieuwe opnamen kunnen worden geweigerd.",
+        "overTitle": "De opslag van het account is vol ({{used}} van {{total}}).",
+        "over": "De lopende opname is afgemaakt. Nieuwe opnamen worden geweigerd tot er weer ruimte vrij is."
+      },
+      "delete": {
+        "title": "Opname verwijderen?",
+        "titleMany": "Opnamen verwijderen?",
+        "titleAppointment": "Deze opname overslaan?",
+        "one": "“{{title}}” verwijderen?",
+        "oneSized": "“{{title}}” ({{size}}) verwijderen?",
+        "many_one": "{{count, number}} opname ({{size}}) verwijderen?",
+        "many_other": "{{count, number}} opnamen ({{size}}) verwijderen?",
+        "running": "“{{title}}” wordt nog opgenomen. Stoppen en verwijderen?",
+        "final": "Verwijderde opnamen kunnen niet worden hersteld.",
+        "owner": "{{name}} ziet de opname daarna niet meer.",
+        "appointment": "“{{title}}” op {{when}} niet opnemen?",
+        "confirm": "Verwijderen",
+        "stopOnly": "Alleen stoppen",
+        "stopAndDelete": "Stoppen en verwijderen",
+        "keep": "Bewaren",
+        "notRecord": "Niet opnemen",
+        "done": "Opname verwijderd.",
+        "doneAppointment": "De opname wordt niet gemaakt.",
+        "doneMany_one": "{{count, number}} opname verwijderd.",
+        "doneMany_other": "{{count, number}} opnamen verwijderd.",
+        "doneSkipped_one": "{{count, number}} opname verwijderd. {{running, number}} lopende opnamen blijven staan tot ze gestopt zijn.",
+        "doneSkipped_other": "{{count, number}} opnamen verwijderd. {{running, number}} lopende opnamen blijven staan tot ze gestopt zijn."
+      },
+      "detail": {
+        "state": "Toestand",
+        "facts": "Gegevens",
+        "when": "Wanneer",
+        "length": "Lengte",
+        "retention": "Bewaartermijn",
+        "origin": "Herkomst",
+        "lengthPadded": "{{length}}, waarvan {{pre}} min voorloop en {{post}} min naloop",
+        "sizeSoFar": "tot nu toe {{size}}",
+        "play": "Afspelen",
+        "resume": "Verder vanaf {{time}}",
+        "fromStart": "Vanaf het begin",
+        "retentionAction": "Bewaartermijn",
+        "stop": "Opname stoppen",
+        "delete": "Verwijderen",
+        "complete": "Volledig opgenomen.",
+        "incomplete": "Onvolledig: {{gaps}}.",
+        "noGaps": "Zonder gaten opgenomen",
+        "gapsHatched_one": "{{count, number}} gat gearceerd",
+        "gapsHatched_other": "{{count, number}} gaten gearceerd",
+        "now": "nu",
+        "legendPadding": "Voorloop en naloop",
+        "legendGap": "Gat",
+        "switched": "Om {{time}} overgeschakeld op een reservebron.",
+        "audio": "Geluid: {{names}}",
+        "subtitles": "Ondertiteling: {{names}}",
+        "trackUnknown": "onbekend",
+        "original": "Alle sporen van de hoofdstream blijven behouden. Er wordt altijd in de originele kwaliteit opgenomen.",
+        "notRecordedTitle": "Niet opgenomen",
+        "notRecorded": "Ondertiteling {{names}} (een apart spoor van de bron). Dit spoor zit niet in de opname.",
+        "filesMissing": "De bestanden van deze opname ontbreken op de server. Afspelen is niet meer mogelijk.",
+        "quotaReported": "Jij en het hoofdprofiel hebben een melding gekregen.",
+        "originInstant": "Directe opname",
+        "originPlanned": "{{kind}}, gepland op {{date}}",
+        "otherTitle": "Opname van {{name}}",
+        "otherPlay": "Je ziet ze als hoofdprofiel. Speel je ze af, dan wordt er geen voortgang opgeslagen, niet bij {{name}} en niet bij jou."
+      },
+      "plan": {
+        "title": "Opname plannen",
+        "changeTitle": "Opname wijzigen",
+        "pre": "Voorloop",
+        "post": "Naloop",
+        "standard": "Standaard ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Opname van {{from}} tot {{to}}",
+        "summarySize": "{{range}} · ongeveer {{size}}",
+        "summaryUnknown": "{{range}} · grootte onbekend",
+        "runningTitle": "Het programma is al bezig.",
+        "running": "Het programma loopt sinds {{time}}. De opname begint nu.",
+        "submit": "Opname plannen",
+        "fromNow": "Vanaf nu opnemen",
+        "saved": "“{{title}}” wordt opgenomen.",
+        "changedSaved": "Opname gewijzigd.",
+        "cancelRecording": "Opname annuleren",
+        "begun": "De voorloop is al begonnen. Voorloop en naloop kunnen niet meer worden gewijzigd.",
+        "past": "Dit programma is al voorbij.",
+        "noEpg": "Voor deze zender zijn er geen programmagegevens. Neem in plaats daarvan een tijd op.",
+        "changed": "De opname is intussen gewijzigd. Sluit het venster en probeer het opnieuw.",
+        "quotaFull": "In de opslag van je account is geen ruimte meer vrij. Verwijder opnamen om op te nemen.",
+        "storage": "Op de server is nu geen opslag voor opnamen gereed. De serverbeheerder kan dat wijzigen."
+      },
+      "manual": {
+        "title": "Handmatige opname",
+        "changeTitle": "Handmatige opname wijzigen",
+        "intro": "Een zender en een tijd, eenmalig.",
+        "channelSearch": "Zenders zoeken",
+        "channel": "Zender",
+        "chooseChannel": "Zender kiezen…",
+        "date": "Datum",
+        "begin": "Begin",
+        "end": "Einde",
+        "nextDay": "De opname eindigt de volgende dag.",
+        "name": "Naam",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Kies een zender, een datum, een begin en een einde."
+      },
+      "scheduled": {
+        "title": "Gepland",
+        "count_one": "{{count, number}} geplande opname",
+        "count_other": "{{count, number}} geplande opnamen",
+        "caption": "Gepland {{day}}",
+        "time": "Tijd",
+        "channel": "Zender",
+        "programme": "Programma",
+        "kind": "Soort",
+        "state": "Toestand",
+        "actions": "Acties",
+        "padding": "Voorloop {{pre}} · naloop {{post}} min",
+        "noPadding": "zonder voorloop en naloop",
+        "soon_one": "Start over {{count, number}} min",
+        "soon_other": "Start over {{count, number}} min",
+        "warning": "Waarschuwing: {{kind}}",
+        "note": "Opmerking: {{kind}}",
+        "edit": "Wijzigen",
+        "editLabel": "Wijzigen: “{{title}}”",
+        "cancel": "Annuleren",
+        "cancelLabel": "Annuleren: “{{title}}” niet opnemen",
+        "expected": "Verwachte grootte",
+        "about": "ongeveer {{size}}",
+        "sizeUnknown": "grootte onbekend",
+        "adjusted": "Aangepast aan het programma",
+        "adjustedText": "Tijd aangepast: nu {{now}} in plaats van {{before}}",
+        "empty": "Geen opnamen gepland.",
+        "warned_one": "{{count, number}} geplande opname met waarschuwingen",
+        "warned_other": "{{count, number}} geplande opnamen met waarschuwingen",
+        "warnedBody": "Bekijk wat een opname in de weg staat."
+      },
+      "warnings": {
+        "title": "Conflicten en waarschuwingen",
+        "count_one": "{{count, number}} opmerking",
+        "count_other": "{{count, number}} opmerkingen",
+        "open": "Waarschuwingen bekijken",
+        "intro": "Slouchcat kent geen ontvangers en geen limiet per aanbieder. Twee opnamen tegelijk zijn geen conflict; hier staat wat een opname verder in de weg staat.",
+        "affected": "Betrokken opnamen",
+        "tidy": "Opnamen opruimen",
+        "otherChannel": "Andere zender kiezen",
+        "choose": "Programma kiezen…",
+        "chooseTitle": "Programma kiezen",
+        "chooseSubmit": "Dit programma opnemen",
+        "candidates": "Gevonden programma’s",
+        "noCandidates": "In de gids is op dit moment geen passend programma te vinden.",
+        "chosen": "Programma gekozen. De opname volgt het.",
+        "ok": "OK",
+        "hidden": "Opmerking verborgen.",
+        "emptyTitle": "Alles in orde.",
+        "empty": "Geen enkele geplande opname heeft een waarschuwing.",
+        "toScheduled": "Naar de geplande opnamen"
+      },
+      "warningKind": {
+        "quota": "Quotum",
+        "storage": "Serveropslag",
+        "server_busy": "Server bezet",
+        "channel_gone": "Zender niet beschikbaar",
+        "programme_gone": "Niet meer in de gids",
+        "single_stream": "Maar één verbinding",
+        "overlap": "Overlapping",
+        "duplicate": "Dubbel gepland",
+        "time_changed": "Tijd gewijzigd",
+        "dst_gap": "Zomer- en wintertijd"
+      },
+      "warning": {
+        "quota": "Je quotum is waarschijnlijk niet genoeg. Is er bij de start niet genoeg vrij, dan wordt de opname niet gemaakt en krijg je een melding.",
+        "quotaBytes": "Je quotum is waarschijnlijk niet genoeg ({{free}} vrij, {{needed}} nodig). Is er bij de start niet genoeg vrij, dan wordt de opname niet gemaakt en krijg je een melding.",
+        "storage": "Op de server raakt de opslag voor opnamen krap. De opname kan een gat krijgen. De serverbeheerder is op de hoogte gebracht.",
+        "server_busy": "Op dit tijdstip zijn er op de server al veel opnamen gepland. Is er niet genoeg capaciteit, dan wordt deze opname niet gemaakt.",
+        "channel_gone": "{{channel}} wordt niet meer aangeboden. De opname kan niet starten.",
+        "programme_gone": "“{{title}}” staat niet meer in het programma van {{channel}} ({{date}}). De opname loopt toch op de oude tijd.",
+        "ambiguous": "Het programma is gewijzigd en “{{title}}” is niet met zekerheid terug te vinden. De opname loopt op de oude tijd.",
+        "single_stream": "Deze bron staat op dit moment maar één verbinding toe. Loopt er tijdens de opname een andere zender van deze bron, dan wordt er niets opgenomen.",
+        "overlap": "“{{title}}” overlapt met een andere opname. Beide worden opgenomen.",
+        "overlapWith": "“{{title}}” en “{{other}}” ({{otherRange}}) overlappen. Beide worden opgenomen.",
+        "duplicate": "“{{title}}” is al gepland.",
+        "duplicateWith": "“{{title}}” is al gepland ({{when}}, {{channel}}).",
+        "time_changed": "Nieuwe tijd na een programmawijziging: {{range}}. Aangepast.",
+        "time_changedFrom": "Nieuwe tijd na een programmawijziging: {{range}}, eerder begon het om {{before}}. Aangepast.",
+        "dst_gap": "De tijd van deze opname valt in de overgang naar of van de zomertijd. Ze neemt {{range}} op volgens de nieuwe kloktijd."
+      },
+      "profiles": {
+        "title": "Opnamen van mijn profielen",
+        "intro": "Hier zie je de opnamen van de profielen met een leeftijdsgrens. Opnamen van profielen zonder leeftijdsgrens blijven privé.",
+        "toProfiles": "Profielen",
+        "noPlay": "Om ze af te spelen, heeft je profiel zelf live-tv nodig.",
+        "noPlayBody": "Bekijken en verwijderen kan wel, zo maak je opslag vrij.",
+        "scheduled_one": "{{count, number}} gepland",
+        "scheduled_other": "{{count, number}} gepland",
+        "caption": "Opnamen van {{name}}",
+        "plannedCaption": "Geplande opnamen van {{name}}",
+        "noRecordings": "{{name}} heeft geen opnamen.",
+        "noScheduled": "Geen geplande opnamen.",
+        "readOnly": "Alleen {{name}} kan de geplande opnamen wijzigen.",
+        "empty": "De profielen {{names}} hebben geen opnamen.",
+        "playLabel": "“{{title}}” afspelen",
+        "deleteLabel": "“{{title}}” verwijderen"
+      },
+      "sizeSoFar": "tot nu toe {{size}}"
     }
   }
 }

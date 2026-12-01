@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -63,8 +64,14 @@ func (m *Manager) hanging(id int64, path string) {
 // second one hangs. ctx ends when the caller gives up; fn checks it before it writes, so nothing
 // is written late. fn never runs another step on the same folder.
 func step[T any](m *Manager, path string, fn func(ctx context.Context) (T, error)) (T, error) {
+	return stepOwned(m, path, fn, nil)
+}
+
+// stepOwned is step for a result that holds something to release (an open root): when the caller
+// gave up before it took the result, discard gets it (review N-3). discard may be nil.
+func stepOwned[T any](m *Manager, path string, fn func(ctx context.Context) (T, error), discard func(T)) (T, error) {
 	var zero T
-	hangs := fmt.Errorf("live storage: %w", timeshift.ErrNotResponding)
+	hangs := fmt.Errorf("live storage: %w", m.role.notResponding)
 	w := m.worker(path)
 	for got := false; !got; {
 		if w.stuck(m.stepTimeout) {
@@ -90,10 +97,20 @@ func step[T any](m *Manager, path string, fn func(ctx context.Context) (T, error
 		err error
 	}
 	done := make(chan result, 1)
+	var handOff sync.Mutex // orders the hand-over of the result against the caller giving up
+	gone := false
 	go func() {
 		v, err := fn(ctx)
 		w.since.Store(0)
 		<-w.slot
+		handOff.Lock()
+		defer handOff.Unlock()
+		if gone {
+			if discard != nil && err == nil {
+				discard(v)
+			}
+			return
+		}
 		done <- result{v, err}
 	}()
 	run := time.NewTimer(m.stepTimeout)
@@ -102,6 +119,16 @@ func step[T any](m *Manager, path string, fn func(ctx context.Context) (T, error
 	case r := <-done:
 		return r.v, r.err
 	case <-run.C:
+		handOff.Lock()
+		defer handOff.Unlock()
+		gone = true
+		select {
+		case r := <-done: // it came at the same moment: nobody takes it
+			if discard != nil && r.err == nil {
+				discard(r.v)
+			}
+		default:
+		}
 		return zero, hangs
 	}
 }
@@ -122,4 +149,6 @@ func (m *Manager) free(path string) (free, total uint64, err error) {
 	return s.free, s.total, err
 }
 
-func hangs(err error) bool { return errors.Is(err, timeshift.ErrNotResponding) }
+func hangs(err error) bool {
+	return errors.Is(err, timeshift.ErrNotResponding) || errors.Is(err, errRecordingsNotResponding)
+}

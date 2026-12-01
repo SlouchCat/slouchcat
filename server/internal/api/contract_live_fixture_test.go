@@ -18,6 +18,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/live/storage"
@@ -95,6 +96,12 @@ type liveServices struct {
 	storageOther string
 	storageBase  string
 	free         *atomic.Int64
+	// Stage 5 (nil without liveOptions.recordings): the location «Aufnahmen» on the same folders and
+	// test free space as «Timeshift» (no row until a test chooses one, Z-3), the writers and the
+	// recording service, wired as in main.
+	recStorage *storage.Recordings
+	recorder   *dvr.Recorder
+	recordings *dvr.Service
 }
 
 // The volume of the test free space: 1000 GB, of which 400 GB are free at the start.
@@ -109,11 +116,28 @@ func (l *liveServices) wireTimeshift(o *Options) {
 	o.LiveSeek, o.LiveStorage = l.sess, l.storage
 }
 
+// wireRecordings sets the services of stage 5 in o as main does: the recordings, the use of a
+// profile, the update warning and the location «Aufnahmen».
+func (l *liveServices) wireRecordings(o *Options) {
+	if l.recordings == nil {
+		return
+	}
+	o.LiveRecordings, o.ProfileLiveUsage, o.LiveRecordingAdmin, o.LiveRecordingStorage = l.recordings, l.recordings, l.recordings,
+		l.recStorage
+}
+
 // newLiveStorage builds a Manager on the database of f with the folders below base: the cache, the
 // config and a further folder fiktiv-ssd, which the mount table of the Manager names as a mount of
 // its own beside «/». The media folders are those of f, the free space is the test free space free.
 // In sandbox mode only the folder of the factory is a location (W-3).
 func newLiveStorage(t testing.TB, f *vistest.Fixture, base string, free *atomic.Int64, sandbox bool) *storage.Manager {
+	t.Helper()
+	return storage.New(f.DB, liveStorageOptions(t, f, base, free, sandbox))
+}
+
+// liveStorageOptions are the options of both roles of newLiveStorage: the folders below base, the
+// mount table with fiktiv-ssd, the media folders of f and the test free space.
+func liveStorageOptions(t testing.TB, f *vistest.Fixture, base string, free *atomic.Int64, sandbox bool) storage.Options {
 	t.Helper()
 	cache, config, other := filepath.Join(base, "cache"), filepath.Join(base, "config"), filepath.Join(base, "fiktiv-ssd")
 	for _, dir := range []string{cache, config, other} {
@@ -127,7 +151,7 @@ func newLiveStorage(t testing.TB, f *vistest.Fixture, base string, free *atomic.
 	}
 	defer d.Close()
 	mountID := fdMountID(t, d)
-	return storage.New(f.DB, storage.Options{CacheDir: cache, ConfigDir: config, Sandbox: sandbox,
+	return storage.Options{CacheDir: cache, ConfigDir: config, Sandbox: sandbox,
 		MediaRoots: func(context.Context) ([]string, error) { return []string{f.MediaDir}, nil },
 		Free: func(string) (uint64, uint64, error) {
 			return uint64(max(free.Load(), 0)), uint64(liveStorageTotal), nil
@@ -136,7 +160,7 @@ func newLiveStorage(t testing.TB, f *vistest.Fixture, base string, free *atomic.
 			return []storage.Mount{{ID: -1, Device: "0:1", Root: "/", Point: "/", FSType: "ext4"},
 				{ID: mountID, Device: "0:2", Root: "/", Point: other, FSType: "ext4"}}, nil
 		},
-		Logger: vistest.Logger()})
+		Logger: vistest.Logger()}
 }
 
 // fdMountID is the id of the mount the open file f lies on (proc(5), fdinfo), as package storage
@@ -222,6 +246,9 @@ type liveOptions struct {
 	// timeshift builds the location «Timeshift» and the pool of session buffers of stage 4 as in
 	// main, with these test values of the pool (Z-1); nil leaves both out, as before stage 4.
 	timeshift *timeshift.Options
+	// recordings builds the location «Aufnahmen», the writers and the recording service of stage 5
+	// as in main (needs timeshift: the same folders and test free space); false leaves them out.
+	recordings bool
 }
 
 // liveFixtureLookup resolves the hostnames of fixed targets in the fixture without DNS: only
@@ -309,6 +336,26 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 			t.Fatal(err)
 		}
 	}
+	// Stage 5 as in main: the location «Aufnahmen» without a row (Z-3), its use per account from the
+	// recording service, the writers on the byte budget of the stream management.
+	var (
+		recStore *storage.Recordings
+		recorder *dvr.Recorder
+		dvrSvc   *dvr.Service
+	)
+	if o.recordings && o.timeshift != nil {
+		ro := liveStorageOptions(t, f, base, free, false)
+		ro.Accounts = func(ctx context.Context) ([]model.LiveStorageAccount, error) { return dvrSvc.StorageAccounts(ctx) }
+		if o.notify != nil {
+			ro.Notifier = o.notify
+		}
+		recStore = storage.NewRecordings(f.DB, ro)
+		if err := recStore.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		recorder = dvr.NewRecorder(dvr.Options{DB: f.DB, Space: recStore, Budget: streams.RecordingBudget(), Logger: log})
+		streams.SetRecorder(recorder)
+	}
 	cat.OnReceptionChange(func(c catalog.ReceptionChange) {
 		if c.SourceID != 0 {
 			streams.SourceTouched(c.SourceID)
@@ -343,10 +390,32 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	if o.notify != nil {
 		rem = reminder.New(reminder.Options{DB: f.DB, Channels: viewer, Programmes: guide, Notifier: o.notify, Queue: queue, Log: log})
 	}
-	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: f.DB,
+	ao := live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: f.DB,
 		Containment: model.LiveContainment{Reason: "landlock_missing"}, EPG: epgSvc, Timeshift: liveAdminTimeshift(pool),
 		Storage:         liveAdminStorage(space),
-		RemindersPaused: func(ctx context.Context) (bool, error) { return queue.TypePaused(ctx, reminder.JobFire) }})
+		RemindersPaused: func(ctx context.Context) (bool, error) { return queue.TypePaused(ctx, reminder.JobFire) }}
+	if recorder != nil {
+		so := dvr.ServiceOptions{DB: f.DB, Recorder: recorder, Streams: streams.RecordingStreams(), Space: recStore, Channels: viewer,
+			Programmes: epg.RecordingProgrammes{Guide: guide}, Queue: queue, Logger: log, Location: liveZurich(), Blocked: rights.Blocked,
+			EndPlayback: sess.EndRecording, SingleStream: streams.SingleStream, GOP: streams.GOP}
+		if o.notify != nil {
+			so.Notifier = o.notify
+		}
+		dvrSvc = dvr.NewService(so)
+		sess.WithRecordings(live.NewRecordingSource(dvrSvc, recorder))
+		viewer.WithHomeCounts(dvrSvc.HomeCounts)
+		rights.WithRecordings(dvrSvc)
+		if rem != nil {
+			rem.OnReconcile(dvrSvc.Reconcile)
+		}
+		cat.OnChannelChange(func(c catalog.ChannelChange) {
+			if c.Deleted {
+				dvrSvc.ChannelGone(context.Background(), c.ChannelID)
+			}
+		})
+		ao.Recordings, ao.Recorder, ao.RecordingStorage, ao.TimeZone = dvrSvc, recorder, recStore, "Europe/Zurich"
+	}
+	la := live.NewAdmin(ao)
 	if adm != nil {
 		adm.WithLiveWatch(sess).WithLive(la)
 	}
@@ -356,15 +425,26 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		if pool != nil {
 			a.WithLiveTimeshiftRevoked(rights.TimeshiftRevoked)
 		}
+		if dvrSvc != nil {
+			a.WithLiveRecordChanged(rights.RecordChanged).WithLiveProfileDeleting(dvrSvc.ProfileDeleting).
+				WithLiveAccountDeleting(dvrSvc.AccountDeleting).WithProfilePinReplaced(func(ctx context.Context, _, profileID int64) {
+				_ = sess.EndProfile(ctx, profileID, "")
+			})
+		}
 	}
 	if pool != nil {
 		if err := la.ApplyTimeshift(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if dvrSvc != nil {
+		if err := dvrSvc.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	runs := 2
-	done := make(chan struct{}, 4)
+	done := make(chan struct{}, 5)
 	go func() { _ = streams.Run(ctx); done <- struct{}{} }()
 	go func() { _ = sess.Run(ctx); done <- struct{}{} }()
 	if pool != nil {
@@ -372,7 +452,14 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		go func() { space.Run(ctx); done <- struct{}{} }()
 		go func() { _ = pool.Run(ctx); done <- struct{}{} }()
 	}
+	if recStore != nil {
+		runs++
+		go func() { recStore.Run(ctx); done <- struct{}{} }()
+	}
 	t.Cleanup(func() {
+		if dvrSvc != nil {
+			dvrSvc.Close() // the planner first, as in main
+		}
 		cancel()
 		for range runs {
 			<-done
@@ -381,12 +468,16 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 			pool.Close()
 			space.Close()
 		}
+		if recStore != nil {
+			recStore.Close()
+		}
 		if alerts != nil {
 			alerts.Wait()
 		}
 	})
 	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights, epg: epgSvc, mapping: mapping,
-		guide: guide, rem: rem, alerts: alerts, storage: space, pool: pool, storageOther: other, storageBase: base, free: free}
+		guide: guide, rem: rem, alerts: alerts, storage: space, pool: pool, storageOther: other, storageBase: base, free: free,
+		recStorage: recStore, recorder: recorder, recordings: dvrSvc}
 }
 
 type fixtureRunning struct{ s *live.Service }

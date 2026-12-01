@@ -22,6 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +81,14 @@ import java.util.Locale
  * The tabs of the area (`14` 1.1): Start and Sender; since stage 2 Programm and Erinnerungen on a
  * server with the programme guide (Aufnahmen come with stage 5).
  */
-enum class LiveTab { Start, Channels, Guide, Reminders }
+enum class LiveTab { Start, Channels, Guide, Recordings, Reminders }
+
+/**
+ * Whether the chip row shows «Aufnahmen» (stage 5): the server says the profile has the right
+ * «Aufnahmen» (`SessionInfo.live.recordings`); `LiveTvFeature` provides it around the pages of the
+ * area, a page in a test without it shows no such tab.
+ */
+val LocalLiveRecordingsTab = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** The logo of [channel] on its own server; empty without a stored logo (the initials stand in). */
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): ImageSet {
@@ -168,15 +180,30 @@ fun Resources.liveListText(message: LiveListMessage): String? = when (message) {
 /**
  * The chip row of the area under the bar (`14` 1.1 Handy-App: `SlouchcatChip` row, scrolls
  * sideways): Start and Sender; [guide] (a server with the programme guide) adds Programm and
- * Erinnerungen. The chosen tab is marked and says so.
+ * Erinnerungen, [recordings] (stage 5, the right «Aufnahmen») adds Aufnahmen. The chosen tab is
+ * marked and says so.
  */
 @Composable
-fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) {
+fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false, recordings: Boolean = LocalLiveRecordingsTab.current) {
     val label = stringResource(R.string.live_tabs_label)
+    val scroll = rememberScrollState()
+    // Where the chosen tab lies in the row; the row scrolls so it is wholly in view (review M4:
+    // «Aufnahmen» lay beyond the edge at 360 dp).
+    var chosen by remember { androidx.compose.runtime.mutableStateOf<IntRange?>(null) }
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { gutter().roundToPx() }
+    androidx.compose.runtime.LaunchedEffect(chosen, scroll.viewportSize) {
+        val range = chosen ?: return@LaunchedEffect
+        val view = scroll.viewportSize
+        if (view <= 0) return@LaunchedEffect
+        when {
+            range.last + edge > scroll.value + view -> scroll.scrollTo(range.last + edge - view)
+            range.first - edge < scroll.value -> scroll.scrollTo((range.first - edge).coerceAtLeast(0))
+        }
+    }
     Row(
         modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .padding(horizontal = gutter())
             .semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,14 +211,29 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
     ) {
         // With their icons (as on the TV): the tabs never look like the day or filter chips of a page.
         val tabs = listOf(Triple(LiveTab.Start, R.string.live_tabs_start, SlouchcatIcon.Home), Triple(LiveTab.Channels, R.string.live_tabs_channels, SlouchcatIcon.List)) +
-            if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid), Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList()
+            (if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid)) else emptyList()) +
+            // Stage 5: «Aufnahmen» only with the right (`14` 0 Grundsatz 1), between Programm and Erinnerungen as in the mockup.
+            (if (recordings) listOf(Triple(LiveTab.Recordings, R.string.live_tabs_recordings, SlouchcatIcon.Film)) else emptyList()) +
+            (if (guide) listOf(Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList())
         for ((value, text, icon) in tabs) {
             SlouchcatChip(
                 stringResource(text),
                 selected = value == tab,
                 onClick = { onTab(value) },
                 icon = icon,
-                modifier = Modifier.heightIn(min = 48.dp).semantics { selected = value == tab },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .then(
+                        if (value == tab) {
+                            Modifier.onPlaced { placed ->
+                                val x = placed.positionInParent().x.toInt()
+                                chosen = x..(x + placed.size.width)
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .semantics { selected = value == tab },
             )
         }
     }
@@ -441,7 +483,12 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onWatch: () -> Unit, mod
 
 /** A shortcut of LS-01 («Alle Sender», «Meine Sender»; `LinkCard` of the mockup as a 2 × 2 grid on the phone). */
 @Composable
-fun LiveShortcut(title: String, hint: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LiveShortcut(title: String, hint: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    LiveShortcut(title, hint, icon.vector, onClick, modifier)
+
+/** [LiveShortcut] with an icon of the live area's own set (the record symbol, stage 5). */
+@Composable
+fun LiveShortcut(title: String, hint: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -455,7 +502,7 @@ fun LiveShortcut(title: String, hint: String, icon: SlouchcatIcon, onClick: () -
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = c.tx2)
+        SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = c.tx2, modifier = if (icon === RecordingIcons.Record) Modifier.testTag(RECORD_ICON) else Modifier)
         Text(title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(hint, style = SlouchcatType.caption, color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

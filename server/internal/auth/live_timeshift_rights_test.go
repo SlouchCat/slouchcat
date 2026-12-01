@@ -57,8 +57,8 @@ func TestLiveTimeshiftFactorySetting(t *testing.T) {
 		t.Errorf("guest: account %v, profile %v, rights %+v; want off, on, live TV without timeshift",
 			guest.Account.CanLiveTimeshift, guest.Profile.CanLiveTimeshift, r)
 	}
-	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTimeshift}) {
-		t.Errorf("guest profile liveCapped = %v, want [timeshift]", guest.Profile.LiveCapped)
+	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTimeshift, model.LiveCappedRecordings}) {
+		t.Errorf("guest profile liveCapped = %v, want [timeshift recordings]", guest.Profile.LiveCapped)
 	}
 	inv, err = s.CreateInvitation(ctxOn(deviceA), ownerSess.Account, model.InvitationRequest{MaxRating: 12, AllLibraries: true, LiveTV: true, LiveTimeshift: true})
 	if err != nil || !inv.LiveTimeshift {
@@ -72,8 +72,8 @@ func TestLiveTimeshiftFactorySetting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !child.Account.CanLiveTimeshift || child.Profile.CanLiveTimeshift || len(child.Profile.LiveCapped) != 0 {
-		t.Errorf("guest at 12: account %v, profile %v, capped %v; want on, off, none",
+	if !child.Account.CanLiveTimeshift || child.Profile.CanLiveTimeshift || !slices.Equal(child.Profile.LiveCapped, []string{model.LiveCappedRecordings}) {
+		t.Errorf("guest at 12: account %v, profile %v, capped %v; want on, off, only recordings (stage 5)",
 			child.Account.CanLiveTimeshift, child.Profile.CanLiveTimeshift, child.Profile.LiveCapped)
 	}
 	// An account with the ceiling 12 makes every new profile one with an age limit (AK-L-326).
@@ -149,6 +149,8 @@ func TestLiveTimeshiftTruthTable(t *testing.T) {
 					if !accTS {
 						capped = append(capped, model.LiveCappedTimeshift)
 					}
+					// The guest account never gets «Aufnahmen» here (stage 5).
+					capped = append(capped, model.LiveCappedRecordings)
 					if !slices.Equal(guest.Profile.LiveCapped, capped) {
 						t.Errorf("%s: liveCapped %v, want %v", name, guest.Profile.LiveCapped, capped)
 					}
@@ -185,7 +187,7 @@ func TestLiveTimeshiftCapAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	kid, err := s.CreateProfile(ctxOn(deviceA), guest, model.ProfileInput{Name: new("Kind"), MaxRating: new(6), CanLiveTV: new(true), CanLiveTimeshift: new(true)})
-	if err != nil || !kid.CanLiveTimeshift || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTimeshift}) {
+	if err != nil || !kid.CanLiveTimeshift || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTimeshift, model.LiveCappedRecordings}) {
 		t.Fatalf("profile above the cap = %+v, %v; want stored and capped", kid, err)
 	}
 	kidSess, err := s.SelectProfile(ctxOn(deviceA), guest, kid.ID, "")

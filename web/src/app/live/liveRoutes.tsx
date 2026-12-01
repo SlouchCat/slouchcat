@@ -4,13 +4,14 @@ import {
   validateLiveGuideSearch,
   validateLiveProgrammeSearch,
 } from '@/features/live/guideSearch';
+import { validateLiveRecordingsSearch } from '@/features/live/recordings/search';
 import { validateLiveChannelsSearch, validateLiveWatchSearch } from '@/features/live/search';
 import { loadSpatialNavigation } from '@/ui';
 
 /**
  * The pages of live TV for viewers (concept 28, 14 section 2) below the app header: the start,
  * the channels and «Meine Sender» (stage 1a), the guide, its search, the details of a programme,
- * the programme of a channel and the reminders (stage 2). Without the effective right the server answers 404
+ * the programme of a channel and the reminders (stage 2), the recordings (stage 5). Without the effective right the server answers 404
  * and the pages show «Nicht gefunden» (rule 12). The router only mounts them.
  */
 export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
@@ -78,6 +79,52 @@ export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
       'LiveRemindersPage',
     ),
   });
+  // Stage 5 (14 section 2, LS-08, LS-09, LS-11, LS-12, LS-14): without the right «Aufnahmen» the
+  // server answers 404 and the pages show «Nicht gefunden»; the primary profile reaches LS-14 and
+  // the recordings of its profiles also without its own «Live-TV» (A-12). «Profile» before the
+  // recording: a static segment wins over `$recordingId`.
+  const recordings = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/recordings',
+    // state and sort; anything else is dropped.
+    validateSearch: validateLiveRecordingsSearch,
+    component: lazyRouteComponent(
+      () => import('@/features/live/recordings/RecordingsPage'),
+      'RecordingsPage',
+    ),
+  });
+  const recordingProfiles = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/recordings/profiles',
+    component: lazyRouteComponent(
+      () => import('@/features/live/recordings/ProfileRecordingsPage'),
+      'ProfileRecordingsPage',
+    ),
+  });
+  const recording = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/recordings/$recordingId',
+    component: lazyRouteComponent(
+      () => import('@/features/live/recordings/RecordingDetailPage'),
+      'RecordingDetailPage',
+    ),
+  });
+  const scheduled = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/scheduled',
+    component: lazyRouteComponent(
+      () => import('@/features/live/recordings/ScheduledPage'),
+      'ScheduledPage',
+    ),
+  });
+  const warnings = createRoute({
+    getParentRoute: () => parent,
+    path: '/live/scheduled/warnings',
+    component: lazyRouteComponent(
+      () => import('@/features/live/recordings/WarningsPage'),
+      'WarningsPage',
+    ),
+  });
   return [
     start,
     channels,
@@ -87,6 +134,11 @@ export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
     channelProgramme,
     programme,
     reminders,
+    recordings,
+    recordingProfiles,
+    recording,
+    scheduled,
+    warnings,
   ] as const;
 }
 
@@ -104,6 +156,26 @@ export function liveWatchRoute<TParent extends AnyRoute>(parent: TParent) {
     component: lazyRouteComponent(
       () => import('@/features/live/player/LivePlayerPage'),
       'LivePlayerPage',
+    ),
+  });
+}
+
+/**
+ * The recording player (LS-10, stage 5) full screen without the app header, like the live player;
+ * `from` answers where it starts (`resume` at the own position, `start` at the programme, `pre`
+ * at the beginning of the recording with its pre-roll).
+ */
+export function liveRecordingPlayRoute<TParent extends AnyRoute>(parent: TParent) {
+  return createRoute({
+    getParentRoute: () => parent,
+    path: '/live/recordings/$recordingId/play',
+    validateSearch: (search: Record<string, unknown>): { from?: 'resume' | 'start' | 'pre' } =>
+      search.from === 'resume' || search.from === 'start' || search.from === 'pre'
+        ? { from: search.from }
+        : {},
+    component: lazyRouteComponent(
+      () => import('@/features/live/player/RecordingPlayerPage'),
+      'RecordingPlayerPage',
     ),
   });
 }

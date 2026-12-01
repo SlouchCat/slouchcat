@@ -2361,6 +2361,7 @@
         "hasSource": "這個頻道仍有來源。只能刪除沒有來源或已消失的頻道。",
         "active": "這個頻道已啟用。請先將它關閉。",
         "conflict": "目前的狀態無法執行這項操作。",
+        "mergeRecording": "要併入的頻道正在錄製。錄製結束後即可合併。",
         "noOtherSource": "這個頻道目前沒有可供 Slouchcat 切換的其他來源。",
         "defaultSchedule": "預設所用的排程無法刪除。請先選擇其他預設。"
       },
@@ -2480,7 +2481,8 @@
           "reminders_paused": "提醒正在等待：工作類型「傳送提醒」已暫停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已延後：{{reason}}一有空位，Slouchcat 就會自動啟動它。",
           "source_not_permitted_other": "「{{source}}」的 {{count, number}} 個頻道未獲允許。只有在你允許存取家用網路中的目標後才能觀看。",
-          "storage_problem": "儲存位置「時移」自 {{time}} 起出現問題。"
+          "storage_problem": "儲存位置「時移」自 {{time}} 起出現問題。",
+          "recording_budget_low": "自 {{time}} 起，記憶體預算已容納不下所有進行中錄製的最小區段：錄製在沒有餘裕的情況下進行。請在「接收」中提高「啟動緩衝的記憶體」。"
         },
         "link": {
           "diagnostics": "開啟診斷",
@@ -2499,6 +2501,13 @@
           "full": "儲存位置「時移」自 {{time}} 起已滿。不會再建立新的緩衝區，直播會繼續播放。",
           "missing": "自 {{time}} 起找不到儲存位置「時移」。不會再建立新的緩衝區，直播會繼續播放。",
           "unwritable": "儲存位置「時移」自 {{time}} 起無法寫入。不會再建立新的緩衝區，直播會繼續播放。"
+        },
+        "recordingStorage": {
+          "low": "自 {{time}} 起，儲存位置「錄製」幾乎已滿。",
+          "full": "自 {{time}} 起，儲存位置「錄製」已滿。Slouchcat 不再開始新的錄製，進行中的錄製會出現缺漏。",
+          "missing": "自 {{time}} 起，找不到儲存位置「錄製」。Slouchcat 不會寫入其他任何位置；進行中的錄製會出現缺漏。",
+          "unwritable": "自 {{time}} 起，儲存位置「錄製」無法寫入。",
+          "not_set_up": "尚未為錄製設定儲存位置。在你選擇資料夾之前，不會開始任何錄製。"
         }
       },
       "overview": {
@@ -2520,7 +2529,11 @@
           "targetsNote_other": "涉及 {{number}} 個來源",
           "ingestsDeferred_other": "其中 {{number}} 個已延後",
           "timeshift": "時移",
-          "timeshiftNote_other": "{{number}} 個緩衝區執行中"
+          "timeshiftNote_other": "{{number}} 個緩衝區執行中",
+          "recordings": "錄製",
+          "recordingsValue_other": "{{number}} 個進行中",
+          "recordingsScheduled": "已排程 {{number}} 個",
+          "recordingsNoLocation": "未設定儲存位置"
         },
         "state": {
           "ready": "就緒",
@@ -2544,8 +2557,14 @@
           "missing": "–（這個系統上無法使用）",
           "precaution": "預防性接收",
           "precautionValue_other": "{{number}} 個沒有觀眾的接收端",
+          "preloadNoRoom": "因空間不足而略過的預先載入",
+          "preloadNoRoomValue_other": "伺服器啟動以來 {{number}} 次",
           "timeshift": "時移緩衝區",
-          "timeshiftOf": "時移緩衝區：{{usage}}"
+          "timeshiftOf": "時移緩衝區：{{usage}}",
+          "recordings": "錄製的寫入緩衝",
+          "storage": "儲存位置",
+          "recordingStorage": "錄製",
+          "recordingStorageOf": "錄製：{{usage}}"
         },
         "epg": {
           "title": "節目資料",
@@ -2556,6 +2575,14 @@
           "sources": "來源",
           "warnings": "警告",
           "without": "沒有節目資料的已啟用頻道"
+        },
+        "recordings": {
+          "title": "錄製",
+          "open": "錄製與儲存空間",
+          "running": "進行中",
+          "scheduled": "已排程",
+          "concurrent": "同時上限",
+          "location": "儲存位置"
         }
       },
       "sources": {
@@ -2612,6 +2639,7 @@
           "delete": "刪除"
         },
         "removeRunning_other": "目前有 {{count}} 位觀眾正透過這個來源收看。播放將在 5 秒內結束。",
+        "removeRecordings_other": "目前有 {{count}} 個錄製正在使用這個來源。它們會出現缺漏，並在可能時切換到該頻道的其他來源。",
         "removeKept": "保留的頻道會保留收藏和對應關係。",
         "viewersChanged_other": "現在有 {{count}} 位觀眾正透過這個來源收看。請檢查後再確認一次。",
         "details": {
@@ -2876,6 +2904,7 @@
         "deleted": "已刪除「{{name}}」。",
         "blockedLocal_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。",
         "blockedLocalBody_other": "目標獲得允許後，才能觀看相關頻道。",
+        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。",
         "blockedLocalPast_other": "這次匯入中，有 {{number}} 個頻道指向家用網路中未獲允許的目標。",
         "held": {
           "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
@@ -2894,8 +2923,7 @@
           "confirmAction": "套用"
         },
         "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
-        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。",
-        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。"
+        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。"
       },
       "channels": {
         "title": "頻道",
@@ -2969,6 +2997,8 @@
         "disableTitle": "要隱藏 {{name}} 嗎？",
         "disableBody_other": "{{count}} 位觀眾會繼續收看，最長 12 小時。隱藏並不是安全措施。",
         "disable": "隱藏",
+        "disableNoViewers": "隱藏並不是安全措施。",
+        "disableRecordings_other": "{{count}} 個錄製會繼續進行到結束。",
         "disableAndEnd": "隱藏並立即結束",
         "tabs": {
           "label": "頻道、群組和重複項目",
@@ -3092,6 +3122,7 @@
           "reason": "原因",
           "runtime": "已執行",
           "viewers": "觀眾",
+          "recordings": "錄製",
           "bitrate": "位元率",
           "actions": "動作"
         },
@@ -3114,7 +3145,8 @@
           "scheduledNamed": "排程「{{name}}」",
           "automatic": "自動",
           "preload": "已預先載入",
-          "check": "檢查"
+          "check": "檢查",
+          "recording": "錄製"
         },
         "viewers_other": "{{count}} 位觀眾",
         "reconnect": "重新連線",
@@ -3156,7 +3188,9 @@
         "nextSource": "切換來源",
         "nextSourceLabel": "{{name}}：切換到下一個來源",
         "switching": "{{name}} 正在切換到下一個來源。",
-        "shifted": "時移中"
+        "shifted": "時移中",
+        "recordingsRunning": "進行中",
+        "stopRecordings": "進行中的錄製會出現缺漏。"
       },
       "diagnostics": {
         "title": "監控和診斷",
@@ -3282,12 +3316,6 @@
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
         "intro": "請逐一允許這個來源可以存取的家用網路目標。一個目標是一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000；透過「{{wide}}」，也可以是一個小網段或一個連接埠範圍。Slouchcat 會在檢查時解析主機名稱，並儲存找到的位址。",
-        "own": "你在 {{network}} 中的目標：{{groups}}。",
-        "ownGroup_other": "{{count}} 個使用{{ports}}",
-        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
-        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
-        "takeSingle": "設為目標",
-        "takeNewSingle": "採用新位址",
         "none": "尚未允許任何目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
@@ -3426,11 +3454,11 @@
           "sender": "輸入串流來源的傳送端位址，該位址須位於這些網段之一。",
           "port": "使用同一列中的連接埠，並透過 UDP 或 RTP 接收。",
           "checkWide": "選擇「{{check}}」。如果是網段，接著進行第二次確認。然後選擇「{{take}}」。",
-          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
           "several": "其餘每個目標都依同樣方式輸入。",
-          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
+          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
           "saveWizard": "確認許可，然後選擇「{{next}}」。目標要到選擇「{{apply}}」時才會儲存，最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內完成。",
           "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。",
+          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
           "widenGroup_other": "你有 {{count}} 個使用{{ports}} 的目標：凡網段內有連接埠 {{port}} 上頻道的目標，請撤銷並以範圍 {{from}}–{{to}} 重新輸入。",
           "widenFar_other": "你的 {{count}} 個使用{{ports}} 的目標無法容納連接埠 {{port}}：同時包含兩者的範圍將超過 {{span}} 個連接埠。",
           "whichUnknown_other": "你的目標涵蓋整個 {{network}}。Slouchcat 不會顯示其中哪些包含連接埠 {{port}} 上的頻道：如有疑問，就處理所有 {{count}} 個沒有這個連接埠的目標。",
@@ -3456,10 +3484,16 @@
           "v6": "對於 IPv6，Slouchcat 會顯示 /64 網段。一個目標最多涵蓋一個 /124 網段，即 16 個位址。因此，即使 {{max}} 個目標也無法涵蓋整個 /64 網段。只使用真正需要的群播群組或小網段。"
         },
         "limitTitle": "這個來源的 {{max}} 個目標已全部占用",
+        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
+        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
         "maxNext": "若要新增目標，請先撤銷或移除一個目標。",
         "interfaceMissing": "未選擇網路介面",
         "interfaceMissingBody": "沒有網路介面時，Slouchcat 不會為這個來源透過 UDP、RTP 或群播接收任何內容，即使來自已確認的目標也是如此。",
-        "summaryNoInterface": "缺少網路介面"
+        "summaryNoInterface": "缺少網路介面",
+        "own": "你在 {{network}} 中的目標：{{groups}}。",
+        "ownGroup_other": "{{count}} 個使用{{ports}}",
+        "takeSingle": "設為目標",
+        "takeNewSingle": "採用新位址"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -3632,6 +3666,7 @@
         "becomesMain": "「{{name}}」成為主要來源。",
         "becomesBackup": "「{{name}}」成為備用來源 {{rank}}。",
         "favoritesMoved_other": "{{number}} 個收藏移轉到「{{name}}」。",
+        "scheduledMoved_other": "{{number}} 個已排程的錄製將轉到「{{name}}」。",
         "duplicatesDropped_other": "由於個人資料中已有保留的頻道，{{number}} 個重複項目將會移除。",
         "viewers_other": "目前有 {{number}} 位觀眾正在收看將被合併掉的其中一個頻道。合併後，播放會在 5 秒內結束。",
         "action": "合併",
@@ -4026,6 +4061,7 @@
           "cardChecks": "檢查閒置頻道",
           "idleCheck": "檢查閒置頻道",
           "idleCheckHelp": "收藏的頻道，以及處於時段之前的依排程頻道；一次只檢查一個，絕不檢查正在接收的來源。",
+          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。",
           "idleCheckEvery_other": "每 {{count}} 小時",
           "idleCheckOff": "關",
           "checkOthers": "檢查其餘閒置頻道",
@@ -4037,8 +4073,7 @@
           "toDiagnostics": "診斷",
           "saved": "已儲存接收設定。",
           "sourcesMeta": "預先載入：{{max}} 個來源中的 {{number}} 個",
-          "sourcesMetaNone": "預先載入：無來源",
-          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。"
+          "sourcesMetaNone": "預先載入：無來源"
         },
         "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
         "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
@@ -4138,8 +4173,8 @@
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
       },
       "notPermitted": {
-        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
         "title_other": "「{{name}}」的 {{number}} 個頻道未獲允許。",
+        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
         "badge_other": "{{number}} 個未獲允許",
         "label": "未獲允許",
         "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
@@ -4148,10 +4183,11 @@
         "stillWaitingAll_other": "包括已關閉的頻道：{{number}} 個。"
       },
       "storage": {
-        "title": "時移與儲存空間",
-        "intro": "設定觀眾最多能倒轉多久、緩衝區占用多少空間，以及存放在哪裡。這裡只顯示總計，絕不會顯示任何個人資料的緩衝區。",
+        "title": "錄製與儲存空間",
+        "intro": "錄製和時移如何運作、占用多少空間以及存放在哪裡。這裡只顯示總計，絕不會顯示任何錄製或個人資料的緩衝區。",
         "tabs": {
           "label": "檢視",
+          "dvr": "錄製",
           "timeshift": "時移",
           "storage": "儲存空間"
         },
@@ -4244,6 +4280,7 @@
           "timeshiftUsage": "時移緩衝區的使用量",
           "usageOf": "上限 {{max}}，已用 {{used}}",
           "timeshift": "時移",
+          "recordings": "錄製",
           "since": "{{state}}，自 {{time}} 起",
           "kind": "類型",
           "kinds": {
@@ -4263,7 +4300,17 @@
           "change": "變更位置…",
           "changeCap": "變更上限",
           "none": "尚未為時移設定儲存位置。新的觀眾將在沒有時移的情況下觀看。請選擇一個資料夾。",
-          "notResponding": "沒有回應"
+          "notResponding": "沒有回應",
+          "recordingsUsage": "錄製的使用量",
+          "usageOn": "{{used}} / {{max}}",
+          "recordingsChecked": "已檢查儲存位置「錄製」：{{state}}。",
+          "choose": "選擇位置…",
+          "cap": "總計上限",
+          "noCap": "無上限",
+          "recordingsNone": "尚未為錄製設定儲存位置。在你選擇資料夾之前，不會開始任何錄製。",
+          "readOnly": "先前的位置，在清空之前為唯讀。其中的錄製仍可播放；Slouchcat 不會移動任何內容。",
+          "readOnlyList": "錄製先前的位置",
+          "readOnlyUsed": "{{size}} 錄製內容"
         },
         "limits": {
           "title": "預留空間與已滿的磁碟機",
@@ -4296,7 +4343,19 @@
           "running": "清理中…",
           "done_other": "已刪除 {{number}} 個孤立的緩衝區（{{size}}）。",
           "doneNone": "沒有需要清理的內容。",
-          "notResponding": "有一個儲存位置沒有回應。那裡可能還留有檔案；它恢復回應後，Slouchcat 會立即清理。"
+          "notResponding": "有一個儲存位置沒有回應。那裡可能還留有檔案；它恢復回應後，Slouchcat 會立即清理。",
+          "recordingOrphans_other": "孤立的錄製檔案：{{number}}",
+          "recordingTitle": "孤立的錄製檔案",
+          "recordingBody": "對於「錄製」位置中不屬於任何錄製的檔案，Slouchcat 只會計算數量，每天一次，以及在按下「檢查」時。只有你在這裡確認後，這些檔案才會被刪除。Slouchcat 絕不會動到屬於某個錄製的檔案。",
+          "recordingNone": "沒有孤立的錄製檔案。",
+          "recordingCount_other": "{{number}} 個孤立檔案，{{size}}。",
+          "recordingDelete": "刪除孤立的錄製檔案…",
+          "recordingAskTitle_other": "要刪除 {{number}} 個孤立的錄製檔案嗎？",
+          "recordingAsk": "共 {{size}}。它們不屬於任何錄製。此操作無法復原。",
+          "recordingConfirm": "永久刪除",
+          "recordingDeleted_other": "已刪除 {{number}} 個孤立的錄製檔案（{{size}}）。",
+          "recordingChanged_other": "未刪除任何檔案：數量已有變動，現在是 {{number}} 個檔案。請檢查後再刪除一次。",
+          "recordingSandbox": "在測試模式下，Slouchcat 不會刪除快取資料夾以外的任何內容。"
         },
         "move": {
           "title": "變更儲存位置「時移」",
@@ -4421,7 +4480,160 @@
             "markerWarn": "那就請選擇其他資料夾。只有確定已無人需要它時才確認。",
             "rowDrive": "無法證明這是正確的磁碟機。",
             "rowMarker": "該資料夾中有另一個儲存位置的標記檔案。"
+          },
+          "recordings": {
+            "title": "變更儲存位置「錄製」",
+            "titleFirst": "選擇儲存位置「錄製」",
+            "renewTitle": "重新設定儲存位置「錄製」",
+            "folders": "錄製可用的資料夾",
+            "folderHelp": "可以選擇在容器中以可寫入方式掛載的資料夾。大容量的磁碟機適合存放錄製。在變更任何內容之前，Slouchcat 會先檢查所選的資料夾。",
+            "sandbox": "這部伺服器是一份副本。為避免動到原伺服器的資料夾，錄製在這裡只能存放在這部伺服器的快取資料夾中。",
+            "contentsStep": "現有的錄製",
+            "renewContentsStep": "將會發生什麼",
+            "contents": "新的錄製會存到新位置；進行中的錄製會在舊位置寫完。現有的錄製在舊位置仍可播放。舊位置會以「唯讀」狀態保留在清單中，直到清空為止。Slouchcat 不會移動任何錄製。",
+            "contentsFirst": "還沒有用於錄製的位置。從現在起，所有新的錄製都會存到這個資料夾。",
+            "stays": "保留在舊位置",
+            "confirm": "從現在起，新的錄製會存到這個資料夾：",
+            "done": "新的錄製現在會存到 {{path}}。",
+            "renewContents": "Slouchcat 會在這個資料夾中建立新的標記檔案，這是一個用來認出該資料夾的小檔案。之後它會重新寫入這個資料夾。",
+            "renewConfirm": "Slouchcat 將在這個資料夾中重新設定錄製的位置：",
+            "renewDone": "已在 {{path}} 重新設定錄製的位置。",
+            "tmpfs": "存放在 RAM 磁碟中的錄製會占用記憶體，並會在重新啟動時遺失。磁碟機更適合存放錄製。",
+            "sameTitle": "與時移相同的位置",
+            "same": "這個資料夾已用作儲存位置「時移」。這樣也可以，兩者會共用空間。"
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "尚未為錄製設定儲存位置",
+            "body": "在你選擇資料夾之前，不會開始任何錄製：已排程的錄製會在開始時失敗，立即錄製會被拒絕。Slouchcat 絕不會自行選擇位置。"
+          },
+          "low": {
+            "title": "儲存位置「錄製」幾乎已滿",
+            "body": "可用空間已接近預留空間。請釋出空間或選擇更大的磁碟機。目前錄製仍正常進行。"
+          },
+          "full": {
+            "title": "儲存位置「錄製」已滿",
+            "body": "可用空間已降到預留空間。Slouchcat 不再開始新的錄製，進行中的錄製會出現缺漏。它不會自行刪除任何內容。受影響的個人資料及其主個人資料會收到通知。請釋出空間：之後錄製會自動繼續。"
+          },
+          "missing": {
+            "title": "找不到儲存位置「錄製」",
+            "body": "Slouchcat 找不到該資料夾、它的標記檔案（Slouchcat 靠它認出該資料夾），或先前所用的磁碟機。可能是某個磁碟機沒有掛載。Slouchcat 既不會寫入底層的磁碟，也不會寫入任何其他資料夾：進行中的錄製會出現缺漏，新的錄製不會開始。如果缺少磁碟機，請先掛載；Slouchcat 每 30 秒檢查一次，之後會繼續寫入。"
+          },
+          "unwritable": {
+            "title": "儲存位置「錄製」無法寫入",
+            "body": "Slouchcat 無法在該資料夾中建立檔案，也不會改用其他資料夾。進行中的錄製會出現缺漏，新的錄製不會開始。請檢查該資料夾的權限。"
+          },
+          "notResponding": {
+            "title": "儲存位置「錄製」沒有回應",
+            "body": "磁碟機已超過 20 秒沒有回應，例如網路共用資料夾卡住了。在此期間 Slouchcat 不會寫入新的區段；進行中的錄製會出現缺漏。"
+          }
+        },
+        "dvr": {
+          "missing": "這部伺服器沒有提供錄製設定。",
+          "principleTitle": "錄製的運作方式",
+          "principleSummary": "原始畫質，各個人資料私有，依帳戶設配額",
+          "principle": {
+            "quality": "錄製會以原始畫質儲存訊號，不重新編碼。收到的所有音軌和字幕軌都會保留。",
+            "retention": "保留期限只是一個建議，會預先填入新錄製的表單。只有個人資料自己設定的內容才會被自動刪除。",
+            "quota": "帳戶的配額已滿時，Slouchcat 不會錄製，並會通知該個人資料和主個人資料。進行中的錄製會錄到結束，即使因此超出配額；之後新的錄製會被拒絕。",
+            "unattended": "即使沒有人登入，錄製也會進行。身為管理員，你永遠看不到他人錄製的標題、頻道和時間。"
+          },
+          "figures": "錄製統計",
+          "running": "進行中",
+          "scheduled": "已排程",
+          "concurrent": "同時最多",
+          "noLimit": "無上限",
+          "ownLimit": "上限",
+          "card": "錄製預設值",
+          "pre": "預設提早開始",
+          "preHelp": "新錄製在節目開始前多早開始。每個錄製都會保留建立時的值。",
+          "post": "預設延後結束",
+          "postHelp": "新錄製在節目結束後繼續多久。",
+          "noPadding": "無",
+          "retention": "建議的保留期限",
+          "retentionHelp": "僅為建議。每個個人資料會為每個錄製自行選擇期限。",
+          "retentionForever": "直到個人資料刪除",
+          "retentionDays_other": "{{count}} 天",
+          "instant": "「直到我停止」的立即錄製最長時間",
+          "instantHelp": "超過這個時間後，立即錄製會自動結束。",
+          "followEpg": "依節目變更調整已排程的錄製",
+          "followEpgHelp": "進行中的錄製只會延長，絕不會縮短。",
+          "warmup": "預熱時間（秒）",
+          "warmupHelp": "接收會在提早開始時間之前 {{seconds}} 秒啟動，讓第一個畫面準時出現。",
+          "warmupRange": "請將預熱時間輸入為 {{min}} 到 {{max}} 秒之間的整數。",
+          "maxConcurrent": "同時錄製的最大數量",
+          "maxConcurrentHelp": "保護的是硬體，而不是提供者。達到這個數量後，後續錄製不會開始，並會回報為「伺服器忙碌中」。進行中的錄製絕不會因此結束。",
+          "maxConcurrentNumber": "同時最多",
+          "concurrentRange": "請將最大數量輸入為 1 到 {{max}} 之間的整數。",
+          "timeZone": "伺服器時區",
+          "timeZoneHelp": "Slouchcat 依這個時區排程。僅供顯示。",
+          "rights": "誰可以錄製",
+          "rightsHelp": "你可以依帳戶設定此項及配額；主個人資料會為其下的個人資料做決定。",
+          "rightsValue_other": "{{count}} 個開通電視直播的帳戶中有 {{number}} 個",
+          "toStorage": "儲存位置、上限和預設配額在「儲存空間」中",
+          "saved": "錄製預設值已儲存。已排程的錄製會保留原本的值。"
+        },
+        "recordingLimits": {
+          "title": "錄製",
+          "timeshift": "時移",
+          "cap": "錄製總計上限",
+          "capHelp": "所有帳戶合計。無上限時，只受預留空間以外的可用空間限制。",
+          "capNone": "無上限",
+          "capOwn": "自訂上限",
+          "capGb": "錄製上限（GB）",
+          "noLocation": "為錄製設定儲存位置後，即可設定上限和預留空間。",
+          "quota": "每個帳戶的預設配額（GB）",
+          "quotaHelp": "預設 20 GB，約為 8 Mbit/s 的高畫質節目 5.5 小時。適用於所有沒有自訂配額的帳戶。",
+          "gbRange": "請將 GB 輸入為數字，至少為 {{min}}。",
+          "saved": "錄製上限已儲存。"
+        },
+        "recordingReserve": {
+          "bytes": "至少保留的可用空間：錄製（GB）",
+          "bytesHelp": "預設 20 GB。兩個值中較大的那個保留不用。",
+          "pct": "至少保留的可用空間：錄製（磁碟機的 %）",
+          "pctHelp": "預設 5%。0 到 50 之間的整數。",
+          "noRoomTitle": "依此預留空間，已沒有可供錄製使用的空間",
+          "noRoom": "新的錄製將不會開始，進行中的錄製會出現缺漏。",
+          "noneTitle": "無預留空間",
+          "none": "設為 0 GB 和 0% 時，錄製可能占滿整個磁碟機。這樣這個磁碟機上就沒有空間留給其他任何內容了。"
+        },
+        "usage": {
+          "title": "各帳戶的使用量",
+          "caption": "各帳戶錄製的使用量",
+          "account": "帳戶",
+          "quota": "配額",
+          "used": "已使用",
+          "share": "比例",
+          "shareOf": "{{email}}：占配額的比例",
+          "recordings": "錄製",
+          "forecast": "未來 7 天已排程",
+          "forecastValue": "約 {{size}}",
+          "state": "狀態",
+          "states": {
+            "ok": "正常",
+            "high": "90% 以上",
+            "full": "已滿"
+          },
+          "actions": "操作",
+          "change": "變更配額…",
+          "changeLabel": "變更 {{email}} 的配額…",
+          "empty": "還沒有任何帳戶有錄製。具有「錄製」權限的帳戶一開始錄製，其使用量就會顯示在這裡。權限和配額可在帳戶中設定。",
+          "sums": "已分配 {{assigned}} · 已使用 {{used}}。",
+          "sumsOf": "已分配 {{assigned}} / {{room}} · 已使用 {{used}}。",
+          "privacy": "你看不到錄製的標題、個人資料、頻道和時間。",
+          "overbookedTitle": "配額總和超過了儲存空間",
+          "overbooked": "只要不是所有帳戶都用滿配額，這是允許的。儲存空間已滿時，Slouchcat 不會開始新的錄製，也不會自行刪除任何內容。",
+          "dialogTitle": "{{email}} 的配額",
+          "dialogLead_other": "錄製目前占用 {{size}}（{{number}} 個錄製）。身為管理員，你只能看到這些。",
+          "quotaGb": "配額（GB）",
+          "quotaHelp": "帳戶的各個人資料共用此配額。留空表示使用預設配額 {{size}}。",
+          "quotaRange": "請以 GB 為單位輸入配額，至少為 {{min}}，或將此欄留空。",
+          "belowTitle": "低於目前的使用量",
+          "below": "已使用 {{used}}。在該帳戶釋出空間之前，新的錄製會被拒絕。進行中的錄製會錄到結束。不會刪除任何內容。",
+          "save": "儲存",
+          "saved": "{{email}} 的配額：{{size}}。",
+          "forecastNone": "沒有排程"
         }
       }
     },
@@ -5316,7 +5528,8 @@
         "audiobook": "有聲書",
         "podcast": "Podcast",
         "radio": "廣播",
-        "live": "電視直播"
+        "live": "電視直播",
+        "recording": "錄製"
       },
       "partial": {
         "streams": "在要求再次成功之前，清單中會缺少部分播放。",
@@ -5325,6 +5538,7 @@
       "facts": {
         "device": "裝置",
         "quality": "畫質",
+        "technique": "播放方式",
         "reason": "原因",
         "format": "格式",
         "source": "來源",
@@ -5399,7 +5613,18 @@
         "stopConfirm": "停止廣播",
         "stopped": "已停止 {{profile}} 的廣播。"
       },
-      "live": "直播"
+      "live": "直播",
+      "private": {
+        "title": "私人錄製",
+        "hint": "你看不到它的標題、頻道和時間。",
+        "stopBody": "私人錄製的播放會在幾秒內於該裝置上停止。錄製本身會保留。",
+        "position": "正在播放錄製"
+      },
+      "technique": {
+        "direct": "直接播放",
+        "transcode": "轉碼",
+        "transcodeTo": "轉碼，{{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcast",
@@ -6268,7 +6493,7 @@
         "title": "接收"
       },
       "liveStorage": {
-        "title": "時移與儲存空間"
+        "title": "錄製與儲存空間"
       }
     },
     "server": {
@@ -6474,6 +6699,16 @@
           "command": "在 deploy 資料夾中執行",
           "deployDir": "<deploy 資料夾>",
           "files": "如果你是用 -f 而非 COMPOSE_FILE 列出 Compose 檔案，請附加相同的 -f 清單。"
+        },
+        "live": {
+          "title": "有錄製正在進行",
+          "body": "{{what}}。更新會中斷它們（約一分鐘的缺漏）。",
+          "running_other": "{{count}} 個錄製正在進行",
+          "starting_other": "{{count}} 個將在 15 分鐘內開始",
+          "and": "，",
+          "confirm": "仍要更新",
+          "later": "稍後",
+          "changedTitle": "未更新：現在已有錄製在進行"
         }
       },
       "activity": {
@@ -7243,7 +7478,21 @@
         "timeshift": "時移",
         "timeshiftHelp": "可暫停和倒轉，最多回到開始收看的時刻。",
         "timeshiftLocked": "時移需要「電視直播」。請先開啟電視直播。",
-        "timeshiftRevoke": "儲存時，Slouchcat 會刪除這些個人資料執行中的緩衝區。正在收看的人會繼續收看直播。"
+        "timeshiftRevoke": "儲存時，Slouchcat 會刪除這些個人資料執行中的緩衝區。正在收看的人會繼續收看直播。",
+        "recordings": "錄製",
+        "recordingsHelp": "個人資料的私人錄製，使用帳戶的配額。主個人資料會為其下的個人資料做決定。",
+        "recordingsLocked": "錄製需要「電視直播」。請先開啟電視直播。",
+        "recordingsRevoke": "進行中的錄製會以「已中止」結束。已排程的錄製會暫停。現有的錄製會繼續保存並計入配額，但在權限恢復之前，個人資料看不到它們。",
+        "revokeA12": "主個人資料仍可查看和刪除其設有年齡限制的個人資料的錄製，但不能播放。",
+        "quota": "錄製配額（GB）",
+        "quotaHelp": "留空表示使用預設配額 {{size}}。帳戶的各個人資料共用此配額。",
+        "quotaRange": "請以 GB 為單位輸入配額，至少為 0.1，或將此欄留空。",
+        "usage_other": "錄製：{{used}} / {{quota}} · {{number}} 個錄製",
+        "overQuota": "已使用 {{used}}。在該帳戶釋出空間之前，新的錄製會被拒絕。不會刪除任何內容。",
+        "recordingsSummary": "錄製：{{state}}（{{size}}）",
+        "recordingsState": "錄製：{{state}}",
+        "timeshiftState": "時移：{{state}}",
+        "quotaElsewhere": "變更配額"
       }
     },
     "backup": {
@@ -7331,7 +7580,8 @@
         "summary": "來源和頻道，不含緩衝",
         "holds": "錄製內容和緩衝不包含在備份中。備份包括來源、頻道、對應關係和排程。",
         "secrets": "不含機密的備份會清空來源的登入資訊。還原後，你需要重新輸入來源的存取資訊。",
-        "epg": "節目資料儲存在獨立的檔案中，還原後會重新載入。"
+        "epg": "節目資料儲存在獨立的檔案中，還原後會重新載入。",
+        "recordings": "還原後，已排程的錄製會保留。檔案遺失的錄製會在其個人資料中顯示為「檔案遺失」。"
       }
     },
     "restart": {
@@ -8009,14 +8259,24 @@
           "trigger": "EPG 來源的間隔、「立即載入」、新增來源以及「仍要套用」"
         },
         "livetv_epg_reconcile": {
-          "name": "依節目變動調整提醒",
-          "description": "匯入後將提醒與新的節目資料比對：時間變動的節目會帶走其提醒，消失的節目會發出通知。",
+          "name": "依節目變更調整提醒和錄製",
+          "description": "匯入後將提醒和已排程的錄製與新的節目資料比對：時間變動的節目會帶走它們，不明確和消失的節目會發出通知。進行中的錄製只會延長。",
           "trigger": "每次匯入節目資料後"
         },
         "livetv_reminder_fire": {
           "name": "傳送提醒",
           "description": "在節目開始前透過鈴鐺和帳戶的通知管道發出提醒。",
           "trigger": "每個提醒於所選時間"
+        },
+        "livetv_dvr_retention": {
+          "name": "套用錄製的保留期限",
+          "description": "將個人資料自行設定了期限且已到期的錄製標記為可刪除。進行中、已排程、正在播放和設為保留的錄製不受影響。儲存空間或配額已滿時絕不會刪除任何內容。",
+          "trigger": "每小時的排程"
+        },
+        "livetv_dvr_purge": {
+          "name": "移除已刪除錄製的檔案",
+          "description": "逐一移除已刪除錄製的檔案，僅限「錄製」位置，且僅限這些錄製的檔案。",
+          "trigger": "個人資料刪除錄製後，或其保留期限到期後"
         }
       },
       "tabs": {
@@ -8048,7 +8308,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "已暫停更新",
-      "livetvPause": "暫停會停止匯入、檢查和提醒，但絕不會停止接收。",
+      "livetvPause": "暫停會停止匯入、檢查、提醒以及到期刪除，但絕不會停止接收，也絕不會停止錄製。",
       "filter": {
         "label": "依狀態篩選工作類型",
         "all": "全部",
@@ -8942,7 +9202,8 @@
         "action": "刪除",
         "title": "要刪除個人資料「{{name}}」嗎？",
         "body": "這個個人資料的進度和設定將會遺失。此操作無法復原。",
-        "confirm": "刪除個人資料"
+        "confirm": "刪除個人資料",
+        "recordings_other": "其 {{count}} 個錄製（{{size}}）也會被刪除；進行中的錄製會先結束。"
       },
       "pin": {
         "set": "設定 PIN",
@@ -9397,10 +9658,32 @@
       "startsAt": "{{title}}，{{time}} 於 {{channel}} 播出",
       "movedTo": "{{title}} 改為 {{time}} 於 {{channel}} 播出",
       "gone": "{{title}} 已不在節目表中。",
-      "programme": "某個節目"
+      "programme": "某個節目",
+      "recordingDone": "{{title}} 已錄製完成。",
+      "recordingIncomplete": "{{title}} 錄製不完整。",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} 改為 {{time}} 於 {{channel}} 錄製。",
+      "quotaProfile": "{{profile}} 的一個錄製未能進行：帳戶儲存空間已滿。",
+      "quotaProfileTitled": "{{profile}} 的 {{title}} 未錄製：帳戶儲存空間已滿。",
+      "scheduleUnclear": "{{title}} 對應的節目已不明確。請選擇正確的節目。",
+      "scheduleConflict": "{{title}} 有衝突。",
+      "recordingDeleted": "主個人資料刪除了 {{title}}。",
+      "pinChanged": "主個人資料變更了你的 PIN 碼。",
+      "channelGone_other": "頻道 {{channel}} 已被移除，{{count}} 個已排程的錄製已取消。"
     },
     "other": "通知",
-    "otherBody": "此版本的應用程式尚不支援這類通知。"
+    "otherBody": "此版本的應用程式尚不支援這類通知。",
+    "live_schedule_moved_recording": "錄製時間變更",
+    "live_recording_done": "錄製完成",
+    "live_recording_incomplete": "錄製不完整",
+    "live_recording_failed": "錄製失敗",
+    "live_recording_rejected": "未錄製",
+    "live_quota_rejected_profile": "配額已滿",
+    "live_schedule_unclear": "排程不明確",
+    "live_schedule_conflict": "排程衝突",
+    "live_recording_deleted": "錄製已刪除",
+    "live_channel_gone": "頻道已移除",
+    "profile_pin_changed": "PIN 碼已變更"
   },
   "settings": {
     "devices": {
@@ -9521,7 +9804,9 @@
         "wish_review": "心願：需要核准",
         "help": "要針對哪些事件傳送訊息。",
         "helpAdmin": "要針對哪些事件傳送訊息。「錯誤」僅限管理員。",
-        "live_reminder": "電視直播：提醒"
+        "live_reminder": "電視直播：提醒",
+        "live_recording_done": "電視直播：錄製完成",
+        "live_recording_failed": "電視直播：錄製失敗"
       },
       "unavailable": {
         "body": "主要使用者需在管理的「整合」中設定這個管道。",
@@ -10446,7 +10731,13 @@
         "body": "伺服器管理員設定好後，頻道就會顯示在這裡。"
       },
       "guideHint": "現正播出與即將播出",
-      "remindersHint": "Slouchcat 會提醒你的節目"
+      "remindersHint": "Slouchcat 會提醒你的節目",
+      "warnings_other": "{{count}} 個已排程的錄製需要你注意",
+      "recordingsRunning_other": "{{count}} 個進行中",
+      "recordingsHint": "觀看並整理你的錄製。",
+      "scheduled": "已排程",
+      "scheduledCount_other": "{{count}} 個排程",
+      "scheduledHint": "你的錄製排程。"
     },
     "channels": {
       "title": "頻道",
@@ -10611,7 +10902,8 @@
       "chooseTime": "選擇時間",
       "overlayHint": "Enter：現正播出的節目直接觀看，尚未播出的顯示詳細資訊・按 Esc 或 G 關閉",
       "overlaySwitchHint": "Enter 觀看 {{channel}}・按 Esc 或 G 關閉",
-      "cellSwitch": "{{cell}}，按 Enter 切換到這個頻道"
+      "cellSwitch": "{{cell}}，按 Enter 切換到這個頻道",
+      "keysRecord": "在節目表中：方向鍵在節目間移動・Enter 查看詳細資訊・空白鍵觀看・R 錄製・E 提醒我・Shift+F10 開啟選單・Home 回到現在・Ctrl+←/→ 2 小時・Alt+Page Up/Down 一天・Tab 離開節目表"
     },
     "player": {
       "label": "直播播放器",
@@ -10697,7 +10989,8 @@
         "guide": "在畫面上顯示節目表",
         "pause": "暫停或繼續，也可用空白鍵",
         "seek": "倒轉或快轉 10 秒，按住 Shift 為 60 秒",
-        "toLive": "回到直播，也可用 End 鍵"
+        "toLive": "回到直播，也可用 End 鍵",
+        "record": "錄製"
       },
       "listFiltered": "已篩選的清單",
       "audioButton": "音訊：{{track}}",
@@ -10739,7 +11032,8 @@
       "otherChannel": "其他頻道",
       "manageSources": "管理來源",
       "toStart": "前往首頁",
-      "back": "返回"
+      "back": "返回",
+      "profileRequired": "請重新選擇你的個人資料。"
     },
     "notFound": {
       "title": "找不到",
@@ -10795,7 +11089,63 @@
         "channelGone": "該頻道當時已不存在。"
       },
       "deletesOn": "將於 {{date}} 刪除",
-      "quota": "帳戶儲存空間：已使用 {{used}}，共 {{total}}"
+      "quota": "帳戶儲存空間：已使用 {{used}}，共 {{total}}",
+      "planned": "已排程",
+      "plannedLabel": "已排程：變更錄製",
+      "runningFor": "錄製中 · {{elapsed}}",
+      "runningLabel": "錄製中 · {{elapsed}}，錄製選單",
+      "extend": "延長到節目結束",
+      "stop": "停止錄製",
+      "stopHint": "已錄製的內容會保留",
+      "toMine": "前往我的錄製",
+      "toMineHint": "會結束播放",
+      "toRecording": "前往這個錄製",
+      "alreadyPlanned": "「{{title}}」已排程。",
+      "instant": {
+        "title": "立即錄製",
+        "lead": "{{channel}} · {{title}}（至 {{end}}）",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · 沒有節目資料",
+        "until": "錄製時間",
+        "toEnd": "直到節目結束（{{end}}，延後結束至 {{post}}）",
+        "toEndPlain": "直到節目結束（{{end}}）",
+        "untilStoppedPlain": "直到我停止",
+        "shiftedTitle": "你正在時移觀看。",
+        "shifted": "錄製從直播的當前時刻開始。",
+        "quotaTitle": "沒有可用空間",
+        "quotaFull": "你的帳戶儲存空間已滿（{{used}} / {{quota}}）。請刪除一些錄製後再錄製。",
+        "quotaFullPlain": "你的帳戶儲存空間已滿。請刪除一些錄製後再錄製。",
+        "started": "錄製中，直到 {{time}}。",
+        "startedOpen": "錄製中，直到你停止。"
+      },
+      "watchMine": "觀看你的錄製",
+      "scheduledLabel": "已排程錄製，變更",
+      "recordingOpen": "錄製中，前往這個錄製",
+      "recordTime": "依時間錄製",
+      "recordTimeRange": "依時間錄製，{{range}}",
+      "player": {
+        "label": "錄製播放器",
+        "documentTitle": "{{title}} · 錄製",
+        "recording": "錄製",
+        "ofProfile": "{{name}} 的錄製",
+        "noProgress": "不會儲存播放進度",
+        "whole": "整個錄製",
+        "padding": "提早開始和延後結束部分以淺色顯示",
+        "gaps_other": "{{count}} 處缺漏以斜線標示",
+        "running": "錄製中",
+        "toEdge": "跳到最新進度",
+        "loading": "正在載入「{{title}}」…",
+        "ended": "錄製結束",
+        "again": "再次播放",
+        "gone": "這個錄製已不存在。",
+        "notPlayable": "這個錄製無法在這部裝置上播放。",
+        "filesMissing": "伺服器上找不到這個錄製的檔案。無法播放。",
+        "transcodeOff": "這個錄製必須經過轉碼才能在這部裝置上播放，而這部伺服器目前已關閉轉碼。",
+        "resumeBody": "你已經開始觀看這個錄製。",
+        "resume": "從 {{time}} 繼續",
+        "restart": "從頭播放",
+        "fromPreRoll": "從錄製開始處播放（含提早開始部分）"
+      }
     },
     "warn": {
       "quota": "這個錄製可能無法放入帳戶的儲存空間。",
@@ -10846,7 +11196,8 @@
         "action": "開啟",
         "cancel": "取消"
       },
-      "summaryTimeshift": "時移：{{state}}"
+      "summaryTimeshift": "時移：{{state}}",
+      "summaryRecordings": "錄製：{{state}}"
     },
     "tv": {
       "arrangeHint": "按 OK 拿起一列。用 ↑ 和 ↓ 移動，按 OK 放下，按返回取消。",
@@ -10904,6 +11255,328 @@
     "channelProgramme": {
       "noEpg": "這個頻道沒有節目資料。",
       "noDay": "這一天沒有節目資料。"
+    },
+    "recordings": {
+      "title": "我的錄製",
+      "count_other": "{{count, number}} 個錄製",
+      "scheduledLink": "已排程",
+      "scheduledCount": "已排程（{{count, number}}）",
+      "newRecording": "新增錄製",
+      "profilesLink": "我的個人資料的錄製",
+      "filterLabel": "依狀態篩選",
+      "filter": {
+        "all": "全部",
+        "running": "錄製中",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失敗"
+      },
+      "sortLabel": "排序",
+      "sort": {
+        "newest": "最新優先",
+        "oldest": "最舊優先",
+        "channel": "頻道",
+        "title": "標題",
+        "size": "大小",
+        "expiring": "即將到期"
+      },
+      "chooseStart": "選取",
+      "chooseEnd": "結束選取",
+      "chooseClear": "清除選取",
+      "choose": "選取",
+      "chosen_other": "已選取 {{count, number}} 個 · {{size}}",
+      "bulkLabel": "所選的錄製",
+      "bulkMenu": "操作…",
+      "details": "詳細資訊",
+      "runningTitle": "錄製中",
+      "gridTitle": "錄製",
+      "failedTitle": "失敗和未錄製",
+      "more": "載入更多",
+      "new": "新",
+      "watched": "已觀看",
+      "filesMissing": "檔案遺失",
+      "remove": "移除",
+      "removeLabel": "移除「{{title}}」",
+      "showAll": "顯示全部",
+      "stopped": "錄製已停止。已錄製的內容會保留。",
+      "stop": {
+        "continue": "繼續錄製",
+        "keep": "僅停止並保留",
+        "question": "「{{title}}」仍在錄製。要停止並保留，還是一併刪除？"
+      },
+      "from": "{{time}} 起",
+      "titleWithSubtitle": "{{title}} · 「{{subtitle}}」",
+      "writingSince": "錄製中：{{range}} · 目前 {{size}}",
+      "cancelledBecause": "已中止：{{reason}}",
+      "empty": {
+        "title": "還沒有錄製",
+        "body": "在節目表中排程錄製，或在播放器中開始錄製。",
+        "filtered": "沒有這個狀態的錄製。"
+      },
+      "state": {
+        "scheduled": "已排程",
+        "suspended": "已暫停",
+        "waiting": "正在等待訊號",
+        "recording": "錄製中",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失敗",
+        "cancelled": "已中止"
+      },
+      "kind": {
+        "instant": "立即錄製",
+        "single": "單次",
+        "manual": "手動"
+      },
+      "fail": {
+        "quota_full": "未錄製：帳戶儲存空間已滿。",
+        "server_busy": "未錄製：伺服器忙碌中。",
+        "channel_unavailable": "未錄製：該頻道無法使用。",
+        "source_unreachable": "未錄製：無法連線到該頻道。",
+        "source_rejected": "未錄製：該來源不再接受新的連線。",
+        "source_encrypted": "未錄製：該頻道已加密。",
+        "storage_full": "未錄製：伺服器上沒有可供錄製的儲存空間。",
+        "storage_missing": "未錄製：伺服器上找不到錄製的儲存位置。",
+        "server_not_running": "未錄製：當時伺服器沒有執行。",
+        "unknown": "未錄製。"
+      },
+      "cancel": {
+        "profile": "由你停止",
+        "right_revoked": "權限已撤銷",
+        "channel_deleted": "頻道已刪除",
+        "merged": "已與相同的錄製合併"
+      },
+      "gaps_other": "{{count, number}} 處缺漏，共 {{minutes, number}} 分鐘",
+      "gapAt": "{{from}} 至 {{to}}：{{reason}}",
+      "gapOpen": "自 {{from}} 起：{{reason}}",
+      "gapReason": {
+        "source_interrupted": "無法連線到該頻道。",
+        "source_switched": "已切換到備用來源。",
+        "source_unreachable": "無法連線到該頻道。",
+        "source_encrypted": "該頻道已加密。",
+        "storage_full": "伺服器上沒有可用的儲存空間。",
+        "storage_missing": "找不到錄製的儲存位置。",
+        "disk_too_slow": "磁碟速度太慢。",
+        "server_not_running": "伺服器沒有執行。",
+        "stopped_by_admin": "伺服器管理員立即結束了該頻道。",
+        "channel_disabled": "該頻道已被關閉。",
+        "source_removed": "該頻道的來源已被移除。"
+      },
+      "retention": {
+        "label": "保留",
+        "fromEnd": "從錄製結束時開始計算。",
+        "untilDeleted": "直到你刪除",
+        "days_other": "{{count, number}} 天",
+        "deleteAt": "將於 {{date}} 刪除",
+        "unlimited": "保留到你刪除為止",
+        "unlimitedOther": "保留到被刪除為止",
+        "kept": "保留到你刪除為止",
+        "title": "變更保留期限",
+        "auto": "由於你的設定，Slouchcat 會自動刪除已到期的錄製。",
+        "saved": "保留期限已儲存。"
+      },
+      "usage": {
+        "title": "帳戶儲存空間：已使用 {{used}}，共 {{total}}",
+        "label": "帳戶儲存空間",
+        "you": "你",
+        "own": "{{who}}：{{size}}",
+        "others": "其他個人資料：{{size}}",
+        "free": "可用：{{size}}",
+        "nearlyTitle": "帳戶儲存空間快滿了。",
+        "nearly": "新的錄製可能會被拒絕。",
+        "overTitle": "帳戶儲存空間已滿（{{used}} / {{total}}）。",
+        "over": "進行中的錄製已錄完。在重新有可用空間之前，新的錄製會被拒絕。"
+      },
+      "delete": {
+        "title": "要刪除錄製嗎？",
+        "titleMany": "要刪除這些錄製嗎？",
+        "titleAppointment": "要取消這個錄製嗎？",
+        "one": "要刪除「{{title}}」嗎？",
+        "oneSized": "要刪除「{{title}}」（{{size}}）嗎？",
+        "many_other": "要刪除 {{count, number}} 個錄製（{{size}}）嗎？",
+        "running": "「{{title}}」仍在錄製。要停止並刪除嗎？",
+        "final": "刪除的錄製無法復原。",
+        "owner": "{{name}} 將不再看到這個錄製。",
+        "appointment": "要取消 {{when}} 的「{{title}}」錄製嗎？",
+        "confirm": "刪除",
+        "stopOnly": "僅停止",
+        "stopAndDelete": "停止並刪除",
+        "keep": "保留",
+        "notRecord": "不錄製",
+        "done": "錄製已刪除。",
+        "doneAppointment": "將不會進行這個錄製。",
+        "doneMany_other": "已刪除 {{count, number}} 個錄製。",
+        "doneSkipped_other": "已刪除 {{count, number}} 個錄製。{{running, number}} 個進行中的錄製會保留，直到被停止。"
+      },
+      "detail": {
+        "state": "狀態",
+        "facts": "詳細資訊",
+        "when": "時間",
+        "length": "長度",
+        "retention": "保留期限",
+        "origin": "建立方式",
+        "lengthPadded": "{{length}}，其中提早開始 {{pre}} 分鐘，延後結束 {{post}} 分鐘",
+        "sizeSoFar": "目前 {{size}}",
+        "play": "播放",
+        "resume": "從 {{time}} 繼續",
+        "fromStart": "從頭播放",
+        "retentionAction": "保留",
+        "stop": "停止錄製",
+        "delete": "刪除",
+        "complete": "已完整錄製。",
+        "incomplete": "不完整：{{gaps}}。",
+        "noGaps": "錄製沒有缺漏",
+        "gapsHatched_other": "{{count, number}} 處缺漏以斜線標示",
+        "now": "現在",
+        "legendPadding": "提早開始和延後結束",
+        "legendGap": "缺漏",
+        "switched": "{{time}} 切換到了備用來源。",
+        "audio": "音軌：{{names}}",
+        "subtitles": "字幕：{{names}}",
+        "trackUnknown": "未知",
+        "original": "主串流中的所有軌道都會保留。錄製一律為原始畫質。",
+        "notRecordedTitle": "未錄製",
+        "notRecorded": "字幕 {{names}}（來源的獨立軌道）。這個軌道不包含在錄製中。",
+        "filesMissing": "伺服器上找不到這個錄製的檔案。已無法播放。",
+        "quotaReported": "你和主個人資料都已收到通知。",
+        "originInstant": "立即錄製",
+        "originPlanned": "{{kind}}，排程於 {{date}}",
+        "otherTitle": "{{name}} 的錄製",
+        "otherPlay": "你以主個人資料的身分查看這個錄製。播放時不會儲存進度，{{name}} 和你都不會。"
+      },
+      "plan": {
+        "title": "排程錄製",
+        "changeTitle": "變更錄製",
+        "pre": "提早開始",
+        "post": "延後結束",
+        "standard": "預設（{{minutes, number}} 分鐘）",
+        "minutes_other": "{{count, number}} 分鐘",
+        "summary": "錄製時間：{{from}} 至 {{to}}",
+        "summarySize": "{{range}} · 約 {{size}}",
+        "summaryUnknown": "{{range}} · 大小未知",
+        "runningTitle": "節目已經開始。",
+        "running": "節目已於 {{time}} 開始。錄製現在開始。",
+        "submit": "排程錄製",
+        "fromNow": "從現在開始錄製",
+        "saved": "將錄製「{{title}}」。",
+        "changedSaved": "錄製已變更。",
+        "cancelRecording": "取消錄製",
+        "begun": "提早開始的時段已經開始。無法再變更提早開始和延後結束。",
+        "past": "這個節目已經結束。",
+        "noEpg": "這個頻道沒有節目資料。請改為依時間錄製。",
+        "changed": "這個錄製在此期間已被變更。請關閉對話方塊後再試一次。",
+        "quotaFull": "你的帳戶儲存空間已滿。請刪除一些錄製後再錄製。",
+        "storage": "伺服器目前沒有可用於錄製的儲存空間。伺服器管理員可以變更。"
+      },
+      "manual": {
+        "title": "手動錄製",
+        "changeTitle": "變更手動錄製",
+        "intro": "一個頻道和一個時段，錄製一次。",
+        "channelSearch": "搜尋頻道",
+        "channel": "頻道",
+        "chooseChannel": "選擇頻道…",
+        "date": "日期",
+        "begin": "開始",
+        "end": "結束",
+        "nextDay": "錄製將在隔天結束。",
+        "name": "名稱",
+        "defaultName": "{{channel}}，{{date}}，{{time}}",
+        "incomplete": "請選擇頻道、日期、開始時間和結束時間。"
+      },
+      "scheduled": {
+        "title": "已排程",
+        "count_other": "{{count, number}} 個排程",
+        "caption": "{{day}}的排程",
+        "time": "時間",
+        "channel": "頻道",
+        "programme": "節目",
+        "kind": "類型",
+        "state": "狀態",
+        "actions": "操作",
+        "padding": "提早開始 {{pre}} · 延後結束 {{post}} 分鐘",
+        "noPadding": "不提早開始，也不延後結束",
+        "soon_other": "{{count, number}} 分鐘後開始",
+        "warning": "警告：{{kind}}",
+        "note": "提示：{{kind}}",
+        "edit": "變更",
+        "editLabel": "變更：「{{title}}」",
+        "cancel": "取消",
+        "cancelLabel": "取消：不錄製「{{title}}」",
+        "expected": "預估大小",
+        "about": "約 {{size}}",
+        "sizeUnknown": "大小未知",
+        "adjusted": "已依節目調整",
+        "adjustedText": "時間已調整：現為 {{now}}，原為 {{before}}",
+        "empty": "沒有已排程的錄製。",
+        "warned_other": "{{count, number}} 個排程有警告",
+        "warnedBody": "查看哪些情況會妨礙錄製。"
+      },
+      "warnings": {
+        "title": "衝突和警告",
+        "count_other": "{{count, number}} 則提示",
+        "open": "查看警告",
+        "intro": "Slouchcat 不受調諧器數量限制，也沒有依提供者設定的上限。同一時間的兩個錄製並不算衝突；這裡列出其他會妨礙錄製的情況。",
+        "affected": "受影響的排程",
+        "tidy": "整理錄製",
+        "otherChannel": "選擇其他頻道",
+        "choose": "選擇節目…",
+        "chooseTitle": "選擇節目",
+        "chooseSubmit": "錄製這個節目",
+        "candidates": "找到的節目",
+        "noCandidates": "目前在節目表中找不到符合的節目。",
+        "chosen": "已選擇節目。錄製會隨之調整。",
+        "ok": "確定",
+        "hidden": "提示已隱藏。",
+        "emptyTitle": "一切正常。",
+        "empty": "沒有已排程的錄製有警告。",
+        "toScheduled": "前往已排程的錄製"
+      },
+      "warningKind": {
+        "quota": "配額",
+        "storage": "伺服器儲存空間",
+        "server_busy": "伺服器忙碌中",
+        "channel_gone": "頻道無法使用",
+        "programme_gone": "已不在節目表中",
+        "single_stream": "僅限一個連線",
+        "overlap": "時間重疊",
+        "duplicate": "重複排程",
+        "time_changed": "時間已變更",
+        "dst_gap": "夏令時間"
+      },
+      "warning": {
+        "quota": "你的配額可能不夠。如果開始時沒有足夠的可用空間，將不會錄製，並會通知你。",
+        "quotaBytes": "你的配額可能不夠（剩餘 {{free}}，需要 {{needed}}）。如果開始時沒有足夠的可用空間，將不會錄製，並會通知你。",
+        "storage": "伺服器上用於錄製的儲存空間即將不足。錄製可能會出現缺漏。伺服器管理員已收到通知。",
+        "server_busy": "伺服器在這個時間已排程了很多錄製。如果容量不足，將不會進行這個錄製。",
+        "channel_gone": "{{channel}} 已不再提供。錄製無法開始。",
+        "programme_gone": "「{{title}}」已不在 {{channel}} 的節目表中（{{date}}）。錄製仍會在原本的時間進行。",
+        "ambiguous": "節目已變更，無法確定找到「{{title}}」。錄製會在原本的時間進行。",
+        "single_stream": "這個來源目前只允許一個連線。如果錄製時該來源的其他頻道正在播放，將不會錄製。",
+        "overlap": "「{{title}}」與另一個錄製時間重疊。兩者都會被錄製。",
+        "overlapWith": "「{{title}}」與「{{other}}」（{{otherRange}}）時間重疊。兩者都會被錄製。",
+        "duplicate": "「{{title}}」已排程。",
+        "duplicateWith": "「{{title}}」已排程（{{when}}，{{channel}}）。",
+        "time_changed": "節目變更後的新時間：{{range}}。已調整。",
+        "time_changedFrom": "節目變更後的新時間：{{range}}，原開始時間為 {{before}}。已調整。",
+        "dst_gap": "這個錄製的時間正好落在夏令時間切換期間。它會依新的時鐘錄製 {{range}}。"
+      },
+      "profiles": {
+        "title": "我的個人資料的錄製",
+        "intro": "這裡顯示設有年齡限制的個人資料的錄製。沒有年齡限制的個人資料的錄製保持私密。",
+        "toProfiles": "個人資料",
+        "noPlay": "要播放這些錄製，你的個人資料本身需要開通電視直播。",
+        "noPlayBody": "你仍可查看和刪除它們，以釋出儲存空間。",
+        "scheduled_other": "已排程 {{count, number}} 個",
+        "caption": "{{name}} 的錄製",
+        "plannedCaption": "{{name}} 已排程的錄製",
+        "noRecordings": "{{name}} 沒有錄製。",
+        "noScheduled": "沒有排程。",
+        "readOnly": "只有 {{name}} 本人可以變更排程。",
+        "empty": "個人資料 {{names}} 沒有錄製。",
+        "playLabel": "播放「{{title}}」",
+        "deleteLabel": "刪除「{{title}}」"
+      },
+      "sizeSoFar": "目前 {{size}}"
     }
   }
 }

@@ -103,6 +103,12 @@ interface SeekBarProps {
   chapters?: readonly SeekBarChapter[];
   /** Intro and outro, drawn lighter than the rest of the unfilled track. */
   segments?: { intro?: SeekBarSegment; outro?: SeekBarSegment };
+  /**
+   * Stretches with nothing to play (the gaps of a live TV recording, concept 28 stage 5, LS-10):
+   * hatched over the track and the fill, with the stripes of «Keine Programmdaten». The page says
+   * them in words (`valueText`); the bar only draws them.
+   */
+  gaps?: readonly SeekBarSegment[];
   /** Shift+←: the page decides where "previous chapter" goes (the start of this one or the last). */
   onPreviousChapter?: () => void;
   /** Shift+→. */
@@ -146,6 +152,7 @@ export function SeekBar({
   onSeek,
   chapters = [],
   segments,
+  gaps = [],
   onPreviousChapter,
   onNextChapter,
   trickplay,
@@ -303,6 +310,14 @@ export function SeekBar({
           />
         )}
         <span className={styles.played} style={{ width: percent(currentMs) }} />
+        {gaps.map((gap) => (
+          <span
+            key={gap.startMs}
+            className={styles.gap}
+            data-gap=""
+            style={stretch(gap.startMs, gap.endMs)}
+          />
+        ))}
         {chapters
           .filter((chapter) => chapter.startMs > 0 && chapter.startMs < durationMs)
           .map((chapter, index) => (

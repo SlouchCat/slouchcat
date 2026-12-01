@@ -53,16 +53,18 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 		out.Attention = append(out.Attention, gen.LiveAttention{Kind: a.Kind, ChannelId: optInt64(a.ChannelID),
 			ChannelName: optString(a.ChannelName), SourceId: optInt64(a.SourceID), SourceName: optString(a.SourceName),
 			Code: optString(a.Code), Since: a.Since.UnixMilli(), EpgSourceId: optInt64(a.EPGSourceID),
-			EpgSourceName: optString(a.EPGSourceName), Count: a.Count})
+			EpgSourceName: optString(a.EPGSourceName), Count: a.Count, Role: toLiveStorageRoleOpt(a.Role)})
 	}
 	if o.CPUPct != nil || o.GPUPct != nil || o.RAMBytes != nil || o.RingBytes != nil {
 		out.Resources = &gen.LiveResources{CpuPct: o.CPUPct, GpuPct: o.GPUPct, RamBytes: o.RAMBytes, RingBytes: o.RingBytes}
 	}
 	out.Counts.PrecautionIngests, out.Counts.ChannelsNotPermitted = o.PrecautionIngests, o.NotPermitted
+	out.Counts.PreloadsSkippedForRoom = o.PreloadsSkippedForRoom
 	if d := o.DeferredPermanent; d != nil {
 		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
 	}
 	toLiveOverviewTimeshift(o, &out)
+	toLiveOverviewRecordings(o, &out)
 	return out
 }
 
@@ -115,6 +117,7 @@ func toLiveIngest(in model.LiveIngest) gen.LiveIngest {
 	}
 	out.Udp = toLiveUDPCounters(in.UDP)
 	out.Deferred, out.ScheduleName = toLiveDeferral(in.Deferred), optString(in.ScheduleName)
+	out.RecordingsActive, out.Recordings = toLiveIngestRecordings(in.Recordings)
 	if len(in.ViewersDetail) > 0 {
 		viewers := make([]gen.LiveIngestViewer, 0, len(in.ViewersDetail))
 		for _, v := range in.ViewersDetail {
@@ -188,9 +191,7 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	if src.Progress != nil {
 		out.Progress = &gen.LiveProgress{Done: src.Progress.Done, Total: src.Progress.Total}
 	}
-	if src.RunningViewers != nil {
-		out.Running = &gen.LiveRunning{Viewers: *src.RunningViewers}
-	}
+	out.Running = toLiveRunning(src.RunningViewers, src.RunningRecordings, false)
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
 	out.Counts.NotPermitted = &src.NotPermitted
@@ -333,9 +334,7 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 		DisturbedSince: optMs(c.DisturbedSince), SourceName: optString(c.SourceName), GroupNames: optStrings(c.GroupNames),
 		Locks: make([]gen.AdminLiveChannelLock, 0, len(c.Locks)), Streams: make([]gen.AdminLiveStream, 0, len(c.Streams)),
 		Technical: toLiveStreamParams(c.Technical), GroupIds: base.GroupIds}
-	if c.RunningViewers != nil {
-		out.Running = &gen.LiveRunning{Viewers: *c.RunningViewers}
-	}
+	out.Running = toLiveRunning(c.RunningViewers, c.RunningRecordings, true)
 	if c.LogoMode != "" {
 		mode := gen.AdminLiveChannelLogoMode(c.LogoMode)
 		out.LogoMode = &mode
@@ -353,7 +352,8 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 	for _, st := range c.Streams {
 		stream := gen.AdminLiveStream{Id: st.ID, Rank: st.Rank, SourceId: st.SourceID, SourceName: st.SourceName,
 			NameInSource: optString(st.NameInSource), Site: optString(st.Site), State: gen.AdminLiveStreamState(st.State),
-			StateSince: optMs(st.StateSince), LastError: optString(st.LastError), MissingSince: optMs(st.MissingSince)}
+			StateSince: optMs(st.StateSince), LastError: optString(st.LastError), MissingSince: optMs(st.MissingSince),
+			OutOfStreamTracks: toLiveOutOfStreamTracks(st.OutOfStreamTracks)}
 		if st.Scheme != "" {
 			scheme := gen.AdminLiveStreamScheme(st.Scheme)
 			stream.Scheme = &scheme
@@ -417,6 +417,7 @@ func toLiveConfig(c model.LiveConfig) gen.LiveConfig {
 		out.Monitoring.IdleCheckHours, out.Monitoring.CheckOthers = &hours, &c.CheckOthers
 	}
 	out.Timeshift = toLiveTimeshiftConfig(c)
+	out.Recordings = toLiveRecordingConfig(c.Recordings)
 	return out
 }
 
@@ -448,6 +449,7 @@ func fromLiveConfigUpdate(b gen.LiveConfigUpdate) model.LiveConfigUpdate {
 		out.EPGDays, out.EPGLookbackHours, out.EPGImages = e.Days, e.LookbackHours, e.ProgrammeImages
 	}
 	fromLiveTimeshiftConfigUpdate(b.Timeshift, &out)
+	out.Recordings = fromLiveRecordingConfigUpdate(b.Recordings)
 	return out
 }
 
@@ -459,7 +461,15 @@ func (s *server) GetLiveOverview(ctx context.Context, _ gen.GetLiveOverviewReque
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.GetLiveOverview200JSONResponse(toLiveOverview(o)), nil
+	out := toLiveOverview(o)
+	if a := s.opts.LiveRecordingAdmin; a != nil { // stage 5: what an update would interrupt (LA-27)
+		impact, err := a.UpdateImpact(ctx)
+		if err != nil {
+			return s.liveProblem(ctx, err), nil
+		}
+		out.UpdateImpact = &gen.LiveUpdateImpact{Running: impact.Running, StartingWithin15Min: impact.StartingWithin15Min}
+	}
+	return gen.GetLiveOverview200JSONResponse(out), nil
 }
 
 func (s *server) ListLiveIngests(ctx context.Context, req gen.ListLiveIngestsRequestObject) (gen.ListLiveIngestsResponseObject, error) {

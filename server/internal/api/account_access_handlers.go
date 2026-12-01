@@ -33,6 +33,7 @@ func (s *server) UpdateAccountAccess(ctx context.Context, req gen.UpdateAccountA
 	}
 	if b.Live != nil {
 		upd.LiveTV, upd.LiveTimeshift = b.Live.Tv, b.Live.Timeshift
+		upd.LiveRecord, upd.LiveQuotaBytes = b.Live.Recordings, b.Live.QuotaBytes
 	}
 	err = svc.UpdateAccountAccess(ctx, req.Id, upd)
 	s.forgetDashboardCounts()

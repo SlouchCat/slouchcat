@@ -154,6 +154,8 @@ export function liveProblem(t: TFunction, error: unknown): string {
       // Stage 3: the schedule of the default, a channel without a further source.
       if (reason === 'default_schedule') return t('admin.live.errors.defaultSchedule');
       if (reason === 'no_other_source') return t('admin.live.errors.noOtherSource');
+      // Stage 5: a channel given up records (08 3.8); merging works once it ended.
+      if (reason === 'recording') return t('admin.live.errors.mergeRecording');
       return t('admin.live.errors.conflict');
     }
   }
@@ -277,24 +279,39 @@ const ATTENTION_KINDS = new Set([
   'channel_deferred',
   // At least half of the channels of a source wait for «Ziele im Heimnetz» (stage 3).
   'source_not_permitted',
-  // The storage location «Timeshift» (stage 4, contract 1.51.0); its health is the code.
+  // The storage location «Timeshift» (stage 4, contract 1.51.0); its health is the code. Since
+  // stage 5 also «Aufnahmen» (`role`), and the byte budget too small for the recordings.
   'storage_problem',
+  'recording_budget_low',
 ]);
 
 /** The healths of a location with a sentence of their own (`LiveStorageHealth` but `ready`). */
 const STORAGE_PROBLEMS = new Set(['low', 'full', 'missing', 'unwritable']);
+/** The problems of the location «Aufnahmen» (stage 5): the healths and «not set up» (Z-3). */
+const RECORDING_STORAGE_PROBLEMS = new Set([...STORAGE_PROBLEMS, 'not_set_up']);
 
 /** Errors first, then warnings (15 section 3.1, «Braucht Aufmerksamkeit»). */
 export const attentionTone = (entry: LiveAttention): 'danger' | 'warning' =>
   entry.kind === 'channel_disturbed' ||
   entry.kind === 'source_access_check' ||
-  // Almost full still works; every other problem of the location ends the buffers.
-  (entry.kind === 'storage_problem' && entry.code !== 'low')
+  // Almost full still works; every other problem of the location ends the buffers or the
+  // recordings. A location «Aufnahmen» that is not set up yet waits for a choice (Z-3).
+  (entry.kind === 'storage_problem' && entry.code !== 'low' && entry.code !== 'not_set_up')
     ? 'danger'
     : 'warning';
 
 /** The sentence of an attention entry, built from its kind and fields. */
 export function attentionText(t: TFunction, entry: LiveAttention, time: string): string {
+  if (
+    entry.kind === 'storage_problem' &&
+    entry.role === 'recordings' &&
+    entry.code &&
+    RECORDING_STORAGE_PROBLEMS.has(entry.code)
+  )
+    return t(
+      `admin.live.attention.recordingStorage.${entry.code}` as 'admin.live.attention.recordingStorage.full',
+      { time },
+    );
   if (entry.kind === 'storage_problem' && entry.code && STORAGE_PROBLEMS.has(entry.code))
     return t(`admin.live.attention.storage.${entry.code}` as 'admin.live.attention.storage.full', {
       time,

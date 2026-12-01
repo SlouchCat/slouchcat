@@ -107,7 +107,7 @@ func (st *stream) stepLocked() int {
 	for h := range st.holds {
 		var k int
 		switch {
-		case h.kind == holdViewer:
+		case h.kind.consumer():
 			k = stepConsumer
 		case h.kind.durable():
 			k = stepDurable
@@ -267,23 +267,25 @@ func (s *Service) waitRoom(ctx context.Context, rp *roomPending) {
 	}
 }
 
-// admitStreamLocked admits a new receiver with a ring of ring bytes for a request of level,
-// freeing what that level may free (8.2). The error is a *model.LiveCapacityError with the cap
+// admitStreamLocked admits a new receiver for the channel with a ring of ring bytes for a request
+// of level, freeing what that level may free (8.2). The places reserved for recordings on other
+// channels count as taken (reservedLocked). The error is a *model.LiveCapacityError with the cap
 // reached, or a *roomPending when the ring fits once streams that end are gone.
-func (s *Service) admitStreamLocked(l limits, ring int64, level int) error {
+func (s *Service) admitStreamLocked(l limits, ring int64, level int, channelID int64) error {
+	resN, resRing := s.reservedLocked(channelID)
 	fits := func(credit int64) bool {
 		_, rings := s.usageLocked()
-		rings += ring - credit
+		rings += ring + resRing - credit
 		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
 	}
-	now, wait := s.makeRoomLocked(nil, level, true, l.maxIngests, fits)
+	now, wait := s.makeRoomLocked(nil, level, true, l.maxIngests-resN, fits)
 	switch {
 	case now:
 		return nil
 	case wait != nil:
 		return &roomPending{wait: wait, err: &model.LiveCapacityError{}}
 	}
-	if ingests, _ := s.usageLocked(); ingests >= l.maxIngests {
+	if ingests, _ := s.usageLocked(); ingests+resN >= l.maxIngests {
 		return &model.LiveCapacityError{Limit: l.maxIngests}
 	}
 	return &model.LiveCapacityError{}
@@ -293,12 +295,13 @@ func (s *Service) admitStreamLocked(l limits, ring int64, level int) error {
 // request of level, freeing what that level may free (a dry run of admitStreamLocked; the criterion
 // of the restart of a deferred channel, 5.3, at levelPrecaution: it frees nothing that is held).
 func (s *Service) fitsLocked(l limits, ring int64, level int) bool {
+	resN, resRing := s.reservedLocked(0)
 	fits := func(credit int64) bool {
 		_, rings := s.usageLocked()
-		rings += ring - credit
+		rings += ring + resRing - credit
 		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
 	}
-	_, ok := s.planRoomLocked(nil, level, true, l.maxIngests, fits)
+	_, ok := s.planRoomLocked(nil, level, true, l.maxIngests-resN, fits)
 	return ok
 }
 
@@ -309,9 +312,10 @@ func (s *Service) growLocked(st *stream, bytes int64, l limits) bool {
 	if st.ending {
 		return false
 	}
+	_, resRing := s.reservedLocked(0)
 	fits := func(credit int64) bool {
 		_, rings := s.usageLocked()
-		rings += bytes - st.ring - credit
+		rings += bytes - st.ring + resRing - credit
 		return float64(rings) <= ringShare*float64(l.budget) && rings+s.buffers <= l.budget
 	}
 	now, _ := s.makeRoomLocked(st, st.levelLocked(), false, 0, fits)
@@ -346,7 +350,8 @@ func (s *Service) AdmitSession(ctx context.Context) (release func(), err error) 
 
 // ReserveBuffer reserves the buffers of one transcode without timeshift (TranscodeBufferBytes)
 // from the part of the byte budget beside the rings, freeing what a viewer may free if needed
-// (steps 0 to 5 of 8.2: the transcode serves a viewer).
+// (steps 0 to 5 of 8.2: the transcode serves a viewer). The least parts of the running recordings
+// (recMin) are not its to take (11 5.3).
 // The error is ErrBufferBudget (errors.Is model.ErrLiveCapacity).
 func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error) {
 	cfg, err := s.config(ctx)
@@ -360,9 +365,10 @@ func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error)
 			s.mu.Unlock()
 			return nil, ErrShuttingDown
 		}
+		_, resRing := s.reservedLocked(0)
 		fits := func(credit int64) bool {
 			_, rings := s.usageLocked()
-			return rings-credit+s.buffers+TranscodeBufferBytes <= l.budget
+			return rings+resRing-credit+s.buffers+s.recMin+TranscodeBufferBytes <= l.budget
 		}
 		now, wait := s.makeRoomLocked(nil, levelViewer, false, 0, fits)
 		if now {
@@ -382,14 +388,16 @@ func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error)
 // TakeBacklog implements timeshift.Budget: the backlog of the writer of a session buffer counts
 // against the byte budget while it is in use (04 8.1, T-8), beside the rings and the buffers of the
 // transcodes. Nothing gives way for it: false when it does not fit, and the writer drops the data
-// up to the next keyframe (the ring is never held up).
+// up to the next keyframe (the ring is never held up). The least parts of the running recordings
+// (recMin) and the rings reserved for recordings are not its to take.
 func (s *Service) TakeBacklog(n int64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return false
 	}
-	if _, rings := s.usageLocked(); rings+s.buffers+n > s.limits.budget {
+	_, resRing := s.reservedLocked(0)
+	if _, rings := s.usageLocked(); rings+resRing+s.buffers+s.recMin+n > s.limits.budget {
 		return false
 	}
 	s.buffers += n

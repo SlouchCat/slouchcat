@@ -304,6 +304,8 @@ internal fun eventName(event: EventType): String = stringResource(
         EventType.ERRORS -> R.string.settings_notifications_events_errors
         EventType.WISH_REVIEW -> R.string.settings_notifications_events_wish_review
         EventType.LIVE_REMINDER -> R.string.settings_notifications_events_live_reminder
+        EventType.LIVE_RECORDING_DONE -> R.string.settings_notifications_events_live_recording_done
+        EventType.LIVE_RECORDING_FAILED -> R.string.settings_notifications_events_live_recording_failed
         EventType.UNKNOWN_DEFAULT_OPEN_API -> R.string.settings_notifications_events_label
     },
 )

@@ -219,13 +219,20 @@
           "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert.",
           "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
-          "storage_problem": "Der Speicherort „Timeshift“ meldet seit {{time}} ein Problem."
+          "storage_problem": "Der Speicherort „Timeshift“ meldet seit {{time}} ein Problem.",
+          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe den „Arbeitsspeicher für Startpuffer“ unter „Empfang“."
         },
         "storage": {
           "low": "Der Speicherort „Timeshift“ ist seit {{time}} fast voll.",
           "full": "Der Speicherort „Timeshift“ ist seit {{time}} voll. Es entstehen keine neuen Puffer, live läuft weiter.",
           "missing": "Der Speicherort „Timeshift“ fehlt seit {{time}}. Es entstehen keine neuen Puffer, live läuft weiter.",
           "unwritable": "Der Speicherort „Timeshift“ ist seit {{time}} nicht beschreibbar. Es entstehen keine neuen Puffer, live läuft weiter."
+        },
+        "recordingStorage": {
+          "low": "Der Speicherort „Aufnahmen“ ist seit {{time}} fast voll.",
+          "full": "Der Speicherort „Aufnahmen“ ist seit {{time}} voll. Slouchcat nimmt nichts Neues auf, laufende Aufnahmen haben eine Lücke.",
+          "missing": "Der Speicherort „Aufnahmen“ fehlt seit {{time}}. Slouchcat schreibt nirgends sonst hin; laufende Aufnahmen haben eine Lücke.",
+          "unwritable": "Der Speicherort „Aufnahmen“ ist seit {{time}} nicht beschreibbar."
         }
       },
       "sources": {
@@ -378,6 +385,8 @@
         "becomesBackup": "„{{name}}“ wird zur Ersatzquelle {{rank}}.",
         "favoritesMoved_one": "{{number}} Favorit geht auf „{{name}}“ über.",
         "favoritesMoved_other": "{{number}} Favoriten gehen auf „{{name}}“ über.",
+        "scheduledMoved_one": "{{number}} geplante Aufnahme geht auf „{{name}}“ über.",
+        "scheduledMoved_other": "{{number}} geplante Aufnahmen gehen auf „{{name}}“ über.",
         "done_one": "„{{name}}“ hat jetzt {{number}} Quelle.",
         "done_other": "„{{name}}“ hat jetzt {{number}} Quellen in dieser Rangfolge.",
         "viewers_one": "Gerade schaut {{number}} Zuschauer einen der aufgegebenen Sender. Mit dem Zusammenführen endet die Wiedergabe innerhalb von 5 Sekunden.",
@@ -511,7 +520,8 @@
         "location": {
           "startBufferHelp": "Der Startpuffer liegt immer im Arbeitsspeicher. Einstellbar ist nur seine Größe, einen Speicherort gibt es nicht.",
           "changeSize": "Größe ändern",
-          "checked": "Speicherort „Timeshift“ geprüft: {{state}}."
+          "checked": "Speicherort „Timeshift“ geprüft: {{state}}.",
+          "recordingsChecked": "Speicherort „Aufnahmen“ geprüft: {{state}}."
         },
         "limits": {
           "reserve": "Die Reserve ist der Platz, der auf dem Datenträger immer frei bleibt, damit der Server und andere Programme weiterarbeiten. Du stellst sie unter „Grenzen“ ein, ab Werk der größere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile: Es kürzt die größten Puffer, nie unter 5 Minuten, und reicht das nicht, enden einzelne Puffer."
@@ -528,7 +538,48 @@
           },
           "renew": {
             "title": "Speicherort „Timeshift“ neu einrichten"
+          },
+          "recordings": {
+            "title": "Speicherort „Aufnahmen“ ändern",
+            "titleFirst": "Speicherort „Aufnahmen“ wählen",
+            "renewTitle": "Speicherort „Aufnahmen“ neu einrichten",
+            "folderHelp": "Zur Wahl stehen die Ordner, die im Container beschreibbar eingebunden sind. Für Aufnahmen eignet sich ein großer Datenträger. Slouchcat prüft den gewählten Ordner, bevor sich etwas ändert.",
+            "contents": "Neue Aufnahmen gehen an den neuen Ort; eine laufende schreibt am alten zu Ende. Bestehende Aufnahmen bleiben am alten Ort abspielbar. Der alte Ort bleibt „nur lesen“ eingetragen, bis er leer ist. Slouchcat verschiebt keine Aufnahme.",
+            "same": "Dieser Ordner dient schon als Speicherort „Timeshift“. Das geht, beide teilen sich dann den Platz."
           }
+        },
+        "recordingProblem": {
+          "low": {
+            "title": "Der Speicherort „Aufnahmen“ ist fast voll",
+            "body": "Der freie Platz nähert sich der Reserve. Gib Platz frei oder wähle einen größeren Datenträger. Noch nimmt Slouchcat normal auf."
+          },
+          "full": {
+            "title": "Der Speicherort „Aufnahmen“ ist voll"
+          },
+          "missing": {
+            "title": "Der Speicherort „Aufnahmen“ fehlt"
+          },
+          "unwritable": {
+            "title": "Der Speicherort „Aufnahmen“ ist nicht beschreibbar"
+          },
+          "notResponding": {
+            "title": "Der Speicherort „Aufnahmen“ antwortet nicht"
+          }
+        },
+        "dvr": {
+          "instant": "Längste Sofortaufnahme „bis ich stoppe“",
+          "maxConcurrentHelp": "Schützt die Hardware, nicht den Anbieter. Ist die Zahl erreicht, startet eine weitere Aufnahme nicht und wird mit „Server ausgelastet“ gemeldet. Eine laufende Aufnahme endet nie deswegen.",
+          "toStorage": "Speicherort, Grenzen und Standard-Kontingent unter „Speicher“"
+        },
+        "recordingReserve": {
+          "bytesHelp": "Ab Werk 20 GB. Frei bleibt der größere der beiden Werte."
+        },
+        "usage": {
+          "empty": "Noch hat kein Konto Aufnahmen. Sobald ein Konto mit dem Recht „Aufnahmen“ aufnimmt, steht hier seine Belegung. Rechte und Kontingent stellst du bei den Konten ein."
+        },
+        "cleanup": {
+          "recordingBody": "Dateien in den Orten „Aufnahmen“, die zu keiner Aufnahme gehören, zählt Slouchcat nur, jeden Tag und bei „Prüfen“. Gelöscht werden sie nur, wenn du es hier bestätigst. Dateien einer Aufnahme rührt es nie an.",
+          "recordingSandbox": "Im Testbetrieb löscht Slouchcat außerhalb des Cache-Ordners nichts."
         }
       }
     },
@@ -814,7 +865,9 @@
         "adminLimit": "„{{name}}“ ist in Seerr Administrator. Seerr gibt Administratoren kein Limit."
       },
       "live": {
-        "timeshiftLocked": "Timeshift braucht „Live-TV“. Schalte zuerst Live-TV ein."
+        "timeshiftLocked": "Timeshift braucht „Live-TV“. Schalte zuerst Live-TV ein.",
+        "recordingsLocked": "Aufnahmen brauchen „Live-TV“. Schalte zuerst Live-TV ein.",
+        "recordingsRevoke": "Laufende Aufnahmen enden als ‚abgebrochen‘. Geplante Aufnahmen ruhen. Vorhandene Aufnahmen bleiben gespeichert und zählen zum Kontingent, sind für die Profile aber nicht sichtbar, bis das Recht zurückkommt."
       }
     },
     "backup": {
@@ -823,6 +876,9 @@
       },
       "create": {
         "withoutHint": "Zugangsdaten wie die Schlüssel für TMDB und Trakt, der E-Mail-Server, der Telegram-Bot und die Web-Push-Schlüssel bleiben draußen. Nach einer Wiederherstellung gibst du sie neu ein. Adressen privater Podcast-Feeds bleiben samt ihrem Zugangscode drin, damit die Abos danach weiterlaufen."
+      },
+      "live": {
+        "recordings": "Nach einer Wiederherstellung bleiben die geplanten Aufnahmen. Aufnahmen, deren Dateien fehlen, stehen bei ihrem Profil als „Dateien fehlen“."
       }
     },
     "announcements": {
@@ -936,6 +992,9 @@
         },
         "livetv_epg_import": {
           "trigger": "Intervall der EPG-Quelle, „Jetzt laden“, das Anlegen einer Quelle und „Trotzdem übernehmen“"
+        },
+        "livetv_dvr_purge": {
+          "description": "Entfernt die Dateien gelöschter Aufnahmen Datei für Datei, nur in den Orten „Aufnahmen“ und nur die Dateien dieser Aufnahmen."
         }
       }
     },
@@ -1250,6 +1309,51 @@
     "guide": {
       "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schließt",
       "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schließt"
+    },
+    "recordings": {
+      "sort": {
+        "size": "Größe"
+      },
+      "removeLabel": "„{{title}}“ entfernen",
+      "titleWithSubtitle": "{{title}} · „{{subtitle}}“",
+      "stop": {
+        "question": "„{{title}}“ läuft noch. Beenden, behalten oder auch löschen?"
+      },
+      "delete": {
+        "one": "„{{title}}“ löschen?",
+        "oneSized": "„{{title}}“ ({{size}}) löschen?",
+        "running": "„{{title}}“ wird noch aufgenommen. Stoppen und löschen?",
+        "appointment": "Aufnahme „{{title}}“ am {{when}} nicht machen?"
+      },
+      "plan": {
+        "summaryUnknown": "{{range}} · Größe unbekannt",
+        "saved": "„{{title}}“ wird aufgenommen.",
+        "changed": "Die Aufnahme hat sich inzwischen geändert. Schließe den Dialog und versuche es nochmals."
+      },
+      "scheduled": {
+        "editLabel": "Ändern: „{{title}}“",
+        "cancelLabel": "Abbrechen: „{{title}}“ nicht aufnehmen",
+        "expected": "Voraussichtliche Größe",
+        "sizeUnknown": "Größe unbekannt"
+      },
+      "warning": {
+        "programme_gone": "„{{title}}“ steht nicht mehr im Programm von {{channel}} ({{date}}). Die Aufnahme läuft trotzdem zur alten Zeit.",
+        "ambiguous": "Das Programm hat sich geändert, und „{{title}}“ ist nicht eindeutig wiederzufinden. Die Aufnahme läuft zur alten Zeit.",
+        "overlap": "„{{title}}“ überschneidet sich mit einer anderen Aufnahme. Beide werden aufgenommen.",
+        "overlapWith": "„{{title}}“ und „{{other}}“ ({{otherRange}}) überschneiden sich. Beide werden aufgenommen.",
+        "duplicate": "„{{title}}“ ist schon geplant.",
+        "duplicateWith": "„{{title}}“ ist schon geplant ({{when}}, {{channel}})."
+      },
+      "profiles": {
+        "playLabel": "„{{title}}“ abspielen",
+        "deleteLabel": "„{{title}}“ löschen"
+      }
+    },
+    "rec": {
+      "alreadyPlanned": "„{{title}}“ ist schon geplant.",
+      "player": {
+        "loading": "„{{title}}“ wird geladen …"
+      }
     }
   }
 }

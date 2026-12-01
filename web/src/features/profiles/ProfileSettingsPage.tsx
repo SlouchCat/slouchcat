@@ -10,7 +10,9 @@ import { ProfileList } from './ProfileList';
 /**
  * Profile management (K-2) of the account's primary profile: list, create, edit, PIN, delete.
  * Every account has it, administrators too (concept 12, KP-1: they also find their profiles in
- * «Konten»); another profile of the account gets a notice with the way to the picker (PRO-0).
+ * «Konten»); another profile of the account gets a notice with the way to the picker (PRO-0). With
+ * profiles with an age limit and recordings (stage 5, LS-21) the link «Aufnahmen meiner Profile»
+ * (LS-14), also without the own «Live-TV» (A-12).
  */
 export function ProfileSettingsPage() {
   const { t } = useTranslation();
@@ -42,7 +44,18 @@ export function ProfileSettingsPage() {
           title={t('profiles.settings.title')}
           help={t('profiles.settings.intro')}
           titleRef={titleRef}
-          actions={add}
+          actions={
+            session.live?.profileRecordings === true ? (
+              <>
+                <ButtonLink href={paths.liveRecordingProfiles} variant="secondary" icon="record">
+                  {t('live.rec.profiles')}
+                </ButtonLink>
+                {add}
+              </>
+            ) : (
+              add
+            )
+          }
         >
           {list}
         </AdminPage>

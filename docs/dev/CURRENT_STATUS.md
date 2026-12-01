@@ -25,8 +25,8 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 2 | Programmzeitschrift | **gemergt** 30. November 2026 | #256 | 1.49.0, `v1.49.0` |
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
-| 5 | Aufnahmen | **im Bau** (Zweig `claude/live-tv-aufnahmen`, Worktree `lt-5`, nicht gepusht): Server verdrahtet, Web und TV-App gebaut, Handy-App im Bau (ungesicherte Änderungen im Worktree, Stand 1. Dezember 2026 11:30) | noch keiner | 1.52.0 vorbereitet, Migration 00099, ADR 0053 |
-| 6 | Serien und wiederkehrende Aufnahmen | **freigegeben, nicht begonnen** (braucht Stufe 5) | – | – |
+| 5 | Aufnahmen | **gebaut, im Pull Request** (Zweig `claude/live-tv-aufnahmen`): Server, Web, TV-App und Handy-App, achter Nachtrag zu Frage 37 umgesetzt, 20 Sprachen mit Zweitlesung, Nachprüfungen der Gestaltung Web, TV und Handy abnahmereif, `task ci` grün | folgt | 1.52.0, Migrationen 00099 und 00100, ADR 0053 |
+| 6 | Serien und wiederkehrende Aufnahmen | **im Bau** (Zweig `claude/live-tv-serien`, Worktree `lt-6`, gestapelt auf Stufe 5, nicht gepusht) | – | – |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
 **Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3 und 4 sind in `main` und als Kandidaten `v1.46.0` bis `v1.51.0`
@@ -34,10 +34,8 @@ getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 5 «Aufnahmen» in der Bau-Session. Offen vor dem Pull Request: Handy-App fertig bauen
-(P17 bis P19), die 20 Sprachen prüfen (P16), unabhängige Reviews (Code, Sicherheit, Gestaltung),
-Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf Marcos Wort, dev nur mit
-`--keep-data` und nach Ankündigung. Danach Stufe 6.
+**Daran:** Stufe 5 «Aufnahmen» im Pull Request; nach grünem Gate «ci» Merge und Kandidat `v1.52.0` (Bau-Session).
+dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `lt-6`, gestapelt auf Stufe 5).
 
 **Was fehlt, über alle Stufen:**
 
@@ -804,6 +802,160 @@ Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
+
+- **Stufe 5 «Aufnahmen»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet (1. Dezember 2026, Zweig
+  `claude/live-tv-aufnahmen`, gestapelt auf Stufe 4, nach dem Merge von #258 und #259 mit `main` vereint (`4cbcc0b1`);
+  Vertrag 1.52.0 additiv, Migrationen 00099 und 00100, ADR 0053), nur gegen den Simulator und einen nachgestellten
+  freien Platz geprüft; kein Versionscommit, kein `task ci`, nicht gepusht:**
+  Sofort-, Einzel- und manuelle Aufnahme in Originalqualität (TS-Teile mit Index, Lücken mit Zeit und Grund,
+  Wiederherstellung beim Start), Planer im Aufnahmedienst ohne Jobart, Kontingent 20 GB je Konto, Höchstzahl ab Werk
+  leer, Aufbewahrung und Löschen (`livetv.dvr.retention`, `livetv.dvr.purge`), Speicherort «Aufnahmen» mit Marker und
+  ohne Ausweichen, Einsicht des Hauptprofils mit A-12, Recht «Aufnahmen», PIN-Ersatz, Meldungen in Glocke und
+  Kanälen, EPG-Abgleich und Senderpflege der Termine, Wiedergabe einer Aufnahme als Live-Sitzung, LS-08 bis LS-14,
+  LS-10, LD-01 bis LD-11 und die Verwaltung (LA-01, LA-12, LA-14, LA-16, LA-21 bis LA-28) im Web, die Zuschauerseiten
+  in TV-App und Handy-App. Pakete und Commits: P1 Migration (`63a2a427`), P2 Vertrag (`6d610cb8`, `f7d10a80`), P3
+  Speicherort (`3787b42b`, `dcb4f716`, `c860f54a`), P4 Schreiber (`377d4cd4`, `f5062d07`, `c86a932c`, `a3526532`),
+  P5 Planer, Kontingent, Zugriff (`cb2b7407`, `23ca4ed2`, `0c9043de`, `a9261a57`), P6 Stromverwaltung (`4380ddc7`,
+  `3c1e5f21`), P7 Wiedergabe (`75440e56`, `64247620`, `8d1f2128`, `2c2f4898`), P8 Rechte und PIN-Ersatz
+  (`a5d11e47`, `d0090ed4`), P9 Meldungen (`caa58550`, `6aaa418d`), P10 Verwaltung Server (`741ddb94` bis
+  `569d2eea`), P11 EPG-Abgleich und Senderpflege (`ff3c3668`, `74e044a8`, `e0d05fca`), P12 Verdrahtung, Querschnitt,
+  Abschluss (`9773eaff` bis `2a034bae`), P13 Web-Verwaltung (`38662d6a`, `25911ab5`, `fd0d27a0`, `ab76700f`), P14
+  Web-Aufnahmeseiten (`fc85aaf4`, `65f8817f`, `c4d55301`, `6e82aff9`), P15 Web-Player und Einstiege (`5e666dd3`,
+  `83ee16a8`, `32f32d54`, `48183020`) mit den Korrekturrunden nach der Gestaltungsprüfung (`28d72255`, `b58fbdf4`,
+  `017944ff`, `bd713100`, `7c75e145`), P17 Android-Kern (`f156bcd0`, `8b836aa9`, `16ab653e`), P18 TV-App
+  (`4b6ac444`, `5d40fa0f`, `e72d0a00`, `607f77b3`, `bcec8328`, `4b2578d3`), P19 Handy-App (`3ca0c59a`, `938ef757`,
+  `3a9720c0`, `fb0eca28`, `4899231a`). Nach den Reviews: Server M-1, N-1 bis N-3 (`c71d8f67`, `8e8ee88b`), App-Glocke
+  M-2 (`8a27aedf`), O-A (`fb93a194`: Kann eine Aufnahme nach einem Neustart nicht weiterlaufen, weil Sender oder Strom
+  fehlen, endet sie sofort ab ihrem gesicherten Stand mit der Lücke `server_not_running`, `incomplete` oder `failed`
+  mit Meldung, statt ohne Schreiber `recording` zu bleiben; lehnt die Datenbank das Schreiben von `failed` ab, folgt
+  nach 5 s ein neuer Versuch). Die Nachprüfungen der Gestaltung in Web, TV-App und Handy-App sind abnahmereif. P16 (die
+  20 übrigen Sprachen) steht noch aus.
+  - **Verdrahtung (P12):** `cmd/slouchcat/live.go` baut den Ort «Aufnahmen» (`storage.NewRecordings`, Testbetrieb,
+    Medienwurzeln, `Notifier`, Belegung je Konto aus dem Aufnahmedienst), die Schreiber (`dvr.NewRecorder` auf dem
+    Byte-Budget der Stromverwaltung, `live.Service.SetRecorder`) und den Aufnahmedienst (`dvr.NewService` mit
+    Programm über `epg.RecordingProgrammes`, Zone des Servers, `Rights.Blocked`, `Sessions.EndRecording`,
+    Ein-Strom-Betrieb und Bildgruppe aus der Stromverwaltung, Testbetrieb), gibt die Aufnahmen den Sitzungen
+    (`Sessions.WithRecordings`), der Startseite (`Viewer.WithHomeCounts`), den Rechten (`Rights.WithRecordings`),
+    dem EPG-Abgleich (`reminder.OnReconcile`), den Grabsteinen des Katalogs (`ChannelGone`), auth
+    (`WithLiveRecordChanged`, `WithLiveProfileDeleting`, `WithLiveAccountDeleting`, `WithProfilePinReplaced` →
+    `Sessions.EndProfile`) und der Verwaltung (`AdminOptions.Recordings`, `.Recorder`, `.RecordingStorage`,
+    `.TimeZone`); `main.go` gibt der Bibliothek die Ordner des Orts (`library.WithLiveRecordingRoots`, AK-L-148) und
+    der API die vier Dienste. `Start` repariert die Schreiber vor dem Planer; beim Signal hält zuerst der Planer an,
+    dann schliessen die Schreiber ihre Teile. Der Katalog nennt laufende Aufnahmen je Quelle und Sender
+    (`LiveRunning.recordings`) und die Spuren ausserhalb des TS der laufenden Senderquelle (LA-06).
+    `TestNewLiveTVWiresTheRecordings` belegt jede Stelle (34 Mutationen, alle rot). Die Attrappe
+    `liverecordingfake_test.go` ist gelöscht; die Fixture des Vertrags läuft mit den echten Diensten.
+  - **Vertragsnachträge (P12, additiv):** `listLiveStorageCandidates?role=` (sonst im Testbetrieb kein Ort
+    «Aufnahmen» wählbar), `LiveMergePreview.scheduledMoved` und der Grund `recording` beim Zusammenführen (`08` 3.8),
+    `LiveRunning.recordingsActive` (eine laufende Aufnahme an einem Sender nur als «läuft», SM-45; die Quelle behält
+    die Zahl, `11` 12), `LiveResources.recordingStorageBytes` und `recordingStorageLimitBytes` (StorageMeter von LA-01,
+    `15` 3.1 Punkt 7; das Web folgt). Im Web: Kandidaten je Rolle, die Rückfragen vor dem Ausblenden eines Senders
+    und dem Entfernen einer Quelle nennen laufende Aufnahmen, die Zusammenfassung des Zusammenführens die Termine.
+  - **Korrekturen beim Querschnitt (P12):** `deleteLiveRecordings` ohne Recht ist dasselbe 404 statt einer Liste
+    übersprungener Kennungen (RT-12); eine Sofortaufnahme beginnt mit dem ersten Keyframe, die Zeit des Verbindens ist
+    keine Lücke mehr (vorher war jede gestoppte Sofortaufnahme «unvollständig», gegen `11` 3.6); `dvrtest` steht in
+    der Release-Prüfung und in der depguard-Regel.
+  - **Prüfwege (P12):** `live_recordings_cross_test.go` (403 an den Operationen des Orts ohne Änderung, Matrix SM-37
+    und A-12 je Objekt und Anfragendem mit einem 404-Körper, keine Antwort der Verwaltung nennt Titel oder Profil),
+    `live_recordings_sim_livetest_test.go` (Termin nimmt ohne Anfrage auf, Sofortaufnahme läuft und ist nicht
+    löschbar, Abspielen als VOD-Liste, Kontingent voll 507, Löschen beendet die Wiedergabe mit 410 und der Purge
+    entfernt die Dateien, PIN-Ersatz beendet Live unter 10 s), `web/e2e/live-recordings-server.spec.ts` (echter
+    Server im Testbetrieb mit Simulator, Chromium und die Tastaturtests in Firefox), der eingefrorene Stand
+    `testdata/db/livetv-aufnahmen.sql`, `TestComposeLiveRecordings` und `scripts/live-selfcheck.sh` mit 108 Tests der
+    Stufe 5.
+  - **Marcos Wort zu Stufe 5 (1. Dezember 2026, achter Nachtrag zu Frage 37, elf Antworten, je die Empfehlung, mit
+    dem Wortlaut der Option):** **X-1** «Keine festen Dauern»: Die Sofortaufnahme kennt nur «bis Sendungsende» und
+    «bis ich stoppe», kein `minutes`. **X-3** «Zähler in LA-01»: Der Zähler «Vorladen mangels Platz unterlassen»
+    (`AK-L-361`) erscheint in der Verwaltung unter Ressourcen neben dem Vorladen, gezählt seit Serverstart, additiv im
+    Vertrag, ohne Sendernamen. **X-4** «Liste in LA-23 gilt»: `AK-L-288` nennt künftig die Liste der Live-Jobarten aus
+    `15` LA-23 statt der Zahl fünf. **X-6** «Nur Live endet»: Beim PIN-Ersatz durch das Hauptprofil endet die
+    Profilwahl und die Live-Wiedergabe des Profils; Film und Radio laufen weiter (Auslegung Z-21 wird Entscheid).
+    **X-7** «Tonteil streichen»: `AK-L-370` verlangt keine Tonspur ausserhalb des Transportstroms mehr, solange Weg W
+    abgelehnt ist; Untertitel ausserhalb des TS bleiben. **X-8** «So lassen»: keine eigene Jobart «Prüfung auf
+    verwaiste Dateien»; die Prüfung läuft täglich im Takt des Speicher-Managers und auf «Jetzt prüfen», zählt nur.
+    **`AK-L-027` (b)** «Jede Sekunde während Lücke»: Während einer Aufnahmelücke wegen vollem Speicher prüft der
+    Schreiber den Platz jede Sekunde, sonst alle 30 s; das Kriterium bleibt. **Gestoppte Aufnahme mit Daten** «Zählt
+    und läuft ab»: Jede Aufnahme mit Daten zählt zum Kontingent und läuft nach der Aufbewahrung ab, auch im Zustand
+    `cancelled`. **Glocke «Sender weg»** «Neue Meldungsart»: `live_channel_gone`, eine Glocke je Profil und Sender,
+    nennt die Zahl der abgesagten Termine. **Verlängern einer laufenden Aufnahme** «So lassen»: nur die Dauergrenze je
+    Art, keine Kontingentprüfung (E-28-46 (a) bleibt). **Glocke «Aufnahme gelöscht»** «Das Hauptprofil»: Text nennt
+    «das Hauptprofil», keinen Namen. Dazu aus dem siebten Nachtrag (2) «Ohne 10-s-Grenze» für `AK-L-092` (X-2).
+  - **Umsetzung des achten Nachtrags im Zweig:** gestoppte Aufnahme mit Daten zählt und läuft ab (`0c853a7f`; «mit
+    Daten» = gesicherte Bytes oder ein Teil, der nicht `missing` ist, für Kontingent, Aufbewahrung, Löschdialog und
+    LS-14 gleich, `8e8ee88b`, Festlegung der Bau-Session nach Review N-1); Meldungsart `live_channel_gone` mit
+    Migration 00100 (`168f649b`, `123913e1`, `9d997a97`; in den Apps mit eigenem Text und Ziel, `8a27aedf`); in einer
+    Lücke «Speicher voll» Prüfung jede Sekunde (`ebc573d1`); dazu aus der Prüfung der Nachträge ein Start, der
+    scheiterte, öffnet nicht bei jedem Takt neu (`c71d8f67`, Review M-1). Zähler «Vorladen mangels Platz unterlassen» (X-3): Server und Vertragsfeld
+    `LiveOverview.counts.preloadsSkippedForRoom` (`3d0d4c30`), Web-Zeile in LA-01 › Ressourcen direkt nach
+    «Vorsorglicher Empfang» (`d41b0278`). **Auslegung der Bau-Session:** «mangels Platz» heisst, eine Obergrenze des
+    Servers lehnt das Vorladen ab (Eingänge, Byte-Budget, Speicher); nicht gezählt werden ein ausgeschalteter Schalter
+    «Vorladen für Sender dieser Quelle», eine ruhende Quelle und die Höchstzahl `preload_max` (eine Einstellung, kein
+    Platzmangel).
+    Die Papiere `07`, `08`, `11`, `14`, `15`, `17` und `18` sind nachgeführt, ADR 0053 hat einen Nachtrag.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort, ausser wo vermerkt), aus dem Arbeitsplan Z-1 bis Z-24:** Z-1
+    Stufe-6-Werte nur in den geschlossenen Listen der DB, im Vertrag nur Werte mit Erzeuger; Z-2 im Testbetrieb nur
+    `<cache>/live/recordings`; Z-3 kein Werksort; Z-4 verwaiste Dateien ohne eigene Jobart (**von Marco bestätigt**,
+    X-8); Z-5 Reservierung 2 min vor dem Schreibbeginn; Z-6 Reservierung im Ein-Strom-Betrieb gilt gegen neue
+    Zuschauer anderer Sender; Z-7 manuelle Aufnahme ohne Angabe ohne Vor- und Nachlauf; Z-8 Indexformat mit fester
+    Satzlänge und Prüfsumme; Z-9 manuelle Aufnahme höchstens 24 h; Z-10 Ende einer Aufnahme-Wiedergabe nach 15 min
+    ohne Segment; Z-11 Schwelle «gesehen» wie `playback`; Z-13 Gründe `source_removed`/`source_rejected` aus `07`; Z-14
+    Prüfungen für Sender mit Termin in 24 h; Z-15 Marker `.slouchcat-live-store`; Z-16 Schalter «Aufnahmen» nur im Web
+    (Abstrich gegen `14` LS-21 und E-28-01 (c)); Z-17 `outOfStreamTracks` nur für Untertitel (**von Marco bestätigt**,
+    X-7); Z-18 genau zwei neue Jobarten (**von Marco bestätigt**, X-4); Z-19 ohne Hülle nur der Direktweg; Z-20 ein
+    PR; Z-21 der PIN-Ersatz beendet nur Live (**Marcos Entscheid**, X-6); Z-22 Endgrund `revoked`; Z-23 tägliche
+    Konfliktprüfung um 04:00 Serverzeit im Planer; Z-24 Fehlschlag `storage_missing` vor dem Haltegrund. Z-12 (10 s
+    Wartefrist beim Profillöschen) ist Konzept, keine Auslegung. Dazu die Auslegungen der Pakete in ihren Übergaben,
+    aus P12: der Ordner des Orts wird auch darüber als Bibliothekswurzel abgelehnt; eine Sofortaufnahme beginnt am
+    ersten Keyframe; der Ein-Strom-Betrieb und die Bildgruppe kommen aus der Stromverwaltung (Quelle der ersten
+    nutzbaren Senderquelle). Aus den Clients: «Aufnahme beenden» fragt in Web, TV-App und Handy-App «Weiter
+    aufnehmen», «Nur stoppen, behalten» oder «Stoppen und löschen» (gegen `14` 5.6, dort als Auslegung vermerkt, bis
+    Marco bestätigt); in der TV-App steht ● «Geplant» auf Glas mit rotem Rand und weisser Schrift statt «gefüllt hell»
+    (`14` 4.10), weil am TV der helle Knopf der Fokus ist (Regel 8); LS-08 am TV nur als Reihen ohne Filter und
+    Mehrfachauswahl, in der Handy-App als Liste; LD-03 in der Handy-App mit Zeitfeldern statt Zeitwähler. Aus P8
+    (Festlegungen, bitte bestätigen): Senkt das Hauptprofil die Altersgrenze eines Profils mit PIN, gilt das wie ein
+    PIN-Ersatz; senkt der Administrator die Altersgrenze eines Kontos unter 18, gilt das für jedes andere Profil mit
+    PIN ohne eigene Grenze ebenso, und die Glocke sagt «vom Hauptprofil geändert».
+  - **Widersprüche, an Marco gemeldet und beantwortet:** X-1 feste Dauern der Sofortaufnahme (`08` gegen `11`, `14`),
+    X-2 `AK-L-092` (1) (siebter Nachtrag), X-3 Zähler von `AK-L-361`, X-4 Zahl der Jobarten in `AK-L-288`, X-6 Film
+    und Radio beim PIN-Ersatz, X-7 Tonspur ausserhalb des TS, X-8 Jobart «Prüfung auf verwaiste Dateien», `AK-L-027`
+    (b) (Lückenende nach Platz innert 1 s gegen die Prüfung alle 30 s), `cancelled` mit Daten und Kontingent (`07`
+    gegen `11`), Meldungsart «Sender weg» (`07` 10.4 gegen 3.11), `quota_full` beim Verlängern (E-28-46 (a)) und der
+    Name in der Glocke «gelöscht» (`07` 3.11 gegen `14` LS-23); die Antworten stehen oben. **Neu gemeldet, offen:**
+    `17` `AK-L-224` nennt ebenfalls «fünf Jobarten» (gleicher Fall wie X-4, Marcos Antwort nennt nur `AK-L-288`; nicht
+    geändert).
+  - **Not covered (kein Tor):** Messungen nach `perf/28-live-tv.md`; `AK-L-149`, `-303`, der Messwert von `-144`;
+    echte Netzspeicher, echte volle Datenträger, echte Anbieter mit Muster B, Begleitdatei für Spuren ausserhalb des
+    TS, Zeitzonen auf CT, Geräteteile von `-192`, `-195`, `-296`, `-297`; Safari, iPhone, iPad; Schalter «Aufnahmen»
+    in den Apps (Z-16); alles aus Stufe 6; ein echtes `SIGKILL`; das Bild einer Aufnahme im Browser (die Kanäle des
+    Simulators sind synthetisch, LS-10 ist bis zur Sitzung und ihrer Liste geprüft); die Apps nur in Robolectric, nie
+    am Gerät, mit Media3 oder gegen einen echten Server 1.52.0. Ohne Vertragsfeld weggelassen und hier als Not covered
+    geführt: Spitze gleichzeitiger Aufnahmen (LA-01), Speicher je Eingang (LA-12), Fehlerzahl je Konto (LA-16),
+    Kontingentwarnung je Konto in der Übersicht (LA-01), Zielqualität der Kachel «Private Aufnahme» (LA-21), die
+    Aufnahme-Marke in den Zellen des Rasters (`14` 4.1 verlangt sie, `08` gibt `LiveProgrammeBrief` kein `mine`;
+    auch TV und Handy), «Trotzdem behalten» und «Behalten» in LS-12 und LD-07 (Handlung ohne Serveraufruf, in allen
+    drei Clients) und der Hinweis zur Programmänderung in LD-01. Geschlossene Teile ohne Datei bemerkt der Server erst
+    beim Abspielen (`AK-L-227` nur zum Teil); `AK-L-148` ist nur zum Teil belegt (kein eigener Scan mit Aufnahme).
+    Der Lückengrund `dst_gap` hat keinen Erzeuger (der Client rechnet Ortszeit).
+  - **Offene Punkte:**
+    - **Am Gerät prüfen (Handy-App):** Im Blatt «Aufnahme beenden» soll der Fokus mit Tastatur zuerst auf «Weiter
+      aufnehmen» stehen; der Code fordert ihn an, Robolectric kann es im Blatt nicht nachweisen (im Web belegt ein
+      e2e-Test mit Tastatur denselben Fokus, `7c75e145`).
+    - **TV ● «Geplant»:** Glas mit rotem Rand statt «gefüllt hell» (Auslegung oben), Marcos Bestätigung steht aus.
+    - **Web N5:** eigenes Farbtoken für den Aufnahmepunkt fehlt (Gestaltungsprüfung Web, nicht gebaut).
+    - **Web N11:** bis rund 7 s nach dem Schliessen eines Dialogs steht in der Ansage-Region von react-aria ein leeres
+      `role="img"`, das auf den Titel des geschlossenen Dialogs zeigt (Bibliothek, Mängelliste Barrierefreiheit).
+    - **N-5, Leichenzeilen:** Ein abgesagter Termin ohne Daten mit `channel_deleted` oder `merged` bleibt als Zeile
+      stehen und läuft nie ab (Review der Nachträge, älter als der achte Nachtrag).
+    - **Handy-App:** Der Titel des Tonspur-Blatts im Aufnahme-Player heisst noch «Einstellungen», bis der Text «Ton
+      und Untertitel» in den Locales steht; K-5 «Behalten» fehlt wie in Web und TV (kein Vertrag, Not covered).
+    - **Übersicht:** Jede Installation ohne Speicherort «Aufnahmen» zeigt dauerhaft «Braucht Aufmerksamkeit:
+      Speicherort Aufnahmen nicht eingerichtet» (Folge von Z-3); Frage an Marco, ob der Hinweis nur mit Recht
+      «Aufnahmen» oder geplanter Aufnahme erscheinen soll.
+    - **Eingefrorener Stand:** `testdata/db/livetv-aufnahmen.sql` steht auf 00099, nicht auf 00100.
+    - **App-Ausgaben:** TV-App und Handy-App mit Stufe 5 liegen erst im Zweig; Prüfliste (12) und die Abnahme der Stufe
+      (E-28-01 (c), E-28-58 (a)) brauchen das gebündelte App-Release mit Marcos Signatur.
+  - **Offen vor dem PR:** P16 (20 Sprachen), Versionscommit 1.52.0, `task ci` (Koordinator), dev mit `--keep-data`
+    nach Ankündigung (Zweigwechsel) und deine Prüfliste (`18` 4.8).
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 

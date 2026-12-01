@@ -248,13 +248,13 @@ func (s *Service) SelectProfile(ctx context.Context, session model.Session, prof
 		}
 	}
 	n, err := s.write.SetSessionProfile(ctx, appq.SetSessionProfileParams{
-		ID: session.ID, ProfileID: sql.NullInt64{Int64: row.ID, Valid: true}, Now: s.now().UnixMilli(),
+		ID: session.ID, ProfileID: sql.NullInt64{Int64: row.ID, Valid: true}, Now: s.now().UnixMilli(), PinHash: row.PinHash,
 	})
 	if err != nil {
 		return model.Session{}, fmt.Errorf("set session profile: %w", err)
 	}
 	if n == 0 {
-		return model.Session{}, model.ErrNotFound // session revoked or profile deleted meanwhile
+		return model.Session{}, model.ErrNotFound // session revoked, profile deleted or its PIN replaced meanwhile
 	}
 	prof, err := s.profileModel(ctx, s.write, row, session.Account)
 	if err != nil {

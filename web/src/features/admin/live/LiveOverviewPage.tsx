@@ -115,6 +115,7 @@ function OverviewContent() {
         },
         containmentTile(t, data?.containment),
         ...(data?.timeshiftStorage ? [timeshiftTile(t, data, data.timeshiftStorage, number)] : []),
+        ...(data?.recordings ? [recordingsTile(t, data, number)] : []),
         ...(counts?.localTargets !== undefined ? [targetsTile(t, data, number)] : []),
       ]}
     />
@@ -159,6 +160,12 @@ function OverviewContent() {
             <AttentionCard overview={data} now={overview.dataUpdatedAt} />
             <IngestsCard ingests={ingests.data?.filter(hasReceiver)} failed={ingests.isError} />
             <EpgCard overview={data} now={overview.dataUpdatedAt} />
+            {data.recordings && (
+              <RecordingsCard
+                overview={data}
+                maxConcurrent={config.data?.recordings?.maxConcurrent}
+              />
+            )}
             <ResourcesCard
               overview={data}
               budgetMb={config.data?.reception.effectiveRingBudgetMb}
@@ -241,6 +248,34 @@ function timeshiftTile(
           }),
     tone: healthTone(health),
     href: `${paths.adminLiveStorage}?tab=storage`,
+  };
+}
+
+/**
+ * «Aufnahmen: 2 laufen · 23 geplant» (stage 5): numbers only, never a title, an account or a
+ * channel (DR-17); its tone follows the location «Aufnahmen», «nicht eingerichtet» before one is
+ * chosen (Z-3).
+ */
+function recordingsTile(t: TFunction, data: LiveOverview, number: Intl.NumberFormat): StripTile {
+  const recordings = data.recordings ?? { running: 0, scheduled: 0 };
+  const health = data.recordingStorage;
+  return {
+    key: 'recordings',
+    label: t('admin.live.overview.strip.recordings'),
+    value: t('admin.live.overview.strip.recordingsValue', {
+      count: recordings.running,
+      number: number.format(recordings.running),
+    }),
+    note: [
+      t('admin.live.overview.strip.recordingsScheduled', {
+        number: number.format(recordings.scheduled),
+      }),
+      health
+        ? t(`admin.live.storage.health.${health}`)
+        : t('admin.live.overview.strip.recordingsNoLocation'),
+    ].join(t('format.separator')),
+    tone: health ? healthTone(health) : 'warning',
+    href: paths.adminLiveStorage,
   };
 }
 
@@ -370,6 +405,55 @@ function AttentionCard({ overview, now }: { overview: LiveOverview; now: number 
 }
 
 /**
+ * «Aufnahmen» (LA-01 item 6, stage 5): how many run and are scheduled in 24 hours, the most at a
+ * time and the location; no title, no account, no channel (15 section 4).
+ */
+function RecordingsCard({
+  overview,
+  maxConcurrent,
+}: {
+  overview: LiveOverview;
+  maxConcurrent: number | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  const recordings = overview.recordings ?? { running: 0, scheduled: 0 };
+  const health = overview.recordingStorage;
+  return (
+    <DashCard
+      icon="disk"
+      title={t('admin.live.overview.recordings.title')}
+      footer={
+        <TextLink href={paths.adminLiveStorage}>
+          {t('admin.live.overview.recordings.open')}
+        </TextLink>
+      }
+    >
+      <FactList
+        facts={[
+          [t('admin.live.overview.recordings.running'), number.format(recordings.running)],
+          [t('admin.live.overview.recordings.scheduled'), number.format(recordings.scheduled)],
+          [
+            t('admin.live.overview.recordings.concurrent'),
+            maxConcurrent === undefined
+              ? '–'
+              : maxConcurrent > 0
+                ? number.format(maxConcurrent)
+                : t('admin.live.storage.dvr.noLimit'),
+          ],
+          [
+            t('admin.live.overview.recordings.location'),
+            health
+              ? t(`admin.live.storage.health.${health}`)
+              : t('admin.live.overview.strip.recordingsNoLocation'),
+          ],
+        ]}
+      />
+    </DashCard>
+  );
+}
+
+/**
  * «Programmdaten» (LA-01 item 8, stage 2): «Stand heute 04:10 · reicht bis Sa 5.12. · 2 Quellen ·
  * 1 Warnung», the way to LA-10; without an EPG source the sentence that TV runs without them.
  */
@@ -469,7 +553,9 @@ function IngestsCard({ ingests, failed }: { ingests: LiveIngest[] | undefined; f
 /**
  * «Ressourcen»: CPU, GPU, RAM and the start buffers in memory; a value the server cannot read
  * shows «–» with «Nicht verfügbar auf diesem System» (E-28-19 (A), F-22). Since stage 4 the bytes
- * of all Timeshift buffers below their cap.
+ * of all Timeshift buffers below their cap; since stage 5 the recordings on the location «Aufnahmen»
+ * below its limit (15 section 3.1 point 7). The bars stand under a heading of their own, apart from
+ * the facts above them (review M5).
  */
 function ResourcesCard({
   overview,
@@ -493,6 +579,16 @@ function ResourcesCard({
           used: formatBytes(resources.timeshiftBytes, locale),
           max: formatBytes(timeshiftCap, locale),
         });
+  const recordingLimit = resources.recordingStorageLimitBytes;
+  const recordings =
+    resources.recordingStorageBytes === undefined
+      ? undefined
+      : recordingLimit === undefined
+        ? formatBytes(resources.recordingStorageBytes, locale)
+        : t('admin.live.storage.location.usageOf', {
+            used: formatBytes(resources.recordingStorageBytes, locale),
+            max: formatBytes(recordingLimit, locale),
+          });
   return (
     <DashCard icon="server" title={t('admin.live.overview.resources.title')}>
       <FactList
@@ -526,6 +622,15 @@ function ResourcesCard({
                     }),
             ),
           ],
+          // The write queues of the running recordings in memory (stage 5).
+          ...(resources.recordingBytes === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.recordings'),
+                  formatBytes(resources.recordingBytes, locale),
+                ],
+              ] as const)),
           // The cost of preloading, «automatisch» and checks (stage 3, 15 section 3.1 item 7).
           ...(overview.counts.precautionIngests === undefined
             ? []
@@ -538,8 +643,26 @@ function ResourcesCard({
                   }),
                 ],
               ] as const)),
+          // The preloads that stayed away for lack of room since the start of the server, next to
+          // the precautionary reception (AK-L-361, eighth addendum to question 37, X-3).
+          ...(overview.counts.preloadsSkippedForRoom === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.preloadNoRoom'),
+                  t('admin.live.overview.resources.preloadNoRoomValue', {
+                    count: overview.counts.preloadsSkippedForRoom,
+                    number: new Intl.NumberFormat(locale).format(
+                      overview.counts.preloadsSkippedForRoom,
+                    ),
+                  }),
+                ],
+              ] as const)),
         ]}
       />
+      {(timeshift !== undefined || recordings !== undefined) && (
+        <p className={styles.meterHead}>{t('admin.live.overview.resources.storage')}</p>
+      )}
       {timeshift !== undefined && (
         <StorageMeter
           label={t('admin.live.overview.resources.timeshift')}
@@ -550,6 +673,21 @@ function ResourcesCard({
               key: 'timeshift',
               value: resources.timeshiftBytes ?? 0,
               label: t('admin.live.overview.resources.timeshiftOf', { usage: timeshift }),
+              tone: 'accent',
+            },
+          ]}
+        />
+      )}
+      {recordings !== undefined && (
+        <StorageMeter
+          label={t('admin.live.overview.resources.recordingStorage')}
+          valueText={recordings}
+          total={recordingLimit ?? resources.recordingStorageBytes ?? 0}
+          parts={[
+            {
+              key: 'recordings',
+              value: resources.recordingStorageBytes ?? 0,
+              label: t('admin.live.overview.resources.recordingStorageOf', { usage: recordings }),
               tone: 'accent',
             },
           ]}

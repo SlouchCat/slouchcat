@@ -1,0 +1,57 @@
+// Package dvr records live TV for a profile (concept 28 stage 5, 11-dvr.md, architecture T-1,
+// T-6, T-8, T-16, T-17, T-19 and T-25): the writer of a recording at the ring of its channel, the
+// parts and the index on the storage location «Aufnahmen», the gaps, the recovery at the start,
+// and (from the planner on, P5 and P11) the appointments, the quota, the access, the retention and
+// the matching to the programme guide.
+//
+// The package is built by three parts at once. This file and types.go are the seams they share:
+//
+//   - P4 (writer.go, part*.go, index*.go, recover*.go): Recorder, Writer, PartReader.
+//   - P5 (planner*.go, service*.go, quota*.go, conflicts*.go, access*.go, retention*.go, purge*.go,
+//     jobs*.go): the planner and the recording service on top of the Recorder.
+//   - P11 (reconcile*.go): the matching to the programme guide.
+//
+// Outside the package: storage (P3) fulfils Space for the role recordings, package live (P6)
+// fulfils Streams and Budget in recording_holds.go and admission.go, notify (P9) fulfils Notifier,
+// and the sessions of package live (P7) play a recording through PartReader. The fakes of the
+// seams are in package dvrtest.
+//
+// Rules the package keeps:
+//
+//   - A recording is written in the original quality: the packets of the ring unchanged, every
+//     track, into MPEG-TS parts <recording-ulid>/<seq:06>.ts (0600, the folder 0700) with an
+//     index <seq:06>.idx beside each (11 5.1, 5.2, 10.2). Names hold only identifiers.
+//   - A new part starts only at the start of the recording, at a new section of the stream (T-6:
+//     changed tracks, codec, picture parameters, a switch of the source), after a restart of the
+//     server and when writing resumes after a gap of the location (full, missing, too slow). A
+//     break of the same source with the same parameters is a discontinuity in the same part. No cut
+//     by time (T-16). A part starts with PAT and PMT and then the packets from a keyframe.
+//   - Each recording has a writer of its own: its own reader at the ring, its own backlog in memory
+//     (at most 64 MiB or 60 s at the stored bitrate, the smaller). The first 16 MiB of every backlog
+//     are its least part of the byte budget, which nothing else takes; beyond that the writers share
+//     the rest. The writer never holds up the ring: a full backlog drops data up to the next keyframe
+//     and the recording gets a gap «disk_too_slow» (11 5.3, T-8).
+//   - Data is written in blocks of 1 MiB, with fdatasync every 10 s and at the end of a part; the
+//     stand that is synced goes to the database afterwards, outside every transaction (07 8.1).
+//   - Every file is created relative to the folder the location opened when it was checked
+//     (Space.OpenRoot): never in an empty mount point, never in another location (T-25, 10.3). A
+//     write error is a state of the location, never a program error; the recording gets a gap and
+//     resumes with a new part once the location is in order again (checked every 30 s).
+//   - At the start, open parts are checked: their length is set to the last whole packet, their
+//     index is rebuilt from the TS where it is missing, shorter or unreadable, and the time after the
+//     last saved stand is a gap «server_not_running» (11 5.7, 3.7).
+//
+// The API of the writers (P4), which the planner and the sessions use:
+//
+//	NewRecorder(Options) *Recorder
+//	(*Recorder).Start(ctx, Job) (*Writer, error)   at the start of writing, after Streams.Hold
+//	(*Writer).Stop(ctx, end) (Result, error)        at the end of writing; closes the part and a running gap
+//	(*Writer).Done() <-chan struct{}               the writer ended by itself (its hold ended)
+//	(*Recorder).Recover(ctx) ([]Recovered, error)  at the start, before the planner loads its list
+//	(*Recorder).Parts(ctx, recordingID) (*PartReader, error)
+//	(*PartReader).List(ctx) (Listing, error); Read(ctx, Segment) ([]byte, error); Changed() <-chan struct{}
+//	(*Recorder).Shutdown(ctx)                      closes every part in parallel, recordings stay «recording»
+//
+// Interpretation of the build session Z-8: the index has fixed records with a header that carries
+// its version and a checksum per record (index.go); an unreadable rest is rebuilt from the TS.
+package dvr

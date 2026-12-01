@@ -1,0 +1,70 @@
+/* The time line of a recording (concept 28, 14 sections 3.9 and 6.5): the recorded span in the
+   accent, pre- and post-roll lighter, gaps hatched with the stripes of «Keine Programmdaten». */
+.timeline {
+  display: grid;
+  gap: var(--sc-space-1);
+  min-inline-size: 0;
+}
+
+.track {
+  position: relative;
+  overflow: hidden;
+  height: var(--sc-space-3);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-accent);
+}
+
+.padding,
+.gap {
+  position: absolute;
+  inset-block: 0;
+}
+
+/* Pre- and post-roll: recorded too, but outside the programme. */
+.padding,
+.paddingSwatch {
+  background-color: var(--sc-color-text-secondary);
+}
+
+/* A gap: nothing recorded; stripes on the ground, never colour alone (the legend names it). */
+.gap,
+.gapSwatch {
+  background-color: var(--sc-color-surface-1);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--sc-color-live-cell-gap) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1) var(--sc-space-4);
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+
+.swatch {
+  display: inline-block;
+  width: var(--sc-space-4);
+  height: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-sm);
+}

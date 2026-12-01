@@ -1,0 +1,137 @@
+/* The recording pages of live TV (concept 28, 14 sections 3.8 to 3.14; stage 5). The page frame,
+   the heads and the sections come from Live.module.css. */
+
+/* The title with the head's buttons («Geplant (5)», «Neue Aufnahme») at its end. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3) var(--sc-space-6);
+  width: 100%;
+  max-width: var(--sc-size-content-max);
+}
+
+.headActions,
+.actionRow,
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.rowActions {
+  justify-content: flex-end;
+}
+
+/* «Speicher des Kontos»: the meter and its notices. */
+.meter {
+  display: grid;
+  gap: var(--sc-space-3);
+  max-width: 40rem;
+}
+
+.meterTitle {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.linkCard {
+  max-width: 40rem;
+}
+
+/* Filter, order and «Auswählen» on one line while there is room. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-3) var(--sc-space-4);
+  max-width: var(--sc-size-content-max);
+}
+
+/* The cards of the recordings: two side by side on a 390 px phone, as the channel tiles. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: var(--sc-space-6) var(--sc-space-4);
+  max-width: var(--sc-size-content-max);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (width >= 768px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  }
+}
+
+/* «Fehlgeschlagen und nicht aufgenommen»: one row per recording with its reason in words. */
+.failedList,
+.cardList {
+  display: grid;
+  gap: var(--sc-space-3);
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.failedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.failedText {
+  display: grid;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.failedTitle {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.muted {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.gapList,
+.affected {
+  margin: var(--sc-space-2) 0 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
+/* LS-11: the time and below it the pre- and post-roll, quiet (the cell is the row's button). */
+.timeCell {
+  display: grid;
+  gap: var(--sc-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeCell .muted {
+  font-weight: var(--sc-font-weight-regular);
+}
+
+.stateCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+/* LS-14: what a profile's fold holds. */
+.fold {
+  display: grid;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}

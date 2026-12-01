@@ -338,6 +338,10 @@ func (s *Service) sourceModel(ctx context.Context, id int64, counts sourceCounts
 	if s.running != nil {
 		v := s.running.SourceViewers(id)
 		m.RunningViewers = &v
+		if rr, ok := s.running.(RecordingRunning); ok {
+			n := rr.SourceRecordings(id)
+			m.RunningRecordings = &n
+		}
 	}
 	c := counts.channels[id]
 	m.Channels, m.Active, m.Missing, m.Groups = int(c.Channels), int(c.Active), int(c.Missing), int(c.GroupCount)

@@ -170,6 +170,8 @@ type Dashboard struct {
 type DashboardLive struct {
 	Ingests, Viewers, Disturbed int
 	Containment                 LiveContainment
+	// Recordings is the number of running recordings (stage 5); nil = not reported.
+	Recordings *int
 }
 
 // Known kinds of the activity log (concept 11 section 11.4, ADR 0019). The contract has no enum
@@ -724,6 +726,20 @@ type AdminAccount struct {
 	LiveTV       bool           // the switch «Live-TV» of the account (concept 28)
 	// LiveTimeshift is the switch «Timeshift» of the account (stage 4, contract 1.51.0).
 	LiveTimeshift bool
+	// Stage 5 (contract 1.52.0): the switch «Aufnahmen» and the recordings of the account (nil =
+	// not reported).
+	LiveRecord     bool
+	LiveRecordings *AccountLiveRecordings
+}
+
+// AccountLiveRecordings is the use of an account in the location «Aufnahmen» (LA-22): its own quota
+// (nil = the default quota), the bytes and the number of its recordings, and whether the bytes are
+// above the quota (new recordings are refused, nothing is deleted, E-28-46 (a)).
+type AccountLiveRecordings struct {
+	QuotaBytes *int64
+	UsedBytes  int64
+	Count      int
+	OverQuota  bool
 }
 
 // ProfileRef is a profile in the account overview.

@@ -230,6 +230,18 @@ describe('LiveController', () => {
     expect(f.controller.getSnapshot().error).toEqual({ kind: 'gone' });
   });
 
+  it('names a replaced PIN (403 profile_required) apart from every other refusal', async () => {
+    const f = fakes();
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    // The PIN of the profile was replaced (E-28-63 (b)): the session ends (410), a new one is refused.
+    f.api.heartbeat.mockRejectedValueOnce(problem(410, 'live_session_gone'));
+    f.api.create.mockRejectedValueOnce(problem(403, 'profile_required'));
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect(f.controller.getSnapshot().error).toEqual({ kind: 'profileRequired' });
+  });
+
   it('keeps a missing confirmation apart from an outage, and an unknown code general', () => {
     expect(startErrorKind('live_channel_not_permitted')).toBe('notPermitted');
     expect(startErrorKind('live_source_unreachable')).toBe('unreachable');

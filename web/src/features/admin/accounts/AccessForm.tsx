@@ -1,12 +1,16 @@
 import type { AccountAccessUpdate, AdminAccount } from '@slouchcat/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, type FormEvent } from 'react';
+import { useId, useMemo, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
 import { useRatingSystem } from '@/app/session';
+import { intlLocale } from '@/i18n';
+import { formatBytes } from '@/lib/format';
 import { Notice, Text } from '@/ui';
-import { AriaButton, DisclosureGroup, Form, RadioGroup, Switch } from '@/ui/aria';
+import { AriaButton, DisclosureGroup, Form, RadioGroup, Switch, TextField } from '@/ui/aria';
+import { liveConfigQuery } from '../live/queries';
+import { gbText, parseGb } from '../live/storageFormat';
 import { NO_AGE_LIMIT, ratingOf, ratingOptions } from '../../shared/choices';
 import { LibraryChoice } from '../../shared/LibraryChoice';
 import { LimitFields, limitsOf, limitValues, type LimitValues } from '../../shared/LimitFields';
@@ -43,6 +47,10 @@ export interface AccessDraft {
   liveTv: boolean;
   /** «Timeshift» (stage 4): the cap too; it acts only with «Live-TV». */
   liveTimeshift: boolean;
+  /** «Aufnahmen» (stage 5): the cap too; it acts only with «Live-TV». */
+  liveRecord: boolean;
+  /** The own recording quota in GB as typed; empty = the default quota. */
+  quotaGb: string;
 }
 
 export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
@@ -53,6 +61,9 @@ export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
   canRequest: account.canRequest ?? false,
   liveTv: account.live?.tv ?? false,
   liveTimeshift: account.live?.timeshift ?? false,
+  liveRecord: account.live?.recordings ?? false,
+  // The quota as the field shows it: three decimals at most, the point as the decimal sign.
+  quotaGb: account.live?.quotaBytes ? gbText(account.live.quotaBytes, 'en') : '',
   ...(account.wishLimit
     ? { wishLimit: wishLimitDraftOf(account.wishLimit, account.wishLimit.effective) }
     : {}),
@@ -155,6 +166,8 @@ export function AccessForm({
     event.preventDefault();
     // Nothing changed: nothing to send, the focus stays on «Speichern» (decision 18).
     if (!dirty) return;
+    // A quota that is no number stays in its field with its message.
+    if (value.liveTv && value.liveRecord && !quotaValid(value.quotaGb)) return;
     save.mutate({
       body: {
         maxRating: ratingOf(value.rating),
@@ -167,17 +180,8 @@ export function AccessForm({
           ? { canRequest: value.canRequest }
           : {}),
         // Only what changed: taking «Live-TV» away ends the live sessions of its profiles, taking
-        // «Timeshift» away only their buffers.
-        ...(value.liveTv !== stored.liveTv || value.liveTimeshift !== stored.liveTimeshift
-          ? {
-              live: {
-                ...(value.liveTv !== stored.liveTv ? { tv: value.liveTv } : {}),
-                ...(value.liveTimeshift !== stored.liveTimeshift
-                  ? { timeshift: value.liveTimeshift }
-                  : {}),
-              },
-            }
-          : {}),
+        // «Timeshift» away only their buffers, taking «Aufnahmen» away their running recordings.
+        ...liveChanges(stored, value),
       },
       sent: value,
     });
@@ -272,9 +276,22 @@ export function AccessForm({
             )}
           </fieldset>
           <LiveFields
-            value={{ tv: value.liveTv, timeshift: value.liveTimeshift }}
-            stored={{ tv: stored.liveTv, timeshift: stored.liveTimeshift }}
-            onChange={({ tv, timeshift }) => set({ liveTv: tv, liveTimeshift: timeshift })}
+            value={{
+              tv: value.liveTv,
+              timeshift: value.liveTimeshift,
+              recordings: value.liveRecord,
+              quotaGb: value.quotaGb,
+            }}
+            stored={{
+              tv: stored.liveTv,
+              timeshift: stored.liveTimeshift,
+              recordings: stored.liveRecord,
+              quotaGb: stored.quotaGb,
+            }}
+            usage={account.live}
+            onChange={({ tv, timeshift, recordings, quotaGb }) =>
+              set({ liveTv: tv, liveTimeshift: timeshift, liveRecord: recordings, quotaGb })
+            }
           />
           <div className={styles.formActions}>
             {dirty && (
@@ -301,39 +318,100 @@ export function AccessForm({
   );
 }
 
-/** The live switches as the form holds them; «Timeshift» keeps its value while it is locked. */
+/**
+ * The live switches as the form holds them; «Timeshift» and «Aufnahmen» keep their values while
+ * they are locked. The quota in GB as typed, empty for the default quota.
+ */
 export interface LiveSwitches {
   tv: boolean;
   timeshift: boolean;
+  recordings: boolean;
+  quotaGb: string;
+}
+
+/** The quota field holds a number of GB or nothing (the default quota). */
+export const quotaValid = (quotaGb: string) =>
+  quotaGb.trim() === '' || parseGb(quotaGb) !== undefined;
+
+/** The quota to send: the bytes of the typed GB, 0 for the default quota (empty field). */
+export const quotaBytesOf = (quotaGb: string) =>
+  quotaGb.trim() === '' ? 0 : (parseGb(quotaGb) ?? 0);
+
+/** What the live block of an account changes, as `AccountAccessUpdate.live`; nothing unchanged. */
+function liveChanges(stored: AccessDraft, value: AccessDraft): Pick<AccountAccessUpdate, 'live'> {
+  const quota =
+    quotaValid(value.quotaGb) && quotaBytesOf(value.quotaGb) !== quotaBytesOf(stored.quotaGb)
+      ? quotaBytesOf(value.quotaGb)
+      : undefined;
+  const live = {
+    ...(value.liveTv !== stored.liveTv ? { tv: value.liveTv } : {}),
+    ...(value.liveTimeshift !== stored.liveTimeshift ? { timeshift: value.liveTimeshift } : {}),
+    ...(value.liveRecord !== stored.liveRecord ? { recordings: value.liveRecord } : {}),
+    ...(quota !== undefined ? { quotaBytes: quota } : {}),
+  };
+  return Object.keys(live).length > 0 ? { live } : {};
 }
 
 /**
  * The block «Live-TV» of an account or an invitation (concept 28, LA-22), folded with its summary
- * «an · Timeshift an»: the switches that cap every profile; the primary profile decides for its
- * profiles. «Timeshift» (stage 4) is off and locked without «Live-TV» (DR-22). Taking a switch
- * away says what ends (E-28-41 (a)). The recordings come with their stage.
+ * «an · Aufnahmen an (200 GB) · Timeshift an»: the switches that cap every profile; the primary
+ * profile decides for its profiles. «Timeshift» (stage 4) and «Aufnahmen» (stage 5) are off and
+ * locked without «Live-TV» (DR-22). «Aufnahmen» has the quota of the account beside it (empty =
+ * the default, E-28-39) and, for an account, what its recordings take; a quota below that is
+ * allowed and says that nothing is deleted (11 8.1). Taking a switch away says what ends
+ * (E-28-41 (a)). Recordings show only on a server that knows them.
  */
 export function LiveFields({
   value,
   stored,
+  usage,
   onChange,
 }: {
   value: LiveSwitches;
   /** What the server holds; absent for a new invitation. */
   stored?: LiveSwitches;
+  /** What the recordings of an account take; absent for an invitation. */
+  usage?: AdminAccount['live'];
   onChange: (next: LiveSwitches) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
   const timeshiftHint = useId();
+  const recordingsHint = useId();
+  const config = useQuery(liveConfigQuery);
+  const defaultQuota = config.data?.recordings?.defaultQuotaBytes;
+  // A server older than stage 5 has no recordings: no switch, no quota.
+  const withRecordings = defaultQuota !== undefined;
   const timeshift = value.tv && value.timeshift;
+  const recordings = value.tv && value.recordings;
+  const quota = useMemo(
+    () => (quotaValid(value.quotaGb) ? quotaBytesOf(value.quotaGb) : undefined),
+    [value.quotaGb],
+  );
+  const effectiveQuota = quota === 0 ? defaultQuota : quota;
   const state = (on: boolean) => t(on ? 'admin.accounts.live.on' : 'admin.accounts.live.off');
+  const size = (bytes: number) => formatBytes(bytes, locale);
+  const summary = !value.tv
+    ? state(false)
+    : !withRecordings
+      ? t('admin.accounts.live.summaryOn', { state: state(timeshift) })
+      : [
+          state(true),
+          recordings && effectiveQuota !== undefined
+            ? t('admin.accounts.live.recordingsSummary', {
+                state: state(true),
+                size: size(effectiveQuota),
+              })
+            : t('admin.accounts.live.recordingsState', { state: state(false) }),
+          t('admin.accounts.live.timeshiftState', { state: state(timeshift) }),
+        ].join(t('format.separator'));
+  const below =
+    usage?.usedBytes !== undefined &&
+    effectiveQuota !== undefined &&
+    recordings &&
+    effectiveQuota < usage.usedBytes;
   return (
-    <DisclosureGroup
-      title={t('admin.accounts.live.title')}
-      meta={
-        value.tv ? t('admin.accounts.live.summaryOn', { state: state(timeshift) }) : state(false)
-      }
-    >
+    <DisclosureGroup title={t('admin.accounts.live.title')} meta={summary}>
       <fieldset className={styles.fieldset} aria-label={t('admin.accounts.live.title')}>
         <Switch name="liveTv" isSelected={value.tv} onChange={(tv) => onChange({ ...value, tv })}>
           {t('admin.accounts.live.switch')}
@@ -343,8 +421,77 @@ export function LiveFields({
         </Text>
         {stored?.tv === true && !value.tv && (
           <Notice tone="warning" live={false}>
-            {t('admin.accounts.live.revoke')}
+            {[
+              t('admin.accounts.live.revoke'),
+              ...(withRecordings && stored.recordings
+                ? [t('admin.accounts.live.recordingsRevoke'), t('admin.accounts.live.revokeA12')]
+                : []),
+            ].join(' ')}
           </Notice>
+        )}
+        {withRecordings && (
+          <>
+            {/* Locked without «Live-TV», but focusable with its reason (LS-21, review 21). */}
+            <Switch
+              name="liveRecord"
+              isSelected={recordings}
+              isLocked={!value.tv}
+              aria-describedby={recordingsHint}
+              onChange={(next) => onChange({ ...value, recordings: next })}
+            >
+              {t('admin.accounts.live.recordings')}
+            </Switch>
+            <Text tone="secondary" variant="caption" id={recordingsHint}>
+              {t(
+                value.tv
+                  ? 'admin.accounts.live.recordingsHelp'
+                  : 'admin.accounts.live.recordingsLocked',
+              )}
+            </Text>
+            {recordings && (
+              // A number of a few digits: the field keeps its width (review N7).
+              <div className={styles.quotaField}>
+                <TextField
+                  name="liveQuotaGb"
+                  label={t('admin.accounts.live.quota')}
+                  description={t('admin.accounts.live.quotaHelp', {
+                    size: size(defaultQuota ?? 0),
+                  })}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={value.quotaGb}
+                  validationBehavior="aria"
+                  validate={(typed) =>
+                    quotaValid(typed) ? null : t('admin.accounts.live.quotaRange')
+                  }
+                  onChange={(typed) =>
+                    onChange({ ...value, quotaGb: typed.replace(/[^\d.,]/g, '').slice(0, 10) })
+                  }
+                />
+              </div>
+            )}
+            {usage?.usedBytes !== undefined && (
+              <Text variant="caption">
+                {t('admin.accounts.live.usage', {
+                  count: usage.recordingsCount ?? 0,
+                  used: size(usage.usedBytes),
+                  quota: size(usage.quotaBytes ?? defaultQuota ?? 0),
+                  number: new Intl.NumberFormat(locale).format(usage.recordingsCount ?? 0),
+                })}
+              </Text>
+            )}
+            {(below || (usage?.overQuota === true && stored?.quotaGb === value.quotaGb)) &&
+              usage?.usedBytes !== undefined && (
+                <Notice tone="warning" live={false}>
+                  {t('admin.accounts.live.overQuota', { used: size(usage.usedBytes) })}
+                </Notice>
+              )}
+            {stored?.tv === true && stored.recordings && value.tv && !recordings && (
+              <Notice tone="warning" live={false}>
+                {t('admin.accounts.live.recordingsRevoke')}
+              </Notice>
+            )}
+          </>
         )}
         {/* Locked without «Live-TV», but focusable with its reason (LS-21, review 21). */}
         <Switch

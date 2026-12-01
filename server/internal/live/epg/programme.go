@@ -19,7 +19,9 @@ import (
 // The details of a programme (getLiveProgramme, LS-06, 09 8.3): the programmeRef is resolved on
 // every request (channel, start, title; 09 6.2). A programme no longer in epg.db, on a channel the
 // profile does not see or without the right is the same model.ErrNotFound. The actions are the
-// server's decision (rule 12); there is no age rating (E-28-28 (A)).
+// server's decision (rule 12); there is no age rating (E-28-28 (A)). Stage 5 (08 3.4): «Aufnehmen»
+// with the effective right «Aufnahmen» for a programme with a known end that has not ended, and the
+// own single recording of the programme (mine.recordingId, recordingState).
 
 const (
 	// guideMaxMoreAirings caps LiveProgramme.moreAirings (contract).
@@ -90,6 +92,18 @@ func (g *Guide) Programme(ctx context.Context, session model.Session, ref string
 		out.ReminderID = rid
 	case !errors.Is(err, sql.ErrNoRows):
 		return model.LiveProgramme{}, fmt.Errorf("get live reminder: %w", err)
+	}
+	if session.LiveRights().Recordings {
+		out.CanRecord = out.State != guideStatePast && !out.Stop.IsZero()
+		rec, err := g.read.GuideOwnRecording(ctx, liveq.GuideOwnRecordingParams{ProfileID: sql.NullInt64{Int64: session.Profile.ID, Valid: true},
+			ChannelID: sql.NullInt64{Int64: channelID, Valid: true}, StartUtc: sql.NullInt64{Int64: out.Start.UnixMilli(), Valid: true},
+			TitleNorm: sql.NullString{String: r.TitleNorm, Valid: true}})
+		switch {
+		case err == nil:
+			out.RecordingID, out.RecordingState = rec.ID, rec.State
+		case !errors.Is(err, sql.ErrNoRows):
+			return model.LiveProgramme{}, fmt.Errorf("get live recording: %w", err)
+		}
 	}
 	if out.MoreAirings, err = g.moreAirings(ctx, session, r.TitleID, out.LiveProgrammeBrief, set); err != nil {
 		return model.LiveProgramme{}, err

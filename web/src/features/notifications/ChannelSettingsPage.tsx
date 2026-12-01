@@ -206,6 +206,7 @@ export function ChannelSettingsPage({ inAdmin = false }: { inAdmin?: boolean } =
                       setting={setting}
                       isAdmin={isAdmin}
                       live={session.live?.tv === true}
+                      recordings={session.live?.recordings === true}
                       values={drafts.valueOf(channel) ?? channelDraftOf(setting, accountEmail)}
                       dirty={drafts.isDirty(channel)}
                       onChange={(next) => drafts.set(channel, next)}

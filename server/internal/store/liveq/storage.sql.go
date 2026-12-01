@@ -43,6 +43,20 @@ func (q *Queries) DeleteLiveStorageCleanupOf(ctx context.Context, arg DeleteLive
 	return err
 }
 
+const deleteLiveStorageReadOnlyEmpty = `-- name: DeleteLiveStorageReadOnlyEmpty :execrows
+DELETE FROM live_storage
+WHERE id = ?1 AND status = 'read_only'
+  AND NOT EXISTS (SELECT 1 FROM live_recording_parts AS p WHERE p.storage_id = ?1)
+`
+
+func (q *Queries) DeleteLiveStorageReadOnlyEmpty(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteLiveStorageReadOnlyEmpty, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getLiveStorageActive = `-- name: GetLiveStorageActive :one
 
 SELECT id, role, status, path, marker_id, fs_type, device_no, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at FROM live_storage WHERE role = ?1 AND status = 'active'
@@ -154,6 +168,81 @@ func (q *Queries) KeepLiveStorageForCleanup(ctx context.Context, arg KeepLiveSto
 	return err
 }
 
+const listLiveRecordingIDs = `-- name: ListLiveRecordingIDs :many
+SELECT id FROM live_recordings
+`
+
+// Every recording with a row, also one being deleted: its folder is never an orphan (11 10.7).
+func (q *Queries) ListLiveRecordingIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveRecordingIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveStorageAtPath = `-- name: ListLiveStorageAtPath :many
+SELECT id, role, status, path, marker_id, fs_type, device_no, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at FROM live_storage WHERE role = ?1 AND path = ?2 ORDER BY id
+`
+
+type ListLiveStorageAtPathParams struct {
+	Role string
+	Path string
+}
+
+func (q *Queries) ListLiveStorageAtPath(ctx context.Context, arg ListLiveStorageAtPathParams) ([]LiveStorage, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveStorageAtPath, arg.Role, arg.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveStorage{}
+	for rows.Next() {
+		var i LiveStorage
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.Status,
+			&i.Path,
+			&i.MarkerID,
+			&i.FsType,
+			&i.DeviceNo,
+			&i.ReserveBytes,
+			&i.ReservePct,
+			&i.CapBytes,
+			&i.Health,
+			&i.HealthSince,
+			&i.CheckedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveStorageCleanup = `-- name: ListLiveStorageCleanup :many
 SELECT id, path, marker_id, fs_type, device_no, left_at FROM live_storage_cleanup ORDER BY id
 `
@@ -188,6 +277,109 @@ func (q *Queries) ListLiveStorageCleanup(ctx context.Context) ([]LiveStorageClea
 	return items, nil
 }
 
+const listLiveStorageReadOnly = `-- name: ListLiveStorageReadOnly :many
+
+SELECT id, role, status, path, marker_id, fs_type, device_no, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at FROM live_storage WHERE role = ?1 AND status = 'read_only' ORDER BY id
+`
+
+// The location "Aufnahmen" (stage 5, 11 10, E-28-51 (A)). There is no row until the administrator
+// chooses a folder (interpretation Z-3). A move sets the row in use read_only: its recordings play
+// and are deleted there, a running one writes its parts there to the end, and the row goes once no
+// part points to it any more (parts reference live_storage without cascade).
+func (q *Queries) ListLiveStorageReadOnly(ctx context.Context, role string) ([]LiveStorage, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveStorageReadOnly, role)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveStorage{}
+	for rows.Next() {
+		var i LiveStorage
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.Status,
+			&i.Path,
+			&i.MarkerID,
+			&i.FsType,
+			&i.DeviceNo,
+			&i.ReserveBytes,
+			&i.ReservePct,
+			&i.CapBytes,
+			&i.Health,
+			&i.HealthSince,
+			&i.CheckedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveStorageRolePaths = `-- name: ListLiveStorageRolePaths :many
+SELECT path FROM live_storage WHERE role = ?1 ORDER BY id
+`
+
+// The folders of every location of a role, active and read_only (the hook of package library,
+// AK-L-148).
+func (q *Queries) ListLiveStorageRolePaths(ctx context.Context, role string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveStorageRolePaths, role)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const liveRecordingExists = `-- name: LiveRecordingExists :one
+SELECT EXISTS (SELECT 1 FROM live_recordings WHERE id = ?1) AS found
+`
+
+// Asked again right before the files of an orphan folder go (review N-1).
+func (q *Queries) LiveRecordingExists(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, liveRecordingExists, id)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const moveLiveRecordingPartsToStorage = `-- name: MoveLiveRecordingPartsToStorage :exec
+UPDATE live_recording_parts SET storage_id = ?1 WHERE storage_id = ?2
+`
+
+type MoveLiveRecordingPartsToStorageParams struct {
+	ToID   int64
+	FromID int64
+}
+
+// A folder set up again under a new marker (renewal) is the same folder: its parts go along.
+func (q *Queries) MoveLiveRecordingPartsToStorage(ctx context.Context, arg MoveLiveRecordingPartsToStorageParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveRecordingPartsToStorage, arg.ToID, arg.FromID)
+	return err
+}
+
 const nextLiveStorageID = `-- name: NextLiveStorageID :one
 SELECT CAST(coalesce(max(id), 0) + 1 AS INTEGER) AS id
 FROM (SELECT id FROM live_storage UNION ALL SELECT id FROM live_storage_cleanup)
@@ -199,6 +391,96 @@ func (q *Queries) NextLiveStorageID(ctx context.Context) (int64, error) {
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const reactivateLiveStorage = `-- name: ReactivateLiveStorage :one
+UPDATE live_storage
+SET status = 'active', fs_type = ?1, device_no = ?2, reserve_bytes = ?3,
+    reserve_pct = ?4, cap_bytes = ?5, health = ?6,
+    health_since = ?7, checked_at = ?8
+WHERE id = ?9 AND status = 'read_only'
+RETURNING id, role, status, path, marker_id, fs_type, device_no, reserve_bytes, reserve_pct, cap_bytes, health, health_since, checked_at, created_at
+`
+
+type ReactivateLiveStorageParams struct {
+	FsType       string
+	DeviceNo     sql.NullInt64
+	ReserveBytes int64
+	ReservePct   sql.NullInt64
+	CapBytes     sql.NullInt64
+	Health       string
+	HealthSince  int64
+	CheckedAt    int64
+	ID           int64
+}
+
+// A read_only location becomes the one in use again: same folder, same marker, its parts stay.
+func (q *Queries) ReactivateLiveStorage(ctx context.Context, arg ReactivateLiveStorageParams) (LiveStorage, error) {
+	row := q.db.QueryRowContext(ctx, reactivateLiveStorage,
+		arg.FsType,
+		arg.DeviceNo,
+		arg.ReserveBytes,
+		arg.ReservePct,
+		arg.CapBytes,
+		arg.Health,
+		arg.HealthSince,
+		arg.CheckedAt,
+		arg.ID,
+	)
+	var i LiveStorage
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Status,
+		&i.Path,
+		&i.MarkerID,
+		&i.FsType,
+		&i.DeviceNo,
+		&i.ReserveBytes,
+		&i.ReservePct,
+		&i.CapBytes,
+		&i.Health,
+		&i.HealthSince,
+		&i.CheckedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const setLiveStorageReadOnly = `-- name: SetLiveStorageReadOnly :exec
+UPDATE live_storage SET status = 'read_only' WHERE role = ?1 AND status = 'active'
+`
+
+func (q *Queries) SetLiveStorageReadOnly(ctx context.Context, role string) error {
+	_, err := q.db.ExecContext(ctx, setLiveStorageReadOnly, role)
+	return err
+}
+
+const sumLiveRecordingPartBytesAt = `-- name: SumLiveRecordingPartBytesAt :one
+SELECT CAST(coalesce(sum(bytes), 0) AS INTEGER) AS bytes FROM live_recording_parts WHERE storage_id = ?1
+`
+
+// The secured bytes of the parts on a location (11 8.3, LA-16 usedBytes).
+func (q *Queries) SumLiveRecordingPartBytesAt(ctx context.Context, storageID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumLiveRecordingPartBytesAt, storageID)
+	var bytes int64
+	err := row.Scan(&bytes)
+	return bytes, err
+}
+
+const updateLiveStorageCap = `-- name: UpdateLiveStorageCap :exec
+UPDATE live_storage SET cap_bytes = ?1 WHERE id = ?2
+`
+
+type UpdateLiveStorageCapParams struct {
+	CapBytes sql.NullInt64
+	ID       int64
+}
+
+// The limit "insgesamt hoechstens" of a location "Aufnahmen" (11 8.3); NULL is none.
+func (q *Queries) UpdateLiveStorageCap(ctx context.Context, arg UpdateLiveStorageCapParams) error {
+	_, err := q.db.ExecContext(ctx, updateLiveStorageCap, arg.CapBytes, arg.ID)
+	return err
 }
 
 const updateLiveStorageCheck = `-- name: UpdateLiveStorageCheck :exec

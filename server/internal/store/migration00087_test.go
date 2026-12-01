@@ -39,21 +39,13 @@ func TestMigration00087LiveCatalog(t *testing.T) {
 			t.Errorf("%s = %d, want %d", query, got, want)
 		}
 	}
-	// No column of a later stage (07 11.2; CLAUDE.md rule 11). live_sources.listen_interface came
-	// with stage H (00091), refresh_minutes, refresh_at_minute, next_refresh_at and guard_incomplete
-	// with stage 1b (00092), the guide columns of live_config (epg_days, epg_lookback_hours,
-	// epg_images) with stage 2 (00094), the reception columns of live_config, live_sources and
-	// live_channels with stage 3 (00096), the timeshift columns of live_config with stage 4 (00098);
-	// each is tested there.
-	for table, columns := range map[string][]string{
-		"live_config": {"dvr_pre_minutes", "default_quota_bytes"},
-	} {
-		for _, c := range columns {
-			if n := queryInt(t, db.Read, `SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, table, c).Int64; n != 0 {
-				t.Errorf("%s.%s exists before its stage", table, c)
-			}
-		}
-	}
+	// The columns of the later stages (07 11.2; CLAUDE.md rule 11) are tested in their migrations:
+	// live_sources.listen_interface with stage H (00091), refresh_minutes, refresh_at_minute,
+	// next_refresh_at and guard_incomplete with stage 1b (00092), the guide columns of live_config
+	// (epg_days, epg_lookback_hours, epg_images) with stage 2 (00094), the reception columns of
+	// live_config, live_sources and live_channels with stage 3 (00096), the timeshift columns of
+	// live_config with stage 4 (00098) and its recording columns with stage 5 (00099). The test
+	// database runs every migration, so it can no longer see one missing here.
 
 	for _, q := range []string{
 		`INSERT INTO live_sources (id, kind, name, url_enc, site, username_enc, password_enc, created_at, updated_at)
@@ -155,8 +147,8 @@ func TestLiveForeignKeysHaveIndexes(t *testing.T) {
 	for _, r := range textRows(t, db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'live_*' AND name <> 'live_config' ORDER BY name`) {
 		tables = append(tables, r[0])
 	}
-	if len(tables) != 28 {
-		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2, the 3 of stage 3 and live_storage and live_storage_cleanup of stage 4 besides live_config", tables)
+	if len(tables) != 31 {
+		t.Errorf("live tables %v, want the 15 of stage 1a, live_net_targets of stage H, the 3 of stage 1b, the 4 of stage 2, the 3 of stage 3, live_storage and live_storage_cleanup of stage 4 and the 3 of stage 5 besides live_config", tables)
 	}
 	partial := regexp.MustCompile(`(?is)\bWHERE\s+(\w+)\s+IS\s+NOT\s+NULL\s*$`)
 	for _, table := range tables {

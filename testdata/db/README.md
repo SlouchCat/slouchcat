@@ -551,3 +551,16 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   noch aufzuräumen ist (`live_storage_cleanup`). Puffer selbst liegen nie in der Datenbank. Stichtag 2. Dezember 2026,
   06:00 UTC. Entstanden mit `slouchcat dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit
   `frozenLiveTVTimeshiftCoversTheStage`, dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `livetv-aufnahmen.sql`: Stand nach Stufe 5 von Konzept 28 (Migration 00099): `livetv-timeshift.sql` bis 00099
+  migriert (der Schalter «Aufnahmen» so, wie die Migration ihn setzt), dazu erfundene Zeilen der privaten Aufnahmen:
+  das Profil «Original» mit «Live-TV», aber ohne «Aufnahmen», das Kontingent des Kontos (100 GB) und der eingelösten
+  Einladung (10 GB, mit «Aufnahmen»), die Einstellungen der Aufnahmen weg vom Werkszustand (Vorlauf 3, Nachlauf 15,
+  Vorschlag 30 Tage, Sofortaufnahme 6 h, Aufwärmen 45 s, Höchstzahl 4, Kontingent 50 GB), der Speicherort
+  «Aufnahmen» `/recordings` mit Grenze 2 TB und ein früherer Ort `read_only`, eine fertige Einzelaufnahme mit zwei
+  Teilen an beiden Orten, einer Lücke, einer Untertitelspur ausserhalb des TS, Fortschritt und «behalten», eine
+  Sofortaufnahme, die beim Stoppen des Servers lief (offener Teil, Zustand `recording`), ein Termin des Kinds
+  (`owner_age_limited`, Warnung), ein durch Zusammenführen abgesagter Termin, eine fehlgeschlagene Aufnahme
+  (`storage_missing`), eine Zeile in Löschung ohne Profil und die Glocke «fertig», «vom Hauptprofil gelöscht» und
+  «PIN geändert». Titel und Sender erfunden, keine Datei. Stichtag 3. Dezember 2026, 06:00 UTC. Entstanden mit
+  `store.Dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVAufnahmenCoversTheStage`, dass jede
+  dieser Datenarten nach den späteren Migrationen vorhanden ist.

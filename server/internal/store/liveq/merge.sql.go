@@ -27,6 +27,54 @@ func (q *Queries) AddLiveSplitSourceGroup(ctx context.Context, arg AddLiveSplitS
 	return err
 }
 
+const cancelLiveMergeRecordings = `-- name: CancelLiveMergeRecordings :exec
+UPDATE live_recordings
+SET state = 'cancelled', cancel_reason = 'merged', updated_at = ?1, ended_at = ?1, rev = rev + 1
+WHERE channel_id = ?2 AND state IN ('scheduled', 'suspended')
+`
+
+type CancelLiveMergeRecordingsParams struct {
+	Now         int64
+	FromChannel sql.NullInt64
+}
+
+// The appointments left on a channel given up are doubles: cancelled with the reason merged (RD-11).
+func (q *Queries) CancelLiveMergeRecordings(ctx context.Context, arg CancelLiveMergeRecordingsParams) error {
+	_, err := q.db.ExecContext(ctx, cancelLiveMergeRecordings, arg.Now, arg.FromChannel)
+	return err
+}
+
+const cancelLiveTombstoneRecordings = `-- name: CancelLiveTombstoneRecordings :exec
+UPDATE live_recordings
+SET state = 'cancelled', cancel_reason = 'channel_deleted', updated_at = ?1, ended_at = ?1, rev = rev + 1
+WHERE channel_id = ?2 AND state IN ('scheduled', 'suspended')
+`
+
+type CancelLiveTombstoneRecordingsParams struct {
+	Now       int64
+	ChannelID sql.NullInt64
+}
+
+// Stage 5 (07 10.4): the appointments of a deleted channel are cancelled with the reason
+// channel_deleted; recordings that ran or run keep the channel id and the copy of its name.
+func (q *Queries) CancelLiveTombstoneRecordings(ctx context.Context, arg CancelLiveTombstoneRecordingsParams) error {
+	_, err := q.db.ExecContext(ctx, cancelLiveTombstoneRecordings, arg.Now, arg.ChannelID)
+	return err
+}
+
+const countLiveMergeRecording = `-- name: CountLiveMergeRecording :one
+SELECT count(*) FROM live_recordings
+WHERE channel_id = ?1 AND state IN ('waiting', 'recording', 'recording_gap')
+`
+
+// Stage 5 (08 3.8, 07 7.4): a channel given up that records right now blocks the merge.
+func (q *Queries) CountLiveMergeRecording(ctx context.Context, channelID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLiveMergeRecording, channelID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const dropLiveMergeReminders = `-- name: DropLiveMergeReminders :exec
 UPDATE live_reminders SET state = 'dropped', prog_match_state = 'missing', updated_at = ?1
 WHERE channel_id = ?2 AND state = 'planned'
@@ -77,6 +125,33 @@ func (q *Queries) GetLiveSplitStream(ctx context.Context, arg GetLiveSplitStream
 		&i.MissingSince,
 	)
 	return i, err
+}
+
+const insertLiveChannelGoneBells = `-- name: InsertLiveChannelGoneBells :exec
+INSERT INTO notifications (profile_id, kind, live_ref, live_detail, dedupe_key, created_at)
+SELECT profile_id, 'live_channel_gone', min(id),
+       json_object('channelId', CAST(?1 AS INTEGER), 'channelName', min(channel_name), 'count', count(*)),
+       'live:channel:' || CAST(?1 AS INTEGER) || ':' || ?2, ?2
+FROM live_recordings
+WHERE channel_id = CAST(?1 AS INTEGER) AND state IN ('scheduled', 'suspended') AND profile_id IS NOT NULL
+GROUP BY profile_id
+ON CONFLICT (profile_id, dedupe_key) DO NOTHING
+`
+
+type InsertLiveChannelGoneBellsParams struct {
+	ChannelID int64
+	Now       int64
+}
+
+// Eighth amendment to question 37 (07 3.11): before the appointments of a deleted channel are
+// cancelled, every profile that has one gets one bell entry live_channel_gone for the channel with
+// the number of them; live_ref is one of them, the lowest id (the contract wants a reference; the
+// header of migration 00100 says live_ref stays empty, which this query replaces: live_ref = one
+// cancelled appointment), the detail names the channel as the appointments copied it. In the
+// transaction of the tombstone.
+func (q *Queries) InsertLiveChannelGoneBells(ctx context.Context, arg InsertLiveChannelGoneBellsParams) error {
+	_, err := q.db.ExecContext(ctx, insertLiveChannelGoneBells, arg.ChannelID, arg.Now)
+	return err
 }
 
 const insertLiveSplitChannel = `-- name: InsertLiveSplitChannel :one
@@ -192,6 +267,54 @@ func (q *Queries) ListLiveMergeRecentProfiles(ctx context.Context, channelID int
 	return items, nil
 }
 
+const listLiveMergeRecordings = `-- name: ListLiveMergeRecordings :many
+SELECT kind, state, profile_id, core_start, core_end, prog_start_utc, prog_title_norm FROM live_recordings
+WHERE channel_id = ?1 AND state NOT IN ('cancelled', 'deleting')
+`
+
+type ListLiveMergeRecordingsRow struct {
+	Kind          string
+	State         string
+	ProfileID     sql.NullInt64
+	CoreStart     int64
+	CoreEnd       sql.NullInt64
+	ProgStartUtc  sql.NullInt64
+	ProgTitleNorm sql.NullString
+}
+
+// The recordings of a channel of the merge that count for live_recordings_single_once and
+// _manual_once, for the number of doubles of the summary.
+func (q *Queries) ListLiveMergeRecordings(ctx context.Context, channelID sql.NullInt64) ([]ListLiveMergeRecordingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveMergeRecordings, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveMergeRecordingsRow{}
+	for rows.Next() {
+		var i ListLiveMergeRecordingsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.State,
+			&i.ProfileID,
+			&i.CoreStart,
+			&i.CoreEnd,
+			&i.ProgStartUtc,
+			&i.ProgTitleNorm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveLiveChannelStream = `-- name: MoveLiveChannelStream :execrows
 
 UPDATE live_channel_streams SET channel_id = ?1, rank = ?2, updated_at = ?3 WHERE id = ?4
@@ -247,6 +370,35 @@ type MoveLiveMergeRecentParams struct {
 
 func (q *Queries) MoveLiveMergeRecent(ctx context.Context, arg MoveLiveMergeRecentParams) error {
 	_, err := q.db.ExecContext(ctx, moveLiveMergeRecent, arg.ToChannel, arg.FromChannel)
+	return err
+}
+
+const moveLiveMergeRecordings = `-- name: MoveLiveMergeRecordings :exec
+UPDATE OR IGNORE live_recordings
+SET channel_id = ?1, channel_name = ?2, channel_number = ?3, rev = rev + 1,
+    updated_at = ?4
+WHERE channel_id = ?5 AND state IN ('scheduled', 'suspended')
+`
+
+type MoveLiveMergeRecordingsParams struct {
+	ToChannel     sql.NullInt64
+	ChannelName   string
+	ChannelNumber sql.NullInt64
+	Now           int64
+	FromChannel   sql.NullInt64
+}
+
+// Stage 5 (07 7.4, 10.4): the appointments of a channel given up go to the channel that stays with
+// its name; one the profile has there for the same programme or time already stays behind
+// (live_recordings_single_once, _manual_once). rev tells the planner.
+func (q *Queries) MoveLiveMergeRecordings(ctx context.Context, arg MoveLiveMergeRecordingsParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveMergeRecordings,
+		arg.ToChannel,
+		arg.ChannelName,
+		arg.ChannelNumber,
+		arg.Now,
+		arg.FromChannel,
+	)
 	return err
 }
 

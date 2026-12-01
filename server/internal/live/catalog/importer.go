@@ -792,7 +792,8 @@ func shiftParam(m *int) sql.NullInt64 {
 }
 
 // tombstone deletes a channel (07 10.4): favourites, recently watched, categories, locks, group
-// memberships, dismissed duplicate pairs and source entries go, the row stays with deleted_at.
+// memberships, dismissed duplicate pairs and source entries go, its appointments are cancelled
+// (stage 5), the row stays with deleted_at.
 func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, now int64) error {
 	for _, del := range []func(context.Context, int64) error{
 		q.DeleteLiveChannelFavorites, q.DeleteLiveChannelRecent, q.DeleteLiveChannelCategories,
@@ -802,6 +803,16 @@ func (s *Service) tombstone(ctx context.Context, q *liveq.Queries, channelID, no
 		if err := del(ctx, channelID); err != nil {
 			return fmt.Errorf("delete live channel data: %w", err)
 		}
+	}
+	// Stage 5: its appointments are cancelled (channel_deleted); recordings keep their channel id.
+	// Every profile with one gets one bell entry live_channel_gone with their number, in this
+	// transaction (eighth amendment to question 37).
+	if err := q.InsertLiveChannelGoneBells(ctx, liveq.InsertLiveChannelGoneBellsParams{ChannelID: channelID, Now: now}); err != nil {
+		return fmt.Errorf("bell of the cancelled live recordings: %w", err)
+	}
+	if err := q.CancelLiveTombstoneRecordings(ctx, liveq.CancelLiveTombstoneRecordingsParams{Now: now,
+		ChannelID: sql.NullInt64{Int64: channelID, Valid: true}}); err != nil {
+		return fmt.Errorf("cancel live recordings: %w", err)
 	}
 	if _, err := q.TombstoneLiveChannel(ctx, liveq.TombstoneLiveChannelParams{ID: channelID, Now: sql.NullInt64{Int64: now, Valid: true}}); err != nil {
 		return fmt.Errorf("tombstone live channel: %w", err)

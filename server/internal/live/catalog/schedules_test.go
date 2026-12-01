@@ -4,7 +4,9 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -43,6 +45,16 @@ func wantCodes(t *testing.T, what string, err error, want ...string) {
 	}
 }
 
+// withServerZone gives the harness a job queue whose job windows count in loc, the zone of the
+// server, as the scheduler stores it in the queue. It pins the zone, so a test does not depend on
+// TZ of the machine that runs it.
+func withServerZone(loc *time.Location) func(*harness, *Options) {
+	return func(h *harness, o *Options) {
+		withQueue(h, o)
+		jobs.NewScheduler(o.Queue, h.reg, discardLog(), jobs.WithLocation(loc))
+	}
+}
+
 func evening() []model.LiveScheduleWindow {
 	return []model.LiveScheduleWindow{
 		{Weekdays: []int{1, 2, 3, 4, 5}, StartMinute: 18 * 60, EndMinute: 1440}, // until midnight
@@ -55,7 +67,9 @@ func evening() []model.LiveScheduleWindow {
 // in the service (the server zone without one), and a name of another schedule is taken without
 // regard to case. A change of the windows or the zone reaches the reception, a new name does not.
 func TestReceptionScheduleCRUD(t *testing.T) {
-	h := newHarness(t)
+	// A server zone without an IANA name, as time.Local read from /etc/localtime without TZ:
+	// a new schedule without a zone is in UTC.
+	h := newHarness(t, withServerZone(time.FixedZone("Local", 3600)))
 	rec := listenReception(h)
 
 	_, err := h.svc.CreateSchedule(h.ctx, model.LiveScheduleWrite{})
@@ -134,6 +148,16 @@ func TestReceptionScheduleCRUD(t *testing.T) {
 	}
 	if _, err := h.svc.DeleteSchedule(h.ctx, 999); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("delete unknown: %v", err)
+	}
+
+	// A server zone with an IANA name (TZ of the container) is the zone of a new schedule.
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hz := newHarness(t, withServerZone(ny))
+	if sc, err := hz.svc.CreateSchedule(hz.ctx, model.LiveScheduleWrite{Name: ptr("Abends"), Windows: ptr(evening())}); err != nil || sc.TimeZone != "America/New_York" {
+		t.Errorf("server zone %+v %v", sc, err)
 	}
 }
 

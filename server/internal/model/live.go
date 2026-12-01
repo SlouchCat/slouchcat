@@ -31,7 +31,8 @@ var (
 	ErrLiveUploadTooLarge = errors.New("live: upload too large")
 	// ErrLiveStorageUnavailable: the location «Timeshift» does not answer while a segment of a
 	// session buffer is read (503 live_storage_unavailable with Retry-After, 08 3.1); the segment is
-	// still in the window, so it is no 404.
+	// still in the window, so it is no 404. Since stage 5 also an instant recording without a ready
+	// location «Aufnahmen» (Z-24).
 	ErrLiveStorageUnavailable = errors.New("live: storage location unavailable")
 )
 
@@ -45,6 +46,12 @@ const (
 	LiveConflictChanged        = "changed"         // the number of viewers changed since the question
 	LiveConflictHasSource      = "has_source"      // deleteLiveChannel of a channel with a source
 	LiveConflictSessionKind    = "session_kind"    // the session cannot be tuned
+	// LiveConflictOrphansChanged: deleteLiveOrphanRecordingFiles with a number of files that no
+	// longer fits (stage 5).
+	LiveConflictOrphansChanged = "orphans_changed"
+	// LiveConflictRecording: mergeLiveChannels while a channel given up records (08 3.8, contract
+	// 1.52.0); merging works once the recording ended.
+	LiveConflictRecording = "recording"
 )
 
 // LiveConflictError is ErrLiveConflict with its reason and, for a confirmation, the current
@@ -52,6 +59,8 @@ const (
 type LiveConflictError struct {
 	Reason  string
 	Viewers int
+	// Files is the number of orphan recording files now (reason LiveConflictOrphansChanged, stage 5).
+	Files int
 }
 
 func (e *LiveConflictError) Error() string { return "live: conflict: " + e.Reason }
@@ -80,6 +89,11 @@ type LiveRights struct {
 	// Timeshift is the effective right «Timeshift» (stage 4, contract 1.51.0): «Live-TV» and the switch
 	// «Timeshift» of account and profile.
 	Timeshift bool
+	// Recordings is the effective right «Aufnahmen» (stage 5, contract 1.52.0): «Live-TV» and the
+	// switch «Aufnahmen» of account and profile. ProfileRecordings: the primary profile may open
+	// LS-14 (also without its own «Live-TV», A-12).
+	Recordings        bool
+	ProfileRecordings bool
 }
 
 // LiveChannel is a channel as the viewers see it.
@@ -151,6 +165,15 @@ type LiveHome struct {
 	EPGAvailable      bool
 	Now, Soon         []LiveProgrammeCard
 	Genres            []LiveGenreCount
+	// Counts are the recording numbers of the start page (stage 5, contract 1.52.0), only with the
+	// right «Aufnahmen»; nil = absent.
+	Counts *LiveHomeCounts
+}
+
+// LiveHomeCounts are the numbers of the entries of LS-01: running recordings, appointments and the
+// appointments with a warning.
+type LiveHomeCounts struct {
+	RecordingsRunning, Scheduled, Warnings int
 }
 
 // LiveOutput is the output a live session asks for; nil fields keep the current value.
@@ -160,10 +183,12 @@ type LiveOutput struct {
 	SubtitleTrack *int // -1 = off
 }
 
-// LiveSessionRequest opens a live session on exactly one channel. The device comes from the
-// sign-in (Session.DeviceID), never from the request.
+// LiveSessionRequest opens a live session on exactly one channel or, since stage 5 (contract
+// 1.52.0), one recording (RecordingID; ChannelID is then 0). The device comes from the sign-in
+// (Session.DeviceID), never from the request.
 type LiveSessionRequest struct {
 	ChannelID    int64
+	RecordingID  string
 	Capabilities *PlaybackCapabilities // nil = H.264/AAC with MSE
 	// InterlacedOK is PlaybackCapabilities.interlacedOk: the player shows interlaced video itself.
 	InterlacedOK bool
@@ -195,7 +220,11 @@ type LiveDecision struct {
 
 // LiveSession is a live session with its current tune.
 type LiveSession struct {
-	ID               string
+	ID string
+	// Kind is LiveSessionKindLive or, for the playback of a recording, LiveSessionKindRecording
+	// with Recording (stage 5); empty counts as live.
+	Kind             string
+	Recording        *LiveRecordingBrief
 	Tune             int
 	Token            string // the live token lt of the tune; the handler builds playlistUrl
 	StartPosition    float64
@@ -214,6 +243,9 @@ type LiveSession struct {
 	// contract 1.51.0); nil = absent (no timeshift, W-5).
 	Timeshift *LiveTimeshift
 	Actions   *LiveSessionActions
+	// OutOfStreamTracks are the tracks of the source outside the transport stream that a recording
+	// of this channel would not keep (U-16, Z-17); nil = none.
+	OutOfStreamTracks []LiveOutOfStreamTrack
 }
 
 // LiveHeartbeatRequest is what the player reports.
@@ -222,6 +254,9 @@ type LiveHeartbeatRequest struct {
 	PositionDateTime time.Time
 	// ZapUIOpen says the channel list or the zap overlay is open (stage 3, contract 1.50.0).
 	ZapUIOpen bool
+	// Position is the playback position in a recording session for its progress (stage 5); nil =
+	// not reported, ignored in a live session.
+	Position *time.Duration
 }
 
 // LiveHeartbeat is the state the heartbeat answers.
@@ -271,6 +306,9 @@ type LiveAttention struct {
 	EPGSourceID   int64
 	EPGSourceName string
 	Count         *int
+	// Role is the storage role of storage_problem since stage 5 (LiveStorageRoleRecordings); empty =
+	// absent.
+	Role string
 }
 
 // LiveOverview is the administration overview (LA-01).
@@ -302,6 +340,9 @@ type LiveOverview struct {
 	// and the card of the deferred permanent channels; nil = not reported.
 	PrecautionIngests *int
 	DeferredPermanent *LiveDeferredPermanent
+	// PreloadsSkippedForRoom counts the preloads that stayed away for lack of room since the start
+	// of the server (contract 1.52.0, AK-L-361, X-3); nil = not reported.
+	PreloadsSkippedForRoom *int64
 	// NotPermitted is the number of channels the viewers see as not_permitted (contract 1.50.0);
 	// nil = not reported.
 	NotPermitted *int
@@ -310,6 +351,16 @@ type LiveOverview struct {
 	TimeshiftBytes   *int64
 	TimeshiftBuffers *int
 	TimeshiftStorage string
+	// Stage 5 (contract 1.52.0): the running and scheduled recordings (nil = not reported), the bytes
+	// in the write queues of the running recordings (nil = not reported) and the health of the
+	// location «Aufnahmen» (empty = not reported or not set up).
+	Recordings     *LiveOverviewRecordings
+	RecordingBytes *int64
+	// RecordingStorageBytes and RecordingStorageLimitBytes are the StorageMeter of the location
+	// «Aufnahmen» in LA-01 (stage 5, 15 3.1 point 7): the bytes of its recordings and its limit
+	// «insgesamt höchstens», else the size of its volume; nil while unknown.
+	RecordingStorageBytes, RecordingStorageLimitBytes *int64
+	RecordingStorage                                  string
 }
 
 // LiveStreamParams are the stored parameters of a stream.
@@ -372,6 +423,9 @@ type LiveIngest struct {
 	// the schedule of a channel with the strategy scheduled.
 	Deferred     *LiveDeferral
 	ScheduleName string
+	// Recordings is the number of recordings on the receiver (stage 5): the contract shows it as a
+	// number only from 2 on, one as recordingsActive (SM-45, RD-06). No account, profile or title.
+	Recordings int
 }
 
 // LiveUDPCounters are the counters of a receive from a UDP or RTP source (stage H, security
@@ -469,26 +523,29 @@ type LiveEventPage struct {
 
 // LiveSource is a source without its secrets.
 type LiveSource struct {
-	ID                                                          int64
-	Kind                                                        string
-	Name                                                        string
-	Enabled                                                     bool
-	Site                                                        string
-	HasCredentials                                              bool
-	HeaderNames                                                 []string
-	HasCustomUserAgent                                          bool
-	Origins                                                     []string
-	NewChannelsEnabled                                          bool
-	TakeGroups                                                  bool
-	TakeNumbers                                                 bool
-	ImportState                                                 string
-	ImportError                                                 string
-	LastImportAt                                                time.Time
-	Progress                                                    *LiveProgress
-	AccessState                                                 string
-	AccessRetryAt                                               time.Time
-	HostMismatch                                                bool
-	RunningViewers                                              *int // nil = not reported
+	ID                 int64
+	Kind               string
+	Name               string
+	Enabled            bool
+	Site               string
+	HasCredentials     bool
+	HeaderNames        []string
+	HasCustomUserAgent bool
+	Origins            []string
+	NewChannelsEnabled bool
+	TakeGroups         bool
+	TakeNumbers        bool
+	ImportState        string
+	ImportError        string
+	LastImportAt       time.Time
+	Progress           *LiveProgress
+	AccessState        string
+	AccessRetryAt      time.Time
+	HostMismatch       bool
+	RunningViewers     *int // nil = not reported
+	// RunningRecordings is the number of running recordings on its channels (stage 5); nil = not
+	// reported.
+	RunningRecordings                                           *int
 	Runtime                                                     *LiveSourceRuntime
 	Channels, Active, Missing, Groups, Orphans, OrphanFavorites int
 	// NotPermitted counts the visible channels with a present entry of the source that the viewers
@@ -695,6 +752,9 @@ type AdminLiveStream struct {
 	StateSince   time.Time
 	LastError    string
 	MissingSince time.Time
+	// OutOfStreamTracks are the tracks the stream delivers outside the transport stream, which a
+	// recording does not keep (stage 5, U-16, Z-17); nil = none or not known.
+	OutOfStreamTracks []LiveOutOfStreamTrack
 }
 
 // AdminLiveChannel is everything about a channel for the administration.
@@ -703,19 +763,22 @@ type AdminLiveChannel struct {
 	Enabled        bool
 	DisabledAt     time.Time
 	RunningViewers *int
-	Playability    []string
-	Status         string
-	MissingSince   time.Time
-	DisturbedSince time.Time
-	SourceName     string
-	GroupNames     []string
-	Locks          []string
-	LogoMode       string // stage 1b: source, url, upload; empty = absent
-	Streams        []AdminLiveStream
-	Technical      *LiveStreamParams
-	Outages7d      *int
-	Reconnects7d   *int
-	Favorites      *int // usage
+	// RunningRecordings is the number of running recordings of the channel (stage 5); nil = not
+	// reported.
+	RunningRecordings *int
+	Playability       []string
+	Status            string
+	MissingSince      time.Time
+	DisturbedSince    time.Time
+	SourceName        string
+	GroupNames        []string
+	Locks             []string
+	LogoMode          string // stage 1b: source, url, upload; empty = absent
+	Streams           []AdminLiveStream
+	Technical         *LiveStreamParams
+	Outages7d         *int
+	Reconnects7d      *int
+	Favorites         *int // usage
 	// EPG is the mapping of the channel to an EPG channel (stage 2, contract 1.49.0); nil = none.
 	EPG *LiveEPGMappingState
 	// Stage 3 (contract 1.50.0): the strategy (as AdminLiveChannelRow) and its schedule.
@@ -776,6 +839,9 @@ type LiveConfig struct {
 	TimeshiftMaxMinutes        int
 	TimeshiftCapBytes          int64
 	EffectiveTimeshiftCapBytes int64
+	// Recordings is the section of stage 5 (contract 1.52.0); nil = a server without stage 5, the
+	// section is left out.
+	Recordings *LiveRecordingConfig
 }
 
 // LiveConfigUpdate changes the settings; nil fields are unchanged.
@@ -792,4 +858,6 @@ type LiveConfigUpdate struct {
 	// Stage 4: TimeshiftCapBytes 0 = the factory cap of the location.
 	TimeshiftMaxMinutes *int
 	TimeshiftCapBytes   *int64
+	// Recordings changes the section of stage 5; nil = unchanged.
+	Recordings *LiveRecordingConfigUpdate
 }

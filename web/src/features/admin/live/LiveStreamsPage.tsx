@@ -120,6 +120,10 @@ function StreamsContent() {
   const now = ingests.dataUpdatedAt || clock;
   const shown = filter === 'all' ? list : list.filter((ingest) => ingest.state === filter);
   const viewers = list.reduce((sum, ingest) => sum + ingest.viewers, 0);
+  // Recordings per receiver only as a number from 2 on, one as «laufen» (SM-45, RD-06): one is
+  // one, so the sum is exact without ever naming an account.
+  const recordings = list.reduce((sum, ingest) => sum + recordingCount(ingest), 0);
+  const withRecordings = list.some((ingest) => ingest.recordingsActive === true);
   const transcoded = list.reduce((sum, ingest) => sum + (ingest.transcodes?.transcoded ?? 0), 0);
   const incoming = list.reduce((sum, ingest) => sum + (ingest.params?.bitrateKbps ?? 0), 0);
   const known = ingests.data !== undefined;
@@ -196,6 +200,21 @@ function StreamsContent() {
       align: 'end',
       cell: (ingest) => number.format(ingest.viewers),
     },
+    ...(withRecordings
+      ? [
+          {
+            key: 'recordings',
+            header: t('admin.live.streams.columns.recordings'),
+            align: 'end' as const,
+            cell: (ingest: LiveIngest) =>
+              ingest.recordings !== undefined
+                ? number.format(ingest.recordings)
+                : ingest.recordingsActive
+                  ? t('admin.live.streams.recordingsRunning')
+                  : '–',
+          },
+        ]
+      : []),
     {
       key: 'bitrate',
       header: t('admin.live.streams.columns.bitrate'),
@@ -276,6 +295,15 @@ function StreamsContent() {
               label: t('admin.live.overview.strip.viewers'),
               value: value(viewers),
             },
+            ...(withRecordings || recordings > 0
+              ? [
+                  {
+                    key: 'recordings',
+                    label: t('admin.live.streams.columns.recordings'),
+                    value: value(recordings),
+                  },
+                ]
+              : []),
             {
               key: 'transcodes',
               label: t('admin.live.streams.transcodes'),
@@ -347,7 +375,10 @@ function StreamsContent() {
         }}
         tone="danger"
         title={t('admin.live.streams.stopTitle', { name: stopping ? channelLabel(stopping) : '' })}
-        body={t('admin.live.streams.stopBody', { count: stopping?.viewers ?? 0 })}
+        body={[
+          t('admin.live.streams.stopBody', { count: stopping?.viewers ?? 0 }),
+          ...(stopping?.recordingsActive ? [t('admin.live.streams.stopRecordings')] : []),
+        ].join(' ')}
         confirmLabel={t('admin.live.streams.stop')}
         cancelLabel={t('common.cancel')}
         onConfirm={() => {
@@ -491,3 +522,7 @@ function UdpFacts({ udp, rtp }: { udp: LiveUdpCounters; rtp: boolean }) {
     </section>
   );
 }
+
+/** The recordings of a receiver: its number from 2 on, else 1 while one runs (SM-45). */
+const recordingCount = (ingest: LiveIngest) =>
+  ingest.recordings ?? (ingest.recordingsActive ? 1 : 0);

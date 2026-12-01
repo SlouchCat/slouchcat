@@ -72,6 +72,7 @@ type Service struct {
 	queue       *jobs.Queue
 	log         *slog.Logger
 	now         func() time.Time
+	reconciled  []func(context.Context) error // OnReconcile (stage 5)
 }
 
 // States of a reminder (live_reminders.state, 07 3.6).

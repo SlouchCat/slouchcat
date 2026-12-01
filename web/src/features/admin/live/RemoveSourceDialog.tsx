@@ -37,6 +37,8 @@ export function RemoveSourceDialog({
     onError: () => queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources }),
   });
   const viewers = source?.running?.viewers ?? 0;
+  // A source names its running recordings as a number (11 12, stage 5).
+  const recordings = source?.running?.recordings ?? 0;
   const changed = conflictViewers(remove.error);
   return (
     <>
@@ -78,6 +80,11 @@ export function RemoveSourceDialog({
         )}
         {viewers > 0 && (
           <Text tone="secondary">{t('admin.live.sources.removeRunning', { count: viewers })}</Text>
+        )}
+        {recordings > 0 && (
+          <Text tone="secondary">
+            {t('admin.live.sources.removeRecordings', { count: recordings })}
+          </Text>
         )}
         <Text tone="secondary">{t('admin.live.sources.removeKept')}</Text>
       </ConfirmDialog>

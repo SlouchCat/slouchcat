@@ -15,7 +15,7 @@ import {
 } from './admin-live-stubs';
 import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
 
-// «Timeshift und Speicher» (concept 28, 15 sections 3.15 and 3.16, stage 4; AK-L-215, AK-L-216,
+// «Aufnahmen und Speicher», stage 4 parts (concept 28, 15 sections 3.15 and 3.16, stage 4; AK-L-215, AK-L-216,
 // the storage parts of AK-L-201 and AK-L-224; rule 8): LA-15 with the longest time shift and the
 // cap in one form with the save bar, LA-16 with the location, its health, «Prüfen», «Ort ändern …»
 // in four steps and «Aufräumen», and LA-01 and LA-12 with what stage 4 adds. Sums only: no page
@@ -108,11 +108,11 @@ test('LA-15: the longest time shift and the cap in one form @keyboard', async ({
   const calls = await storageStubs(page);
   await page.goto('/admin/live/storage');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Timeshift und Speicher' }),
+    page.getByRole('heading', { level: 1, name: 'Aufnahmen und Speicher' }),
   ).toBeVisible();
   // The page stands in the sidebar and in the tabs of its area (LA-25).
-  await expect(adminEntry(page, 'Timeshift und Speicher')).toBeVisible();
-  await expect(areaTab(page, 'Timeshift und Speicher')).toHaveAttribute('aria-current', 'page');
+  await expect(adminEntry(page, 'Aufnahmen und Speicher')).toBeVisible();
+  await expect(areaTab(page, 'Aufnahmen und Speicher')).toHaveAttribute('aria-current', 'page');
   // The long introduction is folded with its summary (review 22).
   const principle = page.getByRole('button', { name: 'Jeder Zuschauer hat seinen eigenen Puffer' });
   await expect(principle).toHaveAttribute('aria-expanded', 'false');
@@ -192,7 +192,7 @@ test('LA-15: the longest time shift and the cap in one form @keyboard', async ({
   await bar.getByRole('button', { name: 'Verwerfen' }).press('Enter');
   await expect(cap).toHaveValue('own');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Timeshift und Speicher' }),
+    page.getByRole('heading', { level: 1, name: 'Aufnahmen und Speicher' }),
   ).toBeFocused();
 
   // What happens at the cap is folded with its summary.
@@ -257,7 +257,7 @@ test('LA-15: leaving with a changed setting asks first, browser back too @keyboa
 }) => {
   await storageStubs(page);
   await page.goto('/admin/live');
-  await areaTab(page, 'Timeshift und Speicher').press('Enter');
+  await areaTab(page, 'Aufnahmen und Speicher').press('Enter');
   await page.getByRole('combobox', { name: 'Höchstdauer je Zuschauer' }).selectOption('30');
   await page.goBack();
   const question = page.getByRole('alertdialog');
@@ -918,7 +918,7 @@ test('LA-16 «Grenzen»: the reserve of Timeshift in GB and percent, one form @k
   await bar.getByRole('button', { name: 'Verwerfen' }).press('Enter');
   await expect(gb).toHaveValue('30');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Timeshift und Speicher' }),
+    page.getByRole('heading', { level: 1, name: 'Aufnahmen und Speicher' }),
   ).toBeFocused();
 
   // The rules below say the reserve is a setting and only the warning threshold is fixed.
@@ -934,7 +934,7 @@ test('LA-16 «Grenzen»: the reserve of Timeshift in GB and percent, one form @k
 test('LA-16 «Grenzen»: leaving with a changed reserve asks first', async ({ page }) => {
   await storageStubs(page);
   await page.goto('/admin/live');
-  await areaTab(page, 'Timeshift und Speicher').press('Enter');
+  await areaTab(page, 'Aufnahmen und Speicher').press('Enter');
   await page.getByRole('tab', { name: 'Speicher' }).click();
   await page.getByRole('textbox', { name: 'Mindestens frei lassen: Timeshift, in GB' }).fill('8');
   await page.goBack();

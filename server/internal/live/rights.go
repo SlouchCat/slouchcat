@@ -16,7 +16,9 @@ import (
 // the lock against new starts while a profile or an account is being deleted (RD-01 step 1), and
 // the event «Recht entzogen» the live sessions subscribe to (check list (5): taking the right away
 // ends the running playback). The decision itself is model.LiveRightsOf; nothing here looks at an
-// age (LTV-015.01, A-5).
+// age (LTV-015.01, A-5). Since stage 5 it also hands the right «Aufnahmen» and the deletions to the
+// recordings (WithRecordings): a switch that goes off lets the appointments rest and ends a running
+// recording, and a deletion waits for the writers of the profile before its transaction (RD-01).
 
 // Reasons of a Revocation.
 const (
@@ -46,6 +48,17 @@ type Rights struct {
 	profiles map[int64]int // profiles being deleted, with the number of open deletions
 	accounts map[int64]int
 	subs     []func(context.Context, Revocation) error
+	rec      RecordingRights
+}
+
+// RecordingRights is what the recordings (package live/dvr, dvr.Service) do for the rights (stage
+// 5): RecordChanged applies the effective right «Aufnahmen» of an account (profileID 0) or a
+// profile (E-28-41 (a): appointments rest or wake, a running recording ends); EndRecordings ends
+// the running recordings of a profile or (profileID 0) an account before its deletion and waits
+// for their writers (07 10.1 step 1).
+type RecordingRights interface {
+	RecordChanged(ctx context.Context, accountID, profileID int64) error
+	EndRecordings(ctx context.Context, accountID, profileID int64) error
 }
 
 // NewRights returns the right check.
@@ -82,6 +95,33 @@ func (r *Rights) OnRevoked(fn func(ctx context.Context, rv Revocation) error) {
 	r.subs = append(r.subs, fn)
 }
 
+// WithRecordings hands the right «Aufnahmen» and the deletions to the recordings; it returns the
+// receiver.
+func (r *Rights) WithRecordings(rec RecordingRights) *Rights {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rec = rec
+	return r
+}
+
+// RecordChanged is the hook of auth.Service.WithLiveRecordChanged (stage 5, AK-L-029): «Live-TV» and
+// «Aufnahmen» of an account (profileID 0) or a profile together went on or off. The recordings
+// apply it within 10 seconds; an error is logged.
+func (r *Rights) RecordChanged(ctx context.Context, accountID, profileID int64) {
+	r.mu.Lock()
+	rec := r.rec
+	r.mu.Unlock()
+	if rec == nil {
+		return
+	}
+	nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prepareTimeout)
+	defer cancel()
+	if err := rec.RecordChanged(nctx, accountID, profileID); err != nil {
+		r.log.WarnContext(ctx, "live record right changed: applying it to the recordings failed", "account_id", accountID,
+			"profile_id", profileID, "err", err)
+	}
+}
+
 // Revoked is the hook of auth.Service.WithLiveRightRevoked: a switch «Live-TV» of an account
 // (profileID 0) or of a profile went off. Every subscriber runs, together at most 10 seconds;
 // their errors are logged.
@@ -110,7 +150,8 @@ func (r *Rights) TimeshiftRevoked(ctx context.Context, accountID, profileID int6
 
 // PrepareProfileDelete is the hook of auth.Service.WithProfileDeletePrepare (RD-01 step 1, 07
 // 10.1): it blocks new live starts of the profile, then lets every subscriber end what the profile
-// runs, within 10 seconds. On an error the block falls and the deletion stops; otherwise release
+// runs and the recordings end its running recordings and wait for their writers (stage 5), within
+// 10 seconds. On an error the block falls and the deletion stops; otherwise release
 // lifts the block after the deletion.
 func (r *Rights) PrepareProfileDelete(ctx context.Context, accountID, profileID int64) (release func(), err error) {
 	return r.prepare(ctx, Revocation{AccountID: accountID, ProfileID: profileID, Reason: RevokedDelete}, r.profiles, profileID)
@@ -141,6 +182,15 @@ func (r *Rights) prepare(ctx context.Context, rv Revocation, blocks map[int64]in
 	if err := r.notify(ctx, rv); err != nil {
 		release()
 		return nil, fmt.Errorf("end live TV before the deletion: %w", err)
+	}
+	r.mu.Lock()
+	rec := r.rec
+	r.mu.Unlock()
+	if rec != nil {
+		if err := rec.EndRecordings(ctx, rv.AccountID, rv.ProfileID); err != nil {
+			release()
+			return nil, fmt.Errorf("end the live recordings before the deletion: %w", err)
+		}
 	}
 	return release, nil
 }

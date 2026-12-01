@@ -61,6 +61,14 @@ func (s *Service) Imported(ctx context.Context, epgSourceID int64) {
 	}
 }
 
+// OnReconcile adds fn to the run of JobReconcile (stage 5, 09 6.3): it runs after the reminders, in
+// every run, with the same rules (the recordings, dvr.Service.Reconcile). An error of fn fails the
+// run like the one of a reminder; model.ErrLiveEPGRebuilding skips the run (the import after the
+// rebuild queues it again). Call it before the jobs run.
+func (s *Service) OnReconcile(fn func(ctx context.Context) error) {
+	s.reconciled = append(s.reconciled, fn)
+}
+
 // handleFire is the handler of JobFire. Before it sends it checks (09 10.3): the reminder is still
 // open and its moment the one of the job (else the job is stale), the right «Live-TV» of profile
 // and account, and that the channel is still active. Without the right or the channel nothing is
@@ -117,7 +125,8 @@ func (s *Service) handleFire(ctx context.Context, j *jobs.Job) error {
 }
 
 // handleReconcile is the handler of JobReconcile (09 6.3): every open reminder before its moment
-// on an active channel is looked up among the programmes of its channel in the search window.
+// on an active channel is looked up among the programmes of its channel in the search window; then
+// the hooks of OnReconcile run (the recordings, stage 5).
 // exact keeps it, moved_auto takes the new time with a new job and «Sendung verschoben» in the
 // bell, ambiguous keeps the old time («laut früherem Programm»), missing and a channel without
 // programme data any more drop it with «Sendung nicht mehr im Programm» in the bell. While epg.db
@@ -146,6 +155,15 @@ func (s *Service) handleReconcile(ctx context.Context, j *jobs.Job) error {
 			errs = append(errs, err)
 		}
 		i = k
+	}
+	for _, fn := range s.reconciled {
+		if err := fn(ctx); err != nil {
+			if errors.Is(err, model.ErrLiveEPGRebuilding) {
+				jobs.Skip(ctx)
+				return nil
+			}
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }

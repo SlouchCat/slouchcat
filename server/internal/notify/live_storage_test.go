@@ -36,7 +36,7 @@ func TestLiveStorageProblem(t *testing.T) {
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageReportMedia, 0, 5_000_000_000, since) // review of P9, N-3
 	e.svc.LiveStorageProblem(ctx, ts, model.LiveStorageReady, 90_000_000_000, 5_000_000_000, since)
 	e.svc.LiveStorageProblem(ctx, ts, "strange", 0, 0, since)
-	e.svc.LiveStorageProblem(ctx, "recordings", model.LiveStorageFull, 0, 20_000_000_000, since)
+	e.svc.LiveStorageProblem(ctx, "startbuffer", model.LiveStorageFull, 0, 20_000_000_000, since)
 	d := e.wishDeliveries(t, model.EventErrors)
 	if len(d) != 5 {
 		t.Fatalf("deliveries = %+v, want low, full, missing, unwritable, media once each", d)

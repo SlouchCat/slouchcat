@@ -20,7 +20,8 @@ WHERE n.profile_id = ?1
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
        OR (n.kind GLOB 'live_*'
            AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
-                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
+                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1))
+       OR n.kind = 'profile_pin_changed')
 `
 
 type NotifyCountRow struct {
@@ -128,7 +129,8 @@ SELECT EXISTS (
 // counted. An entry without an item belongs to a wish (concept 25, 06-benachrichtigungen.md
 // section 8) and is read when the profile is a requester of that wish (wish_requesters). A live TV
 // entry (kind live_*, concept 28 stage 2) is read while the profile and its account have the
-// right "Live-TV".
+// right "Live-TV". The entry profile_pin_changed (stage 5, E-28-63 (b)) has neither item nor wish and is
+// always read.
 // Whether any profile has a series or podcast on its watchlist (concept 20 P-2: the watchlist took
 // over from the favourite); without one a batch of new episodes needs no further read.
 func (q *Queries) NotifyHasFollowed(ctx context.Context) (bool, error) {
@@ -172,7 +174,8 @@ WHERE n.profile_id = ?1
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
        OR (n.kind GLOB 'live_*'
            AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
-                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
+                       WHERE p.id = n.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1))
+       OR n.kind = 'profile_pin_changed')
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT ?3 OFFSET ?2
 `
@@ -196,8 +199,9 @@ type NotifyListRow struct {
 }
 
 // One page of the profile's inbox, newest first: entries whose title the profile sees, entries
-// without a title of a wish the profile requested or joined, and the live TV entries while the
-// profile has the right "Live-TV" (concept 28 stage 2; they come back when it gets it again).
+// without a title of a wish the profile requested or joined, the live TV entries while the
+// profile has the right "Live-TV" (concept 28 stage 2; they come back when it gets it again) and
+// the entries profile_pin_changed (stage 5, E-28-63 (b)).
 func (q *Queries) NotifyList(ctx context.Context, arg NotifyListParams) ([]NotifyListRow, error) {
 	rows, err := q.db.QueryContext(ctx, notifyList, arg.ProfileID, arg.OffsetCount, arg.LimitCount)
 	if err != nil {
@@ -241,7 +245,8 @@ WHERE notifications.profile_id = ?2 AND notifications.read_at IS NULL
                                                             AND r.profile_id = notifications.profile_id))
        OR (notifications.kind GLOB 'live_*'
            AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
-                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
+                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1))
+       OR notifications.kind = 'profile_pin_changed')
 `
 
 type NotifyMarkAllReadParams struct {
@@ -266,7 +271,8 @@ WHERE notifications.id = ?2 AND notifications.profile_id = ?3
                                                             AND r.profile_id = notifications.profile_id))
        OR (notifications.kind GLOB 'live_*'
            AND EXISTS (SELECT 1 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
-                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1)))
+                       WHERE p.id = notifications.profile_id AND p.can_live_tv = 1 AND a.can_live_tv = 1))
+       OR notifications.kind = 'profile_pin_changed')
 `
 
 type NotifyMarkReadParams struct {

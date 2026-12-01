@@ -49,8 +49,8 @@ func TestLiveReceptionContractShape(t *testing.T) {
 	if got := fmt.Sprint(schema("LiveTuneRequest")["required"]); got != "[channelId]" {
 		t.Errorf("LiveTuneRequest required %s, want [channelId]", got)
 	}
-	// ADR 0009, Z-5: the hold reasons that stage 3 produces, no recording before stage 5.
-	if got := fmt.Sprint(schema("LiveHoldReason")["enum"]); got != "[viewer permanent scheduled automatic preload check]" {
+	// ADR 0009, Z-5: the hold reasons that stage 3 produces, recording since stage 5 (contract 1.52.0).
+	if got := fmt.Sprint(schema("LiveHoldReason")["enum"]); got != "[viewer permanent scheduled automatic preload check recording]" {
 		t.Errorf("LiveHoldReason %s", got)
 	}
 	// Rule 11, E-28-02 (b): per source only the switch, no number.

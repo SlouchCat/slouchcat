@@ -121,7 +121,7 @@ func TestLiveTVFactorySetting(t *testing.T) {
 		t.Errorf("guest: account %v, profile %v, effective %v; want off, on, off (E-28-09 (a))",
 			guest.Account.CanLiveTV, guest.Profile.CanLiveTV, guest.LiveRights().TV)
 	}
-	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift}) {
+	if !slices.Equal(guest.Profile.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift, model.LiveCappedRecordings}) {
 		t.Errorf("guest profile liveCapped = %v", guest.Profile.LiveCapped)
 	}
 	inv, err = s.CreateInvitation(ctxOn(deviceA), ownerSess.Account, model.InvitationRequest{MaxRating: 12, AllLibraries: true, LiveTV: true})
@@ -223,7 +223,7 @@ func TestLiveTVCapAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	kid, err := s.CreateProfile(ctxOn(deviceA), guest, model.ProfileInput{Name: new("Kind"), MaxRating: new(6), CanLiveTV: new(true)})
-	if err != nil || !kid.CanLiveTV || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift}) || kid.LiveTV() {
+	if err != nil || !kid.CanLiveTV || !slices.Equal(kid.LiveCapped, []string{model.LiveCappedTV, model.LiveCappedTimeshift, model.LiveCappedRecordings}) || kid.LiveTV() {
 		t.Fatalf("profile above the cap = %+v, %v; want stored, capped, not effective", kid, err)
 	}
 	// A profile that is not the primary one cannot change its own rights (08 3.10: 403 as today).

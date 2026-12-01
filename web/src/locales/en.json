@@ -2439,6 +2439,7 @@
         "hasSource": "The channel still has a source. Only channels without a source or missing channels can be deleted.",
         "active": "The channel is enabled. Switch it off first.",
         "conflict": "That is not possible in the current state.",
+        "mergeRecording": "A channel given up records right now. Merging works once the recording has ended.",
         "noOtherSource": "This channel has no further source Slouchcat can switch to right now.",
         "defaultSchedule": "The schedule of the default cannot be deleted. Choose another default first."
       },
@@ -2562,7 +2563,8 @@
           "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
           "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
           "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network.",
-          "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}."
+          "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}.",
+          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise “Memory for start buffers” under “Reception”."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2581,6 +2583,13 @@
           "full": "The storage location “Timeshift” has been full since {{time}}. No new buffers start, live playback carries on.",
           "missing": "The storage location “Timeshift” has been missing since {{time}}. No new buffers start, live playback carries on.",
           "unwritable": "The storage location “Timeshift” has not been writable since {{time}}. No new buffers start, live playback carries on."
+        },
+        "recordingStorage": {
+          "low": "The storage location “Recordings” has been almost full since {{time}}.",
+          "full": "The storage location “Recordings” has been full since {{time}}. Slouchcat records nothing new, running recordings have a gap.",
+          "missing": "The storage location “Recordings” has been missing since {{time}}. Slouchcat writes nowhere else; running recordings have a gap.",
+          "unwritable": "The storage location “Recordings” has not been writable since {{time}}.",
+          "not_set_up": "No storage location is set up for recordings. Until you choose a folder, no recording starts."
         }
       },
       "overview": {
@@ -2606,7 +2615,12 @@
           "ingestsDeferred_other": "{{number}} of them deferred",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} buffer running",
-          "timeshiftNote_other": "{{number}} buffers running"
+          "timeshiftNote_other": "{{number}} buffers running",
+          "recordings": "Recordings",
+          "recordingsValue_one": "{{number}} running",
+          "recordingsValue_other": "{{number}} running",
+          "recordingsScheduled": "{{number}} scheduled",
+          "recordingsNoLocation": "storage location not set up"
         },
         "state": {
           "ready": "Ready",
@@ -2632,8 +2646,15 @@
           "precaution": "Precautionary reception",
           "precautionValue_one": "{{number}} receiver without viewers",
           "precautionValue_other": "{{number}} receivers without viewers",
+          "preloadNoRoom": "Preloads skipped for lack of room",
+          "preloadNoRoomValue_one": "{{number}} time since the server started",
+          "preloadNoRoomValue_other": "{{number}} times since the server started",
           "timeshift": "Timeshift buffers",
-          "timeshiftOf": "Timeshift buffers: {{usage}}"
+          "timeshiftOf": "Timeshift buffers: {{usage}}",
+          "recordings": "Write queues of the recordings",
+          "storage": "Storage locations",
+          "recordingStorage": "Recordings",
+          "recordingStorageOf": "Recordings: {{usage}}"
         },
         "epg": {
           "title": "Programme data",
@@ -2644,6 +2665,14 @@
           "sources": "Sources",
           "warnings": "Warnings",
           "without": "Active channels without programme data"
+        },
+        "recordings": {
+          "title": "Recordings",
+          "open": "Recordings and storage",
+          "running": "Running now",
+          "scheduled": "Scheduled",
+          "concurrent": "Limit at a time",
+          "location": "Storage location"
         }
       },
       "sources": {
@@ -2703,6 +2732,8 @@
         },
         "removeRunning_one": "{{count}} viewer runs over this source now. The playback ends within 5 seconds.",
         "removeRunning_other": "{{count}} viewers run over this source now. The playbacks end within 5 seconds.",
+        "removeRecordings_one": "{{count}} recording runs over this source now. It gets a gap and moves to another source of the channel where it can.",
+        "removeRecordings_other": "{{count}} recordings run over this source now. They get a gap and move to another source of the channel where they can.",
         "removeKept": "Favourites and mappings stay with kept channels.",
         "viewersChanged_one": "Now {{count}} viewer runs over this source. Check and confirm again.",
         "viewersChanged_other": "Now {{count}} viewers run over this source. Check and confirm again.",
@@ -3081,6 +3112,9 @@
         "disableBody_one": "{{count}} viewer goes on, at most 12 hours. Hiding is no security measure.",
         "disableBody_other": "{{count}} viewers go on, at most 12 hours. Hiding is no security measure.",
         "disable": "Hide",
+        "disableNoViewers": "Hiding is no security measure.",
+        "disableRecordings_one": "{{count}} recording goes on to its end.",
+        "disableRecordings_other": "{{count}} recordings go on to their end.",
         "disableAndEnd": "Hide and end at once",
         "tabs": {
           "label": "Channels, groups and duplicates",
@@ -3211,6 +3245,7 @@
           "reason": "Reason",
           "runtime": "Running for",
           "viewers": "Viewers",
+          "recordings": "Recordings",
           "bitrate": "Bit rate",
           "actions": "Actions"
         },
@@ -3233,7 +3268,8 @@
           "scheduledNamed": "Schedule “{{name}}”",
           "automatic": "Automatic",
           "preload": "Preloaded",
-          "check": "Check"
+          "check": "Check",
+          "recording": "Recording"
         },
         "viewers_one": "{{count}} viewer",
         "viewers_other": "{{count}} viewers",
@@ -3279,7 +3315,9 @@
         "nextSource": "Switch source",
         "nextSourceLabel": "{{name}}: switch to the next source",
         "switching": "{{name}} switches to the next source.",
-        "shifted": "time-shifted"
+        "shifted": "time-shifted",
+        "recordingsRunning": "running",
+        "stopRecordings": "Running recordings get a gap."
       },
       "diagnostics": {
         "title": "Monitoring and diagnosis",
@@ -3792,6 +3830,8 @@
         "becomesBackup": "«{{name}}» becomes fallback source {{rank}}.",
         "favoritesMoved_one": "{{number}} favourite moves to «{{name}}».",
         "favoritesMoved_other": "{{number}} favourites move to «{{name}}».",
+        "scheduledMoved_one": "{{number}} planned recording moves to «{{name}}».",
+        "scheduledMoved_other": "{{number}} planned recordings move to «{{name}}».",
         "duplicatesDropped_one": "{{number}} double entry falls away because the profile has the channel that stays already.",
         "duplicatesDropped_other": "{{number}} double entries fall away because the profiles have the channel that stays already.",
         "viewers_one": "{{number}} viewer is watching one of the given up channels. With the merge the playback ends within 5 seconds.",
@@ -4355,10 +4395,11 @@
         "stillWaitingAll_other": "Counting the ones that are off: {{number}}."
       },
       "storage": {
-        "title": "Timeshift and storage",
-        "intro": "How far viewers can rewind, how much space their buffers take and where they are stored. You see totals only, never the buffer of a profile.",
+        "title": "Recordings and storage",
+        "intro": "How recordings and Timeshift work, how much space they take and where they lie. You only see sums, never a recording or the buffer of a profile.",
         "tabs": {
           "label": "View",
+          "dvr": "Recordings",
           "timeshift": "Timeshift",
           "storage": "Storage"
         },
@@ -4455,6 +4496,7 @@
           "timeshiftUsage": "Usage of the Timeshift buffers",
           "usageOf": "{{used}} of at most {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Recordings",
           "since": "{{state}} since {{time}}",
           "kind": "Type",
           "kinds": {
@@ -4474,7 +4516,17 @@
           "change": "Change location …",
           "changeCap": "Change the cap",
           "none": "No storage location is set up for Timeshift. New viewers watch without time shift. Choose a folder.",
-          "notResponding": "Not responding"
+          "notResponding": "Not responding",
+          "recordingsUsage": "Space used by recordings",
+          "usageOn": "{{used}} of {{max}}",
+          "recordingsChecked": "Storage location “Recordings” checked: {{state}}.",
+          "choose": "Choose location …",
+          "cap": "At most in total",
+          "noCap": "no limit",
+          "recordingsNone": "No storage location is set up for recordings yet. Until you choose a folder, no recording starts.",
+          "readOnly": "Earlier locations, read only until they are empty. Their recordings can still be played; Slouchcat moves nothing.",
+          "readOnlyList": "Earlier locations of the recordings",
+          "readOnlyUsed": "{{size}} of recordings"
         },
         "limits": {
           "title": "Reserve and full volumes",
@@ -4508,7 +4560,24 @@
           "done_one": "{{number}} orphaned buffer deleted ({{size}}).",
           "done_other": "{{number}} orphaned buffers deleted ({{size}}).",
           "doneNone": "There was nothing to clean up.",
-          "notResponding": "A storage location did not respond. Files may still be there; Slouchcat cleans them up as soon as it responds again."
+          "notResponding": "A storage location did not respond. Files may still be there; Slouchcat cleans them up as soon as it responds again.",
+          "recordingOrphans_one": "Orphaned recording files: {{number}}",
+          "recordingOrphans_other": "Orphaned recording files: {{number}}",
+          "recordingTitle": "Orphaned recording files",
+          "recordingBody": "Files in the locations “Recordings” that belong to no recording are only counted by Slouchcat, every day and on “Check”. They are deleted only when you confirm it here. Files of a recording are never touched.",
+          "recordingNone": "No orphaned recording files.",
+          "recordingCount_one": "{{number}} orphaned file, {{size}}.",
+          "recordingCount_other": "{{number}} orphaned files, {{size}}.",
+          "recordingDelete": "Delete orphaned recording files …",
+          "recordingAskTitle_one": "Delete {{number}} orphaned recording file?",
+          "recordingAskTitle_other": "Delete {{number}} orphaned recording files?",
+          "recordingAsk": "Together {{size}}. They belong to no recording. This cannot be undone.",
+          "recordingConfirm": "Delete for good",
+          "recordingDeleted_one": "{{number}} orphaned recording file deleted ({{size}}).",
+          "recordingDeleted_other": "{{number}} orphaned recording files deleted ({{size}}).",
+          "recordingChanged_one": "Nothing deleted: the number has changed, now it is {{number}} file. Check them and delete again.",
+          "recordingChanged_other": "Nothing deleted: the number has changed, now there are {{number}} files. Check them and delete again.",
+          "recordingSandbox": "In sandbox mode Slouchcat deletes nothing outside the cache folder."
         },
         "move": {
           "title": "Change the storage location “Timeshift”",
@@ -4634,7 +4703,163 @@
             "markerWarn": "Then choose another folder. Only confirm if nobody needs it any more.",
             "rowDrive": "Whether it is the right drive cannot be proven.",
             "rowMarker": "The folder holds the marker file of another storage location."
+          },
+          "recordings": {
+            "title": "Change the storage location “Recordings”",
+            "titleFirst": "Choose the storage location “Recordings”",
+            "renewTitle": "Set up the storage location “Recordings” again",
+            "folders": "Folders for recordings",
+            "folderHelp": "You can choose the folders mounted writable in the container. A large drive suits recordings. Slouchcat checks the chosen folder before anything changes.",
+            "sandbox": "This server is a copy. So that it touches no folders of the original, recordings may only lie in the cache folder of the server here.",
+            "contentsStep": "Existing recordings",
+            "renewContentsStep": "What happens",
+            "contents": "New recordings go to the new location; a running one finishes at the old one. Existing recordings can still be played at the old location. The old location stays listed as “read only” until it is empty. Slouchcat moves no recording.",
+            "contentsFirst": "There is no location for recordings yet. From now on all new recordings go to this folder.",
+            "stays": "Stays at the old location",
+            "confirm": "New recordings go to this folder from now on:",
+            "done": "New recordings now go to {{path}}.",
+            "renewContents": "Slouchcat creates a new marker file in this folder, a small file by which it recognises the folder. After that it writes to this folder again.",
+            "renewConfirm": "Slouchcat sets up the location for recordings in this folder again:",
+            "renewDone": "The location for recordings is set up again in {{path}}.",
+            "tmpfs": "Recordings on a RAM disk take memory and are lost on a restart. A drive suits recordings better.",
+            "sameTitle": "The same location as Timeshift",
+            "same": "This folder already serves as the storage location “Timeshift”. That works; both then share the space."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "No storage location is set up for recordings",
+            "body": "Until you choose a folder, no recording starts: scheduled recordings fail at their start, instant recordings are refused. Slouchcat never chooses a location by itself."
+          },
+          "low": {
+            "title": "The storage location “Recordings” is almost full",
+            "body": "The free space is close to the reserve. Free up space or choose a larger drive. Recording still works normally."
+          },
+          "full": {
+            "title": "The storage location “Recordings” is full",
+            "body": "The free space has reached the reserve. Slouchcat records nothing new, running recordings get a gap. It deletes nothing by itself. The profiles concerned and their primary profile get a message. Free up space: recording then goes on by itself."
+          },
+          "missing": {
+            "title": "The storage location “Recordings” is missing",
+            "body": "Slouchcat cannot find the folder, its marker file (by which Slouchcat recognises the folder) or the drive it was on. Maybe a drive is not mounted. Slouchcat does not write to the disk below it or to any other folder: running recordings get a gap, new ones do not start. If a drive is missing, mount it first; Slouchcat checks every 30 seconds and then writes on."
+          },
+          "unwritable": {
+            "title": "The storage location “Recordings” is not writable",
+            "body": "Slouchcat cannot create files in the folder and does not fall back to another folder. Running recordings get a gap, new ones do not start. Check the permissions of the folder."
+          },
+          "notResponding": {
+            "title": "The storage location “Recordings” does not respond",
+            "body": "The drive has not responded for more than 20 seconds, for example a hanging network share. Meanwhile Slouchcat writes no new parts; running recordings get a gap."
+          }
+        },
+        "dvr": {
+          "missing": "This server provides no settings for recordings.",
+          "principleTitle": "How recordings work",
+          "principleSummary": "original quality, private per profile, quota per account",
+          "principle": {
+            "quality": "Recordings store the signal in its original quality, without re-encoding. Every audio and subtitle track received is kept.",
+            "retention": "The retention is only a suggestion that fills in the form of a new recording. Only what a profile set itself is deleted automatically.",
+            "quota": "When the quota of an account is full, Slouchcat does not record and tells the profile and the primary profile. A running recording runs to the end, even if it grows beyond the quota; after that new ones are refused.",
+            "unattended": "Recordings also run when nobody is signed in. As an administrator you never see the titles, channels or times of other people’s recordings."
+          },
+          "figures": "Recordings in figures",
+          "running": "Running now",
+          "scheduled": "Scheduled",
+          "concurrent": "At most at a time",
+          "noLimit": "No limit",
+          "ownLimit": "Limit",
+          "card": "Defaults for recordings",
+          "pre": "Default pre-roll",
+          "preHelp": "How early before the start a new recording begins. Each recording keeps the value it was created with.",
+          "post": "Default post-roll",
+          "postHelp": "How long after the end a new recording goes on.",
+          "noPadding": "None",
+          "retention": "Suggested retention",
+          "retentionHelp": "Only a suggestion. Each profile chooses the period per recording.",
+          "retentionForever": "Until the profile deletes it",
+          "retentionDays_one": "{{count}} day",
+          "retentionDays_other": "{{count}} days",
+          "instant": "Longest instant recording “until I stop”",
+          "instantHelp": "After that an instant recording ends by itself.",
+          "followEpg": "Adjust scheduled recordings to programme changes",
+          "followEpgHelp": "Running recordings are extended, never shortened.",
+          "warmup": "Warm-up time in seconds",
+          "warmupHelp": "The reception starts {{seconds}} seconds before the pre-roll begins, so that the first picture is there on time.",
+          "warmupRange": "Enter the warm-up time as a whole number from {{min}} to {{max}} seconds.",
+          "maxConcurrent": "Most recordings at a time",
+          "maxConcurrentHelp": "Protects the hardware, not the provider. When the number is reached, a further recording does not start and is reported as “server busy”. A running recording never ends because of it.",
+          "maxConcurrentNumber": "At most at a time",
+          "concurrentRange": "Enter the number as a whole number from 1 to {{max}}.",
+          "timeZone": "Time zone of the server",
+          "timeZoneHelp": "Slouchcat plans in this time zone. Display only.",
+          "rights": "Who may record",
+          "rightsHelp": "You set this per account, with the quota; the primary profile decides for its profiles.",
+          "rightsValue_one": "{{number}} of {{count}} account with live TV",
+          "rightsValue_other": "{{number}} of {{count}} accounts with live TV",
+          "toStorage": "Storage location, limits and default quota under “Storage”",
+          "saved": "Defaults for recordings saved. Recordings already scheduled keep their values."
+        },
+        "recordingLimits": {
+          "title": "Recordings",
+          "timeshift": "Timeshift",
+          "cap": "Recordings at most in total",
+          "capHelp": "All accounts together. Without a limit only the free space above the reserve counts.",
+          "capNone": "No limit",
+          "capOwn": "Own limit",
+          "capGb": "Limit for recordings in GB",
+          "noLocation": "You set the limit and the reserve once a storage location for recordings is set up.",
+          "quota": "Default quota per account in GB",
+          "quotaHelp": "From the factory 20 GB, about 5.5 hours of HD at 8 Mbit/s. Applies to every account without a quota of its own.",
+          "gbRange": "Enter the GB as a number, at least {{min}}.",
+          "saved": "Limits for recordings saved."
+        },
+        "recordingReserve": {
+          "bytes": "Keep free at least: recordings, in GB",
+          "bytesHelp": "From the factory 20 GB. The larger of the two values stays free.",
+          "pct": "Keep free at least: recordings, in % of the drive",
+          "pctHelp": "From the factory 5 %. A whole number from 0 to 50.",
+          "noRoomTitle": "Above this reserve there is no room for recordings",
+          "noRoom": "New recordings then do not start, running ones get a gap.",
+          "noneTitle": "No reserve",
+          "none": "With 0 GB and 0 % recordings may fill the drive completely. Then there is no room for anything else on this drive."
+        },
+        "usage": {
+          "title": "Space per account",
+          "caption": "Space used by recordings per account",
+          "account": "Account",
+          "quota": "Quota",
+          "used": "Used",
+          "share": "Share",
+          "shareOf": "{{email}}: share of the quota",
+          "recordings": "Recordings",
+          "forecast": "Scheduled, next 7 days",
+          "forecastValue": "approx. {{size}}",
+          "state": "State",
+          "states": {
+            "ok": "OK",
+            "high": "From 90 %",
+            "full": "Full"
+          },
+          "actions": "Actions",
+          "change": "Change quota …",
+          "changeLabel": "Change quota … for {{email}}",
+          "empty": "No account has recordings yet. As soon as an account with the right “Recordings” records, its use shows here. You set rights and quota in the accounts.",
+          "sums": "Assigned {{assigned}} · used {{used}}.",
+          "sumsOf": "Assigned {{assigned}} of {{room}} · used {{used}}.",
+          "privacy": "You do not see the titles, profiles, channels or times of the recordings.",
+          "overbookedTitle": "The quotas exceed the storage",
+          "overbooked": "That is allowed as long as not every account fills its quota. When the storage is full, Slouchcat records nothing new and deletes nothing by itself.",
+          "dialogTitle": "Quota of {{email}}",
+          "dialogLead_one": "The recordings take {{size}} now ({{number}} recording). As an administrator you see nothing more.",
+          "dialogLead_other": "The recordings take {{size}} now ({{number}} recordings). As an administrator you see nothing more.",
+          "quotaGb": "Quota in GB",
+          "quotaHelp": "The profiles of the account share the quota. Empty means the default quota of {{size}}.",
+          "quotaRange": "Enter the quota as a number in GB, at least {{min}}, or leave the field empty.",
+          "belowTitle": "Below today’s use",
+          "below": "{{used}} are in use. New recordings are refused until the account frees space. Running recordings run to the end. Nothing is deleted.",
+          "save": "Save",
+          "saved": "Quota of {{email}}: {{size}}.",
+          "forecastNone": "nothing planned"
         }
       }
     },
@@ -5585,7 +5810,8 @@
         "audiobook": "Audiobook",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Live TV"
+        "live": "Live TV",
+        "recording": "Recording"
       },
       "partial": {
         "streams": "Playbacks are missing from the list until the request succeeds again.",
@@ -5594,6 +5820,7 @@
       "facts": {
         "device": "Device",
         "quality": "Quality",
+        "technique": "Technique",
         "reason": "Reason",
         "format": "Format",
         "source": "Source",
@@ -5670,7 +5897,18 @@
         "stopConfirm": "Stop the radio",
         "stopped": "Radio of {{profile}} stopped."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Private recording",
+        "hint": "You do not see its title, channel or time.",
+        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays.",
+        "position": "Plays a recording"
+      },
+      "technique": {
+        "direct": "Direct",
+        "transcode": "Transcode",
+        "transcodeTo": "Transcode, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasts",
@@ -6572,7 +6810,7 @@
         "title": "Reception"
       },
       "liveStorage": {
-        "title": "Timeshift and storage"
+        "title": "Recordings and storage"
       }
     },
     "server": {
@@ -6782,6 +7020,18 @@
           "command": "Run in the deploy folder",
           "deployDir": "<deploy-folder>",
           "files": "If you list the Compose files with -f instead of COMPOSE_FILE, append the same -f list."
+        },
+        "live": {
+          "title": "Recordings are running",
+          "body": "{{what}}. An update interrupts them (a gap of about a minute).",
+          "running_one": "{{count}} recording is running",
+          "running_other": "{{count}} recordings are running",
+          "starting_one": "{{count}} starts within the next 15 minutes",
+          "starting_other": "{{count}} start within the next 15 minutes",
+          "and": ", ",
+          "confirm": "Update anyway",
+          "later": "Later",
+          "changedTitle": "Not updated: recordings are running by now"
         }
       },
       "activity": {
@@ -7580,7 +7830,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Pause and rewind, back to when the viewer tuned in.",
         "timeshiftLocked": "Timeshift needs “Live TV”. Switch on live TV first.",
-        "timeshiftRevoke": "On saving, Slouchcat deletes the running buffers of the profiles. Whoever is watching carries on live."
+        "timeshiftRevoke": "On saving, Slouchcat deletes the running buffers of the profiles. Whoever is watching carries on live.",
+        "recordings": "Recordings",
+        "recordingsHelp": "Private recordings of the profiles, within the quota of the account. The primary profile decides for its profiles.",
+        "recordingsLocked": "Recordings need “Live TV”. Turn on live TV first.",
+        "recordingsRevoke": "Running recordings end as “cancelled”. Scheduled recordings are suspended. Existing recordings stay stored and count towards the quota, but the profiles do not see them until the right comes back.",
+        "revokeA12": "The primary profile can still see and delete the recordings of its profiles with an age limit, but not play them.",
+        "quota": "Quota for recordings in GB",
+        "quotaHelp": "Empty means the default quota of {{size}}. The profiles of the account share it.",
+        "quotaRange": "Enter the quota as a number in GB, at least 0.1, or leave the field empty.",
+        "usage_one": "Recordings: {{used}} of {{quota}} · {{number}} recording",
+        "usage_other": "Recordings: {{used}} of {{quota}} · {{number}} recordings",
+        "overQuota": "{{used}} are in use. New recordings are refused until the account frees space. Nothing is deleted.",
+        "recordingsSummary": "Recordings {{state}} ({{size}})",
+        "recordingsState": "Recordings {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Change quota"
       }
     },
     "backup": {
@@ -7669,7 +7934,8 @@
         "summary": "Sources and channels, no buffers",
         "holds": "Recordings and buffers are not part of the backup. Sources, channels, mappings and schedules are backed up.",
         "secrets": "A backup without secrets empties the sources’ credentials. After a restore you enter the sources’ access again.",
-        "epg": "Programme data live in a file of their own and are loaded again after a restore."
+        "epg": "Programme data live in a file of their own and are loaded again after a restore.",
+        "recordings": "After a restore the scheduled recordings stay. Recordings whose files are missing show at their profile as “files missing”."
       }
     },
     "restart": {
@@ -8367,14 +8633,24 @@
           "trigger": "interval of the EPG source, «Load now», adding a source and «Apply anyway»"
         },
         "livetv_epg_reconcile": {
-          "name": "Adjust reminders to programme changes",
-          "description": "After an import, matches the reminders with the new programme data: moved programmes take their reminder along, vanished ones report it.",
+          "name": "Adjust reminders and recordings to programme changes",
+          "description": "After an import, matches reminders and scheduled recordings with the new programme data: moved programmes take them along, unclear and vanished ones report themselves. Running recordings are only extended.",
           "trigger": "after every import of programme data"
         },
         "livetv_reminder_fire": {
           "name": "Deliver a reminder",
           "description": "Reports a programme before it starts in the bell and on the account's channels.",
           "trigger": "per reminder at the chosen time"
+        },
+        "livetv_dvr_retention": {
+          "name": "Apply the retention of recordings",
+          "description": "Releases recordings for deletion whose retention period the profile chose itself and which has passed. Running, scheduled, currently played and kept recordings stay. A full storage or a full quota never deletes anything.",
+          "trigger": "schedule hourly"
+        },
+        "livetv_dvr_purge": {
+          "name": "Remove the files of deleted recordings",
+          "description": "Removes the files of deleted recordings file by file, only in the locations “Recordings” and only the files of those recordings.",
+          "trigger": "after a profile deleted a recording or its retention period passed"
         }
       },
       "tabs": {
@@ -8408,7 +8684,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates paused",
-      "livetvPause": "Pausing stops imports, checks and reminders, never the reception.",
+      "livetvPause": "Pausing stops imports, checks, reminders and deleting after a retention period, never the reception and never a recording.",
       "filter": {
         "label": "Filter job types by state",
         "all": "All",
@@ -9332,7 +9608,9 @@
         "action": "Delete",
         "title": "Delete profile \"{{name}}\"?",
         "body": "Progress and settings of this profile are lost. This cannot be undone.",
-        "confirm": "Delete profile"
+        "confirm": "Delete profile",
+        "recordings_one": "Its recording ({{size}}) is deleted as well; if it is still running, it ends first.",
+        "recordings_other": "Its {{count}} recordings ({{size}}) are deleted as well; running recordings end first."
       },
       "pin": {
         "set": "Set PIN",
@@ -9802,10 +10080,33 @@
       "startsAt": "{{title}} at {{time}} on {{channel}}",
       "movedTo": "{{title}} now starts at {{time}} on {{channel}}",
       "gone": "{{title}} is no longer in the schedule.",
-      "programme": "A programme"
+      "programme": "A programme",
+      "recordingDone": "{{title}} has been recorded.",
+      "recordingIncomplete": "{{title}} was recorded incompletely.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} is now recorded at {{time}} on {{channel}}.",
+      "quotaProfile": "A recording of {{profile}} was not made: the account's storage is full.",
+      "quotaProfileTitled": "{{title}} of {{profile}} was not recorded: the account's storage is full.",
+      "scheduleUnclear": "The programme of {{title}} is no longer clear. Choose the right one.",
+      "scheduleConflict": "{{title}} has a conflict.",
+      "recordingDeleted": "The primary profile deleted {{title}}.",
+      "pinChanged": "Your PIN was changed by the primary profile.",
+      "channelGone_one": "The channel {{channel}} was removed, your planned recording is cancelled.",
+      "channelGone_other": "The channel {{channel}} was removed, {{count}} planned recordings are cancelled."
     },
     "other": "Notification",
-    "otherBody": "This version of the app does not know this kind yet."
+    "otherBody": "This version of the app does not know this kind yet.",
+    "live_schedule_moved_recording": "Recording moved",
+    "live_recording_done": "Recording finished",
+    "live_recording_incomplete": "Recording incomplete",
+    "live_recording_failed": "Recording failed",
+    "live_recording_rejected": "Not recorded",
+    "live_quota_rejected_profile": "Quota full",
+    "live_schedule_unclear": "Appointment unclear",
+    "live_schedule_conflict": "Appointment in conflict",
+    "live_recording_deleted": "Recording deleted",
+    "live_channel_gone": "Channel removed",
+    "profile_pin_changed": "PIN changed"
   },
   "settings": {
     "devices": {
@@ -9928,7 +10229,9 @@
         "wish_review": "Wishes: approval needed",
         "help": "What a message is sent for.",
         "helpAdmin": "What a message is sent for. “Errors” and “Wishes: approval needed” are for administrators only.",
-        "live_reminder": "Live TV: reminders"
+        "live_reminder": "Live TV: reminders",
+        "live_recording_done": "Live TV: recording finished",
+        "live_recording_failed": "Live TV: recording failed"
       },
       "unavailable": {
         "body": "The main user sets up this channel in the administration under Integrations.",
@@ -10891,7 +11194,16 @@
         "body": "Channels appear here as soon as the server admin sets them up."
       },
       "guideHint": "What’s on, what’s next",
-      "remindersHint": "Programmes Slouchcat reminds you of"
+      "remindersHint": "Programmes Slouchcat reminds you of",
+      "warnings_one": "{{count}} planned recording needs your attention",
+      "warnings_other": "{{count}} planned recordings need your attention",
+      "recordingsRunning_one": "{{count}} running",
+      "recordingsRunning_other": "{{count}} running",
+      "recordingsHint": "Watch and tidy up your recordings.",
+      "scheduled": "Scheduled",
+      "scheduledCount_one": "{{count}} appointment",
+      "scheduledCount_other": "{{count}} appointments",
+      "scheduledHint": "The appointments of your recordings."
     },
     "channels": {
       "title": "Channels",
@@ -11061,7 +11373,8 @@
       "chooseTime": "Choose a time",
       "overlayHint": "Enter: watch a programme on now, a future one shows its details · Esc or G closes",
       "overlaySwitchHint": "Enter watches {{channel}} · Esc or G closes",
-      "cellSwitch": "{{cell}}, Enter switches to it"
+      "cellSwitch": "{{cell}}, Enter switches to it",
+      "keysRecord": "In the grid: arrow keys from programme to programme · Enter details · Space watch · R record · E remind me · Shift+F10 menu · Home now · Ctrl+←/→ 2 hours · Alt+Page Up/Down one day · Tab leaves the grid"
     },
     "player": {
       "label": "Live player",
@@ -11147,7 +11460,8 @@
         "guide": "Guide over the picture",
         "pause": "Pause or resume, also with the space bar",
         "seek": "Back or forward 10 seconds, 60 seconds with Shift",
-        "toLive": "Back to live, also with the End key"
+        "toLive": "Back to live, also with the End key",
+        "record": "Record"
       },
       "listFiltered": "Filtered list",
       "audioButton": "Audio: {{track}}",
@@ -11189,7 +11503,8 @@
       "otherChannel": "Another channel",
       "manageSources": "Manage sources",
       "toStart": "Go to start page",
-      "back": "Back"
+      "back": "Back",
+      "profileRequired": "Choose your profile again."
     },
     "notFound": {
       "title": "Not found",
@@ -11248,7 +11563,64 @@
         "channelGone": "The channel no longer existed."
       },
       "deletesOn": "Will be deleted on {{date}}",
-      "quota": "Account storage: {{used}} of {{total}} used"
+      "quota": "Account storage: {{used}} of {{total}} used",
+      "planned": "Planned",
+      "plannedLabel": "Planned: change recording",
+      "runningFor": "Recording · {{elapsed}}",
+      "runningLabel": "Recording · {{elapsed}}, recording menu",
+      "extend": "Extend to the end of the programme",
+      "stop": "Stop recording",
+      "stopHint": "What has been recorded is kept",
+      "toMine": "Go to my recordings",
+      "toMineHint": "Ends playback",
+      "toRecording": "Go to the recording",
+      "alreadyPlanned": "“{{title}}” is already planned.",
+      "instant": {
+        "title": "Record now",
+        "lead": "{{channel}} · {{title}} (until {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · No programme data",
+        "until": "How long",
+        "toEnd": "Until the programme ends ({{end}}, with post-roll until {{post}})",
+        "toEndPlain": "Until the programme ends ({{end}})",
+        "untilStoppedPlain": "Until I stop",
+        "shiftedTitle": "You are watching time-shifted.",
+        "shifted": "Recording starts at the live point.",
+        "quotaTitle": "No space left",
+        "quotaFull": "Your account's storage is full ({{used}} of {{quota}}). Delete recordings to record.",
+        "quotaFullPlain": "Your account's storage is full. Delete recordings to record.",
+        "started": "Recording until {{time}}.",
+        "startedOpen": "Recording until you stop it."
+      },
+      "watchMine": "Watch your recording",
+      "scheduledLabel": "Recording scheduled, change",
+      "recordingOpen": "Recording, go to the recording",
+      "recordTime": "Record a time",
+      "recordTimeRange": "Record a time, {{range}}",
+      "player": {
+        "label": "Recording player",
+        "documentTitle": "{{title}} · Recording",
+        "recording": "Recording",
+        "ofProfile": "Recording of {{name}}",
+        "noProgress": "Progress is not saved",
+        "whole": "Whole recording",
+        "padding": "Pre- and post-roll lighter",
+        "gaps_one": "{{count}} gap hatched",
+        "gaps_other": "{{count}} gaps hatched",
+        "running": "Recording",
+        "toEdge": "Go to the latest point",
+        "loading": "Loading “{{title}}” …",
+        "ended": "End of the recording",
+        "again": "Play again",
+        "gone": "This recording no longer exists.",
+        "notPlayable": "This recording cannot be played on this device.",
+        "filesMissing": "The files of this recording are missing on the server. It cannot be played.",
+        "transcodeOff": "This recording plays on this device only when converted, and conversion is currently off on this server.",
+        "resumeBody": "You started this recording.",
+        "resume": "Continue from {{time}}",
+        "restart": "From the beginning",
+        "fromPreRoll": "From the start of the recording (with pre-roll)"
+      }
     },
     "warn": {
       "quota": "This recording will probably not fit into the account’s storage.",
@@ -11299,7 +11671,8 @@
         "action": "Turn on",
         "cancel": "Cancel"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Recordings: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK picks up a row. Move it with ↑ and ↓, OK puts it down, Back cancels.",
@@ -11360,6 +11733,342 @@
     "channelProgramme": {
       "noEpg": "There is no programme data for this channel.",
       "noDay": "No programme data for this day."
+    },
+    "recordings": {
+      "title": "My recordings",
+      "count_one": "{{count, number}} recording",
+      "count_other": "{{count, number}} recordings",
+      "scheduledLink": "Scheduled",
+      "scheduledCount": "Scheduled ({{count, number}})",
+      "newRecording": "New recording",
+      "profilesLink": "Recordings of my profiles",
+      "filterLabel": "Filter by state",
+      "filter": {
+        "all": "All",
+        "running": "Recording",
+        "completed": "Finished",
+        "incomplete": "Incomplete",
+        "failed": "Failed"
+      },
+      "sortLabel": "Sort",
+      "sort": {
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "channel": "Channel",
+        "title": "Title",
+        "size": "Size",
+        "expiring": "Expiring soon"
+      },
+      "chooseStart": "Select",
+      "chooseEnd": "Stop selecting",
+      "chooseClear": "Clear selection",
+      "choose": "select",
+      "chosen_one": "{{count, number}} selected · {{size}}",
+      "chosen_other": "{{count, number}} selected · {{size}}",
+      "bulkLabel": "Selected recordings",
+      "bulkMenu": "Actions …",
+      "details": "Details",
+      "runningTitle": "Recording now",
+      "gridTitle": "Recordings",
+      "failedTitle": "Failed and not recorded",
+      "more": "Load more",
+      "new": "New",
+      "watched": "Watched",
+      "filesMissing": "Files missing",
+      "remove": "Remove",
+      "removeLabel": "Remove “{{title}}”",
+      "showAll": "Show all",
+      "stopped": "Recording stopped. It stays saved.",
+      "stop": {
+        "continue": "Keep recording",
+        "keep": "Stop only, keep it",
+        "question": "“{{title}}” is still recording. Stop and keep it, or delete it as well?"
+      },
+      "from": "from {{time}}",
+      "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
+      "writingSince": "Recording: {{range}} · {{size}} so far",
+      "cancelledBecause": "Cancelled: {{reason}}",
+      "empty": {
+        "title": "No recordings yet",
+        "body": "Schedule recordings in the programme guide or start one in the player.",
+        "filtered": "No recordings in this state."
+      },
+      "state": {
+        "scheduled": "Scheduled",
+        "suspended": "Paused",
+        "waiting": "Waiting for the signal",
+        "recording": "Recording",
+        "completed": "Finished",
+        "incomplete": "Incomplete",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "kind": {
+        "instant": "Instant recording",
+        "single": "Single",
+        "manual": "Manual"
+      },
+      "fail": {
+        "quota_full": "Not recorded: the account's storage was full.",
+        "server_busy": "Not recorded: the server was busy.",
+        "channel_unavailable": "Not recorded: the channel was not available.",
+        "source_unreachable": "Not recorded: the channel could not be reached.",
+        "source_rejected": "Not recorded: the source accepted no further connection.",
+        "source_encrypted": "Not recorded: the channel was encrypted.",
+        "storage_full": "Not recorded: the server had no storage free for recordings.",
+        "storage_missing": "Not recorded: the storage location for recordings was missing on the server.",
+        "server_not_running": "Not recorded: the server was not running at that time.",
+        "unknown": "Not recorded."
+      },
+      "cancel": {
+        "profile": "stopped by you",
+        "right_revoked": "permission withdrawn",
+        "channel_deleted": "channel deleted",
+        "merged": "merged with the same recording"
+      },
+      "gaps_one": "{{count, number}} gap, {{minutes, number}} minutes in total",
+      "gaps_other": "{{count, number}} gaps, {{minutes, number}} minutes in total",
+      "gapAt": "From {{from}} to {{to}}: {{reason}}",
+      "gapOpen": "Since {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "The channel could not be reached.",
+        "source_switched": "Switch to a backup source.",
+        "source_unreachable": "The channel could not be reached.",
+        "source_encrypted": "The channel was encrypted.",
+        "storage_full": "The server had no storage free.",
+        "storage_missing": "The storage location for recordings was missing.",
+        "disk_too_slow": "The disk was too slow.",
+        "server_not_running": "The server was not running.",
+        "stopped_by_admin": "The server admin ended the channel at once.",
+        "channel_disabled": "The channel was switched off.",
+        "source_removed": "The channel's source was removed."
+      },
+      "retention": {
+        "label": "Keep",
+        "fromEnd": "Counted from the end of the recording.",
+        "untilDeleted": "until you delete it",
+        "days_one": "{{count, number}} day",
+        "days_other": "{{count, number}} days",
+        "deleteAt": "Will be deleted on {{date}}",
+        "unlimited": "Kept until you delete it",
+        "unlimitedOther": "Kept until deleted",
+        "kept": "Kept until you delete it",
+        "title": "Change how long to keep it",
+        "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",
+        "saved": "Saved how long to keep it."
+      },
+      "usage": {
+        "title": "Account storage: {{used}} of {{total}} used",
+        "label": "Account storage",
+        "you": "You",
+        "own": "{{who}}: {{size}}",
+        "others": "Other profiles: {{size}}",
+        "free": "Free: {{size}}",
+        "nearlyTitle": "The account's storage is nearly full.",
+        "nearly": "New recordings may be refused.",
+        "overTitle": "The account's storage is full ({{used}} of {{total}}).",
+        "over": "The running recording was finished. New recordings are refused until there is space again."
+      },
+      "delete": {
+        "title": "Delete recording?",
+        "titleMany": "Delete recordings?",
+        "titleAppointment": "Skip this recording?",
+        "one": "Delete “{{title}}”?",
+        "oneSized": "Delete “{{title}}” ({{size}})?",
+        "many_one": "Delete {{count, number}} recording ({{size}})?",
+        "many_other": "Delete {{count, number}} recordings ({{size}})?",
+        "running": "“{{title}}” is still recording. Stop and delete it?",
+        "final": "Deleted recordings cannot be restored.",
+        "owner": "{{name}} will no longer see the recording.",
+        "appointment": "Do not record “{{title}}” on {{when}}?",
+        "confirm": "Delete",
+        "stopOnly": "Stop only",
+        "stopAndDelete": "Stop and delete",
+        "keep": "Keep",
+        "notRecord": "Do not record",
+        "done": "Recording deleted.",
+        "doneAppointment": "The recording will not be made.",
+        "doneMany_one": "{{count, number}} recording deleted.",
+        "doneMany_other": "{{count, number}} recordings deleted.",
+        "doneSkipped_one": "{{count, number}} recording deleted. {{running, number}} running recordings stay until they are stopped.",
+        "doneSkipped_other": "{{count, number}} recordings deleted. {{running, number}} running recordings stay until they are stopped."
+      },
+      "detail": {
+        "state": "State",
+        "facts": "Details",
+        "when": "When",
+        "length": "Length",
+        "retention": "Keep",
+        "origin": "Origin",
+        "lengthPadded": "{{length}}, including {{pre}} min. before and {{post}} min. after",
+        "sizeSoFar": "{{size}} so far",
+        "play": "Play",
+        "resume": "Resume from {{time}}",
+        "fromStart": "From the start",
+        "retentionAction": "Keep",
+        "stop": "Stop recording",
+        "delete": "Delete",
+        "complete": "Recorded completely.",
+        "incomplete": "Incomplete: {{gaps}}.",
+        "noGaps": "Recorded without a gap",
+        "gapsHatched_one": "{{count, number}} gap hatched",
+        "gapsHatched_other": "{{count, number}} gaps hatched",
+        "now": "now",
+        "legendPadding": "Before and after the programme",
+        "legendGap": "Gap",
+        "switched": "Switched to a backup source at {{time}}.",
+        "audio": "Audio: {{names}}",
+        "subtitles": "Subtitles: {{names}}",
+        "trackUnknown": "unknown",
+        "original": "All tracks of the main stream are kept. Recordings are always in original quality.",
+        "notRecordedTitle": "Not recorded",
+        "notRecorded": "Subtitles {{names}} (a separate track of the source). This track is not part of the recording.",
+        "filesMissing": "The files of this recording are missing on the server. It can no longer be played.",
+        "quotaReported": "You and the primary profile were notified.",
+        "originInstant": "Instant recording",
+        "originPlanned": "{{kind}}, scheduled on {{date}}",
+        "otherTitle": "Recording of {{name}}",
+        "otherPlay": "You see it as the primary profile. If you play it, no progress is saved, neither for {{name}} nor for you."
+      },
+      "plan": {
+        "title": "Schedule recording",
+        "changeTitle": "Change recording",
+        "pre": "Pre-roll",
+        "post": "Post-roll",
+        "standard": "Default ({{minutes, number}} min.)",
+        "minutes_one": "{{count, number}} min.",
+        "minutes_other": "{{count, number}} min.",
+        "summary": "Recording from {{from}} to {{to}}",
+        "summarySize": "{{range}} · about {{size}}",
+        "summaryUnknown": "{{range}} · size unknown",
+        "runningTitle": "The programme is already on.",
+        "running": "The programme has been on since {{time}}. The recording starts now.",
+        "submit": "Schedule recording",
+        "fromNow": "Record from now",
+        "saved": "“{{title}}” will be recorded.",
+        "changedSaved": "Recording changed.",
+        "cancelRecording": "Cancel recording",
+        "begun": "The pre-roll has already begun. Pre-roll and post-roll can no longer be changed.",
+        "past": "This programme is already over.",
+        "noEpg": "There is no programme data for this channel. Record a time instead.",
+        "changed": "The recording has changed in the meantime. Close the dialog and try again.",
+        "quotaFull": "Your account's storage has no space left. Delete recordings to record.",
+        "storage": "No storage for recordings is ready on the server right now. The server admin can change that."
+      },
+      "manual": {
+        "title": "Manual recording",
+        "changeTitle": "Change manual recording",
+        "intro": "A channel and a time, once.",
+        "channelSearch": "Search channels",
+        "channel": "Channel",
+        "chooseChannel": "Choose a channel …",
+        "date": "Date",
+        "begin": "Start",
+        "end": "End",
+        "nextDay": "The recording ends the next day.",
+        "name": "Name",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Choose a channel, a date, a start and an end."
+      },
+      "scheduled": {
+        "title": "Scheduled",
+        "count_one": "{{count, number}} appointment",
+        "count_other": "{{count, number}} appointments",
+        "caption": "Appointments {{day}}",
+        "time": "Time",
+        "channel": "Channel",
+        "programme": "Programme",
+        "kind": "Kind",
+        "state": "State",
+        "actions": "Actions",
+        "padding": "{{pre}} before · {{post}} after, min.",
+        "noPadding": "no early start or late end",
+        "soon_one": "Starts in {{count, number}} min.",
+        "soon_other": "Starts in {{count, number}} min.",
+        "warning": "Warning: {{kind}}",
+        "note": "Note: {{kind}}",
+        "edit": "Change",
+        "editLabel": "Change: “{{title}}”",
+        "cancel": "Cancel",
+        "cancelLabel": "Cancel: do not record “{{title}}”",
+        "expected": "Expected size",
+        "about": "about {{size}}",
+        "sizeUnknown": "size unknown",
+        "adjusted": "Adjusted to the programme",
+        "adjustedText": "Time adjusted: now {{now}} instead of {{before}}",
+        "empty": "No recordings scheduled.",
+        "warned_one": "{{count, number}} appointment with warnings",
+        "warned_other": "{{count, number}} appointments with warnings",
+        "warnedBody": "See what stands in the way of a recording."
+      },
+      "warnings": {
+        "title": "Conflicts and warnings",
+        "count_one": "{{count, number}} note",
+        "count_other": "{{count, number}} notes",
+        "open": "View warnings",
+        "intro": "Slouchcat has no receivers and no limit per provider. Two recordings at the same time are no conflict; here is what else stands in the way of a recording.",
+        "affected": "Appointments concerned",
+        "tidy": "Tidy up recordings",
+        "otherChannel": "Choose another channel",
+        "choose": "Choose programme …",
+        "chooseTitle": "Choose programme",
+        "chooseSubmit": "Record this programme",
+        "candidates": "Programmes found",
+        "noCandidates": "No matching programme can be found in the guide right now.",
+        "chosen": "Programme chosen. The recording follows it.",
+        "ok": "OK",
+        "hidden": "Note hidden.",
+        "emptyTitle": "All good.",
+        "empty": "No scheduled recording has a warning.",
+        "toScheduled": "To the scheduled recordings"
+      },
+      "warningKind": {
+        "quota": "Quota",
+        "storage": "Server storage",
+        "server_busy": "Server busy",
+        "channel_gone": "Channel not available",
+        "programme_gone": "No longer in the guide",
+        "single_stream": "One connection only",
+        "overlap": "Overlap",
+        "duplicate": "Scheduled twice",
+        "time_changed": "Time changed",
+        "dst_gap": "Daylight saving time"
+      },
+      "warning": {
+        "quota": "Your quota will probably not be enough. If there is not enough free space at the start, the recording is not made and you are notified.",
+        "quotaBytes": "Your quota will probably not be enough ({{free}} free, {{needed}} needed). If there is not enough free space at the start, the recording is not made and you are notified.",
+        "storage": "The server is running short of storage for recordings. The recording may get a gap. The server admin has been informed.",
+        "server_busy": "Many recordings are already scheduled on the server at this time. If there is not enough room, this recording is not made.",
+        "channel_gone": "{{channel}} is no longer offered. The recording cannot start.",
+        "programme_gone": "“{{title}}” is no longer in the programme of {{channel}} ({{date}}). The recording still runs at the old time.",
+        "ambiguous": "The programme has changed, and “{{title}}” cannot be found again for sure. The recording runs at the old time.",
+        "single_stream": "This source allows only one connection right now. If another channel of this source runs at the time of the recording, nothing is recorded.",
+        "overlap": "“{{title}}” overlaps with another recording. Both are recorded.",
+        "overlapWith": "“{{title}}” and “{{other}}” ({{otherRange}}) overlap. Both are recorded.",
+        "duplicate": "“{{title}}” is already scheduled.",
+        "duplicateWith": "“{{title}}” is already scheduled ({{when}}, {{channel}}).",
+        "time_changed": "New time after a programme change: {{range}}. Adjusted.",
+        "time_changedFrom": "New time after a programme change: {{range}}, previously starting at {{before}}. Adjusted.",
+        "dst_gap": "The time of this recording falls into the change to or from daylight saving time. It records {{range}} by the new clock."
+      },
+      "profiles": {
+        "title": "Recordings of my profiles",
+        "intro": "Here you see the recordings of the profiles with an age limit. Recordings of profiles without an age limit stay private.",
+        "toProfiles": "Profiles",
+        "noPlay": "To play them, your profile needs live TV itself.",
+        "noPlayBody": "You can still see and delete them to free up storage.",
+        "scheduled_one": "{{count, number}} scheduled",
+        "scheduled_other": "{{count, number}} scheduled",
+        "caption": "Recordings of {{name}}",
+        "plannedCaption": "Scheduled appointments of {{name}}",
+        "noRecordings": "{{name}} has no recordings.",
+        "noScheduled": "No appointments.",
+        "readOnly": "Only {{name}} can change the schedule.",
+        "empty": "The profiles {{names}} have no recordings.",
+        "playLabel": "Play “{{title}}”",
+        "deleteLabel": "Delete “{{title}}”"
+      },
+      "sizeSoFar": "{{size}} so far"
     }
   }
 }

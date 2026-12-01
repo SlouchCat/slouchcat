@@ -78,6 +78,7 @@ func TestOwnerLoginResolveLogout(t *testing.T) {
 		Prefs: model.PlaybackPrefs{AudioLanguages: []string{"en"}, SubtitleMode: model.SubtitleModeForced, SubtitleLanguages: []string{"en"}}}
 	want.CanLiveTV = true        // and watch live TV: its account is an administrator's (concept 28, E-28-09)
 	want.CanLiveTimeshift = true // with timeshift, the same factory setting (stage 4, Z-4)
+	want.CanLiveRecord = true    // and with recordings (stage 5, RD-05)
 	if !reflect.DeepEqual(prof, want) {
 		t.Fatalf("profile = %+v, want %+v", prof, want)
 	}

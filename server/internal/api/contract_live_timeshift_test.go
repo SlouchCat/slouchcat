@@ -63,10 +63,11 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 		t.Errorf("LiveTimeshift required %s", got)
 	}
 	// W-6: the API knows only the role timeshift; no start buffer location (E-28-10 (b)).
-	if got := fmt.Sprint(schema("LiveStorageRole")["enum"]); got != "[timeshift]" {
-		t.Errorf("LiveStorageRole %s, want [timeshift]", got)
+	// Since contract 1.52.0 also recordings (stage 5); never a start buffer location.
+	if got := fmt.Sprint(schema("LiveStorageRole")["enum"]); got != "[timeshift recordings]" {
+		t.Errorf("LiveStorageRole %s, want [timeshift recordings]", got)
 	}
-	if got := fmt.Sprint(schema("LiveSessionState")["enum"]); got != "[starting start_failed live reconnecting shifted paused]" {
+	if got := fmt.Sprint(schema("LiveSessionState")["enum"]); got != "[starting start_failed live reconnecting shifted paused recording_live recording_done]" {
 		t.Errorf("LiveSessionState %s", got)
 	}
 	props, _ := schema("LiveHeartbeat")["properties"].(map[string]any)
@@ -77,10 +78,10 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 			t.Errorf("LiveHeartbeat.notices lacks %s", n)
 		}
 	}
-	// ADR 0009, Z-9: no instant recording and no record action before stage 5.
+	// ADR 0009, Z-9: pause since stage 4, the record action of the instant recording since stage 5.
 	props, _ = schema("LiveSessionActions")["properties"].(map[string]any)
-	if len(props) != 1 || props["pause"] == nil {
-		t.Errorf("LiveSessionActions %v, want only pause", props)
+	if len(props) != 2 || props["pause"] == nil || props["record"] == nil {
+		t.Errorf("LiveSessionActions %v, want pause and record", props)
 	}
 	// The answers of the 7 operations: 429 for the seek (2 in 10 s), 409 sandbox where a folder is
 	// probed or set (W-3), 403 AdminOnly for the administration (W-9).
@@ -126,13 +127,14 @@ func TestLiveTimeshiftContractShape(t *testing.T) {
 	}
 }
 
-// W-6: every role but timeshift is the same 404 at the three operations with a role, before the
-// service is asked; timeshift reaches the service.
+// W-6: every role but timeshift and, since stage 5, recordings (TestLiveRecordingStorageRole) is the
+// same 404 at the three operations with a role, before the service is asked; timeshift reaches the
+// service.
 func TestLiveTimeshiftStorageRoles(t *testing.T) {
 	t.Parallel()
 	pf := liveFixture(t)
 	other := pf.live.storageOther
-	for _, role := range []string{"recordings", "startbuffer", "Timeshift", "x"} {
+	for _, role := range []string{"startbuffer", "Recordings", "Timeshift", "x"} {
 		var bodies []string
 		for _, call := range []struct{ method, path, body string }{
 			{http.MethodPost, "/admin/live/storage/" + role + "/validate", `{"path":"` + other + `"}`},
@@ -271,7 +273,7 @@ func TestLiveTimeshiftMapping(t *testing.T) {
 	hb := toLiveHeartbeat("01J9FAKE00000000000000000X", model.LiveHeartbeat{State: model.LiveStatePaused, WindowStart: tune,
 		Notices: []string{model.LiveNoticeTimeshiftShortened}})
 	if hb.State != gen.LiveSessionStatePaused || deref(hb.WindowStart) != tune.UnixMilli() || hb.Notices == nil ||
-		(*hb.Notices)[0] != gen.TimeshiftShortened {
+		(*hb.Notices)[0] != gen.LiveHeartbeatNoticesTimeshiftShortened {
 		t.Errorf("heartbeat %s", js(hb))
 	}
 	if hb := js(toLiveHeartbeat("x", model.LiveHeartbeat{State: "live"})); strings.Contains(hb, "windowStart") {

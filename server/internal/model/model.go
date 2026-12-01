@@ -233,6 +233,12 @@ type Account struct {
 	// CanLiveTimeshift is the switch «Timeshift» of the account, the cap of its profiles (concept 28
 	// stage 4, contract 1.51.0); effective only together with CanLiveTV.
 	CanLiveTimeshift bool
+	// CanLiveRecord is the switch «Aufnahmen» of the account, the cap of its profiles (stage 5,
+	// contract 1.52.0); effective only together with CanLiveTV.
+	CanLiveRecord bool
+	// HasAgeLimitedProfile says the account has a profile with an age limit today (AgeLimited, 07
+	// 4.4); package auth sets it with the session, the primary profile then reaches LS-14.
+	HasAgeLimitedProfile bool
 }
 
 // Role values of Account.Role. The owner is not a third value: it is an administrator with
@@ -264,6 +270,9 @@ type Profile struct {
 	// CanLiveTimeshift is the switch «Timeshift» of the profile (stage 4, contract 1.51.0); effective only
 	// with its «Live-TV» and the account's two switches.
 	CanLiveTimeshift bool
+	// CanLiveRecord is the switch «Aufnahmen» of the profile (stage 5, contract 1.52.0); effective only
+	// with its «Live-TV» and the account's «Live-TV» and «Aufnahmen».
+	CanLiveRecord bool
 	// LiveCapped names the live switches the account does not allow (LiveCappedTV); the switch of
 	// the profile then has no effect (Profile.liveCapped).
 	LiveCapped []string
@@ -381,6 +390,9 @@ type ProfileInput struct {
 	// CanLiveTimeshift is the switch «Timeshift» (stage 4, contract 1.51.0); nil on creation: the factory
 	// setting of «Live-TV».
 	CanLiveTimeshift *bool
+	// CanLiveRecord is the switch «Aufnahmen» (stage 5, contract 1.52.0); nil on creation: the factory
+	// setting of «Live-TV».
+	CanLiveRecord *bool
 	// The playback preferences (concept 13); each nil field keeps its value (update) or takes the
 	// column default (create).
 	AudioLanguages    *[]string
@@ -399,6 +411,10 @@ type AccountAccessUpdate struct {
 	LiveTV       *bool           // the switch «Live-TV» of the account (concept 28, AccountAccessUpdate.live.tv)
 	// LiveTimeshift is the switch «Timeshift» of the account (stage 4, AccountAccessUpdate.live.timeshift).
 	LiveTimeshift *bool
+	// LiveRecord is the switch «Aufnahmen» and LiveQuotaBytes the quota of the account (stage 5,
+	// AccountAccessUpdate.live.recordings, .quotaBytes); LiveQuotaBytes 0 = back to the default quota.
+	LiveRecord     *bool
+	LiveQuotaBytes *int64
 }
 
 // InvitationRequest creates an invitation link.
@@ -412,6 +428,10 @@ type InvitationRequest struct {
 	LiveTV       bool                 // the switch «Live-TV» of the new account (concept 28; absent = off)
 	// LiveTimeshift is the switch «Timeshift» of the new account (stage 4; absent = off).
 	LiveTimeshift bool
+	// LiveRecord is the switch «Aufnahmen» of the new account (stage 5; absent = off) and
+	// LiveQuotaBytes its quota (nil or 0 = the default quota).
+	LiveRecord     bool
+	LiveQuotaBytes *int64
 }
 
 // InvitationWishLimit is the wish limit an invitation hands to its account: mode default, custom
@@ -440,6 +460,10 @@ type Invitation struct {
 	LiveTV       bool // the switch «Live-TV» the new account gets (concept 28)
 	// LiveTimeshift is the switch «Timeshift» the new account gets (stage 4).
 	LiveTimeshift bool
+	// LiveRecord is the switch «Aufnahmen» the new account gets and LiveQuotaBytes its quota (stage
+	// 5; nil = the default quota).
+	LiveRecord     bool
+	LiveQuotaBytes *int64
 }
 
 // InvitationPreview is what the invited person sees before accepting.

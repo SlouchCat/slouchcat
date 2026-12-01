@@ -62,7 +62,7 @@ export { Panel } from './Panel';
 export { dismissPosterPrepaint, PosterCard } from './PosterCard';
 export { PosterFallback } from './PosterFallback';
 export { ProfileAvatar, ProfileTile } from './ProfileTile';
-export { ProgrammeCard } from './ProgrammeCard';
+export { ProgrammeCard, type ProgrammeCardBadge } from './ProgrammeCard';
 export { ProgrammeRow } from './ProgrammeRow';
 export { ProgressBar } from './ProgressBar';
 export { RequestMark } from './RequestMark';

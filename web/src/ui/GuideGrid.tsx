@@ -17,8 +17,8 @@ import styles from './GuideGrid.module.css';
 // wandering focus (roving tabindex): ←/→ walk the programmes of a row, ↑/↓ change the row and keep
 // the moment of the focus (also across narrow cells), Tab leaves the grid. The page owns the
 // window, the day and the paging: what the grid cannot do itself it hands up as a command (Pos1 =
-// now, Strg+←/→ two hours, Alt+Bild↑/↓ a day, the edges of the window and of the page, E remind,
-// the context menu on a right click, Shift+F10 or the Menu key, Esc to the toolbar). No pictures
+// now, Strg+←/→ two hours, Alt+Bild↑/↓ a day, the edges of the window and of the page, E remind, R
+// record (stage 5), the context menu on a right click, Shift+F10 or the Menu key, Esc to the toolbar). No pictures
 // in the cells (E-28-27 (A)). The line of the current time is decoration; a running programme
 // says so in its own name and ground.
 
@@ -78,6 +78,8 @@ export type GuideCommand =
   /** The focus wants to leave the page of rows. */
   | { kind: 'page'; step: -1 | 1; at: number }
   | { kind: 'remind'; row: string; cell: GuideCell }
+  /** R on a programme (concept 28 stage 5, LD-01); the page decides whether it records. */
+  | { kind: 'record'; row: string; cell: GuideCell }
   /** The context menu of a cell (right click, Shift+F10, the Menu key), at the cell's element. */
   | { kind: 'menu'; row: string; cell: GuideCell; element: HTMLElement }
   | { kind: 'escape' };
@@ -207,7 +209,12 @@ export function GuideGrid({
 
   // A command that changes the window, the day or the page brings the focus along.
   const command = (next: GuideCommand) => {
-    if (next.kind !== 'remind' && next.kind !== 'escape' && next.kind !== 'menu') {
+    if (
+      next.kind !== 'remind' &&
+      next.kind !== 'record' &&
+      next.kind !== 'escape' &&
+      next.kind !== 'menu'
+    ) {
       pending.current = true;
     }
     onCommand(next);
@@ -297,6 +304,13 @@ export function GuideGrid({
       case 'E':
         if (ctrl || event.altKey) handled = false;
         else if (cell.state !== 'gap') command({ kind: 'remind', row: rowKey, cell });
+        break;
+      case 'r':
+      case 'R':
+        if (ctrl || event.altKey) handled = false;
+        else if (cell.state !== 'gap' && cell.state !== 'past') {
+          command({ kind: 'record', row: rowKey, cell });
+        }
         break;
       case 'Escape':
         command({ kind: 'escape' });

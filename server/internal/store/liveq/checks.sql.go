@@ -7,6 +7,7 @@ package liveq
 
 import (
 	"context"
+	"database/sql"
 )
 
 const deleteLiveChannelCheck = `-- name: DeleteLiveChannelCheck :exec
@@ -138,6 +139,61 @@ func (q *Queries) ListLiveCheckFavorites(ctx context.Context) ([]ListLiveCheckFa
 	for rows.Next() {
 		var i ListLiveCheckFavoritesRow
 		if err := rows.Scan(&i.ID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveCheckRecordings = `-- name: ListLiveCheckRecordings :many
+SELECT c.id,
+       CAST(coalesce((SELECT s.source_id FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+                      WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1
+                        AND s.state NOT IN ('local_not_allowed', 'drm', 'encrypted', 'unsupported')
+                      ORDER BY s.rank, s.id LIMIT 1), 0) AS INTEGER) AS source_id,
+       CAST(min(r.core_start - r.pre_minutes * 60000) AS INTEGER) AS write_start
+FROM live_visible_channels c
+JOIN live_recordings r ON r.channel_id = c.id
+WHERE r.state IN ('scheduled', 'waiting')
+  AND r.core_start - r.pre_minutes * 60000 < ?1
+  AND coalesce(r.core_end + r.post_minutes * 60000, r.max_end) > ?2
+GROUP BY c.id
+ORDER BY c.id
+`
+
+type ListLiveCheckRecordingsParams struct {
+	Until int64
+	Now   sql.NullInt64
+}
+
+type ListLiveCheckRecordingsRow struct {
+	ID         int64
+	SourceID   int64
+	WriteStart int64
+}
+
+// Stage 5 (AK-L-092 (2), interpretation Z-14; 11 11): the visible channels with a recording that
+// is planned or waits and starts writing (core start minus pre-roll) before @until and has not
+// ended at @now, each with the source of its first present entry and the earliest start of
+// writing. They deserve a check like a favourite, and an outage of their stream is reported to the
+// administrators from 30 minutes before. No title, profile or account.
+func (q *Queries) ListLiveCheckRecordings(ctx context.Context, arg ListLiveCheckRecordingsParams) ([]ListLiveCheckRecordingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveCheckRecordings, arg.Until, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveCheckRecordingsRow{}
+	for rows.Next() {
+		var i ListLiveCheckRecordingsRow
+		if err := rows.Scan(&i.ID, &i.SourceID, &i.WriteStart); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

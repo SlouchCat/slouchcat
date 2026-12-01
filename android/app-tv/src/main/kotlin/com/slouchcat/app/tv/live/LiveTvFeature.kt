@@ -1,6 +1,19 @@
 package com.slouchcat.app.tv.live
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import com.slouchcat.core.browse.live.LiveRecordingAccess
+import com.slouchcat.core.browse.live.LiveRecordButton
+import com.slouchcat.core.browse.live.LiveRecordMark
+import com.slouchcat.core.browse.live.brief
+import com.slouchcat.core.browse.live.deleteQuestion
+import com.slouchcat.core.browse.live.recordMark
+import com.slouchcat.core.media.data.ApiLiveRecordingRepository
+import com.slouchcat.core.media.data.LiveRecordingRepository
+import com.slouchcat.core.player.ApiRecordingServer
+import com.slouchcat.core.player.RecordingController
+import com.slouchcat.core.player.RecordingServer
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -96,6 +109,10 @@ class LiveTvFeature(
     /** One player for every switch of a page; no media session (no sound in the background, `05` 5.3). */
     private val engine: (Context, TvGraph) -> PlayerEngine = { context, graph -> Media3Engine(context, graph.http, withSession = false) },
     private val rights: (TvGraph) -> suspend (HttpUrl) -> ApiResult<SessionInfo> = { graph -> { server -> graph.auth.session(server) } },
+    /** Stage 5 (contract 1.52.0): the recordings; tests bring fakes. */
+    private val recordings: (TvGraph) -> LiveRecordingRepository = { graph -> ApiLiveRecordingRepository(graph.api, graph.http) },
+    /** The sessions of the recording player (LS-10). */
+    private val recordingServer: (TvGraph) -> RecordingServer = { graph -> ApiRecordingServer(graph.api, graph.http) { graph.session.server } },
     /** The capabilities in TS (T-14); tests bring fixed ones. */
     private val capabilities: (Context, TvGraph) -> suspend () -> com.slouchcat.core.api.generated.models.PlaybackCapabilities? = { context, graph ->
         {
@@ -107,6 +124,30 @@ class LiveTvFeature(
 ) : TvFeature {
     private val accesses = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveAccess>())
     private val sessions = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveSessions>())
+    private val recordingAccesses = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveRecordingAccess>())
+    private val recordingRepos = Collections.synchronizedMap(WeakHashMap<TvGraph, LiveRecordingRepository>())
+
+    /** The rights «Aufnahmen» and «Aufnahmen meiner Profile» (stage 5, `SessionInfo.live`); `false` on a server before 1.52.0. */
+    fun recordingAccessOf(graph: TvGraph): LiveRecordingAccess = recordingAccesses.getOrPut(graph) { LiveRecordingAccess(graph.session, graph.scope, rights(graph)) }
+
+    private fun recordingsOf(graph: TvGraph): LiveRecordingRepository = recordingRepos.getOrPut(graph) { recordings(graph) }
+
+    /**
+     * The number and size of the recordings of [profileId] (`getProfileLiveUsage`, `14` LS-21): the
+     * delete dialog of «Profile verwalten» names them; `null` when the server does not say (before 1.52.0).
+     */
+    suspend fun profileUsage(graph: TvGraph, profileId: Long): com.slouchcat.core.api.generated.models.ProfileLiveUsage? {
+        val server = graph.session.server ?: return null
+        return (recordingsOf(graph).profileUsage(server, profileId) as? ApiResult.Ok)?.value
+    }
+
+    /** Whether the profile shown has the right «Aufnahmen»: the tab «Aufnahmen» follows it on every live page. */
+    private var recordingsAllowed by mutableStateOf(false)
+
+    /** Every live page with the tab «Aufnahmen» as the right says ([LocalLiveRecordingTab]). */
+    private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable (NavBackStackEntry) -> Unit) {
+        composable<T> { entry -> CompositionLocalProvider(LocalLiveRecordingTab provides recordingsAllowed) { content(entry) } }
+    }
 
     /** Whether the profile shown has the right: the rail reads it (a Compose state, so the rail follows). */
     private var allowed by mutableStateOf(false)
@@ -119,7 +160,7 @@ class LiveTvFeature(
 
     private fun sessionsOf(graph: TvGraph): LiveSessions = sessions.getOrPut(graph) { LiveSessions(graph) }
 
-    override val fullScreen = setOf(LiveWatchRoute::class)
+    override val fullScreen = setOf(LiveWatchRoute::class, LiveRecordingPlayRoute::class)
 
     override val media = listOf(
         RailMedia {
@@ -142,8 +183,18 @@ class LiveTvFeature(
         val tv by access.tv.collectAsStateWithLifecycle()
         val guide by access.guide.collectAsStateWithLifecycle()
         LaunchedEffect(tv) { allowed = tv }
+        val recordingAccess = remember(app.graph) { recordingAccessOf(app.graph) }
+        val recordingRights by recordingAccess.rights.collectAsStateWithLifecycle()
+        LaunchedEffect(recordingRights.recordings) { recordingsAllowed = recordingRights.recordings }
         // Back from the background the right may have changed (the primary profile switched it).
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { access.refresh() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) {
+            access.refresh()
+            recordingAccess.refresh()
+        }
+        // DVR opens «Meine Aufnahmen» from everywhere (`14` 4.13), only with the right «Aufnahmen».
+        if (tv && recordingRights.recordings) {
+            LaunchedEffect(app.graph) { app.graph.remoteKeys.dvr.collect { app.navigator.navigate(LiveRecordingsRoute) } }
+        }
         // GUIDE opens the programme guide from everywhere (`14` 4.13); the player and the guide take it themselves.
         if (tv && guide) {
             LaunchedEffect(app.graph) { app.graph.remoteKeys.guide.collect { app.navigator.navigate(LiveGuideRoute) } }
@@ -208,16 +259,44 @@ class LiveTvFeature(
             LiveTab.Channels -> navigator.navigate(LiveChannelsRoute())
             LiveTab.Guide -> navigator.navigate(LiveGuideRoute)
             LiveTab.Reminders -> navigator.navigate(LiveRemindersRoute)
+            LiveTab.Recordings -> navigator.navigate(LiveRecordingsRoute)
         }
         fun watch(channel: LiveChannel, list: LiveZapList) = navigator.navigate(LiveWatchRoute.of(channel.id, list))
         val access = accessOf(graph)
 
         /** LS-06 as a side menu over the page, with its own model per programme. */
         val details: @Composable (String, () -> Unit) -> Unit = { ref, onClose ->
-            ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { watch(it, LiveZapList.All) }, onChannel = { navigator.navigate(LiveDayRoute(it.id)) })
+            ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { watch(it, LiveZapList.All) }, onChannel = { navigator.navigate(LiveDayRoute(it.id)) }, recordings = recordingsOf(graph), recordingAccess = recordingAccessOf(graph), navigator = navigator)
+        }
+        val recordingNav = RecordingNav(navigator, ::tab)
+
+        // Stage 5: the pages of the recordings (`14` 3.8 to 3.14).
+        page<LiveRecordingsRoute> {
+            val guide by access.guide.collectAsStateWithLifecycle()
+            RecordingsPage(graph, recordingNav, recordingsOf(graph), repository(graph), recordingAccessOf(graph), guide, navigator)
+        }
+        page<LiveRecordingRoute> { entry ->
+            val guide by access.guide.collectAsStateWithLifecycle()
+            RecordingPage(entry.toRoute<LiveRecordingRoute>().id, graph, recordingNav, recordingsOf(graph), recordingAccessOf(graph), guide, navigator)
+        }
+        page<LiveScheduledRoute> {
+            val guide by access.guide.collectAsStateWithLifecycle()
+            ScheduledPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator)
+        }
+        page<LiveWarningsRoute> {
+            val guide by access.guide.collectAsStateWithLifecycle()
+            WarningsPage(graph, recordingNav, recordingsOf(graph), repository(graph), guide, navigator)
+        }
+        page<LiveProfileRecordingsRoute> {
+            val guide by access.guide.collectAsStateWithLifecycle()
+            ProfileRecordingsPage(graph, recordingNav, recordingsOf(graph), recordingAccessOf(graph), guide, navigator)
+        }
+        page<LiveRecordingPlayRoute> { entry ->
+            val route = entry.toRoute<LiveRecordingPlayRoute>()
+            RecordingPlayerPage(route, graph, navigator)
         }
 
-        composable<LiveStartRoute> {
+        page<LiveStartRoute> {
             val vm = viewModel { LiveStartViewModel(graph.session, repository(graph)) }
             val state by vm.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
@@ -232,11 +311,13 @@ class LiveTvFeature(
                     override fun onFavorites() = navigator.navigate(LiveFavoritesRoute)
                     override fun onRetry() = vm.retry()
                     override fun onGenre(genre: String) = navigator.navigate(LiveSearchRoute(genre = genre, now = true))
+                    override fun onRecordings() = navigator.navigate(LiveRecordingsRoute)
+                    override fun onScheduled() = navigator.navigate(LiveScheduledRoute)
                 },
                 details = details,
             )
         }
-        composable<LiveChannelsRoute> { entry ->
+        page<LiveChannelsRoute> { entry ->
             val route = entry.toRoute<LiveChannelsRoute>()
             val vm = viewModel { LiveChannelsViewModel(graph.session, repository(graph), route.query, route.groupName) }
             val ui by vm.ui.collectAsStateWithLifecycle()
@@ -263,7 +344,7 @@ class LiveTvFeature(
                 },
             )
         }
-        composable<LiveFavoritesRoute> {
+        page<LiveFavoritesRoute> {
             val vm = viewModel { LiveFavoritesViewModel(graph.session, repository(graph)) }
             val state by vm.state.collectAsStateWithLifecycle()
             val arrange by vm.arrange.collectAsStateWithLifecycle()
@@ -288,19 +369,29 @@ class LiveTvFeature(
                 },
             )
         }
-        composable<LiveGuideRoute> {
+        page<LiveGuideRoute> {
             val vm = viewModel { LiveGuideViewModel(graph.session, repository(graph)) }
             val ui by vm.ui.collectAsStateWithLifecycle()
             GuideMessages(vm.messages, graph)
+            val recordRights by recordingAccessOf(graph).rights.collectAsStateWithLifecycle()
+            val plans = viewModel(key = "live-guide-plans") { LivePlannerViewModel(graph.session, recordingsOf(graph)) }
+            RecordingMessages(plans.messages, graph, navigator)
             LiveGuideScreen(
                 ui = ui,
                 server = graph.session.server,
                 remoteKeys = graph.remoteKeys,
                 events = guideEvents(vm, onTab = ::tab, onWatch = { watch(it, ui.list) }, onChannel = { navigator.navigate(LiveDayRoute(it.id)) }, onSearch = { navigator.navigate(LiveSearchRoute()) }),
                 details = details,
+                onRecord = if (recordRights.recordings) { p, channel -> plans.planner.plan(p, channel.name) } else null,
+                onRecordPast = { graph.toasts.show(R.string.live_recordings_plan_past) },
+                dialogs = { restore ->
+                    val open by plans.planner.ui.collectAsStateWithLifecycle()
+                    RestoreAfter(open != null, restore)
+                    PlannerHost(plans.planner, graph, repository(graph))
+                },
             )
         }
-        composable<LiveSearchRoute> { entry ->
+        page<LiveSearchRoute> { entry ->
             val route = entry.toRoute<LiveSearchRoute>()
             val vm = viewModel { LiveSearchViewModel(graph.session, repository(graph), route.query) }
             val ui by vm.ui.collectAsStateWithLifecycle()
@@ -319,7 +410,7 @@ class LiveTvFeature(
                 details = details,
             )
         }
-        composable<LiveDayRoute> { entry ->
+        page<LiveDayRoute> { entry ->
             val route = entry.toRoute<LiveDayRoute>()
             val vm = viewModel { LiveDayViewModel(graph.session, repository(graph), route.channelId) }
             val ui by vm.ui.collectAsStateWithLifecycle()
@@ -336,7 +427,7 @@ class LiveTvFeature(
                 details = details,
             )
         }
-        composable<LiveRemindersRoute> {
+        page<LiveRemindersRoute> {
             val vm = viewModel { LiveRemindersViewModel(graph.session, repository(graph)) }
             val state by vm.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
@@ -355,7 +446,7 @@ class LiveTvFeature(
                 details = details,
             )
         }
-        composable<LiveWatchRoute> { entry ->
+        page<LiveWatchRoute> { entry ->
             val route = entry.toRoute<LiveWatchRoute>()
             val context = LocalContext.current.applicationContext
             val own = sessionsOf(graph)
@@ -407,6 +498,16 @@ class LiveTvFeature(
                 }
             }
             KeepScreenOn(state.playing)
+            // A replaced PIN ended the choice of the profile (stage 5): the profile picker.
+            LaunchedEffect(state.profileRequired) { if (state.profileRequired) navigator.toProfiles() }
+            // Stage 5: the ● of the channel that plays, LD-04, LD-01 to change, LD-06 to stop (`14` 4.10).
+            val recorder = viewModel(key = "live-record") { LivePlayerRecordViewModel(graph.session, recordingsOf(graph), repository(graph), recordingAccessOf(graph).rights) }
+            val record by recorder.button.button.collectAsStateWithLifecycle()
+            LaunchedEffect(state.channel?.id, ui.nowNext?.now?.ref, state.session?.actions?.record) {
+                recorder.button.show(state.channel?.id, ui.nowNext?.takeIf { it.id == state.channel?.id }?.now?.ref, state.session?.actions?.record)
+            }
+            RecordingMessages(recorder.messages, graph, navigator)
+            var stopAsk by remember { mutableStateOf<DeleteAsk?>(null) }
             val media3 = vm.live.engine as? Media3Engine
             val guideKnown by access.guide.collectAsStateWithLifecycle()
             // The programme over the picture (`14` 4.9): a running programme switches in this player.
@@ -414,18 +515,28 @@ class LiveTvFeature(
                 val list = route.zapList.takeIf { it == LiveZapList.All || it == LiveZapList.Favorites || it is LiveZapList.Group } ?: LiveZapList.All
                 val guideVm = viewModel(key = "live-guide-overlay") { LiveGuideViewModel(graph.session, repository(graph), initial = list, onRead = vm.live::onRead) }
                 val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+                val overlayPlans = viewModel(key = "live-guide-overlay-plans") { LivePlannerViewModel(graph.session, recordingsOf(graph)) }
+                RecordingMessages(overlayPlans.messages, graph, navigator)
                 GuideMessages(guideVm.messages, graph)
                 LiveGuideScreen(
                     // The chosen channel as the session knows it, like the rows of the channel list.
                     ui = remember(guideUi, state) { guideUi.withChannels(state::shown) },
                     server = graph.session.server,
+                    remoteKeys = graph.remoteKeys,
+                    onRecord = if (recordingAccessOf(graph).rights.collectAsStateWithLifecycle().value.recordings) { p, channel -> overlayPlans.planner.plan(p, channel.name) } else null,
+                    onRecordPast = { graph.toasts.show(R.string.live_recordings_plan_past) },
+                    dialogs = { restore ->
+                        val open by overlayPlans.planner.ui.collectAsStateWithLifecycle()
+                        RestoreAfter(open != null, restore)
+                        PlannerHost(overlayPlans.planner, graph, repository(graph))
+                    },
                     overlay = true,
                     current = state.channel?.id,
                     onClose = close,
                     // A switch from the guide asks first from a shifted position (LD-10).
                     events = guideEvents(guideVm, onTab = {}, onWatch = { close(); vm.pick(it) }, onChannel = { close(); vm.pick(it) }, onSearch = {}),
                     details = { ref, onClose ->
-                        ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { onClose(); close(); vm.pick(it) }, onChannel = { onClose(); close(); navigator.navigate(LiveDayRoute(it.id)) })
+                        ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { onClose(); close(); vm.pick(it) }, onChannel = { onClose(); close(); navigator.navigate(LiveDayRoute(it.id)) }, recordings = recordingsOf(graph), recordingAccess = recordingAccessOf(graph), navigator = navigator)
                     },
                 )
             }
@@ -471,9 +582,80 @@ class LiveTvFeature(
                         navigator.back()
                     }
                     override fun onHome() = navigator.openerOf(graph.registry.home.key)?.invoke() ?: Unit
+                    override fun onRecord() {
+                        val channel = state.channel ?: return
+                        when (val button = record) {
+                            is LiveRecordButton.Planned -> recorder.planner.change(button.recording)
+                            LiveRecordButton.Record -> recorder.instant.open(channel, ui.nowNext?.takeIf { it.id == channel.id }?.now, vm.shifted())
+                            else -> Unit
+                        }
+                    }
+                    override fun onExtend() {
+                        (record as? LiveRecordButton.Recording)?.let { recorder.button.writes.extend(it.recording) }
+                    }
+                    override fun onStopRecording() {
+                        val running = (record as? LiveRecordButton.Recording)?.recording ?: return
+                        stopAsk = DeleteAsk(deleteQuestion(listOf(running)).copy(running = true), row = running)
+                    }
+                    override fun onToRecording() {
+                        (record as? LiveRecordButton.Recording)?.let { navigator.navigate(LiveRecordingRoute(it.recording.id)) }
+                    }
                 },
+                record = record,
             )
+            PlannerHost(recorder.planner, graph, repository(graph))
+            InstantHost(recorder.instant, onMine = { navigator.navigate(LiveRecordingsRoute) })
+            DeleteHost(stopAsk, recorder.button.writes, onDone = { stopAsk = null })
         }
+    }
+
+    /** LS-10 with the core's recording player on the app's engine; its session ends with the page, a profile change, a sign-out. */
+    @Composable
+    private fun RecordingPlayerPage(route: LiveRecordingPlayRoute, graph: TvGraph, navigator: com.slouchcat.app.tv.shell.TvNavigator) {
+        val context = LocalContext.current.applicationContext
+        val own = sessionsOf(graph)
+        val vm = viewModel(key = "live-recording-player-${route.id}-${route.from}") {
+            LiveRecordingPlayerViewModel(route.id, route.from, recordingsOf(graph), { graph.session.server }) { scope ->
+                RecordingController(
+                    scope = scope,
+                    finalScope = CoroutineScope(graph.scope.coroutineContext + own.finals),
+                    server = recordingServer(graph),
+                    engine = engine(context, graph),
+                    capabilities = capabilities(context, graph),
+                )
+            }
+        }
+        DisposableEffect(vm) {
+            own.recordings += vm
+            onDispose { own.recordings -= vm }
+        }
+        val state by vm.state.collectAsStateWithLifecycle()
+        val ui by vm.ui.collectAsStateWithLifecycle()
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.player.onBackground() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.player.onForeground() }
+        val error = ui.failed ?: state.error
+        LaunchedEffect(error) { if (error == com.slouchcat.core.player.RecordingError.ProfileRequired) navigator.toProfiles() }
+        KeepScreenOn(state.playing)
+        val media3 = vm.player.engine as? Media3Engine
+        LiveRecordingPlayerScreen(
+            state = state,
+            ui = ui,
+            remoteKeys = graph.remoteKeys,
+            surface = { if (media3 != null) VideoSurface(media3, raised = false) },
+            events = object : RecordingPlayerEvents {
+                override fun onTogglePause() = vm.player.togglePause()
+                override fun onSeekTo(positionMs: Long) = vm.player.seekTo(positionMs)
+                override fun onSeekBy(seconds: Int) = vm.player.seekBy(seconds)
+                override fun onToEdge() = vm.player.toEdge()
+                override fun onAudio(index: Int) = vm.player.selectAudio(index)
+                override fun onText(index: Int?) = vm.player.selectText(index)
+                override fun onRetry() = vm.player.retry()
+                override fun onBack() {
+                    navigator.back()
+                }
+                override fun position() = vm.player.position()
+            },
+        )
     }
 
     companion object {
@@ -485,6 +667,8 @@ class LiveTvFeature(
         val LIVE_ROUTES = listOf(
             LiveStartRoute::class, LiveChannelsRoute::class, LiveFavoritesRoute::class, LiveWatchRoute::class,
             LiveGuideRoute::class, LiveSearchRoute::class, LiveDayRoute::class, LiveRemindersRoute::class,
+            LiveRecordingsRoute::class, LiveRecordingRoute::class, LiveRecordingPlayRoute::class, LiveScheduledRoute::class,
+            LiveWarningsRoute::class, LiveProfileRecordingsRoute::class,
         )
     }
 }
@@ -497,9 +681,13 @@ private class LiveSessions(graph: TvGraph) {
     val finals: Job = SupervisorJob(graph.scope.coroutineContext[Job])
     val playing: MutableSet<LivePlayerViewModel> = Collections.synchronizedSet(mutableSetOf())
 
+    /** The recording players (stage 5): their sessions end with the profile too. */
+    val recordings: MutableSet<LiveRecordingPlayerViewModel> = Collections.synchronizedSet(mutableSetOf())
+
     init {
         graph.hooks.onProfileOrSessionEnd {
             playing.toList().forEach { it.end() }
+            recordings.toList().forEach { it.end() }
             withTimeoutOrNull(STOP_WAIT_MS) { finals.children.toList().joinAll() }
         }
     }
@@ -557,13 +745,50 @@ private fun ProgrammeDetails(
     onClose: () -> Unit,
     onWatch: (LiveChannel) -> Unit,
     onChannel: (LiveChannel) -> Unit,
+    recordings: LiveRecordingRepository? = null,
+    recordingAccess: LiveRecordingAccess? = null,
+    navigator: com.slouchcat.app.tv.shell.TvNavigator? = null,
 ) {
-    val vm = viewModel(key = "live-programme-$ref") { LiveProgrammeViewModel(graph.session, repository, ref) }
+    val rights = recordingAccess?.rights?.collectAsStateWithLifecycle()?.value
+    // Stage 5: «Aufnehmen» only with the right «Aufnahmen» (and a server that has it).
+    val withRecordings = recordings != null && rights?.recordings == true
+    val vm = viewModel(key = "live-programme-$ref-$withRecordings") { LiveProgrammeViewModel(graph.session, repository, ref, recordings.takeIf { withRecordings }) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val planner = vm.planner
+    val plan = planner?.ui?.collectAsStateWithLifecycle()?.value
+    if (navigator != null) RecordingMessages(vm.recordMessages, graph, navigator)
+    val programme = (state as? com.slouchcat.core.media.Loadable.Ready)?.value
+    val mark = if (withRecordings) programme?.recordMark() ?: LiveRecordMark.None else LiveRecordMark.None
+    val changes = if (withRecordings && recordings != null) viewModel(key = "live-programme-plans-$ref") { LivePlannerViewModel(graph.session, recordings) } else null
+    fun record(it: LiveRecordMark) {
+        val p = programme ?: return
+        when (it) {
+            LiveRecordMark.Record -> planner?.plan(p.brief(), p.channel.name)
+            is LiveRecordMark.Planned -> changes?.change(it.recordingId)
+            is LiveRecordMark.Recording -> { onClose(); navigator?.navigate(LiveRecordingRoute(it.recordingId)) }
+            is LiveRecordMark.Recorded -> { onClose(); navigator?.navigate(LiveRecordingRoute(it.recordingId)) }
+            LiveRecordMark.None -> Unit
+        }
+    }
+    val changePlan = changes?.planner?.ui?.collectAsStateWithLifecycle()?.value
+    if (changes != null) {
+        if (navigator != null) RecordingMessages(changes.messages, graph, navigator)
+        LaunchedEffect(changes) { changes.changes.collect { vm.retry() } }
+    }
     val lead by vm.lead.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     GuideMessages(vm.messages, graph)
+    if (plan != null && planner != null) {
+        PlannerHost(planner, graph, repository)
+        return
+    }
+    if (changePlan != null && changes != null) {
+        PlannerHost(changes.planner, graph, repository, onAbort = { row -> changes.writes.delete(row.id, appointment = true) })
+        return
+    }
     ProgrammeMenu(
+        record = mark,
+        onRecord = ::record,
         state = state,
         lead = lead,
         busy = busy,

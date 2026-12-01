@@ -52,6 +52,31 @@ type monitorStore interface {
 	dropCheck(ctx context.Context, channelID int64) error
 }
 
+// recordingCheckStore reads the channels with a recording soon (stage 5, AK-L-092 (2), 11 11); the
+// monitorStore over the database has it, a store of a test may not.
+type recordingCheckStore interface {
+	// recordings: the visible channels with a planned or waiting recording that starts writing
+	// before until and has not ended at now, with the earliest start of writing.
+	recordings(ctx context.Context, now, until time.Time) ([]recordingChannel, error)
+}
+
+// recordingChannel is a channel with a recording soon and when the first of them starts writing.
+type recordingChannel struct {
+	checkChannel
+	start time.Time
+}
+
+func (st sqlMonitorStore) recordings(ctx context.Context, now, until time.Time) ([]recordingChannel, error) {
+	rows, err := st.q.ListLiveCheckRecordings(ctx, liveq.ListLiveCheckRecordingsParams{
+		Until: until.UnixMilli(), Now: sql.NullInt64{Int64: now.UnixMilli(), Valid: true}})
+	out := make([]recordingChannel, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, recordingChannel{checkChannel: checkChannel{id: r.ID, source: r.SourceID},
+			start: time.UnixMilli(r.WriteStart)})
+	}
+	return out, err
+}
+
 // sqlMonitorStore is the monitorStore over the database; q reads, w writes.
 type sqlMonitorStore struct{ q, w *liveq.Queries }
 
@@ -137,6 +162,10 @@ type monitor struct {
 	// under Service.mu
 	down    map[int64]downMark  // durable channels without reception, by channel
 	alerted map[int64]time.Time // the last outage report, by alertKey
+	// Stage 5 (recordingOutages): the channels of recordings without reception and the last report
+	// per channel.
+	recDown    map[int64]downMark
+	recAlerted map[int64]time.Time
 }
 
 // alertKey is the key of the last outage report: the source, or for a channel without a known
@@ -160,7 +189,8 @@ func newMonitor(s *Service) *monitor {
 		s.k.mon.store = sqlMonitorStore{q: liveq.New(s.db.Read), w: liveq.New(s.db.Write)}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m := &monitor{s: s, ctx: ctx, cancel: cancel, down: map[int64]downMark{}, alerted: map[int64]time.Time{}}
+	m := &monitor{s: s, ctx: ctx, cancel: cancel, down: map[int64]downMark{}, alerted: map[int64]time.Time{},
+		recDown: map[int64]downMark{}, recAlerted: map[int64]time.Time{}}
 	m.chk = newChecker(m)
 	return m
 }
@@ -168,6 +198,7 @@ func newMonitor(s *Service) *monitor {
 func (m *monitor) tick(now time.Time) {
 	m.returns(now)
 	m.outages(now)
+	m.recordingOutages(now)
 	m.chk.tick(now)
 }
 
@@ -260,6 +291,94 @@ func (m *monitor) outages(now time.Time) {
 		if s.alerts.Outage(m.ctx, r.ch, r.src, r.since) {
 			s.mu.Lock()
 			m.alerted[alertKey(downMark{src: r.src}, r.ch)] = now
+			s.mu.Unlock()
+		}
+	}
+}
+
+// RecordingAlerts is the report of an outage of the channel of a recording to the administrators
+// (11 11, F-4): package notify may implement it beside Alerts, with its own text and without title,
+// channel name of the profile or profile. Without it the report goes through Alerts.Outage.
+type RecordingAlerts interface {
+	// RecordingOutage: the channel of a running recording, or of one that starts writing within
+	// 30 minutes, was not received for 10 minutes. It reports whether it took the report.
+	RecordingOutage(ctx context.Context, channelID, sourceID int64, since time.Time) bool
+}
+
+// recordingSoon is how long before the start of writing an outage of the channel of a recording
+// is reported (11 11).
+const recordingSoon = 30 * time.Minute
+
+// recordingOutages reports the channels of recordings without reception for outageAfter (11 11,
+// F-4): a stream that a recording holds, a recording that waits for its stream, or the stream of a
+// channel whose recording starts writing within 30 minutes. A durable channel is reported by
+// outages already. At most one report per channel and hour.
+func (m *monitor) recordingOutages(now time.Time) {
+	s := m.s
+	k := s.k.mon
+	soon := m.chk.soon(now)
+	type report struct {
+		ch, src int64
+		since   time.Time
+	}
+	var out []report
+	s.mu.Lock()
+	seen := map[int64]bool{}
+	for id, st := range s.streams {
+		if st.ending || st.durableLocked() {
+			continue
+		}
+		if st.recordingsLocked() == 0 && !soon[id] {
+			continue
+		}
+		seen[id] = true
+		switch {
+		case st.state == StateRunning || st.state == StateGrace || (st.isReady() && st.downSince.IsZero()):
+			delete(m.recDown, id)
+		case !st.downSince.IsZero():
+			m.recDown[id] = downMark{since: st.downSince, src: st.cur.SourceID}
+		default:
+			if d, ok := m.recDown[id]; !ok || st.stateSince.Before(d.since) {
+				m.recDown[id] = downMark{since: st.stateSince, src: st.cur.SourceID}
+			}
+		}
+	}
+	for _, r := range s.recs {
+		if r.hold != nil || seen[r.channelID] || r.downSince.IsZero() {
+			continue
+		}
+		if st := s.streams[r.channelID]; st != nil && st.durableLocked() {
+			continue
+		}
+		seen[r.channelID] = true
+		if d, ok := m.recDown[r.channelID]; !ok || r.downSince.Before(d.since) {
+			m.recDown[r.channelID] = downMark{since: r.downSince, src: r.sourceID}
+		}
+	}
+	for id, t := range m.recAlerted {
+		if now.Sub(t) >= k.outageEvery {
+			delete(m.recAlerted, id)
+		}
+	}
+	for id, d := range m.recDown {
+		switch {
+		case !seen[id]:
+			delete(m.recDown, id)
+		case now.Sub(d.since) >= k.outageAfter && m.recAlerted[id].IsZero():
+			out = append(out, report{id, d.src, d.since})
+		}
+	}
+	s.mu.Unlock()
+	for _, r := range out {
+		var took bool
+		if ra, ok := s.alerts.(RecordingAlerts); ok {
+			took = ra.RecordingOutage(m.ctx, r.ch, r.src, r.since)
+		} else {
+			took = s.alerts.Outage(m.ctx, r.ch, r.src, r.since)
+		}
+		if took {
+			s.mu.Lock()
+			m.recAlerted[r.ch] = now
 			s.mu.Unlock()
 		}
 	}

@@ -26,6 +26,8 @@ import {
 import { channelLogo, channelProgress, isBlocked, programmeStatus } from './labels';
 import { LiveTabs } from './LiveTabs';
 import { programmeImage, programmeQuery, remindersQuery, type LiveProgramme } from './programmes';
+import { isRunningState } from './recordings/api';
+import { isPlannedState, useRecordEntries, useRecordRight } from './recordActions';
 import { clockOf, dayLabel, isRunning, localDay, MINUTE, rangeOf } from './time';
 import { leadLabel, useReminderDialog } from './useReminderDialog';
 import { useNow } from './useNow';
@@ -53,7 +55,11 @@ function episodeText(t: TFunction, episode: LiveProgramme['episode']): string | 
  * progress, over: no missed programmes); the buttons the server allows (`actions`: «Einschalten»,
  * «Erinnern», rule 12) and «Senderprogramm»; the description and the facts the data name; further
  * airings. A programme no longer in the guide is «nicht mehr im Programm» with a way to the
- * channel; the server answers the same 404 without the right, so the page says nothing more. Recording comes with stage 5. No age rating (E-28-28 (A)).
+ * channel; the server answers the same 404 without the right, so the page says nothing more. With
+ * the right «Aufnahmen» (stage 5) «Aufnehmen» opens LD-01 where the server offers it
+ * (`actions.record`); a planned recording shows «Aufnahme geplant» (LD-01 to change it), a running
+ * one «Nimmt auf» with the way to it and «Aufnahme beenden» (LD-06), and a recorded programme that
+ * is over links to the recording. No age rating (E-28-28 (A)).
  */
 export function LiveProgrammePage() {
   const { t, i18n } = useTranslation();
@@ -65,6 +71,8 @@ export function LiveProgrammePage() {
   const programme = useQuery(programmeQuery(programmeRef));
   const reminders = useQuery(remindersQuery);
   const reminder = useReminderDialog();
+  const recordRight = useRecordRight();
+  const record = useRecordEntries();
   const data = programme.data;
   useDocumentTitle(data?.title ?? t('live.tabs.guide'));
 
@@ -115,6 +123,13 @@ export function LiveProgrammePage() {
       ? programmeStatus(t, data.channel, data.state === 'live')
       : undefined;
   const episode = data && episodeText(t, data.episode);
+  // The own recording of this programme (contract 1.52.0 `mine`); nothing of other profiles.
+  const recordingId = recordRight ? data?.mine?.recordingId : undefined;
+  const recordingState = recordingId !== undefined ? data?.mine?.recordingState : undefined;
+  const recordingRuns = recordingState !== undefined && isRunningState(recordingState);
+  const recordingPlanned = isPlannedState(recordingState);
+  const canRecord =
+    recordRight && data?.actions.record === true && !recordingRuns && !recordingPlanned;
   const facts: [string, string][] = [];
   if (episode) facts.push([t('live.programme.episode'), episode]);
   if (data?.year !== undefined) facts.push([t('live.programme.year'), String(data.year)]);
@@ -199,6 +214,18 @@ export function LiveProgrammePage() {
                     </>
                   )}
                   {data.state === 'past' && <p>{t('live.epg.past')}</p>}
+                  {data.state === 'past' && recordingId !== undefined && !recordingPlanned && (
+                    <SpatialGroup>
+                      <SpatialButtonLink
+                        variant="secondary"
+                        size="sm"
+                        icon="record"
+                        href={paths.liveRecording(recordingId)}
+                      >
+                        {t('live.rec.watchMine')}
+                      </SpatialButtonLink>
+                    </SpatialGroup>
+                  )}
                   {set && (
                     <p className={styles.mark}>
                       {t('live.reminder.at', {
@@ -232,6 +259,50 @@ export function LiveProgrammePage() {
                       }
                       focusKey="live-programme-remind"
                     />
+                  )}
+                  {canRecord && (
+                    <RoundAction
+                      icon="record"
+                      label={t('live.rec.record')}
+                      onPress={() =>
+                        void record.record({
+                          ref: data.ref,
+                          title: data.title,
+                          subtitle: data.subtitle,
+                          start: data.start,
+                          stop: data.stop,
+                          channelName: data.channel.name,
+                        })
+                      }
+                      focusKey="live-programme-record"
+                    />
+                  )}
+                  {recordingPlanned && recordingId !== undefined && (
+                    <RoundAction
+                      icon="record"
+                      label={t('live.rec.scheduled')}
+                      aria-label={t('live.rec.scheduledLabel')}
+                      pressed
+                      onPress={() => void record.change(recordingId)}
+                      focusKey="live-programme-record"
+                    />
+                  )}
+                  {recordingRuns && recordingId !== undefined && (
+                    <>
+                      <RoundAction
+                        icon="record"
+                        label={t('live.rec.recording')}
+                        aria-label={t('live.rec.recordingOpen')}
+                        href={paths.liveRecording(recordingId)}
+                        focusKey="live-programme-record"
+                      />
+                      <RoundAction
+                        icon="close"
+                        label={t('live.rec.stop')}
+                        onPress={() => record.stop({ id: recordingId, title: data.title })}
+                        focusKey="live-programme-record-stop"
+                      />
+                    </>
                   )}
                   <RoundAction
                     icon="list"
@@ -301,6 +372,7 @@ export function LiveProgrammePage() {
           </>
         )}
         {reminder.dialog}
+        {record.dialogs}
       </main>
     </SpatialPage>
   );

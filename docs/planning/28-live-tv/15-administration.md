@@ -284,7 +284,9 @@ dem betroffenen Abschnitt). Live-Werte (LA-01, LA-12, LA-13) laden alle 5 s neu 
    512 MB · Speicher je Speicherort als `StorageMeter` (Timeshift 18,4 GB von höchstens 50 GB, Aufnahmen
    1,2 von 4 TB). Werte, die der Server nicht lesen kann, zeigen «–» mit Hinweis «Nicht verfügbar auf diesem
    System» (E-28-19 (A), F-22). Ab Stufe 3 zusätzlich «Vorsorglicher Empfang: 2 Eingänge ohne Zuschauer» (Kosten des
-   Vorladens und Dauerempfangs).
+   Vorladens und Dauerempfangs). Daneben der Zähler «Vorladen mangels Platz unterlassen: 3-mal seit dem Serverstart»
+   (`17` `AK-L-361`; achter Nachtrag zu Frage 37, X-3, Wortlaut der Option: «Zähler in LA-01»): gezählt seit
+   Serverstart, nur eine Zahl, ohne Sendernamen, additiv im Vertrag als Feld der Übersicht.
 8. `DashCard` **«Programmdaten»**: «Stand heute 04:10 · reicht bis Sa 5.12. · 2 Quellen · 1 Warnung».
 9. Fusszeile: Verantwortungshinweis (Abschnitt 5, Text V-1).
 

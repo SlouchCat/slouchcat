@@ -204,6 +204,62 @@ class NotificationsScreenTest {
         remote.assertEveryControlReachable(pages.page)
     }
 
+    /**
+     * Contract 1.52.0 (stage 5, `14` LS-23): the entries about recordings and the replaced PIN say what
+     * the entry names, the reason of a failed one in words, the profile of a refused one; the PIN
+     * entry has no target.
+     */
+    @Test
+    fun recordingEntriesHaveTheirOwnText() {
+        notes.open.clear()
+        notes.entries.clear()
+        notes.entries += notification(1, Notification.Kind.LIVE_RECORDING_DONE, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "rec-1", title = "Testsendung Fertig"),
+        )
+        notes.entries += notification(2, Notification.Kind.LIVE_RECORDING_FAILED, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "rec-2", title = "Testsendung Fehler", reason = "quota_full"),
+        )
+        notes.entries += notification(3, Notification.Kind.LIVE_QUOTA_REJECTED_PROFILE, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "rec-3", profileName = "Mia"),
+        )
+        notes.entries += notification(4, Notification.Kind.PROFILE_PIN_CHANGED, item = null)
+        show()
+        open()
+        pages.waitFor(pages.s(R.string.notifications_live_recording_done))
+        remote.assertFocused(pages.s(R.string.notifications_live_recordingDone, "Testsendung Fertig"))
+        remote.down()
+        remote.assertFocused(pages.s(R.string.notifications_live_recordingFailed, "Testsendung Fehler", pages.s(R.string.live_recordings_fail_quota_full)))
+        remote.assertFocused(pages.s(R.string.notifications_live_recording_failed))
+        remote.down()
+        remote.assertFocused(pages.s(R.string.notifications_live_quotaProfile, "Mia"))
+        remote.down()
+        remote.assertFocused(pages.s(R.string.notifications_live_pinChanged))
+        remote.assertFocused(pages.s(R.string.notifications_profile_pin_changed))
+        // No target: it is read and the page stays.
+        remote.ok()
+        compose.waitUntil(5_000) { notes.calls.contains("read:4") }
+        remote.assertFocused(pages.s(R.string.notifications_live_pinChanged))
+    }
+
+    /** Eighth amendment to question 37: a deleted channel cancelled appointments; the entry says how many in words of its own. */
+    @Test
+    fun theEntryOfADeletedChannelHasItsOwnText() {
+        notes.open.clear()
+        notes.entries.clear()
+        notes.entries += notification(1, Notification.Kind.LIVE_CHANNEL_GONE, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "rec-1", channelId = 3, channelName = "Testsender 3", count = 2),
+        )
+        show()
+        open()
+        pages.waitFor(pages.s(R.string.notifications_live_channel_gone))
+        val title = pages.context.resources.getQuantityString(R.plurals.notifications_live_channelGone, 2, 2, "Testsender 3")
+        remote.assertFocused(title)
+        remote.assertFocused(pages.s(R.string.notifications_live_channel_gone))
+        // OK reads it and leads to the recordings (the target LiveInboxTarget.Recordings, core/media).
+        remote.ok()
+        compose.waitUntil(5_000) { notes.calls.contains("read:1") }
+    }
+
     private companion object {
         const val MAX_ROWS = 8
     }

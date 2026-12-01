@@ -9,6 +9,13 @@ INSERT INTO live_sessions (id, session_id, account_id, profile_id, device_id, ki
 VALUES (@id, sqlc.narg('session_id'), @account_id, @profile_id, sqlc.narg('device_id'), 'live', @channel_id,
         @tune_seq, @now, @now);
 
+-- name: InsertLiveRecordingSession :exec
+-- A session that plays a recording (stage 5, 11 6.1 (A)): kind recording, no channel, no tune row.
+INSERT INTO live_sessions (id, session_id, account_id, profile_id, device_id, kind, recording_id, tune_seq,
+                           started_at, last_seen_at)
+VALUES (@id, sqlc.narg('session_id'), @account_id, @profile_id, sqlc.narg('device_id'), 'recording', @recording_id,
+        1, @now, @now);
+
 -- name: SetLiveSessionTune :exec
 UPDATE live_sessions SET channel_id = @channel_id, tune_seq = @tune_seq, last_seen_at = @now
 WHERE id = @id AND ended_at IS NULL;

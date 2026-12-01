@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -114,6 +115,8 @@ interface ProfileSettingsEvents {
 private const val ADD = "pr-add"
 private const val RETRY = "retry"
 private const val SWITCH = "pm-switch"
+const val LIVE_RECORDINGS = "pm-live-recordings"
+const val DELETE_RECORDINGS = "pm-delete-recordings"
 
 /**
  * «Profile verwalten» (concept 26, 3.3 and E-8; mockup `/settings/profiles`): with the primary
@@ -123,7 +126,14 @@ private const val SWITCH = "pm-switch"
  * PIN on the TV (F-18, E-8). The server decides; a refusal shows in the menu (rule 12).
  */
 @Composable
-fun ProfileSettingsScreen(state: ProfileSettingsUiState, events: ProfileSettingsEvents) {
+fun ProfileSettingsScreen(
+    state: ProfileSettingsUiState,
+    events: ProfileSettingsEvents,
+    /** Live TV stage 5 (`14` LS-21): «Aufnahmen meiner Profile» (LS-14), only for the primary profile with the right; `null` hides it. */
+    onProfileRecordings: (() -> Unit)? = null,
+    /** The recordings of the profile whose deletion is asked (`getProfileLiveUsage`), `null` while unknown or none. */
+    deleteUsage: com.slouchcat.core.api.generated.models.ProfileLiveUsage? = null,
+) {
     val focus = rememberFocusMemory()
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxSize().tvPage().verticalScroll(rememberScrollState())) {
@@ -185,6 +195,16 @@ fun ProfileSettingsScreen(state: ProfileSettingsUiState, events: ProfileSettings
                         add = true,
                         modifier = Modifier.focusKey(focus, ADD),
                     )
+                    // Live TV stage 5: the recordings of the profiles with an age limit (LS-14, DR-02).
+                    if (onProfileRecordings != null) {
+                        TvButton(
+                            stringResource(R.string.live_recordings_profilesLink),
+                            onClick = onProfileRecordings,
+                            icon = SlouchcatIcon.Film.vector,
+                            kind = TvButtonKind.Ghost,
+                            modifier = Modifier.padding(top = TvDimens.l).focusKey(focus, LIVE_RECORDINGS).testTag(LIVE_RECORDINGS),
+                        )
+                    }
                 }
                 else -> LoadableContent(profiles, events::onRetry, Modifier.padding(top = TvDimens.xl), retryModifier = Modifier.focusKey(focus, RETRY)) {}
             }
@@ -196,7 +216,7 @@ fun ProfileSettingsScreen(state: ProfileSettingsUiState, events: ProfileSettings
         else -> RETRY
     }
     focus.StartFocus(start, state.profiles::class, state.canManage)
-    state.editor?.let { Editor(it, state, events, focus) }
+    state.editor?.let { Editor(it, state, events, focus, deleteUsage) }
     // Saved or deleted: the menu is gone, the focus goes back to the row it came from.
     var hadEditor by remember { mutableStateOf(false) }
     LaunchedEffect(state.editor == null) {
@@ -251,7 +271,7 @@ private fun ProfileRow(name: String, accent: String?, subtitle: String, locked: 
 
 /** «Profil bearbeiten» / «Neues Profil» (mockup `mdPEHtml`), a side menu; the server's refusal stays in it. */
 @Composable
-private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events: ProfileSettingsEvents, page: FocusMemory) {
+private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events: ProfileSettingsEvents, page: FocusMemory, deleteUsage: com.slouchcat.core.api.generated.models.ProfileLiveUsage? = null) {
     val c = SlouchcatTheme.colors
     val name = remember { FocusRequester() }
     val expanded = stringResource(R.string.app_state_expanded)
@@ -347,6 +367,16 @@ private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events:
         val keep = remember { FocusRequester() }
         TvDialog(stringResource(R.string.profiles_settings_delete_title, editor.name), onDismiss = { events.onDeleteAsk(false) }, initialFocus = keep) {
             Text(stringResource(R.string.app_profiles_manage_deleteWarning, editor.name), style = TvType.large, color = c.tx2)
+            // Live TV stage 5 (`14` LS-21, DR-04): the number and size of its recordings, which go with it.
+            if (deleteUsage != null && deleteUsage.recordings > 0) {
+                val size = androidx.compose.ui.platform.LocalContext.current.let { android.text.format.Formatter.formatShortFileSize(it, deleteUsage.bytes) }
+                Text(
+                    com.slouchcat.app.tv.browse.pluralCount(R.plurals.profiles_settings_delete_recordings, deleteUsage.recordings, size),
+                    style = TvType.body,
+                    color = c.tx,
+                    modifier = Modifier.padding(top = TvDimens.m).testTag(DELETE_RECORDINGS),
+                )
+            }
             TvActions {
                 TvButton(stringResource(R.string.profiles_settings_delete_confirm), onClick = events::onDelete, icon = SlouchcatIcon.Trash.vector)
                 TvButton(stringResource(R.string.app_profiles_manage_keep), onClick = { events.onDeleteAsk(false) }, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(keep))

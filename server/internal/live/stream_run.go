@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -71,6 +72,10 @@ type stream struct {
 	paramsSince time.Time             // a new section: the parameters count from then on
 	restart     bool                  // started as the restart of a deferred channel (restartingLocked)
 	placeFor    *stream               // this stream ends: the viewer's stream its place counts for (claimPlaceLocked)
+
+	// Stage 5: the tracks the source of the current attempt delivers outside the TS (U-16), which
+	// a recording does not keep (recording_holds.go).
+	outOfStream []dvr.Track
 }
 
 func (st *stream) isReady() bool {
@@ -186,6 +191,8 @@ func (st *stream) loop() *StreamError {
 				if st.downSince.IsZero() {
 					st.downSince = now
 				}
+				// Its recordings get a gap from the break until data comes again (11 13.3).
+				s.recOutageLocked(st, outageReason(code, ran), now)
 			}
 		}
 		if code == ingest.CodeStalled && !kicked {
@@ -400,6 +407,7 @@ func (st *stream) pick() (Entry, bool, *StreamError) {
 		st.cur = cur
 		if prev.StreamID != 0 && prev.StreamID != cur.StreamID {
 			st.switchedLocked(prev.Rank, why, now)
+			s.recSwitchedLocked(st, now) // a new part with «Quellwechsel» (AK-L-024)
 		}
 		return e, true, nil
 	}
@@ -468,7 +476,8 @@ func (st *stream) prepare(e Entry) (*source, *ingest.Client, *StreamError) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if src.single(s.now()) && src.otherConnected(st) != nil {
+	if src.single(s.now()) && (src.otherConnected(st) != nil || s.reservedSourceLocked(src, st)) {
+		// The one connection is taken, or a recording keeps it (11 3.3a, interpretation Z-6).
 		return src, nil, &StreamError{Code: CodeRejected}
 	}
 	c, ok := s.clientLocked(src, e)
@@ -541,6 +550,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 	st.connCancel = cancel
 	st.gotByte = false
 	st.udp = nil
+	st.outOfStream = nil
 	newSource := st.prevStream != 0 && st.prevStream != e.StreamID
 	st.prevStream = e.StreamID
 	s.mu.Unlock()
@@ -559,6 +569,7 @@ func (st *stream) receive(e Entry, src *source, c *ingest.Client) (err error, ki
 			Format:    func(f ingest.Format) { hls.Store(f == ingest.FormatHLS) },
 			FirstByte: func() { st.onFirstByte(src) },
 			Running:   func() { st.onRunning(src) },
+			Subtitles: func(langs []string) { st.onSubtitles(langs) },
 		},
 	}
 	rec, err := s.newReceiver(c, e.Target, o)
@@ -627,6 +638,7 @@ func (st *stream) onRunning(src *source) {
 	delete(s.noPackets, st.channelID)
 	s.accessOKLocked(src)
 	s.noteEntryLocked(st, "")
+	s.recRunningLocked(st)
 	first := !st.isReady()
 	if len(st.holds) == 0 && st.grace != nil {
 		st.setStateLocked(StateGrace)
@@ -639,6 +651,18 @@ func (st *stream) onRunning(src *source) {
 	} else {
 		s.event(st, "recovered", "", st.siteDetail())
 	}
+}
+
+// onSubtitles notes the subtitle lists an HLS source delivers outside the TS (U-16, E-28-44 (a)):
+// a recording does not keep them, and says so (AK-L-370).
+func (st *stream) onSubtitles(langs []string) {
+	tracks := make([]dvr.Track, 0, len(langs))
+	for _, l := range langs {
+		tracks = append(tracks, dvr.Track{Kind: "subtitles", Language: l})
+	}
+	st.s.mu.Lock()
+	st.outOfStream = tracks
+	st.s.mu.Unlock()
 }
 
 // watch checks the running receive once a second: a clock that stands while bytes flow ends the
@@ -809,6 +833,8 @@ func (st *stream) finish() {
 		s.releaseClientLocked(src)
 	}
 	s.event(st, "ingest_ended", st.endCause, st.udpDetail(nil))
+	close(s.streamEnded) // a recording that waits for a place or for its source tries again
+	s.streamEnded = make(chan struct{})
 	s.mu.Unlock()
 	st.hub.Close(nil)
 	close(st.done)

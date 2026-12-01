@@ -75,7 +75,8 @@ test('LS-23: reminders in the bell, with sign, text and target @keyboard', async
   // A kind of a newer server is a general entry, never another kind's text (08 O-1).
   await stubBell(page, [
     ...entries,
-    { id: 9804, kind: 'live_recording_done', createdAt: '2026-11-28T16:00:00Z' },
+    // (stage 5 knows the kinds of the recordings: an invented one stands for a newer server).
+    { id: 9804, kind: 'live_kind_of_a_newer_server', createdAt: '2026-11-28T16:00:00Z' },
   ]);
   await page.goto('/notifications');
   const list = page.getByRole('list', { name: 'Benachrichtigungen' });

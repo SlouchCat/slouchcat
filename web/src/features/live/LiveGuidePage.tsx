@@ -45,6 +45,7 @@ import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
 import { guideQuery, remindersQuery, type LiveGuideRow, type LiveReminder } from './programmes';
 import { liveFacetsQuery } from './queries';
+import { useRecordEntries, useRecordRight, type RecordProgramme } from './recordActions';
 import { groupList } from './search';
 import {
   addDays,
@@ -220,6 +221,9 @@ export function LiveGuidePage() {
   );
   const facets = useQuery(liveFacetsQuery({}));
   const reminder = useReminderDialog();
+  // «Aufnehmen» (stage 5): R, the context menu and the preview, only with the right «Aufnahmen».
+  const recordRight = useRecordRight();
+  const record = useRecordEntries();
   // The context menu of a cell (right click, Shift+F10, the Menu key; 14 section 4.1).
   const menuAnchor = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ row: string; cell: GuideCell } | null>(null);
@@ -280,6 +284,25 @@ export function LiveGuidePage() {
     };
   };
   const rowOf = (key: string) => rows.find((row) => String(row.channel.id) === key);
+  /** A programme that has not ended on a channel with programme data, for LD-01. */
+  const recordOf = (
+    row: LiveGuideRow | undefined,
+    cell: GuideCell,
+  ): RecordProgramme | undefined => {
+    if (!recordRight || !row || row.channel.hasEpg === false) return undefined;
+    if (cell.state !== 'live' && cell.state !== 'upcoming') return undefined;
+    const programme = row.programmes.find((entry) => entry.ref === cell.key);
+    return (
+      programme && {
+        ref: programme.ref,
+        title: programme.title,
+        subtitle: programme.subtitle,
+        start: programme.start,
+        stop: programme.stop,
+        channelName: row.channel.name,
+      }
+    );
+  };
 
   const onCommand = (command: GuideCommand) => {
     switch (command.kind) {
@@ -327,6 +350,11 @@ export function LiveGuidePage() {
         if (target) reminder.toggle(target);
         break;
       }
+      case 'record': {
+        const target = recordOf(rowOf(command.row), command.cell);
+        if (target) void record.record(target);
+        break;
+      }
       case 'menu':
         menuAnchor.current = command.element;
         menuFor.current = { row: command.row, cell: command.cell };
@@ -357,6 +385,9 @@ export function LiveGuidePage() {
     if (cell.state !== 'gap') {
       menuItems.push({ id: 'details', label: t('live.programme.open'), icon: 'info' });
     }
+    if (recordOf(rowOf(menu.row), cell)) {
+      menuItems.push({ id: 'record', label: t('live.rec.record'), icon: 'record' });
+    }
     if (cell.state === 'upcoming' && rowOf(menu.row)?.channel.hasEpg !== false) {
       menuItems.push({
         id: 'remind',
@@ -375,6 +406,9 @@ export function LiveGuidePage() {
     else if (id === 'details') open(pickedRow, cell);
     else if (id === 'channel') {
       void go({ href: paths.liveChannelProgramme(Number(pickedRow.key), localDay(cell.start)) });
+    } else if (id === 'record') {
+      const target = recordOf(rowOf(picked.row), cell);
+      if (target) void record.record(target);
     } else if (id === 'remind') {
       const row = rowOf(picked.row);
       const target = row && targetOf(row, cell);
@@ -584,6 +618,14 @@ export function LiveGuidePage() {
                 list={list}
                 reminder={previewCell ? reminders.get(previewCell.key) : undefined}
                 onRemind={reminder.edit}
+                onRecord={
+                  recordRight
+                    ? {
+                        record: (programme) => void record.record(programme),
+                        change: (id) => void record.change(id),
+                      }
+                    : undefined
+                }
                 whenOf={whenOf}
               />
               <GuideGrid
@@ -602,7 +644,9 @@ export function LiveGuidePage() {
                 onCommand={onCommand}
                 busy={guide.isPlaceholderData || guide.isFetching}
               />
-              <p className={styles.hint}>{t('live.guide.keys')}</p>
+              <p className={styles.hint}>
+                {t(recordRight ? 'live.guide.keysRecord' : 'live.guide.keys')}
+              </p>
               <ContextMenu
                 anchor={menuAnchor}
                 isOpen={menu !== null}
@@ -655,6 +699,7 @@ export function LiveGuidePage() {
           </form>
         </FormDialog>
         {reminder.dialog}
+        {record.dialogs}
       </main>
     </SpatialPage>
   );

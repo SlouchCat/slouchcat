@@ -33,6 +33,15 @@ type Running interface {
 	ChannelViewers(channelID int64) int
 }
 
+// RecordingRunning is what a Running may also report from stage 5 on (concept 28, LiveRunning.recordings,
+// LA-06): the running recordings of a source and of a channel, and the tracks outside the TS of the
+// source entry of a channel that runs now. A Running without it reports none.
+type RecordingRunning interface {
+	SourceRecordings(sourceID int64) int
+	ChannelRecordings(channelID int64) int
+	StreamTracks(channelID, streamID int64) []model.LiveOutOfStreamTrack
+}
+
 // Prober checks one stream within 15 s (package live with ingest and the probe of transcode,
 // P4 and P7): Quelle testen for a single stream and Senderquelle testen. Not wired yet, the two
 // operations answer ErrProbeUnavailable.

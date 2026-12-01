@@ -2361,6 +2361,7 @@
         "hasSource": "该频道仍有源。只能删除没有源的频道或已消失的频道。",
         "active": "该频道已启用。请先将其关闭。",
         "conflict": "当前状态下无法执行此操作。",
+        "mergeRecording": "被并入的频道正在录制。录制结束后即可合并。",
         "noOtherSource": "此频道目前没有可供 Slouchcat 切换的其他源。",
         "defaultSchedule": "默认设置所用的计划无法删除。请先选择其他默认设置。"
       },
@@ -2480,7 +2481,8 @@
           "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
           "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。",
-          "storage_problem": "存储位置“时移”自 {{time}} 起出现问题。"
+          "storage_problem": "存储位置“时移”自 {{time}} 起出现问题。",
+          "recording_budget_low": "自 {{time}} 起，内存预算已容纳不下所有正在进行的录制的最小片段：录制在没有余量的情况下进行。请在“接收”中提高“启动缓冲的内存”。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2499,6 +2501,13 @@
           "full": "存储位置“时移”自 {{time}} 起已满。不会再新建缓冲区，直播会继续播放。",
           "missing": "自 {{time}} 起找不到存储位置“时移”。不会再新建缓冲区，直播会继续播放。",
           "unwritable": "存储位置“时移”自 {{time}} 起无法写入。不会再新建缓冲区，直播会继续播放。"
+        },
+        "recordingStorage": {
+          "low": "自 {{time}} 起，存储位置“录制”几乎已满。",
+          "full": "自 {{time}} 起，存储位置“录制”已满。Slouchcat 不再开始新的录制，正在进行的录制会出现缺失。",
+          "missing": "自 {{time}} 起，找不到存储位置“录制”。Slouchcat 不会写入其他任何位置；正在进行的录制会出现缺失。",
+          "unwritable": "自 {{time}} 起，存储位置“录制”无法写入。",
+          "not_set_up": "尚未为录制设置存储位置。在你选择文件夹之前，不会开始任何录制。"
         }
       },
       "overview": {
@@ -2520,7 +2529,11 @@
           "targetsNote_other": "涉及 {{number}} 个源",
           "ingestsDeferred_other": "其中 {{number}} 个已推迟",
           "timeshift": "时移",
-          "timeshiftNote_other": "{{number}} 个缓冲区运行中"
+          "timeshiftNote_other": "{{number}} 个缓冲区运行中",
+          "recordings": "录制",
+          "recordingsValue_other": "{{number}} 个进行中",
+          "recordingsScheduled": "已预约 {{number}} 个",
+          "recordingsNoLocation": "未设置存储位置"
         },
         "state": {
           "ready": "就绪",
@@ -2544,8 +2557,14 @@
           "missing": "–（此系统上不可用）",
           "precaution": "预防性接收",
           "precautionValue_other": "{{number}} 个无观众的接收端",
+          "preloadNoRoom": "因空间不足而跳过的预加载",
+          "preloadNoRoomValue_other": "服务器启动以来 {{number}} 次",
           "timeshift": "时移缓冲区",
-          "timeshiftOf": "时移缓冲区：{{usage}}"
+          "timeshiftOf": "时移缓冲区：{{usage}}",
+          "recordings": "录制的写入缓冲",
+          "storage": "存储位置",
+          "recordingStorage": "录制",
+          "recordingStorageOf": "录制：{{usage}}"
         },
         "epg": {
           "title": "节目数据",
@@ -2556,6 +2575,14 @@
           "sources": "源",
           "warnings": "警告",
           "without": "没有节目数据的已启用频道"
+        },
+        "recordings": {
+          "title": "录制",
+          "open": "录制与存储",
+          "running": "正在进行",
+          "scheduled": "已预约",
+          "concurrent": "同时上限",
+          "location": "存储位置"
         }
       },
       "sources": {
@@ -2612,6 +2639,7 @@
           "delete": "删除"
         },
         "removeRunning_other": "目前有 {{count}} 位观众正在通过此源观看。播放将在 5 秒内结束。",
+        "removeRecordings_other": "目前有 {{count}} 个录制正在使用此源。它们会出现缺失，并在可能时切换到该频道的其他源。",
         "removeKept": "保留的频道会保留收藏和对应关系。",
         "viewersChanged_other": "现在有 {{count}} 位观众正在通过此源观看。请检查后再次确认。",
         "details": {
@@ -2876,6 +2904,7 @@
         "deleted": "已删除“{{name}}”。",
         "blockedLocal_other": "{{number}} 个频道指向家庭网络中未获允许的目标。",
         "blockedLocalBody_other": "目标获得允许后，才能观看相关频道。",
+        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。",
         "blockedLocalPast_other": "这次导入中，有 {{number}} 个频道指向家庭网络中未获允许的目标。",
         "held": {
           "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
@@ -2894,8 +2923,7 @@
           "confirmAction": "采用"
         },
         "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
-        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。",
-        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。"
+        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。"
       },
       "channels": {
         "title": "频道",
@@ -2969,6 +2997,8 @@
         "disableTitle": "要隐藏 {{name}} 吗？",
         "disableBody_other": "{{count}} 位观众会继续观看，最长 12 小时。隐藏不是安全措施。",
         "disable": "隐藏",
+        "disableNoViewers": "隐藏并不是安全措施。",
+        "disableRecordings_other": "{{count}} 个录制会继续进行到结束。",
         "disableAndEnd": "隐藏并立即结束",
         "tabs": {
           "label": "频道、分组和重复项",
@@ -3092,6 +3122,7 @@
           "reason": "原因",
           "runtime": "已运行",
           "viewers": "观众",
+          "recordings": "录制",
           "bitrate": "码率",
           "actions": "操作"
         },
@@ -3114,7 +3145,8 @@
           "scheduledNamed": "计划“{{name}}”",
           "automatic": "自动",
           "preload": "已预加载",
-          "check": "检查"
+          "check": "检查",
+          "recording": "录制"
         },
         "viewers_other": "{{count}} 位观众",
         "reconnect": "重新连接",
@@ -3156,7 +3188,9 @@
         "nextSource": "切换源",
         "nextSourceLabel": "{{name}}：切换到下一个源",
         "switching": "{{name}} 正在切换到下一个源。",
-        "shifted": "时移中"
+        "shifted": "时移中",
+        "recordingsRunning": "进行中",
+        "stopRecordings": "正在进行的录制会出现缺失。"
       },
       "diagnostics": {
         "title": "监控和诊断",
@@ -3282,12 +3316,6 @@
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
         "intro": "请逐一允许此源可以访问的家庭网络目标。一个目标是一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000；通过“{{wide}}”，也可以是一个小网段或一个端口范围。Slouchcat 会在检查时解析主机名，并保存找到的地址。",
-        "own": "你在 {{network}} 中的目标：{{groups}}。",
-        "ownGroup_other": "{{count}} 个使用{{ports}}",
-        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
-        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
-        "takeSingle": "设为目标",
-        "takeNewSingle": "采用新地址",
         "none": "尚未允许任何目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
@@ -3426,11 +3454,11 @@
           "sender": "输入串流来源的发送方地址，该地址须位于这些网段之一。",
           "port": "使用同一行中的端口，并通过 UDP 或 RTP 接收。",
           "checkWide": "选择“{{check}}”。如果是网段，接着进行二次确认。然后选择“{{take}}”。",
-          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
           "several": "其余每个目标都按同样方式输入。",
-          "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
+          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
           "saveWizard": "确认许可，然后选择“{{next}}”。目标要到选择“{{apply}}”时才会保存，最迟须在第一次“{{check}}”后 {{minutes}} 分钟内完成。",
           "afterRevoke": "撤销后，“{{add}}”会再次出现，并附有输入目标的步骤。",
+          "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
           "widenGroup_other": "你有 {{count}} 个使用{{ports}} 的目标：凡网段内有端口 {{port}} 上频道的目标，请撤销并使用范围 {{from}}–{{to}} 重新输入。",
           "widenFar_other": "你的 {{count}} 个使用{{ports}} 的目标无法容纳端口 {{port}}：同时包含两者的范围将超过 {{span}} 个端口。",
           "whichUnknown_other": "你的目标涵盖整个 {{network}}。Slouchcat 不显示其中哪些包含端口 {{port}} 上的频道：如有疑问，就处理所有 {{count}} 个没有此端口的目标。",
@@ -3456,10 +3484,16 @@
           "v6": "对于 IPv6，Slouchcat 显示 /64 网段。一个目标最多涵盖一个 /124 网段，即 16 个地址。因此，即使 {{max}} 个目标也无法涵盖整个 /64 网段。只使用真正需要的组播组或小网段。"
         },
         "limitTitle": "此源的 {{max}} 个目标已全部占用",
+        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
+        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
         "maxNext": "要添加新目标，请先撤销或移除一个目标。",
         "interfaceMissing": "未选择网络接口",
         "interfaceMissingBody": "没有网络接口时，Slouchcat 不会为此源通过 UDP、RTP 或组播接收任何内容，即使来自已确认的目标也是如此。",
-        "summaryNoInterface": "缺少网络接口"
+        "summaryNoInterface": "缺少网络接口",
+        "own": "你在 {{network}} 中的目标：{{groups}}。",
+        "ownGroup_other": "{{count}} 个使用{{ports}}",
+        "takeSingle": "设为目标",
+        "takeNewSingle": "采用新地址"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -3632,6 +3666,7 @@
         "becomesMain": "“{{name}}”成为主源。",
         "becomesBackup": "“{{name}}”成为备用源 {{rank}}。",
         "favoritesMoved_other": "{{number}} 个收藏转到“{{name}}”。",
+        "scheduledMoved_other": "{{number}} 个已预约的录制将转到“{{name}}”。",
         "duplicatesDropped_other": "由于个人资料中已有保留的频道，{{number}} 个重复条目将被移除。",
         "viewers_other": "当前有 {{number}} 位观众正在观看将被合并掉的频道之一。合并后，播放会在 5 秒内结束。",
         "action": "合并",
@@ -4026,6 +4061,7 @@
           "cardChecks": "检查空闲频道",
           "idleCheck": "检查空闲频道",
           "idleCheckHelp": "收藏的频道，以及处于时间窗口之前的按计划频道；每次只检查一个，绝不检查正在接收的源。",
+          "idleCheckSix": "每 6 小时：Slouchcat 每天最多检查一个收藏频道四次。",
           "idleCheckEvery_other": "每 {{count}} 小时",
           "idleCheckOff": "关",
           "checkOthers": "检查其余空闲频道",
@@ -4037,8 +4073,7 @@
           "toDiagnostics": "诊断",
           "saved": "已保存接收设置。",
           "sourcesMeta": "预加载：{{max}} 个源中的 {{number}} 个",
-          "sourcesMetaNone": "预加载：无源",
-          "idleCheckSix": "每 6 小时：Slouchcat 每天最多检查一个收藏频道四次。"
+          "sourcesMetaNone": "预加载：无源"
         },
         "overHalfTitle": "常驻和按计划接收的频道占用了一半以上的接收端。",
         "overHalfBody": "其中没有观众的频道会为新观众让出位置；常驻接收因此会出现中断。",
@@ -4138,8 +4173,8 @@
         "comesBack": "一旦连续 60 秒都能成功启动，Slouchcat 就会自动启动它。"
       },
       "notPermitted": {
-        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
         "title_other": "“{{name}}”的 {{number}} 个频道未获允许。",
+        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
         "badge_other": "{{number}} 个未获允许",
         "label": "未获允许",
         "stillBlocked_other": "{{number}} 个频道尚未获得允许。",
@@ -4148,10 +4183,11 @@
         "stillWaitingAll_other": "包括已关闭的频道：{{number}} 个。"
       },
       "storage": {
-        "title": "时移与存储",
-        "intro": "设置观众最多能回退多久、缓冲区占用多少空间，以及存放在哪里。这里只显示合计，绝不会显示任何个人资料的缓冲区。",
+        "title": "录制与存储",
+        "intro": "录制和时移如何运作、占用多少空间以及存放在哪里。这里只显示合计，绝不会显示任何录制或个人资料的缓冲区。",
         "tabs": {
           "label": "视图",
+          "dvr": "录制",
           "timeshift": "时移",
           "storage": "存储"
         },
@@ -4244,6 +4280,7 @@
           "timeshiftUsage": "时移缓冲区的占用",
           "usageOf": "上限 {{max}}，已用 {{used}}",
           "timeshift": "时移",
+          "recordings": "录制",
           "since": "{{state}}，自 {{time}} 起",
           "kind": "类型",
           "kinds": {
@@ -4263,7 +4300,17 @@
           "change": "更改位置…",
           "changeCap": "更改上限",
           "none": "尚未为时移设置存储位置。新的观众将在没有时移的情况下观看。请选择一个文件夹。",
-          "notResponding": "无响应"
+          "notResponding": "无响应",
+          "recordingsUsage": "录制的占用",
+          "usageOn": "{{used}} / {{max}}",
+          "recordingsChecked": "已检查存储位置“录制”：{{state}}。",
+          "choose": "选择位置…",
+          "cap": "总计上限",
+          "noCap": "无上限",
+          "recordingsNone": "尚未为录制设置存储位置。在你选择文件夹之前，不会开始任何录制。",
+          "readOnly": "之前的位置，在清空之前只读。其中的录制仍可播放；Slouchcat 不会移动任何内容。",
+          "readOnlyList": "录制之前的位置",
+          "readOnlyUsed": "{{size}} 录制内容"
         },
         "limits": {
           "title": "预留空间与已满的驱动器",
@@ -4296,7 +4343,19 @@
           "running": "正在清理…",
           "done_other": "已删除 {{number}} 个孤立缓冲区（{{size}}）。",
           "doneNone": "没有需要清理的内容。",
-          "notResponding": "有一个存储位置没有响应。那里可能还留有文件；它恢复响应后，Slouchcat 会立即清理。"
+          "notResponding": "有一个存储位置没有响应。那里可能还留有文件；它恢复响应后，Slouchcat 会立即清理。",
+          "recordingOrphans_other": "孤立的录制文件：{{number}}",
+          "recordingTitle": "孤立的录制文件",
+          "recordingBody": "对于“录制”位置中不属于任何录制的文件，Slouchcat 只会统计数量，每天一次，以及在点按“检查”时。只有你在这里确认后，这些文件才会被删除。Slouchcat 绝不会动属于某个录制的文件。",
+          "recordingNone": "没有孤立的录制文件。",
+          "recordingCount_other": "{{number}} 个孤立文件，{{size}}。",
+          "recordingDelete": "删除孤立的录制文件…",
+          "recordingAskTitle_other": "要删除 {{number}} 个孤立的录制文件吗？",
+          "recordingAsk": "共 {{size}}。它们不属于任何录制。此操作无法撤销。",
+          "recordingConfirm": "永久删除",
+          "recordingDeleted_other": "已删除 {{number}} 个孤立的录制文件（{{size}}）。",
+          "recordingChanged_other": "未删除任何文件：数量已发生变化，现在是 {{number}} 个文件。请检查后再删除一次。",
+          "recordingSandbox": "在测试模式下，Slouchcat 不会删除缓存文件夹以外的任何内容。"
         },
         "move": {
           "title": "更改存储位置“时移”",
@@ -4421,7 +4480,160 @@
             "markerWarn": "那就请选择其他文件夹。只有确定已无人需要它时才确认。",
             "rowDrive": "无法证明这是正确的驱动器。",
             "rowMarker": "该文件夹中有另一个存储位置的标记文件。"
+          },
+          "recordings": {
+            "title": "更改存储位置“录制”",
+            "titleFirst": "选择存储位置“录制”",
+            "renewTitle": "重新设置存储位置“录制”",
+            "folders": "录制可用的文件夹",
+            "folderHelp": "可以选择在容器中以可写方式挂载的文件夹。大容量驱动器适合存放录制。在更改任何内容之前，Slouchcat 会先检查所选文件夹。",
+            "sandbox": "此服务器是一个副本。为避免触及原服务器的文件夹，录制在这里只能存放在此服务器的缓存文件夹中。",
+            "contentsStep": "现有录制",
+            "renewContentsStep": "将会发生什么",
+            "contents": "新的录制会存到新位置；正在进行的录制会在旧位置写完。现有录制在旧位置仍可播放。旧位置会以“只读”状态保留在列表中，直到清空为止。Slouchcat 不会移动任何录制。",
+            "contentsFirst": "还没有用于录制的位置。从现在起，所有新的录制都会存到这个文件夹。",
+            "stays": "保留在旧位置",
+            "confirm": "从现在起，新的录制会存到这个文件夹：",
+            "done": "新的录制现在会存到 {{path}}。",
+            "renewContents": "Slouchcat 会在这个文件夹中创建新的标记文件，这是一个用来认出该文件夹的小文件。之后它会重新写入这个文件夹。",
+            "renewConfirm": "Slouchcat 将在这个文件夹中重新设置录制的位置：",
+            "renewDone": "已在 {{path}} 重新设置录制的位置。",
+            "tmpfs": "存放在内存盘中的录制会占用内存，并会在重启时丢失。驱动器更适合存放录制。",
+            "sameTitle": "与时移相同的位置",
+            "same": "这个文件夹已用作存储位置“时移”。这样也可以，两者会共享空间。"
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "尚未为录制设置存储位置",
+            "body": "在你选择文件夹之前，不会开始任何录制：已预约的录制会在开始时失败，即时录制会被拒绝。Slouchcat 绝不会自行选择位置。"
+          },
+          "low": {
+            "title": "存储位置“录制”几乎已满",
+            "body": "可用空间已接近预留空间。请腾出空间或选择更大的驱动器。目前录制仍正常进行。"
+          },
+          "full": {
+            "title": "存储位置“录制”已满",
+            "body": "可用空间已降到预留空间。Slouchcat 不再开始新的录制，正在进行的录制会出现缺失。它不会自行删除任何内容。受影响的个人资料及其主个人资料会收到通知。请腾出空间：之后录制会自动继续。"
+          },
+          "missing": {
+            "title": "找不到存储位置“录制”",
+            "body": "Slouchcat 找不到该文件夹、它的标记文件（Slouchcat 靠它认出该文件夹），或之前所用的驱动器。可能是某个驱动器没有挂载。Slouchcat 既不会写入底层磁盘，也不会写入任何其他文件夹：正在进行的录制会出现缺失，新的录制不会开始。如果缺少驱动器，请先挂载；Slouchcat 每 30 秒检查一次，之后会继续写入。"
+          },
+          "unwritable": {
+            "title": "存储位置“录制”无法写入",
+            "body": "Slouchcat 无法在该文件夹中创建文件，也不会改用其他文件夹。正在进行的录制会出现缺失，新的录制不会开始。请检查该文件夹的权限。"
+          },
+          "notResponding": {
+            "title": "存储位置“录制”无响应",
+            "body": "驱动器已超过 20 秒没有响应，例如网络共享卡住了。在此期间 Slouchcat 不会写入新的片段；正在进行的录制会出现缺失。"
+          }
+        },
+        "dvr": {
+          "missing": "此服务器没有提供录制设置。",
+          "principleTitle": "录制的工作方式",
+          "principleSummary": "原始画质，各个人资料私有，按账户设配额",
+          "principle": {
+            "quality": "录制会以原始画质保存信号，不重新编码。收到的所有音轨和字幕轨都会保留。",
+            "retention": "保留期限只是一个建议，会预先填入新录制的表单。只有个人资料自己设置的内容才会被自动删除。",
+            "quota": "账户的配额已满时，Slouchcat 不会录制，并会通知该个人资料和主个人资料。正在进行的录制会录到结束，即使因此超出配额；之后新的录制会被拒绝。",
+            "unattended": "即使没有人登录，录制也会进行。作为管理员，你永远看不到他人录制的标题、频道和时间。"
+          },
+          "figures": "录制数据",
+          "running": "正在进行",
+          "scheduled": "已预约",
+          "concurrent": "同时最多",
+          "noLimit": "无上限",
+          "ownLimit": "上限",
+          "card": "录制默认值",
+          "pre": "默认提前开始",
+          "preHelp": "新录制在节目开始前多早开始。每个录制都会保留创建时的值。",
+          "post": "默认延后结束",
+          "postHelp": "新录制在节目结束后继续多久。",
+          "noPadding": "无",
+          "retention": "建议的保留期限",
+          "retentionHelp": "仅为建议。每个个人资料会为每个录制自行选择期限。",
+          "retentionForever": "直到个人资料删除",
+          "retentionDays_other": "{{count}} 天",
+          "instant": "“直到我停止”的即时录制最长时长",
+          "instantHelp": "超过此时长后，即时录制会自动结束。",
+          "followEpg": "根据节目变更调整已预约的录制",
+          "followEpgHelp": "正在进行的录制只会延长，绝不会缩短。",
+          "warmup": "预热时间（秒）",
+          "warmupHelp": "接收会在提前开始时间之前 {{seconds}} 秒启动，以便第一帧画面准时出现。",
+          "warmupRange": "请将预热时间输入为 {{min}} 到 {{max}} 秒之间的整数。",
+          "maxConcurrent": "同时录制的最大数量",
+          "maxConcurrentHelp": "保护的是硬件，而不是提供商。达到此数量后，后续录制不会开始，并会报告为“服务器繁忙”。正在进行的录制绝不会因此结束。",
+          "maxConcurrentNumber": "同时最多",
+          "concurrentRange": "请将最大数量输入为 1 到 {{max}} 之间的整数。",
+          "timeZone": "服务器时区",
+          "timeZoneHelp": "Slouchcat 按此时区安排录制。仅供显示。",
+          "rights": "谁可以录制",
+          "rightsHelp": "你可以按账户设置此项及配额；主个人资料为其下的个人资料做决定。",
+          "rightsValue_other": "{{count}} 个开通电视直播的账户中有 {{number}} 个",
+          "toStorage": "存储位置、上限和默认配额在“存储”中",
+          "saved": "录制默认值已保存。已预约的录制会保留原来的值。"
+        },
+        "recordingLimits": {
+          "title": "录制",
+          "timeshift": "时移",
+          "cap": "录制总计上限",
+          "capHelp": "所有账户合计。无上限时，只受预留空间以外的可用空间限制。",
+          "capNone": "无上限",
+          "capOwn": "自定义上限",
+          "capGb": "录制上限（GB）",
+          "noLocation": "为录制设置存储位置后，即可设置上限和预留空间。",
+          "quota": "每个账户的默认配额（GB）",
+          "quotaHelp": "默认 20 GB，约合 8 Mbit/s 的高清节目 5.5 小时。适用于所有没有自定义配额的账户。",
+          "gbRange": "请将 GB 输入为数字，至少为 {{min}}。",
+          "saved": "录制上限已保存。"
+        },
+        "recordingReserve": {
+          "bytes": "至少保留的空闲空间：录制（GB）",
+          "bytesHelp": "默认 20 GB。两个值中较大的那个保持空闲。",
+          "pct": "至少保留的空闲空间：录制（驱动器的 %）",
+          "pctHelp": "默认 5%。0 到 50 之间的整数。",
+          "noRoomTitle": "按此预留空间，已没有可供录制使用的空间",
+          "noRoom": "新的录制将不会开始，正在进行的录制会出现缺失。",
+          "noneTitle": "无预留空间",
+          "none": "设为 0 GB 和 0% 时，录制可能占满整个驱动器。这样此驱动器上就没有空间留给其他任何内容了。"
+        },
+        "usage": {
+          "title": "各账户的占用",
+          "caption": "各账户录制的占用",
+          "account": "账户",
+          "quota": "配额",
+          "used": "已用",
+          "share": "比例",
+          "shareOf": "{{email}}：占配额的比例",
+          "recordings": "录制",
+          "forecast": "未来 7 天已预约",
+          "forecastValue": "约 {{size}}",
+          "state": "状态",
+          "states": {
+            "ok": "正常",
+            "high": "90% 以上",
+            "full": "已满"
+          },
+          "actions": "操作",
+          "change": "更改配额…",
+          "changeLabel": "更改 {{email}} 的配额…",
+          "empty": "还没有任何账户有录制。具有“录制”权限的账户一开始录制，其占用就会显示在这里。权限和配额可在账户中设置。",
+          "sums": "已分配 {{assigned}} · 已用 {{used}}。",
+          "sumsOf": "已分配 {{assigned}} / {{room}} · 已用 {{used}}。",
+          "privacy": "你看不到录制的标题、个人资料、频道和时间。",
+          "overbookedTitle": "配额总和超过了存储空间",
+          "overbooked": "只要不是所有账户都用满配额，这是允许的。存储空间已满时，Slouchcat 不会开始新的录制，也不会自行删除任何内容。",
+          "dialogTitle": "{{email}} 的配额",
+          "dialogLead_other": "录制目前占用 {{size}}（{{number}} 个录制）。作为管理员，你只能看到这些。",
+          "quotaGb": "配额（GB）",
+          "quotaHelp": "账户的各个人资料共享此配额。留空表示使用默认配额 {{size}}。",
+          "quotaRange": "请以 GB 为单位输入配额，至少为 {{min}}，或将此栏留空。",
+          "belowTitle": "低于目前的占用",
+          "below": "已占用 {{used}}。在该账户腾出空间之前，新的录制会被拒绝。正在进行的录制会录到结束。不会删除任何内容。",
+          "save": "保存",
+          "saved": "{{email}} 的配额：{{size}}。",
+          "forecastNone": "没有预约"
         }
       }
     },
@@ -5316,7 +5528,8 @@
         "audiobook": "有声书",
         "podcast": "播客",
         "radio": "广播",
-        "live": "电视直播"
+        "live": "电视直播",
+        "recording": "录制"
       },
       "partial": {
         "streams": "在请求再次成功之前，列表中会缺少部分播放。",
@@ -5325,6 +5538,7 @@
       "facts": {
         "device": "设备",
         "quality": "画质",
+        "technique": "播放方式",
         "reason": "原因",
         "format": "格式",
         "source": "来源",
@@ -5399,7 +5613,18 @@
         "stopConfirm": "停止广播",
         "stopped": "已停止 {{profile}} 的广播。"
       },
-      "live": "直播"
+      "live": "直播",
+      "private": {
+        "title": "私人录制",
+        "hint": "你看不到它的标题、频道和时间。",
+        "stopBody": "私人录制的播放会在几秒内于该设备上停止。录制本身会保留。",
+        "position": "正在播放录制"
+      },
+      "technique": {
+        "direct": "直接播放",
+        "transcode": "转码",
+        "transcodeTo": "转码，{{quality}}"
+      }
     },
     "podcasts": {
       "title": "播客",
@@ -6268,7 +6493,7 @@
         "title": "接收"
       },
       "liveStorage": {
-        "title": "时移与存储"
+        "title": "录制与存储"
       }
     },
     "server": {
@@ -6474,6 +6699,16 @@
           "command": "在 deploy 文件夹中运行",
           "deployDir": "<deploy 文件夹>",
           "files": "如果你用 -f 而不是 COMPOSE_FILE 列出 Compose 文件，请附加相同的 -f 列表。"
+        },
+        "live": {
+          "title": "有录制正在进行",
+          "body": "{{what}}。更新会中断它们（约一分钟的缺失）。",
+          "running_other": "{{count}} 个录制正在进行",
+          "starting_other": "{{count}} 个将在 15 分钟内开始",
+          "and": "，",
+          "confirm": "仍然更新",
+          "later": "稍后",
+          "changedTitle": "未更新：现在已有录制在进行"
         }
       },
       "activity": {
@@ -7243,7 +7478,21 @@
         "timeshift": "时移",
         "timeshiftHelp": "可暂停和回退，最多回到开始收看的时刻。",
         "timeshiftLocked": "时移需要“电视直播”。请先开启电视直播。",
-        "timeshiftRevoke": "保存时，Slouchcat 会删除这些个人资料正在运行的缓冲区。正在观看的人会继续观看直播。"
+        "timeshiftRevoke": "保存时，Slouchcat 会删除这些个人资料正在运行的缓冲区。正在观看的人会继续观看直播。",
+        "recordings": "录制",
+        "recordingsHelp": "个人资料的私人录制，使用账户的配额。主个人资料为其下的个人资料做决定。",
+        "recordingsLocked": "录制需要“电视直播”。请先开启电视直播。",
+        "recordingsRevoke": "正在进行的录制会以“已中止”结束。已预约的录制会暂停。现有录制会继续保存并计入配额，但在权限恢复之前，个人资料看不到它们。",
+        "revokeA12": "主个人资料仍可查看和删除其设有年龄限制的个人资料的录制，但不能播放。",
+        "quota": "录制配额（GB）",
+        "quotaHelp": "留空表示使用默认配额 {{size}}。账户的各个人资料共享此配额。",
+        "quotaRange": "请以 GB 为单位输入配额，至少为 0.1，或将此栏留空。",
+        "usage_other": "录制：{{used}} / {{quota}} · {{number}} 个录制",
+        "overQuota": "已占用 {{used}}。在该账户腾出空间之前，新的录制会被拒绝。不会删除任何内容。",
+        "recordingsSummary": "录制：{{state}}（{{size}}）",
+        "recordingsState": "录制：{{state}}",
+        "timeshiftState": "时移：{{state}}",
+        "quotaElsewhere": "更改配额"
       }
     },
     "backup": {
@@ -7331,7 +7580,8 @@
         "summary": "源和频道，不含缓冲",
         "holds": "录制内容和缓冲不包含在备份中。备份包括源、频道、对应关系和计划。",
         "secrets": "不含机密的备份会清空源的登录凭据。恢复后，你需要重新输入源的访问信息。",
-        "epg": "节目数据保存在单独的文件中，恢复后会重新加载。"
+        "epg": "节目数据保存在单独的文件中，恢复后会重新加载。",
+        "recordings": "恢复后，已预约的录制会保留。文件缺失的录制会在其个人资料中显示为“文件缺失”。"
       }
     },
     "restart": {
@@ -8009,14 +8259,24 @@
           "trigger": "EPG 源的间隔、“立即加载”、添加源以及“仍然采用”"
         },
         "livetv_epg_reconcile": {
-          "name": "根据节目变更调整提醒",
-          "description": "导入后将提醒与新的节目数据比对：时间变动的节目会带走其提醒，消失的节目会发出通知。",
+          "name": "根据节目变更调整提醒和录制",
+          "description": "导入后将提醒和已预约的录制与新的节目数据比对：时间变动的节目会带走它们，不明确和消失的节目会发出通知。正在进行的录制只会延长。",
           "trigger": "每次导入节目数据后"
         },
         "livetv_reminder_fire": {
           "name": "发送提醒",
           "description": "在节目开始前通过铃铛和账户的通知渠道发出提醒。",
           "trigger": "每个提醒在所选时间"
+        },
+        "livetv_dvr_retention": {
+          "name": "应用录制的保留期限",
+          "description": "将个人资料自行设置了期限且已到期的录制标记为可删除。正在进行、已预约、正在播放和设为保留的录制不受影响。存储空间或配额已满时绝不会删除任何内容。",
+          "trigger": "每小时的计划"
+        },
+        "livetv_dvr_purge": {
+          "name": "移除已删除录制的文件",
+          "description": "逐个移除已删除录制的文件，仅限“录制”位置，且仅限这些录制的文件。",
+          "trigger": "个人资料删除录制后，或其保留期限到期后"
         }
       },
       "tabs": {
@@ -8048,7 +8308,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "实时更新已暂停",
-      "livetvPause": "暂停会停止导入、检查和提醒，但绝不会停止接收。",
+      "livetvPause": "暂停会停止导入、检查、提醒以及到期删除，但绝不会停止接收，也绝不会停止录制。",
       "filter": {
         "label": "按状态筛选任务类型",
         "all": "全部",
@@ -8942,7 +9202,8 @@
         "action": "删除",
         "title": "要删除个人资料“{{name}}”吗？",
         "body": "此个人资料的播放进度和设置将会丢失。此操作无法撤销。",
-        "confirm": "删除个人资料"
+        "confirm": "删除个人资料",
+        "recordings_other": "其 {{count}} 个录制（{{size}}）也会被删除；正在进行的录制会先结束。"
       },
       "pin": {
         "set": "设置 PIN",
@@ -9397,10 +9658,32 @@
       "startsAt": "{{title}}，{{time}} 于 {{channel}} 播出",
       "movedTo": "{{title}} 改为 {{time}} 于 {{channel}} 播出",
       "gone": "{{title}} 已不在节目单中。",
-      "programme": "某个节目"
+      "programme": "某个节目",
+      "recordingDone": "{{title}} 已录制完成。",
+      "recordingIncomplete": "{{title}} 录制不完整。",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} 改为 {{time}} 于 {{channel}} 录制。",
+      "quotaProfile": "{{profile}} 的一个录制未能进行：账户存储空间已满。",
+      "quotaProfileTitled": "{{profile}} 的 {{title}} 未录制：账户存储空间已满。",
+      "scheduleUnclear": "{{title}} 对应的节目已不明确。请选择正确的节目。",
+      "scheduleConflict": "{{title}} 存在冲突。",
+      "recordingDeleted": "主个人资料删除了 {{title}}。",
+      "pinChanged": "主个人资料更改了你的 PIN 码。",
+      "channelGone_other": "频道 {{channel}} 已被移除，{{count}} 个已预约的录制已取消。"
     },
     "other": "通知",
-    "otherBody": "此版本的应用尚不支持这类通知。"
+    "otherBody": "此版本的应用尚不支持这类通知。",
+    "live_schedule_moved_recording": "录制时间变更",
+    "live_recording_done": "录制完成",
+    "live_recording_incomplete": "录制不完整",
+    "live_recording_failed": "录制失败",
+    "live_recording_rejected": "未录制",
+    "live_quota_rejected_profile": "配额已满",
+    "live_schedule_unclear": "预约不明确",
+    "live_schedule_conflict": "预约冲突",
+    "live_recording_deleted": "录制已删除",
+    "live_channel_gone": "频道已移除",
+    "profile_pin_changed": "PIN 码已更改"
   },
   "settings": {
     "devices": {
@@ -9521,7 +9804,9 @@
         "wish_review": "心愿：待批准",
         "help": "在哪些情况下发送消息。",
         "helpAdmin": "在哪些情况下发送消息。“错误”仅适用于管理员。",
-        "live_reminder": "电视直播：提醒"
+        "live_reminder": "电视直播：提醒",
+        "live_recording_done": "电视直播：录制完成",
+        "live_recording_failed": "电视直播：录制失败"
       },
       "unavailable": {
         "body": "此渠道由主用户在管理中的“集成”下设置。",
@@ -10446,7 +10731,13 @@
         "body": "服务器管理员设置好后，频道会显示在这里。"
       },
       "guideHint": "正在播出和即将播出",
-      "remindersHint": "Slouchcat 会提醒你的节目"
+      "remindersHint": "Slouchcat 会提醒你的节目",
+      "warnings_other": "{{count}} 个已预约的录制需要你注意",
+      "recordingsRunning_other": "{{count}} 个进行中",
+      "recordingsHint": "观看并整理你的录制。",
+      "scheduled": "已预约",
+      "scheduledCount_other": "{{count}} 个预约",
+      "scheduledHint": "你的录制预约。"
     },
     "channels": {
       "title": "频道",
@@ -10611,7 +10902,8 @@
       "chooseTime": "选择时间",
       "overlayHint": "Enter：正在播出的节目直接观看，未播出的显示详情・按 Esc 或 G 关闭",
       "overlaySwitchHint": "Enter 观看 {{channel}}・按 Esc 或 G 关闭",
-      "cellSwitch": "{{cell}}，按 Enter 切换到此频道"
+      "cellSwitch": "{{cell}}，按 Enter 切换到此频道",
+      "keysRecord": "在节目表中：方向键在节目间移动・Enter 查看详情・空格键观看・R 录制・E 提醒我・Shift+F10 打开菜单・Home 回到现在・Ctrl+←/→ 2 小时・Alt+Page Up/Down 一天・Tab 离开节目表"
     },
     "player": {
       "label": "直播播放器",
@@ -10697,7 +10989,8 @@
         "guide": "在画面上显示节目指南",
         "pause": "暂停或继续，也可用空格键",
         "seek": "后退或前进 10 秒，按住 Shift 为 60 秒",
-        "toLive": "回到直播，也可用 End 键"
+        "toLive": "回到直播，也可用 End 键",
+        "record": "录制"
       },
       "listFiltered": "已筛选的列表",
       "audioButton": "音频：{{track}}",
@@ -10739,7 +11032,8 @@
       "otherChannel": "其他频道",
       "manageSources": "管理源",
       "toStart": "前往首页",
-      "back": "返回"
+      "back": "返回",
+      "profileRequired": "请重新选择你的个人资料。"
     },
     "notFound": {
       "title": "未找到",
@@ -10795,7 +11089,63 @@
         "channelGone": "该频道当时已不存在。"
       },
       "deletesOn": "将于 {{date}} 删除",
-      "quota": "账户存储空间：已用 {{used}}，共 {{total}}"
+      "quota": "账户存储空间：已用 {{used}}，共 {{total}}",
+      "planned": "已预约",
+      "plannedLabel": "已预约：更改录制",
+      "runningFor": "正在录制 · {{elapsed}}",
+      "runningLabel": "正在录制 · {{elapsed}}，录制菜单",
+      "extend": "延长到节目结束",
+      "stop": "停止录制",
+      "stopHint": "已录制的内容会保留",
+      "toMine": "前往我的录制",
+      "toMineHint": "会结束播放",
+      "toRecording": "前往该录制",
+      "alreadyPlanned": "“{{title}}”已预约。",
+      "instant": {
+        "title": "立即录制",
+        "lead": "{{channel}} · {{title}}（至 {{end}}）",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · 没有节目数据",
+        "until": "录制时长",
+        "toEnd": "直到节目结束（{{end}}，延后结束至 {{post}}）",
+        "toEndPlain": "直到节目结束（{{end}}）",
+        "untilStoppedPlain": "直到我停止",
+        "shiftedTitle": "你正在时移观看。",
+        "shifted": "录制从直播的当前时刻开始。",
+        "quotaTitle": "没有可用空间",
+        "quotaFull": "你的账户存储空间已满（{{used}} / {{quota}}）。请删除一些录制后再录制。",
+        "quotaFullPlain": "你的账户存储空间已满。请删除一些录制后再录制。",
+        "started": "正在录制，直到 {{time}}。",
+        "startedOpen": "正在录制，直到你停止。"
+      },
+      "watchMine": "观看你的录制",
+      "scheduledLabel": "已预约录制，更改",
+      "recordingOpen": "正在录制，前往该录制",
+      "recordTime": "按时间录制",
+      "recordTimeRange": "按时间录制，{{range}}",
+      "player": {
+        "label": "录制播放器",
+        "documentTitle": "{{title}} · 录制",
+        "recording": "录制",
+        "ofProfile": "{{name}} 的录制",
+        "noProgress": "不会保存播放进度",
+        "whole": "整个录制",
+        "padding": "提前开始和延后结束部分以浅色显示",
+        "gaps_other": "{{count}} 处缺失以斜线标示",
+        "running": "正在录制",
+        "toEdge": "跳到最新进度",
+        "loading": "正在加载“{{title}}”…",
+        "ended": "录制结束",
+        "again": "再次播放",
+        "gone": "此录制已不存在。",
+        "notPlayable": "此录制无法在此设备上播放。",
+        "filesMissing": "服务器上缺少此录制的文件。无法播放。",
+        "transcodeOff": "此录制只有经过转码才能在此设备上播放，而此服务器目前已关闭转码。",
+        "resumeBody": "你已经开始观看此录制。",
+        "resume": "从 {{time}} 继续",
+        "restart": "从头播放",
+        "fromPreRoll": "从录制开始处播放（含提前开始部分）"
+      }
     },
     "warn": {
       "quota": "此录制可能无法放入账户的存储空间。",
@@ -10846,7 +11196,8 @@
         "action": "开启",
         "cancel": "取消"
       },
-      "summaryTimeshift": "时移：{{state}}"
+      "summaryTimeshift": "时移：{{state}}",
+      "summaryRecordings": "录制：{{state}}"
     },
     "tv": {
       "arrangeHint": "按 OK 拿起一行。用 ↑ 和 ↓ 移动，按 OK 放下，按返回取消。",
@@ -10904,6 +11255,328 @@
     "channelProgramme": {
       "noEpg": "此频道没有节目数据。",
       "noDay": "这一天没有节目数据。"
+    },
+    "recordings": {
+      "title": "我的录制",
+      "count_other": "{{count, number}} 个录制",
+      "scheduledLink": "已预约",
+      "scheduledCount": "已预约（{{count, number}}）",
+      "newRecording": "新建录制",
+      "profilesLink": "我的个人资料的录制",
+      "filterLabel": "按状态筛选",
+      "filter": {
+        "all": "全部",
+        "running": "正在录制",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失败"
+      },
+      "sortLabel": "排序",
+      "sort": {
+        "newest": "最新优先",
+        "oldest": "最早优先",
+        "channel": "频道",
+        "title": "标题",
+        "size": "大小",
+        "expiring": "即将到期"
+      },
+      "chooseStart": "选择",
+      "chooseEnd": "结束选择",
+      "chooseClear": "清除所选",
+      "choose": "选择",
+      "chosen_other": "已选 {{count, number}} 个 · {{size}}",
+      "bulkLabel": "所选录制",
+      "bulkMenu": "操作…",
+      "details": "详情",
+      "runningTitle": "正在录制",
+      "gridTitle": "录制",
+      "failedTitle": "失败和未录制",
+      "more": "加载更多",
+      "new": "新",
+      "watched": "已观看",
+      "filesMissing": "文件缺失",
+      "remove": "移除",
+      "removeLabel": "移除“{{title}}”",
+      "showAll": "显示全部",
+      "stopped": "录制已停止。已录内容会保留。",
+      "stop": {
+        "continue": "继续录制",
+        "keep": "仅停止并保留",
+        "question": "“{{title}}”仍在录制。要停止并保留，还是一并删除？"
+      },
+      "from": "{{time}} 起",
+      "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
+      "writingSince": "正在录制：{{range}} · 目前 {{size}}",
+      "cancelledBecause": "已中止：{{reason}}",
+      "empty": {
+        "title": "还没有录制",
+        "body": "在节目指南中预约录制，或在播放器中开始录制。",
+        "filtered": "没有此状态的录制。"
+      },
+      "state": {
+        "scheduled": "已预约",
+        "suspended": "已暂停",
+        "waiting": "正在等待信号",
+        "recording": "正在录制",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失败",
+        "cancelled": "已中止"
+      },
+      "kind": {
+        "instant": "即时录制",
+        "single": "单次",
+        "manual": "手动"
+      },
+      "fail": {
+        "quota_full": "未录制：账户存储空间已满。",
+        "server_busy": "未录制：服务器繁忙。",
+        "channel_unavailable": "未录制：该频道不可用。",
+        "source_unreachable": "未录制：无法连接该频道。",
+        "source_rejected": "未录制：该源不再接受新的连接。",
+        "source_encrypted": "未录制：该频道已加密。",
+        "storage_full": "未录制：服务器上没有可供录制的存储空间。",
+        "storage_missing": "未录制：服务器上找不到录制的存储位置。",
+        "server_not_running": "未录制：当时服务器没有运行。",
+        "unknown": "未录制。"
+      },
+      "cancel": {
+        "profile": "由你停止",
+        "right_revoked": "权限已撤销",
+        "channel_deleted": "频道已删除",
+        "merged": "已与相同的录制合并"
+      },
+      "gaps_other": "{{count, number}} 处缺失，共 {{minutes, number}} 分钟",
+      "gapAt": "{{from}} 至 {{to}}：{{reason}}",
+      "gapOpen": "自 {{from}} 起：{{reason}}",
+      "gapReason": {
+        "source_interrupted": "无法连接该频道。",
+        "source_switched": "已切换到备用源。",
+        "source_unreachable": "无法连接该频道。",
+        "source_encrypted": "该频道已加密。",
+        "storage_full": "服务器上没有可用的存储空间。",
+        "storage_missing": "找不到录制的存储位置。",
+        "disk_too_slow": "磁盘速度太慢。",
+        "server_not_running": "服务器没有运行。",
+        "stopped_by_admin": "服务器管理员立即结束了该频道。",
+        "channel_disabled": "该频道已被关闭。",
+        "source_removed": "该频道的源已被移除。"
+      },
+      "retention": {
+        "label": "保留",
+        "fromEnd": "从录制结束时开始计算。",
+        "untilDeleted": "直到你删除",
+        "days_other": "{{count, number}} 天",
+        "deleteAt": "将于 {{date}} 删除",
+        "unlimited": "保留到你删除为止",
+        "unlimitedOther": "保留到被删除为止",
+        "kept": "保留到你删除为止",
+        "title": "更改保留期限",
+        "auto": "由于你的设置，Slouchcat 会自动删除已到期的录制。",
+        "saved": "保留期限已保存。"
+      },
+      "usage": {
+        "title": "账户存储空间：已用 {{used}}，共 {{total}}",
+        "label": "账户存储空间",
+        "you": "你",
+        "own": "{{who}}：{{size}}",
+        "others": "其他个人资料：{{size}}",
+        "free": "可用：{{size}}",
+        "nearlyTitle": "账户存储空间快满了。",
+        "nearly": "新的录制可能会被拒绝。",
+        "overTitle": "账户存储空间已满（{{used}} / {{total}}）。",
+        "over": "正在进行的录制已录完。在重新有空闲空间之前，新的录制会被拒绝。"
+      },
+      "delete": {
+        "title": "要删除录制吗？",
+        "titleMany": "要删除这些录制吗？",
+        "titleAppointment": "要取消此录制吗？",
+        "one": "要删除“{{title}}”吗？",
+        "oneSized": "要删除“{{title}}”（{{size}}）吗？",
+        "many_other": "要删除 {{count, number}} 个录制（{{size}}）吗？",
+        "running": "“{{title}}”仍在录制。要停止并删除吗？",
+        "final": "删除的录制无法恢复。",
+        "owner": "{{name}} 将不再看到此录制。",
+        "appointment": "要取消 {{when}} 的“{{title}}”录制吗？",
+        "confirm": "删除",
+        "stopOnly": "仅停止",
+        "stopAndDelete": "停止并删除",
+        "keep": "保留",
+        "notRecord": "不录制",
+        "done": "录制已删除。",
+        "doneAppointment": "将不会进行此录制。",
+        "doneMany_other": "已删除 {{count, number}} 个录制。",
+        "doneSkipped_other": "已删除 {{count, number}} 个录制。{{running, number}} 个正在进行的录制会保留，直到被停止。"
+      },
+      "detail": {
+        "state": "状态",
+        "facts": "详细信息",
+        "when": "时间",
+        "length": "时长",
+        "retention": "保留期限",
+        "origin": "创建方式",
+        "lengthPadded": "{{length}}，其中提前开始 {{pre}} 分钟，延后结束 {{post}} 分钟",
+        "sizeSoFar": "目前 {{size}}",
+        "play": "播放",
+        "resume": "从 {{time}} 继续",
+        "fromStart": "从头播放",
+        "retentionAction": "保留",
+        "stop": "停止录制",
+        "delete": "删除",
+        "complete": "已完整录制。",
+        "incomplete": "不完整：{{gaps}}。",
+        "noGaps": "录制无缺失",
+        "gapsHatched_other": "{{count, number}} 处缺失以斜线标示",
+        "now": "现在",
+        "legendPadding": "提前开始和延后结束",
+        "legendGap": "缺失",
+        "switched": "{{time}} 切换到了备用源。",
+        "audio": "音轨：{{names}}",
+        "subtitles": "字幕：{{names}}",
+        "trackUnknown": "未知",
+        "original": "主串流中的所有轨道都会保留。录制始终为原始画质。",
+        "notRecordedTitle": "未录制",
+        "notRecorded": "字幕 {{names}}（源的独立轨道）。此轨道不包含在录制中。",
+        "filesMissing": "服务器上缺少此录制的文件。已无法播放。",
+        "quotaReported": "你和主个人资料都已收到通知。",
+        "originInstant": "即时录制",
+        "originPlanned": "{{kind}}，预约于 {{date}}",
+        "otherTitle": "{{name}} 的录制",
+        "otherPlay": "你以主个人资料的身份查看此录制。播放时不会保存进度，{{name}} 和你都不会。"
+      },
+      "plan": {
+        "title": "预约录制",
+        "changeTitle": "更改录制",
+        "pre": "提前开始",
+        "post": "延后结束",
+        "standard": "默认（{{minutes, number}} 分钟）",
+        "minutes_other": "{{count, number}} 分钟",
+        "summary": "录制时间：{{from}} 至 {{to}}",
+        "summarySize": "{{range}} · 约 {{size}}",
+        "summaryUnknown": "{{range}} · 大小未知",
+        "runningTitle": "节目已经开始。",
+        "running": "节目已于 {{time}} 开始。录制现在开始。",
+        "submit": "预约录制",
+        "fromNow": "从现在开始录制",
+        "saved": "将录制“{{title}}”。",
+        "changedSaved": "录制已更改。",
+        "cancelRecording": "取消录制",
+        "begun": "提前开始的时段已经开始。无法再更改提前开始和延后结束。",
+        "past": "此节目已经结束。",
+        "noEpg": "此频道没有节目数据。请改为按时间录制。",
+        "changed": "此录制在此期间已被更改。请关闭对话框后重试。",
+        "quotaFull": "你的账户存储空间已满。请删除一些录制后再录制。",
+        "storage": "服务器目前没有可用于录制的存储空间。服务器管理员可以更改。"
+      },
+      "manual": {
+        "title": "手动录制",
+        "changeTitle": "更改手动录制",
+        "intro": "一个频道和一个时间段，录制一次。",
+        "channelSearch": "搜索频道",
+        "channel": "频道",
+        "chooseChannel": "选择频道…",
+        "date": "日期",
+        "begin": "开始",
+        "end": "结束",
+        "nextDay": "录制将在第二天结束。",
+        "name": "名称",
+        "defaultName": "{{channel}}，{{date}}，{{time}}",
+        "incomplete": "请选择频道、日期、开始时间和结束时间。"
+      },
+      "scheduled": {
+        "title": "已预约",
+        "count_other": "{{count, number}} 个预约",
+        "caption": "{{day}}的预约",
+        "time": "时间",
+        "channel": "频道",
+        "programme": "节目",
+        "kind": "类型",
+        "state": "状态",
+        "actions": "操作",
+        "padding": "提前开始 {{pre}} · 延后结束 {{post}} 分钟",
+        "noPadding": "不提前开始，也不延后结束",
+        "soon_other": "{{count, number}} 分钟后开始",
+        "warning": "警告：{{kind}}",
+        "note": "提示：{{kind}}",
+        "edit": "更改",
+        "editLabel": "更改：“{{title}}”",
+        "cancel": "取消",
+        "cancelLabel": "取消：不录制“{{title}}”",
+        "expected": "预计大小",
+        "about": "约 {{size}}",
+        "sizeUnknown": "大小未知",
+        "adjusted": "已根据节目调整",
+        "adjustedText": "时间已调整：现为 {{now}}，原为 {{before}}",
+        "empty": "没有已预约的录制。",
+        "warned_other": "{{count, number}} 个预约有警告",
+        "warnedBody": "查看哪些情况会妨碍录制。"
+      },
+      "warnings": {
+        "title": "冲突和警告",
+        "count_other": "{{count, number}} 条提示",
+        "open": "查看警告",
+        "intro": "Slouchcat 不受调谐器数量限制，也没有按提供商设定的上限。同一时间的两个录制并不算冲突；这里列出其他会妨碍录制的情况。",
+        "affected": "受影响的预约",
+        "tidy": "整理录制",
+        "otherChannel": "选择其他频道",
+        "choose": "选择节目…",
+        "chooseTitle": "选择节目",
+        "chooseSubmit": "录制此节目",
+        "candidates": "找到的节目",
+        "noCandidates": "目前在节目指南中找不到匹配的节目。",
+        "chosen": "已选择节目。录制会随之调整。",
+        "ok": "确定",
+        "hidden": "提示已隐藏。",
+        "emptyTitle": "一切正常。",
+        "empty": "没有已预约的录制有警告。",
+        "toScheduled": "前往已预约的录制"
+      },
+      "warningKind": {
+        "quota": "配额",
+        "storage": "服务器存储空间",
+        "server_busy": "服务器繁忙",
+        "channel_gone": "频道不可用",
+        "programme_gone": "已不在节目指南中",
+        "single_stream": "仅限一个连接",
+        "overlap": "时间重叠",
+        "duplicate": "重复预约",
+        "time_changed": "时间已变更",
+        "dst_gap": "夏令时"
+      },
+      "warning": {
+        "quota": "你的配额可能不够。如果开始时没有足够的空闲空间，将不会录制，并会通知你。",
+        "quotaBytes": "你的配额可能不够（剩余 {{free}}，需要 {{needed}}）。如果开始时没有足够的空闲空间，将不会录制，并会通知你。",
+        "storage": "服务器上用于录制的存储空间即将不足。录制可能会出现缺失。服务器管理员已收到通知。",
+        "server_busy": "服务器在这个时间已预约了很多录制。如果容量不足，将不会进行此录制。",
+        "channel_gone": "{{channel}} 已不再提供。录制无法开始。",
+        "programme_gone": "“{{title}}”已不在 {{channel}} 的节目单中（{{date}}）。录制仍会在原来的时间进行。",
+        "ambiguous": "节目已变更，无法确定地找到“{{title}}”。录制会在原来的时间进行。",
+        "single_stream": "此源目前只允许一个连接。如果录制时该源的其他频道正在播放，将不会录制。",
+        "overlap": "“{{title}}”与另一个录制时间重叠。两者都会被录制。",
+        "overlapWith": "“{{title}}”与“{{other}}”（{{otherRange}}）时间重叠。两者都会被录制。",
+        "duplicate": "“{{title}}”已预约。",
+        "duplicateWith": "“{{title}}”已预约（{{when}}，{{channel}}）。",
+        "time_changed": "节目变更后的新时间：{{range}}。已调整。",
+        "time_changedFrom": "节目变更后的新时间：{{range}}，原开始时间为 {{before}}。已调整。",
+        "dst_gap": "此录制的时间正好处于夏令时切换期间。它会按新的时钟录制 {{range}}。"
+      },
+      "profiles": {
+        "title": "我的个人资料的录制",
+        "intro": "这里显示设有年龄限制的个人资料的录制。没有年龄限制的个人资料的录制保持私密。",
+        "toProfiles": "个人资料",
+        "noPlay": "要播放这些录制，你的个人资料本身需要开通电视直播。",
+        "noPlayBody": "你仍可查看和删除它们，以腾出存储空间。",
+        "scheduled_other": "已预约 {{count, number}} 个",
+        "caption": "{{name}} 的录制",
+        "plannedCaption": "{{name}} 已预约的录制",
+        "noRecordings": "{{name}} 没有录制。",
+        "noScheduled": "没有预约。",
+        "readOnly": "只有 {{name}} 本人可以更改预约。",
+        "empty": "个人资料 {{names}} 没有录制。",
+        "playLabel": "播放“{{title}}”",
+        "deleteLabel": "删除“{{title}}”"
+      },
+      "sizeSoFar": "目前 {{size}}"
     }
   }
 }

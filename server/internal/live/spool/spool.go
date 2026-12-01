@@ -82,6 +82,8 @@ type Segmenter struct {
 	an   *mpegts.Analyzer
 	disc bool // the next segment starts after a discontinuity
 
+	// runMu guards open and lastEnd: Run changes them, Finish completes the open segment.
+	runMu   sync.Mutex
 	open    *openSeg
 	lastEnd int64
 
@@ -134,10 +136,39 @@ func (s *Segmenter) Run(ctx context.Context, r *hub.Reader) (err error) {
 		if err != nil {
 			return err
 		}
-		if s.chunk(c) && s.o.OnSection != nil {
+		s.runMu.Lock()
+		section := s.chunk(c)
+		s.runMu.Unlock()
+		if section && s.o.OnSection != nil {
 			s.o.OnSection()
 		}
 	}
+}
+
+// Drained is the stream position up to which Run has read the hub.
+func (s *Segmenter) Drained() int64 {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	return s.lastEnd
+}
+
+// Finish completes the open segment at the end of what Run read, lasting until end (the end of the
+// last picture in the time of EXT-X-PROGRAM-DATE-TIME): the tail of an output whose input came to
+// its end (the playback of a recording, stage 5), which no next keyframe closes. Call it once Run
+// read everything (Drained) and before the hub closes; a segment of no time is left out.
+func (s *Segmenter) Finish(end time.Time) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	o := s.open
+	if o == nil {
+		return
+	}
+	s.open = nil
+	stop := s.lastEnd
+	if o.closing {
+		stop = o.end
+	}
+	s.complete(o, stop, end.Sub(o.at))
 }
 
 // Finished is closed when Run returned; Err then says why.

@@ -10,13 +10,16 @@ interface Asking {
   id: number;
   name: string;
   viewers: number;
+  /** The running recordings (11 12): a channel names one only as `recordingsActive` (SM-45). */
+  recordings: number;
 }
 
 /**
  * Switching a channel off (LA-05, LA-06; 04 T-29): it is gone at once for everything new; what
  * runs goes on, playback at most 12 hours. When something runs, a small dialog says so first and
  * offers «Ausblenden und sofort beenden …», the command «Sofort beenden» with the number of
- * viewers the question named. Disabling is no security measure.
+ * viewers the question named. Running recordings go on to their end and are named too (stage 5,
+ * 11 12, 15 LA-06). Disabling is no security measure.
  */
 export function useDisableChannel({
   onDone,
@@ -56,8 +59,10 @@ export function useDisableChannel({
       read.mutate(id, {
         onSuccess: (channel) => {
           const viewers = channel.running?.viewers ?? 0;
-          if (viewers > 0) setAsking({ id, name, viewers });
-          else off.mutate({ id, name, viewers: 0 });
+          const recordings =
+            channel.running?.recordings ?? (channel.running?.recordingsActive === true ? 1 : 0);
+          if (viewers > 0 || recordings > 0) setAsking({ id, name, viewers, recordings });
+          else off.mutate({ id, name, viewers: 0, recordings: 0 });
         },
       }),
     off: (target: Asking) => off.mutate(target),
@@ -79,7 +84,14 @@ export function DisableDialog({ state }: { state: DisableState }) {
         if (!isOpen) state.close();
       }}
       title={t('admin.live.channels.disableTitle', { name: asking?.name ?? '' })}
-      body={t('admin.live.channels.disableBody', { count: asking?.viewers ?? 0 })}
+      body={[
+        (asking?.viewers ?? 0) > 0
+          ? t('admin.live.channels.disableBody', { count: asking?.viewers ?? 0 })
+          : t('admin.live.channels.disableNoViewers'),
+        ...((asking?.recordings ?? 0) > 0
+          ? [t('admin.live.channels.disableRecordings', { count: asking?.recordings ?? 0 })]
+          : []),
+      ].join(' ')}
       confirmLabel={t('admin.live.channels.disable')}
       cancelLabel={t('common.cancel')}
       onConfirm={() => {

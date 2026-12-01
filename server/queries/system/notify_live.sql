@@ -26,3 +26,17 @@ WHERE p.id = @id;
 
 -- name: NotifyLiveTitlesSet :exec
 UPDATE profiles SET live_notify_titles = @live_notify_titles WHERE id = @id;
+
+-- name: NotifyLiveQuotaPrimary :one
+-- The primary profile of the account of the profile owner_id, for the message "Kontingent voll" to it
+-- (live_quota_rejected_profile, concept 28 stage 5, RD-07, 07 3.11): its id and language, the name of
+-- the owner, and owner_limited, which is 1 only when the recording was made by a profile with an age
+-- limit (owner_age_limited) that still has one today; only then may the entry name title, channel and
+-- time. A recording that is gone counts as without an age limit.
+SELECT pp.id, pp.language, p.name AS owner_name,
+       CAST(COALESCE((SELECT r.owner_age_limited FROM live_recordings AS r WHERE r.id = @recording_id), 0) = 1
+            AND min(p.max_rating, a.max_rating) < 18 AS INTEGER) AS owner_limited
+FROM profiles AS p
+JOIN accounts AS a ON a.id = p.account_id
+JOIN profiles AS pp ON pp.account_id = p.account_id AND pp.is_default = 1
+WHERE p.id = @owner_id;

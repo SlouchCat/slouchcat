@@ -95,6 +95,19 @@ type Service struct {
 	// live sessions); an error stops the deletion, release runs after it either way. nil = none.
 	profileDeletePrepare func(ctx context.Context, accountID, profileID int64) (release func(), err error)
 	accountDeletePrepare func(ctx context.Context, accountID int64) (release func(), err error)
+	// liveRecordChanged runs after the effective pair «Live-TV» and «Aufnahmen» of an account
+	// (profileID 0) or of one profile changed (stage 5, AK-L-029): package live lets the planned
+	// recordings rest or wake and ends a running one. nil = none.
+	liveRecordChanged func(ctx context.Context, accountID, profileID int64)
+	// liveProfileDeleting and liveAccountDeleting run in the deleting transaction after the hook of
+	// package wishes (RD-13: wishes, then live; 07 10.6): only SQL, an error stops the deletion; the
+	// function they return runs after the commit, after the one of wishes. nil = none.
+	liveProfileDeleting func(ctx context.Context, accountID, profileID int64, tx *sql.Tx) (func(context.Context), error)
+	liveAccountDeleting func(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error)
+	// profilePinReplaced runs after the primary profile replaced or removed the PIN of a profile
+	// without an age limit (stage 5, E-28-63 (b), NF-5): package live ends the live playback of the
+	// profile (interpretation Z-21). nil = none.
+	profilePinReplaced func(ctx context.Context, accountID, profileID int64)
 
 	// metadataLanguages names the metadata languages a profile may choose (package metadata,
 	// ADR 0018, ADR 0036: the union of the server's and every folder's own list); nil = de and en.
@@ -240,6 +253,44 @@ func (s *Service) WithAccountDeletePrepare(fn func(ctx context.Context, accountI
 	return s
 }
 
+// WithLiveRecordChanged runs fn after UpdateAccountAccess or UpdateProfile changed the switches
+// «Live-TV» or «Aufnahmen» of an account (profileID 0) or of a profile so that both together went on
+// or off (stage 5, AK-L-029, E-28-41 (a): taking the right away lets the planned recordings rest and
+// ends a running one, giving it back wakes them; live.Rights decides with the account's and the
+// profile's switches). It runs after the hooks of WithLiveRightRevoked and WithLiveTimeshiftRevoked,
+// after the commit, and the answer waits for it. It returns the receiver.
+func (s *Service) WithLiveRecordChanged(fn func(ctx context.Context, accountID, profileID int64)) *Service {
+	s.liveRecordChanged = fn
+	return s
+}
+
+// WithLiveProfileDeleting runs fn in the transaction that deletes a profile, after the hook of
+// WithProfileDeleting (RD-13: wishes, then live; 07 10.1 step 2: the recordings of the profile go to
+// deleting, an error stops the deletion), and the function it returns after the commit (07 10.1
+// step 4: the purge). fn runs SQL only; everything that waits belongs to WithProfileDeletePrepare.
+// It returns the receiver.
+func (s *Service) WithLiveProfileDeleting(fn func(ctx context.Context, accountID, profileID int64, tx *sql.Tx) (func(context.Context), error)) *Service {
+	s.liveProfileDeleting = fn
+	return s
+}
+
+// WithLiveAccountDeleting is WithLiveProfileDeleting for DeleteAccount, after the hook of
+// WithAccountDeleting and its function after the commit (07 10.2).
+func (s *Service) WithLiveAccountDeleting(fn func(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error)) *Service {
+	s.liveAccountDeleting = fn
+	return s
+}
+
+// WithProfilePinReplaced runs fn after SetProfilePIN or RemoveProfilePIN replaced or removed the PIN
+// of a profile without an age limit (stage 5, E-28-63 (b), NF-5, SM-57): the profile is no longer
+// chosen in any session of the account and has the bell entry; fn ends its live playback
+// (live.Sessions.EndProfile, interpretation Z-21: films and radio go on). fn runs after the commit,
+// and the answer waits for it. It returns the receiver.
+func (s *Service) WithProfilePinReplaced(fn func(ctx context.Context, accountID, profileID int64)) *Service {
+	s.profilePinReplaced = fn
+	return s
+}
+
 // liveRevoked runs the hook of WithLiveRightRevoked.
 func (s *Service) liveRevoked(ctx context.Context, accountID, profileID int64) {
 	if s.liveRightRevoked != nil {
@@ -247,11 +298,16 @@ func (s *Service) liveRevoked(ctx context.Context, accountID, profileID int64) {
 	}
 }
 
-// liveSwitchesChanged logs a change of the switches «Live-TV» and «Timeshift» of an account
-// (profileID 0) or a profile and runs the revocation hook of the kind that went off: «Live-TV»
-// (WithLiveRightRevoked, also when «Timeshift» went with it) or only «Timeshift»
-// (WithLiveTimeshiftRevoked). Before and after are the stored switches (0 or 1).
-func (s *Service) liveSwitchesChanged(ctx context.Context, accountID, profileID, tvBefore, tvAfter, tsBefore, tsAfter int64) {
+// liveSwitches are the three stored live switches of an account or a profile (0 or 1).
+type liveSwitches struct{ tv, timeshift, record int64 }
+
+// liveSwitchesChanged logs a change of the switches «Live-TV», «Timeshift» and «Aufnahmen» of an
+// account (profileID 0) or a profile and runs the revocation hook of the kind that went off:
+// «Live-TV» (WithLiveRightRevoked, also when «Timeshift» went with it) or only «Timeshift»
+// (WithLiveTimeshiftRevoked). The hook of WithLiveRecordChanged runs after them when «Live-TV» and
+// «Aufnahmen» together went on or off. Before and after are the stored switches.
+func (s *Service) liveSwitchesChanged(ctx context.Context, accountID, profileID int64, before, after liveSwitches) {
+	tvBefore, tvAfter, tsBefore, tsAfter := before.tv, after.tv, before.timeshift, after.timeshift
 	who, ids := "account", []any{"account_id", accountID}
 	if profileID != 0 {
 		who, ids = "profile", append(ids, "profile_id", profileID)
@@ -263,11 +319,17 @@ func (s *Service) liveSwitchesChanged(ctx context.Context, accountID, profileID,
 	if tsBefore != tsAfter {
 		s.log.WarnContext(ctx, who+" live timeshift right changed", slices.Concat(ids, []any{"can_live_timeshift", tsAfter == 1})...)
 	}
+	if before.record != after.record {
+		s.log.WarnContext(ctx, who+" live record right changed", slices.Concat(ids, []any{"can_live_record", after.record == 1})...)
+	}
 	switch {
 	case tvBefore == 1 && tvAfter == 0:
 		s.liveRevoked(ctx, accountID, profileID)
 	case tsBefore == 1 && tsAfter == 0 && s.liveTimeshiftRevoked != nil:
 		s.liveTimeshiftRevoked(ctx, accountID, profileID)
+	}
+	if (before.tv&before.record) != (after.tv&after.record) && s.liveRecordChanged != nil {
+		s.liveRecordChanged(ctx, accountID, profileID)
 	}
 }
 
@@ -401,9 +463,10 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 		return model.Account{}, model.Profile{}, model.ErrSetupDone
 	}
 	// The owner is an administrator: like every administrator at the introduction of live TV it
-	// starts with the switches «Live-TV» and «Timeshift» on (E-28-09 (a) with (i); stage 4 Z-4).
+	// starts with the switches «Live-TV», «Timeshift» and «Aufnahmen» on (E-28-09 (a) with (i); stage
+	// 4 Z-4, stage 5 RD-05).
 	acc, err := q.InsertAccount(ctx, appq.InsertAccountParams{
-		Email: email, PasswordHash: hash, Role: model.RoleAdmin, IsOwner: 1, CanLiveTv: 1, CanLiveTimeshift: 1, Now: now,
+		Email: email, PasswordHash: hash, Role: model.RoleAdmin, IsOwner: 1, CanLiveTv: 1, CanLiveTimeshift: 1, CanLiveRecord: 1, Now: now,
 	})
 	if err != nil {
 		return model.Account{}, model.Profile{}, fmt.Errorf("insert account: %w", err)
@@ -413,7 +476,8 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 		AccountID: acc.ID, Name: name, MaxRating: defaultMaxRating, Language: language,
 		Accent: sql.NullString{String: accent, Valid: accent != ""}, AllLibraries: 1, IsDefault: 1, AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs,
 		CanLiveTv:        boolInt(model.LiveTVDefault(defaultMaxRating, int(acc.MaxRating))),
-		CanLiveTimeshift: boolInt(model.LiveTVDefault(defaultMaxRating, int(acc.MaxRating))), Now: now,
+		CanLiveTimeshift: boolInt(model.LiveTVDefault(defaultMaxRating, int(acc.MaxRating))),
+		CanLiveRecord:    boolInt(model.LiveTVDefault(defaultMaxRating, int(acc.MaxRating))), Now: now,
 	})
 	if err != nil {
 		return model.Account{}, model.Profile{}, fmt.Errorf("insert profile: %w", err)
@@ -669,7 +733,8 @@ func (s *Service) loadSession(ctx context.Context, q *appq.Queries, row appq.Ses
 	return session, nil
 }
 
-// accountModel maps an account row; guests get their library rights.
+// accountModel maps an account row; guests get their library rights, and the account learns whether
+// it has a profile with an age limit today (Account.HasAgeLimitedProfile, LS-14).
 func (s *Service) accountModel(ctx context.Context, q *appq.Queries, a appq.Account) (model.Account, error) {
 	var libs []int64
 	if a.AllLibraries != 1 {
@@ -678,7 +743,13 @@ func (s *Service) accountModel(ctx context.Context, q *appq.Queries, a appq.Acco
 			return model.Account{}, fmt.Errorf("account libraries: %w", err)
 		}
 	}
-	return toAccount(a, libs), nil
+	account := toAccount(a, libs)
+	limited, err := q.AccountHasAgeLimitedProfile(ctx, a.ID)
+	if err != nil {
+		return model.Account{}, fmt.Errorf("age limited profile: %w", err)
+	}
+	account.HasAgeLimitedProfile = limited == 1
+	return account, nil
 }
 
 // profileModel maps a profile row of account; a profile with restricted libraries gets them.
@@ -783,12 +854,13 @@ func toAccount(a appq.Account, libs []int64) model.Account {
 	return model.Account{
 		ID: a.ID, Email: a.Email, Role: a.Role, IsOwner: a.IsOwner == 1, MaxRating: int(a.MaxRating),
 		AllLibraries: a.AllLibraries == 1, LibraryIDs: libs, Limits: AccountLimits(a), CanRequest: a.CanRequest == 1,
-		CanLiveTV: a.CanLiveTv == 1, CanLiveTimeshift: a.CanLiveTimeshift == 1,
+		CanLiveTV: a.CanLiveTv == 1, CanLiveTimeshift: a.CanLiveTimeshift == 1, CanLiveRecord: a.CanLiveRecord == 1,
 	}
 }
 
 // toProfile maps a profile row of account: the account's caps (Account.Limits) bound the
-// effective limits, and its switches «Live-TV» and «Timeshift» cap the profile's (LiveCapped).
+// effective limits, and its switches «Live-TV», «Timeshift» and «Aufnahmen» cap the profile's
+// (LiveCapped).
 func toProfile(p appq.Profile, libs []int64, account model.Account) model.Profile {
 	if libs == nil {
 		libs = []int64{}
@@ -800,7 +872,8 @@ func toProfile(p appq.Profile, libs []int64, account model.Account) model.Profil
 		AllLibraries:     p.AllLibraries == 1, LibraryIDs: libs, Accent: p.Accent.String,
 		HasPin: p.PinHash.Valid, HasOfflinePin: p.OfflinePin.Valid, IsPrimary: p.IsDefault == 1, CanRequest: p.CanRequest == 1,
 		Limits: limits, Effective: limits.Cap(account.Limits), Prefs: prefsOf(p),
-		CanLiveTV: p.CanLiveTv == 1, CanLiveTimeshift: p.CanLiveTimeshift == 1, LiveCapped: liveCapped(account),
+		CanLiveTV: p.CanLiveTv == 1, CanLiveTimeshift: p.CanLiveTimeshift == 1, CanLiveRecord: p.CanLiveRecord == 1,
+		LiveCapped: liveCapped(account),
 	}
 }
 
@@ -812,6 +885,9 @@ func liveCapped(account model.Account) []string {
 	}
 	if !account.CanLiveTimeshift {
 		capped = append(capped, model.LiveCappedTimeshift)
+	}
+	if !account.CanLiveRecord {
+		capped = append(capped, model.LiveCappedRecordings)
 	}
 	return capped
 }

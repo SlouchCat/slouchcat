@@ -70,10 +70,13 @@ INSERT INTO profile_libraries (profile_id, library_id) VALUES (@profile_id, @lib
 
 -- name: SetSessionProfile :execrows
 -- The device of a session is fixed at its start (PIN locks must not depend on a cookie the client
--- can drop); the profile must still exist in the session's account.
+-- can drop); the profile must still exist in the session's account, and its PIN must still be the one
+-- the choice was checked against (pin_hash, NULL without PIN): a PIN the primary profile replaced in
+-- between is not chosen with the old one (concept 28 stage 5, E-28-63 (b), NF-5).
 UPDATE sessions SET profile_id = @profile_id, last_seen_at = @now
 WHERE sessions.id = @id AND sessions.revoked_at IS NULL
-  AND EXISTS (SELECT 1 FROM profiles AS p WHERE p.id = @profile_id AND p.account_id = sessions.account_id);
+  AND EXISTS (SELECT 1 FROM profiles AS p WHERE p.id = @profile_id AND p.account_id = sessions.account_id
+                AND p.pin_hash IS sqlc.narg('pin_hash'));
 
 -- name: ClearSessionsProfile :execrows
 -- Sessions that have the profile active fall back to the picker (before the profile is deleted).
@@ -116,8 +119,10 @@ UPDATE accounts SET last_seen_at = @now WHERE id = @id;
 -- name: InsertInvitedAccount :one
 -- An invitation never creates an administrator: the role is a literal in this file, not a
 -- parameter, so no request body and no slip in a handler can raise it (ADR 0014, lock 4).
-INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, invited_by, created_at, updated_at)
-VALUES (@email, @password_hash, 'user', @max_rating, @all_libraries, @can_request, @can_live_tv, @can_live_timeshift, sqlc.narg('invited_by'), @now, @now)
+INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift,
+                      can_live_record, live_quota_bytes, invited_by, created_at, updated_at)
+VALUES (@email, @password_hash, 'user', @max_rating, @all_libraries, @can_request, @can_live_tv, @can_live_timeshift,
+        @can_live_record, sqlc.narg('live_quota_bytes'), sqlc.narg('invited_by'), @now, @now)
 RETURNING *;
 
 -- name: CountOtherAdmins :one
@@ -281,9 +286,11 @@ WHERE push_subscriptions.account_id = @account_id
   AND push_subscriptions.device_id NOT IN (SELECT s.device_id FROM sessions AS s WHERE s.id = @keep_id AND s.device_id IS NOT NULL);
 
 -- name: InsertInvitation :one
-INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, wish_limit_mode,
-                         wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, created_by, created_at, expires_at)
-VALUES (@token_hash, @note, @max_rating, @all_libraries, @can_request, @can_live_tv, @can_live_timeshift, @wish_limit_mode,
+INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, can_live_record,
+                         live_quota_bytes, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days,
+                         created_by, created_at, expires_at)
+VALUES (@token_hash, @note, @max_rating, @all_libraries, @can_request, @can_live_tv, @can_live_timeshift, @can_live_record,
+        sqlc.narg('live_quota_bytes'), @wish_limit_mode,
         sqlc.narg('wish_movie_limit'), sqlc.narg('wish_movie_days'), sqlc.narg('wish_tv_limit'), sqlc.narg('wish_tv_days'),
         sqlc.narg('created_by'), @now, @expires_at)
 RETURNING *;
@@ -344,3 +351,26 @@ UPDATE accounts SET can_live_timeshift = @can_live_timeshift, updated_at = @now 
 -- The switch Timeshift of a profile, set by the primary profile; effective only with the profile's
 -- Live-TV and the account's two switches. It may be on beyond the account's (07 4.1, 4.2).
 UPDATE profiles SET can_live_timeshift = @can_live_timeshift, updated_at = @now WHERE id = @id;
+
+-- name: SetAccountCanLiveRecord :execrows
+-- The switch Aufnahmen of an account, the cap of its profiles (concept 28 stage 5, 07 4.2); set by an
+-- administrator. Stored on its own: it acts only with Live-TV. No trigger ties it to max_rating.
+UPDATE accounts SET can_live_record = @can_live_record, updated_at = @now WHERE id = @id;
+
+-- name: SetProfileCanLiveRecord :exec
+-- The switch Aufnahmen of a profile, set by the primary profile; effective only with the profile's
+-- Live-TV and the account's Live-TV and Aufnahmen. It may be on beyond the account's (07 4.1, 4.2).
+UPDATE profiles SET can_live_record = @can_live_record, updated_at = @now WHERE id = @id;
+
+-- name: SetAccountLiveQuota :execrows
+-- The recording quota of an account in bytes (concept 28 stage 5, E-28-39); NULL is the default quota
+-- of the settings (live_config.default_quota_bytes). Set by an administrator.
+UPDATE accounts SET live_quota_bytes = sqlc.narg('live_quota_bytes'), updated_at = @now WHERE id = @id;
+
+-- name: InsertProfilePinChanged :exec
+-- The bell entry "Deine PIN wurde vom Hauptprofil geaendert" (concept 28 stage 5, E-28-63 (b), SM-57):
+-- no title, no reference, no detail; one per change ('pin:<time>'), a second one in the same
+-- millisecond is the same change.
+INSERT INTO notifications (profile_id, kind, dedupe_key, created_at)
+VALUES (@profile_id, 'profile_pin_changed', 'pin:' || @now, @now)
+ON CONFLICT (profile_id, dedupe_key) DO NOTHING;

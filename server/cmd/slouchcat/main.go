@@ -429,7 +429,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if mgr != nil {
 		load = mgr
 	}
+	// The folders of the locations «Aufnahmen» of live TV are never library roots (AK-L-148): live
+	// TV is built after the library and hands them over (newLiveTV).
+	recordingRoots := &liveRecordingRoots{}
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
+		library.WithLiveRecordingRoots(recordingRoots.Roots),
 		library.WithImageCheck(metaSvc.QueueIncompleteImages),
 		library.WithMetadataCheck(metaSvc.QueuePendingMetadata),
 		library.WithNewEpisodes(notifySvc.NewEpisodes), library.WithScanAborted(notifySvc.ScanAborted),
@@ -528,7 +532,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
 	liveSvc, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: registry,
 		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, notify: notifySvc,
-		language: serverLanguage(ctx, metaSvc), library: libSvc, log: log}, <-containment)
+		language: serverLanguage(ctx, metaSvc), library: libSvc, zone: zone, zoneName: zoneName, recordingRoots: recordingRoots,
+		log: log}, <-containment)
 	if err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}
@@ -679,6 +684,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			LiveSchedules: liveSvc.schedules, LiveSourceSwitch: liveSvc.sourceSwitch,
 			// Stage 4: the seek of a session in its buffer and the location «Timeshift».
 			LiveSeek: liveSvc.seek, LiveStorage: liveSvc.storage,
+			// Stage 5: the recordings, the use of a profile, the location «Aufnahmen» and the update
+			// warning of the running recordings.
+			LiveRecordings: liveSvc.recordings, ProfileLiveUsage: liveSvc.recordings,
+			LiveRecordingStorage: liveSvc.recordingStorage, LiveRecordingAdmin: liveSvc.recordings,
 
 			Integrations: integrationSvc,
 		}),

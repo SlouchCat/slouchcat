@@ -36,7 +36,7 @@ import {
   type WishLimitDraft,
 } from '../../shared/WishLimitFields';
 import { invitationsQuery, seerrStatusQuery, wishSettingsQuery } from '../queries';
-import { LiveFields, type LiveSwitches } from './AccessForm';
+import { LiveFields, quotaBytesOf, quotaValid, type LiveSwitches } from './AccessForm';
 import styles from './Accounts.module.css';
 import { intlLocale } from '@/i18n';
 
@@ -127,9 +127,14 @@ function InvitationForm({
   const restricted = ratingOf(rating) < NO_AGE_LIMIT;
   const requestRight = !restricted && (canRequest ?? wishes?.newAccountsCanRequest ?? false);
   const limit = wishLimit ?? (wishes && wishLimitDraftOf(undefined, wishes.defaultLimit));
-  // «Live-TV» and «Timeshift» start off for a new account (E-28-09 (a)); the account takes them
-  // over (LA-22). «Timeshift» counts only with «Live-TV».
-  const [live, setLive] = useState<LiveSwitches>({ tv: false, timeshift: false });
+  // «Live-TV», «Timeshift» and «Aufnahmen» start off for a new account (E-28-09 (a)); the account
+  // takes them over with the quota (LA-22). «Timeshift» and «Aufnahmen» count only with «Live-TV».
+  const [live, setLive] = useState<LiveSwitches>({
+    tv: false,
+    timeshift: false,
+    recordings: false,
+    quotaGb: '',
+  });
 
   // The answer holds the one-time link: it must not stay in the mutation cache.
   const create = useTransientMutation(
@@ -150,6 +155,7 @@ function InvitationForm({
     const data = new FormData(event.currentTarget);
     const note = formText(data, 'note');
     if (wishes && limit?.mode === 'custom' && !wishNumbersValid(limit)) return;
+    if (live.tv && live.recordings && !quotaValid(live.quotaGb)) return;
     void create.run({
       ...(note ? { note } : {}),
       maxRating: ratingOf(rating),
@@ -161,7 +167,15 @@ function InvitationForm({
             wishLimit: wishLimitRequestOf(limit),
           }
         : {}),
-      live: { tv: live.tv, timeshift: live.tv && live.timeshift },
+      live: {
+        tv: live.tv,
+        timeshift: live.tv && live.timeshift,
+        recordings: live.tv && live.recordings,
+        // An own quota only when one is typed; without it the default quota applies.
+        ...(live.tv && live.recordings && quotaBytesOf(live.quotaGb) > 0
+          ? { quotaBytes: quotaBytesOf(live.quotaGb) }
+          : {}),
+      },
     });
   };
 

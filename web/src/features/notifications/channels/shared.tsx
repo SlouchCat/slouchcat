@@ -7,7 +7,8 @@ import { channelsQuery } from '../queries';
 
 /**
  * Events in the order of the checkboxes; `errors` is for the main account only, `live_reminder`
- * (contract 1.49.0, LS-22) shows where live TV is enabled or the event is chosen already.
+ * (contract 1.49.0, LS-22) shows where live TV is enabled or the event is chosen already, the two
+ * events of the recordings (contract 1.52.0) where «Aufnahmen» is enabled or they are chosen.
  */
 export const EVENTS: readonly EventType[] = [
   'new_content',
@@ -18,6 +19,8 @@ export const EVENTS: readonly EventType[] = [
   'wish_status',
   'wish_review',
   'live_reminder',
+  'live_recording_done',
+  'live_recording_failed',
 ];
 
 /** The icon in each channel's band, as on the integrations page. */

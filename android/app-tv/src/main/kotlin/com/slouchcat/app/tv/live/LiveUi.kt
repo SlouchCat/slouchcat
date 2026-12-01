@@ -93,8 +93,18 @@ import java.util.Locale
  * number entry (`ChannelNumberEntry`, `14` 6.7).
  */
 
-/** The tabs of the live TV area (`14` 1.1): since stage 2 Programm and Erinnerungen (on a server with the guide); Aufnahmen come with stage 5. */
-enum class LiveTab { Start, Channels, Guide, Reminders }
+/**
+ * The tabs of the live TV area (`14` 1.1): since stage 2 Programm and Erinnerungen (on a server with
+ * the guide), since stage 5 Aufnahmen (only with the right «Aufnahmen», [LocalLiveRecordingTab]).
+ */
+enum class LiveTab { Start, Channels, Guide, Recordings, Reminders }
+
+/**
+ * Whether the tab «Aufnahmen» shows (stage 5): the effective right «Aufnahmen» of the profile, as
+ * the server says it (`SessionInfo.live.recordings`, rule 12). `false` on a server before 1.52.0.
+ * The feature provides it around every live page.
+ */
+val LocalLiveRecordingTab = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** The logo of [channel] as an address of its own server, `null` without a stored logo (initials). */
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): String? {
@@ -238,6 +248,17 @@ private fun LiveTabRow(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Uni
                     on = tab == LiveTab.Guide,
                     modifier = Modifier.focusKey(focus, LiveKeys.TAB_GUIDE).testTag(LiveKeys.TAB_GUIDE),
                 )
+            }
+            if (LocalLiveRecordingTab.current) {
+                ControlChip(
+                    stringResource(R.string.live_tabs_recordings),
+                    SlouchcatIcon.Film.vector,
+                    onClick = { onTab(LiveTab.Recordings) },
+                    on = tab == LiveTab.Recordings,
+                    modifier = Modifier.focusKey(focus, LiveKeys.TAB_RECORDINGS).testTag(LiveKeys.TAB_RECORDINGS),
+                )
+            }
+            if (guide) {
                 ControlChip(
                     stringResource(R.string.live_tabs_reminders),
                     SlouchcatIcon.Bell.vector,
@@ -555,10 +576,10 @@ const val PROGRESS_WIDTH = 16
 
 /** The time now for a page, again every [LIVE_TICK_MS] (the line «jetzt», the progress, «noch 12 Min.»). */
 @Composable
-fun rememberNow(clock: () -> Long = System::currentTimeMillis): Long {
+fun rememberNow(clock: () -> Long = System::currentTimeMillis, tickMs: Long = LIVE_TICK_MS): Long {
     val now by produceState(clock()) {
         while (true) {
-            delay(LIVE_TICK_MS)
+            delay(tickMs)
             value = clock()
         }
     }
@@ -628,6 +649,7 @@ object LiveKeys {
     const val TAB_CHANNELS = "live-tab-channels"
     const val TAB_GUIDE = "live-tab-guide"
     const val TAB_REMINDERS = "live-tab-reminders"
+    const val TAB_RECORDINGS = "live-tab-recordings"
     const val WAIT = "live-wait"
     const val RETRY = "live-retry"
     const val CLEAR_RECENT = "live-recent-clear"
@@ -647,6 +669,8 @@ object LiveKeys {
     const val GENRE_ROW = "genre"
     const val LINK_GUIDE = "live-link-guide"
     const val LINK_REMINDERS = "live-link-reminders"
+    const val LINK_RECORDINGS = "live-link-recordings"
+    const val LINK_SCHEDULED = "live-link-scheduled"
     fun genre(name: String) = "live-genre-$name"
     const val RECENT_ROW = "recent"
     const val FAVORITES_ROW = "fav"

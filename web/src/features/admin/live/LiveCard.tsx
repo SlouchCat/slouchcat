@@ -7,7 +7,8 @@ import type { DashboardLive, LiveOverview } from './types';
 
 /**
  * The card «Live-TV» of the administration's overview (LA-20, 15 section 3.17): state, receivers,
- * viewers, disturbed channels and the FFmpeg containment, with the way to LA-01. It stands only
+ * viewers, running recordings (stage 5, a number), disturbed channels and the FFmpeg containment,
+ * with the way to LA-01. It stands only
  * while a source exists (the dashboard leaves `live` out before).
  */
 export function LiveCard({ live, overview }: { live: DashboardLive; overview?: LiveOverview }) {
@@ -33,6 +34,12 @@ export function LiveCard({ live, overview }: { live: DashboardLive; overview?: L
           ],
           [t('admin.live.overview.strip.ingests'), number.format(live.ingests)],
           [t('admin.live.overview.strip.viewers'), number.format(live.viewers)],
+          // Running recordings as a number only, never a title or an account (stage 5, DR-17).
+          ...(live.recordings !== undefined
+            ? ([
+                [t('admin.live.overview.strip.recordings'), number.format(live.recordings)],
+              ] as const)
+            : []),
           [t('admin.live.channels.status.disturbed'), number.format(live.disturbed)],
           // The reason for «Eingeschränkt» without a disturbed channel (contract 1.50.0).
           ...(notPermitted > 0

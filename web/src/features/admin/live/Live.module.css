@@ -644,3 +644,54 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* The share of a quota in «Belegung je Konto» (LA-16, stage 5): the bar and its percent. */
+.share {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-width: 8rem;
+}
+
+.share > [role='progressbar'] {
+  flex: 1;
+}
+
+/* LA-01 «Ressourcen»: the heading of the bars of the storage locations, apart from the facts. */
+.meterHead {
+  margin: var(--sc-space-2) 0 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+/* LA-16 «Belegung je Konto» in the automatic layout: every column but the account takes the width
+   of its content, a header wraps between its words (the longest, «Geplant, nächste 7 Tage», would
+   widen its column beyond the room of the rest). */
+.usageTable th[scope='col'] {
+  white-space: normal;
+}
+
+/* The account takes what the others leave, down to nothing: its address ends in «…» there (a
+   width of 0 that the cell's 100 % overrides, so the address adds nothing to the least width). */
+.usageTable th[scope='row'] {
+  width: 100%;
+  max-width: 0;
+}
+
+/* A size, a forecast: one line, never «200» above «GB». */
+.figure {
+  white-space: nowrap;
+}
+
+/* LA-16 «Belegung je Konto»: the address of an account on one line, never broken inside a word; where
+   its column is short it ends in «…». */
+.email {
+  display: block;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

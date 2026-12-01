@@ -30,6 +30,7 @@ import type {
   LiveStorageCheck,
   LiveStorageLocation,
   LiveStorageRenewal,
+  LiveStorageRole,
 } from './types';
 import styles from './Live.module.css';
 
@@ -37,7 +38,9 @@ const STEPS = ['folder', 'checks', 'contents', 'confirm'] as const;
 type Step = (typeof STEPS)[number];
 
 interface MoveStorageDialogProps {
-  /** The location in use; none while its set-up failed. */
+  /** «Timeshift» (stage 4) or, since stage 5, «Aufnahmen»; Timeshift without it. */
+  role?: LiveStorageRole;
+  /** The location in use; none while its set-up failed (or, for recordings, none was chosen). */
   location: LiveStorageLocation | undefined;
   /** The own cap of LA-15 in bytes; 0 = the factory cap, which the server computes anew. */
   ownCapBytes: number;
@@ -56,6 +59,7 @@ interface MoveStorageDialogProps {
  * dialog says why and asks for an explicit confirmation, which goes along with the move.
  */
 export function MoveStorageDialog({
+  role = 'timeshift',
   location,
   ownCapBytes,
   onClose,
@@ -72,26 +76,52 @@ export function MoveStorageDialog({
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [showUnconfirmed, setShowUnconfirmed] = useState(false);
   // Free space changes: every opening of the dialog reads the folders anew.
-  const candidates = useQuery({ ...liveStorageCandidatesQuery, staleTime: 0, gcTime: 0 });
+  const listed = useQuery({ ...liveStorageCandidatesQuery(role), staleTime: 0, gcTime: 0 });
+  const recordings = role === 'recordings';
+  // The server marks the folder of «Timeshift» as `current`; for «Aufnahmen» the folder in use is
+  // the one of its location (stage 5).
+  const candidates = {
+    ...listed,
+    data: recordings
+      ? listed.data?.map((entry) => ({ ...entry, current: entry.path === location?.path }))
+      : listed.data,
+  };
   // The chosen folder is the missing one in use: it is set up again, nothing moves.
   const renew = folder?.current === true;
-  const validate = useMutation({ mutationFn: validateLiveStorage });
+  const validate = useMutation({
+    mutationFn: (folderPath: string) => validateLiveStorage(folderPath, role),
+  });
   const renewal = validate.isPending ? undefined : validate.data?.renewal;
   const move = useMutation({
-    mutationFn: setLiveStorage,
+    mutationFn: (target: { path: string; confirmation?: string }) =>
+      setLiveStorage({ ...target, role }),
     onSuccess: async (moved) => {
+      // The location in use of the role is the new one; an earlier location «Aufnahmen» shows as
+      // `read_only` with the next answer.
       queryClient.setQueryData(
         liveStorageQuery.queryKey,
         (was) =>
           was && {
             ...was,
-            locations: [...was.locations.filter((entry) => entry.role !== moved.role), moved],
+            locations: [
+              ...was.locations.filter(
+                (entry) => entry.role !== moved.role || entry.status === 'read_only',
+              ),
+              moved,
+            ],
           },
       );
       onMessage(
-        t(renew ? 'admin.live.storage.move.renew.done' : 'admin.live.storage.move.done', {
-          path: moved.path,
-        }),
+        t(
+          renew
+            ? recordings
+              ? 'admin.live.storage.move.recordings.renewDone'
+              : 'admin.live.storage.move.renew.done'
+            : recordings
+              ? 'admin.live.storage.move.recordings.done'
+              : 'admin.live.storage.move.done',
+          { path: moved.path },
+        ),
       );
       onClose();
       // The factory cap is another one now, and the health of the overview.
@@ -129,11 +159,17 @@ export function MoveStorageDialog({
     move.mutate(renewal ? { path, confirmation: renewal.confirmation } : { path });
   };
   const stepName = (entry: Step) =>
-    t(
-      renew
-        ? `admin.live.storage.move.renew.steps.${entry}`
-        : `admin.live.storage.move.steps.${entry}`,
-    );
+    recordings && entry === 'contents'
+      ? t(
+          renew
+            ? 'admin.live.storage.move.recordings.renewContentsStep'
+            : 'admin.live.storage.move.recordings.contentsStep',
+        )
+      : t(
+          renew
+            ? `admin.live.storage.move.renew.steps.${entry}`
+            : `admin.live.storage.move.steps.${entry}`,
+        );
 
   // «Hier neu einrichten» never takes the first focus (review 13): it comes after the other
   // folders, and when it is the only one, the heading of the step has the focus instead.
@@ -154,7 +190,17 @@ export function MoveStorageDialog({
         // A move on its way finishes first: it may already have happened on the server.
         if (!open && !move.isPending) onClose();
       }}
-      title={t(renew ? 'admin.live.storage.move.renew.title' : 'admin.live.storage.move.title')}
+      title={t(
+        renew
+          ? recordings
+            ? 'admin.live.storage.move.recordings.renewTitle'
+            : 'admin.live.storage.move.renew.title'
+          : recordings
+            ? location
+              ? 'admin.live.storage.move.recordings.title'
+              : 'admin.live.storage.move.recordings.titleFirst'
+            : 'admin.live.storage.move.title',
+      )}
       initialFocus='[role="option"]'
     >
       <div className={styles.wizard}>
@@ -184,18 +230,26 @@ export function MoveStorageDialog({
           <>
             {sandbox && (
               <Notice live={false} title={t('admin.live.storage.move.sandboxTitle')}>
-                {t('admin.live.storage.move.sandbox')}
+                {t(
+                  recordings
+                    ? 'admin.live.storage.move.recordings.sandbox'
+                    : 'admin.live.storage.move.sandbox',
+                )}
               </Notice>
             )}
             <Text variant="caption" tone="secondary">
-              {t('admin.live.storage.move.folderHelp')}
+              {t(
+                recordings
+                  ? 'admin.live.storage.move.recordings.folderHelp'
+                  : 'admin.live.storage.move.folderHelp',
+              )}
             </Text>
-            {candidates.error ? (
+            {listed.error ? (
               <Notice
                 tone="danger"
-                title={storageProblem(t, candidates.error)}
+                title={storageProblem(t, listed.error)}
                 actions={
-                  <AriaButton icon="refresh" onPress={() => void candidates.refetch()}>
+                  <AriaButton icon="refresh" onPress={() => void listed.refetch()}>
                     {t('common.retry')}
                   </AriaButton>
                 }
@@ -205,7 +259,11 @@ export function MoveStorageDialog({
             ) : (
               <>
                 <PathList
-                  label={t('admin.live.storage.move.folders')}
+                  label={t(
+                    recordings
+                      ? 'admin.live.storage.move.recordings.folders'
+                      : 'admin.live.storage.move.folders',
+                  )}
                   items={folders.map((entry) => ({
                     id: entry.path,
                     name: entry.path,
@@ -267,6 +325,7 @@ export function MoveStorageDialog({
                 renew={renew}
                 renewal={renewal}
                 ownCapBytes={ownCapBytes}
+                recordings={recordings}
                 locale={locale}
               />
             )}
@@ -293,14 +352,54 @@ export function MoveStorageDialog({
 
         {step === 'contents' && renew && (
           <>
-            <Text variant="caption">{t('admin.live.storage.move.renew.contents')}</Text>
+            <Text variant="caption">
+              {t(
+                recordings
+                  ? 'admin.live.storage.move.recordings.renewContents'
+                  : 'admin.live.storage.move.renew.contents',
+              )}
+            </Text>
             <Text variant="caption">
               <span className={styles.path}>{path}</span>
             </Text>
           </>
         )}
 
-        {step === 'contents' && !renew && (
+        {step === 'contents' && !renew && recordings && (
+          <>
+            <Text variant="caption">
+              {t(
+                location
+                  ? 'admin.live.storage.move.recordings.contents'
+                  : 'admin.live.storage.move.recordings.contentsFirst',
+              )}
+            </Text>
+            {location && (
+              <FactList
+                facts={[
+                  [
+                    t('admin.live.storage.move.old'),
+                    <span key="old" className={styles.path}>
+                      {location.path}
+                    </span>,
+                  ],
+                  [
+                    t('admin.live.storage.move.new'),
+                    <span key="new" className={styles.path}>
+                      {path}
+                    </span>,
+                  ],
+                  [
+                    t('admin.live.storage.move.recordings.stays'),
+                    formatBytes(location.usedBytes, locale),
+                  ],
+                ]}
+              />
+            )}
+          </>
+        )}
+
+        {step === 'contents' && !renew && !recordings && (
           <>
             <Text variant="caption">{t('admin.live.storage.move.contents')}</Text>
             <Text variant="caption" tone="secondary">
@@ -333,7 +432,13 @@ export function MoveStorageDialog({
           <>
             <Text variant="caption">
               {t(
-                renew ? 'admin.live.storage.move.renew.confirm' : 'admin.live.storage.move.confirm',
+                renew
+                  ? recordings
+                    ? 'admin.live.storage.move.recordings.renewConfirm'
+                    : 'admin.live.storage.move.renew.confirm'
+                  : recordings
+                    ? 'admin.live.storage.move.recordings.confirm'
+                    : 'admin.live.storage.move.confirm',
               )}
             </Text>
             <Text variant="caption">
@@ -524,6 +629,7 @@ function CheckResults({
   renew,
   renewal,
   ownCapBytes,
+  recordings,
   locale,
 }: {
   checks: readonly LiveStorageCheck[];
@@ -531,6 +637,8 @@ function CheckResults({
   renew: boolean;
   renewal: LiveStorageRenewal | undefined;
   ownCapBytes: number;
+  /** The checks of a folder for «Aufnahmen» (stage 5): no buffers, other notes. */
+  recordings: boolean;
   locale: string;
 }) {
   const { t } = useTranslation();
@@ -596,7 +704,21 @@ function CheckResults({
           </div>
         </BandPanel>
       )}
-      {hints.includes('tmpfs') && (
+      {hints.includes('tmpfs') && recordings && (
+        <Notice tone="warning" live={false} title={t('admin.live.storage.move.tmpfsTitle')}>
+          {t('admin.live.storage.move.recordings.tmpfs')}
+        </Notice>
+      )}
+      {hints.includes('timeshift') && (
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.live.storage.move.recordings.sameTitle')}
+        >
+          {t('admin.live.storage.move.recordings.same')}
+        </Notice>
+      )}
+      {hints.includes('tmpfs') && !recordings && (
         <Notice tone="warning" live={false} title={t('admin.live.storage.move.tmpfsTitle')}>
           {t('admin.live.storage.move.tmpfs', {
             size: formatBytes(folder?.totalBytes ?? free, locale),

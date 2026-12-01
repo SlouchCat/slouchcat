@@ -358,6 +358,10 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	if s.running != nil {
 		n := s.running.ChannelViewers(channelID)
 		out.RunningViewers = &n
+		if rr, ok := s.running.(RecordingRunning); ok {
+			r := rr.ChannelRecordings(channelID)
+			out.RunningRecordings = &r
+		}
 	}
 	if out.EPG, err = s.channelEPG(ctx, channelID); err != nil {
 		return model.AdminLiveChannel{}, err
@@ -367,6 +371,9 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 			SourceName: st.SourceName, NameInSource: st.NameInSource, Site: st.Site.String, Scheme: st.Scheme,
 			Format: st.Format.String, State: st.State, StateSince: time.UnixMilli(st.StateSince), LastError: st.LastError.String,
 			MissingSince: msTime(st.MissingSince)})
+		if rr, ok := s.running.(RecordingRunning); ok {
+			out.Streams[len(out.Streams)-1].OutOfStreamTracks = rr.StreamTracks(channelID, st.ID)
+		}
 	}
 	return out, nil
 }

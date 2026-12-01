@@ -24,6 +24,12 @@
 #      «Timeshift»; plan of stage 4, section 3): the same for its acceptance criteria, the cross
 #      tests, the end to end test of P9 and its e2e spec against the real server, and the test
 #      fake of the contract (livetimeshiftfake_test.go) is gone.
+#   9. stage 5 (private recordings: the location «Aufnahmen», the writers, the planner, quota and
+#      access, the hold «Aufnahme», the playback of a recording, the right «Aufnahmen» and the replaced
+#      PIN, the messages, the administration, the EPG reconcile; plan of stage 5, section 5): the same
+#      for its acceptance criteria, the cross tests, the wiring test of main, the end to end test of
+#      P12 and its e2e spec against the real server, and the test fake of the contract
+#      (liverecordingfake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -440,10 +446,135 @@ done
 [ ! -e "$root/server/internal/api/livetimeshiftfake_test.go" ] ||
   fail "stage 4: the test fake livetimeshiftfake_test.go still stands in for the timeshift (plan of stage 4, R-8)"
 
+# 9. Stage 5: AK-L | file below the repository | test function or grep:TEXT. The parts without CI
+#    (CT, device, measurement) are named in the pull request and in docs/dev/CURRENT_STATUS.md.
+stage_5=(
+  "AK-L-279|server/internal/store/migration00099_test.go|TestMigration00099LiveRecordings"
+  "AK-L-160|server/internal/store/migration00099_test.go|TestMigration00099LiveRecordings"
+  "AK-L-160|server/internal/auth/live_record_rights_test.go|TestLiveRecordTruthTable"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-286|server/internal/api/contract_live_recordings_test.go|TestLiveRecordingContractShape"
+  "AK-L-173|server/internal/api/contract_live_recordings_test.go|TestLiveRecordingContractShape"
+  "AK-L-330|server/internal/api/contract_live_recordings_test.go|TestLiveRecordingFlow"
+  "AK-L-330|server/internal/live/dvr/service_test.go|TestDvrPlanSingleIdempotent"
+  "AK-L-032|server/internal/live/storage/recordings_test.go|TestStorageRecordingsMissing"
+  "AK-L-150|server/internal/live/storage/recordings_test.go|TestStorageRecordingsSetUp"
+  "AK-L-156|server/internal/live/storage/recordings_test.go|TestStorageRecordingsOrphans"
+  "AK-L-262|server/internal/live/storage/recordings_test.go|TestStorageRecordingsMissing"
+  "AK-L-159|server/internal/live/storage/recordings_test.go|TestStorageRecordingsMoveReadOnly"
+  "AK-L-216|server/internal/live/storage/recordings_test.go|TestStorageRecordingsMoveReadOnly"
+  "AK-L-216|server/internal/live/dvr/admin_test.go|TestDvrAdminAccountUsage"
+  "AK-L-277|server/internal/live/storage/recordings_test.go|TestStorageRecordingsOrphans"
+  "AK-L-148|server/internal/library/liveroots_test.go|TestLibraryRefusesLiveRecordingRoots"
+  "AK-L-148|server/cmd/slouchcat/live_recordings_wire_test.go|TestNewLiveTVWiresTheRecordings"
+  "AK-L-014|server/internal/live/dvr/writer_test.go|TestDvrWriterOriginalBytes"
+  "AK-L-015|server/internal/live/dvr/writer_sim_livetest_test.go|TestDvrWriterSimulatorAllTracks"
+  "AK-L-027|server/internal/live/dvr/writer_gaps_test.go|TestDvrWriterOutageGap"
+  "AK-L-027|server/internal/live/dvr/writer_gaps_test.go|TestDvrWriterStorageFullGap"
+  "AK-L-027|server/internal/live/dvr/recover_test.go|TestDvrWriterShutdownAndRecover"
+  "AK-L-142|server/internal/live/dvr/writer_gaps_test.go|TestDvrWriterOutageGap"
+  "AK-L-144|server/internal/live/dvr/recover_test.go|TestDvrWriterShutdownAndRecover"
+  "AK-L-182|server/internal/live/dvr/recover_test.go|TestDvrWriterRecoverOpenPart"
+  "AK-L-370|server/internal/live/dvr/writer_test.go|TestDvrWriterOutOfStreamTracks"
+  "AK-L-370|server/internal/live/recording_holds_test.go|TestRecordingStreamOutOfStreamTracks"
+  "AK-L-012|server/internal/live/dvr/planner_test.go|TestDvrPlanRunsWithoutUser"
+  "AK-L-016|server/internal/live/dvr/access_test.go|TestDvrPlanAccessMatrix"
+  "AK-L-017|server/internal/live/dvr/quota_test.go|TestDvrPlanQuota"
+  "AK-L-130|server/internal/live/dvr/service_test.go|TestDvrPlanInstant"
+  "AK-L-131|server/internal/live/dvr/service_test.go|TestDvrPlanSingleIdempotent"
+  "AK-L-132|server/internal/live/dvr/service_test.go|TestDvrPlanManual"
+  "AK-L-135|server/internal/live/dvr/planner_test.go|TestDvrPlanChangeRunningActsOnFuture"
+  "AK-L-137|server/internal/live/dvr/service_test.go|TestDvrPlanConflicts"
+  "AK-L-141|server/internal/live/dvr/service_test.go|TestDvrPlanPurge"
+  "AK-L-143|server/internal/live/dvr/service_test.go|TestDvrPlanRetention"
+  "AK-L-145|server/internal/live/dvr/planner_test.go|TestDvrPlanRestart"
+  "AK-L-146|server/internal/live/dvr/service_rights_test.go|TestDvrPlanDeleteProfile"
+  "AK-L-163|server/internal/live/dvr/access_test.go|TestDvrPlanAccessMatrix"
+  "AK-L-164|server/internal/live/dvr/access_test.go|TestDvrPlanAccessMatrix"
+  "AK-L-199|server/internal/live/dvr/access_test.go|TestDvrPlanPrimaryWithoutLiveTV"
+  "AK-L-278|server/internal/live/dvr/planner_test.go|TestDvrPlanClockJump"
+  "AK-L-288|server/internal/live/dvr/jobs_test.go|TestDvrPlanJobsPauseKeepsRecording"
+  "AK-L-288|server/internal/api/live_cross_test.go|TestLiveJobTypes"
+  "AK-L-322|server/internal/live/dvr/service_rights_test.go|TestDvrPlanDeleteProfile"
+  "AK-L-322|server/internal/live/dvr/quota_test.go|TestDvrPlanQuotaRace"
+  "AK-L-356|server/internal/live/dvr/service_test.go|TestDvrPlanInstant"
+  "AK-L-362|server/internal/live/dvr/quota_test.go|TestDvrPlanMaxConcurrent"
+  "AK-L-364|server/internal/live/dvr/access_test.go|TestDvrPlanAccessMatrix"
+  "AK-L-368|server/internal/live/dvr/access_test.go|TestDvrPlanOwnWithoutRight"
+  "AK-L-029|server/internal/live/dvr/service_rights_test.go|TestDvrPlanRightRevoked"
+  "AK-L-029|server/internal/auth/live_record_rights_test.go|TestLiveRecordChangedHook"
+  "AK-L-013|server/internal/live/recording_holds_test.go|TestRecordingStreamConsumer"
+  "AK-L-081|server/internal/live/recording_holds_test.go|TestRecordingStreamReader"
+  "AK-L-136|server/internal/live/recording_holds_test.go|TestRecordingStreamNeverFreesConsumers"
+  "AK-L-147|server/internal/live/recording_holds_test.go|TestRecordingStreamChannelDisabled"
+  "AK-L-065|server/internal/live/recording_holds_test.go|TestRecordingStreamStartFirst"
+  "AK-L-024|server/internal/live/recording_holds_test.go|TestRecordingStreamFreesDurable"
+  "AK-L-360|server/internal/live/recording_holds_test.go|TestRecordingStreamHighestNumber"
+  "AK-L-313|server/internal/live/recording_holds_test.go|TestRecordingStreamBreakAndEndNow"
+  "AK-L-315|server/internal/live/recording_holds_test.go|TestRecordingStreamWaitsAndReturns"
+  "AK-L-274|server/internal/live/recording_holds_test.go|TestRecordingStreamShutdown"
+  "AK-L-140|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayFinishedVOD"
+  "AK-L-140|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayRunningGrows"
+  "AK-L-263|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayAccess"
+  "AK-L-266|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayAccess"
+  "AK-L-195|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayStartAndProgress"
+  "SM-36|server/internal/live/recording_play_livetest_test.go|TestRecordingPlayEnds"
+  "AK-L-357|server/internal/auth/live_record_rights_test.go|TestProfilePinReplaced"
+  "AK-L-366|server/internal/auth/live_record_rights_test.go|TestProfilePinReplaced"
+  "AK-L-366|server/internal/notify/live_recordings_test.go|TestProfilePinChangedInTheBell"
+  "AK-L-223|server/internal/auth/live_record_rights_test.go|TestLiveRecordAccountQuota"
+  "AK-L-328|server/internal/notify/live_recordings_test.go|TestLiveRecordingMessages"
+  "AK-L-350|server/internal/notify/live_recordings_test.go|TestLiveRecordingMessages"
+  "AK-L-365|server/internal/notify/live_recordings_test.go|TestLiveRecordingBellOnly"
+  "AK-L-153|server/internal/live/dvr/admin_test.go|TestDvrAdminAccountUsage"
+  "AK-L-165|server/internal/live/overview_recordings_test.go|TestRecordingAdminStreams"
+  "AK-L-222|server/internal/live/overview_recordings_test.go|TestRecordingAdminStreams"
+  "AK-L-226|server/internal/live/dvr/admin_test.go|TestDvrAdminUpdateImpactWindow"
+  "AK-L-275|server/internal/live/dvr/admin_test.go|TestDvrAdminUpdateImpactWindow"
+  "AK-L-201|server/internal/live/overview_recordings_test.go|TestOverviewRecordings"
+  "AK-L-214|server/internal/live/catalog/config_recordings_test.go|TestConfigRecordings"
+  "AK-L-115|server/internal/live/dvr/reconcile_test.go|TestReconcileRecordingNeverGuesses"
+  "AK-L-138|server/internal/live/dvr/reconcile_test.go|TestReconcileRecordingRunningTable"
+  "AK-L-022|server/internal/live/catalog/merge_recordings_test.go|TestMergeRecordingsImportKeepsAppointments"
+  "AK-L-323|server/internal/live/catalog/merge_recordings_test.go|TestMergeRecordingsImportRenumbered"
+  "AK-L-281|server/internal/config/compose_live_test.go|TestComposeLiveRecordings"
+  "Ende zu Ende 5|server/internal/api/live_recordings_sim_livetest_test.go|TestLiveRecordingsSim"
+  "Querschnitt 5|server/internal/api/live_recordings_cross_test.go|TestLiveRecordingsAdminOnly"
+  "Querschnitt 5|server/internal/api/live_recordings_cross_test.go|TestLiveRecordingsAccessMatrix"
+  "Querschnitt 5|server/internal/api/live_recordings_cross_test.go|TestLiveRecordingsAdministrationNamesNone"
+  "Querschnitt 5|server/internal/api/live_recordings_cross_test.go|TestLiveRunningRecordings"
+  "Querschnitt 5|server/internal/api/live_recordings_cross_test.go|TestLiveRecordingsOverviewMeter"
+  "Querschnitt 5|server/internal/api/contract_live_recordings_test.go|TestLiveRecordingStorageSandbox"
+  "Verdrahtung 5|server/cmd/slouchcat/live_recordings_wire_test.go|TestNewLiveTVWiresTheRecordings"
+  "Verdrahtung 5|server/internal/live/recording_wire_test.go|TestRecordingWireSingleStream"
+  "Verdrahtung 5|server/internal/live/catalog/running_recordings_test.go|TestRunningRecordings"
+  "Regel 13|server/internal/live/storage/recordings_test.go|TestSandboxRecordingsLocationStaysInCache"
+  "Regel 13|server/internal/live/storage/recordings_test.go|TestSandboxRecordingOrphansRefused"
+  "Regel 13|server/internal/live/dvr/dvp_sandbox_test.go|TestSandboxRecordingPurgeOutsideCacheSkipped"
+  "Regel 13|server/internal/live/dvr/dvp_sandbox_test.go|TestSandboxRecordingPurgeLookupRefused"
+  "Regel 13|server/internal/live/dvr/sandbox_test.go|TestSandboxRecordingWriterOnlyBelowOpenedRoot"
+  "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
+  "AK-L-148|web/e2e/live-recordings-server.spec.ts|grep:AK-L-148"
+  "Ende zu Ende 5|web/e2e/live-recordings-server.spec.ts|grep:startFreshServer"
+  "Regression 5|server/internal/store/frozen_livetv_aufnahmen_test.go|frozenLiveTVAufnahmenCoversTheStage"
+)
+for row in "${stage_5[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif [[ $fn == grep:* ]]; then
+    grep -qF -- "${fn#grep:}" "$root/$file" || fail "$ak: $file does not name ${fn#grep:}"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/liverecordingfake_test.go" ] ||
+  fail "stage 5: the test fake liverecordingfake_test.go still stands in for the recordings (plan of stage 5, R-9)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
   "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2," \
-  "${#stage_3[@]} tests of stage 3, ${#stage_4[@]} tests of stage 4"
+  "${#stage_3[@]} tests of stage 3, ${#stage_4[@]} tests of stage 4, ${#stage_5[@]} tests of stage 5"

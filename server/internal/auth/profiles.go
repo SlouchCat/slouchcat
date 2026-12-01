@@ -142,7 +142,7 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	// The switch «Live-TV» starts from the one definition of a profile with an age limit (07 4.4,
 	// DR-01): off with one, on without; the primary profile may set it either way, also beyond the
 	// account's switch, where it has no effect until the account gets it (07 4.2, liveCapped). The
-	// switch «Timeshift» starts from the same function (07 3.11, RD-05).
+	// switches «Timeshift» and «Aufnahmen» start from the same function (07 3.11, RD-05).
 	p.CanLiveTv = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
 	if in.CanLiveTV != nil {
 		p.CanLiveTv = boolInt(*in.CanLiveTV)
@@ -150,6 +150,10 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	p.CanLiveTimeshift = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
 	if in.CanLiveTimeshift != nil {
 		p.CanLiveTimeshift = boolInt(*in.CanLiveTimeshift)
+	}
+	p.CanLiveRecord = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
+	if in.CanLiveRecord != nil {
+		p.CanLiveRecord = boolInt(*in.CanLiveRecord)
 	}
 	// Preferences that are not sent start from the profile's language (F-12).
 	prefs := initialPrefs(p.Language)
@@ -286,6 +290,13 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	if err := q.UpdateProfile(ctx, p); err != nil {
 		return model.Profile{}, fmt.Errorf("update profile: %w", err)
 	}
+	// An age limit on a profile with a PIN ends what the PIN guarded, like a replaced PIN (M-1).
+	guardLost := row.ID != session.Profile.ID && pinGuardLost(row, row.MaxRating, int64(acc.MaxRating), p.MaxRating, int64(acc.MaxRating))
+	if guardLost {
+		if err := pinGuardEnds(ctx, q, row.ID, p.Now); err != nil {
+			return model.Profile{}, err
+		}
+	}
 	// A rating that crosses 18 sets the right itself (the trigger of migration 00086, ADR 0045), and
 	// a canRequest sent with it is the client's old value: the rating wins, nothing is refused.
 	if crossed := (row.MaxRating >= model.MaxRatingAge) != (p.MaxRating >= model.MaxRatingAge); crossed {
@@ -295,9 +306,9 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 			return model.Profile{}, err
 		}
 	}
-	// The switches «Live-TV» and «Timeshift» are the primary profile's alone; the rating never
-	// changes them (A-5, RD-05).
-	liveBefore, timeshiftBefore := row.CanLiveTv, row.CanLiveTimeshift
+	// The switches «Live-TV», «Timeshift» and «Aufnahmen» are the primary profile's alone; the rating
+	// never changes them (A-5, RD-05).
+	liveBefore := liveSwitches{tv: row.CanLiveTv, timeshift: row.CanLiveTimeshift, record: row.CanLiveRecord}
 	if in.CanLiveTV != nil && boolInt(*in.CanLiveTV) != row.CanLiveTv {
 		row.CanLiveTv = boolInt(*in.CanLiveTV)
 		if err := q.SetProfileCanLiveTv(ctx, appq.SetProfileCanLiveTvParams{CanLiveTv: row.CanLiveTv, Now: p.Now, ID: row.ID}); err != nil {
@@ -308,6 +319,12 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 		row.CanLiveTimeshift = boolInt(*in.CanLiveTimeshift)
 		if err := q.SetProfileCanLiveTimeshift(ctx, appq.SetProfileCanLiveTimeshiftParams{CanLiveTimeshift: row.CanLiveTimeshift, Now: p.Now, ID: row.ID}); err != nil {
 			return model.Profile{}, fmt.Errorf("set live timeshift right: %w", err)
+		}
+	}
+	if in.CanLiveRecord != nil && boolInt(*in.CanLiveRecord) != row.CanLiveRecord {
+		row.CanLiveRecord = boolInt(*in.CanLiveRecord)
+		if err := q.SetProfileCanLiveRecord(ctx, appq.SetProfileCanLiveRecordParams{CanLiveRecord: row.CanLiveRecord, Now: p.Now, ID: row.ID}); err != nil {
+			return model.Profile{}, fmt.Errorf("set live record right: %w", err)
 		}
 	}
 	if err := q.DeleteProfileLibraries(ctx, row.ID); err != nil {
@@ -325,7 +342,11 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	row.MetadataLanguage = p.MetadataLanguage
 	row.MaxBitrateKbps, row.MaxHeight, row.MaxStreams, row.WatchLimitMinutes = p.MaxBitrateKbps, p.MaxHeight, p.MaxStreams, p.WatchLimitMinutes
 	row.AudioLanguages, row.SubtitleMode, row.SubtitleLanguages = p.AudioLanguages, p.SubtitleMode, p.SubtitleLanguages
-	s.liveSwitchesChanged(ctx, acc.ID, row.ID, liveBefore, row.CanLiveTv, timeshiftBefore, row.CanLiveTimeshift)
+	if guardLost {
+		s.pinGuardEnded(ctx, acc.ID, []int64{row.ID}, "age limit set")
+	}
+	s.liveSwitchesChanged(ctx, acc.ID, row.ID, liveBefore,
+		liveSwitches{tv: row.CanLiveTv, timeshift: row.CanLiveTimeshift, record: row.CanLiveRecord})
 	return toProfile(row, libs, acc), nil
 }
 
@@ -489,6 +510,8 @@ func (s *Service) libraryChoice(ctx context.Context, acc model.Account, all bool
 
 // SetProfilePIN sets or replaces the PIN of a profile of the account and clears its lock counters.
 // Every new PIN gets a new pin_salt, so offline verifiers of the old PIN stop working (AN-19).
+// Replacing the PIN of another profile without an age limit is no longer silent (stage 5, E-28-63
+// (b), NF-5; storePIN); setting a first PIN changes nothing else.
 func (s *Service) SetProfilePIN(ctx context.Context, session model.Session, id int64, pin string) error {
 	if err := requirePrimary(session); err != nil {
 		return err
@@ -508,11 +531,12 @@ func (s *Service) SetProfilePIN(ctx context.Context, session model.Session, id i
 	if err != nil {
 		return err
 	}
-	return s.storePIN(ctx, row.ID, sql.NullString{String: hash, Valid: true}, salt)
+	return s.storePIN(ctx, session, row.ID, sql.NullString{String: hash, Valid: true}, salt)
 }
 
 // RemoveProfilePIN removes the PIN of a profile of the account together with its salt (the
-// separate offline PIN stays); a profile without PIN is fine.
+// separate offline PIN stays); a profile without PIN is fine. Removing the PIN of another profile
+// without an age limit is no longer silent (storePIN).
 func (s *Service) RemoveProfilePIN(ctx context.Context, session model.Session, id int64) error {
 	if err := requirePrimary(session); err != nil {
 		return err
@@ -521,12 +545,20 @@ func (s *Service) RemoveProfilePIN(ctx context.Context, session model.Session, i
 	if err != nil {
 		return notFoundOr(err, "get profile")
 	}
-	return s.storePIN(ctx, row.ID, sql.NullString{}, sql.NullString{})
+	return s.storePIN(ctx, session, row.ID, sql.NullString{}, sql.NullString{})
 }
 
 // storePIN writes the PIN hash and the salt of the normal PIN (both NULL to remove) and resets the
 // lock counters of the profile.
-func (s *Service) storePIN(ctx context.Context, profileID int64, hash, salt sql.NullString) error {
+//
+// The primary profile (session) replacing or removing the existing PIN of another profile without
+// an age limit (07 4.4) ends the choice of that profile, not the sign-in (stage 5, E-28-63 (b), NF-5,
+// SM-57, 07 10.6): in the same transaction every session of the account that has it chosen falls
+// back to the profile picker (browser session, app token and device token stay valid, the next
+// scoped request is 403 profile_required), and the profile gets the bell entry profile_pin_changed;
+// after the commit the hook of WithProfilePinReplaced ends its live playback. A first PIN, a change
+// of the primary profile's own PIN and the PIN of a profile with an age limit stay as before.
+func (s *Service) storePIN(ctx context.Context, session model.Session, profileID int64, hash, salt sql.NullString) error {
 	s.pinMu.Lock()
 	defer s.pinMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -535,7 +567,16 @@ func (s *Service) storePIN(ctx context.Context, profileID int64, hash, salt sql.
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := s.write.WithTx(tx)
-	if err := q.SetProfilePin(ctx, appq.SetProfilePinParams{ID: profileID, PinHash: hash, Now: s.now().UnixMilli()}); err != nil {
+	// Read in the transaction, under the PIN lock: whether there was a PIN is what this change
+	// replaces, not what a request before it saw.
+	row, err := q.GetProfileOfAccount(ctx, appq.GetProfileOfAccountParams{ID: profileID, AccountID: session.Account.ID})
+	if err != nil {
+		return notFoundOr(err, "get profile")
+	}
+	now := s.now().UnixMilli()
+	replaced := row.PinHash.Valid && row.IsDefault == 0 && row.ID != session.Profile.ID &&
+		!model.AgeLimited(int(row.MaxRating), session.Account.MaxRating)
+	if err := q.SetProfilePin(ctx, appq.SetProfilePinParams{ID: profileID, PinHash: hash, Now: now}); err != nil {
 		return fmt.Errorf("set pin: %w", err)
 	}
 	if err := q.SetProfilePinSalt(ctx, appq.SetProfilePinSaltParams{ID: profileID, PinSalt: salt}); err != nil {
@@ -544,10 +585,54 @@ func (s *Service) storePIN(ctx context.Context, profileID int64, hash, salt sql.
 	if err := q.DeletePinAttemptsByProfile(ctx, profileID); err != nil {
 		return fmt.Errorf("reset pin attempts: %w", err)
 	}
+	if replaced {
+		if err := pinGuardEnds(ctx, q, profileID, now); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+	if replaced {
+		s.pinGuardEnded(ctx, session.Account.ID, []int64{profileID}, "pin replaced")
+	}
 	return nil
+}
+
+// pinGuardEnds ends what the PIN of a profile without an age limit guarded, inside the transaction
+// of the change (E-28-63 (b), NF-5, SM-57): every session of the account that has the profile chosen
+// falls back to the profile picker (the sign-in stays), and the profile gets the bell entry
+// profile_pin_changed. pinGuardEnded runs after the commit.
+func pinGuardEnds(ctx context.Context, q *appq.Queries, profileID, now int64) error {
+	if _, err := q.ClearSessionsProfile(ctx, nullInt(profileID)); err != nil {
+		return fmt.Errorf("detach sessions: %w", err)
+	}
+	if err := q.InsertProfilePinChanged(ctx, appq.InsertProfilePinChangedParams{ProfileID: profileID, Now: now}); err != nil {
+		return fmt.Errorf("pin changed notification: %w", err)
+	}
+	return nil
+}
+
+// pinGuardEnded logs the end of the PIN guard of profiles after the commit and runs the hook of
+// WithProfilePinReplaced for each (it ends their live playback, interpretation Z-21).
+func (s *Service) pinGuardEnded(ctx context.Context, accountID int64, profileIDs []int64, why string) {
+	for _, id := range profileIDs {
+		// Warn and not Info: the project keeps no audit table, these lines are the trace (SM-41).
+		s.log.WarnContext(ctx, "profile pin guard ended", "account_id", accountID, "profile_id", id, "reason", why)
+		if s.profilePinReplaced != nil {
+			s.profilePinReplaced(ctx, accountID, id)
+		}
+	}
+}
+
+// pinGuardLost reports whether a change of the rating takes the protection of a profile's PIN
+// against the primary profile away (security review stage 5, M-1, decision of the coordinator): a
+// profile with a PIN that is not the primary profile had no age limit before and has one after (07
+// 4.4). With an age limit the primary profile could replace the PIN silently and lift the limit
+// again, so the lowering counts as a replacement (E-28-63 (b), NF-5).
+func pinGuardLost(p appq.Profile, ratingBefore, accountBefore, ratingAfter, accountAfter int64) bool {
+	return p.PinHash.Valid && p.IsDefault == 0 &&
+		!model.AgeLimited(int(ratingBefore), int(accountBefore)) && model.AgeLimited(int(ratingAfter), int(accountAfter))
 }
 
 // DeleteProfile deletes a profile of the account with its progress. The primary profile returns
@@ -591,8 +676,15 @@ func (s *Service) DeleteProfile(ctx context.Context, session model.Session, id i
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	// First wishes, then live (RD-13, 07 10.6).
 	if s.profileDeleting != nil {
 		if err := s.profileDeleting(ctx, session.Account.ID, row.ID, tx); err != nil {
+			return err
+		}
+	}
+	var liveAfter func(context.Context)
+	if s.liveProfileDeleting != nil {
+		if liveAfter, err = s.liveProfileDeleting(ctx, session.Account.ID, row.ID, tx); err != nil {
 			return err
 		}
 	}
@@ -601,6 +693,9 @@ func (s *Service) DeleteProfile(ctx context.Context, session model.Session, id i
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
+	}
+	if liveAfter != nil {
+		liveAfter(ctx)
 	}
 	// The activity log keeps nothing of the profile (concept 11); see DeleteAccount.
 	if end != nil { // a stream opened by a request that was already past its checks

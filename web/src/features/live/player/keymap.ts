@@ -10,7 +10,7 @@ import {
 // jump in per cent means nothing for live TV; N/P and Page↑/Page↓ change the channel, C opens the
 // channel list. Pause (Space, K, Enter on the picture), seeking (←/→ ±10 s, with Shift ±60 s) and
 // back to live (L, End) need a session buffer (stage 4): without one they only say so. G opens the
-// guide over the picture (stage 2); the recording (R) comes with stage 5.
+// guide over the picture (stage 2); R records (stage 5, LD-04), only where the server offers it.
 
 export type LiveKeyAction =
   | { kind: 'zap'; step: -1 | 1 }
@@ -24,6 +24,7 @@ export type LiveKeyAction =
         | 'toLive'
         | 'channelList'
         | 'guide'
+        | 'record'
         | 'info'
         | 'mute'
         | 'audio'
@@ -43,6 +44,7 @@ const letters: Record<string, LiveKeyAction> = {
   p: { kind: 'zap', step: -1 },
   c: { kind: 'channelList' },
   g: { kind: 'guide' },
+  r: { kind: 'record' },
   i: { kind: 'info' },
   m: { kind: 'mute' },
   t: { kind: 'audio' },
@@ -92,6 +94,9 @@ export const LIVE_SHIFT_KEY_HELP = [
   { keys: ['←', '→'], text: 'seek' },
   { keys: ['L'], text: 'toLive' },
 ] as const;
+
+/** The key of the recording, in the help panel only with the right «Aufnahmen» (stage 5). */
+export const LIVE_RECORD_KEY_HELP = [{ keys: ['R'], text: 'record' }] as const;
 
 /** The keys of the help panel, in the order of the key map. */
 export const LIVE_KEY_HELP = [

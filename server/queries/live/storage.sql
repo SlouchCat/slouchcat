@@ -51,3 +51,56 @@ SELECT * FROM live_storage_cleanup ORDER BY id;
 
 -- name: DeleteLiveStorageCleanup :exec
 DELETE FROM live_storage_cleanup WHERE id = @id;
+
+-- The location "Aufnahmen" (stage 5, 11 10, E-28-51 (A)). There is no row until the administrator
+-- chooses a folder (interpretation Z-3). A move sets the row in use read_only: its recordings play
+-- and are deleted there, a running one writes its parts there to the end, and the row goes once no
+-- part points to it any more (parts reference live_storage without cascade).
+
+-- name: ListLiveStorageReadOnly :many
+SELECT * FROM live_storage WHERE role = @role AND status = 'read_only' ORDER BY id;
+
+-- name: ListLiveStorageRolePaths :many
+-- The folders of every location of a role, active and read_only (the hook of package library,
+-- AK-L-148).
+SELECT path FROM live_storage WHERE role = @role ORDER BY id;
+
+-- name: SetLiveStorageReadOnly :exec
+UPDATE live_storage SET status = 'read_only' WHERE role = @role AND status = 'active';
+
+-- name: ReactivateLiveStorage :one
+-- A read_only location becomes the one in use again: same folder, same marker, its parts stay.
+UPDATE live_storage
+SET status = 'active', fs_type = @fs_type, device_no = sqlc.narg('device_no'), reserve_bytes = @reserve_bytes,
+    reserve_pct = sqlc.narg('reserve_pct'), cap_bytes = sqlc.narg('cap_bytes'), health = @health,
+    health_since = @health_since, checked_at = @checked_at
+WHERE id = @id AND status = 'read_only'
+RETURNING *;
+
+-- name: ListLiveStorageAtPath :many
+SELECT * FROM live_storage WHERE role = @role AND path = @path ORDER BY id;
+
+-- name: MoveLiveRecordingPartsToStorage :exec
+-- A folder set up again under a new marker (renewal) is the same folder: its parts go along.
+UPDATE live_recording_parts SET storage_id = @to_id WHERE storage_id = @from_id;
+
+-- name: DeleteLiveStorageReadOnlyEmpty :execrows
+DELETE FROM live_storage
+WHERE id = @id AND status = 'read_only'
+  AND NOT EXISTS (SELECT 1 FROM live_recording_parts AS p WHERE p.storage_id = @id);
+
+-- name: UpdateLiveStorageCap :exec
+-- The limit "insgesamt hoechstens" of a location "Aufnahmen" (11 8.3); NULL is none.
+UPDATE live_storage SET cap_bytes = sqlc.narg('cap_bytes') WHERE id = @id;
+
+-- name: SumLiveRecordingPartBytesAt :one
+-- The secured bytes of the parts on a location (11 8.3, LA-16 usedBytes).
+SELECT CAST(coalesce(sum(bytes), 0) AS INTEGER) AS bytes FROM live_recording_parts WHERE storage_id = @storage_id;
+
+-- name: ListLiveRecordingIDs :many
+-- Every recording with a row, also one being deleted: its folder is never an orphan (11 10.7).
+SELECT id FROM live_recordings;
+
+-- name: LiveRecordingExists :one
+-- Asked again right before the files of an orphan folder go (review N-1).
+SELECT EXISTS (SELECT 1 FROM live_recordings WHERE id = @id) AS found;

@@ -71,6 +71,11 @@ type LiveProgramme struct {
 	CanRemind   bool
 	ReminderID  string
 	MoreAirings []LiveProgrammeCard
+	// Stage 5 (contract 1.52.0): CanRecord is the server's decision on «Aufnehmen» (rule 12),
+	// RecordingID and RecordingState the recording of the active profile of this programme.
+	CanRecord      bool
+	RecordingID    string
+	RecordingState string
 }
 
 // LiveGuideQuery is a request of getLiveGuide: the window and one page of the channels of the
@@ -168,7 +173,13 @@ type NotificationLive struct {
 	At          time.Time
 	PreviousAt  time.Time
 	LeadMinutes *int
-	Reason      string // missing, moved
+	Reason      string // missing, moved; for a recording its fail, cancel or gap reason
+	// ProfileName names the profile of an entry of the primary profile about another profile
+	// (live_quota_rejected_profile, stage 5); empty otherwise.
+	ProfileName string
+	// Count is the number of cancelled appointments of live_channel_gone (the channel was deleted;
+	// eighth amendment to question 37); 0 otherwise.
+	Count int
 }
 
 // LiveNotifyTitles is the switch of the active profile for titles in reminders outside the bell

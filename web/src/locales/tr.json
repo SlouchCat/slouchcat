@@ -2439,6 +2439,7 @@
         "hasSource": "Kanalın hâlâ bir kaynağı var. Yalnızca kaynağı olmayan veya kaybolan kanallar silinebilir.",
         "active": "Kanal etkin. Önce kapatın.",
         "conflict": "Mevcut durumda bu mümkün değil.",
+        "mergeRecording": "Kaldırılan kanallardan biri şu anda kayıt yapıyor. Birleştirme, kayıt bittikten sonra yapılabilir.",
         "noOtherSource": "Bu kanalın, Slouchcat’in şu anda geçebileceği başka bir kaynağı yok.",
         "defaultSchedule": "Varsayılan zamanlama silinemez. Önce başka bir varsayılan seçin."
       },
@@ -2562,7 +2563,8 @@
           "channel_deferred": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: {{reason}} Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
           "source_not_permitted_one": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
           "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
-          "storage_problem": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bir sorun bildiriyor."
+          "storage_problem": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bir sorun bildiriyor.",
+          "recording_budget_low": "{{time}} saatinden beri bayt bütçesi, süren tüm kayıtların asgari parçalarını karşılamıyor: kayıtlar rezervsiz çalışıyor. “Alım” altında “Başlatma ara bellekleri için bellek” değerini artırın."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -2581,6 +2583,13 @@
           "full": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri dolu. Yeni ara bellek başlamıyor, canlı yayın sürüyor.",
           "missing": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bulunamıyor. Yeni ara bellek başlamıyor, canlı yayın sürüyor.",
           "unwritable": "“Zaman kaydırma” depolama konumuna {{time}} saatinden beri yazılamıyor. Yeni ara bellek başlamıyor, canlı yayın sürüyor."
+        },
+        "recordingStorage": {
+          "low": "“Kayıtlar” depolama konumu {{time}} saatinden beri neredeyse dolu.",
+          "full": "“Kayıtlar” depolama konumu {{time}} saatinden beri dolu. Slouchcat yeni bir şey kaydetmiyor, süren kayıtlarda boşluk var.",
+          "missing": "“Kayıtlar” depolama konumu {{time}} saatinden beri bulunamıyor. Slouchcat başka hiçbir yere yazmıyor; süren kayıtlarda boşluk var.",
+          "unwritable": "“Kayıtlar” depolama konumuna {{time}} saatinden beri yazılamıyor.",
+          "not_set_up": "Kayıtlar için depolama konumu ayarlanmamış. Siz bir klasör seçene kadar hiçbir kayıt başlamaz."
         }
       },
       "overview": {
@@ -2606,7 +2615,12 @@
           "ingestsDeferred_other": "bunların {{number}} tanesi ertelendi",
           "timeshift": "Zaman kaydırma",
           "timeshiftNote_one": "{{number}} ara bellek çalışıyor",
-          "timeshiftNote_other": "{{number}} ara bellek çalışıyor"
+          "timeshiftNote_other": "{{number}} ara bellek çalışıyor",
+          "recordings": "Kayıtlar",
+          "recordingsValue_one": "{{number}} sürüyor",
+          "recordingsValue_other": "{{number}} sürüyor",
+          "recordingsScheduled": "{{number}} planlı",
+          "recordingsNoLocation": "depolama konumu ayarlanmamış"
         },
         "state": {
           "ready": "Hazır",
@@ -2632,8 +2646,15 @@
           "precaution": "Önleyici alım",
           "precautionValue_one": "İzleyicisiz {{number}} giriş",
           "precautionValue_other": "İzleyicisiz {{number}} giriş",
+          "preloadNoRoom": "Yer olmadığı için atlanan ön yüklemeler",
+          "preloadNoRoomValue_one": "Sunucu başladığından beri {{number}} kez",
+          "preloadNoRoomValue_other": "Sunucu başladığından beri {{number}} kez",
           "timeshift": "Zaman kaydırma ara bellekleri",
-          "timeshiftOf": "Zaman kaydırma ara bellekleri: {{usage}}"
+          "timeshiftOf": "Zaman kaydırma ara bellekleri: {{usage}}",
+          "recordings": "Kayıtların yazma ara bellekleri",
+          "storage": "Depolama konumları",
+          "recordingStorage": "Kayıtlar",
+          "recordingStorageOf": "Kayıtlar: {{usage}}"
         },
         "epg": {
           "title": "Program verisi",
@@ -2644,6 +2665,14 @@
           "sources": "Kaynaklar",
           "warnings": "Uyarılar",
           "without": "Program verisi olmayan etkin kanallar"
+        },
+        "recordings": {
+          "title": "Kayıtlar",
+          "open": "Kayıtlar ve depolama",
+          "running": "Şu an sürenler",
+          "scheduled": "Planlı",
+          "concurrent": "Eş zamanlı sınır",
+          "location": "Depolama konumu"
         }
       },
       "sources": {
@@ -2703,6 +2732,8 @@
         },
         "removeRunning_one": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatma 5 saniye içinde sona erer.",
         "removeRunning_other": "Şu anda bu kaynak üzerinden {{count}} izleyici izliyor. Oynatmalar 5 saniye içinde sona erer.",
+        "removeRecordings_one": "Şu anda bu kaynak üzerinden {{count}} kayıt sürüyor. Kayıtta boşluk oluşur ve mümkünse kanalın başka bir kaynağına geçer.",
+        "removeRecordings_other": "Şu anda bu kaynak üzerinden {{count}} kayıt sürüyor. Kayıtlarda boşluk oluşur ve mümkünse kanalın başka bir kaynağına geçerler.",
         "removeKept": "Tutulan kanallarda favoriler ve eşleştirmeler korunur.",
         "viewersChanged_one": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
         "viewersChanged_other": "Şimdi bu kaynak üzerinden {{count}} izleyici izliyor. Kontrol edip yeniden onaylayın.",
@@ -2976,6 +3007,7 @@
         "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
         "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
         "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
+        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir.",
         "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
         "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu.",
         "held": {
@@ -3001,8 +3033,7 @@
         },
         "wouldMissNote": "Bu kanallar yeni listede yok. Liste bekletildiği sürece izleyiciler onları görmeye devam eder.",
         "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir."
+        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur."
       },
       "channels": {
         "title": "Kanallar",
@@ -3081,6 +3112,9 @@
         "disableBody_one": "{{count}} izleyici en fazla 12 saat izlemeye devam eder. Gizlemek bir güvenlik önlemi değildir.",
         "disableBody_other": "{{count}} izleyici en fazla 12 saat izlemeye devam eder. Gizlemek bir güvenlik önlemi değildir.",
         "disable": "Gizle",
+        "disableNoViewers": "Gizlemek bir güvenlik önlemi değildir.",
+        "disableRecordings_one": "{{count}} kayıt sonuna kadar devam eder.",
+        "disableRecordings_other": "{{count}} kayıt sonuna kadar devam eder.",
         "disableAndEnd": "Gizle ve hemen sonlandır",
         "tabs": {
           "label": "Kanallar, gruplar ve kopyalar",
@@ -3211,6 +3245,7 @@
           "reason": "Neden",
           "runtime": "Çalışma süresi",
           "viewers": "İzleyiciler",
+          "recordings": "Kayıtlar",
           "bitrate": "Bit hızı",
           "actions": "İşlemler"
         },
@@ -3233,7 +3268,8 @@
           "scheduledNamed": "Zamanlama: “{{name}}”",
           "automatic": "Otomatik",
           "preload": "Ön yüklendi",
-          "check": "Denetim"
+          "check": "Denetim",
+          "recording": "Kayıt"
         },
         "viewers_one": "{{count}} izleyici",
         "viewers_other": "{{count}} izleyici",
@@ -3279,7 +3315,9 @@
         "nextSource": "Kaynağı değiştir",
         "nextSourceLabel": "{{name}}: sonraki kaynağa geç",
         "switching": "{{name}} sonraki kaynağa geçiyor.",
-        "shifted": "zaman kaydırmalı"
+        "shifted": "zaman kaydırmalı",
+        "recordingsRunning": "sürüyor",
+        "stopRecordings": "Süren kayıtlarda boşluk oluşur."
       },
       "diagnostics": {
         "title": "İzleme ve tanılama",
@@ -3411,14 +3449,6 @@
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
         "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
-        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
-        "takeSingle": "Hedef olarak al",
-        "takeNewSingle": "Yeni adresi al",
         "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
@@ -3569,11 +3599,11 @@
           "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
           "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
           "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
-          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
           "several": "Sonraki her hedefi aynı şekilde girin.",
-          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
+          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
           "saveWizard": "İzni onaylayın ve “{{next}}” seçeneğini seçin. Hedefler ancak “{{apply}}” ile kaydedilir; bunu ilk “{{check}}” işleminden en geç {{minutes}} dakika sonra yapın.",
           "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir.",
+          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
           "widenGroup_one": "Hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar varsa hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
           "widenGroup_other": "{{count}} hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar bulunan her hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
           "widenFar_one": "Hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
@@ -3602,10 +3632,18 @@
           "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
         },
         "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
+        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
         "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
         "interfaceMissing": "Arabirim seçilmedi",
         "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
-        "summaryNoInterface": "arabirim eksik"
+        "summaryNoInterface": "arabirim eksik",
+        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "takeSingle": "Hedef olarak al",
+        "takeNewSingle": "Yeni adresi al"
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -3792,6 +3830,8 @@
         "becomesBackup": "“{{name}}” {{rank}}. yedek kaynak olur.",
         "favoritesMoved_one": "{{number}} favori “{{name}}” kanalına geçer.",
         "favoritesMoved_other": "{{number}} favori “{{name}}” kanalına geçer.",
+        "scheduledMoved_one": "{{number}} planlı kayıt “{{name}}” kanalına geçer.",
+        "scheduledMoved_other": "{{number}} planlı kayıt “{{name}}” kanalına geçer.",
         "duplicatesDropped_one": "Profilde kalan kanal zaten bulunduğu için {{number}} yinelenen kayıt kaldırılır.",
         "duplicatesDropped_other": "Profillerde kalan kanal zaten bulunduğu için {{number}} yinelenen kayıt kaldırılır.",
         "viewers_one": "Şu anda {{number}} izleyici, kaldırılan kanallardan birini izliyor. Birleştirmeyle oynatma 5 saniye içinde sona erer.",
@@ -4221,6 +4261,7 @@
           "cardChecks": "Duran kanalların denetimi",
           "idleCheck": "Duran kanalları denetle",
           "idleCheckHelp": "Favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla.",
+          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler.",
           "idleCheckEvery_one": "saatte bir",
           "idleCheckEvery_other": "{{count}} saatte bir",
           "idleCheckOff": "kapalı",
@@ -4233,8 +4274,7 @@
           "toDiagnostics": "Tanılama",
           "saved": "Alım ayarları kaydedildi.",
           "sourcesMeta": "Ön yükleme: {{max}} kaynaktan {{number}} tanesi",
-          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta",
-          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler."
+          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta"
         },
         "overHalfTitle": "Kalıcı olarak ve zamanlamaya göre alınan kanallar girişlerin yarısından fazlasını kullanıyor.",
         "overHalfBody": "Bunlardan biri izleyicisiz çalışırsa yeni izleyicilere yer açar; kalıcı alımda o zaman boşluklar oluşur.",
@@ -4339,9 +4379,9 @@
         "comesBack": "Kabul 60 saniye boyunca başarılı olacak duruma gelir gelmez Slouchcat kanalı kendiliğinden başlatır."
       },
       "notPermitted": {
-        "body": "Bu bir arıza değil. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
         "title_one": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
         "title_other": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "body": "Bu bir arıza değil. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
         "badge_one": "İzin verilmeyen: {{number}}",
         "badge_other": "İzin verilmeyen: {{number}}",
         "label": "İzin verilmedi",
@@ -4355,10 +4395,11 @@
         "stillWaitingAll_other": "Kapalı olanlarla birlikte: {{number}}."
       },
       "storage": {
-        "title": "Zaman kaydırma ve depolama",
-        "intro": "İzleyicilerin ne kadar geriye sarabileceği, ara belleklerinin ne kadar yer kapladığı ve nerede tutulduğu. Yalnızca toplamları görürsünüz, bir profilin ara belleğini asla.",
+        "title": "Kayıtlar ve depolama",
+        "intro": "Kayıtların ve zaman kaydırmanın nasıl çalıştığı, ne kadar yer kapladığı ve nerede durduğu. Yalnızca toplamları görürsünüz; tek bir kaydı veya bir profilin ara belleğini asla.",
         "tabs": {
           "label": "Görünüm",
+          "dvr": "Kayıtlar",
           "timeshift": "Zaman kaydırma",
           "storage": "Depolama"
         },
@@ -4455,6 +4496,7 @@
           "timeshiftUsage": "Zaman kaydırma ara belleklerinin kullanımı",
           "usageOf": "{{used}} / en fazla {{max}}",
           "timeshift": "Zaman kaydırma",
+          "recordings": "Kayıtlar",
           "since": "{{state}}, {{time}} saatinden beri",
           "kind": "Tür",
           "kinds": {
@@ -4474,7 +4516,17 @@
           "change": "Konumu değiştir…",
           "changeCap": "Üst sınırı değiştir",
           "none": "Zaman kaydırma için bir depolama konumu kurulmamış. Yeni izleyiciler zaman kaydırması olmadan izler. Bir klasör seçin.",
-          "notResponding": "Yanıt vermiyor"
+          "notResponding": "Yanıt vermiyor",
+          "recordingsUsage": "Kayıtların kullandığı alan",
+          "usageOn": "{{used}} / {{max}}",
+          "recordingsChecked": "“Kayıtlar” depolama konumu denetlendi: {{state}}.",
+          "choose": "Konum seç…",
+          "cap": "Toplamda en fazla",
+          "noCap": "sınır yok",
+          "recordingsNone": "Kayıtlar için henüz depolama konumu ayarlanmamış. Siz bir klasör seçene kadar hiçbir kayıt başlamaz.",
+          "readOnly": "Önceki konumlar, boşalana kadar salt okunur. Buradaki kayıtlar oynatılmaya devam edebilir; Slouchcat hiçbir şeyi taşımaz.",
+          "readOnlyList": "Kayıtların önceki konumları",
+          "readOnlyUsed": "Kayıtlar: {{size}}"
         },
         "limits": {
           "title": "Rezerv ve dolu sürücüler",
@@ -4508,7 +4560,24 @@
           "done_one": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
           "done_other": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
           "doneNone": "Temizlenecek bir şey yoktu.",
-          "notResponding": "Bir depolama konumu yanıt vermedi. Orada hâlâ dosyalar olabilir; Slouchcat konum yeniden yanıt verir vermez bunları temizler."
+          "notResponding": "Bir depolama konumu yanıt vermedi. Orada hâlâ dosyalar olabilir; Slouchcat konum yeniden yanıt verir vermez bunları temizler.",
+          "recordingOrphans_one": "Sahipsiz kayıt dosyaları: {{number}}",
+          "recordingOrphans_other": "Sahipsiz kayıt dosyaları: {{number}}",
+          "recordingTitle": "Sahipsiz kayıt dosyaları",
+          "recordingBody": "“Kayıtlar” konumlarında hiçbir kayda ait olmayan dosyaları Slouchcat her gün ve “Denetle” ile yalnızca sayar. Bunlar yalnızca siz burada onaylarsanız silinir. Bir kaydın dosyalarına asla dokunulmaz.",
+          "recordingNone": "Sahipsiz kayıt dosyası yok.",
+          "recordingCount_one": "{{number}} sahipsiz dosya, {{size}}.",
+          "recordingCount_other": "{{number}} sahipsiz dosya, {{size}}.",
+          "recordingDelete": "Sahipsiz kayıt dosyalarını sil…",
+          "recordingAskTitle_one": "{{number}} sahipsiz kayıt dosyası silinsin mi?",
+          "recordingAskTitle_other": "{{number}} sahipsiz kayıt dosyası silinsin mi?",
+          "recordingAsk": "Toplam {{size}}. Hiçbir kayda ait değiller. Bu işlem geri alınamaz.",
+          "recordingConfirm": "Kalıcı olarak sil",
+          "recordingDeleted_one": "{{number}} sahipsiz kayıt dosyası silindi ({{size}}).",
+          "recordingDeleted_other": "{{number}} sahipsiz kayıt dosyası silindi ({{size}}).",
+          "recordingChanged_one": "Hiçbir şey silinmedi: sayı değişti, şimdi {{number}} dosya var. Dosyayı denetleyip yeniden silin.",
+          "recordingChanged_other": "Hiçbir şey silinmedi: sayı değişti, şimdi {{number}} dosya var. Dosyaları denetleyip yeniden silin.",
+          "recordingSandbox": "Test modunda Slouchcat önbellek klasörünün dışında hiçbir şey silmez."
         },
         "move": {
           "title": "“Zaman kaydırma” depolama konumunu değiştir",
@@ -4634,7 +4703,163 @@
             "markerWarn": "Öyleyse başka bir klasör seçin. Yalnızca artık kimse ona ihtiyaç duymuyorsa onaylayın.",
             "rowDrive": "Doğru sürücü olup olmadığı kanıtlanamıyor.",
             "rowMarker": "Klasörde başka bir depolama konumunun işaret dosyası var."
+          },
+          "recordings": {
+            "title": "“Kayıtlar” depolama konumunu değiştir",
+            "titleFirst": "“Kayıtlar” depolama konumunu seç",
+            "renewTitle": "“Kayıtlar” depolama konumunu yeniden kur",
+            "folders": "Kayıtlar için klasörler",
+            "folderHelp": "Konteynerde yazılabilir olarak bağlanmış klasörler arasından seçebilirsiniz. Kayıtlar için büyük bir sürücü uygundur. Slouchcat, bir şey değişmeden önce seçilen klasörü denetler.",
+            "sandbox": "Bu sunucu bir kopyadır. Asıl sunucunun klasörlerine dokunmaması için kayıtlar burada yalnızca bu sunucunun önbellek klasöründe durabilir.",
+            "contentsStep": "Mevcut kayıtlar",
+            "renewContentsStep": "Ne olur",
+            "contents": "Yeni kayıtlar yeni konuma gider; süren bir kayıt eski konumda tamamlanır. Mevcut kayıtlar eski konumda oynatılmaya devam edebilir. Eski konum boşalana kadar “salt okunur” olarak listede kalır. Slouchcat hiçbir kaydı taşımaz.",
+            "contentsFirst": "Kayıtlar için henüz bir konum yok. Bundan sonra tüm yeni kayıtlar bu klasöre gider.",
+            "stays": "Eski konumda kalır",
+            "confirm": "Yeni kayıtlar bundan sonra şu klasöre gider:",
+            "done": "Yeni kayıtlar artık {{path}} klasörüne gidiyor.",
+            "renewContents": "Slouchcat bu klasörde yeni bir işaret dosyası, yani klasörü tanımasını sağlayan küçük bir dosya oluşturur. Ardından yeniden bu klasöre yazar.",
+            "renewConfirm": "Slouchcat kayıtların konumunu bu klasörde yeniden kurar:",
+            "renewDone": "Kayıtların konumu {{path}} klasöründe yeniden kuruldu.",
+            "tmpfs": "RAM diskteki kayıtlar bellek kaplar ve yeniden başlatmada kaybolur. Kayıtlar için bir sürücü daha uygundur.",
+            "sameTitle": "Zaman kaydırma ile aynı konum",
+            "same": "Bu klasör zaten “Zaman kaydırma” depolama konumu olarak kullanılıyor. Bu olabilir; ikisi alanı paylaşır."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Kayıtlar için depolama konumu ayarlanmamış",
+            "body": "Siz bir klasör seçene kadar hiçbir kayıt başlamaz: planlı kayıtlar başlama saatinde başarısız olur, anlık kayıtlar reddedilir. Slouchcat asla kendiliğinden konum seçmez."
+          },
+          "low": {
+            "title": "“Kayıtlar” depolama konumu neredeyse dolu",
+            "body": "Boş alan rezerve yaklaşıyor. Yer açın ya da daha büyük bir sürücü seçin. Kayıt şimdilik normal çalışıyor."
+          },
+          "full": {
+            "title": "“Kayıtlar” depolama konumu dolu",
+            "body": "Boş alan rezerve ulaştı. Slouchcat yeni bir şey kaydetmiyor, süren kayıtlarda boşluk oluşuyor. Kendiliğinden hiçbir şey silmez. İlgili profiller ve ana profilleri bir bildirim alır. Yer açın: kayıt ardından kendiliğinden devam eder."
+          },
+          "missing": {
+            "title": "“Kayıtlar” depolama konumu bulunamıyor",
+            "body": "Slouchcat klasörü, işaret dosyasını (Slouchcat klasörü bu dosyadan tanır) ya da klasörün bulunduğu sürücüyü bulamıyor. Bir sürücü bağlı olmayabilir. Slouchcat alttaki diske veya başka bir klasöre yazmaz: süren kayıtlarda boşluk oluşur, yenileri başlamaz. Bir sürücü eksikse önce onu bağlayın; Slouchcat 30 saniyede bir denetler ve ardından yazmaya devam eder."
+          },
+          "unwritable": {
+            "title": "“Kayıtlar” depolama konumu yazılabilir değil",
+            "body": "Slouchcat klasörde dosya oluşturamıyor ve başka bir klasöre geçmiyor. Süren kayıtlarda boşluk oluşur, yenileri başlamaz. Klasörün izinlerini denetleyin."
+          },
+          "notResponding": {
+            "title": "“Kayıtlar” depolama konumu yanıt vermiyor",
+            "body": "Sürücü 20 saniyeden uzun süredir yanıt vermiyor; örneğin takılan bir ağ paylaşımı. Bu sürede Slouchcat yeni parça yazmaz; süren kayıtlarda boşluk oluşur."
+          }
+        },
+        "dvr": {
+          "missing": "Bu sunucu kayıtlar için ayar sağlamıyor.",
+          "principleTitle": "Kayıtlar nasıl çalışır",
+          "principleSummary": "özgün kalite, profil başına özel, hesap başına kota",
+          "principle": {
+            "quality": "Kayıtlar sinyali yeniden kodlamadan, özgün kalitesinde saklar. Alınan tüm ses ve altyazı parçaları korunur.",
+            "retention": "Saklama süresi yalnızca yeni bir kaydın formunu önceden dolduran bir öneridir. Yalnızca bir profilin kendisinin ayarladığı şey otomatik olarak silinir.",
+            "quota": "Bir hesabın kotası dolduğunda Slouchcat kayıt yapmaz ve bunu profile ve ana profile bildirir. Süren bir kayıt, kotayı aşsa bile sonuna kadar sürer; ardından yeni kayıtlar reddedilir.",
+            "unattended": "Kayıtlar kimse oturum açmamışken de çalışır. Yönetici olarak başkalarının kayıtlarının başlıklarını, kanallarını veya saatlerini asla görmezsiniz."
+          },
+          "figures": "Sayılarla kayıtlar",
+          "running": "Şu an sürenler",
+          "scheduled": "Planlı",
+          "concurrent": "Aynı anda en fazla",
+          "noLimit": "Sınır yok",
+          "ownLimit": "Sınır",
+          "card": "Kayıtlar için varsayılanlar",
+          "pre": "Varsayılan erken başlama",
+          "preHelp": "Yeni bir kayıt başlangıçtan bu kadar önce başlar. Her kayıt, oluşturulduğu değeri korur.",
+          "post": "Varsayılan geç bitirme",
+          "postHelp": "Yeni bir kayıt bitişten sonra bu kadar süre devam eder.",
+          "noPadding": "Yok",
+          "retention": "Önerilen saklama süresi",
+          "retentionHelp": "Yalnızca bir öneri. Her profil süreyi kayıt başına kendisi seçer.",
+          "retentionForever": "Profil silene kadar",
+          "retentionDays_one": "{{count}} gün",
+          "retentionDays_other": "{{count}} gün",
+          "instant": "En uzun anlık kayıt “ben durdurana kadar”",
+          "instantHelp": "Bundan sonra anlık kayıt kendiliğinden biter.",
+          "followEpg": "Planlı kayıtları program değişikliklerine uyarla",
+          "followEpgHelp": "Süren kayıtlar uzatılır, asla kısaltılmaz.",
+          "warmup": "Saniye cinsinden ısınma süresi",
+          "warmupHelp": "Alım, erken başlama süresi başlamadan {{seconds}} saniye önce başlar; böylece ilk görüntü zamanında hazır olur.",
+          "warmupRange": "Isınma süresini {{min}} ile {{max}} saniye arasında bir tam sayı olarak girin.",
+          "maxConcurrent": "En fazla eş zamanlı kayıt",
+          "maxConcurrentHelp": "Sağlayıcıyı değil, donanımı korur. Sayıya ulaşıldığında yeni bir kayıt başlamaz ve “Sunucu meşgul” olarak bildirilir. Süren bir kayıt bu yüzden asla bitmez.",
+          "maxConcurrentNumber": "Aynı anda en fazla",
+          "concurrentRange": "Sayıyı 1 ile {{max}} arasında bir tam sayı olarak girin.",
+          "timeZone": "Sunucu saat dilimi",
+          "timeZoneHelp": "Slouchcat bu saat diliminde planlar. Yalnızca gösterim.",
+          "rights": "Kimler kayıt yapabilir",
+          "rightsHelp": "Bunu hesap başına, kotayla birlikte ayarlarsınız; profilleri için ana profil karar verir.",
+          "rightsValue_one": "Canlı TV’li {{count}} hesaptan {{number}}",
+          "rightsValue_other": "Canlı TV’li {{count}} hesaptan {{number}}",
+          "toStorage": "Depolama konumu, sınırlar ve varsayılan kota “Depolama” altında",
+          "saved": "Kayıtlar için varsayılanlar kaydedildi. Önceden planlanan kayıtlar kendi değerlerini korur."
+        },
+        "recordingLimits": {
+          "title": "Kayıtlar",
+          "timeshift": "Zaman kaydırma",
+          "cap": "Kayıtlar toplamda en fazla",
+          "capHelp": "Tüm hesaplar birlikte. Sınır yoksa yalnızca rezervin üzerindeki boş alan geçerlidir.",
+          "capNone": "Sınır yok",
+          "capOwn": "Özel sınır",
+          "capGb": "GB cinsinden kayıt sınırı",
+          "noLocation": "Sınırı ve rezervi, kayıtlar için bir depolama konumu kurulduktan sonra ayarlarsınız.",
+          "quota": "Hesap başına varsayılan kota (GB)",
+          "quotaHelp": "Varsayılan 20 GB; 8 Mbit/sn’de yaklaşık 5,5 saat HD. Kendi kotası olmayan her hesap için geçerlidir.",
+          "gbRange": "GB değerini en az {{min}} olan bir sayı olarak girin.",
+          "saved": "Kayıt sınırları kaydedildi."
+        },
+        "recordingReserve": {
+          "bytes": "En az boş bırak: kayıtlar, GB",
+          "bytesHelp": "Varsayılan 20 GB. İki değerden büyük olanı boş kalır.",
+          "pct": "En az boş bırak: kayıtlar, sürücünün yüzdesi (%)",
+          "pctHelp": "Varsayılan %5. 0 ile 50 arasında bir tam sayı.",
+          "noRoomTitle": "Bu rezervin üzerinde kayıtlara yer kalmıyor",
+          "noRoom": "Bu durumda yeni kayıtlar başlamaz, sürenlerde boşluk oluşur.",
+          "noneTitle": "Rezerv yok",
+          "none": "0 GB ve %0 ile kayıtlar sürücüyü tamamen doldurabilir. O zaman bu sürücüde başka hiçbir şeye yer kalmaz."
+        },
+        "usage": {
+          "title": "Hesap başına kullanım",
+          "caption": "Hesap başına kayıtların kullandığı alan",
+          "account": "Hesap",
+          "quota": "Kota",
+          "used": "Kullanılan",
+          "share": "Pay",
+          "shareOf": "{{email}}: kotadaki pay",
+          "recordings": "Kayıtlar",
+          "forecast": "Planlı, önümüzdeki 7 gün",
+          "forecastValue": "yaklaşık {{size}}",
+          "state": "Durum",
+          "states": {
+            "ok": "Normal",
+            "high": "%90’dan itibaren",
+            "full": "Dolu"
+          },
+          "actions": "İşlemler",
+          "change": "Kotayı değiştir…",
+          "changeLabel": "Kotayı değiştir… ({{email}})",
+          "empty": "Henüz hiçbir hesabın kaydı yok. “Kayıtlar” hakkına sahip bir hesap kayıt yaptığında kullanımı burada görünür. Hakları ve kotayı hesaplarda ayarlarsınız.",
+          "sums": "Ayrılan {{assigned}} · kullanılan {{used}}.",
+          "sumsOf": "Ayrılan {{assigned}} / {{room}} · kullanılan {{used}}.",
+          "privacy": "Kayıtların başlıklarını, profillerini, kanallarını ve saatlerini görmezsiniz.",
+          "overbookedTitle": "Kotalar depolama alanını aşıyor",
+          "overbooked": "Tüm hesaplar kotalarını doldurmadığı sürece buna izin verilir. Depolama dolduğunda Slouchcat yeni bir şey kaydetmez ve kendiliğinden hiçbir şey silmez.",
+          "dialogTitle": "Kota: {{email}}",
+          "dialogLead_one": "Kayıtlar şu anda {{size}} yer kaplıyor ({{number}} kayıt). Yönetici olarak bundan fazlasını görmezsiniz.",
+          "dialogLead_other": "Kayıtlar şu anda {{size}} yer kaplıyor ({{number}} kayıt). Yönetici olarak bundan fazlasını görmezsiniz.",
+          "quotaGb": "GB cinsinden kota",
+          "quotaHelp": "Hesabın profilleri kotayı paylaşır. Boş bırakılırsa varsayılan kota geçerlidir: {{size}}.",
+          "quotaRange": "Kotayı GB cinsinden, en az {{min}} olan bir sayı olarak girin veya alanı boş bırakın.",
+          "belowTitle": "Bugünkü kullanımın altında",
+          "below": "Kullanılan: {{used}}. Hesap yer açana kadar yeni kayıtlar reddedilir. Süren kayıtlar sonuna kadar sürer. Hiçbir şey silinmez.",
+          "save": "Kaydet",
+          "saved": "Kota ({{email}}): {{size}}.",
+          "forecastNone": "planlı bir şey yok"
         }
       }
     },
@@ -5585,7 +5810,8 @@
         "audiobook": "Sesli kitap",
         "podcast": "Podcast",
         "radio": "Radyo",
-        "live": "Canlı TV"
+        "live": "Canlı TV",
+        "recording": "Kayıt"
       },
       "partial": {
         "streams": "İstek yeniden başarılı olana kadar oynatmalar listede eksik kalır.",
@@ -5594,6 +5820,7 @@
       "facts": {
         "device": "Cihaz",
         "quality": "Kalite",
+        "technique": "Teknik",
         "reason": "Neden",
         "format": "Biçim",
         "source": "Kaynak",
@@ -5670,7 +5897,18 @@
         "stopConfirm": "Radyoyu durdur",
         "stopped": "{{profile}} radyosu durduruldu."
       },
-      "live": "Canlı"
+      "live": "Canlı",
+      "private": {
+        "title": "Özel kayıt",
+        "hint": "Başlığını, kanalını ve saatini görmezsiniz.",
+        "stopBody": "Özel kaydın oynatılması cihazda birkaç saniye içinde durur. Kaydın kendisi kalır.",
+        "position": "Bir kayıt oynatıyor"
+      },
+      "technique": {
+        "direct": "Doğrudan",
+        "transcode": "Kod dönüştürme",
+        "transcodeTo": "Kod dönüştürme, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcast’ler",
@@ -6572,7 +6810,7 @@
         "title": "Alım"
       },
       "liveStorage": {
-        "title": "Zaman kaydırma ve depolama"
+        "title": "Kayıtlar ve depolama"
       }
     },
     "server": {
@@ -6782,6 +7020,18 @@
           "command": "deploy klasöründe çalıştırın",
           "deployDir": "<deploy-klasörü>",
           "files": "Compose dosyalarını COMPOSE_FILE yerine -f ile listeliyorsanız aynı -f listesini ekleyin."
+        },
+        "live": {
+          "title": "Kayıtlar sürüyor",
+          "body": "{{what}}. Güncelleme bunları kesintiye uğratır (yaklaşık bir dakikalık boşluk).",
+          "running_one": "{{count}} kayıt sürüyor",
+          "running_other": "{{count}} kayıt sürüyor",
+          "starting_one": "{{count}} kayıt önümüzdeki 15 dakika içinde başlıyor",
+          "starting_other": "{{count}} kayıt önümüzdeki 15 dakika içinde başlıyor",
+          "and": ", ",
+          "confirm": "Yine de güncelle",
+          "later": "Daha sonra",
+          "changedTitle": "Güncellenmedi: bu arada kayıtlar başladı"
         }
       },
       "activity": {
@@ -7580,7 +7830,22 @@
         "timeshift": "Zaman kaydırma",
         "timeshiftHelp": "Duraklatma ve izleyicinin kanala girdiği ana kadar geri sarma.",
         "timeshiftLocked": "Zaman kaydırma için “Canlı TV” gerekir. Önce Canlı TV’yi açın.",
-        "timeshiftRevoke": "Kaydederken Slouchcat profillerin çalışan ara belleklerini siler. O sırada izleyenler canlı izlemeye devam eder."
+        "timeshiftRevoke": "Kaydederken Slouchcat profillerin çalışan ara belleklerini siler. O sırada izleyenler canlı izlemeye devam eder.",
+        "recordings": "Kayıtlar",
+        "recordingsHelp": "Profillerin özel kayıtları, hesabın kotası dahilinde. Profilleri için ana profil karar verir.",
+        "recordingsLocked": "Kayıtlar için “Canlı TV” gerekir. Önce Canlı TV’yi açın.",
+        "recordingsRevoke": "Süren kayıtlar “iptal edildi” olarak sona erer. Planlı kayıtlar askıya alınır. Mevcut kayıtlar saklanmaya devam eder ve kotaya sayılır, ancak hak geri verilene kadar profiller bunları görmez.",
+        "revokeA12": "Ana profil, yaş sınırı olan profillerinin kayıtlarını görmeye ve silmeye devam edebilir, ancak oynatamaz.",
+        "quota": "GB cinsinden kayıt kotası",
+        "quotaHelp": "Boş bırakılırsa varsayılan kota geçerlidir: {{size}}. Hesabın profilleri bunu paylaşır.",
+        "quotaRange": "Kotayı GB cinsinden, en az 0,1 olan bir sayı olarak girin veya alanı boş bırakın.",
+        "usage_one": "Kayıtlar: {{used}} / {{quota}} · {{number}} kayıt",
+        "usage_other": "Kayıtlar: {{used}} / {{quota}} · {{number}} kayıt",
+        "overQuota": "Kullanılan: {{used}}. Hesap yer açana kadar yeni kayıtlar reddedilir. Hiçbir şey silinmez.",
+        "recordingsSummary": "Kayıtlar {{state}} ({{size}})",
+        "recordingsState": "Kayıtlar {{state}}",
+        "timeshiftState": "Zaman kaydırma {{state}}",
+        "quotaElsewhere": "Kotayı değiştir"
       }
     },
     "backup": {
@@ -7669,7 +7934,8 @@
         "summary": "Kaynaklar ve kanallar, ara bellek yok",
         "holds": "Kayıtlar ve ara bellekler yedeğe dahil değildir. Kaynaklar, kanallar, eşleştirmeler ve planlamalar yedeklenir.",
         "secrets": "Gizli bilgiler olmadan alınan bir yedek, kaynakların erişim bilgilerini boşaltır. Geri yüklemeden sonra kaynakların erişimini yeniden girmeniz gerekir.",
-        "epg": "Program verisi ayrı bir dosyada durur ve geri yüklemeden sonra yeniden yüklenir."
+        "epg": "Program verisi ayrı bir dosyada durur ve geri yüklemeden sonra yeniden yüklenir.",
+        "recordings": "Geri yüklemeden sonra planlı kayıtlar kalır. Dosyaları eksik olan kayıtlar, profillerinde “Dosyalar eksik” olarak görünür."
       }
     },
     "restart": {
@@ -8367,14 +8633,24 @@
           "trigger": "EPG kaynağının aralığı, “Şimdi yükle”, bir kaynağın eklenmesi ve “Yine de al”"
         },
         "livetv_epg_reconcile": {
-          "name": "Hatırlatıcıları program değişikliklerine uyarla",
-          "description": "Bir içe aktarmadan sonra hatırlatıcıları yeni program verisiyle karşılaştırır: kayan programlar hatırlatıcılarını yanlarında götürür, kaybolanlar bunu bildirir.",
+          "name": "Hatırlatıcıları ve kayıtları program değişikliklerine uyarla",
+          "description": "Bir içe aktarmadan sonra hatırlatıcıları ve planlı kayıtları yeni program verisiyle karşılaştırır: kayan programlar bunları yanlarında götürür, belirsizleşenler ve kaybolanlar bunu bildirir. Süren kayıtlar yalnızca uzatılır.",
           "trigger": "program verisinin her içe aktarılmasından sonra"
         },
         "livetv_reminder_fire": {
           "name": "Hatırlatıcıyı ilet",
           "description": "Bir programı başlamadan önce zil simgesinde ve hesabın bildirim kanallarında bildirir.",
           "trigger": "her hatırlatıcı için seçilen zamanda"
+        },
+        "livetv_dvr_retention": {
+          "name": "Kayıtların saklama sürelerini uygula",
+          "description": "Saklama süresini profilin kendisinin seçtiği ve süresi dolan kayıtları silinmek üzere serbest bırakır. Süren, planlı, o an oynatılan ve saklanan kayıtlar kalır. Dolu bir depolama alanı veya dolu bir kota asla bir şey silmez.",
+          "trigger": "Saatlik zamanlama"
+        },
+        "livetv_dvr_purge": {
+          "name": "Silinen kayıtların dosyalarını kaldır",
+          "description": "Silinen kayıtların dosyalarını dosya dosya kaldırır; yalnızca “Kayıtlar” konumlarında ve yalnızca bu kayıtların dosyalarını.",
+          "trigger": "bir profil bir kaydı sildikten veya kaydın saklama süresi dolduktan sonra"
         }
       },
       "tabs": {
@@ -8408,7 +8684,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Güncelleme duraklatıldı",
-      "livetvPause": "Duraklatma içe aktarmaları, denetimleri ve hatırlatıcıları durdurur, alımı asla.",
+      "livetvPause": "Duraklatma içe aktarmaları, denetimleri, hatırlatıcıları ve saklama süresi sonunda silmeyi durdurur; alımı ve kayıtları asla.",
       "filter": {
         "label": "Görev türlerini duruma göre filtrele",
         "all": "Tümü",
@@ -9332,7 +9608,9 @@
         "action": "Sil",
         "title": "“{{name}}” profili silinsin mi?",
         "body": "Bu profilin ilerlemesi ve ayarları kaybolur. Bu geri alınamaz.",
-        "confirm": "Profili sil"
+        "confirm": "Profili sil",
+        "recordings_one": "Profilin kaydı da ({{size}}) silinir; hâlâ sürüyorsa önce sona erer.",
+        "recordings_other": "Profilin {{count}} kaydı da ({{size}}) silinir; süren kayıtlar önce sona erer."
       },
       "pin": {
         "set": "PIN ayarla",
@@ -9802,10 +10080,33 @@
       "startsAt": "{{title}}, saat {{time}}, {{channel}} kanalında",
       "movedTo": "{{title}} için yeni başlangıç: saat {{time}}, {{channel}} kanalında",
       "gone": "{{title}} artık yayın akışında yok.",
-      "programme": "Bir program"
+      "programme": "Bir program",
+      "recordingDone": "{{title}} kaydedildi.",
+      "recordingIncomplete": "{{title}} eksik kaydedildi.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} için yeni kayıt zamanı: saat {{time}}, {{channel}} kanalında.",
+      "quotaProfile": "{{profile}} adlı profilin bir kaydı yapılamadı: hesabın depolama alanı dolu.",
+      "quotaProfileTitled": "{{profile}} adlı profil için {{title}} kaydedilmedi: hesabın depolama alanı dolu.",
+      "scheduleUnclear": "{{title}} için program artık net değil. Doğru olanı seçin.",
+      "scheduleConflict": "{{title}} için bir çakışma var.",
+      "recordingDeleted": "Ana profil şu kaydı sildi: {{title}}.",
+      "pinChanged": "PIN’iniz ana profil tarafından değiştirildi.",
+      "channelGone_one": "{{channel}} kanalı kaldırıldı, planlı kaydınız iptal edildi.",
+      "channelGone_other": "{{channel}} kanalı kaldırıldı, {{count}} planlı kayıt iptal edildi."
     },
     "other": "Bildirim",
-    "otherBody": "Uygulamanın bu sürümü bu türü henüz tanımıyor."
+    "otherBody": "Uygulamanın bu sürümü bu türü henüz tanımıyor.",
+    "live_schedule_moved_recording": "Kayıt kaydırıldı",
+    "live_recording_done": "Kayıt tamamlandı",
+    "live_recording_incomplete": "Kayıt eksik",
+    "live_recording_failed": "Kayıt başarısız",
+    "live_recording_rejected": "Kaydedilmedi",
+    "live_quota_rejected_profile": "Kota dolu",
+    "live_schedule_unclear": "Planlı kayıt net değil",
+    "live_schedule_conflict": "Planlı kayıtta çakışma",
+    "live_recording_deleted": "Kayıt silindi",
+    "live_channel_gone": "Kanal kaldırıldı",
+    "profile_pin_changed": "PIN değiştirildi"
   },
   "settings": {
     "devices": {
@@ -9928,7 +10229,9 @@
         "wish_review": "İstekler: onay gerekiyor",
         "help": "Hangi durumlarda ileti gelir.",
         "helpAdmin": "Hangi durumlarda ileti gelir. “Hatalar” yalnızca yöneticiler içindir.",
-        "live_reminder": "Canlı TV: hatırlatıcılar"
+        "live_reminder": "Canlı TV: hatırlatıcılar",
+        "live_recording_done": "Canlı TV: kayıt tamamlandı",
+        "live_recording_failed": "Canlı TV: kayıt başarısız"
       },
       "unavailable": {
         "body": "Ana kullanıcı bu kanalı yönetimde Entegrasyonlar altında kurar.",
@@ -10888,7 +11191,16 @@
         "body": "Kanallar, sunucu yöneticisi onları kurar kurmaz burada görünür."
       },
       "guideHint": "Şimdi ne var, sırada ne var",
-      "remindersHint": "Slouchcat’in size hatırlatacağı programlar"
+      "remindersHint": "Slouchcat’in size hatırlatacağı programlar",
+      "warnings_one": "{{count}} planlı kayıt dikkatinizi gerektiriyor",
+      "warnings_other": "{{count}} planlı kayıt dikkatinizi gerektiriyor",
+      "recordingsRunning_one": "{{count}} sürüyor",
+      "recordingsRunning_other": "{{count}} sürüyor",
+      "recordingsHint": "Kayıtlarınızı izleyin ve temizleyin.",
+      "scheduled": "Planlı",
+      "scheduledCount_one": "{{count}} planlı kayıt",
+      "scheduledCount_other": "{{count}} planlı kayıt",
+      "scheduledHint": "Planlı kayıtlarınız."
     },
     "channels": {
       "title": "Kanallar",
@@ -11058,7 +11370,8 @@
       "chooseTime": "Saat seçin",
       "overlayHint": "Enter: yayındaki programı açar, ileriki programın ayrıntılarını gösterir · Esc veya G kapatır",
       "overlaySwitchHint": "Enter {{channel}} kanalını açar · Esc veya G kapatır",
-      "cellSwitch": "{{cell}}, Enter bu kanala geçer"
+      "cellSwitch": "{{cell}}, Enter bu kanala geçer",
+      "keysRecord": "Izgarada: ok tuşları programdan programa · Enter ayrıntılar · Boşluk izle · R kaydet · E hatırlat · Shift+F10 menü · Home şimdi · Ctrl+←/→ 2 saat · Alt+Page Up/Down bir gün · Tab ızgaradan çıkar"
     },
     "player": {
       "label": "Canlı oynatıcı",
@@ -11144,7 +11457,8 @@
         "guide": "Görüntünün üzerinde yayın akışı",
         "pause": "Duraklat veya sürdür, boşluk tuşuyla da",
         "seek": "10 saniye geri veya ileri, Shift ile 60 saniye",
-        "toLive": "Canlıya dön, End tuşuyla da"
+        "toLive": "Canlıya dön, End tuşuyla da",
+        "record": "Kaydet"
       },
       "listFiltered": "Filtrelenmiş liste",
       "audioButton": "Ses: {{track}}",
@@ -11186,7 +11500,8 @@
       "otherChannel": "Başka kanal",
       "manageSources": "Kaynakları yönet",
       "toStart": "Başlangıca git",
-      "back": "Geri"
+      "back": "Geri",
+      "profileRequired": "Profilinizi yeniden seçin."
     },
     "notFound": {
       "title": "Bulunamadı",
@@ -11245,7 +11560,64 @@
         "channelGone": "Kanal artık yoktu."
       },
       "deletesOn": "{{date}} tarihinde silinecek",
-      "quota": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı"
+      "quota": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı",
+      "planned": "Planlı",
+      "plannedLabel": "Planlı: kaydı düzenle",
+      "runningFor": "Kaydediliyor · {{elapsed}}",
+      "runningLabel": "Kaydediliyor · {{elapsed}}, kayıt menüsü",
+      "extend": "Program sonuna kadar uzat",
+      "stop": "Kaydı durdur",
+      "stopHint": "Şimdiye kadar kaydedilen kalır",
+      "toMine": "Kayıtlarıma git",
+      "toMineHint": "Oynatmayı bitirir",
+      "toRecording": "Kayda git",
+      "alreadyPlanned": "“{{title}}” zaten planlandı.",
+      "instant": {
+        "title": "Şimdi kaydet",
+        "lead": "{{channel}} · {{title}} (bitiş: {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Program verisi yok",
+        "until": "Ne kadar süre",
+        "toEnd": "Program sonuna kadar ({{end}}, geç bitirmeyle: {{post}})",
+        "toEndPlain": "Program sonuna kadar ({{end}})",
+        "untilStoppedPlain": "Ben durdurana kadar",
+        "shiftedTitle": "Zaman kaydırmalı izliyorsunuz.",
+        "shifted": "Kayıt canlı andan itibaren yapılır.",
+        "quotaTitle": "Boş yer yok",
+        "quotaFull": "Hesabınızın depolama alanı dolu ({{used}} / {{quota}}). Kayıt yapmak için kayıtları silin.",
+        "quotaFullPlain": "Hesabınızın depolama alanı dolu. Kayıt yapmak için kayıtları silin.",
+        "started": "Kayıt saat {{time}} olana kadar sürüyor.",
+        "startedOpen": "Kayıt, siz durdurana kadar sürüyor."
+      },
+      "watchMine": "Kaydınızı izle",
+      "scheduledLabel": "Kayıt planlandı, düzenle",
+      "recordingOpen": "Kaydediliyor, kayda git",
+      "recordTime": "Zaman aralığı kaydet",
+      "recordTimeRange": "Zaman aralığı kaydet, {{range}}",
+      "player": {
+        "label": "Kayıt oynatıcısı",
+        "documentTitle": "{{title}} · Kayıt",
+        "recording": "Kayıt",
+        "ofProfile": "{{name}} adlı profilin kaydı",
+        "noProgress": "İlerleme kaydedilmez",
+        "whole": "Kaydın tamamı",
+        "padding": "Erken başlama ve geç bitirme daha açık",
+        "gaps_one": "{{count}} boşluk taralı",
+        "gaps_other": "{{count}} boşluk taralı",
+        "running": "Kayıt sürüyor",
+        "toEdge": "En güncel noktaya git",
+        "loading": "“{{title}}” yükleniyor…",
+        "ended": "Kaydın sonu",
+        "again": "Yeniden oynat",
+        "gone": "Bu kayıt artık yok.",
+        "notPlayable": "Bu kayıt bu cihazda oynatılamıyor.",
+        "filesMissing": "Bu kaydın dosyaları sunucuda eksik. Oynatılamaz.",
+        "transcodeOff": "Bu kayıt bu cihazda yalnızca dönüştürmeyle oynatılır ve dönüştürme bu sunucuda şu an kapalı.",
+        "resumeBody": "Bu kaydı izlemeye başlamıştınız.",
+        "resume": "{{time}} noktasından devam et",
+        "restart": "Baştan",
+        "fromPreRoll": "Kayıt başından (erken başlama dahil)"
+      }
     },
     "warn": {
       "quota": "Bu kayıt büyük olasılıkla hesabın depolama alanına sığmayacak.",
@@ -11296,7 +11668,8 @@
         "action": "Aç",
         "cancel": "İptal"
       },
-      "summaryTimeshift": "Zaman kaydırma: {{state}}"
+      "summaryTimeshift": "Zaman kaydırma: {{state}}",
+      "summaryRecordings": "Kayıtlar: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK bir satırı alır. ↑ ve ↓ ile taşıyın, OK bırakır, Geri iptal eder.",
@@ -11357,6 +11730,342 @@
     "channelProgramme": {
       "noEpg": "Bu kanal için program verisi yok.",
       "noDay": "Bu gün için program verisi yok."
+    },
+    "recordings": {
+      "title": "Kayıtlarım",
+      "count_one": "{{count, number}} kayıt",
+      "count_other": "{{count, number}} kayıt",
+      "scheduledLink": "Planlı",
+      "scheduledCount": "Planlı ({{count, number}})",
+      "newRecording": "Yeni kayıt",
+      "profilesLink": "Profillerimin kayıtları",
+      "filterLabel": "Duruma göre filtrele",
+      "filter": {
+        "all": "Tümü",
+        "running": "Kaydediliyor",
+        "completed": "Tamamlandı",
+        "incomplete": "Eksik",
+        "failed": "Başarısız"
+      },
+      "sortLabel": "Sıralama",
+      "sort": {
+        "newest": "Önce en yeni",
+        "oldest": "Önce en eski",
+        "channel": "Kanal",
+        "title": "Başlık",
+        "size": "Boyut",
+        "expiring": "Süresi doluyor"
+      },
+      "chooseStart": "Seç",
+      "chooseEnd": "Seçimi bitir",
+      "chooseClear": "Seçimi temizle",
+      "choose": "seç",
+      "chosen_one": "{{count, number}} seçili · {{size}}",
+      "chosen_other": "{{count, number}} seçili · {{size}}",
+      "bulkLabel": "Seçili kayıtlar",
+      "bulkMenu": "İşlemler…",
+      "details": "Ayrıntılar",
+      "runningTitle": "Şu an kaydediliyor",
+      "gridTitle": "Kayıtlar",
+      "failedTitle": "Başarısız ve kaydedilmeyenler",
+      "more": "Daha fazla yükle",
+      "new": "Yeni",
+      "watched": "İzlendi",
+      "filesMissing": "Dosyalar eksik",
+      "remove": "Kaldır",
+      "removeLabel": "“{{title}}” kaydını kaldır",
+      "showAll": "Tümünü göster",
+      "stopped": "Kayıt durduruldu. Kayıt saklanmaya devam eder.",
+      "stop": {
+        "continue": "Kaydetmeye devam et",
+        "keep": "Yalnızca durdur, sakla",
+        "question": "“{{title}}” hâlâ kaydediliyor. Durdurup saklansın mı, yoksa silinsin mi?"
+      },
+      "from": "başlangıç: {{time}}",
+      "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
+      "writingSince": "Kaydediliyor: {{range}} · şimdiye kadar {{size}}",
+      "cancelledBecause": "İptal edildi: {{reason}}",
+      "empty": {
+        "title": "Henüz kayıt yok",
+        "body": "Yayın akışında kayıt planlayın veya oynatıcıda bir kayıt başlatın.",
+        "filtered": "Bu durumda kayıt yok."
+      },
+      "state": {
+        "scheduled": "Planlandı",
+        "suspended": "Askıda",
+        "waiting": "Yayın alımı bekleniyor",
+        "recording": "Kaydediliyor",
+        "completed": "Tamamlandı",
+        "incomplete": "Eksik",
+        "failed": "Başarısız",
+        "cancelled": "İptal edildi"
+      },
+      "kind": {
+        "instant": "Anlık kayıt",
+        "single": "Tek seferlik",
+        "manual": "Elle"
+      },
+      "fail": {
+        "quota_full": "Kaydedilmedi: hesabın depolama alanı doluydu.",
+        "server_busy": "Kaydedilmedi: sunucu meşguldü.",
+        "channel_unavailable": "Kaydedilmedi: kanal kullanılamıyordu.",
+        "source_unreachable": "Kaydedilmedi: kanala erişilemiyordu.",
+        "source_rejected": "Kaydedilmedi: kaynak başka bir bağlantı kabul etmedi.",
+        "source_encrypted": "Kaydedilmedi: kanal şifreliydi.",
+        "storage_full": "Kaydedilmedi: sunucuda kayıtlar için boş depolama alanı yoktu.",
+        "storage_missing": "Kaydedilmedi: kayıtların depolama konumu sunucuda bulunamadı.",
+        "server_not_running": "Kaydedilmedi: sunucu o sırada çalışmıyordu.",
+        "unknown": "Kaydedilmedi."
+      },
+      "cancel": {
+        "profile": "siz durdurdunuz",
+        "right_revoked": "hak geri alındı",
+        "channel_deleted": "kanal silindi",
+        "merged": "aynı bir kayıtla birleştirildi"
+      },
+      "gaps_one": "{{count, number}} boşluk, toplam {{minutes, number}} dakika",
+      "gaps_other": "{{count, number}} boşluk, toplam {{minutes, number}} dakika",
+      "gapAt": "{{from}} – {{to}}: {{reason}}",
+      "gapOpen": "{{from}} saatinden beri: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanala erişilemiyordu.",
+        "source_switched": "Yedek kaynağa geçildi.",
+        "source_unreachable": "Kanala erişilemiyordu.",
+        "source_encrypted": "Kanal şifreliydi.",
+        "storage_full": "Sunucuda boş depolama alanı yoktu.",
+        "storage_missing": "Kayıtların depolama konumu bulunamadı.",
+        "disk_too_slow": "Sürücü çok yavaştı.",
+        "server_not_running": "Sunucu çalışmıyordu.",
+        "stopped_by_admin": "Sunucu yöneticisi kanalı hemen kapattı.",
+        "channel_disabled": "Kanal kapatıldı.",
+        "source_removed": "Kanalın kaynağı kaldırıldı."
+      },
+      "retention": {
+        "label": "Sakla",
+        "fromEnd": "Kaydın bitişinden itibaren sayılır.",
+        "untilDeleted": "siz silene kadar",
+        "days_one": "{{count, number}} gün",
+        "days_other": "{{count, number}} gün",
+        "deleteAt": "{{date}} tarihinde silinecek",
+        "unlimited": "Siz silene kadar saklanır",
+        "unlimitedOther": "Silinene kadar saklanır",
+        "kept": "Siz silene kadar saklanır",
+        "title": "Saklama süresini değiştir",
+        "auto": "Slouchcat süresi dolan kayıtları otomatik olarak siler, çünkü siz bunu böyle ayarladınız.",
+        "saved": "Saklama süresi kaydedildi."
+      },
+      "usage": {
+        "title": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı",
+        "label": "Hesap depolama alanı",
+        "you": "Siz",
+        "own": "{{who}}: {{size}}",
+        "others": "Diğer profiller: {{size}}",
+        "free": "Boş: {{size}}",
+        "nearlyTitle": "Hesabın depolama alanı neredeyse dolu.",
+        "nearly": "Yeni kayıtlar reddedilebilir.",
+        "overTitle": "Hesabın depolama alanı dolu ({{used}} / {{total}}).",
+        "over": "Süren kayıt sonuna kadar kaydedildi. Yeniden yer açılana kadar yeni kayıtlar reddedilir."
+      },
+      "delete": {
+        "title": "Kayıt silinsin mi?",
+        "titleMany": "Kayıtlar silinsin mi?",
+        "titleAppointment": "Bu kayıt yapılmasın mı?",
+        "one": "“{{title}}” silinsin mi?",
+        "oneSized": "“{{title}}” ({{size}}) silinsin mi?",
+        "many_one": "{{count, number}} kayıt ({{size}}) silinsin mi?",
+        "many_other": "{{count, number}} kayıt ({{size}}) silinsin mi?",
+        "running": "“{{title}}” hâlâ kaydediliyor. Durdurulup silinsin mi?",
+        "final": "Silinen kayıtlar geri getirilemez.",
+        "owner": "{{name}} bundan sonra kaydı görmez.",
+        "appointment": "“{{title}}” ({{when}}) kaydedilmesin mi?",
+        "confirm": "Sil",
+        "stopOnly": "Yalnızca durdur",
+        "stopAndDelete": "Durdur ve sil",
+        "keep": "Sakla",
+        "notRecord": "Kaydı atla",
+        "done": "Kayıt silindi.",
+        "doneAppointment": "Kayıt yapılmayacak.",
+        "doneMany_one": "{{count, number}} kayıt silindi.",
+        "doneMany_other": "{{count, number}} kayıt silindi.",
+        "doneSkipped_one": "{{count, number}} kayıt silindi. Süren {{running, number}} kayıt, durdurulana kadar kalır.",
+        "doneSkipped_other": "{{count, number}} kayıt silindi. Süren {{running, number}} kayıt, durdurulana kadar kalır."
+      },
+      "detail": {
+        "state": "Durum",
+        "facts": "Bilgiler",
+        "when": "Ne zaman",
+        "length": "Süre",
+        "retention": "Saklama süresi",
+        "origin": "Köken",
+        "lengthPadded": "{{length}}, bunun {{pre}} dk’sı erken başlama ve {{post}} dk’sı geç bitirme",
+        "sizeSoFar": "şimdiye kadar {{size}}",
+        "play": "Oynat",
+        "resume": "{{time}} noktasından devam et",
+        "fromStart": "Baştan",
+        "retentionAction": "Saklama süresi",
+        "stop": "Kaydı durdur",
+        "delete": "Sil",
+        "complete": "Eksiksiz kaydedildi.",
+        "incomplete": "Eksik: {{gaps}}.",
+        "noGaps": "Boşluksuz kaydedildi",
+        "gapsHatched_one": "{{count, number}} boşluk taralı",
+        "gapsHatched_other": "{{count, number}} boşluk taralı",
+        "now": "şimdi",
+        "legendPadding": "Erken başlama ve geç bitirme",
+        "legendGap": "Boşluk",
+        "switched": "Yedek kaynağa geçildi (saat {{time}}).",
+        "audio": "Ses: {{names}}",
+        "subtitles": "Altyazı: {{names}}",
+        "trackUnknown": "bilinmiyor",
+        "original": "Ana akıştaki tüm parçalar korunur. Kayıt her zaman özgün kalitede yapılır.",
+        "notRecordedTitle": "Kaydedilmedi",
+        "notRecorded": "Altyazı: {{names}} (kaynağın ayrı bir parçası). Bu parça kayda dahil değildir.",
+        "filesMissing": "Bu kaydın dosyaları sunucuda eksik. Artık oynatılamaz.",
+        "quotaReported": "Size ve ana profile bildirim gönderildi.",
+        "originInstant": "Anlık kayıt",
+        "originPlanned": "{{kind}}, planlanma tarihi: {{date}}",
+        "otherTitle": "{{name}} adlı profilin kaydı",
+        "otherPlay": "Bunu ana profil olarak görüyorsunuz. Oynatırsanız ne {{name}} için ne de sizin için ilerleme kaydedilir."
+      },
+      "plan": {
+        "title": "Kayıt planla",
+        "changeTitle": "Kaydı düzenle",
+        "pre": "Erken başlama",
+        "post": "Geç bitirme",
+        "standard": "Varsayılan ({{minutes, number}} dk)",
+        "minutes_one": "{{count, number}} dk",
+        "minutes_other": "{{count, number}} dk",
+        "summary": "Kayıt: {{from}} – {{to}}",
+        "summarySize": "{{range}} · yaklaşık {{size}}",
+        "summaryUnknown": "{{range}} · boyut bilinmiyor",
+        "runningTitle": "Program zaten başladı.",
+        "running": "Program {{time}} saatinden beri yayında. Kayıt şimdi başlıyor.",
+        "submit": "Kayıt planla",
+        "fromNow": "Şimdiden kaydet",
+        "saved": "“{{title}}” kaydedilecek.",
+        "changedSaved": "Kayıt değiştirildi.",
+        "cancelRecording": "Kaydı iptal et",
+        "begun": "Erken başlama zaten başladı. Erken başlama ve geç bitirme artık değiştirilemez.",
+        "past": "Bu program zaten bitti.",
+        "noEpg": "Bu kanal için program verisi yok. Bunun yerine bir zaman aralığı kaydedin.",
+        "changed": "Kayıt bu arada değişti. İletişim kutusunu kapatıp tekrar deneyin.",
+        "quotaFull": "Hesabınızın depolama alanında boş yer yok. Kayıt yapmak için kayıtları silin.",
+        "storage": "Sunucuda şu anda kayıtlar için hazır depolama alanı yok. Sunucu yöneticisi bunu değiştirebilir."
+      },
+      "manual": {
+        "title": "Elle kayıt",
+        "changeTitle": "Elle kaydı düzenle",
+        "intro": "Bir kanal ve bir zaman, bir kez.",
+        "channelSearch": "Kanal ara",
+        "channel": "Kanal",
+        "chooseChannel": "Kanal seç…",
+        "date": "Tarih",
+        "begin": "Başlangıç",
+        "end": "Bitiş",
+        "nextDay": "Kayıt ertesi gün biter.",
+        "name": "Ad",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Bir kanal, bir tarih, başlangıç ve bitiş seçin."
+      },
+      "scheduled": {
+        "title": "Planlı",
+        "count_one": "{{count, number}} planlı kayıt",
+        "count_other": "{{count, number}} planlı kayıt",
+        "caption": "Planlı kayıtlar: {{day}}",
+        "time": "Saat",
+        "channel": "Kanal",
+        "programme": "Program",
+        "kind": "Tür",
+        "state": "Durum",
+        "actions": "İşlemler",
+        "padding": "Erken başlama {{pre}} · geç bitirme {{post}} dk",
+        "noPadding": "erken başlama ve geç bitirme yok",
+        "soon_one": "{{count, number}} dk sonra başlıyor",
+        "soon_other": "{{count, number}} dk sonra başlıyor",
+        "warning": "Uyarı: {{kind}}",
+        "note": "Not: {{kind}}",
+        "edit": "Düzenle",
+        "editLabel": "Düzenle: “{{title}}”",
+        "cancel": "İptal et",
+        "cancelLabel": "İptal et: “{{title}}” kaydedilmesin",
+        "expected": "Tahmini boyut",
+        "about": "yaklaşık {{size}}",
+        "sizeUnknown": "boyut bilinmiyor",
+        "adjusted": "Programa uyarlandı",
+        "adjustedText": "Saat uyarlandı: önce {{before}}, şimdi {{now}}",
+        "empty": "Planlanmış kayıt yok.",
+        "warned_one": "Uyarı içeren {{count, number}} planlı kayıt",
+        "warned_other": "Uyarı içeren {{count, number}} planlı kayıt",
+        "warnedBody": "Bir kaydın önünde neyin durduğuna bakın."
+      },
+      "warnings": {
+        "title": "Çakışmalar ve uyarılar",
+        "count_one": "{{count, number}} not",
+        "count_other": "{{count, number}} not",
+        "open": "Uyarıları görüntüle",
+        "intro": "Slouchcat’te alıcı ve sağlayıcı başına sınır yoktur. Aynı anda iki kayıt çakışma sayılmaz; burada bir kaydın önündeki diğer engeller yer alır.",
+        "affected": "İlgili planlı kayıtlar",
+        "tidy": "Kayıtları temizle",
+        "otherChannel": "Başka kanal seç",
+        "choose": "Program seç…",
+        "chooseTitle": "Program seç",
+        "chooseSubmit": "Bu programı kaydet",
+        "candidates": "Bulunan programlar",
+        "noCandidates": "Yayın akışında şu anda uygun bir program bulunamıyor.",
+        "chosen": "Program seçildi. Kayıt bu programı takip eder.",
+        "ok": "Tamam",
+        "hidden": "Not gizlendi.",
+        "emptyTitle": "Her şey yolunda.",
+        "empty": "Hiçbir planlı kaydın uyarısı yok.",
+        "toScheduled": "Planlı kayıtlara git"
+      },
+      "warningKind": {
+        "quota": "Kota",
+        "storage": "Sunucu depolaması",
+        "server_busy": "Sunucu meşgul",
+        "channel_gone": "Kanal kullanılamıyor",
+        "programme_gone": "Artık yayın akışında yok",
+        "single_stream": "Yalnızca bir bağlantı",
+        "overlap": "Çakışma",
+        "duplicate": "İki kez planlandı",
+        "time_changed": "Saat değişti",
+        "dst_gap": "Yaz ve kış saati"
+      },
+      "warning": {
+        "quota": "Kotanız büyük olasılıkla yetmeyecek. Başlangıçta yeterli boş yer yoksa kayıt yapılmaz ve size bildirilir.",
+        "quotaBytes": "Kotanız büyük olasılıkla yetmeyecek (boş: {{free}}, gereken: {{needed}}). Başlangıçta yeterli boş yer yoksa kayıt yapılmaz ve size bildirilir.",
+        "storage": "Sunucuda kayıtlar için depolama alanı azalıyor. Kayıtta boşluk oluşabilir. Sunucu yöneticisi bilgilendirildi.",
+        "server_busy": "Bu saatte sunucuda zaten çok sayıda kayıt planlı. Yer yetmezse bu kayıt yapılmaz.",
+        "channel_gone": "{{channel}} artık sunulmuyor. Kayıt başlayamaz.",
+        "programme_gone": "“{{title}}” artık {{channel}} kanalının yayın akışında yok ({{date}}). Kayıt yine de eski saatte yapılır.",
+        "ambiguous": "Yayın akışı değişti ve “{{title}}” kesin olarak yeniden bulunamıyor. Kayıt eski saatte yapılır.",
+        "single_stream": "Bu kaynak şu anda yalnızca bir bağlantıya izin veriyor. Kayıt sırasında bu kaynağın başka bir kanalı açıksa kayıt yapılmaz.",
+        "overlap": "“{{title}}” başka bir kayıtla çakışıyor. İkisi de kaydedilir.",
+        "overlapWith": "“{{title}}” ve “{{other}}” ({{otherRange}}) çakışıyor. İkisi de kaydedilir.",
+        "duplicate": "“{{title}}” zaten planlandı.",
+        "duplicateWith": "“{{title}}” zaten planlandı ({{when}}, {{channel}}).",
+        "time_changed": "Program değişikliğinden sonraki yeni zaman: {{range}}. Uyarlandı.",
+        "time_changedFrom": "Program değişikliğinden sonraki yeni zaman: {{range}}, önceki başlangıç: {{before}}. Uyarlandı.",
+        "dst_gap": "Bu kaydın zamanı yaz veya kış saatine geçişe denk geliyor. Kayıt, yeni saate göre şu aralığı kapsar: {{range}}."
+      },
+      "profiles": {
+        "title": "Profillerimin kayıtları",
+        "intro": "Burada yaş sınırı olan profillerin kayıtlarını görürsünüz. Yaş sınırı olmayan profillerin kayıtları özel kalır.",
+        "toProfiles": "Profiller",
+        "noPlay": "Oynatmak için profilinizin kendisinde Canlı TV gerekir.",
+        "noPlayBody": "Yine de görebilir ve silerek depolama alanı açabilirsiniz.",
+        "scheduled_one": "{{count, number}} planlı",
+        "scheduled_other": "{{count, number}} planlı",
+        "caption": "{{name}} adlı profilin kayıtları",
+        "plannedCaption": "{{name}} adlı profilin planlı kayıtları",
+        "noRecordings": "{{name}} adlı profilin kaydı yok.",
+        "noScheduled": "Planlı kayıt yok.",
+        "readOnly": "Planları yalnızca {{name}} değiştirebilir.",
+        "empty": "Şu profillerin kaydı yok: {{names}}.",
+        "playLabel": "“{{title}}” kaydını oynat",
+        "deleteLabel": "“{{title}}” kaydını sil"
+      },
+      "sizeSoFar": "şimdiye kadar {{size}}"
     }
   }
 }

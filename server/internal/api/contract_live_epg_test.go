@@ -35,7 +35,10 @@ func TestLiveEPGContractValues(t *testing.T) {
 			live = append(live, s)
 		}
 	}
-	if want := []string{"live_reminder", "live_reminder_dropped", "live_schedule_moved"}; !slices.Equal(live, want) {
+	// Since contract 1.52.0 the kinds of the recordings (stage 5, 11 11) and profile_pin_changed.
+	if want := []string{"live_reminder", "live_reminder_dropped", "live_schedule_moved", "live_recording_done", "live_recording_incomplete",
+		"live_recording_failed", "live_recording_rejected", "live_quota_rejected_profile", "live_schedule_unclear", "live_schedule_conflict",
+		"live_recording_deleted", "live_channel_gone", "profile_pin_changed"}; !slices.Equal(live, want) {
 		t.Errorf("NotificationKind live values %v, want %v", live, want)
 	}
 	var events []string
@@ -44,8 +47,8 @@ func TestLiveEPGContractValues(t *testing.T) {
 			events = append(events, s)
 		}
 	}
-	if !slices.Equal(events, []string{"live_reminder"}) {
-		t.Errorf("EventType live values %v, want [live_reminder]", events)
+	if !slices.Equal(events, []string{"live_reminder", "live_recording_done", "live_recording_failed"}) {
+		t.Errorf("EventType live values %v, want [live_reminder live_recording_done live_recording_failed]", events)
 	}
 	upload := resolve(doc, "#/paths/~1admin~1live~1uploads~1{kind}/put").(map[string]any)
 	param := asList(upload["parameters"])[0].(map[string]any)

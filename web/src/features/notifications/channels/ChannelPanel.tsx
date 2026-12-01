@@ -26,6 +26,11 @@ interface ChannelPanelProps {
   isAdmin: boolean;
   /** The active profile has live TV: the event «Live-TV: Erinnerungen» is offered (LS-22). */
   live: boolean;
+  /**
+   * The active profile has the right «Aufnahmen»: «Aufnahme fertig» and «Aufnahme fehlgeschlagen»
+   * are offered (LS-22, contract 1.52.0).
+   */
+  recordings: boolean;
   /** The channel's values: the page's draft, else what the server holds. */
   values: ChannelDraft;
   /** The values differ from what the server holds. */
@@ -52,6 +57,7 @@ export function ChannelPanel({
   setting,
   isAdmin,
   live,
+  recordings,
   values,
   dirty,
   onChange,
@@ -107,7 +113,10 @@ export function ChannelPanel({
   const events = EVENTS.filter(
     (event) =>
       (isAdmin || (event !== 'errors' && event !== 'wish_review')) &&
-      (event !== 'live_reminder' || live || values.events.includes(event)),
+      (event !== 'live_reminder' || live || values.events.includes(event)) &&
+      ((event !== 'live_recording_done' && event !== 'live_recording_failed') ||
+        recordings ||
+        values.events.includes(event)),
   );
 
   return (

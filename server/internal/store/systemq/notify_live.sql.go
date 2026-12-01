@@ -77,6 +77,45 @@ func (q *Queries) NotifyLiveProfile(ctx context.Context, id int64) (NotifyLivePr
 	return i, err
 }
 
+const notifyLiveQuotaPrimary = `-- name: NotifyLiveQuotaPrimary :one
+SELECT pp.id, pp.language, p.name AS owner_name,
+       CAST(COALESCE((SELECT r.owner_age_limited FROM live_recordings AS r WHERE r.id = ?1), 0) = 1
+            AND min(p.max_rating, a.max_rating) < 18 AS INTEGER) AS owner_limited
+FROM profiles AS p
+JOIN accounts AS a ON a.id = p.account_id
+JOIN profiles AS pp ON pp.account_id = p.account_id AND pp.is_default = 1
+WHERE p.id = ?2
+`
+
+type NotifyLiveQuotaPrimaryParams struct {
+	RecordingID string
+	OwnerID     int64
+}
+
+type NotifyLiveQuotaPrimaryRow struct {
+	ID           int64
+	Language     string
+	OwnerName    string
+	OwnerLimited int64
+}
+
+// The primary profile of the account of the profile owner_id, for the message "Kontingent voll" to it
+// (live_quota_rejected_profile, concept 28 stage 5, RD-07, 07 3.11): its id and language, the name of
+// the owner, and owner_limited, which is 1 only when the recording was made by a profile with an age
+// limit (owner_age_limited) that still has one today; only then may the entry name title, channel and
+// time. A recording that is gone counts as without an age limit.
+func (q *Queries) NotifyLiveQuotaPrimary(ctx context.Context, arg NotifyLiveQuotaPrimaryParams) (NotifyLiveQuotaPrimaryRow, error) {
+	row := q.db.QueryRowContext(ctx, notifyLiveQuotaPrimary, arg.RecordingID, arg.OwnerID)
+	var i NotifyLiveQuotaPrimaryRow
+	err := row.Scan(
+		&i.ID,
+		&i.Language,
+		&i.OwnerName,
+		&i.OwnerLimited,
+	)
+	return i, err
+}
+
 const notifyLiveTitlesSet = `-- name: NotifyLiveTitlesSet :exec
 UPDATE profiles SET live_notify_titles = ?1 WHERE id = ?2
 `

@@ -89,3 +89,41 @@ data class LiveDayRoute(val channelId: Long)
 /** LS-13 «Erinnerungen» (`14` 3.13; mockup `#/live/reminders`). */
 @Serializable
 data object LiveRemindersRoute
+
+/** LS-08 «Meine Aufnahmen» (stage 5, `14` 3.8 TV: rows; mockup `#/live/recordings`), also the key DVR. */
+@Serializable
+data object LiveRecordingsRoute
+
+/** LS-09 «Aufnahme-Detail» (`14` 3.9; mockup `#/live/recordings/:id`). */
+@Serializable
+data class LiveRecordingRoute(val id: String)
+
+/**
+ * LS-10 «Aufnahme-Player» (`14` 3.10; mockup `#/live/recordings/:id/play?from=`): [from] `resume`
+ * (where the profile stopped, the server's place), `start` (the start of the programme), `full`
+ * (the start of the pre-roll); absent: the server's place, with the question «Weiter ab …» when
+ * the own progress is there.
+ */
+@Serializable
+data class LiveRecordingPlayRoute(val id: String, val from: String? = null) {
+    companion object {
+        const val RESUME = "resume"
+        const val START = "start"
+        const val FULL = "full"
+    }
+}
+
+/** LS-11 «Geplant», only the tab «Termine» in stage 5 (`14` 3.11; mockup `#/live/scheduled`). */
+@Serializable
+data object LiveScheduledRoute
+
+/** LS-12 «Konflikte und Warnungen» (`14` 3.12; mockup `#/live/scheduled/warnings`). */
+@Serializable
+data object LiveWarningsRoute
+
+/**
+ * LS-14 «Aufnahmen meiner Profile» (`14` 3.14; mockup `#/live/recordings/profiles`), the primary
+ * profile only; also reached from «Profile verwalten» without the own «Live-TV» (A-12).
+ */
+@Serializable
+data object LiveProfileRecordingsRoute

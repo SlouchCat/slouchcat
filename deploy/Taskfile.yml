@@ -131,6 +131,8 @@ tasks:
       - >-
         PODCAST_DIR=/srv/media/Podcast PODCAST_TARGET=/media/Podcast
         docker compose -f compose.yaml -f compose.podcasts.yaml config --quiet
+      # Live TV recordings (stage 5, ADR 0053): the location «Aufnahmen» writable at /recordings.
+      - RECORDINGS_DIR=/srv/slouchcat/recordings docker compose -f compose.yaml -f compose.live.yaml config --quiet
       - >-
         SLOUCHCAT_DEPLOY_DIR="$PWD" docker compose -f compose.yaml -f compose.https-only.yaml
         -f compose.intel.yaml -f compose.updater.yaml --profile https config --quiet

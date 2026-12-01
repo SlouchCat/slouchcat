@@ -76,13 +76,16 @@ const groupOf = (stream: AdminStream): Group =>
     ? 'audiobook'
     : stream.kind === 'podcast_episode'
       ? 'podcast'
-      : stream.kind === 'live'
+      : stream.kind === 'live' || stream.kind === 'live_recording'
         ? 'live'
         : 'video';
 
-/** The badge of a stream tile: a podcast episode is a «Podcast». */
-const tileKind = (stream: AdminStream): StreamKind =>
-  stream.kind === 'podcast_episode' ? 'podcast' : stream.kind;
+/**
+ * The badge of a stream tile: a podcast episode is a «Podcast»; the playback of a recording has
+ * a tile of its own (`recordingTile`).
+ */
+const tileKind = (kind: Exclude<AdminStream['kind'], 'live_recording'>): StreamKind =>
+  kind === 'podcast_episode' ? 'podcast' : kind;
 
 /** Newest first by start; the id breaks a tie, so the tiles keep their places across polls. */
 function byStart(a: Entry, b: Entry): number {
@@ -309,6 +312,7 @@ function StreamsContent() {
   const streamTile = (entry: Extract<Entry, { kind: 'stream' }>) => {
     const { stream } = entry;
     if (stream.kind === 'live') return liveTile(entry);
+    if (stream.kind === 'live_recording') return recordingTile(entry);
     const position = streamPosition(t, stream);
     const audio = stream.kind === 'audiobook' || stream.kind === 'podcast_episode';
     const title = [
@@ -371,8 +375,8 @@ function StreamsContent() {
       <StreamTile
         label={t('admin.streams.tileLabel', { profile: stream.profileName, title })}
         title={title}
-        kind={tileKind(stream)}
-        kindLabel={t(`admin.streams.kinds.${tileKind(stream)}`)}
+        kind={tileKind(stream.kind)}
+        kindLabel={t(`admin.streams.kinds.${tileKind(stream.kind)}`)}
         image={
           audio
             ? { form: 'cover', src: stream.posterUrl }
@@ -432,6 +436,65 @@ function StreamsContent() {
         ]}
         progressLabel={t('admin.streams.progress', { title })}
         position={t('admin.streams.live')}
+        since={since(stream.startedAt)}
+        action={
+          <AriaButton
+            variant="dangerQuiet"
+            aria-label={t('admin.streams.stop.label', { profile: stream.profileName })}
+            onPress={() => askStop(entry)}
+          >
+            {t('admin.streams.stop.action')}
+          </AriaButton>
+        }
+      />
+    );
+  };
+
+  /**
+   * The tile of the playback of a recording (LA-21, 15 sections 3.17 and 4, stage 5): «Private
+   * Aufnahme» with account, profile, device and the coarse technique only (direct or transcode with
+   * its target); no title, channel, time or parameter of the source (SM-45, RT-19).
+   */
+  const recordingTile = (entry: Extract<Entry, { kind: 'stream' }>) => {
+    const { stream } = entry;
+    const title = t('admin.streams.private.title');
+    const target =
+      stream.quality && stream.quality !== 'auto' && stream.quality !== 'original'
+        ? stream.quality
+        : undefined;
+    const technique =
+      stream.mode !== 'transcode'
+        ? t('admin.streams.technique.direct')
+        : target
+          ? t('admin.streams.technique.transcodeTo', { quality: target })
+          : t('admin.streams.technique.transcode');
+    return (
+      <StreamTile
+        label={t('admin.streams.tileLabel', { profile: stream.profileName, title })}
+        title={title}
+        kind="live"
+        kindLabel={t('admin.streams.kinds.recording')}
+        image={{ form: 'logo' }}
+        profile={stream.profileName}
+        account={stream.accountEmail}
+        facts={[
+          device(stream.device),
+          {
+            key: 'technique',
+            label: t('admin.streams.facts.technique'),
+            value: technique,
+            icon: 'tv',
+          },
+          {
+            key: 'private',
+            label: t('admin.streams.private.title'),
+            value: t('admin.streams.private.hint'),
+            icon: 'lock',
+          },
+        ]}
+        progressLabel={t('admin.streams.progress', { title })}
+        // The place in the recording stays private; the line says what runs (review N8).
+        position={t('admin.streams.private.position')}
         since={since(stream.startedAt)}
         action={
           <AriaButton
@@ -626,7 +689,9 @@ function StreamsContent() {
           }
           body={
             stopping.kind === 'stream'
-              ? t('admin.streams.stop.body', { title: stopping.stream.itemTitle })
+              ? stopping.stream.kind === 'live_recording'
+                ? t('admin.streams.private.stopBody')
+                : t('admin.streams.stop.body', { title: stopping.stream.itemTitle })
               : t('admin.streams.radio.stopBody', { station: stopping.relay.name })
           }
           confirmLabel={

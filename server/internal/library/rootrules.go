@@ -139,6 +139,9 @@ func (s *Service) prepareRootPath(ctx context.Context, path string, earlier []st
 		return "", err
 	}
 	clean := filepath.Clean(path)
+	if err := s.refuseLiveRecordings(ctx, clean); err != nil { // AK-L-148
+		return "", err
+	}
 	real := resolved(clean)
 	for _, e := range earlier {
 		eReal := resolved(e)

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { episodeCode } from '@/features/catalog/labels';
-import { isKnownKind, isLiveKind, liveEntry } from '@/features/notifications/liveEntries';
+import { isKnownKind, liveEntry } from '@/features/notifications/liveEntries';
 import { formatDateTime } from '@/lib/format';
 import { useBackKeys } from '@/lib/useBackKeys';
 import {
@@ -196,7 +196,7 @@ export function NotificationsPage() {
                 <InboxEntry
                   focusKey={entryKey(entry)}
                   href={entryHref(t, entry)}
-                  icon={isLiveKind(entry.kind) ? 'reminder' : undefined}
+                  icon={liveEntry(t, entry, intlLocale(i18n.language))?.icon}
                   title={entryTitle(t, entry)}
                   context={entryContext(t, entry)}
                   time={formatDateTime(entry.createdAt, intlLocale(i18n.language))}

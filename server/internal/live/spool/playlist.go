@@ -14,7 +14,9 @@ import (
 // 6.2.5.1, W-2) after the pattern of the radio. The discontinuity sequence counts every
 // discontinuity up to the first listed segment, its own included (RFC 8216 6.2.2), so that segment
 // carries no EXT-X-DISCONTINUITY; every later one with a discontinuity does, also the first after
-// EXT-X-SKIP. A delta never skips a discontinuity: the skip stops before the next one.
+// EXT-X-SKIP. A delta never skips a discontinuity: the skip stops before the next one. The list of
+// a recording (stage 5, 11 6.2) is a VOD list once it has ended and an EVENT list while it grows,
+// which gets EXT-X-ENDLIST at its end.
 
 // dateFormat is EXT-X-PROGRAM-DATE-TIME with milliseconds in UTC.
 const dateFormat = "2006-01-02T15:04:05.000Z07:00"
@@ -38,7 +40,19 @@ type MediaList struct {
 	SkipUntil time.Duration
 	// Skip answers a delta update (_HLS_skip=YES).
 	Skip bool
+	// Type is EXT-X-PLAYLIST-TYPE: TypeVOD for a recording that has ended, TypeEvent for one that
+	// grows (stage 5, 11 6.2); empty leaves the tag out (a live list, segments fall out in front).
+	Type string
+	// Ended closes the list with EXT-X-ENDLIST: nothing more will come (a recording that ended).
+	Ended bool
 }
+
+// Playlist types of a recording (EXT-X-PLAYLIST-TYPE, RFC 8216 4.3.3.5): a VOD list never
+// changes, an EVENT list only grows and may end with EXT-X-ENDLIST.
+const (
+	TypeVOD   = "VOD"
+	TypeEvent = "EVENT"
+)
 
 // Media writes the media playlist.
 func Media(l MediaList) []byte {
@@ -49,6 +63,9 @@ func Media(l MediaList) []byte {
 	}
 	fmt.Fprintf(&b, "#EXTM3U\n#EXT-X-VERSION:%d\n", version)
 	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", max(l.Target, MinTarget))
+	if l.Type != "" {
+		fmt.Fprintf(&b, "#EXT-X-PLAYLIST-TYPE:%s\n", l.Type)
+	}
 	if l.SkipUntil > 0 {
 		fmt.Fprintf(&b, "#EXT-X-SERVER-CONTROL:CAN-SKIP-UNTIL=%.1f\n", l.SkipUntil.Seconds())
 	}
@@ -85,6 +102,9 @@ func Media(l MediaList) []byte {
 		}
 		fmt.Fprintf(&b, "#EXT-X-PROGRAM-DATE-TIME:%s\n", seg.At.UTC().Format(dateFormat))
 		fmt.Fprintf(&b, "#EXTINF:%.6f,\n%s\n", seg.Duration.Seconds(), l.URI(seg))
+	}
+	if l.Ended {
+		b.WriteString("#EXT-X-ENDLIST\n")
 	}
 	return []byte(b.String())
 }

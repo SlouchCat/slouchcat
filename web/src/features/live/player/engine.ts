@@ -35,6 +35,8 @@ export interface LiveTimeline {
   position: number;
   /** The start of the oldest segment of the list. */
   start: number;
+  /** The end of the newest segment of the list (a recording's length, stage 5). */
+  end: number;
 }
 
 export interface LiveEngine {
@@ -92,6 +94,7 @@ function nativeEngine(video: HTMLVideoElement, events: LiveEngineEvents): LiveEn
       return {
         position: from + video.currentTime * 1000,
         start: from + video.seekable.start(0) * 1000,
+        end: from + video.seekable.end(video.seekable.length - 1) * 1000,
       };
     },
     seekTo: (date) => {
@@ -245,9 +248,16 @@ async function hlsJsEngine(video: HTMLVideoElement, events: LiveEngineEvents): P
     },
     timeline: () => {
       if (video.readyState === video.HAVE_NOTHING) return null;
-      const position = dateAt(segments(), video.currentTime);
-      const oldest = segments()[0]?.programDateTime ?? undefined;
-      return position === undefined || oldest === undefined ? null : { position, start: oldest };
+      const list = segments();
+      const position = dateAt(list, video.currentTime);
+      const oldest = list[0]?.programDateTime ?? undefined;
+      const newest = list[list.length - 1];
+      if (position === undefined || oldest === undefined || newest === undefined) return null;
+      const end =
+        newest.programDateTime === null
+          ? position
+          : newest.programDateTime + newest.duration * 1000;
+      return { position, start: oldest, end };
     },
     seekTo: (date) => {
       const seconds = secondsAt(segments(), date);

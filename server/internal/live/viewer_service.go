@@ -37,6 +37,9 @@ type Viewer struct {
 	access AccessSource
 	// programmes adds the programme data of stage 2 (package live/epg); nil: none.
 	programmes Programmes
+	// homeCounts are the recording numbers of the start page (stage 5, dvr.Service.HomeCounts);
+	// nil: absent.
+	homeCounts func(ctx context.Context, session model.Session) (*model.LiveHomeCounts, error)
 	log        *slog.Logger
 	now        func() time.Time
 
@@ -130,6 +133,13 @@ func (v *Viewer) WithProgrammes(p Programmes) *Viewer {
 	return v
 }
 
+// WithHomeCounts adds the recording numbers of the start page (stage 5, contract 1.52.0
+// LiveHome.counts; dvr.Service.HomeCounts) and returns the receiver.
+func (v *Viewer) WithHomeCounts(fn func(ctx context.Context, session model.Session) (*model.LiveHomeCounts, error)) *Viewer {
+	v.homeCounts = fn
+	return v
+}
+
 // CheckRight is the right check of every viewer operation (Rights.Check), for the programme guide.
 func (v *Viewer) CheckRight(session model.Session) error {
 	return v.rights.Check(session)
@@ -168,6 +178,15 @@ func (v *Viewer) Home(ctx context.Context, session model.Session) (model.LiveHom
 		return model.LiveHome{}, err
 	}
 	out := model.LiveHome{Recent: recent[:min(len(recent), homeRow)], Favorites: favs[:min(len(favs), homeRow)]}
+	if v.homeCounts != nil {
+		// The entries of the recordings (stage 5, LS-01); without the right «Aufnahmen» absent, a
+		// failure leaves them out and never the page.
+		c, err := v.homeCounts(ctx, session)
+		if err != nil {
+			v.log.Warn("live start page without recording numbers", "error", err)
+		}
+		out.Counts = c
+	}
 	if v.programmes == nil {
 		return out, nil
 	}

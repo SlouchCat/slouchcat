@@ -94,6 +94,30 @@ export const paths = {
     `/live/guide/channel/${channelId}${day ? `?day=${day}` : ''}`,
   /** The reminders of the active profile (LS-13). */
   liveReminders: '/live/reminders',
+  /**
+   * The recordings of the active profile (LS-08, stage 5); `state` and `sort` in the query
+   * (`?sort=size` from «Aufnahmen aufräumen»).
+   */
+  liveRecordings: (search: { state?: string; sort?: string } = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(search).filter((entry): entry is [string, string] => Boolean(entry[1])),
+    ).toString();
+    return `/live/recordings${query ? `?${query}` : ''}`;
+  },
+  /** One recording (LS-09). */
+  liveRecording: (id: string) => `/live/recordings/${encodeURIComponent(id)}`,
+  /**
+   * The recording player (LS-10); `from` is where it starts: `resume` at the own position,
+   * `start` at the beginning of the programme (after the pre-roll).
+   */
+  liveRecordingPlay: (id: string, from?: 'resume' | 'start') =>
+    `/live/recordings/${encodeURIComponent(id)}/play${from ? `?from=${from}` : ''}`,
+  /** The recordings of the profiles with an age limit, for the primary profile (LS-14). */
+  liveRecordingProfiles: '/live/recordings/profiles',
+  /** The appointments of the active profile (LS-11, tab «Termine»). */
+  liveScheduled: '/live/scheduled',
+  /** The conflicts and notes of the appointments (LS-12). */
+  liveScheduledWarnings: '/live/scheduled/warnings',
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

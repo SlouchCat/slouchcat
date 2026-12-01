@@ -80,12 +80,19 @@ func TestFallbackFrozen(t *testing.T) {
 	e.monTwo(1, "a", "b", 1, 2)
 	h := e.acquire(1, "s1")
 	readSome(t, h, 100_000)
+	// The clock stands from its last advance on, and that came with data that arrived before the
+	// fault (the stall limit counts from it, hub.Stats.ClockAdvance); the lower bound counts from
+	// the last advance before the fault, the upper one from the fault.
+	advanced := e.svc.streamOf(1).hub.Stats().ClockAdvance
+	if advanced.IsZero() {
+		t.Fatal("the clock never advanced")
+	}
 	start := time.Now()
 	_ = e.sim.SetFault("a", livetest.Fault{Freeze: true})
 	ev := obs.wait(t, 5*time.Second, 1, EventFrozen, "clock")
 	stall := e.svc.k.stall
-	if d := ev.at.Sub(start); d < stall || d > stall+500*time.Millisecond {
-		t.Fatalf("stall found after %v, want %v (+ 0.5 s)", d, stall)
+	if d, early := ev.at.Sub(start), ev.at.Sub(advanced); early < stall || d > stall+500*time.Millisecond {
+		t.Fatalf("stall found after %v (%v after the clock last advanced), want %v (+ 0.5 s)", d, early, stall)
 	}
 	eventually(t, 5*time.Second, "running on rank 2", func() bool { return e.rank(1) == 2 && e.state(1) == StateRunning })
 	if d, max := time.Since(start), 13*time.Second/speed+500*time.Millisecond; d > max {
