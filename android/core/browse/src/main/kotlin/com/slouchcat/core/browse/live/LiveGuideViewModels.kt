@@ -16,6 +16,7 @@ import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.toLoadable
 import com.slouchcat.core.media.data.LiveProgrammeQuery
+import com.slouchcat.core.media.data.LiveRecordingRepository
 import com.slouchcat.core.media.data.LiveRepository
 import com.slouchcat.core.media.data.LiveWhen
 import com.slouchcat.core.media.data.LiveZapList
@@ -345,6 +346,8 @@ class LiveProgrammeViewModel(
     private val session: SessionManager,
     private val repository: LiveRepository,
     private val ref: String,
+    /** Since stage 5 (contract 1.52.0): «Aufnehmen» (LD-01) of the programme; `null`: the page offers none. */
+    recordings: LiveRecordingRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<Loadable<LiveProgramme>>(Loadable.Loading)
     val state: StateFlow<Loadable<LiveProgramme>> = _state.asStateFlow()
@@ -360,6 +363,18 @@ class LiveProgrammeViewModel(
     private val _messages = Channel<LiveGuideMessage>(Channel.BUFFERED)
     val messages: Flow<LiveGuideMessage> = _messages.receiveAsFlow()
 
+    private val _recordMessages = Channel<LiveRecordingMessage>(Channel.BUFFERED)
+
+    /** The messages of «Aufnehmen» and of the own recording (stage 5). */
+    val recordMessages: Flow<LiveRecordingMessage> = _recordMessages.receiveAsFlow()
+
+    /**
+     * LD-01 for this programme ([LiveRecordingPlanner.plan]) or to change the own appointment
+     * ([LiveRecordingPlanner.change]); saving reads the programme again (its `mine`). The button
+     * follows [LiveProgramme.recordMark]. `null` without a repository of recordings.
+     */
+    val planner: LiveRecordingPlanner? = recordings?.let { LiveRecordingPlanner(viewModelScope, session, it, { m -> _recordMessages.trySend(m) }) { load() } }
+
     init {
         load()
     }
@@ -367,6 +382,13 @@ class LiveProgrammeViewModel(
     fun retry() {
         _state.value = Loadable.Loading
         load()
+    }
+
+    private var shown = false
+
+    /** Back to the page (from the player, from LS-09): reads the programme again, its `mine` may have changed. */
+    fun onShown() {
+        if (shown) load() else shown = true
     }
 
     private fun load() {
