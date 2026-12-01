@@ -1064,7 +1064,7 @@ export function receptionRow(id: number) {
 /** The overview of stage 3: one deferred permanent channel, more than half the receivers taken. */
 export const receptionOverview = {
   ...overview(),
-  counts: { ...overview().counts, precautionIngests: 2 },
+  counts: { ...overview().counts, precautionIngests: 2, preloadsSkippedForRoom: 7 },
   attention: [
     ...overview().attention,
     {

@@ -643,6 +643,21 @@ function ResourcesCard({
                   }),
                 ],
               ] as const)),
+          // The preloads that stayed away for lack of room since the start of the server, next to
+          // the precautionary reception (AK-L-361, eighth addendum to question 37, X-3).
+          ...(overview.counts.preloadsSkippedForRoom === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.preloadNoRoom'),
+                  t('admin.live.overview.resources.preloadNoRoomValue', {
+                    count: overview.counts.preloadsSkippedForRoom,
+                    number: new Intl.NumberFormat(locale).format(
+                      overview.counts.preloadsSkippedForRoom,
+                    ),
+                  }),
+                ],
+              ] as const)),
         ]}
       />
       {(timeshift !== undefined || recordings !== undefined) && (
