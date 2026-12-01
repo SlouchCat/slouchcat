@@ -134,7 +134,7 @@ class LiveRecordingScreensTest {
         val events = ListEvents()
         remote.show { LiveRecordingsScreen(LiveRecordingsUi(usage = usage), paged(), paged(), paged(), null, events, guide = true, now = now) }
         compose.onNodeWithText(s(R.string.live_recordings_empty_title)).assertIsDisplayed()
-        remote.assertFocused(s(R.string.live_home_guide))
+        remote.assertFocused(s(R.string.live_programme_toGuide))
         remote.ok()
         assertEquals("guide", events.calls.last())
         // Without the right the tab «Aufnahmen» is not there (`LocalLiveRecordingTab` false).
@@ -190,10 +190,13 @@ class LiveRecordingScreensTest {
         remote.assertFocused(s(R.string.live_recordings_detail_fromStart))
         remote.ok()
         remote.down()
+        remote.assertFocused(s(R.string.live_rec_player_fromPreRoll))
         remote.ok()
         remote.down()
         remote.ok()
-        assertEquals(listOf("play:${LiveRecordingPlayRoute.RESUME}", "play:${LiveRecordingPlayRoute.START}", "retention", "delete"), events.calls)
+        remote.down()
+        remote.ok()
+        assertEquals(listOf("play:${LiveRecordingPlayRoute.RESUME}", "play:${LiveRecordingPlayRoute.START}", "play:${LiveRecordingPlayRoute.FULL}", "retention", "delete"), events.calls)
         compose.onNodeWithText(context.resources.getQuantityString(R.plurals.live_recordings_gaps, 1, "1", "3"), substring = true).assertIsDisplayed()
         compose.onNodeWithTag(RecordingKeys.TIMELINE).assertIsDisplayed()
         remote.assertEveryControlReachable()
@@ -206,7 +209,7 @@ class LiveRecordingScreensTest {
         var state by mutableStateOf<Loadable<LiveRecordingDetail>>(Loadable.Ready(detail(run)))
         remote.show { LiveRecordingScreen(state, events, now = now) }
         remote.assertFocused(s(R.string.live_recordings_detail_play))
-        remote.down(2)
+        remote.down(3)
         remote.assertFocused(s(R.string.live_recordings_detail_stop))
         remote.ok()
         assertEquals("stop", events.calls.last())

@@ -90,7 +90,6 @@ class LiveRecordingPlayerTest {
         override fun onToEdge() { calls += "edge" }
         override fun onAudio(index: Int) { calls += "audio:$index" }
         override fun onText(index: Int?) { calls += "text:$index" }
-        override fun onAnswer(from: String) { calls += "answer:$from" }
         override fun onRetry() { calls += "retry" }
         override fun onBack() { calls += "back" }
         override fun position() = at
@@ -108,12 +107,11 @@ class LiveRecordingPlayerTest {
         assertEquals("seek:3000000", events.calls.last())
         compose.onNodeWithTag(RecordingPlayerKeys.BAR).assertIsDisplayed()
         // On the line ←/→ spool; OK on the line pauses.
-        remote.assertFocused(s(R.string.live_rec_player_whole))
+        remote.assertFocused(s(R.string.player_seek))
         remote.ok()
         assertEquals("pause", events.calls.last())
         // ↓ to the buttons: pause, −10 s, +10 s.
         remote.down()
-        remote.left(3)
         remote.assertFocused(s(R.string.player_pause))
         remote.right()
         remote.ok()
@@ -161,19 +159,6 @@ class LiveRecordingPlayerTest {
     }
 
     @Test
-    fun theOwnPlaceAsksAndTheChoiceAnswers() {
-        val events = Events()
-        remote.show { LiveRecordingPlayerScreen(RecordingState(), RecordingPlayerUi(recording, ask = LiveRecordingPlay.Resume(2_112_000)), events) }
-        remote.assertFocused(s(R.string.live_rec_player_resume, com.slouchcat.app.tv.player.timecode(2_112_000)))
-        remote.down()
-        remote.assertFocused(s(R.string.live_rec_player_restart))
-        remote.down()
-        remote.assertFocused(s(R.string.live_rec_player_whole))
-        remote.ok()
-        assertEquals("answer:${LiveRecordingPlayRoute.FULL}", events.calls.last())
-    }
-
-    @Test
     fun aDeletedRecordingSaysSoAndLeads() {
         val events = Events()
         var error by mutableStateOf<RecordingError?>(RecordingError.Gone)
@@ -189,7 +174,7 @@ class LiveRecordingPlayerTest {
         assertEquals("retry", events.calls.last())
     }
 
-    /** The model of LS-10 on the core's controller: where it starts (`resume`, `start`, the question, another profile's). */
+    /** The model of LS-10 on the core's controller: where it starts (`resume`, `start`, `full`, another profile's). */
     @Test
     fun theModelStartsWhereTheWayHereSays() {
         val repo = FakeLiveRecordings(mutableListOf(recording.copy(actions = doneActions(resume = true), progress = LiveRecordingBriefProgress(2_112_000, false))))
@@ -198,24 +183,17 @@ class LiveRecordingPlayerTest {
         fun model(from: String?) = LiveRecordingPlayerViewModel("r-1", from, repo, { "https://server.test/".toHttpUrl() }) { scope ->
             RecordingController(scope, CoroutineScope(SupervisorJob() + Dispatchers.Main), server, engine) { null }
         }
-        val asking = model(null)
-        idle()
-        assertNotNull(asking.ui.value.ask)
-        assertEquals(emptyList<String>(), server.calls)
-        asking.answer(LiveRecordingPlayRoute.START)
-        idle()
-        assertEquals("create:r-1", server.calls.first())
+        // The own place: no jump, the server's startPosition.
         val resuming = model(LiveRecordingPlayRoute.RESUME)
         idle()
-        assertNull(resuming.ui.value.ask)
-        // Another profile's recording never asks (DR-21).
-        repo.rows[0] = repo.rows[0].copy(ownedByOtherProfile = LiveRecordingAllOfOwnedByOtherProfile(9, "Mia"))
-        val other = model(null)
+        assertEquals(listOf("create:r-1"), server.calls.filter { it.startsWith("create") || it.startsWith("seek") })
+        // «Ab Aufnahmebeginn»: a jump to the start of the pre-roll (2 minutes before the programme).
+        server.calls.clear()
+        val full = model(LiveRecordingPlayRoute.FULL)
         idle()
-        assertNull(other.ui.value.ask)
-        asking.end()
+        assertTrue(server.calls.toString(), server.seeks.contains(recording.start - 2 * minute))
         resuming.end()
-        other.end()
+        full.end()
     }
 
     private fun idle() {
@@ -290,7 +268,7 @@ class LiveRecordingPlayerTest {
         assertEquals("stop", events.calls.last())
         assertTrue(recordKey(keys))
         remote.down(2)
-        remote.assertFocused(s(R.string.live_rec_toRecording))
+        remote.assertFocused(s(R.string.live_rec_toMine))
         remote.ok()
         assertEquals("toRecording", events.calls.last())
         // Back closes the menu first, the player stays.

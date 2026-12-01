@@ -2,6 +2,13 @@ package com.slouchcat.app.tv.live
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,11 +58,9 @@ import com.slouchcat.app.tv.player.timecode
 import com.slouchcat.app.tv.ui.OnRemoteKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
-import com.slouchcat.app.tv.ui.TvActions
 import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
-import com.slouchcat.app.tv.ui.TvDialog
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvRemoteKeys
@@ -65,8 +70,6 @@ import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveRecording
-import com.slouchcat.core.browse.live.LiveRecordingPlay
-import com.slouchcat.core.browse.live.playOffer
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
@@ -94,17 +97,15 @@ import okhttp3.HttpUrl
 /** What the page of LS-10 knows besides the controller: the recording, the question «Weiter ab …». */
 data class RecordingPlayerUi(
     val recording: LiveRecording? = null,
-    /** The question of `ResumeChoice` (`14` 3.10): the own place, until answered. */
-    val ask: LiveRecordingPlay.Resume? = null,
     /** The recording could not be read: 404 (gone) or another refusal. */
     val failed: RecordingError? = null,
 )
 
 /**
- * LS-10 with [controller]: reads the recording, then plays it from where [from] says (`resume`: the
- * server's place, `start`: the programme, `full`: the start of the pre-roll). Without [from] and with
- * the own place («Weiter ab 35:12») it asks first; another profile's recording starts at the
- * programme without asking (DR-21).
+ * LS-10 with [controller]: reads the recording, then plays it from where [from] says (`resume` or
+ * none: the server's place, `start`: the programme, `full`: the start of the pre-roll). The choice
+ * «Weiter ab 35:12 / Von vorne / Ab Aufnahmebeginn» is LS-09's (`14` 3.10); another profile's
+ * recording starts at the programme (DR-21).
  */
 class LiveRecordingPlayerViewModel(
     private val id: String,
@@ -138,31 +139,14 @@ class LiveRecordingPlayerViewModel(
 
     private fun begin(recording: LiveRecording) {
         val pre = (recording.preMinutes ?: 0) * MINUTE
-        val offer = recording.playOffer()
         val start = when {
             recording.ownedByOtherProfile != null -> RecordingStart.At(recording.start)
             from == LiveRecordingPlayRoute.FULL -> RecordingStart.At(recording.start - pre)
             from == LiveRecordingPlayRoute.START -> RecordingStart.At(recording.start)
-            from == LiveRecordingPlayRoute.RESUME -> RecordingStart.Server
-            offer is LiveRecordingPlay.Resume -> null
             else -> RecordingStart.Server
         }
-        _ui.value = RecordingPlayerUi(recording, ask = (offer as? LiveRecordingPlay.Resume).takeIf { start == null })
-        if (start != null) player.start(recording, start)
-    }
-
-    /** The answer of «Weiter ab 35:12» ([RecordingStart.Server]), «Von vorne» or «Ganze Aufnahme». */
-    fun answer(from: String) {
-        val recording = _ui.value.recording ?: return
-        _ui.value = _ui.value.copy(ask = null)
-        player.start(
-            recording,
-            when (from) {
-                LiveRecordingPlayRoute.START -> RecordingStart.At(recording.start)
-                LiveRecordingPlayRoute.FULL -> RecordingStart.At(recording.start - (recording.preMinutes ?: 0) * MINUTE)
-                else -> RecordingStart.Server
-            },
-        )
+        _ui.value = RecordingPlayerUi(recording)
+        player.start(recording, start)
     }
 
     /** The profile changes or the TV signs out: the session ends now. */
@@ -188,7 +172,6 @@ interface RecordingPlayerEvents {
     fun onToEdge()
     fun onAudio(index: Int)
     fun onText(index: Int?)
-    fun onAnswer(from: String)
     fun onRetry()
     fun onBack()
     fun position(): RecordingPosition?
@@ -210,9 +193,7 @@ object RecordingPlayerKeys {
     const val ERROR = "rp-error"
     const val TOP = "rp-top"
     const val LOADING = "rp-loading"
-    const val RESUME = "rp-resume"
-    const val RESTART = "rp-restart"
-    const val WHOLE = "rp-whole"
+    const val KNOB = "rp-knob"
 }
 
 /**
@@ -304,7 +285,7 @@ fun LiveRecordingPlayerScreen(
             .fillMaxSize()
             .background(c.bg)
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || error != null || ui.ask != null) return@onPreviewKeyEvent false
+                if (event.type != KeyEventType.KeyDown || error != null) return@onPreviewKeyEvent false
                 touched++
                 digitOf(event)?.let { digit ->
                     val p = events.position() ?: return@onPreviewKeyEvent true
@@ -346,7 +327,7 @@ fun LiveRecordingPlayerScreen(
         if (recording != null && (bar || !state.wantsToPlay || state.starting) && error == null) {
             TopInfo(recording, state, Modifier.align(Alignment.TopStart).padding(start = TvDimens.safeX, top = TvDimens.safeY, end = TvDimens.safeX))
         }
-        if (error == null && recording != null && state.starting && ui.ask == null) {
+        if (error == null && recording != null && state.starting) {
             TvBusy(stringResource(R.string.live_rec_player_loading, recording.title), Modifier.align(Alignment.Center).testTag(RecordingPlayerKeys.LOADING))
         }
         when {
@@ -368,7 +349,6 @@ fun LiveRecordingPlayerScreen(
     if (tracks) {
         TracksMenu(state, onAudio = { events.onAudio(it); tracks = false; focus.restore() }, onText = { events.onText(it); tracks = false; focus.restore() }, onDismiss = { tracks = false; focus.restore() })
     }
-    ui.ask?.let { asked -> ResumeQuestion(asked, recording, events::onAnswer) }
     val start = when {
         error == RecordingError.Gone || error == RecordingError.NotPlayable || error == RecordingError.TranscodeOff || error == RecordingError.ProfileRequired -> RecordingPlayerKeys.LEAVE
         error != null -> RecordingPlayerKeys.RETRY
@@ -419,6 +399,7 @@ private fun Bar(
 ) {
     val c = SlouchcatTheme.colors
     val sep = stringResource(R.string.format_separator)
+    val pause = remember { FocusRequester() }
     val at = target ?: position?.positionMs ?: 0L
     val duration = position?.durationMs ?: 0L
     val share = if (duration > 0) (at.toFloat() / duration).coerceIn(0f, 1f) else 0f
@@ -433,7 +414,7 @@ private fun Bar(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.m)) {
             Text(
-                listOfNotNull(timecode(at) + " / " + timecode(duration), stringResource(R.string.live_rec_player_growing).takeIf { state.growing }).joinToString(sep),
+                listOfNotNull(stringResource(R.string.player_time, timecode(at), timecode(duration)), stringResource(R.string.live_rec_player_growing).takeIf { state.growing }).joinToString(sep),
                 style = TvType.bodyStrong,
                 color = c.tx,
                 modifier = Modifier.weight(1f),
@@ -441,11 +422,17 @@ private fun Bar(
             if (gaps > 0) Text(pluralCount(R.plurals.live_rec_player_gaps, gaps), style = TvType.small, color = c.tx2)
             if ((recording.preMinutes ?: 0) > 0 || (recording.postMinutes ?: 0) > 0) Text(stringResource(R.string.live_rec_player_padding), style = TvType.small, color = c.tx2)
         }
-        val label = stringResource(R.string.live_rec_player_whole)
+        val label = stringResource(R.string.player_seek)
         val toggle = stringResource(if (state.wantsToPlay) R.string.player_pause else R.string.player_play)
-        Box(
+        val time = stringResource(R.string.player_time, timecode(at), timecode(duration))
+        var lineFocused by remember { mutableStateOf(false) }
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
+                .height(LINE_FOCUSED)
+                // ↓ from the line to «Anhalten», the first of the buttons (mockup `tvp-btns`).
+                .focusProperties { down = pause }
+                .onFocusChanged { lineFocused = it.isFocused }
                 .focusKey(focus, RecordingPlayerKeys.LINE)
                 .testTag(RecordingPlayerKeys.LINE)
                 .onKeyEvent { event ->
@@ -466,7 +453,7 @@ private fun Bar(
                 }
                 .semantics {
                     contentDescription = label
-                    stateDescription = timecode(at) + " / " + timecode(duration)
+                    stateDescription = time
                     progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f)
                     onClick(toggle) {
                         events.onTogglePause()
@@ -474,26 +461,40 @@ private fun Bar(
                     }
                 }
                 .focusable(),
+            contentAlignment = Alignment.CenterStart,
         ) {
             val start = recording.start
             val end = recording.end ?: state.edgeMs ?: System.currentTimeMillis()
-            RecordingLine(start, end, (recording.preMinutes ?: 0) * MINUTE_MS, (recording.postMinutes ?: 0) * MINUTE_MS, recording.gaps, state.edgeMs ?: end, height = TvDimens.Card.Progress * 3, position = share)
+            // In focus the line grows and its knob shows with a ring, as the video player's bar (`PlayerScreen` seek).
+            RecordingLine(start, end, (recording.preMinutes ?: 0) * MINUTE_MS, (recording.postMinutes ?: 0) * MINUTE_MS, recording.gaps, state.edgeMs ?: end, height = if (lineFocused) LINE_FOCUSED / 2 else TvDimens.Card.Progress * 3, position = share)
+            if (lineFocused) {
+                Box(
+                    Modifier
+                        .offset(x = maxWidth * share - KNOB / 2)
+                        .size(KNOB)
+                        .border(androidx.compose.foundation.BorderStroke(TvDimens.borderThick, SlouchcatTokens.Tv.Color.GlassStrong), androidx.compose.foundation.shape.CircleShape)
+                        .padding(TvDimens.borderThick)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(c.tx)
+                        .testTag(RecordingPlayerKeys.KNOB),
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
             IconAction(
                 if (state.wantsToPlay) SlouchcatIcon.Pause.vector else SlouchcatIcon.Play.vector,
                 toggle,
                 onClick = events::onTogglePause,
-                modifier = Modifier.focusKey(focus, RecordingPlayerKeys.PAUSE).testTag(RecordingPlayerKeys.PAUSE),
+                modifier = Modifier.focusRequester(pause).focusKey(focus, RecordingPlayerKeys.PAUSE).testTag(RecordingPlayerKeys.PAUSE),
             )
             NumberAction(SlouchcatIcon.Rew.vector, stringResource(R.string.player_chrome_back10), SPOOL_S.toString(), onClick = { events.onSeekBy(-SPOOL_S) }, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.BACK10).testTag(RecordingPlayerKeys.BACK10))
             NumberAction(SlouchcatIcon.Fwd.vector, stringResource(R.string.player_chrome_forward10), SPOOL_S.toString(), onClick = { events.onSeekBy(SPOOL_S) }, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.FORWARD10).testTag(RecordingPlayerKeys.FORWARD10))
             if (state.growing) {
-                TvButton(stringResource(R.string.live_rec_player_toEdge), onClick = events::onToEdge, icon = RecordingIcons.Record, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.EDGE).testTag(RecordingPlayerKeys.EDGE))
+                TvButton(stringResource(R.string.live_rec_player_toEdge), onClick = events::onToEdge, icon = SlouchcatIcon.Next.vector, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.EDGE).testTag(RecordingPlayerKeys.EDGE))
             }
             Box(Modifier.weight(1f))
             if (state.audio.size > 1 || state.text.isNotEmpty()) {
-                TvButton(stringResource(R.string.player_tracks_audio) + " · " + stringResource(R.string.player_tracks_subtitles), onClick = onTracks, icon = SlouchcatIcon.Audio.vector, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.TRACKS).testTag(RecordingPlayerKeys.TRACKS))
+                TvButton(stringResource(R.string.player_tracks_audio) + sep + stringResource(R.string.player_tracks_subtitles), onClick = onTracks, icon = SlouchcatIcon.Audio.vector, modifier = Modifier.focusKey(focus, RecordingPlayerKeys.TRACKS).testTag(RecordingPlayerKeys.TRACKS))
             }
         }
     }
@@ -519,21 +520,6 @@ private fun TracksMenu(state: RecordingState, onAudio: (Int) -> Unit, onText: (I
 @Composable
 private fun trackLabel(track: EngineTrack): String =
     track.label?.takeIf { it.isNotBlank() } ?: track.language?.let { liveLanguageName(it) } ?: stringResource(R.string.player_tracks_unknown)
-
-/** `ResumeChoice` (`14` 3.10): «Weiter ab 35:12», «Von vorne», «Ganze Aufnahme» (with the pre-roll). */
-@Composable
-private fun ResumeQuestion(asked: LiveRecordingPlay.Resume, recording: LiveRecording?, onAnswer: (String) -> Unit) {
-    val c = SlouchcatTheme.colors
-    val first = remember { FocusRequester() }
-    TvDialog(recording?.title ?: stringResource(R.string.live_rec_player_recording), onDismiss = { onAnswer(LiveRecordingPlayRoute.RESUME) }, initialFocus = first) {
-        Text(stringResource(R.string.live_rec_player_resumeBody), style = TvType.large, color = c.tx2)
-        TvActions(vertical = true) {
-            TvButton(stringResource(R.string.live_rec_player_resume, timecode(asked.positionMs)), onClick = { onAnswer(LiveRecordingPlayRoute.RESUME) }, icon = SlouchcatIcon.Play.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(first).testTag(RecordingPlayerKeys.RESUME))
-            TvButton(stringResource(R.string.live_rec_player_restart), onClick = { onAnswer(LiveRecordingPlayRoute.START) }, icon = SlouchcatIcon.Rew.vector, modifier = Modifier.testTag(RecordingPlayerKeys.RESTART))
-            if ((recording?.preMinutes ?: 0) > 0) TvButton(stringResource(R.string.live_rec_player_whole), onClick = { onAnswer(LiveRecordingPlayRoute.FULL) }, icon = SlouchcatIcon.Film.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingPlayerKeys.WHOLE))
-        }
-    }
-}
 
 /** The error pictures of LS-10 (`14` 3.10, 4.12): one sentence, «Erneut versuchen» where it can help, «Meine Aufnahmen». */
 @Composable
@@ -568,6 +554,8 @@ private fun PlayerError(error: RecordingError, focus: com.slouchcat.app.tv.ui.Fo
 private fun pluralCount(id: Int, count: Int): String = com.slouchcat.app.tv.browse.pluralCount(id, count)
 
 private const val MINUTE_MS = 60_000L
+private val LINE_FOCUSED = TvDimens.Card.Progress * 6
+private val KNOB = TvDimens.Card.Progress * 6
 private const val TICK_MS = 250L
 private const val BAR_MS = 6_000L
 private const val SPOOL_S = 10

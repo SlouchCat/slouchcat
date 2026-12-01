@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -117,6 +119,8 @@ fun <T> ChoiceField(
     onChange: (T) -> Unit,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    /** Less height (LD-03 has many fields). */
+    compact: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     val index = options.indexOf(value).coerceAtLeast(0)
@@ -127,7 +131,8 @@ fun <T> ChoiceField(
     val shown = text(options.getOrElse(index) { value })
     Column(Modifier.fillMaxWidth()) {
         Surface(
-            onClick = { step(if (index == options.lastIndex) -options.lastIndex else 1) },
+            // OK steps forward like →, and stops at the last value (as LD-05): it never jumps back to the first.
+            onClick = { step(1) },
             modifier = modifier
                 .fillMaxWidth()
                 .onPreviewKeyEvent { event ->
@@ -143,11 +148,14 @@ fun <T> ChoiceField(
             colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
             scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
         ) {
-            Row(Modifier.padding(horizontal = TvDimens.l, vertical = TvDimens.m), horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = TvType.body, modifier = Modifier.weight(1f))
-                TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.rotate(HALF_TURN).alpha(if (index == 0) TvMotion.disabled else 1f))
-                Text(shown, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.alpha(if (index == options.lastIndex) TvMotion.disabled else 1f))
+            Row(Modifier.padding(horizontal = TvDimens.l, vertical = if (compact) TvDimens.s else TvDimens.m), horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+                // The label keeps its words; a long value wraps to a second line between its chevrons.
+                Text(label, style = TvType.body, maxLines = 1, modifier = Modifier.widthIn(min = LABEL_MIN).testTag(FIELD_LABEL))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(TvDimens.m, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.rotate(HALF_TURN).alpha(if (index == 0) TvMotion.disabled else 1f))
+                    Text(shown, style = TvType.largeStrong, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f, fill = false).testTag(FIELD_VALUE))
+                    TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon, modifier = Modifier.alpha(if (index == options.lastIndex) TvMotion.disabled else 1f).testTag(FIELD_NEXT))
+                }
             }
         }
         if (hint != null) Text(hint, style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.xs))
@@ -156,7 +164,7 @@ fun <T> ChoiceField(
 
 /** A field that opens a choice of its own (`tvdPickCh`, the name): the value and a chevron. */
 @Composable
-fun OpenField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun OpenField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     val c = SlouchcatTheme.colors
     Surface(
         onClick = onClick,
@@ -165,9 +173,9 @@ fun OpenField(label: String, value: String, onClick: () -> Unit, modifier: Modif
         colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
     ) {
-        Row(Modifier.padding(horizontal = TvDimens.l, vertical = TvDimens.m), horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = TvType.body, modifier = Modifier.weight(1f))
-            Text(value, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(horizontal = TvDimens.l, vertical = if (compact) TvDimens.s else TvDimens.m), horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = TvType.body, maxLines = 1, modifier = Modifier.widthIn(min = LABEL_MIN))
+            Text(value, style = TvType.largeStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
             TvIcon(SlouchcatIcon.Right, TvDimens.Button.Icon)
         }
     }
@@ -231,7 +239,8 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
         val t = LiveManualTimes.of(newDay, b, e, zone)
         events.onManual(ui.channelId, t.start, t.end, ui.name)
     }
-    if (menu == null) TvDialog(title, onDismiss = events::onClose, initialFocus = first) {
+    val wideDialog = manual && editable
+    if (menu == null) TvDialog(title, onDismiss = events::onClose, initialFocus = first, modifier = if (wideDialog) Modifier.width(TvDimens.Dialog.Width * WIDE) else Modifier) {
         when (target) {
             is LivePlanTarget.Programme -> Text(listOf(fullTitle(target.programme.title, target.programme.subtitle), target.channelName, programmeWhen(target.programme)).joinToString(sep), style = TvType.body, color = c.tx2)
             is LivePlanTarget.Change -> Text(listOf(fullTitle(target.recording.title, target.recording.subtitle), target.recording.channelName, whenText(target.recording.start)).joinToString(sep), style = TvType.body, color = c.tx2)
@@ -242,20 +251,24 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
             TvNote(stringResource(R.string.live_recordings_plan_running, clockText(start)), small = true, icon = SlouchcatIcon.Info.vector, modifier = Modifier.padding(top = TvDimens.m))
         }
         if (change != null && !editable) TvNote(stringResource(R.string.live_recordings_plan_begun), small = true, icon = SlouchcatIcon.Info.vector, modifier = Modifier.padding(top = TvDimens.m))
-        Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-            var focusSet = false
-            fun Modifier.firstField(): Modifier = if (!focusSet) {
-                focusSet = true
-                focusRequester(first)
-            } else {
-                this
-            }
-            if (manual && editable) {
+        val wide = manual && editable
+        // The first field has the start focus; known before the fields are drawn.
+        val firstTag = when {
+            wide -> RecordingDialogKeys.CHANNEL
+            editable && !ui.startsNow -> RecordingDialogKeys.PRE
+            editable -> RecordingDialogKeys.POST
+            else -> RecordingDialogKeys.RETENTION
+        }
+        fun Modifier.firstField(tag: String): Modifier = if (tag == firstTag) focusRequester(first) else this
+        // LD-03 has eight fields: two columns (channel and times on the left, padding and retention on
+        // the right), so the summary and the buttons show without scrolling on a TV of 960 dp.
+        val manualFields: @Composable () -> Unit = {
                 OpenField(
                     stringResource(R.string.live_recordings_manual_channel),
                     channel?.let { channelTitle(it) } ?: change?.recording?.channelName ?: stringResource(R.string.live_recordings_manual_chooseChannel),
                     onClick = { menu = MENU_CHANNEL },
-                    modifier = Modifier.firstField().testTag(RecordingDialogKeys.CHANNEL),
+                    compact = true,
+                    modifier = Modifier.firstField(RecordingDialogKeys.CHANNEL).testTag(RecordingDialogKeys.CHANNEL),
                 )
                 val today = LocalDate.now(zone)
                 ChoiceField(
@@ -264,6 +277,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     day,
                     text = { d -> dayText(d.atStartOfDay(zone).toInstant().toEpochMilli(), today) },
                     onChange = { times(newDay = it) },
+                    compact = true,
                     modifier = Modifier.testTag(RecordingDialogKeys.DAY),
                 )
                 val quarters = remember { (0 until QUARTERS).map { LocalTime.of(it / 4, (it % 4) * 15) } }
@@ -274,6 +288,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     b,
                     text = { clockText(it.atDate(day).atZone(zone).toInstant().toEpochMilli()) },
                     onChange = { times(newBegin = it) },
+                    compact = true,
                     modifier = Modifier.testTag(RecordingDialogKeys.BEGIN),
                 )
                 val e = end ?: b.plusHours(1)
@@ -283,6 +298,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     e,
                     text = { clockText(it.atDate(day).atZone(zone).toInstant().toEpochMilli()) },
                     onChange = { times(newEnd = it) },
+                    compact = true,
                     modifier = Modifier.testTag(RecordingDialogKeys.END),
                     hint = stringResource(R.string.live_recordings_manual_nextDay).takeIf { !e.isAfter(b) },
                 )
@@ -290,14 +306,17 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     stringResource(R.string.live_recordings_manual_name),
                     ui.name ?: defaultName ?: "",
                     onClick = { menu = MENU_NAME },
+                    compact = true,
                     modifier = Modifier.testTag(RecordingDialogKeys.NAME),
                 )
-            }
+            
+        }
+        val otherFields: @Composable () -> Unit = {
             if (editable && !ui.startsNow) {
-                PaddingField(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, planning, ui.preview?.defaults?.preMinutes, events::onPre, Modifier.firstField().testTag(RecordingDialogKeys.PRE))
+                PaddingField(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, planning, ui.preview?.defaults?.preMinutes, events::onPre, Modifier.firstField(RecordingDialogKeys.PRE).testTag(RecordingDialogKeys.PRE))
             }
             if (editable) {
-                PaddingField(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, planning, ui.preview?.defaults?.postMinutes, events::onPost, Modifier.firstField().testTag(RecordingDialogKeys.POST))
+                PaddingField(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, planning, ui.preview?.defaults?.postMinutes, events::onPost, Modifier.firstField(RecordingDialogKeys.POST).testTag(RecordingDialogKeys.POST))
             }
             if (change == null || change.recording.actions.retention) {
                 ChoiceField(
@@ -306,10 +325,18 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     ui.shownRetention,
                     text = { retentionChoice(it) },
                     onChange = events::onRetention,
-                    modifier = Modifier.firstField().testTag(RecordingDialogKeys.RETENTION),
+                    modifier = Modifier.firstField(RecordingDialogKeys.RETENTION).testTag(RecordingDialogKeys.RETENTION),
                     hint = stringResource(R.string.live_recordings_retention_fromEnd),
                 )
             }
+        }
+        if (wide) {
+            Row(Modifier.padding(top = TvDimens.l), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) { manualFields() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) { otherFields() }
+            }
+        } else {
+            Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) { otherFields() }
         }
         val preview = ui.preview
         val from = preview?.start ?: ui.start
@@ -332,7 +359,8 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
         }
         for (warning in ui.warnings) {
             val kind = warningKind(warning.kind) ?: continue
-            TvNote(kind + ": " + warningText(warning, subject), tone = warning.severity.tone, icon = warning.severity.icon(), small = true, modifier = Modifier.padding(top = TvDimens.s))
+            Text(kind, style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s))
+            TvNote(warningText(warning, subject), tone = warning.severity.tone, icon = warning.severity.icon(), small = true)
         }
         ui.failure?.let { TvNote(failureText(it), tone = NoteTone.Bad, small = true, modifier = Modifier.padding(top = TvDimens.s)) }
         TvActions {
@@ -567,6 +595,8 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
     val size = question.bytes.takeIf { it > 0 }?.let { sizeText(it) }
     val heading = stringResource(
         when {
+            // «Aufnahme beenden» of a running one (`14` 5.6, mockup TV `pages-3.js` LD-06 `running`).
+            question.running -> R.string.live_recordings_detail_stop
             question.appointment -> R.string.live_recordings_delete_titleAppointment
             question.ids.size > 1 -> R.string.live_recordings_delete_titleMany
             else -> R.string.live_recordings_delete_title
@@ -581,7 +611,7 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
             else -> stringResource(R.string.live_recordings_delete_one, title)
         }
         Text(text, style = TvType.large, color = c.tx)
-        if (!question.appointment) Text(stringResource(R.string.live_recordings_delete_final), style = TvType.body, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
+        if (!question.appointment && !question.running) Text(stringResource(R.string.live_recordings_delete_final), style = TvType.body, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
         if (owner != null) Text(stringResource(R.string.live_recordings_delete_owner, owner), style = TvType.body, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
         TvActions {
             when {
@@ -590,8 +620,9 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
                     TvButton(stringResource(R.string.live_recordings_delete_notRecord), onClick = events::onDelete, icon = SlouchcatIcon.Close.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.CONFIRM))
                 }
                 question.running -> {
-                    TvButton(stringResource(R.string.common_cancel), onClick = events::onDismiss, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(harmless).testTag(RecordingDialogKeys.CANCEL))
-                    TvButton(stringResource(R.string.live_recordings_delete_stopOnly), onClick = events::onStopOnly, icon = RecordingIcons.Stop, modifier = Modifier.testTag(RecordingDialogKeys.STOP_ONLY))
+                    // Recording on keeps the focus; «Nur stoppen, behalten» is the main way, deleting the quiet one.
+                    TvButton(stringResource(R.string.common_cancel), onClick = events::onDismiss, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Ghost, modifier = Modifier.focusRequester(harmless).testTag(RecordingDialogKeys.CANCEL))
+                    TvButton(stringResource(R.string.live_recordings_delete_stopOnly), onClick = events::onStopOnly, icon = RecordingIcons.Stop, kind = TvButtonKind.Primary, modifier = Modifier.testTag(RecordingDialogKeys.STOP_ONLY))
                     TvButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = events::onStopAndDelete, icon = SlouchcatIcon.Trash.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.STOP_DELETE))
                 }
                 else -> {
@@ -632,6 +663,13 @@ fun RetentionDialog(title: String, current: LiveRetentionSuggestion, onSave: (Li
         }
     }
 }
+
+/** Test tags of a field's parts (layout tests). */
+const val FIELD_LABEL = "field-label"
+const val FIELD_VALUE = "field-value"
+const val FIELD_NEXT = "field-next"
+private val LABEL_MIN = TvDimens.Card.Wide / 2
+private const val WIDE = 1.6f
 
 private const val MENU_CHANNEL = "channel"
 private const val MENU_NAME = "name"

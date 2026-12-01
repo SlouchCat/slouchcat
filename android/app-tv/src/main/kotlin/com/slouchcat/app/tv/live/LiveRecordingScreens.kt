@@ -25,7 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
@@ -108,7 +110,8 @@ fun LiveRecordingsScreen(
     var failedOpen by rememberSaveable { mutableStateOf(false) }
     val runningRows = running.loaded
     val all = grid.loaded
-    val fresh = all.filter { it.state == LiveRecordingState.COMPLETED && it.unwatched }
+    // «Neu»: never watched, also with gaps (`14` 3.8 «Neu = nie angesehen»).
+    val fresh = all.filter { (it.state == LiveRecordingState.COMPLETED || it.state == LiveRecordingState.INCOMPLETE) && it.unwatched }
     val bad = failed.loaded
     val count = ui.counts?.all
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = TvDimens.safeY, bottom = TvDimens.safeY)) {
@@ -178,7 +181,7 @@ fun LiveRecordingsScreen(
                 stringResource(R.string.live_recordings_empty_body),
                 modifier = Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX),
                 action = if (guide) {
-                    { EmptyAction(stringResource(R.string.live_home_guide), SlouchcatIcon.Grid.vector, events::onGuide, Modifier.focusKey(focus, RecordingKeys.EMPTY).testTag(RecordingKeys.EMPTY)) }
+                    { EmptyAction(stringResource(R.string.live_programme_toGuide), SlouchcatIcon.Grid.vector, events::onGuide, Modifier.focusKey(focus, RecordingKeys.EMPTY).testTag(RecordingKeys.EMPTY)) }
                 } else {
                     null
                 },
@@ -322,7 +325,8 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
             if (subtitles.isNotEmpty()) Text(stringResource(R.string.live_recordings_detail_subtitles, subtitles.joinToString(stringResource(R.string.format_listSeparator))), style = TvType.body, color = c.tx)
             val missing = r.outOfStreamTracks.orEmpty().map { trackName(null, it.language) }
             if (missing.isNotEmpty()) {
-                TvNote(stringResource(R.string.live_recordings_detail_notRecordedTitle) + ": " + stringResource(R.string.live_recordings_detail_notRecorded, missing.joinToString(stringResource(R.string.format_listSeparator))), icon = SlouchcatIcon.Info.vector, small = true)
+                Text(stringResource(R.string.live_recordings_detail_notRecordedTitle), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.semantics { heading() })
+                TvNote(stringResource(R.string.live_recordings_detail_notRecorded, missing.joinToString(stringResource(R.string.format_listSeparator))), icon = SlouchcatIcon.Info.vector, small = true)
             }
             if (other != null && done) {
                 TvNote(if (canPlay && r.actions.play) stringResource(R.string.live_recordings_detail_otherPlay, other.profileName) else stringResource(R.string.live_recordings_profiles_noPlay), icon = SlouchcatIcon.Info.vector, small = true)
@@ -331,7 +335,8 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
                 LiveRecordingKind.INSTANT -> stringResource(R.string.live_recordings_detail_originInstant)
                 else -> stringResource(R.string.live_recordings_detail_originPlanned, kindWord(r.kind), shortDay(r.createdAt))
             }
-            Text(stringResource(R.string.live_recordings_detail_origin) + ": " + origin, style = TvType.body, color = c.tx2)
+            Text(stringResource(R.string.live_recordings_detail_origin), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
+            Text(origin, style = TvType.body, color = c.tx2)
         }
         Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             val play = detail.play.takeIf { canPlay }
@@ -342,6 +347,10 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
                 }
                 LiveRecordingPlay.Start -> TvButton(stringResource(R.string.live_recordings_detail_play), onClick = { events.onPlay(LiveRecordingPlayRoute.START) }, icon = SlouchcatIcon.Play.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, RecordingKeys.PLAY).testTag(RecordingKeys.PLAY))
                 null -> Unit
+            }
+            // The third start of `14` 3.10: «Ab Aufnahmebeginn (mit Vorlauf)», where there is a pre-roll.
+            if (play != null && (r.preMinutes ?: 0) > 0) {
+                TvButton(stringResource(R.string.live_rec_player_fromPreRoll), onClick = { events.onPlay(LiveRecordingPlayRoute.FULL) }, icon = SlouchcatIcon.Film.vector, modifier = Modifier.focusKey(focus, RecordingKeys.FROM_PRE_ROLL).testTag(RecordingKeys.FROM_PRE_ROLL))
             }
             if (r.actions.retention) TvButton(stringResource(R.string.live_recordings_detail_retentionAction), onClick = events::onRetention, icon = SlouchcatIcon.Clock.vector, modifier = Modifier.focusKey(focus, RecordingKeys.RETENTION).testTag(RecordingKeys.RETENTION))
             if (r.actions.stop) TvButton(stringResource(R.string.live_recordings_detail_stop), onClick = events::onStop, icon = RecordingIcons.Stop, kind = TvButtonKind.Ghost, modifier = Modifier.focusKey(focus, RecordingKeys.STOP).testTag(RecordingKeys.STOP))
@@ -369,7 +378,8 @@ private fun StateNote(detail: LiveRecordingDetail, now: Long) {
             TvNote(stringResource(com.slouchcat.core.browse.live.liveRecordingFailRes(r.toBrief().failReason)), tone = NoteTone.Bad, small = true)
             if (r.failReason?.value == "quota_full") Text(stringResource(R.string.live_recordings_detail_quotaReported), style = TvType.small, color = c.tx2)
         }
-        r.state.running -> TvNote(stringResource(R.string.live_recordings_writingSince, coreRange(r.toBrief()), sizeText(r.bytes ?: 0)), icon = RecordingIcons.Record, small = true)
+        // The dot in `live.record`, never a white one (`14` 6.12), beside the words.
+        r.state.running -> RecordingLineNote(stringResource(R.string.live_recordings_writingSince, coreRange(r.toBrief()), sizeText(r.bytes ?: 0)))
         r.state == LiveRecordingState.CANCELLED -> TvNote(stringResource(R.string.live_recordings_cancelledBecause, cancelText(r.toBrief().cancelReason)), tone = NoteTone.Warn, small = true)
         detail.gaps.count > 0 -> Unit
         r.state == LiveRecordingState.COMPLETED -> TvNote(stringResource(R.string.live_recordings_detail_complete), icon = SlouchcatIcon.Check.vector, small = true)
@@ -382,6 +392,24 @@ private fun StateNote(detail: LiveRecordingDetail, now: Long) {
         val end = r.end ?: now
         RecordingLine(r.start, end, (r.preMinutes ?: 0) * 60_000L, (r.postMinutes ?: 0) * 60_000L, r.gaps, now, Modifier.padding(top = TvDimens.s).testTag(RecordingKeys.TIMELINE))
         Text(pluralCount(R.plurals.live_recordings_detail_gapsHatched, detail.gaps.count), style = TvType.small, color = c.tx2)
+    }
+}
+
+/** «Nimmt auf: 20:12–21:55 · 1,2 GB bisher» with the dot of a recording in `live.record`. */
+@Composable
+private fun RecordingLineNote(text: String) {
+    val c = SlouchcatTheme.colors
+    Row(
+        Modifier
+            .widthIn(max = TvDimens.Note.Max)
+            .background(c.s1, androidx.compose.foundation.shape.RoundedCornerShape(TvDimens.radiusField))
+            .padding(horizontal = TvDimens.l, vertical = TvDimens.m)
+            .testTag(RecordingKeys.RUNNING_NOTE),
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(TvDimens.s + TvDimens.xs).background(com.slouchcat.core.design.SlouchcatTokens.Color.Live.Record.Base, CircleShape))
+        Text(text, style = TvType.body, color = c.tx)
     }
 }
 
@@ -445,14 +473,7 @@ fun LiveProfileRecordingsScreen(
                         sizeText(profile.bytes),
                         profile.scheduled?.takeIf { it > 0 && canPlay }?.let { pluralCount(R.plurals.live_recordings_profiles_scheduled, it) },
                     ).joinToString(sep)
-                    TvMenuItem(
-                        profile.name,
-                        onClick = { events.onOpenProfile(profile.profileId) },
-                        icon = if (opened != null) SlouchcatIcon.Down.vector else SlouchcatIcon.Right.vector,
-                        subtitle = summary,
-                        chevron = false,
-                        modifier = Modifier.focusKey(focus, RecordingKeys.profile(profile.profileId)).testTag(RecordingKeys.profile(profile.profileId)),
-                    )
+                    ProfileFold(profile, summary, opened != null, onClick = { events.onOpenProfile(profile.profileId) }, modifier = Modifier.focusKey(focus, RecordingKeys.profile(profile.profileId)).testTag(RecordingKeys.profile(profile.profileId)))
                     if (opened != null) ProfileOpen(profile, opened, canPlay, focus, events, now)
                 }
                 // No profile with an age limit has recordings or appointments: the page has nothing more.
@@ -501,6 +522,37 @@ private fun ProfileOpen(profile: LiveProfileRecordings, opened: LiveProfileOpen,
     }
 }
 
+/**
+ * The head of a profile on LS-14 (`14` 3.14 «Kopfzeile mit Avatar und Zusammenfassung»): the avatar
+ * in the profile's colour, name and «4 Aufnahmen · 3,3 GB · 2 geplant», the chevron of the fold.
+ */
+@Composable
+private fun ProfileFold(profile: LiveProfileRecordings, summary: String, open: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    val state = stringResource(if (open) R.string.app_state_expanded else R.string.app_state_collapsed)
+    androidx.tv.material3.Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = profile.name + ", " + summary
+                stateDescription = state
+            },
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape = androidx.compose.foundation.shape.RoundedCornerShape(TvDimens.radiusMenuItem)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = com.slouchcat.app.tv.ui.TvMotion.focusScaleSmall),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = TvDimens.l, vertical = TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
+            com.slouchcat.core.design.Avatar(profile.name, profile.accent?.value, size = TvDimens.Browse.ProfileAvatar, modifier = Modifier.testTag(RecordingKeys.avatar(profile.profileId)))
+            Column(Modifier.weight(1f)) {
+                Text(profile.name, style = TvType.largeStrong, maxLines = 1)
+                Text(summary, style = TvType.small, maxLines = 1)
+            }
+            com.slouchcat.app.tv.ui.TvIcon(if (open) SlouchcatIcon.Up else SlouchcatIcon.Down, TvDimens.Button.Icon)
+        }
+    }
+}
+
 /** A recording of a profile: day and length, channel, title with size and retention; «Abspielen» and «Löschen» after it. */
 @Composable
 private fun ProfileRow(row: LiveRecordingBrief, owner: String, canPlay: Boolean, focus: FocusMemory, events: LiveProfileRecordingsEvents, now: Long) {
@@ -511,7 +563,8 @@ private fun ProfileRow(row: LiveRecordingBrief, owner: String, canPlay: Boolean,
             TvMenuItem(
                 fullTitle(row.title, row.subtitle),
                 onClick = { events.onOpen(row) },
-                subtitle = listOfNotNull(dayText(row.start), row.channelName, recordingLine(row, now).takeIf { row.state == LiveRecordingState.FAILED || row.state.running }, row.bytes?.let { sizeText(it) }, retentionText(row.retention)).joinToString(sep),
+                // The retention of another profile's recording only as a date or days: «bis du löschst» would speak to the wrong person.
+                subtitle = listOfNotNull(dayText(row.start), row.channelName, recordingLine(row, now).takeIf { row.state == LiveRecordingState.FAILED || row.state.running }, row.bytes?.let { sizeText(it) }, retentionText(row.retention).takeIf { row.retention.mode == com.slouchcat.core.api.generated.models.LiveRecordingRetention.Mode.DAYS }).joinToString(sep),
                 chevron = false,
                 modifier = Modifier.focusKey(focus, RecordingKeys.profileRow(row.id)).testTag(RecordingKeys.profileRow(row.id)),
             )

@@ -374,13 +374,21 @@ class LiveTvFeature(
             val ui by vm.ui.collectAsStateWithLifecycle()
             GuideMessages(vm.messages, graph)
             val recordRights by recordingAccessOf(graph).rights.collectAsStateWithLifecycle()
+            val plans = viewModel(key = "live-guide-plans") { LivePlannerViewModel(graph.session, recordingsOf(graph)) }
+            RecordingMessages(plans.messages, graph, navigator)
             LiveGuideScreen(
                 ui = ui,
                 server = graph.session.server,
                 remoteKeys = graph.remoteKeys,
                 events = guideEvents(vm, onTab = ::tab, onWatch = { watch(it, ui.list) }, onChannel = { navigator.navigate(LiveDayRoute(it.id)) }, onSearch = { navigator.navigate(LiveSearchRoute()) }),
                 details = details,
-                record = recordRights.recordings,
+                onRecord = if (recordRights.recordings) { p, channel -> plans.planner.plan(p, channel.name) } else null,
+                onRecordPast = { graph.toasts.show(R.string.live_recordings_plan_past) },
+                dialogs = { restore ->
+                    val open by plans.planner.ui.collectAsStateWithLifecycle()
+                    RestoreAfter(open != null, restore)
+                    PlannerHost(plans.planner, graph, repository(graph))
+                },
             )
         }
         page<LiveSearchRoute> { entry ->
@@ -507,13 +515,21 @@ class LiveTvFeature(
                 val list = route.zapList.takeIf { it == LiveZapList.All || it == LiveZapList.Favorites || it is LiveZapList.Group } ?: LiveZapList.All
                 val guideVm = viewModel(key = "live-guide-overlay") { LiveGuideViewModel(graph.session, repository(graph), initial = list, onRead = vm.live::onRead) }
                 val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+                val overlayPlans = viewModel(key = "live-guide-overlay-plans") { LivePlannerViewModel(graph.session, recordingsOf(graph)) }
+                RecordingMessages(overlayPlans.messages, graph, navigator)
                 GuideMessages(guideVm.messages, graph)
                 LiveGuideScreen(
                     // The chosen channel as the session knows it, like the rows of the channel list.
                     ui = remember(guideUi, state) { guideUi.withChannels(state::shown) },
                     server = graph.session.server,
                     remoteKeys = graph.remoteKeys,
-                    record = recordingAccessOf(graph).rights.collectAsStateWithLifecycle().value.recordings,
+                    onRecord = if (recordingAccessOf(graph).rights.collectAsStateWithLifecycle().value.recordings) { p, channel -> overlayPlans.planner.plan(p, channel.name) } else null,
+                    onRecordPast = { graph.toasts.show(R.string.live_recordings_plan_past) },
+                    dialogs = { restore ->
+                        val open by overlayPlans.planner.ui.collectAsStateWithLifecycle()
+                        RestoreAfter(open != null, restore)
+                        PlannerHost(overlayPlans.planner, graph, repository(graph))
+                    },
                     overlay = true,
                     current = state.channel?.id,
                     onClose = close,
@@ -633,7 +649,6 @@ class LiveTvFeature(
                 override fun onToEdge() = vm.player.toEdge()
                 override fun onAudio(index: Int) = vm.player.selectAudio(index)
                 override fun onText(index: Int?) = vm.player.selectText(index)
-                override fun onAnswer(from: String) = vm.answer(from)
                 override fun onRetry() = vm.player.retry()
                 override fun onBack() {
                     navigator.back()
@@ -753,15 +768,6 @@ private fun ProgrammeDetails(
             is LiveRecordMark.Recording -> { onClose(); navigator?.navigate(LiveRecordingRoute(it.recordingId)) }
             is LiveRecordMark.Recorded -> { onClose(); navigator?.navigate(LiveRecordingRoute(it.recordingId)) }
             LiveRecordMark.None -> Unit
-        }
-    }
-    // Opened with the key RECORD (`14` 4.13): LD-01 straight away once the programme is read.
-    val planOnOpen = LocalPlanOnOpen.current
-    var planned by remember(ref) { mutableStateOf(false) }
-    LaunchedEffect(planOnOpen, mark) {
-        if (planOnOpen && !planned && mark != LiveRecordMark.None) {
-            planned = true
-            if (mark == LiveRecordMark.Record || mark is LiveRecordMark.Planned) record(mark)
         }
     }
     val changePlan = changes?.planner?.ui?.collectAsStateWithLifecycle()?.value
