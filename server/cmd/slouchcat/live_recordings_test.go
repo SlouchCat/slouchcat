@@ -12,7 +12,9 @@ import (
 
 type goneRecorder struct{ channels []int64 }
 
-func (g *goneRecorder) ChannelGone(_ context.Context, channelID int64) { g.channels = append(g.channels, channelID) }
+func (g *goneRecorder) ChannelGone(_ context.Context, channelID int64) {
+	g.channels = append(g.channels, channelID)
+}
 
 // A tombstone of the catalogue reaches the recordings, a channel switched off or on does not (07
 // 10.4, T-29: a disabled channel records on).

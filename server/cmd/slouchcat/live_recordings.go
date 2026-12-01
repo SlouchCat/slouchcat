@@ -17,7 +17,9 @@ import (
 // liveChannelGone is the listener of catalog.OnChannelChange for the recordings: a channel that
 // became a tombstone (deleted, merged, deleted with its source) moves or ends its recordings (07
 // 10.4). ChannelGone returns at once, so the catalogue never waits for the planner.
-func liveChannelGone(rec interface{ ChannelGone(ctx context.Context, channelID int64) }) func(catalog.ChannelChange) {
+func liveChannelGone(rec interface {
+	ChannelGone(ctx context.Context, channelID int64)
+}) func(catalog.ChannelChange) {
 	return func(c catalog.ChannelChange) {
 		if c.Deleted {
 			rec.ChannelGone(context.Background(), c.ChannelID)

@@ -200,7 +200,7 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	if rc := reflect.ValueOf(lt.reminders).Elem().FieldByName("reconciled"); rc.Len() != 1 || !same(rc.Index(0), lt.recordings.Reconcile) {
 		t.Error("livetv.epg.reconcile does not reconcile the recordings (reminder.Service.OnReconcile(dvr.Service.Reconcile))")
 	}
-	if !same(o.FieldByName("EndPlayback"), lt.viewer.Sessions.EndRecording) {
+	if !same(o.FieldByName("EndPlayback"), lt.viewer.EndRecording) {
 		t.Error("a deleted recording does not end its sessions (dvr.ServiceOptions.EndPlayback = Sessions.EndRecording)")
 	}
 	if n := o.FieldByName("Notifier"); !n.IsNil() && n.Elem().IsNil() {
