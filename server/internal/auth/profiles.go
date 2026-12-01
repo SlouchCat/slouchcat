@@ -290,6 +290,13 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	if err := q.UpdateProfile(ctx, p); err != nil {
 		return model.Profile{}, fmt.Errorf("update profile: %w", err)
 	}
+	// An age limit on a profile with a PIN ends what the PIN guarded, like a replaced PIN (M-1).
+	guardLost := row.ID != session.Profile.ID && pinGuardLost(row, row.MaxRating, int64(acc.MaxRating), p.MaxRating, int64(acc.MaxRating))
+	if guardLost {
+		if err := pinGuardEnds(ctx, q, row.ID, p.Now); err != nil {
+			return model.Profile{}, err
+		}
+	}
 	// A rating that crosses 18 sets the right itself (the trigger of migration 00086, ADR 0045), and
 	// a canRequest sent with it is the client's old value: the rating wins, nothing is refused.
 	if crossed := (row.MaxRating >= model.MaxRatingAge) != (p.MaxRating >= model.MaxRatingAge); crossed {
@@ -335,6 +342,9 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	row.MetadataLanguage = p.MetadataLanguage
 	row.MaxBitrateKbps, row.MaxHeight, row.MaxStreams, row.WatchLimitMinutes = p.MaxBitrateKbps, p.MaxHeight, p.MaxStreams, p.WatchLimitMinutes
 	row.AudioLanguages, row.SubtitleMode, row.SubtitleLanguages = p.AudioLanguages, p.SubtitleMode, p.SubtitleLanguages
+	if guardLost {
+		s.pinGuardEnded(ctx, acc.ID, []int64{row.ID}, "age limit set")
+	}
 	s.liveSwitchesChanged(ctx, acc.ID, row.ID, liveBefore,
 		liveSwitches{tv: row.CanLiveTv, timeshift: row.CanLiveTimeshift, record: row.CanLiveRecord})
 	return toProfile(row, libs, acc), nil
@@ -576,24 +586,53 @@ func (s *Service) storePIN(ctx context.Context, session model.Session, profileID
 		return fmt.Errorf("reset pin attempts: %w", err)
 	}
 	if replaced {
-		if _, err := q.ClearSessionsProfile(ctx, nullInt(profileID)); err != nil {
-			return fmt.Errorf("detach sessions: %w", err)
-		}
-		if err := q.InsertProfilePinChanged(ctx, appq.InsertProfilePinChangedParams{ProfileID: profileID, Now: now}); err != nil {
-			return fmt.Errorf("pin changed notification: %w", err)
+		if err := pinGuardEnds(ctx, q, profileID, now); err != nil {
+			return err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	if replaced {
-		// Warn and not Info: the project keeps no audit table, these lines are the trace (SM-41).
-		s.log.WarnContext(ctx, "profile pin replaced by the primary profile", "account_id", session.Account.ID, "profile_id", profileID)
-		if s.profilePinReplaced != nil {
-			s.profilePinReplaced(ctx, session.Account.ID, profileID)
-		}
+		s.pinGuardEnded(ctx, session.Account.ID, []int64{profileID}, "pin replaced")
 	}
 	return nil
+}
+
+// pinGuardEnds ends what the PIN of a profile without an age limit guarded, inside the transaction
+// of the change (E-28-63 (b), NF-5, SM-57): every session of the account that has the profile chosen
+// falls back to the profile picker (the sign-in stays), and the profile gets the bell entry
+// profile_pin_changed. pinGuardEnded runs after the commit.
+func pinGuardEnds(ctx context.Context, q *appq.Queries, profileID, now int64) error {
+	if _, err := q.ClearSessionsProfile(ctx, nullInt(profileID)); err != nil {
+		return fmt.Errorf("detach sessions: %w", err)
+	}
+	if err := q.InsertProfilePinChanged(ctx, appq.InsertProfilePinChangedParams{ProfileID: profileID, Now: now}); err != nil {
+		return fmt.Errorf("pin changed notification: %w", err)
+	}
+	return nil
+}
+
+// pinGuardEnded logs the end of the PIN guard of profiles after the commit and runs the hook of
+// WithProfilePinReplaced for each (it ends their live playback, interpretation Z-21).
+func (s *Service) pinGuardEnded(ctx context.Context, accountID int64, profileIDs []int64, why string) {
+	for _, id := range profileIDs {
+		// Warn and not Info: the project keeps no audit table, these lines are the trace (SM-41).
+		s.log.WarnContext(ctx, "profile pin guard ended", "account_id", accountID, "profile_id", id, "reason", why)
+		if s.profilePinReplaced != nil {
+			s.profilePinReplaced(ctx, accountID, id)
+		}
+	}
+}
+
+// pinGuardLost reports whether a change of the rating takes the protection of a profile's PIN
+// against the primary profile away (security review stage 5, M-1, decision of the coordinator): a
+// profile with a PIN that is not the primary profile had no age limit before and has one after (07
+// 4.4). With an age limit the primary profile could replace the PIN silently and lift the limit
+// again, so the lowering counts as a replacement (E-28-63 (b), NF-5).
+func pinGuardLost(p appq.Profile, ratingBefore, accountBefore, ratingAfter, accountAfter int64) bool {
+	return p.PinHash.Valid && p.IsDefault == 0 &&
+		!model.AgeLimited(int(ratingBefore), int(accountBefore)) && model.AgeLimited(int(ratingAfter), int(accountAfter))
 }
 
 // DeleteProfile deletes a profile of the account with its progress. The primary profile returns

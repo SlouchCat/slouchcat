@@ -118,6 +118,23 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		return verr
 	}
 
+	// An age limit on the account gives every other profile one (07 4.4): what the PIN of a profile
+	// guarded until now ends, like a replaced PIN (security review stage 5, M-1).
+	var guardLost []int64
+	if !model.AgeLimited(model.MaxRatingAge, int(acc.MaxRating)) && model.AgeLimited(model.MaxRatingAge, int(maxRating)) {
+		profiles, err := q.ListProfilesByAccount(ctx, acc.ID)
+		if err != nil {
+			return fmt.Errorf("list profiles: %w", err)
+		}
+		for _, p := range profiles {
+			if pinGuardLost(p, p.MaxRating, acc.MaxRating, p.MaxRating, maxRating) {
+				if err := pinGuardEnds(ctx, q, p.ID, now); err != nil {
+					return err
+				}
+				guardLost = append(guardLost, p.ID)
+			}
+		}
+	}
 	if err := q.UpdateAccountLimits(ctx, appq.UpdateAccountLimitsParams{
 		ID: acc.ID, MaxRating: maxRating, AllLibraries: all, MaxBitrateKbps: bitrate, MaxHeight: height, MaxStreams: streams, Now: now,
 	}); err != nil {
@@ -155,6 +172,7 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	if after != acc.CanRequest {
 		s.rightChanged(ctx, acc.ID)
 	}
+	s.pinGuardEnded(ctx, acc.ID, guardLost, "account age limit set")
 	s.accountLiveChanged(ctx, acc, in)
 	return nil
 }

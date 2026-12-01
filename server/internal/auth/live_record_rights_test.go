@@ -661,3 +661,128 @@ func TestProfilePinReplaced(t *testing.T) {
 		t.Errorf("hooks without a replacement: %v", got)
 	}
 }
+
+// Security review stage 5, M-1 (probe TestZZSec5PinReplacedAfterRatingTrick, decision of the
+// coordinator): the primary profile setting an age limit on an adult profile with a PIN, replacing
+// the PIN while the limit holds and lifting it again is not silent. The age limit counts as a
+// replacement: the choice of the profile ends in every session and the bell has an entry; the PIN
+// replaced afterwards changes nothing more. No PIN, a profile that already has a limit and lifting a
+// limit change nothing.
+func TestProfilePinGuardAfterAgeLimit(t *testing.T) {
+	t.Parallel()
+	s, _ := newService(t)
+	rec := &recordRecorder{}
+	rec.install(s)
+	ownerSess, _ := owner(t, s)
+	ctx := ctxOn(deviceA)
+	acc := ownerSess.Account.ID
+	adult, err := s.CreateProfile(ctx, ownerSess, model.ProfileInput{Name: new("Gross"), PIN: new("4711")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := s.CreateProfile(ctx, ownerSess, model.ProfileInput{Name: new("Offen")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kid, err := s.CreateProfile(ctx, ownerSess, model.ProfileInput{Name: new("Kind"), MaxRating: new(12), PIN: new("1234")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen := func(p model.Profile) string {
+		t.Helper()
+		_, token, err := s.StartSession(ctx, ownerSess.Account, p, "ua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	hasProfile := func(token string) bool {
+		t.Helper()
+		got, _, err := s.Resolve(context.Background(), token)
+		if err != nil {
+			t.Fatalf("session no longer resolves: %v", err)
+		}
+		return got.HasProfile()
+	}
+	adultToken, openToken, kidToken := chosen(adult), chosen(open), chosen(kid)
+	rec.take()
+
+	if _, err := s.UpdateProfile(ctx, ownerSess, adult.ID, model.ProfileInput{MaxRating: new(16)}); err != nil {
+		t.Fatal(err)
+	}
+	if hasProfile(adultToken) || pinChangedEntries(t, s, adult.ID) != 1 {
+		t.Errorf("age limit on an adult with PIN: still chosen %v, entries %d; want ended, 1", hasProfile(adultToken), pinChangedEntries(t, s, adult.ID))
+	}
+	if got, want := rec.take(), []string{fmt.Sprintf("pin replaced %d/%d", acc, adult.ID)}; !slices.Equal(got, want) {
+		t.Errorf("age limit: hooks %v, want %v", got, want)
+	}
+	// The trick of the probe goes on: replace the PIN under the limit, lift the limit.
+	if err := s.SetProfilePIN(ctx, ownerSess, adult.ID, "0000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateProfile(ctx, ownerSess, adult.ID, model.ProfileInput{MaxRating: new(18)}); err != nil {
+		t.Fatal(err)
+	}
+	if n := pinChangedEntries(t, s, adult.ID); n != 1 {
+		t.Errorf("after the trick: %d entries, want 1", n)
+	}
+	// No PIN, a limit that was already there (12 to 6) and lifting change nothing.
+	for _, step := range []struct {
+		id     int64
+		rating int
+	}{{open.ID, 12}, {kid.ID, 6}, {kid.ID, 18}} {
+		if _, err := s.UpdateProfile(ctx, ownerSess, step.id, model.ProfileInput{MaxRating: new(step.rating)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !hasProfile(openToken) || !hasProfile(kidToken) || pinChangedEntries(t, s, open.ID) != 0 || pinChangedEntries(t, s, kid.ID) != 0 {
+		t.Errorf("no PIN or a limit before: sessions %v %v, entries %d %d; want unchanged", hasProfile(openToken), hasProfile(kidToken),
+			pinChangedEntries(t, s, open.ID), pinChangedEntries(t, s, kid.ID))
+	}
+	if got := rec.take(); len(got) != 0 {
+		t.Errorf("hooks without a lost guard: %v", got)
+	}
+
+	// The administrator sets an age limit on a guest account: every other profile with a PIN loses
+	// its guard against the guest's primary profile, so the same happens there.
+	guest := addGuestAccount(t, s, "gast@example.ch", 18, true, nil)
+	primary, err := s.write.InsertProfile(context.Background(), insertDefaultProfile(guest.ID, 18))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guestSess, _, err := s.StartSession(ctx, toAccount(guest, nil), toProfile(primary, nil, toAccount(guest, nil)), "ua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guestSess = resolved(t, s, guestSess)
+	guestAdult, err := s.CreateProfile(ctx, guestSess, model.ProfileInput{Name: new("Partner"), PIN: new("4711")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guestOpen, err := s.CreateProfile(ctx, guestSess, model.ProfileInput{Name: new("Ohne")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, partnerToken, err := s.StartSession(ctx, guestSess.Account, guestAdult, "ua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.take()
+	if err := s.UpdateAccountAccess(ctx, guest.ID, model.AccountAccessUpdate{MaxRating: new(12)}); err != nil {
+		t.Fatal(err)
+	}
+	if hasProfile(partnerToken) || pinChangedEntries(t, s, guestAdult.ID) != 1 || pinChangedEntries(t, s, guestOpen.ID) != 0 ||
+		pinChangedEntries(t, s, primary.ID) != 0 {
+		t.Errorf("account age limit: partner still chosen %v, entries %d/%d/%d; want ended, 1/0/0", hasProfile(partnerToken),
+			pinChangedEntries(t, s, guestAdult.ID), pinChangedEntries(t, s, guestOpen.ID), pinChangedEntries(t, s, primary.ID))
+	}
+	if got, want := rec.take(), []string{fmt.Sprintf("pin replaced %d/%d", guest.ID, guestAdult.ID)}; !slices.Equal(got, want) {
+		t.Errorf("account age limit: hooks %v, want %v", got, want)
+	}
+	if err := s.UpdateAccountAccess(ctx, guest.ID, model.AccountAccessUpdate{MaxRating: new(6)}); err != nil {
+		t.Fatal(err)
+	}
+	if n := pinChangedEntries(t, s, guestAdult.ID); n != 1 {
+		t.Errorf("a lower limit on a limited account: %d entries, want still 1", n)
+	}
+}
