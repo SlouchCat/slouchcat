@@ -758,3 +758,199 @@ func TestTimeshiftSessionTranscodeToOriginalKeepsThePlace(t *testing.T) {
 		t.Errorf("startPosition %v: the place is at %v, the live edge at %v", ls.StartPosition, want, live)
 	}
 }
+
+// Review N-4 (H-1 for a missing location): a session paused for longer than the pause period does
+// not end when its location goes missing and the buffer ends on its own; its pause counts anew.
+func TestTimeshiftSessionPausedLocationMissing(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	te.beatUntil(v, false, 5*time.Second, func(hb model.LiveHeartbeat) bool { return hb.State == model.LiveStatePaused })
+	for range 3 {
+		te.clock.advance(30 * time.Second)
+		if _, err := v.beat(false); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	te.space.set(model.LiveStorageMissing)
+	select {
+	case <-b.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the buffer did not end with its location")
+	}
+	time.Sleep(500 * time.Millisecond) // many sweeps
+	if !te.sess.Alive(v.ls.ID) {
+		t.Fatalf("the paused session ended with its location (%s)", te.endedBy(v.ls.ID))
+	}
+	te.clock.advance(2 * time.Second)
+	if hb, err := v.beat(false); err != nil || !hb.WindowStart.IsZero() || !hasNotice(hb, model.LiveNoticeTimeshiftUnavailable) {
+		t.Fatalf("heartbeat after the loss: %+v %v", hb, err)
+	}
+	te.clock.advance(PauseTimeout + time.Second)
+	_, _ = v.beat(false)
+	te.waitEndedBy(v.ls.ID, endedByPaused)
+}
+
+// tssParked is a transcode session that sought behind the live edge, fetched one segment there and
+// was parked after the pause period; back is the place of the seek.
+func tssParked(t *testing.T, te *tssEnv) (*viewer, *tune, *timeshift.Buffer, timeshift.Segment) {
+	t.Helper()
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	for len(b.Segments()) < 16 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	tn := te.tuneOf(v)
+	segs := b.Segments()
+	back := segs[len(segs)-10]
+	if err := tn.restartOutputAt(back.Entry); err != nil {
+		t.Fatal(err)
+	}
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	select {
+	case <-out.seg.First():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the output after the seek has no segment")
+	}
+	first := out.seg.Segments()[0]
+	if _, err := v.segment(listed{gen: first.Gen, seq: first.Seq}); err != nil {
+		t.Fatalf("fetch at the place of the seek: %v", err)
+	}
+	te.clock.advance(PauseTimeout + time.Second)
+	if _, err := v.beat(false); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); te.tc.runningFor(v.ls.ID) != 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("not parked")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	te.clock.advance(RestartWindow) // the seek above leaves the restart count
+	return v, tn, b, back
+}
+
+// Review N-3 (L-10): a parked transcode that plays again and is sought within the grace starts
+// ffmpeg once, at the place of the seek.
+func TestTimeshiftSessionUnparkThenSeek(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	v, tn, b, _ := tssParked(t, te)
+	before := te.startsSettled(v.ls.ID, 100*time.Millisecond)
+	te.clock.advance(2 * time.Second)
+	if _, err := v.beat(true); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond) // the client seeks a moment later, inside the grace
+	segs := b.Segments()
+	target := segs[len(segs)-6]
+	if err := tn.restartOutputAt(target.Entry); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2500 * time.Millisecond) // beyond the grace
+	if n := te.startsSettled(v.ls.ID, 200*time.Millisecond) - before; n != 1 {
+		t.Errorf("%d starts of ffmpeg for playing again and a seek, want 1", n)
+	}
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	if out.src == nil || out.from.Piece != target.Piece || out.from.Offset != target.Offset {
+		t.Errorf("the run reads the buffer %v from %v, want the seek at %v", out.src != nil, out.from.At, target.At)
+	}
+}
+
+// Review N-3: without a seek a parked transcode that plays again starts after the grace, at the
+// place where the viewer paused, not at the live edge.
+func TestTimeshiftSessionUnparkWithoutSeek(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	v, tn, b, back := tssParked(t, te)
+	before := te.startsSettled(v.ls.ID, 100*time.Millisecond)
+	te.clock.advance(2 * time.Second)
+	if _, err := v.beat(true); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	if n := te.tc.startsOf(v.ls.ID) - before; n != 0 {
+		t.Fatalf("ffmpeg started %d times inside the grace for a seek", n)
+	}
+	for deadline := time.Now().Add(5 * time.Second); te.tc.runningFor(v.ls.ID) != 1; {
+		if time.Now().After(deadline) {
+			t.Fatal("playing again did not start the transcode after the grace")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	segs := b.Segments()
+	if out.src == nil || out.from.At.Before(back.At) || !out.from.At.Before(segs[len(segs)-Window].At) {
+		t.Errorf("the run reads the buffer %v from %v: the pause was at %v, the live edge at %v", out.src != nil, out.from.At,
+			back.At, segs[len(segs)-1].At)
+	}
+}
+
+// Review N-2 (10 6): a new output generation of a transcode that reads the buffer (a new decision,
+// a forced restart without a place of its own) stays where the viewer is, and the playlist lists it.
+func TestTimeshiftSessionRedecideKeepsThePlace(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	for len(b.Segments()) < 16 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	tn := te.tuneOf(v)
+	segs := b.Segments()
+	back := segs[len(segs)-10]
+	if err := tn.restartOutputAt(back.Entry); err != nil {
+		t.Fatal(err)
+	}
+	l := v.waitSegments(1, 10*time.Second)
+	if _, err := v.segment(l[0]); err != nil {
+		t.Fatalf("fetch at the place of the seek: %v", err)
+	}
+	tn.mu.Lock()
+	old := tn.out
+	tn.mu.Unlock()
+	tn.redecide()
+	var out *output
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		tn.mu.Lock()
+		out = tn.out
+		tn.mu.Unlock()
+		if out != old {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no new output generation")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	segs = b.Segments()
+	if out.src == nil || out.from.At.Before(back.At) || !out.from.At.Before(segs[len(segs)-Window].At) {
+		t.Fatalf("the new generation reads the buffer %v from %v: the viewer was at %v, the live edge at %v", out.src != nil,
+			out.from.At, back.At, segs[len(segs)-1].At)
+	}
+	select {
+	case <-out.seg.First():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the new generation has no segment")
+	}
+	gen := out.seg.Segments()[0].Gen
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		list, raw, err := v.media()
+		if err == nil && len(list) > 0 && list[len(list)-1].gen == gen {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the playlist does not list generation %d: %v\n%s", gen, err, raw)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

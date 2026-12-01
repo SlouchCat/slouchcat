@@ -549,38 +549,57 @@ func (t *tune) graceForSeek() bool {
 // only when it is behind the live edge) and reports whether it did. Nothing is counted: it is no
 // seek of the client.
 func (t *tune) holdPlace(behind bool) bool {
-	if t.buf == nil {
+	e := t.placeEntry(behind)
+	if e == nil {
 		return false
 	}
-	b := t.buf.buffer()
-	if b == nil {
-		return false
-	}
-	segs := b.Segments()
-	i, _, ok := t.viewerPlace(b, segs)
-	if !ok || behind && i >= len(segs)-Window {
-		return false
-	}
-	ec := segs[i].Entry
 	t.mu.Lock()
-	t.from = &ec
+	t.from = e
 	t.mu.Unlock()
 	return true
 }
 
+// placeEntry is the buffer entry at the place of the viewer (behind: only when it is behind the
+// live edge); nil without one.
+func (t *tune) placeEntry(behind bool) *timeshift.Entry {
+	if t.buf == nil {
+		return nil
+	}
+	b := t.buf.buffer()
+	if b == nil {
+		return nil
+	}
+	segs := b.Segments()
+	i, _, ok := t.viewerPlace(b, segs)
+	if !ok || behind && i >= len(segs)-Window {
+		return nil
+	}
+	ec := segs[i].Entry
+	return &ec
+}
+
 // pauseOnBuffer moves a transcode that reads the ring onto the buffer at the place of a viewer who
 // paused (10 6 «Umwandlung, Pause»: ffmpeg gets only what the client fetches): the output ring
-// would overwrite the place within seconds. Nothing is counted.
+// would overwrite the place within seconds. Nothing is counted. Entry and request are set together
+// under one lock, so an output that starts meanwhile takes both or neither (review N-5).
 func (t *tune) pauseOnBuffer() {
 	t.mu.Lock()
 	o := t.out
 	ring := o != nil && o.dec.Target != nil && o.in != nil && !t.parked && !t.restart
 	t.mu.Unlock()
-	if !ring || !t.holdPlace(false) {
+	if !ring {
+		return
+	}
+	e := t.placeEntry(false)
+	if e == nil {
 		return
 	}
 	t.mu.Lock()
-	t.restart = true
+	if t.out != o || t.parked || t.restart {
+		t.mu.Unlock()
+		return
+	}
+	t.from, t.restart = e, true
 	t.mu.Unlock()
 	t.s.log.Info("live transcode holds the place of the pause", "session", t.ss.id, "tune", t.seq)
 	t.wake()
