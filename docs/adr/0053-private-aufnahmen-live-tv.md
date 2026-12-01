@@ -24,10 +24,11 @@
 Bis Stufe 4 konnte ein Zuschauer nur sehen, was gerade läuft, und im eigenen Puffer zurückspulen. Marco hat entschieden,
 dass Profile Sendungen privat aufnehmen (sofort, aus dem Programm oder mit Sender und Zeit), dass jedes Konto ein
 Kontingent hat (E-28-39), dass eine laufende Aufnahme über das Kontingent zu Ende läuft und erst die nächste abgelehnt
-wird (E-28-46 (a)), dass es ab Werk keine Höchstzahl gleichzeitiger Aufnahmen gibt (E-28-49 (B)), dass Aufnahmen auf
-einem eigenen Speicherort ohne Ausweichen liegen (E-28-51 (A)), dass das Hauptprofil die Aufnahmen eines Profils mit
-Altersgrenze sieht und löscht (E-28-07, E-28-43 (B)) und dass der Ersatz einer PIN durch das Hauptprofil die
-Profilwahl beendet (E-28-63 (b), NF-5).
+wird (E-28-46 (a)), dass es ab Werk keine Höchstzahl gleichzeitiger Aufnahmen gibt (E-28-49 (B)), dass beim Wechsel
+des Speicherorts gilt: «alter Ort bleibt lesend eingetragen, bis er leer ist» (E-28-51 (A), Variante (A) in `20`),
+dass das Hauptprofil die Aufnahmen eines Profils mit Altersgrenze sieht und löscht (E-28-07, E-28-43 (B)) und dass der
+Ersatz einer PIN durch das Hauptprofil die Profilwahl beendet (E-28-63 (b), NF-5). Dass der Server nie auf einen
+anderen Ort ausweicht, ist keine Antwort von Marco, sondern die Regel des Konzepts (`04` T-25, `11` 10.3).
 
 ## Entscheid
 
@@ -76,7 +77,9 @@ Profilwahl beendet (E-28-63 (b), NF-5).
 10. **Testbetrieb (Z-2, ADR 0057):** einziger Kandidat `<cache>/live/recordings`; ein anderer Ordner 409 `sandbox`;
     der Purge an einem Ort ausserhalb des Caches endet «übersprungen», verwaiste Dateien ausserhalb nie.
 11. **Betrieb:** Beim Signal hält zuerst der Planer an, dann schliessen die Schreiber ihre Teile parallel zum Warten
-    auf die Anfragen; die Aufnahmen bleiben `recording` und laufen nach dem Start mit Lücke weiter. Die Compose-Datei
+    auf die Anfragen; die Aufnahmen bleiben `recording` und laufen nach dem Start mit Lücke weiter. Auf den Planer
+    wartet der Server vor den Strömen und danach je höchstens 2 Sekunden (Auslegung der Bau-Session); eine Aktion,
+    die dann noch hängt, trifft auf die geschlossene Datenbank und schreibt nur ins Protokoll. Die Compose-Datei
     gibt 30 Sekunden (`stop_grace_period`), `compose.live.yaml` bindet `RECORDINGS_DIR` schreibbar als `/recordings`
     ein. Ein Update fragt, solange Aufnahmen laufen oder in 15 Minuten beginnen (`confirmLiveRecordings`).
 12. **Vertrag 1.52.0 additiv:** 13 neue Operationen, Erweiterungen nach `08` 2.4, 2.10 bis 2.12, 3.4, 3.5, 3.8, alle
@@ -97,6 +100,6 @@ Profilwahl beendet (E-28-63 (b), NF-5).
 - **Aufnahme hinter der Umwandlung:** kostet je Aufnahme FFmpeg und verliert Spuren; aufgenommen wird das Original.
 - **Planer als Jobart:** eine Pause der Jobs oder ein voller Worker würde Aufnahmen verpassen (T-1).
 - **Ausweichen auf einen anderen Ordner, wenn der Ort fehlt:** würde in einen leeren Einhängepunkt oder die
-  Systemplatte schreiben (T-25, E-28-51 (A)).
+  Systemplatte schreiben (Konzeptregel `04` T-25, `11` 10.3).
 - **Ältere Aufnahmen löschen, wenn das Kontingent voll ist:** von Marco nicht gewählt (E-28-46 (a), E-4).
 - **Gemeinsame Aufnahmen und Übernahme in die Bibliothek:** Regel 11.

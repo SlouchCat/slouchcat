@@ -201,6 +201,11 @@ func TestLiveRecordingsAccessMatrix(t *testing.T) {
 	if rec := send(t, h, http.MethodDelete, BasePath+"/live/recordings/01JFAKEREC0000000000000603", "p18", "", nil); rec.Code != http.StatusNoContent {
 		t.Errorf("delete of the recording of P12 by the primary profile: %d %s", rec.Code, rec.Body.String())
 	}
+	var bell int
+	if err := pf.f.DB.Read.QueryRow(`SELECT count(*) FROM notifications WHERE profile_id = ? AND kind = 'live_recording_deleted'
+		AND live_ref = '01JFAKEREC0000000000000603'`, pf.f.P12.ID).Scan(&bell); err != nil || bell != 1 {
+		t.Errorf("bell entries live_recording_deleted of P12: %d %v, want 1 (E-28-43 (B))", bell, err)
+	}
 }
 
 // No answer of the administration names a recording (07 5.1, 15 LA-16, RD-06, SM-45, AK-L-165,

@@ -552,9 +552,16 @@ die tägliche Konfliktprüfung um 04:00 (Z-23); eine Sofortaufnahme beginnt am e
 «Aufnahmen» steht nur im Web (Z-16, die Apps zeigen das Recht); feste Dauern der Sofortaufnahme fehlen (X-1). Dazu
 kamen additiv `listLiveStorageCandidates?role=`, `LiveMergePreview.scheduledMoved`, der Grund `recording`,
 `LiveRunning.recordingsActive` und die Bytes des Orts in der Übersicht. Die Messungen (V-7, `11` M-1 bis M-6, `13`
-M-4, M-6, M-7) sind gestrichen. Deine Prüfliste (1), (3), (4), (7), (10) läuft automatisch gegen den Simulator
-(`TestLiveRecordingsSim`) und den echten Server (`web/e2e/live-recordings-server.spec.ts`), (2), (5), (6), (8), (9),
-(11) in den Tests der Pakete; (12) mit den Apps. ADR 0053 ist geschrieben.
+M-4, M-6, M-7) sind gestrichen. Deine Prüfliste, je Punkt der Test: (1) **zum Teil** `TestLiveRecordingsSim` und
+`TestDvrPlanRunsWithoutUser` (der Termin nimmt ohne Anfrage auf; ein Abmelden ist nicht nachgestellt); (2)
+`TestDvrWriterSimulatorAllTracks`, `TestDvrWriterOriginalBytes`; (3) **zum Teil** `TestLiveRecordingsAccessMatrix`,
+`TestDvrPlanAccessMatrix` (über die API, nicht in den Apps); (4) `TestLiveRecordingsSim`, `TestDvrPlanQuota`; (5)
+`TestDvrWriterStorageMissingNeverElsewhere`, `TestStorageRecordingsMissing`; (6) `TestDvrWriterShutdownAndRecover`,
+`TestDvrPlanRestart`; (7) **zum Teil** `TestDvrPlanQuota` (mit kleinem Kontingent statt 20 GB); (8)
+`TestDvrPlanPrimaryWithoutLiveTV`, `TestLiveRecordingPrimaryProfile`; (9) `TestDvrPlanAccessMatrix`,
+`TestLiveRecordingPrimaryProfile`; (10) `TestLiveRecordingsSim`, `TestProfilePinReplaced`; (11)
+`TestDvrPlanMaxConcurrent`; (12) mit den Apps. Gegen den echten Server läuft `web/e2e/live-recordings-server.spec.ts`.
+ADR 0053 ist geschrieben.
 
 ### 4.9 Stufe 6: Serien und wiederkehrende Aufnahmen
 

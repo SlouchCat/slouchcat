@@ -460,7 +460,14 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 			<-done
 			<-done
 			<-done
-			<-planned
+			// The planner returns after the writers closed their parts; it never holds the shutdown up
+			// beyond a second wait (review of the wiring, L-4): a planner action that still hangs then
+			// meets a closed database and only logs.
+			select {
+			case <-planned:
+			case <-time.After(planCloseWait):
+				d.log.Warn("live recordings: the planner did not stop after the streams, the shutdown goes on")
+			}
 			// Every buffer ends with the server; its files go within 5 s, the next start's sweep
 			// deletes the rest. The location then waits for its reports and writes no row any more,
 			// so nothing reaches the database after serve closed it.
