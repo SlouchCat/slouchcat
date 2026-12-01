@@ -11,7 +11,10 @@ import (
 // before the last one. Those the caps do not carry are deferred, and the administrator gets one
 // report with their number. «Automatisch» and preloading come from use alone; what the server
 // learned from patterns A and B is forgotten (E-28-69 (a)): the runtime state of the sources
-// lives in memory only. Recordings that continue (step 3) come with stage 5.
+// lives in memory only. Recordings that continue (step 3, 11 3.7) do not wait for this clock: the
+// planner of package dvr sets their holds «Aufnahme» before Run starts it (main wires it so), each at
+// once and without staggering, at the level of a viewer (recording_holds.go); the durable channels
+// then start beside them, and one that finds no place is deferred (AK-L-065).
 
 // bootDone ends the first pass once every durable channel wanted at the start has been tried: it
 // is held, deferred, or waits on its extended ladder. Then it reports the deferred ones.

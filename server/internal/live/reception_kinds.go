@@ -10,9 +10,11 @@ import (
 // fallback and monitoring P5): every new hold reason, deferral cause, event kind, notice and hint
 // is declared here and only here, so that no two parts invent the same name twice.
 
-// Hold reasons beside ReasonViewer (LiveIngest.reasons; T-17, architecture 5.2). Stage 3 has no
-// recording (interpretation Z-4, Z-5: a value only with its producer, ADR 0009).
+// Hold reasons beside ReasonViewer (LiveIngest.reasons; T-17, architecture 5.2). The recording
+// comes with stage 5 (11-dvr.md 3.3, recording_holds.go); stage 3 had none (interpretation Z-4, Z-5:
+// a value only with its producer, ADR 0009).
 const (
+	ReasonRecording = "recording" // a recording of a profile (stage 5, recording_holds.go)
 	ReasonPermanent = "permanent" // strategy «dauerhaft» (reception.go)
 	ReasonScheduled = "scheduled" // strategy «zeitgesteuert», inside a window (reception_schedule.go)
 	ReasonAutomatic = "automatic" // strategy «automatisch», on the rank list (reception_automatic.go)
@@ -23,6 +25,7 @@ const (
 // holdKind is the kind of a hold on a stream. The owner of a hold of each kind:
 //
 //	holdViewer     the live session id (Service.Acquire)
+//	holdRecording  the recording id (stage 5, recording_holds.go): a consumer like a viewer
 //	holdPreload    the live session id that zaps (P4; the reconciliation once a minute asks
 //	               Owners.Alive for it like for a viewer)
 //	holdPermanent, holdScheduled, holdAutomatic
@@ -32,12 +35,17 @@ type holdKind string
 
 const (
 	holdViewer    holdKind = ReasonViewer
+	holdRecording holdKind = ReasonRecording
 	holdPermanent holdKind = ReasonPermanent
 	holdScheduled holdKind = ReasonScheduled
 	holdAutomatic holdKind = ReasonAutomatic
 	holdPreload   holdKind = ReasonPreload
 	holdCheck     holdKind = ReasonCheck
 )
+
+// consumer reports a hold of an «Abnehmer»: a viewer, and since stage 5 a recording (11 3.3a,
+// T-17). A stream with a consumer is never freed (04 8.2).
+func (k holdKind) consumer() bool { return k == holdViewer || k == holdRecording }
 
 // durable reports a hold of a «Dauersender» (permanent, or scheduled inside its window).
 func (k holdKind) durable() bool { return k == holdPermanent || k == holdScheduled }

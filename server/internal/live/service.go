@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/ingest"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
@@ -117,6 +118,8 @@ type Options struct {
 	// without it there is no reception), rcpKnobs its timings.
 	reception receptionStore
 	rcpKnobs  *rcpKnobs
+	// recKnobs replaces the waits of the extended ladder of the recordings (recording_holds.go).
+	recKnobs *recKnobs
 }
 
 // Service is the stream management. The live sessions (P8) take a Hold with Acquire and let go
@@ -158,6 +161,18 @@ type Service struct {
 	limits      limits
 	grace       time.Duration
 	closed      bool
+
+	// Stage 5 (recording_holds.go): the holds «Aufnahme» by recording id, the reservations of the
+	// recordings by recording id, the least parts of the running writers in the byte budget, and a
+	// channel closed and replaced whenever a stream left the registry (a recording that waits for a
+	// place or for its source tries again then).
+	recs        map[string]*recordingStream
+	reserved    map[string]*reservation
+	recMin      int64
+	streamEnded chan struct{}
+	rk          recKnobs
+	// recorder closes the parts of the running recordings at the shutdown (SetRecorder).
+	recorder interface{ Shutdown(ctx context.Context) }
 }
 
 // New returns the stream management. Run starts its background work.
@@ -166,6 +181,11 @@ func New(o Options) *Service {
 		res: o.Resolver, db: o.DB, owners: o.Owners, log: o.Logger, now: o.Now, loc: o.Location, k: defaultKnobs(),
 		newRec: o.newReceiver, streams: map[int64]*stream{}, sources: map[int64]*source{}, noPackets: map[int64]noPacketMark{},
 		grace: 30 * time.Second, limits: limits{maxIngests: 8, maxSessions: 20, budget: 512 << 20},
+		recs: map[string]*recordingStream{}, reserved: map[string]*reservation{}, streamEnded: make(chan struct{}),
+		rk: defaultRecKnobs(),
+	}
+	if o.recKnobs != nil {
+		s.rk = *o.recKnobs
 	}
 	if o.knobs != nil {
 		s.k = *o.knobs
@@ -254,13 +274,29 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 }
 
-// Shutdown refuses new holds and sessions, ends every stream and waits until their connections
-// are closed or ctx ends. It is idempotent.
+// SetRecorder hands the stream management the writers of the recordings (dvr.Recorder): at the
+// shutdown they close their parts before the streams end (11 12, 04 14.8), so that the recordings
+// stay «recording» and the start continues them. main sets it once, before Run.
+func (s *Service) SetRecorder(r interface{ Shutdown(ctx context.Context) }) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.recorder = r
+}
+
+// Shutdown refuses new holds and sessions, has the writers of the recordings close their parts
+// (bounded by ctx, the aim is under 3 s for all, 04 14.8), ends every stream and waits until their
+// connections are closed or ctx ends. It is idempotent.
 func (s *Service) Shutdown(ctx context.Context) error {
 	s.pre.stop()
 	s.mon.stop()
 	s.mu.Lock()
 	s.closed = true
+	rec := s.recorder
+	s.mu.Unlock()
+	if rec != nil {
+		rec.Shutdown(ctx) // the writers flush and sync while their streams still run
+	}
+	s.mu.Lock()
 	for _, st := range s.streams {
 		s.endLocked(st, &StreamError{Code: CodeShutdown}, "shutdown")
 	}
@@ -340,11 +376,17 @@ func (s *Service) acquireKind(ctx context.Context, channelID int64, kind holdKin
 // acquireAs is acquireKind with the level of the request in the rank order (admission.go): what a
 // new stream may free.
 func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind, owner string, level int) (*Hold, error) {
+	return s.acquireWith(ctx, channelID, kind, owner, level, false)
+}
+
+// acquireWith is acquireAs; hidden lets a recording that runs hold its channel anew after it was
+// disabled (T-29: what runs runs on, 11 12). Nothing new takes a hidden channel.
+func (s *Service) acquireWith(ctx context.Context, channelID int64, kind holdKind, owner string, level int, hidden bool) (*Hold, error) {
 	ch, err := s.res.Channel(ctx, channelID)
 	if err != nil {
 		return nil, err
 	}
-	if !ch.Visible {
+	if !ch.Visible && !hidden {
 		return nil, model.ErrNotFound
 	}
 	var entries []Entry
@@ -378,7 +420,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 				waitDone(ctx, done, s.k.endWait)
 				continue
 			}
-			if st.hidden {
+			if st.hidden && !hidden {
 				s.mu.Unlock()
 				return nil, model.ErrNotFound
 			}
@@ -418,7 +460,7 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 				return nil, ErrPrecautionRefused
 			}
 			h := s.addHoldLocked(st, kind, owner)
-			if kind == holdViewer {
+			if kind.consumer() {
 				s.attachViewerLocked(st)
 			}
 			s.mu.Unlock()
@@ -454,8 +496,9 @@ func (s *Service) acquireAs(ctx context.Context, channelID int64, kind holdKind,
 			return nil, err
 		}
 		st.restart = kind.durable() && level == levelPrecaution
+		st.hidden = !ch.Visible
 		h := s.addHoldLocked(st, kind, owner)
-		if kind == holdViewer {
+		if kind.consumer() {
 			s.attachViewerLocked(st)
 		}
 		s.mu.Unlock()
@@ -548,7 +591,7 @@ func ringFor(entries []Entry) (length time.Duration, ring int64) {
 // startLocked admits and starts the stream of a channel for a request of level (admission.go).
 func (s *Service) startLocked(ch Channel, entries []Entry, level int) (*stream, error) {
 	length, ring := ringFor(entries)
-	if err := s.admitStreamLocked(s.limits, ring, level); err != nil {
+	if err := s.admitStreamLocked(s.limits, ring, level, ch.ID); err != nil {
 		return nil, err
 	}
 	h, err := hub.New(hub.Config{Bytes: ring, Length: length})
@@ -588,7 +631,7 @@ func (s *Service) addHoldLocked(st *stream, kind holdKind, owner string) *Hold {
 			st.setStateLocked(StateRunning)
 		}
 	}
-	if kind == holdViewer && (st.state == StateReconnecting || st.state == StateDisturbed) &&
+	if kind.consumer() && (st.state == StateReconnecting || st.state == StateDisturbed) &&
 		s.now().Sub(st.lastKick) >= time.Minute {
 		st.lastKick = s.now()
 		st.poke()
@@ -708,7 +751,9 @@ func (s *Service) StopIngest(_ context.Context, channelID int64) error {
 // EndChannelNow ends the playback on a disabled or missing channel at once («sofort beenden»,
 // T-29) and returns the number of viewers it ended. confirm is the number of viewers the
 // administrator was shown: a *model.LiveConflictError «active» for a visible channel, «changed»
-// with the current number when confirm is missing or differs.
+// with the current number when confirm is missing or differs. Since stage 5 it ends the recordings
+// of the channel as well, also those that wait for their stream: they end with a gap
+// channel_disabled and stay playable (AK-L-147, AK-L-313); ChannelRecordings is their number.
 func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *int) (int, error) {
 	ch, err := s.res.Channel(ctx, channelID)
 	if err != nil {
@@ -727,9 +772,10 @@ func (s *Service) EndChannelNow(ctx context.Context, channelID int64, confirm *i
 	if confirm == nil || *confirm != n {
 		return 0, &model.LiveConflictError{Reason: model.LiveConflictChanged, Viewers: n}
 	}
+	recs := s.endRecordingsLocked(channelID, dvr.GapChannelDisabled)
 	if st != nil && !st.ending {
 		st.hidden = true
-		s.event(st, "ended_now", "", map[string]any{"viewers": n})
+		s.event(st, "ended_now", "", map[string]any{"viewers": n, "recordings": recs})
 		s.endLocked(st, &StreamError{Code: CodeEndedNow}, "ended_now")
 	}
 	return n, nil
@@ -769,15 +815,19 @@ func (s *Service) SourceChanged(sourceID, rulesRev int64, removed bool) {
 			s.endLocked(st, nil, "source_changed")
 			continue
 		}
+		if removed {
+			// Its recordings get a gap «Quelle entfernt» until another entry delivers (11 12).
+			s.recOutageLocked(st, dvr.GapSourceRemoved, s.now())
+		}
 		st.poke()
 	}
 }
 
 // ChannelChanged is told by the catalogue after a channel was enabled, disabled or deleted. A
 // channel that is not visible takes no new holder, its stream in grace ends at once, its holds
-// other than viewers (preload, automatic, permanent, scheduled, check) end at once, and when its
-// last hold goes the stream ends without grace; nothing with a viewer ends (T-29). It loses its
-// hint multicast_no_packets: it makes no attempt any more.
+// other than consumers (preload, automatic, permanent, scheduled, check) end at once, and when its
+// last hold goes the stream ends without grace; nothing with a viewer or a recording ends (T-29,
+// 11 12). It loses its hint multicast_no_packets: it makes no attempt any more.
 func (s *Service) ChannelChanged(channelID int64, visible bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -791,7 +841,7 @@ func (s *Service) ChannelChanged(channelID int64, visible bool) {
 	st.hidden = !visible
 	if !visible {
 		for h := range st.holds {
-			if h.kind != holdViewer {
+			if !h.kind.consumer() {
 				s.endHoldLocked(h, CodeUnavailable)
 			}
 		}
@@ -898,6 +948,7 @@ func (s *Service) Ingests(ctx context.Context, q model.LiveIngestQuery) ([]model
 			SourceName: st.cur.SourceName, SourceRank: st.cur.Rank, SourceSite: st.cur.Site,
 			State: st.state, Since: st.since, Viewers: st.viewersLocked(), RingBytes: st.ring, Error: st.lastErr,
 			Reasons: st.reasonsLocked(), UDP: st.udpIngest(), ScheduleName: s.scheduleNameLocked(st.channelID),
+			Recordings: st.recordingsLocked(), // a number only, never an account (RD-06, AK-L-327)
 		}
 		if in.Since.IsZero() {
 			in.Since = st.stateSince

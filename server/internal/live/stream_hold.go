@@ -176,7 +176,7 @@ func (h *Hold) Release(e End) {
 }
 
 // The holds of a stream as the rules of stage 3 see them (architecture 5): «Abnehmer» are the
-// viewers (recordings from stage 5, interpretation Z-4), «Dauersender» a stream with a permanent
+// viewers and since stage 5 the recordings (closes interpretation Z-4 of stage 3), «Dauersender» a stream with a permanent
 // or scheduled hold, «vorsorglich» the kinds preload, automatic and check. All under Service.mu.
 
 // viewersLocked counts the viewer holds.
@@ -190,8 +190,27 @@ func (st *stream) viewersLocked() int {
 	return n
 }
 
-// consumersLocked counts the consumers («Abnehmer»): in stage 3 the viewers.
-func (st *stream) consumersLocked() int { return st.viewersLocked() }
+// recordingsLocked counts the recording holds (stage 5).
+func (st *stream) recordingsLocked() int {
+	n := 0
+	for h := range st.holds {
+		if h.kind == holdRecording {
+			n++
+		}
+	}
+	return n
+}
+
+// consumersLocked counts the consumers («Abnehmer»): the viewers and the recordings (11 3.3a).
+func (st *stream) consumersLocked() int {
+	n := 0
+	for h := range st.holds {
+		if h.kind.consumer() {
+			n++
+		}
+	}
+	return n
+}
 
 // durableLocked reports a permanent or scheduled hold on the stream.
 func (st *stream) durableLocked() bool {
@@ -342,7 +361,7 @@ func (st *stream) keepsAgainstLocked(other *stream) bool {
 }
 
 // holdKindOrder is the order of LiveIngest.reasons.
-var holdKindOrder = []holdKind{holdViewer, holdPermanent, holdScheduled, holdAutomatic, holdCheck, holdPreload}
+var holdKindOrder = []holdKind{holdViewer, holdRecording, holdPermanent, holdScheduled, holdAutomatic, holdCheck, holdPreload}
 
 // reasonsLocked returns the hold reasons of the stream in a fixed order, each once.
 func (st *stream) reasonsLocked() []string {

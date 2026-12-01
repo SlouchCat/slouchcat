@@ -58,6 +58,10 @@ type Events struct {
 	Format    func(Format)
 	FirstByte func()
 	Running   func()
+	// Subtitles reports the languages of the subtitle lists an HLS source delivers outside the TS
+	// for the variant it follows ("" for one without a language): a recording does not keep them
+	// (concept 28 stage 5, U-16, E-28-44 (a)). Called before the media playlist is followed.
+	Subtitles func(languages []string)
 }
 
 // Receiver receives one channel from one source into a hub (path G of T-3): HTTP-TS, HLS with

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,15 +34,41 @@ const (
 	maxSegmentFailures = 3
 )
 
+// The most subtitle groups and lists per group a master playlist is read for (U-16): a list that
+// names more is hostile, not a channel.
+const (
+	maxSubtitleGroups = 16
+	maxSubtitleTracks = 32
+)
+
+// subtitleLanguage keeps a language tag of EXT-X-MEDIA as the contract shows it: letters, digits
+// and hyphens, at most 35 characters (BCP 47); anything else is "".
+func subtitleLanguage(v string) string {
+	if len(v) > 35 {
+		return ""
+	}
+	for _, c := range v {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-':
+		default:
+			return ""
+		}
+	}
+	return v
+}
+
 // segmentLimit is the largest segment, 64 MiB (a variable only so the tests can make it
 // smaller).
 var segmentLimit int64 = 64 << 20
 
 // playlist is a parsed HLS playlist (master or media).
 type playlist struct {
-	master      bool
-	variants    []variant
-	audioURIs   map[string]bool // groups of EXT-X-MEDIA TYPE=AUDIO with their own playlist
+	master    bool
+	variants  []variant
+	audioURIs map[string]bool // groups of EXT-X-MEDIA TYPE=AUDIO with their own playlist
+	// subtitles are the languages of the EXT-X-MEDIA TYPE=SUBTITLES with their own playlist, by
+	// group: tracks outside the TS that a recording does not keep (U-16).
+	subtitles   map[string][]string
 	sessionKeys []map[string]string
 	target      time.Duration
 	hasTarget   bool
@@ -56,6 +83,7 @@ type variant struct {
 	uri       string
 	bandwidth int64
 	audio     string
+	subtitles string // the group of its subtitle lists
 }
 
 type segment struct {
@@ -72,7 +100,7 @@ func parsePlaylist(b []byte) (*playlist, Code) {
 	if len(b) > maxPlaylistBytes {
 		return nil, CodeTooLarge
 	}
-	pl := &playlist{audioURIs: map[string]bool{}}
+	pl := &playlist{audioURIs: map[string]bool{}, subtitles: map[string][]string{}}
 	rd := bufio.NewReaderSize(bytes.NewReader(trimBOM(b)), 4096)
 	first := true
 	var pending *variant
@@ -100,11 +128,17 @@ func parsePlaylist(b []byte) (*playlist, Code) {
 			pl.master = true
 			a := attrs(val)
 			bw, _ := strconv.ParseInt(a["BANDWIDTH"], 10, 64)
-			pending = &variant{bandwidth: bw, audio: a["AUDIO"]}
+			pending = &variant{bandwidth: bw, audio: a["AUDIO"], subtitles: a["SUBTITLES"]}
 		case tag == "#EXT-X-MEDIA":
 			a := attrs(val)
 			if strings.EqualFold(a["TYPE"], "AUDIO") && a["URI"] != "" {
 				pl.audioURIs[a["GROUP-ID"]] = true
+			}
+			if strings.EqualFold(a["TYPE"], "SUBTITLES") && a["URI"] != "" && len(pl.subtitles) < maxSubtitleGroups {
+				g := a["GROUP-ID"]
+				if len(pl.subtitles[g]) < maxSubtitleTracks {
+					pl.subtitles[g] = append(pl.subtitles[g], subtitleLanguage(a["LANGUAGE"]))
+				}
 			}
 		case tag == "#EXT-X-SESSION-KEY":
 			pl.sessionKeys = append(pl.sessionKeys, attrs(val))
@@ -314,6 +348,11 @@ func (ru *run) hls(b []byte, final *url.URL) error {
 		if best.audio != "" && pl.audioURIs[best.audio] {
 			// A separate audio playlist is path W (stage W).
 			return &Error{Code: CodeUnsupported, Site: siteOf(final)}
+		}
+		if langs := pl.subtitles[best.subtitles]; best.subtitles != "" && len(langs) > 0 {
+			if f := ru.o.Events.Subtitles; f != nil {
+				f(slices.Clone(langs))
+			}
 		}
 		depth++
 		if depth > maxDepth {
