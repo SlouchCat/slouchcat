@@ -100,7 +100,7 @@ export const rowKindWord = (t: TFunction, row: Pick<LiveRecordingBrief, 'kind' |
 
 /**
  * Where an appointment of a rule comes from (LS-09 «Herkunft», LS-11 opened): «Serienaufnahme
- * «Tatort»» or «Wiederkehrende Aufnahme «…»»; after the rule was ended «Aus einer beendeten
+ * «Testserie Beta»» or «Wiederkehrende Aufnahme «…»»; after the rule was ended «Aus einer beendeten
  * Serienaufnahme» or «… wiederkehrenden Aufnahme», without its kind «Aus einer beendeten Regel».
  * Undefined for the other kinds.
  */

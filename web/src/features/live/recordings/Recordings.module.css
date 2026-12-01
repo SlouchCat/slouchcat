@@ -135,3 +135,17 @@
   gap: var(--sc-space-4);
   min-width: 0;
 }
+
+/* LS-11: the body of a tab, the days or the rules one below the other as on the page itself (a
+   flex column: a grid track would grow to the least width of a table and widen the page). The
+   tables of the days keep their columns in line (`fixed`); 60rem leave the title its room beside
+   the fixed columns, below that the table scrolls in its frame (at 768 px beside the side bar
+   the title had no width left). */
+.tabBody {
+  --sc-table-fixed-min-width: 60rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-8);
+  min-width: 0;
+}

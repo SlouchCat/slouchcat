@@ -11,6 +11,9 @@ import { AppLink, Button, ButtonLink, Chip, Notice, Skeleton } from '@/ui';
 import { DataTable, DisclosureGroup, type DataColumn } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
+import { ruleListQuery } from '../rules/api';
+import { rowKindWord } from '../rules/format';
+import { RuleTable } from '../rules/RuleTable';
 import { useNow } from '../useNow';
 import {
   profileRecordingsQuery,
@@ -24,7 +27,6 @@ import {
   duration,
   fullTitle,
   gb,
-  kindWord,
   shortDate,
   stateBadge,
   stateWord,
@@ -38,7 +40,8 @@ import styles from './Recordings.module.css';
  * profile: the recordings of the profiles with an age limit, one closed fold per profile with its
  * name, number, size and appointments in the heading. Inside the recordings with «Abspielen» (only
  * with the own «Live-TV», DR-03) and «Löschen» (LD-06, the profile gets a note in its bell), never
- * a progress (DR-21); then its appointments, read only (E-28-43 (B)). Without the own «Live-TV»
+ * a progress (DR-21); then its appointments and its series and recurring rules (stage 6), read
+ * only (E-28-43 (B)): no «Ändern», «Abbrechen» or «Beenden». Without the own «Live-TV»
  * (A-12) the live area is gone, the page stays with list, usage and deleting. Profiles without an
  * age limit never show here. Without such profiles the server answers 404.
  */
@@ -56,7 +59,10 @@ export function ProfileRecordingsPage() {
   const items = profiles.data?.items ?? [];
   const nothing =
     profiles.isSuccess &&
-    items.every((profile) => profile.count === 0 && (profile.scheduled ?? 0) === 0);
+    items.every(
+      (profile) =>
+        profile.count === 0 && (profile.scheduled ?? 0) === 0 && (profile.rules ?? 0) === 0,
+    );
 
   return (
     // The recordings and appointments are tables: ↑ and ↓ move between their rows (DataTable).
@@ -138,6 +144,7 @@ function ProfileFold({
     ...(profile.scheduled !== undefined
       ? [t('live.recordings.profiles.scheduled', { count: profile.scheduled })]
       : []),
+    ...((profile.rules ?? 0) > 0 ? [t('live.rules.profileRules', { count: profile.rules })] : []),
   ].join(' · ');
   return (
     <DisclosureGroup
@@ -178,8 +185,22 @@ function ProfileContent({
     ...recordingListQuery({ view: 'upcoming', profileId: profile.profileId }),
     enabled: canPlay,
   });
+  // The rules of the profile, read only; like the appointments only with the own «Live-TV».
+  const hasRules = canPlay && (profile.rules ?? 0) > 0;
+  const series = useInfiniteQuery({
+    ...ruleListQuery('series', profile.profileId),
+    enabled: hasRules,
+  });
+  const recurring = useInfiniteQuery({
+    ...ruleListQuery('recurring', profile.profileId),
+    enabled: hasRules,
+  });
   const rows = recordings.data?.pages.flatMap((page) => page.items) ?? [];
   const planned = upcoming.data?.pages.flatMap((page) => page.items) ?? [];
+  const rules = [
+    ...(series.data?.pages.flatMap((page) => page.items) ?? []),
+    ...(recurring.data?.pages.flatMap((page) => page.items) ?? []),
+  ];
 
   const columns: DataColumn<LiveRecordingBrief>[] = [
     {
@@ -269,7 +290,7 @@ function ProfileContent({
       key: 'kind',
       header: t('live.recordings.scheduled.kind'),
       width: '8rem',
-      cell: (row) => kindWord(t, row.kind),
+      cell: (row) => rowKindWord(t, row),
     },
   ];
 
@@ -309,6 +330,16 @@ function ProfileContent({
               columns={plannedColumns}
               rows={planned}
               rowKey={(row) => row.id}
+            />
+          )}
+          {hasRules && (series.isError || recurring.isError) && (
+            <Notice tone="danger" title={problemMessage(t, series.error ?? recurring.error)} />
+          )}
+          {rules.length > 0 && (
+            <RuleTable
+              rules={rules}
+              caption={t('live.rules.profileCaption', { name: profile.name })}
+              profileId={profile.profileId}
             />
           )}
           <p className={liveStyles.hint}>

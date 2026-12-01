@@ -444,7 +444,7 @@ export function useManualDialog(
   const durationValid = Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_DURATION;
   // The end on the day of the form (any day; only the clock and the next day show).
   const endsAt = begin && day ? atTime(day, begin) + minutes * MINUTE : undefined;
-  // «TeleZüri, Mo., 30.11., 21:00» or «TeleZüri, Mo–Fr 21:00» until the profile names it.
+  // «Sender 7, Mo., 30.11., 21:00» or «Sender 7, Mo–Fr 21:00» until the profile names it.
   let defaultName = '';
   if (knownName && recurring && begin && days.length > 0) {
     defaultName = t('live.rules.recurring.defaultName', {

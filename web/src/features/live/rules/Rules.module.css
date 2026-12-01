@@ -75,7 +75,25 @@
   min-width: 0;
 }
 
-/* LS-11 opened: the next appointments, the skipped airings and «Gedächtnis leeren». */
+/* LS-11 opened: the next appointments, the skipped airings and «Gedächtnis leeren». On a phone
+   the table scrolls sideways; the fold-out stays in view at the start of the frame and wraps its
+   lines in the width of the screen instead of the width of the table. */
+.foldout {
+  position: sticky;
+  inset-inline-start: var(--sc-space-4);
+  display: grid;
+  gap: var(--sc-space-4);
+  min-width: 0;
+  max-width: calc(100vw - var(--sc-space-16));
+}
+
+@media (width >= 768px) {
+  .foldout {
+    position: static;
+    max-width: none;
+  }
+}
+
 .details {
   display: grid;
   gap: var(--sc-space-4);
