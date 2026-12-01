@@ -41,6 +41,14 @@
   max-width: 40rem;
 }
 
+/* The episodes of one rule (LS-08 `?series=`): the way back, the title with the number, «Behalte». */
+.seriesHead {
+  display: grid;
+  justify-items: start;
+  gap: var(--sc-space-2);
+  max-width: var(--sc-size-content-max);
+}
+
 /* Filter, order and «Auswählen» on one line while there is room. */
 .tools {
   display: flex;
@@ -99,6 +107,17 @@
 .failedTitle {
   color: var(--sc-color-text-primary);
   font-weight: var(--sc-font-weight-semibold);
+}
+
+/* LS-09 «Herkunft»: the way to the rule on LS-11, a link in the text of the facts. */
+.originLink {
+  color: var(--sc-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.originLink:hover {
+  text-decoration-thickness: 2px;
 }
 
 .muted {

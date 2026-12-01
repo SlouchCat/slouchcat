@@ -391,13 +391,24 @@ export function recording(
   } satisfies RecordingBrief;
 }
 
-/** A page of `listLiveRecordings` with the numbers of the filter bar, filtered like the server. */
-export function recordingPage(all: readonly RecordingBrief[], url: URL) {
+/**
+ * A page of `listLiveRecordings` with the numbers of the filter bar, filtered like the server:
+ * `ruleId` keeps the rows of one rule (LS-08 `?series=`); the library carries the stacks
+ * `series` of the rules (contract 1.53.0).
+ */
+export function recordingPage(
+  all: readonly RecordingBrief[],
+  url: URL,
+  series: readonly components['schemas']['LiveRecordingSeries'][] = [],
+) {
   const upcoming = url.searchParams.get('view') === 'upcoming';
-  const view = all.filter((row) =>
-    upcoming
-      ? ['scheduled', 'suspended', 'waiting'].includes(row.state)
-      : !['scheduled', 'suspended'].includes(row.state),
+  const ruleId = url.searchParams.get('ruleId');
+  const view = all.filter(
+    (row) =>
+      (ruleId === null || row.ruleId === ruleId) &&
+      (upcoming
+        ? ['scheduled', 'suspended', 'waiting'].includes(row.state)
+        : !['scheduled', 'suspended'].includes(row.state)),
   );
   const states = url.searchParams.getAll('state') as RecordingState[];
   const items = states.length > 0 ? view.filter((row) => states.includes(row.state)) : view;
@@ -416,6 +427,7 @@ export function recordingPage(all: readonly RecordingBrief[], url: URL) {
       incomplete: count(['incomplete']),
       failed: count(['failed']),
     },
+    ...(!upcoming && series.length > 0 && { series: [...series] }),
   } satisfies components['schemas']['LiveRecordingPage'];
 }
 

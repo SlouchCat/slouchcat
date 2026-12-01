@@ -10,6 +10,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   AppLink,
+  CollectionCard,
   Notice,
   ProgrammeCard,
   SelectField,
@@ -33,6 +34,7 @@ import {
   RUNNING_STATES,
   upcomingCountQuery,
   type LiveRecordingBrief,
+  type LiveRecordingSeries,
   type LiveRecordingState,
 } from './api';
 import {
@@ -50,9 +52,11 @@ import { useManualDialog } from './planDialogs';
 import {
   RECORDING_FILTERS,
   RECORDING_SORTS,
+  seriesPath,
   type RecordingFilter,
   type RecordingSort,
 } from './search';
+import { stackSeries } from './series';
 import { UsageMeter } from './UsageMeter';
 import { useDeleteDialog } from './useDeleteDialog';
 import liveStyles from '../Live.module.css';
@@ -75,7 +79,12 @@ const FILTER_STATES: Record<Exclude<RecordingFilter, 'all' | 'failed'>, LiveReco
  * «Aufnahmen meiner Profile» for the primary profile, the filters with their numbers and the order
  * in the URL, «Läuft» on top, the grid of the recordings, «Fehlgeschlagen und nicht aufgenommen»
  * folded with the reason in words, and «Auswählen» to delete several (LD-06). Without the right
- * «Aufnahmen» the server answers 404 and the page is «Nicht gefunden».
+ * «Aufnahmen» the server answers 404 and the page is «Nicht gefunden». Stage 6: the recordings of a
+ * rule with more than one recording stand as one stack in the grid of «Alle» («Testserie Beta · 6
+ * Folgen», `CollectionCard`); Enter opens its episodes in `?series=`, with the way back to all
+ * recordings. A filter of the state or the selection shows the recordings one by one (Auslegung der
+ * Bau-Session: the numbers of the stacks count the whole library). A foreign or unknown rule is
+ * «Nicht gefunden».
  */
 export function RecordingsPage() {
   const { t, i18n } = useTranslation();
@@ -87,13 +96,14 @@ export function RecordingsPage() {
   const now = useNow();
   const filter: RecordingFilter = search.state ?? 'all';
   const sort: RecordingSort = search.sort ?? 'newest';
+  const series = search.series;
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, number>>(new Map());
 
   const all = filter === 'all';
   const usage = useQuery(recordingUsageQuery());
   const running = useInfiniteQuery({
-    ...recordingListQuery({ state: [...RUNNING_STATES], sort }),
+    ...recordingListQuery({ state: [...RUNNING_STATES], sort, ruleId: series }),
     enabled: all || filter === 'running',
   });
   const gridStates = all
@@ -102,11 +112,11 @@ export function RecordingsPage() {
       ? []
       : FILTER_STATES[filter];
   const grid = useInfiniteQuery({
-    ...recordingListQuery({ state: gridStates, sort }),
+    ...recordingListQuery({ state: gridStates, sort, ruleId: series }),
     enabled: gridStates.length > 0,
   });
   const failed = useInfiniteQuery({
-    ...recordingListQuery({ state: ['failed'], sort }),
+    ...recordingListQuery({ state: ['failed'], sort, ruleId: series }),
     enabled: all || filter === 'failed',
   });
   const upcoming = useQuery(upcomingCountQuery);
@@ -152,9 +162,27 @@ export function RecordingsPage() {
       search: {
         ...(state !== 'all' && { state }),
         ...(order !== 'newest' && { sort: order }),
+        ...(series && { series }),
       },
     });
   };
+
+  // The stacks of the rules (stage 6) and the rule of `?series=`.
+  const stacks = first?.series;
+  const shown = series ? stacks?.find((entry) => entry.ruleId === series) : undefined;
+  const ruleRows = [...runningItems, ...gridItems, ...failedItems];
+  /** «Behalte die letzten 10 Folgen» of a rule, as its recordings carry it, else «alle». */
+  const keepOf = (ruleId: string) => {
+    const keepLast = ruleRows.find((row) => row.ruleId === ruleId && row.retention.keepLast)
+      ?.retention.keepLast;
+    return keepLast === undefined
+      ? t('live.recordings.series.keepAll')
+      : t('live.recordings.retention.keepLast', { count: keepLast });
+  };
+  const grouped =
+    !series && all && !choosing
+      ? stackSeries(gridItems, stacks)
+      : gridItems.map((row) => ({ kind: 'row' as const, row }));
 
   const toggle = (row: LiveRecordingBrief) =>
     setChosen((before) => {
@@ -213,6 +241,19 @@ export function RecordingsPage() {
       </li>
     );
   };
+
+  const stack = (entry: LiveRecordingSeries, cover: LiveRecordingBrief) => (
+    <li key={`series-${entry.ruleId}`} className={liveStyles.cell}>
+      <CollectionCard
+        shape="wide"
+        href={seriesPath(entry.ruleId)}
+        name={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
+        caption={keepOf(entry.ruleId)}
+        posterUrl={programmeImage(cover.image, 'w640')}
+        focusKey={`live-rec-series-${entry.ruleId}`}
+      />
+    </li>
+  );
 
   const more = (query: typeof grid) =>
     query.hasNextPage && (
@@ -302,6 +343,25 @@ export function RecordingsPage() {
         {manual.status}
 
         {usage.data && <UsageMeter usage={usage.data} />}
+
+        {series && (
+          <div className={styles.seriesHead}>
+            <SpatialGroup>
+              <SpatialButtonLink variant="ghost" icon="back" href={paths.liveRecordings()}>
+                {t('live.recordings.series.back')}
+              </SpatialButtonLink>
+            </SpatialGroup>
+            {(shown || counts) && (
+              <h2 className={liveStyles.sectionTitle}>
+                {t('live.recordings.series.stack', {
+                  title: shown?.title ?? ruleRows[0]?.title ?? '',
+                  count: counts?.all ?? shown?.count ?? 0,
+                })}
+              </h2>
+            )}
+            <p className={styles.muted}>{keepOf(series)}</p>
+          </div>
+        )}
 
         {kids.length > 0 && (
           <div className={styles.linkCard}>
@@ -425,7 +485,9 @@ export function RecordingsPage() {
               {t('live.recordings.gridTitle')}
             </h2>
             <SpatialGroup focusKey="live-rec-grid" className={styles.grid} as="ul">
-              {gridItems.map(card)}
+              {grouped.map((entry) =>
+                entry.kind === 'stack' ? stack(entry.series, entry.cover) : card(entry.row),
+              )}
             </SpatialGroup>
             {more(grid)}
           </section>

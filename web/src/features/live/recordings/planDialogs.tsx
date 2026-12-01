@@ -54,7 +54,9 @@ import styles from '../Live.module.css';
 // danger link «Aufnahme abbrechen» (LD-06). Before saving the dialog asks the server for the times,
 // the expected size and the warnings (`previewLiveRecording`, LD-07); warnings never stop the
 // planning. «Standard» keeps the pre- and post-roll of the administration at this moment (11 1).
-// The series (LD-02) is rules/SeriesDialog.tsx.
+// The series (LD-02) is rules/SeriesDialog.tsx; LD-01 leads there with «Stattdessen die Serie
+// aufnehmen» or, for a programme without an episode mark, «Stattdessen jede Ausstrahlung dieses
+// Titels aufnehmen» (14 sections 3.6, 5.1; Z-27).
 
 /** What a programme of the guide brings to LD-01. */
 export interface PlanProgramme {
@@ -64,6 +66,12 @@ export interface PlanProgramme {
   channelName: string;
   start: number;
   stop?: number;
+  /**
+   * The way to LD-02 the page offers (stage 6, Z-27): `series` when the server offers «Serie
+   * aufnehmen» (`actions.recordSeries`), `title` for a programme without an episode mark; absent
+   * = no link (the profile records the series already).
+   */
+  seriesLink?: 'series' | 'title';
 }
 
 type PlanState =
@@ -71,9 +79,13 @@ type PlanState =
 
 /**
  * LD-01 for a page: `plan(programme)` plans a programme of the guide, `change(recording)` changes
- * a planned one. `onCancelRecording` opens LD-06 from the danger link of the change mode.
+ * a planned one. `onCancelRecording` opens LD-06 from the danger link of the change mode,
+ * `onSeries` LD-02 from the link «Stattdessen …» of a programme with `seriesLink`.
  */
-export function usePlanDialog(onCancelRecording?: (recording: LiveRecordingBrief) => void) {
+export function usePlanDialog(
+  onCancelRecording?: (recording: LiveRecordingBrief) => void,
+  onSeries?: (programme: PlanProgramme) => void,
+) {
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
   const [state, setState] = useState<PlanState | null>(null);
@@ -249,6 +261,24 @@ export function usePlanDialog(onCancelRecording?: (recording: LiveRecordingBrief
           )}
           {!isCreate && !editable && (
             <p className={styles.hint}>{t('live.recordings.plan.begun')}</p>
+          )}
+          {isCreate && onSeries && state.programme.seriesLink && (
+            <div>
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                icon="recordSeries"
+                onPress={() => {
+                  const programme = state.programme;
+                  close();
+                  onSeries(programme);
+                }}
+              >
+                {state.programme.seriesLink === 'series'
+                  ? t('live.recordings.plan.insteadSeries')
+                  : t('live.recordings.plan.insteadTitle')}
+              </AriaButton>
+            </div>
           )}
           <div className={styles.dialogActions}>
             {!isCreate && state.recording.actions.delete && onCancelRecording && (

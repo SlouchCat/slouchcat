@@ -30,10 +30,15 @@ interface GuidePreviewProps {
   list: string;
   reminder: LiveReminder | undefined;
   onRemind: (target: ReminderTarget) => void;
-  /** With the right «Aufnahmen» (stage 5): plan the programme, or change the planned one. */
+  /**
+   * With the right «Aufnahmen» (stage 5): plan the programme, or change the planned one; stage 6:
+   * record its series (LD-02), or change the own series.
+   */
   onRecord?: {
     record: (programme: RecordProgramme) => void;
     change: (recordingId: string) => void;
+    series: (programme: RecordProgramme) => void;
+    changeSeries: (ruleId: string) => void;
   };
   /** «So., 29.11., 20:05» of a programme for the reminder dialog. */
   whenOf: (start: number) => string;
@@ -43,8 +48,8 @@ interface GuidePreviewProps {
  * The focus preview of the guide on a computer (concept 28, 14 section 4.1, point 6): under the
  * toolbar, folded by default with its summary in the head («Ein starkes Team · ZDF ·
  * 20:15–21:45»); opened, the focused programme with two lines of description and «Details»,
- * «Einschalten» (while it runs), «Aufnehmen» (stage 5, as the server offers it) and «Erinnern». It
- * stays open until the viewer folds it.
+ * «Einschalten» (while it runs), «Aufnehmen» (stage 5), «Serie aufnehmen» or «Serie geplant»
+ * (stage 6), as the server offers them, and «Erinnern». It stays open until the viewer folds it.
  */
 export function GuidePreview({
   row,
@@ -84,6 +89,7 @@ export function GuidePreview({
   // The own recording of the programme, as the details name it (contract 1.52.0 `mine`).
   const recordingId = onRecord ? data?.mine?.recordingId : undefined;
   const recordingState = recordingId !== undefined ? data?.mine?.recordingState : undefined;
+  const ruleId = onRecord ? data?.mine?.ruleId : undefined;
   const status = cell.stop > now ? programmeStatus(t, row.channel, running) : undefined;
 
   return (
@@ -164,6 +170,36 @@ export function GuidePreview({
                   {t('live.rec.recording')}
                 </SpatialButtonLink>
               )}
+            {onRecord && data && ruleId === undefined && data.actions.recordSeries === true && (
+              <SpatialButton
+                variant="secondary"
+                size="sm"
+                icon="recordSeries"
+                onPress={() =>
+                  onRecord.series({
+                    ref: data.ref,
+                    title: data.title,
+                    subtitle: data.subtitle,
+                    start: data.start,
+                    stop: data.stop,
+                    channelName: row.channel.name,
+                  })
+                }
+              >
+                {t('live.rec.series')}
+              </SpatialButton>
+            )}
+            {ruleId !== undefined && (
+              <SpatialButton
+                variant="secondary"
+                size="sm"
+                icon="recordSeries"
+                aria-label={t('live.rec.seriesPlannedLabel')}
+                onPress={() => onRecord?.changeSeries(ruleId)}
+              >
+                {t('live.rec.seriesPlanned')}
+              </SpatialButton>
+            )}
             {ref !== undefined &&
               cell.state === 'upcoming' &&
               (reminder || data?.actions.remind) && (

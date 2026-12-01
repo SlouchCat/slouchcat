@@ -3,13 +3,23 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { Notice, useSpatialHold } from '@/ui';
-import { AriaButton, FormDialog, RadioGroup, StatusRegion, useStatusMessage } from '@/ui/aria';
+import {
+  AriaButton,
+  FormDialog,
+  RadioGroup,
+  StatusRegion,
+  Switch,
+  useStatusMessage,
+} from '@/ui/aria';
 import { useUpdateRecording, type LiveRecordingBrief, type LiveRetention } from './api';
 import styles from '../Live.module.css';
 
 // LD-11 «Aufbewahrung ändern» (concept 28, 14 section 5.11) and the retention field of LD-01 and
 // LD-03: until the profile deletes it or 7, 14, 30 or 90 days from the end of the recording
-// (11 8.2). Only what the profile chose deletes a recording by itself (E-28-47 (a)).
+// (11 8.2). Only what the profile chose deletes a recording by itself (E-28-47 (a)). A recording of
+// a rule with «Behalte die letzten N» (stage 6) has the switch «Diese Folge immer behalten (zählt
+// nicht zu den N)» (`keep`); while it is on, the days do not apply (`kept` goes first, Z-12), so
+// the field rests (Auslegung der Bau-Session).
 
 /** The choices of «Aufbewahren»; 0 = «bis du löschst» (the default, 03 DR-18). */
 export const RETENTIONS: readonly LiveRetention[] = [0, 7, 14, 30, 90];
@@ -29,6 +39,7 @@ export function useRetentionDialog() {
   const { t } = useTranslation();
   const [target, setTarget] = useState<LiveRecordingBrief | null>(null);
   const [days, setDays] = useState<LiveRetention>(0);
+  const [always, setAlways] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, say] = useStatusMessage();
   const update = useUpdateRecording();
@@ -37,9 +48,13 @@ export function useRetentionDialog() {
   const edit = useCallback((recording: LiveRecordingBrief) => {
     setError(null);
     setDays(retentionOf(recording));
+    setAlways(recording.retention.keepLast !== undefined && recording.retention.mode === 'kept');
     setTarget(recording);
   }, []);
   const close = () => setTarget(null);
+
+  // The N of the rule of the recording (contract 1.53.0); absent for every other recording.
+  const keepLast = target?.retention.keepLast;
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,8 +65,10 @@ export function useRetentionDialog() {
         body: {
           retentionDays: days,
           rev: target.rev,
-          // «behalten» gives way to a period the profile chooses now.
-          ...(target.retention.mode === 'kept' && days > 0 && { keep: false }),
+          ...(keepLast !== undefined
+            ? { keep: always }
+            : // «behalten» gives way to a period the profile chooses now.
+              target.retention.mode === 'kept' && days > 0 && { keep: false }),
         },
       },
       {
@@ -72,11 +89,16 @@ export function useRetentionDialog() {
       }}
       title={t('live.recordings.retention.title')}
       description={target.title}
-      initialFocus="input:checked"
+      initialFocus="input:checked:not(:disabled)"
     >
       <form className={styles.form} onSubmit={onSubmit}>
         {error && <Notice tone="danger" title={error} />}
-        <RetentionField value={days} onChange={setDays} />
+        <RetentionField value={days} onChange={setDays} isDisabled={always} />
+        {keepLast !== undefined && (
+          <Switch isSelected={always} onChange={setAlways}>
+            {t('live.recordings.retention.keepAlways', { count: keepLast })}
+          </Switch>
+        )}
         <p className={styles.hint}>{t('live.recordings.retention.auto')}</p>
         <div className={styles.dialogActions}>
           <span className={styles.spacer} />

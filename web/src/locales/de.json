@@ -11623,7 +11623,9 @@
         "resumeBody": "Du hast diese Aufnahme angefangen.",
         "resume": "Weiter ab {{time}}",
         "restart": "Von vorne"
-      }
+      },
+      "seriesPlanned": "Serie geplant",
+      "seriesPlannedLabel": "Serie geplant, ändern"
     },
     "warn": {
       "quota": "Für diese Aufnahme fehlt voraussichtlich Platz im Speicher des Kontos.",
@@ -11856,7 +11858,9 @@
         "keepLast_other": "Behalte die letzten {{count, number}} Folgen",
         "title": "Aufbewahrung ändern",
         "auto": "Abgelaufene Aufnahmen löscht Slouchcat automatisch, weil du es so eingestellt hast.",
-        "saved": "Aufbewahrung gespeichert."
+        "saved": "Aufbewahrung gespeichert.",
+        "keepAlways_one": "Diese Folge immer behalten (zählt nicht zur letzten Folge)",
+        "keepAlways_other": "Diese Folge immer behalten (zählt nicht zu den {{count, number}})"
       },
       "usage": {
         "title": "Speicher des Kontos: {{used}} von {{total}} belegt",
@@ -11954,7 +11958,9 @@
         "noEpg": "Für diesen Sender gibt es keine Programmdaten. Nimm stattdessen eine Zeit auf.",
         "changed": "Die Aufnahme hat sich inzwischen geändert. Schliesse den Dialog und versuche es nochmals.",
         "quotaFull": "Im Speicher deines Kontos ist kein Platz frei. Lösche Aufnahmen, um aufzunehmen.",
-        "storage": "Auf dem Server ist gerade kein Speicher für Aufnahmen bereit. Der Server-Admin kann das ändern."
+        "storage": "Auf dem Server ist gerade kein Speicher für Aufnahmen bereit. Der Server-Admin kann das ändern.",
+        "insteadSeries": "Stattdessen die Serie aufnehmen",
+        "insteadTitle": "Stattdessen jede Ausstrahlung dieses Titels aufnehmen"
       },
       "manual": {
         "title": "Manuelle Aufnahme",
@@ -12068,6 +12074,12 @@
         "empty": "Die Profile {{names}} haben keine Aufnahmen.",
         "playLabel": "«{{title}}» abspielen",
         "deleteLabel": "«{{title}}» löschen"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} Folge",
+        "stack_other": "{{title}} · {{count, number}} Folgen",
+        "keepAll": "Alle Folgen behalten",
+        "back": "Alle Aufnahmen"
       }
     },
     "rules": {

@@ -111,6 +111,13 @@
   aspect-ratio: 1 / 1;
 }
 
+/* The recordings of a series in live TV (concept 28, LS-08): 16:9 like the programme cards. */
+.wide .stack::before,
+.wide .stack::after,
+.wide .frame {
+  aspect-ratio: 16 / 9;
+}
+
 .badge {
   position: absolute;
   top: var(--sc-space-2);

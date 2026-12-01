@@ -28,6 +28,8 @@ export type LiveWarningKind = components['schemas']['LiveWarningKind'];
 export type LiveRecordingWarnings = components['schemas']['LiveRecordingWarnings'];
 export type LiveProfileRecordings = components['schemas']['LiveProfileRecordings'];
 export type LiveRetention = components['schemas']['LiveRetentionSuggestion'];
+/** The stack of a rule among the recordings (LS-08, contract 1.53.0). */
+export type LiveRecordingSeries = components['schemas']['LiveRecordingSeries'];
 /** The orders of `listLiveRecordings` (LS-08 «Sortierung»). */
 export type LiveRecordingSort = 'newest' | 'oldest' | 'channel' | 'title' | 'size' | 'expiring';
 
@@ -59,6 +61,8 @@ export interface RecordingListParams {
   state?: LiveRecordingState[];
   profileId?: number;
   sort?: LiveRecordingSort;
+  /** The recordings of one rule (LS-08 `?series=`, contract 1.53.0). */
+  ruleId?: string;
 }
 
 const readPage = (params: RecordingListParams, offset: number, signal: AbortSignal) =>

@@ -43,7 +43,13 @@ import {
 } from './labels';
 import { LiveNotFound } from './LiveNotFound';
 import { LiveTabs } from './LiveTabs';
-import { guideQuery, remindersQuery, type LiveGuideRow, type LiveReminder } from './programmes';
+import {
+  guideQuery,
+  programmeQuery,
+  remindersQuery,
+  type LiveGuideRow,
+  type LiveReminder,
+} from './programmes';
 import { liveFacetsQuery } from './queries';
 import { useRecordEntries, useRecordRight, type RecordProgramme } from './recordActions';
 import { groupList } from './search';
@@ -240,6 +246,15 @@ export function LiveGuidePage() {
     update({ ...search, day: localDay(clamped), time: timeOfDay(clamped) }, true);
   };
 
+  // The details of the cell of an open context menu (stage 6: «Serie aufnehmen», below).
+  const menuDetails = useQuery({
+    ...programmeQuery(menu?.cell.key ?? ''),
+    enabled:
+      recordRight &&
+      menu !== null &&
+      (menu.cell.state === 'live' || menu.cell.state === 'upcoming'),
+  });
+
   if (isApiError(guide.error, 404)) return <LiveNotFound />;
 
   const total = guide.data?.total ?? 0;
@@ -375,6 +390,15 @@ export function LiveGuidePage() {
   const whenOf = (start: number) =>
     `${dayLabel(t, localDay(start), today, language)}, ${clockOf(start, language)}`;
 
+  // «Serie aufnehmen» of the context menu only where the server offers it (stage 6,
+  // `actions.recordSeries`, AK-L-192, read with the details while the menu is open).
+  const menuRecord = menu ? recordOf(rowOf(menu.row), menu.cell) : undefined;
+  const menuSeries =
+    menuRecord !== undefined &&
+    menuDetails.data?.ref === menuRecord.ref &&
+    menuDetails.data.mine?.ruleId === undefined &&
+    menuDetails.data.actions.recordSeries === true;
+
   // The actions of the cell of the context menu, as the phone's sheet has them (14 section 4.2).
   const menuItems: ActionMenuItem[] = [];
   if (menu) {
@@ -387,6 +411,9 @@ export function LiveGuidePage() {
     }
     if (recordOf(rowOf(menu.row), cell)) {
       menuItems.push({ id: 'record', label: t('live.rec.record'), icon: 'record' });
+    }
+    if (menuSeries) {
+      menuItems.push({ id: 'series', label: t('live.rec.series'), icon: 'recordSeries' });
     }
     if (cell.state === 'upcoming' && rowOf(menu.row)?.channel.hasEpg !== false) {
       menuItems.push({
@@ -409,6 +436,9 @@ export function LiveGuidePage() {
     } else if (id === 'record') {
       const target = recordOf(rowOf(picked.row), cell);
       if (target) void record.record(target);
+    } else if (id === 'series') {
+      const target = recordOf(rowOf(picked.row), cell);
+      if (target) record.series(target);
     } else if (id === 'remind') {
       const row = rowOf(picked.row);
       const target = row && targetOf(row, cell);
@@ -623,6 +653,8 @@ export function LiveGuidePage() {
                     ? {
                         record: (programme) => void record.record(programme),
                         change: (id) => void record.change(id),
+                        series: record.series,
+                        changeSeries: (id) => void record.changeSeries(id),
                       }
                     : undefined
                 }

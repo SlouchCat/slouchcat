@@ -11623,7 +11623,9 @@
         "resumeBody": "You started this recording.",
         "resume": "Continue from {{time}}",
         "restart": "From the beginning"
-      }
+      },
+      "seriesPlanned": "Series scheduled",
+      "seriesPlannedLabel": "Series scheduled, change"
     },
     "warn": {
       "quota": "This recording will probably not fit into the account’s storage.",
@@ -11856,7 +11858,9 @@
         "keepLast_other": "Keep the last {{count, number}} episodes",
         "title": "Change how long to keep it",
         "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",
-        "saved": "Saved how long to keep it."
+        "saved": "Saved how long to keep it.",
+        "keepAlways_one": "Always keep this episode (not counted as the last episode)",
+        "keepAlways_other": "Always keep this episode (not counted in the last {{count, number}})"
       },
       "usage": {
         "title": "Account storage: {{used}} of {{total}} used",
@@ -11954,7 +11958,9 @@
         "noEpg": "There is no programme data for this channel. Record a time instead.",
         "changed": "The recording has changed in the meantime. Close the dialog and try again.",
         "quotaFull": "Your account's storage has no space left. Delete recordings to record.",
-        "storage": "No storage for recordings is ready on the server right now. The server admin can change that."
+        "storage": "No storage for recordings is ready on the server right now. The server admin can change that.",
+        "insteadSeries": "Record the series instead",
+        "insteadTitle": "Record every airing of this title instead"
       },
       "manual": {
         "title": "Manual recording",
@@ -12068,6 +12074,12 @@
         "empty": "The profiles {{names}} have no recordings.",
         "playLabel": "Play “{{title}}”",
         "deleteLabel": "Delete “{{title}}”"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} episode",
+        "stack_other": "{{title}} · {{count, number}} episodes",
+        "keepAll": "All episodes kept",
+        "back": "All recordings"
       }
     },
     "rules": {
