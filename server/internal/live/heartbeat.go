@@ -13,7 +13,8 @@ import (
 // 14.4; 08 3.4): only the heartbeat, every 10 s, keeps a session alive; it reports «playing» or
 // «paused» and the position, which decide nothing but the pause of a session without session
 // buffer. The sweep ends a session 60 s without heartbeat, 60 s after a reported pause in which it
-// fetched no segment (there is nothing to buffer), 15 minutes without a segment request, and when
+// fetched no segment (there is nothing to buffer; not for a recording, which is its own buffer, stage
+// 5 Z-10), 15 minutes without a segment request, and when
 // the token of its tune ran out (12 hours, not renewed for a channel that is no longer visible,
 // T-29).
 
@@ -52,7 +53,7 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	if !hb.PositionDateTime.IsZero() {
 		ss.position = hb.PositionDateTime
 	}
-	t := ss.cur
+	t, rp := ss.cur, ss.rec
 	ss.mu.Unlock()
 	if t != nil && t.buf != nil && !session.LiveRights().Timeshift {
 		// Only «Timeshift» went: the buffer goes, the playback stays (a heartbeat is at most 10 s
@@ -61,6 +62,12 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	}
 	if err := s.recheck(ctx, ss); err != nil {
 		return model.LiveHeartbeat{}, err
+	}
+	if rp != nil && !rp.checkAccess(ctx, session, now) {
+		// The recording is gone or no longer the profile's to play (11 6.2: the heartbeat checks the
+		// access rule too, a VOD list is loaded once).
+		s.finish(ss, endedByRevoked, EndOther)
+		return model.LiveHeartbeat{}, model.ErrLiveSessionGone
 	}
 	if ended, by := ss.endState(); ended {
 		return model.LiveHeartbeat{}, goneErr(by)
@@ -72,6 +79,9 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 		}
 	}
 	out := model.LiveHeartbeat{State: stateStarting, ExpiresInSeconds: int(HeartbeatTimeout / time.Second)}
+	if rp != nil {
+		rp.beat(ctx, hb, now, &out)
+	}
 	if t != nil {
 		st := t.status()
 		out.State, out.StartingReason, out.StartError, out.Tune = st.state, st.reason, st.startErr, t.seq
@@ -265,6 +275,7 @@ func (s *Sessions) sweep(ctx context.Context, now time.Time) {
 	for _, ss := range list {
 		ss.mu.Lock()
 		buffered := ss.cur != nil && ss.cur.buf != nil && ss.cur.buf.buffer() != nil
+		rp := ss.rec
 		idle := s.tm.idle
 		if buffered {
 			idle += shift
@@ -275,7 +286,7 @@ func (s *Sessions) sweep(ctx context.Context, now time.Time) {
 			by = ss.endedBy // detached, its end is under way
 		case now.Sub(ss.heartbeat) > s.tm.heartbeat:
 			by = endedByExpired
-		case !buffered && !ss.playing && !ss.pausedSince.IsZero() && now.Sub(latest(ss.pausedSince, ss.lastSegment)) > s.tm.pause:
+		case !buffered && ss.recording == "" && !ss.playing && !ss.pausedSince.IsZero() && now.Sub(latest(ss.pausedSince, ss.lastSegment)) > s.tm.pause:
 			// A reported pause without session buffer: nothing to buffer, the session ends after
 			// 60 s; a client that fetches segments while it reports a pause is watching
 			// (AK-L-344), its watch time counts and its session stays.
@@ -285,6 +296,11 @@ func (s *Sessions) sweep(ctx context.Context, now time.Time) {
 		case ss.cur != nil && ss.cur.expired(now, s.tm.lifetime):
 			by, kind = endedByExpired, EndOther
 		}
+		ss.mu.Unlock()
+		if by == "" && rp != nil && rp.expired(now, s.tm.lifetime) {
+			by, kind = endedByExpired, EndOther
+		}
+		ss.mu.Lock()
 		if by == "" && now.Sub(ss.touched) >= s.tm.touch {
 			ss.touched = now
 			touch = append(touch, ss.id)

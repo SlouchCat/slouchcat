@@ -10,7 +10,8 @@ import (
 )
 
 // seekLiveSession, «spiele ab Uhrzeit» (concept 28 stage 4, contract 1.51.0; 05 4.5, 10 6 and 12,
-// W-1). The checks keep the order of 12 9.3: the right «Live-TV» and «Timeshift» of the request,
+// W-1). Since stage 5 also in a session that plays a recording, without «Timeshift»
+// (session_recording.go). The checks keep the order of 12 9.3: the right «Live-TV» and «Timeshift» of the request,
 // then the own session (another profile's and an unknown one are the same 404, an own ended one
 // 410), then a running buffer of its tune (none: 404 as without the right), only then the limit
 // of the restarts (429 live_too_fast with Retry-After). A time before the window plays from its
@@ -25,7 +26,20 @@ import (
 
 // Seek implements api.LiveSeekService.
 func (s *Sessions) Seek(ctx context.Context, session model.Session, liveSessionID string, at time.Time) (model.LiveSession, error) {
-	if s.rights.Check(session) != nil || !session.LiveRights().Timeshift {
+	if s.rights.Check(session) != nil {
+		return model.LiveSession{}, model.ErrNotFound
+	}
+	if rp := s.ownRecording(session, liveSessionID); rp != nil {
+		// A recording is its own buffer: the seek needs no «Timeshift» (stage 5, 11 6.2 «Spulen»).
+		pos, err := rp.seek(ctx, at)
+		if err != nil {
+			return model.LiveSession{}, err
+		}
+		ls := rp.view()
+		ls.StartPosition = pos
+		return ls, nil
+	}
+	if !session.LiveRights().Timeshift {
 		return model.LiveSession{}, model.ErrNotFound
 	}
 	ss, err := s.own(ctx, session, liveSessionID)
@@ -49,6 +63,23 @@ func (s *Sessions) Seek(ctx context.Context, session model.Session, liveSessionI
 	ls := s.view(ss, t)
 	ls.StartPosition = pos
 	return ls, nil
+}
+
+// ownRecording returns the playback of the open session id when it plays a recording for the
+// profile of session; nil else (the checks of a live session follow).
+func (s *Sessions) ownRecording(session model.Session, id string) *recPlay {
+	s.mu.Lock()
+	ss := s.sessions[id]
+	s.mu.Unlock()
+	if ss == nil || ss.profileID != session.Profile.ID {
+		return nil
+	}
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if ss.ended {
+		return nil
+	}
+	return ss.rec
 }
 
 // seekTo moves the start point of the tune to at in buffer b and returns its place in the next
