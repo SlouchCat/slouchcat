@@ -2595,6 +2595,7 @@
         "hasSource": "Kanál má stále zdroj. Smazat lze jen kanály bez zdroje nebo zmizelé kanály.",
         "active": "Kanál je aktivní. Nejdřív ho vypněte.",
         "conflict": "V současném stavu to nejde.",
+        "mergeRecording": "Kanál, který má zaniknout, právě nahrává. Sloučit půjde, jakmile nahrávání skončí.",
         "noOtherSource": "Tento kanál nemá další zdroj, na který by Slouchcat mohl teď přepnout.",
         "defaultSchedule": "Výchozí plán nelze smazat. Nejprve zvolte jiné výchozí nastavení."
       },
@@ -2726,7 +2727,8 @@
           "source_not_permitted_few": "{{count, number}} kanály ze zdroje „{{source}}“ nejsou povoleny. Sledování bude možné, až povolíte přístup v domácí síti.",
           "source_not_permitted_many": "{{count, number}} kanálu ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
           "source_not_permitted_other": "{{count, number}} kanálů ze zdroje „{{source}}“ není povoleno. Sledování bude možné, až povolíte přístup v domácí síti.",
-          "storage_problem": "Umístění úložiště „Časový posun“ hlásí od {{time}} problém."
+          "storage_problem": "Umístění úložiště „Časový posun“ hlásí od {{time}} problém.",
+          "recording_budget_low": "Od {{time}} bajtový rozpočet nepojme minimální části všech běžících nahrávek: nahrávky běží bez rezervy. Zvyšte bajtový rozpočet v části „Příjem“."
         },
         "link": {
           "diagnostics": "Otevřít diagnostiku",
@@ -2745,6 +2747,13 @@
           "full": "Umístění úložiště „Časový posun“ je od {{time}} plné. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál.",
           "missing": "Umístění úložiště „Časový posun“ chybí od {{time}}. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál.",
           "unwritable": "Do umístění úložiště „Časový posun“ nelze od {{time}} zapisovat. Nové vyrovnávací paměti nevznikají, živé vysílání běží dál."
+        },
+        "recordingStorage": {
+          "low": "Umístění úložiště „Nahrávky“ je od {{time}} téměř plné.",
+          "full": "Umístění úložiště „Nahrávky“ je od {{time}} plné. Slouchcat nenahrává nic nového, běžící nahrávky mají mezeru.",
+          "missing": "Umístění úložiště „Nahrávky“ od {{time}} chybí. Slouchcat nezapisuje nikam jinam; běžící nahrávky mají mezeru.",
+          "unwritable": "Do umístění úložiště „Nahrávky“ nelze od {{time}} zapisovat.",
+          "not_set_up": "Pro nahrávky není nastaveno žádné umístění úložiště. Dokud nezvolíte složku, žádné nahrávání nezačne."
         }
       },
       "overview": {
@@ -2778,7 +2787,14 @@
           "timeshiftNote_one": "Běží {{number}} vyrovnávací paměť",
           "timeshiftNote_few": "Běží {{number}} vyrovnávací paměti",
           "timeshiftNote_many": "Běží {{number}} vyrovnávací paměti",
-          "timeshiftNote_other": "Běží {{number}} vyrovnávacích pamětí"
+          "timeshiftNote_other": "Běží {{number}} vyrovnávacích pamětí",
+          "recordings": "Nahrávky",
+          "recordingsValue_one": "{{number}} běží",
+          "recordingsValue_few": "{{number}} běží",
+          "recordingsValue_many": "{{number}} běží",
+          "recordingsValue_other": "{{number}} běží",
+          "recordingsScheduled": "naplánováno: {{number}}",
+          "recordingsNoLocation": "umístění není nastaveno"
         },
         "state": {
           "ready": "Připraveno",
@@ -2808,8 +2824,17 @@
           "precautionValue_few": "{{number}} vstupy bez diváků",
           "precautionValue_many": "{{number}} vstupu bez diváků",
           "precautionValue_other": "{{number}} vstupů bez diváků",
+          "preloadNoRoom": "Přednačítání vynechané kvůli nedostatku místa",
+          "preloadNoRoomValue_one": "{{number}}krát od startu serveru",
+          "preloadNoRoomValue_few": "{{number}}krát od startu serveru",
+          "preloadNoRoomValue_many": "{{number}}krát od startu serveru",
+          "preloadNoRoomValue_other": "{{number}}krát od startu serveru",
           "timeshift": "Vyrovnávací paměti časového posunu",
-          "timeshiftOf": "Vyrovnávací paměti časového posunu: {{usage}}"
+          "timeshiftOf": "Vyrovnávací paměti časového posunu: {{usage}}",
+          "recordings": "Vyrovnávací paměti zápisu nahrávek",
+          "storage": "Umístění úložiště",
+          "recordingStorage": "Nahrávky",
+          "recordingStorageOf": "Nahrávky: {{usage}}"
         },
         "epg": {
           "title": "Data o programu",
@@ -2820,6 +2845,14 @@
           "sources": "Zdroje",
           "warnings": "Varování",
           "without": "Aktivní kanály bez dat o programu"
+        },
+        "recordings": {
+          "title": "Nahrávky",
+          "open": "Nahrávky a úložiště",
+          "running": "Právě běží",
+          "scheduled": "Naplánováno",
+          "concurrent": "Limit současně",
+          "location": "Umístění úložiště"
         }
       },
       "sources": {
@@ -2885,6 +2918,10 @@
         "removeRunning_few": "Přes tento zdroj teď sledují {{count}} diváci. Přehrávání skončí do 5 sekund.",
         "removeRunning_many": "Přes tento zdroj teď sleduje {{count}} diváka. Přehrávání skončí do 5 sekund.",
         "removeRunning_other": "Přes tento zdroj teď sleduje {{count}} diváků. Přehrávání skončí do 5 sekund.",
+        "removeRecordings_one": "Přes tento zdroj teď běží {{count}} nahrávka. Vznikne v ní mezera a pokud to jde, přejde na jiný zdroj kanálu.",
+        "removeRecordings_few": "Přes tento zdroj teď běží {{count}} nahrávky. Vznikne v nich mezera a pokud to jde, přejdou na jiný zdroj kanálu.",
+        "removeRecordings_many": "Přes tento zdroj teď běží {{count}} nahrávky. Vznikne v nich mezera a pokud to jde, přejdou na jiný zdroj kanálu.",
+        "removeRecordings_other": "Přes tento zdroj teď běží {{count}} nahrávek. Vznikne v nich mezera a pokud to jde, přejdou na jiný zdroj kanálu.",
         "removeKept": "Oblíbené a přiřazení u ponechaných kanálů zůstanou.",
         "viewersChanged_one": "Teď přes tento zdroj sleduje {{count}} divák. Zkontrolujte a potvrďte znovu.",
         "viewersChanged_few": "Teď přes tento zdroj sledují {{count}} diváci. Zkontrolujte a potvrďte znovu.",
@@ -3176,6 +3213,7 @@
         "blockedLocalBody_few": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
         "blockedLocalBody_many": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
         "blockedLocalBody_other": "Tyto kanály bude možné sledovat až po povolení jejich cílů.",
+        "blockedLocalWhere": "Po uložení zobrazí zdroj sítě a porty v části „{{panel}}“.",
         "blockedLocalPast_one": "Při tomto importu odkazoval {{number}} kanál na cíl v domácí síti mimo povolené.",
         "blockedLocalPast_few": "Při tomto importu odkazovaly {{number}} kanály na cíle v domácí síti mimo povolené.",
         "blockedLocalPast_many": "Při tomto importu odkazovalo {{number}} kanálu na cíle v domácí síti mimo povolené.",
@@ -3215,8 +3253,7 @@
         "groupsSkipped_one": "{{number}} nová skupina nebyla vytvořena (nejvýše {{max}} na jeden běh). Přijde na řadu při dalším běhu.",
         "groupsSkipped_few": "{{number}} nové skupiny nebyly vytvořeny (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
         "groupsSkipped_many": "{{number}} nové skupiny nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
-        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu.",
-        "blockedLocalWhere": "Po uložení zobrazí zdroj sítě a porty v části „{{panel}}“."
+        "groupsSkipped_other": "{{number}} nových skupin nebylo vytvořeno (nejvýše {{max}} na jeden běh). Přijdou na řadu při dalším běhu."
       },
       "channels": {
         "title": "Kanály",
@@ -3305,6 +3342,11 @@
         "disableBody_many": "{{count}} diváka sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
         "disableBody_other": "{{count}} diváků sleduje dál, nejvýše 12 hodin. Skrytí není bezpečnostní opatření.",
         "disable": "Skrýt",
+        "disableNoViewers": "Skrytí není bezpečnostní opatření.",
+        "disableRecordings_one": "{{count}} nahrávka poběží až do konce.",
+        "disableRecordings_few": "{{count}} nahrávky poběží až do konce.",
+        "disableRecordings_many": "{{count}} nahrávky poběží až do konce.",
+        "disableRecordings_other": "{{count}} nahrávek poběží až do konce.",
         "disableAndEnd": "Skrýt a hned ukončit",
         "tabs": {
           "label": "Kanály, skupiny a duplicity",
@@ -3449,6 +3491,7 @@
           "reason": "Důvod",
           "runtime": "Běží",
           "viewers": "Diváci",
+          "recordings": "Nahrávky",
           "bitrate": "Datový tok",
           "actions": "Akce"
         },
@@ -3471,7 +3514,8 @@
           "scheduledNamed": "Plán „{{name}}“",
           "automatic": "Automaticky",
           "preload": "Přednačteno",
-          "check": "Kontrola"
+          "check": "Kontrola",
+          "recording": "Nahrávka"
         },
         "viewers_one": "{{count}} divák",
         "viewers_few": "{{count}} diváci",
@@ -3525,7 +3569,9 @@
         "nextSource": "Přepnout zdroj",
         "nextSourceLabel": "{{name}}: přepnout na další zdroj",
         "switching": "{{name}} přepíná na další zdroj.",
-        "shifted": "s časovým posunem"
+        "shifted": "s časovým posunem",
+        "recordingsRunning": "běžící",
+        "stopRecordings": "V běžících nahrávkách vznikne mezera."
       },
       "diagnostics": {
         "title": "Monitorování a diagnostika",
@@ -3669,18 +3715,6 @@
         "step": "2a · Pevné cíle v domácí síti",
         "panel": "Cíle v domácí síti",
         "intro": "Povolte každý cíl v domácí síti, na který smí tento zdroj přistupovat. Cíl je jedna adresa s jedním portem, například 192.168.1.20 a 9981 nebo multicastová skupina 239.10.0.1 a 5000; pomocí „{{wide}}“ také malá síť nebo rozsah portů. Název hostitele Slouchcat při kontrole přeloží a uloží nalezené adresy.",
-        "own": "Vaše cíle v {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_few": "{{count}} ({{ports}})",
-        "ownGroup_many": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanál stále leží mimo tyto cíle a zůstává zablokován. Více cílů Slouchcat pro jeden zdroj nepovolí.",
-        "limitBody_few": "{{number}} kanály stále leží mimo tyto cíle a zůstávají zablokovány. Více cílů Slouchcat pro jeden zdroj nepovolí.",
-        "limitBody_many": "{{number}} kanálu stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
-        "limitBody_other": "{{number}} kanálů stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
-        "limitUnsaved": "Všech {{max}} cílů je obsazeno. Po uložení uvidíte, zda ještě nějaké kanály čekají.",
-        "takeSingle": "Převzít jako cíl",
-        "takeNewSingle": "Převzít novou adresu",
         "none": "Zatím nejsou povoleny žádné cíle.",
         "label": "Pevné cíle v domácí síti",
         "fromHostname": "z názvu {{hostname}}",
@@ -3855,11 +3889,11 @@
           "sender": "Zadejte z jedné z těchto sítí adresu odesílatele, ze které stream přichází.",
           "port": "Použijte port ze stejného řádku a příjem přes UDP nebo RTP.",
           "checkWide": "Zvolte „{{check}}“. U sítě pak dejte druhé potvrzení. Potom zvolte „{{take}}“.",
-          "revokeFirst": "Níže nejprve odvolejte cíl, který nepotřebujete. Potom se znovu objeví „{{add}}“.",
           "several": "Každý další cíl zadejte stejným způsobem.",
-          "together": "Více cílů můžete uložit najednou, nejpozději {{minutes}} minut po prvním použití „{{check}}“.",
+          "revokeFirst": "Níže nejprve odvolejte cíl, který nepotřebujete. Potom se znovu objeví „{{add}}“.",
           "saveWizard": "Potvrďte povolení a zvolte „{{next}}“. Cíle se uloží teprve pomocí „{{apply}}“, nejpozději {{minutes}} minut po prvním použití „{{check}}“.",
           "afterRevoke": "Po odvolání se znovu objeví „{{add}}“ s kroky pro zadání cíle.",
+          "together": "Více cílů můžete uložit najednou, nejpozději {{minutes}} minut po prvním použití „{{check}}“.",
           "widenGroup_one": "Váš cíl ({{ports}}): pokud v jeho síti leží kanály na portu {{port}}, odvolejte ho a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
           "widenGroup_few": "Z vašich {{count}} cílů ({{ports}}) odvolejte každý, v jehož síti leží kanály na portu {{port}}, a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
           "widenGroup_many": "Z vašich {{count}} cílů ({{ports}}) odvolejte každý, v jehož síti leží kanály na portu {{port}}, a zadejte ho znovu s rozsahem {{from}}–{{to}}.",
@@ -3894,10 +3928,22 @@
           "v6": "U IPv6 zobrazuje Slouchcat sítě /64. Cíl zahrnuje nejvýše jednu síť /124, tedy 16 adres. Proto ani {{max}} cílů nikdy nepokryje celou síť /64. Použijte jen skupiny nebo malé sítě, které opravdu potřebujete."
         },
         "limitTitle": "Všech {{max}} cílů tohoto zdroje je obsazeno",
+        "limitBody_one": "{{number}} kanál stále leží mimo tyto cíle a zůstává zablokován. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_few": "{{number}} kanály stále leží mimo tyto cíle a zůstávají zablokovány. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_many": "{{number}} kanálu stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitBody_other": "{{number}} kanálů stále leží mimo tyto cíle a zůstává zablokováno. Více cílů Slouchcat pro jeden zdroj nepovolí.",
+        "limitUnsaved": "Všech {{max}} cílů je obsazeno. Po uložení uvidíte, zda ještě nějaké kanály čekají.",
         "maxNext": "Chcete-li přidat další cíl, nejprve jeden odvolejte nebo odeberte.",
         "interfaceMissing": "Není zvoleno rozhraní",
         "interfaceMissingBody": "Bez rozhraní Slouchcat pro tento zdroj nepřijímá nic přes UDP, RTP ani multicast, a to ani z potvrzených cílů.",
-        "summaryNoInterface": "chybí rozhraní"
+        "summaryNoInterface": "chybí rozhraní",
+        "own": "Vaše cíle v {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_few": "{{count}} ({{ports}})",
+        "ownGroup_many": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "takeSingle": "Převzít jako cíl",
+        "takeNewSingle": "Převzít novou adresu"
       },
       "refresh": {
         "byHand": "jen ručně",
@@ -4112,6 +4158,10 @@
         "favoritesMoved_few": "{{number}} oblíbené položky přejdou na „{{name}}“.",
         "favoritesMoved_many": "{{number}} oblíbené položky přejde na „{{name}}“.",
         "favoritesMoved_other": "{{number}} oblíbených položek přejde na „{{name}}“.",
+        "scheduledMoved_one": "{{number}} naplánovaná nahrávka přejde na kanál „{{name}}“.",
+        "scheduledMoved_few": "{{number}} naplánované nahrávky přejdou na kanál „{{name}}“.",
+        "scheduledMoved_many": "{{number}} naplánované nahrávky přejde na kanál „{{name}}“.",
+        "scheduledMoved_other": "{{number}} naplánovaných nahrávek přejde na kanál „{{name}}“.",
         "duplicatesDropped_one": "{{number}} zdvojená položka odpadne, protože profil už kanál, který zůstane, má.",
         "duplicatesDropped_few": "{{number}} zdvojené položky odpadnou, protože profily už kanál, který zůstane, mají.",
         "duplicatesDropped_many": "{{number}} zdvojené položky odpadne, protože profily už kanál, který zůstane, mají.",
@@ -4611,6 +4661,7 @@
           "cardChecks": "Kontrola nečinných kanálů",
           "idleCheck": "Kontrolovat nečinné kanály",
           "idleCheckHelp": "Oblíbené kanály a kanály s plánem před jejich časovým oknem; vždy jedna kontrola, nikdy u zdroje, ze kterého se právě přijímá.",
+          "idleCheckSix": "Každých 6 hodin: Slouchcat zkontroluje oblíbený kanál až čtyřikrát denně.",
           "idleCheckEvery_one": "každou hodinu",
           "idleCheckEvery_few": "každé {{count}} hodiny",
           "idleCheckEvery_many": "každých {{count}} hodiny",
@@ -4625,8 +4676,7 @@
           "toDiagnostics": "Diagnostika",
           "saved": "Nastavení příjmu uloženo.",
           "sourcesMeta": "Přednačítání: {{number}} z {{max}} zdrojů",
-          "sourcesMetaNone": "Přednačítání: žádný zdroj",
-          "idleCheckSix": "Každých 6 hodin: Slouchcat zkontroluje oblíbený kanál až čtyřikrát denně."
+          "sourcesMetaNone": "Přednačítání: žádný zdroj"
         },
         "overHalfTitle": "Kanály přijímané trvale a podle plánu zabírají víc než polovinu vstupů.",
         "overHalfBody": "Když některý z nich běží bez diváka, uvolní místo novým divákům; trvalý příjem pak má mezery.",
@@ -4741,11 +4791,11 @@
         "comesBack": "Slouchcat ho spustí sám, jakmile by spuštění bylo možné 60 sekund v kuse."
       },
       "notPermitted": {
-        "body": "Nejde o poruchu. Sledování bude možné, až povolíte přístup v domácí síti.",
         "title_one": "{{number}} kanál ze zdroje „{{name}}“ není povolen.",
         "title_few": "{{number}} kanály ze zdroje „{{name}}“ nejsou povoleny.",
         "title_many": "{{number}} kanálu ze zdroje „{{name}}“ není povoleno.",
         "title_other": "{{number}} kanálů ze zdroje „{{name}}“ není povoleno.",
+        "body": "Nejde o poruchu. Sledování bude možné, až povolíte přístup v domácí síti.",
         "badge_one": "{{number}} nepovolený",
         "badge_few": "{{number}} nepovolené",
         "badge_many": "{{number}} nepovoleného",
@@ -4769,10 +4819,11 @@
         "stillWaitingAll_other": "Včetně vypnutých: {{number}}."
       },
       "storage": {
-        "title": "Časový posun a úložiště",
-        "intro": "Jak daleko mohou diváci přetáčet zpět, kolik místa jejich vyrovnávací paměti zabírají a kde jsou uložené. Vidíte jen součty, nikdy vyrovnávací paměť jednotlivého profilu.",
+        "title": "Nahrávky a úložiště",
+        "intro": "Jak nahrávky a časový posun fungují, kolik místa zabírají a kde jsou uložené. Vidíte jen součty, nikdy nahrávku ani vyrovnávací paměť jednotlivého profilu.",
         "tabs": {
           "label": "Zobrazení",
+          "dvr": "Nahrávky",
           "timeshift": "Časový posun",
           "storage": "Úložiště"
         },
@@ -4877,6 +4928,7 @@
           "timeshiftUsage": "Využití vyrovnávacích pamětí časového posunu",
           "usageOf": "{{used}} z nejvýše {{max}}",
           "timeshift": "Časový posun",
+          "recordings": "Nahrávky",
           "since": "{{state}} od {{time}}",
           "kind": "Typ",
           "kinds": {
@@ -4896,7 +4948,17 @@
           "change": "Změnit umístění…",
           "changeCap": "Změnit limit",
           "none": "Pro časový posun není nastaveno žádné umístění úložiště. Noví diváci sledují bez časového posunu. Zvolte složku.",
-          "notResponding": "Neodpovídá"
+          "notResponding": "Neodpovídá",
+          "recordingsUsage": "Využití nahrávkami",
+          "usageOn": "{{used}} z {{max}}",
+          "recordingsChecked": "Umístění úložiště „Nahrávky“ zkontrolováno: {{state}}.",
+          "choose": "Zvolit umístění…",
+          "cap": "Celkem nejvýše",
+          "noCap": "bez limitu",
+          "recordingsNone": "Pro nahrávky zatím není nastaveno žádné umístění úložiště. Dokud nezvolíte složku, žádné nahrávání nezačne.",
+          "readOnly": "Dřívější umístění, jen pro čtení, dokud nebudou prázdná. Jejich nahrávky lze dál přehrávat; Slouchcat nic nepřesouvá.",
+          "readOnlyList": "Dřívější umístění nahrávek",
+          "readOnlyUsed": "{{size}} nahrávek"
         },
         "limits": {
           "title": "Rezerva a plné disky",
@@ -4932,7 +4994,34 @@
           "done_many": "Smazáno {{number}} osiřelé vyrovnávací paměti ({{size}}).",
           "done_other": "Smazáno {{number}} osiřelých vyrovnávacích pamětí ({{size}}).",
           "doneNone": "Nebylo co uklízet.",
-          "notResponding": "Jedno umístění úložiště neodpovědělo. Mohou tam ještě být soubory; Slouchcat je uklidí, jakmile znovu odpoví."
+          "notResponding": "Jedno umístění úložiště neodpovědělo. Mohou tam ještě být soubory; Slouchcat je uklidí, jakmile znovu odpoví.",
+          "recordingOrphans_one": "Osiřelé soubory nahrávek: {{number}}",
+          "recordingOrphans_few": "Osiřelé soubory nahrávek: {{number}}",
+          "recordingOrphans_many": "Osiřelé soubory nahrávek: {{number}}",
+          "recordingOrphans_other": "Osiřelé soubory nahrávek: {{number}}",
+          "recordingTitle": "Osiřelé soubory nahrávek",
+          "recordingBody": "Soubory v umístěních „Nahrávky“, které nepatří k žádné nahrávce, Slouchcat jen počítá, každý den a při „Zkontrolovat“. Smažou se jen tehdy, když to tady potvrdíte. Souborů nahrávek se nikdy nedotkne.",
+          "recordingNone": "Žádné osiřelé soubory nahrávek.",
+          "recordingCount_one": "{{number}} osiřelý soubor, {{size}}.",
+          "recordingCount_few": "{{number}} osiřelé soubory, {{size}}.",
+          "recordingCount_many": "{{number}} osiřelého souboru, {{size}}.",
+          "recordingCount_other": "{{number}} osiřelých souborů, {{size}}.",
+          "recordingDelete": "Smazat osiřelé soubory nahrávek…",
+          "recordingAskTitle_one": "Smazat {{number}} osiřelý soubor nahrávky?",
+          "recordingAskTitle_few": "Smazat {{number}} osiřelé soubory nahrávek?",
+          "recordingAskTitle_many": "Smazat {{number}} osiřelého souboru nahrávek?",
+          "recordingAskTitle_other": "Smazat {{number}} osiřelých souborů nahrávek?",
+          "recordingAsk": "Celkem {{size}}. Nepatří k žádné nahrávce. Tuto akci nelze vrátit zpět.",
+          "recordingConfirm": "Smazat natrvalo",
+          "recordingDeleted_one": "Smazán {{number}} osiřelý soubor nahrávky ({{size}}).",
+          "recordingDeleted_few": "Smazány {{number}} osiřelé soubory nahrávek ({{size}}).",
+          "recordingDeleted_many": "Smazáno {{number}} osiřelého souboru nahrávek ({{size}}).",
+          "recordingDeleted_other": "Smazáno {{number}} osiřelých souborů nahrávek ({{size}}).",
+          "recordingChanged_one": "Nic nebylo smazáno: počet se změnil, teď je to {{number}} soubor. Zkontrolujte ho a smažte znovu.",
+          "recordingChanged_few": "Nic nebylo smazáno: počet se změnil, teď jsou to {{number}} soubory. Zkontrolujte je a smažte znovu.",
+          "recordingChanged_many": "Nic nebylo smazáno: počet se změnil, teď je to {{number}} souboru. Zkontrolujte je a smažte znovu.",
+          "recordingChanged_other": "Nic nebylo smazáno: počet se změnil, teď je to {{number}} souborů. Zkontrolujte je a smažte znovu.",
+          "recordingSandbox": "V testovacím režimu Slouchcat mimo složku mezipaměti nic nemaže."
         },
         "move": {
           "title": "Změnit umístění úložiště „Časový posun“",
@@ -5052,15 +5141,177 @@
             "before": "Souborový systém při nastavení",
             "warnTitle": "Chybí disk? Nejdřív ho připojte, nenastavujte znovu.",
             "warn": "Chybí-li disk, je tato složka diskem pod přípojným bodem. Připojte disk a kontrolu zopakujte. Potvrďte jen tehdy, je-li správná právě tato složka.",
-            "markerWarnTitle": "Používá složku ještě jiný server?",
-            "markerWarn": "Pak zvolte jinou složku. Potvrďte jen tehdy, když ji už nikdo nepotřebuje.",
             "confirmLabel": "Potvrzení",
             "confirm": "Toto je správná složka na správném disku. Slouchcat ji smí nastavit pro časový posun.",
             "required": "Nejdřív potvrďte, že je připojen správný disk.",
             "changed": "Složka se od kontroly změnila, například proto, že byl připojen disk. Zkontrolujte ji znovu.",
+            "markerWarnTitle": "Používá složku ještě jiný server?",
+            "markerWarn": "Pak zvolte jinou složku. Potvrďte jen tehdy, když ji už nikdo nepotřebuje.",
             "rowDrive": "Nelze prokázat, že jde o správný disk.",
             "rowMarker": "Ve složce je soubor značky jiného umístění úložiště."
+          },
+          "recordings": {
+            "title": "Změnit umístění úložiště „Nahrávky“",
+            "titleFirst": "Zvolit umístění úložiště „Nahrávky“",
+            "renewTitle": "Znovu nastavit umístění úložiště „Nahrávky“",
+            "folders": "Složky pro nahrávky",
+            "folderHelp": "Na výběr jsou složky připojené v kontejneru pro zápis. Pro nahrávky se hodí velký disk. Slouchcat zvolenou složku zkontroluje, než se cokoli změní.",
+            "sandbox": "Tento server je kopie. Aby se nedotýkal složek originálu, smí tu nahrávky ležet jen ve složce mezipaměti serveru.",
+            "contentsStep": "Stávající nahrávky",
+            "renewContentsStep": "Co se stane",
+            "contents": "Nové nahrávky půjdou do nového umístění; běžící nahrávka se dopíše ve starém. Stávající nahrávky lze ve starém umístění dál přehrávat. Staré umístění zůstane uvedené jako „jen pro čtení“, dokud nebude prázdné. Slouchcat žádnou nahrávku nepřesouvá.",
+            "contentsFirst": "Zatím neexistuje žádné umístění pro nahrávky. Od teď půjdou všechny nové nahrávky do této složky.",
+            "stays": "Zůstává ve starém umístění",
+            "confirm": "Nové nahrávky půjdou od teď do této složky:",
+            "done": "Nové nahrávky teď jdou do {{path}}.",
+            "renewContents": "Slouchcat v této složce vytvoří nový soubor značky, malý soubor, podle kterého složku pozná. Potom do této složky opět zapisuje.",
+            "renewConfirm": "Slouchcat v této složce znovu nastaví umístění pro nahrávky:",
+            "renewDone": "Umístění pro nahrávky je znovu nastaveno v {{path}}.",
+            "tmpfs": "Nahrávky na RAM disku zabírají operační paměť a při restartu se ztratí. Pro nahrávky je lepší disk.",
+            "sameTitle": "Stejné umístění jako časový posun",
+            "same": "Tato složka už slouží jako umístění úložiště „Časový posun“. To jde, obě pak sdílejí místo."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Pro nahrávky není nastaveno žádné umístění úložiště",
+            "body": "Dokud nezvolíte složku, žádné nahrávání nezačne: naplánované nahrávky v čase startu selžou, okamžité nahrávky se odmítnou. Slouchcat nikdy nevybírá umístění sám."
+          },
+          "low": {
+            "title": "Umístění úložiště „Nahrávky“ je téměř plné",
+            "body": "Volné místo se blíží rezervě. Uvolněte místo nebo zvolte větší disk. Slouchcat zatím nahrává normálně."
+          },
+          "full": {
+            "title": "Umístění úložiště „Nahrávky“ je plné",
+            "body": "Volné místo dosáhlo rezervy. Slouchcat nenahrává nic nového, v běžících nahrávkách vznikne mezera. Sám nic nemaže. Dotčené profily a jejich hlavní profil dostanou zprávu. Uvolněte místo: pak nahrávání pokračuje samo."
+          },
+          "missing": {
+            "title": "Umístění úložiště „Nahrávky“ chybí",
+            "body": "Slouchcat nemůže najít složku, její soubor značky (podle něj Slouchcat složku pozná) ani dosavadní disk. Možná není připojena jednotka. Slouchcat nezapisuje na disk pod přípojným bodem ani do žádné jiné složky: v běžících nahrávkách vznikne mezera, nové nezačnou. Chybí-li jednotka, nejprve ji připojte; Slouchcat kontroluje každých 30 sekund a pak zapisuje dál."
+          },
+          "unwritable": {
+            "title": "Do umístění úložiště „Nahrávky“ nelze zapisovat",
+            "body": "Slouchcat nemůže ve složce vytvářet soubory a nepřechází do jiné složky. V běžících nahrávkách vznikne mezera, nové nezačnou. Zkontrolujte oprávnění složky."
+          },
+          "notResponding": {
+            "title": "Umístění úložiště „Nahrávky“ neodpovídá",
+            "body": "Disk neodpovídá déle než 20 sekund, například zaseknuté síťové sdílení. Mezitím Slouchcat nezapisuje nové části; v běžících nahrávkách vznikne mezera."
+          }
+        },
+        "dvr": {
+          "missing": "Tento server neposkytuje nastavení nahrávek.",
+          "principleTitle": "Jak nahrávky fungují",
+          "principleSummary": "původní kvalita, soukromé pro každý profil, kvóta pro každý účet",
+          "principle": {
+            "quality": "Nahrávky ukládají signál v původní kvalitě, bez nového kódování. Všechny přijaté zvukové stopy a titulky zůstanou zachovány.",
+            "retention": "Doba uchování je jen návrh, kterým se předvyplní formulář nové nahrávky. Automaticky se maže jen to, co si profil sám nastavil.",
+            "quota": "Když je kvóta účtu plná, Slouchcat nenahrává a oznámí to profilu i hlavnímu profilu. Běžící nahrávka poběží do konce, i když přitom kvótu přeroste; potom se nové odmítnou.",
+            "unattended": "Nahrávky běží, i když nikdo není přihlášen. Jako správce nikdy neuvidíte názvy, kanály ani časy cizích nahrávek."
+          },
+          "figures": "Nahrávky v číslech",
+          "running": "Právě běží",
+          "scheduled": "Naplánováno",
+          "concurrent": "Nejvýše současně",
+          "noLimit": "Bez limitu",
+          "ownLimit": "Limit",
+          "card": "Výchozí hodnoty nahrávek",
+          "pre": "Výchozí předstih",
+          "preHelp": "O tolik dřív před začátkem pořadu nová nahrávka začne. Každá nahrávka si ponechá hodnotu, se kterou byla vytvořena.",
+          "post": "Výchozí přesah",
+          "postHelp": "Tak dlouho po konci pořadu nová nahrávka ještě poběží.",
+          "noPadding": "Žádný",
+          "retention": "Navrhovaná doba uchování",
+          "retentionHelp": "Jen návrh. Každý profil si dobu volí u každé nahrávky sám.",
+          "retentionForever": "Dokud ji profil nesmaže",
+          "retentionDays_one": "{{count}} den",
+          "retentionDays_few": "{{count}} dny",
+          "retentionDays_many": "{{count}} dne",
+          "retentionDays_other": "{{count}} dní",
+          "instant": "Nejdelší okamžitá nahrávka „dokud nezastavím“",
+          "instantHelp": "Potom okamžitá nahrávka skončí sama.",
+          "followEpg": "Přizpůsobit naplánované nahrávky změnám programu",
+          "followEpgHelp": "Běžící nahrávky se prodlužují, nikdy nezkracují.",
+          "warmup": "Doba zahřátí v sekundách",
+          "warmupHelp": "Příjem začne {{seconds}} s před začátkem předstihu, aby byl první obraz k dispozici včas.",
+          "warmupRange": "Zadejte dobu zahřátí jako celé číslo od {{min}} do {{max}} sekund.",
+          "maxConcurrent": "Nejvíc nahrávek současně",
+          "maxConcurrentHelp": "Chrání hardware, ne poskytovatele. Po dosažení tohoto počtu další nahrávka nezačne a nahlásí se jako „server vytížen“. Běžící nahrávka kvůli tomu nikdy neskončí.",
+          "maxConcurrentNumber": "Nejvýše současně",
+          "concurrentRange": "Zadejte celé číslo od 1 do {{max}}.",
+          "timeZone": "Časové pásmo serveru",
+          "timeZoneHelp": "Slouchcat plánuje v tomto časovém pásmu. Jen pro zobrazení.",
+          "rights": "Kdo smí nahrávat",
+          "rightsHelp": "Nastavuje se to pro každý účet, spolu s kvótou; hlavní profil rozhoduje za své profily.",
+          "rightsValue_one": "{{number}} z {{count}} účtu s živým TV",
+          "rightsValue_few": "{{number}} z {{count}} účtů s živým TV",
+          "rightsValue_many": "{{number}} z {{count}} účtu s živým TV",
+          "rightsValue_other": "{{number}} z {{count}} účtů s živým TV",
+          "toStorage": "Umístění úložiště, meze a výchozí kvóta v části „Úložiště“",
+          "saved": "Výchozí hodnoty nahrávek uloženy. Již naplánované nahrávky si ponechají své hodnoty."
+        },
+        "recordingLimits": {
+          "title": "Nahrávky",
+          "timeshift": "Časový posun",
+          "cap": "Nahrávky celkem nejvýše",
+          "capHelp": "Všechny účty dohromady. Bez limitu platí jen volné místo nad rezervou.",
+          "capNone": "Bez limitu",
+          "capOwn": "Vlastní limit",
+          "capGb": "Limit pro nahrávky v GB",
+          "noLocation": "Limit a rezervu nastavíte, jakmile bude nastaveno umístění úložiště pro nahrávky.",
+          "quota": "Výchozí kvóta na účet v GB",
+          "quotaHelp": "Z výroby 20 GB, zhruba 5,5 hodiny HD při 8 Mbit/s. Platí pro každý účet bez vlastní kvóty.",
+          "gbRange": "Zadejte GB jako číslo, nejméně {{min}}.",
+          "saved": "Limity nahrávek uloženy."
+        },
+        "recordingReserve": {
+          "bytes": "Ponechat volné nejméně: nahrávky, v GB",
+          "bytesHelp": "Z výroby 20 GB. Volná zůstane větší z obou hodnot.",
+          "pct": "Ponechat volné nejméně: nahrávky, v % disku",
+          "pctHelp": "Z výroby 5 %. Celé číslo od 0 do 50.",
+          "noRoomTitle": "Nad touto rezervou nezbývá místo pro nahrávky",
+          "noRoom": "Nové nahrávky pak nezačnou, v běžících vznikne mezera.",
+          "noneTitle": "Žádná rezerva",
+          "none": "Při 0 GB a 0 % smějí nahrávky disk úplně zaplnit. Pak na tomto disku chybí místo pro všechno ostatní."
+        },
+        "usage": {
+          "title": "Využití podle účtů",
+          "caption": "Využití nahrávkami podle účtů",
+          "account": "Účet",
+          "quota": "Kvóta",
+          "used": "Využito",
+          "share": "Podíl",
+          "shareOf": "{{email}}: podíl na kvótě",
+          "recordings": "Nahrávky",
+          "forecast": "Naplánováno na 7 dní",
+          "forecastValue": "asi {{size}}",
+          "state": "Stav",
+          "states": {
+            "ok": "V pořádku",
+            "high": "Od 90 %",
+            "full": "Plné"
+          },
+          "actions": "Akce",
+          "change": "Změnit kvótu…",
+          "changeLabel": "Změnit kvótu… pro {{email}}",
+          "empty": "Zatím žádný účet nemá nahrávky. Jakmile účet s oprávněním „Nahrávky“ začne nahrávat, zobrazí se tu jeho využití. Oprávnění a kvótu nastavíte u účtů.",
+          "sums": "Přiděleno {{assigned}} · využito {{used}}.",
+          "sumsOf": "Přiděleno {{assigned}} z {{room}} · využito {{used}}.",
+          "privacy": "Názvy, profily, kanály ani časy nahrávek nevidíte.",
+          "overbookedTitle": "Kvóty přesahují úložiště",
+          "overbooked": "To je dovoleno, dokud kvótu nezaplní všechny účty. Když je úložiště plné, Slouchcat nenahrává nic nového a sám nic nemaže.",
+          "dialogTitle": "Kvóta pro {{email}}",
+          "dialogLead_one": "Nahrávky teď zabírají {{size}} ({{number}} nahrávka). Jako správce víc neuvidíte.",
+          "dialogLead_few": "Nahrávky teď zabírají {{size}} ({{number}} nahrávky). Jako správce víc neuvidíte.",
+          "dialogLead_many": "Nahrávky teď zabírají {{size}} ({{number}} nahrávky). Jako správce víc neuvidíte.",
+          "dialogLead_other": "Nahrávky teď zabírají {{size}} ({{number}} nahrávek). Jako správce víc neuvidíte.",
+          "quotaGb": "Kvóta v GB",
+          "quotaHelp": "Profily účtu sdílejí kvótu. Prázdné pole znamená výchozí kvótu {{size}}.",
+          "quotaRange": "Zadejte kvótu jako číslo v GB, nejméně {{min}}, nebo pole nechte prázdné.",
+          "belowTitle": "Pod dnešním využitím",
+          "below": "Využito je {{used}}. Nové nahrávky se odmítají, dokud účet neuvolní místo. Běžící nahrávky poběží do konce. Nic se nesmaže.",
+          "save": "Uložit",
+          "saved": "Kvóta pro {{email}}: {{size}}.",
+          "forecastNone": "nic naplánováno"
         }
       }
     },
@@ -6123,7 +6374,8 @@
         "audiobook": "Audiokniha",
         "podcast": "Podcast",
         "radio": "Rádio",
-        "live": "Živé TV"
+        "live": "Živé TV",
+        "recording": "Nahrávka"
       },
       "partial": {
         "streams": "Přehrávání chybí v seznamu, dokud se požadavek znovu nepovede.",
@@ -6132,6 +6384,7 @@
       "facts": {
         "device": "Zařízení",
         "quality": "Kvalita",
+        "technique": "Technika",
         "reason": "Důvod",
         "format": "Formát",
         "source": "Zdroj",
@@ -6212,7 +6465,18 @@
         "stopConfirm": "Zastavit rádio",
         "stopped": "Rádio profilu {{profile}} zastaveno."
       },
-      "live": "Živě"
+      "live": "Živě",
+      "private": {
+        "title": "Soukromá nahrávka",
+        "hint": "Název, kanál ani čas nevidíte.",
+        "stopBody": "Přehrávání soukromé nahrávky se na zařízení během několika sekund zastaví. Samotná nahrávka zůstane.",
+        "position": "Přehrává nahrávku"
+      },
+      "technique": {
+        "direct": "Přímé",
+        "transcode": "Překódování",
+        "transcodeTo": "Překódování, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasty",
@@ -7180,7 +7444,7 @@
         "title": "Příjem"
       },
       "liveStorage": {
-        "title": "Časový posun a úložiště"
+        "title": "Nahrávky a úložiště"
       }
     },
     "server": {
@@ -7398,6 +7662,22 @@
           "command": "Spusťte ve složce nasazení",
           "deployDir": "<deploy-folder>",
           "files": "Pokud soubory Compose uvádíte pomocí -f místo COMPOSE_FILE, připojte stejný seznam -f."
+        },
+        "live": {
+          "title": "Běží nahrávky",
+          "body": "{{what}}. Aktualizace je přeruší (mezera asi minuta).",
+          "running_one": "Běží {{count}} nahrávka",
+          "running_few": "Běží {{count}} nahrávky",
+          "running_many": "Běží {{count}} nahrávky",
+          "running_other": "Běží {{count}} nahrávek",
+          "starting_one": "{{count}} začne během příštích 15 minut",
+          "starting_few": "{{count}} začnou během příštích 15 minut",
+          "starting_many": "{{count}} začne během příštích 15 minut",
+          "starting_other": "{{count}} začne během příštích 15 minut",
+          "and": ", ",
+          "confirm": "Přesto aktualizovat",
+          "later": "Později",
+          "changedTitle": "Neaktualizováno: mezitím začalo nahrávání"
         }
       },
       "activity": {
@@ -8254,7 +8534,24 @@
         "timeshift": "Časový posun",
         "timeshiftHelp": "Pozastavení a přetáčení zpět až do okamžiku, kdy se divák naladil.",
         "timeshiftLocked": "Časový posun vyžaduje „Živé TV“. Nejdřív zapněte živé TV.",
-        "timeshiftRevoke": "Při uložení Slouchcat smaže běžící vyrovnávací paměti profilů. Kdo právě sleduje, sleduje dál živě."
+        "timeshiftRevoke": "Při uložení Slouchcat smaže běžící vyrovnávací paměti profilů. Kdo právě sleduje, sleduje dál živě.",
+        "recordings": "Nahrávky",
+        "recordingsHelp": "Soukromé nahrávky profilů v rámci kvóty účtu. Hlavní profil rozhoduje za své profily.",
+        "recordingsLocked": "Nahrávky vyžadují „Živé TV“. Nejdřív zapněte živé TV.",
+        "recordingsRevoke": "Běžící nahrávky skončí jako „přerušeno“. Naplánované nahrávky se pozastaví. Stávající nahrávky zůstanou uložené a počítají se do kvóty, ale profily je neuvidí, dokud se oprávnění nevrátí.",
+        "revokeA12": "Hlavní profil může nahrávky svých profilů s věkovým omezením dál vidět a mazat, ale ne přehrávat.",
+        "quota": "Kvóta pro nahrávky v GB",
+        "quotaHelp": "Prázdné pole znamená výchozí kvótu {{size}}. Profily účtu ji sdílejí.",
+        "quotaRange": "Zadejte kvótu jako číslo v GB, nejméně 0,1, nebo pole nechte prázdné.",
+        "usage_one": "Nahrávky: {{used}} z {{quota}} · {{number}} nahrávka",
+        "usage_few": "Nahrávky: {{used}} z {{quota}} · {{number}} nahrávky",
+        "usage_many": "Nahrávky: {{used}} z {{quota}} · {{number}} nahrávky",
+        "usage_other": "Nahrávky: {{used}} z {{quota}} · {{number}} nahrávek",
+        "overQuota": "Využito je {{used}}. Nové nahrávky se odmítají, dokud účet neuvolní místo. Nic se nesmaže.",
+        "recordingsSummary": "Nahrávky: {{state}} ({{size}})",
+        "recordingsState": "Nahrávky: {{state}}",
+        "timeshiftState": "Časový posun: {{state}}",
+        "quotaElsewhere": "Změnit kvótu"
       }
     },
     "backup": {
@@ -8345,7 +8642,8 @@
         "summary": "Zdroje a kanály, žádné vyrovnávací paměti",
         "holds": "Nahrávky a vyrovnávací paměti nejsou součástí zálohy. Zálohují se zdroje, kanály, přiřazení a plány.",
         "secrets": "Záloha bez tajných údajů vymaže přístupové údaje zdrojů. Po obnově zadáte přístupy ke zdrojům znovu.",
-        "epg": "Data o programu jsou ve vlastním souboru a po obnově se načtou znovu."
+        "epg": "Data o programu jsou ve vlastním souboru a po obnově se načtou znovu.",
+        "recordings": "Po obnovení zůstanou naplánované nahrávky zachovány. Nahrávky, jejichž soubory chybí, se u svého profilu zobrazí jako „Chybí soubory“."
       }
     },
     "restart": {
@@ -9083,14 +9381,24 @@
           "trigger": "interval zdroje EPG, „Načíst teď“, přidání zdroje a „Přesto převzít“"
         },
         "livetv_epg_reconcile": {
-          "name": "Přizpůsobit připomínky změnám programu",
-          "description": "Po importu porovná připomínky s novými daty o programu: přesunuté pořady si připomínku vezmou s sebou, zmizelé to ohlásí.",
+          "name": "Přizpůsobit připomínky a nahrávky změnám programu",
+          "description": "Po importu porovná připomínky a naplánované nahrávky s novými daty o programu: přesunuté pořady si je vezmou s sebou, nejasné a zmizelé to ohlásí. Běžící nahrávky se jen prodlužují.",
           "trigger": "po každém importu dat o programu"
         },
         "livetv_reminder_fire": {
           "name": "Doručit připomínku",
           "description": "Ohlásí pořad před jeho začátkem ve zvonečku a v kanálech upozornění účtu.",
           "trigger": "u každé připomínky ve zvolený čas"
+        },
+        "livetv_dvr_retention": {
+          "name": "Uplatnit dobu uchování nahrávek",
+          "description": "Uvolní ke smazání nahrávky, jejichž dobu uchování si profil sám zvolil a která uplynula. Běžící, naplánované, právě přehrávané a ponechané nahrávky zůstanou. Plné úložiště ani plná kvóta nikdy nic nesmažou.",
+          "trigger": "plán každou hodinu"
+        },
+        "livetv_dvr_purge": {
+          "name": "Odstranit soubory smazaných nahrávek",
+          "description": "Odstraňuje soubory smazaných nahrávek soubor po souboru, jen v umístěních „Nahrávky“ a jen soubory těchto nahrávek.",
+          "trigger": "poté, co profil smaže nahrávku, nebo po uplynutí její doby uchování"
         }
       },
       "tabs": {
@@ -9128,7 +9436,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizace pozastaveny",
-      "livetvPause": "Pozastavení zastaví importy, kontroly a připomínky, nikdy příjem.",
+      "livetvPause": "Pozastavení zastaví importy, kontroly, připomínky a mazání po uplynutí doby uchování, nikdy příjem ani nahrávku.",
       "filter": {
         "label": "Filtrovat typy úloh podle stavu",
         "all": "Vše",
@@ -10112,7 +10420,11 @@
         "action": "Smazat",
         "title": "Smazat profil „{{name}}“?",
         "body": "Průběh sledování a nastavení tohoto profilu se ztratí. Nelze to vrátit zpět.",
-        "confirm": "Smazat profil"
+        "confirm": "Smazat profil",
+        "recordings_one": "Smaže se i jeho nahrávka ({{size}}); pokud ještě běží, nejprve skončí.",
+        "recordings_few": "Smažou se i jeho {{count}} nahrávky ({{size}}); běžící nahrávky nejprve skončí.",
+        "recordings_many": "Smaže se i jeho {{count}} nahrávky ({{size}}); běžící nahrávky nejprve skončí.",
+        "recordings_other": "Smaže se i jeho {{count}} nahrávek ({{size}}); běžící nahrávky nejprve skončí."
       },
       "pin": {
         "set": "Nastavit PIN",
@@ -10612,10 +10924,35 @@
       "startsAt": "{{title}} v {{time}} na kanálu {{channel}}",
       "movedTo": "{{title}} nově začíná v {{time}} na kanálu {{channel}}",
       "gone": "{{title}} už není v programu.",
-      "programme": "Pořad"
+      "programme": "Pořad",
+      "recordingDone": "Pořad {{title}} je nahrán.",
+      "recordingIncomplete": "Pořad {{title}} je nahrán neúplně.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "Pořad {{title}} se nově nahraje v {{time}} na kanálu {{channel}}.",
+      "quotaProfile": "Nahrávka profilu {{profile}} nebyla pořízena: úložiště účtu je plné.",
+      "quotaProfileTitled": "Pořad {{title}} profilu {{profile}} nebyl nahrán: úložiště účtu je plné.",
+      "scheduleUnclear": "Pořad pro {{title}} už není jednoznačný. Zvolte ten správný.",
+      "scheduleConflict": "Konflikt termínů: {{title}}.",
+      "recordingDeleted": "Hlavní profil smazal nahrávku {{title}}.",
+      "pinChanged": "Hlavní profil změnil váš PIN.",
+      "channelGone_one": "Kanál {{channel}} byl odebrán, vaše naplánovaná nahrávka je zrušena.",
+      "channelGone_few": "Kanál {{channel}} byl odebrán, {{count}} naplánované nahrávky jsou zrušeny.",
+      "channelGone_many": "Kanál {{channel}} byl odebrán, zrušené naplánované nahrávky: {{count}}.",
+      "channelGone_other": "Kanál {{channel}} byl odebrán, {{count}} naplánovaných nahrávek je zrušeno."
     },
     "other": "Upozornění",
-    "otherBody": "Tato verze aplikace tento druh upozornění zatím nezná."
+    "otherBody": "Tato verze aplikace tento druh upozornění zatím nezná.",
+    "live_schedule_moved_recording": "Nahrávka přesunuta",
+    "live_recording_done": "Nahrávka hotova",
+    "live_recording_incomplete": "Nahrávka neúplná",
+    "live_recording_failed": "Nahrávka selhala",
+    "live_recording_rejected": "Nenahráno",
+    "live_quota_rejected_profile": "Úložiště účtu plné",
+    "live_schedule_unclear": "Nejednoznačný termín",
+    "live_schedule_conflict": "Konflikt termínů",
+    "live_recording_deleted": "Nahrávka smazána",
+    "live_channel_gone": "Kanál odebrán",
+    "profile_pin_changed": "PIN změněn"
   },
   "settings": {
     "devices": {
@@ -10742,7 +11079,9 @@
         "wish_review": "Přání: nutné schválení",
         "help": "Pro které události se zpráva posílá.",
         "helpAdmin": "Pro které události se zpráva posílá. „Chyby“ jsou jen pro správce.",
-        "live_reminder": "Živé TV: připomínky"
+        "live_reminder": "Živé TV: připomínky",
+        "live_recording_done": "Živé TV: nahrávka hotova",
+        "live_recording_failed": "Živé TV: nahrávka selhala"
       },
       "unavailable": {
         "body": "Hlavní uživatel tento kanál nastavuje ve správě v části Integrace.",
@@ -11772,7 +12111,22 @@
         "body": "Kanály se zde zobrazí, jakmile je správce serveru nastaví."
       },
       "guideHint": "Co běží a co následuje",
-      "remindersHint": "Pořady, které vám Slouchcat připomene"
+      "remindersHint": "Pořady, které vám Slouchcat připomene",
+      "warnings_one": "{{count}} naplánovaná nahrávka vyžaduje vaši pozornost",
+      "warnings_few": "{{count}} naplánované nahrávky vyžadují vaši pozornost",
+      "warnings_many": "{{count}} naplánované nahrávky vyžaduje vaši pozornost",
+      "warnings_other": "{{count}} naplánovaných nahrávek vyžaduje vaši pozornost",
+      "recordingsRunning_one": "{{count}} běží",
+      "recordingsRunning_few": "{{count}} běží",
+      "recordingsRunning_many": "{{count}} běží",
+      "recordingsRunning_other": "{{count}} běží",
+      "recordingsHint": "Prohlížejte a uklízejte své nahrávky.",
+      "scheduled": "Naplánováno",
+      "scheduledCount_one": "{{count}} termín",
+      "scheduledCount_few": "{{count}} termíny",
+      "scheduledCount_many": "{{count}} termínu",
+      "scheduledCount_other": "{{count}} termínů",
+      "scheduledHint": "Termíny vašich nahrávek."
     },
     "channels": {
       "title": "Kanály",
@@ -11952,7 +12306,8 @@
       "chooseTime": "Vyberte čas",
       "overlayHint": "Enter: běžící pořad přehraje, u budoucího ukáže podrobnosti · Esc nebo G zavře",
       "overlaySwitchHint": "Enter přehraje {{channel}} · Esc nebo G zavře",
-      "cellSwitch": "{{cell}}, Enter přepne na tento kanál"
+      "cellSwitch": "{{cell}}, Enter přepne na tento kanál",
+      "keysRecord": "V mřížce: šipky z pořadu na pořad · Enter podrobnosti · mezerník sledovat · R nahrát · E připomenout · Shift+F10 nabídka · Home teď · Ctrl+←/→ 2 hodiny · Alt+Page Up/Down o den · Tab opustí mřížku"
     },
     "player": {
       "label": "Přehrávač živé TV",
@@ -12038,7 +12393,8 @@
         "guide": "Průvodce přes obraz",
         "pause": "Pozastavit nebo pokračovat, také mezerníkem",
         "seek": "10 sekund zpět nebo vpřed, se Shiftem 60 sekund",
-        "toLive": "Zpět na živé vysílání, také klávesou End"
+        "toLive": "Zpět na živé vysílání, také klávesou End",
+        "record": "Nahrát"
       },
       "listFiltered": "Filtrovaný seznam",
       "audioButton": "Zvuk: {{track}}",
@@ -12080,7 +12436,8 @@
       "otherChannel": "Jiný kanál",
       "manageSources": "Spravovat zdroje",
       "toStart": "Přejít na úvod",
-      "back": "Zpět"
+      "back": "Zpět",
+      "profileRequired": "Zvolte znovu svůj profil."
     },
     "notFound": {
       "title": "Nenalezeno",
@@ -12145,7 +12502,66 @@
         "channelGone": "Kanál už neexistoval."
       },
       "deletesOn": "Bude smazáno {{date}}",
-      "quota": "Úložiště účtu: využito {{used}} z {{total}}"
+      "quota": "Úložiště účtu: využito {{used}} z {{total}}",
+      "planned": "Naplánováno",
+      "plannedLabel": "Naplánováno: změnit nahrávání",
+      "runningFor": "Nahrává se · {{elapsed}}",
+      "runningLabel": "Nahrává se · {{elapsed}}, nabídka nahrávky",
+      "extend": "Prodloužit do konce pořadu",
+      "stop": "Ukončit nahrávání",
+      "stopHint": "Dosud nahrané zůstane zachováno",
+      "toMine": "Přejít na moje nahrávky",
+      "toMineHint": "Ukončí přehrávání",
+      "toRecording": "Přejít na nahrávku",
+      "alreadyPlanned": "Pořad „{{title}}“ je už naplánován.",
+      "instant": {
+        "title": "Nahrát teď",
+        "lead": "{{channel}} · {{title}} (do {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Žádná data o programu",
+        "until": "Jak dlouho",
+        "toEnd": "Do konce pořadu ({{end}}, s přesahem do {{post}})",
+        "toEndPlain": "Do konce pořadu ({{end}})",
+        "untilStoppedPlain": "Dokud nezastavím",
+        "shiftedTitle": "Sledujete s časovým posunem.",
+        "shifted": "Nahrává se od okamžiku živého vysílání.",
+        "quotaTitle": "Není volné místo",
+        "quotaFull": "Úložiště vašeho účtu je plné ({{used}} z {{quota}}). Pro nahrávání smažte nahrávky.",
+        "quotaFullPlain": "Úložiště vašeho účtu je plné. Pro nahrávání smažte nahrávky.",
+        "started": "Nahrává se do {{time}}.",
+        "startedOpen": "Nahrává se, dokud nahrávání neukončíte."
+      },
+      "watchMine": "Sledovat svou nahrávku",
+      "scheduledLabel": "Nahrávání naplánováno, změnit",
+      "recordingOpen": "Nahrává se, přejít na nahrávku",
+      "recordTime": "Nahrát časový úsek",
+      "recordTimeRange": "Nahrát časový úsek, {{range}}",
+      "player": {
+        "label": "Přehrávač nahrávek",
+        "documentTitle": "{{title}} · Nahrávka",
+        "recording": "Nahrávka",
+        "ofProfile": "Nahrávka profilu {{name}}",
+        "noProgress": "Průběh se neukládá",
+        "whole": "Celá nahrávka",
+        "padding": "Předstih a přesah světleji",
+        "gaps_one": "{{count}} mezera šrafovaně",
+        "gaps_few": "{{count}} mezery šrafovaně",
+        "gaps_many": "{{count}} mezery šrafovaně",
+        "gaps_other": "{{count}} mezer šrafovaně",
+        "running": "Nahrává se",
+        "toEdge": "Na aktuální stav",
+        "loading": "Načítání „{{title}}“…",
+        "ended": "Konec nahrávky",
+        "again": "Přehrát znovu",
+        "gone": "Tato nahrávka už neexistuje.",
+        "notPlayable": "Tuto nahrávku nelze na tomto zařízení přehrát.",
+        "filesMissing": "Soubory této nahrávky na serveru chybí. Nelze ji přehrát.",
+        "transcodeOff": "Tuto nahrávku lze na tomto zařízení přehrát jen s překódováním a překódování je na tomto serveru teď vypnuté.",
+        "resumeBody": "Tuto nahrávku jste už začali sledovat.",
+        "resume": "Pokračovat od {{time}}",
+        "restart": "Od začátku",
+        "fromPreRoll": "Od začátku nahrávky (s předstihem)"
+      }
     },
     "warn": {
       "quota": "Tato nahrávka se pravděpodobně nevejde do úložiště účtu.",
@@ -12196,7 +12612,8 @@
         "action": "Zapnout",
         "cancel": "Zrušit"
       },
-      "summaryTimeshift": "Časový posun: {{state}}"
+      "summaryTimeshift": "Časový posun: {{state}}",
+      "summaryRecordings": "Nahrávky: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK zvedne řádek. Posuňte ho pomocí ↑ a ↓, OK ho položí, Zpět zruší.",
@@ -12263,6 +12680,370 @@
     "channelProgramme": {
       "noEpg": "Pro tento kanál nejsou data o programu.",
       "noDay": "Pro tento den nejsou data o programu."
+    },
+    "recordings": {
+      "title": "Moje nahrávky",
+      "count_one": "{{count, number}} nahrávka",
+      "count_few": "{{count, number}} nahrávky",
+      "count_many": "{{count, number}} nahrávky",
+      "count_other": "{{count, number}} nahrávek",
+      "scheduledLink": "Naplánováno",
+      "scheduledCount": "Naplánováno ({{count, number}})",
+      "newRecording": "Nová nahrávka",
+      "profilesLink": "Nahrávky mých profilů",
+      "filterLabel": "Filtrovat podle stavu",
+      "filter": {
+        "all": "Vše",
+        "running": "Nahrává se",
+        "completed": "Hotovo",
+        "incomplete": "Neúplné",
+        "failed": "Selhalo"
+      },
+      "sortLabel": "Řazení",
+      "sort": {
+        "newest": "Od nejnovějších",
+        "oldest": "Od nejstarších",
+        "channel": "Kanál",
+        "title": "Název",
+        "size": "Velikost",
+        "expiring": "Brzy vyprší"
+      },
+      "chooseStart": "Vybrat",
+      "chooseEnd": "Ukončit výběr",
+      "chooseClear": "Zrušit výběr",
+      "choose": "vybrat",
+      "chosen_one": "Vybráno: {{count, number}} · {{size}}",
+      "chosen_few": "Vybráno: {{count, number}} · {{size}}",
+      "chosen_many": "Vybráno: {{count, number}} · {{size}}",
+      "chosen_other": "Vybráno: {{count, number}} · {{size}}",
+      "bulkLabel": "Vybrané nahrávky",
+      "bulkMenu": "Akce…",
+      "details": "Podrobnosti",
+      "runningTitle": "Právě se nahrává",
+      "gridTitle": "Nahrávky",
+      "failedTitle": "Selhalo a nenahráno",
+      "more": "Načíst další",
+      "new": "Nové",
+      "watched": "Zhlédnuto",
+      "filesMissing": "Chybí soubory",
+      "remove": "Odebrat",
+      "removeLabel": "Odebrat „{{title}}“",
+      "showAll": "Zobrazit vše",
+      "stopped": "Nahrávání ukončeno. Nahrávka zůstává uložena.",
+      "stop": {
+        "continue": "Nahrávat dál",
+        "keep": "Jen zastavit, ponechat",
+        "question": "„{{title}}“ se ještě nahrává. Ukončit a ponechat, nebo i smazat?"
+      },
+      "from": "od {{time}}",
+      "titleWithSubtitle": "{{title}} · „{{subtitle}}“",
+      "writingSince": "Nahrává se: {{range}} · zatím {{size}}",
+      "cancelledBecause": "Přerušeno: {{reason}}",
+      "empty": {
+        "title": "Zatím žádné nahrávky",
+        "body": "Naplánujte nahrávky v TV programu nebo spusťte nahrávání v přehrávači.",
+        "filtered": "Žádné nahrávky v tomto stavu."
+      },
+      "state": {
+        "scheduled": "Naplánováno",
+        "suspended": "Pozastaveno",
+        "waiting": "Čeká na signál",
+        "recording": "Nahrává se",
+        "completed": "Hotovo",
+        "incomplete": "Neúplné",
+        "failed": "Selhalo",
+        "cancelled": "Přerušeno"
+      },
+      "kind": {
+        "instant": "Okamžitá nahrávka",
+        "single": "Jednotlivá",
+        "manual": "Ruční"
+      },
+      "fail": {
+        "quota_full": "Nenahráno: úložiště účtu bylo plné.",
+        "server_busy": "Nenahráno: server byl vytížen.",
+        "channel_unavailable": "Nenahráno: kanál nebyl k dispozici.",
+        "source_unreachable": "Nenahráno: kanál nebyl dostupný.",
+        "source_rejected": "Nenahráno: zdroj nepřijal další spojení.",
+        "source_encrypted": "Nenahráno: kanál byl šifrovaný.",
+        "storage_full": "Nenahráno: na serveru nebylo volné místo pro nahrávky.",
+        "storage_missing": "Nenahráno: na serveru chybělo umístění úložiště pro nahrávky.",
+        "server_not_running": "Nenahráno: server v té době neběžel.",
+        "unknown": "Nenahráno."
+      },
+      "cancel": {
+        "profile": "ukončeno vámi",
+        "right_revoked": "oprávnění odebráno",
+        "channel_deleted": "kanál smazán",
+        "merged": "sloučeno se stejnou nahrávkou"
+      },
+      "gaps_one": "{{count, number}} mezera, celkem {{minutes, number}} minut",
+      "gaps_few": "{{count, number}} mezery, celkem {{minutes, number}} minut",
+      "gaps_many": "{{count, number}} mezery, celkem {{minutes, number}} minut",
+      "gaps_other": "{{count, number}} mezer, celkem {{minutes, number}} minut",
+      "gapAt": "Od {{from}} do {{to}}: {{reason}}",
+      "gapOpen": "Od {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanál nebyl dostupný.",
+        "source_switched": "Přepnutí na záložní zdroj.",
+        "source_unreachable": "Kanál nebyl dostupný.",
+        "source_encrypted": "Kanál byl šifrovaný.",
+        "storage_full": "Na serveru nebylo volné místo.",
+        "storage_missing": "Chybělo umístění úložiště pro nahrávky.",
+        "disk_too_slow": "Disk byl příliš pomalý.",
+        "server_not_running": "Server neběžel.",
+        "stopped_by_admin": "Správce serveru kanál okamžitě ukončil.",
+        "channel_disabled": "Kanál byl vypnut.",
+        "source_removed": "Zdroj kanálu byl odebrán."
+      },
+      "retention": {
+        "label": "Uchovat",
+        "fromEnd": "Počítáno od konce nahrávky.",
+        "untilDeleted": "dokud nesmažete",
+        "days_one": "{{count, number}} den",
+        "days_few": "{{count, number}} dny",
+        "days_many": "{{count, number}} dne",
+        "days_other": "{{count, number}} dní",
+        "deleteAt": "Bude smazáno {{date}}",
+        "unlimited": "Uchováno, dokud ji nesmažete",
+        "unlimitedOther": "Uchováno do smazání",
+        "kept": "Uchováno, dokud ji nesmažete",
+        "title": "Změnit dobu uchování",
+        "auto": "Prošlé nahrávky Slouchcat maže automaticky, protože jste to tak nastavili.",
+        "saved": "Doba uchování uložena."
+      },
+      "usage": {
+        "title": "Úložiště účtu: využito {{used}} z {{total}}",
+        "label": "Úložiště účtu",
+        "you": "Vy",
+        "own": "{{who}}: {{size}}",
+        "others": "Ostatní profily: {{size}}",
+        "free": "Volné: {{size}}",
+        "nearlyTitle": "Úložiště účtu je téměř plné.",
+        "nearly": "Nové nahrávky mohou být odmítnuty.",
+        "overTitle": "Úložiště účtu je plné ({{used}} z {{total}}).",
+        "over": "Běžící nahrávka byla dokončena. Nové nahrávky se odmítají, dokud nebude zase volné místo."
+      },
+      "delete": {
+        "title": "Smazat nahrávku?",
+        "titleMany": "Smazat nahrávky?",
+        "titleAppointment": "Vynechat tuto nahrávku?",
+        "one": "Smazat „{{title}}“?",
+        "oneSized": "Smazat „{{title}}“ ({{size}})?",
+        "many_one": "Smazat {{count, number}} nahrávku ({{size}})?",
+        "many_few": "Smazat {{count, number}} nahrávky ({{size}})?",
+        "many_many": "Smazat {{count, number}} nahrávky ({{size}})?",
+        "many_other": "Smazat {{count, number}} nahrávek ({{size}})?",
+        "running": "„{{title}}“ se ještě nahrává. Zastavit a smazat?",
+        "final": "Smazané nahrávky nelze obnovit.",
+        "owner": "Profil {{name}} pak nahrávku už neuvidí.",
+        "appointment": "Nenahrávat „{{title}}“ ({{when}})?",
+        "confirm": "Smazat",
+        "stopOnly": "Jen zastavit",
+        "stopAndDelete": "Zastavit a smazat",
+        "keep": "Ponechat",
+        "notRecord": "Nenahrávat",
+        "done": "Nahrávka smazána.",
+        "doneAppointment": "Nahrávka nebude pořízena.",
+        "doneMany_one": "Smazána {{count, number}} nahrávka.",
+        "doneMany_few": "Smazány {{count, number}} nahrávky.",
+        "doneMany_many": "Smazáno {{count, number}} nahrávky.",
+        "doneMany_other": "Smazáno {{count, number}} nahrávek.",
+        "doneSkipped_one": "Smazána {{count, number}} nahrávka. Běžící nahrávky ({{running, number}}) zůstanou, dokud nebudou zastaveny.",
+        "doneSkipped_few": "Smazány {{count, number}} nahrávky. Běžící nahrávky ({{running, number}}) zůstanou, dokud nebudou zastaveny.",
+        "doneSkipped_many": "Smazáno {{count, number}} nahrávky. Běžící nahrávky ({{running, number}}) zůstanou, dokud nebudou zastaveny.",
+        "doneSkipped_other": "Smazáno {{count, number}} nahrávek. Běžící nahrávky ({{running, number}}) zůstanou, dokud nebudou zastaveny."
+      },
+      "detail": {
+        "state": "Stav",
+        "facts": "Údaje",
+        "when": "Kdy",
+        "length": "Délka",
+        "retention": "Uchování",
+        "origin": "Původ",
+        "lengthPadded": "{{length}}, z toho předstih {{pre}} min a přesah {{post}} min",
+        "sizeSoFar": "zatím {{size}}",
+        "play": "Přehrát",
+        "resume": "Pokračovat od {{time}}",
+        "fromStart": "Od začátku",
+        "retentionAction": "Uchování",
+        "stop": "Ukončit nahrávání",
+        "delete": "Smazat",
+        "complete": "Nahráno celé.",
+        "incomplete": "Neúplné: {{gaps}}.",
+        "noGaps": "Nahráno bez mezer",
+        "gapsHatched_one": "{{count, number}} mezera šrafovaně",
+        "gapsHatched_few": "{{count, number}} mezery šrafovaně",
+        "gapsHatched_many": "{{count, number}} mezery šrafovaně",
+        "gapsHatched_other": "{{count, number}} mezer šrafovaně",
+        "now": "teď",
+        "legendPadding": "Před pořadem a po něm",
+        "legendGap": "Mezera",
+        "switched": "V {{time}} přepnuto na záložní zdroj.",
+        "audio": "Zvuk: {{names}}",
+        "subtitles": "Titulky: {{names}}",
+        "trackUnknown": "neznámé",
+        "original": "Všechny stopy hlavního streamu zůstávají zachovány. Nahrává se vždy v původní kvalitě.",
+        "notRecordedTitle": "Nenahráno",
+        "notRecorded": "Titulky {{names}} (samostatná stopa zdroje). Tato stopa není součástí nahrávky.",
+        "filesMissing": "Soubory této nahrávky na serveru chybí. Už ji nelze přehrát.",
+        "quotaReported": "Vy i hlavní profil jste dostali zprávu.",
+        "originInstant": "Okamžitá nahrávka",
+        "originPlanned": "{{kind}}, naplánováno {{date}}",
+        "otherTitle": "Nahrávka profilu {{name}}",
+        "otherPlay": "Vidíte ji jako hlavní profil. Když ji přehrajete, průběh se neuloží ani u profilu {{name}}, ani u vás."
+      },
+      "plan": {
+        "title": "Naplánovat nahrávání",
+        "changeTitle": "Změnit nahrávání",
+        "pre": "Začít dříve",
+        "post": "Skončit později",
+        "standard": "Výchozí ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_few": "{{count, number}} min",
+        "minutes_many": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Nahrávání od {{from}} do {{to}}",
+        "summarySize": "{{range}} · asi {{size}}",
+        "summaryUnknown": "{{range}} · velikost neznámá",
+        "runningTitle": "Pořad už běží.",
+        "running": "Pořad běží od {{time}}. Nahrávání začne teď.",
+        "submit": "Naplánovat nahrávání",
+        "fromNow": "Nahrát od teď",
+        "saved": "Nahrávání naplánováno: „{{title}}“.",
+        "changedSaved": "Nahrávání změněno.",
+        "cancelRecording": "Zrušit nahrávání",
+        "begun": "Předstih už začal. Volby „Začít dříve“ a „Skončit později“ už nelze změnit.",
+        "past": "Tento pořad už skončil.",
+        "noEpg": "Pro tento kanál nejsou data o programu. Nahrajte místo toho časový úsek.",
+        "changed": "Nahrávání se mezitím změnilo. Zavřete dialog a zkuste to znovu.",
+        "quotaFull": "V úložišti vašeho účtu není volné místo. Pro nahrávání smažte nahrávky.",
+        "storage": "Na serveru teď není připravené úložiště pro nahrávky. Správce serveru to může změnit."
+      },
+      "manual": {
+        "title": "Ruční nahrávání",
+        "changeTitle": "Změnit ruční nahrávání",
+        "intro": "Jeden kanál a jeden čas, jednorázově.",
+        "channelSearch": "Hledat kanály",
+        "channel": "Kanál",
+        "chooseChannel": "Zvolit kanál…",
+        "date": "Datum",
+        "begin": "Začátek",
+        "end": "Konec",
+        "nextDay": "Nahrávání skončí následující den.",
+        "name": "Název",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Zvolte kanál, datum, začátek a konec."
+      },
+      "scheduled": {
+        "title": "Naplánováno",
+        "count_one": "{{count, number}} termín",
+        "count_few": "{{count, number}} termíny",
+        "count_many": "{{count, number}} termínu",
+        "count_other": "{{count, number}} termínů",
+        "caption": "Termíny {{day}}",
+        "time": "Čas",
+        "channel": "Kanál",
+        "programme": "Pořad",
+        "kind": "Druh",
+        "state": "Stav",
+        "actions": "Akce",
+        "padding": "{{pre}} před · {{post}} po, min",
+        "noPadding": "bez předstihu a přesahu",
+        "soon_one": "Začne za {{count, number}} min",
+        "soon_few": "Začne za {{count, number}} min",
+        "soon_many": "Začne za {{count, number}} min",
+        "soon_other": "Začne za {{count, number}} min",
+        "warning": "Varování: {{kind}}",
+        "note": "Poznámka: {{kind}}",
+        "edit": "Změnit",
+        "editLabel": "Změnit: „{{title}}“",
+        "cancel": "Zrušit",
+        "cancelLabel": "Zrušit: nenahrávat „{{title}}“",
+        "expected": "Předpokládaná velikost",
+        "about": "asi {{size}}",
+        "sizeUnknown": "velikost neznámá",
+        "adjusted": "Přizpůsobeno programu",
+        "adjustedText": "Čas upraven: nově {{now}} místo {{before}}",
+        "empty": "Žádné naplánované nahrávky.",
+        "warned_one": "{{count, number}} termín s varováním",
+        "warned_few": "{{count, number}} termíny s varováním",
+        "warned_many": "{{count, number}} termínu s varováním",
+        "warned_other": "{{count, number}} termínů s varováním",
+        "warnedBody": "Podívejte se, co nahrávání brání."
+      },
+      "warnings": {
+        "title": "Konflikty a varování",
+        "count_one": "{{count, number}} poznámka",
+        "count_few": "{{count, number}} poznámky",
+        "count_many": "{{count, number}} poznámky",
+        "count_other": "{{count, number}} poznámek",
+        "open": "Zobrazit varování",
+        "intro": "Slouchcat nezná tunery ani limit na poskytovatele. Dvě nahrávky ve stejnou dobu nejsou konflikt; tady je, co dalšího nahrávání brání.",
+        "affected": "Dotčené termíny",
+        "tidy": "Uklidit nahrávky",
+        "otherChannel": "Zvolit jiný kanál",
+        "choose": "Zvolit pořad…",
+        "chooseTitle": "Zvolit pořad",
+        "chooseSubmit": "Nahrát tento pořad",
+        "candidates": "Nalezené pořady",
+        "noCandidates": "V programu teď nelze najít žádný odpovídající pořad.",
+        "chosen": "Pořad zvolen. Nahrávání se jím bude řídit.",
+        "ok": "OK",
+        "hidden": "Poznámka skryta.",
+        "emptyTitle": "Vše v pořádku.",
+        "empty": "Žádná naplánovaná nahrávka nemá varování.",
+        "toScheduled": "K naplánovaným nahrávkám"
+      },
+      "warningKind": {
+        "quota": "Úložiště účtu",
+        "storage": "Úložiště serveru",
+        "server_busy": "Server vytížen",
+        "channel_gone": "Kanál nedostupný",
+        "programme_gone": "Už není v programu",
+        "single_stream": "Jen jedno spojení",
+        "overlap": "Překrytí",
+        "duplicate": "Naplánováno dvakrát",
+        "time_changed": "Změněný čas",
+        "dst_gap": "Letní a zimní čas"
+      },
+      "warning": {
+        "quota": "Vaše úložiště účtu pravděpodobně nebude stačit. Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
+        "quotaBytes": "Vaše úložiště účtu pravděpodobně nebude stačit (volné {{free}}, potřeba {{needed}}). Pokud při startu nebude dost volného místa, nahrávka se nepořídí a dostanete zprávu.",
+        "storage": "Na serveru dochází úložiště pro nahrávky. V nahrávce může vzniknout mezera. Správce serveru je informován.",
+        "server_busy": "V tuto dobu je na serveru naplánováno už mnoho nahrávek. Pokud nebude dost místa, tato nahrávka se nepořídí.",
+        "channel_gone": "Kanál {{channel}} už není v nabídce. Nahrávání nemůže začít.",
+        "programme_gone": "„{{title}}“ už není v programu kanálu {{channel}} ({{date}}). Nahrávání přesto proběhne v původním čase.",
+        "ambiguous": "Program se změnil a „{{title}}“ nelze jednoznačně znovu najít. Nahrávání proběhne v původním čase.",
+        "single_stream": "Tento zdroj teď povoluje jen jedno spojení. Pokud v době nahrávání poběží jiný kanál tohoto zdroje, nic se nenahraje.",
+        "overlap": "„{{title}}“ se překrývá s jinou nahrávkou. Nahrají se obě.",
+        "overlapWith": "„{{title}}“ a „{{other}}“ ({{otherRange}}) se překrývají. Nahrají se obě.",
+        "duplicate": "Pořad „{{title}}“ je už naplánován.",
+        "duplicateWith": "Pořad „{{title}}“ je už naplánován ({{when}}, {{channel}}).",
+        "time_changed": "Nový čas po změně programu: {{range}}. Upraveno.",
+        "time_changedFrom": "Nový čas po změně programu: {{range}}, dříve začátek v {{before}}. Upraveno.",
+        "dst_gap": "Čas této nahrávky spadá do přechodu na letní nebo zimní čas. Nahraje se {{range}} podle nového času."
+      },
+      "profiles": {
+        "title": "Nahrávky mých profilů",
+        "intro": "Tady vidíte nahrávky profilů s věkovým omezením. Nahrávky profilů bez věkového omezení zůstávají soukromé.",
+        "toProfiles": "Profily",
+        "noPlay": "K přehrávání potřebuje živé TV i váš profil.",
+        "noPlayBody": "Prohlížet a mazat je přesto můžete, a uvolnit tak úložiště.",
+        "scheduled_one": "Naplánováno: {{count, number}}",
+        "scheduled_few": "Naplánováno: {{count, number}}",
+        "scheduled_many": "Naplánováno: {{count, number}}",
+        "scheduled_other": "Naplánováno: {{count, number}}",
+        "caption": "Nahrávky profilu {{name}}",
+        "plannedCaption": "Naplánované termíny profilu {{name}}",
+        "noRecordings": "Profil {{name}} nemá žádné nahrávky.",
+        "noScheduled": "Žádné termíny.",
+        "readOnly": "Plánování může měnit jen sám profil {{name}}.",
+        "empty": "Profily {{names}} nemají žádné nahrávky.",
+        "playLabel": "Přehrát „{{title}}“",
+        "deleteLabel": "Smazat „{{title}}“"
+      },
+      "sizeSoFar": "zatím {{size}}"
     }
   }
 }
