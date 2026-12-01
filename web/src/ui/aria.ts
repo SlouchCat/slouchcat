@@ -67,6 +67,8 @@ export {
   providerListError,
 } from './ProviderList';
 export { RadioGroup } from './RadioGroup';
+// The time line of a recording with its gaps (concept 28, 14 sections 3.9 and 6.5, LS-09).
+export { RecordingTimeline, type RecordingTimelineGap } from './RecordingTimeline';
 export { SelectCheck } from './SelectCheck';
 export { StatTile } from './StatTile';
 export { StorageMeter, type StoragePart } from './StorageMeter';
