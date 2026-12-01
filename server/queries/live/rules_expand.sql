@@ -26,6 +26,15 @@ ORDER BY id;
 -- Every row of a rule, by start.
 SELECT * FROM live_recordings WHERE rule_id = @rule_id ORDER BY core_start, id;
 
+-- name: DvxProfileProgrammes :many
+-- The appointments and recordings of a profile with the title of a series outside the rule itself:
+-- a series plans no programme and no reliable episode the profile has planned or recorded already
+-- (09 7.1, 11 2.4, DR-10, AK-L-330, review M-4). A rule that is not stored passes an empty id.
+SELECT id, state, channel_id, prog_start_utc, epg_source_id, prog_episode_ns, prog_ext_id
+FROM live_recordings
+WHERE profile_id = @profile_id AND prog_title_norm = @title_norm AND (rule_id IS NULL OR rule_id <> @rule_id)
+  AND state IN ('scheduled', 'suspended', 'waiting', 'recording', 'recording_gap', 'completed');
+
 -- name: DvxMemory :many
 -- The memory of the episodes of a rule (11 2.4).
 SELECT epg_source_id, system, value FROM live_rule_episodes WHERE rule_id = @rule_id;

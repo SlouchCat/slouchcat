@@ -92,7 +92,7 @@ func anyIn(marks []markKey, set map[markKey]bool) bool {
 // planSeries plans a series: the appointments it keeps and adds, the airings it skips, and the rows
 // that go.
 func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []liveq.LiveRecording, mem map[markKey]bool,
-	now time.Time) (RulePlan, ruleWrites) {
+	other []liveq.DvxProfileProgrammesRow, now time.Time) (RulePlan, ruleWrites) {
 	var (
 		p RulePlan
 		w ruleWrites
@@ -129,6 +129,34 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 		if row.ProgMatchState.String == model.LiveRecMatchAmbiguous {
 			ambiguous = append(ambiguous, row)
 		}
+	}
+	// The appointments and recordings of the profile outside the rule (review M-4): by programme, and by
+	// reliable episode (levels A and B within the source), each with whether it is recorded.
+	otherAt := map[exactKey]bool{}
+	otherEpisodes := map[markKey]bool{}
+	for _, o := range other {
+		done := o.State == StateCompleted
+		if o.ProgStartUtc.Valid {
+			otherAt[exactKey{o.ChannelID.Int64, o.ProgStartUtc.Int64, r.TitleNorm}] = otherAt[exactKey{o.ChannelID.Int64,
+				o.ProgStartUtc.Int64, r.TitleNorm}] || done
+		}
+		if o.EpgSourceID.Valid {
+			for _, m := range marksIn(o.EpgSourceID.Int64, Programme{EpisodeNS: o.ProgEpisodeNs.String, ExtID: o.ProgExtID.String}, Rule{}) {
+				otherEpisodes[m] = otherEpisodes[m] || done
+			}
+		}
+	}
+	// ofProfile reports whether the profile has the airing outside the rule, and whether recorded.
+	ofProfile := func(a SeriesAiring, marks []markKey) (has, done bool) {
+		if d, ok := otherAt[exactKey{a.ChannelID, a.Start.UnixMilli(), a.TitleNorm}]; ok {
+			has, done = true, d
+		}
+		for _, m := range marks {
+			if d, ok := otherEpisodes[m]; ok && (m.system == systemNS || m.system == systemProgID) {
+				has, done = true, done || d
+			}
+		}
+		return has, done
 	}
 	// rowFor is the living row an airing is: the same programme (M-5), or its key on the same channel
 	// and start.
@@ -209,6 +237,15 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 				continue
 			}
 			free = row.ID // its key is no bar (review M-2): it goes to r:<id> before the new one
+		}
+		if has, done := ofProfile(a, marks); has {
+			// the profile plans or recorded it already, by another rule or alone (AK-L-330, DR-10)
+			if done {
+				skip(a, SkipAlreadyRecorded)
+			} else {
+				skip(a, SkipAlreadyScheduled)
+			}
+			continue
 		}
 		switch {
 		case nearAmbiguous(a):

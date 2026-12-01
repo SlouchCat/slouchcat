@@ -19,9 +19,10 @@ import (
 // of the review of the plan, interpretations Z-1 to Z-6, Z-15 to Z-17 and Z-24 of the plan of stage 6.
 
 // AK-L-133, part of -330: an episode with a reliable mark (level A) is planned once, at its earliest
-// airing; a second run writes nothing new (idempotent, RD-09); a second equal series (all channels)
-// plans each episode once too; an episode in the memory of the rule gets no appointment, and its
-// scheduled one goes.
+// airing; a second run writes nothing new (idempotent, RD-09); a second equal series of the profile
+// (all channels) plans none of them again: each episode once per profile (09 7.1, 11 2.4, review M-4),
+// nor a programme the profile records alone; an episode in the memory of the rule gets no
+// appointment, and its scheduled one goes.
 func TestDvrExpandSeriesEpisodes(t *testing.T) {
 	r := newDvxRig(t, nil)
 	r.series.Set(
@@ -49,9 +50,17 @@ func TestDvrExpandSeriesEpisodes(t *testing.T) {
 	}
 
 	all := r.rule(dvxRule{id: "01KB0000000000000000RULE02", all: true})
+	r.series.Add(dvxAiring(1, at(6, 20, 15), 45), dvxAiring(1, at(7, 20, 15), 45))
+	r.exec(`INSERT INTO live_recordings (id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, core_start, core_end,
+		pre_minutes, post_minutes, title, prog_start_utc, prog_title, prog_title_norm, state, created_at, updated_at)
+		VALUES ('01KB0000000000000000SINGL1', 'single', 1, 1, 0, 1, 'Fiktiv Eins', ?, ?, 2, 10, ?, ?, ?, ?, 'scheduled', 1, 1)`,
+		at(6, 20, 15).UnixMilli(), at(6, 21, 0).UnixMilli(), dvxTitle, at(6, 20, 15).UnixMilli(), dvxTitle, dvxTitleNorm)
 	r.expand(all)
-	if got := starts(r.rows(all)); !slices.Equal(got, starts(first)) {
-		t.Fatalf("second series %v, want %v", got, starts(first))
+	if got := starts(r.rows(all)); !slices.Equal(got, []time.Time{at(7, 20, 15)}) {
+		t.Fatalf("second series of the profile %v, want only the new programme of day 7", got)
+	}
+	if p := r.plan(all); reasons(p)[dvr.SkipAlreadyScheduled] != 5 {
+		t.Fatalf("second series skips %v", reasons(p))
 	}
 
 	r.exec(`INSERT INTO live_rule_episodes (rule_id, epg_source_id, system, value, recorded_at) VALUES (?, 1, 'xmltv_ns', '0.2.', 1)`, id)

@@ -289,6 +289,63 @@ func (q *Queries) DvxOwner(ctx context.Context, profileID int64) (int64, error) 
 	return age_limited, err
 }
 
+const dvxProfileProgrammes = `-- name: DvxProfileProgrammes :many
+SELECT id, state, channel_id, prog_start_utc, epg_source_id, prog_episode_ns, prog_ext_id
+FROM live_recordings
+WHERE profile_id = ?1 AND prog_title_norm = ?2 AND (rule_id IS NULL OR rule_id <> ?3)
+  AND state IN ('scheduled', 'suspended', 'waiting', 'recording', 'recording_gap', 'completed')
+`
+
+type DvxProfileProgrammesParams struct {
+	ProfileID sql.NullInt64
+	TitleNorm sql.NullString
+	RuleID    sql.NullString
+}
+
+type DvxProfileProgrammesRow struct {
+	ID            string
+	State         string
+	ChannelID     sql.NullInt64
+	ProgStartUtc  sql.NullInt64
+	EpgSourceID   sql.NullInt64
+	ProgEpisodeNs sql.NullString
+	ProgExtID     sql.NullString
+}
+
+// The appointments and recordings of a profile with the title of a series outside the rule itself:
+// a series plans no programme and no reliable episode the profile has planned or recorded already
+// (09 7.1, 11 2.4, DR-10, AK-L-330, review M-4). A rule that is not stored passes an empty id.
+func (q *Queries) DvxProfileProgrammes(ctx context.Context, arg DvxProfileProgrammesParams) ([]DvxProfileProgrammesRow, error) {
+	rows, err := q.db.QueryContext(ctx, dvxProfileProgrammes, arg.ProfileID, arg.TitleNorm, arg.RuleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DvxProfileProgrammesRow{}
+	for rows.Next() {
+		var i DvxProfileProgrammesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.ChannelID,
+			&i.ProgStartUtc,
+			&i.EpgSourceID,
+			&i.ProgEpisodeNs,
+			&i.ProgExtID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dvxProfileRules = `-- name: DvxProfileRules :many
 SELECT id FROM live_recording_rules WHERE profile_id = ?1 AND state = 'active' ORDER BY id
 `

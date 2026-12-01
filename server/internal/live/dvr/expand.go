@@ -301,7 +301,12 @@ func (s *Service) selectPlan(ctx context.Context, q *liveq.Queries, r Rule, in r
 	if err != nil {
 		return RulePlan{}, ruleWrites{}, err
 	}
-	p, w := s.planSeries(ctx, r, in, rows, mem, now)
+	other, err := q.DvxProfileProgrammes(ctx, liveq.DvxProfileProgrammesParams{ProfileID: nint(r.ProfileID),
+		TitleNorm: nstr(r.TitleNorm), RuleID: nstr(r.ID)})
+	if err != nil {
+		return RulePlan{}, ruleWrites{}, fmt.Errorf("list live recordings of a profile: %w", err)
+	}
+	p, w := s.planSeries(ctx, r, in, rows, mem, other, now)
 	return p, w, nil
 }
 
