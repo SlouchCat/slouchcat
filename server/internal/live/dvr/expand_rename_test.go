@@ -42,3 +42,17 @@ func TestDvrExpandProfileOfAccount(t *testing.T) {
 		t.Fatalf("%d appointments", n)
 	}
 }
+
+// Review L-1: two airings at the same start with other reliable episode marks are two episodes, not
+// the same programme on two channels: both are planned.
+func TestDvrExpandSameStartOtherEpisodes(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.channel(2, "Testkanal 2", 0)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45, ns(0, 1)), dvxAiring(2, at(1, 20, 15), 45, ns(0, 2)),
+		dvxAiring(1, at(2, 20, 15), 45), dvxAiring(2, at(2, 20, 15), 45))
+	id := r.rule(dvxRule{all: true})
+	r.expand(id)
+	if n := len(r.rows(id)); n != 3 {
+		t.Fatalf("%d appointments, want 3 (two episodes, one programme on two channels)", n)
+	}
+}

@@ -16,14 +16,6 @@ import (
 // reliable mark is planned once, at its earliest airing; an airing without one is planned each time
 // (E-28-52 (a)).
 
-// ambiguousBefore and ambiguousAfter are the search window of reconcile around the start of an
-// appointment that is not unique any more (09 6.3): an airing in it on the same channel is one of its
-// candidates, and expand plans no second appointment beside it (M-5).
-const (
-	ambiguousBefore = 6 * time.Hour
-	ambiguousAfter  = 24 * time.Hour
-)
-
 // exactKey is an appointment by the programme it records: channel, start in the guide and title
 // (M-5: an airing that meets a living appointment of the rule is that appointment, whatever its key).
 type exactKey struct {
@@ -167,10 +159,13 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 		row, ok := byKey[key]
 		return row, ok && living(row.State) && row.ChannelID.Int64 == a.ChannelID && row.ProgStartUtc.Int64 == a.Start.UnixMilli()
 	}
+	// nearAmbiguous: an airing in the search window of reconcile around an appointment that is not
+	// unique any more (reconcileBefore, reconcileAfter; 09 6.3) on its channel is one of its candidates,
+	// and expand plans no second appointment beside it (M-5, review L-4: the constants of reconcile).
 	nearAmbiguous := func(a SeriesAiring) bool {
 		return slices.ContainsFunc(ambiguous, func(row liveq.LiveRecording) bool {
 			ps := ms(row.ProgStartUtc.Int64)
-			return row.ChannelID.Int64 == a.ChannelID && !a.Start.Before(ps.Add(-ambiguousBefore)) && !a.Start.After(ps.Add(ambiguousAfter))
+			return row.ChannelID.Int64 == a.ChannelID && !a.Start.Before(ps.Add(-reconcileBefore)) && !a.Start.After(ps.Add(reconcileAfter))
 		})
 	}
 
@@ -194,13 +189,7 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 		remove  = map[string]bool{}
 	)
 	skip := func(a SeriesAiring, why SkipReason) { p.Skipped = append(p.Skipped, RuleSkip{Airing: a, Reason: why}) }
-	for i := 0; i < len(cands); {
-		k := i
-		for k < len(cands) && cands[k].Start.Equal(cands[i].Start) {
-			k++
-		}
-		group := cands[i:k]
-		i = k
+	for _, group := range sameProgramme(cands) {
 		pick := s.pickAiring(r, in, group, func(a SeriesAiring) bool {
 			_, ok := rowFor(a, ruleKey(RuleSeries, in.loc, a.EPGSourceID, a.Programme, a.Start))
 			return ok
@@ -304,6 +293,35 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 	}
 	limit(&p, &w, kept, fresh, func(n newAppointment) SeriesAiring { return *n.Airing })
 	return p, w
+}
+
+// sameProgramme groups the airings (by start) that are the same programme on several channels (11
+// 2.1): the same start and the same reliable episode marks, or none (review L-1); airings of the same
+// start with other marks are other episodes and stay apart.
+func sameProgramme(cands []SeriesAiring) [][]SeriesAiring {
+	var out [][]SeriesAiring
+	for i := 0; i < len(cands); {
+		k := i
+		for k < len(cands) && cands[k].Start.Equal(cands[i].Start) {
+			k++
+		}
+		var order []string
+		bySig := map[string][]SeriesAiring{}
+		for _, a := range cands[i:k] {
+			ns, _ := nsMark(a.EpisodeNS)
+			id, _ := progIDMark(a.ExtID)
+			sig := ns + "|" + id
+			if _, ok := bySig[sig]; !ok {
+				order = append(order, sig)
+			}
+			bySig[sig] = append(bySig[sig], a)
+		}
+		for _, sig := range order {
+			out = append(out, bySig[sig])
+		}
+		i = k
+	}
+	return out
 }
 
 // pickAiring chooses the airing of a group with the same start (11 2.1, Z-5): the one a row of the
