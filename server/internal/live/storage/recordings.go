@@ -129,14 +129,15 @@ func (r *Recordings) touch(id int64) {
 	r.m.rec.mu.Unlock()
 }
 
-// dvrErr wraps an error of the Manager in the errors of dvr: full stays full, everything else is
-// missing (a location that does not answer included).
+// errRecordingsNotResponding is the error of a step on the location «Aufnahmen» that hangs.
+var errRecordingsNotResponding = errors.New("live storage: the location «Aufnahmen» does not respond")
+
+// dvrErr makes an error of the Manager one of dvr: its own errors of the role already are (full,
+// missing), anything else is missing.
 func dvrErr(err error) error {
 	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, timeshift.ErrStorageFull):
-		return errors.Join(dvr.ErrStorageFull, err)
+	case err == nil, errors.Is(err, dvr.ErrStorageFull), errors.Is(err, dvr.ErrStorageMissing):
+		return err
 	default:
 		return errors.Join(dvr.ErrStorageMissing, err)
 	}
@@ -153,7 +154,9 @@ func (r *Recordings) Place() (dvr.Place, error) {
 	return dvr.Place{ID: p.ID, Root: p.Root}, nil
 }
 
-// lookup returns the location id: the one in use or a read_only one.
+// lookup returns the location id: the one in use or a read_only one. A read_only row of the folder
+// in use under another marker is that folder set up again (renewal): it stands for the location in
+// use, so a recording that started there writes on (review M-1, 11 10.4).
 func (m *Manager) lookup(id int64) (Location, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -161,7 +164,24 @@ func (m *Manager) lookup(id int64) (Location, bool) {
 		return m.cur, true
 	}
 	loc, ok := m.old[id]
+	if ok && m.aliasLocked(loc) {
+		return m.cur, true
+	}
 	return loc, ok
+}
+
+// aliasLocked reports whether the read_only loc is the folder in use under its marker before a
+// renewal. Called under mu.
+func (m *Manager) aliasLocked(loc Location) bool {
+	return m.cur.ID != 0 && loc.ID != m.cur.ID && loc.Path == m.cur.Path && loc.MarkerID != m.cur.MarkerID
+}
+
+// resolve is p with the id of the location it stands for (lookup).
+func (m *Manager) resolve(p dvr.Place) timeshift.Place {
+	if loc, ok := m.lookup(p.ID); ok {
+		return timeshift.Place{ID: loc.ID, Root: p.Root}
+	}
+	return timeshift.Place{ID: p.ID, Root: p.Root}
 }
 
 // Lookup returns the place of the row id, also of a read_only location; dvr.ErrNotFound for an
@@ -183,7 +203,7 @@ func (r *Recordings) Lookup(id int64) (dvr.Place, error) {
 	if err != nil {
 		return dvr.Place{}, errors.Join(dvr.ErrStorageMissing, err)
 	}
-	return dvr.Place{ID: id, Root: root}, nil
+	return dvr.Place{ID: loc.ID, Root: root}, nil
 }
 
 // OpenRoot checks marker, file system and mount of p and returns its folder opened in the same
@@ -199,7 +219,8 @@ func (r *Recordings) OpenRoot(p dvr.Place) (*os.Root, error) {
 	if !usable(loc.Health) {
 		return nil, fmt.Errorf("live storage %d %s: %w", p.ID, loc.Health, dvr.ErrStorageMissing)
 	}
-	root, err := step(m, loc.Path, func(ctx context.Context) (*os.Root, error) {
+	// A root that comes back after the caller gave up is closed (stepOwned), never left open.
+	root, err := stepOwned(m, loc.Path, func(context.Context) (*os.Root, error) {
 		f, err := m.openFolder(loc.Path)
 		if err != nil {
 			return nil, err
@@ -208,18 +229,14 @@ func (r *Recordings) OpenRoot(p dvr.Place) (*os.Root, error) {
 			f.close()
 			return nil, err
 		}
-		if err := ctx.Err(); err != nil { // the caller gave up: nobody takes the root
-			f.close()
-			return nil, err
-		}
 		return f.r, nil
-	})
+	}, func(r *os.Root) { _ = r.Close() })
 	if hangs(err) {
-		m.hanging(p.ID, loc.Path)
+		m.hanging(loc.ID, loc.Path)
 	}
 	if err != nil {
 		if !hangs(err) && !errors.Is(err, model.ErrSandbox) {
-			m.found(p.ID, HealthMissing, 0, 0)
+			m.found(loc.ID, HealthMissing, 0, 0)
 		}
 		return nil, errors.Join(dvr.ErrStorageMissing, err)
 	}
@@ -231,14 +248,14 @@ func (r *Recordings) OpenRoot(p dvr.Place) (*os.Root, error) {
 // dvr.ErrStorageMissing.
 func (r *Recordings) Room(p dvr.Place, need int64) error {
 	r.touch(p.ID)
-	_, err := r.m.Room(timeshift.Place{ID: p.ID, Root: p.Root}, need)
+	_, err := r.m.Room(r.m.resolve(p), need)
 	return dvrErr(err)
 }
 
 // Failed reports a write error on p: the location in use takes its health (full on ENOSPC,
 // unwritable otherwise) and the administrators get the notice «Speicher».
 func (r *Recordings) Failed(p dvr.Place, err error) {
-	r.m.Failed(timeshift.Place{ID: p.ID, Root: p.Root}, err)
+	r.m.Failed(r.m.resolve(p), err)
 }
 
 // capRoom refuses need more bytes above the limit «insgesamt höchstens» of loc (11 8.3), the role
@@ -260,7 +277,7 @@ func (m *Manager) capRoom(loc Location, need int64) error {
 	m.rec.mu.Lock()
 	m.rec.capAt = m.o.Now()
 	m.rec.mu.Unlock()
-	return fmt.Errorf("live storage %d: %d bytes of %d used: %w", loc.ID, used, loc.CapBytes, timeshift.ErrStorageFull)
+	return fmt.Errorf("live storage %d: %d bytes of %d used: %w", loc.ID, used, loc.CapBytes, m.role.full)
 }
 
 // --- the locations ------------------------------------------------------------------------------
@@ -283,9 +300,11 @@ func (m *Manager) loadReadOnly(ctx context.Context) error {
 // useRecordings makes loc the location «Aufnahmen» in use (11 10.5). The location before becomes
 // read_only. A read_only location of the same folder and marker becomes the one in use again; one
 // of the same folder under another marker (the folder set up again, renewal) hands its parts over,
-// because they lie in that folder or nowhere, and goes. Called under setMu.
+// because they lie in that folder or nowhere. Its row stays as an alias of the location in use
+// (lookup) until no recording asks for it any more: a recording that runs there keeps writing parts
+// under it, and checkRecordings hands them over too (review M-1). Called under setMu.
 func (m *Manager) useRecordings(ctx context.Context, loc Location) error {
-	row, gone, err := m.insertRecordings(ctx, loc)
+	row, err := m.insertRecordings(ctx, loc)
 	if err != nil {
 		return fmt.Errorf("live storage: save location: %w", err)
 	}
@@ -296,9 +315,6 @@ func (m *Manager) useRecordings(ctx context.Context, loc Location) error {
 		m.cur.Status = model.LiveStorageReadOnly
 		m.old[m.cur.ID] = m.cur
 	}
-	for _, id := range gone {
-		delete(m.old, id)
-	}
 	delete(m.old, row.ID)
 	m.cur = fromRow(row)
 	clear(m.notified)
@@ -306,19 +322,19 @@ func (m *Manager) useRecordings(ctx context.Context, loc Location) error {
 	return nil
 }
 
-func (m *Manager) insertRecordings(ctx context.Context, loc Location) (liveq.LiveStorage, []int64, error) {
+func (m *Manager) insertRecordings(ctx context.Context, loc Location) (liveq.LiveStorage, error) {
 	tx, err := m.db.Write.BeginTx(ctx, nil)
 	if err != nil {
-		return liveq.LiveStorage{}, nil, err
+		return liveq.LiveStorage{}, err
 	}
 	defer func() { _ = tx.Rollback() }() // without effect after the commit
 	q := liveq.New(tx)
 	if err := q.SetLiveStorageReadOnly(ctx, m.role.name); err != nil {
-		return liveq.LiveStorage{}, nil, err
+		return liveq.LiveStorage{}, err
 	}
 	same, err := q.ListLiveStorageAtPath(ctx, liveq.ListLiveStorageAtPathParams{Role: m.role.name, Path: loc.Path})
 	if err != nil {
-		return liveq.LiveStorage{}, nil, err
+		return liveq.LiveStorage{}, err
 	}
 	var row liveq.LiveStorage
 	if i := slices.IndexFunc(same, func(r liveq.LiveStorage) bool { return r.MarkerID == loc.MarkerID }); i >= 0 {
@@ -336,33 +352,40 @@ func (m *Manager) insertRecordings(ctx context.Context, loc Location) (liveq.Liv
 		}
 	}
 	if err != nil {
-		return liveq.LiveStorage{}, nil, err
+		return liveq.LiveStorage{}, err
 	}
-	var gone []int64
 	for _, s := range same {
 		if s.ID == row.ID {
 			continue
 		}
 		if err := q.MoveLiveRecordingPartsToStorage(ctx, liveq.MoveLiveRecordingPartsToStorageParams{ToID: row.ID, FromID: s.ID}); err != nil {
-			return liveq.LiveStorage{}, nil, err
+			return liveq.LiveStorage{}, err
 		}
-		if _, err := q.DeleteLiveStorageReadOnlyEmpty(ctx, s.ID); err != nil {
-			return liveq.LiveStorage{}, nil, err
-		}
-		gone = append(gone, s.ID)
 	}
-	return row, gone, tx.Commit()
+	return row, tx.Commit()
 }
 
 // checkRecordings checks the read_only locations, removes the row of one that holds no part any
 // more and that no recording asked for in usedQuiet, and counts the orphan files once a day
-// (Z-4). Called under setMu, at the end of check.
+// (Z-4). An alias of the location in use (renewal) hands over the parts written under it since.
+// Called under setMu, at the end of check.
 func (m *Manager) checkRecordings(ctx context.Context) {
 	m.mu.Lock()
 	old := slices.Collect(maps.Values(m.old))
+	cur := m.cur
+	aliases := map[int64]bool{}
+	for _, loc := range old {
+		aliases[loc.ID] = m.aliasLocked(loc)
+	}
 	m.mu.Unlock()
 	now := m.o.Now()
 	for _, loc := range old {
+		if aliases[loc.ID] {
+			if err := liveq.New(m.db.Write).MoveLiveRecordingPartsToStorage(ctx, liveq.MoveLiveRecordingPartsToStorageParams{
+				ToID: cur.ID, FromID: loc.ID}); err != nil {
+				m.o.Logger.WarnContext(ctx, "live storage: parts of a renewed location", "location_id", loc.ID, "err", err)
+			}
+		}
 		m.rec.mu.Lock()
 		used := m.rec.used[loc.ID]
 		m.rec.mu.Unlock()
@@ -378,7 +401,9 @@ func (m *Manager) checkRecordings(ctx context.Context) {
 				continue
 			}
 		}
-		m.checkReadOnly(ctx, loc)
+		if !aliases[loc.ID] { // its marker is gone for good; the location in use is checked
+			m.checkReadOnly(ctx, loc)
+		}
 	}
 	m.rec.mu.Lock()
 	due := m.rec.orphanAt.IsZero() || now.Sub(m.rec.orphanAt) >= orphanEvery
@@ -420,6 +445,7 @@ func (m *Manager) locations() []Location {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	old := slices.SortedFunc(maps.Values(m.old), func(a, b Location) int { return cmp.Compare(a.ID, b.ID) })
+	old = slices.DeleteFunc(old, m.aliasLocked) // the folder in use, listed once
 	if m.cur.ID == 0 {
 		return old
 	}
@@ -586,7 +612,7 @@ type orphan struct {
 
 // findOrphans lists the orphan folders of every location, each under its unchanged marker. A
 // location that is missing, does not answer or lies outside the cache in sandbox mode is left
-// out; ErrSandbox reports that sandbox mode left one out.
+// out.
 func (m *Manager) findOrphans(ctx context.Context) ([]orphan, error) {
 	ids, err := m.read.ListLiveRecordingIDs(ctx)
 	if err != nil {
@@ -597,10 +623,8 @@ func (m *Manager) findOrphans(ctx context.Context) ([]orphan, error) {
 		known[id] = true
 	}
 	var out []orphan
-	var skipped error
 	for _, loc := range m.locations() {
-		if err := m.allowed(loc.Path); err != nil {
-			skipped = err
+		if m.allowed(loc.Path) != nil {
 			continue
 		}
 		found, err := step(m, loc.Path, func(ctx context.Context) ([]orphan, error) {
@@ -615,7 +639,7 @@ func (m *Manager) findOrphans(ctx context.Context) ([]orphan, error) {
 		}
 		out = append(out, found...)
 	}
-	return out, skipped
+	return out, nil
 }
 
 // listOrphans reads the folders of loc. Only names of the own pattern count, only folders that are
@@ -719,16 +743,7 @@ func (r *Recordings) DeleteOrphanRecordingFiles(ctx context.Context, confirm int
 		m.rec.mu.Unlock()
 		return model.LiveOrphanRecordingsDeleted{}, &model.LiveConflictError{Reason: model.LiveConflictOrphansChanged, Files: c.files}
 	}
-	var out model.LiveOrphanRecordingsDeleted
-	var first error
-	for _, o := range list {
-		files, bytes, err := m.removeOrphan(o)
-		out.Files += files
-		out.Bytes += bytes
-		if err != nil && first == nil {
-			first = err
-		}
-	}
+	out, first := m.removeOrphans(ctx, list)
 	if first != nil {
 		m.o.Logger.WarnContext(ctx, "live storage: orphan recording files", "files", out.Files, "err", first)
 	}
@@ -783,4 +798,26 @@ func (m *Manager) removeOrphan(o orphan) (files int, bytes int64, err error) {
 		return out, nil
 	})
 	return res.files, res.bytes, err
+}
+
+// removeOrphans deletes the orphan folders of list and answers what went and the first error.
+func (m *Manager) removeOrphans(ctx context.Context, list []orphan) (model.LiveOrphanRecordingsDeleted, error) {
+	var out model.LiveOrphanRecordingsDeleted
+	var first error
+	for _, o := range list {
+		// A row may have come since the count (a restored database): then the folder is no orphan.
+		if found, err := m.read.LiveRecordingExists(ctx, o.dir); err != nil || found {
+			if err != nil && first == nil {
+				first = err
+			}
+			continue
+		}
+		files, bytes, err := m.removeOrphan(o)
+		out.Files += files
+		out.Bytes += bytes
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	return out, first
 }

@@ -30,8 +30,11 @@ const (
 	// recordingsMarker is the marker of the location «Aufnahmen» (interpretation Z-15, 11 10.2).
 	recordingsMarker = ".slouchcat-live-store"
 	probeName        = ".slouchcat-live-probe"
-	dirMode          = 0o700
-	fileMode         = 0o600
+	// recordingsProbe is the write probe of the location «Aufnahmen»: a name of its own, so the
+	// checks of the two roles in the same folder never take each other's probe (review M-4).
+	recordingsProbe = ".slouchcat-live-store-probe"
+	dirMode         = 0o700
+	fileMode        = 0o600
 )
 
 var (
@@ -214,6 +217,7 @@ func (m *Manager) probe(ctx context.Context, f folder) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	probeName := m.role.probe
 	if err := paths.Remove(f.root, probeName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("write probe: %w", err)
 	}

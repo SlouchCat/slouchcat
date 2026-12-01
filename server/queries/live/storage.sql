@@ -100,3 +100,7 @@ SELECT CAST(coalesce(sum(bytes), 0) AS INTEGER) AS bytes FROM live_recording_par
 -- name: ListLiveRecordingIDs :many
 -- Every recording with a row, also one being deleted: its folder is never an orphan (11 10.7).
 SELECT id FROM live_recordings;
+
+-- name: LiveRecordingExists :one
+-- Asked again right before the files of an orphan folder go (review N-1).
+SELECT EXISTS (SELECT 1 FROM live_recordings WHERE id = @id) AS found;

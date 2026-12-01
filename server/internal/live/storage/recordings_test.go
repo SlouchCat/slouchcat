@@ -7,7 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -336,7 +339,9 @@ func TestStorageRecordingsMoveReadOnly(t *testing.T) {
 }
 
 // A folder set up again under a new marker (its marker was lost, renewal) is the same folder: its
-// parts go along, and the row of the old marker goes.
+// parts go along. A recording that runs there under the old row writes on in the same folder: the
+// old row stands for the new one, its new parts go over too, and it goes once nobody asks for it
+// (review M-1, 11 10.4).
 func TestStorageRecordingsSetUpAgain(t *testing.T) {
 	r := newRig(t)
 	rec := r.recordings(false)
@@ -350,6 +355,7 @@ func TestStorageRecordingsSetUpAgain(t *testing.T) {
 	if l, err := rec.Check(t.Context()); err != nil || l.Health != HealthMissing {
 		t.Fatalf("check %+v %v", l, err)
 	}
+	wantErr(t, rec.Room(a, 1), dvr.ErrStorageMissing) // the running writer is in a gap
 	v, err := rec.Validate(t.Context(), r.other)
 	must(t, err)
 	if v.Renewal == nil {
@@ -359,18 +365,200 @@ func TestStorageRecordingsSetUpAgain(t *testing.T) {
 	wantFieldOf(t, err, "confirmation", "required")
 	_, err = rec.SetLocation(t.Context(), r.other, v.Renewal.Confirmation)
 	must(t, err)
-	rows := r.recRows()
-	if len(rows) != 1 || rows[0].ID == a.ID || rows[0].Status != model.LiveStorageActive {
+	b, err := rec.Place()
+	must(t, err)
+	if b.ID == a.ID || b.Root.Dir() != r.other {
+		t.Fatalf("place %+v", b)
+	}
+	partOn := func(seq int) (storage int64) {
+		t.Helper()
+		must(t, r.db.Read.QueryRowContext(t.Context(), `SELECT storage_id FROM live_recording_parts WHERE recording_id = ? AND seq = ?`,
+			id, seq).Scan(&storage))
+		return storage
+	}
+	if got := partOn(1); got != b.ID {
+		t.Fatalf("part on %d, want %d", got, b.ID)
+	}
+
+	// The running writer still holds a: it gets room and the folder, and its next part, saved
+	// under a, goes over with the next check.
+	must(t, rec.Room(a, 1))
+	root, err := rec.OpenRoot(a)
+	must(t, err)
+	must(t, root.Close())
+	if p, err := rec.Lookup(a.ID); err != nil || p != b {
+		t.Fatalf("lookup %+v %v", p, err)
+	}
+	r.part(id, 2, a.ID, 300)
+	if l, err := rec.Check(t.Context()); err != nil || l.UsedBytes != 1000 || l.Health != HealthReady {
+		t.Fatalf("check %+v %v", l, err)
+	}
+	if got := partOn(2); got != b.ID {
+		t.Fatalf("part 2 on %d, want %d", got, b.ID)
+	}
+	st, err := rec.Storage(t.Context())
+	must(t, err)
+	if len(st.Locations) != 1 || st.Locations[0].Path != r.other {
+		t.Fatalf("locations %+v", st.Locations) // the folder is listed once
+	}
+	if len(r.recRows()) != 2 {
+		t.Fatalf("rows %+v: the old row went while the writer asks for it", r.recRows())
+	}
+	r.set(func() { r.now = r.now.Add(usedQuiet) })
+	_, err = rec.Check(t.Context())
+	must(t, err)
+	if rows := r.recRows(); len(rows) != 1 || rows[0].ID != b.ID {
 		t.Fatalf("rows %+v", rows)
 	}
-	var storage int64
-	must(t, r.db.Read.QueryRowContext(t.Context(), `SELECT storage_id FROM live_recording_parts WHERE recording_id = ?`, id).Scan(&storage))
-	if storage != rows[0].ID {
-		t.Fatalf("part on %d, want %d", storage, rows[0].ID)
+}
+
+// Review M-4: the two roles probe under names of their own. A probe of «Timeshift» in the folder
+// (here one that cannot go) never makes «Aufnahmen» unwritable.
+func TestStorageRecordingsProbeOfItsOwn(t *testing.T) {
+	r := newRig(t)
+	must(t, os.Mkdir(filepath.Join(r.other, probeName), 0o700))
+	rec := r.recordings(false)
+	v, err := rec.Validate(t.Context(), r.other)
+	must(t, err)
+	if c := checksOf(v)[model.LiveStorageCheckWritable]; !c.OK {
+		t.Fatalf("writable %+v", c)
 	}
-	if l := rec.m.location(); l.UsedBytes != 700 || l.Health != HealthReady {
+	l, err := rec.SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	if l.Health != HealthReady {
 		t.Fatalf("location %+v", l)
 	}
+	if l, err := rec.Check(t.Context()); err != nil || l.Health != HealthReady {
+		t.Fatalf("check %+v %v", l, err)
+	}
+	wantFiles(t, r.other, probeName, recordingsMarker)
+}
+
+// Review N-2: the errors of the location «Aufnahmen» say nothing of timeshift.
+func TestStorageRecordingsErrorsOfTheRole(t *testing.T) {
+	r := newRig(t)
+	rec := r.recordings(false)
+	var errs []error
+	_, err := rec.Place()
+	errs = append(errs, err)
+	_, err = rec.SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	p, err := rec.Place()
+	must(t, err)
+	_, err = rec.SetCap(t.Context(), 1)
+	must(t, err)
+	errs = append(errs, rec.Room(p, 2))
+	_, err = rec.SetCap(t.Context(), 0)
+	must(t, err)
+	r.set(func() { r.free = gb })
+	errs = append(errs, rec.Room(p, 1))
+	r.set(func() { r.free = 400 * gb })
+	back := move(t, filepath.Join(r.other, recordingsMarker), filepath.Join(r.base, "aside"))
+	errs = append(errs, rec.Room(p, 1))
+	_, err = rec.Place()
+	errs = append(errs, err)
+	_, err = rec.OpenRoot(p)
+	errs = append(errs, err)
+	back()
+	for i, err := range errs {
+		if err == nil || strings.Contains(err.Error(), "timeshift") || !errors.Is(err, dvr.ErrStorageFull) && !errors.Is(err, dvr.ErrStorageMissing) {
+			t.Errorf("%d: %v", i, err)
+		}
+	}
+}
+
+// Review N-3: a root opened by a step the caller gave up on is closed, not left open.
+func TestStorageRecordingsOpenRootGivenUp(t *testing.T) {
+	r := newRig(t)
+	rec := r.recordings(false)
+	_, err := rec.SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	p, err := rec.Place()
+	must(t, err)
+	rec.m.stepTimeout, rec.m.hangLimit = 200*time.Millisecond, time.Hour
+	// Without the collector no finalizer closes a lost root behind the test's back.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	gate := make(chan struct{})
+	var once sync.Once
+	rec.m.info = func(d *os.File) (folderInfo, error) {
+		once.Do(func() { <-gate })
+		return r.info(d)
+	}
+	_, err = rec.OpenRoot(p)
+	wantErr(t, err, dvr.ErrStorageMissing)
+	close(gate)
+	r.wait("the step to end", func() bool { return rec.m.worker(r.other).since.Load() == 0 })
+	r.wait("the root to be closed", func() bool { return openFDs(t, r.other) == 0 })
+}
+
+// openFDs counts the descriptors of this process on dir.
+func openFDs(t *testing.T, dir string) int {
+	t.Helper()
+	names, err := os.ReadDir("/proc/self/fd")
+	must(t, err)
+	n := 0
+	for _, e := range names {
+		if target, err := os.Readlink(filepath.Join("/proc/self/fd", e.Name())); err == nil && target == dir {
+			n++
+		}
+	}
+	return n
+}
+
+// Review N-1 and N-7: right before the files go, the row is asked again and the marker is checked
+// again: a folder that got its recording since the count, or a location that carries another
+// marker since, loses nothing.
+func TestStorageRecordingsOrphanChecksAgain(t *testing.T) {
+	r := newRig(t)
+	rec := r.recordings(false)
+	_, err := rec.SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	first, second := ulid.Make().String(), ulid.Make().String()
+	writeFiles(t, r.other, first+"/000001.ts", second+"/000001.ts")
+	list, err := rec.m.findOrphans(t.Context())
+	must(t, err)
+	if len(list) != 2 {
+		t.Fatalf("orphans %+v", list)
+	}
+	all := files(t, r.other)
+	_, err = r.db.Write.ExecContext(t.Context(), `INSERT INTO live_recordings (id, kind, owner_age_limited, channel_name,
+		core_start, core_end, pre_minutes, post_minutes, title, state, created_at, updated_at)
+		VALUES (?, 'manual', 0, 'Test', 1, 2, 0, 0, 'Test', 'deleting', 1, 1)`, first)
+	must(t, err)
+	marker := filepath.Join(r.other, recordingsMarker)
+	old, err := os.ReadFile(marker)
+	must(t, err)
+	must(t, os.WriteFile(marker, []byte(ulid.Make().String()), 0o600))
+	del, err := rec.m.removeOrphans(t.Context(), list)
+	if del.Files != 0 || err == nil {
+		t.Fatalf("deleted %+v %v under another marker", del, err)
+	}
+	if got := files(t, r.other); !slices.Equal(got, all) {
+		t.Fatalf("files %v, want %v", got, all)
+	}
+	must(t, os.WriteFile(marker, old, 0o600))
+	del, err = rec.m.removeOrphans(t.Context(), list)
+	must(t, err)
+	if del.Files != 1 {
+		t.Fatalf("deleted %+v", del)
+	}
+	wantFiles(t, r.other, recordingsMarker, first, first+"/000001.ts")
+}
+
+// Review N-7: in sandbox mode a location outside the cache gives no place, even with a health that
+// says ready (a check that has not run yet).
+func TestSandboxRecordingsLookupOutsideCache(t *testing.T) {
+	r := newRig(t)
+	_, err := r.recordings(false).SetLocation(t.Context(), r.other, "")
+	must(t, err)
+	rec := r.recordings(true)
+	rec.m.mu.Lock()
+	rec.m.cur.Health = HealthReady
+	id := rec.m.cur.ID
+	rec.m.mu.Unlock()
+	_, err = rec.Lookup(id)
+	wantErr(t, err, dvr.ErrStorageMissing)
+	wantErr(t, err, model.ErrSandbox)
 }
 
 // AK-L-156, AK-L-277 (CI part), AK-L-261, 11 10.7: files of the own pattern without a recording are
@@ -390,6 +578,8 @@ func TestStorageRecordingsOrphans(t *testing.T) {
 	writeFiles(t, r.media, "film/000001.ts")
 	link := ulid.Make().String()
 	must(t, os.Symlink(filepath.Join(r.media, "film"), filepath.Join(r.other, link)))
+	inside := ulid.Make().String() // a symlink to an orphan of the location itself counts nothing twice
+	must(t, os.Symlink(lone, filepath.Join(r.other, inside)))
 	all := files(t, r.base)
 
 	// Counted, never deleted: at the start, by the check, after the restart, after a day.
@@ -422,7 +612,7 @@ func TestStorageRecordingsOrphans(t *testing.T) {
 	if del != (model.LiveOrphanRecordingsDeleted{Files: 4, Bytes: 40}) {
 		t.Fatalf("deleted %+v", del)
 	}
-	want := []string{recordingsMarker, "000001.ts", link, kept, kept + "/000001.idx", kept + "/000001.ts", kept + "/notes.txt",
+	want := []string{recordingsMarker, "000001.ts", link, inside, kept, kept + "/000001.idx", kept + "/000001.ts", kept + "/notes.txt",
 		mixed, mixed + "/notes.txt", "stuff", "stuff/000001.ts"}
 	slices.Sort(want)
 	wantFiles(t, r.other, want...)

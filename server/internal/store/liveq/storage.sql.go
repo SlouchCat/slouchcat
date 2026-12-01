@@ -353,6 +353,18 @@ func (q *Queries) ListLiveStorageRolePaths(ctx context.Context, role string) ([]
 	return items, nil
 }
 
+const liveRecordingExists = `-- name: LiveRecordingExists :one
+SELECT EXISTS (SELECT 1 FROM live_recordings WHERE id = ?1) AS found
+`
+
+// Asked again right before the files of an orphan folder go (review N-1).
+func (q *Queries) LiveRecordingExists(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, liveRecordingExists, id)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const moveLiveRecordingPartsToStorage = `-- name: MoveLiveRecordingPartsToStorage :exec
 UPDATE live_recording_parts SET storage_id = ?1 WHERE storage_id = ?2
 `

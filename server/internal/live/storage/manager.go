@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
@@ -95,9 +96,13 @@ type Options struct {
 
 // role is what differs between the locations of the two roles.
 type role struct {
-	name         string // model.LiveStorageRoleTimeshift or model.LiveStorageRoleRecordings
-	marker       string // the marker file
-	reserveBytes int64  // the reserve of the factory, with defaultReservePct
+	name   string // model.LiveStorageRoleTimeshift or model.LiveStorageRoleRecordings
+	marker string // the marker file
+	probe  string // the write probe
+	// full and missing are the errors of Place and Room (timeshift.ErrStorage… or dvr.ErrStorage…),
+	// notResponding that of a step that hangs.
+	full, missing, notResponding error
+	reserveBytes                 int64 // the reserve of the factory, with defaultReservePct
 	// factory: the server sets up <cache>/live/<name> on its own at the start (timeshift). Without
 	// it there is no location until the administrator chooses one, and <cache>/live/<name> is the
 	// only candidate in sandbox mode (recordings, interpretations Z-2 and Z-3).
@@ -106,9 +111,11 @@ type role struct {
 }
 
 var (
-	roleTimeshift = role{name: model.LiveStorageRoleTimeshift, marker: markerName, reserveBytes: defaultReserveBytes,
-		factory: true, ownDir: timeshift.IsBufferDir}
-	roleRecordings = role{name: model.LiveStorageRoleRecordings, marker: recordingsMarker,
+	roleTimeshift = role{name: model.LiveStorageRoleTimeshift, marker: markerName, probe: probeName,
+		full: timeshift.ErrStorageFull, missing: timeshift.ErrStorageMissing, notResponding: timeshift.ErrNotResponding,
+		reserveBytes: defaultReserveBytes, factory: true, ownDir: timeshift.IsBufferDir}
+	roleRecordings = role{name: model.LiveStorageRoleRecordings, marker: recordingsMarker, probe: recordingsProbe,
+		full: dvr.ErrStorageFull, missing: dvr.ErrStorageMissing, notResponding: errRecordingsNotResponding,
 		reserveBytes: recordingsReserveBytes, ownDir: isRecordingDir}
 )
 
@@ -558,14 +565,14 @@ func usable(health string) bool { return health != HealthMissing && health != He
 func (m *Manager) Place() (timeshift.Place, error) {
 	loc := m.snapshot()
 	if loc.ID == 0 || !usable(loc.Health) {
-		return timeshift.Place{}, fmt.Errorf("live storage %s: %w", loc.Health, timeshift.ErrStorageMissing)
+		return timeshift.Place{}, fmt.Errorf("live storage %s: %w", loc.Health, m.role.missing)
 	}
 	if m.notResponding(loc.Path) {
-		return timeshift.Place{}, fmt.Errorf("live storage: %w", errors.Join(timeshift.ErrStorageMissing, timeshift.ErrNotResponding))
+		return timeshift.Place{}, fmt.Errorf("live storage: %w", errors.Join(m.role.missing, m.role.notResponding))
 	}
 	root, err := paths.NewRoot(loc.Path)
 	if err != nil {
-		return timeshift.Place{}, errors.Join(timeshift.ErrStorageMissing, err)
+		return timeshift.Place{}, errors.Join(m.role.missing, err)
 	}
 	return timeshift.Place{ID: loc.ID, Root: root}, nil
 }
@@ -581,7 +588,7 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	}
 	m.mu.Unlock()
 	if !ok {
-		return 0, fmt.Errorf("live storage %d: %w", p.ID, timeshift.ErrStorageMissing)
+		return 0, fmt.Errorf("live storage %d: %w", p.ID, m.role.missing)
 	}
 	type space struct{ free, total uint64 }
 	s, err := step(m, loc.Path, func(context.Context) (s space, err error) {
@@ -593,11 +600,11 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	free, total := s.free, s.total
 	if hangs(err) {
 		m.hanging(p.ID, loc.Path)
-		return 0, errors.Join(timeshift.ErrStorageMissing, err)
+		return 0, errors.Join(m.role.missing, err)
 	}
 	if err != nil {
 		m.found(p.ID, HealthMissing, 0, 0)
-		return 0, errors.Join(timeshift.ErrStorageMissing, err)
+		return 0, errors.Join(m.role.missing, err)
 	}
 	reserve := reserveOf(loc, total)
 	spare = toInt64(free) - reserve
@@ -606,7 +613,7 @@ func (m *Manager) Room(p timeshift.Place, need int64) (spare int64, err error) {
 	}
 	if spare < max(need, 0) {
 		m.found(p.ID, HealthFull, free, total)
-		return spare, fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, timeshift.ErrStorageFull)
+		return spare, fmt.Errorf("live storage %d: %d bytes free, reserve %d: %w", p.ID, free, reserve, m.role.full)
 	}
 	m.found(p.ID, spaceHealth(loc, free, total), free, total)
 	return spare, nil
