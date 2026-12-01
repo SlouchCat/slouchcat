@@ -37,6 +37,7 @@ import {
   type LiveChannel,
 } from './queries';
 import { programmeImage, type LiveProgrammeCard } from './programmes';
+import { useRecordRight } from './recordActions';
 import { clockOf, rangeOf } from './time';
 import { useFavoriteToggle } from './useFavoriteToggle';
 import { useNow } from './useNow';
@@ -59,7 +60,9 @@ const FAVORITES_LIST = 'fav';
  * 3 hours, to the search) and the shortcuts. Without programme data the rows of the guide are
  * missing and a notice says the channels play all the same; the channels stay. The player zaps
  * through every channel from «Jetzt» and «Zuletzt gesehen», through the favourites from «Meine
- * Sender». The shortcuts to the recordings come with stage 5.
+ * Sender». With the right «Aufnahmen» (stage 5) the shortcuts to «Meine Aufnahmen» and «Geplant» with
+ * their numbers, and a notice when appointments have warnings (LS-12); the numbers come from the
+ * server (`counts`).
  */
 export function LiveHomePage() {
   const { t, i18n } = useTranslation();
@@ -71,6 +74,7 @@ export function LiveHomePage() {
   const { toggle, status } = useFavoriteToggle();
   const language = intlLocale(i18n.language);
   const now = useNow();
+  const recordRight = useRecordRight();
 
   if (isApiError(home.error, 404) || isApiError(offer.error, 404)) return <LiveNotFound />;
 
@@ -83,6 +87,7 @@ export function LiveHomePage() {
   // What runs on a channel, from «Jetzt im Fernsehen» (the rows of channels carry no programme).
   const running = new Map(nowRow.map((card) => [card.channel.id, card]));
   const noEpg = home.data?.epgAvailable === false;
+  const counts = recordRight ? home.data?.counts : undefined;
   const firstKey = nowRow[0]
     ? `${NOW_KEY}-${nowRow[0].ref}`
     : recent[0]
@@ -242,6 +247,19 @@ export function LiveHomePage() {
           <Notice title={t('live.home.empty.title')}>{t('live.home.empty.body')}</Notice>
         ) : (
           <>
+            {counts !== undefined && counts.warnings > 0 && (
+              <Notice
+                tone="warning"
+                title={t('live.home.warnings', { count: counts.warnings })}
+                actions={
+                  <SpatialGroup>
+                    <SpatialButtonLink variant="secondary" href={paths.liveScheduledWarnings}>
+                      {t('live.recordings.warnings.title')}
+                    </SpatialButtonLink>
+                  </SpatialGroup>
+                }
+              />
+            )}
             {noEpg && <Notice title={t('live.home.noEpg')} />}
             {programmeRow(NOW_ID, t('live.home.now'), NOW_KEY, nowRow, false)}
             {programmeRow(SOON_ID, t('live.home.soon'), SOON_KEY, soonRow, true)}
@@ -337,6 +355,30 @@ export function LiveHomePage() {
                   description={t('live.home.guideHint')}
                   icon="grid"
                 />
+                {recordRight && (
+                  <>
+                    <LinkCard
+                      href={paths.liveRecordings()}
+                      title={t('live.rec.mine')}
+                      description={
+                        counts && counts.recordingsRunning > 0
+                          ? t('live.home.recordingsRunning', { count: counts.recordingsRunning })
+                          : t('live.home.recordingsHint')
+                      }
+                      icon="record"
+                    />
+                    <LinkCard
+                      href={paths.liveScheduled}
+                      title={t('live.home.scheduled')}
+                      description={
+                        counts
+                          ? t('live.home.scheduledCount', { count: counts.scheduled })
+                          : t('live.home.scheduledHint')
+                      }
+                      icon="clock"
+                    />
+                  </>
+                )}
                 <LinkCard
                   href={paths.liveReminders}
                   title={t('live.tabs.reminders')}

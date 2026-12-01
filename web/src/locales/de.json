@@ -9592,7 +9592,9 @@
         "action": "Löschen",
         "title": "Profil „{{name}}“ löschen?",
         "body": "Fortschritt und Einstellungen dieses Profils gehen verloren. Das lässt sich nicht rückgängig machen.",
-        "confirm": "Profil löschen"
+        "confirm": "Profil löschen",
+        "recordings_one": "Auch seine Aufnahme ({{size}}) wird gelöscht; läuft sie noch, endet sie vorher.",
+        "recordings_other": "Auch seine {{count}} Aufnahmen ({{size}}) werden gelöscht; laufende Aufnahmen enden vorher."
       },
       "pin": {
         "set": "PIN setzen",
@@ -10062,10 +10064,30 @@
       "startsAt": "{{title}} um {{time}} auf {{channel}}",
       "movedTo": "{{title}} beginnt neu um {{time}} auf {{channel}}",
       "gone": "{{title}} steht nicht mehr im Programm.",
-      "programme": "Eine Sendung"
+      "programme": "Eine Sendung",
+      "recordingDone": "{{title}} ist aufgenommen.",
+      "recordingIncomplete": "{{title}} ist unvollständig aufgenommen.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} wird neu um {{time}} auf {{channel}} aufgenommen.",
+      "quotaProfile": "Eine Aufnahme von {{profile}} wurde nicht gemacht: Der Speicher des Kontos ist voll.",
+      "quotaProfileTitled": "{{title}} von {{profile}} wurde nicht aufgenommen: Der Speicher des Kontos ist voll.",
+      "scheduleUnclear": "Für {{title}} ist die Sendung nicht mehr eindeutig. Wähle die richtige.",
+      "scheduleConflict": "{{title}} hat einen Konflikt.",
+      "recordingDeleted": "Das Hauptprofil hat {{title}} gelöscht.",
+      "pinChanged": "Deine PIN wurde vom Hauptprofil geändert."
     },
     "other": "Benachrichtigung",
-    "otherBody": "Diese Fassung der App kennt diese Art noch nicht."
+    "otherBody": "Diese Fassung der App kennt diese Art noch nicht.",
+    "live_schedule_moved_recording": "Aufnahme verschoben",
+    "live_recording_done": "Aufnahme fertig",
+    "live_recording_incomplete": "Aufnahme unvollständig",
+    "live_recording_failed": "Aufnahme fehlgeschlagen",
+    "live_recording_rejected": "Nicht aufgenommen",
+    "live_quota_rejected_profile": "Kontingent voll",
+    "live_schedule_unclear": "Termin nicht eindeutig",
+    "live_schedule_conflict": "Konflikt bei einem Termin",
+    "live_recording_deleted": "Aufnahme gelöscht",
+    "profile_pin_changed": "PIN geändert"
   },
   "settings": {
     "devices": {
@@ -11153,7 +11175,16 @@
         "body": "Sobald der Server-Admin Sender einrichtet, erscheinen sie hier."
       },
       "guideHint": "Was läuft, was kommt",
-      "remindersHint": "Sendungen, an die Slouchcat dich erinnert"
+      "remindersHint": "Sendungen, an die Slouchcat dich erinnert",
+      "warnings_one": "{{count}} geplante Aufnahme braucht deine Aufmerksamkeit",
+      "warnings_other": "{{count}} geplante Aufnahmen brauchen deine Aufmerksamkeit",
+      "recordingsRunning_one": "{{count}} läuft",
+      "recordingsRunning_other": "{{count}} laufen",
+      "recordingsHint": "Deine Aufnahmen ansehen und aufräumen.",
+      "scheduled": "Geplant",
+      "scheduledCount_one": "{{count}} Termin",
+      "scheduledCount_other": "{{count}} Termine",
+      "scheduledHint": "Die Termine deiner Aufnahmen."
     },
     "channels": {
       "title": "Sender",
@@ -11323,7 +11354,8 @@
       "chooseTime": "Uhrzeit wählen",
       "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schliesst",
       "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schliesst",
-      "cellSwitch": "{{cell}}, Enter schaltet um"
+      "cellSwitch": "{{cell}}, Enter schaltet um",
+      "keysRecord": "Im Raster: Pfeiltasten von Sendung zu Sendung · Enter Details · Leertaste einschalten · R aufnehmen · E erinnern · Shift+F10 Menü · Pos1 jetzt · Strg+←/→ 2 Stunden · Alt+Bild↑/↓ ein Tag · Tab verlässt das Raster"
     },
     "player": {
       "label": "Live-Player",
@@ -11409,7 +11441,8 @@
         "guide": "Programm über dem Bild",
         "pause": "Anhalten oder weiter, auch mit der Leertaste",
         "seek": "10 Sekunden zurück oder vor, mit Umschalttaste 60 Sekunden",
-        "toLive": "Zurück zu Live, auch mit der Taste Ende"
+        "toLive": "Zurück zu Live, auch mit der Taste Ende",
+        "record": "Aufnehmen"
       },
       "listFiltered": "Gefilterte Liste",
       "audioButton": "Ton: {{track}}",
@@ -11451,7 +11484,8 @@
       "otherChannel": "Anderer Sender",
       "manageSources": "Quellen verwalten",
       "toStart": "Zur Startseite",
-      "back": "Zurück"
+      "back": "Zurück",
+      "profileRequired": "Wähle dein Profil nochmals."
     },
     "notFound": {
       "title": "Nicht gefunden",
@@ -11510,7 +11544,63 @@
         "channelGone": "Den Sender gab es nicht mehr."
       },
       "deletesOn": "Wird am {{date}} gelöscht",
-      "quota": "Speicher des Kontos: {{used}} von {{total}} belegt"
+      "quota": "Speicher des Kontos: {{used}} von {{total}} belegt",
+      "planned": "Geplant",
+      "plannedLabel": "Geplant: Aufnahme ändern",
+      "runningFor": "Nimmt auf · {{elapsed}}",
+      "runningLabel": "Nimmt auf · {{elapsed}}, Menü der Aufnahme",
+      "menu": "Aktionen der Aufnahme «{{title}}»",
+      "extend": "Bis Sendungsende verlängern",
+      "stop": "Aufnahme beenden",
+      "toMine": "Zu meinen Aufnahmen",
+      "toRecording": "Zur Aufnahme",
+      "alreadyPlanned": "«{{title}}» ist schon geplant.",
+      "instant": {
+        "title": "Jetzt aufnehmen",
+        "lead": "{{channel}} · {{title}} (bis {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Keine Programmdaten",
+        "until": "Wie lange",
+        "toEnd": "Bis Sendungsende ({{end}}, mit Nachlauf bis {{post}})",
+        "toEndPlain": "Bis Sendungsende ({{end}})",
+        "untilStoppedPlain": "Bis ich stoppe",
+        "shiftedTitle": "Du schaust zeitversetzt.",
+        "shifted": "Aufgenommen wird ab dem Live-Zeitpunkt.",
+        "quotaTitle": "Kein Platz frei",
+        "quotaFull": "Im Speicher deines Kontos ist kein Platz frei ({{used}} von {{quota}}). Lösche Aufnahmen, um aufzunehmen.",
+        "quotaFullPlain": "Im Speicher deines Kontos ist kein Platz frei. Lösche Aufnahmen, um aufzunehmen.",
+        "started": "Aufnahme läuft bis {{time}}.",
+        "startedOpen": "Aufnahme läuft, bis du sie beendest."
+      },
+      "watchMine": "Deine Aufnahme ansehen",
+      "scheduledLabel": "Aufnahme geplant, ändern",
+      "recordingOpen": "Nimmt auf, zur Aufnahme",
+      "recordTime": "Zeit aufnehmen",
+      "recordTimeRange": "Zeit aufnehmen, {{range}}",
+      "player": {
+        "label": "Aufnahme-Player",
+        "documentTitle": "{{title}} · Aufnahme",
+        "recording": "Aufnahme",
+        "ofProfile": "Aufnahme von {{name}}",
+        "noProgress": "Fortschritt wird nicht gespeichert",
+        "whole": "Ganze Aufnahme",
+        "growing": "Aufnahme läuft, die Zeitleiste wächst",
+        "padding": "Vorlauf und Nachlauf heller",
+        "gaps_one": "{{count}} Lücke schraffiert",
+        "gaps_other": "{{count}} Lücken schraffiert",
+        "running": "Aufnahme läuft",
+        "toEdge": "Zum aktuellen Stand",
+        "loading": "«{{title}}» wird geladen …",
+        "ended": "Ende der Aufnahme",
+        "again": "Nochmals",
+        "gone": "Diese Aufnahme gibt es nicht mehr.",
+        "notPlayable": "Diese Aufnahme lässt sich auf diesem Gerät nicht abspielen.",
+        "filesMissing": "Die Dateien dieser Aufnahme fehlen auf dem Server. Sie lässt sich nicht abspielen.",
+        "transcodeOff": "Diese Aufnahme lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.",
+        "resumeBody": "Du hast diese Aufnahme angefangen.",
+        "resume": "Weiter ab {{time}}",
+        "restart": "Von vorne"
+      }
     },
     "warn": {
       "quota": "Für diese Aufnahme fehlt voraussichtlich Platz im Speicher des Kontos.",
@@ -11561,7 +11651,8 @@
         "action": "Einschalten",
         "cancel": "Abbrechen"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Aufnahmen: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK nimmt eine Zeile auf. Mit ↑ und ↓ verschieben, OK legt ab, Zurück bricht ab.",

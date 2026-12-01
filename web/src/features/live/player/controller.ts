@@ -68,6 +68,8 @@ export type LiveErrorKind =
   | 'watchLimit'
   | 'streamLimit'
   | 'unsupported'
+  /** 403 `profile_required`: the choice of the profile ended (a replaced PIN, stage 5). */
+  | 'profileRequired'
   | 'failed';
 
 export interface LiveError {
@@ -643,7 +645,10 @@ export class LiveController {
         else this.reopen();
         return;
       }
-      if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
+      if (
+        isApiError(error, 403) &&
+        (error.code === 'watch_limit_reached' || error.code === 'profile_required')
+      ) {
         this.problem(error, false);
         return;
       }
@@ -670,7 +675,10 @@ export class LiveController {
   }
 
   private problem(error: unknown, first: boolean): void {
-    if (isApiError(error, 404)) {
+    if (isApiError(error, 403) && error.code === 'profile_required') {
+      // The page goes back to the profile picker; the sign-in stays (E-28-63 (b)).
+      this.fail({ kind: 'profileRequired' });
+    } else if (isApiError(error, 404)) {
       this.fail({ kind: first ? 'notFound' : 'gone' });
     } else if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
       this.fail({

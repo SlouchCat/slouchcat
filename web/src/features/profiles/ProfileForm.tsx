@@ -123,8 +123,8 @@ export function ProfileForm({
   // «Live-TV» (concept 28, 14 section 1.3, LS-21): the primary profile switches it per profile;
   // the account's switch caps it (`liveCapped`), and the server applies the cap (rule 12). A new
   // profile leaves it to the server until it is touched: on without an age limit, off with one.
-  // The rating never changes it later (RD-05). «Timeshift» (stage 4) follows the same rules and
-  // needs «Live-TV»; recordings come with stage 5.
+  // The rating never changes it later (RD-05). «Timeshift» (stage 4) and «Aufnahmen» (stage 5)
+  // follow the same rules and need «Live-TV».
   const [name, setName] = useState(profile?.name ?? '');
   const livePolicy = profile ?? session.profile;
   const liveCapped =
@@ -151,6 +151,19 @@ export function ProfileForm({
   const timeshiftLocked = timeshiftCapped || !liveShown;
   const timeshiftShown =
     !timeshiftLocked && (timeshiftTouched || profile ? canTimeshift : !restricted);
+  // A server before contract 1.52.0 knows no recordings.
+  const hasRecordings = livePolicy.canLiveRecord !== undefined;
+  const recordCapped = liveCapped || livePolicy.liveCapped?.includes('recordings') === true;
+  const [canRecord, setCanRecord] = useState(profile?.canLiveRecord ?? !restricted);
+  const [recordTouched, setRecordTouched] = useState(false);
+  const recordLocked = recordCapped || !liveShown;
+  const recordShown = !recordLocked && (recordTouched || profile ? canRecord : !restricted);
+  const recordHint = recordCapped
+    ? 'live.profile.capped'
+    : liveShown
+      ? 'live.profile.recordingsHelp'
+      : 'live.profile.needsLive';
+  const recordHintId = useId();
   const timeshiftHint = timeshiftCapped
     ? 'live.profile.capped'
     : liveShown
@@ -224,6 +237,7 @@ export function ProfileForm({
       ...(prefs ?? {}),
       ...(showRequest && !requestLocked ? { canRequest } : {}),
       ...(!liveCapped && liveTouched ? { canLiveTv: liveShown } : {}),
+      ...(hasRecordings && !recordLocked && recordTouched ? { canLiveRecord: canRecord } : {}),
       ...(hasTimeshift && !timeshiftLocked && timeshiftTouched
         ? { canLiveTimeshift: canTimeshift }
         : {}),
@@ -328,6 +342,9 @@ export function ProfileForm({
         title={t('live.profile.block')}
         meta={[
           t('live.profile.summary', { state: onOff(liveShown) }),
+          ...(hasRecordings
+            ? [t('live.profile.summaryRecordings', { state: onOff(recordShown) })]
+            : []),
           ...(hasTimeshift
             ? [t('live.profile.summaryTimeshift', { state: onOff(timeshiftShown) })]
             : []),
@@ -347,6 +364,27 @@ export function ProfileForm({
           <Text tone="secondary" variant="caption" id={liveHintId}>
             {t(liveCapped ? 'live.profile.capped' : 'live.profile.liveTvHelp')}
           </Text>
+          {hasRecordings && (
+            <>
+              {/* Locked under the cap of the account or without «Live-TV», but focusable with
+                  its reason (LS-21). Taking it away suspends the appointments (E-28-41 (a)). */}
+              <Switch
+                name="canLiveRecord"
+                isSelected={recordShown}
+                isLocked={recordLocked}
+                aria-describedby={recordHintId}
+                onChange={(on) => {
+                  setRecordTouched(true);
+                  setCanRecord(on);
+                }}
+              >
+                {t('live.profile.recordings')}
+              </Switch>
+              <Text tone="secondary" variant="caption" id={recordHintId}>
+                {t(recordHint)}
+              </Text>
+            </>
+          )}
           {hasTimeshift && (
             <>
               {/* Locked under the cap of the account or without «Live-TV», but focusable with

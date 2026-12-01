@@ -1343,6 +1343,13 @@
         "playLabel": "„{{title}}“ abspielen",
         "deleteLabel": "„{{title}}“ löschen"
       }
+    },
+    "rec": {
+      "menu": "Aktionen der Aufnahme „{{title}}“",
+      "alreadyPlanned": "„{{title}}“ ist schon geplant.",
+      "player": {
+        "loading": "„{{title}}“ wird geladen …"
+      }
     }
   }
 }

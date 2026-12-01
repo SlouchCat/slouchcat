@@ -64,6 +64,9 @@ describe('liveKeyAction', () => {
     expect(key('m')).toEqual({ kind: 'mute' });
     expect(key('f')).toEqual({ kind: 'fullscreen' });
     expect(key('?')).toEqual({ kind: 'help' });
+    // R records (stage 5, LD-04); the page acts only where the server offers it.
+    expect(key('r')).toEqual({ kind: 'record' });
+    expect(key('R', { shiftKey: true })).toEqual({ kind: 'record' });
     expect(key('Escape')).toEqual({ kind: 'back' });
     expect(key('ArrowUp')).toMatchObject({ kind: 'volume' });
   });

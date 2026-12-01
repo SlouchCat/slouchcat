@@ -78,7 +78,7 @@ class FakePlayer {
 
   timeline = (): LiveTimeline => {
     this.advance();
-    return { position: this.position, start: this.start };
+    return { position: this.position, start: this.start, end: Date.now() };
   };
 
   seekTo = (date: number): boolean => {

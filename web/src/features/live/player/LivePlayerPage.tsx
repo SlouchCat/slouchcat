@@ -35,7 +35,7 @@ import {
   SelectField,
   type ZapChannel,
 } from '@/ui';
-import { MenuButton, VolumeControl } from '@/ui/aria';
+import { ContextMenu, MenuButton, VolumeControl, type ActionMenuItem } from '@/ui/aria';
 import {
   channelCaption,
   channelStatus,
@@ -44,6 +44,7 @@ import {
   channelWatchAction,
 } from '../labels';
 import { LiveNotFound } from '../LiveNotFound';
+import { programmeQuery } from '../programmes';
 import {
   liveChannelListQuery,
   liveChannelQuery,
@@ -51,6 +52,15 @@ import {
   liveKeys,
   type LiveChannel,
 } from '../queries';
+import {
+  elapsedText,
+  isPlannedState,
+  runningOn,
+  runningRecordingsQuery,
+  useExtendRecording,
+  useInstantDialog,
+  useRecordEntries,
+} from '../recordActions';
 import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search';
 import { clockOf, progressOf, rangeOf } from '../time';
 import { liveApi } from './api';
@@ -63,12 +73,13 @@ import {
   type LiveStartingReason,
 } from './controller';
 import { createLiveEngine } from './engine';
-import { liveKeyAction, LIVE_KEY_HELP, LIVE_SHIFT_KEY_HELP } from './keymap';
+import { liveKeyAction, LIVE_KEY_HELP, LIVE_RECORD_KEY_HELP, LIVE_SHIFT_KEY_HELP } from './keymap';
 import { ProgrammeOverlay } from './ProgrammeOverlay';
 import type { LiveTuneDirection } from './measure';
 import { shownOffset, spokenOffset } from './shiftText';
 import { PRESS_AGAIN_MS, SwitchQuestion } from './SwitchQuestion';
 import { TimeShiftBar } from './TimeShiftBar';
+import { useProfileRequired } from './useProfileRequired';
 import type { LivePosition } from './timeShift';
 import { byNumber, entryComplete, neighbour, serverZapList } from './zapping';
 import styles from './LivePlayer.module.css';
@@ -121,7 +132,9 @@ function shownPhase(snapshot: LiveSnapshot, now: number) {
  * N/P and Page↑/Page↓, the channel list on C, digits; since stage 1b through a group as well),
  * the info banner, sound, quality and full screen; the subtitles button says why it is off in the
  * browser (stage E). With a session buffer (stage 4) it pauses, seeks and goes back to live, and
- * asks before a switch discards that position (LD-10); recording comes with stage 5. One session,
+ * asks before a switch discards that position (LD-10). With the right «Aufnahmen» (stage 5) the
+ * button ● records now (LD-04, R), shows «Geplant» for the programme planned, and «Nimmt auf» with
+ * its menu while an own recording of the channel runs (14 section 4.10). One session,
  * one hls.js instance and one video element over every switch. Opening it ends the radio and an audiobook
  * (E-28-65 (a)); leaving it ends the session and leaves no mini player.
  */
@@ -377,6 +390,61 @@ export function LivePlayerPage() {
     });
   }
 
+  // The recording of the channel (stage 5, 14 section 4.10): an own one that runs, the programme
+  // planned, or «Aufnehmen» where the server offers it (`actions.record`, rule 12). Recordings of
+  // other profiles never show here.
+  const recordRight = session.live?.recordings === true;
+  const runningRows = useQuery({ ...runningRecordingsQuery, enabled: recordRight });
+  const recording = recordRight ? runningOn(runningRows.data, snapshot.channelId) : undefined;
+  const nowRef = airing?.now?.ref;
+  const nowDetails = useQuery({
+    ...programmeQuery(nowRef ?? ''),
+    enabled: recordRight && nowRef !== undefined,
+  });
+  const plannedId =
+    nowDetails.data?.ref === nowRef && isPlannedState(nowDetails.data?.mine?.recordingState)
+      ? nowDetails.data?.mine?.recordingId
+      : undefined;
+  const canRecord = snapshot.session?.actions?.record === true;
+  const recordEntries = useRecordEntries();
+  const instant = useInstantDialog((text) => say(text, BANNER_MS));
+  const extend = useExtendRecording((text) => say(text, BANNER_MS));
+  const recordButton = useRef<HTMLButtonElement>(null);
+  const [recordMenu, setRecordMenu] = useState(false);
+  useProfileRequired(snapshot.error?.kind === 'profileRequired');
+  const showRecord =
+    snapshot.phase !== 'error' && (recording !== undefined || plannedId !== undefined || canRecord);
+  const pressRecord = () => {
+    if (recording) setRecordMenu(true);
+    else if (plannedId) void recordEntries.change(plannedId);
+    else if (canRecord && channel) {
+      instant.start({
+        channelId: snapshot.channelId,
+        channelName: channel.name,
+        now: airing?.now && { title: airing.now.title, stop: airing.now.stop },
+        // Behind live it records from the live edge (E-28-37 (a)), and says so.
+        shifted: position !== null && (paused || position.behind > 0),
+      });
+    }
+  };
+  const recordMenuItems: ActionMenuItem[] = recording
+    ? [
+        ...(recording.actions.extend
+          ? [{ id: 'extend', label: t('live.rec.extend'), icon: 'clock' as const }]
+          : []),
+        { id: 'recordings', label: t('live.rec.toMine'), icon: 'list' },
+        ...(recording.actions.stop
+          ? [{ id: 'stop', label: t('live.rec.stop'), icon: 'close' as const, danger: true }]
+          : []),
+      ]
+    : [];
+  const onRecordMenu = (id: string) => {
+    if (!recording) return;
+    if (id === 'extend') extend(recording);
+    else if (id === 'stop') recordEntries.stop(recording);
+    else if (id === 'recordings') void navigate({ to: paths.liveRecordings() });
+  };
+
   const tune = useCallback(
     (id: number, direction: LiveTuneDirection = 'direct') => {
       // The command's time is the switch's t0 (05 section 8.5): the controller hears it now,
@@ -601,6 +669,11 @@ export function LivePlayerPage() {
       case 'guide':
         if (overlay === 'guide') closeOverlay();
         else setOverlay('guide');
+        break;
+      case 'record':
+        // Without the right or an offer of the server the key is the browser's.
+        if (!showRecord || event.repeat) return;
+        pressRecord();
         break;
       case 'info':
         showBanner();
@@ -971,7 +1044,11 @@ export function LivePlayerPage() {
         <section className={styles.help} aria-label={t('live.player.keys.title')}>
           <h2 className={styles.helpTitle}>{t('live.player.keys.title')}</h2>
           <dl className={styles.keys}>
-            {[...(shiftable ? LIVE_SHIFT_KEY_HELP : []), ...LIVE_KEY_HELP].map((row) => (
+            {[
+              ...(shiftable ? LIVE_SHIFT_KEY_HELP : []),
+              ...(showRecord ? LIVE_RECORD_KEY_HELP : []),
+              ...LIVE_KEY_HELP,
+            ].map((row) => (
               <div key={row.text} className={styles.keyRow}>
                 <dt>
                   {row.keys.map((key) => (
@@ -1147,6 +1224,32 @@ export function LivePlayerPage() {
                 )}
               </>
             )}
+            {showRecord && (
+              <Button
+                ref={recordButton}
+                variant="ghost"
+                icon="record"
+                data-record={recording ? 'running' : plannedId ? 'planned' : 'off'}
+                aria-haspopup={recording ? 'menu' : undefined}
+                aria-expanded={recording ? recordMenu : undefined}
+                aria-label={
+                  recording
+                    ? t('live.rec.runningLabel', { elapsed: elapsedText(recording, wall) })
+                    : plannedId
+                      ? t('live.rec.plannedLabel')
+                      : t('live.rec.record')
+                }
+                onPress={pressRecord}
+              >
+                <span className={recording ? undefined : styles.wideLabel}>
+                  {recording
+                    ? t('live.rec.runningFor', { elapsed: elapsedText(recording, wall) })
+                    : plannedId
+                      ? t('live.rec.planned')
+                      : t('live.rec.record')}
+                </span>
+              </Button>
+            )}
             <span className={styles.spacer} />
             <VolumeControl
               volume={volume.volume}
@@ -1252,6 +1355,16 @@ export function LivePlayerPage() {
           </div>
         </div>
       </div>
+      <ContextMenu
+        anchor={recordButton}
+        isOpen={recordMenu && recording !== undefined}
+        onOpenChange={setRecordMenu}
+        label={t('live.rec.menu', { title: recording?.title ?? '' })}
+        items={recordMenuItems}
+        onAction={onRecordMenu}
+      />
+      {instant.dialog}
+      {recordEntries.dialogs}
     </main>
   );
 }

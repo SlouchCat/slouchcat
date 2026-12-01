@@ -9592,7 +9592,9 @@
         "action": "Delete",
         "title": "Delete profile \"{{name}}\"?",
         "body": "Progress and settings of this profile are lost. This cannot be undone.",
-        "confirm": "Delete profile"
+        "confirm": "Delete profile",
+        "recordings_one": "Its recording ({{size}}) is deleted as well; if it is still running, it ends first.",
+        "recordings_other": "Its {{count}} recordings ({{size}}) are deleted as well; running recordings end first."
       },
       "pin": {
         "set": "Set PIN",
@@ -10062,10 +10064,30 @@
       "startsAt": "{{title}} at {{time}} on {{channel}}",
       "movedTo": "{{title}} now starts at {{time}} on {{channel}}",
       "gone": "{{title}} is no longer in the schedule.",
-      "programme": "A programme"
+      "programme": "A programme",
+      "recordingDone": "{{title}} has been recorded.",
+      "recordingIncomplete": "{{title}} was recorded incompletely.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} is now recorded at {{time}} on {{channel}}.",
+      "quotaProfile": "A recording of {{profile}} was not made: the account's storage is full.",
+      "quotaProfileTitled": "{{title}} of {{profile}} was not recorded: the account's storage is full.",
+      "scheduleUnclear": "The programme of {{title}} is no longer clear. Choose the right one.",
+      "scheduleConflict": "{{title}} has a conflict.",
+      "recordingDeleted": "The primary profile deleted {{title}}.",
+      "pinChanged": "Your PIN was changed by the primary profile."
     },
     "other": "Notification",
-    "otherBody": "This version of the app does not know this kind yet."
+    "otherBody": "This version of the app does not know this kind yet.",
+    "live_schedule_moved_recording": "Recording moved",
+    "live_recording_done": "Recording finished",
+    "live_recording_incomplete": "Recording incomplete",
+    "live_recording_failed": "Recording failed",
+    "live_recording_rejected": "Not recorded",
+    "live_quota_rejected_profile": "Storage full",
+    "live_schedule_unclear": "Appointment unclear",
+    "live_schedule_conflict": "Conflict with an appointment",
+    "live_recording_deleted": "Recording deleted",
+    "profile_pin_changed": "PIN changed"
   },
   "settings": {
     "devices": {
@@ -11153,7 +11175,16 @@
         "body": "Channels appear here as soon as the server admin sets them up."
       },
       "guideHint": "What’s on, what’s next",
-      "remindersHint": "Programmes Slouchcat reminds you of"
+      "remindersHint": "Programmes Slouchcat reminds you of",
+      "warnings_one": "{{count}} planned recording needs your attention",
+      "warnings_other": "{{count}} planned recordings need your attention",
+      "recordingsRunning_one": "{{count}} running",
+      "recordingsRunning_other": "{{count}} running",
+      "recordingsHint": "Watch and tidy up your recordings.",
+      "scheduled": "Scheduled",
+      "scheduledCount_one": "{{count}} appointment",
+      "scheduledCount_other": "{{count}} appointments",
+      "scheduledHint": "The appointments of your recordings."
     },
     "channels": {
       "title": "Channels",
@@ -11323,7 +11354,8 @@
       "chooseTime": "Choose a time",
       "overlayHint": "Enter: watch a programme on now, a future one shows its details · Esc or G closes",
       "overlaySwitchHint": "Enter watches {{channel}} · Esc or G closes",
-      "cellSwitch": "{{cell}}, Enter switches to it"
+      "cellSwitch": "{{cell}}, Enter switches to it",
+      "keysRecord": "In the grid: arrow keys from programme to programme · Enter details · Space watch · R record · E remind me · Shift+F10 menu · Home now · Ctrl+←/→ 2 hours · Alt+Page Up/Down one day · Tab leaves the grid"
     },
     "player": {
       "label": "Live player",
@@ -11409,7 +11441,8 @@
         "guide": "Guide over the picture",
         "pause": "Pause or resume, also with the space bar",
         "seek": "Back or forward 10 seconds, 60 seconds with Shift",
-        "toLive": "Back to live, also with the End key"
+        "toLive": "Back to live, also with the End key",
+        "record": "Record"
       },
       "listFiltered": "Filtered list",
       "audioButton": "Audio: {{track}}",
@@ -11451,7 +11484,8 @@
       "otherChannel": "Another channel",
       "manageSources": "Manage sources",
       "toStart": "Go to start page",
-      "back": "Back"
+      "back": "Back",
+      "profileRequired": "Choose your profile again."
     },
     "notFound": {
       "title": "Not found",
@@ -11510,7 +11544,63 @@
         "channelGone": "The channel no longer existed."
       },
       "deletesOn": "Will be deleted on {{date}}",
-      "quota": "Account storage: {{used}} of {{total}} used"
+      "quota": "Account storage: {{used}} of {{total}} used",
+      "planned": "Planned",
+      "plannedLabel": "Planned: change recording",
+      "runningFor": "Recording · {{elapsed}}",
+      "runningLabel": "Recording · {{elapsed}}, recording menu",
+      "menu": "Actions for the recording “{{title}}”",
+      "extend": "Extend to the end of the programme",
+      "stop": "Stop recording",
+      "toMine": "Go to my recordings",
+      "toRecording": "Go to the recording",
+      "alreadyPlanned": "“{{title}}” is already planned.",
+      "instant": {
+        "title": "Record now",
+        "lead": "{{channel}} · {{title}} (until {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · No programme data",
+        "until": "How long",
+        "toEnd": "Until the programme ends ({{end}}, with post-roll until {{post}})",
+        "toEndPlain": "Until the programme ends ({{end}})",
+        "untilStoppedPlain": "Until I stop",
+        "shiftedTitle": "You are watching time-shifted.",
+        "shifted": "Recording starts at the live point.",
+        "quotaTitle": "No space left",
+        "quotaFull": "Your account's storage is full ({{used}} of {{quota}}). Delete recordings to record.",
+        "quotaFullPlain": "Your account's storage is full. Delete recordings to record.",
+        "started": "Recording until {{time}}.",
+        "startedOpen": "Recording until you stop it."
+      },
+      "watchMine": "Watch your recording",
+      "scheduledLabel": "Recording scheduled, change",
+      "recordingOpen": "Recording, go to the recording",
+      "recordTime": "Record a time",
+      "recordTimeRange": "Record a time, {{range}}",
+      "player": {
+        "label": "Recording player",
+        "documentTitle": "{{title}} · Recording",
+        "recording": "Recording",
+        "ofProfile": "Recording of {{name}}",
+        "noProgress": "Progress is not saved",
+        "whole": "Whole recording",
+        "growing": "Still recording, the timeline grows",
+        "padding": "Pre- and post-roll lighter",
+        "gaps_one": "{{count}} gap hatched",
+        "gaps_other": "{{count}} gaps hatched",
+        "running": "Recording",
+        "toEdge": "Go to the latest point",
+        "loading": "Loading “{{title}}” …",
+        "ended": "End of the recording",
+        "again": "Play again",
+        "gone": "This recording no longer exists.",
+        "notPlayable": "This recording cannot be played on this device.",
+        "filesMissing": "The files of this recording are missing on the server. It cannot be played.",
+        "transcodeOff": "This recording plays on this device only when converted, and conversion is currently off on this server.",
+        "resumeBody": "You started this recording.",
+        "resume": "Continue from {{time}}",
+        "restart": "From the beginning"
+      }
     },
     "warn": {
       "quota": "This recording will probably not fit into the account’s storage.",
@@ -11561,7 +11651,8 @@
         "action": "Turn on",
         "cancel": "Cancel"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Recordings: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK picks up a row. Move it with ↑ and ↓, OK puts it down, Back cancels.",

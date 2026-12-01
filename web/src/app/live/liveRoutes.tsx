@@ -159,3 +159,20 @@ export function liveWatchRoute<TParent extends AnyRoute>(parent: TParent) {
     ),
   });
 }
+
+/**
+ * The recording player (LS-10, stage 5) full screen without the app header, like the live player;
+ * `from` answers where it starts (`resume` at the own position, `start` at the programme).
+ */
+export function liveRecordingPlayRoute<TParent extends AnyRoute>(parent: TParent) {
+  return createRoute({
+    getParentRoute: () => parent,
+    path: '/live/recordings/$recordingId/play',
+    validateSearch: (search: Record<string, unknown>): { from?: 'resume' | 'start' } =>
+      search.from === 'resume' || search.from === 'start' ? { from: search.from } : {},
+    component: lazyRouteComponent(
+      () => import('@/features/live/player/RecordingPlayerPage'),
+      'RecordingPlayerPage',
+    ),
+  });
+}

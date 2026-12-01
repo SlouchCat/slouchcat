@@ -37,7 +37,7 @@ import {
 } from '@/features/setup/setupState';
 import { loadSpatialNavigation } from '@/ui';
 import { adminLiveRoutes } from './adminLiveRoutes';
-import { liveRoutes, liveWatchRoute } from './live/liveRoutes';
+import { liveRecordingPlayRoute, liveRoutes, liveWatchRoute } from './live/liveRoutes';
 import { AppLayout } from './AppLayout';
 import { paths } from './paths';
 import { RadioProvider } from './radio/RadioProvider';
@@ -912,6 +912,7 @@ export const routeTree = rootRoute.addChildren([
       ]),
       playRoute,
       liveWatchRoute(activeRoute),
+      liveRecordingPlayRoute(activeRoute),
       setupStepRoute,
     ]),
   ]),
