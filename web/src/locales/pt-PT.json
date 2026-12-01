@@ -5049,7 +5049,7 @@
           "none": "Com 0 GB e 0%, as gravações podem encher a unidade por completo. Nesse caso, não sobra espaço para mais nada nesta unidade."
         },
         "usage": {
-          "title": "Espaço por conta",
+          "title": "Espaço ocupado por conta",
           "caption": "Espaço ocupado pelas gravações por conta",
           "account": "Conta",
           "quota": "Quota",
@@ -5057,7 +5057,7 @@
           "share": "Parte",
           "shareOf": "{{email}}: parte da quota",
           "recordings": "Gravações",
-          "forecast": "Agendado em 7 dias",
+          "forecast": "Agendado nos próximos 7 dias",
           "forecastValue": "aprox. {{size}}",
           "state": "Estado",
           "states": {
@@ -9017,9 +9017,9 @@
           "trigger": "para cada lembrete, à hora escolhida"
         },
         "livetv_dvr_retention": {
-          "name": "Aplicar o prazo de conservação das gravações",
+          "name": "Aplicar os prazos de conservação das gravações",
           "description": "Liberta para eliminação as gravações cujo prazo o próprio perfil escolheu e já expirou. As gravações em curso, agendadas, em reprodução e mantidas ficam. Um armazenamento cheio ou uma quota cheia nunca eliminam nada.",
-          "trigger": "agendamento de hora a hora"
+          "trigger": "Agendamento de hora a hora"
         },
         "livetv_dvr_purge": {
           "name": "Remover os ficheiros de gravações eliminadas",
@@ -10509,7 +10509,7 @@
       "recordingMoved": "{{title}} passa a ser gravado às {{time}} em {{channel}}.",
       "quotaProfile": "Uma gravação de {{profile}} não foi feita: o armazenamento da conta está cheio.",
       "quotaProfileTitled": "{{title}} de {{profile}} não foi gravado: o armazenamento da conta está cheio.",
-      "scheduleUnclear": "O programa de {{title}} já não é inequívoco. Escolha o certo.",
+      "scheduleUnclear": "Já não é claro qual é o programa de {{title}}. Escolha o correto.",
       "scheduleConflict": "{{title}} tem um conflito.",
       "recordingDeleted": "O perfil principal eliminou {{title}}.",
       "pinChanged": "O seu PIN foi alterado pelo perfil principal.",
@@ -10522,7 +10522,7 @@
     "live_schedule_moved_recording": "Gravação reagendada",
     "live_recording_done": "Gravação concluída",
     "live_recording_incomplete": "Gravação incompleta",
-    "live_recording_failed": "Gravação falhou",
+    "live_recording_failed": "Falha na gravação",
     "live_recording_rejected": "Não gravada",
     "live_quota_rejected_profile": "Quota cheia",
     "live_schedule_unclear": "Agendamento ambíguo",
@@ -10656,7 +10656,7 @@
         "helpAdmin": "Os motivos pelos quais é enviada uma mensagem. «Erros» é só para administradores.",
         "live_reminder": "TV em direto: lembretes",
         "live_recording_done": "TV em direto: gravação concluída",
-        "live_recording_failed": "TV em direto: gravação falhou"
+        "live_recording_failed": "TV em direto: falha na gravação"
       },
       "unavailable": {
         "body": "O utilizador principal configura este canal na administração, em Integrações.",
@@ -12021,7 +12021,7 @@
         "running": "A gravar"
       },
       "gaps_one": "{{count}} lacuna, {{minutes}} minutos no total",
-      "gaps_many": "{{count}} lacunas, {{minutes}} minutos no total",
+      "gaps_many": "{{count}} de lacunas, {{minutes}} minutos no total",
       "gaps_other": "{{count}} lacunas, {{minutes}} minutos no total",
       "reason": {
         "unreachable": "O canal não estava acessível.",
@@ -12221,7 +12221,7 @@
         "running": "A gravar",
         "completed": "Concluídas",
         "incomplete": "Incompletas",
-        "failed": "Com falha"
+        "failed": "Falhadas"
       },
       "sortLabel": "Ordenar",
       "sort": {
@@ -12244,7 +12244,7 @@
       "details": "Detalhes",
       "runningTitle": "A gravar agora",
       "gridTitle": "Gravações",
-      "failedTitle": "Com falha e não gravadas",
+      "failedTitle": "Falhadas e não gravadas",
       "more": "Carregar mais",
       "new": "Nova",
       "watched": "Vista",
@@ -12270,7 +12270,7 @@
       "state": {
         "scheduled": "Agendada",
         "suspended": "Suspensa",
-        "waiting": "À espera do sinal",
+        "waiting": "À espera da receção",
         "recording": "A gravar",
         "completed": "Concluída",
         "incomplete": "Incompleta",
@@ -12321,7 +12321,7 @@
       "retention": {
         "label": "Manter",
         "fromEnd": "Contado a partir do fim da gravação.",
-        "untilDeleted": "até eliminar",
+        "untilDeleted": "até a eliminar",
         "days_one": "{{count, number}} dia",
         "days_many": "{{count, number}} de dias",
         "days_other": "{{count, number}} dias",
@@ -12329,14 +12329,14 @@
         "unlimited": "Mantida até a eliminar",
         "unlimitedOther": "Mantida até ser eliminada",
         "kept": "Mantida até a eliminar",
-        "title": "Alterar durante quanto tempo manter",
+        "title": "Alterar prazo de conservação",
         "auto": "O Slouchcat elimina automaticamente as gravações expiradas porque o definiu assim.",
         "saved": "Prazo de conservação guardado."
       },
       "usage": {
         "title": "Armazenamento da conta: {{used}} de {{total}} utilizados",
         "label": "Armazenamento da conta",
-        "you": "Você",
+        "you": "O seu perfil",
         "own": "{{who}}: {{size}}",
         "others": "Outros perfis: {{size}}",
         "free": "Livre: {{size}}",
@@ -12377,14 +12377,14 @@
         "facts": "Detalhes",
         "when": "Quando",
         "length": "Duração",
-        "retention": "Manter",
+        "retention": "Conservação",
         "origin": "Origem",
-        "lengthPadded": "{{length}}, incluindo {{pre}} min. antes e {{post}} min. depois",
+        "lengthPadded": "{{length}}, incluindo {{pre}} min de margem inicial e {{post}} min de margem final",
         "sizeSoFar": "{{size}} até agora",
         "play": "Reproduzir",
         "resume": "Retomar a partir de {{time}}",
         "fromStart": "Do início",
-        "retentionAction": "Manter",
+        "retentionAction": "Conservação",
         "stop": "Parar gravação",
         "delete": "Eliminar",
         "complete": "Gravada por completo.",
@@ -12394,7 +12394,7 @@
         "gapsHatched_many": "{{count, number}} de lacunas tracejadas",
         "gapsHatched_other": "{{count, number}} lacunas tracejadas",
         "now": "agora",
-        "legendPadding": "Antes e depois do programa",
+        "legendPadding": "Margens inicial e final",
         "legendGap": "Lacuna",
         "switched": "Mudou para uma fonte de reserva às {{time}}.",
         "audio": "Áudio: {{names}}",
@@ -12404,7 +12404,7 @@
         "notRecordedTitle": "Não gravado",
         "notRecorded": "Legendas {{names}} (uma faixa própria da fonte). Esta faixa não faz parte da gravação.",
         "filesMissing": "Os ficheiros desta gravação estão em falta no servidor. Já não pode ser reproduzida.",
-        "quotaReported": "O perfil principal e você receberam um aviso.",
+        "quotaReported": "Recebeu um aviso, tal como o perfil principal.",
         "originInstant": "Gravação imediata",
         "originPlanned": "{{kind}}, agendada a {{date}}",
         "otherTitle": "Gravação de {{name}}",
@@ -12415,10 +12415,10 @@
         "changeTitle": "Alterar gravação",
         "pre": "Começar mais cedo",
         "post": "Acabar mais tarde",
-        "standard": "Predefinição ({{minutes, number}} min.)",
-        "minutes_one": "{{count, number}} min.",
-        "minutes_many": "{{count, number}} min.",
-        "minutes_other": "{{count, number}} min.",
+        "standard": "Predefinição ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_many": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
         "summary": "Gravação de {{from}} a {{to}}",
         "summarySize": "{{range}} · cerca de {{size}}",
         "summaryUnknown": "{{range}} · tamanho desconhecido",
@@ -12463,11 +12463,11 @@
         "kind": "Tipo",
         "state": "Estado",
         "actions": "Ações",
-        "padding": "{{pre}} antes · {{post}} depois, min.",
+        "padding": "Margem inicial {{pre}} · margem final {{post}} min",
         "noPadding": "sem margem inicial nem final",
-        "soon_one": "Começa daqui a {{count, number}} min.",
-        "soon_many": "Começa daqui a {{count, number}} min.",
-        "soon_other": "Começa daqui a {{count, number}} min.",
+        "soon_one": "Começa daqui a {{count, number}} min",
+        "soon_many": "Começa daqui a {{count, number}} min",
+        "soon_other": "Começa daqui a {{count, number}} min",
         "warning": "Aviso: {{kind}}",
         "note": "Nota: {{kind}}",
         "edit": "Alterar",
@@ -12509,7 +12509,7 @@
       },
       "warningKind": {
         "quota": "Quota",
-        "storage": "Espaço do servidor",
+        "storage": "Armazenamento do servidor",
         "server_busy": "Servidor ocupado",
         "channel_gone": "Canal indisponível",
         "programme_gone": "Já não está no guia",
@@ -12517,17 +12517,17 @@
         "overlap": "Sobreposição",
         "duplicate": "Agendada duas vezes",
         "time_changed": "Hora alterada",
-        "dst_gap": "Hora de verão"
+        "dst_gap": "Mudança de hora"
       },
       "warning": {
-        "quota": "A sua quota provavelmente não chega. Se no início não houver espaço livre suficiente, a gravação não é feita e recebe um aviso.",
-        "quotaBytes": "A sua quota provavelmente não chega ({{free}} livres, {{needed}} necessários). Se no início não houver espaço livre suficiente, a gravação não é feita e recebe um aviso.",
+        "quota": "A sua quota provavelmente não chega. Se no início não houver espaço livre suficiente, a gravação não é feita e é enviado um aviso.",
+        "quotaBytes": "A sua quota provavelmente não chega ({{free}} livres, {{needed}} necessários). Se no início não houver espaço livre suficiente, a gravação não é feita e é enviado um aviso.",
         "storage": "O armazenamento para gravações está a ficar escasso no servidor. A gravação pode ficar com uma lacuna. O administrador do servidor foi informado.",
         "server_busy": "A esta hora já há muitas gravações agendadas no servidor. Se não houver capacidade suficiente, esta gravação não é feita.",
         "channel_gone": "{{channel}} já não está disponível na oferta. A gravação não pode começar.",
         "programme_gone": "«{{title}}» já não consta da programação de {{channel}} ({{date}}). A gravação decorre mesmo assim à hora antiga.",
         "ambiguous": "A programação mudou e não é possível voltar a encontrar «{{title}}» com certeza. A gravação decorre à hora antiga.",
-        "single_stream": "De momento, esta fonte só permite uma ligação. Se outro canal desta fonte estiver a ser visto à hora da gravação, nada é gravado.",
+        "single_stream": "De momento, esta fonte só permite uma ligação. Se outro canal desta fonte estiver a ser recebido à hora da gravação, nada é gravado.",
         "overlap": "«{{title}}» sobrepõe-se a outra gravação. Ambas são gravadas.",
         "overlapWith": "«{{title}}» e «{{other}}» ({{otherRange}}) sobrepõem-se. Ambas são gravadas.",
         "duplicate": "«{{title}}» já está agendado.",
