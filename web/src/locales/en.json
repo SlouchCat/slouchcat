@@ -10101,7 +10101,7 @@
     "live_recording_incomplete": "Recording incomplete",
     "live_recording_failed": "Recording failed",
     "live_recording_rejected": "Not recorded",
-    "live_quota_rejected_profile": "Storage full",
+    "live_quota_rejected_profile": "Quota full",
     "live_schedule_unclear": "Appointment unclear",
     "live_schedule_conflict": "Conflict with an appointment",
     "live_recording_deleted": "Recording deleted",
