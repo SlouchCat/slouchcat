@@ -1307,6 +1307,42 @@
     "guide": {
       "overlayHint": "Enter: laufende Sendung einschalten, künftige zeigt Details · Esc oder G schließt",
       "overlaySwitchHint": "Enter schaltet {{channel}} ein · Esc oder G schließt"
+    },
+    "recordings": {
+      "sort": {
+        "size": "Größe"
+      },
+      "removeLabel": "„{{title}}“ entfernen",
+      "titleWithSubtitle": "{{title}} · „{{subtitle}}“",
+      "delete": {
+        "one": "„{{title}}“ löschen?",
+        "oneSized": "„{{title}}“ ({{size}}) löschen?",
+        "running": "„{{title}}“ wird noch aufgenommen. Stoppen und löschen?",
+        "appointment": "Aufnahme „{{title}}“ am {{when}} nicht machen?"
+      },
+      "plan": {
+        "summaryUnknown": "{{range}} · Größe unbekannt",
+        "saved": "„{{title}}“ wird aufgenommen.",
+        "changed": "Die Aufnahme hat sich inzwischen geändert. Schließe den Dialog und versuche es nochmals."
+      },
+      "scheduled": {
+        "editLabel": "„{{title}}“ ändern",
+        "cancelLabel": "„{{title}}“ nicht aufnehmen",
+        "expected": "Voraussichtliche Größe",
+        "sizeUnknown": "Größe unbekannt"
+      },
+      "warning": {
+        "programme_gone": "„{{title}}“ steht nicht mehr im Programm von {{channel}} ({{date}}). Die Aufnahme läuft trotzdem zur alten Zeit.",
+        "ambiguous": "Das Programm hat sich geändert, und „{{title}}“ ist nicht eindeutig wiederzufinden. Die Aufnahme läuft zur alten Zeit.",
+        "overlap": "„{{title}}“ überschneidet sich mit einer anderen Aufnahme. Beide werden aufgenommen.",
+        "overlapWith": "„{{title}}“ und „{{other}}“ ({{otherRange}}) überschneiden sich. Beide werden aufgenommen.",
+        "duplicate": "„{{title}}“ ist schon geplant.",
+        "duplicateWith": "„{{title}}“ ist schon geplant ({{when}}, {{channel}})."
+      },
+      "profiles": {
+        "playLabel": "„{{title}}“ abspielen",
+        "deleteLabel": "„{{title}}“ löschen"
+      }
     }
   }
 }

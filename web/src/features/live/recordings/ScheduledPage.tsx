@@ -1,0 +1,293 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
+import { problemMessage } from '@/api/errors';
+import { paths } from '@/app/paths';
+import { intlLocale } from '@/i18n';
+import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { Button, ButtonLink, Chip, FactList, Notice, Skeleton } from '@/ui';
+import { DataTable, type DataColumn } from '@/ui/aria';
+import { LiveNotFound } from '../LiveNotFound';
+import { LiveTabs } from '../LiveTabs';
+import { clockOf, dayLabel, localDay } from '../time';
+import { useNow } from '../useNow';
+import {
+  isRunningState,
+  recordingListQuery,
+  recordingWarningsQuery,
+  type LiveRecordingBrief,
+} from './api';
+import { AppointmentState } from './AppointmentState';
+import { coreRange, fullTitle, gb, kindWord, retentionText, shortDate } from './format';
+import { usePlanDialog, useManualDialog } from './planDialogs';
+import { useDeleteDialog } from './useDeleteDialog';
+import liveStyles from '../Live.module.css';
+import styles from './Recordings.module.css';
+
+/** The appointments by the day of their start, in the server's order (by start). */
+function byDay(items: readonly LiveRecordingBrief[]) {
+  const days = new Map<string, LiveRecordingBrief[]>();
+  for (const item of items) {
+    const day = localDay(item.start);
+    days.set(day, [...(days.get(day) ?? []), item]);
+  }
+  return [...days.entries()];
+}
+
+/**
+ * LS-11 «Geplant» (concept 28, 14 section 3.11), in stage 5 only the tab «Termine»: every coming
+ * appointment and every running recording of the profile by day, with time and pre- and post-roll,
+ * channel, title, kind and state; «Ändern» (LD-01 for a programme, LD-03 for a manual time) and
+ * «Abbrechen» (LD-06) where the server allows them. A row folds out to its retention, the expected
+ * size, its origin and the last adjustment to the programme data. A band leads to LS-12 when
+ * appointments have warnings. Series and repeating recordings come with stage 6.
+ */
+export function ScheduledPage() {
+  const { t, i18n } = useTranslation();
+  const language = intlLocale(i18n.language);
+  useDocumentTitle(t('live.recordings.scheduled.title'));
+  const now = useNow();
+  const today = localDay(now);
+  const list = useInfiniteQuery(recordingListQuery({ view: 'upcoming' }));
+  const warnings = useQuery(recordingWarningsQuery);
+  const remove = useDeleteDialog();
+  const cancel = (row: LiveRecordingBrief) =>
+    remove.ask({
+      kind: 'appointment',
+      id: row.id,
+      title: row.title,
+      when: `${dayLabel(t, localDay(row.start), today, language)}, ${clockOf(row.start, language)}`,
+    });
+  const planDialog = usePlanDialog(cancel);
+  const manual = useManualDialog(cancel);
+
+  if (isApiError(list.error, 404)) return <LiveNotFound />;
+
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const total = list.data?.pages[0]?.total ?? 0;
+  const warned = warnings.data?.total ?? 0;
+
+  const columns: DataColumn<LiveRecordingBrief>[] = [
+    {
+      key: 'time',
+      header: t('live.recordings.scheduled.time'),
+      rowHeader: true,
+      width: '12rem',
+      cell: (row) => (
+        <span className={styles.timeCell}>
+          <span>{coreRange(t, row, language)}</span>
+          <span className={styles.muted}>
+            {(row.preMinutes ?? 0) > 0 || (row.postMinutes ?? 0) > 0
+              ? t('live.recordings.scheduled.padding', {
+                  pre: row.preMinutes ?? 0,
+                  post: row.postMinutes ?? 0,
+                })
+              : t('live.recordings.scheduled.noPadding')}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'channel',
+      header: t('live.recordings.scheduled.channel'),
+      width: '18%',
+      cell: (row) =>
+        row.channelNumber === undefined
+          ? row.channelName
+          : `${row.channelNumber} ${row.channelName}`,
+    },
+    {
+      key: 'title',
+      header: t('live.recordings.scheduled.programme'),
+      cell: (row) => fullTitle(t, row),
+    },
+    {
+      key: 'kind',
+      header: t('live.recordings.scheduled.kind'),
+      width: '8rem',
+      cell: (row) => <Chip tone="info">{kindWord(t, row.kind)}</Chip>,
+    },
+    {
+      key: 'state',
+      header: t('live.recordings.scheduled.state'),
+      width: '14rem',
+      cell: (row) => <AppointmentState row={row} now={now} />,
+    },
+    {
+      key: 'actions',
+      header: t('live.recordings.scheduled.actions'),
+      hideHeader: true,
+      align: 'end',
+      width: '14rem',
+      cell: (row) => (
+        <span className={styles.rowActions}>
+          {row.actions.edit && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="pen"
+              aria-label={t('live.recordings.scheduled.editLabel', { title: row.title })}
+              onPress={() => (row.kind === 'manual' ? manual.change(row) : planDialog.change(row))}
+            >
+              {t('live.recordings.scheduled.edit')}
+            </Button>
+          )}
+          {row.actions.delete && !isRunningState(row.state) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="close"
+              aria-label={t('live.recordings.scheduled.cancelLabel', { title: row.title })}
+              onPress={() => cancel(row)}
+            >
+              {t('live.recordings.scheduled.cancel')}
+            </Button>
+          )}
+          {isRunningState(row.state) && (
+            <ButtonLink variant="ghost" size="sm" href={paths.liveRecording(row.id)}>
+              {t('live.recordings.details')}
+            </ButtonLink>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const expand = {
+    render: (row: LiveRecordingBrief) => {
+      const facts: [string, string][] = [
+        [t('live.recordings.detail.retention'), retentionText(t, row.retention, language)],
+        [
+          t('live.recordings.scheduled.expected'),
+          row.expectedBytes === undefined
+            ? t('live.recordings.scheduled.sizeUnknown')
+            : t('live.recordings.scheduled.about', { size: gb(row.expectedBytes, language) }),
+        ],
+        [
+          t('live.recordings.detail.origin'),
+          row.kind === 'instant'
+            ? t('live.recordings.detail.originInstant')
+            : t('live.recordings.detail.originPlanned', {
+                kind: kindWord(t, row.kind),
+                date: shortDate(row.createdAt, language),
+              }),
+        ],
+      ];
+      if (row.adjustedFrom !== undefined) {
+        facts.push([
+          t('live.recordings.scheduled.adjusted'),
+          t('live.recordings.scheduled.adjustedText', {
+            now: clockOf(row.start, language),
+            before: clockOf(row.adjustedFrom, language),
+          }),
+        ]);
+      }
+      return <FactList facts={facts} />;
+    },
+  };
+
+  return (
+    // No arrow navigation of the browsing pages here: the table moves between its rows with ↑ and
+    // ↓ itself (DataTable), as on the administration's tables.
+    <main className={liveStyles.page} aria-busy={list.isPending || undefined}>
+      <div className={liveStyles.head}>
+        <LiveTabs current="recordings" />
+        <div className={styles.titleRow}>
+          <div className={liveStyles.titleLine}>
+            <h1 className={liveStyles.title}>{t('live.recordings.scheduled.title')}</h1>
+            {total > 0 && (
+              <span className={liveStyles.count}>
+                {t('live.recordings.scheduled.count', { count: total })}
+              </span>
+            )}
+          </div>
+          <div className={styles.headActions}>
+            <ButtonLink variant="ghost" icon="back" href={paths.liveRecordings()}>
+              {t('live.recordings.title')}
+            </ButtonLink>
+            <Button variant="primary" icon="plus" onPress={() => manual.create()}>
+              {t('live.recordings.newRecording')}
+            </Button>
+          </div>
+        </div>
+      </div>
+      {remove.status}
+      {planDialog.status}
+      {manual.status}
+
+      {warned > 0 && (
+        <Notice
+          tone="warning"
+          title={t('live.recordings.scheduled.warned', { count: warned })}
+          actions={
+            <div className={styles.actionRow}>
+              <ButtonLink variant="secondary" icon="warning" href={paths.liveScheduledWarnings}>
+                {t('live.recordings.warnings.open')}
+              </ButtonLink>
+            </div>
+          }
+        >
+          {t('live.recordings.scheduled.warnedBody')}
+        </Notice>
+      )}
+
+      {list.isPending && <Skeleton shape="block" />}
+      {list.isError && (
+        <Notice
+          tone="danger"
+          title={problemMessage(t, list.error)}
+          actions={
+            <div className={styles.actionRow}>
+              <Button variant="secondary" icon="refresh" onPress={() => void list.refetch()}>
+                {t('live.errors.retry')}
+              </Button>
+            </div>
+          }
+        />
+      )}
+      {list.isSuccess && items.length === 0 && (
+        <Notice
+          title={t('live.recordings.scheduled.empty')}
+          actions={
+            <div className={styles.actionRow}>
+              <ButtonLink variant="secondary" href={paths.liveGuide}>
+                {t('live.programme.toGuide')}
+              </ButtonLink>
+            </div>
+          }
+        />
+      )}
+      {byDay(items).map(([day, rows]) => (
+        <section key={day} className={liveStyles.section} aria-labelledby={`live-sched-${day}`}>
+          <h2 id={`live-sched-${day}`} className={liveStyles.dayHead}>
+            {dayLabel(t, day, today, language)}
+          </h2>
+          <DataTable
+            caption={t('live.recordings.scheduled.caption', {
+              day: dayLabel(t, day, today, language),
+            })}
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+            layout="fixed"
+            expand={expand}
+          />
+        </section>
+      ))}
+      {list.hasNextPage && (
+        <div className={styles.actionRow}>
+          <Button
+            variant="secondary"
+            isDisabled={list.isFetchingNextPage}
+            onPress={() => void list.fetchNextPage()}
+          >
+            {t('live.recordings.more')}
+          </Button>
+        </div>
+      )}
+      {planDialog.dialog}
+      {manual.dialog}
+      {remove.dialog}
+    </main>
+  );
+}
