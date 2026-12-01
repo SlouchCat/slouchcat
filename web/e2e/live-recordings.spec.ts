@@ -455,11 +455,11 @@ test('LS-09: gaps in words and on the time line, tracks, LD-11 and «Aufnahme be
   await expect(page.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
   // «Aufnahme beenden» asks first (reviews M4 and R3): nothing stops before «Nur stoppen, behalten»,
   // the main button; deleting is a third, quiet choice.
-  await page.getByRole('button', { name: 'Aufnahme beenden' }).click();
+  // By keyboard (rule 8): the dialog starts on «Weiter aufnehmen» with a visible ring.
+  await page.getByRole('button', { name: 'Aufnahme beenden' }).press('Enter');
   const ask = page.getByRole('dialog', { name: 'Aufnahme beenden' });
   await expect(ask).toBeVisible();
-  // Opened by a pointer: the focus is there, its ring shows only for the keyboard.
-  await expect(ask.getByRole('button', { name: 'Weiter aufnehmen' })).toBeFocused();
+  await expectFocusOn(page, ask.getByRole('button', { name: 'Weiter aufnehmen' }));
   await expect(ask.getByRole('button', { name: 'Stoppen und löschen' })).not.toHaveCSS(
     'background-color',
     'rgb(242, 119, 122)',
