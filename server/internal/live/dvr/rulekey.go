@@ -15,9 +15,6 @@ import (
 // The key of an appointment of a rule (live_recordings.rule_key, RD-09; interpretations Z-2, Z-3,
 // X-1, X-9).
 
-// The seam P5 calls in the end path of the planner (Z-3); it drops this line.
-var _ = retireKey
-
 // The episode marks of 09 7.1 (live_rule_episodes.system).
 const (
 	systemNS       = "xmltv_ns"  // level A: season and episode

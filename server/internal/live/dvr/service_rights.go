@@ -20,20 +20,34 @@ import (
 // RecordChanged applies the effective right «Aufnahmen» of every profile of the account (profileID
 // 0) or of one profile (E-28-41 (a)): without it the appointments rest (suspended) and a running
 // recording ends at once as «cancelled (right_revoked)» (AK-L-029: within 10 s); with it again the
-// resting appointments are planned anew. The recordings stay stored.
+// resting appointments are planned anew. The rules of the profile rest and become active again with
+// the right, and expand then plans them (stage 6). The recordings stay stored.
 func (s *Service) RecordChanged(ctx context.Context, accountID, profileID int64) error {
 	rows, err := s.read.DvpProfilesOfAccount(ctx, liveq.DvpProfilesOfAccountParams{AccountID: accountID, ProfileID: profileID})
 	if err != nil {
 		return fmt.Errorf("list profiles for the right Aufnahmen: %w", err)
 	}
-	var errs []error
+	var (
+		errs  []error
+		woken []int64 // profiles whose rules are active again
+	)
 	for _, p := range rows {
 		now := s.o.Clock.Now().UnixMilli()
 		if model.LiveRecordOf(p.AccountTv == 1, p.ProfileTv == 1, p.AccountRecord == 1, p.ProfileRecord == 1) {
+			if n, err := s.write.DvkWakeRules(ctx, liveq.DvkWakeRulesParams{Now: now, ProfileID: p.ID}); err != nil {
+				errs = append(errs, err)
+			} else if n > 0 {
+				woken = append(woken, p.ID)
+			}
 			if _, err := s.write.DvpWake(ctx, liveq.DvpWakeParams{Now: now, ProfileID: nint(p.ID)}); err != nil {
 				errs = append(errs, err)
 			}
 			continue
+		}
+		// The rules rest first: an expand that runs meanwhile drops its run (M-6), and the appointments it
+		// wrote before rest with the others.
+		if _, err := s.write.DvkSuspendRules(ctx, liveq.DvkSuspendRulesParams{Now: now, ProfileID: p.ID}); err != nil {
+			errs = append(errs, err)
 		}
 		if _, err := s.write.DvpSuspend(ctx, liveq.DvpSuspendParams{Now: now, ProfileID: nint(p.ID)}); err != nil {
 			errs = append(errs, err)
@@ -44,6 +58,11 @@ func (s *Service) RecordChanged(ctx context.Context, accountID, profileID int64)
 		errs = append(errs, err)
 	}
 	s.arm()
+	// The rules that are active again plan what came up meanwhile (11 2.1); outside s.mu and every
+	// transaction, ExpandProfile takes rulesMu itself.
+	for _, id := range woken {
+		errs = append(errs, s.ExpandProfile(ctx, accountID, id))
+	}
 	return errors.Join(errs...)
 }
 

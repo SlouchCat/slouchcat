@@ -1014,6 +1014,27 @@ func (q *Queries) DvpSame(ctx context.Context, arg DvpSameParams) (string, error
 	return id, err
 }
 
+const dvpSkipAppointment = `-- name: DvpSkipAppointment :execrows
+UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'skipped', rev = rev + 1, updated_at = ?1
+WHERE id = ?2 AND kind = 'rule' AND state IN ('scheduled', 'suspended')
+`
+
+type DvpSkipAppointmentParams struct {
+	Now int64
+	ID  string
+}
+
+// An appointment of a rule the profile left out (deleteLiveRecording, with or without skip;
+// interpretation Z-7): it stays as cancelled (skipped) until its time is over, so expand does not
+// plan it again (07 9, W-17); expand removes it afterwards.
+func (q *Queries) DvpSkipAppointment(ctx context.Context, arg DvpSkipAppointmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dvpSkipAppointment, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const dvpStart = `-- name: DvpStart :execrows
 UPDATE live_recordings SET state = 'waiting', started_at = coalesce(started_at, ?1), updated_at = ?1
 WHERE id = ?2 AND state = 'scheduled' AND rev = ?3

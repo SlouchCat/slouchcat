@@ -12,9 +12,6 @@ import (
 
 // The memory of the episodes of a rule (live_rule_episodes, 11 2.4; interpretation Z-4).
 
-// The seam P5 calls in the end path of the planner (Z-4); it drops this line.
-var _ = rememberEpisode
-
 // rememberEpisode stores the episode of rec, an appointment of a rule that ended completed, in the
 // memory of its rule in the transaction of q: level A and B always, C and D only with the switch of
 // the rule, each with its system and the source of rec. Without a mark, a source or a rule it stores
