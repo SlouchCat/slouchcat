@@ -757,33 +757,47 @@ for (const [width, height] of [
     await page.goto('/live/watch/2');
     const parts = {
       back: page.locator('[data-live-top]').getByRole('button', { name: 'Zurück' }),
-      title: page.getByRole('heading', { level: 1, name: '2 Testkanal 2' }),
+      title: page.getByRole('heading', { level: 1 }),
       loading: page.getByRole('status').filter({ hasText: 'Testkanal 2 wird geladen' }),
+      note: page.getByRole('status').filter({ hasText: 'Zurückspulen ist gerade nicht möglich.' }),
       banner: page.getByTestId('live-banner'),
       question: page.getByTestId('live-switch-question'),
       field: page.locator('[data-live-seek-field]'),
       track: page.locator('[data-live-seek-track]'),
       toolbar: page.getByRole('toolbar', { name: 'Bedienung' }),
     };
-    // While the first picture is on its way (review N2, M1).
+    // While the first picture is on its way (review N2, M1); a key that cannot rewind says so
+    // below the card, not on it (review round 3).
     await expect(parts.loading).toBeVisible();
     await expect(parts.banner).toBeAttached();
+    await expectApart(parts);
+    await page.getByRole('slider', { name: 'Zeitversatz' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(parts.note).toBeVisible();
     await expectApart(parts);
 
     release();
     await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
     await expectApart(parts);
+    // I shows now and next on every screen, between the head and the bar (14 4.5).
+    await page.keyboard.press('i');
+    await expect(parts.banner).toBeVisible();
+    await expect(parts.banner).toBeInViewport({ ratio: 1 });
+    await expectApart(parts);
     // The field at the thumb and the banner (review N1).
     const bar = page.getByRole('slider', { name: 'Zeitversatz' });
     await page.keyboard.press('k');
     await expect.poll(() => paused(page)).toBe(true);
+    await expect(parts.banner).toHaveCount(0, { timeout: 8_000 });
     await bar.focus();
     await bar.press('Home');
     await expect(parts.field).toBeVisible();
-    // I brings the banner back while the field shows at the left (review N1).
+    await expectApart(parts);
+    // I brings the banner back while the field shows at the left: the banner comes first and
+    // the field steps back, nothing lies on each other (review N1, round 3).
     await page.keyboard.press('i');
-    await expect(parts.banner).toBeAttached();
-    await expect(parts.field).toBeVisible();
+    await expect(parts.banner).toBeVisible();
+    await expect(parts.field).toBeHidden();
     await expectApart(parts);
     // The question before a switch (review M1).
     await page.keyboard.press('n');
@@ -794,6 +808,13 @@ for (const [width, height] of [
       await expect(parts.question.getByRole('button', { name: answer })).toBeInViewport({
         ratio: 1,
       });
+    await expectApart(parts);
+    // After the switch the banner names the new channel (14 4.5), still apart from the rest.
+    await parts.question.getByRole('button', { name: 'Wechseln' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '3 Testkanal 3' })).toBeVisible();
+    await expect(parts.banner).toBeVisible();
+    await expect(parts.banner).toContainText('Testkanal 3');
+    await expect(parts.banner).toBeInViewport({ ratio: 1 });
     await expectApart(parts);
   });
 }
@@ -835,6 +856,9 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     const { bar, pill } = await open(page);
+    // On a low screen the words around the track give way to the banner after tuning in: they
+    // are measured once its five seconds are over.
+    await expect(page.getByTestId('live-banner')).toHaveCount(0, { timeout: 8_000 });
     // Between the own tuning and the next programme: the stub, a mark, a played part.
     await page.keyboard.press('k');
     await expect.poll(() => paused(page)).toBe(true);

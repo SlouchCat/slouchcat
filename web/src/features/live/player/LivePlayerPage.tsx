@@ -295,14 +295,24 @@ export function LivePlayerPage() {
   const phase = shownPhase(snapshot, now);
 
   // The banner after every switch and on I.
-  const [banner, setBanner] = useState({ channel: snapshot.channelId, until: now + BANNER_MS });
+  const [banner, setBanner] = useState({
+    channel: snapshot.channelId,
+    until: now + BANNER_MS,
+    asked: false,
+  });
   if (banner.channel !== snapshot.channelId) {
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
     // The position of the old channel means nothing on the new one.
     setPosition(null);
   }
   const showBanner = useCallback(
-    () => setBanner((before) => ({ ...before, until: performance.now() + BANNER_MS })),
+    () =>
+      setBanner((before) => ({
+        ...before,
+        until: performance.now() + BANNER_MS,
+        // Asked for with I: it comes before the field of the time shift bar (review round 3).
+        asked: true,
+      })),
     [],
   );
   // The picture plays without its sound (the sound needs a transcode and containment is off): the
@@ -311,9 +321,10 @@ export function LivePlayerPage() {
   const [omittedFor, setOmittedFor] = useState<number | null>(null);
   if (omitted && omittedFor !== snapshot.channelId) {
     setOmittedFor(snapshot.channelId);
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
   }
   const bannerShown = now < banner.until || phase !== 'live';
+  const bannerAsked = banner.asked && now < banner.until;
 
   const [overlay, setOverlay] = useState<Overlay>('none');
   // While the channel list is open the server preloads again (contract 1.50.0 `zapUiOpen`).
@@ -334,6 +345,8 @@ export function LivePlayerPage() {
     );
   };
   const [note, setNote] = useState<{ text: string; until: number } | null>(null);
+  const shownNote = note && now < note.until ? note.text : undefined;
+  const loading = phase === 'loading' || phase === 'slow' || phase === 'reconnecting';
   const say = useCallback(
     (text: string, ms = NOTE_MS) => setNote({ text, until: performance.now() + ms }),
     [],
@@ -344,7 +357,7 @@ export function LivePlayerPage() {
   if (fallbackToasts !== snapshot.fallbackToasts) {
     setFallbackToasts(snapshot.fallbackToasts);
     setNote({ text: t('live.player.fallback'), until: now + FALLBACK_NOTE_MS });
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
   }
 
   // What the time shift says once (14 section 4.7).
@@ -774,6 +787,7 @@ export function LivePlayerPage() {
       className={styles.player}
       aria-label={t('live.player.label')}
       data-controls={controlsShown ? 'shown' : 'hidden'}
+      data-info={bannerAsked ? '' : undefined}
       data-overlay={overlay}
       data-phase={snapshot.phase}
       data-testid="live-player"
@@ -813,24 +827,32 @@ export function LivePlayerPage() {
         </div>
       </header>
 
-      {(phase === 'loading' || phase === 'slow' || phase === 'reconnecting') && (
-        <div className={styles.center} role="status">
-          <span className={styles.spinner} aria-hidden="true" />
-          <p>
-            {phase === 'reconnecting'
-              ? t('live.player.reconnecting')
-              : snapshot.seeking !== undefined
-                ? t('live.player.seeking', { time: clockOf(snapshot.seeking, language) })
-                : t('live.player.loading', { channel: name })}
-          </p>
-          {phase === 'slow' && <p className={styles.muted}>{t('live.player.slow')}</p>}
-          {phase === 'slow' && snapshot.startingReason && (
-            <p className={styles.muted}>{startingText(snapshot.startingReason)}</p>
-          )}
-          {phase === 'reconnecting' && snapshot.retryIn !== undefined && (
-            <p className={styles.muted}>
-              {t('live.player.retryIn', { seconds: snapshot.retryIn })}
+      {loading && (
+        // The card, and a note below it instead of on it (review round 3).
+        <div className={styles.loading}>
+          <div className={styles.center} role="status">
+            <span className={styles.spinner} aria-hidden="true" />
+            <p>
+              {phase === 'reconnecting'
+                ? t('live.player.reconnecting')
+                : snapshot.seeking !== undefined
+                  ? t('live.player.seeking', { time: clockOf(snapshot.seeking, language) })
+                  : t('live.player.loading', { channel: name })}
             </p>
+            {phase === 'slow' && <p className={styles.muted}>{t('live.player.slow')}</p>}
+            {phase === 'slow' && snapshot.startingReason && (
+              <p className={styles.muted}>{startingText(snapshot.startingReason)}</p>
+            )}
+            {phase === 'reconnecting' && snapshot.retryIn !== undefined && (
+              <p className={styles.muted}>
+                {t('live.player.retryIn', { seconds: snapshot.retryIn })}
+              </p>
+            )}
+          </div>
+          {shownNote !== undefined && (
+            <div className={styles.note} role="status">
+              {shownNote}
+            </div>
           )}
         </div>
       )}
@@ -886,9 +908,9 @@ export function LivePlayerPage() {
           {osd}
         </div>
       )}
-      {note && now < note.until && (
+      {shownNote !== undefined && !loading && (
         <div className={styles.note} role="status">
-          {note.text}
+          {shownNote}
         </div>
       )}
 

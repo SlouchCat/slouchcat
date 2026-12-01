@@ -258,6 +258,32 @@
   top: var(--sc-space-20);
 }
 
+/* While loading the card stands in a column with a note below it, never on it (review round 3):
+   the column takes the place of the card, the card and the note keep their looks. */
+.loading {
+  position: absolute;
+  top: 50%;
+  inset-inline: 0;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-3);
+  width: fit-content;
+  max-width: min(32rem, calc(100% - var(--sc-space-8)));
+  margin-inline: auto;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.loading > .center,
+.loading > .note {
+  position: static;
+  max-width: 100%;
+  margin: 0;
+  transform: none;
+}
+
 .number {
   position: absolute;
   top: var(--sc-space-16);
@@ -466,14 +492,30 @@
     display: none;
   }
 
-  /* With the bar there is no room for the banner as well: the bar names the programme. Without
-     it the bar leaves the column, so the banner lies at the bottom instead of over the head. */
-  .player[data-controls='shown'] .banner {
+  /* The banner stands between the head and the bar, where the question stands (14 4.5, after a
+     switch and on I); the words around the track give way to it as well. Without the bar the
+     bar leaves the column, so the banner lies at the bottom. */
+  .banner ~ .bar [data-live-seek-words],
+  .banner ~ .bar [data-live-seek-limits] {
+    display: none;
+  }
+
+  /* A note beside the banner, between the head and the bar: the banner keeps the left. */
+  .player > .note {
+    top: calc(var(--live-head) + var(--sc-space-2));
+    inset-inline: auto var(--sc-space-6);
+    max-width: calc(100% - min(28rem, 100%) - var(--sc-space-6) * 3);
+    margin: 0;
+  }
+
+  /* While loading, the card names the channel; there is no room for it, its note and the banner
+     together, so the banner follows once the picture runs (its five seconds go on). */
+  .player:has(.loading) .banner {
     display: none;
   }
 
   /* The message of loading right under the head, clear of the bar (centred by its auto margins). */
-  .center {
+  .loading {
     top: calc(var(--live-head) + var(--sc-space-2));
     transform: none;
   }
@@ -486,15 +528,17 @@
 }
 
 /* The field of the time shift bar tells the time and the programme at the thumb: the banner
-   steps back while it shows, instead of lying under it (review N1). */
-.bottom:has([data-live-seek-field]) .banner {
+   steps back while it shows, instead of lying under it (review N1). Asked for with I, the banner
+   comes first and the field steps back (review round 3). */
+.player:not([data-info]) .bottom:has([data-live-seek-field]) .banner,
+.player[data-info] [data-live-seek-field] {
   visibility: hidden;
 }
 
 /* A phone upright: the bar takes three lines, so the banner rises to the middle; the message
    of loading moves up to stay clear of it (review N2). */
 @media (width < 768px) {
-  .player:has(.banner) .center {
+  .player:has(.banner) .loading {
     top: calc(var(--live-head) + var(--sc-space-4));
     transform: none;
   }
