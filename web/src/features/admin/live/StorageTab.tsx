@@ -615,11 +615,16 @@ function CleanupPanel({
       icon="trash"
       title={t('admin.live.storage.cleanup.title')}
       meta={[
-        orphans.timeshiftBytes === 0 && orphans.timeshiftBuffers === 0
-          ? t('admin.live.storage.cleanup.none')
-          : t('admin.live.storage.cleanup.orphans', {
-              size: formatBytes(orphans.timeshiftBytes, locale),
-            }),
+        // «Keine verwaisten Dateien» only when the recordings have none either.
+        ...(orphans.timeshiftBytes === 0 && orphans.timeshiftBuffers === 0
+          ? (orphans.recordingFiles ?? 0) > 0
+            ? []
+            : [t('admin.live.storage.cleanup.none')]
+          : [
+              t('admin.live.storage.cleanup.orphans', {
+                size: formatBytes(orphans.timeshiftBytes, locale),
+              }),
+            ]),
         ...((orphans.recordingFiles ?? 0) > 0
           ? [
               t('admin.live.storage.cleanup.recordingOrphans', {
