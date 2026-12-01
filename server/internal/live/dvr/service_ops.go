@@ -356,7 +356,10 @@ func (s *Service) startInstant(ctx context.Context, id string, cfg config) error
 	}
 	e := s.entryOf(r, cfg)
 	e.stream, e.phase, e.reserved, e.checked = st, phaseHeld, true, true
-	w, err := s.o.Recorder.Start(ctx, Job{RecordingID: id, Stream: st, From: r.CoreStart})
+	// An instant recording begins at the live edge with the first keyframe (11 1): the time the
+	// reception takes to connect is no gap, so a stopped instant recording with data is «fertig»
+	// (11 3.6), not «unvollständig».
+	w, err := s.o.Recorder.Start(ctx, Job{RecordingID: id, Stream: st})
 	if err != nil {
 		st.Release()
 		if errors.Is(err, ErrStorageMissing) {
