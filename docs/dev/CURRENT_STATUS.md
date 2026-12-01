@@ -59,8 +59,13 @@ Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf
   Schalter «Vor dem Senderwechsel mit Zeitversatz fragen» in den Profileinstellungen jedes Clients (je Gerät);
   Pille «Pausiert» springt zur Live-Kante; Sender mit Segmenten über 10 s laufen ohne Sperre im Direktweg mit einem
   Ring von drei Segmenten (höchstens 30 s); `AK-L-092` ohne die 10-s-Grenze. Bestätigt wie gebaut: Warten auf
-  einen Platz bei Muster A, kein Pufferende, wenn 5 Minuten passen, Reserve 0 mit Warnung. Stufe 5: die
-  Widersprüche X-1 bis X-8 legt die Bau-Session Marco gesondert vor.
+  einen Platz bei Muster A, kein Pufferende, wenn 5 Minuten passen, Reserve 0 mit Warnung.
+- **Widersprüche der Stufe 5: beantwortet am 1. Dezember 2026** (achter Nachtrag zu Frage 37, elf Antworten, je die
+  Empfehlung). Vier Änderungen am Gebauten im Zweig der Stufe 5: Zähler «Vorladen mangels Platz unterlassen» in
+  LA-01; in einer Lücke wegen vollem Speicher jede Sekunde nachprüfen; eine gestoppte Aufnahme mit Daten zählt zum
+  Kontingent und läuft ab; neue Meldungsart `live_channel_gone`. Bestätigt wie gebaut: keine festen Dauern der
+  Sofortaufnahme, Jobarten nach LA-23, PIN-Ersatz beendet nur Live, kein Tonteil in `AK-L-370`, keine Jobart für
+  verwaiste Dateien, Verlängern ohne Kontingentprüfung, Glocke nennt «das Hauptprofil».
 - **App-Releases mit Live-TV:** Handy-App und TV-App brauchen je ein gebündeltes Release und Marcos Signatur,
   bevor Live-TV auf einem Gerät geprüft werden kann.
 - **Nach Stufe 6:** die Stufen L, W und E nur nach eigener Baufreigabe.
