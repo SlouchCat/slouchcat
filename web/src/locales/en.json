@@ -11564,7 +11564,9 @@
       "runningLabel": "Recording · {{elapsed}}, recording menu",
       "extend": "Extend to the end of the programme",
       "stop": "Stop recording",
+      "stopHint": "What has been recorded is kept",
       "toMine": "Go to my recordings",
+      "toMineHint": "Ends playback",
       "toRecording": "Go to the recording",
       "alreadyPlanned": "“{{title}}” is already planned.",
       "instant": {
@@ -11772,6 +11774,11 @@
       "removeLabel": "Remove “{{title}}”",
       "showAll": "Show all",
       "stopped": "Recording stopped. It stays saved.",
+      "stop": {
+        "continue": "Keep recording",
+        "keep": "Stop only, keep it",
+        "question": "“{{title}}” is still recording. Stop and keep it, or delete it as well?"
+      },
       "from": "from {{time}}",
       "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
       "writingSince": "Recording: {{range}} · {{size}} so far",
@@ -11839,6 +11846,7 @@
         "days_other": "{{count, number}} days",
         "deleteAt": "Will be deleted on {{date}}",
         "unlimited": "Kept until you delete it",
+        "unlimitedOther": "Kept until deleted",
         "kept": "Kept until you delete it",
         "title": "Change how long to keep it",
         "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",

@@ -221,9 +221,9 @@ class RecordingDialogsTest {
         owner = null
         question = question.copy(running = true)
         remote.settle()
-        remote.assertFocused(s(R.string.common_cancel))
+        remote.assertFocused(s(R.string.live_recordings_stop_continue))
         remote.right()
-        remote.assertFocused(s(R.string.live_recordings_delete_stopOnly))
+        remote.assertFocused(s(R.string.live_recordings_stop_keep))
         remote.ok()
         remote.right()
         remote.ok()

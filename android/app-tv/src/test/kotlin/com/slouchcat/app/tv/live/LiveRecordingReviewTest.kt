@@ -273,9 +273,10 @@ class LiveRecordingReviewTest {
         compose.onNodeWithText(s(R.string.live_recordings_detail_stop)).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.live_recordings_delete_title)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.live_recordings_delete_final)).assertDoesNotExist()
-        remote.assertFocused(s(R.string.common_cancel))
+        compose.onNodeWithText(s(R.string.live_recordings_stop_question, "Testsendung Läuft")).assertIsDisplayed()
+        remote.assertFocused(s(R.string.live_recordings_stop_continue))
         remote.right()
-        remote.assertFocused(s(R.string.live_recordings_delete_stopOnly))
+        remote.assertFocused(s(R.string.live_recordings_stop_keep))
         remote.ok()
         assertEquals(listOf("stop"), calls)
     }
@@ -414,6 +415,7 @@ class LiveRecordingReviewTest {
         remote.show { LiveProfileRecordingsScreen(Loadable.Ready(listOf(LiveProfileRecordings(9, "Mia", 1, 1_000_000_000))), mapOf(9L to LiveProfileOpen(Loadable.Ready(listOf(kid)), null)), null, canPlay = true, events = events, now = now) }
         compose.onNodeWithTag(RecordingKeys.avatar(9), useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.live_recordings_retention_unlimited), substring = true).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.live_recordings_retention_unlimitedOther), substring = true).assertIsDisplayed()
     }
 
     // ---- N9: OK on the last value keeps it --------------------------------------------------------------------

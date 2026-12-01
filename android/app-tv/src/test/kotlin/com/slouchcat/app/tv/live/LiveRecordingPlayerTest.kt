@@ -264,11 +264,13 @@ class LiveRecordingPlayerTest {
         assertTrue(recordKey(keys))
         remote.down()
         remote.assertFocused(s(R.string.live_rec_stop))
+        remote.assertFocused(s(R.string.live_rec_stopHint))
         remote.ok()
         assertEquals("stop", events.calls.last())
         assertTrue(recordKey(keys))
         remote.down(2)
         remote.assertFocused(s(R.string.live_rec_toMine))
+        remote.assertFocused(s(R.string.live_rec_toMineHint))
         remote.ok()
         assertEquals("toRecording", events.calls.last())
         // Back closes the menu first, the player stays.

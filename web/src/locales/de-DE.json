@@ -1316,6 +1316,9 @@
       },
       "removeLabel": "„{{title}}“ entfernen",
       "titleWithSubtitle": "{{title}} · „{{subtitle}}“",
+      "stop": {
+        "question": "„{{title}}“ läuft noch. Beenden, behalten oder auch löschen?"
+      },
       "delete": {
         "one": "„{{title}}“ löschen?",
         "oneSized": "„{{title}}“ ({{size}}) löschen?",

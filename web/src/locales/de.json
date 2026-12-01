@@ -11564,7 +11564,9 @@
       "runningLabel": "Nimmt auf · {{elapsed}}, Menü der Aufnahme",
       "extend": "Bis Sendungsende verlängern",
       "stop": "Aufnahme beenden",
+      "stopHint": "Das Bisherige bleibt erhalten",
       "toMine": "Zu meinen Aufnahmen",
+      "toMineHint": "Beendet die Wiedergabe",
       "toRecording": "Zur Aufnahme",
       "alreadyPlanned": "«{{title}}» ist schon geplant.",
       "instant": {
@@ -11772,6 +11774,11 @@
       "removeLabel": "«{{title}}» entfernen",
       "showAll": "Alle zeigen",
       "stopped": "Aufnahme beendet. Sie bleibt gespeichert.",
+      "stop": {
+        "continue": "Weiter aufnehmen",
+        "keep": "Nur stoppen, behalten",
+        "question": "«{{title}}» läuft noch. Beenden, behalten oder auch löschen?"
+      },
       "from": "ab {{time}}",
       "titleWithSubtitle": "{{title}} · «{{subtitle}}»",
       "writingSince": "Nimmt auf: {{range}} · {{size}} bisher",
@@ -11839,6 +11846,7 @@
         "days_other": "{{count, number}} Tage",
         "deleteAt": "Wird am {{date}} gelöscht",
         "unlimited": "Behalten, bis du löschst",
+        "unlimitedOther": "Behalten, bis gelöscht",
         "kept": "Behalten, bis du löschst",
         "title": "Aufbewahrung ändern",
         "auto": "Abgelaufene Aufnahmen löscht Slouchcat automatisch, weil du es so eingestellt hast.",

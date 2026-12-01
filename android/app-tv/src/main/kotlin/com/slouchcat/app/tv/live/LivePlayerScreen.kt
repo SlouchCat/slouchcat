@@ -1125,9 +1125,9 @@ private fun RecordingMenu(recording: com.slouchcat.core.api.generated.models.Liv
                 TvMenuItem(stringResource(R.string.live_rec_extend), onClick = { onClose(); events.onExtend() }, icon = SlouchcatIcon.Clock.vector, modifier = Modifier.focusRequester(first).testTag(RecordingKeys.MENU_EXTEND))
             }
             if (recording.actions.stop) {
-                TvMenuItem(stringResource(R.string.live_rec_stop), onClick = { onClose(); events.onStopRecording() }, icon = RecordingIcons.Stop, modifier = (if (!recording.actions.extend) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_STOP))
+                TvMenuItem(stringResource(R.string.live_rec_stop), onClick = { onClose(); events.onStopRecording() }, icon = RecordingIcons.Stop, subtitle = stringResource(R.string.live_rec_stopHint), modifier = (if (!recording.actions.extend) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_STOP))
             }
-            TvMenuItem(stringResource(R.string.live_rec_toMine), onClick = { onClose(); events.onToRecording() }, icon = SlouchcatIcon.Film.vector, modifier = (if (!recording.actions.extend && !recording.actions.stop) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_MINE))
+            TvMenuItem(stringResource(R.string.live_rec_toMine), onClick = { onClose(); events.onToRecording() }, icon = SlouchcatIcon.Film.vector, subtitle = stringResource(R.string.live_rec_toMineHint), modifier = (if (!recording.actions.extend && !recording.actions.stop) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_MINE))
         }
     }
 }

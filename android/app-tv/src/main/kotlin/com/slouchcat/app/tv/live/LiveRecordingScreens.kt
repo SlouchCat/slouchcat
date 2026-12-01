@@ -563,8 +563,14 @@ private fun ProfileRow(row: LiveRecordingBrief, owner: String, canPlay: Boolean,
             TvMenuItem(
                 fullTitle(row.title, row.subtitle),
                 onClick = { events.onOpen(row) },
-                // The retention of another profile's recording only as a date or days: «bis du löschst» would speak to the wrong person.
-                subtitle = listOfNotNull(dayText(row.start), row.channelName, recordingLine(row, now).takeIf { row.state == LiveRecordingState.FAILED || row.state.running }, row.bytes?.let { sizeText(it) }, retentionText(row.retention).takeIf { row.retention.mode == com.slouchcat.core.api.generated.models.LiveRecordingRetention.Mode.DAYS }).joinToString(sep),
+                // Another profile's recording: «Behalten, bis gelöscht», never «bis du löschst» (the wrong person).
+                subtitle = listOfNotNull(
+                    dayText(row.start),
+                    row.channelName,
+                    recordingLine(row, now).takeIf { row.state == LiveRecordingState.FAILED || row.state.running },
+                    row.bytes?.let { sizeText(it) },
+                    if (row.retention.mode == com.slouchcat.core.api.generated.models.LiveRecordingRetention.Mode.DAYS) retentionText(row.retention) else stringResource(R.string.live_recordings_retention_unlimitedOther),
+                ).joinToString(sep),
                 chevron = false,
                 modifier = Modifier.focusKey(focus, RecordingKeys.profileRow(row.id)).testTag(RecordingKeys.profileRow(row.id)),
             )

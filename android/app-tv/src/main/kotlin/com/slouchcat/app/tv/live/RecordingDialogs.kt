@@ -605,7 +605,7 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
     TvDialog(heading, onDismiss = events::onDismiss, initialFocus = harmless) {
         val text = when {
             question.appointment -> stringResource(R.string.live_recordings_delete_appointment, title, start?.let { whenText(it) }.orEmpty())
-            question.running -> stringResource(R.string.live_recordings_delete_running, title)
+            question.running -> stringResource(R.string.live_recordings_stop_question, title)
             question.ids.size > 1 -> pluralCount(R.plurals.live_recordings_delete_many, question.ids.size, sizeText(question.bytes))
             size != null -> stringResource(R.string.live_recordings_delete_oneSized, title, size)
             else -> stringResource(R.string.live_recordings_delete_one, title)
@@ -621,8 +621,8 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
                 }
                 question.running -> {
                     // Recording on keeps the focus; «Nur stoppen, behalten» is the main way, deleting the quiet one.
-                    TvButton(stringResource(R.string.common_cancel), onClick = events::onDismiss, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Ghost, modifier = Modifier.focusRequester(harmless).testTag(RecordingDialogKeys.CANCEL))
-                    TvButton(stringResource(R.string.live_recordings_delete_stopOnly), onClick = events::onStopOnly, icon = RecordingIcons.Stop, kind = TvButtonKind.Primary, modifier = Modifier.testTag(RecordingDialogKeys.STOP_ONLY))
+                    TvButton(stringResource(R.string.live_recordings_stop_continue), onClick = events::onDismiss, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Ghost, modifier = Modifier.focusRequester(harmless).testTag(RecordingDialogKeys.CANCEL))
+                    TvButton(stringResource(R.string.live_recordings_stop_keep), onClick = events::onStopOnly, icon = RecordingIcons.Stop, kind = TvButtonKind.Primary, modifier = Modifier.testTag(RecordingDialogKeys.STOP_ONLY))
                     TvButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = events::onStopAndDelete, icon = SlouchcatIcon.Trash.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.STOP_DELETE))
                 }
                 else -> {
