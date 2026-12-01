@@ -4991,10 +4991,10 @@
           "concurrent": "Máximo a la vez",
           "noLimit": "Sin límite",
           "ownLimit": "Límite",
-          "card": "Ajustes por defecto de grabación",
-          "pre": "Margen previo por defecto",
+          "card": "Valores predeterminados de grabación",
+          "pre": "Margen previo predeterminado",
           "preHelp": "Cuánto antes del inicio empieza una grabación nueva. Cada grabación conserva el valor con el que se creó.",
-          "post": "Margen posterior por defecto",
+          "post": "Margen posterior predeterminado",
           "postHelp": "Cuánto tiempo después del final sigue una grabación nueva.",
           "noPadding": "Ninguno",
           "retention": "Conservación sugerida",
@@ -5057,7 +5057,7 @@
           "share": "Proporción",
           "shareOf": "{{email}}: proporción de la cuota",
           "recordings": "Grabaciones",
-          "forecast": "Programado en 7 días",
+          "forecast": "Programado en los próximos 7 días",
           "forecastValue": "aprox. {{size}}",
           "state": "Estado",
           "states": {
@@ -8186,7 +8186,7 @@
         "recordings": "Grabaciones",
         "recordingsHelp": "Grabaciones privadas de los perfiles, dentro de la cuota de la cuenta. El perfil principal decide por sus perfiles.",
         "recordingsLocked": "Las grabaciones necesitan «TV en directo». Activa primero la TV en directo.",
-        "recordingsRevoke": "Las grabaciones en curso terminan como «canceladas». Las grabaciones programadas quedan suspendidas. Las grabaciones existentes se siguen guardando y cuentan para la cuota, pero los perfiles no las ven hasta que vuelva el permiso.",
+        "recordingsRevoke": "Las grabaciones en curso terminan como «canceladas». Las grabaciones programadas quedan en pausa. Las grabaciones existentes se siguen guardando y cuentan para la cuota, pero los perfiles no las ven hasta que vuelva el permiso.",
         "revokeA12": "El perfil principal puede seguir viendo y eliminando las grabaciones de sus perfiles con límite de edad, pero no reproducirlas.",
         "quota": "Cuota para grabaciones en GB",
         "quotaHelp": "Si se deja vacío, se aplica la cuota predeterminada de {{size}}. Los perfiles de la cuenta la comparten.",
@@ -9060,7 +9060,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualización en pausa",
-      "livetvPause": "Pausar detiene las importaciones, las comprobaciones, los recordatorios y el borrado al vencer un plazo, nunca la recepción ni una grabación.",
+      "livetvPause": "Pausar detiene las importaciones, las comprobaciones, los recordatorios y la eliminación al vencer un plazo, nunca la recepción ni una grabación.",
       "filter": {
         "label": "Filtrar los tipos de tarea por estado",
         "all": "Todas",
@@ -10519,14 +10519,14 @@
     },
     "other": "Notificación",
     "otherBody": "Esta versión de la app aún no reconoce este tipo de notificación.",
-    "live_schedule_moved_recording": "Grabación movida",
+    "live_schedule_moved_recording": "Grabación reprogramada",
     "live_recording_done": "Grabación terminada",
     "live_recording_incomplete": "Grabación incompleta",
     "live_recording_failed": "Grabación fallida",
     "live_recording_rejected": "No grabada",
     "live_quota_rejected_profile": "Cuota llena",
-    "live_schedule_unclear": "Horario poco claro",
-    "live_schedule_conflict": "Conflicto de horario",
+    "live_schedule_unclear": "Grabación programada ambigua",
+    "live_schedule_conflict": "Conflicto en una grabación programada",
     "live_recording_deleted": "Grabación eliminada",
     "live_channel_gone": "Canal eliminado",
     "profile_pin_changed": "PIN cambiado"
@@ -11663,7 +11663,7 @@
       "scheduledCount_one": "{{count}} grabación programada",
       "scheduledCount_many": "{{count}} de grabaciones programadas",
       "scheduledCount_other": "{{count}} grabaciones programadas",
-      "scheduledHint": "Los horarios de tus grabaciones."
+      "scheduledHint": "Tus grabaciones programadas."
     },
     "channels": {
       "title": "Canales",
@@ -12321,16 +12321,16 @@
       "retention": {
         "label": "Conservar",
         "fromEnd": "Contado desde el final de la grabación.",
-        "untilDeleted": "hasta que la borres",
+        "untilDeleted": "hasta que la elimines",
         "days_one": "{{count, number}} día",
         "days_many": "{{count, number}} de días",
         "days_other": "{{count, number}} días",
-        "deleteAt": "Se borrará el {{date}}",
-        "unlimited": "Se conserva hasta que la borres",
-        "unlimitedOther": "Se conserva hasta borrarla",
-        "kept": "Se conserva hasta que la borres",
+        "deleteAt": "Se eliminará el {{date}}",
+        "unlimited": "Se conserva hasta que la elimines",
+        "unlimitedOther": "Se conserva hasta eliminarla",
+        "kept": "Se conserva hasta que la elimines",
         "title": "Cambiar la conservación",
-        "auto": "Slouchcat borra automáticamente las grabaciones caducadas porque así lo configuraste.",
+        "auto": "Slouchcat elimina automáticamente las grabaciones caducadas porque así lo configuraste.",
         "saved": "Conservación guardada."
       },
       "usage": {
@@ -12379,7 +12379,7 @@
         "length": "Duración",
         "retention": "Conservación",
         "origin": "Origen",
-        "lengthPadded": "{{length}}, con {{pre}} min antes y {{post}} min después",
+        "lengthPadded": "{{length}}, con {{pre}} min de margen previo y {{post}} min de margen posterior",
         "sizeSoFar": "{{size}} hasta ahora",
         "play": "Reproducir",
         "resume": "Seguir desde {{time}}",
@@ -12394,7 +12394,7 @@
         "gapsHatched_many": "{{count, number}} de huecos rayados",
         "gapsHatched_other": "{{count, number}} huecos rayados",
         "now": "ahora",
-        "legendPadding": "Antes y después del programa",
+        "legendPadding": "Márgenes previo y posterior",
         "legendGap": "Hueco",
         "switched": "Cambio a una fuente de respaldo a las {{time}}.",
         "audio": "Sonido: {{names}}",
@@ -12463,7 +12463,7 @@
         "kind": "Tipo",
         "state": "Estado",
         "actions": "Acciones",
-        "padding": "{{pre}} antes · {{post}} después, min",
+        "padding": "Margen previo {{pre}} · margen posterior {{post}} min",
         "noPadding": "sin márgenes previo ni posterior",
         "soon_one": "Empieza en {{count, number}} min",
         "soon_many": "Empieza en {{count, number}} min",
@@ -12505,7 +12505,7 @@
         "hidden": "Nota ocultada.",
         "emptyTitle": "Todo en orden.",
         "empty": "Ninguna grabación programada tiene avisos.",
-        "toScheduled": "A las grabaciones programadas"
+        "toScheduled": "Ir a las grabaciones programadas"
       },
       "warningKind": {
         "quota": "Cuota",
@@ -12517,7 +12517,7 @@
         "overlap": "Solapamiento",
         "duplicate": "Programada dos veces",
         "time_changed": "Hora cambiada",
-        "dst_gap": "Horario de verano"
+        "dst_gap": "Cambio de hora"
       },
       "warning": {
         "quota": "Es probable que tu cuota no baste. Si al empezar no hay suficiente espacio libre, la grabación no se hace y se te avisa.",
