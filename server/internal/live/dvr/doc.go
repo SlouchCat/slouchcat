@@ -81,6 +81,23 @@
 //
 // The fake of SeriesGuide is dvrtest.Series.
 //
+// How expand runs (P4, review L-7):
+//
+//   - Locks in this order only: rulesMu, then the write transaction, then s.mu. Expand,
+//     ExpandProfile, ExpandChannel and expandRule take rulesMu themselves; their caller holds none of
+//     the three (expandRule after the transaction of the request, ExpandProfile outside s.mu).
+//   - Per rule: the guide (airings, reruns, how far the programme data reach) is read first, outside
+//     any transaction; the transaction reads the rule again and drops the run when its updated_at or
+//     state changed (M-6), so a change of a rule raises updated_at every time.
+//   - It writes only appointments in the state scheduled before their pre-roll and never moves one;
+//     a change of the rule reaches a row only when the rule changed after the row was written last.
+//   - A key bars a new appointment while its row lives, holds the episode (completed, deleting,
+//     cancelled with data) or was left out by the profile until its time is over; any other ended row
+//     hands its key back (r:<id>). A completed recording keeps its key, so «Gedächtnis leeren» does
+//     not plan an episode again while the recording with its ns: or ext: key stands.
+//   - A series compares with every own appointment and recording of the profile (09 7.1, DR-10):
+//     each episode and each programme once per profile.
+//
 // Interpretation of the build session Z-8: the index has fixed records with a header that carries
 // its version and a checksum per record (index.go); an unreadable rest is rebuilt from the TS.
 package dvr
