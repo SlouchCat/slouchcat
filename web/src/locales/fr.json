@@ -5003,7 +5003,7 @@
           "retentionDays_one": "{{count}} jour",
           "retentionDays_many": "{{count}} de jours",
           "retentionDays_other": "{{count}} jours",
-          "instant": "Durée maximale d’un enregistrement immédiat « jusqu’à ce que j’arrête »",
+          "instant": "Durée maximale d’un enregistrement immédiat « jusqu’à mon arrêt »",
           "instantHelp": "Passé ce délai, un enregistrement immédiat s’arrête de lui-même.",
           "followEpg": "Adapter les enregistrements programmés aux changements de programme",
           "followEpgHelp": "Les enregistrements en cours sont prolongés, jamais raccourcis.",
@@ -5067,7 +5067,7 @@
           },
           "actions": "Actions",
           "change": "Modifier le quota…",
-          "changeLabel": "Modifier le quota… de {{email}}",
+          "changeLabel": "Modifier le quota… pour {{email}}",
           "empty": "Aucun compte n’a encore d’enregistrements. Dès qu’un compte disposant du droit « Enregistrements » enregistre, son occupation s’affiche ici. Vous réglez les droits et le quota dans les comptes.",
           "sums": "Attribué {{assigned}} · occupé {{used}}.",
           "sumsOf": "Attribué {{assigned}} sur {{room}} · occupé {{used}}.",
@@ -9019,7 +9019,7 @@
         "livetv_dvr_retention": {
           "name": "Appliquer la durée de conservation des enregistrements",
           "description": "Libère pour la suppression les enregistrements dont le profil a lui-même choisi la durée de conservation et dont cette durée est écoulée. Les enregistrements en cours, programmés, en cours de lecture et conservés restent. Un stockage plein ou un quota plein ne supprime jamais rien.",
-          "trigger": "planification toutes les heures"
+          "trigger": "Planification toutes les heures"
         },
         "livetv_dvr_purge": {
           "name": "Supprimer les fichiers des enregistrements supprimés",
@@ -12051,7 +12051,7 @@
         "until": "Durée",
         "toEnd": "Jusqu’à la fin de l’émission ({{end}}, avec marge après jusqu’à {{post}})",
         "toEndPlain": "Jusqu’à la fin de l’émission ({{end}})",
-        "untilStoppedPlain": "Jusqu’à ce que j’arrête",
+        "untilStoppedPlain": "Jusqu’à mon arrêt",
         "shiftedTitle": "Vous regardez en différé.",
         "shifted": "L’enregistrement commence au point du direct.",
         "quotaTitle": "Plus de place libre",
@@ -12270,7 +12270,7 @@
       "state": {
         "scheduled": "Programmé",
         "suspended": "Suspendu",
-        "waiting": "En attente du signal",
+        "waiting": "En attente de réception",
         "recording": "Enregistrement",
         "completed": "Terminé",
         "incomplete": "Incomplet",
@@ -12379,7 +12379,7 @@
         "length": "Durée",
         "retention": "Conservation",
         "origin": "Origine",
-        "lengthPadded": "{{length}}, dont {{pre}} min avant et {{post}} min après",
+        "lengthPadded": "{{length}}, dont {{pre}} min de marge avant et {{post}} min de marge après",
         "sizeSoFar": "{{size}} jusqu’ici",
         "play": "Lire",
         "resume": "Reprendre à {{time}}",
@@ -12394,7 +12394,7 @@
         "gapsHatched_many": "{{count, number}} de lacunes hachurées",
         "gapsHatched_other": "{{count, number}} lacunes hachurées",
         "now": "maintenant",
-        "legendPadding": "Avant et après l’émission",
+        "legendPadding": "Marges avant et après",
         "legendGap": "Lacune",
         "switched": "Passage à une source de secours à {{time}}.",
         "audio": "Audio : {{names}}",
@@ -12433,7 +12433,7 @@
         "past": "Cette émission est déjà terminée.",
         "noEpg": "Il n’y a pas de données de programme pour cette chaîne. Enregistrez plutôt un créneau.",
         "changed": "L’enregistrement a été modifié entre-temps. Fermez la boîte de dialogue et réessayez.",
-        "quotaFull": "L’espace de stockage de votre compte n’a plus de place libre. Supprimez des enregistrements pour pouvoir enregistrer.",
+        "quotaFull": "L’espace de stockage de votre compte est plein. Supprimez des enregistrements pour pouvoir enregistrer.",
         "storage": "Aucun stockage pour les enregistrements n’est prêt sur le serveur pour le moment. L’administrateur du serveur peut y remédier."
       },
       "manual": {
@@ -12463,7 +12463,7 @@
         "kind": "Type",
         "state": "État",
         "actions": "Actions",
-        "padding": "{{pre}} avant · {{post}} après, en min",
+        "padding": "Marge avant {{pre}} · marge après {{post}} min",
         "noPadding": "sans marge avant ni après",
         "soon_one": "Commence dans {{count, number}} min",
         "soon_many": "Commence dans {{count, number}} min",
@@ -12517,7 +12517,7 @@
         "overlap": "Chevauchement",
         "duplicate": "Programmé deux fois",
         "time_changed": "Horaire modifié",
-        "dst_gap": "Heure d’été"
+        "dst_gap": "Changement d’heure"
       },
       "warning": {
         "quota": "Votre quota ne suffira probablement pas. S’il n’y a pas assez d’espace libre au début, l’enregistrement n’est pas effectué et vous en êtes averti.",
