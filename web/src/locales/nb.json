@@ -996,6 +996,7 @@
       "age_restricted": "Med aldersgrense finnes det ingen tillatelse til å be om titler.",
       "unknown_library": "Dette biblioteket finnes ikke.",
       "too_many_profiles": "En konto kan ha høyst 10 profiler.",
+      "too_many_rules": "En profil kan ha høyst 100 regler.",
       "already_exists": "Denne e-postadressen er allerede i bruk.",
       "pin_format": "PIN-koden har 4 til 8 sifre.",
       "not_burnable": "Dette undertekstsporet kan ikke brennes inn.",
@@ -2976,6 +2977,7 @@
         "blockedLocal_other": "{{number}} kanaler peker på mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocalBody_one": "Denne kanalen kan ikke ses før målet er tillatt.",
         "blockedLocalBody_other": "Disse kanalene kan ikke ses før målene deres er tillatt.",
+        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}».",
         "blockedLocalPast_one": "Ved denne importen pekte {{number}} kanal på et mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocalPast_other": "Ved denne importen pekte {{number}} kanaler på mål i hjemmenettverket utenfor de tillatte.",
         "held": {
@@ -3001,8 +3003,7 @@
         },
         "wouldMissNote": "Disse kanalene mangler i den nye listen. Så lenge listen er holdt tilbake, forblir de synlige for seerne.",
         "groupsSkipped_one": "{{number}} ny gruppe ikke opprettet (høyst {{max}} per import). Den følger ved neste import.",
-        "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import.",
-        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}»."
+        "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import."
       },
       "channels": {
         "title": "Kanaler",
@@ -3153,6 +3154,9 @@
         "openDiagnostics": "Åpne diagnose",
         "favorites_one": "{{number}} favoritt",
         "favorites_other": "{{number}} favoritter",
+        "rules_one": "{{number}} opptaksregel",
+        "rules_other": "{{number}} opptaksregler",
+        "rulesHelp": "Opptaksregler er serieopptakene og de gjentakende opptakene til profilene på denne kanalen. Du ser bare tall, aldri en tittel eller en profil.",
         "save": "Lagre",
         "saved": "«{{name}}» er lagret.",
         "endNow": "Stopp straks…",
@@ -3164,6 +3168,8 @@
         "deleteTitle": "Slette kanalen «{{name}}»?",
         "deleteBody_one": "{{count}} profil har den som favoritt; favoritten går tapt.",
         "deleteBody_other": "{{count}} profiler har den som favoritt; favorittene går tapt.",
+        "deleteRules_one": "{{count}} opptaksregel tar opp på denne kanalen; den planlegger ingen flere opptak etterpå.",
+        "deleteRules_other": "{{count}} opptaksregler tar opp på denne kanalen; de planlegger ingen flere opptak etterpå.",
         "deleted": "«{{name}}» er slettet.",
         "groups": "Kanalens grupper",
         "groupHidden": "skjult for seerne",
@@ -3411,14 +3417,6 @@
         "step": "2a · Faste mål i hjemmenettverket",
         "panel": "Mål i hjemmenettverket",
         "intro": "Tillat hvert mål i hjemmenettverket som denne kilden skal kunne nå. Et mål er én adresse med én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000; med «{{wide}}» også et lite nettverk eller et område med porter. Et vertsnavn slår Slouchcat opp ved kontrollen og lagrer adressene som blir funnet.",
-        "own": "Målene dine i {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} med {{ports}}",
-        "ownGroup_other": "{{count}} med {{ports}}",
-        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
-        "takeSingle": "Bruk som mål",
-        "takeNewSingle": "Bruk ny adresse",
         "none": "Ingen mål er tillatt ennå.",
         "label": "Faste mål i hjemmenettverket",
         "fromHostname": "fra {{hostname}}",
@@ -3569,11 +3567,11 @@
           "sender": "Skriv inn avsenderadressen strømmen kommer fra, fra ett av disse nettverkene.",
           "port": "Bruk porten fra samme rad og mottak via UDP eller RTP.",
           "checkWide": "Velg «{{check}}». For et nettverk gir du deretter den andre bekreftelsen. Velg så «{{take}}».",
-          "revokeFirst": "Trekk først tilbake et mål nedenfor som du ikke trenger. Deretter vises «{{add}}» igjen.",
           "several": "Hvert ytterligere mål skriver du inn på samme måte.",
-          "together": "Du kan lagre flere mål samlet, senest {{minutes}} minutter etter den første «{{check}}».",
+          "revokeFirst": "Trekk først tilbake et mål nedenfor som du ikke trenger. Deretter vises «{{add}}» igjen.",
           "saveWizard": "Bekreft tillatelsen og velg «{{next}}». Målene lagres først med «{{apply}}», senest {{minutes}} minutter etter den første «{{check}}».",
           "afterRevoke": "Når du har trukket tilbake et mål, vises «{{add}}» igjen, med trinnene for å skrive inn et mål.",
+          "together": "Du kan lagre flere mål samlet, senest {{minutes}} minutter etter den første «{{check}}».",
           "widenGroup_one": "Målet ditt med {{ports}}: Hvis det ligger kanaler på port {{port}} i nettverket til målet, trekk det tilbake og skriv det inn på nytt med området {{from}}–{{to}}.",
           "widenGroup_other": "De {{count}} målene dine med {{ports}}: Trekk tilbake hvert mål som har kanaler på port {{port}} i nettverket sitt, og skriv det inn på nytt med området {{from}}–{{to}}.",
           "widenFar_one": "Målet ditt med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville hatt flere enn {{span}} porter.",
@@ -3602,10 +3600,18 @@
           "v6": "For IPv6 viser Slouchcat /64-nettverk. Et mål omfatter høyst ett /124-nettverk, altså 16 adresser. Derfor dekker ikke engang {{max}} mål noen gang et helt /64-nettverk. Bruk bare gruppene eller de små nettverkene du virkelig trenger."
         },
         "limitTitle": "Alle {{max}} målene for denne kilden er i bruk",
+        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
         "maxNext": "Trekk tilbake eller fjern et mål først for å legge til et nytt.",
         "interfaceMissing": "Ingen grensesnitt valgt",
         "interfaceMissingBody": "Uten grensesnitt mottar Slouchcat ingenting via UDP, RTP eller multicast for denne kilden, heller ikke fra bekreftede mål.",
-        "summaryNoInterface": "grensesnitt mangler"
+        "summaryNoInterface": "grensesnitt mangler",
+        "own": "Målene dine i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "takeSingle": "Bruk som mål",
+        "takeNewSingle": "Bruk ny adresse"
       },
       "refresh": {
         "byHand": "bare manuelt",
@@ -4221,6 +4227,7 @@
           "cardChecks": "Kontroll av hvilende kanaler",
           "idleCheck": "Kontroller hvilende kanaler",
           "idleCheckHelp": "Favorittkanaler og kanaler med tidsplan før tidsvinduet sitt; én kontroll om gangen, aldri på en kilde det mottas fra akkurat nå.",
+          "idleCheckSix": "Hver 6. time: Slouchcat kontrollerer en favorittkanal opptil fire ganger om dagen.",
           "idleCheckEvery_one": "hver time",
           "idleCheckEvery_other": "hver {{count}}. time",
           "idleCheckOff": "av",
@@ -4233,8 +4240,7 @@
           "toDiagnostics": "Diagnose",
           "saved": "Mottaket er lagret.",
           "sourcesMeta": "Forhåndslasting for {{number}} av {{max}} kilder",
-          "sourcesMetaNone": "Forhåndslasting for ingen kilde",
-          "idleCheckSix": "Hver 6. time: Slouchcat kontrollerer en favorittkanal opptil fire ganger om dagen."
+          "sourcesMetaNone": "Forhåndslasting for ingen kilde"
         },
         "overHalfTitle": "Permanente kanaler og kanaler etter tidsplan bruker mer enn halvparten av inngangene.",
         "overHalfBody": "Kjører en av dem uten seer, gir den plass til nye seere; det permanente mottaket får da hull.",
@@ -4339,9 +4345,9 @@
         "comesBack": "Slouchcat starter den av seg selv så snart en start har vært mulig i 60 sekunder sammenhengende."
       },
       "notPermitted": {
-        "body": "Dette er ikke en driftsforstyrrelse. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
         "title_one": "{{number}} kanal fra «{{name}}» er ikke tillatt.",
         "title_other": "{{number}} kanaler fra «{{name}}» er ikke tillatt.",
+        "body": "Dette er ikke en driftsforstyrrelse. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
         "badge_one": "{{number}} ikke tillatt",
         "badge_other": "{{number}} ikke tillatt",
         "label": "Ikke tillatt",
@@ -4626,15 +4632,22 @@
             "before": "Filsystem ved oppsett",
             "warnTitle": "Mangler en stasjon? Monter den først, ikke sett opp på nytt.",
             "warn": "Mangler en stasjon, er denne mappen disken under. Monter stasjonen og sjekk på nytt. Bekreft bare hvis akkurat denne mappen er den riktige.",
-            "markerWarnTitle": "Bruker en annen server fortsatt mappen?",
-            "markerWarn": "Velg i så fall en annen mappe. Bekreft bare hvis ingen trenger den lenger.",
             "confirmLabel": "Bekreftelse",
             "confirm": "Dette er riktig mappe på riktig stasjon. Slouchcat kan sette den opp for Timeshift.",
             "required": "Bekreft først at riktig stasjon er montert.",
             "changed": "Mappen har endret seg siden kontrollen, for eksempel fordi en stasjon er blitt montert. Sjekk den på nytt.",
+            "markerWarnTitle": "Bruker en annen server fortsatt mappen?",
+            "markerWarn": "Velg i så fall en annen mappe. Bekreft bare hvis ingen trenger den lenger.",
             "rowDrive": "Det kan ikke bevises at det er riktig stasjon.",
             "rowMarker": "Mappen inneholder markørfilen til et annet lagringssted."
           }
+        },
+        "dvr": {
+          "plan": "Planlegg opptak på forhånd",
+          "planHelp": "Bare visning. Hver regel har høyst 50 planlagte opptak i planen; flere følger når tidligere er over.",
+          "planValue_one": "Serier: så langt programdataene rekker ({{count}} dag) · gjentakende: 14 dager",
+          "planValue_other": "Serier: så langt programdataene rekker ({{count}} dager) · gjentakende: 14 dager",
+          "toEpg": "Endre under EPG"
         }
       }
     },
@@ -8375,6 +8388,11 @@
           "name": "Lever påminnelse",
           "description": "Varsler om et program før det starter, i varslene og via varslingskanalene til kontoen.",
           "trigger": "per påminnelse på det valgte tidspunktet"
+        },
+        "livetv_dvr_expand": {
+          "name": "Beregn planlagte opptak fra serier og gjentakende regler",
+          "description": "Planlegger opptakene for serieopptakene og de gjentakende opptakene til alle profiler: Nye sendinger legges til, bortfalte og utelatte fjernes, høyst 50 planlagte opptak per regel. Pågående opptak berøres ikke.",
+          "trigger": "Tidsplan daglig og etter hver avstemming mot nye programdata"
         }
       },
       "tabs": {
@@ -11245,7 +11263,9 @@
         "channelGone": "Kanalen fantes ikke lenger."
       },
       "deletesOn": "Slettes {{date}}",
-      "quota": "Lagringsplass for kontoen: {{used}} av {{total}} brukt"
+      "quota": "Lagringsplass for kontoen: {{used}} av {{total}} brukt",
+      "seriesPlanned": "Serie planlagt",
+      "seriesPlannedLabel": "Serie planlagt, endre"
     },
     "warn": {
       "quota": "Dette opptaket får trolig ikke plass i lagringsplassen til kontoen.",
@@ -11357,6 +11377,245 @@
     "channelProgramme": {
       "noEpg": "Det finnes ingen programdata for denne kanalen.",
       "noDay": "Ingen programdata for denne dagen."
+    },
+    "recordings": {
+      "kind": {
+        "rule": "Fra en regel"
+      },
+      "cancel": {
+        "skipped": "utelatt av deg"
+      },
+      "retention": {
+        "keepLast_one": "Behold den siste episoden",
+        "keepLast_other": "Behold de siste {{count, number}} episodene",
+        "keepAlways_one": "Behold alltid denne episoden (teller ikke som den siste episoden)",
+        "keepAlways_other": "Behold alltid denne episoden (teller ikke blant de {{count, number}} siste)"
+      },
+      "plan": {
+        "insteadSeries": "Ta opp serien i stedet",
+        "insteadTitle": "Ta opp hver sending av denne tittelen i stedet"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} episode",
+        "stack_other": "{{title}} · {{count, number}} episoder",
+        "keepAll": "Alle episoder beholdes",
+        "back": "Alle opptak"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Slutten på programmet er ukjent",
+        "already_recorded": "episoden er allerede tatt opp",
+        "already_scheduled": "episoden er allerede planlagt",
+        "other_channel": "samme program er allerede planlagt på en annen kanal",
+        "rule_limit": "50 opptak er planlagt",
+        "by_profile": "utelatt av deg"
+      },
+      "tabs": "Planlagte opptak",
+      "tab": {
+        "upcoming": "Planlagt",
+        "series": "Serier",
+        "recurring": "Gjentakende"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Gjentakende"
+      },
+      "title": "Serie",
+      "name": "Navn",
+      "filters": "Begrensninger",
+      "when": "Når",
+      "counts": "Planlagt og tatt opp",
+      "caption": {
+        "series": "Serieopptak",
+        "recurring": "Gjentakende opptak"
+      },
+      "profileCaption": "Serieopptak og gjentakende opptak for {{name}}",
+      "profileRules_one": "{{count, number}} regel",
+      "profileRules_other": "{{count, number}} regler",
+      "allChannels": "alle kanaler",
+      "channelGone": "Kanalen er slettet",
+      "keepAll": "behold alle",
+      "keepLast_one": "behold {{count, number}}",
+      "keepLast_other": "behold {{count, number}}",
+      "firstRunOnly": "bare nye episoder",
+      "firstRunOnlyLabel": "Bare nye episoder",
+      "firstRun": {
+        "hint": "Utelater programmer som TV-guiden merker som reprise. Et program uten denne merkingen tas opp.",
+        "locked": "TV-guiden merker ikke reprisene på denne kanalen."
+      },
+      "recurringTime": "{{days}} fra kl. {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} planlagt opptak",
+      "scheduled_other": "{{count, number}} planlagte opptak",
+      "episodesUnknown": "Episodene kan ikke skilles fra hverandre, reprisene tas også opp.",
+      "state": {
+        "suspended": "Hviler: mangler retten «Opptak»",
+        "channel_gone": "Kanalen er slettet"
+      },
+      "next": "Neste opptak: {{when}}",
+      "noNext": "Ingen planlagte opptak i TV-guiden",
+      "padding": "Margin før og etter",
+      "upcomingTitle": "Neste planlagte opptak",
+      "noUpcoming": "Ingen planlagte opptak i TV-guiden akkurat nå.",
+      "limitReached": "Flere planlagte opptak følger.",
+      "skippedTitle": "Hoppet over",
+      "noSkipped": "Ingenting hoppet over.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Endre «{{title}}»",
+      "endAction": "Avslutt",
+      "endLabel": "Avslutt «{{title}}»",
+      "readOnly": "Du kan bare se på denne regelen.",
+      "empty": {
+        "series": "Ingen serieopptak.",
+        "seriesBody": "Åpne et program og velg «Ta opp serie».",
+        "recurring": "Ingen gjentakende opptak."
+      },
+      "origin": {
+        "series": "Serieopptak «{{name}}»",
+        "recurring": "Gjentakende opptak «{{name}}»",
+        "ended": {
+          "series": "Fra et avsluttet serieopptak",
+          "recurring": "Fra et avsluttet gjentakende opptak",
+          "rule": "Fra en avsluttet regel"
+        }
+      },
+      "weekdays": {
+        "label": "Ukedager",
+        "hint": "Ingen valgt: hver dag. Dagen programmet starter, teller.",
+        "daily": "daglig",
+        "range": "{{from}}–{{to}}",
+        "none": "Velg minst én dag."
+      },
+      "window": {
+        "label": "Tidsvindu",
+        "hint": "Starten på programmet teller. Over midnatt går også.",
+        "any": "når som helst",
+        "between": "bare på bestemte tider",
+        "from": "Mellom",
+        "to": "og",
+        "invalid": "Velg to ulike tidspunkter for tidsvinduet."
+      },
+      "keep": {
+        "label": "Behold",
+        "all": "alle",
+        "allEpisodes": "alle episoder",
+        "last_one": "den siste",
+        "last_other": "de siste {{count, number}}",
+        "hint": "Når et nytt opptak er ferdig, sletter Slouchcat det eldste (etter programstart). Mislykte opptak teller ikke.",
+        "drops_one": "Etter lagring slettes {{count, number}} eldre opptak.",
+        "drops_other": "Etter lagring slettes {{count, number}} eldre opptak."
+      },
+      "preview": {
+        "title": "Kommer snart",
+        "empty": {
+          "series": "Ingen passende sending i TV-guiden akkurat nå. Serieopptaket venter på nye planlagte opptak.",
+          "recurring": "Det er ingen planlagte opptak de neste 14 dagene."
+        },
+        "more_one": "og {{count, number}} til",
+        "more_other": "og {{count, number}} til",
+        "size": "omtrent {{size}} per opptak"
+      },
+      "warning": {
+        "dst_gap": "Et planlagt opptak faller i overgangen til sommertid. Et opptak mellom 02:00 og 02:59 starter kl. 03:00.",
+        "overlap": "Et planlagt opptak overlapper med et annet opptak. Begge tas opp."
+      },
+      "refused": {
+        "exists": "Et likt opptak finnes allerede. Ingenting ble endret.",
+        "changed": "Opptaket er endret i mellomtiden. Lukk dialogen og prøv igjen.",
+        "invalid": "Disse opplysningene passer ikke sammen. Sjekk feltene og prøv igjen."
+      },
+      "series": {
+        "title": "Ta opp serie",
+        "changeTitle": "Endre serieopptak",
+        "from": "Med utgangspunkt i {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat tar opp alle programmer med tittelen «{{title}}».",
+        "channels": "Kanaler",
+        "oneChannel": "bare kanalen til dette programmet ({{channel}})",
+        "oneChannelGone": "bare kanalen til dette programmet",
+        "allChannels": "alle kanaler du kan se",
+        "allChannelsHint": "Samme program til samme tid på flere kanaler gir ett planlagt opptak.",
+        "found": "Funnet: {{names}}",
+        "episodes": "Episoder",
+        "episodesKnown": "Episodene gjenkjennes (sesong og episode). Episoder som allerede er tatt opp, hoppes over.",
+        "episodesUnknown": "Episodene kan ikke identifiseres: reprisene tas også opp.",
+        "uncertain": "Bruk også usikre episodeopplysninger",
+        "filters": "Begrensninger for serien",
+        "submit": "Ta opp serie",
+        "end": "Avslutt serieopptak",
+        "saved": "Serieopptaket «{{title}}» er opprettet.",
+        "exists": "Du tar allerede opp serien «{{title}}».",
+        "changed": "Serieopptaket «{{title}}» er lagret."
+      },
+      "repeat": {
+        "label": "Gjenta",
+        "once": "én gang",
+        "daily": "daglig",
+        "workdays": "man–fre",
+        "weekly": "på ukedager"
+      },
+      "recurring": {
+        "intro": "En kanal og et tidsrom, én gang eller gjentakende.",
+        "changeTitle": "Endre gjentakende opptak",
+        "duration": "Varighet i minutter",
+        "durationInvalid": "Varigheten er 1 til {{max, number}} minutter.",
+        "until": "til {{time}}",
+        "untilNextDay": "til {{time}}, slutter dagen etter",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Et gjentakende opptak går til du avslutter det. Planlagte opptak opprettes 14 dager i forveien.",
+        "dst": "Når klokka stilles til sommertid, finnes ikke 02:00 til 02:59: Et opptak i den timen starter kl. 03:00. Varigheten er den samme.",
+        "incomplete": "Velg en kanal, en start, dagene og en varighet.",
+        "end": "Avslutt gjentakende opptak",
+        "saved": "Det gjentakende opptaket «{{title}}» er opprettet.",
+        "exists": "Det gjentakende opptaket «{{title}}» finnes allerede.",
+        "changed": "Det gjentakende opptaket «{{title}}» er lagret."
+      },
+      "end": {
+        "title": {
+          "series": "Avslutt serieopptak",
+          "recurring": "Avslutt gjentakende opptak"
+        },
+        "question": {
+          "series": "Avslutte serieopptaket «{{title}}»?",
+          "recurring": "Avslutte det gjentakende opptaket «{{title}}»?"
+        },
+        "appointments_one": "{{count, number}} planlagt opptak faller bort.",
+        "appointments_other": "{{count, number}} planlagte opptak faller bort.",
+        "running": "Et pågående opptak fortsetter til det er slutt.",
+        "recordings_one": "Ditt {{count, number}} opptak",
+        "recordings_other": "Dine {{count, number}} opptak",
+        "keep": "behold",
+        "delete": "slett også ({{size}})",
+        "confirm": "Avslutt",
+        "done": {
+          "series": "Serieopptaket «{{title}}» er avsluttet.",
+          "recurring": "Det gjentakende opptaket «{{title}}» er avsluttet."
+        },
+        "doneDeleted": {
+          "series_one": "Serieopptaket «{{title}}» er avsluttet, {{count, number}} opptak slettet.",
+          "series_other": "Serieopptaket «{{title}}» er avsluttet, {{count, number}} opptak slettet.",
+          "recurring_one": "Det gjentakende opptaket «{{title}}» er avsluttet, {{count, number}} opptak slettet.",
+          "recurring_other": "Det gjentakende opptaket «{{title}}» er avsluttet, {{count, number}} opptak slettet."
+        }
+      },
+      "skip": {
+        "what": "Hva skal falle bort?",
+        "one": "Utelat bare dette planlagte opptaket",
+        "rule": {
+          "series": "Avslutt hele serieopptaket «{{title}}»",
+          "recurring": "Avslutt hele det gjentakende opptaket «{{title}}»"
+        },
+        "done": "Det planlagte opptaket utelates og kommer ikke tilbake."
+      },
+      "episodes": {
+        "action": "Tøm minnet",
+        "label": "Tøm minnet til «{{title}}»",
+        "hint": "Serien glemmer hvilke episoder den har tatt opp, og planlegger dem igjen der de sendes.",
+        "title": "Tømme minnet?",
+        "question": "Skal «{{title}}» glemme hvilke episoder som allerede er tatt opp?",
+        "kept": "Episoder du fortsatt har som opptak, hoppes over til du sletter dem.",
+        "confirm": "Tøm minnet",
+        "done": "Minnet til «{{title}}» er tomt."
+      }
     }
   }
 }
