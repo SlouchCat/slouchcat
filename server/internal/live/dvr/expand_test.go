@@ -2,13 +2,16 @@ package dvr_test
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/dvr/dvrtest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // The appointments of the rules (stage 6, P4): AK-L-133, -134, -363, the part of -330 «zwei gleiche
@@ -468,5 +471,37 @@ func TestDvrExpandKeyAndMemory(t *testing.T) {
 	}
 	if k := r.column("01KB00000000000000000DONE1", "rule_key").String; k != "ns:1:1.4." {
 		t.Errorf("completed key %q", k)
+	}
+}
+
+// 11 2.1, Z-24: livetv.dvr.expand is queued after reconcile under the key dvr-expand, so several
+// imports make one run; the run plans the rules.
+func TestDvrExpandJob(t *testing.T) {
+	r := newDvxRig(t, nil)
+	q := jobs.NewQueue(r.db.Write, r.clock.Now)
+	reg := jobs.NewRegistry(q, slog.New(slog.DiscardHandler))
+	svc := dvr.NewService(dvr.ServiceOptions{DB: r.db, Recorder: r.rec, Streams: r.streams, Space: r.space, Notifier: r.notes,
+		Channels: r.channels, Programmes: r.progs, Series: r.series, Clock: r.clock, Logger: slog.New(slog.DiscardHandler),
+		Location: dvwZurich, Queue: q})
+	t.Cleanup(svc.Close)
+	svc.RegisterJobs(reg)
+	svc.EnqueueExpand(t.Context())
+	svc.EnqueueExpand(t.Context())
+	var n int
+	if err := r.db.Read.QueryRowContext(t.Context(), `SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`,
+		model.JobLiveDVRExpand).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("%d queued expand jobs, %v", n, err)
+	}
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45))
+	id := r.rule(dvxRule{})
+	ty, ok := reg.Lookup(model.JobLiveDVRExpand)
+	if !ok {
+		t.Fatal("job type not registered")
+	}
+	if err := ty.Handler(t.Context(), &jobs.Job{ID: 1, Type: model.JobLiveDVRExpand}); err != nil {
+		t.Fatal(err)
+	}
+	if rows := r.rows(id); len(rows) != 1 {
+		t.Fatalf("rows after the run %+v", rows)
 	}
 }

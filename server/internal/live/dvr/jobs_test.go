@@ -13,9 +13,9 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// AK-L-288, interpretation Z-18: the recordings bring exactly the two job types livetv.dvr.retention
-// and livetv.dvr.purge; pausing them stops no running recording (the planner is no job, 11 3.1),
-// and a deletion queues one purge run.
+// AK-L-288, interpretation Z-18: the recordings bring exactly the job types livetv.dvr.retention and
+// livetv.dvr.purge, and since stage 6 livetv.dvr.expand (X-6); pausing them stops no running
+// recording (the planner is no job, 11 3.1), and a deletion queues one purge run.
 func TestDvrPlanJobsPauseKeepsRecording(t *testing.T) {
 	r := newDvpRig(t, mpegtstest.Config{}, nil)
 	q := jobs.NewQueue(r.db.Write, r.clock.Now)
@@ -34,7 +34,7 @@ func TestDvrPlanJobsPauseKeepsRecording(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{model.JobLiveDVRPurge, model.JobLiveDVRRetention}; !slices.Equal(names, want) {
+	if want := []string{model.JobLiveDVRExpand, model.JobLiveDVRPurge, model.JobLiveDVRRetention}; !slices.Equal(names, want) {
 		t.Fatalf("job types %v, want %v", names, want)
 	}
 	r.start()
