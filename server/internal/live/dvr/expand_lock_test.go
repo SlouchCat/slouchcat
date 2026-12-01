@@ -92,3 +92,41 @@ func TestDvrExpandNeedsRecordingRight(t *testing.T) {
 		})
 	}
 }
+
+// dvxCountingGuide counts the questions which channels mark reruns.
+type dvxCountingGuide struct {
+	*dvrtest.Series
+	mu    sync.Mutex
+	asked [][]int64
+}
+
+func (g *dvxCountingGuide) MarksReruns(ctx context.Context, ids []int64) (map[int64]bool, error) {
+	g.mu.Lock()
+	g.asked = append(g.asked, ids)
+	g.mu.Unlock()
+	return g.Series.MarksReruns(ctx, ids)
+}
+
+// N-3 of the security review of stage 6: one run asks the guide once per channel which channels
+// mark reruns, not once per rule; the answer still decides «nur Erstausstrahlungen» of each rule.
+func TestDvrExpandRerunsOncePerRun(t *testing.T) {
+	g := &dvxCountingGuide{Series: &dvrtest.Series{}}
+	r := newDvxRig(t, func(o *dvr.ServiceOptions) { o.Series = g })
+	r.channel(2, "Testkanal 2", 0)
+	g.Set(dvxAiring(1, at(1, 20, 15), 45, rerun), dvxAiring(2, at(1, 21, 15), 45))
+	one := r.rule(dvxRule{id: "01KB0000000000000000RULE01", all: true, firstRun: true})
+	two := r.rule(dvxRule{id: "01KB0000000000000000RULE02", profile: 1, account: 1, channel: 2, firstRun: true})
+	if err := r.svc.Expand(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, ids := range g.asked {
+		n += len(ids)
+	}
+	if len(g.asked) != 1 || n != 2 {
+		t.Fatalf("asked %v, want channels 1 and 2 once", g.asked)
+	}
+	if !r.plan(one).FirstRunDetectable || r.plan(two).FirstRunDetectable {
+		t.Fatal("first runs detectable wrong per rule")
+	}
+}

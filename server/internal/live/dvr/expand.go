@@ -70,17 +70,19 @@ func (s *Service) ExpandChannel(ctx context.Context, channelID int64) error {
 // write only WHERE state = 'scheduled'. The service calls it in the request that creates or changes
 // a rule, after its own transaction; it takes rulesMu itself, so the caller must not hold it.
 func (s *Service) expandRule(ctx context.Context, ruleID string) error {
-	return s.expandOne(ctx, ruleID)
+	return s.expandOne(ctx, ruleID, nil)
 }
 
-// expandAll plans the rules of ids one after the other.
+// expandAll plans the rules of ids one after the other. Which channels mark reruns is asked once per
+// run (security review N-3).
 func (s *Service) expandAll(ctx context.Context, ids []string) error {
+	reruns := map[int64]bool{}
 	var errs []error
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.expandOne(ctx, id); err != nil {
+		if err := s.expandOne(ctx, id, reruns); err != nil {
 			s.o.Logger.WarnContext(ctx, "expand live recording rule", "rule_id", id, "err", err)
 			errs = append(errs, err)
 		}
@@ -91,7 +93,7 @@ func (s *Service) expandAll(ctx context.Context, ids []string) error {
 // expandOne plans one rule. The programme guide is read outside the transaction and without
 // rulesMu; the transaction runs under rulesMu (rulesMu, then the transaction, then s.mu), reads the
 // rule again and drops the run when it changed or ended (M-6).
-func (s *Service) expandOne(ctx context.Context, ruleID string) error {
+func (s *Service) expandOne(ctx context.Context, ruleID string, reruns map[int64]bool) error {
 	for range expandTries {
 		row, err := s.read.DvxRule(ctx, ruleID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -105,7 +107,7 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			return nil
 		}
 		now := s.o.Clock.Now()
-		in, err := s.ruleInput(ctx, s.read, r, now)
+		in, err := s.ruleInput(ctx, s.read, r, now, reruns)
 		if errors.Is(err, errUnknownZone) {
 			s.o.Logger.WarnContext(ctx, "live recording rule not planned: zone unknown", "rule_id", ruleID, "tz", r.TZ)
 			return nil
@@ -170,7 +172,7 @@ func (s *Service) planRule(ctx context.Context, q *liveq.Queries, r Rule, now ti
 	if r.Kind == RuleSeries && s.o.Series == nil {
 		return RulePlan{}, nil
 	}
-	in, err := s.ruleInput(ctx, q, r, now)
+	in, err := s.ruleInput(ctx, q, r, now, nil)
 	if err != nil {
 		return RulePlan{}, err
 	}
@@ -229,7 +231,9 @@ type ruleIn struct {
 const seriesHorizon = 60 * 24 * time.Hour
 
 // ruleInput reads the input of a plan; for a series the guide is asked outside any transaction.
-func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now time.Time) (ruleIn, error) {
+// reruns, when not nil, keeps which channels mark reruns over the rules of one run: the guide is
+// asked once per channel and run (security review N-3, without a new index in epg.db, X-4).
+func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now time.Time, reruns map[int64]bool) (ruleIn, error) {
 	loc, err := s.location(r)
 	if err != nil {
 		return ruleIn{}, err
@@ -256,7 +260,7 @@ func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now t
 	if in.airings, err = s.o.Series.Airings(ctx, r.TitleNorm, ids, from, now.Add(seriesHorizon)); err != nil {
 		return ruleIn{}, fmt.Errorf("live series airings: %w", err)
 	}
-	if in.reruns, err = s.o.Series.MarksReruns(ctx, ids); err != nil {
+	if in.reruns, err = s.marksReruns(ctx, ids, reruns); err != nil {
 		return ruleIn{}, fmt.Errorf("live series reruns: %w", err)
 	}
 	if r.ID == "" || s.o.Programmes == nil {
@@ -277,6 +281,36 @@ func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now t
 		}
 	}
 	return in, nil
+}
+
+// marksReruns answers which of the channels ids mark reruns, through the cache of a run when there
+// is one: only the channels it does not know yet are asked.
+func (s *Service) marksReruns(ctx context.Context, ids []int64, cache map[int64]bool) (map[int64]bool, error) {
+	if cache == nil {
+		return s.o.Series.MarksReruns(ctx, ids)
+	}
+	var missing []int64
+	for _, id := range ids {
+		if _, ok := cache[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		got, err := s.o.Series.MarksReruns(ctx, missing)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range missing {
+			cache[id] = got[id]
+		}
+	}
+	out := map[int64]bool{}
+	for _, id := range ids {
+		if cache[id] {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 // seriesChannels are the channels a series plans new appointments on: its channel or every visible
