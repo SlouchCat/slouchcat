@@ -1046,3 +1046,43 @@ type LiveSourceSwitchService interface {
 	// quarantine.
 	SwitchIngestSource(ctx context.Context, channelID int64) error
 }
+
+// LiveSeekService plays a live session from a time of its own session buffer (stage 4, contract
+// 1.51.0, seekLiveSession, 05 4.5, 10 6).
+type LiveSeekService interface {
+	// Seek plays the live session on from at: on the original path a new start position in the same
+	// playlist, with a transcode a new output generation from the keyframe before at (W-1). A time
+	// before the window plays from its start, one after the live edge from the live edge.
+	// model.ErrNotFound for an unknown session, one of another profile and one without the right
+	// «Timeshift» or without a session buffer (the same 404); model.ErrLiveSessionGone,
+	// *model.LiveTooFastError (more than 2 in 10 s), model.ErrTranscodeBusy.
+	Seek(ctx context.Context, session model.Session, liveSessionID string, at time.Time) (model.LiveSession, error)
+}
+
+// LiveStorageService manages the storage location «Timeshift» of the administration (stage 4,
+// contract 1.51.0, LA-16, 10 10). The handlers answer every role but timeshift with 404 before they
+// call it (W-6), so it knows only that role.
+type LiveStorageService interface {
+	// Storage answers the location with its health and use and the orphans: sums only.
+	Storage(ctx context.Context) (model.LiveStorage, error)
+	// Candidates answers the writable mounted folders the location may move to; never a media root
+	// or /config, in sandbox mode only the folder below the cache.
+	Candidates(ctx context.Context) ([]model.LiveStorageCandidate, error)
+	// Validate runs the checks for path: a *model.ValidationError (path not_candidate) for a path
+	// outside Candidates, model.ErrSandbox for a folder other than the one below the cache in
+	// sandbox mode (no write probe there).
+	Validate(ctx context.Context, path string) (model.LiveStorageValidation, error)
+	// SetLocation moves the location to path after every check passed: *model.ValidationError
+	// (path not_candidate, not_responding or the name of the failed check), model.ErrSandbox as
+	// Validate. A folder with a renewal needs its confirmation: *model.ValidationError
+	// (confirmation required or changed), before anything is written.
+	SetLocation(ctx context.Context, path, confirmation string) (model.LiveStorageLocation, error)
+	// SetReserve changes the reserve of the location (LTV-019.13); nil fields keep their value.
+	// *model.ValidationError (reserve.bytes, reserve.pct out_of_range); a location that is not set
+	// up is *model.LiveConflictError no_location.
+	SetReserve(ctx context.Context, u model.LiveStorageReserveUpdate) (model.LiveStorageLocation, error)
+	// Check checks the location now and answers it with its health.
+	Check(ctx context.Context) (model.LiveStorageLocation, error)
+	// Cleanup removes the files of ended session buffers now and answers what it removed.
+	Cleanup(ctx context.Context) (model.LiveStorageCleanup, error)
+}

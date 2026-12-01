@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
@@ -58,7 +59,7 @@ class Media3Engine(
     withSession: Boolean = true,
     /** What it plays: video (stage 5), spoken audio or music (stage 7: audio focus, wake lock, jumps). */
     private val kind: EngineKind = EngineKind.Video,
-) : PlayerEngine {
+) : PlayerEngine, LiveTimeline {
     private val signals = MutableSharedFlow<EngineSignal>(extraBufferCapacity = 64)
     override val events: Flow<EngineSignal> = signals.asSharedFlow()
 
@@ -139,6 +140,11 @@ class Media3Engine(
                     // Live TV: the playlist moved on under the position (a pause, a stall). Media3's
                     // documented way: continue at the window's default position (`05` 5.3).
                     if (continuesLive(live, error.errorCode)) {
+                        // With a session buffer (stage 4) the controller goes on at the window's start.
+                        if (timeShift) {
+                            windowLefts.tryEmit(current)
+                            return
+                        }
                         player.seekToDefaultPosition()
                         player.prepare()
                         return
@@ -155,6 +161,36 @@ class Media3Engine(
 
     /** The media plays live TV: «behind the live window» continues instead of failing. */
     private var live = false
+
+    /** Live TV with a session buffer: «behind the live window» goes to [windowLeft] (stage 4). */
+    private var timeShift = false
+    private val windowLefts = MutableSharedFlow<Long>(extraBufferCapacity = 8)
+    override val windowLeft: Flow<Long> = windowLefts.asSharedFlow()
+
+    override fun setTimeShift(on: Boolean) {
+        timeShift = on
+    }
+
+    /** The current window of a live item with its program date-time (`16` Matrix F); `null` else. */
+    override fun liveWindow(): LiveWindow? {
+        if (!live || !player.isCurrentMediaItemLive) return null
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return null
+        val window = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        val start = window.windowStartTimeMs
+        val duration = window.durationMs
+        if (start == C.TIME_UNSET || duration == C.TIME_UNSET) return null
+        return LiveWindow(startMs = start, endMs = start + duration, positionMs = start + player.currentPosition)
+    }
+
+    override fun seekToDate(dateMs: Long): Boolean {
+        val window = liveWindow() ?: return false
+        if (dateMs < window.startMs || dateMs > window.endMs) return false
+        player.seekTo(dateMs - window.startMs)
+        return true
+    }
+
+    override fun seekToLiveEdge() = player.seekToDefaultPosition()
 
     override fun load(media: EngineMedia, startMs: Long, play: Boolean, load: Long) {
         current = load

@@ -12,6 +12,7 @@ import com.slouchcat.core.api.generated.infrastructure.ServerException
 import com.slouchcat.core.api.generated.infrastructure.Success
 import com.slouchcat.core.api.generated.models.LiveHeartbeat
 import com.slouchcat.core.api.generated.models.LiveHeartbeatRequest
+import com.slouchcat.core.api.generated.models.LiveSeekRequest
 import com.slouchcat.core.api.generated.models.LiveSession
 import com.slouchcat.core.api.generated.models.LiveSessionRequest
 import com.slouchcat.core.api.generated.models.LiveTuneRequest
@@ -42,8 +43,17 @@ interface LiveServer {
     /**
      * `heartbeatLiveSession`: every `heartbeatSeconds`; 410 `live_session_gone` when the session
      * ended. [zapUiOpen]: the channel list or the zap overlay of the player is open (sent only then).
+     * [positionDateTime]: where playback stands in the session buffer, Unix ms (contract 1.51.0, only
+     * with a buffer; an older server ignores it).
      */
-    suspend fun heartbeat(sessionId: String, playing: Boolean, zapUiOpen: Boolean = false): ApiResult<LiveHeartbeat>
+    suspend fun heartbeat(sessionId: String, playing: Boolean, zapUiOpen: Boolean = false, positionDateTime: Long? = null): ApiResult<LiveHeartbeat>
+
+    /**
+     * `seekLiveSession` (contract 1.51.0, `05` 4.5): play from [positionDateTime] of the own session
+     * buffer; a transcoded session starts its transcode there again and answers a new list. 404
+     * without the right or a buffer, 429 `live_too_fast` after two in ten seconds.
+     */
+    suspend fun seek(sessionId: String, positionDateTime: Long): ApiResult<LiveSession>
 
     /** `endLiveSession`. */
     suspend fun end(sessionId: String): ApiResult<Unit>
@@ -72,9 +82,11 @@ class ApiLiveServer(
         it.tuneLiveSessionWithHttpInfo(sessionId, LiveTuneRequest(channelId = channelId, direction = direction, zapList = zapList)).timed("tune")
     }
 
-    override suspend fun heartbeat(sessionId: String, playing: Boolean, zapUiOpen: Boolean) =
+    override suspend fun heartbeat(sessionId: String, playing: Boolean, zapUiOpen: Boolean, positionDateTime: Long?) =
         // Closed is absent (the contract's default): the request of a closed list is the one of 1.49.0.
-        live { it.heartbeatLiveSession(sessionId, LiveHeartbeatRequest(playing = playing, zapUiOpen = if (zapUiOpen) true else null)) }
+        live { it.heartbeatLiveSession(sessionId, LiveHeartbeatRequest(playing = playing, positionDateTime = positionDateTime, zapUiOpen = if (zapUiOpen) true else null)) }
+
+    override suspend fun seek(sessionId: String, positionDateTime: Long) = live { it.seekLiveSession(sessionId, LiveSeekRequest(positionDateTime = positionDateTime)) }
 
     override suspend fun end(sessionId: String) = live { it.endLiveSession(sessionId) }
 

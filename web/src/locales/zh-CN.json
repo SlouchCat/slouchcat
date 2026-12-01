@@ -2479,7 +2479,8 @@
           "channels_without_epg_other": "{{count}} 个已启用的频道没有节目数据。",
           "reminders_paused": "提醒正在等待：任务类型“发送提醒”已暂停。",
           "channel_deferred": "{{channel}} 自 {{time}} 起已推迟：{{reason}}一有空位，Slouchcat 就会自动启动它。",
-          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。"
+          "source_not_permitted_other": "“{{source}}”的 {{count, number}} 个频道未获允许。只有在你允许访问家庭网络中的目标后才能观看。",
+          "storage_problem": "存储位置“时移”自 {{time}} 起出现问题。"
         },
         "link": {
           "diagnostics": "打开诊断",
@@ -2489,9 +2490,16 @@
           "mapping": "打开对应关系",
           "jobs": "打开后台任务",
           "streams": "打开串流",
-          "reception": "打开接收"
+          "reception": "打开接收",
+          "storage": "打开存储"
         },
-        "all": "电视直播中的全部"
+        "all": "电视直播中的全部",
+        "storage": {
+          "low": "存储位置“时移”自 {{time}} 起空间几乎已满。",
+          "full": "存储位置“时移”自 {{time}} 起已满。不会再新建缓冲区，直播会继续播放。",
+          "missing": "自 {{time}} 起找不到存储位置“时移”。不会再新建缓冲区，直播会继续播放。",
+          "unwritable": "存储位置“时移”自 {{time}} 起无法写入。不会再新建缓冲区，直播会继续播放。"
+        }
       },
       "overview": {
         "title": "电视直播",
@@ -2510,7 +2518,9 @@
           "transcodes_other": "{{number}} 个转换",
           "targets": "家庭网络中的固定目标",
           "targetsNote_other": "涉及 {{number}} 个源",
-          "ingestsDeferred_other": "其中 {{number}} 个已推迟"
+          "ingestsDeferred_other": "其中 {{number}} 个已推迟",
+          "timeshift": "时移",
+          "timeshiftNote_other": "{{number}} 个缓冲区运行中"
         },
         "state": {
           "ready": "就绪",
@@ -2533,7 +2543,9 @@
           "ringOf": "{{used}} / {{budget}}",
           "missing": "–（此系统上不可用）",
           "precaution": "预防性接收",
-          "precautionValue_other": "{{number}} 个无观众的接收端"
+          "precautionValue_other": "{{number}} 个无观众的接收端",
+          "timeshift": "时移缓冲区",
+          "timeshiftOf": "时移缓冲区：{{usage}}"
         },
         "epg": {
           "title": "节目数据",
@@ -2862,6 +2874,9 @@
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
         "deleted": "已删除“{{name}}”。",
+        "blockedLocal_other": "{{number}} 个频道指向家庭网络中未获允许的目标。",
+        "blockedLocalBody_other": "目标获得允许后，才能观看相关频道。",
+        "blockedLocalPast_other": "这次导入中，有 {{number}} 个频道指向家庭网络中未获允许的目标。",
         "held": {
           "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
           "renamed_other": "新列表中 {{before}} 个频道里有 {{after}} 个同时改了名称。Slouchcat 已暂缓该列表，没有做任何更改。",
@@ -2880,10 +2895,7 @@
         },
         "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
         "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。",
-        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。",
-        "blockedLocal_other": "{{number}} 个频道指向家庭网络中未获允许的目标。",
-        "blockedLocalBody_other": "目标获得允许后，才能观看相关频道。",
-        "blockedLocalPast_other": "这次导入中，有 {{number}} 个频道指向家庭网络中未获允许的目标。"
+        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。"
       },
       "channels": {
         "title": "频道",
@@ -3143,7 +3155,8 @@
         },
         "nextSource": "切换源",
         "nextSourceLabel": "{{name}}：切换到下一个源",
-        "switching": "{{name}} 正在切换到下一个源。"
+        "switching": "{{name}} 正在切换到下一个源。",
+        "shifted": "时移中"
       },
       "diagnostics": {
         "title": "监控和诊断",
@@ -3268,6 +3281,13 @@
       "netTargets": {
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
+        "intro": "请逐一允许此源可以访问的家庭网络目标。一个目标是一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000；通过“{{wide}}”，也可以是一个小网段或一个端口范围。Slouchcat 会在检查时解析主机名，并保存找到的地址。",
+        "own": "你在 {{network}} 中的目标：{{groups}}。",
+        "ownGroup_other": "{{count}} 个使用{{ports}}",
+        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
+        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
+        "takeSingle": "设为目标",
+        "takeNewSingle": "采用新地址",
         "none": "尚未允许任何目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
@@ -3439,14 +3459,7 @@
         "maxNext": "要添加新目标，请先撤销或移除一个目标。",
         "interfaceMissing": "未选择网络接口",
         "interfaceMissingBody": "没有网络接口时，Slouchcat 不会为此源通过 UDP、RTP 或组播接收任何内容，即使来自已确认的目标也是如此。",
-        "summaryNoInterface": "缺少网络接口",
-        "intro": "请逐一允许此源可以访问的家庭网络目标。一个目标是一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000；通过“{{wide}}”，也可以是一个小网段或一个端口范围。Slouchcat 会在检查时解析主机名，并保存找到的地址。",
-        "own": "你在 {{network}} 中的目标：{{groups}}。",
-        "ownGroup_other": "{{count}} 个使用{{ports}}",
-        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
-        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
-        "takeSingle": "设为目标",
-        "takeNewSingle": "采用新地址"
+        "summaryNoInterface": "缺少网络接口"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -4133,6 +4146,283 @@
         "waiting_other": "{{number}} 个频道正在等待",
         "stillWaiting_other": "仍有 {{number}} 个频道在等待许可。",
         "stillWaitingAll_other": "包括已关闭的频道：{{number}} 个。"
+      },
+      "storage": {
+        "title": "时移与存储",
+        "intro": "设置观众最多能回退多久、缓冲区占用多少空间，以及存放在哪里。这里只显示合计，绝不会显示任何个人资料的缓冲区。",
+        "tabs": {
+          "label": "视图",
+          "timeshift": "时移",
+          "storage": "存储"
+        },
+        "toStorage": "前往存储",
+        "health": {
+          "ready": "就绪",
+          "low": "几乎已满",
+          "full": "已满",
+          "missing": "找不到",
+          "unwritable": "无法写入"
+        },
+        "problem": {
+          "low": {
+            "title": "存储位置“时移”几乎已满",
+            "body": "可用空间已接近预留空间。请腾出空间，或选择更大的驱动器。时移目前仍可正常使用。"
+          },
+          "full": {
+            "title": "存储位置“时移”已满",
+            "body": "可用空间已降到预留空间。Slouchcat 会缩短最大的缓冲区，但绝不少于 5 分钟。如果空间不足以让每个缓冲区保留 5 分钟，个别缓冲区会结束，在其中落后观看或已暂停的观众会跳回直播。新的观众将在没有时移的情况下观看。直播会继续播放。请腾出空间：空间充足满 60 秒后，会自动创建新的缓冲区。"
+          },
+          "missing": {
+            "title": "找不到存储位置“时移”",
+            "body": "Slouchcat 找不到该文件夹、它的标记文件（Slouchcat 靠它认出该文件夹），或之前设置时所用的驱动器。可能是某个驱动器没有挂载。Slouchcat 既不会写入底层磁盘，也不会写入任何其他文件夹。所有人都会在没有时移的情况下继续观看直播。驱动器恢复 60 秒后，会自动创建新的缓冲区。如果缺少驱动器，请先挂载它。如果只是缺少标记文件（例如清空缓存之后），请用“更改位置…”重新设置该位置。"
+          },
+          "unwritable": {
+            "title": "存储位置“时移”无法写入",
+            "body": "Slouchcat 无法在该文件夹中创建文件，也不会改用其他文件夹。所有人都会在没有时移的情况下继续观看直播。请检查文件夹的权限。该位置恢复正常满 60 秒后，会自动创建新的缓冲区。"
+          },
+          "notResponding": {
+            "title": "存储位置“时移”无响应",
+            "body": "驱动器已超过 20 秒没有响应，例如网络共享卡住了。在此期间不会产生新的缓冲区片段，也不会创建新的缓冲区。直播会继续播放。如果超过 75 秒仍无响应，该位置将被视为缺失，其缓冲区会结束。"
+          }
+        },
+        "minutes_other": "{{count}} 分钟",
+        "hours_other": "{{count}} 小时",
+        "timeshift": {
+          "principleTitle": "每位观众都有自己的缓冲区",
+          "principle": "缓冲区从观众开始收看时建立。切换频道和播放结束时，Slouchcat 会将其删除。没有共享缓冲区，也没有存档。用于快速切换频道的简短的启动缓冲（15 秒，分段较长时最多 30 秒）是独立的，其长度无法设置。",
+          "figures": "时移概况",
+          "buffers": "运行中的缓冲区",
+          "buffersNote": "每位观众一个",
+          "used": "已占用",
+          "usedNote": "上限 {{cap}}",
+          "full": "一个装满的缓冲区",
+          "fullValue": "约 {{size}}",
+          "fullNote": "按 8 Mbit/s 计为 {{duration}}",
+          "fits": "总共可容纳",
+          "fitsValue_other": "{{number}} 个装满的缓冲区",
+          "fitsNote": "包括运行中的缓冲区，受上限和空间限制",
+          "card": "设置",
+          "maxMinutes": "每位观众的最长时移时长",
+          "maxMinutesHelp": "观众最多能回退这么久，但绝不会早于其开始收看的时刻。更改立即生效，对运行中的缓冲区同样有效。",
+          "factory": "{{value}}（默认）",
+          "cap": "所有缓冲区的上限",
+          "capHelp": "所有缓冲区加起来最多占用这么多空间。默认取较小的值：50 GB，或设置存储位置时可用空间的 20%。",
+          "capFactory": "默认",
+          "capFactoryValue": "默认（{{size}}）",
+          "capOwn": "自定义值",
+          "capGb": "自定义上限（GB）",
+          "capRoom": "该驱动器最多可为缓冲区提供 {{room}}，预留空间已扣除。",
+          "capRange": "请以 GB 为单位输入上限，至少为 {{min}}。",
+          "capAboveTitle": "上限大于可用空间",
+          "capAbove": "缓冲区最多只有 {{room}} 的空间。你仍然可以保存这个上限。预留空间会先生效：Slouchcat 绝不会写入必须保持空闲的空间。",
+          "reached": "达到上限时",
+          "rights": "谁可以使用时移",
+          "rightsHelp": "按账户设置；账户的各个个人资料由主个人资料决定。",
+          "rightsValue_other": "{{count}} 个启用电视直播的账户中有 {{number}} 个",
+          "toAccounts": "前往账户",
+          "saved": "时移设置已保存。",
+          "missing": "此服务器不提供时移设置。",
+          "reachedSummary": "绝不少于 5 分钟，先处理最大的缓冲区",
+          "principleSummary": "每位观众一个缓冲区，没有存档",
+          "reachedShorten": "Slouchcat 会先删除最大缓冲区中最旧的片段，然后再处理当时最大的缓冲区，但绝不少于 5 分钟。受影响的观众会看到更短的回退范围。",
+          "reachedEnd": "如果空间不足以让每个缓冲区保留 5 分钟，Slouchcat 会结束个别缓冲区，从最大的开始。在其中落后观看或已暂停的观众会跳回直播。",
+          "reachedWait": "如果空间足够让每个缓冲区保留 5 分钟，但不够写入下一个片段，Slouchcat 会暂停写入新片段，直到重新有可用空间。缓冲区不会因此被缩短。",
+          "reachedNew": "只有当每个缓冲区都有 5 分钟的空间外加一些余量时，新的观众才会获得缓冲区。否则他们会在没有时移的情况下观看；这样就绝不会因为他们而结束正在运行的缓冲区。",
+          "reachedLive": "无论如何，直播都会继续播放。",
+          "shorterTitle": "运行中的缓冲区会变短",
+          "shorter": "保存时，Slouchcat 会删除运行中的缓冲区里早于 {{duration}} 的所有内容。",
+          "capBelowTitle": "上限低于缓冲区目前占用的空间",
+          "capBelow": "缓冲区目前占用 {{used}}。保存时，Slouchcat 会删除它们最旧的片段，从最大的缓冲区开始，且绝不少于 5 分钟。如果这样还不够，个别缓冲区会结束。直播会继续播放。"
+        },
+        "location": {
+          "startBuffer": "启动缓冲",
+          "startBufferHelp": "启动缓冲始终在内存中。只能设置它的大小，没有存储位置。",
+          "changeSize": "更改大小",
+          "place": "位置",
+          "memory": "服务器内存",
+          "startBufferUsage": "启动缓冲的占用",
+          "timeshiftUsage": "时移缓冲区的占用",
+          "usageOf": "上限 {{max}}，已用 {{used}}",
+          "timeshift": "时移",
+          "since": "{{state}}，自 {{time}} 起",
+          "kind": "类型",
+          "kinds": {
+            "memory": "内存盘（tmpfs）",
+            "network": "网络驱动器（{{type}}）",
+            "unknown": "未知",
+            "local": "本地驱动器（{{type}}）"
+          },
+          "free": "驱动器上的可用空间",
+          "freeOf": "共 {{total}}，可用 {{free}}",
+          "reserve": "预留空间（始终保持空闲）",
+          "buffers": "运行中的缓冲区",
+          "lastCheck": "上次检查",
+          "check": "检查",
+          "checking": "正在检查…",
+          "checked": "已检查存储位置“时移”：{{state}}。",
+          "change": "更改位置…",
+          "changeCap": "更改上限",
+          "none": "尚未为时移设置存储位置。新的观众将在没有时移的情况下观看。请选择一个文件夹。",
+          "notResponding": "无响应"
+        },
+        "limits": {
+          "title": "预留空间与已满的驱动器",
+          "summary": "{{reserve}} 保持空闲",
+          "reserve": "预留空间是驱动器上始终保持空闲的空间，确保服务器和其他程序能继续运行。你可以在“限制”中设置；默认为 5 GB 与驱动器 5% 中较大的值。低于此值时，Slouchcat 不再写入新的缓冲区片段：它会缩短最大的缓冲区，但绝不少于 5 分钟；如果还不够，个别缓冲区会结束。",
+          "warn": "可用空间低于预留空间再加驱动器 10% 时，Slouchcat 会发出警告。此阈值是固定的。",
+          "fallback": "Slouchcat 只会写入你选择的文件夹。文件夹已满或找不到时，它不会改用其他位置：直播会在没有时移的情况下继续播放，管理员会收到通知。"
+        },
+        "reserve": {
+          "title": "限制",
+          "bytes": "始终保留的空闲空间：时移（GB）",
+          "bytesHelp": "默认 5 GB。两个值中较大的那个保持空闲。",
+          "pct": "始终保留的空闲空间：时移（驱动器的 %）",
+          "pctHelp": "默认 5%。0 到 50 之间的整数。",
+          "inForce": "这样，此驱动器上会保留 {{size}} 空闲。",
+          "range": "请将 GB 输入为不小于 0 的数字（最多三位小数），并将比例输入为 0 到 {{max}} 之间的整数。",
+          "saved": "时移的预留空间已保存。",
+          "noRoomTitle": "按此预留空间，已没有可供时移使用的空间",
+          "noRoom": "新的观众将在没有时移的情况下观看，正在运行的缓冲区也不再写入新内容。",
+          "noneTitle": "无预留空间",
+          "none": "设为 0 GB 和 0% 时，时移可能占满整个驱动器。如果文件夹位于缓存中，影片转码和下载也将没有空间。"
+        },
+        "cleanup": {
+          "title": "清理",
+          "none": "没有孤立文件",
+          "orphans": "孤立文件：{{size}}",
+          "last": "上次 {{time}}",
+          "body": "崩溃后可能会残留缓冲区文件。Slouchcat 会在启动时自动删除，其余情况下会在 60 秒无播放后自动删除。它绝不会动运行中的缓冲区或不属于 Slouchcat 的文件。",
+          "run": "立即清理",
+          "running": "正在清理…",
+          "done_other": "已删除 {{number}} 个孤立缓冲区（{{size}}）。",
+          "doneNone": "没有需要清理的内容。",
+          "notResponding": "有一个存储位置没有响应。那里可能还留有文件；它恢复响应后，Slouchcat 会立即清理。"
+        },
+        "move": {
+          "title": "更改存储位置“时移”",
+          "stepsLabel": "步骤",
+          "steps": {
+            "folder": "新文件夹",
+            "checks": "检查",
+            "contents": "运行中的缓冲区",
+            "confirm": "确认"
+          },
+          "heading": "第 {{n}} 步，共 {{total}} 步 · {{step}}",
+          "folderHelp": "可以选择在容器中以可写方式挂载的文件夹。在更改任何内容之前，Slouchcat 会先检查所选文件夹。",
+          "folders": "时移可用的文件夹",
+          "current": "当前位置",
+          "freeOn": "可用 {{free}}",
+          "empty": "未找到文件夹。",
+          "onlyCurrent": "容器中没有其他以可写方式挂载的文件夹。请在 Compose 文件中挂载一个文件夹，然后重启容器。",
+          "sandboxTitle": "测试模式下只能使用缓存文件夹",
+          "sandbox": "此服务器是一个副本。为避免触及原服务器的文件夹，时移在这里只能使用此服务器的缓存文件夹。",
+          "checking": "Slouchcat 正在检查文件夹…",
+          "allPassed": "所有检查均已通过。",
+          "passedWithHint": "所有检查均已通过，但有提示。",
+          "failed_other": "有 {{number}} 项检查未通过。",
+          "result": {
+            "ok": "已通过：",
+            "failed": "未通过：",
+            "warning": "通过但有提示：",
+            "skipped": "未检查：",
+            "doubt": "无法证明："
+          },
+          "check": {
+            "writable": "文件夹存在且可写",
+            "space": "可用空间充足",
+            "kind": "已识别驱动器类型",
+            "mounted": "驱动器已挂载",
+            "not_media": "既不是媒体文件夹，也不是 /config",
+            "not_same": "不是当前位置",
+            "other": "其他检查（{{name}}）"
+          },
+          "spaceDetail": "可用 {{free}}，其中 {{reserve}} 始终保持空闲",
+          "whyTitle": "你可以这样做",
+          "again": "重新检查",
+          "code": {
+            "missing": "Slouchcat 找不到该文件夹，或无法打开。",
+            "unwritable": "Slouchcat 无法在该文件夹中创建文件。",
+            "below_reserve": "可用空间没有超过预留空间。",
+            "not_mounted": "这里没有挂载驱动器。Slouchcat 绝不会写入底层磁盘。",
+            "media": "该文件夹与某个媒体库的文件夹重叠。",
+            "config": "该文件夹与 /config 重叠。",
+            "same": "时移已经存放在这个文件夹中，即使路径不同。",
+            "other": "检查未通过（{{code}}）。",
+            "other_server": "该文件夹中有另一个存储位置的缓冲区，可能来自另一台服务器。",
+            "not_responding": "驱动器已 20 秒没有响应。",
+            "belowReserveNumbers": "仅剩 {{free}} 可用，但必须始终保留 {{reserve}} 空闲。"
+          },
+          "tmpfsTitle": "内存盘：仅适用于较短的缓冲区和少量观众",
+          "tmpfs": "其内容会计入容器的内存。{{size}} 中扣除预留空间后剩余 {{room}}，上限允许 {{cap}}。按 8 Mbit/s 计算，约可容纳 {{minutes}} 分钟，所有观众合计。",
+          "networkTitle": "网络驱动器：可行，但不推荐",
+          "network": "如果连接短暂中断，缓冲区会出现缺口。建议在服务器中使用 SSD。",
+          "contents": "运行中的缓冲区会留在旧位置，直到结束。新的缓冲区建立在新位置。",
+          "capAgain": "如果使用的是默认上限，Slouchcat 会针对新位置重新计算。",
+          "old": "原位置",
+          "new": "新位置",
+          "confirm": "从现在起，时移会将新的缓冲区写入这个文件夹：",
+          "next": "下一步",
+          "submit": "更改位置",
+          "submitting": "正在更改…",
+          "done": "时移现已存放在 {{path}}。",
+          "notCandidate": "这个文件夹已无法选择。请返回重新选择。",
+          "changed": "这个文件夹已无法通过检查。请返回重新检查。",
+          "skippedDetail": "因另一项检查未通过而未检查",
+          "renew": {
+            "label": "在此重新设置",
+            "check": "找不到该位置，可以重新设置",
+            "contents": "Slouchcat 会在这个文件夹中创建新的标记文件，这是一个用来认出该文件夹的小文件。缺失的位置上已没有运行中的缓冲区。该位置恢复正常满 60 秒后，会自动创建新的缓冲区。",
+            "confirm": "Slouchcat 将在这个文件夹中重新设置时移：",
+            "submit": "重新设置",
+            "submitting": "正在设置…",
+            "done": "已在 {{path}} 重新设置时移。",
+            "title": "重新设置存储位置“时移”",
+            "steps": {
+              "folder": "文件夹",
+              "checks": "检查",
+              "contents": "将会发生什么",
+              "confirm": "重新设置"
+            }
+          },
+          "fix": {
+            "missing": "请创建该文件夹或将其挂载到容器中，然后重新检查。",
+            "unwritable": "请检查该文件夹的权限，以及是否以只读方式挂载。",
+            "below_reserve": "请在驱动器上腾出空间、在“限制”中降低预留空间，或选择更大的驱动器。",
+            "not_mounted": "请挂载该驱动器并将其提供给容器，然后重新检查。",
+            "media": "请选择媒体库以外的文件夹。",
+            "config": "请选择 /config 以外的文件夹。",
+            "same": "这里不会有任何变化。请选择其他文件夹。",
+            "other_server": "请选择其他文件夹。Slouchcat 绝不会接管含有其他位置缓冲区的文件夹，即使确认也不行。",
+            "not_responding": "请检查与驱动器或网络共享的连接，然后重新检查。",
+            "other": "请在服务器上解决此问题后重新检查，或选择其他文件夹。"
+          },
+          "notResponding": "驱动器没有响应。请检查连接，然后重新检查该文件夹。",
+          "notRespondingNote": "无响应",
+          "needsConfirmation": "并非所有内容都能证明。该文件夹需要你确认。",
+          "renewal": {
+            "titleDrive": "挂载的驱动器正确吗？",
+            "titleMarker": "该文件夹属于另一个存储位置",
+            "reason": {
+              "no_proof": "缺少 Slouchcat 用来认出该文件夹的标记文件。驱动器的类型和设备编号一致，但这证明不了什么：另一块磁盘也可能获得了这个编号。",
+              "other_device": "缺少标记文件，而且驱动器的设备编号与设置时不同。这可能是另一块磁盘，也可能是重新挂载后的同一块磁盘。",
+              "other_file_system": "文件系统与设置时不同。通常是网络驱动器缺失、露出了下面的本地磁盘时会出现这种情况。",
+              "other_marker": "该文件夹中有另一个存储位置的标记文件，可能来自另一台服务器。其中没有缓冲区。",
+              "other": "无法确定该文件夹与设置时是同一个。"
+            },
+            "now": "当前文件系统",
+            "before": "设置时的文件系统",
+            "warnTitle": "缺少驱动器？请先挂载，不要重新设置。",
+            "warn": "如果缺少驱动器，这个文件夹就位于它下面的磁盘上。请挂载驱动器后重新检查。只有确定正是这个文件夹时才确认。",
+            "confirmLabel": "确认",
+            "confirm": "这是正确驱动器上的正确文件夹。Slouchcat 可以将它设置为时移的存储位置。",
+            "required": "请先确认挂载的驱动器正确。",
+            "changed": "自检查以来该文件夹已发生变化，例如挂载了某个驱动器。请重新检查。",
+            "markerWarnTitle": "是否还有其他服务器在使用该文件夹？",
+            "markerWarn": "那就请选择其他文件夹。只有确定已无人需要它时才确认。",
+            "rowDrive": "无法证明这是正确的驱动器。",
+            "rowMarker": "该文件夹中有另一个存储位置的标记文件。"
+          }
+        }
       }
     },
     "editor": {
@@ -5976,6 +6266,9 @@
       },
       "liveReception": {
         "title": "接收"
+      },
+      "liveStorage": {
+        "title": "时移与存储"
       }
     },
     "server": {
@@ -6943,7 +7236,14 @@
         "chip": "电视直播",
         "help": "此账户可以使用电视直播。主个人资料为其下的个人资料做决定。",
         "revoke": "保存时，这些个人资料正在进行的电视直播播放将会结束。",
-        "noAgeCheck": "电视直播没有年龄检查。如果主个人资料允许，设有年龄限制的个人资料也能看到所有频道。"
+        "noAgeCheck": "电视直播没有年龄检查。如果主个人资料允许，设有年龄限制的个人资料也能看到所有频道。",
+        "on": "开",
+        "off": "关",
+        "summaryOn": "开 · 时移：{{state}}",
+        "timeshift": "时移",
+        "timeshiftHelp": "可暂停和回退，最多回到开始收看的时刻。",
+        "timeshiftLocked": "时移需要“电视直播”。请先开启电视直播。",
+        "timeshiftRevoke": "保存时，Slouchcat 会删除这些个人资料正在运行的缓冲区。正在观看的人会继续观看直播。"
       }
     },
     "backup": {
@@ -10382,6 +10682,8 @@
       "keys": {
         "title": "直播播放器中的按键",
         "zap": "下一个或上一个频道，也可用 Page Up 和 Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "此编号的频道",
         "list": "频道列表",
         "info": "当前和接下来的节目信息",
@@ -10392,13 +10694,32 @@
         "quality": "画质",
         "help": "此帮助",
         "back": "关闭菜单，否则退出播放器",
-        "guide": "在画面上显示节目指南"
+        "guide": "在画面上显示节目指南",
+        "pause": "暂停或继续，也可用空格键",
+        "seek": "后退或前进 10 秒，按住 Shift 为 60 秒",
+        "toLive": "回到直播，也可用 End 键"
       },
       "listFiltered": "已筛选的列表",
       "audioButton": "音频：{{track}}",
       "qualityButton": "画质：{{quality}}",
       "audioOmitted": "此频道的声音需要转换，但此服务器上没有用于转换的隔离环境。画面将无声播放。",
-      "guide": "节目指南"
+      "guide": "节目指南",
+      "seekBar": "时移",
+      "position": "{{time}}，落后直播 {{offset}}",
+      "positionLive": "{{time}}，直播",
+      "positionPaused": "{{time}}，已暂停，落后直播 {{offset}}",
+      "shiftedPill": "−{{offset}} · 回到直播",
+      "shiftedLabel": "{{pill}}，落后直播 {{offset}}",
+      "pausedPill": "已暂停 · −{{offset}}",
+      "pausedLabel": "{{pill}}，落后直播 {{offset}}，回到直播",
+      "sinceMax": "自 {{time}} 起（最长 {{duration}}）",
+      "liveEdge": "直播 {{time}}",
+      "positionAt": "播放位置 {{time}}",
+      "programmeFrom": "{{time}} 起 {{title}}",
+      "later": "{{time}}（稍后）",
+      "programmeProgress": "节目进度",
+      "seeking": "正在跳转到 {{time}}…",
+      "shortened": "时移已缩短：现在最多可回退到 {{time}}。"
     },
     "errors": {
       "unreachable": "目前无法连接 {{channel}}。Slouchcat 会继续尝试。",
@@ -10428,9 +10749,13 @@
     "zap": {
       "confirm": "你落后直播 {{offset}}。切换频道会丢失这段时间。",
       "pressAgain": "再按一次即可切换",
+      "pressKeyAgain": "再按一次即可切换：{{key}}",
       "switch": "切换",
       "stay": "留在此处",
-      "dontAsk": "不再询问"
+      "dontAsk": "不再询问",
+      "title": "切换到 {{channel}}？",
+      "confirmPaused": "播放已暂停，落后直播 {{offset}}。切换频道会丢失这段时间。",
+      "thisDevice": "仅对此设备有效。"
     },
     "rec": {
       "record": "录制",
@@ -10520,7 +10845,8 @@
         "body": "开启后，{{name}} 将在没有年龄检查的情况下看到所有频道和节目。",
         "action": "开启",
         "cancel": "取消"
-      }
+      },
+      "summaryTimeshift": "时移：{{state}}"
     },
     "tv": {
       "arrangeHint": "按 OK 拿起一行。用 ↑ 和 ↓ 移动，按 OK 放下，按返回取消。",

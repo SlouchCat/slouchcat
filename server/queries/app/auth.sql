@@ -8,9 +8,10 @@ SELECT count(*) FROM accounts;
 -- The setup wizard's account is the owner; every other account comes from an invitation and is
 -- inserted by InsertInvitedAccount, which writes its role as a literal (ADR 0014).
 -- The account starts at 18 and may request titles (question 36, ADR 0045: every account without an
--- age limit). can_live_tv is the switch Live-TV the service chooses (concept 28, E-28-09).
-INSERT INTO accounts (email, password_hash, role, is_owner, can_request, can_live_tv, created_at, updated_at)
-VALUES (@email, @password_hash, @role, @is_owner, 1, @can_live_tv, @now, @now)
+-- age limit). can_live_tv and can_live_timeshift are the switches Live-TV and Timeshift the service
+-- chooses (concept 28, E-28-09).
+INSERT INTO accounts (email, password_hash, role, is_owner, can_request, can_live_tv, can_live_timeshift, created_at, updated_at)
+VALUES (@email, @password_hash, @role, @is_owner, 1, @can_live_tv, @can_live_timeshift, @now, @now)
 RETURNING *;
 
 -- name: GetAccountByEmail :one
@@ -21,12 +22,13 @@ SELECT * FROM accounts WHERE id = @id;
 
 -- name: InsertProfile :one
 -- A profile without an age limit may request titles, one with an age limit may not (question 36,
--- ADR 0045): can_request follows max_rating; the account's right still caps it. can_live_tv comes
--- from the service, from the one definition of a profile with an age limit (concept 28, RD-05).
-INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, can_live_tv, pin_hash,
+-- ADR 0045): can_request follows max_rating; the account's right still caps it. can_live_tv and
+-- can_live_timeshift come from the service, from the one definition of a profile with an age limit
+-- (concept 28, RD-05).
+INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, can_live_tv, can_live_timeshift, pin_hash,
                       max_bitrate_kbps, max_height, max_streams, watch_limit_minutes,
                       audio_languages, subtitle_mode, subtitle_languages, created_at, updated_at)
-VALUES (@account_id, @name, @max_rating, @language, sqlc.narg('accent'), @all_libraries, @is_default, CAST(@max_rating >= 18 AS INTEGER), @can_live_tv, sqlc.narg('pin_hash'),
+VALUES (@account_id, @name, @max_rating, @language, sqlc.narg('accent'), @all_libraries, @is_default, CAST(@max_rating >= 18 AS INTEGER), @can_live_tv, @can_live_timeshift, sqlc.narg('pin_hash'),
         sqlc.narg('max_bitrate_kbps'), sqlc.narg('max_height'), sqlc.narg('max_streams'), sqlc.narg('watch_limit_minutes'),
         @audio_languages, @subtitle_mode, @subtitle_languages, @now, @now)
 RETURNING *;

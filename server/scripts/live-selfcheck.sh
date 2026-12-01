@@ -20,6 +20,10 @@
 #      monitoring, checks of resting channels, reports; plan of stage 3, section 3): the same for
 #      its acceptance criteria and the cross tests and the end to end test of P8, and the test fake
 #      of the contract (livereceptionfake_test.go) is gone.
+#   8. stage 4 (personal timeshift: session buffers, the location «Timeshift», seek, the right
+#      «Timeshift»; plan of stage 4, section 3): the same for its acceptance criteria, the cross
+#      tests, the end to end test of P9 and its e2e spec against the real server, and the test
+#      fake of the contract (livetimeshiftfake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -341,10 +345,105 @@ done
 [ ! -e "$root/server/internal/api/livereceptionfake_test.go" ] ||
   fail "stage 3: the test fake livereceptionfake_test.go still stands in for the reception (plan of stage 3, R-8)"
 
+# 8. Stage 4: AK-L | file below the repository | test function or grep:TEXT. The parts without CI
+#    (AK-L-127, -129, -151; the timeshift part of -300; the CT parts of -293 and -307; the device
+#    parts of -126, -192, -296, -297; the number of -121, M-2) stand under «Not covered» in
+#    docs/dev/CURRENT_STATUS.md, the recording parts of -150, -156, -216, -261 to -263 come with
+#    stage 5. The web and app parts (LS-07, LS-21, LA-15, LA-16, LA-22, Dpad, XScreenTest) are in
+#    their own suites. As for stage 3, a row says that a test exists, not that it proves the whole
+#    criterion; partly proven, as the status names them:
+#    - AK-L-025 and AK-L-152: after a lowered cap the buffers stay above it until they roll on
+#      (up to about 2.3 pieces), and the reserve holds against others filling the volume only up to
+#      one tick of writing.
+#    - AK-L-128: buffers end only in Marco's case (30 November 2026, «Puffer beenden»); between
+#      «5 minutes fit» and «the next piece fits» they wait (question to Marco).
+stage_4=(
+  "AK-L-009|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftSeparateBuffers"
+  "AK-L-009|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionBuffersApart"
+  "AK-L-010|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftCloseDeletes"
+  "AK-L-010|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionBufferPerTune"
+  "AK-L-010|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionEndsDeleteTheBuffer"
+  "AK-L-011|server/internal/live/timeshift_play_http_livetest_test.go|TestTimeshiftPlayForeignBuffers"
+  "AK-L-011|server/internal/live/timeshift_play_http_livetest_test.go|TestTimeshiftPlaySameTimeForUnknownAndForeign"
+  "AK-L-011|server/internal/live/timeshift_seek_livetest_test.go|TestTimeshiftPlaySeekRefused"
+  "AK-L-025|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftReserve"
+  "AK-L-029|server/internal/auth/live_timeshift_rights_test.go|TestLiveTimeshiftCapAndRevocation"
+  "AK-L-029|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionRevokeTimeshiftOnly"
+  "AK-L-120|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionPause"
+  "AK-L-121|server/internal/live/timeshift_seek_livetest_test.go|TestTimeshiftPlaySeekDirect"
+  "AK-L-121|server/internal/live/timeshift_seek_livetest_test.go|TestTimeshiftPlaySeekTranscode"
+  "AK-L-122|server/internal/live/timeshift_play_livetest_test.go|TestTimeshiftPlayListFromTheBuffer"
+  "AK-L-123|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftRunUpPieceZero"
+  "AK-L-123|server/internal/live/timeshift_play_livetest_test.go|TestTimeshiftPlayListFromTheBuffer"
+  "AK-L-124|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftWindow"
+  "AK-L-125|server/internal/live/session_timeshift_livetest_test.go|TestTimeshiftSessionLongSegmentsOriginal"
+  "AK-L-126|server/internal/live/timeshift_seek_livetest_test.go|TestTimeshiftPlayOutputKeepsTheLimit"
+  "AK-L-128|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftCap"
+  "AK-L-128|server/internal/live/timeshift/rules_test.go|TestTimeshiftEndsTheLarger"
+  "AK-L-128|server/internal/live/timeshift/round4_test.go|TestTimeshiftSpikeEndsNothing"
+  "AK-L-150|server/internal/live/storage/storage_test.go|TestStorageFirstStart"
+  "AK-L-150|server/internal/live/storage/storage_test.go|TestStorageMove"
+  "AK-L-152|server/internal/live/storage/storage_test.go|TestStorageReserve"
+  "AK-L-152|server/internal/live/storage/reserve_test.go|TestStorageSetReserve"
+  "AK-L-152|server/internal/live/timeshift/round4_test.go|TestTimeshiftGuardReserve"
+  "AK-L-154|server/internal/live/catalog/config_timeshift_test.go|TestConfigTimeshift"
+  "AK-L-154|server/internal/live/overview_timeshift_test.go|TestTimeshiftAdminSettings"
+  "AK-L-155|server/internal/live/storage/storage_test.go|TestStorageNoticeOncePerEvent"
+  "AK-L-155|server/internal/notify/live_storage_test.go|TestLiveStorageProblem"
+  "AK-L-156|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftSweep"
+  "AK-L-157|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftLocationFails"
+  "AK-L-158|server/internal/live/storage/storage_test.go|TestStorageMissing"
+  "AK-L-160|server/internal/auth/live_timeshift_rights_test.go|TestLiveTimeshiftTruthTable"
+  "AK-L-160|server/internal/store/migration00098_test.go|TestMigration00098LiveTimeshift"
+  "AK-L-172|server/internal/api/contract_live_timeshift_test.go|TestLiveTimeshiftContractShape"
+  "AK-L-172|server/internal/live/timeshift_play_http_livetest_test.go|TestTimeshiftPlayForeignBuffers"
+  "AK-L-201|server/internal/live/overview_timeshift_test.go|TestTimeshiftAdminOverview"
+  "AK-L-215|server/internal/live/catalog/config_timeshift_test.go|TestConfigTimeshift"
+  "AK-L-216|server/internal/live/storage/storage_test.go|TestStorageCandidates"
+  "AK-L-216|server/internal/live/storage/storage_test.go|TestStorageValidate"
+  "AK-L-224|server/internal/notify/live_storage_test.go|TestLiveStorageProblem"
+  "AK-L-260|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftReserve"
+  "AK-L-261|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftOwner"
+  "AK-L-262|server/internal/live/storage/storage_test.go|TestStorageMissing"
+  "AK-L-263|server/internal/live/timeshift_play_http_livetest_test.go|TestTimeshiftPlayForeignBuffers"
+  "AK-L-279|server/internal/store/migration00098_test.go|TestMigration00098LiveTimeshift"
+  "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
+  "AK-L-286|server/internal/api/contract_live_timeshift_test.go|TestLiveTimeshiftContractShape"
+  "AK-L-293|server/internal/live/timeshift/timeshift_test.go|TestTimeshiftCap"
+  "AK-L-307|server/internal/api/live_timeshift_sim_livetest_test.go|TestLiveTimeshiftSim"
+  "AK-L-307|web/e2e/live-timeshift-server.spec.ts|grep:the location full to the reserve"
+  "Ende zu Ende 4|server/internal/api/live_timeshift_sim_livetest_test.go|TestLiveTimeshiftSim"
+  "Ende zu Ende 4|web/e2e/live-timeshift-server.spec.ts|grep:startFreshServer"
+  "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftAdminOnly"
+  "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftSeekMatrix"
+  "Querschnitt 4|server/internal/api/live_timeshift_cross_test.go|TestLiveTimeshiftSegmentStorageUnavailable"
+  "Querschnitt 4|server/internal/api/live_timeshift_sim_livetest_test.go|TestLiveTimeshiftSeekWithoutBufferSim"
+  "Verdrahtung 4|server/cmd/slouchcat/live_timeshift_wire_test.go|TestNewLiveTVWiresTheTimeshift"
+  "AK-L-155|server/internal/notify/live_storage_test.go|TestLiveStorageFullSaysBuffersEnd"
+  "AK-L-158|server/internal/live/storage/storage_test.go|TestStorageCheckMediaFolderLater"
+  "Querschnitt 4|server/internal/api/contract_live_timeshift_test.go|TestLiveTimeshiftStorageSandbox"
+  "Regel 13|server/internal/live/storage/storage_test.go|TestSandboxTimeshiftLocationStaysInCache"
+  "Regel 13|server/internal/live/storage/cleanup_test.go|TestSandboxTimeshiftCleanupStaysInCache"
+  "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
+  "Regression 4|server/internal/store/frozen_livetv_timeshift_test.go|frozenLiveTVTimeshiftCoversTheStage"
+)
+for row in "${stage_4[@]}"; do
+  IFS='|' read -r ak file fn <<<"$row"
+  if [ ! -f "$root/$file" ]; then
+    fail "$ak: $file is missing"
+  elif [[ $fn == grep:* ]]; then
+    grep -qF -- "${fn#grep:}" "$root/$file" || fail "$ak: $file does not name ${fn#grep:}"
+  elif ! grep -qE "^func $fn\(" "$root/$file"; then
+    fail "$ak: $file has no func $fn"
+  fi
+done
+[ ! -e "$root/server/internal/api/livetimeshiftfake_test.go" ] ||
+  fail "stage 4: the test fake livetimeshiftfake_test.go still stands in for the timeshift (plan of stage 4, R-8)"
+
 if [ "$failures" -gt 0 ]; then
   echo "live-selfcheck: $failures finding(s)" >&2
   exit 1
 fi
 echo "live-selfcheck: 12 of 12 test kinds, ${#tests[@]} live test files without skips, every test stream described," \
   "${#stage_h[@]} tests of stage H, ${#stage_1b[@]} tests of stage 1b, ${#stage_2[@]} tests of stage 2," \
-  "${#stage_3[@]} tests of stage 3"
+  "${#stage_3[@]} tests of stage 3, ${#stage_4[@]} tests of stage 4"

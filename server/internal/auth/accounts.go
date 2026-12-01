@@ -16,11 +16,12 @@ import (
 // Only an account that administers nothing has access limits: an administrator is fixed at FSK 18
 // and all libraries (ADR 0014, decision 12 f, and the table CHECK of migration 00022), because the
 // administration views read system-wide and without a profile check. For an administrator this
-// answers model.ErrAdminLimitsFixed unless only the request right and the switch «Live-TV» are
-// sent; an unknown id is model.ErrNotFound.
+// answers model.ErrAdminLimitsFixed unless only the request right and the switches «Live-TV» and
+// «Timeshift» are sent; an unknown id is model.ErrNotFound.
 //
-// The switch «Live-TV» (concept 28) is the cap of the account's profiles and independent of the
-// rating (A-5); turning it off runs the hook of WithLiveRightRevoked after the commit.
+// The switches «Live-TV» (concept 28) and «Timeshift» (stage 4) are the caps of the account's
+// profiles and independent of the rating (A-5); turning one off runs its revocation hook after the
+// commit (WithLiveRightRevoked, WithLiveTimeshiftRevoked).
 func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.AccountAccessUpdate) error {
 	// The account is read inside the write transaction, so the check of the request right below and
 	// the write see the same rating (ADR 0045: the guards of migration 00086 would abort otherwise).
@@ -37,8 +38,9 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	now := s.now().UnixMilli()
 	if acc.Role == model.RoleAdmin {
 		// An administrator has no access limits; only the request right (block «Wünsche») and the
-		// switch «Live-TV».
-		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil || (in.CanRequest == nil && in.LiveTV == nil) {
+		// switches «Live-TV» and «Timeshift».
+		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil ||
+			(in.CanRequest == nil && in.LiveTV == nil && in.LiveTimeshift == nil) {
 			return model.ErrAdminLimitsFixed
 		}
 		if in.CanRequest != nil {
@@ -46,7 +48,7 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 				return fmt.Errorf("set request right: %w", err)
 			}
 		}
-		if err := s.setAccountLiveTV(ctx, q, acc, in.LiveTV, now); err != nil {
+		if err := s.setAccountLive(ctx, q, acc, in, now); err != nil {
 			return err
 		}
 		if err := tx.Commit(); err != nil {
@@ -55,7 +57,7 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		if in.CanRequest != nil && boolInt(*in.CanRequest) != acc.CanRequest {
 			s.rightChanged(ctx, acc.ID)
 		}
-		s.accountLiveChanged(ctx, acc, in.LiveTV)
+		s.accountLiveChanged(ctx, acc, in)
 		return nil
 	}
 	var verr *model.ValidationError
@@ -137,7 +139,7 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		}
 		after = boolInt(*canRequest)
 	}
-	if err := s.setAccountLiveTV(ctx, q, acc, in.LiveTV, now); err != nil {
+	if err := s.setAccountLive(ctx, q, acc, in, now); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -146,32 +148,37 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	if after != acc.CanRequest {
 		s.rightChanged(ctx, acc.ID)
 	}
-	s.accountLiveChanged(ctx, acc, in.LiveTV)
+	s.accountLiveChanged(ctx, acc, in)
 	return nil
 }
 
-// setAccountLiveTV writes the switch «Live-TV» of acc inside the transaction when on is sent and
-// differs.
-func (s *Service) setAccountLiveTV(ctx context.Context, q *appq.Queries, acc appq.Account, on *bool, now int64) error {
-	if on == nil || boolInt(*on) == acc.CanLiveTv {
-		return nil
+// setAccountLive writes the switches «Live-TV» and «Timeshift» of acc inside the transaction when
+// they are sent and differ. Each is stored on its own (07 4.1).
+func (s *Service) setAccountLive(ctx context.Context, q *appq.Queries, acc appq.Account, in model.AccountAccessUpdate, now int64) error {
+	if on := in.LiveTV; on != nil && boolInt(*on) != acc.CanLiveTv {
+		if _, err := q.SetAccountCanLiveTv(ctx, appq.SetAccountCanLiveTvParams{CanLiveTv: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
+			return fmt.Errorf("set live right: %w", err)
+		}
 	}
-	if _, err := q.SetAccountCanLiveTv(ctx, appq.SetAccountCanLiveTvParams{CanLiveTv: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
-		return fmt.Errorf("set live right: %w", err)
+	if on := in.LiveTimeshift; on != nil && boolInt(*on) != acc.CanLiveTimeshift {
+		if _, err := q.SetAccountCanLiveTimeshift(ctx, appq.SetAccountCanLiveTimeshiftParams{CanLiveTimeshift: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
+			return fmt.Errorf("set live timeshift right: %w", err)
+		}
 	}
 	return nil
 }
 
-// accountLiveChanged runs the revocation hook after the commit when the switch «Live-TV» of acc
-// went off.
-func (s *Service) accountLiveChanged(ctx context.Context, acc appq.Account, on *bool) {
-	if on != nil && boolInt(*on) != acc.CanLiveTv {
-		// Warn and not Info: the project keeps no audit table, this line is the trace (SM-41).
-		s.log.WarnContext(ctx, "account live tv right changed", "account_id", acc.ID, "can_live_tv", *on)
+// accountLiveChanged logs the changed switches of acc after the commit and runs the revocation hook
+// of the kind that went off.
+func (s *Service) accountLiveChanged(ctx context.Context, acc appq.Account, in model.AccountAccessUpdate) {
+	tv, ts := acc.CanLiveTv, acc.CanLiveTimeshift
+	if in.LiveTV != nil {
+		tv = boolInt(*in.LiveTV)
 	}
-	if on != nil && !*on && acc.CanLiveTv == 1 {
-		s.liveRevoked(ctx, acc.ID, 0)
+	if in.LiveTimeshift != nil {
+		ts = boolInt(*in.LiveTimeshift)
 	}
+	s.liveSwitchesChanged(ctx, acc.ID, 0, acc.CanLiveTv, tv, acc.CanLiveTimeshift, ts)
 }
 
 func (s *Service) rightChanged(ctx context.Context, accountID int64) {

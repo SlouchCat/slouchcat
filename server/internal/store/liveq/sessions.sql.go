@@ -12,7 +12,8 @@ import (
 
 const checkLiveLogin = `-- name: CheckLiveLogin :one
 SELECT CAST(s.revoked_at IS NULL AND s.expires_at > ?1 AND s.profile_id = CAST(?2 AS INTEGER) AS INTEGER) AS valid,
-       a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv
+       a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv,
+       a.can_live_timeshift AS account_timeshift, p.can_live_timeshift AS profile_timeshift
 FROM sessions s
 JOIN accounts a ON a.id = s.account_id
 JOIN profiles p ON p.id = CAST(?2 AS INTEGER) AND p.account_id = s.account_id
@@ -26,18 +27,27 @@ type CheckLiveLoginParams struct {
 }
 
 type CheckLiveLoginRow struct {
-	Valid     int64
-	AccountTv int64
-	ProfileTv int64
+	Valid            int64
+	AccountTv        int64
+	ProfileTv        int64
+	AccountTimeshift int64
+	ProfileTimeshift int64
 }
 
 // The recheck of a live session at most 30 s old (04 10.3, 08 4.2): the sign-in still authorises
 // (not revoked by logout, password change or role change, not expired, still on the profile of the
-// live session), and the switches "Live-TV" of account and profile. No row: the sign-in is gone.
+// live session), and the switches "Live-TV" and "Timeshift" (stage 4) of account and profile. No row:
+// the sign-in is gone.
 func (q *Queries) CheckLiveLogin(ctx context.Context, arg CheckLiveLoginParams) (CheckLiveLoginRow, error) {
 	row := q.db.QueryRowContext(ctx, checkLiveLogin, arg.Now, arg.ProfileID, arg.SessionID)
 	var i CheckLiveLoginRow
-	err := row.Scan(&i.Valid, &i.AccountTv, &i.ProfileTv)
+	err := row.Scan(
+		&i.Valid,
+		&i.AccountTv,
+		&i.ProfileTv,
+		&i.AccountTimeshift,
+		&i.ProfileTimeshift,
+	)
 	return i, err
 }
 

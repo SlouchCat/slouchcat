@@ -202,6 +202,13 @@ Pipes hinein und heraus (T-13); Entscheid nach T-14. Für Timeshift gilt:
 
 Die Zeit für einen Neustart an einer Pufferposition ist nicht gemessen (M-2).
 
+**Gebaut (Stufe 4, 30. November 2026): der Rückfall** (`05` 4.5, W-1). Spulen mit Umwandlung startet FFmpeg über
+`seekLiveSession` am Keyframe des Puffersegments vor dem Ziel neu, als neue Ausgabe-Generation mit
+Diskontinuität, höchstens zwei Neustarts in 10 Sekunden (danach 429). Ausgabestücke auf dem Datenträger gibt es
+nicht: Die Umwandlung schreibt wie in Stufe 1a in ihren kleinen Ring im Speicher (Z-5). Eine pausierte Umwandlung
+endet nach 60 Sekunden ohne Segmentanfrage; ein Spulen oder ein Herzschlag «spielt» startet sie wieder. Auslegungen
+der Bau-Session.
+
 ## 7. Zusammenspiel mit Aufnahmen
 
 Grundsatz aus T-16: Die Aufnahme zweigt am Verteiler ab, mit eigenem Leser, **unabhängig von jeder
@@ -290,6 +297,14 @@ der Grund für den Deckel. Die wirklichen Bitraten deiner Sender misst `05` M-2,
    Ring, mit dem Hinweis «Zeitversatz gerade nicht möglich» (`04` Abschnitt 8.3). Bestehende Sitzungen laufen
    weiter.
 3. Live läuft in jedem Fall weiter.
+
+**Nachtrag 30. November 2026, so gebaut (Stufe 4):** Reicht der Platz nach dem Kürzen nicht für 5 Minuten je
+laufendem Puffer, **enden einzelne Puffer** (Marcos Wort: «Puffer beenden», `04-entscheidungen.md`, sechster
+Nachtrag zu Frage 37). «Keiner ganz gelöscht» in Schritt 1 gilt in diesem Fall nicht mehr. Auslegung der
+Bau-Session: der grösste zuerst, bei Gleichstand der zuletzt begonnene, einzeln, der nächste erst nach der Löschung;
+nie für eine neue Sitzung; die Sitzung läuft wie in 10.3 aus dem Ring weiter; ein neuer Puffer erst nach 60 Sekunden
+mit Platz für alle. Passen 5 Minuten je Puffer, aber nicht das nächste Stück, entsteht kein neues Stück und nichts
+endet (offene Frage an Marco). Der Deckel gilt je Ort, die Reserve je Datenträger und ist einstellbar (LA-16).
 
 ## 10. Speicherort
 

@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
 
-// Stubs of the live TV administration (concept 28, contract 1.47.0) for the admin-live specs: the
+// Stubs of the live TV administration (concept 28, contract 1.51.0) for the admin-live specs: the
 // pages run against Playwright routes until the services are wired to the server (P10a). Every
 // name and host is made up (`.invalid`, `example.*`); nothing here is a real channel or provider.
 // The sources, runs, rows, groups, duplicates and the 409 of «Nummern vergeben» are checked
@@ -1109,3 +1109,127 @@ export const receptionDiagnostics = {
   ] satisfies Schemas['LiveDeferredChannel'][],
   days7: { ...diagnostics.days7, switches: 6 },
 };
+
+// Stage 4 «Persönliches Timeshift» (contract 1.51.0): the settings of LA-15, the location of
+// LA-16 with its sums (never a buffer), the folders and the checks of «Ort ändern …». Made up
+// paths only; P9 checks the page against the real server.
+
+/** The settings with Timeshift as a server of 1.51.0 answers them by default. */
+export const timeshiftConfig = {
+  ...receptionConfig,
+  timeshift: { maxMinutes: 60, capBytes: 0, effectiveCapBytes: 50_000_000_000 },
+} satisfies Schemas['LiveConfig'];
+
+/** The location «Timeshift» below the cache, by default ready with three buffers. */
+export function storageLocation(changes: Partial<Schemas['LiveStorageLocation']> = {}) {
+  return {
+    role: 'timeshift',
+    path: '/cache/live/timeshift',
+    fsType: 'ext4',
+    health: 'ready',
+    healthSince: minutesAgo(600),
+    lastCheck: minutesAgo(0),
+    freeBytes: 256_000_000_000,
+    totalBytes: 512_000_000_000,
+    usedBytes: 18_400_000_000,
+    reserveBytes: 25_600_000_000,
+    reserve: { bytes: 5_000_000_000, pct: 5 },
+    capBytes: 50_000_000_000,
+    buffers: 3,
+    ...changes,
+  } satisfies Schemas['LiveStorageLocation'];
+}
+
+export function storage(
+  location: Schemas['LiveStorageLocation'] = storageLocation(),
+  orphans: Partial<Schemas['LiveStorageOrphans']> = {},
+) {
+  return {
+    locations: [location],
+    orphans: {
+      timeshiftBytes: 1_200_000_000,
+      timeshiftBuffers: 2,
+      lastCleanup: minutesAgo(90),
+      ...orphans,
+    },
+  } satisfies Schemas['LiveStorage'];
+}
+
+/** The folders of «Ort ändern …»: the one in use, an SSD, a RAM disk and an unmounted share. */
+export const storageCandidates = [
+  {
+    path: '/cache/live/timeshift',
+    fsType: 'ext4',
+    freeBytes: 256_000_000_000,
+    totalBytes: 512_000_000_000,
+    current: true,
+  },
+  {
+    path: '/mnt/ssd-beispiel',
+    fsType: 'ext4',
+    freeBytes: 1_600_000_000_000,
+    totalBytes: 1_800_000_000_000,
+    current: false,
+  },
+  {
+    path: '/mnt/ram-beispiel',
+    fsType: 'tmpfs',
+    freeBytes: 8_000_000_000,
+    totalBytes: 8_000_000_000,
+    current: false,
+  },
+  {
+    path: '/mnt/netz-beispiel',
+    fsType: 'cifs',
+    freeBytes: 900_000_000,
+    totalBytes: 40_000_000_000,
+    current: false,
+  },
+] satisfies Schemas['LiveStorageCandidate'][];
+
+/** The checks of a folder: all passed, with the note of a RAM disk, or failed like a lost share. */
+export function storageValidation(path: string) {
+  const failed = path === '/mnt/netz-beispiel';
+  const tmpfs = path === '/mnt/ram-beispiel';
+  return {
+    ok: !failed,
+    checks: [
+      failed
+        ? { name: 'writable', ok: false, code: 'not_checked' }
+        : { name: 'writable', ok: true },
+      {
+        name: 'space',
+        ok: !failed,
+        freeBytes: failed ? 900_000_000 : tmpfs ? 8_000_000_000 : 1_600_000_000_000,
+        reserveBytes: failed || tmpfs ? 5_000_000_000 : 90_000_000_000,
+        ...(failed ? { code: 'below_reserve' } : {}),
+      },
+      {
+        name: 'kind',
+        ok: true,
+        fsType: failed ? 'smb' : tmpfs ? 'tmpfs' : 'ext4',
+        ...(failed ? { warning: true, code: 'network' } : {}),
+        ...(tmpfs ? { warning: true, code: 'tmpfs' } : {}),
+      },
+      { name: 'mounted', ok: !failed, ...(failed ? { code: 'not_mounted' } : {}) },
+      { name: 'not_media', ok: true },
+      { name: 'not_same', ok: true },
+    ],
+  } satisfies Schemas['LiveStorageValidation'];
+}
+
+/** The overview of stage 4: the location with its health, the sums and its entry. */
+export function storageOverview(health: Schemas['LiveStorageHealth'] = 'ready') {
+  const base = overview();
+  return {
+    ...base,
+    resources: { ...base.resources, timeshiftBytes: 18_400_000_000, timeshiftBuffers: 3 },
+    timeshiftStorage: health,
+    attention: [
+      ...base.attention,
+      ...(health === 'ready'
+        ? []
+        : [{ kind: 'storage_problem', code: health, since: minutesAgo(12) }]),
+    ],
+  } satisfies Schemas['LiveOverview'];
+}

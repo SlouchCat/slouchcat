@@ -14,10 +14,13 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/auth"
 	"github.com/slouchcat/slouchcat/server/internal/config"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/library"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
+	"github.com/slouchcat/slouchcat/server/internal/live/storage"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
@@ -40,7 +43,9 @@ import (
 // reception: the strategies per channel and the named schedules of the catalogue, the clock of the
 // reception in the stream management (permanent, scheduled and automatic channels, deferral,
 // preloading of the neighbours, fallback sources, monitoring and checks of resting channels) and
-// its reports to the administrators over notify.
+// its reports to the administrators over notify. Stage 4 (ADR 0052) adds the personal timeshift: the
+// location «Timeshift» (storage.Manager), the pool of session buffers (timeshift.Pool) that the live
+// sessions fill and play from, the seek of a session and the right «Timeshift».
 
 var (
 	_ api.LiveService          = liveViewer{}
@@ -64,6 +69,15 @@ var (
 	_ api.LiveScheduleService     = (*catalog.Service)(nil)
 	_ api.LiveSourceSwitchService = (*live.Service)(nil)
 	_ live.AlertNotifier          = (*notify.Service)(nil)
+	// Stage 4 (contract 1.51.0): the seek of a session, the location «Timeshift» and its buffers.
+	_ api.LiveSeekService    = (*live.Sessions)(nil)
+	_ api.LiveStorageService = (*storage.Manager)(nil)
+	_ storage.Notifier       = (*notify.Service)(nil)
+	_ storage.Buffers        = (*timeshift.Pool)(nil)
+	_ timeshift.Budget       = (*live.Service)(nil)
+	_ live.TimeshiftPool     = (*timeshift.Pool)(nil)
+	_ live.AdminTimeshift    = (*timeshift.Pool)(nil)
+	_ live.AdminStorage      = (*storage.Manager)(nil)
 )
 
 // liveViewer is api.LiveService: the channels and favourites of the Viewer and the sessions.
@@ -90,6 +104,9 @@ type liveTV struct {
 	// next source in the stream management (LA-12).
 	schedules    *catalog.Service
 	sourceSwitch *live.Service
+	// Stage 4: the seek of a session in its buffer and the location «Timeshift» (LA-16).
+	seek    *live.Sessions
+	storage *storage.Manager
 	// run does the background work until ctx ends and returns when the streams and sessions are
 	// down; serve closes the transcode manager and the database only afterwards.
 	run func(ctx context.Context)
@@ -116,7 +133,36 @@ type liveDeps struct {
 	// language is the language of the server, the preferred language of the titles of an EPG
 	// source without one.
 	language string
-	log      *slog.Logger
+	// library names the media folders, which are never the location «Timeshift» (10 10.2).
+	library *library.Service
+	log     *slog.Logger
+}
+
+// liveMediaRoots returns the folders that are never the location «Timeshift» (10 10.2, P3): every
+// root of a library and the folders of the folder browser (the read-only media mount of
+// deploy/compose.yaml) except «/», which would exclude every folder.
+func liveMediaRoots(lib *library.Service, browse []string) func(ctx context.Context) ([]string, error) {
+	return func(ctx context.Context) ([]string, error) {
+		var out []string
+		for _, b := range browse {
+			if filepath.Clean(b) != "/" {
+				out = append(out, b)
+			}
+		}
+		if lib == nil {
+			return out, nil
+		}
+		libs, err := lib.ListRoots(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range libs {
+			for _, r := range l.Roots {
+				out = append(out, r.Path)
+			}
+		}
+		return out, nil
+	}
 }
 
 // checkContainment checks once whether live ffmpeg runs contained on this host (T-27) and logs
@@ -178,6 +224,32 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		Location: jobZone, Logger: d.log})
 	running.s = streams
 	streams.Watch(cat)
+	// Stage 4 (ADR 0052): the location «Timeshift» with its row, marker and checks, then the pool of
+	// session buffers on it. The backlog of a buffer counts against the byte budget of the stream
+	// management; a buffer whose tune ended goes, and once the location is in order again for 60 s
+	// every running tune with the right gets a new one (10 10.3). Its notice «Speicher» reaches the
+	// administrators over notify.
+	space := storage.New(d.db, storage.Options{CacheDir: d.cfg.CacheDir, ConfigDir: d.cfg.ConfigDir, Sandbox: d.cfg.Sandbox,
+		MediaRoots: liveMediaRoots(d.library, d.cfg.BrowseRoots), Notifier: d.notify, Free: liveTestFree(d.log), Logger: d.log})
+	if err := space.Start(ctx); err != nil {
+		return nil, fmt.Errorf("start live storage: %w", err)
+	}
+	pool := timeshift.NewPool(timeshift.Options{Space: space, Budget: streams, Logger: d.log, Alive: sess.BufferAlive,
+		OnRecover: sess.RecoverBuffers})
+	space.SetBuffers(pool)
+	sess.WithTimeshift(pool)
+	// The sweep at the start (T-10, LTV-019.19): before any tune is admitted, the location in use
+	// loses every buffer folder of an earlier run, only under the own marker and only of the own
+	// pattern; earlier locations follow in the background. A missing location does not stop the
+	// start, it is a state of the location (10 10.3).
+	switch c, err := pool.Sweep(ctx); {
+	case err != nil:
+		d.log.Warn("live timeshift: sweep at the start", "err", err)
+	case c.NotResponding: // the cleanup is not complete; the minute sweep tries again
+		d.log.Warn("live timeshift: sweep at the start incomplete, the location does not respond", "buffers", c.Buffers, "bytes", c.Bytes)
+	case c.Buffers > 0:
+		d.log.Info("live timeshift: sweep at the start", "buffers", c.Buffers, "bytes", c.Bytes)
+	}
 	// A change of a strategy, a schedule, the default, the switch of a source or the settings of
 	// preloading and monitoring takes effect within 5 s; a changed or tested source forgets what
 	// patterns A and B taught (04 5.3). The hint single_connection of a source comes from the
@@ -216,14 +288,15 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	rem := reminder.New(reminder.Options{DB: d.db, Channels: viewer, Programmes: guide, Notifier: d.notify, Queue: d.queue, Log: d.log})
 	containment := model.LiveContainment{Available: st.Available, Reason: transcode.ContainmentReason(st)}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share,
-		Network: liveNetworkMode(d.cfg.LiveNetwork), EPG: epgSvc,
+		Network: liveNetworkMode(d.cfg.LiveNetwork), EPG: epgSvc, Timeshift: pool, Storage: space,
 		RemindersPaused: func(ctx context.Context) (bool, error) { return d.queue.TypePaused(ctx, reminder.JobFire) }})
 	d.admin.WithLive(la)
 	// The right «Live-TV» (RD-01, RD-05): a switch that goes off ends the playback at once, and a
 	// deletion of a profile or an account ends its sessions and locks new starts before its
-	// transaction.
+	// transaction. When only «Timeshift» goes off, the session buffers it covered go within 10
+	// seconds and the playback goes on from the ring (stage 4, AK-L-029).
 	d.auth.WithLiveRightRevoked(rights.Revoked).WithProfileDeletePrepare(rights.PrepareProfileDelete).
-		WithAccountDeletePrepare(rights.PrepareAccountDelete)
+		WithAccountDeletePrepare(rights.PrepareAccountDelete).WithLiveTimeshiftRevoked(rights.TimeshiftRevoked)
 	// The job types livetv.sources.refresh, livetv.sources.poll (the planner of the refresh on a
 	// schedule, stage 1b) and livetv.logo.fetch.
 	cat.RegisterJobs(d.registry)
@@ -244,20 +317,44 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	if err := la.ApplyShare(ctx); err != nil {
 		d.log.Warn("live transcode share not applied", "err", err)
 	}
+	// The stored longest time shift and cap of the settings (P8); a later change acts at once.
+	if err := la.ApplyTimeshift(ctx); err != nil {
+		d.log.Warn("live timeshift settings not applied", "err", err)
+	}
 	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, manage: cat, programmes: guide, reminders: rem,
-		epgSources: epgSvc, mappings: mapping, schedules: cat, sourceSwitch: streams, run: func(ctx context.Context) {
+		epgSources: epgSvc, mappings: mapping, schedules: cat, sourceSwitch: streams, seek: sess, storage: space,
+		run: func(ctx context.Context) {
 			defer removeTargets()
-			done := make(chan struct{})
+			done := make(chan struct{}, 3)
 			go func() {
-				defer close(done)
+				defer func() { done <- struct{}{} }()
 				if err := streams.Run(ctx); err != nil {
 					d.log.Warn("live stream management stopped", "err", err)
+				}
+			}()
+			// Stage 4: the minute check of the location and the clock of the pool (recovery, the
+			// owners, the orphan sweep; Z-2, no job type).
+			go func() {
+				defer func() { done <- struct{}{} }()
+				space.Run(ctx)
+			}()
+			go func() {
+				defer func() { done <- struct{}{} }()
+				if err := pool.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+					d.log.Warn("live timeshift stopped", "err", err)
 				}
 			}()
 			if err := sess.Run(ctx); err != nil {
 				d.log.Warn("live sessions stopped", "err", err)
 			}
 			<-done
+			<-done
+			<-done
+			// Every buffer ends with the server; its files go within 5 s, the next start's sweep
+			// deletes the rest. The location then waits for its reports and writes no row any more,
+			// so nothing reaches the database after serve closed it.
+			pool.Close()
+			space.Close()
 			// The reception clock stopped with streams.Run; the reports under way reach notify
 			// before the database closes.
 			alerts.Wait()

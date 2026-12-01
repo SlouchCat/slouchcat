@@ -528,7 +528,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
 	liveSvc, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: registry,
 		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, notify: notifySvc,
-		language: serverLanguage(ctx, metaSvc), log: log}, <-containment)
+		language: serverLanguage(ctx, metaSvc), library: libSvc, log: log}, <-containment)
 	if err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}
@@ -677,6 +677,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			LiveEPGSources: liveSvc.epgSources, LiveEPGMappings: liveSvc.mappings,
 			// Stage 3: the reception schedules and the switch of a receiver to its next source.
 			LiveSchedules: liveSvc.schedules, LiveSourceSwitch: liveSvc.sourceSwitch,
+			// Stage 4: the seek of a session in its buffer and the location «Timeshift».
+			LiveSeek: liveSvc.seek, LiveStorage: liveSvc.storage,
 
 			Integrations: integrationSvc,
 		}),

@@ -85,5 +85,17 @@
   "live_deferred_memory": "Il canale {{channel}} è rinviato dalle {{time}}: non è potuto partire perché il sistema operativo ha troppo poca memoria. Slouchcat lo avvia da solo appena c’è posto.",
   "live_deferred_yielded": "Il canale {{channel}} è rinviato dalle {{time}}: era attivo senza spettatori e ha lasciato il posto a un nuovo spettatore. Slouchcat lo riavvia da solo appena c’è posto.",
   "live_deferred_start_subject": "Canali permanenti rinviati dopo l’avvio",
-  "live_deferred_start_body": "Dopo l’avvio del server alcuni canali permanenti sono rinviati (numero: {{count}}). Non sono ancora potuti partire; Slouchcat li avvia da solo appena c’è posto o la loro sorgente accetta una connessione."
+  "live_deferred_start_body": "Dopo l’avvio del server alcuni canali permanenti sono rinviati (numero: {{count}}). Non sono ancora potuti partire; Slouchcat li avvia da solo appena c’è posto o la loro sorgente accetta una connessione.",
+  "live_storage_low_subject": "TV in diretta: posizione di archiviazione «Timeshift» quasi piena",
+  "live_storage_low_body": "Dalle {{time}} la posizione di archiviazione «Timeshift» ha solo {{free}} liberi; la riserva è di {{reserve}}. Timeshift funziona ancora normalmente. Libera spazio o scegli un’unità più grande in Amministrazione › TV in diretta › Timeshift e archiviazione.",
+  "live_storage_full_subject": "TV in diretta: posizione di archiviazione «Timeshift» piena",
+  "live_storage_full_body": "La posizione di archiviazione «Timeshift» è piena dalle {{time}}: {{free}} liberi, la riserva è di {{reserve}}. Slouchcat accorcia i buffer più grandi, ma nessuno sotto i 5 minuti; se non basta, termina singoli buffer. I nuovi spettatori guardano senza time shift. La diretta continua. Libera spazio: quando c’è abbastanza spazio per 60 secondi, i nuovi buffer partono da soli.",
+  "live_storage_missing_subject": "TV in diretta: posizione di archiviazione «Timeshift» non trovata",
+  "live_storage_missing_body": "La posizione di archiviazione «Timeshift» non si trova dalle {{time}}; forse un disco non è montato. Slouchcat non scrive in nessun’altra cartella e tutti continuano a guardare in diretta senza time shift. Quando la posizione torna disponibile, i nuovi buffer partono da soli dopo 60 secondi. Maggiori dettagli in Amministrazione › TV in diretta › Timeshift e archiviazione.",
+  "live_storage_unwritable_subject": "TV in diretta: posizione di archiviazione «Timeshift» non scrivibile",
+  "live_storage_unwritable_body": "Dalle {{time}} Slouchcat non riesce a creare file nella posizione di archiviazione «Timeshift» e non ripiega su nessun’altra cartella; tutti continuano a guardare in diretta senza time shift. Controlla i permessi della cartella in Amministrazione › TV in diretta › Timeshift e archiviazione.",
+  "live_storage_media_subject": "TV in diretta: la posizione di archiviazione «Timeshift» si trova in una cartella multimediale",
+  "live_storage_media_body": "Dalle {{time}} la posizione di archiviazione «Timeshift» si trova in una cartella multimediale o nella cartella di configurazione, oppure ne contiene una. Slouchcat non vi scrive più nulla e non ripiega su nessun’altra cartella; tutti continuano a guardare in diretta senza time shift. Scegli un’altra posizione in Amministrazione › TV in diretta › Timeshift e archiviazione, oppure togli la cartella dalla libreria.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

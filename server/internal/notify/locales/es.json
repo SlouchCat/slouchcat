@@ -85,5 +85,17 @@
   "live_deferred_memory": "El canal {{channel}} está aplazado desde las {{time}}: no pudo iniciarse porque el sistema operativo tiene muy poca memoria. Slouchcat lo inicia por sí solo en cuanto haya espacio.",
   "live_deferred_yielded": "El canal {{channel}} está aplazado desde las {{time}}: funcionaba sin espectadores y dejó sitio a un nuevo espectador. Slouchcat lo inicia por sí solo en cuanto haya espacio.",
   "live_deferred_start_subject": "Canales permanentes aplazados tras el inicio",
-  "live_deferred_start_body": "Tras el inicio del servidor hay canales permanentes aplazados (cantidad: {{count}}). Aún no pudieron iniciarse; Slouchcat los inicia por sí solo en cuanto haya espacio o su fuente permita una conexión."
+  "live_deferred_start_body": "Tras el inicio del servidor hay canales permanentes aplazados (cantidad: {{count}}). Aún no pudieron iniciarse; Slouchcat los inicia por sí solo en cuanto haya espacio o su fuente permita una conexión.",
+  "live_storage_low_subject": "TV en directo: ubicación de almacenamiento «Timeshift» casi llena",
+  "live_storage_low_body": "Desde las {{time}}, la ubicación de almacenamiento «Timeshift» solo tiene {{free}} libres; la reserva es de {{reserve}}. Timeshift sigue funcionando con normalidad. Libera espacio o elige una unidad más grande en Administración › TV en directo › Timeshift y almacenamiento.",
+  "live_storage_full_subject": "TV en directo: ubicación de almacenamiento «Timeshift» llena",
+  "live_storage_full_body": "La ubicación de almacenamiento «Timeshift» está llena desde las {{time}}: {{free}} libres, la reserva es de {{reserve}}. Slouchcat acorta los búferes más grandes, pero ninguno por debajo de 5 minutos; si no basta, termina algunos búferes. Los espectadores nuevos ven la TV sin desfase temporal. El directo continúa. Libera espacio: cuando haya espacio suficiente durante 60 segundos, los búferes nuevos empiezan por sí solos.",
+  "live_storage_missing_subject": "TV en directo: no se encuentra la ubicación de almacenamiento «Timeshift»",
+  "live_storage_missing_body": "La ubicación de almacenamiento «Timeshift» no se encuentra desde las {{time}}; quizá falte montar un disco. Slouchcat no escribe en ninguna otra carpeta y todos siguen en directo sin desfase temporal. Cuando la ubicación vuelva, los búferes nuevos empiezan por sí solos pasados 60 segundos. Más información en Administración › TV en directo › Timeshift y almacenamiento.",
+  "live_storage_unwritable_subject": "TV en directo: la ubicación de almacenamiento «Timeshift» no admite escritura",
+  "live_storage_unwritable_body": "Desde las {{time}}, Slouchcat no puede crear archivos en la ubicación de almacenamiento «Timeshift» y no recurre a ninguna otra carpeta; todos siguen en directo sin desfase temporal. Revisa los permisos de la carpeta en Administración › TV en directo › Timeshift y almacenamiento.",
+  "live_storage_media_subject": "TV en directo: la ubicación de almacenamiento «Timeshift» está en una carpeta de medios",
+  "live_storage_media_body": "Desde las {{time}}, la ubicación de almacenamiento «Timeshift» está en una carpeta de medios o en la carpeta de configuración, o contiene una. Slouchcat ya no escribe nada allí y no recurre a ninguna otra carpeta; todos siguen en directo sin desfase temporal. Elige otra ubicación en Administración › TV en directo › Timeshift y almacenamiento, o quita la carpeta de la biblioteca.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

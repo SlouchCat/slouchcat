@@ -85,5 +85,17 @@
   "live_deferred_memory": "O canal {{channel}} está adiado desde as {{time}}: não conseguiu iniciar porque o sistema operativo tem pouca memória. O Slouchcat inicia-o sozinho assim que houver espaço.",
   "live_deferred_yielded": "O canal {{channel}} está adiado desde as {{time}}: estava a funcionar sem espetadores e deu lugar a um novo espetador. O Slouchcat inicia-o sozinho assim que houver espaço.",
   "live_deferred_start_subject": "Canais permanentes adiados após o arranque",
-  "live_deferred_start_body": "Após o arranque do servidor, há canais permanentes adiados (número: {{count}}). Ainda não conseguiram iniciar; o Slouchcat inicia-os sozinho assim que houver espaço ou a fonte permitir uma ligação."
+  "live_deferred_start_body": "Após o arranque do servidor, há canais permanentes adiados (número: {{count}}). Ainda não conseguiram iniciar; o Slouchcat inicia-os sozinho assim que houver espaço ou a fonte permitir uma ligação.",
+  "live_storage_low_subject": "TV em direto: local de armazenamento «Timeshift» quase cheio",
+  "live_storage_low_body": "Desde as {{time}}, o local de armazenamento «Timeshift» tem apenas {{free}} livres; a reserva é de {{reserve}}. O Timeshift ainda funciona normalmente. Liberte espaço ou escolha uma unidade maior em Administração › TV em direto › Timeshift e armazenamento.",
+  "live_storage_full_subject": "TV em direto: local de armazenamento «Timeshift» cheio",
+  "live_storage_full_body": "O local de armazenamento «Timeshift» está cheio desde as {{time}}: {{free}} livres, a reserva é de {{reserve}}. O Slouchcat encurta os maiores buffers, mas nenhum para menos de 5 minutos; se isso não bastar, termina alguns buffers. Os novos espectadores veem sem retrocesso. A emissão em direto continua. Liberte espaço: quando houver espaço suficiente durante 60 segundos, os buffers novos começam sozinhos.",
+  "live_storage_missing_subject": "TV em direto: local de armazenamento «Timeshift» não encontrado",
+  "live_storage_missing_body": "O local de armazenamento «Timeshift» não é encontrado desde as {{time}}; talvez uma unidade não esteja montada. O Slouchcat não grava em nenhuma outra pasta, e todos continuam a ver em direto sem retrocesso. Quando o local voltar, os buffers novos começam sozinhos após 60 segundos. Mais em Administração › TV em direto › Timeshift e armazenamento.",
+  "live_storage_unwritable_subject": "TV em direto: local de armazenamento «Timeshift» não gravável",
+  "live_storage_unwritable_body": "Desde as {{time}}, o Slouchcat não consegue criar ficheiros no local de armazenamento «Timeshift» e não passa para nenhuma outra pasta; todos continuam a ver em direto sem retrocesso. Verifique as permissões da pasta em Administração › TV em direto › Timeshift e armazenamento.",
+  "live_storage_media_subject": "TV em direto: local de armazenamento «Timeshift» está numa pasta de multimédia",
+  "live_storage_media_body": "Desde as {{time}}, o local de armazenamento «Timeshift» está numa pasta de multimédia ou na pasta de configuração, ou contém uma. O Slouchcat já não grava nada aí e não passa para nenhuma outra pasta; todos continuam a ver em direto sem retrocesso. Escolha outro local em Administração › TV em direto › Timeshift e armazenamento ou retire a pasta da biblioteca.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

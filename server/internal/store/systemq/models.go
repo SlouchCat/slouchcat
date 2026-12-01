@@ -9,22 +9,23 @@ import (
 )
 
 type Account struct {
-	ID             int64
-	Email          string
-	PasswordHash   string
-	Role           string
-	IsOwner        int64
-	CreatedAt      int64
-	UpdatedAt      int64
-	MaxRating      int64
-	AllLibraries   int64
-	InvitedBy      sql.NullInt64
-	LastSeenAt     sql.NullInt64
-	MaxBitrateKbps sql.NullInt64
-	MaxHeight      sql.NullInt64
-	MaxStreams     sql.NullInt64
-	CanRequest     int64
-	CanLiveTv      int64
+	ID               int64
+	Email            string
+	PasswordHash     string
+	Role             string
+	IsOwner          int64
+	CreatedAt        int64
+	UpdatedAt        int64
+	MaxRating        int64
+	AllLibraries     int64
+	InvitedBy        sql.NullInt64
+	LastSeenAt       sql.NullInt64
+	MaxBitrateKbps   sql.NullInt64
+	MaxHeight        sql.NullInt64
+	MaxStreams       sql.NullInt64
+	CanRequest       int64
+	CanLiveTv        int64
+	CanLiveTimeshift int64
 }
 
 type AccountChannel struct {
@@ -313,24 +314,25 @@ type Image struct {
 }
 
 type Invitation struct {
-	ID             int64
-	TokenHash      string
-	Note           sql.NullString
-	MaxRating      int64
-	AllLibraries   int64
-	CreatedBy      sql.NullInt64
-	CreatedAt      int64
-	ExpiresAt      int64
-	UsedAt         sql.NullInt64
-	UsedBy         sql.NullInt64
-	RevokedAt      sql.NullInt64
-	CanRequest     int64
-	WishLimitMode  string
-	WishMovieLimit sql.NullInt64
-	WishMovieDays  sql.NullInt64
-	WishTvLimit    sql.NullInt64
-	WishTvDays     sql.NullInt64
-	CanLiveTv      int64
+	ID               int64
+	TokenHash        string
+	Note             sql.NullString
+	MaxRating        int64
+	AllLibraries     int64
+	CreatedBy        sql.NullInt64
+	CreatedAt        int64
+	ExpiresAt        int64
+	UsedAt           sql.NullInt64
+	UsedBy           sql.NullInt64
+	RevokedAt        sql.NullInt64
+	CanRequest       int64
+	WishLimitMode    string
+	WishMovieLimit   sql.NullInt64
+	WishMovieDays    sql.NullInt64
+	WishTvLimit      sql.NullInt64
+	WishTvDays       sql.NullInt64
+	CanLiveTv        int64
+	CanLiveTimeshift int64
 }
 
 type InvitationLibrary struct {
@@ -666,6 +668,8 @@ type LiveConfig struct {
 	AutomaticFavorites  int64
 	IdleCheckHours      sql.NullInt64
 	IdleCheckOthers     int64
+	TimeshiftMaxMinutes int64
+	TimeshiftCapBytes   sql.NullInt64
 }
 
 type LiveDuplicateDismissal struct {
@@ -900,6 +904,32 @@ type LiveSourceOrigin struct {
 	CreatedAt int64
 }
 
+type LiveStorage struct {
+	ID           int64
+	Role         string
+	Status       string
+	Path         string
+	MarkerID     string
+	FsType       string
+	DeviceNo     sql.NullInt64
+	ReserveBytes int64
+	ReservePct   sql.NullInt64
+	CapBytes     sql.NullInt64
+	Health       string
+	HealthSince  int64
+	CheckedAt    int64
+	CreatedAt    int64
+}
+
+type LiveStorageCleanup struct {
+	ID       int64
+	Path     string
+	MarkerID string
+	FsType   string
+	DeviceNo sql.NullInt64
+	LeftAt   int64
+}
+
 type LiveStreamEvent struct {
 	ID        int64
 	At        int64
@@ -1126,6 +1156,7 @@ type Profile struct {
 	CanRequest        int64
 	CanLiveTv         int64
 	LiveNotifyTitles  int64
+	CanLiveTimeshift  int64
 }
 
 type ProfileLibrary struct {

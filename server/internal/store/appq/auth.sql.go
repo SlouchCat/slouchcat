@@ -56,7 +56,7 @@ func (q *Queries) DeleteSetting(ctx context.Context, key string) error {
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv FROM accounts WHERE id = ?1
+SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift FROM accounts WHERE id = ?1
 `
 
 func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
@@ -79,12 +79,13 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
 		&i.MaxStreams,
 		&i.CanRequest,
 		&i.CanLiveTv,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv FROM accounts WHERE email = ?1
+SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift FROM accounts WHERE email = ?1
 `
 
 func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (Account, error) {
@@ -107,12 +108,13 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (Account,
 		&i.MaxStreams,
 		&i.CanRequest,
 		&i.CanLiveTv,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }
 
 const getDefaultProfile = `-- name: GetDefaultProfile :one
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id LIMIT 1
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id LIMIT 1
 `
 
 func (q *Queries) GetDefaultProfile(ctx context.Context, accountID int64) (Profile, error) {
@@ -144,12 +146,13 @@ func (q *Queries) GetDefaultProfile(ctx context.Context, accountID int64) (Profi
 		&i.CanRequest,
 		&i.CanLiveTv,
 		&i.LiveNotifyTitles,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles FROM profiles WHERE id = ?1
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -181,6 +184,7 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.CanRequest,
 		&i.CanLiveTv,
 		&i.LiveNotifyTitles,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }
@@ -225,24 +229,26 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (string, error) {
 }
 
 const insertAccount = `-- name: InsertAccount :one
-INSERT INTO accounts (email, password_hash, role, is_owner, can_request, can_live_tv, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?6)
-RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv
+INSERT INTO accounts (email, password_hash, role, is_owner, can_request, can_live_tv, can_live_timeshift, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?7)
+RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift
 `
 
 type InsertAccountParams struct {
-	Email        string
-	PasswordHash string
-	Role         string
-	IsOwner      int64
-	CanLiveTv    int64
-	Now          int64
+	Email            string
+	PasswordHash     string
+	Role             string
+	IsOwner          int64
+	CanLiveTv        int64
+	CanLiveTimeshift int64
+	Now              int64
 }
 
 // The setup wizard's account is the owner; every other account comes from an invitation and is
 // inserted by InsertInvitedAccount, which writes its role as a literal (ADR 0014).
 // The account starts at 18 and may request titles (question 36, ADR 0045: every account without an
-// age limit). can_live_tv is the switch Live-TV the service chooses (concept 28, E-28-09).
+// age limit). can_live_tv and can_live_timeshift are the switches Live-TV and Timeshift the service
+// chooses (concept 28, E-28-09).
 func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (Account, error) {
 	row := q.db.QueryRowContext(ctx, insertAccount,
 		arg.Email,
@@ -250,6 +256,7 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (A
 		arg.Role,
 		arg.IsOwner,
 		arg.CanLiveTv,
+		arg.CanLiveTimeshift,
 		arg.Now,
 	)
 	var i Account
@@ -270,18 +277,19 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (A
 		&i.MaxStreams,
 		&i.CanRequest,
 		&i.CanLiveTv,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }
 
 const insertProfile = `-- name: InsertProfile :one
-INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, can_live_tv, pin_hash,
+INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, can_live_tv, can_live_timeshift, pin_hash,
                       max_bitrate_kbps, max_height, max_streams, watch_limit_minutes,
                       audio_languages, subtitle_mode, subtitle_languages, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CAST(?3 >= 18 AS INTEGER), ?8, ?9,
-        ?10, ?11, ?12, ?13,
-        ?14, ?15, ?16, ?17, ?17)
-RETURNING id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CAST(?3 >= 18 AS INTEGER), ?8, ?9, ?10,
+        ?11, ?12, ?13, ?14,
+        ?15, ?16, ?17, ?18, ?18)
+RETURNING id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift
 `
 
 type InsertProfileParams struct {
@@ -293,6 +301,7 @@ type InsertProfileParams struct {
 	AllLibraries      int64
 	IsDefault         int64
 	CanLiveTv         int64
+	CanLiveTimeshift  int64
 	PinHash           sql.NullString
 	MaxBitrateKbps    sql.NullInt64
 	MaxHeight         sql.NullInt64
@@ -305,8 +314,9 @@ type InsertProfileParams struct {
 }
 
 // A profile without an age limit may request titles, one with an age limit may not (question 36,
-// ADR 0045): can_request follows max_rating; the account's right still caps it. can_live_tv comes
-// from the service, from the one definition of a profile with an age limit (concept 28, RD-05).
+// ADR 0045): can_request follows max_rating; the account's right still caps it. can_live_tv and
+// can_live_timeshift come from the service, from the one definition of a profile with an age limit
+// (concept 28, RD-05).
 func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (Profile, error) {
 	row := q.db.QueryRowContext(ctx, insertProfile,
 		arg.AccountID,
@@ -317,6 +327,7 @@ func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (P
 		arg.AllLibraries,
 		arg.IsDefault,
 		arg.CanLiveTv,
+		arg.CanLiveTimeshift,
 		arg.PinHash,
 		arg.MaxBitrateKbps,
 		arg.MaxHeight,
@@ -354,6 +365,7 @@ func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (P
 		&i.CanRequest,
 		&i.CanLiveTv,
 		&i.LiveNotifyTitles,
+		&i.CanLiveTimeshift,
 	)
 	return i, err
 }

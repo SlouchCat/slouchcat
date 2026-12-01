@@ -1,12 +1,12 @@
 import type { AccountAccessUpdate, AdminAccount } from '@slouchcat/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, type FormEvent } from 'react';
+import { useId, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
 import { useRatingSystem } from '@/app/session';
 import { Notice, Text } from '@/ui';
-import { AriaButton, Form, RadioGroup, Switch } from '@/ui/aria';
+import { AriaButton, DisclosureGroup, Form, RadioGroup, Switch } from '@/ui/aria';
 import { NO_AGE_LIMIT, ratingOf, ratingOptions } from '../../shared/choices';
 import { LibraryChoice } from '../../shared/LibraryChoice';
 import { LimitFields, limitsOf, limitValues, type LimitValues } from '../../shared/LimitFields';
@@ -41,6 +41,8 @@ export interface AccessDraft {
   wishLimit?: WishLimitDraft;
   /** «Live-TV» (concept 28, LA-22): the cap of all the account's profiles. */
   liveTv: boolean;
+  /** «Timeshift» (stage 4): the cap too; it acts only with «Live-TV». */
+  liveTimeshift: boolean;
 }
 
 export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
@@ -50,6 +52,7 @@ export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
   limits: limitValues(account.limits),
   canRequest: account.canRequest ?? false,
   liveTv: account.live?.tv ?? false,
+  liveTimeshift: account.live?.timeshift ?? false,
   ...(account.wishLimit
     ? { wishLimit: wishLimitDraftOf(account.wishLimit, account.wishLimit.effective) }
     : {}),
@@ -163,8 +166,18 @@ export function AccessForm({
         ...(!requestLocked && value.canRequest !== stored.canRequest
           ? { canRequest: value.canRequest }
           : {}),
-        // Only a change: taking «Live-TV» away ends the live sessions of its profiles.
-        ...(value.liveTv !== stored.liveTv ? { live: { tv: value.liveTv } } : {}),
+        // Only what changed: taking «Live-TV» away ends the live sessions of its profiles, taking
+        // «Timeshift» away only their buffers.
+        ...(value.liveTv !== stored.liveTv || value.liveTimeshift !== stored.liveTimeshift
+          ? {
+              live: {
+                ...(value.liveTv !== stored.liveTv ? { tv: value.liveTv } : {}),
+                ...(value.liveTimeshift !== stored.liveTimeshift
+                  ? { timeshift: value.liveTimeshift }
+                  : {}),
+              },
+            }
+          : {}),
       },
       sent: value,
     });
@@ -259,9 +272,9 @@ export function AccessForm({
             )}
           </fieldset>
           <LiveFields
-            value={value.liveTv}
-            stored={stored.liveTv}
-            onChange={(liveTv) => set({ liveTv })}
+            value={{ tv: value.liveTv, timeshift: value.liveTimeshift }}
+            stored={{ tv: stored.liveTv, timeshift: stored.liveTimeshift }}
+            onChange={({ tv, timeshift }) => set({ liveTv: tv, liveTimeshift: timeshift })}
           />
           <div className={styles.formActions}>
             {dirty && (
@@ -288,39 +301,75 @@ export function AccessForm({
   );
 }
 
+/** The live switches as the form holds them; «Timeshift» keeps its value while it is locked. */
+export interface LiveSwitches {
+  tv: boolean;
+  timeshift: boolean;
+}
+
 /**
- * The block «Live-TV» of an account or an invitation (concept 28, LA-22, stage 1a): the switch
- * that caps every profile; the primary profile decides for its profiles. Taking it away says what
- * ends (E-28-41 (a)). Timeshift and recordings come with their stages.
+ * The block «Live-TV» of an account or an invitation (concept 28, LA-22), folded with its summary
+ * «an · Timeshift an»: the switches that cap every profile; the primary profile decides for its
+ * profiles. «Timeshift» (stage 4) is off and locked without «Live-TV» (DR-22). Taking a switch
+ * away says what ends (E-28-41 (a)). The recordings come with their stage.
  */
 export function LiveFields({
   value,
   stored,
   onChange,
 }: {
-  value: boolean;
+  value: LiveSwitches;
   /** What the server holds; absent for a new invitation. */
-  stored?: boolean;
-  onChange: (next: boolean) => void;
+  stored?: LiveSwitches;
+  onChange: (next: LiveSwitches) => void;
 }) {
   const { t } = useTranslation();
+  const timeshiftHint = useId();
+  const timeshift = value.tv && value.timeshift;
+  const state = (on: boolean) => t(on ? 'admin.accounts.live.on' : 'admin.accounts.live.off');
   return (
-    <fieldset className={styles.fieldset}>
-      <legend>{t('admin.accounts.live.title')}</legend>
-      <Switch name="liveTv" isSelected={value} onChange={onChange}>
-        {t('admin.accounts.live.switch')}
-      </Switch>
-      <Text tone="secondary" variant="caption">
-        {t('admin.accounts.live.help')}
-      </Text>
-      {stored === true && !value && (
-        <Notice tone="warning" live={false}>
-          {t('admin.accounts.live.revoke')}
-        </Notice>
-      )}
-      <Text tone="secondary" variant="caption">
-        {t('admin.accounts.live.noAgeCheck')}
-      </Text>
-    </fieldset>
+    <DisclosureGroup
+      title={t('admin.accounts.live.title')}
+      meta={
+        value.tv ? t('admin.accounts.live.summaryOn', { state: state(timeshift) }) : state(false)
+      }
+    >
+      <fieldset className={styles.fieldset} aria-label={t('admin.accounts.live.title')}>
+        <Switch name="liveTv" isSelected={value.tv} onChange={(tv) => onChange({ ...value, tv })}>
+          {t('admin.accounts.live.switch')}
+        </Switch>
+        <Text tone="secondary" variant="caption">
+          {t('admin.accounts.live.help')}
+        </Text>
+        {stored?.tv === true && !value.tv && (
+          <Notice tone="warning" live={false}>
+            {t('admin.accounts.live.revoke')}
+          </Notice>
+        )}
+        {/* Locked without «Live-TV», but focusable with its reason (LS-21, review 21). */}
+        <Switch
+          name="liveTimeshift"
+          isSelected={timeshift}
+          isLocked={!value.tv}
+          aria-describedby={timeshiftHint}
+          onChange={(next) => onChange({ ...value, timeshift: next })}
+        >
+          {t('admin.accounts.live.timeshift')}
+        </Switch>
+        <Text tone="secondary" variant="caption" id={timeshiftHint}>
+          {t(
+            value.tv ? 'admin.accounts.live.timeshiftHelp' : 'admin.accounts.live.timeshiftLocked',
+          )}
+        </Text>
+        {stored?.tv === true && stored.timeshift && value.tv && !timeshift && (
+          <Notice tone="warning" live={false}>
+            {t('admin.accounts.live.timeshiftRevoke')}
+          </Notice>
+        )}
+        <Text tone="secondary" variant="caption">
+          {t('admin.accounts.live.noAgeCheck')}
+        </Text>
+      </fieldset>
+    </DisclosureGroup>
   );
 }

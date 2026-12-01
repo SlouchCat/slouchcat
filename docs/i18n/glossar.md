@@ -228,6 +228,23 @@ allein auch «Aufnahme» bedeutet und Zuschauen oder Warten gemeint ist, ru «з
 | Quellwechsel | Source switch | Changement de source | Cambio de fuente | Cambio di sorgente | Bronwissel | Troca de fonte | Mudança de fonte | Zmiana źródła | Källbyte | Kildeskift | Kildebytte | Lähteen vaihto | Přepnutí zdroje | Forrásváltás | Kaynak değişimi | Смена источника | Зміна джерела | ソース切り替え | 소스 전환 | 源切换 | 來源切換 |
 | Prüfung ruhender Sender | Check of resting channels | Vérification des chaînes au repos | Comprobación de canales en reposo | Controllo dei canali inattivi | Controle van rustende zenders | Verificação de canais em repouso | Verificação de canais em repouso | Sprawdzanie nieużywanych kanałów | Kontroll av vilande kanaler | Kontrol af hvilende kanaler | Kontroll av hvilende kanaler | Lepäävien kanavien tarkistus | Kontrola nečinných kanálů | Szünetelő csatornák ellenőrzése | Duran kanalların denetimi | Проверка неактивных каналов | Перевірка неактивних каналів | 休止中のチャンネルの確認 | 쉬고 있는 채널 확인 | 检查空闲频道 | 檢查閒置頻道 |
 
+Timeshift und sein Speicherort (Konzept 28, Stufe 4, `admin.live.storage`, `admin.accounts.live`,
+`live.player`, `live.zap` und `live.profile`). «Timeshift» ist die Funktion und das Recht und heisst wie in
+`live.profile.timeshift`; «Zeitversatz» ist der Abstand zu Live. «verwaist» heisst bei Puffern, was
+Software dafür sagt, nie ein Wort für Waisenkinder, wo die Sprache ein anderes hat. «Fremde Dateien» sind
+Dateien, die nicht von Slouchcat stammen, nicht die Dateien anderer Leute.
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Timeshift (Funktion und Recht) | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Timeshift | Aikasiirto | Časový posun | Időeltolás | Zaman kaydırma | Таймшифт | Timeshift | タイムシフト | 타임시프트 | 时移 | 時移 |
+| Zeitversatz (Abstand zu Live, Leiste im Player) | Time shift | décalage temporel | desfase temporal | time shift | timeshift | retrocesso | retrocesso | przesunięcie czasowe | tidsförskjutning | tidsforskydning | tidsforskyvning | aikasiirto | časový posun | időeltolás | Zaman kaydırma | сдвиг по времени | зсув у часі | タイムシフト | 타임시프트 | 时移 | 時移 |
+| Puffer (Timeshift) | buffer | tampon | búfer | buffer | buffer | buffer | buffer | bufor | buffert | buffer | buffer | puskuri | vyrovnávací paměť | puffer | ara bellek | буфер | буфер | バッファー | 버퍼 | 缓冲区 | 緩衝區 |
+| Speicherort (Timeshift) | Storage location | emplacement de stockage | ubicación de almacenamiento | posizione di archiviazione | opslaglocatie | local de armazenamento | local de armazenamento | miejsce przechowywania | lagringsplats | lagerplacering | lagringssted | tallennuspaikka | umístění úložiště | tárolási hely | depolama konumu | место хранения | місце зберігання | 保存場所 | 저장 위치 | 存储位置 | 儲存位置 |
+| Deckel (über alle Puffer) | cap | plafond | tope | limite complessivo | limiet | limite total | limite total | limit | tak | loft | tak | yläraja | limit | korlát | üst sınır | лимит | ліміт | 上限 | 상한 | 上限 | 上限 |
+| Reserve (freier Platz) | reserve | réserve | reserva | riserva | reserve | reserva | reserva | rezerwa | reserv | reserve | reserve | varatila | rezerva | tartalék | rezerv | резерв | резерв | 予備容量 | 예비 공간 | 预留空间 | 預留空間 |
+| Höchstdauer (Timeshift) | longest time shift | durée maximale | duración máxima | durata massima | langste timeshift | duração máxima | duração máxima | maksymalny czas przesunięcia | längsta timeshift | længste timeshift | lengste timeshift | pisin aikasiirto | nejdelší časový posun | legnagyobb időeltolás | en uzun zaman kaydırma | максимальный сдвиг | максимальний зсув | 最長タイムシフト時間 | 최대 타임시프트 시간 | 最长时移时长 | 最長時移時間 |
+| Aufräumen (verwaiste Puffer) | clean up (orphaned buffers) | nettoyage, nettoyer (tampons orphelins) | limpieza, limpiar (búferes huérfanos) | pulizia, pulire (buffer orfani) | opruimen (verweesde buffers) | limpeza, limpar (buffers órfãos) | limpeza, limpar (buffers órfãos) | porządkowanie / uporządkuj (osierocone bufory) | städa upp (överblivna buffertar) | ryd op (efterladte buffere) | rydd opp (etterlatte buffere) | siivous (orvot puskurit) | úklid (osiřelé vyrovnávací paměti) | takarítás (árva pufferek) | Temizle (sahipsiz ara bellekler) | очистка (осиротевшие буферы) | очищення (осиротілі буфери) | クリーンアップ（孤立したバッファー） | 정리(남겨진 버퍼) | 清理（孤立缓冲区） | 清理（孤立的緩衝區） |
+
 ## 7. Allgemeine Aktionen und Zustände
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
@@ -460,6 +477,9 @@ Diese Namen und Zeichenfolgen bleiben in jeder Sprache genau so, wie sie in `en.
 - **Tastenkürzel** in `player.help.rows.*.keys` («M», «T», «U», «← →», «⇧← ⇧→», «0–9», «?» …): Das sind
   die echten Tasten. Nur «Escape, Backspace» darf man durch die in der Sprache üblichen Tastennamen
   ersetzen, wenn es sie gibt.
+- **Bild↑ und Bild↓** (`live.player.keys.pageUp` und `pageDown`) heissen wie in `live.player.keys.zap`
+  derselben Sprache. Sie stehen allein hinter dem Doppelpunkt von `live.zap.pressKeyAgain`, wie ein
+  Buchstabe oder eine Sendernummer, und werden nicht gebeugt.
 - **Format-Kürzel:** 4K, 1080p, 720p, SD, `{{height}}p`.
 - **Namen in Seerr, Radarr und Sonarr:** der Sammelbenutzer `slouchcat-gaeste` und das Präfix `sc-` der
   Profil-Tags (Beispiel `sc-noah`). Sie sind Kennungen in den Diensten.

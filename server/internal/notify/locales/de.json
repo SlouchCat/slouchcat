@@ -85,5 +85,17 @@
   "live_deferred_memory": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er konnte nicht starten, weil das Betriebssystem zu wenig Arbeitsspeicher hat. Slouchcat startet ihn von selbst, sobald Platz ist.",
   "live_deferred_yielded": "Der Sender {{channel}} ist seit {{time}} zurückgestellt: Er lief ohne Zuschauer und hat einem neuen Zuschauer Platz gemacht. Slouchcat startet ihn von selbst, sobald Platz ist.",
   "live_deferred_start_subject": "Dauersender nach dem Start zurückgestellt",
-  "live_deferred_start_body": "Nach dem Start des Servers sind Dauersender zurückgestellt (Anzahl: {{count}}). Sie konnten noch nicht starten; Slouchcat startet sie von selbst, sobald Platz ist oder ihre Quelle eine Verbindung zulässt."
+  "live_deferred_start_body": "Nach dem Start des Servers sind Dauersender zurückgestellt (Anzahl: {{count}}). Sie konnten noch nicht starten; Slouchcat startet sie von selbst, sobald Platz ist oder ihre Quelle eine Verbindung zulässt.",
+  "live_storage_low_subject": "Live-TV: Speicherort «Timeshift» fast voll",
+  "live_storage_low_body": "Auf dem Speicherort «Timeshift» sind seit {{time}} nur noch {{free}} frei; die Reserve beträgt {{reserve}}. Noch läuft Timeshift normal. Gib Platz frei oder wähle unter Verwaltung › Live-TV › Timeshift und Speicher einen grösseren Datenträger.",
+  "live_storage_full_subject": "Live-TV: Speicherort «Timeshift» voll",
+  "live_storage_full_body": "Der Speicherort «Timeshift» ist seit {{time}} voll: {{free}} frei, die Reserve beträgt {{reserve}}. Slouchcat kürzt die grössten Puffer, aber keinen unter 5 Minuten; reicht das nicht, beendet es einzelne Puffer. Neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Ist 60 Sekunden lang genug Platz, beginnen neue Puffer von selbst.",
+  "live_storage_missing_subject": "Live-TV: Speicherort «Timeshift» fehlt",
+  "live_storage_missing_body": "Der Speicherort «Timeshift» fehlt seit {{time}}; vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt in keinen anderen Ordner, alle schauen ohne Zeitversatz live weiter. Ist der Ort wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Mehr unter Verwaltung › Live-TV › Timeshift und Speicher.",
+  "live_storage_unwritable_subject": "Live-TV: Speicherort «Timeshift» nicht beschreibbar",
+  "live_storage_unwritable_body": "Slouchcat kann seit {{time}} keine Dateien im Speicherort «Timeshift» anlegen und weicht in keinen anderen Ordner aus; alle schauen ohne Zeitversatz live weiter. Prüfe die Rechte des Ordners unter Verwaltung › Live-TV › Timeshift und Speicher.",
+  "live_storage_media_subject": "Live-TV: Speicherort «Timeshift» liegt in einem Medienordner",
+  "live_storage_media_body": "Der Speicherort «Timeshift» liegt seit {{time}} in einem Medienordner oder im Konfigurationsordner, oder er enthält einen. Slouchcat schreibt dort nichts mehr und weicht in keinen anderen Ordner aus; alle schauen ohne Zeitversatz live weiter. Wähle unter Verwaltung › Live-TV › Timeshift und Speicher einen anderen Ort oder nimm den Ordner aus der Bibliothek.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

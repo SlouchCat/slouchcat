@@ -85,5 +85,17 @@
   "live_deferred_memory": "De zender {{channel}} is sinds {{time}} uitgesteld: hij kon niet starten omdat het besturingssysteem te weinig geheugen heeft. Slouchcat start hem zelf zodra er ruimte is.",
   "live_deferred_yielded": "De zender {{channel}} is sinds {{time}} uitgesteld: hij liep zonder kijkers en heeft plaatsgemaakt voor een nieuwe kijker. Slouchcat start hem zelf zodra er ruimte is.",
   "live_deferred_start_subject": "Permanente zenders uitgesteld na de start",
-  "live_deferred_start_body": "Na de start van de server zijn permanente zenders uitgesteld (aantal: {{count}}). Ze konden nog niet starten; Slouchcat start ze zelf zodra er ruimte is of hun bron een verbinding toelaat."
+  "live_deferred_start_body": "Na de start van de server zijn permanente zenders uitgesteld (aantal: {{count}}). Ze konden nog niet starten; Slouchcat start ze zelf zodra er ruimte is of hun bron een verbinding toelaat.",
+  "live_storage_low_subject": "Live-tv: opslaglocatie “Timeshift” bijna vol",
+  "live_storage_low_body": "Sinds {{time}} heeft de opslaglocatie “Timeshift” nog maar {{free}} vrij; de reserve is {{reserve}}. Timeshift werkt nog normaal. Maak ruimte vrij of kies een grotere schijf onder Beheer › Live-tv › Timeshift en opslag.",
+  "live_storage_full_subject": "Live-tv: opslaglocatie “Timeshift” vol",
+  "live_storage_full_body": "De opslaglocatie “Timeshift” is sinds {{time}} vol: {{free}} vrij, de reserve is {{reserve}}. Slouchcat kort de grootste buffers in, maar geen enkele tot onder 5 minuten; is dat niet genoeg, dan beëindigt het afzonderlijke buffers. Nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: zodra er 60 seconden lang genoeg ruimte is, starten nieuwe buffers vanzelf.",
+  "live_storage_missing_subject": "Live-tv: opslaglocatie “Timeshift” ontbreekt",
+  "live_storage_missing_body": "De opslaglocatie “Timeshift” ontbreekt sinds {{time}}; misschien is een schijf niet gekoppeld. Slouchcat schrijft naar geen andere map en iedereen kijkt live verder zonder timeshift. Zodra de locatie terug is, starten nieuwe buffers na 60 seconden vanzelf. Meer onder Beheer › Live-tv › Timeshift en opslag.",
+  "live_storage_unwritable_subject": "Live-tv: opslaglocatie “Timeshift” niet beschrijfbaar",
+  "live_storage_unwritable_body": "Sinds {{time}} kan Slouchcat geen bestanden maken in de opslaglocatie “Timeshift” en wijkt het niet uit naar een andere map; iedereen kijkt live verder zonder timeshift. Controleer de rechten van de map onder Beheer › Live-tv › Timeshift en opslag.",
+  "live_storage_media_subject": "Live-tv: opslaglocatie “Timeshift” ligt in een mediamap",
+  "live_storage_media_body": "Sinds {{time}} ligt de opslaglocatie “Timeshift” in een mediamap of in de configuratiemap, of bevat ze er een. Slouchcat schrijft daar niets meer en wijkt niet uit naar een andere map; iedereen kijkt live verder zonder timeshift. Kies een andere locatie onder Beheer › Live-tv › Timeshift en opslag, of haal de map uit de bibliotheek.",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

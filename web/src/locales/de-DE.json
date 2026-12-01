@@ -218,7 +218,14 @@
           "epg_held": "Die neue Datei von „{{source}}“ ist zurückgehalten: Sie hat viel weniger Sendungen als bisher. Die bisherigen Programmdaten bleiben.",
           "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert.",
           "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
-          "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst."
+          "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
+          "storage_problem": "Der Speicherort „Timeshift“ meldet seit {{time}} ein Problem."
+        },
+        "storage": {
+          "low": "Der Speicherort „Timeshift“ ist seit {{time}} fast voll.",
+          "full": "Der Speicherort „Timeshift“ ist seit {{time}} voll. Es entstehen keine neuen Puffer, live läuft weiter.",
+          "missing": "Der Speicherort „Timeshift“ fehlt seit {{time}}. Es entstehen keine neuen Puffer, live läuft weiter.",
+          "unwritable": "Der Speicherort „Timeshift“ ist seit {{time}} nicht beschreibbar. Es entstehen keine neuen Puffer, live läuft weiter."
         }
       },
       "sources": {
@@ -472,6 +479,57 @@
       "notPermitted": {
         "title_one": "{{number}} Sender von „{{name}}“ ist nicht freigegeben.",
         "title_other": "{{number}} Sender von „{{name}}“ sind nicht freigegeben."
+      },
+      "storage": {
+        "problem": {
+          "low": {
+            "title": "Der Speicherort „Timeshift“ ist fast voll",
+            "body": "Der freie Platz nähert sich der Reserve. Gib Platz frei oder wähle einen größeren Datenträger. Noch läuft Timeshift normal."
+          },
+          "full": {
+            "title": "Der Speicherort „Timeshift“ ist voll",
+            "body": "Der freie Platz hat die Reserve erreicht. Slouchcat kürzt die größten Puffer, nie unter 5 Minuten. Reicht der Platz nicht für 5 Minuten je Puffer, enden einzelne Puffer, und wer dort zurückliegt oder pausiert hat, springt zu Live. Neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Ist 60 Sekunden lang genug Platz, beginnen neue Puffer von selbst."
+          },
+          "missing": {
+            "title": "Der Speicherort „Timeshift“ fehlt",
+            "body": "Slouchcat findet den Ordner, seine Markerdatei (an ihr erkennt Slouchcat den Ordner wieder) oder den bisherigen Datenträger nicht. Vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt nicht auf die Platte darunter und in keinen anderen Ordner. Alle schauen ohne Zeitversatz live weiter. Ist das Laufwerk wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Fehlt ein Laufwerk, hänge es zuerst ein. Fehlt nur die Markerdatei, zum Beispiel nach dem Leeren des Caches, richte den Ort mit „Ort ändern …“ neu ein."
+          },
+          "unwritable": {
+            "title": "Der Speicherort „Timeshift“ ist nicht beschreibbar"
+          },
+          "notResponding": {
+            "title": "Der Speicherort „Timeshift“ antwortet nicht"
+          }
+        },
+        "timeshift": {
+          "capAboveTitle": "Der Deckel ist größer als der Platz",
+          "reachedSummary": "nie unter 5 Minuten, der größte Puffer zuerst",
+          "reachedShorten": "Slouchcat kürzt zuerst den ältesten Teil des größten Puffers, dann wieder den des größten, nie unter 5 Minuten. Die betroffenen Zuschauer sehen die kürzere Rückspulgrenze.",
+          "reachedEnd": "Reicht der Platz nicht für 5 Minuten je Puffer, beendet Slouchcat einzelne Puffer, den größten zuerst. Wer dort zurückliegt oder pausiert hat, springt zu Live.",
+          "capBelow": "Die Puffer belegen {{used}}. Beim Speichern löscht Slouchcat ihre ältesten Teile, den größten Puffer zuerst und nie unter 5 Minuten. Reicht das nicht, enden einzelne Puffer. Live läuft weiter."
+        },
+        "location": {
+          "startBufferHelp": "Der Startpuffer liegt immer im Arbeitsspeicher. Einstellbar ist nur seine Größe, einen Speicherort gibt es nicht.",
+          "changeSize": "Größe ändern",
+          "checked": "Speicherort „Timeshift“ geprüft: {{state}}."
+        },
+        "limits": {
+          "reserve": "Die Reserve ist der Platz, der auf dem Datenträger immer frei bleibt, damit der Server und andere Programme weiterarbeiten. Du stellst sie unter „Grenzen“ ein, ab Werk der größere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile: Es kürzt die größten Puffer, nie unter 5 Minuten, und reicht das nicht, enden einzelne Puffer."
+        },
+        "reserve": {
+          "bytesHelp": "Ab Werk 5 GB. Frei bleibt der größere der beiden Werte."
+        },
+        "move": {
+          "title": "Speicherort „Timeshift“ ändern",
+          "fix": {
+            "below_reserve": "Gib auf dem Datenträger Platz frei, senke die Reserve unter „Grenzen“ oder wähle einen größeren Datenträger.",
+            "media": "Wähle einen Ordner außerhalb der Bibliotheken.",
+            "config": "Wähle einen Ordner außerhalb von /config."
+          },
+          "renew": {
+            "title": "Speicherort „Timeshift“ neu einrichten"
+          }
+        }
       }
     },
     "editor": {
@@ -754,6 +812,9 @@
         "rightsFollow": "Die Rechte von „{{name}}“ in Seerr werden angepasst.",
         "rightsStay": "„{{name}}“ behält in Seerr seine Rechte, weil Slouchcat ihn nicht eröffnet hat.",
         "adminLimit": "„{{name}}“ ist in Seerr Administrator. Seerr gibt Administratoren kein Limit."
+      },
+      "live": {
+        "timeshiftLocked": "Timeshift braucht „Live-TV“. Schalte zuerst Live-TV ein."
       }
     },
     "backup": {

@@ -1,7 +1,7 @@
 import type { PlaybackPrefs, Profile, ProfileRequest } from '@slouchcat/api-client';
 import { accentNames, type AccentName } from '@slouchcat/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
@@ -123,10 +123,12 @@ export function ProfileForm({
   // «Live-TV» (concept 28, 14 section 1.3, LS-21): the primary profile switches it per profile;
   // the account's switch caps it (`liveCapped`), and the server applies the cap (rule 12). A new
   // profile leaves it to the server until it is touched: on without an age limit, off with one.
-  // The rating never changes it later (RD-05). Recordings and timeshift come with stages 5 and 4.
+  // The rating never changes it later (RD-05). «Timeshift» (stage 4) follows the same rules and
+  // needs «Live-TV»; recordings come with stage 5.
   const [name, setName] = useState(profile?.name ?? '');
+  const livePolicy = profile ?? session.profile;
   const liveCapped =
-    (profile ?? session.profile).liveCapped?.includes('tv') === true ||
+    livePolicy.liveCapped?.includes('tv') === true ||
     session.live?.reason === 'account_not_allowed';
   const [canLiveTv, setCanLiveTv] = useState(profile?.canLiveTv ?? !restricted);
   const [liveTouched, setLiveTouched] = useState(false);
@@ -141,6 +143,22 @@ export function ProfileForm({
     setLiveTouched(true);
     setCanLiveTv(on);
   };
+  // A server before contract 1.51.0 knows no timeshift.
+  const hasTimeshift = livePolicy.canLiveTimeshift !== undefined;
+  const timeshiftCapped = liveCapped || livePolicy.liveCapped?.includes('timeshift') === true;
+  const [canTimeshift, setCanTimeshift] = useState(profile?.canLiveTimeshift ?? !restricted);
+  const [timeshiftTouched, setTimeshiftTouched] = useState(false);
+  const timeshiftLocked = timeshiftCapped || !liveShown;
+  const timeshiftShown =
+    !timeshiftLocked && (timeshiftTouched || profile ? canTimeshift : !restricted);
+  const timeshiftHint = timeshiftCapped
+    ? 'live.profile.capped'
+    : liveShown
+      ? 'live.profile.timeshiftHelp'
+      : 'live.profile.needsLive';
+  const liveHintId = useId();
+  const timeshiftHintId = useId();
+  const onOff = (on: boolean) => t(on ? 'live.profile.on' : 'live.profile.off');
   // The playback preferences as the profile holds them. A new profile leaves them to the server
   // until they are changed: it starts them from the language chosen above (F-12), so the fields
   // follow that language meanwhile.
@@ -206,6 +224,9 @@ export function ProfileForm({
       ...(prefs ?? {}),
       ...(showRequest && !requestLocked ? { canRequest } : {}),
       ...(!liveCapped && liveTouched ? { canLiveTv: liveShown } : {}),
+      ...(hasTimeshift && !timeshiftLocked && timeshiftTouched
+        ? { canLiveTimeshift: canTimeshift }
+        : {}),
       ...(!profile && pin ? { pin } : {}),
     });
   };
@@ -305,22 +326,48 @@ export function ProfileForm({
       )}
       <DisclosureGroup
         title={t('live.profile.block')}
-        meta={t('live.profile.summary', {
-          state: t(liveShown ? 'live.profile.on' : 'live.profile.off'),
-        })}
+        meta={[
+          t('live.profile.summary', { state: onOff(liveShown) }),
+          ...(hasTimeshift
+            ? [t('live.profile.summaryTimeshift', { state: onOff(timeshiftShown) })]
+            : []),
+        ].join(' · ')}
       >
         <div className={styles.liveBlock}>
+          {/* Locked under the cap of the account, but focusable with its reason (LS-21). */}
           <Switch
             name="canLiveTv"
             isSelected={liveShown}
-            isDisabled={liveCapped}
+            isLocked={liveCapped}
+            aria-describedby={liveHintId}
             onChange={switchLive}
           >
             {t('live.profile.liveTv')}
           </Switch>
-          <Text tone="secondary" variant="caption">
+          <Text tone="secondary" variant="caption" id={liveHintId}>
             {t(liveCapped ? 'live.profile.capped' : 'live.profile.liveTvHelp')}
           </Text>
+          {hasTimeshift && (
+            <>
+              {/* Locked under the cap of the account or without «Live-TV», but focusable with
+                  its reason (LS-21, review 21). */}
+              <Switch
+                name="canLiveTimeshift"
+                isSelected={timeshiftShown}
+                isLocked={timeshiftLocked}
+                aria-describedby={timeshiftHintId}
+                onChange={(on) => {
+                  setTimeshiftTouched(true);
+                  setCanTimeshift(on);
+                }}
+              >
+                {t('live.profile.timeshift')}
+              </Switch>
+              <Text tone="secondary" variant="caption" id={timeshiftHintId}>
+                {t(timeshiftHint)}
+              </Text>
+            </>
+          )}
           {restricted && <Notice>{t('live.profile.noAgeCheck')}</Notice>}
         </div>
       </DisclosureGroup>

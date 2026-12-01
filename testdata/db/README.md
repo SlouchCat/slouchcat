@@ -542,3 +542,12 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Zurückgestellt, Quarantäne und Ruhen sind flüchtig (Z-9): Nur das Protokoll hält sie fest. Stichtag 1. Dezember 2026,
   06:00 UTC. Entstanden mit `store.Dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit
   `frozenLiveTVEmpfangCoversTheStage`, dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `livetv-timeshift.sql`: Stand nach Stufe 4 von Konzept 28 (Migration 00098): `livetv-empfang.sql` bis 00098
+  migriert (der Schalter «Timeshift» so, wie die Migration ihn setzt: Konto des Administrators und seine Profile ohne
+  Altersgrenze an, Gastkonto mit Altersgrenze 12 aus), dazu erfundene Zeilen des persönlichen Timeshift: das Profil
+  «Original» mit «Live-TV», aber ohne «Timeshift», die eingelöste Einladung mit «Timeshift», die Einstellungen weg vom
+  Werkszustand (Höchstdauer 120 Minuten, Deckel 30 GB), der Speicherort «Timeshift» unter dem Cache mit Markerkennung,
+  Dateisystem, Gerätenummer, Reserve (5 GB, 5 %), Werksdeckel und dem Zustand «fast voll» sowie ein früherer Ort, der
+  noch aufzuräumen ist (`live_storage_cleanup`). Puffer selbst liegen nie in der Datenbank. Stichtag 2. Dezember 2026,
+  06:00 UTC. Entstanden mit `slouchcat dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit
+  `frozenLiveTVTimeshiftCoversTheStage`, dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.

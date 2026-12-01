@@ -29,7 +29,9 @@ import {
   Chip,
   Icon,
   LiveIndicator,
+  LiveShiftIndicator,
   NowNextBanner,
+  ProgressBar,
   SelectField,
   type ZapChannel,
 } from '@/ui';
@@ -50,8 +52,9 @@ import {
   type LiveChannel,
 } from '../queries';
 import { groupList, groupOfList, liveQueryParams, searchOfList } from '../search';
-import { clockOf, rangeOf } from '../time';
+import { clockOf, progressOf, rangeOf } from '../time';
 import { liveApi } from './api';
+import { askBeforeSwitch, stopAskingBeforeSwitch } from './askPref';
 import { liveCapabilities } from './capabilities';
 import {
   LiveController,
@@ -60,9 +63,13 @@ import {
   type LiveStartingReason,
 } from './controller';
 import { createLiveEngine } from './engine';
-import { liveKeyAction, LIVE_KEY_HELP } from './keymap';
+import { liveKeyAction, LIVE_KEY_HELP, LIVE_SHIFT_KEY_HELP } from './keymap';
 import { ProgrammeOverlay } from './ProgrammeOverlay';
 import type { LiveTuneDirection } from './measure';
+import { shownOffset, spokenOffset } from './shiftText';
+import { PRESS_AGAIN_MS, SwitchQuestion } from './SwitchQuestion';
+import { TimeShiftBar } from './TimeShiftBar';
+import type { LivePosition } from './timeShift';
 import { byNumber, entryComplete, neighbour, serverZapList } from './zapping';
 import styles from './LivePlayer.module.css';
 
@@ -83,7 +90,22 @@ const SLOW_MS = 3_000;
 const ZAP_PAGE = 200;
 const ZAP_MAX = 2_000;
 
+/** A question before a switch at this distance to live, or when paused (E-28-38 (B)). */
+const ASK_FROM_MS = 60_000;
+
 type Overlay = 'none' | 'list' | 'help' | 'guide';
+
+/** The open question before a switch (LD-10). */
+interface Question {
+  id: number;
+  direction: LiveTuneDirection;
+  /** The key it was chosen by, as it is written: the same choice by key again within
+      PRESS_AGAIN_MS switches. Undefined for a choice with a button, a list or the guide. */
+  key?: string;
+  since: number;
+  /** How far behind live: the question says it once, it does not count on with a pause. */
+  behind: number;
+}
 
 /** The phase as the picture shows it, with the times of 14 section 4.11. */
 function shownPhase(snapshot: LiveSnapshot, now: number) {
@@ -98,8 +120,9 @@ function shownPhase(snapshot: LiveSnapshot, now: number) {
  * LS-07, the live player (concept 28, 14 sections 4.5 to 4.12) in stage 1a: watch, zap (buttons,
  * N/P and Page↑/Page↓, the channel list on C, digits; since stage 1b through a group as well),
  * the info banner, sound, quality and full screen; the subtitles button says why it is off in the
- * browser (stage E). Pause, seeking and recording need the stages 4 and 5. One session, one hls.js
- * instance and one video element over every switch. Opening it ends the radio and an audiobook
+ * browser (stage E). With a session buffer (stage 4) it pauses, seeks and goes back to live, and
+ * asks before a switch discards that position (LD-10); recording comes with stage 5. One session,
+ * one hls.js instance and one video element over every switch. Opening it ends the radio and an audiobook
  * (E-28-65 (a)); leaving it ends the session and leaves no mini player.
  */
 export function LivePlayerPage() {
@@ -159,7 +182,8 @@ export function LivePlayerPage() {
   const volume = useVolume(video);
   const { fullscreen, toggleFullscreen } = useFullscreen();
   const live = snapshot.phase === 'live';
-  const { idle, wake, osd, showOsd } = useControlsVisibility(live);
+  const { paused } = snapshot;
+  const { idle, wake, osd, showOsd } = useControlsVisibility(live && !paused);
 
   // The zapping list: the list the viewer came from, else every channel by number (4.8).
   const zapParams = useMemo(() => liveQueryParams(searchOfList(list)), [list]);
@@ -254,19 +278,41 @@ export function LivePlayerPage() {
 
   // A clock: the times of 4.11 and the wall clock beside «LIVE».
   const [now, setNow] = useState(() => performance.now());
+  // Where playback is in the session buffer; null without one (stage 4).
+  const { shift } = controller;
+  const [position, setPosition] = useState<LivePosition | null>(null);
+  const [wall, setWall] = useState(() => Date.now());
+  const tick = useCallback(() => {
+    setNow(performance.now());
+    setWall(Date.now());
+    // While its list is loaded again the bar stays where it was.
+    setPosition((before) => shift.position() ?? (shift.enabled ? before : null));
+  }, [shift]);
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(performance.now()), 250);
+    const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [tick]);
   const phase = shownPhase(snapshot, now);
 
   // The banner after every switch and on I.
-  const [banner, setBanner] = useState({ channel: snapshot.channelId, until: now + BANNER_MS });
+  const [banner, setBanner] = useState({
+    channel: snapshot.channelId,
+    until: now + BANNER_MS,
+    asked: false,
+  });
   if (banner.channel !== snapshot.channelId) {
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
+    // The position of the old channel means nothing on the new one.
+    setPosition(null);
   }
   const showBanner = useCallback(
-    () => setBanner((before) => ({ ...before, until: performance.now() + BANNER_MS })),
+    () =>
+      setBanner((before) => ({
+        ...before,
+        until: performance.now() + BANNER_MS,
+        // Asked for with I: it comes before the field of the time shift bar (review round 3).
+        asked: true,
+      })),
     [],
   );
   // The picture plays without its sound (the sound needs a transcode and containment is off): the
@@ -275,9 +321,10 @@ export function LivePlayerPage() {
   const [omittedFor, setOmittedFor] = useState<number | null>(null);
   if (omitted && omittedFor !== snapshot.channelId) {
     setOmittedFor(snapshot.channelId);
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
   }
   const bannerShown = now < banner.until || phase !== 'live';
+  const bannerAsked = banner.asked && now < banner.until;
 
   const [overlay, setOverlay] = useState<Overlay>('none');
   // While the channel list is open the server preloads again (contract 1.50.0 `zapUiOpen`).
@@ -298,6 +345,8 @@ export function LivePlayerPage() {
     );
   };
   const [note, setNote] = useState<{ text: string; until: number } | null>(null);
+  const shownNote = note && now < note.until ? note.text : undefined;
+  const loading = phase === 'loading' || phase === 'slow' || phase === 'reconnecting';
   const say = useCallback(
     (text: string, ms = NOTE_MS) => setNote({ text, until: performance.now() + ms }),
     [],
@@ -308,7 +357,24 @@ export function LivePlayerPage() {
   if (fallbackToasts !== snapshot.fallbackToasts) {
     setFallbackToasts(snapshot.fallbackToasts);
     setNote({ text: t('live.player.fallback'), until: now + FALLBACK_NOTE_MS });
-    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS });
+    setBanner({ channel: snapshot.channelId, until: now + BANNER_MS, asked: false });
+  }
+
+  // What the time shift says once (14 section 4.7).
+  const { toast } = snapshot;
+  const [toastSeen, setToastSeen] = useState(toast?.id);
+  if (toast && toastSeen !== toast.id) {
+    setToastSeen(toast.id);
+    const time = clockOf(toast.at ?? position?.start ?? wall, language);
+    setNote({
+      text: {
+        shortened: t('live.player.shortened', { time }),
+        oldestGone: t('live.player.oldestGone', { time }),
+        unavailable: t('live.errors.timeshiftUnavailable'),
+        pausedTooLong: t('live.player.pausedTooLong'),
+      }[toast.kind],
+      until: now + BANNER_MS,
+    });
   }
 
   const tune = useCallback(
@@ -324,16 +390,70 @@ export function LivePlayerPage() {
     },
     [controller, list, navigate],
   );
+  // A switch discards a shifted or paused position, so it asks first (LD-10). It answers whether
+  // it switched at once.
+  const [question, setQuestion] = useState<Question | null>(null);
+  const beforeQuestion = useRef<HTMLElement | null>(null);
+  // The press that opened or answered the question, held: its repeats (a press always begins with
+  // a new one) answer nothing, whatever has the focus now, and do not switch on from the channel
+  // the viewer said yes to. First of all listeners, so no button clicks for them either.
+  const spentPress = useRef(false);
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      if (!event.repeat) spentPress.current = false;
+      else if (spentPress.current) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', listener, true);
+    return () => window.removeEventListener('keydown', listener, true);
+  }, []);
+  const answerQuestion = (switchTo: Question | null) => {
+    spentPress.current = true;
+    setQuestion(null);
+    if (switchTo) tune(switchTo.id, switchTo.direction);
+    requestAnimationFrame(() => {
+      // The focus goes back unless the viewer took it elsewhere meanwhile.
+      if (document.activeElement === document.body) beforeQuestion.current?.focus();
+    });
+  };
+  const switchTo = useCallback(
+    (id: number, direction: LiveTuneDirection = 'direct', key?: string): boolean => {
+      const at = shift.position();
+      const ask =
+        id !== snapshot.channelId &&
+        at !== null &&
+        (paused || at.behind >= ASK_FROM_MS) &&
+        askBeforeSwitch();
+      const since = performance.now();
+      const again =
+        key !== undefined &&
+        question?.key !== undefined &&
+        question.id === id &&
+        since - question.since <= PRESS_AGAIN_MS;
+      if (ask) spentPress.current = true;
+      if (ask && !again) {
+        if (!question) beforeQuestion.current = document.activeElement as HTMLElement | null;
+        setQuestion({ id, direction, key, since, behind: at.behind });
+        return false;
+      }
+      setQuestion(null);
+      tune(id, direction);
+      return true;
+    },
+    [paused, question, shift, snapshot.channelId, tune],
+  );
   const zapStep = useCallback(
-    (step: -1 | 1) => {
+    (step: -1 | 1, key?: string) => {
       const next = neighbour(zapList, snapshot.channelId, step);
       if (!next) return;
-      if (next.wrapped) {
+      const switched = switchTo(next.channel.id, step > 0 ? 'next' : 'previous', key);
+      if (switched && next.wrapped) {
         say(t('live.player.wrapped', { channel: channelTitle(next.channel) }));
       }
-      tune(next.channel.id, step > 0 ? 'next' : 'previous');
     },
-    [say, snapshot.channelId, t, tune, zapList],
+    [say, snapshot.channelId, switchTo, t, zapList],
   );
 
   // The number entry (4.8): up to four digits, tuned after 2 s, at once when no longer number
@@ -351,10 +471,10 @@ export function LivePlayerPage() {
         ).catch(() => undefined);
         match = page ? byNumber(page.items, typed) : undefined;
       }
-      if (match) tune(match.id);
+      if (match) switchTo(match.id, 'direct', typed);
       else say(t('live.player.noChannelNumber', { number: typed }));
     },
-    [all.data, numberList, say, t, tune],
+    [all.data, numberList, say, switchTo, t],
   );
   useEffect(() => {
     if (!digits) return;
@@ -395,6 +515,52 @@ export function LivePlayerPage() {
   const subtitleHint = t('live.player.subtitlesBrowser');
   const startingText = (reason: LiveStartingReason): string => t(`live.player.starting.${reason}`);
 
+  // Pause, seeking and back to live (4.6 to 4.8); without a buffer the keys say why (4.7).
+  const timeshift = snapshot.session?.timeshift;
+  const shiftable = shift.enabled;
+  const noBuffer =
+    timeshift && !timeshift.enabled && timeshift.reason !== undefined
+      ? timeshift.reason !== 'no_right'
+      : timeshift?.enabled === true && !shiftable;
+  const shiftKey = (action: () => void) => {
+    if (shiftable) action();
+    else showOsd(t(noBuffer ? 'live.errors.timeshiftUnavailable' : 'live.errors.noTimeshift'));
+    tick();
+  };
+  const togglePause = () => shiftKey(() => shift.toggle());
+  // Until the first picture there is no window to seek in: the keys say so (4.7).
+  const seekKey = (action: () => void) =>
+    shiftKey(() => {
+      if (shift.position()) action();
+      // Not over «wird geladen» in the middle.
+      else say(t('live.errors.timeshiftUnavailable'));
+    });
+  const seekBy = (seconds: number) =>
+    seekKey(() => {
+      const end = shift.seekBy(seconds);
+      const start = shift.position()?.start;
+      if (end === 'live') showOsd(t('live.player.live'));
+      else if (end === 'start' && start !== undefined) {
+        showOsd(t('live.player.notBeforeJoin', { time: clockOf(start, language) }));
+      }
+    });
+  const playButton = useRef<HTMLButtonElement>(null);
+  const toLive = () =>
+    seekKey(() => {
+      // The pill is a button only behind live: its focus goes to pause.
+      const onPill = document.activeElement?.closest('[data-live-pill]');
+      shift.toLive();
+      if (onPill) playButton.current?.focus();
+    });
+
+  /** A key that switches, as the question names it. */
+  const keyName = ({ key }: KeyboardEvent) =>
+    key === 'PageUp'
+      ? t('live.player.keys.pageUp')
+      : key === 'PageDown'
+        ? t('live.player.keys.pageDown')
+        : key.toUpperCase();
+
   // Keys of the whole player (4.8); the channel list, menus and the number field keep their own.
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
@@ -409,14 +575,19 @@ export function LivePlayerPage() {
     wake();
     switch (action.kind) {
       case 'zap':
-        zapStep(action.step);
+        // Only a new press answers the question; a held one may walk on where nothing is asked.
+        if (event.repeat && question) break;
+        zapStep(action.step, keyName(event));
         break;
       case 'digit':
-        typeDigit(action.digit);
+        // A held digit types once.
+        if (!event.repeat) typeDigit(action.digit);
         break;
       case 'commit':
-        if (!digits) return;
-        void commitNumber(digits);
+        if (event.repeat) return;
+        if (digits) void commitNumber(digits);
+        else if (target?.closest('button, a') || !shiftable) return;
+        else togglePause();
         break;
       case 'volume':
         showOsd(`${Math.round(volume.step(action.delta) * 100)} %`);
@@ -449,13 +620,22 @@ export function LivePlayerPage() {
       case 'help':
         setOverlay((open) => (open === 'help' ? 'none' : 'help'));
         break;
-      case 'timeshift':
-        // Pause and seeking need the right «Timeshift» (stage 4, 14 section 4.7).
-        if (target?.closest('button, a')) return;
-        showOsd(t('live.errors.noTimeshift'));
+      case 'pause':
+        // Space is the button's own key.
+        if (event.key === ' ' && target?.closest('button, a')) return;
+        togglePause();
+        break;
+      case 'seek':
+        if (overlay !== 'none') return;
+        seekBy(action.seconds);
+        break;
+      case 'toLive':
+        if (overlay !== 'none') return;
+        toLive();
         break;
       case 'back':
         if (digits) setDigits('');
+        else if (question) answerQuestion(null);
         else if (overlay !== 'none') closeOverlay();
         else goBack();
         break;
@@ -474,9 +654,15 @@ export function LivePlayerPage() {
   const next = neighbour(zapList, snapshot.channelId, 1)?.channel;
   const name = channel?.name ?? '';
   const title = channel ? channelTitle(channel) : '';
-  const clock = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(),
-  );
+  // The wall-clock time of the position (4.6).
+  const clock = clockOf(position?.position ?? wall, language);
+  // What the pill shows behind live or paused (4.6).
+  const pillText = position
+    ? t(paused ? 'live.player.pausedPill' : 'live.player.shiftedPill', {
+        offset: shownOffset(position.behind),
+      })
+    : '';
+  const asked = question ? known.get(question.id) : undefined;
   // The chosen channel as the session knows it: the list may be older than it.
   const zapChannels: ZapChannel[] = zapList.map((entry) => ({
     id: entry.id,
@@ -490,6 +676,7 @@ export function LivePlayerPage() {
   const notes = [
     ...(channel?.noAudio ? [t('live.player.noAudio')] : []),
     ...(omitted ? [t('live.player.audioOmitted')] : []),
+    ...(noBuffer ? [t('live.errors.timeshiftUnavailable')] : []),
     ...(decision?.cappedTo ? [t('live.player.qualityCapped', { quality: decision.cappedTo })] : []),
   ];
   // While the player tunes, the banner says what is known of the channel; as soon as the session
@@ -581,7 +768,17 @@ export function LivePlayerPage() {
   // The overlay shows the group of the zapping list; a filter of the channel list shows all.
   const guideGroup =
     zapGroup !== undefined ? { group: [zapGroup] } : list === 'fav' ? { favorites: true } : {};
-  const controlsShown = !idle || overlay !== 'none' || phase !== 'live' || audioOpen || qualityOpen;
+  const controlsShown =
+    !idle ||
+    paused ||
+    question !== null ||
+    overlay !== 'none' ||
+    phase !== 'live' ||
+    audioOpen ||
+    qualityOpen;
+  // Without a buffer only how far the programme is (4.7).
+  const progress =
+    airing?.now && !shiftable ? progressOf(airing.now.start, airing.now.stop, wall) : undefined;
 
   return (
     // Any pointer input shows the controls, as in the video player; the keys do the same above.
@@ -590,6 +787,7 @@ export function LivePlayerPage() {
       className={styles.player}
       aria-label={t('live.player.label')}
       data-controls={controlsShown ? 'shown' : 'hidden'}
+      data-info={bannerAsked ? '' : undefined}
       data-overlay={overlay}
       data-phase={snapshot.phase}
       data-testid="live-player"
@@ -604,6 +802,8 @@ export function LivePlayerPage() {
         data-hidden={live ? undefined : ''}
         playsInline
         autoPlay
+        onLoadedData={() => controller.onFrame()}
+        onPlay={() => controller.onPlay()}
         onPlaying={() => controller.onPlaying()}
         onPause={() => controller.onPause()}
         aria-label={t('live.player.label')}
@@ -611,6 +811,7 @@ export function LivePlayerPage() {
 
       <header
         className={styles.top}
+        data-live-top=""
         data-shown={controlsShown && overlay !== 'list' && overlay !== 'guide' ? '' : undefined}
       >
         <Button variant="ghost" icon="back" onPress={goBack}>
@@ -626,22 +827,32 @@ export function LivePlayerPage() {
         </div>
       </header>
 
-      {(phase === 'loading' || phase === 'slow' || phase === 'reconnecting') && (
-        <div className={styles.center} role="status">
-          <span className={styles.spinner} aria-hidden="true" />
-          <p>
-            {phase === 'reconnecting'
-              ? t('live.player.reconnecting')
-              : t('live.player.loading', { channel: name })}
-          </p>
-          {phase === 'slow' && <p className={styles.muted}>{t('live.player.slow')}</p>}
-          {phase === 'slow' && snapshot.startingReason && (
-            <p className={styles.muted}>{startingText(snapshot.startingReason)}</p>
-          )}
-          {phase === 'reconnecting' && snapshot.retryIn !== undefined && (
-            <p className={styles.muted}>
-              {t('live.player.retryIn', { seconds: snapshot.retryIn })}
+      {loading && (
+        // The card, and a note below it instead of on it (review round 3).
+        <div className={styles.loading}>
+          <div className={styles.center} role="status">
+            <span className={styles.spinner} aria-hidden="true" />
+            <p>
+              {phase === 'reconnecting'
+                ? t('live.player.reconnecting')
+                : snapshot.seeking !== undefined
+                  ? t('live.player.seeking', { time: clockOf(snapshot.seeking, language) })
+                  : t('live.player.loading', { channel: name })}
             </p>
+            {phase === 'slow' && <p className={styles.muted}>{t('live.player.slow')}</p>}
+            {phase === 'slow' && snapshot.startingReason && (
+              <p className={styles.muted}>{startingText(snapshot.startingReason)}</p>
+            )}
+            {phase === 'reconnecting' && snapshot.retryIn !== undefined && (
+              <p className={styles.muted}>
+                {t('live.player.retryIn', { seconds: snapshot.retryIn })}
+              </p>
+            )}
+          </div>
+          {shownNote !== undefined && (
+            <div className={styles.note} role="status">
+              {shownNote}
+            </div>
           )}
         </div>
       )}
@@ -697,9 +908,9 @@ export function LivePlayerPage() {
           {osd}
         </div>
       )}
-      {note && now < note.until && (
+      {shownNote !== undefined && !loading && (
         <div className={styles.note} role="status">
-          {note.text}
+          {shownNote}
         </div>
       )}
 
@@ -747,8 +958,9 @@ export function LivePlayerPage() {
             emptyText={t('live.player.listEmpty')}
             onChoose={(id) => {
               setOverlay('none');
-              tune(id);
-              requestAnimationFrame(() => listButton.current?.focus());
+              const switched = switchTo(id);
+              beforeQuestion.current = listButton.current;
+              if (switched) requestAnimationFrame(() => listButton.current?.focus());
             }}
             onClose={closeOverlay}
           />
@@ -759,7 +971,7 @@ export function LivePlayerPage() {
         <section className={styles.help} aria-label={t('live.player.keys.title')}>
           <h2 className={styles.helpTitle}>{t('live.player.keys.title')}</h2>
           <dl className={styles.keys}>
-            {LIVE_KEY_HELP.map((row) => (
+            {[...(shiftable ? LIVE_SHIFT_KEY_HELP : []), ...LIVE_KEY_HELP].map((row) => (
               <div key={row.text} className={styles.keyRow}>
                 <dt>
                   {row.keys.map((key) => (
@@ -781,14 +993,32 @@ export function LivePlayerPage() {
           shown={(entry) => shownChannel(snapshot, entry)}
           onRead={controller.onRead}
           onTune={(id) => {
-            closeOverlay();
-            tune(id);
+            setOverlay('none');
+            const switched = switchTo(id);
+            beforeQuestion.current = guideButton.current;
+            if (switched) requestAnimationFrame(() => guideButton.current?.focus());
           }}
           onClose={closeOverlay}
         />
       )}
 
       <div className={styles.bottom}>
+        {question && phase !== 'error' && (
+          <SwitchQuestion
+            key={question.id}
+            channel={asked ? channelTitle(asked) : ''}
+            behind={question.behind}
+            paused={paused}
+            askedAt={question.since}
+            pressAgain={now - question.since <= PRESS_AGAIN_MS ? question.key : undefined}
+            takesFocus={question.key === undefined}
+            onSwitch={(askAgain) => {
+              if (!askAgain) stopAskingBeforeSwitch();
+              answerQuestion(question);
+            }}
+            onStay={() => answerQuestion(null)}
+          />
+        )}
         {bannerShown && channel && phase !== 'error' && overlay === 'none' && (
           <div className={styles.banner} data-testid="live-banner">
             <NowNextBanner
@@ -806,11 +1036,35 @@ export function LivePlayerPage() {
             />
           </div>
         )}
-        <div className={styles.bar} data-shown={controlsShown ? '' : undefined}>
+        <div className={styles.bar} data-shown={controlsShown ? '' : undefined} data-live-bar="">
+          {shiftable && (
+            <TimeShiftBar
+              channelId={snapshot.channelId}
+              position={position}
+              waitingText={t('live.player.loading', { channel: name })}
+              paused={paused}
+              maxMinutes={timeshift?.maxMinutes}
+              now={airing?.now}
+              next={airing?.next}
+              language={language}
+              onSeek={(date) => seekKey(() => shift.seekTo(date))}
+              onStep={seekBy}
+              onLive={toLive}
+            />
+          )}
+          {airing?.now && progress !== undefined && (
+            <div className={styles.progress}>
+              <span className={styles.muted}>
+                {`${airing.now.title} · ${rangeOf(t, airing.now.start, airing.now.stop, language)}`}
+              </span>
+              <ProgressBar value={progress} label={t('live.player.programmeProgress')} />
+            </div>
+          )}
           <div
             className={styles.toolbar}
             role="toolbar"
             aria-label={t('live.player.toolbar')}
+            data-shift={shiftable ? '' : undefined}
             onKeyDown={onToolbarKey}
           >
             <Button
@@ -827,6 +1081,32 @@ export function LivePlayerPage() {
             >
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
             </Button>
+            {shiftable && (
+              <>
+                <Button
+                  variant="ghost"
+                  icon="replay"
+                  iconOnly
+                  aria-label={t('player.chrome.back10')}
+                  onPress={() => seekBy(-10)}
+                />
+                <Button
+                  ref={playButton}
+                  variant="ghost"
+                  icon={paused ? 'play' : 'pause'}
+                  iconOnly
+                  aria-label={t(paused ? 'player.play' : 'player.pause')}
+                  onPress={togglePause}
+                />
+                <Button
+                  variant="ghost"
+                  icon="forward"
+                  iconOnly
+                  aria-label={t('player.chrome.forward10')}
+                  onPress={() => seekBy(10)}
+                />
+              </>
+            )}
             <Button
               variant="ghost"
               aria-label={
@@ -845,11 +1125,26 @@ export function LivePlayerPage() {
             {phase !== 'error' && bannerStatus?.kind !== 'notPermitted' && (
               <>
                 <span className={styles.separator} aria-hidden="true" />
-                <LiveIndicator
-                  text={t('live.player.live')}
-                  label={t('live.player.liveLabel')}
-                  time={clock}
-                />
+                {position && (paused || position.behind > 0) ? (
+                  <span data-live-pill="">
+                    <LiveShiftIndicator
+                      text={pillText}
+                      // The name begins with what the pill shows (WCAG 2.5.3, review M3).
+                      label={t(paused ? 'live.player.pausedLabel' : 'live.player.shiftedLabel', {
+                        pill: pillText,
+                        offset: spokenOffset(t, position.behind),
+                      })}
+                      time={clock}
+                      onPress={toLive}
+                    />
+                  </span>
+                ) : (
+                  <LiveIndicator
+                    text={t('live.player.live')}
+                    label={t('live.player.liveLabel')}
+                    time={clock}
+                  />
+                )}
               </>
             )}
             <span className={styles.spacer} />

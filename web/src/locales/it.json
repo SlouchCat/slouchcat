@@ -2643,7 +2643,8 @@
           "channel_deferred": "Il canale {{channel}} è rinviato dalle {{time}}: {{reason}} Slouchcat lo riavvia da solo appena c’è posto.",
           "source_not_permitted_one": "{{count, number}} canale di «{{source}}» non è consentito. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
           "source_not_permitted_many": "{{count, number}} di canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
-          "source_not_permitted_other": "{{count, number}} canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica."
+          "source_not_permitted_other": "{{count, number}} canali di «{{source}}» non sono consentiti. La visione sarà possibile solo quando consentirai l’accesso nella rete domestica.",
+          "storage_problem": "La posizione di archiviazione «Timeshift» segnala un problema dalle {{time}}."
         },
         "link": {
           "diagnostics": "Apri la diagnosi",
@@ -2653,9 +2654,16 @@
           "mapping": "Apri le associazioni",
           "jobs": "Apri le attività in background",
           "streams": "Apri gli stream",
-          "reception": "Apri la ricezione"
+          "reception": "Apri la ricezione",
+          "storage": "Apri archiviazione"
         },
-        "all": "Tutti nella TV in diretta"
+        "all": "Tutti nella TV in diretta",
+        "storage": {
+          "low": "La posizione di archiviazione «Timeshift» è quasi piena dalle {{time}}.",
+          "full": "La posizione di archiviazione «Timeshift» è piena dalle {{time}}. Non partono nuovi buffer, la diretta continua.",
+          "missing": "La posizione di archiviazione «Timeshift» non si trova dalle {{time}}. Non partono nuovi buffer, la diretta continua.",
+          "unwritable": "La posizione di archiviazione «Timeshift» non è scrivibile dalle {{time}}. Non partono nuovi buffer, la diretta continua."
+        }
       },
       "overview": {
         "title": "TV in diretta",
@@ -2680,7 +2688,11 @@
           "targetsNote_other": "per {{number}} sorgenti",
           "ingestsDeferred_one": "di cui {{number}} rinviato",
           "ingestsDeferred_many": "di cui {{number}} rinviati",
-          "ingestsDeferred_other": "di cui {{number}} rinviati"
+          "ingestsDeferred_other": "di cui {{number}} rinviati",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} buffer attivo",
+          "timeshiftNote_many": "{{number}} di buffer attivi",
+          "timeshiftNote_other": "{{number}} buffer attivi"
         },
         "state": {
           "ready": "Pronto",
@@ -2707,7 +2719,9 @@
           "precaution": "Ricezione preventiva",
           "precautionValue_one": "{{number}} ingresso senza spettatori",
           "precautionValue_many": "{{number}} di ingressi senza spettatori",
-          "precautionValue_other": "{{number}} ingressi senza spettatori"
+          "precautionValue_other": "{{number}} ingressi senza spettatori",
+          "timeshift": "Buffer Timeshift",
+          "timeshiftOf": "Buffer Timeshift: {{usage}}"
         },
         "epg": {
           "title": "Dati di programmazione",
@@ -3056,6 +3070,15 @@
         "deleteBody_many": "{{count}} di profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleteBody_other": "{{count}} profili lo hanno tra i preferiti; i preferiti vanno persi.",
         "deleted": "«{{name}}» è stato eliminato.",
+        "blockedLocal_one": "{{number}} canale punta a una destinazione della rete domestica non consentita.",
+        "blockedLocal_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocal_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite.",
+        "blockedLocalBody_one": "Questo canale si potrà guardare solo quando la sua destinazione sarà consentita.",
+        "blockedLocalBody_many": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalBody_other": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
+        "blockedLocalPast_one": "In questa importazione, {{number}} canale puntava a una destinazione della rete domestica non consentita.",
+        "blockedLocalPast_many": "In questa importazione, {{number}} di canali puntavano a destinazioni della rete domestica non consentite.",
+        "blockedLocalPast_other": "In questa importazione, {{number}} canali puntavano a destinazioni della rete domestica non consentite.",
         "held": {
           "missing": "Il nuovo elenco ha il {{share}}% di canali in meno rispetto a prima. Slouchcat l’ha trattenuto e non ha nascosto alcun canale.",
           "renamed_one": "Nel nuovo elenco {{after}} canale su {{before}} cambia nome contemporaneamente. Slouchcat l’ha trattenuto e non ha cambiato nulla.",
@@ -3086,16 +3109,7 @@
         "groupsSkipped_one": "{{number}} nuovo gruppo non creato (al massimo {{max}} per importazione). Verrà creato alla prossima importazione.",
         "groupsSkipped_many": "{{number}} di nuovi gruppi non creati (al massimo {{max}} per esecuzione). Arriveranno alla prossima esecuzione.",
         "groupsSkipped_other": "{{number}} nuovi gruppi non creati (al massimo {{max}} per importazione). Verranno creati alla prossima importazione.",
-        "blockedLocalWhere": "Dopo il salvataggio, la sorgente mostra le reti e le porte in «{{panel}}».",
-        "blockedLocal_one": "{{number}} canale punta a una destinazione della rete domestica non consentita.",
-        "blockedLocal_many": "{{number}} di canali puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocal_other": "{{number}} canali puntano a destinazioni della rete domestica non consentite.",
-        "blockedLocalBody_one": "Questo canale si potrà guardare solo quando la sua destinazione sarà consentita.",
-        "blockedLocalBody_many": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
-        "blockedLocalBody_other": "Questi canali si potranno guardare solo quando le loro destinazioni saranno consentite.",
-        "blockedLocalPast_one": "In questa importazione, {{number}} canale puntava a una destinazione della rete domestica non consentita.",
-        "blockedLocalPast_many": "In questa importazione, {{number}} di canali puntavano a destinazioni della rete domestica non consentite.",
-        "blockedLocalPast_other": "In questa importazione, {{number}} canali puntavano a destinazioni della rete domestica non consentite."
+        "blockedLocalWhere": "Dopo il salvataggio, la sorgente mostra le reti e le porte in «{{panel}}»."
       },
       "channels": {
         "title": "Canali",
@@ -3387,7 +3401,8 @@
         },
         "nextSource": "Cambia sorgente",
         "nextSourceLabel": "{{name}}: passa alla sorgente successiva",
-        "switching": "{{name}} passa alla sorgente successiva."
+        "switching": "{{name}} passa alla sorgente successiva.",
+        "shifted": "in time shift"
       },
       "diagnostics": {
         "title": "Monitoraggio e diagnosi",
@@ -3524,6 +3539,17 @@
       "netTargets": {
         "step": "2a · Destinazioni fisse nella rete domestica",
         "panel": "Destinazioni nella rete domestica",
+        "intro": "Consenti ogni destinazione della rete domestica che questa sorgente può raggiungere. Una destinazione è un indirizzo con una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000; con «{{wide}}» anche una piccola rete o un intervallo di porte. Slouchcat risolve un nome host durante la verifica e salva gli indirizzi trovati.",
+        "own": "Le tue destinazioni in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} con {{ports}}",
+        "ownGroup_many": "{{count}} con {{ports}}",
+        "ownGroup_other": "{{count}} con {{ports}}",
+        "limitBody_one": "{{number}} canale è ancora fuori da queste destinazioni e resta bloccato. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_many": "{{number}} di canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitBody_other": "{{number}} canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
+        "limitUnsaved": "Tutte le {{max}} destinazioni sono occupate. Dopo il salvataggio vedrai se ci sono ancora canali in attesa.",
+        "takeSingle": "Aggiungi come destinazione",
+        "takeNewSingle": "Usa nuovo indirizzo",
         "none": "Ancora nessuna destinazione consentita.",
         "label": "Destinazioni fisse nella rete domestica",
         "fromHostname": "da {{hostname}}",
@@ -3725,18 +3751,7 @@
         "maxNext": "Per un’altra destinazione, prima revocane o rimuovine una.",
         "interfaceMissing": "Nessuna interfaccia scelta",
         "interfaceMissingBody": "Senza interfaccia Slouchcat non riceve nulla tramite UDP, RTP o multicast per questa sorgente, nemmeno dalle destinazioni confermate.",
-        "summaryNoInterface": "interfaccia mancante",
-        "intro": "Consenti ogni destinazione della rete domestica che questa sorgente può raggiungere. Una destinazione è un indirizzo con una porta, per esempio 192.168.1.20 e 9981 oppure il gruppo multicast 239.10.0.1 e 5000; con «{{wide}}» anche una piccola rete o un intervallo di porte. Slouchcat risolve un nome host durante la verifica e salva gli indirizzi trovati.",
-        "own": "Le tue destinazioni in {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} con {{ports}}",
-        "ownGroup_many": "{{count}} con {{ports}}",
-        "ownGroup_other": "{{count}} con {{ports}}",
-        "limitBody_one": "{{number}} canale è ancora fuori da queste destinazioni e resta bloccato. Slouchcat non consente più destinazioni per una sorgente.",
-        "limitBody_many": "{{number}} di canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
-        "limitBody_other": "{{number}} canali sono ancora fuori da queste destinazioni e restano bloccati. Slouchcat non consente più destinazioni per una sorgente.",
-        "limitUnsaved": "Tutte le {{max}} destinazioni sono occupate. Dopo il salvataggio vedrai se ci sono ancora canali in attesa.",
-        "takeSingle": "Aggiungi come destinazione",
-        "takeNewSingle": "Usa nuovo indirizzo"
+        "summaryNoInterface": "interfaccia mancante"
       },
       "refresh": {
         "byHand": "solo a mano",
@@ -4545,6 +4560,295 @@
         "stillWaitingAll_one": "Contando quelli disattivati: {{number}}.",
         "stillWaitingAll_many": "Contando quelli disattivati: {{number}}.",
         "stillWaitingAll_other": "Contando quelli disattivati: {{number}}."
+      },
+      "storage": {
+        "title": "Timeshift e archiviazione",
+        "intro": "Fino a che punto gli spettatori possono tornare indietro, quanto spazio occupano i loro buffer e dove sono salvati. Vedi solo i totali, mai il buffer di un profilo.",
+        "tabs": {
+          "label": "Vista",
+          "timeshift": "Timeshift",
+          "storage": "Archiviazione"
+        },
+        "toStorage": "Vai all’archiviazione",
+        "health": {
+          "ready": "Pronto",
+          "low": "Quasi pieno",
+          "full": "Pieno",
+          "missing": "Mancante",
+          "unwritable": "Non scrivibile"
+        },
+        "problem": {
+          "low": {
+            "title": "La posizione di archiviazione «Timeshift» è quasi piena",
+            "body": "Lo spazio libero si avvicina alla riserva. Libera spazio o scegli un’unità più grande. Per ora Timeshift funziona normalmente."
+          },
+          "full": {
+            "title": "La posizione di archiviazione «Timeshift» è piena",
+            "body": "Lo spazio libero ha raggiunto la riserva. Slouchcat accorcia i buffer più grandi, mai sotto i 5 minuti. Se lo spazio non basta per 5 minuti per buffer, alcuni buffer terminano, e chi era indietro o in pausa su di essi torna alla diretta. I nuovi spettatori guardano senza time shift. La diretta continua. Libera spazio: quando c’è abbastanza spazio da 60 secondi, i nuovi buffer partono da soli."
+          },
+          "missing": {
+            "title": "La posizione di archiviazione «Timeshift» non si trova",
+            "body": "Slouchcat non trova la cartella, il suo file marcatore (da cui Slouchcat riconosce la cartella) o l’unità su cui era stata configurata. Forse un disco non è montato. Slouchcat non scrive sul disco sottostante né in nessun’altra cartella. Tutti continuano a guardare in diretta senza time shift. Appena il disco è di nuovo disponibile, dopo 60 secondi i nuovi buffer partono da soli. Se manca un disco, montalo prima di tutto. Se manca solo il file marcatore, per esempio dopo aver svuotato la cache, configura di nuovo la posizione con «Cambia posizione…»."
+          },
+          "unwritable": {
+            "title": "La posizione di archiviazione «Timeshift» non è scrivibile",
+            "body": "Slouchcat non può creare file nella cartella e non passa a un’altra. Tutti continuano a guardare in diretta senza time shift. Controlla i permessi della cartella. Quando la posizione è di nuovo a posto da 60 secondi, i nuovi buffer partono da soli."
+          },
+          "notResponding": {
+            "title": "La posizione di archiviazione «Timeshift» non risponde",
+            "body": "L’unità non risponde da più di 20 secondi, per esempio una condivisione di rete bloccata. Nel frattempo non vengono create né nuove parti di buffer né nuovi buffer. La diretta continua. Se non risponde per più di 75 secondi, la posizione viene considerata mancante e i suoi buffer terminano."
+          }
+        },
+        "minutes_one": "{{count}} minuto",
+        "minutes_many": "{{count}} di minuti",
+        "minutes_other": "{{count}} minuti",
+        "hours_one": "{{count}} ora",
+        "hours_many": "{{count}} di ore",
+        "hours_other": "{{count}} ore",
+        "timeshift": {
+          "principleTitle": "Ogni spettatore ha il suo buffer",
+          "principle": "Il buffer inizia quando lo spettatore sintonizza il canale. Slouchcat lo elimina al cambio di canale e alla fine della riproduzione. Non esistono né un buffer condiviso né un archivio. Il breve buffer di avvio per cambiare canale in fretta (15 secondi, fino a 30 con segmenti lunghi) è separato; la sua durata non si può impostare.",
+          "figures": "Timeshift in numeri",
+          "buffers": "Buffer attivi",
+          "buffersNote": "uno per spettatore",
+          "used": "Occupato",
+          "usedNote": "su un massimo di {{cap}}",
+          "full": "Un buffer pieno",
+          "fullValue": "circa {{size}}",
+          "fullNote": "{{duration}} a 8 Mbit/s",
+          "fits": "Capacità totale di",
+          "fitsValue_one": "{{number}} buffer pieno",
+          "fitsValue_many": "{{number}} di buffer pieni",
+          "fitsValue_other": "{{number}} buffer pieni",
+          "fitsNote": "buffer attivi inclusi, entro il limite complessivo e lo spazio",
+          "card": "Impostazioni",
+          "maxMinutes": "Durata massima per spettatore",
+          "maxMinutesHelp": "Uno spettatore può tornare indietro al massimo di questa durata, mai prima del momento in cui ha sintonizzato il canale. Una modifica ha effetto subito, anche sui buffer attivi.",
+          "factory": "{{value}} (predefinito)",
+          "cap": "Limite complessivo di tutti i buffer",
+          "capHelp": "Tutti i buffer insieme occupano al massimo questo valore. Di serie vale il minore tra 50 GB e il 20% dello spazio che era libero quando è stata configurata la posizione.",
+          "capFactory": "Predefinito",
+          "capFactoryValue": "Predefinito ({{size}})",
+          "capOwn": "Valore personalizzato",
+          "capGb": "Limite personalizzato in GB",
+          "capRoom": "Sull’unità c’è posto per un totale di {{room}} di buffer; la riserva è già detratta.",
+          "capRange": "Inserisci il limite in GB, almeno {{min}}.",
+          "capAboveTitle": "Il limite è maggiore dello spazio",
+          "capAbove": "C’è posto solo per un totale di {{room}} di buffer. Puoi comunque salvare il limite. Prima interviene la riserva: Slouchcat non scrive mai nello spazio che deve restare libero.",
+          "reached": "Quando il limite è raggiunto",
+          "rights": "Chi può usare Timeshift",
+          "rightsHelp": "Lo imposti per account; il profilo principale decide per i suoi profili.",
+          "rightsValue_one": "{{number}} su {{count}} account con TV in diretta",
+          "rightsValue_many": "{{number}} su {{count}} di account con TV in diretta",
+          "rightsValue_other": "{{number}} su {{count}} account con TV in diretta",
+          "toAccounts": "Vai agli account",
+          "saved": "Timeshift salvato.",
+          "missing": "Questo server non fornisce impostazioni per Timeshift.",
+          "reachedSummary": "mai sotto i 5 minuti, prima il buffer più grande",
+          "principleSummary": "un buffer per spettatore, nessun archivio",
+          "reachedShorten": "Slouchcat accorcia prima la parte più vecchia del buffer più grande, poi di nuovo quella del più grande, mai sotto i 5 minuti. Gli spettatori interessati possono tornare indietro di meno.",
+          "reachedEnd": "Se lo spazio non basta per 5 minuti per buffer, Slouchcat termina alcuni buffer, prima il più grande. Chi era indietro o in pausa su di essi torna alla diretta.",
+          "reachedWait": "Se lo spazio basta per 5 minuti per buffer, ma non per la parte successiva, Slouchcat non scrive nessuna nuova parte finché non si libera di nuovo spazio. Il buffer però non viene accorciato per fare spazio.",
+          "reachedNew": "I nuovi spettatori ricevono un buffer solo se c’è spazio per 5 minuti e un piccolo margine per ogni buffer. Altrimenti guardano senza time shift; in compenso nessun buffer attivo termina mai per causa loro.",
+          "reachedLive": "La diretta continua in ogni caso.",
+          "shorterTitle": "I buffer attivi diventano più corti",
+          "shorter": "Al salvataggio, Slouchcat elimina dai buffer attivi tutto ciò che è più vecchio di {{duration}}.",
+          "capBelowTitle": "Il limite complessivo è inferiore a quanto occupano ora i buffer",
+          "capBelow": "I buffer occupano {{used}}. Al salvataggio, Slouchcat elimina le loro parti più vecchie, prima il buffer più grande e mai sotto i 5 minuti. Se non basta, alcuni buffer terminano. La diretta continua."
+        },
+        "location": {
+          "startBuffer": "Buffer di avvio",
+          "startBufferHelp": "Il buffer di avvio sta sempre in memoria. Si può impostare solo la sua dimensione, non ha una posizione di archiviazione.",
+          "changeSize": "Cambia la dimensione",
+          "place": "Posizione",
+          "memory": "Memoria del server",
+          "startBufferUsage": "Occupazione del buffer di avvio",
+          "timeshiftUsage": "Occupazione dei buffer Timeshift",
+          "usageOf": "{{used}} su un massimo di {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} dalle {{time}}",
+          "kind": "Tipo",
+          "kinds": {
+            "memory": "RAM disk (tmpfs)",
+            "network": "Condivisione di rete ({{type}})",
+            "unknown": "sconosciuto",
+            "local": "Disco locale ({{type}})"
+          },
+          "free": "Libero sull’unità",
+          "freeOf": "{{free}} su {{total}}",
+          "reserve": "Riserva (resta sempre libera)",
+          "buffers": "Buffer attivi",
+          "lastCheck": "Ultimo controllo",
+          "check": "Controlla",
+          "checking": "Controllo in corso…",
+          "checked": "Posizione di archiviazione «Timeshift» controllata. Stato: {{state}}.",
+          "change": "Cambia posizione…",
+          "changeCap": "Cambia il limite",
+          "none": "Per Timeshift non è configurata nessuna posizione di archiviazione. I nuovi spettatori guardano senza time shift. Scegli una cartella.",
+          "notResponding": "Non risponde"
+        },
+        "limits": {
+          "title": "Riserva e unità piene",
+          "summary": "{{reserve}} restano liberi",
+          "reserve": "La riserva è lo spazio che resta sempre libero sull’unità, perché il server e gli altri programmi continuino a funzionare. La imposti in «Limiti»; il valore predefinito è il maggiore tra 5 GB e il 5% dell’unità. Sotto questa soglia Slouchcat non scrive nuove parti di buffer: accorcia i buffer più grandi, mai sotto i 5 minuti, e se non basta, alcuni buffer terminano.",
+          "warn": "Slouchcat avvisa appena lo spazio libero scende sotto la riserva più un altro 10% dell’unità. Questa soglia è fissa.",
+          "fallback": "Slouchcat scrive solo nella cartella che hai scelto. Se è piena o manca, non passa a un’altra: la diretta continua senza time shift e gli amministratori ricevono un avviso."
+        },
+        "reserve": {
+          "title": "Limiti",
+          "bytes": "Lascia sempre libero: Timeshift, in GB",
+          "bytesHelp": "Predefinito: 5 GB. Resta libero il maggiore dei due valori.",
+          "pct": "Lascia sempre libero: Timeshift, in % dell’unità",
+          "pctHelp": "Predefinito: 5%. Un numero intero da 0 a 50.",
+          "inForce": "Su questa unità restano così liberi {{size}}.",
+          "range": "Inserisci i GB come numero da 0 (al massimo tre decimali) e la quota come numero intero da 0 a {{max}}.",
+          "saved": "Riserva per Timeshift salvata.",
+          "noRoomTitle": "Sopra questa riserva non resta spazio per Timeshift",
+          "noRoom": "I nuovi spettatori guardano allora senza time shift e i buffer in corso non ricevono nuove parti.",
+          "noneTitle": "Nessuna riserva",
+          "none": "Con 0 GB e 0% Timeshift può riempire tutta l’unità. Se la cartella è nella cache, manca allora anche lo spazio per la conversione dei film e per i download."
+        },
+        "cleanup": {
+          "title": "Pulizia",
+          "none": "Nessun file orfano",
+          "orphans": "File orfani: {{size}}",
+          "last": "ultima pulizia {{time}}",
+          "body": "Dopo un arresto anomalo possono restare file di buffer. Slouchcat li elimina da solo all’avvio e, altrimenti, dopo 60 secondi senza riproduzione. Non tocca mai i buffer attivi né i file di altri.",
+          "run": "Pulisci ora",
+          "running": "Pulizia in corso…",
+          "done_one": "{{number}} buffer orfano eliminato ({{size}}).",
+          "done_many": "{{number}} di buffer orfani eliminati ({{size}}).",
+          "done_other": "{{number}} buffer orfani eliminati ({{size}}).",
+          "doneNone": "Non c’era nulla da pulire.",
+          "notResponding": "Una posizione di archiviazione non ha risposto. Lì potrebbero esserci ancora dei file; Slouchcat li pulisce appena risponde di nuovo."
+        },
+        "move": {
+          "title": "Cambia la posizione di archiviazione «Timeshift»",
+          "stepsLabel": "Passaggi",
+          "steps": {
+            "folder": "Nuova cartella",
+            "checks": "Controlli",
+            "contents": "Buffer attivi",
+            "confirm": "Conferma"
+          },
+          "heading": "Passaggio {{n}} di {{total}} · {{step}}",
+          "folderHelp": "Puoi scegliere tra le cartelle montate come scrivibili nel container. Slouchcat controlla la cartella scelta prima che cambi qualcosa.",
+          "folders": "Cartelle per Timeshift",
+          "current": "posizione attuale",
+          "freeOn": "{{free}} liberi",
+          "empty": "Nessuna cartella trovata.",
+          "onlyCurrent": "Nel container non c’è nessun’altra cartella montata come scrivibile. Monta una cartella nel file Compose e riavvia il container.",
+          "sandboxTitle": "In modalità di test è possibile solo la cartella della cache",
+          "sandbox": "Questo server è una copia. Perché non tocchi mai le cartelle dell’originale, qui Timeshift può stare solo nella cartella della cache del server.",
+          "checking": "Slouchcat sta controllando la cartella…",
+          "allPassed": "Tutti i controlli superati.",
+          "passedWithHint": "Tutti i controlli superati, con un avviso.",
+          "failed_one": "{{number}} controllo non superato.",
+          "failed_many": "{{number}} di controlli non superati.",
+          "failed_other": "{{number}} controlli non superati.",
+          "result": {
+            "ok": "Superato:",
+            "failed": "Non superato:",
+            "warning": "Superato con avviso:",
+            "skipped": "Non controllato:",
+            "doubt": "Non dimostrabile:"
+          },
+          "check": {
+            "writable": "La cartella esiste ed è scrivibile",
+            "space": "Abbastanza spazio libero",
+            "kind": "Tipo di unità riconosciuto",
+            "mounted": "Unità montata",
+            "not_media": "Né cartella multimediale né /config",
+            "not_same": "Non è la posizione attuale",
+            "other": "Altro controllo ({{name}})"
+          },
+          "spaceDetail": "{{free}} liberi, di cui {{reserve}} restano sempre liberi",
+          "whyTitle": "Cosa puoi fare",
+          "again": "Controlla di nuovo",
+          "code": {
+            "missing": "Slouchcat non trova la cartella o non riesce ad aprirla.",
+            "unwritable": "Slouchcat non può creare un file nella cartella.",
+            "below_reserve": "Lo spazio libero non supera la riserva.",
+            "not_mounted": "Qui non è montata nessuna unità. Slouchcat non scrive mai sul disco sottostante.",
+            "media": "La cartella si sovrappone alla cartella di una libreria.",
+            "config": "La cartella si sovrappone a /config.",
+            "same": "Timeshift è già in questa cartella, anche se con un altro percorso.",
+            "other": "Il controllo non è stato superato ({{code}}).",
+            "other_server": "Nella cartella ci sono buffer di un’altra posizione di archiviazione, probabilmente di un altro server.",
+            "not_responding": "L’unità non risponde da 20 secondi.",
+            "belowReserveNumbers": "Solo {{free}} liberi, ma {{reserve}} devono restare sempre liberi."
+          },
+          "tmpfsTitle": "RAM disk: solo per buffer brevi e pochi spettatori",
+          "tmpfs": "Il suo contenuto conta come memoria del container. Di {{size}}, sopra la riserva restano {{room}}, e il limite complessivo consente {{cap}}. A 8 Mbit/s bastano per circa {{minutes}} minuti, per tutti gli spettatori insieme.",
+          "networkTitle": "Condivisione di rete: possibile, ma sconsigliata",
+          "network": "Se la connessione cade per un attimo, il buffer ha un buco. Si consiglia un SSD nel server.",
+          "contents": "I buffer attivi restano nella vecchia posizione finché non finiscono. I nuovi nascono nella nuova posizione.",
+          "capAgain": "Se vale il limite predefinito, Slouchcat lo ricalcola per la nuova posizione.",
+          "old": "Posizione precedente",
+          "new": "Nuova posizione",
+          "confirm": "D’ora in poi Timeshift scrive i nuovi buffer in questa cartella:",
+          "next": "Avanti",
+          "submit": "Cambia posizione",
+          "submitting": "Cambio in corso…",
+          "done": "Timeshift ora si trova in {{path}}.",
+          "notCandidate": "Questa cartella non è più disponibile. Torna indietro e scegli di nuovo.",
+          "changed": "La cartella non supera più i controlli. Torna indietro e controllala di nuovo.",
+          "skippedDetail": "Non controllato perché un altro controllo non è stato superato",
+          "renew": {
+            "label": "Configura di nuovo qui",
+            "check": "La posizione manca e si può configurare di nuovo",
+            "contents": "Slouchcat crea un nuovo file marcatore in questa cartella, un piccolo file da cui riconosce la cartella. Nella posizione mancante non è più attivo nessun buffer. Quando la posizione è a posto da 60 secondi, i nuovi buffer partono da soli.",
+            "confirm": "Slouchcat configura di nuovo Timeshift in questa cartella:",
+            "submit": "Configura di nuovo",
+            "submitting": "Configurazione in corso…",
+            "done": "Timeshift è stato configurato di nuovo in {{path}}.",
+            "title": "Configura di nuovo la posizione di archiviazione «Timeshift»",
+            "steps": {
+              "folder": "Cartella",
+              "checks": "Controlli",
+              "contents": "Cosa succede",
+              "confirm": "Riconfigura"
+            }
+          },
+          "fix": {
+            "missing": "Crea la cartella o montala nel container, poi controlla di nuovo.",
+            "unwritable": "Controlla i permessi della cartella e se è montata in sola lettura.",
+            "below_reserve": "Libera spazio sull’unità, abbassa la riserva in «Limiti» o scegli un’unità più grande.",
+            "not_mounted": "Monta il disco e rendilo disponibile nel container, poi controlla di nuovo.",
+            "media": "Scegli una cartella al di fuori delle librerie.",
+            "config": "Scegli una cartella al di fuori di /config.",
+            "same": "Qui non cambia nulla. Scegli un’altra cartella.",
+            "other_server": "Scegli un’altra cartella. Slouchcat non adotta mai una cartella con buffer di un’altra posizione, nemmeno con una conferma.",
+            "not_responding": "Controlla la connessione al disco o alla condivisione di rete, poi controlla di nuovo.",
+            "other": "Risolvi il problema sul server e controlla di nuovo, oppure scegli un’altra cartella."
+          },
+          "notResponding": "L’unità non risponde. Controlla la connessione, poi controlla di nuovo la cartella.",
+          "notRespondingNote": "non risponde",
+          "needsConfirmation": "Non tutto si può dimostrare. La cartella richiede la tua conferma.",
+          "renewal": {
+            "titleDrive": "È montato il disco giusto?",
+            "titleMarker": "La cartella appartiene a un’altra posizione di archiviazione",
+            "reason": {
+              "no_proof": "Manca il file marcatore da cui Slouchcat riconosce la cartella. Il tipo e il numero di dispositivo dell’unità corrispondono, ma questo non prova nulla: anche un altro disco può aver ricevuto lo stesso numero.",
+              "other_device": "Manca il file marcatore e l’unità ha un numero di dispositivo diverso da quello della configurazione. Può essere un altro disco, o lo stesso dopo essere stato montato di nuovo.",
+              "other_file_system": "Il file system è diverso da quello della configurazione. Di solito succede quando manca un disco di rete e sotto c’è il disco locale.",
+              "other_marker": "Nella cartella c’è il file marcatore di un’altra posizione di archiviazione, probabilmente di un altro server. Non contiene buffer.",
+              "other": "Non è certo che la cartella sia la stessa della configurazione."
+            },
+            "now": "File system attuale",
+            "before": "File system iniziale",
+            "warnTitle": "Manca un disco? Prima montalo, non riconfigurare.",
+            "warn": "Se manca un disco, questa cartella è il disco sottostante. Monta il disco e controlla di nuovo. Conferma solo se è proprio questa la cartella giusta.",
+            "markerWarnTitle": "Un altro server usa ancora la cartella?",
+            "markerWarn": "In quel caso scegli un’altra cartella. Conferma solo se non serve più a nessuno.",
+            "confirmLabel": "Conferma",
+            "confirm": "Questa è la cartella giusta sul disco giusto. Slouchcat può configurarla per Timeshift.",
+            "required": "Prima conferma che è montato il disco giusto.",
+            "changed": "La cartella è cambiata dopo il controllo, per esempio perché è stato montato un disco. Controllala di nuovo.",
+            "rowDrive": "Non si può dimostrare che sia il disco giusto.",
+            "rowMarker": "Nella cartella c’è il file marcatore di un’altra posizione di archiviazione."
+          }
+        }
       }
     },
     "editor": {
@@ -6570,6 +6874,9 @@
       },
       "liveReception": {
         "title": "Ricezione"
+      },
+      "liveStorage": {
+        "title": "Timeshift e archiviazione"
       }
     },
     "server": {
@@ -7603,7 +7910,14 @@
         "chip": "TV in diretta",
         "help": "L’account può usare la TV in diretta. Il profilo principale decide per i suoi profili.",
         "revoke": "Le riproduzioni di TV in diretta in corso dei profili terminano al salvataggio.",
-        "noAgeCheck": "La TV in diretta non ha controllo dell’età. I profili con un limite di età vedono tutti i canali se il profilo principale li abilita."
+        "noAgeCheck": "La TV in diretta non ha controllo dell’età. I profili con un limite di età vedono tutti i canali se il profilo principale li abilita.",
+        "on": "attiva",
+        "off": "disattiva",
+        "summaryOn": "attiva · funzione Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Pausa e riavvolgimento, fino al momento in cui lo spettatore ha sintonizzato il canale.",
+        "timeshiftLocked": "Timeshift richiede «TV in diretta». Attiva prima la TV in diretta.",
+        "timeshiftRevoke": "Al salvataggio Slouchcat elimina i buffer attivi dei profili. Chi sta guardando continua in diretta."
       }
     },
     "backup": {
@@ -11262,6 +11576,8 @@
       "keys": {
         "title": "Tasti del lettore in diretta",
         "zap": "Canale successivo o precedente, anche Pag↑ e Pag↓",
+        "pageUp": "Pag↑",
+        "pageDown": "Pag↓",
         "number": "Canale con questo numero",
         "list": "Elenco dei canali",
         "info": "Info su ora e dopo",
@@ -11272,13 +11588,32 @@
         "quality": "Qualità",
         "help": "Questo aiuto",
         "back": "Chiudi il menu, altrimenti esci dal lettore",
-        "guide": "Guida sopra l’immagine"
+        "guide": "Guida sopra l’immagine",
+        "pause": "Pausa o riprendi, anche con la barra spaziatrice",
+        "seek": "Indietro o avanti di 10 secondi, 60 secondi con Maiusc",
+        "toLive": "Torna alla diretta, anche con il tasto Fine"
       },
       "listFiltered": "Elenco filtrato",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Qualità: {{quality}}",
       "audioOmitted": "L’audio di questo canale richiede una conversione e l’isolamento necessario non è disponibile su questo server. L’immagine viene riprodotta senza audio.",
-      "guide": "Guida"
+      "guide": "Guida",
+      "seekBar": "Time shift",
+      "position": "{{time}}, {{offset}} indietro rispetto alla diretta",
+      "positionLive": "{{time}}, in diretta",
+      "positionPaused": "{{time}}, in pausa, {{offset}} indietro rispetto alla diretta",
+      "shiftedPill": "−{{offset}} · Torna alla diretta",
+      "shiftedLabel": "{{pill}}, {{offset}} indietro rispetto alla diretta",
+      "pausedPill": "In pausa · −{{offset}}",
+      "pausedLabel": "{{pill}}, {{offset}} indietro rispetto alla diretta, torna alla diretta",
+      "sinceMax": "dalle {{time}} (al massimo {{duration}})",
+      "liveEdge": "Diretta {{time}}",
+      "positionAt": "Posizione {{time}}",
+      "programmeFrom": "dalle {{time}} {{title}}",
+      "later": "{{time}} (più tardi)",
+      "programmeProgress": "Avanzamento del programma",
+      "seeking": "Salto alle {{time}}…",
+      "shortened": "Il time shift è stato accorciato: si torna indietro solo fino alle {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} al momento non è raggiungibile. Slouchcat continua a provare.",
@@ -11308,9 +11643,13 @@
     "zap": {
       "confirm": "Sei {{offset}} indietro rispetto alla diretta. Cambiando canale lo perdi.",
       "pressAgain": "Premi di nuovo per cambiare",
+      "pressKeyAgain": "Premi di nuovo per cambiare: {{key}}",
       "switch": "Cambia",
       "stay": "Resta",
-      "dontAsk": "Non chiedere più"
+      "dontAsk": "Non chiedere più",
+      "title": "Passare a {{channel}}?",
+      "confirmPaused": "La riproduzione è in pausa, {{offset}} indietro rispetto alla diretta. Cambiando canale perdi questo punto.",
+      "thisDevice": "Vale solo su questo dispositivo."
     },
     "rec": {
       "record": "Registra",
@@ -11406,7 +11745,8 @@
         "body": "{{name}} vedrà così tutti i canali e i programmi senza controllo dell’età.",
         "action": "Attiva",
         "cancel": "Annulla"
-      }
+      },
+      "summaryTimeshift": "Funzione Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK solleva una riga. Spostala con ↑ e ↓, OK la posa, Indietro annulla.",

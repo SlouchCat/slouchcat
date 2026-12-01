@@ -141,10 +141,15 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	}
 	// The switch «Live-TV» starts from the one definition of a profile with an age limit (07 4.4,
 	// DR-01): off with one, on without; the primary profile may set it either way, also beyond the
-	// account's switch, where it has no effect until the account gets it (07 4.2, liveCapped).
+	// account's switch, where it has no effect until the account gets it (07 4.2, liveCapped). The
+	// switch «Timeshift» starts from the same function (07 3.11, RD-05).
 	p.CanLiveTv = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
 	if in.CanLiveTV != nil {
 		p.CanLiveTv = boolInt(*in.CanLiveTV)
+	}
+	p.CanLiveTimeshift = boolInt(model.LiveTVDefault(int(p.MaxRating), acc.MaxRating))
+	if in.CanLiveTimeshift != nil {
+		p.CanLiveTimeshift = boolInt(*in.CanLiveTimeshift)
 	}
 	// Preferences that are not sent start from the profile's language (F-12).
 	prefs := initialPrefs(p.Language)
@@ -290,12 +295,19 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 			return model.Profile{}, err
 		}
 	}
-	// The switch «Live-TV» is the primary profile's alone; the rating never changes it (A-5, RD-05).
-	liveBefore := row.CanLiveTv
+	// The switches «Live-TV» and «Timeshift» are the primary profile's alone; the rating never
+	// changes them (A-5, RD-05).
+	liveBefore, timeshiftBefore := row.CanLiveTv, row.CanLiveTimeshift
 	if in.CanLiveTV != nil && boolInt(*in.CanLiveTV) != row.CanLiveTv {
 		row.CanLiveTv = boolInt(*in.CanLiveTV)
 		if err := q.SetProfileCanLiveTv(ctx, appq.SetProfileCanLiveTvParams{CanLiveTv: row.CanLiveTv, Now: p.Now, ID: row.ID}); err != nil {
 			return model.Profile{}, fmt.Errorf("set live right: %w", err)
+		}
+	}
+	if in.CanLiveTimeshift != nil && boolInt(*in.CanLiveTimeshift) != row.CanLiveTimeshift {
+		row.CanLiveTimeshift = boolInt(*in.CanLiveTimeshift)
+		if err := q.SetProfileCanLiveTimeshift(ctx, appq.SetProfileCanLiveTimeshiftParams{CanLiveTimeshift: row.CanLiveTimeshift, Now: p.Now, ID: row.ID}); err != nil {
+			return model.Profile{}, fmt.Errorf("set live timeshift right: %w", err)
 		}
 	}
 	if err := q.DeleteProfileLibraries(ctx, row.ID); err != nil {
@@ -313,13 +325,7 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 	row.MetadataLanguage = p.MetadataLanguage
 	row.MaxBitrateKbps, row.MaxHeight, row.MaxStreams, row.WatchLimitMinutes = p.MaxBitrateKbps, p.MaxHeight, p.MaxStreams, p.WatchLimitMinutes
 	row.AudioLanguages, row.SubtitleMode, row.SubtitleLanguages = p.AudioLanguages, p.SubtitleMode, p.SubtitleLanguages
-	if liveBefore != row.CanLiveTv {
-		// Warn and not Info: the project keeps no audit table, this line is the trace (SM-41).
-		s.log.WarnContext(ctx, "profile live tv right changed", "account_id", acc.ID, "profile_id", row.ID, "can_live_tv", row.CanLiveTv == 1)
-	}
-	if liveBefore == 1 && row.CanLiveTv == 0 {
-		s.liveRevoked(ctx, acc.ID, row.ID)
-	}
+	s.liveSwitchesChanged(ctx, acc.ID, row.ID, liveBefore, row.CanLiveTv, timeshiftBefore, row.CanLiveTimeshift)
 	return toProfile(row, libs, acc), nil
 }
 

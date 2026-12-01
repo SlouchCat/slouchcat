@@ -8,11 +8,14 @@ import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveTuneRequest.Direction
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.LiveController
+import com.slouchcat.core.player.MemoryLiveAskStore
 import com.slouchcat.core.player.testing.FakeEngine
+import com.slouchcat.core.player.testing.FakeLiveEngine
 import com.slouchcat.core.player.testing.FakeLiveServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -183,6 +186,53 @@ class LivePlayerViewModelTest {
         val vm = vm(route)
         runCurrent()
         assertEquals(listOf(2L, 4L, 6L, 8L), vm.state.value.list.map { it.id })
+        vm.end()
+        runCurrent()
+    }
+
+    /** Stage 4, LD-10: a channel from a list asks from a paused position; «Nicht mehr fragen» stays on the device. */
+    @Test
+    fun aPickFromAShiftedPositionAsksAndNotAskingAgainIsKept() = runTest(dispatcher) {
+        val store = MemoryLiveAskStore()
+        val engine = FakeLiveEngine { testScheduler.currentTime }
+        server.timeshift = FakeLiveServer.buffer(0)
+        val vm = LivePlayerViewModel(LiveWatchRoute(2), live, { HTTP_SERVER.address }, store) { scope: CoroutineScope ->
+            LiveController(scope, backgroundScope, server, engine, capabilities = { null }, clock = { testScheduler.currentTime })
+        }
+        runCurrent()
+        engine.ready()
+        runCurrent()
+        // At live a pick switches at once.
+        vm.pick(testChannel(3))
+        runCurrent()
+        assertEquals(3L, vm.state.value.channel?.id)
+        engine.ready()
+        runCurrent()
+        // Paused: it asks; «Bleiben» keeps the channel.
+        vm.togglePause()
+        runCurrent()
+        assertTrue(vm.shifted())
+        vm.pick(testChannel(5))
+        assertEquals(5L, vm.ui.value.question?.id)
+        assertEquals(3L, vm.state.value.channel?.id)
+        vm.answer(switch = false)
+        assertEquals(null, vm.ui.value.question)
+        assertEquals(3L, vm.state.value.channel?.id)
+        // «Wechseln» with «Nicht mehr fragen»: it switches and never asks again on this device.
+        vm.pick(testChannel(5))
+        vm.answer(switch = true, askAgain = false)
+        runCurrent()
+        assertEquals(5L, vm.state.value.channel?.id)
+        assertFalse(store.ask.first())
+        assertFalse(vm.ui.value.ask)
+        engine.ready()
+        runCurrent()
+        vm.togglePause()
+        runCurrent()
+        vm.pick(testChannel(4))
+        runCurrent()
+        assertEquals(null, vm.ui.value.question)
+        assertEquals(4L, vm.state.value.channel?.id)
         vm.end()
         runCurrent()
     }

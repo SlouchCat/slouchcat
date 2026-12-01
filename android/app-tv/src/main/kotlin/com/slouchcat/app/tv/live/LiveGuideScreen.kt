@@ -900,7 +900,7 @@ private val TEXT_MIN = TvDimens.Browse.HeadHeight
 private val GAP_TEXT_MIN = TvDimens.Card.Wide / 2
 
 /** The stripes of a gap: the token of the web (`live.cell.gap`, ≥ 3:1 against surface.1). */
-private val GAP_STRIPE = SlouchcatTokens.Color.Live.Cell.Gap
+internal val GAP_STRIPE = SlouchcatTokens.Color.Live.Cell.Gap
 private const val VISIBLE_ROWS = 7
 private const val PREVIEW_LINES = 2
 private const val CELL_LINE = 1.15f

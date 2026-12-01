@@ -56,7 +56,10 @@ import com.slouchcat.core.media.data.LiveRepository
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.player.ApiLiveServer
 import com.slouchcat.core.player.LiveController
+import com.slouchcat.core.player.DataStoreLiveAskStore
 import com.slouchcat.core.player.LiveMessage
+import com.slouchcat.core.player.LiveShiftMessage
+import com.slouchcat.core.player.LiveShiftRefusal
 import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.Media3Engine
@@ -358,7 +361,7 @@ class LiveTvFeature(
             val own = sessionsOf(graph)
             val access = accessOf(graph)
             val vm = viewModel {
-                LivePlayerViewModel(route, repository(graph), { graph.session.server }) { scope ->
+                LivePlayerViewModel(route, repository(graph), { graph.session.server }, DataStoreLiveAskStore(context)) { scope ->
                     LiveController(
                         scope = scope,
                         // The last end is a child of `finals`: a profile change waits for it.
@@ -389,6 +392,20 @@ class LiveTvFeature(
                     }
                 }
             }
+            // Stage 4: the hints of the time shift (`14` 4.7).
+            LaunchedEffect(vm) {
+                vm.shiftMessages.collect { message ->
+                    when (message) {
+                        is LiveShiftMessage.Shortened -> graph.toasts.show(R.string.live_player_shortened, timeOfDay(context, message.atMs))
+                        is LiveShiftMessage.OldestGone -> graph.toasts.show(R.string.live_player_oldestGone, timeOfDay(context, message.atMs))
+                        LiveShiftMessage.Unavailable -> graph.toasts.show(R.string.live_errors_timeshiftUnavailable)
+                        LiveShiftMessage.PausedTooLong -> graph.toasts.show(R.string.live_player_pausedTooLong)
+                        is LiveShiftMessage.Refused -> graph.toasts.show(
+                            if (message.refusal == LiveShiftRefusal.NoRight) R.string.live_errors_noTimeshift else R.string.live_errors_timeshiftUnavailable,
+                        )
+                    }
+                }
+            }
             KeepScreenOn(state.playing)
             val media3 = vm.live.engine as? Media3Engine
             val guideKnown by access.guide.collectAsStateWithLifecycle()
@@ -405,15 +422,16 @@ class LiveTvFeature(
                     overlay = true,
                     current = state.channel?.id,
                     onClose = close,
-                    events = guideEvents(guideVm, onTab = {}, onWatch = { close(); vm.select(it) }, onChannel = { close(); vm.select(it) }, onSearch = {}),
+                    // A switch from the guide asks first from a shifted position (LD-10).
+                    events = guideEvents(guideVm, onTab = {}, onWatch = { close(); vm.pick(it) }, onChannel = { close(); vm.pick(it) }, onSearch = {}),
                     details = { ref, onClose ->
-                        ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { onClose(); close(); vm.select(it) }, onChannel = { onClose(); close(); navigator.navigate(LiveDayRoute(it.id)) })
+                        ProgrammeDetails(graph, repository(graph), ref, onClose, onWatch = { onClose(); close(); vm.pick(it) }, onChannel = { onClose(); close(); navigator.navigate(LiveDayRoute(it.id)) })
                     },
                 )
             }
             // While this player shows, «Einschalten» of a reminder switches in it (one player, `14` 0 Grundsatz 6).
             DisposableEffect(vm) {
-                tuneTo = { channel -> vm.select(channel) }
+                tuneTo = { channel -> vm.pick(channel) }
                 onDispose { tuneTo = null }
             }
             val reminder = due
@@ -425,16 +443,30 @@ class LiveTvFeature(
                 ui = ui,
                 server = graph.session.server,
                 remoteKeys = graph.remoteKeys,
+                toasts = graph.toasts,
                 surface = { if (media3 != null) VideoSurface(media3, raised = false) },
                 guide = overlayGuide,
                 events = object : LivePlayerEvents {
                     override fun onBanner() = vm.refreshNow()
                     override fun onZap(direction: Int) = vm.zap(direction)
+                    override fun onZapConfirmed(direction: Int) = vm.zap(direction, confirmed = true)
                     override fun onSelect(channel: LiveChannel) = vm.select(channel)
                     override fun onLast() = vm.last()
                     override fun onRetry() = vm.retry()
                     override fun onCycleList() = vm.cycleList()
                     override fun onZapUi(open: Boolean) = vm.setZapUiOpen(open)
+                    override fun onPick(channel: LiveChannel) = vm.pick(channel)
+                    override fun onAnswer(switch: Boolean, askAgain: Boolean) = vm.answer(switch, askAgain)
+                    override fun onTogglePause() = vm.togglePause()
+                    override fun onSeekBy(seconds: Int) {
+                        vm.seekBy(seconds)
+                    }
+                    override fun onSeekTo(dateMs: Long) {
+                        vm.seekTo(dateMs)
+                    }
+                    override fun onToLive() = vm.toLive()
+                    override fun position() = vm.position()
+                    override fun shifted() = vm.shifted()
                     override fun onBack() {
                         navigator.back()
                     }
@@ -576,3 +608,7 @@ private fun GuideMessages(messages: kotlinx.coroutines.flow.Flow<LiveGuideMessag
         }
     }
 }
+
+/** A time of day in the device's format for a toast («19:52»). */
+private fun timeOfDay(context: android.content.Context, ms: Long): String =
+    android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(ms))

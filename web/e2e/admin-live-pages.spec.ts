@@ -2,7 +2,13 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { adminArea, adminEntry } from './admin';
 import { overview, stubLive } from './admin-live-stubs';
-import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
+import {
+  expectFocusOn,
+  expectNoFocusTrap,
+  expectVisibleFocus,
+  resetFocus,
+  tabTo,
+} from './keyboard';
 
 // The existing administration pages with live TV (concept 28, 15 section 3.17; AK-L-221,
 // AK-L-222, AK-L-223, AK-L-224, AK-L-225, AK-L-227): the card «Live-TV» and the live cases on the
@@ -106,20 +112,57 @@ test('a live viewer on «Streams» with the group «Live-TV» @keyboard', async 
   await expectFocusOn(page, tile.getByRole('button', { name: 'Stream von Anna beenden' }));
 });
 
-test('an invitation carries «Live-TV», off for a new account @keyboard', async ({ page }) => {
+test('an invitation carries «Live-TV» and «Timeshift», off for a new account @keyboard', async ({
+  page,
+}) => {
+  // The body of the invitation only; nothing is created on the e2e server.
+  let sent: unknown;
+  await page.route('**/api/v1/admin/invitations', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: 'stub', status: 409, code: 'restart_pending' },
+    });
+  });
   await page.goto('/admin/accounts');
   await page
     .getByRole('button', { name: /Konto einladen/ })
     .first()
     .click();
   const dialog = page.getByRole('dialog');
+  // The block is folded with its summary (LA-22).
+  const fold = dialog.getByRole('button', { name: 'Live-TV' });
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold).toHaveAccessibleDescription('aus');
+  await fold.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
   const liveSwitch = dialog.getByRole('switch', { name: 'Live-TV' });
+  const timeshift = dialog.getByRole('switch', { name: 'Timeshift' });
   await expect(liveSwitch).not.toBeChecked();
   await expect(dialog).toContainText('Live-TV kennt keine Altersprüfung.');
-  await liveSwitch.focus();
+  // «Timeshift» is locked without «Live-TV» (DR-22): Tab goes from the switch past it.
+  await expect(timeshift).toBeDisabled();
+  await expect(dialog).toContainText('Timeshift braucht «Live-TV».');
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, liveSwitch);
   await page.keyboard.press('Space');
   await expect(liveSwitch).toBeChecked();
+  await expect(timeshift).toBeEnabled();
+  await expect(timeshift).not.toBeChecked();
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, timeshift);
+  await page.keyboard.press('Space');
+  await expect(timeshift).toBeChecked();
+  await expect(fold).toHaveAccessibleDescription('an · Timeshift an');
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, dialog.getByRole('button', { name: 'Einladung erstellen' }));
+  await page.keyboard.press('Enter');
+  await expect.poll(() => sent).toMatchObject({ live: { tv: true, timeshift: true } });
   await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
 
 test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ page }) => {

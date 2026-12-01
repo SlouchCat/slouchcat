@@ -12,6 +12,7 @@ describe('liveHlsConfig', () => {
       startFragPrefetch: true,
       maxLiveSyncPlaybackRate: 1,
       maxBufferLength: 12,
+      maxMaxBufferLength: 12,
       backBufferLength: 30,
       liveMaxLatencyDurationCount: 4,
     });

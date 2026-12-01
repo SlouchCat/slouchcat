@@ -510,6 +510,18 @@ Einschalten und wieder zu «Live» springen; der Puffer gehört nur ihm und vers
 | **Verträglichkeit** | neue Vertragsfassung; `Profile.canLiveTimeshift` additiv |
 | **Grösse** | **mittel**; mit dem Zeitversatz in beiden Apps grösser als in Fassung 3, ohne Ortswahl des Startpuffers etwas kleiner |
 
+**So gebaut (30. November 2026, Zweig `claude/live-tv-timeshift`, Vertrag 1.51.0, Migration 00098):** Wie oben, mit
+diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort, wo nicht anders gesagt; Einzelheiten in
+`docs/dev/CURRENT_STATUS.md` und ADR 0052): Reicht der Platz nicht für 5 Minuten je Puffer, enden einzelne Puffer
+(**dein Wort vom 30. November 2026: «Puffer beenden»**, sechster Nachtrag zu Frage 37; die Reihenfolge ist
+Auslegung); die Migration heisst 00098, weil Stufe 3 00097 belegt; neben `updateLiveStorageLocation` für die
+einstellbare Reserve gibt es eine achte Operation (`04` 10.10 «je Speicherort, einstellbar»); ein früherer Ort wird
+nur zum Aufräumen in `live_storage_cleanup` gemerkt; Stückdauer, Waisen- und Minutenprüfung als Konstanten und Uhr
+im Live-Dienst (Z-1, Z-2); Spulen mit Umwandlung über eine neue Ausgabe-Generation (W-1); Schalter «Timeshift» nur
+im Web (W-4). Die Messungen (V-7, `05` M-3, M-4, M-9, M-14, M-19, `10` M-1 bis M-3, `13` M-3) sind gestrichen. Deine
+Prüfliste (1) bis (4) läuft automatisch gegen den Simulator und den echten Server (`web/e2e/live-timeshift-server.spec.ts`),
+(5) mit einem nachgestellten freien Platz. ADR 0052 ist geschrieben.
+
 ### 4.8 Stufe 5: Aufnahmen
 
 **Ziel in einem Satz für dich:** Jedes Profil mit dem Recht «Aufnahmen» kann sofort, einmalig oder von Hand

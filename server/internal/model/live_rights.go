@@ -7,8 +7,11 @@ import "slices"
 // effective only when both are on. No age check enters it (LTV-015.01, A-5): the age limit decides
 // only the factory setting of a new profile, through the one definition AgeLimited.
 
-// Values of Profile.LiveCapped (contract ProfileLiveCapped); stage 1a has only tv.
-const LiveCappedTV = "tv"
+// Values of Profile.LiveCapped (contract ProfileLiveCapped): tv since stage 1a, timeshift since stage 4.
+const (
+	LiveCappedTV        = "tv"
+	LiveCappedTimeshift = "timeshift"
+)
 
 // Reasons of LiveRights without TV (contract LiveRightsReason).
 const (
@@ -24,7 +27,8 @@ func AgeLimited(profileMaxRating, accountMaxRating int) bool {
 }
 
 // LiveTVDefault is the switch «Live-TV» a new profile starts with (DR-01, E-28-09 (a)): on without
-// an age limit, off with one. The account's switch caps it in any case.
+// an age limit, off with one. The account's switch caps it in any case. The switch «Timeshift» of a
+// new profile starts with the same function (07 3.11, RD-05, stage 4 interpretation Z-4).
 func LiveTVDefault(profileMaxRating, accountMaxRating int) bool {
 	return !AgeLimited(profileMaxRating, accountMaxRating)
 }
@@ -41,13 +45,22 @@ func LiveRightsOf(accountTV, profileTV bool) LiveRights {
 	return LiveRights{TV: true}
 }
 
-// LiveRights is the right «Live-TV» of the active profile; without a profile nothing is allowed
-// (reason profile_not_allowed).
+// LiveTimeshiftOf decides the right «Timeshift» (stage 4, 07 4.2, DR-22): effective only with the
+// right «Live-TV» and the switch «Timeshift» of the account and of the profile. Each switch is stored
+// on its own; the dependency on «Live-TV» counts here, when evaluating.
+func LiveTimeshiftOf(accountTV, profileTV, accountTimeshift, profileTimeshift bool) bool {
+	return LiveRightsOf(accountTV, profileTV).TV && accountTimeshift && profileTimeshift
+}
+
+// LiveRights is the right «Live-TV» and, with it, «Timeshift» of the active profile; without a
+// profile nothing is allowed (reason profile_not_allowed).
 func (s Session) LiveRights() LiveRights {
 	if !s.HasProfile() {
 		return LiveRights{Reason: LiveReasonProfileNotAllowed}
 	}
-	return LiveRightsOf(s.Account.CanLiveTV, s.Profile.CanLiveTV)
+	r := LiveRightsOf(s.Account.CanLiveTV, s.Profile.CanLiveTV)
+	r.Timeshift = LiveTimeshiftOf(s.Account.CanLiveTV, s.Profile.CanLiveTV, s.Account.CanLiveTimeshift, s.Profile.CanLiveTimeshift)
+	return r
 }
 
 // LiveTV reports whether the right «Live-TV» of the profile is effective: its switch is on and

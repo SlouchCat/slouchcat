@@ -90,6 +90,10 @@ var liveProfileRegistry = map[string]profileCall{
 		body: `{"quality":"auto"}`, want: radioStatus(http.StatusNotFound)},
 	"endLiveSession": {contract: "DELETE /live/sessions/{sessionId}", path: "/live/sessions/" + liveUnknownSession,
 		want: radioStatus(http.StatusNotFound)},
+	// Stage 4 (contract 1.51.0) through the fake of livetimeshiftfake_test.go: a session without a
+	// session buffer is the same 404 as an unknown one.
+	"seekLiveSession": {contract: "POST /live/sessions/{sessionId}/seek", path: "/live/sessions/" + liveUnknownSession + "/seek",
+		body: `{"positionDateTime":1764500000000}`, want: radioStatus(http.StatusNotFound)},
 	"getLivePlayMaster": {contract: "GET /live/play/{sessionId}/{tune}/index.m3u8", path: livePlayBase + "index.m3u8" + livePlayLT,
 		want: radioStatus(http.StatusNotFound)},
 	"getLivePlayMedia": {contract: "GET /live/play/{sessionId}/{tune}/media.m3u8", path: livePlayBase + "media.m3u8" + livePlayLT,
@@ -222,6 +226,21 @@ var liveAdminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	"switchLiveIngestSource": {contract: "POST /admin/live/ingests/{channelId}/next-source", path: "/admin/live/ingests/9999/next-source",
 		ownerStatus: http.StatusNotFound},
+	// Stage 4 (contract 1.51.0) through the location «Timeshift» (storage.Manager) and the pool of
+	// session buffers of the fixture, as in main: a folder outside the candidates is 422 at the
+	// check and at the move, and nothing changes (rule 4: no free typing); the checks of a candidate
+	// are TestLiveTimeshiftStorageRoles.
+	"getLiveStorage":            {contract: "GET /admin/live/storage", path: "/admin/live/storage", ownerStatus: http.StatusOK},
+	"listLiveStorageCandidates": {contract: "GET /admin/live/storage/candidates", path: "/admin/live/storage/candidates", ownerStatus: http.StatusOK},
+	"validateLiveStorageLocation": {contract: "POST /admin/live/storage/{role}/validate", path: "/admin/live/storage/timeshift/validate",
+		body: `{"path":"/mnt/fiktiv-nirgends/timeshift"}`, ownerStatus: http.StatusUnprocessableEntity},
+	"setLiveStorageLocation": {contract: "PUT /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
+		body: `{"path":"/mnt/fiktiv-nirgends/timeshift"}`, ownerStatus: http.StatusUnprocessableEntity},
+	"updateLiveStorageLocation": {contract: "PATCH /admin/live/storage/{role}", path: "/admin/live/storage/timeshift",
+		body: `{"reserve":{"pct":5}}`, ownerStatus: http.StatusOK},
+	"checkLiveStorageLocation": {contract: "POST /admin/live/storage/{role}/check", path: "/admin/live/storage/timeshift/check",
+		ownerStatus: http.StatusOK},
+	"cleanupLiveStorage": {contract: "POST /admin/live/storage/cleanup", path: "/admin/live/storage/cleanup", ownerStatus: http.StatusOK},
 }
 
 // liveContract returns the parsed contract and its live operations (paths below /live and
@@ -326,17 +345,19 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // binaryRoutes, resolveLiveNetTarget of stage H (contract 1.47.0, 18 4.6), the 13 of stage 1b
 // (contract 1.48.0, 18 4.3), uploadLiveChannelLogo a binary route too, and the 24 of stage 2
 // (contract 1.49.0, 18 4.4: programme 5 with the binary route getLiveProgrammeImage, reminders 4,
-// EPG administration 15) and the 5 of stage 3 (contract 1.50.0, 18 4.5: switchLiveIngestSource and
-// the four schedule operations, admin); viewers scoped with x-clients [app, tv] and 426, the
-// administration admin without x-clients; tags live and live-admin; contract version 1.50.0.
+// EPG administration 15), the 5 of stage 3 (contract 1.50.0, 18 4.5: switchLiveIngestSource and
+// the four schedule operations, admin) and the 7 of stage 4 (contract 1.51.0, 18 4.7:
+// seekLiveSession, scoped, and the six storage operations, admin); viewers scoped with x-clients
+// [app, tv] and 426, the administration admin without x-clients; tags live and live-admin;
+// contract version 1.51.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.50.0" {
-		t.Errorf("info.version %s, want 1.50.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.51.0" {
+		t.Errorf("info.version %s, want 1.51.0", v)
 	}
-	if len(ops) != 88 {
-		t.Errorf("%d live operations, want 88 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3)", len(ops))
+	if len(ops) != 96 {
+		t.Errorf("%d live operations, want 96 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -363,10 +384,10 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (4, 5, 6) is described before its producer.
-	for _, later := range []string{"seekLiveSession", "listLiveRecordings", "createLiveRecording",
-		"listLiveRecordingRules", "getLiveStorage", "getProfileLiveUsage", "getLiveRecordingUsage",
-		"listLiveRecordingWarnings", "listProfileLiveRecordings"} {
+	// ADR 0009: no operation of a later stage (5, 6) is described before its producer.
+	for _, later := range []string{"listLiveRecordings", "createLiveRecording", "listLiveRecordingRules",
+		"getProfileLiveUsage", "getLiveRecordingUsage", "listLiveRecordingWarnings", "listProfileLiveRecordings",
+		"deleteLiveOrphanRecordingFiles"} {
 		if _, ok := ops[later]; ok {
 			t.Errorf("operation %s belongs to a later stage", later)
 		}
@@ -438,13 +459,14 @@ func TestLiveContractExclusions(t *testing.T) {
 	opNames, params, schemaNames, props := liveNames(doc, ops)
 	all := slices.Concat(opNames, params, schemaNames, props)
 
-	// AK-L-170: no operation, parameter or field with catchup, archive, utc, lutc or timeshift (as
-	// a word of the name: «outcome» is no «utc»).
+	// AK-L-170: no operation, parameter or field with catchup, archive, utc or lutc (as a word of
+	// the name: «outcome» is no «utc»). Since stage 4 (contract 1.51.0) timeshift and seek are
+	// allowed: the personal timeshift of one tune, never an archive of the server (rule 11).
 	for _, n := range all {
 		w := nameWords(n)
 		joined := strings.Join(w, "")
-		if strings.Contains(joined, "catchup") || strings.Contains(joined, "timeshift") ||
-			slices.ContainsFunc(w, func(x string) bool { return x == "utc" || x == "lutc" || x == "archive" || x == "seek" }) {
+		if strings.Contains(joined, "catchup") ||
+			slices.ContainsFunc(w, func(x string) bool { return x == "utc" || x == "lutc" || x == "archive" }) {
 			t.Errorf("catch-up: %q (list of exclusions, concept 28)", n)
 		}
 	}
@@ -491,15 +513,16 @@ func TestLiveContractExclusions(t *testing.T) {
 			t.Errorf("%s stores a state «limit»: %v", name, s["enum"])
 		}
 	}
-	// AK-L-184: exactly the switch «Live-TV»; groups are display only; no allowed channels or groups.
+	// AK-L-184: exactly the switch «Live-TV» and since stage 4 «Timeshift»; groups are display only;
+	// no allowed channels or groups.
 	rights, _ := resolve(doc, "#/components/schemas/LiveRights").(map[string]any)
-	if got := slices.Sorted(maps.Keys(rights["properties"].(map[string]any))); !slices.Equal(got, []string{"reason", "tv"}) {
-		t.Errorf("LiveRights properties %v, want [reason tv]", got)
+	if got := slices.Sorted(maps.Keys(rights["properties"].(map[string]any))); !slices.Equal(got, []string{"reason", "timeshift", "tv"}) {
+		t.Errorf("LiveRights properties %v, want [reason timeshift tv]", got)
 	}
 	for _, name := range []string{"AccountLiveRights", "AccountLiveRightsUpdate"} {
 		s, _ := resolve(doc, "#/components/schemas/"+name).(map[string]any)
-		if got := slices.Sorted(maps.Keys(s["properties"].(map[string]any))); !slices.Equal(got, []string{"tv"}) {
-			t.Errorf("%s properties %v, want [tv]", name, got)
+		if got := slices.Sorted(maps.Keys(s["properties"].(map[string]any))); !slices.Equal(got, []string{"timeshift", "tv"}) {
+			t.Errorf("%s properties %v, want [timeshift tv]", name, got)
 		}
 	}
 	var rightsProps []string
@@ -515,7 +538,8 @@ func TestLiveContractExclusions(t *testing.T) {
 		}
 	}
 	slices.Sort(liveRightProps)
-	if want := []string{"canLiveTv", "canLiveTv", "canLiveTv", "live", "live", "live", "live", "live", "liveCapped"}; !slices.Equal(liveRightProps, want) {
+	if want := []string{"canLiveTimeshift", "canLiveTimeshift", "canLiveTimeshift", "canLiveTv", "canLiveTv", "canLiveTv", "live", "live",
+		"live", "live", "live", "liveCapped"}; !slices.Equal(liveRightProps, want) {
 		t.Errorf("live rights fields %v, want %v", liveRightProps, want)
 	}
 }

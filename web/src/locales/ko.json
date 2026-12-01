@@ -2479,7 +2479,8 @@
           "channels_without_epg_other": "활성 채널 {{count}}개에 프로그램 정보가 없어요.",
           "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요.",
           "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요.",
-          "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요."
+          "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
+          "storage_problem": "저장 위치 “타임시프트”에서 {{time}}부터 문제가 보고되고 있어요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2489,9 +2490,16 @@
           "mapping": "매핑 열기",
           "jobs": "백그라운드 작업 열기",
           "streams": "스트림 열기",
-          "reception": "수신 열기"
+          "reception": "수신 열기",
+          "storage": "저장 공간 열기"
         },
-        "all": "실시간 TV 전체"
+        "all": "실시간 TV 전체",
+        "storage": {
+          "low": "저장 위치 “타임시프트”가 {{time}}부터 거의 가득 찼어요.",
+          "full": "저장 위치 “타임시프트”가 {{time}}부터 가득 찼어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요.",
+          "missing": "저장 위치 “타임시프트”를 {{time}}부터 찾을 수 없어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요.",
+          "unwritable": "저장 위치 “타임시프트”에 {{time}}부터 쓸 수 없어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요."
+        }
       },
       "overview": {
         "title": "실시간 TV",
@@ -2510,7 +2518,9 @@
           "transcodes_other": "트랜스코딩 {{number}}개",
           "targets": "홈 네트워크의 고정 대상",
           "targetsNote_other": "소스 {{number}}개",
-          "ingestsDeferred_other": "그중 {{number}}개 연기됨"
+          "ingestsDeferred_other": "그중 {{number}}개 연기됨",
+          "timeshift": "타임시프트",
+          "timeshiftNote_other": "버퍼 {{number}}개 실행 중"
         },
         "state": {
           "ready": "준비됨",
@@ -2533,7 +2543,9 @@
           "ringOf": "{{budget}} 중 {{used}}",
           "missing": "– (이 시스템에서는 사용할 수 없음)",
           "precaution": "사전 수신",
-          "precautionValue_other": "시청자 없는 수신 {{number}}개"
+          "precautionValue_other": "시청자 없는 수신 {{number}}개",
+          "timeshift": "타임시프트 버퍼",
+          "timeshiftOf": "타임시프트 버퍼: {{usage}}"
         },
         "epg": {
           "title": "프로그램 정보",
@@ -2862,6 +2874,9 @@
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
         "deleted": "“{{name}}”을(를) 삭제했어요.",
+        "blockedLocal_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요.",
+        "blockedLocalBody_other": "이 채널들은 대상이 허용되어야 시청할 수 있어요.",
+        "blockedLocalPast_other": "이 가져오기에서는 채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켰어요.",
         "held": {
           "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
           "renamed_other": "새 목록에서 채널 {{before}}개 중 {{after}}개의 이름이 한꺼번에 바뀌었어요. Slouchcat이 목록을 보류했고 아무것도 바꾸지 않았어요.",
@@ -2880,10 +2895,7 @@
         },
         "wouldMissNote": "이 채널들은 새 목록에 없어요. 목록이 보류된 동안에는 시청자에게 계속 보여요.",
         "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요.",
-        "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요.",
-        "blockedLocal_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요.",
-        "blockedLocalBody_other": "이 채널들은 대상이 허용되어야 시청할 수 있어요.",
-        "blockedLocalPast_other": "이 가져오기에서는 채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켰어요."
+        "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요."
       },
       "channels": {
         "title": "채널",
@@ -3143,7 +3155,8 @@
         },
         "nextSource": "소스 전환",
         "nextSourceLabel": "{{name}}: 다음 소스로 전환",
-        "switching": "{{name}}: 다음 소스로 전환해요."
+        "switching": "{{name}}: 다음 소스로 전환해요.",
+        "shifted": "타임시프트 중"
       },
       "diagnostics": {
         "title": "모니터링 및 진단",
@@ -3268,6 +3281,13 @@
       "netTargets": {
         "step": "2a · 홈 네트워크의 고정 대상",
         "panel": "홈 네트워크의 대상",
+        "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상은 주소 하나와 포트 하나로 이루어져요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. “{{wide}}”을(를) 사용하면 작은 네트워크나 포트 범위도 지정할 수 있어요. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
+        "own": "{{network}}의 대상: {{groups}}.",
+        "ownGroup_other": "{{ports}}에 {{count}}개",
+        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
+        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요.",
+        "takeSingle": "대상으로 추가",
+        "takeNewSingle": "새 주소 반영",
         "none": "아직 허용한 대상이 없어요.",
         "label": "홈 네트워크의 고정 대상",
         "fromHostname": "{{hostname}}에서",
@@ -3439,14 +3459,7 @@
         "maxNext": "대상을 더 추가하려면 먼저 하나를 철회하거나 제거하세요.",
         "interfaceMissing": "선택한 인터페이스 없음",
         "interfaceMissingBody": "인터페이스가 없으면 Slouchcat은 이 소스에 대해 UDP, RTP, 멀티캐스트로 아무것도 수신하지 않아요. 확인된 대상에서도 마찬가지예요.",
-        "summaryNoInterface": "인터페이스 없음",
-        "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상은 주소 하나와 포트 하나로 이루어져요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. “{{wide}}”을(를) 사용하면 작은 네트워크나 포트 범위도 지정할 수 있어요. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
-        "own": "{{network}}의 대상: {{groups}}.",
-        "ownGroup_other": "{{ports}}에 {{count}}개",
-        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
-        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요.",
-        "takeSingle": "대상으로 추가",
-        "takeNewSingle": "새 주소 반영"
+        "summaryNoInterface": "인터페이스 없음"
       },
       "refresh": {
         "byHand": "직접만",
@@ -4133,6 +4146,283 @@
         "waiting_other": "채널 {{number}}개 대기 중",
         "stillWaiting_other": "채널 {{number}}개가 아직 허용을 기다리고 있어요.",
         "stillWaitingAll_other": "꺼진 채널을 포함하면 {{number}}개예요."
+      },
+      "storage": {
+        "title": "타임시프트와 저장 공간",
+        "intro": "시청자가 얼마나 되감을 수 있는지, 버퍼가 공간을 얼마나 차지하는지, 어디에 저장되는지 정해요. 합계만 볼 수 있고, 프로필의 버퍼는 절대 볼 수 없어요.",
+        "tabs": {
+          "label": "보기",
+          "timeshift": "타임시프트",
+          "storage": "저장 공간"
+        },
+        "toStorage": "저장 공간으로 이동",
+        "health": {
+          "ready": "사용 가능",
+          "low": "거의 가득 참",
+          "full": "가득 참",
+          "missing": "찾을 수 없음",
+          "unwritable": "쓸 수 없음"
+        },
+        "problem": {
+          "low": {
+            "title": "저장 위치 “타임시프트”가 거의 가득 찼어요",
+            "body": "여유 공간이 예비 공간에 가까워지고 있어요. 공간을 비우거나 더 큰 드라이브를 선택하세요. 타임시프트는 아직 정상적으로 동작해요."
+          },
+          "full": {
+            "title": "저장 위치 “타임시프트”가 가득 찼어요",
+            "body": "여유 공간이 예비 공간에 도달했어요. Slouchcat은 가장 큰 버퍼부터 줄이지만 5분 미만으로는 줄이지 않아요. 버퍼마다 5분을 담을 공간도 없으면 일부 버퍼가 끝나고, 그 버퍼에서 뒤처져 보거나 일시정지했던 시청자는 라이브로 이동해요. 새 시청자는 타임시프트 없이 시청해요. 실시간 재생은 계속돼요. 공간을 비우세요. 60초 동안 공간이 충분하면 새 버퍼가 자동으로 시작돼요."
+          },
+          "missing": {
+            "title": "저장 위치 “타임시프트”를 찾을 수 없어요",
+            "body": "Slouchcat이 폴더, 마커 파일(Slouchcat이 폴더를 알아보는 파일) 또는 설정했던 드라이브를 찾지 못해요. 드라이브가 마운트되지 않았을 수 있어요. Slouchcat은 그 아래 디스크에도, 다른 폴더에도 쓰지 않아요. 모두 타임시프트 없이 실시간으로 계속 시청해요. 드라이브가 다시 연결되면 60초 후에 새 버퍼가 자동으로 시작돼요. 드라이브가 없으면 먼저 마운트하세요. 캐시를 비운 뒤처럼 마커 파일만 없는 경우에는 “위치 변경…”으로 저장 위치를 다시 설정하세요."
+          },
+          "unwritable": {
+            "title": "저장 위치 “타임시프트”에 쓸 수 없어요",
+            "body": "Slouchcat이 폴더에 파일을 만들 수 없고, 다른 폴더로 옮겨 가지도 않아요. 모두 타임시프트 없이 실시간으로 계속 시청해요. 폴더 권한을 확인하세요. 저장 위치가 60초 동안 정상이면 새 버퍼가 자동으로 시작돼요."
+          },
+          "notResponding": {
+            "title": "저장 위치 “타임시프트”가 응답하지 않아요",
+            "body": "드라이브가 20초 넘게 응답하지 않아요. 예를 들어 네트워크 공유가 멈춘 경우예요. 그동안에는 새 버퍼 부분도, 새 버퍼도 만들어지지 않아요. 실시간 재생은 계속돼요. 75초 넘게 응답하지 않으면 저장 위치가 없는 것으로 간주되고, 그 위치의 버퍼는 끝나요."
+          }
+        },
+        "minutes_other": "{{count}}분",
+        "hours_other": "{{count}}시간",
+        "timeshift": {
+          "principleTitle": "시청자마다 자기만의 버퍼가 있어요",
+          "principle": "버퍼는 시청자가 채널을 틀었을 때 시작돼요. Slouchcat은 채널을 바꿀 때와 재생이 끝날 때 버퍼를 삭제해요. 공유 버퍼도, 아카이브도 없어요. 빠른 채널 전환을 위한 짧은 시작 버퍼(15초, 긴 세그먼트는 최대 30초)는 따로 있고, 길이를 바꿀 수 없어요.",
+          "figures": "숫자로 보는 타임시프트",
+          "buffers": "실행 중인 버퍼",
+          "buffersNote": "시청자당 하나",
+          "used": "사용 중",
+          "usedNote": "최대 {{cap}} 중",
+          "full": "가득 찬 버퍼 하나",
+          "fullValue": "약 {{size}}",
+          "fullNote": "8Mbit/s에서 {{duration}}",
+          "fits": "전체 수용 가능",
+          "fitsValue_other": "가득 찬 버퍼 {{number}}개",
+          "fitsNote": "실행 중인 버퍼 포함, 상한과 여유 공간 이내",
+          "card": "설정",
+          "maxMinutes": "시청자당 최대 타임시프트 시간",
+          "maxMinutesHelp": "시청자가 되감을 수 있는 최대 길이예요. 채널을 튼 시점 이전으로는 절대 되감을 수 없어요. 변경하면 바로 적용되고, 실행 중인 버퍼에도 적용돼요.",
+          "factory": "{{value}}(기본값)",
+          "cap": "전체 버퍼의 상한",
+          "capHelp": "모든 버퍼를 합쳐 이 크기까지만 사용해요. 기본값은 둘 중 작은 값이에요: 50GB 또는 저장 위치를 설정할 때 비어 있던 공간의 20%.",
+          "capFactory": "기본값",
+          "capFactoryValue": "기본값({{size}})",
+          "capOwn": "직접 지정",
+          "capGb": "직접 지정한 상한(GB)",
+          "capRoom": "이 드라이브에서는 {{room}}까지 버퍼에 쓸 수 있어요. 예비 공간은 이미 뺀 값이에요.",
+          "capRange": "상한을 GB 단위로 입력하세요(최소 {{min}}).",
+          "capAboveTitle": "상한이 공간보다 커요",
+          "capAbove": "버퍼에 쓸 수 있는 공간은 {{room}}까지예요. 그래도 상한을 저장할 수 있어요. 예비 공간이 먼저 적용돼요. Slouchcat은 비워 둬야 하는 공간에는 절대 쓰지 않아요.",
+          "reached": "상한에 도달하면",
+          "rights": "타임시프트를 쓸 수 있는 사람",
+          "rightsHelp": "계정별로 정해요. 프로필별 허용은 기본 프로필이 정해요.",
+          "rightsValue_other": "실시간 TV를 쓰는 계정 {{count}}개 중 {{number}}개",
+          "toAccounts": "계정으로 이동",
+          "saved": "타임시프트 설정을 저장했어요.",
+          "missing": "이 서버는 타임시프트 설정을 제공하지 않아요.",
+          "reachedSummary": "5분 미만으로는 줄이지 않고, 가장 큰 버퍼부터",
+          "principleSummary": "시청자마다 버퍼 하나, 보관 없음",
+          "reachedShorten": "Slouchcat은 먼저 가장 큰 버퍼의 가장 오래된 부분을 줄이고, 그다음에도 그때 가장 큰 버퍼의 가장 오래된 부분을 줄이지만 5분 미만으로는 줄이지 않아요. 해당 시청자는 되감을 수 있는 범위가 짧아져요.",
+          "reachedEnd": "버퍼마다 5분을 담을 공간도 없으면 Slouchcat은 가장 큰 버퍼부터 일부 버퍼를 끝내요. 그 버퍼에서 뒤처져 보거나 일시정지했던 시청자는 라이브로 이동해요.",
+          "reachedWait": "버퍼마다 5분을 담을 공간은 있지만 다음 부분을 쓸 공간이 없으면, Slouchcat은 공간이 다시 생길 때까지 새 부분을 쓰지 않아요. 공간을 만들려고 버퍼를 줄이지는 않아요.",
+          "reachedNew": "새 시청자는 모든 버퍼에 5분과 약간의 여유를 담을 공간이 있을 때만 버퍼를 받아요. 그렇지 않으면 타임시프트 없이 시청해요. 그 대신 새 시청자 때문에 실행 중인 버퍼가 끝나는 일은 없어요.",
+          "reachedLive": "실시간 재생은 어떤 경우에도 계속돼요.",
+          "shorterTitle": "실행 중인 버퍼가 짧아져요",
+          "shorter": "저장하면 Slouchcat이 실행 중인 버퍼에서 {{duration}}보다 오래된 부분을 모두 삭제해요.",
+          "capBelowTitle": "상한이 지금 버퍼가 차지하는 공간보다 작아요",
+          "capBelow": "버퍼가 차지하는 공간: {{used}}. 저장하면 Slouchcat이 가장 큰 버퍼부터 가장 오래된 부분을 삭제하지만 5분 미만으로는 줄이지 않아요. 그래도 부족하면 일부 버퍼가 끝나요. 실시간 재생은 계속돼요."
+        },
+        "location": {
+          "startBuffer": "시작 버퍼",
+          "startBufferHelp": "시작 버퍼는 항상 메모리에 있어요. 크기만 바꿀 수 있고, 저장 위치는 없어요.",
+          "changeSize": "크기 변경",
+          "place": "위치",
+          "memory": "서버 메모리",
+          "startBufferUsage": "시작 버퍼 사용량",
+          "timeshiftUsage": "타임시프트 버퍼 사용량",
+          "usageOf": "최대 {{max}} 중 {{used}}",
+          "timeshift": "타임시프트",
+          "since": "{{state}}, {{time}}부터",
+          "kind": "유형",
+          "kinds": {
+            "memory": "RAM 디스크(tmpfs)",
+            "network": "네트워크 드라이브({{type}})",
+            "unknown": "알 수 없음",
+            "local": "로컬 드라이브({{type}})"
+          },
+          "free": "드라이브의 여유 공간",
+          "freeOf": "{{total}} 중 {{free}}",
+          "reserve": "예비 공간(항상 비워 둠)",
+          "buffers": "실행 중인 버퍼",
+          "lastCheck": "마지막 확인",
+          "check": "확인",
+          "checking": "확인하는 중…",
+          "checked": "저장 위치 “타임시프트”를 확인했어요: {{state}}.",
+          "change": "위치 변경…",
+          "changeCap": "상한 변경",
+          "none": "타임시프트의 저장 위치가 설정되어 있지 않아요. 새 시청자는 타임시프트 없이 시청해요. 폴더를 선택하세요.",
+          "notResponding": "응답 없음"
+        },
+        "limits": {
+          "title": "예비 공간과 가득 찬 드라이브",
+          "summary": "항상 비워 둠: {{reserve}}",
+          "reserve": "예비 공간은 서버와 다른 프로그램이 계속 동작할 수 있도록 드라이브에서 항상 비워 두는 공간이에요. “한도”에서 설정하며, 기본값은 5GB와 드라이브의 5% 중 큰 값이에요. 이보다 적어지면 Slouchcat은 버퍼의 새 부분을 쓰지 않고 가장 큰 버퍼부터 줄여요(5분 미만으로는 줄이지 않아요). 그래도 부족하면 일부 버퍼가 끝나요.",
+          "warn": "여유 공간이 예비 공간에 드라이브의 10%를 더한 값보다 적어지면 Slouchcat이 경고해요. 이 기준은 고정이에요.",
+          "fallback": "Slouchcat은 선택한 폴더에만 써요. 폴더가 가득 찼거나 없어도 다른 곳으로 옮겨 가지 않아요. 실시간 재생은 타임시프트 없이 계속되고, 관리자에게 알림이 가요."
+        },
+        "reserve": {
+          "title": "한도",
+          "bytes": "항상 비워 둘 공간: 타임시프트, GB",
+          "bytesHelp": "기본값은 5GB예요. 두 값 중 큰 값이 비어 있어요.",
+          "pct": "항상 비워 둘 공간: 타임시프트, 드라이브의 %",
+          "pctHelp": "기본값은 5%예요. 0부터 50까지의 정수예요.",
+          "inForce": "이 드라이브에서는 {{size}}가 비어 있게 돼요.",
+          "range": "GB는 0 이상의 숫자(소수점 이하 최대 세 자리)로, 비율은 0부터 {{max}}까지의 정수로 입력하세요.",
+          "saved": "타임시프트 예비 공간을 저장했어요.",
+          "noRoomTitle": "이 예비 공간으로는 타임시프트에 쓸 공간이 남지 않아요",
+          "noRoom": "새 시청자는 타임시프트 없이 시청하고, 실행 중인 버퍼에는 새 부분이 더 쓰이지 않아요.",
+          "noneTitle": "예비 공간 없음",
+          "none": "0GB와 0%이면 타임시프트가 드라이브 전체를 채울 수 있어요. 폴더가 캐시에 있으면 영화 변환과 다운로드에 쓸 공간도 없어져요."
+        },
+        "cleanup": {
+          "title": "정리",
+          "none": "남겨진 파일 없음",
+          "orphans": "남겨진 파일: {{size}}",
+          "last": "마지막 {{time}}",
+          "body": "비정상 종료 후 버퍼 파일이 남을 수 있어요. Slouchcat은 시작할 때, 그 밖에는 재생 없이 60초가 지나면 자동으로 삭제해요. 실행 중인 버퍼와 Slouchcat의 것이 아닌 파일은 절대 건드리지 않아요.",
+          "run": "지금 정리",
+          "running": "정리하는 중…",
+          "done_other": "남겨진 버퍼 {{number}}개를 삭제했어요({{size}}).",
+          "doneNone": "정리할 것이 없었어요.",
+          "notResponding": "응답하지 않은 저장 위치가 있어요. 그곳에 아직 파일이 남아 있을 수 있어요. 다시 응답하면 Slouchcat이 바로 정리해요."
+        },
+        "move": {
+          "title": "저장 위치 “타임시프트” 변경",
+          "stepsLabel": "단계",
+          "steps": {
+            "folder": "새 폴더",
+            "checks": "검사",
+            "contents": "실행 중인 버퍼",
+            "confirm": "최종 확인"
+          },
+          "heading": "{{total}}단계 중 {{n}}단계 · {{step}}",
+          "folderHelp": "컨테이너에 쓰기 가능으로 마운트된 폴더를 선택할 수 있어요. Slouchcat은 무엇이든 바꾸기 전에 선택한 폴더를 검사해요.",
+          "folders": "타임시프트용 폴더",
+          "current": "현재 위치",
+          "freeOn": "{{free}} 여유",
+          "empty": "폴더를 찾을 수 없어요.",
+          "onlyCurrent": "컨테이너에 쓰기 가능으로 마운트된 다른 폴더가 없어요. Compose 파일에서 폴더를 마운트하고 컨테이너를 다시 시작하세요.",
+          "sandboxTitle": "테스트 모드에서는 캐시 폴더만 쓸 수 있어요",
+          "sandbox": "이 서버는 복사본이에요. 원본의 폴더를 건드리지 않도록, 여기서는 타임시프트가 이 서버의 캐시 폴더만 쓸 수 있어요.",
+          "checking": "Slouchcat이 폴더를 검사하는 중…",
+          "allPassed": "모든 검사를 통과했어요.",
+          "passedWithHint": "모든 검사를 통과했어요. 참고 사항이 있어요.",
+          "failed_other": "검사 {{number}}개를 통과하지 못했어요.",
+          "result": {
+            "ok": "통과:",
+            "failed": "통과 못 함:",
+            "warning": "참고 사항과 함께 통과:",
+            "skipped": "검사 안 함:",
+            "doubt": "증명할 수 없음:"
+          },
+          "check": {
+            "writable": "폴더가 있고 쓸 수 있음",
+            "space": "충분한 여유 공간",
+            "kind": "드라이브 유형 인식됨",
+            "mounted": "드라이브가 마운트됨",
+            "not_media": "미디어 폴더도 /config도 아님",
+            "not_same": "현재 위치가 아님",
+            "other": "추가 검사({{name}})"
+          },
+          "spaceDetail": "{{free}} 여유, 그중 {{reserve}}는 항상 비워 둠",
+          "whyTitle": "할 수 있는 일",
+          "again": "다시 검사",
+          "code": {
+            "missing": "Slouchcat이 폴더를 찾지 못하거나 열 수 없어요.",
+            "unwritable": "Slouchcat이 폴더에 파일을 만들 수 없어요.",
+            "below_reserve": "여유 공간이 예비 공간을 넘지 않아요.",
+            "not_mounted": "여기에는 마운트된 드라이브가 없어요. Slouchcat은 그 아래 디스크에는 절대 쓰지 않아요.",
+            "media": "이 폴더는 라이브러리의 폴더와 겹쳐요.",
+            "config": "이 폴더는 /config와 겹쳐요.",
+            "same": "타임시프트가 이미 이 폴더에 있어요. 다른 경로로 지정된 경우도 포함돼요.",
+            "other": "검사를 통과하지 못했어요({{code}}).",
+            "other_server": "폴더에 다른 저장 위치의 버퍼가 있어요. 아마 다른 서버의 버퍼예요.",
+            "not_responding": "드라이브가 20초 동안 응답하지 않아요.",
+            "belowReserveNumbers": "여유 공간은 {{free}}뿐인데, 항상 {{reserve}}만큼 비워 둬야 해요."
+          },
+          "tmpfsTitle": "RAM 디스크: 짧은 버퍼와 소수의 시청자에게만 알맞아요",
+          "tmpfs": "내용은 컨테이너의 메모리로 계산돼요. 전체 {{size}} 중 예비 공간을 빼면 {{room}}만큼 남고, 상한은 {{cap}}까지 허용해요. 8Mbit/s 기준으로 모든 시청자를 합쳐 약 {{minutes}}분 분량이에요.",
+          "networkTitle": "네트워크 드라이브: 가능하지만 권장하지 않아요",
+          "network": "연결이 잠깐 끊기면 버퍼에 공백이 생겨요. 서버에 SSD를 쓰는 것을 권장해요.",
+          "contents": "실행 중인 버퍼는 끝날 때까지 이전 위치에 남아요. 새 버퍼는 새 위치에 만들어져요.",
+          "capAgain": "기본값 상한을 쓰고 있다면 Slouchcat이 새 위치에 맞춰 다시 계산해요.",
+          "old": "이전 위치",
+          "new": "새 위치",
+          "confirm": "이제부터 타임시프트가 새 버퍼를 이 폴더에 써요:",
+          "next": "다음",
+          "submit": "위치 변경",
+          "submitting": "변경하는 중…",
+          "done": "이제 타임시프트는 {{path}}에 저장돼요.",
+          "notCandidate": "이 폴더는 더 이상 선택할 수 없어요. 뒤로 가서 다시 선택하세요.",
+          "changed": "이 폴더는 더 이상 검사를 통과하지 못해요. 뒤로 가서 다시 검사하세요.",
+          "skippedDetail": "다른 검사를 통과하지 못해서 검사하지 않았어요",
+          "renew": {
+            "label": "여기에 다시 설정",
+            "check": "위치를 찾을 수 없어서 다시 설정할 수 있어요",
+            "contents": "Slouchcat이 이 폴더에 새 마커 파일을 만들어요. 폴더를 알아보는 데 쓰는 작은 파일이에요. 찾을 수 없는 위치에는 더 이상 실행 중인 버퍼가 없어요. 저장 위치가 60초 동안 정상이면 새 버퍼가 자동으로 시작돼요.",
+            "confirm": "Slouchcat이 이 폴더에 타임시프트를 다시 설정해요:",
+            "submit": "다시 설정",
+            "submitting": "설정하는 중…",
+            "done": "타임시프트를 {{path}}에 다시 설정했어요.",
+            "title": "저장 위치 “타임시프트” 다시 설정",
+            "steps": {
+              "folder": "폴더",
+              "checks": "검사",
+              "contents": "진행 내용",
+              "confirm": "다시 설정"
+            }
+          },
+          "fix": {
+            "missing": "폴더를 만들거나 컨테이너에 마운트한 뒤 다시 검사하세요.",
+            "unwritable": "폴더의 권한과 읽기 전용으로 마운트되어 있지 않은지 확인하세요.",
+            "below_reserve": "드라이브의 공간을 비우거나, “한도”에서 예비 공간을 줄이거나, 더 큰 드라이브를 선택하세요.",
+            "not_mounted": "드라이브를 마운트하고 컨테이너에서 쓸 수 있게 한 뒤 다시 검사하세요.",
+            "media": "라이브러리 밖의 폴더를 선택하세요.",
+            "config": "/config 밖의 폴더를 선택하세요.",
+            "same": "여기서는 바뀌는 것이 없어요. 다른 폴더를 선택하세요.",
+            "other_server": "다른 폴더를 선택하세요. 다른 저장 위치의 버퍼가 있는 폴더는 확인을 받아도 Slouchcat이 절대 넘겨받지 않아요.",
+            "not_responding": "드라이브나 네트워크 공유와의 연결을 확인한 뒤 다시 검사하세요.",
+            "other": "서버에서 문제를 해결하고 다시 검사하거나, 다른 폴더를 선택하세요."
+          },
+          "notResponding": "드라이브가 응답하지 않아요. 연결을 확인한 뒤 폴더를 다시 검사하세요.",
+          "notRespondingNote": "응답 없음",
+          "needsConfirmation": "모든 것을 증명할 수는 없어요. 이 폴더는 확인이 필요해요.",
+          "renewal": {
+            "titleDrive": "올바른 드라이브가 마운트되어 있나요?",
+            "titleMarker": "이 폴더는 다른 저장 위치의 폴더예요",
+            "reason": {
+              "no_proof": "Slouchcat이 폴더를 알아보는 마커 파일이 없어요. 드라이브의 유형과 장치 번호는 일치하지만, 그것만으로는 증명이 되지 않아요. 다른 디스크가 같은 번호를 받았을 수도 있어요.",
+              "other_device": "마커 파일이 없고, 드라이브의 장치 번호도 설정할 때와 달라요. 다른 디스크이거나, 다시 마운트된 같은 디스크일 수 있어요.",
+              "other_file_system": "파일 시스템이 설정할 때와 달라요. 네트워크 드라이브가 없어서 그 아래의 로컬 디스크가 보일 때 흔히 이렇게 돼요.",
+              "other_marker": "폴더에 다른 저장 위치의 마커 파일이 있어요. 아마 다른 서버의 파일이에요. 버퍼는 들어 있지 않아요.",
+              "other": "이 폴더가 설정할 때와 같은 폴더인지 확실하지 않아요."
+            },
+            "now": "현재 파일 시스템",
+            "before": "설정 시 파일 시스템",
+            "warnTitle": "드라이브가 없나요? 다시 설정하지 말고 먼저 마운트하세요.",
+            "warn": "드라이브가 없다면 이 폴더는 그 아래 디스크예요. 드라이브를 마운트하고 다시 검사하세요. 정확히 이 폴더가 맞을 때만 확인하세요.",
+            "markerWarnTitle": "다른 서버가 아직 이 폴더를 쓰고 있나요?",
+            "markerWarn": "그렇다면 다른 폴더를 선택하세요. 더 이상 아무도 쓰지 않을 때만 확인하세요.",
+            "confirmLabel": "확인",
+            "confirm": "올바른 드라이브의 올바른 폴더예요. Slouchcat이 이 폴더를 타임시프트용으로 설정해도 돼요.",
+            "required": "먼저 올바른 드라이브가 마운트되어 있는지 확인하세요.",
+            "changed": "검사 이후 폴더가 바뀌었어요. 예를 들어 드라이브가 마운트된 경우예요. 다시 검사하세요.",
+            "rowDrive": "올바른 드라이브인지 증명할 수 없어요.",
+            "rowMarker": "폴더에 다른 저장 위치의 마커 파일이 있어요."
+          }
+        }
       }
     },
     "editor": {
@@ -5976,6 +6266,9 @@
       },
       "liveReception": {
         "title": "수신"
+      },
+      "liveStorage": {
+        "title": "타임시프트와 저장 공간"
       }
     },
     "server": {
@@ -6943,7 +7236,14 @@
         "chip": "실시간 TV",
         "help": "이 계정은 실시간 TV를 사용할 수 있어요. 프로필별 허용은 기본 프로필이 정해요.",
         "revoke": "저장하면 프로필에서 진행 중인 실시간 TV 재생이 끝나요.",
-        "noAgeCheck": "실시간 TV에는 연령 확인이 없어요. 연령 제한이 있는 프로필도 기본 프로필이 허용하면 모든 채널을 볼 수 있어요."
+        "noAgeCheck": "실시간 TV에는 연령 확인이 없어요. 연령 제한이 있는 프로필도 기본 프로필이 허용하면 모든 채널을 볼 수 있어요.",
+        "on": "켜짐",
+        "off": "꺼짐",
+        "summaryOn": "켜짐 · 타임시프트 {{state}}",
+        "timeshift": "타임시프트",
+        "timeshiftHelp": "일시정지하고, 채널을 튼 시점까지 되감을 수 있어요.",
+        "timeshiftLocked": "타임시프트에는 “실시간 TV”가 필요해요. 먼저 실시간 TV를 켜세요.",
+        "timeshiftRevoke": "저장하면 Slouchcat이 프로필의 실행 중인 버퍼를 삭제해요. 지금 시청 중인 사람은 실시간으로 계속 시청해요."
       }
     },
     "backup": {
@@ -10382,6 +10682,8 @@
       "keys": {
         "title": "실시간 플레이어 키",
         "zap": "다음 또는 이전 채널 (Page Up, Page Down도 가능)",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "해당 번호의 채널",
         "list": "채널 목록",
         "info": "지금과 다음 방송 정보",
@@ -10392,13 +10694,32 @@
         "quality": "화질",
         "help": "이 도움말",
         "back": "메뉴 닫기, 메뉴가 없으면 플레이어 나가기",
-        "guide": "화면 위에 편성표 표시"
+        "guide": "화면 위에 편성표 표시",
+        "pause": "일시정지 또는 재개, 스페이스 바도 가능",
+        "seek": "10초 뒤로 또는 앞으로, Shift를 누르면 60초",
+        "toLive": "라이브로 돌아가기, End 키도 가능"
       },
       "listFiltered": "필터링된 목록",
       "audioButton": "오디오: {{track}}",
       "qualityButton": "화질: {{quality}}",
       "audioOmitted": "이 채널의 소리는 변환이 필요하지만 이 서버에서는 변환용 격리 환경을 사용할 수 없습니다. 영상은 소리 없이 재생됩니다.",
-      "guide": "편성표"
+      "guide": "편성표",
+      "seekBar": "타임시프트",
+      "position": "{{time}}, 라이브보다 {{offset}} 늦음",
+      "positionLive": "{{time}}, 라이브",
+      "positionPaused": "{{time}}, 일시정지됨, 라이브보다 {{offset}} 늦음",
+      "shiftedPill": "−{{offset}} · 라이브로 돌아가기",
+      "shiftedLabel": "{{pill}}, 라이브보다 {{offset}} 늦음",
+      "pausedPill": "일시정지 · −{{offset}}",
+      "pausedLabel": "{{pill}}, 라이브보다 {{offset}} 늦음, 라이브로 돌아가기",
+      "sinceMax": "{{time}}부터(최대 {{duration}})",
+      "liveEdge": "라이브 {{time}}",
+      "positionAt": "재생 위치 {{time}}",
+      "programmeFrom": "{{time}}부터 {{title}}",
+      "later": "{{time}} (이후)",
+      "programmeProgress": "프로그램 진행 상황",
+      "seeking": "{{time}}(으)로 이동하는 중…",
+      "shortened": "타임시프트가 짧아졌어요. {{time}}까지만 되감을 수 있어요."
     },
     "errors": {
       "unreachable": "지금은 {{channel}}에 연결할 수 없어요. Slouchcat이 계속 시도하고 있어요.",
@@ -10428,9 +10749,13 @@
     "zap": {
       "confirm": "라이브보다 {{offset}} 늦은 상태예요. 채널을 바꾸면 사라져요.",
       "pressAgain": "한 번 더 누르면 전환돼요",
+      "pressKeyAgain": "한 번 더 누르면 전환돼요: {{key}}",
       "switch": "전환",
       "stay": "그대로 두기",
-      "dontAsk": "다시 묻지 않기"
+      "dontAsk": "다시 묻지 않기",
+      "title": "{{channel}} 채널로 전환할까요?",
+      "confirmPaused": "재생이 일시정지되어 있고, 라이브보다 {{offset}} 늦은 상태예요. 채널을 바꾸면 사라져요.",
+      "thisDevice": "이 기기에서만 적용돼요."
     },
     "rec": {
       "record": "녹화",
@@ -10520,7 +10845,8 @@
         "body": "그러면 {{name}}은(는) 연령 확인 없이 모든 채널과 프로그램을 보게 돼요.",
         "action": "켜기",
         "cancel": "취소"
-      }
+      },
+      "summaryTimeshift": "타임시프트: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK로 행을 집어 올려요. ↑와 ↓로 옮기고, OK로 내려놓고, 뒤로로 취소해요.",

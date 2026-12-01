@@ -85,5 +85,17 @@
   "live_deferred_memory": "{{channel}} 채널이 {{time}}부터 연기됐어요. 운영 체제의 메모리가 부족해 시작하지 못했어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
   "live_deferred_yielded": "{{channel}} 채널이 {{time}}부터 연기됐어요. 시청자 없이 수신하다가 새 시청자에게 자리를 내줬어요. 자리가 나면 Slouchcat이 자동으로 시작해요.",
   "live_deferred_start_subject": "시작 후 상시 수신 채널 연기됨",
-  "live_deferred_start_body": "서버가 시작된 뒤 상시 수신 채널이 연기됐어요(개수: {{count}}). 아직 시작하지 못했어요. 자리가 나거나 소스가 연결을 허용하면 Slouchcat이 자동으로 시작해요."
+  "live_deferred_start_body": "서버가 시작된 뒤 상시 수신 채널이 연기됐어요(개수: {{count}}). 아직 시작하지 못했어요. 자리가 나거나 소스가 연결을 허용하면 Slouchcat이 자동으로 시작해요.",
+  "live_storage_low_subject": "실시간 TV: 저장 위치 “타임시프트”가 거의 가득 찼어요",
+  "live_storage_low_body": "저장 위치 “타임시프트”의 여유 공간이 {{time}}부터 {{free}}밖에 남지 않았어요. 예비 공간은 {{reserve}}예요. 타임시프트는 아직 정상적으로 작동해요. 공간을 확보하거나 관리 › 실시간 TV › 타임시프트와 저장 공간에서 더 큰 드라이브를 선택하세요.",
+  "live_storage_full_subject": "실시간 TV: 저장 위치 “타임시프트”가 가득 찼어요",
+  "live_storage_full_body": "저장 위치 “타임시프트”가 {{time}}부터 가득 찼어요. 여유 공간은 {{free}}, 예비 공간은 {{reserve}}예요. Slouchcat이 가장 큰 버퍼부터 줄이지만 5분 미만으로는 줄이지 않아요. 그래도 부족하면 일부 버퍼를 종료해요. 새 시청자는 타임시프트 없이 시청해요. 실시간 재생은 계속돼요. 공간을 확보하세요. 60초 동안 공간이 충분하면 새 버퍼가 자동으로 시작돼요.",
+  "live_storage_missing_subject": "실시간 TV: 저장 위치 “타임시프트”를 찾을 수 없어요",
+  "live_storage_missing_body": "저장 위치 “타임시프트”를 {{time}}부터 찾을 수 없어요. 드라이브가 마운트되지 않았을 수 있어요. Slouchcat은 다른 폴더에 쓰지 않고, 모두 타임시프트 없이 실시간으로 계속 시청해요. 저장 위치가 돌아오면 60초 뒤에 새 버퍼가 자동으로 시작돼요. 자세한 내용은 관리 › 실시간 TV › 타임시프트와 저장 공간에서 확인하세요.",
+  "live_storage_unwritable_subject": "실시간 TV: 저장 위치 “타임시프트”에 쓸 수 없어요",
+  "live_storage_unwritable_body": "Slouchcat이 {{time}}부터 저장 위치 “타임시프트”에 파일을 만들 수 없고, 다른 폴더로 옮겨 가지도 않아요. 모두 타임시프트 없이 실시간으로 계속 시청해요. 관리 › 실시간 TV › 타임시프트와 저장 공간에서 폴더 권한을 확인하세요.",
+  "live_storage_media_subject": "실시간 TV: 저장 위치 “타임시프트”가 미디어 폴더 안에 있어요",
+  "live_storage_media_body": "저장 위치 “타임시프트”가 {{time}}부터 미디어 폴더나 설정 폴더 안에 있거나 그런 폴더를 포함하고 있어요. Slouchcat은 그곳에 더 이상 아무것도 쓰지 않고, 다른 폴더로 옮겨 가지도 않아요. 모두 타임시프트 없이 실시간으로 계속 시청해요. 관리 › 실시간 TV › 타임시프트와 저장 공간에서 다른 위치를 고르거나 해당 폴더를 라이브러리에서 빼세요.",
+  "live_storage_gb": "{{count}}GB",
+  "live_storage_mb": "{{count}}MB"
 }

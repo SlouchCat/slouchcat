@@ -722,6 +722,8 @@ type AdminAccount struct {
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // the request right (concept 25)
 	LiveTV       bool           // the switch «Live-TV» of the account (concept 28)
+	// LiveTimeshift is the switch «Timeshift» of the account (stage 4, contract 1.51.0).
+	LiveTimeshift bool
 }
 
 // ProfileRef is a profile in the account overview.

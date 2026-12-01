@@ -2561,7 +2561,8 @@
           "reminders_paused": "Muistutukset odottavat: työn tyyppi ”Toimita muistutus” on keskeytetty.",
           "channel_deferred": "Kanava {{channel}} on ollut lykättynä {{time}} alkaen: {{reason}} Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
           "source_not_permitted_one": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
-          "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa."
+          "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
+          "storage_problem": "Tallennuspaikka ”Aikasiirto” on ilmoittanut ongelmasta {{time}} alkaen."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -2571,9 +2572,16 @@
           "mapping": "Avaa kohdistukset",
           "jobs": "Avaa taustatyöt",
           "streams": "Avaa lähetysvirrat",
-          "reception": "Avaa vastaanotto"
+          "reception": "Avaa vastaanotto",
+          "storage": "Avaa tallennustila"
         },
-        "all": "Kaikki live-TV:ssä"
+        "all": "Kaikki live-TV:ssä",
+        "storage": {
+          "low": "Tallennuspaikka ”Aikasiirto” on ollut lähes täynnä {{time}} alkaen.",
+          "full": "Tallennuspaikka ”Aikasiirto” on ollut täynnä {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu.",
+          "missing": "Tallennuspaikka ”Aikasiirto” on puuttunut {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu.",
+          "unwritable": "Tallennuspaikkaan ”Aikasiirto” ei ole voitu kirjoittaa {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu."
+        }
       },
       "overview": {
         "title": "Live-TV",
@@ -2595,7 +2603,10 @@
           "targetsNote_one": "{{number}} lähteelle",
           "targetsNote_other": "{{number}} lähteelle",
           "ingestsDeferred_one": "joista {{number}} on lykätty",
-          "ingestsDeferred_other": "joista {{number}} on lykätty"
+          "ingestsDeferred_other": "joista {{number}} on lykätty",
+          "timeshift": "Aikasiirto",
+          "timeshiftNote_one": "{{number}} puskuri käynnissä",
+          "timeshiftNote_other": "{{number}} puskuria käynnissä"
         },
         "state": {
           "ready": "Valmis",
@@ -2620,7 +2631,9 @@
           "missing": "– (ei käytettävissä tässä järjestelmässä)",
           "precaution": "Ennakoiva vastaanotto",
           "precautionValue_one": "{{number}} vastaanotto ilman katsojia",
-          "precautionValue_other": "{{number}} vastaanottoa ilman katsojia"
+          "precautionValue_other": "{{number}} vastaanottoa ilman katsojia",
+          "timeshift": "Aikasiirtopuskurit",
+          "timeshiftOf": "Aikasiirtopuskurit: {{usage}}"
         },
         "epg": {
           "title": "Ohjelmatiedot",
@@ -2959,6 +2972,12 @@
         "deleteBody_one": "{{count}} profiililla se on suosikkina; suosikki menetetään.",
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
         "deleted": "”{{name}}” on poistettu.",
+        "blockedLocal_one": "{{number}} kanava osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
+        "blockedLocal_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
+        "blockedLocalBody_one": "Tätä kanavaa voi katsoa vasta, kun sen kohde on sallittu.",
+        "blockedLocalBody_other": "Näitä kanavia voi katsoa vasta, kun niiden kohteet on sallittu.",
+        "blockedLocalPast_one": "Tässä tuonnissa {{number}} kanava osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
+        "blockedLocalPast_other": "Tässä tuonnissa {{number}} kanavaa osoitti kotiverkon kohteisiin, joita ei ollut sallittu.",
         "held": {
           "missing": "Uudessa listassa on {{share}} % vähemmän kanavia kuin aiemmin. Slouchcat pidätti listan eikä piilottanut yhtään kanavaa.",
           "renamed_one": "Uudessa listassa {{after}}/{{before}} kanavasta on saanut samalla kertaa uuden nimen. Slouchcat pidätti listan eikä muuttanut mitään.",
@@ -2983,13 +3002,7 @@
         "wouldMissNote": "Nämä kanavat puuttuvat uudesta listasta. Niin kauan kuin lista on pidätetty, ne näkyvät yhä katsojille.",
         "groupsSkipped_one": "{{number}} uusi ryhmä jäi luomatta (enintään {{max}} kerralla). Se luodaan seuraavalla kerralla.",
         "groupsSkipped_other": "{{number}} uutta ryhmää jäi luomatta (enintään {{max}} kerralla). Ne luodaan seuraavalla kerralla.",
-        "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”.",
-        "blockedLocal_one": "{{number}} kanava osoittaa kotiverkon kohteeseen, jota ei ole sallittu.",
-        "blockedLocal_other": "{{number}} kanavaa osoittaa kotiverkon kohteisiin, joita ei ole sallittu.",
-        "blockedLocalBody_one": "Tätä kanavaa voi katsoa vasta, kun sen kohde on sallittu.",
-        "blockedLocalBody_other": "Näitä kanavia voi katsoa vasta, kun niiden kohteet on sallittu.",
-        "blockedLocalPast_one": "Tässä tuonnissa {{number}} kanava osoitti kotiverkon kohteeseen, jota ei ollut sallittu.",
-        "blockedLocalPast_other": "Tässä tuonnissa {{number}} kanavaa osoitti kotiverkon kohteisiin, joita ei ollut sallittu."
+        "blockedLocalWhere": "Tallennuksen jälkeen lähde näyttää verkot ja portit kohdassa ”{{panel}}”."
       },
       "channels": {
         "title": "Kanavat",
@@ -3265,7 +3278,8 @@
         },
         "nextSource": "Vaihda lähde",
         "nextSourceLabel": "{{name}}: vaihda seuraavaan lähteeseen",
-        "switching": "{{name}}: vaihdetaan seuraavaan lähteeseen."
+        "switching": "{{name}}: vaihdetaan seuraavaan lähteeseen.",
+        "shifted": "livestä jäljessä"
       },
       "diagnostics": {
         "title": "Valvonta ja diagnostiikka",
@@ -3396,6 +3410,15 @@
       "netTargets": {
         "step": "2a · Kiinteät kohteet kotiverkossa",
         "panel": "Kotiverkon kohteet",
+        "intro": "Salli jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden. Kohde on yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000; valinnalla ”{{wide}}” myös pieni verkko tai porttialue. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä ja tallentaa löytämänsä osoitteet.",
+        "own": "Omat kohteet verkossa {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
+        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia.",
+        "takeSingle": "Ota kohteeksi",
+        "takeNewSingle": "Ota uusi osoite",
         "none": "Kohteita ei ole vielä sallittu.",
         "label": "Kiinteät kohteet kotiverkossa",
         "fromHostname": "isäntänimestä {{hostname}}",
@@ -3582,16 +3605,7 @@
         "maxNext": "Uutta kohdetta varten peru ensin jonkin kohteen lupa tai poista kohde.",
         "interfaceMissing": "Liitäntää ei ole valittu",
         "interfaceMissingBody": "Ilman liitäntää Slouchcat ei vastaanota tälle lähteelle mitään UDP:n, RTP:n tai multicastin kautta, ei edes vahvistetuista kohteista.",
-        "summaryNoInterface": "liitäntä puuttuu",
-        "intro": "Salli jokainen kotiverkon kohde, johon tämä lähde saa ottaa yhteyden. Kohde on yksi osoite ja yksi portti, esimerkiksi 192.168.1.20 ja 9981 tai multicast-ryhmä 239.10.0.1 ja 5000; valinnalla ”{{wide}}” myös pieni verkko tai porttialue. Slouchcat selvittää isäntänimen tarkistuksen yhteydessä ja tallentaa löytämänsä osoitteet.",
-        "own": "Omat kohteet verkossa {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
-        "limitBody_other": "{{number}} kanavaa on edelleen kohteiden ulkopuolella, joten ne pysyvät estettyinä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
-        "limitUnsaved": "Kaikki {{max}} kohdetta ovat käytössä. Tallennuksen jälkeen näkyy, odottaako vielä kanavia.",
-        "takeSingle": "Ota kohteeksi",
-        "takeNewSingle": "Ota uusi osoite"
+        "summaryNoInterface": "liitäntä puuttuu"
       },
       "refresh": {
         "byHand": "vain käsin",
@@ -4339,6 +4353,289 @@
         "stillWaiting_other": "{{number}} kanavaa odottaa vielä lupaa.",
         "stillWaitingAll_one": "Pois päältä olevat mukaan lukien: {{number}}.",
         "stillWaitingAll_other": "Pois päältä olevat mukaan lukien: {{number}}."
+      },
+      "storage": {
+        "title": "Aikasiirto ja tallennustila",
+        "intro": "Kuinka pitkälle katsojat voivat kelata taaksepäin, kuinka paljon tilaa heidän puskurinsa vievät ja missä ne sijaitsevat. Näet vain summat, et koskaan profiilin puskuria.",
+        "tabs": {
+          "label": "Näkymä",
+          "timeshift": "Aikasiirto",
+          "storage": "Tallennustila"
+        },
+        "toStorage": "Tallennustilaan",
+        "health": {
+          "ready": "Valmis",
+          "low": "Lähes täynnä",
+          "full": "Täynnä",
+          "missing": "Puuttuu",
+          "unwritable": "Ei kirjoitettavissa"
+        },
+        "problem": {
+          "low": {
+            "title": "Tallennuspaikka ”Aikasiirto” on lähes täynnä",
+            "body": "Vapaa tila lähestyy varatilaa. Vapauta tilaa tai valitse suurempi levy. Aikasiirto toimii vielä normaalisti."
+          },
+          "full": {
+            "title": "Tallennuspaikka ”Aikasiirto” on täynnä",
+            "body": "Vapaa tila on saavuttanut varatilan. Slouchcat lyhentää suurimpia puskureita, ei koskaan alle 5 minuutin. Jos tila ei riitä 5 minuuttiin puskuria kohden, yksittäisiä puskureita päättyy, ja niissä jäljessä olleet tai tauolla olleet siirtyvät liveen. Uudet katsojat katsovat ilman aikasiirtoa. Live-katselu jatkuu. Vapauta tilaa: kun tilaa on ollut riittävästi 60 sekuntia, uudet puskurit käynnistyvät itsestään."
+          },
+          "missing": {
+            "title": "Tallennuspaikka ”Aikasiirto” puuttuu",
+            "body": "Slouchcat ei löydä kansiota, sen merkkitiedostoa (josta Slouchcat tunnistaa kansion) tai levyä, jolle paikka määritettiin. Asemaa ei ehkä ole liitetty. Slouchcat ei kirjoita sen alla olevalle levylle eikä mihinkään muuhun kansioon. Kaikki jatkavat katselua livenä ilman aikasiirtoa. Kun asema on taas käytettävissä, uudet puskurit käynnistyvät itsestään 60 sekunnin kuluttua. Jos asema puuttuu, liitä se ensin. Jos vain merkkitiedosto puuttuu, esimerkiksi välimuistin tyhjentämisen jälkeen, määritä paikka uudelleen valinnalla ”Vaihda paikkaa…”."
+          },
+          "unwritable": {
+            "title": "Tallennuspaikkaan ”Aikasiirto” ei voi kirjoittaa",
+            "body": "Slouchcat ei voi luoda tiedostoja kansioon eikä siirry toiseen kansioon. Kaikki jatkavat katselua livenä ilman aikasiirtoa. Tarkista kansion oikeudet. Kun paikka on ollut kunnossa 60 sekuntia, uudet puskurit käynnistyvät itsestään."
+          },
+          "notResponding": {
+            "title": "Tallennuspaikka ”Aikasiirto” ei vastaa",
+            "body": "Levy ei ole vastannut yli 20 sekuntiin, esimerkiksi jumiutunut verkkojako. Sillä välin uusia puskurin osia tai uusia puskureita ei synny. Live-katselu jatkuu. Jos levy ei vastaa yli 75 sekuntiin, paikka katsotaan puuttuvaksi ja sen puskurit päättyvät."
+          }
+        },
+        "minutes_one": "{{count}} minuutti",
+        "minutes_other": "{{count}} minuuttia",
+        "hours_one": "{{count}} tunti",
+        "hours_other": "{{count}} tuntia",
+        "timeshift": {
+          "principleTitle": "Jokaisella katsojalla on oma puskurinsa",
+          "principle": "Puskuri alkaa, kun katsoja virittäytyy kanavalle. Slouchcat poistaa sen kanavan vaihtuessa ja toiston päättyessä. Yhteistä puskuria tai arkistoa ei ole. Lyhyt käynnistyspuskuri nopeaa kanavanvaihtoa varten (15 sekuntia, pitkillä segmenteillä enintään 30 sekuntia) on erillinen; sen pituutta ei voi säätää.",
+          "figures": "Aikasiirto lukuina",
+          "buffers": "Käynnissä olevat puskurit",
+          "buffersNote": "yksi katsojaa kohti",
+          "used": "Käytössä",
+          "usedNote": "enintään {{cap}}",
+          "full": "Täysi puskuri",
+          "fullValue": "noin {{size}}",
+          "fullNote": "{{duration}} nopeudella 8 Mbit/s",
+          "fits": "Riittää yhteensä",
+          "fitsValue_one": "{{number}} täydelle puskurille",
+          "fitsValue_other": "{{number}} täydelle puskurille",
+          "fitsNote": "käynnissä olevat puskurit mukaan lukien, yläraja ja tila rajoittavat",
+          "card": "Asetukset",
+          "maxMinutes": "Pisin aikasiirto katsojaa kohti",
+          "maxMinutesHelp": "Näin pitkälle katsoja voi enintään kelata taaksepäin, ei koskaan virittäytymishetkeä kauemmas. Muutos vaikuttaa heti, myös käynnissä oleviin puskureihin.",
+          "factory": "{{value}} (oletus)",
+          "cap": "Kaikkien puskurien yläraja",
+          "capHelp": "Kaikki puskurit yhteensä vievät enintään tämän verran. Oletuksena on pienempi arvo: 50 Gt tai 20 % tilasta, joka oli vapaana tallennuspaikkaa määritettäessä.",
+          "capFactory": "Oletus",
+          "capFactoryValue": "Oletus ({{size}})",
+          "capOwn": "Oma arvo",
+          "capGb": "Oma yläraja gigatavuina",
+          "capRoom": "Levyllä on tilaa puskureille enintään {{room}}, varatila on jo vähennetty.",
+          "capRange": "Anna yläraja gigatavuina, vähintään {{min}}.",
+          "capAboveTitle": "Yläraja on suurempi kuin tila",
+          "capAbove": "Puskureille on tilaa vain {{room}}. Voit silti tallentaa ylärajan. Varatila rajoittaa jo ennen sitä: Slouchcat ei koskaan kirjoita tilaan, jonka on pysyttävä vapaana.",
+          "reached": "Kun yläraja saavutetaan",
+          "rights": "Kuka saa käyttää aikasiirtoa",
+          "rightsHelp": "Se asetetaan tilikohtaisesti; pääprofiili päättää profiileistaan.",
+          "rightsValue_one": "{{number}} / {{count}} tili, jolla on Live-TV",
+          "rightsValue_other": "{{number}} / {{count}} tiliä, joilla on Live-TV",
+          "toAccounts": "Tileille",
+          "saved": "Aikasiirto tallennettu.",
+          "missing": "Tämä palvelin ei tarjoa aikasiirtoasetuksia.",
+          "reachedSummary": "ei koskaan alle 5 minuutin, suurin puskuri ensin",
+          "principleSummary": "yksi puskuri katsojaa kohden, ei arkistoa",
+          "reachedShorten": "Slouchcat lyhentää ensin suurimman puskurin vanhinta osaa, sitten taas kulloinkin suurimman puskurin vanhinta osaa, ei koskaan alle 5 minuutin. Asianomaiset katsojat voivat kelata taaksepäin vähemmän.",
+          "reachedEnd": "Jos tila ei riitä 5 minuuttiin puskuria kohden, Slouchcat päättää yksittäisiä puskureita, suurimman ensin. Niissä jäljessä olleet tai tauolla olleet siirtyvät liveen.",
+          "reachedWait": "Jos tila riittää 5 minuuttiin puskuria kohden mutta ei seuraavaan osaan, Slouchcat ei kirjoita uutta osaa, ennen kuin tilaa vapautuu taas. Puskuria ei kuitenkaan lyhennetä tilan vapauttamiseksi.",
+          "reachedNew": "Uudet katsojat saavat puskurin vain, jos jokaiselle puskurille on tilaa 5 minuutille ja vähän pelivaraa. Muuten he katsovat ilman aikasiirtoa; käynnissä oleva puskuri ei sen sijaan koskaan pääty heidän vuokseen.",
+          "reachedLive": "Live-katselu jatkuu joka tapauksessa.",
+          "shorterTitle": "Käynnissä olevat puskurit lyhenevät",
+          "shorter": "Tallennettaessa Slouchcat poistaa käynnissä olevista puskureista kaiken, mikä on vanhempaa kuin {{duration}}.",
+          "capBelowTitle": "Yläraja on pienempi kuin puskurien nykyinen koko",
+          "capBelow": "Puskurit vievät {{used}}. Tallennettaessa Slouchcat poistaa niiden vanhimmat osat, suurimman puskurin ensin eikä koskaan alle 5 minuutin. Jos se ei riitä, yksittäisiä puskureita päättyy. Live-katselu jatkuu."
+        },
+        "location": {
+          "startBuffer": "Käynnistyspuskuri",
+          "startBufferHelp": "Käynnistyspuskuri on aina muistissa. Vain sen kokoa voi säätää, sillä ei ole tallennuspaikkaa.",
+          "changeSize": "Muuta kokoa",
+          "place": "Paikka",
+          "memory": "Palvelimen muisti",
+          "startBufferUsage": "Käynnistyspuskurin käyttö",
+          "timeshiftUsage": "Aikasiirtopuskurien käyttö",
+          "usageOf": "{{used}} / enintään {{max}}",
+          "timeshift": "Aikasiirto",
+          "since": "{{state}} {{time}} alkaen",
+          "kind": "Tyyppi",
+          "kinds": {
+            "memory": "RAM-levy (tmpfs)",
+            "network": "Verkkolevy ({{type}})",
+            "unknown": "tuntematon",
+            "local": "Paikallinen levy ({{type}})"
+          },
+          "free": "Vapaana levyllä",
+          "freeOf": "{{free}} / {{total}}",
+          "reserve": "Varatila (pysyy aina vapaana)",
+          "buffers": "Käynnissä olevat puskurit",
+          "lastCheck": "Viimeksi tarkistettu",
+          "check": "Tarkista",
+          "checking": "Tarkistetaan…",
+          "checked": "Tallennuspaikka ”Aikasiirto” tarkistettu: {{state}}.",
+          "change": "Vaihda paikkaa…",
+          "changeCap": "Muuta ylärajaa",
+          "none": "Aikasiirrolle ei ole määritetty tallennuspaikkaa. Uudet katsojat katsovat ilman aikasiirtoa. Valitse kansio.",
+          "notResponding": "Ei vastaa"
+        },
+        "limits": {
+          "title": "Varatila ja täydet levyt",
+          "summary": "{{reserve}} pysyy vapaana",
+          "reserve": "Varatila on tila, joka pysyy levyllä aina vapaana, jotta palvelin ja muut ohjelmat voivat jatkaa toimintaansa. Sen voi asettaa kohdassa ”Rajat”, oletuksena suurempi arvoista 5 Gt ja 5 % levystä. Jos vapaata on vähemmän, Slouchcat ei kirjoita uusia puskurin osia: se lyhentää suurimpia puskureita, ei koskaan alle 5 minuutin, ja jos se ei riitä, yksittäisiä puskureita päättyy.",
+          "warn": "Slouchcat varoittaa heti, kun vapaata on vähemmän kuin varatila ja lisäksi 10 % levystä. Tämä kynnys on kiinteä.",
+          "fallback": "Slouchcat kirjoittaa vain valitsemaasi kansioon. Jos se on täynnä tai puuttuu, Slouchcat ei siirry toiseen: live-katselu jatkuu ilman aikasiirtoa, ja ylläpitäjät saavat ilmoituksen."
+        },
+        "reserve": {
+          "title": "Rajat",
+          "bytes": "Jätä aina vapaaksi: aikasiirto, gigatavuina",
+          "bytesHelp": "Oletus 5 Gt. Vapaana pysyy suurempi arvoista.",
+          "pct": "Jätä aina vapaaksi: aikasiirto, % levystä",
+          "pctHelp": "Oletus 5 %. Kokonaisluku 0–50.",
+          "inForce": "Tälle levylle jää näin vapaaksi {{size}}.",
+          "range": "Anna gigatavut lukuna 0:sta alkaen (enintään kolme desimaalia) ja osuus kokonaislukuna 0–{{max}}.",
+          "saved": "Aikasiirron varatila tallennettu.",
+          "noRoomTitle": "Tämän varatilan yläpuolella ei ole tilaa aikasiirrolle",
+          "noRoom": "Uudet katsojat katsovat silloin ilman aikasiirtoa, eivätkä käynnissä olevat puskurit saa uusia osia.",
+          "noneTitle": "Ei varatilaa",
+          "none": "Arvoilla 0 Gt ja 0 % aikasiirto saa täyttää koko levyn. Jos kansio on välimuistissa, tilaa ei jää myöskään elokuvien muuntamiselle eikä latauksille."
+        },
+        "cleanup": {
+          "title": "Siivous",
+          "none": "Ei orpoja tiedostoja",
+          "orphans": "Orpoja tiedostoja: {{size}}",
+          "last": "viimeksi {{time}}",
+          "body": "Kaatumisen jälkeen puskuritiedostoja voi jäädä jäljelle. Slouchcat poistaa ne itse käynnistyessään ja muuten 60 sekunnin kuluttua ilman toistoa. Käynnissä oleviin puskureihin ja tiedostoihin, jotka eivät kuulu Slouchcatille, se ei koske koskaan.",
+          "run": "Siivoa nyt",
+          "running": "Siivotaan…",
+          "done_one": "{{number}} orpo puskuri poistettu ({{size}}).",
+          "done_other": "{{number}} orpoa puskuria poistettu ({{size}}).",
+          "doneNone": "Siivottavaa ei ollut.",
+          "notResponding": "Yksi tallennuspaikka ei vastannut. Siellä voi vielä olla tiedostoja; Slouchcat siivoaa ne heti, kun paikka vastaa taas."
+        },
+        "move": {
+          "title": "Vaihda tallennuspaikka ”Aikasiirto”",
+          "stepsLabel": "Vaiheet",
+          "steps": {
+            "folder": "Uusi kansio",
+            "checks": "Tarkistukset",
+            "contents": "Käynnissä olevat puskurit",
+            "confirm": "Vahvista"
+          },
+          "heading": "Vaihe {{n}} / {{total}} · {{step}}",
+          "folderHelp": "Valittavana ovat kansiot, jotka on liitetty konttiin kirjoitettavina. Slouchcat tarkistaa valitun kansion, ennen kuin mikään muuttuu.",
+          "folders": "Aikasiirron kansiot",
+          "current": "nykyinen paikka",
+          "freeOn": "{{free}} vapaana",
+          "empty": "Kansioita ei löytynyt.",
+          "onlyCurrent": "Konttiin ei ole liitetty kirjoitettavana muuta kansiota. Liitä kansio compose-tiedostossa ja käynnistä kontti uudelleen.",
+          "sandboxTitle": "Testitilassa voi käyttää vain välimuistikansiota",
+          "sandbox": "Tämä palvelin on kopio. Jotta se ei koskaan koske alkuperäisen kansioihin, aikasiirto saa sijaita täällä vain palvelimen välimuistikansiossa.",
+          "checking": "Slouchcat tarkistaa kansiota…",
+          "allPassed": "Kaikki tarkistukset läpäisty.",
+          "passedWithHint": "Kaikki tarkistukset läpäisty, huomautuksella.",
+          "failed_one": "{{number}} tarkistus epäonnistui.",
+          "failed_other": "{{number}} tarkistusta epäonnistui.",
+          "result": {
+            "ok": "Läpäisty:",
+            "failed": "Epäonnistui:",
+            "warning": "Läpäisty huomautuksella:",
+            "skipped": "Ei tarkistettu:",
+            "doubt": "Ei todistettavissa:"
+          },
+          "check": {
+            "writable": "Kansio on olemassa ja siihen voi kirjoittaa",
+            "space": "Vapaata tilaa on riittävästi",
+            "kind": "Levyn tyyppi tunnistettu",
+            "mounted": "Levy on liitetty",
+            "not_media": "Ei mediakansio eikä /config",
+            "not_same": "Ei nykyinen paikka",
+            "other": "Lisätarkistus ({{name}})"
+          },
+          "spaceDetail": "{{free}} vapaana, josta {{reserve}} pysyy aina vapaana",
+          "whyTitle": "Mitä voi tehdä",
+          "again": "Tarkista uudelleen",
+          "code": {
+            "missing": "Slouchcat ei löydä kansiota tai ei voi avata sitä.",
+            "unwritable": "Slouchcat ei voi luoda tiedostoa kansioon.",
+            "below_reserve": "Vapaa tila ei ylitä varatilaa.",
+            "not_mounted": "Tähän ei ole liitetty levyä. Slouchcat ei koskaan kirjoita alla olevalle levylle.",
+            "media": "Kansio on päällekkäinen kirjaston kansion kanssa.",
+            "config": "Kansio on päällekkäinen kansion /config kanssa.",
+            "same": "Aikasiirto sijaitsee jo tässä kansiossa, vaikka eri polun kautta.",
+            "other": "Tarkistus epäonnistui ({{code}}).",
+            "other_server": "Kansiossa on toisen tallennuspaikan puskureita, luultavasti toisen palvelimen.",
+            "not_responding": "Levy ei ole vastannut 20 sekuntiin.",
+            "belowReserveNumbers": "Vapaana vain {{free}}, mutta {{reserve}} on pidettävä aina vapaana."
+          },
+          "tmpfsTitle": "RAM-levy: vain lyhyille puskureille ja muutamalle katsojalle",
+          "tmpfs": "Sisältö lasketaan kontin muistiin. Koosta {{size}} jää varatilan yläpuolelle {{room}}, ja yläraja sallii {{cap}}. Nopeudella 8 Mbit/s siihen mahtuu noin {{minutes}} minuuttia kaikille katsojille yhteensä.",
+          "networkTitle": "Verkkolevy: mahdollinen, mutta ei suositeltava",
+          "network": "Jos yhteys katkeaa hetkeksi, puskuriin tulee aukko. Palvelimeen suositellaan SSD-levyä.",
+          "contents": "Käynnissä olevat puskurit pysyvät vanhassa paikassa, kunnes ne päättyvät. Uudet syntyvät uuteen paikkaan.",
+          "capAgain": "Jos oletusyläraja on käytössä, Slouchcat laskee sen uudelleen uudelle paikalle.",
+          "old": "Aiempi paikka",
+          "new": "Uusi paikka",
+          "confirm": "Aikasiirto kirjoittaa uudet puskurit tästä lähtien tähän kansioon:",
+          "next": "Seuraava",
+          "submit": "Vaihda paikka",
+          "submitting": "Vaihdetaan…",
+          "done": "Aikasiirto sijaitsee nyt kansiossa {{path}}.",
+          "notCandidate": "Tämä kansio ei ole enää valittavissa. Palaa takaisin ja valitse uudelleen.",
+          "changed": "Kansio ei enää läpäise tarkistuksia. Palaa takaisin ja tarkista se uudelleen.",
+          "skippedDetail": "Ei tarkistettu, koska toinen tarkistus epäonnistui",
+          "renew": {
+            "label": "Määritä tähän uudelleen",
+            "check": "Paikka puuttuu ja sen voi määrittää uudelleen",
+            "contents": "Slouchcat luo tähän kansioon uuden merkkitiedoston, pienen tiedoston, josta se tunnistaa kansion. Puuttuvassa paikassa ei ole enää käynnissä puskuria. Kun paikka on ollut kunnossa 60 sekuntia, uudet puskurit käynnistyvät itsestään.",
+            "confirm": "Slouchcat määrittää aikasiirron uudelleen tähän kansioon:",
+            "submit": "Määritä uudelleen",
+            "submitting": "Määritetään…",
+            "done": "Aikasiirto on määritetty uudelleen kansioon {{path}}.",
+            "title": "Määritä tallennuspaikka ”Aikasiirto” uudelleen",
+            "steps": {
+              "folder": "Kansio",
+              "checks": "Tarkistukset",
+              "contents": "Mitä tapahtuu",
+              "confirm": "Määritä uudelleen"
+            }
+          },
+          "fix": {
+            "missing": "Luo kansio tai liitä se konttiin ja tarkista sitten uudelleen.",
+            "unwritable": "Tarkista kansion oikeudet ja onko se liitetty vain luku -tilassa.",
+            "below_reserve": "Vapauta tilaa levyltä, pienennä varatilaa kohdassa ”Rajat” tai valitse suurempi levy.",
+            "not_mounted": "Liitä asema ja tuo se konttiin, tarkista sitten uudelleen.",
+            "media": "Valitse kansio kirjastojen ulkopuolelta.",
+            "config": "Valitse kansio /config-kansion ulkopuolelta.",
+            "same": "Tässä ei muutu mikään. Valitse toinen kansio.",
+            "other_server": "Valitse toinen kansio. Slouchcat ei koskaan ota käyttöön kansiota, jossa on toisen paikan puskureita, ei edes vahvistuksella.",
+            "not_responding": "Tarkista yhteys asemaan tai verkkojakoon ja tarkista sitten uudelleen.",
+            "other": "Korjaa asia palvelimella ja tarkista uudelleen, tai valitse toinen kansio."
+          },
+          "notResponding": "Levy ei vastaa. Tarkista yhteys ja sitten kansio uudelleen.",
+          "notRespondingNote": "ei vastaa",
+          "needsConfirmation": "Kaikkea ei voida todistaa. Kansio vaatii vahvistuksen.",
+          "renewal": {
+            "titleDrive": "Onko oikea asema liitetty?",
+            "titleMarker": "Kansio kuuluu toiseen tallennuspaikkaan",
+            "reason": {
+              "no_proof": "Merkkitiedosto, josta Slouchcat tunnistaa kansion, puuttuu. Levyn tyyppi ja laitenumero täsmäävät, mutta se ei todista mitään: myös toinen levy on voinut saada saman numeron.",
+              "other_device": "Merkkitiedosto puuttuu, ja levyllä on eri laitenumero kuin määritettäessä. Kyseessä voi olla toinen levy tai sama levy uudelleen liitettynä.",
+              "other_file_system": "Tiedostojärjestelmä on eri kuin määritettäessä. Näin käy yleensä, kun verkkolevy puuttuu ja sen alla on paikallinen levy.",
+              "other_marker": "Kansiossa on toisen tallennuspaikan merkkitiedosto, luultavasti toisen palvelimen. Puskureita siinä ei ole.",
+              "other": "Ei ole varmaa, että kansio on sama kuin määritettäessä."
+            },
+            "now": "Tiedostojärjestelmä nyt",
+            "before": "Tiedostojärjestelmä määritettäessä",
+            "warnTitle": "Puuttuuko asema? Liitä se ensin, älä määritä uudelleen.",
+            "warn": "Jos asema puuttuu, tämä kansio on sen alla oleva levy. Liitä asema ja tarkista uudelleen. Vahvista vain, jos juuri tämä kansio on oikea.",
+            "markerWarnTitle": "Käyttääkö toinen palvelin vielä kansiota?",
+            "markerWarn": "Valitse siinä tapauksessa toinen kansio. Vahvista vain, jos kukaan ei enää tarvitse sitä.",
+            "confirmLabel": "Vahvistus",
+            "confirm": "Tämä on oikea kansio oikealla asemalla. Slouchcat saa määrittää sen aikasiirtoa varten.",
+            "required": "Vahvista ensin, että oikea asema on liitetty.",
+            "changed": "Kansio on muuttunut tarkistuksen jälkeen, esimerkiksi koska asema on liitetty. Tarkista se uudelleen.",
+            "rowDrive": "Sitä, onko asema oikea, ei voida todistaa.",
+            "rowMarker": "Kansiossa on toisen tallennuspaikan merkkitiedosto."
+          }
+        }
       }
     },
     "editor": {
@@ -6273,6 +6570,9 @@
       },
       "liveReception": {
         "title": "Vastaanotto"
+      },
+      "liveStorage": {
+        "title": "Aikasiirto ja tallennustila"
       }
     },
     "server": {
@@ -7273,7 +7573,14 @@
         "chip": "Live-TV",
         "help": "Tili saa käyttää live-TV:tä. Pääprofiili päättää omien profiiliensa puolesta.",
         "revoke": "Profiilien käynnissä olevat live-TV-toistot päättyvät tallennettaessa.",
-        "noAgeCheck": "Live-TV:ssä ei ole ikärajatarkistusta. Ikärajalliset profiilit näkevät kaikki kanavat, jos pääprofiili sallii sen niille."
+        "noAgeCheck": "Live-TV:ssä ei ole ikärajatarkistusta. Ikärajalliset profiilit näkevät kaikki kanavat, jos pääprofiili sallii sen niille.",
+        "on": "päällä",
+        "off": "pois",
+        "summaryOn": "päällä · Aikasiirto {{state}}",
+        "timeshift": "Aikasiirto",
+        "timeshiftHelp": "Keskeytä ja kelaa taaksepäin siihen asti, kun katsoja virittäytyi.",
+        "timeshiftLocked": "Aikasiirto vaatii asetuksen ”Live-TV”. Ota ensin Live-TV käyttöön.",
+        "timeshiftRevoke": "Tallennettaessa Slouchcat poistaa profiilien käynnissä olevat puskurit. Ne, jotka katsovat juuri nyt, jatkavat katselua livenä."
       }
     },
     "backup": {
@@ -10760,7 +11067,7 @@
       "title": "{{number}} {{name}}",
       "live": "LIVE",
       "liveLabel": "Live",
-      "backToLive": "Takaisin livenä",
+      "backToLive": "Takaisin liveen",
       "behind": "{{offset}} livestä jäljessä",
       "since": "alkaen {{time}}",
       "notBeforeJoin": "Ei saatavilla ennen kello {{time}}",
@@ -10822,6 +11129,8 @@
       "keys": {
         "title": "Live-soittimen näppäimet",
         "zap": "Seuraava tai edellinen kanava, myös Page Up ja Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanava tällä numerolla",
         "list": "Kanavalista",
         "info": "Nyt ja seuraavaksi -tiedot",
@@ -10832,13 +11141,32 @@
         "quality": "Laatu",
         "help": "Tämä ohje",
         "back": "Sulje valikko, muuten poistu soittimesta",
-        "guide": "Opas kuvan päällä"
+        "guide": "Opas kuvan päällä",
+        "pause": "Keskeytä tai jatka, myös välilyönnillä",
+        "seek": "10 sekuntia taakse- tai eteenpäin, 60 sekuntia Vaihto-näppäimellä",
+        "toLive": "Takaisin liveen, myös End-näppäimellä"
       },
       "listFiltered": "Suodatettu lista",
       "audioButton": "Ääni: {{track}}",
       "qualityButton": "Laatu: {{quality}}",
       "audioOmitted": "Tämän kanavan ääni vaatii muunnoksen, eikä sen eristys ole käytettävissä tällä palvelimella. Kuva toistetaan ilman ääntä.",
-      "guide": "Opas"
+      "guide": "Opas",
+      "seekBar": "Aikasiirto",
+      "position": "{{time}}, {{offset}} livestä jäljessä",
+      "positionLive": "{{time}}, live",
+      "positionPaused": "{{time}}, tauolla, {{offset}} livestä jäljessä",
+      "shiftedPill": "−{{offset}} · Takaisin liveen",
+      "shiftedLabel": "{{pill}}, {{offset}} livestä jäljessä",
+      "pausedPill": "Tauolla · −{{offset}}",
+      "pausedLabel": "{{pill}}, {{offset}} livestä jäljessä, takaisin liveen",
+      "sinceMax": "alkaen {{time}} (enintään {{duration}})",
+      "liveEdge": "Live {{time}}",
+      "positionAt": "Toistokohta {{time}}",
+      "programmeFrom": "{{time}} alkaen {{title}}",
+      "later": "{{time}} (myöhemmin)",
+      "programmeProgress": "Ohjelman eteneminen",
+      "seeking": "Siirrytään kohtaan {{time}}…",
+      "shortened": "Aikasiirtoa lyhennettiin: se ulottuu nyt kohtaan {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} ei ole tavoitettavissa juuri nyt. Slouchcat yrittää edelleen.",
@@ -10868,9 +11196,13 @@
     "zap": {
       "confirm": "Olet {{offset}} livestä jäljessä. Kanavan vaihto hylkää sen.",
       "pressAgain": "Vaihda painamalla uudelleen",
+      "pressKeyAgain": "Vaihda painamalla uudelleen: {{key}}",
       "switch": "Vaihda",
       "stay": "Pysy",
-      "dontAsk": "Älä kysy uudelleen"
+      "dontAsk": "Älä kysy uudelleen",
+      "title": "Vaihdetaanko kanavalle {{channel}}?",
+      "confirmPaused": "Toisto on tauolla, {{offset}} livestä jäljessä. Kanavan vaihto hylkää sen.",
+      "thisDevice": "Koskee vain tätä laitetta."
     },
     "rec": {
       "record": "Tallenna",
@@ -10963,7 +11295,8 @@
         "body": "{{name}} näkee silloin kaikki kanavat ja ohjelmat ilman ikätarkistusta.",
         "action": "Ota käyttöön",
         "cancel": "Peruuta"
-      }
+      },
+      "summaryTimeshift": "Aikasiirto: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",

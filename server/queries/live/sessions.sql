@@ -50,9 +50,11 @@ DELETE FROM live_sessions WHERE ended_at IS NOT NULL AND ended_at < CAST(@before
 -- name: CheckLiveLogin :one
 -- The recheck of a live session at most 30 s old (04 10.3, 08 4.2): the sign-in still authorises
 -- (not revoked by logout, password change or role change, not expired, still on the profile of the
--- live session), and the switches "Live-TV" of account and profile. No row: the sign-in is gone.
+-- live session), and the switches "Live-TV" and "Timeshift" (stage 4) of account and profile. No row:
+-- the sign-in is gone.
 SELECT CAST(s.revoked_at IS NULL AND s.expires_at > @now AND s.profile_id = CAST(@profile_id AS INTEGER) AS INTEGER) AS valid,
-       a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv
+       a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv,
+       a.can_live_timeshift AS account_timeshift, p.can_live_timeshift AS profile_timeshift
 FROM sessions s
 JOIN accounts a ON a.id = s.account_id
 JOIN profiles p ON p.id = CAST(@profile_id AS INTEGER) AND p.account_id = s.account_id

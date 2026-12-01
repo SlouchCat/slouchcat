@@ -379,6 +379,30 @@ func (s *Service) ReserveBuffer(ctx context.Context) (release func(), err error)
 	}
 }
 
+// TakeBacklog implements timeshift.Budget: the backlog of the writer of a session buffer counts
+// against the byte budget while it is in use (04 8.1, T-8), beside the rings and the buffers of the
+// transcodes. Nothing gives way for it: false when it does not fit, and the writer drops the data
+// up to the next keyframe (the ring is never held up).
+func (s *Service) TakeBacklog(n int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	if _, rings := s.usageLocked(); rings+s.buffers+n > s.limits.budget {
+		return false
+	}
+	s.buffers += n
+	return true
+}
+
+// GiveBacklog implements timeshift.Budget: n bytes taken before go back.
+func (s *Service) GiveBacklog(n int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.buffers -= n
+}
+
 // onceLocked wraps fn (run under s.mu) into an idempotent release that takes the lock.
 func (s *Service) onceLocked(fn func()) func() {
 	done := false

@@ -85,5 +85,17 @@
   "live_deferred_memory": "频道 {{channel}} 自 {{time}} 起已推迟：操作系统内存不足，因此无法启动。一有空位，Slouchcat 会自动启动它。",
   "live_deferred_yielded": "频道 {{channel}} 自 {{time}} 起已推迟：它在无人观看时运行，已为新的观众让出位置。一有空位，Slouchcat 会自动启动它。",
   "live_deferred_start_subject": "启动后常驻频道已推迟",
-  "live_deferred_start_body": "服务器启动后，有常驻频道已推迟（数量：{{count}}）。它们暂时无法启动；一有空位或其源允许连接，Slouchcat 会自动启动它们。"
+  "live_deferred_start_body": "服务器启动后，有常驻频道已推迟（数量：{{count}}）。它们暂时无法启动；一有空位或其源允许连接，Slouchcat 会自动启动它们。",
+  "live_storage_low_subject": "电视直播：存储位置“时移”空间几乎已满",
+  "live_storage_low_body": "自 {{time}} 起，存储位置“时移”只剩 {{free}} 可用空间；预留空间为 {{reserve}}。时移目前仍正常运行。请释放空间，或在“管理 › 电视直播 › 时移与存储”中选择更大的驱动器。",
+  "live_storage_full_subject": "电视直播：存储位置“时移”已满",
+  "live_storage_full_body": "存储位置“时移”自 {{time}} 起已满：可用 {{free}}，预留空间为 {{reserve}}。Slouchcat 会缩短最大的缓冲区，但不会缩短到 5 分钟以下；如果仍然不够，会结束部分缓冲区。新观众将在无时移的情况下观看。直播会继续播放。请释放空间：一旦连续 60 秒空间充足，会自动创建新的缓冲区。",
+  "live_storage_missing_subject": "电视直播：找不到存储位置“时移”",
+  "live_storage_missing_body": "自 {{time}} 起找不到存储位置“时移”；可能有驱动器未挂载。Slouchcat 不会写入任何其他文件夹，所有人都继续在无时移的情况下观看直播。存储位置恢复 60 秒后，会自动创建新的缓冲区。详情请见“管理 › 电视直播 › 时移与存储”。",
+  "live_storage_unwritable_subject": "电视直播：存储位置“时移”无法写入",
+  "live_storage_unwritable_body": "自 {{time}} 起，Slouchcat 无法在存储位置“时移”中创建文件，也不会改用其他文件夹；所有人都继续在无时移的情况下观看直播。请在“管理 › 电视直播 › 时移与存储”中检查该文件夹的权限。",
+  "live_storage_media_subject": "电视直播：存储位置“时移”位于媒体文件夹中",
+  "live_storage_media_body": "自 {{time}} 起，存储位置“时移”位于媒体文件夹或配置文件夹中，或者包含这样的文件夹。Slouchcat 不再向其中写入任何内容，也不会改用其他文件夹；所有人都继续在无时移的情况下观看直播。请在“管理 › 电视直播 › 时移与存储”中选择其他位置，或将该文件夹从媒体库中移除。",
+  "live_storage_gb": "{{count}} GB",
+  "live_storage_mb": "{{count}} MB"
 }

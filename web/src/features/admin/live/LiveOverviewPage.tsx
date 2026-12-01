@@ -6,7 +6,7 @@ import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { formatBytes } from '@/lib/format';
 import { ButtonLink, FactList, Icon, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
-import { AdminPage, AriaButton, DashCard, StatusStrip } from '@/ui/aria';
+import { AdminPage, AriaButton, DashCard, StatusStrip, StorageMeter } from '@/ui/aria';
 import { HintList } from '../server/parts';
 import { AdminOnly } from './AdminOnly';
 import { liveHints } from './attention';
@@ -16,7 +16,8 @@ import { ContainmentNotice, containmentTile } from './containment';
 import { NetworkHints } from './NetTargetList';
 import { LIVE_POLL_MS, liveConfigQuery, liveIngestsQuery, liveOverviewQuery } from './queries';
 import { Responsibility } from './Responsibility';
-import type { LiveIngest, LiveOverview, StripTile } from './types';
+import { healthTone } from './storageFormat';
+import type { LiveIngest, LiveOverview, LiveStorageHealth, StripTile } from './types';
 import styles from './Live.module.css';
 
 /** The receivers on the overview: the five with the most viewers (15 section 3.1, item 5). */
@@ -113,6 +114,7 @@ function OverviewContent() {
           href: paths.adminLiveStreams,
         },
         containmentTile(t, data?.containment),
+        ...(data?.timeshiftStorage ? [timeshiftTile(t, data, data.timeshiftStorage, number)] : []),
         ...(counts?.localTargets !== undefined ? [targetsTile(t, data, number)] : []),
       ]}
     />
@@ -160,6 +162,7 @@ function OverviewContent() {
             <ResourcesCard
               overview={data}
               budgetMb={config.data?.reception.effectiveRingBudgetMb}
+              timeshiftCap={config.data?.timeshift?.effectiveCapBytes}
             />
           </div>
         )}
@@ -212,6 +215,33 @@ function stateTile(
       tone: 'warning' as const,
     };
   return { ...base, value: t('admin.live.overview.state.ready'), tone: 'success' as const };
+}
+
+/**
+ * «Timeshift: Bereit · 3 Puffer laufen» (stage 4): the health of its location and the number of
+ * buffers, a sum only (W-6); the bytes stand in «Ressourcen».
+ */
+function timeshiftTile(
+  t: TFunction,
+  data: LiveOverview,
+  health: LiveStorageHealth,
+  number: Intl.NumberFormat,
+): StripTile {
+  const buffers = data.resources?.timeshiftBuffers;
+  return {
+    key: 'timeshift',
+    label: t('admin.live.overview.strip.timeshift'),
+    value: t(`admin.live.storage.health.${health}`),
+    note:
+      buffers === undefined
+        ? undefined
+        : t('admin.live.overview.strip.timeshiftNote', {
+            count: buffers,
+            number: number.format(buffers),
+          }),
+    tone: healthTone(health),
+    href: `${paths.adminLiveStorage}?tab=storage`,
+  };
 }
 
 /**
@@ -438,15 +468,31 @@ function IngestsCard({ ingests, failed }: { ingests: LiveIngest[] | undefined; f
 
 /**
  * «Ressourcen»: CPU, GPU, RAM and the start buffers in memory; a value the server cannot read
- * shows «–» with «Nicht verfügbar auf diesem System» (E-28-19 (A), F-22).
+ * shows «–» with «Nicht verfügbar auf diesem System» (E-28-19 (A), F-22). Since stage 4 the bytes
+ * of all Timeshift buffers below their cap.
  */
-function ResourcesCard({ overview, budgetMb }: { overview: LiveOverview; budgetMb?: number }) {
+function ResourcesCard({
+  overview,
+  budgetMb,
+  timeshiftCap,
+}: {
+  overview: LiveOverview;
+  budgetMb?: number;
+  timeshiftCap?: number;
+}) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const resources = overview.resources ?? {};
   const missing = t('admin.live.overview.resources.missing');
   const or = (text: string | undefined) => text ?? missing;
+  const timeshift =
+    resources.timeshiftBytes === undefined || timeshiftCap === undefined
+      ? undefined
+      : t('admin.live.storage.location.usageOf', {
+          used: formatBytes(resources.timeshiftBytes, locale),
+          max: formatBytes(timeshiftCap, locale),
+        });
   return (
     <DashCard icon="server" title={t('admin.live.overview.resources.title')}>
       <FactList
@@ -494,6 +540,21 @@ function ResourcesCard({ overview, budgetMb }: { overview: LiveOverview; budgetM
               ] as const)),
         ]}
       />
+      {timeshift !== undefined && (
+        <StorageMeter
+          label={t('admin.live.overview.resources.timeshift')}
+          valueText={timeshift}
+          total={timeshiftCap ?? 0}
+          parts={[
+            {
+              key: 'timeshift',
+              value: resources.timeshiftBytes ?? 0,
+              label: t('admin.live.overview.resources.timeshiftOf', { usage: timeshift }),
+              tone: 'accent',
+            },
+          ]}
+        />
+      )}
     </DashCard>
   );
 }

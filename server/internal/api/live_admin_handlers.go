@@ -62,6 +62,7 @@ func toLiveOverview(o model.LiveOverview) gen.LiveOverview {
 	if d := o.DeferredPermanent; d != nil {
 		out.DeferredPermanent = &gen.LiveDeferredPermanent{Count: d.Count, OverHalf: d.OverHalf}
 	}
+	toLiveOverviewTimeshift(o, &out)
 	return out
 }
 
@@ -118,7 +119,7 @@ func toLiveIngest(in model.LiveIngest) gen.LiveIngest {
 		viewers := make([]gen.LiveIngestViewer, 0, len(in.ViewersDetail))
 		for _, v := range in.ViewersDetail {
 			gv := gen.LiveIngestViewer{AccountEmail: v.AccountEmail, ProfileName: v.ProfileName,
-				DeviceName: optString(v.DeviceName), Mode: gen.LiveIngestViewerMode(v.Mode)}
+				DeviceName: optString(v.DeviceName), Mode: gen.LiveIngestViewerMode(v.Mode), Shifted: optTrue(v.Shifted)}
 			if v.AudioOmitted != "" {
 				a := gen.LiveIngestViewerAudioOmitted(v.AudioOmitted)
 				gv.AudioOmitted = &a
@@ -415,6 +416,7 @@ func toLiveConfig(c model.LiveConfig) gen.LiveConfig {
 		r.AutomaticKeep, r.AutomaticFavorites = &c.AutomaticKeep, &c.AutomaticFavorites
 		out.Monitoring.IdleCheckHours, out.Monitoring.CheckOthers = &hours, &c.CheckOthers
 	}
+	out.Timeshift = toLiveTimeshiftConfig(c)
 	return out
 }
 
@@ -445,6 +447,7 @@ func fromLiveConfigUpdate(b gen.LiveConfigUpdate) model.LiveConfigUpdate {
 	if e := b.Epg; e != nil {
 		out.EPGDays, out.EPGLookbackHours, out.EPGImages = e.Days, e.LookbackHours, e.ProgrammeImages
 	}
+	fromLiveTimeshiftConfigUpdate(b.Timeshift, &out)
 	return out
 }
 

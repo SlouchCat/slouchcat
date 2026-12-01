@@ -8,7 +8,9 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
@@ -18,6 +20,8 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
+	"github.com/slouchcat/slouchcat/server/internal/live/storage"
+	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
@@ -83,6 +87,77 @@ type liveServices struct {
 	rem     *reminder.Service
 	// Stage 3: the reports of the reception to the administrators (nil without notify).
 	alerts *live.NotifyAlerts
+	// Stage 4 (nil without liveOptions.timeshift): the location «Timeshift» below the cache, the
+	// pool of session buffers on it, the further mounted folder storageOther (a candidate on every
+	// machine, through the mount table of the fixture) and the test free space of both (O-7).
+	storage      *storage.Manager
+	pool         *timeshift.Pool
+	storageOther string
+	storageBase  string
+	free         *atomic.Int64
+}
+
+// The volume of the test free space: 1000 GB, of which 400 GB are free at the start.
+const (
+	liveStorageTotal int64 = 1_000_000_000_000
+	liveStorageFree  int64 = 400_000_000_000
+)
+
+// wireTimeshift sets the services of stage 4 in o as main does: the sessions seek in their
+// buffer, the Manager keeps the location «Timeshift».
+func (l *liveServices) wireTimeshift(o *Options) {
+	o.LiveSeek, o.LiveStorage = l.sess, l.storage
+}
+
+// newLiveStorage builds a Manager on the database of f with the folders below base: the cache, the
+// config and a further folder fiktiv-ssd, which the mount table of the Manager names as a mount of
+// its own beside «/». The media folders are those of f, the free space is the test free space free.
+// In sandbox mode only the folder of the factory is a location (W-3).
+func newLiveStorage(t testing.TB, f *vistest.Fixture, base string, free *atomic.Int64, sandbox bool) *storage.Manager {
+	t.Helper()
+	cache, config, other := filepath.Join(base, "cache"), filepath.Join(base, "config"), filepath.Join(base, "fiktiv-ssd")
+	for _, dir := range []string{cache, config, other} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := os.Open(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	mountID := fdMountID(t, d)
+	return storage.New(f.DB, storage.Options{CacheDir: cache, ConfigDir: config, Sandbox: sandbox,
+		MediaRoots: func(context.Context) ([]string, error) { return []string{f.MediaDir}, nil },
+		Free: func(string) (uint64, uint64, error) {
+			return uint64(max(free.Load(), 0)), uint64(liveStorageTotal), nil
+		},
+		Mounts: func() ([]storage.Mount, error) {
+			return []storage.Mount{{ID: -1, Device: "0:1", Root: "/", Point: "/", FSType: "ext4"},
+				{ID: mountID, Device: "0:2", Root: "/", Point: other, FSType: "ext4"}}, nil
+		},
+		Logger: vistest.Logger()})
+}
+
+// fdMountID is the id of the mount the open file f lies on (proc(5), fdinfo), as package storage
+// reads it.
+func fdMountID(t testing.TB, f *os.File) int {
+	t.Helper()
+	b, err := os.ReadFile("/proc/self/fdinfo/" + strconv.Itoa(int(f.Fd())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(line, "mnt_id:"); ok {
+			id, err := strconv.Atoi(strings.TrimSpace(v))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+	}
+	t.Fatal("fdinfo: no mount id")
+	return 0
 }
 
 // api returns the services as the API takes them.
@@ -144,6 +219,9 @@ type liveOptions struct {
 	notify *notify.Service
 	// images fetches the programme images (nil: none is fetched).
 	images catalog.Fetcher
+	// timeshift builds the location «Timeshift» and the pool of session buffers of stage 4 as in
+	// main, with these test values of the pool (Z-1); nil leaves both out, as before stage 4.
+	timeshift *timeshift.Options
 }
 
 // liveFixtureLookup resolves the hostnames of fixed targets in the fixture without DNS: only
@@ -201,6 +279,36 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	streams := live.New(lo)
 	running.s = streams
 	streams.Watch(cat)
+	// Stage 4 as in main: the location below a cache of its own (the base folder of the test),
+	// then the pool on it with the sessions as owners and the stream management as byte budget.
+	var (
+		space *storage.Manager
+		pool  *timeshift.Pool
+		other string
+		base  string
+		free  *atomic.Int64
+	)
+	if o.timeshift != nil {
+		var err error
+		if base, err = filepath.EvalSymlinks(t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		other = filepath.Join(base, "fiktiv-ssd")
+		free = &atomic.Int64{}
+		free.Store(liveStorageFree)
+		space = newLiveStorage(t, f, base, free, false)
+		if err := space.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		po := *o.timeshift
+		po.Space, po.Budget, po.Logger, po.Alive, po.OnRecover = space, streams, log, sess.BufferAlive, sess.RecoverBuffers
+		pool = timeshift.NewPool(po)
+		space.SetBuffers(pool)
+		sess.WithTimeshift(pool)
+		if _, err := pool.Sweep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cat.OnReceptionChange(func(c catalog.ReceptionChange) {
 		if c.SourceID != 0 {
 			streams.SourceTouched(c.SourceID)
@@ -236,7 +344,8 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		rem = reminder.New(reminder.Options{DB: f.DB, Channels: viewer, Programmes: guide, Notifier: o.notify, Queue: queue, Log: log})
 	}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: f.DB,
-		Containment: model.LiveContainment{Reason: "landlock_missing"}, EPG: epgSvc,
+		Containment: model.LiveContainment{Reason: "landlock_missing"}, EPG: epgSvc, Timeshift: liveAdminTimeshift(pool),
+		Storage:         liveAdminStorage(space),
 		RemindersPaused: func(ctx context.Context) (bool, error) { return queue.TypePaused(ctx, reminder.JobFire) }})
 	if adm != nil {
 		adm.WithLiveWatch(sess).WithLive(la)
@@ -244,21 +353,40 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 	if a != nil {
 		a.WithLiveRightRevoked(rights.Revoked).WithProfileDeletePrepare(rights.PrepareProfileDelete).
 			WithAccountDeletePrepare(rights.PrepareAccountDelete)
+		if pool != nil {
+			a.WithLiveTimeshiftRevoked(rights.TimeshiftRevoked)
+		}
+	}
+	if pool != nil {
+		if err := la.ApplyTimeshift(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{}, 2)
+	runs := 2
+	done := make(chan struct{}, 4)
 	go func() { _ = streams.Run(ctx); done <- struct{}{} }()
 	go func() { _ = sess.Run(ctx); done <- struct{}{} }()
+	if pool != nil {
+		runs += 2
+		go func() { space.Run(ctx); done <- struct{}{} }()
+		go func() { _ = pool.Run(ctx); done <- struct{}{} }()
+	}
 	t.Cleanup(func() {
 		cancel()
-		<-done
-		<-done
+		for range runs {
+			<-done
+		}
+		if pool != nil {
+			pool.Close()
+			space.Close()
+		}
 		if alerts != nil {
 			alerts.Wait()
 		}
 	})
 	return &liveServices{cat: cat, streams: streams, sess: sess, viewer: viewer, admin: la, rights: rights, epg: epgSvc, mapping: mapping,
-		guide: guide, rem: rem, alerts: alerts}
+		guide: guide, rem: rem, alerts: alerts, storage: space, pool: pool, storageOther: other, storageBase: base, free: free}
 }
 
 type fixtureRunning struct{ s *live.Service }
@@ -378,4 +506,20 @@ func seedLive(t testing.TB, f *vistest.Fixture, l *liveServices) {
 		groups[1].Name != "Sport" {
 		t.Fatalf("live fixture groups %+v", groups)
 	}
+}
+
+// liveAdminTimeshift and liveAdminStorage hand the services of stage 4 to live.AdminOptions as a true
+// nil without them, never a typed nil.
+func liveAdminTimeshift(p *timeshift.Pool) live.AdminTimeshift {
+	if p == nil {
+		return nil
+	}
+	return p
+}
+
+func liveAdminStorage(m *storage.Manager) live.AdminStorage {
+	if m == nil {
+		return nil
+	}
+	return m
 }

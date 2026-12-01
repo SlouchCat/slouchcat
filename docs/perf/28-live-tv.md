@@ -1,8 +1,8 @@
 # Konzept 28 «Live-TV»: Werte beim Bau
 
 Stand 30. November 2026, Stufe 1a «Sender schauen» (Zweig `claude/live-tv-sender`), Stufe H «Quellen im
-Heimnetz», Stufe 1b «Senderverwaltung erweitert», Stufe 2 «Programmzeitschrift» und Stufe 3 «Empfang und
-Umschalten» (Abschnitte unten). Die Messungen der Stufe V
+Heimnetz», Stufe 1b «Senderverwaltung erweitert», Stufe 2 «Programmzeitschrift», Stufe 3 «Empfang und
+Umschalten» und Stufe 4 «Persönliches Timeshift» (Abschnitte unten). Die Messungen der Stufe V
 (`docs/planning/28-live-tv/18-umsetzungsplan.md` Abschnitt 2.2, V-1 bis V-13) und die Messungen während des Baus
 (`17` Abschnitt 8.2: `05` M-1, M-6, M-7, M-8, M-22, `13` M-2, M-5, M-6) hat Marco am 29. November 2026 gestrichen
 (dritter Nachtrag zu Frage 37); sie sind kein Tor und hier **nicht** gemacht. Was unten steht, sind Werte, die beim
@@ -83,6 +83,20 @@ schreiben; sie belegen keinen Zielwert aus `05` 8.
 | Auswahl der nächsten Prüfung unter 10'000 Sendern | 0,6 ms, davon 0,2 µs unter der Sperre der Stromverwaltung | ein Lauf auf dem Entwicklungsrechner, kein Zielwert; Messweg nicht im Repo. Quelle: Bericht des Server-Agenten zum zweiten Review | Review-Fix |
 | Liste der Quellen mit 10'000 Sendern und 20 Quellen | 373 ms vor, 159 ms nach `55d46e63` (die zwei Zählabfragen laufen einmal für die Liste statt je Quelle) | gemessen vom zweiten Code-Review, nach dem Fix nicht nachgemessen. Quelle: Commit `55d46e63` | Review-Fix |
 
+### Stufe 4 «Persönliches Timeshift» (Zweig `claude/live-tv-timeshift`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner (28 Kerne) gegen den Simulator und einen
+nachgestellten freien Platz, kein Tor. V-7, `05` M-3, M-4, M-9, M-14, M-19, `10` M-1 bis M-3 und `13` M-3 sind
+gestrichen und **nicht gemessen**.
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Ende zu Ende gegen den Simulator (Prüfliste (1) bis (5), Stücke 2 s) | 31 s ohne `-race`; drei Läufe aller `TestLiveTimeshift…` der API unter `-race` 154 s | `go test -tags livetest ./internal/api -run TestLiveTimeshiftSim`, `-race -count=3 -run TestLiveTimeshift` | P9 |
+| e2e gegen den echten Server mit Simulator (Stücke 60 s) | 9 Tests in 1,0 min (Chromium 7, Firefox 2) | `task e2e:quick -- --project=firefox e2e/live-timeshift-server.spec.ts`, Port 9397 | P9 |
+| Paket `internal/api` ganz unter `-race` (Käfig, 24 Kerne, P5 lief daneben) | **604 s**, also knapp über der Vorgabefrist von `go test` (10 min); mit `-timeout 25m` grün. Das Task-Ziel hat eigene Fristen; keine Frist geändert | `go test -race -count=1 -timeout 25m ./internal/api/` | P9 |
+| Umschalten bis der alte Puffer gelöscht ist | unter 2 s (Grenze von `AK-L-010`) | `TestLiveTimeshiftSim`, e2e (3) | P9 |
+| Tests der API ohne Simulator mit dem echten Speicherort in der Fixture | `-run 'TestLive\|TestContract\|TestBinary\|TestXClients\|TestSandbox'` 44,7 s | ein Lauf ohne `-race` | P9 |
+
 **Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 mit Median und Streuung gegen echte Quellen
 (Stufe 3 hat nur die Haken), 20 Clients 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend
 (QSV, NVENC), Langläufe (72 Stunden, 7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari);
@@ -91,7 +105,9 @@ für Stufe H Paketverlust unter Last je Netzmodus (Bridge mit Port, «host», `m
 Stufe 2 die Zahlen von `AK-L-118` (Grösse und Zeit auf CT 190), `AK-L-304`, der CT-Teil von `AK-L-023` und die
 Laufzeit einer Erinnerung bis zum Gerät (`09` M-8, Push im Testbetrieb gesperrt); für Stufe 3 die Langläufe
 (`AK-L-103` 24 Stunden, `-305`, `-306` 72 Stunden und 7 Tage), 1'000 Wechsel auf CT (`-302`), Überlast (`13` M-7) und
-echte Anbieter mit nur einer Verbindung.
+echte Anbieter mit nur einer Verbindung; für Stufe 4 die Schreiblast und der Rückstau auf echten Datenträgern
+(SSD, HDD, Netzlaufwerk, `tmpfs`), der Neustart an einer Pufferposition (`10` M-2), Media3 und hls.js am Rand des
+Fensters (`05` M-3, M-4), 20 Zuschauer mit Puffer (`-300`), ein wirklich voller Datenträger.
 
 **Bekannte Grösse ohne Messung:** `getLivePlaySegment` liefert ein Segment als Kopie aus dem Ring (`[]byte`). Der
 Ring überschreibt sich laufend; eine Antwort, die während des Sendens aus dem Ring liest, müsste mitten im Segment

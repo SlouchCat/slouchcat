@@ -2561,7 +2561,8 @@
           "reminders_paused": "Hatırlatıcılar bekliyor: “Hatırlatıcıyı ilet” görev türü duraklatıldı.",
           "channel_deferred": "{{channel}} kanalı {{time}} saatinden beri ertelenmiş durumda: {{reason}} Slouchcat yer açılır açılmaz kanalı kendiliğinden başlatır.",
           "source_not_permitted_one": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
-          "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur."
+          "source_not_permitted_other": "“{{source}}” kaynağındaki {{count, number}} kanala izin verilmedi. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
+          "storage_problem": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bir sorun bildiriyor."
         },
         "link": {
           "diagnostics": "Tanılamayı aç",
@@ -2571,9 +2572,16 @@
           "mapping": "Eşleştirmeleri aç",
           "jobs": "Arka plan görevlerini aç",
           "streams": "Yayınları aç",
-          "reception": "Alımı aç"
+          "reception": "Alımı aç",
+          "storage": "Depolamayı aç"
         },
-        "all": "Canlı TV’de tümü"
+        "all": "Canlı TV’de tümü",
+        "storage": {
+          "low": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri neredeyse dolu.",
+          "full": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri dolu. Yeni ara bellek başlamıyor, canlı yayın sürüyor.",
+          "missing": "“Zaman kaydırma” depolama konumu {{time}} saatinden beri bulunamıyor. Yeni ara bellek başlamıyor, canlı yayın sürüyor.",
+          "unwritable": "“Zaman kaydırma” depolama konumuna {{time}} saatinden beri yazılamıyor. Yeni ara bellek başlamıyor, canlı yayın sürüyor."
+        }
       },
       "overview": {
         "title": "Canlı TV",
@@ -2595,7 +2603,10 @@
           "targetsNote_one": "{{number}} kaynakta",
           "targetsNote_other": "{{number}} kaynakta",
           "ingestsDeferred_one": "bunların {{number}} tanesi ertelendi",
-          "ingestsDeferred_other": "bunların {{number}} tanesi ertelendi"
+          "ingestsDeferred_other": "bunların {{number}} tanesi ertelendi",
+          "timeshift": "Zaman kaydırma",
+          "timeshiftNote_one": "{{number}} ara bellek çalışıyor",
+          "timeshiftNote_other": "{{number}} ara bellek çalışıyor"
         },
         "state": {
           "ready": "Hazır",
@@ -2620,7 +2631,9 @@
           "missing": "– (bu sistemde kullanılamıyor)",
           "precaution": "Önleyici alım",
           "precautionValue_one": "İzleyicisiz {{number}} giriş",
-          "precautionValue_other": "İzleyicisiz {{number}} giriş"
+          "precautionValue_other": "İzleyicisiz {{number}} giriş",
+          "timeshift": "Zaman kaydırma ara bellekleri",
+          "timeshiftOf": "Zaman kaydırma ara bellekleri: {{usage}}"
         },
         "epg": {
           "title": "Program verisi",
@@ -2959,6 +2972,12 @@
         "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
         "deleted": "“{{name}}” silindi.",
+        "blockedLocal_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
+        "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
+        "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
+        "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
+        "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
+        "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu.",
         "held": {
           "missing": "Yeni listede öncekine göre %{{share}} daha az kanal var. Slouchcat listeyi bekletti ve hiçbir kanalı gizlemedi.",
           "renamed_one": "Yeni listede {{before}} kanaldan {{after}} tanesinin adı aynı anda değişti. Slouchcat listeyi bekletti ve hiçbir şeyi değiştirmedi.",
@@ -2983,13 +3002,7 @@
         "wouldMissNote": "Bu kanallar yeni listede yok. Liste bekletildiği sürece izleyiciler onları görmeye devam eder.",
         "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
         "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir.",
-        "blockedLocal_one": "{{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyor.",
-        "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
-        "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
-        "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
-        "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
-        "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu."
+        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir."
       },
       "channels": {
         "title": "Kanallar",
@@ -3265,7 +3278,8 @@
         },
         "nextSource": "Kaynağı değiştir",
         "nextSourceLabel": "{{name}}: sonraki kaynağa geç",
-        "switching": "{{name}} sonraki kaynağa geçiyor."
+        "switching": "{{name}} sonraki kaynağa geçiyor.",
+        "shifted": "zaman kaydırmalı"
       },
       "diagnostics": {
         "title": "İzleme ve tanılama",
@@ -3396,6 +3410,15 @@
       "netTargets": {
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
+        "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
+        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
+        "takeSingle": "Hedef olarak al",
+        "takeNewSingle": "Yeni adresi al",
         "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
@@ -3582,16 +3605,7 @@
         "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
         "interfaceMissing": "Arabirim seçilmedi",
         "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
-        "summaryNoInterface": "arabirim eksik",
-        "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
-        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
-        "takeSingle": "Hedef olarak al",
-        "takeNewSingle": "Yeni adresi al"
+        "summaryNoInterface": "arabirim eksik"
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -4339,6 +4353,289 @@
         "stillWaiting_other": "{{number}} kanal hâlâ izin bekliyor.",
         "stillWaitingAll_one": "Kapalı olanlarla birlikte: {{number}}.",
         "stillWaitingAll_other": "Kapalı olanlarla birlikte: {{number}}."
+      },
+      "storage": {
+        "title": "Zaman kaydırma ve depolama",
+        "intro": "İzleyicilerin ne kadar geriye sarabileceği, ara belleklerinin ne kadar yer kapladığı ve nerede tutulduğu. Yalnızca toplamları görürsünüz, bir profilin ara belleğini asla.",
+        "tabs": {
+          "label": "Görünüm",
+          "timeshift": "Zaman kaydırma",
+          "storage": "Depolama"
+        },
+        "toStorage": "Depolamaya git",
+        "health": {
+          "ready": "Hazır",
+          "low": "Neredeyse dolu",
+          "full": "Dolu",
+          "missing": "Bulunamıyor",
+          "unwritable": "Yazılamıyor"
+        },
+        "problem": {
+          "low": {
+            "title": "“Zaman kaydırma” depolama konumu neredeyse dolu",
+            "body": "Boş alan rezerve yaklaşıyor. Yer açın ya da daha büyük bir sürücü seçin. Zaman kaydırma şimdilik normal çalışıyor."
+          },
+          "full": {
+            "title": "“Zaman kaydırma” depolama konumu dolu",
+            "body": "Boş alan rezerve ulaştı. Slouchcat en büyük ara bellekleri kısaltır, ancak asla 5 dakikanın altına indirmez. Her ara bellek için 5 dakikalık yer yoksa bazı ara bellekler sona erer ve bunlarda geride kalmış ya da duraklatmış olanlar canlı yayına geçer. Yeni izleyiciler zaman kaydırması olmadan izler. Canlı yayın sürer. Yer açın: 60 saniye boyunca yeterli yer olduğunda yeni ara bellekler kendiliğinden başlar."
+          },
+          "missing": {
+            "title": "“Zaman kaydırma” depolama konumu bulunamıyor",
+            "body": "Slouchcat klasörü, işaret dosyasını (Slouchcat klasörü bu dosyadan tanır) ya da kurulumun yapıldığı sürücüyü bulamıyor. Bir sürücü bağlı olmayabilir. Slouchcat ne alttaki diske ne de başka bir klasöre yazar. Herkes zaman kaydırması olmadan canlı izlemeye devam eder. Sürücü geri geldiğinde yeni ara bellekler 60 saniye sonra kendiliğinden başlar. Bir sürücü eksikse önce onu bağlayın. Yalnızca işaret dosyası eksikse, örneğin önbellek boşaltıldıktan sonra, konumu “Konumu değiştir…” ile yeniden kurun."
+          },
+          "unwritable": {
+            "title": "“Zaman kaydırma” depolama konumuna yazılamıyor",
+            "body": "Slouchcat klasörde dosya oluşturamıyor ve başka bir klasöre geçmiyor. Herkes zaman kaydırması olmadan canlı izlemeye devam eder. Klasörün izinlerini kontrol edin. Konum 60 saniye boyunca sorunsuz olduktan sonra yeni ara bellekler kendiliğinden başlar."
+          },
+          "notResponding": {
+            "title": "“Zaman kaydırma” depolama konumu yanıt vermiyor",
+            "body": "Sürücü 20 saniyeden uzun süredir yanıt vermiyor; örneğin takılan bir ağ paylaşımı. Bu sürede yeni ara bellek parçaları ve yeni ara bellekler oluşmaz. Canlı yayın sürer. Sürücü 75 saniyeden uzun süre yanıt vermezse konum eksik sayılır ve ara bellekleri sona erer."
+          }
+        },
+        "minutes_one": "{{count}} dakika",
+        "minutes_other": "{{count}} dakika",
+        "hours_one": "{{count}} saat",
+        "hours_other": "{{count}} saat",
+        "timeshift": {
+          "principleTitle": "Her izleyicinin kendi ara belleği vardır",
+          "principle": "Ara bellek, izleyici kanala girdiğinde başlar. Slouchcat onu kanal değişince ve oynatma bitince siler. Ortak ara bellek ve arşiv yoktur. Hızlı kanal geçişi için kullanılan kısa başlatma ara belleği (15 saniye, uzun segmentlerde 30 saniyeye kadar) bundan ayrıdır; uzunluğu ayarlanamaz.",
+          "figures": "Sayılarla zaman kaydırma",
+          "buffers": "Çalışan ara bellekler",
+          "buffersNote": "izleyici başına bir",
+          "used": "Kullanılan",
+          "usedNote": "en fazla {{cap}}",
+          "full": "Dolu bir ara bellek",
+          "fullValue": "yaklaşık {{size}}",
+          "fullNote": "8 Mbit/sn hızında {{duration}}",
+          "fits": "Toplam kapasite",
+          "fitsValue_one": "{{number}} dolu ara bellek",
+          "fitsValue_other": "{{number}} dolu ara bellek",
+          "fitsNote": "çalışan ara bellekler dahil, üst sınır ve alanla sınırlı",
+          "card": "Ayarlar",
+          "maxMinutes": "İzleyici başına en uzun zaman kaydırma",
+          "maxMinutesHelp": "Bir izleyici en fazla bu kadar geri sarabilir; kanala girdiği andan öncesine asla gidemez. Değişiklik hemen, çalışan ara belleklerde de geçerli olur.",
+          "factory": "{{value}} (varsayılan)",
+          "cap": "Tüm ara bellekler için üst sınır",
+          "capHelp": "Tüm ara bellekler birlikte en fazla bu kadar yer kaplar. Varsayılan, küçük olan değerdir: 50 GB ya da konum kurulurken boş olan alanın %20’si.",
+          "capFactory": "Varsayılan",
+          "capFactoryValue": "Varsayılan ({{size}})",
+          "capOwn": "Özel değer",
+          "capGb": "GB cinsinden özel üst sınır",
+          "capRoom": "Sürücüde ara bellekler için en fazla {{room}} yer var; rezerv zaten düşülmüş durumda.",
+          "capRange": "Üst sınırı GB olarak girin, en az {{min}}.",
+          "capAboveTitle": "Üst sınır, mevcut alandan büyük",
+          "capAbove": "Ara bellekler için yalnızca {{room}} yer var. Üst sınırı yine de kaydedebilirsiniz. Önce rezerv devreye girer: Slouchcat, boş kalması gereken alana asla yazmaz.",
+          "reached": "Üst sınıra ulaşıldığında",
+          "rights": "Zaman kaydırmayı kimler kullanabilir",
+          "rightsHelp": "Bunu hesap başına belirlersiniz; ana profil kendi profilleri adına karar verir.",
+          "rightsValue_one": "Canlı TV’li {{count}} hesaptan {{number}} tanesi",
+          "rightsValue_other": "Canlı TV’li {{count}} hesaptan {{number}} tanesi",
+          "toAccounts": "Hesaplara git",
+          "saved": "Zaman kaydırma kaydedildi.",
+          "missing": "Bu sunucu zaman kaydırma ayarlarını sunmuyor.",
+          "reachedSummary": "asla 5 dakikanın altına inmez, önce en büyük ara bellek",
+          "principleSummary": "izleyici başına bir ara bellek, arşiv yok",
+          "reachedShorten": "Slouchcat önce en büyük ara belleğin en eski parçasını siler, ardından yine o an en büyük olanınkini; hiçbir ara bellek 5 dakikanın altına inmez. Etkilenen izleyiciler daha kısa bir geri sarma sınırı görür.",
+          "reachedEnd": "Her ara bellek için 5 dakikalık yer yoksa Slouchcat bazı ara bellekleri en büyüğünden başlayarak sonlandırır. Bunlarda geride kalmış ya da duraklatmış olanlar canlı yayına geçer.",
+          "reachedWait": "Her ara bellek için 5 dakikalık yer var ama sonraki parça için yoksa Slouchcat yeniden yer açılana kadar yeni parça yazmaz. Ara bellek bunun için kısaltılmaz.",
+          "reachedNew": "Yeni izleyiciler yalnızca her ara bellek için 5 dakikalık yer ve biraz pay varsa ara bellek alır. Aksi halde zaman kaydırması olmadan izlerler; buna karşılık çalışan hiçbir ara bellek onlar yüzünden sona ermez.",
+          "reachedLive": "Canlı yayın her durumda sürer.",
+          "shorterTitle": "Çalışan ara bellekler kısalır",
+          "shorter": "Kaydettiğinizde Slouchcat çalışan ara belleklerde {{duration}} süresinden eski olan her şeyi siler.",
+          "capBelowTitle": "Üst sınır, ara belleklerin şu an kapladığı alanın altında",
+          "capBelow": "Ara bellekler {{used}} yer kaplıyor. Kaydettiğinizde Slouchcat en büyük ara bellekten başlayarak en eski parçaları siler; hiçbir ara bellek 5 dakikanın altına inmez. Bu yetmezse bazı ara bellekler sona erer. Canlı yayın sürer."
+        },
+        "location": {
+          "startBuffer": "Başlatma ara belleği",
+          "startBufferHelp": "Başlatma ara belleği her zaman bellekte durur. Yalnızca boyutu ayarlanabilir, bir depolama konumu yoktur.",
+          "changeSize": "Boyutu değiştir",
+          "place": "Konum",
+          "memory": "Sunucunun belleği",
+          "startBufferUsage": "Başlatma ara belleğinin kullanımı",
+          "timeshiftUsage": "Zaman kaydırma ara belleklerinin kullanımı",
+          "usageOf": "{{used}} / en fazla {{max}}",
+          "timeshift": "Zaman kaydırma",
+          "since": "{{state}}, {{time}} saatinden beri",
+          "kind": "Tür",
+          "kinds": {
+            "memory": "RAM diski (tmpfs)",
+            "network": "Ağ sürücüsü ({{type}})",
+            "unknown": "bilinmiyor",
+            "local": "Yerel sürücü ({{type}})"
+          },
+          "free": "Sürücüde boş",
+          "freeOf": "{{total}} içinden {{free}}",
+          "reserve": "Rezerv (her zaman boş kalır)",
+          "buffers": "Çalışan ara bellekler",
+          "lastCheck": "Son denetim",
+          "check": "Denetle",
+          "checking": "Denetleniyor…",
+          "checked": "“Zaman kaydırma” depolama konumu denetlendi: {{state}}.",
+          "change": "Konumu değiştir…",
+          "changeCap": "Üst sınırı değiştir",
+          "none": "Zaman kaydırma için bir depolama konumu kurulmamış. Yeni izleyiciler zaman kaydırması olmadan izler. Bir klasör seçin.",
+          "notResponding": "Yanıt vermiyor"
+        },
+        "limits": {
+          "title": "Rezerv ve dolu sürücüler",
+          "summary": "{{reserve}} boş kalır",
+          "reserve": "Rezerv, sunucunun ve diğer programların çalışmaya devam edebilmesi için sürücüde her zaman boş kalan alandır. Bunu “Sınırlar” altında ayarlarsınız; varsayılan olarak 5 GB ile sürücünün %5’inden büyük olanıdır. Bunun altında Slouchcat yeni ara bellek parçaları yazmaz: en büyük ara bellekleri kısaltır, asla 5 dakikanın altına indirmez; bu da yetmezse bazı ara bellekler sona erer.",
+          "warn": "Slouchcat, boş alan rezerv ile sürücünün ek %10’unun toplamının altına düştüğünde uyarır. Bu eşik sabittir.",
+          "fallback": "Slouchcat yalnızca seçtiğiniz klasöre yazar. Klasör doluysa ya da yoksa başka bir yere geçmez: canlı yayın zaman kaydırması olmadan sürer ve yöneticilere bir bildirim gider."
+        },
+        "reserve": {
+          "title": "Sınırlar",
+          "bytes": "Her zaman boş bırak: zaman kaydırma, GB",
+          "bytesHelp": "Varsayılan 5 GB. İki değerden büyük olan boş kalır.",
+          "pct": "Her zaman boş bırak: zaman kaydırma, sürücünün %’si",
+          "pctHelp": "Varsayılan %5. 0 ile 50 arasında bir tam sayı.",
+          "inForce": "Bu sürücüde böylece {{size}} boş kalır.",
+          "range": "GB’yi 0’dan başlayan bir sayı olarak (en fazla üç ondalık basamak), payı ise 0 ile {{max}} arasında bir tam sayı olarak girin.",
+          "saved": "Zaman kaydırma rezervi kaydedildi.",
+          "noRoomTitle": "Bu rezervin üstünde zaman kaydırma için yer kalmıyor",
+          "noRoom": "Yeni izleyiciler bu durumda zaman kaydırması olmadan izler ve çalışan ara belleklere yeni parça yazılmaz.",
+          "noneTitle": "Rezerv yok",
+          "none": "0 GB ve %0 ile zaman kaydırma sürücünün tamamını doldurabilir. Klasör önbellekteyse filmlerin dönüştürülmesine ve indirmelere de yer kalmaz."
+        },
+        "cleanup": {
+          "title": "Temizle",
+          "none": "Sahipsiz dosya yok",
+          "orphans": "Sahipsiz dosyalar: {{size}}",
+          "last": "en son {{time}}",
+          "body": "Bir çökmenin ardından ara bellek dosyaları kalabilir. Slouchcat bunları başlarken, aksi halde oynatma olmadan 60 saniye geçince kendiliğinden siler. Çalışan ara belleklere ve başkalarına ait dosyalara asla dokunmaz.",
+          "run": "Şimdi temizle",
+          "running": "Temizleniyor…",
+          "done_one": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
+          "done_other": "{{number}} sahipsiz ara bellek silindi ({{size}}).",
+          "doneNone": "Temizlenecek bir şey yoktu.",
+          "notResponding": "Bir depolama konumu yanıt vermedi. Orada hâlâ dosyalar olabilir; Slouchcat konum yeniden yanıt verir vermez bunları temizler."
+        },
+        "move": {
+          "title": "“Zaman kaydırma” depolama konumunu değiştir",
+          "stepsLabel": "Adımlar",
+          "steps": {
+            "folder": "Yeni klasör",
+            "checks": "Denetimler",
+            "contents": "Çalışan ara bellekler",
+            "confirm": "Onayla"
+          },
+          "heading": "Adım {{n}} / {{total}} · {{step}}",
+          "folderHelp": "Kapsayıcıda yazılabilir olarak bağlanan klasörler seçilebilir. Slouchcat, bir şey değişmeden önce seçilen klasörü denetler.",
+          "folders": "Zaman kaydırma için klasörler",
+          "current": "geçerli konum",
+          "freeOn": "{{free}} boş",
+          "empty": "Klasör bulunamadı.",
+          "onlyCurrent": "Kapsayıcıda yazılabilir olarak bağlı başka klasör yok. Compose dosyasında bir klasör bağlayın ve kapsayıcıyı yeniden başlatın.",
+          "sandboxTitle": "Test modunda yalnızca önbellek klasörü kullanılabilir",
+          "sandbox": "Bu sunucu bir kopyadır. Asıl sunucunun klasörlerine hiç dokunmaması için zaman kaydırma burada yalnızca bu sunucunun önbellek klasörünü kullanabilir.",
+          "checking": "Slouchcat klasörü denetliyor…",
+          "allPassed": "Tüm denetimler başarılı.",
+          "passedWithHint": "Tüm denetimler başarılı, bir not var.",
+          "failed_one": "{{number}} denetim başarısız.",
+          "failed_other": "{{number}} denetim başarısız.",
+          "result": {
+            "ok": "Başarılı:",
+            "failed": "Başarısız:",
+            "warning": "Başarılı, not var:",
+            "skipped": "Denetlenmedi:",
+            "doubt": "Kanıtlanamıyor:"
+          },
+          "check": {
+            "writable": "Klasör var ve yazılabilir",
+            "space": "Yeterli boş alan var",
+            "kind": "Sürücü türü tanındı",
+            "mounted": "Sürücü bağlı",
+            "not_media": "Ne bir medya klasörü ne de /config",
+            "not_same": "Geçerli konum değil",
+            "other": "Başka denetim ({{name}})"
+          },
+          "spaceDetail": "{{free}} boş, bunun {{reserve}} kadarı her zaman boş kalır",
+          "whyTitle": "Neler yapabilirsiniz",
+          "again": "Yeniden denetle",
+          "code": {
+            "missing": "Slouchcat klasörü bulamıyor ya da açamıyor.",
+            "unwritable": "Slouchcat klasörde dosya oluşturamıyor.",
+            "below_reserve": "Boş alan rezervi aşmıyor.",
+            "not_mounted": "Burada bağlı bir sürücü yok. Slouchcat alttaki diske asla yazmaz.",
+            "media": "Klasör, bir kitaplığın klasörüyle çakışıyor.",
+            "config": "Klasör /config ile çakışıyor.",
+            "same": "Zaman kaydırma zaten bu klasörü kullanıyor, başka bir yol üzerinden de olsa.",
+            "other": "Denetim başarısız ({{code}}).",
+            "other_server": "Klasörde başka bir depolama konumuna, büyük olasılıkla başka bir sunucuya ait ara bellekler var.",
+            "not_responding": "Sürücü 20 saniyedir yanıt vermiyor.",
+            "belowReserveNumbers": "Yalnızca {{free}} boş, ancak {{reserve}} her zaman boş kalmalı."
+          },
+          "tmpfsTitle": "RAM diski: yalnızca kısa ara bellekler ve az izleyici için",
+          "tmpfs": "İçeriği kapsayıcının bellek kullanımına dahildir. {{size}} alanın {{room}} kadarı rezervin üstünde kalır ve üst sınır {{cap}} kadarına izin verir. Bu, 8 Mbit/sn hızında tüm izleyiciler için toplam yaklaşık {{minutes}} dakikaya yeter.",
+          "networkTitle": "Ağ sürücüsü: mümkün, ama önerilmez",
+          "network": "Bağlantı bir an kesilirse ara bellekte boşluk oluşur. Sunucuda bir SSD önerilir.",
+          "contents": "Çalışan ara bellekler bitene kadar eski konumda kalır. Yenileri yeni konumda oluşur.",
+          "capAgain": "Varsayılan üst sınır geçerliyse Slouchcat bunu yeni konum için yeniden hesaplar.",
+          "old": "Önceki konum",
+          "new": "Yeni konum",
+          "confirm": "Zaman kaydırma bundan sonra yeni ara belleklerini şu klasöre yazar:",
+          "next": "İleri",
+          "submit": "Konumu değiştir",
+          "submitting": "Değiştiriliyor…",
+          "done": "Zaman kaydırma artık {{path}} klasörünü kullanıyor.",
+          "notCandidate": "Bu klasör artık seçilemiyor. Geri dönüp yeniden seçin.",
+          "changed": "Klasör artık denetimleri geçemiyor. Geri dönüp yeniden denetleyin.",
+          "skippedDetail": "Başka bir denetim başarısız olduğu için denetlenmedi",
+          "renew": {
+            "label": "Burada yeniden kur",
+            "check": "Konum bulunamıyor ve yeniden kurulabilir",
+            "contents": "Slouchcat bu klasörde yeni bir işaret dosyası, yani klasörü tanımasını sağlayan küçük bir dosya oluşturur. Eksik konumda zaten hiçbir ara bellek çalışmıyor. Konum 60 saniye boyunca sorunsuz olduktan sonra yeni ara bellekler kendiliğinden başlar.",
+            "confirm": "Slouchcat zaman kaydırmayı şu klasörde yeniden kurar:",
+            "submit": "Yeniden kur",
+            "submitting": "Kuruluyor…",
+            "done": "Zaman kaydırma {{path}} içinde yeniden kuruldu.",
+            "title": "“Zaman kaydırma” depolama konumunu yeniden kur",
+            "steps": {
+              "folder": "Klasör",
+              "checks": "Denetimler",
+              "contents": "Ne olacak",
+              "confirm": "Yeniden kur"
+            }
+          },
+          "fix": {
+            "missing": "Klasörü oluşturun ya da kapsayıcıya bağlayın, sonra yeniden denetleyin.",
+            "unwritable": "Klasörün izinlerini ve salt okunur bağlanıp bağlanmadığını kontrol edin.",
+            "below_reserve": "Sürücüde yer açın, rezervi “Sınırlar” altında düşürün ya da daha büyük bir sürücü seçin.",
+            "not_mounted": "Sürücüyü bağlayın ve kapsayıcıda kullanılabilir yapın, sonra yeniden denetleyin.",
+            "media": "Kitaplıkların dışında bir klasör seçin.",
+            "config": "/config dışında bir klasör seçin.",
+            "same": "Burada hiçbir şey değişmez. Başka bir klasör seçin.",
+            "other_server": "Başka bir klasör seçin. Slouchcat, başka bir konuma ait ara bellekler içeren bir klasörü onayla bile asla devralmaz.",
+            "not_responding": "Sürücüye ya da ağ paylaşımına olan bağlantıyı kontrol edin, sonra yeniden denetleyin.",
+            "other": "Sorunu sunucuda giderip yeniden denetleyin ya da başka bir klasör seçin."
+          },
+          "notResponding": "Sürücü yanıt vermiyor. Bağlantıyı, ardından klasörü yeniden denetleyin.",
+          "notRespondingNote": "yanıt vermiyor",
+          "needsConfirmation": "Her şey kanıtlanamıyor. Klasör için onayınız gerekiyor.",
+          "renewal": {
+            "titleDrive": "Doğru sürücü bağlı mı?",
+            "titleMarker": "Klasör başka bir depolama konumuna ait",
+            "reason": {
+              "no_proof": "Slouchcat’in klasörü tanıdığı işaret dosyası eksik. Sürücünün türü ve aygıt numarası eşleşiyor, ancak bu hiçbir şey kanıtlamaz: başka bir disk de bu numarayı almış olabilir.",
+              "other_device": "İşaret dosyası eksik ve sürücünün aygıt numarası kurulumdakinden farklı. Bu başka bir disk ya da yeniden bağlanmış aynı disk olabilir.",
+              "other_file_system": "Dosya sistemi kurulumdakinden farklı. Bir ağ sürücüsü eksik olduğunda ve altındaki yerel disk göründüğünde genellikle böyle olur.",
+              "other_marker": "Klasörde başka bir depolama konumunun, büyük olasılıkla başka bir sunucunun işaret dosyası var. İçinde ara bellek yok.",
+              "other": "Klasörün kurulumdakiyle aynı olduğu kesin değil."
+            },
+            "now": "Şu anki dosya sistemi",
+            "before": "Kurulumdaki dosya sistemi",
+            "warnTitle": "Sürücü mü eksik? Önce bağlayın, yeniden kurmayın.",
+            "warn": "Bir sürücü eksikse bu klasör, altındaki disktir. Sürücüyü bağlayıp yeniden denetleyin. Yalnızca doğru klasör tam olarak buysa onaylayın.",
+            "confirmLabel": "Onay",
+            "confirm": "Bu, doğru sürücüdeki doğru klasör. Slouchcat onu zaman kaydırma için kurabilir.",
+            "required": "Önce doğru sürücünün bağlı olduğunu onaylayın.",
+            "changed": "Klasör denetimden bu yana değişti; örneğin bir sürücü bağlandı. Klasörü yeniden denetleyin.",
+            "markerWarnTitle": "Klasörü başka bir sunucu hâlâ kullanıyor mu?",
+            "markerWarn": "Öyleyse başka bir klasör seçin. Yalnızca artık kimse ona ihtiyaç duymuyorsa onaylayın.",
+            "rowDrive": "Doğru sürücü olup olmadığı kanıtlanamıyor.",
+            "rowMarker": "Klasörde başka bir depolama konumunun işaret dosyası var."
+          }
+        }
       }
     },
     "editor": {
@@ -6273,6 +6570,9 @@
       },
       "liveReception": {
         "title": "Alım"
+      },
+      "liveStorage": {
+        "title": "Zaman kaydırma ve depolama"
       }
     },
     "server": {
@@ -7273,7 +7573,14 @@
         "chip": "Canlı TV",
         "help": "Hesap Canlı TV’yi kullanabilir. Profilleri için ana profil karar verir.",
         "revoke": "Profillerin süren Canlı TV oynatmaları kaydederken sona erer.",
-        "noAgeCheck": "Canlı TV’de yaş denetimi yoktur. Ana profil izin verirse yaş sınırı olan profiller tüm kanalları görür."
+        "noAgeCheck": "Canlı TV’de yaş denetimi yoktur. Ana profil izin verirse yaş sınırı olan profiller tüm kanalları görür.",
+        "on": "açık",
+        "off": "kapalı",
+        "summaryOn": "açık · Zaman kaydırma {{state}}",
+        "timeshift": "Zaman kaydırma",
+        "timeshiftHelp": "Duraklatma ve izleyicinin kanala girdiği ana kadar geri sarma.",
+        "timeshiftLocked": "Zaman kaydırma için “Canlı TV” gerekir. Önce Canlı TV’yi açın.",
+        "timeshiftRevoke": "Kaydederken Slouchcat profillerin çalışan ara belleklerini siler. O sırada izleyenler canlı izlemeye devam eder."
       }
     },
     "backup": {
@@ -10822,6 +11129,8 @@
       "keys": {
         "title": "Canlı oynatıcıdaki tuşlar",
         "zap": "Sonraki veya önceki kanal, ayrıca Page Up ve Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Bu numaralı kanal",
         "list": "Kanal listesi",
         "info": "Şimdi ve sıradaki bilgisi",
@@ -10832,13 +11141,32 @@
         "quality": "Kalite",
         "help": "Bu yardım",
         "back": "Menüyü kapatır, yoksa oynatıcıdan çıkar",
-        "guide": "Görüntünün üzerinde yayın akışı"
+        "guide": "Görüntünün üzerinde yayın akışı",
+        "pause": "Duraklat veya sürdür, boşluk tuşuyla da",
+        "seek": "10 saniye geri veya ileri, Shift ile 60 saniye",
+        "toLive": "Canlıya dön, End tuşuyla da"
       },
       "listFiltered": "Filtrelenmiş liste",
       "audioButton": "Ses: {{track}}",
       "qualityButton": "Kalite: {{quality}}",
       "audioOmitted": "Bu kanalın sesi dönüştürme gerektiriyor ve bunun için gereken yalıtım bu sunucuda kullanılamıyor. Görüntü sessiz oynatılıyor.",
-      "guide": "Yayın akışı"
+      "guide": "Yayın akışı",
+      "seekBar": "Zaman kaydırma",
+      "position": "{{time}}, canlının {{offset}} gerisinde",
+      "positionLive": "{{time}}, canlı",
+      "positionPaused": "{{time}}, duraklatıldı, canlının {{offset}} gerisinde",
+      "shiftedPill": "−{{offset}} · Canlıya dön",
+      "shiftedLabel": "{{pill}}, canlının {{offset}} gerisinde",
+      "pausedPill": "Duraklatıldı · −{{offset}}",
+      "pausedLabel": "{{pill}}, canlının {{offset}} gerisinde, canlıya dön",
+      "sinceMax": "{{time}} itibarıyla (en fazla {{duration}})",
+      "liveEdge": "Canlı {{time}}",
+      "positionAt": "Oynatma konumu {{time}}",
+      "programmeFrom": "{{time}} başlangıçlı {{title}}",
+      "later": "{{time}} (daha sonra)",
+      "programmeProgress": "Programın ilerlemesi",
+      "seeking": "{{time}} konumuna atlanıyor…",
+      "shortened": "Zaman kaydırma kısaltıldı: artık {{time}} konumuna kadar geri gidilebilir."
     },
     "errors": {
       "unreachable": "{{channel}} şu anda erişilemiyor. Slouchcat denemeye devam ediyor.",
@@ -10868,9 +11196,13 @@
     "zap": {
       "confirm": "Canlının {{offset}} gerisindesiniz. Kanal değiştirmek bunu siler.",
       "pressAgain": "Değiştirmek için tekrar basın",
+      "pressKeyAgain": "Değiştirmek için tekrar basın: {{key}}",
       "switch": "Değiştir",
       "stay": "Kal",
-      "dontAsk": "Bir daha sorma"
+      "dontAsk": "Bir daha sorma",
+      "title": "{{channel}} kanalına geçilsin mi?",
+      "confirmPaused": "Oynatma duraklatıldı, canlının {{offset}} gerisinde. Kanal değiştirmek bunu siler.",
+      "thisDevice": "Yalnızca bu cihazda geçerlidir."
     },
     "rec": {
       "record": "Kaydet",
@@ -10963,7 +11295,8 @@
         "body": "{{name}} bundan sonra tüm kanalları ve programları yaş denetimi olmadan görecek.",
         "action": "Aç",
         "cancel": "İptal"
-      }
+      },
+      "summaryTimeshift": "Zaman kaydırma: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK bir satırı alır. ↑ ve ↓ ile taşıyın, OK bırakır, Geri iptal eder.",

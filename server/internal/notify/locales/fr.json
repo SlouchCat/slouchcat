@@ -85,5 +85,17 @@
   "live_deferred_memory": "La chaîne {{channel}} est reportée depuis {{time}} : elle n’a pas pu démarrer, car le système d’exploitation manque de mémoire. Slouchcat la démarre de lui-même dès qu’il y a de la place.",
   "live_deferred_yielded": "La chaîne {{channel}} est reportée depuis {{time}} : elle tournait sans spectateur et a laissé la place à un nouveau spectateur. Slouchcat la redémarre de lui-même dès qu’il y a de la place.",
   "live_deferred_start_subject": "Chaînes permanentes reportées après le démarrage",
-  "live_deferred_start_body": "Après le démarrage du serveur, des chaînes permanentes sont reportées (nombre : {{count}}). Elles n’ont pas encore pu démarrer ; Slouchcat les démarre de lui-même dès qu’il y a de la place ou que leur source accepte une connexion."
+  "live_deferred_start_body": "Après le démarrage du serveur, des chaînes permanentes sont reportées (nombre : {{count}}). Elles n’ont pas encore pu démarrer ; Slouchcat les démarre de lui-même dès qu’il y a de la place ou que leur source accepte une connexion.",
+  "live_storage_low_subject": "TV en direct : emplacement de stockage « Timeshift » presque plein",
+  "live_storage_low_body": "Depuis {{time}}, l’emplacement de stockage « Timeshift » n’a plus que {{free}} libres ; la réserve est de {{reserve}}. Timeshift fonctionne encore normalement. Libérez de l’espace ou choisissez un volume plus grand dans Administration › TV en direct › Timeshift et stockage.",
+  "live_storage_full_subject": "TV en direct : emplacement de stockage « Timeshift » plein",
+  "live_storage_full_body": "L’emplacement de stockage « Timeshift » est plein depuis {{time}} : {{free}} libres, la réserve est de {{reserve}}. Slouchcat raccourcit les plus grands tampons, mais aucun en dessous de 5 minutes ; si cela ne suffit pas, il arrête certains tampons. Les nouveaux spectateurs regardent sans décalage temporel. La lecture en direct continue. Libérez de l’espace : dès qu’il y a assez de place pendant 60 secondes, de nouveaux tampons démarrent d’eux-mêmes.",
+  "live_storage_missing_subject": "TV en direct : emplacement de stockage « Timeshift » introuvable",
+  "live_storage_missing_body": "L’emplacement de stockage « Timeshift » est introuvable depuis {{time}} ; un disque n’est peut-être pas monté. Slouchcat n’écrit dans aucun autre dossier, et chacun continue de regarder en direct sans décalage temporel. Dès que l’emplacement est de retour, de nouveaux tampons démarrent d’eux-mêmes après 60 secondes. Plus d’informations dans Administration › TV en direct › Timeshift et stockage.",
+  "live_storage_unwritable_subject": "TV en direct : emplacement de stockage « Timeshift » non accessible en écriture",
+  "live_storage_unwritable_body": "Depuis {{time}}, Slouchcat ne peut pas créer de fichiers dans l’emplacement de stockage « Timeshift » et ne se rabat sur aucun autre dossier ; chacun continue de regarder en direct sans décalage temporel. Vérifiez les droits du dossier dans Administration › TV en direct › Timeshift et stockage.",
+  "live_storage_media_subject": "TV en direct : l’emplacement de stockage « Timeshift » se trouve dans un dossier de médias",
+  "live_storage_media_body": "Depuis {{time}}, l’emplacement de stockage « Timeshift » se trouve dans un dossier de médias ou dans le dossier de configuration, ou en contient un. Slouchcat n’y écrit plus rien et ne se rabat sur aucun autre dossier ; chacun continue de regarder en direct sans décalage temporel. Choisissez un autre emplacement dans Administration › TV en direct › Timeshift et stockage, ou retirez le dossier de la bibliothèque.",
+  "live_storage_gb": "{{count}} Go",
+  "live_storage_mb": "{{count}} Mo"
 }

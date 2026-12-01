@@ -16,6 +16,8 @@ function attentionHref(entry: LiveAttention): string {
   if (entry.kind === 'reminders_paused') return `${paths.adminJobs}?tab=livetv`;
   // A deferred permanent channel (stage 3): the receivers, where it shows with its cause.
   if (entry.kind === 'channel_deferred') return paths.adminLiveStreams;
+  // The location of Timeshift (stage 4): its card on LA-16.
+  if (entry.kind === 'storage_problem') return `${paths.adminLiveStorage}?tab=storage`;
   if (
     (entry.kind === 'channel_disturbed' || entry.kind === 'multicast_no_packets') &&
     entry.channelId !== undefined
@@ -45,6 +47,7 @@ const LINK_KEY = {
   reminders_paused: 'admin.live.attention.link.jobs',
   channel_deferred: 'admin.live.attention.link.streams',
   source_not_permitted: 'admin.live.netTargets.free',
+  storage_problem: 'admin.live.attention.link.storage',
 } as const;
 
 /**

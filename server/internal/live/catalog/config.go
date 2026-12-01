@@ -22,6 +22,9 @@ const (
 
 var alertMinutes = []int{5, 10, 15, 30, 60}
 
+// timeshiftMinutes are the choices of the longest time shift (04 14.6, 15 LA-15).
+var timeshiftMinutes = []int{15, 30, 60, 120, 240}
+
 // defaultStrategies are the values of LiveConfig.DefaultStrategy: «Standard» is no default itself.
 var defaultStrategies = []string{model.LiveStrategyOnDemand, model.LiveStrategyPermanent, model.LiveStrategyAutomatic,
 	model.LiveStrategyScheduled}
@@ -32,7 +35,28 @@ func (s *Service) Config(ctx context.Context) (model.LiveConfig, error) {
 	if err != nil {
 		return model.LiveConfig{}, fmt.Errorf("get live config: %w", err)
 	}
-	return s.configModel(c), nil
+	out := s.configModel(c)
+	if out.EffectiveTimeshiftCapBytes, err = s.timeshiftCap(ctx, out.TimeshiftCapBytes); err != nil {
+		return model.LiveConfig{}, err
+	}
+	return out, nil
+}
+
+// timeshiftCap is the cap over all session buffers in force: the setting, else the factory cap the
+// location «Timeshift» computed when it was set up (live_storage.cap_bytes, W-7); 0 while the
+// location has no row or no factory cap.
+func (s *Service) timeshiftCap(ctx context.Context, setting int64) (int64, error) {
+	if setting > 0 {
+		return setting, nil
+	}
+	loc, err := s.read.GetLiveStorageActive(ctx, model.LiveStorageRoleTimeshift)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("get live storage timeshift: %w", err)
+	}
+	return loc.CapBytes.Int64, nil
 }
 
 func (s *Service) configModel(c liveq.LiveConfig) model.LiveConfig {
@@ -46,6 +70,9 @@ func (s *Service) configModel(c liveq.LiveConfig) model.LiveConfig {
 		DefaultStrategy: c.DefaultStrategy, DefaultScheduleID: c.DefaultScheduleID.Int64, Preload: c.PreloadGlobal == 1,
 		PreloadPerDirection: int(c.PreloadPerDirection), PreloadMax: int(c.PreloadMax), AutomaticKeep: int(c.AutomaticKeep),
 		AutomaticFavorites: c.AutomaticFavorites == 1, IdleCheckHours: int(c.IdleCheckHours.Int64), CheckOthers: c.IdleCheckOthers == 1,
+		// Stage 4 (contract 1.51.0, 07 3.1, LA-15): the longest time shift and the own cap (0 = the
+		// factory cap of the location).
+		TimeshiftMaxMinutes: int(c.TimeshiftMaxMinutes), TimeshiftCapBytes: c.TimeshiftCapBytes.Int64,
 	}
 	if c.RingBudgetMb.Valid {
 		out.RingBudgetMB = int(c.RingBudgetMb.Int64)
@@ -65,7 +92,10 @@ func (s *Service) autoRingMB() int {
 // UpdateConfig changes the given settings; a value out of range is a *model.ValidationError
 // (the field name of the contract, code out_of_range). RingBudgetMB 0 means automatic. Stage 3:
 // the default strategy scheduled needs a schedule (defaultScheduleId required or not_found), any
-// other default drops it; IdleCheckHours 0 turns the checks off. Every change is told to the live
+// other default drops it; IdleCheckHours 0 turns the checks off. Stage 4: TimeshiftMaxMinutes one
+// of 15, 30, 60, 120, 240 and TimeshiftCapBytes any number of bytes, 0 for the factory cap (fields
+// timeshift.maxMinutes and timeshift.capBytes); a cap above the free space is stored, the page warns.
+// The session buffers take them through the caller (live.Admin). Every change is told to the live
 // service (ReceptionChange for every channel), which applies it within 5 s and ends no playback.
 func (s *Service) UpdateConfig(ctx context.Context, u model.LiveConfigUpdate) (model.LiveConfig, error) {
 	err := s.inTx(ctx, func(q *liveq.Queries) error {
@@ -101,6 +131,7 @@ func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u
 		DefaultStrategy: cur.DefaultStrategy, DefaultScheduleID: cur.DefaultScheduleID, PreloadGlobal: cur.PreloadGlobal,
 		PreloadPerDirection: cur.PreloadPerDirection, PreloadMax: cur.PreloadMax, AutomaticKeep: cur.AutomaticKeep,
 		AutomaticFavorites: cur.AutomaticFavorites, IdleCheckHours: cur.IdleCheckHours, IdleCheckOthers: cur.IdleCheckOthers,
+		TimeshiftMaxMinutes: cur.TimeshiftMaxMinutes, TimeshiftCapBytes: cur.TimeshiftCapBytes,
 	}
 	var verr *model.ValidationError
 	set := func(field string, v *int, lo, hi int, dst *int64) {
@@ -163,6 +194,7 @@ func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u
 			verr = verr.Add("idleCheckHours", "out_of_range")
 		}
 	}
+	verr = timeshiftUpdate(&p, u, verr)
 	verr, err := defaultReception(ctx, q, &p, u, verr)
 	if err != nil {
 		return p, err
@@ -171,6 +203,29 @@ func configUpdate(ctx context.Context, q *liveq.Queries, cur liveq.LiveConfig, u
 		return p, verr
 	}
 	return p, nil
+}
+
+// timeshiftUpdate sets the longest time shift and the cap of u in p (stage 4, CHECK of migration
+// 00098: a cap NULL or above 0).
+func timeshiftUpdate(p *liveq.UpdateLiveConfigParams, u model.LiveConfigUpdate, verr *model.ValidationError) *model.ValidationError {
+	if m := u.TimeshiftMaxMinutes; m != nil {
+		if !slices.Contains(timeshiftMinutes, *m) {
+			verr = verr.Add("timeshift.maxMinutes", "out_of_range")
+		} else {
+			p.TimeshiftMaxMinutes = int64(*m)
+		}
+	}
+	if c := u.TimeshiftCapBytes; c != nil {
+		switch {
+		case *c < 0:
+			verr = verr.Add("timeshift.capBytes", "out_of_range")
+		case *c == 0:
+			p.TimeshiftCapBytes = sql.NullInt64{}
+		default:
+			p.TimeshiftCapBytes = sql.NullInt64{Int64: *c, Valid: true}
+		}
+	}
+	return verr
 }
 
 // defaultReception sets the default strategy and its schedule of u in p (CHECK of migration

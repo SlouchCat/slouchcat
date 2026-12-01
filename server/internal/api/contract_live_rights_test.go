@@ -3,12 +3,15 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 )
 
 // Contract 1.46.0 (concept 28 stage 1a): the switch «Live-TV» of account, profile and invitation
 // and the decision SessionInfo.live (rule 12). The server decides: effective only with both
-// switches; a profile may keep its switch beyond the account's, then it is capped (liveCapped).
+// switches; a profile may keep its switch beyond the account's, then it is capped (liveCapped). Only
+// the value tv counts here: since contract 1.51.0 liveCapped also names timeshift, which the
+// fixture's accounts do not have.
 func TestContractLiveRights(t *testing.T) {
 	pf := newProfileFixture(t)
 	f, h := pf.f, pf.h
@@ -70,7 +73,7 @@ func TestContractLiveRights(t *testing.T) {
 		t.Errorf("owner with the account's switch = %v %q", tv, reason)
 	}
 	// The primary profile sets the profiles' switches; the rating stays out of it.
-	if code, p := patchProfile("p18", f.P18.ID, `{"canLiveTv":true}`); code != http.StatusOK || p.CanLiveTv == nil || !*p.CanLiveTv || len(p.LiveCapped) != 0 {
+	if code, p := patchProfile("p18", f.P18.ID, `{"canLiveTv":true}`); code != http.StatusOK || p.CanLiveTv == nil || !*p.CanLiveTv || slices.Contains(p.LiveCapped, "tv") {
 		t.Fatalf("own profile on = %d %+v", code, p)
 	}
 	if tv, reason := session("p18"); !tv || reason != "" {
@@ -88,7 +91,7 @@ func TestContractLiveRights(t *testing.T) {
 	}
 	// Beyond the cap: the guest account has no switch, its primary profile may store its own.
 	if code, p := patchProfile("pg", f.PG.ID, `{"canLiveTv":true}`); code != http.StatusOK || !*p.CanLiveTv ||
-		len(p.LiveCapped) != 1 || p.LiveCapped[0] != "tv" {
+		!slices.Contains(p.LiveCapped, "tv") {
 		t.Errorf("guest profile beyond the cap = %d %+v", code, p)
 	}
 	if tv, reason := session("pg"); tv || reason != "account_not_allowed" {

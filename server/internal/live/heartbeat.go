@@ -54,6 +54,11 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	}
 	t := ss.cur
 	ss.mu.Unlock()
+	if t != nil && t.buf != nil && !session.LiveRights().Timeshift {
+		// Only «Timeshift» went: the buffer goes, the playback stays (a heartbeat is at most 10 s
+		// away, the hook of auth comes first).
+		s.dropTimeshift(func(o *liveSession) bool { return o == ss })
+	}
 	if err := s.recheck(ctx, ss); err != nil {
 		return model.LiveHeartbeat{}, err
 	}
@@ -70,9 +75,31 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 	if t != nil {
 		st := t.status()
 		out.State, out.StartingReason, out.StartError, out.Tune = st.state, st.reason, st.startErr, t.seq
+		var bufEdge time.Time
+		if t.buf != nil {
+			// The rewind limit while a buffer runs, the notices of the buffer (shortened, ended),
+			// and paused or shifted beside live (10 13).
+			ws, notices := t.buf.beat()
+			out.WindowStart, out.Notices = ws, append(out.Notices, notices...)
+			if b := t.buf.buffer(); b != nil {
+				if segs := b.Segments(); len(segs) > 0 {
+					bufEdge = segs[len(segs)-1].End()
+				}
+				if st.state == stateLive {
+					if shifted := t.timeshiftState(now, hb.Playing); shifted != "" {
+						out.State = shifted
+					}
+				}
+			}
+			if hb.Playing {
+				t.unpark() // a transcode parked in the pause runs again
+			} else {
+				t.pauseOnBuffer() // a transcode from the ring keeps the place of the pause
+			}
+		}
 		t.mu.Lock()
 		if o := t.out; o != nil {
-			if segs := o.seg.Segments(); len(segs) > 0 {
+			if segs := o.seg.Segments(); len(segs) > 0 && bufEdge.IsZero() {
 				last := segs[len(segs)-1]
 				out.LiveEdge = last.At.Add(last.Duration)
 			}
@@ -90,6 +117,9 @@ func (s *Sessions) Heartbeat(ctx context.Context, session model.Session, liveSes
 		}
 		renew := now.Sub(t.issued) >= s.tm.renewAfter
 		t.mu.Unlock()
+		if !bufEdge.IsZero() {
+			out.LiveEdge = bufEdge // the newest complete segment of the buffer
+		}
 		// The stream of the tune runs on a fallback source (LS-07 «Ersatzquelle»); the client
 		// shows its toast once per session and the sign in the info while the notice lasts.
 		if t.hold.OnFallback() {
@@ -208,20 +238,49 @@ func (s *Sessions) sweep(ctx context.Context, now time.Time) {
 		list = append(list, ss)
 	}
 	s.mu.Unlock()
+	// With a session buffer a session that fetches nothing ends after the longest time shift plus
+	// 15 minutes (04 10.3, RT-11), and a reported pause does not end it; its transcode ends after
+	// the pause period without a segment request, the reservation stays (10 6).
+	var shift time.Duration
+	type parking struct {
+		t    *tune
+		last time.Time
+	}
+	var park []parking
 	for _, ss := range list {
 		ss.mu.Lock()
+		buffered := ss.cur != nil && ss.cur.buf != nil && ss.cur.buf.buffer() != nil
+		idle := now.Sub(ss.lastSegment)
+		if buffered && idle > s.tm.pause {
+			park = append(park, parking{t: ss.cur, last: ss.lastSegment})
+		}
+		ss.mu.Unlock()
+		if buffered && idle > s.tm.idle && shift == 0 {
+			shift = s.maxShift()
+		}
+	}
+	for _, p := range park {
+		p.t.park(now, p.last, s.tm.pause)
+	}
+	for _, ss := range list {
+		ss.mu.Lock()
+		buffered := ss.cur != nil && ss.cur.buf != nil && ss.cur.buf.buffer() != nil
+		idle := s.tm.idle
+		if buffered {
+			idle += shift
+		}
 		by, kind := "", EndByViewer // the viewer left: the stream stays in grace
 		switch {
 		case ss.ended:
 			by = ss.endedBy // detached, its end is under way
 		case now.Sub(ss.heartbeat) > s.tm.heartbeat:
 			by = endedByExpired
-		case !ss.playing && !ss.pausedSince.IsZero() && now.Sub(latest(ss.pausedSince, ss.lastSegment)) > s.tm.pause:
+		case !buffered && !ss.playing && !ss.pausedSince.IsZero() && now.Sub(latest(ss.pausedSince, ss.lastSegment)) > s.tm.pause:
 			// A reported pause without session buffer: nothing to buffer, the session ends after
 			// 60 s; a client that fetches segments while it reports a pause is watching
 			// (AK-L-344), its watch time counts and its session stays.
 			by = endedByPaused
-		case now.Sub(ss.lastSegment) > s.tm.idle:
+		case now.Sub(ss.lastSegment) > idle:
 			by = endedByIdle
 		case ss.cur != nil && ss.cur.expired(now, s.tm.lifetime):
 			by, kind = endedByExpired, EndOther

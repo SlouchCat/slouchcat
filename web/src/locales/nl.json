@@ -2561,7 +2561,8 @@
           "reminders_paused": "Herinneringen wachten: het taaktype “Herinnering bezorgen” is gepauzeerd.",
           "channel_deferred": "{{channel}} is sinds {{time}} uitgesteld: {{reason}} Slouchcat start hem vanzelf zodra er plaats is.",
           "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
-          "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat."
+          "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
+          "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -2571,9 +2572,16 @@
           "mapping": "Koppelingen openen",
           "jobs": "Achtergrondtaken openen",
           "streams": "Streams openen",
-          "reception": "Ontvangst openen"
+          "reception": "Ontvangst openen",
+          "storage": "Opslag openen"
         },
-        "all": "Alles in live-tv"
+        "all": "Alles in live-tv",
+        "storage": {
+          "low": "De opslaglocatie “Timeshift” is sinds {{time}} bijna vol.",
+          "full": "De opslaglocatie “Timeshift” is sinds {{time}} vol. Er starten geen nieuwe buffers, live kijken gaat gewoon door.",
+          "missing": "De opslaglocatie “Timeshift” ontbreekt sinds {{time}}. Er starten geen nieuwe buffers, live kijken gaat gewoon door.",
+          "unwritable": "De opslaglocatie “Timeshift” is sinds {{time}} niet beschrijfbaar. Er starten geen nieuwe buffers, live kijken gaat gewoon door."
+        }
       },
       "overview": {
         "title": "Live-tv",
@@ -2595,7 +2603,10 @@
           "targetsNote_one": "bij {{number}} bron",
           "targetsNote_other": "bij {{number}} bronnen",
           "ingestsDeferred_one": "waarvan {{number}} uitgesteld",
-          "ingestsDeferred_other": "waarvan {{number}} uitgesteld"
+          "ingestsDeferred_other": "waarvan {{number}} uitgesteld",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} buffer actief",
+          "timeshiftNote_other": "{{number}} buffers actief"
         },
         "state": {
           "ready": "Gereed",
@@ -2620,7 +2631,9 @@
           "missing": "– (niet beschikbaar op dit systeem)",
           "precaution": "Preventieve ontvangst",
           "precautionValue_one": "{{number}} ingang zonder kijkers",
-          "precautionValue_other": "{{number}} ingangen zonder kijkers"
+          "precautionValue_other": "{{number}} ingangen zonder kijkers",
+          "timeshift": "Timeshiftbuffers",
+          "timeshiftOf": "Timeshiftbuffers: {{usage}}"
         },
         "epg": {
           "title": "Programmagegevens",
@@ -2959,6 +2972,12 @@
         "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
         "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
         "deleted": "“{{name}}” is verwijderd.",
+        "blockedLocal_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocal_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalBody_one": "Deze zender kun je pas bekijken als het doel ervan is toegestaan.",
+        "blockedLocalBody_other": "Deze zenders kun je pas bekijken als hun doelen zijn toegestaan.",
+        "blockedLocalPast_one": "Bij deze import verwees {{number}} zender naar een doel in het thuisnetwerk buiten de toestemming.",
+        "blockedLocalPast_other": "Bij deze import verwezen {{number}} zenders naar doelen in het thuisnetwerk buiten de toestemming.",
         "held": {
           "missing": "De nieuwe lijst heeft {{share}}% minder zenders dan voorheen. Slouchcat heeft hem tegengehouden en geen zender verborgen.",
           "renamed_one": "In de nieuwe lijst heeft {{after}} van de {{before}} zenders tegelijk een andere naam. Slouchcat heeft hem tegengehouden en niets gewijzigd.",
@@ -2983,13 +3002,7 @@
         "wouldMissNote": "Deze zenders ontbreken in de nieuwe lijst. Zolang de lijst is tegengehouden, blijven ze zichtbaar voor kijkers.",
         "groupsSkipped_one": "{{number}} nieuwe groep niet aangemaakt (hoogstens {{max}} per import). Die volgt bij de volgende import.",
         "groupsSkipped_other": "{{number}} nieuwe groepen niet aangemaakt (hoogstens {{max}} per import). Die volgen bij de volgende import.",
-        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”.",
-        "blockedLocal_one": "{{number}} zender verwijst naar een doel in het thuisnetwerk buiten de toestemming.",
-        "blockedLocal_other": "{{number}} zenders verwijzen naar doelen in het thuisnetwerk buiten de toestemming.",
-        "blockedLocalBody_one": "Deze zender kun je pas bekijken als het doel ervan is toegestaan.",
-        "blockedLocalBody_other": "Deze zenders kun je pas bekijken als hun doelen zijn toegestaan.",
-        "blockedLocalPast_one": "Bij deze import verwees {{number}} zender naar een doel in het thuisnetwerk buiten de toestemming.",
-        "blockedLocalPast_other": "Bij deze import verwezen {{number}} zenders naar doelen in het thuisnetwerk buiten de toestemming."
+        "blockedLocalWhere": "Na het opslaan toont de bron de netwerken en poorten onder “{{panel}}”."
       },
       "channels": {
         "title": "Zenders",
@@ -3265,7 +3278,8 @@
         },
         "nextSource": "Bron wisselen",
         "nextSourceLabel": "{{name}}: overschakelen naar de volgende bron",
-        "switching": "{{name}} schakelt over naar de volgende bron."
+        "switching": "{{name}} schakelt over naar de volgende bron.",
+        "shifted": "achter op live"
       },
       "diagnostics": {
         "title": "Bewaking en diagnose",
@@ -3396,6 +3410,15 @@
       "netTargets": {
         "step": "2a · Vaste doelen in het thuisnetwerk",
         "panel": "Doelen in het thuisnetwerk",
+        "intro": "Sta elk doel in het thuisnetwerk toe dat deze bron mag bereiken. Een doel is één adres met één poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000; met “{{wide}}” ook een klein netwerk of een bereik van poorten. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
+        "own": "Je doelen in {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} met {{ports}}",
+        "ownGroup_other": "{{count}} met {{ports}}",
+        "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
+        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
+        "takeSingle": "Als doel overnemen",
+        "takeNewSingle": "Nieuw adres overnemen",
         "none": "Nog geen doelen toegestaan.",
         "label": "Vaste doelen in het thuisnetwerk",
         "fromHostname": "via {{hostname}}",
@@ -3582,16 +3605,7 @@
         "maxNext": "Trek eerst een doel in of haal er een weg om een nieuw doel toe te voegen.",
         "interfaceMissing": "Geen interface gekozen",
         "interfaceMissingBody": "Zonder interface ontvangt Slouchcat voor deze bron niets via UDP, RTP of multicast, ook niet van bevestigde doelen.",
-        "summaryNoInterface": "interface ontbreekt",
-        "intro": "Sta elk doel in het thuisnetwerk toe dat deze bron mag bereiken. Een doel is één adres met één poort, bijvoorbeeld 192.168.1.20 en 9981 of de multicastgroep 239.10.0.1 en 5000; met “{{wide}}” ook een klein netwerk of een bereik van poorten. Een hostnaam zet Slouchcat bij het controleren om; de gevonden adressen worden opgeslagen.",
-        "own": "Je doelen in {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} met {{ports}}",
-        "ownGroup_other": "{{count}} met {{ports}}",
-        "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
-        "limitBody_other": "{{number}} zenders liggen nog daarbuiten en blijven geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
-        "limitUnsaved": "Alle {{max}} doelen zijn in gebruik. Na het opslaan zie je of er nog zenders wachten.",
-        "takeSingle": "Als doel overnemen",
-        "takeNewSingle": "Nieuw adres overnemen"
+        "summaryNoInterface": "interface ontbreekt"
       },
       "refresh": {
         "byHand": "alleen met de hand",
@@ -4339,6 +4353,289 @@
         "stillWaiting_other": "{{number}} zenders wachten nog op toestemming.",
         "stillWaitingAll_one": "Met de uitgeschakelde erbij: {{number}}.",
         "stillWaitingAll_other": "Met de uitgeschakelde erbij: {{number}}."
+      },
+      "storage": {
+        "title": "Timeshift en opslag",
+        "intro": "Hoe ver kijkers kunnen terugspoelen, hoeveel ruimte hun buffers innemen en waar die staan. Je ziet alleen totalen, nooit de buffer van een profiel.",
+        "tabs": {
+          "label": "Weergave",
+          "timeshift": "Timeshift",
+          "storage": "Opslag"
+        },
+        "toStorage": "Naar opslag",
+        "health": {
+          "ready": "Gereed",
+          "low": "Bijna vol",
+          "full": "Vol",
+          "missing": "Ontbreekt",
+          "unwritable": "Niet beschrijfbaar"
+        },
+        "problem": {
+          "low": {
+            "title": "De opslaglocatie “Timeshift” is bijna vol",
+            "body": "De vrije ruimte komt in de buurt van de reserve. Maak ruimte vrij of kies een grotere schijf. Timeshift werkt nog gewoon."
+          },
+          "full": {
+            "title": "De opslaglocatie “Timeshift” is vol",
+            "body": "De vrije ruimte heeft de reserve bereikt. Slouchcat kort de grootste buffers in, nooit tot onder 5 minuten. Is er niet genoeg ruimte voor 5 minuten per buffer, dan eindigen afzonderlijke buffers, en wie daar achterliep of had gepauzeerd, springt naar live. Nieuwe kijkers kijken zonder timeshift. Live kijken gaat gewoon door. Maak ruimte vrij: is er 60 seconden lang genoeg ruimte, dan starten nieuwe buffers vanzelf."
+          },
+          "missing": {
+            "title": "De opslaglocatie “Timeshift” ontbreekt",
+            "body": "Slouchcat kan de map, het markeringsbestand ervan (daaraan herkent Slouchcat de map) of de oorspronkelijke schijf niet vinden. Misschien is een schijf niet gekoppeld. Slouchcat schrijft niet naar de schijf eronder en ook niet naar een andere map. Iedereen kijkt zonder timeshift live verder. Zodra de schijf er weer is, starten na 60 seconden nieuwe buffers vanzelf. Ontbreekt er een schijf, koppel die dan eerst. Ontbreekt alleen het markeringsbestand, bijvoorbeeld nadat de cache is geleegd, stel de locatie dan opnieuw in met “Locatie wijzigen…”."
+          },
+          "unwritable": {
+            "title": "De opslaglocatie “Timeshift” is niet beschrijfbaar",
+            "body": "Slouchcat kan in de map geen bestanden aanmaken en wijkt niet uit naar een andere map. Iedereen kijkt zonder timeshift live verder. Controleer de rechten van de map. Is de locatie 60 seconden lang weer in orde, dan starten nieuwe buffers vanzelf."
+          },
+          "notResponding": {
+            "title": "De opslaglocatie “Timeshift” reageert niet",
+            "body": "De schijf reageert al meer dan 20 seconden niet, bijvoorbeeld een netwerkshare die vastloopt. Zolang dat duurt, ontstaan er geen nieuwe bufferdelen en geen nieuwe buffers. Live kijken gaat gewoon door. Reageert de schijf langer dan 75 seconden niet, dan geldt de locatie als ontbrekend en eindigen de buffers ervan."
+          }
+        },
+        "minutes_one": "{{count}} minuut",
+        "minutes_other": "{{count}} minuten",
+        "hours_one": "{{count}} uur",
+        "hours_other": "{{count}} uur",
+        "timeshift": {
+          "principleTitle": "Elke kijker heeft een eigen buffer",
+          "principle": "De buffer begint zodra de kijker afstemt. Slouchcat verwijdert hem bij een zenderwissel en aan het eind van het afspelen. Er is geen gedeelde buffer en geen archief. De korte startbuffer voor snel zappen (15 seconden, bij lange segmenten tot 30 seconden) staat los hiervan; de lengte ervan is niet instelbaar.",
+          "figures": "Timeshift in cijfers",
+          "buffers": "Actieve buffers",
+          "buffersNote": "één per kijker",
+          "used": "In gebruik",
+          "usedNote": "van maximaal {{cap}}",
+          "full": "Een volle buffer",
+          "fullValue": "ongeveer {{size}}",
+          "fullNote": "{{duration}} bij 8 Mbit/s",
+          "fits": "Biedt in totaal ruimte voor",
+          "fitsValue_one": "{{number}} volle buffer",
+          "fitsValue_other": "{{number}} volle buffers",
+          "fitsNote": "actieve buffers meegeteld, begrensd door de limiet en de ruimte",
+          "card": "Instellingen",
+          "maxMinutes": "Langste timeshift per kijker",
+          "maxMinutesHelp": "Zo ver kan een kijker maximaal terugspoelen, nooit verder dan het moment van afstemmen. Een wijziging geldt direct, ook voor actieve buffers.",
+          "factory": "{{value}} (standaard)",
+          "cap": "Limiet voor alle buffers",
+          "capHelp": "Alle buffers samen nemen maximaal zoveel in beslag. Standaard geldt de kleinste waarde: 50 GB of 20% van de ruimte die vrij was toen de opslaglocatie werd ingesteld.",
+          "capFactory": "Standaard",
+          "capFactoryValue": "Standaard ({{size}})",
+          "capOwn": "Eigen waarde",
+          "capGb": "Eigen limiet in GB",
+          "capRoom": "Op de schijf is ruimte voor buffers tot {{room}}, de reserve is al afgetrokken.",
+          "capRange": "Voer de limiet in GB in, minimaal {{min}}.",
+          "capAboveTitle": "De limiet is groter dan de ruimte",
+          "capAbove": "Er is maar ruimte voor buffers tot {{room}}. Je kunt de limiet toch opslaan. De reserve grijpt al eerder in: Slouchcat schrijft nooit in de ruimte die vrij moet blijven.",
+          "reached": "Als de limiet is bereikt",
+          "rights": "Wie timeshift mag gebruiken",
+          "rightsHelp": "Dat stel je per account in; het hoofdprofiel beslist voor zijn profielen.",
+          "rightsValue_one": "{{number}} van {{count}} account met live-tv",
+          "rightsValue_other": "{{number}} van {{count}} accounts met live-tv",
+          "toAccounts": "Naar de accounts",
+          "saved": "Timeshift opgeslagen.",
+          "missing": "Deze server levert geen timeshiftinstellingen.",
+          "reachedSummary": "nooit onder 5 minuten, de grootste buffer eerst",
+          "principleSummary": "één buffer per kijker, geen archief",
+          "reachedShorten": "Slouchcat kort eerst het oudste deel van de grootste buffer in, daarna weer dat van de grootste, nooit tot onder 5 minuten. De betreffende kijkers zien een kortere terugspoelgrens.",
+          "reachedEnd": "Is er niet genoeg ruimte voor 5 minuten per buffer, dan beëindigt Slouchcat afzonderlijke buffers, de grootste eerst. Wie daar achterliep of had gepauzeerd, springt naar live.",
+          "reachedWait": "Is er wel ruimte voor 5 minuten per buffer, maar niet voor het volgende deel, dan schrijft Slouchcat geen nieuw deel tot er weer ruimte vrij is. De buffer wordt daarvoor niet ingekort.",
+          "reachedNew": "Nieuwe kijkers krijgen alleen een buffer als er voor elke buffer ruimte is voor 5 minuten plus wat speling. Anders kijken ze zonder timeshift; daardoor eindigt er nooit een lopende buffer.",
+          "reachedLive": "Live kijken gaat in elk geval door.",
+          "shorterTitle": "Lopende buffers worden korter",
+          "shorter": "Bij het opslaan verwijdert Slouchcat in lopende buffers alles wat ouder is dan {{duration}}.",
+          "capBelowTitle": "De limiet ligt onder wat de buffers nu innemen",
+          "capBelow": "De buffers nemen {{used}} in. Bij het opslaan verwijdert Slouchcat hun oudste delen, de grootste buffer eerst en nooit tot onder 5 minuten. Is dat niet genoeg, dan eindigen afzonderlijke buffers. Live kijken gaat gewoon door."
+        },
+        "location": {
+          "startBuffer": "Startbuffer",
+          "startBufferHelp": "De startbuffer staat altijd in het geheugen. Alleen de grootte is instelbaar, een opslaglocatie heeft hij niet.",
+          "changeSize": "Grootte wijzigen",
+          "place": "Locatie",
+          "memory": "Geheugen van de server",
+          "startBufferUsage": "Gebruik van de startbuffer",
+          "timeshiftUsage": "Gebruik van de timeshiftbuffers",
+          "usageOf": "{{used}} van maximaal {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} sinds {{time}}",
+          "kind": "Type",
+          "kinds": {
+            "memory": "RAM-schijf (tmpfs)",
+            "network": "Netwerkschijf ({{type}})",
+            "unknown": "onbekend",
+            "local": "Lokale schijf ({{type}})"
+          },
+          "free": "Vrij op de schijf",
+          "freeOf": "{{free}} van {{total}}",
+          "reserve": "Reserve (blijft altijd vrij)",
+          "buffers": "Actieve buffers",
+          "lastCheck": "Laatst gecontroleerd",
+          "check": "Controleren",
+          "checking": "Bezig met controleren…",
+          "checked": "Opslaglocatie “Timeshift” gecontroleerd: {{state}}.",
+          "change": "Locatie wijzigen…",
+          "changeCap": "Limiet wijzigen",
+          "none": "Voor timeshift is geen opslaglocatie ingesteld. Nieuwe kijkers kijken zonder timeshift. Kies een map.",
+          "notResponding": "Reageert niet"
+        },
+        "limits": {
+          "title": "Reserve en volle schijven",
+          "summary": "{{reserve}} blijft vrij",
+          "reserve": "De reserve is de ruimte die op de schijf altijd vrij blijft, zodat de server en andere programma’s blijven werken. Je stelt hem in onder “Grenzen”; standaard is het de grootste waarde van 5 GB en 5% van de schijf. Daaronder schrijft Slouchcat geen nieuwe bufferdelen: het kort de grootste buffers in, nooit tot onder 5 minuten, en is dat niet genoeg, dan eindigen afzonderlijke buffers.",
+          "warn": "Slouchcat waarschuwt zodra er minder vrij is dan de reserve plus nog eens 10% van de schijf. Deze drempel ligt vast.",
+          "fallback": "Slouchcat schrijft alleen naar de map die je hebt gekozen. Is die vol of ontbreekt hij, dan wijkt Slouchcat niet uit: live kijken gaat zonder timeshift door en beheerders krijgen een melding."
+        },
+        "reserve": {
+          "title": "Grenzen",
+          "bytes": "Altijd vrij laten: Timeshift, in GB",
+          "bytesHelp": "Standaard 5 GB. De grootste van de twee waarden blijft vrij.",
+          "pct": "Altijd vrij laten: Timeshift, in % van de schijf",
+          "pctHelp": "Standaard 5%. Een geheel getal van 0 tot 50.",
+          "inForce": "Op deze schijf blijft zo {{size}} vrij.",
+          "range": "Voer de GB in als getal vanaf 0 (hoogstens drie decimalen) en het aandeel als geheel getal van 0 tot {{max}}.",
+          "saved": "Reserve voor Timeshift opgeslagen.",
+          "noRoomTitle": "Boven deze reserve blijft geen ruimte over voor Timeshift",
+          "noRoom": "Nieuwe kijkers kijken dan zonder timeshift en lopende buffers krijgen geen nieuwe delen meer.",
+          "noneTitle": "Geen reserve",
+          "none": "Met 0 GB en 0% mag Timeshift de hele schijf vullen. Staat de map in de cache, dan is er ook geen ruimte meer voor het omzetten van films en voor downloads."
+        },
+        "cleanup": {
+          "title": "Opruimen",
+          "none": "Geen verweesde bestanden",
+          "orphans": "Verweesde bestanden: {{size}}",
+          "last": "laatst {{time}}",
+          "body": "Na een crash kunnen bufferbestanden achterblijven. Slouchcat verwijdert ze vanzelf bij het starten en anders na 60 seconden zonder afspelen. Actieve buffers en bestanden die niet van Slouchcat zijn, worden nooit aangeraakt.",
+          "run": "Nu opruimen",
+          "running": "Bezig met opruimen…",
+          "done_one": "{{number}} verweesde buffer verwijderd ({{size}}).",
+          "done_other": "{{number}} verweesde buffers verwijderd ({{size}}).",
+          "doneNone": "Er was niets op te ruimen.",
+          "notResponding": "Een opslaglocatie heeft niet gereageerd. Daar kunnen nog bestanden staan; Slouchcat ruimt ze op zodra de locatie weer reageert."
+        },
+        "move": {
+          "title": "Opslaglocatie “Timeshift” wijzigen",
+          "stepsLabel": "Stappen",
+          "steps": {
+            "folder": "Nieuwe map",
+            "checks": "Controles",
+            "contents": "Actieve buffers",
+            "confirm": "Bevestigen"
+          },
+          "heading": "Stap {{n}} van {{total}} · {{step}}",
+          "folderHelp": "Je kunt kiezen uit de mappen die beschrijfbaar in de container zijn gekoppeld. Slouchcat controleert de gekozen map voordat er iets verandert.",
+          "folders": "Mappen voor timeshift",
+          "current": "huidige locatie",
+          "freeOn": "{{free}} vrij",
+          "empty": "Geen mappen gevonden.",
+          "onlyCurrent": "Er is geen andere map beschrijfbaar in de container gekoppeld. Koppel een map in het Compose-bestand en start de container opnieuw.",
+          "sandboxTitle": "In testmodus is alleen de cachemap mogelijk",
+          "sandbox": "Deze server is een kopie. Zodat hij nooit de mappen van het origineel aanraakt, mag timeshift hier alleen in de cachemap van deze server staan.",
+          "checking": "Slouchcat controleert de map…",
+          "allPassed": "Alle controles geslaagd.",
+          "passedWithHint": "Alle controles geslaagd, met een opmerking.",
+          "failed_one": "{{number}} controle mislukt.",
+          "failed_other": "{{number}} controles mislukt.",
+          "result": {
+            "ok": "Geslaagd:",
+            "failed": "Mislukt:",
+            "warning": "Geslaagd met een opmerking:",
+            "skipped": "Niet gecontroleerd:",
+            "doubt": "Niet te bewijzen:"
+          },
+          "check": {
+            "writable": "Map bestaat en is beschrijfbaar",
+            "space": "Genoeg vrije ruimte",
+            "kind": "Type schijf herkend",
+            "mounted": "Schijf is gekoppeld",
+            "not_media": "Geen mediamap en niet /config",
+            "not_same": "Niet de huidige locatie",
+            "other": "Andere controle ({{name}})"
+          },
+          "spaceDetail": "{{free}} vrij, waarvan {{reserve}} altijd vrij blijft",
+          "whyTitle": "Wat je kunt doen",
+          "again": "Opnieuw controleren",
+          "code": {
+            "missing": "Slouchcat kan de map niet vinden of niet openen.",
+            "unwritable": "Slouchcat kan in de map geen bestand aanmaken.",
+            "below_reserve": "De vrije ruimte komt niet boven de reserve uit.",
+            "not_mounted": "Hier is geen schijf gekoppeld. Slouchcat schrijft nooit naar de schijf eronder.",
+            "media": "De map overlapt met de map van een bibliotheek.",
+            "config": "De map overlapt met /config.",
+            "same": "Timeshift staat al in deze map, ook als het pad anders is.",
+            "other": "De controle is mislukt ({{code}}).",
+            "other_server": "In de map staan buffers van een andere opslaglocatie, waarschijnlijk van een andere server.",
+            "not_responding": "De schijf reageert al 20 seconden niet.",
+            "belowReserveNumbers": "Slechts {{free}} vrij, maar {{reserve}} moet altijd vrij blijven."
+          },
+          "tmpfsTitle": "RAM-schijf: alleen voor korte buffers en weinig kijkers",
+          "tmpfs": "De inhoud telt mee voor het geheugen van de container. Van {{size}} blijft boven de reserve {{room}} over, en de limiet staat {{cap}} toe. Bij 8 Mbit/s past daarin ongeveer {{minutes}} minuten, voor alle kijkers samen.",
+          "networkTitle": "Netwerkschijf: mogelijk, maar niet aanbevolen",
+          "network": "Valt de verbinding even weg, dan zit er een gat in de buffer. Een SSD in de server wordt aanbevolen.",
+          "contents": "Actieve buffers blijven op de oude locatie staan tot ze eindigen. Nieuwe komen op de nieuwe locatie.",
+          "capAgain": "Geldt de standaardlimiet, dan berekent Slouchcat die opnieuw voor de nieuwe locatie.",
+          "old": "Vorige locatie",
+          "new": "Nieuwe locatie",
+          "confirm": "Timeshift schrijft nieuwe buffers voortaan naar deze map:",
+          "next": "Volgende",
+          "submit": "Locatie wijzigen",
+          "submitting": "Bezig met wijzigen…",
+          "done": "Timeshift staat nu in {{path}}.",
+          "notCandidate": "Deze map is niet meer beschikbaar. Ga terug en kies opnieuw.",
+          "changed": "De map slaagt niet meer voor de controles. Ga terug en controleer hem opnieuw.",
+          "skippedDetail": "Niet gecontroleerd omdat een andere controle is mislukt",
+          "renew": {
+            "label": "Hier opnieuw instellen",
+            "check": "De locatie ontbreekt en kan opnieuw worden ingesteld",
+            "contents": "Slouchcat maakt in deze map een nieuw markeringsbestand aan, een klein bestand waaraan het de map herkent. Op de ontbrekende locatie draait al geen buffer meer. Is de locatie 60 seconden lang in orde, dan starten nieuwe buffers vanzelf.",
+            "confirm": "Slouchcat stelt timeshift in deze map opnieuw in:",
+            "submit": "Opnieuw instellen",
+            "submitting": "Bezig met instellen…",
+            "done": "Timeshift is opnieuw ingesteld in {{path}}.",
+            "title": "Opslaglocatie “Timeshift” opnieuw instellen",
+            "steps": {
+              "folder": "Map",
+              "checks": "Controles",
+              "contents": "Wat er gebeurt",
+              "confirm": "Opnieuw instellen"
+            }
+          },
+          "fix": {
+            "missing": "Maak de map aan of koppel hem in de container, en controleer dan opnieuw.",
+            "unwritable": "Controleer de rechten van de map en of hij alleen-lezen is gekoppeld.",
+            "below_reserve": "Maak ruimte vrij op de schijf, verlaag de reserve onder “Grenzen” of kies een grotere schijf.",
+            "not_mounted": "Koppel de schijf en maak hem beschikbaar in de container, en controleer dan opnieuw.",
+            "media": "Kies een map buiten de bibliotheken.",
+            "config": "Kies een map buiten /config.",
+            "same": "Hier verandert niets. Kies een andere map.",
+            "other_server": "Kies een andere map. Een map met buffers van een andere locatie neemt Slouchcat nooit over, ook niet na bevestiging.",
+            "not_responding": "Kijk de verbinding met de schijf of de netwerkshare na en controleer dan opnieuw.",
+            "other": "Los dit op de server op en controleer opnieuw, of kies een andere map."
+          },
+          "notResponding": "De schijf reageert niet. Controleer de verbinding en daarna de map opnieuw.",
+          "notRespondingNote": "reageert niet",
+          "needsConfirmation": "Niet alles is te bewijzen. De map heeft je bevestiging nodig.",
+          "renewal": {
+            "titleDrive": "Is de juiste schijf gekoppeld?",
+            "titleMarker": "De map hoort bij een andere opslaglocatie",
+            "reason": {
+              "no_proof": "Het markeringsbestand waaraan Slouchcat de map herkent, ontbreekt. Type en apparaatnummer van de schijf komen overeen, maar dat bewijst niets: ook een andere schijf kan dat nummer hebben gekregen.",
+              "other_device": "Het markeringsbestand ontbreekt en de schijf heeft een ander apparaatnummer dan bij het instellen. Dat kan een andere schijf zijn, of dezelfde nadat hij opnieuw is gekoppeld.",
+              "other_file_system": "Het bestandssysteem is anders dan bij het instellen. Zo ziet het er meestal uit als een netwerkschijf ontbreekt en de lokale schijf eronder ligt.",
+              "other_marker": "In de map staat het markeringsbestand van een andere opslaglocatie, waarschijnlijk van een andere server. Er staan geen buffers in.",
+              "other": "Het is niet zeker dat de map dezelfde is als bij het instellen."
+            },
+            "now": "Bestandssysteem nu",
+            "before": "Bestandssysteem bij instellen",
+            "warnTitle": "Schijf ontbreekt? Eerst koppelen, niet opnieuw instellen.",
+            "warn": "Ontbreekt er een schijf, dan is deze map de schijf eronder. Koppel de schijf en controleer opnieuw. Bevestig alleen als precies deze map de juiste is.",
+            "confirmLabel": "Bevestiging",
+            "confirm": "Dit is de juiste map op de juiste schijf. Slouchcat mag hem voor Timeshift instellen.",
+            "required": "Bevestig eerst dat de juiste schijf gekoppeld is.",
+            "changed": "De map is sinds de controle veranderd, bijvoorbeeld omdat er een schijf is gekoppeld. Controleer hem opnieuw.",
+            "markerWarnTitle": "Gebruikt een andere server de map nog?",
+            "markerWarn": "Kies dan een andere map. Bevestig alleen als niemand hem meer nodig heeft.",
+            "rowDrive": "Of het de juiste schijf is, valt niet te bewijzen.",
+            "rowMarker": "In de map staat het markeringsbestand van een andere opslaglocatie."
+          }
+        }
       }
     },
     "editor": {
@@ -6273,6 +6570,9 @@
       },
       "liveReception": {
         "title": "Ontvangst"
+      },
+      "liveStorage": {
+        "title": "Timeshift en opslag"
       }
     },
     "server": {
@@ -7273,7 +7573,14 @@
         "chip": "Live-tv",
         "help": "Het account mag live-tv gebruiken. Het hoofdprofiel beslist voor zijn profielen.",
         "revoke": "Lopende live-tv-afspeelsessies van de profielen stoppen bij het opslaan.",
-        "noAgeCheck": "Live-tv kent geen leeftijdscontrole. Profielen met een leeftijdsgrens zien alle zenders als het hoofdprofiel ze toegang geeft."
+        "noAgeCheck": "Live-tv kent geen leeftijdscontrole. Profielen met een leeftijdsgrens zien alle zenders als het hoofdprofiel ze toegang geeft.",
+        "on": "aan",
+        "off": "uit",
+        "summaryOn": "aan · Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Pauzeren en terugspoelen, tot het moment van afstemmen.",
+        "timeshiftLocked": "Timeshift heeft “Live-tv” nodig. Zet eerst live-tv aan.",
+        "timeshiftRevoke": "Bij het opslaan verwijdert Slouchcat de actieve buffers van de profielen. Wie nu kijkt, kijkt live verder."
       }
     },
     "backup": {
@@ -10822,6 +11129,8 @@
       "keys": {
         "title": "Toetsen in de live-tv-speler",
         "zap": "Volgende of vorige zender, ook Page Up en Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Zender met dit nummer",
         "list": "Zenderlijst",
         "info": "Info over nu en straks",
@@ -10832,13 +11141,32 @@
         "quality": "Kwaliteit",
         "help": "Deze hulp",
         "back": "Menu sluiten, anders de speler verlaten",
-        "guide": "Gids over het beeld"
+        "guide": "Gids over het beeld",
+        "pause": "Pauzeren of hervatten, ook met de spatiebalk",
+        "seek": "10 seconden terug of vooruit, 60 seconden met Shift",
+        "toLive": "Terug naar live, ook met de toets End"
       },
       "listFiltered": "Gefilterde lijst",
       "audioButton": "Audio: {{track}}",
       "qualityButton": "Kwaliteit: {{quality}}",
       "audioOmitted": "Het geluid van deze zender heeft een conversie nodig, en de afscherming daarvoor is op deze server niet beschikbaar. Het beeld speelt zonder geluid.",
-      "guide": "Gids"
+      "guide": "Gids",
+      "seekBar": "Timeshift",
+      "position": "{{time}}, {{offset}} achter op live",
+      "positionLive": "{{time}}, live",
+      "positionPaused": "{{time}}, gepauzeerd, {{offset}} achter op live",
+      "shiftedPill": "−{{offset}} · Terug naar live",
+      "shiftedLabel": "{{pill}}, {{offset}} achter op live",
+      "pausedPill": "Gepauzeerd · −{{offset}}",
+      "pausedLabel": "{{pill}}, {{offset}} achter op live, terug naar live",
+      "sinceMax": "vanaf {{time}} (maximaal {{duration}})",
+      "liveEdge": "Live {{time}}",
+      "positionAt": "Positie {{time}}",
+      "programmeFrom": "vanaf {{time}} {{title}}",
+      "later": "{{time}} (later)",
+      "programmeProgress": "Voortgang van het programma",
+      "seeking": "Springen naar {{time}}…",
+      "shortened": "De timeshift is ingekort: terug tot {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} is nu niet bereikbaar. Slouchcat blijft het proberen.",
@@ -10868,9 +11196,13 @@
     "zap": {
       "confirm": "Je loopt {{offset}} achter op live. Van zender wisselen gooit dat weg.",
       "pressAgain": "Druk nogmaals om te wisselen",
+      "pressKeyAgain": "Druk nogmaals om te wisselen: {{key}}",
       "switch": "Wisselen",
       "stay": "Blijven",
-      "dontAsk": "Niet meer vragen"
+      "dontAsk": "Niet meer vragen",
+      "title": "Wisselen naar {{channel}}?",
+      "confirmPaused": "Het afspelen is gepauzeerd, {{offset}} achter op live. Bij een zenderwissel gaat dat verloren.",
+      "thisDevice": "Geldt alleen op dit apparaat."
     },
     "rec": {
       "record": "Opnemen",
@@ -10963,7 +11295,8 @@
         "body": "{{name}} ziet dan alle zenders en programma’s zonder leeftijdscontrole.",
         "action": "Aanzetten",
         "cancel": "Annuleren"
-      }
+      },
+      "summaryTimeshift": "Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK pakt een rij op. Verplaats met ↑ en ↓, OK zet neer, Terug annuleert.",

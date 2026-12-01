@@ -7105,6 +7105,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/sessions/{sessionId}/seek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play a live session from a time of its session buffer (contract 1.51.0)
+         * @description Since contract 1.51.0 (concept 28 stage 4, 05 4.5, 10 6). «Spiele ab Uhrzeit»: the session plays
+         *     on from `positionDateTime` of its own session buffer. On the original path the answer names the
+         *     new `startPosition` in the same playlist, counted from the start of the next playlist the client
+         *     loads (the client loads it again also when the URL stays the same); with a transcode the server
+         *     starts ffmpeg again from the keyframe before that time as a new output generation with a
+         *     discontinuity, the client loads the playlist again (fallback of 05 4.5, W-1), and
+         *     `startPosition` stays 0 (the segment of the entry before the time starts the new playlist). A time before `timeshift.windowStart` plays
+         *     from the window start, a time after the live edge from the live edge. Needs the right
+         *     «Timeshift» and a session buffer: without them, for an unknown session and for one of another
+         *     profile the answer is the same 404. At most 2 in 10 seconds per session (429 `live_too_fast`).
+         */
+        post: operations["seekLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/live/sessions/{sessionId}": {
         parameters: {
             query?: never;
@@ -7161,11 +7190,20 @@ export interface paths {
         };
         /**
          * HLS media playlist of a live session (binary, contract 1.46.0)
-         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. The three newest
-         *     MPEG-TS segments of the session from the ring (no time shift in stage 1a), with
+         * @description Since contract 1.46.0. Implemented as an `http.Handler`, authorised by `lt`. Without a session
+         *     buffer the three newest MPEG-TS segments of the session from the ring, with
          *     `EXT-X-DISCONTINUITY-SEQUENCE` (also without a break) and `EXT-X-PROGRAM-DATE-TIME` on every
          *     segment. Segment URIs are relative and carry the token. `Cache-Control: no-store`; gzip when
          *     `Accept-Encoding` lists it. Errors as `getLivePlayMaster`.
+         *
+         *     Since contract 1.51.0 (concept 28 stage 4, 10 11): with a session buffer the playlist lists the
+         *     window of the buffer from its rewind limit to the live edge, without `EXT-X-PLAYLIST-TYPE`,
+         *     with `EXT-X-START` at the last seek or the last fetched segment and
+         *     `EXT-X-SERVER-CONTROL:CAN-SKIP-UNTIL` (the larger of 36 s and six target durations, HLS version
+         *     9). The sequence numbers only rise within a tune, also when the playlist changes between the
+         *     ring and a buffer (with a discontinuity) and when the oldest piece of the window is dropped;
+         *     a dropped segment answers 404. `_HLS_skip` asks for a delta playlist; the full playlist stays
+         *     valid. Playlist requests do not count as segment activity.
          */
         get: operations["getLivePlayMedia"];
         put?: never;
@@ -8384,6 +8422,165 @@ export interface paths {
         patch: operations["updateLiveSchedule"];
         trace?: never;
     };
+    "/admin/live/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The storage location «Timeshift» with health, use and orphans (contract 1.51.0)
+         * @description Since contract 1.51.0 (concept 28 stage 4, LA-16, 10 10). The location of the role `timeshift`
+         *     with its file system, health, free space, reserve, cap and the bytes and number of the running
+         *     session buffers, and the files of ended buffers still on it. Sums only: no buffer per profile,
+         *     account or channel.
+         */
+        get: operations["getLiveStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/storage/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The writable mounted folders the location may move to (contract 1.51.0)
+         * @description Since contract 1.51.0 (LA-16 «Speicherort wechseln»). Writable mounted folders, never a media
+         *     root and never `/config`; `validateLiveStorageLocation` and `setLiveStorageLocation` accept only
+         *     a path of this list (rule 4: no free typing). In sandbox mode only the folder below the cache
+         *     of the installation.
+         */
+        get: operations["listLiveStorageCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/storage/{role}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a folder as the location of a role (contract 1.51.0)
+         * @description Since contract 1.51.0 (LA-16). The checks of 15 LA-16: exists and writable (a write probe),
+         *     space against the reserve, the kind of file system (`tmpfs` passes with a warning), mounted
+         *     (never an empty mount point), not a media folder and not the location in use. A path outside
+         *     `listLiveStorageCandidates` is 422 (`path` `not_candidate`). In sandbox mode a folder other than
+         *     the one below the cache answers 409 `sandbox` and writes no probe there (ADR 0057, W-3). Only the
+         *     role `timeshift`; any other role is 404.
+         *
+         *     A path that was the location before and is not proven to be the same folder carries `renewal`:
+         *     it may be the disk below a missing drive. Nothing is written to it then, not even the probe
+         *     (`writable` goes by the rights), and `setLiveStorageLocation` needs `renewal.confirmation`. A
+         *     file system that does not answer within 20 seconds fails `writable`, `space`, `kind` and
+         *     `mounted` with the code `not_responding`.
+         */
+        post: operations["validateLiveStorageLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/storage/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or change the location of a role (contract 1.51.0)
+         * @description Since contract 1.51.0 (LA-16, 10 10). Only after every check of `validateLiveStorageLocation`
+         *     passed, otherwise 422 (`path` `not_candidate`, `not_responding` or the name of the failed
+         *     check). A folder with a `renewal` is refused without its `confirmation` (422 `confirmation`
+         *     `required`) and with one for another state of the folder (`changed`: check again); the server
+         *     compares it with the folder it opens and writes nothing before. New session
+         *     buffers go to the new location; running ones stay at the old one until they end. The factory
+         *     cap is computed again for the new location. In sandbox mode a folder other than the one below
+         *     the cache answers 409 `sandbox` (W-3). Only the role `timeshift`; any other role is 404.
+         */
+        put: operations["setLiveStorageLocation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the reserve of the location of a role (contract 1.51.0)
+         * @description Since contract 1.51.0 (LTV-019.13, 04 10.10, 15 LA-16 «Mindestens frei lassen: Timeshift»). The
+         *     larger of `reserve.bytes` and `reserve.pct` percent of the volume always stays free: below it no
+         *     new piece of a session buffer is written. Only sent fields change. A change takes effect at
+         *     once, also for the buffers that still run at an earlier location, and the next move keeps it.
+         *     Out of range is 422
+         *     (`reserve.bytes` or `reserve.pct` `out_of_range`); while the location is not set up (its set-up
+         *     failed) 409 `live_conflict` with `reason` `no_location`. Only the role `timeshift`; any other
+         *     role is 404.
+         */
+        patch: operations["updateLiveStorageLocation"];
+        trace?: never;
+    };
+    "/admin/live/storage/{role}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the location of a role now (contract 1.51.0)
+         * @description Since contract 1.51.0 (LA-16 «Jetzt prüfen», 10 10.2). Checks marker, file system, device and
+         *     free space like the check every minute and answers the location with its health. Only the
+         *     role `timeshift`; any other role is 404.
+         */
+        post: operations["checkLiveStorageLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/storage/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the files of ended session buffers now (contract 1.51.0)
+         * @description Since contract 1.51.0 (LA-16 «Aufräumen», 10 2). Removes, file by file, the buffers of the own
+         *     name pattern under the marker of the location that no running session holds; never a running
+         *     buffer, never a file outside the pattern. The answer names what was removed.
+         */
+        post: operations["cleanupLiveStorage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8764,10 +8961,17 @@ export interface components {
              */
             canLiveTv?: boolean;
             /**
-             * @description Since contract 1.46.0. The live switches the account does not allow («Für dein Konto nicht
-             *     freigeschaltet»); the switch of the profile then has no effect.
+             * @description Since contract 1.51.0 (stage 4): the switch «Timeshift» of the profile, set by the primary
+             *     profile; it applies only with «Live-TV» of the profile and the account's two switches. Same
+             *     factory setting as «Live-TV».
              */
-            liveCapped?: "tv"[];
+            canLiveTimeshift?: boolean;
+            /**
+             * @description Since contract 1.46.0. The live switches the account does not allow («Für dein Konto nicht
+             *     freigeschaltet»); the switch of the profile then has no effect. Since contract 1.51.0 also
+             *     `timeshift`.
+             */
+            liveCapped?: ("tv" | "timeshift")[];
         };
         /** @description A profile as the picker shows it; carries no settings beyond the look and whether a PIN is set. */
         ProfileSummary: {
@@ -8827,6 +9031,12 @@ export interface components {
              *     beyond the account's switch; it then has no effect (`liveCapped`).
              */
             canLiveTv?: boolean;
+            /**
+             * @description Since contract 1.51.0 (stage 4): the switch «Timeshift». Absent on creation: the factory
+             *     setting of «Live-TV». The primary profile may set it beyond the account's switch; it then
+             *     has no effect (`liveCapped`).
+             */
+            canLiveTimeshift?: boolean;
         };
         /** @description Partial update; every field is optional and only sent fields change. */
         ProfileUpdate: {
@@ -8866,6 +9076,12 @@ export interface components {
              *     does not change it (RD-05). Taking it away ends the profile's live sessions.
              */
             canLiveTv?: boolean;
+            /**
+             * @description Since contract 1.51.0 (stage 4): the switch «Timeshift» of the profile. Changing `maxRating`
+             *     does not change it. Taking it away ends the profile's session buffers within 10 seconds; the
+             *     sessions play on live.
+             */
+            canLiveTimeshift?: boolean;
         };
         /**
          * @description A language of the playback preferences as an ISO 639-1 code (`de`, `en`), like `Profile.language`
@@ -16087,14 +16303,32 @@ export interface components {
              * @enum {string}
              */
             reason?: "account_not_allowed" | "profile_not_allowed";
+            /**
+             * @description Since contract 1.51.0 (stage 4). The right «Timeshift» is effective: «Live-TV» and the switch
+             *     «Timeshift» of account and profile. Absent on older servers = no timeshift.
+             */
+            timeshift?: boolean;
         };
-        /** @description Since contract 1.46.0. The switch «Live-TV» of an account or an invitation, the cap of all its profiles. */
+        /**
+         * @description Since contract 1.46.0. The live switches of an account or an invitation, the cap of all its
+         *     profiles.
+         */
         AccountLiveRights: {
             tv: boolean;
+            /**
+             * @description Since contract 1.51.0 (stage 4). The switch «Timeshift»; it acts only with «Live-TV».
+             *     Administrators have it from the start like «Live-TV», invitations not.
+             */
+            timeshift?: boolean;
         };
         /** @description Since contract 1.46.0. Only sent fields change. */
         AccountLiveRightsUpdate: {
             tv?: boolean;
+            /**
+             * @description Since contract 1.51.0. The switch «Timeshift». Taking it away ends the session buffers of the
+             *     profiles within 10 seconds; their sessions play on live.
+             */
+            timeshift?: boolean;
         };
         /** @description Since contract 1.46.0 (LA-20). The live TV tile of the dashboard; absent while no source exists. */
         DashboardLive: {
@@ -16267,10 +16501,13 @@ export interface components {
         /**
          * @description The same list in `LiveSession` and `LiveHeartbeat`. `starting` with `startingReason` until the
          *     first segment; `start_failed` with `startError` when a start deadline passed (the session stays
-         *     and may tune again); `reconnecting` only for a running playback whose source broke.
+         *     and may tune again); `reconnecting` only for a running playback whose source broke. Since
+         *     contract 1.51.0 (stage 4, 10 13) `shifted`: the player plays from the session buffer behind the
+         *     live edge, and `paused`: the player reported a pause while the buffer keeps recording. A client
+         *     treats a state it does not know like `live`.
          * @enum {string}
          */
-        LiveSessionState: "starting" | "start_failed" | "live" | "reconnecting";
+        LiveSessionState: "starting" | "start_failed" | "live" | "reconnecting" | "shifted" | "paused";
         /**
          * @description With state `starting` (04 5.3, three deadlines); `retrying` = one immediate attempt on a waiting
          *     or disturbed stream.
@@ -16347,6 +16584,43 @@ export interface components {
             channel?: components["schemas"]["LiveChannel"];
             decision: components["schemas"]["LiveDecision"];
             tracks: components["schemas"]["LiveSessionTracks"];
+            timeshift?: components["schemas"]["LiveTimeshift"];
+            actions?: components["schemas"]["LiveSessionActions"];
+        };
+        /**
+         * @description Since contract 1.51.0 (stage 4, 10 5, W-5). The session buffer of this tune. Absent on older
+         *     servers: the client offers no timeshift.
+         */
+        LiveTimeshift: {
+            /** @description The tune has its own session buffer. */
+            enabled: boolean;
+            /**
+             * @description Why `enabled` is false: `no_right` without the right «Timeshift», `disabled` the buffer ended
+             *     (write error, revocation), `storage_full` the cap or the reserve leaves no room («Zeitversatz
+             *     gerade nicht möglich»), `storage_missing` the location is missing or unwritable.
+             * @enum {string}
+             */
+            reason?: "no_right" | "disabled" | "storage_full" | "storage_missing";
+            maxMinutes?: components["schemas"]["LiveTimeshiftMinutes"];
+            /**
+             * Format: int64
+             * @description Program date-time of the rewind limit, Unix ms: the tune (E-28-35 (a)); it moves on when the
+             *     buffer reaches `maxMinutes` or the cap.
+             */
+            windowStart?: number;
+        };
+        /** @description Since contract 1.51.0. What the player offers (rule 12); absent = nothing beyond play. */
+        LiveSessionActions: {
+            /** @description Pause, rewind, forward and «Live»; only with a session buffer. */
+            pause?: boolean;
+        };
+        /** @description Since contract 1.51.0 (`seekLiveSession`). */
+        LiveSeekRequest: {
+            /**
+             * Format: int64
+             * @description Program date-time to play from, Unix ms.
+             */
+            positionDateTime: number;
         };
         LiveHeartbeatRequest: {
             /**
@@ -16378,11 +16652,20 @@ export interface components {
              */
             liveEdge?: number;
             /**
+             * Format: int64
+             * @description Since contract 1.51.0 (10 3.3). Program date-time of the rewind limit, Unix ms, with a session
+             *     buffer; it moves when the buffer reaches the longest time shift or the cap (the client shows
+             *     «älteste Minute weggefallen» from it, Z-3). Absent without a buffer.
+             */
+            windowStart?: number;
+            /**
              * @description Since contract 1.50.0 also `source_switched`: the receiver switched to a fallback source of
              *     the channel and the session plays on (LS-07 «Ersatzquelle»; the client shows it once per
-             *     session). A client ignores a notice it does not know.
+             *     session). Since contract 1.51.0 `timeshift_shortened` (the cap over all buffers shortened this
+             *     one) and `timeshift_unavailable` (the buffer ended; the session plays on live). A client
+             *     ignores a notice it does not know.
              */
-            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode" | "source_switched")[];
+            notices?: ("transcode_too_slow" | "retry_in" | "audio_needs_transcode" | "source_switched" | "timeshift_shortened" | "timeshift_unavailable")[];
             /** @description With state `reconnecting` («Nächster Versuch in 20 s»). */
             retryInSeconds?: number;
             /** @description For a profile with a daily limit. */
@@ -16457,6 +16740,7 @@ export interface components {
             network?: components["schemas"]["LiveNetwork"];
             epg?: components["schemas"]["LiveOverviewEpg"];
             deferredPermanent?: components["schemas"]["LiveDeferredPermanent"];
+            timeshiftStorage?: components["schemas"]["LiveStorageHealth"];
         };
         /**
          * @description Since contract 1.50.0 (LA-01, 04 8.2, E-28-30 (a)). `count` permanent and scheduled channels
@@ -16505,7 +16789,9 @@ export interface components {
              *     least half of its channels are `not_permitted` for the viewers, `sourceId`, `sourceName`,
              *     `count` = `LiveSource.counts.notPermitted`; the half is of the channels that are enabled,
              *     not missing, not deleted and have a present entry of this source, not of
-             *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source).
+             *     `counts.channels` or `counts.active`; the fix is «Ziele im Heimnetz» of that source); since
+             *     contract 1.51.0 `storage_problem` (the location «Timeshift» is not ready, `code` its health
+             *     `low`, `full`, `missing` or `unwritable`).
              */
             kind: string;
             /**
@@ -16588,6 +16874,8 @@ export interface components {
              * @enum {string}
              */
             audioOmitted?: "containment_unavailable";
+            /** @description Since contract 1.51.0. The viewer watches behind the live edge from the session buffer. */
+            shifted?: boolean;
         };
         LiveIngest: {
             /** Format: int64 */
@@ -17632,7 +17920,35 @@ export interface components {
                 lookbackHours: number;
                 programmeImages: boolean;
             };
+            timeshift?: components["schemas"]["LiveTimeshiftConfig"];
         };
+        /**
+         * @description Since contract 1.51.0 (stage 4, LA-15, 07 3.1, 10 9). `maxMinutes` the longest time shift per
+         *     session (default 60), `capBytes` the cap over all session buffers (0 = the factory cap, the
+         *     smaller of 20 % of the free space when the location was set up and 50 GB, W-7),
+         *     `effectiveCapBytes` the cap in force. A change takes effect at once.
+         */
+        LiveTimeshiftConfig: {
+            maxMinutes: components["schemas"]["LiveTimeshiftMinutes"];
+            /** Format: int64 */
+            capBytes: number;
+            /** Format: int64 */
+            readonly effectiveCapBytes: number;
+        };
+        /**
+         * @description Since contract 1.51.0. Only sent fields change; `capBytes` 0 = the factory cap. A cap above the
+         *     free space minus the reserve is stored and the page warns.
+         */
+        LiveTimeshiftConfigUpdate: {
+            maxMinutes?: components["schemas"]["LiveTimeshiftMinutes"];
+            /** Format: int64 */
+            capBytes?: number;
+        };
+        /**
+         * @description Since contract 1.51.0. The longest time shift per session in minutes.
+         * @enum {integer}
+         */
+        LiveTimeshiftMinutes: 15 | 30 | 60 | 120 | 240;
         /**
          * @description Any subset of `LiveConfig`; `ringBudgetMb` 0 = automatic, otherwise 64 to 8192. Since contract
          *     1.50.0 the reception (`defaultStrategy` `scheduled` needs `defaultScheduleId`: 422
@@ -17689,6 +18005,7 @@ export interface components {
                 lookbackHours?: number;
                 programmeImages?: boolean;
             };
+            timeshift?: components["schemas"]["LiveTimeshiftConfigUpdate"];
         };
         /**
          * @description Since contract 1.50.0 (04 6.1, 6.2, LA-09). The reception strategy: `on_demand` («bei Bedarf»,
@@ -18429,6 +18746,200 @@ export interface components {
             ramBytes?: number;
             /** Format: int64 */
             ringBytes?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.51.0. Bytes of all session buffers on the location «Timeshift».
+             */
+            timeshiftBytes?: number;
+            /** @description Since contract 1.51.0. Running session buffers. */
+            timeshiftBuffers?: number;
+        };
+        /**
+         * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6).
+         * @enum {string}
+         */
+        LiveStorageRole: "timeshift";
+        /**
+         * @description Since contract 1.51.0 (10 10.2). `ready`; `low` free space below the reserve plus 10 %; `full`
+         *     free space at the reserve, no new piece of a buffer; `missing` the folder, its marker or its file
+         *     system is gone (never written into an empty mount point); `unwritable` the write probe failed.
+         *     The server never falls back to another folder.
+         * @enum {string}
+         */
+        LiveStorageHealth: "ready" | "low" | "full" | "missing" | "unwritable";
+        /** @description Since contract 1.51.0 (LA-16). The location of a role with its health and its use. */
+        LiveStorageLocation: {
+            role: components["schemas"]["LiveStorageRole"];
+            /** @description The folder inside the container. */
+            path: string;
+            /** @description Type of the file system (`ext4`, `xfs`, `btrfs`, `tmpfs` …); `tmpfs` counts against the memory of the container. */
+            fsType?: string;
+            health: components["schemas"]["LiveStorageHealth"];
+            /** Format: int64 */
+            healthSince?: number;
+            /** Format: int64 */
+            lastCheck?: number;
+            /** Format: int64 */
+            freeBytes: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            /**
+             * Format: int64
+             * @description Bytes of the session buffers on this location.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The free space that always stays on the volume, from `reserve` (the larger of its two values).
+             */
+            reserveBytes: number;
+            reserve?: components["schemas"]["LiveStorageReserve"];
+            /**
+             * Format: int64
+             * @description The cap over all session buffers in force.
+             */
+            capBytes: number;
+            /** @description Running session buffers. */
+            buffers: number;
+            /**
+             * @description In the last two minutes the cap left no room for a piece or a new buffer, so buffers were
+             *     shortened, stopped growing or were refused. `usedBytes` does not show it: it lies below
+             *     `capBytes` again after each shortening. Absent means false.
+             */
+            capReached?: boolean;
+            /**
+             * @description The file system has not answered for 20 seconds (a network share that hangs). `freeBytes`
+             *     and `totalBytes` are then not known, and a check in that time answers `missing`. Absent
+             *     means false.
+             */
+            notResponding?: boolean;
+        };
+        /**
+         * @description Since contract 1.51.0 (LTV-019.13, 04 10.10, 07 3.1 `live_storage.reserve_bytes` and
+         *     `reserve_pct`). The reserve the administrator set: the larger of `bytes` and `pct` percent of the
+         *     volume always stays free (factory 5 GB and 5 %). Absent in `LiveStorageLocation` while the
+         *     location is not set up.
+         */
+        LiveStorageReserve: {
+            /** Format: int64 */
+            bytes: number;
+            pct: number;
+        };
+        /**
+         * @description Since contract 1.51.0 (updateLiveStorageLocation). Only sent fields change: `reserve.bytes`
+         *     and `reserve.pct` of `LiveStorageReserve`, each on its own.
+         */
+        LiveStorageLocationUpdate: {
+            reserve?: {
+                /** Format: int64 */
+                bytes?: number;
+                pct?: number;
+            };
+        };
+        /**
+         * @description Since contract 1.51.0 (getLiveStorage, LA-16). Sums only: no buffer per profile, account or
+         *     channel. The size of the start buffer is `LiveConfig.reception.ringBudgetMb`.
+         */
+        LiveStorage: {
+            locations: components["schemas"]["LiveStorageLocation"][];
+            orphans: components["schemas"]["LiveStorageOrphans"];
+        };
+        /**
+         * @description Since contract 1.51.0. Files of ended buffers still on the location; the server removes them
+         *     within a minute, `cleanupLiveStorage` at once.
+         */
+        LiveStorageOrphans: {
+            /** Format: int64 */
+            timeshiftBytes: number;
+            timeshiftBuffers: number;
+            /** Format: int64 */
+            lastCleanup?: number;
+        };
+        /** @description Since contract 1.51.0. A writable mounted folder the location may move to. */
+        LiveStorageCandidate: {
+            path: string;
+            fsType?: string;
+            /** Format: int64 */
+            freeBytes: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            /** @description The location in use. */
+            current: boolean;
+            /**
+             * @description The file system does not answer; its type, space and rights are not known. Absent means
+             *     false.
+             */
+            notResponding?: boolean;
+        };
+        /** @description Since contract 1.51.0. A path of `listLiveStorageCandidates`. */
+        LiveStoragePathRequest: {
+            path: string;
+            /**
+             * @description `LiveStorageRenewal.confirmation`, only after the administrator confirmed the folder. Only
+             *     `setLiveStorageLocation` reads it.
+             */
+            confirmation?: string;
+        };
+        /**
+         * @description Since contract 1.51.0. One check of 15 LA-16: `writable` exists and a write probe succeeds,
+         *     `space` free space above the reserve, `kind` the file system (`tmpfs` passes with `warning`),
+         *     `mounted` not an empty mount point, `not_media` not inside a media root or `/config`, `not_same`
+         *     not the location in use.
+         */
+        LiveStorageCheck: {
+            /** @enum {string} */
+            name: "writable" | "space" | "kind" | "mounted" | "not_media" | "not_same";
+            ok: boolean;
+            /** @description Passed, but the page explains it (`tmpfs` with its calculation). */
+            warning?: boolean;
+            /** @description Stable code of the result, translated by the client. */
+            code?: string;
+            fsType?: string;
+            /** Format: int64 */
+            freeBytes?: number;
+            /** Format: int64 */
+            reserveBytes?: number;
+        };
+        /**
+         * @description Since contract 1.51.0. `ok` when every check passed; `setLiveStorageLocation` then accepts the
+         *     path, with `renewal` only together with its confirmation.
+         */
+        LiveStorageValidation: {
+            ok: boolean;
+            checks: components["schemas"]["LiveStorageCheck"][];
+            renewal?: components["schemas"]["LiveStorageRenewal"];
+        };
+        /**
+         * @description Since contract 1.51.0. The path was the location before, and the folder is not proven to be the
+         *     same: it may be the disk below a missing drive. The administrator confirms explicitly that the
+         *     right drive is there. `reason`: `no_proof` the marker is lost; type and device number fit, which
+         *     proves nothing (an emptied cache, but also another disk that took the number);
+         *     `other_device` the marker is lost and the device number differs (another disk, or the same one
+         *     after a remount); `other_file_system` another type than at the set-up (a missing network drive
+         *     above all); `other_marker` the marker of another location.
+         */
+        LiveStorageRenewal: {
+            /** @enum {string} */
+            reason: "no_proof" | "other_device" | "other_file_system" | "other_marker";
+            /** @description The file system now. */
+            fsType?: string;
+            /** @description The file system at the set-up. */
+            previousFsType?: string;
+            /**
+             * @description Goes back with `setLiveStorageLocation` after the confirmation. It holds for the folder as it
+             *     is now; a mount, a marker or a restart of the server that changes the folder ends it.
+             */
+            confirmation: string;
+        };
+        /** @description Since contract 1.51.0. What `cleanupLiveStorage` removed. */
+        LiveStorageCleanup: {
+            buffers: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            at: number;
+            /** @description A location did not answer, so files may be left. Absent means false. */
+            notResponding?: boolean;
         };
         LiveAvailability: {
             outages7d?: number;
@@ -18678,7 +19189,8 @@ export interface components {
          *     `session_kind`: the session cannot be tuned; since contract 1.48.0 `from_source`: the group
          *     comes from a source that still delivers it, `not_held`: the import run is not the newest held
          *     one, `last_stream`: the only stream of a channel; since contract 1.50.0 `default_schedule`: the
-         *     schedule is the default, `no_other_source`: the channel has no further source to switch to),
+         *     schedule is the default, `no_other_source`: the channel has no further source to switch to; since contract 1.51.0
+         *     `no_location`: the storage location is not set up),
          *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
@@ -18738,6 +19250,22 @@ export interface components {
          */
         LivePlayNotFound: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.51.0 (concept 28 stage 4, 08 3.1 `live_storage_unavailable`, 10 10.3). A segment of
+         *     the session buffer lies in the window, but the location «Timeshift» does not answer now (a disk
+         *     that spins up, a network share that reconnects): `live_storage_unavailable` with `Retry-After` in
+         *     seconds. The segment is not gone, the session runs on; the client tries it again or goes on with
+         *     the next one. Never for a segment outside the window or without a right (that is 404).
+         */
+        LivePlayStorageUnavailable: {
+            headers: {
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -18867,6 +19395,11 @@ export interface components {
         LiveGroupID: number;
         /** @description Schedule id (`LiveSchedule.id`, since contract 1.50.0). */
         LiveScheduleID: number;
+        /**
+         * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+         *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+         */
+        LiveStorageRole: components["schemas"]["LiveStorageRole"];
     };
     requestBodies: never;
     headers: never;
@@ -32291,6 +32824,40 @@ export interface operations {
             503: components["responses"]["LiveUnavailable"];
         };
     };
+    seekLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Live session id (ULID) from `LiveSession.id`. */
+                sessionId: components["parameters"]["LiveSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSeekRequest"];
+            };
+        };
+        responses: {
+            /** @description The live session at the new position. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSession"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            410: components["responses"]["LiveSessionGone"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+            429: components["responses"]["LiveTooFast"];
+            503: components["responses"]["LiveUnavailable"];
+        };
+    };
     endLiveSession: {
         parameters: {
             query?: never;
@@ -32350,6 +32917,11 @@ export interface operations {
             query: {
                 /** @description Live token from `LiveSession.playlistUrl`. Redacted in all logs. */
                 lt: components["parameters"]["LiveToken"];
+                /**
+                 * @description Since contract 1.51.0. Delta playlist request of the client (RFC 8216bis), honoured only for
+                 *     the playlist of a session buffer; `v2` is taken like `YES` (the playlist has no date ranges).
+                 */
+                _HLS_skip?: "YES" | "v2";
             };
             header?: never;
             path: {
@@ -32387,7 +32959,12 @@ export interface operations {
                 sessionId: components["parameters"]["LiveSessionID"];
                 /** @description Tune number from `LiveSession.tune`; part of the token. */
                 tune: components["parameters"]["LiveTune"];
-                /** @description Output generation, from 0. */
+                /**
+                 * @description Output generation, from 0. Since contract 1.51.0 the segments of a session buffer carry
+                 *     2^30 + k (the k-th buffer of the tune, from 0) and `n` is the number in that buffer; the
+                 *     server answers them only after the playlist named the buffer. A segment of the buffer is
+                 *     sent as a byte range of its piece with PAT and PMT in front.
+                 */
                 gen: number;
                 /** @description Segment number. */
                 n: number;
@@ -32416,6 +32993,7 @@ export interface operations {
             };
             404: components["responses"]["LivePlayNotFound"];
             426: components["responses"]["AppTooOld"];
+            503: components["responses"]["LivePlayStorageUnavailable"];
         };
     };
     getLiveOverview: {
@@ -34118,6 +34696,222 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveNotFound"];
             422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    getLiveStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    listLiveStorageCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageCandidate"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    validateLiveStorageLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 */
+                role: components["parameters"]["LiveStorageRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveStoragePathRequest"];
+            };
+        };
+        responses: {
+            /** @description The checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageValidation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            /** @description The server runs in sandbox mode and keeps the location below its cache (`sandbox`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    setLiveStorageLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 */
+                role: components["parameters"]["LiveStorageRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveStoragePathRequest"];
+            };
+        };
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageLocation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            /** @description The server runs in sandbox mode and keeps the location below its cache (`sandbox`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    updateLiveStorageLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 */
+                role: components["parameters"]["LiveStorageRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveStorageLocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageLocation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            422: components["responses"]["LiveValidationFailed"];
+        };
+    };
+    checkLiveStorageLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Since contract 1.51.0. The role of a storage location; only `timeshift` (W-6). Another value
+                 *     (`recordings`, `startbuffer`) answers 404: the start buffer is always in memory (E-28-10 (b)).
+                 */
+                role: components["parameters"]["LiveStorageRole"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageLocation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    cleanupLiveStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleaned up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStorageCleanup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
         };
     };
 }

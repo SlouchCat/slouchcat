@@ -2561,7 +2561,8 @@
           "reminders_paused": "Påminnelser venter: jobbtypen «Lever påminnelse» er satt på pause.",
           "channel_deferred": "{{channel}} har vært utsatt siden {{time}}: {{reason}} Slouchcat starter den av seg selv så snart det er plass.",
           "source_not_permitted_one": "{{count, number}} kanal fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
-          "source_not_permitted_other": "{{count, number}} kanaler fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket."
+          "source_not_permitted_other": "{{count, number}} kanaler fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
+          "storage_problem": "Lagringsstedet «Timeshift» har meldt om et problem siden {{time}}."
         },
         "link": {
           "diagnostics": "Åpne diagnose",
@@ -2571,9 +2572,16 @@
           "mapping": "Åpne tilordninger",
           "jobs": "Åpne bakgrunnsjobber",
           "streams": "Åpne strømmer",
-          "reception": "Åpne mottak"
+          "reception": "Åpne mottak",
+          "storage": "Åpne lagring"
         },
-        "all": "Alle i Direkte-TV"
+        "all": "Alle i Direkte-TV",
+        "storage": {
+          "low": "Lagringsstedet «Timeshift» har vært nesten fullt siden {{time}}.",
+          "full": "Lagringsstedet «Timeshift» har vært fullt siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter.",
+          "missing": "Lagringsstedet «Timeshift» har manglet siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter.",
+          "unwritable": "Lagringsstedet «Timeshift» har ikke vært skrivbart siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter."
+        }
       },
       "overview": {
         "title": "Direkte-TV",
@@ -2595,7 +2603,10 @@
           "targetsNote_one": "for {{number}} kilde",
           "targetsNote_other": "for {{number}} kilder",
           "ingestsDeferred_one": "hvorav {{number}} utsatt",
-          "ingestsDeferred_other": "hvorav {{number}} utsatte"
+          "ingestsDeferred_other": "hvorav {{number}} utsatte",
+          "timeshift": "Timeshift",
+          "timeshiftNote_one": "{{number}} buffer kjører",
+          "timeshiftNote_other": "{{number}} buffere kjører"
         },
         "state": {
           "ready": "Klar",
@@ -2620,7 +2631,9 @@
           "missing": "– (ikke tilgjengelig på dette systemet)",
           "precaution": "Forebyggende mottak",
           "precautionValue_one": "{{number}} inngang uten seere",
-          "precautionValue_other": "{{number}} innganger uten seere"
+          "precautionValue_other": "{{number}} innganger uten seere",
+          "timeshift": "Timeshiftbuffere",
+          "timeshiftOf": "Timeshiftbuffere: {{usage}}"
         },
         "epg": {
           "title": "Programdata",
@@ -2959,6 +2972,12 @@
         "deleteBody_one": "{{count}} profil har den som favoritt; favoritten går tapt.",
         "deleteBody_other": "{{count}} profiler har den som favoritt; favorittene går tapt.",
         "deleted": "«{{name}}» er slettet.",
+        "blockedLocal_one": "{{number}} kanal peker på et mål i hjemmenettverket utenfor de tillatte.",
+        "blockedLocal_other": "{{number}} kanaler peker på mål i hjemmenettverket utenfor de tillatte.",
+        "blockedLocalBody_one": "Denne kanalen kan ikke ses før målet er tillatt.",
+        "blockedLocalBody_other": "Disse kanalene kan ikke ses før målene deres er tillatt.",
+        "blockedLocalPast_one": "Ved denne importen pekte {{number}} kanal på et mål i hjemmenettverket utenfor de tillatte.",
+        "blockedLocalPast_other": "Ved denne importen pekte {{number}} kanaler på mål i hjemmenettverket utenfor de tillatte.",
         "held": {
           "missing": "Den nye listen har {{share}} % færre kanaler enn før. Slouchcat har holdt den tilbake og ikke skjult noen kanal.",
           "renamed_one": "I den nye listen har {{after}} av {{before}} kanaler byttet navn samtidig. Slouchcat har holdt den tilbake og ikke endret noe.",
@@ -2983,13 +3002,7 @@
         "wouldMissNote": "Disse kanalene mangler i den nye listen. Så lenge listen er holdt tilbake, forblir de synlige for seerne.",
         "groupsSkipped_one": "{{number}} ny gruppe ikke opprettet (høyst {{max}} per import). Den følger ved neste import.",
         "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import.",
-        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}».",
-        "blockedLocal_one": "{{number}} kanal peker på et mål i hjemmenettverket utenfor de tillatte.",
-        "blockedLocal_other": "{{number}} kanaler peker på mål i hjemmenettverket utenfor de tillatte.",
-        "blockedLocalBody_one": "Denne kanalen kan ikke ses før målet er tillatt.",
-        "blockedLocalBody_other": "Disse kanalene kan ikke ses før målene deres er tillatt.",
-        "blockedLocalPast_one": "Ved denne importen pekte {{number}} kanal på et mål i hjemmenettverket utenfor de tillatte.",
-        "blockedLocalPast_other": "Ved denne importen pekte {{number}} kanaler på mål i hjemmenettverket utenfor de tillatte."
+        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}»."
       },
       "channels": {
         "title": "Kanaler",
@@ -3265,7 +3278,8 @@
         },
         "nextSource": "Bytt kilde",
         "nextSourceLabel": "{{name}}: bytt til neste kilde",
-        "switching": "{{name}} bytter til neste kilde."
+        "switching": "{{name}} bytter til neste kilde.",
+        "shifted": "tidsforskjøvet"
       },
       "diagnostics": {
         "title": "Overvåking og diagnose",
@@ -3396,6 +3410,15 @@
       "netTargets": {
         "step": "2a · Faste mål i hjemmenettverket",
         "panel": "Mål i hjemmenettverket",
+        "intro": "Tillat hvert mål i hjemmenettverket som denne kilden skal kunne nå. Et mål er én adresse med én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000; med «{{wide}}» også et lite nettverk eller et område med porter. Et vertsnavn slår Slouchcat opp ved kontrollen og lagrer adressene som blir funnet.",
+        "own": "Målene dine i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
+        "takeSingle": "Bruk som mål",
+        "takeNewSingle": "Bruk ny adresse",
         "none": "Ingen mål er tillatt ennå.",
         "label": "Faste mål i hjemmenettverket",
         "fromHostname": "fra {{hostname}}",
@@ -3582,16 +3605,7 @@
         "maxNext": "Trekk tilbake eller fjern et mål først for å legge til et nytt.",
         "interfaceMissing": "Ingen grensesnitt valgt",
         "interfaceMissingBody": "Uten grensesnitt mottar Slouchcat ingenting via UDP, RTP eller multicast for denne kilden, heller ikke fra bekreftede mål.",
-        "summaryNoInterface": "grensesnitt mangler",
-        "intro": "Tillat hvert mål i hjemmenettverket som denne kilden skal kunne nå. Et mål er én adresse med én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000; med «{{wide}}» også et lite nettverk eller et område med porter. Et vertsnavn slår Slouchcat opp ved kontrollen og lagrer adressene som blir funnet.",
-        "own": "Målene dine i {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} med {{ports}}",
-        "ownGroup_other": "{{count}} med {{ports}}",
-        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
-        "takeSingle": "Bruk som mål",
-        "takeNewSingle": "Bruk ny adresse"
+        "summaryNoInterface": "grensesnitt mangler"
       },
       "refresh": {
         "byHand": "bare manuelt",
@@ -4339,6 +4353,289 @@
         "stillWaiting_other": "{{number}} kanaler venter fortsatt på tillatelse.",
         "stillWaitingAll_one": "Medregnet dem som er slått av: {{number}}.",
         "stillWaitingAll_other": "Medregnet dem som er slått av: {{number}}."
+      },
+      "storage": {
+        "title": "Timeshift og lagring",
+        "intro": "Hvor langt seerne kan spole tilbake, hvor mye plass bufferne deres tar, og hvor de ligger. Du ser bare summer, aldri bufferen til en profil.",
+        "tabs": {
+          "label": "Visning",
+          "timeshift": "Timeshift",
+          "storage": "Lagring"
+        },
+        "toStorage": "Til lagring",
+        "health": {
+          "ready": "Klar",
+          "low": "Nesten fullt",
+          "full": "Fullt",
+          "missing": "Mangler",
+          "unwritable": "Ikke skrivbart"
+        },
+        "problem": {
+          "low": {
+            "title": "Lagringsstedet «Timeshift» er nesten fullt",
+            "body": "Ledig plass nærmer seg reserven. Frigjør plass eller velg en større disk. Timeshift fungerer fortsatt som vanlig."
+          },
+          "full": {
+            "title": "Lagringsstedet «Timeshift» er fullt",
+            "body": "Ledig plass har nådd reserven. Slouchcat korter ned de største bufferne, aldri til under 5 minutter. Er det ikke plass til 5 minutter per buffer, stopper enkelte buffere, og den som lå bak eller hadde satt på pause i dem, hopper til direkte. Nye seere ser uten tidsforskyvning. Direktevisningen fortsetter. Frigjør plass: Når det har vært nok plass i 60 sekunder, starter nye buffere av seg selv."
+          },
+          "missing": {
+            "title": "Lagringsstedet «Timeshift» mangler",
+            "body": "Slouchcat finner ikke mappen, markørfilen (som Slouchcat kjenner igjen mappen på) eller disken den ble satt opp på. Kanskje en stasjon ikke er montert. Slouchcat skriver verken til disken under eller til noen annen mappe. Alle ser videre direkte uten tidsforskyvning. Når stasjonen er tilbake, starter nye buffere av seg selv etter 60 sekunder. Mangler en stasjon, monterer du den først. Mangler bare markørfilen, for eksempel etter at hurtigbufferen er tømt, setter du opp stedet på nytt med «Endre sted…»."
+          },
+          "unwritable": {
+            "title": "Lagringsstedet «Timeshift» er ikke skrivbart",
+            "body": "Slouchcat kan ikke opprette filer i mappen og bytter ikke til en annen mappe. Alle ser videre direkte uten tidsforskyvning. Sjekk rettighetene til mappen. Når stedet har vært i orden i 60 sekunder, starter nye buffere av seg selv."
+          },
+          "notResponding": {
+            "title": "Lagringsstedet «Timeshift» svarer ikke",
+            "body": "Disken har ikke svart på over 20 sekunder, for eksempel en nettverksdeling som henger. Så lenge blir det verken laget nye bufferdeler eller nye buffere. Direktevisningen fortsetter. Svarer den ikke på mer enn 75 sekunder, regnes stedet som manglende, og bufferne der stopper."
+          }
+        },
+        "minutes_one": "{{count}} minutt",
+        "minutes_other": "{{count}} minutter",
+        "hours_one": "{{count}} time",
+        "hours_other": "{{count}} timer",
+        "timeshift": {
+          "principleTitle": "Hver seer har sin egen buffer",
+          "principle": "Bufferen begynner når seeren slår på kanalen. Slouchcat sletter den ved kanalbytte og når avspillingen er slutt. Det finnes ingen felles buffer og intet arkiv. Den korte startbufferen for raske kanalbytter (15 sekunder, ved lange segmenter opptil 30 sekunder) er skilt fra dette; lengden kan ikke stilles inn.",
+          "figures": "Timeshift i tall",
+          "buffers": "Kjørende buffere",
+          "buffersNote": "én per seer",
+          "used": "Brukt",
+          "usedNote": "av høyst {{cap}}",
+          "full": "En full buffer",
+          "fullValue": "omtrent {{size}}",
+          "fullNote": "{{duration}} ved 8 Mbit/s",
+          "fits": "Rommer totalt",
+          "fitsValue_one": "{{number}} full buffer",
+          "fitsValue_other": "{{number}} fulle buffere",
+          "fitsNote": "kjørende buffere medregnet, begrenset av taket og plassen",
+          "card": "Innstillinger",
+          "maxMinutes": "Lengste timeshift per seer",
+          "maxMinutesHelp": "Så langt kan en seer høyst spole tilbake, aldri lenger enn til da seeren slo på kanalen. En endring gjelder med en gang, også for kjørende buffere.",
+          "factory": "{{value}} (standard)",
+          "cap": "Tak for alle buffere",
+          "capHelp": "Alle bufferne til sammen tar høyst så mye. Standard er den minste verdien av 50 GB og 20 % av plassen som var ledig da lagringsstedet ble satt opp.",
+          "capFactory": "Standard",
+          "capFactoryValue": "Standard ({{size}})",
+          "capOwn": "Egen verdi",
+          "capGb": "Eget tak i GB",
+          "capRoom": "Disken har plass til buffere opptil {{room}}, reserven er allerede trukket fra.",
+          "capRange": "Oppgi taket i GB, minst {{min}}.",
+          "capAboveTitle": "Taket er større enn plassen",
+          "capAbove": "Det er bare plass til buffere opptil {{room}}. Du kan likevel lagre taket. Reserven slår inn allerede før det: Slouchcat skriver aldri på plassen som må holdes ledig.",
+          "reached": "Når taket er nådd",
+          "rights": "Hvem som får bruke timeshift",
+          "rightsHelp": "Det stiller du inn per konto; hovedprofilen bestemmer for profilene sine.",
+          "rightsValue_one": "{{number}} av {{count}} konto med direkte-TV",
+          "rightsValue_other": "{{number}} av {{count}} kontoer med direkte-TV",
+          "toAccounts": "Til kontoene",
+          "saved": "Timeshift er lagret.",
+          "missing": "Denne serveren leverer ingen innstillinger for timeshift.",
+          "reachedSummary": "aldri under 5 minutter, den største bufferen først",
+          "principleSummary": "én buffer per seer, ikke noe arkiv",
+          "reachedShorten": "Slouchcat korter først ned den eldste delen av den største bufferen, så igjen den eldste delen av den største, aldri til under 5 minutter. De berørte seerne kan spole kortere tilbake.",
+          "reachedEnd": "Er det ikke plass til 5 minutter per buffer, stopper Slouchcat enkelte buffere, den største først. Den som lå bak eller hadde satt på pause i dem, hopper til direkte.",
+          "reachedWait": "Er det plass til 5 minutter per buffer, men ikke til neste del, skriver Slouchcat ingen ny del før det er ledig plass igjen. Bufferen kortes ikke ned av den grunn.",
+          "reachedNew": "Nye seere får bare en buffer hvis det er plass til 5 minutter og litt slingringsmonn for hver buffer. Ellers ser de uten tidsforskyvning; til gjengjeld stopper aldri en kjørende buffer på grunn av dem.",
+          "reachedLive": "Direktevisningen fortsetter uansett.",
+          "shorterTitle": "Kjørende buffere blir kortere",
+          "shorter": "Når du lagrer, sletter Slouchcat alt i kjørende buffere som er eldre enn {{duration}}.",
+          "capBelowTitle": "Taket ligger under det bufferne tar nå",
+          "capBelow": "Bufferne tar {{used}}. Når du lagrer, sletter Slouchcat de eldste delene deres, den største bufferen først og aldri til under 5 minutter. Holder ikke det, stopper enkelte buffere. Direktevisningen fortsetter."
+        },
+        "location": {
+          "startBuffer": "Startbuffer",
+          "startBufferHelp": "Startbufferen ligger alltid i minnet. Bare størrelsen kan stilles inn, den har ikke noe lagringssted.",
+          "changeSize": "Endre størrelse",
+          "place": "Sted",
+          "memory": "Serverens minne",
+          "startBufferUsage": "Bruk av startbufferen",
+          "timeshiftUsage": "Bruk av timeshiftbufferne",
+          "usageOf": "{{used}} av høyst {{max}}",
+          "timeshift": "Timeshift",
+          "since": "{{state}} siden {{time}}",
+          "kind": "Type",
+          "kinds": {
+            "memory": "RAM-disk (tmpfs)",
+            "network": "Nettverksstasjon ({{type}})",
+            "unknown": "ukjent",
+            "local": "Lokal disk ({{type}})"
+          },
+          "free": "Ledig på disken",
+          "freeOf": "{{free}} av {{total}}",
+          "reserve": "Reserve (holdes alltid ledig)",
+          "buffers": "Kjørende buffere",
+          "lastCheck": "Sist sjekket",
+          "check": "Sjekk",
+          "checking": "Sjekker…",
+          "checked": "Lagringsstedet «Timeshift» sjekket: {{state}}.",
+          "change": "Endre sted…",
+          "changeCap": "Endre taket",
+          "none": "Det er ikke satt opp noe lagringssted for timeshift. Nye seere ser uten tidsforskyvning. Velg en mappe.",
+          "notResponding": "Svarer ikke"
+        },
+        "limits": {
+          "title": "Reserve og fulle disker",
+          "summary": "{{reserve}} holdes ledig",
+          "reserve": "Reserven er plassen som alltid holdes ledig på disken, slik at serveren og andre programmer kan jobbe videre. Du stiller den inn under «Grenser»; som standard er den den største verdien av 5 GB og 5 % av disken. Under den skriver Slouchcat ingen nye bufferdeler: Slouchcat korter ned de største bufferne, aldri til under 5 minutter, og holder ikke det, stopper enkelte buffere.",
+          "warn": "Slouchcat varsler så snart det er mindre ledig enn reserven pluss ytterligere 10 % av disken. Denne terskelen er fast.",
+          "fallback": "Slouchcat skriver bare til mappen du har valgt. Er den full eller mangler den, bytter ikke Slouchcat til en annen: Direktevisningen fortsetter uten tidsforskyvning, og administratorer får en melding."
+        },
+        "reserve": {
+          "title": "Grenser",
+          "bytes": "Hold alltid ledig: Timeshift, i GB",
+          "bytesHelp": "5 GB som standard. Den største av de to verdiene holdes ledig.",
+          "pct": "Hold alltid ledig: Timeshift, i % av disken",
+          "pctHelp": "5 % som standard. Et heltall fra 0 til 50.",
+          "inForce": "På denne disken holdes dermed {{size}} ledig.",
+          "range": "Oppgi GB som et tall fra 0 (høyst tre desimaler) og andelen som et heltall fra 0 til {{max}}.",
+          "saved": "Reserven for Timeshift er lagret.",
+          "noRoomTitle": "Over denne reserven er det ingen plass til Timeshift",
+          "noRoom": "Nye seere ser da uten tidsforskyvning, og pågående buffere får ingen nye deler.",
+          "noneTitle": "Ingen reserve",
+          "none": "Med 0 GB og 0 % kan Timeshift fylle hele disken. Ligger mappen i hurtigbufferen, mangler det da også plass til omkoding av filmer og til nedlastinger."
+        },
+        "cleanup": {
+          "title": "Rydd opp",
+          "none": "Ingen etterlatte filer",
+          "orphans": "Etterlatte filer: {{size}}",
+          "last": "sist {{time}}",
+          "body": "Etter et krasj kan bufferfiler bli liggende igjen. Slouchcat sletter dem selv ved oppstart og ellers etter 60 sekunder uten avspilling. Kjørende buffere og filer som ikke tilhører Slouchcat, blir aldri rørt.",
+          "run": "Rydd opp nå",
+          "running": "Rydder opp…",
+          "done_one": "{{number}} etterlatt buffer slettet ({{size}}).",
+          "done_other": "{{number}} etterlatte buffere slettet ({{size}}).",
+          "doneNone": "Det var ingenting å rydde opp.",
+          "notResponding": "Et lagringssted svarte ikke. Det kan fortsatt ligge filer der; Slouchcat rydder dem opp så snart stedet svarer igjen."
+        },
+        "move": {
+          "title": "Endre lagringsstedet «Timeshift»",
+          "stepsLabel": "Trinn",
+          "steps": {
+            "folder": "Ny mappe",
+            "checks": "Kontroller",
+            "contents": "Kjørende buffere",
+            "confirm": "Bekreft"
+          },
+          "heading": "Trinn {{n}} av {{total}} · {{step}}",
+          "folderHelp": "Du kan velge blant mappene som er montert med skrivetilgang i containeren. Slouchcat sjekker den valgte mappen før noe endres.",
+          "folders": "Mapper for timeshift",
+          "current": "nåværende sted",
+          "freeOn": "{{free}} ledig",
+          "empty": "Fant ingen mapper.",
+          "onlyCurrent": "Ingen annen mappe er montert med skrivetilgang i containeren. Monter en mappe i Compose-filen og start containeren på nytt.",
+          "sandboxTitle": "I testmodus er bare hurtigbuffermappen mulig",
+          "sandbox": "Denne serveren er en kopi. For at den aldri skal røre mappene til originalen, får timeshift her bare ligge i hurtigbuffermappen til serveren.",
+          "checking": "Slouchcat sjekker mappen…",
+          "allPassed": "Alle kontrollene er bestått.",
+          "passedWithHint": "Alle kontrollene er bestått, med en merknad.",
+          "failed_one": "{{number}} kontroll ble ikke bestått.",
+          "failed_other": "{{number}} kontroller ble ikke bestått.",
+          "result": {
+            "ok": "Bestått:",
+            "failed": "Ikke bestått:",
+            "warning": "Bestått med en merknad:",
+            "skipped": "Ikke sjekket:",
+            "doubt": "Kan ikke bevises:"
+          },
+          "check": {
+            "writable": "Mappen finnes og er skrivbar",
+            "space": "Nok ledig plass",
+            "kind": "Type disk gjenkjent",
+            "mounted": "Disken er montert",
+            "not_media": "Verken en mediemappe eller /config",
+            "not_same": "Ikke det nåværende stedet",
+            "other": "Ytterligere kontroll ({{name}})"
+          },
+          "spaceDetail": "{{free}} ledig, hvorav {{reserve}} alltid holdes ledig",
+          "whyTitle": "Dette kan du gjøre",
+          "again": "Sjekk på nytt",
+          "code": {
+            "missing": "Slouchcat finner ikke mappen eller kan ikke åpne den.",
+            "unwritable": "Slouchcat kan ikke opprette en fil i mappen.",
+            "below_reserve": "Den ledige plassen er ikke større enn reserven.",
+            "not_mounted": "Her er ingen disk montert. Slouchcat skriver aldri til disken under.",
+            "media": "Mappen overlapper med mappen til et bibliotek.",
+            "config": "Mappen overlapper med /config.",
+            "same": "Timeshift ligger allerede i denne mappen, også under en annen sti.",
+            "other": "Kontrollen ble ikke bestått ({{code}}).",
+            "other_server": "Mappen inneholder buffere fra et annet lagringssted, sannsynligvis fra en annen server.",
+            "not_responding": "Disken har ikke svart på 20 sekunder.",
+            "belowReserveNumbers": "Bare {{free}} ledig, men {{reserve}} må alltid holdes ledig."
+          },
+          "tmpfsTitle": "RAM-disk: bare for korte buffere og få seere",
+          "tmpfs": "Innholdet teller med i minnet til containeren. Av {{size}} gjenstår {{room}} over reserven, og taket tillater {{cap}}. Ved 8 Mbit/s rommer det omtrent {{minutes}} minutter, for alle seere til sammen.",
+          "networkTitle": "Nettverksstasjon: mulig, men ikke anbefalt",
+          "network": "Hvis forbindelsen brytes et øyeblikk, får bufferen et hull. En SSD i serveren anbefales.",
+          "contents": "Kjørende buffere blir på det gamle stedet til de er ferdige. Nye opprettes på det nye stedet.",
+          "capAgain": "Gjelder standardtaket, regner Slouchcat det ut på nytt for det nye stedet.",
+          "old": "Tidligere sted",
+          "new": "Nytt sted",
+          "confirm": "Timeshift skriver nye buffere til denne mappen fra nå av:",
+          "next": "Neste",
+          "submit": "Bytt sted",
+          "submitting": "Bytter…",
+          "done": "Timeshift ligger nå i {{path}}.",
+          "notCandidate": "Denne mappen er ikke lenger tilgjengelig. Gå tilbake og velg på nytt.",
+          "changed": "Mappen består ikke lenger kontrollene. Gå tilbake og sjekk den på nytt.",
+          "skippedDetail": "Ikke sjekket fordi en annen kontroll ikke ble bestått",
+          "renew": {
+            "label": "Sett opp på nytt her",
+            "check": "Stedet mangler og kan settes opp på nytt",
+            "contents": "Slouchcat oppretter en ny markørfil i denne mappen, en liten fil som Slouchcat kjenner igjen mappen på. Ingen buffer kjører lenger på stedet som mangler. Når stedet har vært i orden i 60 sekunder, starter nye buffere av seg selv.",
+            "confirm": "Slouchcat setter opp timeshift på nytt i denne mappen:",
+            "submit": "Sett opp på nytt",
+            "submitting": "Setter opp…",
+            "done": "Timeshift er satt opp på nytt i {{path}}.",
+            "title": "Sett opp lagringsstedet «Timeshift» på nytt",
+            "steps": {
+              "folder": "Mappe",
+              "checks": "Kontroller",
+              "contents": "Dette skjer",
+              "confirm": "Sett opp på nytt"
+            }
+          },
+          "fix": {
+            "missing": "Opprett mappen eller monter den i containeren, og sjekk på nytt.",
+            "unwritable": "Sjekk rettighetene til mappen og om den er montert skrivebeskyttet.",
+            "below_reserve": "Frigjør plass på disken, senk reserven under «Grenser» eller velg en større disk.",
+            "not_mounted": "Monter stasjonen, gjør den tilgjengelig i containeren, og sjekk på nytt.",
+            "media": "Velg en mappe utenfor bibliotekene.",
+            "config": "Velg en mappe utenfor /config.",
+            "same": "Her endres ingenting. Velg en annen mappe.",
+            "other_server": "Velg en annen mappe. Slouchcat tar aldri over en mappe med buffere fra et annet sted, heller ikke med bekreftelse.",
+            "not_responding": "Sjekk tilkoblingen til stasjonen eller nettverksdelingen, og sjekk på nytt.",
+            "other": "Rett opp dette på serveren og sjekk på nytt, eller velg en annen mappe."
+          },
+          "notResponding": "Disken svarer ikke. Sjekk tilkoblingen, og sjekk så mappen på nytt.",
+          "notRespondingNote": "svarer ikke",
+          "needsConfirmation": "Ikke alt kan bevises. Mappen trenger bekreftelsen din.",
+          "renewal": {
+            "titleDrive": "Er riktig stasjon montert?",
+            "titleMarker": "Mappen hører til et annet lagringssted",
+            "reason": {
+              "no_proof": "Markørfilen som Slouchcat kjenner igjen mappen på, mangler. Type og enhetsnummer for disken stemmer, men det beviser ingenting: En annen disk kan også ha fått det nummeret.",
+              "other_device": "Markørfilen mangler, og disken har et annet enhetsnummer enn da den ble satt opp. Det kan være en annen disk, eller den samme etter ny montering.",
+              "other_file_system": "Filsystemet er et annet enn da stedet ble satt opp. Slik ser det som regel ut når en nettverksstasjon mangler og den lokale disken ligger under.",
+              "other_marker": "Mappen inneholder markørfilen til et annet lagringssted, sannsynligvis en annen server. Det ligger ingen buffere i den.",
+              "other": "Det er ikke sikkert at mappen er den samme som da stedet ble satt opp."
+            },
+            "now": "Filsystem nå",
+            "before": "Filsystem ved oppsett",
+            "warnTitle": "Mangler en stasjon? Monter den først, ikke sett opp på nytt.",
+            "warn": "Mangler en stasjon, er denne mappen disken under. Monter stasjonen og sjekk på nytt. Bekreft bare hvis akkurat denne mappen er den riktige.",
+            "markerWarnTitle": "Bruker en annen server fortsatt mappen?",
+            "markerWarn": "Velg i så fall en annen mappe. Bekreft bare hvis ingen trenger den lenger.",
+            "confirmLabel": "Bekreftelse",
+            "confirm": "Dette er riktig mappe på riktig stasjon. Slouchcat kan sette den opp for Timeshift.",
+            "required": "Bekreft først at riktig stasjon er montert.",
+            "changed": "Mappen har endret seg siden kontrollen, for eksempel fordi en stasjon er blitt montert. Sjekk den på nytt.",
+            "rowDrive": "Det kan ikke bevises at det er riktig stasjon.",
+            "rowMarker": "Mappen inneholder markørfilen til et annet lagringssted."
+          }
+        }
       }
     },
     "editor": {
@@ -6273,6 +6570,9 @@
       },
       "liveReception": {
         "title": "Mottak"
+      },
+      "liveStorage": {
+        "title": "Timeshift og lagring"
       }
     },
     "server": {
@@ -7273,7 +7573,14 @@
         "chip": "Direkte-TV",
         "help": "Kontoen kan bruke Direkte-TV. Hovedprofilen bestemmer for profilene sine.",
         "revoke": "Pågående avspillinger av Direkte-TV for profilene stopper når du lagrer.",
-        "noAgeCheck": "Direkte-TV har ingen alderskontroll. Profiler med aldersgrense ser alle kanaler når hovedprofilen tillater det."
+        "noAgeCheck": "Direkte-TV har ingen alderskontroll. Profiler med aldersgrense ser alle kanaler når hovedprofilen tillater det.",
+        "on": "på",
+        "off": "av",
+        "summaryOn": "på · Timeshift {{state}}",
+        "timeshift": "Timeshift",
+        "timeshiftHelp": "Sett på pause og spol tilbake, til seeren slo på kanalen.",
+        "timeshiftLocked": "Timeshift krever «Direkte-TV». Slå først på direkte-TV.",
+        "timeshiftRevoke": "Når du lagrer, sletter Slouchcat de kjørende bufferne til profilene. De som ser akkurat nå, fortsetter direkte."
       }
     },
     "backup": {
@@ -10822,6 +11129,8 @@
       "keys": {
         "title": "Taster i direktespilleren",
         "zap": "Neste eller forrige kanal, også Page Up og Page Down",
+        "pageUp": "Page Up",
+        "pageDown": "Page Down",
         "number": "Kanal med dette nummeret",
         "list": "Kanalliste",
         "info": "Info om nå og neste",
@@ -10832,13 +11141,32 @@
         "quality": "Kvalitet",
         "help": "Denne hjelpen",
         "back": "Lukk menyen, ellers forlat spilleren",
-        "guide": "TV-guide over bildet"
+        "guide": "TV-guide over bildet",
+        "pause": "Pause eller fortsett, også med mellomromstasten",
+        "seek": "10 sekunder tilbake eller fram, 60 sekunder med Skift",
+        "toLive": "Tilbake til direkte, også med End-tasten"
       },
       "listFiltered": "Filtrert liste",
       "audioButton": "Lyd: {{track}}",
       "qualityButton": "Kvalitet: {{quality}}",
       "audioOmitted": "Lyden på denne kanalen krever en konvertering, og innkapslingen for den er ikke tilgjengelig på denne serveren. Bildet spilles av uten lyd.",
-      "guide": "TV-guide"
+      "guide": "TV-guide",
+      "seekBar": "Tidsforskyvning",
+      "position": "{{time}}, {{offset}} bak direkte",
+      "positionLive": "{{time}}, direkte",
+      "positionPaused": "{{time}}, på pause, {{offset}} bak direkte",
+      "shiftedPill": "−{{offset}} · Tilbake til direkte",
+      "shiftedLabel": "{{pill}}, {{offset}} bak direkte",
+      "pausedPill": "På pause · −{{offset}}",
+      "pausedLabel": "{{pill}}, {{offset}} bak direkte, tilbake til direkte",
+      "sinceMax": "fra {{time}} (høyst {{duration}})",
+      "liveEdge": "Direkte {{time}}",
+      "positionAt": "Posisjon {{time}}",
+      "programmeFrom": "fra {{time}} {{title}}",
+      "later": "{{time}} (senere)",
+      "programmeProgress": "Programmets framdrift",
+      "seeking": "Hopper til {{time}}…",
+      "shortened": "Tidsforskyvningen ble kortet ned: den går nå tilbake til {{time}}."
     },
     "errors": {
       "unreachable": "{{channel}} er ikke tilgjengelig akkurat nå. Slouchcat prøver fortsatt.",
@@ -10868,9 +11196,13 @@
     "zap": {
       "confirm": "Du er {{offset}} bak direkte. Hvis du bytter kanal, går det tapt.",
       "pressAgain": "Trykk igjen for å bytte",
+      "pressKeyAgain": "Trykk igjen for å bytte: {{key}}",
       "switch": "Bytt",
       "stay": "Bli",
-      "dontAsk": "Ikke spør igjen"
+      "dontAsk": "Ikke spør igjen",
+      "title": "Bytte til {{channel}}?",
+      "confirmPaused": "Avspillingen er satt på pause, {{offset}} bak direkte. Hvis du bytter kanal, går det tapt.",
+      "thisDevice": "Gjelder bare på denne enheten."
     },
     "rec": {
       "record": "Ta opp",
@@ -10963,7 +11295,8 @@
         "body": "{{name}} ser da alle kanaler og programmer uten alderskontroll.",
         "action": "Slå på",
         "cancel": "Avbryt"
-      }
+      },
+      "summaryTimeshift": "Timeshift: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK plukker opp en rad. Flytt med ↑ og ↓, OK legger ned, Tilbake avbryter.",

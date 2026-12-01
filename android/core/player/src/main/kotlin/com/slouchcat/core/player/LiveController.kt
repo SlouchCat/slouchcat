@@ -133,6 +133,11 @@ data class LiveState(
     val known: LiveChannelState? = null,
     /** An error for another reason came after the newest answer: a lock read before it no longer shows. */
     val lockOutdated: Boolean = false,
+    /**
+     * The time shift of the tune (stage 4, contract 1.51.0): whether the player may pause and seek,
+     * why not, and whether it is paused. Without a `timeshift` of the server (before 1.51.0) all off.
+     */
+    val shift: LiveShift = LiveShift(),
 ) {
     val active: Boolean get() = channel != null
 
@@ -183,6 +188,12 @@ data class LiveState(
  * once per session [LiveMessage.SourceSwitched]. A server before 1.50.0 ignores the first two and
  * never sends the notice: the session runs as before.
  *
+ * Since contract 1.51.0 (stage 4, `10`, `14` 4.6 to 4.8) a tune with its own session buffer can
+ * pause, seek and go back to live ([togglePause], [seekBy], [seekTo], [toLive], [position]) when the
+ * [engine] is a [LiveTimeline]; the heartbeat names the position, its window and notices become
+ * [LiveState.shift] and the messages of the time shift. A server before 1.51.0 names no `timeshift`:
+ * nothing of it shows, and nothing else changes.
+ *
  * [scope] lives as long as the controller; [finalScope] outlives it for the last `endLiveSession`.
  * [rightCheck]: whether the profile still has the right «Live-TV» (`null`: unknown), asked when a
  * new session after `live_session_gone` answers 404.
@@ -204,7 +215,41 @@ class LiveController(
     private val channel = Channel<LiveMessage>(Channel.BUFFERED)
     val messages: Flow<LiveMessage> = channel.receiveAsFlow()
 
+    /** The hints of the time shift (stage 4), apart from [messages] so a page of 1.50.0 reads on unchanged. */
+    private val shiftChannel = Channel<LiveShiftMessage>(Channel.BUFFERED)
+    val shiftMessages: Flow<LiveShiftMessage> = shiftChannel.receiveAsFlow()
+
     private val bucket = TuneBucket(clock)
+
+    /** The engine's live window (Media3); without it no time shift is offered. */
+    private val timeline: LiveTimeline? = engine as? LiveTimeline
+
+    /** Where the next load of the playlist starts (a jump's answer, the window's start); live edge else. */
+    private var nextStartMs = PlayerEngine.LIVE_EDGE
+
+    private val shift = LiveTimeShift(
+        object : LiveTimeShift.Host {
+            override val scope: CoroutineScope get() = this@LiveController.scope
+            override val timeline: LiveTimeline? get() = this@LiveController.timeline
+            override val engine: PlayerEngine get() = this@LiveController.engine
+            override fun now(): Long = clock()
+            override fun state(): LiveState = mutable.value
+            override fun update(change: (LiveState) -> LiveState) = mutable.update(change)
+            override fun message(message: LiveShiftMessage) {
+                shiftChannel.trySend(message)
+            }
+            override suspend fun seek(positionDateTime: Long): ApiResult<LiveSession> {
+                val current = session ?: return ApiResult.NotFound
+                return server.seek(current.id, positionDateTime)
+            }
+            override fun accept(session: LiveSession) = onSeeked(session)
+            override fun reload(atStart: Boolean) = reloadList(atStart)
+            override fun beat() {
+                scope.launch { this@LiveController.beat() }
+            }
+            override fun reopen() = retune()
+        },
+    )
 
     /** The session of the server; `null` before the first answer and after it ended. */
     private var session: LiveSession? = null
@@ -247,6 +292,7 @@ class LiveController(
 
     init {
         scope.launch { engine.events.collect { signal -> if (signal.load == loadId) onEvent(signal.event) } }
+        timeline?.let { live -> scope.launch { live.windowLeft.collect { load -> if (load == loadId && !closed) shift.onWindowLeft() } } }
     }
 
     /**
@@ -307,6 +353,7 @@ class LiveController(
         val current = mutable.value
         if (current.channel?.id == channel.id && current.error == null && (session != null || creating != null)) return
         val mine = ++seq
+        shift.reset()
         // The old picture goes at once: black and the banner of the new channel.
         stopPicture()
         // Another channel: what was heard of the one before says nothing. The same once more keeps it.
@@ -314,7 +361,7 @@ class LiveController(
         mutable.update {
             it.copy(
                 channel = channel, since = clock(), picture = false, playing = false, wantsToPlay = true, startingReason = null, reconnecting = false, retryInSeconds = null, error = null, audioOmitted = false, fallback = false,
-                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same,
+                known = it.known.takeIf { same }, lockOutdated = it.lockOutdated && same, shift = LiveShift(),
             )
         }
         chosen(direction)
@@ -357,7 +404,7 @@ class LiveController(
             mutable.update { it.copy(since = clock(), picture = false, error = null, startingReason = null) }
             chosen(LiveTuneRequest.Direction.DIRECT)
             request(mine, current, LiveTuneRequest.Direction.DIRECT)
-        } else if (mutable.value.error == null) {
+        } else if (mutable.value.error == null && !mutable.value.shift.paused) {
             engine.play()
         }
     }
@@ -368,6 +415,7 @@ class LiveController(
         closed = true
         seq++
         background?.cancel()
+        shift.close()
         val end = endSession()
         engine.release()
         mutable.value = LiveState()
@@ -450,14 +498,18 @@ class LiveController(
         tunedSeq = mine
         reloads = 0
         loadedTune = null
+        nextStartMs = PlayerEngine.LIVE_EDGE
         answeredAt = elapsed()
+        shift.reset()
+        // Media3 goes on at the window's start only with a buffer (`10` 3.3), else at the live edge.
+        timeline?.setTimeShift(LiveShiftRules.canShift(tuned))
         mutable.update {
-            it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision))
+            it.copy(session = tuned, channel = tuned.channel ?: it.channel, startingReason = tuned.startingReason, retryInSeconds = null, audioOmitted = audioOmitted(tuned.decision), shift = shiftOf(tuned))
         }
         onRead(listOfNotNull(tuned.channel))
-        when (tuned.state) {
-            LiveSessionState.LIVE -> load(tuned.playlistUrl, tuned)
-            LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
+        when {
+            tuned.state == LiveSessionState.START_FAILED -> fail(startError(tuned.startError, tuned.decision))
+            plays(tuned.state) -> load(tuned.playlistUrl, tuned)
             else -> Unit // starting or reconnecting: the heartbeat reports «live»
         }
         // While it starts the heartbeat comes sooner.
@@ -473,7 +525,82 @@ class LiveController(
         loadedTune = tuned.tune
         loadId = ++loads
         val name = mutable.value.channel?.name
-        engine.load(EngineMedia(url = url, hls = true, live = true, title = name), PlayerEngine.LIVE_EDGE, play = mutable.value.wantsToPlay, load = loadId)
+        val start = nextStartMs
+        nextStartMs = PlayerEngine.LIVE_EDGE
+        engine.load(EngineMedia(url = url, hls = true, live = true, title = name), start, play = mutable.value.wantsToPlay && !mutable.value.shift.paused, load = loadId)
+    }
+
+    /**
+     * The answer of `seekLiveSession` (a jump of a transcoded session, `05` 4.5): a new output
+     * generation, its list loaded at its start position once the session plays.
+     */
+    private fun onSeeked(answer: LiveSession) {
+        if (closed || session?.id != answer.id) return
+        session = answer
+        reloads = 0
+        loadedTune = null
+        nextStartMs = answer.startPosition?.let { (it.toDouble() * MS_PER_S).toLong() } ?: PlayerEngine.LIVE_EDGE
+        mutable.update { it.copy(session = answer, shift = shiftOf(answer, it.shift.paused).copy(seekingMs = it.shift.seekingMs)) }
+        if (plays(answer.state)) load(answer.playlistUrl, answer)
+        restartBeats(answer)
+    }
+
+    /** The list of the session again: at the live edge, or at the window's start ([atStart], `10` 3.3). */
+    private fun reloadList(atStart: Boolean) {
+        val current = session ?: return
+        if (closed || mutable.value.error != null) return
+        nextStartMs = if (atStart) LiveShiftRules.WINDOW_INSET_MS else PlayerEngine.LIVE_EDGE
+        load(current.playlistUrl, current)
+    }
+
+    /** The session ended while paused: a new one for the same channel once the viewer plays on. */
+    private fun retune() {
+        val current = mutable.value.channel ?: return
+        if (closed) return
+        val mine = ++seq
+        stopPicture()
+        // The viewer pressed play: the new session plays at once.
+        mutable.update { it.copy(since = clock(), picture = false, wantsToPlay = true, error = null, startingReason = null, shift = LiveShift()) }
+        chosen(LiveTuneRequest.Direction.DIRECT)
+        request(mine, current, LiveTuneRequest.Direction.DIRECT)
+    }
+
+    // ---- the time shift (stage 4) -----------------------------------------------------------------
+
+    /** Where playback stands in the session buffer; `null` without one or before the first picture. */
+    fun position(): LivePosition? = shift.position()
+
+    /** Whether a switch away asks first (LD-10): paused, or at least a minute behind live. */
+    fun shifted(): Boolean = shift.shifted()
+
+    /**
+     * The pause key: pause or play on. Without a buffer the reason as [LiveShiftMessage.Refused]
+     * (on a server before 1.51.0 nothing at all).
+     */
+    fun togglePause() {
+        if (closed || mutable.value.error != null) return
+        if (!shift.toggle()) refuse()
+    }
+
+    /** Back (negative) or forward; where it ended. Without a buffer the reason, `null`. */
+    fun seekBy(seconds: Int): LiveSeekEnd? {
+        if (!mutable.value.shift.enabled) {
+            refuse()
+            return null
+        }
+        return shift.seekBy(seconds)
+    }
+
+    /** To [dateMs] of the window (the bar); a time before its start plays from the start, after live from live. */
+    fun seekTo(dateMs: Long): LiveSeekEnd? = if (mutable.value.shift.enabled) shift.seekTo(dateMs) else null
+
+    /** «Zurück zu Live». */
+    fun toLive() {
+        if (mutable.value.shift.enabled) shift.toLive()
+    }
+
+    private fun refuse() {
+        mutable.value.shift.refusal?.let { shiftChannel.trySend(LiveShiftMessage.Refused(it)) }
     }
 
     private fun startBeats(opened: LiveSession) = restartBeats(opened)
@@ -492,7 +619,8 @@ class LiveController(
     private suspend fun beat() {
         val current = session ?: return
         beatAt = elapsed()
-        val answer = server.heartbeat(current.id, mutable.value.wantsToPlay, zapUiOpen)
+        val at = if (mutable.value.shift.enabled) shift.position()?.positionMs else null
+        val answer = server.heartbeat(current.id, mutable.value.wantsToPlay, zapUiOpen, at)
         if (closed || session?.id != current.id) return
         when (answer) {
             is ApiResult.Ok -> onBeat(current, answer.value)
@@ -519,8 +647,10 @@ class LiveController(
             fallbackTold = current.id
             channel.trySend(LiveMessage.SourceSwitched)
         }
+        if (latest) shift.onBeat(beat)
         when (beat.state) {
-            LiveSessionState.LIVE -> {
+            // `shifted`, `paused` (stage 4) and a state this app does not know play like `live`.
+            LiveSessionState.LIVE, LiveSessionState.SHIFTED, LiveSessionState.PAUSED, LiveSessionState.UNKNOWN_DEFAULT_OPEN_API -> {
                 val renewed = beat.playlistUrl
                 when {
                     // Only for the latest choice: a tune on its way has no playlist yet.
@@ -533,16 +663,22 @@ class LiveController(
                 }
                 mutable.update { it.copy(reconnecting = false) }
             }
-            LiveSessionState.RECONNECTING -> mutable.update { it.copy(reconnecting = true) }
+            // Behind live the picture goes on from the buffer (`10` 13): no stall to show.
+            LiveSessionState.RECONNECTING -> if (!shift.playsFromBuffer) mutable.update { it.copy(reconnecting = true) }
             // The heartbeat has no decision: the one of the last answer names the cause.
             LiveSessionState.START_FAILED -> if (mutable.value.error == null) fail(startError(beat.startError, current.decision))
-            else -> Unit
+            LiveSessionState.STARTING -> Unit
         }
     }
 
     /** The own session ended on the server (410): a new one for the same channel. */
     private fun onGone() {
         dropSession()
+        // Paused longer than the time shift plus 15 minutes: nothing is tuned before the viewer plays on.
+        if (shift.expire()) {
+            stopPicture()
+            return
+        }
         val current = mutable.value.channel ?: return
         if (mutable.value.error != null || endedInBackground) return
         val mine = ++seq
@@ -557,9 +693,17 @@ class LiveController(
             EngineEvent.FirstFrame -> {
                 if (!mutable.value.picture) firstFrame()
                 mutable.update { it.copy(picture = true, reconnecting = false) }
+                shift.landed()
             }
-            is EngineEvent.Playing -> mutable.update { it.copy(playing = event.playing) }
-            is EngineEvent.WantsToPlay -> mutable.update { it.copy(wantsToPlay = event.play) }
+            is EngineEvent.Playing -> {
+                mutable.update { it.copy(playing = event.playing) }
+                if (event.playing) shift.landed()
+            }
+            is EngineEvent.WantsToPlay -> {
+                mutable.update { it.copy(wantsToPlay = event.play) }
+                // A headphone or the media session paused or played; the background pauses by itself.
+                if (!event.play && background == null) shift.onPausedOutside() else if (event.play) shift.onPlayOutside()
+            }
             // A stall after the first picture: the picture stays, «Verbindung wird wiederhergestellt».
             is EngineEvent.Buffering -> mutable.update { if (it.picture) it.copy(reconnecting = event.buffering) else it }
             is EngineEvent.Failed -> onFailure(event)
@@ -656,6 +800,13 @@ class LiveController(
          * `audioOmitted` (a newer server) reads as unknown: no hint, the sound may still play.
          */
         fun audioOmitted(decision: LiveDecision?): Boolean = decision?.audioOmitted == LiveDecision.AudioOmitted.CONTAINMENT_UNAVAILABLE
+
+        /** Whether the session plays: `live`, `shifted`, `paused` and a state this app does not know (contract 1.51.0). */
+        fun plays(state: LiveSessionState): Boolean = state != LiveSessionState.STARTING && state != LiveSessionState.START_FAILED && state != LiveSessionState.RECONNECTING
+
+        private fun shiftOf(session: LiveSession, paused: Boolean = false) = LiveShiftRules.shiftOf(session, paused)
+
+        private const val MS_PER_S = 1_000L
         const val SUPERSEDED = "live_superseded"
         const val WATCH_LIMIT = "watch_limit_reached"
         const val STREAM_LIMIT = "stream_limit_reached"

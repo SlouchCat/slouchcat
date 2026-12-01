@@ -253,13 +253,13 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
     expect(within(names).getByText('Profile verwaltet jedes Konto selbst.')).toBeVisible();
     expect(within(names).queryByRole('button')).toBeNull();
     expect(within(other).queryByRole('region', { name: 'Konto ändern' })).toBeNull();
-    // The fold-out keeps only the buttons of its form; appoint and remove are in the menu, the
-    // removal under «Gefahr».
+    // The fold-out keeps only the buttons of its form (the fold «Live-TV», concept 28, LA-22, and
+    // the save); appoint and remove are in the menu, the removal under «Gefahr».
     expect(
       within(other)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Zugriff speichern']);
+    ).toEqual(['Live-TV', 'Zugriff speichern']);
     let menu = await openMenu(user, 'gast@example.test');
     expect(
       within(menu)
@@ -397,6 +397,58 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
     expect(within(access()).queryByRole('button', { name: 'Verwerfen' })).toBeNull();
     expect(within(access()).getByRole('button', { name: 'Zugriff speichern' })).toHaveFocus();
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('switches «Timeshift» only with «Live-TV», folded with its summary (concept 28, LA-22)', async () => {
+    const live = { ...guest, live: { tv: true, timeshift: true } };
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/accounts': () => json([owner, live]),
+        'PATCH /admin/accounts/7': () => new Response(null, { status: 204 }),
+      }),
+    );
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    const user = userEvent.setup();
+    const other = await openRow(user, 'gast@example.test');
+    const fold = within(other).getByRole('button', { name: 'Live-TV' });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(fold).toHaveAccessibleDescription('an · Timeshift an');
+    await user.click(fold);
+    const tv = within(other).getByRole('switch', { name: 'Live-TV' });
+    const timeshift = within(other).getByRole('switch', { name: 'Timeshift' });
+    expect(timeshift).toBeChecked();
+
+    // Without «Live-TV» it is off and locked, but focusable with its reason (LS-21); a press
+    // changes nothing. Back on, it has its value again (DR-22).
+    await user.click(tv);
+    expect(timeshift).toHaveAttribute('aria-disabled', 'true');
+    expect(timeshift).not.toBeDisabled();
+    expect(timeshift).not.toBeChecked();
+    expect(timeshift).toHaveAccessibleDescription(/^Timeshift braucht «Live-TV»\./);
+    expect(within(other).getByText(/^Timeshift braucht «Live-TV»\./)).toBeVisible();
+    await user.click(timeshift);
+    expect(timeshift).not.toBeChecked();
+    expect(fold).toHaveAccessibleDescription('aus');
+    await user.click(tv);
+    expect(timeshift).not.toHaveAttribute('aria-disabled');
+    expect(timeshift).toBeChecked();
+
+    // Only «Timeshift» away: what ends stands below, and only this switch is sent.
+    await user.click(timeshift);
+    expect(
+      within(other).getByText(/löscht Slouchcat die laufenden Puffer der Profile\./),
+    ).toBeVisible();
+    expect(fold).toHaveAccessibleDescription('an · Timeshift aus');
+    await user.click(within(other).getByRole('button', { name: 'Zugriff speichern' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({
+        live: { timeshift: false },
+      }),
+    );
+    expect((calls.find((call) => call.method === 'PATCH')?.body as { live: object }).live).toEqual({
+      timeshift: false,
+    });
   });
 
   it('appoints and removes, and says what the server answered', async () => {
@@ -817,8 +869,8 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
       maxRating: 16,
       allLibraries: false,
       libraryIds: [2],
-      // «Live-TV» off for a new account by default (concept 28, E-28-09 (a)).
-      live: { tv: false },
+      // «Live-TV» and «Timeshift» off for a new account by default (concept 28, E-28-09 (a)).
+      live: { tv: false, timeshift: false },
     });
     // The one-time link lives in the dialog only, never in the mutation cache.
     await waitFor(() =>

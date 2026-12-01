@@ -34,6 +34,9 @@ export function liveHlsConfig({ startPosition, timeShift = false }: LiveHlsOptio
     // No catching up by playing faster.
     maxLiveSyncPlaybackRate: 1,
     maxBufferLength: LIVE_MAX_BUFFER_LENGTH,
+    // `maxBufferLength` alone is only what hls.js fills at least: with a low bitrate it goes on to
+    // this (600 s by itself). At live the list ends it; behind live only this does.
+    maxMaxBufferLength: LIVE_MAX_BUFFER_LENGTH,
     backBufferLength: LIVE_BACK_BUFFER_LENGTH,
     liveMaxLatencyDurationCount: timeShift ? Infinity : LIVE_MAX_LATENCY_DURATION_COUNT,
   };

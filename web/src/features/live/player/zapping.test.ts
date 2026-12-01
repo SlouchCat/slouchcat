@@ -68,10 +68,13 @@ describe('liveKeyAction', () => {
     expect(key('ArrowUp')).toMatchObject({ kind: 'volume' });
   });
 
-  it('answers pause and seeking without time shift (stage 4)', () => {
-    for (const k of [' ', 'k', 'ArrowLeft', 'ArrowRight', 'l', 'End']) {
-      expect(key(k)).toEqual({ kind: 'timeshift' });
-    }
+  it('pauses, seeks and goes back to live (stage 4)', () => {
+    for (const k of [' ', 'k']) expect(key(k)).toEqual({ kind: 'pause' });
+    for (const k of ['l', 'End']) expect(key(k)).toEqual({ kind: 'toLive' });
+    expect(key('ArrowLeft')).toEqual({ kind: 'seek', seconds: -10 });
+    expect(key('ArrowRight')).toEqual({ kind: 'seek', seconds: 10 });
+    expect(key('ArrowLeft', { shiftKey: true })).toEqual({ kind: 'seek', seconds: -60 });
+    expect(key('ArrowRight', { shiftKey: true })).toEqual({ kind: 'seek', seconds: 60 });
   });
 
   it('leaves the browser its shortcuts', () => {

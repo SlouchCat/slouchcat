@@ -69,6 +69,8 @@ export const paths = {
   adminLiveReception: '/admin/live/reception',
   adminLiveStreams: '/admin/live/streams',
   adminLiveDiagnostics: '/admin/live/diagnostics',
+  /** Timeshift (LA-15) and its storage (LA-16, `?tab=storage`), stage 4. */
+  adminLiveStorage: '/admin/live/storage',
   /** Live TV for viewers (concept 28, 14 section 2): start, channels, favourites, the player. */
   live: '/live',
   liveChannels: '/live/channels',

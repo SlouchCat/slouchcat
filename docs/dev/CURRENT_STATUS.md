@@ -638,8 +638,109 @@ ein Nicht-Ziel.
     gebündelten App-Release; Multicast mit Bild und Ton beim Zuschauer (auf dev empfängt der Server laut Datenbank
     drei Sender, gesehen hat das niemand). Noch offen: unabhängige Nachprüfung von Web (nach Runde 5) und Apps, Versionscommit 1.50.0, `task ci`, Pull Request,
     dev-deploy mit `--keep-data` und Marcos Prüfliste auf dev.
-- **Nächster Schritt:** Stufe 3 abschliessen (Nachprüfung von Web und Apps, main einmergen, Versionscommit 1.50.0,
-  `task ci`, Pull Request, Merge, Kandidat v1.50.0, dev mit `--keep-data`); danach Stufe 4 auf dieser Grundlage.
+- **Stufe 4 «Persönliches Timeshift»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
+  (30. November 2026, Zweig `claude/live-tv-timeshift`, auf `main` mit Stufe 3 gemergt (`d8bab64c`); Vertrag 1.51.0
+  additiv, Migration 00098, ADR 0052), nur gegen den Simulator und einen nachgestellten freien Platz geprüft:**
+  ein eigener Sitzungspuffer je Einstellen mit Rückspulgrenze am Tastendruck (E-28-35 (a), E-28-36 (a)), Pause,
+  Zurück, Vor und «Live», Höchstdauer ab Werk 60 Minuten, Deckel und Reserve, Speicherort «Timeshift» mit Marker,
+  Prüfungen, Wechsel und Aufräumen, Recht «Timeshift» auf Konto, Profil und Einladung, `seekLiveSession` (Direktweg
+  neue Startstelle, Umwandlung Neustart als neue Ausgabe-Generation), Meldung «Speicher» an die Administratoren,
+  LS-07/LD-10 in Web, TV-App und Handy-App, LS-21, LA-15, LA-16, LA-22. Pakete und Commits: P1 Migration
+  (`5944afd3`, nach dem Merge 00098), P7 Rechte (`a4c8be7d`), P2 Vertrag (`b096f01b`, `7165ad81`), P4 Kern
+  (`005593e1`, `1b69711e` und die Runden `9e7a99a5` bis `001db210`), P3 Speicherort (`adefd062`, `84e68d9d`,
+  `c860423b`, `333e394b`), M9 Reserve (`bd88b215`, `27cdbb12`, `bd5b4897`), P5 Sitzung (`3a830bd0`, `0f8f01f0`,
+  `4a811d0a`), P6 Liste und Spulen (`f3e6f08e` bis `986fa0be`), P8 Verwaltung Server (`72bd2d37`, `c024ef21`,
+  `edc73e07`, `4d76bbe5`), P10 Web-Verwaltung (`ba21abb7`, `27607c8e`, `6aedae25` und Runden), P11 Web-Zuschauer
+  (`00ae3137` bis `5c39afca` und Runden), P12 Android-Kern und TV-App (`c4184aa7`, `1ecd04ab`, `9ee64ee9`), P13
+  Handy-App, P9 Verdrahtung, Querschnitt, Abschluss (`ab636bb5`, `2f699199`, `6312f048`, `462aadd2`, `4f40fda4`,
+  `8d599ddb` und die Dokumentation).
+  - **Verdrahtung (P9):** `cmd/slouchcat/live.go` baut den Speicherort (`storage.New` mit Testbetrieb, den
+    Medienwurzeln aller Bibliotheken und den Ordnern des Ordnerwählers ausser «/», `Notifier` = `notify`), dann den
+    Pool der Puffer (`timeshift.NewPool` mit der Stromverwaltung als Byte-Budget, `Sessions.BufferAlive` und
+    `RecoverBuffers`), gibt ihn den Sitzungen (`WithTimeshift`) und der Verwaltung (`AdminOptions.Timeshift`,
+    `.Storage`, `ApplyTimeshift`), hängt den Haken `auth.WithLiveTimeshiftRevoked` an und räumt den Ort **vor der
+    ersten Annahme** auf (`Pool.Sweep`; ein fehlender Ort verhindert den Start nicht). Die Minutenprüfung des Orts
+    und die Uhr des Pools laufen im Live-Dienst; beim Herunterfahren endet jeder Puffer (`Pool.Close`, höchstens
+    5 s, den Rest löscht der nächste Start). Die API bekommt die Sitzungen als `LiveSeek` und den Manager als
+    `LiveStorage`. Die Attrappe aus P2 (`internal/api/livetimeshiftfake_test.go`) ist gelöscht (R-8; die
+    Selbstprüfung schlägt fehl, falls sie zurückkommt); die Fixture des Vertrags verdrahtet beides wie `main`, mit
+    Test-Freiplatz und eigener Tabelle der Einhängepunkte. Vertragsnachträge (additiv): `_HLS_skip` an
+    `getLivePlayMedia`, das Fenster der Pufferliste, die Segmentadressen eines Puffers (`seg/{2^30+k}/{n}`) und
+    `startPosition` von `seekLiveSession` relativ zur nächsten Liste; ein Puffersegment, dessen Ort gerade nicht antwortet,
+    ist 503 `live_storage_unavailable` mit `Retry-After: 5` statt 500 (`08` 3.1; Retry-After ist Auslegung der Bau-Session). Nur der e2e-Bau (Tag `livetest`) liest den
+    freien Platz aus der Datei von `SLOUCHCAT_TEST_LIVE_FREE` (Test-Freiplatz, O-7).
+  - **Prüfwege (P9):** `internal/api/live_timeshift_cross_test.go` (403 `forbidden` mit gleichem Körper an allen
+    sieben Operationen des Orts für jedes Profil ausser dem Hauptprofil eines Administrators, ohne Pfad im Körper und
+    ohne dass sich Ort, Reserve oder Aufräumen ändern; SM-37 für `seekLiveSession`: jede Zelle ausser der eigenen
+    Sitzung mit laufendem Puffer ist das 404 einer unbekannten Sitzung, die eigene beendete 410),
+    `live_timeshift_sim_livetest_test.go` (Ende zu Ende gegen den Simulator: Puffer 0700/0600, Pause ohne Ende der
+    Sitzung, Zurück an die Grenze mit Puffersegmenten, `shifted`, nichts vor dem Einschalten, «Live», zweiter
+    Zuschauer mit eigenem Puffer ohne gemeinsame Datei und ohne Zugriff auf den ersten, Umschalten löscht in
+    höchstens 2 s, Ort voll bis zur Reserve: der grössere Puffer endet, neue Einstellung ohne Puffer mit
+    `storage_full`, Live aus dem Ring, Übersicht `full`), `web/e2e/live-timeshift-server.spec.ts` (deine Prüfliste
+    (1) bis (5) gegen den echten Server mit Simulator, LA-16 mit dem echten Ort und «Prüfen» per Tastatur, der Player
+    ohne Puffer und ohne Recht; Chromium 7/7, Firefox 2/2, die übrigen laufen dort nach dem Projektfilter nicht),
+    die Vertragstests gegen den echten Manager (`TestLiveTimeshiftStorageRoles`, `…Sandbox`, `…Reserve`), der
+    eingefrorene Stand `testdata/db/livetv-timeshift.sql` (`frozenLiveTVTimeshiftCoversTheStage`) und
+    `scripts/live-selfcheck.sh` mit 61 Tests der Stufe 4. Regel 13: Marker, Schreibprobe und Stücke bleiben in der
+    Installation, Ortswechsel im Testbetrieb 409 `sandbox`, die Meldung nur über `notify`
+    (`TestSandboxCoversEveryOutwardSite` grün).
+  - **Marcos Wort zu Stufe 4:** «Puffer beenden» (30. November 2026, sechster Nachtrag zu Frage 37): Reicht der Platz
+    nicht für 5 Minuten je laufendem Puffer, enden Puffer.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-9:** Z-1 Stückdauer 60 s als
+    Konstante, im Test kürzer; Z-2 Waisen-Sweep, Minutenprüfung und 60-s-Wiederkehr als Uhr im Live-Dienst; Z-3
+    «älteste Minute weggefallen» erkennt der Client an `windowStart`, nur zwei Hinweise; Z-4 Werkseinstellung von
+    «Timeshift» wie «Live-TV»; Z-5 ohne Ausgabestücke auf dem Datenträger, Spulen mit Umwandlung startet neu; Z-6
+    `LiveIngestViewer.shifted` additiv; Z-7 `tmpfs` erlaubt, mit Warnung und Rechnung; Z-8 Laufzeitvergleich von
+    `AK-L-011` über die Mediane von 1'000 Paaren; Z-9 Sofortaufnahme und Rolle `recordings` nicht vorbereitet.
+    Weichen mit sicherer Vorgabe W-1 bis W-12 wie im Arbeitsplan (Rückfall beim Spulen, Delta-Listen nur auf
+    `_HLS_skip`, im Testbetrieb nur `<cache>/live/timeshift`, Schalter nur im Web, `timeshift` freiwillig, Rolle
+    `recordings` nur im CHECK, Werksdeckel in `live_storage.cap_bytes`, Warnschwelle fest, 403 statt 404, neue
+    Sitzung ohne Puffer am Deckel, «Nicht mehr fragen» nur im Gerät, eigene Reserve der Uploads).
+  - **Weitere Auslegungen aus den Paketen:** Puffer enden einzeln, der grösste zuerst, bei Gleichstand der zuletzt
+    begonnene, der nächste erst nach der Löschung oder 60 s später, nie für eine neue Sitzung; ein neuer Puffer erst
+    nach 60 s Platz für alle; «5 Minuten je Puffer» = Bytes der neuesten 5 Minuten; eine neue Sitzung bekommt nur
+    einen Puffer, wenn 5 Minuten plus zwei Stücke je Puffer passen; ein hängender Ort zeigt sofort «antwortet nicht»
+    und gilt nach 75 s als «fehlt», wer an der Live-Kante wartet, wechselt nach 20 s zum Ring; ein fremder Marker im
+    Werksordner braucht «Hier neu einrichten», ein fremder Ordner mit Pufferordnern wird nie übernommen; ein
+    früherer Ort wird nur zum Aufräumen gemerkt (`live_storage_cleanup`); Reserve einstellbar über eine eigene
+    Operation, 0 erlaubt mit Warnung; nach Entzug nur von «Timeshift» `reason: no_right`; Segmentadressen eines
+    Puffers `seg/{2^30+k}/{n}`, die Liste zählt über Quellenwechsel weiter; Delta-Listen mit `CAN-SKIP-UNTIL` =
+    max(36 s, 6 × Zieldauer); 429 nur für Neustarts von FFmpeg; Meldung «Speicher» je Zustand und Stunde, Zahlen in
+    ganzen GB; `timeshiftBytes` zählt den aktuellen Ort, `timeshiftBuffers` alle Puffer. P9: die Medienwurzeln des
+    Orts sind die Wurzeln aller Bibliotheken und die Ordner des Ordnerwählers ausser «/», auch in der Minutenprüfung
+    (deckt ein Medienordner den Ort später ab, ist er «nicht beschreibbar»); der Testbau liest den freien Platz aus
+    einer Datei. Zählung (Review L-5): Die Übersicht nennt unter `timeshiftBuffers` alle laufenden Puffer, auch an
+    einem früheren Ort, die Speicherseite unter «Puffer» und `usedBytes` nur die des aktuellen Orts; nach einem
+    Wechsel können beide Zahlen also eine Weile verschieden sein. Die Meldung «Speicher» nennt «seit {{time}}» nur
+    die Uhrzeit, ohne Datum (Review L-7, nicht geändert): Sie geht innert Minuten nach dem Ereignis hinaus.
+    **Restrisiko (Nachprüfung P9, N-4, hingenommen):** `storage.Manager.Close` wartet nicht auf ein `Cleaned`, das
+    seine Prüfung schon hinter sich hat. Bricht `pool.Close` nach 5 s ab und kommt das Aufräumen eines früheren Orts
+    genau vor `space.Close` an der Prüfung vorbei, kann sein Schreiben nach dem Schliessen der Datenbank landen. Dann
+    steht nur «database is closed» im Log; die Zeile bleibt, der nächste Start räumt erneut auf, Daten gehen keine
+    verloren.
+    Einzelheiten in ADR 0052.
+  - **Stand der Abnahmekriterien, ehrlich:** `AK-L-128` erfüllt nur im Rahmen von Marcos Entscheid (Puffer enden,
+    wenn 5 Minuten je Puffer nicht passen); der Zwischenfall «5 Minuten passen, das nächste Stück nicht» ist eine
+    offene Frage (gebaut: kein neues Stück, nichts endet). `AK-L-025` und `AK-L-152` **zum Teil**: Nach einem
+    gesenkten Deckel bleibt Bestehendes darüber, bis es weiterrollt (bis rund 2,3 Stücke), und gegen fremdes Füllen
+    hält die Reserve nur bis auf einen Tick Schreiben. Die übrigen Kriterien und Teile der Stufe mit CI-Teil nennt die
+    Selbstprüfung mit ihrem Test.
+  - **Not covered (Stufe 4):** die Messungen `10` M-1 bis M-3, `05` M-3, M-4, M-9, M-14, M-19, `13` M-3 mit
+    Timeshift; `AK-L-127` (lange Listen am TV), `-129` (Player am gelöschten Segment, Gerät), `-151` (Speicherarten
+    auf CT), der Timeshift-Teil von `-300` (20 Zuschauer), die CT-Teile von `-293` und `-307`, die Geräteteile von
+    `-126`, `-192`, `-296`, `-297`, der Messwert von `-121` (Neustart an einer Pufferposition, M-2); echte volle
+    Datenträger, Netzlaufwerke, hängende Freigaben, eigene Volumes und Bind-Mounts (nur Test-Freiplatz und eine
+    nachgestellte Tabelle der Einhängepunkte); der Player mit dekodierbarem Bild gegen den echten Server (die
+    synthetischen Sender zeigen im Browser kein Bild); der Schalter «Timeshift» in den Profileinstellungen der Apps
+    (W-4); alle Aufnahmeteile (Stufe 5); Safari, iPhone, iPad (E-28-12 (b)); die App-Ausgaben bis zum gebündelten
+    App-Release.
+  - **Fragen an Marco (Stufe 4, blockieren den Bau nicht):** der Zwischenfall oben; Untergrenze der Reserve am
+    Werksort; «Zurück zu Live» an der Pille «Pausiert»; «Nicht mehr fragen» wieder einschalten; Segmente über 10 s
+    ohne Sperre der Umwandlung (`10` 5).
+- **Nächster Schritt:** Stufe 4 abschliessen (unabhängige Reviews, Versionscommit 1.51.0, `task ci`, Pull Request,
+  Merge, Kandidat v1.51.0 auf Marcos Wort, dev nur nach Ankündigung, weil der Zweigwechsel die Daten von dev
+  ersetzt).
 - **Merge:** Pull Request #242 (Zweig `claude/konzept-live-tv`) wird am 29. November 2026 auf Marcos Wort
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
