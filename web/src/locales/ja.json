@@ -2361,6 +2361,7 @@
         "hasSource": "このチャンネルにはまだソースがあります。削除できるのは、ソースのないチャンネルか消失したチャンネルだけです。",
         "active": "このチャンネルは有効です。先に無効にしてください。",
         "conflict": "現在の状態ではこの操作はできません。",
+        "mergeRecording": "統合で外されるチャンネルが現在録画中です。録画が終わると統合できます。",
         "noOtherSource": "このチャンネルには、Slouchcatが今切り替えられる別のソースがありません。",
         "defaultSchedule": "既定で使用中のスケジュールは削除できません。先に別の既定を選択してください。"
       },
@@ -2480,7 +2481,8 @@
           "reminders_paused": "リマインダーが待機中です。ジョブの種類「リマインダーを送信」が一時停止しています。",
           "channel_deferred": "{{channel}}は{{time}}から延期中です：{{reason}}空きができると、Slouchcatが自動的に開始します。",
           "source_not_permitted_other": "「{{source}}」の{{count, number}}チャンネルが許可されていません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
-          "storage_problem": "保存場所「タイムシフト」で{{time}}から問題が発生しています。"
+          "storage_problem": "保存場所「タイムシフト」で{{time}}から問題が発生しています。",
+          "recording_budget_low": "{{time}}以降、バイト予算に実行中のすべての録画の最小限の部分が収まりません。録画は予備なしで行われています。「受信」でバイト予算を増やしてください。"
         },
         "link": {
           "diagnostics": "診断を開く",
@@ -2499,6 +2501,13 @@
           "full": "保存場所「タイムシフト」は{{time}}から満杯です。新しいバッファーは作成されません。ライブ再生は続きます。",
           "missing": "保存場所「タイムシフト」が{{time}}から見つかりません。新しいバッファーは作成されません。ライブ再生は続きます。",
           "unwritable": "保存場所「タイムシフト」は{{time}}から書き込めません。新しいバッファーは作成されません。ライブ再生は続きます。"
+        },
+        "recordingStorage": {
+          "low": "保存場所「録画」は{{time}}以降ほぼ満杯です。",
+          "full": "保存場所「録画」は{{time}}以降満杯です。Slouchcatは新しい録画を行わず、録画中のものには欠落が生じます。",
+          "missing": "保存場所「録画」が{{time}}以降見つかりません。Slouchcatはほかの場所には書き込みません。録画中のものには欠落が生じます。",
+          "unwritable": "保存場所「録画」に{{time}}以降書き込めません。",
+          "not_set_up": "録画の保存場所が設定されていません。フォルダーを選択するまで、録画は開始されません。"
         }
       },
       "overview": {
@@ -2520,7 +2529,11 @@
           "targetsNote_other": "{{number}}件のソース",
           "ingestsDeferred_other": "うち{{number}}件が延期中",
           "timeshift": "タイムシフト",
-          "timeshiftNote_other": "バッファー{{number}}件が稼働中"
+          "timeshiftNote_other": "バッファー{{number}}件が稼働中",
+          "recordings": "録画",
+          "recordingsValue_other": "{{number}}件が録画中",
+          "recordingsScheduled": "予約{{number}}件",
+          "recordingsNoLocation": "保存場所が未設定"
         },
         "state": {
           "ready": "準備完了",
@@ -2544,8 +2557,14 @@
           "missing": "–（このシステムでは利用できません）",
           "precaution": "事前受信",
           "precautionValue_other": "視聴者なしの受信{{number}}件",
+          "preloadNoRoom": "容量不足で見送った先読み",
+          "preloadNoRoomValue_other": "サーバー起動以降{{number}}回",
           "timeshift": "タイムシフトのバッファー",
-          "timeshiftOf": "タイムシフトのバッファー：{{usage}}"
+          "timeshiftOf": "タイムシフトのバッファー：{{usage}}",
+          "recordings": "録画の書き込みバッファー",
+          "storage": "保存場所",
+          "recordingStorage": "録画",
+          "recordingStorageOf": "録画：{{usage}}"
         },
         "epg": {
           "title": "番組情報",
@@ -2556,6 +2575,14 @@
           "sources": "ソース",
           "warnings": "警告",
           "without": "番組情報のない有効なチャンネル"
+        },
+        "recordings": {
+          "title": "録画",
+          "open": "録画とストレージ",
+          "running": "録画中",
+          "scheduled": "予約済み",
+          "concurrent": "同時録画の上限",
+          "location": "保存場所"
         }
       },
       "sources": {
@@ -2612,6 +2639,7 @@
           "delete": "削除"
         },
         "removeRunning_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。再生は5秒以内に終了します。",
+        "removeRecordings_other": "現在{{count}}件の録画がこのソースを使っています。これらの録画には欠落が生じ、可能であればチャンネルの別のソースに切り替わります。",
         "removeKept": "残したチャンネルのお気に入りと割り当てはそのまま保持されます。",
         "viewersChanged_other": "現在、{{count}}人の視聴者がこのソースで視聴中です。確認して、もう一度確定してください。",
         "details": {
@@ -2876,6 +2904,7 @@
         "deleted": "「{{name}}」を削除しました。",
         "blockedLocal_other": "{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指しています。",
         "blockedLocalBody_other": "これらのチャンネルは、接続先が許可されると視聴できるようになります。",
+        "blockedLocalWhere": "保存後、ソースの「{{panel}}」にネットワークとポートが表示されます。",
         "blockedLocalPast_other": "このインポートでは、{{number}}件のチャンネルが、許可されていないホームネットワーク内の接続先を指していました。",
         "held": {
           "missing": "新しいリストのチャンネル数は以前より{{share}}%少なくなっています。Slouchcatはリストを保留し、チャンネルを非表示にしていません。",
@@ -2894,8 +2923,7 @@
           "confirmAction": "取り込む"
         },
         "wouldMissNote": "これらのチャンネルは新しいリストにありません。リストが保留中の間は、視聴者に引き続き表示されます。",
-        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。",
-        "blockedLocalWhere": "保存後、ソースの「{{panel}}」にネットワークとポートが表示されます。"
+        "groupsSkipped_other": "新しいグループ{{number}}件を作成していません（1回の実行につき最大{{max}}件）。次回の実行で作成されます。"
       },
       "channels": {
         "title": "チャンネル",
@@ -2969,6 +2997,8 @@
         "disableTitle": "{{name}}を非表示にしますか？",
         "disableBody_other": "{{count}}人の視聴者は最長12時間まで視聴を続けられます。非表示はセキュリティ対策ではありません。",
         "disable": "非表示",
+        "disableNoViewers": "非表示はセキュリティ対策ではありません。",
+        "disableRecordings_other": "{{count}}件の録画は終了まで続きます。",
         "disableAndEnd": "非表示にしてすぐに終了",
         "tabs": {
           "label": "チャンネル、グループ、重複",
@@ -3092,6 +3122,7 @@
           "reason": "理由",
           "runtime": "経過時間",
           "viewers": "視聴者",
+          "recordings": "録画",
           "bitrate": "ビットレート",
           "actions": "操作"
         },
@@ -3114,7 +3145,8 @@
           "scheduledNamed": "スケジュール「{{name}}」",
           "automatic": "自動",
           "preload": "先読み",
-          "check": "確認"
+          "check": "確認",
+          "recording": "録画"
         },
         "viewers_other": "視聴者{{count}}人",
         "reconnect": "再接続",
@@ -3156,7 +3188,9 @@
         "nextSource": "ソースを切り替え",
         "nextSourceLabel": "{{name}}：次のソースに切り替え",
         "switching": "{{name}}は次のソースに切り替わります。",
-        "shifted": "タイムシフト中"
+        "shifted": "タイムシフト中",
+        "recordingsRunning": "録画中",
+        "stopRecordings": "録画中のものには欠落が生じます。"
       },
       "diagnostics": {
         "title": "監視と診断",
@@ -3282,12 +3316,6 @@
         "step": "2a · ホームネットワーク内の固定接続先",
         "panel": "ホームネットワーク内の接続先",
         "intro": "このソースがアクセスしてよいホームネットワーク内の接続先を、1つずつ許可してください。接続先は1つのアドレスと1つのポートの組み合わせで、例えば192.168.1.20と9981、またはマルチキャストグループ239.10.0.1と5000です。「{{wide}}」を使うと、小さなネットワークやポートの範囲も指定できます。ホスト名は確認時にSlouchcatが名前解決し、見つかったアドレスを保存します。",
-        "own": "{{network}}内の接続先：{{groups}}。",
-        "ownGroup_other": "{{ports}}で{{count}}件",
-        "limitBody_other": "{{number}}件のチャンネルはまだ接続先の範囲外にあり、ブロックされたままです。1つのソースにこれ以上の接続先は追加できません。",
-        "limitUnsaved": "接続先{{max}}件はすべて使用中です。保存すると、まだ待機中のチャンネルがあるかどうかがわかります。",
-        "takeSingle": "接続先として採用",
-        "takeNewSingle": "新しいアドレスを採用",
         "none": "許可された接続先はまだありません。",
         "label": "ホームネットワーク内の固定接続先",
         "fromHostname": "{{hostname}}から",
@@ -3426,11 +3454,11 @@
           "sender": "これらのネットワークのいずれかから、ストリームの送信元アドレスを入力してください。",
           "port": "同じ行のポートと、UDPまたはRTPでの受信を使用してください。",
           "checkWide": "「{{check}}」を選択してください。ネットワークの場合は、続いて2回目の確認を行います。その後「{{take}}」を選択してください。",
-          "revokeFirst": "まず下で、不要な接続先を取り消してください。すると「{{add}}」が再び表示されます。",
           "several": "ほかの接続先も同じ方法で入力してください。",
-          "together": "複数の接続先をまとめて保存できます。期限は最初の「{{check}}」から{{minutes}}分以内です。",
+          "revokeFirst": "まず下で、不要な接続先を取り消してください。すると「{{add}}」が再び表示されます。",
           "saveWizard": "許可を確定し、「{{next}}」を選択してください。接続先が保存されるのは「{{apply}}」を選択したときで、最初の「{{check}}」から{{minutes}}分以内に行う必要があります。",
           "afterRevoke": "取り消すと、「{{add}}」が接続先を入力する手順とともに再び表示されます。",
+          "together": "複数の接続先をまとめて保存できます。期限は最初の「{{check}}」から{{minutes}}分以内です。",
           "widenGroup_other": "{{ports}}の接続先{{count}}件：ネットワークにポート{{port}}のチャンネルがある接続先を取り消し、範囲{{from}}–{{to}}で入力し直してください。",
           "widenFar_other": "{{ports}}の接続先{{count}}件にはポート{{port}}を含められません。両方を含む範囲は{{span}}ポートを超えてしまいます。",
           "whichUnknown_other": "接続先は{{network}}全体をカバーしています。ポート{{port}}のチャンネルがどの接続先にあるかは、Slouchcatには表示されません。判断できない場合は、このポートを含まない接続先{{count}}件すべてが対象です。",
@@ -3456,10 +3484,16 @@
           "v6": "IPv6では、Slouchcatは/64ネットワークを表示します。1つの接続先がカバーするのは最大で/124ネットワーク1つ、つまり16アドレスです。そのため、{{max}}件の接続先でも/64ネットワーク全体をカバーすることはありません。本当に必要なグループや小さなネットワークだけを使用してください。"
         },
         "limitTitle": "このソースの接続先{{max}}件はすべて使用中です",
+        "limitBody_other": "{{number}}件のチャンネルはまだ接続先の範囲外にあり、ブロックされたままです。1つのソースにこれ以上の接続先は追加できません。",
+        "limitUnsaved": "接続先{{max}}件はすべて使用中です。保存すると、まだ待機中のチャンネルがあるかどうかがわかります。",
         "maxNext": "接続先を追加するには、まず既存の接続先を取り消すか外してください。",
         "interfaceMissing": "インターフェイス未選択",
         "interfaceMissingBody": "インターフェイスがないと、Slouchcatはこのソースについて、確認済みの接続先からであってもUDP、RTP、マルチキャストで何も受信しません。",
-        "summaryNoInterface": "インターフェイスなし"
+        "summaryNoInterface": "インターフェイスなし",
+        "own": "{{network}}内の接続先：{{groups}}。",
+        "ownGroup_other": "{{ports}}で{{count}}件",
+        "takeSingle": "接続先として採用",
+        "takeNewSingle": "新しいアドレスを採用"
       },
       "refresh": {
         "byHand": "手動のみ",
@@ -3632,6 +3666,7 @@
         "becomesMain": "「{{name}}」がメインソースになります。",
         "becomesBackup": "「{{name}}」が予備ソース{{rank}}になります。",
         "favoritesMoved_other": "{{number}}件のお気に入りが「{{name}}」に移ります。",
+        "scheduledMoved_other": "予約済みの録画{{number}}件が「{{name}}」に引き継がれます。",
         "duplicatesDropped_other": "プロフィールに残すチャンネルがすでにあるため、重複した{{number}}件の登録はなくなります。",
         "viewers_other": "現在{{number}}人の視聴者が、なくなるチャンネルのいずれかを視聴しています。統合すると、再生は5秒以内に終了します。",
         "action": "統合",
@@ -4026,6 +4061,7 @@
           "cardChecks": "休止中のチャンネルの確認",
           "idleCheck": "休止中のチャンネルを確認",
           "idleCheckHelp": "お気に入りのチャンネルと、時間枠の前のスケジュール付きチャンネル。確認は一度に1件で、受信中のソースでは行いません。",
+          "idleCheckSix": "6時間ごと：Slouchcatはお気に入りのチャンネルを1日に最大4回確認します。",
           "idleCheckEvery_other": "{{count}}時間ごと",
           "idleCheckOff": "オフ",
           "checkOthers": "その他の休止中のチャンネルを確認",
@@ -4037,8 +4073,7 @@
           "toDiagnostics": "診断",
           "saved": "受信の設定を保存しました。",
           "sourcesMeta": "先読み：{{max}}件中{{number}}件のソース",
-          "sourcesMetaNone": "先読み：対象のソースなし",
-          "idleCheckSix": "6時間ごと：Slouchcatはお気に入りのチャンネルを1日に最大4回確認します。"
+          "sourcesMetaNone": "先読み：対象のソースなし"
         },
         "overHalfTitle": "常時受信とスケジュール受信のチャンネルが、受信の半分以上を使っています。",
         "overHalfBody": "そのうち視聴者のいないチャンネルは新しい視聴者に枠を譲るため、常時受信に途切れが生じます。",
@@ -4138,8 +4173,8 @@
         "comesBack": "60秒間続けて開始できる状態になると、Slouchcatが自動的に開始します。"
       },
       "notPermitted": {
-        "body": "これは障害ではありません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
         "title_other": "「{{name}}」の{{number}}チャンネルが許可されていません。",
+        "body": "これは障害ではありません。ホームネットワーク内のアクセスを許可すると視聴できるようになります。",
         "badge_other": "{{number}}件が未許可",
         "label": "未許可",
         "stillBlocked_other": "{{number}}チャンネルがまだ許可されていません。",
@@ -4148,10 +4183,11 @@
         "stillWaitingAll_other": "オフのチャンネルを含めると{{number}}チャンネルです。"
       },
       "storage": {
-        "title": "タイムシフトとストレージ",
-        "intro": "視聴者がどこまで巻き戻せるか、バッファーがどれだけ容量を使うか、どこに保存されるかを設定します。表示されるのは合計のみで、各プロフィールのバッファーが表示されることはありません。",
+        "title": "録画とストレージ",
+        "intro": "録画とタイムシフトのしくみ、使用する容量、保存場所です。表示されるのは合計のみで、個々の録画やプロフィールのバッファーが表示されることはありません。",
         "tabs": {
           "label": "表示",
+          "dvr": "録画",
           "timeshift": "タイムシフト",
           "storage": "ストレージ"
         },
@@ -4244,6 +4280,7 @@
           "timeshiftUsage": "タイムシフトのバッファーの使用量",
           "usageOf": "上限{{max}}のうち{{used}}",
           "timeshift": "タイムシフト",
+          "recordings": "録画",
           "since": "{{state}}（{{time}}から）",
           "kind": "種類",
           "kinds": {
@@ -4263,7 +4300,17 @@
           "change": "場所を変更…",
           "changeCap": "上限を変更",
           "none": "タイムシフトの保存場所が設定されていません。新しい視聴者はタイムシフトなしで視聴します。フォルダーを選択してください。",
-          "notResponding": "応答なし"
+          "notResponding": "応答なし",
+          "recordingsUsage": "録画の使用量",
+          "usageOn": "{{max}}のうち{{used}}",
+          "recordingsChecked": "保存場所「録画」を確認しました：{{state}}。",
+          "choose": "場所を選択…",
+          "cap": "合計の上限",
+          "noCap": "上限なし",
+          "recordingsNone": "録画の保存場所はまだ設定されていません。フォルダーを選択するまで、録画は開始されません。",
+          "readOnly": "以前の場所です。空になるまで読み取り専用です。そこにある録画は引き続き再生でき、Slouchcatは何も移動しません。",
+          "readOnlyList": "録画の以前の場所",
+          "readOnlyUsed": "録画{{size}}"
         },
         "limits": {
           "title": "予備容量と満杯のドライブ",
@@ -4296,7 +4343,19 @@
           "running": "クリーンアップ中…",
           "done_other": "孤立したバッファー{{number}}件を削除しました（{{size}}）。",
           "doneNone": "クリーンアップするものはありませんでした。",
-          "notResponding": "応答しない保存場所がありました。そこにはまだファイルが残っている可能性があります。応答が戻り次第、Slouchcatが削除します。"
+          "notResponding": "応答しない保存場所がありました。そこにはまだファイルが残っている可能性があります。応答が戻り次第、Slouchcatが削除します。",
+          "recordingOrphans_other": "孤立した録画ファイル：{{number}}件",
+          "recordingTitle": "孤立した録画ファイル",
+          "recordingBody": "保存場所「録画」にある、どの録画にも属さないファイルは、Slouchcatが毎日と「確認」のときに数えるだけです。削除されるのは、ここで確定したときだけです。録画のファイルには一切触れません。",
+          "recordingNone": "孤立した録画ファイルはありません。",
+          "recordingCount_other": "孤立したファイル{{number}}件、{{size}}。",
+          "recordingDelete": "孤立した録画ファイルを削除…",
+          "recordingAskTitle_other": "孤立した録画ファイル{{number}}件を削除しますか？",
+          "recordingAsk": "合計{{size}}です。どの録画にも属していません。この操作は元に戻せません。",
+          "recordingConfirm": "完全に削除",
+          "recordingDeleted_other": "孤立した録画ファイル{{number}}件を削除しました（{{size}}）。",
+          "recordingChanged_other": "削除していません。件数が変わり、現在は{{number}}件です。確認してから、もう一度削除してください。",
+          "recordingSandbox": "テストモードでは、Slouchcatはキャッシュフォルダー以外のものを削除しません。"
         },
         "move": {
           "title": "保存場所「タイムシフト」を変更",
@@ -4413,15 +4472,168 @@
             "before": "設定時のファイルシステム",
             "warnTitle": "ドライブがない場合は、設定し直さずにまずマウントしてください。",
             "warn": "ドライブがない場合、このフォルダーはその下のディスクです。ドライブをマウントしてから、もう一度確認してください。このフォルダーで間違いない場合にだけ確定してください。",
-            "markerWarnTitle": "別のサーバーがまだこのフォルダーを使っていますか？",
-            "markerWarn": "その場合は別のフォルダーを選んでください。もう誰も使っていない場合にだけ確定してください。",
             "confirmLabel": "確認",
             "confirm": "これは正しいドライブ上の正しいフォルダーです。Slouchcatがタイムシフト用に設定することを許可します。",
             "required": "まず、正しいドライブがマウントされていることを確認してください。",
             "changed": "チェック後にフォルダーが変わりました。たとえばドライブがマウントされた場合です。もう一度確認してください。",
+            "markerWarnTitle": "別のサーバーがまだこのフォルダーを使っていますか？",
+            "markerWarn": "その場合は別のフォルダーを選んでください。もう誰も使っていない場合にだけ確定してください。",
             "rowDrive": "正しいドライブかどうかは証明できません。",
             "rowMarker": "フォルダーに別の保存場所のマーカーファイルがあります。"
+          },
+          "recordings": {
+            "title": "保存場所「録画」を変更",
+            "titleFirst": "保存場所「録画」を選択",
+            "renewTitle": "保存場所「録画」を設定し直す",
+            "folders": "録画用のフォルダー",
+            "folderHelp": "コンテナーに書き込み可能でマウントされているフォルダーを選べます。録画には大容量のドライブが適しています。Slouchcatは、何かを変更する前に選択したフォルダーを確認します。",
+            "sandbox": "このサーバーはコピーです。元のサーバーのフォルダーに触れないよう、ここでは録画をこのサーバーのキャッシュフォルダーにしか保存できません。",
+            "contentsStep": "既存の録画",
+            "renewContentsStep": "処理内容",
+            "contents": "新しい録画は新しい場所に保存されます。録画中のものは古い場所で最後まで書き込まれます。既存の録画は古い場所で引き続き再生できます。古い場所は空になるまで「読み取り専用」として表示されます。Slouchcatは録画を移動しません。",
+            "contentsFirst": "録画の保存場所はまだありません。今後、新しい録画はすべてこのフォルダーに保存されます。",
+            "stays": "古い場所に残ります",
+            "confirm": "今後、新しい録画はこのフォルダーに保存されます：",
+            "done": "新しい録画の保存先を{{path}}に変更しました。",
+            "renewContents": "Slouchcatはこのフォルダーに新しいマーカーファイルを作成します。フォルダーを識別するための小さなファイルです。その後、再びこのフォルダーに書き込みます。",
+            "renewConfirm": "Slouchcatは、このフォルダーで録画の保存場所を設定し直します：",
+            "renewDone": "{{path}}で録画の保存場所を設定し直しました。",
+            "tmpfs": "RAMディスク上の録画はメモリーを消費し、再起動すると失われます。録画にはドライブのほうが適しています。",
+            "sameTitle": "タイムシフトと同じ場所",
+            "same": "このフォルダーはすでに保存場所「タイムシフト」として使われています。問題ありませんが、両方で容量を共有します。"
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "録画の保存場所が設定されていません",
+            "body": "フォルダーを選択するまで、録画は開始されません。予約録画は開始時刻に失敗し、即時録画は拒否されます。Slouchcatが自動で場所を選ぶことはありません。"
+          },
+          "low": {
+            "title": "保存場所「録画」はほぼ満杯です",
+            "body": "空き容量が予備容量に近づいています。容量を空けるか、より大きなドライブを選んでください。録画は今のところ通常どおり行われています。"
+          },
+          "full": {
+            "title": "保存場所「録画」は満杯です",
+            "body": "空き容量が予備容量に達しました。Slouchcatは新しい録画を行わず、録画中のものには欠落が生じます。Slouchcatが自動で削除することはありません。該当するプロフィールとそのメインプロフィールに通知が届きます。容量を空けると、録画は自動的に再開されます。"
+          },
+          "missing": {
+            "title": "保存場所「録画」が見つかりません",
+            "body": "Slouchcatがフォルダー、マーカーファイル（Slouchcatがフォルダーを識別するためのファイル）、または設定時のドライブを見つけられません。ドライブがマウントされていない可能性があります。Slouchcatはその下のディスクにも、ほかのフォルダーにも書き込みません。録画中のものには欠落が生じ、新しい録画は開始されません。ドライブがない場合は、まずマウントしてください。Slouchcatは30秒ごとに確認し、その後書き込みを再開します。"
+          },
+          "unwritable": {
+            "title": "保存場所「録画」に書き込めません",
+            "body": "Slouchcatはフォルダー内にファイルを作成できず、別のフォルダーへの切り替えも行いません。録画中のものには欠落が生じ、新しい録画は開始されません。フォルダーの権限を確認してください。"
+          },
+          "notResponding": {
+            "title": "保存場所「録画」が応答しません",
+            "body": "ドライブが20秒以上応答していません。たとえばネットワーク共有が止まっている場合です。その間、Slouchcatは新しい部分を書き込まず、録画中のものには欠落が生じます。"
+          }
+        },
+        "dvr": {
+          "missing": "このサーバーは録画の設定を提供していません。",
+          "principleTitle": "録画のしくみ",
+          "principleSummary": "オリジナル画質、プロフィールごとに非公開、アカウントごとの割り当て容量",
+          "principle": {
+            "quality": "録画は信号をオリジナル画質のまま、再エンコードせずに保存します。受信したすべての音声トラックと字幕トラックが保持されます。",
+            "retention": "保存期間は、新しい録画のフォームにあらかじめ入る提案にすぎません。自動で削除されるのは、プロフィール自身が設定したものだけです。",
+            "quota": "アカウントの割り当て容量がいっぱいになると、Slouchcatは録画せず、そのプロフィールとメインプロフィールに通知します。録画中のものは、割り当て容量を超えても最後まで録画されます。その後の新しい録画は拒否されます。",
+            "unattended": "録画は誰もログインしていなくても行われます。管理者であっても、ほかの人の録画のタイトル、チャンネル、時間を見ることはできません。"
+          },
+          "figures": "数字で見る録画",
+          "running": "録画中",
+          "scheduled": "予約済み",
+          "concurrent": "同時録画の上限",
+          "noLimit": "上限なし",
+          "ownLimit": "上限",
+          "card": "録画の既定値",
+          "pre": "既定の開始前マージン",
+          "preHelp": "新しい録画を番組開始のどれくらい前から始めるかです。各録画は作成時の値を保持します。",
+          "post": "既定の終了後マージン",
+          "postHelp": "新しい録画を番組終了後どれくらい続けるかです。",
+          "noPadding": "なし",
+          "retention": "保存期間の提案",
+          "retentionHelp": "提案にすぎません。各プロフィールが録画ごとに期間を選びます。",
+          "retentionForever": "プロフィールが削除するまで",
+          "retentionDays_other": "{{count}}日",
+          "instant": "「停止するまで」の即時録画の最長時間",
+          "instantHelp": "この時間が過ぎると、即時録画は自動的に終了します。",
+          "followEpg": "番組変更に合わせて予約録画を調整",
+          "followEpgHelp": "録画中のものは延長されるだけで、短縮されることはありません。",
+          "warmup": "ウォームアップ時間（秒）",
+          "warmupHelp": "最初の映像が間に合うよう、受信は開始前マージンの{{seconds}}秒前に始まります。",
+          "warmupRange": "ウォームアップ時間を{{min}}〜{{max}}秒の整数で入力してください。",
+          "maxConcurrent": "同時録画の最大数",
+          "maxConcurrentHelp": "プロバイダーではなく、ハードウェアを守るための設定です。この数に達すると、それ以上の録画は開始されず、「サーバーが混雑中」と報告されます。録画中のものがそのために終了することはありません。",
+          "maxConcurrentNumber": "同時録画の上限",
+          "concurrentRange": "最大数を1〜{{max}}の整数で入力してください。",
+          "timeZone": "サーバーのタイムゾーン",
+          "timeZoneHelp": "Slouchcatはこのタイムゾーンで予約を扱います。表示のみです。",
+          "rights": "録画できる人",
+          "rightsHelp": "アカウントごとに、割り当て容量とあわせて設定します。そのアカウントのプロフィールについては、メインプロフィールが決めます。",
+          "rightsValue_other": "ライブTVを使えるアカウント{{count}}件のうち{{number}}件",
+          "toStorage": "保存場所、上限、既定の割り当て容量は「ストレージ」で設定",
+          "saved": "録画の既定値を保存しました。予約済みの録画は、それぞれの値を保持します。"
+        },
+        "recordingLimits": {
+          "title": "録画",
+          "timeshift": "タイムシフト",
+          "cap": "録画の合計の上限",
+          "capHelp": "すべてのアカウントの合計です。上限がない場合は、予備容量を除いた空き容量だけが基準になります。",
+          "capNone": "上限なし",
+          "capOwn": "独自の上限",
+          "capGb": "録画の上限（GB）",
+          "noLocation": "上限と予備容量は、録画の保存場所を設定すると設定できます。",
+          "quota": "アカウントごとの既定の割り当て容量（GB）",
+          "quotaHelp": "既定値は20 GBで、8 Mbit/sのHDで約5.5時間分です。独自の割り当て容量がないすべてのアカウントに適用されます。",
+          "gbRange": "GBを{{min}}以上の数値で入力してください。",
+          "saved": "録画の上限を保存しました。"
+        },
+        "recordingReserve": {
+          "bytes": "常に空けておく容量：録画（GB）",
+          "bytesHelp": "既定値は20 GBです。2つの値のうち大きいほうが空けられます。",
+          "pct": "常に空けておく容量：録画（ドライブの%）",
+          "pctHelp": "既定値は5%です。0〜50の整数です。",
+          "noRoomTitle": "この予備容量では録画に使える領域が残りません",
+          "noRoom": "その場合、新しい録画は開始されず、録画中のものには欠落が生じます。",
+          "noneTitle": "予備容量なし",
+          "none": "0 GBと0%にすると、録画がドライブ全体を使い切る可能性があります。そうなると、このドライブ上のほかのものに使える容量がなくなります。"
+        },
+        "usage": {
+          "title": "アカウントごとの使用量",
+          "caption": "アカウントごとの録画の使用量",
+          "account": "アカウント",
+          "quota": "割り当て容量",
+          "used": "使用中",
+          "share": "割合",
+          "shareOf": "{{email}}：割り当て容量に対する割合",
+          "recordings": "録画",
+          "forecast": "7日以内の予約",
+          "forecastValue": "約{{size}}",
+          "state": "状態",
+          "states": {
+            "ok": "正常",
+            "high": "90%以上",
+            "full": "満杯"
+          },
+          "actions": "操作",
+          "change": "割り当て容量を変更…",
+          "changeLabel": "{{email}}の割り当て容量を変更…",
+          "empty": "録画のあるアカウントはまだありません。権限「録画」を持つアカウントが録画すると、ここに使用量が表示されます。権限と割り当て容量はアカウントで設定します。",
+          "sums": "割り当て済み{{assigned}} · 使用中{{used}}。",
+          "sumsOf": "{{room}}のうち{{assigned}}を割り当て済み · 使用中{{used}}。",
+          "privacy": "録画のタイトル、プロフィール、チャンネル、時間は表示されません。",
+          "overbookedTitle": "割り当て容量がストレージを超過",
+          "overbooked": "すべてのアカウントが割り当て容量を使い切らない限り、問題ありません。ストレージが満杯になると、Slouchcatは新しい録画を行わず、自動で削除することもありません。",
+          "dialogTitle": "{{email}}の割り当て容量",
+          "dialogLead_other": "録画は現在{{size}}を使用しています（{{number}}件）。管理者に表示されるのはこれだけです。",
+          "quotaGb": "割り当て容量（GB）",
+          "quotaHelp": "アカウントのプロフィールで割り当て容量を共有します。空欄の場合は既定の{{size}}になります。",
+          "quotaRange": "割り当て容量をGB単位で{{min}}以上の数値で入力するか、空欄にしてください。",
+          "belowTitle": "現在の使用量未満",
+          "below": "{{used}}が使用中です。アカウントが容量を空けるまで、新しい録画は拒否されます。録画中のものは最後まで録画されます。何も削除されません。",
+          "save": "保存",
+          "saved": "{{email}}の割り当て容量：{{size}}。",
+          "forecastNone": "予約なし"
         }
       }
     },
@@ -5316,7 +5528,8 @@
         "audiobook": "オーディオブック",
         "podcast": "ポッドキャスト",
         "radio": "ラジオ",
-        "live": "ライブTV"
+        "live": "ライブTV",
+        "recording": "録画"
       },
       "partial": {
         "streams": "リクエストが再び成功するまで、一部の再生はリストに表示されません。",
@@ -5325,6 +5538,7 @@
       "facts": {
         "device": "デバイス",
         "quality": "画質",
+        "technique": "方式",
         "reason": "理由",
         "format": "形式",
         "source": "ソース",
@@ -5399,7 +5613,18 @@
         "stopConfirm": "ラジオを停止",
         "stopped": "{{profile}}のラジオを停止しました。"
       },
-      "live": "ライブ"
+      "live": "ライブ",
+      "private": {
+        "title": "非公開の録画",
+        "hint": "タイトル、チャンネル、時間は表示されません。",
+        "stopBody": "非公開の録画の再生は、数秒以内にデバイス上で停止します。録画自体は残ります。",
+        "position": "録画を再生中"
+      },
+      "technique": {
+        "direct": "ダイレクト再生",
+        "transcode": "トランスコード",
+        "transcodeTo": "トランスコード、{{quality}}"
+      }
     },
     "podcasts": {
       "title": "ポッドキャスト",
@@ -6268,7 +6493,7 @@
         "title": "受信"
       },
       "liveStorage": {
-        "title": "タイムシフトとストレージ"
+        "title": "録画とストレージ"
       }
     },
     "server": {
@@ -6474,6 +6699,16 @@
           "command": "deployフォルダーで実行",
           "deployDir": "<deploy-folder>",
           "files": "COMPOSE_FILEではなく-fでComposeファイルを指定している場合は、同じ-fのリストを追加してください。"
+        },
+        "live": {
+          "title": "録画が進行中です",
+          "body": "{{what}}。アップデートすると中断されます（約1分の欠落）。",
+          "running_other": "{{count}}件の録画が進行中",
+          "starting_other": "{{count}}件が15分以内に開始",
+          "and": "、",
+          "confirm": "それでもアップデート",
+          "later": "後で",
+          "changedTitle": "アップデートしていません：録画が始まっています"
         }
       },
       "activity": {
@@ -7243,7 +7478,21 @@
         "timeshift": "タイムシフト",
         "timeshiftHelp": "一時停止したり、選局した時点まで巻き戻したりできます。",
         "timeshiftLocked": "タイムシフトには「ライブTV」が必要です。先にライブTVをオンにしてください。",
-        "timeshiftRevoke": "保存すると、Slouchcatはプロフィールの稼働中のバッファーを削除します。視聴中の人はそのままライブで視聴を続けます。"
+        "timeshiftRevoke": "保存すると、Slouchcatはプロフィールの稼働中のバッファーを削除します。視聴中の人はそのままライブで視聴を続けます。",
+        "recordings": "録画",
+        "recordingsHelp": "プロフィールの非公開の録画です。アカウントの割り当て容量の範囲で使えます。各プロフィールについてはメインプロフィールが決めます。",
+        "recordingsLocked": "録画には「ライブTV」が必要です。先にライブTVをオンにしてください。",
+        "recordingsRevoke": "録画中のものは「中止」として終了します。予約録画は休止します。既存の録画は保存されたまま割り当て容量に含まれますが、権限が戻るまでプロフィールには表示されません。",
+        "revokeA12": "メインプロフィールは、年齢制限のあるプロフィールの録画を引き続き表示・削除できますが、再生はできません。",
+        "quota": "録画の割り当て容量（GB）",
+        "quotaHelp": "空欄の場合は既定の{{size}}になります。アカウントのプロフィールで共有します。",
+        "quotaRange": "割り当て容量をGB単位で0.1以上の数値で入力するか、空欄にしてください。",
+        "usage_other": "録画：{{quota}}のうち{{used}} · {{number}}件",
+        "overQuota": "{{used}}が使用中です。アカウントが容量を空けるまで、新しい録画は拒否されます。何も削除されません。",
+        "recordingsSummary": "録画：{{state}}（{{size}}）",
+        "recordingsState": "録画：{{state}}",
+        "timeshiftState": "タイムシフト：{{state}}",
+        "quotaElsewhere": "割り当て容量を変更"
       }
     },
     "backup": {
@@ -7331,7 +7580,8 @@
         "summary": "ソースとチャンネル、バッファーは含まない",
         "holds": "録画とバッファーはバックアップに含まれません。ソース、チャンネル、割り当て、予約はバックアップされます。",
         "secrets": "シークレットなしのバックアップでは、ソースの認証情報は空になります。復元後に、ソースのアクセス情報を再入力してください。",
-        "epg": "番組情報は専用のファイルに保存され、復元後に再度読み込まれます。"
+        "epg": "番組情報は専用のファイルに保存され、復元後に再度読み込まれます。",
+        "recordings": "復元後も予約録画は残ります。ファイルが見つからない録画は、各プロフィールで「ファイルなし」と表示されます。"
       }
     },
     "restart": {
@@ -8009,14 +8259,24 @@
           "trigger": "EPGソースの間隔、「今すぐ読み込む」、ソースの追加、「それでも取り込む」"
         },
         "livetv_epg_reconcile": {
-          "name": "番組変更に合わせてリマインダーを調整",
-          "description": "インポート後に、リマインダーを新しい番組情報と照合します。時間が変わった番組はリマインダーを引き継ぎ、なくなった番組はその旨を通知します。",
+          "name": "番組変更に合わせてリマインダーと録画を調整",
+          "description": "インポート後に、リマインダーと予約録画を新しい番組情報と照合します。時間が変わった番組はそれらを引き継ぎ、特定できない番組やなくなった番組はその旨を通知します。録画中のものは延長されるだけです。",
           "trigger": "番組情報のインポート後に毎回"
         },
         "livetv_reminder_fire": {
           "name": "リマインダーを送信",
           "description": "番組の開始前に、ベルとアカウントの通知チャンネルでお知らせします。",
           "trigger": "リマインダーごとに、選択した時刻"
+        },
+        "livetv_dvr_retention": {
+          "name": "録画の保存期間を適用",
+          "description": "プロフィール自身が選んだ保存期間が過ぎた録画を、削除対象にします。録画中、予約済み、再生中、保持指定の録画は残ります。ストレージや割り当て容量が満杯になっても、何かが削除されることはありません。",
+          "trigger": "毎時のスケジュール"
+        },
+        "livetv_dvr_purge": {
+          "name": "削除された録画のファイルを消去",
+          "description": "削除された録画のファイルを1つずつ消去します。対象は保存場所「録画」にある、それらの録画のファイルだけです。",
+          "trigger": "プロフィールが録画を削除した後、または保存期間が過ぎた後"
         }
       },
       "tabs": {
@@ -8048,7 +8308,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "更新を一時停止中",
-      "livetvPause": "一時停止するとインポート、確認、リマインダーは止まりますが、受信は止まりません。",
+      "livetvPause": "一時停止すると、インポート、確認、リマインダー、保存期間後の削除は止まりますが、受信と録画は止まりません。",
       "filter": {
         "label": "ジョブの種類を状態で絞り込む",
         "all": "すべて",
@@ -8942,7 +9202,8 @@
         "action": "削除",
         "title": "プロフィール「{{name}}」を削除しますか？",
         "body": "このプロフィールの視聴状況と設定は失われます。この操作は元に戻せません。",
-        "confirm": "プロフィールを削除"
+        "confirm": "プロフィールを削除",
+        "recordings_other": "このプロフィールの録画{{count}}件（{{size}}）も削除されます。録画中のものは先に終了します。"
       },
       "pin": {
         "set": "PINを設定",
@@ -9397,10 +9658,32 @@
       "startsAt": "{{channel}}で{{time}}から{{title}}",
       "movedTo": "{{title}}は{{channel}}で{{time}}からに変更されました",
       "gone": "{{title}}は番組表から削除されました。",
-      "programme": "ある番組"
+      "programme": "ある番組",
+      "recordingDone": "{{title}}を録画しました。",
+      "recordingIncomplete": "{{title}}は一部が録画されませんでした。",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}}は{{channel}}で{{time}}から録画されるように変更されました。",
+      "quotaProfile": "{{profile}}の録画が行われませんでした。アカウントのストレージがいっぱいです。",
+      "quotaProfileTitled": "{{profile}}の{{title}}は録画されませんでした。アカウントのストレージがいっぱいです。",
+      "scheduleUnclear": "{{title}}の番組を特定できなくなりました。正しい番組を選んでください。",
+      "scheduleConflict": "{{title}}に競合があります。",
+      "recordingDeleted": "メインプロフィールが{{title}}を削除しました。",
+      "pinChanged": "メインプロフィールがPINを変更しました。",
+      "channelGone_other": "チャンネル{{channel}}が削除されたため、予約していた録画{{count}}件は取り消されました。"
     },
     "other": "通知",
-    "otherBody": "このバージョンのアプリは、この種類の通知にまだ対応していません。"
+    "otherBody": "このバージョンのアプリは、この種類の通知にまだ対応していません。",
+    "live_schedule_moved_recording": "録画時間の変更",
+    "live_recording_done": "録画完了",
+    "live_recording_incomplete": "録画が不完全",
+    "live_recording_failed": "録画失敗",
+    "live_recording_rejected": "録画されず",
+    "live_quota_rejected_profile": "ストレージが満杯",
+    "live_schedule_unclear": "予約が不明確",
+    "live_schedule_conflict": "予約の競合",
+    "live_recording_deleted": "録画の削除",
+    "live_channel_gone": "チャンネルの削除",
+    "profile_pin_changed": "PINの変更"
   },
   "settings": {
     "devices": {
@@ -9521,7 +9804,9 @@
         "wish_review": "リクエスト：承認が必要",
         "help": "メッセージを送信するイベントです。",
         "helpAdmin": "メッセージを送信するイベントです。「エラー」は管理者のみが対象です。",
-        "live_reminder": "ライブTV：リマインダー"
+        "live_reminder": "ライブTV：リマインダー",
+        "live_recording_done": "ライブTV：録画完了",
+        "live_recording_failed": "ライブTV：録画失敗"
       },
       "unavailable": {
         "body": "このチャンネルは、メインユーザーが管理画面の「連携」でセットアップします。",
@@ -10446,7 +10731,13 @@
         "body": "サーバー管理者が設定すると、チャンネルがここに表示されます。"
       },
       "guideHint": "放送中とこれからの番組",
-      "remindersHint": "Slouchcatが通知する番組"
+      "remindersHint": "Slouchcatが通知する番組",
+      "warnings_other": "予約録画{{count}}件の確認が必要です",
+      "recordingsRunning_other": "{{count}}件が録画中",
+      "recordingsHint": "録画を視聴・整理",
+      "scheduled": "予約",
+      "scheduledCount_other": "予約{{count}}件",
+      "scheduledHint": "録画の予約一覧"
     },
     "channels": {
       "title": "チャンネル",
@@ -10611,7 +10902,8 @@
       "chooseTime": "時刻を選択",
       "overlayHint": "Enter：放送中の番組は視聴、これからの番組は詳細を表示・EscまたはGで閉じる",
       "overlaySwitchHint": "Enterで{{channel}}を視聴・EscまたはGで閉じる",
-      "cellSwitch": "{{cell}}、Enterでこのチャンネルに切り替え"
+      "cellSwitch": "{{cell}}、Enterでこのチャンネルに切り替え",
+      "keysRecord": "番組表内：矢印キーで番組間を移動・Enterで詳細・スペースで視聴・Rで録画・Eで通知・Shift+F10でメニュー・Homeで現在・Ctrl+←/→で2時間・Alt+Page Up/Downで1日・Tabで番組表から出る"
     },
     "player": {
       "label": "ライブプレーヤー",
@@ -10697,7 +10989,8 @@
         "guide": "映像の上に番組表を表示",
         "pause": "一時停止／再開（スペースキーも可）",
         "seek": "10秒戻る／進む（Shiftキーで60秒）",
-        "toLive": "ライブに戻る（Endキーも可）"
+        "toLive": "ライブに戻る（Endキーも可）",
+        "record": "録画"
       },
       "listFiltered": "絞り込んだリスト",
       "audioButton": "音声：{{track}}",
@@ -10739,7 +11032,8 @@
       "otherChannel": "別のチャンネル",
       "manageSources": "ソースを管理",
       "toStart": "ホームへ",
-      "back": "戻る"
+      "back": "戻る",
+      "profileRequired": "もう一度プロフィールを選択してください。"
     },
     "notFound": {
       "title": "見つかりません",
@@ -10795,7 +11089,63 @@
         "channelGone": "チャンネルがすでに存在しませんでした。"
       },
       "deletesOn": "{{date}}に削除されます",
-      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中"
+      "quota": "アカウントのストレージ：{{total}}のうち{{used}}を使用中",
+      "planned": "予約済み",
+      "plannedLabel": "予約済み：録画を変更",
+      "runningFor": "録画中 · {{elapsed}}",
+      "runningLabel": "録画中 · {{elapsed}}、録画メニュー",
+      "extend": "番組終了まで延長",
+      "stop": "録画を停止",
+      "stopHint": "録画済みの部分は残ります",
+      "toMine": "自分の録画へ",
+      "toMineHint": "再生を終了します",
+      "toRecording": "録画へ",
+      "alreadyPlanned": "「{{title}}」はすでに予約済みです。",
+      "instant": {
+        "title": "今すぐ録画",
+        "lead": "{{channel}} · {{title}}（{{end}}まで）",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · 番組情報なし",
+        "until": "録画時間",
+        "toEnd": "番組終了まで（{{end}}、終了後マージンを含め{{post}}まで）",
+        "toEndPlain": "番組終了まで（{{end}}）",
+        "untilStoppedPlain": "停止するまで",
+        "shiftedTitle": "タイムシフト中です。",
+        "shifted": "録画はライブの時点から始まります。",
+        "quotaTitle": "空きなし",
+        "quotaFull": "アカウントのストレージがいっぱいです（{{quota}}のうち{{used}}）。録画するには、録画を削除してください。",
+        "quotaFullPlain": "アカウントのストレージがいっぱいです。録画するには、録画を削除してください。",
+        "started": "{{time}}まで録画します。",
+        "startedOpen": "停止するまで録画します。"
+      },
+      "watchMine": "録画を見る",
+      "scheduledLabel": "録画予約済み、変更",
+      "recordingOpen": "録画中、録画へ",
+      "recordTime": "時間を指定して録画",
+      "recordTimeRange": "時間を指定して録画、{{range}}",
+      "player": {
+        "label": "録画プレーヤー",
+        "documentTitle": "{{title}} · 録画",
+        "recording": "録画",
+        "ofProfile": "{{name}}の録画",
+        "noProgress": "再生位置は保存されません",
+        "whole": "録画全体",
+        "padding": "前後のマージンは明るく表示",
+        "gaps_other": "欠落{{count}}件を斜線で表示",
+        "running": "録画中",
+        "toEdge": "最新の位置へ",
+        "loading": "「{{title}}」を読み込み中…",
+        "ended": "録画の終わり",
+        "again": "もう一度再生",
+        "gone": "この録画はもう存在しません。",
+        "notPlayable": "この録画はこのデバイスでは再生できません。",
+        "filesMissing": "この録画のファイルがサーバー上に見つかりません。再生できません。",
+        "transcodeOff": "この録画をこのデバイスで再生するには変換が必要ですが、このサーバーでは現在変換がオフになっています。",
+        "resumeBody": "この録画は途中まで再生済みです。",
+        "resume": "{{time}}から再開",
+        "restart": "最初から",
+        "fromPreRoll": "録画の開始から（開始前マージンを含む）"
+      }
     },
     "warn": {
       "quota": "この録画はアカウントのストレージに収まらない可能性があります。",
@@ -10846,7 +11196,8 @@
         "action": "オンにする",
         "cancel": "キャンセル"
       },
-      "summaryTimeshift": "タイムシフト：{{state}}"
+      "summaryTimeshift": "タイムシフト：{{state}}",
+      "summaryRecordings": "録画：{{state}}"
     },
     "tv": {
       "arrangeHint": "OKで行をつかみます。↑と↓で移動し、OKで置き、戻るでキャンセルします。",
@@ -10904,6 +11255,328 @@
     "channelProgramme": {
       "noEpg": "このチャンネルには番組情報がありません。",
       "noDay": "この日の番組情報はありません。"
+    },
+    "recordings": {
+      "title": "自分の録画",
+      "count_other": "録画{{count, number}}件",
+      "scheduledLink": "予約",
+      "scheduledCount": "予約（{{count, number}}）",
+      "newRecording": "新しい録画",
+      "profilesLink": "各プロフィールの録画",
+      "filterLabel": "状態で絞り込む",
+      "filter": {
+        "all": "すべて",
+        "running": "録画中",
+        "completed": "完了",
+        "incomplete": "不完全",
+        "failed": "失敗"
+      },
+      "sortLabel": "並べ替え",
+      "sort": {
+        "newest": "新しい順",
+        "oldest": "古い順",
+        "channel": "チャンネル",
+        "title": "タイトル",
+        "size": "サイズ",
+        "expiring": "期限が近い順"
+      },
+      "chooseStart": "選択",
+      "chooseEnd": "選択を終了",
+      "chooseClear": "選択を解除",
+      "choose": "選択",
+      "chosen_other": "{{count, number}}件を選択中 · {{size}}",
+      "bulkLabel": "選択した録画",
+      "bulkMenu": "操作…",
+      "details": "詳細",
+      "runningTitle": "録画中",
+      "gridTitle": "録画",
+      "failedTitle": "失敗・録画されず",
+      "more": "もっと見る",
+      "new": "新着",
+      "watched": "視聴済み",
+      "filesMissing": "ファイルなし",
+      "remove": "外す",
+      "removeLabel": "「{{title}}」を外す",
+      "showAll": "すべて表示",
+      "stopped": "録画を停止しました。録画は保存されたままです。",
+      "stop": {
+        "continue": "録画を続ける",
+        "keep": "停止のみ（残す）",
+        "question": "「{{title}}」はまだ録画中です。停止して残しますか？それとも削除もしますか？"
+      },
+      "from": "{{time}}から",
+      "titleWithSubtitle": "{{title}} · 「{{subtitle}}」",
+      "writingSince": "録画中：{{range}} · 現在{{size}}",
+      "cancelledBecause": "中止：{{reason}}",
+      "empty": {
+        "title": "録画はまだありません",
+        "body": "番組表で録画を予約するか、プレーヤーで録画を開始してください。",
+        "filtered": "この状態の録画はありません。"
+      },
+      "state": {
+        "scheduled": "予約済み",
+        "suspended": "休止中",
+        "waiting": "受信待ち",
+        "recording": "録画中",
+        "completed": "完了",
+        "incomplete": "不完全",
+        "failed": "失敗",
+        "cancelled": "中止"
+      },
+      "kind": {
+        "instant": "即時録画",
+        "single": "単発",
+        "manual": "手動"
+      },
+      "fail": {
+        "quota_full": "録画されませんでした：アカウントのストレージがいっぱいでした。",
+        "server_busy": "録画されませんでした：サーバーが混雑していました。",
+        "channel_unavailable": "録画されませんでした：チャンネルを利用できませんでした。",
+        "source_unreachable": "録画されませんでした：チャンネルに接続できませんでした。",
+        "source_rejected": "録画されませんでした：ソースがそれ以上の接続を受け付けませんでした。",
+        "source_encrypted": "録画されませんでした：チャンネルが暗号化されていました。",
+        "storage_full": "録画されませんでした：サーバーに録画用の空き容量がありませんでした。",
+        "storage_missing": "録画されませんでした：サーバー上に録画の保存場所が見つかりませんでした。",
+        "server_not_running": "録画されませんでした：その時間、サーバーが動作していませんでした。",
+        "unknown": "録画されませんでした。"
+      },
+      "cancel": {
+        "profile": "自分で停止",
+        "right_revoked": "権限の取り消し",
+        "channel_deleted": "チャンネルの削除",
+        "merged": "同じ録画と統合"
+      },
+      "gaps_other": "欠落{{count, number}}件、合計{{minutes, number}}分",
+      "gapAt": "{{from}}〜{{to}}：{{reason}}",
+      "gapOpen": "{{from}}から：{{reason}}",
+      "gapReason": {
+        "source_interrupted": "チャンネルに接続できませんでした。",
+        "source_switched": "予備ソースに切り替えました。",
+        "source_unreachable": "チャンネルに接続できませんでした。",
+        "source_encrypted": "チャンネルが暗号化されていました。",
+        "storage_full": "サーバーに空き容量がありませんでした。",
+        "storage_missing": "録画の保存場所が見つかりませんでした。",
+        "disk_too_slow": "ディスクが遅すぎました。",
+        "server_not_running": "サーバーが動作していませんでした。",
+        "stopped_by_admin": "サーバー管理者がチャンネルを即時終了しました。",
+        "channel_disabled": "チャンネルがオフになりました。",
+        "source_removed": "チャンネルのソースが削除されました。"
+      },
+      "retention": {
+        "label": "保存期間",
+        "fromEnd": "録画の終了時点から数えます。",
+        "untilDeleted": "削除するまで",
+        "days_other": "{{count, number}}日",
+        "deleteAt": "{{date}}に削除されます",
+        "unlimited": "削除するまで保存",
+        "unlimitedOther": "削除されるまで保存",
+        "kept": "削除するまで保存",
+        "title": "保存期間を変更",
+        "auto": "期限が過ぎた録画は、設定に従ってSlouchcatが自動で削除します。",
+        "saved": "保存期間を保存しました。"
+      },
+      "usage": {
+        "title": "アカウントのストレージ：{{total}}のうち{{used}}を使用中",
+        "label": "アカウントのストレージ",
+        "you": "自分",
+        "own": "{{who}}：{{size}}",
+        "others": "ほかのプロフィール：{{size}}",
+        "free": "空き：{{size}}",
+        "nearlyTitle": "アカウントのストレージがほぼいっぱいです。",
+        "nearly": "新しい録画が拒否される可能性があります。",
+        "overTitle": "アカウントのストレージがいっぱいです（{{total}}のうち{{used}}）。",
+        "over": "録画中だったものは最後まで録画されました。空きができるまで、新しい録画は拒否されます。"
+      },
+      "delete": {
+        "title": "録画を削除しますか？",
+        "titleMany": "録画を削除しますか？",
+        "titleAppointment": "この録画をやめますか？",
+        "one": "「{{title}}」を削除しますか？",
+        "oneSized": "「{{title}}」（{{size}}）を削除しますか？",
+        "many_other": "録画{{count, number}}件（{{size}}）を削除しますか？",
+        "running": "「{{title}}」はまだ録画中です。停止して削除しますか？",
+        "final": "削除した録画は元に戻せません。",
+        "owner": "{{name}}はこの録画を見られなくなります。",
+        "appointment": "{{when}}の「{{title}}」を録画しないようにしますか？",
+        "confirm": "削除",
+        "stopOnly": "停止のみ",
+        "stopAndDelete": "停止して削除",
+        "keep": "残す",
+        "notRecord": "録画しない",
+        "done": "録画を削除しました。",
+        "doneAppointment": "この録画は行われません。",
+        "doneMany_other": "録画{{count, number}}件を削除しました。",
+        "doneSkipped_other": "録画{{count, number}}件を削除しました。録画中の{{running, number}}件は、停止するまで残ります。"
+      },
+      "detail": {
+        "state": "状態",
+        "facts": "詳細情報",
+        "when": "日時",
+        "length": "長さ",
+        "retention": "保存期間",
+        "origin": "作成方法",
+        "lengthPadded": "{{length}}（うち開始前{{pre}}分、終了後{{post}}分）",
+        "sizeSoFar": "現在{{size}}",
+        "play": "再生",
+        "resume": "{{time}}から再開",
+        "fromStart": "最初から",
+        "retentionAction": "保存期間",
+        "stop": "録画を停止",
+        "delete": "削除",
+        "complete": "すべて録画されました。",
+        "incomplete": "不完全：{{gaps}}。",
+        "noGaps": "欠落なしで録画",
+        "gapsHatched_other": "欠落{{count, number}}件を斜線で表示",
+        "now": "現在",
+        "legendPadding": "番組の前後",
+        "legendGap": "欠落",
+        "switched": "{{time}}に予備ソースに切り替えました。",
+        "audio": "音声：{{names}}",
+        "subtitles": "字幕：{{names}}",
+        "trackUnknown": "不明",
+        "original": "メインストリームのすべてのトラックが保持されます。録画は常にオリジナル画質です。",
+        "notRecordedTitle": "録画対象外",
+        "notRecorded": "字幕{{names}}（ソースの別トラック）。このトラックは録画に含まれません。",
+        "filesMissing": "この録画のファイルがサーバー上に見つかりません。再生できなくなりました。",
+        "quotaReported": "自分とメインプロフィールに通知が届いています。",
+        "originInstant": "即時録画",
+        "originPlanned": "{{kind}}、{{date}}に予約",
+        "otherTitle": "{{name}}の録画",
+        "otherPlay": "メインプロフィールとして表示しています。再生しても、{{name}}にも自分にも再生位置は保存されません。"
+      },
+      "plan": {
+        "title": "録画を予約",
+        "changeTitle": "録画を変更",
+        "pre": "早めに開始",
+        "post": "遅めに終了",
+        "standard": "既定（{{minutes, number}}分）",
+        "minutes_other": "{{count, number}}分",
+        "summary": "{{from}}〜{{to}}に録画",
+        "summarySize": "{{range}} · 約{{size}}",
+        "summaryUnknown": "{{range}} · サイズ不明",
+        "runningTitle": "番組はすでに放送中です。",
+        "running": "番組は{{time}}から放送中です。録画は今から始まります。",
+        "submit": "録画を予約",
+        "fromNow": "今から録画",
+        "saved": "「{{title}}」を録画します。",
+        "changedSaved": "録画を変更しました。",
+        "cancelRecording": "録画を取り消す",
+        "begun": "開始前マージンがすでに始まっています。開始前と終了後のマージンは変更できなくなりました。",
+        "past": "この番組はすでに終わっています。",
+        "noEpg": "このチャンネルには番組情報がありません。代わりに時間を指定して録画してください。",
+        "changed": "この録画はその間に変更されました。ダイアログを閉じて、もう一度お試しください。",
+        "quotaFull": "アカウントのストレージに空きがありません。録画するには、録画を削除してください。",
+        "storage": "現在、サーバーに録画用のストレージが用意されていません。サーバー管理者が変更できます。"
+      },
+      "manual": {
+        "title": "手動録画",
+        "changeTitle": "手動録画を変更",
+        "intro": "チャンネルと時間を指定して1回録画します。",
+        "channelSearch": "チャンネルを検索",
+        "channel": "チャンネル",
+        "chooseChannel": "チャンネルを選択…",
+        "date": "日付",
+        "begin": "開始",
+        "end": "終了",
+        "nextDay": "録画は翌日に終了します。",
+        "name": "名前",
+        "defaultName": "{{channel}}、{{date}}、{{time}}",
+        "incomplete": "チャンネル、日付、開始時刻、終了時刻を選んでください。"
+      },
+      "scheduled": {
+        "title": "予約",
+        "count_other": "予約{{count, number}}件",
+        "caption": "予約 {{day}}",
+        "time": "時間",
+        "channel": "チャンネル",
+        "programme": "番組",
+        "kind": "種類",
+        "state": "状態",
+        "actions": "操作",
+        "padding": "開始前{{pre}}分 · 終了後{{post}}分",
+        "noPadding": "前後のマージンなし",
+        "soon_other": "{{count, number}}分後に開始",
+        "warning": "警告：{{kind}}",
+        "note": "注意：{{kind}}",
+        "edit": "変更",
+        "editLabel": "変更：「{{title}}」",
+        "cancel": "取り消す",
+        "cancelLabel": "取り消す：「{{title}}」を録画しない",
+        "expected": "予想サイズ",
+        "about": "約{{size}}",
+        "sizeUnknown": "サイズ不明",
+        "adjusted": "番組に合わせて調整",
+        "adjustedText": "時間を調整しました：{{before}}から{{now}}に変更",
+        "empty": "予約されている録画はありません。",
+        "warned_other": "警告のある予約{{count, number}}件",
+        "warnedBody": "録画の妨げになっている点を確認してください。"
+      },
+      "warnings": {
+        "title": "競合と警告",
+        "count_other": "注意{{count, number}}件",
+        "open": "警告を見る",
+        "intro": "Slouchcatには受信機の台数やプロバイダーごとの上限がありません。同じ時間の2つの録画は競合ではありません。ここには、それ以外に録画の妨げになっている点が表示されます。",
+        "affected": "該当する予約",
+        "tidy": "録画を整理",
+        "otherChannel": "別のチャンネルを選択",
+        "choose": "番組を選択…",
+        "chooseTitle": "番組を選択",
+        "chooseSubmit": "この番組を録画",
+        "candidates": "見つかった番組",
+        "noCandidates": "現在、番組表に該当する番組が見つかりません。",
+        "chosen": "番組を選択しました。録画はこの番組に合わせて行われます。",
+        "ok": "OK",
+        "hidden": "注意を非表示にしました。",
+        "emptyTitle": "問題ありません。",
+        "empty": "警告のある予約録画はありません。",
+        "toScheduled": "予約録画へ"
+      },
+      "warningKind": {
+        "quota": "割り当て容量",
+        "storage": "サーバーのストレージ",
+        "server_busy": "サーバーが混雑中",
+        "channel_gone": "チャンネルを利用できません",
+        "programme_gone": "番組表から削除",
+        "single_stream": "接続は1つのみ",
+        "overlap": "時間の重複",
+        "duplicate": "二重予約",
+        "time_changed": "時間の変更",
+        "dst_gap": "夏時間の切り替え"
+      },
+      "warning": {
+        "quota": "割り当て容量が足りない可能性があります。開始時に十分な空きがない場合、録画は行われず、通知が届きます。",
+        "quotaBytes": "割り当て容量が足りない可能性があります（空き{{free}}、必要{{needed}}）。開始時に十分な空きがない場合、録画は行われず、通知が届きます。",
+        "storage": "サーバーの録画用ストレージが不足しつつあります。録画に欠落が生じる可能性があります。サーバー管理者には通知済みです。",
+        "server_busy": "この時間には、サーバーですでに多くの録画が予約されています。余裕がない場合、この録画は行われません。",
+        "channel_gone": "{{channel}}は提供されなくなりました。録画を開始できません。",
+        "programme_gone": "「{{title}}」は{{channel}}の番組表（{{date}}）から削除されました。録画は元の時間のまま行われます。",
+        "ambiguous": "番組表が変更され、「{{title}}」を確実に特定できなくなりました。録画は元の時間のまま行われます。",
+        "single_stream": "このソースは現在、1つの接続しか許可していません。録画の時間にこのソースの別のチャンネルが再生されていると、録画されません。",
+        "overlap": "「{{title}}」はほかの録画と時間が重なっています。両方とも録画されます。",
+        "overlapWith": "「{{title}}」と「{{other}}」（{{otherRange}}）の時間が重なっています。両方とも録画されます。",
+        "duplicate": "「{{title}}」はすでに予約済みです。",
+        "duplicateWith": "「{{title}}」はすでに予約済みです（{{when}}、{{channel}}）。",
+        "time_changed": "番組変更後の新しい時間：{{range}}。調整済みです。",
+        "time_changedFrom": "番組変更後の新しい時間：{{range}}（変更前の開始：{{before}}）。調整済みです。",
+        "dst_gap": "この録画の時間は、夏時間の開始または終了の切り替えにかかっています。新しい時刻で{{range}}を録画します。"
+      },
+      "profiles": {
+        "title": "各プロフィールの録画",
+        "intro": "年齢制限のあるプロフィールの録画がここに表示されます。年齢制限のないプロフィールの録画は非公開のままです。",
+        "toProfiles": "プロフィール",
+        "noPlay": "再生するには、自分のプロフィールでもライブTVが必要です。",
+        "noPlayBody": "表示と削除はできるので、ストレージを空けられます。",
+        "scheduled_other": "予約{{count, number}}件",
+        "caption": "{{name}}の録画",
+        "plannedCaption": "{{name}}の予約",
+        "noRecordings": "{{name}}の録画はありません。",
+        "noScheduled": "予約はありません。",
+        "readOnly": "予約を変更できるのは{{name}}本人だけです。",
+        "empty": "プロフィール{{names}}の録画はありません。",
+        "playLabel": "「{{title}}」を再生",
+        "deleteLabel": "「{{title}}」を削除"
+      },
+      "sizeSoFar": "現在{{size}}"
     }
   }
 }
