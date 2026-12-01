@@ -484,6 +484,39 @@ func (q *Queries) DvxRetireKey(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected()
 }
 
+const dvxRight = `-- name: DvxRight :one
+SELECT a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv, a.can_live_record AS account_record,
+       p.can_live_record AS profile_record
+FROM profiles p JOIN accounts a ON a.id = p.account_id
+WHERE p.id = ?1 AND a.id = ?2
+`
+
+type DvxRightParams struct {
+	ProfileID int64
+	AccountID int64
+}
+
+type DvxRightRow struct {
+	AccountTv     int64
+	ProfileTv     int64
+	AccountRecord int64
+	ProfileRecord int64
+}
+
+// The switches of the right "Aufnahmen" of the profile of a rule and of its account (07 4.2): expand
+// writes only while it is effective (security review N-1), read in its transaction.
+func (q *Queries) DvxRight(ctx context.Context, arg DvxRightParams) (DvxRightRow, error) {
+	row := q.db.QueryRowContext(ctx, dvxRight, arg.ProfileID, arg.AccountID)
+	var i DvxRightRow
+	err := row.Scan(
+		&i.AccountTv,
+		&i.ProfileTv,
+		&i.AccountRecord,
+		&i.ProfileRecord,
+	)
+	return i, err
+}
+
 const dvxRule = `-- name: DvxRule :one
 
 SELECT id, kind, profile_id, account_id, channel_id, all_channels, name, title_norm, epg_source_id, origin_prog_start, match_onscreen, match_subtitle, weekdays, start_minute, duration_minutes, tz, window_from_minute, window_to_minute, first_run_only, pre_minutes, post_minutes, retention_days, keep_last, state, created_at, updated_at FROM live_recording_rules WHERE id = ?1

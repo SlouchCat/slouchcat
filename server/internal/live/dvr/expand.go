@@ -126,6 +126,19 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 			if cur.UpdatedAt != row.UpdatedAt || cur.State != row.State {
 				return errRuleChanged
 			}
+			// Only with the effective right «Aufnahmen» of profile and account, read here: a right
+			// revoked while the run read the guide writes nothing (security review N-1; the rule rests
+			// once P5 marks it).
+			right, err := q.DvxRight(ctx, liveq.DvxRightParams{ProfileID: r.ProfileID, AccountID: r.AccountID})
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("get right of a live recording rule: %w", err)
+			}
+			if !model.LiveRecordOf(right.AccountTv == 1, right.ProfileTv == 1, right.AccountRecord == 1, right.ProfileRecord == 1) {
+				return nil
+			}
 			// the left-out appointments whose time is over go first: their keys bar nothing then
 			if _, err := q.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(now.UnixMilli()), RuleID: ruleID}); err != nil {
 				return fmt.Errorf("drop cancelled live recordings of rules: %w", err)

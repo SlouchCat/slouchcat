@@ -51,6 +51,14 @@ ON CONFLICT (rule_id, epg_source_id, system, value) DO NOTHING;
 -- The switches of levels C and D of a rule (09 7.1).
 SELECT match_onscreen, match_subtitle FROM live_recording_rules WHERE id = @id;
 
+-- name: DvxRight :one
+-- The switches of the right "Aufnahmen" of the profile of a rule and of its account (07 4.2): expand
+-- writes only while it is effective (security review N-1), read in its transaction.
+SELECT a.can_live_tv AS account_tv, p.can_live_tv AS profile_tv, a.can_live_record AS account_record,
+       p.can_live_record AS profile_record
+FROM profiles p JOIN accounts a ON a.id = p.account_id
+WHERE p.id = @profile_id AND a.id = @account_id;
+
 -- name: DvxChannels :many
 -- The channels a rule plans new appointments on: the visible ones (enabled, not missing, not
 -- deleted); a channel that is not there keeps its appointments and gets no new ones (03 DR-16,
