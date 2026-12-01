@@ -190,7 +190,7 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	if src.Progress != nil {
 		out.Progress = &gen.LiveProgress{Done: src.Progress.Done, Total: src.Progress.Total}
 	}
-	out.Running = toLiveRunning(src.RunningViewers, src.RunningRecordings)
+	out.Running = toLiveRunning(src.RunningViewers, src.RunningRecordings, false)
 	out.Counts.Channels, out.Counts.Active, out.Counts.Missing = src.Channels, src.Active, src.Missing
 	out.Counts.Groups, out.Counts.Orphans, out.Counts.OrphanFavorites = src.Groups, src.Orphans, src.OrphanFavorites
 	out.Counts.NotPermitted = &src.NotPermitted
@@ -333,7 +333,7 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 		DisturbedSince: optMs(c.DisturbedSince), SourceName: optString(c.SourceName), GroupNames: optStrings(c.GroupNames),
 		Locks: make([]gen.AdminLiveChannelLock, 0, len(c.Locks)), Streams: make([]gen.AdminLiveStream, 0, len(c.Streams)),
 		Technical: toLiveStreamParams(c.Technical), GroupIds: base.GroupIds}
-	out.Running = toLiveRunning(c.RunningViewers, c.RunningRecordings)
+	out.Running = toLiveRunning(c.RunningViewers, c.RunningRecordings, true)
 	if c.LogoMode != "" {
 		mode := gen.AdminLiveChannelLogoMode(c.LogoMode)
 		out.LogoMode = &mode

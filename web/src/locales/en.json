@@ -2725,6 +2725,8 @@
         },
         "removeRunning_one": "{{count}} viewer runs over this source now. The playback ends within 5 seconds.",
         "removeRunning_other": "{{count}} viewers run over this source now. The playbacks end within 5 seconds.",
+        "removeRecordings_one": "{{count}} recording runs over this source now. It gets a gap and moves to another source of the channel where it can.",
+        "removeRecordings_other": "{{count}} recordings run over this source now. They get a gap and move to another source of the channel where they can.",
         "removeKept": "Favourites and mappings stay with kept channels.",
         "viewersChanged_one": "Now {{count}} viewer runs over this source. Check and confirm again.",
         "viewersChanged_other": "Now {{count}} viewers run over this source. Check and confirm again.",
@@ -3103,6 +3105,9 @@
         "disableBody_one": "{{count}} viewer goes on, at most 12 hours. Hiding is no security measure.",
         "disableBody_other": "{{count}} viewers go on, at most 12 hours. Hiding is no security measure.",
         "disable": "Hide",
+        "disableNoViewers": "Hiding is no security measure.",
+        "disableRecordings_one": "{{count}} recording goes on to its end.",
+        "disableRecordings_other": "{{count}} recordings go on to their end.",
         "disableAndEnd": "Hide and end at once",
         "tabs": {
           "label": "Channels, groups and duplicates",

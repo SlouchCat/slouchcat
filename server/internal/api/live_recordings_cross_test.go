@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -228,6 +230,34 @@ func TestLiveRecordingsAdministrationNamesNone(t *testing.T) {
 			if bytes.Contains(rec.Body.Bytes(), secret) {
 				t.Errorf("%s names %q: %s", path, secret, rec.Body.String())
 			}
+		}
+	}
+}
+
+// SM-45 at LiveRunning (11 12): a channel with one running recording says only recordingsActive, the
+// number comes from two on; a source keeps its number for the confirmation before it is removed.
+func TestLiveRunningRecordings(t *testing.T) {
+	t.Parallel()
+	js := func(r *gen.LiveRunning) string {
+		b, _ := json.Marshal(r)
+		return string(b)
+	}
+	n := func(v int) *int { return &v }
+	for _, c := range []struct {
+		viewers, recordings *int
+		channel             bool
+		want                string
+	}{
+		{n(2), nil, true, `{"viewers":2}`},
+		{n(2), n(0), true, `{"viewers":2}`},
+		{n(0), n(1), true, `{"recordingsActive":true,"viewers":0}`},
+		{n(0), n(3), true, `{"recordings":3,"recordingsActive":true,"viewers":0}`},
+		{n(1), n(1), false, `{"recordings":1,"recordingsActive":true,"viewers":1}`},
+		{n(1), n(0), false, `{"recordings":0,"viewers":1}`},
+		{nil, n(1), true, `null`},
+	} {
+		if got := js(toLiveRunning(c.viewers, c.recordings, c.channel)); got != c.want {
+			t.Errorf("viewers %v, recordings %v, channel %v: %s, want %s", deref(c.viewers), deref(c.recordings), c.channel, got, c.want)
 		}
 	}
 }

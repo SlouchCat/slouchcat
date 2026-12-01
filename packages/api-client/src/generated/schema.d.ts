@@ -19224,9 +19224,16 @@ export interface components {
             viewers: number;
             /**
              * @description Since contract 1.52.0. Running recordings; they get a gap and connect to another source of the
-             *     channel, or end with «sofort beenden» (`channel_disabled`).
+             *     channel, or end with «sofort beenden» (`channel_disabled`). At a channel the number comes from
+             *     two on; a single running recording is `recordingsActive` only (SM-45, as at `LiveIngest`). At a
+             *     source the number is always given (11 12).
              */
             recordings?: number;
+            /**
+             * @description Since contract 1.52.0. At least one recording runs (at a channel: exactly one when `recordings` is
+             *     absent). Never with an account, a profile or a title (RD-06, SM-45).
+             */
+            recordingsActive?: boolean;
         };
         /** @description «Vorsorglicher Empfang ruht»; 30 min, on repetition 6 h, then 24 h. */
         LivePrecautionResting: {

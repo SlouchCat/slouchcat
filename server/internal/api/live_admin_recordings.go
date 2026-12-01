@@ -57,11 +57,21 @@ func toLiveIngestRecordings(n int) (*bool, *int) {
 }
 
 // toLiveRunning maps what runs on a source or a channel; nil without a reported number of viewers.
-func toLiveRunning(viewers, recordings *int) *gen.LiveRunning {
+// At a channel one running recording is recordingsActive only, the number comes from two on (SM-45,
+// as toLiveIngestRecordings); a source keeps the number (11 12).
+func toLiveRunning(viewers, recordings *int, channel bool) *gen.LiveRunning {
 	if viewers == nil {
 		return nil
 	}
-	return &gen.LiveRunning{Viewers: *viewers, Recordings: recordings}
+	out := &gen.LiveRunning{Viewers: *viewers}
+	switch {
+	case recordings == nil:
+	case channel:
+		out.RecordingsActive, out.Recordings = toLiveIngestRecordings(*recordings)
+	default:
+		out.Recordings, out.RecordingsActive = recordings, optTrue(*recordings > 0)
+	}
+	return out
 }
 
 // toLiveRecordingConfig maps the recording section of the settings; a service without stage 5 leaves

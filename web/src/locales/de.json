@@ -2725,6 +2725,8 @@
         },
         "removeRunning_one": "Gerade läuft {{count}} Zuschauer über diese Quelle. Die Wiedergabe endet innert 5 Sekunden.",
         "removeRunning_other": "Gerade laufen {{count}} Zuschauer über diese Quelle. Die Wiedergaben enden innert 5 Sekunden.",
+        "removeRecordings_one": "Gerade läuft {{count}} Aufnahme über diese Quelle. Sie bekommt eine Lücke und wechselt, wenn möglich, zu einer anderen Quelle des Senders.",
+        "removeRecordings_other": "Gerade laufen {{count}} Aufnahmen über diese Quelle. Sie bekommen eine Lücke und wechseln, wenn möglich, zu einer anderen Quelle des Senders.",
         "removeKept": "Favoriten und Zuordnungen bleiben bei behaltenen Sendern erhalten.",
         "viewersChanged_one": "Jetzt läuft {{count}} Zuschauer über diese Quelle. Prüfe und bestätige noch einmal.",
         "viewersChanged_other": "Jetzt laufen {{count}} Zuschauer über diese Quelle. Prüfe und bestätige noch einmal.",
@@ -3103,6 +3105,9 @@
         "disableBody_one": "{{count}} Zuschauer läuft weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
         "disableBody_other": "{{count}} Zuschauer laufen weiter, höchstens 12 Stunden. Ausblenden ist kein Sicherheitsmittel.",
         "disable": "Ausblenden",
+        "disableNoViewers": "Ausblenden ist kein Sicherheitsmittel.",
+        "disableRecordings_one": "{{count}} Aufnahme läuft bis zu ihrem Ende weiter.",
+        "disableRecordings_other": "{{count}} Aufnahmen laufen bis zu ihrem Ende weiter.",
         "disableAndEnd": "Ausblenden und sofort beenden",
         "tabs": {
           "label": "Sender, Gruppen und Duplikate",

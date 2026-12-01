@@ -2,10 +2,13 @@ import type { Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
 import { expect, test } from './fixtures';
 import {
+  channel,
+  channelRow,
   ingests,
   recordingIngests,
   recordingsConfig,
   recordingsOverview,
+  sources,
   stubLive,
 } from './admin-live-stubs';
 import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
@@ -370,4 +373,70 @@ test('LA-27: the update warns while recordings run or start within 15 minutes @k
     page.getByText(/^3 Aufnahmen laufen\. Ein Update unterbricht sie/).first(),
   ).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(TITLE);
+});
+
+// 11 12, 15 LA-06 (T-29): hiding a channel on which only a recording runs asks first and names the
+// recording that goes on to its end; a single recording at a channel comes as `recordingsActive`
+// only (SM-45). Nothing ends without «Sofort beenden».
+test('LA-06: hiding a channel names the running recording @keyboard', async ({ page }) => {
+  const calls = await stubLive(page, (method, path, url) => {
+    if (method === 'GET' && path === '/sources') return sources;
+    if (method === 'GET' && path === '/channels') {
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      return {
+        items: [1].slice(offset).map(channelRow),
+        total: 1,
+        offset,
+        counts: { active: 1, total: 1, byStatus: {} },
+      };
+    }
+    if (method === 'GET' && path === '/channels/1')
+      return { ...channel(1), running: { viewers: 0, recordingsActive: true } };
+    if (method === 'PATCH' && path === '/channels/1') return { ...channel(1), enabled: false };
+    return undefined;
+  });
+  await page.goto('/admin/live/channels');
+  const toggle = page
+    .getByRole('table', { name: 'Sender von Live-TV' })
+    .getByRole('switch', { name: 'Testkanal 1 aktiv' });
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  const ask = page.getByRole('alertdialog', { name: 'Testkanal 1 ausblenden?' });
+  await expect(ask).toContainText(
+    'Ausblenden ist kein Sicherheitsmittel. 1 Aufnahme läuft bis zu ihrem Ende weiter.',
+  );
+  await expect(ask).not.toContainText(TITLE);
+  expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+// 11 12, 15 LA-02: the question before removing a source names its running recordings as a number
+// beside the viewers.
+test('LA-02: removing a source names the running recordings @keyboard', async ({ page }) => {
+  const list = [
+    { ...sources[0], running: { viewers: 1, recordings: 2, recordingsActive: true } },
+    ...sources.slice(1),
+  ];
+  await stubLive(page, (method, path) => {
+    if (method === 'GET' && path === '/sources') return list;
+    if (method === 'GET' && path.startsWith('/sources/') && path.endsWith('/imports')) return [];
+    return undefined;
+  });
+  await page.goto('/admin/live/sources');
+  const menu = page.getByRole('button', { name: 'Weitere Aktionen für Kabel Beispiel' });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Entfernen' }).press('Enter');
+  const dialog = page.getByRole('alertdialog', { name: 'Quelle «Kabel Beispiel» entfernen?' });
+  await expect(dialog).toContainText('Gerade läuft 1 Zuschauer über diese Quelle.');
+  await expect(dialog).toContainText(
+    'Gerade laufen 2 Aufnahmen über diese Quelle. Sie bekommen eine Lücke und wechseln, wenn möglich, zu einer anderen Quelle des Senders.',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
 });
