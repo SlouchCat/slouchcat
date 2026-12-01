@@ -12,7 +12,7 @@ import (
 
 const getLiveConfig = `-- name: GetLiveConfig :one
 
-SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images, default_strategy, default_schedule_id, preload_global, preload_per_direction, preload_max, automatic_keep, automatic_favorites, idle_check_hours, idle_check_others, timeshift_max_minutes, timeshift_cap_bytes FROM live_config WHERE id = 1
+SELECT id, max_ingests, ring_budget_mb, grace_seconds, max_sessions, transcode_share_pct, alert_after_minutes, alert_used_only, updated_at, epg_days, epg_lookback_hours, epg_images, default_strategy, default_schedule_id, preload_global, preload_per_direction, preload_max, automatic_keep, automatic_favorites, idle_check_hours, idle_check_others, timeshift_max_minutes, timeshift_cap_bytes, dvr_pre_minutes, dvr_post_minutes, dvr_retention_suggestion, dvr_instant_max_hours, dvr_follow_epg, dvr_warmup_seconds, dvr_max_concurrent, default_quota_bytes FROM live_config WHERE id = 1
 `
 
 // Live TV settings (package store/liveq, concept 28, 07-datenmodell.md 3.1; owner: package live,
@@ -45,6 +45,14 @@ func (q *Queries) GetLiveConfig(ctx context.Context) (LiveConfig, error) {
 		&i.IdleCheckOthers,
 		&i.TimeshiftMaxMinutes,
 		&i.TimeshiftCapBytes,
+		&i.DvrPreMinutes,
+		&i.DvrPostMinutes,
+		&i.DvrRetentionSuggestion,
+		&i.DvrInstantMaxHours,
+		&i.DvrFollowEpg,
+		&i.DvrWarmupSeconds,
+		&i.DvrMaxConcurrent,
+		&i.DefaultQuotaBytes,
 	)
 	return i, err
 }

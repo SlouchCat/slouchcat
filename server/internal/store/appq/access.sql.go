@@ -350,7 +350,7 @@ func (q *Queries) DeviceHeldByOtherAccount(ctx context.Context, arg DeviceHeldBy
 }
 
 const getInvitation = `-- name: GetInvitation :one
-SELECT id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift FROM invitations WHERE id = ?1
+SELECT id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes FROM invitations WHERE id = ?1
 `
 
 func (q *Queries) GetInvitation(ctx context.Context, id int64) (Invitation, error) {
@@ -376,12 +376,14 @@ func (q *Queries) GetInvitation(ctx context.Context, id int64) (Invitation, erro
 		&i.WishTvDays,
 		&i.CanLiveTv,
 		&i.CanLiveTimeshift,
+		&i.CanLiveRecord,
+		&i.LiveQuotaBytes,
 	)
 	return i, err
 }
 
 const getInvitationByTokenHash = `-- name: GetInvitationByTokenHash :one
-SELECT id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift FROM invitations WHERE token_hash = ?1
+SELECT id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes FROM invitations WHERE token_hash = ?1
 `
 
 func (q *Queries) GetInvitationByTokenHash(ctx context.Context, tokenHash string) (Invitation, error) {
@@ -407,6 +409,8 @@ func (q *Queries) GetInvitationByTokenHash(ctx context.Context, tokenHash string
 		&i.WishTvDays,
 		&i.CanLiveTv,
 		&i.CanLiveTimeshift,
+		&i.CanLiveRecord,
+		&i.LiveQuotaBytes,
 	)
 	return i, err
 }
@@ -434,7 +438,7 @@ func (q *Queries) GetPinAttempt(ctx context.Context, arg GetPinAttemptParams) (P
 }
 
 const getProfileOfAccount = `-- name: GetProfileOfAccount :one
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift FROM profiles WHERE id = ?1 AND account_id = ?2
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift, can_live_record FROM profiles WHERE id = ?1 AND account_id = ?2
 `
 
 type GetProfileOfAccountParams struct {
@@ -472,6 +476,7 @@ func (q *Queries) GetProfileOfAccount(ctx context.Context, arg GetProfileOfAccou
 		&i.CanLiveTv,
 		&i.LiveNotifyTitles,
 		&i.CanLiveTimeshift,
+		&i.CanLiveRecord,
 	)
 	return i, err
 }
@@ -496,7 +501,7 @@ INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_reques
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
         ?9, ?10, ?11, ?12,
         ?13, ?14, ?15)
-RETURNING id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift
+RETURNING id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes
 `
 
 type InsertInvitationParams struct {
@@ -556,6 +561,8 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		&i.WishTvDays,
 		&i.CanLiveTv,
 		&i.CanLiveTimeshift,
+		&i.CanLiveRecord,
+		&i.LiveQuotaBytes,
 	)
 	return i, err
 }
@@ -577,7 +584,7 @@ func (q *Queries) InsertInvitationLibrary(ctx context.Context, arg InsertInvitat
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
 INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, invited_by, created_at, updated_at)
 VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
-RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift
+RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes
 `
 
 type InsertInvitedAccountParams struct {
@@ -625,6 +632,8 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		&i.CanRequest,
 		&i.CanLiveTv,
 		&i.CanLiveTimeshift,
+		&i.CanLiveRecord,
+		&i.LiveQuotaBytes,
 	)
 	return i, err
 }
@@ -836,7 +845,7 @@ func (q *Queries) ListInvitationLibraryIDs(ctx context.Context, invitationID int
 }
 
 const listInvitations = `-- name: ListInvitations :many
-SELECT i.id, i.token_hash, i.note, i.max_rating, i.all_libraries, i.created_by, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.can_request, i.wish_limit_mode, i.wish_movie_limit, i.wish_movie_days, i.wish_tv_limit, i.wish_tv_days, i.can_live_tv, i.can_live_timeshift, a.email AS used_by_email FROM invitations AS i
+SELECT i.id, i.token_hash, i.note, i.max_rating, i.all_libraries, i.created_by, i.created_at, i.expires_at, i.used_at, i.used_by, i.revoked_at, i.can_request, i.wish_limit_mode, i.wish_movie_limit, i.wish_movie_days, i.wish_tv_limit, i.wish_tv_days, i.can_live_tv, i.can_live_timeshift, i.can_live_record, i.live_quota_bytes, a.email AS used_by_email FROM invitations AS i
 LEFT JOIN accounts AS a ON a.id = i.used_by
 ORDER BY i.created_at DESC, i.id DESC
 `
@@ -861,6 +870,8 @@ type ListInvitationsRow struct {
 	WishTvDays       sql.NullInt64
 	CanLiveTv        int64
 	CanLiveTimeshift int64
+	CanLiveRecord    int64
+	LiveQuotaBytes   sql.NullInt64
 	UsedByEmail      sql.NullString
 }
 
@@ -893,6 +904,8 @@ func (q *Queries) ListInvitations(ctx context.Context) ([]ListInvitationsRow, er
 			&i.WishTvDays,
 			&i.CanLiveTv,
 			&i.CanLiveTimeshift,
+			&i.CanLiveRecord,
+			&i.LiveQuotaBytes,
 			&i.UsedByEmail,
 		); err != nil {
 			return nil, err
@@ -1040,7 +1053,7 @@ func (q *Queries) ListProfileLibrariesByAccount(ctx context.Context, accountID i
 }
 
 const listProfilesByAccount = `-- name: ListProfilesByAccount :many
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, can_live_tv, live_notify_titles, can_live_timeshift, can_live_record FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id
 `
 
 func (q *Queries) ListProfilesByAccount(ctx context.Context, accountID int64) ([]Profile, error) {
@@ -1079,6 +1092,7 @@ func (q *Queries) ListProfilesByAccount(ctx context.Context, accountID int64) ([
 			&i.CanLiveTv,
 			&i.LiveNotifyTitles,
 			&i.CanLiveTimeshift,
+			&i.CanLiveRecord,
 		); err != nil {
 			return nil, err
 		}
