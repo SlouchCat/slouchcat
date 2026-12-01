@@ -38,6 +38,7 @@ export { BarChart, type BarDatum } from './BarChart';
 export { CheckboxGroup } from './CheckboxGroup';
 export { CodeBlock } from './CodeBlock';
 export { DataTable, type DataColumn } from './DataTable';
+export { DataCards } from './DataCards';
 export { ConfirmDialog, ConfirmInputDialog, FormDialog } from './Dialog';
 export { EditorDialog } from './EditorDialog';
 // The question «Weiterschauen ab … / Von vorn starten» before a direct start (concept 20 P-4).
