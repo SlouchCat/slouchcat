@@ -49,9 +49,9 @@ Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf
   Netzspeicher, keine vollen Datenträger, keine Langläufe; Safari, iPhone und iPad ungeprüft (E-28-12 (b)).
   Die Messungen der Stufe V und die Messreihen je Stufe sind gestrichen (29. November 2026); was fehlt,
   steht je Stufe unter «Not covered».
-- **Landlock auf pve2:** sehr wahrscheinlich nicht aktiv. Auf dev, test und produktiv gibt es darum nur den
-  Direktweg ohne Live-Umwandlung («Eindämmung nicht verfügbar»). Boot-Parameter und Neustart des Hosts nur auf
-  Marcos Wort (offen seit dem 29. November 2026); arm64 bleibt ohne Hülle.
+- **Eindämmung (Landlock):** auf pve2 seit dem Neustart vom 29. November 2026 (15:40 UTC) aktiv, auf dev
+  «live ffmpeg containment available» (Eintrag zu Stufe 1a). Auf test und produktiv nicht nachgeprüft, weil dort
+  kein Kandidat mit Live-TV läuft; arm64 bleibt ohne Hülle (nur Direktweg).
 - **Fragen an Marco aus dem Bau** (blockieren nicht): Stufe 3 («Offen für Marco»: Wert 6 aus 00096, Dauer 10 s
   in `AK-L-092`, Zustand bei einziger ausgeschalteter Quelle, fehlende Schnittstelle), Stufe 4 («Fragen an
   Marco»: Untergrenze der Reserve, «Zurück zu Live» an der Pille, «Nicht mehr fragen», Segmente über 10 s),
