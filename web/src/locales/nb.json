@@ -2439,6 +2439,7 @@
         "hasSource": "Kanalen har fortsatt en kilde. Bare kanaler uten kilde eller forsvunne kanaler kan slettes.",
         "active": "Kanalen er slått på. Slå den av først.",
         "conflict": "Det er ikke mulig i nåværende tilstand.",
+        "mergeRecording": "En kanal som forsvinner, tar opp akkurat nå. Sammenslåingen går når opptaket er ferdig.",
         "noOtherSource": "Denne kanalen har ingen annen kilde som Slouchcat kan bytte til akkurat nå.",
         "defaultSchedule": "Tidsplanen til standarden kan ikke slettes. Velg en annen standard først."
       },
@@ -2562,7 +2563,8 @@
           "channel_deferred": "{{channel}} har vært utsatt siden {{time}}: {{reason}} Slouchcat starter den av seg selv så snart det er plass.",
           "source_not_permitted_one": "{{count, number}} kanal fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
           "source_not_permitted_other": "{{count, number}} kanaler fra «{{source}}» er ikke tillatt. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
-          "storage_problem": "Lagringsstedet «Timeshift» har meldt om et problem siden {{time}}."
+          "storage_problem": "Lagringsstedet «Timeshift» har meldt om et problem siden {{time}}.",
+          "recording_budget_low": "Siden {{time}} rommer ikke bytebudsjettet minimumsdelene for alle pågående opptak: opptakene går uten reserve. Øk bytebudsjettet under «Mottak»."
         },
         "link": {
           "diagnostics": "Åpne diagnose",
@@ -2581,6 +2583,13 @@
           "full": "Lagringsstedet «Timeshift» har vært fullt siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter.",
           "missing": "Lagringsstedet «Timeshift» har manglet siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter.",
           "unwritable": "Lagringsstedet «Timeshift» har ikke vært skrivbart siden {{time}}. Det starter ingen nye buffere, direktevisningen fortsetter."
+        },
+        "recordingStorage": {
+          "low": "Lagringsstedet «Opptak» har vært nesten fullt siden {{time}}.",
+          "full": "Lagringsstedet «Opptak» har vært fullt siden {{time}}. Slouchcat tar ikke opp noe nytt, og pågående opptak har et hull.",
+          "missing": "Lagringsstedet «Opptak» har manglet siden {{time}}. Slouchcat skriver ikke noe annet sted; pågående opptak har et hull.",
+          "unwritable": "Lagringsstedet «Opptak» har ikke vært skrivbart siden {{time}}.",
+          "not_set_up": "Det er ikke satt opp noe lagringssted for opptak. Ingen opptak starter før du velger en mappe."
         }
       },
       "overview": {
@@ -2606,7 +2615,12 @@
           "ingestsDeferred_other": "hvorav {{number}} utsatte",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} buffer kjører",
-          "timeshiftNote_other": "{{number}} buffere kjører"
+          "timeshiftNote_other": "{{number}} buffere kjører",
+          "recordings": "Opptak",
+          "recordingsValue_one": "{{number}} pågår",
+          "recordingsValue_other": "{{number}} pågår",
+          "recordingsScheduled": "{{number}} i planen",
+          "recordingsNoLocation": "lagringssted ikke satt opp"
         },
         "state": {
           "ready": "Klar",
@@ -2632,8 +2646,15 @@
           "precaution": "Forebyggende mottak",
           "precautionValue_one": "{{number}} inngang uten seere",
           "precautionValue_other": "{{number}} innganger uten seere",
+          "preloadNoRoom": "Forhåndslasting droppet på grunn av plassmangel",
+          "preloadNoRoomValue_one": "{{number}} gang siden serveroppstart",
+          "preloadNoRoomValue_other": "{{number}} ganger siden serveroppstart",
           "timeshift": "Timeshiftbuffere",
-          "timeshiftOf": "Timeshiftbuffere: {{usage}}"
+          "timeshiftOf": "Timeshiftbuffere: {{usage}}",
+          "recordings": "Skrivebuffere for opptak",
+          "storage": "Lagringssteder",
+          "recordingStorage": "Opptak",
+          "recordingStorageOf": "Opptak: {{usage}}"
         },
         "epg": {
           "title": "Programdata",
@@ -2644,6 +2665,14 @@
           "sources": "Kilder",
           "warnings": "Advarsler",
           "without": "Aktive kanaler uten programdata"
+        },
+        "recordings": {
+          "title": "Opptak",
+          "open": "Opptak og lagring",
+          "running": "Pågår nå",
+          "scheduled": "Planlagt",
+          "concurrent": "Grense samtidig",
+          "location": "Lagringssted"
         }
       },
       "sources": {
@@ -2703,6 +2732,8 @@
         },
         "removeRunning_one": "{{count}} seer bruker denne kilden nå. Avspillingen stopper innen 5 sekunder.",
         "removeRunning_other": "{{count}} seere bruker denne kilden nå. Avspillingene stopper innen 5 sekunder.",
+        "removeRecordings_one": "Akkurat nå går {{count}} opptak via denne kilden. Det får et hull og bytter om mulig til en annen kilde for kanalen.",
+        "removeRecordings_other": "Akkurat nå går {{count}} opptak via denne kilden. De får et hull og bytter om mulig til en annen kilde for kanalen.",
         "removeKept": "Favoritter og tilordninger beholdes for kanalene som beholdes.",
         "viewersChanged_one": "Nå bruker {{count}} seer denne kilden. Sjekk og bekreft på nytt.",
         "viewersChanged_other": "Nå bruker {{count}} seere denne kilden. Sjekk og bekreft på nytt.",
@@ -2976,6 +3007,7 @@
         "blockedLocal_other": "{{number}} kanaler peker på mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocalBody_one": "Denne kanalen kan ikke ses før målet er tillatt.",
         "blockedLocalBody_other": "Disse kanalene kan ikke ses før målene deres er tillatt.",
+        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}».",
         "blockedLocalPast_one": "Ved denne importen pekte {{number}} kanal på et mål i hjemmenettverket utenfor de tillatte.",
         "blockedLocalPast_other": "Ved denne importen pekte {{number}} kanaler på mål i hjemmenettverket utenfor de tillatte.",
         "held": {
@@ -3001,8 +3033,7 @@
         },
         "wouldMissNote": "Disse kanalene mangler i den nye listen. Så lenge listen er holdt tilbake, forblir de synlige for seerne.",
         "groupsSkipped_one": "{{number}} ny gruppe ikke opprettet (høyst {{max}} per import). Den følger ved neste import.",
-        "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import.",
-        "blockedLocalWhere": "Etter lagring viser kilden nettverkene og portene under «{{panel}}»."
+        "groupsSkipped_other": "{{number}} nye grupper ikke opprettet (høyst {{max}} per import). De følger ved neste import."
       },
       "channels": {
         "title": "Kanaler",
@@ -3081,6 +3112,9 @@
         "disableBody_one": "{{count}} seer fortsetter, maks. 12 timer. Å skjule er ikke et sikkerhetstiltak.",
         "disableBody_other": "{{count}} seere fortsetter, maks. 12 timer. Å skjule er ikke et sikkerhetstiltak.",
         "disable": "Skjul",
+        "disableNoViewers": "Å skjule er ikke et sikkerhetstiltak.",
+        "disableRecordings_one": "{{count}} opptak fortsetter til det er ferdig.",
+        "disableRecordings_other": "{{count}} opptak fortsetter til de er ferdige.",
         "disableAndEnd": "Skjul og stopp straks",
         "tabs": {
           "label": "Kanaler, grupper og duplikater",
@@ -3211,6 +3245,7 @@
           "reason": "Årsak",
           "runtime": "Kjøretid",
           "viewers": "Seere",
+          "recordings": "Opptak",
           "bitrate": "Bithastighet",
           "actions": "Handlinger"
         },
@@ -3233,7 +3268,8 @@
           "scheduledNamed": "Tidsplan «{{name}}»",
           "automatic": "Automatisk",
           "preload": "Forhåndslastet",
-          "check": "Kontroll"
+          "check": "Kontroll",
+          "recording": "Opptak"
         },
         "viewers_one": "{{count}} seer",
         "viewers_other": "{{count}} seere",
@@ -3279,7 +3315,9 @@
         "nextSource": "Bytt kilde",
         "nextSourceLabel": "{{name}}: bytt til neste kilde",
         "switching": "{{name}} bytter til neste kilde.",
-        "shifted": "tidsforskjøvet"
+        "shifted": "tidsforskjøvet",
+        "recordingsRunning": "pågår",
+        "stopRecordings": "Pågående opptak får et hull."
       },
       "diagnostics": {
         "title": "Overvåking og diagnose",
@@ -3411,14 +3449,6 @@
         "step": "2a · Faste mål i hjemmenettverket",
         "panel": "Mål i hjemmenettverket",
         "intro": "Tillat hvert mål i hjemmenettverket som denne kilden skal kunne nå. Et mål er én adresse med én port, for eksempel 192.168.1.20 og 9981 eller multicastgruppen 239.10.0.1 og 5000; med «{{wide}}» også et lite nettverk eller et område med porter. Et vertsnavn slår Slouchcat opp ved kontrollen og lagrer adressene som blir funnet.",
-        "own": "Målene dine i {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} med {{ports}}",
-        "ownGroup_other": "{{count}} med {{ports}}",
-        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
-        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
-        "takeSingle": "Bruk som mål",
-        "takeNewSingle": "Bruk ny adresse",
         "none": "Ingen mål er tillatt ennå.",
         "label": "Faste mål i hjemmenettverket",
         "fromHostname": "fra {{hostname}}",
@@ -3569,11 +3599,11 @@
           "sender": "Skriv inn avsenderadressen strømmen kommer fra, fra ett av disse nettverkene.",
           "port": "Bruk porten fra samme rad og mottak via UDP eller RTP.",
           "checkWide": "Velg «{{check}}». For et nettverk gir du deretter den andre bekreftelsen. Velg så «{{take}}».",
-          "revokeFirst": "Trekk først tilbake et mål nedenfor som du ikke trenger. Deretter vises «{{add}}» igjen.",
           "several": "Hvert ytterligere mål skriver du inn på samme måte.",
-          "together": "Du kan lagre flere mål samlet, senest {{minutes}} minutter etter den første «{{check}}».",
+          "revokeFirst": "Trekk først tilbake et mål nedenfor som du ikke trenger. Deretter vises «{{add}}» igjen.",
           "saveWizard": "Bekreft tillatelsen og velg «{{next}}». Målene lagres først med «{{apply}}», senest {{minutes}} minutter etter den første «{{check}}».",
           "afterRevoke": "Når du har trukket tilbake et mål, vises «{{add}}» igjen, med trinnene for å skrive inn et mål.",
+          "together": "Du kan lagre flere mål samlet, senest {{minutes}} minutter etter den første «{{check}}».",
           "widenGroup_one": "Målet ditt med {{ports}}: Hvis det ligger kanaler på port {{port}} i nettverket til målet, trekk det tilbake og skriv det inn på nytt med området {{from}}–{{to}}.",
           "widenGroup_other": "De {{count}} målene dine med {{ports}}: Trekk tilbake hvert mål som har kanaler på port {{port}} i nettverket sitt, og skriv det inn på nytt med området {{from}}–{{to}}.",
           "widenFar_one": "Målet ditt med {{ports}} kan ikke omfatte port {{port}}: Et område med begge ville hatt flere enn {{span}} porter.",
@@ -3602,10 +3632,18 @@
           "v6": "For IPv6 viser Slouchcat /64-nettverk. Et mål omfatter høyst ett /124-nettverk, altså 16 adresser. Derfor dekker ikke engang {{max}} mål noen gang et helt /64-nettverk. Bruk bare gruppene eller de små nettverkene du virkelig trenger."
         },
         "limitTitle": "Alle {{max}} målene for denne kilden er i bruk",
+        "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitBody_other": "{{number}} kanaler ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
+        "limitUnsaved": "Alle {{max}} målene er i bruk. Etter lagring ser du om kanaler fortsatt venter.",
         "maxNext": "Trekk tilbake eller fjern et mål først for å legge til et nytt.",
         "interfaceMissing": "Ingen grensesnitt valgt",
         "interfaceMissingBody": "Uten grensesnitt mottar Slouchcat ingenting via UDP, RTP eller multicast for denne kilden, heller ikke fra bekreftede mål.",
-        "summaryNoInterface": "grensesnitt mangler"
+        "summaryNoInterface": "grensesnitt mangler",
+        "own": "Målene dine i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "takeSingle": "Bruk som mål",
+        "takeNewSingle": "Bruk ny adresse"
       },
       "refresh": {
         "byHand": "bare manuelt",
@@ -3792,6 +3830,8 @@
         "becomesBackup": "«{{name}}» blir reservekilde {{rank}}.",
         "favoritesMoved_one": "{{number}} favoritt flyttes til «{{name}}».",
         "favoritesMoved_other": "{{number}} favoritter flyttes til «{{name}}».",
+        "scheduledMoved_one": "{{number}} planlagt opptak går over til «{{name}}».",
+        "scheduledMoved_other": "{{number}} planlagte opptak går over til «{{name}}».",
         "duplicatesDropped_one": "{{number}} dobbeltoppføring faller bort fordi profilen allerede har kanalen som blir værende.",
         "duplicatesDropped_other": "{{number}} dobbeltoppføringer faller bort fordi profilene allerede har kanalen som blir værende.",
         "viewers_one": "Akkurat nå ser {{number}} seer på en av kanalene som forsvinner. Ved sammenslåingen stopper avspillingen innen 5 sekunder.",
@@ -4221,6 +4261,7 @@
           "cardChecks": "Kontroll av hvilende kanaler",
           "idleCheck": "Kontroller hvilende kanaler",
           "idleCheckHelp": "Favorittkanaler og kanaler med tidsplan før tidsvinduet sitt; én kontroll om gangen, aldri på en kilde det mottas fra akkurat nå.",
+          "idleCheckSix": "Hver 6. time: Slouchcat kontrollerer en favorittkanal opptil fire ganger om dagen.",
           "idleCheckEvery_one": "hver time",
           "idleCheckEvery_other": "hver {{count}}. time",
           "idleCheckOff": "av",
@@ -4233,8 +4274,7 @@
           "toDiagnostics": "Diagnose",
           "saved": "Mottaket er lagret.",
           "sourcesMeta": "Forhåndslasting for {{number}} av {{max}} kilder",
-          "sourcesMetaNone": "Forhåndslasting for ingen kilde",
-          "idleCheckSix": "Hver 6. time: Slouchcat kontrollerer en favorittkanal opptil fire ganger om dagen."
+          "sourcesMetaNone": "Forhåndslasting for ingen kilde"
         },
         "overHalfTitle": "Permanente kanaler og kanaler etter tidsplan bruker mer enn halvparten av inngangene.",
         "overHalfBody": "Kjører en av dem uten seer, gir den plass til nye seere; det permanente mottaket får da hull.",
@@ -4339,9 +4379,9 @@
         "comesBack": "Slouchcat starter den av seg selv så snart en start har vært mulig i 60 sekunder sammenhengende."
       },
       "notPermitted": {
-        "body": "Dette er ikke en driftsforstyrrelse. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
         "title_one": "{{number}} kanal fra «{{name}}» er ikke tillatt.",
         "title_other": "{{number}} kanaler fra «{{name}}» er ikke tillatt.",
+        "body": "Dette er ikke en driftsforstyrrelse. Avspilling er ikke mulig før du tillater tilgangen i hjemmenettverket.",
         "badge_one": "{{number}} ikke tillatt",
         "badge_other": "{{number}} ikke tillatt",
         "label": "Ikke tillatt",
@@ -4355,10 +4395,11 @@
         "stillWaitingAll_other": "Medregnet dem som er slått av: {{number}}."
       },
       "storage": {
-        "title": "Timeshift og lagring",
-        "intro": "Hvor langt seerne kan spole tilbake, hvor mye plass bufferne deres tar, og hvor de ligger. Du ser bare summer, aldri bufferen til en profil.",
+        "title": "Opptak og lagring",
+        "intro": "Hvordan opptak og timeshift fungerer, hvor mye plass de tar, og hvor de ligger. Du ser bare summer, aldri et opptak eller bufferen til en profil.",
         "tabs": {
           "label": "Visning",
+          "dvr": "Opptak",
           "timeshift": "Timeshift",
           "storage": "Lagring"
         },
@@ -4455,6 +4496,7 @@
           "timeshiftUsage": "Bruk av timeshiftbufferne",
           "usageOf": "{{used}} av høyst {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Opptak",
           "since": "{{state}} siden {{time}}",
           "kind": "Type",
           "kinds": {
@@ -4474,7 +4516,17 @@
           "change": "Endre sted…",
           "changeCap": "Endre taket",
           "none": "Det er ikke satt opp noe lagringssted for timeshift. Nye seere ser uten tidsforskyvning. Velg en mappe.",
-          "notResponding": "Svarer ikke"
+          "notResponding": "Svarer ikke",
+          "recordingsUsage": "Plass brukt av opptak",
+          "usageOn": "{{used}} av {{max}}",
+          "recordingsChecked": "Lagringsstedet «Opptak» sjekket: {{state}}.",
+          "choose": "Velg sted…",
+          "cap": "Totalt høyst",
+          "noCap": "ingen grense",
+          "recordingsNone": "Det er ennå ikke satt opp noe lagringssted for opptak. Ingen opptak starter før du velger en mappe.",
+          "readOnly": "Tidligere steder, skrivebeskyttet til de er tomme. Opptakene der kan fortsatt spilles av; Slouchcat flytter ingenting.",
+          "readOnlyList": "Tidligere steder for opptakene",
+          "readOnlyUsed": "{{size}} opptak"
         },
         "limits": {
           "title": "Reserve og fulle disker",
@@ -4508,7 +4560,24 @@
           "done_one": "{{number}} etterlatt buffer slettet ({{size}}).",
           "done_other": "{{number}} etterlatte buffere slettet ({{size}}).",
           "doneNone": "Det var ingenting å rydde opp.",
-          "notResponding": "Et lagringssted svarte ikke. Det kan fortsatt ligge filer der; Slouchcat rydder dem opp så snart stedet svarer igjen."
+          "notResponding": "Et lagringssted svarte ikke. Det kan fortsatt ligge filer der; Slouchcat rydder dem opp så snart stedet svarer igjen.",
+          "recordingOrphans_one": "Etterlatte opptaksfiler: {{number}}",
+          "recordingOrphans_other": "Etterlatte opptaksfiler: {{number}}",
+          "recordingTitle": "Etterlatte opptaksfiler",
+          "recordingBody": "Filer på stedene «Opptak» som ikke hører til noe opptak, blir bare talt av Slouchcat, hver dag og ved «Sjekk». De slettes først når du bekrefter det her. Filer som hører til et opptak, blir aldri rørt.",
+          "recordingNone": "Ingen etterlatte opptaksfiler.",
+          "recordingCount_one": "{{number}} etterlatt fil, {{size}}.",
+          "recordingCount_other": "{{number}} etterlatte filer, {{size}}.",
+          "recordingDelete": "Slett etterlatte opptaksfiler…",
+          "recordingAskTitle_one": "Slette {{number}} etterlatt opptaksfil?",
+          "recordingAskTitle_other": "Slette {{number}} etterlatte opptaksfiler?",
+          "recordingAsk": "Til sammen {{size}}. De hører ikke til noe opptak. Dette kan ikke angres.",
+          "recordingConfirm": "Slett for godt",
+          "recordingDeleted_one": "{{number}} etterlatt opptaksfil slettet ({{size}}).",
+          "recordingDeleted_other": "{{number}} etterlatte opptaksfiler slettet ({{size}}).",
+          "recordingChanged_one": "Ingenting slettet: antallet har endret seg, nå er det {{number}} fil. Sjekk dem og slett på nytt.",
+          "recordingChanged_other": "Ingenting slettet: antallet har endret seg, nå er det {{number}} filer. Sjekk dem og slett på nytt.",
+          "recordingSandbox": "I testmodus sletter ikke Slouchcat noe utenfor hurtigbuffermappen."
         },
         "move": {
           "title": "Endre lagringsstedet «Timeshift»",
@@ -4626,15 +4695,171 @@
             "before": "Filsystem ved oppsett",
             "warnTitle": "Mangler en stasjon? Monter den først, ikke sett opp på nytt.",
             "warn": "Mangler en stasjon, er denne mappen disken under. Monter stasjonen og sjekk på nytt. Bekreft bare hvis akkurat denne mappen er den riktige.",
-            "markerWarnTitle": "Bruker en annen server fortsatt mappen?",
-            "markerWarn": "Velg i så fall en annen mappe. Bekreft bare hvis ingen trenger den lenger.",
             "confirmLabel": "Bekreftelse",
             "confirm": "Dette er riktig mappe på riktig stasjon. Slouchcat kan sette den opp for Timeshift.",
             "required": "Bekreft først at riktig stasjon er montert.",
             "changed": "Mappen har endret seg siden kontrollen, for eksempel fordi en stasjon er blitt montert. Sjekk den på nytt.",
+            "markerWarnTitle": "Bruker en annen server fortsatt mappen?",
+            "markerWarn": "Velg i så fall en annen mappe. Bekreft bare hvis ingen trenger den lenger.",
             "rowDrive": "Det kan ikke bevises at det er riktig stasjon.",
             "rowMarker": "Mappen inneholder markørfilen til et annet lagringssted."
+          },
+          "recordings": {
+            "title": "Endre lagringsstedet «Opptak»",
+            "titleFirst": "Velg lagringsstedet «Opptak»",
+            "renewTitle": "Sett opp lagringsstedet «Opptak» på nytt",
+            "folders": "Mapper for opptak",
+            "folderHelp": "Du kan velge blant mappene som er montert med skrivetilgang i containeren. En stor disk passer godt til opptak. Slouchcat sjekker den valgte mappen før noe endres.",
+            "sandbox": "Denne serveren er en kopi. For at den aldri skal røre mappene til originalen, får opptak her bare ligge i hurtigbuffermappen til serveren.",
+            "contentsStep": "Eksisterende opptak",
+            "renewContentsStep": "Dette skjer",
+            "contents": "Nye opptak havner på det nye stedet; et pågående opptak skrives ferdig på det gamle. Eksisterende opptak kan fortsatt spilles av på det gamle stedet. Det gamle stedet står oppført som «skrivebeskyttet» til det er tomt. Slouchcat flytter ingen opptak.",
+            "contentsFirst": "Det finnes ennå ikke noe sted for opptak. Fra nå av havner alle nye opptak i denne mappen.",
+            "stays": "Blir på det gamle stedet",
+            "confirm": "Nye opptak havner fra nå av i denne mappen:",
+            "done": "Nye opptak havner nå i {{path}}.",
+            "renewContents": "Slouchcat oppretter en ny markørfil i denne mappen, en liten fil som Slouchcat kjenner igjen mappen på. Deretter skriver Slouchcat til denne mappen igjen.",
+            "renewConfirm": "Slouchcat setter opp stedet for opptak på nytt i denne mappen:",
+            "renewDone": "Stedet for opptak er satt opp på nytt i {{path}}.",
+            "tmpfs": "Opptak på en RAM-disk bruker arbeidsminne og går tapt ved omstart. En disk passer bedre til opptak.",
+            "sameTitle": "Samme sted som Timeshift",
+            "same": "Denne mappen brukes allerede som lagringsstedet «Timeshift». Det går fint; begge deler da på plassen."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Det er ikke satt opp noe lagringssted for opptak",
+            "body": "Ingen opptak starter før du velger en mappe: planlagte opptak mislykkes ved starttidspunktet, og direkteopptak avvises. Slouchcat velger aldri et sted på egen hånd."
+          },
+          "low": {
+            "title": "Lagringsstedet «Opptak» er nesten fullt",
+            "body": "Ledig plass nærmer seg reserven. Frigjør plass eller velg en større disk. Slouchcat tar fortsatt opp som vanlig."
+          },
+          "full": {
+            "title": "Lagringsstedet «Opptak» er fullt",
+            "body": "Ledig plass har nådd reserven. Slouchcat tar ikke opp noe nytt, og pågående opptak får et hull. Slouchcat sletter ingenting på egen hånd. De berørte profilene og hovedprofilen deres får en melding. Frigjør plass: Deretter fortsetter opptaket av seg selv."
+          },
+          "missing": {
+            "title": "Lagringsstedet «Opptak» mangler",
+            "body": "Slouchcat finner ikke mappen, markørfilen (som Slouchcat kjenner igjen mappen på) eller disken den lå på. Kanskje en stasjon ikke er montert. Slouchcat skriver verken til disken under eller til noen annen mappe: Pågående opptak får et hull, nye starter ikke. Mangler en stasjon, monterer du den først; Slouchcat sjekker hvert 30. sekund og skriver så videre."
+          },
+          "unwritable": {
+            "title": "Lagringsstedet «Opptak» er ikke skrivbart",
+            "body": "Slouchcat kan ikke opprette filer i mappen og bytter ikke til en annen mappe. Pågående opptak får et hull, nye starter ikke. Sjekk rettighetene til mappen."
+          },
+          "notResponding": {
+            "title": "Lagringsstedet «Opptak» svarer ikke",
+            "body": "Disken har ikke svart på over 20 sekunder, for eksempel en nettverksdeling som henger. Så lenge skriver Slouchcat ingen nye deler; pågående opptak får et hull."
+          }
+        },
+        "dvr": {
+          "missing": "Denne serveren leverer ingen innstillinger for opptak.",
+          "principleTitle": "Slik fungerer opptak",
+          "principleSummary": "originalkvalitet, privat per profil, kvote per konto",
+          "principle": {
+            "quality": "Opptak lagrer signalet i originalkvalitet, uten omkoding. Alle mottatte lyd- og undertekstspor beholdes.",
+            "retention": "Oppbevaringstiden er bare et forslag som fylles inn i skjemaet for et nytt opptak. Bare det en profil selv har stilt inn, slettes automatisk.",
+            "quota": "Er kvoten til en konto full, tar ikke Slouchcat opp og gir beskjed til profilen og hovedprofilen. Et pågående opptak går til slutt, selv om det da vokser over kvoten; deretter avvises nye.",
+            "unattended": "Opptak går også når ingen er logget inn. Som administrator ser du aldri titler, kanaler eller tider for andres opptak."
+          },
+          "figures": "Opptak i tall",
+          "running": "Pågår nå",
+          "scheduled": "Planlagt",
+          "concurrent": "Høyst samtidig",
+          "noLimit": "Ingen grense",
+          "ownLimit": "Grense",
+          "card": "Standardverdier for opptak",
+          "pre": "Standardmargin før",
+          "preHelp": "Så tidlig før starten begynner et nytt opptak. Hvert opptak beholder verdien det ble opprettet med.",
+          "post": "Standardmargin etter",
+          "postHelp": "Så lenge etter slutten fortsetter et nytt opptak.",
+          "noPadding": "Ingen",
+          "retention": "Foreslått oppbevaringstid",
+          "retentionHelp": "Bare et forslag. Hver profil velger selv tiden for hvert opptak.",
+          "retentionForever": "Til profilen sletter det",
+          "retentionDays_one": "{{count}} dag",
+          "retentionDays_other": "{{count}} dager",
+          "instant": "Lengste direkteopptak «til jeg stopper»",
+          "instantHelp": "Deretter stopper et direkteopptak av seg selv.",
+          "followEpg": "Tilpass planlagte opptak til endringer i sendeplanen",
+          "followEpgHelp": "Pågående opptak forlenges, aldri forkortes.",
+          "warmup": "Oppvarmingstid i sekunder",
+          "warmupHelp": "Mottaket starter {{seconds}} sekunder før marginen før begynner, slik at det første bildet er der i tide.",
+          "warmupRange": "Oppgi oppvarmingstiden som et heltall fra {{min}} til {{max}} sekunder.",
+          "maxConcurrent": "Høyeste antall samtidige opptak",
+          "maxConcurrentHelp": "Beskytter maskinvaren, ikke leverandøren. Er antallet nådd, starter ikke flere opptak, og de meldes som «serveren opptatt». Et pågående opptak stopper aldri av den grunn.",
+          "maxConcurrentNumber": "Høyst samtidig",
+          "concurrentRange": "Oppgi antallet som et heltall fra 1 til {{max}}.",
+          "timeZone": "Tidssonen til serveren",
+          "timeZoneHelp": "Slouchcat planlegger i denne tidssonen. Bare visning.",
+          "rights": "Hvem som får ta opp",
+          "rightsHelp": "Det stiller du inn per konto, sammen med kvoten; hovedprofilen bestemmer for profilene sine.",
+          "rightsValue_one": "{{number}} av {{count}} konto med direkte-TV",
+          "rightsValue_other": "{{number}} av {{count}} kontoer med direkte-TV",
+          "toStorage": "Lagringssted, grenser og standardkvote under «Lagring»",
+          "saved": "Standardverdiene for opptak er lagret. Opptak som allerede er planlagt, beholder verdiene sine."
+        },
+        "recordingLimits": {
+          "title": "Opptak",
+          "timeshift": "Timeshift",
+          "cap": "Opptak totalt høyst",
+          "capHelp": "Alle kontoer til sammen. Uten grense gjelder bare den ledige plassen over reserven.",
+          "capNone": "Ingen grense",
+          "capOwn": "Egen grense",
+          "capGb": "Grense for opptak i GB",
+          "noLocation": "Grense og reserve stiller du inn så snart et lagringssted for opptak er satt opp.",
+          "quota": "Standardkvote per konto i GB",
+          "quotaHelp": "20 GB som standard, omtrent 5,5 timer HD ved 8 Mbit/s. Gjelder for hver konto uten egen kvote.",
+          "gbRange": "Oppgi GB som et tall, minst {{min}}.",
+          "saved": "Grensene for opptak er lagret."
+        },
+        "recordingReserve": {
+          "bytes": "Hold minst ledig: opptak, i GB",
+          "bytesHelp": "20 GB som standard. Den største av de to verdiene holdes ledig.",
+          "pct": "Hold minst ledig: opptak, i % av disken",
+          "pctHelp": "5 % som standard. Et heltall fra 0 til 50.",
+          "noRoomTitle": "Over denne reserven er det ingen plass til opptak",
+          "noRoom": "Nye opptak starter da ikke, og pågående får et hull.",
+          "noneTitle": "Ingen reserve",
+          "none": "Med 0 GB og 0 % kan opptak fylle hele disken. Da er det ikke plass til noe annet på denne disken."
+        },
+        "usage": {
+          "title": "Plass per konto",
+          "caption": "Plass brukt av opptak per konto",
+          "account": "Konto",
+          "quota": "Kvote",
+          "used": "Brukt",
+          "share": "Andel",
+          "shareOf": "{{email}}: andel av kvoten",
+          "recordings": "Opptak",
+          "forecast": "Planlagt innen 7 dager",
+          "forecastValue": "ca. {{size}}",
+          "state": "Status",
+          "states": {
+            "ok": "OK",
+            "high": "Fra 90 %",
+            "full": "Full"
+          },
+          "actions": "Handlinger",
+          "change": "Endre kvote…",
+          "changeLabel": "Endre kvote… for {{email}}",
+          "empty": "Ingen konto har opptak ennå. Så snart en konto med retten «Opptak» tar opp, vises bruken her. Rettigheter og kvote stiller du inn under kontoene.",
+          "sums": "Tildelt {{assigned}} · brukt {{used}}.",
+          "sumsOf": "Tildelt {{assigned}} av {{room}} · brukt {{used}}.",
+          "privacy": "Du ser ikke titler, profiler, kanaler eller tider for opptakene.",
+          "overbookedTitle": "Kvotene overstiger lagringsplassen",
+          "overbooked": "Det er tillatt så lenge ikke alle kontoer fyller kvoten sin. Er lagringsplassen full, tar ikke Slouchcat opp noe nytt og sletter ingenting på egen hånd.",
+          "dialogTitle": "Kvote for {{email}}",
+          "dialogLead_one": "Opptakene bruker nå {{size}} ({{number}} opptak). Mer ser du ikke som administrator.",
+          "dialogLead_other": "Opptakene bruker nå {{size}} ({{number}} opptak). Mer ser du ikke som administrator.",
+          "quotaGb": "Kvote i GB",
+          "quotaHelp": "Profilene til kontoen deler kvoten. Tomt betyr standardkvoten på {{size}}.",
+          "quotaRange": "Oppgi kvoten som et tall i GB, minst {{min}}, eller la feltet stå tomt.",
+          "belowTitle": "Under dagens bruk",
+          "below": "{{used}} er i bruk. Nye opptak avvises til kontoen frigjør plass. Pågående opptak går til slutt. Ingenting blir slettet.",
+          "save": "Lagre",
+          "saved": "Kvote for {{email}}: {{size}}.",
+          "forecastNone": "ingenting planlagt"
         }
       }
     },
@@ -5585,7 +5810,8 @@
         "audiobook": "Lydbok",
         "podcast": "Podkast",
         "radio": "Radio",
-        "live": "Direkte-TV"
+        "live": "Direkte-TV",
+        "recording": "Opptak"
       },
       "partial": {
         "streams": "Avspillinger mangler i listen til forespørselen lykkes igjen.",
@@ -5594,6 +5820,7 @@
       "facts": {
         "device": "Enhet",
         "quality": "Kvalitet",
+        "technique": "Teknikk",
         "reason": "Årsak",
         "format": "Format",
         "source": "Kilde",
@@ -5670,7 +5897,18 @@
         "stopConfirm": "Stopp radioen",
         "stopped": "Radioen til {{profile}} er stoppet."
       },
-      "live": "Direkte"
+      "live": "Direkte",
+      "private": {
+        "title": "Privat opptak",
+        "hint": "Du ser ikke tittel, kanal eller tid.",
+        "stopBody": "Avspillingen av det private opptaket stopper på enheten i løpet av sekunder. Selve opptaket blir værende.",
+        "position": "Spiller av et opptak"
+      },
+      "technique": {
+        "direct": "Direkte",
+        "transcode": "Omkoding",
+        "transcodeTo": "Omkoding, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podkaster",
@@ -6572,7 +6810,7 @@
         "title": "Mottak"
       },
       "liveStorage": {
-        "title": "Timeshift og lagring"
+        "title": "Opptak og lagring"
       }
     },
     "server": {
@@ -6782,6 +7020,18 @@
           "command": "Kjør i deploy-mappen",
           "deployDir": "<deploy-folder>",
           "files": "Hvis du lister Compose-filene med -f i stedet for COMPOSE_FILE, legger du til den samme -f-listen."
+        },
+        "live": {
+          "title": "Opptak pågår",
+          "body": "{{what}}. En oppdatering avbryter dem (et hull på omtrent ett minutt).",
+          "running_one": "{{count}} opptak pågår",
+          "running_other": "{{count}} opptak pågår",
+          "starting_one": "{{count}} starter i løpet av de neste 15 minuttene",
+          "starting_other": "{{count}} starter i løpet av de neste 15 minuttene",
+          "and": ", ",
+          "confirm": "Oppdater likevel",
+          "later": "Senere",
+          "changedTitle": "Ikke oppdatert: Nå pågår det opptak"
         }
       },
       "activity": {
@@ -7580,7 +7830,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Sett på pause og spol tilbake, til seeren slo på kanalen.",
         "timeshiftLocked": "Timeshift krever «Direkte-TV». Slå først på direkte-TV.",
-        "timeshiftRevoke": "Når du lagrer, sletter Slouchcat de kjørende bufferne til profilene. De som ser akkurat nå, fortsetter direkte."
+        "timeshiftRevoke": "Når du lagrer, sletter Slouchcat de kjørende bufferne til profilene. De som ser akkurat nå, fortsetter direkte.",
+        "recordings": "Opptak",
+        "recordingsHelp": "Private opptak for profilene, innenfor kvoten til kontoen. Hovedprofilen bestemmer for profilene sine.",
+        "recordingsLocked": "Opptak krever «Direkte-TV». Slå først på direkte-TV.",
+        "recordingsRevoke": "Pågående opptak avsluttes som «avbrutt». Planlagte opptak hviler. Eksisterende opptak forblir lagret og teller med i kvoten, men profilene ser dem ikke før retten kommer tilbake.",
+        "revokeA12": "Hovedprofilen kan fortsatt se og slette opptakene til profilene sine med aldersgrense, men ikke spille dem av.",
+        "quota": "Kvote for opptak i GB",
+        "quotaHelp": "Tomt betyr standardkvoten på {{size}}. Profilene til kontoen deler den.",
+        "quotaRange": "Oppgi kvoten som et tall i GB, minst 0,1, eller la feltet stå tomt.",
+        "usage_one": "Opptak: {{used}} av {{quota}} · {{number}} opptak",
+        "usage_other": "Opptak: {{used}} av {{quota}} · {{number}} opptak",
+        "overQuota": "{{used}} er i bruk. Nye opptak avvises til kontoen frigjør plass. Ingenting blir slettet.",
+        "recordingsSummary": "Opptak {{state}} ({{size}})",
+        "recordingsState": "Opptak {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Endre kvote"
       }
     },
     "backup": {
@@ -7669,7 +7934,8 @@
         "summary": "Kilder og kanaler, ingen buffere",
         "holds": "Opptak og buffere er ikke en del av sikkerhetskopien. Kilder, kanaler, tilordninger og planlegginger sikkerhetskopieres.",
         "secrets": "En sikkerhetskopi uten hemmeligheter tømmer påloggingsinformasjonen til kildene. Etter en gjenoppretting legger du inn tilgangene til kildene på nytt.",
-        "epg": "Programdata ligger i en egen fil og lastes inn på nytt etter en gjenoppretting."
+        "epg": "Programdata ligger i en egen fil og lastes inn på nytt etter en gjenoppretting.",
+        "recordings": "Etter en gjenoppretting blir de planlagte opptakene værende. Opptak der filene mangler, vises hos profilen som «Filer mangler»."
       }
     },
     "restart": {
@@ -8367,14 +8633,24 @@
           "trigger": "intervallet til EPG-kilden, «Last inn nå», når en kilde legges til og «Overta likevel»"
         },
         "livetv_epg_reconcile": {
-          "name": "Tilpass påminnelser til programendringer",
-          "description": "Avstemmer påminnelsene med de nye programdataene etter en import: flyttede programmer tar med seg påminnelsen, forsvunne programmer gir beskjed.",
+          "name": "Tilpass påminnelser og opptak til programendringer",
+          "description": "Avstemmer påminnelser og planlagte opptak med de nye programdataene etter en import: flyttede programmer tar dem med seg, uklare og forsvunne programmer gir beskjed. Pågående opptak blir bare forlenget.",
           "trigger": "etter hver import av programdata"
         },
         "livetv_reminder_fire": {
           "name": "Lever påminnelse",
           "description": "Varsler om et program før det starter, i varslene og via varslingskanalene til kontoen.",
           "trigger": "per påminnelse på det valgte tidspunktet"
+        },
+        "livetv_dvr_retention": {
+          "name": "Bruk oppbevaringstiden for opptak",
+          "description": "Frigir opptak for sletting når oppbevaringstiden som profilen selv har valgt, er utløpt. Pågående, planlagte, beholdte og opptak som spilles av akkurat nå, blir værende. Full lagringsplass eller full kvote sletter aldri noe.",
+          "trigger": "Tidsplan hver time"
+        },
+        "livetv_dvr_purge": {
+          "name": "Fjern filene til slettede opptak",
+          "description": "Fjerner filene til slettede opptak fil for fil, bare på stedene «Opptak» og bare filene til akkurat disse opptakene.",
+          "trigger": "etter at en profil har slettet et opptak, eller når oppbevaringstiden er utløpt"
         }
       },
       "tabs": {
@@ -8408,7 +8684,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Oppdateringene er satt på pause",
-      "livetvPause": "Å sette på pause stopper importer, kontroller og påminnelser, men aldri mottaket.",
+      "livetvPause": "Å sette på pause stopper importer, kontroller, påminnelser og sletting etter oppbevaringstid, men aldri mottaket og aldri et opptak.",
       "filter": {
         "label": "Filtrer jobbtyper etter tilstand",
         "all": "Alle",
@@ -9332,7 +9608,9 @@
         "action": "Slett",
         "title": "Slette profilen «{{name}}»?",
         "body": "Fremdrift og innstillinger for denne profilen går tapt. Dette kan ikke angres.",
-        "confirm": "Slett profilen"
+        "confirm": "Slett profilen",
+        "recordings_one": "Opptaket ({{size}}) slettes også; pågår det fortsatt, stopper det først.",
+        "recordings_other": "De {{count}} opptakene ({{size}}) slettes også; pågående opptak stopper først."
       },
       "pin": {
         "set": "Sett PIN-kode",
@@ -9802,10 +10080,33 @@
       "startsAt": "{{title}} kl. {{time}} på {{channel}}",
       "movedTo": "{{title}} starter nå kl. {{time}} på {{channel}}",
       "gone": "{{title}} står ikke lenger i sendeplanen.",
-      "programme": "Et program"
+      "programme": "Et program",
+      "recordingDone": "{{title}} er tatt opp.",
+      "recordingIncomplete": "{{title}} ble tatt opp ufullstendig.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} tas nå opp kl. {{time}} på {{channel}}.",
+      "quotaProfile": "Et opptak for {{profile}} ble ikke gjort: Lagringsplassen til kontoen er full.",
+      "quotaProfileTitled": "{{title}} for {{profile}} ble ikke tatt opp: Lagringsplassen til kontoen er full.",
+      "scheduleUnclear": "Programmet for {{title}} er ikke lenger entydig. Velg det riktige.",
+      "scheduleConflict": "{{title}} har en konflikt.",
+      "recordingDeleted": "Hovedprofilen har slettet {{title}}.",
+      "pinChanged": "PIN-koden din ble endret av hovedprofilen.",
+      "channelGone_one": "Kanalen {{channel}} ble fjernet, det planlagte opptaket ditt er avlyst.",
+      "channelGone_other": "Kanalen {{channel}} ble fjernet, {{count}} planlagte opptak er avlyst."
     },
     "other": "Varsel",
-    "otherBody": "Denne versjonen av appen kjenner ikke denne typen ennå."
+    "otherBody": "Denne versjonen av appen kjenner ikke denne typen ennå.",
+    "live_schedule_moved_recording": "Opptak flyttet",
+    "live_recording_done": "Opptak ferdig",
+    "live_recording_incomplete": "Opptak ufullstendig",
+    "live_recording_failed": "Opptak mislyktes",
+    "live_recording_rejected": "Ikke tatt opp",
+    "live_quota_rejected_profile": "Plassen er full",
+    "live_schedule_unclear": "Planlagt opptak uklart",
+    "live_schedule_conflict": "Konflikt i et planlagt opptak",
+    "live_recording_deleted": "Opptak slettet",
+    "live_channel_gone": "Kanal fjernet",
+    "profile_pin_changed": "PIN-kode endret"
   },
   "settings": {
     "devices": {
@@ -9928,7 +10229,9 @@
         "wish_review": "Ønsker: godkjenning nødvendig",
         "help": "Hva en melding sendes for.",
         "helpAdmin": "Hva en melding sendes for. «Feil» er bare for administratorer.",
-        "live_reminder": "Direkte-TV: påminnelser"
+        "live_reminder": "Direkte-TV: påminnelser",
+        "live_recording_done": "Direkte-TV: opptak ferdig",
+        "live_recording_failed": "Direkte-TV: opptak mislyktes"
       },
       "unavailable": {
         "body": "Hovedbrukeren setter opp denne kanalen i administrasjonen under Integrasjoner.",
@@ -10888,7 +11191,16 @@
         "body": "Kanalene vises her så snart serveradministratoren har satt dem opp."
       },
       "guideHint": "Hva som går nå og senere",
-      "remindersHint": "Programmer Slouchcat minner deg på"
+      "remindersHint": "Programmer Slouchcat minner deg på",
+      "warnings_one": "{{count}} planlagt opptak trenger oppmerksomheten din",
+      "warnings_other": "{{count}} planlagte opptak trenger oppmerksomheten din",
+      "recordingsRunning_one": "{{count}} pågår",
+      "recordingsRunning_other": "{{count}} pågår",
+      "recordingsHint": "Se og rydd i opptakene dine.",
+      "scheduled": "Planlagt",
+      "scheduledCount_one": "{{count}} planlagt opptak",
+      "scheduledCount_other": "{{count}} planlagte opptak",
+      "scheduledHint": "Tidspunktene for opptakene dine."
     },
     "channels": {
       "title": "Kanaler",
@@ -11058,7 +11370,8 @@
       "chooseTime": "Velg tidspunkt",
       "overlayHint": "Enter: se et program som går nå, et kommende viser detaljene · Esc eller G lukker",
       "overlaySwitchHint": "Enter ser {{channel}} · Esc eller G lukker",
-      "cellSwitch": "{{cell}}, Enter bytter til denne kanalen"
+      "cellSwitch": "{{cell}}, Enter bytter til denne kanalen",
+      "keysRecord": "I rutenettet: piltastene fra program til program · Enter detaljer · Mellomrom se · R ta opp · E minn meg på · Shift+F10 meny · Home nå · Ctrl+←/→ 2 timer · Alt+Page Up/Down én dag · Tab forlater rutenettet"
     },
     "player": {
       "label": "Direktespiller",
@@ -11144,7 +11457,8 @@
         "guide": "TV-guide over bildet",
         "pause": "Pause eller fortsett, også med mellomromstasten",
         "seek": "10 sekunder tilbake eller fram, 60 sekunder med Skift",
-        "toLive": "Tilbake til direkte, også med End-tasten"
+        "toLive": "Tilbake til direkte, også med End-tasten",
+        "record": "Ta opp"
       },
       "listFiltered": "Filtrert liste",
       "audioButton": "Lyd: {{track}}",
@@ -11186,7 +11500,8 @@
       "otherChannel": "Annen kanal",
       "manageSources": "Administrer kilder",
       "toStart": "Gå til startsiden",
-      "back": "Tilbake"
+      "back": "Tilbake",
+      "profileRequired": "Velg profilen din på nytt."
     },
     "notFound": {
       "title": "Ikke funnet",
@@ -11245,7 +11560,64 @@
         "channelGone": "Kanalen fantes ikke lenger."
       },
       "deletesOn": "Slettes {{date}}",
-      "quota": "Lagringsplass for kontoen: {{used}} av {{total}} brukt"
+      "quota": "Lagringsplass for kontoen: {{used}} av {{total}} brukt",
+      "planned": "Planlagt",
+      "plannedLabel": "Planlagt: endre opptaket",
+      "runningFor": "Tar opp · {{elapsed}}",
+      "runningLabel": "Tar opp · {{elapsed}}, opptaksmeny",
+      "extend": "Forleng til programmet er slutt",
+      "stop": "Stopp opptaket",
+      "stopHint": "Det som er tatt opp, beholdes",
+      "toMine": "Til opptakene mine",
+      "toMineHint": "Avslutter avspillingen",
+      "toRecording": "Til opptaket",
+      "alreadyPlanned": "«{{title}}» er allerede planlagt.",
+      "instant": {
+        "title": "Ta opp nå",
+        "lead": "{{channel}} · {{title}} (til {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Ingen programdata",
+        "until": "Hvor lenge",
+        "toEnd": "Til programmet er slutt ({{end}}, med margin til {{post}})",
+        "toEndPlain": "Til programmet er slutt ({{end}})",
+        "untilStoppedPlain": "Til jeg stopper",
+        "shiftedTitle": "Du ser med tidsforskyvning.",
+        "shifted": "Opptaket starter fra direktepunktet.",
+        "quotaTitle": "Ingen plass igjen",
+        "quotaFull": "Lagringsplassen til kontoen din er full ({{used}} av {{quota}}). Slett opptak for å kunne ta opp.",
+        "quotaFullPlain": "Lagringsplassen til kontoen din er full. Slett opptak for å kunne ta opp.",
+        "started": "Tar opp til {{time}}.",
+        "startedOpen": "Tar opp til du stopper."
+      },
+      "watchMine": "Se opptaket ditt",
+      "scheduledLabel": "Opptak planlagt, endre",
+      "recordingOpen": "Tar opp, til opptaket",
+      "recordTime": "Ta opp et tidsrom",
+      "recordTimeRange": "Ta opp et tidsrom, {{range}}",
+      "player": {
+        "label": "Opptaksspiller",
+        "documentTitle": "{{title}} · Opptak",
+        "recording": "Opptak",
+        "ofProfile": "Opptak av {{name}}",
+        "noProgress": "Fremdrift lagres ikke",
+        "whole": "Hele opptaket",
+        "padding": "Margin før og etter lysere",
+        "gaps_one": "{{count}} hull skravert",
+        "gaps_other": "{{count}} hull skravert",
+        "running": "Tar opp",
+        "toEdge": "Til siste punkt",
+        "loading": "Laster inn «{{title}}»…",
+        "ended": "Opptaket er slutt",
+        "again": "Spill av igjen",
+        "gone": "Dette opptaket finnes ikke lenger.",
+        "notPlayable": "Dette opptaket kan ikke spilles av på denne enheten.",
+        "filesMissing": "Filene til dette opptaket mangler på serveren. Det kan ikke spilles av.",
+        "transcodeOff": "Dette opptaket kan bare spilles av på denne enheten med konvertering, og konvertering er slått av på denne serveren akkurat nå.",
+        "resumeBody": "Du har begynt å se dette opptaket.",
+        "resume": "Fortsett fra {{time}}",
+        "restart": "Fra start",
+        "fromPreRoll": "Fra starten av opptaket (med margin før)"
+      }
     },
     "warn": {
       "quota": "Dette opptaket får trolig ikke plass i lagringsplassen til kontoen.",
@@ -11296,7 +11668,8 @@
         "action": "Slå på",
         "cancel": "Avbryt"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Opptak: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK plukker opp en rad. Flytt med ↑ og ↓, OK legger ned, Tilbake avbryter.",
@@ -11357,6 +11730,342 @@
     "channelProgramme": {
       "noEpg": "Det finnes ingen programdata for denne kanalen.",
       "noDay": "Ingen programdata for denne dagen."
+    },
+    "recordings": {
+      "title": "Opptakene mine",
+      "count_one": "{{count, number}} opptak",
+      "count_other": "{{count, number}} opptak",
+      "scheduledLink": "Planlagt",
+      "scheduledCount": "Planlagt ({{count, number}})",
+      "newRecording": "Nytt opptak",
+      "profilesLink": "Opptakene til profilene mine",
+      "filterLabel": "Filtrer etter status",
+      "filter": {
+        "all": "Alle",
+        "running": "Tar opp",
+        "completed": "Ferdige",
+        "incomplete": "Ufullstendige",
+        "failed": "Mislykte"
+      },
+      "sortLabel": "Sortering",
+      "sort": {
+        "newest": "Nyeste først",
+        "oldest": "Eldste først",
+        "channel": "Kanal",
+        "title": "Tittel",
+        "size": "Størrelse",
+        "expiring": "Utløper snart"
+      },
+      "chooseStart": "Velg",
+      "chooseEnd": "Avslutt valg",
+      "chooseClear": "Fjern valg",
+      "choose": "velg",
+      "chosen_one": "{{count, number}} valgt · {{size}}",
+      "chosen_other": "{{count, number}} valgt · {{size}}",
+      "bulkLabel": "Valgte opptak",
+      "bulkMenu": "Handlinger…",
+      "details": "Detaljer",
+      "runningTitle": "Tar opp nå",
+      "gridTitle": "Opptak",
+      "failedTitle": "Mislykket og ikke tatt opp",
+      "more": "Last inn flere",
+      "new": "Ny",
+      "watched": "Sett",
+      "filesMissing": "Filer mangler",
+      "remove": "Fjern",
+      "removeLabel": "Fjern «{{title}}»",
+      "showAll": "Vis alle",
+      "stopped": "Opptaket er stoppet. Det forblir lagret.",
+      "stop": {
+        "continue": "Fortsett å ta opp",
+        "keep": "Bare stopp, behold",
+        "question": "«{{title}}» tas fortsatt opp. Stoppe og beholde det, eller også slette det?"
+      },
+      "from": "fra {{time}}",
+      "titleWithSubtitle": "{{title}} · «{{subtitle}}»",
+      "writingSince": "Tar opp: {{range}} · {{size}} så langt",
+      "cancelledBecause": "Avbrutt: {{reason}}",
+      "empty": {
+        "title": "Ingen opptak ennå",
+        "body": "Planlegg opptak i TV-guiden eller start et i spilleren.",
+        "filtered": "Ingen opptak med denne statusen."
+      },
+      "state": {
+        "scheduled": "Planlagt",
+        "suspended": "Hviler",
+        "waiting": "Venter på signal",
+        "recording": "Tar opp",
+        "completed": "Ferdig",
+        "incomplete": "Ufullstendig",
+        "failed": "Mislyktes",
+        "cancelled": "Avbrutt"
+      },
+      "kind": {
+        "instant": "Direkteopptak",
+        "single": "Enkelt",
+        "manual": "Manuelt"
+      },
+      "fail": {
+        "quota_full": "Ikke tatt opp: Lagringsplassen til kontoen var full.",
+        "server_busy": "Ikke tatt opp: Serveren var opptatt.",
+        "channel_unavailable": "Ikke tatt opp: Kanalen var ikke tilgjengelig.",
+        "source_unreachable": "Ikke tatt opp: Kanalen kunne ikke nås.",
+        "source_rejected": "Ikke tatt opp: Kilden tok ikke imot flere tilkoblinger.",
+        "source_encrypted": "Ikke tatt opp: Kanalen var kryptert.",
+        "storage_full": "Ikke tatt opp: Serveren hadde ingen ledig lagringsplass for opptak.",
+        "storage_missing": "Ikke tatt opp: Lagringsstedet for opptak manglet på serveren.",
+        "server_not_running": "Ikke tatt opp: Serveren var ikke i gang på det tidspunktet.",
+        "unknown": "Ikke tatt opp."
+      },
+      "cancel": {
+        "profile": "stoppet av deg",
+        "right_revoked": "retten trukket tilbake",
+        "channel_deleted": "kanalen slettet",
+        "merged": "slått sammen med et likt opptak"
+      },
+      "gaps_one": "{{count, number}} hull, til sammen {{minutes, number}} minutter",
+      "gaps_other": "{{count, number}} hull, til sammen {{minutes, number}} minutter",
+      "gapAt": "Fra {{from}} til {{to}}: {{reason}}",
+      "gapOpen": "Siden {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanalen kunne ikke nås.",
+        "source_switched": "Bytte til en reservekilde.",
+        "source_unreachable": "Kanalen kunne ikke nås.",
+        "source_encrypted": "Kanalen var kryptert.",
+        "storage_full": "Serveren hadde ingen ledig lagringsplass.",
+        "storage_missing": "Lagringsstedet for opptak manglet.",
+        "disk_too_slow": "Disken var for treg.",
+        "server_not_running": "Serveren var ikke i gang.",
+        "stopped_by_admin": "Serveradministratoren stoppet kanalen umiddelbart.",
+        "channel_disabled": "Kanalen ble slått av.",
+        "source_removed": "Kilden til kanalen ble fjernet."
+      },
+      "retention": {
+        "label": "Behold",
+        "fromEnd": "Regnet fra slutten av opptaket.",
+        "untilDeleted": "til du sletter det",
+        "days_one": "{{count, number}} dag",
+        "days_other": "{{count, number}} dager",
+        "deleteAt": "Slettes {{date}}",
+        "unlimited": "Beholdes til du sletter det",
+        "unlimitedOther": "Beholdes til det slettes",
+        "kept": "Beholdes til du sletter det",
+        "title": "Endre hvor lenge det beholdes",
+        "auto": "Slouchcat sletter utløpte opptak automatisk fordi du har stilt det inn slik.",
+        "saved": "Oppbevaringstiden er lagret."
+      },
+      "usage": {
+        "title": "Lagringsplass for kontoen: {{used}} av {{total}} brukt",
+        "label": "Lagringsplass for kontoen",
+        "you": "Du",
+        "own": "{{who}}: {{size}}",
+        "others": "Andre profiler: {{size}}",
+        "free": "Ledig: {{size}}",
+        "nearlyTitle": "Lagringsplassen til kontoen er nesten full.",
+        "nearly": "Nye opptak kan bli avvist.",
+        "overTitle": "Lagringsplassen til kontoen er full ({{used}} av {{total}}).",
+        "over": "Det pågående opptaket ble tatt opp ferdig. Nye opptak avvises til det er ledig plass igjen."
+      },
+      "delete": {
+        "title": "Slette opptaket?",
+        "titleMany": "Slette opptakene?",
+        "titleAppointment": "Hoppe over dette opptaket?",
+        "one": "Slette «{{title}}»?",
+        "oneSized": "Slette «{{title}}» ({{size}})?",
+        "many_one": "Slette {{count, number}} opptak ({{size}})?",
+        "many_other": "Slette {{count, number}} opptak ({{size}})?",
+        "running": "«{{title}}» tas fortsatt opp. Stoppe og slette det?",
+        "final": "Slettede opptak kan ikke gjenopprettes.",
+        "owner": "{{name}} ser ikke opptaket lenger.",
+        "appointment": "Ikke ta opp «{{title}}» {{when}}?",
+        "confirm": "Slett",
+        "stopOnly": "Bare stopp",
+        "stopAndDelete": "Stopp og slett",
+        "keep": "Behold",
+        "notRecord": "Ikke ta opp",
+        "done": "Opptaket er slettet.",
+        "doneAppointment": "Opptaket blir ikke gjort.",
+        "doneMany_one": "{{count, number}} opptak slettet.",
+        "doneMany_other": "{{count, number}} opptak slettet.",
+        "doneSkipped_one": "{{count, number}} opptak slettet. {{running, number}} pågående opptak blir værende til de er stoppet.",
+        "doneSkipped_other": "{{count, number}} opptak slettet. {{running, number}} pågående opptak blir værende til de er stoppet."
+      },
+      "detail": {
+        "state": "Status",
+        "facts": "Detaljer",
+        "when": "Når",
+        "length": "Lengde",
+        "retention": "Oppbevaring",
+        "origin": "Opphav",
+        "lengthPadded": "{{length}}, hvorav {{pre}} min før og {{post}} min etter",
+        "sizeSoFar": "{{size}} så langt",
+        "play": "Spill av",
+        "resume": "Fortsett fra {{time}}",
+        "fromStart": "Fra start",
+        "retentionAction": "Behold",
+        "stop": "Stopp opptaket",
+        "delete": "Slett",
+        "complete": "Fullstendig tatt opp.",
+        "incomplete": "Ufullstendig: {{gaps}}.",
+        "noGaps": "Tatt opp uten hull",
+        "gapsHatched_one": "{{count, number}} hull skravert",
+        "gapsHatched_other": "{{count, number}} hull skravert",
+        "now": "nå",
+        "legendPadding": "Før og etter programmet",
+        "legendGap": "Hull",
+        "switched": "Byttet til en reservekilde kl. {{time}}.",
+        "audio": "Lyd: {{names}}",
+        "subtitles": "Undertekster: {{names}}",
+        "trackUnknown": "ukjent",
+        "original": "Alle spor i hovedstrømmen beholdes. Opptak skjer alltid i originalkvalitet.",
+        "notRecordedTitle": "Ikke tatt opp",
+        "notRecorded": "Undertekster {{names}} (et eget spor i kilden). Dette sporet er ikke med i opptaket.",
+        "filesMissing": "Filene til dette opptaket mangler på serveren. Det kan ikke lenger spilles av.",
+        "quotaReported": "Du og hovedprofilen har fått beskjed.",
+        "originInstant": "Direkteopptak",
+        "originPlanned": "{{kind}}, planlagt {{date}}",
+        "otherTitle": "Opptak av {{name}}",
+        "otherPlay": "Du ser det som hovedprofil. Spiller du det av, lagres ingen fremdrift, verken for {{name}} eller for deg."
+      },
+      "plan": {
+        "title": "Planlegg opptak",
+        "changeTitle": "Endre opptak",
+        "pre": "Start tidligere",
+        "post": "Slutt senere",
+        "standard": "Standard ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Opptak fra {{from}} til {{to}}",
+        "summarySize": "{{range}} · omtrent {{size}}",
+        "summaryUnknown": "{{range}} · ukjent størrelse",
+        "runningTitle": "Programmet har allerede begynt.",
+        "running": "Programmet har gått siden {{time}}. Opptaket begynner nå.",
+        "submit": "Planlegg opptak",
+        "fromNow": "Ta opp fra nå",
+        "saved": "«{{title}}» blir tatt opp.",
+        "changedSaved": "Opptaket er endret.",
+        "cancelRecording": "Avbryt opptaket",
+        "begun": "Den tidlige starten har allerede begynt. Start tidligere og slutt senere kan ikke lenger endres.",
+        "past": "Dette programmet er allerede over.",
+        "noEpg": "Det finnes ingen programdata for denne kanalen. Ta opp et tidsrom i stedet.",
+        "changed": "Opptaket er endret i mellomtiden. Lukk dialogen og prøv igjen.",
+        "quotaFull": "Lagringsplassen til kontoen din er full. Slett opptak for å kunne ta opp.",
+        "storage": "Ingen lagringsplass for opptak er klar på serveren akkurat nå. Serveradministratoren kan endre dette."
+      },
+      "manual": {
+        "title": "Manuelt opptak",
+        "changeTitle": "Endre manuelt opptak",
+        "intro": "En kanal og et tidsrom, én gang.",
+        "channelSearch": "Søk etter kanaler",
+        "channel": "Kanal",
+        "chooseChannel": "Velg en kanal…",
+        "date": "Dato",
+        "begin": "Start",
+        "end": "Slutt",
+        "nextDay": "Opptaket slutter dagen etter.",
+        "name": "Navn",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Velg en kanal, en dato, en start og en slutt."
+      },
+      "scheduled": {
+        "title": "Planlagt",
+        "count_one": "{{count, number}} planlagt opptak",
+        "count_other": "{{count, number}} planlagte opptak",
+        "caption": "Planlagte opptak {{day}}",
+        "time": "Tid",
+        "channel": "Kanal",
+        "programme": "Program",
+        "kind": "Type",
+        "state": "Status",
+        "actions": "Handlinger",
+        "padding": "{{pre}} før · {{post}} etter, min",
+        "noPadding": "uten tidligere start eller senere slutt",
+        "soon_one": "Starter om {{count, number}} min",
+        "soon_other": "Starter om {{count, number}} min",
+        "warning": "Advarsel: {{kind}}",
+        "note": "Merk: {{kind}}",
+        "edit": "Endre",
+        "editLabel": "Endre: «{{title}}»",
+        "cancel": "Avbryt",
+        "cancelLabel": "Avbryt: ikke ta opp «{{title}}»",
+        "expected": "Forventet størrelse",
+        "about": "omtrent {{size}}",
+        "sizeUnknown": "ukjent størrelse",
+        "adjusted": "Tilpasset sendeplanen",
+        "adjustedText": "Tid tilpasset: nå {{now}} i stedet for {{before}}",
+        "empty": "Ingen opptak planlagt.",
+        "warned_one": "{{count, number}} planlagt opptak med advarsler",
+        "warned_other": "{{count, number}} planlagte opptak med advarsler",
+        "warnedBody": "Se hva som står i veien for et opptak."
+      },
+      "warnings": {
+        "title": "Konflikter og advarsler",
+        "count_one": "{{count, number}} merknad",
+        "count_other": "{{count, number}} merknader",
+        "open": "Se advarsler",
+        "intro": "Slouchcat har ingen mottakere og ingen grense per leverandør. To opptak samtidig er ingen konflikt; her står det hva som ellers står i veien for et opptak.",
+        "affected": "Berørte opptak",
+        "tidy": "Rydd i opptak",
+        "otherChannel": "Velg en annen kanal",
+        "choose": "Velg program…",
+        "chooseTitle": "Velg program",
+        "chooseSubmit": "Ta opp dette programmet",
+        "candidates": "Programmer funnet",
+        "noCandidates": "Det finnes ikke noe passende program i TV-guiden akkurat nå.",
+        "chosen": "Program valgt. Opptaket følger det.",
+        "ok": "OK",
+        "hidden": "Merknaden er skjult.",
+        "emptyTitle": "Alt er i orden.",
+        "empty": "Ingen planlagte opptak har advarsler.",
+        "toScheduled": "Til de planlagte opptakene"
+      },
+      "warningKind": {
+        "quota": "Kvote",
+        "storage": "Serverlagring",
+        "server_busy": "Serveren opptatt",
+        "channel_gone": "Kanal ikke tilgjengelig",
+        "programme_gone": "Ikke lenger i guiden",
+        "single_stream": "Bare én tilkobling",
+        "overlap": "Overlapping",
+        "duplicate": "Planlagt to ganger",
+        "time_changed": "Tid endret",
+        "dst_gap": "Sommer- og vintertid"
+      },
+      "warning": {
+        "quota": "Kvoten din holder trolig ikke. Er det ikke nok ledig plass ved starten, blir ikke opptaket gjort, og du får beskjed.",
+        "quotaBytes": "Kvoten din holder trolig ikke ({{free}} ledig, {{needed}} trengs). Er det ikke nok ledig plass ved starten, blir ikke opptaket gjort, og du får beskjed.",
+        "storage": "Det begynner å bli lite lagringsplass for opptak på serveren. Opptaket kan få et hull. Serveradministratoren er informert.",
+        "server_busy": "På dette tidspunktet er det allerede planlagt mange opptak på serveren. Er det ikke nok plass, blir ikke dette opptaket gjort.",
+        "channel_gone": "{{channel}} tilbys ikke lenger. Opptaket kan ikke starte.",
+        "programme_gone": "«{{title}}» står ikke lenger i sendeplanen til {{channel}} ({{date}}). Opptaket går likevel på det gamle tidspunktet.",
+        "ambiguous": "Sendeplanen er endret, og «{{title}}» kan ikke finnes igjen med sikkerhet. Opptaket går på det gamle tidspunktet.",
+        "single_stream": "Denne kilden tillater bare én tilkobling akkurat nå. Går en annen kanal fra denne kilden på tidspunktet for opptaket, blir ingenting tatt opp.",
+        "overlap": "«{{title}}» overlapper med et annet opptak. Begge tas opp.",
+        "overlapWith": "«{{title}}» og «{{other}}» ({{otherRange}}) overlapper. Begge tas opp.",
+        "duplicate": "«{{title}}» er allerede planlagt.",
+        "duplicateWith": "«{{title}}» er allerede planlagt ({{when}}, {{channel}}).",
+        "time_changed": "Ny tid etter en endring i sendeplanen: {{range}}. Tilpasset.",
+        "time_changedFrom": "Ny tid etter en endring i sendeplanen: {{range}}, tidligere start {{before}}. Tilpasset.",
+        "dst_gap": "Tiden for dette opptaket faller i overgangen til eller fra sommertid. Det tar opp {{range}} etter den nye klokken."
+      },
+      "profiles": {
+        "title": "Opptakene til profilene mine",
+        "intro": "Her ser du opptakene til profilene med aldersgrense. Opptak fra profiler uten aldersgrense forblir private.",
+        "toProfiles": "Profiler",
+        "noPlay": "For å spille dem av må profilen din selv ha direkte-TV.",
+        "noPlayBody": "Du kan likevel se og slette dem for å frigjøre plass.",
+        "scheduled_one": "{{count, number}} planlagt",
+        "scheduled_other": "{{count, number}} planlagt",
+        "caption": "Opptak av {{name}}",
+        "plannedCaption": "Planlagte opptak av {{name}}",
+        "noRecordings": "{{name}} har ingen opptak.",
+        "noScheduled": "Ingen planlagte opptak.",
+        "readOnly": "Bare {{name}} kan endre planleggingen.",
+        "empty": "Profilene {{names}} har ingen opptak.",
+        "playLabel": "Spill av «{{title}}»",
+        "deleteLabel": "Slett «{{title}}»"
+      },
+      "sizeSoFar": "{{size}} så langt"
     }
   }
 }
