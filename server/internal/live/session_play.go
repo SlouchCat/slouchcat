@@ -646,6 +646,10 @@ func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time, sig st
 			src.startAt = time.Time{}
 			if out.src != nil {
 				src.startAt = out.from.At
+				// A transcode from the buffer starts at the place of a seek or of SetOutput, in
+				// buffer time before the newest listed segment: its new generation is listed
+				// whole, after the last listed number with a discontinuity (review N-1).
+				src.from = time.Time{}
 			}
 		}
 	}

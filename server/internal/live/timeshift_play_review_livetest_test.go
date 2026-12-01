@@ -219,3 +219,93 @@ func TestTimeshiftPlaySeekTranscodeStartStable(t *testing.T) {
 		t.Errorf("list after the seek (start %.3f, answer %.3f):\n%s", l.start, ls.StartPosition, l.raw)
 	}
 }
+
+// N-1 (review-4-session-2, probes of the reviewer): a transcode that reads the buffer after a list
+// of the buffer lists its new output; its segments carry buffer time, which lies before the end of
+// the last listed buffer segment. Case 1: SetOutput from the direct path to a transcode behind the
+// live edge (the new output starts at the place of the viewer).
+func TestProbeDirectToTranscodeBehind(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	tspWaitSegments(t, b, 40, 30*time.Second)
+	l := v.waitList(38, 10*time.Second)
+	if _, err := v.fetch(l.segs[2]); err != nil {
+		t.Fatal(err)
+	}
+	tn := te.tuneOf(v)
+	tn.mu.Lock()
+	old := tn.out
+	tn.mu.Unlock()
+	ls, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{Quality: model.Quality360})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out *output
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		tn.mu.Lock()
+		out = tn.out
+		tn.mu.Unlock()
+		if out != old {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no new output")
+		}
+	}
+	t.Logf("path %s target %v src %v startPosition %.3f", out.dec.Path, out.dec.Target != nil, out.src != nil, ls.StartPosition)
+	var last tspList
+	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		last, _ = v.list(false)
+		for _, s := range last.segs {
+			if os := out.seg.Segments(); len(os) > 0 && s.gen < bufferGenBase && s.gen >= os[0].Gen {
+				t.Logf("list shows the new output: lastListedBefore %v place %v out.from %v\n%s", l.segs[len(l.segs)-1].at.UTC().Format("15:04:05.000"), l.segs[2].at.UTC().Format("15:04:05.000"), out.from.At.UTC().Format("15:04:05.000"), last.raw)
+				return
+			}
+		}
+	}
+	segs := out.seg.Segments()
+	t.Errorf("the new output made %d segments (first At %v), the list shows none of them:\n%s", len(segs), func() any {
+		if len(segs) > 0 {
+			return segs[0].At.UTC().Format("15:04:05.000")
+		}
+		return "-"
+	}(), last.raw)
+}
+
+// N-1, case 2: the direct path at live, SetOutput to a transcode (from the ring), then a seek back
+// (a transcode from the buffer after the list of the ring output).
+func TestProbeDirectToTranscodeThenSeek(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "x", time.Second, livetest.Channel{})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	tspWaitSegments(t, b, 40, 30*time.Second)
+	l := v.waitList(38, 10*time.Second)
+	if _, err := v.fetch(l.segs[len(l.segs)-1]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := te.sess.SetOutput(context.Background(), v.login, v.ls.ID, model.LiveOutput{Quality: model.Quality360}); err != nil {
+		t.Fatal(err)
+	}
+	segs := v.waitSegments(1, 10*time.Second)
+	t.Logf("after SetOutput: %d listed, gen %d", len(segs), segs[0].gen)
+	te.clock.advance(RestartWindow + time.Second)
+	bs := b.Segments()
+	if _, err := v.seek(bs[1].At); err != nil {
+		t.Fatal(err)
+	}
+	tn := te.tuneOf(v)
+	tn.mu.Lock()
+	out := tn.out
+	tn.mu.Unlock()
+	var last tspList
+	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		last, _ = v.list(false)
+		if os := out.seg.Segments(); len(os) > 0 && len(last.segs) > 0 && last.segs[len(last.segs)-1].gen == os[0].Gen {
+			return
+		}
+	}
+	t.Errorf("after the seek back the list shows nothing of the new output (%d segments made):\n%s", len(out.seg.Segments()), last.raw)
+}
