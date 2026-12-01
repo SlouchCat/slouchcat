@@ -1,7 +1,9 @@
 # Konzept 28 · Live-TV
 
-Stand: 29. November 2026 · Fassung 3 · Status: **Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter
-Nachtrag zu Frage 37), Bau läuft. Die Stufen H, L, W und E haben keine Baufreigabe.** Marcos
+Stand: 1. Dezember 2026 · Fassung 3 · Status: **Konzept freigegeben (29. November 2026); Baufreigabe der Stufen 0 bis 6 am 29. November 2026 (dritter
+Nachtrag zu Frage 37) und der Stufe H (vierter Nachtrag), Bau läuft: Stufen 0, 1a, H, 1b, 2, 3 und 4 gemergt
+(Kandidaten `v1.46.0` bis `v1.51.0`), Stufe 5 im Bau, Stufe 6 offen. Die Stufen L, W und E haben keine
+Baufreigabe. Übersicht: `docs/dev/CURRENT_STATUS.md`.** Marcos
 Antworten auf alle 69 Fragen (28. November 2026) sind eingearbeitet; die acht Festlegungen des Koordinators
 beim Nachzug hat Marco am 29. November 2026 bestätigt.
 
@@ -13,9 +15,9 @@ Android TV und Handy-App.
 
 **Zwei Schritte brauchen Marcos Wort:** das Konzept annehmen («Konzept freigegeben») und danach je Stufe den Bau erlauben («Baufreigabe»). Das Konzept hat Marco am 29.
 November 2026 freigegeben und am selben Tag die Baufreigabe der Stufen 0, 1a, 1b, 2, 3, 4, 5 und 6 erteilt; die
-Messungen der Stufe V hat er ersatzlos gestrichen, sie sind kein Tor mehr (dritter Nachtrag zu Frage 37). Für die
-Stufen H, L, W und E entsteht bis zu ihrer Baufreigabe kein Code, keine Migration und kein Vertrag (`CLAUDE.md`
-Regel 11).
+Messungen der Stufe V hat er ersatzlos gestrichen, sie sind kein Tor mehr (dritter Nachtrag zu Frage 37). Stufe H
+hat er am selben Tag freigegeben, gebaut direkt nach 1a (vierter Nachtrag). Für die Stufen L, W und E entsteht bis
+zu ihrer Baufreigabe kein Code, keine Migration und kein Vertrag (`CLAUDE.md` Regel 11).
 
 ## Für Marco: in dieser Reihenfolge
 
@@ -96,7 +98,7 @@ Ausserhalb dieses Ordners: Frage 37 in `docs/planning/04-entscheidungen.md`, ADR
 `LTV-001` … `LTV-021` Grundsatzentscheide · `LTV-nnn.mm` Anforderungen · `DR-nn` Detailregeln ·
 `T-n` tragende technische Entscheide · `SM-nn` Sicherheitsmassnahmen · `AK-L-nnn` Abnahmekriterien ·
 `LS-`/`LA-`/`LD-` Seiten und Dialoge · `E-28-nn` Fragen an Marco · `OT-28-nn` offene technische Punkte ·
-`M-n`, `V-n` Messungen und Versuche. Alles trägt den Status «spezifiziert»; nichts ist «implementiert».
+`M-n`, `V-n` Messungen und Versuche. Die Kennungen tragen in diesen Papieren den Status «spezifiziert»; was davon gebaut ist, steht je Stufe in `docs/dev/CURRENT_STATUS.md`.
 
 ## Bilder
 
