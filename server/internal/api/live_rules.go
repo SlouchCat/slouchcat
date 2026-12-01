@@ -241,8 +241,13 @@ func (s *server) DeleteLiveRecordingRule(ctx context.Context, req gen.DeleteLive
 		mode = string(*req.Params.Recordings)
 	}
 	if mode != model.LiveRuleKeepRecordings && mode != model.LiveRuleDeleteRecordings {
+		// The order of AK-L-346: the right, then the object (only an own rule), then the value.
 		err := error((&model.ValidationError{}).Add("recordings", "invalid_value"))
 		if !liveRuleRight(session, 0) {
+			err = model.ErrNotFound
+		} else if r, rerr := s.opts.LiveRules.Rule(ctx, session, req.RuleId); rerr != nil {
+			err = rerr
+		} else if r.OwnedBy != nil {
 			err = model.ErrNotFound
 		}
 		return s.liveProblem(ctx, err), nil
