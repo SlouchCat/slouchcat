@@ -2648,7 +2648,10 @@
           "precautionValue_other": "{{number}} receivers without viewers",
           "timeshift": "Timeshift buffers",
           "timeshiftOf": "Timeshift buffers: {{usage}}",
-          "recordings": "Write queues of the recordings"
+          "recordings": "Write queues of the recordings",
+          "storage": "Storage locations",
+          "recordingStorage": "Recordings",
+          "recordingStorageOf": "Recordings: {{usage}}"
         },
         "epg": {
           "title": "Programme data",
@@ -2665,7 +2668,7 @@
           "open": "Recordings and storage",
           "running": "Running now",
           "scheduled": "Scheduled",
-          "concurrent": "At most at a time",
+          "concurrent": "Limit at a time",
           "location": "Storage location"
         }
       },
@@ -4836,7 +4839,7 @@
           },
           "actions": "Actions",
           "change": "Change quota …",
-          "changeLabel": "Change the quota of {{email}}",
+          "changeLabel": "Change quota … for {{email}}",
           "empty": "No account has recordings yet. As soon as an account with the right “Recordings” records, its use shows here. You set rights and quota in the accounts.",
           "sums": "Assigned {{assigned}} · used {{used}}.",
           "sumsOf": "Assigned {{assigned}} of {{room}} · used {{used}}.",
@@ -4852,7 +4855,8 @@
           "belowTitle": "Below today’s use",
           "below": "{{used}} are in use. New recordings are refused until the account frees space. Running recordings run to the end. Nothing is deleted.",
           "save": "Save",
-          "saved": "Quota of {{email}}: {{size}}."
+          "saved": "Quota of {{email}}: {{size}}.",
+          "forecastNone": "nothing planned"
         }
       }
     },
@@ -5894,7 +5898,8 @@
       "private": {
         "title": "Private recording",
         "hint": "You do not see its title, channel or time.",
-        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays."
+        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays.",
+        "position": "Plays a recording"
       },
       "technique": {
         "direct": "Direct",
@@ -11606,7 +11611,8 @@
         "transcodeOff": "This recording plays on this device only when converted, and conversion is currently off on this server.",
         "resumeBody": "You started this recording.",
         "resume": "Continue from {{time}}",
-        "restart": "From the beginning"
+        "restart": "From the beginning",
+        "fromPreRoll": "From the start of the recording (with pre-roll)"
       }
     },
     "warn": {
@@ -11969,9 +11975,9 @@
         "warning": "Warning: {{kind}}",
         "note": "Note: {{kind}}",
         "edit": "Change",
-        "editLabel": "Change “{{title}}”",
+        "editLabel": "Change: “{{title}}”",
         "cancel": "Cancel",
-        "cancelLabel": "Do not record “{{title}}”",
+        "cancelLabel": "Cancel: do not record “{{title}}”",
         "expected": "Expected size",
         "about": "about {{size}}",
         "sizeUnknown": "size unknown",

@@ -119,13 +119,18 @@ function RecordingPlayer({ recording }: { recording: LiveRecording }) {
   const progress = recording.actions.resume ? recording.progress : undefined;
   const asks =
     from === undefined && progress !== undefined && progress.positionMs > 0 && !progress.watched;
-  const [choice, setChoice] = useState<'resume' | 'start' | null>(from ?? (asks ? null : 'start'));
+  const [choice, setChoice] = useState<'resume' | 'start' | 'pre' | null>(
+    from ?? (asks ? null : 'start'),
+  );
   const start: RecordingStart | null =
     choice === null
       ? null
       : choice === 'resume'
         ? { kind: 'server' }
-        : { kind: 'at', date: recording.start };
+        : choice === 'pre'
+          ? // The beginning of the recording, with its pre-roll (14 section 3.10).
+            { kind: 'at', date: recording.start - (recording.preMinutes ?? 0) * MINUTE }
+          : { kind: 'at', date: recording.start };
   const startKey = choice;
   const playback = useMemo(
     () =>
@@ -316,11 +321,18 @@ function RecordingPlayer({ recording }: { recording: LiveRecording }) {
       ? t('live.rec.player.ofProfile', { name: owner.profileName })
       : t('live.rec.player.recording'),
   ].join(' · ');
-  const lineLabel = [
-    growing ? t('live.rec.player.growing') : t('live.rec.player.whole'),
-    ...(segments.intro || segments.outro ? [t('live.rec.player.padding')] : []),
+  // The line above the timeline; on a phone only what the bar shows that matters most: the gaps,
+  // else the pre- and post-roll (a line that is cut would lose the gaps, review N1).
+  const lineParts = [
     ...(gaps.length > 0 ? [t('live.rec.player.gaps', { count: gaps.length })] : []),
-  ].join(' · ');
+    ...(segments.intro || segments.outro ? [t('live.rec.player.padding')] : []),
+  ];
+  const lineLabel = phone
+    ? (lineParts[0] ?? (growing ? t('live.rec.player.running') : t('live.rec.player.whole')))
+    : [
+        growing ? t('live.rec.player.growing') : t('live.rec.player.whole'),
+        ...lineParts.reverse(),
+      ].join(' · ');
   const error = snapshot.error;
   const errorText = (() => {
     switch (error?.kind) {
@@ -534,6 +546,17 @@ function RecordingPlayer({ recording }: { recording: LiveRecording }) {
           answered.current = true;
           setChoice('start');
         }}
+        alternative={
+          (recording.preMinutes ?? 0) > 0
+            ? {
+                label: t('live.rec.player.fromPreRoll'),
+                onPress: () => {
+                  answered.current = true;
+                  setChoice('pre');
+                },
+              }
+            : undefined
+        }
       />
     </main>
   );

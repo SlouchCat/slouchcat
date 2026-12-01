@@ -2648,7 +2648,10 @@
           "precautionValue_other": "{{number}} Eingänge ohne Zuschauer",
           "timeshift": "Timeshift-Puffer",
           "timeshiftOf": "Timeshift-Puffer: {{usage}}",
-          "recordings": "Schreibpuffer der Aufnahmen"
+          "recordings": "Schreibpuffer der Aufnahmen",
+          "storage": "Speicherorte",
+          "recordingStorage": "Aufnahmen",
+          "recordingStorageOf": "Aufnahmen: {{usage}}"
         },
         "epg": {
           "title": "Programmdaten",
@@ -2665,7 +2668,7 @@
           "open": "Aufnahmen und Speicher",
           "running": "Laufen jetzt",
           "scheduled": "Geplant",
-          "concurrent": "Höchstens gleichzeitig",
+          "concurrent": "Grenze gleichzeitig",
           "location": "Speicherort"
         }
       },
@@ -4836,7 +4839,7 @@
           },
           "actions": "Aktionen",
           "change": "Kontingent ändern …",
-          "changeLabel": "Kontingent von {{email}} ändern",
+          "changeLabel": "Kontingent ändern … für {{email}}",
           "empty": "Noch hat kein Konto Aufnahmen. Sobald ein Konto mit dem Recht «Aufnahmen» aufnimmt, steht hier seine Belegung. Rechte und Kontingent stellst du bei den Konten ein.",
           "sums": "Zugeteilt {{assigned}} · belegt {{used}}.",
           "sumsOf": "Zugeteilt {{assigned}} von {{room}} · belegt {{used}}.",
@@ -4852,7 +4855,8 @@
           "belowTitle": "Unter der heutigen Belegung",
           "below": "Belegt sind {{used}}. Neue Aufnahmen werden abgelehnt, bis das Konto Platz freigibt. Laufende Aufnahmen laufen zu Ende. Es wird nichts gelöscht.",
           "save": "Speichern",
-          "saved": "Kontingent von {{email}}: {{size}}."
+          "saved": "Kontingent von {{email}}: {{size}}.",
+          "forecastNone": "nichts geplant"
         }
       }
     },
@@ -5894,7 +5898,8 @@
       "private": {
         "title": "Private Aufnahme",
         "hint": "Titel, Sender und Zeit siehst du nicht.",
-        "stopBody": "Die Wiedergabe der privaten Aufnahme stoppt auf dem Gerät innert Sekunden. Die Aufnahme selbst bleibt."
+        "stopBody": "Die Wiedergabe der privaten Aufnahme stoppt auf dem Gerät innert Sekunden. Die Aufnahme selbst bleibt.",
+        "position": "Spielt eine Aufnahme ab"
       },
       "technique": {
         "direct": "Direktweg",
@@ -11606,7 +11611,8 @@
         "transcodeOff": "Diese Aufnahme lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.",
         "resumeBody": "Du hast diese Aufnahme angefangen.",
         "resume": "Weiter ab {{time}}",
-        "restart": "Von vorne"
+        "restart": "Von vorne",
+        "fromPreRoll": "Ab Aufnahmebeginn (mit Vorlauf)"
       }
     },
     "warn": {
@@ -11969,9 +11975,9 @@
         "warning": "Warnung: {{kind}}",
         "note": "Hinweis: {{kind}}",
         "edit": "Ändern",
-        "editLabel": "«{{title}}» ändern",
+        "editLabel": "Ändern: «{{title}}»",
         "cancel": "Abbrechen",
-        "cancelLabel": "«{{title}}» nicht aufnehmen",
+        "cancelLabel": "Abbrechen: «{{title}}» nicht aufnehmen",
         "expected": "Voraussichtliche Grösse",
         "about": "etwa {{size}}",
         "sizeUnknown": "Grösse unbekannt",

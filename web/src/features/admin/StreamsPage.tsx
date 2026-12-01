@@ -493,7 +493,8 @@ function StreamsContent() {
           },
         ]}
         progressLabel={t('admin.streams.progress', { title })}
-        position={t('admin.streams.noPosition')}
+        // The place in the recording stays private; the line says what runs (review N8).
+        position={t('admin.streams.private.position')}
         since={since(stream.startedAt)}
         action={
           <AriaButton

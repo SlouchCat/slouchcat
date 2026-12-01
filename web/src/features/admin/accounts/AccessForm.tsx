@@ -449,23 +449,26 @@ export function LiveFields({
               )}
             </Text>
             {recordings && (
-              <TextField
-                name="liveQuotaGb"
-                label={t('admin.accounts.live.quota')}
-                description={t('admin.accounts.live.quotaHelp', {
-                  size: size(defaultQuota ?? 0),
-                })}
-                inputMode="decimal"
-                autoComplete="off"
-                value={value.quotaGb}
-                validationBehavior="aria"
-                validate={(typed) =>
-                  quotaValid(typed) ? null : t('admin.accounts.live.quotaRange')
-                }
-                onChange={(typed) =>
-                  onChange({ ...value, quotaGb: typed.replace(/[^\d.,]/g, '').slice(0, 10) })
-                }
-              />
+              // A number of a few digits: the field keeps its width (review N7).
+              <div className={styles.quotaField}>
+                <TextField
+                  name="liveQuotaGb"
+                  label={t('admin.accounts.live.quota')}
+                  description={t('admin.accounts.live.quotaHelp', {
+                    size: size(defaultQuota ?? 0),
+                  })}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={value.quotaGb}
+                  validationBehavior="aria"
+                  validate={(typed) =>
+                    quotaValid(typed) ? null : t('admin.accounts.live.quotaRange')
+                  }
+                  onChange={(typed) =>
+                    onChange({ ...value, quotaGb: typed.replace(/[^\d.,]/g, '').slice(0, 10) })
+                  }
+                />
+              </div>
             )}
             {usage?.usedBytes !== undefined && (
               <Text variant="caption">

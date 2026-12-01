@@ -1328,8 +1328,8 @@
         "changed": "Die Aufnahme hat sich inzwischen geändert. Schließe den Dialog und versuche es nochmals."
       },
       "scheduled": {
-        "editLabel": "„{{title}}“ ändern",
-        "cancelLabel": "„{{title}}“ nicht aufnehmen",
+        "editLabel": "Ändern: „{{title}}“",
+        "cancelLabel": "Abbrechen: „{{title}}“ nicht aufnehmen",
         "expected": "Voraussichtliche Größe",
         "sizeUnknown": "Größe unbekannt"
       },

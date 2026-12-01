@@ -271,7 +271,8 @@ export function usePlanDialog(onCancelRecording?: (recording: LiveRecordingBrief
           <SelectField
             label={t('live.recordings.plan.pre')}
             value={pre}
-            isDisabled={!editable}
+            // A programme that runs records from now: a pre-roll has nothing to add (review N4).
+            isDisabled={!editable || startsNow}
             onChange={setPre}
             options={minuteOptions(
               t,

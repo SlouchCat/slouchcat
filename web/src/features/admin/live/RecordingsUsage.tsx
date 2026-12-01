@@ -3,10 +3,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { formatBytes } from '@/lib/format';
+import { useWideScreen } from '@/lib/useWideScreen';
 import { Chip, Notice, ProgressBar, Text, TextLink } from '@/ui';
 import {
   AriaButton,
   BandPanel,
+  DataCards,
   DataTable,
   Form,
   FormDialog,
@@ -52,6 +54,8 @@ export function RecordingsUsage({
     [locale],
   );
   const [editing, setEditing] = useState<LiveStorageAccount | null>(null);
+  // A phone shows the accounts as cards: eight columns do not fit 390 px (review H3).
+  const wide = useWideScreen();
   const size = (bytes: number) => formatBytes(bytes, locale);
   const list = accounts ?? [];
   const assigned = list.reduce((sum, account) => sum + account.quotaBytes, 0);
@@ -73,17 +77,21 @@ export function RecordingsUsage({
       key: 'quota',
       header: t('admin.live.storage.usage.quota'),
       align: 'end',
+      width: '7rem',
       cell: (account) => size(account.quotaBytes),
     },
     {
       key: 'used',
       header: t('admin.live.storage.usage.used'),
       align: 'end',
+      width: '6rem',
       cell: (account) => size(account.usedBytes),
     },
     {
       key: 'share',
       header: t('admin.live.storage.usage.share'),
+      // The bar keeps 8 rem (Live.module.css .share) plus the padding of the cell.
+      width: '10.5rem',
       cell: (account) => {
         const share = quotaShare(account.usedBytes, account.quotaBytes);
         return (
@@ -101,18 +109,24 @@ export function RecordingsUsage({
       key: 'recordings',
       header: t('admin.live.storage.usage.recordings'),
       align: 'end',
+      width: '6.5rem',
       cell: (account) => number.format(account.recordings),
     },
     {
       key: 'forecast',
       header: t('admin.live.storage.usage.forecast'),
       align: 'end',
+      width: '8rem',
+      // Nothing planned is «nichts geplant», not «ca. 0 Byte» (review N9).
       cell: (account) =>
-        t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) }),
+        account.forecast7dBytes > 0
+          ? t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) })
+          : t('admin.live.storage.usage.forecastNone'),
     },
     {
       key: 'state',
       header: t('admin.live.storage.usage.state'),
+      width: '7rem',
       cell: (account) => (
         <Chip tone={STATE_TONE[account.state]}>
           {t(`admin.live.storage.usage.states.${account.state}`)}
@@ -124,6 +138,7 @@ export function RecordingsUsage({
       header: t('admin.live.storage.usage.actions'),
       hideHeader: true,
       align: 'end',
+      width: '12.5rem',
       cell: (account) => (
         <AriaButton
           variant="ghost"
@@ -150,12 +165,22 @@ export function RecordingsUsage({
         </div>
       ) : (
         <div className={styles.stack}>
-          <DataTable
-            caption={t('admin.live.storage.usage.caption')}
-            columns={columns}
-            rows={list}
-            rowKey={(account) => String(account.accountId)}
-          />
+          {wide ? (
+            <DataTable
+              caption={t('admin.live.storage.usage.caption')}
+              columns={columns}
+              rows={list}
+              rowKey={(account) => String(account.accountId)}
+              layout="fixed"
+            />
+          ) : (
+            <DataCards
+              label={t('admin.live.storage.usage.caption')}
+              columns={columns}
+              rows={list}
+              rowKey={(account) => String(account.accountId)}
+            />
+          )}
           <Text variant="caption" tone="secondary">
             {[
               room === undefined

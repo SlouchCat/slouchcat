@@ -1349,7 +1349,17 @@ export function recordingsOverview(
   const running = options.running ?? 2;
   return {
     ...base,
-    resources: { ...base.resources, recordingBytes: 48_000_000 },
+    resources: {
+      ...base.resources,
+      recordingBytes: 48_000_000,
+      // The location «Aufnahmen» in use and its limit (contract 1.52.0, the StorageMeter of LA-01).
+      ...(options.notSetUp
+        ? {}
+        : {
+            recordingStorageBytes: 1_200_000_000_000,
+            recordingStorageLimitBytes: 4_000_000_000_000,
+          }),
+    },
     recordings: { running, scheduled: options.scheduled ?? 23 },
     ...(options.notSetUp ? {} : { recordingStorage: options.health ?? 'ready' }),
     updateImpact: { running, startingWithin15Min: options.startingWithin15Min ?? 1 },

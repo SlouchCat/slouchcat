@@ -450,7 +450,14 @@ test('LS-09: gaps in words and on the time line, tracks, LD-11 and «Aufnahme be
   // A running one: «Aufnahme beenden» instead of «Löschen».
   await page.goto(`/live/recordings/${RUNNING}`);
   await expect(page.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+  // «Aufnahme beenden» asks first (LD-06, review M4): nothing stops before «Nur stoppen».
   await page.getByRole('button', { name: 'Aufnahme beenden' }).click();
+  const ask = page.getByRole('dialog', { name: 'Aufnahme löschen?' });
+  await expect(ask).toBeVisible();
+  expect(
+    calls.some((call) => call.method === 'POST' && call.url === `/recordings/${RUNNING}/stop`),
+  ).toBe(false);
+  await ask.getByRole('button', { name: 'Nur stoppen' }).click();
   await expect(page.getByText('Aufnahme beendet. Sie bleibt gespeichert.')).toBeVisible();
   expect(
     calls.some((call) => call.method === 'POST' && call.url === `/recordings/${RUNNING}/stop`),
@@ -491,7 +498,7 @@ test('LS-11: appointments by day, rows by arrows, LD-01 «Ändern», LD-06 and L
   await expectFocusOn(page, page.getByRole('button', { name: /21:00–22:00/ }));
 
   // «Ändern» of the programme: LD-01 in the change mode; the pre-roll goes to 5 minutes.
-  await page.getByRole('button', { name: '«Testsendung Epsilon» ändern' }).click();
+  await page.getByRole('button', { name: 'Ändern: «Testsendung Epsilon»' }).click();
   const change = page.getByRole('dialog', { name: 'Aufnahme ändern' });
   await expect(change.getByText('Aufnahme von 20:13 bis 21:55')).toBeVisible();
   await change.getByLabel('Vorlauf').selectOption('5');
@@ -507,7 +514,7 @@ test('LS-11: appointments by day, rows by arrows, LD-01 «Ändern», LD-06 and L
 
   // «Abbrechen» of the manual one: LD-06, the focus on «Behalten», then «Nicht aufnehmen».
   await page
-    .getByRole('button', { name: '«Testkanal 2, So., 29.11., 21:00» nicht aufnehmen' })
+    .getByRole('button', { name: 'Abbrechen: «Testkanal 2, So., 29.11., 21:00» nicht aufnehmen' })
     .focus();
   await page.keyboard.press('Enter');
   const cancel = page.getByRole('dialog', { name: 'Aufnahme nicht machen?' });
@@ -619,7 +626,7 @@ test('LS-14: the profiles with an age limit, deleting with a note, appointments 
   // The appointments only to read: no «Ändern», no «Abbrechen».
   await expect(page.getByRole('rowheader', { name: 'Testsendung Morgen' })).toBeVisible();
   await expect(page.getByText('Planungen ändert nur Mia selbst.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /ändern|nicht aufnehmen/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Ändern|nicht aufnehmen/ })).toHaveCount(0);
 
   // Deleting: LD-06 says that Mia no longer sees it.
   const remove = page.getByRole('button', { name: '«Testsendung Kinder» löschen' });
@@ -663,4 +670,108 @@ test('LS-14 without the own «Live-TV» (A-12): list, size and deleting, no play
   await expect(page.getByText('Planungen ändert nur Mia selbst.')).toHaveCount(0);
   await resetFocus(page);
   await expectNoFocusTrap(page);
+});
+
+// ---- Corrections after the design review of stage 5 (review-5-design-web) --------------------
+
+/** The right edge of a box, and of the viewport. */
+const right = (box: { x: number; width: number }) => box.x + box.width;
+
+test('LS-11 and LS-14 on a phone: cards, every button on the screen (H2), the tab in view (M2) @keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await stubRecordings(page, { tv: true, recordings: true, profileRecordings: true });
+  await page.goto('/live/scheduled');
+  await expect(page.getByRole('heading', { level: 1, name: 'Geplant' })).toBeVisible();
+  // No table: a list of cards per day, the actions inside the screen.
+  await expect(page.getByRole('table')).toHaveCount(0);
+  const cards = page.getByRole('list', { name: /^Termine / });
+  await expect(cards.first()).toBeVisible();
+  const change = page.getByRole('button', { name: 'Ändern: «Testsendung Epsilon»' });
+  const cancel = page.getByRole('button', {
+    name: 'Abbrechen: «Testkanal 2, So., 29.11., 21:00» nicht aufnehmen',
+  });
+  for (const button of [change, cancel]) {
+    await expect(button).toBeVisible();
+    expect(right((await button.boundingBox())!)).toBeLessThanOrEqual(390);
+  }
+  // The current tab «Aufnahmen» is scrolled into the bar.
+  const tab = page.getByRole('link', { name: 'Aufnahmen', exact: true });
+  await expect(tab).toBeInViewport({ ratio: 1 });
+  // Keyboard: Tab reaches «Ändern», Enter opens LD-01.
+  await resetFocus(page);
+  await tabTo(page, change, 60);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Aufnahme ändern' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expectFocusOn(page, change);
+
+  // LS-14: the recordings and appointments of a profile as cards as well.
+  await page.goto('/live/recordings/profiles');
+  const fold = page.getByRole('button', { name: /^Mia/ });
+  await fold.click();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  const remove = page.getByRole('button', { name: '«Testsendung Kinder» löschen' });
+  await expect(remove).toBeVisible();
+  expect(right((await remove.boundingBox())!)).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('list', { name: /Mia/ }).first()).toBeVisible();
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+test('LS-11 on a computer: the column «Sendung» keeps its words (M1), the names start with the button (M3)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  await stubRecordings(page);
+  await page.goto('/live/scheduled');
+  const head = page.getByRole('columnheader', { name: 'Sendung' }).first();
+  expect((await head.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+  // «Testsendung Epsilon» on one line: no break inside a word.
+  const title = page.getByRole('cell', { name: 'Testsendung Epsilon', exact: true }).first();
+  const lines = await title.evaluate((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(lines).toBe(1);
+  // WCAG 2.5.3: the spoken name begins with the word on the button.
+  await expect(page.getByRole('button', { name: /^Abbrechen: / })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Ändern: / })).toHaveCount(2);
+});
+
+test('LS-08 on a phone: the size on its own line (N2), «Löschen» of a selection as a button (N13), lengths in «Min.» (N3)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await stubRecordings(page);
+  await page.goto('/live/recordings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Meine Aufnahmen' })).toBeVisible();
+  // The card of «Beta»: date and length, then size and retention on a line of their own.
+  const beta = page.locator('li').filter({ hasText: 'Testsendung Beta' }).first();
+  await expect(beta).toContainText('120 Min.');
+  // The name of the card begins with the channel: the initials of the logo are no words (N12).
+  await expect(beta.getByRole('link')).toHaveAccessibleName(/^1 Testkanal 1 Testsendung Beta/);
+  await expect(beta.getByText(/^4\sGB · /)).toBeVisible();
+  // A selection on a phone: «Löschen» stands as a button, no menu of one entry.
+  await page.getByRole('button', { name: 'Auswählen' }).click();
+  await page.getByRole('checkbox', { name: /Testsendung Beta/ }).click();
+  const bar = page.getByRole('region', { name: 'Ausgewählte Aufnahmen' });
+  await expect(bar.getByRole('button', { name: 'Löschen' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: /Aktionen/ })).toHaveCount(0);
+});
+
+test('LS-11: a note (overlap) has a yellow dot, not a green one (N6)', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await stubRecordings(page);
+  await page.goto('/live/scheduled');
+  const note = page.getByText('Hinweis: Überschneidung');
+  await expect(note).toBeVisible();
+  // The dot is the one before the words; the warning colour of the tokens (#e8b65a).
+  const dot = note.locator('span[aria-hidden="true"]').first();
+  await expect(dot).toHaveCSS('background-color', 'rgb(232, 182, 90)');
 });

@@ -47,8 +47,17 @@ test('LA-01: recordings as numbers, their location and the byte budget in «Brau
   const card = page.getByRole('region', { name: 'Aufnahmen', exact: true });
   await expect(card).toContainText('Laufen jetzt2');
   await expect(card).toContainText('Geplant23');
-  await expect(card).toContainText('Höchstens gleichzeitig4');
+  // The limit of the administration, not a peak of the day (review N10).
+  await expect(card).toContainText('Grenze gleichzeitig4');
   await expect(card).toContainText('SpeicherortFast voll');
+  // «Ressourcen»: the bar of the recordings on their location (15 3.1 point 7, review M5), under a
+  // heading of its own apart from the write queues.
+  const resources = page.getByRole('region', { name: 'Ressourcen', exact: true });
+  await expect(resources.getByText('Speicherorte', { exact: true })).toBeVisible();
+  await expect(resources.getByRole('meter', { name: 'Aufnahmen' })).toHaveAttribute(
+    'aria-valuetext',
+    /1[.,]2\sTB von höchstens 4\sTB/,
+  );
   await expect(page.getByText(/Der Speicherort «Aufnahmen» ist seit .* fast voll\./)).toBeVisible();
   await expect(
     page.getByText(/fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen/),
@@ -169,6 +178,8 @@ test('LA-21: the playback of a recording is «Private Aufnahme» without title @
   await expect(tile).toContainText('Wohnzimmer-TV');
   await expect(tile).toContainText('Umwandlung, 720p');
   await expect(tile).toContainText('Titel, Sender und Zeit siehst du nicht.');
+  // The line of the progress says what runs, not a bare «–» (review N8).
+  await expect(tile).toContainText('Spielt eine Aufnahme ab');
   await expect(page.getByRole('main')).not.toContainText(TITLE);
   const stop = tile.getByRole('button', { name: 'Stream von Anna beenden' });
   await resetFocus(page);
@@ -243,6 +254,8 @@ test('LA-22: «Aufnahmen» and the quota of an account, a lower quota deletes no
   await page.keyboard.press('Tab');
   await expectFocusOn(page, quota);
   await expect(quota).toHaveValue('200');
+  // A field for a few digits, not the width of the form (review N7).
+  expect((await quota.boundingBox())!.width).toBeLessThanOrEqual(16 * 16);
   await expect(page.getByText(/^Aufnahmen: 142\sGB von 200\sGB · 31 Aufnahmen$/)).toBeVisible();
   await quota.fill('50');
   await expect(

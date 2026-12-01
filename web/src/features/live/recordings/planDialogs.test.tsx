@@ -96,6 +96,8 @@ describe('LD-01 Aufnahme planen', () => {
     await within(dialog).findByText(
       `Die Sendung läuft seit ${clock(start)}. Die Aufnahme beginnt jetzt.`,
     );
+    // From now on a pre-roll has nothing to add: it cannot be chosen (review N4).
+    expect(within(dialog).getByLabelText('Vorlauf')).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText('Nachlauf'), '30');
     await user.click(within(dialog).getByRole('button', { name: 'Ab jetzt aufnehmen' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());

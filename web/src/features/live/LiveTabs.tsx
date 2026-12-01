@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
@@ -25,6 +26,17 @@ export function LiveTabs({ current }: { current: LiveTab }) {
   const { t } = useTranslation();
   const session = useActiveSession();
   const tabs = TABS.filter(({ tab }) => tab !== 'recordings' || session.live?.recordings === true);
+  // On a phone the bar scrolls sideways: the current tab comes into view (review M2), the page does
+  // not move.
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const strip = active?.parentElement;
+    if (!active || !strip || strip.scrollWidth <= strip.clientWidth) return;
+    const into =
+      active.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+    strip.scrollLeft = Math.max(0, into - (strip.clientWidth - active.offsetWidth) / 2);
+  }, [current]);
   return (
     <div className={styles.areaBar}>
       {/* The mark repeats the area's name, which the navigation's label and the page say. */}
@@ -32,7 +44,7 @@ export function LiveTabs({ current }: { current: LiveTab }) {
         <Icon name="live" size="sm" />
         {t('live.nav.title')}
       </p>
-      <nav aria-label={t('live.tabs.label')} className={styles.areaNav}>
+      <nav ref={nav} aria-label={t('live.tabs.label')} className={styles.areaNav}>
         <SpatialGroup focusKey="live-tabs" className={styles.tabs}>
           {tabs.map(({ tab, href }) => (
             <SpatialButtonLink

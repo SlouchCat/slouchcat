@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@slouchcat/api-client';
+import { contrastsIn, PICTURES, showPicture } from './contrast';
 import { expect, test } from './fixtures';
 import {
   expectFocusOn,
@@ -497,3 +498,50 @@ test('LS-07: a replaced PIN ends the choice of the profile: the player leads to 
   await expect(page).toHaveURL(/\/profiles$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
+
+// ---- Corrections after the design review of stage 5 (review-5-design-web) --------------------
+
+for (const [width, height] of [
+  [1440, 900],
+  [768, 1024],
+  [390, 844],
+] as const) {
+  test(`LS-07 ● on its own ground with its word over every picture, ≥ 4.5:1 (H1, M6, ${width} px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(NOW);
+    const server = new Server(true);
+    await server.start(page);
+    await page.goto('/live/watch/1');
+    const record = page
+      .getByRole('toolbar')
+      .getByRole('button', { name: 'Aufnehmen', exact: true });
+    await expect(record).toBeVisible();
+    // The word stands beside the dot at every width (14 6.12), not a square of the dot alone.
+    await expect(page.locator('[data-record="off"]')).toContainText('Aufnehmen');
+    expect((await record.boundingBox())!.width).toBeGreaterThan(90);
+    const measure = async (state: string) => {
+      for (const picture of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
+        await showPicture(page, picture);
+        await page.mouse.move(width / 2, height / 2);
+        const measured = await contrastsIn(page, `[data-record="${state}"]`, []);
+        expect(measured.length, `${state} ${picture}`).toBeGreaterThan(0);
+        expect(
+          measured.filter(({ kind, ratio }) => ratio < (kind === 'text' ? 4.5 : 3)),
+          `${state} ${picture}`,
+        ).toEqual([]);
+      }
+    };
+    await measure('off');
+    // «Nimmt auf» filled in the colour of a recording, the text dark on it (14 4.10, 6.12).
+    await page.keyboard.press('r');
+    const dialog = page.getByRole('dialog', { name: 'Jetzt aufnehmen' });
+    await dialog.getByRole('button', { name: 'Aufnehmen' }).click();
+    await expect(dialog).toHaveCount(0);
+    const running = page.locator('[data-record="running"] button');
+    await expect(running).toHaveCSS('background-color', 'rgb(255, 90, 82)');
+    await expect(running).toHaveCSS('color', 'rgb(22, 8, 10)');
+    await measure('running');
+  });
+}

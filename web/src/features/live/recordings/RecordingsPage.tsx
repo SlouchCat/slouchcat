@@ -182,9 +182,7 @@ export function RecordingsPage() {
           range: coreRange(t, row, language),
           size: size ?? gb(0, language),
         })
-      : [shortDate(row.start, language), duration(t, coreMinutes(row, now)), size]
-          .filter(Boolean)
-          .join(' · ');
+      : [shortDate(row.start, language), duration(t, coreMinutes(row, now))].join(' · ');
     const progress = writing
       ? row.end !== undefined && row.end > row.start
         ? Math.min(100, Math.max(0, ((now - row.start) / (row.end - row.start)) * 100))
@@ -202,7 +200,13 @@ export function RecordingsPage() {
           progress={progress}
           writing={writing ? t('live.recordings.state.recording') : undefined}
           badges={badges}
-          note={writing ? undefined : retentionText(t, row.retention, language)}
+          // The size on a line of its own with the retention: the line of the time is cut on a
+          // phone (review N2).
+          note={
+            writing
+              ? undefined
+              : [size, retentionText(t, row.retention, language)].filter(Boolean).join(' · ')
+          }
           actionLabel={choosing ? t('live.recordings.choose') : t('live.recordings.details')}
           href={paths.liveRecording(row.id)}
           focusKey={`live-rec-${row.id}`}

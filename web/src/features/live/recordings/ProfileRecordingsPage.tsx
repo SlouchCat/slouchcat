@@ -8,7 +8,8 @@ import { useActiveSession } from '@/app/session';
 import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { AppLink, Button, ButtonLink, Chip, Notice, Skeleton } from '@/ui';
-import { DataTable, DisclosureGroup, type DataColumn } from '@/ui/aria';
+import { useWideScreen } from '@/lib/useWideScreen';
+import { DataCards, DataTable, DisclosureGroup, type DataColumn } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
 import { useNow } from '../useNow';
@@ -172,6 +173,8 @@ function ProfileContent({
 }) {
   const { t } = useTranslation();
   const now = useNow();
+  // A phone shows recordings and appointments as cards (14 sections 3.11 and 3.14).
+  const wide = useWideScreen();
   const recordings = useInfiniteQuery(recordingListQuery({ profileId: profile.profileId }));
   // The appointments need the own «Live-TV» (A-12, 11 7): without it they do not show.
   const upcoming = useInfiniteQuery({
@@ -282,14 +285,22 @@ function ProfileContent({
           {t('live.recordings.profiles.noRecordings', { name: profile.name })}
         </p>
       )}
-      {rows.length > 0 && (
-        <DataTable
-          caption={t('live.recordings.profiles.caption', { name: profile.name })}
-          columns={columns}
-          rows={rows}
-          rowKey={(row) => row.id}
-        />
-      )}
+      {rows.length > 0 &&
+        (wide ? (
+          <DataTable
+            caption={t('live.recordings.profiles.caption', { name: profile.name })}
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+          />
+        ) : (
+          <DataCards
+            label={t('live.recordings.profiles.caption', { name: profile.name })}
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+          />
+        ))}
       {recordings.hasNextPage && (
         <Button variant="secondary" onPress={() => void recordings.fetchNextPage()}>
           {t('live.recordings.more')}
@@ -303,14 +314,22 @@ function ProfileContent({
           {upcoming.isSuccess && planned.length === 0 && (
             <p className={liveStyles.hint}>{t('live.recordings.profiles.noScheduled')}</p>
           )}
-          {planned.length > 0 && (
-            <DataTable
-              caption={t('live.recordings.profiles.plannedCaption', { name: profile.name })}
-              columns={plannedColumns}
-              rows={planned}
-              rowKey={(row) => row.id}
-            />
-          )}
+          {planned.length > 0 &&
+            (wide ? (
+              <DataTable
+                caption={t('live.recordings.profiles.plannedCaption', { name: profile.name })}
+                columns={plannedColumns}
+                rows={planned}
+                rowKey={(row) => row.id}
+              />
+            ) : (
+              <DataCards
+                label={t('live.recordings.profiles.plannedCaption', { name: profile.name })}
+                columns={plannedColumns}
+                rows={planned}
+                rowKey={(row) => row.id}
+              />
+            ))}
           <p className={liveStyles.hint}>
             {t('live.recordings.profiles.readOnly', { name: profile.name })}
           </p>
