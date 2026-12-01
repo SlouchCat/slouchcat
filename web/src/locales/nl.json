@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} zender van “{{source}}” is niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "source_not_permitted_other": "{{count, number}} zenders van “{{source}}” zijn niet toegestaan. Kijken kan pas als je de toegang in het thuisnetwerk toestaat.",
           "storage_problem": "De opslaglocatie “Timeshift” meldt sinds {{time}} een probleem.",
-          "recording_budget_low": "Sinds {{time}} past het bytebudget niet de minimale delen van alle lopende opnamen: opnamen lopen zonder reserve. Verhoog het bytebudget onder “Ontvangst”."
+          "recording_budget_low": "Sinds {{time}} biedt het bytebudget geen ruimte voor de minimale delen van alle lopende opnamen: opnamen lopen zonder reserve. Verhoog het bytebudget onder “Ontvangst”."
         },
         "link": {
           "diagnostics": "Diagnose openen",
@@ -4824,7 +4824,7 @@
           "none": "Met 0 GB en 0% mogen opnamen de schijf helemaal vullen. Dan is er op deze schijf geen ruimte meer voor iets anders."
         },
         "usage": {
-          "title": "Ruimte per account",
+          "title": "Gebruik per account",
           "caption": "Ruimte in gebruik door opnamen per account",
           "account": "Account",
           "quota": "Quotum",
@@ -4832,7 +4832,7 @@
           "share": "Aandeel",
           "shareOf": "{{email}}: aandeel in het quotum",
           "recordings": "Opnamen",
-          "forecast": "Gepland in 7 dagen",
+          "forecast": "Gepland in de komende 7 dagen",
           "forecastValue": "ca. {{size}}",
           "state": "Toestand",
           "states": {
@@ -8645,7 +8645,7 @@
         "livetv_dvr_retention": {
           "name": "Bewaartermijnen van opnamen toepassen",
           "description": "Geeft opnamen vrij voor verwijdering waarvan de termijn door het profiel zelf is gekozen en verstreken is. Lopende, geplande, op dit moment afgespeelde en bewaarde opnamen blijven staan. Een volle opslag of een vol quotum verwijdert nooit iets.",
-          "trigger": "schema elk uur"
+          "trigger": "Schema elk uur"
         },
         "livetv_dvr_purge": {
           "name": "Bestanden van verwijderde opnamen verwijderen",
@@ -10102,7 +10102,7 @@
     "live_recording_failed": "Opname mislukt",
     "live_recording_rejected": "Niet opgenomen",
     "live_quota_rejected_profile": "Quotum vol",
-    "live_schedule_unclear": "Planning niet eenduidig",
+    "live_schedule_unclear": "Geplande opname onduidelijk",
     "live_schedule_conflict": "Conflict bij een geplande opname",
     "live_recording_deleted": "Opname verwijderd",
     "live_channel_gone": "Zender verwijderd",
@@ -11200,7 +11200,7 @@
       "scheduled": "Gepland",
       "scheduledCount_one": "{{count}} geplande opname",
       "scheduledCount_other": "{{count}} geplande opnamen",
-      "scheduledHint": "De planning van je opnamen."
+      "scheduledHint": "Je geplande opnamen."
     },
     "channels": {
       "title": "Zenders",
@@ -11581,7 +11581,7 @@
         "toEnd": "Tot het programma eindigt ({{end}}, met naloop tot {{post}})",
         "toEndPlain": "Tot het programma eindigt ({{end}})",
         "untilStoppedPlain": "Tot ik stop",
-        "shiftedTitle": "Je kijkt met vertraging.",
+        "shiftedTitle": "Je kijkt achter op live.",
         "shifted": "De opname begint bij het livepunt.",
         "quotaTitle": "Geen ruimte vrij",
         "quotaFull": "De opslag van je account is vol ({{used}} van {{quota}}). Verwijder opnamen om op te nemen.",
@@ -11613,7 +11613,7 @@
         "notPlayable": "Deze opname kan op dit apparaat niet worden afgespeeld.",
         "filesMissing": "De bestanden van deze opname ontbreken op de server. Ze kan niet worden afgespeeld.",
         "transcodeOff": "Deze opname is op dit apparaat alleen met omzetting af te spelen, en omzetting staat op deze server nu uit.",
-        "resumeBody": "Je bent al begonnen met deze opname.",
+        "resumeBody": "Je bent al begonnen met kijken naar deze opname.",
         "resume": "Verder vanaf {{time}}",
         "restart": "Vanaf het begin",
         "fromPreRoll": "Vanaf het begin van de opname (met voorloop)"
@@ -11793,7 +11793,7 @@
       "state": {
         "scheduled": "Gepland",
         "suspended": "Gepauzeerd",
-        "waiting": "Wacht op signaal",
+        "waiting": "Wacht op ontvangst",
         "recording": "Neemt op",
         "completed": "Klaar",
         "incomplete": "Onvolledig",
@@ -11895,14 +11895,14 @@
         "facts": "Gegevens",
         "when": "Wanneer",
         "length": "Lengte",
-        "retention": "Bewaren",
+        "retention": "Bewaartermijn",
         "origin": "Herkomst",
-        "lengthPadded": "{{length}}, waarvan {{pre}} min. voorloop en {{post}} min. naloop",
+        "lengthPadded": "{{length}}, waarvan {{pre}} min voorloop en {{post}} min naloop",
         "sizeSoFar": "tot nu toe {{size}}",
         "play": "Afspelen",
         "resume": "Verder vanaf {{time}}",
         "fromStart": "Vanaf het begin",
-        "retentionAction": "Bewaren",
+        "retentionAction": "Bewaartermijn",
         "stop": "Opname stoppen",
         "delete": "Verwijderen",
         "complete": "Volledig opgenomen.",
@@ -11911,7 +11911,7 @@
         "gapsHatched_one": "{{count, number}} gat gearceerd",
         "gapsHatched_other": "{{count, number}} gaten gearceerd",
         "now": "nu",
-        "legendPadding": "Voor en na het programma",
+        "legendPadding": "Voorloop en naloop",
         "legendGap": "Gat",
         "switched": "Om {{time}} overgeschakeld op een reservebron.",
         "audio": "Geluid: {{names}}",
@@ -11932,9 +11932,9 @@
         "changeTitle": "Opname wijzigen",
         "pre": "Eerder beginnen",
         "post": "Later eindigen",
-        "standard": "Standaard ({{minutes, number}} min.)",
-        "minutes_one": "{{count, number}} min.",
-        "minutes_other": "{{count, number}} min.",
+        "standard": "Standaard ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
         "summary": "Opname van {{from}} tot {{to}}",
         "summarySize": "{{range}} · ongeveer {{size}}",
         "summaryUnknown": "{{range}} · grootte onbekend",
@@ -11978,10 +11978,10 @@
         "kind": "Soort",
         "state": "Toestand",
         "actions": "Acties",
-        "padding": "voorloop {{pre}} · naloop {{post}} min.",
+        "padding": "Voorloop {{pre}} · naloop {{post}} min",
         "noPadding": "zonder voorloop en naloop",
-        "soon_one": "Start over {{count, number}} min.",
-        "soon_other": "Start over {{count, number}} min.",
+        "soon_one": "Start over {{count, number}} min",
+        "soon_other": "Start over {{count, number}} min",
         "warning": "Waarschuwing: {{kind}}",
         "note": "Opmerking: {{kind}}",
         "edit": "Wijzigen",
@@ -12059,8 +12059,8 @@
         "caption": "Opnamen van {{name}}",
         "plannedCaption": "Geplande opnamen van {{name}}",
         "noRecordings": "{{name}} heeft geen opnamen.",
-        "noScheduled": "Niets gepland.",
-        "readOnly": "Alleen {{name}} kan de planning wijzigen.",
+        "noScheduled": "Geen geplande opnamen.",
+        "readOnly": "Alleen {{name}} kan de geplande opnamen wijzigen.",
         "empty": "De profielen {{names}} hebben geen opnamen.",
         "playLabel": "“{{title}}” afspelen",
         "deleteLabel": "“{{title}}” verwijderen"
