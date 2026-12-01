@@ -194,7 +194,10 @@ export function liveEntry(
     case 'live_channel_gone':
       // A deleted channel cancelled appointments of the profile (eighth amendment to question 37).
       return {
-        title: t('notifications.live.channelGone', { channel: values.channel, count: live?.count ?? 1 }),
+        title: t('notifications.live.channelGone', {
+          channel: values.channel,
+          count: live?.count ?? 1,
+        }),
         context,
         icon,
         href: paths.liveRecordings(),
