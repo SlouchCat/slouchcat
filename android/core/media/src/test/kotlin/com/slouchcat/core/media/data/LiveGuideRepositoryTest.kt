@@ -172,7 +172,7 @@ class LiveGuideRepositoryTest {
               {"id":1,"kind":"live_reminder","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","title":"Testsendung","channelId":5,"channelName":"Testsender 5","at":1,"leadMinutes":5}},
               {"id":2,"kind":"live_schedule_moved","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","at":2,"previousAt":1}},
               {"id":3,"kind":"live_reminder_dropped","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JTEST","reason":"missing"}},
-              {"id":4,"kind":"live_recording_done","createdAt":"2026-11-30T19:55:00Z"},
+              {"id":4,"kind":"live_kind_of_a_newer_server","createdAt":"2026-11-30T19:55:00Z"},
               {"id":5,"kind":"new_episode","createdAt":"2026-11-30T19:55:00Z"}
             ],"total":5,"offset":0,"limit":50,"unread":5}""",
         )
@@ -181,7 +181,8 @@ class LiveGuideRepositoryTest {
         assertEquals(LiveInboxTarget.Channel(5), n[0].liveTarget())
         assertEquals(LiveInboxTarget.Reminders, n[1].liveTarget())
         assertEquals(LiveInboxTarget.None, n[2].liveTarget())
-        // A kind of a newer server (stage 5): a general entry without a target, the other kinds stay as they were.
+        // A kind of a newer server: a general entry without a target, the other kinds stay as they were
+        // (the kinds of stage 5 are known since contract 1.52.0).
         assertEquals(Notification.Kind.UNKNOWN_DEFAULT_OPEN_API, n[3].kind)
         assertEquals(LiveInboxTarget.None, n[3].liveTarget())
         assertEquals(NotificationTarget.None, n[3].target())
