@@ -13,14 +13,11 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"github.com/slouchcat/slouchcat/server/internal/api"
 	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
-
-var _ api.LiveRecordingStorageService = (*Recordings)(nil)
 
 // recordings is a server start of the location «Aufnahmen» on the folders and database of the rig.
 func (r *rig) recordings(sandbox bool) *Recordings {
