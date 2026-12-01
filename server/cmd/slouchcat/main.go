@@ -689,6 +689,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			// warning of the running recordings.
 			LiveRecordings: liveSvc.recordings, ProfileLiveUsage: liveSvc.recordings,
 			LiveRecordingStorage: liveSvc.recordingStorage, LiveRecordingAdmin: liveSvc.recordings,
+			// Stage 6: the series and recurring rules of the recordings.
+			LiveRules: liveSvc.recordings.Rules(),
 
 			Integrations: integrationSvc,
 		}),

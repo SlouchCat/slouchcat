@@ -117,13 +117,14 @@ func (l *liveServices) wireTimeshift(o *Options) {
 }
 
 // wireRecordings sets the services of stage 5 in o as main does: the recordings, the use of a
-// profile, the update warning and the location «Aufnahmen».
+// profile, the update warning and the location «Aufnahmen»; stage 6: the rules.
 func (l *liveServices) wireRecordings(o *Options) {
 	if l.recordings == nil {
 		return
 	}
 	o.LiveRecordings, o.ProfileLiveUsage, o.LiveRecordingAdmin, o.LiveRecordingStorage = l.recordings, l.recordings, l.recordings,
 		l.recStorage
+	o.LiveRules = l.recordings.Rules()
 }
 
 // newLiveStorage builds a Manager on the database of f with the folders below base: the cache, the
@@ -396,7 +397,8 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		RemindersPaused: func(ctx context.Context) (bool, error) { return queue.TypePaused(ctx, reminder.JobFire) }}
 	if recorder != nil {
 		so := dvr.ServiceOptions{DB: f.DB, Recorder: recorder, Streams: streams.RecordingStreams(), Space: recStore, Channels: viewer,
-			Programmes: epg.RecordingProgrammes{Guide: guide}, Queue: queue, Logger: log, Location: liveZurich(), Blocked: rights.Blocked,
+			Programmes: epg.RecordingProgrammes{Guide: guide}, Series: epg.RecordingSeries{Guide: guide}, Queue: queue, Logger: log,
+			Location: liveZurich(), Blocked: rights.Blocked,
 			EndPlayback: sess.EndRecording, SingleStream: streams.SingleStream, GOP: streams.GOP}
 		if o.notify != nil {
 			so.Notifier = o.notify
@@ -411,6 +413,10 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		cat.OnChannelChange(func(c catalog.ChannelChange) {
 			if c.Deleted {
 				dvrSvc.ChannelGone(context.Background(), c.ChannelID)
+			}
+			// Stage 6 as in main (liveChannelReturned): a channel visible again plans the rules.
+			if c.Returned && !c.Deleted {
+				go func() { _ = dvrSvc.ExpandChannel(context.Background(), c.ChannelID) }()
 			}
 		})
 		ao.Recordings, ao.Recorder, ao.RecordingStorage, ao.TimeZone = dvrSvc, recorder, recStore, "Europe/Zurich"

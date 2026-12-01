@@ -86,6 +86,8 @@ var (
 	_ live.AdminStorage      = (*storage.Manager)(nil)
 	// Stage 5 (contract 1.52.0): the recordings, their location and the use of an account.
 	_ api.LiveRecordingService        = (*dvr.Service)(nil)
+	_ api.LiveRuleService             = dvr.RuleService{}
+	_ dvr.SeriesGuide                 = epg.RecordingSeries{}
 	_ api.ProfileLiveUsageService     = (*dvr.Service)(nil)
 	_ api.LiveRecordingAdmin          = (*dvr.Service)(nil)
 	_ api.LiveRecordingStorageService = (*storage.Recordings)(nil)
@@ -336,9 +338,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// Stage 5: the planner, the quota and the access of the recordings in the zone of the server.
 	// A deletion of a profile or an account locks new starts (rights.Blocked), a deleted recording
 	// ends the sessions that play it (410), the warning K-7 and the effective warm-up read the
-	// stream management.
+	// stream management. Stage 6: the series rules find their airings in the guide (09 7.1 to 7.3).
 	dvrSvc = dvr.NewService(dvr.ServiceOptions{DB: d.db, Recorder: recorder, Streams: streams.RecordingStreams(), Space: recSpace,
-		Notifier: d.notify, Channels: viewer, Programmes: epg.RecordingProgrammes{Guide: guide}, Queue: d.queue, Logger: d.log,
+		Notifier: d.notify, Channels: viewer, Programmes: epg.RecordingProgrammes{Guide: guide},
+		Series: epg.RecordingSeries{Guide: guide}, Queue: d.queue, Logger: d.log,
 		Location: d.zone, Blocked: rights.Blocked, EndPlayback: sess.EndRecording, SingleStream: streams.SingleStream,
 		GOP: streams.GOP, Sandbox: d.cfg.Sandbox})
 	// The recordings play in live sessions; their service comes after the stream management.
@@ -352,6 +355,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// became a tombstone (deleted, merged, deleted with its source) moves or ends its recordings.
 	rem.OnReconcile(dvrSvc.Reconcile)
 	cat.OnChannelChange(liveChannelGone(dvrSvc))
+	// Stage 6: a channel that is visible again (enabled again, found again by an import) has the rules
+	// that may use it plan again (11 2.1, Z-17); the right «Aufnahmen» coming back plans the rules of
+	// the profile through rights.WithRecordings (dvr.Service.RecordChanged).
+	cat.OnChannelChange(liveChannelReturned(dvrSvc, d.log))
 	containment := model.LiveContainment{Available: st.Available, Reason: transcode.ContainmentReason(st)}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share,
 		Network: liveNetworkMode(d.cfg.LiveNetwork), EPG: epgSvc, Timeshift: pool, Storage: space,
@@ -379,7 +386,8 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// with the cleanup of the reminders, and the cleanup of the programme images.
 	epgSvc.RegisterJobs(d.registry)
 	rem.RegisterJobs(d.registry)
-	// Stage 5: livetv.dvr.retention (hourly) and livetv.dvr.purge.
+	// Stage 5: livetv.dvr.retention (hourly) and livetv.dvr.purge; stage 6: livetv.dvr.expand (daily
+	// and after every reconcile run).
 	dvrSvc.RegisterJobs(d.registry)
 	epgSvc.OnImported(rem.Imported)
 	epgSvc.OnMappingChanged(rem.Imported) // a shift moves the reminders (C3 of the review of stage 2)
