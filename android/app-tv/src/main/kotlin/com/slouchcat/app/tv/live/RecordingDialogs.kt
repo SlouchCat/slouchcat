@@ -71,8 +71,10 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.strings.R
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /*
  * The dialogs of the recordings on the TV (concept 28 stage 5, `14` 5.1, 5.3, 5.4, 5.6, 5.11;
@@ -228,13 +230,17 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
     )
     val sep = stringResource(R.string.format_separator)
     val channel = channels.firstOrNull { it.id == ui.channelId }
-    val day = ui.start?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: LocalDate.now(zone)
+    // Today and the suggested beginning come from [now], never from the clock of the device: late in
+    // the evening the beginning is on the next day (23:40 suggests 00:15 tomorrow, not today).
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val suggested = defaultStart(now, zone)
+    val day = ui.start?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: suggested.toLocalDate()
     val begin = ui.start?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
     val end = ui.end?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
     val startMs = ui.start
-    val defaultName = if (channel != null && startMs != null) stringResource(R.string.live_recordings_manual_defaultName, channel.name, dayText(startMs), clockText(startMs)) else null
+    val defaultName = if (channel != null && startMs != null) stringResource(R.string.live_recordings_manual_defaultName, channel.name, dayText(startMs, today), clockText(startMs)) else null
     fun times(newDay: LocalDate = day, newBegin: LocalTime? = begin, newEnd: LocalTime? = end) {
-        val b = newBegin ?: defaultBegin(now, zone)
+        val b = newBegin ?: suggested.toLocalTime()
         val e = newEnd ?: b.plusHours(1)
         val t = LiveManualTimes.of(newDay, b, e, zone)
         events.onManual(ui.channelId, t.start, t.end, ui.name)
@@ -270,7 +276,6 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     compact = true,
                     modifier = Modifier.firstField(RecordingDialogKeys.CHANNEL).testTag(RecordingDialogKeys.CHANNEL),
                 )
-                val today = LocalDate.now(zone)
                 ChoiceField(
                     stringResource(R.string.live_recordings_manual_date),
                     (0L until DAYS).map { today.plusDays(it) }.let { if (day in it) it else listOf(day) + it },
@@ -281,7 +286,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     modifier = Modifier.testTag(RecordingDialogKeys.DAY),
                 )
                 val quarters = remember { (0 until QUARTERS).map { LocalTime.of(it / 4, (it % 4) * 15) } }
-                val b = begin ?: defaultBegin(now, zone)
+                val b = begin ?: suggested.toLocalTime()
                 ChoiceField(
                     stringResource(R.string.live_recordings_manual_begin),
                     if (b in quarters) quarters else (quarters + b).sorted(),
@@ -388,7 +393,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
         MENU_CHANNEL -> ChannelMenu(channels, ui.channelId, onPick = { picked ->
             menu = null
             if (ui.start == null) {
-                val b = defaultBegin(now, zone)
+                val b = suggested.toLocalTime()
                 val t = LiveManualTimes.of(day, b, b.plusHours(1), zone)
                 events.onManual(picked.id, t.start, t.end, ui.name)
             } else {
@@ -402,11 +407,10 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
     }
 }
 
-/** The next quarter hour after [now] with half an hour to go (the mockup's start of LD-03). */
-private fun defaultBegin(now: Long, zone: ZoneId): LocalTime {
-    val t = Instant.ofEpochMilli(now + HALF_HOUR_MS).atZone(zone).toLocalTime()
-    val minutes = ((t.hour * 60 + t.minute + 14) / 15 * 15) % (24 * 60)
-    return LocalTime.of(minutes / 60, minutes % 60)
+/** The next quarter hour after [now] with half an hour to go (the mockup's start of LD-03), with its day. */
+private fun defaultStart(now: Long, zone: ZoneId): LocalDateTime {
+    val t = Instant.ofEpochMilli(now + HALF_HOUR_MS).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
+    return t.plusMinutes(((QUARTER_MINUTES - t.minute % QUARTER_MINUTES) % QUARTER_MINUTES).toLong())
 }
 
 /** Vorlauf or Nachlauf: «Standard (2 Min.)» first when a programme is planned, then the minutes. */
@@ -677,4 +681,5 @@ private const val MENU_NAME = "name"
 private const val DAYS = 7L
 private const val QUARTERS = 96
 private const val HALF_HOUR_MS = 30 * 60_000L
+private const val QUARTER_MINUTES = 15
 private const val HALF_TURN = 180f
