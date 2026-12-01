@@ -115,6 +115,7 @@ function OverviewContent() {
         },
         containmentTile(t, data?.containment),
         ...(data?.timeshiftStorage ? [timeshiftTile(t, data, data.timeshiftStorage, number)] : []),
+        ...(data?.recordings ? [recordingsTile(t, data, number)] : []),
         ...(counts?.localTargets !== undefined ? [targetsTile(t, data, number)] : []),
       ]}
     />
@@ -159,6 +160,12 @@ function OverviewContent() {
             <AttentionCard overview={data} now={overview.dataUpdatedAt} />
             <IngestsCard ingests={ingests.data?.filter(hasReceiver)} failed={ingests.isError} />
             <EpgCard overview={data} now={overview.dataUpdatedAt} />
+            {data.recordings && (
+              <RecordingsCard
+                overview={data}
+                maxConcurrent={config.data?.recordings?.maxConcurrent}
+              />
+            )}
             <ResourcesCard
               overview={data}
               budgetMb={config.data?.reception.effectiveRingBudgetMb}
@@ -241,6 +248,34 @@ function timeshiftTile(
           }),
     tone: healthTone(health),
     href: `${paths.adminLiveStorage}?tab=storage`,
+  };
+}
+
+/**
+ * «Aufnahmen: 2 laufen · 23 geplant» (stage 5): numbers only, never a title, an account or a
+ * channel (DR-17); its tone follows the location «Aufnahmen», «nicht eingerichtet» before one is
+ * chosen (Z-3).
+ */
+function recordingsTile(t: TFunction, data: LiveOverview, number: Intl.NumberFormat): StripTile {
+  const recordings = data.recordings ?? { running: 0, scheduled: 0 };
+  const health = data.recordingStorage;
+  return {
+    key: 'recordings',
+    label: t('admin.live.overview.strip.recordings'),
+    value: t('admin.live.overview.strip.recordingsValue', {
+      count: recordings.running,
+      number: number.format(recordings.running),
+    }),
+    note: [
+      t('admin.live.overview.strip.recordingsScheduled', {
+        number: number.format(recordings.scheduled),
+      }),
+      health
+        ? t(`admin.live.storage.health.${health}`)
+        : t('admin.live.overview.strip.recordingsNoLocation'),
+    ].join(t('format.separator')),
+    tone: health ? healthTone(health) : 'warning',
+    href: paths.adminLiveStorage,
   };
 }
 
@@ -365,6 +400,55 @@ function AttentionCard({ overview, now }: { overview: LiveOverview; now: number 
       ) : (
         <HintList hints={hints} label={t('admin.live.attention.title')} />
       )}
+    </DashCard>
+  );
+}
+
+/**
+ * «Aufnahmen» (LA-01 item 6, stage 5): how many run and are scheduled in 24 hours, the most at a
+ * time and the location; no title, no account, no channel (15 section 4).
+ */
+function RecordingsCard({
+  overview,
+  maxConcurrent,
+}: {
+  overview: LiveOverview;
+  maxConcurrent: number | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  const recordings = overview.recordings ?? { running: 0, scheduled: 0 };
+  const health = overview.recordingStorage;
+  return (
+    <DashCard
+      icon="disk"
+      title={t('admin.live.overview.recordings.title')}
+      footer={
+        <TextLink href={paths.adminLiveStorage}>
+          {t('admin.live.overview.recordings.open')}
+        </TextLink>
+      }
+    >
+      <FactList
+        facts={[
+          [t('admin.live.overview.recordings.running'), number.format(recordings.running)],
+          [t('admin.live.overview.recordings.scheduled'), number.format(recordings.scheduled)],
+          [
+            t('admin.live.overview.recordings.concurrent'),
+            maxConcurrent === undefined
+              ? '–'
+              : maxConcurrent > 0
+                ? number.format(maxConcurrent)
+                : t('admin.live.storage.dvr.noLimit'),
+          ],
+          [
+            t('admin.live.overview.recordings.location'),
+            health
+              ? t(`admin.live.storage.health.${health}`)
+              : t('admin.live.overview.strip.recordingsNoLocation'),
+          ],
+        ]}
+      />
     </DashCard>
   );
 }
@@ -526,6 +610,15 @@ function ResourcesCard({
                     }),
             ),
           ],
+          // The write queues of the running recordings in memory (stage 5).
+          ...(resources.recordingBytes === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.recordings'),
+                  formatBytes(resources.recordingBytes, locale),
+                ],
+              ] as const)),
           // The cost of preloading, «automatisch» and checks (stage 3, 15 section 3.1 item 7).
           ...(overview.counts.precautionIngests === undefined
             ? []

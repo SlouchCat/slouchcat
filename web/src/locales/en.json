@@ -2562,7 +2562,8 @@
           "channel_deferred": "{{channel}} has been deferred since {{time}}: {{reason}} Slouchcat starts it by itself once there is room.",
           "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
           "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network.",
-          "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}."
+          "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}.",
+          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise the byte budget under “Reception”."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2581,6 +2582,13 @@
           "full": "The storage location “Timeshift” has been full since {{time}}. No new buffers start, live playback carries on.",
           "missing": "The storage location “Timeshift” has been missing since {{time}}. No new buffers start, live playback carries on.",
           "unwritable": "The storage location “Timeshift” has not been writable since {{time}}. No new buffers start, live playback carries on."
+        },
+        "recordingStorage": {
+          "low": "The storage location “Recordings” has been almost full since {{time}}.",
+          "full": "The storage location “Recordings” has been full since {{time}}. Slouchcat records nothing new, running recordings have a gap.",
+          "missing": "The storage location “Recordings” has been missing since {{time}}. Slouchcat writes nowhere else; running recordings have a gap.",
+          "unwritable": "The storage location “Recordings” has not been writable since {{time}}.",
+          "not_set_up": "No storage location is set up for recordings. Until you choose a folder, no recording starts."
         }
       },
       "overview": {
@@ -2606,7 +2614,12 @@
           "ingestsDeferred_other": "{{number}} of them deferred",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} buffer running",
-          "timeshiftNote_other": "{{number}} buffers running"
+          "timeshiftNote_other": "{{number}} buffers running",
+          "recordings": "Recordings",
+          "recordingsValue_one": "{{number}} running",
+          "recordingsValue_other": "{{number}} running",
+          "recordingsScheduled": "{{number}} scheduled",
+          "recordingsNoLocation": "storage location not set up"
         },
         "state": {
           "ready": "Ready",
@@ -2633,7 +2646,8 @@
           "precautionValue_one": "{{number}} receiver without viewers",
           "precautionValue_other": "{{number}} receivers without viewers",
           "timeshift": "Timeshift buffers",
-          "timeshiftOf": "Timeshift buffers: {{usage}}"
+          "timeshiftOf": "Timeshift buffers: {{usage}}",
+          "recordings": "Write queues of the recordings"
         },
         "epg": {
           "title": "Programme data",
@@ -2644,6 +2658,14 @@
           "sources": "Sources",
           "warnings": "Warnings",
           "without": "Active channels without programme data"
+        },
+        "recordings": {
+          "title": "Recordings",
+          "open": "Recordings and storage",
+          "running": "Running now",
+          "scheduled": "Scheduled",
+          "concurrent": "At most at a time",
+          "location": "Storage location"
         }
       },
       "sources": {
@@ -3211,6 +3233,7 @@
           "reason": "Reason",
           "runtime": "Running for",
           "viewers": "Viewers",
+          "recordings": "Recordings",
           "bitrate": "Bit rate",
           "actions": "Actions"
         },
@@ -3280,7 +3303,9 @@
         "nextSource": "Switch source",
         "nextSourceLabel": "{{name}}: switch to the next source",
         "switching": "{{name}} switches to the next source.",
-        "shifted": "time-shifted"
+        "shifted": "time-shifted",
+        "recordingsRunning": "running",
+        "stopRecordings": "Running recordings get a gap."
       },
       "diagnostics": {
         "title": "Monitoring and diagnosis",
@@ -6979,6 +7004,18 @@
           "command": "Run in the deploy folder",
           "deployDir": "<deploy-folder>",
           "files": "If you list the Compose files with -f instead of COMPOSE_FILE, append the same -f list."
+        },
+        "live": {
+          "title": "Recordings are running",
+          "body": "{{what}}. An update interrupts them (a gap of about a minute).",
+          "running_one": "{{count}} recording is running",
+          "running_other": "{{count}} recordings are running",
+          "starting_one": "{{count}} starts within the next 15 minutes",
+          "starting_other": "{{count}} start within the next 15 minutes",
+          "and": ", ",
+          "confirm": "Update anyway",
+          "later": "Later",
+          "changedTitle": "Not updated: recordings are running by now"
         }
       },
       "activity": {
@@ -7777,7 +7814,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Pause and rewind, back to when the viewer tuned in.",
         "timeshiftLocked": "Timeshift needs “Live TV”. Switch on live TV first.",
-        "timeshiftRevoke": "On saving, Slouchcat deletes the running buffers of the profiles. Whoever is watching carries on live."
+        "timeshiftRevoke": "On saving, Slouchcat deletes the running buffers of the profiles. Whoever is watching carries on live.",
+        "recordings": "Recordings",
+        "recordingsHelp": "Private recordings of the profiles, within the quota of the account. The primary profile decides for its profiles.",
+        "recordingsLocked": "Recordings need “Live TV”. Turn on live TV first.",
+        "recordingsRevoke": "Running recordings end as “cancelled”. Scheduled recordings are suspended. Existing recordings stay stored and count towards the quota, but the profiles do not see them until the right comes back.",
+        "revokeA12": "The primary profile can still see and delete the recordings of its profiles with an age limit, but not play them.",
+        "quota": "Quota for recordings in GB",
+        "quotaHelp": "Empty means the default quota of {{size}}. The profiles of the account share it.",
+        "quotaRange": "Enter the quota as a number in GB, at least 0.1, or leave the field empty.",
+        "usage_one": "Recordings: {{used}} of {{quota}} · {{number}} recording",
+        "usage_other": "Recordings: {{used}} of {{quota}} · {{number}} recordings",
+        "overQuota": "{{used}} are in use. New recordings are refused until the account frees space. Nothing is deleted.",
+        "recordingsSummary": "Recordings {{state}} ({{size}})",
+        "recordingsState": "Recordings {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Change quota"
       }
     },
     "backup": {
@@ -7866,7 +7918,8 @@
         "summary": "Sources and channels, no buffers",
         "holds": "Recordings and buffers are not part of the backup. Sources, channels, mappings and schedules are backed up.",
         "secrets": "A backup without secrets empties the sources’ credentials. After a restore you enter the sources’ access again.",
-        "epg": "Programme data live in a file of their own and are loaded again after a restore."
+        "epg": "Programme data live in a file of their own and are loaded again after a restore.",
+        "recordings": "After a restore the scheduled recordings stay. Recordings whose files are missing show at their profile as “files missing”."
       }
     },
     "restart": {
@@ -8564,14 +8617,24 @@
           "trigger": "interval of the EPG source, «Load now», adding a source and «Apply anyway»"
         },
         "livetv_epg_reconcile": {
-          "name": "Adjust reminders to programme changes",
-          "description": "After an import, matches the reminders with the new programme data: moved programmes take their reminder along, vanished ones report it.",
+          "name": "Adjust reminders and recordings to programme changes",
+          "description": "After an import, matches reminders and scheduled recordings with the new programme data: moved programmes take them along, unclear and vanished ones report themselves. Running recordings are only extended.",
           "trigger": "after every import of programme data"
         },
         "livetv_reminder_fire": {
           "name": "Deliver a reminder",
           "description": "Reports a programme before it starts in the bell and on the account's channels.",
           "trigger": "per reminder at the chosen time"
+        },
+        "livetv_dvr_retention": {
+          "name": "Apply the retention of recordings",
+          "description": "Releases recordings for deletion whose retention period the profile chose itself and which has passed. Running, scheduled, currently played and kept recordings stay. A full storage or a full quota never deletes anything.",
+          "trigger": "schedule hourly"
+        },
+        "livetv_dvr_purge": {
+          "name": "Remove the files of deleted recordings",
+          "description": "Removes the files of deleted recordings file by file, only in the locations “Recordings” and only the files of those recordings.",
+          "trigger": "after a profile deleted a recording or its retention period passed"
         }
       },
       "tabs": {
@@ -8605,7 +8668,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates paused",
-      "livetvPause": "Pausing stops imports, checks and reminders, never the reception.",
+      "livetvPause": "Pausing stops imports, checks, reminders and deleting after a retention period, never the reception and never a recording.",
       "filter": {
         "label": "Filter job types by state",
         "all": "All",

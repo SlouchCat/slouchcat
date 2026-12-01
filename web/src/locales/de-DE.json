@@ -219,13 +219,20 @@
           "reminders_paused": "Erinnerungen warten: Die Jobart „Erinnerung zustellen“ ist pausiert.",
           "source_not_permitted_one": "{{count, number}} Sender von „{{source}}“ ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "source_not_permitted_other": "{{count, number}} Sender von „{{source}}“ sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
-          "storage_problem": "Der Speicherort „Timeshift“ meldet seit {{time}} ein Problem."
+          "storage_problem": "Der Speicherort „Timeshift“ meldet seit {{time}} ein Problem.",
+          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe das Byte-Budget unter „Empfang“."
         },
         "storage": {
           "low": "Der Speicherort „Timeshift“ ist seit {{time}} fast voll.",
           "full": "Der Speicherort „Timeshift“ ist seit {{time}} voll. Es entstehen keine neuen Puffer, live läuft weiter.",
           "missing": "Der Speicherort „Timeshift“ fehlt seit {{time}}. Es entstehen keine neuen Puffer, live läuft weiter.",
           "unwritable": "Der Speicherort „Timeshift“ ist seit {{time}} nicht beschreibbar. Es entstehen keine neuen Puffer, live läuft weiter."
+        },
+        "recordingStorage": {
+          "low": "Der Speicherort „Aufnahmen“ ist seit {{time}} fast voll.",
+          "full": "Der Speicherort „Aufnahmen“ ist seit {{time}} voll. Slouchcat nimmt nichts Neues auf, laufende Aufnahmen haben eine Lücke.",
+          "missing": "Der Speicherort „Aufnahmen“ fehlt seit {{time}}. Slouchcat schreibt nirgends sonst hin; laufende Aufnahmen haben eine Lücke.",
+          "unwritable": "Der Speicherort „Aufnahmen“ ist seit {{time}} nicht beschreibbar."
         }
       },
       "sources": {
@@ -856,7 +863,9 @@
         "adminLimit": "„{{name}}“ ist in Seerr Administrator. Seerr gibt Administratoren kein Limit."
       },
       "live": {
-        "timeshiftLocked": "Timeshift braucht „Live-TV“. Schalte zuerst Live-TV ein."
+        "timeshiftLocked": "Timeshift braucht „Live-TV“. Schalte zuerst Live-TV ein.",
+        "recordingsLocked": "Aufnahmen brauchen „Live-TV“. Schalte zuerst Live-TV ein.",
+        "recordingsRevoke": "Laufende Aufnahmen enden als ‚abgebrochen‘. Geplante Aufnahmen ruhen. Vorhandene Aufnahmen bleiben gespeichert und zählen zum Kontingent, sind für die Profile aber nicht sichtbar, bis das Recht zurückkommt."
       }
     },
     "backup": {
@@ -865,6 +874,9 @@
       },
       "create": {
         "withoutHint": "Zugangsdaten wie die Schlüssel für TMDB und Trakt, der E-Mail-Server, der Telegram-Bot und die Web-Push-Schlüssel bleiben draußen. Nach einer Wiederherstellung gibst du sie neu ein. Adressen privater Podcast-Feeds bleiben samt ihrem Zugangscode drin, damit die Abos danach weiterlaufen."
+      },
+      "live": {
+        "recordings": "Nach einer Wiederherstellung bleiben die geplanten Aufnahmen. Aufnahmen, deren Dateien fehlen, stehen bei ihrem Profil als „Dateien fehlen“."
       }
     },
     "announcements": {
@@ -978,6 +990,9 @@
         },
         "livetv_epg_import": {
           "trigger": "Intervall der EPG-Quelle, „Jetzt laden“, das Anlegen einer Quelle und „Trotzdem übernehmen“"
+        },
+        "livetv_dvr_purge": {
+          "description": "Entfernt die Dateien gelöschter Aufnahmen Datei für Datei, nur in den Orten „Aufnahmen“ und nur die Dateien dieser Aufnahmen."
         }
       }
     },

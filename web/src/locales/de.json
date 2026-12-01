@@ -2562,7 +2562,8 @@
           "channel_deferred": "{{channel}} ist seit {{time}} zurückgestellt: {{reason}} Slouchcat startet ihn von selbst, sobald Platz ist.",
           "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
-          "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem."
+          "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem.",
+          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe das Byte-Budget unter «Empfang»."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2581,6 +2582,13 @@
           "full": "Der Speicherort «Timeshift» ist seit {{time}} voll. Es entstehen keine neuen Puffer, live läuft weiter.",
           "missing": "Der Speicherort «Timeshift» fehlt seit {{time}}. Es entstehen keine neuen Puffer, live läuft weiter.",
           "unwritable": "Der Speicherort «Timeshift» ist seit {{time}} nicht beschreibbar. Es entstehen keine neuen Puffer, live läuft weiter."
+        },
+        "recordingStorage": {
+          "low": "Der Speicherort «Aufnahmen» ist seit {{time}} fast voll.",
+          "full": "Der Speicherort «Aufnahmen» ist seit {{time}} voll. Slouchcat nimmt nichts Neues auf, laufende Aufnahmen haben eine Lücke.",
+          "missing": "Der Speicherort «Aufnahmen» fehlt seit {{time}}. Slouchcat schreibt nirgends sonst hin; laufende Aufnahmen haben eine Lücke.",
+          "unwritable": "Der Speicherort «Aufnahmen» ist seit {{time}} nicht beschreibbar.",
+          "not_set_up": "Für Aufnahmen ist kein Speicherort eingerichtet. Bis du einen Ordner wählst, startet keine Aufnahme."
         }
       },
       "overview": {
@@ -2606,7 +2614,12 @@
           "ingestsDeferred_other": "davon {{number}} zurückgestellt",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} Puffer läuft",
-          "timeshiftNote_other": "{{number}} Puffer laufen"
+          "timeshiftNote_other": "{{number}} Puffer laufen",
+          "recordings": "Aufnahmen",
+          "recordingsValue_one": "{{number}} läuft",
+          "recordingsValue_other": "{{number}} laufen",
+          "recordingsScheduled": "{{number}} geplant",
+          "recordingsNoLocation": "Speicherort nicht eingerichtet"
         },
         "state": {
           "ready": "Bereit",
@@ -2633,7 +2646,8 @@
           "precautionValue_one": "{{number}} Eingang ohne Zuschauer",
           "precautionValue_other": "{{number}} Eingänge ohne Zuschauer",
           "timeshift": "Timeshift-Puffer",
-          "timeshiftOf": "Timeshift-Puffer: {{usage}}"
+          "timeshiftOf": "Timeshift-Puffer: {{usage}}",
+          "recordings": "Schreibpuffer der Aufnahmen"
         },
         "epg": {
           "title": "Programmdaten",
@@ -2644,6 +2658,14 @@
           "sources": "Quellen",
           "warnings": "Warnungen",
           "without": "Aktive Sender ohne Programmdaten"
+        },
+        "recordings": {
+          "title": "Aufnahmen",
+          "open": "Aufnahmen und Speicher",
+          "running": "Laufen jetzt",
+          "scheduled": "Geplant",
+          "concurrent": "Höchstens gleichzeitig",
+          "location": "Speicherort"
         }
       },
       "sources": {
@@ -3211,6 +3233,7 @@
           "reason": "Grund",
           "runtime": "Laufzeit",
           "viewers": "Zuschauer",
+          "recordings": "Aufnahmen",
           "bitrate": "Bitrate",
           "actions": "Aktionen"
         },
@@ -3280,7 +3303,9 @@
         "nextSource": "Quelle wechseln",
         "nextSourceLabel": "{{name}}: zur nächsten Quelle wechseln",
         "switching": "{{name}} wechselt zur nächsten Quelle.",
-        "shifted": "zeitversetzt"
+        "shifted": "zeitversetzt",
+        "recordingsRunning": "laufen",
+        "stopRecordings": "Laufende Aufnahmen bekommen eine Lücke."
       },
       "diagnostics": {
         "title": "Überwachung und Diagnose",
@@ -6979,6 +7004,18 @@
           "command": "Im deploy-Ordner ausführen",
           "deployDir": "<deploy-ordner>",
           "files": "Wer die Compose-Dateien mit -f aufzählt statt mit COMPOSE_FILE, hängt dieselbe -f-Liste an."
+        },
+        "live": {
+          "title": "Aufnahmen laufen",
+          "body": "{{what}}. Ein Update unterbricht sie (Lücke von etwa einer Minute).",
+          "running_one": "{{count}} Aufnahme läuft",
+          "running_other": "{{count}} Aufnahmen laufen",
+          "starting_one": "{{count}} beginnt in den nächsten 15 Minuten",
+          "starting_other": "{{count}} beginnen in den nächsten 15 Minuten",
+          "and": ", ",
+          "confirm": "Trotzdem aktualisieren",
+          "later": "Später",
+          "changedTitle": "Nicht aktualisiert: Inzwischen laufen Aufnahmen"
         }
       },
       "activity": {
@@ -7777,7 +7814,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Anhalten und zurückspulen, bis zum eigenen Einschalten.",
         "timeshiftLocked": "Timeshift braucht «Live-TV». Schalte zuerst Live-TV ein.",
-        "timeshiftRevoke": "Beim Speichern löscht Slouchcat die laufenden Puffer der Profile. Wer gerade schaut, schaut live weiter."
+        "timeshiftRevoke": "Beim Speichern löscht Slouchcat die laufenden Puffer der Profile. Wer gerade schaut, schaut live weiter.",
+        "recordings": "Aufnahmen",
+        "recordingsHelp": "Private Aufnahmen der Profile, mit dem Kontingent des Kontos. Das Hauptprofil entscheidet für seine Profile.",
+        "recordingsLocked": "Aufnahmen brauchen «Live-TV». Schalte zuerst Live-TV ein.",
+        "recordingsRevoke": "Laufende Aufnahmen enden als ‹abgebrochen›. Geplante Aufnahmen ruhen. Vorhandene Aufnahmen bleiben gespeichert und zählen zum Kontingent, sind für die Profile aber nicht sichtbar, bis das Recht zurückkommt.",
+        "revokeA12": "Das Hauptprofil kann die Aufnahmen seiner Profile mit Altersgrenze weiter sehen und löschen, aber nicht abspielen.",
+        "quota": "Kontingent für Aufnahmen in GB",
+        "quotaHelp": "Leer gilt das Standard-Kontingent von {{size}}. Die Profile des Kontos teilen es sich.",
+        "quotaRange": "Gib das Kontingent als Zahl in GB ein, mindestens 0,1, oder lass das Feld leer.",
+        "usage_one": "Aufnahmen: {{used}} von {{quota}} · {{number}} Aufnahme",
+        "usage_other": "Aufnahmen: {{used}} von {{quota}} · {{number}} Aufnahmen",
+        "overQuota": "Belegt sind {{used}}. Neue Aufnahmen werden abgelehnt, bis das Konto Platz freigibt. Es wird nichts gelöscht.",
+        "recordingsSummary": "Aufnahmen {{state}} ({{size}})",
+        "recordingsState": "Aufnahmen {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Kontingent ändern"
       }
     },
     "backup": {
@@ -7866,7 +7918,8 @@
         "summary": "Quellen und Sender, keine Puffer",
         "holds": "Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen, Sender, Zuordnungen und Planungen.",
         "secrets": "Eine Sicherung ohne Geheimnisse leert die Zugangsdaten der Quellen. Nach einer Wiederherstellung gibst du die Zugänge der Quellen neu ein.",
-        "epg": "Programmdaten liegen in einer eigenen Datei und werden nach einer Wiederherstellung neu geladen."
+        "epg": "Programmdaten liegen in einer eigenen Datei und werden nach einer Wiederherstellung neu geladen.",
+        "recordings": "Nach einer Wiederherstellung bleiben die geplanten Aufnahmen. Aufnahmen, deren Dateien fehlen, stehen bei ihrem Profil als «Dateien fehlen»."
       }
     },
     "restart": {
@@ -8564,14 +8617,24 @@
           "trigger": "Intervall der EPG-Quelle, «Jetzt laden», das Anlegen einer Quelle und «Trotzdem übernehmen»"
         },
         "livetv_epg_reconcile": {
-          "name": "Erinnerungen an Programmänderungen anpassen",
-          "description": "Gleicht nach einem Import die Erinnerungen mit den neuen Programmdaten ab: Verschobene Sendungen nehmen ihre Erinnerung mit, verschwundene melden sich.",
+          "name": "Erinnerungen und Aufnahmen an Programmänderungen anpassen",
+          "description": "Gleicht nach einem Import Erinnerungen und geplante Aufnahmen mit den neuen Programmdaten ab: Verschobene Sendungen nehmen sie mit, unklare und verschwundene melden sich. Laufende Aufnahmen werden nur verlängert.",
           "trigger": "nach jedem Import von Programmdaten"
         },
         "livetv_reminder_fire": {
           "name": "Erinnerung zustellen",
           "description": "Meldet eine Sendung vor ihrem Beginn in der Glocke und auf den Kanälen des Kontos.",
           "trigger": "je Erinnerung zum gewählten Zeitpunkt"
+        },
+        "livetv_dvr_retention": {
+          "name": "Aufbewahrungsfristen der Aufnahmen anwenden",
+          "description": "Gibt Aufnahmen zum Löschen frei, deren Frist das Profil selbst gewählt hat und abgelaufen ist. Laufende, geplante, gerade abgespielte und behaltene Aufnahmen bleiben. Ein voller Speicher oder ein volles Kontingent löscht nie etwas.",
+          "trigger": "Zeitplan stündlich"
+        },
+        "livetv_dvr_purge": {
+          "name": "Dateien gelöschter Aufnahmen entfernen",
+          "description": "Entfernt die Dateien gelöschter Aufnahmen Datei für Datei, nur in den Orten «Aufnahmen» und nur die Dateien dieser Aufnahmen.",
+          "trigger": "nach dem Löschen einer Aufnahme durch ein Profil oder nach Ablauf ihrer Frist"
         }
       },
       "tabs": {
@@ -8605,7 +8668,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualisierung pausiert",
-      "livetvPause": "Pausieren hält Importe, Prüfungen und Erinnerungen an, nie den Empfang.",
+      "livetvPause": "Pausieren hält Importe, Prüfungen, Erinnerungen und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.",
       "filter": {
         "label": "Jobarten nach Zustand filtern",
         "all": "Alle",

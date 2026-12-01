@@ -3,9 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Chip, Skeleton, Text } from '@/ui';
+import { intlLocale } from '@/i18n';
+import { formatBytes } from '@/lib/format';
+import { paths } from '@/app/paths';
+import { Chip, Skeleton, Text, TextLink } from '@/ui';
 import { ProfileList } from '../../profiles/ProfileList';
 import { manageProfilesQuery } from '../../profiles/queries';
+import { liveConfigQuery } from '../live/queries';
 import type { LibraryOptions } from '../../shared/useLibraryOptions';
 import { AccessForm, type AccessDraft } from './AccessForm';
 import { OwnAccountForm, type OwnAccountDraft } from './OwnAccountForm';
@@ -72,6 +76,7 @@ export function OwnAccountDetail({
         {...draft}
       />
       {account.role === 'admin' && <AdminWishesBlock account={account} />}
+      <RecordingsLine account={account} />
       <section
         ref={profiles}
         id={MY_PROFILES}
@@ -127,6 +132,7 @@ export function OtherAccountDetail({
       <>
         <Text tone="secondary">{t('admin.accounts.access.adminHint')}</Text>
         <AdminWishesBlock account={account} />
+        <RecordingsLine account={account} />
       </>
     );
   } else if (access && libraries.isReady) {
@@ -166,5 +172,35 @@ export function OtherAccountDetail({
         </Text>
       </section>
     </div>
+  );
+}
+
+/**
+ * «Aufnahmen: 142 von 200 GB · 31 Aufnahmen» of an account without the access form (an
+ * administrator's, the own one; LA-22, stage 5): numbers only, never a title. Its quota changes on
+ * «Aufnahmen und Speicher» (LA-16). Nothing on a server without recordings.
+ */
+function RecordingsLine({ account }: { account: AdminAccount }) {
+  const { t, i18n } = useTranslation();
+  const defaultQuota = useQuery(liveConfigQuery).data?.recordings?.defaultQuotaBytes;
+  const live = account.live;
+  // Without an own quota the account has the default one (E-28-39).
+  const quota = live?.quotaBytes ?? defaultQuota;
+  if (live?.usedBytes === undefined || quota === undefined) return null;
+  const locale = intlLocale(i18n.language);
+  return (
+    <p className={styles.chips}>
+      <Text variant="caption">
+        {t('admin.accounts.live.usage', {
+          count: live.recordingsCount ?? 0,
+          number: new Intl.NumberFormat(locale).format(live.recordingsCount ?? 0),
+          used: formatBytes(live.usedBytes, locale),
+          quota: formatBytes(quota, locale),
+        })}
+      </Text>
+      <TextLink href={`${paths.adminLiveStorage}?tab=storage`}>
+        {t('admin.accounts.live.quotaElsewhere')}
+      </TextLink>
+    </p>
   );
 }

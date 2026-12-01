@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { adminArea, adminEntry } from './admin';
-import { overview, stubLive } from './admin-live-stubs';
+import { config, overview, stubLive } from './admin-live-stubs';
 import {
   expectFocusOn,
   expectNoFocusTrap,
@@ -115,6 +115,8 @@ test('a live viewer on «Streams» with the group «Live-TV» @keyboard', async 
 test('an invitation carries «Live-TV» and «Timeshift», off for a new account @keyboard', async ({
   page,
 }) => {
+  // The settings of a server before stage 5 (no recordings), so the switches are the two of it.
+  await stubLive(page, (method, path) => (path === '/config' ? config : undefined));
   // The body of the invitation only; nothing is created on the e2e server.
   let sent: unknown;
   await page.route('**/api/v1/admin/invitations', async (route) => {
@@ -179,6 +181,9 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
       'livetv.epg.import',
       'livetv.epg.reconcile',
       'livetv.reminder.fire',
+      // Stage 5: the retention and the removal of the files of deleted recordings (LA-23).
+      'livetv.dvr.retention',
+      'livetv.dvr.purge',
     ].map((type) => ({
       ...base,
       type,
@@ -193,15 +198,19 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
   const tab = page.getByRole('tab', { name: /^Live-TV/ });
   await tab.click();
   await expect(
-    page.getByText('Pausieren hält Importe, Prüfungen und Erinnerungen an, nie den Empfang.'),
+    page.getByText(
+      'Pausieren hält Importe, Prüfungen, Erinnerungen und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.',
+    ),
   ).toBeVisible();
   const jobs = page.getByRole('table', { name: 'Jobs der Gruppe Live-TV' });
   await expect(jobs).toContainText('Senderliste aktualisieren');
   for (const name of [
     'Programmdaten nach Zeitplan',
     'Programmdaten laden',
-    'Erinnerungen an Programmänderungen anpassen',
+    'Erinnerungen und Aufnahmen an Programmänderungen anpassen',
     'Erinnerung zustellen',
+    'Aufbewahrungsfristen der Aufnahmen anwenden',
+    'Dateien gelöschter Aufnahmen entfernen',
   ])
     await expect(jobs).toContainText(name);
 
@@ -239,6 +248,12 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
   await expect(
     page.getByText(
       'Aufnahmen und Puffer sind nicht Teil der Sicherung. Gesichert werden Quellen, Sender, Zuordnungen und Planungen.',
+    ),
+  ).toBeVisible();
+  // Stage 5: the appointments stay after a restore, recordings without files say so (AK-L-227).
+  await expect(
+    page.getByText(
+      'Nach einer Wiederherstellung bleiben die geplanten Aufnahmen. Aufnahmen, deren Dateien fehlen, stehen bei ihrem Profil als «Dateien fehlen».',
     ),
   ).toBeVisible();
   // Stage 2: the programme data are a file of their own (LA-28, E-28-24 (a)).
