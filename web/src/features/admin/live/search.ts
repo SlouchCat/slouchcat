@@ -159,12 +159,18 @@ export function liveReceptionSearch(search: Record<string, unknown>): { tab?: Re
   return defined({ tab: tab === 'strategy' ? undefined : tab });
 }
 
-/** The tabs of «Timeshift und Speicher» (stage 4): LA-15 and LA-16. */
-export const STORAGE_TABS = ['timeshift', 'storage'] as const;
+/**
+ * The tabs of «Aufnahmen und Speicher»: LA-14 (stage 5), LA-15 and LA-16 (stage 4), in the order
+ * of the concept (15 section 1.1).
+ */
+export const STORAGE_TABS = ['dvr', 'timeshift', 'storage'] as const;
 export type StorageTab = (typeof STORAGE_TABS)[number];
 
-/** What the page keeps in the address: the tab (`?tab=storage`); absent = Timeshift. */
+/**
+ * What the page keeps in the address: the tab (`?tab=storage`); absent = «Aufnahmen», or Timeshift
+ * on a server without recordings (older than stage 5).
+ */
 export function liveStorageSearch(search: Record<string, unknown>): { tab?: StorageTab } {
   const tab = oneOf(STORAGE_TABS, search.tab);
-  return defined({ tab: tab === 'timeshift' ? undefined : tab });
+  return defined({ tab: tab === 'dvr' ? undefined : tab });
 }

@@ -106,6 +106,13 @@ export type LiveStorageValidation = Schemas['LiveStorageValidation'];
 export type LiveStorageRenewal = Schemas['LiveStorageRenewal'];
 export type LiveStorageReserve = Schemas['LiveStorageReserve'];
 export type LiveStorageLocationUpdate = Schemas['LiveStorageLocationUpdate'];
+// Recordings and their storage location «Aufnahmen» (stage 5, contract 1.52.0).
+export type LiveStorageRole = Schemas['LiveStorageRole'];
+export type LiveStorageAccount = Schemas['LiveStorageAccount'];
+export type LiveRecordingConfig = Schemas['LiveRecordingConfig'];
+export type LiveRecordingConfigUpdate = Schemas['LiveRecordingConfigUpdate'];
+export type LiveRetentionSuggestion = Schemas['LiveRetentionSuggestion'];
+export type LiveUpdateImpact = Schemas['LiveUpdateImpact'];
 
 /** One tile of a StatusStrip as the pages build it. */
 export interface StripTile {

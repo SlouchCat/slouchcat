@@ -27,6 +27,7 @@ import type {
   LiveSourceTestRequest,
   LiveSourceWrite,
   LiveStorageLocationUpdate,
+  LiveStorageRole,
 } from './types';
 
 /**
@@ -559,20 +560,32 @@ export const liveStorageCandidatesQuery = queryOptions({
   queryFn: ({ signal }) => request(api.GET('/admin/live/storage/candidates', { signal })),
 });
 
-const TIMESHIFT_ROLE = { params: { path: { role: 'timeshift' } } } as const;
-
-/** Checks a candidate without changing anything (step 2 of «Ort ändern …»). */
-export const validateLiveStorage = (path: string) =>
-  request(api.POST('/admin/live/storage/{role}/validate', { ...TIMESHIFT_ROLE, body: { path } }));
+const ofRole = (role: LiveStorageRole) => ({ params: { path: { role } } }) as const;
 
 /**
- * Moves the location: new buffers go there, running ones stay at the old place. A folder the check
- * answered with a `renewal` goes only with its `confirmation`, after the administrator confirmed it.
+ * Checks a candidate without changing anything (step 2 of «Ort ändern …»), for the location
+ * «Timeshift» or, since stage 5, «Aufnahmen».
  */
-export const setLiveStorage = ({ path, confirmation }: { path: string; confirmation?: string }) =>
+export const validateLiveStorage = (path: string, role: LiveStorageRole = 'timeshift') =>
+  request(api.POST('/admin/live/storage/{role}/validate', { ...ofRole(role), body: { path } }));
+
+/**
+ * Moves the location: new buffers or recordings go there, running ones stay at the old place (an
+ * earlier location «Aufnahmen» stays `read_only` until it is empty). A folder the check answered
+ * with a `renewal` goes only with its `confirmation`, after the administrator confirmed it.
+ */
+export const setLiveStorage = ({
+  path,
+  confirmation,
+  role = 'timeshift',
+}: {
+  path: string;
+  confirmation?: string;
+  role?: LiveStorageRole;
+}) =>
   request(
     api.PUT('/admin/live/storage/{role}', {
-      ...TIMESHIFT_ROLE,
+      ...ofRole(role),
       body: confirmation === undefined ? { path } : { path, confirmation },
     }),
   );
@@ -580,11 +593,39 @@ export const setLiveStorage = ({ path, confirmation }: { path: string; confirmat
 /** Changes the reserve of the location (LTV-019.13); only the sent fields change. */
 export const updateLiveStorageReserve = (
   reserve: NonNullable<LiveStorageLocationUpdate['reserve']>,
-) => request(api.PATCH('/admin/live/storage/{role}', { ...TIMESHIFT_ROLE, body: { reserve } }));
+  role: LiveStorageRole = 'timeshift',
+) => request(api.PATCH('/admin/live/storage/{role}', { ...ofRole(role), body: { reserve } }));
+
+/**
+ * Changes the location «Aufnahmen» (stage 5): its limit «insgesamt höchstens» (`capBytes`, 0 = none)
+ * and its reserve; only the sent fields change.
+ */
+export const updateLiveRecordingStorage = (body: LiveStorageLocationUpdate) =>
+  request(api.PATCH('/admin/live/storage/{role}', { ...ofRole('recordings'), body }));
 
 /** Checks the location in use now, like the server does every minute. */
-export const checkLiveStorage = () =>
-  request(api.POST('/admin/live/storage/{role}/check', TIMESHIFT_ROLE));
+export const checkLiveStorage = (role: LiveStorageRole = 'timeshift') =>
+  request(api.POST('/admin/live/storage/{role}/check', ofRole(role)));
+
+/**
+ * Deletes the orphan files of the locations «Aufnahmen» (stage 5, E-28-45 (A)), only with their
+ * number as `confirm`; a number that changed meanwhile answers 409 `orphans_changed`.
+ */
+export const deleteLiveOrphanRecordings = (confirm: number) =>
+  request(api.DELETE('/admin/live/storage/orphans', { params: { query: { confirm } } }));
 
 /** Deletes the files of ended buffers now; never a running buffer. */
 export const cleanupLiveStorage = () => request(api.POST('/admin/live/storage/cleanup'));
+
+/**
+ * The recording quota of one account (LA-16 «Kontingent ändern …», LA-22): only `live.quotaBytes`
+ * changes, 0 = back to the default quota; a quota below the use is stored (`overQuota`), nothing
+ * is deleted (E-28-46 (a)). Also for an administrator's account.
+ */
+export const setAccountRecordingQuota = (accountId: number, quotaBytes: number) =>
+  request(
+    api.PATCH('/admin/accounts/{id}', {
+      params: { path: { id: accountId } },
+      body: { live: { quotaBytes } },
+    }),
+  );

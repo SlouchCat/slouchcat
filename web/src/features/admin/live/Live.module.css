@@ -644,3 +644,15 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* The share of a quota in «Belegung je Konto» (LA-16, stage 5): the bar and its percent. */
+.share {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-width: 8rem;
+}
+
+.share > [role='progressbar'] {
+  flex: 1;
+}

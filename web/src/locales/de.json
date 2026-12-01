@@ -4356,10 +4356,11 @@
         "stillWaitingAll_other": "Mit den ausgeschalteten sind es {{number}}."
       },
       "storage": {
-        "title": "Timeshift und Speicher",
-        "intro": "Wie weit Zuschauer zurückspulen können, wie viel Platz ihre Puffer belegen und wo sie liegen. Du siehst nur Summen, nie den Puffer eines Profils.",
+        "title": "Aufnahmen und Speicher",
+        "intro": "Wie Aufnahmen und Timeshift arbeiten, wie viel Platz sie belegen und wo sie liegen. Du siehst nur Summen, nie eine Aufnahme oder den Puffer eines Profils.",
         "tabs": {
           "label": "Ansicht",
+          "dvr": "Aufnahmen",
           "timeshift": "Timeshift",
           "storage": "Speicher"
         },
@@ -4456,6 +4457,7 @@
           "timeshiftUsage": "Belegung der Timeshift-Puffer",
           "usageOf": "{{used}} von höchstens {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Aufnahmen",
           "since": "{{state}} seit {{time}}",
           "kind": "Art",
           "kinds": {
@@ -4475,7 +4477,17 @@
           "change": "Ort ändern …",
           "changeCap": "Deckel ändern",
           "none": "Für Timeshift ist kein Speicherort eingerichtet. Neue Zuschauer schauen ohne Zeitversatz. Wähle einen Ordner.",
-          "notResponding": "Antwortet nicht"
+          "notResponding": "Antwortet nicht",
+          "recordingsUsage": "Belegung der Aufnahmen",
+          "usageOn": "{{used}} von {{max}}",
+          "recordingsChecked": "Speicherort «Aufnahmen» geprüft: {{state}}.",
+          "choose": "Ort wählen …",
+          "cap": "Insgesamt höchstens",
+          "noCap": "ohne Grenze",
+          "recordingsNone": "Für Aufnahmen ist noch kein Speicherort eingerichtet. Bis du einen Ordner wählst, startet keine Aufnahme.",
+          "readOnly": "Frühere Orte, nur lesend, bis sie leer sind. Ihre Aufnahmen bleiben abspielbar; Slouchcat verschiebt nichts.",
+          "readOnlyList": "Frühere Orte der Aufnahmen",
+          "readOnlyUsed": "{{size}} Aufnahmen"
         },
         "limits": {
           "title": "Reserve und volle Datenträger",
@@ -4509,7 +4521,24 @@
           "done_one": "{{number}} verwaister Puffer gelöscht ({{size}}).",
           "done_other": "{{number}} verwaiste Puffer gelöscht ({{size}}).",
           "doneNone": "Es gab nichts aufzuräumen.",
-          "notResponding": "Ein Speicherort hat nicht geantwortet. Dort können noch Dateien liegen; Slouchcat räumt sie auf, sobald er wieder antwortet."
+          "notResponding": "Ein Speicherort hat nicht geantwortet. Dort können noch Dateien liegen; Slouchcat räumt sie auf, sobald er wieder antwortet.",
+          "recordingOrphans_one": "Verwaiste Aufnahmedateien: {{number}}",
+          "recordingOrphans_other": "Verwaiste Aufnahmedateien: {{number}}",
+          "recordingTitle": "Verwaiste Aufnahmedateien",
+          "recordingBody": "Dateien in den Orten «Aufnahmen», die zu keiner Aufnahme gehören, zählt Slouchcat nur, jeden Tag und bei «Prüfen». Gelöscht werden sie nur, wenn du es hier bestätigst. Dateien einer Aufnahme rührt es nie an.",
+          "recordingNone": "Keine verwaisten Aufnahmedateien.",
+          "recordingCount_one": "{{number}} verwaiste Datei, {{size}}.",
+          "recordingCount_other": "{{number}} verwaiste Dateien, {{size}}.",
+          "recordingDelete": "Verwaiste Aufnahmedateien löschen …",
+          "recordingAskTitle_one": "{{number}} verwaiste Aufnahmedatei löschen?",
+          "recordingAskTitle_other": "{{number}} verwaiste Aufnahmedateien löschen?",
+          "recordingAsk": "Zusammen {{size}}. Sie gehören zu keiner Aufnahme. Das lässt sich nicht rückgängig machen.",
+          "recordingConfirm": "Endgültig löschen",
+          "recordingDeleted_one": "{{number}} verwaiste Aufnahmedatei gelöscht ({{size}}).",
+          "recordingDeleted_other": "{{number}} verwaiste Aufnahmedateien gelöscht ({{size}}).",
+          "recordingChanged_one": "Nichts gelöscht: Die Zahl hat sich geändert, jetzt ist es {{number}} Datei. Prüfe sie und lösche noch einmal.",
+          "recordingChanged_other": "Nichts gelöscht: Die Zahl hat sich geändert, jetzt sind es {{number}} Dateien. Prüfe sie und lösche noch einmal.",
+          "recordingSandbox": "Im Testbetrieb löscht Slouchcat ausserhalb des Cache-Ordners nichts."
         },
         "move": {
           "title": "Speicherort «Timeshift» ändern",
@@ -4635,7 +4664,162 @@
             "markerWarn": "Dann wähle einen anderen Ordner. Bestätige nur, wenn ihn niemand mehr braucht.",
             "rowDrive": "Ob es das richtige Laufwerk ist, lässt sich nicht beweisen.",
             "rowMarker": "Der Ordner trägt die Markerdatei eines anderen Speicherorts."
+          },
+          "recordings": {
+            "title": "Speicherort «Aufnahmen» ändern",
+            "titleFirst": "Speicherort «Aufnahmen» wählen",
+            "renewTitle": "Speicherort «Aufnahmen» neu einrichten",
+            "folders": "Ordner für Aufnahmen",
+            "folderHelp": "Zur Wahl stehen die Ordner, die im Container beschreibbar eingebunden sind. Für Aufnahmen eignet sich ein grosser Datenträger. Slouchcat prüft den gewählten Ordner, bevor sich etwas ändert.",
+            "sandbox": "Dieser Server ist eine Kopie. Damit er keine Ordner des Originals anfasst, dürfen Aufnahmen hier nur im Cache-Ordner des Servers liegen.",
+            "contentsStep": "Bestehende Aufnahmen",
+            "renewContentsStep": "Was geschieht",
+            "contents": "Neue Aufnahmen gehen an den neuen Ort; eine laufende schreibt am alten zu Ende. Bestehende Aufnahmen bleiben am alten Ort abspielbar. Der alte Ort bleibt «nur lesen» eingetragen, bis er leer ist. Slouchcat verschiebt keine Aufnahme.",
+            "contentsFirst": "Noch gibt es keinen Ort für Aufnahmen. Ab jetzt gehen alle neuen Aufnahmen in diesen Ordner.",
+            "stays": "Bleibt am alten Ort",
+            "confirm": "Neue Aufnahmen gehen ab jetzt in diesen Ordner:",
+            "done": "Neue Aufnahmen gehen jetzt nach {{path}}.",
+            "renewContents": "Slouchcat legt in diesem Ordner eine neue Markerdatei an, eine kleine Datei, an der es den Ordner wiedererkennt. Danach schreibt es wieder in diesen Ordner.",
+            "renewConfirm": "Slouchcat richtet den Ort für Aufnahmen in diesem Ordner neu ein:",
+            "renewDone": "Der Ort für Aufnahmen ist in {{path}} neu eingerichtet.",
+            "tmpfs": "Aufnahmen in einer RAM-Disk belegen Arbeitsspeicher und gehen bei einem Neustart verloren. Für Aufnahmen ist ein Datenträger besser.",
+            "sameTitle": "Derselbe Ort wie Timeshift",
+            "same": "Dieser Ordner dient schon als Speicherort «Timeshift». Das geht, beide teilen sich dann den Platz."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Für Aufnahmen ist kein Speicherort eingerichtet",
+            "body": "Bis du einen Ordner wählst, startet keine Aufnahme: Geplante Aufnahmen schlagen zur Startzeit fehl, Sofortaufnahmen werden abgelehnt. Slouchcat wählt nie selbst einen Ort."
+          },
+          "low": {
+            "title": "Der Speicherort «Aufnahmen» ist fast voll",
+            "body": "Der freie Platz nähert sich der Reserve. Gib Platz frei oder wähle einen grösseren Datenträger. Noch nimmt Slouchcat normal auf."
+          },
+          "full": {
+            "title": "Der Speicherort «Aufnahmen» ist voll",
+            "body": "Der freie Platz hat die Reserve erreicht. Slouchcat nimmt nichts Neues auf, laufende Aufnahmen bekommen eine Lücke. Es löscht nichts von sich aus. Die betroffenen Profile und ihr Hauptprofil bekommen eine Meldung. Gib Platz frei: Danach geht es von selbst weiter."
+          },
+          "missing": {
+            "title": "Der Speicherort «Aufnahmen» fehlt",
+            "body": "Slouchcat findet den Ordner, seine Markerdatei (an ihr erkennt Slouchcat den Ordner wieder) oder den bisherigen Datenträger nicht. Vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt nicht auf die Platte darunter und in keinen anderen Ordner: Laufende Aufnahmen bekommen eine Lücke, neue starten nicht. Fehlt ein Laufwerk, hänge es zuerst ein; Slouchcat prüft alle 30 Sekunden und schreibt dann weiter."
+          },
+          "unwritable": {
+            "title": "Der Speicherort «Aufnahmen» ist nicht beschreibbar",
+            "body": "Slouchcat kann im Ordner keine Dateien anlegen und weicht in keinen anderen Ordner aus. Laufende Aufnahmen bekommen eine Lücke, neue starten nicht. Prüfe die Rechte des Ordners."
+          },
+          "notResponding": {
+            "title": "Der Speicherort «Aufnahmen» antwortet nicht",
+            "body": "Der Datenträger antwortet seit über 20 Sekunden nicht, zum Beispiel eine hängende Netzfreigabe. Solange schreibt Slouchcat keine neuen Teile; laufende Aufnahmen bekommen eine Lücke."
+          }
+        },
+        "dvr": {
+          "missing": "Dieser Server liefert keine Einstellungen für Aufnahmen.",
+          "principleTitle": "So arbeiten Aufnahmen",
+          "principleSummary": "Originalqualität, privat je Profil, Kontingent je Konto",
+          "principle": {
+            "quality": "Aufnahmen speichern das Signal in Originalqualität, ohne Neucodierung. Alle empfangenen Ton- und Untertitelspuren bleiben erhalten.",
+            "retention": "Die Aufbewahrung ist nur ein Vorschlag, den das Formular einer neuen Aufnahme vorfüllt. Gelöscht wird automatisch nur, was ein Profil selbst eingestellt hat.",
+            "quota": "Ist das Kontingent eines Kontos voll, nimmt Slouchcat nicht auf und meldet es dem Profil und dem Hauptprofil. Eine laufende Aufnahme läuft zu Ende, auch wenn sie dabei über das Kontingent wächst; danach werden neue abgelehnt.",
+            "unattended": "Aufnahmen laufen auch, wenn niemand angemeldet ist. Titel, Sender und Zeiten fremder Aufnahmen siehst du als Administrator nie."
+          },
+          "figures": "Aufnahmen in Zahlen",
+          "running": "Laufen jetzt",
+          "scheduled": "Geplant",
+          "concurrent": "Höchstens gleichzeitig",
+          "noLimit": "Keine Grenze",
+          "ownLimit": "Grenze",
+          "card": "Vorgaben für Aufnahmen",
+          "pre": "Standard-Vorlauf",
+          "preHelp": "So früh vor dem Beginn startet eine neue Aufnahme. Jede Aufnahme behält den Wert, mit dem sie angelegt wurde.",
+          "post": "Standard-Nachlauf",
+          "postHelp": "So lange nach dem Ende läuft eine neue Aufnahme weiter.",
+          "noPadding": "Keiner",
+          "retention": "Vorschlag für die Aufbewahrung",
+          "retentionHelp": "Nur ein Vorschlag. Jedes Profil wählt die Frist je Aufnahme selbst.",
+          "retentionForever": "Bis das Profil löscht",
+          "retentionDays_one": "{{count}} Tag",
+          "retentionDays_other": "{{count}} Tage",
+          "instant": "Längste Sofortaufnahme «bis ich stoppe»",
+          "instantHelp": "Danach endet eine Sofortaufnahme von selbst.",
+          "followEpg": "Geplante Aufnahmen an Programmänderungen anpassen",
+          "followEpgHelp": "Laufende Aufnahmen werden verlängert, nie gekürzt.",
+          "warmup": "Aufwärmzeit in Sekunden",
+          "warmupHelp": "Der Empfang startet {{seconds}} Sekunden vor Beginn des Vorlaufs, damit das erste Bild pünktlich da ist.",
+          "warmupRange": "Gib die Aufwärmzeit als ganze Zahl von {{min}} bis {{max}} Sekunden ein.",
+          "maxConcurrent": "Höchstzahl gleichzeitiger Aufnahmen",
+          "maxConcurrentHelp": "Schützt die Hardware, nicht den Anbieter. Ist die Zahl erreicht, startet eine weitere Aufnahme nicht und wird mit «Server ausgelastet» gemeldet. Eine laufende Aufnahme endet nie deswegen.",
+          "maxConcurrentNumber": "Höchstens gleichzeitig",
+          "concurrentRange": "Gib die Höchstzahl als ganze Zahl von 1 bis {{max}} ein.",
+          "timeZone": "Zeitzone des Servers",
+          "timeZoneHelp": "In dieser Zeitzone plant Slouchcat. Nur Anzeige.",
+          "rights": "Wer aufnehmen darf",
+          "rightsHelp": "Das legst du je Konto fest, mit dem Kontingent; das Hauptprofil entscheidet für seine Profile.",
+          "rightsValue_one": "{{number}} von {{count}} Konto mit Live-TV",
+          "rightsValue_other": "{{number}} von {{count}} Konten mit Live-TV",
+          "toStorage": "Speicherort, Grenzen und Standard-Kontingent unter «Speicher»",
+          "saved": "Vorgaben für Aufnahmen gespeichert. Bereits geplante Aufnahmen behalten ihre Werte."
+        },
+        "recordingLimits": {
+          "title": "Aufnahmen",
+          "timeshift": "Timeshift",
+          "cap": "Aufnahmen insgesamt höchstens",
+          "capHelp": "Alle Konten zusammen. Ohne Grenze gilt nur der freie Platz über der Reserve.",
+          "capNone": "Ohne Grenze",
+          "capOwn": "Eigene Grenze",
+          "capGb": "Grenze für Aufnahmen in GB",
+          "noLocation": "Grenze und Reserve stellst du ein, sobald ein Speicherort für Aufnahmen eingerichtet ist.",
+          "quota": "Standard-Kontingent je Konto in GB",
+          "quotaHelp": "Ab Werk 20 GB, rund 5,5 Stunden HD bei 8 Mbit/s. Gilt für jedes Konto ohne eigenes Kontingent.",
+          "gbRange": "Gib die GB als Zahl ein, mindestens {{min}}.",
+          "saved": "Grenzen für Aufnahmen gespeichert."
+        },
+        "recordingReserve": {
+          "bytes": "Mindestens frei lassen: Aufnahmen, in GB",
+          "bytesHelp": "Ab Werk 20 GB. Frei bleibt der grössere der beiden Werte.",
+          "pct": "Mindestens frei lassen: Aufnahmen, in % des Datenträgers",
+          "pctHelp": "Ab Werk 5 %. Eine ganze Zahl von 0 bis 50.",
+          "noRoomTitle": "Über dieser Reserve bleibt kein Platz für Aufnahmen",
+          "noRoom": "Neue Aufnahmen starten dann nicht, laufende bekommen eine Lücke.",
+          "noneTitle": "Keine Reserve",
+          "none": "Mit 0 GB und 0 % dürfen Aufnahmen den Datenträger ganz füllen. Dann fehlt der Platz für alles andere auf diesem Datenträger."
+        },
+        "usage": {
+          "title": "Belegung je Konto",
+          "caption": "Belegung der Aufnahmen je Konto",
+          "account": "Konto",
+          "quota": "Kontingent",
+          "used": "Belegt",
+          "share": "Anteil",
+          "shareOf": "{{email}}: Anteil am Kontingent",
+          "recordings": "Aufnahmen",
+          "forecast": "Geplant in 7 Tagen",
+          "forecastValue": "ca. {{size}}",
+          "state": "Zustand",
+          "states": {
+            "ok": "In Ordnung",
+            "high": "Ab 90 %",
+            "full": "Voll"
+          },
+          "actions": "Aktionen",
+          "change": "Kontingent ändern …",
+          "changeLabel": "Kontingent von {{email}} ändern",
+          "empty": "Noch hat kein Konto Aufnahmen. Sobald ein Konto mit dem Recht «Aufnahmen» aufnimmt, steht hier seine Belegung. Rechte und Kontingent stellst du bei den Konten ein.",
+          "sums": "Zugeteilt {{assigned}} · belegt {{used}}.",
+          "sumsOf": "Zugeteilt {{assigned}} von {{room}} · belegt {{used}}.",
+          "privacy": "Titel, Profile, Sender und Zeiten der Aufnahmen siehst du nicht.",
+          "overbookedTitle": "Die Kontingente übersteigen den Speicher",
+          "overbooked": "Das ist erlaubt, solange nicht alle Konten ihr Kontingent füllen. Ist der Speicher voll, nimmt Slouchcat nichts Neues auf und löscht nichts von sich aus.",
+          "dialogTitle": "Kontingent von {{email}}",
+          "dialogLead_one": "Die Aufnahmen belegen jetzt {{size}} ({{number}} Aufnahme). Mehr siehst du als Administrator nicht.",
+          "dialogLead_other": "Die Aufnahmen belegen jetzt {{size}} ({{number}} Aufnahmen). Mehr siehst du als Administrator nicht.",
+          "quotaGb": "Kontingent in GB",
+          "quotaHelp": "Die Profile des Kontos teilen sich das Kontingent. Leer gilt das Standard-Kontingent von {{size}}.",
+          "quotaRange": "Gib das Kontingent als Zahl in GB ein, mindestens {{min}}, oder lass das Feld leer.",
+          "belowTitle": "Unter der heutigen Belegung",
+          "below": "Belegt sind {{used}}. Neue Aufnahmen werden abgelehnt, bis das Konto Platz freigibt. Laufende Aufnahmen laufen zu Ende. Es wird nichts gelöscht.",
+          "save": "Speichern",
+          "saved": "Kontingent von {{email}}: {{size}}."
         }
       }
     },
@@ -6585,7 +6769,7 @@
         "title": "Empfang"
       },
       "liveStorage": {
-        "title": "Timeshift und Speicher"
+        "title": "Aufnahmen und Speicher"
       }
     },
     "server": {

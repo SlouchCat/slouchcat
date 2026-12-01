@@ -12,6 +12,10 @@ import type {
   LiveStorageLocationUpdate,
   LiveStorageRenewal,
   LiveStorageReserve,
+  LiveRecordingConfig,
+  LiveRecordingConfigUpdate,
+  LiveRetentionSuggestion,
+  LiveStorageRole,
   LiveTimeshiftConfigUpdate,
   LiveTimeshiftMinutes,
 } from './types';
@@ -193,8 +197,23 @@ export const reserveOn = (reserve: LiveStorageReserve, totalBytes: number) =>
 /** The location of the role «Timeshift»; none while its set-up failed. */
 export const timeshiftLocation = (
   storage: LiveStorage | undefined,
+): LiveStorageLocation | undefined => activeLocation(storage, 'timeshift');
+
+/**
+ * The location of a role in use; for «Aufnahmen» (stage 5) not an earlier one that is `read_only`
+ * until its recordings are gone (E-28-51 (A)). None while none is chosen (Z-3).
+ */
+export const activeLocation = (
+  storage: LiveStorage | undefined,
+  role: LiveStorageRole,
 ): LiveStorageLocation | undefined =>
-  storage?.locations.find((location) => location.role === 'timeshift');
+  storage?.locations.find((location) => location.role === role && location.status !== 'read_only');
+
+/** The earlier locations «Aufnahmen» that keep their recordings, only to read (E-28-51 (A)). */
+export const readOnlyLocations = (storage: LiveStorage | undefined): LiveStorageLocation[] =>
+  storage?.locations.filter(
+    (location) => location.role === 'recordings' && location.status === 'read_only',
+  ) ?? [];
 
 /** The most all buffers can take on the volume: what is free and what they take, less the reserve. */
 export const roomFor = (location: LiveStorageLocation) =>
@@ -391,3 +410,162 @@ export const recheckAfter = (error: unknown): boolean => {
   const path = fieldError(error, 'path');
   return path !== undefined && path.code !== 'not_candidate';
 };
+
+// LA-14 «Aufnahmen» (stage 5, 15 section 3.14, AK-L-214): the defaults of new recordings.
+
+/** «Standard-Vorlauf» and «Standard-Nachlauf» in minutes (15 3.14). */
+export const PRE_MINUTES = [0, 1, 2, 5, 10, 15, 30] as const;
+export const POST_MINUTES = [0, 5, 10, 15, 30, 60] as const;
+/** «Vorschlag für die Aufbewahrung» in days; 0 = «bis das Profil löscht» (E-28-47 (a)). */
+export const RETENTIONS = [7, 14, 30, 90, 0] as const satisfies readonly LiveRetentionSuggestion[];
+/** «Längste Sofortaufnahme» in hours (1 to 12, 11 1). */
+export const INSTANT_HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
+export const WARMUP_MIN = 10;
+export const WARMUP_MAX = 120;
+export const CONCURRENT_MAX = 100;
+
+/**
+ * The values of a choice with the one in force: a server may hold a value outside the list (the
+ * range of the contract is wider), and the field shows it instead of another one.
+ */
+export const withValue = (values: readonly number[], value: number): number[] =>
+  values.includes(value) ? [...values] : [...values, value].sort((a, b) => a - b);
+
+/** What LA-14 holds before «Speichern»; the numbers to type as typed. */
+export interface DvrDraft {
+  preMinutes: number;
+  postMinutes: number;
+  retention: LiveRetentionSuggestion;
+  instantMaxHours: number;
+  followEpg: boolean;
+  warmup: string;
+  limit: 'none' | 'own';
+  maxConcurrent: string;
+}
+
+export const dvrDraftOf = (stored: LiveRecordingConfig): DvrDraft => ({
+  preMinutes: stored.preMinutes,
+  postMinutes: stored.postMinutes,
+  retention: stored.retentionSuggestionDays,
+  instantMaxHours: stored.instantMaxHours,
+  followEpg: stored.followEpg,
+  warmup: String(stored.warmupSeconds),
+  limit: stored.maxConcurrent > 0 ? 'own' : 'none',
+  maxConcurrent: String(stored.maxConcurrent > 0 ? stored.maxConcurrent : 4),
+});
+
+/** A whole number from `min` to `max` as typed; undefined otherwise. */
+export function parseWhole(text: string, min: number, max: number): number | undefined {
+  if (!/^\d{1,4}$/.test(text)) return undefined;
+  const value = Number(text);
+  return value >= min && value <= max ? value : undefined;
+}
+
+export const warmupOf = (draft: DvrDraft) => parseWhole(draft.warmup, WARMUP_MIN, WARMUP_MAX);
+export const concurrentOf = (draft: DvrDraft) =>
+  draft.limit === 'none' ? 0 : parseWhole(draft.maxConcurrent, 1, CONCURRENT_MAX);
+
+export const dvrValid = (draft: DvrDraft) =>
+  warmupOf(draft) !== undefined && concurrentOf(draft) !== undefined;
+
+/** What differs from the stored settings; only these fields are sent (0 = no limit). */
+export function dvrChanges(
+  stored: LiveRecordingConfig,
+  draft: DvrDraft,
+): LiveRecordingConfigUpdate {
+  const changes: LiveRecordingConfigUpdate = {};
+  if (draft.preMinutes !== stored.preMinutes) changes.preMinutes = draft.preMinutes;
+  if (draft.postMinutes !== stored.postMinutes) changes.postMinutes = draft.postMinutes;
+  if (draft.retention !== stored.retentionSuggestionDays)
+    changes.retentionSuggestionDays = draft.retention;
+  if (draft.instantMaxHours !== stored.instantMaxHours)
+    changes.instantMaxHours = draft.instantMaxHours;
+  if (draft.followEpg !== stored.followEpg) changes.followEpg = draft.followEpg;
+  const warmup = warmupOf(draft);
+  if (warmup !== undefined && warmup !== stored.warmupSeconds) changes.warmupSeconds = warmup;
+  const concurrent = concurrentOf(draft);
+  if (concurrent !== undefined && concurrent !== stored.maxConcurrent)
+    changes.maxConcurrent = concurrent;
+  return changes;
+}
+
+/** The draft differs from what the server holds; a number that cannot be saved counts too. */
+export const dvrDirty = (stored: LiveRecordingConfig | undefined, draft: DvrDraft | null) =>
+  stored !== undefined &&
+  draft !== null &&
+  (!dvrValid(draft) || Object.keys(dvrChanges(stored, draft)).length > 0);
+
+// LA-16 «Grenzen» of the recordings (stage 5, 15 section 3.16): the limit «insgesamt höchstens»
+// and the reserve of the location in use, and the default quota of a new account (E-28-39).
+
+/** What the limits of the recordings hold before «Speichern», as typed. */
+export interface RecordingLimitsDraft {
+  cap: 'none' | 'own';
+  capGb: string;
+  /** The reserve of the location in use; absent while none is set up. */
+  reserve?: ReserveDraft;
+  quotaGb: string;
+}
+
+/** What the limits of the recordings are now. */
+export interface RecordingLimits {
+  /** The location «Aufnahmen» in use, with its limit and reserve; none before it is chosen. */
+  location: LiveStorageLocation | undefined;
+  defaultQuotaBytes: number;
+}
+
+export const recordingLimitsDraftOf = (
+  { location, defaultQuotaBytes }: RecordingLimits,
+  locale: string,
+): RecordingLimitsDraft => ({
+  cap: location && location.capBytes > 0 ? 'own' : 'none',
+  capGb: location && location.capBytes > 0 ? gbText(location.capBytes, locale) : '',
+  ...(location?.reserve ? { reserve: reserveDraftOf(location.reserve, locale) } : {}),
+  quotaGb: gbText(defaultQuotaBytes, locale),
+});
+
+export const recordingLimitsValid = (draft: RecordingLimitsDraft) =>
+  (draft.cap === 'none' || parseGb(draft.capGb) !== undefined) &&
+  (draft.reserve === undefined || reserveValid(draft.reserve)) &&
+  parseGb(draft.quotaGb) !== undefined;
+
+/** A number of GB as typed differs from the bytes in force, beyond the three decimals it shows. */
+const changedGb = (bytes: number | undefined, stored: number) =>
+  bytes !== undefined && bytes !== stored && bytes !== parseGb(gbText(stored, 'en'));
+
+/** What differs: the location (`capBytes`, `reserve`) and the settings (`defaultQuotaBytes`). */
+export function recordingLimitsChanges(
+  stored: RecordingLimits,
+  draft: RecordingLimitsDraft,
+): { storage: LiveStorageLocationUpdate; quota?: number } {
+  const storage: LiveStorageLocationUpdate = {};
+  const location = stored.location;
+  if (location) {
+    const cap = draft.cap === 'none' ? 0 : parseGb(draft.capGb);
+    if (
+      cap !== undefined &&
+      (cap === 0 ? location.capBytes !== 0 : changedGb(cap, location.capBytes))
+    )
+      storage.capBytes = cap;
+    if (draft.reserve && location.reserve) {
+      const reserve = reserveChanges(location.reserve, draft.reserve);
+      if (Object.keys(reserve).length > 0) storage.reserve = reserve;
+    }
+  }
+  const quota = parseGb(draft.quotaGb);
+  return changedGb(quota, stored.defaultQuotaBytes) ? { storage, quota } : { storage };
+}
+
+export const recordingLimitsDirty = (
+  stored: RecordingLimits | undefined,
+  draft: RecordingLimitsDraft | null,
+): boolean => {
+  if (stored === undefined || draft === null) return false;
+  if (!recordingLimitsValid(draft)) return true;
+  const { storage, quota } = recordingLimitsChanges(stored, draft);
+  return Object.keys(storage).length > 0 || quota !== undefined;
+};
+
+/** The share of the quota an account takes, 0 … 100 and more (a recording that ran on). */
+export const quotaShare = (usedBytes: number, quotaBytes: number) =>
+  quotaBytes > 0 ? (usedBytes * 100) / quotaBytes : usedBytes > 0 ? 100 : 0;

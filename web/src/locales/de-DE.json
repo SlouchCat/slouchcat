@@ -511,7 +511,8 @@
         "location": {
           "startBufferHelp": "Der Startpuffer liegt immer im Arbeitsspeicher. Einstellbar ist nur seine Größe, einen Speicherort gibt es nicht.",
           "changeSize": "Größe ändern",
-          "checked": "Speicherort „Timeshift“ geprüft: {{state}}."
+          "checked": "Speicherort „Timeshift“ geprüft: {{state}}.",
+          "recordingsChecked": "Speicherort „Aufnahmen“ geprüft: {{state}}."
         },
         "limits": {
           "reserve": "Die Reserve ist der Platz, der auf dem Datenträger immer frei bleibt, damit der Server und andere Programme weiterarbeiten. Du stellst sie unter „Grenzen“ ein, ab Werk der größere Wert aus 5 GB und 5 % des Datenträgers. Darunter schreibt Slouchcat keine neuen Pufferteile: Es kürzt die größten Puffer, nie unter 5 Minuten, und reicht das nicht, enden einzelne Puffer."
@@ -528,7 +529,48 @@
           },
           "renew": {
             "title": "Speicherort „Timeshift“ neu einrichten"
+          },
+          "recordings": {
+            "title": "Speicherort „Aufnahmen“ ändern",
+            "titleFirst": "Speicherort „Aufnahmen“ wählen",
+            "renewTitle": "Speicherort „Aufnahmen“ neu einrichten",
+            "folderHelp": "Zur Wahl stehen die Ordner, die im Container beschreibbar eingebunden sind. Für Aufnahmen eignet sich ein großer Datenträger. Slouchcat prüft den gewählten Ordner, bevor sich etwas ändert.",
+            "contents": "Neue Aufnahmen gehen an den neuen Ort; eine laufende schreibt am alten zu Ende. Bestehende Aufnahmen bleiben am alten Ort abspielbar. Der alte Ort bleibt „nur lesen“ eingetragen, bis er leer ist. Slouchcat verschiebt keine Aufnahme.",
+            "same": "Dieser Ordner dient schon als Speicherort „Timeshift“. Das geht, beide teilen sich dann den Platz."
           }
+        },
+        "recordingProblem": {
+          "low": {
+            "title": "Der Speicherort „Aufnahmen“ ist fast voll",
+            "body": "Der freie Platz nähert sich der Reserve. Gib Platz frei oder wähle einen größeren Datenträger. Noch nimmt Slouchcat normal auf."
+          },
+          "full": {
+            "title": "Der Speicherort „Aufnahmen“ ist voll"
+          },
+          "missing": {
+            "title": "Der Speicherort „Aufnahmen“ fehlt"
+          },
+          "unwritable": {
+            "title": "Der Speicherort „Aufnahmen“ ist nicht beschreibbar"
+          },
+          "notResponding": {
+            "title": "Der Speicherort „Aufnahmen“ antwortet nicht"
+          }
+        },
+        "dvr": {
+          "instant": "Längste Sofortaufnahme „bis ich stoppe“",
+          "maxConcurrentHelp": "Schützt die Hardware, nicht den Anbieter. Ist die Zahl erreicht, startet eine weitere Aufnahme nicht und wird mit „Server ausgelastet“ gemeldet. Eine laufende Aufnahme endet nie deswegen.",
+          "toStorage": "Speicherort, Grenzen und Standard-Kontingent unter „Speicher“"
+        },
+        "recordingReserve": {
+          "bytesHelp": "Ab Werk 20 GB. Frei bleibt der größere der beiden Werte."
+        },
+        "usage": {
+          "empty": "Noch hat kein Konto Aufnahmen. Sobald ein Konto mit dem Recht „Aufnahmen“ aufnimmt, steht hier seine Belegung. Rechte und Kontingent stellst du bei den Konten ein."
+        },
+        "cleanup": {
+          "recordingBody": "Dateien in den Orten „Aufnahmen“, die zu keiner Aufnahme gehören, zählt Slouchcat nur, jeden Tag und bei „Prüfen“. Gelöscht werden sie nur, wenn du es hier bestätigst. Dateien einer Aufnahme rührt es nie an.",
+          "recordingSandbox": "Im Testbetrieb löscht Slouchcat außerhalb des Cache-Ordners nichts."
         }
       }
     },
