@@ -12,8 +12,10 @@ SELECT * FROM live_recording_rules WHERE id = @id;
 SELECT id FROM live_recording_rules WHERE state = 'active' ORDER BY id;
 
 -- name: DvxProfileRules :many
--- The active rules of a profile (the right came back, 11 2.1).
-SELECT id FROM live_recording_rules WHERE profile_id = @profile_id AND state = 'active' ORDER BY id;
+-- The active rules of a profile of the account (the right came back, 11 2.1).
+SELECT id FROM live_recording_rules
+WHERE profile_id = @profile_id AND account_id = @account_id AND state = 'active'
+ORDER BY id;
 
 -- name: DvxChannelRules :many
 -- The active rules that may use a channel again (it is visible again, 11 2.1): its own rules and the
@@ -82,11 +84,13 @@ DELETE FROM live_recordings
 WHERE id = @id AND rule_id = @rule_id AND state = 'scheduled' AND core_start - pre_minutes * 60000 > @now;
 
 -- name: DvxRetime :execrows
--- An appointment of a changed recurring rule takes the new times (interpretation Z-10): only in the
--- state scheduled and before its pre-roll, with rev + 1 (RD-15).
+-- An appointment of a changed rule takes the new times and, for a renamed recurring rule, the new
+-- title (interpretation Z-10, review L-8; a null title keeps it): only in the state scheduled and
+-- before its pre-roll, with rev + 1 (RD-15).
 UPDATE live_recordings
 SET core_start = @core_start, core_end = @core_end, pre_minutes = @pre_minutes, post_minutes = @post_minutes,
-    expected_bytes = sqlc.narg('expected_bytes'), rev = rev + 1, updated_at = @now
+    title = coalesce(sqlc.narg('title'), title), expected_bytes = sqlc.narg('expected_bytes'), rev = rev + 1,
+    updated_at = @now
 WHERE id = @id AND rule_id = @rule_id AND state = 'scheduled' AND core_start - pre_minutes * 60000 > @now;
 
 -- name: DvxDropCancelled :execrows

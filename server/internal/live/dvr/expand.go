@@ -1,6 +1,7 @@
 package dvr
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -47,7 +48,7 @@ func (s *Service) Expand(ctx context.Context) error {
 func (s *Service) ExpandProfile(ctx context.Context, accountID, profileID int64) error {
 	s.rulesMu.Lock()
 	defer s.rulesMu.Unlock()
-	ids, err := s.read.DvxProfileRules(ctx, profileID)
+	ids, err := s.read.DvxProfileRules(ctx, liveq.DvxProfileRulesParams{ProfileID: profileID, AccountID: accountID})
 	if err != nil {
 		return fmt.Errorf("list live recording rules of a profile: %w", err)
 	}
@@ -293,6 +294,7 @@ type retimed struct {
 	coreStart, coreEnd time.Time
 	pre, post          int
 	expected           int64
+	title              string // "": the title stays
 }
 
 type newAppointment struct {
@@ -348,7 +350,7 @@ func limit(p *RulePlan, w *ruleWrites, kept []RuleAppointment, fresh []newAppoin
 		if c := a.CoreStart.Compare(b.CoreStart); c != 0 {
 			return c
 		}
-		return int(a.ChannelID - b.ChannelID)
+		return cmp.Compare(a.ChannelID, b.ChannelID)
 	})
 	slices.SortStableFunc(p.Skipped, func(a, b RuleSkip) int { return a.Airing.Start.Compare(b.Airing.Start) })
 }
@@ -377,7 +379,8 @@ func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ru
 	}
 	for _, t := range w.retime {
 		n, err := q.DvxRetime(ctx, liveq.DvxRetimeParams{CoreStart: t.coreStart.UnixMilli(), CoreEnd: nint(t.coreEnd.UnixMilli()),
-			PreMinutes: int64(t.pre), PostMinutes: int64(t.post), ExpectedBytes: nint(t.expected), Now: nowMs, ID: t.id, RuleID: nstr(r.ID)})
+			PreMinutes: int64(t.pre), PostMinutes: int64(t.post), Title: nstr(t.title), ExpectedBytes: nint(t.expected), Now: nowMs, ID: t.id,
+			RuleID: nstr(r.ID)})
 		if err != nil {
 			return fmt.Errorf("retime live recording of a rule: %w", err)
 		}

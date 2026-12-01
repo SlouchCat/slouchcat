@@ -91,9 +91,9 @@ func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time)
 				continue
 			}
 			if change && (row.CoreStart != start.UnixMilli() || row.CoreEnd.Int64 != appt.CoreEnd.UnixMilli() ||
-				int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes) {
+				int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes || row.Title != r.Name) {
 				w.retime = append(w.retime, retimed{id: row.ID, coreStart: start, coreEnd: appt.CoreEnd, pre: r.PreMinutes, post: r.PostMinutes,
-					expected: Expected(ch.BitrateKbps, dur+pre+time.Duration(r.PostMinutes)*time.Minute)})
+					expected: Expected(ch.BitrateKbps, dur+pre+time.Duration(r.PostMinutes)*time.Minute), title: r.Name})
 			} else if !change {
 				appt.CoreStart, appt.CoreEnd, appt.DSTGap = ms(row.CoreStart), nms(row.CoreEnd), false
 			}

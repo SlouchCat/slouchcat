@@ -347,12 +347,19 @@ func (q *Queries) DvxProfileProgrammes(ctx context.Context, arg DvxProfileProgra
 }
 
 const dvxProfileRules = `-- name: DvxProfileRules :many
-SELECT id FROM live_recording_rules WHERE profile_id = ?1 AND state = 'active' ORDER BY id
+SELECT id FROM live_recording_rules
+WHERE profile_id = ?1 AND account_id = ?2 AND state = 'active'
+ORDER BY id
 `
 
-// The active rules of a profile (the right came back, 11 2.1).
-func (q *Queries) DvxProfileRules(ctx context.Context, profileID int64) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, dvxProfileRules, profileID)
+type DvxProfileRulesParams struct {
+	ProfileID int64
+	AccountID int64
+}
+
+// The active rules of a profile of the account (the right came back, 11 2.1).
+func (q *Queries) DvxProfileRules(ctx context.Context, arg DvxProfileRulesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, dvxProfileRules, arg.ProfileID, arg.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -423,8 +430,9 @@ func (q *Queries) DvxRemove(ctx context.Context, arg DvxRemoveParams) (int64, er
 const dvxRetime = `-- name: DvxRetime :execrows
 UPDATE live_recordings
 SET core_start = ?1, core_end = ?2, pre_minutes = ?3, post_minutes = ?4,
-    expected_bytes = ?5, rev = rev + 1, updated_at = ?6
-WHERE id = ?7 AND rule_id = ?8 AND state = 'scheduled' AND core_start - pre_minutes * 60000 > ?6
+    title = coalesce(?5, title), expected_bytes = ?6, rev = rev + 1,
+    updated_at = ?7
+WHERE id = ?8 AND rule_id = ?9 AND state = 'scheduled' AND core_start - pre_minutes * 60000 > ?7
 `
 
 type DvxRetimeParams struct {
@@ -432,20 +440,23 @@ type DvxRetimeParams struct {
 	CoreEnd       sql.NullInt64
 	PreMinutes    int64
 	PostMinutes   int64
+	Title         sql.NullString
 	ExpectedBytes sql.NullInt64
 	Now           int64
 	ID            string
 	RuleID        sql.NullString
 }
 
-// An appointment of a changed recurring rule takes the new times (interpretation Z-10): only in the
-// state scheduled and before its pre-roll, with rev + 1 (RD-15).
+// An appointment of a changed rule takes the new times and, for a renamed recurring rule, the new
+// title (interpretation Z-10, review L-8; a null title keeps it): only in the state scheduled and
+// before its pre-roll, with rev + 1 (RD-15).
 func (q *Queries) DvxRetime(ctx context.Context, arg DvxRetimeParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, dvxRetime,
 		arg.CoreStart,
 		arg.CoreEnd,
 		arg.PreMinutes,
 		arg.PostMinutes,
+		arg.Title,
 		arg.ExpectedBytes,
 		arg.Now,
 		arg.ID,
