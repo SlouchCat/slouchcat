@@ -4,6 +4,8 @@
   Nachtrag zu Frage 37 in `docs/planning/04-entscheidungen.md`). Der Zuschnitt folgt
   `docs/planning/28-live-tv/18-umsetzungsplan.md` (Stufe 5) ohne alles aus Stufe 6 (keine Regeln, kein «behalte N»,
   kein Folgengedächtnis).
+- Nachtrag: 1. Dezember 2026, Marcos Antworten auf die Widersprüche der Stufe 5 (achter Nachtrag zu Frage 37;
+  Abschnitt «Nachtrag» am Schluss)
 - Quelle: Konzept `docs/planning/28-live-tv/` (`11-dvr.md` ganz; `04-architektur.md` T-1, T-2, T-8, T-16, T-17, T-19,
   T-25, T-29, 8.1, 14.8; `07-datenmodell.md` 1.4, 3.1, 3.8 bis 3.11, 4.3, 4.4, 5.1a, 10.1 bis 10.6, 11.2;
   `08-api.md` 2.4, 2.10 bis 2.12, 3.4, 3.5, 3.8; `12-sicherheit.md` A-12, SM-32 bis SM-37, SM-45, SM-46, SM-56, SM-57;
@@ -93,7 +95,8 @@ anderen Ort ausweicht, ist keine Antwort von Marco, sondern die Regel des Konzep
 - Ohne gewählten Ort nimmt der Server nichts auf; die Übersicht zeigt «nicht eingerichtet».
 - Die Sicherung enthält die Angaben der Aufnahmen, nicht ihre Dateien. Nach einer Datenbankkopie ohne den Ort
   (test, dev) bleibt der Ort «fehlt», bis er neu eingerichtet ist.
-- Die Auslegungen Z-1 bis Z-24 und die offenen Widersprüche X-1 bis X-8 stehen in `docs/dev/CURRENT_STATUS.md`.
+- Die Auslegungen Z-1 bis Z-24 und die Widersprüche X-1 bis X-8 stehen in `docs/dev/CURRENT_STATUS.md`; Marcos
+  Antworten darauf im Nachtrag unten.
 
 ## Verworfen
 
@@ -103,3 +106,41 @@ anderen Ort ausweicht, ist keine Antwort von Marco, sondern die Regel des Konzep
   Systemplatte schreiben (Konzeptregel `04` T-25, `11` 10.3).
 - **Ältere Aufnahmen löschen, wenn das Kontingent voll ist:** von Marco nicht gewählt (E-28-46 (a), E-4).
 - **Gemeinsame Aufnahmen und Übernahme in die Bibliothek:** Regel 11.
+
+## Nachtrag: Marcos Antworten auf die Widersprüche der Stufe 5 (1. Dezember 2026)
+
+Achter Nachtrag zu Frage 37 in `docs/planning/04-entscheidungen.md`, Vorlage der Bau-Session; X-2 war mit dem
+siebten Nachtrag erledigt (Wortlaut der Option: «Ohne 10-s-Grenze», `AK-L-092`), X-5 gestrichen. Von Marco am
+1. Dezember 2026 per Auswahl entschieden, je die Empfehlung, mit dem Wortlaut der Option (wörtlich aus dem
+Entscheidungsprotokoll):
+
+- **X-1** «Keine festen Dauern»: Die Sofortaufnahme kennt nur «bis Sendungsende» und «bis ich stoppe», kein `minutes`; `08` 3.5 wird nachgeführt.
+- **X-3** «Zähler in LA-01»: Der Zähler «Vorladen mangels Platz unterlassen» (`AK-L-361`) erscheint in der Verwaltung unter Ressourcen neben dem Vorladen, gezählt seit Serverstart, additiv im Vertrag, ohne Sendernamen.
+- **X-4** «Liste in LA-23 gilt»: `AK-L-288` nennt künftig die Liste der Live-Jobarten aus `15` LA-23 statt der Zahl fünf.
+- **X-6** «Nur Live endet»: Beim PIN-Ersatz durch das Hauptprofil endet die Profilwahl und die Live-Wiedergabe des Profils; Film und Radio laufen weiter (Auslegung Z-21 wird Entscheid).
+- **X-7** «Tonteil streichen»: `AK-L-370` verlangt keine Tonspur ausserhalb des Transportstroms mehr, solange Weg W abgelehnt ist; Untertitel ausserhalb des TS bleiben.
+- **X-8** «So lassen»: keine eigene Jobart «Prüfung auf verwaiste Dateien»; die Prüfung läuft täglich im Takt des Speicher-Managers und auf «Jetzt prüfen», zählt nur; `11` 3.1, 10.7 und 12 werden nachgeführt.
+- **`AK-L-027` (b)** «Jede Sekunde während Lücke»: Während einer Aufnahmelücke wegen vollem Speicher prüft der Schreiber den Platz jede Sekunde, sonst alle 30 s; das Kriterium bleibt.
+- **Gestoppte Aufnahme mit Daten** «Zählt und läuft ab»: Jede Aufnahme mit Daten zählt zum Kontingent und läuft nach der Aufbewahrung ab, auch im Zustand `cancelled`; `07` 5.1a wird nachgeführt (Sicherheits-Review M-2).
+- **Glocke «Sender weg»** «Neue Meldungsart»: `live_channel_gone`, eine Glocke je Profil und Sender, nennt die Zahl der abgesagten Termine (`07` 3.11 ergänzen).
+- **Verlängern einer laufenden Aufnahme** «So lassen»: nur die Dauergrenze je Art, keine Kontingentprüfung (E-28-46 (a) bleibt).
+- **Glocke «Aufnahme gelöscht»** «Das Hauptprofil»: Text nennt «das Hauptprofil», keinen Namen; `14` LS-23 wird nachgeführt.
+
+**Folgen für den Bau der Stufe 5:** vier Änderungen am Gebauten (X-3 Zähler, `AK-L-027` Sekundentakt in der Lücke, `cancelled` zählt und läuft ab, Meldungsart `live_channel_gone`), der Rest bestätigt das Gebaute; die Papiere `07`, `08`, `11`, `14`, `17` werden im Zweig der Stufe 5 nachgeführt.
+
+Was das für diesen ADR heisst:
+
+- **Punkt 3:** Die Prüfung auf verwaiste Dateien bleibt ohne Jobart (X-8); die Auslegung Z-4 ist Marcos Entscheid.
+- **Punkt 4:** Während einer Lücke `storage_full` prüft der Schreiber den Platz jede Sekunde, bei `storage_missing`
+  weiter alle 30 Sekunden.
+- **Punkt 5:** Die Belegung zählt jede Aufnahme mit Daten, auch eine abgebrochene; die Aufbewahrung lässt sie
+  ablaufen. «Mit Daten» heisst gesicherte Bytes oder ein Teil, der nicht `missing` ist (Festlegung der Bau-Session
+  nach Review N-1, `07` 5.1a). Verlängern einer laufenden Aufnahme prüft kein Kontingent.
+- **Punkt 7:** Die Glocke `live_recording_deleted` nennt «das Hauptprofil», keinen Namen. Neu dazu `live_channel_gone`
+  (Migration 00100, `07` 3.11): `live_ref` ist einer der abgesagten Termine, `live_detail` nennt Sender und Zahl.
+- **Punkt 8:** Der PIN-Ersatz beendet die Profilwahl und die Live-Wiedergabe, nicht Film und Radio (Z-21 ist
+  Marcos Entscheid).
+- **Punkt 9:** Nur Untertitel ausserhalb des TS werden erkannt und angezeigt; den Tonteil verlangt `AK-L-370` nicht
+  mehr (X-7).
+- **Punkt 12:** Die Sofortaufnahme kennt kein `minutes` (X-1); additiv kommen die Meldungsart `live_channel_gone` und
+  das Feld des Zählers «Vorladen mangels Platz unterlassen» an der Übersicht (X-3).
