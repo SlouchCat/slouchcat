@@ -55,3 +55,19 @@ func (r *dvpRig) deletedRecording() string {
 	}
 	return c.Recording.ID
 }
+
+// N-1 of the security review: package storage answers already Lookup with model.ErrSandbox for a
+// location outside the cache. The purge then also ends «übersprungen» (model.ErrSandbox), never as
+// a run that went well, and the row stays deleting.
+func TestSandboxRecordingPurgeLookupRefused(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, func(o *dvr.ServiceOptions) { o.Sandbox = true })
+	r.start()
+	id := r.deletedRecording()
+	r.space.SandboxLookup(1, true)
+	if _, err := r.svc.Purge(t.Context()); !errors.Is(err, model.ErrSandbox) {
+		t.Fatalf("purge with a refused lookup: %v", err)
+	}
+	if r.stateOf(id) != model.LiveRecStateDeleting || len(dvwFiles(t, r.dir)) == 0 {
+		t.Fatalf("the sandbox purge touched the location: %s", r.stateOf(id))
+	}
+}

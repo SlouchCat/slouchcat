@@ -16,6 +16,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
@@ -30,6 +31,7 @@ type Space struct {
 	missing map[int64]bool
 	full    map[int64]bool
 	refused map[int64]bool
+	sandbox map[int64]bool
 	marker  string
 	// Free, when set, returns the free space above the reserve of a place; Room refuses a need
 	// above it.
@@ -49,6 +51,7 @@ func (s *Space) Add(id int64, dir string) dvr.Place {
 	defer s.mu.Unlock()
 	if s.places == nil {
 		s.places, s.missing, s.full, s.refused = map[int64]dvr.Place{}, map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
+		s.sandbox = map[int64]bool{}
 	}
 	p := dvr.Place{ID: id, Root: root}
 	s.places[id], s.current = p, id
@@ -78,6 +81,15 @@ func (s *Space) Refuse(id int64, on bool) {
 	s.refused[id] = on
 }
 
+// SandboxLookup makes Lookup and OpenRoot of the place id answer as package storage does in
+// sandbox mode for a location outside the cache: errors.Join(dvr.ErrStorageMissing,
+// model.ErrSandbox).
+func (s *Space) SandboxLookup(id int64, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sandbox[id] = on
+}
+
 // SetFull makes the place id full (below its reserve) or frees it.
 func (s *Space) SetFull(id int64, on bool) {
 	s.mu.Lock()
@@ -104,6 +116,8 @@ func (s *Space) Lookup(id int64) (dvr.Place, error) {
 	switch {
 	case !ok:
 		return dvr.Place{}, fmt.Errorf("dvrtest: place %d: %w", id, dvr.ErrNotFound)
+	case s.sandbox[id]:
+		return dvr.Place{}, fmt.Errorf("dvrtest: place %d: %w", id, errors.Join(dvr.ErrStorageMissing, model.ErrSandbox))
 	case s.missing[id]:
 		return dvr.Place{}, fmt.Errorf("dvrtest: place %d: %w", id, dvr.ErrStorageMissing)
 	}
@@ -115,7 +129,11 @@ func (s *Space) OpenRoot(p dvr.Place) (*os.Root, error) {
 	s.mu.Lock()
 	s.opened++
 	gone := s.missing[p.ID] || s.refused[p.ID] || s.places[p.ID] != p
+	sandboxed := s.sandbox[p.ID]
 	s.mu.Unlock()
+	if sandboxed {
+		return nil, fmt.Errorf("dvrtest: place %d: %w", p.ID, errors.Join(dvr.ErrStorageMissing, model.ErrSandbox))
+	}
 	if gone {
 		return nil, fmt.Errorf("dvrtest: place %d: %w", p.ID, dvr.ErrStorageMissing)
 	}

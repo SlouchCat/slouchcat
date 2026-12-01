@@ -2,7 +2,9 @@ package dvr_test
 
 import (
 	"errors"
+	"os"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -287,5 +289,89 @@ func TestDvrPlanDeleteAndRev(t *testing.T) {
 	imp, err := r.svc.UpdateImpact(ctx)
 	if err != nil || imp.Running != 1 {
 		t.Fatalf("impact %+v %v", imp, err)
+	}
+}
+
+// dvpVanishing is a location whose share goes away after the first check of a purge: from then on
+// OpenRoot answers «missing» (an empty mount point would answer «not there» for every file).
+type dvpVanishing struct {
+	dvr.Space
+	mu     sync.Mutex
+	armed  bool
+	checks int
+}
+
+func (v *dvpVanishing) OpenRoot(p dvr.Place) (*os.Root, error) {
+	v.mu.Lock()
+	armed := v.armed
+	if armed {
+		v.checks++
+	}
+	n := v.checks
+	v.mu.Unlock()
+	if armed && n > 1 {
+		return nil, dvr.ErrStorageMissing
+	}
+	return v.Space.OpenRoot(p)
+}
+
+// N-6 of the security review: the purge removes the files by their paths; when the share went
+// away between the check and the removal, the files answer «not there» and the row must stay
+// deleting for the next run, not go while the files stay on the share.
+func TestDvrPlanPurgeShareGone(t *testing.T) {
+	var v *dvpVanishing
+	r := newDvpRig(t, mpegtstest.Config{}, func(o *dvr.ServiceOptions) {
+		v = &dvpVanishing{Space: o.Space}
+		o.Space = v
+	})
+	r.start()
+	id := r.deletedRecording()
+	v.mu.Lock()
+	v.armed = true
+	v.mu.Unlock()
+	if _, err := r.svc.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if r.stateOf(id) != model.LiveRecStateDeleting {
+		t.Fatalf("the row went while the share was away: %q", r.stateOf(id))
+	}
+}
+
+// M-3 of the security review: no running recording grows without a bound. A new end is for a
+// manual recording only, within its 24 hours (Z-9); an instant recording extends only to the end
+// of its programme, a single one only by its post-roll (at most 60 minutes).
+func TestDvrPlanExtendBounded(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{FPS: 2, GOP: 2 * time.Second}, nil)
+	r.start()
+	ctx := t.Context()
+	s := r.session(1)
+	r.feed(4 * time.Second)
+	c, err := r.svc.Create(ctx, s, model.LiveRecordingCreate{Kind: model.LiveRecordingInstant, ChannelID: 1, Until: model.LiveUntilStopped})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.feed(6 * time.Second)
+	r.waitState(c.Recording.ID, model.LiveRecStateRecording)
+	far := r.clock.Now().Add(30 * 24 * time.Hour)
+	if _, err := r.svc.Update(ctx, s, c.Recording.ID, model.LiveRecordingUpdate{End: &far}); !isValidation(err, "end") {
+		t.Fatalf("instant to 30 days: %v", err)
+	}
+	if _, err := r.svc.Stop(ctx, s, c.Recording.ID); err != nil {
+		t.Fatal(err)
+	}
+	now := r.clock.Now()
+	m := r.manual(s, now, now.Add(time.Hour), 0, 0)
+	r.feed(4 * time.Second)
+	r.waitState(m.Recording.ID, model.LiveRecStateRecording)
+	if _, err := r.svc.Update(ctx, s, m.Recording.ID, model.LiveRecordingUpdate{End: &far}); !isValidation(err, "end") {
+		t.Fatalf("manual to 30 days: %v", err)
+	}
+	later := now.Add(3 * time.Hour)
+	if got, err := r.svc.Update(ctx, s, m.Recording.ID, model.LiveRecordingUpdate{End: &later}); err != nil || !got.End.Equal(later) {
+		t.Fatalf("manual to 3 hours: %v %v", got.End, err)
+	}
+	post := 61
+	if _, err := r.svc.Update(ctx, s, m.Recording.ID, model.LiveRecordingUpdate{PostMinutes: &post}); !isValidation(err, "postMinutes") {
+		t.Fatalf("post-roll 61: %v", err)
 	}
 }

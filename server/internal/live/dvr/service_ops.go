@@ -490,7 +490,12 @@ func (s *Service) validateUpdate(r liveq.LiveRecording, u model.LiveRecordingUpd
 			v = v.Add("channelId", "not_allowed")
 		}
 	}
-	if u.End != nil && !manualAppointment && !running {
+	// A new end only for a manual recording, planned or running, within its 24 hours (Z-9); an
+	// instant recording extends only to the end of its programme, a single one only by its
+	// post-roll (at most 60 minutes), so no running recording grows without a bound (M-3).
+	if u.End != nil && r.Kind != KindManual {
+		v = v.Add("end", "not_allowed")
+	} else if u.End != nil && !manualAppointment && !running {
 		v = v.Add("end", "not_allowed")
 	}
 	if u.ExtendToProgrammeEnd && (!running || r.Kind != KindInstant) {

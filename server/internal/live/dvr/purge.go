@@ -64,17 +64,14 @@ func (s *Service) purgeOne(ctx context.Context, id string) (ok, sandboxed bool, 
 		place, known := places[p.StorageID]
 		if !known {
 			pl, perr := s.o.Space.Lookup(p.StorageID)
-			if perr != nil {
-				return false, false, nil // the location is missing: the part waits for it
+			if perr == nil {
+				perr = s.openable(pl)
 			}
-			root, perr := s.o.Space.OpenRoot(pl)
 			if perr != nil {
-				if errors.Is(perr, model.ErrSandbox) || (s.o.Sandbox && errors.Is(perr, ErrStorageMissing)) {
-					return false, true, nil
-				}
-				return false, false, nil
+				// The location is missing (the part waits for it) or, in sandbox mode, not opened
+				// for this run (storage answers Lookup and OpenRoot with model.ErrSandbox).
+				return false, s.sandboxRefused(perr), nil
 			}
-			_ = root.Close()
 			places[p.StorageID], place = pl, pl
 		}
 		if p.State == PartMissing {
@@ -91,9 +88,32 @@ func (s *Service) purgeOne(ctx context.Context, id string) (ok, sandboxed bool, 
 			return false, false, fmt.Errorf("remove the folder of a deleted live recording: %w", err)
 		}
 	}
+	// The files went by their paths: the locations are checked once more before the row goes, so
+	// a share that went away meanwhile (an empty mount point answers «not there» for every file)
+	// keeps the row in deleting for the next run instead of leaving its files behind (N-6).
+	for _, place := range places {
+		if err := s.openable(place); err != nil {
+			return false, s.sandboxRefused(err), nil
+		}
+	}
 	n, err := s.write.DvpPurgeRow(ctx, id)
 	if err != nil {
 		return false, false, fmt.Errorf("delete live recording row: %w", err)
 	}
 	return n == 1, false, nil
+}
+
+// openable checks marker, file system and mount of a location (Space.OpenRoot).
+func (s *Service) openable(p Place) error {
+	root, err := s.o.Space.OpenRoot(p)
+	if err != nil {
+		return err
+	}
+	return root.Close()
+}
+
+// sandboxRefused reports whether a location error is the refusal of sandbox mode (model.ErrSandbox
+// from Lookup or OpenRoot, or any missing location while the sandbox is on, Z-2).
+func (s *Service) sandboxRefused(err error) bool {
+	return errors.Is(err, model.ErrSandbox) || (s.o.Sandbox && errors.Is(err, ErrStorageMissing))
 }
