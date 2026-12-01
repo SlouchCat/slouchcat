@@ -963,6 +963,7 @@
       "age_restricted": "有年龄限制时，没有请求作品的权限。",
       "unknown_library": "此媒体库不存在。",
       "too_many_profiles": "每个账户最多 10 个个人资料。",
+      "too_many_rules": "每个个人资料最多 100 条规则。",
       "already_exists": "此电子邮件地址已被使用。",
       "pin_format": "PIN 码为 4 到 8 位数字。",
       "not_burnable": "此字幕轨道无法烧录。",
@@ -2876,6 +2877,7 @@
         "deleted": "已删除“{{name}}”。",
         "blockedLocal_other": "{{number}} 个频道指向家庭网络中未获允许的目标。",
         "blockedLocalBody_other": "目标获得允许后，才能观看相关频道。",
+        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。",
         "blockedLocalPast_other": "这次导入中，有 {{number}} 个频道指向家庭网络中未获允许的目标。",
         "held": {
           "missing": "新列表的频道比之前少 {{share}}%。Slouchcat 已暂缓该列表，没有隐藏任何频道。",
@@ -2894,8 +2896,7 @@
           "confirmAction": "采用"
         },
         "wouldMissNote": "这些频道不在新列表中。只要列表处于暂缓状态，观众仍能看到它们。",
-        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。",
-        "blockedLocalWhere": "保存后，源会在“{{panel}}”中显示网络和端口。"
+        "groupsSkipped_other": "{{number}} 个新分组未创建（每次运行最多 {{max}} 个）。将在下次运行时创建。"
       },
       "channels": {
         "title": "频道",
@@ -3037,6 +3038,8 @@
         "availabilitySummary_other": "{{state}}，7 天内中断 {{count}} 次",
         "openDiagnostics": "打开诊断",
         "favorites_other": "{{number}} 个收藏",
+        "rules_other": "{{number}} 条录制规则",
+        "rulesHelp": "录制规则是各个人资料在此频道上的系列录制和重复录制。你只能看到数量，看不到标题或个人资料。",
         "save": "保存",
         "saved": "已保存“{{name}}”。",
         "endNow": "立即结束…",
@@ -3046,6 +3049,7 @@
         "delete": "删除频道",
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
+        "deleteRules_other": "有 {{count}} 条录制规则在此频道上录制；删除后，这些规则将不再安排预约。",
         "deleted": "已删除“{{name}}”。",
         "groups": "频道的分组",
         "groupHidden": "对观众隐藏",
@@ -3282,12 +3286,6 @@
         "step": "2a · 家庭网络中的固定目标",
         "panel": "家庭网络中的目标",
         "intro": "请逐一允许此源可以访问的家庭网络目标。一个目标是一个地址加一个端口，例如 192.168.1.20 和 9981，或组播组 239.10.0.1 和 5000；通过“{{wide}}”，也可以是一个小网段或一个端口范围。Slouchcat 会在检查时解析主机名，并保存找到的地址。",
-        "own": "你在 {{network}} 中的目标：{{groups}}。",
-        "ownGroup_other": "{{count}} 个使用{{ports}}",
-        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
-        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
-        "takeSingle": "设为目标",
-        "takeNewSingle": "采用新地址",
         "none": "尚未允许任何目标。",
         "label": "家庭网络中的固定目标",
         "fromHostname": "来自 {{hostname}}",
@@ -3426,11 +3424,11 @@
           "sender": "输入串流来源的发送方地址，该地址须位于这些网段之一。",
           "port": "使用同一行中的端口，并通过 UDP 或 RTP 接收。",
           "checkWide": "选择“{{check}}”。如果是网段，接着进行二次确认。然后选择“{{take}}”。",
-          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
           "several": "其余每个目标都按同样方式输入。",
-          "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
+          "revokeFirst": "请先在下方撤销一个不需要的目标。之后“{{add}}”会再次出现。",
           "saveWizard": "确认许可，然后选择“{{next}}”。目标要到选择“{{apply}}”时才会保存，最迟须在第一次“{{check}}”后 {{minutes}} 分钟内完成。",
           "afterRevoke": "撤销后，“{{add}}”会再次出现，并附有输入目标的步骤。",
+          "together": "多个目标可以一起保存，但最迟须在第一次“{{check}}”后 {{minutes}} 分钟内保存。",
           "widenGroup_other": "你有 {{count}} 个使用{{ports}} 的目标：凡网段内有端口 {{port}} 上频道的目标，请撤销并使用范围 {{from}}–{{to}} 重新输入。",
           "widenFar_other": "你的 {{count}} 个使用{{ports}} 的目标无法容纳端口 {{port}}：同时包含两者的范围将超过 {{span}} 个端口。",
           "whichUnknown_other": "你的目标涵盖整个 {{network}}。Slouchcat 不显示其中哪些包含端口 {{port}} 上的频道：如有疑问，就处理所有 {{count}} 个没有此端口的目标。",
@@ -3456,10 +3454,16 @@
           "v6": "对于 IPv6，Slouchcat 显示 /64 网段。一个目标最多涵盖一个 /124 网段，即 16 个地址。因此，即使 {{max}} 个目标也无法涵盖整个 /64 网段。只使用真正需要的组播组或小网段。"
         },
         "limitTitle": "此源的 {{max}} 个目标已全部占用",
+        "limitBody_other": "还有 {{number}} 个频道不在这些目标范围内，仍未获允许。Slouchcat 不允许一个源有更多目标。",
+        "limitUnsaved": "全部 {{max}} 个目标均已占用。保存后即可看到是否仍有频道在等待。",
         "maxNext": "要添加新目标，请先撤销或移除一个目标。",
         "interfaceMissing": "未选择网络接口",
         "interfaceMissingBody": "没有网络接口时，Slouchcat 不会为此源通过 UDP、RTP 或组播接收任何内容，即使来自已确认的目标也是如此。",
-        "summaryNoInterface": "缺少网络接口"
+        "summaryNoInterface": "缺少网络接口",
+        "own": "你在 {{network}} 中的目标：{{groups}}。",
+        "ownGroup_other": "{{count}} 个使用{{ports}}",
+        "takeSingle": "设为目标",
+        "takeNewSingle": "采用新地址"
       },
       "refresh": {
         "byHand": "仅手动",
@@ -4026,6 +4030,7 @@
           "cardChecks": "检查空闲频道",
           "idleCheck": "检查空闲频道",
           "idleCheckHelp": "收藏的频道，以及处于时间窗口之前的按计划频道；每次只检查一个，绝不检查正在接收的源。",
+          "idleCheckSix": "每 6 小时：Slouchcat 每天最多检查一个收藏频道四次。",
           "idleCheckEvery_other": "每 {{count}} 小时",
           "idleCheckOff": "关",
           "checkOthers": "检查其余空闲频道",
@@ -4037,8 +4042,7 @@
           "toDiagnostics": "诊断",
           "saved": "已保存接收设置。",
           "sourcesMeta": "预加载：{{max}} 个源中的 {{number}} 个",
-          "sourcesMetaNone": "预加载：无源",
-          "idleCheckSix": "每 6 小时：Slouchcat 每天最多检查一个收藏频道四次。"
+          "sourcesMetaNone": "预加载：无源"
         },
         "overHalfTitle": "常驻和按计划接收的频道占用了一半以上的接收端。",
         "overHalfBody": "其中没有观众的频道会为新观众让出位置；常驻接收因此会出现中断。",
@@ -4138,8 +4142,8 @@
         "comesBack": "一旦连续 60 秒都能成功启动，Slouchcat 就会自动启动它。"
       },
       "notPermitted": {
-        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
         "title_other": "“{{name}}”的 {{number}} 个频道未获允许。",
+        "body": "这不是故障。只有在你允许访问家庭网络中的目标后才能观看。",
         "badge_other": "{{number}} 个未获允许",
         "label": "未获允许",
         "stillBlocked_other": "{{number}} 个频道尚未获得允许。",
@@ -4422,6 +4426,12 @@
             "rowDrive": "无法证明这是正确的驱动器。",
             "rowMarker": "该文件夹中有另一个存储位置的标记文件。"
           }
+        },
+        "dvr": {
+          "plan": "提前安排预约",
+          "planHelp": "仅供显示。每条规则最多有 50 个预约；较早的预约结束后，会再补充新的预约。",
+          "planValue_other": "系列：以节目数据的范围为准（{{count}} 天） · 重复：14 天",
+          "toEpg": "在 EPG 中更改"
         }
       }
     },
@@ -8017,6 +8027,11 @@
           "name": "发送提醒",
           "description": "在节目开始前通过铃铛和账户的通知渠道发出提醒。",
           "trigger": "每个提醒在所选时间"
+        },
+        "livetv_dvr_expand": {
+          "name": "计算系列和重复规则的预约",
+          "description": "为所有个人资料的系列录制和重复录制安排预约：新的播出会被加入，取消的和被跳过的会被移除，每条规则最多 50 个预约。正在进行的录制不受影响。",
+          "trigger": "每天的计划，以及每次与新的节目数据比对之后"
         }
       },
       "tabs": {
@@ -10795,7 +10810,9 @@
         "channelGone": "该频道当时已不存在。"
       },
       "deletesOn": "将于 {{date}} 删除",
-      "quota": "账户存储空间：已用 {{used}}，共 {{total}}"
+      "quota": "账户存储空间：已用 {{used}}，共 {{total}}",
+      "seriesPlanned": "已预约系列",
+      "seriesPlannedLabel": "已预约系列，更改"
     },
     "warn": {
       "quota": "此录制可能无法放入账户的存储空间。",
@@ -10904,6 +10921,232 @@
     "channelProgramme": {
       "noEpg": "此频道没有节目数据。",
       "noDay": "这一天没有节目数据。"
+    },
+    "recordings": {
+      "kind": {
+        "rule": "按规则录制"
+      },
+      "cancel": {
+        "skipped": "由你跳过"
+      },
+      "retention": {
+        "keepLast_other": "保留最近 {{count, number}} 集",
+        "keepAlways_other": "始终保留此集（不计入最近 {{count, number}} 集）"
+      },
+      "plan": {
+        "insteadSeries": "改为录制整个系列",
+        "insteadTitle": "改为录制此标题的每次播出"
+      },
+      "series": {
+        "stack_other": "{{title}} · {{count, number}} 集",
+        "keepAll": "保留所有集",
+        "back": "所有录制"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "节目结束时间未知",
+        "already_recorded": "该集已录制",
+        "already_scheduled": "该集已预约",
+        "other_channel": "同一节目已在其他频道预约",
+        "rule_limit": "已有 50 个预约",
+        "by_profile": "由你跳过"
+      },
+      "tabs": "已预约的录制",
+      "tab": {
+        "upcoming": "预约",
+        "series": "系列",
+        "recurring": "重复"
+      },
+      "kind": {
+        "series": "系列",
+        "recurring": "重复"
+      },
+      "title": "系列",
+      "name": "名称",
+      "filters": "限制条件",
+      "when": "时间",
+      "counts": "已预约和已录制",
+      "caption": {
+        "series": "系列录制",
+        "recurring": "重复录制"
+      },
+      "profileCaption": "{{name}} 的系列录制和重复录制",
+      "profileRules_other": "{{count, number}} 条规则",
+      "allChannels": "所有频道",
+      "channelGone": "频道已删除",
+      "keepAll": "全部保留",
+      "keepLast_other": "保留 {{count, number}} 个",
+      "firstRunOnly": "仅首播",
+      "firstRunOnlyLabel": "仅首播",
+      "firstRun": {
+        "hint": "跳过节目指南中标记为重播的节目。没有此标记的节目会被录制。",
+        "locked": "此频道的节目指南不标记重播。"
+      },
+      "recurringTime": "{{days}} {{time}} 起，{{minutes, number}} 分钟",
+      "scheduled_other": "已预约 {{count, number}} 个",
+      "episodesUnknown": "无法区分各集，重播也会被录制。",
+      "state": {
+        "suspended": "已暂停：没有“录制”权限",
+        "channel_gone": "频道已删除"
+      },
+      "next": "下一个预约：{{when}}",
+      "noNext": "节目指南中没有预约",
+      "padding": "提前开始和延后结束",
+      "upcomingTitle": "接下来的预约",
+      "noUpcoming": "节目指南中目前没有预约。",
+      "limitReached": "之后还会有更多预约。",
+      "skippedTitle": "已跳过",
+      "noSkipped": "没有跳过任何内容。",
+      "skippedLine": "{{what}}：{{reason}}",
+      "editLabel": "更改“{{title}}”",
+      "endAction": "结束",
+      "endLabel": "结束“{{title}}”",
+      "readOnly": "你只能查看此规则。",
+      "empty": {
+        "series": "没有系列录制。",
+        "seriesBody": "打开一个节目，然后选择“录制整个系列”。",
+        "recurring": "没有重复录制。"
+      },
+      "origin": {
+        "series": "系列录制“{{name}}”",
+        "recurring": "重复录制“{{name}}”",
+        "ended": {
+          "series": "来自已结束的系列录制",
+          "recurring": "来自已结束的重复录制",
+          "rule": "来自已结束的规则"
+        }
+      },
+      "weekdays": {
+        "label": "星期",
+        "hint": "不选择则为每天。以节目开始的那一天为准。",
+        "daily": "每天",
+        "range": "{{from}}至{{to}}",
+        "none": "请至少选择一天。"
+      },
+      "window": {
+        "label": "时间段",
+        "hint": "以节目开始时间为准。也可以跨过午夜。",
+        "any": "任何时间",
+        "between": "仅限特定时间",
+        "from": "从",
+        "to": "到",
+        "invalid": "请为时间段选择两个不同的时间。"
+      },
+      "keep": {
+        "label": "保留",
+        "all": "全部",
+        "allEpisodes": "所有集",
+        "last_other": "最近 {{count, number}} 个",
+        "hint": "新的录制完成后，Slouchcat 会删除最早的录制（按节目开始时间）。失败的录制不计入。",
+        "drops_other": "保存后，将删除 {{count, number}} 个较早的录制。"
+      },
+      "preview": {
+        "title": "即将播出",
+        "empty": {
+          "series": "节目指南中目前没有符合的播出。系列录制会等待新的预约。",
+          "recurring": "未来 14 天内没有预约。"
+        },
+        "more_other": "还有 {{count, number}} 个",
+        "size": "每个录制约 {{size}}"
+      },
+      "warning": {
+        "dst_gap": "有一个预约落在切换到夏令时的时段。02:00 至 02:59 之间的录制会在 03:00 开始。",
+        "overlap": "有一个预约与另一个录制时间重叠。两者都会被录制。"
+      },
+      "refused": {
+        "exists": "相同的录制已存在。未做任何更改。",
+        "changed": "此录制在此期间已被更改。请关闭对话框后重试。",
+        "invalid": "这些信息互相矛盾。请检查各栏后重试。"
+      },
+      "series": {
+        "title": "录制整个系列",
+        "changeTitle": "更改系列录制",
+        "from": "依据：{{title}}，{{when}}，{{channel}}",
+        "sameTitle": "Slouchcat 会录制所有标题为“{{title}}”的节目。",
+        "channels": "频道",
+        "oneChannel": "仅此节目的频道（{{channel}}）",
+        "oneChannelGone": "仅此节目的频道",
+        "allChannels": "你能看到的所有频道",
+        "allChannelsHint": "同一节目在同一时间于多个频道播出时，只会产生一个预约。",
+        "found": "找到：{{names}}",
+        "episodes": "单集",
+        "episodesKnown": "可识别各集（季和集）。已录制的集会被跳过。",
+        "episodesUnknown": "无法识别各集：重播也会被录制。",
+        "uncertain": "也使用不确定的分集信息",
+        "filters": "系列的限制条件",
+        "submit": "录制整个系列",
+        "end": "结束系列录制",
+        "saved": "已创建系列录制“{{title}}”。",
+        "exists": "你已经在录制系列“{{title}}”。",
+        "changed": "已保存系列录制“{{title}}”。"
+      },
+      "repeat": {
+        "label": "重复",
+        "once": "一次",
+        "daily": "每天",
+        "workdays": "周一至周五",
+        "weekly": "按星期"
+      },
+      "recurring": {
+        "intro": "一个频道和一个时间段，录制一次或重复录制。",
+        "changeTitle": "更改重复录制",
+        "duration": "时长（分钟）",
+        "durationInvalid": "时长为 1 至 {{max, number}} 分钟。",
+        "until": "至 {{time}}",
+        "untilNextDay": "至 {{time}}，次日结束",
+        "defaultName": "{{channel}}，{{days}} {{time}}",
+        "untilEnded": "重复录制会一直进行，直到你结束它。预约会提前 14 天生成。",
+        "dst": "切换到夏令时的时候，02:00 至 02:59 不存在：这一小时内的录制会在 03:00 开始。时长不变。",
+        "incomplete": "请选择频道、开始时间、星期和时长。",
+        "end": "结束重复录制",
+        "saved": "已创建重复录制“{{title}}”。",
+        "exists": "重复录制“{{title}}”已存在。",
+        "changed": "已保存重复录制“{{title}}”。"
+      },
+      "end": {
+        "title": {
+          "series": "结束系列录制",
+          "recurring": "结束重复录制"
+        },
+        "question": {
+          "series": "要结束系列录制“{{title}}”吗？",
+          "recurring": "要结束重复录制“{{title}}”吗？"
+        },
+        "appointments_other": "{{count, number}} 个已安排的预约将被取消。",
+        "running": "正在进行的录制会录到结束。",
+        "recordings_other": "你的 {{count, number}} 个录制",
+        "keep": "保留",
+        "delete": "一并删除（{{size}}）",
+        "confirm": "结束",
+        "done": {
+          "series": "已结束系列录制“{{title}}”。",
+          "recurring": "已结束重复录制“{{title}}”。"
+        },
+        "doneDeleted": {
+          "series_other": "已结束系列录制“{{title}}”，并删除了 {{count, number}} 个录制。",
+          "recurring_other": "已结束重复录制“{{title}}”，并删除了 {{count, number}} 个录制。"
+        }
+      },
+      "skip": {
+        "what": "要取消什么？",
+        "one": "仅跳过此预约",
+        "rule": {
+          "series": "结束整个系列录制“{{title}}”",
+          "recurring": "结束整个重复录制“{{title}}”"
+        },
+        "done": "此预约已跳过，不会再出现。"
+      },
+      "episodes": {
+        "action": "清除记录",
+        "label": "清除“{{title}}”的记录",
+        "hint": "系列会忘记已录制过哪些集，并在这些集播出时重新预约。",
+        "title": "要清除记录吗？",
+        "question": "要让“{{title}}”忘记哪些集已录制吗？",
+        "kept": "仍保留为录制的集会继续被跳过，直到你删除它们。",
+        "confirm": "清除记录",
+        "done": "“{{title}}”的记录已清除。"
+      }
     }
   }
 }
