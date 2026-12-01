@@ -71,8 +71,8 @@ export function RecordingsUsage({
       key: 'account',
       header: t('admin.live.storage.usage.account'),
       rowHeader: true,
-      // An address never breaks inside a word: it ends in «…» where the column is short, the whole
-      // of it in its title and for screen readers (review R2).
+      // An address never breaks inside a word: a long one ends in «…», the whole of it in its title
+      // and for screen readers (review R2).
       cell: (account) => (
         <span className={styles.email} title={account.email}>
           {account.email}
@@ -83,21 +83,17 @@ export function RecordingsUsage({
       key: 'quota',
       header: t('admin.live.storage.usage.quota'),
       align: 'end',
-      width: '7rem',
-      cell: (account) => size(account.quotaBytes),
+      cell: (account) => <span className={styles.figure}>{size(account.quotaBytes)}</span>,
     },
     {
       key: 'used',
       header: t('admin.live.storage.usage.used'),
       align: 'end',
-      width: '6rem',
-      cell: (account) => size(account.usedBytes),
+      cell: (account) => <span className={styles.figure}>{size(account.usedBytes)}</span>,
     },
     {
       key: 'share',
       header: t('admin.live.storage.usage.share'),
-      // The bar keeps 8 rem (Live.module.css .share) plus the padding of the cell.
-      width: '10.5rem',
       cell: (account) => {
         const share = quotaShare(account.usedBytes, account.quotaBytes);
         return (
@@ -115,24 +111,24 @@ export function RecordingsUsage({
       key: 'recordings',
       header: t('admin.live.storage.usage.recordings'),
       align: 'end',
-      width: '6.5rem',
       cell: (account) => number.format(account.recordings),
     },
     {
       key: 'forecast',
       header: t('admin.live.storage.usage.forecast'),
       align: 'end',
-      width: '8rem',
       // Nothing planned is «nichts geplant», not «ca. 0 Byte» (review N9).
-      cell: (account) =>
-        account.forecast7dBytes > 0
-          ? t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) })
-          : t('admin.live.storage.usage.forecastNone'),
+      cell: (account) => (
+        <span className={styles.figure}>
+          {account.forecast7dBytes > 0
+            ? t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) })
+            : t('admin.live.storage.usage.forecastNone')}
+        </span>
+      ),
     },
     {
       key: 'state',
       header: t('admin.live.storage.usage.state'),
-      width: '7rem',
       cell: (account) => (
         <Chip tone={STATE_TONE[account.state]}>
           {t(`admin.live.storage.usage.states.${account.state}`)}
@@ -144,7 +140,6 @@ export function RecordingsUsage({
       header: t('admin.live.storage.usage.actions'),
       hideHeader: true,
       align: 'end',
-      width: '12.5rem',
       cell: (account) => (
         <AriaButton
           variant="ghost"
@@ -172,13 +167,17 @@ export function RecordingsUsage({
       ) : (
         <div className={styles.stack}>
           {wide ? (
-            <DataTable
-              caption={t('admin.live.storage.usage.caption')}
-              columns={columns}
-              rows={list}
-              rowKey={(account) => String(account.accountId)}
-              layout="fixed"
-            />
+            // The columns take the width of their content, not fixed lengths: a wider font (DejaVu
+            // Sans on the CI runners) widened buttons and chips beyond them. The headers wrap
+            // between words (Live.module.css .usageTable), so the table fits 1440 px whole.
+            <div className={styles.usageTable}>
+              <DataTable
+                caption={t('admin.live.storage.usage.caption')}
+                columns={columns}
+                rows={list}
+                rowKey={(account) => String(account.accountId)}
+              />
+            </div>
           ) : (
             <DataCards
               label={t('admin.live.storage.usage.caption')}

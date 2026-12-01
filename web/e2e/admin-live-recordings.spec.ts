@@ -551,6 +551,9 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await recordingStubs(page);
     await page.goto('/admin/live/storage?tab=storage');
+    // The CI runners draw with DejaVu Sans, wider than the fonts of a desktop: the table fits with
+    // it too (9 px too wide there with fixed column lengths).
+    await page.addStyleTag({ content: "* { font-family: 'DejaVu Sans' !important; }" });
     const change = page.getByRole('button', { name: /^Kontingent ändern …/ });
     await expect(change).toHaveCount(3);
     for (const button of await change.all()) {
