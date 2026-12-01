@@ -33,7 +33,6 @@ import com.slouchcat.core.browse.live.LiveProfileOpen
 import com.slouchcat.core.browse.live.LiveRecordingDetail
 import com.slouchcat.core.browse.live.LiveRecordingFilter
 import com.slouchcat.core.browse.live.LiveRecordingOrigin
-import com.slouchcat.core.browse.live.LiveRecordingPlay
 import com.slouchcat.core.browse.live.LiveRecordingsUi
 import com.slouchcat.core.browse.live.LiveRuleDetail
 import com.slouchcat.core.browse.live.LiveScheduledDay
@@ -456,7 +455,7 @@ class LiveRuleRecordingsTest {
                     CompositionLocalProvider(LocalRuleOriginLink provides if (link) ({ kind -> events += "rule:$kind" }) else null) {
                         LiveRecordingScreen(Loadable.Ready(detail(r)), busy = false, server = null, events = object : LiveRecordingEvents {
                             override fun onBack() = Unit
-                            override fun onPlay(play: LiveRecordingPlay, fromStart: Boolean) = Unit
+                            override fun onPlay(from: String) = Unit
                             override fun onStop() = Unit
                             override fun onStopAndDelete() = Unit
                             override fun onDelete() = Unit
