@@ -11383,7 +11383,7 @@
         "rule": "Säännöstä"
       },
       "cancel": {
-        "skipped": "ohitettu itse"
+        "skipped": "jätetty pois omasta pyynnöstä"
       },
       "retention": {
         "keepLast_one": "Säilytä viimeisin jakso",
@@ -11409,7 +11409,7 @@
         "already_scheduled": "jakso on jo ajastettu",
         "other_channel": "sama ohjelma on jo ajastettu toiselta kanavalta",
         "rule_limit": "50 tallennusta on ajastettu",
-        "by_profile": "jätetty pois itse"
+        "by_profile": "jätetty pois omasta pyynnöstä"
       },
       "tabs": "Ajastetut tallennukset",
       "tab": {
@@ -11547,7 +11547,7 @@
         "changed": "Sarjatallennuksen ”{{title}}” muutokset tallennettu."
       },
       "repeat": {
-        "label": "Toisto",
+        "label": "Toistuvuus",
         "once": "kerran",
         "daily": "päivittäin",
         "workdays": "ma–pe",
