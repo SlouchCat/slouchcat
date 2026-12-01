@@ -27,7 +27,13 @@ const (
 
 func newDvqRig(t *testing.T) *dvqRig {
 	t.Helper()
-	x := newDvxRig(t, nil)
+	return newDvqRigWith(t, nil)
+}
+
+// newDvqRigWith is newDvqRig with changed options of the service.
+func newDvqRigWith(t *testing.T, mod func(*dvr.ServiceOptions)) *dvqRig {
+	t.Helper()
+	x := newDvxRig(t, mod)
 	r := &dvqRig{dvxRig: x, rules: x.svc.Rules()}
 	r.channel(2, "Fiktiv Zwei", 0)
 	r.profile(2, 1, "Zwei", 18, false)

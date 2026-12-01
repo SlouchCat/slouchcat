@@ -61,3 +61,10 @@ DELETE FROM live_recording_rules WHERE id = @id;
 -- name: DvqClearEpisodes :exec
 -- "Gedaechtnis leeren" (11 2.4).
 DELETE FROM live_rule_episodes WHERE rule_id = @rule_id;
+
+-- name: DvqSameTitle :many
+-- The other active series of a profile with the same title (review N-3): they plan anew at once
+-- when one of them changes or ends.
+SELECT id FROM live_recording_rules
+WHERE kind = 'series' AND state = 'active' AND profile_id = @profile_id AND title_norm = @title_norm AND id <> @not_id
+ORDER BY id;

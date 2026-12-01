@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -382,5 +383,52 @@ func TestDvrRulePreviewDSTGap(t *testing.T) {
 	}
 	if gaps != 1 || len(p.Upcoming) == 0 || !p.Upcoming[0].Start.Equal(time.Date(2027, 3, 28, 3, 0, 0, 0, dvwZurich)) {
 		t.Fatalf("preview over the spring change %+v", p)
+	}
+}
+
+// Review N-3: when a series ends or changes, the other series of the profile with the same title
+// plan at once what the ended one held (two equal series plan each episode once, AK-L-330).
+func TestDvrRuleSameTitleReplans(t *testing.T) {
+	r := newDvqRig(t)
+	ctx, s := t.Context(), r.session(1)
+	a := r.create(1, dvqSeries()).Rule.ID
+	b := r.create(1, dvqSeries(func(c *model.LiveRuleCreate) { c.AllChannels = true })).Rule.ID
+	if n := len(r.rows(b)); n != 0 {
+		t.Fatalf("the second series holds %d appointments beside the first, want 0", n)
+	}
+	if _, err := r.rules.Update(ctx, s, a, model.LiveRuleUpdate{Weekdays: &[]int{3}}); err != nil {
+		t.Fatal(err)
+	}
+	if rows := r.rows(b); len(rows) != 1 || !rows[0].start.Equal(at(2, 20, 15)) {
+		t.Fatalf("after the change of the first: appointments of the second %+v", rows)
+	}
+	if err := r.rules.Delete(ctx, s, a, false); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(r.rows(b)); n != 2 {
+		t.Fatalf("after the end of the first: %d appointments of the second, want 2", n)
+	}
+}
+
+// Review N-5: a zone that cannot be loaded (the zone of the server is no name of the zone database,
+// or the stored zone of a rule is gone) is 422 for tz in create, preview and change, never a server
+// error; the rule is still read.
+func TestDvrRuleUnknownZone(t *testing.T) {
+	r := newDvqRigWith(t, func(o *dvr.ServiceOptions) { o.Location = time.FixedZone("Testzone", 3600) })
+	ctx, s := t.Context(), r.session(1)
+	_, err := r.rules.Create(ctx, s, dvqRecurring())
+	invalid(t, "create in a zone without name", "tz", err)
+	_, err = r.rules.Preview(ctx, s, "", dvqSeries())
+	invalid(t, "preview in a zone without name", "tz", err)
+	id := r.rule(dvxRule{kind: dvr.RuleRecurring, channel: 2, weekdays: 31, startMinute: 18 * 60, dur: 30, tz: "Gone/Zone"})
+	_, err = r.rules.Update(ctx, s, id, model.LiveRuleUpdate{PostMinutes: new(5)})
+	invalid(t, "change of a rule whose zone is gone", "tz", err)
+	_, err = r.rules.Preview(ctx, s, id, dvqRecurring())
+	invalid(t, "preview of a change of a rule whose zone is gone", "tz", err)
+	if got, err := r.rules.Rule(ctx, s, id); err != nil || got.TZ != "Gone/Zone" || got.PostMinutes != 10 {
+		t.Fatalf("read the rule %+v, %v", got, err)
+	}
+	if n := r.count(`SELECT count(*) FROM live_recording_rules`); n != 1 {
+		t.Fatalf("%d rules, want 1", n)
 	}
 }

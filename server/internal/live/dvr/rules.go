@@ -167,6 +167,9 @@ func (s *Service) createRule(ctx context.Context, session model.Session, c model
 	if err != nil {
 		return model.LiveRuleCreated{}, err
 	}
+	if _, err := s.location(r); err != nil {
+		return model.LiveRuleCreated{}, zoneProblem(err)
+	}
 	r.ID = newID(now)
 	col := columnsOf(r)
 	arg := liveq.DvqInsertParams{ID: r.ID, Kind: string(r.Kind), ProfileID: r.ProfileID, AccountID: r.AccountID, ChannelID: col.channel,
@@ -300,6 +303,9 @@ func (s *Service) updateRule(ctx context.Context, session model.Session, ruleID 
 	if err != nil {
 		return model.LiveRule{}, err
 	}
+	if _, err := s.location(r); err != nil {
+		return model.LiveRule{}, zoneProblem(err)
+	}
 	if other, ok, err := s.sameRule(ctx, s.read, r); err != nil {
 		return model.LiveRule{}, err
 	} else if ok {
@@ -346,6 +352,7 @@ func (s *Service) updateRule(ctx context.Context, session model.Session, ruleID 
 		}
 	}
 	s.planNow(ctx, r.ID)
+	s.planSameTitle(ctx, r)
 	a, err = s.ownRule(ctx, session, r.ID)
 	if err != nil {
 		return model.LiveRule{}, err
@@ -402,7 +409,35 @@ func (s *Service) deleteRule(ctx context.Context, session model.Session, ruleID 
 	if len(deleted) > 0 {
 		s.enqueuePurge(ctx)
 	}
+	s.planSameTitle(ctx, ruleOf(a.row))
 	return nil
+}
+
+// planSameTitle plans the other active series of the profile with the title of r anew, after the
+// change or the end of r (review N-3): two equal series plan each episode once, so what r held goes
+// to them now and not only with the daily run. It runs after the commit, outside s.mu.
+func (s *Service) planSameTitle(ctx context.Context, r Rule) {
+	if r.Kind != RuleSeries {
+		return
+	}
+	ids, err := s.read.DvqSameTitle(ctx, liveq.DvqSameTitleParams{ProfileID: r.ProfileID, TitleNorm: nstr(r.TitleNorm), NotID: r.ID})
+	if err != nil {
+		s.o.Logger.WarnContext(ctx, "list live recording rules of a title", "rule_id", r.ID, "err", err)
+		return
+	}
+	for _, id := range ids {
+		s.planNow(ctx, id)
+	}
+}
+
+// zoneProblem answers a zone that cannot be loaded (errUnknownZone: the zone of the server is not a
+// name of the zone database, or the zone of the rule is gone) as 422 for the field tz of the rule,
+// never as a server error (review N-5): such a rule would plan nothing.
+func zoneProblem(err error) error {
+	if errors.Is(err, errUnknownZone) {
+		return (&model.ValidationError{}).Add("tz", "invalid_value")
+	}
+	return err
 }
 
 // clearEpisodes is RuleService.ClearEpisodes: the series forgets the episodes it recorded (11

@@ -228,6 +228,43 @@ func (q *Queries) DvqSameSeries(ctx context.Context, arg DvqSameSeriesParams) (s
 	return id, err
 }
 
+const dvqSameTitle = `-- name: DvqSameTitle :many
+SELECT id FROM live_recording_rules
+WHERE kind = 'series' AND state = 'active' AND profile_id = ?1 AND title_norm = ?2 AND id <> ?3
+ORDER BY id
+`
+
+type DvqSameTitleParams struct {
+	ProfileID int64
+	TitleNorm sql.NullString
+	NotID     string
+}
+
+// The other active series of a profile with the same title (review N-3): they plan anew at once
+// when one of them changes or ends.
+func (q *Queries) DvqSameTitle(ctx context.Context, arg DvqSameTitleParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, dvqSameTitle, arg.ProfileID, arg.TitleNorm, arg.NotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dvqUpdate = `-- name: DvqUpdate :execrows
 UPDATE live_recording_rules
 SET name = ?1, channel_id = ?2, all_channels = ?3, match_onscreen = ?4,

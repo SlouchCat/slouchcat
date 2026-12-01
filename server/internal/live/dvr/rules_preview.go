@@ -59,9 +59,9 @@ func (s *Service) previewRule(ctx context.Context, session model.Session, ruleID
 	if cur != nil {
 		r.ID = cur.row.ID // the plan sees the rows and the memory of the rule
 	}
-	plan, err := s.planRule(ctx, s.read, r, now)
+	plan, err := s.planRule(ctx, s.read, r, now) // never with a write transaction: it reads the guide (review N-5)
 	if err != nil {
-		return model.LiveRulePreview{}, err
+		return model.LiveRulePreview{}, zoneProblem(err)
 	}
 	out := model.LiveRulePreview{Upcoming: []model.LiveRulePreviewItem{}, Skipped: s.skippedOf(ctx, plan.Skipped),
 		Channels: []model.LiveRuleChannel{}, EpisodesDetectable: plan.EpisodesDetectable, FirstRunDetectable: plan.FirstRunDetectable,
