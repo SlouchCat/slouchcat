@@ -94,6 +94,8 @@ import com.slouchcat.core.media.data.LIVE_REMINDER_LEADS
 import com.slouchcat.core.media.data.LiveWhen
 import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.strings.R
+import com.slouchcat.core.browse.live.LiveRecordMark
+import com.slouchcat.core.browse.live.recordMark
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import java.time.LocalDate
@@ -444,6 +446,11 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                     }
                     RoundAction(SlouchcatIcon.Bell, label, on = reminded, enabled = !busy, onClick = onRemind, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.REMIND))
                 }
+                // Stage 5: «Aufnehmen», «Aufnahme geplant» (filled), «Nimmt auf», «Deine Aufnahme ansehen» (`14` 3.6).
+                val mark = programme.recordMark()
+                recordMarkText(mark)?.let { text ->
+                    RoundAction(SlouchcatIcon.Film, text, on = mark is LiveRecordMark.Planned || mark is LiveRecordMark.Recording, enabled = !busy, onClick = { events.onRecord(programme, mark) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.RECORD))
+                }
                 RoundAction(SlouchcatIcon.List, stringResource(R.string.live_programme_channelProgramme), on = false, onClick = { events.onChannelProgramme(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.CHANNEL))
             }
         }
@@ -475,7 +482,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
 
 /** A round action of the details (`hp-ra`): the symbol in a circle, its name below; [on] filled. */
 @Composable
-private fun RoundAction(icon: SlouchcatIcon, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun RoundAction(icon: SlouchcatIcon, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = SlouchcatTheme.colors
     Column(
         modifier

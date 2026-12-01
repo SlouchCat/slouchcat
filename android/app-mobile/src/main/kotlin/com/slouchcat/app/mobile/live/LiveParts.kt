@@ -76,7 +76,14 @@ import java.util.Locale
  * The tabs of the area (`14` 1.1): Start and Sender; since stage 2 Programm and Erinnerungen on a
  * server with the programme guide (Aufnahmen come with stage 5).
  */
-enum class LiveTab { Start, Channels, Guide, Reminders }
+enum class LiveTab { Start, Channels, Guide, Recordings, Reminders }
+
+/**
+ * Whether the chip row shows «Aufnahmen» (stage 5): the server says the profile has the right
+ * «Aufnahmen» (`SessionInfo.live.recordings`); `LiveTvFeature` provides it around the pages of the
+ * area, a page in a test without it shows no such tab.
+ */
+val LocalLiveRecordingsTab = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** The logo of [channel] on its own server; empty without a stored logo (the initials stand in). */
 fun channelLogo(server: HttpUrl?, channel: LiveChannel): ImageSet {
@@ -168,10 +175,11 @@ fun Resources.liveListText(message: LiveListMessage): String? = when (message) {
 /**
  * The chip row of the area under the bar (`14` 1.1 Handy-App: `SlouchcatChip` row, scrolls
  * sideways): Start and Sender; [guide] (a server with the programme guide) adds Programm and
- * Erinnerungen. The chosen tab is marked and says so.
+ * Erinnerungen, [recordings] (stage 5, the right «Aufnahmen») adds Aufnahmen. The chosen tab is
+ * marked and says so.
  */
 @Composable
-fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false) {
+fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modifier, guide: Boolean = false, recordings: Boolean = LocalLiveRecordingsTab.current) {
     val label = stringResource(R.string.live_tabs_label)
     Row(
         modifier
@@ -184,7 +192,10 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
     ) {
         // With their icons (as on the TV): the tabs never look like the day or filter chips of a page.
         val tabs = listOf(Triple(LiveTab.Start, R.string.live_tabs_start, SlouchcatIcon.Home), Triple(LiveTab.Channels, R.string.live_tabs_channels, SlouchcatIcon.List)) +
-            if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid), Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList()
+            (if (guide) listOf(Triple(LiveTab.Guide, R.string.live_tabs_guide, SlouchcatIcon.Grid)) else emptyList()) +
+            // Stage 5: «Aufnahmen» only with the right (`14` 0 Grundsatz 1), between Programm and Erinnerungen as in the mockup.
+            (if (recordings) listOf(Triple(LiveTab.Recordings, R.string.live_tabs_recordings, SlouchcatIcon.Film)) else emptyList()) +
+            (if (guide) listOf(Triple(LiveTab.Reminders, R.string.live_tabs_reminders, SlouchcatIcon.Bell)) else emptyList())
         for ((value, text, icon) in tabs) {
             SlouchcatChip(
                 stringResource(text),

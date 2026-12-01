@@ -115,7 +115,7 @@ class NotificationsFeature(
                             is LiveInboxTarget.Channel -> return navigator.opener(LiveWatchRoute(live.channelId))?.invoke() ?: Unit
                             LiveInboxTarget.Reminders -> return navigator.opener(LiveRemindersRoute)?.invoke() ?: Unit
                             is LiveInboxTarget.Recording -> return navigator.opener(LiveRecordingRoute(live.recordingId))?.invoke() ?: Unit
-                            LiveInboxTarget.Recordings -> return navigator.opener(LiveRecordingsRoute)?.invoke() ?: Unit
+                            LiveInboxTarget.Recordings -> return navigator.opener(LiveRecordingsRoute())?.invoke() ?: Unit
                             LiveInboxTarget.Scheduled -> return navigator.opener(LiveScheduledRoute)?.invoke() ?: Unit
                             LiveInboxTarget.Warnings -> return navigator.opener(LiveWarningsRoute)?.invoke() ?: Unit
                             LiveInboxTarget.ProfileRecordings -> return navigator.opener(LiveProfileRecordingsRoute)?.invoke() ?: Unit

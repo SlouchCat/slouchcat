@@ -45,6 +45,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -209,7 +210,7 @@ object LivePlayerKeys {
 
 /** Whether TalkBack explores by touch: then the controls never hide. */
 @Composable
-private fun touchExploration(): Boolean {
+internal fun touchExploration(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
@@ -261,6 +262,28 @@ fun LivePlayerScreen(
     screenReader: Boolean = touchExploration(),
     /** Since stage 2 on a server with the guide: «Programm» opens it as a sheet from below (`14` 4.9 Handy-App). */
     guide: (@Composable (close: () -> Unit) -> Unit)? = null,
+    /** Since stage 5: the ● (`14` 4.10), under the picture upright and in the controls across; `null` without the right. */
+    record: (@Composable () -> Unit)? = null,
+) = CompositionLocalProvider(LocalRecordSlot provides record) {
+    LivePlayerContent(state, ui, server, events, modifier, snackbar, surface, now, initialControls, screenReader, guide)
+}
+
+/** The ● of the player for the parts of the page (`14` 4.10). */
+private val LocalRecordSlot = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+@Composable
+private fun LivePlayerContent(
+    state: LiveState,
+    ui: LivePlayerUi,
+    server: HttpUrl?,
+    events: LivePlayerEvents,
+    modifier: Modifier,
+    snackbar: SnackbarHostState,
+    surface: @Composable () -> Unit,
+    now: () -> Long,
+    initialControls: Boolean,
+    screenReader: Boolean,
+    guide: (@Composable (close: () -> Unit) -> Unit)?,
 ) {
     val c = SlouchcatTheme.colors
     var controls by rememberSaveable { mutableStateOf(initialControls) }
@@ -505,6 +528,7 @@ private fun ControlsTop(state: LiveState, nowNext: LiveChannel?, events: LivePla
                 if (across && state.shift.refusal == LiveShiftRefusal.Unavailable) ShiftUnavailable()
             }
         }
+        if (across) LocalRecordSlot.current?.invoke()
         if (across) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.live_player_channelList), onClick = onPanel)
     }
 }
@@ -906,8 +930,10 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
             }
         }
         val running = channel.now
-        if (running != null || onGuide != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val record = LocalRecordSlot.current
+        if (running != null || onGuide != null || record != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                record?.invoke()
                 if (running != null) {
                     Box(Modifier.testTag(LivePlayerKeys.DETAILS)) {
                         SlouchcatButton(stringResource(R.string.live_programme_open), onClick = { onDetails(running.ref) }, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Info)

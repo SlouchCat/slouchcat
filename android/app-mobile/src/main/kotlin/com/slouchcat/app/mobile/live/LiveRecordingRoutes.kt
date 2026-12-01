@@ -10,9 +10,9 @@ import kotlin.reflect.KClass
  * the server says the profile has the right «Aufnahmen» (LS-14: «Aufnahmen meiner Profile»).
  */
 
-/** LS-08 «Meine Aufnahmen» (`14` 3.8). */
+/** LS-08 «Meine Aufnahmen» (`14` 3.8); [sort] a `LiveRecordingSort` by name («Aufnahmen aufräumen» of LS-12: by size). */
 @Serializable
-data object LiveRecordingsRoute
+data class LiveRecordingsRoute(val sort: String? = null)
 
 /** LS-09 «Aufnahme-Detail» (`14` 3.9) of the recording [id]. */
 @Serializable

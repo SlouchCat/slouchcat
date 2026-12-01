@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +30,10 @@ import com.slouchcat.core.media.data.ProfileSettingsRepository
 import com.slouchcat.core.session.ActiveProfile
 import com.slouchcat.core.session.SessionState
 import com.slouchcat.core.strings.R
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.ProfileLiveUsage
+import com.slouchcat.core.media.data.ApiLiveRecordingRepository
+import com.slouchcat.core.media.data.LiveRecordingRepository
 
 /**
  * «Profile verwalten» of stage 4 (mockup `/settings/profiles`): the first row of «Einstellungen»
@@ -36,6 +41,8 @@ import com.slouchcat.core.strings.R
  * [repository]: tests bring a fake.
  */
 class ProfileSettingsFeature(
+    /** Live TV stage 5: number and size of a profile's recordings for the delete question (first: callers pass [repository] as the trailing lambda). */
+    private val liveRecordings: (AppGraph) -> LiveRecordingRepository = { ApiLiveRecordingRepository(it.api, it.http) },
     private val repository: (AppGraph) -> ProfileSettingsRepository = { it.media.profiles },
 ) : Feature {
     override val more = listOf(
@@ -73,7 +80,15 @@ class ProfileSettingsFeature(
                 }
             }
             val events = remember(vm) { events(vm, onBack = navigator::back, onSwitchProfile = navigator::toProfiles) }
-            ProfileSettingsScreen(state, snackbar, events)
+            // Live TV stage 5: the recordings of the profile the sheet asks to delete (`14` LS-21, DR-04);
+            // a server before 1.52.0 answers 404 and nothing is said.
+            val asked = state.editor?.takeIf { it.confirmDelete }?.id
+            val usage by produceState<ProfileLiveUsage?>(null, asked) {
+                value = null
+                val server = graph.session.server
+                if (asked != null && server != null) value = (liveRecordings(graph).profileUsage(server, asked) as? ApiResult.Ok)?.value
+            }
+            ProfileSettingsScreen(state, snackbar, events, deleteUsage = usage)
         }
     }
 

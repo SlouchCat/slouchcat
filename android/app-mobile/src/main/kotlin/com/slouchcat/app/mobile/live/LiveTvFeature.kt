@@ -76,6 +76,16 @@ import com.slouchcat.core.player.LiveRules
 import com.slouchcat.core.player.LiveServer
 import com.slouchcat.core.player.Media3Engine
 import com.slouchcat.core.player.PlayerEngine
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.browse.live.LiveRecordButton
+import com.slouchcat.core.browse.live.LiveRecordMark
+import com.slouchcat.core.browse.live.LiveRecordingAccess
+import com.slouchcat.core.media.data.ApiLiveRecordingRepository
+import com.slouchcat.core.media.data.LiveRecordingRepository
+import com.slouchcat.core.player.ApiRecordingServer
+import com.slouchcat.core.player.LiveShiftRules
+import com.slouchcat.core.player.RecordingController
+import com.slouchcat.core.player.RecordingServer
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +125,10 @@ class LiveTvFeature(
     /** One player for every switch of a page; no media session: no sound in the background (`05` 5.3). */
     private val engine: (Context, AppGraph) -> PlayerEngine = { context, graph -> Media3Engine(context, graph.http, withSession = false) },
     private val rights: (AppGraph) -> suspend (HttpUrl) -> ApiResult<SessionInfo> = { graph -> { address -> graph.auth.session(address) } },
+    /** Stage 5: the recordings of the profile (contract 1.52.0). */
+    private val recordings: (AppGraph) -> LiveRecordingRepository = { graph -> ApiLiveRecordingRepository(graph.api, graph.http) },
+    /** Stage 5: the live sessions of kind `recording` (LS-10). */
+    private val recordingServer: (AppGraph) -> RecordingServer = { graph -> ApiRecordingServer(graph.api, graph.http) { graph.session.server } },
     /** The capabilities in TS (T-14); tests bring fixed ones. */
     private val capabilities: (Context, AppGraph) -> suspend () -> PlaybackCapabilities? = { context, _ ->
         {
@@ -130,6 +144,15 @@ class LiveTvFeature(
 ) : Feature {
     private val accesses = Collections.synchronizedMap(WeakHashMap<AppGraph, LiveAccess>())
     private val sessions = Collections.synchronizedMap(WeakHashMap<AppGraph, LiveSessions>())
+    private val recordingAccesses = Collections.synchronizedMap(WeakHashMap<AppGraph, LiveRecordingAccess>())
+    private val recordingRepositories = Collections.synchronizedMap(WeakHashMap<AppGraph, LiveRecordingRepository>())
+
+    /** Stage 5: what the profile may do with recordings (`SessionInfo.live.recordings`, `profileRecordings`). */
+    fun recordingAccessOf(graph: AppGraph): LiveRecordingAccess = recordingAccesses.getOrPut(graph) {
+        LiveRecordingAccess(graph.session, graph.scope, rights(graph))
+    }
+
+    private fun recordingsOf(graph: AppGraph): LiveRecordingRepository = recordingRepositories.getOrPut(graph) { recordings(graph) }
 
     /** The right and, since stage 2, whether the server has the programme guide (`LiveHome.epgAvailable`). */
     fun accessOf(graph: AppGraph): LiveAccess = accesses.getOrPut(graph) {
@@ -139,7 +162,7 @@ class LiveTvFeature(
 
     private fun sessionsOf(graph: AppGraph): LiveSessions = sessions.getOrPut(graph) { LiveSessions(graph) }
 
-    override val fullScreen = setOf(LiveWatchRoute::class)
+    override val fullScreen = setOf(LiveWatchRoute::class, LiveRecordingPlayRoute::class)
 
     override val media = listOf(
         MediaEntries {
@@ -153,7 +176,14 @@ class LiveTvFeature(
                     route = LiveStartRoute,
                     liveCount = ::channelCount,
                     // Read again each time the app comes back: the primary profile may have switched it.
-                    visible = { graph -> accessOf(graph).let { access -> access.tv.onStart { access.refresh() } } },
+                    visible = { graph ->
+                        accessOf(graph).let { access ->
+                            access.tv.onStart {
+                                access.refresh()
+                                recordingAccessOf(graph).refresh()
+                            }
+                        }
+                    },
                     isCurrent = { entry -> LIVE_ROUTES.any { @Suppress("UNCHECKED_CAST") entry.destination.hasRoute(it as kotlin.reflect.KClass<Any>) } },
                 ),
             )
@@ -204,12 +234,18 @@ class LiveTvFeature(
 
     /**
      * The links of the push messages of reminders (`notify` stage 2): `live/reminders` and
-     * `live/programs/<ref>`, each above the start page of the area, so Back leads out.
+     * `live/programs/<ref>`, since stage 5 of the recordings `live/recordings` and
+     * `live/recordings/<id>`, each above the start page of the area, so Back leads out.
      */
     override fun link(address: String): AppLink? {
         val path = address.removePrefix("/").substringBefore('?').trimEnd('/')
         return when {
             path == "live/reminders" -> AppLink(START_TARGET, listOf(LiveStartRoute, LiveRemindersRoute))
+            // Stage 5 (`notify` of the recordings): the own recordings, or one recording above them.
+            path == "live/recordings" -> AppLink(START_TARGET, listOf(LiveStartRoute, LiveRecordingsRoute()))
+            path == "live/recordings/profiles" -> AppLink(START_TARGET, listOf(LiveStartRoute, LiveProfileRecordingsRoute))
+            path.startsWith(RECORDINGS) && path.length > RECORDINGS.length && '/' !in path.removePrefix(RECORDINGS) ->
+                AppLink(START_TARGET, listOf(LiveStartRoute, LiveRecordingsRoute(), LiveRecordingRoute(path.removePrefix(RECORDINGS))))
             path.startsWith(PROGRAMMES) && path.length > PROGRAMMES.length && '/' !in path.removePrefix(PROGRAMMES) ->
                 AppLink(START_TARGET, listOf(LiveStartRoute, LiveProgrammeRoute(path.removePrefix(PROGRAMMES))))
             else -> null
@@ -224,6 +260,7 @@ class LiveTvFeature(
                 LiveTab.Start -> navigator.openTab(LiveStartRoute, LIVE_AREA)
                 LiveTab.Channels -> navigator.openTab(LiveChannelsRoute(), LIVE_AREA)
                 LiveTab.Guide -> navigator.openTab(LiveGuideRoute, LIVE_AREA)
+                LiveTab.Recordings -> navigator.openTab(LiveRecordingsRoute(), LIVE_AREA)
                 LiveTab.Reminders -> navigator.openTab(LiveRemindersRoute, LIVE_AREA)
             }
         }
@@ -231,9 +268,30 @@ class LiveTvFeature(
         val access = accessOf(graph)
         val details: (String) -> Unit = { ref -> navigator.navigate(LiveProgrammeRoute(ref)) }
         val channelProgramme: (LiveChannel) -> Unit = { channel -> navigator.navigate(LiveDayRoute(channel.id)) }
-        /** The sheet of a programme over a page, with its own model per programme; its messages go to [snackbar]. */
-        val sheet: @Composable (String, SnackbarHostState, () -> Unit) -> Unit = { ref, snackbar, close ->
-            ProgrammeSheetHost(graph, repository(graph), ref, snackbar, close, onWatch = { watch(it, LiveZapList.All) }, onDetails = details, onChannel = channelProgramme)
+        val recordingAccess = recordingAccessOf(graph)
+        val toProfiles: () -> Unit = { navigator.toProfiles() }
+        /** «Nimmt auf» and «Deine Aufnahme ansehen» of a programme lead to the recording (LS-09). */
+        val toRecording: (LiveRecordMark) -> Unit = { mark ->
+            when (mark) {
+                is LiveRecordMark.Recording -> navigator.navigate(LiveRecordingRoute(mark.recordingId))
+                is LiveRecordMark.Recorded -> navigator.navigate(LiveRecordingRoute(mark.recordingId))
+                else -> Unit
+            }
+        }
+        /**
+         * The sheet of a programme over a page ([ref] `null`: none open), with its own model per
+         * programme; its messages go to [snackbar]. Since stage 5 «Aufnehmen» of the sheet opens LD-01
+         * over the page (the sheet is gone by then).
+         */
+        val sheet: @Composable (String?, SnackbarHostState, () -> Unit) -> Unit = { ref, snackbar, close ->
+            val plans = viewModel(key = "live-sheet-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
+            recordingMessages(plans.messages, toProfiles, snackbar)
+            if (ref != null) {
+                ProgrammeSheetHost(graph, repository(graph), ref, snackbar, close, onWatch = { watch(it, LiveZapList.All) }, onDetails = details, onChannel = channelProgramme, onRecord = { programme, mark ->
+                    if (!plans.onRecord(programme, mark)) toRecording(mark)
+                })
+            }
+            PlanSheetHost(app, repository(graph), plans.planner)
         }
 
         composable<LiveStartRoute> {
@@ -241,20 +299,22 @@ class LiveTvFeature(
             val state by vm.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
             val snackbar = listMessages(vm.messages)
-            LiveStartScreen(
-                state = state,
-                server = graph.session.server,
-                events = object : LiveStartEvents {
-                    override fun onTab(tab: LiveTab) = tab(tab)
-                    override fun onWatch(channel: LiveChannel, list: LiveZapList) = watch(channel, list)
-                    override fun onClearRecent() = vm.onClearRecent()
-                    override fun onFavorites() = navigator.navigate(LiveFavoritesRoute)
-                    override fun onRetry() = vm.retry()
-                    override fun onOpen(ref: String) = details(ref)
-                    override fun onGenre(genre: String) = navigator.navigate(LiveSearchRoute(genre = genre, now = true))
-                },
-                snackbar = snackbar,
-            )
+            WithRecordingsTab(recordingAccess) {
+                LiveStartScreen(
+                    state = state,
+                    server = graph.session.server,
+                    events = object : LiveStartEvents {
+                        override fun onTab(tab: LiveTab) = tab(tab)
+                        override fun onWatch(channel: LiveChannel, list: LiveZapList) = watch(channel, list)
+                        override fun onClearRecent() = vm.onClearRecent()
+                        override fun onFavorites() = navigator.navigate(LiveFavoritesRoute)
+                        override fun onRetry() = vm.retry()
+                        override fun onOpen(ref: String) = details(ref)
+                        override fun onGenre(genre: String) = navigator.navigate(LiveSearchRoute(genre = genre, now = true))
+                    },
+                    snackbar = snackbar,
+                )
+            }
         }
         composable<LiveChannelsRoute> { entry ->
             val route = entry.toRoute<LiveChannelsRoute>()
@@ -263,28 +323,30 @@ class LiveTvFeature(
             val channels by vm.channels.collectAsStateWithLifecycle()
             val guide by access.guide.collectAsStateWithLifecycle()
             val snackbar = listMessages(vm.messages)
-            LiveChannelsScreen(
-                guide = guide,
-                ui = ui,
-                channels = channels,
-                server = graph.session.server,
-                events = object : LiveChannelsEvents {
-                    override fun onTab(tab: LiveTab) = tab(tab)
-                    override fun onSearch(text: String) = vm.onSearch(text)
-                    override fun onCountry(code: String?) = vm.onCountry(code)
-                    override fun onLanguage(code: String?) = vm.onLanguage(code)
-                    override fun onList(list: LiveZapList) = vm.onList(list)
-                    override fun onClear() = vm.onClear()
-                    override fun onFavorite(channel: LiveChannel) = vm.onFavorite(channel)
-                    // The zap list is the current filtering (`14` 3.2), a group alone zaps through the group (`14` 4.8).
-                    override fun onWatch(channel: LiveChannel) = watch(channel, vm.zapList())
-                    override fun onNearEnd() = vm.onNearEnd()
-                    override fun onRetry() = vm.retry()
-                    override fun onChannelProgramme(channel: LiveChannel) = channelProgramme(channel)
-                    override fun onDetails(ref: String) = details(ref)
-                },
-                snackbar = snackbar,
-            )
+            WithRecordingsTab(recordingAccess) {
+                LiveChannelsScreen(
+                    guide = guide,
+                    ui = ui,
+                    channels = channels,
+                    server = graph.session.server,
+                    events = object : LiveChannelsEvents {
+                        override fun onTab(tab: LiveTab) = tab(tab)
+                        override fun onSearch(text: String) = vm.onSearch(text)
+                        override fun onCountry(code: String?) = vm.onCountry(code)
+                        override fun onLanguage(code: String?) = vm.onLanguage(code)
+                        override fun onList(list: LiveZapList) = vm.onList(list)
+                        override fun onClear() = vm.onClear()
+                        override fun onFavorite(channel: LiveChannel) = vm.onFavorite(channel)
+                        // The zap list is the current filtering (`14` 3.2), a group alone zaps through the group (`14` 4.8).
+                        override fun onWatch(channel: LiveChannel) = watch(channel, vm.zapList())
+                        override fun onNearEnd() = vm.onNearEnd()
+                        override fun onRetry() = vm.retry()
+                        override fun onChannelProgramme(channel: LiveChannel) = channelProgramme(channel)
+                        override fun onDetails(ref: String) = details(ref)
+                    },
+                    snackbar = snackbar,
+                )
+            }
         }
         composable<LiveFavoritesRoute> {
             val vm = viewModel { LiveFavoritesViewModel(graph.session, repository(graph)) }
@@ -293,28 +355,30 @@ class LiveTvFeature(
             val guide by access.guide.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
             val snackbar = listMessages(vm.messages)
-            LiveFavoritesScreen(
-                guide = guide,
-                state = state,
-                arrange = arrange,
-                server = graph.session.server,
-                events = object : LiveFavoritesEvents {
-                    override fun onTab(tab: LiveTab) = tab(tab)
-                    override fun onArrange() = vm.onArrange()
+            WithRecordingsTab(recordingAccess) {
+                LiveFavoritesScreen(
+                    guide = guide,
+                    state = state,
+                    arrange = arrange,
+                    server = graph.session.server,
+                    events = object : LiveFavoritesEvents {
+                        override fun onTab(tab: LiveTab) = tab(tab)
+                        override fun onArrange() = vm.onArrange()
 
-                    // A step of the phone: pick the row up, move it one place, put it down (the core's arranging of the TV).
-                    override fun onStep(channel: LiveChannel, direction: Int) {
-                        vm.onPick(channel.id)
-                        vm.onMove(direction)
-                        vm.onPick(channel.id)
-                    }
-                    override fun onRemove(channel: LiveChannel) = vm.onRemove(channel)
-                    override fun onWatch(channel: LiveChannel) = watch(channel, LiveZapList.Favorites)
-                    override fun onChannels() = navigator.openTab(LiveChannelsRoute(), LIVE_AREA)
-                    override fun onRetry() = vm.retry()
-                },
-                snackbar = snackbar,
-            )
+                        // A step of the phone: pick the row up, move it one place, put it down (the core's arranging of the TV).
+                        override fun onStep(channel: LiveChannel, direction: Int) {
+                            vm.onPick(channel.id)
+                            vm.onMove(direction)
+                            vm.onPick(channel.id)
+                        }
+                        override fun onRemove(channel: LiveChannel) = vm.onRemove(channel)
+                        override fun onWatch(channel: LiveChannel) = watch(channel, LiveZapList.Favorites)
+                        override fun onChannels() = navigator.openTab(LiveChannelsRoute(), LIVE_AREA)
+                        override fun onRetry() = vm.retry()
+                    },
+                    snackbar = snackbar,
+                )
+            }
         }
         composable<LiveGuideRoute> {
             val vm = viewModel { LiveGuideViewModel(graph.session, repository(graph), spanMinutes = PHONE_GUIDE_SPAN_MINUTES) }
@@ -322,14 +386,16 @@ class LiveTvFeature(
             var at by rememberSaveable { mutableStateOf<Long?>(null) }
             var menu by rememberSaveable { mutableStateOf<String?>(null) }
             val snackbar = guideMessages(vm.messages)
-            LiveGuideScreen(
-                ui = ui,
-                at = at,
-                server = graph.session.server,
-                events = guideEvents(vm, ui, onAt = { at = it }, onTab = tab, onWatch = { watch(it, ui.list) }, onOpen = details, onMenu = { menu = it }, onSearch = { navigator.navigate(LiveSearchRoute()) }),
-                snackbar = snackbar,
-            )
-            menu?.let { ref -> sheet(ref, snackbar) { menu = null } }
+            WithRecordingsTab(recordingAccess) {
+                LiveGuideScreen(
+                    ui = ui,
+                    at = at,
+                    server = graph.session.server,
+                    events = guideEvents(vm, ui, onAt = { at = it }, onTab = tab, onWatch = { watch(it, ui.list) }, onOpen = details, onMenu = { menu = it }, onSearch = { navigator.navigate(LiveSearchRoute()) }),
+                    snackbar = snackbar,
+                )
+            }
+            sheet(menu, snackbar) { menu = null }
         }
         composable<LiveSearchRoute> { entry ->
             val route = entry.toRoute<LiveSearchRoute>()
@@ -353,11 +419,14 @@ class LiveTvFeature(
                 },
                 snackbar = snackbar,
             )
-            menu?.let { ref -> sheet(ref, snackbar) { menu = null } }
+            sheet(menu, snackbar) { menu = null }
         }
         composable<LiveProgrammeRoute> { entry ->
             val route = entry.toRoute<LiveProgrammeRoute>()
             val vm = viewModel { LiveProgrammeViewModel(graph.session, repository(graph), route.ref) }
+            val plans = viewModel(key = "live-programme-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
+            plans.saved = vm::retry
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
             val state by vm.state.collectAsStateWithLifecycle()
             val lead by vm.lead.collectAsStateWithLifecycle()
             val busy by vm.busy.collectAsStateWithLifecycle()
@@ -378,10 +447,15 @@ class LiveTvFeature(
                     override fun onRetry() = vm.retry()
                     override fun onMenu(ref: String) { menu = ref }
                     override fun onGuide() = navigator.openTab(LiveGuideRoute, LIVE_AREA)
+                    override fun onRecord(programme: LiveProgramme, mark: LiveRecordMark) {
+                        if (!plans.onRecord(programme, mark)) toRecording(mark)
+                    }
                 },
                 snackbar = snackbar,
             )
-            menu?.let { ref -> sheet(ref, snackbar) { menu = null } }
+            recordingMessages(plans.messages, toProfiles, snackbar)
+            PlanSheetHost(app, repository(graph), plans.planner)
+            sheet(menu, snackbar) { menu = null }
         }
         composable<LiveDayRoute> { entry ->
             val route = entry.toRoute<LiveDayRoute>()
@@ -403,28 +477,33 @@ class LiveTvFeature(
                 },
                 snackbar = snackbar,
             )
-            menu?.let { ref -> sheet(ref, snackbar) { menu = null } }
+            sheet(menu, snackbar) { menu = null }
         }
         composable<LiveRemindersRoute> {
             val vm = viewModel { LiveRemindersViewModel(graph.session, repository(graph)) }
             val state by vm.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
             val snackbar = guideMessages(vm.messages)
-            LiveRemindersScreen(
-                state = state,
-                server = graph.session.server,
-                events = object : LiveRemindersEvents {
-                    override fun onTab(tab: LiveTab) = tab(tab)
-                    override fun onOpen(reminder: LiveReminder) = details(reminder.programme.ref)
-                    override fun onChange(reminder: LiveReminder, lead: LiveReminderLead) = vm.onChange(reminder, lead)
-                    override fun onRemove(reminder: LiveReminder) = vm.onRemove(reminder)
-                    override fun onGuide() = navigator.openTab(LiveGuideRoute, LIVE_AREA)
-                    override fun onRetry() = vm.retry()
-                },
-                snackbar = snackbar,
-            )
+            WithRecordingsTab(recordingAccess) {
+                LiveRemindersScreen(
+                    state = state,
+                    server = graph.session.server,
+                    events = object : LiveRemindersEvents {
+                        override fun onTab(tab: LiveTab) = tab(tab)
+                        override fun onOpen(reminder: LiveReminder) = details(reminder.programme.ref)
+                        override fun onChange(reminder: LiveReminder, lead: LiveReminderLead) = vm.onChange(reminder, lead)
+                        override fun onRemove(reminder: LiveReminder) = vm.onRemove(reminder)
+                        override fun onGuide() = navigator.openTab(LiveGuideRoute, LIVE_AREA)
+                        override fun onRetry() = vm.retry()
+                    },
+                    snackbar = snackbar,
+                )
+            }
         }
         composable<LiveWatchRoute> { entry -> PlayerPage(app, entry.toRoute()) }
+        // Stage 5: the recordings (LS-08 to LS-12, LS-14) and their player (LS-10).
+        recordingPages(app, repository(graph), recordingsOf(graph), recordingAccess, guide = { access.guide.collectAsStateWithLifecycle().value }, tab = tab)
+        composable<LiveRecordingPlayRoute> { entry -> RecordingPlayerPage(app, entry.toRoute()) }
     }
 
     @Composable
@@ -455,6 +534,16 @@ class LiveTvFeature(
         }
         val state by vm.state.collectAsStateWithLifecycle()
         val ui by vm.ui.collectAsStateWithLifecycle()
+        // Stage 5: the ● of the player, LD-04, LD-01 for «Geplant» and the menu of «Nimmt auf» (`14` 4.10).
+        val recording = viewModel(key = "live-player-recording") {
+            LivePlayerRecording(graph.session, recordingsOf(graph), repository(graph), recordingAccessOf(graph).rights)
+        }
+        val channelNow = state.channel
+        LaunchedEffect(channelNow?.id, channelNow?.now?.ref, state.session?.actions?.record) {
+            recording.button.show(channelNow?.id, channelNow?.now?.ref, state.session?.actions?.record)
+        }
+        // A replaced PIN ended the choice of the profile: the picker, still signed in (E-28-63 (b)).
+        LaunchedEffect(state.profileRequired) { if (state.profileRequired) navigator.toProfiles() }
         // Home, another app, the screen off: pause; after 30 s the session ends, back in front the
         // same channel is tuned again («Neu eingeschaltet», `14` 4.5, AK-L-319).
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
@@ -463,6 +552,45 @@ class LiveTvFeature(
         val resources = LocalResources.current
         LaunchedEffect(vm) {
             vm.messages.collect { message -> snackbar.showSnackbar(resources.livePlayerText(message)) }
+        }
+        recordingMessages(recording.messages, { navigator.toProfiles() }, snackbar)
+        val recordSlot: @Composable () -> Unit = {
+            val button by recording.button.button.collectAsStateWithLifecycle()
+            var menu by remember { mutableStateOf(false) }
+            RecordButton(
+                button,
+                now = rememberNow(),
+                onRecord = {
+                    val channel = state.channel ?: return@RecordButton
+                    val behind = vm.position()?.let { it.behindMs > LiveShiftRules.LIVE_SNAP_MS } == true || state.shift.paused
+                    recording.instant.open(channel, channel.now, shifted = behind)
+                },
+                onPlanned = { (button as? LiveRecordButton.Planned)?.let { recording.planner.change(it.recording) } },
+                onMenu = { menu = true },
+            )
+            val running = button as? LiveRecordButton.Recording
+            if (menu && running != null) {
+                RecordingMenuSheet(
+                    running,
+                    onExtend = {
+                        menu = false
+                        recording.button.writes.extend(running.recording)
+                    },
+                    onOpen = {
+                        menu = false
+                        navigator.openTab(LiveRecordingRoute(running.recording.id), setOf(LiveWatchRoute::class))
+                    },
+                    onMine = {
+                        menu = false
+                        navigator.openTab(LiveRecordingsRoute(), setOf(LiveWatchRoute::class))
+                    },
+                    onStop = {
+                        menu = false
+                        recording.button.writes.stop(running.recording.id)
+                    },
+                    onClose = { menu = false },
+                )
+            }
         }
         // Stage 4: the hints of the time shift (`14` 4.7), the times in the zone of the live pages.
         val zone = LocalLiveClock.current.zone()
@@ -535,6 +663,70 @@ class LiveTvFeature(
                 override fun position(): LivePosition? = vm.position()
             },
             guide = guideSheet,
+            record = recordSlot,
+        )
+        recording.instant.ui.collectAsStateWithLifecycle().value?.let { open ->
+            InstantSheet(open, recording.instant, rememberNow(), onToRecordings = {
+                recording.instant.close()
+                navigator.openTab(LiveRecordingsRoute(), setOf(LiveWatchRoute::class))
+            })
+        }
+        PlanSheetHost(app, repository(graph), recording.planner)
+    }
+
+    /**
+     * LS-10 «Aufnahme-Player» (`14` 3.10): the recording on its own player, without the shell;
+     * starting it ends the radio and an audiobook (LS-25), leaving it ends its session, a profile
+     * change and the sign-out end it first; the app in the background pauses it and ends it after
+     * a while (the core's [RecordingController]).
+     */
+    @Composable
+    private fun RecordingPlayerPage(app: AppScope, route: LiveRecordingPlayRoute) {
+        val graph = app.graph
+        val navigator = app.navigator
+        val context = LocalContext.current.applicationContext
+        val own = sessionsOf(graph)
+        val vm = viewModel {
+            graph.stopSound()
+            LiveRecordingPlayerViewModel(graph.session, recordingsOf(graph), route.id, route.from) { scope ->
+                RecordingController(
+                    scope = scope,
+                    finalScope = CoroutineScope(graph.scope.coroutineContext + own.finals),
+                    server = recordingServer(graph),
+                    engine = engine(context, graph),
+                    capabilities = capabilities(context, graph),
+                )
+            }
+        }
+        DisposableEffect(vm) {
+            own.recordings += vm
+            onDispose { own.recordings -= vm }
+        }
+        val recordingState by vm.recording.collectAsStateWithLifecycle()
+        val state by vm.controller.state.collectAsStateWithLifecycle()
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
+        val snackbar = recordingMessages(vm.messages, { navigator.toProfiles() })
+        val across = LocalWindowInfo.current.containerSize.let { it.width > it.height }
+        LiveWindow(across = across, playing = state.playing)
+        val media3 = vm.controller.engine as? Media3Engine
+        LiveRecordingPlayerScreen(
+            recording = recordingState,
+            state = state,
+            snackbar = snackbar,
+            surface = { if (media3 != null) VideoSurface(media3) },
+            events = object : LiveRecordingPlayerEvents {
+                override fun onBack() = navigator.back()
+                override fun onTogglePause() = vm.controller.togglePause()
+                override fun onSeekBy(seconds: Int) = vm.controller.seekBy(seconds)
+                override fun onSeekTo(positionMs: Long) = vm.controller.seekTo(positionMs)
+                override fun onToEdge() = vm.controller.toEdge()
+                override fun onAudio(index: Int) = vm.controller.selectAudio(index)
+                override fun onText(index: Int?) = vm.controller.selectText(index)
+                override fun onDetails() = navigator.openTab(LiveRecordingRoute(route.id), setOf(LiveRecordingPlayRoute::class))
+                override fun onRetry() = vm.retry()
+                override fun position() = vm.controller.position()
+            },
         )
     }
 
@@ -549,6 +741,7 @@ class LiveTvFeature(
         /** The target the area opens under (the media entry names none: «Start»). */
         private const val START_TARGET = "start"
         private const val PROGRAMMES = "live/programs/"
+        private const val RECORDINGS = "live/recordings/"
     }
 }
 
@@ -606,6 +799,7 @@ private fun ProgrammeSheetHost(
     onWatch: (LiveChannel) -> Unit,
     onDetails: (String) -> Unit,
     onChannel: (LiveChannel) -> Unit,
+    onRecord: (LiveProgramme, LiveRecordMark) -> Unit = { _, _ -> },
 ) {
     val vm = viewModel(key = "live-programme-sheet-$ref") { LiveProgrammeViewModel(graph.session, repository, ref) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -634,6 +828,7 @@ private fun ProgrammeSheetHost(
             override fun onRemind(lead: LiveReminderLead) = vm.onRemind(lead)
             override fun onForget() = vm.onForget()
             override fun onRetry() = vm.retry()
+            override fun onRecord(programme: LiveProgramme, mark: LiveRecordMark) = onRecord(programme, mark)
         },
         onClose = onClose,
     )
@@ -682,6 +877,9 @@ private class LiveSessions(graph: AppGraph) {
     val finals: Job = SupervisorJob(graph.scope.coroutineContext[Job])
     val playing: MutableSet<LivePlayerViewModel> = Collections.synchronizedSet(mutableSetOf())
 
+    /** Stage 5: the recording players (LS-10); their sessions end the same way. */
+    val recordings: MutableSet<LiveRecordingPlayerViewModel> = Collections.synchronizedSet(mutableSetOf())
+
     init {
         graph.hooks.onBeforeProfileChange { endAll() }
         graph.hooks.addSignOutStep(
@@ -693,6 +891,7 @@ private class LiveSessions(graph: AppGraph) {
 
     private suspend fun endAll() {
         playing.toList().forEach { it.end() }
+        recordings.toList().forEach { it.end() }
         withTimeoutOrNull(STOP_WAIT_MS) { finals.children.toList().joinAll() }
     }
 

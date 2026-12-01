@@ -86,6 +86,8 @@ import com.slouchcat.core.media.data.DEFAULT_REMINDER_LEAD
 import com.slouchcat.core.media.data.LIVE_REMINDER_LEADS
 import com.slouchcat.core.player.ServerPaths
 import com.slouchcat.core.strings.R
+import com.slouchcat.core.browse.live.LiveRecordMark
+import com.slouchcat.core.browse.live.recordMark
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import java.time.Instant
@@ -381,6 +383,22 @@ interface ProgrammeActions {
     fun onRemind(lead: LiveReminderLead)
     fun onForget()
     fun onRetry()
+
+    /**
+     * Stage 5: «Aufnehmen» (LD-01), «Aufnahme geplant» (LD-01 to change it), «Nimmt auf» and «Deine
+     * Aufnahme ansehen» (LS-09) of [programme], as [LiveProgramme.recordMark] names it.
+     */
+    fun onRecord(programme: LiveProgramme, mark: LiveRecordMark) = Unit
+}
+
+/** The words of the record action of a programme; `null` when it offers none (no right, an older server). */
+@Composable
+fun recordMarkText(mark: LiveRecordMark): String? = when (mark) {
+    LiveRecordMark.None -> null
+    LiveRecordMark.Record -> stringResource(R.string.live_rec_record)
+    is LiveRecordMark.Planned -> stringResource(R.string.live_rec_scheduled)
+    is LiveRecordMark.Recording -> stringResource(R.string.live_rec_recording)
+    is LiveRecordMark.Recorded -> stringResource(R.string.live_rec_watchMine)
 }
 
 /**
@@ -452,6 +470,14 @@ fun ProgrammeSheet(
                         modifier = Modifier.testTag(ProgrammeKeys.REMIND),
                     )
                 }
+                // Stage 5: the record action as the server names it (LS-04 «Aufnehmen» in the sheet of a programme).
+                val mark = programme.recordMark()
+                recordMarkText(mark)?.let { text ->
+                    ListRow(text, icon = SlouchcatIcon.Film, onClick = {
+                        onClose()
+                        actions.onRecord(programme, mark)
+                    }, modifier = Modifier.testTag(ProgrammeKeys.RECORD))
+                }
                 ListRow(stringResource(R.string.live_programme_channelProgramme), icon = SlouchcatIcon.List, subtitle = programme.channel.name, onClick = {
                     onClose()
                     actions.onChannelProgramme(programme.channel)
@@ -518,6 +544,7 @@ object ProgrammeKeys {
     const val DETAILS = "programme-details"
     const val REMIND = "programme-remind"
     const val CHANNEL = "programme-channel"
+    const val RECORD = "programme-record"
     const val CLOSE = "programme-close"
     const val CANCEL = "reminder-cancel"
     const val SAVE = "reminder-save"
