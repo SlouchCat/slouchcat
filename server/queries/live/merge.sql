@@ -177,6 +177,16 @@ INSERT OR IGNORE INTO live_rule_episodes (rule_id, epg_source_id, system, value,
 SELECT CAST(@stay_rule AS TEXT), e.epg_source_id, e.system, e.value, e.recorded_at FROM live_rule_episodes e
 WHERE e.rule_id = @gone_rule;
 
+-- name: WidenLiveMergeRuleKeep :exec
+-- The rule that stays keeps the more generous N of the two (review of the security of stage 6, M-2):
+-- none when one of them keeps all, else the larger one, so the merge deletes no recording.
+UPDATE live_recording_rules
+SET keep_last = CASE WHEN live_recording_rules.keep_last IS NULL
+                       OR (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(@gone_rule AS TEXT)) IS NULL THEN NULL
+                     ELSE max(live_recording_rules.keep_last,
+                              (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(@gone_rule AS TEXT))) END
+WHERE live_recording_rules.id = CAST(@stay_rule AS TEXT);
+
 -- name: DeleteLiveMergeRule :exec
 -- Its episode memory goes with it (CASCADE); its rows belong to the rule that stays already.
 DELETE FROM live_recording_rules WHERE id = @id;

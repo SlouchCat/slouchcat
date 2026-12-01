@@ -2,9 +2,11 @@ package catalog
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -83,7 +85,7 @@ func (h *harness) ruleOfRow(id string) string {
 
 // 07 7.4, 10.4, interpretation Z-22: a merge moves the rules of the channels given up to the channel
 // that stays. A rule of the same profile and the same series or time there is united with it: the
-// older rule stays with its N, the rows and the episode memory of the other come to it and the other
+// older rule stays with the more generous N, the rows and the episode memory of the other come to it and the other
 // goes; of two rows with one key the older stays, an appointment beside a recording goes, the one
 // that goes gives its key back and is cancelled «merged». Rules of other profiles, other titles and
 // series on all channels stay as they are. LA-06 counts the rules of a channel.
@@ -123,7 +125,7 @@ func TestMergeRulesWander(t *testing.T) {
 	}
 	for id, want := range map[string]string{
 		alone:   fmt.Sprintf("%d|active|0", keep),
-		older:   fmt.Sprintf("%d|active|3", keep),
+		older:   fmt.Sprintf("%d|active|5", keep), // the more generous N of the two (review M-2)
 		younger: "gone",
 		recA:    fmt.Sprintf("%d|active|0", keep),
 		recB:    "gone",
@@ -344,5 +346,54 @@ func TestMergeRulesChannelReturned(t *testing.T) {
 	h.runImport(src.ID)
 	if got := returned(); len(got) != 1 || got[0] != one {
 		t.Errorf("found again: returned %v, want only %d", got, one)
+	}
+}
+
+// Review of the security of stage 6, M-2 (addendum to interpretation Z-22): two rules united by a
+// merge keep the more generous N: none when one of them keeps all, else the larger one; the mark keep
+// stays. The run of «behalte die letzten N» after the merge deletes nothing.
+func TestMergeRulesKeepTheMoreGenerousN(t *testing.T) {
+	h := newHarness(t)
+	a, b, _, _ := twoSources(h)
+	keep, gone := a["s001.invalid"], b["s001.invalid"]
+	p1, p2 := h.profile(1), h.profile(2)
+	const (
+		stay1, gone1 = "01KDVG000000000000000STAY1", "01KDVG000000000000000GONE1"
+		stay2, gone2 = "01KDVG000000000000000STAY2", "01KDVG000000000000000GONE2"
+		day          = int64(86_400_000)
+	)
+	h.liveRule(stay1, p1, gone, "Testserie Beta", 1, 10) // older: stays, N 1
+	h.liveRule(gone1, p1, keep, "Testserie Beta", 3, 20) // N 3
+	h.liveRule(stay2, p2, gone, "Testserie Beta", 2, 10) // older: stays, N 2
+	h.liveRule(gone2, p2, keep, "Testserie Beta", 0, 20) // keeps all
+	for i := range int64(3) {
+		h.ruleRow(fmt.Sprintf("01KDVG00000000000000000P1%d", i), gone1, p1, keep, 1_000_000+i*day, fmt.Sprintf("t:a%d", i), "completed", 1)
+		h.ruleRow(fmt.Sprintf("01KDVG00000000000000000P2%d", i), gone2, p2, keep, 1_000_000+i*day, fmt.Sprintf("t:b%d", i), "completed", 1)
+	}
+	h.ruleRow("01KDVG000000000000000KEPT1", stay1, p1, gone, 500_000, "t:kept", "completed", 1)
+	h.exec(`UPDATE live_recordings SET keep = 1 WHERE id = '01KDVG000000000000000KEPT1'`)
+
+	if _, err := h.svc.MergeChannels(h.ctx, model.LiveMergeRequest{KeepID: keep, MergeIDs: []int64{gone}}, ptr(0)); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{
+		stay1: fmt.Sprintf("%d|active|3", keep),
+		stay2: fmt.Sprintf("%d|active|0", keep),
+		gone1: "gone",
+		gone2: "gone",
+	} {
+		if got := h.ruleState(id); got != want {
+			t.Errorf("rule %s = %s, want %s", id, got, want)
+		}
+	}
+	svc := dvr.NewService(dvr.ServiceOptions{DB: h.db, Logger: slog.New(slog.DiscardHandler)})
+	if n, err := svc.Retention(h.ctx); err != nil || n != 0 {
+		t.Fatalf("retention after the merge: %d deleted, %v", n, err)
+	}
+	if n := h.count(`SELECT count(*) FROM live_recordings WHERE state = 'deleting'`); n != 0 {
+		t.Fatalf("%d recordings deleting after the merge", n)
+	}
+	if n := h.count(`SELECT count(*) FROM live_recordings WHERE id = '01KDVG000000000000000KEPT1' AND keep = 1 AND state = 'completed'`); n != 1 {
+		t.Fatal("the mark keep was lost")
 	}
 }

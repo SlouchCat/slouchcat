@@ -440,7 +440,8 @@ func (s *Service) mergeOne(ctx context.Context, q *liveq.Queries, keep, id int64
 
 // mergeRules moves the recording rules of the channel id given up to keep (stage 6; 07 7.4, 10.4).
 // A rule of the same profile and the same series or time on keep is united with it (interpretation
-// Z-22): the older rule stays with its filters and N, the rows and the episode memory of the other
+// Z-22): the older rule stays with its filters and the more generous N of the two (none when one
+// keeps all; review of the security of stage 6, M-2), the rows and the episode memory of the other
 // come to it, the other goes. Only this command of the administrator moves rules; an import never
 // does (RD-02, AK-L-323).
 func mergeRules(ctx context.Context, q *liveq.Queries, keep, id, now int64) error {
@@ -468,8 +469,8 @@ func mergeRules(ctx context.Context, q *liveq.Queries, keep, id, now int64) erro
 	return nil
 }
 
-// uniteRules gives the rows and the episode memory of the rule gone to the rule stay and deletes
-// gone. Of two rows with one key (RD-09) the older stays; the younger gives its key back (r:<id>)
+// uniteRules gives the rows, the episode memory and the more generous N of the rule gone to the rule
+// stay and deletes gone; the mark keep of the rows stays. Of two rows with one key (RD-09) the older stays; the younger gives its key back (r:<id>)
 // and, as an appointment, is cancelled with the reason merged. When only one of the two is an
 // appointment, the appointment goes: a recording or a running one is never undone.
 func uniteRules(ctx context.Context, q *liveq.Queries, stay, gone string, now int64) error {
@@ -492,6 +493,9 @@ func uniteRules(ctx context.Context, q *liveq.Queries, stay, gone string, now in
 	}
 	if err := q.MoveLiveMergeRuleEpisodes(ctx, liveq.MoveLiveMergeRuleEpisodesParams{StayRule: stay, GoneRule: gone}); err != nil {
 		return fmt.Errorf("move live rule episodes: %w", err)
+	}
+	if err := q.WidenLiveMergeRuleKeep(ctx, liveq.WidenLiveMergeRuleKeepParams{GoneRule: gone, StayRule: stay}); err != nil {
+		return fmt.Errorf("keep of a live recording rule: %w", err)
 	}
 	if err := q.DeleteLiveMergeRule(ctx, gone); err != nil {
 		return fmt.Errorf("delete live recording rule: %w", err)

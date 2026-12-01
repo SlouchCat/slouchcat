@@ -740,3 +740,24 @@ func (q *Queries) UpdateLiveMergeKeep(ctx context.Context, arg UpdateLiveMergeKe
 	)
 	return err
 }
+
+const widenLiveMergeRuleKeep = `-- name: WidenLiveMergeRuleKeep :exec
+UPDATE live_recording_rules
+SET keep_last = CASE WHEN live_recording_rules.keep_last IS NULL
+                       OR (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(?1 AS TEXT)) IS NULL THEN NULL
+                     ELSE max(live_recording_rules.keep_last,
+                              (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(?1 AS TEXT))) END
+WHERE live_recording_rules.id = CAST(?2 AS TEXT)
+`
+
+type WidenLiveMergeRuleKeepParams struct {
+	GoneRule string
+	StayRule string
+}
+
+// The rule that stays keeps the more generous N of the two (review of the security of stage 6, M-2):
+// none when one of them keeps all, else the larger one, so the merge deletes no recording.
+func (q *Queries) WidenLiveMergeRuleKeep(ctx context.Context, arg WidenLiveMergeRuleKeepParams) error {
+	_, err := q.db.ExecContext(ctx, widenLiveMergeRuleKeep, arg.GoneRule, arg.StayRule)
+	return err
+}
