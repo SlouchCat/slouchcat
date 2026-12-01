@@ -12360,8 +12360,8 @@
       "keepLast_few": "zachowaj {{count, number}}",
       "keepLast_many": "zachowaj {{count, number}}",
       "keepLast_other": "zachowaj {{count, number}}",
-      "firstRunOnly": "tylko nowe odcinki",
-      "firstRunOnlyLabel": "Tylko nowe odcinki",
+      "firstRunOnly": "tylko premiery",
+      "firstRunOnlyLabel": "Tylko premiery",
       "firstRun": {
         "hint": "Pomija programy, które program TV oznacza jako powtórkę. Program bez tego oznaczenia jest nagrywany.",
         "locked": "Program TV nie oznacza powtórek na tym kanale."
