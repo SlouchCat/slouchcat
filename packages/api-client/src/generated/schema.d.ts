@@ -20085,7 +20085,10 @@ export interface components {
          *     `already_recorded` the episode is in the memory of the rule (11 2.4), `already_scheduled` an
          *     earlier airing of it is planned, `other_channel` the same programme at the same time on another
          *     channel is planned (11 2.1), `rule_limit` 50 appointments are planned, `by_profile` the profile
-         *     left the appointment out. A client shows a reason it does not know without the reason.
+         *     left the appointment out (also a later airing of its episode until the time of the left-out
+         *     appointment is over), `no_end` the programme data name no end of the airing (09 4: it is
+         *     recorded only with a duration the profile chooses). A client shows a reason it does not know
+         *     without the reason.
          */
         LiveRuleSkipped: {
             programme: components["schemas"]["LiveProgrammeBrief"];
@@ -20094,7 +20097,7 @@ export interface components {
             channelName: string;
             episode?: components["schemas"]["LiveRuleEpisode"];
             /** @enum {string} */
-            reason: "already_recorded" | "already_scheduled" | "other_channel" | "rule_limit" | "by_profile";
+            reason: "already_recorded" | "already_scheduled" | "other_channel" | "rule_limit" | "by_profile" | "no_end";
         };
         /**
          * @description Since contract 1.53.0. What the active profile may do with the rule; the server decides (rule

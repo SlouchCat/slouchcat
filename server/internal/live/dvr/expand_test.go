@@ -583,6 +583,24 @@ func TestDvrExpandSkippedEpisodeLater(t *testing.T) {
 	}
 }
 
+// L-9 of the review of expand (09 4): an airing whose programme data name no end is skipped with
+// no_end; at the same start on a channel with an end the programme is planned there.
+func TestDvrExpandNoEnd(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.channel(2, "Testkanal 2", 0)
+	endless := func(a *dvr.SeriesAiring) { a.Stop = time.Time{} }
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45, endless), dvxAiring(1, at(2, 20, 15), 45, endless), dvxAiring(2, at(2, 20, 15), 45))
+	id := r.rule(dvxRule{all: true})
+	r.expand(id)
+	rows := r.rows(id)
+	if len(rows) != 1 || rows[0].channel != 2 || !rows[0].start.Equal(at(2, 20, 15)) {
+		t.Fatalf("rows %+v", rows)
+	}
+	if got := reasons(r.plan(id)); got[dvr.SkipNoEnd] != 1 || got[dvr.SkipOtherChannel] != 1 {
+		t.Fatalf("skipped %v", got)
+	}
+}
+
 // m-4: a run that finds conflicts for several new appointments of a rule rings the bell once.
 func TestDvrExpandOneConflictNote(t *testing.T) {
 	r := newDvxRig(t, nil)

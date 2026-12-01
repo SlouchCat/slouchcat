@@ -143,7 +143,7 @@ func TestLiveRuleContractShape(t *testing.T) {
 		t.Errorf("LiveRuleKind %s, want [series recurring]", got)
 	}
 	reasons := fmt.Sprint(schema("LiveRuleSkipped")["properties"].(map[string]any)["reason"].(map[string]any)["enum"])
-	if reasons != "[already_recorded already_scheduled other_channel rule_limit by_profile]" {
+	if reasons != "[already_recorded already_scheduled other_channel rule_limit by_profile no_end]" {
 		t.Errorf("LiveRuleSkipped.reason %s", reasons)
 	}
 	// AK-L-286: every field stage 6 adds to an existing schema is optional; no required list changes.

@@ -115,6 +115,7 @@ const (
 	SkipOtherChannel     SkipReason = "other_channel"     // the same programme at the same time on another channel (11 2.1)
 	SkipRuleLimit        SkipReason = "rule_limit"        // MaxRuleScheduled reached
 	SkipByProfile        SkipReason = "by_profile"        // the profile left the appointment out (cancelled, skipped)
+	SkipNoEnd            SkipReason = "no_end"            // the programme data name no end of the airing (09 4)
 )
 
 // RuleAppointment is an appointment a rule plans: its key (RD-09), channel and core times. Airing

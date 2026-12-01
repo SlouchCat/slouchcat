@@ -12053,6 +12053,11 @@
         "playLabel": "«{{title}}» abspielen",
         "deleteLabel": "«{{title}}» löschen"
       }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Ende der Sendung unbekannt"
+      }
     }
   }
 }

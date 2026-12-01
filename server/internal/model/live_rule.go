@@ -32,6 +32,7 @@ const (
 	LiveRuleSkipOtherChannel     = "other_channel"
 	LiveRuleSkipRuleLimit        = "rule_limit"
 	LiveRuleSkipByProfile        = "by_profile"
+	LiveRuleSkipNoEnd            = "no_end" // the programme data name no end (09 4)
 )
 
 // What deleteLiveRecordingRule does with the recordings of the rule (?recordings=).

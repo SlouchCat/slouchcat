@@ -12053,6 +12053,11 @@
         "playLabel": "Play “{{title}}”",
         "deleteLabel": "Delete “{{title}}”"
       }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "End of the programme unknown"
+      }
     }
   }
 }

@@ -179,7 +179,7 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 	var cands []SeriesAiring
 	for _, a := range in.airings {
 		_, visible := in.channels[a.ChannelID]
-		if visible && a.Start.After(now) && a.Stop.After(a.Start) && (r.AllChannels || a.ChannelID == r.ChannelID) && r.fits(a, in.loc) {
+		if visible && a.Start.After(now) && (r.AllChannels || a.ChannelID == r.ChannelID) && r.fits(a, in.loc) {
 			cands = append(cands, a)
 		}
 	}
@@ -262,6 +262,9 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 			continue
 		case !a.Start.Add(-time.Duration(r.PreMinutes) * time.Minute).After(now):
 			continue // its pre-roll began: only LD-01 records it from now (Z-1)
+		case !a.Stop.After(a.Start):
+			skip(a, SkipNoEnd) // without an end only a duration the profile chooses records it (09 4, review L-9)
+			continue
 		}
 		used[key] = true
 		for _, m := range marks {
@@ -309,6 +312,15 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 func (s *Service) pickAiring(r Rule, in ruleIn, group []SeriesAiring, hasRow func(SeriesAiring) bool) int {
 	if i := slices.IndexFunc(group, hasRow); i >= 0 {
 		return i
+	}
+	if i := slices.IndexFunc(group, func(a SeriesAiring) bool { return !a.Stop.After(a.Start) }); i >= 0 && len(group) > 1 {
+		// an airing without an end is planned on no channel (no_end): another one with an end is taken
+		rest := slices.Delete(slices.Clone(group), i, i+1)
+		j := s.pickAiring(r, in, rest, hasRow)
+		if j >= i {
+			j++
+		}
+		return j
 	}
 	if i := slices.IndexFunc(group, func(a SeriesAiring) bool { return a.ChannelID == r.ChannelID }); i >= 0 {
 		return i
