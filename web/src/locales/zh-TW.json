@@ -963,6 +963,7 @@
       "age_restricted": "有年齡限制時，沒有請求作品的權限。",
       "unknown_library": "這個媒體庫不存在。",
       "too_many_profiles": "每個帳戶最多只能有 10 個個人資料。",
+      "too_many_rules": "每個個人資料最多只能有 100 條規則。",
       "already_exists": "這個電子郵件地址已被使用。",
       "pin_format": "PIN 碼為 4 到 8 位數字。",
       "not_burnable": "這個字幕軌無法燒錄進影片。",
@@ -2876,6 +2877,7 @@
         "deleted": "已刪除「{{name}}」。",
         "blockedLocal_other": "{{number}} 個頻道指向家用網路中未獲允許的目標。",
         "blockedLocalBody_other": "目標獲得允許後，才能觀看相關頻道。",
+        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。",
         "blockedLocalPast_other": "這次匯入中，有 {{number}} 個頻道指向家用網路中未獲允許的目標。",
         "held": {
           "missing": "新清單的頻道比之前少 {{share}}%。Slouchcat 已暫緩這份清單，沒有隱藏任何頻道。",
@@ -2894,8 +2896,7 @@
           "confirmAction": "套用"
         },
         "wouldMissNote": "這些頻道不在新清單中。只要清單仍在暫緩中，觀眾就仍看得到它們。",
-        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。",
-        "blockedLocalWhere": "儲存後，來源會在「{{panel}}」中顯示網路和連接埠。"
+        "groupsSkipped_other": "{{number}} 個新群組未建立（每次執行最多 {{max}} 個）。將在下次執行時建立。"
       },
       "channels": {
         "title": "頻道",
@@ -3037,6 +3038,8 @@
         "availabilitySummary_other": "{{state}}，7 天內中斷 {{count}} 次",
         "openDiagnostics": "開啟診斷",
         "favorites_other": "{{number}} 個收藏",
+        "rules_other": "{{number}} 條錄製規則",
+        "rulesHelp": "錄製規則是各個人資料在這個頻道上的系列錄製和重複錄製。你只能看到數量，看不到標題或個人資料。",
         "save": "儲存",
         "saved": "已儲存「{{name}}」。",
         "endNow": "立即結束…",
@@ -3046,6 +3049,7 @@
         "delete": "刪除頻道",
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
+        "deleteRules_other": "有 {{count}} 條錄製規則在這個頻道上錄製；刪除後，這些規則將不再建立排程。",
         "deleted": "已刪除「{{name}}」。",
         "groups": "頻道的群組",
         "groupHidden": "對觀眾隱藏",
@@ -3282,12 +3286,6 @@
         "step": "2a · 家用網路中的固定目標",
         "panel": "家用網路中的目標",
         "intro": "請逐一允許這個來源可以存取的家用網路目標。一個目標是一個位址加一個連接埠，例如 192.168.1.20 和 9981，或群播群組 239.10.0.1 和 5000；透過「{{wide}}」，也可以是一個小網段或一個連接埠範圍。Slouchcat 會在檢查時解析主機名稱，並儲存找到的位址。",
-        "own": "你在 {{network}} 中的目標：{{groups}}。",
-        "ownGroup_other": "{{count}} 個使用{{ports}}",
-        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
-        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
-        "takeSingle": "設為目標",
-        "takeNewSingle": "採用新位址",
         "none": "尚未允許任何目標。",
         "label": "家用網路中的固定目標",
         "fromHostname": "來自 {{hostname}}",
@@ -3426,11 +3424,11 @@
           "sender": "輸入串流來源的傳送端位址，該位址須位於這些網段之一。",
           "port": "使用同一列中的連接埠，並透過 UDP 或 RTP 接收。",
           "checkWide": "選擇「{{check}}」。如果是網段，接著進行第二次確認。然後選擇「{{take}}」。",
-          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
           "several": "其餘每個目標都依同樣方式輸入。",
-          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
+          "revokeFirst": "請先在下方撤銷一個不需要的目標。之後「{{add}}」會再次出現。",
           "saveWizard": "確認許可，然後選擇「{{next}}」。目標要到選擇「{{apply}}」時才會儲存，最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內完成。",
           "afterRevoke": "撤銷後，「{{add}}」會再次出現，並附上輸入目標的步驟。",
+          "together": "多個目標可以一起儲存，但最遲須在第一次「{{check}}」後 {{minutes}} 分鐘內儲存。",
           "widenGroup_other": "你有 {{count}} 個使用{{ports}} 的目標：凡網段內有連接埠 {{port}} 上頻道的目標，請撤銷並以範圍 {{from}}–{{to}} 重新輸入。",
           "widenFar_other": "你的 {{count}} 個使用{{ports}} 的目標無法容納連接埠 {{port}}：同時包含兩者的範圍將超過 {{span}} 個連接埠。",
           "whichUnknown_other": "你的目標涵蓋整個 {{network}}。Slouchcat 不會顯示其中哪些包含連接埠 {{port}} 上的頻道：如有疑問，就處理所有 {{count}} 個沒有這個連接埠的目標。",
@@ -3456,10 +3454,16 @@
           "v6": "對於 IPv6，Slouchcat 會顯示 /64 網段。一個目標最多涵蓋一個 /124 網段，即 16 個位址。因此，即使 {{max}} 個目標也無法涵蓋整個 /64 網段。只使用真正需要的群播群組或小網段。"
         },
         "limitTitle": "這個來源的 {{max}} 個目標已全部占用",
+        "limitBody_other": "還有 {{number}} 個頻道不在這些目標範圍內，仍未獲允許。Slouchcat 不允許一個來源有更多目標。",
+        "limitUnsaved": "全部 {{max}} 個目標均已占用。儲存後即可看到是否仍有頻道在等待。",
         "maxNext": "若要新增目標，請先撤銷或移除一個目標。",
         "interfaceMissing": "未選擇網路介面",
         "interfaceMissingBody": "沒有網路介面時，Slouchcat 不會為這個來源透過 UDP、RTP 或群播接收任何內容，即使來自已確認的目標也是如此。",
-        "summaryNoInterface": "缺少網路介面"
+        "summaryNoInterface": "缺少網路介面",
+        "own": "你在 {{network}} 中的目標：{{groups}}。",
+        "ownGroup_other": "{{count}} 個使用{{ports}}",
+        "takeSingle": "設為目標",
+        "takeNewSingle": "採用新位址"
       },
       "refresh": {
         "byHand": "僅限手動",
@@ -4026,6 +4030,7 @@
           "cardChecks": "檢查閒置頻道",
           "idleCheck": "檢查閒置頻道",
           "idleCheckHelp": "收藏的頻道，以及處於時段之前的依排程頻道；一次只檢查一個，絕不檢查正在接收的來源。",
+          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。",
           "idleCheckEvery_other": "每 {{count}} 小時",
           "idleCheckOff": "關",
           "checkOthers": "檢查其餘閒置頻道",
@@ -4037,8 +4042,7 @@
           "toDiagnostics": "診斷",
           "saved": "已儲存接收設定。",
           "sourcesMeta": "預先載入：{{max}} 個來源中的 {{number}} 個",
-          "sourcesMetaNone": "預先載入：無來源",
-          "idleCheckSix": "每 6 小時：Slouchcat 每天最多檢查一個收藏頻道四次。"
+          "sourcesMetaNone": "預先載入：無來源"
         },
         "overHalfTitle": "常駐和依排程接收的頻道占用了一半以上的接收端。",
         "overHalfBody": "其中沒有觀眾的頻道會讓位給新觀眾；常駐接收因此會出現中斷。",
@@ -4138,8 +4142,8 @@
         "comesBack": "一旦能連續 60 秒成功啟動，Slouchcat 就會自動啟動它。"
       },
       "notPermitted": {
-        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
         "title_other": "「{{name}}」的 {{number}} 個頻道未獲允許。",
+        "body": "這不是故障。只有在你允許存取家用網路中的目標後才能觀看。",
         "badge_other": "{{number}} 個未獲允許",
         "label": "未獲允許",
         "stillBlocked_other": "{{number}} 個頻道尚未獲得允許。",
@@ -4422,6 +4426,12 @@
             "rowDrive": "無法證明這是正確的磁碟機。",
             "rowMarker": "該資料夾中有另一個儲存位置的標記檔案。"
           }
+        },
+        "dvr": {
+          "plan": "提前建立排程",
+          "planHelp": "僅供顯示。每條規則最多有 50 個排程；較早的排程結束後，會再補上新的排程。",
+          "planValue_other": "系列：以節目資料的範圍為準（{{count}} 天） · 重複：14 天",
+          "toEpg": "在 EPG 中變更"
         }
       }
     },
@@ -8017,6 +8027,11 @@
           "name": "傳送提醒",
           "description": "在節目開始前透過鈴鐺和帳戶的通知管道發出提醒。",
           "trigger": "每個提醒於所選時間"
+        },
+        "livetv_dvr_expand": {
+          "name": "計算系列和重複規則的排程",
+          "description": "為所有個人資料的系列錄製和重複錄製建立排程：新的播出會被加入，取消的和被略過的會被移除，每條規則最多 50 個排程。進行中的錄製不受影響。",
+          "trigger": "每天的排程，以及每次與新的節目資料比對之後"
         }
       },
       "tabs": {
@@ -10795,7 +10810,9 @@
         "channelGone": "該頻道當時已不存在。"
       },
       "deletesOn": "將於 {{date}} 刪除",
-      "quota": "帳戶儲存空間：已使用 {{used}}，共 {{total}}"
+      "quota": "帳戶儲存空間：已使用 {{used}}，共 {{total}}",
+      "seriesPlanned": "已排程系列",
+      "seriesPlannedLabel": "已排程系列，變更"
     },
     "warn": {
       "quota": "這個錄製可能無法放入帳戶的儲存空間。",
@@ -10904,6 +10921,232 @@
     "channelProgramme": {
       "noEpg": "這個頻道沒有節目資料。",
       "noDay": "這一天沒有節目資料。"
+    },
+    "recordings": {
+      "kind": {
+        "rule": "依規則錄製"
+      },
+      "cancel": {
+        "skipped": "由你略過"
+      },
+      "retention": {
+        "keepLast_other": "保留最近 {{count, number}} 集",
+        "keepAlways_other": "一律保留這一集（不計入最近 {{count, number}} 集）"
+      },
+      "plan": {
+        "insteadSeries": "改為錄製整個系列",
+        "insteadTitle": "改為錄製這個標題的每次播出"
+      },
+      "series": {
+        "stack_other": "{{title}} · {{count, number}} 集",
+        "keepAll": "保留所有集數",
+        "back": "所有錄製"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "節目結束時間不明",
+        "already_recorded": "該集已錄製",
+        "already_scheduled": "該集已排程",
+        "other_channel": "同一節目已在其他頻道排程",
+        "rule_limit": "已有 50 個排程",
+        "by_profile": "由你略過"
+      },
+      "tabs": "已排程的錄製",
+      "tab": {
+        "upcoming": "排程",
+        "series": "系列",
+        "recurring": "重複"
+      },
+      "kind": {
+        "series": "系列",
+        "recurring": "重複"
+      },
+      "title": "系列",
+      "name": "名稱",
+      "filters": "限制條件",
+      "when": "時間",
+      "counts": "已排程和已錄製",
+      "caption": {
+        "series": "系列錄製",
+        "recurring": "重複錄製"
+      },
+      "profileCaption": "{{name}} 的系列錄製和重複錄製",
+      "profileRules_other": "{{count, number}} 條規則",
+      "allChannels": "所有頻道",
+      "channelGone": "頻道已刪除",
+      "keepAll": "全部保留",
+      "keepLast_other": "保留 {{count, number}} 個",
+      "firstRunOnly": "僅首播",
+      "firstRunOnlyLabel": "僅首播",
+      "firstRun": {
+        "hint": "略過節目表中標示為重播的節目。沒有這個標示的節目會被錄製。",
+        "locked": "這個頻道的節目表不會標示重播。"
+      },
+      "recurringTime": "{{days}} {{time}} 起，{{minutes, number}} 分鐘",
+      "scheduled_other": "已排程 {{count, number}} 個",
+      "episodesUnknown": "無法區分各集，重播也會被錄製。",
+      "state": {
+        "suspended": "已暫停：沒有「錄製」權限",
+        "channel_gone": "頻道已刪除"
+      },
+      "next": "下一個排程：{{when}}",
+      "noNext": "節目表中沒有排程",
+      "padding": "提早開始和延後結束",
+      "upcomingTitle": "接下來的排程",
+      "noUpcoming": "節目表中目前沒有排程。",
+      "limitReached": "之後還會有更多排程。",
+      "skippedTitle": "已略過",
+      "noSkipped": "沒有略過任何內容。",
+      "skippedLine": "{{what}}：{{reason}}",
+      "editLabel": "變更「{{title}}」",
+      "endAction": "結束",
+      "endLabel": "結束「{{title}}」",
+      "readOnly": "你只能查看這個規則。",
+      "empty": {
+        "series": "沒有系列錄製。",
+        "seriesBody": "打開一個節目，然後選擇「錄製整個系列」。",
+        "recurring": "沒有重複錄製。"
+      },
+      "origin": {
+        "series": "系列錄製「{{name}}」",
+        "recurring": "重複錄製「{{name}}」",
+        "ended": {
+          "series": "來自已結束的系列錄製",
+          "recurring": "來自已結束的重複錄製",
+          "rule": "來自已結束的規則"
+        }
+      },
+      "weekdays": {
+        "label": "星期",
+        "hint": "不選擇則為每天。以節目開始的那一天為準。",
+        "daily": "每天",
+        "range": "{{from}}至{{to}}",
+        "none": "請至少選擇一天。"
+      },
+      "window": {
+        "label": "時段",
+        "hint": "以節目開始時間為準。也可以跨過午夜。",
+        "any": "任何時間",
+        "between": "僅限特定時間",
+        "from": "從",
+        "to": "到",
+        "invalid": "請為時段選擇兩個不同的時間。"
+      },
+      "keep": {
+        "label": "保留",
+        "all": "全部",
+        "allEpisodes": "所有集數",
+        "last_other": "最近 {{count, number}} 個",
+        "hint": "新的錄製完成後，Slouchcat 會刪除最早的錄製（依節目開始時間）。失敗的錄製不計入。",
+        "drops_other": "儲存後，將刪除 {{count, number}} 個較早的錄製。"
+      },
+      "preview": {
+        "title": "即將播出",
+        "empty": {
+          "series": "節目表中目前沒有符合的播出。系列錄製會等待新的排程。",
+          "recurring": "未來 14 天內沒有排程。"
+        },
+        "more_other": "還有 {{count, number}} 個",
+        "size": "每個錄製約 {{size}}"
+      },
+      "warning": {
+        "dst_gap": "有一個排程落在切換到夏令時間的時段。02:00 至 02:59 之間的錄製會在 03:00 開始。",
+        "overlap": "有一個排程與另一個錄製時間重疊。兩者都會被錄製。"
+      },
+      "refused": {
+        "exists": "相同的錄製已存在。未做任何變更。",
+        "changed": "這個錄製在此期間已被變更。請關閉對話方塊後再試一次。",
+        "invalid": "這些資訊互相矛盾。請檢查各欄位後再試一次。"
+      },
+      "series": {
+        "title": "錄製整個系列",
+        "changeTitle": "變更系列錄製",
+        "from": "依據：{{title}}，{{when}}，{{channel}}",
+        "sameTitle": "Slouchcat 會錄製所有標題為「{{title}}」的節目。",
+        "channels": "頻道",
+        "oneChannel": "僅限這個節目的頻道（{{channel}}）",
+        "oneChannelGone": "僅限這個節目的頻道",
+        "allChannels": "你能看到的所有頻道",
+        "allChannelsHint": "同一節目在同一時間於多個頻道播出時，只會產生一個排程。",
+        "found": "找到：{{names}}",
+        "episodes": "單集",
+        "episodesKnown": "可辨識各集（季和集）。已錄製的集數會被略過。",
+        "episodesUnknown": "無法辨識各集：重播也會被錄製。",
+        "uncertain": "也使用不確定的單集資訊",
+        "filters": "系列的限制條件",
+        "submit": "錄製整個系列",
+        "end": "結束系列錄製",
+        "saved": "已建立系列錄製「{{title}}」。",
+        "exists": "你已經在錄製系列「{{title}}」。",
+        "changed": "已儲存系列錄製「{{title}}」。"
+      },
+      "repeat": {
+        "label": "重複",
+        "once": "一次",
+        "daily": "每天",
+        "workdays": "週一至週五",
+        "weekly": "依星期"
+      },
+      "recurring": {
+        "intro": "一個頻道和一個時段，錄製一次或重複錄製。",
+        "changeTitle": "變更重複錄製",
+        "duration": "時長（分鐘）",
+        "durationInvalid": "時長為 1 至 {{max, number}} 分鐘。",
+        "until": "至 {{time}}",
+        "untilNextDay": "至 {{time}}，隔天結束",
+        "defaultName": "{{channel}}，{{days}} {{time}}",
+        "untilEnded": "重複錄製會一直進行，直到你結束它。排程會提前 14 天建立。",
+        "dst": "切換到夏令時間的時候，02:00 至 02:59 不存在：這一小時內的錄製會在 03:00 開始。時長不變。",
+        "incomplete": "請選擇頻道、開始時間、星期和時長。",
+        "end": "結束重複錄製",
+        "saved": "已建立重複錄製「{{title}}」。",
+        "exists": "重複錄製「{{title}}」已存在。",
+        "changed": "已儲存重複錄製「{{title}}」。"
+      },
+      "end": {
+        "title": {
+          "series": "結束系列錄製",
+          "recurring": "結束重複錄製"
+        },
+        "question": {
+          "series": "要結束系列錄製「{{title}}」嗎？",
+          "recurring": "要結束重複錄製「{{title}}」嗎？"
+        },
+        "appointments_other": "{{count, number}} 個已建立的排程將被取消。",
+        "running": "進行中的錄製會錄到結束。",
+        "recordings_other": "你的 {{count, number}} 個錄製",
+        "keep": "保留",
+        "delete": "一併刪除（{{size}}）",
+        "confirm": "結束",
+        "done": {
+          "series": "已結束系列錄製「{{title}}」。",
+          "recurring": "已結束重複錄製「{{title}}」。"
+        },
+        "doneDeleted": {
+          "series_other": "已結束系列錄製「{{title}}」，並刪除了 {{count, number}} 個錄製。",
+          "recurring_other": "已結束重複錄製「{{title}}」，並刪除了 {{count, number}} 個錄製。"
+        }
+      },
+      "skip": {
+        "what": "要取消什麼？",
+        "one": "僅略過這個排程",
+        "rule": {
+          "series": "結束整個系列錄製「{{title}}」",
+          "recurring": "結束整個重複錄製「{{title}}」"
+        },
+        "done": "這個排程已略過，不會再出現。"
+      },
+      "episodes": {
+        "action": "清除紀錄",
+        "label": "清除「{{title}}」的紀錄",
+        "hint": "系列會忘記已錄製過哪些集數，並在這些集數播出時重新排程。",
+        "title": "要清除紀錄嗎？",
+        "question": "要讓「{{title}}」忘記哪些集數已錄製嗎？",
+        "kept": "仍保留為錄製的集數會繼續被略過，直到你刪除它們。",
+        "confirm": "清除紀錄",
+        "done": "「{{title}}」的紀錄已清除。"
+      }
     }
   }
 }
