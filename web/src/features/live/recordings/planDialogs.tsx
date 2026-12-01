@@ -426,7 +426,7 @@ export function useManualDialog(onCancelRecording?: (recording: LiveRecordingBri
   const channelName =
     chosen?.name ??
     (changeRow && String(changeRow.channelId) === channelId ? changeRow.channelName : '');
-  // «TeleZüri, Mo., 30.11., 21:00» until the profile names it itself.
+  // «Sender 7, Mo., 30.11., 21:00» until the profile names it itself.
   const defaultName =
     channelName && times
       ? t('live.recordings.manual.defaultName', {
