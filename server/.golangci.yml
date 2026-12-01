@@ -116,7 +116,8 @@ linters:
           # the fake Seerr (concept 25, build step 1.1), arrtest the fake Radarr and Sonarr (build
           # step 4.6a). livetest is the live TV source simulator (concept 28, build step 0.7); its
           # program cmd/livesim may import it. mpegtstest writes synthetic MPEG-TS for the tests of
-          # the live packages (concept 28, build step 1.2).
+          # the live packages (concept 28, build step 1.2). dvrtest holds the fakes of the seams of the
+          # recordings (concept 28 stage 5, P4).
           files:
             - $all
             - "!$test"
@@ -127,6 +128,7 @@ linters:
             - "!**/internal/arr/arrtest/**"
             - "!**/internal/live/livetest/**"
             - "!**/internal/live/mpegts/mpegtstest/**"
+            - "!**/internal/live/dvr/dvrtest/**"
             - "!**/cmd/livesim/**"
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/storetest
@@ -143,6 +145,8 @@ linters:
               desc: live TV source simulator; import it only from _test.go files and cmd/livesim
             - pkg: github.com/slouchcat/slouchcat/server/internal/live/mpegts/mpegtstest
               desc: synthetic MPEG-TS for tests; import it only from _test.go files
+            - pkg: github.com/slouchcat/slouchcat/server/internal/live/dvr/dvrtest
+              desc: fakes of the recording seams; import it only from _test.go files
         browse:
           # The folder browser (idea 02) is the first code that lists directories. It gets its own
           # boundary instead of a place in internal/admin, which may read titles unfiltered: a

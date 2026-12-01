@@ -17,6 +17,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/library"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/catalog"
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/live/storage"
@@ -45,7 +46,12 @@ import (
 // preloading of the neighbours, fallback sources, monitoring and checks of resting channels) and
 // its reports to the administrators over notify. Stage 4 (ADR 0052) adds the personal timeshift: the
 // location «Timeshift» (storage.Manager), the pool of session buffers (timeshift.Pool) that the live
-// sessions fill and play from, the seek of a session and the right «Timeshift».
+// sessions fill and play from, the seek of a session and the right «Timeshift». Stage 5 (ADR 0053)
+// adds the private recordings: the location «Aufnahmen» (storage.Recordings), the writers of the
+// recordings (dvr.Recorder) with the hold «Aufnahme» in the stream management, the planner, quota
+// and access (dvr.Service) with its job types, the playback of a recording in a live session, the
+// right «Aufnahmen» and the replaced PIN in auth, the EPG reconcile and the channel care of the
+// recordings, and the folders of the location for the library (AK-L-148).
 
 var (
 	_ api.LiveService          = liveViewer{}
@@ -78,6 +84,20 @@ var (
 	_ live.TimeshiftPool     = (*timeshift.Pool)(nil)
 	_ live.AdminTimeshift    = (*timeshift.Pool)(nil)
 	_ live.AdminStorage      = (*storage.Manager)(nil)
+	// Stage 5 (contract 1.52.0): the recordings, their location and the use of an account.
+	_ api.LiveRecordingService        = (*dvr.Service)(nil)
+	_ api.ProfileLiveUsageService     = (*dvr.Service)(nil)
+	_ api.LiveRecordingAdmin          = (*dvr.Service)(nil)
+	_ api.LiveRecordingStorageService = (*storage.Recordings)(nil)
+	_ dvr.Space                       = (*storage.Recordings)(nil)
+	_ dvr.Notifier                    = (*notify.Service)(nil)
+	_ dvr.Programmes                  = guideProgrammes{}
+	_ live.RecordingRights            = (*dvr.Service)(nil)
+	_ live.AdminRecordings            = (*dvr.Service)(nil)
+	_ live.AdminRecorder              = (*dvr.Recorder)(nil)
+	_ live.AdminStorage               = (*storage.Recordings)(nil)
+	_ live.RecordingSource            = (*lateRecordings)(nil)
+	_ catalog.RecordingRunning        = (*liveRunning)(nil)
 )
 
 // liveViewer is api.LiveService: the channels and favourites of the Viewer and the sessions.
@@ -107,6 +127,9 @@ type liveTV struct {
 	// Stage 4: the seek of a session in its buffer and the location «Timeshift» (LA-16).
 	seek    *live.Sessions
 	storage *storage.Manager
+	// Stage 5: the recordings (planner, quota, access) and the location «Aufnahmen» (LA-16).
+	recordings       *dvr.Service
+	recordingStorage *storage.Recordings
 	// run does the background work until ctx ends and returns when the streams and sessions are
 	// down; serve closes the transcode manager and the database only afterwards.
 	run func(ctx context.Context)
@@ -135,7 +158,14 @@ type liveDeps struct {
 	language string
 	// library names the media folders, which are never the location «Timeshift» (10 10.2).
 	library *library.Service
-	log     *slog.Logger
+	// zone and zoneName are the time zone of the server (admin.ResolveZone): the planner of the
+	// recordings plans in it (11 3.5), and the settings name it (serverTimeZone).
+	zone     *time.Location
+	zoneName string
+	// recordingRoots hands the library the folders of the locations «Aufnahmen» (AK-L-148); nil in
+	// tests that build no library hook.
+	recordingRoots *liveRecordingRoots
+	log            *slog.Logger
 }
 
 // liveMediaRoots returns the folders that are never the location «Timeshift» (10 10.2, P3): every
@@ -208,8 +238,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)})
 	rights := live.NewRights(d.log)
 	viewer := live.NewViewer(d.db, rights, cat, d.log)
+	// The recordings play in live sessions (stage 5); their service comes after the stream management.
+	recSrc := &lateRecordings{}
 	sess := live.NewSessions(live.SessionOptions{DB: d.db, Key: d.keyring.Derive(live.TokenKeyLabel), Rights: rights,
-		Channels: viewer, Playback: d.playback, Budget: budget, Transcoder: tc, Host: d.caps, Logger: d.log})
+		Channels: viewer, Playback: d.playback, Budget: budget, Transcoder: tc, Host: d.caps, Recordings: recSrc, Logger: d.log})
 	// Stage 3: with DB the reception runs on its clock inside Run; its reports reach the
 	// administrators over notify (debounced there per source, channel and hour).
 	alerts := live.NewNotifyAlerts(d.db, d.notify, d.log)
@@ -250,6 +282,25 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	case c.Buffers > 0:
 		d.log.Info("live timeshift: sweep at the start", "buffers", c.Buffers, "bytes", c.Bytes)
 	}
+	// Stage 5 (ADR 0053): the location «Aufnahmen», with no row until the administrator chooses one
+	// (Z-3), in sandbox mode only <cache>/live/recordings (Z-2); its notice «Speicher» reaches the
+	// administrators over notify, its use per account comes from the recording service (LA-16). The
+	// library refuses its folders as roots (AK-L-148). The writers of the recordings read the ring
+	// of their channel and count against the byte budget of the stream management, which has them
+	// close their parts at the shutdown before the streams end (11 12).
+	var dvrSvc *dvr.Service
+	recSpace := storage.NewRecordings(d.db, storage.Options{CacheDir: d.cfg.CacheDir, ConfigDir: d.cfg.ConfigDir,
+		Sandbox: d.cfg.Sandbox, MediaRoots: liveMediaRoots(d.library, d.cfg.BrowseRoots), Notifier: d.notify,
+		Accounts: func(ctx context.Context) ([]model.LiveStorageAccount, error) { return dvrSvc.StorageAccounts(ctx) },
+		Free:     liveTestFree(d.log), Logger: d.log})
+	if err := recSpace.Start(ctx); err != nil {
+		return nil, fmt.Errorf("start live recording storage: %w", err)
+	}
+	if d.recordingRoots != nil {
+		d.recordingRoots.set(recSpace.Roots)
+	}
+	recorder := dvr.NewRecorder(dvr.Options{DB: d.db, Space: recSpace, Budget: streams.RecordingBudget(), Logger: d.log})
+	streams.SetRecorder(recorder)
 	// A change of a strategy, a schedule, the default, the switch of a source or the settings of
 	// preloading and monitoring takes effect within 5 s; a changed or tested source forgets what
 	// patterns A and B taught (04 5.3). The hint single_connection of a source comes from the
@@ -286,9 +337,32 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		CacheDir: d.cfg.CacheDir, Log: d.log})
 	viewer.WithProgrammes(guide)
 	rem := reminder.New(reminder.Options{DB: d.db, Channels: viewer, Programmes: guide, Notifier: d.notify, Queue: d.queue, Log: d.log})
+	// Stage 5: the planner, the quota and the access of the recordings in the zone of the server.
+	// A deletion of a profile or an account locks new starts (rights.Blocked), a deleted recording
+	// ends the sessions that play it (410), the warning K-7 and the effective warm-up read the
+	// stream management.
+	dvrSvc = dvr.NewService(dvr.ServiceOptions{DB: d.db, Recorder: recorder, Streams: streams.RecordingStreams(), Space: recSpace,
+		Notifier: d.notify, Channels: viewer, Programmes: guideProgrammes{g: guide}, Queue: d.queue, Logger: d.log,
+		Location: d.zone, Blocked: rights.Blocked, EndPlayback: sess.EndRecording, SingleStream: streams.SingleStream,
+		GOP: streams.GOP, Sandbox: d.cfg.Sandbox})
+	recSrc.set(live.NewRecordingSource(dvrSvc, recorder))
+	viewer.WithHomeCounts(dvrSvc.HomeCounts)
+	// The right «Aufnahmen» and the deletions reach the recordings through the rights (RD-01): a
+	// switch that goes off lets the appointments rest and ends a running recording, a deletion waits
+	// for the writers.
+	rights.WithRecordings(dvrSvc)
+	// livetv.epg.reconcile reconciles the recordings after the reminders (U-13), and a channel that
+	// became a tombstone (deleted, merged, deleted with its source) moves or ends its recordings.
+	rem.OnReconcile(dvrSvc.Reconcile)
+	cat.OnChannelChange(func(c catalog.ChannelChange) {
+		if c.Deleted {
+			dvrSvc.ChannelGone(context.Background(), c.ChannelID)
+		}
+	})
 	containment := model.LiveContainment{Available: st.Available, Reason: transcode.ContainmentReason(st)}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share,
 		Network: liveNetworkMode(d.cfg.LiveNetwork), EPG: epgSvc, Timeshift: pool, Storage: space,
+		Recordings: dvrSvc, Recorder: recorder, RecordingStorage: recSpace, TimeZone: d.zoneName,
 		RemindersPaused: func(ctx context.Context) (bool, error) { return d.queue.TypePaused(ctx, reminder.JobFire) }})
 	d.admin.WithLive(la)
 	// The right «Live-TV» (RD-01, RD-05): a switch that goes off ends the playback at once, and a
@@ -297,6 +371,17 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// seconds and the playback goes on from the ring (stage 4, AK-L-029).
 	d.auth.WithLiveRightRevoked(rights.Revoked).WithProfileDeletePrepare(rights.PrepareProfileDelete).
 		WithAccountDeletePrepare(rights.PrepareAccountDelete).WithLiveTimeshiftRevoked(rights.TimeshiftRevoked)
+	// Stage 5: «Live-TV» and «Aufnahmen» together going on or off wake or rest the appointments
+	// (E-28-41 (a)); a deletion of a profile or an account hands its recordings to the deletion in its
+	// transaction (RD-01, after the wishes, RD-13); a PIN the primary profile replaced ends the live
+	// playback of that profile (NF-5, interpretation Z-21: only live TV), ended_by revoked (Z-22).
+	d.auth.WithLiveRecordChanged(rights.RecordChanged).WithLiveProfileDeleting(dvrSvc.ProfileDeleting).
+		WithLiveAccountDeleting(dvrSvc.AccountDeleting).
+		WithProfilePinReplaced(func(ctx context.Context, _, profileID int64) {
+			if err := sess.EndProfile(ctx, profileID, ""); err != nil {
+				d.log.WarnContext(ctx, "live sessions of a profile with a replaced PIN", "profile_id", profileID, "err", err)
+			}
+		})
 	// The job types livetv.sources.refresh, livetv.sources.poll (the planner of the refresh on a
 	// schedule, stage 1b) and livetv.logo.fetch.
 	cat.RegisterJobs(d.registry)
@@ -305,6 +390,8 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// with the cleanup of the reminders, and the cleanup of the programme images.
 	epgSvc.RegisterJobs(d.registry)
 	rem.RegisterJobs(d.registry)
+	// Stage 5: livetv.dvr.retention (hourly) and livetv.dvr.purge.
+	dvrSvc.RegisterJobs(d.registry)
 	epgSvc.OnImported(rem.Imported)
 	epgSvc.OnMappingChanged(rem.Imported) // a shift moves the reminders (C3 of the review of stage 2)
 	d.queue.AddPruneTask(func(ctx context.Context) (int64, error) {
@@ -321,16 +408,49 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	if err := la.ApplyTimeshift(ctx); err != nil {
 		d.log.Warn("live timeshift settings not applied", "err", err)
 	}
+	// Stage 5: the recovery of the writers (open parts, index from the TS, a gap
+	// server_not_running), then the appointments and the running recordings, whose holds come
+	// before the durable channels of the stream management (AK-L-065, 07 8.4 step 4). Start runs
+	// Recorder.Recover itself.
+	if err := dvrSvc.Start(ctx); err != nil {
+		return nil, errors.Join(fmt.Errorf("start live recordings: %w", err), epgSvc.Close())
+	}
 	return &liveTV{viewer: liveViewer{viewer, sess}, admin: la, netTargets: cat, manage: cat, programmes: guide, reminders: rem,
 		epgSources: epgSvc, mappings: mapping, schedules: cat, sourceSwitch: streams, seek: sess, storage: space,
+		recordings: dvrSvc, recordingStorage: recSpace,
 		run: func(ctx context.Context) {
 			defer removeTargets()
-			done := make(chan struct{}, 3)
+			done := make(chan struct{}, 4)
+			// At the signal the planner stops first (no recording starts or ends for the shutdown),
+			// then the stream management has the writers close their parts in parallel to the wait
+			// for the requests, and the recordings stay «recording» for the next start (11 12, 04
+			// 14.8, aim under 3 s).
+			streamCtx, stopStreams := context.WithCancel(context.WithoutCancel(ctx))
+			planned := make(chan struct{})
+			go func() {
+				<-ctx.Done()
+				go func() {
+					dvrSvc.Close()
+					close(planned)
+				}()
+				select {
+				case <-planned:
+				case <-time.After(planCloseWait):
+					d.log.Warn("live recordings: the planner did not stop in time, the streams end anyway")
+				}
+				stopStreams()
+			}()
 			go func() {
 				defer func() { done <- struct{}{} }()
-				if err := streams.Run(ctx); err != nil {
+				if err := streams.Run(streamCtx); err != nil {
 					d.log.Warn("live stream management stopped", "err", err)
 				}
+			}()
+			// Stage 5: the minute check of the location «Aufnahmen», its daily count of orphan files
+			// and the removal of a read_only row that holds no part any more.
+			go func() {
+				defer func() { done <- struct{}{} }()
+				recSpace.Run(ctx)
 			}()
 			// Stage 4: the minute check of the location and the clock of the pool (recovery, the
 			// owners, the orphan sweep; Z-2, no job type).
@@ -350,11 +470,14 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 			<-done
 			<-done
 			<-done
+			<-done
+			<-planned
 			// Every buffer ends with the server; its files go within 5 s, the next start's sweep
 			// deletes the rest. The location then waits for its reports and writes no row any more,
 			// so nothing reaches the database after serve closed it.
 			pool.Close()
 			space.Close()
+			recSpace.Close()
 			// The reception clock stopped with streams.Run; the reports under way reach notify
 			// before the database closes.
 			alerts.Wait()
@@ -364,6 +487,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 			return epgSvc.Close()
 		}}, nil
 }
+
+// planCloseWait bounds the wait for the planner of the recordings at the shutdown before the
+// streams end anyway (the writers close their parts then; the planner returns after them).
+const planCloseWait = 2 * time.Second
 
 // liveHostNetwork reports whether the server sits in the household's network with an interface
 // of its own: network mode «host» and «own» (macvlan, ipvlan) both, so the household's IPv6
@@ -408,4 +535,28 @@ func (r *liveRunning) StreamViewers(channelID, streamID int64) int {
 		return 0
 	}
 	return r.s.StreamViewers(channelID, streamID)
+}
+
+// SourceRecordings, ChannelRecordings and StreamTracks forward catalog.RecordingRunning (stage 5):
+// the running recordings of a source and a channel (LiveRunning.recordings, the questions before
+// removing a source and «sofort beenden») and the tracks outside the TS of the running entry (LA-06).
+func (r *liveRunning) SourceRecordings(sourceID int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.SourceRecordings(sourceID)
+}
+
+func (r *liveRunning) ChannelRecordings(channelID int64) int {
+	if r.s == nil {
+		return 0
+	}
+	return r.s.ChannelRecordings(channelID)
+}
+
+func (r *liveRunning) StreamTracks(channelID, streamID int64) []model.LiveOutOfStreamTrack {
+	if r.s == nil {
+		return nil
+	}
+	return r.s.StreamTracks(channelID, streamID)
 }

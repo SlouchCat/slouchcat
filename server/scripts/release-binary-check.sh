@@ -26,7 +26,7 @@ fi
 
 found=""
 for pkg in internal/live/livetest internal/live/mpegts/mpegtstest internal/radio/radiotest internal/store/storetest \
-  internal/visibility/vistest internal/seerr/seerrtest internal/arr/arrtest; do
+  internal/visibility/vistest internal/seerr/seerrtest internal/arr/arrtest internal/live/dvr/dvrtest; do
   if grep -aqF "/server/$pkg." "$bin"; then
     found="$found $pkg"
   fi
