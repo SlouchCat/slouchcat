@@ -22,6 +22,13 @@ export const shortDate = (ms: number, language: string) =>
     ms,
   );
 
+/**
+ * «Di., 2.12., 20:05» of an appointment: a fixed date with the weekday and the time, never «Morgen»,
+ * so a sentence such as «Aufnahme … am {{when}} nicht machen?» reads in every language.
+ */
+export const appointmentWhen = (ms: number, language: string) =>
+  `${shortDate(ms, language)}, ${clockOf(ms, language)}`;
+
 /** «Freitag, 4. Dezember 2026» of a moment. */
 export const longDate = (ms: number, language: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'full' }).format(ms);

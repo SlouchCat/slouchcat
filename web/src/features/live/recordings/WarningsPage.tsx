@@ -26,7 +26,15 @@ import {
   type LiveRecordingBrief,
   type LiveWarning,
 } from './api';
-import { coreRange, fullTitle, NOTE_KINDS, shortDate, warningKind, warningText } from './format';
+import {
+  appointmentWhen,
+  coreRange,
+  fullTitle,
+  NOTE_KINDS,
+  shortDate,
+  warningKind,
+  warningText,
+} from './format';
 import { useManualDialog } from './planDialogs';
 import { useDeleteDialog } from './useDeleteDialog';
 import { noticeTone } from './WarningNotices';
@@ -100,7 +108,7 @@ export function WarningsPage() {
       kind: 'appointment',
       id: row.id,
       title: row.title,
-      when: `${shortDate(row.start, language)}, ${clockOf(row.start, language)}`,
+      when: appointmentWhen(row.start, language),
     });
   const acknowledge = (row: LiveRecordingBrief, kind: LiveWarning['kind']) =>
     update.mutate(

@@ -528,6 +528,10 @@ test('LS-11: appointments by day, rows by arrows, LD-01 «Ändern», LD-06 and L
     .focus();
   await page.keyboard.press('Enter');
   const cancel = page.getByRole('dialog', { name: 'Aufnahme nicht machen?' });
+  // A fixed date with the weekday, never «am Morgen» (the sentence says «am {{when}}»).
+  await expect(cancel).toContainText(
+    'Aufnahme «Testkanal 2, So., 29.11., 21:00» am So., 29.11., 21:00 nicht machen?',
+  );
   await expectFocusOn(page, cancel.getByRole('button', { name: 'Behalten' }));
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');

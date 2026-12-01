@@ -19,7 +19,15 @@ import {
   type LiveRecordingBrief,
 } from './api';
 import { AppointmentState } from './AppointmentState';
-import { coreRange, fullTitle, gb, kindWord, retentionText, shortDate } from './format';
+import {
+  appointmentWhen,
+  coreRange,
+  fullTitle,
+  gb,
+  kindWord,
+  retentionText,
+  shortDate,
+} from './format';
 import { usePlanDialog, useManualDialog } from './planDialogs';
 import { useDeleteDialog } from './useDeleteDialog';
 import liveStyles from '../Live.module.css';
@@ -59,7 +67,7 @@ export function ScheduledPage() {
       kind: 'appointment',
       id: row.id,
       title: row.title,
-      when: `${dayLabel(t, localDay(row.start), today, language)}, ${clockOf(row.start, language)}`,
+      when: appointmentWhen(row.start, language),
     });
   const planDialog = usePlanDialog(cancel);
   const manual = useManualDialog(cancel);

@@ -22,11 +22,11 @@ import {
   type LiveRecordingPreview,
   type LiveRetention,
 } from './recordings/api';
-import { gb } from './recordings/format';
+import { appointmentWhen, gb } from './recordings/format';
 import { usePlanDialog, useManualDialog, type ManualPrefill } from './recordings/planDialogs';
 import { RetentionField } from './recordings/retention';
 import { useDeleteDialog } from './recordings/useDeleteDialog';
-import { clockOf, dayLabel, HOUR, localDay, MINUTE } from './time';
+import { clockOf, HOUR, MINUTE } from './time';
 import styles from './Live.module.css';
 
 // The ways into the recordings outside their own pages (concept 28 stage 5, 14 sections 3.6, 3.15,
@@ -121,9 +121,9 @@ export function useRecordEntries() {
         kind: 'appointment',
         id: row.id,
         title: row.title,
-        when: `${dayLabel(t, localDay(row.start), localDay(Date.now()), language)}, ${clockOf(row.start, language)}`,
+        when: appointmentWhen(row.start, language),
       }),
-    [ask, language, t],
+    [ask, language],
   );
   const planDialog = usePlanDialog(cancel);
   const manualDialog = useManualDialog(cancel);
