@@ -9152,7 +9152,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizace pozastaveny",
-      "livetvPause": "Pozastavení zastaví importy, kontroly a připomínky, nikdy příjem.",
+      "livetvPause": "Pozastavení zastaví importy, kontroly, připomínky, plánování podle pravidel nahrávání a mazání po uplynutí doby uchování, nikdy příjem ani nahrávku.",
       "filter": {
         "label": "Filtrovat typy úloh podle stavu",
         "all": "Vše",

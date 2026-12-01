@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "A frissítés szünetel",
-      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket és az emlékeztetőket, a vételt soha.",
+      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket, az emlékeztetőket, a felvételi szabályok szerinti ütemezést és a megőrzési idő utáni törlést, a vételt és a felvételeket soha.",
       "filter": {
         "label": "Feladattípusok szűrése állapot szerint",
         "all": "Mind",

@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Uppdateringarna är pausade",
-      "livetvPause": "Paus stoppar importer, kontroller och påminnelser, aldrig mottagningen.",
+      "livetvPause": "Paus stoppar importer, kontroller, påminnelser, planeringen av inspelningsreglerna och borttagning efter lagringstid, aldrig mottagningen och aldrig en inspelning.",
       "filter": {
         "label": "Filtrera jobbtyper efter tillstånd",
         "all": "Alla",

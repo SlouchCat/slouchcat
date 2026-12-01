@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Oppdateringene er satt på pause",
-      "livetvPause": "Å sette på pause stopper importer, kontroller og påminnelser, men aldri mottaket.",
+      "livetvPause": "Å sette på pause stopper importer, kontroller, påminnelser, planleggingen av opptaksreglene og sletting etter oppbevaringstid, men aldri mottaket og aldri et opptak.",
       "filter": {
         "label": "Filtrer jobbtyper etter tilstand",
         "all": "Alle",

@@ -8789,7 +8789,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aggiornamento in pausa",
-      "livetvPause": "La pausa ferma importazioni, controlli e promemoria, mai la ricezione.",
+      "livetvPause": "La pausa ferma le importazioni, i controlli, i promemoria, la pianificazione delle regole di registrazione e l’eliminazione alla scadenza del periodo di conservazione, mai la ricezione e mai una registrazione.",
       "filter": {
         "label": "Filtra i tipi di attività per stato",
         "all": "Tutte",

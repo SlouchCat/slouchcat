@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Päivitykset tauolla",
-      "livetvPause": "Keskeyttäminen pysäyttää tuonnit, tarkistukset ja muistutukset, ei koskaan vastaanottoa.",
+      "livetvPause": "Keskeyttäminen pysäyttää tuonnit, tarkistukset, muistutukset, tallennussääntöjen ajastusten laskemisen ja säilytysajan jälkeiset poistot, ei koskaan vastaanottoa eikä tallennusta.",
       "filter": {
         "label": "Suodata työtyypit tilan mukaan",
         "all": "Kaikki",

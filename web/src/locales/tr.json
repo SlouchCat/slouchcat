@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Güncelleme duraklatıldı",
-      "livetvPause": "Duraklatma içe aktarmaları, denetimleri ve hatırlatıcıları durdurur, alımı asla.",
+      "livetvPause": "Duraklatma içe aktarmaları, denetimleri, hatırlatıcıları, kayıt kurallarının planlanmasını ve saklama süresi sonunda silmeyi durdurur; alımı ve kayıtları asla.",
       "filter": {
         "label": "Görev türlerini duruma göre filtrele",
         "all": "Tümü",

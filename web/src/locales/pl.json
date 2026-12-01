@@ -9152,7 +9152,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizacja wstrzymana",
-      "livetvPause": "Wstrzymanie zatrzymuje importy, sprawdzanie i przypomnienia, ale nigdy nie odbiór.",
+      "livetvPause": "Wstrzymanie zatrzymuje importy, sprawdzanie, przypomnienia, planowanie według reguł nagrywania i usuwanie po upływie okresu przechowywania, ale nigdy nie odbiór ani nagrania.",
       "filter": {
         "label": "Filtruj typy zadań według stanu",
         "all": "Wszystkie",

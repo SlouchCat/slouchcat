@@ -8789,7 +8789,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualización en pausa",
-      "livetvPause": "Pausar detiene las importaciones, las comprobaciones y los recordatorios, nunca la recepción.",
+      "livetvPause": "Pausar detiene las importaciones, las comprobaciones, los recordatorios, la planificación de las reglas de grabación y la eliminación al vencer un plazo, nunca la recepción ni una grabación.",
       "filter": {
         "label": "Filtrar los tipos de tarea por estado",
         "all": "Todas",

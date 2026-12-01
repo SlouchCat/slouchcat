@@ -8789,7 +8789,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualisation en pause",
-      "livetvPause": "La mise en pause arrête les importations, les vérifications et les rappels, jamais la réception.",
+      "livetvPause": "La mise en pause arrête les importations, les vérifications, les rappels, la planification des règles d’enregistrement et la suppression après expiration de la durée de conservation, jamais la réception ni un enregistrement.",
       "filter": {
         "label": "Filtrer les types de tâches par état",
         "all": "Tous",

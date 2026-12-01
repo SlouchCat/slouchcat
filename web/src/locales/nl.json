@@ -8426,7 +8426,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates gepauzeerd",
-      "livetvPause": "Pauzeren stopt imports, controles en herinneringen, nooit de ontvangst.",
+      "livetvPause": "Pauzeren stopt imports, controles, herinneringen, het plannen van de opnameregels en het verwijderen na een bewaartermijn, nooit de ontvangst en nooit een opname.",
       "filter": {
         "label": "Taaktypen filteren op status",
         "all": "Alle",
