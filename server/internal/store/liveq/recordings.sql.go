@@ -304,7 +304,7 @@ func (q *Queries) DvpDeletingProfile(ctx context.Context, arg DvpDeletingProfile
 }
 
 const dvpDue = `-- name: DvpDue :many
-SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at FROM live_recordings
+SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at, rule_id, rule_key FROM live_recordings
 WHERE state IN ('scheduled', 'waiting', 'recording', 'recording_gap')
 ORDER BY core_start, id
 `
@@ -371,6 +371,8 @@ func (q *Queries) DvpDue(ctx context.Context) ([]LiveRecording, error) {
 			&i.UpdatedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.RuleID,
+			&i.RuleKey,
 		); err != nil {
 			return nil, err
 		}
@@ -511,7 +513,7 @@ func (q *Queries) DvpGaps(ctx context.Context, recordingID string) ([]LiveRecord
 }
 
 const dvpGet = `-- name: DvpGet :one
-SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at FROM live_recordings WHERE id = ?1
+SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at, rule_id, rule_key FROM live_recordings WHERE id = ?1
 `
 
 func (q *Queries) DvpGet(ctx context.Context, id string) (LiveRecording, error) {
@@ -568,6 +570,8 @@ func (q *Queries) DvpGet(ctx context.Context, id string) (LiveRecording, error) 
 		&i.UpdatedAt,
 		&i.StartedAt,
 		&i.EndedAt,
+		&i.RuleID,
+		&i.RuleKey,
 	)
 	return i, err
 }
