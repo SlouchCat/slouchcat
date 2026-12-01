@@ -44,8 +44,11 @@ interface ProgrammeCardProps {
   writing?: string;
   /** Since stage 5: the state of a recording, under the time. */
   badges?: readonly ProgrammeCardBadge[];
-  /** Since stage 5: one quiet line at the end («Wird am 27.12. gelöscht»). */
-  note?: string;
+  /**
+   * Since stage 5: quiet lines at the end («4 GB», «Wird am 27.12. gelöscht»), each on a line of its
+   * own, so a narrow card cuts none of them in the middle.
+   */
+  note?: string | readonly string[];
   /**
    * Since stage 5: the card is a check box of a selection (LS-08 «Auswählen»): a press marks it,
    * the link is gone while choosing.
@@ -120,7 +123,11 @@ export function ProgrammeCard({
           ))}
         </span>
       )}
-      {note && <span className={styles.note}>{note}</span>}
+      {(typeof note === 'string' ? [note] : (note ?? [])).map((line) => (
+        <span key={line} className={styles.note}>
+          {line}
+        </span>
+      ))}
       {status && <ChannelStatus status={status} />}
     </>
   );
