@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
           "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network.",
           "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}.",
-          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise the byte budget under “Reception”."
+          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise “Memory for start buffers” under “Reception”."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -4832,7 +4832,7 @@
           "share": "Share",
           "shareOf": "{{email}}: share of the quota",
           "recordings": "Recordings",
-          "forecast": "Scheduled in 7 days",
+          "forecast": "Scheduled, next 7 days",
           "forecastValue": "approx. {{size}}",
           "state": "State",
           "states": {
@@ -10103,7 +10103,7 @@
     "live_recording_rejected": "Not recorded",
     "live_quota_rejected_profile": "Quota full",
     "live_schedule_unclear": "Appointment unclear",
-    "live_schedule_conflict": "Conflict with an appointment",
+    "live_schedule_conflict": "Appointment in conflict",
     "live_recording_deleted": "Recording deleted",
     "live_channel_gone": "Channel removed",
     "profile_pin_changed": "PIN changed"
@@ -11933,8 +11933,8 @@
       "plan": {
         "title": "Schedule recording",
         "changeTitle": "Change recording",
-        "pre": "Start early",
-        "post": "End late",
+        "pre": "Pre-roll",
+        "post": "Post-roll",
         "standard": "Default ({{minutes, number}} min.)",
         "minutes_one": "{{count, number}} min.",
         "minutes_other": "{{count, number}} min.",

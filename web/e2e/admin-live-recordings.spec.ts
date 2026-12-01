@@ -281,7 +281,7 @@ test('LA-16: the location «Aufnahmen», the earlier one read only, the use per 
     'Belegt',
     'Anteil',
     'Aufnahmen',
-    'Geplant in 7 Tagen',
+    'Geplant, nächste 7 Tage',
     'Zustand',
     'Aktionen',
   ]);
@@ -567,7 +567,7 @@ for (const [width, height] of [
       ).toHaveCount(0);
       const cards = page.getByRole('list', { name: 'Belegung der Aufnahmen je Konto' });
       await expect(cards.getByRole('listitem')).toHaveCount(3);
-      await expect(cards.getByRole('listitem').first()).toContainText('Geplant in 7 Tagen');
+      await expect(cards.getByRole('listitem').first()).toContainText('Geplant, nächste 7 Tage');
     } else {
       // An address on one line, never broken inside a word; the whole of it in its title (R2).
       const email = page

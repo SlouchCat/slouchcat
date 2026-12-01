@@ -2564,7 +2564,7 @@
           "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem.",
-          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe das Byte-Budget unter «Empfang»."
+          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe den «Arbeitsspeicher für Startpuffer» unter «Empfang»."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -4832,7 +4832,7 @@
           "share": "Anteil",
           "shareOf": "{{email}}: Anteil am Kontingent",
           "recordings": "Aufnahmen",
-          "forecast": "Geplant in 7 Tagen",
+          "forecast": "Geplant, nächste 7 Tage",
           "forecastValue": "ca. {{size}}",
           "state": "Zustand",
           "states": {
