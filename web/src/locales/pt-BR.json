@@ -4858,7 +4858,7 @@
           }
         },
         "dvr": {
-          "plan": "Agendamentos antecipados",
+          "plan": "Agendamentos com antecedência",
           "planHelp": "Só exibição. Cada regra tem no máximo 50 agendamentos no plano; outros vêm quando os anteriores passam.",
           "planValue_one": "Séries: até onde vão os dados de programação ({{count}} dia) · recorrentes: 14 dias",
           "planValue_many": "Séries: até onde vão os dados de programação ({{count}} de dias) · recorrentes: 14 dias",
@@ -11842,7 +11842,7 @@
         "skipped": "pulada por você"
       },
       "retention": {
-        "keepLast_one": "Manter {{count, number}} último episódio",
+        "keepLast_one": "Manter o último episódio ({{count, number}})",
         "keepLast_many": "Manter os últimos {{count, number}} de episódios",
         "keepLast_other": "Manter os últimos {{count, number}} episódios",
         "keepAlways_one": "Sempre manter este episódio (não conta no limite de {{count, number}})",
@@ -11920,8 +11920,8 @@
       "upcomingTitle": "Próximos agendamentos",
       "noUpcoming": "No momento, nenhum agendamento no guia.",
       "limitReached": "Mais agendamentos virão.",
-      "skippedTitle": "Puladas",
-      "noSkipped": "Nada foi pulado.",
+      "skippedTitle": "Ignoradas",
+      "noSkipped": "Nada foi ignorado.",
       "skippedLine": "{{what}}: {{reason}}",
       "editLabel": "Alterar “{{title}}”",
       "endAction": "Encerrar",
@@ -11961,9 +11961,9 @@
         "label": "Manter",
         "all": "todas",
         "allEpisodes": "todos os episódios",
-        "last_one": "a última ({{count, number}})",
-        "last_many": "as últimas {{count, number}}",
-        "last_other": "as últimas {{count, number}}",
+        "last_one": "a última gravação ({{count, number}})",
+        "last_many": "as últimas {{count, number}} de gravações",
+        "last_other": "as últimas {{count, number}} gravações",
         "hint": "Quando uma gravação nova termina, o Slouchcat exclui a mais antiga (pelo início do programa). As que falharam não contam.",
         "drops_one": "Ao salvar, {{count, number}} gravação mais antiga será excluída.",
         "drops_many": "Ao salvar, {{count, number}} de gravações mais antigas serão excluídas.",
@@ -12001,7 +12001,7 @@
         "allChannelsHint": "O mesmo programa no mesmo horário em vários canais gera um só agendamento.",
         "found": "Encontrado: {{names}}",
         "episodes": "Episódios",
-        "episodesKnown": "Os episódios são reconhecidos (temporada e episódio). Os já gravados são pulados.",
+        "episodesKnown": "Os episódios são reconhecidos (temporada e episódio). Os já gravados são ignorados.",
         "episodesUnknown": "Não é possível identificar os episódios: as reprises também são gravadas.",
         "uncertain": "Usar também dados de episódio incertos",
         "filters": "Filtros da série",
@@ -12081,7 +12081,7 @@
         "hint": "A série esquece quais episódios gravou e os agenda de novo onde forem exibidos.",
         "title": "Limpar memória?",
         "question": "“{{title}}” deve esquecer quais episódios já foram gravados?",
-        "kept": "Os episódios que você ainda tem como gravação continuam pulados até você excluí-los.",
+        "kept": "Os episódios que você ainda tem como gravação continuam ignorados até você excluí-los.",
         "confirm": "Limpar memória",
         "done": "A memória de “{{title}}” está vazia."
       }
