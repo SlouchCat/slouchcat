@@ -102,7 +102,7 @@ data class LiveRecordingsUi(
     val choosing: Boolean = false,
     val chosen: Set<String> = emptySet(),
     /**
-     * Stage 6: the stacks of the rules among the recordings («Tatort · 6 Folgen», `series` of the
+     * Stage 6: the stacks of the rules among the recordings («Testserie Beta · 6 Folgen», `series` of the
      * server, LS-08 `?series=`); empty in the list of one stack and on a server before 1.53.0.
      */
     val series: List<LiveRecordingSeries> = emptyList(),
@@ -294,7 +294,7 @@ class LiveRecordingsViewModel(
 
 /**
  * The origin of a recording (LS-09 «Herkunft»): «Einzeln geplant am 20.11.», «Sofortaufnahme»,
- * «Manuell geplant am …»; since stage 6 «Aus der Serienaufnahme ‹Tatort›» with the rule
+ * «Manuell geplant am …»; since stage 6 «Aus der Serienaufnahme ‹Testserie Beta›» with the rule
  * ([ruleOrigin], the link to LS-11 with [ruleTab]).
  */
 data class LiveRecordingOrigin(

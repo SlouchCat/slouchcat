@@ -126,7 +126,7 @@ fun liveRowKindRes(row: LiveRecordingBrief): Int? =
 data class LiveRuleOriginWords(@StringRes val res: Int, val name: String?)
 
 /**
- * Where a recording of a rule comes from (LS-09 «Herkunft», LS-11 opened): «Serienaufnahme ‹Tatort›»
+ * Where a recording of a rule comes from (LS-09 «Herkunft», LS-11 opened): «Serienaufnahme ‹Testserie Beta›»
  * or «Wiederkehrende Aufnahme ‹…›»; after the rule was ended «Aus einer beendeten Serienaufnahme»
  * or «… wiederkehrenden Aufnahme», without its kind «Aus einer beendeten Regel». `null` for the
  * other kinds (they keep the words of stage 5).
@@ -218,12 +218,12 @@ fun liveRuleEndedDeletedRes(kind: LiveRuleKind): Int =
 fun liveRuleEndTitleRes(kind: LiveRuleKind?): Int =
     if (kind == LiveRuleKind.RECURRING) R.string.live_rules_end_title_recurring else R.string.live_rules_end_title_series
 
-/** «Serienaufnahme ‹Tatort› beenden?» (argument: the title). */
+/** «Serienaufnahme ‹Testserie Beta› beenden?» (argument: the title). */
 @StringRes
 fun liveRuleEndQuestionRes(kind: LiveRuleKind?): Int =
     if (kind == LiveRuleKind.RECURRING) R.string.live_rules_end_question_recurring else R.string.live_rules_end_question_series
 
-/** «Ganze Serienaufnahme ‹Tatort› beenden» of LD-06 for an appointment (argument: the title). */
+/** «Ganze Serienaufnahme ‹Testserie Beta› beenden» of LD-06 for an appointment (argument: the title). */
 @StringRes
 fun liveRuleSkipWholeRes(kind: LiveRuleKind?): Int =
     if (kind == LiveRuleKind.RECURRING) R.string.live_rules_skip_rule_recurring else R.string.live_rules_skip_rule_series

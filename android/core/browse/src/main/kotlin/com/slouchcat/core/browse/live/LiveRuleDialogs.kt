@@ -83,13 +83,13 @@ data class LiveSeriesUi(
     /** The rule when changing. */
     val rule: LiveRule? get() = (target as? LiveSeriesTarget.Change)?.rule
 
-    /** «Tatort»: the title of the programme, or the name of the rule. */
+    /** «Testserie Beta»: the title of the programme, or the name of the rule. */
     val title: String get() = when (target) {
         is LiveSeriesTarget.Programme -> target.programme.title
         is LiveSeriesTarget.Change -> target.rule.name
     }
 
-    /** The channel of «nur der Sender dieser Sendung (SRF 1)»; `null` when it was deleted. */
+    /** The channel of «nur der Sender dieser Sendung (Sender 7)»; `null` when it was deleted. */
     val ownChannel: String? get() = when (target) {
         is LiveSeriesTarget.Programme -> target.channelName
         is LiveSeriesTarget.Change -> target.rule.channelName
@@ -112,7 +112,7 @@ data class LiveSeriesUi(
     /** The switch «Auch unsichere Folgenangaben nutzen» only matters where reliable marks are missing. */
     val showUncertain: Boolean get() = !episodesDetectable || uncertain
 
-    /** «Gefunden: SRF 1, Das Erste» with «alle Sender». */
+    /** «Gefunden: Sender 7, Sender 8» with «alle Sender». */
     val channels: List<String> get() = preview?.channels.orEmpty().map { it.name }
 
     /** The warnings of the preview (LD-07); a kind this app does not know is left out. */
@@ -363,7 +363,7 @@ data class LiveRecurringPrefill(
  * chosen [weekdays] for [LiveRepeat.Weekly]), the start in local time and the duration in minutes
  * (a change of the clock neither lengthens nor shortens it), the name, pre- and post-roll (0 by
  * default, Z-9), the retention and «Behalten». [name] `null` takes [defaultName], the app's
- * «TeleZüri, Mo–Fr 21:00» in its language.
+ * «Sender 7, Mo–Fr 21:00» in its language.
  */
 data class LiveRecurringUi(
     val rule: LiveRule? = null,
@@ -481,7 +481,7 @@ class LiveRecurringPlanner(
     /** The profile's name; `null` or blank takes the default. */
     fun setName(name: String?) = edit { it.copy(name = name) }
 
-    /** The app's default name for the choices now («TeleZüri, Mo–Fr 21:00»). */
+    /** The app's default name for the choices now («Sender 7, Mo–Fr 21:00»). */
     fun setDefaultName(name: String?) {
         val now = _ui.value ?: return
         if (now.defaultName == name) return
@@ -602,13 +602,13 @@ class LiveRecurringPlanner(
 
 /** Which question of LD-06 for the rules is open (`14` 5.6). */
 enum class LiveRuleAsk {
-    /** «Serienaufnahme ‹Tatort› beenden?» with the appointments that go and «behalten» / «auch löschen (31,4 GB)». */
+    /** «Serienaufnahme ‹Testserie Beta› beenden?» with the appointments that go and «behalten» / «auch löschen (31,4 GB)». */
     End,
 
     /** «Aufnahme ‹…› am … nicht machen?» with «Nur diesen Termin auslassen» / «Ganze Regel beenden». */
     Appointment,
 
-    /** «Soll ‹Tatort› vergessen, welche Folgen schon aufgenommen sind?» (`11` 2.4). */
+    /** «Soll ‹Testserie Beta› vergessen, welche Folgen schon aufgenommen sind?» (`11` 2.4). */
     Episodes,
 }
 
@@ -631,7 +631,7 @@ data class LiveRuleQuestion(
     /** Series or recurring: the rule's kind, or the one the appointment names. */
     val kind: LiveRuleKind? get() = rule?.kind ?: row?.ruleKind
 
-    /** «Tatort»: the name of the rule (the title of the appointment when the rule has none). */
+    /** «Testserie Beta»: the name of the rule (the title of the appointment when the rule has none). */
     val title: String get() = rule?.name ?: row?.ruleName ?: row?.title.orEmpty()
 
     /** The whole rule ends with «Beenden». */
