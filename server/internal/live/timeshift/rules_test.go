@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -215,22 +216,56 @@ func TestTimeshiftRulesCapBelowLeast(t *testing.T) {
 	young := r.open(sessC, 1)
 	r.advance(16*time.Second, a, b, young)
 	r.quiet(a, b, young)
-	var mu sync.Mutex
-	var order []*Buffer
-	for _, x := range []*Buffer{a, b, young} {
-		go func() {
-			<-x.Done()
-			mu.Lock()
-			defer mu.Unlock()
-			order = append(order, x)
-		}()
+	// The order is read while the deletion of the buffer that ended last is held: a goroutine woken
+	// by Done may run after the next buffer ended (seen on a loaded CI runner, 1 December 2026).
+	all := []*Buffer{a, b, young}
+	ended := func() (out []*Buffer) {
+		for _, x := range all {
+			select {
+			case <-x.Done():
+				out = append(out, x)
+			default:
+			}
+		}
+		return out
 	}
-	r.settings(60, 1)
-	waitFor(t, "every buffer to end", func() bool {
+	var mu sync.Mutex
+	freed := 0 // how many ended buffers may be deleted
+	mayDelete := func(n int) {
 		mu.Lock()
 		defer mu.Unlock()
-		return len(order) == 3
+		freed = n
+	}
+	t.Cleanup(func() { mayDelete(len(all)) })
+	r.space.set(func(s *fakeSpace) {
+		s.onDo = func() {
+			for {
+				mu.Lock()
+				held := len(ended()) > freed
+				mu.Unlock()
+				if !held {
+					return
+				}
+				time.Sleep(time.Millisecond)
+			}
+		}
 	})
+	r.pool.SetSettings(60, 1)
+	var order []*Buffer
+	for i := range all {
+		waitFor(t, "the next buffer to end", func() bool { return len(ended()) > i })
+		now := ended()
+		if len(now) != i+1 {
+			t.Fatalf("%d buffers ended before the deletion of the one before", len(now)-i)
+		}
+		for _, x := range now {
+			if !slices.Contains(order, x) {
+				order = append(order, x)
+			}
+		}
+		mayDelete(i + 1)
+	}
+	r.idle()
 	if order[2] != young { // the young one is the smallest, and it was not shortened
 		t.Fatalf("ended in the order %s %s %s", order[0].dir, order[1].dir, order[2].dir)
 	}

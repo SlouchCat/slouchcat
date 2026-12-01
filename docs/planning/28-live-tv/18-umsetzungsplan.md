@@ -1,7 +1,8 @@
 # Konzept 28 · Umsetzungsplan
 
-Stand: 28. November 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe der Stufen 0 bis 6 am
-29. November 2026 (dritter Nachtrag zu Frage 37), Bau läuft; Stufe V gestrichen; die Stufen H, L, W und E haben keine
+Stand: 1. Dezember 2026 · Fassung 4 · Status: Konzept freigegeben (29. November 2026, nach Gesamtreview); Baufreigabe der Stufen 0 bis 6 am
+29. November 2026 (dritter Nachtrag zu Frage 37) und der Stufe H (vierter Nachtrag), Bau läuft: Stufen 0, 1a, H, 1b, 2, 3, 4
+gemergt, Stufe 5 im Bau (Übersicht in `docs/dev/CURRENT_STATUS.md`); Stufe V gestrichen; die Stufen L, W und E haben keine
 Baufreigabe; Marcos Antworten vom 28. November 2026 (E-28-01 bis E-28-69) nachgezogen
 
 > **Kurz gesagt.** Dieser Plan ist die Entwicklungsroadmap für Live-TV (Auftrag LTV-021, Abschnitt 18 Punkt 17).
