@@ -565,6 +565,8 @@ test('LS-12: cards by severity, «OK» hides a note, «Anderen Sender wählen» 
   await expect(
     page.getByText('Testkanal 2 ist nicht mehr im Angebot. Die Aufnahme kann nicht starten.'),
   ).toBeVisible();
+  // AK-L-197: no tuner and no limit per provider in the words of the page.
+  await expect(page.getByRole('main')).not.toContainText(/Tuner|Anbieterlimit/i);
 
   // Keyboard: «OK» of the note, then «Anderen Sender wählen» opens LD-03 in the change mode.
   await resetFocus(page);

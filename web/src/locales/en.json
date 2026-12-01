@@ -11889,7 +11889,7 @@
         "count_one": "{{count, number}} note",
         "count_other": "{{count, number}} notes",
         "open": "View warnings",
-        "intro": "Slouchcat has no tuners and no limit per provider. Two recordings at the same time are no conflict; here is what else stands in the way of a recording.",
+        "intro": "Slouchcat has no receivers and no limit per provider. Two recordings at the same time are no conflict; here is what else stands in the way of a recording.",
         "affected": "Appointments concerned",
         "tidy": "Tidy up recordings",
         "otherChannel": "Choose another channel",
