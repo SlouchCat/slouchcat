@@ -13,6 +13,14 @@ import (
 // channel (K-7, 11 3.3a), the stored group of pictures of a channel (the effective warm-up, 11 3.3)
 // and the tracks outside the TS of the source entry that runs now (LA-06, U-16).
 
+// WithRecordings hands the sessions the recordings they play (NewRecordingSource): the recording
+// service needs the stream management, which needs the sessions as owners, so it comes after
+// NewSessions. Call it before Run and before any request; it returns the receiver.
+func (s *Sessions) WithRecordings(src RecordingSource) *Sessions {
+	s.recs = src
+	return s
+}
+
 // resolveTimeout bounds the read of the entries of a channel for SingleStream and GOP.
 const resolveTimeout = 5 * time.Second
 

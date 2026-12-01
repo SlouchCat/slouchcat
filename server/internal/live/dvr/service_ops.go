@@ -755,6 +755,12 @@ func (s *Service) runningOrGone(ctx context.Context, id string) error {
 
 // DeleteMany implements api.LiveRecordingService: each like Delete, the others named.
 func (s *Service) DeleteMany(ctx context.Context, session model.Session, recordingIDs []string) (model.LiveRecordingsDeleted, error) {
+	// RT-12, 08 3.1: the right first. Without «Aufnahmen» and without the recordings of other
+	// profiles (A-12) the request is the same 404 as every other one, never a list of skipped ids.
+	if r := session.LiveRights(); !session.HasProfile() || (!r.Recordings && !r.ProfileRecordings) ||
+		s.blocked(session.Account.ID, session.Profile.ID) {
+		return model.LiveRecordingsDeleted{}, model.ErrNotFound
+	}
 	var out model.LiveRecordingsDeleted
 	for _, id := range recordingIDs {
 		err := s.Delete(ctx, session, id)

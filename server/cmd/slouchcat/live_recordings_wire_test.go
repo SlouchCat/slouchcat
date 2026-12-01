@@ -15,6 +15,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/config"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
@@ -136,8 +137,8 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	if !o.FieldByName("Sandbox").Bool() {
 		t.Error("the purge does not know sandbox mode (dvr.ServiceOptions.Sandbox)")
 	}
-	if o.FieldByName("Programmes").Elem().Type() != reflect.TypeFor[guideProgrammes]() {
-		t.Error("the programmes of the recordings are not the guide (guideProgrammes)")
+	if o.FieldByName("Programmes").Elem().Type() != reflect.TypeFor[epg.RecordingProgrammes]() {
+		t.Error("the programmes of the recordings are not the guide (epg.RecordingProgrammes)")
 	}
 	rec := o.FieldByName("Recorder").Elem().FieldByName("o")
 	if b := rec.FieldByName("Budget"); b.IsNil() || b.Elem().Type().Name() == "noBudget" {
@@ -162,9 +163,8 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	if reflect.ValueOf(lt.sourceSwitch).Elem().FieldByName("recorder").IsNil() {
 		t.Error("the stream management has no recorder (live.Service.SetRecorder)")
 	}
-	recs := reflect.ValueOf(lt.viewer.Sessions).Elem().FieldByName("recs")
-	if recs.IsNil() || recs.Elem().Elem().FieldByName("src").IsNil() {
-		t.Error("the sessions play no recording (SessionOptions.Recordings, lateRecordings.set)")
+	if reflect.ValueOf(lt.viewer.Sessions).Elem().FieldByName("recs").IsNil() {
+		t.Error("the sessions play no recording (Sessions.WithRecordings)")
 	}
 	viewer := reflect.ValueOf(lt.viewer.Viewer).Elem()
 	if viewer.FieldByName("homeCounts").IsNil() {

@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
+	"github.com/slouchcat/slouchcat/server/internal/live/storage"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
 )
@@ -21,10 +25,11 @@ import (
 // into accountRegistry, so TestContractCoversEveryOperation and the access tests cover them), the
 // shape of the contract (AK-L-286 only additive, AK-L-173 no operation that shares, publishes or
 // assigns a recording, nothing of stage 6, Z-1, X-1), x-visibility and x-clients (rule 7), and the
-// handlers against the fake of liverecordingfake_test.go until package P12 wires the real services:
-// the same 404 without the right and for a foreign row, A-12, the idempotent create (contract part
-// of AK-L-330), the problems 409, 422, 503 and 507, the role recordings of the storage, the orphan
-// files and the update guard.
+// handlers against the real services of the fixture (dvr.Service, storage.Recordings; wired as in
+// main by wireRecordings): the same 404 without the right and for a foreign row, A-12, the
+// idempotent create (contract part of AK-L-330), the problems 409, 422, 503 and 507, the role
+// recordings of the storage, the orphan files and the update guard. The fixture streams never
+// connect, so a recording that runs is the work of TestLiveRecordingsSim (tag livetest).
 
 func init() {
 	// Only into the general registries: the cross tests of live_cross_test.go assume «no right, no
@@ -74,11 +79,16 @@ var liveRecordingProfileRegistry = map[string]profileCall{
 		want: liveRecStatus(http.StatusOK)},
 	"getLiveRecordingUsage": {contract: "GET /live/recordings/usage", path: "/live/recordings/usage", want: liveRecStatus(http.StatusOK)},
 	"previewLiveRecording": {contract: "POST /live/recordings/preview", path: "/live/recordings/preview",
-		body: `{"kind":"single","programmeRef":"` + liveFakeProgrammeRef + `"}`, want: liveRecStatus(http.StatusOK)},
+		body: `{"kind":"single","programmeRef":"` + liveNextRef + `"}`, want: liveRecStatus(http.StatusOK)},
 	"createLiveRecording": {contract: "POST /live/recordings", path: "/live/recordings",
 		body: `{"kind":"single","programmeRef":"9-1893456000000-00000000"}`, want: radioStatus(http.StatusNotFound)},
 	"deleteLiveRecordings": {contract: "POST /live/recordings/delete", path: "/live/recordings/delete", body: `{"ids":["` + liveRecUnknown + `"]}`,
-		want: liveRecStatus(http.StatusOK)},
+		want: func(f *vistest.Fixture, p model.Profile) int {
+			if liveRecordAllowed(f, p) || liveProfileRecordingsAllowed(f, p) { // A-12: LS-14 deletes too
+				return http.StatusOK
+			}
+			return http.StatusNotFound
+		}},
 	"getLiveRecording": {contract: "GET /live/recordings/{recordingId}", path: "/live/recordings/" + liveRecUnknown,
 		want: radioStatus(http.StatusNotFound)},
 	"updateLiveRecording": {contract: "PATCH /live/recordings/{recordingId}", path: "/live/recordings/" + liveRecUnknown, body: `{"keep":true}`,
@@ -97,8 +107,8 @@ var liveRecordingProfileRegistry = map[string]profileCall{
 		}},
 }
 
-// liveRecordingAdminRegistry: the orphan files with a number that does not fit (409, nothing is
-// deleted).
+// liveRecordingAdminRegistry: the orphan files without a location «Aufnahmen» (409 no_location,
+// nothing is deleted).
 var liveRecordingAdminRegistry = map[string]adminCall{
 	"deleteLiveOrphanRecordingFiles": {contract: "DELETE /admin/live/storage/orphans", path: "/admin/live/storage/orphans?confirm=99",
 		ownerStatus: http.StatusConflict},
@@ -245,9 +255,9 @@ func TestLiveRecordingContractShape(t *testing.T) {
 	}
 }
 
-// recordingFixture is the fixture with its own fake: P18 and PA2 get the right «Aufnahmen» as the
-// factory setting gives it to an administrator without an age limit.
-func recordingFixture(t *testing.T) (profileFixture, *liveRecordingFake, http.Handler) {
+// recordingFixture is the profile fixture with the right «Aufnahmen» for P18 and PA2, as the factory
+// setting gives it to an administrator without an age limit.
+func recordingFixture(t *testing.T) (profileFixture, http.Handler) {
 	t.Helper()
 	pf := liveFixture(t)
 	for _, q := range []string{`UPDATE accounts SET can_live_record = 1 WHERE id IN (?, ?)`, `UPDATE profiles SET can_live_record = 1 WHERE id IN (?, ?)`} {
@@ -259,20 +269,45 @@ func recordingFixture(t *testing.T) (profileFixture, *liveRecordingFake, http.Ha
 			t.Fatal(err)
 		}
 	}
-	fake := newLiveRecordingFake(pf.f.DB)
-	fake.locations, fake.orphans = true, 3
-	o := pf.opts
-	fake.wire(&o)
-	return pf, fake, NewHandler(o)
+	return pf, pf.h
 }
 
-// The walk of a recording: manual appointment (201, again 200 with the same row), list, preview,
-// change with an old rev (409 changed with rev), stop of an appointment (409), delete; an instant
-// recording runs, cannot be deleted (409 running), stops and is deleted. Another profile, a profile
-// without the right and an unknown id get the same 404.
+// seedRecording stores a manual recording of a profile on channel 1 (state, bytes, start in the
+// future for an appointment, in the past otherwise) as the planner would have left it.
+func seedRecording(t *testing.T, pf profileFixture, id string, profile model.Profile, state string, bytes int64, start time.Time) {
+	t.Helper()
+	limited := 0
+	if model.AgeLimited(profile.MaxRating, pf.f.Account.MaxRating) {
+		limited = 1
+	}
+	end := start.Add(time.Hour)
+	if _, err := pf.f.DB.Write.Exec(`INSERT INTO live_recordings (id, kind, profile_id, account_id, owner_age_limited, channel_id,
+		channel_name, core_start, core_end, pre_minutes, post_minutes, title, state, expected_bytes, bytes, position_ms, created_at,
+		updated_at, started_at, ended_at)
+		VALUES (?, 'manual', ?, ?, ?, ?, 'Fiktiv Eins', ?, ?, 0, 0, 'Testsendung Beta', ?, 1000, ?, CASE WHEN ? > 0 THEN 60000 END, 1, 1,
+		CASE WHEN ? NOT IN ('scheduled', 'suspended') THEN ? END, CASE WHEN ? IN ('completed', 'incomplete') THEN ? END)`,
+		id, profile.ID, profile.AccountID, limited, liveChannel1, start.UnixMilli(), end.UnixMilli(), state, bytes, bytes, state,
+		start.UnixMilli(), state, end.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// recordingLocation sets up the location «Aufnahmen» on the further mounted folder of the fixture
+// (a candidate on every machine) and returns its path.
+func recordingLocation(t *testing.T, pf profileFixture) string {
+	t.Helper()
+	if _, err := pf.live.recStorage.SetLocation(context.Background(), pf.live.storageOther, ""); err != nil {
+		t.Fatalf("set the location «Aufnahmen»: %v", err)
+	}
+	return pf.live.storageOther
+}
+
+// The walk of an appointment: manual appointment (201, again 200 with the same row), list, preview,
+// change with an old rev (409 changed with rev), stop of an appointment (409), delete. Another
+// profile, a profile without the right and an unknown id get the same 404.
 func TestLiveRecordingFlow(t *testing.T) {
 	t.Parallel()
-	pf, _, h := recordingFixture(t)
+	_, h := recordingFixture(t)
 	start := time.Date(2030, 1, 2, 19, 0, 0, 0, time.UTC)
 	manual := fmt.Sprintf(`{"kind":"manual","channelId":%d,"start":%d,"end":%d,"name":"Testsendung Alpha"}`, liveChannel1,
 		start.UnixMilli(), start.Add(time.Hour).UnixMilli())
@@ -281,10 +316,11 @@ func TestLiveRecordingFlow(t *testing.T) {
 	var created gen.LiveRecordingCreated
 	decode(t, rec, &created)
 	if rec.Code != http.StatusCreated || created.Recording.Kind != gen.LiveRecordingKindManual || created.Recording.State != gen.LiveRecordingStateScheduled ||
-		deref(created.Recording.PreMinutes) != 0 || !created.Recording.Actions.Edit || created.Recording.Actions.Play {
+		deref(created.Recording.PreMinutes) != 0 || !created.Recording.Actions.Edit || created.Recording.Actions.Play ||
+		created.Recording.Title != "Testsendung Alpha" {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
 	}
-	id := created.Recording.Id
+	id, rev := created.Recording.Id, created.Recording.Rev
 	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", manual, nil)
 	var again gen.LiveRecordingCreated
 	decode(t, rec, &again)
@@ -303,17 +339,17 @@ func TestLiveRecordingFlow(t *testing.T) {
 	if rec.Code != http.StatusOK || preview.Start != start.UnixMilli() || preview.ExpectedBytes == nil || preview.Warnings == nil {
 		t.Errorf("preview: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = send(t, h, http.MethodPatch, BasePath+"/live/recordings/"+id, "p18", `{"rev":7,"postMinutes":5}`, nil)
+	rec = send(t, h, http.MethodPatch, BasePath+"/live/recordings/"+id, "p18", fmt.Sprintf(`{"rev":%d,"postMinutes":5}`, rev+7), nil)
 	var p gen.Problem
 	decode(t, rec, &p)
 	if rec.Code != http.StatusConflict || p.Code != "live_conflict" || deref(p.Reason) != "changed" || p.Extensions == nil ||
-		(*p.Extensions)["rev"] != 0 {
-		t.Errorf("update with an old rev: %d %s, want 409 changed with rev 0", rec.Code, rec.Body.String())
+		(*p.Extensions)["rev"] != rev {
+		t.Errorf("update with an old rev: %d %s, want 409 changed with rev %d", rec.Code, rec.Body.String(), rev)
 	}
-	rec = send(t, h, http.MethodPatch, BasePath+"/live/recordings/"+id, "p18", `{"rev":0,"postMinutes":5}`, nil)
+	rec = send(t, h, http.MethodPatch, BasePath+"/live/recordings/"+id, "p18", fmt.Sprintf(`{"rev":%d,"postMinutes":5}`, rev), nil)
 	var upd gen.LiveRecording
 	decode(t, rec, &upd)
-	if rec.Code != http.StatusOK || upd.Rev != 1 || deref(upd.PostMinutes) != 5 || upd.Gaps == nil {
+	if rec.Code != http.StatusOK || upd.Rev != rev+1 || deref(upd.PostMinutes) != 5 || upd.Gaps == nil {
 		t.Errorf("update: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec = send(t, h, http.MethodPost, BasePath+"/live/recordings/"+id+"/stop", "p18", "", nil); rec.Code != http.StatusConflict {
@@ -355,10 +391,10 @@ func TestLiveRecordingFlow(t *testing.T) {
 	}
 	// With the right: 422 for a wrong shape, for the past and without programme data.
 	for body, want := range map[string]string{
-		`{"kind":"manual","channelId":1}`:                                               "validation_failed",
-		`{"kind":"single","programmeRef":"` + liveFakeProgrammeRef + `","channelId":1}`: "validation_failed",
-		`{"kind":"single","programmeRef":"` + liveFakePastRef + `"}`:                    "live_programme_past",
-		`{"kind":"instant","channelId":1}`:                                              "live_no_epg",
+		`{"kind":"manual","channelId":1}`:                                                      "validation_failed",
+		`{"kind":"single","programmeRef":"` + liveNextRef + `","channelId":1}`:                 "validation_failed",
+		`{"kind":"single","programmeRef":"` + livePastRef + `"}`:                               "live_programme_past",
+		fmt.Sprintf(`{"kind":"instant","channelId":%d,"until":"programme_end"}`, liveChannel2): "live_no_epg",
 	} {
 		rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", body, nil)
 		if rec.Code != http.StatusUnprocessableEntity || problemCode(t, rec) != want {
@@ -368,72 +404,49 @@ func TestLiveRecordingFlow(t *testing.T) {
 	if rec := send(t, h, http.MethodGet, BasePath+"/live/recordings?limit=500", "p18", "", nil); rec.Code != http.StatusUnprocessableEntity {
 		t.Errorf("list with limit 500: %d", rec.Code)
 	}
-
-	// An instant recording runs: it cannot be deleted before it stops (08 3.5), then it can.
-	instant := `{"kind":"instant","channelId":2,"until":"until_stopped"}`
-	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", instant, nil)
-	created = gen.LiveRecordingCreated{}
-	decode(t, rec, &created)
-	if rec.Code != http.StatusCreated || created.Recording.State != gen.LiveRecordingStateRecording || !deref(created.Recording.UntilStopped) ||
-		created.Recording.End != nil || !created.Recording.Actions.Stop || created.Recording.Actions.Delete {
-		t.Fatalf("instant: %d %s", rec.Code, rec.Body.String())
-	}
-	running := created.Recording.Id
-	rec = send(t, h, http.MethodDelete, BasePath+"/live/recordings/"+running, "p18", "", nil)
-	decode(t, rec, &p)
-	if rec.Code != http.StatusConflict || deref(p.Reason) != "running" {
-		t.Errorf("delete running: %d %s, want 409 running", rec.Code, rec.Body.String())
-	}
-	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings/delete", "p18", `{"ids":["`+running+`","`+liveRecUnknown+`"]}`, nil)
+	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings/delete", "p18", `{"ids":["`+liveRecUnknown+`"]}`, nil)
 	var del gen.LiveRecordingsDeleted
 	decode(t, rec, &del)
-	if rec.Code != http.StatusOK || del.Deleted != 0 || len(del.Skipped) != 2 || del.Skipped[0].Reason != "running" || del.Skipped[1].Reason != "not_found" {
+	if rec.Code != http.StatusOK || del.Deleted != 0 || len(del.Skipped) != 1 || del.Skipped[0].Reason != "not_found" {
 		t.Errorf("delete many: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec = send(t, h, http.MethodPost, BasePath+"/live/recordings/delete", "p18", `{"ids":[]}`, nil); rec.Code != http.StatusUnprocessableEntity {
 		t.Errorf("delete many without ids: %d", rec.Code)
 	}
-	rec = send(t, h, http.MethodPost, BasePath+"/live/recordings/"+running+"/stop", "p18", "", nil)
-	var stopped gen.LiveRecording
-	decode(t, rec, &stopped)
-	if rec.Code != http.StatusOK || stopped.State != gen.LiveRecordingStateCompleted || stopped.End == nil {
-		t.Errorf("stop: %d %s", rec.Code, rec.Body.String())
+	if rec := send(t, h, http.MethodDelete, BasePath+"/live/recordings/"+id, "p18", "", nil); rec.Code != http.StatusNoContent {
+		t.Errorf("delete %s: %d %s", id, rec.Code, rec.Body.String())
 	}
-	for _, rid := range []string{running, id} {
-		if rec := send(t, h, http.MethodDelete, BasePath+"/live/recordings/"+rid, "p18", "", nil); rec.Code != http.StatusNoContent {
-			t.Errorf("delete %s: %d %s", rid, rec.Code, rec.Body.String())
-		}
-		if rec := send(t, h, http.MethodGet, BasePath+"/live/recordings/"+rid, "p18", "", nil); rec.Code != http.StatusNotFound {
-			t.Errorf("get after delete: %d", rec.Code)
-		}
+	if rec := send(t, h, http.MethodGet, BasePath+"/live/recordings/"+id, "p18", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("get after delete: %d", rec.Code)
 	}
-	_ = pf
 }
 
-// The instant recording alone is refused at once (08 3.5): 507 live_quota_full, 503
-// live_storage_unavailable with Retry-After; an appointment is stored despite them (E-4).
+// The instant recording alone is refused at once (08 3.5): 503 live_storage_unavailable with
+// Retry-After without a location (Z-3, Z-24), 507 live_storage_full at its reserve; an appointment
+// is stored despite them and despite a full quota (E-4). The refusal live_quota_full of an instant
+// recording needs a stream (TestLiveRecordingsSim).
 func TestLiveRecordingRefusals(t *testing.T) {
 	t.Parallel()
-	_, fake, h := recordingFixture(t)
-	instant := `{"kind":"instant","channelId":1,"until":"until_stopped"}`
-	fake.quotaFull = true
-	if rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", instant, nil); rec.Code != http.StatusInsufficientStorage ||
-		problemCode(t, rec) != "live_quota_full" {
-		t.Errorf("quota full: %d %s", rec.Code, rec.Body.String())
-	}
-	if rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", `{"kind":"single","programmeRef":"`+liveFakeProgrammeRef+`"}`, nil); rec.Code != http.StatusCreated {
-		t.Errorf("appointment with a full quota: %d %s, want 201 (E-4)", rec.Code, rec.Body.String())
-	}
-	fake.quotaFull, fake.storageMissing = false, true
+	pf, h := recordingFixture(t)
+	instant := fmt.Sprintf(`{"kind":"instant","channelId":%d,"until":"until_stopped"}`, liveChannel1)
 	if rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", instant, nil); rec.Code != http.StatusServiceUnavailable ||
 		problemCode(t, rec) != "live_storage_unavailable" || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("no location: %d %s", rec.Code, rec.Body.String())
 	}
-	fake.storageMissing, fake.storageFull = false, true
+	recordingLocation(t, pf)
+	pf.live.free.Store(1 << 30) // below the reserve of 50 GB (5 % of 1000 GB)
 	if rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", instant, nil); rec.Code != http.StatusInsufficientStorage ||
 		problemCode(t, rec) != "live_storage_full" {
 		t.Errorf("storage full: %d %s", rec.Code, rec.Body.String())
 	}
+	if _, err := pf.f.DB.Write.Exec(`UPDATE accounts SET live_quota_bytes = 1 WHERE id = ?`, pf.f.Account.ID); err != nil {
+		t.Fatal(err)
+	}
+	seedRecording(t, pf, "01JFAKEREC0000000000000401", pf.f.P18, model.LiveRecStateCompleted, 5<<20, time.Now().Add(-48*time.Hour))
+	if rec := send(t, h, http.MethodPost, BasePath+"/live/recordings", "p18", `{"kind":"single","programmeRef":"`+liveNextRef+`"}`, nil); rec.Code != http.StatusCreated {
+		t.Errorf("appointment with a full quota and a full location: %d %s, want 201 (E-4)", rec.Code, rec.Body.String())
+	}
+	pf.live.free.Store(liveStorageFree)
 }
 
 // A-12 and E-28-43 (B): the primary profile sees, measures and deletes the recordings of a profile
@@ -442,17 +455,10 @@ func TestLiveRecordingRefusals(t *testing.T) {
 // stays hidden (DR-21). Another account and a profile without an age limit are 404.
 func TestLiveRecordingPrimaryProfile(t *testing.T) {
 	t.Parallel()
-	pf, fake, h := recordingFixture(t)
-	pos := model.LiveRecordingProgress{Position: time.Minute}
-	add := func(id string, profile model.Profile, account int64, state string) {
-		fake.rows[id] = &liveFakeRow{profileID: profile.ID, accountID: account, ageLimited: true, rec: model.LiveRecording{
-			LiveRecordingBrief: model.LiveRecordingBrief{ID: id, Kind: model.LiveRecordingSingle, State: state, Title: "Testsendung Beta",
-				ChannelName: "Fiktiv Eins", Start: time.UnixMilli(1893456000000), Bytes: 5 << 20, Progress: &pos,
-				Retention: model.LiveRecordingRetention{Mode: model.LiveRetentionUnlimited}}, Gaps: []model.LiveRecordingGap{}}}
-	}
+	pf, h := recordingFixture(t)
 	done, planned := "01JFAKEREC0000000000000101", "01JFAKEREC0000000000000102"
-	add(done, pf.f.P12, pf.f.Account.ID, model.LiveRecStateCompleted)
-	add(planned, pf.f.P12, pf.f.Account.ID, model.LiveRecStateScheduled)
+	seedRecording(t, pf, done, pf.f.P12, model.LiveRecStateCompleted, 5<<20, time.Now().Add(-48*time.Hour))
+	seedRecording(t, pf, planned, pf.f.P12, model.LiveRecStateScheduled, 0, time.Now().Add(48*time.Hour))
 
 	rec := send(t, h, http.MethodGet, BasePath+"/live/recordings/"+done, "p18", "", nil)
 	var r gen.LiveRecording
@@ -525,6 +531,12 @@ func TestLiveRecordingPrimaryProfile(t *testing.T) {
 	if rec := send(t, h, http.MethodDelete, BasePath+"/live/recordings/"+done, "p18", "", nil); rec.Code != http.StatusNoContent {
 		t.Errorf("delete without Live-TV: %d %s", rec.Code, rec.Body.String())
 	}
+	// The deletion by the primary profile tells the profile in its bell (live_recording_deleted).
+	var bell int
+	if err := pf.f.DB.Read.QueryRow(`SELECT count(*) FROM notifications WHERE profile_id = ? AND kind = 'live_recording_deleted'`,
+		pf.f.P12.ID).Scan(&bell); err != nil || bell != 1 {
+		t.Errorf("bell entries live_recording_deleted of P12: %d %v, want 1", bell, err)
+	}
 	// A profile that is not the primary one has no LS-14.
 	if rec := send(t, h, http.MethodGet, BasePath+"/live/profile-recordings", "p12", "", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("LS-14 for P12: %d", rec.Code)
@@ -535,9 +547,8 @@ func TestLiveRecordingPrimaryProfile(t *testing.T) {
 // of another account.
 func TestLiveRecordingProfileUsage(t *testing.T) {
 	t.Parallel()
-	pf, fake, h := recordingFixture(t)
-	fake.rows["01JFAKEREC0000000000000201"] = &liveFakeRow{profileID: pf.f.P12.ID, accountID: pf.f.Account.ID, rec: model.LiveRecording{
-		LiveRecordingBrief: model.LiveRecordingBrief{ID: "01JFAKEREC0000000000000201", State: model.LiveRecStateCompleted, Bytes: 7 << 20}}}
+	pf, h := recordingFixture(t)
+	seedRecording(t, pf, "01JFAKEREC0000000000000201", pf.f.P12, model.LiveRecStateCompleted, 7<<20, time.Now().Add(-48*time.Hour))
 	rec := send(t, h, http.MethodGet, fmt.Sprintf("%s/profiles/%d/live-usage", BasePath, pf.f.P12.ID), "p18", "", nil)
 	if rec.Code != http.StatusOK || rec.Body.String() != `{"bytes":7340032,"recordings":1}`+"\n" {
 		t.Errorf("usage: %d %q", rec.Code, rec.Body.String())
@@ -554,7 +565,7 @@ func TestLiveRecordingProfileUsage(t *testing.T) {
 // with the right «Live-TV» and the same 404 without it.
 func TestLiveRecordingSessionRequest(t *testing.T) {
 	t.Parallel()
-	_, _, h := recordingFixture(t)
+	_, h := recordingFixture(t)
 	for _, body := range []string{`{}`, `{"channelId":1,"recordingId":"` + liveRecUnknown + `"}`} {
 		if rec := send(t, h, http.MethodPost, BasePath+"/live/sessions", "p18", body, nil); rec.Code != http.StatusUnprocessableEntity ||
 			problemCode(t, rec) != "validation_failed" {
@@ -564,17 +575,46 @@ func TestLiveRecordingSessionRequest(t *testing.T) {
 			t.Errorf("%s as P12: %d, want 404", body, rec.Code)
 		}
 	}
+	// A recording of the profile that is only an appointment does not play (no bytes): the same 404.
+	if rec := send(t, h, http.MethodPost, BasePath+"/live/sessions", "p18", `{"recordingId":"`+liveRecUnknown+`"}`, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("session of an unknown recording: %d, want 404", rec.Code)
+	}
 }
 
-// The role recordings reaches its service (since 1.52.0, no longer 404); getLiveStorage adds its
-// locations (also read_only), the orphan files and the use per account; the orphan files go only
-// with their number (409 orphans_changed with files), in sandbox mode never (409 sandbox).
+// The role recordings reaches its service (since 1.52.0, no longer 404): the candidates of the role,
+// no location until one is chosen (Z-3), getLiveStorage adds its location, the orphan files and the
+// use per account; the orphan files go only with their number (409 orphans_changed with files).
 func TestLiveRecordingStorageRole(t *testing.T) {
 	t.Parallel()
-	_, fake, h := recordingFixture(t)
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/recordings/validate", "p18", `{"path":"`+liveFakeOtherRecs+`"}`, nil)
+	pf, h := recordingFixture(t)
+	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/storage/candidates?role=recordings", "p18", "", nil)
+	var cands []gen.LiveStorageCandidate
+	decode(t, rec, &cands)
+	if rec.Code != http.StatusOK || !slices.ContainsFunc(cands, func(c gen.LiveStorageCandidate) bool { return c.Path == pf.live.storageOther }) {
+		t.Errorf("candidates of the role recordings: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/admin/live/storage/candidates?role=startbuffer", "p18", "", nil); rec.Code != http.StatusNotFound &&
+		rec.Code != http.StatusBadRequest {
+		t.Errorf("candidates of the start buffer: %d, want 404 (or 400 for the value outside the enum)", rec.Code)
+	}
+	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/recordings/check", "p18", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("check without a location (Z-3): %d %s, want 404", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/storage/recordings/validate", "p18", `{"path":"`+pf.live.storageOther+`"}`, nil)
 	if rec.Code != http.StatusOK {
 		t.Errorf("validate recordings: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPut, BasePath+"/admin/live/storage/recordings", "p18", `{"path":"`+pf.live.storageOther+`"}`, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"role":"recordings"`) {
+		t.Fatalf("set recordings: %d %s", rec.Code, rec.Body.String())
+	}
+	// A folder of the own pattern without a recording row is an orphan; it is only counted.
+	orphan := filepath.Join(pf.live.storageOther, "01JFAKEREC00000000000000ZZ")
+	if err := os.Mkdir(orphan, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(orphan, "000000.ts"), make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/storage/recordings/check", "p18", "", nil); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), `"role":"recordings"`) {
@@ -585,10 +625,10 @@ func TestLiveRecordingStorageRole(t *testing.T) {
 	decode(t, rec, &st)
 	var roles []string
 	for _, l := range st.Locations {
-		roles = append(roles, string(l.Role)+"/"+fmt.Sprint(deref(l.Status)))
+		roles = append(roles, string(l.Role))
 	}
-	if rec.Code != http.StatusOK || !slices.Equal(roles, []string{"timeshift/", "recordings/", "recordings/read_only"}) ||
-		deref(st.Orphans.RecordingFiles) != 3 || st.Accounts == nil || len(*st.Accounts) != 1 {
+	if rec.Code != http.StatusOK || !slices.Equal(roles, []string{"timeshift", "recordings"}) || deref(st.Orphans.RecordingFiles) != 1 ||
+		st.Accounts == nil {
 		t.Errorf("storage: %v %s", roles, rec.Body.String())
 	}
 	rec = send(t, h, http.MethodPatch, BasePath+"/admin/live/storage/recordings", "p18", `{"capBytes":500000000000}`, nil)
@@ -606,22 +646,54 @@ func TestLiveRecordingStorageRole(t *testing.T) {
 	rec = send(t, h, http.MethodDelete, BasePath+"/admin/live/storage/orphans?confirm=2", "p18", "", nil)
 	var p gen.Problem
 	decode(t, rec, &p)
-	if rec.Code != http.StatusConflict || deref(p.Reason) != "orphans_changed" || p.Extensions == nil || (*p.Extensions)["files"] != 3 {
+	if rec.Code != http.StatusConflict || deref(p.Reason) != "orphans_changed" || p.Extensions == nil || (*p.Extensions)["files"] != 1 {
 		t.Errorf("orphans with a wrong number: %d %s", rec.Code, rec.Body.String())
 	}
-	fake.sandbox = true
-	if rec := send(t, h, http.MethodDelete, BasePath+"/admin/live/storage/orphans?confirm=3", "p18", "", nil); rec.Code != http.StatusConflict ||
-		problemCode(t, rec) != "sandbox" {
-		t.Errorf("orphans in sandbox mode: %d %s", rec.Code, rec.Body.String())
+	if _, err := os.Stat(orphan); err != nil {
+		t.Errorf("a refused deletion removed the orphan: %v", err)
 	}
-	if rec := send(t, h, http.MethodPut, BasePath+"/admin/live/storage/recordings", "p18", `{"path":"`+liveFakeOtherRecs+`"}`, nil); rec.Code != http.StatusConflict ||
-		problemCode(t, rec) != "sandbox" {
-		t.Errorf("move in sandbox mode: %d %s", rec.Code, rec.Body.String())
-	}
-	fake.sandbox = false
-	rec = send(t, h, http.MethodDelete, BasePath+"/admin/live/storage/orphans?confirm=3", "p18", "", nil)
-	if rec.Code != http.StatusOK || rec.Body.String() != `{"bytes":3145728,"files":3}`+"\n" {
+	rec = send(t, h, http.MethodDelete, BasePath+"/admin/live/storage/orphans?confirm=1", "p18", "", nil)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"bytes":1048576,"files":1}`+"\n" {
 		t.Errorf("orphans: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Sandbox mode (Z-2, rule 13, ADR 0057): the only candidate of the role recordings is
+// <cache>/live/recordings, another folder answers 409 sandbox and gets no probe.
+func TestLiveRecordingStorageSandbox(t *testing.T) {
+	t.Parallel()
+	pf, _ := recordingFixture(t)
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	free := &atomic.Int64{}
+	free.Store(liveStorageFree)
+	sbx := storage.NewRecordings(pf.f.DB, liveStorageOptions(t, pf.f, base, free, true))
+	if err := sbx.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sbx.Close)
+	o := pf.opts
+	o.LiveRecordingStorage = sbx
+	h := NewHandler(o)
+	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/storage/candidates?role=recordings", "p18", "", nil)
+	var cands []gen.LiveStorageCandidate
+	decode(t, rec, &cands)
+	want := filepath.Join(base, "cache", "live", "recordings")
+	if rec.Code != http.StatusOK || len(cands) != 1 || cands[0].Path != want {
+		t.Errorf("candidates in sandbox mode: %d %s, want only %s", rec.Code, rec.Body.String(), want)
+	}
+	other := filepath.Join(base, "fiktiv-ssd")
+	for _, call := range []struct{ method, path string }{{http.MethodPost, "/admin/live/storage/recordings/validate"},
+		{http.MethodPut, "/admin/live/storage/recordings"}} {
+		if rec := send(t, h, call.method, BasePath+call.path, "p18", `{"path":"`+other+`"}`, nil); rec.Code != http.StatusConflict ||
+			problemCode(t, rec) != "sandbox" {
+			t.Errorf("%s %s outside the cache: %d %s, want 409 sandbox", call.method, call.path, rec.Code, rec.Body.String())
+		}
+	}
+	if entries, _ := os.ReadDir(other); len(entries) != 0 {
+		t.Errorf("sandbox mode wrote into %s: %v", other, entries)
 	}
 }
 
@@ -629,13 +701,19 @@ func TestLiveRecordingStorageRole(t *testing.T) {
 // within 15 minutes (409 live_recordings_running with the numbers); the overview names them.
 func TestLiveRecordingUpdateGuard(t *testing.T) {
 	t.Parallel()
-	_, fake, h := recordingFixture(t)
-	fake.impact = model.LiveUpdateImpact{Running: 1, StartingWithin15Min: 2}
+	pf, h := recordingFixture(t)
+	if rec := send(t, h, http.MethodPost, BasePath+"/admin/update/install", "p18", "", nil); rec.Code == http.StatusConflict &&
+		problemCode(t, rec) == "live_recordings_running" {
+		t.Errorf("install without recordings refused: %s", rec.Body.String())
+	}
+	seedRecording(t, pf, "01JFAKEREC0000000000000501", pf.f.P18, model.LiveRecStateRecording, 1<<20, time.Now().Add(-10*time.Minute))
+	seedRecording(t, pf, "01JFAKEREC0000000000000502", pf.f.P18, model.LiveRecStateScheduled, 0, time.Now().Add(10*time.Minute))
+	seedRecording(t, pf, "01JFAKEREC0000000000000503", pf.f.P18, model.LiveRecStateScheduled, 0, time.Now().Add(time.Hour))
 	rec := send(t, h, http.MethodPost, BasePath+"/admin/update/install", "p18", "", nil)
 	var p gen.Problem
 	decode(t, rec, &p)
 	if rec.Code != http.StatusConflict || p.Code != "live_recordings_running" || p.Extensions == nil ||
-		(*p.Extensions)["running"] != 1 || (*p.Extensions)["startingWithin15Min"] != 2 {
+		(*p.Extensions)["running"] != 1 || (*p.Extensions)["startingWithin15Min"] != 1 {
 		t.Errorf("install while recording: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := send(t, h, http.MethodPost, BasePath+"/admin/update/install?confirmLiveRecordings=true", "p18", "", nil); rec.Code == http.StatusConflict &&
@@ -645,13 +723,8 @@ func TestLiveRecordingUpdateGuard(t *testing.T) {
 	rec = send(t, h, http.MethodGet, BasePath+"/admin/live/overview", "p18", "", nil)
 	var o gen.LiveOverview
 	decode(t, rec, &o)
-	if rec.Code != http.StatusOK || o.UpdateImpact == nil || o.UpdateImpact.Running != 1 || o.UpdateImpact.StartingWithin15Min != 2 {
+	if rec.Code != http.StatusOK || o.UpdateImpact == nil || o.UpdateImpact.Running != 1 || o.UpdateImpact.StartingWithin15Min != 1 {
 		t.Errorf("overview: %d %s", rec.Code, rec.Body.String())
-	}
-	fake.impact = model.LiveUpdateImpact{}
-	if rec := send(t, h, http.MethodPost, BasePath+"/admin/update/install", "p18", "", nil); rec.Code == http.StatusConflict &&
-		problemCode(t, rec) == "live_recordings_running" {
-		t.Errorf("install without recordings refused: %s", rec.Body.String())
 	}
 }
 

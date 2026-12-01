@@ -387,8 +387,9 @@ func TestLiveJobTypes(t *testing.T) {
 		}
 	}
 	slices.Sort(live)
-	want := []string{"livetv.epg.import", "livetv.epg.poll", "livetv.epg.reconcile", "livetv.logo.fetch", "livetv.reminder.fire",
-		"livetv.sources.poll", "livetv.sources.refresh"}
+	// Stage 5 adds exactly livetv.dvr.retention and livetv.dvr.purge (15 LA-23, interpretation Z-18).
+	want := []string{"livetv.dvr.purge", "livetv.dvr.retention", "livetv.epg.import", "livetv.epg.poll", "livetv.epg.reconcile",
+		"livetv.logo.fetch", "livetv.reminder.fire", "livetv.sources.poll", "livetv.sources.refresh"}
 	if !slices.Equal(live, want) {
 		t.Errorf("live job types %v, want %v", live, want)
 	}

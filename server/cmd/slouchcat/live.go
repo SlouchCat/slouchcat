@@ -91,12 +91,10 @@ var (
 	_ api.LiveRecordingStorageService = (*storage.Recordings)(nil)
 	_ dvr.Space                       = (*storage.Recordings)(nil)
 	_ dvr.Notifier                    = (*notify.Service)(nil)
-	_ dvr.Programmes                  = guideProgrammes{}
 	_ live.RecordingRights            = (*dvr.Service)(nil)
 	_ live.AdminRecordings            = (*dvr.Service)(nil)
 	_ live.AdminRecorder              = (*dvr.Recorder)(nil)
 	_ live.AdminStorage               = (*storage.Recordings)(nil)
-	_ live.RecordingSource            = (*lateRecordings)(nil)
 	_ catalog.RecordingRunning        = (*liveRunning)(nil)
 )
 
@@ -238,10 +236,8 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 		HostNetwork: liveHostNetwork(d.cfg.LiveNetwork)})
 	rights := live.NewRights(d.log)
 	viewer := live.NewViewer(d.db, rights, cat, d.log)
-	// The recordings play in live sessions (stage 5); their service comes after the stream management.
-	recSrc := &lateRecordings{}
 	sess := live.NewSessions(live.SessionOptions{DB: d.db, Key: d.keyring.Derive(live.TokenKeyLabel), Rights: rights,
-		Channels: viewer, Playback: d.playback, Budget: budget, Transcoder: tc, Host: d.caps, Recordings: recSrc, Logger: d.log})
+		Channels: viewer, Playback: d.playback, Budget: budget, Transcoder: tc, Host: d.caps, Logger: d.log})
 	// Stage 3: with DB the reception runs on its clock inside Run; its reports reach the
 	// administrators over notify (debounced there per source, channel and hour).
 	alerts := live.NewNotifyAlerts(d.db, d.notify, d.log)
@@ -342,10 +338,11 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// ends the sessions that play it (410), the warning K-7 and the effective warm-up read the
 	// stream management.
 	dvrSvc = dvr.NewService(dvr.ServiceOptions{DB: d.db, Recorder: recorder, Streams: streams.RecordingStreams(), Space: recSpace,
-		Notifier: d.notify, Channels: viewer, Programmes: guideProgrammes{g: guide}, Queue: d.queue, Logger: d.log,
+		Notifier: d.notify, Channels: viewer, Programmes: epg.RecordingProgrammes{Guide: guide}, Queue: d.queue, Logger: d.log,
 		Location: d.zone, Blocked: rights.Blocked, EndPlayback: sess.EndRecording, SingleStream: streams.SingleStream,
 		GOP: streams.GOP, Sandbox: d.cfg.Sandbox})
-	recSrc.set(live.NewRecordingSource(dvrSvc, recorder))
+	// The recordings play in live sessions; their service comes after the stream management.
+	sess.WithRecordings(live.NewRecordingSource(dvrSvc, recorder))
 	viewer.WithHomeCounts(dvrSvc.HomeCounts)
 	// The right «Aufnahmen» and the deletions reach the recordings through the rights (RD-01): a
 	// switch that goes off lets the appointments rest and ends a running recording, a deletion waits
