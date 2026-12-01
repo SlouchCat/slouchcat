@@ -4643,7 +4643,7 @@
           }
         },
         "dvr": {
-          "plan": "Planlegg opptak på forhånd",
+          "plan": "Planlegging av opptak på forhånd",
           "planHelp": "Bare visning. Hver regel har høyst 50 planlagte opptak i planen; flere følger når tidligere er over.",
           "planValue_one": "Serier: så langt programdataene rekker ({{count}} dag) · gjentakende: 14 dager",
           "planValue_other": "Serier: så langt programdataene rekker ({{count}} dager) · gjentakende: 14 dager",
@@ -11404,7 +11404,7 @@
     },
     "rules": {
       "skipped": {
-        "no_end": "Slutten på programmet er ukjent",
+        "no_end": "slutten på programmet er ukjent",
         "already_recorded": "episoden er allerede tatt opp",
         "already_scheduled": "episoden er allerede planlagt",
         "other_channel": "samme program er allerede planlagt på en annen kanal",
@@ -11413,7 +11413,7 @@
       },
       "tabs": "Planlagte opptak",
       "tab": {
-        "upcoming": "Planlagt",
+        "upcoming": "Planlagte opptak",
         "series": "Serier",
         "recurring": "Gjentakende"
       },
@@ -11452,7 +11452,7 @@
         "suspended": "Hviler: mangler retten «Opptak»",
         "channel_gone": "Kanalen er slettet"
       },
-      "next": "Neste opptak: {{when}}",
+      "next": "Neste planlagte opptak: {{when}}",
       "noNext": "Ingen planlagte opptak i TV-guiden",
       "padding": "Margin før og etter",
       "upcomingTitle": "Neste planlagte opptak",
@@ -11551,7 +11551,7 @@
         "once": "én gang",
         "daily": "daglig",
         "workdays": "man–fre",
-        "weekly": "på ukedager"
+        "weekly": "på valgte ukedager"
       },
       "recurring": {
         "intro": "En kanal og et tidsrom, én gang eller gjentakende.",
