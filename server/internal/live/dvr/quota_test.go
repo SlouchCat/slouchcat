@@ -248,3 +248,33 @@ func TestDvrPlanSourceRejected(t *testing.T) {
 		t.Fatalf("notes %+v", notes)
 	}
 }
+
+// Eighth amendment to question 37 (1.12.2026, M-2 of the security review): every recording with
+// data counts to the quota and expires after its retention, also «cancelled»; a cancelled one
+// without data counts nothing.
+func TestDvrPlanCancelledWithDataCounts(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	old := dvwT0.Add(-10 * 24 * time.Hour)
+	const (
+		withData = "01KB0000000000000000000C01"
+		noData   = "01KB0000000000000000000C02"
+	)
+	r.row(withData, 1, 1, "cancelled", old, old.Add(time.Hour), `UPDATE live_recordings SET bytes = 7000, retention_days = 7 WHERE id = ?`,
+		withData)
+	r.row(noData, 1, 1, "cancelled", old.Add(-2*time.Hour), old.Add(-time.Hour), `UPDATE live_recordings SET retention_days = 7 WHERE id = ?`,
+		noData)
+	r.start()
+	ctx := t.Context()
+	u, err := r.svc.Usage(ctx, r.session(1), 0)
+	if err != nil || u.OwnBytes != 7000 {
+		t.Fatalf("own bytes %d (want 7000): %v", u.OwnBytes, err)
+	}
+	acc, err := r.svc.AccountRecordings(ctx)
+	if err != nil || acc[1].UsedBytes != 7000 || acc[1].Count != 1 {
+		t.Fatalf("account use %+v: %v", acc[1], err)
+	}
+	n, err := r.svc.Retention(ctx)
+	if err != nil || n != 1 || r.stateOf(withData) != model.LiveRecStateDeleting || r.stateOf(noData) != model.LiveRecStateCancelled {
+		t.Fatalf("retention %d %v: %s, %s", n, err, r.stateOf(withData), r.stateOf(noData))
+	}
+}
