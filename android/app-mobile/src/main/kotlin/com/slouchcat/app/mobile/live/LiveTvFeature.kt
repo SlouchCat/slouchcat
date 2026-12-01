@@ -311,6 +311,9 @@ class LiveTvFeature(
                         override fun onRetry() = vm.retry()
                         override fun onOpen(ref: String) = details(ref)
                         override fun onGenre(genre: String) = navigator.navigate(LiveSearchRoute(genre = genre, now = true))
+                        override fun onRecordings() = navigator.openTab(LiveRecordingsRoute(), LIVE_AREA)
+                        override fun onScheduled() = navigator.navigate(LiveScheduledRoute)
+                        override fun onWarnings() = navigator.navigate(LiveWarningsRoute)
                     },
                     snackbar = snackbar,
                 )
@@ -460,6 +463,8 @@ class LiveTvFeature(
         composable<LiveDayRoute> { entry ->
             val route = entry.toRoute<LiveDayRoute>()
             val vm = viewModel { LiveDayViewModel(graph.session, repository(graph), route.channelId) }
+            val plans = viewModel(key = "live-day-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
+            val recordRights by recordingAccess.rights.collectAsStateWithLifecycle()
             val ui by vm.ui.collectAsStateWithLifecycle()
             var menu by rememberSaveable { mutableStateOf<String?>(null) }
             val snackbar = remember { SnackbarHostState() }
@@ -474,9 +479,14 @@ class LiveTvFeature(
                     override fun onOpen(ref: String) = details(ref)
                     override fun onMenu(ref: String) { menu = ref }
                     override fun onRetry() = vm.retry()
+                    // Stage 5: «Zeit aufnehmen» opens LD-03 with the channel (and the gap's times).
+                    override fun onRecordTime(start: Long?, end: Long?) = plans.planner.manual(route.channelId, start, end)
                 },
+                recordTime = recordRights.recordings,
                 snackbar = snackbar,
             )
+            recordingMessages(plans.messages, toProfiles, snackbar)
+            PlanSheetHost(app, repository(graph), plans.planner)
             sheet(menu, snackbar) { menu = null }
         }
         composable<LiveRemindersRoute> {

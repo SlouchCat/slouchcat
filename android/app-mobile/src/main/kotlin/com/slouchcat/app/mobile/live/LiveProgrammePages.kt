@@ -513,6 +513,9 @@ interface LiveDayEvents {
     fun onOpen(ref: String)
     fun onMenu(ref: String)
     fun onRetry()
+
+    /** Stage 5: «Zeit aufnehmen» (LD-03 with the channel, and the times of a gap). */
+    fun onRecordTime(start: Long?, end: Long?) = Unit
 }
 
 /** Test tags of LS-15. */
@@ -523,6 +526,8 @@ object LiveDayKeys {
 
     fun day(index: Int) = "live-day-$index"
     fun gap(from: Long) = "live-day-gap-$from"
+    const val RECORD_TIME = "live-day-record-time"
+    fun recordTime(from: Long) = "live-day-record-time-$from"
 }
 
 /**
@@ -534,7 +539,14 @@ object LiveDayKeys {
  * Programmdaten.» and «Einschalten» (recording a time comes with stage 5).
  */
 @Composable
-fun LiveDayScreen(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents, snackbar: SnackbarHostState = SnackbarHostState()) {
+fun LiveDayScreen(
+    ui: LiveDayUi,
+    server: HttpUrl?,
+    events: LiveDayEvents,
+    snackbar: SnackbarHostState = SnackbarHostState(),
+    /** Stage 5: the profile has the right «Aufnahmen»: «Zeit aufnehmen» (`14` 3.15). */
+    recordTime: Boolean = false,
+) {
     val c = SlouchcatTheme.colors
     val now = rememberNow()
     val listState = rememberLazyListState()
@@ -566,8 +578,18 @@ fun LiveDayScreen(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents, snackb
                     val programmes = day.propertyEntries.mapNotNull { it.programme }
                     when {
                         !day.hasEpg -> item("none") {
-                            Column(Modifier.testTag(LiveDayKeys.NO_EPG)) {
+                            Column(Modifier.testTag(LiveDayKeys.NO_EPG), horizontalAlignment = Alignment.CenterHorizontally) {
                                 MediaEmpty(stringResource(R.string.live_epg_none), body = stringResource(R.string.live_channelProgramme_noEpg), icon = SlouchcatIcon.Clock)
+                                // Stage 5 (`14` 3.15 «Ohne EPG»): LD-03 with the channel.
+                                if (recordTime) {
+                                    SlouchcatButton(
+                                        stringResource(R.string.live_rec_recordTime),
+                                        onClick = { events.onRecordTime(null, null) },
+                                        kind = ButtonKind.Secondary,
+                                        leadingIcon = SlouchcatIcon.Film,
+                                        modifier = Modifier.testTag(LiveDayKeys.RECORD_TIME),
+                                    )
+                                }
                             }
                         }
                         programmes.isEmpty() -> item("noDay") {
@@ -585,7 +607,8 @@ fun LiveDayScreen(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents, snackb
                                     if (programme != null) {
                                         ProgrammeRow(programme, null, server, onOpen = { events.onOpen(programme.ref) }, onMenu = { events.onMenu(programme.ref) }, onWatch = { ui.channel?.let(events::onWatch) }, now = now, of = ui.channel)
                                     } else if (from != null && to != null) {
-                                        GapRow(from, to)
+                                        // Stage 5: a gap still to come can be recorded as a time (`14` 3.15, `19` 6).
+                                        GapRow(from, to, onRecord = if (recordTime && to > now) ({ events.onRecordTime(from, to) }) else null)
                                     }
                                     HorizontalDivider(color = c.line)
                                 }
@@ -637,7 +660,7 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
 
 /** A gap of the programme data as a row of its own («20:00–24:00 · Keine Programmdaten»). */
 @Composable
-private fun GapRow(from: Long, to: Long) {
+private fun GapRow(from: Long, to: Long, onRecord: (() -> Unit)? = null) {
     val c = SlouchcatTheme.colors
     val range = stringResource(R.string.live_epg_range, clockText(from), clockText(to))
     val said = range + stringResource(R.string.format_separator) + stringResource(R.string.live_epg_none)
@@ -647,7 +670,17 @@ private fun GapRow(from: Long, to: Long) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(range, style = SlouchcatType.caption, color = c.tx2)
-        Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx2)
+        Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.weight(1f))
+        if (onRecord != null) {
+            val label = stringResource(R.string.live_rec_recordTimeRange, range)
+            SlouchcatButton(
+                stringResource(R.string.live_rec_recordTime),
+                onClick = onRecord,
+                kind = ButtonKind.Ghost,
+                small = true,
+                modifier = Modifier.testTag(LiveDayKeys.recordTime(from)).semantics { contentDescription = label },
+            )
+        }
     }
 }
 
