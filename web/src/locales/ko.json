@@ -2361,6 +2361,7 @@
         "hasSource": "이 채널에는 아직 소스가 있어요. 소스가 없거나 사라진 채널만 삭제할 수 있어요.",
         "active": "이 채널은 활성 상태예요. 먼저 끄세요.",
         "conflict": "지금 상태에서는 할 수 없어요.",
+        "mergeRecording": "합치기로 없어질 채널이 지금 녹화 중이에요. 녹화가 끝나면 합칠 수 있어요.",
         "noOtherSource": "이 채널에는 지금 Slouchcat이 전환할 수 있는 다른 소스가 없어요.",
         "defaultSchedule": "기본값에서 쓰는 일정은 삭제할 수 없어요. 먼저 다른 기본값을 선택하세요."
       },
@@ -2480,7 +2481,8 @@
           "reminders_paused": "알림이 대기 중이에요. 작업 유형 “알림 보내기”가 일시정지됐어요.",
           "channel_deferred": "{{channel}} 채널이 {{time}}부터 연기됐어요: {{reason}} 자리가 나면 Slouchcat이 자동으로 시작해요.",
           "source_not_permitted_other": "“{{source}}”의 채널 {{count, number}}개가 허용되지 않았어요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
-          "storage_problem": "저장 위치 “타임시프트”에서 {{time}}부터 문제가 보고되고 있어요."
+          "storage_problem": "저장 위치 “타임시프트”에서 {{time}}부터 문제가 보고되고 있어요.",
+          "recording_budget_low": "{{time}}부터 바이트 예산에 진행 중인 모든 녹화의 최소 분량이 들어가지 않아요. 녹화가 예비 없이 진행되고 있어요. “수신”에서 바이트 예산을 늘리세요."
         },
         "link": {
           "diagnostics": "진단 열기",
@@ -2499,6 +2501,13 @@
           "full": "저장 위치 “타임시프트”가 {{time}}부터 가득 찼어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요.",
           "missing": "저장 위치 “타임시프트”를 {{time}}부터 찾을 수 없어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요.",
           "unwritable": "저장 위치 “타임시프트”에 {{time}}부터 쓸 수 없어요. 새 버퍼가 만들어지지 않고, 실시간 재생은 계속돼요."
+        },
+        "recordingStorage": {
+          "low": "저장 위치 “녹화”가 {{time}}부터 거의 가득 찼어요.",
+          "full": "저장 위치 “녹화”가 {{time}}부터 가득 찼어요. Slouchcat은 새로 녹화하지 않고, 진행 중인 녹화에는 누락이 생겨요.",
+          "missing": "저장 위치 “녹화”를 {{time}}부터 찾을 수 없어요. Slouchcat은 다른 곳에 쓰지 않아요. 진행 중인 녹화에는 누락이 생겨요.",
+          "unwritable": "저장 위치 “녹화”에 {{time}}부터 쓸 수 없어요.",
+          "not_set_up": "녹화 저장 위치가 설정되어 있지 않아요. 폴더를 선택할 때까지 녹화가 시작되지 않아요."
         }
       },
       "overview": {
@@ -2520,7 +2529,11 @@
           "targetsNote_other": "소스 {{number}}개",
           "ingestsDeferred_other": "그중 {{number}}개 연기됨",
           "timeshift": "타임시프트",
-          "timeshiftNote_other": "버퍼 {{number}}개 실행 중"
+          "timeshiftNote_other": "버퍼 {{number}}개 실행 중",
+          "recordings": "녹화",
+          "recordingsValue_other": "{{number}}개 진행 중",
+          "recordingsScheduled": "{{number}}개 예약됨",
+          "recordingsNoLocation": "저장 위치 미설정"
         },
         "state": {
           "ready": "준비됨",
@@ -2544,8 +2557,14 @@
           "missing": "– (이 시스템에서는 사용할 수 없음)",
           "precaution": "사전 수신",
           "precautionValue_other": "시청자 없는 수신 {{number}}개",
+          "preloadNoRoom": "공간 부족으로 건너뛴 미리 불러오기",
+          "preloadNoRoomValue_other": "서버 시작 후 {{number}}회",
           "timeshift": "타임시프트 버퍼",
-          "timeshiftOf": "타임시프트 버퍼: {{usage}}"
+          "timeshiftOf": "타임시프트 버퍼: {{usage}}",
+          "recordings": "녹화 쓰기 버퍼",
+          "storage": "저장 위치",
+          "recordingStorage": "녹화",
+          "recordingStorageOf": "녹화: {{usage}}"
         },
         "epg": {
           "title": "프로그램 정보",
@@ -2556,6 +2575,14 @@
           "sources": "소스",
           "warnings": "경고",
           "without": "프로그램 정보가 없는 활성 채널"
+        },
+        "recordings": {
+          "title": "녹화",
+          "open": "녹화와 저장 공간",
+          "running": "지금 진행 중",
+          "scheduled": "예약됨",
+          "concurrent": "동시 녹화 한도",
+          "location": "저장 위치"
         }
       },
       "sources": {
@@ -2612,6 +2639,7 @@
           "delete": "삭제"
         },
         "removeRunning_other": "지금 시청자 {{count}}명이 이 소스로 시청 중이에요. 재생은 5초 안에 끝나요.",
+        "removeRecordings_other": "지금 녹화 {{count}}개가 이 소스로 진행 중이에요. 이 녹화들에는 누락이 생기고, 가능하면 채널의 다른 소스로 전환돼요.",
         "removeKept": "유지한 채널의 즐겨찾기와 매핑은 그대로 남아요.",
         "viewersChanged_other": "지금 시청자 {{count}}명이 이 소스로 시청 중이에요. 확인하고 다시 확정하세요.",
         "details": {
@@ -2876,6 +2904,7 @@
         "deleted": "“{{name}}”을(를) 삭제했어요.",
         "blockedLocal_other": "채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켜요.",
         "blockedLocalBody_other": "이 채널들은 대상이 허용되어야 시청할 수 있어요.",
+        "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요.",
         "blockedLocalPast_other": "이 가져오기에서는 채널 {{number}}개가 허용되지 않은 홈 네트워크의 대상을 가리켰어요.",
         "held": {
           "missing": "새 목록의 채널이 이전보다 {{share}}% 적어요. Slouchcat이 목록을 보류했고 어떤 채널도 숨기지 않았어요.",
@@ -2894,8 +2923,7 @@
           "confirmAction": "적용"
         },
         "wouldMissNote": "이 채널들은 새 목록에 없어요. 목록이 보류된 동안에는 시청자에게 계속 보여요.",
-        "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요.",
-        "blockedLocalWhere": "저장하면 소스의 “{{panel}}”에 네트워크와 포트가 표시돼요."
+        "groupsSkipped_other": "새 그룹 {{number}}개를 만들지 않았어요(한 번 실행에 최대 {{max}}개). 다음 실행 때 만들어져요."
       },
       "channels": {
         "title": "채널",
@@ -2969,6 +2997,8 @@
         "disableTitle": "{{name}}을(를) 숨길까요?",
         "disableBody_other": "시청자 {{count}}명은 최대 12시간까지 계속 시청할 수 있어요. 숨기기는 보안 수단이 아니에요.",
         "disable": "숨기기",
+        "disableNoViewers": "숨기기는 보안 수단이 아니에요.",
+        "disableRecordings_other": "녹화 {{count}}개는 끝날 때까지 계속돼요.",
         "disableAndEnd": "숨기고 바로 종료",
         "tabs": {
           "label": "채널, 그룹, 중복",
@@ -3092,6 +3122,7 @@
           "reason": "이유",
           "runtime": "경과 시간",
           "viewers": "시청자",
+          "recordings": "녹화",
           "bitrate": "비트레이트",
           "actions": "작업"
         },
@@ -3114,7 +3145,8 @@
           "scheduledNamed": "일정 “{{name}}”",
           "automatic": "자동",
           "preload": "미리 불러옴",
-          "check": "확인"
+          "check": "확인",
+          "recording": "녹화"
         },
         "viewers_other": "시청자 {{count}}명",
         "reconnect": "다시 접속",
@@ -3156,7 +3188,9 @@
         "nextSource": "소스 전환",
         "nextSourceLabel": "{{name}}: 다음 소스로 전환",
         "switching": "{{name}}: 다음 소스로 전환해요.",
-        "shifted": "타임시프트 중"
+        "shifted": "타임시프트 중",
+        "recordingsRunning": "진행 중",
+        "stopRecordings": "진행 중인 녹화에 누락이 생겨요."
       },
       "diagnostics": {
         "title": "모니터링 및 진단",
@@ -3282,12 +3316,6 @@
         "step": "2a · 홈 네트워크의 고정 대상",
         "panel": "홈 네트워크의 대상",
         "intro": "이 소스가 접근해도 되는 홈 네트워크의 대상을 하나씩 허용하세요. 대상은 주소 하나와 포트 하나로 이루어져요. 예: 192.168.1.20 및 9981, 또는 멀티캐스트 그룹 239.10.0.1 및 5000. “{{wide}}”을(를) 사용하면 작은 네트워크나 포트 범위도 지정할 수 있어요. 호스트 이름은 확인할 때 Slouchcat이 조회하고, 찾은 주소를 저장해요.",
-        "own": "{{network}}의 대상: {{groups}}.",
-        "ownGroup_other": "{{ports}}에 {{count}}개",
-        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
-        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요.",
-        "takeSingle": "대상으로 추가",
-        "takeNewSingle": "새 주소 반영",
         "none": "아직 허용한 대상이 없어요.",
         "label": "홈 네트워크의 고정 대상",
         "fromHostname": "{{hostname}}에서",
@@ -3426,11 +3454,11 @@
           "sender": "이 네트워크 중 하나에서 스트림이 오는 발신 주소를 입력하세요.",
           "port": "같은 행의 포트와 UDP 또는 RTP 수신을 사용하세요.",
           "checkWide": "“{{check}}”을(를) 선택하세요. 네트워크라면 이어서 두 번째 확인을 하세요. 그런 다음 “{{take}}”을(를) 선택하세요.",
-          "revokeFirst": "먼저 아래에서 필요 없는 대상을 철회하세요. 그러면 “{{add}}”이(가) 다시 나타나요.",
           "several": "다른 대상도 같은 방법으로 입력하세요.",
-          "together": "여러 대상을 한꺼번에 저장할 수 있어요. 단, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 저장해야 해요.",
+          "revokeFirst": "먼저 아래에서 필요 없는 대상을 철회하세요. 그러면 “{{add}}”이(가) 다시 나타나요.",
           "saveWizard": "허용을 확정하고 “{{next}}”을(를) 선택하세요. 대상은 “{{apply}}”을(를) 선택해야 저장되며, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 해야 해요.",
           "afterRevoke": "철회하면 “{{add}}”이(가) 대상을 입력하는 단계와 함께 다시 나타나요.",
+          "together": "여러 대상을 한꺼번에 저장할 수 있어요. 단, 처음 “{{check}}”을(를) 선택한 뒤 {{minutes}}분 안에 저장해야 해요.",
           "widenGroup_other": "{{ports}}의 대상 {{count}}개: 네트워크에 포트 {{port}}의 채널이 있는 대상을 철회하고 {{from}}–{{to}} 범위로 다시 입력하세요.",
           "widenFar_other": "{{ports}}의 대상 {{count}}개는 포트 {{port}}까지 포함할 수 없어요. 둘 다 포함하는 범위는 포트가 {{span}}개를 넘어요.",
           "whichUnknown_other": "대상이 {{network}} 전체를 포함해요. Slouchcat은 포트 {{port}}의 채널이 어느 대상에 있는지 보여 주지 않아요. 확실하지 않으면 이 포트가 없는 대상 {{count}}개 모두에 적용하세요.",
@@ -3456,10 +3484,16 @@
           "v6": "IPv6에서는 Slouchcat이 /64 네트워크를 보여 줘요. 대상 하나는 최대 /124 네트워크 하나, 즉 주소 16개를 포함해요. 그래서 대상 {{max}}개로도 /64 네트워크 전체를 포함할 수는 없어요. 정말 필요한 그룹이나 작은 네트워크만 사용하세요."
         },
         "limitTitle": "이 소스의 대상 {{max}}개를 모두 사용 중이에요",
+        "limitBody_other": "채널 {{number}}개가 아직 대상 밖에 있어 차단된 상태로 남아요. Slouchcat은 소스 하나에 이보다 많은 대상을 허용하지 않아요.",
+        "limitUnsaved": "대상 {{max}}개를 모두 사용 중이에요. 저장하면 아직 기다리는 채널이 있는지 볼 수 있어요.",
         "maxNext": "대상을 더 추가하려면 먼저 하나를 철회하거나 제거하세요.",
         "interfaceMissing": "선택한 인터페이스 없음",
         "interfaceMissingBody": "인터페이스가 없으면 Slouchcat은 이 소스에 대해 UDP, RTP, 멀티캐스트로 아무것도 수신하지 않아요. 확인된 대상에서도 마찬가지예요.",
-        "summaryNoInterface": "인터페이스 없음"
+        "summaryNoInterface": "인터페이스 없음",
+        "own": "{{network}}의 대상: {{groups}}.",
+        "ownGroup_other": "{{ports}}에 {{count}}개",
+        "takeSingle": "대상으로 추가",
+        "takeNewSingle": "새 주소 반영"
       },
       "refresh": {
         "byHand": "직접만",
@@ -3632,6 +3666,7 @@
         "becomesMain": "“{{name}}”이(가) 기본 소스가 돼요.",
         "becomesBackup": "“{{name}}”은(는) 예비 소스 {{rank}}번이 돼요.",
         "favoritesMoved_other": "즐겨찾기 {{number}}개가 “{{name}}”(으)로 옮겨져요.",
+        "scheduledMoved_other": "예약된 녹화 {{number}}개가 “{{name}}” 채널로 넘어가요.",
         "duplicatesDropped_other": "프로필에 남는 채널이 이미 있어서 중복 항목 {{number}}개가 없어져요.",
         "viewers_other": "지금 시청자 {{number}}명이 없어지는 채널 중 하나를 보고 있어요. 합치면 5초 안에 재생이 끝나요.",
         "action": "합치기",
@@ -4026,6 +4061,7 @@
           "cardChecks": "쉬고 있는 채널 확인",
           "idleCheck": "쉬고 있는 채널 확인",
           "idleCheckHelp": "즐겨찾는 채널과, 시간 범위 전인 일정 채널이에요. 확인은 한 번에 하나씩이며, 수신 중인 소스에서는 하지 않아요.",
+          "idleCheckSix": "6시간마다: Slouchcat이 즐겨찾는 채널을 하루 최대 네 번 확인해요.",
           "idleCheckEvery_other": "{{count}}시간마다",
           "idleCheckOff": "끔",
           "checkOthers": "나머지 쉬고 있는 채널 확인",
@@ -4037,8 +4073,7 @@
           "toDiagnostics": "진단",
           "saved": "수신 설정을 저장했어요.",
           "sourcesMeta": "미리 불러오기: 소스 {{max}}개 중 {{number}}개",
-          "sourcesMetaNone": "미리 불러오기: 해당 소스 없음",
-          "idleCheckSix": "6시간마다: Slouchcat이 즐겨찾는 채널을 하루 최대 네 번 확인해요."
+          "sourcesMetaNone": "미리 불러오기: 해당 소스 없음"
         },
         "overHalfTitle": "상시 수신과 일정 수신 채널이 수신의 절반 넘게 사용하고 있어요.",
         "overHalfBody": "그중 시청자 없이 실행되는 채널은 새 시청자에게 자리를 내주므로 상시 수신이 끊기게 돼요.",
@@ -4138,8 +4173,8 @@
         "comesBack": "60초 동안 계속 시작할 수 있는 상태가 되면 Slouchcat이 자동으로 시작해요."
       },
       "notPermitted": {
-        "body": "장애가 아니에요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
         "title_other": "“{{name}}”의 채널 {{number}}개가 허용되지 않았어요.",
+        "body": "장애가 아니에요. 홈 네트워크 안의 대상에 접속하도록 허용해야 시청할 수 있어요.",
         "badge_other": "{{number}}개 허용되지 않음",
         "label": "허용되지 않음",
         "stillBlocked_other": "채널 {{number}}개가 아직 허용되지 않았어요.",
@@ -4148,10 +4183,11 @@
         "stillWaitingAll_other": "꺼진 채널을 포함하면 {{number}}개예요."
       },
       "storage": {
-        "title": "타임시프트와 저장 공간",
-        "intro": "시청자가 얼마나 되감을 수 있는지, 버퍼가 공간을 얼마나 차지하는지, 어디에 저장되는지 정해요. 합계만 볼 수 있고, 프로필의 버퍼는 절대 볼 수 없어요.",
+        "title": "녹화와 저장 공간",
+        "intro": "녹화와 타임시프트가 어떻게 동작하는지, 공간을 얼마나 차지하는지, 어디에 저장되는지 보여 줘요. 합계만 볼 수 있고, 개별 녹화나 프로필의 버퍼는 절대 볼 수 없어요.",
         "tabs": {
           "label": "보기",
+          "dvr": "녹화",
           "timeshift": "타임시프트",
           "storage": "저장 공간"
         },
@@ -4244,6 +4280,7 @@
           "timeshiftUsage": "타임시프트 버퍼 사용량",
           "usageOf": "최대 {{max}} 중 {{used}}",
           "timeshift": "타임시프트",
+          "recordings": "녹화",
           "since": "{{state}}, {{time}}부터",
           "kind": "유형",
           "kinds": {
@@ -4263,7 +4300,17 @@
           "change": "위치 변경…",
           "changeCap": "상한 변경",
           "none": "타임시프트의 저장 위치가 설정되어 있지 않아요. 새 시청자는 타임시프트 없이 시청해요. 폴더를 선택하세요.",
-          "notResponding": "응답 없음"
+          "notResponding": "응답 없음",
+          "recordingsUsage": "녹화 사용량",
+          "usageOn": "{{max}} 중 {{used}}",
+          "recordingsChecked": "저장 위치 “녹화”를 확인했어요: {{state}}.",
+          "choose": "위치 선택…",
+          "cap": "전체 최대",
+          "noCap": "한도 없음",
+          "recordingsNone": "아직 녹화 저장 위치가 설정되어 있지 않아요. 폴더를 선택할 때까지 녹화가 시작되지 않아요.",
+          "readOnly": "이전 위치예요. 비워질 때까지 읽기 전용이에요. 여기 있는 녹화는 계속 재생할 수 있고, Slouchcat은 아무것도 옮기지 않아요.",
+          "readOnlyList": "녹화의 이전 위치",
+          "readOnlyUsed": "녹화 {{size}}"
         },
         "limits": {
           "title": "예비 공간과 가득 찬 드라이브",
@@ -4296,7 +4343,19 @@
           "running": "정리하는 중…",
           "done_other": "남겨진 버퍼 {{number}}개를 삭제했어요({{size}}).",
           "doneNone": "정리할 것이 없었어요.",
-          "notResponding": "응답하지 않은 저장 위치가 있어요. 그곳에 아직 파일이 남아 있을 수 있어요. 다시 응답하면 Slouchcat이 바로 정리해요."
+          "notResponding": "응답하지 않은 저장 위치가 있어요. 그곳에 아직 파일이 남아 있을 수 있어요. 다시 응답하면 Slouchcat이 바로 정리해요.",
+          "recordingOrphans_other": "남겨진 녹화 파일: {{number}}개",
+          "recordingTitle": "남겨진 녹화 파일",
+          "recordingBody": "저장 위치 “녹화”에 있지만 어떤 녹화에도 속하지 않는 파일은 Slouchcat이 매일, 그리고 “확인”을 누를 때 세기만 해요. 여기서 확인해야만 삭제돼요. 녹화의 파일은 절대 건드리지 않아요.",
+          "recordingNone": "남겨진 녹화 파일이 없어요.",
+          "recordingCount_other": "남겨진 파일 {{number}}개, {{size}}.",
+          "recordingDelete": "남겨진 녹화 파일 삭제…",
+          "recordingAskTitle_other": "남겨진 녹화 파일 {{number}}개를 삭제할까요?",
+          "recordingAsk": "합계 {{size}}예요. 어떤 녹화에도 속하지 않아요. 되돌릴 수 없어요.",
+          "recordingConfirm": "영구 삭제",
+          "recordingDeleted_other": "남겨진 녹화 파일 {{number}}개를 삭제했어요({{size}}).",
+          "recordingChanged_other": "삭제하지 않았어요. 개수가 바뀌어 지금은 {{number}}개예요. 확인한 뒤 다시 삭제하세요.",
+          "recordingSandbox": "테스트 모드에서는 Slouchcat이 캐시 폴더 밖의 것을 삭제하지 않아요."
         },
         "move": {
           "title": "저장 위치 “타임시프트” 변경",
@@ -4413,15 +4472,168 @@
             "before": "설정 시 파일 시스템",
             "warnTitle": "드라이브가 없나요? 다시 설정하지 말고 먼저 마운트하세요.",
             "warn": "드라이브가 없다면 이 폴더는 그 아래 디스크예요. 드라이브를 마운트하고 다시 검사하세요. 정확히 이 폴더가 맞을 때만 확인하세요.",
-            "markerWarnTitle": "다른 서버가 아직 이 폴더를 쓰고 있나요?",
-            "markerWarn": "그렇다면 다른 폴더를 선택하세요. 더 이상 아무도 쓰지 않을 때만 확인하세요.",
             "confirmLabel": "확인",
             "confirm": "올바른 드라이브의 올바른 폴더예요. Slouchcat이 이 폴더를 타임시프트용으로 설정해도 돼요.",
             "required": "먼저 올바른 드라이브가 마운트되어 있는지 확인하세요.",
             "changed": "검사 이후 폴더가 바뀌었어요. 예를 들어 드라이브가 마운트된 경우예요. 다시 검사하세요.",
+            "markerWarnTitle": "다른 서버가 아직 이 폴더를 쓰고 있나요?",
+            "markerWarn": "그렇다면 다른 폴더를 선택하세요. 더 이상 아무도 쓰지 않을 때만 확인하세요.",
             "rowDrive": "올바른 드라이브인지 증명할 수 없어요.",
             "rowMarker": "폴더에 다른 저장 위치의 마커 파일이 있어요."
+          },
+          "recordings": {
+            "title": "저장 위치 “녹화” 변경",
+            "titleFirst": "저장 위치 “녹화” 선택",
+            "renewTitle": "저장 위치 “녹화” 다시 설정",
+            "folders": "녹화용 폴더",
+            "folderHelp": "컨테이너에 쓰기 가능으로 마운트된 폴더를 선택할 수 있어요. 녹화에는 큰 드라이브가 알맞아요. Slouchcat은 무엇이든 바꾸기 전에 선택한 폴더를 검사해요.",
+            "sandbox": "이 서버는 복사본이에요. 원본의 폴더를 건드리지 않도록, 여기서는 녹화를 이 서버의 캐시 폴더에만 저장할 수 있어요.",
+            "contentsStep": "기존 녹화",
+            "renewContentsStep": "진행 내용",
+            "contents": "새 녹화는 새 위치에 저장돼요. 진행 중인 녹화는 이전 위치에서 끝까지 기록돼요. 기존 녹화는 이전 위치에서 계속 재생할 수 있어요. 이전 위치는 비워질 때까지 “읽기 전용”으로 남아요. Slouchcat은 녹화를 옮기지 않아요.",
+            "contentsFirst": "아직 녹화 저장 위치가 없어요. 이제부터 모든 새 녹화는 이 폴더에 저장돼요.",
+            "stays": "이전 위치에 남음",
+            "confirm": "이제부터 새 녹화는 이 폴더에 저장돼요:",
+            "done": "이제 새 녹화는 {{path}}에 저장돼요.",
+            "renewContents": "Slouchcat이 이 폴더에 새 마커 파일을 만들어요. 폴더를 알아보는 데 쓰는 작은 파일이에요. 그 뒤 다시 이 폴더에 기록해요.",
+            "renewConfirm": "Slouchcat이 이 폴더에 녹화 저장 위치를 다시 설정해요:",
+            "renewDone": "녹화 저장 위치를 {{path}}에 다시 설정했어요.",
+            "tmpfs": "RAM 디스크에 있는 녹화는 메모리를 차지하고, 다시 시작하면 사라져요. 녹화에는 드라이브가 더 알맞아요.",
+            "sameTitle": "타임시프트와 같은 위치",
+            "same": "이 폴더는 이미 저장 위치 “타임시프트”로 쓰이고 있어요. 그래도 괜찮지만, 둘이 공간을 나눠 써요."
           }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "녹화 저장 위치가 설정되어 있지 않아요",
+            "body": "폴더를 선택할 때까지 녹화가 시작되지 않아요. 예약 녹화는 시작 시각에 실패하고, 즉시 녹화는 거부돼요. Slouchcat은 위치를 스스로 고르지 않아요."
+          },
+          "low": {
+            "title": "저장 위치 “녹화”가 거의 가득 찼어요",
+            "body": "여유 공간이 예비 공간에 가까워지고 있어요. 공간을 비우거나 더 큰 드라이브를 선택하세요. 녹화는 아직 정상적으로 진행돼요."
+          },
+          "full": {
+            "title": "저장 위치 “녹화”가 가득 찼어요",
+            "body": "여유 공간이 예비 공간에 도달했어요. Slouchcat은 새로 녹화하지 않고, 진행 중인 녹화에는 누락이 생겨요. 스스로 삭제하지는 않아요. 해당 프로필과 그 기본 프로필이 알림을 받아요. 공간을 비우면 녹화가 저절로 이어져요."
+          },
+          "missing": {
+            "title": "저장 위치 “녹화”를 찾을 수 없어요",
+            "body": "Slouchcat이 폴더, 마커 파일(Slouchcat이 폴더를 알아보는 파일) 또는 설정했던 드라이브를 찾지 못해요. 드라이브가 마운트되지 않았을 수 있어요. Slouchcat은 그 아래 디스크에도, 다른 폴더에도 쓰지 않아요. 진행 중인 녹화에는 누락이 생기고, 새 녹화는 시작되지 않아요. 드라이브가 없다면 먼저 마운트하세요. Slouchcat은 30초마다 확인한 뒤 다시 기록해요."
+          },
+          "unwritable": {
+            "title": "저장 위치 “녹화”에 쓸 수 없어요",
+            "body": "Slouchcat이 폴더에 파일을 만들 수 없고, 다른 폴더로 옮겨 가지도 않아요. 진행 중인 녹화에는 누락이 생기고, 새 녹화는 시작되지 않아요. 폴더의 권한을 확인하세요."
+          },
+          "notResponding": {
+            "title": "저장 위치 “녹화”가 응답하지 않아요",
+            "body": "드라이브가 20초 넘게 응답하지 않아요. 예를 들어 네트워크 공유가 멈춘 경우예요. 그동안 Slouchcat은 새 부분을 쓰지 않고, 진행 중인 녹화에는 누락이 생겨요."
+          }
+        },
+        "dvr": {
+          "missing": "이 서버는 녹화 설정을 제공하지 않아요.",
+          "principleTitle": "녹화 방식",
+          "principleSummary": "원본 화질, 프로필별 비공개, 계정별 할당량",
+          "principle": {
+            "quality": "녹화는 신호를 다시 인코딩하지 않고 원본 화질로 저장해요. 수신한 모든 오디오 트랙과 자막 트랙이 그대로 남아요.",
+            "retention": "보관 기간은 새 녹화 양식에 미리 채워지는 제안일 뿐이에요. 자동으로 삭제되는 것은 프로필이 직접 설정한 녹화뿐이에요.",
+            "quota": "계정의 할당량이 가득 차면 Slouchcat은 녹화하지 않고, 그 프로필과 기본 프로필에 알려요. 진행 중인 녹화는 할당량을 넘더라도 끝까지 녹화돼요. 그 뒤의 새 녹화는 거부돼요.",
+            "unattended": "녹화는 아무도 로그인하지 않아도 진행돼요. 관리자도 다른 사람의 녹화 제목, 채널, 시간은 절대 볼 수 없어요."
+          },
+          "figures": "숫자로 보는 녹화",
+          "running": "지금 진행 중",
+          "scheduled": "예약됨",
+          "concurrent": "동시 녹화 최대",
+          "noLimit": "한도 없음",
+          "ownLimit": "한도",
+          "card": "녹화 기본값",
+          "pre": "기본 시작 전 여유",
+          "preHelp": "새 녹화가 방송 시작보다 얼마나 일찍 시작할지 정해요. 각 녹화는 만들 때의 값을 유지해요.",
+          "post": "기본 종료 후 여유",
+          "postHelp": "새 녹화가 방송이 끝난 뒤 얼마나 더 이어질지 정해요.",
+          "noPadding": "없음",
+          "retention": "보관 기간 제안",
+          "retentionHelp": "제안일 뿐이에요. 각 프로필이 녹화마다 기간을 직접 골라요.",
+          "retentionForever": "프로필이 삭제할 때까지",
+          "retentionDays_other": "{{count}}일",
+          "instant": "“내가 멈출 때까지” 즉시 녹화의 최대 시간",
+          "instantHelp": "이 시간이 지나면 즉시 녹화가 저절로 끝나요.",
+          "followEpg": "편성 변경에 맞게 예약 녹화 조정",
+          "followEpgHelp": "진행 중인 녹화는 늘어나기만 하고 줄어들지 않아요.",
+          "warmup": "준비 시간(초)",
+          "warmupHelp": "첫 화면이 제때 나오도록, 수신은 시작 전 여유보다 {{seconds}}초 먼저 시작돼요.",
+          "warmupRange": "준비 시간을 {{min}}~{{max}}초 사이의 정수로 입력하세요.",
+          "maxConcurrent": "동시 녹화 최대 개수",
+          "maxConcurrentHelp": "제공자가 아니라 하드웨어를 보호해요. 이 개수에 도달하면 추가 녹화는 시작되지 않고 “서버가 바빠요”로 보고돼요. 진행 중인 녹화가 이 때문에 끝나는 일은 없어요.",
+          "maxConcurrentNumber": "동시 녹화 최대",
+          "concurrentRange": "최대 개수를 1~{{max}} 사이의 정수로 입력하세요.",
+          "timeZone": "서버 시간대",
+          "timeZoneHelp": "Slouchcat은 이 시간대로 예약을 관리해요. 표시 전용이에요.",
+          "rights": "녹화할 수 있는 사람",
+          "rightsHelp": "계정별로 할당량과 함께 정해요. 프로필별 허용은 기본 프로필이 정해요.",
+          "rightsValue_other": "실시간 TV를 쓰는 계정 {{count}}개 중 {{number}}개",
+          "toStorage": "저장 위치, 한도, 기본 할당량은 “저장 공간”에서",
+          "saved": "녹화 기본값을 저장했어요. 이미 예약된 녹화는 기존 값을 유지해요."
+        },
+        "recordingLimits": {
+          "title": "녹화",
+          "timeshift": "타임시프트",
+          "cap": "녹화 전체 최대",
+          "capHelp": "모든 계정을 합친 값이에요. 한도가 없으면 예비 공간을 뺀 여유 공간만 기준이 돼요.",
+          "capNone": "한도 없음",
+          "capOwn": "직접 지정",
+          "capGb": "녹화 한도(GB)",
+          "noLocation": "한도와 예비 공간은 녹화 저장 위치를 설정한 뒤 정할 수 있어요.",
+          "quota": "계정별 기본 할당량(GB)",
+          "quotaHelp": "기본값은 20GB로, 8Mbit/s HD 약 5.5시간 분량이에요. 자체 할당량이 없는 모든 계정에 적용돼요.",
+          "gbRange": "GB를 숫자로 입력하세요(최소 {{min}}).",
+          "saved": "녹화 한도를 저장했어요."
+        },
+        "recordingReserve": {
+          "bytes": "항상 비워 둘 공간: 녹화, GB",
+          "bytesHelp": "기본값은 20GB예요. 두 값 중 큰 값이 비어 있어요.",
+          "pct": "항상 비워 둘 공간: 녹화, 드라이브의 %",
+          "pctHelp": "기본값은 5%예요. 0부터 50까지의 정수예요.",
+          "noRoomTitle": "이 예비 공간으로는 녹화에 쓸 공간이 남지 않아요",
+          "noRoom": "그러면 새 녹화는 시작되지 않고, 진행 중인 녹화에는 누락이 생겨요.",
+          "noneTitle": "예비 공간 없음",
+          "none": "0GB와 0%이면 녹화가 드라이브 전체를 채울 수 있어요. 그러면 이 드라이브에 다른 것을 둘 공간이 없어요."
+        },
+        "usage": {
+          "title": "계정별 사용량",
+          "caption": "계정별 녹화 사용량",
+          "account": "계정",
+          "quota": "할당량",
+          "used": "사용 중",
+          "share": "비율",
+          "shareOf": "{{email}}: 할당량 대비 비율",
+          "recordings": "녹화",
+          "forecast": "7일 내 예약",
+          "forecastValue": "약 {{size}}",
+          "state": "상태",
+          "states": {
+            "ok": "정상",
+            "high": "90% 이상",
+            "full": "가득 참"
+          },
+          "actions": "작업",
+          "change": "할당량 변경…",
+          "changeLabel": "{{email}}의 할당량 변경…",
+          "empty": "아직 녹화가 있는 계정이 없어요. “녹화” 권한이 있는 계정이 녹화하면 여기에 사용량이 표시돼요. 권한과 할당량은 계정에서 정해요.",
+          "sums": "할당 {{assigned}} · 사용 {{used}}.",
+          "sumsOf": "{{room}} 중 {{assigned}} 할당 · 사용 {{used}}.",
+          "privacy": "녹화의 제목, 프로필, 채널, 시간은 볼 수 없어요.",
+          "overbookedTitle": "할당량 합계가 저장 공간을 넘어요",
+          "overbooked": "모든 계정이 할당량을 다 채우지 않는 한 괜찮아요. 저장 공간이 가득 차면 Slouchcat은 새로 녹화하지 않고, 스스로 삭제하지도 않아요.",
+          "dialogTitle": "{{email}}의 할당량",
+          "dialogLead_other": "녹화가 지금 {{size}}를 차지해요(녹화 {{number}}개). 관리자는 이것만 볼 수 있어요.",
+          "quotaGb": "할당량(GB)",
+          "quotaHelp": "계정의 프로필들이 할당량을 나눠 써요. 비워 두면 기본 할당량 {{size}}가 적용돼요.",
+          "quotaRange": "할당량을 GB 단위 숫자(최소 {{min}})로 입력하거나 비워 두세요.",
+          "belowTitle": "현재 사용량보다 작음",
+          "below": "{{used}}가 사용 중이에요. 계정이 공간을 비울 때까지 새 녹화는 거부돼요. 진행 중인 녹화는 끝까지 녹화돼요. 아무것도 삭제되지 않아요.",
+          "save": "저장",
+          "saved": "{{email}}의 할당량: {{size}}.",
+          "forecastNone": "예약 없음"
         }
       }
     },
@@ -5316,7 +5528,8 @@
         "audiobook": "오디오북",
         "podcast": "팟캐스트",
         "radio": "라디오",
-        "live": "실시간 TV"
+        "live": "실시간 TV",
+        "recording": "녹화"
       },
       "partial": {
         "streams": "요청이 다시 성공할 때까지 목록에 일부 재생 항목이 빠져 있어요.",
@@ -5325,6 +5538,7 @@
       "facts": {
         "device": "기기",
         "quality": "화질",
+        "technique": "방식",
         "reason": "이유",
         "format": "형식",
         "source": "소스",
@@ -5399,7 +5613,18 @@
         "stopConfirm": "라디오 중지",
         "stopped": "{{profile}}의 라디오를 중지했어요."
       },
-      "live": "라이브"
+      "live": "라이브",
+      "private": {
+        "title": "비공개 녹화",
+        "hint": "제목, 채널, 시간은 볼 수 없어요.",
+        "stopBody": "비공개 녹화의 재생이 몇 초 안에 기기에서 멈춰요. 녹화 자체는 남아요.",
+        "position": "녹화 재생 중"
+      },
+      "technique": {
+        "direct": "직접 재생",
+        "transcode": "트랜스코딩",
+        "transcodeTo": "트랜스코딩, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "팟캐스트",
@@ -6268,7 +6493,7 @@
         "title": "수신"
       },
       "liveStorage": {
-        "title": "타임시프트와 저장 공간"
+        "title": "녹화와 저장 공간"
       }
     },
     "server": {
@@ -6474,6 +6699,16 @@
           "command": "deploy 폴더에서 실행",
           "deployDir": "<deploy-폴더>",
           "files": "COMPOSE_FILE 대신 -f로 Compose 파일을 나열한다면 같은 -f 목록을 덧붙이세요."
+        },
+        "live": {
+          "title": "녹화가 진행 중이에요",
+          "body": "{{what}}. 업데이트하면 중단돼요(약 1분의 누락).",
+          "running_other": "녹화 {{count}}개 진행 중",
+          "starting_other": "{{count}}개가 15분 안에 시작",
+          "and": ", ",
+          "confirm": "그래도 업데이트",
+          "later": "나중에",
+          "changedTitle": "업데이트하지 않았어요: 그사이 녹화가 시작됐어요"
         }
       },
       "activity": {
@@ -7243,7 +7478,21 @@
         "timeshift": "타임시프트",
         "timeshiftHelp": "일시정지하고, 채널을 튼 시점까지 되감을 수 있어요.",
         "timeshiftLocked": "타임시프트에는 “실시간 TV”가 필요해요. 먼저 실시간 TV를 켜세요.",
-        "timeshiftRevoke": "저장하면 Slouchcat이 프로필의 실행 중인 버퍼를 삭제해요. 지금 시청 중인 사람은 실시간으로 계속 시청해요."
+        "timeshiftRevoke": "저장하면 Slouchcat이 프로필의 실행 중인 버퍼를 삭제해요. 지금 시청 중인 사람은 실시간으로 계속 시청해요.",
+        "recordings": "녹화",
+        "recordingsHelp": "프로필의 비공개 녹화예요. 계정의 할당량 안에서 쓸 수 있어요. 프로필별 허용은 기본 프로필이 정해요.",
+        "recordingsLocked": "녹화에는 “실시간 TV”가 필요해요. 먼저 실시간 TV를 켜세요.",
+        "recordingsRevoke": "진행 중인 녹화는 ‘중단됨’으로 끝나요. 예약 녹화는 쉬어요. 기존 녹화는 저장된 채 할당량에 포함되지만, 권한이 돌아올 때까지 프로필에서는 보이지 않아요.",
+        "revokeA12": "기본 프로필은 연령 제한이 있는 프로필의 녹화를 계속 보고 삭제할 수 있지만, 재생할 수는 없어요.",
+        "quota": "녹화 할당량(GB)",
+        "quotaHelp": "비워 두면 기본 할당량 {{size}}가 적용돼요. 계정의 프로필들이 나눠 써요.",
+        "quotaRange": "할당량을 GB 단위 숫자(최소 0.1)로 입력하거나 비워 두세요.",
+        "usage_other": "녹화: {{quota}} 중 {{used}} · {{number}}개",
+        "overQuota": "{{used}}가 사용 중이에요. 계정이 공간을 비울 때까지 새 녹화는 거부돼요. 아무것도 삭제되지 않아요.",
+        "recordingsSummary": "녹화 {{state}}({{size}})",
+        "recordingsState": "녹화 {{state}}",
+        "timeshiftState": "타임시프트 {{state}}",
+        "quotaElsewhere": "할당량 변경"
       }
     },
     "backup": {
@@ -7331,7 +7580,8 @@
         "summary": "소스와 채널, 버퍼는 제외",
         "holds": "녹화와 버퍼는 백업에 포함되지 않아요. 소스, 채널, 매핑, 예약은 백업돼요.",
         "secrets": "비밀 정보 없이 백업하면 소스의 로그인 정보가 비워져요. 복원한 뒤 소스의 접속 정보를 다시 입력하세요.",
-        "epg": "프로그램 정보는 별도 파일에 저장되며 복원 후 다시 불러와요."
+        "epg": "프로그램 정보는 별도 파일에 저장되며 복원 후 다시 불러와요.",
+        "recordings": "복원한 뒤에도 예약 녹화는 남아요. 파일이 없는 녹화는 해당 프로필에 “파일 없음”으로 표시돼요."
       }
     },
     "restart": {
@@ -8009,14 +8259,24 @@
           "trigger": "EPG 소스의 간격, “지금 불러오기”, 소스 추가, “그래도 적용”"
         },
         "livetv_epg_reconcile": {
-          "name": "편성 변경에 맞게 알림 조정",
-          "description": "가져오기 후 알림을 새 프로그램 정보와 맞춰요. 시간이 바뀐 프로그램은 알림을 그대로 가져가고, 사라진 프로그램은 사라졌다고 알려요.",
+          "name": "편성 변경에 맞게 알림과 녹화 조정",
+          "description": "가져오기 후 알림과 예약 녹화를 새 프로그램 정보와 맞춰요. 시간이 바뀐 방송은 이를 그대로 가져가고, 불분명하거나 사라진 방송은 알려요. 진행 중인 녹화는 늘어나기만 해요.",
           "trigger": "프로그램 정보를 가져올 때마다"
         },
         "livetv_reminder_fire": {
           "name": "알림 보내기",
           "description": "프로그램이 시작되기 전에 종 아이콘과 계정의 알림 채널로 알려요.",
           "trigger": "알림마다 선택한 시각에"
+        },
+        "livetv_dvr_retention": {
+          "name": "녹화 보관 기간 적용",
+          "description": "프로필이 직접 고른 보관 기간이 지난 녹화를 삭제 대상으로 지정해요. 진행 중, 예약됨, 재생 중, 보관 지정된 녹화는 남아요. 저장 공간이나 할당량이 가득 차도 아무것도 삭제되지 않아요.",
+          "trigger": "매시간 일정"
+        },
+        "livetv_dvr_purge": {
+          "name": "삭제된 녹화의 파일 제거",
+          "description": "삭제된 녹화의 파일을 하나씩 제거해요. 저장 위치 “녹화” 안에서, 그 녹화들의 파일만 제거해요.",
+          "trigger": "프로필이 녹화를 삭제했거나 보관 기간이 지난 뒤"
         }
       },
       "tabs": {
@@ -8048,7 +8308,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "새로고침 일시정지됨",
-      "livetvPause": "일시정지하면 가져오기, 확인, 알림은 멈추지만 수신은 멈추지 않아요.",
+      "livetvPause": "일시정지하면 가져오기, 확인, 알림, 보관 기간 후 삭제는 멈추지만 수신과 녹화는 절대 멈추지 않아요.",
       "filter": {
         "label": "상태별 작업 유형 필터",
         "all": "전체",
@@ -8942,7 +9202,8 @@
         "action": "삭제",
         "title": "“{{name}}” 프로필을 삭제할까요?",
         "body": "이 프로필의 시청 기록과 설정이 사라져요. 되돌릴 수 없어요.",
-        "confirm": "프로필 삭제"
+        "confirm": "프로필 삭제",
+        "recordings_other": "이 프로필의 녹화 {{count}}개({{size}})도 삭제돼요. 진행 중인 녹화는 먼저 끝나요."
       },
       "pin": {
         "set": "PIN 설정",
@@ -9397,10 +9658,32 @@
       "startsAt": "{{time}}에 {{channel}}에서 {{title}} 방송",
       "movedTo": "{{title}}이(가) 이제 {{time}}에 {{channel}}에서 시작해요",
       "gone": "{{title}}이(가) 더 이상 편성표에 없어요.",
-      "programme": "어떤 방송"
+      "programme": "어떤 방송",
+      "recordingDone": "{{title}} 녹화를 마쳤어요.",
+      "recordingIncomplete": "{{title}}이(가) 일부만 녹화됐어요.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}}은(는) 이제 {{time}}에 {{channel}}에서 녹화돼요.",
+      "quotaProfile": "{{profile}} 프로필의 녹화가 진행되지 않았어요. 계정 저장 공간이 가득 찼어요.",
+      "quotaProfileTitled": "{{profile}} 프로필의 {{title}}이(가) 녹화되지 않았어요. 계정 저장 공간이 가득 찼어요.",
+      "scheduleUnclear": "{{title}}의 방송을 더 이상 정확히 알 수 없어요. 올바른 방송을 선택하세요.",
+      "scheduleConflict": "{{title}}에 충돌이 있어요.",
+      "recordingDeleted": "기본 프로필이 {{title}}을(를) 삭제했어요.",
+      "pinChanged": "기본 프로필이 내 PIN을 변경했어요.",
+      "channelGone_other": "{{channel}} 채널이 삭제되어 예약된 녹화 {{count}}개가 취소됐어요."
     },
     "other": "알림",
-    "otherBody": "이 버전의 앱은 아직 이 유형의 알림을 지원하지 않아요."
+    "otherBody": "이 버전의 앱은 아직 이 유형의 알림을 지원하지 않아요.",
+    "live_schedule_moved_recording": "녹화 시간 변경",
+    "live_recording_done": "녹화 완료",
+    "live_recording_incomplete": "녹화 불완전",
+    "live_recording_failed": "녹화 실패",
+    "live_recording_rejected": "녹화되지 않음",
+    "live_quota_rejected_profile": "저장 공간 가득 참",
+    "live_schedule_unclear": "예약 불분명",
+    "live_schedule_conflict": "예약 충돌",
+    "live_recording_deleted": "녹화 삭제됨",
+    "live_channel_gone": "채널 삭제됨",
+    "profile_pin_changed": "PIN 변경됨"
   },
   "settings": {
     "devices": {
@@ -9521,7 +9804,9 @@
         "wish_review": "신청: 승인 필요",
         "help": "메시지를 보낼 이벤트예요.",
         "helpAdmin": "메시지를 보낼 이벤트예요. “오류”는 관리자만 받을 수 있어요.",
-        "live_reminder": "실시간 TV: 알림"
+        "live_reminder": "실시간 TV: 알림",
+        "live_recording_done": "실시간 TV: 녹화 완료",
+        "live_recording_failed": "실시간 TV: 녹화 실패"
       },
       "unavailable": {
         "body": "기본 사용자가 관리의 연동에서 이 채널을 설정해요.",
@@ -10446,7 +10731,13 @@
         "body": "서버 관리자가 설정하면 채널이 여기에 표시돼요."
       },
       "guideHint": "지금 방송과 다음 방송",
-      "remindersHint": "Slouchcat이 알려 줄 방송"
+      "remindersHint": "Slouchcat이 알려 줄 방송",
+      "warnings_other": "확인이 필요한 예약 녹화 {{count}}개",
+      "recordingsRunning_other": "{{count}}개 진행 중",
+      "recordingsHint": "내 녹화를 보고 정리하세요.",
+      "scheduled": "예약",
+      "scheduledCount_other": "예약 {{count}}개",
+      "scheduledHint": "내 녹화의 예약 목록이에요."
     },
     "channels": {
       "title": "채널",
@@ -10611,7 +10902,8 @@
       "chooseTime": "시간 선택",
       "overlayHint": "Enter: 방송 중이면 시청, 예정 방송이면 상세 정보 · Esc 또는 G로 닫기",
       "overlaySwitchHint": "Enter로 {{channel}} 시청 · Esc 또는 G로 닫기",
-      "cellSwitch": "{{cell}}, Enter로 이 채널로 전환"
+      "cellSwitch": "{{cell}}, Enter로 이 채널로 전환",
+      "keysRecord": "편성표에서: 방향키로 방송 간 이동 · Enter 상세 정보 · 스페이스 시청 · R 녹화 · E 알림 받기 · Shift+F10 메뉴 · Home 지금 · Ctrl+←/→ 2시간 · Alt+Page Up/Down 하루 · Tab 편성표 나가기"
     },
     "player": {
       "label": "실시간 플레이어",
@@ -10697,7 +10989,8 @@
         "guide": "화면 위에 편성표 표시",
         "pause": "일시정지 또는 재개, 스페이스 바도 가능",
         "seek": "10초 뒤로 또는 앞으로, Shift를 누르면 60초",
-        "toLive": "라이브로 돌아가기, End 키도 가능"
+        "toLive": "라이브로 돌아가기, End 키도 가능",
+        "record": "녹화"
       },
       "listFiltered": "필터링된 목록",
       "audioButton": "오디오: {{track}}",
@@ -10739,7 +11032,8 @@
       "otherChannel": "다른 채널",
       "manageSources": "소스 관리",
       "toStart": "홈으로 이동",
-      "back": "뒤로"
+      "back": "뒤로",
+      "profileRequired": "프로필을 다시 선택하세요."
     },
     "notFound": {
       "title": "찾을 수 없음",
@@ -10795,7 +11089,63 @@
         "channelGone": "채널이 더 이상 없었어요."
       },
       "deletesOn": "{{date}}에 삭제돼요",
-      "quota": "계정 저장 공간: {{total}} 중 {{used}} 사용"
+      "quota": "계정 저장 공간: {{total}} 중 {{used}} 사용",
+      "planned": "예약됨",
+      "plannedLabel": "예약됨: 녹화 변경",
+      "runningFor": "녹화 중 · {{elapsed}}",
+      "runningLabel": "녹화 중 · {{elapsed}}, 녹화 메뉴",
+      "extend": "방송 끝까지 연장",
+      "stop": "녹화 중지",
+      "stopHint": "지금까지 녹화한 부분은 남아요",
+      "toMine": "내 녹화로 이동",
+      "toMineHint": "재생이 끝나요",
+      "toRecording": "녹화로 이동",
+      "alreadyPlanned": "“{{title}}”은(는) 이미 예약되어 있어요.",
+      "instant": {
+        "title": "지금 녹화",
+        "lead": "{{channel}} · {{title}} ({{end}}까지)",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · 프로그램 정보 없음",
+        "until": "녹화 시간",
+        "toEnd": "방송이 끝날 때까지 ({{end}}, 종료 후 여유 포함 {{post}}까지)",
+        "toEndPlain": "방송이 끝날 때까지 ({{end}})",
+        "untilStoppedPlain": "내가 멈출 때까지",
+        "shiftedTitle": "지금 타임시프트로 시청 중이에요.",
+        "shifted": "녹화는 라이브 시점부터 시작돼요.",
+        "quotaTitle": "남은 공간 없음",
+        "quotaFull": "계정 저장 공간이 가득 찼어요({{quota}} 중 {{used}}). 녹화하려면 녹화를 삭제하세요.",
+        "quotaFullPlain": "계정 저장 공간이 가득 찼어요. 녹화하려면 녹화를 삭제하세요.",
+        "started": "{{time}}까지 녹화해요.",
+        "startedOpen": "멈출 때까지 녹화해요."
+      },
+      "watchMine": "내 녹화 보기",
+      "scheduledLabel": "녹화 예약됨, 변경",
+      "recordingOpen": "녹화 중, 녹화로 이동",
+      "recordTime": "시간 지정 녹화",
+      "recordTimeRange": "시간 지정 녹화, {{range}}",
+      "player": {
+        "label": "녹화 플레이어",
+        "documentTitle": "{{title}} · 녹화",
+        "recording": "녹화",
+        "ofProfile": "{{name}}의 녹화",
+        "noProgress": "재생 위치가 저장되지 않아요",
+        "whole": "녹화 전체",
+        "padding": "앞뒤 여유 시간은 밝게 표시",
+        "gaps_other": "누락 {{count}}건 빗금 표시",
+        "running": "녹화 중",
+        "toEdge": "최신 위치로 이동",
+        "loading": "“{{title}}” 불러오는 중…",
+        "ended": "녹화 끝",
+        "again": "다시 재생",
+        "gone": "이 녹화는 더 이상 없어요.",
+        "notPlayable": "이 녹화는 이 기기에서 재생할 수 없어요.",
+        "filesMissing": "서버에 이 녹화의 파일이 없어요. 재생할 수 없어요.",
+        "transcodeOff": "이 녹화는 이 기기에서 변환해야만 재생할 수 있는데, 이 서버에서는 지금 변환이 꺼져 있어요.",
+        "resumeBody": "이 녹화를 보다가 멈췄어요.",
+        "resume": "{{time}}부터 이어서 보기",
+        "restart": "처음부터",
+        "fromPreRoll": "녹화 시작부터(시작 전 여유 포함)"
+      }
     },
     "warn": {
       "quota": "이 녹화는 계정 저장 공간에 다 들어가지 않을 수 있어요.",
@@ -10846,7 +11196,8 @@
         "action": "켜기",
         "cancel": "취소"
       },
-      "summaryTimeshift": "타임시프트: {{state}}"
+      "summaryTimeshift": "타임시프트: {{state}}",
+      "summaryRecordings": "녹화: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK로 행을 집어 올려요. ↑와 ↓로 옮기고, OK로 내려놓고, 뒤로로 취소해요.",
@@ -10904,6 +11255,328 @@
     "channelProgramme": {
       "noEpg": "이 채널에는 프로그램 정보가 없어요.",
       "noDay": "이 날짜의 프로그램 정보가 없어요."
+    },
+    "recordings": {
+      "title": "내 녹화",
+      "count_other": "녹화 {{count, number}}개",
+      "scheduledLink": "예약",
+      "scheduledCount": "예약 ({{count, number}})",
+      "newRecording": "새 녹화",
+      "profilesLink": "내 프로필들의 녹화",
+      "filterLabel": "상태로 필터링",
+      "filter": {
+        "all": "전체",
+        "running": "녹화 중",
+        "completed": "완료",
+        "incomplete": "불완전",
+        "failed": "실패"
+      },
+      "sortLabel": "정렬",
+      "sort": {
+        "newest": "최신순",
+        "oldest": "오래된순",
+        "channel": "채널",
+        "title": "제목",
+        "size": "크기",
+        "expiring": "곧 만료"
+      },
+      "chooseStart": "선택",
+      "chooseEnd": "선택 끝내기",
+      "chooseClear": "선택 해제",
+      "choose": "선택",
+      "chosen_other": "{{count, number}}개 선택됨 · {{size}}",
+      "bulkLabel": "선택한 녹화",
+      "bulkMenu": "작업…",
+      "details": "상세 정보",
+      "runningTitle": "지금 녹화 중",
+      "gridTitle": "녹화",
+      "failedTitle": "실패 및 녹화되지 않음",
+      "more": "더 불러오기",
+      "new": "신규",
+      "watched": "시청함",
+      "filesMissing": "파일 없음",
+      "remove": "제거",
+      "removeLabel": "“{{title}}” 제거",
+      "showAll": "모두 보기",
+      "stopped": "녹화를 중지했어요. 녹화는 저장된 채로 남아요.",
+      "stop": {
+        "continue": "계속 녹화",
+        "keep": "중지만 하고 보관",
+        "question": "“{{title}}”은(는) 아직 녹화 중이에요. 중지하고 보관할까요, 아니면 삭제까지 할까요?"
+      },
+      "from": "{{time}}부터",
+      "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
+      "writingSince": "녹화 중: {{range}} · 지금까지 {{size}}",
+      "cancelledBecause": "중단됨: {{reason}}",
+      "empty": {
+        "title": "아직 녹화가 없어요",
+        "body": "편성표에서 녹화를 예약하거나 플레이어에서 녹화를 시작하세요.",
+        "filtered": "이 상태의 녹화가 없어요."
+      },
+      "state": {
+        "scheduled": "예약됨",
+        "suspended": "쉬는 중",
+        "waiting": "수신 대기 중",
+        "recording": "녹화 중",
+        "completed": "완료",
+        "incomplete": "불완전",
+        "failed": "실패",
+        "cancelled": "중단됨"
+      },
+      "kind": {
+        "instant": "즉시 녹화",
+        "single": "단일",
+        "manual": "수동"
+      },
+      "fail": {
+        "quota_full": "녹화되지 않음: 계정 저장 공간이 가득 찼어요.",
+        "server_busy": "녹화되지 않음: 서버가 바빴어요.",
+        "channel_unavailable": "녹화되지 않음: 채널을 이용할 수 없었어요.",
+        "source_unreachable": "녹화되지 않음: 채널에 연결할 수 없었어요.",
+        "source_rejected": "녹화되지 않음: 소스가 더 이상 연결을 받지 않았어요.",
+        "source_encrypted": "녹화되지 않음: 채널이 암호화되어 있었어요.",
+        "storage_full": "녹화되지 않음: 서버에 녹화용 여유 공간이 없었어요.",
+        "storage_missing": "녹화되지 않음: 서버에 녹화 저장 위치가 없었어요.",
+        "server_not_running": "녹화되지 않음: 그 시간에 서버가 실행 중이 아니었어요.",
+        "unknown": "녹화되지 않았어요."
+      },
+      "cancel": {
+        "profile": "내가 중지함",
+        "right_revoked": "권한 회수됨",
+        "channel_deleted": "채널 삭제됨",
+        "merged": "같은 녹화와 합쳐짐"
+      },
+      "gaps_other": "누락 {{count, number}}건, 총 {{minutes, number}}분",
+      "gapAt": "{{from}}~{{to}}: {{reason}}",
+      "gapOpen": "{{from}}부터: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "채널에 연결할 수 없었어요.",
+        "source_switched": "예비 소스로 전환했어요.",
+        "source_unreachable": "채널에 연결할 수 없었어요.",
+        "source_encrypted": "채널이 암호화되어 있었어요.",
+        "storage_full": "서버에 여유 공간이 없었어요.",
+        "storage_missing": "녹화 저장 위치가 없었어요.",
+        "disk_too_slow": "디스크가 너무 느렸어요.",
+        "server_not_running": "서버가 실행 중이 아니었어요.",
+        "stopped_by_admin": "서버 관리자가 채널을 즉시 종료했어요.",
+        "channel_disabled": "채널이 꺼졌어요.",
+        "source_removed": "채널의 소스가 삭제됐어요."
+      },
+      "retention": {
+        "label": "보관",
+        "fromEnd": "녹화가 끝난 시점부터 계산해요.",
+        "untilDeleted": "삭제할 때까지",
+        "days_other": "{{count, number}}일",
+        "deleteAt": "{{date}}에 삭제돼요",
+        "unlimited": "삭제할 때까지 보관",
+        "unlimitedOther": "삭제될 때까지 보관",
+        "kept": "삭제할 때까지 보관",
+        "title": "보관 기간 변경",
+        "auto": "설정한 대로 Slouchcat이 기간이 지난 녹화를 자동으로 삭제해요.",
+        "saved": "보관 기간을 저장했어요."
+      },
+      "usage": {
+        "title": "계정 저장 공간: {{total}} 중 {{used}} 사용",
+        "label": "계정 저장 공간",
+        "you": "나",
+        "own": "{{who}}: {{size}}",
+        "others": "다른 프로필: {{size}}",
+        "free": "여유 공간: {{size}}",
+        "nearlyTitle": "계정 저장 공간이 거의 가득 찼어요.",
+        "nearly": "새 녹화가 거부될 수 있어요.",
+        "overTitle": "계정 저장 공간이 가득 찼어요({{total}} 중 {{used}}).",
+        "over": "진행 중이던 녹화는 끝까지 녹화됐어요. 다시 공간이 생길 때까지 새 녹화는 거부돼요."
+      },
+      "delete": {
+        "title": "녹화를 삭제할까요?",
+        "titleMany": "녹화를 삭제할까요?",
+        "titleAppointment": "이 녹화를 하지 않을까요?",
+        "one": "“{{title}}”을(를) 삭제할까요?",
+        "oneSized": "“{{title}}”({{size}})을(를) 삭제할까요?",
+        "many_other": "녹화 {{count, number}}개({{size}})를 삭제할까요?",
+        "running": "“{{title}}”은(는) 아직 녹화 중이에요. 중지하고 삭제할까요?",
+        "final": "삭제한 녹화는 복원할 수 없어요.",
+        "owner": "{{name}} 프로필은 이 녹화를 더 이상 볼 수 없어요.",
+        "appointment": "{{when}}의 “{{title}}”을(를) 녹화하지 않을까요?",
+        "confirm": "삭제",
+        "stopOnly": "중지만",
+        "stopAndDelete": "중지하고 삭제",
+        "keep": "보관",
+        "notRecord": "녹화 안 함",
+        "done": "녹화를 삭제했어요.",
+        "doneAppointment": "이 녹화는 진행되지 않아요.",
+        "doneMany_other": "녹화 {{count, number}}개를 삭제했어요.",
+        "doneSkipped_other": "녹화 {{count, number}}개를 삭제했어요. 진행 중인 녹화 {{running, number}}개는 중지될 때까지 남아요."
+      },
+      "detail": {
+        "state": "상태",
+        "facts": "정보",
+        "when": "일시",
+        "length": "길이",
+        "retention": "보관",
+        "origin": "생성 방식",
+        "lengthPadded": "{{length}}, 그중 시작 전 {{pre}}분, 종료 후 {{post}}분",
+        "sizeSoFar": "지금까지 {{size}}",
+        "play": "재생",
+        "resume": "{{time}}부터 이어서 보기",
+        "fromStart": "처음부터",
+        "retentionAction": "보관",
+        "stop": "녹화 중지",
+        "delete": "삭제",
+        "complete": "모두 녹화됐어요.",
+        "incomplete": "불완전: {{gaps}}.",
+        "noGaps": "누락 없이 녹화됨",
+        "gapsHatched_other": "누락 {{count, number}}건 빗금 표시",
+        "now": "지금",
+        "legendPadding": "방송 앞뒤",
+        "legendGap": "누락",
+        "switched": "{{time}}에 예비 소스로 전환했어요.",
+        "audio": "오디오: {{names}}",
+        "subtitles": "자막: {{names}}",
+        "trackUnknown": "알 수 없음",
+        "original": "메인 스트림의 모든 트랙이 그대로 남아요. 녹화는 항상 원본 화질이에요.",
+        "notRecordedTitle": "녹화되지 않음",
+        "notRecorded": "자막 {{names}}(소스의 별도 트랙). 이 트랙은 녹화에 포함되지 않아요.",
+        "filesMissing": "서버에 이 녹화의 파일이 없어요. 더 이상 재생할 수 없어요.",
+        "quotaReported": "나와 기본 프로필에 알림이 갔어요.",
+        "originInstant": "즉시 녹화",
+        "originPlanned": "{{kind}}, {{date}}에 예약",
+        "otherTitle": "{{name}}의 녹화",
+        "otherPlay": "기본 프로필로 보고 있어요. 재생해도 {{name}}에게도, 나에게도 재생 위치가 저장되지 않아요."
+      },
+      "plan": {
+        "title": "녹화 예약",
+        "changeTitle": "녹화 변경",
+        "pre": "일찍 시작",
+        "post": "늦게 종료",
+        "standard": "기본값({{minutes, number}}분)",
+        "minutes_other": "{{count, number}}분",
+        "summary": "{{from}}~{{to}} 녹화",
+        "summarySize": "{{range}} · 약 {{size}}",
+        "summaryUnknown": "{{range}} · 크기 알 수 없음",
+        "runningTitle": "이미 방송 중이에요.",
+        "running": "{{time}}부터 방송 중이에요. 녹화는 지금 시작돼요.",
+        "submit": "녹화 예약",
+        "fromNow": "지금부터 녹화",
+        "saved": "“{{title}}”을(를) 녹화해요.",
+        "changedSaved": "녹화를 변경했어요.",
+        "cancelRecording": "녹화 취소",
+        "begun": "시작 전 여유 시간이 이미 시작됐어요. 앞뒤 여유 시간은 더 이상 바꿀 수 없어요.",
+        "past": "이 방송은 이미 끝났어요.",
+        "noEpg": "이 채널에는 프로그램 정보가 없어요. 대신 시간을 지정해 녹화하세요.",
+        "changed": "그사이 녹화가 바뀌었어요. 창을 닫고 다시 시도하세요.",
+        "quotaFull": "계정 저장 공간에 남은 공간이 없어요. 녹화하려면 녹화를 삭제하세요.",
+        "storage": "지금 서버에 녹화용 저장 공간이 준비되어 있지 않아요. 서버 관리자가 바꿀 수 있어요."
+      },
+      "manual": {
+        "title": "수동 녹화",
+        "changeTitle": "수동 녹화 변경",
+        "intro": "채널과 시간을 정해 한 번 녹화해요.",
+        "channelSearch": "채널 검색",
+        "channel": "채널",
+        "chooseChannel": "채널 선택…",
+        "date": "날짜",
+        "begin": "시작",
+        "end": "종료",
+        "nextDay": "녹화는 다음 날 끝나요.",
+        "name": "이름",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "채널, 날짜, 시작과 종료 시각을 선택하세요."
+      },
+      "scheduled": {
+        "title": "예약",
+        "count_other": "예약 {{count, number}}개",
+        "caption": "예약 {{day}}",
+        "time": "시간",
+        "channel": "채널",
+        "programme": "방송",
+        "kind": "유형",
+        "state": "상태",
+        "actions": "작업",
+        "padding": "시작 전 {{pre}} · 종료 후 {{post}}분",
+        "noPadding": "앞뒤 여유 시간 없음",
+        "soon_other": "{{count, number}}분 후 시작",
+        "warning": "경고: {{kind}}",
+        "note": "참고: {{kind}}",
+        "edit": "변경",
+        "editLabel": "변경: “{{title}}”",
+        "cancel": "취소",
+        "cancelLabel": "취소: “{{title}}” 녹화 안 함",
+        "expected": "예상 크기",
+        "about": "약 {{size}}",
+        "sizeUnknown": "크기 알 수 없음",
+        "adjusted": "편성에 맞춰 조정",
+        "adjustedText": "시간 조정됨: {{before}} 대신 {{now}}",
+        "empty": "예약된 녹화가 없어요.",
+        "warned_other": "경고가 있는 예약 {{count, number}}개",
+        "warnedBody": "녹화를 방해하는 것이 무엇인지 확인하세요."
+      },
+      "warnings": {
+        "title": "충돌과 경고",
+        "count_other": "참고 사항 {{count, number}}개",
+        "open": "경고 보기",
+        "intro": "Slouchcat에는 수신기 개수나 제공자별 한도가 없어요. 같은 시간에 녹화 두 개가 있어도 충돌이 아니에요. 여기에는 그 밖에 녹화를 방해하는 것이 표시돼요.",
+        "affected": "해당 예약",
+        "tidy": "녹화 정리",
+        "otherChannel": "다른 채널 선택",
+        "choose": "방송 선택…",
+        "chooseTitle": "방송 선택",
+        "chooseSubmit": "이 방송 녹화",
+        "candidates": "찾은 방송",
+        "noCandidates": "지금은 편성표에서 맞는 방송을 찾을 수 없어요.",
+        "chosen": "방송을 선택했어요. 녹화가 이 방송을 따라가요.",
+        "ok": "OK",
+        "hidden": "참고 사항을 숨겼어요.",
+        "emptyTitle": "모두 정상이에요.",
+        "empty": "경고가 있는 예약 녹화가 없어요.",
+        "toScheduled": "예약 녹화로 이동"
+      },
+      "warningKind": {
+        "quota": "할당량",
+        "storage": "서버 저장 공간",
+        "server_busy": "서버가 바쁨",
+        "channel_gone": "채널 이용 불가",
+        "programme_gone": "편성표에서 사라짐",
+        "single_stream": "연결 하나만 가능",
+        "overlap": "시간 겹침",
+        "duplicate": "중복 예약",
+        "time_changed": "시간 변경",
+        "dst_gap": "서머타임 전환"
+      },
+      "warning": {
+        "quota": "할당량이 부족할 것 같아요. 시작할 때 여유 공간이 충분하지 않으면 녹화가 진행되지 않고 알림이 가요.",
+        "quotaBytes": "할당량이 부족할 것 같아요(남은 공간 {{free}}, 필요한 공간 {{needed}}). 시작할 때 여유 공간이 충분하지 않으면 녹화가 진행되지 않고 알림이 가요.",
+        "storage": "서버의 녹화용 저장 공간이 부족해지고 있어요. 녹화에 누락이 생길 수 있어요. 서버 관리자에게 알렸어요.",
+        "server_busy": "이 시간에는 서버에 이미 많은 녹화가 예약되어 있어요. 여유가 없으면 이 녹화는 진행되지 않아요.",
+        "channel_gone": "{{channel}} 채널은 더 이상 제공되지 않아요. 녹화를 시작할 수 없어요.",
+        "programme_gone": "“{{title}}”이(가) 더 이상 {{channel}} 채널의 편성표({{date}})에 없어요. 녹화는 그래도 원래 시간에 진행돼요.",
+        "ambiguous": "편성이 바뀌어서 “{{title}}”을(를) 확실히 다시 찾을 수 없어요. 녹화는 원래 시간에 진행돼요.",
+        "single_stream": "이 소스는 지금 연결을 하나만 허용해요. 녹화 시간에 이 소스의 다른 채널이 재생 중이면 녹화되지 않아요.",
+        "overlap": "“{{title}}”이(가) 다른 녹화와 시간이 겹쳐요. 둘 다 녹화돼요.",
+        "overlapWith": "“{{title}}”과(와) “{{other}}”({{otherRange}})의 시간이 겹쳐요. 둘 다 녹화돼요.",
+        "duplicate": "“{{title}}”은(는) 이미 예약되어 있어요.",
+        "duplicateWith": "“{{title}}”은(는) 이미 예약되어 있어요({{when}}, {{channel}}).",
+        "time_changed": "편성 변경 후 새 시간: {{range}}. 조정했어요.",
+        "time_changedFrom": "편성 변경 후 새 시간: {{range}}, 이전 시작 시각 {{before}}. 조정했어요.",
+        "dst_gap": "이 녹화 시간이 서머타임 시작 또는 종료 전환에 걸려요. 새 시각 기준으로 {{range}}을(를) 녹화해요."
+      },
+      "profiles": {
+        "title": "내 프로필들의 녹화",
+        "intro": "연령 제한이 있는 프로필의 녹화가 여기에 표시돼요. 연령 제한이 없는 프로필의 녹화는 비공개로 남아요.",
+        "toProfiles": "프로필",
+        "noPlay": "재생하려면 내 프로필에도 실시간 TV가 있어야 해요.",
+        "noPlayBody": "보기와 삭제는 할 수 있어서 저장 공간을 비울 수 있어요.",
+        "scheduled_other": "{{count, number}}개 예약됨",
+        "caption": "{{name}}의 녹화",
+        "plannedCaption": "{{name}}의 예약",
+        "noRecordings": "{{name}} 프로필에는 녹화가 없어요.",
+        "noScheduled": "예약이 없어요.",
+        "readOnly": "예약은 {{name}} 본인만 변경할 수 있어요.",
+        "empty": "{{names}} 프로필에는 녹화가 없어요.",
+        "playLabel": "“{{title}}” 재생",
+        "deleteLabel": "“{{title}}” 삭제"
+      },
+      "sizeSoFar": "지금까지 {{size}}"
     }
   }
 }
