@@ -3233,7 +3233,8 @@
           "scheduledNamed": "Zeitplan «{{name}}»",
           "automatic": "Automatisch",
           "preload": "Vorgeladen",
-          "check": "Prüfung"
+          "check": "Prüfung",
+          "recording": "Aufnahme"
         },
         "viewers_one": "{{count}} Zuschauer",
         "viewers_other": "{{count}} Zuschauer",
@@ -5585,7 +5586,8 @@
         "audiobook": "Hörbuch",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Live-TV"
+        "live": "Live-TV",
+        "recording": "Aufnahme"
       },
       "partial": {
         "streams": "Wiedergaben fehlen in der Liste, bis die Anfrage wieder gelingt.",
@@ -5594,6 +5596,7 @@
       "facts": {
         "device": "Gerät",
         "quality": "Qualität",
+        "technique": "Technik",
         "reason": "Grund",
         "format": "Format",
         "source": "Quelle",
@@ -5670,7 +5673,17 @@
         "stopConfirm": "Radio beenden",
         "stopped": "Radio von {{profile}} beendet."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Private Aufnahme",
+        "hint": "Titel, Sender und Zeit siehst du nicht.",
+        "stopBody": "Die Wiedergabe der privaten Aufnahme stoppt auf dem Gerät innert Sekunden. Die Aufnahme selbst bleibt."
+      },
+      "technique": {
+        "direct": "Direktweg",
+        "transcode": "Umwandlung",
+        "transcodeTo": "Umwandlung, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasts",
@@ -9928,7 +9941,9 @@
         "wish_review": "Wünsche: Freigabe nötig",
         "help": "Wofür eine Nachricht kommt.",
         "helpAdmin": "Wofür eine Nachricht kommt. «Fehler» und «Wünsche: Freigabe nötig» gibt es nur für Administratoren.",
-        "live_reminder": "Live-TV: Erinnerungen"
+        "live_reminder": "Live-TV: Erinnerungen",
+        "live_recording_done": "Live-TV: Aufnahme fertig",
+        "live_recording_failed": "Live-TV: Aufnahme fehlgeschlagen"
       },
       "unavailable": {
         "body": "Der Hauptbenutzer richtet diesen Kanal in der Verwaltung unter Integrationen ein.",

@@ -175,6 +175,56 @@ describe('admin streams (W-6)', () => {
     expect(within(lena).queryByRole('progressbar')).toBeNull();
   });
 
+  it('shows the playback of a recording as «Private Aufnahme»: no title, channel or source values (LA-21)', async () => {
+    const recording: AdminStream = {
+      id: 'ps-rec',
+      accountEmail: 'familie@example.test',
+      profileName: 'Anna',
+      device: { id: 'dev-9', name: 'Wohnzimmer-TV' },
+      itemTitle: 'Testsendung Alpha',
+      kind: 'live_recording',
+      mode: 'transcode',
+      hardware: true,
+      quality: '720p',
+      startedAt: '2026-10-20T08:20:00Z',
+      lastActivityAt: '2026-10-20T08:30:00Z',
+    };
+    const { calls } = mockApi(
+      routes(() => [recording], {
+        'DELETE /admin/streams/ps-rec': () => new Response(null, { status: 204 }),
+      }),
+    );
+    renderApp('/admin/streams');
+    const tile = await screen.findByRole('article', { name: 'Anna: Private Aufnahme' });
+    expect(within(tile).getByRole('heading', { level: 3 })).toHaveTextContent('Private Aufnahme');
+    expect(within(tile).getByText('Aufnahme')).toBeVisible();
+    expect(within(tile).getByText('familie@example.test')).toBeVisible();
+    expect(within(tile).getByText('Wohnzimmer-TV')).toBeVisible();
+    expect(within(tile).getByText('Umwandlung, 720p')).toBeVisible();
+    expect(within(tile).getByText('Titel, Sender und Zeit siehst du nicht.')).toBeVisible();
+    // Never the title, even when a server sent one, and no mode pill with the encoder.
+    expect(screen.queryByText(/Testsendung Alpha/)).toBeNull();
+    expect(within(tile).queryByText(/Transcode/)).toBeNull();
+    // It counts to the group «Live-TV».
+    const user = userEvent.setup();
+    await user.click(
+      within(screen.getByRole('toolbar', { name: 'Nach Art filtern' })).getByRole('button', {
+        name: /^Live-TV/,
+      }),
+    );
+    expect(screen.getByRole('article', { name: 'Anna: Private Aufnahme' })).toBeVisible();
+    await user.click(within(tile).getByRole('button', { name: 'Stream von Anna beenden' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Stream von Anna beenden?' });
+    expect(dialog).toHaveTextContent('Die Wiedergabe der privaten Aufnahme stoppt');
+    expect(dialog).not.toHaveTextContent('Testsendung Alpha');
+    await user.click(within(dialog).getByRole('button', { name: 'Stream beenden' }));
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'DELETE' && call.path === '/admin/streams/ps-rec'),
+      ).toBe(true),
+    );
+  });
+
   it('names why a stream is not played directly, in the words of the stream info (concept 14, 7.1)', async () => {
     mockApi(
       routes(() => [

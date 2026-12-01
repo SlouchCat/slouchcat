@@ -3233,7 +3233,8 @@
           "scheduledNamed": "Schedule “{{name}}”",
           "automatic": "Automatic",
           "preload": "Preloaded",
-          "check": "Check"
+          "check": "Check",
+          "recording": "Recording"
         },
         "viewers_one": "{{count}} viewer",
         "viewers_other": "{{count}} viewers",
@@ -5585,7 +5586,8 @@
         "audiobook": "Audiobook",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Live TV"
+        "live": "Live TV",
+        "recording": "Recording"
       },
       "partial": {
         "streams": "Playbacks are missing from the list until the request succeeds again.",
@@ -5594,6 +5596,7 @@
       "facts": {
         "device": "Device",
         "quality": "Quality",
+        "technique": "Technique",
         "reason": "Reason",
         "format": "Format",
         "source": "Source",
@@ -5670,7 +5673,17 @@
         "stopConfirm": "Stop the radio",
         "stopped": "Radio of {{profile}} stopped."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Private recording",
+        "hint": "You do not see its title, channel or time.",
+        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays."
+      },
+      "technique": {
+        "direct": "Direct",
+        "transcode": "Transcode",
+        "transcodeTo": "Transcode, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasts",
@@ -9928,7 +9941,9 @@
         "wish_review": "Wishes: approval needed",
         "help": "What a message is sent for.",
         "helpAdmin": "What a message is sent for. “Errors” and “Wishes: approval needed” are for administrators only.",
-        "live_reminder": "Live TV: reminders"
+        "live_reminder": "Live TV: reminders",
+        "live_recording_done": "Live TV: recording finished",
+        "live_recording_failed": "Live TV: recording failed"
       },
       "unavailable": {
         "body": "The main user sets up this channel in the administration under Integrations.",
