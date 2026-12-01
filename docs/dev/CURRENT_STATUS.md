@@ -11,6 +11,56 @@ läuft. Baufreigabe der Stufe H am selben Tag, gebaut direkt nach 1a und vor 1b 
 Reihenfolge 0, 1a, H, 1b, 2 bis 6. Die Stufen L, W und E haben keine Baufreigabe; für sie gilt dasselbe wie für
 ein Nicht-Ziel.
 
+### Übersicht: wo der Bau steht (1. Dezember 2026)
+
+Reihenfolge der Stufen: 0, 1a, H, 1b, 2, 3, 4, 5, 6. Jede gebaute Stufe hat ihren Pull Request, ihren
+Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, Auslegungen und «Not covered»).
+
+| Stufe | Inhalt | Stand | Pull Request, Merge | Vertrag, Kandidat |
+|---|---|---|---|---|
+| 0 | Regeln und Grundlagen (Hülle, Schwärzung, Lint-Riegel, Simulator) | **gemergt** 29. November 2026 | #251 | kein Vertrag, kein Release |
+| 1a | Sender schauen | **gemergt** 29. November 2026 | #252, Versionen #253 | 1.46.0, `v1.46.0` |
+| H | Quellen im Heimnetz, UDP, RTP, Multicast | **gemergt** 30. November 2026 | #254 | 1.47.0, `v1.47.0` |
+| 1b | Senderverwaltung erweitert (Gruppen, Massenbearbeitung, Duplikate, Logos, Zeitplan) | **gemergt** 30. November 2026 | #255 | 1.48.0, `v1.48.0` |
+| 2 | Programmzeitschrift | **gemergt** 30. November 2026 | #256 | 1.49.0, `v1.49.0` |
+| 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
+| 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
+| 5 | Aufnahmen | **im Bau** (Zweig `claude/live-tv-aufnahmen`, Worktree `lt-5`, nicht gepusht): Server verdrahtet, Web und TV-App gebaut, Handy-App im Bau (ungesicherte Änderungen im Worktree, Stand 1. Dezember 2026 11:30) | noch keiner | 1.52.0 vorbereitet, Migration 00099, ADR 0053 |
+| 6 | Serien und wiederkehrende Aufnahmen | **freigegeben, nicht begonnen** (braucht Stufe 5) | – | – |
+| L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
+
+**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3 und 4 sind in `main` und als Kandidaten `v1.46.0` bis `v1.51.0`
+getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App-Ausgaben liegen in `main`,
+aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
+24. November 2026, beide ohne Live-TV).
+
+**Daran:** Stufe 5 «Aufnahmen» in der Bau-Session. Offen vor dem Pull Request: Handy-App fertig bauen
+(P17 bis P19), die 20 Sprachen prüfen (P16), unabhängige Reviews (Code, Sicherheit, Gestaltung),
+Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf Marcos Wort, dev nur mit
+`--keep-data` und nach Ankündigung. Danach Stufe 6.
+
+**Was fehlt, über alle Stufen:**
+
+- **Nichts davon ist freigegeben oder abgenommen.** «latest» ist seit dem 29. November 2026 das Release 1.45.1
+  ohne Live-TV; `v1.46.0` bis `v1.51.0` sind Vorabversionen (Kandidaten, jeder ersetzt den vorigen). Die
+  Abnahme am Kandidaten auf test (Konzept 29, Stufe 4) und die Freigabe mit `promote.yml` stehen für jede
+  Live-TV-Stufe aus; produktiv (CT 190) hat kein Live-TV.
+- **Nur gegen den Simulator geprüft.** Keine echte IPTV-Quelle, kein echter Fernseher, kein Pixel, keine
+  Netzspeicher, keine vollen Datenträger, keine Langläufe; Safari, iPhone und iPad ungeprüft (E-28-12 (b)).
+  Die Messungen der Stufe V und die Messreihen je Stufe sind gestrichen (29. November 2026); was fehlt,
+  steht je Stufe unter «Not covered».
+- **Landlock auf pve2:** sehr wahrscheinlich nicht aktiv. Auf dev, test und produktiv gibt es darum nur den
+  Direktweg ohne Live-Umwandlung («Eindämmung nicht verfügbar»). Boot-Parameter und Neustart des Hosts nur auf
+  Marcos Wort (offen seit dem 29. November 2026); arm64 bleibt ohne Hülle.
+- **Fragen an Marco aus dem Bau** (blockieren nicht): Stufe 3 («Offen für Marco»: Wert 6 aus 00096, Dauer 10 s
+  in `AK-L-092`, Zustand bei einziger ausgeschalteter Quelle, fehlende Schnittstelle), Stufe 4 («Fragen an
+  Marco»: Untergrenze der Reserve, «Zurück zu Live» an der Pille, «Nicht mehr fragen», Segmente über 10 s),
+  Stufe 5 (Widersprüche X-1 bis X-8 im Eintrag des Zweigs).
+- **App-Releases mit Live-TV:** Handy-App und TV-App brauchen je ein gebündeltes Release und Marcos Signatur,
+  bevor Live-TV auf einem Gerät geprüft werden kann.
+- **Nach Stufe 6:** die Stufen L, W und E nur nach eigener Baufreigabe.
+
+
 - **Baufreigabe der Stufe H (29. November 2026, vierter Nachtrag zu Frage 37):** Marco auf die Frage nach einer
   Testquelle für dev: «Nimm dir die init7 Kanäle»; dann gewählt «Ja, H gleich nach 1a» und «Landlock vorbereiten»
   (die Hauptsession bereitet auf pve2 den Boot-Parameter vor; pve2 startet nicht neu ohne Marcos Wort). Nicht
