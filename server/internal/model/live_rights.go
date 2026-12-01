@@ -7,10 +7,12 @@ import "slices"
 // effective only when both are on. No age check enters it (LTV-015.01, A-5): the age limit decides
 // only the factory setting of a new profile, through the one definition AgeLimited.
 
-// Values of Profile.LiveCapped (contract ProfileLiveCapped): tv since stage 1a, timeshift since stage 4.
+// Values of Profile.LiveCapped (contract ProfileLiveCapped): tv since stage 1a, timeshift since stage
+// 4, recordings since stage 5.
 const (
-	LiveCappedTV        = "tv"
-	LiveCappedTimeshift = "timeshift"
+	LiveCappedTV         = "tv"
+	LiveCappedTimeshift  = "timeshift"
+	LiveCappedRecordings = "recordings"
 )
 
 // Reasons of LiveRights without TV (contract LiveRightsReason).
@@ -52,14 +54,18 @@ func LiveTimeshiftOf(accountTV, profileTV, accountTimeshift, profileTimeshift bo
 	return LiveRightsOf(accountTV, profileTV).TV && accountTimeshift && profileTimeshift
 }
 
-// LiveRights is the right «Live-TV» and, with it, «Timeshift» of the active profile; without a
-// profile nothing is allowed (reason profile_not_allowed).
+// LiveRights is the right «Live-TV» and, with it, «Timeshift» and «Aufnahmen» of the active profile;
+// without a profile nothing is allowed (reason profile_not_allowed). ProfileRecordings is the page
+// LS-14 of the primary profile: it needs no own «Live-TV» (A-12), only an account with a profile
+// with an age limit today (Account.HasAgeLimitedProfile, set by package auth).
 func (s Session) LiveRights() LiveRights {
 	if !s.HasProfile() {
 		return LiveRights{Reason: LiveReasonProfileNotAllowed}
 	}
 	r := LiveRightsOf(s.Account.CanLiveTV, s.Profile.CanLiveTV)
 	r.Timeshift = LiveTimeshiftOf(s.Account.CanLiveTV, s.Profile.CanLiveTV, s.Account.CanLiveTimeshift, s.Profile.CanLiveTimeshift)
+	r.Recordings = LiveRecordOf(s.Account.CanLiveTV, s.Profile.CanLiveTV, s.Account.CanLiveRecord, s.Profile.CanLiveRecord)
+	r.ProfileRecordings = s.IsPrimary() && s.Account.HasAgeLimitedProfile
 	return r
 }
 

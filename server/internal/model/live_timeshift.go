@@ -41,9 +41,13 @@ type LiveTimeshift struct {
 // LiveSessionActions are the controls the player may offer (rule 12).
 type LiveSessionActions struct {
 	Pause bool // pause and seek: only with a session buffer
+	// Record: the player may offer «Aufnehmen» (stage 5): the right «Aufnahmen», a live session and
+	// no running instant recording of the profile on this channel.
+	Record bool
 }
 
-// The one storage role of the API (W-6): another role (recordings, startbuffer) is not found.
+// The storage role of the session buffers. Since stage 5 (contract 1.52.0) the API knows
+// LiveStorageRoleRecordings too; startbuffer is not found (E-28-10 (b)).
 const LiveStorageRoleTimeshift = "timeshift"
 
 // LiveConflictNoLocation: updateLiveStorageLocation while the location has no row, because its
@@ -66,7 +70,10 @@ const LiveStorageReportMedia = "media"
 
 // LiveStorageLocation is the location of a role with its health and its use (LA-16).
 type LiveStorageLocation struct {
-	Role         string
+	Role string
+	// Status is LiveStorageActive or, for an earlier location «Aufnahmen» that still holds
+	// recordings, LiveStorageReadOnly (stage 5); empty counts as active.
+	Status       string
 	Path         string
 	FSType       string // statfs type name (ext4, xfs, btrfs, tmpfs …); empty = unknown
 	Health       string
@@ -74,13 +81,13 @@ type LiveStorageLocation struct {
 	LastCheck    time.Time // zero = not checked yet
 	FreeBytes    int64
 	TotalBytes   int64
-	UsedBytes    int64 // the session buffers on this location
+	UsedBytes    int64 // the session buffers or the recordings on this location
 	ReserveBytes int64 // the reserve in force on the volume
 	// Reserve is the reserve the administrator set (LTV-019.13); nil while the location is not set
 	// up.
 	Reserve  *LiveStorageReserve
 	CapBytes int64 // the cap in force over all session buffers
-	Buffers  int   // running session buffers
+	Buffers  int   // running session buffers (role timeshift)
 	// CapReached: in the last two minutes the cap left no room for a piece or a new buffer.
 	CapReached bool
 	// NotResponding: the file system does not answer (a network share that hangs). The numbers are
@@ -106,12 +113,18 @@ type LiveStorageOrphans struct {
 	TimeshiftBytes   int64
 	TimeshiftBuffers int
 	LastCleanup      time.Time // zero = never
+	// RecordingFiles and RecordingBytes are files in the location «Aufnahmen» without a row (stage
+	// 5): only counted, deleted only on deleteLiveOrphanRecordingFiles (E-28-45 (A)).
+	RecordingFiles int
+	RecordingBytes int64
 }
 
 // LiveStorage is the answer of getLiveStorage: sums only, no buffer per profile or channel.
 type LiveStorage struct {
 	Locations []LiveStorageLocation
 	Orphans   LiveStorageOrphans
+	// Accounts is the use of the location «Aufnahmen» per account (stage 5); nil for timeshift.
+	Accounts []LiveStorageAccount
 }
 
 // LiveStorageCandidate is a writable mounted folder the location may move to (rule 4: no free
