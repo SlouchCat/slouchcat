@@ -714,6 +714,11 @@ ein Nicht-Ziel.
     einem früheren Ort, die Speicherseite unter «Puffer» und `usedBytes` nur die des aktuellen Orts; nach einem
     Wechsel können beide Zahlen also eine Weile verschieden sein. Die Meldung «Speicher» nennt «seit {{time}}» nur
     die Uhrzeit, ohne Datum (Review L-7, nicht geändert): Sie geht innert Minuten nach dem Ereignis hinaus.
+    **Restrisiko (Nachprüfung P9, N-4, hingenommen):** `storage.Manager.Close` wartet nicht auf ein `Cleaned`, das
+    seine Prüfung schon hinter sich hat. Bricht `pool.Close` nach 5 s ab und kommt das Aufräumen eines früheren Orts
+    genau vor `space.Close` an der Prüfung vorbei, kann sein Schreiben nach dem Schliessen der Datenbank landen. Dann
+    steht nur «database is closed» im Log; die Zeile bleibt, der nächste Start räumt erneut auf, Daten gehen keine
+    verloren.
     Einzelheiten in ADR 0052.
   - **Stand der Abnahmekriterien, ehrlich:** `AK-L-128` erfüllt nur im Rahmen von Marcos Entscheid (Puffer enden,
     wenn 5 Minuten je Puffer nicht passen); der Zwischenfall «5 Minuten passen, das nächste Stück nicht» ist eine
