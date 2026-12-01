@@ -12302,7 +12302,7 @@
         "keepLast_few": "Хранить последние {{count, number}} серии",
         "keepLast_many": "Хранить последние {{count, number}} серий",
         "keepLast_other": "Хранить последние {{count, number}} серии",
-        "keepAlways_one": "Всегда хранить эту серию (не учитывается в последних {{count, number}})",
+        "keepAlways_one": "Всегда хранить эту серию (не входит в число последних: {{count, number}})",
         "keepAlways_few": "Всегда хранить эту серию (не учитывается в последних {{count, number}})",
         "keepAlways_many": "Всегда хранить эту серию (не учитывается в последних {{count, number}})",
         "keepAlways_other": "Всегда хранить эту серию (не учитывается в последних {{count, number}})"
@@ -12360,8 +12360,8 @@
       "keepLast_few": "хранить {{count, number}}",
       "keepLast_many": "хранить {{count, number}}",
       "keepLast_other": "хранить {{count, number}}",
-      "firstRunOnly": "только новые серии",
-      "firstRunOnlyLabel": "Только новые серии",
+      "firstRunOnly": "только премьеры",
+      "firstRunOnlyLabel": "Только премьеры",
       "firstRun": {
         "hint": "Пропускает передачи, которые программа помечает как повтор. Передача без этой пометки записывается.",
         "locked": "Программа не помечает повторы на этом канале."
@@ -12423,7 +12423,7 @@
         "label": "Хранить",
         "all": "все",
         "allEpisodes": "все серии",
-        "last_one": "последние {{count, number}}",
+        "last_one": "последнюю {{count, number}}",
         "last_few": "последние {{count, number}}",
         "last_many": "последние {{count, number}}",
         "last_other": "последние {{count, number}}",
