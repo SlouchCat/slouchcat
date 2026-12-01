@@ -108,6 +108,10 @@ func (s *Service) expandOne(ctx context.Context, ruleID string) error {
 		}
 		now := s.o.Clock.Now()
 		in, err := s.ruleInput(ctx, s.read, r, now)
+		if errors.Is(err, errUnknownZone) {
+			s.o.Logger.WarnContext(ctx, "live recording rule not planned: zone unknown", "rule_id", ruleID, "tz", r.TZ)
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -173,14 +177,21 @@ func ruleOf(r liveq.LiveRecordingRule) Rule {
 		CreatedAt: ms(r.CreatedAt), UpdatedAt: ms(r.UpdatedAt)}
 }
 
-// location is the zone of a rule (11 3.5, Z-15), the zone of the server for a rule without one.
-func (s *Service) location(r Rule) *time.Location {
-	if r.TZ != "" {
-		if l, err := time.LoadLocation(r.TZ); err == nil {
-			return l
-		}
+// errUnknownZone: the zone of a rule cannot be loaded; the rule plans nothing rather than count its
+// weekdays and times in another zone (review M-6).
+var errUnknownZone = errors.New("dvr: zone of the rule unknown")
+
+// location is the zone of a rule (11 3.5, Z-15), the zone of the server for a rule without one, and
+// errUnknownZone for a zone that cannot be loaded.
+func (s *Service) location(r Rule) (*time.Location, error) {
+	if r.TZ == "" {
+		return s.o.Location, nil
 	}
-	return s.o.Location
+	l, err := time.LoadLocation(r.TZ)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errUnknownZone, err)
+	}
+	return l, nil
 }
 
 // ruleIn is what a plan needs from outside the rows of the rule: the visible channels, the zone and,
@@ -202,7 +213,11 @@ const seriesHorizon = 60 * 24 * time.Hour
 
 // ruleInput reads the input of a plan; for a series the guide is asked outside any transaction.
 func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now time.Time) (ruleIn, error) {
-	in := ruleIn{loc: s.location(r), channels: map[int64]chanInfo{}}
+	loc, err := s.location(r)
+	if err != nil {
+		return ruleIn{}, err
+	}
+	in := ruleIn{loc: loc, channels: map[int64]chanInfo{}}
 	rows, err := q.DvxChannels(ctx)
 	if err != nil {
 		return ruleIn{}, fmt.Errorf("list live channels: %w", err)

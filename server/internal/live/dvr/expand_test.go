@@ -165,6 +165,24 @@ func TestDvrExpandRecurringClockChange(t *testing.T) {
 	}
 }
 
+// M-6 of the review of expand (AK-L-134): on a server in UTC a recurring rule counts in the zone it was
+// created in (Europe/Zurich), and a rule whose zone cannot be loaded plans nothing instead of falling
+// back to the zone of the server.
+func TestDvrExpandRuleZone(t *testing.T) {
+	r := newDvxRig(t, func(o *dvr.ServiceOptions) { o.Location = time.UTC })
+	zurich := r.rule(dvxRule{kind: dvr.RuleRecurring, weekdays: 127, startMinute: 21 * 60, dur: 30})
+	r.expand(zurich)
+	if rows := r.rows(zurich); len(rows) == 0 || !rows[0].start.Equal(at(0, 21, 0)) {
+		t.Fatalf("appointments in Zurich %+v", rows)
+	}
+	unknown := r.rule(dvxRule{id: "01KB0000000000000000RULE02", kind: dvr.RuleRecurring, weekdays: 127, startMinute: 22 * 60, dur: 30,
+		tz: "Testzone/Unbekannt"})
+	r.expand(unknown)
+	if rows := r.rows(unknown); len(rows) != 0 {
+		t.Fatalf("a rule of an unknown zone planned %d appointments", len(rows))
+	}
+}
+
 // 11 3.5, Z-10, Z-16: a recurring rule plans 14 days ahead on its weekdays; a changed start time moves
 // its scheduled appointments in place (same row, rev + 1); a weekday it drops takes its appointments
 // along.
