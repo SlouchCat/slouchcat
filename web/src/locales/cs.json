@@ -12360,8 +12360,8 @@
       "keepLast_few": "uchovat {{count, number}}",
       "keepLast_many": "uchovat {{count, number}}",
       "keepLast_other": "uchovat {{count, number}}",
-      "firstRunOnly": "jen nové díly",
-      "firstRunOnlyLabel": "Jen nové díly",
+      "firstRunOnly": "jen premiéry",
+      "firstRunOnlyLabel": "Jen premiéry",
       "firstRun": {
         "hint": "Vynechá pořady, které program označuje jako reprízu. Pořad bez tohoto označení se nahraje.",
         "locked": "Program u tohoto kanálu reprízy neoznačuje."
