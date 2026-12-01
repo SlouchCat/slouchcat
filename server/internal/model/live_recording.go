@@ -194,10 +194,12 @@ const (
 	EventLiveRecordingFailed = "live_recording_failed"
 )
 
-// The job types of stage 5 (15 LA-23, interpretation Z-18).
+// The job types of stage 5 (15 LA-23, interpretation Z-18) and of stage 6: JobLiveDVRExpand plans
+// the appointments of the rules, daily after livetv.epg.reconcile and on events (11 2.1).
 const (
 	JobLiveDVRRetention = "livetv.dvr.retention"
 	JobLiveDVRPurge     = "livetv.dvr.purge"
+	JobLiveDVRExpand    = "livetv.dvr.expand"
 )
 
 // LiveRecordingActions is what the active profile may do with a row; the server decides (rule 12,
