@@ -400,6 +400,7 @@ func TestDvrExpandMissingAndChannels(t *testing.T) {
 	id := r.rule(dvxRule{})
 	r.expand(id)
 	r.series.Set(dvxAiring(1, at(1, 20, 15), 45))
+	r.guideUntil(1, 3, 0)
 	r.expand(id)
 	if got := starts(r.rows(id)); !slices.Equal(got, []time.Time{at(1, 20, 15)}) {
 		t.Fatalf("after the programme left %v", got)
@@ -415,6 +416,21 @@ func TestDvrExpandMissingAndChannels(t *testing.T) {
 	r.expand(id)
 	if rows := r.rows(id); len(rows) != 1 || rows[0].channel != 2 {
 		t.Fatalf("after the move to channel 2 %+v", rows)
+	}
+}
+
+// M-3 of the review of expand (09 6.3): when the programme data of a channel shrink to fewer days, an
+// appointment past their end stays; one whose programme left data that reach past it goes.
+func TestDvrExpandShorterHorizon(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45), dvxAiring(1, at(1, 22, 0), 45), dvxAiring(1, at(5, 20, 15), 45))
+	id := r.rule(dvxRule{})
+	r.expand(id)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45))
+	r.guideUntil(1, 2, 6) // the data now end on day 2 at 06:00
+	r.expand(id)
+	if got, want := starts(r.rows(id)), []time.Time{at(1, 20, 15), at(5, 20, 15)}; !slices.Equal(got, want) {
+		t.Fatalf("appointments %v, want %v", got, want)
 	}
 }
 

@@ -190,6 +190,10 @@ type ruleIn struct {
 	channels map[int64]chanInfo // the visible channels
 	airings  []SeriesAiring
 	reruns   map[int64]bool
+	// covered tells, for the scheduled appointments of a stored series on visible channels, whether
+	// the programme data of the channel reach past their programme (misfit). It is read with the
+	// guide, before the transaction of expand.
+	covered map[progAt]bool
 }
 
 // seriesHorizon bounds the airings a series reads: it plans as far as the programme data go (11
@@ -222,6 +226,23 @@ func (s *Service) ruleInput(ctx context.Context, q *liveq.Queries, r Rule, now t
 	}
 	if in.reruns, err = s.o.Series.MarksReruns(ctx, ids); err != nil {
 		return ruleIn{}, fmt.Errorf("live series reruns: %w", err)
+	}
+	if r.ID == "" || s.o.Programmes == nil {
+		return in, nil
+	}
+	appts, err := q.DvxRuleRows(ctx, nstr(r.ID))
+	if err != nil {
+		return ruleIn{}, fmt.Errorf("list live recordings of a rule: %w", err)
+	}
+	in.covered = map[progAt]bool{}
+	for _, row := range appts {
+		k := progAt{row.ChannelID.Int64, row.ProgStartUtc.Int64}
+		if _, visible := in.channels[k.channel]; row.State != StateScheduled || !row.ProgStartUtc.Valid || !visible {
+			continue
+		}
+		if _, done := in.covered[k]; !done {
+			in.covered[k] = s.dataBeyond(ctx, k.channel, ms(k.start))
+		}
 	}
 	return in, nil
 }

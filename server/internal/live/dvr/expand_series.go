@@ -233,8 +233,8 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 
 	// The appointments the rule has: kept unless they no longer fit (11 2.1). A row whose pre-roll
 	// began, a row that is not unique any more and a row on a channel that is not visible now (DR-16)
-	// stay; a row on a channel whose programme data are not known yet stays too (nothing may be
-	// concluded, 09 6.3).
+	// stay; a row whose programme data do not reach past it stays too (nothing may be concluded, 09
+	// 6.3).
 	var kept []RuleAppointment
 	for _, row := range rows {
 		if row.State != StateScheduled && row.State != StateSuspended {
@@ -242,7 +242,7 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 		}
 		airing, isMatched := matched[row.ID]
 		if row.State == StateScheduled && !remove[row.ID] && !isMatched && recordingOf(row).WriteStart().After(now) &&
-			row.ProgMatchState.String != model.LiveRecMatchAmbiguous && s.misfit(ctx, r, in, row) {
+			row.ProgMatchState.String != model.LiveRecMatchAmbiguous && s.misfit(r, in, row) {
 			remove[row.ID] = true
 		}
 		if remove[row.ID] {
@@ -289,9 +289,10 @@ func (s *Service) pickAiring(r Rule, in ruleIn, group []SeriesAiring, hasRow fun
 }
 
 // misfit reports whether a scheduled row of a series that no airing is no longer fits: on a channel
-// that is not the rule's any more, or on a visible channel of the rule whose programme data are known
-// and no longer hold the programme in the filters (Z-6, Z-10).
-func (s *Service) misfit(ctx context.Context, r Rule, in ruleIn, row liveq.LiveRecording) bool {
+// that is not the rule's any more, or on a visible channel of the rule whose programme data reach past
+// the start of its programme and no longer hold it in the filters (Z-6, Z-10). Programme data that end
+// earlier, or are not known, conclude nothing (09 6.3, review M-3).
+func (s *Service) misfit(r Rule, in ruleIn, row liveq.LiveRecording) bool {
 	ch := row.ChannelID.Int64
 	if !r.AllChannels && ch != r.ChannelID {
 		return true
@@ -299,10 +300,18 @@ func (s *Service) misfit(ctx context.Context, r Rule, in ruleIn, row liveq.LiveR
 	if _, visible := in.channels[ch]; !visible {
 		return false // DR-16: the appointment stays and fails when due, channel_unavailable
 	}
-	if s.o.Programmes == nil || !row.ProgStartUtc.Valid {
-		return true
+	return in.covered[progAt{ch, row.ProgStartUtc.Int64}]
+}
+
+// progAt is the programme of an appointment by channel and start in the guide.
+type progAt struct{ channel, start int64 }
+
+// dataBeyond reports whether the programme data of a channel reach past at: a programme starts or
+// ends after it. A channel without programme data, or whose data are not known yet, has none.
+func (s *Service) dataBeyond(ctx context.Context, channelID int64, at time.Time) bool {
+	progs, ok, err := s.o.Programmes.Window(ctx, channelID, at.Add(-maxProgramme), at.Add(maxProgramme))
+	if err != nil || !ok {
+		return false
 	}
-	ps := ms(row.ProgStartUtc.Int64)
-	_, _, err := s.o.Programmes.Window(ctx, ch, ps.Add(-time.Minute), ps.Add(time.Minute))
-	return err == nil
+	return slices.ContainsFunc(progs, func(p Programme) bool { return p.Start.After(at) || p.Stop.After(at) })
 }

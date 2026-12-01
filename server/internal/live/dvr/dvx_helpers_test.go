@@ -251,3 +251,16 @@ func (r *dvxRig) change(ruleID, set string) {
 	r.clock.Jump(time.Millisecond)
 	r.exec(`UPDATE live_recording_rules SET `+set+`, updated_at = ? WHERE id = ?`, r.clock.Now().UnixMilli(), ruleID)
 }
+
+// guideUntil gives channel programme data until the local day and hour after dvwT0 (Programmes.Window
+// of the rig): a programme of an hour that ends then.
+func (r *dvxRig) guideUntil(channel int64, days, hour int) {
+	r.progs.mu.Lock()
+	defer r.progs.mu.Unlock()
+	if r.progs.channels == nil {
+		r.progs.channels = map[int64][]dvr.Programme{}
+	}
+	end := at(days, hour, 0)
+	r.progs.channels[channel] = append(r.progs.channels[channel], dvr.Programme{Start: end.Add(-time.Hour), Stop: end,
+		Title: "Testsendung Fueller", TitleNorm: "testsendung fueller"})
+}
