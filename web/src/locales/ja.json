@@ -10996,13 +10996,13 @@
       "upcomingTitle": "次の予約",
       "noUpcoming": "現在、番組表に予約はありません。",
       "limitReached": "予約はこの後も追加されます。",
-      "skippedTitle": "スキップ",
+      "skippedTitle": "スキップされた放送",
       "noSkipped": "スキップされたものはありません。",
       "skippedLine": "{{what}}：{{reason}}",
       "editLabel": "「{{title}}」を変更",
       "endAction": "終了",
       "endLabel": "「{{title}}」を終了",
-      "readOnly": "このルールは表示のみできます。",
+      "readOnly": "このルールは閲覧のみ可能です。",
       "empty": {
         "series": "シリーズ録画はありません。",
         "seriesBody": "番組を開いて「シリーズを録画」を選んでください。",
@@ -11025,13 +11025,13 @@
         "none": "曜日を1つ以上選んでください。"
       },
       "window": {
-        "label": "時間帯",
+        "label": "時間枠",
         "hint": "番組の開始時刻が基準です。深夜0時をまたぐ設定もできます。",
         "any": "いつでも",
         "between": "特定の時間帯のみ",
         "from": "開始",
         "to": "終了",
-        "invalid": "時間帯には異なる2つの時刻を選んでください。"
+        "invalid": "時間枠には異なる2つの時刻を選んでください。"
       },
       "keep": {
         "label": "保存",
