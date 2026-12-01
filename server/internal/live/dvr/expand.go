@@ -26,14 +26,14 @@ const expandTries = 3
 var errRuleChanged = errors.New("dvr: rule changed during expand")
 
 // Expand is the job livetv.dvr.expand (key dvr-expand): the appointments of every active rule, and
-// the left-out appointments whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
+// the cancelled appointments without data whose time is over go (07 9, W-17). It runs after livetv.epg.reconcile,
 // daily, and never at the same time as reconcile (rulesMu, Z-24). A rule that fails is logged; the
 // others are planned.
 func (s *Service) Expand(ctx context.Context) error {
 	s.rulesMu.Lock()
 	defer s.rulesMu.Unlock()
-	if _, err := s.write.DvxDropSkipped(ctx, liveq.DvxDropSkippedParams{Now: nint(s.o.Clock.Now().UnixMilli())}); err != nil {
-		return fmt.Errorf("drop left-out live recordings: %w", err)
+	if _, err := s.write.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(s.o.Clock.Now().UnixMilli())}); err != nil {
+		return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
 	}
 	ids, err := s.read.DvxActiveRules(ctx)
 	if err != nil {
@@ -259,6 +259,7 @@ type newAppointment struct {
 	RuleAppointment
 	channel chanInfo
 	title   string
+	free    string // an ended row with the key that bars nothing: its key goes to r:<id> first
 }
 
 // selectPlan computes the plan of r and the writes that make the rows of the rule match it, reading
@@ -317,8 +318,8 @@ func changeable(row liveq.LiveRecording, r Rule, newCoreStart, now time.Time) bo
 }
 
 // writePlan writes w in the transaction of q: first the rows that go (their keys are free then),
-// then the new times, then the new appointments; and the left-out appointments of the rule whose
-// time is over go.
+// then the new times, then the new appointments; and the cancelled appointments of the rule without
+// data whose time is over go.
 func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ruleWrites, now time.Time) error {
 	nowMs := now.UnixMilli()
 	for _, id := range w.remove {
@@ -346,6 +347,11 @@ func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ru
 			return fmt.Errorf("get owner of a live recording rule: %w", err)
 		}
 		for _, n := range w.insert {
+			if n.free != "" {
+				if _, err := q.DvxFreeKey(ctx, liveq.DvxFreeKeyParams{ID: n.free, RuleID: nstr(r.ID)}); err != nil {
+					return fmt.Errorf("free key of a live recording of a rule: %w", err)
+				}
+			}
 			id := newID(now)
 			arg := liveq.DvxInsertParams{ID: id, ProfileID: nint(r.ProfileID), AccountID: nint(r.AccountID), OwnerAgeLimited: limited,
 				ChannelID: nint(n.channel.ID), ChannelName: n.channel.Name, RuleID: nstr(r.ID), RuleKey: nstr(n.Key),
@@ -372,8 +378,8 @@ func (s *Service) writePlan(ctx context.Context, q *liveq.Queries, r Rule, w *ru
 			w.changed = append(w.changed, id)
 		}
 	}
-	if _, err := q.DvxDropSkipped(ctx, liveq.DvxDropSkippedParams{Now: nint(nowMs), RuleID: r.ID}); err != nil {
-		return fmt.Errorf("drop left-out live recordings: %w", err)
+	if _, err := q.DvxDropCancelled(ctx, liveq.DvxDropCancelledParams{Now: nint(nowMs), RuleID: r.ID}); err != nil {
+		return fmt.Errorf("drop cancelled live recordings of rules: %w", err)
 	}
 	return nil
 }

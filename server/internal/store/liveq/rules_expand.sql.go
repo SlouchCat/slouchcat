@@ -111,23 +111,47 @@ func (q *Queries) DvxChannels(ctx context.Context) ([]DvxChannelsRow, error) {
 	return items, nil
 }
 
-const dvxDropSkipped = `-- name: DvxDropSkipped :execrows
+const dvxDropCancelled = `-- name: DvxDropCancelled :execrows
 DELETE FROM live_recordings
-WHERE kind = 'rule' AND state = 'cancelled' AND cancel_reason = 'skipped' AND bytes = 0
+WHERE kind = 'rule' AND state = 'cancelled' AND bytes = 0
   AND core_end + post_minutes * 60000 <= ?1
   AND (?2 IS NULL OR rule_id = ?2)
   AND NOT EXISTS (SELECT 1 FROM live_recording_parts p WHERE p.recording_id = live_recordings.id)
 `
 
-type DvxDropSkippedParams struct {
+type DvxDropCancelledParams struct {
 	Now    sql.NullInt64
 	RuleID interface{}
 }
 
-// The appointments a profile left out go once their appointment is over (07 3.9, 9, W-17): of one
-// rule, or of every rule with a null rule_id.
-func (q *Queries) DvxDropSkipped(ctx context.Context, arg DvxDropSkippedParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, dvxDropSkipped, arg.Now, arg.RuleID)
+// The cancelled appointments of the rules without data go once their appointment is over (07 3.9,
+// 9, W-17): the ones the profile left out (skipped) and the ones of a deleted or merged channel or a
+// revoked right. With rule_id only those of that rule, without it those of every rule, also of a
+// rule that ended with keep (rule_id null).
+func (q *Queries) DvxDropCancelled(ctx context.Context, arg DvxDropCancelledParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dvxDropCancelled, arg.Now, arg.RuleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const dvxFreeKey = `-- name: DvxFreeKey :execrows
+UPDATE live_recordings SET rule_key = 'r:' || id
+WHERE id = ?1 AND rule_id = ?2 AND kind = 'rule' AND rule_key NOT GLOB 'r:*'
+  AND (state IN ('failed', 'incomplete') OR (state = 'cancelled' AND cancel_reason <> 'skipped' AND bytes = 0))
+`
+
+type DvxFreeKeyParams struct {
+	ID     string
+	RuleID sql.NullString
+}
+
+// An ended appointment of a rule whose key bars nothing hands it back before a new appointment takes
+// it (review M-2, interpretation Z-3): failed, incomplete, or cancelled without data and not left
+// out by the profile. It keeps its row until its own time is over.
+func (q *Queries) DvxFreeKey(ctx context.Context, arg DvxFreeKeyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dvxFreeKey, arg.ID, arg.RuleID)
 	if err != nil {
 		return 0, err
 	}

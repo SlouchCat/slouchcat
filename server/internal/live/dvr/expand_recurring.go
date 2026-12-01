@@ -106,11 +106,15 @@ func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time)
 			p.Skipped = append(p.Skipped, RuleSkip{Airing: SeriesAiring{ChannelID: r.ChannelID,
 				Programme: Programme{Start: start, Stop: start.Add(dur), Title: r.Name}}, Reason: SkipByProfile})
 			continue
-		case ok, !newStart:
-			continue // it ended, or its pre-roll began (Z-1)
+		case ok && recorded(row), !newStart:
+			continue // it holds the day, or the pre-roll began (Z-1)
+		}
+		free := ""
+		if ok {
+			free = row.ID // failed, incomplete or cancelled without data: no bar (review M-2)
 		}
 		if visible {
-			fresh = append(fresh, newAppointment{RuleAppointment: appt, channel: ch, title: r.Name})
+			fresh = append(fresh, newAppointment{RuleAppointment: appt, channel: ch, title: r.Name, free: free})
 		}
 	}
 	for _, row := range rows {

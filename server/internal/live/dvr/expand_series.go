@@ -59,6 +59,14 @@ func weekdayBit(d time.Weekday) uint8 { return 1 << ((int(d) + 6) % 7) }
 // living reports whether a row of a rule is an appointment or a running recording.
 func living(state string) bool { return isAppointment(state) || isRunning(state) }
 
+// recorded reports whether an ended row of a rule bars its key: it holds the episode (completed,
+// being deleted, or cancelled with data). A failed or incomplete one hands its key back (Z-3), and a
+// cancelled one without data that the profile did not leave out (the channel was deleted or merged,
+// the right was revoked) bars nothing: a later airing of the episode is planned (11 2.4, review M-2).
+func recorded(row liveq.LiveRecording) bool {
+	return row.State == StateCompleted || row.State == StateDeleting || (row.State == StateCancelled && row.Bytes > 0)
+}
+
 // rowMarks are the marks of the programme a row records, within its source.
 func rowMarks(row liveq.LiveRecording, r Rule) []markKey {
 	if !row.EpgSourceID.Valid {
@@ -186,19 +194,21 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 			matched[row.ID] = &a
 			continue
 		}
+		free := ""
 		if row, ok := byKey[key]; ok {
 			switch {
 			case living(row.State):
 				matched[row.ID] = nil // the same episode: reconcile moves it, expand leaves it (RD-09)
 				skip(a, SkipAlreadyScheduled)
+				continue
 			case row.State == StateCancelled && Reason(row.CancelReason.String) == CancelSkipped:
 				skip(a, SkipByProfile)
-			case row.State == StateCompleted || row.State == StateIncomplete || row.State == StateDeleting:
+				continue
+			case recorded(row):
 				skip(a, SkipAlreadyRecorded)
-			default:
-				skip(a, SkipAlreadyScheduled)
+				continue
 			}
-			continue
+			free = row.ID // its key is no bar (review M-2): it goes to r:<id> before the new one
 		}
 		switch {
 		case nearAmbiguous(a):
@@ -218,7 +228,7 @@ func (s *Service) planSeries(ctx context.Context, r Rule, in ruleIn, rows []live
 			claimed[m] = true
 		}
 		fresh = append(fresh, newAppointment{RuleAppointment: RuleAppointment{Key: key, ChannelID: a.ChannelID, CoreStart: a.Start,
-			CoreEnd: a.Stop, Airing: &a}, channel: in.channels[a.ChannelID], title: a.Title})
+			CoreEnd: a.Stop, Airing: &a}, channel: in.channels[a.ChannelID], title: a.Title, free: free})
 	}
 
 	// The appointments the rule has: kept unless they no longer fit (11 2.1). A row whose pre-roll

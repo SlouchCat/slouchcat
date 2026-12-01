@@ -288,6 +288,66 @@ func TestDvrExpandAmbiguousAndMoved(t *testing.T) {
 	}
 }
 
+// M-2 of the review of expand (11 2.4): the tombstone of a channel cancels the appointments of a series
+// on all channels there (channel_deleted); a later airing of such an episode on another channel is
+// planned, so is one of a failed episode (Z-3); a completed episode stays recorded. The cancelled row
+// without data goes once its time is over.
+func TestDvrExpandFreedKeys(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.channel(2, "Testkanal 2", 0)
+	id := r.rule(dvxRule{all: true})
+	r.ruleRow("01KB00000000000000000GONE1", id, "ns:1:0.4.", at(1, 20, 15), "exact", "0.4.")
+	r.exec(`UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'channel_deleted', channel_id = NULL
+		WHERE id = '01KB00000000000000000GONE1'`)
+	r.ruleRow("01KB00000000000000000FAIL2", id, "ns:1:0.5.", at(-1, 20, 15), "exact", "0.5.")
+	r.exec(`UPDATE live_recordings SET state = 'failed', fail_reason = 'source_unreachable' WHERE id = '01KB00000000000000000FAIL2'`)
+	r.ruleRow("01KB00000000000000000DONE2", id, "ns:1:0.6.", at(-2, 20, 15), "exact", "0.6.")
+	r.exec(`UPDATE live_recordings SET state = 'completed', bytes = 10 WHERE id = '01KB00000000000000000DONE2'`)
+	r.series.Set(dvxAiring(2, at(3, 20, 15), 45, ns(0, 4)), dvxAiring(2, at(4, 20, 15), 45, ns(0, 5)),
+		dvxAiring(2, at(5, 20, 15), 45, ns(0, 6)))
+	r.expand(id)
+	var planned []time.Time
+	for _, x := range r.rows(id) {
+		if x.state == dvr.StateScheduled {
+			planned = append(planned, x.start)
+		}
+	}
+	if want := []time.Time{at(3, 20, 15), at(4, 20, 15)}; !slices.Equal(planned, want) {
+		t.Fatalf("planned %v, want %v", planned, want)
+	}
+	if k := r.column("01KB00000000000000000GONE1", "rule_key").String; k != "r:01KB00000000000000000GONE1" {
+		t.Fatalf("key of the cancelled row %q", k)
+	}
+	r.clock.Jump(2 * 24 * time.Hour)
+	if err := r.svc.Expand(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if r.stateOf("01KB00000000000000000GONE1") != "" || r.stateOf("01KB00000000000000000FAIL2") != dvr.StateFailed {
+		t.Fatal("after its time the cancelled row stays, or the failed one went")
+	}
+}
+
+// M-2 for a recurring rule: the day of an appointment the merge of its channel cancelled is planned
+// again; a day the profile left out is not.
+func TestDvrExpandRecurringFreedKey(t *testing.T) {
+	r := newDvxRig(t, nil)
+	id := r.rule(dvxRule{kind: dvr.RuleRecurring, weekdays: 127, startMinute: 21 * 60, dur: 30})
+	r.expand(id)
+	rows := r.rows(id)
+	r.exec(`UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'merged', rev = rev + 1 WHERE id = ?`, rows[0].id)
+	r.exec(`UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'skipped', rev = rev + 1 WHERE id = ?`, rows[1].id)
+	r.expand(id)
+	var days []string
+	for _, x := range r.rows(id) {
+		if x.state == dvr.StateScheduled && (x.key == rows[0].key || x.key == rows[1].key) {
+			days = append(days, x.key)
+		}
+	}
+	if !slices.Equal(days, []string{rows[0].key}) {
+		t.Fatalf("planned again %v, want %v", days, rows[0].key)
+	}
+}
+
 // dvxChangingGuide is the guide of a test that changes the rule while expand reads the airings.
 type dvxChangingGuide struct {
 	*dvrtest.Series

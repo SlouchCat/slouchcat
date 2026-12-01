@@ -80,14 +80,24 @@ SET core_start = @core_start, core_end = @core_end, pre_minutes = @pre_minutes, 
     expected_bytes = sqlc.narg('expected_bytes'), rev = rev + 1, updated_at = @now
 WHERE id = @id AND rule_id = @rule_id AND state = 'scheduled' AND core_start - pre_minutes * 60000 > @now;
 
--- name: DvxDropSkipped :execrows
--- The appointments a profile left out go once their appointment is over (07 3.9, 9, W-17): of one
--- rule, or of every rule with a null rule_id.
+-- name: DvxDropCancelled :execrows
+-- The cancelled appointments of the rules without data go once their appointment is over (07 3.9,
+-- 9, W-17): the ones the profile left out (skipped) and the ones of a deleted or merged channel or a
+-- revoked right. With rule_id only those of that rule, without it those of every rule, also of a
+-- rule that ended with keep (rule_id null).
 DELETE FROM live_recordings
-WHERE kind = 'rule' AND state = 'cancelled' AND cancel_reason = 'skipped' AND bytes = 0
+WHERE kind = 'rule' AND state = 'cancelled' AND bytes = 0
   AND core_end + post_minutes * 60000 <= @now
   AND (sqlc.narg('rule_id') IS NULL OR rule_id = sqlc.narg('rule_id'))
   AND NOT EXISTS (SELECT 1 FROM live_recording_parts p WHERE p.recording_id = live_recordings.id);
+
+-- name: DvxFreeKey :execrows
+-- An ended appointment of a rule whose key bars nothing hands it back before a new appointment takes
+-- it (review M-2, interpretation Z-3): failed, incomplete, or cancelled without data and not left
+-- out by the profile. It keeps its row until its own time is over.
+UPDATE live_recordings SET rule_key = 'r:' || id
+WHERE id = @id AND rule_id = @rule_id AND kind = 'rule' AND rule_key NOT GLOB 'r:*'
+  AND (state IN ('failed', 'incomplete') OR (state = 'cancelled' AND cancel_reason <> 'skipped' AND bytes = 0));
 
 -- name: DvxRetireKey :execrows
 -- The key of an appointment that ended failed or incomplete goes back (interpretation Z-3): r:<id>,
