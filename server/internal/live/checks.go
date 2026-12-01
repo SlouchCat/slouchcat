@@ -1,9 +1,11 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"hash/maphash"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,7 +24,11 @@ import (
 //     check off);
 //   - a channel with the strategy «zeitgesteuert» before its window (checkLead, 30 min);
 //   - every other visible channel only when the administrator turned idle_check_others on, then at
-//     most once a day per channel in the night window (02:00 to 05:00, interpretation Z-7).
+//     most once a day per channel in the night window (02:00 to 05:00, interpretation Z-7);
+//   - since stage 5 a channel with a recording that starts writing within 24 hours (AK-L-092 (2),
+//     interpretation Z-14): like a favourite, with its interval and under the same caps. Its check
+//     is stored with the reason favorite (live_channel_checks.reason knows no other value; the
+//     table is the one of stage 3).
 //
 // A channel is never checked again before idle_check_hours passed since its last check, whatever
 // the reason, and the other channels never before 24 hours. So with the factory value every channel
@@ -85,6 +91,10 @@ type checker struct {
 	cfg     model.LiveConfig
 	favs    []checkChannel
 	others  []checkChannel
+	// recs are the channels with a recording soon and when it starts writing (stage 5), under
+	// recMu: the monitor reads them beside the checks.
+	recMu sync.Mutex
+	recs  []recordingChannel
 
 	// the next start of a window per schedule, computed once per plan of the reception and again
 	// when it passed (review of stage 3, S5)
@@ -224,6 +234,15 @@ func (c *checker) load(now time.Time) {
 	c.cfg = cfg
 	c.favs, c.others = nil, nil
 	st := s.k.mon.store
+	var recs []recordingChannel
+	if rs, ok := st.(recordingCheckStore); ok {
+		if recs, err = rs.recordings(ctx, now, now.Add(recordingCheckAhead)); err != nil && ctx.Err() == nil {
+			s.log.Warn("live check recordings", "err", err)
+		}
+		c.recMu.Lock()
+		c.recs = recs
+		c.recMu.Unlock()
+	}
 	if cfg.IdleCheckHours <= 0 || st == nil {
 		return
 	}
@@ -246,11 +265,49 @@ func (c *checker) load(now time.Time) {
 	if c.favs, err = st.favorites(ctx); err != nil && ctx.Err() == nil {
 		s.log.Warn("live check favourites", "err", err)
 	}
+	c.favs = withRecordings(c.favs, recs)
 	if cfg.CheckOthers && c.night(now) {
 		if c.others, err = st.channels(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("live check channels", "err", err)
 		}
 	}
+}
+
+// recordingCheckAhead is how far ahead a recording makes its channel deserve a check (AK-L-092 (2)).
+const recordingCheckAhead = 24 * time.Hour
+
+// withRecordings adds the channels with a recording soon to the favourites, each once, in the order
+// of their id like the favourites.
+func withRecordings(favs []checkChannel, recs []recordingChannel) []checkChannel {
+	if len(recs) == 0 {
+		return favs
+	}
+	have := map[int64]bool{}
+	for _, f := range favs {
+		have[f.id] = true
+	}
+	for _, r := range recs {
+		if !have[r.id] && r.source != 0 {
+			have[r.id] = true
+			favs = append(favs, r.checkChannel)
+		}
+	}
+	slices.SortFunc(favs, func(a, b checkChannel) int { return cmp.Compare(a.id, b.id) })
+	return favs
+}
+
+// soon returns the channels whose recording starts writing within recordingSoon or runs past its
+// start (the outage report of 11 11), from the last read of the candidates.
+func (c *checker) soon(now time.Time) map[int64]bool {
+	c.recMu.Lock()
+	defer c.recMu.Unlock()
+	out := map[int64]bool{}
+	for _, r := range c.recs {
+		if r.start.Sub(now) <= recordingSoon {
+			out[r.id] = true
+		}
+	}
+	return out
 }
 
 // night reports whether now is in the night window of the check of the other channels.
