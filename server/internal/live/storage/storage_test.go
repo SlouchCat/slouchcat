@@ -905,3 +905,22 @@ func TestStorageCloseWaitsForReports(t *testing.T) {
 		t.Errorf("Cleaned after Close deleted a row: %d of %d left", len(rows2), len(rows))
 	}
 }
+
+// The minute check also asks whether a media folder or /config came to cover the location since it
+// was chosen (review of P8/P9, L-6): then it is unwritable and gets no probe; once that is undone
+// it is ready again.
+func TestStorageCheckMediaFolderLater(t *testing.T) {
+	r := newRig(t).start()
+	if l := r.check(); l.Health != HealthReady {
+		t.Fatalf("health %s at the start", l.Health)
+	}
+	media := r.media
+	r.set(func() { r.media = r.cache })
+	if l := r.check(); l.Health != HealthUnwritable {
+		t.Errorf("location below a media folder: health %s, want unwritable", l.Health)
+	}
+	r.set(func() { r.media = media })
+	if l := r.check(); l.Health != HealthReady {
+		t.Errorf("after the media folder went: health %s, want ready", l.Health)
+	}
+}

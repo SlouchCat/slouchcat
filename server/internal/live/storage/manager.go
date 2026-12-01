@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -376,6 +377,12 @@ func (m *Manager) examine(ctx context.Context, loc Location) (e examined, err er
 	if f.info.dev != e.dev {
 		return e, errNotMounted // unmounted since verify: no probe there
 	}
+	// A library or the folder browser may have come to cover the location since it was chosen:
+	// then the server writes nothing there any more, not even the probe (10 10.2, review L-6).
+	if err := m.mediaNow(ctx, loc.Path); err != nil {
+		e.health = HealthUnwritable
+		return e, err
+	}
 	switch err = m.probe(ctx, f); {
 	case noSpace(err):
 		e.health = HealthFull
@@ -385,6 +392,24 @@ func (m *Manager) examine(ctx context.Context, loc Location) (e examined, err er
 		e.health = spaceHealth(loc, e.free, e.total)
 	}
 	return e, err
+}
+
+// errMediaFolder: the location lies in a media folder or in /config, or holds one.
+var errMediaFolder = errors.New("live storage: the location is a media folder or /config now")
+
+// mediaNow reports errMediaFolder when path shares a folder with a media root or /config. The
+// media roots come from the database; when they cannot be read the check of the setting up stands.
+func (m *Manager) mediaNow(ctx context.Context, path string) error {
+	media, err := m.mediaRoots(ctx)
+	if err != nil {
+		m.o.Logger.WarnContext(ctx, "live storage: media folders not read", "err", err)
+		return nil
+	}
+	mounts, _ := m.o.Mounts() // without the table shares compares the paths only
+	if slices.ContainsFunc(append(media, m.o.ConfigDir), func(d string) bool { return shares(path, d, mounts) }) {
+		return errMediaFolder
+	}
+	return nil
 }
 
 // save writes what the checks found of the location in use. Called under setMu.
