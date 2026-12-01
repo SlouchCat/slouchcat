@@ -274,7 +274,9 @@ func uniqueViolation(err error) bool {
 // appointments to the channel that stays or cancelled them in its transaction (07 7.4, 10.4); the
 // planner reads them again. A recording that runs on it ends now and keeps its parts, «completed»
 // or «incomplete» (07 10.4); a merge never meets one, it is refused while a channel given up records.
-func (s *Service) ChannelGone(ctx context.Context, channelID int64) {
+// It returns at once: the planner reads the rows in goroutines of its own, so the listener of the
+// catalogue (OnChannelChange) never waits for the database (review of the wiring of stage 5, L-5).
+func (s *Service) ChannelGone(_ context.Context, channelID int64) {
 	var planned, running []string
 	s.mu.Lock()
 	for id, e := range s.entries {
@@ -288,10 +290,14 @@ func (s *Service) ChannelGone(ctx context.Context, channelID int64) {
 		}
 	}
 	s.mu.Unlock()
-	for _, id := range planned {
-		if err := s.Replan(ctx, id); err != nil {
-			s.o.Logger.WarnContext(ctx, "replan live recording of a deleted channel", "recording_id", id, "err", err)
-		}
+	if len(planned) > 0 {
+		s.spawn(func(ctx context.Context) {
+			for _, id := range planned {
+				if err := s.Replan(ctx, id); err != nil {
+					s.o.Logger.WarnContext(ctx, "replan live recording of a deleted channel", "recording_id", id, "err", err)
+				}
+			}
+		})
 	}
 	for _, id := range running {
 		s.spawn(func(ctx context.Context) {

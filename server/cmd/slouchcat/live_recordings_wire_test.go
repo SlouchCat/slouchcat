@@ -118,6 +118,25 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 			t.Errorf("the location «Aufnahmen» has no %s (storage.Options)", f)
 		}
 	}
+	if n := st.FieldByName("Notifier"); !n.IsNil() && n.Elem().IsNil() {
+		t.Error("the location «Aufnahmen» has a nil notifier in its interface (storage.Options.Notifier)")
+	}
+	// The use per account comes from the recording service (LA-16): a finished recording of the owner
+	// shows at the location.
+	owner, profile, err := authSvc.CreateOwner(ctx, "aufnahmen@example.test", "aufnahmen-0815", "de")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Write.ExecContext(ctx, `INSERT INTO live_recordings (id, kind, profile_id, account_id, owner_age_limited,
+		channel_name, core_start, core_end, pre_minutes, post_minutes, title, state, bytes, created_at, updated_at, ended_at)
+		VALUES ('01KBWIRE0REC00000000000001', 'manual', ?, ?, 0, 'Fiktiv Eins', 1, 3600001, 0, 0, 'Testsendung Alpha', 'completed',
+		3000000, 1, 1, 3600001)`, profile.ID, owner.ID); err != nil {
+		t.Fatal(err)
+	}
+	if used, err := lt.recordingStorage.Storage(ctx); err != nil || len(used.Accounts) != 1 || used.Accounts[0].AccountID != owner.ID ||
+		used.Accounts[0].UsedBytes != 3000000 {
+		t.Errorf("use per account at the location: %+v %v, want the owner with 3 MB (storage.Options.Accounts)", used.Accounts, err)
+	}
 
 	// The planner, quota and access: started, with every option of main.
 	svc := reflect.ValueOf(lt.recordings).Elem()
@@ -173,18 +192,37 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	if viewer.FieldByName("rights").Elem().FieldByName("rec").IsNil() {
 		t.Error("the rights do not reach the recordings (Rights.WithRecordings)")
 	}
-	if reflect.ValueOf(lt.reminders).Elem().FieldByName("reconciled").Len() != 1 {
-		t.Error("livetv.epg.reconcile does not reconcile the recordings (reminder.Service.OnReconcile)")
+	// The hooks are exactly the functions whose effect their tests show (review of the wiring, M-A):
+	// the code of a method value or a closure is the same for every receiver, so a stand-in differs.
+	same := func(v reflect.Value, want any) bool {
+		return v.Kind() == reflect.Func && !v.IsNil() && v.Pointer() == reflect.ValueOf(want).Pointer()
+	}
+	if rc := reflect.ValueOf(lt.reminders).Elem().FieldByName("reconciled"); rc.Len() != 1 || !same(rc.Index(0), lt.recordings.Reconcile) {
+		t.Error("livetv.epg.reconcile does not reconcile the recordings (reminder.Service.OnReconcile(dvr.Service.Reconcile))")
+	}
+	if !same(o.FieldByName("EndPlayback"), lt.viewer.Sessions.EndRecording) {
+		t.Error("a deleted recording does not end its sessions (dvr.ServiceOptions.EndPlayback = Sessions.EndRecording)")
+	}
+	if n := o.FieldByName("Notifier"); !n.IsNil() && n.Elem().IsNil() {
+		t.Error("the recording service has a nil notifier in its interface (dvr.ServiceOptions.Notifier)")
 	}
 	// The stream management, the mapping of the guide and the recordings hear a channel change.
-	if n := reflect.ValueOf(lt.manage).Elem().FieldByName("chanFns").Len(); n != 3 {
-		t.Errorf("%d listeners of a channel change, want 3 with the recordings (ChannelGone)", n)
+	fns := reflect.ValueOf(lt.manage).Elem().FieldByName("chanFns")
+	gone := false
+	for i := range fns.Len() {
+		gone = gone || same(fns.Index(i), liveChannelGone(nil))
+	}
+	if fns.Len() != 3 || !gone {
+		t.Errorf("%d listeners of a channel change, want 3 with liveChannelGone of the recordings", fns.Len())
 	}
 	a := reflect.ValueOf(authSvc).Elem()
 	for _, f := range []string{"liveRecordChanged", "liveProfileDeleting", "liveAccountDeleting", "profilePinReplaced"} {
 		if a.FieldByName(f).IsNil() {
 			t.Errorf("auth has no hook %s", f)
 		}
+	}
+	if !same(a.FieldByName("profilePinReplaced"), livePinReplaced(nil, nil)) {
+		t.Error("a replaced PIN does not end the live playback (auth.WithProfilePinReplaced(livePinReplaced))")
 	}
 
 	// The shutdown: the planner stops, then the streams end and run returns (11 12).
@@ -205,5 +243,20 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	}
 	if !reflect.ValueOf(lt.recordingStorage).Elem().FieldByName("m").Elem().FieldByName("closed").Bool() {
 		t.Error("the location «Aufnahmen» was not closed at the shutdown (storage.Recordings.Close)")
+	}
+
+	// The media folders reach the location (10 10.2, 11 10.1): a second start whose folder browser
+	// opens the cache finds the location «Aufnahmen» in a media folder and writes nothing there.
+	cfg.BrowseRoots = []string{cfg.CacheDir}
+	second, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: jobs.NewRegistry(queue, log),
+		playback: playback.New(db, log), auth: authSvc, admin: admin.New(db, authSvc, lib, keyring, nil, os.Getenv, log),
+		notify: notify.New(db, visibility.New(db, log), log), language: "de", library: lib, zone: zone, zoneName: "Europe/Zurich",
+		recordingRoots: roots, log: log}, contain.Status{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = second.close() })
+	if health, _ := second.recordingStorage.Health(); health != "unwritable" {
+		t.Errorf("the location «Aufnahmen» below a media folder is %q, want unwritable (storage.Options.MediaRoots)", health)
 	}
 }

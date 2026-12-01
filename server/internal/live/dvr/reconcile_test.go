@@ -306,10 +306,12 @@ func TestReconcileRecordingChannelGone(t *testing.T) {
 	if parts := r.parts(run); len(parts) != 1 || parts[0].Bytes == 0 {
 		t.Fatalf("parts %+v", parts)
 	}
-	if _, _, ch, ok := r.svc.PlanOf(moved); !ok || ch != 2 {
-		t.Fatalf("moved appointment planned %v on channel %d", ok, ch)
-	}
-	if _, _, _, ok := r.svc.PlanOf(cancelled); ok {
-		t.Fatal("the cancelled appointment stays in the planner")
-	}
+	dvwWait(t, "the moved appointment planned on channel 2", func() bool {
+		_, _, ch, ok := r.svc.PlanOf(moved)
+		return ok && ch == 2
+	})
+	dvwWait(t, "the cancelled appointment out of the planner", func() bool {
+		_, _, _, ok := r.svc.PlanOf(cancelled)
+		return !ok
+	})
 }

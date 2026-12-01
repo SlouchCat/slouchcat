@@ -351,11 +351,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// livetv.epg.reconcile reconciles the recordings after the reminders (U-13), and a channel that
 	// became a tombstone (deleted, merged, deleted with its source) moves or ends its recordings.
 	rem.OnReconcile(dvrSvc.Reconcile)
-	cat.OnChannelChange(func(c catalog.ChannelChange) {
-		if c.Deleted {
-			dvrSvc.ChannelGone(context.Background(), c.ChannelID)
-		}
-	})
+	cat.OnChannelChange(liveChannelGone(dvrSvc))
 	containment := model.LiveContainment{Available: st.Available, Reason: transcode.ContainmentReason(st)}
 	la := live.NewAdmin(live.AdminOptions{Catalog: cat, Streams: streams, Sessions: sess, DB: d.db, Containment: containment, Share: share,
 		Network: liveNetworkMode(d.cfg.LiveNetwork), EPG: epgSvc, Timeshift: pool, Storage: space,
@@ -374,11 +370,7 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// playback of that profile (NF-5, interpretation Z-21: only live TV), ended_by revoked (Z-22).
 	d.auth.WithLiveRecordChanged(rights.RecordChanged).WithLiveProfileDeleting(dvrSvc.ProfileDeleting).
 		WithLiveAccountDeleting(dvrSvc.AccountDeleting).
-		WithProfilePinReplaced(func(ctx context.Context, _, profileID int64) {
-			if err := sess.EndProfile(ctx, profileID, ""); err != nil {
-				d.log.WarnContext(ctx, "live sessions of a profile with a replaced PIN", "profile_id", profileID, "err", err)
-			}
-		})
+		WithProfilePinReplaced(livePinReplaced(sess, d.log))
 	// The job types livetv.sources.refresh, livetv.sources.poll (the planner of the refresh on a
 	// schedule, stage 1b) and livetv.logo.fetch.
 	cat.RegisterJobs(d.registry)
