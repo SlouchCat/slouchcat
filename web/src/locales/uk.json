@@ -12302,7 +12302,7 @@
         "keepLast_few": "Зберігати останні {{count, number}} серії",
         "keepLast_many": "Зберігати останні {{count, number}} серій",
         "keepLast_other": "Зберігати останні {{count, number}} серії",
-        "keepAlways_one": "Завжди зберігати цю серію (не враховується в останніх {{count, number}})",
+        "keepAlways_one": "Завжди зберігати цю серію (не входить до числа останніх: {{count, number}})",
         "keepAlways_few": "Завжди зберігати цю серію (не враховується в останніх {{count, number}})",
         "keepAlways_many": "Завжди зберігати цю серію (не враховується в останніх {{count, number}})",
         "keepAlways_other": "Завжди зберігати цю серію (не враховується в останніх {{count, number}})"
@@ -12360,8 +12360,8 @@
       "keepLast_few": "зберігати {{count, number}}",
       "keepLast_many": "зберігати {{count, number}}",
       "keepLast_other": "зберігати {{count, number}}",
-      "firstRunOnly": "лише нові серії",
-      "firstRunOnlyLabel": "Лише нові серії",
+      "firstRunOnly": "лише прем’єри",
+      "firstRunOnlyLabel": "Лише прем’єри",
       "firstRun": {
         "hint": "Пропускає передачі, які програма позначає як повтор. Передачу без такої позначки буде записано.",
         "locked": "Програма не позначає повторів на цьому каналі."
@@ -12423,7 +12423,7 @@
         "label": "Зберігати",
         "all": "усі",
         "allEpisodes": "усі серії",
-        "last_one": "останні {{count, number}}",
+        "last_one": "останній {{count, number}}",
         "last_few": "останні {{count, number}}",
         "last_many": "останні {{count, number}}",
         "last_other": "останні {{count, number}}",
