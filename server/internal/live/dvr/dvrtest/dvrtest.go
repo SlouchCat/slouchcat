@@ -29,6 +29,7 @@ type Space struct {
 	current int64
 	missing map[int64]bool
 	full    map[int64]bool
+	refused map[int64]bool
 	// Free, when set, returns the free space above the reserve of a place; Room refuses a need
 	// above it.
 	Free   func(id int64) int64
@@ -46,7 +47,7 @@ func (s *Space) Add(id int64, dir string) dvr.Place {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.places == nil {
-		s.places, s.missing, s.full = map[int64]dvr.Place{}, map[int64]bool{}, map[int64]bool{}
+		s.places, s.missing, s.full, s.refused = map[int64]dvr.Place{}, map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
 	}
 	p := dvr.Place{ID: id, Root: root}
 	s.places[id], s.current = p, id
@@ -58,6 +59,14 @@ func (s *Space) SetMissing(id int64, on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.missing[id] = on
+}
+
+// Refuse makes OpenRoot refuse the place id while Place, Lookup and Room answer: the location
+// package in sandbox mode for a folder outside the cache (interpretation Z-2).
+func (s *Space) Refuse(id int64, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refused[id] = on
 }
 
 // SetFull makes the place id full (below its reserve) or frees it.
@@ -96,7 +105,7 @@ func (s *Space) Lookup(id int64) (dvr.Place, error) {
 func (s *Space) OpenRoot(p dvr.Place) (*os.Root, error) {
 	s.mu.Lock()
 	s.opened++
-	gone := s.missing[p.ID] || s.places[p.ID] != p
+	gone := s.missing[p.ID] || s.refused[p.ID] || s.places[p.ID] != p
 	s.mu.Unlock()
 	if gone {
 		return nil, fmt.Errorf("dvrtest: place %d: %w", p.ID, dvr.ErrStorageMissing)
@@ -443,8 +452,8 @@ func (c *Clock) AfterFunc(d time.Duration, f func()) func() bool {
 	}
 }
 
-// Advance moves both clocks by d and runs the timers that came due, in their order, each in a
-// goroutine of its own like time.AfterFunc.
+// Advance moves both clocks by d and runs the timers that came due, in their order, before it
+// returns (unlike time.AfterFunc, so a test knows they ran). A timer must not wait for the test.
 func (c *Clock) Advance(d time.Duration) {
 	c.mu.Lock()
 	c.wall = c.wall.Add(d)
@@ -465,7 +474,7 @@ func (c *Clock) Advance(d time.Duration) {
 	c.mu.Unlock()
 	sort.SliceStable(due, func(i, j int) bool { return due[i].at < due[j].at })
 	for _, t := range due {
-		go t.f()
+		t.f()
 	}
 }
 

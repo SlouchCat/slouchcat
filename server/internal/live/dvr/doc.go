@@ -45,7 +45,7 @@
 //
 //	NewRecorder(Options) *Recorder
 //	(*Recorder).Start(ctx, Job) (*Writer, error)   at the start of writing, after Streams.Hold
-//	(*Writer).Stop(end time.Time) (Result, error)  at the end of writing; closes the part and a running gap
+//	(*Writer).Stop(ctx, end) (Result, error)        at the end of writing; closes the part and a running gap
 //	(*Writer).Done() <-chan struct{}               the writer ended by itself (its hold ended)
 //	(*Recorder).Recover(ctx) ([]Recovered, error)  at the start, before the planner loads its list
 //	(*Recorder).Parts(ctx, recordingID) (*PartReader, error)
