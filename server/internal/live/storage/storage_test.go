@@ -851,3 +851,57 @@ func TestStorageMountInfo(t *testing.T) {
 		t.Fatalf("mount %d of / is not in the table", info.mountID)
 	}
 }
+
+// blockingNotifier holds every report until release closes.
+type blockingNotifier struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (b blockingNotifier) LiveStorageProblem(context.Context, string, string, int64, int64, time.Time) {
+	b.started <- struct{}{}
+	<-b.release
+}
+
+// Close at the shutdown (review of P8/P9, L-1): it waits for the report under way, starts none
+// afterwards, and a sweep of an earlier location that outlives the pool writes no row, so nothing
+// reaches the database after the server closed it.
+func TestStorageCloseWaitsForReports(t *testing.T) {
+	r := newRig(t).start()
+	b := blockingNotifier{started: make(chan struct{}, 4), release: make(chan struct{})}
+	r.m.o.Notifier = b
+	r.set(func() { r.free = 40 * gb })
+	r.check()
+	<-b.started
+	closed := make(chan struct{})
+	go func() {
+		r.m.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+		t.Fatal("Close returned while a report was under way")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(b.release)
+	<-closed
+	r.set(func() { r.now, r.free = r.now.Add(time.Hour), 400*gb })
+	r.check()
+	r.set(func() { r.now, r.free = r.now.Add(time.Hour), 40*gb })
+	r.check()
+	select {
+	case <-b.started:
+		t.Fatal("a report started after Close")
+	case <-time.After(100 * time.Millisecond):
+	}
+	// An earlier location left to clean up keeps its row after Close.
+	_, err := r.db.Write.ExecContext(t.Context(), `INSERT INTO live_storage_cleanup (path, marker_id, fs_type, left_at)
+		VALUES (?, '01KBFRZ0TSMARKER0000000009', 'ext4', 1)`, r.other)
+	must(t, err)
+	rows, err := liveq.New(r.db.Read).ListLiveStorageCleanup(t.Context())
+	must(t, err)
+	r.m.Cleaned(t.Context(), timeshift.Place{ID: rows[len(rows)-1].ID})
+	if rows2, _ := liveq.New(r.db.Read).ListLiveStorageCleanup(t.Context()); len(rows2) != len(rows) {
+		t.Errorf("Cleaned after Close deleted a row: %d of %d left", len(rows2), len(rows))
+	}
+}

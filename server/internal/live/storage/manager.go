@@ -108,6 +108,8 @@ type Manager struct {
 	left     map[int64]bool     // the ids of old with a row in live_storage_cleanup
 	buffers  Buffers
 	notified map[string]bool // what was reported in this event
+	closed   bool            // Close ran: no report starts, Cleaned writes no row
+	reports  sync.WaitGroup  // the reports to the Notifier under way
 
 	dirty chan struct{} // cur changed outside a check; Run saves it
 }
@@ -161,6 +163,17 @@ func (m *Manager) Start(ctx context.Context) error {
 	}
 	m.setLeft(rows)
 	return m.check(ctx)
+}
+
+// Close ends the Manager at the shutdown, after Run and after the pool closed: no report starts
+// any more, the reports under way reach the Notifier (each bounded by notifyTimeout), and a sweep
+// of an earlier location that outlives the pool keeps its row in the database for the next start.
+// The caller closes the database only afterwards.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	m.closed = true
+	m.mu.Unlock()
+	m.reports.Wait()
 }
 
 // Run checks the location every minute and saves what changed in between, until ctx ends.
@@ -420,8 +433,13 @@ func (m *Manager) reportLocked(free, total uint64) {
 	if m.o.Notifier == nil {
 		return
 	}
+	if m.closed {
+		return
+	}
 	reserve := reserveOf(m.cur, total)
+	m.reports.Add(1)
 	go func() {
+		defer m.reports.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
 		defer cancel()
 		m.o.Notifier.LiveStorageProblem(ctx, model.LiveStorageRoleTimeshift, health, toInt64(free), reserve, since)

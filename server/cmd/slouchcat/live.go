@@ -242,10 +242,13 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 	// loses every buffer folder of an earlier run, only under the own marker and only of the own
 	// pattern; earlier locations follow in the background. A missing location does not stop the
 	// start, it is a state of the location (10 10.3).
-	if c, err := pool.Sweep(ctx); err != nil {
+	switch c, err := pool.Sweep(ctx); {
+	case err != nil:
 		d.log.Warn("live timeshift: sweep at the start", "err", err)
-	} else if c.Buffers > 0 || c.NotResponding {
-		d.log.Info("live timeshift: sweep at the start", "buffers", c.Buffers, "bytes", c.Bytes, "not_responding", c.NotResponding)
+	case c.NotResponding: // the cleanup is not complete; the minute sweep tries again
+		d.log.Warn("live timeshift: sweep at the start incomplete, the location does not respond", "buffers", c.Buffers, "bytes", c.Bytes)
+	case c.Buffers > 0:
+		d.log.Info("live timeshift: sweep at the start", "buffers", c.Buffers, "bytes", c.Bytes)
 	}
 	// A change of a strategy, a schedule, the default, the switch of a source or the settings of
 	// preloading and monitoring takes effect within 5 s; a changed or tested source forgets what
@@ -348,8 +351,10 @@ func newLiveTV(ctx context.Context, d liveDeps, st contain.Status) (*liveTV, err
 			<-done
 			<-done
 			// Every buffer ends with the server; its files go within 5 s, the next start's sweep
-			// deletes the rest.
+			// deletes the rest. The location then waits for its reports and writes no row any more,
+			// so nothing reaches the database after serve closed it.
 			pool.Close()
+			space.Close()
 			// The reception clock stopped with streams.Run; the reports under way reach notify
 			// before the database closes.
 			alerts.Wait()

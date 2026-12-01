@@ -379,6 +379,7 @@ func newLiveServices(t testing.TB, f *vistest.Fixture, keys *secrets.Keyring, qu
 		}
 		if pool != nil {
 			pool.Close()
+			space.Close()
 		}
 		if alerts != nil {
 			alerts.Wait()

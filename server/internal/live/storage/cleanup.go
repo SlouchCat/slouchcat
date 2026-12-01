@@ -77,6 +77,12 @@ func (m *Manager) DoChecked(p timeshift.Place, fn func() error) error {
 // Cleaned forgets the earlier location p: it was checked, it holds nothing of its own, and no
 // buffer runs there (timeshift.Space). Without the database the row stays for the next sweep.
 func (m *Manager) Cleaned(ctx context.Context, p timeshift.Place) {
+	m.mu.Lock()
+	closed := m.closed
+	m.mu.Unlock()
+	if closed { // the shutdown: the database may close; the next start sweeps it again
+		return
+	}
 	if err := liveq.New(m.db.Write).DeleteLiveStorageCleanup(ctx, p.ID); err != nil {
 		m.o.Logger.WarnContext(ctx, "live storage: earlier location", "location_id", p.ID, "err", err)
 		return
