@@ -44,7 +44,8 @@ function fakes(start: RecordingStart = { kind: 'server' }, first: LiveSession = 
     output: vi.fn(() => Promise.resolve(session())),
     end: vi.fn(),
   } satisfies RecordingApi;
-  const engine: LiveEngine = {
+  // `satisfies` keeps the spies' own types: asserting on them is no unbound method.
+  const engine = {
     reportsLoads: true,
     load: vi.fn((...args: unknown[]) => void loads.push(args)),
     swap: vi.fn(),
@@ -55,7 +56,7 @@ function fakes(start: RecordingStart = { kind: 'server' }, first: LiveSession = 
     stop: vi.fn(),
     retry: vi.fn(),
     destroy: vi.fn(),
-  };
+  } satisfies LiveEngine;
   const video = document.createElement('video');
   const playback = new RecordingPlayback(
     RECORDING,
