@@ -44,9 +44,23 @@ func (e liveProblem) visit(w http.ResponseWriter) error {
 func (p problems) mapLiveError(w http.ResponseWriter, r *http.Request, err error) {
 	var conflict *model.LiveConflictError
 	var recConflict *model.LiveRecordingConflictError
+	var ruleConflict *model.LiveRuleConflictError
 	var tooFast *model.LiveTooFastError
 	var capacity *model.LiveCapacityError
 	switch {
+	case errors.As(err, &ruleConflict): // stage 6: changed with updatedAt, rule_exists with ruleId
+		body := problemBody(r, http.StatusConflict, "live_conflict", "The state of the rule does not allow this.", nil, nil)
+		reason := ruleConflict.Reason
+		body.Reason = &reason
+		if ruleConflict.RuleID != "" {
+			id := ruleConflict.RuleID
+			body.RuleId = &id
+		}
+		if !ruleConflict.UpdatedAt.IsZero() {
+			ext := map[string]int{"updatedAt": int(ruleConflict.UpdatedAt.UnixMilli())}
+			body.Extensions = &ext
+		}
+		p.send(w, http.StatusConflict, body)
 	case errors.As(err, &recConflict):
 		body := problemBody(r, http.StatusConflict, "live_conflict", "The state of the recording does not allow this.", nil, nil)
 		reason := recConflict.Reason

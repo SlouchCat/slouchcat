@@ -1,0 +1,435 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
+)
+
+// Contract tests of the rules of live TV, concept 28 stage 6 (contract 1.53.0, 08 2.5, 3.5, 3.6):
+// the registry entries of the 7 new operations (merged into profileRegistry, so
+// TestContractCoversEveryOperation and TestContractChildProfiles cover them), the shape of the
+// contract (AK-L-286 only additive, AK-L-178 no search word, person, team or free title, the
+// conflict rule_exists), x-visibility and x-clients (rule 7), and the handlers against the fake of
+// liverulefake_test.go: the same 404 without the right and for a foreign rule, the primary profile
+// reading only, the idempotent create (contract part of AK-L-330), 409 changed and rule_exists,
+// 422 after the right.
+
+func init() {
+	maps.Copy(profileRegistry, liveRuleProfileRegistry)
+}
+
+// liveRuleUnknown is a well-formed rule id that no rule has.
+const liveRuleUnknown = "01JFAKERVXE999999999999999"
+
+// liveRuleStub: the fixture has no rule service until package P7 of stage 6 wires the real one, so
+// every profile gets 501; P7 replaces it with liveRecStatus and radioStatus as for stage 5.
+func liveRuleStub(*vistest.Fixture, model.Profile) int { return http.StatusNotImplemented }
+
+// liveRuleProfileRegistry covers the scoped operations of stage 6.
+var liveRuleProfileRegistry = map[string]profileCall{
+	"listLiveRecordingRules": {contract: "GET /live/rules", path: "/live/rules?kind=series&limit=20", want: liveRuleStub},
+	"previewLiveRecordingRule": {contract: "POST /live/rules/preview", path: "/live/rules/preview",
+		body: `{"kind":"series","programmeRef":"` + liveNextRef + `"}`, want: liveRuleStub},
+	"createLiveRecordingRule": {contract: "POST /live/rules", path: "/live/rules",
+		body: `{"kind":"series","programmeRef":"9-1893456000000-00000000"}`, want: liveRuleStub},
+	"getLiveRecordingRule": {contract: "GET /live/rules/{ruleId}", path: "/live/rules/" + liveRuleUnknown, want: liveRuleStub},
+	"updateLiveRecordingRule": {contract: "PATCH /live/rules/{ruleId}", path: "/live/rules/" + liveRuleUnknown, body: `{"keepLast":2}`,
+		want: liveRuleStub},
+	"deleteLiveRecordingRule": {contract: "DELETE /live/rules/{ruleId}", path: "/live/rules/" + liveRuleUnknown + "?recordings=keep",
+		want: liveRuleStub},
+	"clearLiveRuleEpisodes": {contract: "DELETE /live/rules/{ruleId}/episodes", path: "/live/rules/" + liveRuleUnknown + "/episodes",
+		want: liveRuleStub},
+}
+
+// liveRuleOps are the 7 operations of stage 6 (08 2.5), all scoped with x-clients [app, tv].
+var liveRuleOps = []string{"listLiveRecordingRules", "previewLiveRecordingRule", "createLiveRecordingRule", "getLiveRecordingRule",
+	"updateLiveRecordingRule", "deleteLiveRecordingRule", "clearLiveRuleEpisodes"}
+
+func TestLiveRuleContractShape(t *testing.T) {
+	t.Parallel()
+	doc, _ := liveContract(t)
+	all := map[string]map[string]any{}
+	for path, item := range doc["paths"].(map[string]any) {
+		for method, raw := range item.(map[string]any) {
+			op, ok := raw.(map[string]any)
+			if !ok || op["operationId"] == nil {
+				continue
+			}
+			op["x-path"], op["x-method"] = path, method
+			all[fmt.Sprint(op["operationId"])] = op
+		}
+	}
+	// Rule 7, ADR 0040: x-visibility, x-clients and 426 of every new operation, tag live.
+	for _, id := range liveRuleOps {
+		op := all[id]
+		if op == nil {
+			t.Errorf("operation %s missing", id)
+			continue
+		}
+		responses, _ := op["responses"].(map[string]any)
+		_, has426 := responses["426"]
+		if op["x-visibility"] != "scoped" || !slices.Equal(clientList(op), []string{clientApp, clientTV}) || !has426 ||
+			fmt.Sprint(op["tags"]) != "[live]" {
+			t.Errorf("%s: x-visibility %v, x-clients %v, 426 %v, tags %v; want scoped, [app tv], 426, [live]", id, op["x-visibility"],
+				clientList(op), has426, op["tags"])
+		}
+	}
+	for id, codes := range map[string][]string{
+		"createLiveRecordingRule":  {"200", "201", "404", "422"}, // contract part of AK-L-330: the same rule again answers 200
+		"updateLiveRecordingRule":  {"200", "404", "409", "422"},
+		"deleteLiveRecordingRule":  {"204", "404"},
+		"clearLiveRuleEpisodes":    {"204", "404"},
+		"previewLiveRecordingRule": {"200", "404", "422"},
+		"listLiveRecordingRules":   {"200", "404", "422"},
+		"getLiveRecordingRule":     {"200", "404"},
+	} {
+		for _, code := range codes {
+			if all[id]["responses"].(map[string]any)[code] == nil {
+				t.Errorf("%s has no answer %s", id, code)
+			}
+		}
+	}
+	schema := func(name string) map[string]any {
+		s, _ := resolve(doc, "#/components/schemas/"+name).(map[string]any)
+		if s == nil {
+			t.Fatalf("schema %s missing", name)
+		}
+		return s
+	}
+	// AK-L-178 (contract part): no search word, person, team, ads or recommendation, no free title;
+	// a series comes from a programme (programmeRef), never from a text.
+	var words []string
+	for _, n := range []string{"LiveRuleCreate", "LiveRuleUpdate", "LiveRule", "LiveRulePreview"} {
+		words = append(words, propertyNames(doc, schema(n), 0)...)
+	}
+	for _, id := range liveRuleOps {
+		for _, raw := range asList(all[id]["parameters"]) {
+			if p, _ := raw.(map[string]any); p["name"] != nil {
+				words = append(words, fmt.Sprint(p["name"]))
+			}
+		}
+	}
+	for _, w := range words {
+		lw := strings.ToLower(w)
+		for _, bad := range []string{"keyword", "actor", "person", "team", "ads", "recommend", "suggest", "search", "query"} {
+			if strings.Contains(lw, bad) {
+				t.Errorf("a rule schema or parameter names %s (AK-L-178)", w)
+			}
+		}
+		if w == "q" || w == "title" || w == "titleNorm" {
+			t.Errorf("a rule schema or parameter has the free title field %s (AK-L-178)", w)
+		}
+	}
+	create := schema("LiveRuleCreate")["properties"].(map[string]any)
+	if _, ok := create["programmeRef"]; !ok {
+		t.Error("LiveRuleCreate has no programmeRef: a series starts from a chosen programme (09 7.3)")
+	}
+	for _, f := range []string{"tz", "endDate", "endAfter", "notTwice", "similar"} {
+		if _, ok := create[f]; ok {
+			t.Errorf("LiveRuleCreate has %s: no zone from the client (08 3.6), no end of the repetition, no «Folgen nicht doppelt» (14.1a)", f)
+		}
+	}
+	if got := fmt.Sprint(schema("LiveRuleKind")["enum"]); got != "[series recurring]" {
+		t.Errorf("LiveRuleKind %s, want [series recurring]", got)
+	}
+	reasons := fmt.Sprint(schema("LiveRuleSkipped")["properties"].(map[string]any)["reason"].(map[string]any)["enum"])
+	if reasons != "[already_recorded already_scheduled other_channel rule_limit by_profile]" {
+		t.Errorf("LiveRuleSkipped.reason %s", reasons)
+	}
+	// AK-L-286: every field stage 6 adds to an existing schema is optional; no required list changes.
+	for name, fields := range map[string][]string{"LiveRecordingBrief": {"ruleId", "ruleKind", "ruleName", "episodeReliable"},
+		"LiveRecordingRetention": {"keepLast"}, "LiveRecordingPage": {"series"}, "LiveProfileRecordings": {"rules"},
+		"LiveChannelUsage": {"rules"}, "Problem": {"ruleId"}} {
+		s := schema(name)
+		props, _ := s["properties"].(map[string]any)
+		for _, field := range fields {
+			if _, ok := props[field]; !ok {
+				t.Errorf("%s has no field %s", name, field)
+			}
+			if slices.Contains(asList(s["required"]), any(field)) {
+				t.Errorf("%s.%s is required; a field of stage 6 must be optional", name, field)
+			}
+		}
+	}
+	for name, want := range map[string]string{"LiveRecordingBrief": "[id kind state rev title channelName start createdAt actions retention]",
+		"LiveRecordingPage": "[items total offset counts]", "LiveProfileRecordings": "[profileId name count bytes]",
+		"LiveChannelUsage": "[favorites]", "LiveRecordingRetention": "[mode]"} {
+		if got := fmt.Sprint(schema(name)["required"]); got != want {
+			t.Errorf("%s required %s, want %s (stage 6 adds no required field)", name, got, want)
+		}
+	}
+	prog := schema("LiveProgramme")["allOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
+	actions := prog["actions"].(map[string]any)
+	if got := fmt.Sprint(actions["required"]); got != "[watch remind]" {
+		t.Errorf("LiveProgramme.actions required %s, want [watch remind] (recordSeries is optional)", got)
+	}
+	if _, ok := actions["properties"].(map[string]any)["recordSeries"]; !ok {
+		t.Error("LiveProgramme.actions has no recordSeries")
+	}
+	if _, ok := prog["mine"].(map[string]any)["properties"].(map[string]any)["ruleId"]; !ok {
+		t.Error("LiveProgramme.mine has no ruleId")
+	}
+	// listLiveRecordings takes the four kinds; deleteLiveRecordingRule keeps the recordings by default.
+	for _, raw := range asList(all["listLiveRecordings"]["parameters"]) {
+		if p, _ := raw.(map[string]any); p["name"] == "kind" && fmt.Sprint(p["schema"].(map[string]any)["maxItems"]) != "4" {
+			t.Errorf("listLiveRecordings kind maxItems %v, want 4", p["schema"].(map[string]any)["maxItems"])
+		}
+	}
+	for _, raw := range asList(all["deleteLiveRecordingRule"]["parameters"]) {
+		if p, _ := raw.(map[string]any); p["name"] == "recordings" {
+			if s := p["schema"].(map[string]any); fmt.Sprint(s["enum"]) != "[keep delete]" || s["default"] != "keep" {
+				t.Errorf("deleteLiveRecordingRule recordings %v, want [keep delete] with default keep", s)
+			}
+		}
+	}
+}
+
+// ruleFixture is the profile fixture with the right «Aufnahmen» for P18 and PA2 and the fake rule
+// service; P16 (age limit, no «Live-TV») has a recurring rule the primary profile P18 may read.
+func ruleFixture(t *testing.T) (profileFixture, http.Handler, *liveRuleFake, string) {
+	t.Helper()
+	pf, _ := recordingFixture(t)
+	fake := newLiveRuleFake(pf.f.DB)
+	o := pf.opts
+	o.LiveRules = fake
+	childRule := fake.seed(context.Background(), pf.f.P16.ID, model.LiveRuleCreate{Kind: model.LiveRuleRecurring, ChannelID: liveChannel1,
+		Weekdays: []int{6}, StartLocal: "09:00", DurationMinutes: 30, Name: "Fiktiv Eins, Sa 09:00"})
+	return pf, NewHandler(o), fake, childRule
+}
+
+// problemBodyOf is the problem of a response without its instance, to compare 404 bodies.
+func problemBodyOf(t *testing.T, raw []byte) string {
+	t.Helper()
+	var p gen.Problem
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatalf("problem: %v", err)
+	}
+	p.Instance = nil
+	b, _ := json.Marshal(p)
+	return string(b)
+}
+
+// The walk of a series: create (201, again 200 with the same rule), preview, list, get, change with
+// an old updatedAt (409 changed with updatedAt), a change to an equal rule (409 rule_exists with its
+// id), end (204), then 404. Without the right, for another profile and for an unknown id the same
+// 404; a series with a name and a window with equal ends 422 after the right.
+func TestLiveRuleFlow(t *testing.T) {
+	t.Parallel()
+	_, h, _, _ := ruleFixture(t)
+	series := `{"kind":"series","programmeRef":"` + liveRuleFakeRef + `","weekdays":[7],"windowFrom":"20:00","windowTo":"22:30","keepLast":5}`
+
+	rec := send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", series, nil)
+	var created gen.LiveRule
+	decode(t, rec, &created)
+	if rec.Code != http.StatusCreated || created.Kind != gen.LiveRuleKindSeries || created.Name != liveRuleFakeTitle ||
+		created.State != gen.LiveRuleStateActive || deref(created.KeepLast) != 5 || deref(created.WindowFrom) != "20:00" ||
+		!created.Actions.Edit || created.Upcoming == nil || deref(created.ChannelId) != liveChannel1 || created.Tz != liveRuleFakeTZ {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", series, nil)
+	var again gen.LiveRule
+	decode(t, rec, &again)
+	if rec.Code != http.StatusOK || again.Id != created.Id {
+		t.Errorf("create again (RD-10): %d %s, want 200 with %s", rec.Code, rec.Body.String(), created.Id)
+	}
+	recurring := fmt.Sprintf(`{"kind":"recurring","channelId":%d,"weekdays":[1,2,3,4,5],"startLocal":"19:30","durationMinutes":25,"name":"Abend"}`,
+		liveChannel1)
+	rec = send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", recurring, nil)
+	var other gen.LiveRule
+	decode(t, rec, &other)
+	if rec.Code != http.StatusCreated || other.Kind != gen.LiveRuleKindRecurring || deref(other.StartLocal) != "19:30" ||
+		deref(other.DurationMinutes) != 25 || deref(other.Weekdays)[4] != 5 {
+		t.Fatalf("create recurring: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = send(t, h, http.MethodPost, BasePath+"/live/rules/preview?ruleId="+created.Id, "p18", `{"kind":"series","keepLast":3}`, nil)
+	var pv gen.LiveRulePreview
+	decode(t, rec, &pv)
+	if rec.Code != http.StatusOK || len(pv.Upcoming) != 1 || pv.Upcoming[0].Episode == nil || !pv.Upcoming[0].Episode.Reliable ||
+		len(pv.Skipped) != 1 || pv.Skipped[0].Reason != gen.OtherChannel || deref(pv.DropsOnKeepLast) != 2 ||
+		len(pv.Channels) != 1 || len(pv.Warnings) != 1 || pv.Warnings[0].Kind != gen.LiveWarningKindDstGap {
+		t.Errorf("preview of a change: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = send(t, h, http.MethodGet, BasePath+"/live/rules?kind=series", "p18", "", nil)
+	var page gen.LiveRulePage
+	decode(t, rec, &page)
+	if rec.Code != http.StatusOK || page.Total != 1 || page.Items[0].Id != created.Id || page.Items[0].Upcoming != nil {
+		t.Errorf("list series: %d %s, want the series without upcoming", rec.Code, rec.Body.String())
+	}
+
+	stale := fmt.Sprintf(`{"keepLast":2,"updatedAt":%d}`, created.UpdatedAt-1)
+	rec = send(t, h, http.MethodPatch, BasePath+"/live/rules/"+created.Id, "p18", stale, nil)
+	var p gen.Problem
+	decode(t, rec, &p)
+	if rec.Code != http.StatusConflict || p.Code != "live_conflict" || deref(p.Reason) != "changed" || p.Extensions == nil ||
+		int64((*p.Extensions)["updatedAt"]) != created.UpdatedAt {
+		t.Errorf("change with an old updatedAt: %d %s, want 409 changed with updatedAt %d", rec.Code, rec.Body.String(), created.UpdatedAt)
+	}
+	rec = send(t, h, http.MethodPost, BasePath+"/live/rules", "p18",
+		fmt.Sprintf(`{"kind":"recurring","channelId":%d,"weekdays":[6],"startLocal":"19:30","durationMinutes":25,"name":"Samstag"}`,
+			liveChannel1), nil)
+	var sat gen.LiveRule
+	decode(t, rec, &sat)
+	rec = send(t, h, http.MethodPatch, BasePath+"/live/rules/"+sat.Id, "p18", `{"weekdays":[1,2,3,4,5]}`, nil)
+	p = gen.Problem{}
+	decode(t, rec, &p)
+	if rec.Code != http.StatusConflict || deref(p.Reason) != model.LiveConflictRuleExists || deref(p.RuleId) != other.Id {
+		t.Errorf("change to an equal rule (Z-25): %d %s, want 409 rule_exists with %s", rec.Code, rec.Body.String(), other.Id)
+	}
+	rec = send(t, h, http.MethodPatch, BasePath+"/live/rules/"+created.Id, "p18",
+		fmt.Sprintf(`{"keepLast":2,"updatedAt":%d}`, created.UpdatedAt), nil)
+	var changed gen.LiveRule
+	decode(t, rec, &changed)
+	if rec.Code != http.StatusOK || deref(changed.KeepLast) != 2 || changed.UpdatedAt <= created.UpdatedAt {
+		t.Errorf("change: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 422 after the right (08 3.1): a series with a name (m-7), equal ends of the window (m-6), a
+	// change of the kind, an unknown way to end it.
+	for _, c := range []struct{ method, path, body, field string }{
+		{http.MethodPost, "/live/rules", `{"kind":"series","programmeRef":"` + liveRuleFakeRef + `","name":"Testserie Beta"}`, "name"},
+		{http.MethodPost, "/live/rules", `{"kind":"series","programmeRef":"` + liveRuleFakeRef + `","windowFrom":"20:00","windowTo":"20:00"}`, "windowTo"},
+		{http.MethodPost, "/live/rules/preview", `{"kind":"recurring","channelId":1,"weekdays":[1],"startLocal":"07:00","durationMinutes":5,"name":"x","firstRunOnly":true}`, "firstRunOnly"},
+		{http.MethodPatch, "/live/rules/" + created.Id, `{"kind":"recurring"}`, "kind"},
+		{http.MethodDelete, "/live/rules/" + created.Id + "?recordings=archive", "", ""},
+	} {
+		rec := send(t, h, c.method, BasePath+c.path, "p18", c.body, nil)
+		var p gen.Problem
+		decode(t, rec, &p)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s %s %s: %d %s, want 422", c.method, c.path, c.body, rec.Code, rec.Body.String())
+			continue
+		}
+		if c.field != "" && (p.Errors == nil || !slices.ContainsFunc(*p.Errors, func(e gen.FieldError) bool { return e.Field == c.field })) {
+			t.Errorf("%s %s: errors %v, want %s", c.method, c.path, p.Errors, c.field)
+		}
+	}
+	for ref, code := range map[string]string{liveRuleFakePastRef: "live_programme_past", liveRuleFakeNoEPGRef: "live_no_epg"} {
+		rec := send(t, h, http.MethodPost, BasePath+"/live/rules", "p18", `{"kind":"series","programmeRef":"`+ref+`"}`, nil)
+		if rec.Code != http.StatusUnprocessableEntity || problemCode(t, rec) != code {
+			t.Errorf("series of %s: %d %s, want 422 %s", ref, rec.Code, rec.Body.String(), code)
+		}
+	}
+
+	// The same 404 for an unknown rule, a foreign rule (PA2 of the other account) and without the
+	// right (P12, also for the 422 a request with the right would get).
+	unknown := send(t, h, http.MethodGet, BasePath+"/live/rules/"+liveRuleUnknown, "p18", "", nil)
+	want := problemBodyOf(t, unknown.Body.Bytes())
+	for _, c := range []struct{ method, path, token, body string }{
+		{http.MethodGet, "/live/rules/" + created.Id, "pa2", ""},
+		{http.MethodPatch, "/live/rules/" + created.Id, "pa2", `{"keepLast":1}`},
+		{http.MethodDelete, "/live/rules/" + created.Id, "pa2", ""},
+		{http.MethodDelete, "/live/rules/" + created.Id + "/episodes", "pa2", ""},
+		{http.MethodPost, "/live/rules/preview?ruleId=" + created.Id, "pa2", `{"kind":"series"}`},
+		{http.MethodGet, "/live/rules", "p12", ""},
+		{http.MethodGet, "/live/rules?limit=500", "p12", ""},
+		{http.MethodPost, "/live/rules", "p12", series},
+		{http.MethodPost, "/live/rules", "p12", `{"kind":"series","name":"x"}`},
+		{http.MethodDelete, "/live/rules/" + created.Id + "?recordings=archive", "p12", ""},
+	} {
+		rec := send(t, h, c.method, BasePath+c.path, c.token, c.body, nil)
+		if rec.Code != http.StatusNotFound || problemBodyOf(t, rec.Body.Bytes()) != want {
+			t.Errorf("%s %s as %s: %d %s, want the 404 of an unknown rule %s", c.method, c.path, c.token, rec.Code, rec.Body.String(), want)
+		}
+	}
+
+	rec = send(t, h, http.MethodDelete, BasePath+"/live/rules/"+created.Id+"/episodes", "p18", "", nil)
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("clear the memory: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodDelete, BasePath+"/live/rules/"+created.Id+"?recordings=delete", "p18", "", nil)
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("end: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/live/rules/"+created.Id, "p18", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("ended rule: %d, want 404", rec.Code)
+	}
+}
+
+// E-28-43 (B), contract part of AK-L-364: the primary profile reads the rule of a profile of its
+// account with an age limit with ownedByOtherProfile and no action, in the list with profileId and
+// alone; every change is the same 404 as for an unknown rule; another profile id is 404.
+func TestLiveRulePrimaryReadsOnly(t *testing.T) {
+	t.Parallel()
+	pf, h, _, child := ruleFixture(t)
+	rec := send(t, h, http.MethodGet, BasePath+"/live/rules/"+child, "p18", "", nil)
+	var r gen.LiveRule
+	decode(t, rec, &r)
+	if rec.Code != http.StatusOK || r.OwnedByOtherProfile == nil || r.OwnedByOtherProfile.ProfileId != pf.f.P16.ID ||
+		r.Actions != (gen.LiveRuleActions{}) {
+		t.Errorf("primary reads the child's rule: %d %s, want 200 read only", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodGet, fmt.Sprintf("%s/live/rules?profileId=%d", BasePath, pf.f.P16.ID), "p18", "", nil)
+	var page gen.LiveRulePage
+	decode(t, rec, &page)
+	if rec.Code != http.StatusOK || page.Total != 1 || page.Items[0].Id != child || page.Items[0].OwnedByOtherProfile == nil {
+		t.Errorf("list of the child's rules: %d %s", rec.Code, rec.Body.String())
+	}
+	unknown := send(t, h, http.MethodGet, BasePath+"/live/rules/"+liveRuleUnknown, "p18", "", nil)
+	want := problemBodyOf(t, unknown.Body.Bytes())
+	for _, c := range []struct{ method, path, token, body string }{
+		{http.MethodPatch, "/live/rules/" + child, "p18", `{"keepLast":1}`},
+		{http.MethodDelete, "/live/rules/" + child, "p18", ""},
+		{http.MethodDelete, "/live/rules/" + child + "/episodes", "p18", ""},
+		{http.MethodPost, "/live/rules/preview?ruleId=" + child, "p18", `{"kind":"recurring"}`},
+		{http.MethodGet, fmt.Sprintf("/live/rules?profileId=%d", pf.f.P18.ID), "p18", ""},
+		{http.MethodGet, fmt.Sprintf("/live/rules?profileId=%d", pf.f.PA2.ID), "p18", ""},
+		{http.MethodGet, fmt.Sprintf("/live/rules?profileId=%d", pf.f.P16.ID), "pa2", ""},
+		{http.MethodGet, "/live/rules/" + child, "pa2", ""},
+	} {
+		rec := send(t, h, c.method, BasePath+c.path, c.token, c.body, nil)
+		if rec.Code != http.StatusNotFound || problemBodyOf(t, rec.Body.Bytes()) != want {
+			t.Errorf("%s %s as %s: %d %s, want the 404 of an unknown rule", c.method, c.path, c.token, rec.Code, rec.Body.String())
+		}
+	}
+	// Without its own «Live-TV» the primary profile does not read the rules (A-12 is for recordings).
+	if _, err := pf.f.DB.Write.Exec(`UPDATE profiles SET can_live_tv = 0 WHERE id = ?`, pf.f.P18.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/live/rules/"+child, "p18", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("primary without «Live-TV» reads the child's rule: %d, want 404", rec.Code)
+	}
+}
+
+// The rule fields of a recording, the stacks, the rules of a profile, «Serie aufnehmen» and the
+// usage of a channel reach the wire as the services give them (contract 1.53.0).
+func TestLiveRuleFieldsMapping(t *testing.T) {
+	t.Parallel()
+	reliable := true
+	b := toLiveRecordingBrief(model.LiveRecordingBrief{ID: "01JFAKEREC0000000000000001", Kind: model.LiveRecordingRule, RuleID: "01JFAKERVXE000000000000001",
+		RuleKind: model.LiveRuleSeries, RuleName: liveRuleFakeTitle, EpisodeReliable: &reliable,
+		Retention: model.LiveRecordingRetention{Mode: model.LiveRetentionKeepLast, KeepLast: 5}, CancelReason: model.LiveRecCancelSkipped})
+	if b.Kind != gen.LiveRecordingKindRule || deref(b.RuleId) == "" || b.RuleKind == nil || *b.RuleKind != gen.LiveRuleKindSeries ||
+		deref(b.RuleName) != liveRuleFakeTitle || !deref(b.EpisodeReliable) || b.Retention.Mode != gen.LiveRecordingRetentionModeKeepLast ||
+		deref(b.Retention.KeepLast) != 5 || b.CancelReason == nil || *b.CancelReason != gen.LiveRecordingBriefCancelReasonSkipped {
+		t.Errorf("brief of a rule appointment: %+v", b)
+	}
+	plain := toLiveRecordingBrief(model.LiveRecordingBrief{Kind: model.LiveRecordingSingle})
+	if plain.RuleId != nil || plain.RuleKind != nil || plain.RuleName != nil || plain.EpisodeReliable != nil || plain.Retention.KeepLast != nil {
+		t.Errorf("brief of a single recording carries rule fields: %+v", plain)
+	}
+	p := toLiveProgramme(model.LiveProgramme{CanRecordSeries: true, RuleID: "01JFAKERVXE000000000000001"})
+	if !deref(p.Actions.RecordSeries) || p.Mine == nil || deref(p.Mine.RuleId) == "" {
+		t.Errorf("programme: actions %+v mine %+v", p.Actions, p.Mine)
+	}
+	if p := toLiveProgramme(model.LiveProgramme{}); p.Actions.RecordSeries != nil || p.Mine != nil {
+		t.Errorf("programme without a series: actions %+v mine %+v", p.Actions, p.Mine)
+	}
+	r := toLiveRule(model.LiveRule{ID: "01JFAKERVXE000000000000001", Kind: model.LiveRuleSeries, AllChannels: true, ChannelID: liveChannel1,
+		ChannelName: "Fiktiv Eins", RetentionDays: 30})
+	if r.ChannelId != nil || r.ChannelName != nil || r.Weekdays != nil || r.Upcoming != nil || r.Skipped != nil ||
+		r.RetentionDays == nil || *r.RetentionDays != 30 || r.KeepLast != nil {
+		t.Errorf("series on all channels: %+v", r)
+	}
+}

@@ -9,8 +9,8 @@ import (
 // Private recordings of live TV (concept 28 stage 5, contract 1.52.0, 11-dvr.md, ADR 0053): the
 // values the recording services (package live/dvr) hand to package api. A recording belongs to one
 // profile and counts against the quota of its account; nobody shares, invites or publishes one
-// (rule 11). Only values with a producer in stage 5 are named here (ADR 0009, interpretation Z-1):
-// no rule, no series, no «keep the last N», no skipped appointment.
+// (rule 11). Stage 6 (contract 1.53.0) adds the appointments of the rules (kind rule, live_rule.go),
+// «keep the last N» and the skipped appointment.
 
 // Errors of the recording services (08 3.1, 3.5).
 var (
@@ -42,12 +42,14 @@ type LiveRecordingConflictError struct {
 func (e *LiveRecordingConflictError) Error() string { return "live: recording conflict: " + e.Reason }
 func (e *LiveRecordingConflictError) Unwrap() error { return ErrLiveConflict }
 
-// Kinds of a recording (live_recordings.kind). The database knows rule too; the contract names it
-// from stage 6 on (Z-1).
+// Kinds of a recording (live_recordings.kind).
 const (
 	LiveRecordingInstant = "instant" // started at the live edge (LD-04)
 	LiveRecordingSingle  = "single"  // one programme of the guide (LD-01)
 	LiveRecordingManual  = "manual"  // channel, start and end by hand (LD-03)
+	// LiveRecordingRule is an appointment of a series or recurring rule (stage 6, contract 1.53.0);
+	// only the rules create it, createLiveRecording refuses it (422).
+	LiveRecordingRule = "rule"
 )
 
 // States of a recording (11 3.6, 07 3.9). deleting is never answered: such a row is not found.
@@ -77,12 +79,15 @@ const (
 	LiveRecFailServerNotRunning   = "server_not_running"
 )
 
-// Reasons of a cancelled recording (live_recordings.cancel_reason). skipped comes with stage 6.
+// Reasons of a cancelled recording (live_recordings.cancel_reason).
 const (
 	LiveRecCancelProfile        = "profile"
 	LiveRecCancelRightRevoked   = "right_revoked"
 	LiveRecCancelChannelDeleted = "channel_deleted"
 	LiveRecCancelMerged         = "merged" // the channel was merged and the appointment was a double
+	// LiveRecCancelSkipped: the profile left out an appointment of a rule; it does not come back
+	// (stage 6, 07 W-17, interpretation Z-7).
+	LiveRecCancelSkipped = "skipped"
 )
 
 // Reasons of a gap (live_recording_gaps.reason, 07 3.9, Z-13).
@@ -130,11 +135,13 @@ const (
 	LiveWarnDanger  = "danger"
 )
 
-// Modes of the retention of a recording (11 8.2). keep_last comes with stage 6.
+// Modes of the retention of a recording (11 8.2). The mode of a row is the first of kept, days and
+// keep_last (interpretation Z-12).
 const (
 	LiveRetentionUnlimited = "unlimited" // «bis ich lösche»
 	LiveRetentionDays      = "days"
-	LiveRetentionKept      = "kept" // marked «behalten»
+	LiveRetentionKept      = "kept"      // marked «behalten»
+	LiveRetentionKeepLast  = "keep_last" // «Behalte die letzten N» of its rule (stage 6)
 )
 
 // LiveRetentionChoices are the retention days a recording may have; 0 = «bis ich lösche».
@@ -211,11 +218,12 @@ type LiveRecordingActions struct {
 }
 
 // LiveRecordingRetention is the retention of a recording: Mode with DeleteAt (zero = none) and
-// Days for LiveRetentionDays.
+// Days for LiveRetentionDays; KeepLast is the N of its rule (0 = none), set with every mode.
 type LiveRecordingRetention struct {
 	Mode     string
 	DeleteAt time.Time
 	Days     int
+	KeepLast int
 }
 
 // LiveRecordingProgress is the own position in a recording; never another profile's (DR-21).
@@ -256,6 +264,12 @@ type LiveRecordingBrief struct {
 	// OutOfStreamTracks are tracks of the source outside the transport stream that were not
 	// recorded (U-16, E-28-44 (a), interpretation Z-17).
 	OutOfStreamTracks []LiveOutOfStreamTrack
+	// Stage 6: the rule of a row of kind rule (empty when the rule was ended), its kind and name;
+	// EpisodeReliable for a row of a series (nil for the other kinds, 09 7.2).
+	RuleID          string
+	RuleKind        string
+	RuleName        string
+	EpisodeReliable *bool
 }
 
 // LiveOutOfStreamTrack is a track a source delivers outside the transport stream (an own subtitle
@@ -297,6 +311,7 @@ type LiveRecordingQuery struct {
 	View      string
 	States    []string
 	Kinds     []string
+	RuleID    string // stage 6: one own rule; another, unknown or foreign rule is not found
 	ProfileID int64
 	Q         string
 	Sort      string
@@ -309,12 +324,21 @@ type LiveRecordingCounts struct {
 	All, Recording, Completed, Incomplete, Failed int
 }
 
-// LiveRecordingPage is one page of recordings.
+// LiveRecordingPage is one page of recordings; Series are the stacks of the own rules (LS-08,
+// stage 6).
 type LiveRecordingPage struct {
 	Items  []LiveRecordingBrief
 	Total  int
 	Offset int
 	Counts LiveRecordingCounts
+	Series []LiveRecordingSeries
+}
+
+// LiveRecordingSeries is the stack of the recordings of one rule (LS-08 «Tatort · 6 Folgen»).
+type LiveRecordingSeries struct {
+	RuleID string
+	Title  string
+	Count  int
 }
 
 // LiveRecordingCreate is the request of createLiveRecording and previewLiveRecording. Instant and
@@ -407,7 +431,8 @@ type LiveRecordingWarnings struct {
 }
 
 // LiveProfileRecordings is one profile with an age limit in the overview of the primary profile
-// (LS-14): numbers only. Scheduled is nil without the own «Live-TV» of the primary profile.
+// (LS-14): numbers only. Scheduled and Rules (stage 6) are nil without the own «Live-TV» of the
+// primary profile.
 type LiveProfileRecordings struct {
 	ProfileID int64
 	Name      string
@@ -415,6 +440,7 @@ type LiveProfileRecordings struct {
 	Count     int
 	Bytes     int64
 	Scheduled *int
+	Rules     *int
 }
 
 // ProfileLiveUsage is the number and the size of the recordings of a profile for the dialog that

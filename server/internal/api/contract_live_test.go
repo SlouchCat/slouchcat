@@ -349,17 +349,18 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // the four schedule operations, admin) and the 7 of stage 4 (contract 1.51.0, 18 4.7:
 // seekLiveSession, scoped, and the six storage operations, admin) and the 12 below /live and
 // /admin/live of stage 5 (contract 1.52.0, 18 4.8: the 11 recording operations, scoped, and
-// deleteLiveOrphanRecordingFiles, admin; the 13th, getProfileLiveUsage, lies below /profiles);
-// viewers scoped with x-clients [app, tv] and 426, the administration admin without x-clients; tags
-// live and live-admin; contract version 1.52.0.
+// deleteLiveOrphanRecordingFiles, admin; the 13th, getProfileLiveUsage, lies below /profiles) and
+// the 7 rule operations of stage 6 (contract 1.53.0, 18 4.9, 08 2.5, scoped); viewers scoped with
+// x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
+// live-admin; contract version 1.53.0.
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.52.0" {
-		t.Errorf("info.version %s, want 1.52.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.53.0" {
+		t.Errorf("info.version %s, want 1.53.0", v)
 	}
-	if len(ops) != 108 {
-		t.Errorf("%d live operations, want 108 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4, 18 4.8 stage 5)", len(ops))
+	if len(ops) != 115 {
+		t.Errorf("%d live operations, want 115 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4, 18 4.8 stage 5, 18 4.9 stage 6)", len(ops))
 	}
 	binary := 0
 	for route := range binaryRoutes {
@@ -386,13 +387,15 @@ func TestLiveContractOperations(t *testing.T) {
 			}
 		}
 	}
-	// ADR 0009: no operation of a later stage (6) is described before its producer (18 4.9: the
-	// rules of series and recurring recordings).
-	for _, later := range []string{"listLiveRecordingRules", "createLiveRecordingRule", "getLiveRecordingRule",
-		"updateLiveRecordingRule", "deleteLiveRecordingRule", "previewLiveRecordingRule", "expandLiveRecordingRule"} {
-		if _, ok := ops[later]; ok {
-			t.Errorf("operation %s belongs to a later stage", later)
+	// Stage 6 (18 4.9, 08 2.5): the seven rule operations; the planning of the appointments is a
+	// job (livetv.dvr.expand), no operation.
+	for _, id := range liveRuleOps {
+		if _, ok := ops[id]; !ok {
+			t.Errorf("operation %s of stage 6 missing", id)
 		}
+	}
+	if _, ok := ops["expandLiveRecordingRule"]; ok {
+		t.Error("expandLiveRecordingRule: the appointments are planned by the job livetv.dvr.expand, no operation")
 	}
 }
 

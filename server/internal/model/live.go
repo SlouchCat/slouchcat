@@ -776,6 +776,7 @@ type AdminLiveChannel struct {
 	Outages7d         *int
 	Reconnects7d      *int
 	Favorites         *int // usage
+	Rules             *int // usage: the rules of all profiles on the channel (stage 6, LA-06); a number only
 	// EPG is the mapping of the channel to an EPG channel (stage 2, contract 1.49.0); nil = none.
 	EPG *LiveEPGMappingState
 	// Stage 3 (contract 1.50.0): the strategy (as AdminLiveChannelRow) and its schedule.

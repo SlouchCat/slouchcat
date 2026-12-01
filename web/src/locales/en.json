@@ -11788,7 +11788,8 @@
       "kind": {
         "instant": "Instant recording",
         "single": "Single",
-        "manual": "Manual"
+        "manual": "Manual",
+        "rule": "From a rule"
       },
       "fail": {
         "quota_full": "Not recorded: the account's storage was full.",
@@ -11806,7 +11807,8 @@
         "profile": "stopped by you",
         "right_revoked": "permission withdrawn",
         "channel_deleted": "channel deleted",
-        "merged": "merged with the same recording"
+        "merged": "merged with the same recording",
+        "skipped": "skipped by you"
       },
       "gaps_one": "{{count, number}} gap, {{minutes, number}} minutes in total",
       "gaps_other": "{{count, number}} gaps, {{minutes, number}} minutes in total",
@@ -11834,6 +11836,8 @@
         "deleteAt": "Will be deleted on {{date}}",
         "unlimited": "Kept until you delete it",
         "kept": "Kept until you delete it",
+        "keepLast_one": "Keep the last episode",
+        "keepLast_other": "Keep the last {{count, number}} episodes",
         "title": "Change how long to keep it",
         "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",
         "saved": "Saved how long to keep it."

@@ -367,7 +367,7 @@ func toAdminLiveChannel(c model.AdminLiveChannel) gen.AdminLiveChannel {
 		out.Availability = &gen.LiveAvailability{Outages7d: c.Outages7d, Reconnects7d: c.Reconnects7d}
 	}
 	if c.Favorites != nil {
-		out.Usage = &gen.LiveChannelUsage{Favorites: *c.Favorites}
+		out.Usage = &gen.LiveChannelUsage{Favorites: *c.Favorites, Rules: c.Rules}
 	}
 	out.HasEpg, out.Now, out.Next = base.HasEpg, base.Now, base.Next
 	out.Epg = toLiveEPGMappingState(c.EPG)

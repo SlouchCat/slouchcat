@@ -76,12 +76,13 @@ fun liveWarningKindRes(kind: LiveWarningKind): Int? = when (kind) {
     LiveWarningKind.UNKNOWN_DEFAULT_OPEN_API -> null
 }
 
-/** «Sofortaufnahme», «Einzeln», «Manuell» (`live.recordings.kind`); a kind of a later stage is left out. */
+/** «Sofortaufnahme», «Einzeln», «Manuell», «Aus einer Regel» (`live.recordings.kind`); a kind this app does not know is left out. */
 @StringRes
 fun liveRecordingKindRes(kind: LiveRecordingKind): Int? = when (kind) {
     LiveRecordingKind.INSTANT -> R.string.live_recordings_kind_instant
     LiveRecordingKind.SINGLE -> R.string.live_recordings_kind_single
     LiveRecordingKind.MANUAL -> R.string.live_recordings_kind_manual
+    LiveRecordingKind.RULE -> R.string.live_recordings_kind_rule
     LiveRecordingKind.UNKNOWN_DEFAULT_OPEN_API -> null
 }
 

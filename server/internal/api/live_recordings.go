@@ -81,7 +81,13 @@ func toLiveRecordingBrief(r model.LiveRecordingBrief) gen.LiveRecordingBrief {
 		OutOfStreamTracks: toLiveOutOfStreamTracks(r.OutOfStreamTracks),
 		Actions: gen.LiveRecordingActions{Play: a.Play, Resume: a.Resume, Delete: a.Delete, Stop: a.Stop, Extend: a.Extend, Edit: a.Edit,
 			Retention: a.Retention},
-		Retention: gen.LiveRecordingRetention{Mode: gen.LiveRecordingRetentionMode(r.Retention.Mode), DeleteAt: optMs(r.Retention.DeleteAt)}}
+		Retention: gen.LiveRecordingRetention{Mode: gen.LiveRecordingRetentionMode(r.Retention.Mode), DeleteAt: optMs(r.Retention.DeleteAt),
+			KeepLast: optPositive(r.Retention.KeepLast)},
+		RuleId: optString(r.RuleID), RuleName: optString(r.RuleName), EpisodeReliable: r.EpisodeReliable}
+	if r.RuleKind != "" { // stage 6 (contract 1.53.0)
+		k := gen.LiveRuleKind(r.RuleKind)
+		out.RuleKind = &k
+	}
 	if r.Retention.Days > 0 {
 		d := gen.LiveRecordingRetentionDays(r.Retention.Days)
 		out.Retention.Days = &d
@@ -241,6 +247,7 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	for _, k := range deref(pr.Kind) {
 		q.Kinds = append(q.Kinds, string(k))
 	}
+	q.RuleID = deref(pr.RuleId) // stage 6: one own rule
 	page, err := s.opts.LiveRecordings.Recordings(ctx, session, q)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
@@ -249,6 +256,13 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	c := page.Counts
 	out.Counts.All, out.Counts.Recording, out.Counts.Completed, out.Counts.Incomplete, out.Counts.Failed =
 		c.All, c.Recording, c.Completed, c.Incomplete, c.Failed
+	if len(page.Series) > 0 { // stage 6: the stacks of LS-08
+		series := make([]gen.LiveRecordingSeries, 0, len(page.Series))
+		for _, sr := range page.Series {
+			series = append(series, gen.LiveRecordingSeries{RuleId: sr.RuleID, Title: sr.Title, Count: sr.Count})
+		}
+		out.Series = &series
+	}
 	return out, nil
 }
 
@@ -369,6 +383,8 @@ func (s *server) DeleteLiveRecording(ctx context.Context, req gen.DeleteLiveReco
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
+	// skip (contract 1.53.0) is not handed on: an appointment of a rule is left out with or without
+	// it (interpretation Z-7), every other row is deleted as before.
 	if err := s.opts.LiveRecordings.Delete(ctx, session, req.RecordingId); err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
@@ -425,7 +441,8 @@ func (s *server) ListProfileLiveRecordings(ctx context.Context, req gen.ListProf
 	}
 	out := gen.ListProfileLiveRecordings200JSONResponse{Items: make([]gen.LiveProfileRecordings, 0, len(list)), Total: total, Offset: offset}
 	for _, p := range list {
-		item := gen.LiveProfileRecordings{ProfileId: p.ProfileID, Name: p.Name, Count: p.Count, Bytes: p.Bytes, Scheduled: p.Scheduled}
+		item := gen.LiveProfileRecordings{ProfileId: p.ProfileID, Name: p.Name, Count: p.Count, Bytes: p.Bytes, Scheduled: p.Scheduled,
+			Rules: p.Rules}
 		if p.Accent != "" {
 			a := gen.Accent(p.Accent)
 			item.Accent = &a

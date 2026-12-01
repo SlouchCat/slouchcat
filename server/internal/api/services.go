@@ -1126,6 +1126,36 @@ type LiveRecordingService interface {
 	ProfileRecordings(ctx context.Context, session model.Session, offset, limit int) ([]model.LiveProfileRecordings, int, error)
 }
 
+// LiveRuleService is the series and recurring recordings of the viewers (stage 6, contract 1.53.0,
+// 08 2.5, 3.6, 11-dvr.md 2.1, 2.4, 3.5; package live/dvr). Every method checks first the right of
+// the active profile and then the ownership of the rule (RT-12): without them model.ErrNotFound,
+// the same 404 as an unknown rule. The right is «Aufnahmen»; the primary profile reads (Rules with
+// q.ProfileID, Rule) the rules of a profile of its account with an age limit only with its own
+// «Live-TV» (A-12 is for recordings only) and never changes them. Only then values
+// (*model.ValidationError: model.LiveRuleCreate.Validate, model.LiveRuleUpdate.Validate), the
+// programme (model.ErrLiveNoEPG, model.ErrLiveProgrammePast) and states
+// (*model.LiveRuleConflictError).
+type LiveRuleService interface {
+	// Rules answers one page of the own rules or, with q.ProfileID, of a profile of the account
+	// with an age limit for the primary profile (read only); Upcoming and Skipped are nil.
+	Rules(ctx context.Context, session model.Session, q model.LiveRuleQuery) (model.LiveRulePage, error)
+	// Preview answers what a rule would plan; it stores nothing. With ruleID the change of that own
+	// rule (DropsOnKeepLast).
+	Preview(ctx context.Context, session model.Session, ruleID string, c model.LiveRuleCreate) (model.LiveRulePreview, error)
+	// Create stores a rule and plans its appointments; Created false when the same rule existed
+	// (RD-10).
+	Create(ctx context.Context, session model.Session, c model.LiveRuleCreate) (model.LiveRuleCreated, error)
+	// Rule answers a rule with Upcoming and Skipped.
+	Rule(ctx context.Context, session model.Session, ruleID string) (model.LiveRule, error)
+	// Update changes an own rule and its scheduled appointments; *model.LiveRuleConflictError
+	// (changed, rule_exists).
+	Update(ctx context.Context, session model.Session, ruleID string, u model.LiveRuleUpdate) (model.LiveRule, error)
+	// Delete ends an own rule; deleteRecordings also deletes its recordings (running ones stay).
+	Delete(ctx context.Context, session model.Session, ruleID string, deleteRecordings bool) error
+	// ClearEpisodes empties the memory of the episodes of an own rule.
+	ClearEpisodes(ctx context.Context, session model.Session, ruleID string) error
+}
+
 // ProfileLiveUsageService answers the number and the size of the recordings of a profile for the
 // dialog that deletes it (stage 5, getProfileLiveUsage, DR-04). model.ErrPrimaryProfileRequired
 // for another profile than the primary one, model.ErrNotFound for a profile of another account.
