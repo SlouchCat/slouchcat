@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/live/dvr"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify/push"
 	"github.com/slouchcat/slouchcat/server/internal/notify/telegram"
@@ -91,7 +92,8 @@ func (e *chanEnv) assertSandboxSkipped(t *testing.T, wantDeliveries int) {
 }
 
 // Every channel and the events «invitation accepted», «device linked», «live reminder» (concept 28
-// stage 2), the live reports «outage» and «zurückgestellt» (stage 3) and «Speicher» (stage 4): in
+// stage 2), the live reports «outage» and «zurückgestellt» (stage 3), «Speicher» (stage 4) and the
+// messages of the recordings (stage 5): in
 // sandbox mode the delivery ends skipped with the reason and nothing is sent; with the switch off
 // the fake is called.
 func TestSandboxDeliveriesSkipped(t *testing.T) {
@@ -102,19 +104,23 @@ func TestSandboxDeliveriesSkipped(t *testing.T) {
 		sent  func(e *chanEnv) int
 	}{
 		{"email", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelEmail, model.EventInvitations, model.EventLiveReminder, model.EventErrors)
+			e.enable(t, e.owner(), model.ChannelEmail, model.EventInvitations, model.EventLiveReminder, model.EventErrors,
+				model.EventLiveRecordingDone, model.EventLiveRecordingFailed)
 		}, func(e *chanEnv) int { return len(e.mailer.sent()) }},
 		{"push", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder, model.EventErrors)
+			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder, model.EventErrors,
+				model.EventLiveRecordingDone, model.EventLiveRecordingFailed)
 			e.subscribe(t, e.owner(), "https://push.example.test/owner")
 		}, func(e *chanEnv) int { return len(e.pusher.sent()) }},
 		{"push relay", func(t *testing.T, e *chanEnv) {
-			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder, model.EventErrors)
+			e.enable(t, e.owner(), model.ChannelPush, model.EventInvitations, model.EventLiveReminder, model.EventErrors,
+				model.EventLiveRecordingDone, model.EventLiveRecordingFailed)
 			e.subscribe(t, e.owner(), push.DefaultRelayOrigin+"/v1/push/1.phone")
 		}, func(e *chanEnv) int { return len(e.pusher.sent()) }},
 		{"telegram", func(t *testing.T, e *chanEnv) {
 			e.cfg.set(func(c *fakeConfig) { c.token = testBotToken })
-			e.enable(t, e.owner(), model.ChannelTelegram, model.EventInvitations, model.EventLiveReminder, model.EventErrors)
+			e.enable(t, e.owner(), model.ChannelTelegram, model.EventInvitations, model.EventLiveReminder, model.EventErrors,
+				model.EventLiveRecordingDone, model.EventLiveRecordingFailed)
 			e.linkChat(t, e.f.Account.ID, 4242)
 		}, func(e *chanEnv) int { return len(e.tg.sent()) }},
 	}
@@ -153,6 +159,31 @@ func TestSandboxDeliveriesSkipped(t *testing.T) {
 		{"live storage", func(e *chanEnv) error {
 			e.svc.LiveStorageProblem(context.Background(), model.LiveStorageRoleTimeshift, model.LiveStorageFull, 1_000_000_000,
 				5_000_000_000, e.now.Add(-time.Minute))
+			return nil
+		}},
+		// The messages of the recordings (concept 28 stage 5, 11 11): «Aufnahme fertig» of a profile and
+		// «Kontingent voll» to the primary profile, each with its bell entry also in sandbox mode; the
+		// outage of the channel of a recording and the report «Speicher» of the location «Aufnahmen».
+		{"live recording done", func(e *chanEnv) error {
+			return e.svc.LiveRecording(context.Background(), recNote(e, dvr.NoteDone, e.f.P18, ""))
+		}},
+		{"live quota primary", func(e *chanEnv) error {
+			if err := e.svc.LiveRecording(context.Background(), recNote(e, dvr.NoteQuotaRejected, e.f.P16, dvr.FailQuotaFull)); err != nil {
+				return err
+			}
+			var n int
+			if err := e.f.DB.Read.QueryRow(`SELECT count(*) FROM notifications WHERE kind = 'live_quota_rejected_profile'`).Scan(&n); err != nil || n != 1 {
+				return fmt.Errorf("%d bell entries of the primary profile: %w", n, err)
+			}
+			return nil
+		}},
+		{"live recording outage", func(e *chanEnv) error {
+			e.svc.LiveRecordingOutage(context.Background(), 7, e.now.Add(-11*time.Minute))
+			return nil
+		}},
+		{"live storage recordings", func(e *chanEnv) error {
+			e.svc.LiveStorageProblem(context.Background(), model.LiveStorageRoleRecordings, model.LiveStorageMissing, 0,
+				20_000_000_000, e.now.Add(-time.Minute))
 			return nil
 		}},
 	}

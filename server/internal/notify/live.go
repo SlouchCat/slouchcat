@@ -52,6 +52,9 @@ type liveDetail struct {
 	PreviousAt  int64  `json:"previousAt,omitempty"`
 	LeadMinutes *int   `json:"leadMinutes,omitempty"`
 	Reason      string `json:"reason,omitempty"`
+	// ProfileName names the profile of a recording in an entry of the primary profile
+	// (live_quota_rejected_profile, stage 5).
+	ProfileName string `json:"profileName,omitempty"`
 }
 
 func liveDetailOf(n model.LiveReminderNotice, reason string) liveDetail {
@@ -209,7 +212,7 @@ func liveEntryOf(r systemq.NotifyListRow) (*model.NotificationLive, error) {
 		return nil, fmt.Errorf("live detail of notification %d: %w", r.ID, err)
 	}
 	out := &model.NotificationLive{Ref: r.LiveRef.String, Title: d.Title, ChannelID: d.ChannelID, ChannelName: d.ChannelName,
-		LeadMinutes: d.LeadMinutes, Reason: d.Reason}
+		LeadMinutes: d.LeadMinutes, Reason: d.Reason, ProfileName: d.ProfileName}
 	if d.At != 0 {
 		out.At = time.UnixMilli(d.At).UTC()
 	}
@@ -320,11 +323,19 @@ var liveStorageHealths = map[string]bool{
 	model.LiveStorageReportMedia: true, // unwritable because a media folder or /config covers it now
 }
 
-// LiveStorageProblem tells the administrators that the storage location of role (stage 4: only
-// timeshift) has been in health since since, with freeBytes free and a reserve of reserveBytes
+// liveStorageRoles are the roles with a report and the prefix of their texts: «Timeshift» (stage 4)
+// and «Aufnahmen» (stage 5, 11 11, 10.4), whose texts say what happens to the recordings.
+var liveStorageRoles = map[string]string{
+	model.LiveStorageRoleTimeshift:  "live_storage_",
+	model.LiveStorageRoleRecordings: "live_storage_recordings_",
+}
+
+// LiveStorageProblem tells the administrators that the storage location of role (timeshift or
+// recordings) has been in health since since, with freeBytes free and a reserve of reserveBytes
 // (only the texts of low and full name the numbers; a missing location has none).
 func (s *Service) LiveStorageProblem(ctx context.Context, role, health string, freeBytes, reserveBytes int64, since time.Time) {
-	if role != model.LiveStorageRoleTimeshift || !liveStorageHealths[health] {
+	prefix, ok := liveStorageRoles[role]
+	if !ok || !liveStorageHealths[health] {
 		return
 	}
 	lang := s.ownerLanguage(ctx)
@@ -332,7 +343,7 @@ func (s *Service) LiveStorageProblem(ctx context.Context, role, health string, f
 		"reserve": liveStorageSize(lang, reserveBytes)}
 	if err := s.Emit(ctx, model.Event{
 		Type: model.EventErrors, Source: "live:storage:" + role + ":" + health,
-		Subject: text(lang, "live_storage_"+health+"_subject"), Body: text(lang, "live_storage_"+health+"_body", v),
+		Subject: text(lang, prefix+health+"_subject"), Body: text(lang, prefix+health+"_body", v),
 		Link: "/admin/live/storage?tab=storage",
 	}); err != nil {
 		s.log.WarnContext(ctx, "notify live storage", "role", role, "health", health, "err", err)

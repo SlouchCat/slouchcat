@@ -493,6 +493,13 @@ type AlertNotifier interface {
 	LiveDeferredAtStart(ctx context.Context, n int)
 }
 
+// RecordingAlertNotifier is what the report of an outage of the channel of a recording goes to
+// (RecordingAlerts, 11 11): without names, since a message to the administrator names no channel of
+// a recording.
+type RecordingAlertNotifier interface {
+	LiveRecordingOutage(ctx context.Context, channelID int64, since time.Time)
+}
+
 // Bounds of the reports under way: at most alertSlots at once (more are dropped with a log line;
 // at most one per source or channel and hour reaches the administrator anyway), each at most
 // alertTimeout.
@@ -501,7 +508,10 @@ const (
 	alertTimeout = 30 * time.Second
 )
 
-var _ Alerts = (*NotifyAlerts)(nil)
+var (
+	_ Alerts          = (*NotifyAlerts)(nil)
+	_ RecordingAlerts = (*NotifyAlerts)(nil)
+)
 
 // NotifyAlerts implements Alerts over an AlertNotifier. The zero value is not usable; NewNotifyAlerts.
 type NotifyAlerts struct {
@@ -529,6 +539,16 @@ func (a *NotifyAlerts) Outage(ctx context.Context, channelID, sourceID int64, si
 			a.n.LiveOutage(ctx, channelID, channel, sourceID, source, since)
 		}
 	})
+}
+
+// RecordingOutage implements RecordingAlerts over a RecordingAlertNotifier; a notifier without it
+// gets the report as an outage of the channel (Outage).
+func (a *NotifyAlerts) RecordingOutage(ctx context.Context, channelID, sourceID int64, since time.Time) bool {
+	rn, ok := a.n.(RecordingAlertNotifier)
+	if !ok {
+		return a.Outage(ctx, channelID, sourceID, since)
+	}
+	return a.run(ctx, func(ctx context.Context) { rn.LiveRecordingOutage(ctx, channelID, since) })
 }
 
 // Deferred implements Alerts: the reports of one tick in one goroutine, one after the other, so a
