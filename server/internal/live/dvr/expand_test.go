@@ -180,6 +180,28 @@ func TestDvrExpandRecurringChange(t *testing.T) {
 	}
 }
 
+// H-1 of the review of expand: a larger pre-roll that would begin in the past leaves the appointment
+// of today as it is (20:30, pre-roll 2 changed to 10 at 20:25); the later ones take it.
+func TestDvrExpandRecurringLargerPreRoll(t *testing.T) {
+	r := newDvxRig(t, nil)
+	id := r.rule(dvxRule{kind: dvr.RuleRecurring, weekdays: 127, startMinute: 20*60 + 30, dur: 45})
+	r.expand(id)
+	today := r.rows(id)[0]
+	if !today.start.Equal(at(0, 20, 30)) {
+		t.Fatalf("first appointment %+v", today)
+	}
+	r.clock.Jump(25 * time.Minute)
+	r.exec(`UPDATE live_recording_rules SET pre_minutes = 10, updated_at = 2 WHERE id = ?`, id)
+	r.expand(id)
+	rows := r.rows(id)
+	if len(rows) == 0 || rows[0].id != today.id || rows[0].state != dvr.StateScheduled || r.column(today.id, "pre_minutes").String != "2" {
+		t.Fatalf("appointment of today after the change %+v", rows)
+	}
+	if r.column(rows[1].id, "pre_minutes").String != "10" {
+		t.Fatalf("tomorrow keeps pre-roll %s", r.column(rows[1].id, "pre_minutes").String)
+	}
+}
+
 // 11 2.1, Z-16: at most 50 scheduled appointments per rule; the rest waits («weitere Termine folgen»).
 func TestDvrExpandLimit(t *testing.T) {
 	r := newDvxRig(t, nil)

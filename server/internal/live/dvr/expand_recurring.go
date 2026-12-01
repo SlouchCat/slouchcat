@@ -71,35 +71,43 @@ func planRecurring(r Rule, in ruleIn, rows []liveq.LiveRecording, now time.Time)
 		if !start.Before(now.Add(RecurringHorizon)) {
 			break
 		}
-		if r.Weekdays&weekdayBit(day.Weekday()) == 0 || !start.Add(-pre).After(now) {
+		if r.Weekdays&weekdayBit(day.Weekday()) == 0 {
 			continue
 		}
 		key := ruleKey(RuleRecurring, in.loc, 0, Programme{}, start)
-		wanted[key] = true
 		appt := RuleAppointment{Key: key, ChannelID: r.ChannelID, CoreStart: start, CoreEnd: start.Add(dur), DSTGap: gap}
+		newStart := start.Add(-pre).After(now) // the pre-roll of the appointment as the rule plans it now lies ahead
 		row, ok := byKey[key]
 		switch {
-		case ok && row.ChannelID.Int64 != r.ChannelID && row.State == StateScheduled && recordingOf(row).WriteStart().After(now):
-			// the rule moved to another channel: the row goes below, a new one takes its key
-			delete(byKey, key)
-			wanted[key] = false
-			ok = false
+		case ok && (row.State == StateScheduled || row.State == StateSuspended):
+			// The row of the day stays the appointment of the day (H-1); it takes a change of the rule
+			// only while its own pre-roll and the new one both lie ahead (11 2.1, RD-15).
+			wanted[key] = true
+			change := row.State == StateScheduled && recordingOf(row).WriteStart().After(now) && newStart
+			if change && visible && row.ChannelID.Int64 != r.ChannelID {
+				// the rule moved to another channel: the row goes below, a new one takes its key
+				wanted[key] = false
+				fresh = append(fresh, newAppointment{RuleAppointment: appt, channel: ch, title: r.Name})
+				continue
+			}
+			if change && (row.CoreStart != start.UnixMilli() || row.CoreEnd.Int64 != appt.CoreEnd.UnixMilli() ||
+				int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes) {
+				w.retime = append(w.retime, retimed{id: row.ID, coreStart: start, coreEnd: appt.CoreEnd, pre: r.PreMinutes, post: r.PostMinutes,
+					expected: Expected(ch.BitrateKbps, dur+pre+time.Duration(r.PostMinutes)*time.Minute)})
+			} else if !change {
+				appt.CoreStart, appt.CoreEnd, appt.DSTGap = ms(row.CoreStart), nms(row.CoreEnd), false
+			}
+			kept = append(kept, appt)
+			continue
+		case ok && isRunning(row.State):
+			wanted[key] = true
+			continue
 		case ok && row.State == StateCancelled && Reason(row.CancelReason.String) == CancelSkipped:
 			p.Skipped = append(p.Skipped, RuleSkip{Airing: SeriesAiring{ChannelID: r.ChannelID,
 				Programme: Programme{Start: start, Stop: start.Add(dur), Title: r.Name}}, Reason: SkipByProfile})
 			continue
-		}
-		if ok {
-			if row.State != StateScheduled && row.State != StateSuspended {
-				continue // it runs or ended
-			}
-			if row.State == StateScheduled && (row.CoreStart != start.UnixMilli() || row.CoreEnd.Int64 != appt.CoreEnd.UnixMilli() ||
-				int(row.PreMinutes) != r.PreMinutes || int(row.PostMinutes) != r.PostMinutes) {
-				w.retime = append(w.retime, retimed{id: row.ID, coreStart: start, coreEnd: appt.CoreEnd, pre: r.PreMinutes, post: r.PostMinutes,
-					expected: Expected(ch.BitrateKbps, dur+pre+time.Duration(r.PostMinutes)*time.Minute)})
-			}
-			kept = append(kept, appt)
-			continue
+		case ok, !newStart:
+			continue // it ended, or its pre-roll began (Z-1)
 		}
 		if visible {
 			fresh = append(fresh, newAppointment{RuleAppointment: appt, channel: ch, title: r.Name})
