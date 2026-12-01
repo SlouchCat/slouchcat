@@ -4858,7 +4858,7 @@
           }
         },
         "dvr": {
-          "plan": "Planear com antecedência",
+          "plan": "Planear agendamentos com antecedência",
           "planHelp": "Apenas informativo. Cada regra tem no máximo 50 agendamentos no plano; seguem-se mais quando os anteriores tiverem passado.",
           "planValue_one": "Séries: até onde chegam os dados de programação ({{count}} dia) · recorrentes: 14 dias",
           "planValue_many": "Séries: até onde chegam os dados de programação ({{count}} de dias) · recorrentes: 14 dias",
@@ -8753,7 +8753,7 @@
         "livetv_dvr_expand": {
           "name": "Calcular os agendamentos de séries e regras recorrentes",
           "description": "Planeia os agendamentos das gravações de séries e das gravações recorrentes de todos os perfis: entram as novas emissões, saem as que foram canceladas ou omitidas, no máximo 50 agendamentos por regra. As gravações em curso não são alteradas.",
-          "trigger": "Agendamento diário e após cada sincronização com novos dados de programação"
+          "trigger": "Agendamento diário e após cada ajuste a novos dados de programação"
         }
       },
       "tabs": {
@@ -11882,7 +11882,7 @@
       },
       "title": "Série",
       "name": "Nome",
-      "filters": "Limites",
+      "filters": "Restrições",
       "when": "Quando",
       "counts": "Agendadas e gravadas",
       "caption": {
@@ -11961,9 +11961,9 @@
         "label": "Manter",
         "all": "todas",
         "allEpisodes": "todos os episódios",
-        "last_one": "a última",
-        "last_many": "as últimas {{count, number}}",
-        "last_other": "as últimas {{count, number}}",
+        "last_one": "a última gravação",
+        "last_many": "as últimas {{count, number}} de gravações",
+        "last_other": "as últimas {{count, number}} gravações",
         "hint": "Quando uma gravação nova fica concluída, o Slouchcat elimina a mais antiga (pela hora de início do programa). As gravações falhadas não contam.",
         "drops_one": "Depois de guardar, será eliminada {{count, number}} gravação mais antiga.",
         "drops_many": "Depois de guardar, serão eliminadas {{count, number}} de gravações mais antigas.",
@@ -12004,7 +12004,7 @@
         "episodesKnown": "Os episódios são reconhecidos (temporada e episódio). Os episódios já gravados são ignorados.",
         "episodesUnknown": "Não é possível identificar os episódios: as repetições também são gravadas.",
         "uncertain": "Usar também dados de episódio incertos",
-        "filters": "Limites da série",
+        "filters": "Restrições da série",
         "submit": "Gravar série",
         "end": "Terminar gravação de série",
         "saved": "Gravação de série «{{title}}» criada.",
@@ -12016,7 +12016,7 @@
         "once": "uma vez",
         "daily": "diariamente",
         "workdays": "seg–sex",
-        "weekly": "em dias da semana"
+        "weekly": "em dias à escolha"
       },
       "recurring": {
         "intro": "Um canal e um horário, uma vez ou de forma recorrente.",
