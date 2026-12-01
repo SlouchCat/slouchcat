@@ -2,7 +2,9 @@ package epg
 
 import (
 	"fmt"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,5 +73,40 @@ func TestGuideSeriesAirings(t *testing.T) {
 	reruns, err := rs.MarksReruns(h.ctx, []int64{h.a, h.b, h.c, h.hidden})
 	if err != nil || len(reruns) != 1 || !reruns[h.b] {
 		t.Fatalf("channels marking reruns %v, %v", reruns, err)
+	}
+}
+
+// Review L-6: the query of the airings of a series runs on the normalised title (epg_titles_norm, then
+// epg_programmes_title_start), not over every programme of the channels.
+func TestGuideSeriesQueryPlan(t *testing.T) {
+	t.Parallel()
+	h := newGuideHarness(t, guideNow)
+	b, err := os.ReadFile("../../../queries/epg/series.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := string(b)
+	q = q[strings.Index(q, "-- name: SeriesProgrammes"):strings.Index(q, "-- name: SeriesRerunChannels")]
+	q = strings.NewReplacer("sqlc.slice('channel_ids')", "1, 2, 3", "@title_norm", "'testserie beta'", "@from_utc", "0",
+		"@to_utc", "1").Replace(q)
+	rows, err := h.epgDB.Read.QueryContext(h.ctx, "EXPLAIN QUERY PLAN "+q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var id, parent, notused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(plan, "\n"), "epg_programmes_title_start") {
+		t.Fatalf("plan without epg_programmes_title_start:\n%s", strings.Join(plan, "\n"))
 	}
 }

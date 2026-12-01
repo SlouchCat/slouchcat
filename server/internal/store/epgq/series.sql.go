@@ -15,11 +15,12 @@ const seriesProgrammes = `-- name: SeriesProgrammes :many
 
 SELECT p.epg_channel_id, p.start_utc, p.stop_utc, p.title_norm, t.text AS title, s.text AS subtitle, p.episode_ns,
        p.episode_onscreen, p.ext_prog_id, p.is_rerun
-FROM epg_programmes p
-JOIN epg_titles t ON t.id = p.title_id
+FROM epg_titles t
+CROSS JOIN epg_programmes p ON p.title_id = t.id
 LEFT JOIN epg_titles s ON s.id = p.subtitle_id
-WHERE p.title_norm = ?1 AND p.start_utc >= ?2 AND p.start_utc < ?3
-  AND p.epg_channel_id IN (/*SLICE:channel_ids*/?)
+WHERE t.kind = 'title' AND t.text_norm = ?1
+  AND p.title_norm = ?1 AND p.start_utc >= ?2 AND p.start_utc < ?3
+  AND +p.epg_channel_id IN (/*SLICE:channel_ids*/?)
 ORDER BY p.start_utc, p.epg_channel_id, p.id
 `
 
@@ -49,7 +50,10 @@ type SeriesProgrammesRow struct {
 // channels of the channels of the rule as ids. Every sqlc.slice comes after the other parameters.
 // Times are Unix milliseconds in the time of the source (without the shift of a mapping).
 // The programmes with the normalised title that begin in [from, to) on the EPG channels, with the
-// episode marks (09 7.1) and the rerun mark of the source (previously-shown, 09 4).
+// episode marks (09 7.1) and the rerun mark of the source (previously-shown, 09 4). The import writes
+// the normalised title of a programme as text_norm of its title, so the query runs on the index
+// epg_titles_norm and then epg_programmes_title_start (review L-6, no new index): CROSS JOIN keeps
+// the titles outside, and the unary + keeps the channels off the index epg_programmes_channel_start.
 func (q *Queries) SeriesProgrammes(ctx context.Context, arg SeriesProgrammesParams) ([]SeriesProgrammesRow, error) {
 	query := seriesProgrammes
 	var queryParams []interface{}
