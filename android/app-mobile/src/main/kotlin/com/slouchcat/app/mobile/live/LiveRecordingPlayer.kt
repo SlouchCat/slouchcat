@@ -327,8 +327,18 @@ private fun PlayerControls(
     // A solid shade at the top and the bottom as the live player's (review M1: text ≥ 4.5:1 and
     // symbols ≥ 3:1 also over a bright picture), clear in the middle where the round buttons have their own ground.
     val shade = SlouchcatTokens.Color.Scrim.Solid
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.28f to shade.copy(alpha = 0f), 0.62f to shade.copy(alpha = 0f), 0.8f to shade, 1f to shade))) {
-        Row(Modifier.fillMaxWidth().padding(4.dp).align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Re-check R1: the ground goes with the row, however high it grows (16:9 upright, 200 %): solid
+    // behind the words, fading out only below them.
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopStart)
+                .background(Brush.verticalGradient(0f to shade, 0.7f to shade, 1f to shade.copy(alpha = 0f)))
+                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = FADE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.common_back), onClick = events::onBack)
             if (r != null) {
                 Column(Modifier.weight(1f)) {
@@ -350,7 +360,15 @@ private fun PlayerControls(
                 )
                 RoundButton(SlouchcatIcon.Fwd, stringResource(R.string.player_chrome_forward10), 56.dp, onClick = { events.onSeekBy(JUMP_S) }, modifier = Modifier.testTag(LiveRecordingPlayerKeys.FWD10), number = JUMP_S.toString())
             }
-            if (across) BarColumn(r, state, position, dragging, events, onDrag, Modifier.align(Alignment.BottomStart))
+            if (across) {
+                BarColumn(
+                    r, state, position, dragging, events, onDrag,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .background(Brush.verticalGradient(0f to shade.copy(alpha = 0f), 0.3f to shade, 1f to shade))
+                        .padding(top = FADE),
+                )
+            }
         }
     }
 }
@@ -536,4 +554,7 @@ private const val EDGE_NEAR_MS = 15_000L
 private const val RAIL_ALPHA = 0.38f
 private const val PADDING_ALPHA = 0.6f
 private val GAP_HALF = 3.dp
+
+/** How far the ground of the controls fades out beyond them. */
+private val FADE = 24.dp
 

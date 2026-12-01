@@ -604,9 +604,8 @@ class LiveTvFeature(
                 )
             }
             if (stopping && running != null) {
-                DeleteSheet(
-                    com.slouchcat.core.browse.live.deleteQuestion(listOf(running.recording)),
-                    onDelete = { stopping = false },
+                StopSheet(
+                    running.recording.title,
                     onClose = { stopping = false },
                     onStopOnly = {
                         stopping = false

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
@@ -150,6 +151,34 @@ fun DeleteSheet(
                 val confirm = if (question.appointment) R.string.live_recordings_delete_notRecord else R.string.live_recordings_delete_confirm
                 SlouchcatButton(stringResource(confirm), onClick = onDelete, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
             }
+        }
+    }
+}
+
+/**
+ * «Aufnahme beenden» of a running recording (`14` 5.6, as the web and the TV app): «‹Arena› läuft
+ * noch. Beenden, behalten oder auch löschen?»; «Weiter aufnehmen» first and focused, «Nur stoppen,
+ * behalten» the main answer, «Stoppen und löschen» the third, under each other at full width.
+ * [owner]: another profile's («Mia sieht die Aufnahme danach nicht mehr.» only when deleting).
+ */
+@Composable
+fun StopSheet(title: String, onStopOnly: () -> Unit, onStopAndDelete: () -> Unit, onClose: () -> Unit, owner: String? = null) {
+    val heading = stringResource(R.string.live_recordings_detail_stop)
+    val harmless = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    SlouchcatSheet(heading, onDismiss = onClose) {
+        SheetTitle(heading)
+        SheetText(stringResource(R.string.live_recordings_stop_question, title))
+        if (owner != null) SheetText(stringResource(R.string.live_recordings_delete_owner, owner))
+        // The harmless answer has the focus when the sheet opens (`14` 5 «Fokus startet auf dem harmlosen Knopf»).
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // After the sheet slid in: a node still moving in is not yet a target of the focus.
+            kotlinx.coroutines.delay(SHEET_SETTLE_MS)
+            runCatching { harmless.requestFocus() }
+        }
+        SheetButtons(3) { m ->
+            SlouchcatButton(stringResource(R.string.live_recordings_stop_continue), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.focusRequester(harmless).testTag(LiveRecordingSheetKeys.CANCEL))
+            SlouchcatButton(stringResource(R.string.live_recordings_stop_keep), onClick = onStopOnly, modifier = m.testTag(LiveRecordingSheetKeys.STOP_ONLY))
+            SlouchcatButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = onStopAndDelete, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
         }
     }
 }
@@ -585,5 +614,9 @@ private const val MANUAL_DAYS = 14
 private fun minutesText(chosen: Int?, standard: Int?): String = when {
     chosen != null -> pluralCount(R.plurals.live_recordings_plan_minutes, chosen)
     standard != null -> stringResource(R.string.live_recordings_plan_standard, standard.toString())
-    else -> pluralCount(R.plurals.live_recordings_plan_minutes, 0)
+    // «Standard» while the server's preview has not named its minutes yet (re-check), never «0 Min.».
+    else -> stringResource(R.string.player_option_default)
 }
+
+/** How long a sheet takes to slide in before its first answer takes the focus. */
+private const val SHEET_SETTLE_MS = 400L

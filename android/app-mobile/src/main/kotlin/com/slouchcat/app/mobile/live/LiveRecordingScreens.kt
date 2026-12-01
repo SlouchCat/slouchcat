@@ -156,6 +156,7 @@ object LiveRecordingsKeys {
     const val BULK = "live-recordings-bulk"
     const val BULK_DELETE = "live-recordings-bulk-delete"
     const val MORE = "live-recordings-more"
+    const val LIST = "live-recordings-list"
     fun filter(filter: LiveRecordingFilter) = "live-recordings-filter-${filter.name}"
     fun sort(sort: LiveRecordingSort) = "live-recordings-sort-${sort.name}"
     fun running(id: String) = "live-recordings-running-$id"
@@ -211,6 +212,7 @@ fun LiveRecordingsScreen(
     var sorting by rememberSaveable { mutableStateOf(false) }
     var failedOpen by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    var stopping by rememberSaveable { mutableStateOf<String?>(null) }
     var askingMany by rememberSaveable { mutableStateOf(false) }
     val rows = running.loaded + grid.loaded + failed.loaded
     val now = rememberNow()
@@ -219,7 +221,7 @@ fun LiveRecordingsScreen(
             val nothing = ui.counts?.let { it.all == 0 && it.failed == 0 && it.recording == 0 } == true && running.loaded.isEmpty() && grid.loaded.isEmpty() && failed.loaded.isEmpty()
             val firstFailed = listOf(running.items, grid.items, failed.items).firstOrNull { it is Loadable.Failed }
             // A tablet keeps the list readable instead of stretching it over 1232 dp (review N8).
-            LazyColumn(Modifier.fillMaxSize().widthIn(max = LIST_MAX), contentPadding = PaddingValues(bottom = if (ui.choosing) 96.dp else 24.dp)) {
+            LazyColumn(Modifier.widthIn(max = LIST_MAX).fillMaxSize().testTag(LiveRecordingsKeys.LIST), contentPadding = PaddingValues(bottom = if (ui.choosing) 96.dp else 24.dp)) {
                 item("tools") {
                     FlowRow(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val scheduled = ui.scheduled?.let { stringResource(R.string.live_recordings_scheduledCount, it.toString()) } ?: stringResource(R.string.live_recordings_scheduledLink)
@@ -296,7 +298,7 @@ fun LiveRecordingsScreen(
                             if (ui.choosing) {
                                 RecordingRow(r, server, onOpen = {}, choosing = true, chosen = r.id in ui.chosen, onToggle = { events.onToggle(r.id) })
                             } else {
-                                RunningCard(r, now, events, onStop = { asking = r.id })
+                                RunningCard(r, now, events, onStop = { stopping = r.id })
                             }
                         }
                     }
@@ -387,6 +389,15 @@ fun LiveRecordingsScreen(
             asking = null
             events.onStopAndDelete(row)
         })
+    }
+    rows.firstOrNull { it.id == stopping }?.let { row ->
+        StopSheet(row.title, onStopOnly = {
+            stopping = null
+            events.onStop(row)
+        }, onStopAndDelete = {
+            stopping = null
+            events.onStopAndDelete(row)
+        }, onClose = { stopping = null })
     }
     if (askingMany) {
         val question = events.chosenQuestion()
@@ -567,11 +578,12 @@ fun LiveRecordingScreen(
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var stopping by rememberSaveable { mutableStateOf(false) }
     var keeping by rememberSaveable { mutableStateOf(false) }
     val detail = (state as? Loadable.Ready)?.value
     RecordingBackPage(stringResource(R.string.live_rec_player_recording), events::onBack, snackbar) {
         when {
-            detail != null -> RecordingContent(detail, busy, server, events, canPlay, onDelete = { deleting = true }, onRetention = { keeping = true })
+            detail != null -> RecordingContent(detail, busy, server, events, canPlay, onDelete = { deleting = true }, onRetention = { keeping = true }, onStop = { stopping = true })
             state is Loadable.Failed && state.error == LoadError.NotFound -> MediaEmpty(
                 stringResource(R.string.live_rec_player_gone),
                 icon = SlouchcatIcon.Info,
@@ -604,6 +616,15 @@ fun LiveRecordingScreen(
             },
         )
     }
+    if (stopping && recording != null) {
+        StopSheet(recording.title, owner = recording.ownedByOtherProfile?.profileName, onStopOnly = {
+            stopping = false
+            events.onStop()
+        }, onStopAndDelete = {
+            stopping = false
+            events.onStopAndDelete()
+        }, onClose = { stopping = false })
+    }
     if (keeping && recording != null) {
         RetentionSheet(recording.retention.choice(), onSave = {
             keeping = false
@@ -622,6 +643,7 @@ private fun RecordingContent(
     canPlay: Boolean,
     onDelete: () -> Unit,
     onRetention: () -> Unit,
+    onStop: () -> Unit,
 ) {
     val c = SlouchcatTheme.colors
     val r = detail.recording
@@ -674,12 +696,12 @@ private fun RecordingContent(
                     }
                     // The third start of `14` 3.10 «Ab Aufnahmebeginn (mit Vorlauf)» (review M8, as the web).
                     if ((r.preMinutes ?: 0) > 0) {
-                        RoundAction(SlouchcatIcon.Rew.vector, stringResource(R.string.live_rec_player_fromPreRoll), on = false, onClick = { events.onPlay(LiveRecordingPlayRoute.BEGINNING) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.FROM_PRE_ROLL))
+                        RoundAction(SlouchcatIcon.Prev.vector, stringResource(R.string.live_rec_player_fromPreRoll), on = false, onClick = { events.onPlay(LiveRecordingPlayRoute.BEGINNING) }, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.FROM_PRE_ROLL))
                     }
                 }
                 if (r.actions.stop) {
                     // «Aufnahme beenden» asks first (LD-06 «Nur stoppen» or «Stoppen und löschen», review M2).
-                    RoundAction(RecordingIcons.Stop, stringResource(R.string.live_recordings_detail_stop), on = false, enabled = !busy, onClick = onDelete, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.STOP))
+                    RoundAction(RecordingIcons.Stop, stringResource(R.string.live_recordings_detail_stop), on = false, enabled = !busy, onClick = onStop, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.STOP))
                 }
                 if (r.actions.extend) {
                     RoundAction(SlouchcatIcon.Clock.vector, stringResource(R.string.live_rec_extend), on = false, enabled = !busy, onClick = events::onExtend, modifier = Modifier.widthIn(min = 88.dp).testTag(LiveRecordingDetailKeys.EXTEND))
@@ -731,7 +753,8 @@ private fun RecordingContent(
                     Box(Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag(LiveRecordingDetailKeys.TIMELINE)) {
                         RecordingTimelineBar(
                             start = r.start - pre,
-                            end = if (r.end != null) end + post else end,
+                            // Re-check R2: a running one has no post-roll after «jetzt» yet.
+                            end = if (r.end != null && !r.state.running) end + post else end,
                             programmeFrom = r.start,
                             programmeTo = end,
                             gaps = detail.lost.map { it.from to (it.to ?: now) },
@@ -836,7 +859,7 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
         guide = guide,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.fillMaxSize().widthIn(max = LIST_MAX), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.widthIn(max = LIST_MAX).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item("tools") {
                 Box(Modifier.padding(horizontal = gutter(), vertical = 4.dp)) {
                     ToolButton(stringResource(R.string.live_recordings_newRecording), SlouchcatIcon.Plus, events::onNew, Modifier.testTag(LiveScheduledKeys.NEW))
@@ -1035,15 +1058,17 @@ private fun WarningCard(w: LiveRecordingWarnings, events: LiveWarningsEvents, on
     val r = w.recording
     // The frame in the colour of its notices (review N7: a red frame around yellow notices read as two things).
     val warned = w.warnings.any { it.severity != LiveWarning.Severity.INFO } || r.matchState == LiveRecordingBrief.MatchState.AMBIGUOUS
+    val danger = w.warnings.any { it.severity == LiveWarning.Severity.DANGER }
     Column(
         Modifier
             .padding(horizontal = gutter(), vertical = 6.dp)
+            .testTag(LiveWarningsKeys.card(r.id))
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(c.s1)
-            .border(1.dp, if (warned) c.warn else c.frame, RoundedCornerShape(12.dp))
-            .padding(14.dp)
-            .testTag(LiveWarningsKeys.card(r.id)),
+            // The frame after the severity (`14` 3.12, re-check R3): «Gefahr» red, a warning yellow, a note quiet.
+            .border(1.dp, if (danger) c.danger else if (warned) c.warn else c.frame, RoundedCornerShape(12.dp))
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {

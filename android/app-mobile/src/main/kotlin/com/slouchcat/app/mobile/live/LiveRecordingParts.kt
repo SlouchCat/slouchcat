@@ -170,6 +170,7 @@ object LiveRecordingKeys {
     fun play(id: String) = "live-recording-play-$id"
     fun delete(id: String) = "live-recording-delete-$id"
     fun choose(id: String) = "live-recording-choose-$id"
+    fun dot(id: String) = "live-recording-dot-$id"
     const val USAGE = "live-recordings-usage"
     const val USAGE_NOTE = "live-recordings-usage-note"
 }
@@ -256,7 +257,9 @@ private fun rowBadges(r: LiveRecordingBrief, withNew: Boolean): List<Pair<String
 private fun RowBadges(r: LiveRecordingBrief, withNew: Boolean) {
     val badges = rowBadges(r, withNew)
     if (badges.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        // The red dot before «Nimmt auf», also while choosing (re-check R5).
+        if (r.state.running) RecordDot(Modifier.testTag(LiveRecordingKeys.dot(r.id)))
         for ((text, tone) in badges) Badge(text, tone = tone)
     }
 }
