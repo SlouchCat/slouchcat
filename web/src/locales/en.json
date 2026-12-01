@@ -3181,6 +3181,9 @@
         "openDiagnostics": "Open diagnosis",
         "favorites_one": "{{number}} favourite",
         "favorites_other": "{{number}} favourites",
+        "rules_one": "{{number}} recording rule",
+        "rules_other": "{{number}} recording rules",
+        "rulesHelp": "Recording rules are the series and recurring recordings of the profiles on this channel. You only see numbers, never a title or a profile.",
         "save": "Save",
         "saved": "«{{name}}» is saved.",
         "endNow": "End at once …",
@@ -3192,6 +3195,8 @@
         "deleteTitle": "Delete channel «{{name}}»?",
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
+        "deleteRules_one": "{{count}} recording rule records on this channel; it plans no more appointments afterwards.",
+        "deleteRules_other": "{{count}} recording rules record on this channel; they plan no more appointments afterwards.",
         "deleted": "«{{name}}» is deleted.",
         "groups": "Groups of the channel",
         "groupHidden": "hidden from viewers",
@@ -4777,6 +4782,11 @@
           "instantHelp": "After that an instant recording ends by itself.",
           "followEpg": "Adjust scheduled recordings to programme changes",
           "followEpgHelp": "Running recordings are extended, never shortened.",
+          "plan": "Plan appointments ahead",
+          "planHelp": "Display only. Each rule has at most 50 appointments in the plan; more follow once earlier ones are over.",
+          "planValue_one": "Series: as far as the programme data reach ({{count}} day) · recurring: 14 days",
+          "planValue_other": "Series: as far as the programme data reach ({{count}} days) · recurring: 14 days",
+          "toEpg": "Change under EPG",
           "warmup": "Warm-up time in seconds",
           "warmupHelp": "The reception starts {{seconds}} seconds before the pre-roll begins, so that the first picture is there on time.",
           "warmupRange": "Enter the warm-up time as a whole number from {{min}} to {{max}} seconds.",
@@ -8643,6 +8653,11 @@
           "name": "Remove the files of deleted recordings",
           "description": "Removes the files of deleted recordings file by file, only in the locations “Recordings” and only the files of those recordings.",
           "trigger": "after a profile deleted a recording or its retention period passed"
+        },
+        "livetv_dvr_expand": {
+          "name": "Work out the appointments of series and recurring rules",
+          "description": "Plans the appointments of the series and recurring recordings of all profiles: new airings are added, dropped and skipped ones go, at most 50 appointments per rule. Running recordings stay untouched.",
+          "trigger": "Schedule daily and after every match with new programme data"
         }
       },
       "tabs": {

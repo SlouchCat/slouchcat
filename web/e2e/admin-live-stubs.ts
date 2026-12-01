@@ -1388,3 +1388,21 @@ export const recordingIngests = [
   { ...ingests[1], reasons: ['recording'], viewers: 0, recordingsActive: true },
   ...ingests.slice(2),
 ];
+
+// Stage 6 (contract 1.53.0): the recording rules of the profiles reach the administration only as
+// a number at a channel (LA-06), never with a title or a profile (DR-17).
+
+/**
+ * A channel that vanished from its source (so it may be deleted) with 3 favourites and `rules`
+ * recording rules; without `rules` as a server of 1.52.0 answers.
+ */
+export function channelWithRules(id: number, rules?: number) {
+  return {
+    ...channel(id),
+    status: 'missing',
+    usage: {
+      favorites: 3,
+      ...(rules === undefined ? {} : { rules }),
+    } satisfies Schemas['LiveChannelUsage'],
+  };
+}

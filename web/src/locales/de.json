@@ -3181,6 +3181,9 @@
         "openDiagnostics": "Diagnose öffnen",
         "favorites_one": "{{number}} Favorit",
         "favorites_other": "{{number}} Favoriten",
+        "rules_one": "{{number}} Aufnahmeregel",
+        "rules_other": "{{number}} Aufnahmeregeln",
+        "rulesHelp": "Aufnahmeregeln sind die Serien und wiederkehrenden Aufnahmen der Profile auf diesem Sender. Du siehst nur Zahlen, nie einen Titel oder ein Profil.",
         "save": "Speichern",
         "saved": "«{{name}}» ist gespeichert.",
         "endNow": "Sofort beenden …",
@@ -3192,6 +3195,8 @@
         "deleteTitle": "Sender «{{name}}» löschen?",
         "deleteBody_one": "{{count}} Profil hat ihn als Favoriten; der Favorit geht verloren.",
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
+        "deleteRules_one": "{{count}} Aufnahmeregel nimmt auf diesem Sender auf; sie plant danach keine Termine mehr.",
+        "deleteRules_other": "{{count}} Aufnahmeregeln nehmen auf diesem Sender auf; sie planen danach keine Termine mehr.",
         "deleted": "«{{name}}» ist gelöscht.",
         "groups": "Gruppen des Senders",
         "groupHidden": "für Zuschauer ausgeblendet",
@@ -4777,6 +4782,11 @@
           "instantHelp": "Danach endet eine Sofortaufnahme von selbst.",
           "followEpg": "Geplante Aufnahmen an Programmänderungen anpassen",
           "followEpgHelp": "Laufende Aufnahmen werden verlängert, nie gekürzt.",
+          "plan": "Termine im Voraus planen",
+          "planHelp": "Nur Anzeige. Je Regel stehen höchstens 50 Termine im Plan; weitere folgen, wenn frühere vorbei sind.",
+          "planValue_one": "Serien: so weit wie die Programmdaten ({{count}} Tag) · wiederkehrend: 14 Tage",
+          "planValue_other": "Serien: so weit wie die Programmdaten ({{count}} Tage) · wiederkehrend: 14 Tage",
+          "toEpg": "Ändern unter EPG",
           "warmup": "Aufwärmzeit in Sekunden",
           "warmupHelp": "Der Empfang startet {{seconds}} Sekunden vor Beginn des Vorlaufs, damit das erste Bild pünktlich da ist.",
           "warmupRange": "Gib die Aufwärmzeit als ganze Zahl von {{min}} bis {{max}} Sekunden ein.",
@@ -8643,6 +8653,11 @@
           "name": "Dateien gelöschter Aufnahmen entfernen",
           "description": "Entfernt die Dateien gelöschter Aufnahmen Datei für Datei, nur in den Orten «Aufnahmen» und nur die Dateien dieser Aufnahmen.",
           "trigger": "nach dem Löschen einer Aufnahme durch ein Profil oder nach Ablauf ihrer Frist"
+        },
+        "livetv_dvr_expand": {
+          "name": "Termine aus Serien und wiederkehrenden Regeln berechnen",
+          "description": "Plant die Termine der Serien und wiederkehrenden Aufnahmen aller Profile: Neue Ausstrahlungen kommen dazu, entfallene und ausgelassene gehen weg, höchstens 50 Termine je Regel. Laufende Aufnahmen bleiben unberührt.",
+          "trigger": "Zeitplan täglich und nach jedem Abgleich mit neuen Programmdaten"
         }
       },
       "tabs": {
