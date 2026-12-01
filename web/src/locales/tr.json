@@ -996,6 +996,7 @@
       "age_restricted": "Yaş sınırı varken içerik isteme yetkisi yoktur.",
       "unknown_library": "Böyle bir kitaplık yok.",
       "too_many_profiles": "Bir hesapta en fazla 10 profil olabilir.",
+      "too_many_rules": "Bir profilde en fazla 100 kural olabilir.",
       "already_exists": "Bu e-posta adresi zaten kullanılıyor.",
       "pin_format": "PIN 4 ila 8 haneden oluşur.",
       "not_burnable": "Bu altyazı parçası videoya gömülemez.",
@@ -2976,6 +2977,7 @@
         "blockedLocal_other": "{{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyor.",
         "blockedLocalBody_one": "Bu kanal ancak hedefine izin verildikten sonra izlenebilir.",
         "blockedLocalBody_other": "Bu kanallar ancak hedeflerine izin verildikten sonra izlenebilir.",
+        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir.",
         "blockedLocalPast_one": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki bir hedefi gösteriyordu.",
         "blockedLocalPast_other": "Bu içe aktarmada {{number}} kanal, ev ağında izin verilenlerin dışındaki hedefleri gösteriyordu.",
         "held": {
@@ -3001,8 +3003,7 @@
         },
         "wouldMissNote": "Bu kanallar yeni listede yok. Liste bekletildiği sürece izleyiciler onları görmeye devam eder.",
         "groupsSkipped_one": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur.",
-        "blockedLocalWhere": "Kaydettikten sonra kaynak, ağları ve bağlantı noktalarını “{{panel}}” altında gösterir."
+        "groupsSkipped_other": "{{number}} yeni grup oluşturulmadı (çalışma başına en fazla {{max}}). Bir sonraki çalışmada oluşturulur."
       },
       "channels": {
         "title": "Kanallar",
@@ -3153,6 +3154,9 @@
         "openDiagnostics": "Tanılamayı aç",
         "favorites_one": "{{number}} favori",
         "favorites_other": "{{number}} favori",
+        "rules_one": "{{number}} kayıt kuralı",
+        "rules_other": "{{number}} kayıt kuralı",
+        "rulesHelp": "Kayıt kuralları, profillerin bu kanaldaki dizi kayıtları ve yinelenen kayıtlarıdır. Yalnızca sayıları görürsünüz; hiçbir zaman bir başlık veya profil görmezsiniz.",
         "save": "Kaydet",
         "saved": "“{{name}}” kaydedildi.",
         "endNow": "Hemen sonlandır…",
@@ -3164,6 +3168,8 @@
         "deleteTitle": "“{{name}}” kanalı silinsin mi?",
         "deleteBody_one": "{{count}} profilde favori olarak kayıtlı; favori kaybolur.",
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
+        "deleteRules_one": "{{count}} kayıt kuralı bu kanaldan kayıt yapıyor; bundan sonra başka kayıt planlamaz.",
+        "deleteRules_other": "{{count}} kayıt kuralı bu kanaldan kayıt yapıyor; bunlar bundan sonra başka kayıt planlamaz.",
         "deleted": "“{{name}}” silindi.",
         "groups": "Kanalın grupları",
         "groupHidden": "izleyicilerden gizli",
@@ -3411,14 +3417,6 @@
         "step": "2a · Ev ağındaki sabit hedefler",
         "panel": "Ev ağındaki hedefler",
         "intro": "Bu kaynağın ulaşabileceği, ev ağındaki her hedefe izin verin. Bir hedef, tek bağlantı noktasıyla tek bir adrestir; örneğin 192.168.1.20 ve 9981 ya da 239.10.0.1 multicast grubu ve 5000. “{{wide}}” ile küçük bir ağ veya bir bağlantı noktası aralığı da olabilir. Slouchcat bir ana makine adını kontrol sırasında çözümler ve bulunan adresleri kaydeder.",
-        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
-        "ownGroup_one": "{{count}} ({{ports}})",
-        "ownGroup_other": "{{count}} ({{ports}})",
-        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
-        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
-        "takeSingle": "Hedef olarak al",
-        "takeNewSingle": "Yeni adresi al",
         "none": "Henüz izin verilen hedef yok.",
         "label": "Ev ağındaki sabit hedefler",
         "fromHostname": "çözümlenen ad: {{hostname}}",
@@ -3569,11 +3567,11 @@
           "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
           "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
           "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
-          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
           "several": "Sonraki her hedefi aynı şekilde girin.",
-          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
+          "revokeFirst": "Aşağıda önce ihtiyacınız olmayan bir hedefin iznini kaldırın. Ardından “{{add}}” yeniden görünür.",
           "saveWizard": "İzni onaylayın ve “{{next}}” seçeneğini seçin. Hedefler ancak “{{apply}}” ile kaydedilir; bunu ilk “{{check}}” işleminden en geç {{minutes}} dakika sonra yapın.",
           "afterRevoke": "İzni kaldırdıktan sonra “{{add}}” yeniden görünür ve bir hedef girme adımlarını gösterir.",
+          "together": "Birden çok hedefi, ilk “{{check}}” işleminden en geç {{minutes}} dakika sonrasına kadar birlikte kaydedebilirsiniz.",
           "widenGroup_one": "Hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar varsa hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
           "widenGroup_other": "{{count}} hedefiniz ({{ports}}): ağında {{port}} numaralı bağlantı noktasındaki kanallar bulunan her hedefin iznini kaldırın ve onu {{from}}–{{to}} aralığıyla yeniden girin.",
           "widenFar_one": "Hedefiniz ({{ports}}), {{port}} numaralı bağlantı noktasını kapsayamaz: ikisini de içeren bir aralık {{span}} bağlantı noktasından fazla olurdu.",
@@ -3602,10 +3600,18 @@
           "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
         },
         "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
+        "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitBody_other": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
+        "limitUnsaved": "{{max}} hedefin tümü kullanımda. Kaydettikten sonra hâlâ bekleyen kanal olup olmadığını görürsünüz.",
         "maxNext": "Başka bir hedef eklemek için önce birinin iznini kaldırın veya birini kaldırın.",
         "interfaceMissing": "Arabirim seçilmedi",
         "interfaceMissingBody": "Arabirim olmadan Slouchcat bu kaynak için UDP, RTP veya multicast üzerinden hiçbir şey almaz, onaylanmış hedeflerden bile.",
-        "summaryNoInterface": "arabirim eksik"
+        "summaryNoInterface": "arabirim eksik",
+        "own": "{{network}} içindeki hedefleriniz: {{groups}}.",
+        "ownGroup_one": "{{count}} ({{ports}})",
+        "ownGroup_other": "{{count}} ({{ports}})",
+        "takeSingle": "Hedef olarak al",
+        "takeNewSingle": "Yeni adresi al"
       },
       "refresh": {
         "byHand": "yalnızca elle",
@@ -4221,6 +4227,7 @@
           "cardChecks": "Duran kanalların denetimi",
           "idleCheck": "Duran kanalları denetle",
           "idleCheckHelp": "Favori kanallar ve zamanlaması olan kanallar, zaman aralıklarından önce; aynı anda tek denetim, o anda alım yapılan bir kaynakta asla.",
+          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler.",
           "idleCheckEvery_one": "saatte bir",
           "idleCheckEvery_other": "{{count}} saatte bir",
           "idleCheckOff": "kapalı",
@@ -4233,8 +4240,7 @@
           "toDiagnostics": "Tanılama",
           "saved": "Alım ayarları kaydedildi.",
           "sourcesMeta": "Ön yükleme: {{max}} kaynaktan {{number}} tanesi",
-          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta",
-          "idleCheckSix": "6 saatte bir: Slouchcat bir favori kanalı günde en fazla dört kez denetler."
+          "sourcesMetaNone": "Ön yükleme: hiçbir kaynakta"
         },
         "overHalfTitle": "Kalıcı olarak ve zamanlamaya göre alınan kanallar girişlerin yarısından fazlasını kullanıyor.",
         "overHalfBody": "Bunlardan biri izleyicisiz çalışırsa yeni izleyicilere yer açar; kalıcı alımda o zaman boşluklar oluşur.",
@@ -4339,9 +4345,9 @@
         "comesBack": "Kabul 60 saniye boyunca başarılı olacak duruma gelir gelmez Slouchcat kanalı kendiliğinden başlatır."
       },
       "notPermitted": {
-        "body": "Bu bir arıza değil. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
         "title_one": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
         "title_other": "“{{name}}” kaynağındaki {{number}} kanala izin verilmedi.",
+        "body": "Bu bir arıza değil. İzleme, ancak ev ağındaki erişime izin verdiğinizde mümkün olur.",
         "badge_one": "İzin verilmeyen: {{number}}",
         "badge_other": "İzin verilmeyen: {{number}}",
         "label": "İzin verilmedi",
@@ -4635,6 +4641,13 @@
             "rowDrive": "Doğru sürücü olup olmadığı kanıtlanamıyor.",
             "rowMarker": "Klasörde başka bir depolama konumunun işaret dosyası var."
           }
+        },
+        "dvr": {
+          "plan": "Önceden planlama",
+          "planHelp": "Yalnızca gösterim. Her kuralın planında en fazla 50 planlı kayıt olur; öncekiler geçtikçe yenileri eklenir.",
+          "planValue_one": "Diziler: program verisinin yettiği kadar ({{count}} gün) · yinelenen: 14 gün",
+          "planValue_other": "Diziler: program verisinin yettiği kadar ({{count}} gün) · yinelenen: 14 gün",
+          "toEpg": "EPG altında değiştir"
         }
       }
     },
@@ -8375,6 +8388,11 @@
           "name": "Hatırlatıcıyı ilet",
           "description": "Bir programı başlamadan önce zil simgesinde ve hesabın bildirim kanallarında bildirir.",
           "trigger": "her hatırlatıcı için seçilen zamanda"
+        },
+        "livetv_dvr_expand": {
+          "name": "Dizi ve yinelenen kurallardan planlı kayıtları hesapla",
+          "description": "Tüm profillerin dizi kayıtları ve yinelenen kayıtları için planlı kayıtları oluşturur: Yeni yayınlar eklenir, düşen ve atlananlar kaldırılır, kural başına en fazla 50 planlı kayıt. Devam eden kayıtlara dokunulmaz.",
+          "trigger": "Günlük zamanlama ve yeni program verisiyle her eşleştirmeden sonra"
         }
       },
       "tabs": {
@@ -11245,7 +11263,9 @@
         "channelGone": "Kanal artık yoktu."
       },
       "deletesOn": "{{date}} tarihinde silinecek",
-      "quota": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı"
+      "quota": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı",
+      "seriesPlanned": "Dizi planlandı",
+      "seriesPlannedLabel": "Dizi planlandı, düzenle"
     },
     "warn": {
       "quota": "Bu kayıt büyük olasılıkla hesabın depolama alanına sığmayacak.",
@@ -11357,6 +11377,245 @@
     "channelProgramme": {
       "noEpg": "Bu kanal için program verisi yok.",
       "noDay": "Bu gün için program verisi yok."
+    },
+    "recordings": {
+      "kind": {
+        "rule": "Bir kuraldan"
+      },
+      "cancel": {
+        "skipped": "siz atladınız"
+      },
+      "retention": {
+        "keepLast_one": "Son bölümü sakla",
+        "keepLast_other": "Son {{count, number}} bölümü sakla",
+        "keepAlways_one": "Bu bölümü her zaman sakla (son bölüm olarak sayılmaz)",
+        "keepAlways_other": "Bu bölümü her zaman sakla (son {{count, number}} bölüme dahil değil)"
+      },
+      "plan": {
+        "insteadSeries": "Bunun yerine diziyi kaydet",
+        "insteadTitle": "Bunun yerine bu başlığın her yayınını kaydet"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} bölüm",
+        "stack_other": "{{title}} · {{count, number}} bölüm",
+        "keepAll": "Tüm bölümler saklanıyor",
+        "back": "Tüm kayıtlar"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Programın bitişi bilinmiyor",
+        "already_recorded": "bölüm zaten kaydedildi",
+        "already_scheduled": "bölüm zaten planlandı",
+        "other_channel": "aynı program başka bir kanalda zaten planlandı",
+        "rule_limit": "50 planlı kayıt var",
+        "by_profile": "siz atladınız"
+      },
+      "tabs": "Planlı kayıtlar",
+      "tab": {
+        "upcoming": "Yaklaşan",
+        "series": "Diziler",
+        "recurring": "Yinelenen"
+      },
+      "kind": {
+        "series": "Dizi",
+        "recurring": "Yinelenen"
+      },
+      "title": "Dizi",
+      "name": "Ad",
+      "filters": "Kısıtlamalar",
+      "when": "Ne zaman",
+      "counts": "Planlanan ve kaydedilen",
+      "caption": {
+        "series": "Dizi kayıtları",
+        "recurring": "Yinelenen kayıtlar"
+      },
+      "profileCaption": "{{name}} adlı profilin dizi kayıtları ve yinelenen kayıtları",
+      "profileRules_one": "{{count, number}} kural",
+      "profileRules_other": "{{count, number}} kural",
+      "allChannels": "tüm kanallar",
+      "channelGone": "Kanal silindi",
+      "keepAll": "tümünü sakla",
+      "keepLast_one": "{{count, number}} tanesini sakla",
+      "keepLast_other": "{{count, number}} tanesini sakla",
+      "firstRunOnly": "yalnızca yeni bölümler",
+      "firstRunOnlyLabel": "Yalnızca yeni bölümler",
+      "firstRun": {
+        "hint": "Yayın akışının tekrar olarak işaretlediği programları atlar. Bu işareti olmayan program kaydedilir.",
+        "locked": "Yayın akışı bu kanalda tekrarları işaretlemiyor."
+      },
+      "recurringTime": "{{days}}, başlangıç {{time}}, {{minutes, number}} dk",
+      "scheduled_one": "{{count, number}} planlı kayıt",
+      "scheduled_other": "{{count, number}} planlı kayıt",
+      "episodesUnknown": "Bölümler ayırt edilemiyor, tekrarlar da kaydedilir.",
+      "state": {
+        "suspended": "Askıda: “Kayıtlar” hakkı yok",
+        "channel_gone": "Kanal silindi"
+      },
+      "next": "Sonraki planlı kayıt: {{when}}",
+      "noNext": "Yayın akışında planlı kayıt yok",
+      "padding": "Erken başlama ve geç bitirme",
+      "upcomingTitle": "Sonraki planlı kayıtlar",
+      "noUpcoming": "Şu anda yayın akışında planlı kayıt yok.",
+      "limitReached": "Başka planlı kayıtlar da gelecek.",
+      "skippedTitle": "Atlananlar",
+      "noSkipped": "Hiçbir şey atlanmadı.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Düzenle: “{{title}}”",
+      "endAction": "Sonlandır",
+      "endLabel": "Sonlandır: “{{title}}”",
+      "readOnly": "Bu kuralı yalnızca görüntüleyebilirsiniz.",
+      "empty": {
+        "series": "Dizi kaydı yok.",
+        "seriesBody": "Bir program açın ve “Diziyi kaydet” seçeneğini seçin.",
+        "recurring": "Yinelenen kayıt yok."
+      },
+      "origin": {
+        "series": "Dizi kaydı “{{name}}”",
+        "recurring": "Yinelenen kayıt “{{name}}”",
+        "ended": {
+          "series": "Sonlandırılmış bir dizi kaydından",
+          "recurring": "Sonlandırılmış bir yinelenen kayıttan",
+          "rule": "Sonlandırılmış bir kuraldan"
+        }
+      },
+      "weekdays": {
+        "label": "Haftanın günleri",
+        "hint": "Seçim yoksa: her gün. Programın başladığı gün geçerlidir.",
+        "daily": "her gün",
+        "range": "{{from}}–{{to}}",
+        "none": "En az bir gün seçin."
+      },
+      "window": {
+        "label": "Zaman aralığı",
+        "hint": "Programın başlangıcı geçerlidir. Gece yarısını aşması da mümkündür.",
+        "any": "her zaman",
+        "between": "yalnızca belirli saatlerde",
+        "from": "En erken",
+        "to": "en geç",
+        "invalid": "Zaman aralığı için iki farklı saat seçin."
+      },
+      "keep": {
+        "label": "Sakla",
+        "all": "tümü",
+        "allEpisodes": "tüm bölümler",
+        "last_one": "sonuncusu",
+        "last_other": "son {{count, number}} tanesi",
+        "hint": "Yeni bir kayıt tamamlandığında Slouchcat en eskisini (program başlangıcına göre) siler. Başarısız olanlar sayılmaz.",
+        "drops_one": "Kaydettikten sonra {{count, number}} eski kayıt silinecek.",
+        "drops_other": "Kaydettikten sonra {{count, number}} eski kayıt silinecek."
+      },
+      "preview": {
+        "title": "Yakında",
+        "empty": {
+          "series": "Şu anda yayın akışında uygun bir yayın yok. Dizi kaydı yeni planlı kayıtları bekliyor.",
+          "recurring": "Önümüzdeki 14 gün içinde planlı kayıt yok."
+        },
+        "more_one": "ve {{count, number}} tane daha",
+        "more_other": "ve {{count, number}} tane daha",
+        "size": "kayıt başına yaklaşık {{size}}"
+      },
+      "warning": {
+        "dst_gap": "Bir planlı kayıt yaz saatine geçişe denk geliyor. 02:00 ile 02:59 arasındaki bir kayıt 03:00’te başlar.",
+        "overlap": "Bir planlı kayıt başka bir kayıtla çakışıyor. İkisi de kaydedilir."
+      },
+      "refused": {
+        "exists": "Aynı kayıt zaten var. Hiçbir şey değiştirilmedi.",
+        "changed": "Kayıt bu arada değişti. İletişim kutusunu kapatıp tekrar deneyin.",
+        "invalid": "Bu bilgiler birbiriyle uyuşmuyor. Alanları kontrol edip tekrar deneyin."
+      },
+      "series": {
+        "title": "Diziyi kaydet",
+        "changeTitle": "Dizi kaydını düzenle",
+        "from": "Çıkış noktası: {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat, “{{title}}” başlıklı her programı kaydeder.",
+        "channels": "Kanallar",
+        "oneChannel": "yalnızca bu programın kanalı ({{channel}})",
+        "oneChannelGone": "yalnızca bu programın kanalı",
+        "allChannels": "görebildiğiniz tüm kanallar",
+        "allChannelsHint": "Aynı program aynı saatte birden çok kanalda tek bir planlı kayıt oluşturur.",
+        "found": "Bulunanlar: {{names}}",
+        "episodes": "Bölümler",
+        "episodesKnown": "Bölümler tanınıyor (sezon ve bölüm). Önceden kaydedilen bölümler atlanır.",
+        "episodesUnknown": "Bölümler tanınamıyor: tekrarlar da kaydedilir.",
+        "uncertain": "Kesin olmayan bölüm bilgilerini de kullan",
+        "filters": "Dizinin kısıtlamaları",
+        "submit": "Diziyi kaydet",
+        "end": "Dizi kaydını sonlandır",
+        "saved": "“{{title}}” dizi kaydı oluşturuldu.",
+        "exists": "“{{title}}” dizisini zaten kaydediyorsunuz.",
+        "changed": "“{{title}}” dizi kaydı güncellendi."
+      },
+      "repeat": {
+        "label": "Sıklık",
+        "once": "bir kez",
+        "daily": "her gün",
+        "workdays": "Pzt–Cum",
+        "weekly": "seçili günlerde"
+      },
+      "recurring": {
+        "intro": "Bir kanal ve bir zaman, bir kez veya yinelenen.",
+        "changeTitle": "Yinelenen kaydı düzenle",
+        "duration": "Dakika olarak süre",
+        "durationInvalid": "Süre 1 ile {{max, number}} dakika arasında olmalıdır.",
+        "until": "bitiş {{time}}",
+        "untilNextDay": "bitiş {{time}}, ertesi gün sona erer",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Yinelenen bir kayıt, siz sonlandırana kadar devam eder. Planlı kayıtlar 14 gün önceden oluşturulur.",
+        "dst": "Yaz saatine geçişte 02:00 ile 02:59 arası yoktur: Bu saatteki bir kayıt 03:00’te başlar. Süre aynı kalır.",
+        "incomplete": "Bir kanal, başlangıç, günler ve bir süre seçin.",
+        "end": "Yinelenen kaydı sonlandır",
+        "saved": "“{{title}}” yinelenen kaydı oluşturuldu.",
+        "exists": "“{{title}}” yinelenen kaydı zaten var.",
+        "changed": "“{{title}}” yinelenen kaydı güncellendi."
+      },
+      "end": {
+        "title": {
+          "series": "Dizi kaydını sonlandır",
+          "recurring": "Yinelenen kaydı sonlandır"
+        },
+        "question": {
+          "series": "“{{title}}” dizi kaydı sonlandırılsın mı?",
+          "recurring": "“{{title}}” yinelenen kaydı sonlandırılsın mı?"
+        },
+        "appointments_one": "{{count, number}} planlı kayıt iptal olur.",
+        "appointments_other": "{{count, number}} planlı kayıt iptal olur.",
+        "running": "Devam eden bir kayıt sonuna kadar sürer.",
+        "recordings_one": "{{count, number}} kaydınız",
+        "recordings_other": "{{count, number}} kaydınız",
+        "keep": "sakla",
+        "delete": "ayrıca sil ({{size}})",
+        "confirm": "Sonlandır",
+        "done": {
+          "series": "“{{title}}” dizi kaydı sonlandırıldı.",
+          "recurring": "“{{title}}” yinelenen kaydı sonlandırıldı."
+        },
+        "doneDeleted": {
+          "series_one": "“{{title}}” dizi kaydı sonlandırıldı, {{count, number}} kayıt silindi.",
+          "series_other": "“{{title}}” dizi kaydı sonlandırıldı, {{count, number}} kayıt silindi.",
+          "recurring_one": "“{{title}}” yinelenen kaydı sonlandırıldı, {{count, number}} kayıt silindi.",
+          "recurring_other": "“{{title}}” yinelenen kaydı sonlandırıldı, {{count, number}} kayıt silindi."
+        }
+      },
+      "skip": {
+        "what": "Ne iptal edilsin?",
+        "one": "Yalnızca bu planlı kaydı atla",
+        "rule": {
+          "series": "“{{title}}” dizi kaydının tamamını sonlandır",
+          "recurring": "“{{title}}” yinelenen kaydının tamamını sonlandır"
+        },
+        "done": "Planlı kayıt atlandı ve geri gelmeyecek."
+      },
+      "episodes": {
+        "action": "Belleği temizle",
+        "label": "“{{title}}” dizisinin belleğini temizle",
+        "hint": "Dizi, hangi bölümleri kaydettiğini unutur ve yayınlandıkları yerde onları yeniden planlar.",
+        "title": "Bellek temizlensin mi?",
+        "question": "“{{title}}” dizisi, hangi bölümlerin zaten kaydedildiğini unutsun mu?",
+        "kept": "Hâlâ kayıt olarak sahip olduğunuz bölümler, siz silene kadar atlanmaya devam eder.",
+        "confirm": "Belleği temizle",
+        "done": "“{{title}}” dizisinin belleği boş."
+      }
     }
   }
 }
