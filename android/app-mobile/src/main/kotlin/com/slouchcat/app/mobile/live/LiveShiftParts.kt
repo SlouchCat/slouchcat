@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Text
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -333,13 +335,24 @@ fun RoundButton(icon: SlouchcatIcon, label: String, size: Dp, onClick: () -> Uni
             .clickable(role = Role.Button, onClickLabel = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        SlouchcatIconImage(icon, contentDescription = label, size = size * ICON_SHARE, tint = c.tx)
-        if (number != null) {
+        if (number == null) {
+            SlouchcatIconImage(icon, contentDescription = label, size = size * ICON_SHARE, tint = c.tx)
+        } else {
+            // As the video player's: the arrow large (34 dp in 64 dp), the number inside its ring.
+            SlouchcatIconImage(icon, contentDescription = label, size = size * JUMP_ICON_SHARE, tint = c.tx, modifier = Modifier.testTag(LivePlayerKeys.JUMP_ICON))
+            val glyph = with(LocalDensity.current) { JUMP_NUMBER_SIZE.toSp() }
             Text(
                 number,
-                style = SlouchcatType.badge.copy(fontSize = with(LocalDensity.current) { JUMP_NUMBER_SIZE.toSp() }, fontWeight = FontWeight.ExtraBold),
+                style = SlouchcatType.badge.copy(
+                    fontSize = glyph,
+                    lineHeight = glyph,
+                    fontWeight = FontWeight.ExtraBold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                ),
                 color = c.tx,
-                modifier = Modifier.padding(top = 4.dp).testTag(LivePlayerKeys.JUMP_NUMBER).clearAndSetSemantics {},
+                maxLines = 1,
+                modifier = Modifier.testTag(LivePlayerKeys.JUMP_NUMBER).clearAndSetSemantics {},
             )
         }
     }
@@ -394,6 +407,9 @@ private val STUB_HEIGHT = 10.dp
 
 /** The share of the icon in a round button; the ground of the round buttons over the picture. */
 private const val ICON_SHARE = 0.47f
+
+/** The arrows of −10 and +10 as large as the video player's (34 dp in 64 dp would be 0.53; here more, the round buttons are smaller). */
+private const val JUMP_ICON_SHARE = 0.65f
 private const val ROUND_ALPHA = 0.55f
 /** The rail on the dark ground of the bar: at least 3:1 (M1). */
 private const val RAIL_ALPHA = 0.38f

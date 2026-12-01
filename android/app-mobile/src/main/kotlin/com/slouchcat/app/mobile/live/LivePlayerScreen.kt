@@ -204,6 +204,7 @@ object LivePlayerKeys {
     const val SHIFT_UNAVAILABLE = "live-shift-unavailable"
     const val SHIFT_PANEL = "live-shift-panel"
     const val JUMP_NUMBER = "live-jump-number"
+    const val JUMP_ICON = "live-jump-icon"
 }
 
 /** Whether TalkBack explores by touch: then the controls never hide. */

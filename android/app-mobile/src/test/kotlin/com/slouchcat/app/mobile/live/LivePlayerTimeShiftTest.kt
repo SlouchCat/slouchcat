@@ -62,6 +62,9 @@ private const val MINUTE = 60_000L
 /** How close (sum over red, green, blue) a pixel is to the stripe colour of a gap. */
 private const val STRIPE_NEAR = 60
 
+/** The free inside of the ring of the arrows `Rew` and `Fwd`: a radius of 7 of 24, less the stroke. */
+private const val RING_INSIDE = 0.5f
+
 /** Tuned in 30 minutes before live (an invented instant). */
 private const val START = 1_800_000_000_000L
 private const val LIVE = START + 30 * MINUTE
@@ -392,6 +395,39 @@ class LivePlayerTimeShiftTest {
         compose.onAllNodesWithTag(LivePlayerKeys.JUMP_NUMBER, useUnmergedTree = true).assertCountEquals(2)
         assertEquals(listOf(s(R.string.player_chrome_back10)), tag(LivePlayerKeys.BACK10).fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
     }
+
+    /**
+     * The «10» lies inside the ring of its arrow, as in the video player (34 dp in 64 dp): the ring
+     * of `Rew`/`Fwd` has a radius of 7 of 24, so the free inside is half the icon wide. The number
+     * stays in it, centred, at 100 % and at 200 %. With the real graphics: the legacy one measures
+     * no glyphs.
+     */
+    private fun numberInsideTheRing() {
+        show()
+        val icons = compose.onAllNodesWithTag(LivePlayerKeys.JUMP_ICON, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        val numbers = compose.onAllNodesWithTag(LivePlayerKeys.JUMP_NUMBER, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(2, icons.size)
+        assertEquals(2, numbers.size)
+        val tolerance = with(compose.density) { 1.5.dp.toPx() }
+        for ((icon, number) in icons.zip(numbers)) {
+            val inside = icon.width * RING_INSIDE
+            assertTrue("the number $number is wider than the inside of the ring of $icon", number.width <= inside)
+            assertTrue("the number $number is higher than the inside of the ring of $icon", number.height <= inside)
+            assertTrue("the number $number is off the centre of $icon", abs(number.center.x - icon.center.x) <= tolerance && abs(number.center.y - icon.center.y) <= tolerance)
+        }
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theNumberLiesInsideTheRing() = numberInsideTheRing()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theNumberLiesInsideTheRingAt200() = numberInsideTheRing()
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theNumberLiesInsideTheRingAcross() = numberInsideTheRing()
 
     /**
      * M3: across with a large font the banner of a switch lies on no round button, nor on the bar;
