@@ -4786,7 +4786,7 @@
           "warmup": "Lämmittelyaika sekunteina",
           "warmupHelp": "Vastaanotto käynnistyy {{seconds}} sekuntia ennen aikaista aloitusta, jotta ensimmäinen kuva on ajoissa perillä.",
           "warmupRange": "Anna lämmittelyaika kokonaislukuna väliltä {{min}}–{{max}} sekuntia.",
-          "maxConcurrent": "Enintään samanaikaisesti",
+          "maxConcurrent": "Samanaikaisten tallennusten enimmäismäärä",
           "maxConcurrentHelp": "Suojaa laitteistoa, ei palveluntarjoajaa. Kun määrä on täynnä, seuraava tallennus ei käynnisty, ja siitä ilmoitetaan ”palvelin varattu”. Käynnissä oleva tallennus ei koskaan pääty tämän vuoksi.",
           "maxConcurrentNumber": "Enintään kerrallaan",
           "concurrentRange": "Anna enimmäismäärä kokonaislukuna väliltä 1–{{max}}.",
@@ -7935,7 +7935,7 @@
         "holds": "Tallenteet ja puskurit eivät kuulu varmuuskopioon. Lähteet, kanavat, kohdistukset ja ajastukset varmuuskopioidaan.",
         "secrets": "Varmuuskopio ilman salaisuuksia tyhjentää lähteiden tunnukset. Palautuksen jälkeen lähteiden tunnukset syötetään uudelleen.",
         "epg": "Ohjelmatiedot ovat omassa tiedostossaan, ja ne ladataan uudelleen palautuksen jälkeen.",
-        "recordings": "Palautuksen jälkeen ajastetut tallennukset säilyvät. Tallenteet, joiden tiedostot puuttuvat, näkyvät profiilissaan tilassa ”tiedostot puuttuvat”."
+        "recordings": "Palautuksen jälkeen ajastetut tallennukset säilyvät. Tallenteet, joiden tiedostot puuttuvat, näkyvät profiilissaan tilassa ”Tiedostot puuttuvat”."
       }
     },
     "restart": {
@@ -10082,7 +10082,7 @@
       "gone": "{{title}} ei ole enää ohjelmistossa.",
       "programme": "Ohjelma",
       "recordingDone": "{{title}} on tallennettu.",
-      "recordingIncomplete": "{{title}} tallentui keskeneräisenä.",
+      "recordingIncomplete": "{{title}} tallentui puutteellisesti.",
       "recordingFailed": "{{title}} · {{reason}}",
       "recordingMoved": "{{title}} tallennetaan nyt klo {{time}} kanavalla {{channel}}.",
       "quotaProfile": "Profiilin {{profile}} tallennusta ei tehty: tilin tallennustila on täynnä.",
@@ -10098,7 +10098,7 @@
     "otherBody": "Tämä sovellusversio ei vielä tunne tätä tyyppiä.",
     "live_schedule_moved_recording": "Tallennus siirtyi",
     "live_recording_done": "Tallennus valmis",
-    "live_recording_incomplete": "Tallennus keskeneräinen",
+    "live_recording_incomplete": "Tallennus puutteellinen",
     "live_recording_failed": "Tallennus epäonnistui",
     "live_recording_rejected": "Ei tallennettu",
     "live_quota_rejected_profile": "Kiintiö täynnä",
@@ -10106,7 +10106,7 @@
     "live_schedule_conflict": "Ristiriita ajastuksessa",
     "live_recording_deleted": "Tallenne poistettu",
     "live_channel_gone": "Kanava poistettu",
-    "profile_pin_changed": "PIN vaihdettu"
+    "profile_pin_changed": "PIN-koodi vaihdettu"
   },
   "settings": {
     "devices": {
@@ -11545,7 +11545,7 @@
       "recurring": "Toistuvat",
       "state": {
         "done": "Valmis",
-        "incomplete": "Keskeneräinen",
+        "incomplete": "Puutteellinen",
         "failed": "Epäonnistui",
         "rejected": "Ei tallennettu",
         "running": "Tallennetaan"
@@ -11601,7 +11601,7 @@
         "ofProfile": "Profiilin {{name}} tallenne",
         "noProgress": "Edistymistä ei säilytetä",
         "whole": "Koko tallenne",
-        "padding": "Lisäajat vaaleampina",
+        "padding": "Aikainen aloitus ja myöhäinen lopetus vaaleampina",
         "gaps_one": "{{count}} aukko viivoitettu",
         "gaps_other": "{{count}} aukkoa viivoitettu",
         "running": "Tallennetaan",
@@ -11744,7 +11744,7 @@
         "all": "Kaikki",
         "running": "Tallennetaan",
         "completed": "Valmiit",
-        "incomplete": "Keskeneräiset",
+        "incomplete": "Puutteelliset",
         "failed": "Epäonnistuneet"
       },
       "sortLabel": "Lajittelu",
@@ -11787,16 +11787,16 @@
       "cancelledBecause": "Keskeytetty: {{reason}}",
       "empty": {
         "title": "Ei vielä tallenteita",
-        "body": "Ajasta tallennuksia ohjelmaoppaassa tai aloita tallennus soittimessa.",
+        "body": "Ajasta tallennuksia TV-oppaassa tai aloita tallennus soittimessa.",
         "filtered": "Ei tallenteita tässä tilassa."
       },
       "state": {
         "scheduled": "Ajastettu",
         "suspended": "Tauolla",
-        "waiting": "Odottaa signaalia",
+        "waiting": "Odottaa vastaanottoa",
         "recording": "Tallennetaan",
         "completed": "Valmis",
-        "incomplete": "Keskeneräinen",
+        "incomplete": "Puutteellinen",
         "failed": "Epäonnistui",
         "cancelled": "Keskeytetty"
       },
@@ -11895,23 +11895,23 @@
         "facts": "Tiedot",
         "when": "Milloin",
         "length": "Kesto",
-        "retention": "Säilytys",
+        "retention": "Säilytysaika",
         "origin": "Alkuperä",
         "lengthPadded": "{{length}}, josta aikainen aloitus {{pre}} min ja myöhäinen lopetus {{post}} min",
         "sizeSoFar": "tähän mennessä {{size}}",
         "play": "Toista",
         "resume": "Jatka kohdasta {{time}}",
         "fromStart": "Alusta",
-        "retentionAction": "Säilytys",
+        "retentionAction": "Säilytysaika",
         "stop": "Lopeta tallennus",
         "delete": "Poista",
         "complete": "Tallennettu kokonaan.",
-        "incomplete": "Keskeneräinen: {{gaps}}.",
+        "incomplete": "Puutteellinen: {{gaps}}.",
         "noGaps": "Tallennettu ilman aukkoja",
         "gapsHatched_one": "{{count, number}} aukko viivoitettu",
         "gapsHatched_other": "{{count, number}} aukkoa viivoitettu",
         "now": "nyt",
-        "legendPadding": "Ennen ohjelmaa ja sen jälkeen",
+        "legendPadding": "Aikainen aloitus ja myöhäinen lopetus",
         "legendGap": "Aukko",
         "switched": "Vaihdettu varalähteeseen klo {{time}}.",
         "audio": "Ääni: {{names}}",
@@ -11990,7 +11990,7 @@
         "cancelLabel": "Peru: älä tallenna ”{{title}}”",
         "expected": "Arvioitu koko",
         "about": "noin {{size}}",
-        "sizeUnknown": "koko tuntematon",
+        "sizeUnknown": "Koko tuntematon",
         "adjusted": "Mukautettu ohjelmaan",
         "adjustedText": "Aika mukautettu: nyt {{now}}, aiemmin {{before}}",
         "empty": "Ei ajastettuja tallennuksia.",
@@ -12024,7 +12024,7 @@
         "storage": "Palvelimen tallennustila",
         "server_busy": "Palvelin varattu",
         "channel_gone": "Kanava ei saatavilla",
-        "programme_gone": "Ei enää oppaassa",
+        "programme_gone": "Ei enää ohjelmassa",
         "single_stream": "Vain yksi yhteys",
         "overlap": "Päällekkäisyys",
         "duplicate": "Ajastettu kahdesti",
