@@ -461,6 +461,20 @@ func TestDvrExpandShorterHorizon(t *testing.T) {
 	}
 }
 
+// Z-10 after M-3: a programme the guide still holds that no longer passes the changed filters of the
+// series takes its appointment along, also when the programme data of the channel are not known.
+func TestDvrExpandFilterChange(t *testing.T) {
+	r := newDvxRig(t, nil)
+	r.series.Set(dvxAiring(1, at(1, 20, 15), 45), dvxAiring(1, at(1, 22, 0), 45))
+	id := r.rule(dvxRule{})
+	r.expand(id)
+	r.change(id, `window_from_minute = 22 * 60, window_to_minute = 23 * 60`)
+	r.expand(id)
+	if got := starts(r.rows(id)); !slices.Equal(got, []time.Time{at(1, 22, 0)}) {
+		t.Fatalf("appointments %v", got)
+	}
+}
+
 // 11 2.1, Z-5: the same programme at the same time on several channels is one appointment, on the
 // smallest channel number; a later change of the numbers never moves it.
 func TestDvrExpandSameProgrammeSeveralChannels(t *testing.T) {

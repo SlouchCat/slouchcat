@@ -329,8 +329,9 @@ func (s *Service) pickAiring(r Rule, in ruleIn, group []SeriesAiring, hasRow fun
 }
 
 // misfit reports whether a scheduled row of a series that no airing is no longer fits: on a channel
-// that is not the rule's any more, or on a visible channel of the rule whose programme data reach past
-// the start of its programme and no longer hold it in the filters (Z-6, Z-10). Programme data that end
+// that is not the rule's any more, its programme out of the filters of the changed rule (Z-10), or on
+// a visible channel of the rule whose programme data reach past the start of its programme and no
+// longer hold it (Z-6). Programme data that end
 // earlier, or are not known, conclude nothing (09 6.3, review M-3).
 func (s *Service) misfit(r Rule, in ruleIn, row liveq.LiveRecording) bool {
 	ch := row.ChannelID.Int64
@@ -339,6 +340,11 @@ func (s *Service) misfit(r Rule, in ruleIn, row liveq.LiveRecording) bool {
 	}
 	if _, visible := in.channels[ch]; !visible {
 		return false // DR-16: the appointment stays and fails when due, channel_unavailable
+	}
+	if slices.ContainsFunc(in.airings, func(a SeriesAiring) bool {
+		return a.ChannelID == ch && a.Start.UnixMilli() == row.ProgStartUtc.Int64 && a.TitleNorm == row.ProgTitleNorm.String
+	}) {
+		return true // the programme is there and no longer passes the filters of the changed rule (Z-10)
 	}
 	return in.covered[progAt{ch, row.ProgStartUtc.Int64}]
 }
