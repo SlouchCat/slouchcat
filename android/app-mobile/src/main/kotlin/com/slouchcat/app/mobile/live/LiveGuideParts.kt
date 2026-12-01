@@ -473,7 +473,7 @@ fun ProgrammeSheet(
                 // Stage 5: the record action as the server names it (LS-04 «Aufnehmen» in the sheet of a programme).
                 val mark = programme.recordMark()
                 recordMarkText(mark)?.let { text ->
-                    ListRow(text, icon = SlouchcatIcon.Film, onClick = {
+                    IconListRow(RecordingIcons.Record, text, onClick = {
                         onClose()
                         actions.onRecord(programme, mark)
                     }, modifier = Modifier.testTag(ProgrammeKeys.RECORD))

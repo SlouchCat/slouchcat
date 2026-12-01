@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import com.slouchcat.core.design.SlouchcatTokens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.slouchcat.app.mobile.audio.Choice
@@ -70,7 +72,6 @@ import com.slouchcat.core.browse.live.running
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SectionTitle
-import com.slouchcat.core.design.SheetActions
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
@@ -323,8 +324,21 @@ private fun PlayerControls(
     onTracks: () -> Unit,
 ) {
     val c = SlouchcatTheme.colors
-    Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = SCRIM_ALPHA))) {
-        Row(Modifier.fillMaxWidth().padding(4.dp).align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // A solid shade at the top and the bottom as the live player's (review M1: text ≥ 4.5:1 and
+    // symbols ≥ 3:1 also over a bright picture), clear in the middle where the round buttons have their own ground.
+    val shade = SlouchcatTokens.Color.Scrim.Solid
+    // Re-check R1: the ground goes with the row, however high it grows (16:9 upright, 200 %): solid
+    // behind the words, fading out only below them.
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopStart)
+                .background(Brush.verticalGradient(0f to shade, 0.7f to shade, 1f to shade.copy(alpha = 0f)))
+                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = FADE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.common_back), onClick = events::onBack)
             if (r != null) {
                 Column(Modifier.weight(1f)) {
@@ -346,7 +360,15 @@ private fun PlayerControls(
                 )
                 RoundButton(SlouchcatIcon.Fwd, stringResource(R.string.player_chrome_forward10), 56.dp, onClick = { events.onSeekBy(JUMP_S) }, modifier = Modifier.testTag(LiveRecordingPlayerKeys.FWD10), number = JUMP_S.toString())
             }
-            if (across) BarColumn(r, state, position, dragging, events, onDrag, Modifier.align(Alignment.BottomStart))
+            if (across) {
+                BarColumn(
+                    r, state, position, dragging, events, onDrag,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .background(Brush.verticalGradient(0f to shade.copy(alpha = 0f), 0.3f to shade, 1f to shade))
+                        .padding(top = FADE),
+                )
+            }
         }
     }
 }
@@ -452,7 +474,8 @@ private fun RecordingSeekBar(r: LiveRecording, position: RecordingPosition, drag
                     drawRect(c.accent, size = androidx.compose.ui.geometry.Size(size.width * share, size.height))
                     for (g in gaps) {
                         val x = size.width * (g.toFloat() / duration).coerceIn(0f, 1f)
-                        clipRect(left = x - GAP_HALF_PX, right = x + GAP_HALF_PX) { drawRect(c.s1); stripes(GAP_STRIPE) }
+                        val half = GAP_HALF.toPx()
+                        clipRect(left = x - half, right = x + half) { drawRect(c.s1); stripes(GAP_STRIPE) }
                     }
                 },
         )
@@ -479,7 +502,12 @@ private fun Below(r: LiveRecording, state: RecordingState, events: LiveRecording
             SlouchcatButton(stringResource(R.string.live_player_settings), onClick = onTracks, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Subs, modifier = Modifier.testTag(LiveRecordingPlayerKeys.TRACKS))
         }
         val lost = r.gaps.count { it.reason != com.slouchcat.core.api.generated.models.LiveRecordingGap.Reason.SOURCE_SWITCHED }
-        if (lost > 0) Note(com.slouchcat.app.mobile.media.pluralCount(R.plurals.live_rec_player_gaps, lost), warning = true)
+        // In the words of LS-09 (review N5): «Unvollständig: 1 Lücke, zusammen 2 Minuten.».
+        if (lost > 0) {
+            val gaps = r.gaps.filter { it.reason != com.slouchcat.core.api.generated.models.LiveRecordingGap.Reason.SOURCE_SWITCHED }
+            val minutes = ((com.slouchcat.core.browse.live.LiveGapSummary.of(r.gaps, System.currentTimeMillis()).totalMs + MINUTE_MS / 2) / MINUTE_MS).toInt()
+            Note(stringResource(R.string.live_recordings_detail_incomplete, com.slouchcat.app.mobile.media.pluralCount(R.plurals.live_recordings_gaps, gaps.size, minutes.toString())), warning = true)
+        }
         if (state.audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = SlouchcatType.caption, color = c.tx2)
     }
 }
@@ -515,7 +543,7 @@ private fun TrackSheet(state: RecordingState, events: LiveRecordingPlayerEvents,
                 }
             }
         }
-        SheetActions { SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, modifier = Modifier.weight(1f)) }
+        SheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, modifier = m) }
     }
 }
 
@@ -523,8 +551,10 @@ private const val TICK_MS = 250L
 private const val HIDE_MS = 4_500L
 private const val JUMP_S = 10
 private const val EDGE_NEAR_MS = 15_000L
-private const val SCRIM_ALPHA = 0.45f
 private const val RAIL_ALPHA = 0.38f
 private const val PADDING_ALPHA = 0.6f
-private const val GAP_HALF_PX = 4f
+private val GAP_HALF = 3.dp
+
+/** How far the ground of the controls fades out beyond them. */
+private val FADE = 24.dp
 

@@ -281,7 +281,7 @@ test('LA-16: the location «Aufnahmen», the earlier one read only, the use per 
     'Belegt',
     'Anteil',
     'Aufnahmen',
-    'Geplant in 7 Tagen',
+    'Geplant, nächste 7 Tage',
     'Zustand',
     'Aktionen',
   ]);
@@ -289,6 +289,10 @@ test('LA-16: the location «Aufnahmen», the earlier one read only, the use per 
   await expect(wg).toContainText('Ab 90 %');
   await expect(wg.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '97');
   await expect(table.getByRole('row', { name: /gast@example\.test/ })).toContainText('Voll');
+  // Nothing planned is said so, not «ca. 0 Byte» (review N9).
+  await expect(table.getByRole('row', { name: /gast@example\.test/ })).toContainText(
+    'nichts geplant',
+  );
   await expect(
     page.getByText(/Titel, Profile, Sender und Zeiten der Aufnahmen siehst du nicht/),
   ).toBeVisible();
@@ -299,14 +303,14 @@ test('LA-16: the location «Aufnahmen», the earlier one read only, the use per 
     patched = route.request().postDataJSON();
     await route.fulfill({ status: 204 });
   });
-  const change = table.getByRole('button', { name: 'Kontingent von wg@example.test ändern' });
+  const change = table.getByRole('button', { name: 'Kontingent ändern … für wg@example.test' });
   await resetFocus(page);
   await tabTo(page, change, 80);
   // ↑/↓ move between the rows of the table.
   await page.keyboard.press('ArrowDown');
   await expectFocusOn(
     page,
-    table.getByRole('button', { name: 'Kontingent von gast@example.test ändern' }),
+    table.getByRole('button', { name: 'Kontingent ändern … für gast@example.test' }),
   );
   await page.keyboard.press('ArrowUp');
   await expectFocusOn(page, change);
@@ -534,3 +538,62 @@ test('LA-14 and LA-16 on a server without recordings: no tab «Aufnahmen», no c
   await expect(page.getByRole('region', { name: 'Aufnahmen', exact: true })).toHaveCount(0);
   await expect(page.getByRole('table', { name: 'Belegung der Aufnahmen je Konto' })).toHaveCount(0);
 });
+
+// ---- Corrections after the design review of stage 5 (review-5-design-web) --------------------
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`LA-16 «Belegung je Konto» fits: every «Kontingent ändern …» on the screen (H3, ${width} px) @keyboard`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await recordingStubs(page);
+    await page.goto('/admin/live/storage?tab=storage');
+    // The CI runners draw with DejaVu Sans, wider than the fonts of a desktop: the table fits with
+    // it too (9 px too wide there with fixed column lengths).
+    await page.addStyleTag({ content: "* { font-family: 'DejaVu Sans' !important; }" });
+    const change = page.getByRole('button', { name: /^Kontingent ändern …/ });
+    await expect(change).toHaveCount(3);
+    for (const button of await change.all()) {
+      await button.scrollIntoViewIfNeeded();
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // Not cut by the frame of the table: the whole button is drawn.
+      expect(await button.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    }
+    if (width < 768) {
+      // A phone: one card per account, every figure with its name.
+      await expect(
+        page.getByRole('table', { name: 'Belegung der Aufnahmen je Konto' }),
+      ).toHaveCount(0);
+      const cards = page.getByRole('list', { name: 'Belegung der Aufnahmen je Konto' });
+      await expect(cards.getByRole('listitem')).toHaveCount(3);
+      await expect(cards.getByRole('listitem').first()).toContainText('Geplant, nächste 7 Tage');
+    } else {
+      // An address on one line, never broken inside a word; the whole of it in its title (R2).
+      const email = page
+        .getByRole('table', { name: 'Belegung der Aufnahmen je Konto' })
+        .getByText('familie@example.test', { exact: true });
+      await expect(email).toHaveAttribute('title', 'familie@example.test');
+      const lines = await email.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+      const frame = await page
+        .getByRole('table', { name: 'Belegung der Aufnahmen je Konto' })
+        .evaluate((table) => {
+          const box = table.parentElement!;
+          return box.scrollWidth - box.clientWidth;
+        });
+      expect(frame).toBe(0);
+    }
+    await resetFocus(page);
+    await tabTo(page, change.first(), 120);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+}

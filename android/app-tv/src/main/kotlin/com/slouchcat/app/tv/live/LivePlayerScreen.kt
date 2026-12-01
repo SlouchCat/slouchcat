@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import com.slouchcat.app.tv.ui.TvMotion
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -816,7 +823,8 @@ private fun ControlsGround(focus: com.slouchcat.app.tv.ui.FocusMemory, events: L
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (shift != null) SlouchcatTokens.Tv.Color.ShadeStrong else SlouchcatTokens.Tv.Color.ShadeMid)
+            // ShadeStrong also without a buffer (stage 5, `14` 6.12): the ● and its words stay ≥ 4.5:1 on a bright picture.
+            .background(SlouchcatTokens.Tv.Color.ShadeStrong)
             .padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY)
             .testTag(LivePlayerKeys.CONTROLS)
             // ↑ and ↓ stay in the controls (the picture behind them takes no focus while they show).
@@ -1050,29 +1058,71 @@ private fun ErrorPicture(
 }
 
 /**
- * The ● of the controls (`14` 4.10, mockup `tvpBarHtml` `pl-rec`): «● Aufnehmen» (LD-04), «● Geplant»
- * (LD-01), «● Nimmt auf · 0:29» (its menu); nothing without the right «Aufnahmen».
+ * The ● of the controls (`14` 4.10 and 6.12, mockup `tvpBarHtml` `pl-rec`): «● Aufnehmen» framed
+ * (LD-04), «● Geplant» filled light (LD-01), «● Nimmt auf · 0:29» filled in `live.record` with the
+ * text in `live.record.on` (its menu); in focus light with dark text, as every control. Nothing
+ * without the right «Aufnahmen».
  */
 @Composable
 private fun RecordButton(record: LiveRecordButton, focus: com.slouchcat.app.tv.ui.FocusMemory, onRecord: () -> Unit) {
+    val c = SlouchcatTheme.colors
+    val elapsed = (record as? LiveRecordButton.Recording)?.let { timecode((rememberNow(tickMs = RECORD_TICK_MS) - it.recording.start).coerceAtLeast(0)) }
     val text = when (record) {
         LiveRecordButton.Hidden -> return
         LiveRecordButton.Record -> stringResource(R.string.live_rec_record)
         is LiveRecordButton.Planned -> stringResource(R.string.live_rec_planned)
-        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningFor, timecode((rememberNow(tickMs = RECORD_TICK_MS) - record.recording.start).coerceAtLeast(0)))
+        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningFor, elapsed.orEmpty())
     }
     val label = when (record) {
         is LiveRecordButton.Planned -> stringResource(R.string.live_rec_plannedLabel)
-        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningLabel, text.substringAfter(" · "))
+        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningLabel, elapsed.orEmpty())
         else -> text
     }
-    TvButton(
-        text,
+    // Ground, text and dot of each state at rest (`14` 6.12).
+    val (ground, ink, dot) = when (record) {
+        is LiveRecordButton.Recording -> Triple(SlouchcatTokens.Color.Live.Record.Base, SlouchcatTokens.Color.Live.Record.On, SlouchcatTokens.Color.Live.Record.On)
+        // «Geplant» on glass with a frame in `live.record`: never the light ground of the focus (rule 8).
+        is LiveRecordButton.Planned -> Triple(SlouchcatTokens.Tv.Color.Glass, c.tx, SlouchcatTokens.Color.Live.Record.Base)
+        else -> Triple(Color.Transparent, c.tx, SlouchcatTokens.Color.Live.Record.Base)
+    }
+    var focused by remember { mutableStateOf(false) }
+    val shape = CircleShape
+    Surface(
         onClick = onRecord,
-        icon = RecordingIcons.Record,
-        kind = if (record is LiveRecordButton.Record) TvButtonKind.Ghost else TvButtonKind.Standard,
-        modifier = Modifier.focusKey(focus, LivePlayerKeys.RECORD).testTag(LivePlayerKeys.RECORD).semantics { contentDescription = label },
-    )
+        modifier = Modifier
+            .height(TvDimens.Button.Height)
+            .onFocusChanged { focused = it.isFocused }
+            .focusKey(focus, LivePlayerKeys.RECORD)
+            .testTag(LivePlayerKeys.RECORD)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        colors = ClickableSurfaceDefaults.colors(containerColor = ground, contentColor = ink, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(
+                BorderStroke(
+                    TvDimens.borderThick,
+                    when (record) {
+                        LiveRecordButton.Record -> c.tx
+                        is LiveRecordButton.Planned -> SlouchcatTokens.Color.Live.Record.Base
+                        else -> Color.Transparent
+                    },
+                ),
+                shape = shape,
+            ),
+            focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
+    ) {
+        Row(
+            Modifier.align(Alignment.Center).padding(horizontal = TvDimens.Button.Pad),
+            horizontalArrangement = Arrangement.spacedBy(TvDimens.Button.Gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // In focus on the light ground the dot keeps `live.record` (≥ 3:1 there), else the colour of its state.
+            Box(Modifier.size(TvDimens.Button.Icon / 2).background(if (focused) SlouchcatTokens.Color.Live.Record.Base else dot, CircleShape))
+            Text(text, style = TvType.button, maxLines = 1)
+        }
+    }
 }
 
 /** «Nimmt auf» (`14` 4.10): «Bis Sendungsende verlängern» (a recording «bis ich stoppe» with programme data), «Aufnahme beenden», «Zu meinen Aufnahmen». */
@@ -1086,9 +1136,9 @@ private fun RecordingMenu(recording: com.slouchcat.core.api.generated.models.Liv
                 TvMenuItem(stringResource(R.string.live_rec_extend), onClick = { onClose(); events.onExtend() }, icon = SlouchcatIcon.Clock.vector, modifier = Modifier.focusRequester(first).testTag(RecordingKeys.MENU_EXTEND))
             }
             if (recording.actions.stop) {
-                TvMenuItem(stringResource(R.string.live_rec_stop), onClick = { onClose(); events.onStopRecording() }, icon = RecordingIcons.Stop, modifier = (if (!recording.actions.extend) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_STOP))
+                TvMenuItem(stringResource(R.string.live_rec_stop), onClick = { onClose(); events.onStopRecording() }, icon = RecordingIcons.Stop, subtitle = stringResource(R.string.live_rec_stopHint), modifier = (if (!recording.actions.extend) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_STOP))
             }
-            TvMenuItem(stringResource(R.string.live_rec_toRecording), onClick = { onClose(); events.onToRecording() }, icon = SlouchcatIcon.Film.vector, modifier = (if (!recording.actions.extend && !recording.actions.stop) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_MINE))
+            TvMenuItem(stringResource(R.string.live_rec_toMine), onClick = { onClose(); events.onToRecording() }, icon = SlouchcatIcon.Film.vector, subtitle = stringResource(R.string.live_rec_toMineHint), modifier = (if (!recording.actions.extend && !recording.actions.stop) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_MINE))
         }
     }
 }

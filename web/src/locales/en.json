@@ -2565,7 +2565,7 @@
           "source_not_permitted_one": "{{count, number}} channel of “{{source}}” is not allowed. Watching is only possible once you allow access in the home network.",
           "source_not_permitted_other": "{{count, number}} channels of “{{source}}” are not allowed. Watching is only possible once you allow access in the home network.",
           "storage_problem": "The storage location “Timeshift” has reported a problem since {{time}}.",
-          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise the byte budget under “Reception”."
+          "recording_budget_low": "Since {{time}} the byte budget does not hold the minimum parts of all running recordings: recordings run without a reserve. Raise “Memory for start buffers” under “Reception”."
         },
         "link": {
           "diagnostics": "Open diagnosis",
@@ -2647,9 +2647,15 @@
           "precaution": "Precautionary reception",
           "precautionValue_one": "{{number}} receiver without viewers",
           "precautionValue_other": "{{number}} receivers without viewers",
+          "preloadNoRoom": "Preloads skipped for lack of room",
+          "preloadNoRoomValue_one": "{{number}} time since the server started",
+          "preloadNoRoomValue_other": "{{number}} times since the server started",
           "timeshift": "Timeshift buffers",
           "timeshiftOf": "Timeshift buffers: {{usage}}",
-          "recordings": "Write queues of the recordings"
+          "recordings": "Write queues of the recordings",
+          "storage": "Storage locations",
+          "recordingStorage": "Recordings",
+          "recordingStorageOf": "Recordings: {{usage}}"
         },
         "epg": {
           "title": "Programme data",
@@ -2666,7 +2672,7 @@
           "open": "Recordings and storage",
           "running": "Running now",
           "scheduled": "Scheduled",
-          "concurrent": "At most at a time",
+          "concurrent": "Limit at a time",
           "location": "Storage location"
         }
       },
@@ -4837,7 +4843,7 @@
           "share": "Share",
           "shareOf": "{{email}}: share of the quota",
           "recordings": "Recordings",
-          "forecast": "Scheduled in 7 days",
+          "forecast": "Scheduled, next 7 days",
           "forecastValue": "approx. {{size}}",
           "state": "State",
           "states": {
@@ -4847,7 +4853,7 @@
           },
           "actions": "Actions",
           "change": "Change quota …",
-          "changeLabel": "Change the quota of {{email}}",
+          "changeLabel": "Change quota … for {{email}}",
           "empty": "No account has recordings yet. As soon as an account with the right “Recordings” records, its use shows here. You set rights and quota in the accounts.",
           "sums": "Assigned {{assigned}} · used {{used}}.",
           "sumsOf": "Assigned {{assigned}} of {{room}} · used {{used}}.",
@@ -4863,7 +4869,8 @@
           "belowTitle": "Below today’s use",
           "below": "{{used}} are in use. New recordings are refused until the account frees space. Running recordings run to the end. Nothing is deleted.",
           "save": "Save",
-          "saved": "Quota of {{email}}: {{size}}."
+          "saved": "Quota of {{email}}: {{size}}.",
+          "forecastNone": "nothing planned"
         }
       }
     },
@@ -5905,7 +5912,8 @@
       "private": {
         "title": "Private recording",
         "hint": "You do not see its title, channel or time.",
-        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays."
+        "stopBody": "The playback of the private recording stops on the device within seconds. The recording itself stays.",
+        "position": "Plays a recording"
       },
       "technique": {
         "direct": "Direct",
@@ -10098,7 +10106,9 @@
       "scheduleUnclear": "The programme of {{title}} is no longer clear. Choose the right one.",
       "scheduleConflict": "{{title}} has a conflict.",
       "recordingDeleted": "The primary profile deleted {{title}}.",
-      "pinChanged": "Your PIN was changed by the primary profile."
+      "pinChanged": "Your PIN was changed by the primary profile.",
+      "channelGone_one": "The channel {{channel}} was removed, your planned recording is cancelled.",
+      "channelGone_other": "The channel {{channel}} was removed, {{count}} planned recordings are cancelled."
     },
     "other": "Notification",
     "otherBody": "This version of the app does not know this kind yet.",
@@ -10107,10 +10117,11 @@
     "live_recording_incomplete": "Recording incomplete",
     "live_recording_failed": "Recording failed",
     "live_recording_rejected": "Not recorded",
-    "live_quota_rejected_profile": "Storage full",
+    "live_quota_rejected_profile": "Quota full",
     "live_schedule_unclear": "Appointment unclear",
-    "live_schedule_conflict": "Conflict with an appointment",
+    "live_schedule_conflict": "Appointment in conflict",
     "live_recording_deleted": "Recording deleted",
+    "live_channel_gone": "Channel removed",
     "profile_pin_changed": "PIN changed"
   },
   "settings": {
@@ -11575,7 +11586,9 @@
       "runningLabel": "Recording · {{elapsed}}, recording menu",
       "extend": "Extend to the end of the programme",
       "stop": "Stop recording",
+      "stopHint": "What has been recorded is kept",
       "toMine": "Go to my recordings",
+      "toMineHint": "Ends playback",
       "toRecording": "Go to the recording",
       "alreadyPlanned": "“{{title}}” is already planned.",
       "instant": {
@@ -11607,7 +11620,6 @@
         "ofProfile": "Recording of {{name}}",
         "noProgress": "Progress is not saved",
         "whole": "Whole recording",
-        "growing": "Still recording, the timeline grows",
         "padding": "Pre- and post-roll lighter",
         "gaps_one": "{{count}} gap hatched",
         "gaps_other": "{{count}} gaps hatched",
@@ -11622,7 +11634,8 @@
         "transcodeOff": "This recording plays on this device only when converted, and conversion is currently off on this server.",
         "resumeBody": "You started this recording.",
         "resume": "Continue from {{time}}",
-        "restart": "From the beginning"
+        "restart": "From the beginning",
+        "fromPreRoll": "From the start of the recording (with pre-roll)"
       },
       "seriesPlanned": "Series scheduled",
       "seriesPlannedLabel": "Series scheduled, change"
@@ -11784,6 +11797,11 @@
       "removeLabel": "Remove “{{title}}”",
       "showAll": "Show all",
       "stopped": "Recording stopped. It stays saved.",
+      "stop": {
+        "continue": "Keep recording",
+        "keep": "Stop only, keep it",
+        "question": "“{{title}}” is still recording. Stop and keep it, or delete it as well?"
+      },
       "from": "from {{time}}",
       "titleWithSubtitle": "{{title}} · “{{subtitle}}”",
       "writingSince": "Recording: {{range}} · {{size}} so far",
@@ -11853,6 +11871,7 @@
         "days_other": "{{count, number}} days",
         "deleteAt": "Will be deleted on {{date}}",
         "unlimited": "Kept until you delete it",
+        "unlimitedOther": "Kept until deleted",
         "kept": "Kept until you delete it",
         "keepLast_one": "Keep the last episode",
         "keepLast_other": "Keep the last {{count, number}} episodes",
@@ -11938,8 +11957,8 @@
       "plan": {
         "title": "Schedule recording",
         "changeTitle": "Change recording",
-        "pre": "Start early",
-        "post": "End late",
+        "pre": "Pre-roll",
+        "post": "Post-roll",
         "standard": "Default ({{minutes, number}} min.)",
         "minutes_one": "{{count, number}} min.",
         "minutes_other": "{{count, number}} min.",
@@ -11953,7 +11972,7 @@
         "saved": "“{{title}}” will be recorded.",
         "changedSaved": "Recording changed.",
         "cancelRecording": "Cancel recording",
-        "begun": "The early start has begun. Start early and end late can no longer be changed.",
+        "begun": "The pre-roll has already begun. Pre-roll and post-roll can no longer be changed.",
         "past": "This programme is already over.",
         "noEpg": "There is no programme data for this channel. Record a time instead.",
         "changed": "The recording has changed in the meantime. Close the dialog and try again.",
@@ -11995,9 +12014,9 @@
         "warning": "Warning: {{kind}}",
         "note": "Note: {{kind}}",
         "edit": "Change",
-        "editLabel": "Change “{{title}}”",
+        "editLabel": "Change: “{{title}}”",
         "cancel": "Cancel",
-        "cancelLabel": "Do not record “{{title}}”",
+        "cancelLabel": "Cancel: do not record “{{title}}”",
         "expected": "Expected size",
         "about": "about {{size}}",
         "sizeUnknown": "size unknown",
@@ -12075,6 +12094,7 @@
         "playLabel": "Play “{{title}}”",
         "deleteLabel": "Delete “{{title}}”"
       },
+      "sizeSoFar": "{{size}} so far",
       "series": {
         "stack_one": "{{title}} · {{count, number}} episode",
         "stack_other": "{{title}} · {{count, number}} episodes",

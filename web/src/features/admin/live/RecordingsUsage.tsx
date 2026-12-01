@@ -3,10 +3,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { formatBytes } from '@/lib/format';
+import { useWideScreen } from '@/lib/useWideScreen';
 import { Chip, Notice, ProgressBar, Text, TextLink } from '@/ui';
 import {
   AriaButton,
   BandPanel,
+  DataCards,
   DataTable,
   Form,
   FormDialog,
@@ -52,6 +54,8 @@ export function RecordingsUsage({
     [locale],
   );
   const [editing, setEditing] = useState<LiveStorageAccount | null>(null);
+  // A phone shows the accounts as cards: eight columns do not fit 390 px (review H3).
+  const wide = useWideScreen();
   const size = (bytes: number) => formatBytes(bytes, locale);
   const list = accounts ?? [];
   const assigned = list.reduce((sum, account) => sum + account.quotaBytes, 0);
@@ -67,19 +71,25 @@ export function RecordingsUsage({
       key: 'account',
       header: t('admin.live.storage.usage.account'),
       rowHeader: true,
-      cell: (account) => account.email,
+      // An address never breaks inside a word: a long one ends in «…», the whole of it in its title
+      // and for screen readers (review R2).
+      cell: (account) => (
+        <span className={styles.email} title={account.email}>
+          {account.email}
+        </span>
+      ),
     },
     {
       key: 'quota',
       header: t('admin.live.storage.usage.quota'),
       align: 'end',
-      cell: (account) => size(account.quotaBytes),
+      cell: (account) => <span className={styles.figure}>{size(account.quotaBytes)}</span>,
     },
     {
       key: 'used',
       header: t('admin.live.storage.usage.used'),
       align: 'end',
-      cell: (account) => size(account.usedBytes),
+      cell: (account) => <span className={styles.figure}>{size(account.usedBytes)}</span>,
     },
     {
       key: 'share',
@@ -107,8 +117,14 @@ export function RecordingsUsage({
       key: 'forecast',
       header: t('admin.live.storage.usage.forecast'),
       align: 'end',
-      cell: (account) =>
-        t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) }),
+      // Nothing planned is «nichts geplant», not «ca. 0 Byte» (review N9).
+      cell: (account) => (
+        <span className={styles.figure}>
+          {account.forecast7dBytes > 0
+            ? t('admin.live.storage.usage.forecastValue', { size: size(account.forecast7dBytes) })
+            : t('admin.live.storage.usage.forecastNone')}
+        </span>
+      ),
     },
     {
       key: 'state',
@@ -150,12 +166,26 @@ export function RecordingsUsage({
         </div>
       ) : (
         <div className={styles.stack}>
-          <DataTable
-            caption={t('admin.live.storage.usage.caption')}
-            columns={columns}
-            rows={list}
-            rowKey={(account) => String(account.accountId)}
-          />
+          {wide ? (
+            // The columns take the width of their content, not fixed lengths: a wider font (DejaVu
+            // Sans on the CI runners) widened buttons and chips beyond them. The headers wrap
+            // between words (Live.module.css .usageTable), so the table fits 1440 px whole.
+            <div className={styles.usageTable}>
+              <DataTable
+                caption={t('admin.live.storage.usage.caption')}
+                columns={columns}
+                rows={list}
+                rowKey={(account) => String(account.accountId)}
+              />
+            </div>
+          ) : (
+            <DataCards
+              label={t('admin.live.storage.usage.caption')}
+              columns={columns}
+              rows={list}
+              rowKey={(account) => String(account.accountId)}
+            />
+          )}
           <Text variant="caption" tone="secondary">
             {[
               room === undefined

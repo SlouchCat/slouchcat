@@ -292,7 +292,7 @@ class LiveRecordingPlanner(
 
     fun setRetention(choice: LiveRetentionSuggestion) = edit(preview = false) { it.copy(retention = choice) }
 
-    /** LD-03: channel, times in UTC ms ([LiveManualTimes]), name (`null`: the app's default «TeleZüri, Mo 30.11., 21:00»). */
+    /** LD-03: channel, times in UTC ms ([LiveManualTimes]), name (`null`: the app's default «Sender 7, Mo 30.11., 21:00»). */
     fun setManual(channelId: Long?, start: Long?, end: Long?, name: String?) = edit { it.copy(channelId = channelId, start = start, end = end, name = name) }
 
     private fun open(ui: LivePlanUi) {

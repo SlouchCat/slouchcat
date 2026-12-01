@@ -22,7 +22,7 @@ import {
   type LiveRecordingPreview,
   type LiveRetention,
 } from './recordings/api';
-import { gb } from './recordings/format';
+import { appointmentWhen, gb } from './recordings/format';
 import {
   usePlanDialog,
   useManualDialog,
@@ -34,7 +34,7 @@ import { useDeleteDialog } from './recordings/useDeleteDialog';
 import { ruleQuery } from './rules/api';
 import { useRuleDialogs } from './rules/RuleDialogs';
 import { useSeriesDialog } from './rules/SeriesDialog';
-import { clockOf, dayLabel, HOUR, localDay, MINUTE } from './time';
+import { clockOf, HOUR, MINUTE } from './time';
 import styles from './Live.module.css';
 
 // The ways into the recordings outside their own pages (concept 28 stage 5, 14 sections 3.6, 3.15,
@@ -130,12 +130,12 @@ export function useRecordEntries() {
   const { leaveOut, endRule } = rules;
   const cancel = useCallback(
     (row: LiveRecordingBrief) => {
-      const when = `${dayLabel(t, localDay(row.start), localDay(Date.now()), language)}, ${clockOf(row.start, language)}`;
+      const when = appointmentWhen(row.start, language);
       // An appointment of a rule is left out (it does not come back) or ends its rule (Z-7).
       if (row.kind === 'rule' && row.ruleId) leaveOut(row, when);
       else ask({ kind: 'appointment', id: row.id, title: row.title, when });
     },
-    [ask, language, leaveOut, t],
+    [ask, language, leaveOut],
   );
   const seriesDialog = useSeriesDialog(endRule);
   const { plan: planSeries, change: changeRule } = seriesDialog;
@@ -214,8 +214,8 @@ export function useRecordEntries() {
   );
   const time = useCallback((prefill: ManualPrefill) => createManual(prefill), [createManual]);
   const stop = useCallback(
-    (row: Pick<LiveRecordingBrief, 'id' | 'title' | 'bytes'>) =>
-      ask({ kind: 'recording', id: row.id, title: row.title, bytes: row.bytes, running: true }),
+    (row: Pick<LiveRecordingBrief, 'id' | 'title'>) =>
+      ask({ kind: 'stop', id: row.id, title: row.title }),
     [ask],
   );
 

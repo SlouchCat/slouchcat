@@ -583,6 +583,7 @@ class LiveTvFeature(
         val recordSlot: @Composable () -> Unit = {
             val button by recording.button.button.collectAsStateWithLifecycle()
             var menu by remember { mutableStateOf(false) }
+            var stopping by remember { mutableStateOf(false) }
             RecordButton(
                 button,
                 now = rememberNow(),
@@ -611,10 +612,25 @@ class LiveTvFeature(
                         navigator.openTab(LiveRecordingsRoute(), setOf(LiveWatchRoute::class))
                     },
                     onStop = {
+                        // «Aufnahme beenden» asks first (LD-06, review M2).
                         menu = false
-                        recording.button.writes.stop(running.recording.id)
+                        stopping = true
                     },
                     onClose = { menu = false },
+                )
+            }
+            if (stopping && running != null) {
+                StopSheet(
+                    running.recording.title,
+                    onClose = { stopping = false },
+                    onStopOnly = {
+                        stopping = false
+                        recording.button.writes.stop(running.recording.id)
+                    },
+                    onStopAndDelete = {
+                        stopping = false
+                        recording.button.writes.stopAndDelete(running.recording.id)
+                    },
                 )
             }
         }

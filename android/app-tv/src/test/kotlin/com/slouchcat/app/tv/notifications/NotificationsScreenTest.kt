@@ -241,6 +241,25 @@ class NotificationsScreenTest {
         remote.assertFocused(pages.s(R.string.notifications_live_pinChanged))
     }
 
+    /** Eighth amendment to question 37: a deleted channel cancelled appointments; the entry says how many in words of its own. */
+    @Test
+    fun theEntryOfADeletedChannelHasItsOwnText() {
+        notes.open.clear()
+        notes.entries.clear()
+        notes.entries += notification(1, Notification.Kind.LIVE_CHANNEL_GONE, item = null).copy(
+            live = com.slouchcat.core.api.generated.models.NotificationLive(ref = "rec-1", channelId = 3, channelName = "Testsender 3", count = 2),
+        )
+        show()
+        open()
+        pages.waitFor(pages.s(R.string.notifications_live_channel_gone))
+        val title = pages.context.resources.getQuantityString(R.plurals.notifications_live_channelGone, 2, 2, "Testsender 3")
+        remote.assertFocused(title)
+        remote.assertFocused(pages.s(R.string.notifications_live_channel_gone))
+        // OK reads it and leads to the recordings (the target LiveInboxTarget.Recordings, core/media).
+        remote.ok()
+        compose.waitUntil(5_000) { notes.calls.contains("read:1") }
+    }
+
     private companion object {
         const val MAX_ROWS = 8
     }

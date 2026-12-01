@@ -79,7 +79,14 @@ test('e-mail: the test message reaches the mail server; a refused login shows th
   // M9: the acquisition event is gone with its producer I-1. Concept 25 F-14 added the three of
   // the wishes, offered whether the wishes are on or not: seven types for the owner.
   // Since contract 1.49.0 (concept 28 LS-22) «Live-TV: Erinnerungen» for a profile with live TV.
-  await expect(mail.getByRole('checkbox')).toHaveCount(8);
+  // Since contract 1.52.0 (stage 5, 11 section 11) «Live-TV: Aufnahme fertig» and «Live-TV:
+  // Aufnahme fehlgeschlagen»; the notices only for the bell (live_channel_gone and the others)
+  // have no switch here.
+  await expect(mail.getByRole('checkbox')).toHaveCount(10);
+  await expect(mail.getByRole('checkbox', { name: 'Live-TV: Aufnahme fertig' })).toBeVisible();
+  await expect(
+    mail.getByRole('checkbox', { name: 'Live-TV: Aufnahme fehlgeschlagen' }),
+  ).toBeVisible();
   await expect(mail.getByRole('checkbox', { name: 'Beschaffungsstatus' })).toHaveCount(0);
   await switchOn(page, 'E-Mail');
 

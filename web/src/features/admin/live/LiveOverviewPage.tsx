@@ -553,7 +553,9 @@ function IngestsCard({ ingests, failed }: { ingests: LiveIngest[] | undefined; f
 /**
  * «Ressourcen»: CPU, GPU, RAM and the start buffers in memory; a value the server cannot read
  * shows «–» with «Nicht verfügbar auf diesem System» (E-28-19 (A), F-22). Since stage 4 the bytes
- * of all Timeshift buffers below their cap.
+ * of all Timeshift buffers below their cap; since stage 5 the recordings on the location «Aufnahmen»
+ * below its limit (15 section 3.1 point 7). The bars stand under a heading of their own, apart from
+ * the facts above them (review M5).
  */
 function ResourcesCard({
   overview,
@@ -577,6 +579,16 @@ function ResourcesCard({
           used: formatBytes(resources.timeshiftBytes, locale),
           max: formatBytes(timeshiftCap, locale),
         });
+  const recordingLimit = resources.recordingStorageLimitBytes;
+  const recordings =
+    resources.recordingStorageBytes === undefined
+      ? undefined
+      : recordingLimit === undefined
+        ? formatBytes(resources.recordingStorageBytes, locale)
+        : t('admin.live.storage.location.usageOf', {
+            used: formatBytes(resources.recordingStorageBytes, locale),
+            max: formatBytes(recordingLimit, locale),
+          });
   return (
     <DashCard icon="server" title={t('admin.live.overview.resources.title')}>
       <FactList
@@ -631,8 +643,26 @@ function ResourcesCard({
                   }),
                 ],
               ] as const)),
+          // The preloads that stayed away for lack of room since the start of the server, next to
+          // the precautionary reception (AK-L-361, eighth addendum to question 37, X-3).
+          ...(overview.counts.preloadsSkippedForRoom === undefined
+            ? []
+            : ([
+                [
+                  t('admin.live.overview.resources.preloadNoRoom'),
+                  t('admin.live.overview.resources.preloadNoRoomValue', {
+                    count: overview.counts.preloadsSkippedForRoom,
+                    number: new Intl.NumberFormat(locale).format(
+                      overview.counts.preloadsSkippedForRoom,
+                    ),
+                  }),
+                ],
+              ] as const)),
         ]}
       />
+      {(timeshift !== undefined || recordings !== undefined) && (
+        <p className={styles.meterHead}>{t('admin.live.overview.resources.storage')}</p>
+      )}
       {timeshift !== undefined && (
         <StorageMeter
           label={t('admin.live.overview.resources.timeshift')}
@@ -643,6 +673,21 @@ function ResourcesCard({
               key: 'timeshift',
               value: resources.timeshiftBytes ?? 0,
               label: t('admin.live.overview.resources.timeshiftOf', { usage: timeshift }),
+              tone: 'accent',
+            },
+          ]}
+        />
+      )}
+      {recordings !== undefined && (
+        <StorageMeter
+          label={t('admin.live.overview.resources.recordingStorage')}
+          valueText={recordings}
+          total={recordingLimit ?? resources.recordingStorageBytes ?? 0}
+          parts={[
+            {
+              key: 'recordings',
+              value: resources.recordingStorageBytes ?? 0,
+              label: t('admin.live.overview.resources.recordingStorageOf', { usage: recordings }),
               tone: 'accent',
             },
           ]}

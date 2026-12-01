@@ -1,6 +1,6 @@
 import type { Direction } from '@noriginmedia/norigin-spatial-navigation';
 import { useCallback, useEffect, type ReactNode, type Ref } from 'react';
-import { focusLost } from './focusAfter';
+import { afterRender, focusLost } from './focusAfter';
 
 // Spatial (remote-control style) navigation for the browsing pages, built on norigin.
 //
@@ -34,24 +34,38 @@ interface RestoreScheduler {
  * schedule's select, and 300 ms later the select took the focus from «Speichern»
  * (JobsPage.test.tsx, run 41705097285). The restore is there for a focused card that disappears
  * and leaves the focus on the body; it now waits as before and then acts only if the focus is
- * still nowhere (focusLost). norigin calls setFocusDebounced and its cancel (on every setFocus);
- * should an update rename them, the app keeps norigin's own restore and spatial.test.ts fails
- * (it checks that the loaded service carries the guard). Returns whether the guard is in place.
+ * still nowhere (focusLost). A page that moves the focus itself when a control went away (the h1
+ * after «Verwerfen»: afterRender, then focusTitleIfLost) leaves the focus on the body for a task
+ * and a frame; when the 300 ms ended in that gap, the restore focused the group's first field and
+ * the page then left it there (LA-14 in Firefox, run 46758416183). So the restore waits a task and
+ * a frame of its own (afterRender) and acts only if the focus is still nowhere: the page began its
+ * wait before, so it comes first. norigin calls setFocusDebounced and its cancel (on every
+ * setFocus); should an update rename them, the app keeps norigin's own restore and spatial.test.ts
+ * fails (it checks that the loaded service carries the guard). Returns whether the guard is in
+ * place.
  */
 export function guardAutoRestore(service: unknown): boolean {
   const navigation = service as RestoreScheduler;
   if (typeof navigation.setFocusDebounced?.cancel !== 'function') return false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let waiting: AbortController | undefined;
   const restore = (focusKey: string) => {
-    clearTimeout(timer);
+    restore.cancel();
+    const wait = new AbortController();
+    waiting = wait;
     timer = setTimeout(() => {
       timer = undefined;
-      if (focusLost()) void navigation.setFocus(focusKey);
+      if (!focusLost()) return;
+      void afterRender(wait.signal).then(() => {
+        if (!wait.signal.aborted && focusLost()) void navigation.setFocus(focusKey);
+      });
     }, AUTO_RESTORE_DELAY_MS);
   };
   restore.cancel = () => {
     clearTimeout(timer);
     timer = undefined;
+    waiting?.abort();
+    waiting = undefined;
   };
   restore.guarded = true;
   navigation.setFocusDebounced = restore;

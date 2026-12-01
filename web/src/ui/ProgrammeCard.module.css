@@ -163,10 +163,8 @@ button.main {
   gap: var(--sc-space-1);
 }
 
+/* A quiet line wraps rather than being cut: a narrow card keeps the whole of it (review R1). */
 .note {
-  overflow: hidden;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

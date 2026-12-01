@@ -37,6 +37,8 @@ export function AppointmentState({ row, now }: { row: LiveRecordingBrief; now: n
       count: Math.max(1, Math.ceil((writeAt - now) / MINUTE)),
     });
   } else if ((row.warnings?.length ?? 0) > 0) {
+    // A note (an overlap) asks for a look, as in the mockup: yellow, not green (review N6).
+    dot = 'warning';
     text = t('live.recordings.scheduled.note', { kind: warningKind(t, row.warnings![0]!) });
   }
   return (

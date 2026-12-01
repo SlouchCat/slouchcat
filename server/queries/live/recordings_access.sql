@@ -74,7 +74,8 @@ WHERE r.profile_id = @target AND r.state <> 'deleting'
 -- profile).
 SELECT p.id, p.name, p.accent,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
-             AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS recordings,
+             AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
+             AND (r.state <> 'cancelled' OR r.bytes > 0 OR EXISTS (SELECT 1 FROM live_recording_parts AS q WHERE q.recording_id = r.id AND q.state <> 'missing'))) AS INTEGER) AS recordings,
        CAST((SELECT ifnull(sum(r.bytes), 0) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS bytes,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
@@ -91,10 +92,12 @@ FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
 WHERE p.id = @id AND p.account_id = @account_id;
 
 -- name: DvpProfileUsage :one
--- Number and size of the recordings of a profile for the dialog that deletes it (DR-04).
-SELECT CAST(count(*) AS INTEGER) AS recordings, CAST(ifnull(sum(bytes), 0) AS INTEGER) AS bytes
-FROM live_recordings
-WHERE profile_id = @profile_id AND state NOT IN ('scheduled', 'suspended', 'deleting');
+-- Number and size of the recordings of a profile for the dialog that deletes it (DR-04); a cancelled
+-- one without data (no bytes, no part that is not missing) is no recording, as in LiveAccountUsage.
+SELECT CAST(count(*) AS INTEGER) AS recordings, CAST(ifnull(sum(r.bytes), 0) AS INTEGER) AS bytes
+FROM live_recordings AS r
+WHERE r.profile_id = @profile_id AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
+  AND (r.state <> 'cancelled' OR r.bytes > 0 OR EXISTS (SELECT 1 FROM live_recording_parts AS q WHERE q.recording_id = r.id AND q.state <> 'missing'));
 
 -- name: DvpOwnActive :many
 -- The own appointments and running recordings of a profile (LS-12, LS-01), by start.

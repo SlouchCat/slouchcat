@@ -232,10 +232,17 @@ test('LS-04: the programmes at the time of the browser, the preview and the menu
   const head = page.locator('details').locator('summary');
   await expect(head).toContainText(`Kochstudio · 1 Testsender 001 · ${span(45, 60)}`);
 
-  // Shift+F10 opens the menu of the cell; Esc closes it and the focus is back.
+  // Shift+F10 opens the menu of the cell; Esc closes it and the focus is back. Since contract
+  // 1.52.0 (concept 28 stage 5, 14 section 4.1, LD-01) a programme that has not ended offers
+  // «Aufnehmen» to a profile with the right; «Serie aufnehmen» (LD-02) comes with stage 6.
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Aktionen für Kochstudio' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Details', 'Erinnern', 'Senderprogramm']);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Details',
+    'Aufnehmen',
+    'Erinnern',
+    'Senderprogramm',
+  ]);
   await expect(menu.getByRole('menuitem', { name: 'Details' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -245,7 +252,7 @@ test('LS-04: the programmes at the time of the browser, the preview and the menu
   await page.keyboard.press('ContextMenu');
   await expect(
     page.getByRole('menu', { name: 'Aktionen für Tierwelt kompakt' }).getByRole('menuitem'),
-  ).toHaveText(['Einschalten', 'Details', 'Senderprogramm']);
+  ).toHaveText(['Einschalten', 'Details', 'Aufnehmen', 'Senderprogramm']);
   await page.keyboard.press('Escape');
   await expectFocusOn(page, running);
 });
@@ -280,6 +287,8 @@ test('LS-06 and LS-15: the details of a programme and the day of its channel @ke
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Aktionen für Tierwelt kompakt' });
   await expect(menu.getByRole('menuitem', { name: 'Einschalten' })).toBeFocused();
+  // Details and Aufnehmen (since contract 1.52.0) lie between.
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expectFocusOn(page, menu.getByRole('menuitem', { name: 'Senderprogramm' }));

@@ -255,8 +255,9 @@ private fun ScheduledRow(row: LiveRecordingBrief, now: Long, onClick: () -> Unit
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
     ) {
         val ink = if (focused) c.bg else null
-        Row(Modifier.fillMaxWidth().padding(horizontal = TvDimens.m, vertical = TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(TvDimens.Card.Wide)) {
+        // Centred in the row's height (a row has at least the height of a profile row).
+        Row(Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = TvDimens.m, vertical = TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(TvDimens.Card.Wide).testTag(RecordingKeys.scheduledTime(row.id))) {
                 Text(range, style = TvType.bodyStrong, maxLines = 1)
                 Text(padding, style = TvType.small, color = ink ?: c.tx2, maxLines = 1)
             }
@@ -287,7 +288,8 @@ private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Un
         Text(paddingText(row), style = TvType.small, color = c.tx2)
         Text(retentionText(row.retention), style = TvType.small, color = c.tx2)
         val expected = row.expectedBytes
-        Text(stringResource(R.string.live_recordings_scheduled_expected) + ": " + (expected?.let { stringResource(R.string.live_recordings_scheduled_about, sizeText(it)) } ?: stringResource(R.string.live_recordings_scheduled_sizeUnknown)), style = TvType.small, color = c.tx2)
+        Text(stringResource(R.string.live_recordings_scheduled_expected), style = TvType.small, color = c.tx, modifier = Modifier.padding(top = TvDimens.s))
+        Text(expected?.let { stringResource(R.string.live_recordings_scheduled_about, sizeText(it)) } ?: stringResource(R.string.live_recordings_scheduled_sizeUnknown), style = TvType.small, color = c.tx2)
         row.adjustedFrom?.let { Text(stringResource(R.string.live_recordings_scheduled_adjustedText, clockText(row.start), clockText(it)), style = TvType.small, color = c.tx2) }
         Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             var focusSet = false
@@ -453,7 +455,8 @@ private fun WarningCardView(card: WarningCard, onClick: () -> Unit, modifier: Mo
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
                 Text(kind, style = TvType.largeStrong)
                 Text(text, style = TvType.body)
-                Text(stringResource(R.string.live_recordings_warnings_affected) + ": " + affected, style = TvType.small, color = ink ?: c.tx2)
+                Text(stringResource(R.string.live_recordings_warnings_affected), style = TvType.small, color = ink ?: c.tx2)
+                Text(affected, style = TvType.small, color = ink ?: c.tx2)
             }
         }
     }

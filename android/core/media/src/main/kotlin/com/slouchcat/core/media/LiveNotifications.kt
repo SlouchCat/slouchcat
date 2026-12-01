@@ -61,6 +61,12 @@ enum class InboxKind {
     ProfilePinChanged,
 
     /**
+     * «Sender entfernt»: a deleted channel cancelled `live.count` appointments of the profile (eighth
+     * amendment to question 37); leads to the recordings.
+     */
+    LiveChannelGone,
+
+    /**
      * A kind of a newer server than this app (`UNKNOWN_DEFAULT_OPEN_API`, `08` O-1): a general
      * entry without a target, never a crash and never another kind's text.
      */
@@ -72,7 +78,7 @@ val InboxKind.isRecording: Boolean
     get() = when (this) {
         InboxKind.LiveRecordingMoved, InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete,
         InboxKind.LiveRecordingFailed, InboxKind.LiveRecordingRejected, InboxKind.LiveQuotaRejectedProfile,
-        InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict, InboxKind.LiveRecordingDeleted,
+        InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict, InboxKind.LiveRecordingDeleted, InboxKind.LiveChannelGone,
         -> true
         else -> false
     }
@@ -102,6 +108,7 @@ val Notification.inboxKind: InboxKind
         Notification.Kind.LIVE_SCHEDULE_CONFLICT -> InboxKind.LiveScheduleConflict
         Notification.Kind.LIVE_RECORDING_DELETED -> InboxKind.LiveRecordingDeleted
         Notification.Kind.PROFILE_PIN_CHANGED -> InboxKind.ProfilePinChanged
+        Notification.Kind.LIVE_CHANNEL_GONE -> InboxKind.LiveChannelGone
         Notification.Kind.UNKNOWN_DEFAULT_OPEN_API -> InboxKind.Other
     }
 
@@ -126,7 +133,7 @@ sealed interface LiveInboxTarget {
     /** One recording (LS-09): done, incomplete, failed or refused. */
     data class Recording(val recordingId: String) : LiveInboxTarget
 
-    /** The own recordings (LS-08): a recording deleted by the primary profile, or one without its id. */
+    /** The own recordings (LS-08): a recording deleted by the primary profile, a channel that took appointments with it, or one without its id. */
     data object Recordings : LiveInboxTarget
 
     /** The appointments (LS-11): an appointment of a recording moved with its programme. */
@@ -147,7 +154,7 @@ fun Notification.liveTarget(): LiveInboxTarget? = when (inboxKind) {
     InboxKind.LiveScheduleMoved -> LiveInboxTarget.Reminders
     InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete, InboxKind.LiveRecordingFailed, InboxKind.LiveRecordingRejected,
     -> live?.ref?.takeIf { it.isNotEmpty() }?.let { LiveInboxTarget.Recording(it) } ?: LiveInboxTarget.Recordings
-    InboxKind.LiveRecordingDeleted -> LiveInboxTarget.Recordings
+    InboxKind.LiveRecordingDeleted, InboxKind.LiveChannelGone -> LiveInboxTarget.Recordings
     InboxKind.LiveRecordingMoved -> LiveInboxTarget.Scheduled
     InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict -> LiveInboxTarget.Warnings
     InboxKind.LiveQuotaRejectedProfile -> LiveInboxTarget.ProfileRecordings

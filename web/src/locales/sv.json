@@ -2440,6 +2440,7 @@
         "hasSource": "Kanalen har fortfarande en källa. Bara kanaler utan källa eller försvunna kanaler kan tas bort.",
         "active": "Kanalen är aktiverad. Stäng av den först.",
         "conflict": "Det går inte i nuvarande läge.",
+        "mergeRecording": "En kanal som försvinner spelar in just nu. Sammanslagningen går när inspelningen är klar.",
         "noOtherSource": "Den här kanalen har ingen annan källa som Slouchcat kan byta till just nu.",
         "defaultSchedule": "Standardens schema kan inte tas bort. Välj en annan standard först."
       },
@@ -2563,7 +2564,8 @@
           "channel_deferred": "{{channel}} är uppskjuten sedan {{time}}: {{reason}} Slouchcat startar den av sig själv så snart det finns plats.",
           "source_not_permitted_one": "{{count, number}} kanal från ”{{source}}” är inte tillåten. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
           "source_not_permitted_other": "{{count, number}} kanaler från ”{{source}}” är inte tillåtna. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
-          "storage_problem": "Lagringsplatsen ”Timeshift” har rapporterat ett problem sedan {{time}}."
+          "storage_problem": "Lagringsplatsen ”Timeshift” har rapporterat ett problem sedan {{time}}.",
+          "recording_budget_low": "Sedan {{time}} rymmer bytebudgeten inte minimidelarna för alla pågående inspelningar: inspelningarna körs utan reserv. Höj ”Minne för startbuffertar” under ”Mottagning”."
         },
         "link": {
           "diagnostics": "Öppna diagnos",
@@ -2582,6 +2584,13 @@
           "full": "Lagringsplatsen ”Timeshift” har varit full sedan {{time}}. Inga nya buffertar startar, live-tittandet fortsätter.",
           "missing": "Lagringsplatsen ”Timeshift” har saknats sedan {{time}}. Inga nya buffertar startar, live-tittandet fortsätter.",
           "unwritable": "Lagringsplatsen ”Timeshift” har inte varit skrivbar sedan {{time}}. Inga nya buffertar startar, live-tittandet fortsätter."
+        },
+        "recordingStorage": {
+          "low": "Lagringsplatsen ”Inspelningar” har varit nästan full sedan {{time}}.",
+          "full": "Lagringsplatsen ”Inspelningar” har varit full sedan {{time}}. Slouchcat spelar inte in något nytt, och pågående inspelningar får en lucka.",
+          "missing": "Lagringsplatsen ”Inspelningar” har saknats sedan {{time}}. Slouchcat skriver ingen annanstans; pågående inspelningar får en lucka.",
+          "unwritable": "Lagringsplatsen ”Inspelningar” har inte varit skrivbar sedan {{time}}.",
+          "not_set_up": "Ingen lagringsplats är inställd för inspelningar. Ingen inspelning startar förrän du väljer en mapp."
         }
       },
       "overview": {
@@ -2607,7 +2616,12 @@
           "ingestsDeferred_other": "varav {{number}} uppskjutna",
           "timeshift": "Timeshift",
           "timeshiftNote_one": "{{number}} buffert körs",
-          "timeshiftNote_other": "{{number}} buffertar körs"
+          "timeshiftNote_other": "{{number}} buffertar körs",
+          "recordings": "Inspelningar",
+          "recordingsValue_one": "{{number}} pågår",
+          "recordingsValue_other": "{{number}} pågår",
+          "recordingsScheduled": "{{number}} schemalagda",
+          "recordingsNoLocation": "lagringsplatsen är inte inställd"
         },
         "state": {
           "ready": "Redo",
@@ -2633,8 +2647,15 @@
           "precaution": "Förebyggande mottagning",
           "precautionValue_one": "{{number}} mottagare utan tittare",
           "precautionValue_other": "{{number}} mottagare utan tittare",
+          "preloadNoRoom": "Förladdning utelämnad på grund av platsbrist",
+          "preloadNoRoomValue_one": "{{number}} gång sedan serverstarten",
+          "preloadNoRoomValue_other": "{{number}} gånger sedan serverstarten",
           "timeshift": "Timeshiftbuffertar",
-          "timeshiftOf": "Timeshiftbuffertar: {{usage}}"
+          "timeshiftOf": "Timeshiftbuffertar: {{usage}}",
+          "recordings": "Skrivbuffertar för inspelningar",
+          "storage": "Lagringsplatser",
+          "recordingStorage": "Inspelningar",
+          "recordingStorageOf": "Inspelningar: {{usage}}"
         },
         "epg": {
           "title": "Programdata",
@@ -2645,6 +2666,14 @@
           "sources": "Källor",
           "warnings": "Varningar",
           "without": "Aktiva kanaler utan programdata"
+        },
+        "recordings": {
+          "title": "Inspelningar",
+          "open": "Inspelningar och lagring",
+          "running": "Pågår nu",
+          "scheduled": "Schemalagda",
+          "concurrent": "Gräns för samtidiga",
+          "location": "Lagringsplats"
         }
       },
       "sources": {
@@ -2704,6 +2733,8 @@
         },
         "removeRunning_one": "{{count}} tittare går via den här källan just nu. Uppspelningen avslutas inom 5 sekunder.",
         "removeRunning_other": "{{count}} tittare går via den här källan just nu. Uppspelningarna avslutas inom 5 sekunder.",
+        "removeRecordings_one": "Just nu går {{count}} inspelning via den här källan. Den får en lucka och byter om möjligt till en annan källa för kanalen.",
+        "removeRecordings_other": "Just nu går {{count}} inspelningar via den här källan. De får en lucka och byter om möjligt till en annan källa för kanalen.",
         "removeKept": "Favoriter och kopplingar finns kvar på behållna kanaler.",
         "viewersChanged_one": "Nu går {{count}} tittare via den här källan. Kontrollera och bekräfta igen.",
         "viewersChanged_other": "Nu går {{count}} tittare via den här källan. Kontrollera och bekräfta igen.",
@@ -3082,6 +3113,9 @@
         "disableBody_one": "{{count}} tittare fortsätter, högst 12 timmar. Att dölja är ingen säkerhetsåtgärd.",
         "disableBody_other": "{{count}} tittare fortsätter, högst 12 timmar. Att dölja är ingen säkerhetsåtgärd.",
         "disable": "Dölj",
+        "disableNoViewers": "Att dölja är ingen säkerhetsåtgärd.",
+        "disableRecordings_one": "{{count}} inspelning fortsätter till sitt slut.",
+        "disableRecordings_other": "{{count}} inspelningar fortsätter till sitt slut.",
         "disableAndEnd": "Dölj och avsluta direkt",
         "tabs": {
           "label": "Kanaler, grupper och dubbletter",
@@ -3217,6 +3251,7 @@
           "reason": "Orsak",
           "runtime": "Körtid",
           "viewers": "Tittare",
+          "recordings": "Inspelningar",
           "bitrate": "Bithastighet",
           "actions": "Åtgärder"
         },
@@ -3239,7 +3274,8 @@
           "scheduledNamed": "Schema ”{{name}}”",
           "automatic": "Automatisk",
           "preload": "Förladdad",
-          "check": "Kontroll"
+          "check": "Kontroll",
+          "recording": "Inspelning"
         },
         "viewers_one": "{{count}} tittare",
         "viewers_other": "{{count}} tittare",
@@ -3285,7 +3321,9 @@
         "nextSource": "Byt källa",
         "nextSourceLabel": "{{name}}: byt till nästa källa",
         "switching": "{{name}} byter till nästa källa.",
-        "shifted": "tidsförskjuten"
+        "shifted": "tidsförskjuten",
+        "recordingsRunning": "pågår",
+        "stopRecordings": "Pågående inspelningar får en lucka."
       },
       "diagnostics": {
         "title": "Övervakning och diagnos",
@@ -3798,6 +3836,8 @@
         "becomesBackup": "”{{name}}” blir reservkälla {{rank}}.",
         "favoritesMoved_one": "{{number}} favorit flyttas till ”{{name}}”.",
         "favoritesMoved_other": "{{number}} favoriter flyttas till ”{{name}}”.",
+        "scheduledMoved_one": "{{number}} schemalagd inspelning flyttas till ”{{name}}”.",
+        "scheduledMoved_other": "{{number}} schemalagda inspelningar flyttas till ”{{name}}”.",
         "duplicatesDropped_one": "{{number}} dubbel post försvinner eftersom profilen redan har kanalen som blir kvar.",
         "duplicatesDropped_other": "{{number}} dubbla poster försvinner eftersom profilerna redan har kanalen som blir kvar.",
         "viewers_one": "Just nu tittar {{number}} tittare på en av kanalerna som försvinner. När kanalerna slås ihop avslutas uppspelningen inom 5 sekunder.",
@@ -4361,10 +4401,11 @@
         "stillWaitingAll_other": "Med de avstängda: {{number}}."
       },
       "storage": {
-        "title": "Timeshift och lagring",
-        "intro": "Hur långt tittarna kan spola tillbaka, hur mycket utrymme deras buffertar tar och var de ligger. Du ser bara summor, aldrig en profils buffert.",
+        "title": "Inspelningar och lagring",
+        "intro": "Hur inspelningar och timeshift fungerar, hur mycket utrymme de tar och var de ligger. Du ser bara summor, aldrig en inspelning eller en profils buffert.",
         "tabs": {
           "label": "Vy",
+          "dvr": "Inspelningar",
           "timeshift": "Timeshift",
           "storage": "Lagring"
         },
@@ -4461,6 +4502,7 @@
           "timeshiftUsage": "Användning av timeshiftbuffertarna",
           "usageOf": "{{used}} av högst {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Inspelningar",
           "since": "{{state}} sedan {{time}}",
           "kind": "Typ",
           "kinds": {
@@ -4480,7 +4522,17 @@
           "change": "Ändra plats…",
           "changeCap": "Ändra taket",
           "none": "Ingen lagringsplats är inställd för timeshift. Nya tittare tittar utan tidsförskjutning. Välj en mapp.",
-          "notResponding": "Svarar inte"
+          "notResponding": "Svarar inte",
+          "recordingsUsage": "Utrymme som inspelningarna använder",
+          "usageOn": "{{used}} av {{max}}",
+          "recordingsChecked": "Lagringsplatsen ”Inspelningar” kontrollerad: {{state}}.",
+          "choose": "Välj plats…",
+          "cap": "Totalt högst",
+          "noCap": "ingen gräns",
+          "recordingsNone": "Ingen lagringsplats är inställd för inspelningar än. Ingen inspelning startar förrän du väljer en mapp.",
+          "readOnly": "Tidigare platser, skrivskyddade tills de är tomma. Deras inspelningar kan fortfarande spelas upp; Slouchcat flyttar ingenting.",
+          "readOnlyList": "Tidigare platser för inspelningarna",
+          "readOnlyUsed": "{{size}} inspelningar"
         },
         "limits": {
           "title": "Reserv och fulla diskar",
@@ -4514,7 +4566,24 @@
           "done_one": "{{number}} överbliven buffert har tagits bort ({{size}}).",
           "done_other": "{{number}} överblivna buffertar har tagits bort ({{size}}).",
           "doneNone": "Det fanns inget att städa upp.",
-          "notResponding": "En lagringsplats svarade inte. Där kan det fortfarande finnas filer; Slouchcat städar upp dem så snart platsen svarar igen."
+          "notResponding": "En lagringsplats svarade inte. Där kan det fortfarande finnas filer; Slouchcat städar upp dem så snart platsen svarar igen.",
+          "recordingOrphans_one": "Överblivna inspelningsfiler: {{number}}",
+          "recordingOrphans_other": "Överblivna inspelningsfiler: {{number}}",
+          "recordingTitle": "Överblivna inspelningsfiler",
+          "recordingBody": "Filer på platserna ”Inspelningar” som inte hör till någon inspelning räknas bara av Slouchcat, varje dag och vid ”Kontrollera”. De tas bort först när du bekräftar det här. Filer som hör till en inspelning rörs aldrig.",
+          "recordingNone": "Inga överblivna inspelningsfiler.",
+          "recordingCount_one": "{{number}} överbliven fil, {{size}}.",
+          "recordingCount_other": "{{number}} överblivna filer, {{size}}.",
+          "recordingDelete": "Ta bort överblivna inspelningsfiler…",
+          "recordingAskTitle_one": "Ta bort {{number}} överbliven inspelningsfil?",
+          "recordingAskTitle_other": "Ta bort {{number}} överblivna inspelningsfiler?",
+          "recordingAsk": "Totalt {{size}}. De hör inte till någon inspelning. Det kan inte ångras.",
+          "recordingConfirm": "Ta bort permanent",
+          "recordingDeleted_one": "{{number}} överbliven inspelningsfil har tagits bort ({{size}}).",
+          "recordingDeleted_other": "{{number}} överblivna inspelningsfiler har tagits bort ({{size}}).",
+          "recordingChanged_one": "Inget togs bort: antalet har ändrats, nu är det {{number}} fil. Kontrollera dem och ta bort igen.",
+          "recordingChanged_other": "Inget togs bort: antalet har ändrats, nu är det {{number}} filer. Kontrollera dem och ta bort igen.",
+          "recordingSandbox": "I testläge tar Slouchcat inte bort något utanför cachemappen."
         },
         "move": {
           "title": "Ändra lagringsplatsen ”Timeshift”",
@@ -4640,14 +4709,168 @@
             "markerWarn": "Välj i så fall en annan mapp. Bekräfta bara om ingen behöver den längre.",
             "rowDrive": "Det går inte att bevisa att det är rätt enhet.",
             "rowMarker": "Mappen innehåller markeringsfilen från en annan lagringsplats."
+          },
+          "recordings": {
+            "title": "Ändra lagringsplatsen ”Inspelningar”",
+            "titleFirst": "Välj lagringsplatsen ”Inspelningar”",
+            "renewTitle": "Ställ in lagringsplatsen ”Inspelningar” igen",
+            "folders": "Mappar för inspelningar",
+            "folderHelp": "Du kan välja bland mapparna som är monterade med skrivrättighet i containern. En stor disk passar bra för inspelningar. Slouchcat kontrollerar den valda mappen innan något ändras.",
+            "sandbox": "Den här servern är en kopia. För att den aldrig ska röra originalets mappar får inspelningar här bara ligga i serverns cachemapp.",
+            "contentsStep": "Befintliga inspelningar",
+            "renewContentsStep": "Vad som händer",
+            "contents": "Nya inspelningar hamnar på den nya platsen; en pågående inspelning skrivs klart på den gamla. Befintliga inspelningar kan fortfarande spelas upp på den gamla platsen. Den gamla platsen står kvar som ”skrivskyddad” tills den är tom. Slouchcat flyttar ingen inspelning.",
+            "contentsFirst": "Det finns ingen plats för inspelningar än. Från och med nu hamnar alla nya inspelningar i den här mappen.",
+            "stays": "Blir kvar på den gamla platsen",
+            "confirm": "Nya inspelningar hamnar från och med nu i den här mappen:",
+            "done": "Nya inspelningar hamnar nu i {{path}}.",
+            "renewContents": "Slouchcat skapar en ny markeringsfil i den här mappen, en liten fil som den känner igen mappen med. Därefter skriver den till den här mappen igen.",
+            "renewConfirm": "Slouchcat ställer in platsen för inspelningar i den här mappen på nytt:",
+            "renewDone": "Platsen för inspelningar har ställts in på nytt i {{path}}.",
+            "tmpfs": "Inspelningar på en RAM-disk tar arbetsminne och går förlorade vid en omstart. En disk passar bättre för inspelningar.",
+            "sameTitle": "Samma plats som Timeshift",
+            "same": "Den här mappen används redan som lagringsplatsen ”Timeshift”. Det går bra; båda delar då på utrymmet."
+          }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Ingen lagringsplats är inställd för inspelningar",
+            "body": "Ingen inspelning startar förrän du väljer en mapp: schemalagda inspelningar misslyckas vid starttiden och direktinspelningar avvisas. Slouchcat väljer aldrig en plats på egen hand."
+          },
+          "low": {
+            "title": "Lagringsplatsen ”Inspelningar” är nästan full",
+            "body": "Det lediga utrymmet närmar sig reserven. Frigör utrymme eller välj en större disk. Inspelningen fungerar fortfarande som vanligt."
+          },
+          "full": {
+            "title": "Lagringsplatsen ”Inspelningar” är full",
+            "body": "Det lediga utrymmet har nått reserven. Slouchcat spelar inte in något nytt, och pågående inspelningar får en lucka. Slouchcat tar inte bort något på egen hand. De berörda profilerna och deras huvudprofil får ett meddelande. Frigör utrymme: sedan fortsätter inspelningen av sig själv."
+          },
+          "missing": {
+            "title": "Lagringsplatsen ”Inspelningar” saknas",
+            "body": "Slouchcat hittar inte mappen, dess markeringsfil (med den känner Slouchcat igen mappen) eller disken den låg på. Kanske är en enhet inte monterad. Slouchcat skriver varken till den underliggande disken eller till någon annan mapp: pågående inspelningar får en lucka, nya startar inte. Saknas en enhet, montera den först; Slouchcat kontrollerar var 30:e sekund och skriver sedan vidare."
+          },
+          "unwritable": {
+            "title": "Lagringsplatsen ”Inspelningar” är inte skrivbar",
+            "body": "Slouchcat kan inte skapa filer i mappen och byter inte till någon annan mapp. Pågående inspelningar får en lucka, nya startar inte. Kontrollera mappens behörigheter."
+          },
+          "notResponding": {
+            "title": "Lagringsplatsen ”Inspelningar” svarar inte",
+            "body": "Disken har inte svarat på över 20 sekunder, till exempel en nätverksresurs som hänger sig. Under tiden skriver Slouchcat inga nya delar; pågående inspelningar får en lucka."
           }
         },
         "dvr": {
+          "missing": "Den här servern tillhandahåller inga inställningar för inspelningar.",
+          "principleTitle": "Så fungerar inspelningar",
+          "principleSummary": "originalkvalitet, privat per profil, kvot per konto",
+          "principle": {
+            "quality": "Inspelningar sparar signalen i originalkvalitet, utan omkodning. Alla mottagna ljud- och undertextspår behålls.",
+            "retention": "Lagringstiden är bara ett förslag som fylls i i formuläret för en ny inspelning. Bara det som en profil själv har ställt in tas bort automatiskt.",
+            "quota": "När ett kontos kvot är full spelar Slouchcat inte in och meddelar profilen och huvudprofilen. En pågående inspelning fortsätter till slutet, även om den då växer över kvoten; därefter avvisas nya.",
+            "unattended": "Inspelningar körs även när ingen är inloggad. Som administratör ser du aldrig titlar, kanaler eller tider för andras inspelningar."
+          },
+          "figures": "Inspelningar i siffror",
+          "running": "Pågår nu",
+          "scheduled": "Schemalagda",
+          "concurrent": "Högst samtidigt",
+          "noLimit": "Ingen gräns",
+          "ownLimit": "Gräns",
+          "card": "Standardvärden för inspelningar",
+          "pre": "Standardmarginal före",
+          "preHelp": "Så tidigt före början startar en ny inspelning. Varje inspelning behåller värdet den skapades med.",
+          "post": "Standardmarginal efter",
+          "postHelp": "Så länge efter slutet fortsätter en ny inspelning.",
+          "noPadding": "Ingen",
+          "retention": "Föreslagen lagringstid",
+          "retentionHelp": "Bara ett förslag. Varje profil väljer själv tiden för varje inspelning.",
+          "retentionForever": "Tills profilen tar bort den",
+          "retentionDays_one": "{{count}} dag",
+          "retentionDays_other": "{{count}} dagar",
+          "instant": "Längsta direktinspelning ”tills jag stoppar”",
+          "instantHelp": "Därefter avslutas en direktinspelning av sig själv.",
+          "followEpg": "Anpassa schemalagda inspelningar till ändringar i tablån",
+          "followEpgHelp": "Pågående inspelningar förlängs, men kortas aldrig.",
+          "warmup": "Uppvärmningstid i sekunder",
+          "warmupHelp": "Mottagningen startar {{seconds}} sekunder innan marginalen före börjar, så att den första bilden finns där i tid.",
+          "warmupRange": "Ange uppvärmningstiden som ett heltal från {{min}} till {{max}} sekunder.",
+          "maxConcurrent": "Högsta antal samtidiga inspelningar",
+          "maxConcurrentHelp": "Skyddar hårdvaran, inte leverantören. När antalet är nått startar ingen ytterligare inspelning, och den rapporteras som ”servern upptagen”. En pågående inspelning avslutas aldrig på grund av det.",
+          "maxConcurrentNumber": "Högst samtidigt",
+          "concurrentRange": "Ange antalet som ett heltal från 1 till {{max}}.",
+          "timeZone": "Serverns tidszon",
+          "timeZoneHelp": "Slouchcat planerar i den här tidszonen. Visas bara.",
+          "rights": "Vem som får spela in",
+          "rightsHelp": "Det ställer du in per konto, tillsammans med kvoten; huvudprofilen avgör för sina profiler.",
+          "rightsValue_one": "{{number}} av {{count}} konto med live-tv",
+          "rightsValue_other": "{{number}} av {{count}} konton med live-tv",
+          "toStorage": "Lagringsplats, gränser och standardkvot under ”Lagring”",
+          "saved": "Standardvärdena för inspelningar har sparats. Redan schemalagda inspelningar behåller sina värden.",
           "plan": "Planera inspelningar i förväg",
           "planHelp": "Endast visning. Varje regel har högst 50 planerade inspelningar i planen; fler följer när tidigare är över.",
           "planValue_one": "Serier: så långt programdata räcker ({{count}} dag) · återkommande: 14 dagar",
           "planValue_other": "Serier: så långt programdata räcker ({{count}} dagar) · återkommande: 14 dagar",
           "toEpg": "Ändra under EPG"
+        },
+        "recordingLimits": {
+          "title": "Inspelningar",
+          "timeshift": "Timeshift",
+          "cap": "Inspelningar totalt högst",
+          "capHelp": "Alla konton tillsammans. Utan gräns gäller bara det lediga utrymmet ovanför reserven.",
+          "capNone": "Ingen gräns",
+          "capOwn": "Egen gräns",
+          "capGb": "Gräns för inspelningar i GB",
+          "noLocation": "Gräns och reserv ställer du in när en lagringsplats för inspelningar är inställd.",
+          "quota": "Standardkvot per konto i GB",
+          "quotaHelp": "20 GB som standard, cirka 5,5 timmar HD vid 8 Mbit/s. Gäller för varje konto utan egen kvot.",
+          "gbRange": "Ange GB som ett tal, minst {{min}}.",
+          "saved": "Gränserna för inspelningar har sparats."
+        },
+        "recordingReserve": {
+          "bytes": "Lämna minst ledigt: inspelningar, i GB",
+          "bytesHelp": "20 GB som standard. Det större av de två värdena förblir ledigt.",
+          "pct": "Lämna minst ledigt: inspelningar, i % av disken",
+          "pctHelp": "5 % som standard. Ett heltal från 0 till 50.",
+          "noRoomTitle": "Över den här reserven finns ingen plats för inspelningar",
+          "noRoom": "Nya inspelningar startar då inte, och pågående får en lucka.",
+          "noneTitle": "Ingen reserv",
+          "none": "Med 0 GB och 0 % får inspelningar fylla hela disken. Då finns det ingen plats för något annat på den här disken."
+        },
+        "usage": {
+          "title": "Utrymme per konto",
+          "caption": "Utrymme som inspelningarna använder per konto",
+          "account": "Konto",
+          "quota": "Kvot",
+          "used": "Använt",
+          "share": "Andel",
+          "shareOf": "{{email}}: andel av kvoten",
+          "recordings": "Inspelningar",
+          "forecast": "Schemalagt, kommande 7 dagar",
+          "forecastValue": "cirka {{size}}",
+          "state": "Läge",
+          "states": {
+            "ok": "OK",
+            "high": "Från 90 %",
+            "full": "Full"
+          },
+          "actions": "Åtgärder",
+          "change": "Ändra kvot…",
+          "changeLabel": "Ändra kvot… för {{email}}",
+          "empty": "Inget konto har inspelningar än. Så snart ett konto med rätten ”Inspelningar” spelar in visas dess användning här. Rättigheter och kvot ställer du in under kontona.",
+          "sums": "Tilldelat {{assigned}} · använt {{used}}.",
+          "sumsOf": "Tilldelat {{assigned}} av {{room}} · använt {{used}}.",
+          "privacy": "Du ser inte inspelningarnas titlar, profiler, kanaler eller tider.",
+          "overbookedTitle": "Kvoterna överstiger lagringsutrymmet",
+          "overbooked": "Det är tillåtet så länge inte alla konton fyller sin kvot. När lagringsutrymmet är fullt spelar Slouchcat inte in något nytt och tar inte bort något på egen hand.",
+          "dialogTitle": "Kvot för {{email}}",
+          "dialogLead_one": "Inspelningarna tar nu {{size}} ({{number}} inspelning). Mer ser du inte som administratör.",
+          "dialogLead_other": "Inspelningarna tar nu {{size}} ({{number}} inspelningar). Mer ser du inte som administratör.",
+          "quotaGb": "Kvot i GB",
+          "quotaHelp": "Kontots profiler delar på kvoten. Tomt betyder standardkvoten på {{size}}.",
+          "quotaRange": "Ange kvoten som ett tal i GB, minst {{min}}, eller lämna fältet tomt.",
+          "belowTitle": "Under dagens användning",
+          "below": "{{used}} används. Nya inspelningar avvisas tills kontot frigör utrymme. Pågående inspelningar fortsätter till slutet. Ingenting tas bort.",
+          "save": "Spara",
+          "saved": "Kvot för {{email}}: {{size}}.",
+          "forecastNone": "inget planerat"
         }
       }
     },
@@ -5598,7 +5821,8 @@
         "audiobook": "Ljudbok",
         "podcast": "Podd",
         "radio": "Radio",
-        "live": "Live-tv"
+        "live": "Live-tv",
+        "recording": "Inspelning"
       },
       "partial": {
         "streams": "Uppspelningar saknas i listan tills begäran lyckas igen.",
@@ -5607,6 +5831,7 @@
       "facts": {
         "device": "Enhet",
         "quality": "Kvalitet",
+        "technique": "Teknik",
         "reason": "Orsak",
         "format": "Format",
         "source": "Källa",
@@ -5683,7 +5908,18 @@
         "stopConfirm": "Stoppa radion",
         "stopped": "Radion för {{profile}} har stoppats."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Privat inspelning",
+        "hint": "Du ser inte dess titel, kanal eller tid.",
+        "stopBody": "Uppspelningen av den privata inspelningen stoppas på enheten inom några sekunder. Själva inspelningen finns kvar.",
+        "position": "Spelar upp en inspelning"
+      },
+      "technique": {
+        "direct": "Direkt",
+        "transcode": "Omkodning",
+        "transcodeTo": "Omkodning, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Poddar",
@@ -6585,7 +6821,7 @@
         "title": "Mottagning"
       },
       "liveStorage": {
-        "title": "Timeshift och lagring"
+        "title": "Inspelningar och lagring"
       }
     },
     "server": {
@@ -6795,6 +7031,18 @@
           "command": "Kör i driftsättningsmappen",
           "deployDir": "<driftsättningsmapp>",
           "files": "Om du anger Compose-filerna med -f i stället för COMPOSE_FILE, lägg till samma -f-lista."
+        },
+        "live": {
+          "title": "Inspelningar pågår",
+          "body": "{{what}}. En uppdatering avbryter dem (en lucka på ungefär en minut).",
+          "running_one": "{{count}} inspelning pågår",
+          "running_other": "{{count}} inspelningar pågår",
+          "starting_one": "{{count}} startar inom de närmaste 15 minuterna",
+          "starting_other": "{{count}} startar inom de närmaste 15 minuterna",
+          "and": ", ",
+          "confirm": "Uppdatera ändå",
+          "later": "Senare",
+          "changedTitle": "Inte uppdaterad: nu pågår inspelningar"
         }
       },
       "activity": {
@@ -7593,7 +7841,22 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Pausa och spola tillbaka, till dess att tittaren satte på kanalen.",
         "timeshiftLocked": "Timeshift kräver ”Live-tv”. Aktivera live-tv först.",
-        "timeshiftRevoke": "När du sparar tar Slouchcat bort de buffertar som körs för profilerna. De som tittar just nu fortsätter att titta live."
+        "timeshiftRevoke": "När du sparar tar Slouchcat bort de buffertar som körs för profilerna. De som tittar just nu fortsätter att titta live.",
+        "recordings": "Inspelningar",
+        "recordingsHelp": "Profilernas privata inspelningar, inom kontots kvot. Huvudprofilen bestämmer för sina profiler.",
+        "recordingsLocked": "Inspelningar kräver ”Live-tv”. Aktivera live-tv först.",
+        "recordingsRevoke": "Pågående inspelningar avslutas som ”avbrutna”. Schemalagda inspelningar vilar. Befintliga inspelningar finns kvar och räknas in i kvoten, men profilerna ser dem inte förrän rätten kommer tillbaka.",
+        "revokeA12": "Huvudprofilen kan fortfarande se och ta bort inspelningarna från sina profiler med åldersgräns, men inte spela upp dem.",
+        "quota": "Kvot för inspelningar i GB",
+        "quotaHelp": "Tomt betyder standardkvoten på {{size}}. Kontots profiler delar på den.",
+        "quotaRange": "Ange kvoten som ett tal i GB, minst 0,1, eller lämna fältet tomt.",
+        "usage_one": "Inspelningar: {{used}} av {{quota}} · {{number}} inspelning",
+        "usage_other": "Inspelningar: {{used}} av {{quota}} · {{number}} inspelningar",
+        "overQuota": "{{used}} används. Nya inspelningar avvisas tills kontot frigör utrymme. Ingenting tas bort.",
+        "recordingsSummary": "Inspelningar {{state}} ({{size}})",
+        "recordingsState": "Inspelningar {{state}}",
+        "timeshiftState": "Timeshift {{state}}",
+        "quotaElsewhere": "Ändra kvot"
       }
     },
     "backup": {
@@ -7682,7 +7945,8 @@
         "summary": "Källor och kanaler, inga buffertar",
         "holds": "Inspelningar och buffertar ingår inte i säkerhetskopian. Källor, kanaler, kopplingar och schemaläggningar säkerhetskopieras.",
         "secrets": "En säkerhetskopia utan hemligheter tömmer källornas inloggningsuppgifter. Efter en återställning anger du källornas åtkomst igen.",
-        "epg": "Programdata ligger i en egen fil och läses in igen efter en återställning."
+        "epg": "Programdata ligger i en egen fil och läses in igen efter en återställning.",
+        "recordings": "Efter en återställning finns de schemalagda inspelningarna kvar. Inspelningar vars filer saknas visas hos sin profil som ”Filer saknas”."
       }
     },
     "restart": {
@@ -8380,14 +8644,24 @@
           "trigger": "EPG-källans intervall, ”Läs in nu”, när en källa läggs till och ”Använd ändå”"
         },
         "livetv_epg_reconcile": {
-          "name": "Anpassa påminnelser till ändringar i tablån",
-          "description": "Stämmer av påminnelserna mot de nya programdata efter en import: flyttade program tar med sig sin påminnelse, för försvunna program kommer ett meddelande.",
+          "name": "Anpassa påminnelser och inspelningar till ändringar i tablån",
+          "description": "Stämmer av påminnelser och schemalagda inspelningar mot de nya programdata efter en import: flyttade program tar dem med sig, och för oklara eller försvunna program kommer ett meddelande. Pågående inspelningar förlängs bara.",
           "trigger": "efter varje import av programdata"
         },
         "livetv_reminder_fire": {
           "name": "Leverera påminnelse",
           "description": "Aviserar om ett program innan det börjar, i aviseringarna och via kontots aviseringskanaler.",
           "trigger": "per påminnelse vid den valda tidpunkten"
+        },
+        "livetv_dvr_retention": {
+          "name": "Tillämpa inspelningarnas lagringstid",
+          "description": "Frigör inspelningar för borttagning när den lagringstid som profilen själv valt har gått ut. Pågående, schemalagda och behållna inspelningar samt inspelningar som spelas upp just nu finns kvar. Ett fullt lagringsutrymme eller en full kvot tar aldrig bort något.",
+          "trigger": "schema varje timme"
+        },
+        "livetv_dvr_purge": {
+          "name": "Ta bort filerna för borttagna inspelningar",
+          "description": "Tar bort filerna för borttagna inspelningar fil för fil, bara på platserna ”Inspelningar” och bara filerna för just de inspelningarna.",
+          "trigger": "efter att en profil har tagit bort en inspelning eller när dess lagringstid har gått ut"
         },
         "livetv_dvr_expand": {
           "name": "Beräkna planerade inspelningar för serier och återkommande regler",
@@ -9350,7 +9624,9 @@
         "action": "Ta bort",
         "title": "Ta bort profilen ”{{name}}”?",
         "body": "Framsteg och inställningar för den här profilen går förlorade. Det kan inte ångras.",
-        "confirm": "Ta bort profil"
+        "confirm": "Ta bort profil",
+        "recordings_one": "Dess inspelning ({{size}}) tas också bort; om den fortfarande pågår avslutas den först.",
+        "recordings_other": "Dess {{count}} inspelningar ({{size}}) tas också bort; pågående inspelningar avslutas först."
       },
       "pin": {
         "set": "Ange pinkod",
@@ -9820,10 +10096,33 @@
       "startsAt": "{{title}} kl. {{time}} på {{channel}}",
       "movedTo": "{{title}} börjar nu kl. {{time}} på {{channel}}",
       "gone": "{{title}} finns inte längre i tablån.",
-      "programme": "Ett program"
+      "programme": "Ett program",
+      "recordingDone": "{{title}} har spelats in.",
+      "recordingIncomplete": "{{title}} spelades in ofullständigt.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} spelas nu in kl. {{time}} på {{channel}}.",
+      "quotaProfile": "En inspelning för {{profile}} gjordes inte: kontots lagringsutrymme är fullt.",
+      "quotaProfileTitled": "{{title}} för {{profile}} spelades inte in: kontots lagringsutrymme är fullt.",
+      "scheduleUnclear": "Programmet för {{title}} är inte längre entydigt. Välj rätt program.",
+      "scheduleConflict": "{{title}} har en konflikt.",
+      "recordingDeleted": "Huvudprofilen har tagit bort {{title}}.",
+      "pinChanged": "Din pinkod har ändrats av huvudprofilen.",
+      "channelGone_one": "Kanalen {{channel}} har tagits bort, din schemalagda inspelning är inställd.",
+      "channelGone_other": "Kanalen {{channel}} har tagits bort, {{count}} schemalagda inspelningar är inställda."
     },
     "other": "Avisering",
-    "otherBody": "Den här versionen av appen känner inte till den här typen än."
+    "otherBody": "Den här versionen av appen känner inte till den här typen än.",
+    "live_schedule_moved_recording": "Inspelning flyttad",
+    "live_recording_done": "Inspelning klar",
+    "live_recording_incomplete": "Inspelning ofullständig",
+    "live_recording_failed": "Inspelning misslyckades",
+    "live_recording_rejected": "Inte inspelad",
+    "live_quota_rejected_profile": "Kvoten full",
+    "live_schedule_unclear": "Planerad inspelning oklar",
+    "live_schedule_conflict": "Konflikt i en planerad inspelning",
+    "live_recording_deleted": "Inspelning borttagen",
+    "live_channel_gone": "Kanal borttagen",
+    "profile_pin_changed": "Pinkod ändrad"
   },
   "settings": {
     "devices": {
@@ -9946,7 +10245,9 @@
         "wish_review": "Önskemål: godkännande krävs",
         "help": "Vad ett meddelande skickas för.",
         "helpAdmin": "Vad ett meddelande skickas för. ”Fel” är bara för administratörer.",
-        "live_reminder": "Live-tv: påminnelser"
+        "live_reminder": "Live-tv: påminnelser",
+        "live_recording_done": "Live-tv: inspelning klar",
+        "live_recording_failed": "Live-tv: inspelning misslyckades"
       },
       "unavailable": {
         "body": "Ägaren konfigurerar den här kanalen i administrationen under Integrationer.",
@@ -10906,7 +11207,16 @@
         "body": "Kanalerna visas här så fort serveradministratören har ställt in dem."
       },
       "guideHint": "Vad som går nu och sedan",
-      "remindersHint": "Program som Slouchcat påminner dig om"
+      "remindersHint": "Program som Slouchcat påminner dig om",
+      "warnings_one": "{{count}} schemalagd inspelning behöver din uppmärksamhet",
+      "warnings_other": "{{count}} schemalagda inspelningar behöver din uppmärksamhet",
+      "recordingsRunning_one": "{{count}} pågår",
+      "recordingsRunning_other": "{{count}} pågår",
+      "recordingsHint": "Titta på och städa bland dina inspelningar.",
+      "scheduled": "Schemalagda",
+      "scheduledCount_one": "{{count}} planerad inspelning",
+      "scheduledCount_other": "{{count}} planerade inspelningar",
+      "scheduledHint": "Dina planerade inspelningar."
     },
     "channels": {
       "title": "Kanaler",
@@ -11076,7 +11386,8 @@
       "chooseTime": "Välj tid",
       "overlayHint": "Enter: titta på ett pågående program, ett kommande visar detaljer · Esc eller G stänger",
       "overlaySwitchHint": "Enter tittar på {{channel}} · Esc eller G stänger",
-      "cellSwitch": "{{cell}}, Enter byter till den här kanalen"
+      "cellSwitch": "{{cell}}, Enter byter till den här kanalen",
+      "keysRecord": "I rutnätet: piltangenterna från program till program · Enter detaljer · Mellanslag titta · R spela in · E påminn · Shift+F10 meny · Home nu · Ctrl+←/→ 2 timmar · Alt+Page Up/Down en dag · Tab lämnar rutnätet"
     },
     "player": {
       "label": "Live-spelare",
@@ -11162,7 +11473,8 @@
         "guide": "Tablå över bilden",
         "pause": "Pausa eller återuppta, även med mellanslag",
         "seek": "10 sekunder bakåt eller framåt, 60 sekunder med Skift",
-        "toLive": "Tillbaka till live, även med End-tangenten"
+        "toLive": "Tillbaka till live, även med End-tangenten",
+        "record": "Spela in"
       },
       "listFiltered": "Filtrerad lista",
       "audioButton": "Ljud: {{track}}",
@@ -11204,7 +11516,8 @@
       "otherChannel": "Annan kanal",
       "manageSources": "Hantera källor",
       "toStart": "Gå till startsidan",
-      "back": "Tillbaka"
+      "back": "Tillbaka",
+      "profileRequired": "Välj din profil igen."
     },
     "notFound": {
       "title": "Hittades inte",
@@ -11264,6 +11577,63 @@
       },
       "deletesOn": "Tas bort den {{date}}",
       "quota": "Kontots lagringsutrymme: {{used}} av {{total}} använt",
+      "planned": "Schemalagd",
+      "plannedLabel": "Schemalagd: ändra inspelningen",
+      "runningFor": "Spelar in · {{elapsed}}",
+      "runningLabel": "Spelar in · {{elapsed}}, inspelningsmeny",
+      "extend": "Förläng till programmets slut",
+      "stop": "Stoppa inspelningen",
+      "stopHint": "Det som har spelats in behålls",
+      "toMine": "Till mina inspelningar",
+      "toMineHint": "Avslutar uppspelningen",
+      "toRecording": "Till inspelningen",
+      "alreadyPlanned": "”{{title}}” är redan schemalagd.",
+      "instant": {
+        "title": "Spela in nu",
+        "lead": "{{channel}} · {{title}} (till {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Inga programdata",
+        "until": "Hur länge",
+        "toEnd": "Tills programmet slutar ({{end}}, med marginal efter till {{post}})",
+        "toEndPlain": "Tills programmet slutar ({{end}})",
+        "untilStoppedPlain": "Tills jag stoppar",
+        "shiftedTitle": "Du tittar med tidsförskjutning.",
+        "shifted": "Inspelningen börjar vid livepunkten.",
+        "quotaTitle": "Inget utrymme kvar",
+        "quotaFull": "Ditt kontos lagringsutrymme är fullt ({{used}} av {{quota}}). Ta bort inspelningar för att kunna spela in.",
+        "quotaFullPlain": "Ditt kontos lagringsutrymme är fullt. Ta bort inspelningar för att kunna spela in.",
+        "started": "Inspelningen pågår till {{time}}.",
+        "startedOpen": "Inspelningen pågår tills du stoppar den."
+      },
+      "watchMine": "Titta på din inspelning",
+      "scheduledLabel": "Inspelning schemalagd, ändra",
+      "recordingOpen": "Spelar in, till inspelningen",
+      "recordTime": "Spela in en tid",
+      "recordTimeRange": "Spela in en tid, {{range}}",
+      "player": {
+        "label": "Inspelningsspelare",
+        "documentTitle": "{{title}} · Inspelning",
+        "recording": "Inspelning",
+        "ofProfile": "Inspelning av {{name}}",
+        "noProgress": "Framsteget sparas inte",
+        "whole": "Hela inspelningen",
+        "padding": "Marginal före och efter ljusare",
+        "gaps_one": "{{count}} lucka skrafferad",
+        "gaps_other": "{{count}} luckor skrafferade",
+        "running": "Spelar in",
+        "toEdge": "Till senaste punkten",
+        "loading": "Läser in ”{{title}}”…",
+        "ended": "Inspelningen är slut",
+        "again": "Spela igen",
+        "gone": "Den här inspelningen finns inte längre.",
+        "notPlayable": "Den här inspelningen kan inte spelas upp på den här enheten.",
+        "filesMissing": "Filerna för den här inspelningen saknas på servern. Den kan inte spelas upp.",
+        "transcodeOff": "Den här inspelningen kan bara spelas upp på den här enheten med omkodning, och omkodning är avstängd på den här servern just nu.",
+        "resumeBody": "Du har börjat titta på den här inspelningen.",
+        "resume": "Fortsätt från {{time}}",
+        "restart": "Från början",
+        "fromPreRoll": "Från inspelningens start (med marginal före)"
+      },
       "seriesPlanned": "Serie schemalagd",
       "seriesPlannedLabel": "Serie schemalagd, ändra"
     },
@@ -11316,7 +11686,8 @@
         "action": "Aktivera",
         "cancel": "Avbryt"
       },
-      "summaryTimeshift": "Timeshift: {{state}}"
+      "summaryTimeshift": "Timeshift: {{state}}",
+      "summaryRecordings": "Inspelningar: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK plockar upp en rad. Flytta med ↑ och ↓, OK lägger ner, Tillbaka avbryter.",
@@ -11379,22 +11750,348 @@
       "noDay": "Inga programdata för den här dagen."
     },
     "recordings": {
+      "title": "Mina inspelningar",
+      "count_one": "{{count, number}} inspelning",
+      "count_other": "{{count, number}} inspelningar",
+      "scheduledLink": "Schemalagda",
+      "scheduledCount": "Schemalagda ({{count, number}})",
+      "newRecording": "Ny inspelning",
+      "profilesLink": "Mina profilers inspelningar",
+      "filterLabel": "Filtrera efter läge",
+      "filter": {
+        "all": "Alla",
+        "running": "Spelar in",
+        "completed": "Klara",
+        "incomplete": "Ofullständiga",
+        "failed": "Misslyckade"
+      },
+      "sortLabel": "Sortering",
+      "sort": {
+        "newest": "Nyaste först",
+        "oldest": "Äldsta först",
+        "channel": "Kanal",
+        "title": "Titel",
+        "size": "Storlek",
+        "expiring": "Går snart ut"
+      },
+      "chooseStart": "Välj",
+      "chooseEnd": "Avsluta val",
+      "chooseClear": "Rensa val",
+      "choose": "välj",
+      "chosen_one": "{{count, number}} vald · {{size}}",
+      "chosen_other": "{{count, number}} valda · {{size}}",
+      "bulkLabel": "Valda inspelningar",
+      "bulkMenu": "Åtgärder…",
+      "details": "Detaljer",
+      "runningTitle": "Spelar in nu",
+      "gridTitle": "Inspelningar",
+      "failedTitle": "Misslyckade och inte inspelade",
+      "more": "Läs in fler",
+      "new": "Ny",
+      "watched": "Sedd",
+      "filesMissing": "Filer saknas",
+      "remove": "Ta bort",
+      "removeLabel": "Ta bort ”{{title}}”",
+      "showAll": "Visa alla",
+      "stopped": "Inspelningen har stoppats. Den finns kvar.",
+      "stop": {
+        "continue": "Fortsätt spela in",
+        "keep": "Stoppa bara, behåll",
+        "question": "”{{title}}” spelas fortfarande in. Stoppa och behålla den, eller också ta bort den?"
+      },
+      "from": "från {{time}}",
+      "titleWithSubtitle": "{{title}} · ”{{subtitle}}”",
+      "writingSince": "Spelar in: {{range}} · {{size}} hittills",
+      "cancelledBecause": "Avbruten: {{reason}}",
+      "empty": {
+        "title": "Inga inspelningar än",
+        "body": "Schemalägg inspelningar i tablån eller starta en i spelaren.",
+        "filtered": "Inga inspelningar i det här läget."
+      },
+      "state": {
+        "scheduled": "Schemalagd",
+        "suspended": "Vilar",
+        "waiting": "Väntar på mottagning",
+        "recording": "Spelar in",
+        "completed": "Klar",
+        "incomplete": "Ofullständig",
+        "failed": "Misslyckades",
+        "cancelled": "Avbruten"
+      },
       "kind": {
+        "instant": "Direktinspelning",
+        "single": "Enstaka",
+        "manual": "Manuell",
         "rule": "Från en regel"
       },
+      "fail": {
+        "quota_full": "Inte inspelad: kontots lagringsutrymme var fullt.",
+        "server_busy": "Inte inspelad: servern var upptagen.",
+        "channel_unavailable": "Inte inspelad: kanalen var inte tillgänglig.",
+        "source_unreachable": "Inte inspelad: kanalen kunde inte nås.",
+        "source_rejected": "Inte inspelad: källan tog inte emot fler anslutningar.",
+        "source_encrypted": "Inte inspelad: kanalen var krypterad.",
+        "storage_full": "Inte inspelad: servern hade inget ledigt lagringsutrymme för inspelningar.",
+        "storage_missing": "Inte inspelad: lagringsplatsen för inspelningar saknades på servern.",
+        "server_not_running": "Inte inspelad: servern var inte igång vid den tiden.",
+        "unknown": "Inte inspelad."
+      },
       "cancel": {
+        "profile": "stoppad av dig",
+        "right_revoked": "rättigheten återkallad",
+        "channel_deleted": "kanalen borttagen",
+        "merged": "sammanslagen med en likadan inspelning",
         "skipped": "överhoppad av dig"
       },
+      "gaps_one": "{{count, number}} lucka, totalt {{minutes, number}} minuter",
+      "gaps_other": "{{count, number}} luckor, totalt {{minutes, number}} minuter",
+      "gapAt": "Från {{from}} till {{to}}: {{reason}}",
+      "gapOpen": "Sedan {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanalen kunde inte nås.",
+        "source_switched": "Byte till en reservkälla.",
+        "source_unreachable": "Kanalen kunde inte nås.",
+        "source_encrypted": "Kanalen var krypterad.",
+        "storage_full": "Servern hade inget ledigt lagringsutrymme.",
+        "storage_missing": "Lagringsplatsen för inspelningar saknades.",
+        "disk_too_slow": "Disken var för långsam.",
+        "server_not_running": "Servern var inte igång.",
+        "stopped_by_admin": "Serveradministratören avslutade kanalen direkt.",
+        "channel_disabled": "Kanalen stängdes av.",
+        "source_removed": "Kanalens källa togs bort."
+      },
       "retention": {
+        "label": "Behåll",
+        "fromEnd": "Räknat från inspelningens slut.",
+        "untilDeleted": "tills du tar bort den",
+        "days_one": "{{count, number}} dag",
+        "days_other": "{{count, number}} dagar",
+        "deleteAt": "Tas bort den {{date}}",
+        "unlimited": "Behålls tills du tar bort den",
+        "unlimitedOther": "Behålls tills den tas bort",
+        "kept": "Behålls tills du tar bort den",
+        "title": "Ändra lagringstid",
+        "auto": "Slouchcat tar bort utgångna inspelningar automatiskt eftersom du har ställt in det så.",
+        "saved": "Lagringstiden har sparats.",
         "keepLast_one": "Behåll det senaste avsnittet",
         "keepLast_other": "Behåll de senaste {{count, number}} avsnitten",
         "keepAlways_one": "Behåll alltid det här avsnittet (räknas inte som det senaste avsnittet)",
         "keepAlways_other": "Behåll alltid det här avsnittet (räknas inte till de senaste {{count, number}})"
       },
+      "usage": {
+        "title": "Kontots lagringsutrymme: {{used}} av {{total}} använt",
+        "label": "Kontots lagringsutrymme",
+        "you": "Du",
+        "own": "{{who}}: {{size}}",
+        "others": "Andra profiler: {{size}}",
+        "free": "Ledigt: {{size}}",
+        "nearlyTitle": "Kontots lagringsutrymme är nästan fullt.",
+        "nearly": "Nya inspelningar kan avvisas.",
+        "overTitle": "Kontots lagringsutrymme är fullt ({{used}} av {{total}}).",
+        "over": "Den pågående inspelningen spelades in klart. Nya inspelningar avvisas tills det finns utrymme igen."
+      },
+      "delete": {
+        "title": "Ta bort inspelningen?",
+        "titleMany": "Ta bort inspelningarna?",
+        "titleAppointment": "Hoppa över den här inspelningen?",
+        "one": "Ta bort ”{{title}}”?",
+        "oneSized": "Ta bort ”{{title}}” ({{size}})?",
+        "many_one": "Ta bort {{count, number}} inspelning ({{size}})?",
+        "many_other": "Ta bort {{count, number}} inspelningar ({{size}})?",
+        "running": "”{{title}}” spelas fortfarande in. Stoppa och ta bort den?",
+        "final": "Borttagna inspelningar kan inte återställas.",
+        "owner": "{{name}} ser inte längre inspelningen.",
+        "appointment": "Spela inte in ”{{title}}” {{when}}?",
+        "confirm": "Ta bort",
+        "stopOnly": "Stoppa bara",
+        "stopAndDelete": "Stoppa och ta bort",
+        "keep": "Behåll",
+        "notRecord": "Spela inte in",
+        "done": "Inspelningen har tagits bort.",
+        "doneAppointment": "Inspelningen görs inte.",
+        "doneMany_one": "{{count, number}} inspelning har tagits bort.",
+        "doneMany_other": "{{count, number}} inspelningar har tagits bort.",
+        "doneSkipped_one": "{{count, number}} inspelning har tagits bort. {{running, number}} pågående inspelningar finns kvar tills de har stoppats.",
+        "doneSkipped_other": "{{count, number}} inspelningar har tagits bort. {{running, number}} pågående inspelningar finns kvar tills de har stoppats."
+      },
+      "detail": {
+        "state": "Läge",
+        "facts": "Uppgifter",
+        "when": "När",
+        "length": "Längd",
+        "retention": "Lagringstid",
+        "origin": "Ursprung",
+        "lengthPadded": "{{length}}, varav marginal före {{pre}} min och marginal efter {{post}} min",
+        "sizeSoFar": "{{size}} hittills",
+        "play": "Spela upp",
+        "resume": "Fortsätt från {{time}}",
+        "fromStart": "Från början",
+        "retentionAction": "Lagringstid",
+        "stop": "Stoppa inspelningen",
+        "delete": "Ta bort",
+        "complete": "Helt inspelad.",
+        "incomplete": "Ofullständig: {{gaps}}.",
+        "noGaps": "Inspelad utan lucka",
+        "gapsHatched_one": "{{count, number}} lucka skrafferad",
+        "gapsHatched_other": "{{count, number}} luckor skrafferade",
+        "now": "nu",
+        "legendPadding": "Marginal före och efter",
+        "legendGap": "Lucka",
+        "switched": "Bytte till en reservkälla kl. {{time}}.",
+        "audio": "Ljud: {{names}}",
+        "subtitles": "Undertexter: {{names}}",
+        "trackUnknown": "okänt",
+        "original": "Alla spår i huvudströmmen behålls. Inspelningar görs alltid i originalkvalitet.",
+        "notRecordedTitle": "Inte inspelat",
+        "notRecorded": "Undertexter {{names}} (ett separat spår i källan). Det här spåret ingår inte i inspelningen.",
+        "filesMissing": "Filerna för den här inspelningen saknas på servern. Den kan inte längre spelas upp.",
+        "quotaReported": "Du och huvudprofilen har fått ett meddelande.",
+        "originInstant": "Direktinspelning",
+        "originPlanned": "{{kind}}, schemalagd den {{date}}",
+        "otherTitle": "Inspelning av {{name}}",
+        "otherPlay": "Du ser den som huvudprofil. Om du spelar upp den sparas inget framsteg, varken för {{name}} eller för dig."
+      },
       "plan": {
+        "title": "Schemalägg inspelning",
+        "changeTitle": "Ändra inspelning",
+        "pre": "Marginal före",
+        "post": "Marginal efter",
+        "standard": "Standard ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Inspelning från {{from}} till {{to}}",
+        "summarySize": "{{range}} · cirka {{size}}",
+        "summaryUnknown": "{{range}} · okänd storlek",
+        "runningTitle": "Programmet har redan börjat.",
+        "running": "Programmet har pågått sedan {{time}}. Inspelningen börjar nu.",
+        "submit": "Schemalägg inspelning",
+        "fromNow": "Spela in från nu",
+        "saved": "”{{title}}” kommer att spelas in.",
+        "changedSaved": "Inspelningen har ändrats.",
+        "cancelRecording": "Avbryt inspelningen",
+        "begun": "Marginalen före har redan börjat. Marginal före och efter går inte längre att ändra.",
+        "past": "Det här programmet är redan slut.",
+        "noEpg": "Det finns inga programdata för den här kanalen. Spela in en tid i stället.",
+        "changed": "Inspelningen har ändrats under tiden. Stäng dialogrutan och försök igen.",
+        "quotaFull": "Ditt kontos lagringsutrymme är fullt. Ta bort inspelningar för att kunna spela in.",
+        "storage": "Inget lagringsutrymme för inspelningar är redo på servern just nu. Serveradministratören kan ändra det.",
         "insteadSeries": "Spela in serien i stället",
         "insteadTitle": "Spela in varje sändning av den här titeln i stället"
       },
+      "manual": {
+        "title": "Manuell inspelning",
+        "changeTitle": "Ändra manuell inspelning",
+        "intro": "En kanal och en tid, en gång.",
+        "channelSearch": "Sök kanaler",
+        "channel": "Kanal",
+        "chooseChannel": "Välj en kanal…",
+        "date": "Datum",
+        "begin": "Början",
+        "end": "Slut",
+        "nextDay": "Inspelningen slutar nästa dag.",
+        "name": "Namn",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Välj en kanal, ett datum, en början och ett slut."
+      },
+      "scheduled": {
+        "title": "Schemalagda",
+        "count_one": "{{count, number}} planerad inspelning",
+        "count_other": "{{count, number}} planerade inspelningar",
+        "caption": "Planerade inspelningar {{day}}",
+        "time": "Tid",
+        "channel": "Kanal",
+        "programme": "Program",
+        "kind": "Typ",
+        "state": "Läge",
+        "actions": "Åtgärder",
+        "padding": "Marginal före {{pre}} · marginal efter {{post}} min",
+        "noPadding": "utan marginal före och efter",
+        "soon_one": "Startar om {{count, number}} min",
+        "soon_other": "Startar om {{count, number}} min",
+        "warning": "Varning: {{kind}}",
+        "note": "Obs: {{kind}}",
+        "edit": "Ändra",
+        "editLabel": "Ändra: ”{{title}}”",
+        "cancel": "Avbryt",
+        "cancelLabel": "Avbryt: spela inte in ”{{title}}”",
+        "expected": "Förväntad storlek",
+        "about": "cirka {{size}}",
+        "sizeUnknown": "okänd storlek",
+        "adjusted": "Anpassad till tablån",
+        "adjustedText": "Tiden anpassad: nu {{now}} i stället för {{before}}",
+        "empty": "Inga inspelningar schemalagda.",
+        "warned_one": "{{count, number}} planerad inspelning med varningar",
+        "warned_other": "{{count, number}} planerade inspelningar med varningar",
+        "warnedBody": "Se vad som står i vägen för en inspelning."
+      },
+      "warnings": {
+        "title": "Konflikter och varningar",
+        "count_one": "{{count, number}} anmärkning",
+        "count_other": "{{count, number}} anmärkningar",
+        "open": "Visa varningar",
+        "intro": "Slouchcat har inga tunrar och ingen gräns per leverantör. Två inspelningar samtidigt är ingen konflikt; här ser du vad som annars står i vägen för en inspelning.",
+        "affected": "Berörda planerade inspelningar",
+        "tidy": "Städa bland inspelningar",
+        "otherChannel": "Välj en annan kanal",
+        "choose": "Välj program…",
+        "chooseTitle": "Välj program",
+        "chooseSubmit": "Spela in det här programmet",
+        "candidates": "Hittade program",
+        "noCandidates": "Det finns inget passande program i tablån just nu.",
+        "chosen": "Program valt. Inspelningen följer det.",
+        "ok": "OK",
+        "hidden": "Anmärkningen har dolts.",
+        "emptyTitle": "Allt är i ordning.",
+        "empty": "Ingen schemalagd inspelning har någon varning.",
+        "toScheduled": "Till de schemalagda inspelningarna"
+      },
+      "warningKind": {
+        "quota": "Kvot",
+        "storage": "Serverutrymme",
+        "server_busy": "Servern upptagen",
+        "channel_gone": "Kanalen inte tillgänglig",
+        "programme_gone": "Inte längre i tablån",
+        "single_stream": "Bara en anslutning",
+        "overlap": "Överlappning",
+        "duplicate": "Schemalagd två gånger",
+        "time_changed": "Tiden ändrad",
+        "dst_gap": "Sommar- och vintertid"
+      },
+      "warning": {
+        "quota": "Din kvot räcker troligen inte. Finns det inte tillräckligt med ledigt utrymme vid starten görs inspelningen inte, och du får ett meddelande.",
+        "quotaBytes": "Din kvot räcker troligen inte ({{free}} ledigt, {{needed}} behövs). Finns det inte tillräckligt med ledigt utrymme vid starten görs inspelningen inte, och du får ett meddelande.",
+        "storage": "Lagringsutrymmet för inspelningar börjar ta slut på servern. Inspelningen kan få en lucka. Serveradministratören har informerats.",
+        "server_busy": "Vid den här tiden är redan många inspelningar schemalagda på servern. Räcker utrymmet inte görs den här inspelningen inte.",
+        "channel_gone": "{{channel}} erbjuds inte längre. Inspelningen kan inte starta.",
+        "programme_gone": "”{{title}}” finns inte längre i tablån för {{channel}} ({{date}}). Inspelningen körs ändå på den gamla tiden.",
+        "ambiguous": "Tablån har ändrats, och ”{{title}}” går inte att hitta igen med säkerhet. Inspelningen körs på den gamla tiden.",
+        "single_stream": "Den här källan tillåter bara en anslutning just nu. Om en annan kanal från den här källan körs vid inspelningens tid spelas inget in.",
+        "overlap": "”{{title}}” överlappar en annan inspelning. Båda spelas in.",
+        "overlapWith": "”{{title}}” och ”{{other}}” ({{otherRange}}) överlappar. Båda spelas in.",
+        "duplicate": "”{{title}}” är redan schemalagd.",
+        "duplicateWith": "”{{title}}” är redan schemalagd ({{when}}, {{channel}}).",
+        "time_changed": "Ny tid efter en ändring i tablån: {{range}}. Anpassad.",
+        "time_changedFrom": "Ny tid efter en ändring i tablån: {{range}}, tidigare start {{before}}. Anpassad.",
+        "dst_gap": "Tiden för den här inspelningen infaller vid övergången till eller från sommartid. Den spelar in {{range}} enligt den nya klockan."
+      },
+      "profiles": {
+        "title": "Mina profilers inspelningar",
+        "intro": "Här ser du inspelningarna från profilerna med åldersgräns. Inspelningar från profiler utan åldersgräns förblir privata.",
+        "toProfiles": "Profiler",
+        "noPlay": "För att spela upp dem behöver din profil själv live-tv.",
+        "noPlayBody": "Du kan ändå se och ta bort dem för att frigöra utrymme.",
+        "scheduled_one": "{{count, number}} schemalagd",
+        "scheduled_other": "{{count, number}} schemalagda",
+        "caption": "Inspelningar av {{name}}",
+        "plannedCaption": "Planerade inspelningar av {{name}}",
+        "noRecordings": "{{name}} har inga inspelningar.",
+        "noScheduled": "Inga planerade inspelningar.",
+        "readOnly": "Bara {{name}} själv kan ändra de planerade inspelningarna.",
+        "empty": "Profilerna {{names}} har inga inspelningar.",
+        "playLabel": "Spela upp ”{{title}}”",
+        "deleteLabel": "Ta bort ”{{title}}”"
+      },
+      "sizeSoFar": "{{size}} hittills",
       "series": {
         "stack_one": "{{title}} · {{count, number}} avsnitt",
         "stack_other": "{{title}} · {{count, number}} avsnitt",

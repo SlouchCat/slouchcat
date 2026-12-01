@@ -112,6 +112,8 @@ object RecordingKeys {
     const val PLAY = "rec-play"
     const val RESUME = "rec-resume"
     const val FROM_START = "rec-from-start"
+    const val FROM_PRE_ROLL = "rec-from-pre-roll"
+    const val RUNNING_NOTE = "rec-running-note"
     const val RETENTION = "rec-retention"
     const val STOP = "rec-stop"
     const val DELETE = "rec-delete"
@@ -126,8 +128,10 @@ object RecordingKeys {
     const val MENU_MINE = "rec-menu-mine"
     fun card(row: String, id: String) = "$row-$id"
     fun scheduled(id: String) = "rec-sched-$id"
+    fun scheduledTime(id: String) = "rec-sched-$id-time"
     fun warning(key: String) = "rec-warn-$key"
     fun profile(id: Long) = "rec-profile-$id"
+    fun avatar(id: Long) = "rec-avatar-$id"
     fun profileRow(id: String) = "rec-prow-$id"
     fun profilePlay(id: String) = "rec-prow-$id-play"
     fun profileDelete(id: String) = "rec-prow-$id-del"
@@ -382,6 +386,7 @@ fun RecordingLine(start: Long, end: Long, preMs: Long, postMs: Long, gaps: List<
     val from = start - preMs
     val to = maxOf(end + postMs, from + 1)
     val span = (to - from).toFloat()
+    val stripe = c.tx
     BoxWithConstraints(modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.ctl)) {
         val w = maxWidth
         fun x(ms: Long) = w * ((ms - from).coerceIn(0, to - from) / span)
@@ -403,7 +408,8 @@ fun RecordingLine(start: Long, end: Long, preMs: Long, postMs: Long, gaps: List<
                         val step = TvDimens.s.toPx()
                         var x0 = -size.height
                         while (x0 < size.width) {
-                            drawLine(GAP_STRIPE, Offset(x0, size.height), Offset(x0 + size.height, 0f), strokeWidth = TvDimens.borderThick.toPx())
+                            // Light stripes on the dark ground: ≥ 3:1 against the ground and the line beside the gap (WCAG 1.4.11).
+                            drawLine(stripe, Offset(x0, size.height), Offset(x0 + size.height, 0f), strokeWidth = TvDimens.borderThick.toPx())
                             x0 += step
                         }
                     },

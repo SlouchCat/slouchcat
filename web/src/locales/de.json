@@ -2565,7 +2565,7 @@
           "source_not_permitted_one": "{{count, number}} Sender von «{{source}}» ist nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "source_not_permitted_other": "{{count, number}} Sender von «{{source}}» sind nicht freigegeben. Schauen geht erst, wenn du den Zugriff im Heimnetz freigibst.",
           "storage_problem": "Der Speicherort «Timeshift» meldet seit {{time}} ein Problem.",
-          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe das Byte-Budget unter «Empfang»."
+          "recording_budget_low": "Seit {{time}} fasst das Byte-Budget nicht die Mindestteile aller laufenden Aufnahmen: Aufnahmen laufen ohne Reserve. Erhöhe den «Arbeitsspeicher für Startpuffer» unter «Empfang»."
         },
         "link": {
           "diagnostics": "Diagnose öffnen",
@@ -2647,9 +2647,15 @@
           "precaution": "Vorsorglicher Empfang",
           "precautionValue_one": "{{number}} Eingang ohne Zuschauer",
           "precautionValue_other": "{{number}} Eingänge ohne Zuschauer",
+          "preloadNoRoom": "Vorladen mangels Platz unterlassen",
+          "preloadNoRoomValue_one": "{{number}}-mal seit dem Serverstart",
+          "preloadNoRoomValue_other": "{{number}}-mal seit dem Serverstart",
           "timeshift": "Timeshift-Puffer",
           "timeshiftOf": "Timeshift-Puffer: {{usage}}",
-          "recordings": "Schreibpuffer der Aufnahmen"
+          "recordings": "Schreibpuffer der Aufnahmen",
+          "storage": "Speicherorte",
+          "recordingStorage": "Aufnahmen",
+          "recordingStorageOf": "Aufnahmen: {{usage}}"
         },
         "epg": {
           "title": "Programmdaten",
@@ -2666,7 +2672,7 @@
           "open": "Aufnahmen und Speicher",
           "running": "Laufen jetzt",
           "scheduled": "Geplant",
-          "concurrent": "Höchstens gleichzeitig",
+          "concurrent": "Grenze gleichzeitig",
           "location": "Speicherort"
         }
       },
@@ -4837,7 +4843,7 @@
           "share": "Anteil",
           "shareOf": "{{email}}: Anteil am Kontingent",
           "recordings": "Aufnahmen",
-          "forecast": "Geplant in 7 Tagen",
+          "forecast": "Geplant, nächste 7 Tage",
           "forecastValue": "ca. {{size}}",
           "state": "Zustand",
           "states": {
@@ -4847,7 +4853,7 @@
           },
           "actions": "Aktionen",
           "change": "Kontingent ändern …",
-          "changeLabel": "Kontingent von {{email}} ändern",
+          "changeLabel": "Kontingent ändern … für {{email}}",
           "empty": "Noch hat kein Konto Aufnahmen. Sobald ein Konto mit dem Recht «Aufnahmen» aufnimmt, steht hier seine Belegung. Rechte und Kontingent stellst du bei den Konten ein.",
           "sums": "Zugeteilt {{assigned}} · belegt {{used}}.",
           "sumsOf": "Zugeteilt {{assigned}} von {{room}} · belegt {{used}}.",
@@ -4863,7 +4869,8 @@
           "belowTitle": "Unter der heutigen Belegung",
           "below": "Belegt sind {{used}}. Neue Aufnahmen werden abgelehnt, bis das Konto Platz freigibt. Laufende Aufnahmen laufen zu Ende. Es wird nichts gelöscht.",
           "save": "Speichern",
-          "saved": "Kontingent von {{email}}: {{size}}."
+          "saved": "Kontingent von {{email}}: {{size}}.",
+          "forecastNone": "nichts geplant"
         }
       }
     },
@@ -5905,7 +5912,8 @@
       "private": {
         "title": "Private Aufnahme",
         "hint": "Titel, Sender und Zeit siehst du nicht.",
-        "stopBody": "Die Wiedergabe der privaten Aufnahme stoppt auf dem Gerät innert Sekunden. Die Aufnahme selbst bleibt."
+        "stopBody": "Die Wiedergabe der privaten Aufnahme stoppt auf dem Gerät innert Sekunden. Die Aufnahme selbst bleibt.",
+        "position": "Spielt eine Aufnahme ab"
       },
       "technique": {
         "direct": "Direktweg",
@@ -10098,7 +10106,9 @@
       "scheduleUnclear": "Für {{title}} ist die Sendung nicht mehr eindeutig. Wähle die richtige.",
       "scheduleConflict": "{{title}} hat einen Konflikt.",
       "recordingDeleted": "Das Hauptprofil hat {{title}} gelöscht.",
-      "pinChanged": "Deine PIN wurde vom Hauptprofil geändert."
+      "pinChanged": "Deine PIN wurde vom Hauptprofil geändert.",
+      "channelGone_one": "Der Sender {{channel}} wurde entfernt, deine geplante Aufnahme ist abgesagt.",
+      "channelGone_other": "Der Sender {{channel}} wurde entfernt, {{count}} geplante Aufnahmen sind abgesagt."
     },
     "other": "Benachrichtigung",
     "otherBody": "Diese Fassung der App kennt diese Art noch nicht.",
@@ -10111,6 +10121,7 @@
     "live_schedule_unclear": "Termin nicht eindeutig",
     "live_schedule_conflict": "Konflikt bei einem Termin",
     "live_recording_deleted": "Aufnahme gelöscht",
+    "live_channel_gone": "Sender entfernt",
     "profile_pin_changed": "PIN geändert"
   },
   "settings": {
@@ -11575,7 +11586,9 @@
       "runningLabel": "Nimmt auf · {{elapsed}}, Menü der Aufnahme",
       "extend": "Bis Sendungsende verlängern",
       "stop": "Aufnahme beenden",
+      "stopHint": "Das Bisherige bleibt erhalten",
       "toMine": "Zu meinen Aufnahmen",
+      "toMineHint": "Beendet die Wiedergabe",
       "toRecording": "Zur Aufnahme",
       "alreadyPlanned": "«{{title}}» ist schon geplant.",
       "instant": {
@@ -11607,7 +11620,6 @@
         "ofProfile": "Aufnahme von {{name}}",
         "noProgress": "Fortschritt wird nicht gespeichert",
         "whole": "Ganze Aufnahme",
-        "growing": "Aufnahme läuft, die Zeitleiste wächst",
         "padding": "Vorlauf und Nachlauf heller",
         "gaps_one": "{{count}} Lücke schraffiert",
         "gaps_other": "{{count}} Lücken schraffiert",
@@ -11622,7 +11634,8 @@
         "transcodeOff": "Diese Aufnahme lässt sich auf diesem Gerät nur mit Umwandlung abspielen, und die Umwandlung ist auf diesem Server gerade aus.",
         "resumeBody": "Du hast diese Aufnahme angefangen.",
         "resume": "Weiter ab {{time}}",
-        "restart": "Von vorne"
+        "restart": "Von vorne",
+        "fromPreRoll": "Ab Aufnahmebeginn (mit Vorlauf)"
       },
       "seriesPlanned": "Serie geplant",
       "seriesPlannedLabel": "Serie geplant, ändern"
@@ -11784,6 +11797,11 @@
       "removeLabel": "«{{title}}» entfernen",
       "showAll": "Alle zeigen",
       "stopped": "Aufnahme beendet. Sie bleibt gespeichert.",
+      "stop": {
+        "continue": "Weiter aufnehmen",
+        "keep": "Nur stoppen, behalten",
+        "question": "«{{title}}» läuft noch. Beenden, behalten oder auch löschen?"
+      },
       "from": "ab {{time}}",
       "titleWithSubtitle": "{{title}} · «{{subtitle}}»",
       "writingSince": "Nimmt auf: {{range}} · {{size}} bisher",
@@ -11853,6 +11871,7 @@
         "days_other": "{{count, number}} Tage",
         "deleteAt": "Wird am {{date}} gelöscht",
         "unlimited": "Behalten, bis du löschst",
+        "unlimitedOther": "Behalten, bis gelöscht",
         "kept": "Behalten, bis du löschst",
         "keepLast_one": "Behalte die letzte Folge",
         "keepLast_other": "Behalte die letzten {{count, number}} Folgen",
@@ -11995,9 +12014,9 @@
         "warning": "Warnung: {{kind}}",
         "note": "Hinweis: {{kind}}",
         "edit": "Ändern",
-        "editLabel": "«{{title}}» ändern",
+        "editLabel": "Ändern: «{{title}}»",
         "cancel": "Abbrechen",
-        "cancelLabel": "«{{title}}» nicht aufnehmen",
+        "cancelLabel": "Abbrechen: «{{title}}» nicht aufnehmen",
         "expected": "Voraussichtliche Grösse",
         "about": "etwa {{size}}",
         "sizeUnknown": "Grösse unbekannt",
@@ -12075,6 +12094,7 @@
         "playLabel": "«{{title}}» abspielen",
         "deleteLabel": "«{{title}}» löschen"
       },
+      "sizeSoFar": "{{size}} bisher",
       "series": {
         "stack_one": "{{title}} · {{count, number}} Folge",
         "stack_other": "{{title}} · {{count, number}} Folgen",

@@ -80,6 +80,17 @@ describe('liveEntry of the recordings', () => {
       title: 'Das Hauptprofil hat Testsendung Alpha gelöscht.',
       href: '/live/recordings',
     });
+    // Eighth amendment to question 37: a deleted channel cancelled appointments, one entry per channel.
+    const gone = { ref: RECORDING, channelId: 7, channelName: 'Testkanal 1', count: 2 };
+    expect(liveEntry(t, entry('live_channel_gone', gone), 'de-CH')).toMatchObject({
+      title: 'Der Sender Testkanal 1 wurde entfernt, 2 geplante Aufnahmen sind abgesagt.',
+      context: 'Sender entfernt',
+      icon: 'record',
+      href: '/live/recordings',
+    });
+    expect(liveEntry(t, entry('live_channel_gone', { ...gone, count: 1 }), 'de-CH')?.title).toBe(
+      'Der Sender Testkanal 1 wurde entfernt, deine geplante Aufnahme ist abgesagt.',
+    );
     expect(liveEntry(t, entry('profile_pin_changed'), 'de-CH')).toMatchObject({
       title: 'Deine PIN wurde vom Hauptprofil geändert.',
       context: 'PIN geändert',

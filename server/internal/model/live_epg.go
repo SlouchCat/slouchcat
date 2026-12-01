@@ -181,6 +181,9 @@ type NotificationLive struct {
 	// ProfileName names the profile of an entry of the primary profile about another profile
 	// (live_quota_rejected_profile, stage 5); empty otherwise.
 	ProfileName string
+	// Count is the number of cancelled appointments of live_channel_gone (the channel was deleted;
+	// eighth amendment to question 37); 0 otherwise.
+	Count int
 }
 
 // LiveNotifyTitles is the switch of the active profile for titles in reminders outside the bell

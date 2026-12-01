@@ -112,6 +112,7 @@ type Service struct {
 	closing chan struct{} // closed by Close
 	wg      sync.WaitGroup
 	reloads atomic.Int64 // lists rebuilt after a jump of the clock
+	opens   atomic.Int64 // runs of «Empfang öffnen»
 
 	// rulesMu orders the runs over the appointments of the rules: expand and reconcile take it and
 	// never run at the same time (interpretation Z-24 of stage 6).

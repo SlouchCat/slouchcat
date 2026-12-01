@@ -39,7 +39,8 @@ interface BulkBarProps {
  * actions and «Auswahl aufheben». Like the SaveBar it sticks to the bottom of the viewport while
  * the page scrolls and must be a direct child of the page's long column. From 768 px the actions
  * stand as buttons; below, where a row of buttons would cover half the screen, they are one menu
- * («Aktionen …»), so the bar keeps to one or two lines. Each action opens a dialog that names how
+ * («Aktionen …»), so the bar keeps to one or two lines; a single action stays a button there too
+ * (a menu of one entry only hides it). Each action opens a dialog that names how
  * many rows it touches, so nothing changes on a single press.
  */
 export function BulkBar({
@@ -71,7 +72,7 @@ export function BulkBar({
             {scope}
           </div>
           <div className={styles.actions}>
-            <span className={styles.wide}>
+            <span className={actions.length === 1 ? undefined : styles.wide}>
               {actions.map((action) => (
                 <AriaButton
                   key={action.id}
@@ -83,9 +84,11 @@ export function BulkBar({
                 </AriaButton>
               ))}
             </span>
-            <span className={styles.narrow}>
-              <ActionMenu rowName={label} label={menuLabel} items={actions} onAction={onAction} />
-            </span>
+            {actions.length > 1 && (
+              <span className={styles.narrow}>
+                <ActionMenu rowName={label} label={menuLabel} items={actions} onAction={onAction} />
+              </span>
+            )}
             <AriaButton variant="ghost" size="sm" icon="close" onPress={onClear}>
               {clearLabel}
             </AriaButton>

@@ -1245,9 +1245,7 @@ export function LivePlayerPage() {
                   aria-label={plannedId ? t('live.rec.plannedLabel') : t('live.rec.record')}
                   onPress={pressRecord}
                 >
-                  <span className={styles.wideLabel}>
-                    {plannedId ? t('live.rec.planned') : t('live.rec.record')}
-                  </span>
+                  {plannedId ? t('live.rec.planned') : t('live.rec.record')}
                 </Button>
               </span>
             )}

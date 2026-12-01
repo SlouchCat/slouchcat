@@ -28,7 +28,8 @@ data class LiveRecordingPlayRoute(val id: String, val from: String = START) {
     companion object {
         const val START = "start"
         const val RESUME = "resume"
-        const val BEGINNING = "beginning"
+        /** «Ab Aufnahmebeginn (mit Vorlauf)», as the web names it (`from=pre`). */
+        const val BEGINNING = "pre"
     }
 }
 

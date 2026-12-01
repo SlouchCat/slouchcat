@@ -2596,6 +2596,7 @@
         "hasSource": "Kanał ma jeszcze źródło. Usunąć można tylko kanały bez źródła lub zniknięte kanały.",
         "active": "Kanał jest włączony. Najpierw go wyłącz.",
         "conflict": "W obecnym stanie nie jest to możliwe.",
+        "mergeRecording": "Kanał, który ma zniknąć, właśnie nagrywa. Scalenie będzie możliwe po zakończeniu nagrania.",
         "noOtherSource": "Ten kanał nie ma innego źródła, na które Slouchcat może teraz przełączyć.",
         "defaultSchedule": "Nie można usunąć domyślnego harmonogramu. Najpierw wybierz inne ustawienie domyślne."
       },
@@ -2727,7 +2728,8 @@
           "source_not_permitted_few": "{{count, number}} kanały źródła „{{source}}” są niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
           "source_not_permitted_many": "{{count, number}} kanałów źródła „{{source}}” jest niedozwolonych. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
           "source_not_permitted_other": "{{count, number}} kanału źródła „{{source}}” jest niedozwolone. Oglądanie będzie możliwe, dopiero gdy zezwolisz na dostęp w sieci domowej.",
-          "storage_problem": "Miejsce przechowywania „Timeshift” zgłasza problem od {{time}}."
+          "storage_problem": "Miejsce przechowywania „Timeshift” zgłasza problem od {{time}}.",
+          "recording_budget_low": "Od {{time}} budżet bajtów nie mieści minimalnych części wszystkich trwających nagrań: nagrania działają bez rezerwy. Zwiększ „Pamięć na bufory startowe” w sekcji „Odbiór”."
         },
         "link": {
           "diagnostics": "Otwórz diagnostykę",
@@ -2746,6 +2748,13 @@
           "full": "Miejsce przechowywania „Timeshift” jest pełne od {{time}}. Nowe bufory nie powstają, oglądanie na żywo trwa dalej.",
           "missing": "Od {{time}} nie można znaleźć miejsca przechowywania „Timeshift”. Nowe bufory nie powstają, oglądanie na żywo trwa dalej.",
           "unwritable": "Od {{time}} nie można zapisywać w miejscu przechowywania „Timeshift”. Nowe bufory nie powstają, oglądanie na żywo trwa dalej."
+        },
+        "recordingStorage": {
+          "low": "Miejsce przechowywania „Nagrania” jest prawie pełne od {{time}}.",
+          "full": "Miejsce przechowywania „Nagrania” jest pełne od {{time}}. Slouchcat nie nagrywa niczego nowego, w trwających nagraniach powstaje luka.",
+          "missing": "Od {{time}} brakuje miejsca przechowywania „Nagrania”. Slouchcat nie zapisuje nigdzie indziej; w trwających nagraniach powstaje luka.",
+          "unwritable": "Od {{time}} miejsce przechowywania „Nagrania” nie jest zapisywalne.",
+          "not_set_up": "Nie skonfigurowano miejsca przechowywania nagrań. Dopóki nie wybierzesz folderu, żadne nagranie się nie rozpocznie."
         }
       },
       "overview": {
@@ -2779,7 +2788,14 @@
           "timeshiftNote_one": "{{number}} bufor działa",
           "timeshiftNote_few": "{{number}} bufory działają",
           "timeshiftNote_many": "{{number}} buforów działa",
-          "timeshiftNote_other": "{{number}} bufora działa"
+          "timeshiftNote_other": "{{number}} bufora działa",
+          "recordings": "Nagrania",
+          "recordingsValue_one": "{{number}} trwa",
+          "recordingsValue_few": "{{number}} trwają",
+          "recordingsValue_many": "{{number}} trwa",
+          "recordingsValue_other": "{{number}} trwa",
+          "recordingsScheduled": "zaplanowane: {{number}}",
+          "recordingsNoLocation": "nie skonfigurowano miejsca przechowywania"
         },
         "state": {
           "ready": "Gotowe",
@@ -2809,8 +2825,17 @@
           "precautionValue_few": "{{number}} odbiorniki bez widzów",
           "precautionValue_many": "{{number}} odbiorników bez widzów",
           "precautionValue_other": "{{number}} odbiornika bez widzów",
+          "preloadNoRoom": "Pominięte wstępne ładowanie z braku miejsca",
+          "preloadNoRoomValue_one": "{{number}} raz od uruchomienia serwera",
+          "preloadNoRoomValue_few": "{{number}} razy od uruchomienia serwera",
+          "preloadNoRoomValue_many": "{{number}} razy od uruchomienia serwera",
+          "preloadNoRoomValue_other": "{{number}} razu od uruchomienia serwera",
           "timeshift": "Bufory Timeshift",
-          "timeshiftOf": "Bufory Timeshift: {{usage}}"
+          "timeshiftOf": "Bufory Timeshift: {{usage}}",
+          "recordings": "Bufory zapisu nagrań",
+          "storage": "Miejsca przechowywania",
+          "recordingStorage": "Nagrania",
+          "recordingStorageOf": "Nagrania: {{usage}}"
         },
         "epg": {
           "title": "Dane programowe",
@@ -2821,6 +2846,14 @@
           "sources": "Źródła",
           "warnings": "Ostrzeżenia",
           "without": "Aktywne kanały bez danych programowych"
+        },
+        "recordings": {
+          "title": "Nagrania",
+          "open": "Nagrania i pamięć masowa",
+          "running": "Trwające teraz",
+          "scheduled": "Zaplanowane",
+          "concurrent": "Limit naraz",
+          "location": "Miejsce przechowywania"
         }
       },
       "sources": {
@@ -2886,6 +2919,10 @@
         "removeRunning_few": "Widzowie korzystający teraz z tego źródła: {{count}}. Odtwarzanie zakończy się w ciągu 5 sekund.",
         "removeRunning_many": "Widzowie korzystający teraz z tego źródła: {{count}}. Odtwarzanie zakończy się w ciągu 5 sekund.",
         "removeRunning_other": "Widzowie korzystający teraz z tego źródła: {{count}}. Odtwarzanie zakończy się w ciągu 5 sekund.",
+        "removeRecordings_one": "Przez to źródło trwa teraz {{count}} nagranie. Powstanie w nim luka, a jeśli to możliwe, przejdzie ono na inne źródło kanału.",
+        "removeRecordings_few": "Przez to źródło trwają teraz {{count}} nagrania. Powstanie w nich luka, a jeśli to możliwe, przejdą one na inne źródło kanału.",
+        "removeRecordings_many": "Przez to źródło trwa teraz {{count}} nagrań. Powstanie w nich luka, a jeśli to możliwe, przejdą one na inne źródło kanału.",
+        "removeRecordings_other": "Przez to źródło trwa teraz {{count}} nagrania. Powstanie w nich luka, a jeśli to możliwe, przejdą one na inne źródło kanału.",
         "removeKept": "Ulubione i przypisania pozostają przy zachowanych kanałach.",
         "viewersChanged_one": "Widzowie korzystający teraz z tego źródła: {{count}}. Sprawdź i potwierdź ponownie.",
         "viewersChanged_few": "Widzowie korzystający teraz z tego źródła: {{count}}. Sprawdź i potwierdź ponownie.",
@@ -3306,6 +3343,11 @@
         "disableBody_many": "Widzowie, którzy oglądają dalej (najwyżej 12 godzin): {{count}}. Ukrycie nie jest środkiem bezpieczeństwa.",
         "disableBody_other": "Widzowie, którzy oglądają dalej (najwyżej 12 godzin): {{count}}. Ukrycie nie jest środkiem bezpieczeństwa.",
         "disable": "Ukryj",
+        "disableNoViewers": "Ukrycie nie jest środkiem bezpieczeństwa.",
+        "disableRecordings_one": "{{count}} nagranie potrwa do końca.",
+        "disableRecordings_few": "{{count}} nagrania potrwają do końca.",
+        "disableRecordings_many": "{{count}} nagrań potrwa do końca.",
+        "disableRecordings_other": "{{count}} nagrania potrwa do końca.",
         "disableAndEnd": "Ukryj i od razu zakończ",
         "tabs": {
           "label": "Kanały, grupy i duplikaty",
@@ -3459,6 +3501,7 @@
           "reason": "Powód",
           "runtime": "Czas działania",
           "viewers": "Widzowie",
+          "recordings": "Nagrania",
           "bitrate": "Przepływność",
           "actions": "Działania"
         },
@@ -3481,7 +3524,8 @@
           "scheduledNamed": "Harmonogram „{{name}}”",
           "automatic": "Automatycznie",
           "preload": "Wstępnie załadowany",
-          "check": "Sprawdzanie"
+          "check": "Sprawdzanie",
+          "recording": "Nagranie"
         },
         "viewers_one": "{{count}} widz",
         "viewers_few": "{{count}} widzów",
@@ -3535,7 +3579,9 @@
         "nextSource": "Zmień źródło",
         "nextSourceLabel": "{{name}}: przełącz na następne źródło",
         "switching": "{{name}} przełącza się na następne źródło.",
-        "shifted": "z przesunięciem czasowym"
+        "shifted": "z przesunięciem czasowym",
+        "recordingsRunning": "trwające",
+        "stopRecordings": "W trwających nagraniach powstanie luka."
       },
       "diagnostics": {
         "title": "Monitorowanie i diagnostyka",
@@ -4122,6 +4168,10 @@
         "favoritesMoved_few": "Ulubione, które przechodzą na „{{name}}”: {{number}}.",
         "favoritesMoved_many": "Ulubione, które przechodzą na „{{name}}”: {{number}}.",
         "favoritesMoved_other": "Ulubione, które przechodzą na „{{name}}”: {{number}}.",
+        "scheduledMoved_one": "{{number}} zaplanowane nagranie przechodzi na kanał „{{name}}”.",
+        "scheduledMoved_few": "{{number}} zaplanowane nagrania przechodzą na kanał „{{name}}”.",
+        "scheduledMoved_many": "{{number}} zaplanowanych nagrań przechodzi na kanał „{{name}}”.",
+        "scheduledMoved_other": "{{number}} zaplanowanego nagrania przechodzi na kanał „{{name}}”.",
         "duplicatesDropped_one": "Podwójne wpisy, które znikają, bo profile mają już kanał, który zostaje: {{number}}.",
         "duplicatesDropped_few": "Podwójne wpisy, które znikają, bo profile mają już kanał, który zostaje: {{number}}.",
         "duplicatesDropped_many": "Podwójne wpisy, które znikają, bo profile mają już kanał, który zostaje: {{number}}.",
@@ -4779,10 +4829,11 @@
         "stillWaitingAll_other": "Razem z wyłączonymi: {{number}}."
       },
       "storage": {
-        "title": "Timeshift i pamięć masowa",
-        "intro": "Jak daleko widzowie mogą przewijać wstecz, ile miejsca zajmują ich bufory i gdzie się znajdują. Widać tylko sumy, nigdy bufor pojedynczego profilu.",
+        "title": "Nagrania i pamięć masowa",
+        "intro": "Jak działają nagrania i Timeshift, ile miejsca zajmują i gdzie się znajdują. Widać tylko sumy, nigdy pojedyncze nagranie ani bufor profilu.",
         "tabs": {
           "label": "Widok",
+          "dvr": "Nagrania",
           "timeshift": "Timeshift",
           "storage": "Pamięć"
         },
@@ -4887,6 +4938,7 @@
           "timeshiftUsage": "Zajętość buforów Timeshift",
           "usageOf": "{{used}} z maksymalnie {{max}}",
           "timeshift": "Timeshift",
+          "recordings": "Nagrania",
           "since": "{{state}} od {{time}}",
           "kind": "Typ",
           "kinds": {
@@ -4906,7 +4958,17 @@
           "change": "Zmień miejsce…",
           "changeCap": "Zmień limit",
           "none": "Dla Timeshift nie skonfigurowano miejsca przechowywania. Nowi widzowie oglądają bez przesunięcia czasowego. Wybierz folder.",
-          "notResponding": "Nie odpowiada"
+          "notResponding": "Nie odpowiada",
+          "recordingsUsage": "Zajętość nagrań",
+          "usageOn": "{{used}} z {{max}}",
+          "recordingsChecked": "Sprawdzono miejsce przechowywania „Nagrania”: {{state}}.",
+          "choose": "Wybierz miejsce…",
+          "cap": "Łącznie najwyżej",
+          "noCap": "bez limitu",
+          "recordingsNone": "Nie skonfigurowano jeszcze miejsca przechowywania nagrań. Dopóki nie wybierzesz folderu, żadne nagranie się nie rozpocznie.",
+          "readOnly": "Wcześniejsze miejsca, tylko do odczytu, dopóki nie będą puste. Ich nagrania nadal można odtwarzać; Slouchcat niczego nie przenosi.",
+          "readOnlyList": "Wcześniejsze miejsca nagrań",
+          "readOnlyUsed": "{{size}} nagrań"
         },
         "limits": {
           "title": "Rezerwa i pełne nośniki",
@@ -4942,7 +5004,34 @@
           "done_many": "Usunięto {{number}} osieroconych buforów ({{size}}).",
           "done_other": "Usunięto {{number}} osieroconego bufora ({{size}}).",
           "doneNone": "Nie było nic do uporządkowania.",
-          "notResponding": "Jedno z miejsc przechowywania nie odpowiedziało. Mogą tam jeszcze leżeć pliki; Slouchcat je usunie, gdy tylko miejsce znów zacznie odpowiadać."
+          "notResponding": "Jedno z miejsc przechowywania nie odpowiedziało. Mogą tam jeszcze leżeć pliki; Slouchcat je usunie, gdy tylko miejsce znów zacznie odpowiadać.",
+          "recordingOrphans_one": "Osierocone pliki nagrań: {{number}}",
+          "recordingOrphans_few": "Osierocone pliki nagrań: {{number}}",
+          "recordingOrphans_many": "Osierocone pliki nagrań: {{number}}",
+          "recordingOrphans_other": "Osierocone pliki nagrań: {{number}}",
+          "recordingTitle": "Osierocone pliki nagrań",
+          "recordingBody": "Pliki w miejscach „Nagrania”, które nie należą do żadnego nagrania, Slouchcat tylko liczy – codziennie i po kliknięciu „Sprawdź”. Usuwa je dopiero wtedy, gdy potwierdzisz to tutaj. Plików nagrań nigdy nie rusza.",
+          "recordingNone": "Brak osieroconych plików nagrań.",
+          "recordingCount_one": "{{number}} osierocony plik, {{size}}.",
+          "recordingCount_few": "{{number}} osierocone pliki, {{size}}.",
+          "recordingCount_many": "{{number}} osieroconych plików, {{size}}.",
+          "recordingCount_other": "{{number}} osieroconego pliku, {{size}}.",
+          "recordingDelete": "Usuń osierocone pliki nagrań…",
+          "recordingAskTitle_one": "Usunąć {{number}} osierocony plik nagrania?",
+          "recordingAskTitle_few": "Usunąć {{number}} osierocone pliki nagrań?",
+          "recordingAskTitle_many": "Usunąć {{number}} osieroconych plików nagrań?",
+          "recordingAskTitle_other": "Usunąć {{number}} osieroconego pliku nagrań?",
+          "recordingAsk": "Łącznie {{size}}. Nie należą do żadnego nagrania. Tej operacji nie można cofnąć.",
+          "recordingConfirm": "Usuń na zawsze",
+          "recordingDeleted_one": "Usunięto {{number}} osierocony plik nagrania ({{size}}).",
+          "recordingDeleted_few": "Usunięto {{number}} osierocone pliki nagrań ({{size}}).",
+          "recordingDeleted_many": "Usunięto {{number}} osieroconych plików nagrań ({{size}}).",
+          "recordingDeleted_other": "Usunięto {{number}} osieroconego pliku nagrań ({{size}}).",
+          "recordingChanged_one": "Nic nie usunięto: liczba się zmieniła, teraz jest to {{number}} plik. Sprawdź go i usuń ponownie.",
+          "recordingChanged_few": "Nic nie usunięto: liczba się zmieniła, teraz są to {{number}} pliki. Sprawdź je i usuń ponownie.",
+          "recordingChanged_many": "Nic nie usunięto: liczba się zmieniła, teraz jest to {{number}} plików. Sprawdź je i usuń ponownie.",
+          "recordingChanged_other": "Nic nie usunięto: liczba się zmieniła, teraz jest to {{number}} pliku. Sprawdź je i usuń ponownie.",
+          "recordingSandbox": "W trybie testowym Slouchcat nie usuwa niczego poza folderem pamięci podręcznej."
         },
         "move": {
           "title": "Zmień miejsce przechowywania „Timeshift”",
@@ -5070,9 +5159,105 @@
             "markerWarn": "W takim razie wybierz inny folder. Potwierdź tylko wtedy, gdy nikt go już nie potrzebuje.",
             "rowDrive": "Nie da się udowodnić, że to właściwy dysk.",
             "rowMarker": "W folderze jest plik znacznika innego miejsca przechowywania."
+          },
+          "recordings": {
+            "title": "Zmień miejsce przechowywania „Nagrania”",
+            "titleFirst": "Wybierz miejsce przechowywania „Nagrania”",
+            "renewTitle": "Skonfiguruj od nowa miejsce przechowywania „Nagrania”",
+            "folders": "Foldery dla nagrań",
+            "folderHelp": "Do wyboru są foldery zamontowane w kontenerze z prawem zapisu. Do nagrań nadaje się duży nośnik. Slouchcat sprawdza wybrany folder, zanim cokolwiek się zmieni.",
+            "sandbox": "Ten serwer jest kopią. Aby nie dotykał folderów oryginału, nagrania mogą się tu znajdować tylko w folderze pamięci podręcznej serwera.",
+            "contentsStep": "Istniejące nagrania",
+            "renewContentsStep": "Co się stanie",
+            "contents": "Nowe nagrania trafiają do nowego miejsca; trwające nagranie kończy zapis w starym. Istniejące nagrania nadal można odtwarzać ze starego miejsca. Stare miejsce pozostaje na liście jako „tylko do odczytu”, dopóki nie będzie puste. Slouchcat nie przenosi żadnego nagrania.",
+            "contentsFirst": "Nie ma jeszcze miejsca na nagrania. Od teraz wszystkie nowe nagrania trafiają do tego folderu.",
+            "stays": "Zostaje w starym miejscu",
+            "confirm": "Od teraz nowe nagrania trafiają do tego folderu:",
+            "done": "Nowe nagrania trafiają teraz do {{path}}.",
+            "renewContents": "Slouchcat tworzy w tym folderze nowy plik znacznika, mały plik, po którym rozpoznaje folder. Następnie znów zapisuje w tym folderze.",
+            "renewConfirm": "Slouchcat konfiguruje od nowa miejsce na nagrania w tym folderze:",
+            "renewDone": "Miejsce na nagrania zostało skonfigurowane od nowa w {{path}}.",
+            "tmpfs": "Nagrania na dysku RAM zajmują pamięć operacyjną i przepadają przy ponownym uruchomieniu. Do nagrań lepiej nadaje się nośnik.",
+            "sameTitle": "To samo miejsce co Timeshift",
+            "same": "Ten folder służy już jako miejsce przechowywania „Timeshift”. To działa; oba dzielą wtedy miejsce."
+          }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Nie skonfigurowano miejsca przechowywania nagrań",
+            "body": "Dopóki nie wybierzesz folderu, żadne nagranie się nie rozpocznie: zaplanowane nagrania kończą się niepowodzeniem w chwili startu, natychmiastowe są odrzucane. Slouchcat nigdy sam nie wybiera miejsca."
+          },
+          "low": {
+            "title": "Miejsce przechowywania „Nagrania” jest prawie pełne",
+            "body": "Wolne miejsce zbliża się do rezerwy. Zwolnij miejsce lub wybierz większy nośnik. Slouchcat na razie nagrywa normalnie."
+          },
+          "full": {
+            "title": "Miejsce przechowywania „Nagrania” jest pełne",
+            "body": "Wolne miejsce osiągnęło rezerwę. Slouchcat nie nagrywa niczego nowego, w trwających nagraniach powstaje luka. Sam niczego nie usuwa. Profile, których to dotyczy, i ich profil główny dostają komunikat. Zwolnij miejsce: potem nagrywanie wznowi się samo."
+          },
+          "missing": {
+            "title": "Nie znaleziono miejsca przechowywania „Nagrania”",
+            "body": "Slouchcat nie może znaleźć folderu, jego pliku znacznika (po nim Slouchcat rozpoznaje folder) ani dotychczasowego nośnika. Możliwe, że dysk nie jest zamontowany. Slouchcat nie zapisuje na dysku pod punktem montowania ani w żadnym innym folderze: w trwających nagraniach powstaje luka, nowe się nie rozpoczynają. Jeśli brakuje dysku, najpierw go zamontuj; Slouchcat sprawdza co 30 sekund i potem zapisuje dalej."
+          },
+          "unwritable": {
+            "title": "Miejsce przechowywania „Nagrania” nie jest zapisywalne",
+            "body": "Slouchcat nie może tworzyć plików w folderze i nie przechodzi do innego folderu. W trwających nagraniach powstaje luka, nowe się nie rozpoczynają. Sprawdź uprawnienia folderu."
+          },
+          "notResponding": {
+            "title": "Miejsce przechowywania „Nagrania” nie odpowiada",
+            "body": "Nośnik nie odpowiada od ponad 20 sekund, na przykład zawieszony udział sieciowy. W tym czasie Slouchcat nie zapisuje nowych części; w trwających nagraniach powstaje luka."
           }
         },
         "dvr": {
+          "missing": "Ten serwer nie udostępnia ustawień nagrań.",
+          "principleTitle": "Jak działają nagrania",
+          "principleSummary": "jakość oryginalna, prywatne dla profilu, przydział na konto",
+          "principle": {
+            "quality": "Nagrania zapisują sygnał w oryginalnej jakości, bez ponownego kodowania. Zachowywane są wszystkie odebrane ścieżki dźwiękowe i napisy.",
+            "retention": "Okres przechowywania to tylko propozycja, którą wstępnie wypełnia formularz nowego nagrania. Automatycznie usuwane jest tylko to, co profil sam ustawił.",
+            "quota": "Gdy przydział konta jest pełny, Slouchcat nie nagrywa i informuje o tym profil oraz profil główny. Trwające nagranie biegnie do końca, nawet jeśli przy tym przekroczy przydział; potem nowe są odrzucane.",
+            "unattended": "Nagrania działają także wtedy, gdy nikt nie jest zalogowany. Jako administrator nigdy nie widzisz tytułów, kanałów ani godzin cudzych nagrań."
+          },
+          "figures": "Nagrania w liczbach",
+          "running": "Trwające teraz",
+          "scheduled": "Zaplanowane",
+          "concurrent": "Najwyżej jednocześnie",
+          "noLimit": "Bez limitu",
+          "ownLimit": "Limit",
+          "card": "Ustawienia domyślne nagrań",
+          "pre": "Domyślny margines przed",
+          "preHelp": "Tyle przed początkiem programu rozpoczyna się nowe nagranie. Każde nagranie zachowuje wartość, z którą zostało utworzone.",
+          "post": "Domyślny margines po",
+          "postHelp": "Tyle po końcu programu trwa jeszcze nowe nagranie.",
+          "noPadding": "Brak",
+          "retention": "Proponowany okres przechowywania",
+          "retentionHelp": "Tylko propozycja. Każdy profil sam wybiera okres dla każdego nagrania.",
+          "retentionForever": "Do usunięcia przez profil",
+          "retentionDays_one": "{{count}} dzień",
+          "retentionDays_few": "{{count}} dni",
+          "retentionDays_many": "{{count}} dni",
+          "retentionDays_other": "{{count}} dnia",
+          "instant": "Najdłuższe nagranie natychmiastowe „dopóki nie zatrzymam”",
+          "instantHelp": "Potem nagranie natychmiastowe kończy się samo.",
+          "followEpg": "Dopasuj zaplanowane nagrania do zmian programu",
+          "followEpgHelp": "Trwające nagrania są wydłużane, nigdy skracane.",
+          "warmup": "Czas rozgrzewki w sekundach",
+          "warmupHelp": "Odbiór zaczyna się {{seconds}} s przed początkiem marginesu, aby pierwszy obraz pojawił się na czas.",
+          "warmupRange": "Wpisz czas rozgrzewki jako liczbę całkowitą od {{min}} do {{max}} sekund.",
+          "maxConcurrent": "Najwięcej nagrań naraz",
+          "maxConcurrentHelp": "Chroni sprzęt, nie dostawcę. Po osiągnięciu tej liczby kolejne nagranie się nie rozpoczyna i jest zgłaszane jako „serwer zajęty”. Trwające nagranie nigdy się z tego powodu nie kończy.",
+          "maxConcurrentNumber": "Najwyżej jednocześnie",
+          "concurrentRange": "Wpisz liczbę całkowitą od 1 do {{max}}.",
+          "timeZone": "Strefa czasowa serwera",
+          "timeZoneHelp": "Slouchcat planuje w tej strefie czasowej. Tylko do wglądu.",
+          "rights": "Kto może nagrywać",
+          "rightsHelp": "Ustawia się to dla każdego konta, razem z przydziałem; profil główny decyduje za swoje profile.",
+          "rightsValue_one": "{{number}} z {{count}} konta z telewizją na żywo",
+          "rightsValue_few": "{{number}} z {{count}} kont z telewizją na żywo",
+          "rightsValue_many": "{{number}} z {{count}} kont z telewizją na żywo",
+          "rightsValue_other": "{{number}} z {{count}} konta z telewizją na żywo",
+          "toStorage": "Miejsce przechowywania, granice i domyślny przydział w sekcji „Pamięć”",
+          "saved": "Zapisano ustawienia domyślne nagrań. Już zaplanowane nagrania zachowują swoje wartości.",
           "plan": "Planowanie terminów naprzód",
           "planHelp": "Tylko do wglądu. Każda reguła ma w planie najwyżej 50 terminów; kolejne pojawiają się, gdy wcześniejsze miną.",
           "planValue_one": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dzień) · cykliczne: 14 dni",
@@ -5080,6 +5265,70 @@
           "planValue_many": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dni) · cykliczne: 14 dni",
           "planValue_other": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dnia) · cykliczne: 14 dni",
           "toEpg": "Zmień w EPG"
+        },
+        "recordingLimits": {
+          "title": "Nagrania",
+          "timeshift": "Timeshift",
+          "cap": "Nagrania łącznie najwyżej",
+          "capHelp": "Wszystkie konta razem. Bez limitu liczy się tylko wolne miejsce ponad rezerwą.",
+          "capNone": "Bez limitu",
+          "capOwn": "Własny limit",
+          "capGb": "Limit nagrań w GB",
+          "noLocation": "Limit i rezerwę ustawisz, gdy zostanie skonfigurowane miejsce przechowywania nagrań.",
+          "quota": "Domyślny przydział na konto w GB",
+          "quotaHelp": "Domyślnie 20 GB, około 5,5 godziny HD przy 8 Mbit/s. Dotyczy każdego konta bez własnego przydziału.",
+          "gbRange": "Wpisz liczbę GB, co najmniej {{min}}.",
+          "saved": "Zapisano limity nagrań."
+        },
+        "recordingReserve": {
+          "bytes": "Zawsze zostaw wolne: nagrania, w GB",
+          "bytesHelp": "Domyślnie 20 GB. Wolna pozostaje większa z obu wartości.",
+          "pct": "Zawsze zostaw wolne: nagrania, w % nośnika",
+          "pctHelp": "Domyślnie 5%. Liczba całkowita od 0 do 50.",
+          "noRoomTitle": "Powyżej tej rezerwy nie zostaje miejsca na nagrania",
+          "noRoom": "Nowe nagrania się wtedy nie rozpoczynają, w trwających powstaje luka.",
+          "noneTitle": "Brak rezerwy",
+          "none": "Przy 0 GB i 0% nagrania mogą całkowicie zapełnić nośnik. Wtedy na tym nośniku zabraknie miejsca na cokolwiek innego."
+        },
+        "usage": {
+          "title": "Zajętość na konto",
+          "caption": "Zajętość nagrań na konto",
+          "account": "Konto",
+          "quota": "Przydział",
+          "used": "Zajęte",
+          "share": "Udział",
+          "shareOf": "{{email}}: udział w przydziale",
+          "recordings": "Nagrania",
+          "forecast": "Zaplanowane, najbliższe 7 dni",
+          "forecastValue": "ok. {{size}}",
+          "state": "Stan",
+          "states": {
+            "ok": "W porządku",
+            "high": "Od 90%",
+            "full": "Pełny"
+          },
+          "actions": "Działania",
+          "change": "Zmień przydział…",
+          "changeLabel": "Zmień przydział… dla {{email}}",
+          "empty": "Żadne konto nie ma jeszcze nagrań. Gdy tylko konto z uprawnieniem „Nagrania” zacznie nagrywać, pojawi się tu jego zajętość. Uprawnienia i przydział ustawia się przy kontach.",
+          "sums": "Przydzielono {{assigned}} · zajęte {{used}}.",
+          "sumsOf": "Przydzielono {{assigned}} z {{room}} · zajęte {{used}}.",
+          "privacy": "Nie widzisz tytułów, profili, kanałów ani godzin nagrań.",
+          "overbookedTitle": "Przydziały przekraczają pamięć",
+          "overbooked": "Jest to dozwolone, dopóki nie wszystkie konta zapełniają swój przydział. Gdy pamięć jest pełna, Slouchcat nie nagrywa niczego nowego i sam niczego nie usuwa.",
+          "dialogTitle": "Przydział dla {{email}}",
+          "dialogLead_one": "Nagrania zajmują teraz {{size}} ({{number}} nagranie). Jako administrator nie widzisz nic więcej.",
+          "dialogLead_few": "Nagrania zajmują teraz {{size}} ({{number}} nagrania). Jako administrator nie widzisz nic więcej.",
+          "dialogLead_many": "Nagrania zajmują teraz {{size}} ({{number}} nagrań). Jako administrator nie widzisz nic więcej.",
+          "dialogLead_other": "Nagrania zajmują teraz {{size}} ({{number}} nagrania). Jako administrator nie widzisz nic więcej.",
+          "quotaGb": "Przydział w GB",
+          "quotaHelp": "Profile konta dzielą przydział. Puste pole oznacza domyślny przydział {{size}}.",
+          "quotaRange": "Wpisz przydział jako liczbę w GB, co najmniej {{min}}, albo zostaw pole puste.",
+          "belowTitle": "Poniżej obecnej zajętości",
+          "below": "Zajęte: {{used}}. Nowe nagrania są odrzucane, dopóki konto nie zwolni miejsca. Trwające nagrania biegną do końca. Nic nie jest usuwane.",
+          "save": "Zapisz",
+          "saved": "Przydział dla {{email}}: {{size}}.",
+          "forecastNone": "nic nie zaplanowano"
         }
       }
     },
@@ -6142,7 +6391,8 @@
         "audiobook": "Audiobook",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Telewizja na żywo"
+        "live": "Telewizja na żywo",
+        "recording": "Nagranie"
       },
       "partial": {
         "streams": "Na liście brakuje odtwarzań, dopóki zapytanie znów się nie powiedzie.",
@@ -6151,6 +6401,7 @@
       "facts": {
         "device": "Urządzenie",
         "quality": "Jakość",
+        "technique": "Technika",
         "reason": "Powód",
         "format": "Format",
         "source": "Źródło",
@@ -6231,7 +6482,18 @@
         "stopConfirm": "Zakończ radio",
         "stopped": "Zakończono radio profilu {{profile}}."
       },
-      "live": "Na żywo"
+      "live": "Na żywo",
+      "private": {
+        "title": "Prywatne nagranie",
+        "hint": "Nie widzisz tytułu, kanału ani godziny.",
+        "stopBody": "Odtwarzanie prywatnego nagrania zatrzyma się na urządzeniu w ciągu kilku sekund. Samo nagranie zostaje.",
+        "position": "Odtwarza nagranie"
+      },
+      "technique": {
+        "direct": "Bezpośrednio",
+        "transcode": "Konwersja",
+        "transcodeTo": "Konwersja, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcasty",
@@ -7199,7 +7461,7 @@
         "title": "Odbiór"
       },
       "liveStorage": {
-        "title": "Timeshift i pamięć masowa"
+        "title": "Nagrania i pamięć masowa"
       }
     },
     "server": {
@@ -7417,6 +7679,22 @@
           "command": "Uruchom w folderze deploy",
           "deployDir": "<deploy-folder>",
           "files": "Kto wypisuje pliki Compose przez -f zamiast COMPOSE_FILE, dopisuje tę samą listę -f."
+        },
+        "live": {
+          "title": "Trwają nagrania",
+          "body": "{{what}}. Aktualizacja je przerwie (luka około minuty).",
+          "running_one": "Trwa {{count}} nagranie",
+          "running_few": "Trwają {{count}} nagrania",
+          "running_many": "Trwa {{count}} nagrań",
+          "running_other": "Trwa {{count}} nagrania",
+          "starting_one": "{{count}} zaczyna się w ciągu najbliższych 15 minut",
+          "starting_few": "{{count}} zaczynają się w ciągu najbliższych 15 minut",
+          "starting_many": "{{count}} zaczyna się w ciągu najbliższych 15 minut",
+          "starting_other": "{{count}} zaczyna się w ciągu najbliższych 15 minut",
+          "and": ", ",
+          "confirm": "Mimo to aktualizuj",
+          "later": "Później",
+          "changedTitle": "Nie zaktualizowano: w międzyczasie rozpoczęły się nagrania"
         }
       },
       "activity": {
@@ -8273,7 +8551,24 @@
         "timeshift": "Timeshift",
         "timeshiftHelp": "Wstrzymywanie i przewijanie wstecz, do chwili włączenia kanału.",
         "timeshiftLocked": "Timeshift wymaga opcji „Telewizja na żywo”. Najpierw włącz telewizję na żywo.",
-        "timeshiftRevoke": "Przy zapisie Slouchcat usuwa działające bufory profili. Kto akurat ogląda, ogląda dalej na żywo."
+        "timeshiftRevoke": "Przy zapisie Slouchcat usuwa działające bufory profili. Kto akurat ogląda, ogląda dalej na żywo.",
+        "recordings": "Nagrania",
+        "recordingsHelp": "Prywatne nagrania profili, w ramach przydziału konta. Profil główny decyduje za swoje profile.",
+        "recordingsLocked": "Nagrania wymagają opcji „Telewizja na żywo”. Najpierw włącz telewizję na żywo.",
+        "recordingsRevoke": "Trwające nagrania kończą się jako „przerwane”. Zaplanowane nagrania zostają wstrzymane. Istniejące nagrania pozostają zapisane i wliczają się do przydziału, ale profile ich nie widzą, dopóki uprawnienie nie wróci.",
+        "revokeA12": "Profil główny nadal może widzieć i usuwać nagrania swoich profili z ograniczeniem wiekowym, ale nie może ich odtwarzać.",
+        "quota": "Przydział na nagrania w GB",
+        "quotaHelp": "Puste pole oznacza domyślny przydział {{size}}. Profile konta dzielą go między sobą.",
+        "quotaRange": "Wpisz przydział jako liczbę w GB, co najmniej 0,1, albo zostaw pole puste.",
+        "usage_one": "Nagrania: {{used}} z {{quota}} · {{number}} nagranie",
+        "usage_few": "Nagrania: {{used}} z {{quota}} · {{number}} nagrania",
+        "usage_many": "Nagrania: {{used}} z {{quota}} · {{number}} nagrań",
+        "usage_other": "Nagrania: {{used}} z {{quota}} · {{number}} nagrania",
+        "overQuota": "Zajęte: {{used}}. Nowe nagrania są odrzucane, dopóki konto nie zwolni miejsca. Nic nie jest usuwane.",
+        "recordingsSummary": "Funkcja nagrywania {{state}} ({{size}})",
+        "recordingsState": "Funkcja nagrywania {{state}}",
+        "timeshiftState": "Funkcja Timeshift {{state}}",
+        "quotaElsewhere": "Zmień przydział"
       }
     },
     "backup": {
@@ -8364,7 +8659,8 @@
         "summary": "Źródła i kanały, bez buforów",
         "holds": "Nagrania i bufory nie są częścią kopii zapasowej. Zapisywane są źródła, kanały, przypisania i harmonogramy.",
         "secrets": "Kopia zapasowa bez danych poufnych usuwa dane logowania źródeł. Po przywróceniu trzeba ponownie wprowadzić dostępy do źródeł.",
-        "epg": "Dane programowe są w osobnym pliku i po przywróceniu są wczytywane ponownie."
+        "epg": "Dane programowe są w osobnym pliku i po przywróceniu są wczytywane ponownie.",
+        "recordings": "Po przywróceniu zaplanowane nagrania pozostają. Nagrania, których pliki zniknęły, są oznaczone przy swoim profilu jako „Brak plików”."
       }
     },
     "restart": {
@@ -9102,14 +9398,24 @@
           "trigger": "interwał źródła EPG, „Wczytaj teraz”, dodanie źródła i „Przejmij mimo to”"
         },
         "livetv_epg_reconcile": {
-          "name": "Dopasuj przypomnienia do zmian programu",
-          "description": "Po imporcie uzgadnia przypomnienia z nowymi danymi programowymi: przesunięte programy zabierają swoje przypomnienie, a zniknięte to zgłaszają.",
+          "name": "Dopasuj przypomnienia i nagrania do zmian programu",
+          "description": "Po imporcie uzgadnia przypomnienia i zaplanowane nagrania z nowymi danymi programowymi: przesunięte programy zabierają je ze sobą, a niejasne i zniknięte to zgłaszają. Trwające nagrania są tylko wydłużane.",
           "trigger": "po każdym imporcie danych programowych"
         },
         "livetv_reminder_fire": {
           "name": "Dostarcz przypomnienie",
           "description": "Zgłasza program przed jego rozpoczęciem pod ikoną dzwonka i w kanałach powiadomień konta.",
           "trigger": "dla każdego przypomnienia w wybranym momencie"
+        },
+        "livetv_dvr_retention": {
+          "name": "Zastosuj okresy przechowywania nagrań",
+          "description": "Zwalnia do usunięcia nagrania, których okres przechowywania profil sam wybrał i który już minął. Trwające, zaplanowane, właśnie odtwarzane i zachowane nagrania pozostają. Pełna pamięć ani pełny przydział nigdy niczego nie usuwają.",
+          "trigger": "harmonogram co godzinę"
+        },
+        "livetv_dvr_purge": {
+          "name": "Usuń pliki usuniętych nagrań",
+          "description": "Usuwa pliki usuniętych nagrań plik po pliku, tylko w miejscach „Nagrania” i tylko pliki tych nagrań.",
+          "trigger": "po usunięciu nagrania przez profil lub po upływie jego okresu przechowywania"
         },
         "livetv_dvr_expand": {
           "name": "Wyznacz terminy seriali i reguł cyklicznych",
@@ -10136,7 +10442,11 @@
         "action": "Usuń",
         "title": "Usunąć profil „{{name}}”?",
         "body": "Postęp i ustawienia tego profilu zostaną utracone. Nie można tego cofnąć.",
-        "confirm": "Usuń profil"
+        "confirm": "Usuń profil",
+        "recordings_one": "Jego nagranie ({{size}}) również zostanie usunięte; jeśli jeszcze trwa, najpierw się zakończy.",
+        "recordings_few": "Jego {{count}} nagrania ({{size}}) również zostaną usunięte; trwające nagrania najpierw się zakończą.",
+        "recordings_many": "Jego {{count}} nagrań ({{size}}) również zostanie usuniętych; trwające nagrania najpierw się zakończą.",
+        "recordings_other": "Również zostaną usunięte jego nagrania ({{count}}, {{size}}); trwające nagrania najpierw się zakończą."
       },
       "pin": {
         "set": "Ustaw PIN",
@@ -10636,10 +10946,35 @@
       "startsAt": "{{title}} o {{time}} na kanale {{channel}}",
       "movedTo": "{{title}} zaczyna się teraz o {{time}} na kanale {{channel}}",
       "gone": "Programu {{title}} nie ma już w ramówce.",
-      "programme": "Program"
+      "programme": "Program",
+      "recordingDone": "Program {{title}} został nagrany.",
+      "recordingIncomplete": "Program {{title}} został nagrany niekompletnie.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "Program {{title}} zostanie nagrany o {{time}} na kanale {{channel}}.",
+      "quotaProfile": "Nie wykonano nagrania profilu {{profile}}: pamięć konta jest pełna.",
+      "quotaProfileTitled": "Program {{title}} profilu {{profile}} nie został nagrany: pamięć konta jest pełna.",
+      "scheduleUnclear": "Dla {{title}} program nie jest już jednoznaczny. Wybierz właściwy.",
+      "scheduleConflict": "Konflikt terminów: {{title}}.",
+      "recordingDeleted": "Profil główny usunął nagranie {{title}}.",
+      "pinChanged": "Profil główny zmienił twój PIN.",
+      "channelGone_one": "Usunięto kanał {{channel}}, zaplanowane nagranie zostało anulowane.",
+      "channelGone_few": "Usunięto kanał {{channel}}, {{count}} zaplanowane nagrania zostały anulowane.",
+      "channelGone_many": "Usunięto kanał {{channel}}, {{count}} zaplanowanych nagrań zostało anulowanych.",
+      "channelGone_other": "Usunięto kanał {{channel}}, anulowano zaplanowane nagrania: {{count}}."
     },
     "other": "Powiadomienie",
-    "otherBody": "Ta wersja aplikacji nie zna jeszcze tego rodzaju powiadomień."
+    "otherBody": "Ta wersja aplikacji nie zna jeszcze tego rodzaju powiadomień.",
+    "live_schedule_moved_recording": "Nagranie przeniesione",
+    "live_recording_done": "Nagranie gotowe",
+    "live_recording_incomplete": "Nagranie niekompletne",
+    "live_recording_failed": "Nagranie nieudane",
+    "live_recording_rejected": "Nie nagrano",
+    "live_quota_rejected_profile": "Przydział wyczerpany",
+    "live_schedule_unclear": "Niejasny termin",
+    "live_schedule_conflict": "Termin z konfliktem",
+    "live_recording_deleted": "Nagranie usunięte",
+    "live_channel_gone": "Kanał usunięty",
+    "profile_pin_changed": "Zmieniono PIN"
   },
   "settings": {
     "devices": {
@@ -10766,7 +11101,9 @@
         "wish_review": "Prośby: wymagają zatwierdzenia",
         "help": "Z jakich powodów przychodzi wiadomość.",
         "helpAdmin": "Z jakich powodów przychodzi wiadomość. „Błędy” są tylko dla administratorów.",
-        "live_reminder": "Telewizja na żywo: przypomnienia"
+        "live_reminder": "Telewizja na żywo: przypomnienia",
+        "live_recording_done": "Telewizja na żywo: nagranie gotowe",
+        "live_recording_failed": "Telewizja na żywo: nagranie nieudane"
       },
       "unavailable": {
         "body": "Użytkownik główny konfiguruje ten kanał w administracji w sekcji Integracje.",
@@ -11796,7 +12133,22 @@
         "body": "Kanały pojawią się tutaj, gdy tylko administrator serwera je skonfiguruje."
       },
       "guideHint": "Co leci teraz, co będzie dalej",
-      "remindersHint": "Programy, o których przypomni Slouchcat"
+      "remindersHint": "Programy, o których przypomni Slouchcat",
+      "warnings_one": "{{count}} zaplanowane nagranie wymaga uwagi",
+      "warnings_few": "{{count}} zaplanowane nagrania wymagają uwagi",
+      "warnings_many": "{{count}} zaplanowanych nagrań wymaga uwagi",
+      "warnings_other": "{{count}} zaplanowanego nagrania wymaga uwagi",
+      "recordingsRunning_one": "{{count}} trwa",
+      "recordingsRunning_few": "{{count}} trwają",
+      "recordingsRunning_many": "{{count}} trwa",
+      "recordingsRunning_other": "{{count}} trwa",
+      "recordingsHint": "Oglądaj i porządkuj swoje nagrania.",
+      "scheduled": "Zaplanowane",
+      "scheduledCount_one": "{{count}} termin",
+      "scheduledCount_few": "{{count}} terminy",
+      "scheduledCount_many": "{{count}} terminów",
+      "scheduledCount_other": "{{count}} terminu",
+      "scheduledHint": "Terminy twoich nagrań."
     },
     "channels": {
       "title": "Kanały",
@@ -11976,7 +12328,8 @@
       "chooseTime": "Wybierz godzinę",
       "overlayHint": "Enter: włącza trwający program, dla przyszłego pokazuje szczegóły · Esc lub G zamyka",
       "overlaySwitchHint": "Enter włącza {{channel}} · Esc lub G zamyka",
-      "cellSwitch": "{{cell}}, Enter przełącza na ten kanał"
+      "cellSwitch": "{{cell}}, Enter przełącza na ten kanał",
+      "keysRecord": "W siatce: strzałki od programu do programu · Enter szczegóły · spacja oglądaj · R nagraj · E przypomnij · Shift+F10 menu · Home teraz · Ctrl+←/→ 2 godziny · Alt+Page Up/Down jeden dzień · Tab opuszcza siatkę"
     },
     "player": {
       "label": "Odtwarzacz na żywo",
@@ -12062,7 +12415,8 @@
         "guide": "Program na obrazie",
         "pause": "Wstrzymaj lub wznów, także spacją",
         "seek": "10 sekund wstecz lub naprzód, z Shift 60 sekund",
-        "toLive": "Wróć do transmisji, także klawiszem End"
+        "toLive": "Wróć do transmisji, także klawiszem End",
+        "record": "Nagraj"
       },
       "listFiltered": "Przefiltrowana lista",
       "audioButton": "Dźwięk: {{track}}",
@@ -12104,7 +12458,8 @@
       "otherChannel": "Inny kanał",
       "manageSources": "Zarządzaj źródłami",
       "toStart": "Przejdź do strony głównej",
-      "back": "Wstecz"
+      "back": "Wstecz",
+      "profileRequired": "Wybierz profil ponownie."
     },
     "notFound": {
       "title": "Nie znaleziono",
@@ -12170,6 +12525,65 @@
       },
       "deletesOn": "Zostanie usunięte: {{date}}",
       "quota": "Pamięć konta: użyto {{used}} z {{total}}",
+      "planned": "Zaplanowane",
+      "plannedLabel": "Zaplanowane: zmień nagranie",
+      "runningFor": "Nagrywanie · {{elapsed}}",
+      "runningLabel": "Nagrywanie · {{elapsed}}, menu nagrania",
+      "extend": "Wydłuż do końca programu",
+      "stop": "Zakończ nagrywanie",
+      "stopHint": "Dotychczasowe nagranie zostaje zachowane",
+      "toMine": "Przejdź do moich nagrań",
+      "toMineHint": "Kończy odtwarzanie",
+      "toRecording": "Przejdź do nagrania",
+      "alreadyPlanned": "Program „{{title}}” jest już zaplanowany.",
+      "instant": {
+        "title": "Nagraj teraz",
+        "lead": "{{channel}} · {{title}} (do {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Brak danych programowych",
+        "until": "Jak długo",
+        "toEnd": "Do końca programu ({{end}}, z marginesem do {{post}})",
+        "toEndPlain": "Do końca programu ({{end}})",
+        "untilStoppedPlain": "Dopóki nie zatrzymam",
+        "shiftedTitle": "Oglądasz z przesunięciem czasowym.",
+        "shifted": "Nagrywanie zaczyna się od bieżącego momentu transmisji.",
+        "quotaTitle": "Brak wolnego miejsca",
+        "quotaFull": "Pamięć konta jest pełna ({{used}} z {{quota}}). Usuń nagrania, aby nagrywać.",
+        "quotaFullPlain": "Pamięć konta jest pełna. Usuń nagrania, aby nagrywać.",
+        "started": "Nagrywanie trwa do {{time}}.",
+        "startedOpen": "Nagrywanie trwa, dopóki go nie zatrzymasz."
+      },
+      "watchMine": "Obejrzyj swoje nagranie",
+      "scheduledLabel": "Nagranie zaplanowane, zmień",
+      "recordingOpen": "Nagrywanie, przejdź do nagrania",
+      "recordTime": "Nagraj zakres czasu",
+      "recordTimeRange": "Nagraj zakres czasu, {{range}}",
+      "player": {
+        "label": "Odtwarzacz nagrań",
+        "documentTitle": "{{title}} · Nagranie",
+        "recording": "Nagranie",
+        "ofProfile": "Nagranie profilu {{name}}",
+        "noProgress": "Postęp nie jest zapisywany",
+        "whole": "Całe nagranie",
+        "padding": "Marginesy przed i po są jaśniejsze",
+        "gaps_one": "{{count}} luka zakreskowana",
+        "gaps_few": "{{count}} luki zakreskowane",
+        "gaps_many": "{{count}} luk zakreskowanych",
+        "gaps_other": "{{count}} luki zakreskowanej",
+        "running": "Trwa nagrywanie",
+        "toEdge": "Do bieżącego miejsca",
+        "loading": "Ładowanie „{{title}}”…",
+        "ended": "Koniec nagrania",
+        "again": "Odtwórz ponownie",
+        "gone": "To nagranie już nie istnieje.",
+        "notPlayable": "Tego nagrania nie można odtworzyć na tym urządzeniu.",
+        "filesMissing": "Na serwerze brakuje plików tego nagrania. Nie można go odtworzyć.",
+        "transcodeOff": "To nagranie można odtworzyć na tym urządzeniu tylko z konwersją, a konwersja jest teraz wyłączona na tym serwerze.",
+        "resumeBody": "Zaczęto już oglądać to nagranie.",
+        "resume": "Wznów od {{time}}",
+        "restart": "Od początku",
+        "fromPreRoll": "Od początku nagrania (z marginesem przed)"
+      },
       "seriesPlanned": "Serial zaplanowany",
       "seriesPlannedLabel": "Serial zaplanowany, zmień"
     },
@@ -12222,7 +12636,8 @@
         "action": "Włącz",
         "cancel": "Anuluj"
       },
-      "summaryTimeshift": "Funkcja Timeshift: {{state}}"
+      "summaryTimeshift": "Funkcja Timeshift: {{state}}",
+      "summaryRecordings": "Funkcja nagrywania: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK podnosi wiersz. Przesuń go przyciskami ↑ i ↓, OK odkłada, Wstecz anuluje.",
@@ -12291,13 +12706,137 @@
       "noDay": "Brak danych programowych na ten dzień."
     },
     "recordings": {
+      "title": "Moje nagrania",
+      "count_one": "{{count, number}} nagranie",
+      "count_few": "{{count, number}} nagrania",
+      "count_many": "{{count, number}} nagrań",
+      "count_other": "{{count, number}} nagrania",
+      "scheduledLink": "Zaplanowane",
+      "scheduledCount": "Zaplanowane ({{count, number}})",
+      "newRecording": "Nowe nagranie",
+      "profilesLink": "Nagrania moich profili",
+      "filterLabel": "Filtruj według stanu",
+      "filter": {
+        "all": "Wszystkie",
+        "running": "Nagrywane",
+        "completed": "Gotowe",
+        "incomplete": "Niekompletne",
+        "failed": "Nieudane"
+      },
+      "sortLabel": "Sortowanie",
+      "sort": {
+        "newest": "Od najnowszych",
+        "oldest": "Od najstarszych",
+        "channel": "Kanał",
+        "title": "Tytuł",
+        "size": "Rozmiar",
+        "expiring": "Wkrótce wygasające"
+      },
+      "chooseStart": "Zaznacz",
+      "chooseEnd": "Zakończ zaznaczanie",
+      "chooseClear": "Wyczyść zaznaczenie",
+      "choose": "zaznacz",
+      "chosen_one": "Zaznaczono: {{count, number}} · {{size}}",
+      "chosen_few": "Zaznaczono: {{count, number}} · {{size}}",
+      "chosen_many": "Zaznaczono: {{count, number}} · {{size}}",
+      "chosen_other": "Zaznaczono: {{count, number}} · {{size}}",
+      "bulkLabel": "Zaznaczone nagrania",
+      "bulkMenu": "Działania…",
+      "details": "Szczegóły",
+      "runningTitle": "Trwa nagrywanie",
+      "gridTitle": "Nagrania",
+      "failedTitle": "Nieudane i nienagrane",
+      "more": "Wczytaj więcej",
+      "new": "Nowe",
+      "watched": "Obejrzane",
+      "filesMissing": "Brak plików",
+      "remove": "Usuń",
+      "removeLabel": "Usuń „{{title}}”",
+      "showAll": "Pokaż wszystkie",
+      "stopped": "Nagrywanie zakończone. Nagranie pozostaje zapisane.",
+      "stop": {
+        "continue": "Nagrywaj dalej",
+        "keep": "Tylko zatrzymaj, zachowaj",
+        "question": "Nagrywanie „{{title}}” wciąż trwa. Zatrzymać i zachować nagranie czy także je usunąć?"
+      },
+      "from": "od {{time}}",
+      "titleWithSubtitle": "{{title}} · „{{subtitle}}”",
+      "writingSince": "Nagrywanie: {{range}} · dotąd {{size}}",
+      "cancelledBecause": "Przerwano: {{reason}}",
+      "empty": {
+        "title": "Brak nagrań",
+        "body": "Planuj nagrania w programie TV albo rozpocznij nagrywanie w odtwarzaczu.",
+        "filtered": "Brak nagrań w tym stanie."
+      },
+      "state": {
+        "scheduled": "Zaplanowane",
+        "suspended": "Wstrzymane",
+        "waiting": "Oczekuje na sygnał",
+        "recording": "Nagrywanie",
+        "completed": "Gotowe",
+        "incomplete": "Niekompletne",
+        "failed": "Nieudane",
+        "cancelled": "Przerwane"
+      },
       "kind": {
+        "instant": "Nagranie natychmiastowe",
+        "single": "Pojedyncze",
+        "manual": "Ręczne",
         "rule": "Z reguły nagrywania"
       },
+      "fail": {
+        "quota_full": "Nie nagrano: pamięć konta była pełna.",
+        "server_busy": "Nie nagrano: serwer był zajęty.",
+        "channel_unavailable": "Nie nagrano: kanał był niedostępny.",
+        "source_unreachable": "Nie nagrano: kanał był nieosiągalny.",
+        "source_rejected": "Nie nagrano: źródło nie przyjęło kolejnego połączenia.",
+        "source_encrypted": "Nie nagrano: kanał był zaszyfrowany.",
+        "storage_full": "Nie nagrano: na serwerze nie było wolnego miejsca na nagrania.",
+        "storage_missing": "Nie nagrano: na serwerze brakowało miejsca przechowywania nagrań.",
+        "server_not_running": "Nie nagrano: serwer w tym czasie nie działał.",
+        "unknown": "Nie nagrano."
+      },
       "cancel": {
+        "profile": "zatrzymane przez ciebie",
+        "right_revoked": "odebrano uprawnienie",
+        "channel_deleted": "usunięto kanał",
+        "merged": "scalone z takim samym nagraniem",
         "skipped": "pominięte przez ciebie"
       },
+      "gaps_one": "{{count, number}} luka, łącznie {{minutes, number}} minut",
+      "gaps_few": "{{count, number}} luki, łącznie {{minutes, number}} minut",
+      "gaps_many": "{{count, number}} luk, łącznie {{minutes, number}} minut",
+      "gaps_other": "{{count, number}} luki, łącznie {{minutes, number}} minut",
+      "gapAt": "Od {{from}} do {{to}}: {{reason}}",
+      "gapOpen": "Od {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanał był nieosiągalny.",
+        "source_switched": "Przełączenie na źródło zapasowe.",
+        "source_unreachable": "Kanał był nieosiągalny.",
+        "source_encrypted": "Kanał był zaszyfrowany.",
+        "storage_full": "Na serwerze nie było wolnego miejsca.",
+        "storage_missing": "Brakowało miejsca przechowywania nagrań.",
+        "disk_too_slow": "Nośnik był zbyt wolny.",
+        "server_not_running": "Serwer nie działał.",
+        "stopped_by_admin": "Administrator serwera natychmiast zakończył kanał.",
+        "channel_disabled": "Kanał został wyłączony.",
+        "source_removed": "Źródło kanału zostało usunięte."
+      },
       "retention": {
+        "label": "Przechowuj",
+        "fromEnd": "Liczone od końca nagrania.",
+        "untilDeleted": "do usunięcia",
+        "days_one": "{{count, number}} dzień",
+        "days_few": "{{count, number}} dni",
+        "days_many": "{{count, number}} dni",
+        "days_other": "{{count, number}} dnia",
+        "deleteAt": "Zostanie usunięte: {{date}}",
+        "unlimited": "Zachowane, dopóki go nie usuniesz",
+        "unlimitedOther": "Zachowane do usunięcia",
+        "kept": "Zachowane, dopóki go nie usuniesz",
+        "title": "Zmień okres przechowywania",
+        "auto": "Slouchcat automatycznie usuwa wygasłe nagrania, bo tak to ustawiono.",
+        "saved": "Zapisano okres przechowywania.",
         "keepLast_one": "Zachowaj ostatni odcinek",
         "keepLast_few": "Zachowaj ostatnie {{count, number}} odcinki",
         "keepLast_many": "Zachowaj ostatnie {{count, number}} odcinków",
@@ -12307,10 +12846,240 @@
         "keepAlways_many": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
         "keepAlways_other": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})"
       },
+      "usage": {
+        "title": "Pamięć konta: użyto {{used}} z {{total}}",
+        "label": "Pamięć konta",
+        "you": "Ty",
+        "own": "{{who}}: {{size}}",
+        "others": "Pozostałe profile: {{size}}",
+        "free": "Wolne: {{size}}",
+        "nearlyTitle": "Pamięć konta jest prawie pełna.",
+        "nearly": "Nowe nagrania mogą zostać odrzucone.",
+        "overTitle": "Pamięć konta jest pełna ({{used}} z {{total}}).",
+        "over": "Trwające nagranie zostało dokończone. Nowe nagrania są odrzucane, dopóki znów nie będzie wolnego miejsca."
+      },
+      "delete": {
+        "title": "Usunąć nagranie?",
+        "titleMany": "Usunąć nagrania?",
+        "titleAppointment": "Pominąć to nagranie?",
+        "one": "Usunąć „{{title}}”?",
+        "oneSized": "Usunąć „{{title}}” ({{size}})?",
+        "many_one": "Usunąć {{count, number}} nagranie ({{size}})?",
+        "many_few": "Usunąć {{count, number}} nagrania ({{size}})?",
+        "many_many": "Usunąć {{count, number}} nagrań ({{size}})?",
+        "many_other": "Usunąć {{count, number}} nagrania ({{size}})?",
+        "running": "Nagrywanie „{{title}}” wciąż trwa. Zatrzymać i usunąć?",
+        "final": "Usuniętych nagrań nie można przywrócić.",
+        "owner": "Profil {{name}} nie będzie już widzieć tego nagrania.",
+        "appointment": "Nie nagrywać „{{title}}” ({{when}})?",
+        "confirm": "Usuń",
+        "stopOnly": "Tylko zatrzymaj",
+        "stopAndDelete": "Zatrzymaj i usuń",
+        "keep": "Zachowaj",
+        "notRecord": "Nie nagrywaj",
+        "done": "Usunięto nagranie.",
+        "doneAppointment": "Nagranie nie zostanie wykonane.",
+        "doneMany_one": "Usunięto {{count, number}} nagranie.",
+        "doneMany_few": "Usunięto {{count, number}} nagrania.",
+        "doneMany_many": "Usunięto {{count, number}} nagrań.",
+        "doneMany_other": "Usunięto {{count, number}} nagrania.",
+        "doneSkipped_one": "Usunięto {{count, number}} nagranie. Trwające nagrania ({{running, number}}) pozostają, dopóki nie zostaną zatrzymane.",
+        "doneSkipped_few": "Usunięto {{count, number}} nagrania. Trwające nagrania ({{running, number}}) pozostają, dopóki nie zostaną zatrzymane.",
+        "doneSkipped_many": "Usunięto {{count, number}} nagrań. Trwające nagrania ({{running, number}}) pozostają, dopóki nie zostaną zatrzymane.",
+        "doneSkipped_other": "Usunięto {{count, number}} nagrania. Trwające nagrania ({{running, number}}) pozostają, dopóki nie zostaną zatrzymane."
+      },
+      "detail": {
+        "state": "Stan",
+        "facts": "Informacje",
+        "when": "Kiedy",
+        "length": "Długość",
+        "retention": "Przechowywanie",
+        "origin": "Pochodzenie",
+        "lengthPadded": "{{length}}, w tym {{pre}} min przed i {{post}} min po",
+        "sizeSoFar": "dotąd {{size}}",
+        "play": "Odtwórz",
+        "resume": "Wznów od {{time}}",
+        "fromStart": "Od początku",
+        "retentionAction": "Przechowywanie",
+        "stop": "Zakończ nagrywanie",
+        "delete": "Usuń",
+        "complete": "Nagrano w całości.",
+        "incomplete": "Niekompletne: {{gaps}}.",
+        "noGaps": "Nagrano bez luk",
+        "gapsHatched_one": "{{count, number}} luka zakreskowana",
+        "gapsHatched_few": "{{count, number}} luki zakreskowane",
+        "gapsHatched_many": "{{count, number}} luk zakreskowanych",
+        "gapsHatched_other": "{{count, number}} luki zakreskowanej",
+        "now": "teraz",
+        "legendPadding": "Przed programem i po nim",
+        "legendGap": "Luka",
+        "switched": "O {{time}} przełączono na źródło zapasowe.",
+        "audio": "Dźwięk: {{names}}",
+        "subtitles": "Napisy: {{names}}",
+        "trackUnknown": "nieznane",
+        "original": "Wszystkie ścieżki strumienia głównego są zachowywane. Nagrania są zawsze w oryginalnej jakości.",
+        "notRecordedTitle": "Nie nagrano",
+        "notRecorded": "Napisy {{names}} (osobna ścieżka źródła). Ta ścieżka nie jest częścią nagrania.",
+        "filesMissing": "Na serwerze brakuje plików tego nagrania. Nie można go już odtworzyć.",
+        "quotaReported": "Ty i profil główny dostaliście powiadomienie.",
+        "originInstant": "Nagranie natychmiastowe",
+        "originPlanned": "{{kind}}, zaplanowano {{date}}",
+        "otherTitle": "Nagranie profilu {{name}}",
+        "otherPlay": "Widzisz je jako profil główny. Jeśli je odtworzysz, postęp nie zostanie zapisany ani dla profilu {{name}}, ani dla ciebie."
+      },
       "plan": {
+        "title": "Zaplanuj nagranie",
+        "changeTitle": "Zmień nagranie",
+        "pre": "Margines przed",
+        "post": "Margines po",
+        "standard": "Domyślnie ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_few": "{{count, number}} min",
+        "minutes_many": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Nagranie od {{from}} do {{to}}",
+        "summarySize": "{{range}} · około {{size}}",
+        "summaryUnknown": "{{range}} · rozmiar nieznany",
+        "runningTitle": "Program już trwa.",
+        "running": "Program trwa od {{time}}. Nagrywanie zaczyna się teraz.",
+        "submit": "Zaplanuj nagranie",
+        "fromNow": "Nagraj od teraz",
+        "saved": "Zaplanowano nagranie: „{{title}}”.",
+        "changedSaved": "Zmieniono nagranie.",
+        "cancelRecording": "Anuluj nagranie",
+        "begun": "Margines przed już się rozpoczął. Marginesów przed i po nie można już zmienić.",
+        "past": "Ten program już się skończył.",
+        "noEpg": "Dla tego kanału nie ma danych programowych. Zamiast tego nagraj zakres czasu.",
+        "changed": "Nagranie zmieniło się w międzyczasie. Zamknij okno i spróbuj ponownie.",
+        "quotaFull": "W pamięci konta nie ma wolnego miejsca. Usuń nagrania, aby nagrywać.",
+        "storage": "Na serwerze nie ma teraz gotowej pamięci na nagrania. Administrator serwera może to zmienić.",
         "insteadSeries": "Zamiast tego nagraj serial",
         "insteadTitle": "Zamiast tego nagraj każdą emisję tego tytułu"
       },
+      "manual": {
+        "title": "Nagranie ręczne",
+        "changeTitle": "Zmień nagranie ręczne",
+        "intro": "Jeden kanał i jeden przedział czasu, jednorazowo.",
+        "channelSearch": "Szukaj kanałów",
+        "channel": "Kanał",
+        "chooseChannel": "Wybierz kanał…",
+        "date": "Data",
+        "begin": "Początek",
+        "end": "Koniec",
+        "nextDay": "Nagranie kończy się następnego dnia.",
+        "name": "Nazwa",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Wybierz kanał, datę, początek i koniec."
+      },
+      "scheduled": {
+        "title": "Zaplanowane",
+        "count_one": "{{count, number}} termin",
+        "count_few": "{{count, number}} terminy",
+        "count_many": "{{count, number}} terminów",
+        "count_other": "{{count, number}} terminu",
+        "caption": "Terminy {{day}}",
+        "time": "Godzina",
+        "channel": "Kanał",
+        "programme": "Program",
+        "kind": "Rodzaj",
+        "state": "Stan",
+        "actions": "Działania",
+        "padding": "{{pre}} przed · {{post}} po, min",
+        "noPadding": "bez marginesów",
+        "soon_one": "Start za {{count, number}} min",
+        "soon_few": "Start za {{count, number}} min",
+        "soon_many": "Start za {{count, number}} min",
+        "soon_other": "Start za {{count, number}} min",
+        "warning": "Ostrzeżenie: {{kind}}",
+        "note": "Uwaga: {{kind}}",
+        "edit": "Zmień",
+        "editLabel": "Zmień: „{{title}}”",
+        "cancel": "Anuluj",
+        "cancelLabel": "Anuluj: nie nagrywaj „{{title}}”",
+        "expected": "Przewidywany rozmiar",
+        "about": "około {{size}}",
+        "sizeUnknown": "rozmiar nieznany",
+        "adjusted": "Dopasowano do programu",
+        "adjustedText": "Zmieniono czas: teraz {{now}} zamiast {{before}}",
+        "empty": "Brak zaplanowanych nagrań.",
+        "warned_one": "{{count, number}} termin z ostrzeżeniami",
+        "warned_few": "{{count, number}} terminy z ostrzeżeniami",
+        "warned_many": "{{count, number}} terminów z ostrzeżeniami",
+        "warned_other": "{{count, number}} terminu z ostrzeżeniami",
+        "warnedBody": "Sprawdź, co przeszkadza w nagraniu."
+      },
+      "warnings": {
+        "title": "Konflikty i ostrzeżenia",
+        "count_one": "{{count, number}} uwaga",
+        "count_few": "{{count, number}} uwagi",
+        "count_many": "{{count, number}} uwag",
+        "count_other": "{{count, number}} uwagi",
+        "open": "Zobacz ostrzeżenia",
+        "intro": "Slouchcat nie ma tunerów ani limitu na dostawcę. Dwa nagrania w tym samym czasie to nie konflikt; tutaj widać, co jeszcze przeszkadza w nagraniu.",
+        "affected": "Terminy, których to dotyczy",
+        "tidy": "Uporządkuj nagrania",
+        "otherChannel": "Wybierz inny kanał",
+        "choose": "Wybierz program…",
+        "chooseTitle": "Wybierz program",
+        "chooseSubmit": "Nagraj ten program",
+        "candidates": "Znalezione programy",
+        "noCandidates": "W programie TV nie ma teraz pasującego programu.",
+        "chosen": "Wybrano program. Nagranie podąża za nim.",
+        "ok": "OK",
+        "hidden": "Ukryto uwagę.",
+        "emptyTitle": "Wszystko w porządku.",
+        "empty": "Żadne zaplanowane nagranie nie ma ostrzeżenia.",
+        "toScheduled": "Do zaplanowanych nagrań"
+      },
+      "warningKind": {
+        "quota": "Przydział",
+        "storage": "Pamięć serwera",
+        "server_busy": "Serwer zajęty",
+        "channel_gone": "Kanał niedostępny",
+        "programme_gone": "Nie ma już w programie",
+        "single_stream": "Tylko jedno połączenie",
+        "overlap": "Nakładanie się",
+        "duplicate": "Zaplanowane dwukrotnie",
+        "time_changed": "Zmieniony czas",
+        "dst_gap": "Czas letni i zimowy"
+      },
+      "warning": {
+        "quota": "Przydział konta prawdopodobnie nie wystarczy. Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
+        "quotaBytes": "Przydział konta prawdopodobnie nie wystarczy (wolne: {{free}}, potrzebne: {{needed}}). Jeśli przy starcie nie będzie dość wolnego miejsca, nagranie nie zostanie wykonane, a ty dostaniesz powiadomienie.",
+        "storage": "Na serwerze kończy się miejsce na nagrania. W nagraniu może powstać luka. Administrator serwera został poinformowany.",
+        "server_busy": "Na serwerze zaplanowano już w tym czasie wiele nagrań. Jeśli zabraknie miejsca, to nagranie nie zostanie wykonane.",
+        "channel_gone": "Kanał {{channel}} nie jest już dostępny. Nagranie nie może się rozpocząć.",
+        "programme_gone": "Programu „{{title}}” nie ma już w ramówce kanału {{channel}} ({{date}}). Nagranie i tak odbędzie się o dawnej porze.",
+        "ambiguous": "Program się zmienił i nie można jednoznacznie odnaleźć „{{title}}”. Nagranie odbędzie się o dawnej porze.",
+        "single_stream": "To źródło pozwala teraz tylko na jedno połączenie. Jeśli w czasie nagrania będzie odbierany inny kanał z tego źródła, nic nie zostanie nagrane.",
+        "overlap": "„{{title}}” nakłada się na inne nagranie. Oba zostaną nagrane.",
+        "overlapWith": "„{{title}}” i „{{other}}” ({{otherRange}}) nakładają się. Oba zostaną nagrane.",
+        "duplicate": "Program „{{title}}” jest już zaplanowany.",
+        "duplicateWith": "Program „{{title}}” jest już zaplanowany ({{when}}, {{channel}}).",
+        "time_changed": "Nowy czas po zmianie programu: {{range}}. Dopasowano.",
+        "time_changedFrom": "Nowy czas po zmianie programu: {{range}}, wcześniej początek o {{before}}. Dopasowano.",
+        "dst_gap": "Czas tego nagrania przypada na zmianę czasu na letni lub zimowy. Nagranie obejmie {{range}} według nowego czasu."
+      },
+      "profiles": {
+        "title": "Nagrania moich profili",
+        "intro": "Tutaj widać nagrania profili z ograniczeniem wiekowym. Nagrania profili bez ograniczenia wiekowego pozostają prywatne.",
+        "toProfiles": "Profile",
+        "noPlay": "Aby je odtwarzać, twój profil sam musi mieć dostęp do telewizji na żywo.",
+        "noPlayBody": "Możesz je jednak przeglądać i usuwać, aby zwolnić pamięć.",
+        "scheduled_one": "Zaplanowane: {{count, number}}",
+        "scheduled_few": "Zaplanowane: {{count, number}}",
+        "scheduled_many": "Zaplanowane: {{count, number}}",
+        "scheduled_other": "Zaplanowane: {{count, number}}",
+        "caption": "Nagrania profilu {{name}}",
+        "plannedCaption": "Zaplanowane terminy profilu {{name}}",
+        "noRecordings": "Profil {{name}} nie ma nagrań.",
+        "noScheduled": "Brak terminów.",
+        "readOnly": "Plany może zmieniać tylko sam profil {{name}}.",
+        "empty": "Profile {{names}} nie mają nagrań.",
+        "playLabel": "Odtwórz „{{title}}”",
+        "deleteLabel": "Usuń „{{title}}”"
+      },
+      "sizeSoFar": "dotąd {{size}}",
       "series": {
         "stack_one": "{{title}} · {{count, number}} odcinek",
         "stack_few": "{{title}} · {{count, number}} odcinki",

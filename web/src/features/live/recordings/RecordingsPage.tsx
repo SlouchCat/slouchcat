@@ -205,14 +205,11 @@ export function RecordingsPage() {
         : []),
     ];
     const size = row.bytes !== undefined ? gb(row.bytes, language) : undefined;
+    // The time, then the size and the retention each on a line of their own: a card of 390 px cuts
+    // none of them (review R1, N2).
     const time = writing
-      ? t('live.recordings.writingSince', {
-          range: coreRange(t, row, language),
-          size: size ?? gb(0, language),
-        })
-      : [shortDate(row.start, language), duration(t, coreMinutes(row, now)), size]
-          .filter(Boolean)
-          .join(' · ');
+      ? coreRange(t, row, language)
+      : [shortDate(row.start, language), duration(t, coreMinutes(row, now))].join(' · ');
     const progress = writing
       ? row.end !== undefined && row.end > row.start
         ? Math.min(100, Math.max(0, ((now - row.start) / (row.end - row.start)) * 100))
@@ -230,7 +227,15 @@ export function RecordingsPage() {
           progress={progress}
           writing={writing ? t('live.recordings.state.recording') : undefined}
           badges={badges}
-          note={writing ? undefined : retentionText(t, row.retention, language)}
+          // The size on a line of its own with the retention: the line of the time is cut on a
+          // phone (review N2).
+          note={
+            writing
+              ? [t('live.recordings.sizeSoFar', { size: size ?? gb(0, language) })]
+              : [size, retentionText(t, row.retention, language)].filter((line): line is string =>
+                  Boolean(line),
+                )
+          }
           actionLabel={choosing ? t('live.recordings.choose') : t('live.recordings.details')}
           href={paths.liveRecording(row.id)}
           focusKey={`live-rec-${row.id}`}

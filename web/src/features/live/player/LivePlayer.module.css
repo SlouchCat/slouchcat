@@ -624,13 +624,41 @@
   background-color: var(--sc-color-bg-elevated);
 }
 
-/* The recording button (stage 5, 14 section 4.10): «Nimmt auf» in the colour of a recording, the
-   dot of «Geplant» in it too; the word stands beside the dot, never the colour alone. */
+/* The recording button (stage 5, 14 sections 4.10 and 6.12): always on a ground of its own, so its
+   word stays readable over any picture, and always with its word, never the dot alone (also below
+   1024 px, where the other buttons give up theirs). «Aufnehmen» outlined in the colour of a
+   recording, «Geplant» filled light with the red dot, «Nimmt auf» filled red with dark text. */
 .record {
   display: contents;
 }
 
-.record[data-record='running'] button,
-.record[data-record='planned'] svg {
+.toolbar .record button {
+  border: 1px solid var(--sc-color-live-record-base);
+  background-color: var(--sc-color-bg-overlay);
+  color: var(--sc-color-text-primary);
+}
+
+.toolbar .record button svg {
   color: var(--sc-color-live-record-base);
+}
+
+.toolbar .record[data-record='planned'] button {
+  background-color: var(--sc-color-text-primary);
+  color: var(--sc-color-bg-base);
+}
+
+.toolbar .record[data-record='running'] button,
+.toolbar .record[data-record='running'] button svg {
+  background-color: var(--sc-color-live-record-base);
+  color: var(--sc-color-live-record-on);
+}
+
+.toolbar .record[data-record='running'] button svg {
+  background-color: transparent;
+}
+
+@media (hover: hover) {
+  .toolbar .record[data-record='off'] button:hover:not(:disabled) {
+    background-color: var(--sc-color-surface-2);
+  }
 }

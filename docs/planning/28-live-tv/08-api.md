@@ -153,6 +153,18 @@ ihrer ersten Stufe, und die Verträglichkeitsregel für `x-clients` gilt ab dann
 | GET | `/live/warnings` | `listLiveRecordingWarnings` | Konflikte und Warnungen der eigenen Termine | L + A | LS-12, LS-01 Band, LS-11 | 5 |
 | GET | `/live/profile-recordings` | `listProfileLiveRecordings` | Übersicht je Profil mit Altersgrenze (Name, Zahl, Grösse, Zahl der geplanten Termine, E-28-43 (B)); die Aufnahmen kommen über `listLiveRecordings?profileId=` (RD-28) | H, auch ohne L (A-12, 3.5) | LS-14, LS-08 Karte | 5 |
 
+**So gebaut (Stufe 5, Vertrag 1.52.0, 1. Dezember 2026):** die elf Operationen oben, dazu `getProfileLiveUsage`
+(2.11) und `deleteLiveOrphanRecordingFiles` (2.10); alle neuen Felder freiwillig. Ohne die Teile der Stufe 6:
+kein `?skip` an `deleteLiveRecording`, kein Parameter `ruleId` an `listLiveRecordings`, kein Antwortteil `series`.
+Auslegungen der Bau-Session (nicht Marcos Wort), weil dieses Papier keine Form nennt: `getLiveRecordingUsage` nimmt
+`profileId` (LS-14, A-12); `createLiveRecording` antwortet `LiveRecordingCreated {recording, warnings}`;
+`listLiveRecordingWarnings` antwortet `{items: [{recording, warnings}], total}`; `deleteLiveRecordings` ohne Recht
+«Aufnahmen» (und ohne den Fall von LS-14) ist dasselbe 404 wie eine unbekannte Aufnahme, sonst nennt `skipped`
+laufende (`running`) und fremde oder unbekannte Kennungen gleich (`not_found`). Additiv nachgetragen:
+`listLiveStorageCandidates?role=` (ohne die Rolle `recordings` wäre der Ort im Testbetrieb nicht wählbar),
+`LiveMergePreview.scheduledMoved` mit dem Grund `recording` (3.8), `LiveRunning.recordingsActive` und die Bytes des
+Orts in `LiveResources`; mit dem achten Nachtrag zu Frage 37 die Glocke `live_channel_gone`.
+
 ### 2.5 Regeln (Serie, wiederkehrend; Stufe 6)
 
 | Methode | Pfad | `operationId` | Zweck | Recht | Seite | St. |
@@ -807,8 +819,7 @@ LiveRecordingCreate:
     kind: {type: string, enum: [instant, single, manual]}
     channelId: {type: integer, format: int64, description: instant and manual.}
     programmeRef: {$ref: "#/components/schemas/LiveProgrammeRef"}     # single
-    until: {type: string, enum: [programme_end, minutes, until_stopped], description: instant.}
-    minutes: {type: integer, enum: [30, 60]}
+    until: {type: string, enum: [programme_end, until_stopped], description: instant. No fixed durations (X-1).}
     start: {type: integer, format: int64, description: manual, UTC ms (the client converts the local form time).}
     end: {type: integer, format: int64}
     name: {type: string, maxLength: 200, description: manual.}
@@ -906,6 +917,21 @@ Termin eines solchen Profils: 404 wie fremd (nur lesend). Antwort 204; Dateien e
 
 **Fehler der Gruppe:** 404, 409 `live_conflict`, 422 (`validation_failed`, `live_programme_past`, `live_no_epg`),
 503 `live_storage_unavailable` (Sofortaufnahme, Speicherort fehlt), 507 `live_quota_full`, `live_storage_full`.
+
+**Keine festen Dauern** (achter Nachtrag zu Frage 37, 1. Dezember 2026, X-1, Wortlaut der Option: «Keine festen
+Dauern»): Die Sofortaufnahme kennt nur «bis Sendungsende» und «bis ich stoppe», kein `minutes`; der Entwurf oben ist
+entsprechend nachgeführt (vorher `until: minutes` mit `minutes: 30 | 60`, gegen `11` 1 und `14` LD-04).
+
+**So gebaut (Stufe 5, Vertrag 1.52.0, 1. Dezember 2026):** wie der Entwurf, mit diesen Abweichungen. Werte nur mit
+Erzeuger (Z-1, ADR 0009): `kind` ohne `rule`, `cancelReason` ohne `skipped`, `retention.mode` ohne `keep_last` und
+ohne `keepLast`, kein `ruleId`; `LiveWarningKind` mit `single_stream` (K-7, eine Quelle mit nur einer Verbindung) und
+ohne `no_right` (K-6 hat keinen Erzeuger). Nach `07` 3.9 dazu der Fehlgrund `source_rejected` und der Lückengrund
+`source_removed` (Z-13). `until` fehlt: mit laufender Sendung «bis Sendungsende», sonst «bis ich stoppe»; ohne
+Angabe von Vor- und Nachlauf hat eine manuelle Aufnahme keinen (Z-7), Einzel- und Sofortaufnahme bekommen den Standard
+der Verwaltung. Eine manuelle Aufnahme dauert höchstens 24 Stunden, darüber 422 (Z-9). Spuren ausserhalb des TS
+stehen als `outOfStreamTracks` (nur `subtitles`, mit Sprache) an `LiveRecording`, `LiveSession` und an der
+Senderquelle (Z-17, E-28-44 (a)). Ohne Ort «Aufnahmen» oder mit Ort «fehlt» antwortet die Sofortaufnahme 503
+`live_storage_unavailable`, ein Termin schlägt beim Start mit `storage_missing` fehl (Z-24).
 
 ### 3.6 Regeln und Erinnerungen
 

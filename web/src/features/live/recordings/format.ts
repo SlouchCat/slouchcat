@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { formatBytes, formatRuntime } from '@/lib/format';
+import { formatBytes } from '@/lib/format';
 import { clockOf, MINUTE } from '../time';
 import {
   isRunningState,
@@ -22,6 +22,13 @@ export const shortDate = (ms: number, language: string) =>
     ms,
   );
 
+/**
+ * «Di., 2.12., 20:05» of an appointment: a fixed date with the weekday and the time, never «Morgen»,
+ * so a sentence such as «Aufnahme … am {{when}} nicht machen?» reads in every language.
+ */
+export const appointmentWhen = (ms: number, language: string) =>
+  `${shortDate(ms, language)}, ${clockOf(ms, language)}`;
+
 /** «Freitag, 4. Dezember 2026» of a moment. */
 export const longDate = (ms: number, language: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'full' }).format(ms);
@@ -43,8 +50,12 @@ export function coreMinutes(row: Pick<LiveRecordingBrief, 'start' | 'end'>, now:
   return Math.max(0, Math.round((end - row.start) / MINUTE));
 }
 
-/** «1 Std. 42 Min.» of minutes. */
-export const duration = (t: TFunction, minutes: number) => formatRuntime(t, minutes);
+/**
+ * «102 Min.» of minutes, as the guide and the details of live TV write a length (live.epg.duration;
+ * review N3: not «1 h 42 min» beside «90 Min.»).
+ */
+export const duration = (t: TFunction, minutes: number) =>
+  t('live.epg.duration', { minutes: Math.round(minutes) });
 
 /** The word of a state (LS-08 filter, LS-09 badge, LS-11 column). */
 export function stateWord(t: TFunction, state: LiveRecordingState): string {

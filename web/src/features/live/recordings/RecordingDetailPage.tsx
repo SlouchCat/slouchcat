@@ -23,7 +23,7 @@ import {
   SpatialPage,
   StationLogo,
 } from '@/ui';
-import { RecordingTimeline, StatusRegion, useStatusMessage } from '@/ui/aria';
+import { RecordingTimeline } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
 import { programmeImage } from '../programmes';
@@ -31,7 +31,7 @@ import { ruleOrigin } from '../rules/format';
 import { scheduledPath } from '../rules/search';
 import { clockOf, MINUTE } from '../time';
 import { useNow } from '../useNow';
-import { isRunningState, recordingQuery, useStopRecording, type LiveRecording } from './api';
+import { isRunningState, recordingQuery, type LiveRecording } from './api';
 import {
   cancelText,
   coreMinutes,
@@ -93,8 +93,6 @@ export function RecordingDetailPage() {
   const other = data?.ownedByOtherProfile;
   const goBack = useGoBack(other ? paths.liveRecordingProfiles : paths.liveRecordings());
   const retention = useRetentionDialog();
-  const stop = useStopRecording();
-  const [message, say] = useStatusMessage();
   const remove = useDeleteDialog(() => goBack());
 
   if (isApiError(recording.error, 404)) return <LiveNotFound />;
@@ -146,16 +144,19 @@ export function RecordingDetailPage() {
                 ownerName: other?.profileName,
               })
             }
+            // «Aufnahme beenden» asks first, as everywhere: keep recording, stop and keep it, or
+            // delete it as well (reviews M4 and R3).
             onStop={() =>
-              stop.mutate(data.id, {
-                onSuccess: () => say(t('live.recordings.stopped')),
-                onError: (cause) => say(problemMessage(t, cause), 'danger'),
+              remove.ask({
+                kind: 'stop',
+                id: data.id,
+                title: data.title,
+                ownerName: other?.profileName,
               })
             }
-            stopping={stop.isPending}
+            stopping={false}
           />
         )}
-        <StatusRegion message={message} />
         {retention.status}
         {remove.status}
         {retention.dialog}

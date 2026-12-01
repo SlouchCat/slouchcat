@@ -320,9 +320,11 @@ func TestUDPSpoofedSenderAndFlood(t *testing.T) {
 	if err := s.Flood(flood); err != nil {
 		t.Fatal(err)
 	}
-	u.waitFor(t, "flood counted", 5*time.Second, func() bool { return u.r.Stats().Flood > 0 })
-	time.Sleep(500 * time.Millisecond)
-	after := u.r.Stats()
+	// A loaded machine leaves datagrams in the queue of the shared socket that the receiver did
+	// not take in time; they count as flood at its next tick (once a second), so the test waits
+	// for the count, not for a fixed time.
+	var after UDPStats
+	u.waitFor(t, "half the flood counted", 5*time.Second, func() bool { after = u.r.Stats(); return after.Flood >= flood/2 })
 	accepted := (after.Datagrams - before.Datagrams) * 1316
 	if after.Flood < flood/2 || accepted > 1_000_000+2*1_000_000 {
 		t.Errorf("flood: %d dropped (%d bytes), %d bytes accepted", after.Flood, after.FloodBytes, accepted)

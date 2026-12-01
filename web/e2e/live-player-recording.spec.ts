@@ -374,3 +374,59 @@ test('LS-10: a recording without its files does not play and says why @keyboard'
   await expectFocusOn(page, page.getByRole('button', { name: 'Zurück' }));
   expect(server.creates).toBe(0);
 });
+
+// ---- Corrections after the design review of stage 5 (review-5-design-web) --------------------
+
+test('LS-10 offers the third start «Ab Aufnahmebeginn (mit Vorlauf)» (M7) @keyboard', async ({
+  page,
+}) => {
+  const server = new Server(
+    detail({
+      actions: { ...actions, resume: true },
+      progress: { positionMs: 300_000, watched: false },
+    }),
+    300,
+  );
+  await open(page, server);
+  const question = page.getByRole('dialog', { name: 'Testsendung Alpha' });
+  await expect(question.getByRole('button')).toHaveText([
+    'Weiter ab 5:00',
+    'Von vorne',
+    'Ab Aufnahmebeginn (mit Vorlauf)',
+    'Abbrechen',
+  ]);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expectFocusOn(
+    page,
+    question.getByRole('button', { name: 'Ab Aufnahmebeginn (mit Vorlauf)' }),
+  );
+  await page.keyboard.press('Enter');
+  await playing(page);
+  // From the first picture of the list, before the programme (its two minutes of pre-roll).
+  await expect.poll(() => seconds(page)).toBeLessThan(30);
+});
+
+test('LS-10 on a phone: the line above the timeline names the gap (N1)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const server = new Server(detail());
+  await open(page, server);
+  await playing(page);
+  await page.mouse.move(100, 300);
+  const line = page.getByText('1 Lücke schraffiert', { exact: true });
+  await expect(line).toBeVisible();
+  expect(await line.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
+test('LS-10 at 768 px: the line of a running recording fits (N1)', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const server = new Server(detail({ state: 'recording' }));
+  server.running = true;
+  await open(page, server);
+  await playing(page);
+  await page.mouse.move(100, 300);
+  // The chip says it runs; the line names the parts, whole.
+  const line = page.getByText('Vorlauf und Nachlauf heller · 1 Lücke schraffiert', { exact: true });
+  await expect(line).toBeVisible();
+  expect(await line.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});

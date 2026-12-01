@@ -331,6 +331,9 @@ test('LA-01: the deferred channel, the cost of the precaution and more than half
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Streams öffnen' })).toBeVisible();
   await expect(page.getByText('2 Eingänge ohne Zuschauer')).toBeVisible();
+  // The counter of preloads skipped for lack of room, next to the precaution (AK-L-361, X-3).
+  await expect(page.getByText('Vorladen mangels Platz unterlassen')).toBeVisible();
+  await expect(page.getByText('7-mal seit dem Serverstart')).toBeVisible();
   await expect(
     page.getByText(
       'Dauerhaft und nach Zeitplan empfangene Sender belegen mehr als die Hälfte der Eingänge.',

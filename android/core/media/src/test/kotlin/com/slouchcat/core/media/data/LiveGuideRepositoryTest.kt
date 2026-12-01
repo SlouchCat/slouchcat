@@ -231,4 +231,20 @@ class LiveGuideRepositoryTest {
         assertTrue(n.take(8).all { it.inboxKind.isRecording } && n[9].inboxKind.isRecording)
         assertFalse(n[8].inboxKind.isRecording)
     }
+
+    /** Eighth amendment to question 37: a deleted channel cancelled appointments; the entry leads to the recordings. */
+    @Test
+    fun theEntryOfADeletedChannelLeadsToTheRecordings() {
+        val page = com.slouchcat.core.api.generated.infrastructure.Serializer.kotlinxSerializationJson.decodeFromString(
+            NotificationPage.serializer(),
+            """{"notifications":[
+              {"id":1,"kind":"live_channel_gone","createdAt":"2026-11-30T19:55:00Z","live":{"ref":"01JREC1","channelId":3,"channelName":"Testsender 3","count":2}}
+            ],"total":1,"offset":0,"limit":50,"unread":1}""",
+        )
+        val n = page.notifications.single()
+        assertEquals(InboxKind.LiveChannelGone, n.inboxKind)
+        assertEquals(LiveInboxTarget.Recordings, n.liveTarget())
+        assertTrue(n.inboxKind.isRecording)
+        assertEquals(2, n.live?.count)
+    }
 }

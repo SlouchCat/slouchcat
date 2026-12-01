@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -297,7 +298,7 @@ private fun entryTitle(entry: Notification): String {
         InboxKind.LiveReminder, InboxKind.LiveReminderDropped, InboxKind.LiveScheduleMoved -> return liveTitle(entry)
         InboxKind.LiveRecordingMoved, InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete, InboxKind.LiveRecordingFailed,
         InboxKind.LiveRecordingRejected, InboxKind.LiveQuotaRejectedProfile, InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict,
-        InboxKind.LiveRecordingDeleted, InboxKind.ProfilePinChanged,
+        InboxKind.LiveRecordingDeleted, InboxKind.ProfilePinChanged, InboxKind.LiveChannelGone,
         -> return recordingTitle(entry)
         InboxKind.Other -> return stringResource(R.string.notifications_otherBody)
         InboxKind.Episode, InboxKind.Wish -> Unit
@@ -327,6 +328,7 @@ private fun entryContext(entry: Notification): String {
         InboxKind.LiveScheduleConflict -> return stringResource(R.string.notifications_live_schedule_conflict)
         InboxKind.LiveRecordingDeleted -> return stringResource(R.string.notifications_live_recording_deleted)
         InboxKind.ProfilePinChanged -> return stringResource(R.string.notifications_profile_pin_changed)
+        InboxKind.LiveChannelGone -> return stringResource(R.string.notifications_live_channel_gone)
         InboxKind.Other -> return stringResource(R.string.notifications_other)
         InboxKind.Episode, InboxKind.Wish -> Unit
     }
@@ -401,6 +403,11 @@ private fun recordingTitle(entry: Notification): String {
         InboxKind.LiveScheduleConflict -> stringResource(R.string.notifications_live_scheduleConflict, title)
         InboxKind.LiveRecordingDeleted -> stringResource(R.string.notifications_live_recordingDeleted, title)
         InboxKind.ProfilePinChanged -> stringResource(R.string.notifications_live_pinChanged)
+        // A deleted channel cancelled appointments (eighth amendment to question 37), as many as the entry says.
+        InboxKind.LiveChannelGone -> {
+            val count = live?.count ?: 1
+            pluralStringResource(R.plurals.notifications_live_channelGone, count, count, live?.channelName.orEmpty())
+        }
         else -> title
     }
 }

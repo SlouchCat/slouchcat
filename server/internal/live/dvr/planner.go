@@ -232,7 +232,9 @@ func (s *Service) put(e *planEntry, replace bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if old, ok := s.entries[e.rec.ID]; ok {
-		if old.phase != phasePlanned || old.busy || !replace {
+		// A running entry stays; and a row read before the newest change never replaces the entry of
+		// that change (two Replan at once, the older read last: RD-15).
+		if old.phase != phasePlanned || old.busy || !replace || old.rec.Rev > e.rec.Rev {
 			return
 		}
 		if old.rec.Rev == e.rec.Rev && old.endAt.Equal(e.endAt) && old.openAt.Equal(e.openAt) {
@@ -477,8 +479,24 @@ func (s *Service) done(e *planEntry) {
 // one the recording fails before the hold and no reception opens) and the hold «Aufnahme». When
 // writing is due already, it begins at once.
 func (s *Service) open(ctx context.Context, e *planEntry) {
+	s.opens.Add(1)
 	if err := s.hold(ctx, e); err != nil {
+		if errors.Is(err, errRetry) {
+			// The failed state could not be written: try again after a pause, never on every tick.
+			s.mu.Lock()
+			e.at = s.o.Clock.Now().Add(blockedRetry)
+			s.mu.Unlock()
+			s.done(e)
+			return
+		}
 		s.finishEntry(e)
+		if errors.Is(err, errStale) {
+			// The row changed after the entry was planned (another rev or state): plan what it is
+			// now, so a moved appointment still runs at its new time (RD-15).
+			if err := s.Replan(ctx, e.rec.ID); err != nil {
+				s.o.Logger.WarnContext(ctx, "replan live recording", "recording_id", e.rec.ID, "err", err)
+			}
+		}
 		return
 	}
 	if !s.o.Clock.Now().Before(e.writeAt) {
@@ -498,8 +516,7 @@ func (s *Service) hold(ctx context.Context, e *planEntry) error {
 		return err
 	}
 	if reason, ok := s.startable(ctx, e); !ok {
-		s.failScheduled(ctx, row, reason)
-		return errStale
+		return s.cannotStart(ctx, e, row, reason)
 	}
 	st, err := s.o.Streams.Hold(ctx, e.rec.ID, e.rec.ChannelID)
 	s.mu.Lock()
@@ -509,7 +526,9 @@ func (s *Service) hold(ctx context.Context, e *planEntry) error {
 	}
 	s.mu.Unlock()
 	if err != nil {
-		s.failScheduled(ctx, row, FailReasonOf(err))
+		if ferr := s.cannotStart(ctx, e, row, FailReasonOf(err)); errors.Is(ferr, errRetry) {
+			return ferr
+		}
 		return err
 	}
 	s.mu.Lock()
@@ -518,7 +537,30 @@ func (s *Service) hold(ctx context.Context, e *planEntry) error {
 	return nil
 }
 
-var errStale = errors.New("dvr: appointment changed")
+var (
+	errStale = errors.New("dvr: appointment changed")
+	// errFailed: the appointment cannot start and failed: its entry goes and is not planned again.
+	errFailed = errors.New("dvr: appointment cannot start")
+	// errRetry: the appointment cannot start, but the write of its failed state was refused (the
+	// database): the entry stays and tries again after blockedRetry, never on every tick.
+	errRetry = errors.New("dvr: failed state not written")
+)
+
+// cannotStart ends an entry that cannot start for reason. An appointment fails with its message
+// (errFailed, or errRetry when that write was refused). A recording that ran when the server
+// stopped and cannot continue (its channel or stream is gone, 11 3.7) ends at once: the time since
+// its saved stand is a gap «server_not_running», then «incomplete», or «failed» with reason without
+// a part, with its message; it never stays «recording» without a writer.
+func (s *Service) cannotStart(ctx context.Context, e *planEntry, row liveq.LiveRecording, reason Reason) error {
+	if e.resume {
+		s.endWithGap(ctx, row, e.from, s.o.Clock.Now(), reason)
+		return errFailed
+	}
+	if !s.failScheduled(ctx, row, reason) {
+		return errRetry
+	}
+	return errFailed
+}
 
 // startable checks the channel and, for a new recording, the location (K-4, Z-24, 11 8.3: below
 // the reserve no new recording).
@@ -565,7 +607,7 @@ func (s *Service) begin(ctx context.Context, e *planEntry) {
 		e.stream.Release()
 		row, gerr := s.read.DvpGet(ctx, e.rec.ID)
 		if gerr == nil {
-			s.failScheduled(ctx, row, FailReasonOf(err))
+			_ = s.cannotStart(ctx, e, row, FailReasonOf(err)) // a resumed one ends with its gap (O-A)
 		}
 		s.finishEntry(e)
 		return
@@ -650,19 +692,21 @@ func (s *Service) rejected(ctx context.Context, id string, reason Reason) {
 	}
 }
 
-// failScheduled lets an appointment that cannot start fail with reason and its message.
-func (s *Service) failScheduled(ctx context.Context, row liveq.LiveRecording, reason Reason) {
+// failScheduled lets an appointment that cannot start fail with reason and its message; false when
+// the write was refused.
+func (s *Service) failScheduled(ctx context.Context, row liveq.LiveRecording, reason Reason) bool {
 	n, err := s.ended(ctx, row, StateFailed, func(q *liveq.Queries) (int64, error) {
 		return q.DvpFailScheduled(ctx, liveq.DvpFailScheduledParams{FailReason: nstr(string(reason)),
 			Now: nint(s.o.Clock.Now().UnixMilli()), ID: row.ID})
 	})
 	if err != nil {
 		s.o.Logger.WarnContext(ctx, "live recording failed", "recording_id", row.ID, "err", err)
-		return
+		return false
 	}
 	if n == 1 {
 		s.note(ctx, noteOf(NoteFailed, row, reason))
 	}
+	return true
 }
 
 // finishEntry removes e after its last action.
@@ -803,8 +847,8 @@ func failReasonOfGap(r Reason, gaps []liveq.LiveRecordingGap) Reason {
 		r = Reason(gaps[len(gaps)-1].Reason)
 	}
 	switch r {
-	case FailSourceRejected:
-		return FailSourceRejected
+	case FailSourceRejected, FailChannelUnavailable, FailServerBusy:
+		return r
 	case GapStorageFull:
 		return FailStorageFull
 	case GapStorageMissing:
@@ -822,8 +866,14 @@ func failReasonOfGap(r Reason, gaps []liveq.LiveRecordingGap) Reason {
 // (11 3.7): the gap «server_not_running» from its saved stand to its end, then «incomplete» (or
 // «failed» without a part).
 func (s *Service) endAfterRestart(ctx context.Context, row liveq.LiveRecording, rv Recovered) {
+	s.endWithGap(ctx, row, rv.From, recordingOf(row).WriteEnd(), GapServerNotRunning)
+}
+
+// endWithGap ends a recording that ran when the server stopped at end: the gap «server_not_running»
+// from its saved stand from (its start without one) to end, then «incomplete» with a part, «failed»
+// with reason without one (11 3.7), with its message.
+func (s *Service) endWithGap(ctx context.Context, row liveq.LiveRecording, from, end time.Time, reason Reason) {
 	r := recordingOf(row)
-	from, end := rv.From, r.WriteEnd()
 	if from.IsZero() {
 		from = r.WriteStart()
 	}
@@ -831,11 +881,8 @@ func (s *Service) endAfterRestart(ctx context.Context, row liveq.LiveRecording, 
 		seq, err := s.write.DvwNextGap(ctx, r.ID)
 		if err == nil {
 			var after sql.NullInt64
-			if rv.Parts > 0 {
-				parts, _ := s.read.DvpPartRows(ctx, r.ID)
-				if len(parts) > 0 {
-					after = nint(parts[len(parts)-1].Seq)
-				}
+			if parts, _ := s.read.DvpPartRows(ctx, r.ID); len(parts) > 0 {
+				after = nint(parts[len(parts)-1].Seq)
 			}
 			err = s.write.DvwOpenGap(ctx, liveq.DvwOpenGapParams{RecordingID: r.ID, Seq: seq, StartedAt: from.UnixMilli(),
 				Reason: string(GapServerNotRunning), AfterPart: after})
@@ -847,5 +894,5 @@ func (s *Service) endAfterRestart(ctx context.Context, row liveq.LiveRecording, 
 			s.o.Logger.WarnContext(ctx, "live recording gap after restart", "recording_id", r.ID, "err", err)
 		}
 	}
-	s.finish(ctx, r.ID, end, Result{Reason: GapServerNotRunning}, "")
+	s.finish(ctx, r.ID, end, Result{Reason: reason}, "")
 }

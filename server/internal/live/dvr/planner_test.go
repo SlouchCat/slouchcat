@@ -174,3 +174,114 @@ func TestDvrPlanRestart(t *testing.T) {
 	r.waitState(missed, model.LiveRecStateIncomplete)
 	r.waitState(runFuture, model.LiveRecStateIncomplete)
 }
+
+// O-1 (wire review): two Replan at once where the older read arrives last keep the newer rev in
+// the planner (RD-15).
+func TestDvrPlanReplanKeepsNewerRev(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	ctx := t.Context()
+	s := r.session(1)
+	c := r.manual(s, dvwT0.Add(time.Hour), dvwT0.Add(2*time.Hour), 0, 0)
+	post := 5
+	u, err := r.svc.Update(ctx, s, c.Recording.ID, model.LiveRecordingUpdate{PostMinutes: &post})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.PutStale(ctx, c.Recording.ID, int64(c.Recording.Rev)); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.svc.PlannedRev(c.Recording.ID); got != int64(u.Rev) {
+		t.Fatalf("planned rev %d, want the newer %d", got, u.Rev)
+	}
+}
+
+// O-1 (wire review): an entry whose row changed meanwhile (another rev, new times, the Replan of
+// the change lost) finds that at «Empfang öffnen» and plans the row anew: the appointment runs at
+// its new time instead of not at all.
+func TestDvrPlanStaleOpenReplans(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	start := dvwT0.Add(5 * time.Minute)
+	c := r.manual(r.session(1), start, start.Add(time.Hour), 0, 0)
+	moved := dvwT0.Add(8 * time.Minute)
+	r.exec(`UPDATE live_recordings SET core_start = ?, core_end = ?, rev = rev + 1 WHERE id = ?`, moved.UnixMilli(),
+		moved.Add(time.Hour).UnixMilli(), c.Recording.ID)
+	for r.clock.Now().Before(moved) {
+		r.pass(10 * time.Second)
+		// The stale open drops its entry and plans the row anew in the same action: wait for both.
+		dvwWait(t, "the actions of the planner", func() bool { return !r.svc.Busy() && r.svc.PlannedRev(c.Recording.ID) != -1 })
+		if r.held(c.Recording.ID) && r.clock.Now().Before(moved.Add(-time.Minute)) {
+			t.Fatalf("held at %v, before the new time", r.clock.Now())
+		}
+	}
+	dvwWait(t, "the hold at the new time", func() bool { return r.held(c.Recording.ID) })
+	r.waitState(c.Recording.ID, model.LiveRecStateWaiting)
+}
+
+// M-1 and its follow-up (review of the amendments): an appointment that cannot start (here its
+// channel is disabled) fails; when even that write fails (the database refuses), the planner tries
+// again after a pause (blockedRetry), never on every tick, and once the database takes it the
+// appointment ends «failed» with its message.
+func TestDvrPlanFailedStartNoLoop(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	c := r.manual(r.session(1), dvwT0.Add(time.Minute), dvwT0.Add(time.Hour), 0, 0)
+	r.exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 1`)
+	r.exec(`CREATE TRIGGER dvp_refuse_failed BEFORE UPDATE OF state ON live_recordings WHEN NEW.state = 'failed'
+		BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`)
+	r.pass(time.Minute)
+	dvwWait(t, "the actions of the planner", func() bool { return !r.svc.Busy() })
+	for range 20 {
+		r.pass(time.Second)
+		dvwWait(t, "the actions of the planner", func() bool { return !r.svc.Busy() })
+	}
+	if n := r.svc.Opens(); n < 2 || n > 6 {
+		t.Fatalf("%d opens in 20 s of an appointment that cannot start, want a retry every 5 s", n)
+	}
+	if st := r.stateOf(c.Recording.ID); st != model.LiveRecStateScheduled {
+		t.Fatalf("state %s", st)
+	}
+	r.exec(`DROP TRIGGER dvp_refuse_failed`)
+	r.pass(5 * time.Second)
+	r.waitState(c.Recording.ID, model.LiveRecStateFailed)
+	dvwWait(t, "the message", func() bool { return len(r.noteKinds(c.Recording.ID)) > 0 })
+	if k := r.noteKinds(c.Recording.ID); k[len(k)-1] != dvr.NoteFailed {
+		t.Fatalf("notes %v", k)
+	}
+}
+
+// O-A (review of the amendments): a recording that ran when the server stopped and cannot continue
+// (its channel is gone) ends at once with a gap «server_not_running» from its saved stand and its
+// message, instead of staying «recording» without a writer.
+func TestDvrPlanResumeFailsCleanly(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	now := dvwT0
+	const (
+		withPart = "01KB0000000000000000000R05"
+		noPart   = "01KB0000000000000000000R06"
+	)
+	r.row(withPart, 1, 1, "recording", now.Add(-time.Hour), now.Add(time.Hour), `INSERT INTO live_recording_parts (recording_id,
+		seq, storage_id, started_at, ended_at, bytes, state) VALUES (?, 1, 1, ?, ?, 4000, 'closed')`, withPart,
+		now.Add(-time.Hour).UnixMilli(), now.Add(-10*time.Minute).UnixMilli())
+	r.row(noPart, 1, 1, "recording", now.Add(-time.Hour).Add(time.Second), now.Add(time.Hour), "")
+	r.exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 1`)
+	r.start()
+	r.pass(time.Second)
+	r.waitState(withPart, model.LiveRecStateIncomplete)
+	r.waitState(noPart, model.LiveRecStateFailed)
+	if g := r.gaps(withPart); len(g) != 1 || g[0].reason != string(dvr.GapServerNotRunning) || !g[0].from.Equal(now.Add(-10*time.Minute)) || g[0].running {
+		t.Fatalf("gaps %+v", g)
+	}
+	if got := r.column(noPart, "fail_reason").String; got != string(dvr.FailChannelUnavailable) {
+		t.Fatalf("fail reason %s", got)
+	}
+	dvwWait(t, "the messages", func() bool { return len(r.noteKinds(withPart)) > 0 && len(r.noteKinds(noPart)) > 0 })
+	if k := r.noteKinds(withPart); k[0] != dvr.NoteIncomplete {
+		t.Fatalf("notes %v", k)
+	}
+	var n int
+	if err := r.db.Read.QueryRow(`SELECT count(*) FROM live_recordings WHERE state IN ('waiting', 'recording', 'recording_gap')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d rows still running", n)
+	}
+}

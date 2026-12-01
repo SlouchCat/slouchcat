@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
@@ -55,7 +56,6 @@ import com.slouchcat.core.browse.live.usedBytes
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SectionTitle
-import com.slouchcat.core.design.SheetActions
 import com.slouchcat.core.design.SheetText
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
@@ -92,6 +92,10 @@ object LiveRecordingSheetKeys {
     const val NAME = "live-rec-name"
     const val TO_RECORDINGS = "live-rec-to-recordings"
     const val RECORD_BUTTON = "live-rec-button"
+    const val FOLD_PRE = "live-rec-fold-pre"
+    const val FOLD_POST = "live-rec-fold-post"
+    const val FOLD_RETENTION = "live-rec-fold-retention"
+    const val FOLD_DAY = "live-rec-fold-day"
     fun pre(minutes: Int?) = "live-rec-pre-${minutes ?: "standard"}"
     fun post(minutes: Int?) = "live-rec-post-${minutes ?: "standard"}"
     fun retention(choice: LiveRetentionSuggestion) = "live-rec-retention-${choice.value}"
@@ -136,25 +140,54 @@ fun DeleteSheet(
         }
         if (!question.appointment) SheetText(stringResource(R.string.live_recordings_delete_final))
         if (owner != null) SheetText(stringResource(R.string.live_recordings_delete_owner, owner))
-        SheetActions {
+        // A running one has three answers: under each other at full width (review H1).
+        SheetButtons(if (question.running && onStopOnly != null && onStopAndDelete != null) 3 else 2) { m ->
             val keep = if (question.appointment) R.string.live_recordings_delete_keep else R.string.common_cancel
-            SlouchcatButton(stringResource(keep), onClick = onClose, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
+            SlouchcatButton(stringResource(keep), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
             if (question.running && onStopOnly != null && onStopAndDelete != null) {
-                SlouchcatButton(stringResource(R.string.live_recordings_delete_stopOnly), onClick = onStopOnly, kind = ButtonKind.Secondary, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.STOP_ONLY))
-                SlouchcatButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = onStopAndDelete, kind = ButtonKind.Danger, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT))
+                SlouchcatButton(stringResource(R.string.live_recordings_delete_stopOnly), onClick = onStopOnly, kind = ButtonKind.Secondary, modifier = m.testTag(LiveRecordingSheetKeys.STOP_ONLY))
+                SlouchcatButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = onStopAndDelete, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
             } else {
                 val confirm = if (question.appointment) R.string.live_recordings_delete_notRecord else R.string.live_recordings_delete_confirm
-                SlouchcatButton(stringResource(confirm), onClick = onDelete, kind = ButtonKind.Danger, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT))
+                SlouchcatButton(stringResource(confirm), onClick = onDelete, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
             }
+        }
+    }
+}
+
+/**
+ * «Aufnahme beenden» of a running recording (`14` 5.6, as the web and the TV app): «‹Arena› läuft
+ * noch. Beenden, behalten oder auch löschen?»; «Weiter aufnehmen» first and focused, «Nur stoppen,
+ * behalten» the main answer, «Stoppen und löschen» the third, under each other at full width.
+ * [owner]: another profile's («Mia sieht die Aufnahme danach nicht mehr.» only when deleting).
+ */
+@Composable
+fun StopSheet(title: String, onStopOnly: () -> Unit, onStopAndDelete: () -> Unit, onClose: () -> Unit, owner: String? = null) {
+    val heading = stringResource(R.string.live_recordings_detail_stop)
+    val harmless = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    SlouchcatSheet(heading, onDismiss = onClose) {
+        SheetTitle(heading)
+        SheetText(stringResource(R.string.live_recordings_stop_question, title))
+        if (owner != null) SheetText(stringResource(R.string.live_recordings_delete_owner, owner))
+        // The harmless answer has the focus when the sheet opens (`14` 5 «Fokus startet auf dem harmlosen Knopf»).
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // After the sheet slid in: a node still moving in is not yet a target of the focus.
+            kotlinx.coroutines.delay(SHEET_SETTLE_MS)
+            runCatching { harmless.requestFocus() }
+        }
+        SheetButtons(3) { m ->
+            SlouchcatButton(stringResource(R.string.live_recordings_stop_continue), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.focusRequester(harmless).testTag(LiveRecordingSheetKeys.CANCEL))
+            SlouchcatButton(stringResource(R.string.live_recordings_stop_keep), onClick = onStopOnly, modifier = m.testTag(LiveRecordingSheetKeys.STOP_ONLY))
+            SlouchcatButton(stringResource(R.string.live_recordings_delete_stopAndDelete), onClick = onStopAndDelete, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
         }
     }
 }
 
 /** The choices of «Aufbewahren» as a group of rows (LD-01, LD-03, LD-04, LD-11). */
 @Composable
-private fun RetentionChoices(chosen: LiveRetentionSuggestion, onChoose: (LiveRetentionSuggestion) -> Unit) {
+private fun RetentionChoices(chosen: LiveRetentionSuggestion, onChoose: (LiveRetentionSuggestion) -> Unit, withTitle: Boolean = true) {
     val group = stringResource(R.string.live_recordings_retention_label)
-    SectionTitle(group)
+    if (withTitle) SectionTitle(group)
     Column(Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = group }) {
         for (choice in LIVE_RETENTION_CHOICES) {
             Box(Modifier.testTag(LiveRecordingSheetKeys.retention(choice))) {
@@ -174,12 +207,12 @@ fun RetentionSheet(current: LiveRetentionSuggestion, onSave: (LiveRetentionSugge
     val title = stringResource(R.string.live_recordings_retention_title)
     SlouchcatSheet(title, onDismiss = onClose) {
         SheetTitle(title)
-        RetentionChoices(chosen) { chosen = it }
+        RetentionChoices(chosen, { chosen = it })
         SheetText(stringResource(R.string.live_recordings_retention_fromEnd))
         SheetText(stringResource(R.string.live_recordings_retention_auto))
-        SheetActions {
-            SlouchcatButton(stringResource(R.string.common_cancel), onClick = onClose, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
-            SlouchcatButton(stringResource(R.string.common_save), onClick = { onSave(chosen) }, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT))
+        SheetButtons(2) { m ->
+            SlouchcatButton(stringResource(R.string.common_cancel), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
+            SlouchcatButton(stringResource(R.string.common_save), onClick = { onSave(chosen) }, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
         }
     }
 }
@@ -187,8 +220,8 @@ fun RetentionSheet(current: LiveRetentionSuggestion, onSave: (LiveRetentionSugge
 /** A row of chips with minutes («Standard (2 Min.)», «0 Min.» … ); [standard] adds «Standard» (`null`). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MinuteChips(label: String, choices: List<Int>, chosen: Int?, standard: Int?, tag: (Int?) -> String, onChoose: (Int?) -> Unit) {
-    SectionTitle(label)
+private fun MinuteChips(label: String, choices: List<Int>, chosen: Int?, standard: Int?, tag: (Int?) -> String, onChoose: (Int?) -> Unit, withTitle: Boolean = true) {
+    if (withTitle) SectionTitle(label)
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = gutter()).selectableGroup().semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -256,12 +289,23 @@ fun PlanSheet(
         if (ui.editable) {
             // «Standard» only when a programme is planned (`11` 1); manual and changed rows carry their minutes.
             val standard = if (target is LivePlanTarget.Programme) ui.preview?.defaults else null
-            MinuteChips(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, standard?.preMinutes, LiveRecordingSheetKeys::pre, planner::setPre)
-            MinuteChips(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, standard?.postMinutes, LiveRecordingSheetKeys::post, planner::setPost)
+            // Closed to one line each (`14` 5.1 «Vorlauf [Standard (2 Min.) ▾]», review N12).
+            val pre = stringResource(R.string.live_recordings_plan_pre)
+            ChoiceFold(pre, minutesText(ui.pre, standard?.preMinutes), LiveRecordingSheetKeys.FOLD_PRE) { close ->
+                MinuteChips(pre, LIVE_PRE_MINUTES, ui.pre, standard?.preMinutes, LiveRecordingSheetKeys::pre, { planner.setPre(it); close() }, withTitle = false)
+            }
+            val post = stringResource(R.string.live_recordings_plan_post)
+            ChoiceFold(post, minutesText(ui.post, standard?.postMinutes), LiveRecordingSheetKeys.FOLD_POST) { close ->
+                MinuteChips(post, LIVE_POST_MINUTES, ui.post, standard?.postMinutes, LiveRecordingSheetKeys::post, { planner.setPost(it); close() }, withTitle = false)
+            }
         } else {
             Note(stringResource(R.string.live_recordings_plan_begun), modifier = Modifier.padding(horizontal = gutter()))
         }
-        if (change == null || change.recording.actions.retention) RetentionChoices(ui.shownRetention, planner::setRetention)
+        if (change == null || change.recording.actions.retention) {
+            ChoiceFold(stringResource(R.string.live_recordings_retention_label), retentionChoiceText(ui.shownRetention), LiveRecordingSheetKeys.FOLD_RETENTION) { close ->
+                RetentionChoices(ui.shownRetention, { planner.setRetention(it); close() }, withTitle = false)
+            }
+        }
         ui.preview?.let { p ->
             val range = stringResource(R.string.live_recordings_plan_summary, clockText(p.start), clockText(p.end))
             val size = p.expectedBytes?.takeIf { it > 0 }
@@ -277,14 +321,14 @@ fun PlanSheet(
                 SlouchcatButton(stringResource(R.string.live_recordings_plan_cancelRecording), onClick = onCancelRecording, kind = ButtonKind.Ghost, small = true, leadingIcon = SlouchcatIcon.Trash, modifier = Modifier.testTag(LiveRecordingSheetKeys.CANCEL_RECORDING))
             }
         }
-        SheetActions {
-            SlouchcatButton(stringResource(R.string.common_cancel), onClick = planner::close, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
+        SheetButtons(2) { m ->
+            SlouchcatButton(stringResource(R.string.common_cancel), onClick = planner::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
             val submit = when {
                 change != null -> R.string.common_save
                 ui.startsNow -> R.string.live_recordings_plan_fromNow
                 else -> R.string.live_recordings_plan_submit
             }
-            SlouchcatButton(stringResource(submit), onClick = planner::save, busy = ui.busy, enabled = ui.complete, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT))
+            SlouchcatButton(stringResource(submit), onClick = planner::save, busy = ui.busy, enabled = ui.complete, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
         }
     }
     if (picking) {
@@ -329,7 +373,7 @@ private fun ManualFields(ui: LivePlanUi, planner: LiveRecordingPlanner, channels
         )
     }
     val dayLabel = stringResource(R.string.live_recordings_manual_date)
-    SectionTitle(dayLabel)
+    ChoiceFold(dayLabel, dayName(chosenDay), LiveRecordingSheetKeys.FOLD_DAY) { close ->
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = gutter()).selectableGroup().semantics { contentDescription = dayLabel },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,8 +385,10 @@ private fun ManualFields(ui: LivePlanUi, planner: LiveRecordingPlanner, channels
                 day = d.toString()
                 val t = if (beginTime != null && endTime != null) LiveManualTimes.of(d, beginTime, endTime, zone) else null
                 push(ui.channelId, t, name)
+                close()
             }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveRecordingSheetKeys.day(d)).semantics { selected = d == chosenDay })
         }
+    }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         SlouchcatTextField(
@@ -412,12 +458,12 @@ private fun ChannelPickSheet(channels: List<LiveChannel>, onSearch: (String) -> 
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             for (channel in channels) {
                 Box(Modifier.testTag(LiveRecordingSheetKeys.channel(channel.id))) {
-                    Choice(channelTitle(channel), selected = false) { onPick(channel) }
+                    MenuRow(channelTitle(channel), onClick = { onPick(channel) })
                 }
             }
         }
-        SheetActions {
-            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f))
+        SheetButtons(1) { m ->
+            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = m)
         }
     }
 }
@@ -452,9 +498,9 @@ fun InstantSheet(ui: LiveInstantUi, recorder: LiveInstantRecorder, now: Long, on
                 title = stringResource(R.string.live_rec_instant_quotaTitle),
                 modifier = Modifier.padding(horizontal = gutter()),
             )
-            SheetActions {
-                SlouchcatButton(stringResource(R.string.common_close), onClick = recorder::close, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
-                SlouchcatButton(stringResource(R.string.live_rec_toMine), onClick = onToRecordings, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.TO_RECORDINGS))
+            SheetButtons(2) { m ->
+                SlouchcatButton(stringResource(R.string.common_close), onClick = recorder::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
+                SlouchcatButton(stringResource(R.string.live_rec_toMine), onClick = onToRecordings, modifier = m.testTag(LiveRecordingSheetKeys.TO_RECORDINGS))
             }
             return@SlouchcatSheet
         }
@@ -485,13 +531,13 @@ fun InstantSheet(ui: LiveInstantUi, recorder: LiveInstantRecorder, now: Long, on
         ui.failure?.let { failure ->
             Note(stringResource(liveRecordingFailureRes(failure) ?: R.string.app_state_failed), warning = true, modifier = Modifier.padding(horizontal = gutter()))
         }
-        SheetActions {
-            SlouchcatButton(stringResource(R.string.common_cancel), onClick = recorder::close, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
+        SheetButtons(2) { m ->
+            SlouchcatButton(stringResource(R.string.common_cancel), onClick = recorder::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
             SlouchcatButton(
                 stringResource(if (ui.shifted) R.string.live_rec_startNowLive else R.string.live_rec_record),
                 onClick = recorder::record,
                 busy = ui.busy,
-                modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT),
+                modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT),
             )
         }
     }
@@ -509,16 +555,25 @@ fun RecordButton(button: LiveRecordButton, now: Long, onRecord: () -> Unit, onPl
         LiveRecordButton.Record -> Triple(stringResource(R.string.live_rec_record), stringResource(R.string.live_rec_record), onRecord)
         is LiveRecordButton.Planned -> Triple(stringResource(R.string.live_rec_planned), stringResource(R.string.live_rec_plannedLabel), onPlanned)
         is LiveRecordButton.Recording -> {
-            val elapsed = shownOffset((now - button.recording.start).coerceAtLeast(0))
+            val elapsed = hoursMinutes(now - button.recording.start)
             Triple(stringResource(R.string.live_rec_runningFor, elapsed), stringResource(R.string.live_rec_runningLabel, elapsed), onMenu)
         }
     }
+    // `14` 4.10, 6.12 (as the web): «Aufnehmen» outlined on a ground of its own, «Geplant» filled
+    // light, «Nimmt auf» filled with the colour of recording and dark text; always with its word.
+    val record = SlouchcatTokens.Color.Live.Record
+    val (fill, ink, dot) = when (button) {
+        is LiveRecordButton.Recording -> Triple(record.Base, record.On, record.On)
+        is LiveRecordButton.Planned -> Triple(c.tx, c.bg, record.Base)
+        else -> Triple(c.bg, c.tx, record.Base)
+    }
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(c.s2)
-            .border(1.dp, if (button is LiveRecordButton.Recording) SlouchcatTokens.Color.Live.Record.Base else c.ctl, RoundedCornerShape(24.dp))
+            .clip(shape)
+            .background(fill)
+            .then(if (button is LiveRecordButton.Record) Modifier.border(1.dp, c.ctl, shape) else Modifier)
             .clickable(role = Role.Button, onClick = action)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(horizontal = 14.dp)
@@ -526,8 +581,8 @@ fun RecordButton(button: LiveRecordButton, now: Long, onRecord: () -> Unit, onPl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RecordDot()
-        Text(text, style = SlouchcatType.label, color = c.tx, maxLines = 1)
+        com.slouchcat.core.design.SlouchcatIconImage(RecordingIcons.Record, contentDescription = null, size = 16.dp, tint = dot)
+        Text(text, style = SlouchcatType.label, color = ink, maxLines = 1)
     }
 }
 
@@ -539,14 +594,14 @@ fun RecordingMenuSheet(button: LiveRecordButton.Recording, onExtend: () -> Unit,
         SheetTitle(title)
         SheetText(recordingRange(button.recording.start, button.recording.end))
         Column(Modifier.fillMaxWidth()) {
-            if (button.recording.actions.extend) Choice(stringResource(R.string.live_rec_extend), selected = false, onClick = onExtend)
-            Choice(stringResource(R.string.live_rec_toRecording), selected = false, onClick = onOpen)
-            Choice(stringResource(R.string.live_rec_toMine), selected = false, onClick = onMine)
+            if (button.recording.actions.extend) MenuRow(stringResource(R.string.live_rec_extend), onExtend)
+            MenuRow(stringResource(R.string.live_rec_toRecording), onOpen)
+            MenuRow(stringResource(R.string.live_rec_toMine), onMine)
         }
-        SheetActions {
-            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.CANCEL))
+        SheetButtons(2) { m ->
+            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRecordingSheetKeys.CANCEL))
             if (button.recording.actions.stop) {
-                SlouchcatButton(stringResource(R.string.live_rec_stop), onClick = onStop, kind = ButtonKind.Danger, modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.SUBMIT))
+                SlouchcatButton(stringResource(R.string.live_rec_stop), onClick = onStop, kind = ButtonKind.Danger, modifier = m.testTag(LiveRecordingSheetKeys.SUBMIT))
             }
         }
     }
@@ -556,3 +611,15 @@ private val HH_MM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /** LD-03 offers today and the 13 days after (the guide's week and the next). */
 private const val MANUAL_DAYS = 14
+
+/** «Standard (2 Min.)» or «5 Min.» of a padding choice. */
+@Composable
+private fun minutesText(chosen: Int?, standard: Int?): String = when {
+    chosen != null -> pluralCount(R.plurals.live_recordings_plan_minutes, chosen)
+    standard != null -> stringResource(R.string.live_recordings_plan_standard, standard.toString())
+    // «Standard» while the server's preview has not named its minutes yet (re-check), never «0 Min.».
+    else -> stringResource(R.string.player_option_default)
+}
+
+/** How long a sheet takes to slide in before its first answer takes the focus. */
+private const val SHEET_SETTLE_MS = 400L

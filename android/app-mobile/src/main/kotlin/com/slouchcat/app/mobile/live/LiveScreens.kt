@@ -318,7 +318,7 @@ private fun StartContent(start: LiveStart, server: HttpUrl?, events: LiveStartEv
                             } else {
                                 stringResource(R.string.live_home_recordingsHint)
                             },
-                            SlouchcatIcon.Film,
+                            RecordingIcons.Record,
                             onClick = events::onRecordings,
                             modifier = Modifier.weight(1f).testTag(LiveStartKeys.RECORDINGS),
                         )

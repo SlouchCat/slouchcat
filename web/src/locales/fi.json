@@ -2440,6 +2440,7 @@
         "hasSource": "Kanavalla on vielä lähde. Vain lähteettömät ja kadonneet kanavat voi poistaa.",
         "active": "Kanava on käytössä. Poista se ensin käytöstä.",
         "conflict": "Tämä ei ole mahdollista nykyisessä tilassa.",
+        "mergeRecording": "Yksi poistuvista kanavista tallentaa juuri nyt. Yhdistäminen onnistuu, kun tallennus on päättynyt.",
         "noOtherSource": "Tällä kanavalla ei ole muuta lähdettä, johon Slouchcat voisi nyt vaihtaa.",
         "defaultSchedule": "Oletuksen aikataulua ei voi poistaa. Valitse ensin toinen oletus."
       },
@@ -2563,7 +2564,8 @@
           "channel_deferred": "Kanava {{channel}} on ollut lykättynä {{time}} alkaen: {{reason}} Slouchcat käynnistää sen itsestään heti, kun tilaa on.",
           "source_not_permitted_one": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
           "source_not_permitted_other": "Lähteen ”{{source}}” kanavista {{count, number}} ei ole sallittu. Katselu onnistuu vasta, kun sallit pääsyn kotiverkossa.",
-          "storage_problem": "Tallennuspaikka ”Aikasiirto” on ilmoittanut ongelmasta {{time}} alkaen."
+          "storage_problem": "Tallennuspaikka ”Aikasiirto” on ilmoittanut ongelmasta {{time}} alkaen.",
+          "recording_budget_low": "{{time}} alkaen tavubudjetti ei riitä kaikkien käynnissä olevien tallennusten vähimmäisosiin: tallennukset ovat käynnissä ilman varatilaa. Kasvata asetusta ”Muisti käynnistyspuskureille” kohdassa ”Vastaanotto”."
         },
         "link": {
           "diagnostics": "Avaa diagnostiikka",
@@ -2582,6 +2584,13 @@
           "full": "Tallennuspaikka ”Aikasiirto” on ollut täynnä {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu.",
           "missing": "Tallennuspaikka ”Aikasiirto” on puuttunut {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu.",
           "unwritable": "Tallennuspaikkaan ”Aikasiirto” ei ole voitu kirjoittaa {{time}} alkaen. Uusia puskureita ei käynnistetä, live-katselu jatkuu."
+        },
+        "recordingStorage": {
+          "low": "Tallennuspaikka ”Tallenteet” on ollut lähes täynnä {{time}} alkaen.",
+          "full": "Tallennuspaikka ”Tallenteet” on ollut täynnä {{time}} alkaen. Slouchcat ei tallenna mitään uutta, käynnissä olevissa tallennuksissa on aukko.",
+          "missing": "Tallennuspaikka ”Tallenteet” on puuttunut {{time}} alkaen. Slouchcat ei kirjoita mihinkään muualle; käynnissä olevissa tallennuksissa on aukko.",
+          "unwritable": "Tallennuspaikkaan ”Tallenteet” ei ole voitu kirjoittaa {{time}} alkaen.",
+          "not_set_up": "Tallenteille ei ole määritetty tallennuspaikkaa. Mikään tallennus ei käynnisty, ennen kuin kansio valitaan."
         }
       },
       "overview": {
@@ -2607,7 +2616,12 @@
           "ingestsDeferred_other": "joista {{number}} on lykätty",
           "timeshift": "Aikasiirto",
           "timeshiftNote_one": "{{number}} puskuri käynnissä",
-          "timeshiftNote_other": "{{number}} puskuria käynnissä"
+          "timeshiftNote_other": "{{number}} puskuria käynnissä",
+          "recordings": "Tallenteet",
+          "recordingsValue_one": "{{number}} käynnissä",
+          "recordingsValue_other": "{{number}} käynnissä",
+          "recordingsScheduled": "{{number}} ajastettu",
+          "recordingsNoLocation": "tallennuspaikkaa ei määritetty"
         },
         "state": {
           "ready": "Valmis",
@@ -2633,8 +2647,15 @@
           "precaution": "Ennakoiva vastaanotto",
           "precautionValue_one": "{{number}} vastaanotto ilman katsojia",
           "precautionValue_other": "{{number}} vastaanottoa ilman katsojia",
+          "preloadNoRoom": "Esilataukset ohitettu tilan puutteen vuoksi",
+          "preloadNoRoomValue_one": "{{number}} kerran palvelimen käynnistyksen jälkeen",
+          "preloadNoRoomValue_other": "{{number}} kertaa palvelimen käynnistyksen jälkeen",
           "timeshift": "Aikasiirtopuskurit",
-          "timeshiftOf": "Aikasiirtopuskurit: {{usage}}"
+          "timeshiftOf": "Aikasiirtopuskurit: {{usage}}",
+          "recordings": "Tallennusten kirjoituspuskurit",
+          "storage": "Tallennuspaikat",
+          "recordingStorage": "Tallenteet",
+          "recordingStorageOf": "Tallenteet: {{usage}}"
         },
         "epg": {
           "title": "Ohjelmatiedot",
@@ -2645,6 +2666,14 @@
           "sources": "Lähteet",
           "warnings": "Varoitukset",
           "without": "Käytössä olevat kanavat ilman ohjelmatietoja"
+        },
+        "recordings": {
+          "title": "Tallenteet",
+          "open": "Tallenteet ja tallennustila",
+          "running": "Käynnissä nyt",
+          "scheduled": "Ajastettu",
+          "concurrent": "Samanaikaisten raja",
+          "location": "Tallennuspaikka"
         }
       },
       "sources": {
@@ -2704,6 +2733,8 @@
         },
         "removeRunning_one": "Tämän lähteen kautta katsoo nyt {{count}} katsoja. Toisto päättyy 5 sekunnin kuluessa.",
         "removeRunning_other": "Tämän lähteen kautta katsoo nyt {{count}} katsojaa. Toistot päättyvät 5 sekunnin kuluessa.",
+        "removeRecordings_one": "Tämän lähteen kautta on nyt käynnissä {{count}} tallennus. Siihen tulee aukko, ja se siirtyy mahdollisuuksien mukaan kanavan toiseen lähteeseen.",
+        "removeRecordings_other": "Tämän lähteen kautta on nyt käynnissä {{count}} tallennusta. Niihin tulee aukko, ja ne siirtyvät mahdollisuuksien mukaan kanavan toiseen lähteeseen.",
         "removeKept": "Säilytettyjen kanavien suosikit ja kohdistukset säilyvät.",
         "viewersChanged_one": "Nyt tämän lähteen kautta katsoo {{count}} katsoja. Tarkista ja vahvista uudelleen.",
         "viewersChanged_other": "Nyt tämän lähteen kautta katsoo {{count}} katsojaa. Tarkista ja vahvista uudelleen.",
@@ -3082,6 +3113,9 @@
         "disableBody_one": "{{count}} katsoja jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
         "disableBody_other": "{{count}} katsojaa jatkaa enintään 12 tuntia. Piilottaminen ei ole suojaustoimi.",
         "disable": "Piilota",
+        "disableNoViewers": "Piilottaminen ei ole turvatoimi.",
+        "disableRecordings_one": "{{count}} tallennus jatkuu loppuun asti.",
+        "disableRecordings_other": "{{count}} tallennusta jatkuu loppuun asti.",
         "disableAndEnd": "Piilota ja lopeta heti",
         "tabs": {
           "label": "Kanavat, ryhmät ja kaksoiskappaleet",
@@ -3217,6 +3251,7 @@
           "reason": "Syy",
           "runtime": "Kesto",
           "viewers": "Katsojat",
+          "recordings": "Tallennukset",
           "bitrate": "Bittinopeus",
           "actions": "Toiminnot"
         },
@@ -3239,7 +3274,8 @@
           "scheduledNamed": "Aikataulu ”{{name}}”",
           "automatic": "Automaattinen",
           "preload": "Esiladattu",
-          "check": "Tarkistus"
+          "check": "Tarkistus",
+          "recording": "Tallennus"
         },
         "viewers_one": "{{count}} katsoja",
         "viewers_other": "{{count}} katsojaa",
@@ -3285,7 +3321,9 @@
         "nextSource": "Vaihda lähde",
         "nextSourceLabel": "{{name}}: vaihda seuraavaan lähteeseen",
         "switching": "{{name}}: vaihdetaan seuraavaan lähteeseen.",
-        "shifted": "livestä jäljessä"
+        "shifted": "livestä jäljessä",
+        "recordingsRunning": "käynnissä",
+        "stopRecordings": "Käynnissä oleviin tallennuksiin tulee aukko."
       },
       "diagnostics": {
         "title": "Valvonta ja diagnostiikka",
@@ -3798,6 +3836,8 @@
         "becomesBackup": "”{{name}}” tulee varalähteeksi {{rank}}.",
         "favoritesMoved_one": "{{number}} suosikki siirtyy kanavalle ”{{name}}”.",
         "favoritesMoved_other": "{{number}} suosikkia siirtyy kanavalle ”{{name}}”.",
+        "scheduledMoved_one": "{{number}} ajastettu tallennus siirtyy kanavalle ”{{name}}”.",
+        "scheduledMoved_other": "{{number}} ajastettua tallennusta siirtyy kanavalle ”{{name}}”.",
         "duplicatesDropped_one": "{{number}} päällekkäinen merkintä poistuu, koska profiililla on jo säilyvä kanava.",
         "duplicatesDropped_other": "{{number}} päällekkäistä merkintää poistuu, koska profiileilla on jo säilyvä kanava.",
         "viewers_one": "{{number}} katsoja katsoo nyt jotakin poistuvista kanavista. Yhdistämisen jälkeen toisto päättyy 5 sekunnin kuluessa.",
@@ -4361,10 +4401,11 @@
         "stillWaitingAll_other": "Pois päältä olevat mukaan lukien: {{number}}."
       },
       "storage": {
-        "title": "Aikasiirto ja tallennustila",
-        "intro": "Kuinka pitkälle katsojat voivat kelata taaksepäin, kuinka paljon tilaa heidän puskurinsa vievät ja missä ne sijaitsevat. Näet vain summat, et koskaan profiilin puskuria.",
+        "title": "Tallenteet ja tallennustila",
+        "intro": "Miten tallenteet ja aikasiirto toimivat, kuinka paljon tilaa ne vievät ja missä ne sijaitsevat. Näkyvissä ovat vain summat, ei koskaan yksittäistä tallennetta tai profiilin puskuria.",
         "tabs": {
           "label": "Näkymä",
+          "dvr": "Tallenteet",
           "timeshift": "Aikasiirto",
           "storage": "Tallennustila"
         },
@@ -4461,6 +4502,7 @@
           "timeshiftUsage": "Aikasiirtopuskurien käyttö",
           "usageOf": "{{used}} / enintään {{max}}",
           "timeshift": "Aikasiirto",
+          "recordings": "Tallenteet",
           "since": "{{state}} {{time}} alkaen",
           "kind": "Tyyppi",
           "kinds": {
@@ -4480,7 +4522,17 @@
           "change": "Vaihda paikkaa…",
           "changeCap": "Muuta ylärajaa",
           "none": "Aikasiirrolle ei ole määritetty tallennuspaikkaa. Uudet katsojat katsovat ilman aikasiirtoa. Valitse kansio.",
-          "notResponding": "Ei vastaa"
+          "notResponding": "Ei vastaa",
+          "recordingsUsage": "Tallenteiden käyttämä tila",
+          "usageOn": "{{used}} / {{max}}",
+          "recordingsChecked": "Tallennuspaikka ”Tallenteet” tarkistettu: {{state}}.",
+          "choose": "Valitse paikka…",
+          "cap": "Yhteensä enintään",
+          "noCap": "ei rajaa",
+          "recordingsNone": "Tallenteille ei ole vielä määritetty tallennuspaikkaa. Mikään tallennus ei käynnisty, ennen kuin kansio valitaan.",
+          "readOnly": "Aiemmat paikat, vain luku, kunnes ne ovat tyhjiä. Niiden tallenteita voi edelleen toistaa; Slouchcat ei siirrä mitään.",
+          "readOnlyList": "Tallenteiden aiemmat paikat",
+          "readOnlyUsed": "Tallenteita {{size}}"
         },
         "limits": {
           "title": "Varatila ja täydet levyt",
@@ -4514,7 +4566,24 @@
           "done_one": "{{number}} orpo puskuri poistettu ({{size}}).",
           "done_other": "{{number}} orpoa puskuria poistettu ({{size}}).",
           "doneNone": "Siivottavaa ei ollut.",
-          "notResponding": "Yksi tallennuspaikka ei vastannut. Siellä voi vielä olla tiedostoja; Slouchcat siivoaa ne heti, kun paikka vastaa taas."
+          "notResponding": "Yksi tallennuspaikka ei vastannut. Siellä voi vielä olla tiedostoja; Slouchcat siivoaa ne heti, kun paikka vastaa taas.",
+          "recordingOrphans_one": "Orvot tallennetiedostot: {{number}}",
+          "recordingOrphans_other": "Orvot tallennetiedostot: {{number}}",
+          "recordingTitle": "Orvot tallennetiedostot",
+          "recordingBody": "Tiedostot, jotka ovat paikoissa ”Tallenteet” mutta eivät kuulu mihinkään tallenteeseen, Slouchcat vain laskee joka päivä ja painikkeesta ”Tarkista”. Ne poistetaan vain, kun poisto vahvistetaan tässä. Tallenteen tiedostoihin ei koskaan kosketa.",
+          "recordingNone": "Ei orpoja tallennetiedostoja.",
+          "recordingCount_one": "{{number}} orpo tiedosto, {{size}}.",
+          "recordingCount_other": "{{number}} orpoa tiedostoa, {{size}}.",
+          "recordingDelete": "Poista orvot tallennetiedostot…",
+          "recordingAskTitle_one": "Poistetaanko {{number}} orpo tallennetiedosto?",
+          "recordingAskTitle_other": "Poistetaanko {{number}} orpoa tallennetiedostoa?",
+          "recordingAsk": "Yhteensä {{size}}. Ne eivät kuulu mihinkään tallenteeseen. Tätä ei voi kumota.",
+          "recordingConfirm": "Poista pysyvästi",
+          "recordingDeleted_one": "{{number}} orpo tallennetiedosto poistettu ({{size}}).",
+          "recordingDeleted_other": "{{number}} orpoa tallennetiedostoa poistettu ({{size}}).",
+          "recordingChanged_one": "Mitään ei poistettu: määrä on muuttunut, nyt on {{number}} tiedosto. Tarkista se ja poista uudelleen.",
+          "recordingChanged_other": "Mitään ei poistettu: määrä on muuttunut, nyt on {{number}} tiedostoa. Tarkista ne ja poista uudelleen.",
+          "recordingSandbox": "Testitilassa Slouchcat ei poista mitään välimuistikansion ulkopuolelta."
         },
         "move": {
           "title": "Vaihda tallennuspaikka ”Aikasiirto”",
@@ -4640,14 +4709,168 @@
             "markerWarn": "Valitse siinä tapauksessa toinen kansio. Vahvista vain, jos kukaan ei enää tarvitse sitä.",
             "rowDrive": "Sitä, onko asema oikea, ei voida todistaa.",
             "rowMarker": "Kansiossa on toisen tallennuspaikan merkkitiedosto."
+          },
+          "recordings": {
+            "title": "Vaihda tallennuspaikka ”Tallenteet”",
+            "titleFirst": "Valitse tallennuspaikka ”Tallenteet”",
+            "renewTitle": "Määritä tallennuspaikka ”Tallenteet” uudelleen",
+            "folders": "Tallenteiden kansiot",
+            "folderHelp": "Valittavissa ovat kontissa kirjoitettaviksi liitetyt kansiot. Tallenteille sopii suuri levy. Slouchcat tarkistaa valitun kansion, ennen kuin mitään muutetaan.",
+            "sandbox": "Tämä palvelin on kopio. Jotta se ei koske alkuperäisen kansioihin, tallenteet saavat sijaita täällä vain palvelimen välimuistikansiossa.",
+            "contentsStep": "Nykyiset tallenteet",
+            "renewContentsStep": "Mitä tapahtuu",
+            "contents": "Uudet tallenteet menevät uuteen paikkaan; käynnissä oleva tallennus kirjoitetaan loppuun vanhaan paikkaan. Nykyisiä tallenteita voi edelleen toistaa vanhasta paikasta. Vanha paikka pysyy luettelossa tilassa ”vain luku”, kunnes se on tyhjä. Slouchcat ei siirrä yhtään tallennetta.",
+            "contentsFirst": "Tallenteille ei ole vielä paikkaa. Tästä lähtien kaikki uudet tallenteet menevät tähän kansioon.",
+            "stays": "Jää vanhaan paikkaan",
+            "confirm": "Uudet tallenteet menevät tästä lähtien tähän kansioon:",
+            "done": "Uudet tallenteet menevät nyt kansioon {{path}}.",
+            "renewContents": "Slouchcat luo tähän kansioon uuden merkkitiedoston, pienen tiedoston, josta se tunnistaa kansion. Sen jälkeen se kirjoittaa taas tähän kansioon.",
+            "renewConfirm": "Slouchcat määrittää tallenteiden paikan uudelleen tähän kansioon:",
+            "renewDone": "Tallenteiden paikka on määritetty uudelleen kansioon {{path}}.",
+            "tmpfs": "RAM-levyllä olevat tallenteet vievät muistia ja katoavat uudelleenkäynnistyksessä. Tallenteille sopii paremmin levy.",
+            "sameTitle": "Sama paikka kuin aikasiirrolla",
+            "same": "Tämä kansio toimii jo tallennuspaikkana ”Aikasiirto”. Se käy; molemmat jakavat silloin tilan."
+          }
+        },
+        "recordingProblem": {
+          "none": {
+            "title": "Tallenteille ei ole määritetty tallennuspaikkaa",
+            "body": "Mikään tallennus ei käynnisty, ennen kuin kansio valitaan: ajastetut tallennukset epäonnistuvat alkamishetkellä, pikatallennukset hylätään. Slouchcat ei koskaan valitse paikkaa itse."
+          },
+          "low": {
+            "title": "Tallennuspaikka ”Tallenteet” on lähes täynnä",
+            "body": "Vapaa tila lähestyy varatilaa. Vapauta tilaa tai valitse suurempi levy. Tallennus toimii vielä normaalisti."
+          },
+          "full": {
+            "title": "Tallennuspaikka ”Tallenteet” on täynnä",
+            "body": "Vapaa tila on saavuttanut varatilan. Slouchcat ei tallenna mitään uutta, käynnissä oleviin tallennuksiin tulee aukko. Se ei poista mitään itsestään. Asianomaiset profiilit ja niiden pääprofiili saavat ilmoituksen. Vapauta tilaa: tallennus jatkuu sen jälkeen itsestään."
+          },
+          "missing": {
+            "title": "Tallennuspaikka ”Tallenteet” puuttuu",
+            "body": "Slouchcat ei löydä kansiota, sen merkkitiedostoa (josta Slouchcat tunnistaa kansion) tai levyä, jolla se oli. Asemaa ei ehkä ole liitetty. Slouchcat ei kirjoita alla olevalle levylle eikä mihinkään muuhun kansioon: käynnissä oleviin tallennuksiin tulee aukko, uudet eivät käynnisty. Jos asema puuttuu, liitä se ensin; Slouchcat tarkistaa 30 sekunnin välein ja jatkaa sitten kirjoittamista."
+          },
+          "unwritable": {
+            "title": "Tallennuspaikkaan ”Tallenteet” ei voi kirjoittaa",
+            "body": "Slouchcat ei voi luoda tiedostoja kansioon eikä siirry mihinkään toiseen kansioon. Käynnissä oleviin tallennuksiin tulee aukko, uudet eivät käynnisty. Tarkista kansion käyttöoikeudet."
+          },
+          "notResponding": {
+            "title": "Tallennuspaikka ”Tallenteet” ei vastaa",
+            "body": "Levy ei ole vastannut yli 20 sekuntiin, esimerkiksi jumiutunut verkkojako. Sillä välin Slouchcat ei kirjoita uusia osia; käynnissä oleviin tallennuksiin tulee aukko."
           }
         },
         "dvr": {
+          "missing": "Tämä palvelin ei anna tallennusten asetuksia.",
+          "principleTitle": "Näin tallennukset toimivat",
+          "principleSummary": "alkuperäinen laatu, yksityinen profiilikohtaisesti, kiintiö tiliä kohden",
+          "principle": {
+            "quality": "Tallenteet säilyttävät signaalin alkuperäisessä laadussa ilman uudelleenkoodausta. Kaikki vastaanotetut ääni- ja tekstitysraidat säilyvät.",
+            "retention": "Säilytysaika on vain ehdotus, joka esitäytetään uuden tallennuksen lomakkeelle. Automaattisesti poistetaan vain se, minkä profiili on itse asettanut.",
+            "quota": "Kun tilin kiintiö on täynnä, Slouchcat ei tallenna ja ilmoittaa siitä profiilille ja pääprofiilille. Käynnissä oleva tallennus jatkuu loppuun, vaikka se kasvaisi yli kiintiön; sen jälkeen uudet hylätään.",
+            "unattended": "Tallennukset toimivat myös, kun kukaan ei ole kirjautuneena. Ylläpitäjä ei koskaan näe muiden tallenteiden nimiä, kanavia eikä aikoja."
+          },
+          "figures": "Tallennukset lukuina",
+          "running": "Käynnissä nyt",
+          "scheduled": "Ajastettu",
+          "concurrent": "Enintään kerrallaan",
+          "noLimit": "Ei rajaa",
+          "ownLimit": "Raja",
+          "card": "Tallennusten oletukset",
+          "pre": "Aikainen aloitus (oletus)",
+          "preHelp": "Näin paljon ennen alkua uusi tallennus käynnistyy. Jokainen tallennus säilyttää arvon, jolla se luotiin.",
+          "post": "Myöhäinen lopetus (oletus)",
+          "postHelp": "Näin kauan lopun jälkeen uusi tallennus jatkuu.",
+          "noPadding": "Ei mitään",
+          "retention": "Ehdotettu säilytysaika",
+          "retentionHelp": "Vain ehdotus. Jokainen profiili valitsee ajan itse tallennekohtaisesti.",
+          "retentionForever": "Kunnes profiili poistaa",
+          "retentionDays_one": "{{count}} päivä",
+          "retentionDays_other": "{{count}} päivää",
+          "instant": "Pisin pikatallennus ”kunnes lopetan”",
+          "instantHelp": "Sen jälkeen pikatallennus päättyy itsestään.",
+          "followEpg": "Mukauta ajastetut tallennukset ohjelmamuutoksiin",
+          "followEpgHelp": "Käynnissä olevia tallennuksia pidennetään, ei koskaan lyhennetä.",
+          "warmup": "Lämmittelyaika sekunteina",
+          "warmupHelp": "Vastaanotto käynnistyy {{seconds}} sekuntia ennen aikaista aloitusta, jotta ensimmäinen kuva on ajoissa perillä.",
+          "warmupRange": "Anna lämmittelyaika kokonaislukuna väliltä {{min}}–{{max}} sekuntia.",
+          "maxConcurrent": "Samanaikaisten tallennusten enimmäismäärä",
+          "maxConcurrentHelp": "Suojaa laitteistoa, ei palveluntarjoajaa. Kun määrä on täynnä, seuraava tallennus ei käynnisty, ja siitä ilmoitetaan ”palvelin varattu”. Käynnissä oleva tallennus ei koskaan pääty tämän vuoksi.",
+          "maxConcurrentNumber": "Enintään kerrallaan",
+          "concurrentRange": "Anna enimmäismäärä kokonaislukuna väliltä 1–{{max}}.",
+          "timeZone": "Palvelimen aikavyöhyke",
+          "timeZoneHelp": "Slouchcat ajastaa tällä aikavyöhykkeellä. Vain tiedoksi.",
+          "rights": "Kuka saa tallentaa",
+          "rightsHelp": "Tämä asetetaan tilikohtaisesti kiintiön kanssa; pääprofiili päättää omien profiiliensa puolesta.",
+          "rightsValue_one": "{{number}} / {{count}} tili, jossa on live-TV",
+          "rightsValue_other": "{{number}} / {{count}} tilistä, joissa on live-TV",
+          "toStorage": "Tallennuspaikka, rajat ja oletuskiintiö kohdassa ”Tallennustila”",
+          "saved": "Tallennusten oletukset tallennettu. Jo ajastetut tallennukset säilyttävät arvonsa.",
           "plan": "Ajastukset etukäteen",
           "planHelp": "Vain tiedoksi. Kullakin säännöllä on suunnitelmassa enintään 50 ajastusta; lisää tulee, kun aiemmat ovat ohi.",
           "planValue_one": "Sarjat: niin pitkälle kuin ohjelmatiedot ulottuvat ({{count}} päivä) · toistuvat: 14 päivää",
           "planValue_other": "Sarjat: niin pitkälle kuin ohjelmatiedot ulottuvat ({{count}} päivää) · toistuvat: 14 päivää",
           "toEpg": "Muuta kohdassa EPG"
+        },
+        "recordingLimits": {
+          "title": "Tallenteet",
+          "timeshift": "Aikasiirto",
+          "cap": "Tallenteet yhteensä enintään",
+          "capHelp": "Kaikki tilit yhteensä. Ilman rajaa ratkaisee vain varatilan ylittävä vapaa tila.",
+          "capNone": "Ei rajaa",
+          "capOwn": "Oma raja",
+          "capGb": "Tallenteiden raja gigatavuina",
+          "noLocation": "Raja ja varatila asetetaan, kun tallenteille on määritetty tallennuspaikka.",
+          "quota": "Oletuskiintiö tiliä kohden gigatavuina",
+          "quotaHelp": "Oletuksena 20 Gt, noin 5,5 tuntia HD-kuvaa nopeudella 8 Mbit/s. Koskee jokaista tiliä, jolla ei ole omaa kiintiötä.",
+          "gbRange": "Anna gigatavut lukuna, vähintään {{min}}.",
+          "saved": "Tallenteiden rajat tallennettu."
+        },
+        "recordingReserve": {
+          "bytes": "Jätä vapaaksi vähintään: tallenteet, Gt",
+          "bytesHelp": "Oletuksena 20 Gt. Vapaaksi jää kahdesta arvosta suurempi.",
+          "pct": "Jätä vapaaksi vähintään: tallenteet, % levystä",
+          "pctHelp": "Oletuksena 5 %. Kokonaisluku väliltä 0–50.",
+          "noRoomTitle": "Tämän varatilan yläpuolella ei jää tilaa tallenteille",
+          "noRoom": "Uudet tallennukset eivät silloin käynnisty, käynnissä oleviin tulee aukko.",
+          "noneTitle": "Ei varatilaa",
+          "none": "Arvoilla 0 Gt ja 0 % tallenteet saavat täyttää levyn kokonaan. Silloin levyllä ei ole tilaa millekään muulle."
+        },
+        "usage": {
+          "title": "Käyttö tileittäin",
+          "caption": "Tallenteiden käyttämä tila tileittäin",
+          "account": "Tili",
+          "quota": "Kiintiö",
+          "used": "Käytetty",
+          "share": "Osuus",
+          "shareOf": "{{email}}: osuus kiintiöstä",
+          "recordings": "Tallenteet",
+          "forecast": "Ajastettu, seuraavat 7 päivää",
+          "forecastValue": "n. {{size}}",
+          "state": "Tila",
+          "states": {
+            "ok": "Kunnossa",
+            "high": "Vähintään 90 %",
+            "full": "Täynnä"
+          },
+          "actions": "Toiminnot",
+          "change": "Muuta kiintiötä…",
+          "changeLabel": "Muuta kiintiötä… tilille {{email}}",
+          "empty": "Millään tilillä ei ole vielä tallenteita. Heti kun tili, jolla on oikeus ”Tallenteet”, tallentaa, sen käyttö näkyy tässä. Oikeudet ja kiintiö asetetaan tilien kohdalla.",
+          "sums": "Jaettu {{assigned}} · käytetty {{used}}.",
+          "sumsOf": "Jaettu {{assigned}} / {{room}} · käytetty {{used}}.",
+          "privacy": "Tallenteiden nimiä, profiileja, kanavia ja aikoja ei näytetä.",
+          "overbookedTitle": "Kiintiöt ylittävät tallennustilan",
+          "overbooked": "Se on sallittua, kunhan kaikki tilit eivät täytä kiintiötään. Kun tallennustila on täynnä, Slouchcat ei tallenna mitään uutta eikä poista mitään itsestään.",
+          "dialogTitle": "Tilin {{email}} kiintiö",
+          "dialogLead_one": "Tallenteet vievät nyt {{size}} ({{number}} tallenne). Ylläpitäjä ei näe enempää.",
+          "dialogLead_other": "Tallenteet vievät nyt {{size}} ({{number}} tallennetta). Ylläpitäjä ei näe enempää.",
+          "quotaGb": "Kiintiö gigatavuina",
+          "quotaHelp": "Tilin profiilit jakavat kiintiön. Tyhjä tarkoittaa oletuskiintiötä {{size}}.",
+          "quotaRange": "Anna kiintiö gigatavuina, vähintään {{min}}, tai jätä kenttä tyhjäksi.",
+          "belowTitle": "Alle nykyisen käytön",
+          "below": "Käytössä on {{used}}. Uudet tallennukset hylätään, kunnes tili vapauttaa tilaa. Käynnissä olevat tallennukset jatkuvat loppuun. Mitään ei poisteta.",
+          "save": "Tallenna",
+          "saved": "Tilin {{email}} kiintiö: {{size}}.",
+          "forecastNone": "ei mitään ajastettu"
         }
       }
     },
@@ -5598,7 +5821,8 @@
         "audiobook": "Äänikirja",
         "podcast": "Podcast",
         "radio": "Radio",
-        "live": "Live-TV"
+        "live": "Live-TV",
+        "recording": "Tallenne"
       },
       "partial": {
         "streams": "Toistot puuttuvat listasta, kunnes pyyntö onnistuu taas.",
@@ -5607,6 +5831,7 @@
       "facts": {
         "device": "Laite",
         "quality": "Laatu",
+        "technique": "Tekniikka",
         "reason": "Syy",
         "format": "Muoto",
         "source": "Lähde",
@@ -5683,7 +5908,18 @@
         "stopConfirm": "Lopeta radio",
         "stopped": "Profiilin {{profile}} radio lopetettu."
       },
-      "live": "Live"
+      "live": "Live",
+      "private": {
+        "title": "Yksityinen tallenne",
+        "hint": "Sen nimeä, kanavaa ja aikaa ei näytetä.",
+        "stopBody": "Yksityisen tallenteen toisto pysähtyy laitteella sekunneissa. Itse tallenne säilyy.",
+        "position": "Toistaa tallennetta"
+      },
+      "technique": {
+        "direct": "Suora",
+        "transcode": "Muunnos",
+        "transcodeTo": "Muunnos, {{quality}}"
+      }
     },
     "podcasts": {
       "title": "Podcastit",
@@ -6585,7 +6821,7 @@
         "title": "Vastaanotto"
       },
       "liveStorage": {
-        "title": "Aikasiirto ja tallennustila"
+        "title": "Tallenteet ja tallennustila"
       }
     },
     "server": {
@@ -6795,6 +7031,18 @@
           "command": "Aja käyttöönottokansiossa",
           "deployDir": "<deploy-folder>",
           "files": "Jos listaat Compose-tiedostot valitsimella -f muuttujan COMPOSE_FILE sijaan, liitä perään sama -f-lista."
+        },
+        "live": {
+          "title": "Tallennuksia on käynnissä",
+          "body": "{{what}}. Päivitys keskeyttää ne (noin minuutin aukko).",
+          "running_one": "{{count}} tallennus on käynnissä",
+          "running_other": "{{count}} tallennusta on käynnissä",
+          "starting_one": "{{count}} alkaa seuraavan 15 minuutin aikana",
+          "starting_other": "{{count}} alkaa seuraavan 15 minuutin aikana",
+          "and": ", ",
+          "confirm": "Päivitä silti",
+          "later": "Myöhemmin",
+          "changedTitle": "Ei päivitetty: tallennuksia on nyt käynnissä"
         }
       },
       "activity": {
@@ -7593,7 +7841,22 @@
         "timeshift": "Aikasiirto",
         "timeshiftHelp": "Keskeytä ja kelaa taaksepäin siihen asti, kun katsoja virittäytyi.",
         "timeshiftLocked": "Aikasiirto vaatii asetuksen ”Live-TV”. Ota ensin Live-TV käyttöön.",
-        "timeshiftRevoke": "Tallennettaessa Slouchcat poistaa profiilien käynnissä olevat puskurit. Ne, jotka katsovat juuri nyt, jatkavat katselua livenä."
+        "timeshiftRevoke": "Tallennettaessa Slouchcat poistaa profiilien käynnissä olevat puskurit. Ne, jotka katsovat juuri nyt, jatkavat katselua livenä.",
+        "recordings": "Tallenteet",
+        "recordingsHelp": "Profiilien yksityiset tallenteet tilin kiintiön puitteissa. Pääprofiili päättää omien profiiliensa puolesta.",
+        "recordingsLocked": "Tallenteet vaativat asetuksen ”Live-TV”. Ota ensin Live-TV käyttöön.",
+        "recordingsRevoke": "Käynnissä olevat tallennukset päättyvät tilaan ”keskeytetty”. Ajastetut tallennukset ovat tauolla. Nykyiset tallenteet säilyvät ja lasketaan kiintiöön, mutta profiilit eivät näe niitä, ennen kuin oikeus palautetaan.",
+        "revokeA12": "Pääprofiili voi edelleen nähdä ja poistaa ikärajallisten profiiliensa tallenteet, mutta ei toistaa niitä.",
+        "quota": "Tallenteiden kiintiö gigatavuina",
+        "quotaHelp": "Tyhjä tarkoittaa oletuskiintiötä {{size}}. Tilin profiilit jakavat sen.",
+        "quotaRange": "Anna kiintiö gigatavuina, vähintään 0,1, tai jätä kenttä tyhjäksi.",
+        "usage_one": "Tallenteet: {{used}} / {{quota}} · {{number}} tallenne",
+        "usage_other": "Tallenteet: {{used}} / {{quota}} · {{number}} tallennetta",
+        "overQuota": "Käytössä on {{used}}. Uudet tallennukset hylätään, kunnes tili vapauttaa tilaa. Mitään ei poisteta.",
+        "recordingsSummary": "Tallenteet {{state}} ({{size}})",
+        "recordingsState": "Tallenteet {{state}}",
+        "timeshiftState": "Aikasiirto {{state}}",
+        "quotaElsewhere": "Muuta kiintiötä"
       }
     },
     "backup": {
@@ -7682,7 +7945,8 @@
         "summary": "Lähteet ja kanavat, ei puskureita",
         "holds": "Tallenteet ja puskurit eivät kuulu varmuuskopioon. Lähteet, kanavat, kohdistukset ja ajastukset varmuuskopioidaan.",
         "secrets": "Varmuuskopio ilman salaisuuksia tyhjentää lähteiden tunnukset. Palautuksen jälkeen lähteiden tunnukset syötetään uudelleen.",
-        "epg": "Ohjelmatiedot ovat omassa tiedostossaan, ja ne ladataan uudelleen palautuksen jälkeen."
+        "epg": "Ohjelmatiedot ovat omassa tiedostossaan, ja ne ladataan uudelleen palautuksen jälkeen.",
+        "recordings": "Palautuksen jälkeen ajastetut tallennukset säilyvät. Tallenteet, joiden tiedostot puuttuvat, näkyvät profiilissaan tilassa ”Tiedostot puuttuvat”."
       }
     },
     "restart": {
@@ -8380,14 +8644,24 @@
           "trigger": "EPG-lähteen aikaväli, ”Lataa nyt”, lähteen lisääminen ja ”Tuo silti”"
         },
         "livetv_epg_reconcile": {
-          "name": "Mukauta muistutukset ohjelmamuutoksiin",
-          "description": "Täsmäyttää tuonnin jälkeen muistutukset uusiin ohjelmatietoihin: siirtyneet ohjelmat vievät muistutuksensa mukanaan, kadonneista ilmoitetaan.",
+          "name": "Mukauta muistutukset ja tallennukset ohjelmamuutoksiin",
+          "description": "Täsmäyttää tuonnin jälkeen muistutukset ja ajastetut tallennukset uusiin ohjelmatietoihin: siirtyneet ohjelmat vievät ne mukanaan, epäselvistä ja kadonneista ilmoitetaan. Käynnissä olevia tallennuksia vain pidennetään.",
           "trigger": "jokaisen ohjelmatietojen tuonnin jälkeen"
         },
         "livetv_reminder_fire": {
           "name": "Toimita muistutus",
           "description": "Ilmoittaa ohjelmasta ennen sen alkua ilmoituksissa ja tilin ilmoituskanavissa.",
           "trigger": "muistutuskohtaisesti valittuna ajankohtana"
+        },
+        "livetv_dvr_retention": {
+          "name": "Sovella tallenteiden säilytysaikoja",
+          "description": "Vapauttaa poistettaviksi tallenteet, joiden säilytysajan profiili on itse valinnut ja joka on umpeutunut. Käynnissä olevat, ajastetut, parhaillaan toistettavat ja säilytettäviksi merkityt tallenteet säilyvät. Täysi tallennustila tai täysi kiintiö ei koskaan poista mitään.",
+          "trigger": "Aikataulu tunnin välein"
+        },
+        "livetv_dvr_purge": {
+          "name": "Poista poistettujen tallenteiden tiedostot",
+          "description": "Poistaa poistettujen tallenteiden tiedostot tiedosto kerrallaan, vain paikoista ”Tallenteet” ja vain näiden tallenteiden tiedostot.",
+          "trigger": "kun profiili on poistanut tallenteen tai sen säilytysaika on umpeutunut"
         },
         "livetv_dvr_expand": {
           "name": "Laske sarjojen ja toistuvien sääntöjen ajastukset",
@@ -9350,7 +9624,9 @@
         "action": "Poista",
         "title": "Poistetaanko profiili ”{{name}}”?",
         "body": "Tämän profiilin katseluhistoria ja asetukset menetetään. Tätä ei voi perua.",
-        "confirm": "Poista profiili"
+        "confirm": "Poista profiili",
+        "recordings_one": "Myös sen tallenne ({{size}}) poistetaan; jos se on vielä käynnissä, se päättyy ensin.",
+        "recordings_other": "Myös sen {{count}} tallennetta ({{size}}) poistetaan; käynnissä olevat tallennukset päättyvät ensin."
       },
       "pin": {
         "set": "Aseta PIN-koodi",
@@ -9820,10 +10096,33 @@
       "startsAt": "{{title}} klo {{time}} kanavalla {{channel}}",
       "movedTo": "{{title}} alkaa nyt klo {{time}} kanavalla {{channel}}",
       "gone": "{{title}} ei ole enää ohjelmistossa.",
-      "programme": "Ohjelma"
+      "programme": "Ohjelma",
+      "recordingDone": "{{title}} on tallennettu.",
+      "recordingIncomplete": "{{title}} tallentui puutteellisesti.",
+      "recordingFailed": "{{title}} · {{reason}}",
+      "recordingMoved": "{{title}} tallennetaan nyt klo {{time}} kanavalla {{channel}}.",
+      "quotaProfile": "Profiilin {{profile}} tallennusta ei tehty: tilin tallennustila on täynnä.",
+      "quotaProfileTitled": "Profiilin {{profile}} ohjelmaa {{title}} ei tallennettu: tilin tallennustila on täynnä.",
+      "scheduleUnclear": "Kohteen {{title}} ohjelma ei ole enää yksiselitteinen. Valitse oikea.",
+      "scheduleConflict": "Kohteella {{title}} on ristiriita.",
+      "recordingDeleted": "Pääprofiili poisti kohteen {{title}}.",
+      "pinChanged": "Pääprofiili vaihtoi PIN-koodin.",
+      "channelGone_one": "Kanava {{channel}} poistettiin, ajastettu tallennus on peruttu.",
+      "channelGone_other": "Kanava {{channel}} poistettiin, {{count}} ajastettua tallennusta on peruttu."
     },
     "other": "Ilmoitus",
-    "otherBody": "Tämä sovellusversio ei vielä tunne tätä tyyppiä."
+    "otherBody": "Tämä sovellusversio ei vielä tunne tätä tyyppiä.",
+    "live_schedule_moved_recording": "Tallennus siirtyi",
+    "live_recording_done": "Tallennus valmis",
+    "live_recording_incomplete": "Tallennus puutteellinen",
+    "live_recording_failed": "Tallennus epäonnistui",
+    "live_recording_rejected": "Ei tallennettu",
+    "live_quota_rejected_profile": "Kiintiö täynnä",
+    "live_schedule_unclear": "Ajastus epäselvä",
+    "live_schedule_conflict": "Ristiriita ajastuksessa",
+    "live_recording_deleted": "Tallenne poistettu",
+    "live_channel_gone": "Kanava poistettu",
+    "profile_pin_changed": "PIN-koodi vaihdettu"
   },
   "settings": {
     "devices": {
@@ -9946,7 +10245,9 @@
         "wish_review": "Toiveet: hyväksyntää tarvitaan",
         "help": "Mistä viesti lähetetään.",
         "helpAdmin": "Mistä viesti lähetetään. ”Virheet” on tarkoitettu vain ylläpitäjille.",
-        "live_reminder": "Live-TV: muistutukset"
+        "live_reminder": "Live-TV: muistutukset",
+        "live_recording_done": "Live-TV: tallennus valmis",
+        "live_recording_failed": "Live-TV: tallennus epäonnistui"
       },
       "unavailable": {
         "body": "Pääkäyttäjä ottaa tämän kanavan käyttöön hallinnassa kohdassa Integraatiot.",
@@ -10906,7 +11207,16 @@
         "body": "Kanavat näkyvät tässä heti, kun palvelimen ylläpitäjä on ottanut ne käyttöön."
       },
       "guideHint": "Mitä nyt ja seuraavaksi",
-      "remindersHint": "Ohjelmat, joista Slouchcat muistuttaa"
+      "remindersHint": "Ohjelmat, joista Slouchcat muistuttaa",
+      "warnings_one": "{{count}} ajastettu tallennus vaatii huomiota",
+      "warnings_other": "{{count}} ajastettua tallennusta vaatii huomiota",
+      "recordingsRunning_one": "{{count}} käynnissä",
+      "recordingsRunning_other": "{{count}} käynnissä",
+      "recordingsHint": "Katso ja siivoa tallenteita.",
+      "scheduled": "Ajastetut",
+      "scheduledCount_one": "{{count}} ajastus",
+      "scheduledCount_other": "{{count}} ajastusta",
+      "scheduledHint": "Tallennusten ajastukset."
     },
     "channels": {
       "title": "Kanavat",
@@ -11076,7 +11386,8 @@
       "chooseTime": "Valitse kellonaika",
       "overlayHint": "Enter: katso käynnissä oleva ohjelma, tulevasta näytetään tiedot · Esc tai G sulkee",
       "overlaySwitchHint": "Enter katsoo kanavaa {{channel}} · Esc tai G sulkee",
-      "cellSwitch": "{{cell}}, Enter vaihtaa tälle kanavalle"
+      "cellSwitch": "{{cell}}, Enter vaihtaa tälle kanavalle",
+      "keysRecord": "Ruudukossa: nuolinäppäimet ohjelmasta toiseen · Enter tiedot · Välilyönti katso · R tallenna · E muistuta · Vaihto+F10 valikko · Home nyt · Ctrl+←/→ 2 tuntia · Alt+Page Up/Down yksi päivä · Sarkain poistuu ruudukosta"
     },
     "player": {
       "label": "Live-soitin",
@@ -11162,7 +11473,8 @@
         "guide": "Opas kuvan päällä",
         "pause": "Keskeytä tai jatka, myös välilyönnillä",
         "seek": "10 sekuntia taakse- tai eteenpäin, 60 sekuntia Vaihto-näppäimellä",
-        "toLive": "Takaisin liveen, myös End-näppäimellä"
+        "toLive": "Takaisin liveen, myös End-näppäimellä",
+        "record": "Tallenna"
       },
       "listFiltered": "Suodatettu lista",
       "audioButton": "Ääni: {{track}}",
@@ -11204,7 +11516,8 @@
       "otherChannel": "Toinen kanava",
       "manageSources": "Hallinnoi lähteitä",
       "toStart": "Siirry alkuun",
-      "back": "Takaisin"
+      "back": "Takaisin",
+      "profileRequired": "Valitse profiili uudelleen."
     },
     "notFound": {
       "title": "Ei löytynyt",
@@ -11248,7 +11561,7 @@
       "recurring": "Toistuvat",
       "state": {
         "done": "Valmis",
-        "incomplete": "Keskeneräinen",
+        "incomplete": "Puutteellinen",
         "failed": "Epäonnistui",
         "rejected": "Ei tallennettu",
         "running": "Tallennetaan"
@@ -11264,6 +11577,63 @@
       },
       "deletesOn": "Poistetaan {{date}}",
       "quota": "Tilin tallennustila: {{used}} / {{total}} käytössä",
+      "planned": "Ajastettu",
+      "plannedLabel": "Ajastettu: muokkaa tallennusta",
+      "runningFor": "Tallennetaan · {{elapsed}}",
+      "runningLabel": "Tallennetaan · {{elapsed}}, tallennuksen valikko",
+      "extend": "Jatka ohjelman loppuun",
+      "stop": "Lopeta tallennus",
+      "stopHint": "Jo tallennettu osa säilyy",
+      "toMine": "Omiin tallenteisiin",
+      "toMineHint": "Lopettaa toiston",
+      "toRecording": "Tallenteeseen",
+      "alreadyPlanned": "”{{title}}” on jo ajastettu.",
+      "instant": {
+        "title": "Tallenna nyt",
+        "lead": "{{channel}} · {{title}} (päättyy {{end}})",
+        "leadOpen": "{{channel}} · {{title}}",
+        "leadNoEpg": "{{channel}} · Ei ohjelmatietoja",
+        "until": "Kuinka kauan",
+        "toEnd": "Ohjelman loppuun ({{end}}, myöhäinen lopetus: {{post}})",
+        "toEndPlain": "Ohjelman loppuun ({{end}})",
+        "untilStoppedPlain": "Kunnes lopetan",
+        "shiftedTitle": "Katselu on aikasiirretty.",
+        "shifted": "Tallennus alkaa live-hetkestä.",
+        "quotaTitle": "Tilaa ei ole",
+        "quotaFull": "Tilin tallennustila on täynnä ({{used}} / {{quota}}). Poista tallenteita, niin tallennus onnistuu.",
+        "quotaFullPlain": "Tilin tallennustila on täynnä. Poista tallenteita, niin tallennus onnistuu.",
+        "started": "Tallennetaan klo {{time}} asti.",
+        "startedOpen": "Tallennetaan, kunnes tallennus lopetetaan."
+      },
+      "watchMine": "Katso tallenne",
+      "scheduledLabel": "Tallennus ajastettu, muokkaa",
+      "recordingOpen": "Tallennetaan, siirry tallenteeseen",
+      "recordTime": "Tallenna aikaväli",
+      "recordTimeRange": "Tallenna aikaväli, {{range}}",
+      "player": {
+        "label": "Tallennesoitin",
+        "documentTitle": "{{title}} · Tallenne",
+        "recording": "Tallenne",
+        "ofProfile": "Profiilin {{name}} tallenne",
+        "noProgress": "Edistymistä ei säilytetä",
+        "whole": "Koko tallenne",
+        "padding": "Aikainen aloitus ja myöhäinen lopetus vaaleampina",
+        "gaps_one": "{{count}} aukko viivoitettu",
+        "gaps_other": "{{count}} aukkoa viivoitettu",
+        "running": "Tallennetaan",
+        "toEdge": "Uusimpaan kohtaan",
+        "loading": "Ladataan ”{{title}}”…",
+        "ended": "Tallenteen loppu",
+        "again": "Toista uudelleen",
+        "gone": "Tätä tallennetta ei ole enää.",
+        "notPlayable": "Tätä tallennetta ei voi toistaa tällä laitteella.",
+        "filesMissing": "Tämän tallenteen tiedostot puuttuvat palvelimelta. Sitä ei voi toistaa.",
+        "transcodeOff": "Tämä tallenne toistuu tällä laitteella vain muunnettuna, ja muunnos on tällä palvelimella nyt pois päältä.",
+        "resumeBody": "Tämän tallenteen katselu on aloitettu.",
+        "resume": "Jatka kohdasta {{time}}",
+        "restart": "Alusta",
+        "fromPreRoll": "Tallennuksen alusta (aikaisen aloituksen kanssa)"
+      },
       "seriesPlanned": "Sarja ajastettu",
       "seriesPlannedLabel": "Sarja ajastettu, muokkaa"
     },
@@ -11316,7 +11686,8 @@
         "action": "Ota käyttöön",
         "cancel": "Peruuta"
       },
-      "summaryTimeshift": "Aikasiirto: {{state}}"
+      "summaryTimeshift": "Aikasiirto: {{state}}",
+      "summaryRecordings": "Tallenteet: {{state}}"
     },
     "tv": {
       "arrangeHint": "OK nostaa rivin. Siirrä ↑ ja ↓ -painikkeilla, OK laskee sen alas, Takaisin peruu.",
@@ -11379,22 +11750,348 @@
       "noDay": "Tälle päivälle ei ole ohjelmatietoja."
     },
     "recordings": {
+      "title": "Omat tallenteet",
+      "count_one": "{{count, number}} tallenne",
+      "count_other": "{{count, number}} tallennetta",
+      "scheduledLink": "Ajastetut",
+      "scheduledCount": "Ajastetut ({{count, number}})",
+      "newRecording": "Uusi tallennus",
+      "profilesLink": "Profiiliesi tallenteet",
+      "filterLabel": "Suodata tilan mukaan",
+      "filter": {
+        "all": "Kaikki",
+        "running": "Tallennetaan",
+        "completed": "Valmiit",
+        "incomplete": "Puutteelliset",
+        "failed": "Epäonnistuneet"
+      },
+      "sortLabel": "Lajittelu",
+      "sort": {
+        "newest": "Uusin ensin",
+        "oldest": "Vanhin ensin",
+        "channel": "Kanava",
+        "title": "Nimi",
+        "size": "Koko",
+        "expiring": "Vanhenee pian"
+      },
+      "chooseStart": "Valitse",
+      "chooseEnd": "Lopeta valinta",
+      "chooseClear": "Tyhjennä valinta",
+      "choose": "valitse",
+      "chosen_one": "{{count, number}} valittu · {{size}}",
+      "chosen_other": "{{count, number}} valittu · {{size}}",
+      "bulkLabel": "Valitut tallenteet",
+      "bulkMenu": "Toiminnot…",
+      "details": "Tiedot",
+      "runningTitle": "Tallennetaan nyt",
+      "gridTitle": "Tallenteet",
+      "failedTitle": "Epäonnistuneet ja tallentamatta jääneet",
+      "more": "Lataa lisää",
+      "new": "Uusi",
+      "watched": "Katsottu",
+      "filesMissing": "Tiedostot puuttuvat",
+      "remove": "Poista",
+      "removeLabel": "Poista ”{{title}}”",
+      "showAll": "Näytä kaikki",
+      "stopped": "Tallennus lopetettu. Tallenne säilyy.",
+      "stop": {
+        "continue": "Jatka tallennusta",
+        "keep": "Vain lopeta, säilytä",
+        "question": "”{{title}}” tallentuu vielä. Lopetetaanko ja säilytetäänkö se vai poistetaanko se myös?"
+      },
+      "from": "alkaen {{time}}",
+      "titleWithSubtitle": "{{title}} · ”{{subtitle}}”",
+      "writingSince": "Tallennetaan: {{range}} · tähän mennessä {{size}}",
+      "cancelledBecause": "Keskeytetty: {{reason}}",
+      "empty": {
+        "title": "Ei vielä tallenteita",
+        "body": "Ajasta tallennuksia TV-oppaassa tai aloita tallennus soittimessa.",
+        "filtered": "Ei tallenteita tässä tilassa."
+      },
+      "state": {
+        "scheduled": "Ajastettu",
+        "suspended": "Tauolla",
+        "waiting": "Odottaa vastaanottoa",
+        "recording": "Tallennetaan",
+        "completed": "Valmis",
+        "incomplete": "Puutteellinen",
+        "failed": "Epäonnistui",
+        "cancelled": "Keskeytetty"
+      },
       "kind": {
+        "instant": "Pikatallennus",
+        "single": "Yksittäinen",
+        "manual": "Manuaalinen",
         "rule": "Säännöstä"
       },
+      "fail": {
+        "quota_full": "Ei tallennettu: tilin tallennustila oli täynnä.",
+        "server_busy": "Ei tallennettu: palvelin oli varattu.",
+        "channel_unavailable": "Ei tallennettu: kanava ei ollut saatavilla.",
+        "source_unreachable": "Ei tallennettu: kanava ei ollut tavoitettavissa.",
+        "source_rejected": "Ei tallennettu: lähde ei hyväksynyt enempää yhteyksiä.",
+        "source_encrypted": "Ei tallennettu: kanava oli salattu.",
+        "storage_full": "Ei tallennettu: palvelimella ei ollut vapaata tilaa tallenteille.",
+        "storage_missing": "Ei tallennettu: tallenteiden tallennuspaikka puuttui palvelimelta.",
+        "server_not_running": "Ei tallennettu: palvelin ei ollut käynnissä tuolloin.",
+        "unknown": "Ei tallennettu."
+      },
       "cancel": {
+        "profile": "lopetettu itse",
+        "right_revoked": "oikeus peruttu",
+        "channel_deleted": "kanava poistettu",
+        "merged": "yhdistetty samaan tallennukseen",
         "skipped": "jätetty pois omasta pyynnöstä"
       },
+      "gaps_one": "{{count, number}} aukko, yhteensä {{minutes, number}} minuuttia",
+      "gaps_other": "{{count, number}} aukkoa, yhteensä {{minutes, number}} minuuttia",
+      "gapAt": "{{from}}–{{to}}: {{reason}}",
+      "gapOpen": "Alkaen {{from}}: {{reason}}",
+      "gapReason": {
+        "source_interrupted": "Kanava ei ollut tavoitettavissa.",
+        "source_switched": "Vaihto varalähteeseen.",
+        "source_unreachable": "Kanava ei ollut tavoitettavissa.",
+        "source_encrypted": "Kanava oli salattu.",
+        "storage_full": "Palvelimella ei ollut vapaata tilaa.",
+        "storage_missing": "Tallenteiden tallennuspaikka puuttui.",
+        "disk_too_slow": "Levy oli liian hidas.",
+        "server_not_running": "Palvelin ei ollut käynnissä.",
+        "stopped_by_admin": "Palvelimen ylläpitäjä lopetti kanavan heti.",
+        "channel_disabled": "Kanava poistettiin käytöstä.",
+        "source_removed": "Kanavan lähde poistettiin."
+      },
       "retention": {
+        "label": "Säilytä",
+        "fromEnd": "Lasketaan tallennuksen päättymisestä.",
+        "untilDeleted": "kunnes poistat",
+        "days_one": "{{count, number}} päivä",
+        "days_other": "{{count, number}} päivää",
+        "deleteAt": "Poistetaan {{date}}",
+        "unlimited": "Säilytetään, kunnes poistat",
+        "unlimitedOther": "Säilytetään, kunnes poistetaan",
+        "kept": "Säilytetään, kunnes poistat",
+        "title": "Muuta säilytysaikaa",
+        "auto": "Slouchcat poistaa vanhentuneet tallenteet automaattisesti, koska se on asetettu niin.",
+        "saved": "Säilytysaika tallennettu.",
         "keepLast_one": "Säilytä viimeisin jakso",
         "keepLast_other": "Säilytä viimeiset {{count, number}} jaksoa",
         "keepAlways_one": "Säilytä tämä jakso aina (ei lasketa viimeisimmäksi jaksoksi)",
         "keepAlways_other": "Säilytä tämä jakso aina (ei lasketa {{count, number}} viimeisimmän jakson joukkoon)"
       },
+      "usage": {
+        "title": "Tilin tallennustila: {{used}} / {{total}} käytössä",
+        "label": "Tilin tallennustila",
+        "you": "Tämä profiili",
+        "own": "{{who}}: {{size}}",
+        "others": "Muut profiilit: {{size}}",
+        "free": "Vapaana: {{size}}",
+        "nearlyTitle": "Tilin tallennustila on lähes täynnä.",
+        "nearly": "Uusia tallennuksia voidaan hylätä.",
+        "overTitle": "Tilin tallennustila on täynnä ({{used}} / {{total}}).",
+        "over": "Käynnissä ollut tallennus tallennettiin loppuun. Uudet tallennukset hylätään, kunnes tilaa vapautuu."
+      },
+      "delete": {
+        "title": "Poistetaanko tallenne?",
+        "titleMany": "Poistetaanko tallenteet?",
+        "titleAppointment": "Jätetäänkö tallennus tekemättä?",
+        "one": "Poistetaanko ”{{title}}”?",
+        "oneSized": "Poistetaanko ”{{title}}” ({{size}})?",
+        "many_one": "Poistetaanko {{count, number}} tallenne ({{size}})?",
+        "many_other": "Poistetaanko {{count, number}} tallennetta ({{size}})?",
+        "running": "”{{title}}” tallentuu vielä. Lopetetaanko ja poistetaanko se?",
+        "final": "Poistettuja tallenteita ei voi palauttaa.",
+        "owner": "{{name}} ei näe tallennetta enää sen jälkeen.",
+        "appointment": "Jätetäänkö ”{{title}}” tallentamatta ({{when}})?",
+        "confirm": "Poista",
+        "stopOnly": "Vain lopeta",
+        "stopAndDelete": "Lopeta ja poista",
+        "keep": "Säilytä",
+        "notRecord": "Älä tallenna",
+        "done": "Tallenne poistettu.",
+        "doneAppointment": "Tallennusta ei tehdä.",
+        "doneMany_one": "{{count, number}} tallenne poistettu.",
+        "doneMany_other": "{{count, number}} tallennetta poistettu.",
+        "doneSkipped_one": "{{count, number}} tallenne poistettu. Käynnissä olevat tallennukset ({{running, number}}) säilyvät, kunnes ne lopetetaan.",
+        "doneSkipped_other": "{{count, number}} tallennetta poistettu. Käynnissä olevat tallennukset ({{running, number}}) säilyvät, kunnes ne lopetetaan."
+      },
+      "detail": {
+        "state": "Tila",
+        "facts": "Tiedot",
+        "when": "Milloin",
+        "length": "Kesto",
+        "retention": "Säilytysaika",
+        "origin": "Alkuperä",
+        "lengthPadded": "{{length}}, josta aikainen aloitus {{pre}} min ja myöhäinen lopetus {{post}} min",
+        "sizeSoFar": "tähän mennessä {{size}}",
+        "play": "Toista",
+        "resume": "Jatka kohdasta {{time}}",
+        "fromStart": "Alusta",
+        "retentionAction": "Säilytysaika",
+        "stop": "Lopeta tallennus",
+        "delete": "Poista",
+        "complete": "Tallennettu kokonaan.",
+        "incomplete": "Puutteellinen: {{gaps}}.",
+        "noGaps": "Tallennettu ilman aukkoja",
+        "gapsHatched_one": "{{count, number}} aukko viivoitettu",
+        "gapsHatched_other": "{{count, number}} aukkoa viivoitettu",
+        "now": "nyt",
+        "legendPadding": "Aikainen aloitus ja myöhäinen lopetus",
+        "legendGap": "Aukko",
+        "switched": "Vaihdettu varalähteeseen klo {{time}}.",
+        "audio": "Ääni: {{names}}",
+        "subtitles": "Tekstitys: {{names}}",
+        "trackUnknown": "tuntematon",
+        "original": "Kaikki päävirran raidat säilyvät. Tallennus tehdään aina alkuperäisessä laadussa.",
+        "notRecordedTitle": "Ei tallennettu",
+        "notRecorded": "Tekstitys {{names}} (lähteen erillinen raita). Tämä raita ei sisälly tallenteeseen.",
+        "filesMissing": "Tämän tallenteen tiedostot puuttuvat palvelimelta. Sitä ei voi enää toistaa.",
+        "quotaReported": "Tälle profiilille ja pääprofiilille on ilmoitettu.",
+        "originInstant": "Pikatallennus",
+        "originPlanned": "{{kind}}, ajastettu {{date}}",
+        "otherTitle": "Profiilin {{name}} tallenne",
+        "otherPlay": "Tallenne näkyy pääprofiilille. Toistettaessa edistymistä ei säilytetä profiilille {{name}} eikä pääprofiilille."
+      },
       "plan": {
+        "title": "Ajasta tallennus",
+        "changeTitle": "Muokkaa tallennusta",
+        "pre": "Aikainen aloitus",
+        "post": "Myöhäinen lopetus",
+        "standard": "Oletus ({{minutes, number}} min)",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "summary": "Tallennus {{from}}–{{to}}",
+        "summarySize": "{{range}} · noin {{size}}",
+        "summaryUnknown": "{{range}} · koko tuntematon",
+        "runningTitle": "Ohjelma on jo alkanut.",
+        "running": "Ohjelma on ollut käynnissä klo {{time}} alkaen. Tallennus alkaa nyt.",
+        "submit": "Ajasta tallennus",
+        "fromNow": "Tallenna tästä hetkestä",
+        "saved": "”{{title}}” tallennetaan.",
+        "changedSaved": "Tallennusta muutettu.",
+        "cancelRecording": "Keskeytä tallennus",
+        "begun": "Aikainen aloitus on jo alkanut. Aikaista aloitusta ja myöhäistä lopetusta ei voi enää muuttaa.",
+        "past": "Tämä ohjelma on jo päättynyt.",
+        "noEpg": "Tälle kanavalle ei ole ohjelmatietoja. Tallenna sen sijaan aikaväli.",
+        "changed": "Tallennus on muuttunut sillä välin. Sulje ikkuna ja yritä uudelleen.",
+        "quotaFull": "Tilin tallennustilassa ei ole vapaata tilaa. Poista tallenteita, niin tallennus onnistuu.",
+        "storage": "Palvelimella ei ole juuri nyt tallennustilaa valmiina tallenteille. Palvelimen ylläpitäjä voi muuttaa tämän.",
         "insteadSeries": "Tallenna sen sijaan sarja",
         "insteadTitle": "Tallenna sen sijaan tämän nimikkeen jokainen lähetys"
       },
+      "manual": {
+        "title": "Manuaalinen tallennus",
+        "changeTitle": "Muokkaa manuaalista tallennusta",
+        "intro": "Yksi kanava ja yksi aika, kerran.",
+        "channelSearch": "Hae kanavia",
+        "channel": "Kanava",
+        "chooseChannel": "Valitse kanava…",
+        "date": "Päivämäärä",
+        "begin": "Alku",
+        "end": "Loppu",
+        "nextDay": "Tallennus päättyy seuraavana päivänä.",
+        "name": "Nimi",
+        "defaultName": "{{channel}}, {{date}}, {{time}}",
+        "incomplete": "Valitse kanava, päivämäärä, alku ja loppu."
+      },
+      "scheduled": {
+        "title": "Ajastetut",
+        "count_one": "{{count, number}} ajastus",
+        "count_other": "{{count, number}} ajastusta",
+        "caption": "Ajastukset: {{day}}",
+        "time": "Aika",
+        "channel": "Kanava",
+        "programme": "Ohjelma",
+        "kind": "Tyyppi",
+        "state": "Tila",
+        "actions": "Toiminnot",
+        "padding": "{{pre}} ennen · {{post}} jälkeen, min",
+        "noPadding": "ei lisäaikoja",
+        "soon_one": "Alkaa {{count, number}} min kuluttua",
+        "soon_other": "Alkaa {{count, number}} min kuluttua",
+        "warning": "Varoitus: {{kind}}",
+        "note": "Huomautus: {{kind}}",
+        "edit": "Muokkaa",
+        "editLabel": "Muokkaa: ”{{title}}”",
+        "cancel": "Peru",
+        "cancelLabel": "Peru: älä tallenna ”{{title}}”",
+        "expected": "Arvioitu koko",
+        "about": "noin {{size}}",
+        "sizeUnknown": "Koko tuntematon",
+        "adjusted": "Mukautettu ohjelmaan",
+        "adjustedText": "Aika mukautettu: nyt {{now}}, aiemmin {{before}}",
+        "empty": "Ei ajastettuja tallennuksia.",
+        "warned_one": "{{count, number}} ajastus, jossa on varoituksia",
+        "warned_other": "{{count, number}} ajastusta, joissa on varoituksia",
+        "warnedBody": "Katso, mikä estää tallennuksen."
+      },
+      "warnings": {
+        "title": "Ristiriidat ja varoitukset",
+        "count_one": "{{count, number}} huomautus",
+        "count_other": "{{count, number}} huomautusta",
+        "open": "Näytä varoitukset",
+        "intro": "Slouchcatissa ei ole vastaanottimia eikä palveluntarjoajakohtaista rajaa. Kaksi samanaikaista tallennusta ei ole ristiriita; tässä näkyy, mikä muu estää tallennuksen.",
+        "affected": "Asianomaiset ajastukset",
+        "tidy": "Siivoa tallenteita",
+        "otherChannel": "Valitse toinen kanava",
+        "choose": "Valitse ohjelma…",
+        "chooseTitle": "Valitse ohjelma",
+        "chooseSubmit": "Tallenna tämä ohjelma",
+        "candidates": "Löydetyt ohjelmat",
+        "noCandidates": "Oppaasta ei juuri nyt löydy sopivaa ohjelmaa.",
+        "chosen": "Ohjelma valittu. Tallennus seuraa sitä.",
+        "ok": "OK",
+        "hidden": "Huomautus piilotettu.",
+        "emptyTitle": "Kaikki kunnossa.",
+        "empty": "Millään ajastetulla tallennuksella ei ole varoitusta.",
+        "toScheduled": "Ajastettuihin tallennuksiin"
+      },
+      "warningKind": {
+        "quota": "Kiintiö",
+        "storage": "Palvelimen tallennustila",
+        "server_busy": "Palvelin varattu",
+        "channel_gone": "Kanava ei saatavilla",
+        "programme_gone": "Ei enää ohjelmassa",
+        "single_stream": "Vain yksi yhteys",
+        "overlap": "Päällekkäisyys",
+        "duplicate": "Ajastettu kahdesti",
+        "time_changed": "Aika muuttui",
+        "dst_gap": "Kesä- ja talviaika"
+      },
+      "warning": {
+        "quota": "Kiintiö ei todennäköisesti riitä. Jos vapaata tilaa ei ole alussa tarpeeksi, tallennusta ei tehdä ja siitä ilmoitetaan.",
+        "quotaBytes": "Kiintiö ei todennäköisesti riitä (vapaana {{free}}, tarvitaan {{needed}}). Jos vapaata tilaa ei ole alussa tarpeeksi, tallennusta ei tehdä ja siitä ilmoitetaan.",
+        "storage": "Palvelimen tallennustila tallenteille on käymässä vähiin. Tallennukseen voi tulla aukko. Palvelimen ylläpitäjälle on ilmoitettu.",
+        "server_busy": "Palvelimelle on tähän aikaan jo ajastettu monta tallennusta. Jos tila ei riitä, tätä tallennusta ei tehdä.",
+        "channel_gone": "{{channel}} ei ole enää saatavilla. Tallennus ei voi alkaa.",
+        "programme_gone": "”{{title}}” ei ole enää kanavan {{channel}} ohjelmassa ({{date}}). Tallennus tehdään silti vanhaan aikaan.",
+        "ambiguous": "Ohjelma on muuttunut, eikä ”{{title}}” löydy enää varmasti. Tallennus tehdään vanhaan aikaan.",
+        "single_stream": "Tämä lähde sallii juuri nyt vain yhden yhteyden. Jos tallennuksen aikaan jokin toinen saman lähteen kanava on käytössä, mitään ei tallenneta.",
+        "overlap": "”{{title}}” menee päällekkäin toisen tallennuksen kanssa. Molemmat tallennetaan.",
+        "overlapWith": "”{{title}}” ja ”{{other}}” ({{otherRange}}) menevät päällekkäin. Molemmat tallennetaan.",
+        "duplicate": "”{{title}}” on jo ajastettu.",
+        "duplicateWith": "”{{title}}” on jo ajastettu ({{when}}, {{channel}}).",
+        "time_changed": "Uusi aika ohjelmamuutoksen jälkeen: {{range}}. Mukautettu.",
+        "time_changedFrom": "Uusi aika ohjelmamuutoksen jälkeen: {{range}}, aiempi alku {{before}}. Mukautettu.",
+        "dst_gap": "Tämän tallennuksen aika osuu kesä- tai talviaikaan siirtymiseen. Tallennusaika on {{range}} uuden kellonajan mukaan."
+      },
+      "profiles": {
+        "title": "Profiiliesi tallenteet",
+        "intro": "Tässä näkyvät ikärajallisten profiilien tallenteet. Ikärajattomien profiilien tallenteet pysyvät yksityisinä.",
+        "toProfiles": "Profiilit",
+        "noPlay": "Toistaminen vaatii, että tällä profiililla itsellään on live-TV.",
+        "noPlayBody": "Niitä voi silti nähdä ja poistaa tallennustilan vapauttamiseksi.",
+        "scheduled_one": "{{count, number}} ajastettu",
+        "scheduled_other": "{{count, number}} ajastettu",
+        "caption": "Profiilin {{name}} tallenteet",
+        "plannedCaption": "Profiilin {{name}} ajastukset",
+        "noRecordings": "Profiililla {{name}} ei ole tallenteita.",
+        "noScheduled": "Ei ajastuksia.",
+        "readOnly": "Vain {{name}} voi muuttaa ajastuksia.",
+        "empty": "Profiileilla {{names}} ei ole tallenteita.",
+        "playLabel": "Toista ”{{title}}”",
+        "deleteLabel": "Poista ”{{title}}”"
+      },
+      "sizeSoFar": "tähän mennessä {{size}}",
       "series": {
         "stack_one": "{{title}} · {{count, number}} jakso",
         "stack_other": "{{title}} · {{count, number}} jaksoa",

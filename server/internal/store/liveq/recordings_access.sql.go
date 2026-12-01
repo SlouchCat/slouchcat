@@ -111,7 +111,8 @@ func (q *Queries) DvpAccess(ctx context.Context, arg DvpAccessParams) (DvpAccess
 const dvpAgeLimitedProfiles = `-- name: DvpAgeLimitedProfiles :many
 SELECT p.id, p.name, p.accent,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
-             AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS recordings,
+             AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
+             AND (r.state <> 'cancelled' OR r.bytes > 0 OR EXISTS (SELECT 1 FROM live_recording_parts AS q WHERE q.recording_id = r.id AND q.state <> 'missing'))) AS INTEGER) AS recordings,
        CAST((SELECT ifnull(sum(r.bytes), 0) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS bytes,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
@@ -489,9 +490,10 @@ func (q *Queries) DvpProfileOf(ctx context.Context, arg DvpProfileOfParams) (Dvp
 }
 
 const dvpProfileUsage = `-- name: DvpProfileUsage :one
-SELECT CAST(count(*) AS INTEGER) AS recordings, CAST(ifnull(sum(bytes), 0) AS INTEGER) AS bytes
-FROM live_recordings
-WHERE profile_id = ?1 AND state NOT IN ('scheduled', 'suspended', 'deleting')
+SELECT CAST(count(*) AS INTEGER) AS recordings, CAST(ifnull(sum(r.bytes), 0) AS INTEGER) AS bytes
+FROM live_recordings AS r
+WHERE r.profile_id = ?1 AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
+  AND (r.state <> 'cancelled' OR r.bytes > 0 OR EXISTS (SELECT 1 FROM live_recording_parts AS q WHERE q.recording_id = r.id AND q.state <> 'missing'))
 `
 
 type DvpProfileUsageRow struct {
@@ -499,7 +501,8 @@ type DvpProfileUsageRow struct {
 	Bytes      int64
 }
 
-// Number and size of the recordings of a profile for the dialog that deletes it (DR-04).
+// Number and size of the recordings of a profile for the dialog that deletes it (DR-04); a cancelled
+// one without data (no bytes, no part that is not missing) is no recording, as in LiveAccountUsage.
 func (q *Queries) DvpProfileUsage(ctx context.Context, profileID sql.NullInt64) (DvpProfileUsageRow, error) {
 	row := q.db.QueryRowContext(ctx, dvpProfileUsage, profileID)
 	var i DvpProfileUsageRow

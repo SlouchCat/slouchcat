@@ -340,6 +340,9 @@ type LiveOverview struct {
 	// and the card of the deferred permanent channels; nil = not reported.
 	PrecautionIngests *int
 	DeferredPermanent *LiveDeferredPermanent
+	// PreloadsSkippedForRoom counts the preloads that stayed away for lack of room since the start
+	// of the server (contract 1.52.0, AK-L-361, X-3); nil = not reported.
+	PreloadsSkippedForRoom *int64
 	// NotPermitted is the number of channels the viewers see as not_permitted (contract 1.50.0);
 	// nil = not reported.
 	NotPermitted *int

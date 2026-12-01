@@ -234,7 +234,7 @@ oben als fokussierbare Chips; ↑ aus der ersten Inhaltsreihe führt hinein, ↓
 | LS-20 | Hauptnavigation | Eintrag «Live-TV» (oben 1.1); in der Web-App in «Meine Medien» **und** oben neben Start und Suche (E-28-16 (B)) | alle | 1 |
 | LS-21 | Profile verwalten: Profilformular (`/settings/profiles`, `web/src/features/profiles/ProfileForm.tsx`; Handy-App Einstellungen › Profile; TV «Profile verwalten») | neuer Block «Live-TV» mit drei Schaltern (Abschnitt 1.3); Link «Aufnahmen meiner Profile» (LS-14, `03` DR-02); im Löschdialog eines Profils Zahl und Grösse seiner Aufnahmen (`03` DR-04); ersetzt oder entfernt das Hauptprofil die PIN eines Profils ohne Altersgrenze, enden dessen Sitzungen, und das Profil bekommt in seiner Glocke «Deine PIN wurde vom Hauptprofil geändert» (entschieden am 28. November 2026, E-28-63 (b); es endet die Profilwahl, nicht die Anmeldung: Web-App, Handy-App und TV-App zeigen wieder die Profilauswahl und bleiben angemeldet, Festlegung des Koordinators beim Nachzug, von Marco am 29. November 2026 bestätigt; `03` LTV-009.15, `12` SM-57; LS-23) | alle | 1 (Schalter «Live-TV»), 4 («Timeshift»), 5 («Aufnahmen», Link, Löschdialog, Meldung beim PIN-Ersatz) |
 | LS-22 | Benachrichtigungen einstellen (`/settings/notifications`, `features/notifications/ChannelSettingsPage.tsx`) | drei neue Ereignisarten mit je einem Schalter: «Sendungserinnerung», «Aufnahme fertig», «Aufnahme fehlgeschlagen» (darunter auch «nicht aufgenommen, Kontingent voll»; `07` W-21); Kanäle: Glocke und Kanäle des Kontos (entschieden am 28. November 2026, E-28-22 (a), `03` F-3); dazu ein Schalter des Profils «Titel und Sender in Meldungen nach aussen nennen» (ab Werk aus, für Profile mit PIN nie; `12` SM-56, `07` `profiles.live_notify_titles`, `08` `liveTitles`) | Web, Handy-App | 2 (Erinnerung), 5 (Aufnahmen) |
-| LS-23 | Benachrichtigungen (Glocke, `features/discover/NotificationsPage.tsx`, `ui/InboxEntry.tsx`) | neue Einträge mit Symbol `reminder`/`record`, Ziel Sendungsdetails, Player oder Aufnahme; bei Profilen mit PIN über externe Kanäle ohne Titel (`03` DR-05). Dazu nur in der Glocke: «Anna hat ‹Checker Tobi› gelöscht.» für ein Profil mit Altersgrenze, dessen Aufnahme das Hauptprofil gelöscht hat (E-28-43 (B), `03` LTV-009.14, `11` 11 `live_recording_deleted`), und «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b), `11` 11 `profile_pin_changed`) | alle | 2, 5 |
+| LS-23 | Benachrichtigungen (Glocke, `features/discover/NotificationsPage.tsx`, `ui/InboxEntry.tsx`) | neue Einträge mit Symbol `reminder`/`record`, Ziel Sendungsdetails, Player oder Aufnahme; bei Profilen mit PIN über externe Kanäle ohne Titel (`03` DR-05). Dazu nur in der Glocke: «Das Hauptprofil hat ‹Checker Tobi› gelöscht.» für ein Profil mit Altersgrenze, dessen Aufnahme das Hauptprofil gelöscht hat (E-28-43 (B), `03` LTV-009.14, `11` 11 `live_recording_deleted`; der Text nennt «das Hauptprofil», keinen Namen: achter Nachtrag zu Frage 37, Wortlaut der Option: «Das Hauptprofil»), «Deine PIN wurde vom Hauptprofil geändert» (E-28-63 (b), `11` 11 `profile_pin_changed`) und «Der Sender ‹…› wurde entfernt, 2 geplante Aufnahmen sind abgesagt.» je Profil und gelöschtem Sender (achter Nachtrag zu Frage 37, `07` 3.11 `live_channel_gone`) | alle | 2, 5 |
 | LS-24 | Suche (`/search`, `features/discover/SearchPage.tsx`) | **keine Änderung**: Die Programmsuche gibt es nur im Live-TV-Bereich (LS-05; entschieden am 28. November 2026, E-28-23 (a), `03` F-5); **nie Aufnahmen** | Web, Handy-App, TV | – |
 | LS-25 | Ton-Vorrang (`web/src/app/radio/priority.ts`) und Mini-Player-Dock | Live-TV ist eine dritte Tonquelle: Einschalten von Live-TV beendet Radio und Hörbuch vor dem Umschalten (entschieden am 28. November 2026, E-28-65 (a)); es spielt immer nur ein Ton; Verlassen des Live-Players hinterlässt **keinen** Mini-Player (kein Bild-im-Bild) | Web; Handy-App analog | 1 |
 | LS-26 | Startseite | **keine Änderung** (`03` DR-23); Aufnahmen nie | alle | – |
@@ -728,8 +728,9 @@ Altersgrenze **und** das Profil hat heute noch eine; Teil B (a), es zählt die w
 Konto (`11` 7).
 
 **Löschen** durch das Hauptprofil: LD-06 mit Satz «Mia sieht die Aufnahme danach nicht mehr.» Das
-betroffene Profil bekommt einen Eintrag in seiner Glocke «Anna hat ‹Checker Tobi› gelöscht.»
-(entschieden am 28. November 2026, E-28-43 (B), F-4; `03` LTV-009.14; LS-23).
+betroffene Profil bekommt einen Eintrag in seiner Glocke «Das Hauptprofil hat ‹Checker Tobi› gelöscht.»
+(entschieden am 28. November 2026, E-28-43 (B), F-4; `03` LTV-009.14; LS-23; der Text nennt «das Hauptprofil», keinen
+Namen, achter Nachtrag zu Frage 37).
 
 **Leer:** «Die Profile Luca und Mia haben keine Aufnahmen.»
 
@@ -1403,12 +1404,21 @@ nicht für Sender ohne Programmdaten (`03` DR-09).
 |---|---|---|
 | Aufnahme löschen | «‹Arena› (4,1 GB) löschen? Die Aufnahme wird endgültig entfernt und lässt sich nicht wiederherstellen.» | Abbrechen · **Löschen** (danger) |
 | mehrere | «3 Aufnahmen (13,1 GB) löschen? …» | gleich |
-| laufende Aufnahme | «Die Aufnahme läuft noch. Stoppen und löschen?» + Wahl «Nur stoppen, behalten» | Abbrechen · Nur stoppen · **Stoppen und löschen** |
+| laufende Aufnahme löschen | «‹Arena› wird noch aufgenommen. Stoppen und löschen?» | Abbrechen · Nur stoppen · **Stoppen und löschen** |
+| Aufnahme beenden (LS-07, LS-09, Menü des Players) | «‹Arena› läuft noch. Beenden, behalten oder auch löschen?», Titel «Aufnahme beenden» | **Weiter aufnehmen** (Fokus) · Nur stoppen, behalten (Hauptknopf) · Stoppen und löschen |
 | Aufnahme eines Profils (LS-14) | zusätzlich «Mia sieht die Aufnahme danach nicht mehr.» | gleich |
 | geplanten Termin abbrechen | «Aufnahme ‹Der Marsianer› heute 22:15 nicht machen?»; bei Serie/wiederkehrend Wahl «Nur diesen Termin auslassen» / «Ganze Regel beenden» | Behalten · **Nicht aufnehmen** |
 | Serienaufnahme beenden | «Serienaufnahme ‹Tatort› beenden? 1 geplanter Termin entfällt. Deine 6 Aufnahmen: (•) behalten ( ) auch löschen (31,4 GB)» | Behalten · **Beenden** |
 
 `ConfirmDialog` (gebaut). Fokus startet auf dem harmlosen Knopf.
+
+**Auslegung der Bau-Session (Stufe 5, 1. Dezember 2026), bis Marco bestätigt:** Die Zeile «laufende Aufnahme» hiess
+«Die Aufnahme läuft noch. Stoppen und löschen?» mit «Abbrechen · Nur stoppen · Stoppen und löschen» für beide Fälle.
+Gebaut ist in Web, TV-App und Handy-App für «Aufnahme beenden» ein eigener Dialog wie im TV-Mockup: «Weiter
+aufnehmen», «Nur stoppen, behalten», als dritte Wahl «Stoppen und löschen» (nicht hervorgehoben). Grund: «Abbrechen»
+ist in einem Dialog «Aufnahme beenden» zweideutig (Abbruch des Dialogs oder der Aufnahme). Die Frage «… wird noch
+aufgenommen. Stoppen und löschen?» bleibt nur fürs Löschen einer laufenden Aufnahme. Den Anfangsfokus auf «Weiter
+aufnehmen» prüft im Web ein e2e-Test mit Tastatur; in der Handy-App ist er nur angefordert und am Gerät zu prüfen.
 
 ### 5.7 LD-07 Konflikt oder Warnung
 

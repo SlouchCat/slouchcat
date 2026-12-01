@@ -433,12 +433,16 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
         }
         item("actions") {
             val reminded = programme.mine?.reminderId != null
-            Row(
+            // At a large font two per row, so «Aufnehmen» never breaks inside the word (review N2).
+            val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_ACTIONS_FONT
+            FlowRow(
                 Modifier.padding(horizontal = gutter(), vertical = 14.dp).widthIn(max = PICTURE_MAX).fillMaxWidth().testTag(LiveProgrammeKeys.ACTIONS),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = if (large) 2 else Int.MAX_VALUE,
             ) {
                 if (programme.actions.watch) {
-                    RoundAction(SlouchcatIcon.Play, stringResource(R.string.live_reminder_switchOn), on = false, onClick = { events.onWatch(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.WATCH))
+                    RoundAction(SlouchcatIcon.Play.vector, stringResource(R.string.live_reminder_switchOn), on = false, onClick = { events.onWatch(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.WATCH))
                 }
                 if (programme.actions.remind || reminded) {
                     val at = lead?.let { programme.start - it.value * MINUTE_MS }
@@ -447,16 +451,16 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                         reminded -> stringResource(R.string.live_reminder_edit)
                         else -> stringResource(R.string.live_reminder_set)
                     }
-                    RoundAction(SlouchcatIcon.Bell, label, on = reminded, enabled = !busy, onClick = onRemind, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.REMIND))
+                    RoundAction(SlouchcatIcon.Bell.vector, label, on = reminded, enabled = !busy, onClick = onRemind, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.REMIND))
                 }
                 // Stage 5: «Aufnehmen», «Aufnahme geplant» (filled), «Nimmt auf», «Deine Aufnahme ansehen» (`14` 3.6).
                 val mark = programme.recordMark()
                 recordMarkText(mark)?.let { text ->
-                    RoundAction(SlouchcatIcon.Film, text, on = mark is LiveRecordMark.Planned || mark is LiveRecordMark.Recording, enabled = !busy, onClick = { events.onRecord(programme, mark) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.RECORD))
+                    RoundAction(RecordingIcons.Record, text, on = mark is LiveRecordMark.Planned || mark is LiveRecordMark.Recording, enabled = !busy, onClick = { events.onRecord(programme, mark) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.RECORD))
                 }
                 // Stage 6: «Serie aufnehmen» only with `actions.recordSeries`, «Serie geplant» filled (`14` 3.6, Z-19).
                 SeriesAction(programme, busy, events::onSeries, Modifier.weight(1f))
-                RoundAction(SlouchcatIcon.List, stringResource(R.string.live_programme_channelProgramme), on = false, onClick = { events.onChannelProgramme(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.CHANNEL))
+                RoundAction(SlouchcatIcon.List.vector, stringResource(R.string.live_programme_channelProgramme), on = false, onClick = { events.onChannelProgramme(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.CHANNEL))
             }
         }
         programme.description?.let { text ->
@@ -487,7 +491,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
 
 /** A round action of the details (`hp-ra`): the symbol in a circle, its name below; [on] filled. */
 @Composable
-internal fun RoundAction(icon: SlouchcatIcon, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -503,7 +507,7 @@ internal fun RoundAction(icon: SlouchcatIcon, label: String, on: Boolean, onClic
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) c.tx else c.s2), contentAlignment = Alignment.Center) {
-            SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = if (on) c.bg else c.tx)
+            SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = if (on) c.bg else c.tx, modifier = if (icon === RecordingIcons.Record) Modifier.testTag(RECORD_ICON) else Modifier)
         }
         Text(label, style = SlouchcatType.caption, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -591,7 +595,6 @@ fun LiveDayScreen(
                                         stringResource(R.string.live_rec_recordTime),
                                         onClick = { events.onRecordTime(null, null) },
                                         kind = ButtonKind.Secondary,
-                                        leadingIcon = SlouchcatIcon.Film,
                                         modifier = Modifier.testTag(LiveDayKeys.RECORD_TIME),
                                     )
                                 }
@@ -669,19 +672,21 @@ private fun GapRow(from: Long, to: Long, onRecord: (() -> Unit)? = null) {
     val c = SlouchcatTheme.colors
     val range = stringResource(R.string.live_epg_range, clockText(from), clockText(to))
     val said = range + stringResource(R.string.format_separator) + stringResource(R.string.live_epg_none)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).background(c.s1).semantics(mergeDescendants = true) { contentDescription = said }.padding(horizontal = gutter(), vertical = 10.dp).testTag(LiveDayKeys.gap(from)),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(range, style = SlouchcatType.caption, color = c.tx2)
-        Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.weight(1f))
+    // The words on their own line, «Zeit aufnehmen» under them (review H2: never a column of letters at 200 %).
+    Column(Modifier.fillMaxWidth().background(c.s1).padding(horizontal = gutter(), vertical = 10.dp).testTag(LiveDayKeys.gap(from)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics(mergeDescendants = true) { contentDescription = said },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(range, style = SlouchcatType.caption, color = c.tx2)
+            Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx2)
+        }
         if (onRecord != null) {
             val label = stringResource(R.string.live_rec_recordTimeRange, range)
             SlouchcatButton(
                 stringResource(R.string.live_rec_recordTime),
                 onClick = onRecord,
-                kind = ButtonKind.Ghost,
+                kind = ButtonKind.Secondary,
                 small = true,
                 modifier = Modifier.testTag(LiveDayKeys.recordTime(from)).semantics { contentDescription = label },
             )
@@ -806,6 +811,9 @@ private fun LeadSheet(reminder: LiveReminder, onSave: (LiveReminderLead) -> Unit
         }
     }
 }
+
+/** From this font scale the round actions of LS-06 stand two per row. */
+private const val LARGE_ACTIONS_FONT = 1.3f
 
 /** The picture of a programme at most this wide (a tablet keeps the actions in view). */
 private val PICTURE_MAX = 560.dp

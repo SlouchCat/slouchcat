@@ -6,7 +6,8 @@ import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Button, ButtonLink, Chip, FactList, Notice, Skeleton } from '@/ui';
-import { DataTable, Tabs, useSearchSelection, type DataColumn } from '@/ui/aria';
+import { useWideScreen } from '@/lib/useWideScreen';
+import { DataCards, DataTable, Tabs, useSearchSelection, type DataColumn } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
 import { ruleCountQuery, type LiveRule } from '../rules/api';
@@ -24,7 +25,15 @@ import {
   type LiveRecordingBrief,
 } from './api';
 import { AppointmentState } from './AppointmentState';
-import { coreRange, fullTitle, gb, kindWord, retentionText, shortDate } from './format';
+import {
+  appointmentWhen,
+  coreRange,
+  fullTitle,
+  gb,
+  kindWord,
+  retentionText,
+  shortDate,
+} from './format';
 import { usePlanDialog, useManualDialog } from './planDialogs';
 import { useDeleteDialog } from './useDeleteDialog';
 import liveStyles from '../Live.module.css';
@@ -56,6 +65,8 @@ export function ScheduledPage() {
   const language = intlLocale(i18n.language);
   useDocumentTitle(t('live.recordings.scheduled.title'));
   const now = useNow();
+  // A phone shows the appointments as cards (14 section 3.11), the columns do not fit 390 px.
+  const wide = useWideScreen();
   const today = localDay(now);
   const [tab, selectTab] = useSearchSelection('tab', SCHEDULED_TABS, 'upcoming', {
     normalise: true,
@@ -67,7 +78,7 @@ export function ScheduledPage() {
   const remove = useDeleteDialog();
   const rules = useRuleDialogs();
   const cancel = (row: LiveRecordingBrief) => {
-    const when = `${dayLabel(t, localDay(row.start), today, language)}, ${clockOf(row.start, language)}`;
+    const when = appointmentWhen(row.start, language);
     // An appointment of a rule is left out (it does not come back) or ends its rule (Z-7).
     if (row.kind === 'rule' && row.ruleId) {
       rules.leaveOut(row, when);
@@ -134,7 +145,7 @@ export function ScheduledPage() {
     {
       key: 'state',
       header: t('live.recordings.scheduled.state'),
-      width: '11rem',
+      width: '12rem',
       cell: (row) => <AppointmentState row={row} now={now} />,
     },
     {
@@ -142,7 +153,7 @@ export function ScheduledPage() {
       header: t('live.recordings.scheduled.actions'),
       hideHeader: true,
       align: 'end',
-      width: '12rem',
+      width: '13rem',
       cell: (row) => (
         <span className={styles.rowActions}>
           {row.actions.edit && (
@@ -244,16 +255,29 @@ export function ScheduledPage() {
           <h2 id={`live-sched-${day}`} className={liveStyles.dayHead}>
             {dayLabel(t, day, today, language)}
           </h2>
-          <DataTable
-            caption={t('live.recordings.scheduled.caption', {
-              day: dayLabel(t, day, today, language),
-            })}
-            columns={columns}
-            rows={rows}
-            rowKey={(row) => row.id}
-            layout="fixed"
-            expand={expand}
-          />
+          {wide ? (
+            <DataTable
+              caption={t('live.recordings.scheduled.caption', {
+                day: dayLabel(t, day, today, language),
+              })}
+              columns={columns}
+              rows={rows}
+              rowKey={(row) => row.id}
+              layout="fixed"
+              expand={expand}
+            />
+          ) : (
+            <DataCards
+              label={t('live.recordings.scheduled.caption', {
+                day: dayLabel(t, day, today, language),
+              })}
+              columns={columns}
+              rows={rows}
+              rowKey={(row) => row.id}
+              detail={expand.render}
+              detailLabel={t('live.recordings.details')}
+            />
+          )}
         </section>
       ))}
       {list.hasNextPage && (

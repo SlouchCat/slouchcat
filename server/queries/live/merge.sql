@@ -55,6 +55,22 @@ UPDATE live_recordings
 SET state = 'cancelled', cancel_reason = 'merged', updated_at = @now, ended_at = @now, rev = rev + 1
 WHERE channel_id = @from_channel AND state IN ('scheduled', 'suspended');
 
+-- name: InsertLiveChannelGoneBells :exec
+-- Eighth amendment to question 37 (07 3.11): before the appointments of a deleted channel are
+-- cancelled, every profile that has one gets one bell entry live_channel_gone for the channel with
+-- the number of them; live_ref is one of them, the lowest id (the contract wants a reference; the
+-- header of migration 00100 says live_ref stays empty, which this query replaces: live_ref = one
+-- cancelled appointment), the detail names the channel as the appointments copied it. In the
+-- transaction of the tombstone.
+INSERT INTO notifications (profile_id, kind, live_ref, live_detail, dedupe_key, created_at)
+SELECT profile_id, 'live_channel_gone', min(id),
+       json_object('channelId', CAST(@channel_id AS INTEGER), 'channelName', min(channel_name), 'count', count(*)),
+       'live:channel:' || CAST(@channel_id AS INTEGER) || ':' || @now, @now
+FROM live_recordings
+WHERE channel_id = CAST(@channel_id AS INTEGER) AND state IN ('scheduled', 'suspended') AND profile_id IS NOT NULL
+GROUP BY profile_id
+ON CONFLICT (profile_id, dedupe_key) DO NOTHING;
+
 -- name: CancelLiveTombstoneRecordings :exec
 -- Stage 5 (07 10.4): the appointments of a deleted channel are cancelled with the reason
 -- channel_deleted; recordings that ran or run keep the channel id and the copy of its name.

@@ -582,9 +582,3 @@ class LivePlayerRecordViewModel(
     val instant = LiveInstantRecorder(viewModelScope, session, repository, clock, { _messages.trySend(it) }) { button.started(it) }
     val planner = LiveRecordingPlanner(viewModelScope, session, repository, { _messages.trySend(it) }) { button.again() }
 }
-
-/**
- * The details of a programme opened with the key RECORD (`14` 4.13): LD-01 opens at once once the
- * programme is read. The guide provides it around its details.
- */
-val LocalPlanOnOpen = androidx.compose.runtime.staticCompositionLocalOf { false }

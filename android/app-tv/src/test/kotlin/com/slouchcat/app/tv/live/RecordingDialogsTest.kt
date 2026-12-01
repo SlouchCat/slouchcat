@@ -27,6 +27,8 @@ import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.browse.testing.testProgramme
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +115,59 @@ class RecordingDialogsTest {
 
     @Test
     fun ld03ChoosesAChannelAndTimes() {
+        val ui = manualDialog(at(10, 0))
+        // At 10:00 the suggestion is 10:30 to 11:30, after the step of Beginn 10:45 to 11:30.
+        assertEquals(at(10, 45), ui.start)
+        assertEquals(at(11, 30), ui.end)
+        remote.left(8)
+        compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertIsDisplayed()
+        remote.assertEveryControlReachable()
+    }
+
+    /**
+     * Late in the evening (22:30) the suggestion is 23:00 to 00:00, the end on the next day: the hint
+     * «endet am Folgetag» joins the fields, the summary and the buttons stay in view, and the focus
+     * walks down to them.
+     */
+    @Test
+    fun ld03LateEveningEndsTheNextDay() = lateEvening()
+
+    @Test
+    @Config(sdk = [34], qualifiers = "de-$TV")
+    fun ld03LateEveningEndsTheNextDayGerman() = lateEvening()
+
+    private fun lateEvening() {
+        val ui = manualDialog(at(22, 30), lateEvening = true)
+        assertEquals(at(23, 15), ui.start)
+        assertEquals(at(0, 0, nextDay = true), ui.end)
+        compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_recordings_plan_summary, clockText2(at(23, 15)), clockText2(at(0, 0, nextDay = true))), substring = true).assertIsDisplayed()
+        remote.down()
+        remote.assertFocused(s(R.string.live_recordings_manual_name))
+        remote.down()
+        remote.assertFocused(s(R.string.live_recordings_plan_submit))
+        compose.onNodeWithTag(RecordingDialogKeys.CANCEL).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertIsDisplayed()
+        remote.assertEveryControlReachable()
+    }
+
+    /** At 23:40 the suggested beginning 00:15 is tomorrow, never this morning. */
+    @Test
+    fun ld03AtMidnightBeginsTomorrow() {
+        val ui = manualDialog(at(23, 40), afterMidnight = true)
+        assertEquals(at(0, 30, nextDay = true), ui.start)
+        assertEquals(at(1, 15, nextDay = true), ui.end)
+    }
+
+    /** A fixed clock: [hour]:[minute] on 1 December 2026 (or the next day) in the zone of the device. */
+    private fun at(hour: Int, minute: Int, nextDay: Boolean = false): Long =
+        LocalDate.of(2026, 12, if (nextDay) 2 else 1).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /**
+     * LD-03 at [now]: chooses «Testsender 3», then steps Beginn by a quarter hour and ends on Ende;
+     * returns the times it was given.
+     */
+    private fun manualDialog(now: Long, lateEvening: Boolean = false, afterMidnight: Boolean = false): LivePlanUi {
         val channels = (1L..4L).map { testChannel(it) }
         var ui by mutableStateOf(LivePlanUi(LivePlanTarget.Manual(), pre = 0, post = 0, retention = LiveRetentionSuggestion._0))
         val events = object : PlanDialogEvents by PlanEvents() {
@@ -127,6 +182,11 @@ class RecordingDialogsTest {
         remote.assertFocused(s(R.string.live_recordings_manual_chooseChannel))
         // The save waits for a channel and times.
         compose.onNodeWithText(s(R.string.live_recordings_manual_incomplete)).assertIsDisplayed()
+        // The suggested date: today, after 23:30 tomorrow.
+        compose.onNodeWithText(s(if (afterMidnight) R.string.live_guide_tomorrow else R.string.live_guide_today)).assertIsDisplayed()
+        // Before 22:30 the suggested end is the same day, from it on the next day.
+        if (lateEvening) compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertIsDisplayed()
+        else compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertDoesNotExist()
         remote.ok()
         remote.assertFocused("Testsender 1")
         remote.down(2)
@@ -143,9 +203,7 @@ class RecordingDialogsTest {
         assertEquals("manual:3", events.calls.last())
         remote.down()
         remote.assertFocused(s(R.string.live_recordings_manual_end))
-        remote.left(8)
-        compose.onNodeWithText(s(R.string.live_recordings_manual_nextDay)).assertIsDisplayed()
-        remote.assertEveryControlReachable()
+        return ui
     }
 
     private class InstantEvents : InstantDialogEvents {
@@ -221,11 +279,11 @@ class RecordingDialogsTest {
         owner = null
         question = question.copy(running = true)
         remote.settle()
-        remote.assertFocused(s(R.string.common_cancel))
-        remote.right()
-        remote.assertFocused(s(R.string.live_recordings_delete_stopOnly))
+        remote.assertFocused(s(R.string.live_recordings_stop_continue))
+        remote.down()
+        remote.assertFocused(s(R.string.live_recordings_stop_keep))
         remote.ok()
-        remote.right()
+        remote.down()
         remote.ok()
         assertEquals(listOf("stop", "stopDelete"), events.calls.takeLast(2))
         // An appointment: «Behalten» first.

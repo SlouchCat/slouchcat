@@ -175,6 +175,17 @@ async function seek(client: APIRequestContext, session: Session, at: number): Pr
   });
 }
 
+/**
+ * Leaves the segments of the player on target unanswered. The synthetic picture of the simulator is
+ * none a browser decodes: hls.js gives up on the first segment within seconds («lässt sich nicht
+ * abspielen»), Chromium as well as Firefox, and that error takes the keys. A key pressed before it
+ * came was luck (seen in CI, 1 December 2026); what the keys of a player say without a buffer or
+ * without the right comes from the session, not from the picture.
+ */
+async function holdSegments(target: Page): Promise<void> {
+  await target.route(/\/api\/v1\/live\/play\/[^?]+\/seg\//, () => {});
+}
+
 test.beforeAll(async ({ browser }) => {
   freeDir = mkdtempSync(join(tmpdir(), 'slouchcat-e2e-free-'));
   freeFile = join(freeDir, 'free');
@@ -411,6 +422,7 @@ test('(5) the location full to the reserve: the buffers end, a new tune plays wi
 // Chromium only (playwright.config.ts): Firefox shows the synthetic picture as «lässt sich nicht
 // abspielen», and the error takes the keys.
 test('(5) the player of a session without a buffer says why pause does nothing', async () => {
+  await holdSegments(page);
   await page.goto(`${server.url}/live/watch/${channelId['Zeitversatz Zwei']}`);
   await expect(page.getByRole('heading', { level: 1, name: '2 Zeitversatz Zwei' })).toBeVisible();
   await page.locator('body').press('k');
@@ -430,6 +442,7 @@ test('a profile without the right «Timeshift»: no seek bar, the pause key says
   });
   try {
     const watch = await viewer.newPage();
+    await holdSegments(watch);
     await watch.goto(`${server.url}/live/watch/${channelId['Zeitversatz Eins']}`);
     await expect(
       watch.getByRole('heading', { level: 1, name: '1 Zeitversatz Eins' }),

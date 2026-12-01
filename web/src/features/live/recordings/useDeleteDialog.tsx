@@ -12,7 +12,10 @@ import styles from '../Live.module.css';
 // «Auswählen»), a running one («Nur stoppen» or «Stoppen und löschen»: the server deletes no running
 // recording, so it is two requests), one of a profile with an age limit (LS-14, «Mia sieht die
 // Aufnahme danach nicht mehr.») and an appointment that is not to be recorded. The focus starts on
-// the harmless button.
+// the harmless button. «Aufnahme beenden» of a running recording (LS-09, the menu of the live player)
+// has a question of its own, as in the TV app: «Weiter aufnehmen» has the focus, «Nur stoppen,
+// behalten» is the main button, «Stoppen und löschen» a third, quiet choice (interpretation of the
+// build session against 14 5.6, design review R3); `running` of a deletion stays for deleting.
 
 export type DeleteTarget =
   | {
@@ -26,6 +29,8 @@ export type DeleteTarget =
       ownerName?: string;
     }
   | { kind: 'many'; ids: string[]; bytes: number }
+  /** «Aufnahme beenden» of a running recording: keep it, or delete it as well. */
+  | { kind: 'stop'; id: string; title: string; ownerName?: string }
   | { kind: 'appointment'; id: string; title: string; when: string };
 
 /** The dialog and the status line of LD-06 for a page; `onDeleted` runs after a deletion. */
@@ -74,7 +79,8 @@ export function useDeleteDialog(onDeleted?: (ids: string[]) => void) {
       });
       return;
     }
-    const running = target.kind === 'recording' ? target.running : false;
+    const running =
+      target.kind === 'stop' || (target.kind === 'recording' && target.running === true);
     deleteOne(target.id, running).then(() => {
       close();
       say(
@@ -87,7 +93,7 @@ export function useDeleteDialog(onDeleted?: (ids: string[]) => void) {
   };
 
   const stopOnly = () => {
-    if (!target || target.kind !== 'recording' || pending) return;
+    if (!target || (target.kind !== 'recording' && target.kind !== 'stop') || pending) return;
     stop.mutate(target.id, {
       onSuccess: () => {
         close();
@@ -117,6 +123,10 @@ export function useDeleteDialog(onDeleted?: (ids: string[]) => void) {
       count: target.ids.length,
       size: gb(target.bytes, language),
     });
+  } else if (target?.kind === 'stop') {
+    title = t('live.recordings.detail.stop');
+    body = t('live.recordings.stop.question', { title: target.title });
+    confirmLabel = t('live.recordings.delete.stopAndDelete');
   } else if (target?.kind === 'appointment') {
     title = t('live.recordings.delete.titleAppointment');
     body = t('live.recordings.delete.appointment', { title: target.title, when: target.when });
@@ -135,24 +145,43 @@ export function useDeleteDialog(onDeleted?: (ids: string[]) => void) {
       <div className={styles.form}>
         {error && <Notice tone="danger" title={error} />}
         <p>{body}</p>
-        {target.kind === 'recording' && target.ownerName && (
+        {(target.kind === 'recording' || target.kind === 'stop') && target.ownerName && (
           <p>{t('live.recordings.delete.owner', { name: target.ownerName })}</p>
         )}
-        {target.kind !== 'appointment' && <p>{t('live.recordings.delete.final')}</p>}
-        <div className={styles.dialogActions}>
-          <span className={styles.spacer} />
-          <AriaButton ref={harmless} variant="ghost" onPress={close}>
-            {target.kind === 'appointment' ? t('live.recordings.delete.keep') : t('common.cancel')}
-          </AriaButton>
-          {target.kind === 'recording' && target.running && (
-            <AriaButton variant="secondary" isDisabled={pending} onPress={stopOnly}>
-              {t('live.recordings.delete.stopOnly')}
+        {target.kind !== 'appointment' && target.kind !== 'stop' && (
+          <p>{t('live.recordings.delete.final')}</p>
+        )}
+        {target.kind === 'stop' ? (
+          <div className={styles.dialogActions}>
+            <AriaButton ref={harmless} variant="ghost" onPress={close}>
+              {t('live.recordings.stop.continue')}
             </AriaButton>
-          )}
-          <AriaButton variant="danger" isPending={pending} onPress={confirm}>
-            {confirmLabel}
-          </AriaButton>
-        </div>
+            <span className={styles.spacer} />
+            <AriaButton variant="ghost" isDisabled={pending} onPress={confirm}>
+              {confirmLabel}
+            </AriaButton>
+            <AriaButton variant="primary" isPending={stop.isPending} onPress={stopOnly}>
+              {t('live.recordings.stop.keep')}
+            </AriaButton>
+          </div>
+        ) : (
+          <div className={styles.dialogActions}>
+            <span className={styles.spacer} />
+            <AriaButton ref={harmless} variant="ghost" onPress={close}>
+              {target.kind === 'appointment'
+                ? t('live.recordings.delete.keep')
+                : t('common.cancel')}
+            </AriaButton>
+            {target.kind === 'recording' && target.running && (
+              <AriaButton variant="secondary" isDisabled={pending} onPress={stopOnly}>
+                {t('live.recordings.delete.stopOnly')}
+              </AriaButton>
+            )}
+            <AriaButton variant="danger" isPending={pending} onPress={confirm}>
+              {confirmLabel}
+            </AriaButton>
+          </div>
+        )}
       </div>
     </FormDialog>
   );
