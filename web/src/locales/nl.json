@@ -4643,7 +4643,7 @@
           }
         },
         "dvr": {
-          "plan": "Geplande opnamen vooruit plannen",
+          "plan": "Opnamen vooruit plannen",
           "planHelp": "Alleen weergave. Per regel staan hoogstens 50 geplande opnamen in de planning; meer volgen zodra eerdere voorbij zijn.",
           "planValue_one": "Series: zo ver als de programmagegevens reiken ({{count}} dag) · terugkerend: 14 dagen",
           "planValue_other": "Series: zo ver als de programmagegevens reiken ({{count}} dagen) · terugkerend: 14 dagen",
@@ -8391,8 +8391,8 @@
         },
         "livetv_dvr_expand": {
           "name": "Geplande opnamen van series en terugkerende regels berekenen",
-          "description": "Plant de opnamen van de serieopnamen en terugkerende opnamen van alle profielen: nieuwe uitzendingen komen erbij, vervallen en overgeslagen uitzendingen gaan eruit, hoogstens 50 geplande opnamen per regel. Lopende opnamen blijven onaangeroerd.",
-          "trigger": "Schema dagelijks en na elke afstemming met nieuwe programmagegevens"
+          "description": "Plant de opnamen voor de series en terugkerende opnamen van alle profielen: nieuwe uitzendingen komen erbij, vervallen en overgeslagen uitzendingen gaan eruit, hoogstens 50 geplande opnamen per regel. Lopende opnamen blijven onaangeroerd.",
+          "trigger": "Schema dagelijks en na elke afstemming op nieuwe programmagegevens"
         }
       },
       "tabs": {
@@ -11481,7 +11481,7 @@
       },
       "weekdays": {
         "label": "Weekdagen",
-        "hint": "Niets gekozen: elke dag. Het telt de dag waarop het programma begint.",
+        "hint": "Niets gekozen: elke dag. De dag waarop het programma begint, telt.",
         "daily": "dagelijks",
         "range": "{{from}}–{{to}}",
         "none": "Kies minstens één dag."
@@ -11489,7 +11489,7 @@
       "window": {
         "label": "Tijdvenster",
         "hint": "Het begin van het programma telt. Over middernacht heen kan ook.",
-        "any": "altijd",
+        "any": "op elk tijdstip",
         "between": "alleen op bepaalde tijden",
         "from": "Tussen",
         "to": "en",
@@ -11551,7 +11551,7 @@
         "once": "eenmalig",
         "daily": "dagelijks",
         "workdays": "ma–vr",
-        "weekly": "op weekdagen"
+        "weekly": "op gekozen dagen"
       },
       "recurring": {
         "intro": "Een zender en een tijd, eenmalig of terugkerend.",
