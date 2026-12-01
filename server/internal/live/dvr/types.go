@@ -45,11 +45,14 @@ const (
 	StateDeleting     = "deleting"
 )
 
-// Kinds of a recording (live_recordings.kind). rule comes with stage 6 (Z-1).
+// Kinds of a recording (live_recordings.kind).
 const (
 	KindInstant = "instant"
 	KindSingle  = "single"
 	KindManual  = "manual"
+	// KindRule is an appointment a rule created (stage 6): rule_id and rule_key are set, the key
+	// only with this kind (07 3.9).
+	KindRule = "rule"
 )
 
 // States of a part (live_recording_parts.state).
@@ -92,12 +95,15 @@ const (
 	FailServerNotRunning   Reason = "server_not_running"
 )
 
-// Reasons of a cancelled recording (live_recordings.cancel_reason). skipped comes with stage 6.
+// Reasons of a cancelled recording (live_recordings.cancel_reason).
 const (
 	CancelProfile        Reason = "profile"
 	CancelRightRevoked   Reason = "right_revoked"
 	CancelChannelDeleted Reason = "channel_deleted"
 	CancelMerged         Reason = "merged"
+	// CancelSkipped is an appointment of a rule the profile left out (stage 6): the row stays until
+	// the end of its appointment, so expand does not create it again (07 3.9, W-17).
+	CancelSkipped Reason = "skipped"
 )
 
 // Errors of the package and of its seams.
@@ -153,7 +159,9 @@ type Recording struct {
 	OwnerAgeLimited bool
 	ChannelID       int64 // 0: the channel was deleted
 	ChannelName     string
-	ChannelNumber   int // 0: none
+	ChannelNumber   int    // 0: none
+	RuleID          string // the rule of a KindRule appointment; "": none, or the rule ended with «keep»
+	RuleKey         string // the key of a KindRule appointment (RD-09); "" for the other kinds
 	Rev             int64
 	CoreStart       time.Time
 	CoreEnd         time.Time
