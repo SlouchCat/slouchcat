@@ -25,7 +25,7 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 2 | Programmzeitschrift | **gemergt** 30. November 2026 | #256 | 1.49.0, `v1.49.0` |
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
-| 5 | Aufnahmen | **gebaut, vor dem Pull Request** (Zweig `claude/live-tv-aufnahmen`, Worktree `lt-5`, nicht gepusht): Server verdrahtet, Web, TV-App und Handy-App gebaut, achter Nachtrag zu Frage 37 umgesetzt (Teil B mit `ebc573d1`, `3d0d4c30`, `d41b0278`); Nachprüfungen der Gestaltung Web, TV und Handy abnahmereif; offen P16 (20 Sprachen), Versionscommit, `task ci` | noch keiner | 1.52.0 vorbereitet, Migrationen 00099 und 00100, ADR 0053 |
+| 5 | Aufnahmen | **gebaut, im Pull Request** (Zweig `claude/live-tv-aufnahmen`): Server, Web, TV-App und Handy-App, achter Nachtrag zu Frage 37 umgesetzt, 20 Sprachen mit Zweitlesung, Nachprüfungen der Gestaltung Web, TV und Handy abnahmereif, `task ci` grün | folgt | 1.52.0, Migrationen 00099 und 00100, ADR 0053 |
 | 6 | Serien und wiederkehrende Aufnahmen | **im Bau** (Zweig `claude/live-tv-serien`, Worktree `lt-6`, gestapelt auf Stufe 5, nicht gepusht) | – | – |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
@@ -34,7 +34,7 @@ getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 5 «Aufnahmen» in der Bau-Session. Offen vor dem Pull Request: die 20 Sprachen prüfen (P16), Versionscommit 1.52.0, `task ci`, Pull Request, Merge und Kandidat `v1.52.0` auf Marcos Wort,
+**Daran:** Stufe 5 «Aufnahmen» im Pull Request; nach grünem Gate «ci» Merge und Kandidat `v1.52.0` (Bau-Session).
 dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `lt-6`, gestapelt auf Stufe 5).
 
 **Was fehlt, über alle Stufen:**
