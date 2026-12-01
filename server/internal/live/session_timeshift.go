@@ -433,18 +433,27 @@ func (t *tune) restartOutputAt(e timeshift.Entry) error {
 	t.mu.Lock()
 	ec := e
 	t.from, t.restart, t.parked = &ec, true, false
-	installed := t.installed
+	t.restartID++
+	id := t.restartID
 	t.mu.Unlock()
 	t.wake()
 	tm := time.NewTimer(restartWait)
 	defer tm.Stop()
-	select {
-	case <-installed:
-	case <-t.ctx.Done():
-		return model.ErrLiveSessionGone
-	case <-tm.C:
+	for {
+		t.mu.Lock()
+		done, installed := t.answered >= id, t.installed
+		t.mu.Unlock()
+		if done {
+			return nil
+		}
+		select {
+		case <-installed: // an output started: is it the one of this request?
+		case <-t.ctx.Done():
+			return model.ErrLiveSessionGone
+		case <-tm.C:
+			return nil
+		}
 	}
-	return nil
 }
 
 // wake tells the run loop of the tune to look at restart and parked.

@@ -954,3 +954,53 @@ func TestTimeshiftSessionRedecideKeepsThePlace(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// Review R-1: a seek waits for the output that took its request up, not for one that started
+// before it and closes the signal of the installed output on its way.
+func TestTimeshiftSessionSeekWaitsForItsOutput(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	te.liveChannel(1, "qe", time.Second, livetest.Channel{Loop: synthLoop(t, "qe", livetest.SynthOptions{GOP: time.Second,
+		Duration: 4 * time.Second, Audio: []byte{livetest.TypeMP2Audio}})})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	b := te.waitBuffer(v, 10*time.Second)
+	v.waitSegments(1, 10*time.Second)
+	for len(b.Segments()) < 12 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	tn := te.tuneOf(v)
+	tn.mu.Lock()
+	old := tn.out
+	tn.mu.Unlock()
+	segs := b.Segments()
+	done := make(chan *output, 1)
+	go func() {
+		if err := tn.restartOutputAt(segs[len(segs)-8].Entry); err != nil {
+			t.Error(err)
+		}
+		tn.mu.Lock()
+		done <- tn.out
+		tn.mu.Unlock()
+	}()
+	// The output that starts before the seek: it closes the signal while the seek waits.
+	for {
+		tn.mu.Lock()
+		asked, moved := tn.from != nil, tn.out != old
+		if asked && !moved {
+			close(tn.installed)
+			tn.installed = make(chan struct{})
+		}
+		tn.mu.Unlock()
+		if asked || moved {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case out := <-done:
+		if out == old || out.src == nil {
+			t.Fatalf("the seek answered with the output before it (reads the buffer: %v)", out.src != nil)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the seek did not answer")
+	}
+}

@@ -94,6 +94,11 @@ type tune struct {
 	restart   bool
 	parked    bool
 	installed chan struct{}
+	// restartID numbers the restart requests (restartOutputAt); answered is the newest one the
+	// installed output took up (review R-1: a seek waits for its own output, not for one that
+	// started before it).
+	restartID int64
+	answered  int64
 	// The marks of the partial times of the answer (Server-Timing, streaming 8.5), monotonic: the
 	// request came, the hold was admitted, the stream ran, the path was decided, the first
 	// segment was cut. Zero: not yet.
@@ -107,6 +112,7 @@ type output struct {
 	// from is the buffer entry src starts at; basePTS the PTS of the first segment of the output
 	// (under mu, haveBase once known): the place of the viewer in the buffer (viewerAt).
 	from     timeshift.Entry
+	answers  int64 // the newest restart request it took up (tune.restartID)
 	basePTS  int64
 	haveBase bool
 	drop     []uint16 // dropped on reading a segment (direct path)
@@ -354,7 +360,7 @@ func (t *tune) run() {
 			return
 		}
 		t.mu.Lock()
-		t.out, t.outSince = out, t.s.now()
+		t.out, t.outSince, t.answered = out, t.s.now(), out.answers
 		close(t.installed)
 		t.installed = make(chan struct{})
 		t.mu.Unlock()
@@ -708,12 +714,13 @@ func (t *tune) startOutput(ctx context.Context, d Decision) (*output, string) {
 	target := t.params.Segment
 	from := t.from                 // a transcode reads the session buffer from here (restartOutputAt)
 	t.from, t.restart = nil, false // this output answers a restart that waits
+	answers := t.restartID
 	t.mu.Unlock()
 	if !d.Playable {
 		return nil, transcodeBusy
 	}
 	octx, cancel := context.WithCancel(t.ctx)
-	out := &output{dec: d, cancel: cancel, done: make(chan struct{})}
+	out := &output{dec: d, cancel: cancel, done: make(chan struct{}), answers: answers}
 	opts := spool.Options{Target: target, FirstSeq: seq, Gen: gen, DiscSeq: dsn, StartDisc: disc, OnSection: t.section}
 	if d.Target == nil {
 		s.releaseTranscode(t)
