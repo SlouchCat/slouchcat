@@ -28,8 +28,8 @@ import (
 // two server starts. Each of the five places shows its effect: the sweep before the first tune
 // (a leftover buffer folder of the first run is gone when newLiveTV returns), the location and the
 // buffers in the administration (the overview names the health, the location the cap of the
-// settings, which ApplyTimeshift handed to the pool), the notices of the location to notify and
-// the hook of the right «Timeshift» in auth.
+// settings, which ApplyTimeshift handed to the pool), the notices of the location to notify, the
+// hook of the right «Timeshift» in auth and the pool in the sessions.
 func TestNewLiveTVWiresTheTimeshift(t *testing.T) {
 	dir := t.TempDir()
 	cfg := config.Config{ConfigDir: filepath.Join(dir, "config"), CacheDir: filepath.Join(dir, "cache"), FFmpeg: "ffmpeg",
@@ -107,5 +107,9 @@ func TestNewLiveTVWiresTheTimeshift(t *testing.T) {
 	}
 	if reflect.ValueOf(second.storage).Elem().FieldByName("o").FieldByName("Notifier").IsNil() {
 		t.Error("the location has no notifier (storage.Options.Notifier)")
+	}
+	// Without the pool no tune gets a buffer (review of P9, N-1).
+	if reflect.ValueOf(second.seek).Elem().FieldByName("pool").IsNil() {
+		t.Error("the sessions have no pool of session buffers (Sessions.WithTimeshift)")
 	}
 }
