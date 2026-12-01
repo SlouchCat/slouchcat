@@ -11423,7 +11423,7 @@
       },
       "title": "Serie",
       "name": "Navn",
-      "filters": "Grænser",
+      "filters": "Begrænsninger",
       "when": "Hvornår",
       "counts": "Planlagt og optaget",
       "caption": {
@@ -11539,7 +11539,7 @@
         "episodesKnown": "Afsnit genkendes (sæson og afsnit). Allerede optagede afsnit springes over.",
         "episodesUnknown": "Afsnit kan ikke identificeres: Genudsendelser optages også.",
         "uncertain": "Brug også usikre afsnitsoplysninger",
-        "filters": "Seriens grænser",
+        "filters": "Begrænsninger for serien",
         "submit": "Optag serie",
         "end": "Afslut serieoptagelse",
         "saved": "Serieoptagelsen »{{title}}« er oprettet.",
