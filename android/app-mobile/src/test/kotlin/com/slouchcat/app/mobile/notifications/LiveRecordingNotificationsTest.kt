@@ -32,6 +32,9 @@ private const val TABLET = "w1280dp-h800dp-land"
 
 private fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
+private fun plural(id: Int, n: Int, vararg args: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().resources.getQuantityString(id, n, *args)
+
 private fun time(ms: Long): String = android.text.format.DateFormat.getTimeFormat(ApplicationProvider.getApplicationContext<Context>()).format(java.util.Date(ms))
 
 private const val AT = 1_796_000_000_000L
@@ -39,7 +42,7 @@ private const val AT = 1_796_000_000_000L
 private fun entry(id: Long, kind: Notification.Kind, live: NotificationLive?) = notification(id, kind, item = null).copy(live = live)
 
 /**
- * The bell of the phone app with the ten kinds of stage 5 (concept 28 `11` 11, `14` LS-23, contract
+ * The bell of the phone app with the eleven kinds of stage 5 (concept 28 `11` 11, `14` LS-23, contract
  * 1.52.0, rule 8): each names what happened in words of its own (never «Diese Fassung der App kennt
  * diese Art noch nicht.»), the reason of a failed recording in words, a moved appointment of a
  * recording apart from a moved reminder; every entry is a labelled button of 48 dp.
@@ -74,6 +77,7 @@ class LiveRecordingNotificationsScreenTest {
         entry(8, Notification.Kind.LIVE_RECORDING_DELETED, NotificationLive(ref = "01JREC8", title = "Testserie")),
         entry(9, Notification.Kind.PROFILE_PIN_CHANGED, null),
         entry(10, Notification.Kind.LIVE_SCHEDULE_MOVED, NotificationLive(ref = "01JREC10", title = "Testreportage", channelId = 2, channelName = "Testsender 2", at = AT, previousAt = AT - 300_000)),
+        entry(11, Notification.Kind.LIVE_CHANNEL_GONE, NotificationLive(ref = "01JREC11", channelId = 3, channelName = "Testsender 3", count = 2)),
     )
 
     private fun page() {
@@ -90,6 +94,7 @@ class LiveRecordingNotificationsScreenTest {
             s(R.string.notifications_live_recordingDeleted, "Testserie") to s(R.string.notifications_live_recording_deleted),
             s(R.string.notifications_live_pinChanged) to s(R.string.notifications_profile_pin_changed),
             s(R.string.notifications_live_recordingMoved, "Testreportage", time(AT), "Testsender 2") to s(R.string.notifications_live_schedule_moved_recording),
+            plural(R.plurals.notifications_live_channelGone, 2, 2, "Testsender 3") to s(R.string.notifications_live_channel_gone),
         )
         said.forEach { (title, context) ->
             compose.onNode(hasText(title), useUnmergedTree = true).assertExists()
