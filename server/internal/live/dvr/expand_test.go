@@ -624,11 +624,19 @@ func TestDvrExpandKeyAndMemory(t *testing.T) {
 	}{
 		{p, "ext:3:EP000001.0004"},
 		{dvr.Programme{Start: start, TitleNorm: dvxTitleNorm, EpisodeNS: " 1 . 4 . "}, "ns:3:1.4."},
-		{dvr.Programme{Start: start, TitleNorm: dvxTitleNorm, EpisodeNS: ".4.", ExtID: "SH000001.0000"}, "t:331a8b38:2026-12-02T20:15"},
+		{dvr.Programme{Start: start, TitleNorm: dvxTitleNorm, EpisodeNS: ".4.", ExtID: "SH000001.0000"}, "t:331a8b38:2026-12-02T20:15+01:00"},
 	} {
 		if k := dvr.RuleKey(dvr.RuleSeries, dvwZurich, 3, c.p, start); k != c.want {
 			t.Errorf("key %q, want %q", k, c.want)
 		}
+	}
+
+	// review L-2: the doubled hour of autumn gives two keys
+	first, second := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC), time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC)
+	k1 := dvr.RuleKey(dvr.RuleSeries, dvwZurich, 3, dvr.Programme{Start: first, TitleNorm: dvxTitleNorm}, first)
+	k2 := dvr.RuleKey(dvr.RuleSeries, dvwZurich, 3, dvr.Programme{Start: second, TitleNorm: dvxTitleNorm}, second)
+	if k1 == k2 || k1 != "t:331a8b38:2026-10-25T02:30+02:00" {
+		t.Errorf("keys of the doubled hour %q %q", k1, k2)
 	}
 
 	r := newDvxRig(t, nil)

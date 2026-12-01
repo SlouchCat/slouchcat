@@ -28,7 +28,7 @@ const (
 
 // ruleKey is the key of an appointment of a rule of kind k, built from marks that survive a move
 // and without the channel: a series ext:<source>:<ext id> (level B), else ns:<source>:<episode ns>
-// (level A), else t:<title checksum>:<local date>T<local start minute> of p.Start in loc; a
+// (level A), else t:<title checksum>:<local date>T<local start minute><offset> of p.Start in loc; a
 // recurring rule d:<local date> of coreStart in loc. reconcile and the merge set it anew in the same
 // transaction (RD-09).
 func ruleKey(k RuleKind, loc *time.Location, sourceID int64, p Programme, coreStart time.Time) string {
@@ -42,7 +42,9 @@ func ruleKey(k RuleKind, loc *time.Location, sourceID int64, p Programme, coreSt
 		return "ns:" + strconv.FormatInt(sourceID, 10) + ":" + ns
 	}
 	sum := sha256.Sum256([]byte(p.TitleNorm))
-	return "t:" + hex.EncodeToString(sum[:4]) + ":" + p.Start.In(loc).Format("2006-01-02T15:04")
+	// The offset makes the start minute unique in the doubled hour of autumn (review L-2): 02:30+02:00
+	// and 02:30+01:00 are two airings (E-28-52 (a), each airing that fits).
+	return "t:" + hex.EncodeToString(sum[:4]) + ":" + p.Start.In(loc).Format("2006-01-02T15:04-07:00")
 }
 
 // retireKey hands the key of an appointment that ended failed or incomplete back (Z-3): it becomes
