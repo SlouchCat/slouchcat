@@ -71,6 +71,8 @@ import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.OnRemoteKey
+import com.slouchcat.app.tv.ui.OnRecordKey
+import androidx.compose.runtime.CompositionLocalProvider
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvButton
@@ -189,6 +191,8 @@ fun LiveGuideScreen(
     current: Long? = null,
     onClose: () -> Unit = {},
     now: Long = rememberNow(),
+    /** Stage 5: the right «Aufnahmen»: the key RECORD plans the focused programme (LD-01, `14` 4.13). */
+    record: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -196,6 +200,8 @@ fun LiveGuideScreen(
     val scope = rememberCoroutineScope()
     var menu by rememberSaveable { mutableStateOf<GuideMenu?>(null) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // The details were opened with RECORD: LD-01 at once.
+    var recordOpen by rememberSaveable { mutableStateOf(false) }
     var focused by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var pending by remember { mutableStateOf<Pending?>(null) }
     var inGrid by remember { mutableStateOf(false) }
@@ -255,6 +261,16 @@ fun LiveGuideScreen(
                 }
                 else -> Unit
             }
+        }
+    }
+    // RECORD on a programme that runs or is to come: its details with LD-01 (`14` 4.13); a gap or a past one has none.
+    if (remoteKeys != null) {
+        OnRecordKey(remoteKeys, enabled = record && open == null && menu == null) {
+            val (channel, key) = focused ?: return@OnRecordKey
+            val programme = segmentsOf[channel]?.firstOrNull { it.key == key }?.programme ?: return@OnRecordKey
+            if (programme.timeAt(now) == ProgrammeTime.Past) return@OnRecordKey
+            recordOpen = true
+            open = programme.ref
         }
     }
     // Back from the grid: first to the tab row (the page), the overlay closes.
@@ -417,9 +433,12 @@ fun LiveGuideScreen(
         null -> Unit
     }
     open?.let { ref ->
-        details(ref) {
-            open = null
-            focus.restore()
+        CompositionLocalProvider(LocalPlanOnOpen provides recordOpen) {
+            details(ref) {
+                open = null
+                recordOpen = false
+                focus.restore()
+            }
         }
     }
 }

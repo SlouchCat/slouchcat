@@ -66,6 +66,12 @@ import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.app.tv.ui.OnRemoteKey
+import com.slouchcat.app.tv.ui.OnRecordKey
+import com.slouchcat.app.tv.ui.TvMenuItem
+import com.slouchcat.app.tv.ui.TvSideMenu
+import com.slouchcat.app.tv.player.timecode
+import com.slouchcat.core.browse.live.LiveRecordButton
+import androidx.compose.ui.focus.focusRequester
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvBusy
@@ -153,6 +159,21 @@ interface LivePlayerEvents {
 
     /** Whether a switch away asks first: paused, or at least a minute behind live. */
     fun shifted(): Boolean = false
+
+    /**
+     * The ● and the key RECORD (stage 5, `14` 4.10): «Aufnehmen» opens LD-04, «Geplant» LD-01 to
+     * change it; «Nimmt auf» opens the menu of the recording in the player itself.
+     */
+    fun onRecord() = Unit
+
+    /** «Bis Sendungsende verlängern» of the running recording. */
+    fun onExtend() = Unit
+
+    /** «Aufnahme beenden»: LD-06 of the running recording. */
+    fun onStopRecording() = Unit
+
+    /** «Zu meinen Aufnahmen»: LS-09 of the running recording (the player ends). */
+    fun onToRecording() = Unit
 }
 
 /** Focus keys and test tags of the live player. */
@@ -191,6 +212,8 @@ object LivePlayerKeys {
     const val SWITCH = "live-switch"
     const val SHIFT_UNAVAILABLE = "live-shift-unavailable"
     const val JUMP_SECONDS = "live-jump-seconds"
+    const val RECORD = "live-record"
+    const val RECORDING_SIGN = "live-recording-sign"
     fun zap(id: Long) = "live-zap-$id"
 }
 
@@ -239,6 +262,8 @@ fun LivePlayerScreen(
     onReminderOk: (Boolean) -> Unit = {},
     /** Where the hint of LD-10 goes (the app's toasts). */
     toasts: TvToasts? = null,
+    /** Stage 5: the ● of the channel that plays (only with the right «Aufnahmen»; else hidden). */
+    record: LiveRecordButton = LiveRecordButton.Hidden,
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -246,6 +271,8 @@ fun LivePlayerScreen(
     var panel by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(true) }
     var guideOpen by remember { mutableStateOf(false) }
+    // Stage 5: the menu of the running recording (`14` 4.10 «Nimmt auf»).
+    var recordMenu by remember { mutableStateOf(false) }
     // Every key is a sign of life: the controls and the banner stay a while after the last one.
     var touched by remember { mutableIntStateOf(0) }
     val channel = state.channel?.let { state.shown(it) }
@@ -417,6 +444,15 @@ fun LivePlayerScreen(
             }
         }
     }
+    fun recordPressed() {
+        when (record) {
+            LiveRecordButton.Hidden -> Unit
+            is LiveRecordButton.Recording -> recordMenu = true
+            else -> events.onRecord()
+        }
+    }
+    // The key RECORD (`14` 4.13): only with the right «Aufnahmen» (the ● shows), else it does nothing.
+    if (remoteKeys != null) OnRecordKey(remoteKeys, enabled = record != LiveRecordButton.Hidden && error == null && !guideOpen) { recordPressed() }
     BackHandler(enabled = numbers.active || panel || controls) {
         when {
             numbers.active -> numbers.cancel()
@@ -482,12 +518,12 @@ fun LivePlayerScreen(
             ErrorPicture(channel, error, state.retryInSeconds, server, focus, events, onOther = ::openPanel, modifier = Modifier.align(Alignment.Center))
         }
         if (info && error == null && channel != null && !panel) {
-            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, state.fallback, shift.refusal == LiveShiftRefusal.Unavailable, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY))
+            Banner(channel, ui.nowNext?.takeIf { it.id == channel.id }, server, state.audioOmitted, state.fallback, shift.refusal == LiveShiftRefusal.Unavailable, Modifier.align(Alignment.BottomStart).padding(start = TvDimens.safeX, bottom = TvDimens.safeY), recording = record as? LiveRecordButton.Recording)
         }
         if (controls && error == null) {
             val bar = position?.takeIf { shift.enabled }
             Controls(
-                focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null,
+                focus, events, onPanel = ::openPanel, onInfo = { info = !info }, onGuide = if (guide != null) ::openGuide else null, record = record, onRecord = ::recordPressed,
                 shift = if (shift.enabled) {
                     ShiftControls(
                         shift = shift,
@@ -517,6 +553,12 @@ fun LivePlayerScreen(
                 }
             }
         }
+    }
+    if (recordMenu && record is LiveRecordButton.Recording) {
+        RecordingMenu(record.recording, now(), events, onClose = {
+            recordMenu = false
+            focus.restore()
+        })
     }
     // LD-10 for a channel chosen from a list (stage 4): the question as a dialog over the picture.
     ui.question?.let { asked -> SwitchQuestion(asked, shift.paused, events.position()?.behindMs ?: 0, events::onAnswer) }
@@ -668,7 +710,7 @@ private fun startingText(reason: LiveStartingReason): String? = when (reason) {
  * source ([fallback], `14` 4.12; mockup `tvpBannerHtml`: a quiet mark, no frame, no address).
  */
 @Composable
-private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, shiftUnavailable: Boolean, modifier: Modifier) {
+private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?, audioOmitted: Boolean, fallback: Boolean, shiftUnavailable: Boolean, modifier: Modifier, recording: LiveRecordButton.Recording? = null) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -684,6 +726,8 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
             ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
             Text(channel.name, style = TvType.h2, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (fallback) FallbackSign()
+            // Stage 5: the own recording of this channel (`14` 4.10 «Abzeichen ● nimmt auf»).
+            if (recording != null) RecordingSign(stringResource(R.string.live_rec_recording), Modifier.testTag(LivePlayerKeys.RECORDING_SIGN))
             if (channel.status == LiveChannelStatus.Disturbed) StateLine(channel)
         }
         // A channel without its confirmation does not play: who can change it, in place of Jetzt and Danach.
@@ -756,19 +800,19 @@ private class ShiftControls(
  * pause, +10 s between the channel buttons, the sign of the position leading back to live.
  */
 @Composable
-private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?, modifier: Modifier) {
+private fun Controls(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?, modifier: Modifier, record: LiveRecordButton = LiveRecordButton.Hidden, onRecord: () -> Unit = {}) {
     // With the bar of the time shift a fixed dark ground under it, faded in above (like the video
     // player's `ShadeStrong`), so its texts and track stay readable on a bright picture.
     Column(modifier.fillMaxWidth()) {
         if (shift != null) {
             Box(Modifier.fillMaxWidth().height(TvDimens.safeY * 2).background(Brush.verticalGradient(listOf(SlouchcatTokens.Tv.Color.ShadeNone, SlouchcatTokens.Tv.Color.ShadeStrong))))
         }
-        ControlsGround(focus, events, onPanel, onInfo, onGuide, shift)
+        ControlsGround(focus, events, onPanel, onInfo, onGuide, shift, record, onRecord)
     }
 }
 
 @Composable
-private fun ControlsGround(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?) {
+private fun ControlsGround(focus: com.slouchcat.app.tv.ui.FocusMemory, events: LivePlayerEvents, onPanel: () -> Unit, onInfo: () -> Unit, onGuide: (() -> Unit)?, shift: ShiftControls?, record: LiveRecordButton, onRecord: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -785,7 +829,7 @@ private fun ControlsGround(focus: com.slouchcat.app.tv.ui.FocusMemory, events: L
             LiveSeekBar(position, shift.shift.paused, shift.shift.maxMinutes, shift.programme, focus, shift.target, shift.seeking, shift.onSpool, shift.onToggle)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
-            ControlButtons(focus, events, onPanel, onInfo, onGuide, shift)
+            ControlButtons(focus, events, onPanel, onInfo, onGuide, shift, record, onRecord)
         }
     }
 }
@@ -798,6 +842,8 @@ private fun androidx.compose.foundation.layout.RowScope.ControlButtons(
     onInfo: () -> Unit,
     onGuide: (() -> Unit)?,
     shift: ShiftControls?,
+    record: LiveRecordButton,
+    onRecord: () -> Unit,
 ) {
         IconAction(SlouchcatIcon.Prev.vector, stringResource(R.string.live_player_previousChannel), onClick = { events.onZap(-1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.PREVIOUS).testTag(LivePlayerKeys.PREVIOUS))
         if (shift != null) {
@@ -814,6 +860,7 @@ private fun androidx.compose.foundation.layout.RowScope.ControlButtons(
         IconAction(SlouchcatIcon.Next.vector, stringResource(R.string.live_player_nextChannel), onClick = { events.onZap(1) }, modifier = Modifier.focusKey(focus, LivePlayerKeys.NEXT).testTag(LivePlayerKeys.NEXT))
         if (shift != null) ShiftPill(shift.position, shift.shift.paused, focus, onLive = events::onToLive) else LivePill()
         Box(Modifier.weight(1f))
+        RecordButton(record, focus, onRecord)
         TvButton(stringResource(R.string.live_player_channelList), onClick = onPanel, icon = SlouchcatIcon.List.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.LIST).testTag(LivePlayerKeys.LIST))
         if (onGuide != null) TvButton(stringResource(R.string.live_tabs_guide), onClick = onGuide, icon = SlouchcatIcon.Grid.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.GUIDE).testTag(LivePlayerKeys.GUIDE))
         TvButton(stringResource(R.string.live_player_info), onClick = onInfo, icon = SlouchcatIcon.Info.vector, modifier = Modifier.focusKey(focus, LivePlayerKeys.INFO).testTag(LivePlayerKeys.INFO))
@@ -1001,6 +1048,52 @@ private fun ErrorPicture(
         }
     }
 }
+
+/**
+ * The ● of the controls (`14` 4.10, mockup `tvpBarHtml` `pl-rec`): «● Aufnehmen» (LD-04), «● Geplant»
+ * (LD-01), «● Nimmt auf · 0:29» (its menu); nothing without the right «Aufnahmen».
+ */
+@Composable
+private fun RecordButton(record: LiveRecordButton, focus: com.slouchcat.app.tv.ui.FocusMemory, onRecord: () -> Unit) {
+    val text = when (record) {
+        LiveRecordButton.Hidden -> return
+        LiveRecordButton.Record -> stringResource(R.string.live_rec_record)
+        is LiveRecordButton.Planned -> stringResource(R.string.live_rec_planned)
+        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningFor, timecode((rememberNow(tickMs = RECORD_TICK_MS) - record.recording.start).coerceAtLeast(0)))
+    }
+    val label = when (record) {
+        is LiveRecordButton.Planned -> stringResource(R.string.live_rec_plannedLabel)
+        is LiveRecordButton.Recording -> stringResource(R.string.live_rec_runningLabel, text.substringAfter(" · "))
+        else -> text
+    }
+    TvButton(
+        text,
+        onClick = onRecord,
+        icon = RecordingIcons.Record,
+        kind = if (record is LiveRecordButton.Record) TvButtonKind.Ghost else TvButtonKind.Standard,
+        modifier = Modifier.focusKey(focus, LivePlayerKeys.RECORD).testTag(LivePlayerKeys.RECORD).semantics { contentDescription = label },
+    )
+}
+
+/** «Nimmt auf» (`14` 4.10): «Bis Sendungsende verlängern» (a recording «bis ich stoppe» with programme data), «Aufnahme beenden», «Zu meinen Aufnahmen». */
+@Composable
+private fun RecordingMenu(recording: com.slouchcat.core.api.generated.models.LiveRecordingBrief, now: Long, events: LivePlayerEvents, onClose: () -> Unit) {
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    TvSideMenu(stringResource(R.string.live_rec_recording), onDismiss = onClose, initialFocus = first) {
+        Text(recording.title, style = TvType.body, color = SlouchcatTheme.colors.tx2)
+        Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
+            if (recording.actions.extend) {
+                TvMenuItem(stringResource(R.string.live_rec_extend), onClick = { onClose(); events.onExtend() }, icon = SlouchcatIcon.Clock.vector, modifier = Modifier.focusRequester(first).testTag(RecordingKeys.MENU_EXTEND))
+            }
+            if (recording.actions.stop) {
+                TvMenuItem(stringResource(R.string.live_rec_stop), onClick = { onClose(); events.onStopRecording() }, icon = RecordingIcons.Stop, modifier = (if (!recording.actions.extend) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_STOP))
+            }
+            TvMenuItem(stringResource(R.string.live_rec_toRecording), onClick = { onClose(); events.onToRecording() }, icon = SlouchcatIcon.Film.vector, modifier = (if (!recording.actions.extend && !recording.actions.stop) Modifier.focusRequester(first) else Modifier).testTag(RecordingKeys.MENU_MINE))
+        }
+    }
+}
+
+private const val RECORD_TICK_MS = 1_000L
 
 /** The errors whose first button is «Erneut versuchen». */
 private val RETRYABLE = setOf(LiveError.Unreachable, LiveError.Failed, LiveError.Busy, LiveError.Network)

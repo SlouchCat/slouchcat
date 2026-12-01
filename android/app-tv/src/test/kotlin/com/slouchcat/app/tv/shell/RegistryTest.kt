@@ -106,6 +106,8 @@ class RegistryTest {
                 com.slouchcat.app.tv.browse.ListenRoute::class,
                 com.slouchcat.app.tv.browse.RadioListenRoute::class,
                 com.slouchcat.app.tv.live.LiveWatchRoute::class,
+                // Concept 28 stage 5: the recording player (LS-10).
+                com.slouchcat.app.tv.live.LiveRecordingPlayRoute::class,
             ),
             registry.fullScreen,
         )

@@ -64,6 +64,7 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeCard
 import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.browse.live.LiveChannelStatus
+import com.slouchcat.core.browse.live.LiveRecordMark
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.notPermitted
@@ -299,6 +300,9 @@ fun ProgrammeMenu(
     server: HttpUrl?,
     events: ProgrammeMenuEvents,
     now: Long = rememberNow(),
+    /** Stage 5: the mark of the programme (`actions.record`, `mine`); [LiveRecordMark.None] without the right. */
+    record: LiveRecordMark = LiveRecordMark.None,
+    onRecord: (LiveRecordMark) -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
@@ -358,6 +362,24 @@ fun ProgrammeMenu(
                             icon = SlouchcatIcon.Play.vector,
                             kind = if (notPermitted) TvButtonKind.Standard else TvButtonKind.Primary,
                             modifier = Modifier.firstFocus().testTag(ProgrammeKeys.WATCH),
+                        )
+                    }
+                    // Stage 5 (`14` 3.6, mockup `tvProgramMenu`): «Aufnehmen» or «Ab jetzt aufnehmen» (LD-01),
+                    // «Aufnahme geplant» (LD-01 to change it), «Nimmt auf» and «Deine Aufnahme ansehen» (LS-09).
+                    if (record != LiveRecordMark.None) {
+                        val (text, label) = when (record) {
+                            LiveRecordMark.Record -> stringResource(if (time == ProgrammeTime.Running) R.string.live_recordings_plan_fromNow else R.string.live_rec_record).let { it to it }
+                            is LiveRecordMark.Planned -> stringResource(R.string.live_rec_scheduled) to stringResource(R.string.live_rec_scheduledLabel)
+                            is LiveRecordMark.Recording -> stringResource(R.string.live_rec_recording) to stringResource(R.string.live_rec_recordingOpen)
+                            is LiveRecordMark.Recorded -> stringResource(R.string.live_rec_watchMine).let { it to it }
+                            LiveRecordMark.None -> "" to ""
+                        }
+                        TvButton(
+                            text,
+                            onClick = { onRecord(record) },
+                            icon = RecordingIcons.Record,
+                            kind = if (record == LiveRecordMark.Record && !programme.actions.watch) TvButtonKind.Primary else TvButtonKind.Standard,
+                            modifier = Modifier.firstFocus().testTag(ProgrammeKeys.RECORD).semantics { contentDescription = label },
                         )
                     }
                     if (programme.actions.remind || reminded) {
@@ -500,6 +522,7 @@ fun WatchAction(programme: LiveProgrammeBrief, onClick: () -> Unit, modifier: Mo
 /** Test tags of the details and the reminder dialog. */
 object ProgrammeKeys {
     const val WATCH = "programme-watch"
+    const val RECORD = "programme-record"
     const val REMIND = "programme-remind"
     const val CHANNEL = "programme-channel"
     const val CLOSE = "programme-close"

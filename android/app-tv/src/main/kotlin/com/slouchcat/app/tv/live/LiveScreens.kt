@@ -111,6 +111,10 @@ interface LiveStartEvents {
 
     /** An entry of «Nach Genre» (stage 2): the programme search with the genre, running now. */
     fun onGenre(genre: String) = Unit
+
+    /** Stage 5 (`14` 3.1 «Einstiege»): «Meine Aufnahmen» (LS-08) and «Geplant» (LS-11), only with the right. */
+    fun onRecordings() = Unit
+    fun onScheduled() = Unit
 }
 
 /** A card of a row of LS-01: a channel, or one of the cards that act («Liste leeren», «Alle», a shortcut). */
@@ -197,6 +201,8 @@ fun LiveStartScreen(
 
 @Composable
 private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, events: LiveStartEvents, now: Long, onDetails: (String) -> Unit) {
+    val recordings = LocalLiveRecordingTab.current
+    val counts = start.home.counts
     val recent = start.home.recent
     val favorites = start.home.favorites
     // A server with the guide, but without programme data for any channel: the note instead of the rows (`14` 3.1).
@@ -281,7 +287,14 @@ private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, ev
     }
     TvCardRow(
         title = stringResource(R.string.live_home_entries),
-        items = listOfNotNull(LiveKeys.LINK_GUIDE.takeIf { start.guide }, LiveKeys.LINK_CHANNELS, LiveKeys.LINK_FAVORITES, LiveKeys.LINK_REMINDERS.takeIf { start.guide }),
+        items = listOfNotNull(
+            LiveKeys.LINK_GUIDE.takeIf { start.guide },
+            LiveKeys.LINK_CHANNELS,
+            LiveKeys.LINK_FAVORITES,
+            LiveKeys.LINK_RECORDINGS.takeIf { recordings },
+            LiveKeys.LINK_SCHEDULED.takeIf { recordings },
+            LiveKeys.LINK_REMINDERS.takeIf { start.guide },
+        ),
         key = { it },
         focus = focus,
         rowKey = "links",
@@ -291,6 +304,21 @@ private fun StartRows(start: LiveStart, server: HttpUrl?, focus: FocusMemory, ev
             LiveKeys.LINK_GUIDE -> ActionCard(stringResource(R.string.live_home_guide), stringResource(R.string.live_home_guideHint), SlouchcatIcon.Grid, { events.onTab(LiveTab.Guide) }, modifier.testTag(link))
             LiveKeys.LINK_CHANNELS -> ActionCard(stringResource(R.string.live_home_allChannels), stringResource(R.string.live_home_allChannelsHint), SlouchcatIcon.List, { events.onTab(LiveTab.Channels) }, modifier.testTag(link))
             LiveKeys.LINK_REMINDERS -> ActionCard(stringResource(R.string.live_reminders_title), stringResource(R.string.live_home_remindersHint), SlouchcatIcon.Bell, { events.onTab(LiveTab.Reminders) }, modifier.testTag(link))
+            // Stage 5: «Meine Aufnahmen» with «1 läuft», «Geplant» with «3 Termine» (`LiveHome.counts`, mockup `ln-rec`, `ln-sched`).
+            LiveKeys.LINK_RECORDINGS -> ActionCard(
+                stringResource(R.string.live_recordings_title),
+                counts?.recordingsRunning?.takeIf { it > 0 }?.let { pluralCount(R.plurals.live_home_recordingsRunning, it) } ?: stringResource(R.string.live_home_recordingsHint),
+                SlouchcatIcon.Film,
+                events::onRecordings,
+                modifier.testTag(link),
+            )
+            LiveKeys.LINK_SCHEDULED -> ActionCard(
+                stringResource(R.string.live_home_scheduled),
+                counts?.scheduled?.let { pluralCount(R.plurals.live_home_scheduledCount, it) } ?: stringResource(R.string.live_home_scheduledHint),
+                SlouchcatIcon.Clock,
+                events::onScheduled,
+                modifier.testTag(link),
+            )
             else -> ActionCard(stringResource(R.string.live_home_favorites), stringResource(R.string.live_home_myChannelsHint), SlouchcatIcon.Heart, events::onFavorites, modifier.testTag(link))
         }
     }
