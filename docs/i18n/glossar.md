@@ -263,12 +263,12 @@ Die Aufnahmen von Live-TV (Konzept 28, Stufe 5, `live.rec`, `live.recordings`, `
   «ruht» beim vorsorglichen Empfang einer Quelle (oben).
 - **Lücke** ist ein Stück, das in einer Aufnahme oder einem Puffer fehlt; nie das Wort für Fehler oder Ausfall
   (pt-PT «lacuna», nicht «falha», das dort schon «Ausfall» und «gestört» heisst).
-- **Live-TV** als Name des Bereichs heisst wie `live.nav.title`; cs immer «živé TV» (sächlich: «živé TV je
-  vypnuto», «s živým TV»).
+- **Live-TV** als Name des Bereichs heisst wie `live.nav.title`; cs weiblich wie «televize»: «Živá TV»,
+  «živé TV» (2., 3., 6. Fall), «živou TV» (4. und 7. Fall).
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Live-TV (Bereich) | Live TV | TV en direct | TV en directo | TV in diretta | Live-tv | TV ao vivo | TV em direto | Telewizja na żywo | Live-tv | Live-tv | Direkte-TV | Live-TV | Živé TV | Élő TV | Canlı TV | Прямой эфир | Пряме ТБ | ライブTV | 실시간 TV | 电视直播 | 電視直播 |
+| Live-TV (Bereich) | Live TV | TV en direct | TV en directo | TV in diretta | Live-tv | TV ao vivo | TV em direto | Telewizja na żywo | Live-tv | Live-tv | Direkte-TV | Live-TV | Živá TV | Élő TV | Canlı TV | Прямой эфир | Пряме ТБ | ライブTV | 실시간 TV | 电视直播 | 電視直播 |
 | Kontingent (je Konto) | quota | quota | cuota | quota | quotum | cota | quota | przydział | kvot | kvote | kvote | kiintiö | kvóta | kvóta | kota | квота | квота | 割り当て容量 | 할당량 | 配额 | 配額 |
 | Byte-Budget (Arbeitsspeicher) | byte budget | budget d’octets | presupuesto de bytes | budget di byte | bytebudget | orçamento de bytes | orçamento de bytes | budżet bajtów | bytebudget | bytebudget | bytebudsjett | tavubudjetti | bajtový rozpočet | bájtkeret | bayt bütçesi | бюджет в байтах | бюджет у байтах | バイト予算 | 바이트 예산 | 内存预算 | 記憶體預算 |
 | Termin (geplante Aufnahme) | appointment | programmation | grabación programada | appuntamento | geplande opname | agendamento | agendamento | termin | planerad inspelning | planlagt optagelse | planlagt opptak | ajastus | termín | időpont | planlı kayıt | запланированная запись | запланований запис | 予約 | 예약 | 预约 | 排程 |
