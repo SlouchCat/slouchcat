@@ -11423,7 +11423,7 @@
       },
       "title": "Serie",
       "name": "Namn",
-      "filters": "Gränser",
+      "filters": "Begränsningar",
       "when": "När",
       "counts": "Schemalagda och inspelade",
       "caption": {
@@ -11539,7 +11539,7 @@
         "episodesKnown": "Avsnitten känns igen (säsong och avsnitt). Redan inspelade avsnitt hoppas över.",
         "episodesUnknown": "Avsnitten kan inte identifieras: repriser spelas också in.",
         "uncertain": "Använd även osäkra avsnittsuppgifter",
-        "filters": "Seriens gränser",
+        "filters": "Begränsningar för serien",
         "submit": "Spela in serie",
         "end": "Avsluta serieinspelning",
         "saved": "Serieinspelningen ”{{title}}” har skapats.",
