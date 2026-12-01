@@ -996,6 +996,7 @@
       "age_restricted": "Mit Altersgrenze gibt es kein Recht, Titel anzufordern.",
       "unknown_library": "Diese Bibliothek gibt es nicht.",
       "too_many_profiles": "Mehr als 10 Profile pro Konto sind nicht möglich.",
+      "too_many_rules": "Mehr als 100 Regeln pro Profil sind nicht möglich.",
       "already_exists": "Diese E-Mail-Adresse ist schon vergeben.",
       "pin_format": "Die PIN besteht aus 4 bis 8 Ziffern.",
       "not_burnable": "Diese Untertitelspur kann nicht eingebrannt werden.",
@@ -12071,7 +12072,217 @@
     },
     "rules": {
       "skipped": {
-        "no_end": "Ende der Sendung unbekannt"
+        "no_end": "Ende der Sendung unbekannt",
+        "already_recorded": "Folge schon aufgenommen",
+        "already_scheduled": "Folge schon geplant",
+        "other_channel": "gleiche Sendung auf einem anderen Sender schon geplant",
+        "rule_limit": "50 Termine sind geplant",
+        "by_profile": "von dir ausgelassen"
+      },
+      "tabs": "Geplante Aufnahmen",
+      "tab": {
+        "upcoming": "Termine",
+        "series": "Serien",
+        "recurring": "Wiederkehrend"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Wiederkehrend"
+      },
+      "title": "Serie",
+      "name": "Name",
+      "filters": "Einschränkungen",
+      "when": "Wann",
+      "counts": "Geplant und aufgenommen",
+      "caption": {
+        "series": "Serienaufnahmen",
+        "recurring": "Wiederkehrende Aufnahmen"
+      },
+      "profileCaption": "Serien und wiederkehrende Aufnahmen von {{name}}",
+      "profileRules_one": "{{count, number}} Regel",
+      "profileRules_other": "{{count, number}} Regeln",
+      "allChannels": "alle Sender",
+      "channelGone": "Sender gelöscht",
+      "keepAll": "alle behalten",
+      "keepLast_one": "behalte {{count, number}}",
+      "keepLast_other": "behalte {{count, number}}",
+      "firstRunOnly": "nur Erstausstrahlungen",
+      "firstRunOnlyLabel": "Nur Erstausstrahlungen",
+      "firstRun": {
+        "hint": "Lässt Sendungen weg, die das Programm als Wiederholung kennzeichnet. Eine Sendung ohne diese Angabe wird aufgenommen.",
+        "locked": "Das Programm kennzeichnet Wiederholungen bei diesem Sender nicht."
+      },
+      "recurringTime": "{{days}} ab {{time}}, {{minutes, number}} Min.",
+      "scheduled_one": "{{count, number}} Termin geplant",
+      "scheduled_other": "{{count, number}} Termine geplant",
+      "episodesUnknown": "Folgen nicht erkennbar, Wiederholungen werden mit aufgenommen.",
+      "state": {
+        "suspended": "Ruht: kein Recht «Aufnahmen»",
+        "channel_gone": "Sender gelöscht"
+      },
+      "next": "Nächster Termin {{when}}",
+      "noNext": "Kein Termin im Programm",
+      "padding": "Vor- und Nachlauf",
+      "upcomingTitle": "Nächste Termine",
+      "noUpcoming": "Gerade kein Termin im Programm.",
+      "limitReached": "Weitere Termine folgen.",
+      "skippedTitle": "Übersprungen",
+      "noSkipped": "Nichts übersprungen.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "«{{title}}» ändern",
+      "endAction": "Beenden",
+      "endLabel": "«{{title}}» beenden",
+      "readOnly": "Diese Regel kannst du nur ansehen.",
+      "empty": {
+        "series": "Keine Serienaufnahmen.",
+        "seriesBody": "Öffne eine Sendung und wähle «Serie aufnehmen».",
+        "recurring": "Keine wiederkehrenden Aufnahmen."
+      },
+      "origin": {
+        "series": "Serienaufnahme «{{name}}»",
+        "recurring": "Wiederkehrende Aufnahme «{{name}}»",
+        "ended": {
+          "series": "Aus einer beendeten Serienaufnahme",
+          "recurring": "Aus einer beendeten wiederkehrenden Aufnahme",
+          "rule": "Aus einer beendeten Regel"
+        }
+      },
+      "weekdays": {
+        "label": "Wochentage",
+        "hint": "Ohne Auswahl: alle Tage. Es zählt der Tag, an dem die Sendung beginnt.",
+        "daily": "täglich",
+        "range": "{{from}}–{{to}}",
+        "none": "Wähle mindestens einen Tag."
+      },
+      "window": {
+        "label": "Zeitfenster",
+        "hint": "Es zählt der Beginn der Sendung. Über Mitternacht geht auch.",
+        "any": "jederzeit",
+        "between": "nur zu bestimmten Zeiten",
+        "from": "Zwischen",
+        "to": "und",
+        "invalid": "Wähle zwei verschiedene Zeiten für das Zeitfenster."
+      },
+      "keep": {
+        "label": "Behalten",
+        "all": "alle",
+        "allEpisodes": "alle Folgen",
+        "last_one": "die letzte",
+        "last_other": "die letzten {{count, number}}",
+        "hint": "Ist eine neue Aufnahme fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.",
+        "drops_one": "Nach dem Speichern wird {{count, number}} ältere Aufnahme gelöscht.",
+        "drops_other": "Nach dem Speichern werden {{count, number}} ältere Aufnahmen gelöscht."
+      },
+      "preview": {
+        "title": "Demnächst",
+        "empty": {
+          "series": "Gerade keine passende Ausstrahlung im Programm. Die Serienaufnahme wartet auf neue Termine.",
+          "recurring": "In den nächsten 14 Tagen gibt es keinen Termin."
+        },
+        "more_one": "und {{count, number}} weitere",
+        "more_other": "und {{count, number}} weitere",
+        "size": "etwa {{size}} je Aufnahme"
+      },
+      "warning": {
+        "dst_gap": "Ein Termin fällt in die Umstellung auf Sommerzeit. Eine Aufnahme zwischen 02:00 und 02:59 beginnt um 03:00.",
+        "overlap": "Ein Termin überschneidet sich mit einer anderen Aufnahme. Beide werden aufgenommen."
+      },
+      "refused": {
+        "exists": "Eine gleiche Aufnahme gibt es schon. Nichts wurde geändert.",
+        "changed": "Die Aufnahme hat sich inzwischen geändert. Schliesse den Dialog und versuche es nochmals.",
+        "invalid": "Diese Angaben passen nicht zusammen. Prüfe die Felder und versuche es nochmals."
+      },
+      "series": {
+        "title": "Serie aufnehmen",
+        "changeTitle": "Serienaufnahme ändern",
+        "from": "Ausgehend von {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat nimmt jede Sendung mit dem Titel «{{title}}» auf.",
+        "channels": "Sender",
+        "oneChannel": "nur der Sender dieser Sendung ({{channel}})",
+        "oneChannelGone": "nur der Sender dieser Sendung",
+        "allChannels": "alle Sender, die du sehen kannst",
+        "allChannelsHint": "Dieselbe Sendung zur selben Zeit auf mehreren Sendern gibt einen Termin.",
+        "found": "Gefunden: {{names}}",
+        "episodes": "Folgen",
+        "episodesKnown": "Folgen werden erkannt (Staffel und Folge). Schon aufgenommene Folgen werden übersprungen.",
+        "episodesUnknown": "Folgen nicht identifizierbar: Wiederholungen werden mit aufgenommen.",
+        "uncertain": "Auch unsichere Folgenangaben nutzen",
+        "filters": "Einschränkungen der Serie",
+        "submit": "Serie aufnehmen",
+        "end": "Serienaufnahme beenden",
+        "saved": "Serienaufnahme «{{title}}» angelegt.",
+        "exists": "Die Serie «{{title}}» nimmst du schon auf.",
+        "changed": "Serienaufnahme «{{title}}» gespeichert."
+      },
+      "repeat": {
+        "label": "Wiederholen",
+        "once": "einmal",
+        "daily": "täglich",
+        "workdays": "Mo–Fr",
+        "weekly": "an Wochentagen"
+      },
+      "recurring": {
+        "intro": "Ein Sender und eine Zeit, einmal oder wiederkehrend.",
+        "changeTitle": "Wiederkehrende Aufnahme ändern",
+        "duration": "Dauer in Minuten",
+        "durationInvalid": "Die Dauer ist 1 bis {{max, number}} Minuten.",
+        "until": "bis {{time}}",
+        "untilNextDay": "bis {{time}}, endet am Folgetag",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Eine wiederkehrende Aufnahme läuft, bis du sie beendest. Termine entstehen 14 Tage im Voraus.",
+        "dst": "Bei der Umstellung auf Sommerzeit gibt es 02:00 bis 02:59 nicht: Eine Aufnahme in dieser Stunde beginnt um 03:00. Die Dauer bleibt gleich.",
+        "incomplete": "Wähle einen Sender, einen Beginn, die Tage und eine Dauer.",
+        "end": "Wiederkehrende Aufnahme beenden",
+        "saved": "Wiederkehrende Aufnahme «{{title}}» angelegt.",
+        "exists": "Die wiederkehrende Aufnahme «{{title}}» gibt es schon.",
+        "changed": "Wiederkehrende Aufnahme «{{title}}» gespeichert."
+      },
+      "end": {
+        "title": {
+          "series": "Serienaufnahme beenden",
+          "recurring": "Wiederkehrende Aufnahme beenden"
+        },
+        "question": {
+          "series": "Serienaufnahme «{{title}}» beenden?",
+          "recurring": "Wiederkehrende Aufnahme «{{title}}» beenden?"
+        },
+        "appointments_one": "{{count, number}} geplanter Termin entfällt.",
+        "appointments_other": "{{count, number}} geplante Termine entfallen.",
+        "running": "Eine laufende Aufnahme läuft zu Ende.",
+        "recordings_one": "Deine {{count, number}} Aufnahme",
+        "recordings_other": "Deine {{count, number}} Aufnahmen",
+        "keep": "behalten",
+        "delete": "auch löschen ({{size}})",
+        "confirm": "Beenden",
+        "done": {
+          "series": "Serienaufnahme «{{title}}» beendet.",
+          "recurring": "Wiederkehrende Aufnahme «{{title}}» beendet."
+        },
+        "doneDeleted": {
+          "series_one": "Serienaufnahme «{{title}}» beendet, {{count, number}} Aufnahme gelöscht.",
+          "series_other": "Serienaufnahme «{{title}}» beendet, {{count, number}} Aufnahmen gelöscht.",
+          "recurring_one": "Wiederkehrende Aufnahme «{{title}}» beendet, {{count, number}} Aufnahme gelöscht.",
+          "recurring_other": "Wiederkehrende Aufnahme «{{title}}» beendet, {{count, number}} Aufnahmen gelöscht."
+        }
+      },
+      "skip": {
+        "what": "Was soll entfallen?",
+        "one": "Nur diesen Termin auslassen",
+        "rule": {
+          "series": "Ganze Serienaufnahme «{{title}}» beenden",
+          "recurring": "Ganze wiederkehrende Aufnahme «{{title}}» beenden"
+        },
+        "done": "Der Termin wird ausgelassen und kommt nicht wieder."
+      },
+      "episodes": {
+        "action": "Gedächtnis leeren",
+        "label": "Gedächtnis von «{{title}}» leeren",
+        "hint": "Die Serie vergisst, welche Folgen sie aufgenommen hat, und plant sie wieder, wo sie laufen.",
+        "title": "Gedächtnis leeren?",
+        "question": "Soll «{{title}}» vergessen, welche Folgen schon aufgenommen sind?",
+        "kept": "Folgen, die du noch als Aufnahme hast, bleiben übersprungen, bis du sie löschst.",
+        "confirm": "Gedächtnis leeren",
+        "done": "Das Gedächtnis von «{{title}}» ist leer."
       }
     }
   }
