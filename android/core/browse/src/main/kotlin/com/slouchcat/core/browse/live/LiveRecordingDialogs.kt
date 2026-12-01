@@ -619,6 +619,7 @@ fun LiveRecording.toBrief() = LiveRecordingBrief(
     preMinutes = preMinutes, postMinutes = postMinutes, untilStopped = untilStopped, bytes = bytes, expectedBytes = expectedBytes,
     progress = progress, failReason = failReason?.let { r -> LiveRecordingBrief.FailReason.entries.firstOrNull { it.value == r.value } },
     cancelReason = cancelReason?.let { r -> LiveRecordingBrief.CancelReason.entries.firstOrNull { it.value == r.value } },
+    ruleId = ruleId, ruleKind = ruleKind, ruleName = ruleName, episodeReliable = episodeReliable,
     warnings = warnings,
     matchState = matchState?.let { r -> LiveRecordingBrief.MatchState.entries.firstOrNull { it.value == r.value } },
     adjustedFrom = adjustedFrom, image = image, filesMissing = filesMissing, outOfStreamTracks = outOfStreamTracks,

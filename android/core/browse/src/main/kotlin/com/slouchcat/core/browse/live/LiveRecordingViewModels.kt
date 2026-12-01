@@ -11,11 +11,14 @@ import com.slouchcat.core.api.generated.models.LiveRecordingGap
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingPage
 import com.slouchcat.core.api.generated.models.LiveRecordingPageCounts
+import com.slouchcat.core.api.generated.models.LiveRecordingSeries
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingUpdate
 import com.slouchcat.core.api.generated.models.LiveRecordingUsage
 import com.slouchcat.core.api.generated.models.LiveRecordingWarnings
 import com.slouchcat.core.api.generated.models.LiveRetentionSuggestion
+import com.slouchcat.core.api.generated.models.LiveRule
+import com.slouchcat.core.api.generated.models.LiveRuleKind
 import com.slouchcat.core.api.generated.models.LiveWarningKind
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
@@ -26,6 +29,7 @@ import com.slouchcat.core.media.data.LiveRecordingQuery
 import com.slouchcat.core.media.data.LiveRecordingRepository
 import com.slouchcat.core.media.data.LiveRecordingSort
 import com.slouchcat.core.media.data.LiveRecordingView
+import com.slouchcat.core.media.data.LiveRuleRepository
 import com.slouchcat.core.media.toLoadable
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.channels.Channel
@@ -97,7 +101,18 @@ data class LiveRecordingsUi(
     /** «Auswählen» is on, and what is chosen. */
     val choosing: Boolean = false,
     val chosen: Set<String> = emptySet(),
-)
+    /**
+     * Stage 6: the stacks of the rules among the recordings («Tatort · 6 Folgen», `series` of the
+     * server, LS-08 `?series=`); empty in the list of one stack and on a server before 1.53.0.
+     */
+    val series: List<LiveRecordingSeries> = emptyList(),
+) {
+    /** [rows] without those of a stack (they show as the stack); in the list of one stack all of them. */
+    fun unstacked(rows: List<LiveRecordingBrief>): List<LiveRecordingBrief> {
+        val stacked = series.mapTo(HashSet()) { it.ruleId }
+        return if (stacked.isEmpty()) rows else rows.filter { it.ruleId == null || it.ruleId !in stacked }
+    }
+}
 
 /** LD-06 for the rows of a page: how many, their size, the one title, whether one runs. */
 data class LiveDeleteQuestion(
@@ -126,6 +141,8 @@ fun deleteQuestion(rows: List<LiveRecordingBrief>): LiveDeleteQuestion = LiveDel
  * each in pages; the filter with its numbers and the order; the storage of the account; «Geplant
  * (5)»; for the primary profile the way to LS-14 when a profile with an age limit has something.
  * «Auswählen» and LD-06 for several. A 404 is the page without the right (the server decides).
+ * Stage 6: the stacks of the rules ([LiveRecordingsUi.series]); with [ruleId] the page is the list
+ * of one stack (LS-08 `?series=`, the recordings of that rule).
  */
 class LiveRecordingsViewModel(
     private val session: SessionManager,
@@ -133,6 +150,7 @@ class LiveRecordingsViewModel(
     private val rights: StateFlow<LiveRecordingRights>,
     initial: LiveRecordingFilter = LiveRecordingFilter.All,
     initialSort: LiveRecordingSort = LiveRecordingSort.Newest,
+    val ruleId: String? = null,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(LiveRecordingsUi(filter = initial, sort = initialSort))
     val ui: StateFlow<LiveRecordingsUi> = _ui.asStateFlow()
@@ -144,7 +162,7 @@ class LiveRecordingsViewModel(
     private var toldProfile = false
 
     private fun counted(answer: ApiResult<LiveRecordingPage>) {
-        if (answer is ApiResult.Ok) _ui.update { it.copy(counts = answer.value.counts) }
+        if (answer is ApiResult.Ok) _ui.update { it.copy(counts = answer.value.counts, series = if (ruleId == null) answer.value.series.orEmpty() else emptyList()) }
         if (answer.profileRequired && !toldProfile) {
             toldProfile = true
             _messages.trySend(LiveRecordingMessage.ProfileRequired)
@@ -185,7 +203,7 @@ class LiveRecordingsViewModel(
         load()
     }
 
-    private fun query(states: List<LiveRecordingState>) = LiveRecordingQuery(LiveRecordingView.Library, states, sort = _ui.value.sort)
+    private fun query(states: List<LiveRecordingState>) = LiveRecordingQuery(LiveRecordingView.Library, states, sort = _ui.value.sort, ruleId = ruleId)
 
     private fun load() {
         runningPager.refresh(keep = true)
@@ -203,7 +221,7 @@ class LiveRecordingsViewModel(
             (repository.list(server, LiveRecordingQuery(LiveRecordingView.Upcoming), 0, 1) as? ApiResult.Ok)?.let { p -> _ui.update { it.copy(scheduled = p.value.total) } }
             if (rights.value.profileRecordings) {
                 (repository.profiles(server, 0, PROFILES_PAGE) as? ApiResult.Ok)?.let { p ->
-                    _ui.update { it.copy(profiles = p.value.items.filter { r -> r.count > 0 || (r.scheduled ?: 0) > 0 }) }
+                    _ui.update { it.copy(profiles = p.value.items.filter(LiveProfileRecordings::hasSomething)) }
                 }
             }
         }
@@ -274,8 +292,21 @@ class LiveRecordingsViewModel(
     }
 }
 
-/** The origin of a recording (LS-09 «Herkunft»): «Einzeln geplant am 20.11.», «Sofortaufnahme», «Manuell geplant am …». */
-data class LiveRecordingOrigin(val kind: LiveRecordingKind, val createdAt: Long)
+/**
+ * The origin of a recording (LS-09 «Herkunft»): «Einzeln geplant am 20.11.», «Sofortaufnahme»,
+ * «Manuell geplant am …»; since stage 6 «Aus der Serienaufnahme ‹Tatort›» with the rule
+ * ([ruleOrigin], the link to LS-11 with [ruleTab]).
+ */
+data class LiveRecordingOrigin(
+    val kind: LiveRecordingKind,
+    val createdAt: Long,
+    val ruleId: String? = null,
+    val ruleKind: LiveRuleKind? = null,
+    val ruleName: String? = null,
+) {
+    /** The tab of LS-11 the origin links to («Serien», «Wiederkehrend»); `null` without a rule that still exists. */
+    val ruleTab: LiveRuleKind? get() = ruleKind?.takeIf { ruleId != null && it != LiveRuleKind.UNKNOWN_DEFAULT_OPEN_API }
+}
 
 /** What LS-09 shows of one recording, read from the server. */
 data class LiveRecordingDetail(
@@ -362,7 +393,7 @@ class LiveRecordingViewModel(
             lost = recording.gaps.filter { it.reason != LiveRecordingGap.Reason.SOURCE_SWITCHED },
             switches = switches,
             play = recording.playOffer(),
-            origin = LiveRecordingOrigin(recording.kind, recording.createdAt),
+            origin = LiveRecordingOrigin(recording.kind, recording.createdAt, recording.ruleId, recording.ruleKind, recording.ruleName),
         )
     }
 
@@ -404,19 +435,25 @@ data class LiveScheduledUi(
     val total: Int = 0,
     val warned: Int = 0,
     val more: Boolean = false,
+    /** Stage 6: «Serien (3)», «Wiederkehrend (1)»; `null` hides the tab (no rules repository, or a server before 1.53.0). */
+    val seriesCount: Int? = null,
+    val recurringCount: Int? = null,
 )
 
 /**
- * LS-11 «Geplant», tab «Termine» only (stage 5; «Serien» and «Wiederkehrend» belong to stage 6,
- * Z-1): every coming appointment grouped by day in the zone of [clock], each with its warnings
- * (`warnings`); «Ändern» opens [planner] (LD-01 or LD-03, `actions.edit`), «Abbrechen» LD-06; the
- * notice «3 Termine mit Warnungen» from `listLiveRecordingWarnings`. «Neue Aufnahme» is
- * [LiveRecordingPlanner.manual].
+ * LS-11 «Geplant», tab «Termine»: every coming appointment grouped by day in the zone of [clock],
+ * each with its warnings (`warnings`); «Ändern» opens [planner] (LD-01 or LD-03, `actions.edit`),
+ * «Abbrechen» LD-06; the notice «3 Termine mit Warnungen» from `listLiveRecordingWarnings`. «Neue
+ * Aufnahme» is [LiveRecordingPlanner.manual]. Stage 6 with [rules]: the numbers of the tabs
+ * «Serien» and «Wiederkehrend» ([LiveRulesViewModel] each), «Abbrechen» of an appointment of a rule
+ * asks [ruleDialogs] («Nur diesen Termin auslassen» or the whole rule), «Wiederholen» of LD-03 is
+ * [recurring]; their messages are [ruleMessages].
  */
 class LiveScheduledViewModel(
     private val session: SessionManager,
     private val repository: LiveRecordingRepository,
     private val clock: LiveClock = LiveClock(),
+    private val rules: LiveRuleRepository? = null,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(LiveScheduledUi())
     val ui: StateFlow<LiveScheduledUi> = _ui.asStateFlow()
@@ -430,6 +467,15 @@ class LiveScheduledViewModel(
 
     val writes = LiveRecordingWrites(viewModelScope, session, repository, { _messages.trySend(it) }) { load() }
     val planner = LiveRecordingPlanner(viewModelScope, session, repository, { _messages.trySend(it) }) { load() }
+
+    private val _ruleMessages = Channel<LiveRuleMessage>(Channel.BUFFERED)
+    val ruleMessages: Flow<LiveRuleMessage> = _ruleMessages.receiveAsFlow()
+
+    /** LD-06 of an appointment of a rule ([fromRule]); `null` without [rules]. */
+    val ruleDialogs: LiveRuleDialogs? = rules?.let { LiveRuleDialogs(viewModelScope, session, it, { m -> _ruleMessages.trySend(m) }) { load() } }
+
+    /** LD-03 «wiederkehrend»; `null` without [rules]. */
+    val recurring: LiveRecurringPlanner? = rules?.let { LiveRecurringPlanner(viewModelScope, session, it, { m -> _ruleMessages.trySend(m) }) { load() } }
 
     private var shown = false
 
@@ -454,6 +500,13 @@ class LiveScheduledViewModel(
         val server = session.server ?: return
         viewModelScope.launch {
             (repository.warnings(server) as? ApiResult.Ok)?.let { w -> _ui.update { it.copy(warned = w.value.total) } }
+        }
+        val rules = rules ?: return
+        viewModelScope.launch {
+            // A tab shows only with an answer: a server before 1.53.0 answers 404 (AK-L-292).
+            val series = (rules.list(server, LiveRuleKind.SERIES, 0, 1) as? ApiResult.Ok)?.value?.total
+            val recurring = (rules.list(server, LiveRuleKind.RECURRING, 0, 1) as? ApiResult.Ok)?.value?.total
+            _ui.update { it.copy(seriesCount = series, recurringCount = recurring) }
         }
     }
 
@@ -565,12 +618,17 @@ class LiveRecordingWarningsViewModel(
     }
 }
 
-/** One profile of LS-14 opened: its recordings and, with the own «Live-TV», its appointments (read only). */
+/** One profile of LS-14 opened: its recordings and, with the own «Live-TV», its appointments and rules (read only). */
 data class LiveProfileOpen(
     val recordings: Loadable<List<LiveRecordingBrief>> = Loadable.Loading,
     /** `null` without the own «Live-TV» (A-12: list, usage and delete only). */
     val scheduled: Loadable<List<LiveRecordingBrief>>? = null,
+    /** Stage 6: its series and recurring rules, read only (E-28-43 (B)); `null` without the own «Live-TV» or without rules. */
+    val rules: Loadable<List<LiveRule>>? = null,
 )
+
+/** A profile of LS-14 with recordings, appointments or (stage 6) rules (m-10). */
+val LiveProfileRecordings.hasSomething: Boolean get() = count > 0 || (scheduled ?: 0) > 0 || (rules ?: 0) > 0
 
 /**
  * LS-14 «Aufnahmen meiner Profile» (`14` 3.14), the primary profile only: the profiles with an age
@@ -578,11 +636,14 @@ data class LiveProfileOpen(
  * (play and delete, without progress, DR-21) and its appointments only to read (E-28-43 (B)).
  * Without the own «Live-TV» (A-12, [LiveRecordingRights.tv] false): list, usage and delete, no
  * playing ([canPlay]) and no appointments. Deleting tells the profile in its bell (the server).
+ * Stage 6 with [rules]: the series and recurring rules of an opened profile, read only, each opened
+ * with its next appointments ([ruleDetails]); only with the own «Live-TV» (A-12 is for recordings).
  */
 class LiveProfileRecordingsViewModel(
     private val session: SessionManager,
     private val repository: LiveRecordingRepository,
     private val rights: StateFlow<LiveRecordingRights>,
+    private val rules: LiveRuleRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<Loadable<List<LiveProfileRecordings>>>(Loadable.Loading)
     val state: StateFlow<Loadable<List<LiveProfileRecordings>>> = _state.asStateFlow()
@@ -599,6 +660,9 @@ class LiveProfileRecordingsViewModel(
     val messages: Flow<LiveRecordingMessage> = _messages.receiveAsFlow()
 
     val writes = LiveRecordingWrites(viewModelScope, session, repository, { _messages.trySend(it) }) { reload() }
+
+    /** The opened rules of the profiles (LS-14, read only); `null` without [rules]. */
+    val ruleDetails: LiveRuleDetails? = rules?.let { LiveRuleDetails(viewModelScope, session, it) }
 
     /** «Abspielen» only with the own «Live-TV» (`03` DR-03); without it the sentence «Zum Abspielen braucht dein Profil selbst Live-TV.» */
     val canPlay: Boolean get() = rights.value.tv
@@ -617,7 +681,7 @@ class LiveProfileRecordingsViewModel(
         viewModelScope.launch {
             val answer = repository.profiles(server, 0, PROFILES)
             if (answer.profileRequired) _messages.send(LiveRecordingMessage.ProfileRequired)
-            _state.value = answer.toLoadable().mapReady { page -> page.items.filter { it.count > 0 || (it.scheduled ?: 0) > 0 } }.emptyWhen { it.isEmpty() }
+            _state.value = answer.toLoadable().mapReady { page -> page.items.filter(LiveProfileRecordings::hasSomething) }.emptyWhen { it.isEmpty() }
             (repository.usage(server) as? ApiResult.Ok)?.let { _usage.value = it.value }
         }
     }
@@ -625,6 +689,7 @@ class LiveProfileRecordingsViewModel(
     private fun reload() {
         load()
         _open.value.keys.forEach { readProfile(it) }
+        ruleDetails?.reload()
     }
 
     /** Opens or closes the profile [profileId]; opening reads its lists. */
@@ -633,18 +698,35 @@ class LiveProfileRecordingsViewModel(
             _open.update { it - profileId }
             return
         }
-        _open.update { it + (profileId to LiveProfileOpen(scheduled = if (rights.value.tv) Loadable.Loading else null)) }
+        _open.update { it + (profileId to LiveProfileOpen(scheduled = if (rights.value.tv) Loadable.Loading else null, rules = if (withRules(profileId)) Loadable.Loading else null)) }
         readProfile(profileId)
     }
+
+    /** The rules of [profileId] are read: with the own «Live-TV» and when the server counts some. */
+    private fun withRules(profileId: Long): Boolean =
+        rules != null && rights.value.tv && ((_state.value as? Loadable.Ready)?.value?.firstOrNull { it.profileId == profileId }?.rules ?: 0) > 0
 
     private fun readProfile(profileId: Long) {
         val server = session.server ?: return
         val withScheduled = rights.value.tv
+        val withRules = withRules(profileId)
         viewModelScope.launch {
             val recordings = list(server, LiveRecordingQuery(LiveRecordingView.Library, profileId = profileId))
             val scheduled = if (withScheduled) list(server, LiveRecordingQuery(LiveRecordingView.Upcoming, profileId = profileId)) else null
-            _open.update { if (profileId in it) it + (profileId to LiveProfileOpen(recordings, scheduled)) else it }
+            val profileRules = if (withRules) rulesOf(server, profileId) else null
+            _open.update { if (profileId in it) it + (profileId to LiveProfileOpen(recordings, scheduled, profileRules)) else it }
         }
+    }
+
+    /** The series, then the recurring rules of [profileId] (the server answers them read only). */
+    private suspend fun rulesOf(server: HttpUrl, profileId: Long): Loadable<List<LiveRule>> {
+        val repository = rules ?: return Loadable.Empty
+        val series = repository.list(server, LiveRuleKind.SERIES, 0, LIST, profileId)
+        val recurring = repository.list(server, LiveRuleKind.RECURRING, 0, LIST, profileId)
+        val failed = listOf(series, recurring).firstOrNull { it !is ApiResult.Ok }
+        if (failed != null) return failed.toLoadable().mapReady { it.items }
+        val all = (series as ApiResult.Ok).value.items + (recurring as ApiResult.Ok).value.items
+        return if (all.isEmpty()) Loadable.Empty else Loadable.Ready(all)
     }
 
     private suspend fun list(server: HttpUrl, query: LiveRecordingQuery): Loadable<List<LiveRecordingBrief>> =

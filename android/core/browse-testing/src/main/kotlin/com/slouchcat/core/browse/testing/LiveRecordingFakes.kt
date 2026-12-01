@@ -17,6 +17,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingPageCounts
 import com.slouchcat.core.api.generated.models.LiveRecordingPreview
 import com.slouchcat.core.api.generated.models.LiveRecordingPreviewDefaults
 import com.slouchcat.core.api.generated.models.LiveRecordingRetention
+import com.slouchcat.core.api.generated.models.LiveRecordingSeries
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingUpdate
 import com.slouchcat.core.api.generated.models.LiveRecordingUsage
@@ -25,6 +26,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingWarnings
 import com.slouchcat.core.api.generated.models.LiveRecordingsDeleted
 import com.slouchcat.core.api.generated.models.LiveRecordingsDeletedSkippedInner
 import com.slouchcat.core.api.generated.models.LiveRetentionSuggestion
+import com.slouchcat.core.api.generated.models.LiveRuleKind
 import com.slouchcat.core.api.generated.models.LiveWarning
 import com.slouchcat.core.api.generated.models.ProfileLiveUsage
 
@@ -80,6 +82,9 @@ fun testRecording(
     failReason: LiveRecording.FailReason? = null,
     owner: LiveRecordingAllOfOwnedByOtherProfile? = null,
     rev: Int = 1,
+    ruleId: String? = null,
+    ruleKind: LiveRuleKind? = null,
+    ruleName: String? = null,
 ) = LiveRecording(
     id = id,
     kind = kind,
@@ -102,6 +107,10 @@ fun testRecording(
     progress = progress,
     failReason = failReason,
     ownedByOtherProfile = owner,
+    ruleId = ruleId,
+    ruleKind = ruleKind,
+    ruleName = ruleName,
+    episodeReliable = if (kind == LiveRecordingKind.RULE) true else null,
 )
 
 /** The brief of [this] row, as lists and sessions carry it. */
@@ -111,6 +120,7 @@ fun LiveRecording.brief() = LiveRecordingBrief(
     preMinutes = preMinutes, postMinutes = postMinutes, untilStopped = untilStopped, bytes = bytes, expectedBytes = expectedBytes,
     progress = progress, failReason = failReason?.let { r -> LiveRecordingBrief.FailReason.entries.first { it.value == r.value } },
     image = image, filesMissing = filesMissing,
+    ruleId = ruleId, ruleKind = ruleKind, ruleName = ruleName, episodeReliable = episodeReliable,
 )
 
 /** A refusal of the server with its problem `code` (and the `reason` of a 409). */
@@ -167,9 +177,9 @@ class FakeLiveRecordings(
     }
 
     override suspend fun list(server: HttpUrl, query: LiveRecordingQuery, offset: Int, limit: Int): ApiResult<LiveRecordingPage> {
-        calls += "list:${query.view}:${query.states.joinToString(",") { it.value }}:${query.profileId ?: ""}"
+        calls += "list:${query.view}:${query.states.joinToString(",") { it.value }}:${query.profileId ?: ""}" + (query.ruleId?.let { ":rule=$it" } ?: "")
         refuse?.let { return it }
-        val source = rowsOf(query.profileId)
+        val source = rowsOf(query.profileId).filter { query.ruleId == null || it.ruleId == query.ruleId }
         val view = source.filter { (it.state == LiveRecordingState.SCHEDULED || it.state == LiveRecordingState.SUSPENDED) == (query.view == LiveRecordingView.Upcoming) }
         val chosen = view.filter { query.states.isEmpty() || it.state in query.states }
         val library = source.filter { it.state != LiveRecordingState.SCHEDULED && it.state != LiveRecordingState.SUSPENDED }
@@ -180,7 +190,13 @@ class FakeLiveRecordings(
             incomplete = library.count { it.state == LiveRecordingState.INCOMPLETE },
             failed = library.count { it.state == LiveRecordingState.FAILED },
         )
-        return ApiResult.Ok(LiveRecordingPage(chosen.drop(offset).take(limit).map { it.brief() }, chosen.size, offset, counts))
+        // Stage 6: the stacks of the rules among the recordings (absent without any, as a server before 1.53.0).
+        val series = if (query.view == LiveRecordingView.Library && query.ruleId == null) {
+            library.filter { it.ruleId != null }.groupBy { it.ruleId!! }.map { (id, list) -> LiveRecordingSeries(id, list.first().ruleName ?: list.first().title, list.size) }
+        } else {
+            emptyList()
+        }
+        return ApiResult.Ok(LiveRecordingPage(chosen.drop(offset).take(limit).map { it.brief() }, chosen.size, offset, counts, series.takeIf { it.isNotEmpty() }))
     }
 
     override suspend fun usage(server: HttpUrl, profileId: Long?): ApiResult<LiveRecordingUsage> {
