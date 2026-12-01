@@ -8392,7 +8392,7 @@
         "livetv_dvr_expand": {
           "name": "Dizi ve yinelenen kurallardan planlı kayıtları hesapla",
           "description": "Tüm profillerin dizi kayıtları ve yinelenen kayıtları için planlı kayıtları oluşturur: Yeni yayınlar eklenir, düşen ve atlananlar kaldırılır, kural başına en fazla 50 planlı kayıt. Devam eden kayıtlara dokunulmaz.",
-          "trigger": "Günlük zamanlama ve yeni program verisiyle her eşleştirmeden sonra"
+          "trigger": "Günlük zamanlama ve yeni program verisiyle her karşılaştırmadan sonra"
         }
       },
       "tabs": {
@@ -11404,7 +11404,7 @@
     },
     "rules": {
       "skipped": {
-        "no_end": "Programın bitişi bilinmiyor",
+        "no_end": "programın bitişi bilinmiyor",
         "already_recorded": "bölüm zaten kaydedildi",
         "already_scheduled": "bölüm zaten planlandı",
         "other_channel": "aynı program başka bir kanalda zaten planlandı",
@@ -11413,7 +11413,7 @@
       },
       "tabs": "Planlı kayıtlar",
       "tab": {
-        "upcoming": "Yaklaşan",
+        "upcoming": "Planlı kayıtlar",
         "series": "Diziler",
         "recurring": "Yinelenen"
       },
