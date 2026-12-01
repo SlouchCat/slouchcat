@@ -115,7 +115,8 @@ SELECT p.id, p.name, p.accent,
        CAST((SELECT ifnull(sum(r.bytes), 0) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS bytes,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
-             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled
+             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled,
+       CAST((SELECT count(*) FROM live_recording_rules AS lr WHERE lr.profile_id = p.id) AS INTEGER) AS rules
 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
 WHERE p.account_id = ?1 AND p.is_default = 0 AND min(p.max_rating, a.max_rating) < 18
 ORDER BY p.name, p.id
@@ -128,11 +129,13 @@ type DvpAgeLimitedProfilesRow struct {
 	Recordings int64
 	Bytes      int64
 	Scheduled  int64
+	Rules      int64
 }
 
 // The profiles of the account with an age limit today besides the primary one (LS-14), with the
 // number and size of the recordings the access rule lets the primary profile reach, and their
-// appointments (only shown with the own right Live-TV of the primary profile).
+// appointments and, from stage 6, its rules (both only shown with the own right Live-TV of the primary
+// profile).
 func (q *Queries) DvpAgeLimitedProfiles(ctx context.Context, accountID int64) ([]DvpAgeLimitedProfilesRow, error) {
 	rows, err := q.db.QueryContext(ctx, dvpAgeLimitedProfiles, accountID)
 	if err != nil {
@@ -149,6 +152,7 @@ func (q *Queries) DvpAgeLimitedProfiles(ctx context.Context, accountID int64) ([
 			&i.Recordings,
 			&i.Bytes,
 			&i.Scheduled,
+			&i.Rules,
 		); err != nil {
 			return nil, err
 		}
@@ -182,8 +186,9 @@ WHERE r.profile_id = ?3 AND r.state <> 'deleting'
   AND (CAST(?7 AS TEXT) = '' OR instr(',' || CAST(?7 AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(?8 AS TEXT) = '' OR instr(',' || CAST(?8 AS TEXT) || ',', ',' || r.kind || ',') > 0)
   AND (CAST(?9 AS TEXT) = '' OR instr(lower(r.title), lower(CAST(?9 AS TEXT))) > 0)
+  AND (CAST(?10 AS TEXT) = '' OR r.rule_id = CAST(?10 AS TEXT))
 ORDER BY sort_text, sort_num, r.core_start DESC, r.id
-LIMIT ?11 OFFSET ?10
+LIMIT ?12 OFFSET ?11
 `
 
 type DvpListParams struct {
@@ -196,6 +201,7 @@ type DvpListParams struct {
 	States    string
 	Kinds     string
 	Q         string
+	RuleID    string
 	Off       int64
 	Lim       int64
 }
@@ -210,7 +216,8 @@ type DvpListRow struct {
 // @target is the own profile or a profile with an age limit of the primary profile. @library 1 is
 // the recordings (waiting, running and ended), 0 the appointments (scheduled, suspended, waiting).
 // @states and @kinds are comma-separated filters (” = all), @q a part of the title; @sort the order
-// (newest: the latest first, in the appointments the next first).
+// (newest: the latest first, in the appointments the next first); @rule_id ” or the rule of the rows
+// (stage 6, LS-08 stack of a rule).
 func (q *Queries) DvpList(ctx context.Context, arg DvpListParams) ([]DvpListRow, error) {
 	rows, err := q.db.QueryContext(ctx, dvpList,
 		arg.Sort,
@@ -222,6 +229,7 @@ func (q *Queries) DvpList(ctx context.Context, arg DvpListParams) ([]DvpListRow,
 		arg.States,
 		arg.Kinds,
 		arg.Q,
+		arg.RuleID,
 		arg.Off,
 		arg.Lim,
 	)
@@ -319,6 +327,7 @@ WHERE r.profile_id = ?1 AND r.state <> 'deleting'
   AND (CAST(?6 AS TEXT) = '' OR instr(',' || CAST(?6 AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(?7 AS TEXT) = '' OR instr(',' || CAST(?7 AS TEXT) || ',', ',' || r.kind || ',') > 0)
   AND (CAST(?8 AS TEXT) = '' OR instr(lower(r.title), lower(CAST(?8 AS TEXT))) > 0)
+  AND (CAST(?9 AS TEXT) = '' OR r.rule_id = CAST(?9 AS TEXT))
 `
 
 type DvpListCountsParams struct {
@@ -330,6 +339,7 @@ type DvpListCountsParams struct {
 	States    string
 	Kinds     string
 	Q         string
+	RuleID    string
 }
 
 type DvpListCountsRow struct {
@@ -351,6 +361,7 @@ func (q *Queries) DvpListCounts(ctx context.Context, arg DvpListCountsParams) (D
 		arg.States,
 		arg.Kinds,
 		arg.Q,
+		arg.RuleID,
 	)
 	var i DvpListCountsRow
 	err := row.Scan(
