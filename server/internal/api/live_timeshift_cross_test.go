@@ -78,10 +78,18 @@ func TestLiveTimeshiftAdminOnly(t *testing.T) {
 	if entries, err := os.ReadDir(other); err != nil || len(entries) != 0 {
 		t.Errorf("a refused call wrote into %s: %v %v", other, entries, err)
 	}
-	// The owner reaches every operation; the move comes last, it changes the location.
+	// The owner reaches every operation with 200, the check of a candidate too, and no answer
+	// carries a secret of a source (AK-L-245; the registry checks a folder outside the candidates,
+	// review L-4); the move comes last, it changes the location.
 	for _, c := range calls {
-		if rec := send(t, h, c.method, BasePath+c.path, "p18", c.body, nil); rec.Code != http.StatusOK {
+		rec := send(t, h, c.method, BasePath+c.path, "p18", c.body, nil)
+		if rec.Code != http.StatusOK {
 			t.Errorf("%s %s as the owner: %d %s", c.method, c.path, rec.Code, rec.Body.String())
+		}
+		for _, secret := range liveSecrets {
+			if strings.Contains(rec.Body.String(), secret) {
+				t.Errorf("%s %s as the owner carries %q", c.method, c.path, secret)
+			}
 		}
 	}
 	if got, _ := liveStorageNow(t, h); got.Path != other {
