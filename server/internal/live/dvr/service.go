@@ -110,6 +110,7 @@ type Service struct {
 	closing chan struct{} // closed by Close
 	wg      sync.WaitGroup
 	reloads atomic.Int64 // lists rebuilt after a jump of the clock
+	opens   atomic.Int64 // runs of «Empfang öffnen»
 }
 
 // NewService returns the recording service. It plans nothing until Start.

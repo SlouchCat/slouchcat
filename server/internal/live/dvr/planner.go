@@ -479,6 +479,7 @@ func (s *Service) done(e *planEntry) {
 // one the recording fails before the hold and no reception opens) and the hold «Aufnahme». When
 // writing is due already, it begins at once.
 func (s *Service) open(ctx context.Context, e *planEntry) {
+	s.opens.Add(1)
 	if err := s.hold(ctx, e); err != nil {
 		s.finishEntry(e)
 		if errors.Is(err, errStale) {
@@ -508,7 +509,7 @@ func (s *Service) hold(ctx context.Context, e *planEntry) error {
 	}
 	if reason, ok := s.startable(ctx, e); !ok {
 		s.failScheduled(ctx, row, reason)
-		return errStale
+		return errFailed
 	}
 	st, err := s.o.Streams.Hold(ctx, e.rec.ID, e.rec.ChannelID)
 	s.mu.Lock()
@@ -527,7 +528,12 @@ func (s *Service) hold(ctx context.Context, e *planEntry) error {
 	return nil
 }
 
-var errStale = errors.New("dvr: appointment changed")
+var (
+	errStale = errors.New("dvr: appointment changed")
+	// errFailed: the appointment cannot start and failed (or the write of that failed): its entry
+	// goes and is not planned again, so a refused write never turns into an open on every tick.
+	errFailed = errors.New("dvr: appointment cannot start")
+)
 
 // startable checks the channel and, for a new recording, the location (K-4, Z-24, 11 8.3: below
 // the reserve no new recording).

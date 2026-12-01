@@ -55,3 +55,6 @@ func (s *Service) PlannedRev(recordingID string) int64 {
 	}
 	return -1
 }
+
+// Opens is how often the planner ran «Empfang öffnen».
+func (s *Service) Opens() int64 { return s.opens.Load() }

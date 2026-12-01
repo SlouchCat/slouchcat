@@ -218,3 +218,25 @@ func TestDvrPlanStaleOpenReplans(t *testing.T) {
 	dvwWait(t, "the hold at the new time", func() bool { return r.held(c.Recording.ID) })
 	r.waitState(c.Recording.ID, model.LiveRecStateWaiting)
 }
+
+// M-1 (review of the amendments): an appointment that cannot start (here its channel is disabled)
+// fails; when even that write fails (the database refuses), the planner drops the entry instead of
+// planning the unchanged row again and opening it on every tick.
+func TestDvrPlanFailedStartNoLoop(t *testing.T) {
+	r := newDvpRig(t, mpegtstest.Config{}, nil)
+	r.start()
+	c := r.manual(r.session(1), dvwT0.Add(time.Minute), dvwT0.Add(time.Hour), 0, 0)
+	r.exec(`UPDATE live_channels SET enabled = 0, disabled_at = 1 WHERE id = 1`)
+	r.exec(`CREATE TRIGGER dvp_refuse_failed BEFORE UPDATE OF state ON live_recordings WHEN NEW.state = 'failed'
+		BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`)
+	for range 12 {
+		r.pass(10 * time.Second)
+		dvwWait(t, "the actions of the planner", func() bool { return !r.svc.Busy() })
+	}
+	if n := r.svc.Opens(); n != 1 {
+		t.Fatalf("%d opens of an appointment that cannot start, want 1", n)
+	}
+	if st := r.stateOf(c.Recording.ID); st != model.LiveRecStateScheduled {
+		t.Fatalf("state %s", st)
+	}
+}
