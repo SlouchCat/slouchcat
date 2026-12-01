@@ -78,10 +78,13 @@ func TestMergeRecordingsWander(t *testing.T) {
 	if pv.DuplicatesDropped != 2 {
 		t.Fatalf("preview drops %d, want 2 (TWN, MAN2)", pv.DuplicatesDropped)
 	}
+	if pv.ScheduledMoved != 3 {
+		t.Fatalf("preview moves %d appointments, want 3 (MOV, MAN, SUS)", pv.ScheduledMoved)
+	}
 	tables, recs := h.tableHash(), h.recordingsHash()
 	_, err = h.svc.MergeChannels(h.ctx, req, ptr(0))
 	var conflict *model.LiveConflictError
-	if !errors.As(err, &conflict) || conflict.Reason != model.LiveConflictRunning {
+	if !errors.As(err, &conflict) || conflict.Reason != model.LiveConflictRecording {
 		t.Fatalf("merge while a channel given up records: %v", err)
 	}
 	if h.tableHash() != tables || h.recordingsHash() != recs {

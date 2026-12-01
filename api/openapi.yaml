@@ -16788,9 +16788,18 @@ paths:
         Since contract 1.51.0 (LA-16 «Speicherort wechseln»). Writable mounted folders, never a media
         root and never `/config`; `validateLiveStorageLocation` and `setLiveStorageLocation` accept only
         a path of this list (rule 4: no free typing). In sandbox mode only the folder below the cache
-        of the installation.
+        of the installation. Since contract 1.52.0 the optional `role` names the role the folder is
+        for (absent: `timeshift`): `recordings` lists the candidates of the location «Aufnahmen» (in
+        sandbox mode only `<cache>/live/recordings`, Z-2); another role answers 404.
       tags: [live-admin]
       x-visibility: admin
+      parameters:
+        - name: role
+          in: query
+          required: false
+          description: Since contract 1.52.0. The role of the location; absent is `timeshift`.
+          schema:
+            $ref: "#/components/schemas/LiveStorageRole"
       responses:
         "200":
           description: The candidates.
@@ -16805,6 +16814,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
 
   /admin/live/storage/{role}/validate:
     post:
@@ -17208,7 +17219,8 @@ components:
         `no_location`: the storage location is not set up; since contract 1.52.0 `running`: the recording
         runs and must be stopped first, `changed` of a recording: its `rev` changed or it is no running
         recording, extensions `rev`, `orphans_changed`: the number of orphan files changed, extensions
-        `files`),
+        `files`, `recording`: a channel given up by `mergeLiveChannels` records now; merging works once the
+        recording ended),
         `live_superseded` (a newer tune of the same session
         overtook this waiting answer) or `live_import_running` (an import of the source runs).
       content:
@@ -32982,6 +32994,13 @@ components:
           type: integer
           minimum: 0
           description: Favourites of the given up channels that move to the channel that stays.
+        scheduledMoved:
+          type: integer
+          minimum: 0
+          description: |
+            Since contract 1.52.0 (08 3.8). Appointments of recordings (scheduled or resting) of the given
+            up channels that move to the channel that stays; doubles fall away and count in
+            `duplicatesDropped`. Absent from a server without recordings.
         duplicatesDropped:
           type: integer
           minimum: 0

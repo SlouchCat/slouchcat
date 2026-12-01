@@ -149,8 +149,8 @@ func (s *server) GetLiveStorage(ctx context.Context, _ gen.GetLiveStorageRequest
 	return gen.GetLiveStorage200JSONResponse(out), nil
 }
 
-func (s *server) ListLiveStorageCandidates(ctx context.Context, _ gen.ListLiveStorageCandidatesRequestObject) (gen.ListLiveStorageCandidatesResponseObject, error) {
-	svc, err := s.liveStorage(nil)
+func (s *server) ListLiveStorageCandidates(ctx context.Context, req gen.ListLiveStorageCandidatesRequestObject) (gen.ListLiveStorageCandidatesResponseObject, error) {
+	svc, err := s.liveStorage(req.Params.Role)
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}

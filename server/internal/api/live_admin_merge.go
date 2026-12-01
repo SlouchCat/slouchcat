@@ -86,8 +86,12 @@ func (s *server) PreviewLiveChannelMerge(ctx context.Context, req gen.PreviewLiv
 	if ids == nil {
 		ids = []int64{}
 	}
-	return gen.PreviewLiveChannelMerge200JSONResponse{KeepId: p.KeepID, FavoritesMoved: p.FavoritesMoved, DuplicatesDropped: p.DuplicatesDropped,
-		Running: gen.LiveRunning{Viewers: p.RunningViewers}, StreamIds: ids}, nil
+	out := gen.PreviewLiveChannelMerge200JSONResponse{KeepId: p.KeepID, FavoritesMoved: p.FavoritesMoved, DuplicatesDropped: p.DuplicatesDropped,
+		Running: gen.LiveRunning{Viewers: p.RunningViewers}, StreamIds: ids}
+	if s.opts.LiveRecordings != nil { // stage 5: the appointments that move (08 3.8)
+		out.ScheduledMoved = &p.ScheduledMoved
+	}
+	return out, nil
 }
 
 func (s *server) MergeLiveChannels(ctx context.Context, req gen.MergeLiveChannelsRequestObject) (gen.MergeLiveChannelsResponseObject, error) {

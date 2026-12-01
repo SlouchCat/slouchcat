@@ -49,6 +49,9 @@ const (
 	// LiveConflictOrphansChanged: deleteLiveOrphanRecordingFiles with a number of files that no
 	// longer fits (stage 5).
 	LiveConflictOrphansChanged = "orphans_changed"
+	// LiveConflictRecording: mergeLiveChannels while a channel given up records (08 3.8, contract
+	// 1.52.0); merging works once the recording ended.
+	LiveConflictRecording = "recording"
 )
 
 // LiveConflictError is ErrLiveConflict with its reason and, for a confirmation, the current

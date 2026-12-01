@@ -554,11 +554,17 @@ export const liveStorageQuery = queryOptions({
   queryFn: ({ signal }) => request(api.GET('/admin/live/storage', { signal })),
 });
 
-/** The writable mounted folders the location may move to; only these are accepted (rule 4). */
-export const liveStorageCandidatesQuery = queryOptions({
-  queryKey: [...liveAdminKeys.storage, 'candidates'] as const,
-  queryFn: ({ signal }) => request(api.GET('/admin/live/storage/candidates', { signal })),
-});
+/**
+ * The writable mounted folders the location of a role may move to; only these are accepted (rule 4).
+ * Since contract 1.52.0 the server lists them per role (in sandbox mode `<cache>/live/recordings` for
+ * «Aufnahmen»).
+ */
+export const liveStorageCandidatesQuery = (role: LiveStorageRole = 'timeshift') =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.storage, 'candidates', role] as const,
+    queryFn: ({ signal }) =>
+      request(api.GET('/admin/live/storage/candidates', { params: { query: { role } }, signal })),
+  });
 
 const ofRole = (role: LiveStorageRole) => ({ params: { path: { role } } }) as const;
 

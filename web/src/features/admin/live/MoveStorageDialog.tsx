@@ -76,7 +76,7 @@ export function MoveStorageDialog({
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [showUnconfirmed, setShowUnconfirmed] = useState(false);
   // Free space changes: every opening of the dialog reads the folders anew.
-  const listed = useQuery({ ...liveStorageCandidatesQuery, staleTime: 0, gcTime: 0 });
+  const listed = useQuery({ ...liveStorageCandidatesQuery(role), staleTime: 0, gcTime: 0 });
   const recordings = role === 'recordings';
   // The server marks the folder of «Timeshift» as `current`; for «Aufnahmen» the folder in use is
   // the one of its location (stage 5).

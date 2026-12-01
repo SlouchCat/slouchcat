@@ -69,6 +69,8 @@ type mergePlan struct {
 	order   []int64           // the ranking after the merge
 	moved   int               // favourites that move
 	dropped int               // favourites, recent entries and appointments that fall away
+	// scheduled are the appointments of recordings that move (stage 5, 08 3.8).
+	scheduled int
 }
 
 // PreviewMerge says what MergeChannels would do and changes nothing.
@@ -78,7 +80,7 @@ func (s *Service) PreviewMerge(ctx context.Context, req model.LiveMergeRequest) 
 		return model.LiveMergePreview{}, err
 	}
 	return model.LiveMergePreview{KeepID: req.KeepID, FavoritesMoved: p.moved, DuplicatesDropped: p.dropped,
-		RunningViewers: s.mergeViewers(req.MergeIDs), StreamIDs: p.order}, nil
+		RunningViewers: s.mergeViewers(req.MergeIDs), StreamIDs: p.order, ScheduledMoved: p.scheduled}, nil
 }
 
 // mergeViewers counts the viewers on the receivers of the channels that are given up.
@@ -172,24 +174,25 @@ func (s *Service) planMerge(ctx context.Context, q *liveq.Queries, req model.Liv
 			}
 		}
 	}
-	n, err := mergeRecordingDoubles(ctx, q, all)
+	moved, n, err := mergeRecordingDoubles(ctx, q, all)
 	if err != nil {
 		return nil, err
 	}
 	p.dropped += n
+	p.scheduled = moved
 	return p, nil
 }
 
-// mergeRecordingDoubles counts the appointments of the channels given up (all[1:]) that fall away
-// as doubles: a single appointment of a programme or a manual one of a time the profile has on the
-// channel that stays already, or on a channel given up before it (UPDATE OR IGNORE in the order of
-// mergeIds, live_recordings_single_once and _manual_once).
-func mergeRecordingDoubles(ctx context.Context, q *liveq.Queries, all []int64) (int, error) {
-	have, dropped := map[string]bool{}, 0
+// mergeRecordingDoubles counts the appointments of the channels given up (all[1:]) that move to the
+// channel that stays and those that fall away as doubles: a single appointment of a programme or a
+// manual one of a time the profile has on the channel that stays already, or on a channel given up
+// before it (UPDATE OR IGNORE in the order of mergeIds, live_recordings_single_once and _manual_once).
+func mergeRecordingDoubles(ctx context.Context, q *liveq.Queries, all []int64) (moved, dropped int, err error) {
+	have := map[string]bool{}
 	for i, id := range all {
 		rows, err := q.ListLiveMergeRecordings(ctx, sql.NullInt64{Int64: id, Valid: true})
 		if err != nil {
-			return 0, fmt.Errorf("list live recordings: %w", err)
+			return 0, 0, fmt.Errorf("list live recordings: %w", err)
 		}
 		for _, r := range rows {
 			moves := r.State == "scheduled" || r.State == "suspended"
@@ -202,16 +205,19 @@ func mergeRecordingDoubles(ctx context.Context, q *liveq.Queries, all []int64) (
 				key = fmt.Sprintf("s|%d|%d|%s", r.ProfileID.Int64, r.ProgStartUtc.Int64, r.ProgTitleNorm.String)
 			case "manual":
 				key = fmt.Sprintf("m|%d|%d|%d", r.ProfileID.Int64, r.CoreStart, r.CoreEnd.Int64)
-			default:
-				continue
 			}
-			if i > 0 && have[key] {
+			switch {
+			case i > 0 && key != "" && have[key]:
 				dropped++
+			case i > 0:
+				moved++
 			}
-			have[key] = true
+			if key != "" {
+				have[key] = true
+			}
 		}
 	}
-	return dropped, nil
+	return moved, dropped, nil
 }
 
 // mergeRecording refuses a merge while a channel given up records (08 3.8): its recording would end
@@ -223,7 +229,7 @@ func mergeRecording(ctx context.Context, q *liveq.Queries, ids []int64) error {
 			return fmt.Errorf("count live recordings: %w", err)
 		}
 		if n > 0 {
-			return &model.LiveConflictError{Reason: model.LiveConflictRunning}
+			return &model.LiveConflictError{Reason: model.LiveConflictRecording}
 		}
 	}
 	return nil

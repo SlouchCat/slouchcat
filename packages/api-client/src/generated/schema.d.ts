@@ -8731,7 +8731,9 @@ export interface paths {
          * @description Since contract 1.51.0 (LA-16 «Speicherort wechseln»). Writable mounted folders, never a media
          *     root and never `/config`; `validateLiveStorageLocation` and `setLiveStorageLocation` accept only
          *     a path of this list (rule 4: no free typing). In sandbox mode only the folder below the cache
-         *     of the installation.
+         *     of the installation. Since contract 1.52.0 the optional `role` names the role the folder is
+         *     for (absent: `timeshift`): `recordings` lists the candidates of the location «Aufnahmen» (in
+         *     sandbox mode only `<cache>/live/recordings`, Z-2); another role answers 404.
          */
         get: operations["listLiveStorageCandidates"];
         put?: never;
@@ -18266,6 +18268,12 @@ export interface components {
             keepId: number;
             /** @description Favourites of the given up channels that move to the channel that stays. */
             favoritesMoved: number;
+            /**
+             * @description Since contract 1.52.0 (08 3.8). Appointments of recordings (scheduled or resting) of the given
+             *     up channels that move to the channel that stays; doubles fall away and count in
+             *     `duplicatesDropped`. Absent from a server without recordings.
+             */
+            scheduledMoved?: number;
             /** @description Favourites and channels watched last that fall away because the profile has the channel that stays already. */
             duplicatesDropped: number;
             running: components["schemas"]["LiveRunning"];
@@ -20109,7 +20117,8 @@ export interface components {
          *     `no_location`: the storage location is not set up; since contract 1.52.0 `running`: the recording
          *     runs and must be stopped first, `changed` of a recording: its `rev` changed or it is no running
          *     recording, extensions `rev`, `orphans_changed`: the number of orphan files changed, extensions
-         *     `files`),
+         *     `files`, `recording`: a channel given up by `mergeLiveChannels` records now; merging works once the
+         *     recording ended),
          *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
@@ -36038,7 +36047,10 @@ export interface operations {
     };
     listLiveStorageCandidates: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Since contract 1.52.0. The role of the location; absent is `timeshift`. */
+                role?: components["schemas"]["LiveStorageRole"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -36056,6 +36068,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
         };
     };
     validateLiveStorageLocation: {
