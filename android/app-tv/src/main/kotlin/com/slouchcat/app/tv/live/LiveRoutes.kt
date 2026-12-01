@@ -113,9 +113,31 @@ data class LiveRecordingPlayRoute(val id: String, val from: String? = null) {
     }
 }
 
-/** LS-11 «Geplant», only the tab «Termine» in stage 5 (`14` 3.11; mockup `#/live/scheduled`). */
+/** LS-11 «Geplant» on its tab «Termine» (`14` 3.11; mockup `#/live/scheduled`); since stage 6 with «Serien» and «Wiederkehrend». */
 @Serializable
 data object LiveScheduledRoute
+
+/**
+ * LS-11 «Geplant» opened on a tab (stage 6, `14` 3.11; mockup `#/live/scheduled` with `TVS.ctab`):
+ * [tab] [SERIES] or [RECURRING], the way of LS-09 «Herkunft» to the rule. The tabs of the page
+ * itself change in place; [LiveScheduledRoute] opens it on «Termine».
+ */
+@Serializable
+data class LiveScheduledTabRoute(val tab: String) {
+    companion object {
+        const val UPCOMING = "upcoming"
+        const val SERIES = "series"
+        const val RECURRING = "recurring"
+    }
+}
+
+/**
+ * LS-08 «Meine Aufnahmen» of one stack (stage 6, `14` 3.8 «Serien sind als Stapel
+ * zusammengefasst», LS-08 `?series=`; mockup `#/live/recordings?series=`): the recordings of the
+ * rule [ruleId] with its [title]; Back leads to all recordings.
+ */
+@Serializable
+data class LiveSeriesRecordingsRoute(val ruleId: String, val title: String)
 
 /** LS-12 «Konflikte und Warnungen» (`14` 3.12; mockup `#/live/scheduled/warnings`). */
 @Serializable

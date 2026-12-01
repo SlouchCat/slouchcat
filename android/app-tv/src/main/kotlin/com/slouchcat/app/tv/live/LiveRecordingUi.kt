@@ -62,7 +62,9 @@ import com.slouchcat.core.api.generated.models.LiveRetentionSuggestion
 import com.slouchcat.core.api.generated.models.LiveWarning
 import com.slouchcat.core.api.generated.models.LiveWarningKind
 import com.slouchcat.core.browse.live.LiveUsageLevel
+import com.slouchcat.core.browse.live.keepLastCount
 import com.slouchcat.core.browse.live.level
+import com.slouchcat.core.browse.live.liveRowKindRes
 import com.slouchcat.core.browse.live.liveGapReasonRes
 import com.slouchcat.core.browse.live.liveRecordingFailRes
 import com.slouchcat.core.browse.live.liveRecordingKindRes
@@ -173,6 +175,8 @@ fun retentionText(retention: LiveRecordingRetention): String {
         retention.mode == LiveRecordingRetention.Mode.DAYS && deleteAt != null -> stringResource(R.string.live_recordings_retention_deleteAt, shortDay(deleteAt))
         retention.mode == LiveRecordingRetention.Mode.DAYS && days != null -> pluralCount(R.plurals.live_recordings_retention_days, days.value)
         retention.mode == LiveRecordingRetention.Mode.KEPT -> stringResource(R.string.live_recordings_retention_kept)
+        // Stage 6: «Behalte die letzten 10 Folgen» of a rule (Z-12).
+        retention.keepLastCount != null -> pluralCount(R.plurals.live_recordings_retention_keepLast, retention.keepLastCount!!)
         else -> stringResource(R.string.live_recordings_retention_unlimited)
     }
 }
@@ -189,6 +193,10 @@ fun retentionChoice(choice: LiveRetentionSuggestion): String =
 /** «Einzeln», «Manuell», «Sofortaufnahme»; a kind of a later stage says nothing. */
 @Composable
 fun kindWord(kind: LiveRecordingKind): String = liveRecordingKindRes(kind)?.let { stringResource(it) }.orEmpty()
+
+/** The kind of a row as LS-11 and LS-14 name it (stage 6): «Einzeln», «Manuell», «Serie», «Wiederkehrend». */
+@Composable
+fun rowKindWord(row: LiveRecordingBrief): String = liveRowKindRes(row)?.let { stringResource(it) }.orEmpty()
 
 /** «von dir beendet», «Recht entzogen» … */
 @Composable

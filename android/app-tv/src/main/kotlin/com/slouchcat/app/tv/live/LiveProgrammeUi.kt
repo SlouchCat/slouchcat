@@ -65,6 +65,7 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeFlag
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveRecordMark
+import com.slouchcat.core.browse.live.LiveSeriesMark
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.notPermitted
@@ -303,6 +304,9 @@ fun ProgrammeMenu(
     /** Stage 5: the mark of the programme (`actions.record`, `mine`); [LiveRecordMark.None] without the right. */
     record: LiveRecordMark = LiveRecordMark.None,
     onRecord: (LiveRecordMark) -> Unit = {},
+    /** Stage 6: «Serie aufnehmen» (`actions.recordSeries`) or «Serie geplant» (`mine.ruleId`); [LiveSeriesMark.None] without. */
+    series: LiveSeriesMark = LiveSeriesMark.None,
+    onSeries: (LiveSeriesMark) -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
@@ -380,6 +384,17 @@ fun ProgrammeMenu(
                             icon = RecordingIcons.Record,
                             kind = if (record == LiveRecordMark.Record && !programme.actions.watch) TvButtonKind.Primary else TvButtonKind.Standard,
                             modifier = Modifier.firstFocus().testTag(ProgrammeKeys.RECORD).semantics { contentDescription = label },
+                        )
+                    }
+                    // Stage 6 (`14` 3.6 TV, mockup `tvProgActions`): «Serie aufnehmen» (LD-02) or, planned, «Serie geplant» (LD-02 to change it).
+                    if (series != LiveSeriesMark.None) {
+                        val planned = series is LiveSeriesMark.Planned
+                        val label = stringResource(if (planned) R.string.live_rec_seriesPlannedLabel else R.string.live_rules_series_title)
+                        TvButton(
+                            stringResource(if (planned) R.string.live_rec_seriesPlanned else R.string.live_rules_series_title),
+                            onClick = { onSeries(series) },
+                            icon = RuleIcons.RecordSeries,
+                            modifier = Modifier.firstFocus().testTag(RuleKeys.SERIES).semantics { contentDescription = label },
                         )
                     }
                     if (programme.actions.remind || reminded) {

@@ -62,6 +62,8 @@ import com.slouchcat.core.browse.live.LiveManualTimes
 import com.slouchcat.core.browse.live.LivePlanTarget
 import com.slouchcat.core.browse.live.LivePlanUi
 import com.slouchcat.core.browse.live.LiveRecordingFailure
+import com.slouchcat.core.browse.live.LiveRepeat
+import com.slouchcat.core.browse.live.LiveSeriesLink
 import com.slouchcat.core.browse.live.liveRecordingFailureRes
 import com.slouchcat.core.browse.live.usedBytes
 import com.slouchcat.core.design.SlouchcatIcon
@@ -189,6 +191,12 @@ interface PlanDialogEvents {
 
     /** «Aufnahme abbrechen» of an appointment being changed: LD-06. */
     fun onAbort() = Unit
+
+    /** Stage 6: «Wiederholen» other than «einmal» of a new manual recording: LD-03 «wiederkehrend». */
+    fun onRepeat(repeat: LiveRepeat) = Unit
+
+    /** Stage 6: the link of LD-01 to LD-02 («Stattdessen die Serie aufnehmen», Z-27). */
+    fun onSeries() = Unit
 }
 
 /**
@@ -201,7 +209,17 @@ interface PlanDialogEvents {
  * von … bis … · etwa 6,4 GB» from the server's preview, its warnings (LD-07), a refusal.
  */
 @Composable
-fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEvents, zone: ZoneId = ZoneId.systemDefault(), now: Long = rememberNow()) {
+fun PlanDialog(
+    ui: LivePlanUi,
+    channels: List<LiveChannel>,
+    events: PlanDialogEvents,
+    zone: ZoneId = ZoneId.systemDefault(),
+    now: Long = rememberNow(),
+    /** Stage 6: a new manual recording offers «Wiederholen» (LD-03 «wiederkehrend»). */
+    repeat: Boolean = false,
+    /** Stage 6: the link of LD-01 to LD-02 (Z-27); `null` without it. */
+    seriesLink: LiveSeriesLink? = null,
+) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     var menu by rememberSaveable { mutableStateOf<String?>(null) }
@@ -257,6 +275,7 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                     onClick = { menu = MENU_CHANNEL },
                     modifier = Modifier.firstField().testTag(RecordingDialogKeys.CHANNEL),
                 )
+                if (repeat && target is LivePlanTarget.Manual) RepeatField(LiveRepeat.Once, canOnce = true, onChange = { if (it != LiveRepeat.Once) events.onRepeat(it) }, modifier = Modifier)
                 val today = LocalDate.now(zone)
                 ChoiceField(
                     stringResource(R.string.live_recordings_manual_date),
@@ -355,6 +374,17 @@ fun PlanDialog(ui: LivePlanUi, channels: List<LiveChannel>, events: PlanDialogEv
                 TvButton(stringResource(R.string.live_recordings_plan_cancelRecording), onClick = events::onAbort, icon = SlouchcatIcon.Trash.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.ABORT))
             }
         }
+        // Stage 6 (`14` 5.1, 3.6, Z-27): LD-02 instead, below the buttons (the mockup's last, small button).
+        if (seriesLink != null && planning) {
+            TvButton(
+                stringResource(if (seriesLink == LiveSeriesLink.Series) R.string.live_recordings_plan_insteadSeries else R.string.live_recordings_plan_insteadTitle),
+                onClick = events::onSeries,
+                icon = RuleIcons.RecordSeries,
+                kind = TvButtonKind.Ghost,
+                small = true,
+                modifier = Modifier.padding(top = TvDimens.m).testTag(RuleKeys.SERIES_LINK),
+            )
+        }
     }
     when (menu) {
         MENU_CHANNEL -> ChannelMenu(channels, ui.channelId, onPick = { picked ->
@@ -383,7 +413,7 @@ private fun defaultBegin(now: Long, zone: ZoneId): LocalTime {
 
 /** Vorlauf or Nachlauf: «Standard (2 Min.)» first when a programme is planned, then the minutes. */
 @Composable
-private fun PaddingField(label: String, minutes: List<Int>, value: Int?, standard: Boolean, defaultMinutes: Int?, onChange: (Int?) -> Unit, modifier: Modifier) {
+internal fun PaddingField(label: String, minutes: List<Int>, value: Int?, standard: Boolean, defaultMinutes: Int?, onChange: (Int?) -> Unit, modifier: Modifier) {
     val options: List<Int?> = if (standard) listOf<Int?>(null) + minutes else minutes
     ChoiceField(
         label,
@@ -403,7 +433,7 @@ private fun PaddingField(label: String, minutes: List<Int>, value: Int?, standar
 
 /** «Sender wählen …» of LD-03: the channels with their numbers, the chosen one marked and focused. */
 @Composable
-private fun ChannelMenu(channels: List<LiveChannel>, chosen: Long?, onPick: (LiveChannel) -> Unit, onDismiss: () -> Unit) {
+internal fun ChannelMenu(channels: List<LiveChannel>, chosen: Long?, onPick: (LiveChannel) -> Unit, onDismiss: () -> Unit) {
     val initial = remember { FocusRequester() }
     val start = channels.firstOrNull { it.id == chosen } ?: channels.firstOrNull()
     TvSideMenu(stringResource(R.string.live_recordings_manual_chooseChannel), onDismiss = onDismiss, initialFocus = initial) {
@@ -423,7 +453,7 @@ private fun ChannelMenu(channels: List<LiveChannel>, chosen: Long?, onPick: (Liv
 
 /** The name of a manual recording with the TV keyboard. */
 @Composable
-private fun NameMenu(initial: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun NameMenu(initial: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val keys = rememberFocusMemory()
     val mode = rememberTypingMode()
