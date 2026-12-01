@@ -33,7 +33,8 @@
 #  10. stage 6 (series and recurring recordings: the rules, their access, expand, keep the last N,
 #      skip, the memory, the EPG reconcile and the care of the channels; plan of stage 6, section 5):
 #      the same for its acceptance criteria, the cross tests, the wiring test of main and the end to
-#      end test of P7, and the test fake of the contract (liverulefake_test.go) is gone.
+#      end tests of P7 (simulator and e2e spec against the real server), and the test fake of the
+#      contract (liverulefake_test.go) is gone.
 #
 # It reads files only. Not checked here (named in the pull request): that the live tests pass
 # without internet (they reach only the simulator on loopback, the guarded dialer refuses the
@@ -626,6 +627,9 @@ stage_6=(
   "Sender zurueck 6|server/internal/live/catalog/merge_rules_test.go|TestMergeRulesChannelReturned"
   "Serie aufnehmen 6|server/internal/live/epg/guide_series_programme_test.go|TestGuideProgrammeSeries"
   "Ende zu Ende 6|server/internal/api/live_rules_sim_livetest_test.go|TestLiveRulesSim"
+  "Ende zu Ende 6|web/e2e/live-rules-server.spec.ts|grep:startFreshServer"
+  "AK-L-364|web/e2e/live-rules-server.spec.ts|grep:AK-L-364"
+  "AK-L-196|web/e2e/live-rules-server.spec.ts|grep:AK-L-196"
   "Verdrahtung 6|server/cmd/slouchcat/live_rules_wire_test.go|TestNewLiveTVWiresTheRules"
   "Verdrahtung 6|server/cmd/slouchcat/live_rules_wire_test.go|TestLiveChannelReturned"
   "Regel 13|server/internal/sandboxguard/sites_test.go|TestSandboxCoversEveryOutwardSite"
