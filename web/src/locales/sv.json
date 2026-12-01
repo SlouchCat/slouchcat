@@ -996,6 +996,7 @@
       "age_restricted": "Med åldersgräns finns ingen behörighet att begära titlar.",
       "unknown_library": "Det här biblioteket finns inte.",
       "too_many_profiles": "Ett konto kan ha högst 10 profiler.",
+      "too_many_rules": "En profil kan inte ha fler än 100 regler.",
       "already_exists": "Den här e-postadressen används redan.",
       "pin_format": "Pinkoden har 4 till 8 siffror.",
       "not_burnable": "Det här undertextspåret kan inte brännas in.",
@@ -2976,6 +2977,7 @@
         "blockedLocal_other": "{{number}} kanaler pekar på mål i hemnätverket utanför de tillåtna.",
         "blockedLocalBody_one": "Den här kanalen går att titta på först när dess mål har tillåtits.",
         "blockedLocalBody_other": "De här kanalerna går att titta på först när deras mål har tillåtits.",
+        "blockedLocalWhere": "När du har sparat visar källan nätverken och portarna under ”{{panel}}”.",
         "blockedLocalPast_one": "I den här importen pekade {{number}} kanal på ett mål i hemnätverket utanför de tillåtna.",
         "blockedLocalPast_other": "I den här importen pekade {{number}} kanaler på mål i hemnätverket utanför de tillåtna.",
         "held": {
@@ -3001,8 +3003,7 @@
         },
         "wouldMissNote": "De här kanalerna saknas i den nya listan. Så länge listan hålls tillbaka ser tittarna dem fortfarande.",
         "groupsSkipped_one": "{{number}} ny grupp har inte skapats (högst {{max}} per import). Den skapas vid nästa import.",
-        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import.",
-        "blockedLocalWhere": "När du har sparat visar källan nätverken och portarna under ”{{panel}}”."
+        "groupsSkipped_other": "{{number}} nya grupper har inte skapats (högst {{max}} per import). De skapas vid nästa import."
       },
       "channels": {
         "title": "Kanaler",
@@ -3153,6 +3154,9 @@
         "openDiagnostics": "Öppna diagnos",
         "favorites_one": "{{number}} favorit",
         "favorites_other": "{{number}} favoriter",
+        "rules_one": "{{number}} inspelningsregel",
+        "rules_other": "{{number}} inspelningsregler",
+        "rulesHelp": "Inspelningsregler är profilernas serieinspelningar och återkommande inspelningar på den här kanalen. Du ser bara antal, aldrig en titel eller en profil.",
         "save": "Spara",
         "saved": "”{{name}}” har sparats.",
         "endNow": "Avsluta direkt…",
@@ -3164,6 +3168,8 @@
         "deleteTitle": "Ta bort kanalen ”{{name}}”?",
         "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
+        "deleteRules_one": "{{count}} inspelningsregel spelar in på den här kanalen; den planerar sedan inga fler inspelningar.",
+        "deleteRules_other": "{{count}} inspelningsregler spelar in på den här kanalen; de planerar sedan inga fler inspelningar.",
         "deleted": "”{{name}}” har tagits bort.",
         "groups": "Kanalens grupper",
         "groupHidden": "dold för tittarna",
@@ -3411,14 +3417,6 @@
         "step": "2a · Fasta mål i hemnätverket",
         "panel": "Mål i hemnätverket",
         "intro": "Tillåt varje mål i hemnätverket som den här källan får nå. Ett mål är en adress med en port, till exempel 192.168.1.20 och 9981 eller multicastgruppen 239.10.0.1 och 5000; med ”{{wide}}” även ett litet nätverk eller ett intervall av portar. Ett värdnamn slår Slouchcat upp när du kontrollerar det, och de adresser som hittas sparas.",
-        "own": "Dina mål i {{network}}: {{groups}}.",
-        "ownGroup_one": "{{count}} med {{ports}}",
-        "ownGroup_other": "{{count}} med {{ports}}",
-        "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
-        "limitBody_other": "{{number}} kanaler ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
-        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar.",
-        "takeSingle": "Använd som mål",
-        "takeNewSingle": "Använd ny adress",
         "none": "Inga mål tillåtna än.",
         "label": "Fasta mål i hemnätverket",
         "fromHostname": "från {{hostname}}",
@@ -3569,11 +3567,11 @@
           "sender": "Ange avsändaradressen som strömmen kommer från, ur ett av de här nätverken.",
           "port": "Använd porten på samma rad och mottagning via UDP eller RTP.",
           "checkWide": "Välj ”{{check}}”. För ett nätverk ger du sedan den andra bekräftelsen. Välj därefter ”{{take}}”.",
-          "revokeFirst": "Återkalla först ett mål nedan som du inte behöver. Därefter visas ”{{add}}” igen.",
           "several": "Ange varje ytterligare mål på samma sätt.",
-          "together": "Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första ”{{check}}”.",
+          "revokeFirst": "Återkalla först ett mål nedan som du inte behöver. Därefter visas ”{{add}}” igen.",
           "saveWizard": "Bekräfta tillståndet och välj ”{{next}}”. Målen sparas först med ”{{apply}}”, senast {{minutes}} minuter efter första ”{{check}}”.",
           "afterRevoke": "När du har återkallat visas ”{{add}}” igen, med stegen för att ange ett mål.",
+          "together": "Du kan spara flera mål tillsammans, senast {{minutes}} minuter efter första ”{{check}}”.",
           "widenGroup_one": "Ditt mål med {{ports}}: om dess nätverk innehåller kanaler på port {{port}}, återkalla det och ange det igen med intervallet {{from}}–{{to}}.",
           "widenGroup_other": "Dina {{count}} mål med {{ports}}: återkalla vart och ett vars nätverk innehåller kanaler på port {{port}}, och ange det igen med intervallet {{from}}–{{to}}.",
           "widenFar_one": "Ditt mål med {{ports}} kan inte ta med port {{port}}: ett intervall med båda skulle ha fler än {{span}} portar.",
@@ -3602,10 +3600,18 @@
           "v6": "För IPv6 visar Slouchcat /64-nätverk. Ett mål omfattar högst ett /124-nätverk, alltså 16 adresser. Därför täcker inte ens {{max}} mål någonsin ett helt /64-nätverk. Använd bara de grupper eller små nätverk som du verkligen behöver."
         },
         "limitTitle": "Alla {{max}} mål för den här källan används",
+        "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
+        "limitBody_other": "{{number}} kanaler ligger fortfarande utanför dem och förblir blockerade. Slouchcat tillåter inte fler mål för en källa.",
+        "limitUnsaved": "Alla {{max}} mål används. När du har sparat ser du om några kanaler fortfarande väntar.",
         "maxNext": "Återkalla eller ta bort ett mål först om du vill lägga till ett till.",
         "interfaceMissing": "Inget gränssnitt valt",
         "interfaceMissingBody": "Utan gränssnitt tar Slouchcat inte emot något via UDP, RTP eller multicast för den här källan, inte ens från bekräftade mål.",
-        "summaryNoInterface": "gränssnitt saknas"
+        "summaryNoInterface": "gränssnitt saknas",
+        "own": "Dina mål i {{network}}: {{groups}}.",
+        "ownGroup_one": "{{count}} med {{ports}}",
+        "ownGroup_other": "{{count}} med {{ports}}",
+        "takeSingle": "Använd som mål",
+        "takeNewSingle": "Använd ny adress"
       },
       "refresh": {
         "byHand": "bara manuellt",
@@ -4221,6 +4227,7 @@
           "cardChecks": "Kontroll av vilande kanaler",
           "idleCheck": "Kontrollera vilande kanaler",
           "idleCheckHelp": "Favoritkanaler och kanaler med schema före sitt tidsfönster; en kontroll i taget, aldrig hos en källa som det just tas emot från.",
+          "idleCheckSix": "Med 6 timmars mellanrum: Slouchcat kontrollerar en favoritkanal upp till fyra gånger om dagen.",
           "idleCheckEvery_one": "varje timme",
           "idleCheckEvery_other": "med {{count}} timmars mellanrum",
           "idleCheckOff": "av",
@@ -4233,8 +4240,7 @@
           "toDiagnostics": "Diagnos",
           "saved": "Mottagningen har sparats.",
           "sourcesMeta": "Förladdning för {{number}} av {{max}} källor",
-          "sourcesMetaNone": "Förladdning för ingen källa",
-          "idleCheckSix": "Med 6 timmars mellanrum: Slouchcat kontrollerar en favoritkanal upp till fyra gånger om dagen."
+          "sourcesMetaNone": "Förladdning för ingen källa"
         },
         "overHalfTitle": "Permanenta kanaler och kanaler enligt schema tar mer än hälften av mottagarna.",
         "overHalfBody": "Om en av dem körs utan tittare ger den plats åt nya tittare; den permanenta mottagningen får då luckor.",
@@ -4339,9 +4345,9 @@
         "comesBack": "Slouchcat startar den av sig själv när en start har varit möjlig i 60 sekunder i sträck."
       },
       "notPermitted": {
-        "body": "Det är inget avbrott. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
         "title_one": "{{number}} kanal från ”{{name}}” är inte tillåten.",
         "title_other": "{{number}} kanaler från ”{{name}}” är inte tillåtna.",
+        "body": "Det är inget avbrott. Det går inte att titta förrän du tillåter åtkomsten i hemnätverket.",
         "badge_one": "{{number}} inte tillåten",
         "badge_other": "{{number}} inte tillåtna",
         "label": "Inte tillåtna",
@@ -4635,6 +4641,13 @@
             "rowDrive": "Det går inte att bevisa att det är rätt enhet.",
             "rowMarker": "Mappen innehåller markeringsfilen från en annan lagringsplats."
           }
+        },
+        "dvr": {
+          "plan": "Planera inspelningar i förväg",
+          "planHelp": "Endast visning. Varje regel har högst 50 planerade inspelningar i planen; fler följer när tidigare är över.",
+          "planValue_one": "Serier: så långt programdata räcker ({{count}} dag) · återkommande: 14 dagar",
+          "planValue_other": "Serier: så långt programdata räcker ({{count}} dagar) · återkommande: 14 dagar",
+          "toEpg": "Ändra under EPG"
         }
       }
     },
@@ -8375,6 +8388,11 @@
           "name": "Leverera påminnelse",
           "description": "Aviserar om ett program innan det börjar, i aviseringarna och via kontots aviseringskanaler.",
           "trigger": "per påminnelse vid den valda tidpunkten"
+        },
+        "livetv_dvr_expand": {
+          "name": "Beräkna planerade inspelningar för serier och återkommande regler",
+          "description": "Planerar inspelningarna för alla profilers serieinspelningar och återkommande inspelningar: nya sändningar läggs till, inställda och överhoppade tas bort, högst 50 planerade inspelningar per regel. Pågående inspelningar lämnas orörda.",
+          "trigger": "schema dagligen och efter varje avstämning mot nya programdata"
         }
       },
       "tabs": {
@@ -11245,7 +11263,9 @@
         "channelGone": "Kanalen fanns inte längre."
       },
       "deletesOn": "Tas bort den {{date}}",
-      "quota": "Kontots lagringsutrymme: {{used}} av {{total}} använt"
+      "quota": "Kontots lagringsutrymme: {{used}} av {{total}} använt",
+      "seriesPlanned": "Serie schemalagd",
+      "seriesPlannedLabel": "Serie schemalagd, ändra"
     },
     "warn": {
       "quota": "Den här inspelningen ryms troligen inte i kontots lagringsutrymme.",
@@ -11357,6 +11377,245 @@
     "channelProgramme": {
       "noEpg": "Den här kanalen har inga programdata.",
       "noDay": "Inga programdata för den här dagen."
+    },
+    "recordings": {
+      "kind": {
+        "rule": "Från en regel"
+      },
+      "cancel": {
+        "skipped": "överhoppad av dig"
+      },
+      "retention": {
+        "keepLast_one": "Behåll det senaste avsnittet",
+        "keepLast_other": "Behåll de senaste {{count, number}} avsnitten",
+        "keepAlways_one": "Behåll alltid det här avsnittet (räknas inte som det senaste avsnittet)",
+        "keepAlways_other": "Behåll alltid det här avsnittet (räknas inte till de senaste {{count, number}})"
+      },
+      "plan": {
+        "insteadSeries": "Spela in serien i stället",
+        "insteadTitle": "Spela in varje sändning av den här titeln i stället"
+      },
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} avsnitt",
+        "stack_other": "{{title}} · {{count, number}} avsnitt",
+        "keepAll": "Alla avsnitt behålls",
+        "back": "Alla inspelningar"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Programmets slut okänt",
+        "already_recorded": "avsnittet redan inspelat",
+        "already_scheduled": "avsnittet redan schemalagt",
+        "other_channel": "samma program redan schemalagt på en annan kanal",
+        "rule_limit": "50 inspelningar är planerade",
+        "by_profile": "överhoppad av dig"
+      },
+      "tabs": "Schemalagda inspelningar",
+      "tab": {
+        "upcoming": "Planerade",
+        "series": "Serier",
+        "recurring": "Återkommande"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Återkommande"
+      },
+      "title": "Serie",
+      "name": "Namn",
+      "filters": "Gränser",
+      "when": "När",
+      "counts": "Schemalagda och inspelade",
+      "caption": {
+        "series": "Serieinspelningar",
+        "recurring": "Återkommande inspelningar"
+      },
+      "profileCaption": "Serieinspelningar och återkommande inspelningar för {{name}}",
+      "profileRules_one": "{{count, number}} regel",
+      "profileRules_other": "{{count, number}} regler",
+      "allChannels": "alla kanaler",
+      "channelGone": "Kanalen borttagen",
+      "keepAll": "behåll alla",
+      "keepLast_one": "behåll {{count, number}}",
+      "keepLast_other": "behåll {{count, number}}",
+      "firstRunOnly": "bara nya avsnitt",
+      "firstRunOnlyLabel": "Bara nya avsnitt",
+      "firstRun": {
+        "hint": "Hoppar över program som tablån markerar som repris. Ett program utan den markeringen spelas in.",
+        "locked": "Tablån markerar inte repriser på den här kanalen."
+      },
+      "recurringTime": "{{days}} från {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} inspelning planerad",
+      "scheduled_other": "{{count, number}} inspelningar planerade",
+      "episodesUnknown": "Avsnitten kan inte särskiljas, repriser spelas också in.",
+      "state": {
+        "suspended": "Vilar: ingen rätt ”Inspelningar”",
+        "channel_gone": "Kanalen borttagen"
+      },
+      "next": "Nästa planerade inspelning {{when}}",
+      "noNext": "Ingen planerad inspelning i tablån",
+      "padding": "Marginal före och efter",
+      "upcomingTitle": "Nästa planerade inspelningar",
+      "noUpcoming": "Ingen planerad inspelning i tablån just nu.",
+      "limitReached": "Fler planerade inspelningar följer.",
+      "skippedTitle": "Överhoppade",
+      "noSkipped": "Inget överhoppat.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Ändra ”{{title}}”",
+      "endAction": "Avsluta",
+      "endLabel": "Avsluta ”{{title}}”",
+      "readOnly": "Du kan bara visa den här regeln.",
+      "empty": {
+        "series": "Inga serieinspelningar.",
+        "seriesBody": "Öppna ett program och välj ”Spela in serie”.",
+        "recurring": "Inga återkommande inspelningar."
+      },
+      "origin": {
+        "series": "Serieinspelning ”{{name}}”",
+        "recurring": "Återkommande inspelning ”{{name}}”",
+        "ended": {
+          "series": "Från en avslutad serieinspelning",
+          "recurring": "Från en avslutad återkommande inspelning",
+          "rule": "Från en avslutad regel"
+        }
+      },
+      "weekdays": {
+        "label": "Veckodagar",
+        "hint": "Inget val: alla dagar. Det är dagen då programmet börjar som räknas.",
+        "daily": "dagligen",
+        "range": "{{from}}–{{to}}",
+        "none": "Välj minst en dag."
+      },
+      "window": {
+        "label": "Tidsfönster",
+        "hint": "Det är programmets början som räknas. Det går också över midnatt.",
+        "any": "när som helst",
+        "between": "bara vid vissa tider",
+        "from": "Mellan",
+        "to": "och",
+        "invalid": "Välj två olika tider för tidsfönstret."
+      },
+      "keep": {
+        "label": "Behåll",
+        "all": "alla",
+        "allEpisodes": "alla avsnitt",
+        "last_one": "den senaste",
+        "last_other": "de senaste {{count, number}}",
+        "hint": "När en ny inspelning är klar tar Slouchcat bort den äldsta (efter programmets start). Misslyckade räknas inte.",
+        "drops_one": "När du sparar tas {{count, number}} äldre inspelning bort.",
+        "drops_other": "När du sparar tas {{count, number}} äldre inspelningar bort."
+      },
+      "preview": {
+        "title": "Kommande",
+        "empty": {
+          "series": "Ingen passande sändning i tablån just nu. Serieinspelningen väntar på nya planerade inspelningar.",
+          "recurring": "Det finns ingen planerad inspelning de kommande 14 dagarna."
+        },
+        "more_one": "och {{count, number}} till",
+        "more_other": "och {{count, number}} till",
+        "size": "cirka {{size}} per inspelning"
+      },
+      "warning": {
+        "dst_gap": "En planerad inspelning infaller vid övergången till sommartid. En inspelning mellan 02:00 och 02:59 börjar kl. 03:00.",
+        "overlap": "En planerad inspelning överlappar en annan inspelning. Båda spelas in."
+      },
+      "refused": {
+        "exists": "En likadan inspelning finns redan. Inget har ändrats.",
+        "changed": "Inspelningen har ändrats under tiden. Stäng dialogrutan och försök igen.",
+        "invalid": "De här uppgifterna passar inte ihop. Kontrollera fälten och försök igen."
+      },
+      "series": {
+        "title": "Spela in serie",
+        "changeTitle": "Ändra serieinspelning",
+        "from": "Utgående från {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat spelar in varje program med titeln ”{{title}}”.",
+        "channels": "Kanaler",
+        "oneChannel": "bara det här programmets kanal ({{channel}})",
+        "oneChannelGone": "bara det här programmets kanal",
+        "allChannels": "alla kanaler du kan se",
+        "allChannelsHint": "Samma program vid samma tid på flera kanaler ger en planerad inspelning.",
+        "found": "Hittade: {{names}}",
+        "episodes": "Avsnitt",
+        "episodesKnown": "Avsnitten känns igen (säsong och avsnitt). Redan inspelade avsnitt hoppas över.",
+        "episodesUnknown": "Avsnitten kan inte identifieras: repriser spelas också in.",
+        "uncertain": "Använd även osäkra avsnittsuppgifter",
+        "filters": "Seriens gränser",
+        "submit": "Spela in serie",
+        "end": "Avsluta serieinspelning",
+        "saved": "Serieinspelningen ”{{title}}” har skapats.",
+        "exists": "Du spelar redan in serien ”{{title}}”.",
+        "changed": "Serieinspelningen ”{{title}}” har sparats."
+      },
+      "repeat": {
+        "label": "Upprepa",
+        "once": "en gång",
+        "daily": "dagligen",
+        "workdays": "mån–fre",
+        "weekly": "på veckodagar"
+      },
+      "recurring": {
+        "intro": "En kanal och en tid, en gång eller återkommande.",
+        "changeTitle": "Ändra återkommande inspelning",
+        "duration": "Längd i minuter",
+        "durationInvalid": "Längden är 1 till {{max, number}} minuter.",
+        "until": "till {{time}}",
+        "untilNextDay": "till {{time}}, slutar nästa dag",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "En återkommande inspelning pågår tills du avslutar den. Inspelningar planeras 14 dagar i förväg.",
+        "dst": "Vid övergången till sommartid finns inte 02:00 till 02:59: en inspelning under den timmen börjar kl. 03:00. Längden är densamma.",
+        "incomplete": "Välj en kanal, en start, dagarna och en längd.",
+        "end": "Avsluta återkommande inspelning",
+        "saved": "Den återkommande inspelningen ”{{title}}” har skapats.",
+        "exists": "Den återkommande inspelningen ”{{title}}” finns redan.",
+        "changed": "Den återkommande inspelningen ”{{title}}” har sparats."
+      },
+      "end": {
+        "title": {
+          "series": "Avsluta serieinspelning",
+          "recurring": "Avsluta återkommande inspelning"
+        },
+        "question": {
+          "series": "Avsluta serieinspelningen ”{{title}}”?",
+          "recurring": "Avsluta den återkommande inspelningen ”{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} planerad inspelning utgår.",
+        "appointments_other": "{{count, number}} planerade inspelningar utgår.",
+        "running": "En pågående inspelning fortsätter till slutet.",
+        "recordings_one": "Din {{count, number}} inspelning",
+        "recordings_other": "Dina {{count, number}} inspelningar",
+        "keep": "behåll",
+        "delete": "ta också bort ({{size}})",
+        "confirm": "Avsluta",
+        "done": {
+          "series": "Serieinspelningen ”{{title}}” har avslutats.",
+          "recurring": "Den återkommande inspelningen ”{{title}}” har avslutats."
+        },
+        "doneDeleted": {
+          "series_one": "Serieinspelningen ”{{title}}” har avslutats, {{count, number}} inspelning har tagits bort.",
+          "series_other": "Serieinspelningen ”{{title}}” har avslutats, {{count, number}} inspelningar har tagits bort.",
+          "recurring_one": "Den återkommande inspelningen ”{{title}}” har avslutats, {{count, number}} inspelning har tagits bort.",
+          "recurring_other": "Den återkommande inspelningen ”{{title}}” har avslutats, {{count, number}} inspelningar har tagits bort."
+        }
+      },
+      "skip": {
+        "what": "Vad ska utgå?",
+        "one": "Hoppa bara över den här planerade inspelningen",
+        "rule": {
+          "series": "Avsluta hela serieinspelningen ”{{title}}”",
+          "recurring": "Avsluta hela den återkommande inspelningen ”{{title}}”"
+        },
+        "done": "Den planerade inspelningen hoppas över och kommer inte tillbaka."
+      },
+      "episodes": {
+        "action": "Rensa minnet",
+        "label": "Rensa minnet för ”{{title}}”",
+        "hint": "Serien glömmer vilka avsnitt den har spelat in och planerar dem igen där de sänds.",
+        "title": "Rensa minnet?",
+        "question": "Ska ”{{title}}” glömma vilka avsnitt som redan är inspelade?",
+        "kept": "Avsnitt som du fortfarande har som inspelning förblir överhoppade tills du tar bort dem.",
+        "confirm": "Rensa minnet",
+        "done": "Minnet för ”{{title}}” är tomt."
+      }
     }
   }
 }
