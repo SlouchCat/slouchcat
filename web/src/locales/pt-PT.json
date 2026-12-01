@@ -2668,8 +2668,8 @@
         },
         "recordingStorage": {
           "low": "O local de armazenamento «Gravações» está quase cheio desde {{time}}.",
-          "full": "O local de armazenamento «Gravações» está cheio desde {{time}}. O Slouchcat não grava nada de novo e as gravações em curso ficam com uma falha.",
-          "missing": "O local de armazenamento «Gravações» não é encontrado desde {{time}}. O Slouchcat não escreve em mais lado nenhum; as gravações em curso ficam com uma falha.",
+          "full": "O local de armazenamento «Gravações» está cheio desde {{time}}. O Slouchcat não grava nada de novo e as gravações em curso ficam com uma lacuna.",
+          "missing": "O local de armazenamento «Gravações» não é encontrado desde {{time}}. O Slouchcat não escreve em mais lado nenhum; as gravações em curso ficam com uma lacuna.",
           "unwritable": "O local de armazenamento «Gravações» não é gravável desde {{time}}.",
           "not_set_up": "Não há nenhum local de armazenamento configurado para gravações. Até escolher uma pasta, nenhuma gravação começa."
         }
@@ -2825,9 +2825,9 @@
         "removeRunning_one": "Está {{count}} espectador a ver através desta fonte. A reprodução termina dentro de 5 segundos.",
         "removeRunning_many": "Estão {{count}} de espectadores a ver através desta fonte. As reproduções terminam dentro de 5 segundos.",
         "removeRunning_other": "Estão {{count}} espectadores a ver através desta fonte. As reproduções terminam dentro de 5 segundos.",
-        "removeRecordings_one": "{{count}} gravação passa por esta fonte neste momento. Fica com uma falha e muda, se possível, para outra fonte do canal.",
-        "removeRecordings_many": "{{count}} de gravações passam por esta fonte neste momento. Ficam com uma falha e mudam, se possível, para outra fonte do canal.",
-        "removeRecordings_other": "{{count}} gravações passam por esta fonte neste momento. Ficam com uma falha e mudam, se possível, para outra fonte do canal.",
+        "removeRecordings_one": "{{count}} gravação passa por esta fonte neste momento. Fica com uma lacuna e muda, se possível, para outra fonte do canal.",
+        "removeRecordings_many": "{{count}} de gravações passam por esta fonte neste momento. Ficam com uma lacuna e mudam, se possível, para outra fonte do canal.",
+        "removeRecordings_other": "{{count}} gravações passam por esta fonte neste momento. Ficam com uma lacuna e mudam, se possível, para outra fonte do canal.",
         "removeKept": "Os favoritos e as atribuições mantêm-se nos canais conservados.",
         "viewersChanged_one": "Agora está {{count}} espectador a ver através desta fonte. Verifique e confirme novamente.",
         "viewersChanged_many": "Agora estão {{count}} de espectadores a ver através desta fonte. Verifique e confirme novamente.",
@@ -3444,7 +3444,7 @@
         "switching": "{{name}} está a mudar para a fonte seguinte.",
         "shifted": "com retrocesso",
         "recordingsRunning": "em curso",
-        "stopRecordings": "As gravações em curso ficam com uma falha."
+        "stopRecordings": "As gravações em curso ficam com uma lacuna."
       },
       "diagnostics": {
         "title": "Monitorização e diagnóstico",
@@ -4478,7 +4478,7 @@
           "sourcesMetaNone": "Pré-carga em nenhuma fonte"
         },
         "overHalfTitle": "Os canais recebidos de forma permanente e por agendamento ocupam mais de metade dos recetores.",
-        "overHalfBody": "Se um deles estiver em curso sem espectadores, dá lugar a novos espectadores; a receção permanente fica então com falhas.",
+        "overHalfBody": "Se um deles estiver em curso sem espectadores, dá lugar a novos espectadores; a receção permanente fica então com lacunas.",
         "schedules": {
           "add": "Criar agendamento",
           "caption": "Agendamentos",
@@ -4960,19 +4960,19 @@
           },
           "full": {
             "title": "O local de armazenamento «Gravações» está cheio",
-            "body": "O espaço livre atingiu a reserva. O Slouchcat não grava nada de novo e as gravações em curso ficam com uma falha. Não elimina nada por iniciativa própria. Os perfis afetados e o respetivo perfil principal recebem uma mensagem. Liberte espaço: depois, a gravação continua sozinha."
+            "body": "O espaço livre atingiu a reserva. O Slouchcat não grava nada de novo e as gravações em curso ficam com uma lacuna. Não elimina nada por iniciativa própria. Os perfis afetados e o respetivo perfil principal recebem uma mensagem. Liberte espaço: depois, a gravação continua sozinha."
           },
           "missing": {
             "title": "O local de armazenamento «Gravações» não foi encontrado",
-            "body": "O Slouchcat não encontra a pasta, o respetivo ficheiro marcador (é por ele que o Slouchcat reconhece a pasta) nem a unidade onde estava. Talvez uma unidade não esteja montada. O Slouchcat não escreve no disco por baixo nem noutra pasta: as gravações em curso ficam com uma falha e as novas não começam. Se faltar uma unidade, monte-a primeiro; o Slouchcat verifica a cada 30 segundos e depois continua a escrever."
+            "body": "O Slouchcat não encontra a pasta, o respetivo ficheiro marcador (é por ele que o Slouchcat reconhece a pasta) nem a unidade onde estava. Talvez uma unidade não esteja montada. O Slouchcat não escreve no disco por baixo nem noutra pasta: as gravações em curso ficam com uma lacuna e as novas não começam. Se faltar uma unidade, monte-a primeiro; o Slouchcat verifica a cada 30 segundos e depois continua a escrever."
           },
           "unwritable": {
             "title": "O local de armazenamento «Gravações» não é gravável",
-            "body": "O Slouchcat não consegue criar ficheiros na pasta e não recorre a outra pasta. As gravações em curso ficam com uma falha e as novas não começam. Verifique as permissões da pasta."
+            "body": "O Slouchcat não consegue criar ficheiros na pasta e não recorre a outra pasta. As gravações em curso ficam com uma lacuna e as novas não começam. Verifique as permissões da pasta."
           },
           "notResponding": {
             "title": "O local de armazenamento «Gravações» não responde",
-            "body": "A unidade não responde há mais de 20 segundos, por exemplo uma partilha de rede bloqueada. Entretanto, o Slouchcat não escreve partes novas; as gravações em curso ficam com uma falha."
+            "body": "A unidade não responde há mais de 20 segundos, por exemplo uma partilha de rede bloqueada. Entretanto, o Slouchcat não escreve partes novas; as gravações em curso ficam com uma lacuna."
           }
         },
         "dvr": {
@@ -5044,7 +5044,7 @@
           "pct": "Deixar livre no mínimo: gravações, em % da unidade",
           "pctHelp": "De origem, 5%. Um número inteiro de 0 a 50.",
           "noRoomTitle": "Acima desta reserva não sobra espaço para gravações",
-          "noRoom": "As gravações novas não começam e as que estão em curso ficam com uma falha.",
+          "noRoom": "As gravações novas não começam e as que estão em curso ficam com uma lacuna.",
           "noneTitle": "Sem reserva",
           "none": "Com 0 GB e 0%, as gravações podem encher a unidade por completo. Nesse caso, não sobra espaço para mais nada nesta unidade."
         },
@@ -7344,7 +7344,7 @@
         },
         "live": {
           "title": "Há gravações em curso",
-          "body": "{{what}}. Uma atualização interrompe-as (uma falha de cerca de um minuto).",
+          "body": "{{what}}. Uma atualização interrompe-as (uma lacuna de cerca de um minuto).",
           "running_one": "{{count}} gravação em curso",
           "running_many": "{{count}} de gravações em curso",
           "running_other": "{{count}} gravações em curso",
@@ -12020,9 +12020,9 @@
         "rejected": "Não gravada",
         "running": "A gravar"
       },
-      "gaps_one": "{{count}} falha, {{minutes}} minutos no total",
-      "gaps_many": "{{count}} falhas, {{minutes}} minutos no total",
-      "gaps_other": "{{count}} falhas, {{minutes}} minutos no total",
+      "gaps_one": "{{count}} lacuna, {{minutes}} minutos no total",
+      "gaps_many": "{{count}} lacunas, {{minutes}} minutos no total",
+      "gaps_other": "{{count}} lacunas, {{minutes}} minutos no total",
       "reason": {
         "unreachable": "O canal não estava acessível.",
         "quota": "O armazenamento da conta estava cheio.",
@@ -12073,9 +12073,9 @@
         "noProgress": "O progresso não é guardado",
         "whole": "Gravação completa",
         "padding": "Margens inicial e final mais claras",
-        "gaps_one": "{{count}} falha tracejada",
-        "gaps_many": "{{count}} de falhas tracejadas",
-        "gaps_other": "{{count}} falhas tracejadas",
+        "gaps_one": "{{count}} lacuna tracejada",
+        "gaps_many": "{{count}} de lacunas tracejadas",
+        "gaps_other": "{{count}} lacunas tracejadas",
         "running": "A gravar",
         "toEdge": "Ir para o ponto mais recente",
         "loading": "A carregar «{{title}}»…",
@@ -12300,9 +12300,9 @@
         "channel_deleted": "canal eliminado",
         "merged": "unida a uma gravação igual"
       },
-      "gaps_one": "{{count, number}} falha, {{minutes, number}} minutos no total",
-      "gaps_many": "{{count, number}} de falhas, {{minutes, number}} minutos no total",
-      "gaps_other": "{{count, number}} falhas, {{minutes, number}} minutos no total",
+      "gaps_one": "{{count, number}} lacuna, {{minutes, number}} minutos no total",
+      "gaps_many": "{{count, number}} de lacunas, {{minutes, number}} minutos no total",
+      "gaps_other": "{{count, number}} lacunas, {{minutes, number}} minutos no total",
       "gapAt": "De {{from}} a {{to}}: {{reason}}",
       "gapOpen": "Desde {{from}}: {{reason}}",
       "gapReason": {
@@ -12389,13 +12389,13 @@
         "delete": "Eliminar",
         "complete": "Gravada por completo.",
         "incomplete": "Incompleta: {{gaps}}.",
-        "noGaps": "Gravada sem falhas",
-        "gapsHatched_one": "{{count, number}} falha tracejada",
-        "gapsHatched_many": "{{count, number}} de falhas tracejadas",
-        "gapsHatched_other": "{{count, number}} falhas tracejadas",
+        "noGaps": "Gravada sem lacunas",
+        "gapsHatched_one": "{{count, number}} lacuna tracejada",
+        "gapsHatched_many": "{{count, number}} de lacunas tracejadas",
+        "gapsHatched_other": "{{count, number}} lacunas tracejadas",
         "now": "agora",
         "legendPadding": "Antes e depois do programa",
-        "legendGap": "Falha",
+        "legendGap": "Lacuna",
         "switched": "Mudou para uma fonte de reserva às {{time}}.",
         "audio": "Áudio: {{names}}",
         "subtitles": "Legendas: {{names}}",
@@ -12522,7 +12522,7 @@
       "warning": {
         "quota": "A sua quota provavelmente não chega. Se no início não houver espaço livre suficiente, a gravação não é feita e recebe um aviso.",
         "quotaBytes": "A sua quota provavelmente não chega ({{free}} livres, {{needed}} necessários). Se no início não houver espaço livre suficiente, a gravação não é feita e recebe um aviso.",
-        "storage": "O armazenamento para gravações está a ficar escasso no servidor. A gravação pode ficar com uma falha. O administrador do servidor foi informado.",
+        "storage": "O armazenamento para gravações está a ficar escasso no servidor. A gravação pode ficar com uma lacuna. O administrador do servidor foi informado.",
         "server_busy": "A esta hora já há muitas gravações agendadas no servidor. Se não houver capacidade suficiente, esta gravação não é feita.",
         "channel_gone": "{{channel}} já não está disponível na oferta. A gravação não pode começar.",
         "programme_gone": "«{{title}}» já não consta da programação de {{channel}} ({{date}}). A gravação decorre mesmo assim à hora antiga.",

@@ -245,6 +245,41 @@ Dateien, die nicht von Slouchcat stammen, nicht die Dateien anderer Leute.
 | Höchstdauer (Timeshift) | longest time shift | durée maximale | duración máxima | durata massima | langste timeshift | duração máxima | duração máxima | maksymalny czas przesunięcia | längsta timeshift | længste timeshift | lengste timeshift | pisin aikasiirto | nejdelší časový posun | legnagyobb időeltolás | en uzun zaman kaydırma | максимальный сдвиг | максимальний зсув | 最長タイムシフト時間 | 최대 타임시프트 시간 | 最长时移时长 | 最長時移時間 |
 | Aufräumen (verwaiste Puffer) | clean up (orphaned buffers) | nettoyage, nettoyer (tampons orphelins) | limpieza, limpiar (búferes huérfanos) | pulizia, pulire (buffer orfani) | opruimen (verweesde buffers) | limpeza, limpar (buffers órfãos) | limpeza, limpar (buffers órfãos) | porządkowanie / uporządkuj (osierocone bufory) | städa upp (överblivna buffertar) | ryd op (efterladte buffere) | rydd opp (etterlatte buffere) | siivous (orvot puskurit) | úklid (osiřelé vyrovnávací paměti) | takarítás (árva pufferek) | Temizle (sahipsiz ara bellekler) | очистка (осиротевшие буферы) | очищення (осиротілі буфери) | クリーンアップ（孤立したバッファー） | 정리(남겨진 버퍼) | 清理（孤立缓冲区） | 清理（孤立的緩衝區） |
 
+Die Aufnahmen von Live-TV (Konzept 28, Stufe 5, `live.rec`, `live.recordings`, `admin.live.storage`,
+`admin.accounts.live`, `admin.live.overview` und die Meldungen `notifications.live*`). Die Wörter für
+«Aufnahme» und «aufnehmen» stehen schon in `live.rec` und gelten weiter.
+
+- **Kontingent** ist der Platz, den ein Konto für Aufnahmen belegen darf (Verwaltung). Wo Zuschauer den Platz
+  ihres Kontos sehen, bleibt das bisherige Wort für «Speicher des Kontos» (`live.rec.quota`, `live.warn.quota`).
+- **Byte-Budget** ist Arbeitsspeicher, nicht Platz auf der Platte: der Teil des RAM für Startpuffer und
+  Schreibpuffer (Konzept 28, `13` «Byte-Budget ab Werk: ein Achtel des Arbeitsspeichers»). Das Feld dazu heisst
+  unter «Empfang» «Arbeitsspeicher für Startpuffer» (`admin.live.reception.settings.ringBudget`); zh-CN und zh-TW
+  sagen deshalb 内存预算 / 記憶體預算.
+- **Termin** ist ein einzelner geplanter Aufnahmezeitpunkt (eine Sendung, die aufgenommen werden soll), keine
+  Verabredung. Wo die Sprache kein Wort dafür hat, steht «geplante Aufnahme».
+- **Vorlauf** und **Nachlauf** als Nomen (Verwaltung, Legenden). Die Knöpfe beim Planen behalten ihre Verbform
+  («Früher beginnen», «Später enden», `live.rec.padBefore`/`padAfter`).
+- **Ruht** ist der Zustand einer Aufnahme, die angehalten ist und von selbst weiterläuft; nicht dasselbe wie
+  «ruht» beim vorsorglichen Empfang einer Quelle (oben).
+- **Lücke** ist ein Stück, das in einer Aufnahme oder einem Puffer fehlt; nie das Wort für Fehler oder Ausfall
+  (pt-PT «lacuna», nicht «falha», das dort schon «Ausfall» und «gestört» heisst).
+- **Live-TV** als Name des Bereichs heisst wie `live.nav.title`; cs immer «živé TV» (sächlich: «živé TV je
+  vypnuto», «s živým TV»).
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Live-TV (Bereich) | Live TV | TV en direct | TV en directo | TV in diretta | Live-tv | TV ao vivo | TV em direto | Telewizja na żywo | Live-tv | Live-tv | Direkte-TV | Live-TV | Živé TV | Élő TV | Canlı TV | Прямой эфир | Пряме ТБ | ライブTV | 실시간 TV | 电视直播 | 電視直播 |
+| Kontingent (je Konto) | quota | quota | cuota | quota | quotum | cota | quota | przydział | kvot | kvote | kvote | kiintiö | kvóta | kvóta | kota | квота | квота | 割り当て容量 | 할당량 | 配额 | 配額 |
+| Byte-Budget (Arbeitsspeicher) | byte budget | budget d’octets | presupuesto de bytes | budget di byte | bytebudget | orçamento de bytes | orçamento de bytes | budżet bajtów | bytebudget | bytebudget | bytebudsjett | tavubudjetti | bajtový rozpočet | bájtkeret | bayt bütçesi | бюджет в байтах | бюджет у байтах | バイト予算 | 바이트 예산 | 内存预算 | 記憶體預算 |
+| Termin (geplante Aufnahme) | appointment | programmation | grabación programada | appuntamento | geplande opname | agendamento | agendamento | termin | planerad inspelning | planlagt optagelse | planlagt opptak | ajastus | termín | időpont | planlı kayıt | запланированная запись | запланований запис | 予約 | 예약 | 预约 | 排程 |
+| Vorlauf (Nomen) | pre-roll | marge avant | margen previo | margine iniziale | voorloop | margem inicial | margem inicial | margines przed | marginal före | margen før | margin før | aikainen aloitus | předstih | korábbi kezdés | erken başlama | запас до начала | запас до початку | 開始前マージン | 시작 전 여유 | 提前开始 | 提早開始 |
+| Nachlauf (Nomen) | post-roll | marge après | margen posterior | margine finale | naloop | margem final | margem final | margines po | marginal efter | margen efter | margin etter | myöhäinen lopetus | přesah | későbbi befejezés | geç bitirme | запас после конца | запас після кінця | 終了後マージン | 종료 후 여유 | 延后结束 | 延後結束 |
+| Sofortaufnahme | instant recording | enregistrement immédiat | grabación inmediata | registrazione immediata | directe opname | gravação imediata | gravação imediata | nagranie natychmiastowe | direktinspelning | straksoptagelse | direkteopptak | pikatallennus | okamžitá nahrávka | azonnali felvétel | anlık kayıt | мгновенная запись | миттєвий запис | 即時録画 | 즉시 녹화 | 即时录制 | 立即錄製 |
+| Aufbewahrung (Frist) | retention | durée de conservation | conservación | conservazione | bewaartermijn | prazo de retenção | prazo de conservação | okres przechowywania | lagringstid | opbevaringstid | oppbevaringstid | säilytysaika | doba uchování | megőrzési idő | saklama süresi | срок хранения | строк зберігання | 保存期間 | 보관 기간 | 保留期限 | 保留期限 |
+| Schreibpuffer (der Aufnahmen) | write queues | files d’écriture | colas de escritura | code di scrittura | schrijfbuffers | buffers de gravação | buffers de escrita | bufory zapisu | skrivbuffertar | skrivebuffere | skrivebuffere | kirjoituspuskurit | vyrovnávací paměti zápisu | írási pufferek | yazma ara bellekleri | буферы записи | буфери запису | 書き込みバッファー | 쓰기 버퍼 | 写入缓冲 | 寫入緩衝 |
+| Ruht (Zustand einer Aufnahme) | Paused | Suspendu | En pausa | Sospesa | Gepauzeerd | Em pausa | Suspensa | Wstrzymane | Vilar | Sat i bero | Hviler | Tauolla | Pozastaveno | Szünetel | Askıda | Приостановлено | Призупинено | 休止中 | 쉬는 중 | 已暂停 | 已暫停 |
+| Lücke (Aufnahme, Puffer) | gap | lacune | hueco | lacuna | gat | lacuna | lacuna | luka | lucka | hul | hull | aukko | mezera | hézag | boşluk | пропуск | пропуск | 欠落 | 누락 | 缺失 | 缺漏 |
+
 ## 7. Allgemeine Aktionen und Zustände
 
 | de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |

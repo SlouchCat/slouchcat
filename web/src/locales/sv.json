@@ -10101,7 +10101,7 @@
     "live_recording_incomplete": "Inspelning ofullständig",
     "live_recording_failed": "Inspelning misslyckades",
     "live_recording_rejected": "Inte inspelad",
-    "live_quota_rejected_profile": "Utrymmet fullt",
+    "live_quota_rejected_profile": "Kvoten full",
     "live_schedule_unclear": "Planerad inspelning oklar",
     "live_schedule_conflict": "Konflikt i en planerad inspelning",
     "live_recording_deleted": "Inspelning borttagen",

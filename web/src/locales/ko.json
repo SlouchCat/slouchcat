@@ -9678,7 +9678,7 @@
     "live_recording_incomplete": "녹화 불완전",
     "live_recording_failed": "녹화 실패",
     "live_recording_rejected": "녹화되지 않음",
-    "live_quota_rejected_profile": "저장 공간 가득 참",
+    "live_quota_rejected_profile": "할당량 가득 참",
     "live_schedule_unclear": "예약 불분명",
     "live_schedule_conflict": "예약 충돌",
     "live_recording_deleted": "녹화 삭제됨",

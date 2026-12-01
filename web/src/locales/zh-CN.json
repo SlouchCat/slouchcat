@@ -9678,7 +9678,7 @@
     "live_recording_incomplete": "录制不完整",
     "live_recording_failed": "录制失败",
     "live_recording_rejected": "未录制",
-    "live_quota_rejected_profile": "存储空间已满",
+    "live_quota_rejected_profile": "配额已满",
     "live_schedule_unclear": "预约不明确",
     "live_schedule_conflict": "预约冲突",
     "live_recording_deleted": "录制已删除",

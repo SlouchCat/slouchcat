@@ -10947,7 +10947,7 @@
     "live_recording_incomplete": "Nagranie niekompletne",
     "live_recording_failed": "Nagranie nieudane",
     "live_recording_rejected": "Nie nagrano",
-    "live_quota_rejected_profile": "Pamięć konta pełna",
+    "live_quota_rejected_profile": "Przydział wyczerpany",
     "live_schedule_unclear": "Niejasny termin",
     "live_schedule_conflict": "Konflikt terminów",
     "live_recording_deleted": "Nagranie usunięte",

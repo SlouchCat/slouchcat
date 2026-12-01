@@ -9678,7 +9678,7 @@
     "live_recording_incomplete": "録画が不完全",
     "live_recording_failed": "録画失敗",
     "live_recording_rejected": "録画されず",
-    "live_quota_rejected_profile": "ストレージが満杯",
+    "live_quota_rejected_profile": "割り当て容量が満杯",
     "live_schedule_unclear": "予約が不明確",
     "live_schedule_conflict": "予約の競合",
     "live_recording_deleted": "録画の削除",

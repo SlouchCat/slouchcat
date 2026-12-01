@@ -10101,7 +10101,7 @@
     "live_recording_incomplete": "Opptak ufullstendig",
     "live_recording_failed": "Opptak mislyktes",
     "live_recording_rejected": "Ikke tatt opp",
-    "live_quota_rejected_profile": "Plassen er full",
+    "live_quota_rejected_profile": "Kvoten er full",
     "live_schedule_unclear": "Planlagt opptak uklart",
     "live_schedule_conflict": "Konflikt i et planlagt opptak",
     "live_recording_deleted": "Opptak slettet",
