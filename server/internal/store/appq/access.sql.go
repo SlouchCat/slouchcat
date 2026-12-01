@@ -496,11 +496,13 @@ func (q *Queries) InsertAccountLibrary(ctx context.Context, arg InsertAccountLib
 }
 
 const insertInvitation = `-- name: InsertInvitation :one
-INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, wish_limit_mode,
-                         wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, created_by, created_at, expires_at)
+INSERT INTO invitations (token_hash, note, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, can_live_record,
+                         live_quota_bytes, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days,
+                         created_by, created_at, expires_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11, ?12,
-        ?13, ?14, ?15)
+        ?9, ?10,
+        ?11, ?12, ?13, ?14,
+        ?15, ?16, ?17)
 RETURNING id, token_hash, note, max_rating, all_libraries, created_by, created_at, expires_at, used_at, used_by, revoked_at, can_request, wish_limit_mode, wish_movie_limit, wish_movie_days, wish_tv_limit, wish_tv_days, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes
 `
 
@@ -512,6 +514,8 @@ type InsertInvitationParams struct {
 	CanRequest       int64
 	CanLiveTv        int64
 	CanLiveTimeshift int64
+	CanLiveRecord    int64
+	LiveQuotaBytes   sql.NullInt64
 	WishLimitMode    string
 	WishMovieLimit   sql.NullInt64
 	WishMovieDays    sql.NullInt64
@@ -531,6 +535,8 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		arg.CanRequest,
 		arg.CanLiveTv,
 		arg.CanLiveTimeshift,
+		arg.CanLiveRecord,
+		arg.LiveQuotaBytes,
 		arg.WishLimitMode,
 		arg.WishMovieLimit,
 		arg.WishMovieDays,
@@ -582,8 +588,10 @@ func (q *Queries) InsertInvitationLibrary(ctx context.Context, arg InsertInvitat
 }
 
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
-INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift, invited_by, created_at, updated_at)
-VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, can_live_tv, can_live_timeshift,
+                      can_live_record, live_quota_bytes, invited_by, created_at, updated_at)
+VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7,
+        ?8, ?9, ?10, ?11, ?11)
 RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift, can_live_record, live_quota_bytes
 `
 
@@ -595,6 +603,8 @@ type InsertInvitedAccountParams struct {
 	CanRequest       int64
 	CanLiveTv        int64
 	CanLiveTimeshift int64
+	CanLiveRecord    int64
+	LiveQuotaBytes   sql.NullInt64
 	InvitedBy        sql.NullInt64
 	Now              int64
 }
@@ -610,6 +620,8 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		arg.CanRequest,
 		arg.CanLiveTv,
 		arg.CanLiveTimeshift,
+		arg.CanLiveRecord,
+		arg.LiveQuotaBytes,
 		arg.InvitedBy,
 		arg.Now,
 	)
@@ -649,6 +661,25 @@ type InsertProfileLibraryParams struct {
 
 func (q *Queries) InsertProfileLibrary(ctx context.Context, arg InsertProfileLibraryParams) error {
 	_, err := q.db.ExecContext(ctx, insertProfileLibrary, arg.ProfileID, arg.LibraryID)
+	return err
+}
+
+const insertProfilePinChanged = `-- name: InsertProfilePinChanged :exec
+INSERT INTO notifications (profile_id, kind, dedupe_key, created_at)
+VALUES (?1, 'profile_pin_changed', 'pin:' || ?2, ?2)
+ON CONFLICT (profile_id, dedupe_key) DO NOTHING
+`
+
+type InsertProfilePinChangedParams struct {
+	ProfileID int64
+	Now       int64
+}
+
+// The bell entry "Deine PIN wurde vom Hauptprofil geaendert" (concept 28 stage 5, E-28-63 (b), SM-57):
+// no title, no reference, no detail; one per change ('pin:<time>'), a second one in the same
+// millisecond is the same change.
+func (q *Queries) InsertProfilePinChanged(ctx context.Context, arg InsertProfilePinChangedParams) error {
+	_, err := q.db.ExecContext(ctx, insertProfilePinChanged, arg.ProfileID, arg.Now)
 	return err
 }
 
@@ -1290,6 +1321,26 @@ func (q *Queries) RevokePlaybackSessionsByProfile(ctx context.Context, arg Revok
 	return items, nil
 }
 
+const setAccountCanLiveRecord = `-- name: SetAccountCanLiveRecord :execrows
+UPDATE accounts SET can_live_record = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetAccountCanLiveRecordParams struct {
+	CanLiveRecord int64
+	Now           int64
+	ID            int64
+}
+
+// The switch Aufnahmen of an account, the cap of its profiles (concept 28 stage 5, 07 4.2); set by an
+// administrator. Stored on its own: it acts only with Live-TV. No trigger ties it to max_rating.
+func (q *Queries) SetAccountCanLiveRecord(ctx context.Context, arg SetAccountCanLiveRecordParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountCanLiveRecord, arg.CanLiveRecord, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setAccountCanLiveTimeshift = `-- name: SetAccountCanLiveTimeshift :execrows
 UPDATE accounts SET can_live_timeshift = ?1, updated_at = ?2 WHERE id = ?3
 `
@@ -1350,6 +1401,26 @@ func (q *Queries) SetAccountCanRequest(ctx context.Context, arg SetAccountCanReq
 	return result.RowsAffected()
 }
 
+const setAccountLiveQuota = `-- name: SetAccountLiveQuota :execrows
+UPDATE accounts SET live_quota_bytes = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetAccountLiveQuotaParams struct {
+	LiveQuotaBytes sql.NullInt64
+	Now            int64
+	ID             int64
+}
+
+// The recording quota of an account in bytes (concept 28 stage 5, E-28-39); NULL is the default quota
+// of the settings (live_config.default_quota_bytes). Set by an administrator.
+func (q *Queries) SetAccountLiveQuota(ctx context.Context, arg SetAccountLiveQuotaParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAccountLiveQuota, arg.LiveQuotaBytes, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setAccountRole = `-- name: SetAccountRole :execrows
 UPDATE accounts
 SET role = ?1,
@@ -1375,6 +1446,23 @@ func (q *Queries) SetAccountRole(ctx context.Context, arg SetAccountRoleParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setProfileCanLiveRecord = `-- name: SetProfileCanLiveRecord :exec
+UPDATE profiles SET can_live_record = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetProfileCanLiveRecordParams struct {
+	CanLiveRecord int64
+	Now           int64
+	ID            int64
+}
+
+// The switch Aufnahmen of a profile, set by the primary profile; effective only with the profile's
+// Live-TV and the account's Live-TV and Aufnahmen. It may be on beyond the account's (07 4.1, 4.2).
+func (q *Queries) SetProfileCanLiveRecord(ctx context.Context, arg SetProfileCanLiveRecordParams) error {
+	_, err := q.db.ExecContext(ctx, setProfileCanLiveRecord, arg.CanLiveRecord, arg.Now, arg.ID)
+	return err
 }
 
 const setProfileCanLiveTimeshift = `-- name: SetProfileCanLiveTimeshift :exec
@@ -1478,19 +1566,28 @@ func (q *Queries) SetProfilePlaybackPrefs(ctx context.Context, arg SetProfilePla
 const setSessionProfile = `-- name: SetSessionProfile :execrows
 UPDATE sessions SET profile_id = ?1, last_seen_at = ?2
 WHERE sessions.id = ?3 AND sessions.revoked_at IS NULL
-  AND EXISTS (SELECT 1 FROM profiles AS p WHERE p.id = ?1 AND p.account_id = sessions.account_id)
+  AND EXISTS (SELECT 1 FROM profiles AS p WHERE p.id = ?1 AND p.account_id = sessions.account_id
+                AND p.pin_hash IS ?4)
 `
 
 type SetSessionProfileParams struct {
 	ProfileID sql.NullInt64
 	Now       int64
 	ID        int64
+	PinHash   sql.NullString
 }
 
 // The device of a session is fixed at its start (PIN locks must not depend on a cookie the client
-// can drop); the profile must still exist in the session's account.
+// can drop); the profile must still exist in the session's account, and its PIN must still be the one
+// the choice was checked against (pin_hash, NULL without PIN): a PIN the primary profile replaced in
+// between is not chosen with the old one (concept 28 stage 5, E-28-63 (b), NF-5).
 func (q *Queries) SetSessionProfile(ctx context.Context, arg SetSessionProfileParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setSessionProfile, arg.ProfileID, arg.Now, arg.ID)
+	result, err := q.db.ExecContext(ctx, setSessionProfile,
+		arg.ProfileID,
+		arg.Now,
+		arg.ID,
+		arg.PinHash,
+	)
 	if err != nil {
 		return 0, err
 	}

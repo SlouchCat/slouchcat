@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -16,12 +17,15 @@ import (
 // Only an account that administers nothing has access limits: an administrator is fixed at FSK 18
 // and all libraries (ADR 0014, decision 12 f, and the table CHECK of migration 00022), because the
 // administration views read system-wide and without a profile check. For an administrator this
-// answers model.ErrAdminLimitsFixed unless only the request right and the switches «Live-TV» and
-// «Timeshift» are sent; an unknown id is model.ErrNotFound.
+// answers model.ErrAdminLimitsFixed unless only the request right, the switches «Live-TV»,
+// «Timeshift» and «Aufnahmen» and the recording quota are sent; an unknown id is model.ErrNotFound.
 //
-// The switches «Live-TV» (concept 28) and «Timeshift» (stage 4) are the caps of the account's
-// profiles and independent of the rating (A-5); turning one off runs its revocation hook after the
-// commit (WithLiveRightRevoked, WithLiveTimeshiftRevoked).
+// The switches «Live-TV» (concept 28), «Timeshift» (stage 4) and «Aufnahmen» (stage 5) are the caps
+// of the account's profiles and independent of the rating (A-5); turning one off runs its revocation
+// hook after the commit (WithLiveRightRevoked, WithLiveTimeshiftRevoked, WithLiveRecordChanged). The
+// quota (LiveQuotaBytes, 0 = the default quota of the settings, E-28-39) bounds new recordings only:
+// a lower one deletes nothing (E-28-46 (a)); a negative one is a *model.ValidationError
+// live.quotaBytes.
 func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.AccountAccessUpdate) error {
 	// The account is read inside the write transaction, so the check of the request right below and
 	// the write see the same rating (ADR 0045: the guards of migration 00086 would abort otherwise).
@@ -36,11 +40,14 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		return notFoundOr(err, "get account")
 	}
 	now := s.now().UnixMilli()
+	if q := in.LiveQuotaBytes; q != nil && *q < 0 {
+		return (&model.ValidationError{}).Add("live.quotaBytes", "invalid_value")
+	}
 	if acc.Role == model.RoleAdmin {
-		// An administrator has no access limits; only the request right (block «Wünsche») and the
-		// switches «Live-TV» and «Timeshift».
+		// An administrator has no access limits; only the request right (block «Wünsche»), the
+		// switches «Live-TV», «Timeshift» and «Aufnahmen» and the recording quota.
 		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil ||
-			(in.CanRequest == nil && in.LiveTV == nil && in.LiveTimeshift == nil) {
+			(in.CanRequest == nil && in.LiveTV == nil && in.LiveTimeshift == nil && in.LiveRecord == nil && in.LiveQuotaBytes == nil) {
 			return model.ErrAdminLimitsFixed
 		}
 		if in.CanRequest != nil {
@@ -152,8 +159,9 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	return nil
 }
 
-// setAccountLive writes the switches «Live-TV» and «Timeshift» of acc inside the transaction when
-// they are sent and differ. Each is stored on its own (07 4.1).
+// setAccountLive writes the switches «Live-TV», «Timeshift» and «Aufnahmen» of acc inside the
+// transaction when they are sent and differ, and the recording quota when it is sent (0 = NULL, the
+// default quota). Each is stored on its own (07 4.1).
 func (s *Service) setAccountLive(ctx context.Context, q *appq.Queries, acc appq.Account, in model.AccountAccessUpdate, now int64) error {
 	if on := in.LiveTV; on != nil && boolInt(*on) != acc.CanLiveTv {
 		if _, err := q.SetAccountCanLiveTv(ctx, appq.SetAccountCanLiveTvParams{CanLiveTv: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
@@ -165,20 +173,43 @@ func (s *Service) setAccountLive(ctx context.Context, q *appq.Queries, acc appq.
 			return fmt.Errorf("set live timeshift right: %w", err)
 		}
 	}
+	if on := in.LiveRecord; on != nil && boolInt(*on) != acc.CanLiveRecord {
+		if _, err := q.SetAccountCanLiveRecord(ctx, appq.SetAccountCanLiveRecordParams{CanLiveRecord: boolInt(*on), Now: now, ID: acc.ID}); err != nil {
+			return fmt.Errorf("set live record right: %w", err)
+		}
+	}
+	if quota := in.LiveQuotaBytes; quota != nil {
+		if _, err := q.SetAccountLiveQuota(ctx, appq.SetAccountLiveQuotaParams{LiveQuotaBytes: quotaColumn(quota), Now: now, ID: acc.ID}); err != nil {
+			return fmt.Errorf("set live quota: %w", err)
+		}
+	}
 	return nil
+}
+
+// quotaColumn is the stored recording quota of an account or an invitation: nil and 0 are NULL, the
+// default quota of the settings (live_config.default_quota_bytes, E-28-39).
+func quotaColumn(quota *int64) sql.NullInt64 {
+	if quota == nil || *quota == 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *quota, Valid: true}
 }
 
 // accountLiveChanged logs the changed switches of acc after the commit and runs the revocation hook
 // of the kind that went off.
 func (s *Service) accountLiveChanged(ctx context.Context, acc appq.Account, in model.AccountAccessUpdate) {
-	tv, ts := acc.CanLiveTv, acc.CanLiveTimeshift
+	before := liveSwitches{tv: acc.CanLiveTv, timeshift: acc.CanLiveTimeshift, record: acc.CanLiveRecord}
+	after := before
 	if in.LiveTV != nil {
-		tv = boolInt(*in.LiveTV)
+		after.tv = boolInt(*in.LiveTV)
 	}
 	if in.LiveTimeshift != nil {
-		ts = boolInt(*in.LiveTimeshift)
+		after.timeshift = boolInt(*in.LiveTimeshift)
 	}
-	s.liveSwitchesChanged(ctx, acc.ID, 0, acc.CanLiveTv, tv, acc.CanLiveTimeshift, ts)
+	if in.LiveRecord != nil {
+		after.record = boolInt(*in.LiveRecord)
+	}
+	s.liveSwitchesChanged(ctx, acc.ID, 0, before, after)
 }
 
 func (s *Service) rightChanged(ctx context.Context, accountID int64) {
@@ -236,7 +267,9 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 			return err
 		}
 	}
-	var after func(context.Context)
+	// In the transaction: first wishes, then live (RD-13, 07 10.6); their functions after the commit
+	// in the same order.
+	var after, liveAfter func(context.Context)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
@@ -244,6 +277,11 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 	defer func() { _ = tx.Rollback() }()
 	if s.accountDeleting != nil {
 		if after, err = s.accountDeleting(ctx, acc.ID, tx); err != nil {
+			return err
+		}
+	}
+	if s.liveAccountDeleting != nil {
+		if liveAfter, err = s.liveAccountDeleting(ctx, acc.ID, tx); err != nil {
 			return err
 		}
 	}
@@ -255,6 +293,9 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 	}
 	if after != nil {
 		after(ctx)
+	}
+	if liveAfter != nil {
+		liveAfter(ctx)
 	}
 	// The activity log keeps nothing of the account (concept 11): the trigger of migration 00031
 	// deletes its rows in the same statement, and an event written after it finds no account and is
