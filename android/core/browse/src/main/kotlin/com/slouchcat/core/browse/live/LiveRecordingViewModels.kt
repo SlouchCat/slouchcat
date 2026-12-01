@@ -351,6 +351,9 @@ class LiveRecordingViewModel(
 
     val writes = LiveRecordingWrites(viewModelScope, session, repository, ::said) { if (!_gone.value) load() }
 
+    /** LD-11 with «Diese Folge immer behalten» (stage 6). */
+    val retention = LiveRetentionDialog(writes)
+
     private fun said(message: LiveRecordingMessage) {
         if (deleting) {
             deleting = false
@@ -419,8 +422,8 @@ class LiveRecordingViewModel(
     /** «Aufnahme beenden» / «Nur stoppen, behalten». */
     fun onStop() = row?.let { writes.stop(it.id) }
 
-    /** LD-11. */
-    fun onRetention(choice: LiveRetentionSuggestion) = row?.let { writes.retention(it, choice) }
+    /** LD-11; [keep] «Diese Folge immer behalten» of a recording of a rule (stage 6, [LiveRetentionUi.keep]). */
+    fun onRetention(choice: LiveRetentionSuggestion, keep: Boolean? = null) = row?.let { writes.retention(it, choice, keep) }
 
     /** «Bis Sendungsende verlängern». */
     fun onExtend() = row?.let { writes.extend(it) }

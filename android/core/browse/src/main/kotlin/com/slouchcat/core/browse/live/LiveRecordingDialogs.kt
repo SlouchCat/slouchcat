@@ -154,9 +154,12 @@ class LiveRecordingWrites(
         }
     }
 
-    /** LD-11: another retention of [row] (with the `rev` the page saw). */
-    fun retention(row: LiveRecordingBrief, choice: LiveRetentionSuggestion) = run(row.id) { server ->
-        when (val answer = repository.update(server, row.id, LiveRecordingUpdate(rev = row.rev, retentionDays = choice))) {
+    /**
+     * LD-11: another retention of [row] (with the `rev` the page saw); since stage 6 [keep] «Diese
+     * Folge immer behalten» (`null` leaves it, [LiveRetentionUi.keep]).
+     */
+    fun retention(row: LiveRecordingBrief, choice: LiveRetentionSuggestion, keep: Boolean? = null) = run(row.id) { server ->
+        when (val answer = repository.update(server, row.id, LiveRecordingUpdate(rev = row.rev, retentionDays = choice, keep = keep))) {
             is ApiResult.Ok -> {
                 say(LiveRecordingMessage.Changed)
                 changed()
@@ -619,7 +622,7 @@ fun LiveRecording.toBrief() = LiveRecordingBrief(
     preMinutes = preMinutes, postMinutes = postMinutes, untilStopped = untilStopped, bytes = bytes, expectedBytes = expectedBytes,
     progress = progress, failReason = failReason?.let { r -> LiveRecordingBrief.FailReason.entries.firstOrNull { it.value == r.value } },
     cancelReason = cancelReason?.let { r -> LiveRecordingBrief.CancelReason.entries.firstOrNull { it.value == r.value } },
-    ruleId = ruleId, ruleKind = ruleKind, ruleName = ruleName, episodeReliable = episodeReliable,
+    ruleId = ruleId, ruleKind = ruleKind, ruleName = ruleName, episodeReliable = episodeReliable, programmeRef = programmeRef,
     warnings = warnings,
     matchState = matchState?.let { r -> LiveRecordingBrief.MatchState.entries.firstOrNull { it.value == r.value } },
     adjustedFrom = adjustedFrom, image = image, filesMissing = filesMissing, outOfStreamTracks = outOfStreamTracks,

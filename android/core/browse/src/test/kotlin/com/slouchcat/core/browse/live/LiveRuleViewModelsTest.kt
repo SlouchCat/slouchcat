@@ -3,6 +3,7 @@ package com.slouchcat.core.browse.live
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveProfileRecordings
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
+import com.slouchcat.core.api.generated.models.LiveRecordingRetention
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRetentionSuggestion
 import com.slouchcat.core.api.generated.models.LiveRuleKind
@@ -580,6 +581,78 @@ class LiveRuleViewModelsTest {
         settle()
         assertNull(other.open.value[4]?.rules)
         assertEquals(0, fake.count("list:"))
+    }
+
+    // ---- LD-11 «Diese Folge immer behalten» ----------------------------------------------------
+
+    @Test
+    fun ld11KeepsAnEpisodeOfARuleWithNAndTheDaysRest() = runTest(dispatcher) {
+        val recordings = FakeLiveRecordings(
+            mutableListOf(
+                testRecording(
+                    "ep", LiveRecordingState.COMPLETED, kind = LiveRecordingKind.RULE, start = now - DAY, ruleId = "a", ruleKind = LiveRuleKind.SERIES,
+                    ruleName = "Testserie a", retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10),
+                ),
+            ),
+            now = now,
+        )
+        val vm = LiveRecordingViewModel(ready(), recordings, "ep")
+        settle()
+        val row = (vm.state.value as Loadable.Ready).value.recording.toBrief()
+        vm.retention.open(row)
+        var ui = vm.retention.ui.value!!
+        assertTrue(ui.offersAlways)
+        assertFalse(ui.always)
+        assertEquals(10, ui.keepLast)
+        vm.retention.setAlways(true)
+        vm.retention.setDays(LiveRetentionSuggestion._7)
+        ui = vm.retention.ui.value!!
+        assertTrue(ui.daysLocked)
+        assertEquals(LiveRetentionSuggestion._0, ui.days)
+        vm.retention.save()
+        settle()
+        val sent = recordings.updates.last().second
+        assertEquals(true, sent.keep)
+        assertEquals(LiveRetentionSuggestion._0, sent.retentionDays)
+        assertEquals(LiveRecordingRetention.Mode.KEPT, recordings.rows[0].retention.mode)
+        // Opened again the switch is on; off again the N counts the episode.
+        vm.retention.open((vm.state.value as Loadable.Ready).value.recording.toBrief())
+        assertTrue(vm.retention.ui.value!!.always)
+        vm.retention.setAlways(false)
+        vm.retention.save()
+        settle()
+        assertEquals(false, recordings.updates.last().second.keep)
+        assertEquals(LiveRecordingRetention.Mode.KEEP_LAST, recordings.rows[0].retention.mode)
+    }
+
+    @Test
+    fun ld11OfOtherRecordingsSendsNoKeepUnlessAKeptOneGetsDays() = runTest(dispatcher) {
+        val recordings = FakeLiveRecordings(
+            mutableListOf(
+                testRecording("plain", LiveRecordingState.COMPLETED, start = now - DAY),
+                testRecording("kept", LiveRecordingState.COMPLETED, start = now - DAY, retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEPT)),
+            ),
+            now = now,
+        )
+        val writes = LiveRecordingWrites(this, ready(), recordings, {}) {}
+        val dialog = LiveRetentionDialog(writes)
+        dialog.open(recordings.rows[0].brief())
+        dialog.setAlways(true)
+        assertFalse(dialog.ui.value!!.offersAlways)
+        assertFalse(dialog.ui.value!!.always)
+        dialog.setDays(LiveRetentionSuggestion._30)
+        assertNull(dialog.ui.value!!.keep)
+        dialog.save()
+        settle()
+        assertNull(recordings.updates.last().second.keep)
+        assertEquals(LiveRetentionSuggestion._30, recordings.updates.last().second.retentionDays)
+        dialog.open(recordings.rows[1].brief())
+        assertNull(dialog.ui.value!!.keep)
+        dialog.setDays(LiveRetentionSuggestion._7)
+        dialog.save()
+        settle()
+        assertEquals(false, recordings.updates.last().second.keep)
+        assertEquals(LiveRecordingRetention.Mode.DAYS, recordings.rows[1].retention.mode)
     }
 
     private companion object {

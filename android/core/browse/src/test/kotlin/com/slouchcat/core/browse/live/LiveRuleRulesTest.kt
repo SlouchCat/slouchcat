@@ -139,11 +139,13 @@ class LiveRuleRulesTest {
 
     @Test
     fun theBriefOfARecordingKeepsItsRule() {
-        val whole = testRecording("r", LiveRecordingState.COMPLETED, kind = LiveRecordingKind.RULE, ruleId = "a", ruleKind = LiveRuleKind.RECURRING, ruleName = "Testzeit")
+        val whole = testRecording("r", LiveRecordingState.COMPLETED, kind = LiveRecordingKind.RULE, ruleId = "a", ruleKind = LiveRuleKind.RECURRING, ruleName = "Testzeit", programmeRef = "1-1000-0000abcd")
         val brief = whole.toBrief()
         assertEquals("a", brief.ruleId)
         assertEquals(LiveRuleKind.RECURRING, brief.ruleKind)
         assertEquals("Testzeit", brief.ruleName)
         assertEquals(true, brief.episodeReliable)
+        // «Zur Sendung» of LS-11 needs the programme of the row (contract 1.53.0).
+        assertEquals("1-1000-0000abcd", brief.programmeRef)
     }
 }
