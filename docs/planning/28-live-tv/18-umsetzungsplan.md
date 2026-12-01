@@ -544,6 +544,18 @@ Kontingent des Kontos.
 | **Verträglichkeit** | neue Vertragsfassung; `getProfileLiveUsage` ist `account` mit `x-clients: [app, tv]`; `installUpdate` nur additiv |
 | **Grösse** | **gross**, mit deinen Antworten **deutlich grösser** als in Fassung 3 (Planer, Schreiber, Teile und Lücken, Kontingent, Rechte des Hauptprofils, sechs Zuschauerseiten in drei Clients, dazu Höchstzahl, A-12, Planungen lesend, zwei neue Meldungen und die Änderung am PIN-Ersatz); ein Schnitt in zwei Releases ist möglich, falls der Pull Request zu gross wird |
 
+**So gebaut (1. Dezember 2026, Zweig `claude/live-tv-aufnahmen`, Vertrag 1.52.0, Migration 00099):** Wie oben, mit
+diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort; Einzelheiten in `docs/dev/CURRENT_STATUS.md`
+und ADR 0053): ab Werk kein Speicherort «Aufnahmen», bis du einen wählst (Z-3); im Testbetrieb nur
+`<cache>/live/recordings` (Z-2); verwaiste Dateien ohne eigene Jobart (Z-4); der Planer läuft im Aufnahmedienst,
+die tägliche Konfliktprüfung um 04:00 (Z-23); eine Sofortaufnahme beginnt am ersten Keyframe; der Schalter
+«Aufnahmen» steht nur im Web (Z-16, die Apps zeigen das Recht); feste Dauern der Sofortaufnahme fehlen (X-1). Dazu
+kamen additiv `listLiveStorageCandidates?role=`, `LiveMergePreview.scheduledMoved`, der Grund `recording`,
+`LiveRunning.recordingsActive` und die Bytes des Orts in der Übersicht. Die Messungen (V-7, `11` M-1 bis M-6, `13`
+M-4, M-6, M-7) sind gestrichen. Deine Prüfliste (1), (3), (4), (7), (10) läuft automatisch gegen den Simulator
+(`TestLiveRecordingsSim`) und den echten Server (`web/e2e/live-recordings-server.spec.ts`), (2), (5), (6), (8), (9),
+(11) in den Tests der Pakete; (12) mit den Apps. ADR 0053 ist geschrieben.
+
 ### 4.9 Stufe 6: Serien und wiederkehrende Aufnahmen
 
 **Ziel in einem Satz für dich:** Ein Profil kann eine ganze Serie oder einen festen Sendeplatz aufnehmen lassen,

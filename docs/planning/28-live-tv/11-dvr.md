@@ -1154,6 +1154,28 @@ Vorbereitung für D1 bis D3. Zeigt M-6, dass doppelte Aufnahmen häufig sind, ko
 | LTV-020.21 nicht erhaltbare Spuren | 5.1 | spezifiziert; ehrlich angezeigt (E-28-44 (a)) |
 | LTV-020.22 Umwandlung bei der Wiedergabe | 6.2 | spezifiziert |
 
+## 15a. So gebaut (Stufe 5, 1. Dezember 2026)
+
+Gebaut wie in diesem Papier, ohne alles aus Stufe 6 (Regeln, «behalte N», Folgengedächtnis). Abweichungen und
+Auslegungen der Bau-Session (nicht Marcos Wort) stehen in `docs/dev/CURRENT_STATUS.md` (Z-1 bis Z-24) und ADR 0053;
+die wichtigsten für dieses Papier:
+
+- **3.1, 3.2:** Der Planer ist ein Zeitgeber im Aufnahmedienst `internal/live/dvr`; die tägliche Konfliktprüfung
+  läuft dort um 04:00 Serverzeit und nach jedem Start (Z-23). Eine Jobart «Prüfung auf verwaiste Dateien» gibt es nicht;
+  gezählt wird täglich im Speicherort und auf «Jetzt prüfen» (Z-4, X-8).
+- **3.6, 2.2:** Eine Sofortaufnahme beginnt mit dem ersten Keyframe an der Live-Kante; die Zeit bis dahin ist keine
+  Lücke, eine vom Profil gestoppte Sofortaufnahme mit Daten ist «fertig».
+- **5.2, 5.7:** Index mit 16-Byte-Kopf und 40-Byte-Sätzen mit CRC-32; ein nicht lesbarer Rest wird aus dem TS neu
+  gebaut, höchstens 30 Sekunden beim Start (Z-8).
+- **5.4:** Die Lücke `storage_full` endet mit der Prüfung alle 30 Sekunden, nicht innert einer Bildgruppe und einer
+  Sekunde wie `AK-L-027` (b) verlangt (Widerspruch gemeldet).
+- **7:** Wie gebaut; das Hauptprofil löscht auch über `deleteLiveRecordings` nur Aufnahmen nach A-12, jede andere
+  Anfrage ohne Recht ist dasselbe 404.
+- **10:** Ab Werk kein Ort (Z-3), Marker `.slouchcat-live-store` (Z-15); die Bibliothek lehnt den Ort und jeden Ordner
+  darüber oder darunter als Wurzel ab. Geschlossene Teile ohne Datei bemerkt der Server erst beim Abspielen.
+- **12:** `stop_grace_period: 30s` in `deploy/compose.yaml`, `deploy/compose.live.yaml` mit `RECORDINGS_DIR` als
+  `/recordings`; beim Signal hält zuerst der Planer an, dann schliessen die Schreiber ihre Teile.
+
 ## 16. Änderungen gegenüber der vorigen Fassung
 
 Fassung 1 → 2 (Konsolidierung 1; Grundlage `04` Fassung 3 Abschnitte 13.4, 14, 15, `07-datenmodell.md`,

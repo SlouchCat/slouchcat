@@ -745,6 +745,85 @@ ein Nicht-Ziel.
   («Ja, mergen») nach `main` gemergt. Der Merge bringt nur Dokumente und Mockups: kein Code, keine Migration,
   kein Vertrag, kein Release.
 
+- **Stufe 5 «Aufnahmen»: Server gebaut und verdrahtet, Web gebaut, Apps im Bau (1. Dezember 2026, Zweig
+  `claude/live-tv-aufnahmen`, gestapelt auf Stufe 4; Vertrag 1.52.0 additiv, Migration 00099, ADR 0053), nur gegen
+  den Simulator und einen nachgestellten freien Platz geprüft; kein Versionscommit, kein `task ci`, nicht gepusht:**
+  Sofort-, Einzel- und manuelle Aufnahme in Originalqualität (TS-Teile mit Index, Lücken mit Zeit und Grund,
+  Wiederherstellung beim Start), Planer im Aufnahmedienst ohne Jobart, Kontingent 20 GB je Konto, Höchstzahl ab Werk
+  leer, Aufbewahrung und Löschen (`livetv.dvr.retention`, `livetv.dvr.purge`), Speicherort «Aufnahmen» mit Marker und
+  ohne Ausweichen, Einsicht des Hauptprofils mit A-12, Recht «Aufnahmen», PIN-Ersatz, Meldungen in Glocke und
+  Kanälen, EPG-Abgleich und Senderpflege der Termine, Wiedergabe einer Aufnahme als Live-Sitzung, LS-08 bis LS-14,
+  LS-10, LD-01 bis LD-11 und die Verwaltung (LA-01, LA-12, LA-14, LA-16, LA-21 bis LA-28) im Web. Pakete P1 bis P15
+  laut `docs/planning/28-live-tv/18-umsetzungsplan.md` Stufe 5; P16 (20 Sprachen), P17 bis P19 (Apps) laufen noch.
+  - **Verdrahtung (P12):** `cmd/slouchcat/live.go` baut den Ort «Aufnahmen» (`storage.NewRecordings`, Testbetrieb,
+    Medienwurzeln, `Notifier`, Belegung je Konto aus dem Aufnahmedienst), die Schreiber (`dvr.NewRecorder` auf dem
+    Byte-Budget der Stromverwaltung, `live.Service.SetRecorder`) und den Aufnahmedienst (`dvr.NewService` mit
+    Programm über `epg.RecordingProgrammes`, Zone des Servers, `Rights.Blocked`, `Sessions.EndRecording`,
+    Ein-Strom-Betrieb und Bildgruppe aus der Stromverwaltung, Testbetrieb), gibt die Aufnahmen den Sitzungen
+    (`Sessions.WithRecordings`), der Startseite (`Viewer.WithHomeCounts`), den Rechten (`Rights.WithRecordings`),
+    dem EPG-Abgleich (`reminder.OnReconcile`), den Grabsteinen des Katalogs (`ChannelGone`), auth
+    (`WithLiveRecordChanged`, `WithLiveProfileDeleting`, `WithLiveAccountDeleting`, `WithProfilePinReplaced` →
+    `Sessions.EndProfile`) und der Verwaltung (`AdminOptions.Recordings`, `.Recorder`, `.RecordingStorage`,
+    `.TimeZone`); `main.go` gibt der Bibliothek die Ordner des Orts (`library.WithLiveRecordingRoots`, AK-L-148) und
+    der API die vier Dienste. `Start` repariert die Schreiber vor dem Planer; beim Signal hält zuerst der Planer an,
+    dann schliessen die Schreiber ihre Teile. Der Katalog nennt laufende Aufnahmen je Quelle und Sender
+    (`LiveRunning.recordings`) und die Spuren ausserhalb des TS der laufenden Senderquelle (LA-06).
+    `TestNewLiveTVWiresTheRecordings` belegt jede Stelle (34 Mutationen, alle rot). Die Attrappe
+    `liverecordingfake_test.go` ist gelöscht; die Fixture des Vertrags läuft mit den echten Diensten.
+  - **Vertragsnachträge (P12, additiv):** `listLiveStorageCandidates?role=` (sonst im Testbetrieb kein Ort
+    «Aufnahmen» wählbar), `LiveMergePreview.scheduledMoved` und der Grund `recording` beim Zusammenführen (`08` 3.8),
+    `LiveRunning.recordingsActive` (eine laufende Aufnahme an einem Sender nur als «läuft», SM-45; die Quelle behält
+    die Zahl, `11` 12), `LiveResources.recordingStorageBytes` und `recordingStorageLimitBytes` (StorageMeter von LA-01,
+    `15` 3.1 Punkt 7; das Web folgt). Im Web: Kandidaten je Rolle, die Rückfragen vor dem Ausblenden eines Senders
+    und dem Entfernen einer Quelle nennen laufende Aufnahmen, die Zusammenfassung des Zusammenführens die Termine.
+  - **Korrekturen beim Querschnitt (P12):** `deleteLiveRecordings` ohne Recht ist dasselbe 404 statt einer Liste
+    übersprungener Kennungen (RT-12); eine Sofortaufnahme beginnt mit dem ersten Keyframe, die Zeit des Verbindens ist
+    keine Lücke mehr (vorher war jede gestoppte Sofortaufnahme «unvollständig», gegen `11` 3.6); `dvrtest` steht in
+    der Release-Prüfung und in der depguard-Regel.
+  - **Prüfwege (P12):** `live_recordings_cross_test.go` (403 an den Operationen des Orts ohne Änderung, Matrix SM-37
+    und A-12 je Objekt und Anfragendem mit einem 404-Körper, keine Antwort der Verwaltung nennt Titel oder Profil),
+    `live_recordings_sim_livetest_test.go` (Termin nimmt ohne Anfrage auf, Sofortaufnahme läuft und ist nicht
+    löschbar, Abspielen als VOD-Liste, Kontingent voll 507, Löschen beendet die Wiedergabe mit 410 und der Purge
+    entfernt die Dateien, PIN-Ersatz beendet Live unter 10 s), `web/e2e/live-recordings-server.spec.ts` (echter
+    Server im Testbetrieb mit Simulator, Chromium und die Tastaturtests in Firefox), der eingefrorene Stand
+    `testdata/db/livetv-aufnahmen.sql`, `TestComposeLiveRecordings` und `scripts/live-selfcheck.sh` mit 108 Tests der
+    Stufe 5.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-24:** Z-1 Stufe-6-Werte nur in
+    den geschlossenen Listen der DB, im Vertrag nur Werte mit Erzeuger; Z-2 im Testbetrieb nur `<cache>/live/recordings`;
+    Z-3 kein Werksort; Z-4 verwaiste Dateien ohne eigene Jobart; Z-5 Reservierung 2 min vor dem Schreibbeginn; Z-6
+    Reservierung im Ein-Strom-Betrieb gilt gegen neue Zuschauer anderer Sender; Z-7 manuelle Aufnahme ohne Angabe ohne
+    Vor- und Nachlauf; Z-8 Indexformat mit fester Satzlänge und Prüfsumme; Z-9 manuelle Aufnahme höchstens 24 h; Z-10
+    Ende einer Aufnahme-Wiedergabe nach 15 min ohne Segment; Z-11 Schwelle «gesehen» wie `playback`; Z-13 Gründe
+    `source_removed`/`source_rejected` aus `07`; Z-14 Prüfungen für Sender mit Termin in 24 h; Z-15 Marker
+    `.slouchcat-live-store`; Z-16 Schalter «Aufnahmen» nur im Web (Abstrich gegen `14` LS-21 und E-28-01 (c)); Z-17
+    `outOfStreamTracks` nur für Untertitel; Z-18 genau zwei neue Jobarten; Z-19 ohne Hülle nur der Direktweg; Z-20 ein
+    PR; Z-21 der PIN-Ersatz beendet nur Live; Z-22 Endgrund `revoked`; Z-23 tägliche Konfliktprüfung um 04:00
+    Serverzeit im Planer; Z-24 Fehlschlag `storage_missing` vor dem Haltegrund. Z-12 (10 s Wartefrist beim
+    Profillöschen) ist Konzept, keine Auslegung. Dazu die Auslegungen der Pakete in ihren Übergaben, aus P12: der
+    Ordner des Orts wird auch darüber als Bibliothekswurzel abgelehnt; eine Sofortaufnahme beginnt am ersten Keyframe;
+    der Ein-Strom-Betrieb und die Bildgruppe kommen aus der Stromverwaltung (Quelle der ersten nutzbaren Senderquelle).
+  - **Widersprüche, an Marco gemeldet, nicht anders gebaut:** X-1 feste Dauern der Sofortaufnahme (`08` gegen `11`,
+    `14`), X-2 `AK-L-092` (1), X-3 Zähler von `AK-L-361`, X-4 Zahl der Jobarten in `AK-L-288`, X-6 Film und Radio beim
+    PIN-Ersatz, X-7 Tonspur ausserhalb des TS, X-8 Jobart «Prüfung auf verwaiste Dateien»; dazu aus den Paketen
+    `AK-L-027` (b) (Lückenende nach Platz innert 1 s gegen die Prüfung alle 30 s), `cancelled` mit Daten zählt nicht
+    zum Kontingent (`07` gegen `11`), keine Meldungsart «Sender weg» (`07` 10.4 gegen 3.11) und `quota_full` beim
+    Verlängern einer laufenden Aufnahme (E-28-46 (a)). Neu aus P12: Der Eintrag «gelöscht» in der Glocke nennt «das
+    Hauptprofil» wie `07` 3.11; `14` LS-23 zeigt im Beispiel den Namen («Anna hat … gelöscht»), der Vertrag hat
+    dafür kein Feld.
+  - **Not covered (kein Tor):** Messungen nach `perf/28-live-tv.md`; `AK-L-149`, `-303`, der Messwert von `-144`;
+    echte Netzspeicher, echte volle Datenträger, echte Anbieter mit Muster B, Begleitdatei für Spuren ausserhalb des
+    TS, Zeitzonen auf CT, Geräteteile von `-192`, `-195`, `-296`, `-297`; Safari, iPhone, iPad; Schalter «Aufnahmen»
+    in den Apps (Z-16); alles aus Stufe 6; `minutes` der Sofortaufnahme (X-1); der Tonteil von `AK-L-370` (X-7); ein
+    echtes `SIGKILL`; das Bild einer Aufnahme im Browser (die Kanäle des Simulators sind synthetisch, LS-10 ist bis zur
+    Sitzung und ihrer Liste geprüft). Ohne Vertragsfeld weggelassen und hier als Not covered geführt: Spitze
+    gleichzeitiger Aufnahmen (LA-01), Speicher je Eingang (LA-12), Fehlerzahl je Konto (LA-16), Kontingentwarnung je
+    Konto in der Übersicht (LA-01), Zielqualität der Kachel «Private Aufnahme» (LA-21), die Aufnahme-Marke in den
+    Zellen des Rasters (`14` 4.1 verlangt sie, `08` gibt `LiveProgrammeBrief` kein `mine`), «Trotzdem behalten» und
+    «Behalten» in LS-12 (Handlung ohne Serveraufruf, P14) und der Hinweis zur Programmänderung in LD-01. Geschlossene
+    Teile ohne Datei bemerkt der Server erst beim Abspielen (`AK-L-227` nur zum Teil).
+  - **Offen vor dem PR:** P16 (20 Sprachen), P17 bis P19 (Apps), Reviews, Versionscommit 1.52.0, `task ci`
+    (Koordinator), dev mit `--keep-data` und deine Prüfliste (`18` 4.8).
+
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-3`. Stufe 3 von Konzept 29 «Drei Umgebungen»

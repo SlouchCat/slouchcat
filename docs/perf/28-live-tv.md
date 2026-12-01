@@ -97,6 +97,19 @@ gestrichen und **nicht gemessen**.
 | Umschalten bis der alte Puffer gelöscht ist | unter 2 s (Grenze von `AK-L-010`) | `TestLiveTimeshiftSim`, e2e (3) | P9 |
 | Tests der API ohne Simulator mit dem echten Speicherort in der Fixture | `-run 'TestLive\|TestContract\|TestBinary\|TestXClients\|TestSandbox'` 44,7 s | ein Lauf ohne `-race` | P9 |
 
+### Stufe 5 «Aufnahmen» (Zweig `claude/live-tv-aufnahmen`)
+
+Wie oben: Werte, die beim Bau angefallen sind, auf Marcos Rechner gegen den Simulator und einen nachgestellten freien
+Platz, kein Tor. V-7, `11` M-1 bis M-6, `13` M-4, M-6, M-7 und `05` M-14, M-22 sind gestrichen und **nicht gemessen**;
+ebenso `AK-L-149` (Pünktlichkeit als Messlauf), `AK-L-303` (Last 2 h auf SSD und NAS) und der Messwert in `AK-L-144`
+(Neuaufbau je GB).
+
+| Wert | Ergebnis | Wie gemessen | Paket |
+|---|---|---|---|
+| Ende zu Ende gegen den Simulator (Termin, Sofortaufnahme, Abspielen, Kontingent, Löschen, PIN-Ersatz) | 37 s ohne `-race` | `go test -tags livetest ./internal/api -run TestLiveRecordingsSim` | P12 |
+| e2e gegen den echten Server mit Simulator im Testbetrieb | 6 Tests in 21,5 s (Chromium), mit Firefox 8 Tests in 37,5 s | `task e2e:quick -- --project=firefox e2e/live-recordings-server.spec.ts`, Port 9497 | P12 |
+| PIN-Ersatz bis zum Ende der Live-Wiedergabe | unter 10 s (Grenze der Prüfliste) | `TestLiveRecordingsSim` | P12 |
+
 **Nicht gemessen (Not covered):** Umschaltzeiten nach `05` Abschnitt 8 mit Median und Streuung gegen echte Quellen
 (Stufe 3 hat nur die Haken), 20 Clients 30 Minuten (`13` M-3), Umschaltlast über die API, RSS je FFmpeg und Backend
 (QSV, NVENC), Langläufe (72 Stunden, 7 Tage), 100'000 Einträge, Reverse-Proxy auf CT 190, Geräte (Pixel, TV, Safari);

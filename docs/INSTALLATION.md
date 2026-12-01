@@ -577,6 +577,45 @@ weiter.
 Nach dem Auffrischen von test oder dev aus einer Datenbankkopie ohne Cache steht der Ort auf «fehlt»; richte ihn
 unter Speicher mit «Hier neu einrichten» wieder ein.
 
+### Aufnahmen von Live-TV (ab 1.52.0, freiwillig)
+
+Wer das Recht «Aufnahmen» hat (ab Werk wie «Live-TV»; Verwaltung → Konten und im Profil), kann Sendungen privat
+aufnehmen: sofort im Player, aus dem Programm oder mit Sender und Zeit. Die Aufnahmen gehören dem Profil; das
+Hauptprofil sieht und löscht nur die Aufnahmen von Profilen mit Altersgrenze. Ab Werk ist **kein Speicherort**
+eingerichtet; solange nimmt der Server nichts auf, und die Übersicht von Live-TV sagt es.
+
+**Einen Ordner einbinden.** Aufnahmen brauchen einen eigenen, beschreibbaren Ordner, **nicht** im Medienordner und
+nicht im Cache. Lege ihn auf dem Rechner an, mit demselben Benutzer wie der Server (`PUID:PGID`), und trage ihn in
+`.env` ein:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.live.yaml
+RECORDINGS_DIR=/srv/slouchcat/recordings
+```
+
+`compose.live.yaml` liegt bei den übrigen Compose-Dateien des Releases. Nach `docker compose up -d` wählst du
+unter Verwaltung → Live-TV → Aufnahmen und Speicher bei «Aufnahmen» den Ordner `/recordings`. Der Server legt dort
+die Markerdatei `.slouchcat-live-store` an und prüft sie jede Minute. Fehlt sie (Datenträger nicht eingehängt), gilt
+der Ort als «fehlt»: Laufende Aufnahmen bekommen eine Lücke, fällige schlagen fehl, und Slouchcat schreibt **nirgends
+sonst** hin. Als Bibliothek lässt sich der Ordner nicht einrichten.
+
+**Wie viel Platz?** Rund **3,6 GB je Stunde bei 8 Mbit/s** (HD), 1,8 GB bei 4 Mbit/s. Jedes Konto hat ab Werk ein
+**Kontingent von 20 GB** (Verwaltung → Live-TV → Aufnahmen; je Konto änderbar); ist es voll, läuft eine laufende
+Aufnahme zu Ende, die nächste wird abgelehnt und gemeldet, gelöscht wird nichts. Daneben bleibt auf dem Datenträger
+eine **Reserve** frei, der grössere Wert aus 20 GB und 5 %; eine Grenze «insgesamt höchstens» ist frei wählbar. Ein
+Laufwerk, das schlafen geht oder hängt, kostet Lücken; mit Netzlaufwerken (SMB, NFS) ist Stufe 5 nicht geprüft.
+
+**Stoppen und Aktualisieren.** `compose.yaml` gibt dem Server beim Stoppen **30 Sekunden** (`stop_grace_period`):
+Er schliesst die Teile laufender Aufnahmen und setzt sie nach dem Start mit einer Lücke fort. Ein Update aus der
+Verwaltung fragt nach, solange Aufnahmen laufen oder in den nächsten 15 Minuten beginnen.
+
+**Sicherung.** Das Archiv der Verwaltung enthält die Angaben der Aufnahmen (Titel, Zeiten, Lücken), **nicht ihre
+Dateien**. Sichere den Ordner der Aufnahmen bei Bedarf selbst. Fehlen nach einer Wiederherstellung die Dateien,
+merkt der Server das bei offenen Teilen beim Start und bei abgeschlossenen erst beim Abspielen («Dateien fehlen»).
+
+**Testinstanzen:** Im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) ist der einzige Ort `/cache/live/recordings`; einen
+anderen Ordner lehnt der Server ab. Nach dem Auffrischen von test oder dev richte ihn dort neu ein.
+
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die
@@ -639,6 +678,8 @@ Einstellungen, **keine Mediendatei**. Zwei Fassungen:
 
 Die Archive liegen unter `config/backups`. Kopiere sie regelmässig irgendwo anders hin — ein Archiv
 auf derselben Platte hilft nicht, wenn die Platte ausfällt.
+
+**Aufnahmen von Live-TV sind nie im Archiv**, nur ihre Angaben (ab 1.52.0, siehe «Aufnahmen von Live-TV»).
 
 **Programmdaten von Live-TV sind nie im Archiv** (`epg.db` beziehungsweise `config/live-epg.db`, ab 1.49.0): Sie kommen
 nach einer Wiederherstellung von den EPG-Quellen wieder, sobald diese laufen. Eine Sicherung ohne Schlüssel behält
