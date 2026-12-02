@@ -6,8 +6,8 @@ import styles from './Live.module.css';
 
 /**
  * The summary rows «n Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe» (12 4.5, LA-02,
- * LA-04): counted per network (/24, /64) and port, never a single address, never a state of the
- * target (nothing connected to it, so there is no oracle).
+ * LA-04): counted per network (/28, /124 since the ninth addendum to question 37) and port, never a
+ * single address, never a state of the target (nothing connected to it, so there is no oracle).
  */
 export function LocalNotAllowedRows({ rows }: { rows: readonly LiveLocalNotAllowed[] }) {
   const { t, i18n } = useTranslation();

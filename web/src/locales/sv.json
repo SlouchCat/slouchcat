@@ -3606,7 +3606,7 @@
           "check": "Välj ”{{check}}” och sedan ”{{take}}”.",
           "save": "Bekräfta tillståndet och välj ”{{save}}”.",
           "interface": "Välj nedan, vid ”{{field}}”, det gränssnitt som strömmen kommer in på.",
-          "group": "Ange en multicastgrupp från ett av de här nätverken. Med ”{{wide}}” omfattar ett mål flera på varandra följande grupper, högst {{prefix}}, och vid behov ett intervall på högst {{ports}} intilliggande portar.",
+          "group": "Ange en multicastgrupp från ett av de här nätverken, eller med ”{{wide}}” hela nätverket på en rad ({{prefix}}), vid behov med ett intervall på högst {{ports}} intilliggande portar.",
           "sender": "Ange avsändaradressen som strömmen kommer från, ur ett av de här nätverken.",
           "port": "Använd porten på samma rad och mottagning via UDP eller RTP.",
           "checkWide": "Välj ”{{check}}”. För ett nätverk ger du sedan den andra bekräftelsen. Välj därefter ”{{take}}”.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Många grupper",
-          "size": "Ett /24-nätverk består av 16 /28-nätverk. Deras sista tal börjar på 0, 16, 32 och så vidare upp till 240.",
-          "each": "Varje /28-nätverk är ett eget mål med en egen andra bekräftelse. Använd bara de nätverk som du verkligen behöver.",
-          "limit": "Fler än {{max}} mål per källa går inte. Med en port täcker de exakt ett /24-nätverk.",
-          "ports": "Ett mål kan också omfatta ett intervall på högst {{ports}} intilliggande portar. Då täcker de {{max}} målen samma /24-nätverk med alla portar i det intervallet. För ett andra /24-nätverk eller för portar som ligger längre isär finns inget mål kvar.",
+          "each": "Varje rad är ett /28-nätverk (/124 för IPv6) och passar exakt i ett mål med en egen andra bekräftelse. Använd bara de nätverk som du verkligen behöver.",
+          "limit": "Fler än {{max}} mål per källa går inte, alltså högst {{max}} sådana nätverk med en port vardera.",
+          "ports": "Ett mål kan också omfatta ett intervall på högst {{ports}} intilliggande portar. Portar som ligger längre isär behöver ett mål till för samma nätverk.",
           "rate": "”{{check}}” fungerar högst {{max}} gånger per minut. Med fler nätverk väntar du en minut efter {{max}} kontroller innan du kontrollerar nästa.",
-          "v6": "För IPv6 visar Slouchcat /64-nätverk. Ett mål omfattar högst ett /124-nätverk, alltså 16 adresser. Därför täcker inte ens {{max}} mål någonsin ett helt /64-nätverk. Använd bara de grupper eller små nätverk som du verkligen behöver."
+          "proposal": "Med ”{{free}}” föreslår Slouchcat de här nätverken själv; en bekräftelse godkänner alla."
         },
         "limitTitle": "Alla {{max}} mål för den här källan används",
         "limitBody_one": "{{number}} kanal ligger fortfarande utanför dem och förblir blockerad. Slouchcat tillåter inte fler mål för en källa.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} med {{ports}}",
         "ownGroup_other": "{{count}} med {{ports}}",
         "takeSingle": "Använd som mål",
-        "takeNewSingle": "Använd ny adress"
+        "takeNewSingle": "Använd ny adress",
+        "proposal": {
+          "title": "Tillåt fasta mål för ”{{name}}”",
+          "intro": "För de blockerade posterna i den här källan föreslår Slouchcat /28-nätverk (IPv6 /124) med en port vardera, aldrig en enskild adress och aldrig ett portintervall. Slouchcat har inte anslutit till något för att beräkna förslaget.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; därefter {{after}} av {{max}} mål.",
+          "networks_one": "{{number}} nätverk",
+          "networks_other": "{{number}} nätverk",
+          "entries_one": "{{number}} post",
+          "entries_other": "{{number}} poster",
+          "targetsTitle": "Föreslagna nätverk",
+          "uncoveredTitle": "Inte täckt",
+          "uncovered_one": "{{number}} post ligger i ett nätverk som förslaget inte täcker.",
+          "uncovered_other": "{{number}} poster ligger i nätverk som förslaget inte täcker.",
+          "withoutNetwork_one": "{{number}} post har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för den.",
+          "withoutNetwork_other": "{{number}} poster har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för dem.",
+          "uncoveredRows": "Nätverk och orsaker",
+          "moreRows": "Högst {{number}} nätverk visas, de med flest poster; alla räknas.",
+          "manualHint": "Det som förslaget inte täcker anger du för hand under ”{{panel}}”, till exempel som enskilda adresser.",
+          "manual": "Ange mål för hand",
+          "accept": "Godkänn förslaget",
+          "wideConfirm": "Jag tillåter {{networks}} med totalt {{addresses}}, vart och ett med en port. Kanallistan för den här källan får då kontakta varje enhet i de här nätverken på de här portarna, även utan att du märker det.",
+          "changed": "Källans mål eller blockerade poster har ändrats under tiden. Slouchcat har beräknat förslaget på nytt: kontrollera det och bekräfta en gång till.",
+          "expired": "Ett förslag gäller i {{minutes}} minuter och bara en gång. Slouchcat har beräknat det på nytt: kontrollera det och bekräfta en gång till.",
+          "done_one": "{{number}} nätverk tillåtet för ”{{name}}”.",
+          "done_other": "{{number}} nätverk tillåtna för ”{{name}}”.",
+          "reason": {
+            "limit": "Gränsen på {{max}} mål per källa är nådd."
+          },
+          "empty": {
+            "nothing": "Inget att föreslå: ingen post i den här källan väntar på att tillåtas.",
+            "full": "Inget att föreslå: källan har redan alla {{max}} mål. För ett nätverk till återkallar du först ett mål som du inte behöver.",
+            "refused": "Inget att föreslå: inget väntande nätverk kan tillåtas i sin helhet. Orsakerna står nedan.",
+            "noNetwork": "Inget att föreslå: de väntande posterna har ingen adress. Ange enheten för hand."
+          }
+        }
       },
       "refresh": {
         "byHand": "bara manuellt",

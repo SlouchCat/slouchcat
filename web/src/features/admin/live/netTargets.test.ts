@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
 import {
   draftsOfTargets,
+  emptyProposal,
   hostOf,
   interfaceRefused,
   inNetwork,
@@ -19,10 +20,17 @@ import {
   waitingRowsByKind,
   waitingSuggestion,
   portAdvice,
+  proposalRetry,
+  uncoveredText,
   writeOfTargets,
   type NetTargetDraft,
 } from './netTargets';
-import type { LiveLocalNotAllowed, LiveNetTarget, LiveSource } from './types';
+import type {
+  LiveLocalNotAllowed,
+  LiveNetTarget,
+  LiveNetTargetProposal,
+  LiveSource,
+} from './types';
 
 const nas: LiveNetTarget = {
   id: 7,
@@ -96,13 +104,21 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
     expect(needsTargets(attention(5, true, false))).toBe(false);
   });
 
-  it('suggests port and protocol only for exactly one row, never an address', () => {
-    const http = { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 } as const;
-    const udp = { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 } as const;
+  it('suggests port and protocol only when every row has the same, never an address', () => {
+    const http = { network: '192.168.1.16/28', port: 9981, scheme: 'http', entries: 12 } as const;
+    const udp = { network: '239.10.1.0/28', port: 5000, scheme: 'udp', entries: 3 } as const;
     expect(waitingSuggestion([http])).toEqual({ port: '9981', protocol: 'tcp' });
     expect(waitingSuggestion([udp])).toEqual({ port: '5000', protocol: 'udp' });
     expect(waitingSuggestion([http, udp])).toBeUndefined();
     expect(waitingSuggestion([])).toBeUndefined();
+    // Several networks /28 of one list on the same port (ninth addendum to question 37).
+    const next = { ...udp, network: '239.10.1.16/28' };
+    expect(waitingSuggestion([udp, next])).toEqual({ port: '5000', protocol: 'udp' });
+    expect(waitingSuggestion([udp, { ...next, port: 5001 }])).toBeUndefined();
+    expect(waitingSuggestion([udp, { ...next, scheme: 'rtp' }])).toEqual({
+      port: '5000',
+      protocol: 'udp',
+    });
   });
 
   it('tells a multicast group from a single sender by the shown network', () => {
@@ -112,11 +128,11 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
       entries: 1,
       ...(scheme ? { scheme } : {}),
     });
-    const http = row('192.168.1.0/24', 'http');
-    const none = row('192.168.3.0/24');
-    const group = row('233.252.0.0/24', 'rtp');
-    const group6 = row('ff0e::/64', 'udp');
-    const sender = row('192.168.2.0/24', 'udp');
+    const http = row('192.168.1.16/28', 'http');
+    const none = row('192.168.3.0/28');
+    const group = row('233.252.0.0/28', 'rtp');
+    const group6 = row('ff0e::db8:0:0/124', 'udp');
+    const sender = row('192.168.2.32/28', 'udp');
     expect(waitingRowsByKind([sender, group, http, group6, none])).toEqual([
       { kind: 'http', rows: [http, none] },
       { kind: 'multicast', rows: [group, group6] },
@@ -126,7 +142,7 @@ describe('channels that wait for a confirmation (contract 1.50.0)', () => {
   });
 
   it('misses the interface only for UDP and RTP, waiting or confirmed', () => {
-    const udp = { network: '233.252.0.0/24', port: 5510, scheme: 'udp', entries: 3 } as const;
+    const udp = { network: '233.252.0.0/28', port: 5510, scheme: 'udp', entries: 3 } as const;
     expect(missesInterface(undefined, [{ protocol: 'udp' }], [])).toBe(true);
     expect(missesInterface('', [], [udp])).toBe(true);
     expect(missesInterface('eth0', [{ protocol: 'udp' }], [udp])).toBe(false);
@@ -292,17 +308,19 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
 });
 
 describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
-  it('knows whether an address lies in a /24 or a /64', () => {
+  it('knows whether an address lies in a /28 or a /124 (the rows since the ninth addendum)', () => {
+    expect(inNetwork('233.252.0.15', '233.252.0.0/28')).toBe(true);
+    expect(inNetwork('233.252.0.16', '233.252.0.0/28')).toBe(false);
+    expect(inNetwork('ff0e::db8:0:f', 'ff0e::db8:0:0/124')).toBe(true);
+    expect(inNetwork('ff0e::db8:0:10', 'ff0e::db8:0:0/124')).toBe(false);
+    expect(inNetwork('ff0e::10', '233.252.0.0/28')).toBe(false);
+    expect(inNetwork('not an address', 'ff0e::/124')).toBe(false);
+    // A wider network still works, as an older server sends it.
     expect(inNetwork('233.252.0.240', '233.252.0.0/24')).toBe(true);
-    expect(inNetwork('233.252.1.0', '233.252.0.0/24')).toBe(false);
-    expect(inNetwork('ff0e::db8:0:10', 'ff0e::/64')).toBe(true);
-    expect(inNetwork('ff0e:0:0:1::10', 'ff0e::/64')).toBe(false);
-    expect(inNetwork('ff0e::10', '233.252.0.0/24')).toBe(false);
-    expect(inNetwork('not an address', 'ff0e::/64')).toBe(false);
   });
 
   const row: LiveLocalNotAllowed = {
-    network: '233.252.0.0/24',
+    network: '233.252.0.0/28',
     port: 5520,
     scheme: 'udp',
     entries: 12,
@@ -337,55 +355,42 @@ describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
     },
   });
 
-  it('names the range of the targets lacking the port, and «all» only when they take the /24', () => {
+  it('names the range of the targets lacking the port, and «all» only when they take the /28', () => {
+    // Only the /28 of the row is its network: the other 15 targets lie beside it.
     const all = Array.from({ length: 16 }, (_, index) => stored(index, 5510));
     expect(portAdvice(row, all)).toEqual({
-      groups: [{ portFrom: 5510, portTo: 5510, count: 16, range: { from: 5510, to: 5520 } }],
-      lacking: 16,
+      groups: [{ portFrom: 5510, portTo: 5510, count: 1, range: { from: 5510, to: 5520 } }],
+      lacking: 1,
       covered: true,
     });
     // A target that holds the port already is not one to replace.
-    expect(portAdvice(row, [stored(0, 5510, 5520), stored(1, 5510)])).toMatchObject({
+    expect(portAdvice(row, [stored(0, 5510, 5520), single(0, 5510)])).toMatchObject({
       groups: [{ count: 1, range: { from: 5510, to: 5520 } }],
       lacking: 1,
-      covered: false,
+      covered: true,
     });
   });
 
-  it('does not take 16 single addresses or one /28 for the whole /24', () => {
+  it('does not take 15 single addresses for the whole /28', () => {
+    // .1 to .16: fifteen lie in 233.252.0.0/28, .0 of it is not among them.
     const singles = Array.from({ length: 16 }, (_, index) => single(index, 5510));
-    expect(portAdvice(row, singles)).toMatchObject({ lacking: 16, covered: false });
-    // One /28 here, 15 targets in another network: one target lacks the port, the rest is open.
-    const elsewhere = Array.from({ length: 15 }, (_, index) => ({
-      ...stored(index + 1, 5510),
-      target: {
-        ...(stored(index + 1, 5510) as { target: LiveNetTarget }).target,
-        address: `233.252.${index + 1}.0`,
-      },
-    })) as NetTargetDraft[];
-    expect(portAdvice(row, [stored(0, 5510), ...elsewhere])).toMatchObject({
-      lacking: 1,
-      covered: false,
-    });
+    expect(portAdvice(row, singles)).toMatchObject({ lacking: 15, covered: false });
   });
 
-  it('takes the whole /24 from the saved targets when given: a revoked one still holds its channels', () => {
-    const all = Array.from({ length: 16 }, (_, index) => stored(index, 5510));
-    expect(portAdvice(row, all.slice(1))).toMatchObject({ lacking: 15, covered: false });
-    expect(portAdvice(row, all.slice(1), all)).toMatchObject({ lacking: 15, covered: true });
+  it('takes the whole /28 from the saved targets when given: a revoked one still holds its channels', () => {
+    const saved = [stored(0, 5510), single(0, 5510)];
+    expect(portAdvice(row, [single(0, 5510)])).toMatchObject({ lacking: 1, covered: false });
+    expect(portAdvice(row, [single(0, 5510)], saved)).toMatchObject({ lacking: 1, covered: true });
   });
 
   it('forms a range per group of ports; «too far» only for a group that needs more than 16', () => {
-    const mixed = [
-      ...Array.from({ length: 15 }, (_, index) => stored(index, 5510)),
-      stored(15, 5530),
-    ];
+    const mixed = [stored(0, 5510), single(0, 5510), single(1, 5530)];
     expect(portAdvice(row, mixed)).toEqual({
       groups: [
-        { portFrom: 5510, portTo: 5510, count: 15, range: { from: 5510, to: 5520 } },
+        { portFrom: 5510, portTo: 5510, count: 2, range: { from: 5510, to: 5520 } },
         { portFrom: 5530, portTo: 5530, count: 1, range: { from: 5520, to: 5530 } },
       ],
-      lacking: 16,
+      lacking: 3,
       covered: true,
     });
     expect(portAdvice({ ...row, port: 6000 }, [stored(0, 5510)])?.groups).toEqual([
@@ -393,15 +398,12 @@ describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
     ]);
     expect(portAdvice(row, [stored(0, 5510, 5525)])).toBeUndefined();
     // Targets of another network or over HTTP are not the row's.
-    expect(portAdvice({ ...row, network: '233.252.1.0/24' }, [stored(0, 5510)])).toBeUndefined();
+    expect(portAdvice({ ...row, network: '233.252.0.16/28' }, [stored(0, 5510)])).toBeUndefined();
     expect(portAdvice({ ...row, scheme: 'http' }, [stored(0, 5510)])).toBeUndefined();
   });
 
   it('suggests the range of the largest group lacking the port for the adder', () => {
-    const mixed = [
-      ...Array.from({ length: 15 }, (_, index) => stored(index, 5510)),
-      stored(15, 5530),
-    ];
+    const mixed = [stored(0, 5510), single(0, 5510), single(1, 5530)];
     expect(waitingSuggestion([row], mixed)).toEqual({
       port: '5510-5520',
       protocol: 'udp',
@@ -419,5 +421,85 @@ describe('own targets in a waiting network (12 4.5, LA-03 step 2a)', () => {
     expect(isTooFast(answer(429, 'live_too_fast'))).toBe(true);
     expect(isTooFast(answer(429, 'rate_limited'))).toBe(false);
     expect(isTooFast(new Error('x'))).toBe(false);
+  });
+});
+
+describe('the proposal of the server (contract 1.55.0, ninth addendum to question 37)', () => {
+  const problem = (status: number, code: string, extra: Record<string, unknown> = {}) =>
+    new ApiError(status, { type: 'about:blank', title: code, status, code, ...extra });
+  const invalid = (field: string, code: string) =>
+    problem(422, 'validation_failed', { errors: [{ field, code }] });
+
+  it('tells what a refused acceptance asks for', () => {
+    expect(proposalRetry(problem(409, 'live_conflict', { reason: 'changed' }))).toBe('changed');
+    expect(proposalRetry(problem(409, 'live_conflict', { reason: 'confirm_running' }))).toBe(
+      'viewers',
+    );
+    expect(proposalRetry(invalid('token', 'invalid'))).toBe('expired');
+    expect(proposalRetry(invalid('enabled', 'interface_missing'))).toBe('interface');
+    // Every other problem is said as the live pages say it.
+    expect(proposalRetry(problem(409, 'live_conflict', { reason: 'active' }))).toBeUndefined();
+    expect(proposalRetry(invalid('listenInterface', 'not_found'))).toBeUndefined();
+    expect(proposalRetry(problem(500, 'internal'))).toBeUndefined();
+    expect(proposalRetry(new Error('network'))).toBeUndefined();
+  });
+
+  const proposal = (patch: Partial<LiveNetTargetProposal> = {}): LiveNetTargetProposal => ({
+    targets: [],
+    uncovered: [],
+    totals: { networks: 0, addresses: 0, entries: 0, uncoveredEntries: 0, withoutNetwork: 0 },
+    existingTargets: 0,
+    maxTargets: 16,
+    listFromInternet: false,
+    interfaceMissing: false,
+    ...patch,
+  });
+  const uncovered = (reason: string) => ({
+    protocol: 'udp' as const,
+    network: '233.252.0.0/28',
+    port: 5510,
+    entries: 3,
+    reason,
+  });
+
+  it('says why a proposal holds no target', () => {
+    const totals = proposal().totals;
+    expect(emptyProposal(proposal())).toBe('nothing');
+    expect(emptyProposal(proposal({ uncovered: [uncovered('limit')], existingTargets: 16 }))).toBe(
+      'full',
+    );
+    expect(emptyProposal(proposal({ uncovered: [uncovered('gateway'), uncovered('limit')] }))).toBe(
+      'full',
+    );
+    expect(emptyProposal(proposal({ uncovered: [uncovered('gateway')] }))).toBe('refused');
+    expect(emptyProposal(proposal({ totals: { ...totals, withoutNetwork: 4 } }))).toBe('noNetwork');
+    expect(
+      emptyProposal(
+        proposal({
+          targets: [
+            {
+              protocol: 'udp',
+              address: '233.252.0.0',
+              prefixLength: 28,
+              portFrom: 5510,
+              portTo: 5510,
+              addressCount: 16,
+              portCount: 1,
+              entries: 3,
+            },
+          ],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('says the limit in its own words and every other reason as a refused address', () => {
+    const t = ((key: string, values?: { max?: number; code?: string }) =>
+      [key, values?.max ?? values?.code].filter(Boolean).join(':')) as unknown as TFunction;
+    expect(uncoveredText(t, 'limit')).toBe('admin.live.netTargets.proposal.reason.limit:16');
+    expect(uncoveredText(t, 'gateway')).toBe('admin.live.netTargets.refused.gateway');
+    expect(uncoveredText(t, 'something_new')).toBe(
+      'admin.live.netTargets.refused.unknown:something_new',
+    );
   });
 });

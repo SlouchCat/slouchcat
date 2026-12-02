@@ -21,6 +21,7 @@ import type {
   LiveEpgSuggestionAccept,
   LiveImportItemKind,
   LiveMergeRequest,
+  LiveNetTargetProposalAccept,
   LiveNetTargetResolveRequest,
   LiveScheduleWrite,
   LiveStrategyFilter,
@@ -170,6 +171,39 @@ export const testLiveSource = (body: LiveSourceTestRequest) =>
  */
 export const resolveLiveNetTarget = (body: LiveNetTargetResolveRequest) =>
   request(api.POST('/admin/live/net-targets/resolve', { body }));
+
+/**
+ * The fixed targets the server proposes for the blocked entries of a source (contract 1.55.0):
+ * only reads. Not under `sources`: a refresh of the list does not compute a new proposal (and a
+ * new token) while the reader looks at one.
+ */
+export const liveNetTargetProposalQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.all, 'net-target-proposal', sourceId] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/sources/{sourceId}/net-target-proposal', {
+          params: { path: { sourceId } },
+          signal,
+        }),
+      ),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+/** Accepts the proposal `body.token` binds, with the number of viewers the dialog named. */
+export const acceptLiveNetTargetProposal = (
+  sourceId: number,
+  body: LiveNetTargetProposalAccept,
+  confirm: number,
+) =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/net-target-proposal/accept', {
+      params: { path: { sourceId }, query: { confirm } },
+      body,
+    }),
+  );
 
 export const refreshLiveSource = (sourceId: number) =>
   request(api.POST('/admin/live/sources/{sourceId}/refresh', { params: { path: { sourceId } } }));

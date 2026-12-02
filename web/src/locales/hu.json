@@ -3606,7 +3606,7 @@
           "check": "Válassza a következőt: „{{check}}”, majd: „{{take}}”.",
           "save": "Erősítse meg az engedélyt, és válassza a következőt: „{{save}}”.",
           "interface": "Lent az „{{field}}” mezőben válassza ki azt az interfészt, amelyen a stream érkezik.",
-          "group": "Adjon meg egy multicastcsoportot ezen hálózatok egyikéből. A „{{wide}}” lehetőséggel egy cél több egymást követő csoportot is lefed, legfeljebb {{prefix}} méretig, és szükség esetén egy legfeljebb {{ports}} szomszédos portból álló tartományt.",
+          "group": "Adjon meg egy multicastcsoportot ezen hálózatok egyikéből, vagy a „{{wide}}” lehetőséggel egy sor teljes hálózatát ({{prefix}}), szükség esetén egy legfeljebb {{ports}} szomszédos portból álló tartománnyal.",
           "sender": "Adja meg ezen hálózatok egyikéből a küldő címét, ahonnan a stream érkezik.",
           "port": "Használja ugyanannak a sornak a portját és az UDP-n vagy RTP-n keresztüli vételt.",
           "checkWide": "Válassza a következőt: „{{check}}”. Hálózat esetén ezután adja meg a második megerősítést. Majd válassza a következőt: „{{take}}”.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Sok csoport",
-          "size": "Egy /24-es hálózat 16 darab /28-as hálózatból áll. Ezek utolsó száma 0-nál, 16-nál, 32-nél és így tovább 240-ig kezdődik.",
-          "each": "Minden /28-as hálózat külön cél, saját második megerősítéssel. Csak azokat a hálózatokat használja, amelyekre valóban szüksége van.",
-          "limit": "Forrásonként legfeljebb {{max}} cél lehetséges. Egy porttal pontosan egy /24-es hálózatot fednek le.",
-          "ports": "Egy cél egy legfeljebb {{ports}} szomszédos portból álló tartományt is lefedhet. Ekkor a {{max}} cél ugyanazt a /24-es hálózatot fedi le a tartomány összes portjával. Egy második /24-es hálózathoz vagy egymástól távolabb eső portokhoz nem marad szabad cél.",
+          "each": "Minden sor egy /28-as hálózat (IPv6 esetén /124), és pontosan egy célba fér, saját második megerősítéssel. Csak azokat a hálózatokat használja, amelyekre valóban szüksége van.",
+          "limit": "Forrásonként legfeljebb {{max}} cél lehetséges, vagyis legfeljebb {{max}} ilyen hálózat, mindegyik egy porttal.",
+          "ports": "Egy cél egy legfeljebb {{ports}} szomszédos portból álló tartományt is lefedhet. Az egymástól távolabb eső portokhoz ugyanannál a hálózatnál újabb cél kell.",
           "rate": "Az ellenőrzés („{{check}}”) percenként legfeljebb {{max}} alkalommal lehetséges. Több hálózat esetén {{max}} ellenőrzés után várjon egy percet, mielőtt a következőket ellenőrzi.",
-          "v6": "IPv6 esetén a Slouchcat /64-es hálózatokat mutat. Egy cél legfeljebb egy /124-es hálózatot fed le, azaz 16 címet. Ezért még {{max}} cél sem fed le soha egy teljes /64-es hálózatot. Csak azokat a csoportokat vagy kis hálózatokat használja, amelyekre valóban szüksége van."
+          "proposal": "A „{{free}}” gombbal a Slouchcat maga javasolja ezeket a hálózatokat; egyetlen megerősítés mindet elfogadja."
         },
         "limitTitle": "A forrás mind a {{max}} célja foglalt",
         "limitBody_one": "{{number}} csatorna még mindig kívül esik ezeken a célokon, és letiltva marad. A Slouchcat egy forráshoz nem enged több célt.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} ({{ports}})",
         "ownGroup_other": "{{count}} ({{ports}})",
         "takeSingle": "Átvétel célként",
-        "takeNewSingle": "Új cím átvétele"
+        "takeNewSingle": "Új cím átvétele",
+        "proposal": {
+          "title": "Fix célok engedélyezése: „{{name}}”",
+          "intro": "A forrás letiltott bejegyzéseihez a Slouchcat /28-as hálózatokat (IPv6 esetén /124) javasol, mindegyiket egy porttal, soha nem egyetlen címet és soha nem porttartományt. A javaslat kiszámításához a Slouchcat nem létesített kapcsolatot.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; utána {{after}}/{{max}} cél.",
+          "networks_one": "{{number}} hálózat",
+          "networks_other": "{{number}} hálózat",
+          "entries_one": "{{number}} bejegyzés",
+          "entries_other": "{{number}} bejegyzés",
+          "targetsTitle": "Javasolt hálózatok",
+          "uncoveredTitle": "Nincs lefedve",
+          "uncovered_one": "{{number}} bejegyzés olyan hálózatban van, amelyet a javaslat nem fed le.",
+          "uncovered_other": "{{number}} bejegyzés olyan hálózatokban van, amelyeket a javaslat nem fed le.",
+          "withoutNetwork_one": "{{number}} bejegyzésnek nincs címe (gazdagépnév vagy feladó nélküli unicast). Ehhez nincs javaslat.",
+          "withoutNetwork_other": "{{number}} bejegyzésnek nincs címe (gazdagépnév vagy feladó nélküli unicast). Ezekhez nincs javaslat.",
+          "uncoveredRows": "Hálózatok és okok",
+          "moreRows": "Legfeljebb {{number}} hálózat látható, a legtöbb bejegyzést tartalmazók; mindegyik beleszámít.",
+          "manualHint": "Amit a javaslat nem fed le, azt kézzel adja meg itt: „{{panel}}”, például egyes címekként.",
+          "manual": "Célok megadása kézzel",
+          "accept": "Javaslat elfogadása",
+          "wideConfirm": "Engedélyezem: {{networks}}, összesen {{addresses}}, mindegyik egy porttal. Így ennek a forrásnak a csatornalistája ezekben a hálózatokban minden eszközt elérhet ezeken a portokon, akár anélkül is, hogy észrevenné.",
+          "changed": "A forrás céljai vagy letiltott bejegyzései időközben megváltoztak. A Slouchcat újraszámolta a javaslatot: ellenőrizze, és erősítse meg újra.",
+          "expired": "Egy javaslat {{minutes}} percig és csak egyszer érvényes. A Slouchcat újraszámolta: ellenőrizze, és erősítse meg újra.",
+          "done_one": "{{number}} hálózat engedélyezve: „{{name}}”.",
+          "done_other": "{{number}} hálózat engedélyezve: „{{name}}”.",
+          "reason": {
+            "limit": "Elérte a forrásonkénti {{max}} cél határát."
+          },
+          "empty": {
+            "nothing": "Nincs mit javasolni: a forrás egyetlen bejegyzése sem vár engedélyezésre.",
+            "full": "Nincs mit javasolni: a forrásnak már megvan mind a {{max}} célja. Újabb hálózathoz előbb vonjon vissza egy célt, amelyre nincs szüksége.",
+            "refused": "Nincs mit javasolni: egyetlen várakozó hálózat sem engedélyezhető egészében. Az okok lent láthatók.",
+            "noNetwork": "Nincs mit javasolni: a várakozó bejegyzéseknek nincs címe. Adja meg kézzel az eszközt."
+          }
+        }
       },
       "refresh": {
         "byHand": "csak kézzel",

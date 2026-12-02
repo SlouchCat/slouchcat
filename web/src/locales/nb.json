@@ -3606,7 +3606,7 @@
           "check": "Velg «{{check}}» og deretter «{{take}}».",
           "save": "Bekreft tillatelsen og velg «{{save}}».",
           "interface": "Velg nedenfor, ved «{{field}}», grensesnittet strømmen kommer inn på.",
-          "group": "Skriv inn en multicastgruppe fra ett av disse nettverkene. Med «{{wide}}» omfatter ett mål flere påfølgende grupper, høyst {{prefix}}, og ved behov et område på høyst {{ports}} tilstøtende porter.",
+          "group": "Skriv inn en multicastgruppe fra ett av disse nettverkene, eller med «{{wide}}» hele nettverket i en rad ({{prefix}}), ved behov med et område på høyst {{ports}} tilstøtende porter.",
           "sender": "Skriv inn avsenderadressen strømmen kommer fra, fra ett av disse nettverkene.",
           "port": "Bruk porten fra samme rad og mottak via UDP eller RTP.",
           "checkWide": "Velg «{{check}}». For et nettverk gir du deretter den andre bekreftelsen. Velg så «{{take}}».",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Mange grupper",
-          "size": "Et /24-nettverk består av 16 /28-nettverk. Det siste tallet deres begynner på 0, 16, 32 og så videre opp til 240.",
-          "each": "Hvert /28-nettverk er et eget mål med sin egen andre bekreftelse. Bruk bare nettverkene du virkelig trenger.",
-          "limit": "Flere enn {{max}} mål per kilde går ikke. Med én port dekker de nøyaktig ett /24-nettverk.",
-          "ports": "Et mål kan også omfatte et område på høyst {{ports}} tilstøtende porter. Da dekker de {{max}} målene det samme /24-nettverket med alle portene i dette området. Til et andre /24-nettverk eller til porter som ligger lenger fra hverandre, er det ikke flere mål igjen.",
+          "each": "Hver rad er et /28-nettverk (/124 ved IPv6) og passer nøyaktig i ett mål med sin egen andre bekreftelse. Bruk bare nettverkene du virkelig trenger.",
+          "limit": "Flere enn {{max}} mål per kilde går ikke, altså høyst {{max}} slike nettverk med én port hver.",
+          "ports": "Et mål kan også omfatte et område på høyst {{ports}} tilstøtende porter. Porter som ligger lenger fra hverandre, trenger et nytt mål for det samme nettverket.",
           "rate": "«{{check}}» fungerer høyst {{max}} ganger i minuttet. Med flere nettverk venter du ett minutt etter {{max}} kontroller før du kontrollerer de neste.",
-          "v6": "For IPv6 viser Slouchcat /64-nettverk. Et mål omfatter høyst ett /124-nettverk, altså 16 adresser. Derfor dekker ikke engang {{max}} mål noen gang et helt /64-nettverk. Bruk bare gruppene eller de små nettverkene du virkelig trenger."
+          "proposal": "Med «{{free}}» foreslår Slouchcat disse nettverkene selv; én bekreftelse godtar alle."
         },
         "limitTitle": "Alle {{max}} målene for denne kilden er i bruk",
         "limitBody_one": "{{number}} kanal ligger fortsatt utenfor og forblir sperret. Slouchcat tillater ikke flere mål for én kilde.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} med {{ports}}",
         "ownGroup_other": "{{count}} med {{ports}}",
         "takeSingle": "Bruk som mål",
-        "takeNewSingle": "Bruk ny adresse"
+        "takeNewSingle": "Bruk ny adresse",
+        "proposal": {
+          "title": "Tillat faste mål for «{{name}}»",
+          "intro": "For de blokkerte oppføringene i denne kilden foreslår Slouchcat /28-nettverk (IPv6 /124) med én port hver, aldri én enkelt adresse og aldri et portområde. Slouchcat koblet ikke til noe for å beregne forslaget.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; deretter {{after}} av {{max}} mål.",
+          "networks_one": "{{number}} nettverk",
+          "networks_other": "{{number}} nettverk",
+          "entries_one": "{{number}} oppføring",
+          "entries_other": "{{number}} oppføringer",
+          "targetsTitle": "Foreslåtte nettverk",
+          "uncoveredTitle": "Ikke dekket",
+          "uncovered_one": "{{number}} oppføring ligger i et nettverk som forslaget ikke dekker.",
+          "uncovered_other": "{{number}} oppføringer ligger i nettverk som forslaget ikke dekker.",
+          "withoutNetwork_one": "{{number}} oppføring har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for den.",
+          "withoutNetwork_other": "{{number}} oppføringer har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for dem.",
+          "uncoveredRows": "Nettverk og årsaker",
+          "moreRows": "Høyst {{number}} nettverk vises, de med flest oppføringer; alle telles med.",
+          "manualHint": "Det forslaget ikke dekker, legger du inn for hånd under «{{panel}}», for eksempel som enkeltadresser.",
+          "manual": "Legg inn mål for hånd",
+          "accept": "Godta forslaget",
+          "wideConfirm": "Jeg tillater {{networks}} med til sammen {{addresses}}, hvert med én port. Kanallisten for denne kilden får da kontakte hver enhet i disse nettverkene på disse portene, også uten at du merker det.",
+          "changed": "Målene eller de blokkerte oppføringene i kilden er endret i mellomtiden. Slouchcat har beregnet forslaget på nytt: Kontroller det og bekreft én gang til.",
+          "expired": "Et forslag gjelder i {{minutes}} minutter og bare én gang. Slouchcat har beregnet det på nytt: Kontroller det og bekreft én gang til.",
+          "done_one": "{{number}} nettverk tillatt for «{{name}}».",
+          "done_other": "{{number}} nettverk tillatt for «{{name}}».",
+          "reason": {
+            "limit": "Grensen på {{max}} mål per kilde er nådd."
+          },
+          "empty": {
+            "nothing": "Ingenting å foreslå: Ingen oppføring i denne kilden venter på å bli tillatt.",
+            "full": "Ingenting å foreslå: Kilden har allerede alle {{max}} målene. For et nytt nettverk må du først trekke tilbake et mål du ikke trenger.",
+            "refused": "Ingenting å foreslå: Ingen ventende nettverk kan tillates som helhet. Årsakene står nedenfor.",
+            "noNetwork": "Ingenting å foreslå: De ventende oppføringene har ingen adresse. Legg inn enheten for hånd."
+          }
+        }
       },
       "refresh": {
         "byHand": "bare manuelt",

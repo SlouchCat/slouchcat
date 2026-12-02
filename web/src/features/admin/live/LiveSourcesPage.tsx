@@ -31,12 +31,12 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
+import { ProposalButton } from './NetTargetProposal';
 import {
   needsTargets,
   netTargetProblem,
   PRELOAD_ID,
   protocolText,
-  targetsHref,
   waitingChannels,
 } from './netTargets';
 import { NotPermittedNotice } from './NotPermittedNotice';
@@ -140,6 +140,15 @@ function SourcesContent() {
 
   const [removing, setRemoving] = useState<LiveSource | null>(null);
   const failure = test.error ?? refresh.error ?? enabled.error;
+
+  // «Diese Ziele freigeben» accepted (ninth addendum to question 37): the message here, a test of
+  // that source is past, and the focus goes to the title when its button went with the notice.
+  const proposalDone = async (text: string, next: LiveSource) => {
+    setMessage(text);
+    setTested((was) => (was?.source.id === next.id ? null : was));
+    await afterDialogsClosed();
+    focusTitleIfLost(titleRef);
+  };
 
   const onMenu = (source: LiveSource, id: string) => {
     if (id === 'edit') void navigate({ to: paths.adminLiveSource(source.id) });
@@ -330,11 +339,7 @@ function SourcesContent() {
                 <NotPermittedNotice
                   key={source.id}
                   source={source}
-                  action={
-                    <ButtonLink href={targetsHref(source.id)} variant="secondary" icon="home">
-                      {t('admin.live.netTargets.free')}
-                    </ButtonLink>
-                  }
+                  action={<ProposalButton source={source} onDone={proposalDone} />}
                 />
               ))}
             </div>
@@ -359,11 +364,7 @@ function SourcesContent() {
           <SourceTestResult
             result={tested.result}
             title={t('admin.live.sources.testOf', { name: tested.source.name })}
-            freeTargets={
-              <ButtonLink href={targetsHref(tested.source.id)} variant="secondary" icon="home">
-                {t('admin.live.netTargets.free')}
-              </ButtonLink>
-            }
+            freeTargets={<ProposalButton source={tested.source} onDone={proposalDone} />}
           />
         )}
         {sources.isError && (
@@ -400,7 +401,13 @@ function SourcesContent() {
             rows={list}
             rowKey={(source) => String(source.id)}
             expand={{
-              render: (source) => <SourceDetails source={source} noticed={needsTargets(source)} />,
+              render: (source) => (
+                <SourceDetails
+                  source={source}
+                  noticed={needsTargets(source)}
+                  onProposalDone={proposalDone}
+                />
+              ),
               expandedKeys: open,
               onExpandedChange: (key, expanded) =>
                 setOpen((was) => {
@@ -515,7 +522,15 @@ function ImportState({ source }: { source: LiveSource }) {
  * The fold-out of a source: scheme, host and port of its address, what an import takes over,
  * its groups, missing channels, and the last five runs with the way to their result (LA-04).
  */
-function SourceDetails({ source, noticed }: { source: LiveSource; noticed: boolean }) {
+function SourceDetails({
+  source,
+  noticed,
+  onProposalDone,
+}: {
+  source: LiveSource;
+  noticed: boolean;
+  onProposalDone: (message: string, next: LiveSource) => Promise<void>;
+}) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const locale = intlLocale(i18n.language);
@@ -569,7 +584,7 @@ function SourceDetails({ source, noticed }: { source: LiveSource; noticed: boole
         <Text tone="secondary">{t('admin.live.sources.details.hostMismatch')}</Text>
       )}
       {(source.localNotAllowed?.length ?? 0) > 0 && (
-        <OutsideTargets source={source} noticed={noticed} />
+        <OutsideTargets source={source} noticed={noticed} onProposalDone={onProposalDone} />
       )}
       <EpgOfferNotice source={source} />
       <h3 className={styles.sectionTitle}>{t('admin.live.sources.details.runs')}</h3>
@@ -629,10 +644,19 @@ function SourceDetails({ source, noticed }: { source: LiveSource; noticed: boole
 
 /**
  * The summary row of entries outside the fixed targets (LA-02, 12 4.5): how many channels point to
- * the home network, per network and port, with the way to «Ziele im Heimnetz». The notice above
- * the table (`noticed`) says the number and has the way already: then only networks and ports.
+ * the home network, per network /28 (/124) and port, with «Diese Ziele freigeben» (the proposal of
+ * the server). The notice above the table (`noticed`) says the number and has the button already:
+ * then only networks and ports.
  */
-function OutsideTargets({ source, noticed }: { source: LiveSource; noticed: boolean }) {
+function OutsideTargets({
+  source,
+  noticed,
+  onProposalDone,
+}: {
+  source: LiveSource;
+  noticed: boolean;
+  onProposalDone: (message: string, next: LiveSource) => Promise<void>;
+}) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const rows = source.localNotAllowed ?? [];
@@ -653,9 +677,7 @@ function OutsideTargets({ source, noticed }: { source: LiveSource; noticed: bool
       <LocalNotAllowedRows rows={rows} />
       {!noticed && (
         <span className={styles.actions}>
-          <ButtonLink href={targetsHref(source.id)} variant="secondary" size="sm" icon="home">
-            {t('admin.live.netTargets.free')}
-          </ButtonLink>
+          <ProposalButton source={source} size="sm" onDone={onProposalDone} />
         </span>
       )}
     </section>

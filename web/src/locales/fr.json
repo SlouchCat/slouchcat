@@ -3753,7 +3753,7 @@
           "check": "Choisissez « {{check}} », puis « {{take}} ».",
           "save": "Confirmez l’autorisation et choisissez « {{save}} ».",
           "interface": "Plus bas, dans « {{field}} », choisissez l’interface sur laquelle arrive le flux.",
-          "group": "Saisissez un groupe multicast de l’un de ces réseaux. Avec « {{wide}} », une cible couvre plusieurs groupes consécutifs, {{prefix}} au maximum, et si nécessaire une plage de {{ports}} ports adjacents au maximum.",
+          "group": "Saisissez un groupe multicast de l’un de ces réseaux ou, avec « {{wide}} », le réseau entier d’une ligne ({{prefix}}), si nécessaire avec une plage de {{ports}} ports adjacents au maximum.",
           "sender": "Saisissez l’adresse de l’émetteur d’où provient le flux ; elle appartient à l’un de ces réseaux.",
           "port": "Utilisez le port de la même ligne et la réception via UDP ou RTP.",
           "checkWide": "Choisissez « {{check}} ». Pour un réseau, donnez ensuite la seconde confirmation. Choisissez ensuite « {{take}} ».",
@@ -3785,12 +3785,11 @@
         },
         "many": {
           "title": "Nombreux groupes",
-          "size": "Un réseau /24 se compose de 16 réseaux /28. Leur dernier nombre commence à 0, 16, 32 et ainsi de suite jusqu’à 240.",
-          "each": "Chaque réseau /28 est une cible à part, avec sa propre seconde confirmation. N’utilisez que les réseaux dont vous avez vraiment besoin.",
-          "limit": "Plus de {{max}} cibles par source, ce n’est pas possible. Avec un seul port, elles couvrent exactement un réseau /24.",
-          "ports": "Une cible peut aussi couvrir une plage de {{ports}} ports adjacents au maximum. Les {{max}} cibles couvrent alors le même réseau /24 avec tous les ports de cette plage. Il ne reste aucune cible pour un second réseau /24 ni pour des ports plus éloignés les uns des autres.",
+          "each": "Chaque ligne est un réseau /28 (/124 en IPv6) et tient exactement dans une cible, avec sa propre seconde confirmation. N’utilisez que les réseaux dont vous avez vraiment besoin.",
+          "limit": "Plus de {{max}} cibles par source, ce n’est pas possible, donc au plus {{max}} réseaux de ce type avec un port chacun.",
+          "ports": "Une cible peut aussi couvrir une plage de {{ports}} ports adjacents au maximum. Des ports plus éloignés les uns des autres demandent une autre cible pour le même réseau.",
           "rate": "« {{check}} » fonctionne au plus {{max}} fois par minute. Avec davantage de réseaux, attendez une minute après {{max}} vérifications avant de vérifier les suivants.",
-          "v6": "En IPv6, Slouchcat affiche des réseaux /64. Une cible couvre au plus un réseau /124, soit 16 adresses. Même {{max}} cibles ne couvrent donc jamais un réseau /64 entier. N’utilisez que les groupes ou petits réseaux dont vous avez vraiment besoin."
+          "proposal": "Avec « {{free}} », Slouchcat propose lui-même ces réseaux ; une seule confirmation les accepte tous."
         },
         "limitTitle": "Les {{max}} cibles de cette source sont toutes utilisées",
         "limitBody_one": "{{number}} chaîne se trouve encore en dehors de ces cibles et reste bloquée. Slouchcat n’autorise pas plus de cibles par source.",
@@ -3806,7 +3805,46 @@
         "ownGroup_many": "{{count}} ({{ports}})",
         "ownGroup_other": "{{count}} ({{ports}})",
         "takeSingle": "Ajouter comme cible",
-        "takeNewSingle": "Utiliser la nouvelle adresse"
+        "takeNewSingle": "Utiliser la nouvelle adresse",
+        "proposal": {
+          "title": "Autoriser des cibles fixes pour « {{name}} »",
+          "intro": "Pour les entrées bloquées de cette source, Slouchcat propose des réseaux /28 (IPv6 /124) avec un port chacun, jamais une adresse seule ni une plage de ports. Slouchcat n’a établi aucune connexion pour calculer la proposition.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}} ; ensuite {{after}} cibles sur {{max}}.",
+          "networks_one": "{{number}} réseau",
+          "networks_many": "{{number}} de réseaux",
+          "networks_other": "{{number}} réseaux",
+          "entries_one": "{{number}} entrée",
+          "entries_many": "{{number}} d’entrées",
+          "entries_other": "{{number}} entrées",
+          "targetsTitle": "Réseaux proposés",
+          "uncoveredTitle": "Non couvert",
+          "uncovered_one": "{{number}} entrée se trouve dans un réseau que la proposition ne couvre pas.",
+          "uncovered_many": "{{number}} d’entrées se trouvent dans des réseaux que la proposition ne couvre pas.",
+          "uncovered_other": "{{number}} entrées se trouvent dans des réseaux que la proposition ne couvre pas.",
+          "withoutNetwork_one": "{{number}} entrée n’a pas d’adresse (un nom d’hôte ou de l’unicast sans expéditeur). Il n’y a pas de proposition pour elle.",
+          "withoutNetwork_many": "{{number}} d’entrées n’ont pas d’adresse (un nom d’hôte ou de l’unicast sans expéditeur). Il n’y a pas de proposition pour elles.",
+          "withoutNetwork_other": "{{number}} entrées n’ont pas d’adresse (un nom d’hôte ou de l’unicast sans expéditeur). Il n’y a pas de proposition pour elles.",
+          "uncoveredRows": "Réseaux et raisons",
+          "moreRows": "Au plus {{number}} réseaux sont affichés, ceux qui ont le plus d’entrées ; tous sont comptés.",
+          "manualHint": "Ce que la proposition ne couvre pas se saisit à la main sous « {{panel}} », par exemple sous forme d’adresses seules.",
+          "manual": "Saisir des cibles à la main",
+          "accept": "Accepter la proposition",
+          "wideConfirm": "J’autorise {{networks}} avec {{addresses}} au total, chacun avec un port. La liste de chaînes de cette source peut alors joindre tout appareil de ces réseaux sur ces ports, même à votre insu.",
+          "changed": "Les cibles ou les entrées bloquées de la source ont changé entre-temps. Slouchcat a recalculé la proposition : vérifiez-la et confirmez à nouveau.",
+          "expired": "Une proposition est valable {{minutes}} minutes et une seule fois. Slouchcat l’a recalculée : vérifiez-la et confirmez à nouveau.",
+          "done_one": "{{number}} réseau autorisé pour « {{name}} ».",
+          "done_many": "{{number}} de réseaux autorisés pour « {{name}} ».",
+          "done_other": "{{number}} réseaux autorisés pour « {{name}} ».",
+          "reason": {
+            "limit": "Limite de {{max}} cibles par source atteinte."
+          },
+          "empty": {
+            "nothing": "Rien à proposer : aucune entrée de cette source n’attend d’autorisation.",
+            "full": "Rien à proposer : la source a déjà ses {{max}} cibles. Pour un autre réseau, retirez d’abord une cible dont vous n’avez pas besoin.",
+            "refused": "Rien à proposer : aucun réseau en attente ne peut être autorisé en entier. Les raisons figurent ci-dessous.",
+            "noNetwork": "Rien à proposer : les entrées en attente n’ont pas d’adresse. Saisissez l’appareil à la main."
+          }
+        }
       },
       "refresh": {
         "byHand": "manuellement",

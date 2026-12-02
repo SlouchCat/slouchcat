@@ -3606,7 +3606,7 @@
           "check": "Kies “{{check}}” en daarna “{{take}}”.",
           "save": "Bevestig de toestemming en kies “{{save}}”.",
           "interface": "Kies hieronder bij “{{field}}” de interface waarop de stream binnenkomt.",
-          "group": "Voer een multicastgroep uit een van deze netwerken in. Met “{{wide}}” omvat één doel meerdere opeenvolgende groepen, maximaal {{prefix}}, en zo nodig een bereik van maximaal {{ports}} aangrenzende poorten.",
+          "group": "Voer een multicastgroep uit een van deze netwerken in, of met “{{wide}}” het hele netwerk van een regel ({{prefix}}), zo nodig met een bereik van maximaal {{ports}} aangrenzende poorten.",
           "sender": "Voer uit een van deze netwerken het afzenderadres in waar de stream vandaan komt.",
           "port": "Gebruik de poort van dezelfde regel en ontvangst via UDP of RTP.",
           "checkWide": "Kies “{{check}}”. Geef bij een netwerk daarna de tweede bevestiging. Kies dan “{{take}}”.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Veel groepen",
-          "size": "Een /24-netwerk bestaat uit 16 /28-netwerken. Hun laatste getal begint bij 0, 16, 32 enzovoort tot 240.",
-          "each": "Elk /28-netwerk is een apart doel met een eigen tweede bevestiging. Gebruik alleen de netwerken die je echt nodig hebt.",
-          "limit": "Meer dan {{max}} doelen per bron kan niet. Met één poort dekken ze precies één /24-netwerk.",
-          "ports": "Een doel kan ook een bereik van maximaal {{ports}} aangrenzende poorten omvatten. De {{max}} doelen dekken dan hetzelfde /24-netwerk met alle poorten van dat bereik. Voor een tweede /24-netwerk of voor poorten die verder uit elkaar liggen, is geen doel meer vrij.",
+          "each": "Elke regel is een /28-netwerk (/124 bij IPv6) en past precies in één doel met een eigen tweede bevestiging. Gebruik alleen de netwerken die je echt nodig hebt.",
+          "limit": "Meer dan {{max}} doelen per bron kan niet, dus maximaal {{max}} van zulke netwerken met elk één poort.",
+          "ports": "Een doel kan ook een bereik van maximaal {{ports}} aangrenzende poorten omvatten. Poorten die verder uit elkaar liggen, hebben voor hetzelfde netwerk een extra doel nodig.",
           "rate": "“{{check}}” werkt maximaal {{max}} keer per minuut. Wacht bij meer netwerken na {{max}} controles een minuut voordat je de volgende controleert.",
-          "v6": "Bij IPv6 toont Slouchcat /64-netwerken. Een doel omvat maximaal één /124-netwerk, dus 16 adressen. Ook {{max}} doelen dekken daarom nooit een heel /64-netwerk. Gebruik alleen de groepen of kleine netwerken die je echt nodig hebt."
+          "proposal": "Met “{{free}}” stelt Slouchcat deze netwerken zelf voor; één bevestiging accepteert ze allemaal."
         },
         "limitTitle": "Alle {{max}} doelen van deze bron zijn in gebruik",
         "limitBody_one": "{{number}} zender ligt nog daarbuiten en blijft geblokkeerd. Meer doelen per bron staat Slouchcat niet toe.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} met {{ports}}",
         "ownGroup_other": "{{count}} met {{ports}}",
         "takeSingle": "Als doel overnemen",
-        "takeNewSingle": "Nieuw adres overnemen"
+        "takeNewSingle": "Nieuw adres overnemen",
+        "proposal": {
+          "title": "Vaste doelen toestaan voor “{{name}}”",
+          "intro": "Voor de geblokkeerde items van deze bron stelt Slouchcat /28-netwerken (IPv6 /124) met elk één poort voor, nooit één los adres en nooit een poortbereik. Voor het voorstel heeft Slouchcat geen verbinding gemaakt.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; daarna {{after}} van {{max}} doelen.",
+          "networks_one": "{{number}} netwerk",
+          "networks_other": "{{number}} netwerken",
+          "entries_one": "{{number}} item",
+          "entries_other": "{{number}} items",
+          "targetsTitle": "Voorgestelde netwerken",
+          "uncoveredTitle": "Niet gedekt",
+          "uncovered_one": "{{number}} item ligt in een netwerk dat het voorstel niet dekt.",
+          "uncovered_other": "{{number}} items liggen in netwerken die het voorstel niet dekt.",
+          "withoutNetwork_one": "{{number}} item heeft geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
+          "withoutNetwork_other": "{{number}} items hebben geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
+          "uncoveredRows": "Netwerken en redenen",
+          "moreRows": "Er worden maximaal {{number}} netwerken getoond, die met de meeste items; alle worden meegeteld.",
+          "manualHint": "Wat het voorstel niet dekt, voer je met de hand in onder “{{panel}}”, bijvoorbeeld als losse adressen.",
+          "manual": "Doelen met de hand invoeren",
+          "accept": "Voorstel accepteren",
+          "wideConfirm": "Ik sta {{networks}} met samen {{addresses}} toe, elk met één poort. Daarmee mag de zenderlijst van deze bron elk apparaat in deze netwerken op deze poorten aanspreken, ook zonder dat je het merkt.",
+          "changed": "De doelen of de geblokkeerde items van de bron zijn intussen veranderd. Slouchcat heeft het voorstel opnieuw berekend: controleer het en bevestig nog een keer.",
+          "expired": "Een voorstel geldt {{minutes}} minuten en maar één keer. Slouchcat heeft het opnieuw berekend: controleer het en bevestig nog een keer.",
+          "done_one": "{{number}} netwerk toegestaan voor “{{name}}”.",
+          "done_other": "{{number}} netwerken toegestaan voor “{{name}}”.",
+          "reason": {
+            "limit": "Grens van {{max}} doelen per bron bereikt."
+          },
+          "empty": {
+            "nothing": "Niets voor te stellen: geen item van deze bron wacht op toestemming.",
+            "full": "Niets voor te stellen: de bron heeft al alle {{max}} doelen. Trek voor een extra netwerk eerst een doel in dat je niet nodig hebt.",
+            "refused": "Niets voor te stellen: geen wachtend netwerk kan als geheel worden toegestaan. De redenen staan hieronder.",
+            "noNetwork": "Niets voor te stellen: de wachtende items hebben geen adres. Voer het apparaat met de hand in."
+          }
+        }
       },
       "refresh": {
         "byHand": "alleen met de hand",

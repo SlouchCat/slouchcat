@@ -3606,7 +3606,7 @@
           "check": "Önce “{{check}}”, ardından “{{take}}” seçeneğini seçin.",
           "save": "İzni onaylayın ve “{{save}}” seçeneğini seçin.",
           "interface": "Aşağıda “{{field}}” alanında yayının geldiği arabirimi seçin.",
-          "group": "Bu ağlardan birinden bir multicast grubu girin. “{{wide}}” ile bir hedef, en fazla {{prefix}} olmak üzere ardışık birden çok grubu ve gerekirse en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı kapsar.",
+          "group": "Bu ağlardan birinden bir multicast grubu girin veya “{{wide}}” ile bir satırın tüm ağını ({{prefix}}) girin; gerekirse en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralıkla.",
           "sender": "Bu ağlardan birinden yayının geldiği gönderen adresini girin.",
           "port": "Aynı satırdaki bağlantı noktasını ve UDP veya RTP üzerinden alımı kullanın.",
           "checkWide": "“{{check}}” seçeneğini seçin. Bir ağ için ardından ikinci onayı verin. Sonra “{{take}}” seçeneğini seçin.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Çok sayıda grup",
-          "size": "Bir /24 ağı 16 adet /28 ağından oluşur. Bunların son sayısı 0, 16, 32’den başlar ve bu şekilde 240’a kadar devam eder.",
-          "each": "Her /28 ağı, kendi ikinci onayı olan ayrı bir hedeftir. Yalnızca gerçekten ihtiyacınız olan ağları kullanın.",
-          "limit": "Kaynak başına {{max}} hedeften fazlası mümkün değildir. Tek bağlantı noktasıyla tam olarak bir /24 ağını kapsarlar.",
-          "ports": "Bir hedef, en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı da kapsayabilir. O zaman {{max}} hedef aynı /24 ağını bu aralığın tüm bağlantı noktalarıyla kapsar. İkinci bir /24 ağı veya birbirinden daha uzak bağlantı noktaları için hedef kalmaz.",
+          "each": "Her satır bir /28 ağıdır (IPv6 için /124) ve kendi ikinci onayı olan tam bir hedefe sığar. Yalnızca gerçekten ihtiyacınız olan ağları kullanın.",
+          "limit": "Kaynak başına {{max}} hedeften fazlası mümkün değildir; yani her biri tek bağlantı noktalı en fazla {{max}} böyle ağ.",
+          "ports": "Bir hedef, en fazla {{ports}} bitişik bağlantı noktasından oluşan bir aralığı da kapsayabilir. Birbirinden daha uzak bağlantı noktaları, aynı ağ için başka bir hedef gerektirir.",
           "rate": "“{{check}}” dakikada en fazla {{max}} kez kullanılabilir. Daha fazla ağ varsa {{max}} denetimden sonra sonrakileri denetlemeden önce bir dakika bekleyin.",
-          "v6": "IPv6’da Slouchcat /64 ağlarını gösterir. Bir hedef en fazla bir /124 ağını, yani 16 adresi kapsar. Bu yüzden {{max}} hedef bile hiçbir zaman bütün bir /64 ağını kapsamaz. Yalnızca gerçekten ihtiyacınız olan grupları veya küçük ağları kullanın."
+          "proposal": "“{{free}}” ile Slouchcat bu ağları kendisi önerir; tek bir onay hepsini kabul eder."
         },
         "limitTitle": "Bu kaynağın {{max}} hedefinin tümü kullanımda",
         "limitBody_one": "{{number}} kanal hâlâ hedeflerin dışında kalıyor ve engellenmeye devam ediyor. Slouchcat bir kaynak için daha fazla hedefe izin vermez.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} ({{ports}})",
         "ownGroup_other": "{{count}} ({{ports}})",
         "takeSingle": "Hedef olarak al",
-        "takeNewSingle": "Yeni adresi al"
+        "takeNewSingle": "Yeni adresi al",
+        "proposal": {
+          "title": "“{{name}}” için sabit hedeflere izin ver",
+          "intro": "Slouchcat, bu kaynağın engellenen kayıtları için her biri tek bağlantı noktalı /28 ağları (IPv6 /124) önerir; asla tek bir adres ve asla bir bağlantı noktası aralığı önermez. Öneriyi hesaplamak için Slouchcat hiçbir bağlantı kurmadı.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; ardından {{after}}/{{max}} hedef.",
+          "networks_one": "{{number}} ağ",
+          "networks_other": "{{number}} ağ",
+          "entries_one": "{{number}} kayıt",
+          "entries_other": "{{number}} kayıt",
+          "targetsTitle": "Önerilen ağlar",
+          "uncoveredTitle": "Kapsanmayan",
+          "uncovered_one": "{{number}} kayıt, önerinin kapsamadığı bir ağda bulunuyor.",
+          "uncovered_other": "{{number}} kayıt, önerinin kapsamadığı ağlarda bulunuyor.",
+          "withoutNetwork_one": "{{number}} kaydın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunun için öneri yok.",
+          "withoutNetwork_other": "{{number}} kaydın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunlar için öneri yok.",
+          "uncoveredRows": "Ağlar ve nedenler",
+          "moreRows": "En çok kayda sahip en fazla {{number}} ağ gösterilir; hepsi sayılır.",
+          "manualHint": "Önerinin kapsamadıklarını “{{panel}}” altında elle girin, örneğin tek tek adresler olarak.",
+          "manual": "Hedefleri elle gir",
+          "accept": "Öneriyi kabul et",
+          "wideConfirm": "Toplam {{addresses}} içeren {{networks}} için, her biri tek bağlantı noktasıyla izin veriyorum. Böylece bu kaynağın kanal listesi, siz fark etmeden bile bu ağlardaki her cihaza bu bağlantı noktalarından erişebilir.",
+          "changed": "Bu arada kaynağın hedefleri veya engellenen kayıtları değişti. Slouchcat öneriyi yeniden hesapladı: kontrol edin ve bir kez daha onaylayın.",
+          "expired": "Bir öneri {{minutes}} dakika ve yalnızca bir kez geçerlidir. Slouchcat öneriyi yeniden hesapladı: kontrol edin ve bir kez daha onaylayın.",
+          "done_one": "“{{name}}” için {{number}} ağa izin verildi.",
+          "done_other": "“{{name}}” için {{number}} ağa izin verildi.",
+          "reason": {
+            "limit": "Kaynak başına {{max}} hedef sınırına ulaşıldı."
+          },
+          "empty": {
+            "nothing": "Önerilecek bir şey yok: Bu kaynağın hiçbir kaydı izin beklemiyor.",
+            "full": "Önerilecek bir şey yok: Kaynağın {{max}} hedefinin tümü zaten dolu. Başka bir ağ için önce ihtiyacınız olmayan bir hedefi geri alın.",
+            "refused": "Önerilecek bir şey yok: Bekleyen ağların hiçbirine bütün olarak izin verilemez. Nedenler aşağıda.",
+            "noNetwork": "Önerilecek bir şey yok: Bekleyen kayıtların adresi yok. Cihazı elle girin."
+          }
+        }
       },
       "refresh": {
         "byHand": "yalnızca elle",

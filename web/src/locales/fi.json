@@ -3606,7 +3606,7 @@
           "check": "Valitse ”{{check}}” ja sitten ”{{take}}”.",
           "save": "Vahvista lupa ja valitse ”{{save}}”.",
           "interface": "Valitse alempana kohdassa ”{{field}}” liitäntä, johon lähetysvirta saapuu.",
-          "group": "Anna multicast-ryhmä jostakin näistä verkoista. Valinnalla ”{{wide}}” yksi kohde kattaa useita peräkkäisiä ryhmiä, enintään {{prefix}}, ja tarvittaessa enintään {{ports}} vierekkäisen portin alueen.",
+          "group": "Anna multicast-ryhmä jostakin näistä verkoista tai valinnalla ”{{wide}}” rivin koko verkko ({{prefix}}), tarvittaessa enintään {{ports}} vierekkäisen portin alueella.",
           "sender": "Anna jostakin näistä verkoista lähettäjän osoite, josta lähetysvirta tulee.",
           "port": "Käytä saman rivin porttia ja vastaanottoa UDP:n tai RTP:n kautta.",
           "checkWide": "Valitse ”{{check}}”. Anna verkolle sen jälkeen toinen vahvistus. Valitse sitten ”{{take}}”.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Paljon ryhmiä",
-          "size": "/24-verkko koostuu 16:sta /28-verkosta. Niiden viimeinen luku alkaa arvoista 0, 16, 32 ja niin edelleen 240:een asti.",
-          "each": "Jokainen /28-verkko on oma kohteensa, jolla on oma toinen vahvistus. Käytä vain verkkoja, joita todella tarvitaan.",
-          "limit": "Lähdettä kohden ei voi olla yli {{max}} kohdetta. Yhdellä portilla ne kattavat tasan yhden /24-verkon.",
-          "ports": "Kohde voi kattaa myös enintään {{ports}} vierekkäisen portin alueen. Silloin {{max}} kohdetta kattaa saman /24-verkon kaikilla tämän alueen porteilla. Toiselle /24-verkolle tai kauempana toisistaan oleville porteille ei jää kohdetta.",
+          "each": "Jokainen rivi on /28-verkko (IPv6:ssa /124) ja mahtuu tasan yhteen kohteeseen, jolla on oma toinen vahvistus. Käytä vain verkkoja, joita todella tarvitaan.",
+          "limit": "Lähdettä kohden ei voi olla yli {{max}} kohdetta, eli enintään {{max}} tällaista verkkoa, kussakin yksi portti.",
+          "ports": "Kohde voi kattaa myös enintään {{ports}} vierekkäisen portin alueen. Kauempana toisistaan olevat portit tarvitsevat samalle verkolle uuden kohteen.",
           "rate": "”{{check}}” toimii enintään {{max}} kertaa minuutissa. Jos verkkoja on enemmän, odota {{max}} tarkistuksen jälkeen minuutti ennen seuraavien tarkistamista.",
-          "v6": "IPv6:ssa Slouchcat näyttää /64-verkkoja. Kohde kattaa enintään yhden /124-verkon eli 16 osoitetta. Siksi edes {{max}} kohdetta ei koskaan kata kokonaista /64-verkkoa. Käytä vain ryhmiä tai pieniä verkkoja, joita todella tarvitaan."
+          "proposal": "Valinnalla ”{{free}}” Slouchcat ehdottaa nämä verkot itse; yksi vahvistus hyväksyy ne kaikki."
         },
         "limitTitle": "Tämän lähteen kaikki {{max}} kohdetta ovat käytössä",
         "limitBody_one": "{{number}} kanava on edelleen kohteiden ulkopuolella, joten se pysyy estettynä. Slouchcat ei salli yhdelle lähteelle enempää kohteita.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} ({{ports}})",
         "ownGroup_other": "{{count}} ({{ports}})",
         "takeSingle": "Ota kohteeksi",
-        "takeNewSingle": "Ota uusi osoite"
+        "takeNewSingle": "Ota uusi osoite",
+        "proposal": {
+          "title": "Salli kiinteät kohteet lähteelle ”{{name}}”",
+          "intro": "Tämän lähteen estetyille merkinnöille Slouchcat ehdottaa /28-verkkoja (IPv6 /124), joissa kussakin on yksi portti, ei koskaan yksittäistä osoitetta eikä porttialuetta. Slouchcat ei muodostanut yhteyttä ehdotusta laskiessaan.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; sen jälkeen {{after}}/{{max}} kohdetta.",
+          "networks_one": "{{number}} verkko",
+          "networks_other": "{{number}} verkkoa",
+          "entries_one": "{{number}} merkintä",
+          "entries_other": "{{number}} merkintää",
+          "targetsTitle": "Ehdotetut verkot",
+          "uncoveredTitle": "Ei katettu",
+          "uncovered_one": "{{number}} merkintä on verkossa, jota ehdotus ei kata.",
+          "uncovered_other": "{{number}} merkintää on verkoissa, joita ehdotus ei kata.",
+          "withoutNetwork_one": "{{number}} merkinnällä ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Sille ei ole ehdotusta.",
+          "withoutNetwork_other": "{{number}} merkinnällä ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Niille ei ole ehdotusta.",
+          "uncoveredRows": "Verkot ja syyt",
+          "moreRows": "Näytetään enintään {{number}} verkkoa, ne joissa on eniten merkintöjä; kaikki lasketaan mukaan.",
+          "manualHint": "Mitä ehdotus ei kata, sen annat käsin kohdassa ”{{panel}}”, esimerkiksi yksittäisinä osoitteina.",
+          "manual": "Anna kohteet käsin",
+          "accept": "Hyväksy ehdotus",
+          "wideConfirm": "Sallin {{networks}}, joissa on yhteensä {{addresses}}, kussakin yksi portti. Tämän lähteen kanavalista saa silloin ottaa yhteyden mihin tahansa näiden verkkojen laitteeseen näissä porteissa, myös huomaamatta.",
+          "changed": "Lähteen kohteet tai estetyt merkinnät ovat sillä välin muuttuneet. Slouchcat laski ehdotuksen uudelleen: tarkista se ja vahvista vielä kerran.",
+          "expired": "Ehdotus on voimassa {{minutes}} minuuttia ja vain kerran. Slouchcat laski sen uudelleen: tarkista se ja vahvista vielä kerran.",
+          "done_one": "{{number}} verkko sallittu lähteelle ”{{name}}”.",
+          "done_other": "{{number}} verkkoa sallittu lähteelle ”{{name}}”.",
+          "reason": {
+            "limit": "Lähdekohtainen {{max}} kohteen raja on täynnä."
+          },
+          "empty": {
+            "nothing": "Ei ehdotettavaa: mikään tämän lähteen merkintä ei odota sallimista.",
+            "full": "Ei ehdotettavaa: lähteellä on jo kaikki {{max}} kohdetta. Poista ensin kohde, jota et tarvitse, ennen kuin lisäät uuden verkon.",
+            "refused": "Ei ehdotettavaa: mitään odottavaa verkkoa ei voi sallia kokonaisena. Syyt ovat alla.",
+            "noNetwork": "Ei ehdotettavaa: odottavilla merkinnöillä ei ole osoitetta. Anna laite käsin."
+          }
+        }
       },
       "refresh": {
         "byHand": "vain käsin",

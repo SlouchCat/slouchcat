@@ -239,6 +239,16 @@
   outline-offset: var(--sc-focus-ring-offset);
 }
 
+/*
+ * The first sentence of a dialog that takes the focus when it opens (the dialog «Vorschlag»): only
+ * a script focuses it, after the overlay hid the page, and the browser then does not count it as
+ * :focus-visible. The ring shows on every focus, so the reader sees where Tab goes on.
+ */
+.focusLead:focus {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;

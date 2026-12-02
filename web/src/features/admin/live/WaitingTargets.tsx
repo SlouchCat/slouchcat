@@ -50,6 +50,11 @@ interface WaitingTargetsProps {
    * absent for a new source, whose preview counted against the targets of the form.
    */
   stored?: readonly LiveNetTarget[] | undefined;
+  /**
+   * «Diese Ziele freigeben» of a stored source whose targets the form did not change: the dialog
+   * «Vorschlag» of the server (ninth addendum to question 37). Absent in the wizard.
+   */
+  proposal?: ReactNode;
 }
 
 /**
@@ -67,6 +72,7 @@ export function WaitingTargets({
   listenInterface,
   savedIn,
   stored,
+  proposal,
 }: WaitingTargetsProps) {
   const { t, i18n } = useTranslation();
   const format = new Intl.NumberFormat(intlLocale(i18n.language));
@@ -94,6 +100,7 @@ export function WaitingTargets({
         {t('admin.live.netTargets.outsideTitle')}
       </h3>
       <Text>{progress}</Text>
+      {proposal && kinds.length > 0 && <span className={styles.actions}>{proposal}</span>}
       {phase === 'save' && (
         <Text tone="secondary">
           {t('admin.live.netTargets.limitUnsaved', { max: MAX_TARGETS })}
@@ -126,9 +133,9 @@ export function WaitingTargets({
             <Steps waiting={waiting} {...steps} />
             {waiting.kind === 'multicast' && (
               <ManyGroups
-                rows={waiting.rows}
                 level={kinds.length > 1 ? 5 : 4}
                 open={targets.length === 0}
+                proposed={proposal !== undefined}
               />
             )}
           </div>
@@ -140,7 +147,7 @@ export function WaitingTargets({
 
 /**
  * The reader's own targets in each network of the rows, counted by their ports: «Deine Ziele in
- * 233.252.0.0/24: 15 mit Port 5510, 1 mit Ports 5510–5520». So the reader sees which port the
+ * 233.252.0.16/28: 1 mit Port 5510». So the reader sees which port the
  * targets of a network hold when channels wait on another one (12 4.5: own targets may be named).
  */
 function OwnTargets({
@@ -372,21 +379,23 @@ function portAdviceItems(
 }
 
 /**
- * How far the targets of a source reach over multicast groups, only from the size of the shown
- * network: 16 targets of 16 addresses are one /24, with one port or with a range of at most 16
- * adjacent ports in each target (12 4.5). An IPv6 row is a /64, which no number of targets covers.
- * Ten checks a minute (08 8): with more networks, a minute's wait after ten. Folded (Marco's rule
- * «zugeklappt»), open while the source has no target yet.
+ * How far the targets of a source reach over multicast groups: since the ninth addendum to
+ * question 37 each row is a network /28 (IPv6 /124), the most one target holds, so a row fits one
+ * target with its second confirmation, with one port or a range of at most 16 adjacent ports
+ * (12 4.5), and 16 targets hold 16 rows. A stored source has the proposal of the server for all of
+ * them at once. Ten checks a minute (08 8): with more networks, a minute's wait after ten. Folded
+ * (Marco's rule «zugeklappt»), open while the source has no target yet.
  */
 function ManyGroups({
-  rows,
   level,
   open,
+  proposed,
 }: {
-  rows: readonly LiveLocalNotAllowed[];
   /** Below the heading of the section, or of the kind when there are several. */
   level: 4 | 5;
   open: boolean;
+  /** The source is stored: «Diese Ziele freigeben» shows the proposal of the server. */
+  proposed: boolean;
 }) {
   const { t } = useTranslation();
   const max = MAX_TARGETS;
@@ -397,15 +406,16 @@ function ManyGroups({
       defaultExpanded={open}
     >
       <ul className={styles.guide}>
-        {rows.some((row) => !isV6Row(row)) && (
-          <>
-            <li>{t('admin.live.netTargets.many.size')}</li>
-            <li>{t('admin.live.netTargets.many.each')}</li>
-            <li>{t('admin.live.netTargets.many.limit', { max })}</li>
-            <li>{t('admin.live.netTargets.many.ports', { max, ports: MAX_SPAN })}</li>
-          </>
+        {proposed && (
+          <li>
+            {t('admin.live.netTargets.many.proposal', {
+              free: t('admin.live.netTargets.free'),
+            })}
+          </li>
         )}
-        {rows.some(isV6Row) && <li>{t('admin.live.netTargets.many.v6', { max })}</li>}
+        <li>{t('admin.live.netTargets.many.each')}</li>
+        <li>{t('admin.live.netTargets.many.limit', { max })}</li>
+        <li>{t('admin.live.netTargets.many.ports', { ports: MAX_SPAN })}</li>
         <li>
           {t('admin.live.netTargets.many.rate', {
             check: t('admin.live.netTargets.check'),

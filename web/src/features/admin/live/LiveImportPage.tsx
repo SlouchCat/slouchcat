@@ -10,12 +10,15 @@ import {
   AriaButton,
   ConfirmDialog,
   StatusRegion,
+  afterDialogsClosed,
   afterRender,
+  focusTitleIfLost,
   useStatusMessage,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
 import { clockText, codeText, liveProblem } from './format';
 import { ImportView } from './ImportView';
+import { ProposalButton } from './NetTargetProposal';
 import { targetsHref } from './netTargets';
 import {
   applyHeldLiveImport,
@@ -52,6 +55,7 @@ function ImportContent() {
   const importId = Number(params.importId);
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const source = useQuery(liveSourceQuery(sourceId));
   const run = useQuery({
     ...liveImportQuery(importId),
@@ -91,7 +95,7 @@ function ImportContent() {
     time: data ? clockText(data.startedAt, now, locale) : '',
   });
   return (
-    <AdminPage title={title} help={t('admin.live.import.intro')}>
+    <AdminPage title={title} help={t('admin.live.import.intro')} titleRef={titleRef}>
       <div className={styles.page}>
         <StatusRegion message={message} />
         <span>
@@ -210,9 +214,21 @@ function ImportContent() {
             run={data}
             source={source.data}
             freeTargets={
-              <ButtonLink href={targetsHref(sourceId)} variant="secondary" icon="home">
-                {t('admin.live.netTargets.free')}
-              </ButtonLink>
+              // The proposal of the server once the source is read (ninth addendum to question 37).
+              source.data ? (
+                <ProposalButton
+                  source={source.data}
+                  onDone={async (text) => {
+                    setMessage(text);
+                    await afterDialogsClosed();
+                    focusTitleIfLost(titleRef);
+                  }}
+                />
+              ) : (
+                <ButtonLink href={targetsHref(sourceId)} variant="secondary" icon="home">
+                  {t('admin.live.netTargets.free')}
+                </ButtonLink>
+              )
             }
           />
         )}

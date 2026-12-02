@@ -3753,7 +3753,7 @@
           "check": "Escolha «{{check}}» e depois «{{take}}».",
           "save": "Confirme a permissão e escolha «{{save}}».",
           "interface": "Mais abaixo, em «{{field}}», escolha a interface pela qual chega a transmissão.",
-          "group": "Introduza um grupo multicast de uma destas redes. Com «{{wide}}», um destino abrange vários grupos consecutivos, no máximo {{prefix}}, e, se necessário, um intervalo de no máximo {{ports}} portas adjacentes.",
+          "group": "Introduza um grupo multicast de uma destas redes ou, com «{{wide}}», a rede inteira de uma linha ({{prefix}}), se necessário com um intervalo de no máximo {{ports}} portas adjacentes.",
           "sender": "Introduza, de uma destas redes, o endereço do emissor de onde vem a transmissão.",
           "port": "Use a porta da mesma linha e a receção por UDP ou RTP.",
           "checkWide": "Escolha «{{check}}». Se for uma rede, dê em seguida a segunda confirmação. Depois escolha «{{take}}».",
@@ -3785,12 +3785,11 @@
         },
         "many": {
           "title": "Muitos grupos",
-          "size": "Uma rede /24 é composta por 16 redes /28. O último número delas começa em 0, 16, 32 e assim sucessivamente até 240.",
-          "each": "Cada rede /28 é um destino próprio, com a sua própria segunda confirmação. Use apenas as redes de que realmente precisa.",
-          "limit": "Não é possível ter mais de {{max}} destinos por fonte. Com uma porta, cobrem exatamente uma rede /24.",
-          "ports": "Um destino também pode abranger um intervalo de no máximo {{ports}} portas adjacentes. Os {{max}} destinos cobrem então a mesma rede /24 com todas as portas desse intervalo. Não sobra nenhum destino para uma segunda rede /24 nem para portas mais afastadas entre si.",
+          "each": "Cada linha é uma rede /28 (/124 em IPv6) e cabe exatamente num destino, com a sua própria segunda confirmação. Use apenas as redes de que realmente precisa.",
+          "limit": "Não é possível ter mais de {{max}} destinos por fonte, ou seja, no máximo {{max}} redes destas, com uma porta cada.",
+          "ports": "Um destino também pode abranger um intervalo de no máximo {{ports}} portas adjacentes. Portas mais afastadas entre si precisam de outro destino para a mesma rede.",
           "rate": "«{{check}}» funciona no máximo {{max}} vezes por minuto. Com mais redes, aguarde um minuto após {{max}} verificações antes de verificar as seguintes.",
-          "v6": "No IPv6, o Slouchcat mostra redes /64. Um destino abrange no máximo uma rede /124, ou seja, 16 endereços. Por isso, nem {{max}} destinos cobrem alguma vez uma rede /64 inteira. Use apenas os grupos ou as redes pequenas de que realmente precisa."
+          "proposal": "Com «{{free}}», o Slouchcat propõe estas redes por si; uma única confirmação aceita-as todas."
         },
         "limitTitle": "Todos os {{max}} destinos desta fonte estão em uso",
         "limitBody_one": "{{number}} canal continua fora deles e permanece bloqueado. O Slouchcat não permite mais destinos para uma fonte.",
@@ -3806,7 +3805,46 @@
         "ownGroup_many": "{{count}} com {{ports}}",
         "ownGroup_other": "{{count}} com {{ports}}",
         "takeSingle": "Adicionar como destino",
-        "takeNewSingle": "Usar novo endereço"
+        "takeNewSingle": "Usar novo endereço",
+        "proposal": {
+          "title": "Permitir destinos fixos para «{{name}}»",
+          "intro": "Para as entradas bloqueadas desta fonte, o Slouchcat propõe redes /28 (IPv6 /124) com uma porta cada, nunca um endereço isolado e nunca um intervalo de portas. Para calcular a proposta, o Slouchcat não abriu nenhuma ligação.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; depois, {{after}} de {{max}} destinos.",
+          "networks_one": "{{number}} rede",
+          "networks_many": "{{number}} de redes",
+          "networks_other": "{{number}} redes",
+          "entries_one": "{{number}} entrada",
+          "entries_many": "{{number}} de entradas",
+          "entries_other": "{{number}} entradas",
+          "targetsTitle": "Redes propostas",
+          "uncoveredTitle": "Não abrangido",
+          "uncovered_one": "{{number}} entrada está numa rede que a proposta não abrange.",
+          "uncovered_many": "{{number}} de entradas estão em redes que a proposta não abrange.",
+          "uncovered_other": "{{number}} entradas estão em redes que a proposta não abrange.",
+          "withoutNetwork_one": "{{number}} entrada não tem endereço (um nome de anfitrião ou unicast sem remetente). Não há proposta para ela.",
+          "withoutNetwork_many": "{{number}} de entradas não têm endereço (um nome de anfitrião ou unicast sem remetente). Não há proposta para elas.",
+          "withoutNetwork_other": "{{number}} entradas não têm endereço (um nome de anfitrião ou unicast sem remetente). Não há proposta para elas.",
+          "uncoveredRows": "Redes e motivos",
+          "moreRows": "São mostradas no máximo {{number}} redes, as que têm mais entradas; todas são contadas.",
+          "manualHint": "O que a proposta não abrange introduz-se manualmente em «{{panel}}», por exemplo como endereços isolados.",
+          "manual": "Introduzir destinos manualmente",
+          "accept": "Aceitar proposta",
+          "wideConfirm": "Permito {{networks}} com {{addresses}} no total, cada uma com uma porta. Assim, a lista de canais desta fonte pode contactar qualquer dispositivo nestas redes nestas portas, mesmo sem que se aperceba.",
+          "changed": "Entretanto, os destinos ou as entradas bloqueadas da fonte mudaram. O Slouchcat voltou a calcular a proposta: verifique-a e confirme novamente.",
+          "expired": "Uma proposta é válida durante {{minutes}} minutos e apenas uma vez. O Slouchcat voltou a calculá-la: verifique-a e confirme novamente.",
+          "done_one": "{{number}} rede permitida para «{{name}}».",
+          "done_many": "{{number}} de redes permitidas para «{{name}}».",
+          "done_other": "{{number}} redes permitidas para «{{name}}».",
+          "reason": {
+            "limit": "Atingido o limite de {{max}} destinos por fonte."
+          },
+          "empty": {
+            "nothing": "Nada a propor: nenhuma entrada desta fonte aguarda permissão.",
+            "full": "Nada a propor: a fonte já tem todos os {{max}} destinos. Para outra rede, revogue primeiro um destino de que não precisa.",
+            "refused": "Nada a propor: nenhuma rede em espera pode ser permitida por inteiro. Os motivos estão abaixo.",
+            "noNetwork": "Nada a propor: as entradas em espera não têm endereço. Introduza o dispositivo manualmente."
+          }
+        }
       },
       "refresh": {
         "byHand": "só manualmente",
