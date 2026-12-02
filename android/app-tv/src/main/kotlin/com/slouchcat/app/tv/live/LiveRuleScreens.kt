@@ -33,6 +33,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import com.slouchcat.app.tv.ui.TvImage
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.live.liveRecordingStateRes
+import okhttp3.HttpUrl
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -147,6 +152,8 @@ object RuleKeys {
     fun tab(tab: LiveScheduledTab) = "rule-tab-${tab.route}"
     fun rule(id: String) = "rule-$id"
     fun stack(ruleId: String) = "$ROW_SERIES-$ruleId"
+    fun stackImage(ruleId: String) = "stack-image-$ruleId"
+    fun stackLogo(ruleId: String) = "stack-logo-$ruleId"
     fun weekday(day: Int) = "dlg-weekday-$day"
     fun weekdayOn(day: Int) = "dlg-weekday-$day-on"
     fun profileRule(id: String) = "rule-profile-$id"
@@ -492,7 +499,7 @@ fun RuleDetailText(detail: Loadable<LiveRuleDetail>?, modifier: Modifier = Modif
 
 /** The row «Serien» of LS-08 (`14` 3.8 TV): one stack per rule («Testserie Beta · 6 Folgen»), OK opens its recordings. */
 @Composable
-fun SeriesStackRow(stacks: List<LiveRecordingSeries>, focus: FocusMemory, onStack: (LiveRecordingSeries) -> Unit) {
+fun SeriesStackRow(stacks: List<LiveRecordingSeries>, focus: FocusMemory, onStack: (LiveRecordingSeries) -> Unit, server: HttpUrl? = null) {
     TvCardRow(
         title = stringResource(R.string.live_rules_tab_series),
         items = stacks,
@@ -501,37 +508,88 @@ fun SeriesStackRow(stacks: List<LiveRecordingSeries>, focus: FocusMemory, onStac
         rowKey = RuleKeys.ROW_SERIES,
         modifier = Modifier.padding(top = TvDimens.l),
     ) { stack, modifier ->
-        StackCard(stack, onClick = { onStack(stack) }, modifier = modifier.testTag(RuleKeys.stack(stack.ruleId)))
+        StackCard(stack, server, onClick = { onStack(stack) }, modifier = modifier.testTag(RuleKeys.stack(stack.ruleId)))
     }
 }
 
-/** A stack of a series (`tvp-card rec stack`): the initials of the title on a calm surface, the badge «Serie», «Testserie Beta · 6 Folgen». */
+/** The logo of a channel through the server (`getLiveChannelLogo`, w256); 404 without one, then the initials below show. */
+private fun stackLogo(server: HttpUrl?, channelId: Long?): String? =
+    if (server == null || channelId == null) null else com.slouchcat.core.player.ServerPaths.absolute(server, "/api/v1/live/images/channel/$channelId/w256")
+
+/** «So., 22.11.» of «letzte …»: a fixed date with the weekday. */
 @Composable
-private fun StackCard(stack: LiveRecordingSeries, onClick: () -> Unit, modifier: Modifier) {
+private fun shortWeekDate(ms: Long): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(ms, context) {
+        android.text.format.DateUtils.formatDateTime(
+            context,
+            ms,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY or
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR or android.text.format.DateUtils.FORMAT_NUMERIC_DATE,
+        )
+    }
+}
+
+/**
+ * A stack of a series (`14` 3.8 point 6, mockup `tvp-card rec stack`, contract `LiveRecordingSeries`
+ * 5b1eb5d7) like its neighbours: the picture of the newest recording, else the logo of its channel
+ * (the initials when there is none), the signs «Serie», «2 neu» and «Unvollständig»; below
+ * «Testserie Beta · 6 Folgen», «Serienaufnahme · 12,4 GB», channel and «letzte So., 22.11.», and
+ * «Behalte die letzten 10 Folgen» or «Alle Folgen behalten». An older server sends only title and count.
+ */
+@Composable
+private fun StackCard(stack: LiveRecordingSeries, server: HttpUrl?, onClick: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val corner = RoundedCornerShape(TvDimens.radiusCard)
     val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
+    val sep = stringResource(R.string.format_separator)
+    val listSep = stringResource(R.string.format_listSeparator)
     val caption = pluralCount(R.plurals.live_recordings_series_stack, stack.count, stack.title)
     val kind = stringResource(R.string.live_rules_kind_series)
-    val listSep = stringResource(R.string.format_listSeparator)
+    val fresh = stack.newCount?.takeIf { it > 0 }?.let { pluralCount(R.plurals.live_recordings_series_newCount, it) }
+    val incomplete = stack.incompleteCount?.takeIf { it > 0 }?.let { stringResource(liveRecordingStateRes(LiveRecordingState.INCOMPLETE)) }
+    val size = stack.bytes?.let { stringResource(R.string.live_recordings_series_size, sizeText(it)) }
+    val latest = stack.latestStart?.let { stringResource(R.string.live_recordings_series_latest, shortWeekDate(it)) }
+    val channel = stack.channelName?.let { name -> listOfNotNull(stack.channelNumber?.toString(), name).joinToString(" ") }
+    val where = listOfNotNull(channel, latest).joinToString(sep).ifEmpty { null }
+    val keep = when {
+        stack.keepLast != null -> pluralCount(R.plurals.live_recordings_retention_keepLast, stack.keepLast!!)
+        stack.bytes != null -> stringResource(R.string.live_recordings_series_keepAll)
+        else -> null
+    }
     Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
         Surface(
             onClick = onClick,
             modifier = modifier
                 .fillMaxWidth()
                 .aspectRatio(CardShape.Wide.ratio)
-                .semantics(mergeDescendants = true) { contentDescription = listOf(caption, kind).joinToString(listSep) },
+                .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(caption, kind, fresh, incomplete, size, where, keep).joinToString(listSep) },
             shape = ClickableSurfaceDefaults.shape(shape = corner),
             colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, focusedContainerColor = c.s2, pressedContainerColor = c.s2),
             scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TvDimens.Card.Ring, c.tx), inset = -TvDimens.Card.RingGap, shape = ring)),
         ) {
             Box(Modifier.fillMaxSize().clip(corner), contentAlignment = Alignment.Center) {
-                Text(initials(stack.title), style = TvType.h1, color = c.tx2, maxLines = 1)
-                RecordingSign(kind, Modifier.align(Alignment.TopStart).padding(TvDimens.s), running = false)
+                val image = programmeImage(server, stack.image)
+                if (image != null) {
+                    TvImage(image, Modifier.fillMaxSize().testTag(RuleKeys.stackImage(stack.ruleId)), contentScale = ContentScale.Crop)
+                } else {
+                    Text(initials(stack.channelName ?: stack.title), style = TvType.h1, color = c.tx2, maxLines = 1)
+                    stackLogo(server, stack.channelId)?.let { logo ->
+                        TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.xl).testTag(RuleKeys.stackLogo(stack.ruleId)), contentScale = ContentScale.Fit)
+                    }
+                }
+                Row(Modifier.align(Alignment.TopStart).padding(TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                    RecordingSign(kind, running = false)
+                    if (fresh != null) RecordingSign(fresh, running = false)
+                    if (incomplete != null) RecordingSign(incomplete, running = false, tone = NoteTone.Warn)
+                }
             }
         }
-        Text(caption, style = TvType.bodyStrong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(caption, style = TvType.bodyStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (size != null) Text(size, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (where != null) Text(where, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (keep != null) Text(keep, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

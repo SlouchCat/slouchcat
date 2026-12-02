@@ -118,6 +118,8 @@ fun LiveRecordingsScreen(
     dialogs: @Composable (restore: () -> Unit) -> Unit = {},
     /** Stage 6: the title of one stack (LS-08 `?series=`): the page lists its recordings only. */
     stackTitle: String? = null,
+    /** Stage 6: «Behalte die letzten N» of the stack (`LiveRecordingSeries.keepLast`); `null` takes it from the recordings. */
+    stackKeepLast: Int? = null,
 ) {
     val focus = rememberFocusMemory()
     var failedOpen by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +143,7 @@ fun LiveRecordingsScreen(
         )
         if (stackTitle != null) {
             // «Alle Aufnahmen» back, and «Behalte die letzten 10 Folgen» of the rule as its recordings carry it, else «Alle Folgen behalten».
-            val keepLast = (runningRows + all).firstNotNullOfOrNull { it.retention.keepLast }
+            val keepLast = stackKeepLast ?: (runningRows + all).firstNotNullOfOrNull { it.retention.keepLast }
             Column(Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
                 TvButton(
                     stringResource(R.string.live_recordings_series_back),
@@ -191,7 +193,7 @@ fun LiveRecordingsScreen(
             !nothing -> {
                 if (runningRows.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_runningTitle), RecordingKeys.ROW_RUNNING, runningRows, server, focus, now, events)
                 if (fresh.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_new), RecordingKeys.ROW_NEW, fresh, server, focus, now, events)
-                if (stacks.isNotEmpty()) SeriesStackRow(stacks, focus, events::onStack)
+                if (stacks.isNotEmpty()) SeriesStackRow(stacks, focus, events::onStack, server)
                 if (rest.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_filter_all), RecordingKeys.ROW_ALL, rest, server, focus, now, events)
                 if (bad.isNotEmpty()) {
                     TvMenuItem(

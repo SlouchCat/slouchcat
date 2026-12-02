@@ -333,6 +333,70 @@ class LiveRuleReviewTest {
         assertEquals("programme:1-ref-a", events.calls.last())
     }
 
+    private class ListEvents : LiveRecordingsEvents {
+        val calls = mutableListOf<String>()
+        override fun onTab(tab: LiveTab) = Unit
+        override fun onOpen(row: LiveRecordingBrief) = Unit
+        override fun onScheduled() = Unit
+        override fun onNew() = Unit
+        override fun onProfiles() = Unit
+        override fun onGuide() = Unit
+        override fun onNearEnd(row: String) = Unit
+        override fun onRetry() = Unit
+        override fun onStack(stack: com.slouchcat.core.api.generated.models.LiveRecordingSeries) { calls += "stack:${stack.ruleId}" }
+    }
+
+    /** An episode of the stack, watched (not in «Neu»): it shows only as the stack. */
+    private val watchedEpisode get() = testRecording("e-0", kind = LiveRecordingKind.RULE, start = now - 300 * minute, title = "Testserie Beta", ruleId = "s1", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie Beta").brief()
+        .copy(progress = com.slouchcat.core.api.generated.models.LiveRecordingBriefProgress(positionMs = 1, watched = true))
+
+    private val server = okhttp3.HttpUrl.Builder().scheme("https").host("server.invalid").build()
+
+    private fun stack(image: com.slouchcat.core.api.generated.models.LiveImageRef? = null) = com.slouchcat.core.api.generated.models.LiveRecordingSeries(
+        ruleId = "s1", title = "Testserie Beta", count = 6, bytes = 12_400_000_000, latestStart = now - 3 * 1440 * minute, newCount = 2, incompleteCount = 1, keepLast = 10,
+        channelId = 1, channelName = "Testsender 1", channelNumber = 1, image = image,
+    )
+
+    @Test
+    fun ls08TheStackOfASeriesShowsWhatItsNeighboursShow() {
+        val events = ListEvents()
+        remote.show { LiveRecordingsScreen(com.slouchcat.core.browse.live.LiveRecordingsUi(series = listOf(stack())), Paged(Loadable.Empty, 0), Paged(Loadable.Ready(listOf(watchedEpisode)), 1), Paged(Loadable.Empty, 0), server, events, now = now) }
+        // «Testserie Beta · 6 Folgen», the signs «Serie», «2 neu», «Unvollständig», the size, channel and «letzte …», «Behalte die letzten 10 Folgen».
+        remote.assertFocused(q(R.plurals.live_recordings_series_stack, 6, "Testserie Beta"))
+        val size = s(R.string.live_recordings_series_size, android.text.format.Formatter.formatShortFileSize(context, 12_400_000_000))
+        for (text in listOf(q(R.plurals.live_recordings_series_newCount, 2), s(R.string.live_recordings_state_incomplete), size, q(R.plurals.live_recordings_retention_keepLast, 10))) {
+            remote.assertFocused(text)
+            compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+        }
+        remote.assertFocused("Testsender 1")
+        remote.assertFocused(s(R.string.live_recordings_series_latest, "\u0000").substringBefore("\u0000"))
+        // Channel and «letzte …» under the card, as its neighbours' line.
+        compose.onNodeWithText("1 Testsender 1", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        // Without a picture the logo of the channel of the newest recording.
+        compose.onNodeWithTag(RuleKeys.stackLogo("s1"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(RuleKeys.stackImage("s1"), useUnmergedTree = true).assertDoesNotExist()
+        remote.ok()
+        assertEquals("stack:s1", events.calls.last())
+        remote.assertEveryControlReachable()
+    }
+
+    @Test
+    fun ls08TheStackShowsThePictureOfItsNewestRecording() {
+        val picture = com.slouchcat.core.api.generated.models.LiveImageRef(url = "/api/v1/live/images/programme/p1/w640", hash = "h1")
+        remote.show { LiveRecordingsScreen(com.slouchcat.core.browse.live.LiveRecordingsUi(series = listOf(stack(picture))), Paged(Loadable.Empty, 0), Paged(Loadable.Ready(listOf(watchedEpisode)), 1), Paged(Loadable.Empty, 0), server, ListEvents(), now = now) }
+        compose.onNodeWithTag(RuleKeys.stackImage("s1"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(RuleKeys.stackLogo("s1"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun ls08TheListOfAStackTakesTheNOfItsRule() {
+        // The recordings of the page carry no N (another profile's view, an older recording): the stack's N counts.
+        val episode = testRecording("e-1", kind = LiveRecordingKind.RULE, start = now - 300 * minute, title = "Testserie Beta", ruleId = "s1", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie Beta").brief()
+        remote.show { LiveRecordingsScreen(com.slouchcat.core.browse.live.LiveRecordingsUi(), Paged(Loadable.Empty, 0), Paged(Loadable.Ready(listOf(episode)), 1), Paged(Loadable.Empty, 0), null, ListEvents(), now = now, stackTitle = "Testserie Beta", stackKeepLast = 10) }
+        compose.onNodeWithText(q(R.plurals.live_recordings_retention_keepLast, 10)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.live_recordings_series_keepAll)).assertDoesNotExist()
+    }
+
     private class KeepEvents : RetentionKeepEvents {
         override fun onDays(choice: LiveRetentionSuggestion) = Unit
         override fun onAlways(on: Boolean) = Unit

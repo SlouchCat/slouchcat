@@ -267,7 +267,7 @@ internal class RecordingNav(private val navigator: TvNavigator, private val tab:
     fun scheduledTab(kind: LiveRuleKind) = navigator.navigate(LiveScheduledTabRoute(LiveScheduledTab.of(kind).route))
 
     /** Stage 6: the recordings of one stack (LS-08 `?series=`). */
-    fun stack(stack: LiveRecordingSeries) = navigator.navigate(LiveSeriesRecordingsRoute(stack.ruleId, stack.title))
+    fun stack(stack: LiveRecordingSeries) = navigator.navigate(LiveSeriesRecordingsRoute(stack.ruleId, stack.title, stack.keepLast))
     fun warnings() = navigator.navigate(LiveWarningsRoute)
     fun profiles() = navigator.navigate(LiveProfileRecordingsRoute)
     fun guide() = navigator.navigate(LiveGuideRoute)
@@ -342,6 +342,7 @@ internal fun RecordingsPage(
             }
         },
         stackTitle = stack?.title,
+        stackKeepLast = stack?.keepLast,
     )
 }
 

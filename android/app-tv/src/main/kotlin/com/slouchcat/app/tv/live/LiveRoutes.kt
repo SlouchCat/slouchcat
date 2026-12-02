@@ -134,10 +134,11 @@ data class LiveScheduledTabRoute(val tab: String) {
 /**
  * LS-08 «Meine Aufnahmen» of one stack (stage 6, `14` 3.8 «Serien sind als Stapel
  * zusammengefasst», LS-08 `?series=`; mockup `#/live/recordings?series=`): the recordings of the
- * rule [ruleId] with its [title]; Back leads to all recordings.
+ * rule [ruleId] with its [title] and the N of the rule ([keepLast], from the stack); Back leads to
+ * all recordings.
  */
 @Serializable
-data class LiveSeriesRecordingsRoute(val ruleId: String, val title: String)
+data class LiveSeriesRecordingsRoute(val ruleId: String, val title: String, val keepLast: Int? = null)
 
 /** LS-12 «Konflikte und Warnungen» (`14` 3.12; mockup `#/live/scheduled/warnings`). */
 @Serializable
