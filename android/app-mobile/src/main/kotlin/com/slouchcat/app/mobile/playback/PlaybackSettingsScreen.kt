@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -99,11 +100,20 @@ private fun languageChoices(): List<Pair<String, String>> {
 /**
  * «Wiedergabe» (mockup `/settings/playback`, reference photo handy 09): Qualität (mobile data,
  * Wi-Fi), Sprache (audio language, subtitles, subtitle language, and the web page's «Serienmerker
- * zurücksetzen»), Ablauf (next episode, skip intro), Downloads (only on Wi-Fi). Every choice opens
- * a sheet with radio rows; a switch saves at once.
+ * zurücksetzen»), Ablauf (next episode, skip intro), Downloads (only on Wi-Fi), and with the right
+ * [liveTv] «Live-TV» (whether a switch away from a shifted position asks first, on this device only;
+ * seventh addendum to question 37, point 5, as on the TV). Every choice opens a sheet with radio rows;
+ * a switch saves at once.
  */
 @Composable
-fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSettingsEvents, snackbar: SnackbarHostState, profileName: String?, modifier: Modifier = Modifier) {
+fun PlaybackSettingsScreen(
+    state: PlaybackSettingsUiState,
+    events: PlaybackSettingsEvents,
+    snackbar: SnackbarHostState,
+    profileName: String?,
+    modifier: Modifier = Modifier,
+    liveTv: Boolean = false,
+) {
     val c = SlouchcatTheme.colors
     Box(modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
@@ -151,6 +161,22 @@ fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSetti
                             },
                         ),
                     )
+                    if (liveTv) {
+                        SectionTitle(stringResource(R.string.settings_playback_live_title), inset = false)
+                        RowGroup(
+                            rows = listOf(
+                                {
+                                    SwitchRow(
+                                        stringResource(R.string.settings_playback_live_askBeforeSwitch),
+                                        state.askBeforeSwitch,
+                                        events::onAskBeforeSwitch,
+                                        subtitle = stringResource(R.string.settings_playback_live_thisDevice),
+                                        modifier = Modifier.testTag(PlaybackKeys.ASK_BEFORE_SWITCH),
+                                    )
+                                },
+                            ),
+                        )
+                    }
                     Text(stringResource(R.string.app_playback_deviceNote), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
                 }
             }
@@ -285,4 +311,9 @@ private fun Radio(selected: Boolean) {
     ) {
         Box(Modifier.size(if (selected) 8.dp else 16.dp).background(if (selected) c.onAccent else c.bg, shape = androidx.compose.foundation.shape.CircleShape))
     }
+}
+
+/** Test tags of the page. */
+object PlaybackKeys {
+    const val ASK_BEFORE_SWITCH = "playback-ask-before-switch"
 }

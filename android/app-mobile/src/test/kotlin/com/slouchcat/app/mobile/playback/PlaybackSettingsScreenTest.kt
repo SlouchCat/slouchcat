@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -71,12 +74,13 @@ class PlaybackSettingsScreenTest {
         override fun onSubtitleMode(mode: SubtitleMode) { events += "mode:${mode.value}" }
         override fun onSubtitleLanguage(code: String?) { events += "subtitle:$code" }
         override fun onResetSeries() { events += "reset" }
+        override fun onAskBeforeSwitch(on: Boolean) { events += "ask:$on" }
     }
 
     private val prefs = LanguagePrefs(listOf("de", "en"), SubtitleMode.OFF, emptyList())
 
-    private fun show(state: PlaybackSettingsUiState) = compose.setContent {
-        SlouchcatTheme { PlaybackSettingsScreen(state, recorder, SnackbarHostState(), profileName = "Marta") }
+    private fun show(state: PlaybackSettingsUiState, liveTv: Boolean = false) = compose.setContent {
+        SlouchcatTheme { PlaybackSettingsScreen(state, recorder, SnackbarHostState(), profileName = "Marta", liveTv = liveTv) }
     }
 
     private fun page() {
@@ -98,6 +102,44 @@ class PlaybackSettingsScreenTest {
         compose.reveal(compose.onNode(hasText(s(R.string.app_playback_skipIntro)) and isToggleable())).performClick()
         compose.onNode(hasContentDescription(s(R.string.common_back)) and hasClickAction()).performClick()
         assertEquals(listOf("sheet:QualityMobile", "sheet:AudioLanguage", "sheet:ResetSeries", "intro:false", "back"), events)
+        // Without the right «Live-TV» no section of it.
+        compose.onNodeWithText(s(R.string.settings_playback_live_title).uppercase()).assertDoesNotExist()
+        compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH)).assertDoesNotExist()
+    }
+
+    /**
+     * With the right «Live-TV» (seventh addendum to question 37, point 5): the section «Live-TV» after
+     * «Downloads», its switch labelled with what it does and «Gilt nur auf diesem Gerät.», on by
+     * default; a tap turns it off, and on again from off. Every control stays labelled and tappable.
+     */
+    private fun liveSection() {
+        show(PlaybackSettingsUiState(DeviceSettings(), Loadable.Ready(prefs)), liveTv = true)
+        val title = compose.reveal(compose.onNode(hasText(s(R.string.settings_playback_live_title).uppercase()) and isHeading()))
+        title.assertIsDisplayed()
+        val downloads = compose.onNode(hasText(s(R.string.app_playback_downloads).uppercase()) and isHeading()).fetchSemanticsNode().boundsInRoot
+        assertTrue("«Live-TV» before «Downloads»", title.fetchSemanticsNode().boundsInRoot.top > downloads.bottom)
+        val switch = compose.reveal(compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and isToggleable()))
+        switch.assertIsDisplayed().assertIsOn()
+        compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and hasText(s(R.string.settings_playback_live_askBeforeSwitch), substring = true) and hasText(s(R.string.settings_playback_live_thisDevice), substring = true)).assertExists()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
+        compose.reveal(compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and isToggleable())).performClick()
+        assertEquals(listOf("ask:false"), events)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun liveSectionPhone() = liveSection()
+
+    @Test @Config(qualifiers = TABLET)
+    fun liveSectionTablet() = liveSection()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun liveSectionPhoneLargeFont() = liveSection()
+
+    @Test @Config(qualifiers = PHONE)
+    fun theSwitchTurnsTheQuestionOnAgain() {
+        show(PlaybackSettingsUiState(DeviceSettings(), Loadable.Ready(prefs), askBeforeSwitch = false), liveTv = true)
+        compose.reveal(compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and isToggleable())).assertIsOff().performClick()
+        assertEquals(listOf("ask:true"), events)
     }
 
     @Test @Config(qualifiers = PHONE)
