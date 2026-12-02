@@ -227,7 +227,7 @@ class LiveRuleFlowTest {
         remote.assertFocused(shown.title)
         // «Zur Sendung»: LS-06 of its programme over the page.
         remote.ok()
-        walk(s(R.string.item_details)) { remote.down() }
+        walk(s(R.string.live_recordings_scheduled_toProgramme)) { remote.down() }
         remote.ok()
         until { live.calls.any { it == "programme:${shown.ref}" } }
         pages.waitFor(s(R.string.live_programme_channelProgramme))
@@ -237,7 +237,7 @@ class LiveRuleFlowTest {
         remote.down()
         remote.assertFocused("Testsendung Weg")
         remote.ok()
-        walk(s(R.string.item_details)) { remote.down() }
+        walk(s(R.string.live_recordings_scheduled_toProgramme)) { remote.down() }
         remote.ok()
         until { live.calls.any { it == "programme:1-0-gone" } }
         pages.waitFor(s(R.string.live_programme_gone))

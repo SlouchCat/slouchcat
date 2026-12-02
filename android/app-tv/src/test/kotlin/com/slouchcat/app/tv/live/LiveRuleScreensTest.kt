@@ -11,6 +11,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
@@ -413,7 +414,10 @@ class LiveRuleScreensTest {
         assertTrue(events.calls.isEmpty())
         remote.right()
         assertEquals("repeat:${LiveRepeat.Workdays}", events.calls.last())
-        focusTo(RecordingDialogKeys.SAVE, steps = 40)
+        // The three buttons one below the other: «Abbrechen», «Speichern», «Wiederkehrende Aufnahme beenden».
+        compose.onNodeWithTag(RecordingDialogKeys.CANCEL).requestFocus()
+        remote.settle()
+        remote.down()
         remote.assertFocused(s(R.string.common_save))
         remote.ok()
         assertEquals("save", events.calls.last())
@@ -605,8 +609,8 @@ class LiveRuleScreensTest {
         remote.show { LiveScheduledScreen(LiveScheduledUi(days = Loadable.Ready(days), total = 2), events, now = now) }
         remote.assertFocused("Testsendung Mit")
         remote.ok()
-        repeat(4) { if (!remote.focusedLabel().contains(s(R.string.item_details))) remote.down() }
-        remote.assertFocused(s(R.string.item_details))
+        repeat(4) { if (!remote.focusedLabel().contains(s(R.string.live_recordings_scheduled_toProgramme))) remote.down() }
+        remote.assertFocused(s(R.string.live_recordings_scheduled_toProgramme))
         remote.ok()
         assertEquals("programme:1-ref-a", events.calls.last())
         remote.assertFocused("Testsendung Mit")

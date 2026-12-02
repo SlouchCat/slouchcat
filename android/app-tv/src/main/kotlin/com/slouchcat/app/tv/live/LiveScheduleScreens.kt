@@ -307,7 +307,7 @@ private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Un
             }
             // Stage 6 (`14` 3.11 TV «Zur Sendung»): the details of its programme, while the appointment has one.
             if (row.programmeRef != null) {
-                TvMenuItem(stringResource(R.string.item_details), onClick = onProgramme, icon = SlouchcatIcon.Info.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_PROGRAMME))
+                TvMenuItem(stringResource(R.string.live_recordings_scheduled_toProgramme), onClick = onProgramme, icon = SlouchcatIcon.Info.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_PROGRAMME))
             }
             TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Back.vector, chevron = false, modifier = Modifier.firstItem())
         }

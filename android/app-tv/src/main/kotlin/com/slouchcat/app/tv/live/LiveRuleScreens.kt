@@ -2,6 +2,8 @@ package com.slouchcat.app.tv.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,6 +123,7 @@ object RuleKeys {
     const val MENU_EPISODES = "rule-menu-episodes"
     const val MENU_CLOSE = "rule-menu-close"
     const val MENU_PROGRAMME = "rec-menu-programme"
+    const val MENU_DETAIL = "rule-menu-detail"
     const val KEEP_ALWAYS = "dlg-keep-always"
     const val ROW_SERIES = "stacks"
     const val ORIGIN = "rec-origin"
@@ -131,6 +135,8 @@ object RuleKeys {
     const val UNCERTAIN = "dlg-uncertain"
     const val KEEP = "dlg-keep"
     const val FIRST_RUN = "dlg-first-run"
+    const val FIRST_RUN_LOCKED = "dlg-first-run-locked"
+    const val DAYS_LOCKED = "dlg-days-locked"
     const val WINDOW = "dlg-window"
     const val WINDOW_FROM = "dlg-window-from"
     const val WINDOW_TO = "dlg-window-to"
@@ -142,7 +148,9 @@ object RuleKeys {
     fun rule(id: String) = "rule-$id"
     fun stack(ruleId: String) = "$ROW_SERIES-$ruleId"
     fun weekday(day: Int) = "dlg-weekday-$day"
+    fun weekdayOn(day: Int) = "dlg-weekday-$day-on"
     fun profileRule(id: String) = "rule-profile-$id"
+    fun profileRuleDetail(id: String) = "rule-profile-$id-detail"
 }
 
 // ---- The words of a rule (web `features/live/rules/format.ts`) ----
@@ -173,6 +181,24 @@ fun weekdaysText(days: Collection<Int>): String {
 fun localClock(time: LocalTime): String =
     // Any day without a change of the clock: only the time of day shows.
     clockText(time.atDate(LocalDate.of(CLOCK_YEAR, 1, CLOCK_DAY)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+
+/**
+ * «Mi., 2. Dez., 20:05» of an appointment: a fixed date with the weekday and the time, never «Heute»
+ * (web `appointmentWhen`), so «Aufnahme ‹…› am … nicht machen?» reads (review N3).
+ */
+@Composable
+fun appointmentWhen(ms: Long): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val date = remember(ms, context) {
+        android.text.format.DateUtils.formatDateTime(
+            context,
+            ms,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY or
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+        )
+    }
+    return stringResource(R.string.live_epg_when, date, clockText(ms))
+}
 
 /** «20:00–22:30» of a time window. */
 @Composable
@@ -225,17 +251,15 @@ fun ruleLine(rule: LiveRule): String {
         rule.keepLast?.let { add(keepText(it)) }
         add(pluralCount(R.plurals.live_rules_scheduled, rule.counts.scheduled))
         add(pluralCount(R.plurals.live_recordings_count, rule.counts.recordings))
+        // «nächster Termin Mo 30.11., 20:15» in the middle of the line (texts of ff0146f0), only while the rule plans.
+        if (liveRuleStateRes(rule.state) == null) add(rule.next?.let { stringResource(R.string.live_rules_next, appointmentWhen(it.start)) } ?: stringResource(R.string.live_rules_noNext))
     }
     return parts.joinToString(stringResource(R.string.format_separator))
 }
 
-/** «Ruht: kein Recht ‹Aufnahmen›», «Sender gelöscht», else «Nächster Termin Mo 30.11. 20:15» or «Kein Termin im Programm». */
+/** «Ruht: kein Recht ‹Aufnahmen›», «Sender gelöscht»; `null` for a rule that plans (its next appointment is in [ruleLine]). */
 @Composable
-fun ruleStatus(rule: LiveRule): Pair<String, NoteTone> {
-    liveRuleStateRes(rule.state)?.let { return stringResource(it) to NoteTone.Warn }
-    val next = rule.next ?: return stringResource(R.string.live_rules_noNext) to NoteTone.Plain
-    return stringResource(R.string.live_rules_next, whenText(next.start)) to NoteTone.Plain
-}
+fun ruleStatus(rule: LiveRule): String? = liveRuleStateRes(rule.state)?.let { stringResource(it) }
 
 /** «Mo 30.11. 20:15 · Testsender 1: Folge schon aufgenommen (S2 F5)»; `null` for a reason this app does not know. */
 @Composable
@@ -364,7 +388,8 @@ private fun RuleRow(rule: LiveRule, onClick: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     val line = ruleLine(rule)
     val unknown = if (rule.kind == LiveRuleKind.SERIES && !rule.episodesDetectable) stringResource(R.string.live_rules_episodesUnknown) else null
-    val (status, tone) = ruleStatus(rule)
+    val status = ruleStatus(rule)
+    val listSep = stringResource(R.string.format_listSeparator)
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -372,7 +397,7 @@ private fun RuleRow(rule: LiveRule, onClick: () -> Unit, modifier: Modifier) {
             .fillMaxWidth()
             .heightIn(min = TvDimens.Browse.ProfileRow)
             .onFocusChanged { focused = it.isFocused }
-            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(rule.name, line, unknown, status).joinToString(", ") },
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(rule.name, line, unknown, status).joinToString(listSep) },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
         border = ClickableSurfaceDefaults.border(
@@ -388,14 +413,14 @@ private fun RuleRow(rule: LiveRule, onClick: () -> Unit, modifier: Modifier) {
                 Text(line, style = TvType.small, color = ink ?: c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (unknown != null) Text(unknown, style = TvType.small, color = ink ?: c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Text(status, style = TvType.label, color = ink ?: if (tone == NoteTone.Warn) c.warn else c.tx, maxLines = 2, modifier = Modifier.width(TvDimens.Card.Wide))
+            if (status != null) Text(status, style = TvType.label, color = ink ?: c.warn, maxLines = 2, modifier = Modifier.width(TvDimens.Card.Wide))
         }
     }
 }
 
 /**
- * OK on a rule (`tvRule`): its kind and line, the state, «Nächste Termine» (at most 50, «Weitere
- * Termine folgen.»), «Übersprungen» with the reason, then «Ändern» (LD-02 or LD-03), «Serienaufnahme
+ * OK on a rule (`tvRule`): its kind and line, the state, «Nächste Termine» (three, «und 4 weitere»,
+ * «Weitere Termine folgen.»), «Übersprungen» with the reason, then «Ändern» (LD-02 or LD-03), «Serienaufnahme
  * beenden» (LD-06), «Gedächtnis leeren» and «Schliessen». Without any action: «Diese Regel kannst du
  * nur ansehen.»
  */
@@ -406,7 +431,9 @@ private fun RuleMenu(rule: LiveRule, detail: Loadable<LiveRuleDetail>?, onEdit: 
     val sep = stringResource(R.string.format_separator)
     TvSideMenu(rule.name, onDismiss = onDismiss, initialFocus = first) {
         Text(listOf(ruleKindWord(rule.kind), ruleLine(rule)).filter { it.isNotEmpty() }.joinToString(sep), style = TvType.body, color = c.tx2)
-        Text(ruleStatus(rule).first, style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s))
+        ruleStatus(rule)?.let { Text(it, style = TvType.bodyStrong, color = c.warn, modifier = Modifier.padding(top = TvDimens.s)) }
+        // Above the entries, compact (mockup `tvRule`): below the last focus target nothing could be scrolled into view (review H1).
+        RuleDetailText(detail, Modifier.padding(top = TvDimens.m).testTag(RuleKeys.MENU_DETAIL))
         Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             var focusSet = false
             fun Modifier.firstItem(): Modifier = if (!focusSet) {
@@ -427,11 +454,13 @@ private fun RuleMenu(rule: LiveRule, detail: Loadable<LiveRuleDetail>?, onEdit: 
             TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Back.vector, chevron = false, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_CLOSE))
         }
         if (!rule.actions.edit && !rule.actions.delete) Text(stringResource(R.string.live_rules_readOnly), style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.s))
-        RuleDetailText(detail, Modifier.padding(top = TvDimens.l))
     }
 }
 
-/** The opened rule: «Nächste Termine», «Weitere Termine folgen.», «Übersprungen» with the reasons. */
+/**
+ * The opened rule, compact: «Nächste Termine» (three, «und 4 weitere», «Weitere Termine folgen.»),
+ * «Übersprungen» with the reasons (three, «und 2 weitere»).
+ */
 @Composable
 fun RuleDetailText(detail: Loadable<LiveRuleDetail>?, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
@@ -440,16 +469,18 @@ fun RuleDetailText(detail: Loadable<LiveRuleDetail>?, modifier: Modifier = Modif
         when (detail) {
             is Loadable.Ready -> {
                 val d = detail.value
-                Text(stringResource(R.string.live_rules_upcomingTitle), style = TvType.largeStrong, color = c.tx, modifier = Modifier.semantics { heading() })
-                if (d.upcoming.isEmpty()) Text(stringResource(R.string.live_rules_noUpcoming), style = TvType.body, color = c.tx2)
-                for (row in d.upcoming) {
-                    Text(listOf(whenText(row.start), row.channelName, fullTitle(row.title, row.subtitle)).joinToString(sep), style = TvType.body, color = c.tx)
+                Text(stringResource(R.string.live_rules_upcomingTitle), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.semantics { heading() })
+                if (d.upcoming.isEmpty()) Text(stringResource(R.string.live_rules_noUpcoming), style = TvType.small, color = c.tx2)
+                for (row in d.upcoming.take(DETAIL_ROWS)) {
+                    Text(listOf(whenText(row.start), row.channelName, fullTitle(row.title, row.subtitle)).joinToString(sep), style = TvType.small, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (d.upcoming.size > DETAIL_ROWS) Text(pluralCount(R.plurals.live_rules_preview_more, d.upcoming.size - DETAIL_ROWS), style = TvType.small, color = c.tx2)
                 if (d.rule.limitReached) Text(stringResource(R.string.live_rules_limitReached), style = TvType.small, color = c.tx2)
-                Text(stringResource(R.string.live_rules_skippedTitle), style = TvType.largeStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
+                Text(stringResource(R.string.live_rules_skippedTitle), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.xs).semantics { heading() })
                 val skipped = d.skipped.mapNotNull { skippedText(it) }
-                if (skipped.isEmpty()) Text(stringResource(R.string.live_rules_noSkipped), style = TvType.body, color = c.tx2)
-                for (line in skipped) Text(line, style = TvType.body, color = c.tx)
+                if (skipped.isEmpty()) Text(stringResource(R.string.live_rules_noSkipped), style = TvType.small, color = c.tx2)
+                for (line in skipped.take(DETAIL_ROWS)) Text(line, style = TvType.small, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (skipped.size > DETAIL_ROWS) Text(pluralCount(R.plurals.live_rules_preview_more, skipped.size - DETAIL_ROWS), style = TvType.small, color = c.tx2)
             }
             null, Loadable.Loading -> Text(stringResource(R.string.common_loading), style = TvType.body, color = c.tx2)
             else -> TvNote(stringResource(R.string.live_errors_failed), tone = NoteTone.Warn, small = true)
@@ -482,13 +513,14 @@ private fun StackCard(stack: LiveRecordingSeries, onClick: () -> Unit, modifier:
     val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
     val caption = pluralCount(R.plurals.live_recordings_series_stack, stack.count, stack.title)
     val kind = stringResource(R.string.live_rules_kind_series)
+    val listSep = stringResource(R.string.format_listSeparator)
     Column(Modifier.width(TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
         Surface(
             onClick = onClick,
             modifier = modifier
                 .fillMaxWidth()
                 .aspectRatio(CardShape.Wide.ratio)
-                .semantics(mergeDescendants = true) { contentDescription = listOf(caption, kind).joinToString(", ") },
+                .semantics(mergeDescendants = true) { contentDescription = listOf(caption, kind).joinToString(listSep) },
             shape = ClickableSurfaceDefaults.shape(shape = corner),
             colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, focusedContainerColor = c.s2, pressedContainerColor = c.s2),
             scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
@@ -525,7 +557,12 @@ fun ProfileRules(name: String, rules: Loadable<List<LiveRule>>, open: Map<String
                 chevron = false,
                 modifier = Modifier.focusKey(focus, RuleKeys.profileRule(rule.id)).testTag(RuleKeys.profileRule(rule.id)),
             )
-            if (opened != null) RuleDetailText(opened, Modifier.padding(start = TvDimens.xl))
+            if (opened != null) {
+                // Below the last focus target of the page: scrolled into view once read (review H1).
+                val view = remember(rule.id) { BringIntoViewRequester() }
+                LaunchedEffect(opened is Loadable.Ready) { if (opened is Loadable.Ready) view.bringIntoView() }
+                RuleDetailText(opened, Modifier.padding(start = TvDimens.xl).bringIntoViewRequester(view).testTag(RuleKeys.profileRuleDetail(rule.id)))
+            }
         }
         Loadable.Empty -> Unit
         else -> LoadableContent(rules, onRetry = onRetry) {}
@@ -533,5 +570,6 @@ fun ProfileRules(name: String, rules: Loadable<List<LiveRule>>, open: Map<String
 }
 
 private const val NEAR_END_RULES = 6
+private const val DETAIL_ROWS = 3
 private const val CLOCK_YEAR = 2026
 private const val CLOCK_DAY = 5

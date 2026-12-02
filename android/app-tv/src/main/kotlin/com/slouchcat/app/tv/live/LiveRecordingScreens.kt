@@ -381,7 +381,8 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
             Text(stringResource(R.string.live_recordings_detail_origin), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
             val ruleTab = detail.origin.ruleTab
             if (ruleTab != null) {
-                TvButton(origin, onClick = { events.onRule(ruleTab) }, icon = RuleIcons.RecordSeries, kind = TvButtonKind.Ghost, small = true, modifier = Modifier.focusKey(focus, RuleKeys.ORIGIN).testTag(RuleKeys.ORIGIN))
+                // Two lines and «…» for a long name of the rule (review M2), as an entry with a chevron.
+                TvMenuItem(origin, onClick = { events.onRule(ruleTab) }, icon = RuleIcons.RecordSeries, modifier = Modifier.focusKey(focus, RuleKeys.ORIGIN).testTag(RuleKeys.ORIGIN))
             } else {
                 Text(origin, style = TvType.body, color = c.tx2)
             }

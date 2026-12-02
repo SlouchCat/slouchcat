@@ -294,7 +294,7 @@ fun PlanDialog(
                     compact = true,
                     modifier = Modifier.firstField(RecordingDialogKeys.CHANNEL).testTag(RecordingDialogKeys.CHANNEL),
                 )
-                if (repeat && target is LivePlanTarget.Manual) RepeatField(LiveRepeat.Once, canOnce = true, onChange = { if (it != LiveRepeat.Once) events.onRepeat(it) }, modifier = Modifier)
+                if (repeat && target is LivePlanTarget.Manual) RepeatField(LiveRepeat.Once, canOnce = true, onChange = { if (it != LiveRepeat.Once) events.onRepeat(it) }, modifier = Modifier, compact = true)
                 ChoiceField(
                     stringResource(R.string.live_recordings_manual_date),
                     (0L until DAYS).map { today.plusDays(it) }.let { if (day in it) it else listOf(day) + it },
@@ -387,7 +387,8 @@ fun PlanDialog(
             TvNote(warningText(warning, subject), tone = warning.severity.tone, icon = warning.severity.icon(), small = true)
         }
         ui.failure?.let { TvNote(failureText(it), tone = NoteTone.Bad, small = true, modifier = Modifier.padding(top = TvDimens.s)) }
-        TvActions {
+        // Changing: three buttons do not fit side by side; one below the other (stage 6 review, H2).
+        TvActions(vertical = change != null) {
             TvButton(stringResource(R.string.common_cancel), onClick = events::onClose, icon = SlouchcatIcon.Close.vector, kind = TvButtonKind.Ghost, modifier = Modifier.testTag(RecordingDialogKeys.CANCEL))
             TvButton(
                 stringResource(
@@ -638,7 +639,7 @@ fun DeleteDialog(question: LiveDeleteQuestion, events: DeleteDialogEvents, owner
     )
     TvDialog(heading, onDismiss = events::onDismiss, initialFocus = harmless) {
         val text = when {
-            question.appointment -> stringResource(R.string.live_recordings_delete_appointment, title, start?.let { whenText(it) }.orEmpty())
+            question.appointment -> stringResource(R.string.live_recordings_delete_appointment, title, start?.let { appointmentWhen(it) }.orEmpty())
             question.running -> stringResource(R.string.live_recordings_stop_question, title)
             question.ids.size > 1 -> pluralCount(R.plurals.live_recordings_delete_many, question.ids.size, sizeText(question.bytes))
             size != null -> stringResource(R.string.live_recordings_delete_oneSized, title, size)
@@ -704,7 +705,7 @@ const val FIELD_LABEL = "field-label"
 const val FIELD_VALUE = "field-value"
 const val FIELD_NEXT = "field-next"
 private val LABEL_MIN = TvDimens.Card.Wide / 2
-private const val WIDE = 1.6f
+internal const val WIDE = 1.6f
 
 private const val MENU_CHANNEL = "channel"
 private const val MENU_NAME = "name"

@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -29,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -52,6 +55,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -278,20 +282,40 @@ fun TvDialog(
 ) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusDialog)
+    val margin = with(LocalDensity.current) { TvDimens.Dialog.PadY.toPx() }
     TrappedPanel(title, onDismiss, initialFocus) { trap ->
-        Column(
-            trap
-                .then(modifier)
-                .align(Alignment.Center)
-                .width(TvDimens.Dialog.Width)
-                .heightIn(max = TvDimens.Dialog.MaxHeight)
-                .background(c.elev, shape)
-                .border(BorderStroke(TvDimens.borderThin, c.line), shape)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = TvDimens.Dialog.PadX, vertical = TvDimens.Dialog.PadY),
-        ) {
-            if (showTitle) Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
-            content()
+        // A focused element scrolled into view keeps the padding of the dialog around it: the last
+        // button, grown by its focus scale, is not cut at the edge (stage 6 review, M3).
+        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { MarginBringIntoView(margin) }) {
+            Column(
+                trap
+                    .then(modifier)
+                    .align(Alignment.Center)
+                    .width(TvDimens.Dialog.Width)
+                    .heightIn(max = TvDimens.Dialog.MaxHeight)
+                    .background(c.elev, shape)
+                    .border(BorderStroke(TvDimens.borderThin, c.line), shape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = TvDimens.Dialog.PadX, vertical = TvDimens.Dialog.PadY),
+            ) {
+                if (showTitle) Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
+                content()
+            }
+        }
+    }
+}
+
+/** Scrolls an element into view with [margin] px around it (as far as the container allows). */
+private class MarginBringIntoView(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val room = ((containerSize - size) / 2).coerceAtLeast(0f)
+        val m = margin.coerceAtMost(room)
+        val leading = offset - m
+        val trailing = offset + size + m
+        return when {
+            leading < 0f -> leading
+            trailing > containerSize -> trailing - containerSize
+            else -> 0f
         }
     }
 }

@@ -1,11 +1,20 @@
 package com.slouchcat.app.tv.live
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.disabled
+import com.slouchcat.app.tv.ui.TvIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -418,11 +427,9 @@ fun SeriesDialog(ui: LiveSeriesUi, events: SeriesDialogEvents) {
                     TvSwitch(stringResource(R.string.live_rules_firstRunOnlyLabel), ui.firstRunOnly, events::onFirstRunOnly, Modifier.firstField().testTag(RuleKeys.FIRST_RUN))
                     Text(stringResource(R.string.live_rules_firstRun_hint), style = TvType.small, color = c.tx2)
                 } else {
-                    // Locked (Z-13): no channel of the series marks reruns; the sentence says why.
-                    Column(Modifier.semantics(mergeDescendants = true) {}) {
-                        Text(stringResource(R.string.live_rules_firstRunOnlyLabel), style = TvType.body, color = c.tx2)
-                        Text(stringResource(R.string.live_rules_firstRun_locked), style = TvType.small, color = c.tx2)
-                    }
+                    // Locked (Z-13): no channel of the series marks reruns. It looks like the switch, dimmed,
+                    // with a lock and the sentence why; a screen reader hears it as a disabled switch (review N6).
+                    LockedSwitch(stringResource(R.string.live_rules_firstRunOnlyLabel), stringResource(R.string.live_rules_firstRun_locked), Modifier.testTag(RuleKeys.FIRST_RUN_LOCKED))
                 }
                 WindowFields(ui.window, events::onWindow)
                 if (!ui.windowValid) TvNote(stringResource(R.string.live_rules_window_invalid), tone = NoteTone.Warn, small = true)
@@ -488,9 +495,67 @@ private fun WindowFields(window: LiveTimeWindow?, onChange: (LiveTimeWindow?) ->
 
 /** A time of day in quarter hours (with [value] when it is none). */
 @Composable
-private fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier, hint: String? = null) {
+private fun TimeField(label: String, value: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier, hint: String? = null, compact: Boolean = false) {
     val quarters = remember { (0 until QUARTERS).map { LocalTime.of(it / 4, (it % 4) * 15) } }
-    ChoiceField(label, if (value in quarters) quarters else (quarters + value).sorted(), value, text = { localClock(it) }, onChange = onChange, modifier = modifier, hint = hint)
+    ChoiceField(label, if (value in quarters) quarters else (quarters + value).sorted(), value, text = { localClock(it) }, onChange = onChange, modifier = modifier, hint = hint, compact = compact)
+}
+
+/** A field that rests here: [label] and [value] dimmed with a lock, [why] below; not focusable, disabled for a screen reader. */
+@Composable
+private fun LockedField(label: String, value: String, why: String, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Column(modifier.semantics(mergeDescendants = true) { disabled() }, verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .border(BorderStroke(TvDimens.borderThin, c.line), RoundedCornerShape(TvDimens.radiusMenuItem))
+                .alpha(TvMotion.disabled)
+                .padding(horizontal = TvDimens.l, vertical = TvDimens.m),
+            horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TvIcon(SlouchcatIcon.Lock, TvDimens.Button.Icon, tint = c.tx2)
+            Text(label, style = TvType.body, color = c.tx2, modifier = Modifier.weight(1f))
+            Text(value, style = TvType.largeStrong, color = c.tx2, maxLines = 1)
+        }
+        Text(why, style = TvType.small, color = c.tx2)
+    }
+}
+
+/** A switch that cannot change here: dimmed, off, with a lock, and [why] below; not focusable. */
+@Composable
+private fun LockedSwitch(text: String, why: String, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    val shape = RoundedCornerShape(TvDimens.radiusField)
+    Column(
+        modifier.semantics(mergeDescendants = true) {
+            role = Role.Switch
+            toggleableState = ToggleableState(false)
+            disabled()
+        },
+        verticalArrangement = Arrangement.spacedBy(TvDimens.xs),
+    ) {
+        Row(
+            Modifier
+                .widthIn(max = TvDimens.Note.Max)
+                .fillMaxWidth()
+                .heightIn(min = TvDimens.Switch.Height)
+                .border(BorderStroke(TvDimens.borderThin, c.line), shape)
+                .alpha(TvMotion.disabled)
+                .padding(horizontal = TvDimens.Switch.Pad, vertical = TvDimens.s),
+            horizontalArrangement = Arrangement.spacedBy(TvDimens.Switch.Pad),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TvIcon(SlouchcatIcon.Lock, TvDimens.Button.Icon, tint = c.tx2)
+            Text(text, style = TvType.body, color = c.tx2, modifier = Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(TvDimens.Switch.TrackWidth, TvDimens.Switch.TrackHeight)
+                    .border(BorderStroke(TvDimens.borderThick, c.ctl), RoundedCornerShape(TvDimens.Switch.TrackHeight / 2)),
+            )
+        }
+        Text(why, style = TvType.small, color = c.tx2)
+    }
 }
 
 /**
@@ -534,7 +599,11 @@ private fun WeekdayField(days: Set<Int>, onChange: (Set<Int>) -> Unit, hint: Str
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
                 ) {
-                    Text(name, style = TvType.bodyStrong, modifier = Modifier.align(Alignment.Center).padding(horizontal = TvDimens.m, vertical = TvDimens.s))
+                    // A chosen day carries a check, so it reads as chosen in the focus too (review M1).
+                    Row(Modifier.align(Alignment.Center).padding(horizontal = TvDimens.m, vertical = TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.xs), verticalAlignment = Alignment.CenterVertically) {
+                        if (on) TvIcon(SlouchcatIcon.Check, TvDimens.Button.Icon, modifier = Modifier.testTag(RuleKeys.weekdayOn(day)))
+                        Text(name, style = TvType.bodyStrong)
+                    }
                 }
             }
         }
@@ -613,60 +682,66 @@ fun RecurringDialog(ui: LiveRecurringUi, channels: List<LiveChannel>, events: Re
     val rule = ui.rule
     val sep = stringResource(R.string.format_separator)
     val name = ui.name ?: ui.defaultName.orEmpty()
-    if (menu == null) TvDialog(stringResource(if (rule != null) R.string.live_rules_recurring_changeTitle else R.string.live_recordings_manual_title), onDismiss = events::onClose, initialFocus = first, modifier = Modifier.onPreviewKeyEvent(freshOk::swallow)) {
+    if (menu == null) TvDialog(
+        stringResource(if (rule != null) R.string.live_rules_recurring_changeTitle else R.string.live_recordings_manual_title),
+        onDismiss = events::onClose,
+        initialFocus = first,
+        modifier = (if (ui.editable) Modifier.width(TvDimens.Dialog.Width * WIDE) else Modifier).onPreviewKeyEvent(freshOk::swallow),
+    ) {
         if (rule == null) Text(stringResource(R.string.live_rules_recurring_intro), style = TvType.body, color = c.tx2)
         if (!ui.editable) TvNote(stringResource(R.string.live_rules_readOnly), small = true, icon = SlouchcatIcon.Info.vector, modifier = Modifier.padding(top = TvDimens.m))
-        Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-            var focusSet = false
-            fun Modifier.firstField(): Modifier = if (!focusSet) {
-                focusSet = true
-                focusRequester(first)
-            } else {
-                this
-            }
-            if (ui.editable) {
-                val channel = channels.firstOrNull { it.id == ui.channelId }
-                OpenField(
-                    stringResource(R.string.live_recordings_manual_channel),
-                    channel?.let { channelTitle(it) } ?: ui.channelName ?: stringResource(R.string.live_recordings_manual_chooseChannel),
-                    onClick = { menu = MENU_CHANNEL },
-                    modifier = Modifier.firstField().testTag(RecordingDialogKeys.CHANNEL),
-                )
-                RepeatField(ui.repeat, canOnce, events::onRepeat, Modifier)
-                if (ui.repeat == LiveRepeat.Weekly) {
-                    WeekdayField(ui.weekdays, events::onWeekdays, hint = null)
-                    if (ui.days.isEmpty()) TvNote(stringResource(R.string.live_rules_weekdays_none), tone = NoteTone.Warn, small = true)
+        if (ui.editable) {
+            // Two columns as LD-03 «einmal» (review N4): channel and times on the left, padding,
+            // «Behalten» and retention on the right; the start focus is on the channel.
+            Row(Modifier.padding(top = TvDimens.l), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                    val channel = channels.firstOrNull { it.id == ui.channelId }
+                    OpenField(
+                        stringResource(R.string.live_recordings_manual_channel),
+                        channel?.let { channelTitle(it) } ?: ui.channelName ?: stringResource(R.string.live_recordings_manual_chooseChannel),
+                        onClick = { menu = MENU_CHANNEL },
+                        compact = true,
+                        modifier = Modifier.focusRequester(first).testTag(RecordingDialogKeys.CHANNEL),
+                    )
+                    RepeatField(ui.repeat, canOnce, events::onRepeat, Modifier, compact = true)
+                    if (ui.repeat == LiveRepeat.Weekly) {
+                        WeekdayField(ui.weekdays, events::onWeekdays, hint = null)
+                        if (ui.days.isEmpty()) TvNote(stringResource(R.string.live_rules_weekdays_none), tone = NoteTone.Warn, small = true)
+                    }
+                    val start = ui.start ?: LocalTime.of(DEFAULT_HOUR, 0)
+                    TimeField(stringResource(R.string.live_recordings_manual_begin), start, events::onStart, Modifier.testTag(RecordingDialogKeys.BEGIN), compact = true)
+                    val minutes = ui.minutes ?: DEFAULT_MINUTES
+                    val end = ui.end
+                    ChoiceField(
+                        stringResource(R.string.live_rules_recurring_duration),
+                        if (minutes in DURATIONS) DURATIONS else (DURATIONS + minutes).sorted().filter { it in 1..LIVE_RECURRING_MAX_MINUTES },
+                        minutes,
+                        text = { pluralCount(R.plurals.live_recordings_plan_minutes, it) },
+                        onChange = events::onMinutes,
+                        compact = true,
+                        modifier = Modifier.testTag(RuleKeys.DURATION),
+                        hint = when {
+                            end == null -> stringResource(R.string.live_rules_recurring_durationInvalid, LIVE_RECURRING_MAX_MINUTES.toString())
+                            end.nextDay -> stringResource(R.string.live_rules_recurring_untilNextDay, localClock(end.time))
+                            else -> stringResource(R.string.live_rules_recurring_until, localClock(end.time))
+                        },
+                    )
+                    OpenField(stringResource(R.string.live_recordings_manual_name), name, onClick = { menu = MENU_NAME }, compact = true, modifier = Modifier.testTag(RecordingDialogKeys.NAME))
                 }
-                val start = ui.start ?: LocalTime.of(DEFAULT_HOUR, 0)
-                TimeField(stringResource(R.string.live_recordings_manual_begin), start, events::onStart, Modifier.testTag(RecordingDialogKeys.BEGIN))
-                val minutes = ui.minutes ?: DEFAULT_MINUTES
-                val end = ui.end
-                ChoiceField(
-                    stringResource(R.string.live_rules_recurring_duration),
-                    if (minutes in DURATIONS) DURATIONS else (DURATIONS + minutes).sorted().filter { it in 1..LIVE_RECURRING_MAX_MINUTES },
-                    minutes,
-                    text = { pluralCount(R.plurals.live_recordings_plan_minutes, it) },
-                    onChange = events::onMinutes,
-                    modifier = Modifier.testTag(RuleKeys.DURATION),
-                    hint = when {
-                        end == null -> stringResource(R.string.live_rules_recurring_durationInvalid, LIVE_RECURRING_MAX_MINUTES.toString())
-                        end.nextDay -> stringResource(R.string.live_rules_recurring_untilNextDay, localClock(end.time))
-                        else -> stringResource(R.string.live_rules_recurring_until, localClock(end.time))
-                    },
-                )
-                PaddingField(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, false, null, { events.onPre(it ?: 0) }, Modifier.testTag(RecordingDialogKeys.PRE))
-                PaddingField(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, false, null, { events.onPost(it ?: 0) }, Modifier.testTag(RecordingDialogKeys.POST))
-                OpenField(stringResource(R.string.live_recordings_manual_name), name, onClick = { menu = MENU_NAME }, modifier = Modifier.testTag(RecordingDialogKeys.NAME))
-                KeepField(ui.keepLast, events::onKeep, Modifier)
-                ChoiceField(
-                    stringResource(R.string.live_recordings_retention_label),
-                    LIVE_RETENTION_CHOICES,
-                    ui.retention,
-                    text = { retentionChoice(it) },
-                    onChange = events::onRetention,
-                    modifier = Modifier.testTag(RecordingDialogKeys.RETENTION),
-                    hint = stringResource(R.string.live_recordings_retention_fromEnd),
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                    PaddingField(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, false, null, { events.onPre(it ?: 0) }, Modifier.testTag(RecordingDialogKeys.PRE))
+                    PaddingField(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, false, null, { events.onPost(it ?: 0) }, Modifier.testTag(RecordingDialogKeys.POST))
+                    KeepField(ui.keepLast, events::onKeep, Modifier)
+                    ChoiceField(
+                        stringResource(R.string.live_recordings_retention_label),
+                        LIVE_RETENTION_CHOICES,
+                        ui.retention,
+                        text = { retentionChoice(it) },
+                        onChange = events::onRetention,
+                        modifier = Modifier.testTag(RecordingDialogKeys.RETENTION),
+                        hint = stringResource(R.string.live_recordings_retention_fromEnd),
+                    )
+                }
             }
         }
         Text(stringResource(R.string.live_rules_recurring_untilEnded), style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.m))
@@ -710,7 +785,7 @@ fun RecurringDialog(ui: LiveRecurringUi, channels: List<LiveChannel>, events: Re
  * recording), «täglich», «Mo–Fr», «an Wochentagen».
  */
 @Composable
-fun RepeatField(value: LiveRepeat, canOnce: Boolean, onChange: (LiveRepeat) -> Unit, modifier: Modifier) {
+fun RepeatField(value: LiveRepeat, canOnce: Boolean, onChange: (LiveRepeat) -> Unit, modifier: Modifier, compact: Boolean = false) {
     val options = if (canOnce) LiveRepeat.entries else LiveRepeat.entries - LiveRepeat.Once
     ChoiceField(
         stringResource(R.string.live_rules_repeat_label),
@@ -728,6 +803,7 @@ fun RepeatField(value: LiveRepeat, canOnce: Boolean, onChange: (LiveRepeat) -> U
         },
         onChange = onChange,
         modifier = modifier.testTag(RuleKeys.REPEAT),
+        compact = compact,
     )
 }
 
@@ -767,7 +843,7 @@ fun RuleQuestionDialog(question: LiveRuleQuestion, events: RuleQuestionEvents) {
             LiveRuleAsk.End -> Text(stringResource(liveRuleEndQuestionRes(kind), title), style = TvType.large, color = c.tx)
             LiveRuleAsk.Appointment -> {
                 val row = question.row
-                Text(stringResource(R.string.live_recordings_delete_appointment, row?.title.orEmpty(), row?.let { whenText(it.start) }.orEmpty()), style = TvType.large, color = c.tx)
+                Text(stringResource(R.string.live_recordings_delete_appointment, row?.title.orEmpty(), row?.let { appointmentWhen(it.start) }.orEmpty()), style = TvType.large, color = c.tx)
                 Column(Modifier.padding(top = TvDimens.l)) {
                     ChoiceField(
                         stringResource(R.string.live_rules_skip_what),
@@ -862,11 +938,8 @@ fun RetentionKeepDialog(ui: LiveRetentionUi, title: String, events: RetentionKee
         Text(title, style = TvType.body, color = c.tx2)
         Column(Modifier.padding(top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
             if (ui.daysLocked) {
-                // Kept goes first (Z-12): the days rest while the switch is on.
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Text(stringResource(R.string.live_recordings_retention_label), style = TvType.body, color = c.tx2)
-                    Text(retentionChoice(ui.days), style = TvType.largeStrong, color = c.tx2)
-                }
+                // Kept goes first (Z-12): the days stay visible, locked, with the reason (decision of the coordinator on LD-11).
+                LockedField(stringResource(R.string.live_recordings_retention_label), retentionChoice(ui.days), stringResource(R.string.live_recordings_retention_daysResting), Modifier.testTag(RuleKeys.DAYS_LOCKED))
             } else {
                 ChoiceField(
                     stringResource(R.string.live_recordings_retention_label),
