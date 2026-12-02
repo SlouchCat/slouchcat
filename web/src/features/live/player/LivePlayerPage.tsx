@@ -804,6 +804,15 @@ export function LivePlayerPage() {
     }
   })();
   const errorKind = snapshot.error?.kind;
+  // Every source of the channel is off (contract 1.54.0, review of the seventh addendum M1): the
+  // start ends as the server ends it (Z-7c), and the page says why from the channel's state, as
+  // for «Noch nicht freigegeben», instead of «nicht erreichbar»; nothing to try again. Only words
+  // of the state the server sent, no rule of the client (rule 12).
+  const offStatus =
+    channel && (errorKind === 'unreachable' || errorKind === 'failed')
+      ? channelStatus(t, shownChannel(snapshot, channel))
+      : undefined;
+  const sourceOff = offStatus?.kind === 'sourceOff' ? offStatus : undefined;
   const canAdminister = session.account.role === 'admin' && session.profile.isPrimary;
   const otherChannel =
     errorKind &&
@@ -817,7 +826,9 @@ export function LivePlayerPage() {
       'unsupported',
     ].includes(errorKind);
   const canRetry =
-    errorKind && ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
+    !sourceOff &&
+    errorKind &&
+    ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
 
   const onToolbarKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -935,7 +946,9 @@ export function LivePlayerPage() {
               lines={[]}
             />
           )}
-          <p>{errorText}</p>
+          <p>
+            {sourceOff ? [sourceOff.label, sourceOff.text].join(t('format.separator')) : errorText}
+          </p>
           <div className={styles.actions}>
             {canRetry && (
               <Button variant="primary" icon="refresh" onPress={() => controller.retry()}>
@@ -951,7 +964,7 @@ export function LivePlayerPage() {
                 {t('live.errors.otherChannel')}
               </Button>
             )}
-            {errorKind === 'notPermitted' && canAdminister && (
+            {(errorKind === 'notPermitted' || sourceOff) && canAdminister && (
               // Who may open the administration gets the way there; the server decides (12).
               <ButtonLink href={paths.adminLiveSources} variant="secondary" icon="settings">
                 {t('live.errors.manageSources')}

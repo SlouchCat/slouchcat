@@ -224,6 +224,12 @@ test('the player: tuning ends as the server ends it, the list says «Ausgeschalt
   await expect(page).toHaveURL(/\/live\/watch\/2$/);
   const error = page.getByTestId('live-error');
   await expect(error).toBeVisible();
+  // The player says why from the channel's state, not «nicht erreichbar», and offers nothing to
+  // try again (review of the seventh addendum, M1).
+  await expect(error).toContainText(`${STATUS} · ${WHO}`);
+  await expect(error).not.toContainText('nicht erreichbar');
+  await expect(error.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(0);
+  await expect(error.getByRole('button', { name: 'Anderer Sender' })).toBeVisible();
   // Nothing is live beside it, and no source is named.
   await expect(page.getByText('LIVE', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/\.invalid|\d+\.\d+\.\d+\.\d+|:\/\//)).toHaveCount(0);
