@@ -63,7 +63,8 @@ import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.minutesLeft
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.statusAt
@@ -331,16 +332,19 @@ private fun GuideNotes(ui: LiveGuideUi) {
     if (note != null) Note(note, Modifier.padding(horizontal = gutter(), vertical = 8.dp))
 }
 
-/** A channel without any programme data: «Sender läuft trotzdem» only where it may run (not without its confirmation). */
+/**
+ * A channel without any programme data: «Sender läuft trotzdem» only where it may run (not without its
+ * confirmation, not with its sources off).
+ */
 @Composable
 private fun noProgrammes(channel: LiveChannel): String =
-    stringResource(if (channel.status == LiveChannelStatus.NotPermitted) R.string.live_epg_none else R.string.live_epg_noneButPlays)
+    stringResource(if (channel.blocked) R.string.live_epg_none else R.string.live_epg_noneButPlays)
 
 /**
  * A channel of «Jetzt und danach» (`hp-gr`): number, logo and name (a tap switches it on), a
- * disturbed one with its warning, one without its confirmation with the lock; the programme at
- * [point] with its time and, at «Jetzt», the progress and «noch 12 Min.» (not without the
- * confirmation); ⋯ the sheet; «Danach 22:00 Titel». Without a programme at the point «Keine Programmdaten» (and «Sender läuft trotzdem» without any programme data).
+ * disturbed one with its warning, one without its confirmation with the lock, one with its sources
+ * off dimmed with «Ausgeschaltet»; the programme at [point] with its time and, at «Jetzt», the
+ * progress and «noch 12 Min.» (not without the confirmation, not with the sources off); ⋯ the sheet; «Danach 22:00 Titel». Without a programme at the point «Keine Programmdaten» (and «Sender läuft trotzdem» without any programme data).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -367,10 +371,10 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
             ) {
                 channel.number?.let { Text(it.toString(), style = SlouchcatType.label, color = c.tx2) }
                 ChannelLogo(channel, server, width = 40.dp)
-                // The sentence of a missing confirmation needs a line of its own, under the name.
+                // The sentence of a missing confirmation or a source turned off needs a line of its own, under the name.
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (status == LiveChannelStatus.NotPermitted) NotPermittedLine()
+                    if (status?.blocks == true) BlockedLine(status)
                 }
                 if (status == LiveChannelStatus.Disturbed) {
                     SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 14.dp, tint = c.warn)
@@ -389,7 +393,7 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
         } else {
             val range = programmeRange(current)
             val line = when {
-                live -> listOfNotNull(range, current.minutesLeft(now).takeUnless { channel.notPermitted }?.let { stringResource(R.string.live_epg_remaining, it.toString()) }).joinToString(sep)
+                live -> listOfNotNull(range, current.minutesLeft(now).takeUnless { channel.blocked }?.let { stringResource(R.string.live_epg_remaining, it.toString()) }).joinToString(sep)
                 else -> stringResource(R.string.live_guide_at, clockText(point)) + sep + range
             }
             Column(
@@ -410,7 +414,7 @@ private fun GuideRow(row: LiveGuideRow, point: Long, live: Boolean, server: Http
             ) {
                 Text(current.title, style = SlouchcatType.strong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(line, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (live && !channel.notPermitted && current.timeAt(now) == ProgrammeTime.Running) current.progressAt(now)?.let { ProgrammeProgress(it) }
+                if (live && !channel.blocked && current.timeAt(now) == ProgrammeTime.Running) current.progressAt(now)?.let { ProgrammeProgress(it) }
             }
         }
         if (next != null) {
@@ -544,9 +548,10 @@ private fun GridRow(row: LiveGuideRow, from: Long, to: Long, width: androidx.com
             val x = GRID_DP_PER_MINUTE * ((a - from) / MINUTE_MS).toInt()
             val w = (GRID_DP_PER_MINUTE * ((b - a) / MINUTE_MS).toInt() - 2.dp).coerceAtLeast(GRID_MIN_CELL)
             val time = p.timeAt(now)
-            // What is on by the clock does not «run» on a channel that waits for its confirmation: it
-            // looks like one to come. The label says the status the channel column shows (an outage only of what runs).
-            val runs = time == ProgrammeTime.Running && !row.channel.notPermitted
+            // What is on by the clock does not «run» on a channel that waits for its confirmation or whose
+            // sources are off: it looks like one to come. The label says the status the channel column
+            // shows (an outage only of what runs).
+            val runs = time == ProgrammeTime.Running && !row.channel.blocked
             val label = stringResource(
                 if (runs) R.string.live_guide_cellNow else R.string.live_guide_cell,
                 listOfNotNull(row.channel.name, row.channel.statusAt(time)?.let { statusWord(it) }).joinToString(", "),

@@ -64,7 +64,8 @@ import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.statusAt
@@ -416,11 +417,17 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
         }
         item("state") {
             Column(Modifier.fillMaxWidth().padding(horizontal = gutter()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // A missing confirmation first, also of what is to come; the times above stay, but nothing «runs» there.
+                // A missing confirmation or a source turned off first, also of what is to come; the times
+                // above stay, but nothing «runs» there.
                 val status = programme.channel.statusAt(time)
-                if (status == LiveChannelStatus.NotPermitted) Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
+                when (status) {
+                    LiveChannelStatus.NotPermitted -> Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
+                    // No lock: nothing waits for a confirmation, the administrator turned the sources off (`14` 18).
+                    LiveChannelStatus.SourceOff -> Note(statusLine(status), icon = SlouchcatIcon.Info)
+                    LiveChannelStatus.Disturbed, null -> Unit
+                }
                 when (time) {
-                    ProgrammeTime.Running -> if (status != LiveChannelStatus.NotPermitted) {
+                    ProgrammeTime.Running -> if (status?.blocks != true) {
                         p.progressAt(now)?.let { ProgrammeProgress(it) }
                         Text(programmeState(p, now), style = SlouchcatType.label, color = c.tx)
                     }
@@ -648,10 +655,9 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
             ChannelLogo(channel, server, width = 56.dp)
             Column(Modifier.weight(1f)) {
                 Text(channelTitle(channel), style = SlouchcatType.strong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                when (channel.status) {
+                when (val status = channel.status) {
                     LiveChannelStatus.Disturbed -> Text(stringResource(R.string.live_channels_unavailable), style = SlouchcatType.caption, color = c.warn)
-                    LiveChannelStatus.NotPermitted -> NotPermittedLine()
-                    LiveChannelStatus.SourceOff -> Text(statusLine(LiveChannelStatus.SourceOff), style = SlouchcatType.caption, color = c.tx2)
+                    LiveChannelStatus.NotPermitted, LiveChannelStatus.SourceOff -> BlockedLine(status)
                     null -> Unit
                 }
             }
@@ -668,7 +674,7 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
             SlouchcatButton(
                 stringResource(R.string.live_reminder_switchOn),
                 onClick = { events.onWatch(channel) },
-                kind = if (channel.notPermitted) ButtonKind.Secondary else ButtonKind.Primary,
+                kind = if (channel.blocked) ButtonKind.Secondary else ButtonKind.Primary,
                 leadingIcon = SlouchcatIcon.Play,
                 small = true,
             )

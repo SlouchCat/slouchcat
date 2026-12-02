@@ -84,7 +84,7 @@ import com.slouchcat.app.mobile.player.CONTROLS_HIDE_MS
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveStartingReason
 import com.slouchcat.core.browse.live.LiveChannelStatus
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
@@ -914,8 +914,8 @@ private fun InfoCard(channel: LiveChannel, server: HttpUrl?, audioOmitted: Boole
         }
         if (!said) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                // «Jetzt» says what runs: a channel without its confirmation does not run.
-                if (!channel.notPermitted) {
+                // «Jetzt» says what runs: a channel without its confirmation or with its sources off does not run.
+                if (!channel.blocked) {
                     Text(stringResource(R.string.live_epg_now), style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.widthIn(min = 56.dp))
                 }
                 ChannelStateLine(channel)

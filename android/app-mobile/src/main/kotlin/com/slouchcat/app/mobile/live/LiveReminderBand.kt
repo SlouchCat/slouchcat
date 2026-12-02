@@ -31,8 +31,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.browse.live.LiveReminderWatch
-import com.slouchcat.core.browse.live.LiveChannelStatus
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
+import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
@@ -91,13 +92,13 @@ fun LiveReminderBand(reminder: LiveReminder, now: Long, onWatch: () -> Unit, onC
                     color = c.tx,
                 )
                 // Narrow beside the button: only the word.
-                if (reminder.channel.notPermitted) StatusMark(LiveChannelStatus.NotPermitted)
+                reminder.channel.status?.takeIf { it.blocks }?.let { StatusMark(it) }
             }
             Box(Modifier.testTag(LiveReminderBandKeys.WATCH)) {
                 SlouchcatButton(
                     stringResource(R.string.live_reminder_switchOn),
                     onClick = onWatch,
-                    kind = if (reminder.channel.notPermitted) ButtonKind.Secondary else ButtonKind.Primary,
+                    kind = if (reminder.channel.blocked) ButtonKind.Secondary else ButtonKind.Primary,
                     small = true,
                     leadingIcon = SlouchcatIcon.Play,
                 )

@@ -61,7 +61,8 @@ import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.ReminderFailure
 import com.slouchcat.core.browse.live.brief
 import com.slouchcat.core.browse.live.minutesLeft
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
@@ -229,9 +230,9 @@ fun Resources.liveGuideText(message: LiveGuideMessage): String = getString(
  * press and the button ⋯ the sheet of the programme ([onMenu]); a running one has «Einschalten»
  * ([onWatch]). [note]: a word after the title («Zeit geändert»).
  *
- * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation also of what is
- * to come): the sign and the word, the label says the whole line. Without its confirmation the times
- * stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
+ * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation or a source
+ * turned off also of what is to come): the sign and the word, the label says the whole line. Without
+ * its confirmation or with its sources off the times stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
  * the same (`14` 3.15), by «Jetzt» and the ground of the web's row of what is on.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -252,9 +253,9 @@ fun ProgrammeRow(
 ) {
     val c = SlouchcatTheme.colors
     val time = programme.timeAt(now)
-    val notPermitted = of?.notPermitted == true
-    val runs = time == ProgrammeTime.Running && !notPermitted
-    val onWithoutRunning = time == ProgrammeTime.Running && notPermitted && channel == null
+    val blocked = of?.blocked == true
+    val runs = time == ProgrammeTime.Running && !blocked
+    val onWithoutRunning = time == ProgrammeTime.Running && blocked && channel == null
     val status = of?.statusAt(time)
     val range = programmeRange(programme)
     val sep = stringResource(R.string.format_separator)
@@ -349,8 +350,8 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
         if (running) programmeRange(p) else stringResource(R.string.live_epg_from, clockText(p.start)),
         stringResource(R.string.live_channels_unavailable).takeIf { status == LiveChannelStatus.Disturbed },
     ).joinToString(sep)
-    val notPermitted = status == LiveChannelStatus.NotPermitted
-    val said = listOfNotNull(card.title, line, if (notPermitted) statusLine(LiveChannelStatus.NotPermitted) else null, if (running) watchLabel(card.channel) else stringResource(R.string.live_programme_details, card.title)).joinToString(", ")
+    val blocking = status?.takeIf { it.blocks }
+    val said = listOfNotNull(card.title, line, blocking?.let { statusLine(it) }, if (running) watchLabel(card.channel) else stringResource(R.string.live_programme_details, card.title)).joinToString(", ")
     Column(
         modifier
             .width(CARD_WIDTH)
@@ -362,15 +363,16 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, onClick: () -> Unit
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(c.s2), contentAlignment = Alignment.Center) {
             val image = programmeImage(server, card.image)
-            if (!image.isEmpty) MediaImage(image, card.title, Modifier.fillMaxSize()) else ChannelLogo(card.channel, server, width = 72.dp)
-            // Nothing «runs» on a channel that waits for its confirmation: its times stay, below.
-            if (running && !notPermitted) p.progressAt(now)?.let { ProgrammeProgress(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
+            // The picture of a channel whose sources are off dims as its logo does (`14` 18).
+            if (!image.isEmpty) MediaImage(image, card.title, Modifier.fillMaxSize().dimmed(dimsPicture(card.channel))) else ChannelLogo(card.channel, server, width = 72.dp)
+            // Nothing «runs» on a channel that waits for its confirmation or whose sources are off: its times stay, below.
+            if (running && blocking == null) p.progressAt(now)?.let { ProgrammeProgress(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(card.title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(line, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Below: the end of the line above is the first thing to be cut off.
-            if (notPermitted) NotPermittedLine()
+            if (blocking != null) BlockedLine(blocking)
         }
     }
 }
