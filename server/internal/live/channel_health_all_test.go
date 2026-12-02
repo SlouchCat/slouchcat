@@ -43,8 +43,14 @@ type healthWant struct {
 
 func wantHealth(es []healthEntry) healthWant {
 	w := healthWant{viewer: "unknown", start: slices.IndexFunc(es, healthEntry.connects)}
-	counted := 0
+	counted, present, on := 0, 0, 0
 	for _, e := range es {
+		if !e.missing {
+			present++
+			if e.source != "off" {
+				on++
+			}
+		}
 		if e.counts() {
 			counted++
 			if e.state == model.LiveStreamBlocked {
@@ -53,6 +59,9 @@ func wantHealth(es []healthEntry) healthWant {
 		}
 	}
 	switch {
+	case present > 0 && on == 0:
+		// Contract 1.54.0 (Z-7a): every present entry belongs to a source that is off.
+		w.viewer = "source_off"
 	case w.start >= 0 && es[w.start].state == "ok":
 		w.viewer = "ok"
 	case w.start >= 0 && es[w.start].state == "failing":
@@ -81,7 +90,8 @@ func (r healthReceiver) Run(ctx context.Context, _ *hub.Hub) error {
 // TestChannelHealthEveryCombination (second review of stage 3, finding 7): one rule says which
 // entries of a channel are usable, for SQL, Go and the resolver. Every channel with no, one or two
 // entries, each in every state, of a source that is on, off or without its access, present or
-// missing: the list and the channel of the viewers, the row, the filter, the counts and the detail of
+// missing (since contract 1.54.0 with source_off when every present entry is of a source that is
+// off): the list and the channel of the viewers, the row, the filter, the counts and the detail of
 // the administration, the counts of the source and of the overview, and what a start of the channel
 // does all agree. A start connects to an entry exactly when the viewers may expect one, and ends with
 // live_channel_not_permitted exactly when they see not_permitted. Its own database and service, no
@@ -197,7 +207,8 @@ func TestChannelHealthEveryCombination(t *testing.T) {
 		}
 		byStatus = page.ByStatus
 	}
-	adminOf := map[string]string{"ok": "available", "unknown": "available", "disturbed": "disturbed", "not_permitted": "not_permitted"}
+	adminOf := map[string]string{"ok": "available", "unknown": "available", "disturbed": "disturbed", "not_permitted": "not_permitted",
+		"source_off": "source_off"}
 
 	failures := 0
 	fail := func(id int64, format string, args ...any) {
@@ -277,6 +288,9 @@ func TestChannelHealthEveryCombination(t *testing.T) {
 		t.Errorf("%d differences in all", failures)
 	}
 
+	if statuses["source_off"] == 0 || statuses["not_permitted"] == 0 {
+		t.Errorf("statuses %v: the combinations miss source_off or not_permitted", statuses)
+	}
 	for status, n := range statuses {
 		p, err := cat.AdminChannels(ctx, model.AdminLiveChannelQuery{Statuses: []string{status}})
 		if err != nil {
@@ -302,5 +316,5 @@ func TestChannelHealthEveryCombination(t *testing.T) {
 	if o.NotPermitted == nil || *o.NotPermitted != notPermitted || notPermitted == 0 {
 		t.Errorf("overview: %v channels not permitted, want %s", o.NotPermitted, strconv.Itoa(notPermitted))
 	}
-	t.Log(strings.TrimSpace(fmt.Sprintf("%d channels, %d not permitted", len(channels), notPermitted)))
+	t.Log(strings.TrimSpace(fmt.Sprintf("%d channels, %d not permitted, %d source_off", len(channels), notPermitted, statuses["source_off"])))
 }

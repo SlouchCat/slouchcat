@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -330,18 +331,50 @@ func TestMulticastTargetsOneByOne(t *testing.T) {
 	})
 }
 
-// TestMulticastWithoutInterface (S-13 of the design review of stage 3) records what is shown for a
-// confirmed multicast target of a source without a listening interface. Its streams left
-// not_permitted, but the resolver skips them as invalid_target, so nothing is ever joined. Nothing
-// names the missing interface. The concept does not say what to show: 12 4.10 and 15 2a make the
-// listening address a part of the target, ADR 0051 made the interface a field of its own, and no
-// paper has a state for a source without one. Choosing the interface is a change of the source, so
+// TestMulticastWithoutInterface (S-13 of the design review of stage 3; seventh addendum to question
+// 37, point 8, interpretations Z-8a and Z-8b of the build session, contract 1.54.0): a source with a
+// confirmed multicast target and without a listening interface shows «Schnittstelle fehlt»
+// (InterfaceMissing). A write that turns it on, or changes its targets or interface while it stays
+// on, answers 422 enabled interface_missing; a source that is off takes the target. A source that is
+// on from an older state stays on: its streams are skipped as invalid_target, so nothing is ever
+// joined, and the viewers see unknown as before. Choosing the interface is a change of the source, so
 // the permanent channel that waited connects within 5 s (04 5.3 «verbindet … sofort neu»).
 func TestMulticastWithoutInterface(t *testing.T) {
 	e := newMCEnv(t, "")
-	if err := e.confirm(0, mcPort); err != nil {
-		t.Fatalf("a target without an interface: %v", err)
+	wantMissing := func(step string, err error) {
+		t.Helper()
+		var verr *model.ValidationError
+		if !errors.As(err, &verr) || !strings.Contains(fmt.Sprint(err), "enabled") || !strings.Contains(fmt.Sprint(err), "interface_missing") {
+			t.Fatalf("%s: %v, want 422 enabled interface_missing", step, err)
+		}
 	}
+	missing := func(step string, want bool) {
+		t.Helper()
+		src, err := e.cat.Source(t.Context(), 1)
+		if err != nil || src.InterfaceMissing() != want {
+			t.Errorf("%s: interface missing %v %v, want %v", step, src.InterfaceMissing(), err, want)
+		}
+	}
+	missing("without targets", false)
+	wantMissing("a target for a source that is on", e.confirm(0, mcPort))
+	missing("after the refused target", false)
+	if _, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{Enabled: ptrTo(false), AdminID: e.adminID}, ptrTo(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.confirm(0, mcPort); err != nil {
+		t.Fatalf("a target for a source that is off: %v", err)
+	}
+	missing("a source that is off with the target", true)
+	_, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{Enabled: ptrTo(true), AdminID: e.adminID}, ptrTo(0))
+	wantMissing("turning it on", err)
+	// The older state: on with the target and without an interface. Other writes are not refused;
+	// one that changes the targets is.
+	e.exec(`UPDATE live_sources SET enabled = 1 WHERE id = 1`)
+	missing("a source that is on from an older state", true)
+	if _, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{Name: ptrTo("Fiktivquelle neu"), AdminID: e.adminID}, ptrTo(0)); err != nil {
+		t.Errorf("a new name for a source that is on from an older state: %v", err)
+	}
+	wantMissing("a second target for it", e.confirm(16, mcPort))
 	e.wantBlocked("16 groups confirmed", mcGroups-16)
 	watched, permanent := e.group(1), e.group(2)
 	e.exec(`UPDATE live_channels SET strategy = 'permanent' WHERE id = ?`, permanent)
@@ -409,6 +442,7 @@ func TestMulticastWithoutInterface(t *testing.T) {
 	if _, err := e.cat.UpdateSource(t.Context(), 1, model.LiveSourceWrite{ListenInterface: ptrTo("eth-test"), AdminID: e.adminID}, ptrTo(0)); err != nil {
 		t.Fatal(err)
 	}
+	missing("with the interface", false)
 	h, err = e.s.Acquire(t.Context(), watched, "viewer")
 	if err != nil {
 		t.Fatal(err)

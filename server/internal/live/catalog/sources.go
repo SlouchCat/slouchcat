@@ -565,6 +565,29 @@ func (s *Service) resolveWrite(ctx context.Context, w model.LiveSourceWrite, cur
 	return in, nil
 }
 
+// checkInterface is S-13 for createLiveSource and updateLiveSource (seventh addendum to question
+// 37, point 8, interpretation Z-8b of the build session), not for a test: a source that would be on
+// with a confirmed udp target and without a listening interface is refused when the write turns it
+// on or changes its targets or its interface. One that is on from an older state stays on and shows
+// «Schnittstelle fehlt» (LiveSource.InterfaceMissing). cur is nil for a new source.
+func (in *sourceInput) checkInterface(cur *sourceRow) error {
+	turnsOn := cur == nil || cur.Enabled == 0
+	if in.enabled && (turnsOn || in.targetsChanged || in.listenChanged) && model.LiveInterfaceMissing(in.listen, targetProtocols(in.targets)) {
+		var verr *model.ValidationError
+		return verr.Add("enabled", "interface_missing")
+	}
+	return nil
+}
+
+// targetProtocols lists the protocols of the fixed targets (model.LiveInterfaceMissing).
+func targetProtocols(list []netTarget) []string {
+	out := make([]string, len(list))
+	for i, t := range list {
+		out[i] = string(t.proto)
+	}
+	return out
+}
+
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
 // checkSourceURL checks the address of a source: http or https with a host, for a single stream
@@ -733,6 +756,9 @@ func (s *Service) writeRefresh(ctx context.Context, q *liveq.Queries, id int64, 
 // for its first import.
 func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (model.LiveSource, error) {
 	in, err := s.resolveWrite(ctx, w, nil)
+	if err == nil {
+		err = in.checkInterface(nil)
+	}
 	if err != nil {
 		return model.LiveSource{}, err
 	}
@@ -852,6 +878,9 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 		return model.LiveSource{}, err
 	}
 	in, err := s.resolveWrite(ctx, w, cur)
+	if err == nil {
+		err = in.checkInterface(cur)
+	}
 	if err != nil {
 		return model.LiveSource{}, err
 	}

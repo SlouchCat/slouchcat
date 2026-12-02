@@ -352,12 +352,13 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // deleteLiveOrphanRecordingFiles, admin; the 13th, getProfileLiveUsage, lies below /profiles) and
 // the 7 rule operations of stage 6 (contract 1.53.0, 18 4.9, 08 2.5, scoped); viewers scoped with
 // x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
-// live-admin; contract version 1.53.0.
+// live-admin; contract version 1.54.0 (seventh addendum to question 37: source_off and
+// interfaceMissing, no new operation).
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.53.0" {
-		t.Errorf("info.version %s, want 1.53.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.54.0" {
+		t.Errorf("info.version %s, want 1.54.0", v)
 	}
 	if len(ops) != 115 {
 		t.Errorf("%d live operations, want 115 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4, 18 4.8 stage 5, 18 4.9 stage 6)", len(ops))
@@ -869,5 +870,84 @@ func TestLiveWithoutServices(t *testing.T) {
 		if rec := send(t, h, c.method, BasePath+c.path, "p18", c.body, nil); rec.Code != c.status {
 			t.Errorf("%s %s: %d %s, want %d", c.method, c.path, rec.Code, rec.Body.String(), c.status)
 		}
+	}
+}
+
+// Contract 1.54.0 (seventh addendum to question 37, points 7 and 8) on the wire: the viewers see
+// source_off for a channel whose only source the administrator turned off, the administration
+// lists, filters and counts it under source_off, and a source shows interfaceMissing. A source with
+// a confirmed udp target and without a listening interface is stored when it is off, but turning it
+// on answers 422 with the field enabled and the code interface_missing; with an interface it turns
+// on.
+func TestLiveContractSourceOffAndInterfaceMissing(t *testing.T) {
+	t.Parallel()
+	pf := liveFixture(t)
+	h := pf.h
+	doc, _ := liveContract(t)
+	for schema, value := range map[string]string{"LiveChannelState": "source_off", "AdminLiveChannelStatus": "source_off"} {
+		enum := fmt.Sprint(resolve(doc, "#/components/schemas/"+schema).(map[string]any)["enum"])
+		if !strings.Contains(enum, value) {
+			t.Errorf("%s %s, want %s", schema, enum, value)
+		}
+	}
+	props := resolve(doc, "#/components/schemas/LiveSource").(map[string]any)["properties"].(map[string]any)
+	if p, ok := props["interfaceMissing"].(map[string]any); !ok || p["type"] != "boolean" {
+		t.Errorf("LiveSource.interfaceMissing %v, want a boolean", props["interfaceMissing"])
+	}
+
+	source := BasePath + "/admin/live/sources/" + fmt.Sprint(liveSource)
+	var src gen.LiveSource
+	decode(t, send(t, h, http.MethodGet, source, "p18", "", nil), &src)
+	if src.InterfaceMissing == nil || *src.InterfaceMissing {
+		t.Errorf("a source without targets: interfaceMissing %v, want false", src.InterfaceMissing)
+	}
+	if rec := send(t, h, http.MethodPatch, source+"?confirm=0", "p18", `{"enabled":false}`, nil); rec.Code != http.StatusOK {
+		t.Fatalf("turn the source off: %d %s", rec.Code, rec.Body.String())
+	}
+	var list gen.LiveChannelPage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/live/channels", "p18", "", nil), &list)
+	if len(list.Items) != 2 {
+		t.Errorf("%d channels with the source off, want 2 (they stay visible)", len(list.Items))
+	}
+	for _, c := range list.Items {
+		if c.State != gen.LiveChannelStateSourceOff {
+			t.Errorf("channel %d: state %s, want source_off", c.Id, c.State)
+		}
+	}
+	var page gen.AdminLiveChannelPage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/channels?status=source_off", "p18", "", nil), &page)
+	if len(page.Items) != 2 || page.Counts.ByStatus["source_off"] != 2 || page.Counts.ByStatus["inactive"] != 1 {
+		t.Errorf("filter source_off: %d rows, counts %v; want 2 and the disabled channel inactive", len(page.Items), page.Counts.ByStatus)
+	}
+	for _, r := range page.Items {
+		if r.Status != gen.AdminLiveChannelStatusSourceOff {
+			t.Errorf("row %d: %s, want source_off", r.Id, r.Status)
+		}
+	}
+	var d gen.AdminLiveChannel
+	decode(t, send(t, h, http.MethodGet, BasePath+"/admin/live/channels/"+liveCh1, "p18", "", nil), &d)
+	if d.Status != gen.AdminLiveChannelStatusSourceOff || d.State != gen.LiveChannelStateSourceOff {
+		t.Errorf("detail %s and %s, want source_off twice", d.Status, d.State)
+	}
+
+	udp := resolveTarget(t, h, `{"protocol":"udp","host":"192.168.1.20","portFrom":9981}`)
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources", "p18", fmt.Sprintf(`{"kind":"m3u_url","name":"Heimnetz",`+
+		`"url":"https://list.example.invalid/l.m3u","enabled":false,`+
+		`"localTargets":[{"protocol":"udp","address":"192.168.1.20","portFrom":9981,"confirmToken":%q}]}`, *udp.ConfirmToken), nil)
+	var created gen.LiveSource
+	decode(t, rec, &created)
+	if rec.Code != http.StatusCreated || created.Enabled || created.InterfaceMissing == nil || !*created.InterfaceMissing {
+		t.Fatalf("a source that is off with a udp target: %d %s, want 201 with interfaceMissing", rec.Code, rec.Body.String())
+	}
+	own := BasePath + "/admin/live/sources/" + fmt.Sprint(created.Id)
+	rec = send(t, h, http.MethodPatch, own+"?confirm=0", "p18", `{"enabled":true}`, nil)
+	if want := `{"code":"interface_missing","field":"enabled"}`; rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("turn it on without an interface: %d %s, want 422 with %s", rec.Code, rec.Body.String(), want)
+	}
+	rec = send(t, h, http.MethodPatch, own+"?confirm=0", "p18", `{"enabled":true,"listenInterface":"eth0"}`, nil)
+	var on gen.LiveSource
+	decode(t, rec, &on)
+	if rec.Code != http.StatusOK || !on.Enabled || on.InterfaceMissing == nil || *on.InterfaceMissing {
+		t.Errorf("turn it on with an interface: %d %s", rec.Code, rec.Body.String())
 	}
 }

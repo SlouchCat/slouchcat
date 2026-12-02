@@ -34,6 +34,9 @@ func viewerChannel(r liveq.ListLiveVisibleChannelsRow) model.LiveChannel {
 		states = append(states, r.StreamState)
 	}
 	c.State, _, _ = model.LiveHealthOf(states)
+	if model.LiveSourcesOff(int(r.PresentStreams), int(r.PresentOn)) {
+		c.State = model.LiveHealthSourceOff
+	}
 	if r.LogoState == "ok" || r.LogoState == "queued" {
 		c.LogoHash = r.LogoHash.String
 	}
