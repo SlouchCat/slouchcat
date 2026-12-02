@@ -157,7 +157,9 @@ func TestLiveRuleContractShape(t *testing.T) {
 	// AK-L-286: every field stage 6 adds to an existing schema is optional; no required list changes.
 	for name, fields := range map[string][]string{"LiveRecordingBrief": {"ruleId", "ruleKind", "ruleName", "episodeReliable", "programmeRef"},
 		"LiveRecordingRetention": {"keepLast"}, "LiveRecordingPage": {"series"}, "LiveProfileRecordings": {"rules"},
-		"LiveChannelUsage": {"rules"}, "Problem": {"ruleId"}} {
+		"LiveChannelUsage": {"rules"}, "Problem": {"ruleId"},
+		"LiveRecordingSeries": {"bytes", "latestStart", "newCount", "incompleteCount", "keepLast", "channelId", "channelName",
+			"channelNumber", "image"}} {
 		s := schema(name)
 		props, _ := s["properties"].(map[string]any)
 		for _, field := range fields {
@@ -171,7 +173,7 @@ func TestLiveRuleContractShape(t *testing.T) {
 	}
 	for name, want := range map[string]string{"LiveRecordingBrief": "[id kind state rev title channelName start createdAt actions retention]",
 		"LiveRecordingPage": "[items total offset counts]", "LiveProfileRecordings": "[profileId name count bytes]",
-		"LiveChannelUsage": "[favorites]", "LiveRecordingRetention": "[mode]"} {
+		"LiveChannelUsage": "[favorites]", "LiveRecordingRetention": "[mode]", "LiveRecordingSeries": "[ruleId title count]"} {
 		if got := fmt.Sprint(schema(name)["required"]); got != want {
 			t.Errorf("%s required %s, want %s (stage 6 adds no required field)", name, got, want)
 		}
@@ -494,5 +496,85 @@ func TestLiveRecordingProgrammeRef(t *testing.T) {
 	decode(t, rec, &manual)
 	if rec.Code != http.StatusCreated || manual.Recording.ProgrammeRef != nil {
 		t.Errorf("manual recording: %d %s, want no programmeRef", rec.Code, rec.Body.String())
+	}
+}
+
+// The stack of a series in LS-08 (14 3.8, mockups viewer-b-2.js vbStackCard, pages-2.js hpStackRow):
+// the size of its recordings, the start of the newest one with data, the finished ones never
+// watched («Neu»), the incomplete ones, «Behalte die letzten N» and the channel and picture of the
+// newest; a failed recording counts but is no cover. The primary profile looking at a profile with an
+// age limit (LS-14) gets no «Neu»: the progress is that profile's.
+func TestLiveRecordingSeriesStack(t *testing.T) {
+	t.Parallel()
+	pf, h := recordingFixture(t)
+	now := time.Now()
+	day := 24 * time.Hour
+	const own, child = "01JFAKERVXE0000000000STK01", "01JFAKERVXE0000000000STK02"
+	for _, r := range []struct {
+		id      string
+		profile model.Profile
+		keep    any
+	}{{own, pf.f.P18, 5}, {child, pf.f.P12, nil}} {
+		if _, err := pf.f.DB.Write.Exec(`INSERT INTO live_recording_rules (id, kind, profile_id, account_id, channel_id, name,
+			title_norm, tz, pre_minutes, post_minutes, keep_last, created_at, updated_at)
+			VALUES (?, 'series', ?, ?, 1, 'Testserie Beta', ?, 'Europe/Zurich', 0, 0, ?, 1, 1)`,
+			r.id, r.profile.ID, r.profile.AccountID, "testserie beta "+r.id, r.keep); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := strings.Repeat("ab", 32)
+	for i, e := range []struct {
+		rule, state       string
+		profile           model.Profile
+		limited           int
+		start             time.Time
+		bytes             int64
+		watched, position any
+		channel           int64
+		name              string
+		image             any
+	}{
+		{own, "completed", pf.f.P18, 0, now.Add(-3 * day), 1000, 1, nil, 1, "Fiktiv Eins", nil},
+		{own, "incomplete", pf.f.P18, 0, now.Add(-2 * day), 2000, 0, nil, 1, "Fiktiv Eins", nil},
+		{own, "completed", pf.f.P18, 0, now.Add(-day), 3000, 0, 60000, 2, "Fiktiv Zwei", key},
+		{own, "failed", pf.f.P18, 0, now.Add(-12 * time.Hour), 0, 0, nil, 1, "Fiktiv Eins", nil},
+		{child, "completed", pf.f.P12, 1, now.Add(-day), 4000, 0, nil, 1, "Fiktiv Eins", nil},
+	} {
+		id := fmt.Sprintf("01JFAKEREC00000000000STK%02d", i)
+		fail := any(nil)
+		if e.state == "failed" {
+			fail = "source_unreachable"
+		}
+		if _, err := pf.f.DB.Write.Exec(`INSERT INTO live_recordings (id, kind, rule_id, rule_key, profile_id, account_id,
+			owner_age_limited, channel_id, channel_name, channel_number, core_start, core_end, pre_minutes, post_minutes, title, state,
+			fail_reason, bytes, watched, position_ms, image_key, created_at, updated_at, started_at, ended_at)
+			VALUES (?, 'rule', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'Testserie Beta', ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`,
+			id, e.rule, "r:"+id, e.profile.ID, e.profile.AccountID, e.limited, e.channel, e.name, e.channel, e.start.UnixMilli(),
+			e.start.Add(time.Hour).UnixMilli(), e.state, fail, e.bytes, e.watched, e.position, e.image, e.start.UnixMilli(),
+			e.start.Add(time.Hour).UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var page gen.LiveRecordingPage
+	decode(t, send(t, h, http.MethodGet, BasePath+"/live/recordings?view=library&limit=50", "p18", "", nil), &page)
+	if page.Series == nil || len(*page.Series) != 1 {
+		t.Fatalf("stacks of P18: %+v, want one", page.Series)
+	}
+	s := (*page.Series)[0]
+	newest := now.Add(-day).UnixMilli()
+	if s.RuleId != own || s.Count != 4 || deref(s.Bytes) != 6000 || deref(s.LatestStart) != newest || deref(s.NewCount) != 1 ||
+		deref(s.IncompleteCount) != 1 || deref(s.KeepLast) != 5 || deref(s.ChannelId) != 2 || deref(s.ChannelName) != "Fiktiv Zwei" ||
+		deref(s.ChannelNumber) != 2 || s.Image == nil || deref(s.Image.Hash) != key {
+		b, _ := json.Marshal(s)
+		t.Errorf("stack of the series: %s, want 4 recordings, 6000 bytes, newest %d on channel 2 with its picture, 1 new, 1 incomplete, keep 5",
+			b, newest)
+	}
+	page = gen.LiveRecordingPage{}
+	decode(t, send(t, h, http.MethodGet, fmt.Sprintf("%s/live/recordings?view=library&limit=50&profileId=%d", BasePath, pf.f.P12.ID), "p18",
+		"", nil), &page)
+	if page.Series == nil || len(*page.Series) != 1 || (*page.Series)[0].RuleId != child || (*page.Series)[0].NewCount != nil ||
+		(*page.Series)[0].KeepLast != nil || deref((*page.Series)[0].Bytes) != 4000 {
+		b, _ := json.Marshal(page.Series)
+		t.Errorf("stack of the child for the primary profile: %s, want 4000 bytes, no «Neu», no N", b)
 	}
 }

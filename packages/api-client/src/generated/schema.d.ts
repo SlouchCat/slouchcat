@@ -20323,11 +20323,47 @@ export interface components {
             /** @description With `ruleId` and a smaller `keepLast`, the recordings the next retention run deletes. */
             dropsOnKeepLast?: number;
         };
-        /** @description Since contract 1.53.0 (LS-08 «Tatort · 6 Folgen»). The recordings of one rule as a stack; `listLiveRecordings?ruleId=` lists them. */
+        /**
+         * @description Since contract 1.53.0 (LS-08 «Tatort · 6 Folgen», 14 3.8). The recordings of one rule as a stack;
+         *     `listLiveRecordings?ruleId=` lists them. The card shows the picture of the newest recording, else
+         *     the logo of its channel, «Serienaufnahme · 12,4 GB», «letzte …», the chips «Serie», «Neu» and
+         *     «Unvollständig» and «Behalte die letzten N». Every field but `ruleId`, `title` and `count` is
+         *     optional (added within 1.53.0).
+         */
         LiveRecordingSeries: {
             ruleId: string;
             title: string;
             count: number;
+            /**
+             * Format: int64
+             * @description The size of the recordings of the stack together («Serienaufnahme · 12,4 GB»).
+             */
+            bytes?: number;
+            /**
+             * Format: int64
+             * @description The core start of the newest recording («letzte So 22.11.»).
+             */
+            latestStart?: number;
+            /**
+             * @description Finished recordings (completed, incomplete) never watched (chip «Neu», 14 3.8: Neu = nie
+             *     angesehen). Absent for the primary profile looking at a profile with an age limit (LS-14):
+             *     the progress belongs to that profile.
+             */
+            newCount?: number;
+            /** @description Recordings that are incomplete (chip «Unvollständig»). */
+            incompleteCount?: number;
+            /** @description «Behalte die letzten N» of the rule; absent when the rule keeps every recording. */
+            keepLast?: number;
+            /**
+             * Format: int64
+             * @description The channel of the newest recording, for its logo; absent when the channel was deleted.
+             */
+            channelId?: number;
+            /** @description The channel of the newest recording as it was when it was recorded. */
+            channelName?: string;
+            channelNumber?: number;
+            /** @description The picture of the newest recording (as `LiveRecordingBrief.image`); absent without one. */
+            image?: components["schemas"]["LiveImageRef"];
         };
         /** @description Since contract 1.52.0 (`getProfileLiveUsage`, DR-04). Numbers only, no titles. */
         ProfileLiveUsage: {

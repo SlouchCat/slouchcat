@@ -71,19 +71,37 @@ SELECT kind, name, keep_last FROM live_recording_rules WHERE id = @id;
 
 -- name: DvqSeries :many
 -- The stacks of the rules among the recordings of the profile @target that the access rule of the
--- recordings lets the session reach (LS-08 "Testserie Beta, 6 Folgen"): per rule the number of its
--- recordings in the library (not appointments, not in deletion), by name.
-SELECT r.rule_id AS rule_id, rr.name AS name, CAST(count(*) AS INTEGER) AS count
-FROM live_recordings AS r
-JOIN live_recording_rules AS rr ON rr.id = r.rule_id
-JOIN profiles AS p ON p.id = r.profile_id
-JOIN accounts AS a ON a.id = p.account_id
-WHERE r.profile_id = @target AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
-  AND (r.profile_id = @profile_id
-       OR (CAST(@primary AS INTEGER) = 1 AND r.account_id = @account_id AND p.account_id = @account_id AND r.profile_id <> @profile_id
-           AND r.owner_age_limited = 1 AND min(p.max_rating, a.max_rating) < 18))
-GROUP BY r.rule_id, rr.name
-ORDER BY rr.name, r.rule_id;
+-- recordings lets the session reach (LS-08 "Testserie Beta, 6 Folgen", 14 3.8): per rule the number
+-- of its recordings in the library (not appointments, not in deletion), their bytes, the finished
+-- ones never watched, the incomplete ones, "Behalte die letzten N" of the rule and the start, channel
+-- and picture of the newest recording (one with data before a failed or cancelled one; 0 or ''
+-- without), by name. One query, the newest row by window.
+WITH eps AS (
+  SELECT r.rule_id, r.core_start, r.bytes, r.state, r.watched, r.position_ms, r.channel_id, r.channel_name,
+         r.channel_number, r.image_key,
+         row_number() OVER (PARTITION BY r.rule_id ORDER BY r.state IN ('failed', 'cancelled'), r.core_start DESC, r.id DESC) AS rn
+  FROM live_recordings AS r
+  JOIN profiles AS p ON p.id = r.profile_id
+  JOIN accounts AS a ON a.id = p.account_id
+  WHERE r.profile_id = @target AND r.rule_id IS NOT NULL AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
+    AND (r.profile_id = @profile_id
+         OR (CAST(@primary AS INTEGER) = 1 AND r.account_id = @account_id AND p.account_id = @account_id AND r.profile_id <> @profile_id
+             AND r.owner_age_limited = 1 AND min(p.max_rating, a.max_rating) < 18))
+)
+SELECT eps.rule_id AS rule_id, rr.name AS name, CAST(count(*) AS INTEGER) AS count,
+       CAST(sum(eps.bytes) AS INTEGER) AS bytes, CAST(max(CASE WHEN eps.rn = 1 THEN eps.core_start END) AS INTEGER) AS latest_start,
+       CAST(sum(CASE WHEN eps.state IN ('completed', 'incomplete') AND eps.watched = 0 AND coalesce(eps.position_ms, 0) = 0
+                     THEN 1 ELSE 0 END) AS INTEGER) AS new_count,
+       CAST(sum(CASE WHEN eps.state = 'incomplete' THEN 1 ELSE 0 END) AS INTEGER) AS incomplete_count,
+       rr.keep_last AS keep_last,
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_id END), 0) AS INTEGER) AS channel_id,
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_name END), '') AS TEXT) AS channel_name,
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_number END), 0) AS INTEGER) AS channel_number,
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.image_key END), '') AS TEXT) AS image_key
+FROM eps
+JOIN live_recording_rules AS rr ON rr.id = eps.rule_id
+GROUP BY eps.rule_id, rr.name, rr.keep_last
+ORDER BY rr.name, eps.rule_id;
 
 -- name: DvqKeepLastCount :one
 -- The recordings "Behalte die letzten N" counts (interpretation Z-11): completed and incomplete

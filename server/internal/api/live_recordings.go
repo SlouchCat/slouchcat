@@ -260,7 +260,10 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	if len(page.Series) > 0 { // stage 6: the stacks of LS-08
 		series := make([]gen.LiveRecordingSeries, 0, len(page.Series))
 		for _, sr := range page.Series {
-			series = append(series, gen.LiveRecordingSeries{RuleId: sr.RuleID, Title: sr.Title, Count: sr.Count})
+			series = append(series, gen.LiveRecordingSeries{RuleId: sr.RuleID, Title: sr.Title, Count: sr.Count, Bytes: &sr.Bytes,
+				LatestStart: optMs(sr.LatestStart), NewCount: sr.NewCount, IncompleteCount: &sr.IncompleteCount,
+				KeepLast: optPositive(sr.KeepLast), ChannelId: optInt64(sr.ChannelID), ChannelName: optString(sr.ChannelName),
+				ChannelNumber: optPositive(sr.ChannelNumber), Image: liveProgrammeImage(sr.ImageKey)})
 		}
 		out.Series = &series
 	}

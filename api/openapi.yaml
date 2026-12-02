@@ -36557,7 +36557,12 @@ components:
 
     LiveRecordingSeries:
       type: object
-      description: Since contract 1.53.0 (LS-08 «Tatort · 6 Folgen»). The recordings of one rule as a stack; `listLiveRecordings?ruleId=` lists them.
+      description: |
+        Since contract 1.53.0 (LS-08 «Tatort · 6 Folgen», 14 3.8). The recordings of one rule as a stack;
+        `listLiveRecordings?ruleId=` lists them. The card shows the picture of the newest recording, else
+        the logo of its channel, «Serienaufnahme · 12,4 GB», «letzte …», the chips «Serie», «Neu» and
+        «Unvollständig» and «Behalte die letzten N». Every field but `ruleId`, `title` and `count` is
+        optional (added within 1.53.0).
       required: [ruleId, title, count]
       properties:
         ruleId:
@@ -36567,6 +36572,43 @@ components:
         count:
           type: integer
           minimum: 0
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The size of the recordings of the stack together («Serienaufnahme · 12,4 GB»).
+        latestStart:
+          type: integer
+          format: int64
+          description: The core start of the newest recording («letzte So 22.11.»).
+        newCount:
+          type: integer
+          minimum: 0
+          description: |
+            Finished recordings (completed, incomplete) never watched (chip «Neu», 14 3.8: Neu = nie
+            angesehen). Absent for the primary profile looking at a profile with an age limit (LS-14):
+            the progress belongs to that profile.
+        incompleteCount:
+          type: integer
+          minimum: 0
+          description: Recordings that are incomplete (chip «Unvollständig»).
+        keepLast:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: «Behalte die letzten N» of the rule; absent when the rule keeps every recording.
+        channelId:
+          type: integer
+          format: int64
+          description: The channel of the newest recording, for its logo; absent when the channel was deleted.
+        channelName:
+          type: string
+          description: The channel of the newest recording as it was when it was recorded.
+        channelNumber:
+          type: integer
+        image:
+          $ref: "#/components/schemas/LiveImageRef"
+          description: The picture of the newest recording (as `LiveRecordingBrief.image`); absent without one.
 
     ProfileLiveUsage:
       type: object

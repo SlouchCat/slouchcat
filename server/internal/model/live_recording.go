@@ -342,6 +342,19 @@ type LiveRecordingSeries struct {
 	RuleID string
 	Title  string
 	Count  int
+	// Bytes of the recordings together, the core start of the newest one with data, the finished ones
+	// never watched (nil for the primary profile looking at another profile, LS-14), the incomplete
+	// ones, «Behalte die letzten N» of the rule (0: all) and the channel and picture of the newest one
+	// (14 3.8).
+	Bytes           int64
+	LatestStart     time.Time
+	NewCount        *int
+	IncompleteCount int
+	KeepLast        int
+	ChannelID       int64
+	ChannelName     string
+	ChannelNumber   int
+	ImageKey        string
 }
 
 // LiveRecordingCreate is the request of createLiveRecording and previewLiveRecording. Instant and

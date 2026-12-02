@@ -189,7 +189,8 @@ func TestDvrRuleRecordings(t *testing.T) {
 		t.Fatalf("brief of a recording of a series %+v", b)
 	}
 	all, err := r.svc.Recordings(ctx, s, model.LiveRecordingQuery{View: model.LiveRecViewLibrary, Limit: 50})
-	if err != nil || all.Total != 2 || len(all.Series) != 1 || all.Series[0] != (model.LiveRecordingSeries{RuleID: rule, Title: dvxTitle, Count: 1}) {
+	if err != nil || all.Total != 2 || len(all.Series) != 1 || all.Series[0].RuleID != rule || all.Series[0].Title != dvxTitle ||
+		all.Series[0].Count != 1 || all.Series[0].KeepLast != 3 || all.Series[0].NewCount == nil || *all.Series[0].NewCount != 1 {
 		t.Fatalf("library with the stacks %+v, %v", all, err)
 	}
 	for _, id := range []string{foreign, "01KB0000000000000000NOPE01"} {

@@ -185,7 +185,14 @@ func (s *Service) Recordings(ctx context.Context, session model.Session, q model
 			return model.LiveRecordingPage{}, fmt.Errorf("list live recording series: %w", err)
 		}
 		for _, sr := range series {
-			out.Series = append(out.Series, model.LiveRecordingSeries{RuleID: sr.RuleID.String, Title: sr.Name, Count: int(sr.Count)})
+			st := model.LiveRecordingSeries{RuleID: sr.RuleID.String, Title: sr.Name, Count: int(sr.Count), Bytes: sr.Bytes,
+				LatestStart: ms(sr.LatestStart), IncompleteCount: int(sr.IncompleteCount), KeepLast: int(sr.KeepLast.Int64),
+				ChannelID: sr.ChannelID, ChannelName: sr.ChannelName, ChannelNumber: int(sr.ChannelNumber), ImageKey: sr.ImageKey}
+			if own { // the progress belongs to the profile (DR-21): no «Neu» for the primary profile (LS-14)
+				n := int(sr.NewCount)
+				st.NewCount = &n
+			}
+			out.Series = append(out.Series, st)
 		}
 	}
 	return out, nil
