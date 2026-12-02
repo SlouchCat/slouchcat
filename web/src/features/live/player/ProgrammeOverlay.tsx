@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import {
+  blocksPlay,
   ChannelStatus,
   Button,
   cellAt,
@@ -196,7 +197,7 @@ export function ProgrammeOverlay({
   const focusRow = gridRows.find((row) => row.key === focus?.row);
   const focusCell = focus && focusRow?.cells ? cellAt(focusRow.cells, focus.at) : undefined;
   const hint =
-    focusRow?.status?.kind === 'notPermitted' && focusCell && tunes(focusCell)
+    focusRow && blocksPlay(focusRow.status) && focusCell && tunes(focusCell)
       ? t('live.guide.overlaySwitchHint', {
           channel: focusRow.name,
         })

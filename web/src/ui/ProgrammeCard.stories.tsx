@@ -36,6 +36,19 @@ export const Upcoming: Story = {
   args: { time: 'ab 21:45', progress: undefined, actionLabel: 'Details' },
 };
 
+/** On a channel whose sources are off (contract 1.54.0): as not allowed, the picture dimmed. */
+export const SourceOff: Story = {
+  args: {
+    progress: undefined,
+    actionLabel: 'Details',
+    status: {
+      kind: 'sourceOff',
+      label: 'Ausgeschaltet',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};
+
 /** On a channel that is not allowed yet: neither progress nor «running», the time stays. */
 export const NotPermitted: Story = {
   args: {

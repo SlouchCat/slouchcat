@@ -22,6 +22,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  blocksPlay,
   Button,
   ButtonLink,
   ChannelNumberEntry,
@@ -777,9 +778,7 @@ export function LivePlayerPage() {
         ]
       : [
           {
-            text: t(
-              bannerStatus?.kind === 'notPermitted' ? 'live.epg.none' : 'live.epg.noneButPlays',
-            ),
+            text: t(blocksPlay(bannerStatus) ? 'live.epg.none' : 'live.epg.noneButPlays'),
           },
         ];
   const errorText = (() => {
@@ -1194,8 +1193,8 @@ export function LivePlayerPage() {
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
-            {/* Nothing is live beside an error or the lock of the channel it switches to. */}
-            {phase !== 'error' && bannerStatus?.kind !== 'notPermitted' && (
+            {/* Nothing is live beside an error, the lock or «Ausgeschaltet» of the channel it switches to. */}
+            {phase !== 'error' && !blocksPlay(bannerStatus) && (
               <>
                 <span className={styles.separator} aria-hidden="true" />
                 {position && (paused || position.behind > 0) ? (

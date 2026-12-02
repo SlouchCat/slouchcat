@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
-import { ChannelStatus, ChannelStatusMark, type ChannelStatusInfo } from './ChannelStatus';
+import {
+  ChannelStatus,
+  ChannelStatusMark,
+  dimsPicture,
+  type ChannelStatusInfo,
+} from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
@@ -69,7 +74,12 @@ export function ProgrammeRow({
       </span>
       {channel && (
         <span className={styles.channel}>
-          <StationLogo name={channel.name} src={channel.logoUrl} size="sm" />
+          <StationLogo
+            name={channel.name}
+            src={channel.logoUrl}
+            size="sm"
+            dimmed={dimsPicture(status ?? statusMark)}
+          />
           <span className={styles.channelName}>
             {channel.number !== undefined ? `${channel.number} ${channel.name}` : channel.name}
           </span>

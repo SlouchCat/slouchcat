@@ -19,6 +19,14 @@
   color: var(--sc-on-swatch);
 }
 
+/* Dimmed (a live channel whose sources are off): a scrim from the tokens over logo or initials. */
+.logo[data-dimmed]::after {
+  position: absolute;
+  inset: 0;
+  background-color: var(--sc-color-scrim-medium);
+  content: '';
+}
+
 .sm {
   width: 2.5rem;
 }

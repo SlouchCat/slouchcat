@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
+import { ChannelStatus, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
 import { StationLogo } from './StationLogo';
 import styles from './NowNextBanner.module.css';
 
@@ -35,7 +35,7 @@ export function NowNextBanner({
   return (
     <div className={styles.banner}>
       <div className={styles.head}>
-        <StationLogo name={name} src={logoUrl} size="sm" />
+        <StationLogo name={name} src={logoUrl} size="sm" dimmed={dimsPicture(status)} />
         {number !== undefined && <span className={styles.number}>{number}</span>}
         <span className={styles.name}>{name}</span>
         {badges && <span className={styles.badges}>{badges}</span>}

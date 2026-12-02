@@ -164,3 +164,14 @@ export const Focused: Story = { tags: ['press:Tab+ArrowDown'] };
 
 /** A channel that is not allowed yet and one that is disturbed: the status under the name. */
 export const WithStatus: Story = { args: { rows: rowsWithStatus } };
+
+/** A channel whose sources are off (contract 1.54.0): its logo dimmed, nothing runs on it. */
+export const SourceOff: Story = {
+  args: {
+    rows: rowsWithStatus.map((row) =>
+      row.status?.kind === 'notPermitted'
+        ? { ...row, status: { ...row.status, kind: 'sourceOff', label: 'Ausgeschaltet' } }
+        : row,
+    ),
+  },
+};

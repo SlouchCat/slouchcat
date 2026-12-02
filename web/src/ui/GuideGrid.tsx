@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppLink } from './AppLink';
-import { ChannelStatusMark, type ChannelStatusInfo } from './ChannelStatus';
+import { ChannelStatusMark, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { StationLogo } from './StationLogo';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -142,7 +142,7 @@ function ChannelName({ row }: { row: GuideRow }) {
   return (
     <>
       <span className={styles.number}>{row.number ?? ''}</span>
-      <StationLogo name={row.name} src={row.logoUrl} size="sm" />
+      <StationLogo name={row.name} src={row.logoUrl} size="sm" dimmed={dimsPicture(row.status)} />
       <span className={styles.names}>
         <span className={styles.name}>{row.name}</span>
         {row.status && (
