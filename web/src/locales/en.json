@@ -12103,7 +12103,10 @@
         "keepAll": "All episodes kept",
         "back": "All recordings",
         "size": "Series recording · {{size}}",
-        "open": "Show episodes"
+        "open": "Show episodes",
+        "latest": "latest {{date}}",
+        "newCount_one": "{{count, number}} new",
+        "newCount_other": "{{count, number}} new"
       }
     },
     "rules": {

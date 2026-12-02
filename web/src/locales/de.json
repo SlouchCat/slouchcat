@@ -12103,7 +12103,10 @@
         "keepAll": "Alle Folgen behalten",
         "back": "Alle Aufnahmen",
         "size": "Serienaufnahme · {{size}}",
-        "open": "Folgen ansehen"
+        "open": "Folgen ansehen",
+        "latest": "letzte {{date}}",
+        "newCount_one": "{{count, number}} neu",
+        "newCount_other": "{{count, number}} neu"
       }
     },
     "rules": {

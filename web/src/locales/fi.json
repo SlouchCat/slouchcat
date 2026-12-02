@@ -12100,7 +12100,10 @@
         "keepAll": "Kaikki jaksot säilytetään",
         "back": "Kaikki tallenteet",
         "size": "Sarjatallennus · {{size}}",
-        "open": "Näytä jaksot"
+        "open": "Näytä jaksot",
+        "latest": "viimeisin: {{date}}",
+        "newCount_one": "{{count, number}} uusi",
+        "newCount_other": "{{count, number}} uutta"
       }
     },
     "rules": {

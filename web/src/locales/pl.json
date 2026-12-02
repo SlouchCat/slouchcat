@@ -13090,7 +13090,12 @@
         "keepAll": "Zachowaj wszystkie odcinki",
         "back": "Wszystkie nagrania",
         "size": "Nagrywanie serialu · {{size}}",
-        "open": "Pokaż odcinki"
+        "open": "Pokaż odcinki",
+        "latest": "ostatnie: {{date}}",
+        "newCount_one": "{{count, number}} nowe",
+        "newCount_few": "{{count, number}} nowe",
+        "newCount_many": "{{count, number}} nowych",
+        "newCount_other": "{{count, number}} nowych"
       }
     },
     "rules": {

@@ -13090,7 +13090,12 @@
         "keepAll": "Хранить все серии",
         "back": "Все записи",
         "size": "Запись сериала · {{size}}",
-        "open": "Показать серии"
+        "open": "Показать серии",
+        "latest": "последняя: {{date}}",
+        "newCount_one": "{{count, number}} новая",
+        "newCount_few": "{{count, number}} новые",
+        "newCount_many": "{{count, number}} новых",
+        "newCount_other": "{{count, number}} новых"
       }
     },
     "rules": {

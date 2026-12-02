@@ -11605,7 +11605,9 @@
         "keepAll": "모든 회차 보관",
         "back": "모든 녹화",
         "size": "시리즈 녹화 · {{size}}",
-        "open": "회차 보기"
+        "open": "회차 보기",
+        "latest": "최근: {{date}}",
+        "newCount_other": "새 녹화 {{count, number}}개"
       }
     },
     "rules": {

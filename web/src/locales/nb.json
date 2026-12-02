@@ -12100,7 +12100,10 @@
         "keepAll": "Alle episoder beholdes",
         "back": "Alle opptak",
         "size": "Serieopptak · {{size}}",
-        "open": "Vis episoder"
+        "open": "Vis episoder",
+        "latest": "siste: {{date}}",
+        "newCount_one": "{{count, number}} ny",
+        "newCount_other": "{{count, number}} nye"
       }
     },
     "rules": {

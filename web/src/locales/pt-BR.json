@@ -12595,7 +12595,11 @@
         "keepAll": "Todos os episódios mantidos",
         "back": "Todas as gravações",
         "size": "Gravação de série · {{size}}",
-        "open": "Ver episódios"
+        "open": "Ver episódios",
+        "latest": "última: {{date}}",
+        "newCount_one": "{{count, number}} novo",
+        "newCount_many": "{{count, number}} novos",
+        "newCount_other": "{{count, number}} novos"
       }
     },
     "rules": {

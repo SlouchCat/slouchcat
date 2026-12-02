@@ -12100,7 +12100,10 @@
         "keepAll": "Alle afsnit beholdes",
         "back": "Alle optagelser",
         "size": "Serieoptagelse · {{size}}",
-        "open": "Vis afsnit"
+        "open": "Vis afsnit",
+        "latest": "seneste: {{date}}",
+        "newCount_one": "{{count, number}} ny",
+        "newCount_other": "{{count, number}} nye"
       }
     },
     "rules": {

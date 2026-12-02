@@ -12100,7 +12100,10 @@
         "keepAll": "Alla avsnitt behålls",
         "back": "Alla inspelningar",
         "size": "Serieinspelning · {{size}}",
-        "open": "Visa avsnitt"
+        "open": "Visa avsnitt",
+        "latest": "senaste: {{date}}",
+        "newCount_one": "{{count, number}} ny",
+        "newCount_other": "{{count, number}} nya"
       }
     },
     "rules": {

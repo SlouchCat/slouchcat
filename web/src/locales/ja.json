@@ -11605,7 +11605,9 @@
         "keepAll": "全エピソードを保存",
         "back": "すべての録画",
         "size": "シリーズ録画 · {{size}}",
-        "open": "エピソードを表示"
+        "open": "エピソードを表示",
+        "latest": "最新：{{date}}",
+        "newCount_other": "新着 {{count, number}}件"
       }
     },
     "rules": {

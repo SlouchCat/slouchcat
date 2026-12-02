@@ -46,6 +46,7 @@ import {
   retentionText,
   shortDate,
   stateBadge,
+  stateWord,
 } from './format';
 import { useManualDialog } from './planDialogs';
 import {
@@ -246,23 +247,59 @@ export function RecordingsPage() {
     );
   };
 
-  // A stack looks like its neighbours (design review M1, mockup viewer-b-2.js vbStackCard): the
-  // picture of its first recording, else the channel's logo; the title with the number of
-  // episodes, «Serienaufnahme · 12,4 GB» (the size of the recordings of the rule this page
-  // loaded), the chip «Serie» and «Behalte …».
+  // A stack looks like its neighbours (14 3.8 point 6, mockup viewer-b-2.js vbStackCard): the
+  // picture of its newest recording, else the logo of that recording's channel; the title with
+  // the number of episodes, «Serienaufnahme · 12,4 GB», «letzte So., 22.11.», the chips «Serie»,
+  // «2 neu» and «Unvollständig» and «Behalte die letzten 10 Folgen» — all as the server counts
+  // them for the whole rule (`LiveRecordingSeries`, contract 1.53.0). An older server without
+  // these fields falls back to the first recording of the page.
   const stack = (entry: LiveRecordingSeries, cover: LiveRecordingBrief) => {
-    const bytes = ruleRows
-      .filter((row) => row.ruleId === entry.ruleId)
-      .reduce((sum, row) => sum + (row.bytes ?? 0), 0);
+    const bytes =
+      entry.bytes ??
+      ruleRows
+        .filter((row) => row.ruleId === entry.ruleId)
+        .reduce((sum, row) => sum + (row.bytes ?? 0), 0);
+    const badges: ProgrammeCardBadge[] = [
+      { tone: 'info', text: t('live.rules.kind.series') },
+      ...((entry.newCount ?? 0) > 0
+        ? [
+            {
+              tone: 'info' as const,
+              text: t('live.recordings.series.newCount', { count: entry.newCount }),
+            },
+          ]
+        : []),
+      ...((entry.incompleteCount ?? 0) > 0
+        ? [{ tone: 'warning' as const, text: stateWord(t, 'incomplete') }]
+        : []),
+    ];
+    const keep =
+      entry.keepLast !== undefined
+        ? t('live.recordings.retention.keepLast', { count: entry.keepLast })
+        : entry.bytes !== undefined
+          ? t('live.recordings.series.keepAll')
+          : keepOf(entry.ruleId);
     return (
       <li key={`series-${entry.ruleId}`} className={liveStyles.cell}>
         <ProgrammeCard
           title={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
-          channel={{ name: cover.channelName, number: cover.channelNumber }}
+          channel={{
+            name: entry.channelName ?? cover.channelName,
+            number: entry.channelName !== undefined ? entry.channelNumber : cover.channelNumber,
+          }}
           time={t('live.recordings.series.size', { size: gb(bytes, language) })}
-          imageUrl={programmeImage(cover.image, 'w640')}
-          badges={[{ tone: 'info', text: t('live.rules.kind.series') }]}
-          note={keepOf(entry.ruleId)}
+          imageUrl={programmeImage(entry.image ?? cover.image, 'w640')}
+          badges={badges}
+          note={[
+            ...(entry.latestStart !== undefined
+              ? [
+                  t('live.recordings.series.latest', {
+                    date: shortDate(entry.latestStart, language),
+                  }),
+                ]
+              : []),
+            keep,
+          ]}
           actionLabel={t('live.recordings.series.open')}
           href={seriesPath(entry.ruleId)}
           focusKey={`live-rec-series-${entry.ruleId}`}

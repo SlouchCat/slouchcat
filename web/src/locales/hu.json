@@ -12100,7 +12100,10 @@
         "keepAll": "Minden epizód megmarad",
         "back": "Összes felvétel",
         "size": "Sorozatfelvétel · {{size}}",
-        "open": "Epizódok megjelenítése"
+        "open": "Epizódok megjelenítése",
+        "latest": "legutóbbi: {{date}}",
+        "newCount_one": "{{count, number}} új",
+        "newCount_other": "{{count, number}} új"
       }
     },
     "rules": {

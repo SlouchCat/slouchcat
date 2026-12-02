@@ -13090,7 +13090,12 @@
         "keepAll": "Uchovat všechny díly",
         "back": "Všechny nahrávky",
         "size": "Nahrávání seriálu · {{size}}",
-        "open": "Zobrazit díly"
+        "open": "Zobrazit díly",
+        "latest": "poslední: {{date}}",
+        "newCount_one": "{{count, number}} nová",
+        "newCount_few": "{{count, number}} nové",
+        "newCount_many": "{{count, number}} nových",
+        "newCount_other": "{{count, number}} nových"
       }
     },
     "rules": {

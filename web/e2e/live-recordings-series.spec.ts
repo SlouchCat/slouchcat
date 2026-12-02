@@ -136,7 +136,22 @@ function library(): Brief[] {
 
 const SERIES: components['schemas']['LiveRecordingSeries'][] = [
   { ruleId: DELTA, title: 'Testserie Delta', count: 1 },
-  { ruleId: BETA, title: 'Testserie Beta', count: 3 },
+  // What the server counts for the whole rule (also recordings this page does not load): 12.4 GB
+  // where the three loaded episodes have 6, the newest on «Testkanal 2», two never watched, one
+  // with gaps (contract 1.53.0, 14 3.8).
+  {
+    ruleId: BETA,
+    title: 'Testserie Beta',
+    count: 3,
+    bytes: 12_400_000_000,
+    latestStart: at('21:45:00') - 24 * 60 * MINUTE,
+    newCount: 2,
+    incompleteCount: 1,
+    keepLast: 10,
+    channelId: 2,
+    channelName: 'Testkanal 2',
+    channelNumber: 2,
+  },
 ];
 
 /** The server of one profile with the right «Aufnahmen» (or without it). */
@@ -425,11 +440,16 @@ test('LS-08: a series is one stack, Enter opens its episodes in `?series=`, Back
   const stack = page.getByRole('link', { name: /Testserie Beta · 3 Folgen/ });
   await expect(stack).toBeVisible();
   await expect(stack).toContainText('Behalte die letzten 10 Folgen');
-  // A stack looks like its neighbours (design review M1): the logo of the channel without a
-  // picture, the size of the series, the chip «Serie» and the title in the weight of the others.
-  await expect(stack).toContainText(/Serienaufnahme · 6(\.0)?\s*GB/);
+  // A stack looks like its neighbours (design review M1, 14 3.8): the logo of the channel of the
+  // newest recording without a picture, the size of the series and its newest date as the server
+  // counts them, the chips «Serie», «2 neu», «Unvollständig» and the title in the weight of the
+  // others.
+  await expect(stack).toContainText(/Serienaufnahme · 12\.4\s*GB/);
+  await expect(stack).toContainText('letzte Fr., 27.11.');
   await expect(stack.getByText('Serie', { exact: true })).toBeVisible();
-  await expect(stack).toContainText('Testkanal 1');
+  await expect(stack.getByText('2 neu', { exact: true })).toBeVisible();
+  await expect(stack.getByText('Unvollständig', { exact: true })).toBeVisible();
+  await expect(stack).toContainText('2 Testkanal 2');
   const weight = (link: RegExp, title: string) =>
     page
       .getByRole('link', { name: link })

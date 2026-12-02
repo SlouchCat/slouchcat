@@ -12100,7 +12100,10 @@
         "keepAll": "Tüm bölümler saklanıyor",
         "back": "Tüm kayıtlar",
         "size": "Dizi kaydı · {{size}}",
-        "open": "Bölümleri göster"
+        "open": "Bölümleri göster",
+        "latest": "son: {{date}}",
+        "newCount_one": "{{count, number}} yeni",
+        "newCount_other": "{{count, number}} yeni"
       }
     },
     "rules": {

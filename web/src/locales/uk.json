@@ -13090,7 +13090,12 @@
         "keepAll": "Зберігати всі серії",
         "back": "Усі записи",
         "size": "Запис серіалу · {{size}}",
-        "open": "Показати серії"
+        "open": "Показати серії",
+        "latest": "останній: {{date}}",
+        "newCount_one": "{{count, number}} новий",
+        "newCount_few": "{{count, number}} нові",
+        "newCount_many": "{{count, number}} нових",
+        "newCount_other": "{{count, number}} нових"
       }
     },
     "rules": {

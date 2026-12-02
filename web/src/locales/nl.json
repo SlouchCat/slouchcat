@@ -12100,7 +12100,10 @@
         "keepAll": "Alle afleveringen bewaard",
         "back": "Alle opnamen",
         "size": "Serieopname · {{size}}",
-        "open": "Afleveringen tonen"
+        "open": "Afleveringen tonen",
+        "latest": "laatste: {{date}}",
+        "newCount_one": "{{count, number}} nieuw",
+        "newCount_other": "{{count, number}} nieuw"
       }
     },
     "rules": {

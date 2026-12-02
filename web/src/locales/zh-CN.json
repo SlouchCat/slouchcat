@@ -11605,7 +11605,9 @@
         "keepAll": "保留所有集",
         "back": "所有录制",
         "size": "系列录制 · {{size}}",
-        "open": "查看各集"
+        "open": "查看各集",
+        "latest": "最近：{{date}}",
+        "newCount_other": "{{count, number}} 个新录制"
       }
     },
     "rules": {
