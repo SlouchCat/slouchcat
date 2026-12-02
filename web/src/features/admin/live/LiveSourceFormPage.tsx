@@ -748,9 +748,7 @@ function EditSource({ source }: { source: LiveSource }) {
     },
   });
   // «Aktiv» at once, as in LA-02 and as «Aktiv» of a channel in LA-06; the draft stays.
-  const enabled = useSourceEnabled({
-    onDone: (next) => setMessage(t('admin.live.form.saved', { name: next.name })),
-  });
+  const enabled = useSourceEnabled({ onDone: (text) => setMessage(text) });
   const [asking, setAsking] = useState(false);
   // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben»), when its new
   // targets wait for the confirmation, when something waits for one, also entries of channels that
@@ -759,6 +757,7 @@ function EditSource({ source }: { source: LiveSource }) {
   const [targetsOpen, setTargetsOpen] = useState(
     () =>
       window.location.hash === `#${TARGETS_ID}` ||
+      window.location.hash === `#${INTERFACE_ID}` ||
       anythingWaits(source) ||
       sourceMissesInterface(source),
   );
@@ -787,6 +786,16 @@ function EditSource({ source }: { source: LiveSource }) {
   useEffect(() => {
     const asked = window.location.hash.slice(1);
     if (asked === TARGETS_ID || asked === PRELOAD_ID) focusFold(asked);
+    else if (asked === INTERFACE_ID) void afterRender().then(focusInterface);
+    // The reason in the head links to the field (`#schnittstelle`): the fold opens, the focus goes
+    // to the field, also when the page is already open.
+    const onHash = () => {
+      if (window.location.hash.slice(1) !== INTERFACE_ID) return;
+      setTargetsOpen(true);
+      void afterRender().then(focusInterface);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
@@ -843,10 +852,10 @@ function EditSource({ source }: { source: LiveSource }) {
   // switch «Aktiv», locked with its reason while the server would refuse to turn the source on.
   const missingId = `live-source-interface-${source.id}`;
   const reasonId = `live-source-enabled-reason-${source.id}`;
+  // The switch and what is missing side by side, the reason below as a jump link to the field.
   const head = (
     <div className={styles.stack}>
-      <div className={styles.spread}>
-        {source.interfaceMissing && <InterfaceMissing id={missingId} />}
+      <div className={styles.actions}>
         <SourceEnabledSwitch
           source={source}
           label={t('admin.live.sources.enabled')}
@@ -855,11 +864,12 @@ function EditSource({ source }: { source: LiveSource }) {
           }
           onChange={(on) => enabled.mutate({ source, on })}
         />
+        {source.interfaceMissing && <InterfaceMissing id={missingId} />}
       </div>
       {enableLocked(source) && (
-        <Text tone="secondary" variant="caption" id={reasonId}>
-          {t('errors.field.interface_missing')}
-        </Text>
+        <span id={reasonId}>
+          <TextLink href={`#${INTERFACE_ID}`}>{t('errors.field.interface_missing')}</TextLink>
+        </span>
       )}
       {enabled.error && <Notice tone="danger" title={netTargetProblem(t, enabled.error)} />}
     </div>
@@ -1094,12 +1104,20 @@ function EditSource({ source }: { source: LiveSource }) {
   );
 }
 
-/** The wrapper of the field «Schnittstelle für UDP, RTP und Multicast» in step 2a and the fold. */
-const INTERFACE_ID = 'live-source-interface-field';
+/**
+ * The field «Schnittstelle für UDP, RTP und Multicast» with its hint, in step 2a and the fold; its
+ * anchor (`#schnittstelle`) is the jump link of the reason in the head.
+ */
+const INTERFACE_ID = 'schnittstelle';
 
-/** The focus on the interface field the server asked for (S-13). */
+/**
+ * The focus on the interface field the server asked for (S-13), and the field with its hint whole
+ * in view: above the sticky save bar (the root's scroll padding), not only the field.
+ */
 function focusInterface() {
-  document.getElementById(INTERFACE_ID)?.querySelector('select')?.focus();
+  const block = document.getElementById(INTERFACE_ID);
+  block?.querySelector('select')?.focus({ preventScroll: true });
+  block?.scrollIntoView({ block: 'nearest' });
 }
 
 const sourceMissesInterface = (source: LiveSource) =>
@@ -1194,29 +1212,29 @@ function HomeNetworkFields({
         {...(source ? { sourceId: source.id } : {})}
         recheck={source !== undefined}
       />
-      <div id={INTERFACE_ID}>
+      <div id={INTERFACE_ID} className={`${styles.stack} ${styles.anchor}`}>
         <ListenInterfaceField
           value={draft.listenInterface}
           onChange={(value) => set('listenInterface', value)}
           network={network}
         />
+        {/* Below its field: choosing an interface does not move the field under the focus. A save
+            the server refused for it (S-13) makes the hint the error of the field. */}
+        {(noInterface || (refused && draft.listenInterface === '')) && (
+          <Notice
+            tone={refused ? 'danger' : 'warning'}
+            // In the steps it is the only word of the refusal; the form says it above as well.
+            live={refused && !source}
+            title={t('admin.live.netTargets.interfaceMissing')}
+          >
+            {t(
+              refused
+                ? 'errors.field.interface_missing'
+                : 'admin.live.netTargets.interfaceMissingBody',
+            )}
+          </Notice>
+        )}
       </div>
-      {/* Below its field: choosing an interface does not move the field under the focus. A save
-          the server refused for it (S-13) makes the hint the error of the field. */}
-      {(noInterface || (refused && draft.listenInterface === '')) && (
-        <Notice
-          tone={refused ? 'danger' : 'warning'}
-          // In the steps it is the only word of the refusal; the form says it above as well.
-          live={refused && !source}
-          title={t('admin.live.netTargets.interfaceMissing')}
-        >
-          {t(
-            refused
-              ? 'errors.field.interface_missing'
-              : 'admin.live.netTargets.interfaceMissingBody',
-          )}
-        </Notice>
-      )}
     </div>
   );
 }

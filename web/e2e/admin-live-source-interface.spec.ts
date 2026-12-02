@@ -94,7 +94,7 @@ test('LA-02: «Schnittstelle fehlt» locks «Aktiv»; another source turns off a
   await kabel.focus();
   await expectVisibleFocus(page);
   await page.keyboard.press('Space');
-  await expect(page.getByText('«Kabel Beispiel» ist gespeichert.')).toBeVisible();
+  await expect(page.getByText('«Kabel Beispiel» ist ausgeschaltet. Gilt sofort.')).toBeVisible();
   await expect(kabel).not.toBeChecked();
   expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ enabled: false });
   await resetFocus(page);
@@ -135,9 +135,16 @@ test('LA-03: the head says «Schnittstelle fehlt»; with an interface «Aktiv» 
   await expect(enabled).not.toBeChecked();
   expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(0);
 
-  // The fold with the problem is open; the interface by keyboard, then «Speichern».
+  // The reason is a jump link: Tab reaches it, Enter puts the focus on the field (L2).
+  const reason = page.getByRole('link', { name: REASON });
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, reason);
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
   const field = page.getByRole('combobox', { name: 'Schnittstelle für UDP, RTP und Multicast' });
-  await tabTo(page, field, 80);
+  await expectFocusOn(page, field);
+  await expect(page).toHaveURL(/#schnittstelle$/);
+  // The interface by keyboard, then «Speichern».
   await page.keyboard.press('ArrowDown');
   await expect(field).toHaveValue('eth0');
   await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 20);
@@ -151,6 +158,7 @@ test('LA-03: the head says «Schnittstelle fehlt»; with an interface «Aktiv» 
   await enabled.focus();
   await page.keyboard.press('Space');
   await expect(enabled).toBeChecked();
+  await expect(page.getByText('«Heimnetz Beispiel» ist eingeschaltet. Gilt sofort.')).toBeVisible();
   expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ enabled: true });
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
@@ -169,6 +177,8 @@ test('LA-03: a save the server refuses for the interface is said at its field @k
     if (method === 'PATCH' && path === `/sources/${stored.id}`) return refuseInterface(route);
     return undefined;
   });
+  // A short window: the sticky save bar must not cover the field or its error (M2).
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`/admin/live/sources/${stored.id}`);
   const enabled = page.getByRole('switch', { name: 'Aktiv' });
   await expect(enabled).toBeChecked();
@@ -187,10 +197,43 @@ test('LA-03: a save the server refuses for the interface is said at its field @k
   await expectVisibleFocus(page);
   await expect(page.getByText('Keine Schnittstelle gewählt', { exact: true })).toBeVisible();
   await expect(page.getByText(REASON)).toHaveCount(2);
+  // The field and its error stand whole in view, above the save bar.
+  const block = page.locator('#schnittstelle');
+  const bar = page.locator('[data-save-bar]');
+  await expect
+    .poll(async () => {
+      const [area, saving] = [await block.boundingBox(), await bar.boundingBox()];
+      return area !== null && saving !== null && area.y >= 0 && area.y + area.height <= saving.y;
+    })
+    .toBe(true);
   // Choosing one by keyboard takes the error from the field.
   await page.keyboard.press('ArrowDown');
   await expect(field).toHaveValue('eth0');
   await expect(page.getByText('Keine Schnittstelle gewählt', { exact: true })).toHaveCount(0);
+});
+
+test('LA-02 at 1280 and 1440 px: no sideways scroll, «Schnittstelle fehlt» whole', async ({
+  page,
+}) => {
+  await stubLive(page, (method, path) =>
+    method === 'GET' && path === '/sources' ? [...sources, offWithout] : undefined,
+  );
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/admin/live/sources');
+    const table = page.getByRole('table', { name: 'Quellen von Live-TV' });
+    await expect(table.getByRole('row')).toHaveCount(4);
+    // The frame of the table scrolls sideways only when the table is wider than the page.
+    const sideways = await table.evaluate((element) => {
+      const frame = element.parentElement!;
+      return frame.scrollWidth - frame.clientWidth;
+    });
+    expect(sideways, `${width} px`).toBeLessThanOrEqual(0);
+    const missing = table.getByText('Schnittstelle fehlt', { exact: true });
+    const cut = await missing.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(cut, `${width} px`).toBeLessThanOrEqual(0);
+    await expect(table.getByRole('button', { name: 'Heimnetz Beispiel testen' })).toBeInViewport();
+  }
 });
 
 test('«Quelle hinzufügen»: «Quelle speichern» asks for the interface of a UDP target (Z-8c) @keyboard', async ({
