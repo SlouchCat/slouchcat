@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isApiError } from '@/api/client';
+import { imageUrl, isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
@@ -249,7 +249,7 @@ export function RecordingsPage() {
 
   // A stack looks like its neighbours (14 3.8 point 6, mockup viewer-b-2.js vbStackCard): the
   // picture of its newest recording, else the logo of that recording's channel; the title with
-  // the number of episodes, «Serienaufnahme · 12,4 GB», «letzte So., 22.11.», the chips «Serie»,
+  // the number of episodes (its logo from `channelLogo`), «Serienaufnahme · 12,4 GB», «letzte So., 22.11.», the chips «Serie»,
   // «2 neu» and «Unvollständig» and «Behalte die letzten 10 Folgen» — all as the server counts
   // them for the whole rule (`LiveRecordingSeries`, contract 1.53.0). An older server without
   // these fields falls back to the first recording of the page.
@@ -286,6 +286,8 @@ export function RecordingsPage() {
           channel={{
             name: entry.channelName ?? cover.channelName,
             number: entry.channelName !== undefined ? entry.channelNumber : cover.channelNumber,
+            // The logo only with its hash, as LiveChannel.logo; without it the initials, no load.
+            logoUrl: entry.channelLogo?.hash ? imageUrl({ url: entry.channelLogo.url }) : undefined,
           }}
           time={t('live.recordings.series.size', { size: gb(bytes, language) })}
           imageUrl={programmeImage(entry.image ?? cover.image, 'w640')}

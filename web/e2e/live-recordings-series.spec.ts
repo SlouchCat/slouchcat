@@ -151,6 +151,7 @@ const SERIES: components['schemas']['LiveRecordingSeries'][] = [
     channelId: 2,
     channelName: 'Testkanal 2',
     channelNumber: 2,
+    channelLogo: { url: '/api/v1/live/images/channel/2/w256?v=0a1b2c3d', hash: '0a1b2c3d' },
   },
 ];
 
@@ -450,6 +451,12 @@ test('LS-08: a series is one stack, Enter opens its episodes in `?series=`, Back
   await expect(stack.getByText('2 neu', { exact: true })).toBeVisible();
   await expect(stack.getByText('Unvollständig', { exact: true })).toBeVisible();
   await expect(stack).toContainText('2 Testkanal 2');
+  // Its logo as the channel has it (`channelLogo` with a hash).
+  // The stub answers the picture with 404, so the card falls back to the initials afterwards;
+  // what counts is that it asked for the logo of the newest recording's channel.
+  await expect
+    .poll(() => server.calls.some((call) => call.url.startsWith('/images/channel/2/w256')))
+    .toBe(true);
   const weight = (link: RegExp, title: string) =>
     page
       .getByRole('link', { name: link })
