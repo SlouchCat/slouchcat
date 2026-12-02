@@ -188,7 +188,7 @@ class LiveRuleFlowTest {
         remote.assertFocused("Testserie Beta")
         remote.ok()
         until { rules.count("get:s1") > 0 }
-        walk(s(R.string.live_rules_end_title_series)) { remote.down() }
+        walk(s(R.string.live_rules_endAction)) { remote.down() }
         remote.ok()
         pages.waitFor(s(R.string.live_rules_end_question_series, "Testserie Beta"))
         remote.assertFocused(s(R.string.live_recordings_delete_keep))

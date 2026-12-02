@@ -161,7 +161,7 @@ class LiveRuleScreensTest {
         compose.onNodeWithText(s(R.string.live_rules_upcomingTitle)).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.live_rules_skipped_already_recorded), substring = true).assertExists()
         remote.down()
-        remote.assertFocused(s(R.string.live_rules_end_title_series))
+        remote.assertFocused(s(R.string.live_rules_endAction))
         remote.down()
         remote.assertFocused(s(R.string.live_rules_episodes_action))
         remote.assertEveryControlReachable(hasTestTag(RuleKeys.MENU_CLOSE) or hasTestTag(RuleKeys.MENU_EDIT) or hasTestTag(RuleKeys.MENU_END) or hasTestTag(RuleKeys.MENU_EPISODES))

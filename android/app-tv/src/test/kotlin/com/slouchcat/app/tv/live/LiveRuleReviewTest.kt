@@ -145,6 +145,33 @@ class LiveRuleReviewTest {
         compose.onNodeWithText(q(R.plurals.live_rules_preview_more, 1)).assertIsDisplayed()
     }
 
+    @Test
+    fun theNamesOfTheRuleEntriesBeginWithTheirVisibleWord() {
+        val rule = testRule("s1", name = "Testserie Beta")
+        remote.show {
+            LiveScheduledScreen(
+                LiveScheduledUi(days = Loadable.Empty, seriesCount = 1, recurringCount = 0),
+                ScheduledEvents(),
+                now = now,
+                rules = LiveScheduledRules(LiveScheduledTab.Series, onTab = {}, ui = LiveRulesTabUi(LiveRuleKind.SERIES, Paged(Loadable.Ready(listOf(rule)), 1), emptyMap()), events = RuleEvents()),
+            )
+        }
+        remote.ok()
+        // «Ändern: «Testserie Beta»», «Beenden: …», «Gedächtnis leeren: …» (texts of 476461c9): the name says the visible word first, then the rule.
+        for ((tag, word, label) in listOf(
+            Triple(RuleKeys.MENU_EDIT, s(R.string.live_recordings_scheduled_edit), s(R.string.live_rules_editLabel, "Testserie Beta")),
+            Triple(RuleKeys.MENU_END, s(R.string.live_rules_endAction), s(R.string.live_rules_endLabel, "Testserie Beta")),
+            Triple(RuleKeys.MENU_EPISODES, s(R.string.live_rules_episodes_action), s(R.string.live_rules_episodes_label, "Testserie Beta")),
+        )) {
+            val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+            val name = node.config[SemanticsProperties.ContentDescription].first()
+            val shown = node.config[SemanticsProperties.Text].first().text
+            assertEquals(word, shown)
+            assertEquals(label, name)
+            assertTrue("«$name» begins with «$shown»", name.startsWith(shown))
+        }
+    }
+
     private class ProfileEvents(val onRule: (LiveRule) -> Unit) : LiveProfileRecordingsEvents {
         override fun onTab(tab: LiveTab) = Unit
         override fun onOpenProfile(profileId: Long) = Unit

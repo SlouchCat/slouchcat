@@ -74,7 +74,6 @@ import com.slouchcat.core.api.generated.models.LiveRule
 import com.slouchcat.core.api.generated.models.LiveRuleKind
 import com.slouchcat.core.api.generated.models.LiveRuleSkipped
 import com.slouchcat.core.browse.live.LiveRuleDetail
-import com.slouchcat.core.browse.live.liveRuleEndTitleRes
 import com.slouchcat.core.browse.live.liveRuleKindRes
 import com.slouchcat.core.browse.live.liveRuleSkipReasonRes
 import com.slouchcat.core.browse.live.liveRuleStateRes
@@ -435,8 +434,8 @@ private fun RuleRow(rule: LiveRule, onClick: () -> Unit, modifier: Modifier) {
 
 /**
  * OK on a rule (`tvRule`): its kind and line, the state, «Nächste Termine» (three, «und 4 weitere»,
- * «Weitere Termine folgen.»), «Übersprungen» with the reason, then «Ändern» (LD-02 or LD-03), «Serienaufnahme
- * beenden» (LD-06), «Gedächtnis leeren» and «Schliessen». Without any action: «Diese Regel kannst du
+ * «Weitere Termine folgen.»), «Übersprungen» with the reason, then «Ändern» (LD-02 or LD-03), «Beenden»
+ * (LD-06), «Gedächtnis leeren» and «Schliessen». Without any action: «Diese Regel kannst du
  * nur ansehen.»
  */
 @Composable
@@ -458,13 +457,17 @@ private fun RuleMenu(rule: LiveRule, detail: Loadable<LiveRuleDetail>?, onEdit: 
                 this
             }
             if (rule.actions.edit) {
-                TvMenuItem(stringResource(R.string.live_recordings_scheduled_edit), onClick = onEdit, icon = RecordingIcons.Edit, subtitle = stringResource(R.string.live_rules_editLabel, rule.name), modifier = Modifier.firstItem().testTag(RuleKeys.MENU_EDIT))
+                // The name begins with the visible word and carries the rule (texts of 476461c9).
+                val label = stringResource(R.string.live_rules_editLabel, rule.name)
+                TvMenuItem(stringResource(R.string.live_recordings_scheduled_edit), onClick = onEdit, icon = RecordingIcons.Edit, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_EDIT).semantics { contentDescription = label })
             }
             if (rule.actions.delete) {
-                TvMenuItem(stringResource(liveRuleEndTitleRes(rule.kind)), onClick = onEnd, icon = SlouchcatIcon.Close.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_END))
+                val label = stringResource(R.string.live_rules_endLabel, rule.name)
+                TvMenuItem(stringResource(R.string.live_rules_endAction), onClick = onEnd, icon = SlouchcatIcon.Close.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_END).semantics { contentDescription = label })
             }
             if (rule.actions.clearEpisodes) {
-                TvMenuItem(stringResource(R.string.live_rules_episodes_action), onClick = onClearEpisodes, icon = SlouchcatIcon.Trash.vector, subtitle = stringResource(R.string.live_rules_episodes_hint), modifier = Modifier.firstItem().testTag(RuleKeys.MENU_EPISODES))
+                val label = stringResource(R.string.live_rules_episodes_label, rule.name)
+                TvMenuItem(stringResource(R.string.live_rules_episodes_action), onClick = onClearEpisodes, icon = SlouchcatIcon.Trash.vector, subtitle = stringResource(R.string.live_rules_episodes_hint), modifier = Modifier.firstItem().testTag(RuleKeys.MENU_EPISODES).semantics { contentDescription = label })
             }
             TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Back.vector, chevron = false, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_CLOSE))
         }
