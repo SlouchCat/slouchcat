@@ -10214,7 +10214,7 @@
       "live": {
         "title": "Live-TV",
         "askBeforeSwitch": "Vor dem Senderwechsel mit Zeitversatz fragen",
-        "thisDevice": "Gilt nur für dieses Gerät."
+        "thisDevice": "Gilt nur auf diesem Gerät."
       },
       "notifications": {
         "title": "Benachrichtigungen",
