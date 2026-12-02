@@ -1985,9 +1985,17 @@ Bau-Pakete noch laufen, beschreibt dieser Abschnitt den Sollstand nach Plan.
   «Quelle ausgeschaltet» und für Zuschauer «Ausgeschaltet», ausgegraut. Auslegung Z-7a: `source_off` gilt, wenn der Sender
   mindestens einen vorhandenen Strom hat und **jeder** vorhandene Strom zu einer ausgeschalteten Quelle gehört; gemischte
   Fälle (aus und ohne Zugang, aus und an) bleiben wie gebaut. Auslegung Z-7b: Der Sender bleibt für Zuschauer sichtbar,
-  **gedämpft** (Deckkraft aus einem Token, kein Hex) und mit dem Wort «Ausgeschaltet» (nicht nur Farbe, WCAG 1.4.1); wo
+  **ausgegraut** (Logo und Sendungsbild ohne Farbe, also Graustufen, unter dem Schleier `scrim-medium` der Tokens, kein
+  Hex; Texte bleiben in ihrem Kontrast) und mit dem Zeichen «Power» (Schalter) und dem Wort «Ausgeschaltet» (nicht nur
+  Farbe, WCAG 1.4.1); wo
   Platz ist, dahinter «Gilt für alle Profile. Der Server-Admin kann das ändern.» Nie der Name der Quelle. Wie in
   Abschnitt 16: kein «Läuft», kein Fortschritt, die Zeiten der Sendung bleiben; gilt für jede Sendung, die nicht vorbei
   ist. Auslegung Z-7c: **Einschalten bleibt möglich**; der Start endet wie gebaut (kein neuer Fehlercode). Auslegung Z-7d:
   Alte Apps kennen den Wert nicht und zeigen den Sender wie `unknown`. In Web, TV-App und Handy-App gleich; die
-  Darstellung folgt der von `not_permitted` aus Abschnitt 16, ohne Schloss.
+  Darstellung folgt der von `not_permitted` aus Abschnitt 16, mit dem Zeichen «Power» an der Stelle des Schlosses.
+  **Fehlerbild (4.12):** Der Start eines ausgeschalteten Senders endet wie gebaut (`live_source_unreachable` oder ein
+  allgemeiner Fehler); das Fehlerbild sagt dann in allen drei Clients die Worte des Zustands, «Ausgeschaltet · Gilt für
+  alle Profile. Der Server-Admin kann das ändern.» mit dem Zeichen «Power», nicht «… ist gerade nicht erreichbar.
+  Slouchcat versucht es weiter.», ohne Countdown und ohne «Erneut versuchen»; «Anderer Sender» bleibt und hat den
+  Fokus, im Web für das Hauptprofil eines Administrators dazu der Weg zu den Quellen wie bei «Noch nicht freigegeben»
+  (die Apps haben keinen Weg in die Verwaltung).
