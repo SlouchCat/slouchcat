@@ -26,16 +26,17 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
 | 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
-| 6 | Serien und wiederkehrende Aufnahmen | **im Pull Request** (Zweig `claude/live-tv-serien`): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Korrekturrunden nach den Gestaltungsprüfungen, Nachprüfungen Web, TV und Handy abnahmereif; Versionscommit 1.53.0, lokaler `task ci` grün bis auf zwei e2e-Fälle (LS-04 nachgezogen, O-2 allein grün) | noch keiner | 1.53.0 vorbereitet, Migration 00101, Nachtrag ADR 0053 |
+| 6 | Serien und wiederkehrende Aufnahmen | **gemergt** 2. Dezember 2026 | #263 | 1.53.0, `v1.53.0`, Migration 00101, Nachtrag ADR 0053 |
+| N7 | Nacharbeit zum siebten Nachtrag zu Frage 37 (Pille «Pausiert», Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Zustand «Quelle aus», «Schnittstelle fehlt», Direktweg für lange Segmente bis 12 s) | **im Pull Request** (Zweig `claude/live-tv-nachtrag7`): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Code-Review mit Nachprüfung, Gestaltungsprüfungen Web, TV und Handy mit Nachprüfung | – | 1.54.0, keine Migration |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
-**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4 und 5 sind in `main` und als Kandidaten `v1.46.0` bis `v1.52.0`
+**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 sind in `main` und als Kandidaten `v1.46.0` bis `v1.53.0`
 getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App-Ausgaben liegen in `main`,
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 6 «Serien und wiederkehrende Aufnahmen» im Pull Request: CI, Merge, Kandidat `v1.53.0`,
-danach dev auf main mit `--keep-data`.
+**Daran:** Nacharbeit zum siebten Nachtrag (N7) im Pull Request: CI, Merge, Kandidat `v1.54.0`, danach dev auf
+main mit `--keep-data`. Einzelheiten im Abschnitt «Nacharbeit zum siebten Nachtrag» unten.
 
 **Was fehlt, über alle Stufen:**
 
@@ -1069,8 +1070,49 @@ danach dev auf main mit `--keep-data`.
       erfasst): Flake-Suche für dieses Paket vor dem Pull Request. TV `RecordingDialogsTest.ld03ChoosesAChannelAndTimes`
       war uhrzeitabhängig rot (in Stufe 5 mit `c00d50d8` behoben, in lt-6 nach dem Merge zu prüfen); Tests mit echter
       Uhr in den Apps bleiben ein Restrisiko.
-  - **Offen vor dem PR:** letzte Kleinigkeiten im Web, Versionscommit 1.53.0, `task ci` (Koordinator), dev mit
-    Zweigwechsel nur nach Ankündigung, deine Prüfliste (`18` 4.9).
+  - **Abschluss:** Pull Request #263 gemergt (`35a02939`), Kandidat `v1.53.0` gesetzt, dev auf `main-35a0293` mit
+    `--keep-data` (2. Dezember 2026). «latest» (`promote.yml`) und deine Prüfliste (`18` 4.9) stehen aus. Auf dem Weg
+    zwei Testkorrekturen: LD-03 wiederkehrend las 18:30 auf einem Runner in UTC (`7666b7e0`), `TestAccessRejectNext`
+    ein Rennen mit der Freigabefrist (`fbb60843`). Die Leerlauf-RSS des Images lag in den drei Läufen bei 76,6, 82,6
+    und 79,0 MB (Grenze 80 MB, nicht gelockert); Streuung im Anteil `RssAnon`, Trend seit Stufe 4 steigend.
+
+- **Nacharbeit zum siebten Nachtrag zu Frage 37 (N7): Server, Web, TV-App und Handy-App gebaut (2. Dezember 2026,
+  Zweig `claude/live-tv-nachtrag7`, Vertrag 1.54.0 additiv, keine Migration), nur gegen den Simulator und Nachbauten
+  geprüft.** Marcos Punkte 4, 5, 7, 8 und 9 und der Text von `AK-L-092` (Plan der Bau-Session, Pakete P0 bis P8).
+  - **Punkt 4, Pille «Pausiert»:** Ein Tipp (OK) springt auch bei Pause zur Live-Kante, auch bei −0:00 (Web
+    `806ee574`, TV `96d5cd9a`, Handy `830674ef`); der zugängliche Name nennt «zurück zu Live» (Handy `69a4a1a8`).
+  - **Punkt 5, Schalter «Vor dem Senderwechsel mit Zeitversatz fragen»:** Abschnitt «Live-TV» der
+    Wiedergabe-Einstellungen in allen drei Clients, nur mit dem Recht Live-TV, Zusatz «Gilt nur auf diesem Gerät.»,
+    derselbe Merker wie «Nicht mehr fragen» (Web `806ee574`, Kern `779ed86d`, TV `96d5cd9a`, Handy `cf008ebb`).
+  - **Punkt 7, Zustand «Quelle aus»:** `source_off` in `LiveChannelState` und `AdminLiveChannelStatus` (Server
+    `b3501068`): ein eingeschalteter Sender, dessen vorhandene Ströme alle zu ausgeschalteten Quellen gehören.
+    Verwaltung «Quelle ausgeschaltet» mit Filter und Kachel (`8d4f04a0`); Zuschauer «Ausgeschaltet» mit dem
+    Ein/Aus-Zeichen, Logo und Bild ausgegraut (entsättigt unter dem Scrim), kein «Läuft», kein Fortschritt;
+    Einschalten bleibt möglich, das Fehlerbild sagt dann «Ausgeschaltet» statt «nicht erreichbar» (Web `edc7f978`,
+    `5c153f14`, `ef93a99f`, `5a370283`; TV `96d5cd9a`, `798a6e28`, `182e8c09`; Handy `830674ef`, `69a4a1a8`).
+  - **Punkt 8, «Schnittstelle fehlt»:** Feld `LiveSource.interfaceMissing`, 422 `interface_missing` am Feld
+    `enabled` bei `createLiveSource`/`updateLiveSource` (Server `b3501068`, `3eff6738` mit 409 bei gleichzeitigem
+    Speichern); Web: neuer Schalter «Aktiv» an Quellen in LA-02 und LA-03, gesperrt mit Grund und Sprunglink,
+    Fehler im Formular und im Assistenten (`abe87e0e`, `5e47d9bd`, `62a7d4f3`).
+  - **Punkt 9, lange Segmente ohne Sperre:** Direktweg statt Ablehnung, solange das neueste ganze Segment mit
+    Abstand im Ring liegt (`hub.NewestHeld`: Segmente bis 12 s beim Ring von 30 s); darüber ohne Sperre Ablehnung
+    wie bisher; die Liste einer Sitzung nennt nur gehaltene Segmente (`7586cde4`, `7e9f87f8`, `b39d63ef`, `cfd2d8e2`,
+    Vertragstext `de9b81a6`). Ohne Sperre gibt es weiterhin keine Live-Umwandlung (E-28-04 (b)).
+  - **Texte:** de/en (`77ac95f9`, `047437e9`), 20 Sprachen mit eigener Zweitlesung (keine Funde).
+  - **Papiere:** `04`, `05`, `08`, `10`, `13`, `14` (§18), `15`, `17` (`AK-L-092`, `AK-L-338`), ADR 0050 und 0052
+    (`3b4865bf`, `cfd2d8e2`, `f9099d58`).
+  - **Reviews:** Code-Review Server (M-1, M-2, N-1, N-3, N-6 behoben; Nachprüfung: Grenze 12 statt 15 s, behoben);
+    Gestaltungsprüfungen Web, TV-App und Handy-App zuerst nicht abnahmereif, nach den Korrekturen alle drei
+    **abnahmereif**.
+  - **Widerspruch an Marco (X-1):** «drei Segmente (höchstens 30 s)» geht bei Segmenten über 10 s nicht auf; gebaut:
+    Ring bleibt 30 s, Direktweg bis 12 s.
+  - **Auslegungen der Bau-Session:** Z-4a, Z-5a/b (Ort des Schalters), Z-7a bis Z-7d, Z-8a bis Z-8c, Z-9a; Zeichen
+    «Ein/Aus» für «Ausgeschaltet»; Schalter «Aktiv» an Quellen im Web neu; Meldung des Schalters mit vorhandenen
+    Texten «ist eingeschaltet/ausgeschaltet. Gilt sofort.».
+  - **Not covered:** echte UDP- und Multicast-Quellen; hls.js, Media3 und Safari mit 1 bis 2 Segmenten von 10 bis
+    12 s; Geräte, TalkBack, echte farbige Logos; der Spieler versucht bei «Ausgeschaltet» im Hintergrund weiter neu
+    (jeder Versuch endet sofort am Server); einzelne Handy-Ansichten ohne Test für «Ausgeschaltet» (Abend, Blatt quer
+    und Tablet, Band bei 360 dp); keine Rückfrage beim Ausschalten einer Quelle mit Zuschauern.
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 
