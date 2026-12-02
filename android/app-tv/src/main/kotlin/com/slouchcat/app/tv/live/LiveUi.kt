@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -195,19 +195,21 @@ val LiveChannelStatus.icon: SlouchcatIcon
     }
 
 /**
- * The logo and the picture of [channel] greyed out while its sources are turned off (`14` 18, Z-7b,
- * Marco: «ausgegraut»): as the web's `StationLogo` and the phone, without colour (`grayscale(1)`) and
- * under the scrim of the tokens (`--sc-color-scrim-medium`).
+ * The logo and the picture of [channel] without colour (`grayscale(1)`) while its sources are turned
+ * off (`14` 18, Z-7b, Marco: «ausgegraut»); [OffScrim] lays the scrim over the whole plate, as the
+ * web's `StationLogo` and the phone.
  */
-fun Modifier.greyedWhileOff(channel: LiveChannel): Modifier =
-    if (channel.status == LiveChannelStatus.SourceOff) {
-        desaturated().drawWithContent {
-            drawContent()
-            drawRect(SlouchcatTokens.Color.Scrim.Medium)
-        }
-    } else {
-        this
-    }
+fun Modifier.greyedWhileOff(channel: LiveChannel): Modifier = desaturated(channel.status == LiveChannelStatus.SourceOff)
+
+/**
+ * The scrim of the tokens (`--sc-color-scrim-medium`) over the whole plate of a logo or a picture
+ * while [channel]'s sources are turned off; place it after the picture and before the badges that
+ * stay readable (number, heart, name).
+ */
+@Composable
+fun BoxScope.OffScrim(channel: LiveChannel) {
+    if (channel.status == LiveChannelStatus.SourceOff) Box(Modifier.matchParentSize().background(SlouchcatTokens.Color.Scrim.Medium))
+}
 
 /**
  * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar» or
@@ -298,7 +300,7 @@ private fun LiveTabRow(tab: LiveTab, focus: FocusMemory, onTab: (LiveTab) -> Uni
 
 /**
  * The logo of a channel on a quiet plate (no frame); its initials while the server has none. Dimmed
- * ([greyedWhileOff]) while the channel's sources are turned off; the plate stays.
+ * ([greyedWhileOff], [OffScrim] over the whole plate) while the channel's sources are turned off.
  */
 @Composable
 fun ChannelLogo(channel: LiveChannel, server: HttpUrl?, size: Dp, modifier: Modifier = Modifier) {
@@ -314,6 +316,7 @@ fun ChannelLogo(channel: LiveChannel, server: HttpUrl?, size: Dp, modifier: Modi
         } else {
             Text(initials(channel.name), style = TvType.bodyStrong, color = c.tx2, maxLines = 1, modifier = dim)
         }
+        OffScrim(channel)
     }
 }
 
@@ -355,6 +358,7 @@ fun ChannelCard(channel: LiveChannel, server: HttpUrl?, onClick: () -> Unit, mod
                 } else {
                     Text(initials(channel.name), style = TvType.h1, color = c.tx2, maxLines = 1, modifier = dim)
                 }
+                OffScrim(channel)
                 channel.number?.let { number ->
                     Text(
                         number.toString(),

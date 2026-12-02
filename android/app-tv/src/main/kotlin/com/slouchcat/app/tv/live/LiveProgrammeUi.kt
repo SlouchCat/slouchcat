@@ -255,6 +255,7 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
                     if (logo != null) TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.l).then(dim), contentScale = ContentScale.Fit)
                     else Text(initials(card.channel.name), style = TvType.h1, color = c.tx2, maxLines = 1, modifier = dim)
                 }
+                OffScrim(card.channel)
                 Text(
                     listOfNotNull(card.channel.number?.toString(), card.channel.name).joinToString(" "),
                     style = TvType.badge,

@@ -298,6 +298,31 @@ class LiveSourceOffScreensTest {
         assertTrue(colour(LOCK) > page + 20)
     }
 
+    /**
+     * The scrim lies over the whole plate, as on the web: the plate of a channel whose sources are off
+     * is darker than another's, in one colour, with no darker square behind the initials (review R1).
+     */
+    @Test
+    fun theScrimCoversTheWholePlate() {
+        show {
+            androidx.compose.foundation.layout.Row {
+                ChannelLogo(off, null, TvDimens.Settings.Avatar, androidx.compose.ui.Modifier.testTag(OFF))
+                ChannelLogo(channels[0], null, TvDimens.Settings.Avatar, androidx.compose.ui.Modifier.testTag(LOCK))
+            }
+        }
+        // The colours that fill more than a tenth of a logo: its plate, and behind the initials nothing else.
+        fun grounds(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b ->
+            val pixels = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+            pixels.toList().groupingBy { it }.eachCount().filterValues { it > pixels.size / 10 }.keys
+        }
+        val off = grounds(OFF)
+        val on = grounds(LOCK)
+        assertEquals(off.toString(), 1, off.size)
+        assertEquals(on.toString(), 1, on.size)
+        fun light(p: Int) = (p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF)
+        assertTrue("the plate is not dimmed", light(off.single()) < light(on.single()))
+    }
+
     private companion object {
         const val MINUTE = 60_000L
         const val OFF = "mark-off"
