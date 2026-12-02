@@ -27,16 +27,19 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
 | 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
 | 6 | Serien und wiederkehrende Aufnahmen | **gemergt** 2. Dezember 2026 | #263 | 1.53.0, `v1.53.0`, Migration 00101, Nachtrag ADR 0053 |
-| N7 | Nacharbeit zum siebten Nachtrag zu Frage 37 (Pille «Pausiert», Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Zustand «Quelle aus», «Schnittstelle fehlt», Direktweg für lange Segmente bis 12 s) | **im Pull Request** (Zweig `claude/live-tv-nachtrag7`): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Code-Review mit Nachprüfung, Gestaltungsprüfungen Web, TV und Handy mit Nachprüfung | – | 1.54.0, keine Migration |
+| N7 | Nacharbeit zum siebten Nachtrag zu Frage 37 (Pille «Pausiert», Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Zustand «Quelle aus», «Schnittstelle fehlt», Direktweg für lange Segmente bis 12 s) | **gemergt** 2. Dezember 2026 | #264 | 1.54.0, `v1.54.0`, keine Migration |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
-**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 sind in `main` und als Kandidaten `v1.46.0` bis `v1.53.0`
-getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App-Ausgaben liegen in `main`,
-aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
-24. November 2026, beide ohne Live-TV).
+**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 und die Nacharbeit N7 sind in `main` und als
+Kandidaten `v1.46.0` bis `v1.54.0` getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die
+App-Ausgaben liegen in `main`, aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November
+2026, TV-App `tv-v1.0.1` vom 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Nacharbeit zum siebten Nachtrag (N7) im Pull Request: CI, Merge, Kandidat `v1.54.0`, danach dev auf
-main mit `--keep-data`. Einzelheiten im Abschnitt «Nacharbeit zum siebten Nachtrag» unten.
+**Daran:** gebündeltes App-Release mit Live-TV. Die Versionsdateien stehen auf Handy-App **1.1.0**
+(`versionCode` 7) und TV-App **1.1.0** (`versionCode` 1 000 003); die Nummer 1.1.0 ist eine Festlegung der
+Bau-Session (neue Funktion, kein Patch), nicht Marcos Wort. Die Tags `app-v1.1.0` und `tv-v1.1.0` setzt Marco
+(oder auf sein Wort die Bau-Session); `release-android.yml` wartet danach im Schritt «sign» auf seine Freigabe.
+Am Gerät geprüft ist Live-TV in den Apps noch nicht (nur Robolectric).
 
 **Was fehlt, über alle Stufen:**
 
@@ -1077,7 +1080,7 @@ main mit `--keep-data`. Einzelheiten im Abschnitt «Nacharbeit zum siebten Nacht
     und 79,0 MB (Grenze 80 MB, nicht gelockert); Streuung im Anteil `RssAnon`, Trend seit Stufe 4 steigend.
 
 - **Nacharbeit zum siebten Nachtrag zu Frage 37 (N7): Server, Web, TV-App und Handy-App gebaut (2. Dezember 2026,
-  Zweig `claude/live-tv-nachtrag7`, Vertrag 1.54.0 additiv, keine Migration), nur gegen den Simulator und Nachbauten
+  PR #264 gemergt `37d853b6`, Kandidat `v1.54.0`, Vertrag 1.54.0 additiv, keine Migration), nur gegen den Simulator und Nachbauten
   geprüft.** Marcos Punkte 4, 5, 7, 8 und 9 und der Text von `AK-L-092` (Plan der Bau-Session, Pakete P0 bis P8).
   - **Punkt 4, Pille «Pausiert»:** Ein Tipp (OK) springt auch bei Pause zur Live-Kante, auch bei −0:00 (Web
     `806ee574`, TV `96d5cd9a`, Handy `830674ef`); der zugängliche Name nennt «zurück zu Live» (Handy `69a4a1a8`).
@@ -2056,6 +2059,12 @@ nicht. Die TV-App bleibt bei 1.0.1. Anders als bei 1.0.2 hat sich ein gemeinsame
 (`android/core/browse`, `ProfileSettingsViewModel`): Die TV-App zeigt und schickt das Wunschrecht weiter
 nicht; mit ihrer nächsten Ausgabe liest auch sie eine gescheiterte Sitzungsabfrage beim stillen Nachladen
 neu. Wie bisher unsignierte Dateien an einem GitHub-Release, das nicht «latest» wird, keine Store-Ausgabe.
+
+**Ausgabe 1.1.0 beider Apps (vorbereitet 2. Dezember 2026):** Die Versionsdateien stehen auf Handy-App 1.1.0
+(`versionCode` 7) und TV-App 1.1.0 (`versionCode` 1 000 003). Sie nehmen Live-TV aus Konzept 28 auf (Stufen 1a
+bis 6 und die Nacharbeit N7, Server ab `v1.54.0`). Die Dateien von 1.0.5 und 1.0.1 enthalten es nicht. Die Tags
+`app-v1.1.0` und `tv-v1.1.0` sind noch nicht gesetzt; das Signieren wartet wie bisher auf Marco. Wie bisher
+unsignierte Dateien an einem GitHub-Release, das nicht «latest» wird, keine Store-Ausgabe.
 
 ### Eigene Entscheide des Baus
 
