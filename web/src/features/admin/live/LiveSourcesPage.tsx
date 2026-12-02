@@ -4,7 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { ButtonLink, Chip, FactList, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
+import {
+  ButtonLink,
+  Chip,
+  FactList,
+  Notice,
+  Skeleton,
+  StatusDot,
+  Text,
+  TextLink,
+  VisuallyHidden,
+} from '@/ui';
 import {
   ActionMenu,
   AdminPage,
@@ -20,7 +30,14 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { needsTargets, PRELOAD_ID, protocolText, targetsHref, waitingChannels } from './netTargets';
+import {
+  needsTargets,
+  netTargetProblem,
+  PRELOAD_ID,
+  protocolText,
+  targetsHref,
+  waitingChannels,
+} from './netTargets';
 import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   liveAdminKeys,
@@ -32,6 +49,7 @@ import {
 import { precautionText } from './receptionFormat';
 import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
+import { InterfaceMissing, SourceEnabledSwitch, useSourceEnabled } from './SourceEnabled';
 import { SourceTestResult } from './TestResult';
 import type { LiveSource, LiveSourceTest } from './types';
 import { useNow } from './useNow';
@@ -116,8 +134,13 @@ function SourcesContent() {
     },
   });
 
+  // «Aktiv» of a source (seventh addendum to question 37, points 7 and 8).
+  const enabled = useSourceEnabled({
+    onDone: (source) => setMessage(t('admin.live.form.saved', { name: source.name })),
+  });
+
   const [removing, setRemoving] = useState<LiveSource | null>(null);
-  const failure = test.error ?? refresh.error;
+  const failure = test.error ?? refresh.error ?? enabled.error;
 
   const onMenu = (source: LiveSource, id: string) => {
     if (id === 'edit') void navigate({ to: paths.adminLiveSource(source.id) });
@@ -174,6 +197,29 @@ function SourcesContent() {
       header: t('admin.live.sources.columns.preload'),
       // The switch «Vorladen für Sender dieser Quelle» (stage 3): changed in LA-03 or LA-09.
       cell: (source) => <PreloadState source={source} />,
+    },
+    {
+      key: 'enabled',
+      header: t('admin.live.sources.enabled'),
+      // «Schnittstelle fehlt» stands under the switch and is the reason of its lock (S-13).
+      cell: (source) => {
+        const reason = source.interfaceMissing ? `live-source-interface-${source.id}` : undefined;
+        return (
+          <span className={styles.nameText}>
+            <SourceEnabledSwitch
+              source={source}
+              label={
+                <VisuallyHidden>
+                  {t('admin.live.sources.enabledLabel', { name: source.name })}
+                </VisuallyHidden>
+              }
+              describedBy={reason}
+              onChange={(on) => enabled.mutate({ source, on })}
+            />
+            {reason && <InterfaceMissing id={reason} />}
+          </span>
+        );
+      },
     },
     {
       key: 'actions',
@@ -302,7 +348,8 @@ function SourcesContent() {
             }
           />
         ))}
-        {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
+        {/* A refused «Aktiv» in the words of the field error (S-13), every other problem as before. */}
+        {failure && <Notice tone="danger" title={netTargetProblem(t, failure)} />}
         {tested && (
           <SourceTestResult
             result={tested.result}
