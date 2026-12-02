@@ -15,3 +15,11 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
 }
+
+/* A switch and the line under it that says where it holds. */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  align-items: flex-start;
+}

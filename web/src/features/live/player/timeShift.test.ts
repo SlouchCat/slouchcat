@@ -259,6 +259,28 @@ describe('LiveTimeShift', () => {
     expect(engine.toLive).toHaveBeenCalledOnce();
   });
 
+  it('plays on from the pill paused at the edge, «Pausiert · −0:00» (Z-4a)', async () => {
+    const { shift, controller, player, engine } = await setup();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    shift.toggle();
+    expect(controller.getSnapshot().paused).toBe(true);
+    expect(shift.position()).toMatchObject({ behind: 0 });
+    shift.toLive();
+    expect(controller.getSnapshot().paused).toBe(false);
+    expect(player.video.paused).toBe(false);
+    // At the edge already: no jump to it.
+    expect(engine.toLive).not.toHaveBeenCalled();
+    expect(shift.position()).toMatchObject({ behind: 0 });
+    // Paused a moment longer, the pill jumps to the edge and plays.
+    shift.toggle();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(shift.position()).toMatchObject({ behind: 3_000 });
+    shift.toLive();
+    expect(controller.getSnapshot().paused).toBe(false);
+    expect(player.video.paused).toBe(false);
+    expect(engine.toLive).toHaveBeenCalledOnce();
+  });
+
   it('counts a stall as a distance to live and a jitter not at all', async () => {
     const { shift, player } = await setup();
     await vi.advanceTimersByTimeAsync(MINUTE);

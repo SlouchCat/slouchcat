@@ -256,7 +256,12 @@ export class LiveTimeShift {
       this.resume();
       return;
     }
-    if (at.behind === 0) return;
+    // Paused at the edge the pill says «Pausiert · −0:00»: a press plays on from there, as in the
+    // apps (seventh addendum to question 37, point 4; Z-4a). Playing at live there is nothing to do.
+    if (at.behind === 0) {
+      if (paused) this.resume();
+      return;
+    }
     this.leftWindow = false;
     this.host.set({ paused: false });
     if (this.converted) {
