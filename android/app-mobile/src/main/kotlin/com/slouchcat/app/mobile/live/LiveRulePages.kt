@@ -246,7 +246,7 @@ internal fun NavGraphBuilder.rulePages(
         }
         val (series, recurring) = rememberRuleCounts(app, rules, again)
         val snackbar = remember { SnackbarHostState() }
-        ruleMessages(vm.messages, toProfiles, snackbar)
+        RuleMessages(vm.messages, toProfiles, snackbar)
         recordingMessages(plans.messages, toProfiles, snackbar)
         WithRecordingsTab(rights) {
             LiveRulesScreen(
