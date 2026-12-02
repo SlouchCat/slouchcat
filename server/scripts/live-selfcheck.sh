@@ -580,14 +580,14 @@ done
 #     (CT, device, Marco's list 18 4.9 on dev) are named in the pull request and in
 #     docs/dev/CURRENT_STATUS.md.
 stage_6=(
-  "AK-L-279|server/internal/store/migration00100_test.go|TestMigration00100LiveRecordingRules"
+  "AK-L-279|server/internal/store/migration00101_test.go|TestMigration00101LiveRecordingRules"
   "AK-L-279|server/internal/store/frozen_livetv_serien_test.go|frozenLiveTVSerienCoversTheStage"
   "AK-L-286|server/internal/api/contract_live_rules_test.go|TestLiveRuleContractShape"
   "AK-L-286|server/internal/api/contract_compat_test.go|TestXClientsCompatibility"
   "AK-L-178|server/internal/api/contract_live_rules_test.go|TestLiveRuleContractShape"
   "AK-L-178|server/internal/live/dvr/rules_test.go|TestDvrRuleCreateRefuses"
   "AK-L-183|server/internal/api/contract_live_rules_test.go|grep:AK-L-183"
-  "AK-L-330|server/internal/store/migration00100_test.go|TestMigration00100LiveRecordingRules"
+  "AK-L-330|server/internal/store/migration00101_test.go|TestMigration00101LiveRecordingRules"
   "AK-L-330|server/internal/api/contract_live_rules_test.go|TestLiveRuleFlow"
   "AK-L-330|server/internal/live/dvr/rules_test.go|TestDvrRuleCreateSeriesOnce"
   "AK-L-330|server/internal/live/dvr/expand_test.go|TestDvrExpandSeriesEpisodes"
