@@ -1012,6 +1012,7 @@
       "roots_required": "Legalább egy mappa szükséges.",
       "provider_not_searchable": "Ez a forrás itt nem kereshető.",
       "local_address": "Ez a cím a helyi hálózaton van. A saját adóknak az internetről is elérhetőnek kell lenniük.",
+      "interface_missing": "Először válasszon interfészt. Interfész nélkül a forrás semmit sem fogad UDP-n, RTP-n vagy multicaston keresztül.",
       "not_own": "Ezt csak saját adó módosíthatja.",
       "not_matched": "Ez a hangoskönyv nincs forráshoz társítva.",
       "not_found": "A forrásban nincs ilyen bejegyzés.",
@@ -2707,6 +2708,9 @@
           "failed": "sikertelen",
           "held": "visszatartva"
         },
+        "interfaceMissing": "Hiányzik az interfész",
+        "enabled": "Engedélyezve",
+        "enabledLabel": "{{name}} engedélyezve",
         "progress": "fut… {{done}} / {{total}} bejegyzés",
         "singleStream": "Egykapcsolatos mód",
         "accessCheck": "Hozzáférés ellenőrzése",
@@ -3098,7 +3102,8 @@
           "no_source": "Forrás nélkül",
           "inactive": "Letiltva",
           "new": "Új",
-          "not_permitted": "Az otthoni hálózatban lévő cél nem engedélyezett"
+          "not_permitted": "Az otthoni hálózatban lévő cél nem engedélyezett",
+          "source_off": "Forrás kikapcsolva"
         },
         "statusSince": {
           "disturbed": "Zavart {{time}} óta",
@@ -10206,6 +10211,11 @@
         "confirm": "Visszaállítás",
         "done": "A sorozatmemória visszaállítva."
       },
+      "live": {
+        "title": "Élő TV",
+        "askBeforeSwitch": "Megerősítés kérése csatornaváltás előtt időeltolás közben",
+        "thisDevice": "Csak ezen az eszközön érvényes."
+      },
       "notifications": {
         "title": "Értesítések",
         "body": "Hogy az új epizódok, meghívók és közlemények e-mailben, Web Pushon vagy Telegramon is megérkezzenek-e, az egész fiókra külön oldalon állítható.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Zavart",
       "notPermitted": "Még nem engedélyezett",
       "notPermittedText": "Minden profilra vonatkozik. A kiszolgáló-adminisztrátor megváltoztathatja.",
+      "sourceOff": "Kikapcsolva",
       "noAudio": "Nincs hang",
       "noVideo": "Csak hang",
       "groupHead_one": "{{group}} · {{count, number}} csatorna",
