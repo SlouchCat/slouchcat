@@ -10,7 +10,6 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   AppLink,
-  CollectionCard,
   Notice,
   ProgrammeCard,
   SelectField,
@@ -81,8 +80,8 @@ const FILTER_STATES: Record<Exclude<RecordingFilter, 'all' | 'failed'>, LiveReco
  * folded with the reason in words, and «Auswählen» to delete several (LD-06). Without the right
  * «Aufnahmen» the server answers 404 and the page is «Nicht gefunden». Stage 6: the recordings of a
  * rule with more than one recording stand as one stack in the grid of «Alle» («Testserie Beta · 6
- * Folgen», `CollectionCard`); Enter opens its episodes in `?series=`, with the way back to all
- * recordings. A filter of the state or the selection shows the recordings one by one (Auslegung der
+ * Folgen», a recording card with the chip «Serie»); Enter opens its episodes in `?series=`, with
+ * the way back to all recordings. A filter of the state or the selection shows the recordings one by one (Auslegung der
  * Bau-Session: the numbers of the stacks count the whole library). A foreign or unknown rule is
  * «Nicht gefunden».
  */
@@ -247,18 +246,30 @@ export function RecordingsPage() {
     );
   };
 
-  const stack = (entry: LiveRecordingSeries, cover: LiveRecordingBrief) => (
-    <li key={`series-${entry.ruleId}`} className={liveStyles.cell}>
-      <CollectionCard
-        shape="wide"
-        href={seriesPath(entry.ruleId)}
-        name={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
-        caption={keepOf(entry.ruleId)}
-        posterUrl={programmeImage(cover.image, 'w640')}
-        focusKey={`live-rec-series-${entry.ruleId}`}
-      />
-    </li>
-  );
+  // A stack looks like its neighbours (design review M1, mockup viewer-b-2.js vbStackCard): the
+  // picture of its first recording, else the channel's logo; the title with the number of
+  // episodes, «Serienaufnahme · 12,4 GB» (the size of the recordings of the rule this page
+  // loaded), the chip «Serie» and «Behalte …».
+  const stack = (entry: LiveRecordingSeries, cover: LiveRecordingBrief) => {
+    const bytes = ruleRows
+      .filter((row) => row.ruleId === entry.ruleId)
+      .reduce((sum, row) => sum + (row.bytes ?? 0), 0);
+    return (
+      <li key={`series-${entry.ruleId}`} className={liveStyles.cell}>
+        <ProgrammeCard
+          title={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
+          channel={{ name: cover.channelName, number: cover.channelNumber }}
+          time={t('live.recordings.series.size', { size: gb(bytes, language) })}
+          imageUrl={programmeImage(cover.image, 'w640')}
+          badges={[{ tone: 'info', text: t('live.rules.kind.series') }]}
+          note={keepOf(entry.ruleId)}
+          actionLabel={t('live.recordings.series.open')}
+          href={seriesPath(entry.ruleId)}
+          focusKey={`live-rec-series-${entry.ruleId}`}
+        />
+      </li>
+    );
+  };
 
   const more = (query: typeof grid) =>
     query.hasNextPage && (

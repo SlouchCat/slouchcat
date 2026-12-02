@@ -68,6 +68,23 @@
   font-size: var(--sc-font-size-sm);
 }
 
+/* LS-11, LS-14: a rule in its row, the name and below it the rule in one quiet line. The row's
+   button (table) and the card's head make their text semibold; only the name keeps it. */
+.ruleLine {
+  display: grid;
+  gap: var(--sc-space-1);
+  min-width: 0;
+  font-weight: var(--sc-font-weight-regular);
+}
+
+.ruleLine .muted {
+  color: var(--sc-color-text-secondary);
+}
+
+.ruleName {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
 /* LS-11: the cells of a rule; the name, below it a quiet line. */
 .cell {
   display: grid;

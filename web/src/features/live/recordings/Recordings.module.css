@@ -168,3 +168,23 @@
   gap: var(--sc-space-8);
   min-width: 0;
 }
+
+/* LD-01 «Stattdessen die Serie aufnehmen»: a way to another dialog, written as a link like
+   TextLink (underlined in the accent), not as a quiet button (design review N8). */
+.insteadLink button {
+  min-height: auto;
+  padding: 0;
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+  text-decoration: underline;
+  text-decoration-color: var(--sc-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+@media (hover: hover) {
+  .insteadLink button:hover {
+    background-color: transparent;
+    color: var(--sc-accent);
+  }
+}

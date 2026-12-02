@@ -33,7 +33,7 @@ import {
   type LiveRuleCreate,
   type LiveRuleUpdate,
 } from './api';
-import { KeepField, keepChoice, keepOf, KEEP_ALL, ruleRefusal } from './fields';
+import { KeepField, keepChoice, keepOf, KeepNotes, KEEP_ALL, ruleRefusal } from './fields';
 import { RulePreview } from './RulePreview';
 import { RuleWarnings } from './RuleWarnings';
 import styles from './Rules.module.css';
@@ -287,13 +287,7 @@ export function useSeriesDialog(onEndRule?: (rule: LiveRule) => void) {
             </Switch>
           )}
           <div className={styles.pair}>
-            <KeepField
-              value={keep}
-              onChange={setKeep}
-              isDisabled={!editable}
-              series
-              drops={preview.data?.dropsOnKeepLast}
-            />
+            <KeepField value={keep} onChange={setKeep} isDisabled={!editable} series />
             <SelectField
               label={t('live.recordings.plan.pre')}
               value={pre}
@@ -317,6 +311,7 @@ export function useSeriesDialog(onEndRule?: (rule: LiveRule) => void) {
               )}
             />
           </div>
+          <KeepNotes value={keep} drops={preview.data?.dropsOnKeepLast} />
           <RetentionField value={chosenRetention} onChange={setRetention} isDisabled={!editable} />
           <fieldset className={styles.fieldset} disabled={!editable}>
             <legend className={styles.legend}>{t('live.rules.series.filters')}</legend>

@@ -20,7 +20,7 @@ import {
   type LiveRule,
   type LiveRuleCreate,
 } from '../rules/api';
-import { KeepField, keepChoice, keepOf, KEEP_ALL, ruleRefusal } from '../rules/fields';
+import { KeepField, keepChoice, keepOf, KeepNotes, KEEP_ALL, ruleRefusal } from '../rules/fields';
 import { EVERY_DAY, localClock, weekdaysText, WORKDAYS } from '../rules/format';
 import { RulePreview } from '../rules/RulePreview';
 import { RuleWarnings } from '../rules/RuleWarnings';
@@ -47,6 +47,7 @@ import {
 import { RetentionField, retentionOf } from './retention';
 import { WarningNotices } from './WarningNotices';
 import styles from '../Live.module.css';
+import recordingStyles from './Recordings.module.css';
 
 // LD-01 «Aufnahme planen» (concept 28, 14 section 5.1) for a programme of the guide and LD-03
 // «Manuelle oder wiederkehrende Aufnahme» (5.3) for a time by hand. Planning and changing
@@ -264,7 +265,8 @@ export function usePlanDialog(
             <p className={styles.hint}>{t('live.recordings.plan.begun')}</p>
           )}
           {isCreate && onSeries && state.programme.seriesLink && (
-            <div>
+            // A way to another dialog, written as a link (underlined, review N8).
+            <div className={recordingStyles.insteadLink}>
               <AriaButton
                 variant="ghost"
                 size="sm"
@@ -818,13 +820,10 @@ export function useManualDialog(
             options={minuteOptions(t, withValue(POST, Number(post)), undefined)}
           />
           {recurring && (
-            <KeepField
-              value={keep}
-              onChange={setKeep}
-              isDisabled={!editable}
-              series={false}
-              drops={rulePreview.data?.dropsOnKeepLast}
-            />
+            <>
+              <KeepField value={keep} onChange={setKeep} isDisabled={!editable} series={false} />
+              <KeepNotes value={keep} drops={rulePreview.data?.dropsOnKeepLast} />
+            </>
           )}
           <RetentionField
             value={retention}
@@ -842,11 +841,14 @@ export function useManualDialog(
             <>
               <p className={ruleStyles.hint}>{t('live.rules.recurring.untilEnded')}</p>
               <p className={ruleStyles.hint}>{t('live.rules.recurring.dst')}</p>
-              <RulePreview
-                preview={rulePreview.data}
-                kind="recurring"
-                isPending={rulePreview.isFetching}
-              />
+              {/* Without a channel, a start or days there is nothing to preview (review N3). */}
+              {ruleBody && (
+                <RulePreview
+                  preview={rulePreview.data}
+                  kind="recurring"
+                  isPending={rulePreview.isFetching}
+                />
+              )}
               {rulePreview.data && rulePreview.data.warnings.length > 0 && (
                 <RuleWarnings
                   warnings={rulePreview.data.warnings}

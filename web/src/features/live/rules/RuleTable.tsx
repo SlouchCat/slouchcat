@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
-import { Button, Chip, FactList, Notice, Skeleton, StatusDot, type StatusDotState } from '@/ui';
-import { DataTable, type DataColumn } from '@/ui/aria';
+import { useWideScreen } from '@/lib/useWideScreen';
+import { Button, FactList, Notice, Skeleton, StatusDot, type StatusDotState } from '@/ui';
+import { DataCards, DataTable, type DataColumn } from '@/ui/aria';
 import { clockOf } from '../time';
 import { coreRange, fullTitle, shortDate } from '../recordings/format';
 import { retentionLabel } from '../recordings/retention';
@@ -20,13 +21,15 @@ import {
 } from './format';
 import styles from './Rules.module.css';
 
-// The rules as a table (concept 28, 14 sections 3.11, 3.14): LS-11 «Serien» («Testserie Beta ·
-// alle Sender · behalte 10 · 1 Termin geplant · 6 Aufnahmen», the filters, «Folgen nicht
-// erkennbar») and «Wiederkehrend» («Abendnachrichten · Sender 7 · Mo–Fr ab 19:30, 25 Min. ·
-// behalte 5 · nächster Termin»), LS-14 read only. A row folds out (Enter on its name) to the
-// next appointments (at most 50, then «Weitere Termine folgen»), the skipped airings with their
-// reason and «Gedächtnis leeren».
-// Without `actions` the table only reads (LS-14: no «Ändern», no «Beenden», E-28-43 (B)).
+// The rules as rows (concept 28, 14 sections 3.11, 3.14; mockup viewer-b-2.js, LS-11): the name
+// and below it the rule in one line, LS-11 «Serien» «Testserie Beta» over «alle Sender · So ·
+// 20:00–22:30 · behalte 10 · 1 Termin geplant · 6 Aufnahmen» (and «Folgen nicht erkennbar»),
+// «Wiederkehrend» «Abendnachrichten» over «Sender 7 · Mo–Fr ab 19:30, 25 Min. · behalte 5 · …»;
+// then the state with the next appointment and the buttons in the row. A row folds out (Enter on
+// its name) to the next appointments (at most 50, then «Weitere Termine folgen»), the skipped
+// airings with their reason and «Gedächtnis leeren». A phone shows the rows as cards (DataCards,
+// 14 3.11 «Handy: Zeilen als Karten»), every button within 390 px. Without `actions` the rules
+// only read (LS-14: no «Ändern», no «Beenden», E-28-43 (B)).
 
 export interface RuleActions {
   onEdit: (rule: LiveRule) => void;
@@ -34,62 +37,70 @@ export interface RuleActions {
   onClear: (rule: LiveRule) => void;
 }
 
-/** The state of a rule: «Ruht», «Sender gelöscht» or its next appointment. */
+/** The state of a rule that does not plan: «Ruht» or «Sender gelöscht», with its dot. */
 function RuleState({ rule }: { rule: LiveRule }) {
-  const { t, i18n } = useTranslation();
-  const language = intlLocale(i18n.language);
-  let dot: StatusDotState = 'success';
-  let text: string;
-  if (rule.state === 'suspended') {
-    dot = 'warning';
-    text = t('live.rules.state.suspended');
-  } else if (rule.state === 'channel_gone') {
-    dot = 'danger';
-    text = t('live.rules.state.channel_gone');
-  } else if (rule.next) {
-    text = t('live.rules.next', {
-      when: `${shortDate(rule.next.start, language)}, ${clockOf(rule.next.start, language)}`,
-    });
-  } else {
-    dot = 'pending';
-    text = t('live.rules.noNext');
-  }
+  const { t } = useTranslation();
+  if (rule.state === 'active') return null;
+  const dot: StatusDotState = rule.state === 'suspended' ? 'warning' : 'danger';
   return (
     <span className={recordingStyles.stateCell}>
       <StatusDot state={dot} />
-      {text}
+      {t(`live.rules.state.${rule.state}`)}
     </span>
   );
 }
 
-/** What a rule records, in words: the filters and «behalte N» or the weekdays and the time. */
-function RuleSummary({ rule }: { rule: LiveRule }) {
+/**
+ * A rule in its row (14 3.11): the name, and below it in one line the channel, what it records
+ * (the filters, or the weekdays and the time), «behalte N» and for a series its numbers, for a
+ * recurring rule its next appointment; on LS-14 the kind first. A rule that does not plan says so.
+ */
+function RuleLine({ rule, withKind }: { rule: LiveRule; withKind: boolean }) {
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
-  const parts =
-    rule.kind === 'series'
-      ? [...seriesFilters(t, rule, language), keepText(t, rule.keepLast)]
-      : [recurringTime(t, rule, language), keepText(t, rule.keepLast)];
+  const parts = [
+    ...(withKind ? [ruleKindWord(t, rule.kind)] : []),
+    ruleChannel(t, rule),
+    ...(rule.kind === 'series'
+      ? [...seriesFilters(t, rule, language), keepText(t, rule.keepLast), ruleCounts(t, rule)]
+      : [
+          recurringTime(t, rule, language),
+          keepText(t, rule.keepLast),
+          rule.next
+            ? t('live.rules.next', {
+                when: `${shortDate(rule.next.start, language)}, ${clockOf(rule.next.start, language)}`,
+              })
+            : t('live.rules.noNext'),
+        ]),
+  ];
   return (
-    <span className={styles.cell}>
-      <span>{parts.join(' · ')}</span>
+    <span className={styles.ruleLine}>
+      <span className={styles.ruleName}>{rule.name}</span>
+      <span className={styles.muted}>{parts.join(' · ')}</span>
       {rule.kind === 'series' && !rule.episodesDetectable && (
         <span className={styles.muted}>{t('live.rules.episodesUnknown')}</span>
       )}
+      <RuleState rule={rule} />
     </span>
   );
 }
+
+/** The level of the headings in a fold-out: below the page (LS-11) or below a profile (LS-14). */
+type HeadingLevel = 2 | 4;
 
 /** The fold-out of a rule: its settings, next appointments and skipped airings. */
 function RuleDetails({
   rule,
   profileId,
   onClear,
+  level,
 }: {
   rule: LiveRule;
   profileId?: number;
   onClear?: (rule: LiveRule) => void;
+  level: HeadingLevel;
 }) {
+  const Heading = `h${level}` as const;
   const { t, i18n } = useTranslation();
   const language = intlLocale(i18n.language);
   const details = useQuery(ruleQuery(rule.id, profileId));
@@ -112,7 +123,7 @@ function RuleDetails({
       {details.isSuccess && (
         <>
           <section className={styles.details} aria-label={t('live.rules.upcomingTitle')}>
-            <h3 className={styles.detailsTitle}>{t('live.rules.upcomingTitle')}</h3>
+            <Heading className={styles.detailsTitle}>{t('live.rules.upcomingTitle')}</Heading>
             {upcoming.length === 0 ? (
               <p className={styles.muted}>{t('live.rules.noUpcoming')}</p>
             ) : (
@@ -133,7 +144,7 @@ function RuleDetails({
           {/* The primary profile does not see what the rule of another profile skips (07 4.3). */}
           {rule.kind === 'series' && !full.ownedByOtherProfile && (
             <section className={styles.details} aria-label={t('live.rules.skippedTitle')}>
-              <h3 className={styles.detailsTitle}>{t('live.rules.skippedTitle')}</h3>
+              <Heading className={styles.detailsTitle}>{t('live.rules.skippedTitle')}</Heading>
               {skipped.length === 0 ? (
                 <p className={styles.muted}>{t('live.rules.noSkipped')}</p>
               ) : (
@@ -181,51 +192,26 @@ export function RuleTable({
   kind,
   profileId,
   actions,
+  headingLevel = 2,
 }: {
   rules: readonly LiveRule[];
   caption: string;
-  /** One kind; without it the table mixes both and has a column «Art» (LS-14). */
+  /** One kind; without it the rules of both kinds stand together and name their kind (LS-14). */
   kind?: LiveRuleKind;
   /** The profile whose rules the primary profile reads (LS-14). */
   profileId?: number;
   actions?: RuleActions;
+  /** The headings of the fold-out: 2 below the page (LS-11), 4 below a profile (LS-14). */
+  headingLevel?: HeadingLevel;
 }) {
   const { t } = useTranslation();
+  const wide = useWideScreen();
   const columns: DataColumn<LiveRule>[] = [
     {
-      key: 'name',
+      key: 'rule',
       header: kind === 'recurring' ? t('live.rules.name') : t('live.rules.title'),
       rowHeader: true,
-      cell: (rule) => rule.name,
-    },
-    ...(kind === undefined
-      ? [
-          {
-            key: 'kind',
-            header: t('live.recordings.scheduled.kind'),
-            cell: (rule: LiveRule) => <Chip tone="info">{ruleKindWord(t, rule.kind)}</Chip>,
-          },
-        ]
-      : []),
-    {
-      key: 'channel',
-      header: t('live.recordings.scheduled.channel'),
-      cell: (rule) => ruleChannel(t, rule),
-    },
-    {
-      key: 'rule',
-      header: kind === 'recurring' ? t('live.rules.when') : t('live.rules.filters'),
-      cell: (rule) => <RuleSummary rule={rule} />,
-    },
-    {
-      key: 'counts',
-      header: t('live.rules.counts'),
-      cell: (rule) => ruleCounts(t, rule),
-    },
-    {
-      key: 'state',
-      header: t('live.recordings.scheduled.state'),
-      cell: (rule) => <RuleState rule={rule} />,
+      cell: (rule) => <RuleLine rule={rule} withKind={kind === undefined} />,
     },
     ...(actions
       ? [
@@ -264,17 +250,32 @@ export function RuleTable({
         ]
       : []),
   ];
-  return (
+  const details = (rule: LiveRule) => (
+    <RuleDetails
+      rule={rule}
+      profileId={profileId}
+      onClear={actions?.onClear}
+      level={headingLevel}
+    />
+  );
+  return wide ? (
+    // One table per tab (not one per day as «Termine»): the rule column takes the room the state
+    // and the buttons leave, so a name does not wrap while there is room.
     <DataTable
       caption={caption}
       columns={columns}
       rows={rules}
       rowKey={(rule) => rule.id}
-      expand={{
-        render: (rule) => (
-          <RuleDetails rule={rule} profileId={profileId} onClear={actions?.onClear} />
-        ),
-      }}
+      expand={{ render: details }}
+    />
+  ) : (
+    <DataCards
+      label={caption}
+      columns={columns}
+      rows={rules}
+      rowKey={(rule) => rule.id}
+      detail={details}
+      detailLabel={t('live.recordings.details')}
     />
   );
 }

@@ -351,7 +351,20 @@ function ProfileContent({
                 rowKey={(row) => row.id}
               />
             ))}
-          {hasRules && (series.isError || recurring.isError) && (
+          {!hasRules && (
+            <p className={liveStyles.hint}>
+              {t('live.recordings.profiles.readOnly', { name: profile.name })}
+            </p>
+          )}
+        </section>
+      )}
+      {/* The rules apart from the appointments, under a heading of their own (review N7). */}
+      {hasRules && (
+        <section className={styles.fold} aria-labelledby={`live-kid-rules-${profile.profileId}`}>
+          <h3 id={`live-kid-rules-${profile.profileId}`} className={liveStyles.sectionTitle}>
+            {t('live.rules.profileTitle')}
+          </h3>
+          {(series.isError || recurring.isError) && (
             <Notice tone="danger" title={problemMessage(t, series.error ?? recurring.error)} />
           )}
           {rules.length > 0 && (
@@ -359,6 +372,7 @@ function ProfileContent({
               rules={rules}
               caption={t('live.rules.profileCaption', { name: profile.name })}
               profileId={profile.profileId}
+              headingLevel={4}
             />
           )}
           <p className={liveStyles.hint}>

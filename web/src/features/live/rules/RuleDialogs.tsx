@@ -130,7 +130,10 @@ export function useRuleDialogs() {
       title = t('live.rules.episodes.title');
       confirmLabel = t('live.rules.episodes.confirm');
     } else if (target.kind === 'appointment') {
-      title = t('live.recordings.delete.titleAppointment');
+      // The title says what happens: the one appointment, or the whole rule (design review M3).
+      title = whole
+        ? t(`live.rules.end.title.${kind}`)
+        : t('live.recordings.delete.titleAppointment');
       confirmLabel = whole ? t('live.rules.end.confirm') : t('live.recordings.delete.notRecord');
     } else {
       title = t(`live.rules.end.title.${kind}`);

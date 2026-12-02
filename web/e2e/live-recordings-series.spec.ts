@@ -351,6 +351,10 @@ test('LD-01: «Stattdessen …» opens LD-02 in the wording of the programme (Z-
   await page.keyboard.press('Enter');
   await expect(plan).toBeVisible();
   const instead = plan.getByRole('button', { name: 'Stattdessen die Serie aufnehmen' });
+  // A way to another dialog, written as a link (design review N8).
+  expect(
+    await instead.evaluate((element) => getComputedStyle(element).textDecorationLine),
+  ).toContain('underline');
   await expect(instead).toBeVisible();
   await expect(
     plan.getByRole('button', { name: 'Stattdessen jede Ausstrahlung dieses Titels aufnehmen' }),
@@ -418,9 +422,22 @@ test('LS-08: a series is one stack, Enter opens its episodes in `?series=`, Back
 
   // The three episodes of «Testserie Beta» are one stack; a rule with one recording and a single
   // recording stay cards of their own.
-  const stack = page.getByRole('link', { name: /^Testserie Beta · 3 Folgen/ });
+  const stack = page.getByRole('link', { name: /Testserie Beta · 3 Folgen/ });
   await expect(stack).toBeVisible();
   await expect(stack).toContainText('Behalte die letzten 10 Folgen');
+  // A stack looks like its neighbours (design review M1): the logo of the channel without a
+  // picture, the size of the series, the chip «Serie» and the title in the weight of the others.
+  await expect(stack).toContainText(/Serienaufnahme · 6(\.0)?\s*GB/);
+  await expect(stack.getByText('Serie', { exact: true })).toBeVisible();
+  await expect(stack).toContainText('Testkanal 1');
+  const weight = (link: RegExp, title: string) =>
+    page
+      .getByRole('link', { name: link })
+      .getByText(title, { exact: true })
+      .evaluate((element) => getComputedStyle(element).fontWeight);
+  expect(await weight(/Testserie Beta · 3 Folgen/, 'Testserie Beta · 3 Folgen')).toBe(
+    await weight(/Testsendung Epsilon/, 'Testsendung Epsilon'),
+  );
   await expect(page.getByText(/Folge (Eins|Zwei|Drei)/)).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Testserie Delta/ })).toBeVisible();
   const single = page.getByRole('link', { name: /Testsendung Epsilon/ });
@@ -496,6 +513,10 @@ test('LS-09: «Herkunft» links to LS-11, an ended rule says so; LD-11 «Diese F
   await page.keyboard.press('Space');
   await expect(always).toBeChecked();
   await expect(dialog.getByRole('radio', { name: '30 Tage' })).toBeDisabled();
+  // The locked days say why (all apps use the same sentence).
+  await expect(dialog.getByRole('radiogroup', { name: 'Aufbewahren' })).toHaveAccessibleDescription(
+    'Ruht, solange diese Folge immer behalten wird.',
+  );
   await tabTo(page, dialog.getByRole('button', { name: 'Speichern' }), 20);
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);

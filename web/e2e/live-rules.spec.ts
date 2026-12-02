@@ -222,6 +222,7 @@ test('LS-11: the tabs in the address, a series opened, «Gedächtnis leeren» an
   page,
 }) => {
   await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const calls = await stubRules(page);
   await page.goto('/live/scheduled');
   await expect(page.getByRole('heading', { level: 1, name: 'Geplant' })).toBeVisible();
@@ -236,23 +237,43 @@ test('LS-11: the tabs in the address, a series opened, «Gedächtnis leeren» an
   await expect(page).toHaveURL('/live/scheduled?tab=series');
   await expect(tabs.getByRole('tab', { name: /Serien/ })).toContainText('2');
 
-  // The rows: filters, «behalte 10», numbers and the next appointment; a series without episode
-  // marks says that reruns are recorded too (AK-L-133).
+  // The rows as in the mockup (design review M4): the name, below it the rule in one line with
+  // channel, filters, «behalte 10» and numbers, then the state and the buttons in the row; a
+  // series without episode marks says that reruns are recorded too (AK-L-133).
   await expect(
-    page.getByText('So · 20:00–22:30 · nur Erstausstrahlungen · behalte 10'),
+    page.getByText(
+      'Testkanal 1 · So · 20:00–22:30 · nur Erstausstrahlungen · behalte 10 · 1 Termin geplant · 6 Aufnahmen',
+      { exact: true },
+    ),
   ).toBeVisible();
-  await expect(page.getByText('1 Termin geplant · 6 Aufnahmen')).toBeVisible();
-  await expect(page.getByText('Nächster Termin So., 29.11., 20:05')).toBeVisible();
+  await expect(
+    page.getByText('alle Sender · alle behalten · 0 Termine geplant · 0 Aufnahmen', {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     page.getByText('Folgen nicht erkennbar, Wiederholungen werden mit aufgenommen.'),
   ).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'alle Sender' })).toBeVisible();
+  await expect(page.getByRole('columnheader')).toHaveCount(2);
+  // A name has room for one line, the rule too.
+  for (const text of ['Testserie Beta', 'Testkanal 1 · So · 20:00–22:30']) {
+    const lines = await page
+      .getByText(text, { exact: text === 'Testserie Beta' })
+      .first()
+      .evaluate(
+        (element) =>
+          element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
+      );
+    expect(lines, text).toBeLessThan(1.5);
+  }
 
   // Enter on the name opens the row: next appointments, skipped airings with their reason.
-  const beta = page.getByRole('button', { name: 'Testserie Beta', exact: true });
+  const beta = page.getByRole('button', { name: /^Testserie Beta/ });
   await tabTo(page, beta, 10);
   await page.keyboard.press('Enter');
   await expect(beta).toHaveAttribute('aria-expanded', 'true');
+  // Below the page heading the fold-out has headings of level 2 (design review N6).
+  await expect(page.getByRole('heading', { level: 2, name: 'Nächste Termine' })).toBeVisible();
   await expect(
     page.getByText('So., 29.11., 20:05–21:35 · Testkanal 1 · Testserie Beta'),
   ).toBeVisible();
@@ -265,12 +286,14 @@ test('LS-11: the tabs in the address, a series opened, «Gedächtnis leeren» an
     page.getByText('Mo., 30.11., 20:05 · Testkanal 1 · S2 F5: Folge schon aufgenommen'),
   ).toBeVisible();
   await page.keyboard.press('ArrowDown');
-  await expectFocusOn(page, page.getByRole('button', { name: 'Testserie Gamma', exact: true }));
+  await expectFocusOn(page, page.getByRole('button', { name: /^Testserie Gamma/ }));
   await page.keyboard.press('ArrowUp');
   await expectFocusOn(page, beta);
 
-  // «Gedächtnis leeren» asks first; the focus starts on «Abbrechen».
-  const memory = page.getByRole('button', { name: 'Gedächtnis von «Testserie Beta» leeren' });
+  // «Gedächtnis leeren» asks first; the focus starts on «Abbrechen». Its name begins with what it
+  // shows (WCAG 2.5.3, design review M2).
+  const memory = page.getByRole('button', { name: 'Gedächtnis leeren für «Testserie Beta»' });
+  await expect(memory).toHaveText('Gedächtnis leeren');
   await tabTo(page, memory, 20);
   await page.keyboard.press('Enter');
   const clear = page.getByRole('dialog', { name: 'Gedächtnis leeren?' });
@@ -351,12 +374,15 @@ test('LS-11: an appointment of a series is left out and does not come back (AK-L
   await expectFocusOn(page, dialog.getByRole('button', { name: 'Behalten' }));
   await expect(dialog.getByRole('radio', { name: 'Nur diesen Termin auslassen' })).toBeChecked();
   // The whole series: the numbers of the rule and the choice for its recordings.
+  // The title follows the choice (design review M3).
   await dialog.getByText('Ganze Serienaufnahme «Testserie Beta» beenden', { exact: true }).click();
-  await expect(dialog.getByText(/1 geplanter Termin entfällt\./)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Beenden' })).toBeVisible();
-  await dialog.getByText('Nur diesen Termin auslassen', { exact: true }).click();
+  const whole = page.getByRole('dialog', { name: 'Serienaufnahme beenden' });
+  await expect(whole.getByText(/1 geplanter Termin entfällt\./)).toBeVisible();
+  await expect(whole.getByRole('button', { name: 'Beenden' })).toBeVisible();
+  await whole.getByText('Nur diesen Termin auslassen', { exact: true }).click();
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Nicht aufnehmen' }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Der Termin wird ausgelassen und kommt nicht wieder.')).toBeVisible();
   expect(
     calls.some(
@@ -378,8 +404,11 @@ test('LS-11 «Wiederkehrend»: the rule in words and LD-03 «wiederkehrend» (AK
     'aria-selected',
     'true',
   );
-  await expect(page.getByText('Mo–Fr ab 19:30, 25 Min. · behalte 5')).toBeVisible();
-  await expect(page.getByText('10 Termine geplant · 4 Aufnahmen')).toBeVisible();
+  await expect(
+    page.getByText('Testkanal 2 · Mo–Fr ab 19:30, 25 Min. · behalte 5 · kein Termin im Programm', {
+      exact: true,
+    }),
+  ).toBeVisible();
 
   // «Neue Aufnahme» here starts with «täglich».
   const create = page.getByRole('button', { name: 'Neue Aufnahme' });
@@ -392,7 +421,10 @@ test('LS-11 «Wiederkehrend»: the rule in words and LD-03 «wiederkehrend» (AK
   await expect(dialog.getByText(/Eine Aufnahme in dieser Stunde beginnt um 03:00/)).toBeVisible();
   await expect(dialog.getByText(/läuft, bis du sie beendest/)).toBeVisible();
   await expect(dialog.getByText(/Ende der Wiederholung/)).toHaveCount(0);
+  // No channel yet: nothing to preview, no empty box «Demnächst» (design review N3).
+  await expect(dialog.getByRole('heading', { name: 'Demnächst' })).toHaveCount(0);
   await dialog.getByLabel('Sender', { exact: true }).selectOption('2');
+  await expect(dialog.getByRole('heading', { name: 'Demnächst' })).toBeVisible();
   await dialog.getByText('an Wochentagen', { exact: true }).click();
   await expect(dialog.getByText('Wähle mindestens einen Tag.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Samstag' }).click();
@@ -453,15 +485,22 @@ test('LS-14: the rules of a profile only to read (AK-L-364) @keyboard', async ({
   await tabTo(page, fold, 40);
   await page.keyboard.press('Enter');
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  const rule = page.getByRole('button', { name: 'Testserie Kinder', exact: true });
+  const rule = page.getByRole('button', { name: /^Testserie Kinder/ });
   await expect(rule).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Serie', exact: true })).toBeVisible();
+  // The rules apart from the appointments under their own heading (design review N7), with the
+  // kind first in their line.
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Serien und wiederkehrende Aufnahmen' }),
+  ).toBeVisible();
+  await expect(page.getByText(/^Serie · Testkanal 1 · alle behalten/)).toBeVisible();
   await expect(page.getByText('Planungen ändert nur Mia selbst.')).toBeVisible();
   // Only to read: no «Ändern», no «Beenden», no «Gedächtnis leeren».
   await tabTo(page, rule, 20);
   await page.keyboard.press('Enter');
   await expect(rule).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Gerade kein Termin im Programm.')).toBeVisible();
+  // Below the heading of the rules (level 3) the fold-out has level 4 (design review N6).
+  await expect(page.getByRole('heading', { level: 4, name: 'Nächste Termine' })).toBeVisible();
   // What the rule of another profile skips stays with that profile (07 4.3).
   await expect(page.getByRole('heading', { name: 'Übersprungen' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/ })).toHaveCount(0);
@@ -475,4 +514,85 @@ test('LS-14: the rules of a profile only to read (AK-L-364) @keyboard', async ({
   ).toBe(true);
   await resetFocus(page);
   await expectNoFocusTrap(page);
+});
+
+test('LS-11 and LS-14 on a phone: the rules as cards, every button within 390 px (design review H1) @keyboard', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubRules(page, { profileRecordings: true });
+  const inView = async (name: string) => {
+    const box = await page.getByRole('button', { name }).boundingBox();
+    expect(box, name).not.toBeNull();
+    expect(box!.x, name).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, name).toBeLessThanOrEqual(390);
+  };
+  const noOverflow = async () =>
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+
+  for (const tab of ['series', 'recurring'] as const) {
+    await page.goto(`/live/scheduled?tab=${tab}`);
+    const cards = page.getByRole('list', {
+      name: tab === 'series' ? 'Serienaufnahmen' : 'Wiederkehrende Aufnahmen',
+    });
+    await expect(cards).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    const name = tab === 'series' ? 'Testserie Beta' : 'Abendnachrichten';
+    await inView(`«${name}» ändern`);
+    await inView(`«${name}» beenden`);
+    await noOverflow();
+  }
+
+  // The details of a card open with Enter on «Details»: the next appointments and the memory.
+  await page.goto('/live/scheduled?tab=series');
+  const details = page.getByText('Details', { exact: true }).first();
+  await resetFocus(page);
+  await tabTo(page, details, 60);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Nächste Termine' }).first()).toBeVisible();
+  await inView('Gedächtnis leeren für «Testserie Beta»');
+  await noOverflow();
+
+  // LS-14: the rules of Mia as cards as well.
+  await page.goto('/live/recordings/profiles');
+  await page.getByRole('button', { name: /^Mia/ }).click();
+  await expect(
+    page.getByRole('list', { name: 'Serien und wiederkehrende Aufnahmen von Mia' }),
+  ).toBeVisible();
+  await noOverflow();
+});
+
+test('LD-02: «Behalten», «Vorlauf» and «Nachlauf» stay in one row, the hint below it (design review N2)', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubRules(page);
+  await page.goto('/live/scheduled?tab=series');
+  await page.getByRole('button', { name: '«Testserie Gamma» ändern' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Serienaufnahme ändern' });
+  await expect(dialog.getByRole('heading', { name: 'Demnächst' })).toBeVisible();
+  // The tops in the dialog (it is centred and grows with its content).
+  const tops = async () => {
+    const frame = (await dialog.boundingBox())!.y;
+    return Promise.all(
+      ['Behalten', 'Vorlauf', 'Nachlauf'].map(
+        async (label) => (await dialog.getByLabel(label, { exact: true }).boundingBox())!.y - frame,
+      ),
+    );
+  };
+  const before = await tops();
+  await dialog.getByLabel('Behalten', { exact: true }).selectOption('3');
+  await expect(dialog.getByText(/löscht Slouchcat die älteste/)).toBeVisible();
+  const after = await tops();
+  // The three fields share a row, and choosing a number moves none of them.
+  for (const [index, top] of after.entries()) {
+    expect(Math.abs(top - after[0])).toBeLessThan(2);
+    expect(Math.abs(top - before[index])).toBeLessThan(2);
+  }
 });

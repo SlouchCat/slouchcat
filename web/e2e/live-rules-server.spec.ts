@@ -243,7 +243,7 @@ test('a series from LS-06 plans from the guide, LS-11 shows it, a left-out appoi
   // LS-11 «Serien»: the row with its numbers; opened, its next appointments.
   await page.goto(`${server.url}/live/scheduled?tab=series`);
   await expect(page.getByRole('tab', { name: /Serien/ })).toHaveAttribute('aria-selected', 'true');
-  const row = page.getByRole('button', { name: TITLE, exact: true });
+  const row = page.getByRole('button', { name: new RegExp(`^${TITLE}`) });
   await resetFocus(page);
   await tabTo(page, row, 60);
   await page.keyboard.press('Enter');
@@ -379,7 +379,7 @@ test('LS-14: the primary profile reads the rule of a profile with an age limit o
   await page.keyboard.press('Enter');
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Planungen ändert nur Mia selbst.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Samstagmorgen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Samstagmorgen/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/ })).toHaveCount(0);
   expect((await child.get(`/api/v1/live/rules/${own.id}`)).status()).toBe(200);
   await resetFocus(page);

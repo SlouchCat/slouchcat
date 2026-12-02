@@ -93,7 +93,13 @@ export function useRetentionDialog() {
     >
       <form className={styles.form} onSubmit={onSubmit}>
         {error && <Notice tone="danger" title={error} />}
-        <RetentionField value={days} onChange={setDays} isDisabled={always} />
+        <RetentionField
+          value={days}
+          onChange={setDays}
+          isDisabled={always}
+          // Why the days are locked: they rest while the episode is always kept.
+          description={always ? t('live.recordings.retention.daysResting') : undefined}
+        />
         {keepLast !== undefined && (
           <Switch isSelected={always} onChange={setAlways}>
             {t('live.recordings.retention.keepAlways', { count: keepLast })}
@@ -121,16 +127,19 @@ export function RetentionField({
   value,
   onChange,
   isDisabled,
+  description,
 }: {
   value: LiveRetention;
   onChange: (days: LiveRetention) => void;
   isDisabled?: boolean;
+  /** A sentence instead of «Gezählt ab dem Ende der Aufnahme.» (LD-11: why the days rest). */
+  description?: string;
 }) {
   const { t } = useTranslation();
   return (
     <RadioGroup
       label={t('live.recordings.retention.label')}
-      description={t('live.recordings.retention.fromEnd')}
+      description={description ?? t('live.recordings.retention.fromEnd')}
       value={String(value)}
       onChange={(next) => onChange(Number(next) as LiveRetention)}
       orientation="vertical"

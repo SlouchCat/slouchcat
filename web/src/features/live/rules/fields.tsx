@@ -4,6 +4,7 @@ import { isApiError } from '@/api/client';
 import { fieldMessage } from '@/api/errors';
 import { Notice, SelectField } from '@/ui';
 import { refusal } from '../recordings/planFields';
+import styles from './Rules.module.css';
 
 // Fields and words LD-02 and LD-03 «wiederkehrend» share (14 sections 5.2, 5.3): «Behalten» with
 // «alle» or «die letzten N» and its hint (11 8.2, Z-26), and the refusals of a rule.
@@ -42,23 +43,20 @@ export function ruleRefusal(t: TFunction, error: unknown): string {
 }
 
 /**
- * «Behalten»: all recordings or the last 1, 2, 3, 5, 10 or 20; with a number the hint that the
- * oldest goes when a new one is done (11 8.2), and how many go after saving a smaller N (Z-26).
+ * «Behalten»: all recordings or the last 1, 2, 3, 5, 10 or 20 (11 8.2). The field alone, so it
+ * stands in one line with pre- and post-roll; its notes follow below the row (KeepNotes).
  */
 export function KeepField({
   value,
   onChange,
   isDisabled,
   series,
-  drops,
 }: {
   value: string;
   onChange: (value: string) => void;
   isDisabled?: boolean;
-  /** «alle Folgen» and «Folgen» for a series, «alle» and «Aufnahmen» for a recurring rule. */
+  /** «alle Folgen» for a series, «alle» for a recurring rule. */
   series: boolean;
-  /** The recordings a smaller N deletes after saving (`dropsOnKeepLast`). */
-  drops?: number;
 }) {
   const { t } = useTranslation();
   const stored = value === KEEP_ALL ? undefined : Number(value);
@@ -67,24 +65,34 @@ export function KeepField({
       ? KEEP_CHOICES
       : [...KEEP_CHOICES, stored].sort((a, b) => a - b);
   return (
+    <SelectField
+      label={t('live.rules.keep.label')}
+      value={value}
+      onChange={onChange}
+      isDisabled={isDisabled}
+      options={[
+        {
+          value: KEEP_ALL,
+          label: series ? t('live.rules.keep.allEpisodes') : t('live.rules.keep.all'),
+        },
+        ...choices.map((count) => ({
+          value: String(count),
+          label: t('live.rules.keep.last', { count }),
+        })),
+      ]}
+    />
+  );
+}
+
+/**
+ * The notes of «Behalten» below its row: with a number the oldest goes when a new one is done
+ * (11 8.2), and how many go after saving a smaller N (Z-26).
+ */
+export function KeepNotes({ value, drops }: { value: string; drops?: number }) {
+  const { t } = useTranslation();
+  return (
     <>
-      <SelectField
-        label={t('live.rules.keep.label')}
-        value={value}
-        onChange={onChange}
-        isDisabled={isDisabled}
-        description={value === KEEP_ALL ? undefined : t('live.rules.keep.hint')}
-        options={[
-          {
-            value: KEEP_ALL,
-            label: series ? t('live.rules.keep.allEpisodes') : t('live.rules.keep.all'),
-          },
-          ...choices.map((count) => ({
-            value: String(count),
-            label: t('live.rules.keep.last', { count }),
-          })),
-        ]}
-      />
+      {value !== KEEP_ALL && <p className={styles.hint}>{t('live.rules.keep.hint')}</p>}
       {(drops ?? 0) > 0 && (
         <Notice tone="warning" title={t('live.rules.keep.drops', { count: drops })} />
       )}
