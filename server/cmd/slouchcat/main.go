@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -639,6 +640,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())
 	recordStarted(ctx, adminSvc.RecordActivity, version)
+	// The start leaves transient garbage (goose parses ~100 migrations with 4 MiB buffers, the
+	// OpenAPI contract is parsed once for the route tables) in spans the Go scavenger gives back
+	// only after seconds, at a pace that varies from start to start. Collect and return them now,
+	// once: the idle container then stays at its steady size (docs/perf/idle-rss.md).
+	debug.FreeOSMemory()
 
 	select {
 	case err := <-serveErr:
