@@ -99,7 +99,7 @@ func TestDecisionMatrix(t *testing.T) {
 		{"HEVC 2160p", qG, []cell{
 			{browser, PathVideoTranscode, ReasonVideoCodec}, {safari, PathVideoTranscode, ReasonVideoCodec},
 			{media3Full, PathOriginal, ""}, {media3Basic, PathVideoTranscode, ReasonVideoCodec}}},
-		{"segments over 10 s, no session buffer", qP, []cell{
+		{"segments over 10 s, no session buffer, containment", qP, []cell{
 			{browser, PathVideoTranscode, ReasonLongSegment}, {safari, PathVideoTranscode, ReasonLongSegment},
 			{media3Full, PathVideoTranscode, ReasonLongSegment}, {media3Basic, PathVideoTranscode, ReasonLongSegment}}},
 	}
@@ -241,6 +241,7 @@ func TestDecisionTrackChoiceByDroppingPIDs(t *testing.T) {
 
 // AK-L-321, AK-L-341 (a): without containment the original keeps playing, a channel whose picture
 // needs a transcode is not playable for this client, with a stable refusal; nothing would start.
+// Long segments alone need no transcode there (point 9).
 // A channel whose picture plays and only whose sound needs a transcode plays on the original path
 // without its sound, with the reason (Auslegung der Bau-Session, 29 November 2026); with
 // containment the sound rule applies as before.
@@ -263,6 +264,20 @@ func TestDecisionWithoutContainment(t *testing.T) {
 		on := Decide(DecideRequest{Channel: qAC3, Caps: c.caps, Player: c.player, Transcode: host})
 		if on.Path != PathAudioTranscode || on.AudioOmitted != "" || on.Target == nil {
 			t.Errorf("AC-3 with containment for %s: %+v", c.player, on)
+		}
+	}
+	// Point 9 of the seventh addendum to question 37 (AK-L-338): without containment segments over
+	// 10 s play the original from the ring instead of a refusal; any other reason for the video
+	// transcode (here the height limit) still refuses.
+	for _, c := range []client{browser, safari, media3Full, media3Basic} {
+		p := Decide(DecideRequest{Channel: qP, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
+		if p.Path != PathOriginal || p.Reason != "" || !p.Playable || p.Refusal != "" || p.Target != nil || p.Cost != 0 {
+			t.Errorf("long segments without containment for %s: %+v", c.player, p)
+		}
+		m := Decide(DecideRequest{Channel: qP, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player,
+			Limits: model.PlaybackLimits{MaxHeight: 720}, Transcode: off})
+		if m.Path != PathVideoTranscode || m.Reason != ReasonMaxHeight || m.Playable || m.Refusal != ReasonContainment {
+			t.Errorf("long segments over the height limit without containment for %s: %+v", c.player, m)
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/live/spool"
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -196,9 +197,18 @@ func (s *Sessions) Media(ctx context.Context, g model.LiveGrant) ([]byte, error)
 	if out == nil {
 		return spool.Media(spool.MediaList{Target: spool.MinTarget, Start: -1, URI: uri}), nil
 	}
-	segs := spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) })
+	segs := spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && out.held(seg) })
 	next, _, dsn := out.seg.Next()
 	return spool.Media(spool.MediaList{Segments: segs, NextSeq: next, DiscSeq: dsn, Target: out.seg.Target(), Start: 0, URI: uri}), nil
+}
+
+// held reports whether the hub of the output still holds the start of seg. A ring of at most 30 s
+// holds only one or two complete segments over 10 s, which play there without containment
+// (seventh addendum to question 37, point 9); the list names no segment the ring has dropped.
+func (o *output) held(seg spool.Segment) bool {
+	var probe [mpegts.PacketSize]byte
+	_, err := o.seg.Hub().ReadAt(seg.Start, probe[:])
+	return err == nil
 }
 
 // inWindow reports whether a segment of the run-up (begun before the tune) may still be served:
@@ -710,7 +720,7 @@ func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time, sig st
 			}
 		}
 	}
-	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) }), src.from)
+	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && out.held(seg) }), src.from)
 	l.target = out.seg.Target()
 	if src.pending {
 		if len(segs) == 0 {
