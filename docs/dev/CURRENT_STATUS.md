@@ -1,13 +1,14 @@
 # Aktueller Stand
 
-## Ruhe-RSS des Images: Startmüll sofort zurückgeben (2. Dezember 2026, Zweig `claude/idle-rss`)
+## Ruhe-RSS des Images: Startmüll sofort zurückgeben (2. Dezember 2026, PR #266)
 
 Das Tor «Ruhe-RSS < 80 MB» im Job `image (amd64, arm64)` streute bei gleichem Servercode zwischen 60 und
 95 MB und machte main nach PR #265 rot (Lauf 46957027908, 94,6 MB). Ursache: kurzlebiger Müll des Starts
 (goose parst alle Migrationen mit 4-MiB-Puffern, der OpenAPI-Vertrag wird für die Routentabellen geparst),
 den die Go-Laufzeit erst nach 3 bis über 30 s zurückgibt. Kein Job und keine Live-TV-Arbeit im Messfenster.
-Änderung: einmal `debug.FreeOSMemory()` nach «listening». Lokal 58,4 bis 60,6 MB statt 69 bis 84 MB; die
-Grenze bleibt 80 MB. Messung: `docs/perf/idle-rss.md`.
+Änderung: einmal `debug.FreeOSMemory()` nach «listening». Lokal 58,4 bis 60,6 MB statt 69 bis 84 MB, auf dem
+CI-Läufer 59,5 MB; die Grenze bleibt 80 MB. Messung: `docs/perf/idle-rss.md`. PR #266 gemergt (`f8b86c66`),
+Kandidat **1.54.1** (Patch, Vertrag bleibt 1.54.0).
 
 ## Konzept 28 «Live-TV»: Bau läuft, Baufreigabe der Stufen 0 bis 6 (29. November 2026)
 
