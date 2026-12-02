@@ -3997,7 +3997,7 @@
           },
           "empty": {
             "nothing": "Nic do zaproponowania: żadna pozycja tego źródła nie czeka na zezwolenie.",
-            "full": "Nic do zaproponowania: źródło ma już wszystkie {{max}} cele. Aby dodać kolejną sieć, najpierw cofnij cel, którego nie potrzebujesz.",
+            "full": "Nic do zaproponowania: źródło ma już maksymalną liczbę celów ({{max}}). Aby dodać kolejną sieć, najpierw cofnij cel, którego nie potrzebujesz.",
             "refused": "Nic do zaproponowania: żadnej oczekującej sieci nie można dopuścić w całości. Powody są poniżej.",
             "noNetwork": "Nic do zaproponowania: oczekujące pozycje nie mają adresu. Wpisz urządzenie ręcznie."
           }
