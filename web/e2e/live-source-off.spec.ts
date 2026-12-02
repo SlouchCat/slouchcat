@@ -178,6 +178,11 @@ test('LS-04: the guide shows, dims and says it; a tablet keeps the sign @keyboar
   const grid = page.getByRole('grid', { name: 'Programm' });
   const head = grid.getByRole('rowheader', { name: /Testkanal 2/ });
   await expect(head).toContainText(STATUS);
+  // The sign stays on the line of the word, with the app's font too (review M3).
+  const lines = await head
+    .locator('[data-kind="sourceOff"] svg')
+    .evaluate((sign) => sign.parentElement!.parentElement!.getClientRects().length);
+  expect(lines).toBe(1);
   await expect(dimmedLogos(head)).toHaveCount(1);
   await expect(dimmedLogos(grid.getByRole('rowheader', { name: /Testkanal 1/ }))).toHaveCount(0);
   const cell = (name: RegExp) => grid.getByRole('gridcell', { name });

@@ -42,9 +42,14 @@
 }
 
 /*
- * The programme's picture of a channel whose sources are off (contract 1.54.0): a scrim from the
- * tokens, under the marks on the picture. Without a picture the logo dims itself.
+ * The programme's picture of a channel whose sources are off (contract 1.54.0): grey («ausgegraut»)
+ * under a scrim from the tokens, under the marks on the picture. Without a picture the logo dims
+ * itself.
  */
+.picture[data-dimmed] .image {
+  filter: grayscale(1);
+}
+
 .picture[data-dimmed]::before {
   position: absolute;
   inset: 0;

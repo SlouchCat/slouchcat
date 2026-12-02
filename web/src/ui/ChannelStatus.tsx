@@ -34,16 +34,29 @@ const SIGNS = {
   sourceOff: <Icon name="power" size="sm" />,
 } satisfies Record<ChannelStatusInfo['kind'], unknown>;
 
-function Sign({ kind }: Pick<ChannelStatusInfo, 'kind'>) {
-  return <span className={styles.sign}>{SIGNS[kind]}</span>;
+/**
+ * The sign and the word: the sign stays with the first word of the word, so no line holds the sign
+ * alone («Ausgeschaltet» in the narrow column of the guide with the app's font).
+ */
+function SignedLabel({ kind, label }: Pick<ChannelStatusInfo, 'kind' | 'label'>) {
+  const space = label.indexOf(' ');
+  const first = space < 0 ? label : label.slice(0, space);
+  return (
+    <span className={styles.label}>
+      <span className={styles.keep}>
+        <span className={styles.sign}>{SIGNS[kind]}</span>
+        {first}
+      </span>
+      {space < 0 ? null : label.slice(space)}
+    </span>
+  );
 }
 
 /** Only the sign and the word, at most two lines; what it means is spoken (the guide's column). */
 export function ChannelStatusMark({ status }: { status: ChannelStatusInfo }) {
   return (
     <span className={`${styles.status} ${styles.mark}`} data-kind={status.kind}>
-      <Sign kind={status.kind} />
-      <span className={styles.label}>{status.label}</span>
+      <SignedLabel kind={status.kind} label={status.label} />
       <VisuallyHidden>{`. ${status.text}`}</VisuallyHidden>
     </span>
   );
@@ -54,8 +67,7 @@ export function ChannelStatus({ status }: { status: ChannelStatusInfo }) {
   const { t } = useTranslation();
   return (
     <span className={styles.status} data-kind={status.kind}>
-      <Sign kind={status.kind} />
-      <span className={styles.label}>{status.label}</span>
+      <SignedLabel kind={status.kind} label={status.label} />
       {/* The dot stays with the word before it: no line starts with it. */}
       {t('format.separator').replace(/^ /, '\u00a0')}
       <span>{status.text}</span>
