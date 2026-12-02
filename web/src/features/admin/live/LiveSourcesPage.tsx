@@ -663,8 +663,8 @@ function OutsideTargets({ source, noticed }: { source: LiveSource; noticed: bool
 }
 
 /**
- * «Nächste · morgen 06:00» under the last run, or «nur von Hand» (stage 1b); the interval stands
- * in the fold-out.
+ * «Nächste · morgen 06:00 · alle 24 Stunden um 06:00» under the last run, or «nur von Hand»
+ * (stage 1b): the time of the next run and the interval, in one line that wraps in the column.
  */
 function NextRefresh({ source }: { source: LiveSource }) {
   const { t, i18n } = useTranslation();
@@ -680,6 +680,7 @@ function NextRefresh({ source }: { source: LiveSource }) {
             refresh.next === undefined
               ? t('admin.live.sources.nextUnknown')
               : clockText(refresh.next, now, locale),
+            refreshText(t, refresh, locale),
           ].join(t('format.separator'))}
     </span>
   );
