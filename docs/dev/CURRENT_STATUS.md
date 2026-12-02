@@ -960,7 +960,8 @@ danach dev auf main mit `--keep-data`.
 - **Stufe 6 «Serien und wiederkehrende Aufnahmen»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
   (1. Dezember 2026, Zweig `claude/live-tv-serien`, gestapelt auf Stufe 5, nach dem Merge von #260 mit `main` vereint
   (`66e95395`); Vertrag 1.53.0 additiv, Migration 00101, Nachtrag zu ADR 0053), nur gegen den Simulator (Satz «serien»)
-  geprüft; kein Versionscommit, kein `task ci`, nicht gepusht:** Serienregel aus einer gewählten Sendung (gleicher
+  geprüft; Versionscommit 1.53.0 (`9fad386b`), lokaler `task ci` grün bis auf LS-04 (nachgezogen, `7425310c`) und
+  O-2 unter Last (allein grün):** Serienregel aus einer gewählten Sendung (gleicher
   normalisierter Titel, ein Sender oder alle sichtbaren) mit Zeitfenster, Wochentagen und «nur Erstausstrahlungen»
   (E-28-53 (B)); Folgenerkennung nur bei Stufe A oder B, ohne Kennung jede passende Ausstrahlung mit «Folgen nicht
   erkennbar» (E-28-52 (a)); Folgengedächtnis mit «Gedächtnis leeren»; wiederkehrende Regel (Sender, Wochentage, Beginn,
@@ -980,7 +981,7 @@ danach dev auf main mit `--keep-data`.
   Zweitlesung (`1c435e2a` bis `9d3df7b6`, `11a68ea0` bis `ed06d9c8`, `6586abfc`), P12 Android-Kern (`1b84f231`,
   `4d6f49c9`, `8da280de`), P13 TV-App (`91278fd0`, `267b10e1`, `d5d16306`), P14 Handy-App (`ba4459a6`, `5c7a37e2`);
   Merge der Stufe 5 (`66e95395`, `f5625ff9`). Korrekturrunden nach den Gestaltungsprüfungen: Web (`ff0146f0`,
-  `4c0e3c50`, `aa911e72`, `d6f41082`, `476461c9`, `c29b1897`; letzte Kleinigkeiten laufen), TV-App (`0837a049`,
+  `4c0e3c50`, `aa911e72`, `d6f41082`, `476461c9`, `c29b1897`, `e652a9f4`), TV-App (`0837a049`,
   `c7182d76`, `55551955`, `15217e95`), Handy-App (`fb12be7f`, `1a6a43da`, `281db9b2`, `adb0c6f9`); Vertrag additiv
   für die Stapelkarte von LS-08 (`5b1eb5d7`: `LiveRecordingSeries` mit `bytes`, `latestStart`, `newCount`,
   `incompleteCount`, `keepLast`, Sender und `image`; `26e437f8`: `channelLogo`).
@@ -1055,7 +1056,7 @@ danach dev auf main mit `--keep-data`.
     LD-11); die App-Ausgaben bis zum gebündelten App-Release.
   - **Offene Punkte:**
     - **Letzte Kleinigkeiten im Web** aus der Nachprüfung (erster Satz von «ganz beenden» in LD-06, aufgeklappte Regel
-      beim Wechsel über 768 px, gekürzter Folgentitel in `?series=` bei 390 px, Stapelkante) laufen.
+      beim Wechsel über 768 px, gekürzter Folgentitel in `?series=` bei 390 px, Stapelkante) behoben (`e652a9f4`).
     - **Mängelliste (nicht gebaut):** zwei Kartenformen auf LS-11 in der Web-Ansicht am Handy (Termine mit
       Feldnamen, Serien als Satz); der Schalter «Auch unsichere Folgenangaben nutzen» kann wirkungslos sein, weil der
       Vertrag nicht sagt, ob die Programmdaten C/D-Angaben haben (Web N4); LS-06 «Senderprogramm» bei grosser Schrift
