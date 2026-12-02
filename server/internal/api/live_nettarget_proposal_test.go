@@ -33,8 +33,8 @@ func TestLiveNetTargetProposalHandler(t *testing.T) {
 		rec := send(t, h, http.MethodGet, path, "p18", "", nil)
 		var p gen.LiveNetTargetProposal
 		decode(t, rec, &p)
-		if rec.Code != http.StatusOK || p.Token == nil {
-			t.Fatalf("proposal: %d %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusOK || p.Token == nil || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("proposal: %d %v %s, want 200 with no-store", rec.Code, rec.Header(), rec.Body.String())
 		}
 		return p
 	}
@@ -99,6 +99,10 @@ func TestLiveNetTargetProposalHandler(t *testing.T) {
 	if n := countRows(t, pf, `SELECT count(*) FROM live_stream_events WHERE kind = 'net_target_confirmed' AND source_id = ?
 		AND detail LIKE '%"host":"233.252.0.0/28"%'`, liveSource); n != 1 {
 		t.Errorf("%d log entries of the acceptance, want 1", n)
+	}
+	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/9999/net-target-proposal/accept?confirm=0", "p18",
+		fmt.Sprintf(`{"token":%q}`, *second.Token), nil); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"token"`) {
+		t.Errorf("an unknown source: %d %s, want 422 on token", rec.Code, rec.Body.String())
 	}
 	if rec := accept(*second.Token, "?confirm=0", ""); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"changed"`) {
 		t.Errorf("a stale proposal: %d %s, want 409 changed", rec.Code, rec.Body.String())

@@ -17,6 +17,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // The proposal of fixed targets (contract 1.55.0, ninth addendum to question 37, 12 4.5): Marco's
@@ -46,6 +47,7 @@ type proposalGroup struct {
 // proposal is a proposal computed from the stored state of a source.
 type proposal struct {
 	cur     []netTarget
+	sites   [sha256.Size]byte     // the blocked sites with their entries as read (sitesDigest)
 	groups  map[proposalGroup]int // blocked entries per group
 	order   []proposalGroup       // the groups, the most entries first
 	targets []netTarget           // the proposed targets, in the order of the groups
@@ -76,7 +78,7 @@ func (s *Service) proposalOf(ctx context.Context, sourceID int64) (*proposal, er
 	if err != nil {
 		return nil, fmt.Errorf("list live local sites: %w", err)
 	}
-	p := &proposal{cur: storedTargets(src.targets), groups: map[proposalGroup]int{}}
+	p := &proposal{cur: storedTargets(src.targets), sites: sitesDigest(rows), groups: map[proposalGroup]int{}}
 	p.out = model.LiveNetTargetProposal{Targets: []model.LiveNetProposedTarget{}, Uncovered: []model.LiveNetUncovered{},
 		ExistingTargets: len(p.cur), MaxTargets: maxNetTargets}
 	for _, r := range rows {
@@ -124,6 +126,17 @@ func (s *Service) proposalOf(ctx context.Context, sourceID int64) (*proposal, er
 	p.out.ListFromInternet = listFromInternet(src, all)
 	p.out.InterfaceMissing = model.LiveInterfaceMissing(src.ListenInterface.String, targetProtocols(all))
 	return p, nil
+}
+
+// sitesDigest is the digest of the blocked sites of a source with their entries, in the order of
+// the sites, so the write can tell whether an import changed them since the proposal was read.
+func sitesDigest(rows []liveq.ListLiveSourceLocalSitesRow) [sha256.Size]byte {
+	lines := make([]string, len(rows))
+	for i, r := range rows {
+		lines[i] = fmt.Sprintf("%s|%s|%d", r.Site.String, r.Scheme, r.Entries)
+	}
+	slices.Sort(lines)
+	return sha256.Sum256([]byte(strings.Join(lines, "\n")))
 }
 
 // digest is what the token of a proposal binds besides the administrator and the source: the
@@ -222,7 +235,9 @@ func (s *Service) AcceptProposal(ctx context.Context, sourceID int64, a model.Li
 	if len(p.targets) == 0 || !hmac.Equal(state, s.proposalTag("state", a.AdminID, sourceID, exp, nonce, p.digest())) {
 		return model.LiveSource{}, &model.LiveConflictError{Reason: model.LiveConflictChanged}
 	}
-	confirmToken := s.confirmToken(a.AdminID, Owner{ID: sourceID}, exp, "", p.targets)
+	// The confirmToken is minted here for this write only: one minute, not the rest of the
+	// proposal's 10 minutes, which may run out before resolveTargets checks it.
+	confirmToken := s.confirmToken(a.AdminID, Owner{ID: sourceID}, s.now().Add(time.Minute).Truncate(time.Second), "", p.targets)
 	list := make([]model.LiveNetTargetWrite, 0, len(p.cur)+len(p.targets))
 	ids := make([]int64, 0, len(p.cur))
 	for _, t := range p.cur {
@@ -234,7 +249,7 @@ func (s *Service) AcceptProposal(ctx context.Context, sourceID int64, a model.Li
 		list = append(list, model.LiveNetTargetWrite{Protocol: &proto, Address: &addr, PrefixLength: &bits, PortFrom: &port,
 			ConfirmToken: &confirmToken, WideConfirm: &wide})
 	}
-	acc := &accepted{use: tokenUse{key: sha256.Sum256(b), exp: exp, field: "token"}, ids: ids}
+	acc := &accepted{use: tokenUse{key: sha256.Sum256(b), exp: exp, field: "token"}, ids: ids, sourceID: sourceID, sites: p.sites}
 	src, err := s.updateSource(ctx, sourceID, model.LiveSourceWrite{LocalTargets: &list, ListenInterface: a.ListenInterface,
 		AdminID: a.AdminID}, confirm, acc)
 	if err != nil {
@@ -246,10 +261,26 @@ func (s *Service) AcceptProposal(ctx context.Context, sourceID int64, a model.Li
 }
 
 // accepted is a proposal that updateSource stores: its token is spent with the targets, and the
-// stored targets must still be ids, the ones it was computed with (409 live_conflict changed).
+// stored targets must still be ids and the blocked sites of the source still sites, the ones it was
+// computed with (409 live_conflict changed).
 type accepted struct {
-	use tokenUse
-	ids []int64
+	use      tokenUse
+	ids      []int64
+	sourceID int64
+	sites    [sha256.Size]byte
+}
+
+// sameSites is a 409 live_conflict (reason changed) when the blocked sites of the source in the
+// write's transaction are no longer the ones of the proposal: an import ran in between.
+func (a *accepted) sameSites(ctx context.Context, q *liveq.Queries) error {
+	rows, err := q.ListLiveSourceLocalSites(ctx, a.sourceID)
+	if err != nil {
+		return fmt.Errorf("list live local sites: %w", err)
+	}
+	if sitesDigest(rows) != a.sites {
+		return &model.LiveConflictError{Reason: model.LiveConflictChanged}
+	}
+	return nil
 }
 
 // sameIDs reports whether the targets are exactly ids, in order.

@@ -261,8 +261,19 @@ func TestNetTargetProposalToken(t *testing.T) {
 	if c := n.count(`SELECT count(*) FROM live_stream_events WHERE kind = 'net_target_confirmed'`); c != 0 {
 		t.Errorf("%d log entries after the refused acceptances", c)
 	}
-	// Read again, it is accepted, and only once.
+	// An import between the check of the proposal and the write takes a blocked entry away.
 	token = propose()
+	n.svc.beforeSourceWrite = func() {
+		n.svc.beforeSourceWrite = nil
+		n.exec(`UPDATE live_channel_streams SET missing_since = 1 WHERE source_id = ? AND site = 'udp://233.252.0.4:5000'`, src.ID)
+	}
+	wantConflict(t, "entries changed during the write", accept(src.ID, n.admin, token), model.LiveConflictChanged)
+	if c := n.count(`SELECT count(*) FROM live_net_targets`); c != 1 {
+		t.Errorf("%d targets after the acceptance refused during the write, want 1", c)
+	}
+	// Read again, it is accepted shortly before the token expires, and only once.
+	token = propose()
+	n.advance(10*time.Minute - time.Second)
 	if err := accept(src.ID, n.admin, token); err != nil {
 		t.Fatalf("accept: %v", err)
 	}

@@ -7920,7 +7920,7 @@ export interface paths {
          *     with its reason; entries without an address (a hostname, a unicast stream without sender) are
          *     only counted (`totals.withoutNetwork`). Only reads: nothing connects, nothing is stored.
          *     `token` binds exactly this proposal to the calling administrator and the source for 10 minutes;
-         *     it is absent when there is nothing to propose.
+         *     it is absent when there is nothing to propose. The answer carries `Cache-Control: no-store`.
          */
         get: operations["getLiveNetTargetProposal"];
         put?: never;
@@ -7955,8 +7955,10 @@ export interface paths {
          *     `validation_failed` with the field `token` and the code `invalid` for a token that is
          *     malformed, expired, of another administrator or source or used before; with the field
          *     `enabled` and the code `interface_missing` when the source is on and would have a `udp` target
-         *     without `listenInterface` (Z-8b, give `listenInterface`). Stores in the database only, so the
-         *     sandbox (ADR 0057) does not stop it.
+         *     without `listenInterface` (Z-8b, give `listenInterface`). A token holds only for the source
+         *     it was proposed for, so an unknown source answers 422 `token: invalid`, not 404; 404 comes
+         *     for a source deleted after its proposal. Stores in the database only, so the sandbox (ADR
+         *     0057) does not stop it.
          */
         post: operations["acceptLiveNetTargetProposal"];
         delete?: never;

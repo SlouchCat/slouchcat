@@ -961,6 +961,11 @@ func (s *Service) updateSource(ctx context.Context, id int64, w model.LiveSource
 			if err := s.sameTargets(ctx, q, id, in.curTargets); err != nil {
 				return err
 			}
+			if acc != nil {
+				if err := acc.sameSites(ctx, q); err != nil {
+					return err
+				}
+			}
 			if err := s.spendTokens(in.tokens); err != nil {
 				return err
 			}

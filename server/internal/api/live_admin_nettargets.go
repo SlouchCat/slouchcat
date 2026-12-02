@@ -47,7 +47,8 @@ func (s *server) GetLiveNetTargetProposal(ctx context.Context, req gen.GetLiveNe
 	if err != nil {
 		return s.liveProblem(ctx, err), nil
 	}
-	return gen.GetLiveNetTargetProposal200JSONResponse(toLiveNetTargetProposal(p)), nil
+	// The answer carries a token: no proxy and no browser cache keeps it.
+	return noStoreJSON{body: toLiveNetTargetProposal(p)}, nil
 }
 
 // AcceptLiveNetTargetProposal stores the proposal of the token as fixed targets (contract 1.55.0).
@@ -178,6 +179,10 @@ func (e liveProblem) VisitResolveLiveNetTargetResponse(w http.ResponseWriter) er
 
 func (e liveProblem) VisitGetLiveNetTargetProposalResponse(w http.ResponseWriter) error {
 	return e.visit(w)
+}
+
+func (n noStoreJSON) VisitGetLiveNetTargetProposalResponse(w http.ResponseWriter) error {
+	return n.visit(w)
 }
 
 func (e liveProblem) VisitAcceptLiveNetTargetProposalResponse(w http.ResponseWriter) error {
