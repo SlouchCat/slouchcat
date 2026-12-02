@@ -267,12 +267,25 @@ func TestDecisionWithoutContainment(t *testing.T) {
 		}
 	}
 	// Point 9 of the seventh addendum to question 37 (AK-L-338): without containment segments over
-	// 10 s play the original from the ring instead of a refusal; any other reason for the video
-	// transcode (here the height limit) still refuses.
+	// 10 s play the original from the ring instead of a refusal while the ring of 30 s holds one
+	// complete segment (up to 15 s); longer ones are refused as before (review M-1). Any other
+	// reason for the video transcode (here the height limit) still refuses.
 	for _, c := range []client{browser, safari, media3Full, media3Basic} {
-		p := Decide(DecideRequest{Channel: qP, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
-		if p.Path != PathOriginal || p.Reason != "" || !p.Playable || p.Refusal != "" || p.Target != nil || p.Cost != 0 {
-			t.Errorf("long segments without containment for %s: %+v", c.player, p)
+		for _, seg := range []time.Duration{12 * time.Second, 15 * time.Second} {
+			ch := qP
+			ch.Segment = seg
+			p := Decide(DecideRequest{Channel: ch, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
+			if p.Path != PathOriginal || p.Reason != "" || !p.Playable || p.Refusal != "" || p.Target != nil || p.Cost != 0 {
+				t.Errorf("segments of %v without containment for %s: %+v", seg, c.player, p)
+			}
+		}
+		for _, seg := range []time.Duration{15*time.Second + time.Millisecond, 20 * time.Second} {
+			ch := qP
+			ch.Segment = seg
+			p := Decide(DecideRequest{Channel: ch, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
+			if p.Path != PathVideoTranscode || p.Reason != ReasonLongSegment || p.Playable || p.Refusal != ReasonContainment || p.Cost != 0 {
+				t.Errorf("segments of %v without containment for %s: %+v, want the refusal", seg, c.player, p)
+			}
 		}
 		m := Decide(DecideRequest{Channel: qP, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player,
 			Limits: model.PlaybackLimits{MaxHeight: 720}, Transcode: off})

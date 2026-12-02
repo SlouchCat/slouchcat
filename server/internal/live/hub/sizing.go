@@ -34,8 +34,8 @@ const (
 	// the running one; DirectSegment the longest that a session without session buffer takes
 	// from the ring with at least two safe segments (above FullDirectSegment). Longer segments
 	// go into the video transcode where containment is in force; without it they still play
-	// from the ring, with the one or two complete segments a ring of MaxLength holds (seventh
-	// addendum to question 37, point 9).
+	// from the ring while SafeSegments is at least one, up to 15 s in a ring of MaxLength
+	// (seventh addendum to question 37, point 9).
 	FullDirectSegment = 7500 * time.Millisecond
 	DirectSegment     = 10 * time.Second
 )
@@ -78,8 +78,8 @@ func SafeSegments(segment time.Duration) int {
 
 // DirectFromRing reports whether a session without session buffer takes segments of this
 // duration from the ring with at least two safe segments (streaming 3.6: up to 10 s). Above, a
-// conversion or a session buffer plays the channel, and without containment the ring itself with
-// fewer safe segments (point 9).
+// conversion or a session buffer plays the channel, and without containment the ring itself while
+// it holds one safe segment (point 9).
 func DirectFromRing(segment time.Duration) bool { return segment > 0 && segment <= DirectSegment }
 
 func clampBytes(b int64) int64 {
