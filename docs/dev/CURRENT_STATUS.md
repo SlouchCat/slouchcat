@@ -26,7 +26,7 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
 | 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
-| 6 | Serien und wiederkehrende Aufnahmen | **gebaut, vor dem Pull Request** (Zweig `claude/live-tv-serien`, Worktree `lt-6`, nicht gepusht): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Korrekturrunden nach den Gestaltungsprüfungen, Nachprüfungen Web, TV und Handy abnahmereif; offen letzte Kleinigkeiten im Web, Versionscommit, `task ci` | noch keiner | 1.53.0 vorbereitet, Migration 00101, Nachtrag ADR 0053 |
+| 6 | Serien und wiederkehrende Aufnahmen | **im Pull Request** (Zweig `claude/live-tv-serien`): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Korrekturrunden nach den Gestaltungsprüfungen, Nachprüfungen Web, TV und Handy abnahmereif; Versionscommit 1.53.0, lokaler `task ci` grün bis auf zwei e2e-Fälle (LS-04 nachgezogen, O-2 allein grün) | noch keiner | 1.53.0 vorbereitet, Migration 00101, Nachtrag ADR 0053 |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
 **Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4 und 5 sind in `main` und als Kandidaten `v1.46.0` bis `v1.52.0`
@@ -34,9 +34,8 @@ getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 6 «Serien und wiederkehrende Aufnahmen» vor dem Pull Request: letzte Kleinigkeiten im Web,
-Versionscommit 1.53.0, `task ci`, Pull Request, Merge und Kandidat `v1.53.0`. dev nur nach Ankündigung
-(Zweigwechsel ersetzt die Daten).
+**Daran:** Stufe 6 «Serien und wiederkehrende Aufnahmen» im Pull Request: CI, Merge, Kandidat `v1.53.0`,
+danach dev auf main mit `--keep-data`.
 
 **Was fehlt, über alle Stufen:**
 
