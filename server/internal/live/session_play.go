@@ -174,8 +174,9 @@ func variantOf(p ChannelParams, d Decision, have bool, uri string) spool.Variant
 	return v
 }
 
-// Media implements api.LiveService: the newest three segments of the output (T-10), with a session
-// buffer on the direct path its window (bufferSource); an empty list while the tune starts.
+// Media implements api.LiveService: the newest three segments of the output that its hub still
+// holds (T-10, output.held), with a session buffer on the direct path its window (bufferSource);
+// an empty list while the tune starts.
 func (s *Sessions) Media(ctx context.Context, g model.LiveGrant) ([]byte, error) {
 	_, t := s.current(g.SessionID, g.Tune)
 	if t == nil {
@@ -197,18 +198,29 @@ func (s *Sessions) Media(ctx context.Context, g model.LiveGrant) ([]byte, error)
 	if out == nil {
 		return spool.Media(spool.MediaList{Target: spool.MinTarget, Start: -1, URI: uri}), nil
 	}
-	segs := spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && out.held(seg) })
+	held := out.held()
+	segs := spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && held(seg) })
 	next, _, dsn := out.seg.Next()
 	return spool.Media(spool.MediaList{Segments: segs, NextSeq: next, DiscSeq: dsn, Target: out.seg.Target(), Start: 0, URI: uri}), nil
 }
 
-// held reports whether the hub of the output still holds the start of seg. A ring of at most 30 s
-// holds only one or two complete segments over 10 s, which play there without containment
-// (seventh addendum to question 37, point 9); the list names no segment the ring has dropped.
-func (o *output) held(seg spool.Segment) bool {
+// held returns whether the hub of the output holds a segment with a margin: the stream time of half
+// a target duration before its start must still be in the ring, so a player that fetches the list
+// gets the segment before the ring drops it. A ring of at most 30 s holds only one or two complete
+// segments over 10 s, which play there without containment (seventh addendum to question 37,
+// point 9); the list names no segment the ring has dropped or is about to drop (review M-2). The
+// margin keeps the newest complete segment listed for segments up to 12 s (it has at least 6 s
+// left); between 12 and 15 s the list is empty for moments. Without a measured bitrate the margin
+// is the start alone.
+func (o *output) held() func(spool.Segment) bool {
+	h := o.seg.Hub()
+	margin := h.Stats().Bitrate / 8 * int64(o.seg.Target()) / 2
+	margin -= margin % mpegts.PacketSize
 	var probe [mpegts.PacketSize]byte
-	_, err := o.seg.Hub().ReadAt(seg.Start, probe[:])
-	return err == nil
+	return func(seg spool.Segment) bool {
+		_, err := h.ReadAt(max(seg.Start-margin, 0), probe[:])
+		return err == nil
+	}
 }
 
 // inWindow reports whether a segment of the run-up (begun before the tune) may still be served:
@@ -688,7 +700,7 @@ func (src *bufferSource) fromBuffer(b *timeshift.Buffer, k int, sig string) (lis
 	return l, true
 }
 
-// fromOutput lists the output (under mu): the newest three segments as without a buffer, after
+// fromOutput lists the output (under mu): the newest three held segments as without a buffer, after
 // the end of a buffer epoch only those after the last listed one.
 func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time, sig string) listing {
 	if src.buf != nil {
@@ -720,7 +732,8 @@ func (src *bufferSource) fromOutput(t *tune, out *output, wall time.Time, sig st
 			}
 		}
 	}
-	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && out.held(seg) }), src.from)
+	held := out.held()
+	segs := src.after(spool.Window(out.seg.Segments(), Window, func(seg spool.Segment) bool { return t.inWindow(seg, wall) && held(seg) }), src.from)
 	l.target = out.seg.Target()
 	if src.pending {
 		if len(segs) == 0 {

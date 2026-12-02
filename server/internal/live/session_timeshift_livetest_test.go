@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"slices"
 	"testing"
 	"time"
 
@@ -303,8 +302,9 @@ func TestTimeshiftSessionLongSegmentsOriginal(t *testing.T) {
 // AK-L-338 after point 9 of the seventh addendum to question 37: without containment and without
 // a session buffer, a channel with segments over 10 s plays on the original path from the ring
 // (no refusal, no live ffmpeg, E-28-04 (b)). The ring keeps its length of T-7 (30 s), so the list
-// names only the complete segments it still holds (one or two of 12 s, never three), and every
-// listed segment answers unless the ring dropped it after the list was read.
+// names only the complete segments it still holds (never three of 12 s), each with a margin of half
+// a target duration before the ring drops it (review M-2): a segment fetched 2.5 s of stream time
+// after the list was read still answers, the close case a list without the margin fails.
 func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 	te := newTssEnv(t, sessOpt{})
 	te.liveChannel(1, "long", 12*time.Second, livetest.Channel{Loop: synthLoop(t, "long",
@@ -348,19 +348,17 @@ func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 			t.Fatalf("%d segments listed, the ring holds at most %d complete ones:\n%s", len(segs), safe+1, list)
 		}
 		most = max(most, len(segs))
+		// The player fetches a moment later: 2.5 s of stream time, less than the margin of 6 s.
+		time.Sleep(2500 * time.Millisecond / sessSpeed)
 		for _, l := range segs {
 			if _, err := v.segment(l); err != nil {
-				again, _, _ := v.media()
-				if slices.Contains(again, l) {
-					t.Fatalf("listed segment %d/%d does not answer: %v", l.gen, l.seq, err)
-				}
-				continue
+				t.Fatalf("listed segment %d/%d does not answer 2.5 s later: %v\n%s", l.gen, l.seq, err, list)
 			}
 			reads++
 		}
 	}
-	if most < safe+1 || reads == 0 {
-		t.Errorf("at most %d segments listed, %d read, want %d listed at once", most, reads, safe+1)
+	if most < 1 || reads == 0 {
+		t.Errorf("at most %d segments listed, %d read", most, reads)
 	}
 }
 
