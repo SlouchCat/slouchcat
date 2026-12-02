@@ -6,9 +6,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
@@ -18,12 +22,14 @@ import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.core.api.generated.models.SubtitleMode
 import com.slouchcat.core.player.AudioSetting
 import com.slouchcat.core.player.DeviceSettings
+import com.slouchcat.core.player.MemoryLiveAskStore
 import com.slouchcat.core.player.MemoryDeviceSettingsStore
 import com.slouchcat.core.player.QualityChoice
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +41,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * «Einstellungen › Wiedergabe» with the remote (mockup `/settings/playback`): the start focus on
  * «Qualität», every row reached, a menu chooses and closes, the switches, the sound: automatic,
- * always stereo, formats and channels by hand, prefilled with what the TV found.
+ * always stereo, formats and channels by hand, prefilled with what the TV found; with the right
+ * «Live-TV» the switch «Vor dem Senderwechsel mit Zeitversatz fragen» (seventh addendum to question
+ * 37, point 5).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,13 +59,50 @@ class PlaybackSettingsScreenTest {
     private val menu = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
     private val soundbar = EMULATOR_TV.copy(passthrough = setOf("ac3", "eac3"))
 
-    private fun show() {
-        val vm = PlaybackSettingsViewModel(store, prefs) { soundbar }
+    private val ask = MemoryLiveAskStore(ask = false)
+
+    private fun show(liveTv: Boolean = false) {
+        val vm = PlaybackSettingsViewModel(store, prefs, ask) { soundbar }
         remote.show {
             val state by vm.state.collectAsState()
-            PlaybackSettingsScreen(state, events(vm), profileName = "Primary")
+            PlaybackSettingsScreen(state, events(vm), profileName = "Primary", liveTv = liveTv)
         }
         remote.settle()
+    }
+
+    private fun asks() = runBlocking { ask.ask.first() }
+
+    private fun backLeaves(): Boolean = !compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
+
+    @Test
+    fun withLiveTvTheSwitchAsksAgainOnThisDevice() {
+        show(liveTv = true)
+        remote.assertEveryControlReachable()
+        compose.onNode(hasText(s(R.string.settings_playback_live_title))).assertExists()
+        compose.onNode(hasText(s(R.string.settings_playback_live_thisDevice))).assertExists()
+        val switch = s(R.string.settings_playback_live_askBeforeSwitch)
+        // Down to the last row; «Nicht mehr fragen» was chosen in the player, so it is off.
+        repeat(ROWS) { if (!remote.focusedLabel().contains(switch)) remote.down() }
+        remote.assertFocused(switch)
+        remote.assertFocused(s(R.string.settings_playback_live_thisDevice))
+        val node = compose.onNodeWithTag(PlaybackKeys.ASK_BEFORE_SWITCH)
+        node.assertIsOff()
+        // The focus is visible: the row looks different from itself without it.
+        remote.assertFocusVisible(node, compose.onNode(hasText(s(R.string.tv_playback_soundManual)) and hasClickAction()))
+        remote.ok()
+        assertTrue(asks())
+        node.assertIsOn()
+        remote.ok()
+        assertFalse(asks())
+        // Back leaves the page: nothing holds it.
+        assertTrue(backLeaves())
+    }
+
+    @Test
+    fun withoutLiveTvNoSection() {
+        show()
+        compose.onNode(hasText(s(R.string.settings_playback_live_title))).assertDoesNotExist()
+        compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH)).assertDoesNotExist()
     }
 
     private fun device() = runBlocking { store.settings.first() }

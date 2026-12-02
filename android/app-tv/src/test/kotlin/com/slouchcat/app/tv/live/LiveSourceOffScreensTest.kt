@@ -1,0 +1,233 @@
+package com.slouchcat.app.tv.live
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.tv.testing.Dpad
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelState
+import com.slouchcat.core.api.generated.models.LiveGuideRow
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeAllOfActions
+import com.slouchcat.core.browse.live.LiveChannelsUi
+import com.slouchcat.core.browse.live.LiveGuideUi
+import com.slouchcat.core.browse.testing.testChannel
+import com.slouchcat.core.browse.testing.testProgramme
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.Loadable
+import com.slouchcat.core.media.Paged
+import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveState
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A channel whose every source the administrator turned off (`source_off`, contract 1.54.0; seventh
+ * addendum to question 37, point 7; `14` 18) on the pages of the TV app (rule 8): «Ausgeschaltet» and
+ * who can change it, dimmed, without a lock, never the warning colour, «Gestört» or «Läuft»; OK still
+ * switches on (Z-7c); reached with the arrows, Back leads out.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LiveSourceOffScreensTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val remote = Dpad(compose)
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    private val now = System.currentTimeMillis()
+    private val off = testChannel(2, state = LiveChannelState.SOURCE_OFF).copy(now = testProgramme(2, now - 10 * MINUTE, 30, "Sendung 2"))
+    private val channels: List<LiveChannel> = listOf(testChannel(1), off) + (3L..5L).map { testChannel(it) }
+
+    /** The line as a label says it. */
+    private val line get() = s(R.string.live_channels_sourceOff) + s(R.string.format_separator) + s(R.string.live_channels_notPermittedText)
+
+    /** The line as it shows: the dot stays with the word before it. */
+    private val shown get() = s(R.string.live_channels_sourceOff) + " " + s(R.string.format_separator).drop(1) + s(R.string.live_channels_notPermittedText)
+
+    private fun backLeaves(): Boolean = !compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
+
+    private var warn = 0
+    private var accent = 0
+
+    private fun show(content: @Composable () -> Unit) = remote.show {
+        warn = SlouchcatTheme.colors.warn.toArgb()
+        accent = SlouchcatTheme.colors.accent.toArgb()
+        content()
+    }
+
+    private fun has(node: SemanticsNodeInteraction, colour: Int): Boolean {
+        val bitmap = node.captureToImage().asAndroidBitmap()
+        return IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }.any { it == colour }
+    }
+
+    /** No outage and no missing confirmation on the whole screen: neither their words nor the warning colour. */
+    private fun assertCalm() {
+        for (word in listOf(R.string.live_channels_disturbed, R.string.live_channels_unavailable, R.string.live_channels_notPermitted, R.string.live_errors_notPermitted)) {
+            compose.onAllNodesWithText(s(word), substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
+        assertFalse("the warning colour is on the screen", has(compose.onRoot(), warn))
+    }
+
+    private fun assertNothingRuns(node: SemanticsNodeInteraction = compose.onRoot()) {
+        compose.onAllNodesWithText(s(R.string.live_epg_running), substring = true, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.live_epg_remaining, "20"), substring = true, useUnmergedTree = true).assertCountEquals(0)
+        assertFalse("a progress bar or a main button", has(node, accent))
+    }
+
+    private class ChannelEvents : LiveChannelsEvents {
+        val calls = mutableListOf<String>()
+        override fun onTab(tab: LiveTab) = Unit
+        override fun onSearch(text: String) = Unit
+        override fun onCountry(code: String?) = Unit
+        override fun onLanguage(code: String?) = Unit
+        override fun onList(list: LiveZapList) = Unit
+        override fun onClear() = Unit
+        override fun onFavorite(channel: LiveChannel) { calls += "heart:${channel.id}" }
+        override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
+        override fun onNearEnd() = Unit
+        override fun onRetry() = Unit
+    }
+
+    @Test
+    fun theRowAndThePreviewOfTheChannelsSayIt() {
+        val events = ChannelEvents()
+        show { LiveChannelsScreen(LiveChannelsUi(all = 5), Paged(Loadable.Ready(channels), total = 5), null, events) }
+        remote.down()
+        remote.assertFocused(s(R.string.live_channels_watchNumber, "2", off.name))
+        remote.assertFocused(line)
+        compose.onNodeWithText(shown, useUnmergedTree = true).assertIsDisplayed()
+        // The preview: the word and who can change it in a quiet note, not the sentence of a lock.
+        compose.onNodeWithText(line, useUnmergedTree = true).assertIsDisplayed()
+        assertCalm()
+        // Switching on stays possible (Z-7c).
+        remote.ok()
+        assertEquals("watch:2", events.calls.last())
+        remote.assertEveryControlReachable()
+        assertTrue(backLeaves())
+    }
+
+    private class GuideEvents : LiveGuideEvents {
+        val calls = mutableListOf<String>()
+        override fun onTab(tab: LiveTab) = Unit
+        override fun onShift(minutes: Int) = Unit
+        override fun onNow() = Unit
+        override fun onDay(day: java.time.LocalDate) = Unit
+        override fun onTime(time: java.time.LocalTime) = Unit
+        override fun onList(list: LiveZapList) = Unit
+        override fun onNearEnd() = Unit
+        override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
+        override fun onChannelProgramme(channel: LiveChannel) = Unit
+        override fun onSearch() = Unit
+        override fun onRetry() = Unit
+    }
+
+    @Test
+    fun theGuideSaysItAndNeverThatTheChannelRuns() {
+        val events = GuideEvents()
+        val from = now - now % (30 * MINUTE)
+        val rows = listOf(testChannel(1), testChannel(4), off).map { LiveGuideRow(it, listOf(testProgramme(it.id, from, 60, "Sendung ${it.id}"))) }
+        show { LiveGuideScreen(LiveGuideUi(from = from, to = from + 150 * MINUTE, rows = Loadable.Ready(rows), total = 3), null, events, { _, _ -> }, now = now) }
+        // The running cell of the switched-off channel looks like one to come: no frame, no progress.
+        assertTrue(has(compose.onNode(hasText("Sendung 4") and hasClickAction()), accent))
+        assertFalse(has(compose.onNode(hasText("Sendung 2") and hasClickAction()), accent))
+        compose.onNode(hasContentDescription("${off.name}, ${s(R.string.live_channels_sourceOff)}, Sendung 2", substring = true)).assertExists()
+        remote.down(2)
+        remote.assertFocused("Sendung 2")
+        assertFalse(remote.focusedLabel(), remote.focusedLabel().contains(s(R.string.live_guide_cellNow, "", "", "").substringAfterLast(", ")))
+        // The preview starts with the word; the channel column says the whole line and switches on.
+        compose.onNodeWithText(s(R.string.live_channels_sourceOff) + s(R.string.format_separator) + off.name, substring = true, useUnmergedTree = true).assertIsDisplayed()
+        remote.left()
+        remote.assertFocused(line)
+        remote.ok()
+        assertEquals("watch:2", events.calls.last())
+        assertFalse("the warning colour is on the screen", has(compose.onRoot(), warn))
+        remote.back()
+        remote.assertFocused(s(R.string.live_tabs_guide))
+        assertTrue(backLeaves())
+    }
+
+    private class MenuEvents : ProgrammeMenuEvents {
+        val calls = mutableListOf<String>()
+        override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
+        override fun onRemind(lead: com.slouchcat.core.api.generated.models.LiveReminderLead) = Unit
+        override fun onForget() = Unit
+        override fun onChannelProgramme(channel: LiveChannel) { calls += "channel:${channel.id}" }
+        override fun onRetry() = Unit
+        override fun onDismiss() { calls += "dismiss" }
+    }
+
+    @Test
+    fun theDetailsOfWhatRunsThereSayItAndStartOnTheChannelProgramme() {
+        val events = MenuEvents()
+        val p = testProgramme(2, now - 10 * MINUTE, 30, "Sendung 2")
+        val programme = LiveProgramme(
+            ref = p.ref, title = p.title, start = p.start, channel = off, stop = p.stop,
+            state = LiveProgramme.State.LIVE, actions = LiveProgrammeAllOfActions(watch = true, remind = false),
+        )
+        show { ProgrammeMenu(Loadable.Ready(programme), null, false, null, events, now = now) }
+        compose.onNodeWithText(line, useUnmergedTree = true).assertIsDisplayed()
+        assertCalm()
+        assertNothingRuns()
+        // «Einschalten» stays and is reached, but the focus starts on «Senderprogramm».
+        remote.assertFocused(s(R.string.live_programme_channelProgramme))
+        remote.up()
+        remote.assertFocused(s(R.string.live_reminder_switchOn))
+        remote.ok()
+        assertEquals("watch:2", events.calls.last())
+        remote.assertEveryControlReachable()
+        remote.back()
+        assertEquals("dismiss", events.calls.last())
+    }
+
+    private class PlayerEvents : LivePlayerEvents {
+        override fun onZap(direction: Int) = Unit
+        override fun onSelect(channel: LiveChannel) = Unit
+        override fun onLast() = Unit
+        override fun onRetry() = Unit
+        override fun onCycleList() = Unit
+        override fun onBack() = Unit
+        override fun onHome() = Unit
+    }
+
+    @Test
+    fun theBannerSaysItInPlaceOfNowAndNext() {
+        val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All), zap = channels, all = channels)
+        show { LivePlayerScreen(LiveState(channel = off, list = channels, since = 0), ui, null, PlayerEvents(), autoHide = false, now = { 0L }) }
+        compose.onNodeWithTag(LivePlayerKeys.BANNER).assertIsDisplayed()
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(shown)).assertExists()
+        compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText("Sendung 2")).assertDoesNotExist()
+        assertCalm()
+    }
+
+    private companion object {
+        const val MINUTE = 60_000L
+    }
+}

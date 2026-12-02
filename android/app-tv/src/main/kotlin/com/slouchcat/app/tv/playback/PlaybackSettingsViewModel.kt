@@ -16,6 +16,8 @@ import com.slouchcat.core.player.DataStoreDeviceSettingsStore
 import com.slouchcat.core.player.DeviceFacts
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.DeviceSettingsStore
+import com.slouchcat.core.player.LiveAskStore
+import com.slouchcat.core.player.MemoryLiveAskStore
 import com.slouchcat.core.player.PlaybackPrefsRepository
 import com.slouchcat.core.player.QualityChoice
 import kotlinx.coroutines.channels.Channel
@@ -62,6 +64,8 @@ data class PlaybackSettingsUiState(
     /** What «Automatisch» reports (decoders and passthrough): «Von Hand» starts with it. */
     val found: List<String> = emptyList(),
     val menu: PlaybackMenu? = null,
+    /** «Vor dem Senderwechsel mit Zeitversatz fragen» on this TV (LD-10, [LiveAskStore]). */
+    val askBeforeSwitch: Boolean = true,
 )
 
 sealed interface PlaybackMessage {
@@ -75,10 +79,13 @@ sealed interface PlaybackMessage {
  * (`DeviceSettingsStore`, as on the phone), the languages and the subtitle rule of the active
  * profile on the server (`getMyPlaybackPrefs`, `putMyPlaybackPrefs`). The sound: automatic (what
  * the output reports), always stereo, or formats and channels by hand (concept 26 5.3, ADR 0041).
+ * Live TV: whether a switch away from a shifted position asks first, on this TV ([askStore]; seventh
+ * addendum to question 37, point 5).
  */
 class PlaybackSettingsViewModel(
     private val store: DeviceSettingsStore,
     private val repository: PlaybackPrefsRepository,
+    private val askStore: LiveAskStore = MemoryLiveAskStore(),
     /** The facts of the TV (read off the main thread by the caller). */
     private val facts: suspend () -> DeviceFacts,
 ) : ViewModel() {
@@ -96,6 +103,7 @@ class PlaybackSettingsViewModel(
 
     init {
         viewModelScope.launch { store.settings.collect { device -> _state.update { it.copy(device = device) } } }
+        viewModelScope.launch { askStore.ask.collect { ask -> _state.update { it.copy(askBeforeSwitch = ask) } } }
         viewModelScope.launch {
             val now = facts()
             _state.update {
@@ -131,6 +139,11 @@ class PlaybackSettingsViewModel(
     fun onQuality(choice: QualityChoice) = device { it.copy(qualityMobile = choice, qualityWifi = choice) }
     fun onAutoplay(on: Boolean) = device { it.copy(autoplayNext = on) }
     fun onSkipIntro(on: Boolean) = device { it.copy(offerSkipIntro = on) }
+
+    /** The switch of the section «Live-TV»: on asks again, off as «Nicht mehr fragen» in the player. */
+    fun onAskBeforeSwitch(on: Boolean) {
+        viewModelScope.launch { askStore.setAsk(on) }
+    }
 
     fun onSoundAuto() = device { it.copy(audio = AudioSetting.Auto) }
     fun onSoundStereo() = device { it.copy(audio = AudioSetting.Stereo) }

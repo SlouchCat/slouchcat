@@ -60,7 +60,7 @@ import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
 import com.slouchcat.core.browse.live.timeAt
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -322,7 +322,7 @@ fun LiveDayScreen(
     val channel = ui.channel
     val day = (ui.programme as? Loadable.Ready)?.value
     val entries = day?.propertyEntries.orEmpty()
-    val notPermitted = channel?.notPermitted == true
+    val blocked = channel?.blocked == true
     val running = entries.mapNotNull { it.programme }.firstOrNull { it.timeAt(now) == ProgrammeTime.Running }
         ?: entries.mapNotNull { it.programme }.firstOrNull { it.timeAt(now) == ProgrammeTime.Future }
     LazyColumn(
@@ -343,7 +343,7 @@ fun LiveDayScreen(
                 ) {
                     if (channel != null) {
                         ChannelLogo(channel, server, TvDimens.Browse.ProfileAvatar)
-                        TvButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(channel) }, icon = SlouchcatIcon.Play.vector, kind = if (notPermitted) TvButtonKind.Standard else TvButtonKind.Primary, modifier = Modifier.focusKey(focus, DayKeys.WATCH).testTag(DayKeys.WATCH))
+                        TvButton(stringResource(R.string.live_reminder_switchOn), onClick = { events.onWatch(channel) }, icon = SlouchcatIcon.Play.vector, kind = if (blocked) TvButtonKind.Standard else TvButtonKind.Primary, modifier = Modifier.focusKey(focus, DayKeys.WATCH).testTag(DayKeys.WATCH))
                         IconAction(
                             if (channel.favorite) SlouchcatIcon.HeartOn.vector else SlouchcatIcon.Heart.vector,
                             stringResource(if (channel.favorite) R.string.live_channels_favorite_remove else R.string.live_channels_favorite_add, channel.name),
@@ -399,8 +399,9 @@ fun LiveDayScreen(
         // Item 0 is the head; the running row a little below the top, the day buttons in sight when it is early.
         if (running != null && index >= 0) list.scrollToItem((index + 1 - DAY_LEAD).coerceAtLeast(0))
     }
-    // Without a programme to start on: «Einschalten», or the day for a channel that waits for its confirmation.
-    focus.StartFocus(running?.let { DayKeys.row(it.ref) } ?: if (notPermitted) DayKeys.day(ui.day) else DayKeys.WATCH, ui.programme::class, ui.day)
+    // Without a programme to start on: «Einschalten», or the day for a channel that waits for its
+    // confirmation or whose source is off.
+    focus.StartFocus(running?.let { DayKeys.row(it.ref) } ?: if (blocked) DayKeys.day(ui.day) else DayKeys.WATCH, ui.programme::class, ui.day)
     open?.let { ref ->
         details(ref) {
             open = null

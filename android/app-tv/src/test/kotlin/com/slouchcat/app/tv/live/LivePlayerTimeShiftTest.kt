@@ -182,6 +182,35 @@ class LivePlayerTimeShiftTest {
         remote.assertFocused(s(R.string.player_pause))
     }
 
+    /**
+     * Seventh addendum to question 37, point 4 (Z-4a): OK on the paused pill goes back to live and plays
+     * on, behind live and at the live edge («Pausiert · −0:00»), with the remote alone.
+     */
+    @Test
+    fun okOnThePausedPillGoesBackToLive() = okOnThePausedPill(190_000L, "3:10")
+
+    @Test
+    fun okOnThePausedPillAtTheEdgeGoesOnToo() = okOnThePausedPill(0L, "0:00")
+
+    private fun okOnThePausedPill(behind: Long, shown: String) {
+        val events = Events().apply { position = at(behind) }
+        remote.show { LivePlayerScreen(playing.copy(shift = shift.copy(paused = true)), ui, null, events, autoHide = false, now = { 0L }) }
+        remote.ok()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertIsDisplayed()
+        val pill = s(R.string.live_player_pausedPill, shown)
+        compose.onNode(hasTestTag(LivePlayerKeys.TO_LIVE) and hasText(pill)).assertIsDisplayed()
+        // The pill sits right of the buttons: → until it has the focus.
+        repeat(CONTROL_ROW) { if (remote.focusedLabel() != pill) remote.right() }
+        assertEquals(pill, remote.focusedLabel())
+        events.calls.clear()
+        remote.ok()
+        assertEquals(listOf("live"), events.calls)
+        // Back closes the controls, then leaves: no trap.
+        remote.back()
+        compose.onNodeWithTag(LivePlayerKeys.CONTROLS).assertDoesNotExist()
+        assertTrue(backLeaves())
+    }
+
     @Test
     fun aSwitchKeyFromAShiftedPositionAsksAndASecondNewPressSwitches() {
         val events = Events().apply { position = at(12 * MINUTE) }
@@ -456,6 +485,9 @@ class LivePlayerTimeShiftTest {
 
     private companion object {
         const val MINUTE = 60_000L
+
+        /** More than the buttons of the control row. */
+        const val CONTROL_ROW = 8
 
         /** The rewind limit, Unix ms: 30 November 2026, 19:00 UTC. */
         const val START = 1_796_065_200_000L

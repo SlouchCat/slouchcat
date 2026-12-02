@@ -70,6 +70,7 @@ import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.IconAction
 import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.core.browse.live.LiveChannelStatus
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.app.tv.ui.OnRemoteKey
@@ -737,8 +738,10 @@ private fun Banner(channel: LiveChannel, nowNext: LiveChannel?, server: HttpUrl?
             if (recording != null) RecordingSign(stringResource(R.string.live_rec_recording), Modifier.testTag(LivePlayerKeys.RECORDING_SIGN))
             if (channel.status == LiveChannelStatus.Disturbed) StateLine(channel)
         }
-        // A channel without its confirmation does not play: who can change it, in place of Jetzt and Danach.
-        if (channel.status == LiveChannelStatus.NotPermitted) NotPermittedLine() else BannerNowNext(nowNext ?: channel)
+        // A channel without its confirmation or with its source off does not play: who can change it, in
+        // place of Jetzt and Danach.
+        val blocking = channel.status?.takeIf { it.blocks }
+        if (blocking != null) BlockedLine(blocking) else BannerNowNext(nowNext ?: channel)
         if (channel.noAudio == true) Text(stringResource(R.string.live_player_noAudio), style = TvType.body, color = c.tx2)
         if (audioOmitted) Text(stringResource(R.string.live_player_audioOmitted), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(LivePlayerKeys.AUDIO_OMITTED))
         // Stage 4: the buffer is off for now (no room, the location missing): «Zurückspulen ist gerade nicht möglich.»

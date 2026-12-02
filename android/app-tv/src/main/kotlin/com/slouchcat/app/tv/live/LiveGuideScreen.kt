@@ -91,7 +91,8 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveGuideUi
 import com.slouchcat.core.browse.live.ProgrammeTime
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
@@ -388,7 +389,7 @@ fun LiveGuideScreen(
             if (overlay) {
                 val (id, key) = focused ?: (null to "")
                 val switching = key.isEmpty() || segmentsOf[id]?.firstOrNull { it.key == key }?.let(::switches) == true
-                OverlayHint(rows.firstOrNull { it.channel.id == id }?.channel?.takeIf { inGrid && switching && it.notPermitted })
+                OverlayHint(rows.firstOrNull { it.channel.id == id }?.channel?.takeIf { inGrid && switching && it.blocked })
             }
         }
         NumberBox(numbers, rows.map { it.channel }, server, Modifier.align(Alignment.TopEnd).padding(top = TvDimens.safeY, end = TvDimens.safeX).testTag(LiveKeys.NUMBER))
@@ -471,31 +472,32 @@ private fun Preview(rows: List<LiveGuideRow>, segmentsOf: Map<Long, List<Segment
             Text(clockText(now), style = TvType.large, color = c.tx3, maxLines = 1)
         }
         val time = p?.timeAt(now)
-        // A gap counts as what is to come: only a missing confirmation says something there.
+        // A gap counts as what is to come: only a status that blocks says something there.
         val status = row?.channel?.statusAt(time ?: ProgrammeTime.Future)
-        val notPermitted = status == LiveChannelStatus.NotPermitted
+        val blocked = status?.blocks == true
         val meta = when {
             row == null -> ""
-            // A channel without its confirmation does not run: neither «läuft» nor «Sender läuft trotzdem».
+            // A channel without its confirmation or with its source off does not run: neither «läuft»
+            // nor «Sender läuft trotzdem».
             p == null -> listOfNotNull(
                 status?.let { statusShort(it) },
-                stringResource(if (notPermitted) R.string.live_epg_none else R.string.live_epg_noneButPlays),
+                stringResource(if (blocked) R.string.live_epg_none else R.string.live_epg_noneButPlays),
             ).joinToString(stringResource(R.string.format_separator))
             else -> listOfNotNull(
                 status?.let { statusShort(it) },
                 row.channel.name,
                 programmeRange(p),
-                programmeState(p, now).takeUnless { notPermitted && time == ProgrammeTime.Running },
+                programmeState(p, now).takeUnless { blocked && time == ProgrammeTime.Running },
             ).joinToString(stringResource(R.string.format_separator))
         }
         Text(meta, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val text = if (notPermitted && (p == null || description?.isEmpty() == true)) statusText(LiveChannelStatus.NotPermitted) else description.orEmpty()
+        val text = if (status != null && blocked && (p == null || description?.isEmpty() == true)) statusText(status) else description.orEmpty()
         Text(text, style = TvType.small, color = c.tx3, minLines = PREVIEW_LINES, maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * What OK does over the picture. On a channel that waits for its confirmation ([locked]) nothing
+ * What OK does over the picture. On a channel that waits for its confirmation or whose source is off ([locked]) nothing
  * shows what is on now, so where OK switches to it the hint says that alone («OK schaltet SRF 1 ein
  * · Zurück oder Guide schliesst», as the web's `ProgrammeOverlay`); else the general one.
  */
@@ -700,9 +702,10 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
     val p = segment.programme
     val time = p?.timeAt(now)
     val none = stringResource(R.string.live_epg_none)
-    // What is on by the clock does not «run» on a channel that waits for its confirmation: it looks
-    // like one to come. The label says the status the channel column shows (an outage only of what runs).
-    val runs = time == ProgrammeTime.Running && !row.channel.notPermitted
+    // What is on by the clock does not «run» on a channel that waits for its confirmation or whose
+    // source is off: it looks like one to come. The label says the status the channel column shows (an
+    // outage only of what runs).
+    val runs = time == ProgrammeTime.Running && !row.channel.blocked
     val name = listOfNotNull(row.channel.name, row.channel.statusAt(time ?: ProgrammeTime.Future)?.let { statusWord(it) }).joinToString(", ")
     val piece = when {
         p == null -> "$name, $none"
@@ -710,7 +713,7 @@ private fun Cell(row: LiveGuideRow, segment: Segment, now: Long, width: Dp, nowA
         else -> stringResource(R.string.live_guide_cell, name, p.title, programmeRange(p))
     }
     // Like one to come it would promise its details: where OK switches, it says so.
-    val said = if (switches && row.channel.notPermitted) listOf(piece, watchLabel(row.channel)).joinToString(", ") else piece
+    val said = if (switches && row.channel.blocked) listOf(piece, watchLabel(row.channel)).joinToString(", ") else piece
     var focused by remember { mutableStateOf(false) }
     val stripe = GAP_STRIPE
     val progress = if (runs) p.progressAt(now) else null

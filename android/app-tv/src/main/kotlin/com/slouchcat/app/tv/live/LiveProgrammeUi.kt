@@ -68,7 +68,8 @@ import com.slouchcat.core.browse.live.LiveRecordMark
 import com.slouchcat.core.browse.live.LiveSeriesMark
 import com.slouchcat.core.browse.live.ProgrammeTime
 import com.slouchcat.core.browse.live.brief
-import com.slouchcat.core.browse.live.notPermitted
+import com.slouchcat.core.browse.live.blocked
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.statusAt
 import com.slouchcat.core.browse.live.timeAt
@@ -108,9 +109,9 @@ fun programmeImage(server: HttpUrl?, image: com.slouchcat.core.api.generated.mod
  * the channel's own programme, [channel] `null`), title and episode title; OK opens the details.
  * [end]: the actions after the row (a running one: «Einschalten»).
  *
- * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation also of what is
- * to come): the sign and the word, the label says the whole line. Without its confirmation the times
- * stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
+ * The status of [of] ([statusAt]: an outage only of what runs, a missing confirmation or a source
+ * turned off also of what is to come): the sign and the word, the label says the whole line. Without
+ * its confirmation or with its source off the times stay, but nothing «runs». On the channel's own programme what is on by the clock stays marked all
  * the same (`14` 3.15): by the frame and, as the focus covers that, by «Jetzt».
  */
 @Composable
@@ -133,9 +134,9 @@ fun ProgrammeRow(
     val time = programme.timeAt(now)
     val range = programmeRange(programme)
     var focused by remember { mutableStateOf(false) }
-    val notPermitted = of?.notPermitted == true
-    val runs = time == ProgrammeTime.Running && !notPermitted
-    val onWithoutRunning = time == ProgrammeTime.Running && notPermitted && channel == null
+    val blocked = of?.blocked == true
+    val runs = time == ProgrammeTime.Running && !blocked
+    val onWithoutRunning = time == ProgrammeTime.Running && blocked && channel == null
     val status = of?.statusAt(time)
     val said = listOfNotNull(
         range,
@@ -247,11 +248,12 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
             Box(Modifier.fillMaxSize().clip(corner), contentAlignment = Alignment.Center) {
                 val image = programmeImage(server, card.image)
                 if (image != null) {
-                    TvImage(image, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    TvImage(image, Modifier.fillMaxSize().alpha(logoAlpha(card.channel)), contentScale = ContentScale.Crop)
                 } else {
                     val logo = channelLogo(server, card.channel)
-                    if (logo != null) TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.l), contentScale = ContentScale.Fit)
-                    else Text(initials(card.channel.name), style = TvType.h1, color = c.tx2, maxLines = 1)
+                    val dim = Modifier.alpha(logoAlpha(card.channel))
+                    if (logo != null) TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.l).then(dim), contentScale = ContentScale.Fit)
+                    else Text(initials(card.channel.name), style = TvType.h1, color = c.tx2, maxLines = 1, modifier = dim)
                 }
                 Text(
                     listOfNotNull(card.channel.number?.toString(), card.channel.name).joinToString(" "),
@@ -269,8 +271,8 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
         Text(card.title, style = TvType.bodyStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (status == LiveChannelStatus.Disturbed) StateLine(card.channel)
         else Text(line, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (status == LiveChannelStatus.NotPermitted) NotPermittedLine()
-        if (running && status != LiveChannelStatus.NotPermitted) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
+        if (status?.blocks == true) BlockedLine(status)
+        if (running && status?.blocks != true) p.progressAt(now)?.let { ProgressBar(it, TvDimens.Card.Wide) }
     }
 }
 
@@ -328,11 +330,11 @@ fun ProgrammeMenu(
                 programme.subtitle?.let { Text(it, style = TvType.large, color = c.tx, modifier = Modifier.padding(top = TvDimens.s)) }
                 val genres = programme.genres.orEmpty()
                 if (genres.isNotEmpty()) Text(genres.joinToString(stringResource(R.string.format_separator)), style = TvType.small, color = c.tx2, modifier = Modifier.padding(top = TvDimens.xs))
-                // A missing confirmation first; the times above stay, but nothing «runs» there.
+                // A missing confirmation or a source turned off first; the times above stay, but nothing «runs» there.
                 val status = programme.channel.statusAt(time)
-                val notPermitted = status == LiveChannelStatus.NotPermitted
-                val runs = time == ProgrammeTime.Running && !notPermitted
-                if (notPermitted) StatusNote(programme.channel, Modifier.padding(top = TvDimens.s), status)
+                val blocked = status?.blocks == true
+                val runs = time == ProgrammeTime.Running && !blocked
+                if (blocked) StatusNote(programme.channel, Modifier.padding(top = TvDimens.s), status)
                 if (runs || time != ProgrammeTime.Running) {
                     Text(
                         if (time == ProgrammeTime.Past) stringResource(R.string.live_epg_past) else programmeState(p, now),
@@ -349,9 +351,9 @@ fun ProgrammeMenu(
                 val reminded = programme.mine?.reminderId != null
                 TvActions(vertical = true) {
                     // «Einschalten» stays where the server offers it (the state may be old), but for a
-                    // channel that waits for its confirmation it is neither the main button nor the
-                    // first focus: «Senderprogramm» is.
-                    val channelFirst = programme.actions.watch && notPermitted
+                    // channel that waits for its confirmation or whose source is off it is neither the main
+                    // button nor the first focus: «Senderprogramm» is.
+                    val channelFirst = programme.actions.watch && blocked
                     var focusSet = channelFirst
                     fun Modifier.firstFocus(): Modifier = if (!focusSet) {
                         focusSet = true
@@ -364,7 +366,7 @@ fun ProgrammeMenu(
                             stringResource(R.string.live_reminder_switchOn),
                             onClick = { events.onWatch(programme.channel) },
                             icon = SlouchcatIcon.Play.vector,
-                            kind = if (notPermitted) TvButtonKind.Standard else TvButtonKind.Primary,
+                            kind = if (blocked) TvButtonKind.Standard else TvButtonKind.Primary,
                             modifier = Modifier.firstFocus().testTag(ProgrammeKeys.WATCH),
                         )
                     }

@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -84,6 +85,7 @@ interface PlaybackSettingsEvents {
     fun onSoundManual()
     fun onFormat(format: String, on: Boolean)
     fun onChannels(channels: Int)
+    fun onAskBeforeSwitch(on: Boolean)
 }
 
 /** The name of a quality of the device's settings. */
@@ -153,11 +155,12 @@ private val CHANNELS = listOf(2, 6, 8)
 /**
  * «Wiedergabe» (mockup `/settings/playback`, photo `38-settings-playback`): «Bild und Sprache»
  * (quality, audio language, subtitles, subtitle language), «Serien» (next episode, skip intro),
- * «Ton» (automatic, always stereo, formats by hand, with what the TV found). A row opens a menu
- * from the right; a switch saves at once.
+ * «Ton» (automatic, always stereo, formats by hand, with what the TV found), and with the right
+ * [liveTv] «Live-TV» (whether a switch away from a shifted position asks first, on this TV only;
+ * seventh addendum to question 37, point 5). A row opens a menu from the right; a switch saves at once.
  */
 @Composable
-fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSettingsEvents, profileName: String?) {
+fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSettingsEvents, profileName: String?, liveTv: Boolean = false) {
     val focus = rememberFocusMemory()
     val device = state.device
     Column(Modifier.fillMaxSize().tvPage().verticalScroll(rememberScrollState()).padding(bottom = B.Bottom)) {
@@ -194,6 +197,16 @@ fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSetti
                     SwitchRow(soundName(format), null, format in audio.formats, { on -> events.onFormat(format, on) }, Modifier.focusKey(focus, "format-$format"))
                 }
                 ValueRow(stringResource(R.string.tv_playback_channels), channelLayout(audio.channels), { events.onMenu(PlaybackMenu.Channels) }, Modifier.focusKey(focus, "channels"))
+            }
+            if (liveTv) {
+                Section(stringResource(R.string.settings_playback_live_title))
+                SwitchRow(
+                    stringResource(R.string.settings_playback_live_askBeforeSwitch),
+                    stringResource(R.string.settings_playback_live_thisDevice),
+                    state.askBeforeSwitch,
+                    events::onAskBeforeSwitch,
+                    Modifier.focusKey(focus, ASK_BEFORE_SWITCH).testTag(PlaybackKeys.ASK_BEFORE_SWITCH),
+                )
             }
             Help(stringResource(R.string.tv_playback_deviceNote))
         }
@@ -408,5 +421,11 @@ private fun Menu(menu: PlaybackMenu, state: PlaybackSettingsUiState, events: Pla
     }
 }
 
+/** Test tags of the page. */
+object PlaybackKeys {
+    const val ASK_BEFORE_SWITCH = "playback-ask-before-switch"
+}
+
 private const val QUALITY = "quality"
+private const val ASK_BEFORE_SWITCH = "ask-before-switch"
 private const val SOUND_AUTO = "sound-auto"
