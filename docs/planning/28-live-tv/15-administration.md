@@ -307,6 +307,7 @@ als `Notice` info, zuklappbar.
 | Letzte Aktualisierung | «heute 06:00 · in Ordnung» bzw. «heute 05:00 · fehlgeschlagen» (`StatusDot`) |
 | Nächste | «morgen 06:00» bzw. «nur von Hand» |
 | Vorladen | «an» oder «aus»: Schalter «Vorladen für Sender dieser Quelle» (ab Stufe 3; ab Werk aus; E-28-02 (b), E-28-29 (b)); geändert wird er in LA-03 Schritt 5 oder in LA-09 Abschnitt «Quellen» |
+| Schnittstelle | «Schnittstelle fehlt», wenn die Quelle ein bestätigtes UDP-, RTP- oder Multicast-Ziel und keine Schnittstelle hat (siebter Nachtrag zu Frage 37, Punkt 8; Regel im Server, Feld `LiveSource.interfaceMissing`, Auslegung der Bau-Session Z-8a); der Schalter «Aktiv» der Zeile ist dann gesperrt und nennt den Grund |
 | Abzeichen | «vorsorglicher Empfang ruht bis 20:28» (ab Stufe 3, nur wenn er ruht), «Ein-Strom-Betrieb» (Muster B), «2 feste Ziele im Heimnetz» (ab Stufe H) |
 | Aktionen | «Jetzt aktualisieren» · «Testen» · Menü ⋯ («Bearbeiten», «Letzter Import», «Entfernen») |
 
@@ -418,7 +419,7 @@ dürfen einzeln erscheinen, `12` 4.5) und rät für einen wartenden Port: jedes 
 Einträge liegen, entziehen und mit einem Portbereich neu eintragen, der die Ports umfasst. Welche Netze das sind,
 zeigt Slouchcat nicht, im Zweifel alle. Fehlt bei UDP- oder RTP-Zielen die Schnittstelle,
 steht ein eigener Hinweis da, und der Aufklapper ist offen (ohne Schnittstelle empfängt die Quelle nichts über
-UDP, RTP oder Multicast; ADR 0050, S-13). **Laut Konzept** (`04` 5.1, T-29, `12` SM-47) verbindet jede Änderung der
+UDP, RTP oder Multicast; ADR 0050, S-13). **Siebter Nachtrag zu Frage 37, Punkt 8 (S-13 erledigt):** Der Kopf von LA-03 und die Zeile in LA-02 zeigen «Schnittstelle fehlt», der Schalter «Aktiv» ist gesperrt, und `createLiveSource` und `updateLiveSource` antworten beim Einschalten mit 422 `interface_missing` am Feld `enabled` (Auslegung Z-8b: nur wenn der Schreibvorgang Einschalten, Ziele oder Schnittstelle ändert; eine schon eingeschaltete Quelle bleibt an, zeigt aber den Hinweis; Text «Wähle zuerst eine Schnittstelle. Ohne Schnittstelle empfängt die Quelle nichts über UDP, RTP oder Multicast.»). Auslegung Z-8c: Im Assistenten verlangt «Quelle speichern und Sender übernehmen» die Schnittstelle, sobald ein UDP-Ziel bestätigt ist. **Laut Konzept** (`04` 5.1, T-29, `12` SM-47) verbindet jede Änderung der
 Ziele die laufenden Empfänger der Quelle einmal neu, auch ein zusätzliches Ziel.
 Der grosse Hinweis in LA-02 und LA-03 erscheint, wenn mindestens ein und mindestens die Hälfte der Sender der
 Quelle «nicht freigegeben» sind (`LiveSource.notPermittedAttention`, dieselbe Regel wie `source_not_permitted` in
@@ -537,7 +538,7 @@ Freigeben auf, wenn die Quelle jetzt noch gesperrte Einträge hat (Auslegungen d
 LA-03), «Nummern vergeben …» (1b). Reiter Sender · Gruppen · Duplikate (Zahl: «Duplikate 7»).
 
 Werkzeugleiste: `SearchField` (Name, Nummer, Name in der Quelle), `FacetSelect` **Zustand** (Alle ·
-Aktiv · Inaktiv · Neu · Gestört · Verschwunden · Ohne Quelle · Ziel nicht freigegeben), **Quelle**,
+Aktiv · Inaktiv · Neu · Gestört · Verschwunden · Ohne Quelle · Ziel nicht freigegeben · Quelle ausgeschaltet), **Quelle**,
 **Gruppe**, **Land**, **Sprache**, **Kategorie**, **EPG** (zugeordnet · unsicher · fehlt), **Empfang**
 (Standard · dauerhaft · automatisch · bei Bedarf · Zeitplan; ab Stufe 3). `ActiveFilters`. Filter im URL.
 
@@ -554,7 +555,7 @@ Aktiv · Inaktiv · Neu · Gestört · Verschwunden · Ohne Quelle · Ziel nicht
 | Quellen | «2 (aktiv: Kabelanbieter Schweiz)» |
 | EPG | «zugeordnet» / «unsicher» / «fehlt» |
 | Empfang | «Dauerhaft» / «Standard (bei Bedarf)» (ab Stufe 3) |
-| Zustand | `StatusDot` «Verfügbar» / «Gestört seit 20:12» / «Verschwunden seit 26.11.» / «Ziel im Heimnetz nicht freigegeben» |
+| Zustand | `StatusDot` «Verfügbar» / «Gestört seit 20:12» / «Verschwunden seit 26.11.» / «Ziel im Heimnetz nicht freigegeben» / «Quelle ausgeschaltet» (siebter Nachtrag zu Frage 37, Punkt 7; `AdminLiveChannelStatus` `source_off`) |
 | Aktiv | `Switch` |
 
 Sortierung: Nummer (Vorgabe), Name, Zustand. Klick auf die Zeile = LA-06.
@@ -565,6 +566,8 @@ denselben Text. Er findet nur Sender, bei denen alle vorhandenen Ströme auf ein
 (`AdminLiveChannelStatus` `not_permitted`). Ein Sender mit einem gesperrten und einem laufenden Strom ist
 «Verfügbar»; seine Zeile zählt die gesperrten Ströme («1 Stream nicht freigegeben»), und LA-06 zeigt den Zustand
 jedes Stroms (ADR 0050, `model.LiveHealthOf`).
+
+**Zustand «Quelle ausgeschaltet» (siebter Nachtrag zu Frage 37, Punkt 7):** Marcos Wort: ist die einzige Quelle eines Senders ausgeschaltet, steht «Quelle ausgeschaltet». Auslegung der Bau-Session Z-7a: Der Zustand gilt, wenn der eingeschaltete, nicht verschwundene Sender mindestens einen vorhandenen Strom hat und jeder vorhandene Strom zu einer ausgeschalteten Quelle gehört; gemischte Fälle bleiben wie gebaut. Rang in der Verwaltung: Verschwunden > Ohne Quelle > Neu > Inaktiv > Quelle ausgeschaltet > Gestört und Ziel nicht freigegeben > Verfügbar. Der Filter «Quelle ausgeschaltet» und die Zahl in `counts.byStatus` (Schlüssel `source_off`) gehören dazu; LA-06 nennt den Zustand im Kopf. Das Einschalten der Quelle bleibt möglich (Z-7c).
 
 **Aktiv-Schalter aus** (`04` T-29): Der Sender ist sofort für alles Neue unsichtbar; laufende
 Wiedergaben und Aufnahmen laufen weiter. Läuft gerade etwas, öffnet sich ein kleiner Dialog: «SRF zwei

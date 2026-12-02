@@ -417,7 +417,7 @@ zwischen (R − s) ÷ s und R ÷ s Segmente, abgerundet). Ein fertiges Segment b
 | 4 s | 4 s | 16 s | 3 bis 4 | 12 s | 16,5 MB | trägt |
 | 6 s | 6 s | 24 s | 3 bis 4 | 18 s | 24,7 MB | trägt |
 | 8 s | 8 s | 30 s (Konstante) | 2 bis 3 | 22 s | 30,9 MB | **eingeschränkt:** zwei Segmente sicher, das dritte zeitweise schon angeschnitten |
-| 12 s | 12 s | 30 s (Konstante) | 1 bis 2 | 18 s | 30,9 MB | **trägt nicht** |
+| 12 s | 12 s | 30 s (Konstante) | 1 bis 2 | 18 s | 30,9 MB | **trägt nicht voll:** ein bis zwei Segmente, mit dem Abstand der Liste (halbe Zieldauer) eines; mit Sperre Umwandlung, ohne Sperre Direktweg bis 12 s, darüber nicht abspielbar (siebter Nachtrag zu Frage 37, Punkt 9; Auslegung der Bau-Session nach Review M-1 und M-2: bis 12 Sekunden, `hub.NewestHeld`) |
 
 Daraus drei Bereiche, und was in jedem gilt:
 
@@ -425,11 +425,11 @@ Daraus drei Bereiche, und was in jedem gilt:
 |---|---|
 | bis 7,5 s | Direktweg aus dem Ring, drei Segmente plus das laufende. |
 | über 7,5 bis 10 s | Direktweg aus dem Ring mit **zwei** sicheren Segmenten. Nach Rechnung spielbar, aber ohne Reserve: Ein Player, der zwei Segmente vor dem Listenende beginnt (hls.js mit `liveSyncDurationCount` 2), steht am Rand. Ob es ohne Stocken trägt, ist zu messen (M-3, M-4); bis dahin gilt es als **nicht zugesichert**, und die Verwaltung kennzeichnet den Sender «lange Bildgruppen». |
-| über 10 s | **Kein Direktweg aus dem Ring.** Eine Sitzung ohne Sitzungspuffer bekommt eine Bild-Umwandlung, die Segmente im Raster von 2 Sekunden erzeugt (`04` Abschnitt 7.6); fehlen die Einheiten oder die Sperre des Prozesses, meldet sie «auf diesem Server nicht abspielbar». Mit Sitzungspuffer (Recht «Timeshift», ab Stufe 4) läuft der Sender im Original, weil die Segmente dann vom Datenträger kommen. |
+| über 10 s | **Seit dem siebten Nachtrag zu Frage 37 (Punkt 9):** Mit wirksamer Sperre bekommt eine Sitzung ohne Sitzungspuffer eine Bild-Umwandlung, die Segmente im Raster von 2 Sekunden erzeugt (`04` Abschnitt 7.6). **Ohne wirksame Sperre spielt der Server im Direktweg aus dem Ring**, solange der Ring das neueste vollständige Segment mit einem Abstand von einer halben Zieldauer hält (2 × Segment + Zieldauer/2 ≤ 30 s, also bis 12 Sekunden), statt «auf diesem Server nicht abspielbar» zu melden; die Liste nennt nur Segmente mit diesem Abstand. Längere Segmente lehnt der Server ohne Sperre weiter ab (Auslegung der Bau-Session nach Review M-1 und M-2: bis 12 Sekunden, `hub.NewestHeld`); die übrigen Gründe der Umwandlung (Höhe, Bitrate, Qualität) lehnen ohne Sperre weiter ab (Auslegung der Bau-Session Z-9a; X-1: die Ringlänge bleibt nach `04` T-7). Mit Sitzungspuffer (Recht «Timeshift», ab Stufe 4) läuft der Sender im Original, weil die Segmente dann vom Datenträger kommen. |
 
-Ehrlich gesagt heisst das: **Ab einer Bildgruppe von mehr als 10 Sekunden läuft ein Sender für Zuschauer nur
-noch mit Umwandlung oder mit Sitzungspuffer;** ruckelfrei im Original ohne Sitzungspuffer ist er nicht zu
-haben. Bei Bildgruppen über 30 Sekunden passt keine ganze mehr in den Ring; für die Aufnahme ist das ohne
+Ehrlich gesagt heisst das: **Ab einer Bildgruppe von mehr als 10 Sekunden läuft ein Sender für Zuschauer mit
+Umwandlung oder mit Sitzungspuffer wie vorgesehen; ohne wirksame Sperre läuft er im Direktweg mit knappem
+Fenster** (ein bis zwei Segmente; Stocken in hls.js und Media3 nicht gemessen). Bei Bildgruppen über 30 Sekunden passt keine ganze mehr in den Ring; für die Aufnahme ist das ohne
 Belang (sie schreibt fortlaufend mit), für Zuschauer gilt die letzte Zeile. Wie oft das bei deinen Quellen
 vorkommt, weiss erst M-2; `13` nennt für Internet-Quellen eine Spanne von 1 bis 10 Sekunden (Annahme). Der
 Client braucht dafür genug Bandbreite: Ein Segment von 10 Sekunden bei 8 Mbit/s sind 10 MB; bei 10 Mbit/s im
@@ -604,7 +604,7 @@ Go baut die Liste je Anfrage (Muster gebaut: `server/internal/radio/playlist.go:
 | Merkmal | Festlegung |
 |---|---|
 | Fenster **mit** wirksamem Recht «Timeshift» (Stufe 4) | von der Rückspulgrenze (3.7) bis zum neuesten vollständigen Segment, aus dem Sitzungspuffer; höchstens die Höchstdauer der Verwaltung (`03` DR-07: Vorgabe 60 Minuten). |
-| Fenster **ohne** Sitzungspuffer (ohne Recht «Timeshift», und für alle in den Stufen 1 bis 3) | die **drei neuesten** vollständigen Segmente, direkt aus dem Ring; in den ersten Sekunden dazu der Anlauf. Ältere Segmente: 404. Der Ring ist dafür bemessen (3.6): Bis zu Segmenten von 7,5 Sekunden hält er alle drei, bis 10 Sekunden zwei; darüber läuft die Sitzung über eine Umwandlung. Drei Segmente sind das Mindeste, was hls.js und Media3 zum Spielen brauchen (M-3, M-4). Für native Apple-Player sind drei eine bewusste Abweichung von Apples Vorgabe «mindestens sechs»; verlangt M-5 es, bekommen sie bis zu sechs, soweit der Ring sie hält (O-28). Kein Sitzungspuffer, keine Datei. |
+| Fenster **ohne** Sitzungspuffer (ohne Recht «Timeshift», und für alle in den Stufen 1 bis 3) | die **drei neuesten** vollständigen Segmente, direkt aus dem Ring; in den ersten Sekunden dazu der Anlauf. Ältere Segmente: 404. Der Ring ist dafür bemessen (3.6): Bis zu Segmenten von 7,5 Sekunden hält er alle drei, bis 10 Sekunden zwei; darüber läuft die Sitzung mit Sperre über eine Umwandlung, ohne Sperre bis 12 Sekunden im Direktweg mit dem neuesten vollständigen Segment, darüber nicht abspielbar (siebter Nachtrag zu Frage 37, Punkt 9; Auslegung der Bau-Session nach Review M-1 und M-2: bis 12 Sekunden, `hub.NewestHeld`). Drei Segmente sind das Mindeste, was hls.js und Media3 zum Spielen brauchen (M-3, M-4). Für native Apple-Player sind drei eine bewusste Abweichung von Apples Vorgabe «mindestens sechs»; verlangt M-5 es, bekommen sie bis zu sechs, soweit der Ring sie hält (O-28). Kein Sitzungspuffer, keine Datei. |
 | Segmentgrenzen, Direktweg | an Keyframes der Quelle; aufeinanderfolgende Bildgruppen werden zusammengefasst, bis ein Segment mindestens 2 Sekunden lang ist (Annahme). Eine Obergrenze gibt es nicht: Eine Bildgruppe wird nie geteilt. Fassung 3 nannte «höchstens 10 Sekunden»; das konnte der Server bei längeren Bildgruppen gar nicht einhalten. Was bei Segmenten über 10 Sekunden gilt, steht in 3.6. |
 | Zieldauer der Liste | Nach RFC 8216 darf sich die Zieldauer einer Liste nicht ändern, und kein Segment darf sie (gerundet) überschreiten. Der Server speichert je Sender die **grösste beobachtete Segmentdauer** und setzt die Zieldauer auf diesen Wert, aufgerundet, mindestens 2. Sie steht fest für die ganze Ausgabe-Generation. Erscheint ein längeres Segment, beginnt eine neue Ausgabe-Generation (neue Liste, Diskontinuität), und der gespeicherte Wert steigt. Folge für native Player: Die Startregel (drei Zieldauern vor dem Listenende) rechnet mit diesem Wert (M-5). Mit Umwandlung ist die Zieldauer 2 Sekunden. |
 | Segmentgrenzen, Umwandlung | festes Raster von 2 Sekunden, verankert am Beginn des Zeitabschnitts; FFmpeg setzt an jeder Rastergrenze einen Keyframe. |
@@ -689,7 +689,7 @@ Bildgruppe wartet. Ohne Beleg wird es nicht gebaut.
 **Lange Bildgruppen kippen auch Fall 1.** Die günstige Summe setzt ein erstes Segment unter 2 MB voraus. Bei
 einer Bildgruppe von 10 Sekunden ist das erste Segment 10 MB gross: 0,8 Sekunden bei 100 Mbit/s, 2,7 Sekunden
 bei 30 Mbit/s. Auf solchen Sendern ist der Zielwert «bereits empfangen unter 1 Sekunde» im WLAN nicht
-erreichbar, auch wenn der Sender läuft; über 10 Sekunden kommt die Umwandlung dazu (3.6), und es gilt Fall 4.
+erreichbar, auch wenn der Sender läuft; über 10 Sekunden kommt die Umwandlung dazu (3.6; ohne Sperre der Direktweg), und es gilt Fall 4.
 
 ### 5.3 Die Seite des Players
 

@@ -44,6 +44,17 @@ export const Disturbed: Story = {
   args: { status: { kind: 'disturbed', label: 'Gestört', text: 'Gerade nicht erreichbar' } },
 };
 
+/** Every source is off (contract 1.54.0): the word, who can change it, the logo dimmed. */
+export const SourceOff: Story = {
+  args: {
+    status: {
+      kind: 'sourceOff',
+      label: 'Ausgeschaltet',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};
+
 /** A missing confirmation, not an outage (contract 1.50.0): a lock, no warning colour. */
 export const NotPermitted: Story = {
   args: {

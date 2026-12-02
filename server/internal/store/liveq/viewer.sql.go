@@ -60,7 +60,11 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
                         AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
                       ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
                                     WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
-                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state,
+       (SELECT count(*) FROM live_channel_streams s
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL) AS present_streams,
+       (SELECT count(*) FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1) AS present_on
 FROM live_visible_channels c
 WHERE c.id = ?2
 `
@@ -71,18 +75,20 @@ type GetLiveVisibleChannelParams struct {
 }
 
 type GetLiveVisibleChannelRow struct {
-	ID          int64
-	Name        string
-	NameNorm    string
-	SortKey     string
-	Number      sql.NullInt64
-	Country     sql.NullString
-	Language    sql.NullString
-	NoAudio     int64
-	NoVideo     int64
-	LogoState   string
-	LogoHash    sql.NullString
-	StreamState string
+	ID             int64
+	Name           string
+	NameNorm       string
+	SortKey        string
+	Number         sql.NullInt64
+	Country        sql.NullString
+	Language       sql.NullString
+	NoAudio        int64
+	NoVideo        int64
+	LogoState      string
+	LogoHash       sql.NullString
+	StreamState    string
+	PresentStreams int64
+	PresentOn      int64
 }
 
 func (q *Queries) GetLiveVisibleChannel(ctx context.Context, arg GetLiveVisibleChannelParams) (GetLiveVisibleChannelRow, error) {
@@ -101,6 +107,8 @@ func (q *Queries) GetLiveVisibleChannel(ctx context.Context, arg GetLiveVisibleC
 		&i.LogoState,
 		&i.LogoHash,
 		&i.StreamState,
+		&i.PresentStreams,
+		&i.PresentOn,
 	)
 	return i, err
 }
@@ -273,23 +281,29 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
                         AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
                       ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
                                     WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
-                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state,
+       (SELECT count(*) FROM live_channel_streams s
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL) AS present_streams,
+       (SELECT count(*) FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1) AS present_on
 FROM live_visible_channels c
 `
 
 type ListLiveVisibleChannelsRow struct {
-	ID          int64
-	Name        string
-	NameNorm    string
-	SortKey     string
-	Number      sql.NullInt64
-	Country     sql.NullString
-	Language    sql.NullString
-	NoAudio     int64
-	NoVideo     int64
-	LogoState   string
-	LogoHash    sql.NullString
-	StreamState string
+	ID             int64
+	Name           string
+	NameNorm       string
+	SortKey        string
+	Number         sql.NullInt64
+	Country        sql.NullString
+	Language       sql.NullString
+	NoAudio        int64
+	NoVideo        int64
+	LogoState      string
+	LogoHash       sql.NullString
+	StreamState    string
+	PresentStreams int64
+	PresentOn      int64
 }
 
 // The viewers of live TV (package store/liveq, concept 28, 07-datenmodell.md 5.1, 5.2; 08 3.2;
@@ -302,7 +316,9 @@ type ListLiveVisibleChannelsRow struct {
 // entry counts when it is present, its source is on and its access is there: no_access is a JSON
 // array of the sources without it (catalog.SourcesWithoutAccess), v0: the placeholder of a backup
 // without secrets. The first entry the server connects to decides; local_not_allowed only when
-// every entry that counts is. The list is filtered and paged in memory.
+// every entry that counts is. present_streams and present_on count the present entries and those of
+// a source that is on: model.LiveSourcesOff decides source_off from them (contract 1.54.0). The list
+// is filtered and paged in memory.
 func (q *Queries) ListLiveVisibleChannels(ctx context.Context, noAccess string) ([]ListLiveVisibleChannelsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveVisibleChannels, noAccess)
 	if err != nil {
@@ -325,6 +341,8 @@ func (q *Queries) ListLiveVisibleChannels(ctx context.Context, noAccess string) 
 			&i.LogoState,
 			&i.LogoHash,
 			&i.StreamState,
+			&i.PresentStreams,
+			&i.PresentOn,
 		); err != nil {
 			return nil, err
 		}

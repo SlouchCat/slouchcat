@@ -22,6 +22,7 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  blocksPlay,
   Button,
   ButtonLink,
   ChannelNumberEntry,
@@ -777,9 +778,7 @@ export function LivePlayerPage() {
         ]
       : [
           {
-            text: t(
-              bannerStatus?.kind === 'notPermitted' ? 'live.epg.none' : 'live.epg.noneButPlays',
-            ),
+            text: t(blocksPlay(bannerStatus) ? 'live.epg.none' : 'live.epg.noneButPlays'),
           },
         ];
   const errorText = (() => {
@@ -805,6 +804,15 @@ export function LivePlayerPage() {
     }
   })();
   const errorKind = snapshot.error?.kind;
+  // Every source of the channel is off (contract 1.54.0, review of the seventh addendum M1): the
+  // start ends as the server ends it (Z-7c), and the page says why from the channel's state, as
+  // for «Noch nicht freigegeben», instead of «nicht erreichbar»; nothing to try again. Only words
+  // of the state the server sent, no rule of the client (rule 12).
+  const tunedStatus = channel ? channelStatus(t, shownChannel(snapshot, channel)) : undefined;
+  const sourceOff =
+    tunedStatus?.kind === 'sourceOff' && (errorKind === 'unreachable' || errorKind === 'failed')
+      ? tunedStatus
+      : undefined;
   const canAdminister = session.account.role === 'admin' && session.profile.isPrimary;
   const otherChannel =
     errorKind &&
@@ -818,7 +826,9 @@ export function LivePlayerPage() {
       'unsupported',
     ].includes(errorKind);
   const canRetry =
-    errorKind && ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
+    !sourceOff &&
+    errorKind &&
+    ['unreachable', 'sourceRefused', 'busy', 'failed'].includes(errorKind);
 
   const onToolbarKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -845,9 +855,12 @@ export function LivePlayerPage() {
     phase !== 'live' ||
     audioOpen ||
     qualityOpen;
-  // Without a buffer only how far the programme is (4.7).
+  // Without a buffer only how far the programme is (4.7); on a channel nobody can watch (not
+  // allowed, or every source off) nothing runs, so no progress either (14 section 16, Z-7b).
   const progress =
-    airing?.now && !shiftable ? progressOf(airing.now.start, airing.now.stop, wall) : undefined;
+    airing?.now && !shiftable && !blocksPlay(tunedStatus)
+      ? progressOf(airing.now.start, airing.now.stop, wall)
+      : undefined;
 
   return (
     // Any pointer input shows the controls, as in the video player; the keys do the same above.
@@ -934,9 +947,13 @@ export function LivePlayerPage() {
               name={channel.name}
               logoUrl={channelLogo(channel, 'w256')}
               lines={[]}
+              // Its logo greyed as everywhere; the sentence below says the state (review M1).
+              dimmed={sourceOff !== undefined}
             />
           )}
-          <p>{errorText}</p>
+          <p>
+            {sourceOff ? [sourceOff.label, sourceOff.text].join(t('format.separator')) : errorText}
+          </p>
           <div className={styles.actions}>
             {canRetry && (
               <Button variant="primary" icon="refresh" onPress={() => controller.retry()}>
@@ -952,7 +969,7 @@ export function LivePlayerPage() {
                 {t('live.errors.otherChannel')}
               </Button>
             )}
-            {errorKind === 'notPermitted' && canAdminister && (
+            {(errorKind === 'notPermitted' || sourceOff) && canAdminister && (
               // Who may open the administration gets the way there; the server decides (12).
               <ButtonLink href={paths.adminLiveSources} variant="secondary" icon="settings">
                 {t('live.errors.manageSources')}
@@ -1194,8 +1211,8 @@ export function LivePlayerPage() {
               <span className={styles.wideLabel}>{t('live.player.channelButton')}</span>
               <Icon name="chevronRight" size="sm" />
             </Button>
-            {/* Nothing is live beside an error or the lock of the channel it switches to. */}
-            {phase !== 'error' && bannerStatus?.kind !== 'notPermitted' && (
+            {/* Nothing is live beside an error, the lock or «Ausgeschaltet» of the channel it switches to. */}
+            {phase !== 'error' && !blocksPlay(bannerStatus) && (
               <>
                 <span className={styles.separator} aria-hidden="true" />
                 {position && (paused || position.behind > 0) ? (

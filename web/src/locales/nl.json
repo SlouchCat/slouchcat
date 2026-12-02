@@ -1012,6 +1012,7 @@
       "roots_required": "Minimaal één map is vereist.",
       "provider_not_searchable": "Deze bron kan hier niet worden doorzocht.",
       "local_address": "Dit adres staat in het lokale netwerk. Ook eigen zenders moeten via internet bereikbaar zijn.",
+      "interface_missing": "Kies eerst een interface. Zonder interface ontvangt de bron niets via UDP, RTP of multicast.",
       "not_own": "Dit kan alleen bij eigen zenders worden gewijzigd.",
       "not_matched": "Dit luisterboek is niet aan een bron gekoppeld.",
       "not_found": "De bron heeft zo’n item niet.",
@@ -2707,6 +2708,9 @@
           "failed": "mislukt",
           "held": "tegengehouden"
         },
+        "interfaceMissing": "Interface ontbreekt",
+        "enabled": "Actief",
+        "enabledLabel": "{{name}} actief",
         "progress": "bezig… {{done}} van {{total}} items",
         "singleStream": "Modus met één verbinding",
         "accessCheck": "Toegang controleren",
@@ -3098,7 +3102,8 @@
           "no_source": "Zonder bron",
           "inactive": "Inactief",
           "new": "Nieuw",
-          "not_permitted": "Doel in het thuisnetwerk niet toegestaan"
+          "not_permitted": "Doel in het thuisnetwerk niet toegestaan",
+          "source_off": "Bron uitgeschakeld"
         },
         "statusSince": {
           "disturbed": "Gestoord sinds {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Wissen",
         "done": "Seriegeheugen gewist."
       },
+      "live": {
+        "title": "Live-tv",
+        "askBeforeSwitch": "Vragen voordat je met timeshift van zender wisselt",
+        "thisDevice": "Geldt alleen op dit apparaat."
+      },
       "notifications": {
         "title": "Meldingen",
         "body": "Of nieuwe afleveringen, uitnodigingen en mededelingen ook per e-mail, Web Push of Telegram komen, stel je voor het hele account in op een eigen pagina.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Gestoord",
       "notPermitted": "Nog niet toegestaan",
       "notPermittedText": "Geldt voor alle profielen. De serverbeheerder kan dit wijzigen.",
+      "sourceOff": "Uitgeschakeld",
       "noAudio": "Geen geluid",
       "noVideo": "Alleen geluid",
       "groupHead_one": "{{group}} · {{count, number}} zender",

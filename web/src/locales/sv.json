@@ -1012,6 +1012,7 @@
       "roots_required": "Minst en mapp krävs.",
       "provider_not_searchable": "Den här källan kan inte sökas här.",
       "local_address": "Den här adressen finns i det lokala nätverket. Egna stationer måste gå att nå via internet också.",
+      "interface_missing": "Välj ett gränssnitt först. Utan gränssnitt tar källan inte emot något via UDP, RTP eller multicast.",
       "not_own": "Bara en egen station kan ändra detta.",
       "not_matched": "Den här ljudboken är inte matchad mot någon källa.",
       "not_found": "Källan har ingen sådan post.",
@@ -2707,6 +2708,9 @@
           "failed": "misslyckades",
           "held": "tillbakahållen"
         },
+        "interfaceMissing": "Gränssnitt saknas",
+        "enabled": "Aktiverad",
+        "enabledLabel": "{{name}} aktiverad",
         "progress": "pågår… {{done}} av {{total}} poster",
         "singleStream": "Läge med en anslutning",
         "accessCheck": "Kontrollera åtkomst",
@@ -3098,7 +3102,8 @@
           "no_source": "Utan källa",
           "inactive": "Avaktiverad",
           "new": "Ny",
-          "not_permitted": "Mål i hemnätverket är inte tillåtet"
+          "not_permitted": "Mål i hemnätverket är inte tillåtet",
+          "source_off": "Källa avstängd"
         },
         "statusSince": {
           "disturbed": "Störd sedan {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Nollställ",
         "done": "Serieminnet har nollställts."
       },
+      "live": {
+        "title": "Live-tv",
+        "askBeforeSwitch": "Fråga innan kanalbyte med tidsförskjutning",
+        "thisDevice": "Gäller bara på den här enheten."
+      },
       "notifications": {
         "title": "Aviseringar",
         "body": "Om nya avsnitt, inbjudningar och meddelanden också kommer via e-post, Web Push eller Telegram ställs in för hela kontot på en egen sida.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Störd",
       "notPermitted": "Inte tillåten än",
       "notPermittedText": "Gäller alla profiler. Serveradministratören kan ändra det.",
+      "sourceOff": "Avstängd",
       "noAudio": "Inget ljud",
       "noVideo": "Bara ljud",
       "groupHead_one": "{{group}} · {{count, number}} kanal",

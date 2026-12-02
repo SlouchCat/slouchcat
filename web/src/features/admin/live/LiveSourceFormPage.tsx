@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { FactList, Notice, SelectField, Skeleton, Text, TextLink } from '@/ui';
 import {
   AdminPage,
+  afterRender,
   AriaButton,
   BandPanel,
   ConfirmDialog,
@@ -35,6 +36,7 @@ import {
   focusFold,
   hasNewTargets,
   hostOf,
+  interfaceRefused,
   listFromInternet,
   localScheme,
   missesInterface,
@@ -64,6 +66,12 @@ import {
 } from './queries';
 import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
+import {
+  enableLocked,
+  InterfaceMissing,
+  SourceEnabledSwitch,
+  useSourceEnabled,
+} from './SourceEnabled';
 import {
   AccessFields,
   AddressFields,
@@ -165,12 +173,14 @@ function NewSource() {
   const index = steps.indexOf(step);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
-  // Back to step 2a: the focus goes to the target the test named, else to the heading of 2a.
-  const jump = useRef<'field' | 'heading' | null>(null);
+  // Back to step 2a: the focus goes to the target the test named, else to the heading of 2a, or
+  // to the interface the server asked for (S-13, Z-8c).
+  const jump = useRef<'field' | 'heading' | 'interface' | null>(null);
   const targetsHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // The focus goes to the step's heading after a change of step, not when the page opens.
     if (jump.current === 'heading') targetsHeading.current?.focus();
+    else if (jump.current === 'interface') focusInterface();
     else if (jump.current === null && moved.current) heading.current?.focus();
     jump.current = null;
   }, [step]);
@@ -223,7 +233,18 @@ function NewSource() {
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.all });
       setCreated(source.id);
     },
+    // Z-8c: «Quelle speichern und Sender übernehmen» needs the interface once a UDP target is
+    // confirmed; the server says so (422 `enabled: interface_missing`), the form goes back to
+    // step 2a and its field.
+    onError: (error) => {
+      if (!interfaceRefused(error)) return;
+      setInterfaceAsked(true);
+      setTargetsShown(true);
+      jump.current = 'interface';
+      go('address');
+    },
   });
+  const [interfaceAsked, setInterfaceAsked] = useState(false);
   // Leaves once the guard of unsaved input knows the source is stored; the new source stands
   // open in the list (eben Angelegtes ist offen).
   const [created, setCreated] = useState<number>();
@@ -345,6 +366,7 @@ function NewSource() {
                 previewRows={previewRows}
                 prefill={prefill?.value}
                 showUnconfirmed={targetsUnconfirmed}
+                refused={interfaceAsked}
               />
             </section>
           )}
@@ -713,9 +735,20 @@ function EditSource({ source }: { source: LiveSource }) {
       if (anythingWaits(next) && !anythingWaits(source)) setTargetsOpen(true);
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.sources });
     },
-    // A changed number of viewers: the source anew, so the question names the new number.
-    onError: () => queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey }),
+    // A changed number of viewers: the source anew, so the question names the new number. A
+    // source that stays on needs its interface with a confirmed UDP target (S-13): the fold with
+    // the field opens, and the focus goes there.
+    onError: async (error) => {
+      if (interfaceRefused(error)) {
+        setTargetsOpen(true);
+        await afterRender();
+        focusInterface();
+      }
+      await queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey });
+    },
   });
+  // «Aktiv» at once, as in LA-02 and as «Aktiv» of a channel in LA-06; the draft stays.
+  const enabled = useSourceEnabled({ onDone: (text) => setMessage(text) });
   const [asking, setAsking] = useState(false);
   // «Ziele im Heimnetz» opens for a jump link (`#heimnetz`, «Diese Ziele freigeben»), when its new
   // targets wait for the confirmation, when something waits for one, also entries of channels that
@@ -724,6 +757,7 @@ function EditSource({ source }: { source: LiveSource }) {
   const [targetsOpen, setTargetsOpen] = useState(
     () =>
       window.location.hash === `#${TARGETS_ID}` ||
+      window.location.hash === `#${INTERFACE_ID}` ||
       anythingWaits(source) ||
       sourceMissesInterface(source),
   );
@@ -752,6 +786,16 @@ function EditSource({ source }: { source: LiveSource }) {
   useEffect(() => {
     const asked = window.location.hash.slice(1);
     if (asked === TARGETS_ID || asked === PRELOAD_ID) focusFold(asked);
+    else if (asked === INTERFACE_ID) void afterRender().then(focusInterface);
+    // The reason in the head links to the field (`#schnittstelle`): the fold opens, the focus goes
+    // to the field, also when the page is already open.
+    const onHash = () => {
+      if (window.location.hash.slice(1) !== INTERFACE_ID) return;
+      setTargetsOpen(true);
+      void afterRender().then(focusInterface);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const test = useMutation({
     mutationFn: () => testLiveSource({ ...writeOf(draft, source), sourceId: source.id }),
@@ -804,6 +848,32 @@ function EditSource({ source }: { source: LiveSource }) {
   // On a phone the notice of the waiting channels comes before «Testen», so its button stands
   // above the save bar before anything is scrolled, also with a third line of area tabs.
   const noticeFirst = phone && needsTargets(source);
+  // The head of LA-03 (seventh addendum to question 37, point 8): «Schnittstelle fehlt» and the
+  // switch «Aktiv», locked with its reason while the server would refuse to turn the source on.
+  const missingId = `live-source-interface-${source.id}`;
+  const reasonId = `live-source-enabled-reason-${source.id}`;
+  // The switch and what is missing side by side, the reason below as a jump link to the field.
+  const head = (
+    <div className={styles.stack}>
+      <div className={styles.actions}>
+        <SourceEnabledSwitch
+          source={source}
+          label={t('admin.live.sources.enabled')}
+          describedBy={
+            enableLocked(source) ? reasonId : source.interfaceMissing ? missingId : undefined
+          }
+          onChange={(on) => enabled.mutate({ source, on })}
+        />
+        {source.interfaceMissing && <InterfaceMissing id={missingId} />}
+      </div>
+      {enableLocked(source) && (
+        <span id={reasonId}>
+          <TextLink href={`#${INTERFACE_ID}`}>{t('errors.field.interface_missing')}</TextLink>
+        </span>
+      )}
+      {enabled.error && <Notice tone="danger" title={netTargetProblem(t, enabled.error)} />}
+    </div>
+  );
 
   return (
     <AdminPage
@@ -816,6 +886,7 @@ function EditSource({ source }: { source: LiveSource }) {
         {/* The way back first, as in LA-04. A phone has no room for it there: the button of the
             notice must stand above the save bar before anything is scrolled. */}
         {!phone && <BackLink />}
+        {!phone && head}
         {needsTargets(source) && (
           <NotPermittedNotice
             source={source}
@@ -834,6 +905,7 @@ function EditSource({ source }: { source: LiveSource }) {
         )}
         {noticeFirst && <span>{testButton}</span>}
         {phone && <BackLink />}
+        {phone && head}
         <StatusRegion message={message} />
         <EpgOfferNotice source={source} />
         {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
@@ -930,6 +1002,7 @@ function EditSource({ source }: { source: LiveSource }) {
               source={source}
               prefill={prefill?.value}
               showUnconfirmed={targetsUnconfirmed}
+              refused={interfaceRefused(save.error)}
             />
           </BandPanel>
         </div>
@@ -1031,6 +1104,22 @@ function EditSource({ source }: { source: LiveSource }) {
   );
 }
 
+/**
+ * The field «Schnittstelle für UDP, RTP und Multicast» with its hint, in step 2a and the fold; its
+ * anchor (`#schnittstelle`) is the jump link of the reason in the head.
+ */
+const INTERFACE_ID = 'schnittstelle';
+
+/**
+ * The focus on the interface field the server asked for (S-13), and the field with its hint whole
+ * in view: above the sticky save bar (the root's scroll padding), not only the field.
+ */
+function focusInterface() {
+  const block = document.getElementById(INTERFACE_ID);
+  block?.querySelector('select')?.focus({ preventScroll: true });
+  block?.scrollIntoView({ block: 'nearest' });
+}
+
 const sourceMissesInterface = (source: LiveSource) =>
   missesInterface(source.listenInterface, source.localTargets ?? [], source.localNotAllowed ?? []);
 
@@ -1069,6 +1158,7 @@ function HomeNetworkFields({
   previewRows = [],
   prefill,
   showUnconfirmed,
+  refused = false,
 }: {
   draft: SourceDraft;
   set: SetDraft;
@@ -1077,6 +1167,8 @@ function HomeNetworkFields({
   previewRows?: readonly LiveLocalNotAllowed[];
   prefill?: TargetPrefill;
   showUnconfirmed: boolean;
+  /** The server refused the save for want of an interface (422 `enabled: interface_missing`). */
+  refused?: boolean;
 }) {
   const { t } = useTranslation();
   const overview = useQuery(liveOverviewQuery);
@@ -1120,17 +1212,29 @@ function HomeNetworkFields({
         {...(source ? { sourceId: source.id } : {})}
         recheck={source !== undefined}
       />
-      <ListenInterfaceField
-        value={draft.listenInterface}
-        onChange={(value) => set('listenInterface', value)}
-        network={network}
-      />
-      {/* Below its field: choosing an interface does not move the field under the focus. */}
-      {noInterface && (
-        <Notice tone="warning" live={false} title={t('admin.live.netTargets.interfaceMissing')}>
-          {t('admin.live.netTargets.interfaceMissingBody')}
-        </Notice>
-      )}
+      <div id={INTERFACE_ID} className={`${styles.stack} ${styles.anchor}`}>
+        <ListenInterfaceField
+          value={draft.listenInterface}
+          onChange={(value) => set('listenInterface', value)}
+          network={network}
+        />
+        {/* Below its field: choosing an interface does not move the field under the focus. A save
+            the server refused for it (S-13) makes the hint the error of the field. */}
+        {(noInterface || (refused && draft.listenInterface === '')) && (
+          <Notice
+            tone={refused ? 'danger' : 'warning'}
+            // In the steps it is the only word of the refusal; the form says it above as well.
+            live={refused && !source}
+            title={t('admin.live.netTargets.interfaceMissing')}
+          >
+            {t(
+              refused
+                ? 'errors.field.interface_missing'
+                : 'admin.live.netTargets.interfaceMissingBody',
+            )}
+          </Notice>
+        )}
+      </div>
     </div>
   );
 }

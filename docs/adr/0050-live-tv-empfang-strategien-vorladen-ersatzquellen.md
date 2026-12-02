@@ -244,6 +244,7 @@ Auslegungen der Bau-Session (nicht Marcos Wort):
   feste Höchstzahl mehr.
 - **Vorschau (S-12, `15` 3.4, `12` 4.5):** `LiveSourceTest.localNotAllowed` nennt Netze (/24, /64) und Ports, nie eine
   Adresse, und steht nur in dieser Antwort. Ein doppelter Eintrag zählt wie nach dem Import einmal.
+- **Erledigt durch Marcos siebten Nachtrag zu Frage 37 (Punkt 8, 2. Dezember 2026): «Schnittstelle fehlt» in der Verwaltung, Schalter «Aktiv» gesperrt, 422 `interface_missing` beim Einschalten (Auslegungen Z-8a bis Z-8c in `15` 3.3; Vertrag 1.54.0). Der folgende Text beschreibt den früheren Stand.**
 - **Widerspruch, gemeldet und nicht gebaut (S-13):** Ein bestätigtes Multicast-Ziel ohne Schnittstelle ist
   `invalid_target`. `12` 4.10 und `15` 2a rechnen die Lauschadresse zum Ziel, dieses Projekt hat sie seit ADR 0051 als
   eigenes Feld, und kein Papier nennt einen Zustand dafür. Was heute erscheint, hält `TestMulticastWithoutInterface`

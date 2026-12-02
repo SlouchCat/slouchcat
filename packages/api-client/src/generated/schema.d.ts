@@ -7832,6 +7832,9 @@ export interface paths {
          * @description Since contract 1.46.0 (LA-03 step 6). `previewImportId` applies exactly that preview run of
          *     `testLiveSource` instead of fetching again (S-3). The kinds are exactly those of LTV-003; an
          *     address with another scheme (for example `hdhomerun://`, `satip://`, `dvb://`) answers 422.
+         *     Since contract 1.54.0 a source that would be on with a confirmed `udp` target in `localTargets`
+         *     and without `listenInterface` answers 422 with the field `enabled` and the code
+         *     `interface_missing` (`LiveSource.interfaceMissing`).
          */
         post: operations["createLiveSource"];
         delete?: never;
@@ -7931,7 +7934,11 @@ export interface paths {
          *     confirm_running`, extensions `viewers`). Since contract 1.47.0 a save of `localTargets` whose
          *     stored targets another save changed meanwhile answers 409 `live_conflict` with `reason:
          *     changed`: read the source again and confirm anew. Name and the switches for new channels need
-         *     no confirmation.
+         *     no confirmation. Since contract 1.54.0 a write that turns the source on, or changes
+         *     `localTargets` or `listenInterface` of a source that stays on, answers 422 with the field
+         *     `enabled` and the code `interface_missing` when the result has a confirmed `udp` target and no
+         *     `listenInterface` (`LiveSource.interfaceMissing`). A source that is on from an older state
+         *     stays on; other writes to it are not refused.
          */
         patch: operations["updateLiveSource"];
         trace?: never;
@@ -16891,11 +16898,15 @@ export interface components {
          *     missing confirmation, not an outage: the server never connects, and a tune ends with
          *     `live_channel_not_permitted`. A stream counts when it is present, its source is turned on and
          *     the access of the source is there; the first one the server connects to decides. Without a
-         *     stream that counts the state is `unknown`. A client that does not know the value treats it
-         *     like `unknown`.
+         *     stream that counts the state is `unknown`. `source_off` since contract 1.54.0: the channel has
+         *     at least one present stream and every present stream belongs to a source the administrator
+         *     turned off («Ausgeschaltet»). It applies to every profile; the name of the source is never
+         *     shown. A tune ends as for a channel without a stream that counts. A mix (a source that is
+         *     off and one without its access, or one that is off and one that is on) keeps the state of
+         *     the streams that count. A client that does not know the value treats it like `unknown`.
          * @enum {string}
          */
-        LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted";
+        LiveChannelState: "ok" | "disturbed" | "unknown" | "not_permitted" | "source_off";
         /**
          * @default number
          * @enum {string}
@@ -17092,7 +17103,14 @@ export interface components {
         LiveDecision: {
             /** @enum {string} */
             path: "original" | "audio_transcode" | "video_transcode";
-            /** @description Stable reason code like the reasons of the playback decision. */
+            /**
+             * @description Stable reason code like the reasons of the playback decision. Since contract 1.54.0
+             *     `long_segment` (segments of the source longer than the ring holds for the direct path) only
+             *     comes with `path` `video_transcode` while containment is in effect; without containment
+             *     such a channel plays on the `original` path straight from the ring while its newest whole
+             *     segment stays held there (segments up to 12 s with the ring of 30 s), and longer segments
+             *     are refused with `containment_unavailable`.
+             */
             reason?: string;
             hardware?: boolean;
             /** @description The quality cap from the profile limits («Höchstens 720p»). */
@@ -17716,6 +17734,15 @@ export interface components {
              */
             listenInterface?: string;
             /**
+             * @description Since contract 1.54.0 (S-13, «Schnittstelle fehlt»). The source has at least one confirmed
+             *     fixed target with the protocol `udp` (`localTargets`) and no `listenInterface`, so it
+             *     receives nothing over UDP, RTP or multicast. Entries of `localNotAllowed` do not count.
+             *     While it is true, `createLiveSource` and `updateLiveSource` refuse to turn the source on.
+             *     A source that is on from an older state stays on. Always present, `false` without the
+             *     need; decided at every read. Absent on an older server.
+             */
+            interfaceMissing?: boolean;
+            /**
              * @description Since contract 1.47.0 (12 4.5, LA-02). Entries of the list of the last import that point to
              *     the home network outside the fixed targets: never connected, counted per network (/24 for
              *     IPv4, /64 for IPv6) and port, without a single address and without a connection attempt, so
@@ -18114,10 +18141,14 @@ export interface components {
          *     confirmation, not an outage, as for the viewers. With a further stream that is not blocked,
          *     that one decides the state, and `AdminLiveChannelRow.notPermittedStreams` and
          *     `AdminLiveChannel.streams[].state` show the blocked ones. Without a stream that counts the
-         *     health is unknown, which is `available` here.
+         *     health is unknown, which is `available` here. Since contract 1.54.0 `source_off` («Quelle
+         *     ausgeschaltet»): an enabled channel that is not missing whose every present stream belongs to
+         *     a source that is turned off (`LiveChannelState` `source_off`). It ranks after `inactive` and
+         *     before `disturbed` and `not_permitted`: missing, no_source, new, inactive, source_off,
+         *     disturbed or not_permitted, available.
          * @enum {string}
          */
-        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted";
+        AdminLiveChannelStatus: "available" | "disturbed" | "missing" | "no_source" | "inactive" | "new" | "not_permitted" | "source_off";
         /** @description One row of `listAdminLiveChannels`, only the columns of LA-05 (RD-28). */
         AdminLiveChannelRow: {
             /** Format: int64 */

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -267,7 +268,8 @@ func TestTimeshiftSessionBuffersApart(t *testing.T) {
 }
 
 // 16 313, AK-L-125: a channel with segments over 10 s plays on the original path with a buffer;
-// without the right it needs the transcode (long_segment).
+// without the right, on a host with containment, it needs the transcode (long_segment). Without
+// containment see TestSessionLongSegmentsDirectWithoutContainment.
 func TestTimeshiftSessionLongSegmentsOriginal(t *testing.T) {
 	te := newTssEnv(t, sessOpt{transcode: true})
 	te.liveChannel(1, "long", 12*time.Second, livetest.Channel{Loop: synthLoop(t, "long",
@@ -294,6 +296,73 @@ func TestTimeshiftSessionLongSegmentsOriginal(t *testing.T) {
 	without := te.mustCreate(te.login(p), 1)
 	if p, r := path(without); p != PathVideoTranscode || r != ReasonLongSegment {
 		t.Errorf("without the right: %s (%s)", p, r)
+	}
+}
+
+// AK-L-338 after point 9 of the seventh addendum to question 37: without containment and without
+// a session buffer, a channel with segments over 10 s plays on the original path from the ring
+// (no refusal, no live ffmpeg, E-28-04 (b)). The ring keeps its length of T-7 (30 s), so the list
+// names only the complete segments it still holds (never three of 12 s), each with a margin of half
+// a target duration before the ring drops it (review M-2): a segment fetched 2.5 s of stream time
+// after the list was read still answers, the close case a list without the margin fails; once a
+// segment was listed, every list names at least one (hub.NewestHeld holds for 12 s).
+func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
+	te := newTssEnv(t, sessOpt{})
+	te.liveChannel(1, "long", 12*time.Second, livetest.Channel{Loop: synthLoop(t, "long",
+		livetest.SynthOptions{GOP: 12 * time.Second, Duration: 48 * time.Second})})
+	// The segment stored by an earlier probe sizes the ring (T-7).
+	te.res.mu.Lock()
+	te.res.chans[1].entries[0].Segment = 12 * time.Second
+	te.res.mu.Unlock()
+	v := te.mustCreate(te.login(te.profile("A", model.PlaybackLimits{})), 1)
+	tn := te.tuneOf(v)
+	if l := tn.hold.Hub().Stats().Length; l != hub.MaxLength {
+		t.Fatalf("ring of %v, want %v", l, hub.MaxLength)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if pr, ok := channelParams(tn.hold.Hub()); ok && pr.Segment >= 12*time.Second {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the hub did not learn the long segments")
+		}
+	}
+	if d := tn.decide(); d.Path != PathOriginal || d.Reason != "" || !d.Playable || d.Target != nil {
+		t.Fatalf("without containment: %+v, want the original", d)
+	}
+	safe := hub.SafeSegments(12 * time.Second)
+	most, reads, empty := 0, 0, 0
+	beat := time.Now()
+	// 8 s at ten times the speed: about six segments of 12 s pass.
+	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if time.Since(beat) > 2*time.Second {
+			beat = time.Now()
+			if _, err := v.beat(true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		segs, list, err := v.media()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(segs) > safe+1 {
+			t.Fatalf("%d segments listed, the ring holds at most %d complete ones:\n%s", len(segs), safe+1, list)
+		}
+		if most > 0 && len(segs) == 0 {
+			empty++ // the newest complete segment must stay listed (hub.NewestHeld)
+		}
+		most = max(most, len(segs))
+		// The player fetches a moment later: 2.5 s of stream time, less than the margin of 6 s.
+		time.Sleep(2500 * time.Millisecond / sessSpeed)
+		for _, l := range segs {
+			if _, err := v.segment(l); err != nil {
+				t.Fatalf("listed segment %d/%d does not answer 2.5 s later: %v\n%s", l.gen, l.seq, err, list)
+			}
+			reads++
+		}
+	}
+	if most < 1 || reads == 0 || empty > 0 {
+		t.Errorf("at most %d segments listed, %d read, %d empty lists after the first segment", most, reads, empty)
 	}
 }
 

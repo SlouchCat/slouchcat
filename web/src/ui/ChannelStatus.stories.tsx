@@ -25,3 +25,14 @@ export const NotPermitted: Story = {
     },
   },
 };
+
+/** Every source of the channel is off (contract 1.54.0): the sign of a switch, no warning colour. */
+export const SourceOff: Story = {
+  args: {
+    status: {
+      kind: 'sourceOff',
+      label: 'Ausgeschaltet',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};

@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import {
   draftsOfTargets,
   hostOf,
+  interfaceRefused,
   inNetwork,
   isMulticast,
   isTooFast,
@@ -245,6 +246,16 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
     ];
     for (const [field, code, key] of cases)
       expect(netTargetProblem(t, invalid(field, code)), `${field}:${code}`).toBe(key);
+  });
+
+  it('says the refusal for want of an interface as the field error (S-13, contract 1.54.0)', () => {
+    const refused = invalid('enabled', 'interface_missing');
+    expect(interfaceRefused(refused)).toBe(true);
+    expect(netTargetProblem(t, refused)).toBe('errors.field.interface_missing');
+    // Another field or code, or no API error, is no such refusal.
+    expect(interfaceRefused(invalid('enabled', 'invalid'))).toBe(false);
+    expect(interfaceRefused(invalid('listenInterface', 'interface_missing'))).toBe(false);
+    expect(interfaceRefused(new Error('network'))).toBe(false);
   });
 
   it('says a known refusal of a target as its reason, an unknown code as invalid', () => {

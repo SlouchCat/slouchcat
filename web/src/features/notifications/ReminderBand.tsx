@@ -5,7 +5,7 @@ import { paths } from '@/app/paths';
 import { notificationsQuery, useMarkReadMutation } from '@/features/discover/queries';
 import { channelStatus } from '@/features/live/labels';
 import { reminderChannelQuery } from '@/features/live/queries';
-import { Button, ButtonLink, ChannelStatus, Icon } from '@/ui';
+import { blocksPlay, Button, ButtonLink, ChannelStatus, Icon } from '@/ui';
 import styles from './ReminderBand.module.css';
 
 /** A reminder is worth the band until this long after its programme began (09 10.4: missed). */
@@ -71,7 +71,7 @@ export function ReminderBand() {
   const text =
     minutes > 0 ? t('live.reminder.startsIn', values) : t('live.reminder.startsNow', values);
   const status = channel.data ? channelStatus(t, channel.data) : undefined;
-  const blocked = status?.kind === 'notPermitted' ? status : undefined;
+  const blocked = blocksPlay(status) ? status : undefined;
 
   return (
     // The texts alone are live regions (read once when they come); the buttons stand beside them.

@@ -1045,6 +1045,7 @@
       "roots_required": "É necessária pelo menos uma pasta.",
       "provider_not_searchable": "Não é possível pesquisar esta fonte aqui.",
       "local_address": "Este endereço está na rede local. Estações próprias também precisam vir da internet.",
+      "interface_missing": "Escolha uma interface primeiro. Sem interface, a fonte não recebe nada por UDP, RTP ou multicast.",
       "not_own": "Somente uma estação própria pode alterar isso.",
       "not_matched": "Este audiolivro não está associado a uma fonte.",
       "not_found": "A fonte não tem essa entrada.",
@@ -2797,6 +2798,9 @@
           "failed": "falhou",
           "held": "retida"
         },
+        "interfaceMissing": "Interface ausente",
+        "enabled": "Ativa",
+        "enabledLabel": "{{name}} ativa",
         "progress": "em andamento… {{done}} de {{total}} entradas",
         "singleStream": "Modo de conexão única",
         "accessCheck": "Conferir acesso",
@@ -3211,7 +3215,8 @@
           "no_source": "Sem fonte",
           "inactive": "Inativo",
           "new": "Novo",
-          "not_permitted": "Destino na rede local não permitido"
+          "not_permitted": "Destino na rede local não permitido",
+          "source_off": "Fonte desativada"
         },
         "statusSince": {
           "disturbed": "Com falha desde {{time}}",
@@ -10634,6 +10639,11 @@
         "confirm": "Redefinir",
         "done": "Memória de séries redefinida."
       },
+      "live": {
+        "title": "TV ao vivo",
+        "askBeforeSwitch": "Perguntar antes de trocar de canal com retrocesso",
+        "thisDevice": "Vale só neste dispositivo."
+      },
       "notifications": {
         "title": "Notificações",
         "body": "Se novos episódios, convites e comunicados também chegam por e-mail, Web Push ou Telegram é definido para a conta inteira numa página própria.",
@@ -11749,6 +11759,7 @@
       "disturbed": "Com interferência",
       "notPermitted": "Ainda não permitido",
       "notPermittedText": "Vale para todos os perfis. O administrador do servidor pode alterar isso.",
+      "sourceOff": "Desativado",
       "noAudio": "Sem som",
       "noVideo": "Somente som",
       "groupHead_one": "{{group}} · {{count, number}} canal",

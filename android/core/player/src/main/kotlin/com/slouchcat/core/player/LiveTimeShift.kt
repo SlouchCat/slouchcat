@@ -620,12 +620,20 @@ class LiveSwitchGuard(private val clock: () -> Long) {
     }
 }
 
-/** «Nicht mehr fragen» of LD-10, only on this device (W-11), never on the server. */
+/**
+ * «Nicht mehr fragen» of LD-10, only on this device (W-11), never on the server; the switch «Vor dem
+ * Senderwechsel mit Zeitversatz fragen» of the playback settings turns it on and off again (seventh
+ * addendum to question 37, point 5; `14` 4.8).
+ */
 interface LiveAskStore {
     /** Whether the player asks before a switch away from a shifted position. */
     val ask: Flow<Boolean>
 
-    suspend fun stopAsking()
+    /** The switch of the settings: on asks again, off as «Nicht mehr fragen». */
+    suspend fun setAsk(ask: Boolean)
+
+    /** «Nicht mehr fragen» in the question of the player. */
+    suspend fun stopAsking() = setAsk(false)
 }
 
 /** [LiveAskStore] in memory (tests, previews). */
@@ -633,8 +641,8 @@ class MemoryLiveAskStore(ask: Boolean = true) : LiveAskStore {
     private val state = MutableStateFlow(ask)
     override val ask: Flow<Boolean> = state
 
-    override suspend fun stopAsking() {
-        state.value = false
+    override suspend fun setAsk(ask: Boolean) {
+        state.value = ask
     }
 }
 
@@ -646,8 +654,8 @@ class DataStoreLiveAskStore(context: Context) : LiveAskStore {
 
     override val ask: Flow<Boolean> = store.data.map { it[ASK_BEFORE_SWITCH] ?: true }
 
-    override suspend fun stopAsking() {
-        store.edit { it[ASK_BEFORE_SWITCH] = false }
+    override suspend fun setAsk(ask: Boolean) {
+        store.edit { it[ASK_BEFORE_SWITCH] = ask }
     }
 
     private companion object {

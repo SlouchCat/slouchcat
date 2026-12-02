@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"math"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
@@ -31,8 +32,11 @@ const (
 	// counts as encrypted.
 	ScrambledAfter = 5 * time.Second
 	// FullDirectSegment is the longest segment of which the ring holds three complete ones and
-	// the running one; DirectSegment the longest that a session without session buffer may take
-	// from the ring at all (two safe segments above FullDirectSegment).
+	// the running one; DirectSegment the longest that a session without session buffer takes
+	// from the ring with at least two safe segments (above FullDirectSegment). Longer segments
+	// go into the video transcode where containment is in force; without it they still play
+	// from the ring while NewestHeld holds, up to 12 s in a ring of MaxLength (seventh addendum
+	// to question 37, point 9).
 	FullDirectSegment = 7500 * time.Millisecond
 	DirectSegment     = 10 * time.Second
 )
@@ -73,10 +77,30 @@ func SafeSegments(segment time.Duration) int {
 	return int((r - segment) / segment)
 }
 
-// DirectFromRing reports whether a session without session buffer may take segments of this
-// duration from the ring (streaming 3.6: up to 10 s; above, only a conversion or a session
-// buffer plays the channel).
+// DirectFromRing reports whether a session without session buffer takes segments of this
+// duration from the ring with at least two safe segments (streaming 3.6: up to 10 s). Above, a
+// conversion or a session buffer plays the channel, and without containment the ring itself while
+// NewestHeld holds (point 9).
 func DirectFromRing(segment time.Duration) bool { return segment > 0 && segment <= DirectSegment }
+
+// HeldMargin is the stream time a listed segment keeps in the ring before the ring drops it: half
+// the target duration of the playlist, the time a player has to fetch it after the list (review
+// M-2 of the seventh addendum).
+func HeldMargin(target time.Duration) time.Duration { return target / 2 }
+
+// NewestHeld reports whether the newest complete segment of this duration stays in a ring of
+// RingLength with HeldMargin to spare at every moment: its start is at most two segment durations
+// old, so 2 × segment + HeldMargin(target) ≤ RingLength, the target being the duration rounded up
+// to whole seconds, at least 2 s (spool.TargetSeconds). In a ring of 30 s that holds up to 12 s.
+// Without containment segments over 10 s play directly from the ring only while it holds (seventh
+// addendum to question 37, point 9).
+func NewestHeld(segment time.Duration) bool {
+	if segment <= 0 {
+		return false
+	}
+	target := max(2*time.Second, time.Duration(math.Ceil(segment.Seconds()))*time.Second)
+	return 2*segment+HeldMargin(target) <= RingLength(segment)
+}
 
 func clampBytes(b int64) int64 {
 	b = min(max(b, MinBytes), MaxBytes)

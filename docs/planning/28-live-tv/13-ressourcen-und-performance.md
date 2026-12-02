@@ -97,7 +97,7 @@ Umwandlungen. Zwanzig Sender im Dauerempfang kosten zwanzig Empfänge, aber kein
 | Bildgruppe (GOP) Rundfunk MPEG-2 | 0,5 s | 0,5 bis 1 | [A] |
 | Bildgruppe Rundfunk H.264 | 1 s | 0,5 bis 2 | [A] |
 | Bildgruppe IPTV- und Internet-Quellen | 2 s | 1 bis 10 | [A]; «Long-GOP 2–4 s» als Sekundärquelle [B] (R1 3.1); die Verteilung bei deinen Quellen misst M-2 |
-| Folge der Bildgruppe für den Ring (T-7, `05` 3.6) | Segmente bis 3,75 s: Ring 15 s; darüber das Vierfache der Segmentdauer, höchstens 30 s. Über 7,5 s nur zwei sichere Segmente; über 10 s kein Direktweg ohne Sitzungspuffer (dann Bild-Umwandlung) | – | [S] |
+| Folge der Bildgruppe für den Ring (T-7, `05` 3.6) | Segmente bis 3,75 s: Ring 15 s; darüber das Vierfache der Segmentdauer, höchstens 30 s. Über 7,5 s nur zwei sichere Segmente; über 10 s mit Sperre Bild-Umwandlung, ohne Sperre Direktweg bis 12 s mit dem neuesten vollständigen Segment, darüber nicht abspielbar (siebter Nachtrag zu Frage 37, Punkt 9; Auslegung der Bau-Session nach Review M-1 und M-2: bis 12 Sekunden, `hub.NewestHeld`) | – | [S] |
 
 **Rechenweg «Bitrate zu Menge»:** Menge je Stunde = Bitrate ÷ 8 × 3600 s.
 Einsetzen für 8 Mbit/s: 8 ÷ 8 × 3600 = 3600 MB = **3,6 GB je Stunde**, 86,4 GB je Tag. Für 4 Mbit/s 1,8 GB/h,
@@ -115,7 +115,7 @@ volle Bau wird für Live-TV nicht geladen (`04` O-22; E-28-56: Variante (d) ist 
 | H.264 ohne Zeilensprung, AC-3, E-AC-3 oder AAC-LATM | **Ton-Umwandlung** (schlanker Bau liest AC-3 in TS nicht, E-AC-3 und LATM kein Bau, belegt) | Original mit passendem Decoder oder Tonanlage |
 | H.264 mit Zeilensprung, MPEG-2 | **Bild-Umwandlung** (T-15; MPEG-2 liest kein Browser-Player, belegt) | Original, wenn das Gerät es meldet (M-6, M-7) |
 | HEVC | **Bild-Umwandlung** (schlanker Bau liest HEVC in TS nicht, belegt) | Original bei Hardware-Decoder |
-| Segmente über 10 s (sehr lange Bildgruppen), Sitzung ohne Sitzungspuffer | **Bild-Umwandlung** (Raster 2 s) | **Bild-Umwandlung**; mit Sitzungspuffer (Stufe 4) Original |
+| Segmente über 10 s (sehr lange Bildgruppen), Sitzung ohne Sitzungspuffer | **Bild-Umwandlung** (Raster 2 s); ohne wirksame Sperre bis 12 s Direktweg aus dem Ring, darüber nicht abspielbar (siebter Nachtrag zu Frage 37, Punkt 9) | **Bild-Umwandlung**; mit Sitzungspuffer (Stufe 4) Original |
 
 Jede Zeile mit Umwandlung setzt die wirksame Sperre voraus (T-27). Fehlt sie auf dem Host, sind diese
 Sender im jeweiligen Client «auf diesem Server nicht abspielbar», und es bleibt nur der Direktweg.
@@ -501,7 +501,7 @@ womöglich nicht für Echtzeit auf 2 Kernen ([A], M-8).
 **Drei Fälle, die zusätzlich Umwandlungen verlangen** (`04` 7.4, 7.6):
 
 1. **Sender mit Segmenten über 10 Sekunden** (sehr lange Bildgruppen): Jede Sitzung ohne Sitzungspuffer
-   braucht eine Bild-Umwandlung, auch auf Media3. Auf CT 190 heisst das: höchstens zwei Zuschauer
+   braucht mit wirksamer Sperre eine Bild-Umwandlung, auch auf Media3; ohne Sperre läuft sie bis 12 s im Direktweg, darüber nicht (siebter Nachtrag zu Frage 37, Punkt 9; Auslegung der Bau-Session nach Review M-1 und M-2: bis 12 Sekunden, `hub.NewestHeld`). Auf CT 190 heisst das: höchstens zwei Zuschauer
    gleichzeitig auf solchen Sendern (halbes Budget), gleich auf welchem Gerät. Mit Recht «Timeshift» (Stufe 4)
    laufen sie im Original.
 2. **Einbrennen von Untertiteln** ist nicht gewählt (E-28-56 (c); `04` F-15). Zum Vergleich: Dann kostete jeder

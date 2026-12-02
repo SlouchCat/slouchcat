@@ -1012,6 +1012,7 @@
       "roots_required": "At least one folder is required.",
       "provider_not_searchable": "This source cannot be searched here.",
       "local_address": "This address is in the local network. Own stations must come from the internet as well.",
+      "interface_missing": "Choose an interface first. Without an interface, the source receives nothing over UDP, RTP or multicast.",
       "not_own": "Only an own station can change this.",
       "not_matched": "This audiobook is not matched to a source.",
       "not_found": "The source has no such entry.",
@@ -2707,6 +2708,9 @@
           "failed": "failed",
           "held": "held back"
         },
+        "interfaceMissing": "Interface missing",
+        "enabled": "Enabled",
+        "enabledLabel": "{{name}} enabled",
         "progress": "running … {{done}} of {{total}} entries",
         "singleStream": "Single-connection mode",
         "accessCheck": "Check access",
@@ -3098,7 +3102,8 @@
           "no_source": "Without source",
           "inactive": "Disabled",
           "new": "New",
-          "not_permitted": "Target in the home network not allowed"
+          "not_permitted": "Target in the home network not allowed",
+          "source_off": "Source switched off"
         },
         "statusSince": {
           "disturbed": "Disturbed since {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Reset",
         "done": "Series memory reset."
       },
+      "live": {
+        "title": "Live TV",
+        "askBeforeSwitch": "Ask before switching channels while time-shifted",
+        "thisDevice": "Applies only on this device."
+      },
       "notifications": {
         "title": "Notifications",
         "body": "Whether new episodes, invitations and announcements also come by e-mail, Web Push or Telegram is set for the whole account on a page of its own.",
@@ -11282,6 +11292,7 @@
       "disturbed": "Disturbed",
       "notPermitted": "Not allowed yet",
       "notPermittedText": "Applies to all profiles. The server admin can change this.",
+      "sourceOff": "Switched off",
       "noAudio": "No sound",
       "noVideo": "Sound only",
       "groupHead_one": "{{group}} · {{count, number}} channel",

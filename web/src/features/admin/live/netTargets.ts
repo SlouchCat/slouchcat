@@ -103,7 +103,9 @@ export const waitingRowsByKind = (rows: readonly LiveLocalNotAllowed[]): Waiting
 
 /**
  * The source has or waits for targets over UDP or RTP but listens on no interface: nothing arrives,
- * also not from a confirmed target.
+ * also not from a confirmed target. Only the hint of the form and of step 2a (a draft, waiting
+ * entries); «Schnittstelle fehlt» of a stored source and the lock of its switch «Aktiv» follow the
+ * server (`LiveSource.interfaceMissing`, contract 1.54.0, S-13), which counts confirmed targets only.
  */
 export const missesInterface = (
   listenInterface: string | undefined,
@@ -509,10 +511,22 @@ export const isTooFast = (error: unknown): boolean =>
   isApiError(error) && error.status === 429 && error.code === 'live_too_fast';
 
 /**
+ * The server refused to turn a source on, or to keep it on with changed targets or interface: a
+ * confirmed UDP target and no interface (422 `enabled: interface_missing`, contract 1.54.0, S-13).
+ */
+export const interfaceRefused = (error: unknown): boolean =>
+  isApiError(error) &&
+  error.code === 'validation_failed' &&
+  (error.problem?.errors ?? []).some(
+    (entry) => entry.field === 'enabled' && entry.code === 'interface_missing',
+  );
+
+/**
  * The message of a failed resolution or of a save that the server refused for a target: a field
  * error of a target in the words of step 2a, every other problem as the live pages say it.
  */
 export function netTargetProblem(t: TFunction, error: unknown): string {
+  if (interfaceRefused(error)) return t('errors.field.interface_missing');
   // Ten checks a minute (08 8): how long to wait, from `Retry-After`, else the whole minute.
   if (isApiError(error) && isTooFast(error))
     return t('admin.live.netTargets.errors.tooFast', {

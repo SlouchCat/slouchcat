@@ -35,13 +35,14 @@ type channelView struct {
 	groupIDs   []int64 // every group of the channel in the order of the groups
 	status     string
 	since      time.Time
-	health     string  // of its entries (model.LiveHealthOf), whatever the status
+	health     string  // of its entries (model.LiveHealthOf, model.LiveSourcesOff), whatever the status
 	blocked    int     // the entries that count and are model.LiveStreamBlocked
 	noAccess   []int64 // the sources whose access is not there
 }
 
 // decides is the source entry that decides the health of the channel, nil when none counts: present,
-// of a source that is on and whose access is there (model.LiveHealthOf). It sets health and blocked.
+// of a source that is on and whose access is there (model.LiveHealthOf). It sets health and blocked;
+// health is source_off when every present entry belongs to a source that is off (model.LiveSourcesOff).
 func (v *channelView) decides() *liveq.ListAdminLiveChannelStreamsRow {
 	var counted []*liveq.ListAdminLiveChannelStreamsRow
 	var states []string
@@ -52,8 +53,19 @@ func (v *channelView) decides() *liveq.ListAdminLiveChannelStreamsRow {
 			states = append(states, st.State)
 		}
 	}
+	present, on := 0, 0
+	for _, st := range v.streams {
+		if !st.MissingSince.Valid {
+			present++
+			on += int(st.SourceEnabled)
+		}
+	}
 	i := 0
-	if v.health, i, v.blocked = model.LiveHealthOf(states); i < 0 {
+	v.health, i, v.blocked = model.LiveHealthOf(states)
+	if model.LiveSourcesOff(present, on) {
+		v.health = model.LiveHealthSourceOff
+	}
+	if i < 0 {
 		return nil
 	}
 	return counted[i]
@@ -95,6 +107,8 @@ func (v *channelView) classify() {
 		v.status, v.since = "new", msTime(r.DisabledAt) // came disabled from the import (new_enabled off)
 	case r.Enabled == 0:
 		v.status, v.since = "inactive", msTime(r.DisabledAt)
+	case v.health == model.LiveHealthSourceOff:
+		v.status = model.LiveHealthSourceOff
 	case v.health == model.LiveHealthDisturbed || v.health == model.LiveHealthNotPermitted:
 		v.status, v.since = v.health, time.UnixMilli(f.StateSince)
 	default:
@@ -353,7 +367,7 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	switch v.status {
 	case model.LiveHealthDisturbed:
 		out.State, out.DisturbedSince = v.health, v.since
-	case model.LiveHealthNotPermitted, "available":
+	case model.LiveHealthNotPermitted, model.LiveHealthSourceOff, "available":
 		out.State = v.health
 	}
 	if first := v.first(); first != nil {

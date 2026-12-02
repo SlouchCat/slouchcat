@@ -1078,6 +1078,7 @@
       "roots_required": "Wymagany jest co najmniej jeden folder.",
       "provider_not_searchable": "W tym źródle nie można tu wyszukiwać.",
       "local_address": "Ten adres jest w sieci lokalnej. Własne stacje też muszą pochodzić z internetu.",
+      "interface_missing": "Najpierw wybierz interfejs. Bez interfejsu źródło nie odbiera niczego przez UDP, RTP ani multicast.",
       "not_own": "Można to zmienić tylko we własnych stacjach.",
       "not_matched": "Ten audiobook nie jest przypisany do żadnego źródła.",
       "not_found": "Źródło nie ma takiego wpisu.",
@@ -2887,6 +2888,9 @@
           "failed": "niepowodzenie",
           "held": "wstrzymano"
         },
+        "interfaceMissing": "Brak interfejsu",
+        "enabled": "Włączone",
+        "enabledLabel": "{{name}} włączone",
         "progress": "trwa… {{done}} z {{total}} pozycji",
         "singleStream": "Tryb jednego połączenia",
         "accessCheck": "Sprawdź dostęp",
@@ -3324,7 +3328,8 @@
           "no_source": "Bez źródła",
           "inactive": "Wyłączony",
           "new": "Nowy",
-          "not_permitted": "Cel w sieci domowej jest niedozwolony"
+          "not_permitted": "Cel w sieci domowej jest niedozwolony",
+          "source_off": "Źródło wyłączone"
         },
         "statusSince": {
           "disturbed": "Zakłócony od {{time}}",
@@ -11062,6 +11067,11 @@
         "confirm": "Resetuj",
         "done": "Pamięć seriali zresetowano."
       },
+      "live": {
+        "title": "Telewizja na żywo",
+        "askBeforeSwitch": "Pytaj przed zmianą kanału z przesunięciem czasowym",
+        "thisDevice": "Dotyczy tylko tego urządzenia."
+      },
       "notifications": {
         "title": "Powiadomienia",
         "body": "To, czy nowe odcinki, zaproszenia i ogłoszenia przychodzą także e-mailem, przez Web Push lub Telegram, ustawia się dla całego konta na osobnej stronie.",
@@ -12219,6 +12229,7 @@
       "disturbed": "Zakłócenia",
       "notPermitted": "Jeszcze niedozwolony",
       "notPermittedText": "Dotyczy wszystkich profili. Administrator serwera może to zmienić.",
+      "sourceOff": "Wyłączony",
       "noAudio": "Brak dźwięku",
       "noVideo": "Tylko dźwięk",
       "groupHead_one": "{{group}} · {{count, number}} kanał",

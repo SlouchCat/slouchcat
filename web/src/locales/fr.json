@@ -1045,6 +1045,7 @@
       "roots_required": "Au moins un dossier est requis.",
       "provider_not_searchable": "Cette source ne peut pas être interrogée ici.",
       "local_address": "Cette adresse se trouve sur le réseau local. Les stations personnelles doivent aussi provenir d’Internet.",
+      "interface_missing": "Choisissez d’abord une interface. Sans interface, la source ne reçoit rien via UDP, RTP ou multicast.",
       "not_own": "Seule une station personnelle peut modifier cela.",
       "not_matched": "Ce livre audio n’est associé à aucune source.",
       "not_found": "Cette entrée n’existe pas dans la source.",
@@ -2797,6 +2798,9 @@
           "failed": "en échec",
           "held": "retenue"
         },
+        "interfaceMissing": "Interface manquante",
+        "enabled": "Activée",
+        "enabledLabel": "Source {{name}} activée",
         "progress": "en cours… {{done}} sur {{total}} entrées",
         "singleStream": "Mode connexion unique",
         "accessCheck": "Vérifier l’accès",
@@ -3211,7 +3215,8 @@
           "no_source": "Sans source",
           "inactive": "Désactivée",
           "new": "Nouvelle",
-          "not_permitted": "Cible dans le réseau local non autorisée"
+          "not_permitted": "Cible dans le réseau local non autorisée",
+          "source_off": "Source désactivée"
         },
         "statusSince": {
           "disturbed": "Perturbée depuis {{time}}",
@@ -10634,6 +10639,11 @@
         "confirm": "Réinitialiser",
         "done": "Mémoire des séries réinitialisée."
       },
+      "live": {
+        "title": "TV en direct",
+        "askBeforeSwitch": "Demander avant de changer de chaîne en décalage temporel",
+        "thisDevice": "Ne s’applique qu’à cet appareil."
+      },
       "notifications": {
         "title": "Notifications",
         "body": "Le choix de recevoir aussi les nouveaux épisodes, les invitations et les annonces par e-mail, Web Push ou Telegram se fait pour l’ensemble du compte sur une page dédiée.",
@@ -11749,6 +11759,7 @@
       "disturbed": "Perturbée",
       "notPermitted": "Pas encore autorisée",
       "notPermittedText": "S’applique à tous les profils. L’administrateur du serveur peut le modifier.",
+      "sourceOff": "Désactivée",
       "noAudio": "Sans son",
       "noVideo": "Son seul",
       "groupHead_one": "{{group}} · {{count, number}} chaîne",

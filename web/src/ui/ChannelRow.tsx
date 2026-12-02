@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
-import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
+import { blocksPlay, ChannelStatus, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
@@ -24,8 +24,9 @@ interface ChannelRowProps {
   /** The line under the name («Keine Programmdaten» until the programme guide, stage 2). */
   caption?: string;
   /**
-   * Why the channel does not play («Gestört · Gerade nicht erreichbar», «Noch nicht freigegeben»): it
-   * stays visible and can be tuned (LS-02); the line takes the place of the caption.
+   * Why the channel does not play («Gestört · Gerade nicht erreichbar», «Noch nicht freigegeben»,
+   * «Ausgeschaltet» with a dimmed logo): it stays visible and can be tuned (LS-02); the line takes
+   * the place of the caption.
    */
   status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
@@ -128,7 +129,7 @@ export function ChannelRow({
   const body = (
     <>
       <span className={styles.number}>{number ?? ''}</span>
-      <StationLogo name={name} src={logoUrl} size="sm" />
+      <StationLogo name={name} src={logoUrl} size="sm" dimmed={dimsPicture(status)} />
       <span className={styles.text}>
         <span className={styles.name}>{name}</span>
         <VisuallyHidden>{` ${actionLabel} `}</VisuallyHidden>
@@ -139,8 +140,8 @@ export function ChannelRow({
         )}
         {progress && !status && <ProgressBar value={progress.value} label={progress.label} />}
       </span>
-      {/* A channel that is not allowed is chosen, but it does not play. */}
-      {current?.label !== undefined && status?.kind !== 'notPermitted' && (
+      {/* A channel that is not allowed or switched off is chosen, but it does not play. */}
+      {current?.label !== undefined && !blocksPlay(status) && (
         <span className={styles.current}>
           <Icon name="volume" size="sm" />
           {current.label}

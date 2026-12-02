@@ -361,6 +361,34 @@ test('pause, the time shift bar and back to live by keyboard @keyboard', async (
   expect(server.calls.filter((call) => call.url === '/sessions')).toHaveLength(1);
 });
 
+test('a press on the pill «Pausiert» plays on at live, by pointer and by Enter (point 4) @keyboard', async ({
+  page,
+}) => {
+  const { pill } = await open(page);
+  // Paused at the edge («−0:00»): a click plays on, at live (Z-4a).
+  await page.keyboard.press('Space');
+  await expect.poll(() => paused(page)).toBe(true);
+  await expect(pill).toHaveAccessibleName(/^Pausiert · −0:0\d,/);
+  await pill.click();
+  await expect.poll(() => paused(page)).toBe(false);
+  await expect(pill).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Live' })).toBeVisible();
+
+  // Paused longer: Tab reaches the pill with a visible ring, Enter jumps to live and plays.
+  await resetFocus(page);
+  await page.keyboard.press('Space');
+  await expect.poll(() => paused(page)).toBe(true);
+  await expect.poll(() => behind(pill), { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+  await expect(pill).toHaveAccessibleName(/^Pausiert · −0:\d\d,/);
+  await resetFocus(page);
+  await tabTo(page, pill, 12);
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => paused(page)).toBe(false);
+  await expect(pill).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Live' })).toBeVisible();
+});
+
 test('the buttons of the time shift, the help and the way out @keyboard', async ({ page }) => {
   const { server, pill } = await open(page);
   // The toolbar: ◂ channel, −10, pause, +10, channel ▸ (14 section 4.5); ←/→ walk it.
@@ -513,6 +541,44 @@ test('a switch asks before it discards the position (LD-10) @keyboard', async ({
   await expect(question).toHaveCount(0);
   // Nothing of it went to the server.
   expect(server.calls.some((call) => /ask|confirm/i.test(JSON.stringify(call.body)))).toBe(false);
+});
+
+test('the switch of the settings asks again after «Nicht mehr fragen» (LD-10, point 5) @keyboard', async ({
+  page,
+}) => {
+  const { server } = await open(page);
+  const question = page.getByTestId('live-switch-question');
+  // «Nicht mehr fragen» was chosen on this device before.
+  await page.evaluate(() => localStorage.setItem('slouchcat.live.askBeforeSwitch', '0'));
+  await page.keyboard.press('Space');
+  await expect.poll(() => paused(page)).toBe(true);
+  await page.keyboard.press('n');
+  await expect.poll(() => server.tunes).toEqual([2, 3]);
+  await expect(question).toHaveCount(0);
+
+  // The settings show the switch off; Space turns it on, on this device.
+  await page.goto('/settings/playback');
+  const ask = page
+    .getByRole('region', { name: 'Live-TV' })
+    .getByRole('switch', { name: 'Vor dem Senderwechsel mit Zeitversatz fragen' });
+  await expect(ask).not.toBeChecked();
+  await resetFocus(page);
+  await tabTo(page, ask, 60);
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Space');
+  await expect(ask).toBeChecked();
+  await page.goBack();
+
+  // The player asks again.
+  await expect(page.getByTestId('live-player')).toHaveAttribute('data-phase', 'live');
+  await page.keyboard.press('Space');
+  await expect.poll(() => paused(page)).toBe(true);
+  const tunes = server.tunes.length;
+  await page.keyboard.press('n');
+  await expect(question).toBeVisible();
+  expect(server.tunes).toHaveLength(tunes);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
 });
 
 /** A key held down: one press and its repeats, as a keyboard sends them; `up` lets it go. */

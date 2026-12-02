@@ -16,7 +16,13 @@
 .sign {
   display: inline-flex;
   margin-inline-end: var(--sc-space-1);
+  color: var(--sc-color-text-secondary);
   vertical-align: middle;
+}
+
+/* The sign with the first word of the label: never alone on a line. */
+.keep {
+  white-space: nowrap;
 }
 
 .label {

@@ -14,6 +14,8 @@ export const CHANNEL_STATUSES = [
   'new',
   'missing',
   'no_source',
+  // Contract 1.54.0, seventh addendum to question 37, point 7: «Quelle ausgeschaltet».
+  'source_off',
 ] as const satisfies readonly AdminLiveChannelStatus[];
 
 /** The fixed category list (E-28-18 (a)), in the order of the contract. */

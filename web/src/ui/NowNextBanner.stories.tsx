@@ -31,6 +31,18 @@ export const NowAndNext: Story = {
 /** A channel without sound says so. */
 export const WithNote: Story = { args: { notes: ['Dieser Sender hat keinen Ton.'] } };
 
+/** Tuning to a channel whose sources are off (contract 1.54.0): the logo dimmed. */
+export const SourceOff: Story = {
+  args: {
+    lines: [{ text: 'Keine Programmdaten' }],
+    status: {
+      kind: 'sourceOff',
+      label: 'Ausgeschaltet',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};
+
 /** Tuning to a channel that is not allowed yet: no «Sender läuft trotzdem». */
 export const NotPermitted: Story = {
   args: {

@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +54,7 @@ import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveListMessage
+import com.slouchcat.core.browse.live.blocks
 import com.slouchcat.core.browse.live.progressAt
 import com.slouchcat.core.browse.live.status
 import com.slouchcat.core.design.SlouchcatChip
@@ -60,7 +62,9 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.design.SlouchcatType
+import com.slouchcat.core.design.desaturated
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.media.ImageSet
 import com.slouchcat.core.media.ImageSource
@@ -108,21 +112,23 @@ fun watchLabel(channel: LiveChannel): String =
     channel.number?.let { stringResource(R.string.live_channels_watchNumber, it.toString(), channel.name) }
         ?: stringResource(R.string.live_channels_watch, channel.name)
 
-/** The word of a status: «Gestört», «Noch nicht freigegeben». */
+/** The word of a status: «Gestört», «Noch nicht freigegeben», «Ausgeschaltet». */
 @Composable
 fun statusWord(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_disturbed
         LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermitted
+        LiveChannelStatus.SourceOff -> R.string.live_channels_sourceOff
     },
 )
 
 /** What a status means: «Gerade nicht erreichbar», «Gilt für alle Profile. …». */
 @Composable
-private fun statusText(status: LiveChannelStatus): String = stringResource(
+fun statusText(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
-        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermittedText
+        // Both wait for the administrator, the same for every profile (`14` 18, Z-7b).
+        LiveChannelStatus.NotPermitted, LiveChannelStatus.SourceOff -> R.string.live_channels_notPermittedText
     },
 )
 
@@ -239,7 +245,29 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** The logo of a channel on a quiet plate, without a frame; its initials while the server has none. */
+/**
+ * Whether the pictures of [channel] (its logo, the picture of its programme) show dimmed: every
+ * source of the channel is turned off (contract 1.54.0, `14` 18, Z-7b). Its texts stay as strong.
+ */
+fun dimsPicture(channel: LiveChannel): Boolean = channel.status == LiveChannelStatus.SourceOff
+
+/**
+ * Greys out what this draws, as the web's `StationLogo` (Marco: «ausgegraut»): without colour
+ * ([desaturated], `grayscale(1)`) and dimmed by the scrim of the tokens (`--sc-color-scrim-medium`);
+ * the picture of a channel whose sources are off ([dimsPicture]).
+ */
+fun Modifier.dimmed(on: Boolean): Modifier =
+    if (on) desaturated().drawWithContent {
+        drawContent()
+        drawRect(SlouchcatTokens.Color.Scrim.Medium)
+    } else {
+        this
+    }
+
+/**
+ * The logo of a channel on a quiet plate, without a frame; its initials while the server has none.
+ * Dimmed with its plate while the channel's sources are off ([dimsPicture]).
+ */
 @Composable
 fun ChannelLogo(channel: LiveChannel, server: HttpUrl?, modifier: Modifier = Modifier, width: Dp = 48.dp) {
     val c = SlouchcatTheme.colors
@@ -249,6 +277,7 @@ fun ChannelLogo(channel: LiveChannel, server: HttpUrl?, modifier: Modifier = Mod
             .size(width = width, height = width * LOGO_RATIO)
             .clip(RoundedCornerShape(6.dp))
             .background(c.s3)
+            .dimmed(dimsPicture(channel))
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
@@ -348,9 +377,9 @@ fun ChannelRow(
 /**
  * The line under a channel name, the same on card, row, banner and info card (`14` 3.2): a
  * disturbed channel shows the sign and the word «Gestört», then «Gerade nicht erreichbar», all in
- * the warning colour; a channel without its confirmation the calm line of [NotPermittedLine]; since
- * stage 2 what runs now (title, «20:10–22:00», the progress, `14` 4.2
- * Handy: «Danach» is left out); else «Keine Programmdaten» (muted).
+ * the warning colour; a channel without its confirmation or with its sources off the calm line of
+ * [BlockedLine]; since stage 2 what runs now (title, «20:10–22:00», the progress, `14` 4.2 Handy:
+ * «Danach» is left out); else «Keine Programmdaten» (muted).
  */
 @Composable
 fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
@@ -374,11 +403,14 @@ fun ChannelStateLine(channel: LiveChannel, now: Long = rememberNow()) {
     Text(stringResource(R.string.live_epg_none), style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** A status as a line: an outage in the warning colour on one line, a missing confirmation as [NotPermittedLine]. */
+/**
+ * A status as a line: an outage in the warning colour on one line, a missing confirmation or a source
+ * turned off as [BlockedLine].
+ */
 @Composable
 fun StatusLine(status: LiveChannelStatus) {
-    if (status == LiveChannelStatus.NotPermitted) {
-        NotPermittedLine()
+    if (status.blocks) {
+        BlockedLine(status)
         return
     }
     val c = SlouchcatTheme.colors
@@ -395,21 +427,26 @@ fun StatusLine(status: LiveChannelStatus) {
     }
 }
 
+/** [BlockedLine] of a missing confirmation, with its lock. */
+@Composable
+fun NotPermittedLine(modifier: Modifier = Modifier) = BlockedLine(LiveChannelStatus.NotPermitted, modifier)
+
 /**
- * «Noch nicht freigegeben · Gilt für alle Profile. …» with a lock (contract 1.50.0): a missing
- * confirmation, no outage, so never the warning colour. One running text that keeps all its words
- * (on a card or with a large font over several lines), the lock beside the first line; no line
- * starts with the dot.
+ * The calm line of a status that [blocks]: «Noch nicht freigegeben · Gilt für alle Profile. …» with
+ * a lock (contract 1.50.0), or «Ausgeschaltet · Gilt für alle Profile. …» with the sign of a switch
+ * (contract 1.54.0, `14` 18, as the web's `ChannelStatus`). No outage, so never the warning colour.
+ * One running text that keeps all its words (on a card or with a large font over several lines), the
+ * sign beside the first line; no line starts with the dot.
  */
 @Composable
-fun NotPermittedLine(modifier: Modifier = Modifier) {
+fun BlockedLine(status: LiveChannelStatus, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.height(with(LocalDensity.current) { SlouchcatType.caption.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
-            StatusSign(LiveChannelStatus.NotPermitted)
+            StatusSign(status)
         }
-        val word = statusWord(LiveChannelStatus.NotPermitted)
-        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(LiveChannelStatus.NotPermitted)
+        val word = statusWord(status)
+        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(status)
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
@@ -437,7 +474,11 @@ fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier) {
     }
 }
 
-/** The sign of a status, as large as its text (also with a large font): the warning, or the quiet lock. Silent. */
+/**
+ * The sign of a status, as large as its text (also with a large font): the warning, the quiet lock,
+ * or for a source turned off the quiet sign of a switch where the lock stands (as the web; the narrow
+ * column of the grid shows only the sign, never the dimming alone). Silent.
+ */
 @Composable
 fun StatusSign(status: LiveChannelStatus, modifier: Modifier = Modifier, size: TextUnit = 14.sp) {
     val c = SlouchcatTheme.colors
@@ -445,6 +486,7 @@ fun StatusSign(status: LiveChannelStatus, modifier: Modifier = Modifier, size: T
     when (status) {
         LiveChannelStatus.Disturbed -> SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, modifier = modifier, size = dp, tint = c.warn)
         LiveChannelStatus.NotPermitted -> SlouchcatIconImage(SlouchcatIcon.Lock, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
+        LiveChannelStatus.SourceOff -> SlouchcatIconImage(SlouchcatIcon.Power, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
     }
 }
 

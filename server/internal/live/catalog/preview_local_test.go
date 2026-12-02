@@ -71,7 +71,9 @@ func TestPreviewLocalSummary(t *testing.T) {
 	targets := []model.LiveNetTargetWrite{write(r, 0, "16,1")}
 	test("with a target of the request", src.ID, model.LiveSourceWrite{LocalTargets: &targets, AdminID: n.admin}, rest)
 	test("the request of a test stores no target", src.ID, model.LiveSourceWrite{AdminID: n.admin}, all)
-	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &targets, AdminID: n.admin}, ptr(0)); err != nil {
+	// A source that is on stores a udp target only with its interface (S-13, contract 1.54.0).
+	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{LocalTargets: &targets, ListenInterface: ptr("eth-test"),
+		AdminID: n.admin}, ptr(0)); err != nil {
 		t.Fatal(err)
 	}
 	test("with the stored target", src.ID, model.LiveSourceWrite{AdminID: n.admin}, rest)

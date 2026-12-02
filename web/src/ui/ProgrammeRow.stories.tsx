@@ -43,6 +43,18 @@ export const WithChannel: Story = {
   },
 };
 
+/** On a channel whose sources are off (contract 1.54.0): its logo dimmed, the status beside. */
+export const SourceOff: Story = {
+  args: {
+    channel: { number: 2, name: 'Testkanal Zwei' },
+    status: {
+      kind: 'sourceOff',
+      label: 'Ausgeschaltet',
+      text: 'Gilt für alle Profile. Der Server-Admin kann das ändern.',
+    },
+  },
+};
+
 /** On a channel that is not allowed yet: the status takes a line of its own. */
 export const NotPermitted: Story = {
   args: {

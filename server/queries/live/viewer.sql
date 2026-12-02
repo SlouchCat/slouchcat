@@ -10,7 +10,9 @@
 -- entry counts when it is present, its source is on and its access is there: no_access is a JSON
 -- array of the sources without it (catalog.SourcesWithoutAccess), v0: the placeholder of a backup
 -- without secrets. The first entry the server connects to decides; local_not_allowed only when
--- every entry that counts is. The list is filtered and paged in memory.
+-- every entry that counts is. present_streams and present_on count the present entries and those of
+-- a source that is on: model.LiveSourcesOff decides source_off from them (contract 1.54.0). The list
+-- is filtered and paged in memory.
 SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c.no_audio, c.no_video,
        c.logo_state, c.logo_hash,
        CAST(COALESCE((SELECT s.state FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
@@ -20,7 +22,11 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
                         AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
                       ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
                                     WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
-                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state,
+       (SELECT count(*) FROM live_channel_streams s
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL) AS present_streams,
+       (SELECT count(*) FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1) AS present_on
 FROM live_visible_channels c;
 
 -- name: CountLiveVisibleChannels :one
@@ -37,7 +43,11 @@ SELECT c.id, c.name, c.name_norm, c.sort_key, c.number, c.country, c.language, c
                         AND COALESCE(s.list_referer_enc, '') NOT GLOB 'v0:*'
                       ORDER BY CASE WHEN s.state = 'local_not_allowed' THEN 2
                                     WHEN s.state IN ('drm', 'encrypted', 'unsupported') THEN 1 ELSE 0 END,
-                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state
+                               s.rank, s.id LIMIT 1), '') AS TEXT) AS stream_state,
+       (SELECT count(*) FROM live_channel_streams s
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL) AS present_streams,
+       (SELECT count(*) FROM live_channel_streams s JOIN live_sources src ON src.id = s.source_id
+        WHERE s.channel_id = c.id AND s.missing_since IS NULL AND src.enabled = 1) AS present_on
 FROM live_visible_channels c
 WHERE c.id = @id;
 

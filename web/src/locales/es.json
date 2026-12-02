@@ -1045,6 +1045,7 @@
       "roots_required": "Hace falta al menos una carpeta.",
       "provider_not_searchable": "No se puede buscar en esta fuente desde aquí.",
       "local_address": "Esta dirección está en la red local. Las emisoras propias también deben proceder de internet.",
+      "interface_missing": "Elige primero una interfaz. Sin interfaz, la fuente no recibe nada por UDP, RTP o multicast.",
       "not_own": "Solo se puede cambiar en emisoras propias.",
       "not_matched": "Este audiolibro no está asociado a ninguna fuente.",
       "not_found": "Esa entrada no existe en la fuente.",
@@ -2797,6 +2798,9 @@
           "failed": "fallida",
           "held": "retenida"
         },
+        "interfaceMissing": "Falta la interfaz",
+        "enabled": "Activada",
+        "enabledLabel": "Fuente {{name}} activada",
         "progress": "en curso… {{done}} de {{total}} entradas",
         "singleStream": "Modo de conexión única",
         "accessCheck": "Comprobar acceso",
@@ -3211,7 +3215,8 @@
           "no_source": "Sin fuente",
           "inactive": "Desactivado",
           "new": "Nuevo",
-          "not_permitted": "Destino en la red doméstica no permitido"
+          "not_permitted": "Destino en la red doméstica no permitido",
+          "source_off": "Fuente desactivada"
         },
         "statusSince": {
           "disturbed": "Con interferencias desde {{time}}",
@@ -10634,6 +10639,11 @@
         "confirm": "Restablecer",
         "done": "Memoria de series restablecida."
       },
+      "live": {
+        "title": "TV en directo",
+        "askBeforeSwitch": "Preguntar antes de cambiar de canal con desfase temporal",
+        "thisDevice": "Solo se aplica en este dispositivo."
+      },
       "notifications": {
         "title": "Notificaciones",
         "body": "Si los episodios nuevos, las invitaciones y los anuncios llegan también por correo electrónico, Web Push o Telegram se ajusta para toda la cuenta en una página propia.",
@@ -11749,6 +11759,7 @@
       "disturbed": "Con interferencias",
       "notPermitted": "Aún no permitido",
       "notPermittedText": "Se aplica a todos los perfiles. El administrador del servidor puede cambiarlo.",
+      "sourceOff": "Desactivado",
       "noAudio": "Sin sonido",
       "noVideo": "Solo sonido",
       "groupHead_one": "{{group}} · {{count, number}} canal",

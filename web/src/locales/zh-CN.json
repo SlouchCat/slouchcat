@@ -979,6 +979,7 @@
       "roots_required": "至少需要一个文件夹。",
       "provider_not_searchable": "此处无法搜索该来源。",
       "local_address": "此地址位于局域网。自定义电台也必须来自互联网。",
+      "interface_missing": "请先选择网络接口。没有网络接口时，此源不会通过 UDP、RTP 或组播接收任何内容。",
       "not_own": "只有自定义电台才能更改此项。",
       "not_matched": "此有声书未匹配到任何来源。",
       "not_found": "该来源中没有此条目。",
@@ -2617,6 +2618,9 @@
           "failed": "失败",
           "held": "已暂缓"
         },
+        "interfaceMissing": "缺少网络接口",
+        "enabled": "已启用",
+        "enabledLabel": "{{name}} 已启用",
         "progress": "进行中… {{done}} / {{total}} 个条目",
         "singleStream": "单连接模式",
         "accessCheck": "检查访问",
@@ -2985,7 +2989,8 @@
           "no_source": "没有源",
           "inactive": "已停用",
           "new": "新",
-          "not_permitted": "家庭网络中的目标未获允许"
+          "not_permitted": "家庭网络中的目标未获允许",
+          "source_off": "源已关闭"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起信号不稳",
@@ -9778,6 +9783,11 @@
         "confirm": "重置",
         "done": "剧集记忆已重置。"
       },
+      "live": {
+        "title": "电视直播",
+        "askBeforeSwitch": "时移状态下切换频道前先询问",
+        "thisDevice": "仅对此设备有效。"
+      },
       "notifications": {
         "title": "通知",
         "body": "新单集、邀请和公告是否也通过电子邮件、Web Push 或 Telegram 发送，可在单独的页面中为整个账户设置。",
@@ -10809,6 +10819,7 @@
       "disturbed": "信号不稳",
       "notPermitted": "尚未获允许",
       "notPermittedText": "这适用于所有个人资料。服务器管理员可以更改。",
+      "sourceOff": "已关闭",
       "noAudio": "无声音",
       "noVideo": "仅声音",
       "groupHead_other": "{{group}} · {{count, number}} 个频道",

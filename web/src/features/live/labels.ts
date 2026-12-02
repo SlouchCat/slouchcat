@@ -59,8 +59,9 @@ export function channelProgress(
  * Why a channel does not play: «Gestört» and «Gerade nicht erreichbar» (14 section 3.2), or «Noch
  * nicht freigegeben» when it waits for a confirmation of the administrator (contract 1.50.0): for
  * every profile, so no right of the profile and no age limit, and who can change it (never an
- * address, a host or the source's name). Every other
- * state, also one a newer server adds, says nothing, as `unknown` does.
+ * address, a host or the source's name); since contract 1.54.0 «Ausgeschaltet» when every source of
+ * the channel is off. Every other state, also one a newer server adds, says nothing, as `unknown`
+ * does.
  */
 export function channelStatus(t: TFunction, channel: LiveChannel): ChannelStatusInfo | undefined {
   switch (channel.state) {
@@ -76,13 +77,25 @@ export function channelStatus(t: TFunction, channel: LiveChannel): ChannelStatus
         label: t('live.channels.notPermitted'),
         text: t('live.channels.notPermittedText'),
       };
+    case 'source_off':
+      // Every source of the channel is switched off (contract 1.54.0; seventh addendum to question
+      // 37, point 7; Z-7b): who can change it, never the source's name.
+      return {
+        kind: 'sourceOff',
+        label: t('live.channels.sourceOff'),
+        text: t('live.channels.notPermittedText'),
+      };
     default:
       return undefined;
   }
 }
 
-/** Nobody can watch the channel now (`not_permitted`): nothing «läuft» on it. */
-export const isBlocked = (channel: Pick<LiveChannel, 'state'>) => channel.state === 'not_permitted';
+/**
+ * Nobody can watch the channel now (`not_permitted`, since contract 1.54.0 also `source_off`):
+ * nothing «läuft» on it.
+ */
+export const isBlocked = (channel: Pick<LiveChannel, 'state'>) =>
+  channel.state === 'not_permitted' || channel.state === 'source_off';
 
 /**
  * The status beside a programme: «Noch nicht freigegeben» of every programme that is not over, also

@@ -511,7 +511,14 @@
   }
 }
 
-/* LA-02: the actions of a source stay on one line. */
+/* LA-02: the actions of a source end at the right edge; on a narrow page they wrap as whole
+   buttons, a button never breaks its words. */
+.endActions {
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+/* One line: actions that stay together. */
 .noWrap {
   flex-wrap: nowrap;
   white-space: nowrap;

@@ -1,7 +1,9 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { mondayFirst } from './LiveDiagnosticsPage';
-import { channelLabel, codecName, durationText, siteParts } from './format';
+import { STATUS_DOT, channelLabel, codecName, durationText, siteParts } from './format';
+import { CHANNEL_STATUSES, liveChannelsSearch } from './search';
+import { enableLocked } from './SourceEnabled';
 
 describe('siteParts (15 Grundsatz 5: scheme, host and port only)', () => {
   it('names the port of the scheme when the server leaves it out', () => {
@@ -58,5 +60,22 @@ describe('mondayFirst (LA-13: the last 7 days into the weekday grid)', () => {
     expect(grid).toHaveLength(168);
     expect(grid[0]).toBe(0);
     expect(grid[6 * 24]).toBe(6);
+  });
+});
+
+describe('seventh addendum to question 37, points 7 and 8 (contract 1.54.0)', () => {
+  it('keeps «Quelle ausgeschaltet» in the address and gives it a quiet dot', () => {
+    expect(liveChannelsSearch({ status: 'source_off' })).toEqual({ status: 'source_off' });
+    expect(CHANNEL_STATUSES).toContain('source_off');
+    expect(STATUS_DOT.source_off).toBe('pending');
+  });
+
+  it('locks «Aktiv» only for a source that is off and misses its interface', () => {
+    expect(enableLocked({ enabled: false, interfaceMissing: true })).toBe(true);
+    // On from an older state: the switch turns it off.
+    expect(enableLocked({ enabled: true, interfaceMissing: true })).toBe(false);
+    expect(enableLocked({ enabled: false, interfaceMissing: false })).toBe(false);
+    // An older server sends no field: nothing is locked.
+    expect(enableLocked({ enabled: false })).toBe(false);
   });
 });

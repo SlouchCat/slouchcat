@@ -995,7 +995,7 @@ Bauteil `LiveIndicator` (neu, 6.6):
 |---|---|---|
 | an der Live-Kante | gefüllte Pille «● LIVE» (`live.record.base` als Punkt, Text `text.primary`) | keine (Name für Bildschirmleser «Live») |
 | zeitversetzt | umrandete Pille «−12:30 · Zurück zu Live» | springt zur Live-Kante |
-| pausiert | «Pausiert · −3:10» | Zurück zu Live |
+| pausiert | «Pausiert · −3:10» | Zurück zu Live: hebt die Pause auf, springt zur Live-Kante und spielt, **auch bei −0:00** (siebter Nachtrag zu Frage 37, Punkt 4; Auslegung der Bau-Session Z-4a: Web wie Android, ein Tipp auf die pausierte Pille an der Live-Kante setzt die Wiedergabe fort) |
 | Puffer beginnt erst | «LIVE», Leiste noch kurz | – |
 
 Tasten: **L** oder **Ende** = Zurück zu Live (Web), am TV über den Knopf in der Leiste und Taste
@@ -1109,7 +1109,7 @@ Player). Web: ↑/↓ wandert, Enter schaltet um und schliesst, Esc schliesst; T
 
 **Hinweis beim Wechsel, wenn zurückgespult** (LD-10): Ist die Position mehr als 60 s hinter Live oder
 pausiert, fragt der Player vor dem Wechsel: «Du schaust 12 Minuten zeitversetzt. Beim Senderwechsel geht
-das verloren.» [Wechseln] [Bleiben], dazu «Nicht mehr fragen» (gilt für dieses Gerät). Bei Kanal +/−
+das verloren.» [Wechseln] [Bleiben], dazu «Nicht mehr fragen» (gilt für dieses Gerät). **Schalter** (siebter Nachtrag zu Frage 37, Punkt 5): Die Rückfrage lässt sich in den Einstellungen wieder einschalten und ausschalten, Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Vorgabe an, im Abschnitt «Live-TV» auf der Seite Einstellungen (Web, TV-App, Handy-App; Auslegung der Bau-Session Z-5a: nur bei einem Profil mit «Live-TV», nicht auf der Seite «Profile», die es nur für das Hauptprofil gibt), mit dem Zusatz «Gilt nur auf diesem Gerät.» (Auslegung Z-5b). «Nicht mehr fragen» im Hinweis setzt denselben Merker; der Schalter setzt ihn zurück. Im Web ohne Speicher (privates Fenster) wirkt der Schalter für diesen Besuch. Bei Kanal +/−
 und Ziffern genügt am TV und im Web ein **zweiter Druck** innerhalb von 3 s statt eines Klicks auf
 «Wechseln» (Text: «Nochmals drücken zum Wechseln»). Schwelle und Rückfrage sind entschieden am
 28. November 2026 (E-28-38 (B), F-9).
@@ -1448,7 +1448,7 @@ schliesst ohne Änderung (wie Radio-Test `:191`).
 
 ### 5.10 LD-10 Senderwechsel bei Zeitversatz
 
-Siehe 4.8. Web als kleiner nicht-modaler Dialog über der Leiste (kein Fokusfang, Esc = bleiben); TV als
+Siehe 4.8 (auch für den Schalter, der die Rückfrage wieder einschaltet). Web als kleiner nicht-modaler Dialog über der Leiste (kein Fokusfang, Esc = bleiben); TV als
 `TvToastHost`-Hinweis mit Zweitdruck-Regel.
 
 ### 5.11 LD-11 Aufbewahrung ändern
@@ -1970,3 +1970,32 @@ Nachtrag zu ADR 0053.
 | 5.6 LD-06 | Abbrechen eines Regeltermins fragt «Nur diesen Termin auslassen» oder «Ganze … beenden»; bei «ganz» stehen Zahl der Termine, «Aufnahmen behalten» oder «auch löschen» und die Grösse im selben Dialog. Ohne Aufnahmen gibt es keine Wahl. Aufnahmen mit «immer behalten» löscht «auch löschen» nicht. |
 | 5.11 LD-11 | «Diese Folge immer behalten (zählt nicht zu den N)» nur bei einer Regel mit «behalte N»; erst die Tage, dann der Schalter; solange er an ist, sind die Tage in allen drei Clients sichtbar gesperrt mit dem Grund «Ruht, solange diese Folge immer behalten wird» (Entscheid des Koordinators nach den Gestaltungsprüfungen). |
 | 6.11 Symbol `recordSeries` | im Web nach dem Mockup gezeichnet; die Gestaltungsprüfung meldet, dass es sich wie ein Kippschalter liest (niedrig, Marco zeigen). |
+
+## 18. So gebaut: Pille, Rückfrage-Schalter und «Ausgeschaltet» (Nacharbeit zum siebten Nachtrag, 2. Dezember 2026)
+
+Zweig `claude/live-tv-nachtrag7`, Vertrag 1.54.0 (nur additiv). Grundlage: Marcos siebter Nachtrag zu Frage 37 (Punkte 4,
+5, 7). Alles, was dort nicht Marcos Wort ist, ist **Auslegung der Bau-Session** und mit Z-… gekennzeichnet. Wo die
+Bau-Pakete noch laufen, beschreibt dieser Abschnitt den Sollstand nach Plan.
+
+- **Pille «Pausiert» (4.6; Punkt 4):** Ein Tipp, Enter oder OK auf die pausierte Pille hebt die Pause auf, springt zur
+  Live-Kante und spielt. Im Web geschieht das auch bei −0:00 (Auslegung Z-4a, wie Android).
+- **Schalter «Vor dem Senderwechsel mit Zeitversatz fragen» (4.8, LD-10; Punkt 5):** Abschnitt «Live-TV» auf der
+  Seite Einstellungen, Zusatz «Gilt nur auf diesem Gerät.» (Z-5a, Z-5b; Vorgabe an).
+- **Zustand `source_off` (Punkt 7):** Marco: Ist die einzige Quelle eines Senders ausgeschaltet, steht in der Verwaltung
+  «Quelle ausgeschaltet» und für Zuschauer «Ausgeschaltet», ausgegraut. Auslegung Z-7a: `source_off` gilt, wenn der Sender
+  mindestens einen vorhandenen Strom hat und **jeder** vorhandene Strom zu einer ausgeschalteten Quelle gehört; gemischte
+  Fälle (aus und ohne Zugang, aus und an) bleiben wie gebaut. Auslegung Z-7b: Der Sender bleibt für Zuschauer sichtbar,
+  **ausgegraut** (Logo und Sendungsbild ohne Farbe, also Graustufen, unter dem Schleier `scrim-medium` der Tokens, kein
+  Hex; Texte bleiben in ihrem Kontrast) und mit dem Zeichen «Power» (Schalter) und dem Wort «Ausgeschaltet» (nicht nur
+  Farbe, WCAG 1.4.1); wo
+  Platz ist, dahinter «Gilt für alle Profile. Der Server-Admin kann das ändern.» Nie der Name der Quelle. Wie in
+  Abschnitt 16: kein «Läuft», kein Fortschritt, die Zeiten der Sendung bleiben; gilt für jede Sendung, die nicht vorbei
+  ist. Auslegung Z-7c: **Einschalten bleibt möglich**; der Start endet wie gebaut (kein neuer Fehlercode). Auslegung Z-7d:
+  Alte Apps kennen den Wert nicht und zeigen den Sender wie `unknown`. In Web, TV-App und Handy-App gleich; die
+  Darstellung folgt der von `not_permitted` aus Abschnitt 16, mit dem Zeichen «Power» an der Stelle des Schlosses.
+  **Fehlerbild (4.12):** Der Start eines ausgeschalteten Senders endet wie gebaut (`live_source_unreachable` oder ein
+  allgemeiner Fehler); das Fehlerbild sagt dann in allen drei Clients die Worte des Zustands, «Ausgeschaltet · Gilt für
+  alle Profile. Der Server-Admin kann das ändern.» mit dem Zeichen «Power», nicht «… ist gerade nicht erreichbar.
+  Slouchcat versucht es weiter.», ohne Countdown und ohne «Erneut versuchen»; «Anderer Sender» bleibt und hat den
+  Fokus, im Web für das Hauptprofil eines Administrators dazu der Weg zu den Quellen wie bei «Noch nicht freigegeben»
+  (die Apps haben keinen Weg in die Verwaltung).

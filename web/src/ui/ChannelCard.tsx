@@ -1,5 +1,5 @@
 import { AppLink } from './AppLink';
-import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
+import { ChannelStatus, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
 import { Icon } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { useSpatialItem } from './spatial';
@@ -19,7 +19,7 @@ interface ChannelCardProps {
   caption?: string;
   /**
    * Why the channel does not play («Gestört · Gerade nicht erreichbar», 14 section 3.2, «Noch
-   * nicht freigegeben»): the line takes the place of the caption.
+   * nicht freigegeben», «Ausgeschaltet» with a dimmed logo): the line takes the place of the caption.
    */
   status?: ChannelStatusInfo;
   /** The progress of the programme running now (stage 2), 0 … 100, with its spoken text. */
@@ -86,7 +86,7 @@ export function ChannelCard({
       <AppLink ref={ref} href={href} className={styles.main} onFocus={onFocus}>
         <span className={styles.picture}>
           <span className={styles.logo}>
-            <StationLogo name={name} src={logoUrl} size="fill" />
+            <StationLogo name={name} src={logoUrl} size="fill" dimmed={dimsPicture(status)} />
           </span>
           {number !== undefined && <span className={styles.number}>{number}</span>}
         </span>

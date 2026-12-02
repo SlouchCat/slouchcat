@@ -1,5 +1,5 @@
 import { AppLink } from './AppLink';
-import { ChannelStatus, type ChannelStatusInfo } from './ChannelStatus';
+import { ChannelStatus, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
 import { Chip } from './Chip';
 import { Icon } from './Icon';
 import { useSpatialItem } from './spatial';
@@ -72,14 +72,15 @@ export function ProgrammeCard({
   selection,
 }: ProgrammeCardProps) {
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement & HTMLButtonElement>({ focusKey });
+  const dimmed = dimsPicture(status);
   const content = (
     <>
-      <span className={styles.picture}>
+      <span className={styles.picture} data-dimmed={dimmed && imageUrl ? '' : undefined}>
         {imageUrl ? (
           <img className={styles.image} src={imageUrl} alt="" loading="lazy" decoding="async" />
         ) : (
           <span className={styles.logo}>
-            <StationLogo name={channel.name} src={channel.logoUrl} size="fill" />
+            <StationLogo name={channel.name} src={channel.logoUrl} size="fill" dimmed={dimmed} />
           </span>
         )}
         {writing && (
@@ -106,7 +107,9 @@ export function ProgrammeCard({
         )}
       </span>
       <span className={styles.channel}>
-        {imageUrl && <StationLogo name={channel.name} src={channel.logoUrl} size="sm" />}
+        {imageUrl && (
+          <StationLogo name={channel.name} src={channel.logoUrl} size="sm" dimmed={dimmed} />
+        )}
         <span className={styles.channelName}>
           {channel.number !== undefined ? `${channel.number} ${channel.name}` : channel.name}
         </span>

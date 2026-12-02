@@ -230,6 +230,40 @@ class LivePlayerTimeShiftTest {
         assertEquals(listOf("pause"), events.calls)
     }
 
+    /**
+     * Seventh addendum to question 37, point 4 (Z-4a): a tap on the paused pill goes back to live and
+     * plays on, behind live and at the live edge («Pausiert · −0:00»). The pill is a button named
+     * what it shows, at least 48 dp.
+     */
+    private fun tapOnThePausedPill(behind: Long, shown: String, said: String) {
+        show(playing.copy(playing = false, shift = shift.copy(paused = true)), behind = behind)
+        val text = s(R.string.live_player_pausedPill, shown)
+        val pill = compose.onNode(hasTestTag(LivePlayerKeys.TO_LIVE) and hasText(text) and hasClickAction())
+        pill.assertIsDisplayed()
+        // Its name says where a tap leads (review M2, the web's `live.player.pausedLabel`).
+        assertEquals(listOf(said), pill.fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
+        tag(LivePlayerKeys.LIVE).assertDoesNotExist()
+        compose.assertEveryControlLabelledAndTappable()
+        pill.performClick()
+        assertEquals(listOf("live"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aTapOnThePausedPillGoesBackToLive() = tapOnThePausedPill(
+        3 * MINUTE + 10_000,
+        "3:10",
+        s(R.string.live_player_pausedLabel, s(R.string.live_player_pausedPill, "3:10"), spokenOffset(compose.activity.resources, 3 * MINUTE + 10_000)),
+    )
+
+    @Test @Config(qualifiers = PHONE)
+    fun aTapOnThePausedPillAtTheEdgeGoesOnToo() = tapOnThePausedPill(0, "0:00", atTheEdge)
+
+    @Test @Config(qualifiers = PHONE_ACROSS)
+    fun aTapOnThePausedPillAtTheEdgeAcross() = tapOnThePausedPill(0, "0:00", atTheEdge)
+
+    /** At the edge there is no distance to say. */
+    private val atTheEdge get() = "${s(R.string.live_player_pausedPill, "0:00")}, ${s(R.string.live_player_backToLive)}"
+
     @Test @Config(qualifiers = PHONE)
     fun atLiveThePillSaysLiveAndLeadsNowhere() {
         show(behind = 0)

@@ -4,7 +4,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { ButtonLink, Chip, FactList, Notice, Skeleton, StatusDot, Text, TextLink } from '@/ui';
+import {
+  ButtonLink,
+  Chip,
+  FactList,
+  Icon,
+  Notice,
+  Skeleton,
+  StatusDot,
+  Text,
+  TextLink,
+  VisuallyHidden,
+} from '@/ui';
 import {
   ActionMenu,
   AdminPage,
@@ -20,7 +31,14 @@ import { AdminOnly } from './AdminOnly';
 import { EpgOfferNotice } from './EpgOfferNotice';
 import { clockText, codeText, liveProblem, refreshText, siteText } from './format';
 import { LocalNotAllowedRows } from './LocalNotAllowed';
-import { needsTargets, PRELOAD_ID, protocolText, targetsHref, waitingChannels } from './netTargets';
+import {
+  needsTargets,
+  netTargetProblem,
+  PRELOAD_ID,
+  protocolText,
+  targetsHref,
+  waitingChannels,
+} from './netTargets';
 import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   liveAdminKeys,
@@ -32,6 +50,7 @@ import {
 import { precautionText } from './receptionFormat';
 import { RemoveSourceDialog } from './RemoveSourceDialog';
 import { Responsibility } from './Responsibility';
+import { InterfaceMissing, SourceEnabledSwitch, useSourceEnabled } from './SourceEnabled';
 import { SourceTestResult } from './TestResult';
 import type { LiveSource, LiveSourceTest } from './types';
 import { useNow } from './useNow';
@@ -116,8 +135,11 @@ function SourcesContent() {
     },
   });
 
+  // «Aktiv» of a source (seventh addendum to question 37, points 7 and 8).
+  const enabled = useSourceEnabled({ onDone: (text) => setMessage(text) });
+
   const [removing, setRemoving] = useState<LiveSource | null>(null);
-  const failure = test.error ?? refresh.error;
+  const failure = test.error ?? refresh.error ?? enabled.error;
 
   const onMenu = (source: LiveSource, id: string) => {
     if (id === 'edit') void navigate({ to: paths.adminLiveSource(source.id) });
@@ -128,23 +150,29 @@ function SourcesContent() {
     {
       key: 'name',
       header: t('admin.live.sources.columns.name'),
+      width: '11rem',
       rowHeader: true,
       cell: (source) => source.name,
     },
     {
       key: 'kind',
       header: t('admin.live.sources.columns.kind'),
+      width: '7rem',
       cell: (source) => t(`admin.live.sources.kind.${source.kind}`),
     },
     {
       key: 'channels',
       header: t('admin.live.sources.columns.channels'),
+      // Narrow: «Letzte Aktualisierung» takes the room (second review, item 3).
+      width: '7rem',
       cell: (source) => (
         <span className={styles.nameText}>
-          {t('admin.live.sources.channelsValue', {
-            active: number.format(source.counts.active),
-            total: number.format(source.counts.channels),
-          })}
+          <span>
+            {t('admin.live.sources.channelsValue', {
+              active: number.format(source.counts.active),
+              total: number.format(source.counts.channels),
+            })}
+          </span>
           {waitingChannels(source) > 0 && (
             // Text, not a chip: it wraps in a narrow column.
             <span className={styles.state}>
@@ -161,27 +189,51 @@ function SourcesContent() {
     {
       key: 'import',
       header: t('admin.live.sources.columns.import'),
-      cell: (source) => <ImportState source={source} />,
+      // The last and the next run in one column, and the badges of «Vorladen»: the row fits a
+      // page of 1280 px with the switch «Aktiv». Whether «Vorladen» is on stands in the fold-out
+      // (it is changed in LA-03 or LA-09, never here).
+      cell: (source) => (
+        <span className={styles.nameText}>
+          <ImportState source={source} />
+          <NextRefresh source={source} />
+          <PreloadBadges source={source} />
+        </span>
+      ),
     },
     {
-      key: 'next',
-      header: t('admin.live.sources.columns.next'),
-      // The refresh on a schedule (stage 1b): the next run, else «nur von Hand».
-      cell: (source) => <NextRefresh source={source} />,
-    },
-    {
-      key: 'preload',
-      header: t('admin.live.sources.columns.preload'),
-      // The switch «Vorladen für Sender dieser Quelle» (stage 3): changed in LA-03 or LA-09.
-      cell: (source) => <PreloadState source={source} />,
+      key: 'enabled',
+      header: t('admin.live.sources.enabled'),
+      width: '9rem',
+      // «Schnittstelle fehlt» stands under the switch and is the reason of its lock (S-13).
+      cell: (source) => {
+        const reason = source.interfaceMissing ? `live-source-interface-${source.id}` : undefined;
+        return (
+          <span className={styles.nameText}>
+            <SourceEnabledSwitch
+              source={source}
+              label={
+                <VisuallyHidden>
+                  {t('admin.live.sources.enabledLabel', { name: source.name })}
+                </VisuallyHidden>
+              }
+              describedBy={reason}
+              onChange={(on) => enabled.mutate({ source, on })}
+            />
+            {reason && <InterfaceMissing id={reason} />}
+          </span>
+        );
+      },
     },
     {
       key: 'actions',
       header: t('admin.live.sources.columns.actions'),
       hideHeader: true,
       align: 'end',
+      // «Jetzt aktualisieren» is about 11.5rem wide; it never sticks out of the column.
+      width: '13.5rem',
+      // The buttons keep their words; on a narrow page they wrap onto a second line.
       cell: (source) => (
-        <span className={`${styles.actions} ${styles.noWrap}`}>
+        <span className={`${styles.actions} ${styles.endActions}`}>
           <AriaButton
             variant="ghost"
             size="sm"
@@ -235,7 +287,6 @@ function SourcesContent() {
       }
     >
       <div className={styles.page}>
-        <StatusRegion message={message} />
         <Responsibility texts={['v1', 'v2']} />
         {failed.map((source) => (
           <Notice
@@ -302,7 +353,8 @@ function SourcesContent() {
             }
           />
         ))}
-        {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
+        {/* A refused «Aktiv» in the words of the field error (S-13), every other problem as before. */}
+        {failure && <Notice tone="danger" title={netTargetProblem(t, failure)} />}
         {tested && (
           <SourceTestResult
             result={tested.result}
@@ -325,6 +377,8 @@ function SourcesContent() {
             }
           />
         )}
+        {/* Right above the table: what a switch or a button of a row did stands near it. */}
+        <StatusRegion message={message} />
         {sources.isPending ? (
           <Skeleton shape="block" />
         ) : list.length === 0 && !sources.isError ? (
@@ -339,6 +393,9 @@ function SourcesContent() {
         ) : (
           <DataTable
             caption={t('admin.live.sources.caption')}
+            // Widths from the columns (M1 of the review of the seventh addendum): name and the
+            // runs share what is left, the row fits a page of 1280 px without sideways scroll.
+            layout="fixed"
             columns={columns}
             rows={list}
             rowKey={(source) => String(source.id)}
@@ -379,11 +436,13 @@ function ImportState({ source }: { source: LiveSource }) {
   const locale = intlLocale(i18n.language);
   const number = new Intl.NumberFormat(locale);
   const targets = source.localTargets?.length ?? 0;
-  // «2 feste Ziele im Heimnetz» stands in every state (LA-02 «Abzeichen», stage H).
+  // «2 feste Ziele im Heimnetz» stands in every state (LA-02 «Abzeichen», stage H). Text with its
+  // sign, not a chip: it wraps in the column, so the row fits a page of 1280 px.
   const targetsBadge =
     targets > 0 ? (
-      <span className={styles.badges}>
-        <Chip tone="info" icon="home">
+      <span className={styles.state}>
+        <Icon name="home" size="sm" />
+        <span>
           {[
             t('admin.live.sources.targets', { count: targets, number: number.format(targets) }),
             // HTTP, UDP/RTP: which protocols the targets allow (security review S4).
@@ -392,7 +451,7 @@ function ImportState({ source }: { source: LiveSource }) {
               .map((protocol) => protocolText(t, protocol))
               .join(t('format.listSeparator')),
           ].join(t('format.separator'))}
-        </Chip>
+        </span>
       </span>
     ) : null;
   if (source.importState === 'running') {
@@ -603,54 +662,61 @@ function OutsideTargets({ source, noticed }: { source: LiveSource; noticed: bool
   );
 }
 
-/** «Nächste»: the next run on the schedule with its interval, or «nur von Hand» (stage 1b). */
+/**
+ * «Nächste · morgen 06:00 · alle 24 Stunden um 06:00» under the last run, or «nur von Hand»
+ * (stage 1b): the time of the next run and the interval, in one line that wraps in the column.
+ */
 function NextRefresh({ source }: { source: LiveSource }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const locale = intlLocale(i18n.language);
   const refresh = source.refresh;
-  if (!refresh || refresh.everyMinutes === 0) return <>{t('admin.live.sources.byHand')}</>;
   return (
-    <span className={styles.nameText}>
-      <span>
-        {refresh.next === undefined
-          ? t('admin.live.sources.nextUnknown')
-          : clockText(refresh.next, now, locale)}
-      </span>
-      <span className={styles.sub}>{refreshText(t, refresh, locale)}</span>
+    <span className={styles.detail}>
+      {!refresh || refresh.everyMinutes === 0
+        ? t('admin.live.sources.byHand')
+        : [
+            t('admin.live.sources.columns.next'),
+            refresh.next === undefined
+              ? t('admin.live.sources.nextUnknown')
+              : clockText(refresh.next, now, locale),
+            refreshText(t, refresh, locale),
+          ].join(t('format.separator'))}
     </span>
   );
 }
 
 /**
- * «Vorladen» (LA-02, stage 3): «an» or «aus», the badge «vorsorglicher Empfang ruht bis 20:28»
- * while it rests, and «Nur eine Verbindung?» when the source refused a further connection or cut
- * the older one with the switch on (`hint: single_connection`; the notice above the table leads to
- * the switch).
+ * The badges of «Vorladen» (LA-02, stage 3): «vorsorglicher Empfang ruht bis 20:28» while it
+ * rests, and «Nur eine Verbindung?» when the source refused a further connection or cut the older
+ * one with the switch on (`hint: single_connection`; the notice above the table leads to the
+ * switch). On or off stands in the fold-out.
  */
-function PreloadState({ source }: { source: LiveSource }) {
+function PreloadBadges({ source }: { source: LiveSource }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const locale = intlLocale(i18n.language);
   const on = source.preloadEnabled === true;
   const resting = on ? source.runtime?.precautionResting : undefined;
+  const single = on && source.hint === 'single_connection';
+  if (!resting && !single) return null;
+  // Text with a dot, not chips: they wrap in the column (as the waiting channels).
   return (
-    <span className={styles.nameText}>
-      <span>{t(on ? 'admin.live.on' : 'admin.live.off')}</span>
+    <>
       {resting && (
-        <span className={styles.badges}>
-          <Chip tone="warning">
-            {t('admin.live.precaution.restingBadge', {
-              time: resting.until === undefined ? '–' : clockText(resting.until, now, locale),
-            })}
-          </Chip>
+        <span className={styles.state}>
+          <StatusDot state="warning" />
+          {t('admin.live.precaution.restingBadge', {
+            time: resting.until === undefined ? '–' : clockText(resting.until, now, locale),
+          })}
         </span>
       )}
-      {on && source.hint === 'single_connection' && (
-        <span className={styles.badges}>
-          <Chip tone="warning">{t('admin.live.precaution.hintChip')}</Chip>
+      {single && (
+        <span className={styles.state}>
+          <StatusDot state="warning" />
+          {t('admin.live.precaution.hintChip')}
         </span>
       )}
-    </span>
+    </>
   );
 }

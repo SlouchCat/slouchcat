@@ -2,6 +2,7 @@ import type { PlaybackPrefs } from '@slouchcat/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ASK_BEFORE_SWITCH_KEY } from '@/features/live/player/askPref';
 import { json, mockApi, problem, renderApp, session, signedIn } from '@/test/api';
 
 const stored: PlaybackPrefs = {
@@ -171,6 +172,51 @@ describe('«Einstellungen» (concept 13 11.4; concept 20, P-13)', () => {
     expect(
       within(field).getByRole('link', { name: 'Zu den Benachrichtigungskanälen' }),
     ).toHaveAttribute('href', '/settings/notifications');
+  });
+
+  it('turns the question before a switch off and on again, on this device (LD-10, Z-5a)', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    mockApi({
+      'GET /auth/session': () => json({ ...session, live: { tv: true } }),
+      'GET /me/playback-prefs': () => json(stored),
+    });
+    renderApp('/settings/playback');
+    const field = await screen.findByRole('region', { name: 'Live-TV' });
+    const ask = within(field).getByRole('switch', {
+      name: 'Vor dem Senderwechsel mit Zeitversatz fragen',
+    });
+    expect(ask).toBeChecked();
+    expect(ask).toHaveAccessibleDescription('Gilt nur auf diesem Gerät.');
+    await user.click(ask);
+    expect(ask).not.toBeChecked();
+    expect(localStorage.getItem(ASK_BEFORE_SWITCH_KEY)).toBe('0');
+    await user.click(ask);
+    expect(ask).toBeChecked();
+    expect(localStorage.getItem(ASK_BEFORE_SWITCH_KEY)).toBeNull();
+  });
+
+  it('shows the switch as «Nicht mehr fragen» left it, and not without «Live-TV»', async () => {
+    localStorage.setItem(ASK_BEFORE_SWITCH_KEY, '0');
+    mockApi({
+      'GET /auth/session': () => json({ ...session, live: { tv: true } }),
+      'GET /me/playback-prefs': () => json(stored),
+    });
+    const { unmount } = renderApp('/settings/playback');
+    const field = await screen.findByRole('region', { name: 'Live-TV' });
+    expect(within(field).getByRole('switch')).not.toBeChecked();
+    unmount();
+    localStorage.clear();
+
+    mockApi({
+      'GET /auth/session': () =>
+        json({ ...session, live: { tv: false, reason: 'profile_not_allowed' } }),
+      'GET /me/playback-prefs': () => json(stored),
+    });
+    renderApp('/settings/playback');
+    await screen.findByRole('region', { name: 'Benachrichtigungen' });
+    expect(screen.queryByRole('region', { name: 'Live-TV' })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it('is in the sidebar of every profile, not only the primary one', async () => {

@@ -9,6 +9,9 @@ const (
 	LiveHealthDisturbed    = "disturbed"
 	LiveHealthUnknown      = "unknown"
 	LiveHealthNotPermitted = "not_permitted"
+	// LiveHealthSourceOff (contract 1.54.0, seventh addendum to question 37, point 7): every present
+	// entry of the channel belongs to a source that is turned off (LiveSourcesOff).
+	LiveHealthSourceOff = "source_off"
 )
 
 // LiveStreamBlocked is the state of a source entry that points to a target in the home network that
@@ -56,6 +59,35 @@ func LiveHealthOf(states []string) (health string, decides, blocked int) {
 		return LiveHealthDisturbed, decides, blocked
 	}
 	return LiveHealthUnknown, decides, blocked
+}
+
+// LiveSourcesOff is the one rule of source_off (contract 1.54.0, seventh addendum to question 37,
+// point 7, interpretation Z-7a of the build session): a channel is source_off when it has at least
+// one present entry and every present entry belongs to a source that is turned off. present counts
+// its present entries, on those of a source that is turned on. A mix (one source off and one
+// without its access, or one off and one on) keeps the health of LiveHealthOf. The administration
+// ranks it after inactive and before disturbed and not_permitted (catalog classify); a start ends
+// as without an entry that counts. The queries of the viewers give both numbers
+// (queries/live/viewer.sql); TestChannelHealthEveryCombination compares the places.
+func LiveSourcesOff(present, on int) bool {
+	return present > 0 && on == 0
+}
+
+// LiveInterfaceMissing is the one rule of «Schnittstelle fehlt» (S-13; contract 1.54.0, seventh
+// addendum to question 37, point 8, interpretation Z-8a of the build session): the source has at
+// least one confirmed fixed target with the protocol udp (UDP, RTP, multicast) and no listening
+// interface, so it receives nothing over them. protocols are those of its confirmed targets.
+func LiveInterfaceMissing(listen string, protocols []string) bool {
+	return listen == "" && slices.Contains(protocols, LiveNetProtoUDP)
+}
+
+// InterfaceMissing applies LiveInterfaceMissing to the stored source (LiveSource.interfaceMissing).
+func (s LiveSource) InterfaceMissing() bool {
+	protocols := make([]string, len(s.LocalTargets))
+	for i, t := range s.LocalTargets {
+		protocols[i] = t.Protocol
+	}
+	return LiveInterfaceMissing(s.ListenInterface, protocols)
 }
 
 // NotPermittedAttention reports whether the source needs «Ziele im Heimnetz» (attention

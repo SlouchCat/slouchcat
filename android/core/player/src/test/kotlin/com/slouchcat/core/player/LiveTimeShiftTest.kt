@@ -181,6 +181,27 @@ class LiveTimeShiftTest {
         assertEquals(2, engine.liveEdgeSeeks)
     }
 
+    /** Seventh addendum to question 37, point 4: the paused pill «Pausiert · −0:00» plays on at the edge too. */
+    @Test
+    fun backToLiveFromAPauseAtTheEdgePlaysOn() = runTest {
+        val (live, _, engine) = playing()
+        advanceTimeBy(120_000)
+        assertTrue(live.position()!!.atLive)
+        // At live and playing there is nothing to do.
+        live.toLive()
+        runCurrent()
+        assertEquals(0, engine.liveEdgeSeeks)
+        live.togglePause()
+        runCurrent()
+        assertTrue(live.state.value.shift.paused)
+        assertTrue(live.position()!!.atLive)
+        live.toLive()
+        runCurrent()
+        assertFalse(live.state.value.shift.paused)
+        assertTrue(engine.wantsPlay)
+        assertEquals(1, engine.liveEdgeSeeks)
+    }
+
     @Test
     fun aTranscodedSessionJumpsThroughTheServerAndLoadsItsNewList() = runTest {
         val server = FakeLiveServer().apply { path = LiveDecision.Path.VIDEO_TRANSCODE }
@@ -349,6 +370,16 @@ class LiveTimeShiftTest {
         val store = MemoryLiveAskStore()
         assertTrue(store.ask.first())
         store.stopAsking()
+        assertFalse(store.ask.first())
+    }
+
+    @Test
+    fun theSwitchOfTheSettingsAsksAgain() = runTest {
+        val store = MemoryLiveAskStore()
+        store.stopAsking()
+        store.setAsk(true)
+        assertTrue(store.ask.first())
+        store.setAsk(false)
         assertFalse(store.ask.first())
     }
 

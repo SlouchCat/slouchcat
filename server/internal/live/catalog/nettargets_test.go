@@ -903,3 +903,63 @@ func TestConfirmTokenBoundToSource(t *testing.T) {
 		t.Errorf("negative source: %s", firstCode(err))
 	}
 }
+
+// S-13 (seventh addendum to question 37, point 8, Z-8b; review N-1 and N-3): a new source that is
+// on with a udp target and without a listening interface is refused, the same with the interface
+// is stored; removing the interface of a source that is on is refused; a save that read the source
+// before another save turned it off and removed its interface does not turn it on without one.
+func TestInterfaceMissingWrites(t *testing.T) {
+	n := newNetHarness(t)
+	res, err := n.resolveFor(0, model.LiveNetProtoUDP, "239.1.1.1", nil, 5000, nil)
+	if err != nil || len(res.Addresses) != 1 {
+		t.Fatalf("resolve: %+v %v", res, err)
+	}
+	list := []model.LiveNetTargetWrite{write(res, 0, "")}
+	w := model.LiveSourceWrite{Kind: ptr(kindURL), Name: ptr("Heim"), URL: ptr("https://list.example.invalid/l.m3u"),
+		Enabled: ptr(true), LocalTargets: &list, AdminID: n.admin}
+	wantMissing := func(step string, err error) {
+		t.Helper()
+		var verr *model.ValidationError
+		if !errors.As(err, &verr) || !strings.Contains(fmt.Sprint(err), "enabled") || !strings.Contains(fmt.Sprint(err), "interface_missing") {
+			t.Fatalf("%s: %v, want 422 enabled interface_missing", step, err)
+		}
+	}
+	_, err = n.svc.CreateSource(n.ctx, w)
+	wantMissing("a new source that is on without an interface", err)
+	if c := n.count(`SELECT count(*) FROM live_sources`); c != 0 {
+		t.Fatalf("%d sources after the refused create", c)
+	}
+	w.ListenInterface = ptr("eth-test")
+	src, err := n.svc.CreateSource(n.ctx, w)
+	if err != nil || !src.Enabled || src.ListenInterface != "eth-test" || len(src.LocalTargets) != 1 || src.InterfaceMissing() {
+		t.Fatalf("a new source with the interface: %+v %v", src, err)
+	}
+	_, err = n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{ListenInterface: ptr(""), AdminID: n.admin}, ptr(0))
+	wantMissing("removing the interface of a source that is on", err)
+	if s, _ := n.svc.Source(n.ctx, src.ID); s.ListenInterface != "eth-test" {
+		t.Fatalf("the interface after the refused removal: %q", s.ListenInterface)
+	}
+	// N-3: the second save was checked against the source that was on with its interface; before it
+	// writes, the first one turns the source off and removes the interface.
+	n.svc.beforeSourceWrite = func() {
+		n.svc.beforeSourceWrite = nil
+		if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{Enabled: ptr(false), ListenInterface: ptr(""), AdminID: n.admin}, ptr(0)); err != nil {
+			t.Error(err)
+		}
+	}
+	var c *model.LiveConflictError
+	if _, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{Enabled: ptr(true), AdminID: n.admin}, ptr(0)); !errors.As(err, &c) ||
+		c.Reason != model.LiveConflictChanged {
+		t.Errorf("a stale save turning the source on: %v, want 409 changed", err)
+	}
+	if s, _ := n.svc.Source(n.ctx, src.ID); s.Enabled || s.ListenInterface != "" {
+		t.Errorf("after the refused save: on %v, interface %q, want off without one", s.Enabled, s.ListenInterface)
+	}
+	// Reloaded, the save is the S-13 refusal; with the interface it turns the source on.
+	_, err = n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{Enabled: ptr(true), AdminID: n.admin}, ptr(0))
+	wantMissing("turning it on without an interface", err)
+	if s, err := n.svc.UpdateSource(n.ctx, src.ID, model.LiveSourceWrite{Enabled: ptr(true), ListenInterface: ptr("eth-test"), AdminID: n.admin}, ptr(0)); err != nil ||
+		!s.Enabled || s.InterfaceMissing() {
+		t.Errorf("turning it on with the interface: %+v %v", s, err)
+	}
+}

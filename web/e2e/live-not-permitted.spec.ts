@@ -126,6 +126,8 @@ test('viewers: «Nicht freigegeben» with who can change it, no outage, no retry
   );
   await expect(error).not.toContainText('nicht erreichbar');
   await expect(error.getByRole('button')).toHaveText(['Anderer Sender']);
+  // Nothing runs on it: no progress of a programme behind the card (14 section 16).
+  await expect(page.getByRole('progressbar', { name: 'Fortschritt der Sendung' })).toHaveCount(0);
   // This profile may open the administration: the way to the sources (LA-02). Nothing is live.
   await expect(error.getByRole('link', { name: 'Quellen verwalten' })).toHaveAttribute(
     'href',
