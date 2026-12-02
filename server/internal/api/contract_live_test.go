@@ -352,13 +352,13 @@ func propertyNames(doc map[string]any, node any, depth int) []string {
 // deleteLiveOrphanRecordingFiles, admin; the 13th, getProfileLiveUsage, lies below /profiles) and
 // the 7 rule operations of stage 6 (contract 1.53.0, 18 4.9, 08 2.5, scoped); viewers scoped with
 // x-clients [app, tv] and 426, the administration admin without x-clients; tags live and
-// live-admin; contract version 1.54.0 (seventh addendum to question 37: source_off and
-// interfaceMissing, no new operation).
+// live-admin; contract version 1.55.0 (1.54.0, seventh addendum to question 37: source_off and
+// interfaceMissing, no new operation; 1.55.0, ninth addendum: summary rows per /28).
 func TestLiveContractOperations(t *testing.T) {
 	t.Parallel()
 	doc, ops := liveContract(t)
-	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.54.0" {
-		t.Errorf("info.version %s, want 1.54.0", v)
+	if v := fmt.Sprint(resolve(doc, "#/info").(map[string]any)["version"]); v != "1.55.0" {
+		t.Errorf("info.version %s, want 1.55.0", v)
 	}
 	if len(ops) != 115 {
 		t.Errorf("%d live operations, want 115 (08 2.13 stage 1a, 18 4.6 stage H, 18 4.3 stage 1b, 18 4.4 stage 2, 18 4.5 stage 3, 18 4.7 stage 4, 18 4.8 stage 5, 18 4.9 stage 6)", len(ops))

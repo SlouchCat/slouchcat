@@ -17744,10 +17744,11 @@ export interface components {
             interfaceMissing?: boolean;
             /**
              * @description Since contract 1.47.0 (12 4.5, LA-02). Entries of the list of the last import that point to
-             *     the home network outside the fixed targets: never connected, counted per network (/24 for
-             *     IPv4, /64 for IPv6) and port, without a single address and without a connection attempt, so
-             *     the state is the same whether something listens there or not. The rows with the most
-             *     entries first.
+             *     the home network outside the fixed targets: never connected, counted per network (since
+             *     contract 1.55.0 /28 for IPv4 and /124 for IPv6, before /24 and /64) and port, without a
+             *     single address and without a connection attempt, so the state is the same whether something
+             *     listens there or not. The rows with the most entries first. `getLiveNetTargetProposal`
+             *     proposes fixed targets for them.
              */
             localNotAllowed?: components["schemas"]["LiveLocalNotAllowed"][];
             refresh?: components["schemas"]["LiveSourceRefresh"];
@@ -17790,7 +17791,10 @@ export interface components {
         };
         /** @description One summary row «n Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe» (contract 1.47.0). */
         LiveLocalNotAllowed: {
-            /** @description The network in CIDR notation, /24 (IPv4) or /64 (IPv6), for example `192.168.1.0/24`. */
+            /**
+             * @description The network in CIDR notation: since contract 1.55.0 /28 (IPv4) or /124 (IPv6), for example
+             *     `10.0.0.16/28`; before /24 or /64.
+             */
             network: string;
             port: number;
             /** @enum {string} */
@@ -18028,7 +18032,8 @@ export interface components {
             previewImportId?: number;
             /**
              * @description Since contract 1.50.0 (15 3.4, 12 4.5). Only with `previewImportId`: the entries of the
-             *     list in the home network outside the fixed targets, per network (/24 or /64), port and
+             *     list in the home network outside the fixed targets, per network (since contract 1.55.0 /28
+             *     or /124, before /24 or /64), port and
              *     scheme, the rows `LiveSource.localNotAllowed` would have after this import. The targets of
              *     the request count as confirmed, without any in the request the stored ones of the source.
              *     An entry the list names twice counts once, so the sum can be less than

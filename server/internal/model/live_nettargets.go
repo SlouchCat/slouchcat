@@ -89,9 +89,10 @@ type LiveNetTargetResolution struct {
 }
 
 // LiveLocalNotAllowed is one summary row of the entries of a list that point to the home network
-// outside the fixed targets: counted per network (/24, /64) and port, never a single address.
+// outside the fixed targets: counted per network (/28, /124 since contract 1.55.0) and port, never a
+// single address.
 type LiveLocalNotAllowed struct {
-	Network string // CIDR, for example 192.168.1.0/24
+	Network string // CIDR, for example 10.0.0.0/28
 	Port    int
 	Scheme  string // http, https, udp, rtp; empty = unknown
 	Entries int
