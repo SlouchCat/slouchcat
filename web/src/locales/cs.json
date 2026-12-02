@@ -1078,6 +1078,7 @@
       "roots_required": "Je potřeba alespoň jedna složka.",
       "provider_not_searchable": "V tomto zdroji zde nelze hledat.",
       "local_address": "Tato adresa je v místní síti. Vlastní stanice musí být dostupné i z internetu.",
+      "interface_missing": "Nejprve vyberte rozhraní. Bez rozhraní zdroj nepřijímá nic přes UDP, RTP ani multicast.",
       "not_own": "To může změnit jen vlastní stanice.",
       "not_matched": "Tato audiokniha není přiřazena ke zdroji.",
       "not_found": "Zdroj takovou položku nemá.",
@@ -2887,6 +2888,9 @@
           "failed": "selhalo",
           "held": "zadrženo"
         },
+        "interfaceMissing": "Chybí rozhraní",
+        "enabled": "Aktivní",
+        "enabledLabel": "{{name}} aktivní",
         "progress": "probíhá… {{done}} z {{total}} položek",
         "singleStream": "Režim jednoho spojení",
         "accessCheck": "Zkontrolovat přístup",
@@ -3324,7 +3328,8 @@
           "no_source": "Bez zdroje",
           "inactive": "Neaktivní",
           "new": "Nový",
-          "not_permitted": "Cíl v domácí síti není povolen"
+          "not_permitted": "Cíl v domácí síti není povolen",
+          "source_off": "Zdroj vypnut"
         },
         "statusSince": {
           "disturbed": "Porucha od {{time}}",
@@ -11062,6 +11067,11 @@
         "confirm": "Obnovit",
         "done": "Paměť seriálů obnovena."
       },
+      "live": {
+        "title": "Živá TV",
+        "askBeforeSwitch": "Ptát se před přepnutím kanálu s časovým posunem",
+        "thisDevice": "Platí jen na tomto zařízení."
+      },
       "notifications": {
         "title": "Upozornění",
         "body": "Zda nové díly, pozvánky a oznámení chodí také e-mailem, přes Web Push nebo Telegram, se nastavuje pro celý účet na samostatné stránce.",
@@ -12219,6 +12229,7 @@
       "disturbed": "Rušený signál",
       "notPermitted": "Zatím nepovoleno",
       "notPermittedText": "Platí pro všechny profily. Správce serveru to může změnit.",
+      "sourceOff": "Vypnuto",
       "noAudio": "Bez zvuku",
       "noVideo": "Jen zvuk",
       "groupHead_one": "{{group}} · {{count, number}} kanál",
