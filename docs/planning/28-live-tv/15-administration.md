@@ -313,7 +313,8 @@ als `Notice` info, zuklappbar.
 
 Aufgeklappt: Schema, Host und Port der Adresse; Intervall; «Neue Sender sofort anbieten: an»; Gruppenzahl;
 Zahl der verschwundenen Sender; Sammelzeile «n Sender zeigen auf Ziele im Heimnetz ausserhalb der
-Freigabe» (Netze und Ports gezählt, `12` 4.5; ab Stufe H); die letzten fünf Läufe (Zeit, Ergebnis,
+Freigabe» (Netze und Ports gezählt, `12` 4.5; ab Stufe H; seit dem neunten Nachtrag zu Frage 37 je Netz /28 bzw.
+/124, mit dem Knopf «Diese Ziele freigeben», der den Dialog «Vorschlag» aus LA-03 öffnet); die letzten fünf Läufe (Zeit, Ergebnis,
 neu/geändert/verschwunden) mit Link auf LA-04.
 
 **Jetzt aktualisieren:** startet den Job (LA-23); Zeile zeigt «läuft … 2'300 von 9'874 Einträgen»
@@ -421,6 +422,19 @@ zeigt Slouchcat nicht, im Zweifel alle. Fehlt bei UDP- oder RTP-Zielen die Schni
 steht ein eigener Hinweis da, und der Aufklapper ist offen (ohne Schnittstelle empfängt die Quelle nichts über
 UDP, RTP oder Multicast; ADR 0050, S-13). **Siebter Nachtrag zu Frage 37, Punkt 8 (S-13 erledigt):** Der Kopf von LA-03 und die Zeile in LA-02 zeigen «Schnittstelle fehlt», der Schalter «Aktiv» ist gesperrt, und `createLiveSource` und `updateLiveSource` antworten beim Einschalten mit 422 `interface_missing` am Feld `enabled` (Auslegung Z-8b: nur wenn der Schreibvorgang Einschalten, Ziele oder Schnittstelle ändert; eine schon eingeschaltete Quelle bleibt an, zeigt aber den Hinweis; Text «Wähle zuerst eine Schnittstelle. Ohne Schnittstelle empfängt die Quelle nichts über UDP, RTP oder Multicast.»). Auslegung Z-8c: Im Assistenten verlangt «Quelle speichern und Sender übernehmen» die Schnittstelle, sobald ein UDP-Ziel bestätigt ist. **Laut Konzept** (`04` 5.1, T-29, `12` SM-47) verbindet jede Änderung der
 Ziele die laufenden Empfänger der Quelle einmal neu, auch ein zusätzliches Ziel.
+**Neunter Nachtrag zu Frage 37 (2. Dezember 2026): Dialog «Vorschlag».** Marcos Wort: «Der Server soll die Vorschläge
+berechnen und die Freigabe vorschlagen und der Serverbetreiber soll dies einfach nur akzeptieren können.» Die wartenden
+Einträge stehen seither je Netz /28 (IPv6 /124) statt /24 (/64). Der Knopf «Diese Ziele freigeben» (LA-02, LA-03, LA-04 bei
+einer gespeicherten Quelle) öffnet einen Dialog mit dem Vorschlag des Servers (`08` `getLiveNetTargetProposal`, `12` 4.5):
+je Netz Art (HTTP oder UDP/RTP), Netz, Port und Zahl der Einträge; darüber die Summe («4 Netze, 64 Adressen, 212 Einträge;
+danach 6 von 16 Zielen»); darunter, was der Vorschlag nicht deckt, je Netz mit Grund (Grenze von 16 Zielen erreicht,
+Gateway oder sonst nach `12` 4.4 nicht freigebbar) und die Zahl der Einträge ohne Adresse; der Text V-3 als Kästchen und,
+wenn die Liste aus dem Internet kommt, der Zusatzsatz aus `12` 4.5. Braucht die Quelle danach eine Schnittstelle und hat
+keine, fragt der Dialog sie ab. **Ein** Knopf «Vorschlag annehmen» nimmt alle Netze an (`acceptLiveNetTargetProposal`);
+Zuschauer der Quelle werden wie bei jeder Änderung der Ziele genannt (Rückfrage mit `confirm`). Antwortet der Server 409
+`changed`, rechnet der Dialog den Vorschlag neu und zeigt ihn wieder; der Eintrag von Hand (Schritt 2a) bleibt für alles,
+was der Vorschlag nicht deckt. Auslegungen der Bau-Session im neunten Nachtrag (`docs/planning/04-entscheidungen.md`).
+
 Der grosse Hinweis in LA-02 und LA-03 erscheint, wenn mindestens ein und mindestens die Hälfte der Sender der
 Quelle «nicht freigegeben» sind (`LiveSource.notPermittedAttention`, dieselbe Regel wie `source_not_permitted` in
 LA-01, wo er zuoberst in «Braucht Aufmerksamkeit» steht); die Anleitung in LA-03 steht schon ab einem wartenden
@@ -510,7 +524,7 @@ gewählten Gruppe:
 | Geändert | Sender, was sich geändert hat («Adresse geändert» ohne Adresse, «Name in der Quelle: ‹SRF1 HD› statt ‹SRF 1 HD›», «Logo der Quelle geändert») und ob es wirkt («Dein Name ‹SRF 1› bleibt», «Dein Logo bleibt») | – |
 | Verschwunden | Sender, seit wann, betroffene Favoriten und geplante Aufnahmen (nur Zahl); Satz «für Zuschauer ausgeblendet, Angaben bleiben gespeichert» | «Sender löschen …» (mit Rückfrage, die Favoriten und Planungen nennt, `03` DR-16) |
 | Mögliche Duplikate | Eintrag und vermuteter bestehender Sender, Grund («gleiche EPG-Kennung», «Name gleich nach Bereinigung») | «Zusammenführen» (LA-07), «Kein Duplikat» |
-| Ziel im Heimnetz nicht freigegeben (Stufe H) | Zahl je Netz und Port, keine einzelnen Adressen | «Diese Ziele freigeben» → LA-03 Schritt 2a |
+| Ziel im Heimnetz nicht freigegeben (Stufe H) | Zahl je Netz (/28 bzw. /124 seit dem neunten Nachtrag zu Frage 37) und Port, keine einzelnen Adressen | «Diese Ziele freigeben» → Dialog «Vorschlag» (LA-03) bei einer gespeicherten Quelle, sonst LA-03 Schritt 2a |
 | Fehlerhafte Einträge | Zeile in der Datei, Grund («Adresse fehlt», «ungültige Angabe ‹tvg-chno=abc›», «Zeile länger als 64 KiB») | – |
 
 **Fehlgeschlagener Import** (Ergebnis): `Notice` danger oben, nicht zuklappbar: «Die Liste konnte nicht
@@ -524,7 +538,7 @@ Kanalnummern, Favoriten der Zuschauer, EPG-Zuordnungen, geplante Aufnahmen. Änd
 eines laufenden Senders, bleibt die laufende Verbindung bestehen; die neue gilt ab der nächsten (`04` 9).
 
 **So gebaut (Stufe 3, 30. November 2026), «Ziel im Heimnetz nicht freigegeben»:** Die Vorschau nennt Netze
-(/24, /64) und Ports mit der Zahl der Einträge aus `LiveSourceTest.localNotAllowed` (Vertrag 1.50.0, höchstens 100
+(/24, /64; seit dem neunten Nachtrag zu Frage 37 /28, /124) und Ports mit der Zahl der Einträge aus `LiveSourceTest.localNotAllowed` (Vertrag 1.50.0, höchstens 100
 Zeilen, ein doppelter Eintrag zählt einmal). Das gilt beim Anlegen (Vorschau und danach Schritt 2a) und bei «Testen»
 einer bestehenden Quelle in LA-02 und im Ändern-Modus von LA-03. Die Zeilen stehen nur in der Antwort des Tests; der
 Server speichert sie nicht, nach einem Neuladen sind sie weg. Gespeichert gilt `LiveSource.localNotAllowed`. Der
