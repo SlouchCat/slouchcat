@@ -1045,6 +1045,7 @@
       "roots_required": "È necessaria almeno una cartella.",
       "provider_not_searchable": "Qui non è possibile cercare in questa fonte.",
       "local_address": "Questo indirizzo si trova nella rete locale. Anche le stazioni personali devono provenire da internet.",
+      "interface_missing": "Scegli prima un’interfaccia. Senza interfaccia la sorgente non riceve nulla tramite UDP, RTP o multicast.",
       "not_own": "Si può modificare solo per le stazioni personali.",
       "not_matched": "Questo audiolibro non è associato a una fonte.",
       "not_found": "Questa voce non esiste presso la fonte.",
@@ -2797,6 +2798,9 @@
           "failed": "non riuscito",
           "held": "trattenuto"
         },
+        "interfaceMissing": "Interfaccia mancante",
+        "enabled": "Attiva",
+        "enabledLabel": "{{name}} attiva",
         "progress": "in corso… {{done}} di {{total}} voci",
         "singleStream": "Modalità a connessione singola",
         "accessCheck": "Controlla l’accesso",
@@ -3211,7 +3215,8 @@
           "no_source": "Senza sorgente",
           "inactive": "Non attivo",
           "new": "Nuovo",
-          "not_permitted": "Destinazione nella rete domestica non consentita"
+          "not_permitted": "Destinazione nella rete domestica non consentita",
+          "source_off": "Sorgente disattivata"
         },
         "statusSince": {
           "disturbed": "Disturbato dalle {{time}}",
@@ -10634,6 +10639,11 @@
         "confirm": "Reimposta",
         "done": "Preferenze per serie reimpostate."
       },
+      "live": {
+        "title": "TV in diretta",
+        "askBeforeSwitch": "Chiedi prima di cambiare canale in time shift",
+        "thisDevice": "Vale solo su questo dispositivo."
+      },
       "notifications": {
         "title": "Notifiche",
         "body": "Se i nuovi episodi, gli inviti e gli annunci arrivano anche via e-mail, Web Push o Telegram si imposta per l’intero account in una pagina apposita.",
@@ -11749,6 +11759,7 @@
       "disturbed": "Disturbato",
       "notPermitted": "Non ancora consentito",
       "notPermittedText": "Vale per tutti i profili. L’amministratore del server può cambiarlo.",
+      "sourceOff": "Disattivato",
       "noAudio": "Senza audio",
       "noVideo": "Solo audio",
       "groupHead_one": "{{group}} · {{count, number}} canale",
