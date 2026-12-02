@@ -118,6 +118,9 @@ class PlaybackSettingsScreenTest {
         title.assertIsDisplayed()
         val downloads = compose.onNode(hasText(s(R.string.app_playback_downloads).uppercase()) and isHeading()).fetchSemanticsNode().boundsInRoot
         assertTrue("«Live-TV» before «Downloads»", title.fetchSemanticsNode().boundsInRoot.top > downloads.bottom)
+        // The note of the sections above stands under them, before «Live-TV», which says it itself.
+        val note = compose.onNodeWithText(s(R.string.app_playback_deviceNote)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the note of the device under «Live-TV»", note.bottom <= title.fetchSemanticsNode().boundsInRoot.top && note.top > downloads.bottom)
         val switch = compose.reveal(compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and isToggleable()))
         switch.assertIsDisplayed().assertIsOn()
         compose.onNode(hasTestTag(PlaybackKeys.ASK_BEFORE_SWITCH) and hasText(s(R.string.settings_playback_live_askBeforeSwitch), substring = true) and hasText(s(R.string.settings_playback_live_thisDevice), substring = true)).assertExists()

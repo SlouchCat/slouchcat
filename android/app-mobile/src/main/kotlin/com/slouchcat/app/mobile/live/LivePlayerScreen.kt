@@ -765,6 +765,13 @@ private fun Banner(state: LiveState, nowNext: LiveChannel?, server: HttpUrl?, mo
     }
 }
 
+/**
+ * A start of a channel whose sources are all off ended as the server ends it: unreachable or failed
+ * (Z-7c). The words come from the channel's state the server sent (rule 12).
+ */
+private fun LiveState.sourceOffError(): Boolean =
+    channel?.status == LiveChannelStatus.SourceOff && (error == LiveError.Unreachable || error == LiveError.Failed)
+
 /** The error pictures (`14` 4.12): logo and name, one sentence, at most two buttons. */
 @Composable
 private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, events: LivePlayerEvents, onOther: () -> Unit, modifier: Modifier) {
@@ -772,8 +779,15 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
     val channel = state.channel
     val error = state.error ?: LiveError.Gone
     val name = channel?.name.orEmpty()
+    // Every source of the channel is off (contract 1.54.0, review of the seventh addendum M1): the
+    // start ends as the server ends it (Z-7c, an unreachable or failed start), and the picture says
+    // why from the channel's state, as for «Noch nicht freigegeben»: the sign of a switch, the word
+    // and who can change it, no «versucht es weiter», no countdown, nothing to try again. Only the
+    // words of the state the server sent, no rule of the client (rule 12; web `LivePlayerPage`).
+    val sourceOff = !ui.missing && state.sourceOffError()
     val text = when {
         ui.missing -> stringResource(R.string.live_errors_gone)
+        sourceOff -> statusText(LiveChannelStatus.SourceOff)
         else -> when (error) {
             LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
             LiveError.NotPermitted -> stringResource(R.string.live_errors_notPermitted)
@@ -811,15 +825,20 @@ private fun ErrorPicture(state: LiveState, ui: LivePlayerUi, server: HttpUrl?, e
         }
         if (title != null) Text(title, style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center)
         if (error == LiveError.NotPermitted && !ui.missing) StatusSign(LiveChannelStatus.NotPermitted, size = 20.sp)
+        if (sourceOff) {
+            StatusSign(LiveChannelStatus.SourceOff, size = 20.sp)
+            Text(statusWord(LiveChannelStatus.SourceOff), style = SlouchcatType.label.copy(fontSize = SlouchcatType.bodySmall.fontSize), color = c.tx, textAlign = TextAlign.Center)
+        }
         Text(text, style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center)
         val retryIn = state.retryInSeconds
-        if (retryIn != null && error == LiveError.Unreachable && !ui.missing) {
+        if (retryIn != null && error == LiveError.Unreachable && !ui.missing && !sourceOff) {
             Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = SlouchcatType.caption, color = c.tx2)
         }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val retry = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_retry), onClick = events::onRetry, kind = kind, small = true) }
             val otherChannel = @Composable { kind: ButtonKind -> SlouchcatButton(stringResource(R.string.live_errors_otherChannel), onClick = onOther, kind = kind, small = true) }
-            if (ui.missing) otherChannel(ButtonKind.Secondary) else when (error) {
+            // As without the confirmation: the administrator has to turn a source on first.
+            if (ui.missing || sourceOff) otherChannel(ButtonKind.Secondary) else when (error) {
                 LiveError.Unreachable, LiveError.Failed -> {
                     retry(ButtonKind.Secondary)
                     otherChannel(ButtonKind.Ghost)
@@ -857,7 +876,7 @@ private fun Below(
         item("info") {
             state.chosen(ui.nowNext)?.let { info ->
                 // The error picture above and the row below say it already.
-                InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted, onDetails = events::onDetails, onGuide = onGuide, shiftUnavailable = state.shift.refusal == LiveShiftRefusal.Unavailable)
+                InfoCard(info, server, state.audioOmitted, state.fallback, said = state.error == LiveError.NotPermitted || state.sourceOffError(), onDetails = events::onDetails, onGuide = onGuide, shiftUnavailable = state.shift.refusal == LiveShiftRefusal.Unavailable)
             }
         }
         item("head") {
@@ -893,7 +912,8 @@ private fun Below(
  * guide, [onGuide] on a server with the guide); the quiet notes «Dieser Sender hat keinen Ton.» and,
  * when the sound needs a transcode the server cannot run ([audioOmitted]), «Der Ton dieses Senders
  * braucht eine Umwandlung …»; since stage 3 the sign «Ersatzquelle» beside the name ([fallback]).
- * [said]: the error picture already says that the channel waits for its confirmation.
+ * [said]: the error picture already says that the channel waits for its confirmation or that its
+ * sources are off.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

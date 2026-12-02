@@ -291,7 +291,9 @@ private fun unbroken(text: String): String = text.replace(' ', NO_BREAK_SPACE)
 /**
  * The sign of the live position and the time of the position (`LiveIndicator`, `14` 4.6, mockup
  * `hp-brow`): at the live edge the pill «● LIVE»; behind it a button «−12:30 · Zurück zu Live»,
- * paused «Pausiert · −3:10», both lead back to live and are named what they show; beside it the
+ * paused «Pausiert · −3:10», both lead back to live; the shifted one is named what it shows, the
+ * paused one also what a tap does («Pausiert · −3:10, 3 Minuten 10 Sekunden zeitversetzt, zurück zu
+ * Live», the web's `live.player.pausedLabel`; seventh addendum to question 37, point 4); beside it the
  * wall-clock time of the position («Position 20:28»), while dragging the target, while the server
  * answers a jump «Springe zu 20:10 …».
  */
@@ -305,8 +307,20 @@ fun ShiftRow(position: LivePosition?, paused: Boolean, dragging: Long?, seekingM
         } else {
             val offset = shownOffset(position.behindMs)
             val text = if (paused) stringResource(R.string.live_player_pausedPill, offset) else stringResource(R.string.live_player_shiftedPill, offset)
-            // Its name is what it shows: the distance once («−12:30 · Zurück zu Live»).
-            SlouchcatButton(text, onClick = onLive, kind = ButtonKind.Ghost, small = true, modifier = Modifier.testTag(LivePlayerKeys.TO_LIVE))
+            // Shifted, its name is what it shows: the distance once («−12:30 · Zurück zu Live»). Paused it
+            // does not say where a tap leads: the name adds it, at the edge without a distance of none.
+            val said = when {
+                !paused -> null
+                nearest(position.behindMs) == 0L -> listOf(text, stringResource(R.string.live_player_backToLive)).joinToString(", ")
+                else -> stringResource(R.string.live_player_pausedLabel, text, spokenOffset(LocalResources.current, position.behindMs))
+            }
+            SlouchcatButton(
+                text,
+                onClick = onLive,
+                kind = ButtonKind.Ghost,
+                small = true,
+                modifier = Modifier.testTag(LivePlayerKeys.TO_LIVE).then(if (said != null) Modifier.semantics { contentDescription = said } else Modifier),
+            )
         }
         val time = when {
             dragging != null -> stringResource(R.string.live_player_positionAt, clockText(dragging))

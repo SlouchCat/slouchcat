@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -161,6 +163,8 @@ fun PlaybackSettingsScreen(
                             },
                         ),
                     )
+                    // Under the sections it names, before «Live-TV», which says it for itself (review N3).
+                    Text(stringResource(R.string.app_playback_deviceNote), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.padding(top = 4.dp, bottom = if (liveTv) 0.dp else 24.dp))
                     if (liveTv) {
                         SectionTitle(stringResource(R.string.settings_playback_live_title), inset = false)
                         RowGroup(
@@ -176,8 +180,8 @@ fun PlaybackSettingsScreen(
                                 },
                             ),
                         )
+                        Spacer(Modifier.height(24.dp))
                     }
-                    Text(stringResource(R.string.app_playback_deviceNote), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
                 }
             }
         }

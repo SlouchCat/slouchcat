@@ -399,7 +399,8 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 val image = programmeImage(server, programme.image)
                 Box(Modifier.padding(horizontal = if (isWideLayout()) gutter() else 0.dp).widthIn(max = PICTURE_MAX).fillMaxWidth().aspectRatio(16f / 9f).background(c.s2), contentAlignment = Alignment.Center) {
                     if (!image.isEmpty) {
-                        MediaImage(image, programme.title, Modifier.fillMaxSize())
+                        // Greyed out while the channel's sources are off, as its card (review N2).
+                        MediaImage(image, programme.title, Modifier.fillMaxSize().dimmed(dimsPicture(programme.channel)))
                     } else {
                         // No placeholder picture: the logo of the channel on a calm plate (`14` 3.6).
                         ChannelLogo(programme.channel, server, width = 120.dp)
@@ -423,7 +424,8 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 when (status) {
                     LiveChannelStatus.NotPermitted -> Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
                     // No lock: nothing waits for a confirmation, the administrator turned the sources off (`14` 18).
-                    LiveChannelStatus.SourceOff -> Note(statusLine(status), icon = SlouchcatIcon.Power)
+                    // The word strong above what it means, as BlockedLine sets it (review N1).
+                    LiveChannelStatus.SourceOff -> Note(statusText(status), icon = SlouchcatIcon.Power, title = statusWord(status))
                     LiveChannelStatus.Disturbed, null -> Unit
                 }
                 when (time) {

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -39,6 +40,7 @@ import com.slouchcat.core.api.generated.models.LiveDayProgramme
 import com.slouchcat.core.api.generated.models.LiveGuideRow
 import com.slouchcat.core.api.generated.models.LiveHome
 import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeSearchPage
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.api.generated.models.LiveReminderState
@@ -46,12 +48,17 @@ import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveGuideUi
+import com.slouchcat.core.browse.live.LiveSearchUi
 import com.slouchcat.core.browse.live.LiveStart
 import com.slouchcat.core.browse.testing.testChannel
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.Paged
+import com.slouchcat.core.media.data.LiveProgrammeQuery
+import com.slouchcat.core.media.data.LiveWhen
 import com.slouchcat.core.media.data.LiveZapList
+import com.slouchcat.core.player.LiveError
+import com.slouchcat.core.player.LiveState
 import com.slouchcat.core.strings.R
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -332,7 +339,7 @@ class LiveSourceOffScreensTest {
     private fun details() {
         showDetails(programmeOf(running(off), off, watch = true, remind = false))
         compose.onNode(hasText(range(running(off)), substring = true)).assertExists()
-        compose.reveal(compose.onNode(hasText(line))).assertIsDisplayed()
+        assertNote()
         assertCalm()
         assertNothingRuns()
         assertEquals("a progress bar", 0f, share(compose.onRoot(), accent))
@@ -355,7 +362,7 @@ class LiveSourceOffScreensTest {
     @Test @Config(qualifiers = PHONE)
     fun theDetailsOfWhatIsToComeSayItToo() {
         showDetails(programmeOf(following(off), off, watch = false, remind = true))
-        compose.reveal(compose.onNode(hasText(line))).assertIsDisplayed()
+        assertNote()
         compose.reveal(compose.onNodeWithTag(ProgrammeKeys.REMIND)).assertIsDisplayed()
         assertCalm()
     }
@@ -500,5 +507,183 @@ class LiveSourceOffScreensTest {
         }
         assertTrue(grey("off"))
         assertFalse(grey("on"))
+    }
+
+    /** LS-02 «Meine Sender»: the row says it, its logo greys out, a tap still switches on. */
+    private fun favorites() {
+        val events = object : LiveFavoritesEvents {
+            override fun onTab(tab: LiveTab) = Unit
+            override fun onArrange() = Unit
+            override fun onStep(channel: LiveChannel, direction: Int) = Unit
+            override fun onRemove(channel: LiveChannel) = Unit
+            override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
+            override fun onChannels() = Unit
+            override fun onRetry() = Unit
+        }
+        show { LiveFavoritesScreen(Loadable.Ready(listOf(off, channels[0]).map { it.copy(favorite = true) }), null, null, events) }
+        val offRow = compose.onNode(row(off) and hasContentDescription(line, substring = true))
+        assertWhole(compose.onNode(sentence, useUnmergedTree = true))
+        assertDimmed(offRow, compose.onNode(row(channels[0])))
+        assertCalm()
+        compose.assertEveryControlLabelledAndTappable()
+        offRow.performClick()
+        assertEquals(listOf("watch:2"), calls)
+        assertBackLeaves()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun favoritesPhone() = favorites()
+
+    @Test @Config(qualifiers = TABLET)
+    fun favoritesTablet() = favorites()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun favoritesPhoneLargeFont() = favorites()
+
+    /** LS-05: the word in the rows (the whole line in their labels), also of what is to come; nothing runs. */
+    private fun search() {
+        val hits = listOf(card(running(off), off), card(following(off), off), card(following(channels[0]), channels[0]))
+        val events = object : LiveSearchEvents {
+            override fun onBack() { calls += "back" }
+            override fun onText(text: String) = Unit
+            override fun onWhen(whenStarts: LiveWhen) = Unit
+            override fun onGenre(genre: String?) = Unit
+            override fun onList(list: LiveZapList) = Unit
+            override fun onOpen(ref: String) = Unit
+            override fun onMenu(ref: String) = Unit
+            override fun onWatch(channel: LiveChannel) { calls += "watch:${channel.id}" }
+            override fun onRetry() = Unit
+        }
+        val ui = LiveSearchUi(
+            query = LiveProgrammeQuery(text = "Test", whenStarts = LiveWhen.Week),
+            result = Loadable.Ready(LiveProgrammeSearchPage(hits, total = 3, offset = 0, genres = emptyList(), missingEpgChannels = 0)),
+        )
+        show { LiveSearchScreen(ui, null, events) }
+        for (hit in hits.take(2)) {
+            compose.reveal(compose.onNode(hasContentDescription(hit.title, substring = true) and hasContentDescription(line, substring = true)))
+        }
+        compose.onNode(hasContentDescription(hits[2].title, substring = true) and hasContentDescription(s(R.string.live_channels_sourceOff), substring = true)).assertDoesNotExist()
+        assertNothingRuns()
+        assertCalm()
+        compose.reveal(compose.onNode(hasContentDescription(s(R.string.live_programme_watchLabel, hits[0].title, off.name)) and hasClickAction())).performClick()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNode(hasContentDescription(s(R.string.common_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("watch:2", "back"), calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun searchPhone() = search()
+
+    @Test @Config(qualifiers = TABLET)
+    fun searchTablet() = search()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun searchPhoneLargeFont() = search()
+
+    /** LS-13: the row names the channel and shows the word; its label says the whole line. */
+    private fun reminders() {
+        val events = object : LiveRemindersEvents {
+            override fun onTab(tab: LiveTab) = Unit
+            override fun onOpen(reminder: LiveReminder) = Unit
+            override fun onChange(reminder: LiveReminder, lead: LiveReminderLead) = Unit
+            override fun onRemove(reminder: LiveReminder) = Unit
+            override fun onGuide() = Unit
+            override fun onRetry() = Unit
+        }
+        show { LiveRemindersScreen(Loadable.Ready(listOf(reminder)), null, events) }
+        compose.onNode(hasContentDescription(following(off).title, substring = true) and hasContentDescription(line, substring = true) and hasClickAction()).assertIsDisplayed()
+        compose.onNode(word, useUnmergedTree = true).assertIsDisplayed()
+        assertCalm()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
+        assertBackLeaves()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun remindersPhone() = reminders()
+
+    @Test @Config(qualifiers = TABLET)
+    fun remindersTablet() = reminders()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun remindersPhoneLargeFont() = reminders()
+
+    private val playerEvents = object : LivePlayerEvents {
+        override fun onZap(direction: Int) { calls += "zap:$direction" }
+        override fun onSelect(channel: LiveChannel) { calls += "select:${channel.id}" }
+        override fun onRetry() { calls += "retry" }
+        override fun onChooseList(list: LiveZapList) = Unit
+        override fun onBack() { calls += "back" }
+        override fun onHome() = Unit
+    }
+
+    /**
+     * Review M1: the start of a channel whose sources are off ends as the server ends it (unreachable,
+     * or failed), and the error picture says the channel's state: the sign of a switch, «Ausgeschaltet»
+     * and who can change it, never «nicht erreichbar … versucht es weiter», no countdown, no «Erneut
+     * versuchen»; «Anderer Sender» stays. The card under the picture does not say it a second time.
+     */
+    private fun player(error: LiveError, across: Boolean) {
+        val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All), zap = channels, loading = false)
+        show { LivePlayerScreen(LiveState(channel = off, list = channels, since = 0, error = error, retryInSeconds = 5), ui, null, playerEvents, now = { 0 }, screenReader = true) }
+        val picture = hasAnyAncestor(hasTestTag(LivePlayerKeys.ERROR))
+        compose.onNodeWithTag(LivePlayerKeys.ERROR).assertIsDisplayed()
+        compose.onNode(word and picture).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.live_channels_notPermittedText)) and picture).assertIsDisplayed()
+        for (text in listOf(s(R.string.live_errors_unreachable, off.name), s(R.string.live_errors_failed), s(R.string.live_player_retryIn, "5"), s(R.string.live_errors_retry))) {
+            compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+        assertCalm()
+        compose.assertEveryControlLabelledAndTappable()
+        if (!across) {
+            val info = hasAnyAncestor(hasTestTag(LivePlayerKeys.INFO))
+            compose.onNode(hasText(off.name) and info, useUnmergedTree = true).assertExists()
+            compose.onNode(sentence and info, useUnmergedTree = true).assertDoesNotExist()
+        }
+        compose.onNode(hasText(s(R.string.live_errors_otherChannel)) and hasClickAction()).performClick()
+        compose.reveal(compose.onNode(row(off) and hasContentDescription(line, substring = true))).assertIsSelected()
+        compose.reveal(compose.onNode(row(channels[0]))).performClick()
+        compose.onNode(hasContentDescription(s(R.string.live_player_back)) and hasClickAction()).performClick()
+        assertEquals(listOf("select:1", "back"), calls)
+        assertBackLeaves()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun playerUprightPhone() = player(LiveError.Unreachable, across = false)
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun playerUprightPhoneLargeFont() = player(LiveError.Unreachable, across = false)
+
+    @Test @Config(qualifiers = PHONE)
+    fun playerUprightPhoneFailed() = player(LiveError.Failed, across = false)
+
+    @Test @Config(qualifiers = ACROSS)
+    fun playerAcrossPhone() = player(LiveError.Unreachable, across = true)
+
+    @Test @Config(qualifiers = TABLET)
+    fun playerAcrossTablet() = player(LiveError.Unreachable, across = true)
+
+    /** Another channel that is unreachable keeps its sentence, countdown and «Erneut versuchen». */
+    @Test @Config(qualifiers = PHONE)
+    fun anUnreachableChannelKeepsItsMessage() {
+        val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All), zap = channels, loading = false)
+        show { LivePlayerScreen(LiveState(channel = channels[0], list = channels, since = 0, error = LiveError.Unreachable, retryInSeconds = 5), ui, null, playerEvents, now = { 0 }, screenReader = true) }
+        compose.onNode(hasText(s(R.string.live_errors_unreachable, channels[0].name))).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.live_player_retryIn, "5"))).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.live_errors_retry)) and hasClickAction()).performClick()
+        assertEquals(listOf("retry"), calls)
+    }
+
+    /** Review N1, N2: the note of the details has the word strong above what it means; the large picture greys out. */
+    @Test @Config(qualifiers = PHONE)
+    fun theNoteOfTheDetailsHasTheWordStrong() {
+        showDetails(programmeOf(running(off), off, watch = true, remind = false))
+        assertNote()
+        assertTrue("the word is not in the light text", share(compose.onNode(word and !hasClickAction()), light) > 0f)
+    }
+
+    /** The note of the details: the word as its title, what it means below (review N1). */
+    private fun assertNote() {
+        compose.reveal(compose.onNode(word and !hasClickAction())).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.live_channels_notPermittedText)) and !hasClickAction()).assertIsDisplayed()
     }
 }

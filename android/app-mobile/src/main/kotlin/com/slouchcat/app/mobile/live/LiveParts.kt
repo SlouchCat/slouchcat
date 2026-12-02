@@ -124,7 +124,7 @@ fun statusWord(status: LiveChannelStatus): String = stringResource(
 
 /** What a status means: «Gerade nicht erreichbar», «Gilt für alle Profile. …». */
 @Composable
-private fun statusText(status: LiveChannelStatus): String = stringResource(
+fun statusText(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
         // Both wait for the administrator, the same for every profile (`14` 18, Z-7b).
