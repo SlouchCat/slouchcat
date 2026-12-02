@@ -1012,6 +1012,7 @@
       "roots_required": "Vähintään yksi kansio vaaditaan.",
       "provider_not_searchable": "Tästä lähteestä ei voi hakea täällä.",
       "local_address": "Osoite on paikallisessa verkossa. Omien asemien on oltava tavoitettavissa myös internetistä.",
+      "interface_missing": "Valitse ensin liitäntä. Ilman liitäntää lähde ei vastaanota mitään UDP:n, RTP:n tai multicastin kautta.",
       "not_own": "Vain oman aseman tietoja voi muuttaa.",
       "not_matched": "Tätä äänikirjaa ei ole yhdistetty lähteeseen.",
       "not_found": "Lähteessä ei ole tällaista kohdetta.",
@@ -2707,6 +2708,9 @@
           "failed": "epäonnistui",
           "held": "pidätetty"
         },
+        "interfaceMissing": "Liitäntä puuttuu",
+        "enabled": "Käytössä",
+        "enabledLabel": "{{name}} käytössä",
         "progress": "käynnissä… {{done}} / {{total}} merkintää",
         "singleStream": "Yhden yhteyden tila",
         "accessCheck": "Tarkista tunnukset",
@@ -3098,7 +3102,8 @@
           "no_source": "Ilman lähdettä",
           "inactive": "Pois käytöstä",
           "new": "Uusi",
-          "not_permitted": "Kotiverkon kohde ei ole sallittu"
+          "not_permitted": "Kotiverkon kohde ei ole sallittu",
+          "source_off": "Lähde pois päältä"
         },
         "statusSince": {
           "disturbed": "Häiriö {{time}} alkaen",
@@ -10206,6 +10211,11 @@
         "confirm": "Nollaa",
         "done": "Sarjamuisti nollattu."
       },
+      "live": {
+        "title": "Live-TV",
+        "askBeforeSwitch": "Kysy ennen kanavanvaihtoa aikasiirrossa",
+        "thisDevice": "Koskee vain tätä laitetta."
+      },
       "notifications": {
         "title": "Ilmoitukset",
         "body": "Se, tulevatko uudet jaksot, kutsut ja tiedotteet myös sähköpostilla, Web Pushilla tai Telegramilla, asetetaan koko tilille omalla sivullaan.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Häiriö",
       "notPermitted": "Ei vielä sallittu",
       "notPermittedText": "Koskee kaikkia profiileja. Palvelimen ylläpitäjä voi muuttaa tätä.",
+      "sourceOff": "Pois päältä",
       "noAudio": "Ei ääntä",
       "noVideo": "Vain ääni",
       "groupHead_one": "{{group}} · {{count, number}} kanava",
