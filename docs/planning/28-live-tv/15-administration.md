@@ -428,7 +428,8 @@ Einträge stehen seither je Netz /28 (IPv6 /124) statt /24 (/64). Der Knopf «Di
 einer gespeicherten Quelle) öffnet einen Dialog mit dem Vorschlag des Servers (`08` `getLiveNetTargetProposal`, `12` 4.5):
 je Netz Art (HTTP oder UDP/RTP), Netz, Port und Zahl der Einträge; darüber die Summe («4 Netze, 64 Adressen, 212 Einträge;
 danach 6 von 16 Zielen»); darunter, was der Vorschlag nicht deckt, je Netz mit Grund (Grenze von 16 Zielen erreicht,
-Gateway oder sonst nach `12` 4.4 nicht freigebbar) und die Zahl der Einträge ohne Adresse; der Text V-3 als Kästchen und,
+Gateway, bei Unicast-Netzen auch eine Adresse auf .1 oder .254, nie bei Multicast-Gruppen, oder sonst nach `12` 4.4
+nicht freigebbar) und die Zahl der Einträge ohne Adresse; der Text V-3 als Kästchen und,
 wenn die Liste aus dem Internet kommt, der Zusatzsatz aus `12` 4.5. Braucht die Quelle danach eine Schnittstelle und hat
 keine, fragt der Dialog sie ab. **Ein** Knopf «Vorschlag annehmen» nimmt alle Netze an (`acceptLiveNetTargetProposal`);
 Zuschauer der Quelle werden wie bei jeder Änderung der Ziele genannt (Rückfrage mit `confirm`). Antwortet der Server 409

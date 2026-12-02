@@ -1276,12 +1276,14 @@ LiveImportItem:
   reason}], totals: {networks, addresses, entries, uncoveredEntries, withoutNetwork}, existingTargets, maxTargets: 16,
   listFromInternet, interfaceMissing, token?, expiresAt?}`. Nur Lesen, nichts verbindet; `token` fehlt, wenn es nichts
   vorzuschlagen gibt. Gründe in `uncovered`: `limit` (16 Ziele erreicht) und die Codes von `resolveLiveNetTarget`
-  (`gateway`, `own_network`, `public` …). 404 für eine unbekannte Quelle.
+  (`gateway`, bei Unicast-Netzen auch für eine Adresse auf .1 oder .254, nie bei Multicast-Gruppen; `own_network`, `public` …).
+  404 für eine unbekannte Quelle; die Antwort trägt `Cache-Control: no-store`.
 - **`acceptLiveNetTargetProposal`:** `{token, listenInterface?}` mit `?confirm=<Zuschauer>` → die Quelle (`LiveSource`). Fügt
   alle Netze des Vorschlags als bestätigte Ziele hinzu, über denselben Schreibweg wie `updateLiveSource` mit `localTargets`
   (alle Prüfungen von 4.4 erneut, Protokoll je Ziel, Empfänger verbinden neu). 409 `live_conflict` `changed`, wenn sich
   Ziele oder gesperrte Einträge seit dem Vorschlag geändert haben, `confirm_running` wie bei `updateLiveSource`; 422
-  `validation_failed` für ein ungültiges, abgelaufenes oder schon benutztes Token (`token: invalid`), für
+  `validation_failed` für ein ungültiges, abgelaufenes oder schon benutztes Token (`token: invalid`, auch für eine
+  unbekannte Quelle, weil das Token an die Quelle gebunden ist; 404 nur für eine nach dem Vorschlag gelöschte Quelle), für
   `enabled: interface_missing` (Z-8b) und für jede Regel der Ziele.
 
 **Fehler der Gruppe:** 404 (unbekannt), 409 (`live_import_running`, `live_conflict`), 413 `body_too_large`
