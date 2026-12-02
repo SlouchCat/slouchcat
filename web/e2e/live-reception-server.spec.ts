@@ -392,7 +392,20 @@ test('a multicast list without a target: «Noch nicht freigegeben», then a /28 
   await expectFocusOn(page, host);
   await tabTo(page, page.getByRole('checkbox', { name: /Mit dieser Freigabe darf/ }), 14);
   await page.keyboard.press('Space');
-  await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 24);
+  const save = page.getByRole('button', { name: 'Speichern' });
+  await tabTo(page, save, 24);
+  await page.keyboard.press('Enter');
+  // The source is on and the /28 is a confirmed UDP target: without a listening interface the
+  // server refuses the save (S-13, seventh addendum to question 37, point 8, Z-8b), and the form
+  // says it at the field of the interface, with the focus there.
+  const iface = page.getByRole('combobox', { name: 'Schnittstelle für UDP, RTP und Multicast' });
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Wähle zuerst eine Schnittstelle.' }),
+  ).toBeVisible();
+  await expectFocusOn(page, iface);
+  // The loopback of the test build listens (loopbackListen, the release build refuses it, A-7).
+  await iface.selectOption('lo');
+  await tabTo(page, save, 24);
   await page.keyboard.press('Enter');
   const rest = GROUPS.length - 15;
   await expect(
@@ -404,18 +417,16 @@ test('a multicast list without a target: «Noch nicht freigegeben», then a /28 
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 
-  // The server agrees: 5 groups wait, the permanent channel is no longer «not permitted» but keeps
-  // its receiver, which is disturbed with live_channel_unavailable: the source has no listening
-  // interface, so it still connects nowhere (S-13, ADR 0050 second addendum,
-  // TestMulticastWithoutInterface). Viewers see only .16 to .20 locked.
+  // The server agrees: 5 groups wait, and the permanent channel is no longer «not permitted» but
+  // keeps its receiver, which now listens on the chosen interface (no sender sends there; how it
+  // fares is not this test's business). Viewers see only .16 to .20 locked.
   await expect.poll(notPermitted, { timeout: 10_000 }).toBe(rest);
-  const receiver = async () => {
-    const entry = (await ingests()).find((ingest) => ingest.channelId === first);
-    return entry && { state: entry.state, error: entry.error };
+  const receiver = async () => (await ingests()).find((ingest) => ingest.channelId === first);
+  const kept = async () => {
+    const state = (await receiver())?.state;
+    return state !== undefined && state !== 'not_permitted';
   };
-  await expect
-    .poll(receiver, { timeout: 15_000 })
-    .toEqual({ state: 'disturbed', error: 'live_channel_unavailable' });
+  await expect.poll(kept, { timeout: 15_000 }).toBe(true);
   await page.goto(`${server.url}/live/channels?q=Gruppensender`);
   await expect(sixteen).toContainText('Noch nicht freigegeben');
   await expect(one).toBeVisible();
