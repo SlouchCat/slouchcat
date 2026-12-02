@@ -150,6 +150,7 @@ function SourcesContent() {
     {
       key: 'name',
       header: t('admin.live.sources.columns.name'),
+      width: '11rem',
       rowHeader: true,
       cell: (source) => source.name,
     },
@@ -162,11 +163,11 @@ function SourcesContent() {
     {
       key: 'channels',
       header: t('admin.live.sources.columns.channels'),
-      width: '9.5rem',
+      // Narrow: «Letzte Aktualisierung» takes the room (second review, item 3).
+      width: '7rem',
       cell: (source) => (
         <span className={styles.nameText}>
-          {/* One line: the column stays narrow enough for the whole row (M1 of the review). */}
-          <span className={styles.noWrap}>
+          <span>
             {t('admin.live.sources.channelsValue', {
               active: number.format(source.counts.active),
               total: number.format(source.counts.channels),
@@ -228,7 +229,8 @@ function SourcesContent() {
       header: t('admin.live.sources.columns.actions'),
       hideHeader: true,
       align: 'end',
-      width: '13rem',
+      // «Jetzt aktualisieren» is about 11.5rem wide; it never sticks out of the column.
+      width: '13.5rem',
       // The buttons keep their words; on a narrow page they wrap onto a second line.
       cell: (source) => (
         <span className={`${styles.actions} ${styles.endActions}`}>

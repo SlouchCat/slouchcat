@@ -230,6 +230,10 @@ test('the player: tuning ends as the server ends it, the list says «Ausgeschalt
   await expect(error).not.toContainText('nicht erreichbar');
   await expect(error.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(0);
   await expect(error.getByRole('button', { name: 'Anderer Sender' })).toBeVisible();
+  // Its logo greyed as in the lists, and no progress of «Testshow aus» behind the card (Z-7b).
+  await expect(dimmedLogos(error)).toHaveCount(1);
+  await expect(page.getByRole('progressbar', { name: 'Fortschritt der Sendung' })).toHaveCount(0);
+  await expect(page.getByText(/Testshow aus · /)).toHaveCount(0);
   // Nothing is live beside it, and no source is named.
   await expect(page.getByText('LIVE', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/\.invalid|\d+\.\d+\.\d+\.\d+|:\/\//)).toHaveCount(0);

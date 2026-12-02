@@ -808,11 +808,11 @@ export function LivePlayerPage() {
   // start ends as the server ends it (Z-7c), and the page says why from the channel's state, as
   // for «Noch nicht freigegeben», instead of «nicht erreichbar»; nothing to try again. Only words
   // of the state the server sent, no rule of the client (rule 12).
-  const offStatus =
-    channel && (errorKind === 'unreachable' || errorKind === 'failed')
-      ? channelStatus(t, shownChannel(snapshot, channel))
+  const tunedStatus = channel ? channelStatus(t, shownChannel(snapshot, channel)) : undefined;
+  const sourceOff =
+    tunedStatus?.kind === 'sourceOff' && (errorKind === 'unreachable' || errorKind === 'failed')
+      ? tunedStatus
       : undefined;
-  const sourceOff = offStatus?.kind === 'sourceOff' ? offStatus : undefined;
   const canAdminister = session.account.role === 'admin' && session.profile.isPrimary;
   const otherChannel =
     errorKind &&
@@ -855,9 +855,12 @@ export function LivePlayerPage() {
     phase !== 'live' ||
     audioOpen ||
     qualityOpen;
-  // Without a buffer only how far the programme is (4.7).
+  // Without a buffer only how far the programme is (4.7); on a channel nobody can watch (not
+  // allowed, or every source off) nothing runs, so no progress either (14 section 16, Z-7b).
   const progress =
-    airing?.now && !shiftable ? progressOf(airing.now.start, airing.now.stop, wall) : undefined;
+    airing?.now && !shiftable && !blocksPlay(tunedStatus)
+      ? progressOf(airing.now.start, airing.now.stop, wall)
+      : undefined;
 
   return (
     // Any pointer input shows the controls, as in the video player; the keys do the same above.
@@ -944,6 +947,8 @@ export function LivePlayerPage() {
               name={channel.name}
               logoUrl={channelLogo(channel, 'w256')}
               lines={[]}
+              // Its logo greyed as everywhere; the sentence below says the state (review M1).
+              dimmed={sourceOff !== undefined}
             />
           )}
           <p>

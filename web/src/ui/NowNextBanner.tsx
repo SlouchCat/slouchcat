@@ -21,6 +21,11 @@ interface NowNextBannerProps {
   notes?: readonly string[];
   /** Signs after the name, `Chip`s («Ersatzquelle» while a fallback source plays, LS-07). */
   badges?: ReactNode;
+  /**
+   * The logo greyed without the status line: the error view of the player says the state of a
+   * channel whose sources are off in its own sentence. Without it, `status` decides.
+   */
+  dimmed?: boolean;
 }
 
 export function NowNextBanner({
@@ -31,11 +36,12 @@ export function NowNextBanner({
   status,
   notes = [],
   badges,
+  dimmed = dimsPicture(status),
 }: NowNextBannerProps) {
   return (
     <div className={styles.banner}>
       <div className={styles.head}>
-        <StationLogo name={name} src={logoUrl} size="sm" dimmed={dimsPicture(status)} />
+        <StationLogo name={name} src={logoUrl} size="sm" dimmed={dimmed} />
         {number !== undefined && <span className={styles.number}>{number}</span>}
         <span className={styles.name}>{name}</span>
         {badges && <span className={styles.badges}>{badges}</span>}

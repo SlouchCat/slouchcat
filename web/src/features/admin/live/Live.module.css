@@ -518,7 +518,7 @@
   white-space: nowrap;
 }
 
-/* One line: actions that stay together, the channels of a source in LA-02. */
+/* One line: actions that stay together. */
 .noWrap {
   flex-wrap: nowrap;
   white-space: nowrap;
