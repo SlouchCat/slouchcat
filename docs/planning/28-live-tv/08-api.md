@@ -1057,8 +1057,9 @@ Entwurf nur den Zweck nennt):**
   unbekannte Zone 422 `tz` `invalid_value`; mehr als 100 Regeln je Profil 422 `kind` `too_many_rules` (die gleiche
   Regel noch einmal bleibt 200).
 - **Erweitert, additiv:** `LiveRecordingKind` + `rule` (`createLiveRecording` mit `kind: rule` 422);
-  `listLiveRecordings` mit `ruleId` (fremde Regel 404) und `kind` bis vier Werte, Antwort `series [{ruleId, title,
-  count}]` für den Stapel in LS-08; `LiveRecordingBrief.ruleId`, `ruleKind`, `ruleName` (fehlen bei beendeter Regel;
+  `listLiveRecordings` mit `ruleId` (fremde Regel 404) und `kind` bis vier Werte, Antwort `series` für den Stapel in LS-08 (`ruleId`, `title`, `count`, dazu nach den
+  Gestaltungsprüfungen `bytes`, `latestStart`, `newCount`, `incompleteCount`, `keepLast`, Sender, `image` und
+  `channelLogo`); `LiveRecordingBrief.ruleId`, `ruleKind`, `ruleName` (fehlen bei beendeter Regel;
   der Client zeigt dann einen Ersatztext), `episodeReliable` und `programmeRef` (für «Zur Sendung» in LS-11; fehlt
   bei manuellen und wiederkehrenden Terminen); `LiveRecordingRetention.mode` + `keep_last` mit `keepLast` (Vorrang
   `kept` vor `days` vor `keep_last`, Z-12); `cancelReason` + `skipped`; `deleteLiveRecording?skip=true` (ein
