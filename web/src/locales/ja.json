@@ -979,6 +979,7 @@
       "roots_required": "フォルダーが少なくとも1つ必要です。",
       "provider_not_searchable": "このソースはここでは検索できません。",
       "local_address": "このアドレスはローカルネットワーク内にあります。独自のラジオ局もインターネット上のものである必要があります。",
+      "interface_missing": "先にインターフェイスを選択してください。インターフェイスがないと、ソースはUDP、RTP、マルチキャストで何も受信しません。",
       "not_own": "これは独自のラジオ局でのみ変更できます。",
       "not_matched": "このオーディオブックはソースと照合されていません。",
       "not_found": "ソースにそのような項目はありません。",
@@ -2617,6 +2618,9 @@
           "failed": "失敗",
           "held": "保留中"
         },
+        "interfaceMissing": "インターフェイスなし",
+        "enabled": "有効",
+        "enabledLabel": "{{name}}を有効",
         "progress": "実行中… {{total}}件中{{done}}件",
         "singleStream": "単一接続モード",
         "accessCheck": "アクセス情報を確認",
@@ -2985,7 +2989,8 @@
           "no_source": "ソースなし",
           "inactive": "無効",
           "new": "新規",
-          "not_permitted": "ホームネットワーク内の接続先は許可されていません"
+          "not_permitted": "ホームネットワーク内の接続先は許可されていません",
+          "source_off": "ソースがオフ"
         },
         "statusSince": {
           "disturbed": "{{time}}から受信不安定",
@@ -9778,6 +9783,11 @@
         "confirm": "リセット",
         "done": "TV番組ごとの記憶をリセットしました。"
       },
+      "live": {
+        "title": "ライブTV",
+        "askBeforeSwitch": "タイムシフト中のチャンネル切り替え前に確認する",
+        "thisDevice": "このデバイスでのみ有効です。"
+      },
       "notifications": {
         "title": "通知",
         "body": "新しいエピソード、招待、お知らせをメール、Web Push、Telegramでも受け取るかどうかは、アカウント全体に対して専用のページで設定します。",
@@ -10809,6 +10819,7 @@
       "disturbed": "受信状態が不安定",
       "notPermitted": "未許可",
       "notPermittedText": "すべてのプロフィールに適用されます。サーバー管理者が変更できます。",
+      "sourceOff": "オフ",
       "noAudio": "音声なし",
       "noVideo": "音声のみ",
       "groupHead_other": "{{group}}・{{count, number}}チャンネル",
