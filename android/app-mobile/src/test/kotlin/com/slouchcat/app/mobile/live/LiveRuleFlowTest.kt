@@ -2,6 +2,7 @@ package com.slouchcat.app.mobile.live
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -185,6 +186,9 @@ class LiveRuleFlowTest {
         waitFor(hasTestTag(LiveRuleKeys.rule("s1")))
         tap(LiveRuleKeys.edit("s1"))
         waitFor(hasText(s(R.string.live_rules_series_changeTitle)) and isHeading())
+        // «Behalten» is closed until opened (review M1).
+        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleSheetKeys.keep(2))).fetchSemanticsNodes().isEmpty())
+        tap(LiveRuleSheetKeys.FOLD_KEEP)
         tap(LiveRuleSheetKeys.keep(2))
         tap(LiveRuleSheetKeys.SUBMIT)
         until { rules.updates.isNotEmpty() }
@@ -317,6 +321,79 @@ class LiveRuleFlowTest {
         waitFor(card)
         compose.reveal(compose.onAllNodes(card).onFirst()).performClick()
         waitFor(hasTestTag(ProgrammeKeys.RECORD))
+    }
+
+    // ---- Design review of stage 6 (review-6-design-phone.md) ---------------------------------------
+
+    private fun none(matcher: SemanticsMatcher) = assertTrue(compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+
+    private fun role(tag: String) = compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Role)
+
+    /** M1, M2, N8: LD-02 closed until opened; the filters a fold (a button with its state), the preview without the title of the series. */
+    @Test @Config(qualifiers = PHONE)
+    fun theSeriesDialogIsClosedUntilOpened() {
+        openProgramme()
+        tap(LiveRuleKeys.SERIES_ACTION)
+        waitFor(hasText(s(R.string.live_rules_series_title)) and isHeading())
+        for (fold in listOf(LiveRuleSheetKeys.FOLD_KEEP, LiveRuleSheetKeys.FOLD_PRE, LiveRuleSheetKeys.FOLD_POST, LiveRuleSheetKeys.FOLD_RETENTION, LiveRuleSheetKeys.FILTERS)) waitFor(hasTestTag(fold))
+        none(hasTestTag(LiveRuleSheetKeys.keep(2)))
+        none(hasTestTag(LiveRuleSheetKeys.pre(5)))
+        none(hasTestTag(LiveRuleSheetKeys.retention(com.slouchcat.core.api.generated.models.LiveRetentionSuggestion._30)))
+        none(hasTestTag(LiveRuleSheetKeys.WINDOW_ANY))
+        assertEquals(androidx.compose.ui.semantics.Role.Button, role(LiveRuleSheetKeys.FILTERS))
+        tap(LiveRuleSheetKeys.FILTERS)
+        waitFor(hasTestTag(LiveRuleSheetKeys.WINDOW_ANY))
+        tap(LiveRuleSheetKeys.FOLD_PRE)
+        tap(LiveRuleSheetKeys.pre(5))
+        // A choice closes its fold.
+        none(hasTestTag(LiveRuleSheetKeys.pre(5)))
+        // «Demnächst»: when and where, not again the title of the series.
+        val row = hasText(s(R.string.live_rules_preview_title), ignoreCase = true)
+        waitFor(row)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Testsender 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().any { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text.contains(", ") } } }
+        val rows = compose.onAllNodes(hasText("Testsender 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { t -> t.text } }
+        // The rows of times (the page below names its programme without the title too).
+        val times = rows.filter { "–" in it }
+        assertTrue(rows.toString(), times.size >= 2 && times.none { it.contains("Testserie Beta") })
+    }
+
+    /** M1, M2: LD-03 «wiederkehrend» closed until opened; the channels of its choice are actions, not options. */
+    @Test @Config(qualifiers = PHONE)
+    fun theRecurringDialogIsClosedUntilOpened() {
+        openScheduled()
+        tap(LiveRuleKeys.tab(ScheduledTab.Recurring))
+        tap(LiveRuleKeys.NEW)
+        waitFor(hasTestTag(LiveRuleSheetKeys.FOLD_PRE))
+        none(hasTestTag(LiveRuleSheetKeys.pre(5)))
+        none(hasTestTag(LiveRuleSheetKeys.keep(2)))
+        tap(LiveRuleSheetKeys.CHANNEL)
+        waitFor(hasTestTag(LiveRuleSheetKeys.channel(2)))
+        assertEquals(androidx.compose.ui.semantics.Role.Button, role(LiveRuleSheetKeys.channel(2)))
+    }
+
+    /** N7: at a large font the beginning and the duration stand under each other. */
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun theFieldsOfTheRecurringDialogStackAtALargeFont() {
+        openScheduled()
+        tap(LiveRuleKeys.tab(ScheduledTab.Recurring))
+        tap(LiveRuleKeys.NEW)
+        waitFor(hasTestTag(LiveRuleSheetKeys.DURATION))
+        val begin = compose.reach(hasTestTag(LiveRuleSheetKeys.BEGIN)).fetchSemanticsNode().boundsInRoot
+        val duration = compose.reach(hasTestTag(LiveRuleSheetKeys.DURATION)).fetchSemanticsNode().boundsInRoot
+        assertTrue("$duration under $begin", duration.top > begin.top && duration.left == begin.left)
+    }
+
+    /** N1: LD-06 of an appointment names a fixed date, never «Morgen». */
+    @Test @Config(qualifiers = PHONE)
+    fun leavingOutNamesAFixedDate() {
+        openScheduled()
+        tap(LiveScheduledKeys.cancel("u1"))
+        waitFor(hasText(s(R.string.live_rules_skip_one)))
+        val question = compose.onAllNodes(hasText("Testserie s1", substring = true) and hasText(s(R.string.live_recordings_delete_appointment, "Testserie s1", "").substringBefore("Testserie s1"), substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("the question is shown", question.isNotEmpty())
+        val text = question.flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { t -> t.text } }.joinToString()
+        assertTrue(text, !text.contains(s(R.string.live_guide_tomorrow)))
     }
 
     private companion object {

@@ -2,6 +2,8 @@ package com.slouchcat.app.mobile.live
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -393,7 +395,7 @@ class LiveRuleRecordingsTest {
         // The two episodes are one stack, the film stays a row.
         assertTrue(compose.onAllNodes(hasTestTag(LiveRecordingKeys.row("e1"))).fetchSemanticsNodes().isEmpty())
         compose.reach(hasTestTag(LiveRecordingKeys.row("f1"))).assertExists()
-        compose.reach(hasContentDescription(stackText("Testserie s1", 2))).assertExists()
+        compose.reach(hasContentDescription(stackText("Testserie s1", 2), substring = true)).assertExists()
         compose.reach(hasTestTag(LiveRuleKeys.stack("s1"))).performClick()
         assertEquals(listOf("series:s1"), events)
     }
@@ -426,8 +428,8 @@ class LiveRuleRecordingsTest {
             }
         }
         compose.assertControlsThroughTheList()
-        // The line of the page and the retention of each row.
-        assertEquals(3, compose.onAllNodes(hasText(pluralOf(R.plurals.live_recordings_retention_keepLast, 10)), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // «Behalte die letzten 10 Folgen» once, above the rows (review N4).
+        assertEquals(1, compose.onAllNodes(hasText(pluralOf(R.plurals.live_recordings_retention_keepLast, 10)), useUnmergedTree = true).fetchSemanticsNodes().size)
         compose.reach(hasTestTag(LiveRecordingKeys.play("e1"))).performClick()
         compose.onNode(hasContentDescription(s(R.string.live_recordings_series_back)) and hasClickAction()).performClick()
         assertEquals(listOf("play:e1", "back"), events)
@@ -483,10 +485,15 @@ class LiveRuleRecordingsTest {
             .copy(retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10))
         showDetail(r, link = true)
         compose.reach(hasTestTag(LiveRecordingDetailKeys.RETENTION)).performClick()
-        // LD-11 of a recording of a rule with N: «Diese Folge immer behalten (zählt nicht zu den 10)»; the days rest while it is on.
-        compose.onNode(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).assertExists()
-        compose.onNode(hasTestTag(LiveRuleSheetKeys.KEEP_ALWAYS) and hasText(pluralOf(R.plurals.live_recordings_retention_keepAlways, 10))).performClick()
-        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).fetchSemanticsNodes().isEmpty())
+        // LD-11 of a recording of a rule with N: the days first, then «Diese Folge immer behalten (zählt nicht zu den 10)»;
+        // while it is on the days stay in view but rest, with the sentence why (review M6).
+        val days = compose.onNode(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).assertIsEnabled().fetchSemanticsNode().boundsInRoot
+        val always = compose.onNode(hasTestTag(LiveRuleSheetKeys.KEEP_ALWAYS) and hasText(pluralOf(R.plurals.live_recordings_retention_keepAlways, 10)))
+        assertTrue("days before the switch", days.top < always.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleSheetKeys.DAYS_RESTING)).fetchSemanticsNodes().isEmpty())
+        always.performClick()
+        compose.onNode(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).assertIsNotEnabled()
+        compose.onNode(hasTestTag(LiveRuleSheetKeys.DAYS_RESTING)).assertExists()
         compose.onNode(hasTestTag(LiveRuleSheetKeys.SUBMIT)).performClick()
         assertEquals(listOf("keep:true:0"), events)
     }

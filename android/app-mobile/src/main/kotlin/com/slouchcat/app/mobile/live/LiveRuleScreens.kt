@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -130,11 +131,12 @@ fun RuleCard(rule: LiveRule, open: Loadable<LiveRuleDetail>?, onToggle: () -> Un
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (rule.actions.edit) {
-                    val label = stringResource(R.string.live_rules_editLabel, rule.name)
+                    // The name begins with the word on the button (review M3).
+                    val label = stringResource(R.string.live_recordings_scheduled_editLabel, rule.name)
                     SlouchcatButton(stringResource(R.string.live_recordings_scheduled_edit), onClick = { actions.onEdit(rule) }, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Settings, modifier = Modifier.testTag(LiveRuleKeys.edit(rule.id)).semantics { contentDescription = label })
                 }
                 if (rule.actions.delete) {
-                    val label = stringResource(R.string.live_rules_endLabel, rule.name)
+                    val label = stringResource(R.string.live_rules_endAction) + sep + rule.name
                     SlouchcatButton(stringResource(R.string.live_rules_endAction), onClick = { actions.onEnd(rule) }, kind = ButtonKind.Danger, small = true, leadingIcon = SlouchcatIcon.Close, modifier = Modifier.testTag(LiveRuleKeys.end(rule.id)).semantics { contentDescription = label })
                 }
             }
@@ -191,7 +193,8 @@ private fun RuleDetails(rule: LiveRule, open: Loadable<LiveRuleDetail>, actions:
 private fun Fact(name: String, value: String) {
     val c = SlouchcatTheme.colors
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(name, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.widthIn(min = 96.dp, max = 160.dp))
+        // One width for every label, so the values stand flush (review N2).
+        Text(name, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.width(FACT_LABEL))
         Text(value, style = SlouchcatType.caption, color = c.tx, modifier = Modifier.weight(1f))
     }
 }
@@ -331,7 +334,9 @@ fun LiveSeriesRecordingsScreen(
                                 Text(text, style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.padding(horizontal = gutter(), vertical = 8.dp))
                             }
                             items(loaded, key = { it.id }) { r ->
-                                RecordingRow(r, server, onOpen = { events.onOpen(r) }, onPlay = if (r.actions.play) ({ events.onPlay(r) }) else null)
+                                // «Behalte die letzten 10 Folgen» stands once above; a row says its state instead (review N4).
+                                val note = if (r.retention.keepLastCount != null) recordingStateText(r) else null
+                                RecordingRow(r, server, onOpen = { events.onOpen(r) }, onPlay = if (r.actions.play) ({ events.onPlay(r) }) else null, note = note)
                                 HorizontalDivider(color = c.line)
                             }
                             if (rows.hasMore) {
@@ -361,3 +366,6 @@ fun LiveSeriesRecordingsScreen(
 
 /** The widest a list of the rules grows on a tablet (lesson of stage 5: the bound before `fillMaxSize`). */
 internal val RULE_LIST_MAX = 840.dp
+
+/** The width of the labels of the facts of an opened rule. */
+private val FACT_LABEL = 128.dp

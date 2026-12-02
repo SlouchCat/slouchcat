@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -183,7 +186,7 @@ fun Resources.liveRuleText(message: LiveRuleMessage): String? = when (message) {
 
 /** The messages of the rules in [snackbar]; «Wähle dein Profil nochmals» opens the profile picker. */
 @Composable
-internal fun ruleMessages(messages: Flow<LiveRuleMessage>, onProfiles: () -> Unit, snackbar: SnackbarHostState) {
+internal fun RuleMessages(messages: Flow<LiveRuleMessage>, onProfiles: () -> Unit, snackbar: SnackbarHostState) {
     val resources = LocalResources.current
     LaunchedEffect(messages) {
         messages.collect { message ->
@@ -273,31 +276,57 @@ fun CheckRow(title: String, checked: Boolean, onToggle: () -> Unit, modifier: Mo
     }
 }
 
-/** A card of a stack of LS-08 («‹Testserie› · 6 Folgen», `14` 3.8): it opens the recordings of the rule. */
+/**
+ * A stack of LS-08 (`14` 3.8, mockup `handy/js/pages-2.js` hpStackRow): a row like its neighbours
+ * with the picture of the newest recording (else the channel), «Testserie · 6 Folgen»,
+ * «Serienaufnahme · 12,4 GB · letzte Do., 3.12.», the chips «Serie», «2 neu» and «Unvollständig»
+ * and «Behalte die letzten 10 Folgen»; it opens the list of its recordings (`?series=`).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SeriesStackCard(series: LiveRecordingSeries, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun SeriesStackCard(series: LiveRecordingSeries, server: okhttp3.HttpUrl?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
-    val text = pluralCount(R.plurals.live_recordings_series_stack, series.count, series.title)
+    val sep = stringResource(R.string.format_separator)
+    val title = pluralCount(R.plurals.live_recordings_series_stack, series.count, series.title)
+    val facts = listOfNotNull(
+        series.bytes?.let { stringResource(R.string.live_recordings_series_size, com.slouchcat.app.mobile.downloads.fileSize(it)) },
+        series.latestStart?.let { stringResource(R.string.live_recordings_series_latest, appointmentDay(it)) },
+    ).joinToString(sep)
+    val badges = listOfNotNull(
+        stringResource(R.string.live_rules_kind_series) to com.slouchcat.core.design.BadgeTone.Neutral,
+        series.newCount?.takeIf { it > 0 }?.let { pluralCount(R.plurals.live_recordings_series_newCount, it) to com.slouchcat.core.design.BadgeTone.Accent },
+        stringResource(R.string.live_recordings_state_incomplete).takeIf { (series.incompleteCount ?: 0) > 0 }?.let { it to com.slouchcat.core.design.BadgeTone.Neutral },
+    )
+    val keep = series.keepLast?.let { pluralCount(R.plurals.live_recordings_retention_keepLast, it) } ?: stringResource(R.string.live_recordings_series_keepAll)
+    val spoken = (listOf(title, facts) + badges.map { it.first } + keep).filter { it.isNotEmpty() }.joinToString(sep)
     Row(
         modifier
-            .padding(horizontal = gutter(), vertical = 6.dp)
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.s1)
-            .border(1.dp, c.frame, RoundedCornerShape(12.dp))
+            .heightIn(min = 72.dp)
             .clickable(role = Role.Button, onClick = onOpen)
-            .semantics(mergeDescendants = true) { contentDescription = text }
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) { contentDescription = spoken }
+            .padding(start = gutter(), top = 8.dp, bottom = 8.dp, end = gutter())
             .testTag(LiveRuleKeys.stack(series.ruleId)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SlouchcatIconImage(RuleIcons.Series, contentDescription = null, size = 24.dp, tint = c.tx2)
-        Text(text, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box(Modifier.width(STACK_PICTURE).aspectRatio(16f / 9f)) {
+            RecordingPicture(server, series.image, series.channelName ?: series.title, Modifier.fillMaxSize())
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotEmpty()) Text(facts, style = SlouchcatType.caption, color = c.tx2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((text, tone) in badges) com.slouchcat.core.design.Badge(text, tone = tone)
+            }
+            Text(keep, style = SlouchcatType.caption, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         SlouchcatIconImage(com.slouchcat.core.design.SlouchcatIcon.Right, contentDescription = null, size = 18.dp, tint = c.tx2)
     }
 }
+
+/** The picture of a stack as wide as the pictures of its neighbours. */
+private val STACK_PICTURE = 96.dp
 
 /** The way from LS-09 «Herkunft» to the tab of the rule on LS-11 (`null`: no link, only words). */
 internal val LocalRuleOriginLink = compositionLocalOf<((LiveRuleKind) -> Unit)?> { null }
@@ -308,21 +337,27 @@ internal val LocalRuleOriginLink = compositionLocalOf<((LiveRuleKind) -> Unit)?>
  * otherwise in words («Aus einer beendeten Serienaufnahme»). `false` when the recording has no rule.
  */
 @Composable
-internal fun RuleOrigin(origin: com.slouchcat.core.browse.live.LiveRecordingOrigin): Boolean {
+internal fun showRuleOrigin(origin: com.slouchcat.core.browse.live.LiveRecordingOrigin): Boolean {
     val words = originWords(origin) ?: return false
     val c = SlouchcatTheme.colors
     val link = LocalRuleOriginLink.current
     val tab = origin.ruleTab
     if (link != null && tab != null) {
-        Box(Modifier.padding(horizontal = gutter())) {
-            com.slouchcat.core.design.SlouchcatButton(
-                words,
-                onClick = { link(tab) },
-                kind = com.slouchcat.core.design.ButtonKind.Ghost,
-                small = true,
-                leadingIcon = com.slouchcat.core.design.SlouchcatIcon.Clock,
-                modifier = Modifier.testTag(LiveRuleKeys.ORIGIN),
-            )
+        // A link with the symbol of the series (review N5), the whole row the target.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { link(tab) }
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = gutter(), vertical = 8.dp)
+                .testTag(LiveRuleKeys.ORIGIN),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SlouchcatIconImage(if (tab == LiveRuleKind.RECURRING) com.slouchcat.core.design.SlouchcatIcon.Clock.vector else RuleIcons.Series, contentDescription = null, size = 20.dp, tint = c.accent)
+            Text(words, style = SlouchcatType.bodySmall, color = c.accent, modifier = Modifier.weight(1f))
+            SlouchcatIconImage(com.slouchcat.core.design.SlouchcatIcon.Right, contentDescription = null, size = 18.dp, tint = c.tx2)
         }
     } else {
         Text(words, style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.padding(horizontal = gutter()).testTag(LiveRuleKeys.ORIGIN))
@@ -341,3 +376,18 @@ private fun originWords(origin: com.slouchcat.core.browse.live.LiveRecordingOrig
 @Composable
 internal fun foldState(open: Boolean): String = stringResource(if (open) R.string.app_state_expanded else R.string.app_state_collapsed)
 
+
+/** «Do., 3.12.» of a day: a fixed date with the weekday, never «Morgen» (as the web's `shortDate`). */
+@Composable
+internal fun appointmentDay(ms: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val zone = LocalLiveClock.current.zone()
+    return remember(ms, locale, zone) {
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdM")
+        java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(java.time.Instant.ofEpochMilli(ms).atZone(zone))
+    }
+}
+
+/** «Do., 3.12., 20:05» of an appointment (web `appointmentWhen`, review N1): reads in every sentence and language. */
+@Composable
+internal fun appointmentWhen(ms: Long): String = appointmentDay(ms) + ", " + clockText(ms)

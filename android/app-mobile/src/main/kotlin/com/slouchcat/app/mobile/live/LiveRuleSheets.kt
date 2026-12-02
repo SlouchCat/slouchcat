@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -99,6 +101,11 @@ object LiveRuleSheetKeys {
     const val KEEP_RECORDINGS = "live-rule-keep-recordings"
     const val DELETE_RECORDINGS = "live-rule-delete-recordings"
     const val KEEP_ALWAYS = "live-rule-keep-always"
+    const val FOLD_PRE = "live-rule-fold-pre"
+    const val FOLD_POST = "live-rule-fold-post"
+    const val FOLD_RETENTION = "live-rule-fold-retention"
+    const val FOLD_KEEP = "live-rule-fold-keep"
+    const val DAYS_RESTING = "live-rule-days-resting"
     fun keep(count: Int?) = "live-rule-keep-${count ?: "all"}"
     fun day(day: Int) = "live-rule-day-$day"
     fun repeat(repeat: LiveRepeat) = "live-rule-repeat-${repeat.name}"
@@ -112,7 +119,6 @@ object LiveRuleSheetKeys {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RuleMinutes(label: String, choices: List<Int>, chosen: Int?, standard: Int?, tag: (Int?) -> String, onChoose: (Int?) -> Unit) {
-    SectionTitle(label)
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = gutter()).selectableGroup().semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -126,17 +132,64 @@ private fun RuleMinutes(label: String, choices: List<Int>, chosen: Int?, standar
     }
 }
 
-/** «Aufbewahren» as a group of rows (LD-02, LD-03). */
+/** «Vorlauf: Standard (2 Min.)» closed until opened (`14` Grundsatz 7, like LD-01); a choice closes it. */
 @Composable
-private fun RuleRetention(chosen: LiveRetentionSuggestion, onChoose: (LiveRetentionSuggestion) -> Unit) {
+private fun MinutesFold(label: String, foldTag: String, choices: List<Int>, chosen: Int?, standard: Int?, tag: (Int?) -> String, onChoose: (Int?) -> Unit) {
+    val value = when {
+        chosen != null -> pluralCount(R.plurals.live_recordings_plan_minutes, chosen)
+        standard != null -> stringResource(R.string.live_recordings_plan_standard, standard.toString())
+        else -> stringResource(R.string.player_option_default)
+    }
+    ChoiceFold(label, value, foldTag) { close ->
+        RuleMinutes(label, choices, chosen, standard, tag) {
+            onChoose(it)
+            close()
+        }
+    }
+}
+
+/** «Aufbewahren» as a group of rows (LD-02, LD-03, LD-11); [enabled] `false` shows them resting. */
+@Composable
+private fun RuleRetention(chosen: LiveRetentionSuggestion, onChoose: (LiveRetentionSuggestion) -> Unit, enabled: Boolean = true) {
     val group = stringResource(R.string.live_recordings_retention_label)
-    SectionTitle(group)
     Column(Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = group }) {
         for (choice in LIVE_RETENTION_CHOICES) {
-            Box(Modifier.testTag(LiveRuleSheetKeys.retention(choice))) {
-                Choice(retentionChoiceText(choice), selected = choice == chosen) { onChoose(choice) }
-            }
+            RetentionRow(retentionChoiceText(choice), choice == chosen, enabled, Modifier.testTag(LiveRuleSheetKeys.retention(choice))) { onChoose(choice) }
         }
+    }
+}
+
+/** A choice of «Aufbewahren» (the row of `Choice`), here also resting ([enabled] `false`, LD-11). */
+@Composable
+private fun RetentionRow(text: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = com.slouchcat.core.design.SlouchcatTheme.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = gutter(), vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        val tone = when {
+            !enabled -> c.tx3
+            selected -> c.accent
+            else -> c.tx
+        }
+        androidx.compose.material3.Text(text, style = com.slouchcat.core.design.SlouchcatType.rowTitle, color = tone, modifier = Modifier.weight(1f))
+        if (selected) com.slouchcat.core.design.SlouchcatIconImage(SlouchcatIcon.Check, contentDescription = null, size = 22.dp, tint = tone)
+    }
+}
+
+/** «Aufbewahren: 30 Tage» closed until opened. */
+@Composable
+private fun RetentionFold(chosen: LiveRetentionSuggestion, onChoose: (LiveRetentionSuggestion) -> Unit) {
+    ChoiceFold(stringResource(R.string.live_recordings_retention_label), retentionChoiceText(chosen), LiveRuleSheetKeys.FOLD_RETENTION) { close ->
+        RuleRetention(chosen, {
+            onChoose(it)
+            close()
+        })
     }
 }
 
@@ -145,16 +198,22 @@ private fun RuleRetention(chosen: LiveRetentionSuggestion, onChoose: (LiveRetent
 @Composable
 private fun RuleKeep(keepLast: Int?, drops: Int, onChoose: (Int?) -> Unit) {
     val label = stringResource(R.string.live_rules_keep_label)
-    SectionTitle(label)
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = gutter()).selectableGroup().semantics { contentDescription = label },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val options: List<Int?> = listOf<Int?>(null) + liveKeepChoices(keepLast)
-        for (option in options) {
-            val text = if (option == null) stringResource(R.string.live_rules_keep_allEpisodes) else pluralCount(R.plurals.live_rules_keep_last, option)
-            SlouchcatChip(text, selected = option == keepLast, onClick = { onChoose(option) }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveRuleSheetKeys.keep(option)).semantics { selected = option == keepLast })
+    val chosen = if (keepLast == null) stringResource(R.string.live_rules_keep_allEpisodes) else pluralCount(R.plurals.live_rules_keep_last, keepLast)
+    // Closed until opened (`14` Grundsatz 7); the sentence and what a smaller N deletes stay in view.
+    ChoiceFold(label, chosen, LiveRuleSheetKeys.FOLD_KEEP) { close ->
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = gutter()).selectableGroup().semantics { contentDescription = label },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val options: List<Int?> = listOf<Int?>(null) + liveKeepChoices(keepLast)
+            for (option in options) {
+                val text = if (option == null) stringResource(R.string.live_rules_keep_allEpisodes) else pluralCount(R.plurals.live_rules_keep_last, option)
+                SlouchcatChip(text, selected = option == keepLast, onClick = {
+                    onChoose(option)
+                    close()
+                }, modifier = Modifier.heightIn(min = 48.dp).testTag(LiveRuleSheetKeys.keep(option)).semantics { selected = option == keepLast })
+            }
         }
     }
     if (keepLast != null) SheetText(stringResource(R.string.live_rules_keep_hint))
@@ -188,7 +247,8 @@ private fun RulePreviewList(preview: LiveRulePreview?, empty: String) {
     val sep = stringResource(R.string.format_separator)
     if (preview.upcoming.isEmpty()) SheetText(empty)
     for (item in preview.upcoming.take(PREVIEW_ROWS)) {
-        SheetText(listOf(dayName(dayOf(item.start)) + ", " + stringResource(R.string.live_epg_range, clockText(item.start), clockText(item.end)), item.channelName, item.title).joinToString(sep))
+        // The title is the rule's; a row names when, where and, when known, the episode (review N8).
+        SheetText(listOfNotNull(appointmentDay(item.start) + ", " + stringResource(R.string.live_epg_range, clockText(item.start), clockText(item.end)), item.channelName, item.episode?.label ?: item.subtitle).joinToString(sep))
     }
     val more = preview.upcoming.size - PREVIEW_ROWS
     if (more > 0) SheetText(pluralCount(R.plurals.live_rules_preview_more, more))
@@ -198,7 +258,7 @@ private fun RulePreviewList(preview: LiveRulePreview?, empty: String) {
     if (skipped.isNotEmpty()) {
         SectionTitle(stringResource(R.string.live_rules_skippedTitle))
         for (item in skipped.take(PREVIEW_ROWS)) {
-            val what = listOfNotNull(dayName(dayOf(item.programme.start)) + ", " + clockText(item.programme.start), item.channelName, item.episode?.label).joinToString(sep)
+            val what = listOfNotNull(appointmentWhen(item.programme.start), item.channelName, item.episode?.label).joinToString(sep)
             SheetText(stringResource(R.string.live_rules_skippedLine, what, stringResource(liveRuleSkipReasonRes(item.reason)!!)))
         }
     }
@@ -228,7 +288,6 @@ fun SeriesSheet(ui: LiveSeriesUi, planner: LiveSeriesPlanner, onEnd: ((LiveRule)
     val change = ui.rule
     val title = stringResource(if (change != null) R.string.live_rules_series_changeTitle else R.string.live_rules_series_title)
     val sep = stringResource(R.string.format_separator)
-    var filtersOpen by rememberSaveable { mutableStateOf(ui.window != null || ui.weekdays.isNotEmpty() || ui.firstRunOnly) }
     SlouchcatSheet(title, onDismiss = planner::close) {
         SheetTitle(title)
         when (val target = ui.target) {
@@ -264,10 +323,8 @@ fun SeriesSheet(ui: LiveSeriesUi, planner: LiveSeriesPlanner, onEnd: ((LiveRule)
             ui.window?.let { windowText(it) },
             stringResource(R.string.live_rules_firstRunOnly).takeIf { ui.firstRunOnly },
         ).joinToString(sep).ifEmpty { stringResource(R.string.live_rules_window_any) }
-        Box(Modifier.testTag(LiveRuleSheetKeys.FILTERS)) {
-            Choice(filters, selected = false, detail = summary + sep + foldState(filtersOpen)) { filtersOpen = !filtersOpen }
-        }
-        if (filtersOpen) {
+        // A fold like the others (Rolle Button, Zustand, Pfeil; review M2), closed until opened.
+        ChoiceFold(filters, summary, LiveRuleSheetKeys.FILTERS) {
             val windowLabel = stringResource(R.string.live_rules_window_label)
             SectionTitle(windowLabel)
             FlowRow(
@@ -292,9 +349,9 @@ fun SeriesSheet(ui: LiveSeriesUi, planner: LiveSeriesPlanner, onEnd: ((LiveRule)
         }
         if (ui.editable) {
             val standard = if (change == null) ui.defaults else null
-            RuleMinutes(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, standard?.preMinutes, LiveRuleSheetKeys::pre, planner::setPre)
-            RuleMinutes(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, standard?.postMinutes, LiveRuleSheetKeys::post, planner::setPost)
-            RuleRetention(ui.shownRetention, planner::setRetention)
+            MinutesFold(stringResource(R.string.live_recordings_plan_pre), LiveRuleSheetKeys.FOLD_PRE, LIVE_PRE_MINUTES, ui.pre, standard?.preMinutes, LiveRuleSheetKeys::pre, planner::setPre)
+            MinutesFold(stringResource(R.string.live_recordings_plan_post), LiveRuleSheetKeys.FOLD_POST, LIVE_POST_MINUTES, ui.post, standard?.postMinutes, LiveRuleSheetKeys::post, planner::setPost)
+            RetentionFold(ui.shownRetention, planner::setRetention)
         }
         RulePreviewList(ui.preview, stringResource(R.string.live_rules_preview_empty_series))
         RuleWarnings(ui.warnings, Modifier.padding(horizontal = gutter()))
@@ -411,7 +468,8 @@ fun RecurringSheet(
                 modifier = Modifier.testTag(LiveRuleSheetKeys.CHANNEL),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        // Side by side while they fit; at a large font or narrow under each other (review N7).
+        FieldPair { m ->
             SlouchcatTextField(
                 value = begin,
                 onValueChange = {
@@ -420,7 +478,7 @@ fun RecurringSheet(
                 },
                 label = stringResource(R.string.live_recordings_manual_begin),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f).testTag(LiveRuleSheetKeys.BEGIN),
+                modifier = m.testTag(LiveRuleSheetKeys.BEGIN),
             )
             SlouchcatTextField(
                 value = minutes,
@@ -430,7 +488,7 @@ fun RecurringSheet(
                 },
                 label = stringResource(R.string.live_rules_recurring_duration),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f).testTag(LiveRuleSheetKeys.DURATION),
+                modifier = m.testTag(LiveRuleSheetKeys.DURATION),
             )
         }
         ui.end?.let { end -> SheetText(stringResource(if (end.nextDay) R.string.live_rules_recurring_untilNextDay else R.string.live_rules_recurring_until, localTimeText(end.time))) }
@@ -448,9 +506,9 @@ fun RecurringSheet(
             )
         }
         if (ui.editable) {
-            RuleMinutes(stringResource(R.string.live_recordings_plan_pre), LIVE_PRE_MINUTES, ui.pre, null, LiveRuleSheetKeys::pre) { planner.setPre(it ?: 0) }
-            RuleMinutes(stringResource(R.string.live_recordings_plan_post), LIVE_POST_MINUTES, ui.post, null, LiveRuleSheetKeys::post) { planner.setPost(it ?: 0) }
-            RuleRetention(ui.retention, planner::setRetention)
+            MinutesFold(stringResource(R.string.live_recordings_plan_pre), LiveRuleSheetKeys.FOLD_PRE, LIVE_PRE_MINUTES, ui.pre, null, LiveRuleSheetKeys::pre) { planner.setPre(it ?: 0) }
+            MinutesFold(stringResource(R.string.live_recordings_plan_post), LiveRuleSheetKeys.FOLD_POST, LIVE_POST_MINUTES, ui.post, null, LiveRuleSheetKeys::post) { planner.setPost(it ?: 0) }
+            RetentionFold(ui.retention, planner::setRetention)
         }
         RuleKeep(ui.keepLast, ui.drops, planner::setKeep)
         SheetText(stringResource(R.string.live_rules_recurring_untilEnded))
@@ -490,9 +548,8 @@ private fun RuleChannelSheet(channels: List<LiveChannel>, onSearch: (String) -> 
         }
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             for (channel in channels) {
-                Box(Modifier.testTag(LiveRuleSheetKeys.channel(channel.id))) {
-                    Choice(channelTitle(channel), selected = false) { onPick(channel) }
-                }
+                // An action, not a choice (review M2): a row of a menu.
+                MenuRow(channelTitle(channel), onClick = { onPick(channel) }, modifier = Modifier.testTag(LiveRuleSheetKeys.channel(channel.id)))
             }
         }
         SheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = m) }
@@ -526,7 +583,7 @@ fun RuleQuestionSheet(q: LiveRuleQuestion, dialogs: LiveRuleDialogs) {
             LiveRuleAsk.End -> SheetText(stringResource(liveRuleEndQuestionRes(kind), q.title))
             LiveRuleAsk.Appointment -> {
                 val row = q.row
-                if (row != null) SheetText(stringResource(R.string.live_recordings_delete_appointment, row.title, dateText(row.start) + ", " + clockText(row.start)))
+                if (row != null) SheetText(stringResource(R.string.live_recordings_delete_appointment, row.title, appointmentWhen(row.start)))
                 val what = stringResource(R.string.live_rules_skip_what)
                 SectionTitle(what)
                 Column(Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = what }) {
@@ -589,8 +646,9 @@ private const val MINUTE_DIGITS = 3
 
 /**
  * LD-11 «Aufbewahrung ändern» of a recording of a rule with «Behalte die letzten N» (`14` 5.11, Z-12):
- * the switch «Diese Folge immer behalten (zählt nicht zu den 10)», then «Aufbewahren»; while the
- * switch is on, the days rest (they are not offered). [onSave] gets the choices ([LiveRetentionUi.keep]).
+ * «Aufbewahren», then the switch «Diese Folge immer behalten (zählt nicht zu den 10)»; while the
+ * switch is on, the days stay in view but rest with the sentence why (decision of the coordinator,
+ * as web and TV). [onSave] gets the choices ([LiveRetentionUi.keep]).
  */
 @Composable
 fun KeepRetentionSheet(start: LiveRetentionUi, onSave: (LiveRetentionUi) -> Unit, onClose: () -> Unit) {
@@ -601,15 +659,37 @@ fun KeepRetentionSheet(start: LiveRetentionUi, onSave: (LiveRetentionUi) -> Unit
     SlouchcatSheet(title, onDismiss = onClose) {
         SheetTitle(title)
         val n = ui.keepLast ?: 0
-        CheckRow(pluralCount(R.plurals.live_recordings_retention_keepAlways, n), always, { always = !always }, Modifier.testTag(LiveRuleSheetKeys.KEEP_ALWAYS))
-        if (!ui.daysLocked) {
-            RuleRetention(days) { days = it }
+        SectionTitle(stringResource(R.string.live_recordings_retention_label))
+        RuleRetention(days, { if (!ui.daysLocked) days = it }, enabled = !ui.daysLocked)
+        if (ui.daysLocked) {
+            Box(Modifier.testTag(LiveRuleSheetKeys.DAYS_RESTING)) { SheetText(stringResource(R.string.live_recordings_retention_daysResting)) }
+        } else {
             SheetText(stringResource(R.string.live_recordings_retention_fromEnd))
-            SheetText(stringResource(R.string.live_recordings_retention_auto))
         }
+        CheckRow(pluralCount(R.plurals.live_recordings_retention_keepAlways, n), always, { always = !always }, Modifier.testTag(LiveRuleSheetKeys.KEEP_ALWAYS))
+        SheetText(stringResource(R.string.live_recordings_retention_auto))
         SheetButtons(2) { m ->
             SlouchcatButton(stringResource(R.string.common_cancel), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRuleSheetKeys.CANCEL))
             SlouchcatButton(stringResource(R.string.common_save), onClick = { onSave(ui) }, modifier = m.testTag(LiveRuleSheetKeys.SUBMIT))
         }
     }
 }
+
+/** Two fields side by side while they fit; at a large font or on a narrow screen under each other. */
+@Composable
+private fun FieldPair(content: @Composable (Modifier) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp)) {
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FIELDS || maxWidth < NARROW_FIELDS
+        if (stacked) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content(Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) { content(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** From this font scale two fields stand under each other. */
+private const val LARGE_FIELDS = 1.3f
+
+/** Narrower than this, two fields stand under each other. */
+private val NARROW_FIELDS = 340.dp

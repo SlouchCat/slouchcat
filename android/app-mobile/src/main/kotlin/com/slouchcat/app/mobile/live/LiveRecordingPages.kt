@@ -243,7 +243,7 @@ internal fun NavGraphBuilder.recordingPages(
             )
         }
         if (rulePlans != null) {
-            ruleMessages(rulePlans.messages, toProfiles, snackbar)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
             RulePlanSheetHost(app, live, plans.planner, rulePlans)
         } else {
             PlanSheetHost(app, live, plans.planner)
@@ -299,7 +299,7 @@ internal fun NavGraphBuilder.recordingPages(
         val ui by vm.ui.collectAsStateWithLifecycle()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
         val snackbar = recordingMessages(vm.messages, toProfiles)
-        ruleMessages(vm.ruleMessages, toProfiles, snackbar)
+        RuleMessages(vm.ruleMessages, toProfiles, snackbar)
         val ruleDialogs = vm.ruleDialogs
         // Stage 6: «Abbrechen» of an appointment of a rule asks «Nur diesen Termin auslassen» or the whole rule (LD-06).
         val leaveOut: (LiveRecordingBrief) -> Boolean = { row ->

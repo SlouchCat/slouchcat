@@ -293,7 +293,7 @@ class LiveTvFeature(
             val plans = viewModel(key = "live-sheet-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
             val rulePlans = viewModel(key = "live-sheet-rules") { LiveRulePlannerModel(graph.session, rulesOf(graph), recordingsOf(graph)) }
             recordingMessages(plans.messages, toProfiles, snackbar)
-            ruleMessages(rulePlans.messages, toProfiles, snackbar)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
             if (ref != null) {
                 ProgrammeSheetHost(graph, repository(graph), ref, snackbar, close, onWatch = { watch(it, LiveZapList.All) }, onDetails = details, onChannel = channelProgramme, onRecord = { programme, mark ->
                     if (!plans.onRecord(programme, mark, rulePlans)) toRecording(mark)
@@ -468,7 +468,7 @@ class LiveTvFeature(
                 snackbar = snackbar,
             )
             recordingMessages(plans.messages, toProfiles, snackbar)
-            ruleMessages(rulePlans.messages, toProfiles, snackbar)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
             RulePlanSheetHost(app, repository(graph), plans.planner, rulePlans)
             sheet(menu, snackbar) { menu = null }
         }
@@ -499,7 +499,7 @@ class LiveTvFeature(
             )
             recordingMessages(plans.messages, toProfiles, snackbar)
             val rulePlans = viewModel(key = "live-day-rules") { LiveRulePlannerModel(graph.session, rulesOf(graph), recordingsOf(graph)) }
-            ruleMessages(rulePlans.messages, toProfiles, snackbar)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
             RulePlanSheetHost(app, repository(graph), plans.planner, rulePlans)
             sheet(menu, snackbar) { menu = null }
         }

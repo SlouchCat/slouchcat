@@ -96,6 +96,7 @@ import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.strings.R
 import com.slouchcat.core.browse.live.LiveRecordMark
 import com.slouchcat.core.browse.live.recordMark
+import com.slouchcat.core.browse.live.seriesMark
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import java.time.LocalDate
@@ -435,11 +436,14 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
             val reminded = programme.mine?.reminderId != null
             // At a large font two per row, so «Aufnehmen» never breaks inside the word (review N2).
             val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_ACTIONS_FONT
+            // Stage 6: four or more on a phone stand two per row, so «Senderprogramm» never breaks (review M4).
+            val count = listOf(programme.actions.watch, programme.actions.remind || reminded, recordMarkText(programme.recordMark()) != null, programme.seriesMark() != com.slouchcat.core.browse.live.LiveSeriesMark.None, true).count { it }
+            val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < WIDE_ACTIONS_DP
             FlowRow(
                 Modifier.padding(horizontal = gutter(), vertical = 14.dp).widthIn(max = PICTURE_MAX).fillMaxWidth().testTag(LiveProgrammeKeys.ACTIONS),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = if (large) 2 else Int.MAX_VALUE,
+                maxItemsInEachRow = if (large || (narrow && count >= 4)) 2 else Int.MAX_VALUE,
             ) {
                 if (programme.actions.watch) {
                     RoundAction(SlouchcatIcon.Play.vector, stringResource(R.string.live_reminder_switchOn), on = false, onClick = { events.onWatch(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.WATCH))
@@ -811,6 +815,9 @@ private fun LeadSheet(reminder: LiveReminder, onSave: (LiveReminderLead) -> Unit
         }
     }
 }
+
+/** Narrower than this (a phone), four round actions of LS-06 stand two per row. */
+private const val WIDE_ACTIONS_DP = 600
 
 /** From this font scale the round actions of LS-06 stand two per row. */
 private const val LARGE_ACTIONS_FONT = 1.3f

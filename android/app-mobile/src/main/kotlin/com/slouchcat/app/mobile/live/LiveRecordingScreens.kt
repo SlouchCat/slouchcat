@@ -308,7 +308,10 @@ fun LiveRecordingsScreen(
                         item("grid-head") { SectionTitle(stringResource(R.string.live_recordings_gridTitle)) }
                         // Stage 6: the recordings of a rule as one stack (filter «Alle», not while choosing, from 2 on).
                         val stacks = if (onSeries != null && ui.filter == LiveRecordingFilter.All && !ui.choosing) ui.series.filter { it.count >= 2 } else emptyList()
-                        items(stacks, key = { "stack-${it.ruleId}" }) { stack -> SeriesStackCard(stack, onOpen = { onSeries?.invoke(stack) }) }
+                        items(stacks, key = { "stack-${it.ruleId}" }) { stack ->
+                            SeriesStackCard(stack, server, onOpen = { onSeries?.invoke(stack) })
+                            HorizontalDivider(color = c.line)
+                        }
                         val stacked = stacks.mapTo(HashSet()) { it.ruleId }
                         items(if (stacked.isEmpty()) grid.loaded else grid.loaded.filter { it.ruleId !in stacked }, key = { "rec-${it.id}" }) { r ->
                             RecordingRow(
@@ -614,7 +617,7 @@ fun LiveRecordingScreen(
             },
             onClose = { deleting = false },
             owner = recording.ownedByOtherProfile?.profileName,
-            appointmentWhen = dateText(recording.start) + ", " + clockText(recording.start),
+            appointmentWhen = appointmentWhen(recording.start),
             onStopOnly = {
                 deleting = false
                 events.onStop()
@@ -819,7 +822,7 @@ private fun RecordingContent(
             SectionTitle(stringResource(R.string.live_recordings_detail_origin))
             val origin = detail.origin
             // Stage 6: «Serienaufnahme ‹…›» with the way to LS-11, or the words of an ended rule.
-            if (!RuleOrigin(origin)) {
+            if (!showRuleOrigin(origin)) {
             val kind = liveRecordingKindRes(origin.kind)?.let { stringResource(it) }
             val text = when {
                 origin.kind == com.slouchcat.core.api.generated.models.LiveRecordingKind.INSTANT -> stringResource(R.string.live_recordings_detail_originInstant)
@@ -921,7 +924,7 @@ fun LiveScheduledScreen(
         DeleteSheet(deleteQuestion(listOf(row)), onDelete = {
             cancelling = null
             events.onCancel(row)
-        }, onClose = { cancelling = null }, appointmentWhen = dateText(row.start) + ", " + clockText(row.start))
+        }, onClose = { cancelling = null }, appointmentWhen = appointmentWhen(row.start))
     }
 }
 
@@ -1075,7 +1078,7 @@ fun LiveWarningsScreen(
         DeleteSheet(deleteQuestion(listOf(w.recording)), onDelete = {
             cancelling = null
             events.onCancel(w.recording)
-        }, onClose = { cancelling = null }, appointmentWhen = dateText(w.recording.start) + ", " + clockText(w.recording.start))
+        }, onClose = { cancelling = null }, appointmentWhen = appointmentWhen(w.recording.start))
     }
 }
 
@@ -1194,8 +1197,8 @@ fun LiveProfileRecordingsScreen(
                             com.slouchcat.core.design.Avatar(p.name, p.accent?.value, Modifier.testTag(LiveProfileRecordingsKeys.avatar(p.profileId)), size = 36.dp)
                         }
                     }
-                    if (opened != null) profileLists(p, opened, canPlay, server, events, onDelete = { deleting = it.id })
-                    if (opened != null && rules != null) profileRules(p.profileId, p.name, opened.rules, rules)
+                    // Stage 6: the rules of the profile before the sentence «Planungen ändert nur … selbst.» (review N6).
+                    if (opened != null) profileLists(p, opened, canPlay, server, events, onDelete = { deleting = it.id }) { if (rules != null) profileRules(p.profileId, p.name, opened.rules, rules) }
                 }
                 Loadable.Empty -> item("empty") { MediaEmpty(stringResource(R.string.live_recordings_empty_title), icon = SlouchcatIcon.Users) }
                 else -> item("state") { LoadableContent(state, onRetry = events::onRetry, modifier = Modifier.padding(horizontal = gutter())) {} }
@@ -1219,6 +1222,7 @@ private fun LazyListScope.profileLists(
     server: HttpUrl?,
     events: LiveProfileRecordingsEvents,
     onDelete: (LiveRecordingBrief) -> Unit,
+    beforeReadOnly: LazyListScope.() -> Unit = {},
 ) {
     when (val recordings = opened.recordings) {
         is Loadable.Ready -> items(recordings.value, key = { "p${p.profileId}-${it.id}" }) { r ->
@@ -1247,6 +1251,7 @@ private fun LazyListScope.profileLists(
         }
         else -> item("p${p.profileId}-s-state") { LoadableContent(scheduled, onRetry = events::onRetry, modifier = Modifier.padding(horizontal = gutter())) {} }
     }
+    beforeReadOnly()
     item("p${p.profileId}-readonly") {
         Text(androidx.compose.ui.res.stringResource(R.string.live_recordings_profiles_readOnly, p.name), style = SlouchcatType.caption, color = SlouchcatTheme.colors.tx2, modifier = Modifier.padding(horizontal = gutter(), vertical = 8.dp))
     }
