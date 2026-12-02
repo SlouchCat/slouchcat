@@ -1012,6 +1012,7 @@
       "roots_required": "Minst én mappe er påkrevd.",
       "provider_not_searchable": "Denne kilden kan ikke søkes i her.",
       "local_address": "Denne adressen ligger i det lokale nettverket. Egne stasjoner må også være tilgjengelige fra internett.",
+      "interface_missing": "Velg et grensesnitt først. Uten grensesnitt mottar kilden ingenting via UDP, RTP eller multicast.",
       "not_own": "Bare en egen stasjon kan endre dette.",
       "not_matched": "Denne lydboken er ikke koblet til en kilde.",
       "not_found": "Kilden har ingen slik oppføring.",
@@ -2707,6 +2708,9 @@
           "failed": "mislyktes",
           "held": "holdt tilbake"
         },
+        "interfaceMissing": "Grensesnitt mangler",
+        "enabled": "Slått på",
+        "enabledLabel": "{{name}} slått på",
         "progress": "pågår… {{done}} av {{total}} oppføringer",
         "singleStream": "Modus med én tilkobling",
         "accessCheck": "Sjekk tilgang",
@@ -3098,7 +3102,8 @@
           "no_source": "Uten kilde",
           "inactive": "Slått av",
           "new": "Ny",
-          "not_permitted": "Mål i hjemmenettverket er ikke tillatt"
+          "not_permitted": "Mål i hjemmenettverket er ikke tillatt",
+          "source_off": "Kilde slått av"
         },
         "statusSince": {
           "disturbed": "Forstyrret siden {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Tilbakestill",
         "done": "Serieminnet er tilbakestilt."
       },
+      "live": {
+        "title": "Direkte-TV",
+        "askBeforeSwitch": "Spør før kanalbytte med tidsforskyvning",
+        "thisDevice": "Gjelder bare på denne enheten."
+      },
       "notifications": {
         "title": "Varsler",
         "body": "Om nye episoder, invitasjoner og kunngjøringer også kommer på e-post, Web Push eller Telegram, settes for hele kontoen på en egen side.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Forstyrret",
       "notPermitted": "Ikke tillatt ennå",
       "notPermittedText": "Gjelder alle profiler. Serveradministratoren kan endre dette.",
+      "sourceOff": "Slått av",
       "noAudio": "Ingen lyd",
       "noVideo": "Bare lyd",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
