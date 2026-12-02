@@ -2,8 +2,11 @@ package com.slouchcat.app.tv.live
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelState
 import com.slouchcat.core.api.generated.models.LiveGuideRow
@@ -227,7 +231,53 @@ class LiveSourceOffScreensTest {
         assertCalm()
     }
 
+    /** The sign of a switch («Power», as web and phone) where a missing confirmation has the lock, drawn beside the word. */
+    @Test
+    fun theSignIsTheSwitchNotTheLock() {
+        assertEquals(com.slouchcat.core.design.SlouchcatIcon.Power, com.slouchcat.core.browse.live.LiveChannelStatus.SourceOff.icon)
+        show {
+            androidx.compose.foundation.layout.Column {
+                StatusMark(com.slouchcat.core.browse.live.LiveChannelStatus.SourceOff, androidx.compose.ui.Modifier.testTag(OFF))
+                StatusMark(com.slouchcat.core.browse.live.LiveChannelStatus.NotPermitted, androidx.compose.ui.Modifier.testTag(LOCK))
+                androidx.tv.material3.Text(s(R.string.live_channels_sourceOff), style = com.slouchcat.app.tv.ui.TvType.label, modifier = androidx.compose.ui.Modifier.testTag(WORD))
+            }
+        }
+        fun pixels(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.toList() }
+        // A sign beside the word: wider than the word alone.
+        assertTrue(compose.onNodeWithTag(OFF).fetchSemanticsNode().size.width > compose.onNodeWithTag(WORD).fetchSemanticsNode().size.width)
+        // Not the lock: the sign of «Ausgeschaltet» draws otherwise than the one of «Noch nicht freigegeben».
+        val off = pixels(OFF)
+        assertFalse(off == pixels(LOCK).take(off.size))
+        assertFalse("the warning colour is on the screen", has(compose.onRoot(), warn))
+    }
+
+    /** «Ausgegraut» (Marco): logo and picture of a channel whose sources are off have no colour left; another keeps it. */
+    @Test
+    fun thePictureIsGreyedOut() {
+        show {
+            androidx.compose.foundation.layout.Row {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.testTag(OFF).greyedWhileOff(off).size(TvDimens.Browse.Icon * 2).background(SlouchcatTheme.colors.accent))
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.testTag(LOCK).greyedWhileOff(channels[0]).size(TvDimens.Browse.Icon * 2).background(SlouchcatTheme.colors.accent))
+            }
+        }
+        // The colour left in a picture: the largest spread of its channels. Dimmed, the page shines through a little.
+        fun colour(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b ->
+            IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.maxOf { p ->
+                val r = p shr 16 and 0xFF
+                val g = p shr 8 and 0xFF
+                val bl = p and 0xFF
+                maxOf(r, g, bl) - minOf(r, g, bl)
+            }
+        }
+        val page = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(0, 0).let { p -> maxOf(p shr 16 and 0xFF, p shr 8 and 0xFF, p and 0xFF) - minOf(p shr 16 and 0xFF, p shr 8 and 0xFF, p and 0xFF) }
+        assertTrue("${colour(OFF)} > $page", colour(OFF) <= page + 2)
+        assertTrue(colour(LOCK) > page + 20)
+    }
+
     private companion object {
         const val MINUTE = 60_000L
+        const val OFF = "mark-off"
+        const val LOCK = "mark-lock"
+        const val WORD = "word-off"
     }
 }

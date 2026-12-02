@@ -1,10 +1,13 @@
 package com.slouchcat.app.mobile.live
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
@@ -39,6 +42,7 @@ import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveReminder
 import com.slouchcat.core.api.generated.models.LiveReminderLead
 import com.slouchcat.core.api.generated.models.LiveReminderState
+import com.slouchcat.core.browse.live.LiveChannelStatus
 import com.slouchcat.core.browse.live.LiveChannelsUi
 import com.slouchcat.core.browse.live.LiveDayUi
 import com.slouchcat.core.browse.live.LiveGuideUi
@@ -456,5 +460,45 @@ class LiveSourceOffScreensTest {
         assertEquals("${watch(off)}, $line", said)
         compose.onAllNodes(hasText(s(R.string.live_channels_notPermitted), substring = true), useUnmergedTree = true).assertCountEquals(0)
         assertCalm()
+    }
+
+    /** The sign of a switch from the shared set (`SlouchcatIcon.Power`, as web and TV): drawn, and not the lock. */
+    @Test @Config(qualifiers = PHONE)
+    fun theSignIsTheSwitchNotTheLock() {
+        show {
+            androidx.compose.foundation.layout.Row {
+                StatusSign(LiveChannelStatus.SourceOff, Modifier.testTag("sign-off"))
+                StatusSign(LiveChannelStatus.NotPermitted, Modifier.testTag("sign-lock"))
+                com.slouchcat.core.design.SlouchcatIconImage(com.slouchcat.core.design.SlouchcatIcon.Power, contentDescription = null, modifier = Modifier.testTag("power"), size = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp).toDp() }, tint = SlouchcatTheme.colors.tx2)
+            }
+        }
+        fun pixels(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.toList() }
+        // The same sign as `SlouchcatIcon.Power` (up to the edge smoothing of its place), not the lock.
+        val off = pixels("sign-off")
+        fun differs(other: List<Int>) = off.indices.count { off[it] != other.getOrNull(it) }
+        assertTrue("not the sign of a switch", differs(pixels("power")) * 4 < differs(pixels("sign-lock")))
+        assertTrue("nothing drawn", off.toSet().size > 1)
+    }
+
+    /** «Ausgegraut» (Marco): the picture of a channel whose sources are off has no colour left; another keeps it. */
+    @Test @Config(qualifiers = PHONE)
+    fun thePictureIsGreyedOut() {
+        show {
+            val accent = SlouchcatTheme.colors.accent
+            androidx.compose.foundation.layout.Row {
+                Box(Modifier.testTag("off").dimmed(dimsPicture(off)).size(24.dp).background(accent))
+                Box(Modifier.testTag("on").dimmed(dimsPicture(channels[0])).size(24.dp).background(accent))
+            }
+        }
+        fun grey(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b ->
+            IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.all { p ->
+                val r = p shr 16 and 0xFF
+                val g = p shr 8 and 0xFF
+                val bl = p and 0xFF
+                maxOf(r, g, bl) - minOf(r, g, bl) <= 2
+            }
+        }
+        assertTrue(grey("off"))
+        assertFalse(grey("on"))
     }
 }

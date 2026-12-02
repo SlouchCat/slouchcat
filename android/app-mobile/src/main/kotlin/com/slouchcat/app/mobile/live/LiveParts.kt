@@ -64,6 +64,7 @@ import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.design.SlouchcatType
+import com.slouchcat.core.design.desaturated
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.media.ImageSet
 import com.slouchcat.core.media.ImageSource
@@ -251,11 +252,12 @@ fun LiveTabs(tab: LiveTab?, onTab: (LiveTab) -> Unit, modifier: Modifier = Modif
 fun dimsPicture(channel: LiveChannel): Boolean = channel.status == LiveChannelStatus.SourceOff
 
 /**
- * Dims what this draws by the scrim of the tokens, as the web's `StationLogo` (`--sc-color-scrim-medium`):
+ * Greys out what this draws, as the web's `StationLogo` (Marco: «ausgegraut»): without colour
+ * ([desaturated], `grayscale(1)`) and dimmed by the scrim of the tokens (`--sc-color-scrim-medium`);
  * the picture of a channel whose sources are off ([dimsPicture]).
  */
 fun Modifier.dimmed(on: Boolean): Modifier =
-    if (on) drawWithContent {
+    if (on) desaturated().drawWithContent {
         drawContent()
         drawRect(SlouchcatTokens.Color.Scrim.Medium)
     } else {
@@ -472,14 +474,6 @@ fun StatusMark(status: LiveChannelStatus, modifier: Modifier = Modifier) {
     }
 }
 
-/** The signs of the live area's own set (`slouchcatIcon`, the paths of the web's `Icon`). */
-object LiveStatusIcons {
-    /** The sign of a switch, the web's `power`: a channel whose sources are off. */
-    val Power: androidx.compose.ui.graphics.vector.ImageVector by lazy {
-        com.slouchcat.core.design.slouchcatIcon("power", """<path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" fill="none"/>""")
-    }
-}
-
 /**
  * The sign of a status, as large as its text (also with a large font): the warning, the quiet lock,
  * or for a source turned off the quiet sign of a switch where the lock stands (as the web; the narrow
@@ -492,7 +486,7 @@ fun StatusSign(status: LiveChannelStatus, modifier: Modifier = Modifier, size: T
     when (status) {
         LiveChannelStatus.Disturbed -> SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, modifier = modifier, size = dp, tint = c.warn)
         LiveChannelStatus.NotPermitted -> SlouchcatIconImage(SlouchcatIcon.Lock, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
-        LiveChannelStatus.SourceOff -> SlouchcatIconImage(LiveStatusIcons.Power, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
+        LiveChannelStatus.SourceOff -> SlouchcatIconImage(SlouchcatIcon.Power, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
     }
 }
 

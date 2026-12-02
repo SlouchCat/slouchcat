@@ -248,10 +248,10 @@ fun ProgrammeCard(card: LiveProgrammeCard, server: HttpUrl?, now: Long, onClick:
             Box(Modifier.fillMaxSize().clip(corner), contentAlignment = Alignment.Center) {
                 val image = programmeImage(server, card.image)
                 if (image != null) {
-                    TvImage(image, Modifier.fillMaxSize().alpha(logoAlpha(card.channel)), contentScale = ContentScale.Crop)
+                    TvImage(image, Modifier.fillMaxSize().greyedWhileOff(card.channel), contentScale = ContentScale.Crop)
                 } else {
                     val logo = channelLogo(server, card.channel)
-                    val dim = Modifier.alpha(logoAlpha(card.channel))
+                    val dim = Modifier.greyedWhileOff(card.channel)
                     if (logo != null) TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.l).then(dim), contentScale = ContentScale.Fit)
                     else Text(initials(card.channel.name), style = TvType.h1, color = c.tx2, maxLines = 1, modifier = dim)
                 }

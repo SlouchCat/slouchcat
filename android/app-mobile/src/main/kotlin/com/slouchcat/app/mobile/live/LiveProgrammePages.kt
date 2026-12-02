@@ -423,7 +423,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 when (status) {
                     LiveChannelStatus.NotPermitted -> Note(stringResource(R.string.live_errors_notPermitted), icon = SlouchcatIcon.Lock)
                     // No lock: nothing waits for a confirmation, the administrator turned the sources off (`14` 18).
-                    LiveChannelStatus.SourceOff -> Note(statusLine(status), icon = SlouchcatIcon.Info)
+                    LiveChannelStatus.SourceOff -> Note(statusLine(status), icon = SlouchcatIcon.Power)
                     LiveChannelStatus.Disturbed, null -> Unit
                 }
                 when (time) {
