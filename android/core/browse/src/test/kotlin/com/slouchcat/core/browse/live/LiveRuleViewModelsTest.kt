@@ -527,6 +527,27 @@ class LiveRuleViewModelsTest {
     // ---- LS-08 stacks, LS-09 origin, LS-14 rules read only ------------------------------------
 
     @Test
+    fun aStackCarriesWhatItsCardShows() = runTest(dispatcher) {
+        val (_, recordings) = rules()
+        // Contract 1.53.0 (5b1eb5d7): size, the newest one, «Neu», «Unvollständig», «Behalte die letzten N», channel and picture.
+        recordings.rows.add(
+            testRecording("ra-gap", LiveRecordingState.INCOMPLETE, kind = LiveRecordingKind.RULE, start = now - 2 * DAY, ruleId = "a", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie a", channelId = 3)
+                .copy(retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10)),
+        )
+        val vm = LiveRecordingsViewModel(ready(), recordings, all)
+        settle()
+        val stack = vm.ui.value.series.single()
+        val rows = recordings.rows.filter { it.ruleId == "a" && it.state != LiveRecordingState.SCHEDULED }
+        assertEquals(2, stack.count)
+        assertEquals(rows.sumOf { it.bytes ?: 0L }, stack.bytes)
+        assertEquals(now - DAY, stack.latestStart)
+        assertEquals(1, stack.incompleteCount)
+        assertEquals(2, stack.newCount)
+        assertEquals(10, stack.keepLast)
+        assertEquals(rows.maxBy { it.start }.channelName, stack.channelName)
+    }
+
+    @Test
     fun ls08ShowsTheStacksOfTheRulesAndAStackListsItsRecordings() = runTest(dispatcher) {
         val (_, recordings) = rules()
         recordings.rows.add(testRecording("plain", LiveRecordingState.COMPLETED, start = now - 2 * DAY))

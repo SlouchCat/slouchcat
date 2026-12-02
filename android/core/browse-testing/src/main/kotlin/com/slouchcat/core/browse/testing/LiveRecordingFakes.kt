@@ -194,11 +194,35 @@ class FakeLiveRecordings(
         )
         // Stage 6: the stacks of the rules among the recordings (absent without any, as a server before 1.53.0).
         val series = if (query.view == LiveRecordingView.Library && query.ruleId == null) {
-            library.filter { it.ruleId != null }.groupBy { it.ruleId!! }.map { (id, list) -> LiveRecordingSeries(id, list.first().ruleName ?: list.first().title, list.size) }
+            library.filter { it.ruleId != null }.groupBy { it.ruleId!! }.map { (id, list) -> stack(id, list) }
         } else {
             emptyList()
         }
         return ApiResult.Ok(LiveRecordingPage(chosen.drop(offset).take(limit).map { it.brief() }, chosen.size, offset, counts, series.takeIf { it.isNotEmpty() }))
+    }
+
+    /**
+     * A stack as the server forms it (contract 1.53.0, 5b1eb5d7): the size together, the newest
+     * recording with data (never a failed or cancelled one) for «letzte …», its channel and picture,
+     * the unwatched finished ones («Neu»), the incomplete ones and the N of the rule.
+     */
+    private fun stack(id: String, list: List<LiveRecording>): LiveRecordingSeries {
+        val newest = list.filter { it.state != LiveRecordingState.FAILED && it.state != LiveRecordingState.CANCELLED }.maxByOrNull { it.start }
+        val finished = list.filter { it.state == LiveRecordingState.COMPLETED || it.state == LiveRecordingState.INCOMPLETE }
+        return LiveRecordingSeries(
+            ruleId = id,
+            title = list.first().ruleName ?: list.first().title,
+            count = list.size,
+            bytes = list.sumOf { it.bytes ?: 0L },
+            latestStart = newest?.start,
+            newCount = finished.count { it.progress == null },
+            incompleteCount = list.count { it.state == LiveRecordingState.INCOMPLETE },
+            keepLast = list.firstNotNullOfOrNull { it.retention.keepLast },
+            channelId = newest?.channelId,
+            channelName = newest?.channelName,
+            channelNumber = newest?.channelNumber,
+            image = newest?.image,
+        )
     }
 
     override suspend fun usage(server: HttpUrl, profileId: Long?): ApiResult<LiveRecordingUsage> {
