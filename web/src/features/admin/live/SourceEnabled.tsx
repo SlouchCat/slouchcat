@@ -16,7 +16,10 @@ import styles from './Live.module.css';
 export const enableLocked = (source: Pick<LiveSource, 'enabled' | 'interfaceMissing'>) =>
   !source.enabled && source.interfaceMissing === true;
 
-/** «Schnittstelle fehlt» with its dot; `id` names the reason of the switch beside it. */
+/**
+ * «Schnittstelle fehlt» with its dot; `id` names the reason of the switch beside it. In a narrow
+ * column it wraps between its words, never cut.
+ */
 export function InterfaceMissing({ id }: { id: string }) {
   const { t } = useTranslation();
   return (
@@ -29,20 +32,24 @@ export function InterfaceMissing({ id }: { id: string }) {
 
 /**
  * Turns a source on or off at once, as «Aktiv» of a channel does (LA-05, LA-06); the switch keeps
- * nothing of a form. `onDone` gets the stored source, `onError` the refusal.
+ * nothing of a form. `onDone` gets the sentence of the outcome («‹Name› ist ausgeschaltet. Gilt
+ * sofort.»), the mutation's error the refusal.
  */
-export function useSourceEnabled({
-  onDone,
-}: {
-  onDone: (source: LiveSource) => void | Promise<void>;
-}) {
+export function useSourceEnabled({ onDone }: { onDone: (text: string) => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ source, on }: { source: LiveSource; on: boolean }) =>
       updateLiveSource(source.id, { enabled: on }),
     onSuccess: async (next) => {
       queryClient.setQueryData(liveSourceQuery(next.id).queryKey, next);
-      await onDone(next);
+      // The sentences of a switch that applies at once, shared with «Wünsche aktiv»; no own text
+      // for a source (review of the seventh addendum, L1).
+      onDone(
+        t(next.enabled ? 'admin.wishes.settings.switchedOn' : 'admin.wishes.settings.switchedOff', {
+          name: next.name,
+        }),
+      );
       // The state of its channels follows the switch (`source_off`, contract 1.54.0).
       await queryClient.invalidateQueries({ queryKey: liveAdminKeys.all });
     },
