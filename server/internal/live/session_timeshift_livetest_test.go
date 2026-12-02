@@ -304,7 +304,8 @@ func TestTimeshiftSessionLongSegmentsOriginal(t *testing.T) {
 // (no refusal, no live ffmpeg, E-28-04 (b)). The ring keeps its length of T-7 (30 s), so the list
 // names only the complete segments it still holds (never three of 12 s), each with a margin of half
 // a target duration before the ring drops it (review M-2): a segment fetched 2.5 s of stream time
-// after the list was read still answers, the close case a list without the margin fails.
+// after the list was read still answers, the close case a list without the margin fails; once a
+// segment was listed, every list names at least one (hub.NewestHeld holds for 12 s).
 func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 	te := newTssEnv(t, sessOpt{})
 	te.liveChannel(1, "long", 12*time.Second, livetest.Channel{Loop: synthLoop(t, "long",
@@ -330,7 +331,7 @@ func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 		t.Fatalf("without containment: %+v, want the original", d)
 	}
 	safe := hub.SafeSegments(12 * time.Second)
-	most, reads := 0, 0
+	most, reads, empty := 0, 0, 0
 	beat := time.Now()
 	// 8 s at ten times the speed: about six segments of 12 s pass.
 	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
@@ -347,6 +348,9 @@ func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 		if len(segs) > safe+1 {
 			t.Fatalf("%d segments listed, the ring holds at most %d complete ones:\n%s", len(segs), safe+1, list)
 		}
+		if most > 0 && len(segs) == 0 {
+			empty++ // the newest complete segment must stay listed (hub.NewestHeld)
+		}
 		most = max(most, len(segs))
 		// The player fetches a moment later: 2.5 s of stream time, less than the margin of 6 s.
 		time.Sleep(2500 * time.Millisecond / sessSpeed)
@@ -357,8 +361,8 @@ func TestSessionLongSegmentsDirectWithoutContainment(t *testing.T) {
 			reads++
 		}
 	}
-	if most < 1 || reads == 0 {
-		t.Errorf("at most %d segments listed, %d read", most, reads)
+	if most < 1 || reads == 0 || empty > 0 {
+		t.Errorf("at most %d segments listed, %d read, %d empty lists after the first segment", most, reads, empty)
 	}
 }
 

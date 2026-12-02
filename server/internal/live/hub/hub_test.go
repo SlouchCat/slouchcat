@@ -140,6 +140,17 @@ func TestRingLengthAndReservation(t *testing.T) {
 			t.Errorf("segment %v: direct %v", c.seg, !c.direct)
 		}
 	}
+	// The newest complete segment stays in the ring with half a target duration to spare (point 9
+	// of the seventh addendum to question 37): up to 12 s, not above.
+	for seg, want := range map[time.Duration]bool{0: false, 2 * time.Second: true, 10 * time.Second: true,
+		12 * time.Second: true, 12*time.Second + time.Millisecond: false, 15 * time.Second: false, time.Hour: false} {
+		if NewestHeld(seg) != want {
+			t.Errorf("segment %v: newest held %v, want %v", seg, !want, want)
+		}
+	}
+	if HeldMargin(12*time.Second) != 6*time.Second {
+		t.Errorf("margin %v", HeldMargin(12*time.Second))
+	}
 	// 8 Mbit/s × 15 s × 1.03 = 15.45 MB (architecture 14.3).
 	if got := Reservation(0, 15*time.Second); got < 15_449_800 || got > 15_450_000 || got%mpegts.PacketSize != 0 {
 		t.Errorf("default reservation %d", got)

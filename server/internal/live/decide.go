@@ -28,8 +28,8 @@ import (
 // (AudioOmitted ReasonContainment, the notice audio_needs_transcode). Auslegung der Bau-Session
 // on request of the main session, 29 November 2026. A channel with segments over 10 s and no session
 // buffer goes into the video transcode where containment is in force; without it the session takes
-// the original from the ring as long as the ring holds one complete segment besides the running
-// one (seventh addendum to question 37, point 9; up to 15 s, hub.SafeSegments): the ring keeps its
+// the original from the ring as long as the newest complete segment stays in it with a margin
+// (seventh addendum to question 37, point 9; up to 12 s, hub.NewestHeld): the ring keeps its
 // length of T-7 (at most 30 s), and the session lists the complete segments it still holds. Longer
 // segments without containment are refused as before (Auslegung der Bau-Session, review M-1).
 //
@@ -54,7 +54,7 @@ const (
 	ReasonVideoCodec  = "video_codec"  // the player cannot play the picture codec in TS
 	ReasonInterlaced  = "interlaced"   // interlaced source, the player does not show it cleanly
 	ReasonHDR         = "hdr"          // HDR source, the display shows no HDR: tonemap to SDR
-	ReasonLongSegment = "long_segment" // segments over 10 s without session buffer: with containment, or over 15 s (T-7)
+	ReasonLongSegment = "long_segment" // segments over 10 s without session buffer: with containment, or over 12 s (T-7)
 	ReasonMaxHeight   = "max_height"   // higher than the limit of account or profile
 	ReasonBandwidth   = "bandwidth"    // above the bit rate limit of account or profile
 	ReasonQuality     = "quality"      // a quality below the source was chosen
@@ -244,10 +244,10 @@ func Decide(req DecideRequest) Decision {
 	case v.HDR && !e.hdr:
 		videoReason = ReasonHDR
 	case ch.Segment > 0 && !hub.DirectFromRing(ch.Segment) && !req.SessionBuffer &&
-		(req.Transcode.Available || hub.SafeSegments(ch.Segment) < 1):
-		// Without containment long segments play directly from the ring while it holds one
-		// complete segment (point 9); the other reasons below still apply and, without
-		// containment, refuse.
+		(req.Transcode.Available || !hub.NewestHeld(ch.Segment)):
+		// Without containment long segments play directly from the ring while it holds the
+		// newest complete one with a margin (point 9, up to 12 s); the other reasons below still
+		// apply and, without containment, refuse.
 		videoReason = ReasonLongSegment
 	case req.Limits.MaxHeight > 0 && v.Height > req.Limits.MaxHeight:
 		videoReason = ReasonMaxHeight

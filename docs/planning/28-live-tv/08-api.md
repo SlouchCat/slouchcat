@@ -2109,5 +2109,6 @@ Alles ausser den Worten Marcos ist Auslegung der Bau-Session. Keine neue Operati
 - `createLiveSource` und `updateLiveSource`: 422 mit Feld `enabled` und Code `interface_missing`, wenn das Ergebnis
   eingeschaltet wäre und `interfaceMissing` gälte und der Schreibvorgang das Einschalten, die Ziele oder die
   Schnittstelle ändert (Z-8b).
-- `LiveDecision.reason` `long_segment` kommt nur noch mit wirksamer Sperre vor; ohne Sperre läuft der Direktweg (Punkt 9,
-  Z-9a).
+- `LiveDecision.reason` `long_segment` kommt ohne Sperre nur noch bei Segmenten über 12 Sekunden vor (dann mit der
+  Ablehnung `containment_unavailable`); bis 12 Sekunden läuft ohne Sperre der Direktweg (Punkt 9, Z-9a, Auslegung der
+  Bau-Session nach Review M-1/M-2).

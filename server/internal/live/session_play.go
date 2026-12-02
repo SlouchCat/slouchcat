@@ -204,17 +204,16 @@ func (s *Sessions) Media(ctx context.Context, g model.LiveGrant) ([]byte, error)
 	return spool.Media(spool.MediaList{Segments: segs, NextSeq: next, DiscSeq: dsn, Target: out.seg.Target(), Start: 0, URI: uri}), nil
 }
 
-// held returns whether the hub of the output holds a segment with a margin: the stream time of half
-// a target duration before its start must still be in the ring, so a player that fetches the list
-// gets the segment before the ring drops it. A ring of at most 30 s holds only one or two complete
-// segments over 10 s, which play there without containment (seventh addendum to question 37,
-// point 9); the list names no segment the ring has dropped or is about to drop (review M-2). The
-// margin keeps the newest complete segment listed for segments up to 12 s (it has at least 6 s
-// left); between 12 and 15 s the list is empty for moments. Without a measured bitrate the margin
-// is the start alone.
+// held returns whether the hub of the output holds a segment with a margin: the stream time of
+// hub.HeldMargin (half a target duration) before its start must still be in the ring, so a player
+// that fetches the list gets the segment before the ring drops it (review M-2). A ring of at most
+// 30 s holds only one or two complete segments over 10 s; the list names none the ring has dropped
+// or is about to drop. The newest complete segment stays listed while hub.NewestHeld holds (up to
+// 12 s), the limit of the direct path without containment in Decide (seventh addendum to question
+// 37, point 9). Without a measured bitrate the margin is the start alone.
 func (o *output) held() func(spool.Segment) bool {
 	h := o.seg.Hub()
-	margin := h.Stats().Bitrate / 8 * int64(o.seg.Target()) / 2
+	margin := int64(float64(h.Stats().Bitrate) / 8 * hub.HeldMargin(time.Duration(o.seg.Target())*time.Second).Seconds())
 	margin -= margin % mpegts.PacketSize
 	var probe [mpegts.PacketSize]byte
 	return func(seg spool.Segment) bool {

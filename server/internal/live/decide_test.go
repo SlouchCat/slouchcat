@@ -267,11 +267,12 @@ func TestDecisionWithoutContainment(t *testing.T) {
 		}
 	}
 	// Point 9 of the seventh addendum to question 37 (AK-L-338): without containment segments over
-	// 10 s play the original from the ring instead of a refusal while the ring of 30 s holds one
-	// complete segment (up to 15 s); longer ones are refused as before (review M-1). Any other
-	// reason for the video transcode (here the height limit) still refuses.
+	// 10 s play the original from the ring instead of a refusal while the ring of 30 s holds the
+	// newest complete segment with the margin of the list (hub.NewestHeld, up to 12 s); longer ones
+	// are refused as before (review M-1). Any other reason for the video transcode (here the
+	// height limit) still refuses.
 	for _, c := range []client{browser, safari, media3Full, media3Basic} {
-		for _, seg := range []time.Duration{12 * time.Second, 15 * time.Second} {
+		for _, seg := range []time.Duration{10*time.Second + time.Millisecond, 12 * time.Second} {
 			ch := qP
 			ch.Segment = seg
 			p := Decide(DecideRequest{Channel: ch, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
@@ -279,7 +280,7 @@ func TestDecisionWithoutContainment(t *testing.T) {
 				t.Errorf("segments of %v without containment for %s: %+v", seg, c.player, p)
 			}
 		}
-		for _, seg := range []time.Duration{15*time.Second + time.Millisecond, 20 * time.Second} {
+		for _, seg := range []time.Duration{12*time.Second + time.Millisecond, 15 * time.Second, 20 * time.Second} {
 			ch := qP
 			ch.Segment = seg
 			p := Decide(DecideRequest{Channel: ch, Caps: c.caps, InterlacedOK: c.interlaced, Player: c.player, Transcode: off})
