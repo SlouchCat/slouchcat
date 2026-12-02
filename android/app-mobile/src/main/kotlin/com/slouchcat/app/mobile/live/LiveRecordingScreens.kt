@@ -545,6 +545,9 @@ interface LiveRecordingEvents {
     fun onStopAndDelete()
     fun onDelete()
     fun onRetention(choice: LiveRetentionSuggestion)
+
+    /** Stage 6: LD-11 of a recording of a rule with «Diese Folge immer behalten» ([com.slouchcat.core.browse.live.LiveRetentionUi.keep]). */
+    fun onKeep(ui: com.slouchcat.core.browse.live.LiveRetentionUi) = onRetention(ui.days)
     fun onExtend()
     fun onRetry()
 }
@@ -631,7 +634,13 @@ fun LiveRecordingScreen(
             events.onStopAndDelete()
         }, onClose = { stopping = false })
     }
-    if (keeping && recording != null) {
+    // Stage 6: a recording of a rule that keeps the last N has «Diese Folge immer behalten» (LD-11).
+    if (keeping && recording != null && recording.retention.keepLast != null) {
+        KeepRetentionSheet(com.slouchcat.core.browse.live.LiveRetentionUi.of(recording.toBrief()), onSave = {
+            keeping = false
+            events.onKeep(it)
+        }, onClose = { keeping = false })
+    } else if (keeping && recording != null) {
         RetentionSheet(recording.retention.choice(), onSave = {
             keeping = false
             events.onRetention(it)

@@ -282,6 +282,9 @@ internal fun NavGraphBuilder.recordingPages(
                 override fun onRetention(choice: LiveRetentionSuggestion) {
                     vm.onRetention(choice)
                 }
+                override fun onKeep(ui: com.slouchcat.core.browse.live.LiveRetentionUi) {
+                    vm.onRetention(ui.days, ui.keep)
+                }
                 override fun onExtend() {
                     vm.onExtend()
                 }

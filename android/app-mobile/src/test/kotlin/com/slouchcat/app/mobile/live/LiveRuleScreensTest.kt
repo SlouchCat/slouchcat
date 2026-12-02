@@ -459,7 +459,8 @@ class LiveRuleRecordingsTest {
                             override fun onStop() = Unit
                             override fun onStopAndDelete() = Unit
                             override fun onDelete() = Unit
-                            override fun onRetention(choice: LiveRetentionSuggestion) = Unit
+                            override fun onRetention(choice: LiveRetentionSuggestion) { events += "retention:${choice.value}" }
+                            override fun onKeep(ui: com.slouchcat.core.browse.live.LiveRetentionUi) { events += "keep:${ui.keep}:${ui.days.value}" }
                             override fun onExtend() = Unit
                             override fun onRetry() = Unit
                         })
@@ -475,6 +476,35 @@ class LiveRuleRecordingsTest {
         compose.assertControlsThroughTheList()
         compose.reach(hasText(s(R.string.live_rules_origin_series, "Testserie s1")) and hasClickAction()).performClick()
         assertEquals(listOf("rule:${LiveRuleKind.SERIES}"), events)
+    }
+
+    private fun keepAlways() {
+        val r = testRecording("e1", start = RULE_NOW - 1440 * RULE_MIN, kind = LiveRecordingKind.RULE, title = "Testserie s1", ruleId = "s1", ruleKind = LiveRuleKind.SERIES, ruleName = "Testserie s1")
+            .copy(retention = LiveRecordingRetention(mode = LiveRecordingRetention.Mode.KEEP_LAST, keepLast = 10))
+        showDetail(r, link = true)
+        compose.reach(hasTestTag(LiveRecordingDetailKeys.RETENTION)).performClick()
+        // LD-11 of a recording of a rule with N: «Diese Folge immer behalten (zählt nicht zu den 10)»; the days rest while it is on.
+        compose.onNode(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).assertExists()
+        compose.onNode(hasTestTag(LiveRuleSheetKeys.KEEP_ALWAYS) and hasText(pluralOf(R.plurals.live_recordings_retention_keepAlways, 10))).performClick()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleSheetKeys.retention(LiveRetentionSuggestion._30))).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasTestTag(LiveRuleSheetKeys.SUBMIT)).performClick()
+        assertEquals(listOf("keep:true:0"), events)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun keepOneEpisodeAlwaysPhone() = keepAlways()
+
+    @Test @Config(qualifiers = TABLET)
+    fun keepOneEpisodeAlwaysTablet() = keepAlways()
+
+    @Test @Config(qualifiers = PHONE)
+    fun aRecordingWithoutARuleKeepsTheSheetOfStage5() {
+        showDetail(testRecording("f1", start = RULE_NOW - 1440 * RULE_MIN, title = "Testfilm"), link = true)
+        compose.reach(hasTestTag(LiveRecordingDetailKeys.RETENTION)).performClick()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleSheetKeys.KEEP_ALWAYS)).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasTestTag(LiveRecordingSheetKeys.retention(LiveRetentionSuggestion._30))).performClick()
+        compose.onNode(hasTestTag(LiveRecordingSheetKeys.SUBMIT)).performClick()
+        assertEquals(listOf("retention:30"), events)
     }
 
     @Test @Config(qualifiers = PHONE)

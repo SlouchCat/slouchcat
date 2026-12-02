@@ -2,7 +2,6 @@ package com.slouchcat.app.mobile.live
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +43,7 @@ import com.slouchcat.core.browse.live.LiveRepeat
 import com.slouchcat.core.browse.live.LiveRuleAsk
 import com.slouchcat.core.browse.live.LiveRuleDialogs
 import com.slouchcat.core.browse.live.LiveRuleQuestion
+import com.slouchcat.core.browse.live.LiveRetentionUi
 import com.slouchcat.core.browse.live.LiveSeriesLink
 import com.slouchcat.core.browse.live.LiveSeriesPlanner
 import com.slouchcat.core.browse.live.LiveSeriesTarget
@@ -99,6 +98,7 @@ object LiveRuleSheetKeys {
     const val SKIP_WHOLE = "live-rule-skip-whole"
     const val KEEP_RECORDINGS = "live-rule-keep-recordings"
     const val DELETE_RECORDINGS = "live-rule-delete-recordings"
+    const val KEEP_ALWAYS = "live-rule-keep-always"
     fun keep(count: Int?) = "live-rule-keep-${count ?: "all"}"
     fun day(day: Int) = "live-rule-day-$day"
     fun repeat(repeat: LiveRepeat) = "live-rule-repeat-${repeat.name}"
@@ -106,22 +106,6 @@ object LiveRuleSheetKeys {
     fun post(minutes: Int?) = "live-rule-post-${minutes ?: "standard"}"
     fun retention(choice: LiveRetentionSuggestion) = "live-rule-retention-${choice.value}"
     fun channel(id: Long) = "live-rule-channel-$id"
-}
-
-/**
- * The buttons of a sheet of the rules: side by side while they fit; three of them, a large font or
- * a narrow screen put them under each other at full width, so no word breaks (lesson of stage 5).
- */
-@Composable
-internal fun RuleSheetButtons(count: Int, content: @Composable (Modifier) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = gutter(), end = gutter(), top = 14.dp)) {
-        val stacked = count >= 3 || LocalDensity.current.fontScale >= LARGE_FONT || maxWidth < NARROW_SHEET
-        if (stacked) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.fillMaxWidth()) }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content(Modifier.weight(1f)) }
-        }
-    }
 }
 
 /** A row of chips with minutes; [standard] adds «Standard (2 Min.)» (`null`). */
@@ -317,7 +301,7 @@ fun SeriesSheet(ui: LiveSeriesUi, planner: LiveSeriesPlanner, onEnd: ((LiveRule)
         if (!ui.windowValid) Note(stringResource(R.string.live_rules_window_invalid), warning = true, modifier = Modifier.padding(horizontal = gutter()))
         (ui.failure ?: ui.previewFailure)?.let { Note(ruleFailureText(it), warning = true, modifier = Modifier.padding(horizontal = gutter())) }
         EndLink(change, onEnd)
-        RuleSheetButtons(2) { m ->
+        SheetButtons(2) { m ->
             SlouchcatButton(stringResource(R.string.common_cancel), onClick = planner::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRuleSheetKeys.CANCEL))
             if (ui.editable) {
                 SlouchcatButton(stringResource(if (change != null) R.string.common_save else R.string.live_rules_series_submit), onClick = planner::save, busy = ui.busy, enabled = ui.windowValid, modifier = m.testTag(LiveRuleSheetKeys.SUBMIT))
@@ -476,7 +460,7 @@ fun RecurringSheet(
         if (!ui.complete) SheetText(stringResource(R.string.live_rules_recurring_incomplete))
         (ui.failure ?: ui.previewFailure)?.let { Note(ruleFailureText(it), warning = true, modifier = Modifier.padding(horizontal = gutter())) }
         EndLink(change, onEnd)
-        RuleSheetButtons(2) { m ->
+        SheetButtons(2) { m ->
             SlouchcatButton(stringResource(R.string.common_cancel), onClick = planner::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRuleSheetKeys.CANCEL))
             if (ui.editable) {
                 SlouchcatButton(stringResource(if (change != null) R.string.common_save else R.string.live_recordings_plan_submit), onClick = planner::save, busy = ui.busy, enabled = ui.complete, modifier = m.testTag(LiveRuleSheetKeys.SUBMIT))
@@ -511,7 +495,7 @@ private fun RuleChannelSheet(channels: List<LiveChannel>, onSearch: (String) -> 
                 }
             }
         }
-        RuleSheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = m) }
+        SheetButtons(1) { m -> SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, modifier = m) }
     }
 }
 
@@ -570,7 +554,7 @@ fun RuleQuestionSheet(q: LiveRuleQuestion, dialogs: LiveRuleDialogs) {
             }
         }
         q.failure?.let { Note(ruleFailureText(it), warning = true, modifier = Modifier.padding(horizontal = gutter())) }
-        RuleSheetButtons(2) { m ->
+        SheetButtons(2) { m ->
             val keep = if (q.ask == LiveRuleAsk.Episodes) R.string.common_cancel else R.string.live_recordings_delete_keep
             SlouchcatButton(stringResource(keep), onClick = dialogs::close, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRuleSheetKeys.CANCEL))
             val confirm = when {
@@ -603,8 +587,29 @@ private const val PREVIEW_ROWS = 5
 /** At most this many digits of the duration («720»). */
 private const val MINUTE_DIGITS = 3
 
-/** From this font scale the buttons of a sheet stand under each other. */
-private const val LARGE_FONT = 1.3f
-
-/** Narrower than this, the buttons of a sheet stand under each other. */
-private val NARROW_SHEET = 340.dp
+/**
+ * LD-11 «Aufbewahrung ändern» of a recording of a rule with «Behalte die letzten N» (`14` 5.11, Z-12):
+ * the switch «Diese Folge immer behalten (zählt nicht zu den 10)», then «Aufbewahren»; while the
+ * switch is on, the days rest (they are not offered). [onSave] gets the choices ([LiveRetentionUi.keep]).
+ */
+@Composable
+fun KeepRetentionSheet(start: LiveRetentionUi, onSave: (LiveRetentionUi) -> Unit, onClose: () -> Unit) {
+    var always by rememberSaveable { mutableStateOf(start.always) }
+    var days by rememberSaveable { mutableStateOf(start.days) }
+    val ui = start.copy(always = always, days = days)
+    val title = stringResource(R.string.live_recordings_retention_title)
+    SlouchcatSheet(title, onDismiss = onClose) {
+        SheetTitle(title)
+        val n = ui.keepLast ?: 0
+        CheckRow(pluralCount(R.plurals.live_recordings_retention_keepAlways, n), always, { always = !always }, Modifier.testTag(LiveRuleSheetKeys.KEEP_ALWAYS))
+        if (!ui.daysLocked) {
+            RuleRetention(days) { days = it }
+            SheetText(stringResource(R.string.live_recordings_retention_fromEnd))
+            SheetText(stringResource(R.string.live_recordings_retention_auto))
+        }
+        SheetButtons(2) { m ->
+            SlouchcatButton(stringResource(R.string.common_cancel), onClick = onClose, kind = ButtonKind.Ghost, modifier = m.testTag(LiveRuleSheetKeys.CANCEL))
+            SlouchcatButton(stringResource(R.string.common_save), onClick = { onSave(ui) }, modifier = m.testTag(LiveRuleSheetKeys.SUBMIT))
+        }
+    }
+}

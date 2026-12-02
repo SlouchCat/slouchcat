@@ -491,7 +491,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
 
 /** A round action of the details (`hp-ra`): the symbol in a circle, its name below; [on] filled. */
 @Composable
-internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -499,7 +499,7 @@ internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = label
+                contentDescription = spoken
                 if (on) selected = true
             }
             .padding(vertical = 6.dp),

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -272,33 +270,6 @@ fun CheckRow(title: String, checked: Boolean, onToggle: () -> Unit, modifier: Mo
             Text(title, style = SlouchcatType.rowTitle, color = if (enabled) c.tx else c.tx2)
             hint?.let { Text(it, style = SlouchcatType.caption, color = c.tx2) }
         }
-    }
-}
-
-/**
- * A round action with a symbol of the live area's own set (LS-06 «Serie aufnehmen», `hp-ra`): the
- * symbol in a circle, its name below; [on] filled («Serie geplant»).
- */
-@Composable
-internal fun RoundVectorAction(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label) {
-    val c = SlouchcatTheme.colors
-    Column(
-        modifier
-            .heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                contentDescription = spoken
-                if (on) selected = true
-            }
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) c.tx else c.s2), contentAlignment = Alignment.Center) {
-            SlouchcatIconImage(icon, contentDescription = null, size = 24.dp, tint = if (on) c.bg else c.tx)
-        }
-        Text(label, style = SlouchcatType.caption, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

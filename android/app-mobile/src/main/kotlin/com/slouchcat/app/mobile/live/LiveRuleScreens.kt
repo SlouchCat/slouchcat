@@ -151,7 +151,9 @@ private fun RuleDetails(rule: LiveRule, open: Loadable<LiveRuleDetail>, actions:
         val full = (open as? Loadable.Ready)?.value?.rule ?: rule
         Fact(stringResource(R.string.live_rules_padding), stringResource(R.string.live_recordings_scheduled_padding, full.preMinutes.toString(), full.postMinutes.toString()))
         Fact(stringResource(R.string.live_recordings_retention_label), retentionChoiceText(full.retentionChoice()))
-        Fact(stringResource(R.string.live_rules_keep_label), keepText(full.keepLast))
+        // «Behalten   die letzten 10» (the label says «behalte» already).
+        val keep = full.keepLast
+        Fact(stringResource(R.string.live_rules_keep_label), if (keep == null) stringResource(R.string.live_rules_keep_all) else pluralCount(R.plurals.live_rules_keep_last, keep))
         when (open) {
             is Loadable.Ready -> {
                 val detail = open.value

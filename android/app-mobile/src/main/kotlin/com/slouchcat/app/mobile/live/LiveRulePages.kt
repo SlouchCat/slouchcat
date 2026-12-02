@@ -117,7 +117,7 @@ internal fun SeriesAction(programme: LiveProgramme, busy: Boolean, onSeries: (Li
     val mark = programme.seriesMark()
     if (mark == LiveSeriesMark.None) return
     val planned = mark is LiveSeriesMark.Planned
-    RoundVectorAction(
+    RoundAction(
         RuleIcons.Series,
         stringResource(if (planned) R.string.live_rec_seriesPlanned else R.string.live_rec_series),
         on = planned,
