@@ -240,6 +240,18 @@ function DvrForm({
             onChange={(value) => set({ warmup: value.replace(/\D/g, '').slice(0, 3) })}
           />
         </SettingRow>
+        {/* Before «Höchstzahl» as in 15 3.14 (design review N1). */}
+        <SettingRow
+          label={t('admin.live.storage.dvr.plan')}
+          help={t('admin.live.storage.dvr.planHelp')}
+        >
+          <span className={styles.stack}>
+            <Text>{t('admin.live.storage.dvr.planValue', { count: epgDays })}</Text>
+            <TextLink href={`${paths.adminLiveEpg}?tab=sources`}>
+              {t('admin.live.storage.dvr.toEpg')}
+            </TextLink>
+          </span>
+        </SettingRow>
         <SettingRow
           label={t('admin.live.storage.dvr.maxConcurrent')}
           help={t('admin.live.storage.dvr.maxConcurrentHelp')}
@@ -274,17 +286,6 @@ function DvrForm({
             />
           </SettingRow>
         )}
-        <SettingRow
-          label={t('admin.live.storage.dvr.plan')}
-          help={t('admin.live.storage.dvr.planHelp')}
-        >
-          <span className={styles.stack}>
-            <Text>{t('admin.live.storage.dvr.planValue', { count: epgDays })}</Text>
-            <TextLink href={`${paths.adminLiveEpg}?tab=sources`}>
-              {t('admin.live.storage.dvr.toEpg')}
-            </TextLink>
-          </span>
-        </SettingRow>
         <SettingRow
           label={t('admin.live.storage.dvr.timeZone')}
           help={t('admin.live.storage.dvr.timeZoneHelp')}

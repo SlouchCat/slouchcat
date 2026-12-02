@@ -567,12 +567,17 @@ test('LA-14: «Termine im Voraus planen» is shown only, its link leads to the E
     ),
   ).toBeVisible();
   // Nothing to choose: no field of its own, only the link to where the days are set.
+  // The line stands before «Höchstzahl gleichzeitiger Aufnahmen» as in 15 3.14 (review N1).
   const link = page.getByRole('link', { name: 'Ändern unter EPG' });
   const limit = page.getByRole('combobox', { name: 'Höchstzahl gleichzeitiger Aufnahmen' });
+  const warmup = page.getByRole('textbox', { name: 'Aufwärmzeit in Sekunden' });
   await resetFocus(page);
-  await tabTo(page, limit, 80);
+  await tabTo(page, warmup, 80);
   await page.keyboard.press('Tab');
   await expectFocusOn(page, link);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, limit);
+  await link.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/admin\/live\/epg\?tab=sources$/);
   expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
