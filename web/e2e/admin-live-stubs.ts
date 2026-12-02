@@ -267,9 +267,10 @@ export const homeSource = {
       confirmedAt: minutesAgo(300),
     },
   ],
+  // Per network /28 (IPv6 /124) since the ninth addendum to question 37, the most entries first.
   localNotAllowed: [
-    { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 },
-    { network: '239.10.1.0/24', port: 5000, scheme: 'udp', entries: 3 },
+    { network: '192.168.1.16/28', port: 9981, scheme: 'http', entries: 12 },
+    { network: '239.10.1.0/28', port: 5000, scheme: 'udp', entries: 3 },
   ],
 } satisfies Schemas['LiveSource'];
 
@@ -288,7 +289,7 @@ export const blockedSource = {
   notPermittedAttention: true,
   listenInterface: undefined,
   localTargets: [],
-  localNotAllowed: [{ network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 1_204 }],
+  localNotAllowed: [{ network: '192.168.1.16/28', port: 9981, scheme: 'http', entries: 1_204 }],
 } satisfies Schemas['LiveSource'];
 
 /** LA-01 with the blocked source: the count and the entry of «Braucht Aufmerksamkeit». */
@@ -320,10 +321,30 @@ export const blockedOverview = {
  * last one 6, every other 16.
  */
 export const GROUPS = {
-  network: '233.252.0.0/24',
   port: 5510,
   addresses: Array.from({ length: 242 }, (_, index) => index + 4),
 } as const;
+
+/**
+ * The summary rows of the groups outside `covered`, as the server forms them since the ninth
+ * addendum to question 37: one per network /28 and port, the most entries first, then by address.
+ */
+export function groupRows(covered: ReadonlySet<number> = new Set(), port: number = GROUPS.port) {
+  const byNetwork = new Map<number, number>();
+  for (const group of GROUPS.addresses) {
+    if (covered.has(group)) continue;
+    const base = group - (group % 16);
+    byNetwork.set(base, (byNetwork.get(base) ?? 0) + 1);
+  }
+  return [...byNetwork]
+    .sort(([a, one], [b, two]) => two - one || a - b)
+    .map(([base, entries]) => ({
+      network: `233.252.0.${base}/28`,
+      port,
+      scheme: 'udp',
+      entries,
+    })) satisfies Schemas['LiveLocalNotAllowed'][];
+}
 
 /** Its source with the given fixed targets: what waits follows from them, as the server counts. */
 export function multicastSource(
@@ -349,11 +370,59 @@ export function multicastSource(
     notPermittedAttention: waiting > 0 && waiting * 2 >= 242,
     listenInterface,
     localTargets: [...targets],
-    localNotAllowed:
-      waiting > 0
-        ? [{ network: GROUPS.network, port: GROUPS.port, scheme: 'udp', entries: waiting }]
-        : [],
+    localNotAllowed: groupRows(covered),
   } satisfies Schemas['LiveSource'];
+}
+
+/**
+ * The proposal of the server for `source` (contract 1.55.0): one target per summary row with an
+ * address, the most entries first, until the source would have 16 targets; the rest is `limit`.
+ */
+export function proposalOf(
+  source: Schemas['LiveSource'],
+  patch: Partial<Schemas['LiveNetTargetProposal']> = {},
+): Schemas['LiveNetTargetProposal'] {
+  const existing = source.localTargets?.length ?? 0;
+  const rows = source.localNotAllowed ?? [];
+  const room = Math.max(0, 16 - existing);
+  const targets = rows.slice(0, room).map((row) => {
+    const [address = '', prefix = '28'] = row.network.split('/');
+    return {
+      protocol: row.scheme === 'udp' || row.scheme === 'rtp' ? 'udp' : 'tcp',
+      address,
+      prefixLength: Number(prefix),
+      portFrom: row.port,
+      portTo: row.port,
+      addressCount: 16,
+      portCount: 1,
+      entries: row.entries,
+    } satisfies Schemas['LiveNetTargetProposed'];
+  });
+  const uncovered = rows.slice(room).map((row) => ({
+    protocol: row.scheme === 'udp' || row.scheme === 'rtp' ? ('udp' as const) : ('tcp' as const),
+    network: row.network,
+    port: row.port,
+    entries: row.entries,
+    reason: 'limit',
+  }));
+  const sum = (list: { entries: number }[]) => list.reduce((all, row) => all + row.entries, 0);
+  return {
+    targets,
+    uncovered,
+    totals: {
+      networks: targets.length,
+      addresses: targets.length * 16,
+      entries: sum(targets),
+      uncoveredEntries: sum(uncovered),
+      withoutNetwork: 0,
+    },
+    existingTargets: existing,
+    maxTargets: 16,
+    listFromInternet: source.kind === 'm3u_url' || source.kind === 'xtream',
+    interfaceMissing: !source.listenInterface && targets.some((t) => t.protocol === 'udp'),
+    ...(targets.length > 0 ? { token: `proposal-${source.id}`, expiresAt: NOW + 600_000 } : {}),
+    ...patch,
+  };
 }
 
 /** The stored target of the /28 of `GROUPS` that begins at `16 * index`. */

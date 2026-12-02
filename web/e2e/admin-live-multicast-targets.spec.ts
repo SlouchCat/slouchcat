@@ -22,11 +22,13 @@ import {
 
 // «Ziele im Heimnetz» of a multicast list (concept 28, 12 4.5, 15 LA-03 step 2a): the steps follow
 // the protocol of the waiting rows, a multicast group is never called a device, and the way to many
-// groups is said as it is: a /28 per target, each with its own second confirmation, at most 16
-// targets per source, which is one /24 with one port. How many targets are confirmed and how many
-// entries wait stays up to date after every save. Never an address of the list and never which /28
-// it uses. Rule 8: Tab, Enter, Space, visible focus, no focus trap. Every group is invented, in
-// MCAST-TEST-NET (233.252.0.0/24) or the documentation range of IPv6 multicast (ff0x::db8:0:0/96).
+// groups is said as it is: since the ninth addendum to question 37 a row is a network /28 (IPv6
+// /124), which is the most one target holds, each with its own second confirmation, at most 16
+// targets per source; a stored source has the proposal of the server for all of them at once
+// (admin-live-net-target-proposal.spec.ts). How many targets are confirmed and how many entries wait
+// stays up to date after every save. Never an address of the list. Rule 8: Tab, Enter, Space,
+// visible focus, no focus trap. Every group is invented, in MCAST-TEST-NET (233.252.0.0/24) or the
+// documentation range of IPv6 multicast (ff0x::db8:0:0/96).
 
 test.use({ serviceWorkers: 'block' });
 
@@ -103,8 +105,17 @@ const manyGroups = (page: Page) => page.getByRole('button', { name: 'Viele Grupp
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+/** The summary rows of `source` as the page shows them: network, port and number. */
+const rowsOf = (source: Schemas['LiveSource']) =>
+  (source.localNotAllowed ?? []).map(
+    (row) =>
+      new RegExp(
+        `^${row.scheme} · ${row.network.replace(/[.]/g, '\\.')} · Port ${row.port}${row.entries} Sender$`,
+      ),
+  );
+
 const GROUP_STEPS = [
-  'Trage eine Gruppe aus einem dieser Netze ein. Über «Netz statt Adresse …» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens /28, und bei Bedarf einen Bereich von höchstens 16 nebeneinanderliegenden Ports.',
+  'Trage eine Gruppe aus einem dieser Netze ein oder über «Netz statt Adresse …» das ganze Netz einer Zeile (/28), bei Bedarf mit einem Bereich von höchstens 16 nebeneinanderliegenden Ports.',
   'Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.',
   'Wähle «Prüfen». Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann «Als Ziel übernehmen».',
   'Jedes weitere Ziel trägst du auf dieselbe Weise ein. Mehrere Ziele speicherst du zusammen, spätestens 10 Minuten nach dem ersten «Prüfen».',
@@ -112,24 +123,25 @@ const GROUP_STEPS = [
 ];
 const RATE =
   '«Prüfen» geht höchstens 10-mal je Minute. Bei mehr Netzen wartest du nach 10 Prüfungen eine Minute, bevor du die nächsten prüfst.';
+/** «Viele Gruppen» of a stored source whose targets the form did not change. */
 const MANY_GROUPS = [
-  'Ein Netz /24 besteht aus 16 Netzen /28. Ihre letzte Zahl beginnt bei 0, 16, 32 und so weiter bis 240.',
-  'Jedes Netz /28 ist ein eigenes Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.',
-  'Mehr als 16 Ziele je Quelle gehen nicht. Mit einem Port decken sie genau ein Netz /24.',
-  'Ein Ziel kann auch einen Bereich von höchstens 16 Ports umfassen, die nebeneinander liegen. Dann decken die 16 Ziele dasselbe Netz /24 mit allen Ports dieses Bereichs. Für ein zweites Netz /24 oder für Ports, die weiter auseinanderliegen, ist kein Ziel mehr frei.',
+  '«Diese Ziele freigeben» lässt Slouchcat diese Netze selbst vorschlagen; eine Bestätigung nimmt alle an.',
+  'Jede Zeile ist ein Netz /28 (bei IPv6 /124) und passt genau in ein Ziel mit eigener zweiter Bestätigung. Nimm nur die Netze, die du wirklich brauchst.',
+  'Mehr als 16 Ziele je Quelle gehen nicht, also höchstens 16 solche Netze mit je einem Port.',
+  'Ein Ziel kann auch einen Bereich von höchstens 16 Ports umfassen, die nebeneinander liegen. Für Ports, die weiter auseinanderliegen, braucht dasselbe Netz ein weiteres Ziel.',
   RATE,
 ];
 
-const WIDEN_16 =
-  'Deine 16 Ziele mit Port 5510: Entziehe jedes, in dessen Netz Sender von Port 5520 liegen, und trage es mit dem Bereich 5510–5520 neu ein.';
+const WIDEN_1 = (port: number, to = port) =>
+  `Dein Ziel mit Port 5510: Liegen Sender von Port ${port} in seinem Netz, entziehe es und trage es mit dem Bereich 5510–${to} neu ein.`;
+const WIDEN_15 =
+  'Deine 15 Ziele mit Port 5510: Entziehe jedes, in dessen Netz Sender von Port 5520 liegen, und trage es mit dem Bereich 5510–5520 neu ein.';
 const OUTSIDE =
-  'Deine Ziele decken 233.252.0.0/24 nicht ganz: Sender von Port 5520 können auch ausserhalb davon liegen und brauchen dann ein weiteres Ziel.';
+  'Deine Ziele decken 233.252.0.0/28 nicht ganz: Sender von Port 5520 können auch ausserhalb davon liegen und brauchen dann ein weiteres Ziel.';
 const ROOM =
   'Dafür ist erst Platz, wenn du ein Ziel entziehst, das du nicht brauchst, oder einzelne Adressen durch ein Netz /28 ersetzt.';
 const RANGE_NOTE =
   'Ein Bereich gibt auch alle Ports dazwischen frei. Entziehst du ein Ziel, enden laufende Empfänge darüber innert 5 Sekunden nach dem Speichern.';
-const WHICH_15 =
-  'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 15 ohne diesen Port.';
 const REVOKE_FIRST =
   'Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint «Ziel hinzufügen» wieder.';
 const AFTER_REVOKE =
@@ -148,41 +160,48 @@ const singleTarget = (index: number, protocol: 'udp' | 'tcp' = 'udp') =>
     confirmedAt: minutesAgo(20),
   }) satisfies Schemas['LiveNetTarget'];
 
+/** The row of 12 channels on port 5520 in the first /28 of the groups. */
+const ROW_5520 = { network: '233.252.0.0/28', port: 5520, scheme: 'udp', entries: 12 } as const;
+
 /** A source at the limit with `targets`, whose channels of port 5520 still wait. */
 const waitingOn5520 = (targets: Schemas['LiveNetTarget'][]) =>
   ({
     ...multicastSource(targets),
     counts: { ...homeSource.counts, channels: 254, active: 254, notPermitted: 12 },
-    localNotAllowed: [{ network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 }],
+    localNotAllowed: [ROW_5520],
   }) satisfies Schemas['LiveSource'];
+
+/** Never an address of the list: a row names a network with its prefix. */
+const ADDRESS = /\d+\.\d+\.\d+\.\d+ ·/;
 
 test('at the limit, «all» only when the own targets take the whole network @keyboard', async ({
   page,
 }) => {
-  // 16 single addresses: the waiting channels may lie outside them; no «im Zweifel alle».
+  // 16 single addresses, 15 of them in the /28 of the row: the waiting channels may lie outside
+  // them; no «im Zweifel alle».
   const { waiting } = await open(
     page,
     waitingOn5520(Array.from({ length: 16 }, (_, index) => singleTarget(index))),
   );
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    WIDEN_16,
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    WIDEN_15,
     `${OUTSIDE} ${ROOM}`,
     RANGE_NOTE,
     AFTER_REVOKE,
   ]);
   await expect(waiting).not.toContainText('im Zweifel');
 
-  // One /28 of the network and 15 devices elsewhere: one target lacks the port.
+  // The /28 of the row and 15 devices elsewhere: one target lacks the port, and it takes the whole
+  // network of the row, so the channels lie in it.
   const mixed = [
     groupTarget(0),
     ...Array.from({ length: 15 }, (_, index) => singleTarget(index, 'tcp')),
   ];
   await open(page, { ...waitingOn5520(mixed), id: 8, name: 'Gemischt Beispiel' });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    'Dein Ziel mit Port 5510: Liegen Sender von Port 5520 in seinem Netz, entziehe es und trage es mit dem Bereich 5510–5520 neu ein.',
-    `${OUTSIDE} ${ROOM}`,
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    WIDEN_1(5520),
     RANGE_NOTE,
     AFTER_REVOKE,
   ]);
@@ -194,19 +213,19 @@ test('at the limit, «all» only when the own targets take the whole network @ke
 test('at the limit, a waiting port with no range to widen to says how to make room @keyboard', async ({
   page,
 }) => {
-  // 16 single addresses; channels wait on their own port 5510 (outside them) and on 5520.
+  // 16 single addresses; channels wait in a /28 without an own target and on port 5520.
   const singles = Array.from({ length: 16 }, (_, index) => singleTarget(index));
   const { waiting } = await open(page, {
     ...waitingOn5520(singles),
     localNotAllowed: [
-      { network: GROUPS.network, port: 5510, scheme: 'udp', entries: 215 },
-      { network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 },
+      { network: '233.252.0.32/28', port: 5510, scheme: 'udp', entries: 16 },
+      ROW_5520,
     ],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 5510215 Sender$/,
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    WIDEN_16,
+    /^udp · 233\.252\.0\.32\/28 · Port 551016 Sender$/,
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    WIDEN_15,
     OUTSIDE,
     RANGE_NOTE,
     REVOKE_FIRST,
@@ -219,11 +238,11 @@ test('at the limit, a waiting port with no range to widen to says how to make ro
     ...waitingOn5520(all),
     id: 9,
     name: 'Weit Beispiel',
-    localNotAllowed: [{ network: GROUPS.network, port: 5540, scheme: 'udp', entries: 12 }],
+    localNotAllowed: [{ ...ROW_5520, port: 5540 }],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 554012 Sender$/,
-    'Deine 16 Ziele mit Port 5510 können Port 5540 nicht aufnehmen: Ein Bereich mit beiden hätte mehr als 16 Ports.',
+    /^udp · 233\.252\.0\.0\/28 · Port 554012 Sender$/,
+    'Dein Ziel mit Port 5510 kann Port 5540 nicht aufnehmen: Ein Bereich mit beiden hätte mehr als 16 Ports.',
     REVOKE_FIRST,
   ]);
   await expect(waiting).not.toContainText('im Zweifel');
@@ -235,41 +254,37 @@ test('at the limit with two waiting ports: the note on ranges stands once', asyn
   const all = Array.from({ length: 16 }, (_, index) => groupTarget(index));
   const { waiting } = await open(page, {
     ...waitingOn5520(all),
-    localNotAllowed: [
-      { network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 },
-      { network: GROUPS.network, port: 5525, scheme: 'udp', entries: 4 },
-    ],
+    localNotAllowed: [ROW_5520, { ...ROW_5520, port: 5525, entries: 4 }],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
     /Port 552012 Sender$/,
     /Port 55254 Sender$/,
-    WIDEN_16,
-    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
-    'Deine 16 Ziele mit Port 5510: Entziehe jedes, in dessen Netz Sender von Port 5525 liegen, und trage es mit dem Bereich 5510–5525 neu ein.',
-    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5525 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    WIDEN_1(5520),
+    WIDEN_1(5525),
     RANGE_NOTE,
     AFTER_REVOKE,
   ]);
 });
 
-test('at the limit with two ports: a range per group, «too far» for none @keyboard', async ({
+test('at the limit with two ports in one network: a range per group, «too far» for none @keyboard', async ({
   page,
 }) => {
+  // In the /28 of the row: the target of the whole network on 5510 and one address on 5530.
   const targets = [
     ...Array.from({ length: 15 }, (_, index) => groupTarget(index)),
-    { ...groupTarget(15), portFrom: 5530, portTo: 5530 },
+    { ...singleTarget(0), portFrom: 5530, portTo: 5530 },
   ];
   const { waiting } = await open(page, waitingOn5520(targets));
   await expect(
-    waiting.getByText('Deine Ziele in 233.252.0.0/24: 15 mit Port 5510, 1 mit Port 5530.', {
+    waiting.getByText('Deine Ziele in 233.252.0.0/28: 1 mit Port 5510, 1 mit Port 5530.', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    WIDEN_16.replace('16 Ziele', '15 Ziele'),
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    WIDEN_1(5520),
     'Dein Ziel mit Port 5530: Liegen Sender von Port 5520 in seinem Netz, entziehe es und trage es mit dem Bereich 5520–5530 neu ein.',
-    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    'Deine Ziele decken 233.252.0.0/28 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 2 ohne diesen Port.',
     RANGE_NOTE,
     AFTER_REVOKE,
   ]);
@@ -288,7 +303,8 @@ test('at the limit with two ports: a range per group, «too far» for none @keyb
 test('242 groups, one of 16 networks confirmed: what to do, and the next one by keyboard @keyboard', async ({
   page,
 }) => {
-  const { calls, waiting } = await open(page, multicastSource([groupTarget(0)]));
+  const source = multicastSource([groupTarget(0)]);
+  const { calls, waiting } = await open(page, source);
   await expect(
     page.getByText('1 bestätigt · 230 Sender warten · Schnittstelle eth0'),
   ).toBeVisible();
@@ -297,27 +313,25 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
       exact: true,
     }),
   ).toBeVisible();
-  // Only the network of the list, never a smaller one of it, never an address, never a device;
-  // the reader's own target in it with its port. «Viele Gruppen» opens on demand.
-  await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
-    ...GROUP_STEPS,
-  ]);
-  await expect(
-    waiting.getByText('Deine Ziele in 233.252.0.0/24: 1 mit Port 5510.', { exact: true }),
-  ).toBeVisible();
+  // The 15 networks /28 that wait, the most entries first; never an address, never a device. The
+  // confirmed /28 has no row: nothing waits in it. «Viele Gruppen» opens on demand.
+  expect(rowsOf(source)).toHaveLength(15);
+  await expect(waiting.getByRole('listitem')).toHaveText([...rowsOf(source), ...GROUP_STEPS]);
+  await expect(waiting.getByText(/^Deine Ziele in/)).toHaveCount(0);
+  // The proposal of the server for the stored source stands next to the steps.
+  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
   await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await manyGroups(page).focus();
   await page.keyboard.press('Enter');
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
+    ...rowsOf(source),
     ...GROUP_STEPS,
     ...MANY_GROUPS,
   ]);
   await page.keyboard.press('Enter');
   await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(waiting).not.toContainText('Gerät');
-  await expect(waiting).not.toContainText('233.252.0.16');
+  await expect(waiting).not.toContainText(ADDRESS);
   // The introduction of the targets says what the steps above say: a network over its button.
   await expect(
     page.getByText(
@@ -384,10 +398,10 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
   await expect(
     page.getByText('2 bestätigt · 214 Sender warten · Schnittstelle eth0'),
   ).toBeVisible();
-  await expect(waiting.getByRole('listitem')).toHaveCount(1 + 5);
-  await expect(
-    waiting.getByText('Deine Ziele in 233.252.0.0/24: 2 mit Port 5510.', { exact: true }),
-  ).toBeVisible();
+  // The confirmed network has no row any more; the proposal is back with the stored targets.
+  await expect(waiting.getByRole('listitem')).toHaveCount(14 + 5);
+  await expect(waiting).not.toContainText('233.252.0.16/28');
+  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
   expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
     localTargets: [
       { id: 100 },
@@ -450,13 +464,15 @@ test('the other 15 networks one after the other, saved together, then nothing wa
   ).toBeVisible();
   // 16 targets in the form, 15 of them new: saving is the one step, nothing to revoke yet.
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 5510230 Sender$/,
+    ...rowsOf(multicastSource([groupTarget(0)])),
     'Bestätige die Freigabe und wähle «Speichern».',
   ]);
   await expect(waiting).not.toContainText('Entziehe');
+  // Each waiting network holds one own target now; the form changed them, so no proposal.
   await expect(
-    waiting.getByText('Deine Ziele in 233.252.0.0/24: 16 mit Port 5510.', { exact: true }),
-  ).toBeVisible();
+    waiting.getByText(/^Deine Ziele in 233\.252\.0\.\d+\/28: 1 mit Port 5510\.$/),
+  ).toHaveCount(15);
+  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toHaveCount(0);
   await tabTo(page, v3(page), 4);
   await page.keyboard.press('Space');
   await tabTo(page, save(page), 20);
@@ -494,12 +510,7 @@ test('the limit is reached and entries still wait: said clearly, one target make
 }) => {
   const targets = Array.from({ length: 16 }, (_, index) => groupTarget(index));
   // A second port of the same groups, which 16 targets of one port leave no place for.
-  const source = {
-    ...multicastSource(targets),
-    counts: { ...homeSource.counts, channels: 254, active: 254, notPermitted: 12 },
-    localNotAllowed: [{ network: GROUPS.network, port: 5520, scheme: 'udp', entries: 12 }],
-  } satisfies Schemas['LiveSource'];
-  const { waiting } = await open(page, source);
+  const { waiting } = await open(page, waitingOn5520(targets));
   await expect(
     waiting.getByText('Bestätigte Ziele: 16 von höchstens 16 · 12 Sender warten', {
       exact: true,
@@ -511,17 +522,15 @@ test('the limit is reached and entries still wait: said clearly, one target make
       '12 Sender liegen noch ausserhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.',
     ),
   ).toBeVisible();
-  // The own targets of the network with their port; a further port next to theirs needs no
-  // further place (12 4.5), but which targets hold the waiting groups is not shown: all of them,
-  // if in doubt, because the 16 /28 take the whole /24. No steps to enter a target while there is
-  // no field for it.
+  // The own target of the network with its port; a further port next to its own needs no further
+  // place (12 4.5): the one target of the /28 takes it with a range. No steps to enter a target
+  // while there is no field for it.
   await expect(
-    waiting.getByText('Deine Ziele in 233.252.0.0/24: 16 mit Port 5510.', { exact: true }),
+    waiting.getByText('Deine Ziele in 233.252.0.0/28: 1 mit Port 5510.', { exact: true }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    WIDEN_16,
-    'Deine Ziele decken 233.252.0.0/24 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 16 ohne diesen Port.',
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    WIDEN_1(5520),
     RANGE_NOTE,
     AFTER_REVOKE,
   ]);
@@ -545,28 +554,22 @@ test('the limit is reached and entries still wait: said clearly, one target make
   await expectVisibleFocus(page);
   await expect(waiting.getByText('Alle 16 Ziele dieser Quelle sind vergeben')).toHaveCount(0);
 
-  // One place is free: the advice stays with the 15 left (they no longer take the whole /24), the
-  // steps name the range, and the adder holds it as a network, so the target entered again keeps
-  // its port 5510 (running receptions of the other channels stay).
+  // One place is free and no own target is left in the network of the row: the steps of a group
+  // with the port of the row. The target is entered again as a network with both ports in one
+  // range, so running receptions of the other channels stay.
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 552012 Sender$/,
-    WIDEN_16.replace('16 Ziele', '15 Ziele'),
-    // The revoked target is not saved yet: the 16 still take the /24 the channels were counted in.
-    WHICH_15,
-    RANGE_NOTE,
-    GROUP_STEPS[0],
-    'Nimm dazu den Bereich 5510–5520, der schon im Feld steht, und den Empfang über UDP oder RTP. Er umfasst Port 5520 und die Ports deiner anderen Ziele in diesem Netz.',
-    ...GROUP_STEPS.slice(2),
+    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    ...GROUP_STEPS,
   ]);
+  await tabTo(page, page.getByRole('button', { name: 'Netz statt Adresse …' }), 40);
+  await page.keyboard.press('Enter');
   const net = page.getByRole('textbox', { name: 'Netz', exact: true });
   const ports = page.getByRole('textbox', { name: 'Port oder Bereich' });
-  await expect(ports).toHaveValue('5510-5520');
-  await tabTo(page, net, 40);
-  await expect(page.getByRole('button', { name: 'Einzelne Adresse statt Netz' })).toBeVisible();
-
-  // The same network again, now with both ports in one range: still 16 targets.
+  await expect(ports).toHaveValue('5520');
+  await net.focus();
   await page.keyboard.type('233.252.0.0/28');
-  await page.keyboard.press('Enter');
+  await ports.fill('5510-5520');
+  await ports.press('Enter');
   await tabTo(
     page,
     page.getByRole('checkbox', { name: /Ich gebe 16 Adressen und 11 Ports frei/ }),
@@ -590,9 +593,9 @@ test('HTTP, multicast and a single sender: each kind with its own steps @keyboar
     ...multicastSource([]),
     counts: { ...homeSource.counts, channels: 66, active: 66, notPermitted: 20 },
     localNotAllowed: [
-      { network: '192.168.1.0/24', port: 9981, scheme: 'http', entries: 12 },
-      { network: '233.252.0.0/24', port: 5510, scheme: 'rtp', entries: 5 },
-      { network: '192.168.2.0/24', port: 5530, scheme: 'udp', entries: 3 },
+      { network: '192.168.1.16/28', port: 9981, scheme: 'http', entries: 12 },
+      { network: '233.252.0.0/28', port: 5510, scheme: 'rtp', entries: 5 },
+      { network: '192.168.2.32/28', port: 5530, scheme: 'udp', entries: 3 },
     ],
   } satisfies Schemas['LiveSource'];
   const { waiting } = await open(page, source);
@@ -602,14 +605,14 @@ test('HTTP, multicast and a single sender: each kind with its own steps @keyboar
     'UDP oder RTP direkt von einer Absenderadresse',
   ]);
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^http · 192\.168\.1\.0\/24 · Port 9981/,
+    /^http · 192\.168\.1\.16\/28 · Port 9981/,
     'Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.',
     'Wähle «Prüfen» und danach «Als Ziel übernehmen».',
     'Bestätige die Freigabe und wähle «Speichern».',
-    /^rtp · 233\.252\.0\.0\/24 · Port 5510/,
+    /^rtp · 233\.252\.0\.0\/28 · Port 5510/,
     ...GROUP_STEPS,
     ...MANY_GROUPS,
-    /^udp · 192\.168\.2\.0\/24 · Port 5530/,
+    /^udp · 192\.168\.2\.32\/28 · Port 5530/,
     'Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.',
     'Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.',
     'Wähle «Prüfen» und danach «Als Ziel übernehmen».',
@@ -632,7 +635,8 @@ test('without an interface: the first step, and the hint also when nothing waits
   ).toBeVisible();
   const step =
     'Wähle unten bei «Schnittstelle für UDP, RTP und Multicast» die Schnittstelle, an der der Stream ankommt.';
-  await expect(waiting.getByRole('listitem').nth(1)).toHaveText(step);
+  // The first step after the 15 rows.
+  await expect(waiting.getByRole('listitem').nth(15)).toHaveText(step);
   const hint = page.getByText('Keine Schnittstelle gewählt', { exact: true });
   await expect(hint).toBeVisible();
   await expect(
@@ -665,22 +669,19 @@ test('without an interface: the first step, and the hint also when nothing waits
   await expect(page.getByText('16 bestätigt · Schnittstelle fehlt', { exact: true })).toBeVisible();
 });
 
-test('IPv6: a /64 is shown, a /124 is the most per target, and no false count of 16 networks', async ({
-  page,
-}) => {
+test('IPv6: a /124 per row, the most one target holds', async ({ page }) => {
   const { waiting } = await open(page, {
     ...multicastSource([]),
     counts: { ...homeSource.counts, channels: 40, active: 40, notPermitted: 40 },
-    localNotAllowed: [{ network: 'ff0e::/64', port: 5510, scheme: 'udp', entries: 40 }],
+    localNotAllowed: [{ network: 'ff0e::db8:0:0/124', port: 5510, scheme: 'udp', entries: 40 }],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · ff0e::\/64 · Port 5510/,
-    'Trage eine Gruppe aus einem dieser Netze ein. Über «Netz statt Adresse …» umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens /124, und bei Bedarf einen Bereich von höchstens 16 nebeneinanderliegenden Ports.',
+    /^udp · ff0e::db8:0:0\/124 · Port 5510/,
+    'Trage eine Gruppe aus einem dieser Netze ein oder über «Netz statt Adresse …» das ganze Netz einer Zeile (/124), bei Bedarf mit einem Bereich von höchstens 16 nebeneinanderliegenden Ports.',
     ...GROUP_STEPS.slice(1),
-    'Bei IPv6 zeigt Slouchcat Netze /64. Ein Ziel umfasst höchstens ein Netz /124, also 16 Adressen. Auch 16 Ziele decken darum nie ein ganzes Netz /64. Nimm nur die Gruppen oder kleinen Netze, die du wirklich brauchst.',
-    RATE,
+    ...MANY_GROUPS,
   ]);
-  await expect(waiting).not.toContainText('/28');
+  await expect(waiting).not.toContainText('/64');
   await expect(waiting).not.toContainText('/24');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await fits(page)).toBe(true);

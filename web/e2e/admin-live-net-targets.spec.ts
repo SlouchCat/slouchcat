@@ -11,6 +11,7 @@ import {
   minutesAgo,
   network,
   overview,
+  proposalOf,
   resolution,
   sources,
   stubLive,
@@ -428,6 +429,7 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
       return { items, total: items.length, offset: 0 };
     }
     if (path === '/overview') return overview({ network: network() });
+    if (path === '/sources/4/net-target-proposal') return proposalOf(homeSource);
     return undefined;
   });
   await page.route('**/api/v1/admin/live/net-targets/resolve', (route) =>
@@ -460,17 +462,24 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
     ),
   ).toBeVisible();
   const rows = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
+  // Per network /28 since the ninth addendum to question 37.
   await expect(rows.getByRole('listitem').first()).toContainText(
-    'http · 192.168.1.0/24 · Port 9981',
+    'http · 192.168.1.16/28 · Port 9981',
   );
   await expect(rows.getByRole('listitem').first()).toContainText('12 Sender');
-  await expect(rows.getByRole('listitem').nth(1)).toContainText('udp · 239.10.1.0/24 · Port 5000');
+  await expect(rows.getByRole('listitem').nth(1)).toContainText('udp · 239.10.1.0/28 · Port 5000');
 
-  // «Diese Ziele freigeben» opens «Ziele im Heimnetz» of the source (a jump link opens its target).
-  const free = page.getByRole('link', { name: 'Diese Ziele freigeben' });
+  // «Diese Ziele freigeben» opens the proposal of the server; its way to the targets by hand opens
+  // «Ziele im Heimnetz» of the source (a jump link opens its target).
+  const free = page.getByRole('button', { name: 'Diese Ziele freigeben' });
   await free.focus();
   await expectVisibleFocus(page);
   await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {
+    name: 'Feste Ziele für «Heimnetz Beispiel» freigeben',
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('link', { name: 'Ziele von Hand eintragen' }).press('Enter');
   await expect(page).toHaveURL(/\/admin\/live\/sources\/4#heimnetz$/);
   await expect(page.getByRole('button', { name: /Ziele im Heimnetz/ })).toHaveAttribute(
     'aria-expanded',
@@ -488,12 +497,9 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   await expect(
     page.getByText('15 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe.'),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Diese Ziele freigeben' })).toHaveAttribute(
-    'href',
-    '/admin/live/sources/4#heimnetz',
-  );
+  // The same button, once the source is read.
   await resetFocus(page);
-  await tabTo(page, page.getByRole('link', { name: 'Diese Ziele freigeben' }), 80);
+  await tabTo(page, page.getByRole('button', { name: 'Diese Ziele freigeben' }), 80);
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 });

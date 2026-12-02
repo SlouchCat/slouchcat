@@ -358,10 +358,15 @@ test('a multicast list without a target: «Noch nicht freigegeben», then a /28 
   await expect(one).toContainText('Noch nicht freigegeben');
   await expect(sixteen).toContainText('Noch nicht freigegeben');
 
-  // LA-03: the network and the port of the list, never a group of it; the steps for groups.
+  // LA-03: the networks /28 and the port of the list (ninth addendum to question 37), never a group
+  // of it; the steps for groups.
   await page.goto(`${server.url}/admin/live/sources/${source.id}#heimnetz`);
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
-  await expect(waiting).toContainText(`udp · 233.252.0.0/24 · Port ${GROUP_PORT}`);
+  const rows = waiting.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
+  await expect(rows.getByRole('listitem')).toHaveText([
+    `udp · 233.252.0.0/28 · Port ${GROUP_PORT}15 Sender`,
+    `udp · 233.252.0.16/28 · Port ${GROUP_PORT}5 Sender`,
+  ]);
   await expect(waiting).toContainText(`${GROUPS.length} Sender`);
   expect(await page.locator('main').innerText()).not.toMatch(/233\.252\.0\.\d+:/);
   const host = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
