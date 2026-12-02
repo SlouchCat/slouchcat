@@ -12168,9 +12168,9 @@
       "skippedTitle": "Skipped",
       "noSkipped": "Nothing skipped.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Change «{{title}}»",
+      "editLabel": "Change: “{{title}}”",
       "endAction": "End",
-      "endLabel": "End «{{title}}»",
+      "endLabel": "End: “{{title}}”",
       "readOnly": "You can only look at this rule.",
       "empty": {
         "series": "No series recordings.",
@@ -12315,7 +12315,7 @@
       },
       "episodes": {
         "action": "Clear memory",
-        "label": "Clear memory for «{{title}}»",
+        "label": "Clear memory: “{{title}}”",
         "hint": "The series forgets which episodes it recorded and schedules them again where they air.",
         "title": "Clear memory?",
         "question": "Should «{{title}}» forget which episodes are already recorded?",

@@ -1359,8 +1359,8 @@
       "state": {
         "suspended": "Ruht: kein Recht „Aufnahmen“"
       },
-      "editLabel": "„{{title}}“ ändern",
-      "endLabel": "„{{title}}“ beenden",
+      "editLabel": "Ändern: „{{title}}“",
+      "endLabel": "Beenden: „{{title}}“",
       "empty": {
         "seriesBody": "Öffne eine Sendung und wähle „Serie aufnehmen“."
       },
@@ -1405,7 +1405,7 @@
         }
       },
       "episodes": {
-        "label": "Gedächtnis leeren für „{{title}}“",
+        "label": "Gedächtnis leeren: „{{title}}“",
         "question": "Soll „{{title}}“ vergessen, welche Folgen schon aufgenommen sind?",
         "done": "Das Gedächtnis von „{{title}}“ ist leer."
       }

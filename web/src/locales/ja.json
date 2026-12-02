@@ -11666,9 +11666,9 @@
       "skippedTitle": "スキップされた放送",
       "noSkipped": "スキップされたものはありません。",
       "skippedLine": "{{what}}：{{reason}}",
-      "editLabel": "「{{title}}」を変更",
+      "editLabel": "変更：「{{title}}」",
       "endAction": "終了",
-      "endLabel": "「{{title}}」を終了",
+      "endLabel": "終了：「{{title}}」",
       "readOnly": "このルールは閲覧のみ可能です。",
       "empty": {
         "series": "シリーズ録画はありません。",

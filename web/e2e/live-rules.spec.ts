@@ -292,8 +292,21 @@ test('LS-11: the tabs in the address, a series opened, «Gedächtnis leeren» an
 
   // «Gedächtnis leeren» asks first; the focus starts on «Abbrechen». Its name begins with what it
   // shows (WCAG 2.5.3, design review M2).
-  const memory = page.getByRole('button', { name: 'Gedächtnis leeren für «Testserie Beta»' });
+  const memory = page.getByRole('button', { name: 'Gedächtnis leeren: «Testserie Beta»' });
   await expect(memory).toHaveText('Gedächtnis leeren');
+  // Every button of the rules begins its name with the words it shows (WCAG 2.5.3, as axe
+  // label-content-name-mismatch asks; the names of stage 5 do the same).
+  const mismatched = await page.getByRole('main').evaluate((main) =>
+    [...main.querySelectorAll('button[aria-label]')]
+      .map((button) => ({
+        name: button.getAttribute('aria-label') ?? '',
+        text: (button as HTMLElement).innerText.trim(),
+      }))
+      .filter(
+        ({ name, text }) => text !== '' && !name.toLowerCase().startsWith(text.toLowerCase()),
+      ),
+  );
+  expect(mismatched).toEqual([]);
   await tabTo(page, memory, 20);
   await page.keyboard.press('Enter');
   const clear = page.getByRole('dialog', { name: 'Gedächtnis leeren?' });
@@ -312,7 +325,7 @@ test('LS-11: the tabs in the address, a series opened, «Gedächtnis leeren» an
   ).toBe(true);
 
   // «Ändern»: LD-02 in the change mode, the focus on the chosen channel; Escape goes back.
-  const edit = page.getByRole('button', { name: '«Testserie Beta» ändern' });
+  const edit = page.getByRole('button', { name: 'Ändern: «Testserie Beta»' });
   await edit.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Serienaufnahme ändern' });
@@ -333,7 +346,7 @@ test('LS-11: ending a series keeps or deletes its recordings with their size (LD
   await page.clock.setFixedTime(NOW);
   const calls = await stubRules(page);
   await page.goto('/live/scheduled?tab=series');
-  const end = page.getByRole('button', { name: '«Testserie Beta» beenden' });
+  const end = page.getByRole('button', { name: 'Beenden: «Testserie Beta»' });
   await resetFocus(page);
   await tabTo(page, end, 60);
   await page.keyboard.press('Enter');
@@ -446,7 +459,7 @@ test('LS-11 «Wiederkehrend»: the rule in words and LD-03 «wiederkehrend» (AK
   );
 
   // «Ändern» of the rule: LD-03 without «einmal»; «Wiederkehrende Aufnahme beenden» opens LD-06.
-  await page.getByRole('button', { name: '«Abendnachrichten» ändern' }).click();
+  await page.getByRole('button', { name: 'Ändern: «Abendnachrichten»' }).click();
   const change = page.getByRole('dialog', { name: 'Wiederkehrende Aufnahme ändern' });
   await expect(change.getByRole('radio', { name: 'Mo–Fr' })).toBeChecked();
   await expect(change.getByRole('radio', { name: 'einmal' })).toHaveCount(0);
@@ -503,7 +516,7 @@ test('LS-14: the rules of a profile only to read (AK-L-364) @keyboard', async ({
   await expect(page.getByRole('heading', { level: 4, name: 'Nächste Termine' })).toBeVisible();
   // What the rule of another profile skips stays with that profile (07 4.3).
   await expect(page.getByRole('heading', { name: 'Übersprungen' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/i })).toHaveCount(0);
   expect(
     calls.some(
       (call) =>
@@ -543,8 +556,8 @@ test('LS-11 and LS-14 on a phone: the rules as cards, every button within 390 px
     await expect(cards).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
     const name = tab === 'series' ? 'Testserie Beta' : 'Abendnachrichten';
-    await inView(`«${name}» ändern`);
-    await inView(`«${name}» beenden`);
+    await inView(`Ändern: «${name}»`);
+    await inView(`Beenden: «${name}»`);
     await noOverflow();
   }
 
@@ -555,7 +568,7 @@ test('LS-11 and LS-14 on a phone: the rules as cards, every button within 390 px
   await tabTo(page, details, 60);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Nächste Termine' }).first()).toBeVisible();
-  await inView('Gedächtnis leeren für «Testserie Beta»');
+  await inView('Gedächtnis leeren: «Testserie Beta»');
   await noOverflow();
 
   // LS-14: the rules of Mia as cards as well.
@@ -574,18 +587,20 @@ test('LD-02: «Behalten», «Vorlauf» and «Nachlauf» stay in one row, the hin
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubRules(page);
   await page.goto('/live/scheduled?tab=series');
-  await page.getByRole('button', { name: '«Testserie Gamma» ändern' }).click();
+  await page.getByRole('button', { name: 'Ändern: «Testserie Gamma»' }).click();
   const dialog = page.getByRole('dialog', { name: 'Serienaufnahme ändern' });
   await expect(dialog.getByRole('heading', { name: 'Demnächst' })).toBeVisible();
-  // The tops in the dialog (it is centred and grows with its content).
-  const tops = async () => {
-    const frame = (await dialog.boundingBox())!.y;
-    return Promise.all(
-      ['Behalten', 'Vorlauf', 'Nachlauf'].map(
-        async (label) => (await dialog.getByLabel(label, { exact: true }).boundingBox())!.y - frame,
-      ),
-    );
-  };
+  // The tops within the form (the dialog is centred, grows and scrolls).
+  const tops = () =>
+    dialog.locator('form').evaluate((form) => {
+      const base = form.getBoundingClientRect().top;
+      return ['Behalten', 'Vorlauf', 'Nachlauf'].map((label) => {
+        const select = [...form.querySelectorAll('select')].find(
+          (element) => element.labels?.[0]?.textContent?.trim() === label,
+        );
+        return (select?.getBoundingClientRect().top ?? Number.NaN) - base;
+      });
+    });
   const before = await tops();
   await dialog.getByLabel('Behalten', { exact: true }).selectOption('3');
   await expect(dialog.getByText(/löscht Slouchcat die älteste/)).toBeVisible();

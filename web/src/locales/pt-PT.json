@@ -12664,9 +12664,9 @@
       "skippedTitle": "Ignorados",
       "noSkipped": "Nada foi ignorado.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Alterar «{{title}}»",
+      "editLabel": "Alterar: «{{title}}»",
       "endAction": "Terminar",
-      "endLabel": "Terminar «{{title}}»",
+      "endLabel": "Terminar: «{{title}}»",
       "readOnly": "Só pode ver esta regra.",
       "empty": {
         "series": "Nenhuma gravação de série.",

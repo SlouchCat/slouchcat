@@ -13163,9 +13163,9 @@
       "skippedTitle": "Přeskočeno",
       "noSkipped": "Nic nebylo přeskočeno.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Změnit „{{title}}“",
+      "editLabel": "Změnit: „{{title}}“",
       "endAction": "Ukončit",
-      "endLabel": "Ukončit „{{title}}“",
+      "endLabel": "Ukončit: „{{title}}“",
       "readOnly": "Toto pravidlo si můžete jen prohlédnout.",
       "empty": {
         "series": "Žádné nahrávání seriálů.",

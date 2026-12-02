@@ -276,7 +276,7 @@ test('a series from LS-06 plans from the guide, LS-11 shows it, a left-out appoi
   // LD-02 «Ändern» on LS-11: the pre-roll goes to 5 minutes; the planned appointments take it, the
   // left-out one stays out.
   await page.goto(`${server.url}/live/scheduled?tab=series`);
-  const edit = page.getByRole('button', { name: `«${TITLE}» ändern` });
+  const edit = page.getByRole('button', { name: `Ändern: «${TITLE}»` });
   await resetFocus(page);
   await tabTo(page, edit, 60);
   await page.keyboard.press('Enter');
@@ -291,7 +291,7 @@ test('a series from LS-06 plans from the guide, LS-11 shows it, a left-out appoi
   expect((await scheduled(series.id)).map((entry) => entry.start)).not.toContain(first.start);
 
   // LD-06: the series ends, its recordings kept; the appointments go, the rule is gone.
-  const end = page.getByRole('button', { name: `«${TITLE}» beenden` });
+  const end = page.getByRole('button', { name: `Beenden: «${TITLE}»` });
   await resetFocus(page);
   await tabTo(page, end, 60);
   await page.keyboard.press('Enter');
@@ -380,7 +380,7 @@ test('LS-14: the primary profile reads the rule of a profile with an age limit o
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Planungen ändert nur Mia selbst.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Samstagmorgen/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /ändern|beenden|Gedächtnis/i })).toHaveCount(0);
   expect((await child.get(`/api/v1/live/rules/${own.id}`)).status()).toBe(200);
   await resetFocus(page);
   await expectNoFocusTrap(page);

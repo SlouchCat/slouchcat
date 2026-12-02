@@ -12664,9 +12664,9 @@
       "skippedTitle": "Saltate",
       "noSkipped": "Non è stato saltato nulla.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Modifica «{{title}}»",
+      "editLabel": "Modifica: «{{title}}»",
       "endAction": "Termina",
-      "endLabel": "Termina «{{title}}»",
+      "endLabel": "Termina: «{{title}}»",
       "readOnly": "Puoi solo visualizzare questa regola.",
       "empty": {
         "series": "Nessuna registrazione di serie.",

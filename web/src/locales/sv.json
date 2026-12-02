@@ -12165,9 +12165,9 @@
       "skippedTitle": "Överhoppade",
       "noSkipped": "Inget överhoppat.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Ändra ”{{title}}”",
+      "editLabel": "Ändra: ”{{title}}”",
       "endAction": "Avsluta",
-      "endLabel": "Avsluta ”{{title}}”",
+      "endLabel": "Avsluta: ”{{title}}”",
       "readOnly": "Du kan bara visa den här regeln.",
       "empty": {
         "series": "Inga serieinspelningar.",

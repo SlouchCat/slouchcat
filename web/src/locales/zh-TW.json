@@ -11666,9 +11666,9 @@
       "skippedTitle": "已略過",
       "noSkipped": "沒有略過任何內容。",
       "skippedLine": "{{what}}：{{reason}}",
-      "editLabel": "變更「{{title}}」",
+      "editLabel": "變更：「{{title}}」",
       "endAction": "結束",
-      "endLabel": "結束「{{title}}」",
+      "endLabel": "結束：「{{title}}」",
       "readOnly": "你只能查看這個規則。",
       "empty": {
         "series": "沒有系列錄製。",

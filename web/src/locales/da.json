@@ -12165,9 +12165,9 @@
       "skippedTitle": "Sprunget over",
       "noSkipped": "Intet sprunget over.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Rediger »{{title}}«",
+      "editLabel": "Rediger: »{{title}}«",
       "endAction": "Afslut",
-      "endLabel": "Afslut »{{title}}«",
+      "endLabel": "Afslut: »{{title}}«",
       "readOnly": "Du kan kun se denne regel.",
       "empty": {
         "series": "Ingen serieoptagelser.",

@@ -13163,9 +13163,9 @@
       "skippedTitle": "Пропущено",
       "noSkipped": "Нічого не пропущено.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Змінити «{{title}}»",
+      "editLabel": "Змінити: «{{title}}»",
       "endAction": "Завершити",
-      "endLabel": "Завершити «{{title}}»",
+      "endLabel": "Завершити: «{{title}}»",
       "readOnly": "Це правило можна лише переглядати.",
       "empty": {
         "series": "Немає записів серіалів.",

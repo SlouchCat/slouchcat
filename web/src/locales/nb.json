@@ -12165,9 +12165,9 @@
       "skippedTitle": "Hoppet over",
       "noSkipped": "Ingenting hoppet over.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Endre «{{title}}»",
+      "editLabel": "Endre: «{{title}}»",
       "endAction": "Avslutt",
-      "endLabel": "Avslutt «{{title}}»",
+      "endLabel": "Avslutt: «{{title}}»",
       "readOnly": "Du kan bare se på denne regelen.",
       "empty": {
         "series": "Ingen serieopptak.",

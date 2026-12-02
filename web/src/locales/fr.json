@@ -12664,9 +12664,9 @@
       "skippedTitle": "Ignorées",
       "noSkipped": "Rien n’a été ignoré.",
       "skippedLine": "{{what}} : {{reason}}",
-      "editLabel": "Modifier « {{title}} »",
+      "editLabel": "Modifier : « {{title}} »",
       "endAction": "Terminer",
-      "endLabel": "Terminer « {{title}} »",
+      "endLabel": "Terminer : « {{title}} »",
       "readOnly": "Vous pouvez seulement consulter cette règle.",
       "empty": {
         "series": "Aucun enregistrement de série.",
@@ -12818,7 +12818,7 @@
       },
       "episodes": {
         "action": "Vider la mémoire",
-        "label": "Vider la mémoire : « {{title}} »",
+        "label": "Vider la mémoire : « {{title}} »",
         "hint": "La série oublie quels épisodes elle a enregistrés et les programme de nouveau là où ils sont diffusés.",
         "title": "Vider la mémoire ?",
         "question": "Oublier quels épisodes de « {{title}} » sont déjà enregistrés ?",

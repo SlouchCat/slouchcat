@@ -13163,9 +13163,9 @@
       "skippedTitle": "Pominięte",
       "noSkipped": "Nic nie pominięto.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Zmień „{{title}}”",
+      "editLabel": "Zmień: „{{title}}”",
       "endAction": "Zakończ",
-      "endLabel": "Zakończ „{{title}}”",
+      "endLabel": "Zakończ: „{{title}}”",
       "readOnly": "Tę regułę możesz tylko przeglądać.",
       "empty": {
         "series": "Brak nagrywanych seriali.",

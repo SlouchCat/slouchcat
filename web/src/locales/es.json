@@ -12664,9 +12664,9 @@
       "skippedTitle": "Omitidas",
       "noSkipped": "No se ha omitido nada.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "Cambiar «{{title}}»",
+      "editLabel": "Cambiar: «{{title}}»",
       "endAction": "Finalizar",
-      "endLabel": "Finalizar «{{title}}»",
+      "endLabel": "Finalizar: «{{title}}»",
       "readOnly": "Solo puedes ver esta regla.",
       "empty": {
         "series": "No hay grabaciones de series.",

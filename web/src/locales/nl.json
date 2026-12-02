@@ -12165,9 +12165,9 @@
       "skippedTitle": "Overgeslagen",
       "noSkipped": "Niets overgeslagen.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "“{{title}}” wijzigen",
+      "editLabel": "Wijzigen: “{{title}}”",
       "endAction": "Beëindigen",
-      "endLabel": "“{{title}}” beëindigen",
+      "endLabel": "Beëindigen: “{{title}}”",
       "readOnly": "Deze regel kun je alleen bekijken.",
       "empty": {
         "series": "Geen serieopnamen.",

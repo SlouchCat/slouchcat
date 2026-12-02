@@ -12168,9 +12168,9 @@
       "skippedTitle": "Übersprungen",
       "noSkipped": "Nichts übersprungen.",
       "skippedLine": "{{what}}: {{reason}}",
-      "editLabel": "«{{title}}» ändern",
+      "editLabel": "Ändern: «{{title}}»",
       "endAction": "Beenden",
-      "endLabel": "«{{title}}» beenden",
+      "endLabel": "Beenden: «{{title}}»",
       "readOnly": "Diese Regel kannst du nur ansehen.",
       "empty": {
         "series": "Keine Serienaufnahmen.",
@@ -12315,7 +12315,7 @@
       },
       "episodes": {
         "action": "Gedächtnis leeren",
-        "label": "Gedächtnis leeren für «{{title}}»",
+        "label": "Gedächtnis leeren: «{{title}}»",
         "hint": "Die Serie vergisst, welche Folgen sie aufgenommen hat, und plant sie wieder, wo sie laufen.",
         "title": "Gedächtnis leeren?",
         "question": "Soll «{{title}}» vergessen, welche Folgen schon aufgenommen sind?",
