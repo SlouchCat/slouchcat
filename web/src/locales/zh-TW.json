@@ -979,6 +979,7 @@
       "roots_required": "至少需要一個資料夾。",
       "provider_not_searchable": "無法在這裡搜尋此來源。",
       "local_address": "這個網址位於區域網路中。自訂電台也必須來自網際網路。",
+      "interface_missing": "請先選擇網路介面。沒有網路介面時，這個來源不會透過 UDP、RTP 或群播接收任何內容。",
       "not_own": "只有自訂電台可以變更此項。",
       "not_matched": "這本有聲書尚未與任何來源比對。",
       "not_found": "來源中沒有這個項目。",
@@ -2617,6 +2618,9 @@
           "failed": "失敗",
           "held": "已暫緩"
         },
+        "interfaceMissing": "缺少網路介面",
+        "enabled": "已啟用",
+        "enabledLabel": "{{name}} 已啟用",
         "progress": "進行中… {{done}} / {{total}} 個項目",
         "singleStream": "單一連線模式",
         "accessCheck": "檢查存取",
@@ -2985,7 +2989,8 @@
           "no_source": "沒有來源",
           "inactive": "已停用",
           "new": "新",
-          "not_permitted": "家用網路中的目標未獲允許"
+          "not_permitted": "家用網路中的目標未獲允許",
+          "source_off": "來源已關閉"
         },
         "statusSince": {
           "disturbed": "自 {{time}} 起訊號不穩",
@@ -9778,6 +9783,11 @@
         "confirm": "重設",
         "done": "已重設影集記憶。"
       },
+      "live": {
+        "title": "電視直播",
+        "askBeforeSwitch": "時移時切換頻道前先詢問",
+        "thisDevice": "僅對這個裝置有效。"
+      },
       "notifications": {
         "title": "通知",
         "body": "新單集、邀請和公告是否也透過電子郵件、Web Push 或 Telegram 傳送，可在專屬頁面中為整個帳戶設定。",
@@ -10809,6 +10819,7 @@
       "disturbed": "訊號不穩",
       "notPermitted": "尚未獲允許",
       "notPermittedText": "這適用於所有個人資料。伺服器管理員可以變更。",
+      "sourceOff": "已關閉",
       "noAudio": "無聲音",
       "noVideo": "僅聲音",
       "groupHead_other": "{{group}} · {{count, number}} 個頻道",
