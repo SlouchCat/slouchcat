@@ -1012,6 +1012,7 @@
       "roots_required": "Mindestens ein Ordner ist nötig.",
       "provider_not_searchable": "Diese Quelle lässt sich hier nicht durchsuchen.",
       "local_address": "Diese Adresse liegt im lokalen Netz. Auch eigene Sender müssen aus dem Internet kommen.",
+      "interface_missing": "Wähle zuerst eine Schnittstelle. Ohne Schnittstelle empfängt die Quelle nichts über UDP, RTP oder Multicast.",
       "not_own": "Das lässt sich nur bei eigenen Sendern ändern.",
       "not_matched": "Dieses Hörbuch ist keiner Quelle zugeordnet.",
       "not_found": "Diesen Eintrag gibt es bei der Quelle nicht.",
@@ -2707,6 +2708,9 @@
           "failed": "fehlgeschlagen",
           "held": "zurückgehalten"
         },
+        "interfaceMissing": "Schnittstelle fehlt",
+        "enabled": "Aktiv",
+        "enabledLabel": "{{name}} aktiv",
         "progress": "läuft … {{done}} von {{total}} Einträgen",
         "singleStream": "Ein-Strom-Betrieb",
         "accessCheck": "Zugang prüfen",
@@ -3098,7 +3102,8 @@
           "no_source": "Ohne Quelle",
           "inactive": "Inaktiv",
           "new": "Neu",
-          "not_permitted": "Ziel im Heimnetz nicht freigegeben"
+          "not_permitted": "Ziel im Heimnetz nicht freigegeben",
+          "source_off": "Quelle ausgeschaltet"
         },
         "statusSince": {
           "disturbed": "Gestört seit {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Zurücksetzen",
         "done": "Serienmerker zurückgesetzt."
       },
+      "live": {
+        "title": "Live-TV",
+        "askBeforeSwitch": "Vor dem Senderwechsel mit Zeitversatz fragen",
+        "thisDevice": "Gilt nur für dieses Gerät."
+      },
       "notifications": {
         "title": "Benachrichtigungen",
         "body": "Ob neue Folgen, Einladungen und Ankündigungen auch per E-Mail, Web Push oder Telegram kommen, stellst du für das ganze Konto auf einer eigenen Seite ein.",
@@ -11282,6 +11292,7 @@
       "disturbed": "Gestört",
       "notPermitted": "Noch nicht freigegeben",
       "notPermittedText": "Gilt für alle Profile. Der Server-Admin kann das ändern.",
+      "sourceOff": "Ausgeschaltet",
       "noAudio": "Ohne Ton",
       "noVideo": "Nur Ton",
       "groupHead_one": "{{group}} · {{count, number}} Sender",
