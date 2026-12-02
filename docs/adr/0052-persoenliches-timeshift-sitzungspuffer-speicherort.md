@@ -91,6 +91,14 @@ nicht für 5 Minuten je laufendem Timeshift-Puffer reicht?» «Puffer beenden» 
   `AK-L-025` und `AK-L-152` sind nach einem gesenkten Deckel und gegen fremdes Füllen nur mit Rest erfüllt
   (`docs/dev/CURRENT_STATUS.md`).
 
+## Nachtrag: lange Segmente ohne Sperre (2. Dezember 2026)
+
+Marcos siebter Nachtrag zu Frage 37, Punkt 9: Der Satz, ein Sender mit Segmenten über 10 Sekunden sei ohne Sperre und ohne
+Sitzungspuffer nicht abspielbar, gilt nicht mehr. Ohne wirksame Sperre spielt der Server bei Grund `long_segment`
+im Direktweg aus dem Ring, mit den vollständigen Segmenten, die 30 Sekunden fassen; mit Sperre bleibt die Umwandlung. Die
+Ringlänge bleibt nach `04` T-7 (Auslegung der Bau-Session Z-9a, Widerspruch X-1 an Marco gemeldet). Beleg:
+`TestSessionLongSegmentsDirectWithoutContainment` (Commit 7586cde4).
+
 ## Verworfen
 
 - **Gemeinsamer Puffer je Sender:** spart Schreiblast, widerspricht E-28-36 (a) und Regel 11.

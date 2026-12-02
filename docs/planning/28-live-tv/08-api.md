@@ -2095,3 +2095,19 @@ PIN-Operationen behalten ihre Stufe und ihre `x-clients` aus dem Bestand.
 nicht die Anmeldung (bestehendes 403 `profile_required`), als «Festlegung des Koordinators beim Nachzug, von Marco zu bestätigen»
 (RN-06); feste Ziele der EPG-Quellen: Form in Stufe 2, Funktion und Feld im Vertrag in Stufe H (RN-03); «App-Ausgaben
 dürfen kurz nach dem Server-Release folgen» als Festlegung gekennzeichnet (RN-10). Zählung unverändert.
+
+## Nachtrag zum siebten Nachtrag zu Frage 37 (Vertrag 1.54.0, nur additiv)
+
+Alles ausser den Worten Marcos ist Auslegung der Bau-Session. Keine neue Operation, kein neues `x-visibility`, keine neuen
+`x-clients`.
+
+- `LiveChannelState` und `AdminLiveChannelStatus` bekommen den Wert `source_off` (Punkt 7; Regel Z-7a: jeder vorhandene
+  Strom des eingeschalteten Senders gehört zu einer ausgeschalteten Quelle). In `counts.byStatus` kommt der Schlüssel
+  hinzu. Alte Apps zeigen den Sender wie `unknown` (Z-7d, nach `docs/dev/VERTRAEGLICHKEIT.md` erlaubt).
+- `LiveSource.interfaceMissing` (boolean, freiwillig, seit 1.54.0): wahr, wenn die Quelle ein bestätigtes Ziel mit
+  `protocol: udp` und keine `listenInterface` hat (Punkt 8, Z-8a).
+- `createLiveSource` und `updateLiveSource`: 422 mit Feld `enabled` und Code `interface_missing`, wenn das Ergebnis
+  eingeschaltet wäre und `interfaceMissing` gälte und der Schreibvorgang das Einschalten, die Ziele oder die
+  Schnittstelle ändert (Z-8b).
+- `LiveDecision.reason` `long_segment` kommt nur noch mit wirksamer Sperre vor; ohne Sperre läuft der Direktweg (Punkt 9,
+  Z-9a).
