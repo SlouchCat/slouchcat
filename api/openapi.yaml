@@ -183,7 +183,10 @@ info:
     interface
     (`LiveSourceWrite.listenInterface`). Entries of a list that point to the home network outside the
     targets are never connected and are only counted per network and port
-    (`LiveSource.localNotAllowed`), without an address.
+    (`LiveSource.localNotAllowed`), without an address. Since contract 1.55.0 (ninth addendum to
+    question 37) the server proposes fixed targets for them (`getLiveNetTargetProposal`), networks of
+    16 addresses with one port each, which the administrator accepts with one confirmation
+    (`acceptLiveNetTargetProposal`).
 
     Live TV channel management (concept 28 stage 1b, contract 1.48.0; additive): groups from the lists
     (`group-title`, Xtream category) and own ones (`/admin/live/groups`), a channel in several groups,
@@ -15394,6 +15397,90 @@ paths:
           $ref: "#/components/responses/LiveValidationFailed"
         "429":
           $ref: "#/components/responses/LiveTooFast"
+
+  /admin/live/sources/{sourceId}/net-target-proposal:
+    get:
+      operationId: getLiveNetTargetProposal
+      summary: The fixed targets the server proposes for the blocked entries of a source (contract 1.55.0)
+      description: |
+        Since contract 1.55.0 (ninth addendum to question 37, 12 4.5, LA-02, LA-03, LA-04 dialog
+        «Vorschlag»). From the entries of the source that point to the home network outside its fixed
+        targets (`LiveSource.localNotAllowed`) the server computes networks /28 (IPv4) or /124 (IPv6)
+        with one port each, one per protocol (`tcp` for `http` and `https` entries, `udp` for `udp` and
+        `rtp` entries), network and port, the ones with the most entries first, until the source
+        would have 16 fixed targets. Never a single address and never a port range. A network that can
+        never be a fixed target (a gateway in it, a network of the server, public, … as
+        `resolveLiveNetTarget` refuses it) and every network beyond the 16 targets is in `uncovered`
+        with its reason; entries without an address (a hostname, a unicast stream without sender) are
+        only counted (`totals.withoutNetwork`). Only reads: nothing connects, nothing is stored.
+        `token` binds exactly this proposal to the calling administrator and the source for 10 minutes;
+        it is absent when there is nothing to propose.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveNetTargetProposal"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+
+  /admin/live/sources/{sourceId}/net-target-proposal/accept:
+    post:
+      operationId: acceptLiveNetTargetProposal
+      summary: Accept the proposed fixed targets with one confirmation (contract 1.55.0)
+      description: |
+        Since contract 1.55.0 (ninth addendum to question 37). Adds every target of the proposal that
+        `token` binds to the fixed targets of the source as confirmed, the networks with their second
+        confirmation recorded: the one confirmation of the dialog (V-3, with the sentence for a list
+        from the internet when `LiveNetTargetProposal.listFromInternet`) stands for all of them. The
+        write takes the path of `updateLiveSource` with `localTargets`: every rule of the targets is
+        checked again, the log of the administration gets an entry `net_target_confirmed` per target,
+        and the receivers of the source end within 5 seconds and connect with the new rules, so it
+        needs `confirm` with the number of viewers like `updateLiveSource` (409 `live_conflict`,
+        `reason: confirm_running`). 409 `live_conflict` with `reason: changed` when the fixed targets
+        or the blocked entries of the source changed since the proposal: read it again. 422
+        `validation_failed` with the field `token` and the code `invalid` for a token that is
+        malformed, expired, of another administrator or source or used before; with the field
+        `enabled` and the code `interface_missing` when the source is on and would have a `udp` target
+        without `listenInterface` (Z-8b, give `listenInterface`). Stores in the database only, so the
+        sandbox (ADR 0057) does not stop it.
+      tags: [live-admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+        - $ref: "#/components/parameters/LiveConfirm"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveNetTargetProposalAccept"
+      responses:
+        "200":
+          description: The source with its new fixed targets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveNotFound"
+        "409":
+          $ref: "#/components/responses/LiveConflict"
+        "422":
+          $ref: "#/components/responses/LiveValidationFailed"
 
   /admin/live/sources/{sourceId}:
     get:
@@ -32398,6 +32485,169 @@ components:
           type: integer
           format: int64
           description: Unix milliseconds; the token is valid 10 minutes.
+
+    LiveNetTargetProposal:
+      type: object
+      required: [targets, uncovered, totals, existingTargets, maxTargets, listFromInternet, interfaceMissing]
+      description: |
+        The answer of `getLiveNetTargetProposal` (contract 1.55.0, ninth addendum to question 37):
+        the fixed targets the server proposes for the blocked entries of a source and what they do not
+        cover. Never a single address of the list.
+      properties:
+        targets:
+          type: array
+          maxItems: 16
+          description: The networks to add, the most entries first; empty when there is nothing to propose.
+          items:
+            $ref: "#/components/schemas/LiveNetTargetProposed"
+        uncovered:
+          type: array
+          maxItems: 100
+          description: |
+            The networks the proposal does not cover, with their reason, the most entries first; at most
+            100 rows (`totals.uncoveredEntries` counts every one).
+          items:
+            $ref: "#/components/schemas/LiveNetTargetUncovered"
+        totals:
+          $ref: "#/components/schemas/LiveNetTargetProposalTotals"
+        existingTargets:
+          type: integer
+          minimum: 0
+          maximum: 16
+          description: The fixed targets the source has now (`LiveSource.localTargets`).
+        maxTargets:
+          type: integer
+          description: The most fixed targets of a source, 16; `existingTargets` plus `targets` never exceed it.
+        listFromInternet:
+          type: boolean
+          description: |
+            The list of the source comes from the internet, not from one of its fixed targets or of the
+            proposal (a list address or an Xtream panel whose host no `tcp` target holds): the
+            confirmation adds the sentence of 12 4.5 about the provider of the list. False for an
+            uploaded file and a single stream.
+        interfaceMissing:
+          type: boolean
+          description: |
+            After the acceptance the source would have a `udp` target and no `listenInterface`. When the
+            source is on, `acceptLiveNetTargetProposal` then needs `listenInterface` (else 422 `enabled:
+            interface_missing`); a source that is off takes the targets and shows «Schnittstelle fehlt».
+        token:
+          type: string
+          maxLength: 512
+          description: |
+            Binds exactly this proposal to the calling administrator and the source; for
+            `acceptLiveNetTargetProposal`, once. Absent when `targets` is empty.
+        expiresAt:
+          type: integer
+          format: int64
+          description: Unix milliseconds; the token is valid 10 minutes. Absent without `token`.
+
+    LiveNetTargetProposed:
+      type: object
+      required: [protocol, address, prefixLength, portFrom, portTo, addressCount, portCount, entries]
+      description: One fixed target of a proposal (contract 1.55.0), a network with one port.
+      properties:
+        protocol:
+          $ref: "#/components/schemas/LiveNetProtocol"
+        address:
+          type: string
+          description: The first address of the network, for example `233.252.0.16`.
+        prefixLength:
+          type: integer
+          description: 28 (IPv4) or 124 (IPv6).
+          minimum: 28
+          maximum: 124
+        portFrom:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        portTo:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: Equal to `portFrom`.
+        addressCount:
+          type: integer
+          minimum: 1
+          maximum: 16
+        portCount:
+          type: integer
+          minimum: 1
+          maximum: 16
+        entries:
+          type: integer
+          minimum: 1
+          description: The blocked entries of the list the target covers.
+
+    LiveNetTargetUncovered:
+      type: object
+      required: [protocol, network, port, entries, reason]
+      description: A network of blocked entries the proposal does not cover (contract 1.55.0).
+      properties:
+        protocol:
+          $ref: "#/components/schemas/LiveNetProtocol"
+        network:
+          type: string
+          description: The network in CIDR notation, /28 or /124.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        entries:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          description: |
+            Stable code, translated by the client; no enum. `limit`: the source would have more than 16
+            fixed targets; else a code of `LiveNetTargetRefused.reason` (`gateway`, `own_network`,
+            `public`, `multicast`, `privileged_port` …): the network can never be a fixed target, a
+            smaller target may be entered by hand.
+
+    LiveNetTargetProposalTotals:
+      type: object
+      required: [networks, addresses, entries, uncoveredEntries, withoutNetwork]
+      description: The counts of a proposal (contract 1.55.0) for the dialog.
+      properties:
+        networks:
+          type: integer
+          minimum: 0
+          description: The number of `targets`.
+        addresses:
+          type: integer
+          minimum: 0
+          description: The addresses the `targets` hold together.
+        entries:
+          type: integer
+          minimum: 0
+          description: The blocked entries the `targets` cover.
+        uncoveredEntries:
+          type: integer
+          minimum: 0
+          description: The blocked entries in the networks of `uncovered`, also beyond its 100 rows.
+        withoutNetwork:
+          type: integer
+          minimum: 0
+          description: Blocked entries without an address (a hostname, a unicast stream without sender).
+
+    LiveNetTargetProposalAccept:
+      type: object
+      required: [token]
+      description: The acceptance of a proposal (contract 1.55.0, `acceptLiveNetTargetProposal`).
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: "`LiveNetTargetProposal.token`."
+        listenInterface:
+          type: string
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_.:@-]*$"
+          description: |
+            Optional, as `LiveSourceWrite.listenInterface`: the interface the UDP, RTP and multicast
+            streams of the source listen on, one of `LiveOverview.network.interfaces`; absent keeps the
+            stored one, an empty string removes it.
 
     LiveSourceHeaderWrite:
       type: object

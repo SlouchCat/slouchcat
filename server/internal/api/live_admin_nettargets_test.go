@@ -160,8 +160,9 @@ func TestLiveNetTargetMapping(t *testing.T) {
 	}
 }
 
-// resolveNetSpy records the requests of resolveLiveNetTarget.
+// resolveNetSpy records the requests of resolveLiveNetTarget; the other operations are not called.
 type resolveNetSpy struct {
+	LiveNetTargetService
 	mu   sync.Mutex
 	reqs []model.LiveNetTargetResolve
 }

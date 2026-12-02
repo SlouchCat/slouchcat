@@ -847,8 +847,8 @@ type LiveAdminService interface {
 }
 
 // LiveNetTargetService resolves fixed targets in the home network for their confirmation
-// (x-visibility admin, concept 28 stage H, contract 1.47.0, 04 10.9, 12 4.5). It only reads: a DNS
-// lookup, no connection to the target.
+// (x-visibility admin, concept 28 stage H, contract 1.47.0, 04 10.9, 12 4.5) and, since contract
+// 1.55.0, proposes them for the blocked entries of a source. Nothing connects to a target.
 type LiveNetTargetService interface {
 	// Resolve looks up req.Host once and answers the addresses that may be confirmed and the
 	// refused ones with their reason; the confirmToken binds host, addresses, ports and protocol
@@ -856,6 +856,15 @@ type LiveNetTargetService interface {
 	// resolve, a network wider than /28 or /124 or more than 16 ports; *model.LiveTooFastError
 	// after 10 requests per minute of the same administrator.
 	Resolve(ctx context.Context, adminID int64, req model.LiveNetTargetResolve) (model.LiveNetTargetResolution, error)
+	// Proposal computes the fixed targets proposed for the blocked entries of a source (contract
+	// 1.55.0, ninth addendum to question 37), with a token bound to adminID and the source for 10
+	// minutes; only reads. model.ErrNotFound for an unknown source.
+	Proposal(ctx context.Context, adminID, sourceID int64) (model.LiveNetTargetProposal, error)
+	// AcceptProposal stores the proposal its token binds as confirmed targets of the source through
+	// the write of updateLiveSource and returns the source: *model.ValidationError for an invalid
+	// token (token invalid) or a rule (enabled interface_missing), *model.LiveConflictError changed
+	// when targets or blocked entries changed since the proposal, confirm_running as UpdateSource.
+	AcceptProposal(ctx context.Context, sourceID int64, a model.LiveNetTargetProposalAccept, confirm *int) (model.LiveSource, error)
 }
 
 // The channel management of live TV (x-visibility admin, concept 28 stage 1b, contract 1.48.0):

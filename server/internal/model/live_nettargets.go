@@ -98,6 +98,53 @@ type LiveLocalNotAllowed struct {
 	Entries int
 }
 
+// LiveNetTargetProposal is the answer of getLiveNetTargetProposal (contract 1.55.0, ninth addendum
+// to question 37, 12 4.5): the networks /28 (/124) with one port each the server proposes for the
+// blocked entries of a source, what they do not cover, and the token that binds the proposal to the
+// administrator and the source; Token is empty when Targets is.
+type LiveNetTargetProposal struct {
+	Targets   []LiveNetProposedTarget
+	Uncovered []LiveNetUncovered // at most 100 rows
+	// Networks, Addresses and Entries count Targets; UncoveredEntries every uncovered network, also
+	// beyond the 100 rows; WithoutNetwork the blocked entries without an address.
+	Networks, Addresses, Entries     int
+	UncoveredEntries, WithoutNetwork int
+	ExistingTargets, MaxTargets      int
+	ListFromInternet                 bool
+	InterfaceMissing                 bool // after the acceptance: a udp target and no listening interface
+	Token                            string
+	ExpiresAt                        time.Time
+}
+
+// LiveNetProposedTarget is one network of a proposal with its port and the entries it covers.
+type LiveNetProposedTarget struct {
+	Protocol                string // LiveNetProtoTCP or LiveNetProtoUDP
+	Address                 string // the first address of the network
+	PrefixLength            int    // 28 or 124
+	PortFrom, PortTo        int
+	AddressCount, PortCount int
+	Entries                 int
+}
+
+// LiveNetUncovered is a network of blocked entries a proposal does not cover: Reason is
+// LiveNetReasonLimit or a code of LiveNetTargetRefused.
+type LiveNetUncovered struct {
+	Protocol, Network string
+	Port, Entries     int
+	Reason            string
+}
+
+// LiveNetReasonLimit: the network does not fit into the 16 fixed targets of a source.
+const LiveNetReasonLimit = "limit"
+
+// LiveNetTargetProposalAccept is the request of acceptLiveNetTargetProposal: the token of the
+// proposal, optionally the listening interface (nil keeps the stored one), and the administrator.
+type LiveNetTargetProposalAccept struct {
+	Token           string
+	ListenInterface *string
+	AdminID         int64
+}
+
 // LiveLocalHint names the address in the home network that the administrator entered in a test
 // request himself (12 O-10); nothing connects to it.
 type LiveLocalHint struct {
