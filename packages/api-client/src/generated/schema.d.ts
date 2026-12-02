@@ -20364,6 +20364,12 @@ export interface components {
             channelNumber?: number;
             /** @description The picture of the newest recording (as `LiveRecordingBrief.image`); absent without one. */
             image?: components["schemas"]["LiveImageRef"];
+            /**
+             * @description The logo of the channel of the newest recording, as `LiveChannel.logo`: the address with `v` =
+             *     the content hash and `hash` while the channel is visible and has a stored logo; without `hash`
+             *     the client shows the initials and loads nothing. Absent without `channelId`.
+             */
+            channelLogo?: components["schemas"]["LiveImageRef"];
         };
         /** @description Since contract 1.52.0 (`getProfileLiveUsage`, DR-04). Numbers only, no titles. */
         ProfileLiveUsage: {

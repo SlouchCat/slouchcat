@@ -159,7 +159,7 @@ func TestLiveRuleContractShape(t *testing.T) {
 		"LiveRecordingRetention": {"keepLast"}, "LiveRecordingPage": {"series"}, "LiveProfileRecordings": {"rules"},
 		"LiveChannelUsage": {"rules"}, "Problem": {"ruleId"},
 		"LiveRecordingSeries": {"bytes", "latestStart", "newCount", "incompleteCount", "keepLast", "channelId", "channelName",
-			"channelNumber", "image"}} {
+			"channelNumber", "image", "channelLogo"}} {
 		s := schema(name)
 		props, _ := s["properties"].(map[string]any)
 		for _, field := range fields {
@@ -569,9 +569,20 @@ func TestLiveRecordingSeriesStack(t *testing.T) {
 		t.Errorf("stack of the series: %s, want 4 recordings, 6000 bytes, newest %d on channel 2 with its picture, 1 new, 1 incomplete, keep 5",
 			b, newest)
 	}
+	// The logo of the channel as LiveChannel.logo has it: channel 2 has none (no hash, the initials).
+	if s.ChannelLogo == nil || s.ChannelLogo.Url != fmt.Sprintf("%s/live/images/channel/2/w256", BasePath) || s.ChannelLogo.Hash != nil {
+		t.Errorf("logo of a channel without one: %+v, want the address without v and no hash", s.ChannelLogo)
+	}
 	page = gen.LiveRecordingPage{}
 	decode(t, send(t, h, http.MethodGet, fmt.Sprintf("%s/live/recordings?view=library&limit=50&profileId=%d", BasePath, pf.f.P12.ID), "p18",
 		"", nil), &page)
+	// Channel 1 has a logo (seedLive): its hash, and the address carries it as v.
+	if page.Series != nil && len(*page.Series) == 1 {
+		if l := (*page.Series)[0].ChannelLogo; l == nil || deref(l.Hash) != "00000000000000a1" ||
+			l.Url != fmt.Sprintf("%s/live/images/channel/1/w256?v=00000000000000a1", BasePath) {
+			t.Errorf("logo of channel 1 in the stack: %+v, want its hash as v", l)
+		}
+	}
 	if page.Series == nil || len(*page.Series) != 1 || (*page.Series)[0].RuleId != child || (*page.Series)[0].NewCount != nil ||
 		(*page.Series)[0].KeepLast != nil || deref((*page.Series)[0].Bytes) != 4000 {
 		b, _ := json.Marshal(page.Series)

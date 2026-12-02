@@ -331,10 +331,12 @@ const dvqSeries = `-- name: DvqSeries :many
 WITH eps AS (
   SELECT r.rule_id, r.core_start, r.bytes, r.state, r.watched, r.position_ms, r.channel_id, r.channel_name,
          r.channel_number, r.image_key,
+         CASE WHEN vc.logo_state IN ('ok', 'queued') THEN vc.logo_hash END AS logo_hash,
          row_number() OVER (PARTITION BY r.rule_id ORDER BY r.state IN ('failed', 'cancelled'), r.core_start DESC, r.id DESC) AS rn
   FROM live_recordings AS r
   JOIN profiles AS p ON p.id = r.profile_id
   JOIN accounts AS a ON a.id = p.account_id
+  LEFT JOIN live_visible_channels AS vc ON vc.id = r.channel_id
   WHERE r.profile_id = ?1 AND r.rule_id IS NOT NULL AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
     AND (r.profile_id = ?2
          OR (CAST(?3 AS INTEGER) = 1 AND r.account_id = ?4 AND p.account_id = ?4 AND r.profile_id <> ?2
@@ -349,7 +351,8 @@ SELECT eps.rule_id AS rule_id, rr.name AS name, CAST(count(*) AS INTEGER) AS cou
        CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_id END), 0) AS INTEGER) AS channel_id,
        CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_name END), '') AS TEXT) AS channel_name,
        CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.channel_number END), 0) AS INTEGER) AS channel_number,
-       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.image_key END), '') AS TEXT) AS image_key
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.image_key END), '') AS TEXT) AS image_key,
+       CAST(coalesce(max(CASE WHEN eps.rn = 1 THEN eps.logo_hash END), '') AS TEXT) AS logo_hash
 FROM eps
 JOIN live_recording_rules AS rr ON rr.id = eps.rule_id
 GROUP BY eps.rule_id, rr.name, rr.keep_last
@@ -376,6 +379,7 @@ type DvqSeriesRow struct {
 	ChannelName     string
 	ChannelNumber   int64
 	ImageKey        string
+	LogoHash        string
 }
 
 // The stacks of the rules among the recordings of the profile @target that the access rule of the
@@ -383,7 +387,8 @@ type DvqSeriesRow struct {
 // of its recordings in the library (not appointments, not in deletion), their bytes, the finished
 // ones never watched, the incomplete ones, "Behalte die letzten N" of the rule and the start, channel
 // and picture of the newest recording (one with data before a failed or cancelled one; 0 or ”
-// without), by name. One query, the newest row by window.
+// without), with the logo hash of that channel as the viewers get it (visible, logo ok or queued),
+// by name. One query, the newest row by window.
 func (q *Queries) DvqSeries(ctx context.Context, arg DvqSeriesParams) ([]DvqSeriesRow, error) {
 	rows, err := q.db.QueryContext(ctx, dvqSeries,
 		arg.Target,
@@ -411,6 +416,7 @@ func (q *Queries) DvqSeries(ctx context.Context, arg DvqSeriesParams) ([]DvqSeri
 			&i.ChannelName,
 			&i.ChannelNumber,
 			&i.ImageKey,
+			&i.LogoHash,
 		); err != nil {
 			return nil, err
 		}

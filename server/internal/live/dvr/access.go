@@ -187,7 +187,8 @@ func (s *Service) Recordings(ctx context.Context, session model.Session, q model
 		for _, sr := range series {
 			st := model.LiveRecordingSeries{RuleID: sr.RuleID.String, Title: sr.Name, Count: int(sr.Count), Bytes: sr.Bytes,
 				LatestStart: ms(sr.LatestStart), IncompleteCount: int(sr.IncompleteCount), KeepLast: int(sr.KeepLast.Int64),
-				ChannelID: sr.ChannelID, ChannelName: sr.ChannelName, ChannelNumber: int(sr.ChannelNumber), ImageKey: sr.ImageKey}
+				ChannelID: sr.ChannelID, ChannelName: sr.ChannelName, ChannelNumber: int(sr.ChannelNumber), ImageKey: sr.ImageKey,
+				LogoHash: sr.LogoHash}
 			if own { // the progress belongs to the profile (DR-21): no «Neu» for the primary profile (LS-14)
 				n := int(sr.NewCount)
 				st.NewCount = &n

@@ -355,6 +355,8 @@ type LiveRecordingSeries struct {
 	ChannelName     string
 	ChannelNumber   int
 	ImageKey        string
+	// LogoHash of the channel as LiveChannel has it (visible, a stored logo); "" without.
+	LogoHash string
 }
 
 // LiveRecordingCreate is the request of createLiveRecording and previewLiveRecording. Instant and

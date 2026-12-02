@@ -264,6 +264,10 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 				LatestStart: optMs(sr.LatestStart), NewCount: sr.NewCount, IncompleteCount: &sr.IncompleteCount,
 				KeepLast: optPositive(sr.KeepLast), ChannelId: optInt64(sr.ChannelID), ChannelName: optString(sr.ChannelName),
 				ChannelNumber: optPositive(sr.ChannelNumber), Image: liveProgrammeImage(sr.ImageKey)})
+			if sr.ChannelID != 0 { // the logo as LiveChannel.logo has it
+				logo := liveLogo(sr.ChannelID, sr.LogoHash)
+				series[len(series)-1].ChannelLogo = &logo
+			}
 		}
 		out.Series = &series
 	}
