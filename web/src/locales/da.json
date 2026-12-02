@@ -1012,6 +1012,7 @@
       "roots_required": "Mindst én mappe er påkrævet.",
       "provider_not_searchable": "Denne kilde kan ikke søges i her.",
       "local_address": "Adressen ligger i det lokale netværk. Egne stationer skal også kunne nås fra internettet.",
+      "interface_missing": "Vælg først et netværksinterface. Uden netværksinterface modtager kilden intet via UDP, RTP eller multicast.",
       "not_own": "Det kan kun ændres på egne stationer.",
       "not_matched": "Denne lydbog er ikke knyttet til en kilde.",
       "not_found": "Kilden har ingen sådan post.",
@@ -2707,6 +2708,9 @@
           "failed": "mislykkedes",
           "held": "tilbageholdt"
         },
+        "interfaceMissing": "Netværksinterface mangler",
+        "enabled": "Aktiveret",
+        "enabledLabel": "{{name}} aktiveret",
         "progress": "kører… {{done}} af {{total}} poster",
         "singleStream": "Tilstand med én forbindelse",
         "accessCheck": "Kontrollér adgang",
@@ -3098,7 +3102,8 @@
           "no_source": "Uden kilde",
           "inactive": "Deaktiveret",
           "new": "Ny",
-          "not_permitted": "Mål på hjemmenetværket er ikke tilladt"
+          "not_permitted": "Mål på hjemmenetværket er ikke tilladt",
+          "source_off": "Kilde slået fra"
         },
         "statusSince": {
           "disturbed": "Forstyrret siden {{time}}",
@@ -10206,6 +10211,11 @@
         "confirm": "Nulstil",
         "done": "Serie-hukommelsen er nulstillet."
       },
+      "live": {
+        "title": "Live-tv",
+        "askBeforeSwitch": "Spørg før kanalskift med tidsforskydning",
+        "thisDevice": "Gælder kun på denne enhed."
+      },
       "notifications": {
         "title": "Notifikationer",
         "body": "Om nye afsnit, invitationer og meddelelser også kommer pr. e-mail, Web Push eller Telegram, indstiller du for hele kontoen på en side for sig.",
@@ -11279,6 +11289,7 @@
       "disturbed": "Forstyrret",
       "notPermitted": "Ikke tilladt endnu",
       "notPermittedText": "Gælder for alle profiler. Serveradministratoren kan ændre det.",
+      "sourceOff": "Slået fra",
       "noAudio": "Ingen lyd",
       "noVideo": "Kun lyd",
       "groupHead_one": "{{group}} · {{count, number}} kanal",
