@@ -234,12 +234,14 @@ test('LS-04: the programmes at the time of the browser, the preview and the menu
 
   // Shift+F10 opens the menu of the cell; Esc closes it and the focus is back. Since contract
   // 1.52.0 (concept 28 stage 5, 14 section 4.1, LD-01) a programme that has not ended offers
-  // «Aufnehmen» to a profile with the right; «Serie aufnehmen» (LD-02) comes with stage 6.
+  // «Aufnehmen» to a profile with the right; since 1.53.0 (stage 6, LD-02, AK-L-192) also
+  // «Serie aufnehmen», because every programme of the small guide carries an episode mark.
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Aktionen für Kochstudio' });
   await expect(menu.getByRole('menuitem')).toHaveText([
     'Details',
     'Aufnehmen',
+    'Serie aufnehmen',
     'Erinnern',
     'Senderprogramm',
   ]);
@@ -252,7 +254,7 @@ test('LS-04: the programmes at the time of the browser, the preview and the menu
   await page.keyboard.press('ContextMenu');
   await expect(
     page.getByRole('menu', { name: 'Aktionen für Tierwelt kompakt' }).getByRole('menuitem'),
-  ).toHaveText(['Einschalten', 'Details', 'Aufnehmen', 'Senderprogramm']);
+  ).toHaveText(['Einschalten', 'Details', 'Aufnehmen', 'Serie aufnehmen', 'Senderprogramm']);
   await page.keyboard.press('Escape');
   await expectFocusOn(page, running);
 });
@@ -287,10 +289,10 @@ test('LS-06 and LS-15: the details of a programme and the day of its channel @ke
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Aktionen für Tierwelt kompakt' });
   await expect(menu.getByRole('menuitem', { name: 'Einschalten' })).toBeFocused();
-  // Details and Aufnehmen (since contract 1.52.0) lie between.
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  // Details, Aufnehmen (since contract 1.52.0) and Serie aufnehmen (since 1.53.0) lie between.
+  // «Serie aufnehmen» comes with the details of the cell: wait for it before counting.
+  await expect(menu.getByRole('menuitem', { name: 'Serie aufnehmen' })).toBeVisible();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
   await expectFocusOn(page, menu.getByRole('menuitem', { name: 'Senderprogramm' }));
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/live/guide/channel/${channelId}`));
