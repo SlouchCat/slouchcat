@@ -2,6 +2,7 @@ package com.slouchcat.app.mobile.live
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,6 +43,7 @@ import java.time.ZoneId
 private const val REVIEW_NOW = 1_796_000_000_000L
 private const val REVIEW_MIN = 60_000L
 private val REVIEW_ZONE: ZoneId = ZoneId.of("Europe/Zurich")
+private val SERVER: okhttp3.HttpUrl = okhttp3.HttpUrl.Builder().scheme("https").host("slouchcat.invalid").build()
 
 /**
  * The design review of the phone app of stage 6 (`review-6-design-phone.md`, rule 8): the names of
@@ -84,6 +86,9 @@ class LiveRuleReviewTest {
             assertTrue("«$name» begins with «$shown»", shown.isNotEmpty() && name.startsWith(shown))
             assertTrue("«$name» names the rule", name.contains("Testserie s1"))
         }
+        // The texts of 476461c9: «Ändern: «…»», «Beenden: «…»», «Gedächtnis leeren: «…»».
+        compose.reach(hasTestTag(LiveRuleKeys.end("s1"))).assert(androidx.compose.ui.test.hasContentDescription(s(R.string.live_rules_endLabel, "Testserie s1")))
+        compose.reach(hasTestTag(LiveRuleKeys.edit("s1"))).assert(androidx.compose.ui.test.hasContentDescription(s(R.string.live_rules_editLabel, "Testserie s1")))
     }
 
     private fun programme() = LiveProgramme(
@@ -148,10 +153,10 @@ class LiveRuleReviewTest {
         override fun onGuide() = Unit
     }
 
-    private fun stack(series: LiveRecordingSeries) {
+    private fun stack(series: LiveRecordingSeries, server: okhttp3.HttpUrl? = null) {
         val ui = LiveRecordingsUi(counts = LiveRecordingPageCounts(all = 2, recording = 0, completed = 2, incomplete = 0, failed = 0), series = listOf(series))
         val row = testRecording("e1", start = REVIEW_NOW - 1440 * REVIEW_MIN, kind = com.slouchcat.core.api.generated.models.LiveRecordingKind.RULE, title = "Testserie s1", ruleId = "s1").brief()
-        show { LiveRecordingsScreen(ui, Paged(Loadable.Empty, total = 0), Paged(Loadable.Ready(listOf(row)), total = 1), Paged(Loadable.Empty, total = 0), null, recordings, guide = true, onSeries = {}) }
+        show { LiveRecordingsScreen(ui, Paged(Loadable.Empty, total = 0), Paged(Loadable.Ready(listOf(row)), total = 1), Paged(Loadable.Empty, total = 0), server, recordings, guide = true, onSeries = {}) }
     }
 
     /** M5: size, «letzte …», the chips «Serie», «Neu», «Unvollständig», «Behalte die letzten 10 Folgen». */
@@ -190,6 +195,72 @@ class LiveRuleReviewTest {
         val lefts = values.map { compose.onNode(hasText(it), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts[0], lefts[1], 1f)
         assertEquals(lefts[0], lefts[2], 1f)
+    }
+
+    /** Re-check (1): at a large font a fact's label stands above its value (German: «Aufbewahren» and «Behalten» differ). */
+    @Test @Config(qualifiers = "de-$PHONE", fontScale = 2f)
+    fun theFactsStandUnderTheirLabelsAtALargeFont() {
+        val rule = testRule("s1", keepLast = 10)
+        show { LiveRulesScreen(com.slouchcat.core.api.generated.models.LiveRuleKind.SERIES, Paged(Loadable.Ready(listOf(rule)), total = 1), mapOf("s1" to Loadable.Ready(LiveRuleDetail(rule))), 1, 0, noRules, guide = true) }
+        val value = s(R.string.live_recordings_retention_untilDeleted)
+        compose.reach(hasText(value, substring = true))
+        val label = compose.onNode(hasText(s(R.string.live_recordings_retention_label)), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val shown = compose.onNode(hasText(value), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("$shown under $label", shown.top >= label.bottom)
+    }
+
+    /** Re-check (2): «Senderprogramm» at 200 % on a phone breaks no word. */
+    @Test @Config(qualifiers = "de-w360dp-h800dp", fontScale = 2f) @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun theRoundActionsBreakNoWordAtALargeFont() {
+        showProgramme()
+        // One per row: no two actions share a line, whatever the metrics of the font (the device broke «Senderprogra|mm»).
+        val tops = listOf(ProgrammeKeys.REMIND, ProgrammeKeys.RECORD, LiveRuleKeys.SERIES_ACTION, ProgrammeKeys.CHANNEL).map { compose.reach(hasTestTag(it)).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(tops.toString(), tops.size, tops.map { Math.round(it) }.toSet().size)
+        for (tag in listOf(ProgrammeKeys.CHANNEL, ProgrammeKeys.REMIND, ProgrammeKeys.RECORD, LiveRuleKeys.SERIES_ACTION)) {
+            compose.reach(hasTestTag(tag))
+            val text = compose.onNode(androidx.compose.ui.test.hasAnyAncestor(hasTestTag(tag)) and androidx.compose.ui.test.hasText("", substring = true), useUnmergedTree = true)
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            text.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val layout = results.single()
+            val words = layout.layoutInput.text.text
+            for (line in 0 until layout.lineCount - 1) {
+                val end = layout.getLineEnd(line)
+                assertTrue("«$words» breaks inside a word after «${words.substring(0, end)}»", end >= words.length || words[end - 1] == ' ' || words[end] == ' ')
+            }
+        }
+    }
+
+    /** Re-check (6): a stack without a picture shows the logo of its channel when it has a hash, else the initials. */
+    @Test @Config(qualifiers = PHONE)
+    fun theStackShowsTheLogoOfItsChannel() {
+        val logo = com.slouchcat.core.api.generated.models.LiveImageRef(url = "/api/v1/live/channels/1/logo?v=abc", hash = "abc")
+        stack(LiveRecordingSeries(ruleId = "s1", title = "Testserie s1", count = 2, channelId = 1, channelName = "Testsender 1", channelLogo = logo), server = SERVER)
+        compose.reach(hasTestTag(LiveRuleKeys.stack("s1")))
+        compose.onNode(hasTestTag(LiveRuleKeys.stackLogo("s1")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aLogoWithoutItsHashIsNotLoaded() {
+        val logo = com.slouchcat.core.api.generated.models.LiveImageRef(url = "/api/v1/live/channels/1/logo")
+        stack(LiveRecordingSeries(ruleId = "s1", title = "Testserie s1", count = 2, channelId = 1, channelName = "Testsender 1", channelLogo = logo), server = SERVER)
+        compose.reach(hasTestTag(LiveRuleKeys.stack("s1")))
+        assertTrue(compose.onAllNodes(hasTestTag(LiveRuleKeys.stackLogo("s1")), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** Re-check (4): «letzte …» in the date form of the rows beside it. */
+    @Test @Config(qualifiers = PHONE)
+    fun theStackNamesItsDayAsTheRows() {
+        val latest = REVIEW_NOW - 3 * 1440 * REVIEW_MIN
+        stack(LiveRecordingSeries(ruleId = "s1", title = "Testserie s1", count = 2, latestStart = latest))
+        val day = java.time.Instant.ofEpochMilli(latest).atZone(REVIEW_ZONE).toLocalDate().atStartOfDay(REVIEW_ZONE).toInstant().toEpochMilli() + 12 * 60 * REVIEW_MIN
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val rowDay = android.text.format.DateUtils.formatDateTime(
+            context,
+            day,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY or android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+        )
+        val said = compose.reach(hasTestTag(LiveRuleKeys.stack("s1"))).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+        assertTrue("«$rowDay» in «$said»", said.contains(s(R.string.live_recordings_series_latest, rowDay)))
     }
 
     /** N6: LS-14 names the rules of the profile before «Planungen ändert nur … selbst.». */

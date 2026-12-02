@@ -675,15 +675,20 @@ fun KeepRetentionSheet(start: LiveRetentionUi, onSave: (LiveRetentionUi) -> Unit
     }
 }
 
-/** Two fields side by side while they fit; at a large font or on a narrow screen under each other. */
+/**
+ * Two fields side by side while they fit; at a large font or on a narrow screen under each other.
+ * The width is the one of the sheet, measured before its margins (LD-03 «einmal» and
+ * «wiederkehrend» alike, re-check (3)).
+ */
 @Composable
-private fun FieldPair(content: @Composable (Modifier) -> Unit) {
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp)) {
+internal fun FieldPair(content: @Composable (Modifier) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FIELDS || maxWidth < NARROW_FIELDS
+        val inner = Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp)
         if (stacked) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { content(Modifier.fillMaxWidth()) }
+            Column(inner, verticalArrangement = Arrangement.spacedBy(8.dp)) { content(Modifier.fillMaxWidth()) }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) { content(Modifier.weight(1f)) }
+            Row(inner, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) { content(Modifier.weight(1f)) }
         }
     }
 }

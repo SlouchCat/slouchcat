@@ -443,7 +443,12 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 Modifier.padding(horizontal = gutter(), vertical = 14.dp).widthIn(max = PICTURE_MAX).fillMaxWidth().testTag(LiveProgrammeKeys.ACTIONS),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = if (large || (narrow && count >= 4)) 2 else Int.MAX_VALUE,
+                // At the largest fonts on a phone one per row: «Senderprogramm» is one word (re-check (2)).
+                maxItemsInEachRow = when {
+                    narrow && androidx.compose.ui.platform.LocalDensity.current.fontScale >= HUGE_ACTIONS_FONT -> 1
+                    large || (narrow && count >= 4) -> 2
+                    else -> Int.MAX_VALUE
+                },
             ) {
                 if (programme.actions.watch) {
                     RoundAction(SlouchcatIcon.Play.vector, stringResource(R.string.live_reminder_switchOn), on = false, onClick = { events.onWatch(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.WATCH))
@@ -815,6 +820,9 @@ private fun LeadSheet(reminder: LiveReminder, onSave: (LiveReminderLead) -> Unit
         }
     }
 }
+
+/** From this font scale on a phone the round actions of LS-06 stand one per row. */
+private const val HUGE_ACTIONS_FONT = 1.7f
 
 /** Narrower than this (a phone), four round actions of LS-06 stand two per row. */
 private const val WIDE_ACTIONS_DP = 600

@@ -390,7 +390,8 @@ private fun ManualFields(ui: LivePlanUi, planner: LiveRecordingPlanner, channels
         }
     }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+    // The same arrangement as LD-03 «wiederkehrend» (stage 6, re-check (3)).
+    FieldPair { m ->
         SlouchcatTextField(
             value = begin,
             onValueChange = {
@@ -400,7 +401,7 @@ private fun ManualFields(ui: LivePlanUi, planner: LiveRecordingPlanner, channels
             },
             label = stringResource(R.string.live_recordings_manual_begin),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.BEGIN),
+            modifier = m.testTag(LiveRecordingSheetKeys.BEGIN),
         )
         SlouchcatTextField(
             value = end,
@@ -411,7 +412,7 @@ private fun ManualFields(ui: LivePlanUi, planner: LiveRecordingPlanner, channels
             },
             label = stringResource(R.string.live_recordings_manual_end),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(1f).testTag(LiveRecordingSheetKeys.END),
+            modifier = m.testTag(LiveRecordingSheetKeys.END),
         )
     }
     if (times?.nextDay == true) SheetText(stringResource(R.string.live_recordings_manual_nextDay))

@@ -131,12 +131,12 @@ fun RuleCard(rule: LiveRule, open: Loadable<LiveRuleDetail>?, onToggle: () -> Un
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (rule.actions.edit) {
-                    // The name begins with the word on the button (review M3).
-                    val label = stringResource(R.string.live_recordings_scheduled_editLabel, rule.name)
+                    // The name begins with the word on the button (review M3, texts of 476461c9).
+                    val label = stringResource(R.string.live_rules_editLabel, rule.name)
                     SlouchcatButton(stringResource(R.string.live_recordings_scheduled_edit), onClick = { actions.onEdit(rule) }, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Settings, modifier = Modifier.testTag(LiveRuleKeys.edit(rule.id)).semantics { contentDescription = label })
                 }
                 if (rule.actions.delete) {
-                    val label = stringResource(R.string.live_rules_endAction) + sep + rule.name
+                    val label = stringResource(R.string.live_rules_endLabel, rule.name)
                     SlouchcatButton(stringResource(R.string.live_rules_endAction), onClick = { actions.onEnd(rule) }, kind = ButtonKind.Danger, small = true, leadingIcon = SlouchcatIcon.Close, modifier = Modifier.testTag(LiveRuleKeys.end(rule.id)).semantics { contentDescription = label })
                 }
             }
@@ -192,6 +192,14 @@ private fun RuleDetails(rule: LiveRule, open: Loadable<LiveRuleDetail>, actions:
 @Composable
 private fun Fact(name: String, value: String) {
     val c = SlouchcatTheme.colors
+    // At a large font the label stands above its value, so no word breaks (re-check (1)).
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FACTS) {
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+            Text(name, style = SlouchcatType.caption, color = c.tx2)
+            Text(value, style = SlouchcatType.caption, color = c.tx)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // One width for every label, so the values stand flush (review N2).
         Text(name, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.width(FACT_LABEL))
@@ -366,6 +374,9 @@ fun LiveSeriesRecordingsScreen(
 
 /** The widest a list of the rules grows on a tablet (lesson of stage 5: the bound before `fillMaxSize`). */
 internal val RULE_LIST_MAX = 840.dp
+
+/** From this font scale a fact's label stands above its value. */
+private const val LARGE_FACTS = 1.3f
 
 /** The width of the labels of the facts of an opened rule. */
 private val FACT_LABEL = 128.dp

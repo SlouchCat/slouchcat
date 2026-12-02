@@ -91,6 +91,7 @@ object LiveRuleKeys {
     fun end(id: String) = "live-rule-end-$id"
     fun episodes(id: String) = "live-rule-episodes-$id"
     fun stack(ruleId: String) = "live-rule-stack-$ruleId"
+    fun stackLogo(ruleId: String) = "live-rule-stack-logo-$ruleId"
     const val ORIGIN = "live-rule-origin"
     const val SERIES_ACTION = "live-rule-series-action"
     const val SERIES_LINK = "live-rule-series-link"
@@ -290,7 +291,8 @@ fun SeriesStackCard(series: LiveRecordingSeries, server: okhttp3.HttpUrl?, onOpe
     val title = pluralCount(R.plurals.live_recordings_series_stack, series.count, series.title)
     val facts = listOfNotNull(
         series.bytes?.let { stringResource(R.string.live_recordings_series_size, com.slouchcat.app.mobile.downloads.fileSize(it)) },
-        series.latestStart?.let { stringResource(R.string.live_recordings_series_latest, appointmentDay(it)) },
+        // The date in the form of the rows beside it (re-check (4)).
+        series.latestStart?.let { stringResource(R.string.live_recordings_series_latest, dayName(dayOf(it))) },
     ).joinToString(sep)
     val badges = listOfNotNull(
         stringResource(R.string.live_rules_kind_series) to com.slouchcat.core.design.BadgeTone.Neutral,
@@ -311,7 +313,15 @@ fun SeriesStackCard(series: LiveRecordingSeries, server: okhttp3.HttpUrl?, onOpe
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.width(STACK_PICTURE).aspectRatio(16f / 9f)) {
-            RecordingPicture(server, series.image, series.channelName ?: series.title, Modifier.fillMaxSize())
+            val logo = stackLogo(server, series.channelLogo)
+            if (series.image == null && !logo.isEmpty) {
+                // No picture: the logo of the channel on a calm plate, loaded only with its hash (26e437f8).
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(c.s2).testTag(LiveRuleKeys.stackLogo(series.ruleId)), contentAlignment = Alignment.Center) {
+                    com.slouchcat.app.mobile.media.MediaImage(logo, series.channelName ?: series.title, Modifier.fillMaxSize().padding(6.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit, surface = false)
+                }
+            } else {
+                RecordingPicture(server, series.image, series.channelName ?: series.title, Modifier.fillMaxSize())
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -327,6 +337,16 @@ fun SeriesStackCard(series: LiveRecordingSeries, server: okhttp3.HttpUrl?, onOpe
 
 /** The picture of a stack as wide as the pictures of its neighbours. */
 private val STACK_PICTURE = 96.dp
+
+/** The logo of the channel of a stack, only with its hash (else the initials, nothing loaded). */
+private fun stackLogo(server: okhttp3.HttpUrl?, logo: com.slouchcat.core.api.generated.models.LiveImageRef?): com.slouchcat.core.media.ImageSet {
+    if (logo?.hash == null) return com.slouchcat.core.media.ImageSet.NONE
+    val url = server?.let { com.slouchcat.core.player.ServerPaths.absolute(it, logo.url) } ?: return com.slouchcat.core.media.ImageSet.NONE
+    return com.slouchcat.core.media.ImageSet(listOf(com.slouchcat.core.media.ImageSource(url, STACK_LOGO_WIDTH)))
+}
+
+/** The width of a logo the app asks for. */
+private const val STACK_LOGO_WIDTH = 256
 
 /** The way from LS-09 «Herkunft» to the tab of the rule on LS-11 (`null`: no link, only words). */
 internal val LocalRuleOriginLink = compositionLocalOf<((LiveRuleKind) -> Unit)?> { null }

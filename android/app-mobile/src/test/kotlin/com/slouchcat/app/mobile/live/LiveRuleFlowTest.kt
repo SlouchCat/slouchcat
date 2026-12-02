@@ -384,6 +384,29 @@ class LiveRuleFlowTest {
         assertTrue("$duration under $begin", duration.top > begin.top && duration.left == begin.left)
     }
 
+    /** Re-check (3): at 360 dp and a normal font the beginning and the duration stand side by side. */
+    @Test @Config(qualifiers = "w360dp-h800dp")
+    fun theFieldsOfTheRecurringDialogStandSideBySideOnAPhone() {
+        openScheduled()
+        tap(LiveRuleKeys.tab(ScheduledTab.Recurring))
+        tap(LiveRuleKeys.NEW)
+        waitFor(hasTestTag(LiveRuleSheetKeys.DURATION))
+        val begin = compose.reach(hasTestTag(LiveRuleSheetKeys.BEGIN)).fetchSemanticsNode().boundsInRoot
+        val duration = compose.reach(hasTestTag(LiveRuleSheetKeys.DURATION)).fetchSemanticsNode().boundsInRoot
+        assertTrue("$duration beside $begin", duration.left >= begin.right)
+    }
+
+    /** Re-check (3): LD-03 «einmal» arranges its times as «wiederkehrend»: under each other at a large font. */
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun theTimesOfOnceStackAtALargeFont() {
+        openScheduled()
+        tap(LiveScheduledKeys.NEW)
+        waitFor(hasTestTag(LiveRecordingSheetKeys.END))
+        val begin = compose.reach(hasTestTag(LiveRecordingSheetKeys.BEGIN)).fetchSemanticsNode().boundsInRoot
+        val end = compose.reach(hasTestTag(LiveRecordingSheetKeys.END)).fetchSemanticsNode().boundsInRoot
+        assertTrue("$end under $begin", end.top > begin.top && end.left == begin.left)
+    }
+
     /** N1: LD-06 of an appointment names a fixed date, never «Morgen». */
     @Test @Config(qualifiers = PHONE)
     fun leavingOutNamesAFixedDate() {
