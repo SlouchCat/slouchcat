@@ -53,12 +53,17 @@ import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveProfileRecordings
 import com.slouchcat.core.api.generated.models.LiveRecordingBrief
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
+import com.slouchcat.core.api.generated.models.LiveRecordingSeries
+import com.slouchcat.core.api.generated.models.LiveRule
+import com.slouchcat.core.api.generated.models.LiveRuleKind
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingUsage
 import com.slouchcat.core.browse.live.LiveProfileOpen
 import com.slouchcat.core.browse.live.LiveRecordingDetail
 import com.slouchcat.core.browse.live.LiveRecordingPlay
 import com.slouchcat.core.browse.live.LiveRecordingsUi
+import com.slouchcat.core.browse.live.LiveRuleDetail
+import com.slouchcat.core.browse.live.ruleOrigin
 import com.slouchcat.core.browse.live.running
 import com.slouchcat.core.browse.live.toBrief
 import com.slouchcat.core.browse.live.unwatched
@@ -83,6 +88,12 @@ interface LiveRecordingsEvents {
     fun onGuide()
     fun onNearEnd(row: String)
     fun onRetry()
+
+    /** Stage 6: a stack of the row «Serien»: its recordings (LS-08 `?series=`). */
+    fun onStack(stack: LiveRecordingSeries) = Unit
+
+    /** Stage 6: «Meine Aufnahmen» of the list of one stack. */
+    fun onAllRecordings() = Unit
 }
 
 /**
@@ -105,6 +116,10 @@ fun LiveRecordingsScreen(
     now: Long = rememberNow(),
     /** The dialogs of the page over it; [restore] gives the focus back to what opened them. */
     dialogs: @Composable (restore: () -> Unit) -> Unit = {},
+    /** Stage 6: the title of one stack (LS-08 `?series=`): the page lists its recordings only. */
+    stackTitle: String? = null,
+    /** Stage 6: «Behalte die letzten N» of the stack (`LiveRecordingSeries.keepLast`); `null` takes it from the recordings. */
+    stackKeepLast: Int? = null,
 ) {
     val focus = rememberFocusMemory()
     var failedOpen by rememberSaveable { mutableStateOf(false) }
@@ -114,16 +129,36 @@ fun LiveRecordingsScreen(
     val fresh = all.filter { (it.state == LiveRecordingState.COMPLETED || it.state == LiveRecordingState.INCOMPLETE) && it.unwatched }
     val bad = failed.loaded
     val count = ui.counts?.all
+    // Stage 6: the recordings of a stack show in the row «Serien», not again in «Alle» (`14` 3.8).
+    val stacks = ui.series
+    val rest = ui.unstacked(all)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = TvDimens.safeY, bottom = TvDimens.safeY)) {
         LiveHead(
-            title = stringResource(R.string.live_recordings_title),
-            count = count?.let { pluralCount(R.plurals.live_recordings_count, it) },
+            title = stackTitle ?: stringResource(R.string.live_recordings_title),
+            count = count?.let { pluralCount(if (stackTitle != null) R.plurals.app_item_episodes else R.plurals.live_recordings_count, it) },
             tab = LiveTab.Recordings,
             focus = focus,
             onTab = events::onTab,
             guide = guide,
         )
-        FlowRow(
+        if (stackTitle != null) {
+            // «Alle Aufnahmen» back, and «Behalte die letzten 10 Folgen» of the rule as its recordings carry it, else «Alle Folgen behalten».
+            val keepLast = stackKeepLast ?: (runningRows + all).firstNotNullOfOrNull { it.retention.keepLast }
+            Column(Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                TvButton(
+                    stringResource(R.string.live_recordings_series_back),
+                    onClick = events::onAllRecordings,
+                    icon = SlouchcatIcon.Back.vector,
+                    kind = TvButtonKind.Ghost,
+                    modifier = Modifier.focusKey(focus, RuleKeys.ALL_RECORDINGS).testTag(RuleKeys.ALL_RECORDINGS),
+                )
+                Text(
+                    keepLast?.let { pluralCount(R.plurals.live_recordings_retention_keepLast, it) } ?: stringResource(R.string.live_recordings_series_keepAll),
+                    style = TvType.body,
+                    color = SlouchcatTheme.colors.tx2,
+                )
+            }
+        } else FlowRow(
             Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.l),
             horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
             verticalArrangement = Arrangement.spacedBy(TvDimens.m),
@@ -158,7 +193,8 @@ fun LiveRecordingsScreen(
             !nothing -> {
                 if (runningRows.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_runningTitle), RecordingKeys.ROW_RUNNING, runningRows, server, focus, now, events)
                 if (fresh.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_new), RecordingKeys.ROW_NEW, fresh, server, focus, now, events)
-                if (all.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_filter_all), RecordingKeys.ROW_ALL, all, server, focus, now, events)
+                if (stacks.isNotEmpty()) SeriesStackRow(stacks, focus, events::onStack, server)
+                if (rest.isNotEmpty()) RecordingRow(stringResource(R.string.live_recordings_filter_all), RecordingKeys.ROW_ALL, rest, server, focus, now, events)
                 if (bad.isNotEmpty()) {
                     TvMenuItem(
                         stringResource(R.string.live_recordings_failedTitle),
@@ -196,17 +232,20 @@ fun LiveRecordingsScreen(
     }
     val first = runningRows.firstOrNull()?.let { RecordingKeys.card(RecordingKeys.ROW_RUNNING, it.id) }
         ?: fresh.firstOrNull()?.let { RecordingKeys.card(RecordingKeys.ROW_NEW, it.id) }
-        ?: all.firstOrNull()?.let { RecordingKeys.card(RecordingKeys.ROW_ALL, it.id) }
+        ?: stacks.firstOrNull()?.let { RuleKeys.stack(it.ruleId) }
+        ?: rest.firstOrNull()?.let { RecordingKeys.card(RecordingKeys.ROW_ALL, it.id) }
     focus.StartFocus(
         when {
             first != null -> first
             bad.isNotEmpty() -> RecordingKeys.FOLD_FAILED
             grid.items is Loadable.Failed -> RecordingKeys.RETRY
             grid.items == Loadable.Empty && guide -> RecordingKeys.EMPTY
+            stackTitle != null -> RuleKeys.ALL_RECORDINGS
             else -> RecordingKeys.NEW
         },
         grid.items::class,
         running.items::class,
+        stacks.isEmpty(),
     )
     dialogs { focus.restore() }
 }
@@ -241,6 +280,9 @@ interface LiveRecordingEvents {
     fun onDelete()
     fun onBack()
     fun onRetry()
+
+    /** Stage 6: «Herkunft» of a recording of a rule: LS-11 on its tab. */
+    fun onRule(kind: LiveRuleKind) = Unit
 }
 
 /**
@@ -331,12 +373,21 @@ private fun RecordingDetail(detail: LiveRecordingDetail, focus: FocusMemory, eve
             if (other != null && done) {
                 TvNote(if (canPlay && r.actions.play) stringResource(R.string.live_recordings_detail_otherPlay, other.profileName) else stringResource(R.string.live_recordings_profiles_noPlay), icon = SlouchcatIcon.Info.vector, small = true)
             }
-            val origin = when (r.kind) {
-                LiveRecordingKind.INSTANT -> stringResource(R.string.live_recordings_detail_originInstant)
+            // Stage 6: «Serienaufnahme ‹Testserie Beta›», a link to LS-11 on its tab while the rule exists (`14` 3.9).
+            val rule = detail.origin.ruleOrigin()
+            val origin = when {
+                rule != null -> rule.name?.let { stringResource(rule.res, it) } ?: stringResource(rule.res)
+                r.kind == LiveRecordingKind.INSTANT -> stringResource(R.string.live_recordings_detail_originInstant)
                 else -> stringResource(R.string.live_recordings_detail_originPlanned, kindWord(r.kind), shortDay(r.createdAt))
             }
             Text(stringResource(R.string.live_recordings_detail_origin), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
-            Text(origin, style = TvType.body, color = c.tx2)
+            val ruleTab = detail.origin.ruleTab
+            if (ruleTab != null) {
+                // Two lines and «…» for a long name of the rule (review M2), as an entry with a chevron.
+                TvMenuItem(origin, onClick = { events.onRule(ruleTab) }, icon = RuleIcons.RecordSeries, modifier = Modifier.focusKey(focus, RuleKeys.ORIGIN).testTag(RuleKeys.ORIGIN))
+            } else {
+                Text(origin, style = TvType.body, color = c.tx2)
+            }
         }
         // As wide as its longest button («Ab Aufnahmebeginn (mit Vorlauf)»), at least a card.
         Column(Modifier.widthIn(min = TvDimens.Card.Wide), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
@@ -428,6 +479,9 @@ interface LiveProfileRecordingsEvents {
     fun onDelete(row: LiveRecordingBrief, owner: String)
     fun onRetry()
     fun onBack()
+
+    /** Stage 6: a rule of a profile opened or closed (its next appointments, read only). */
+    fun onOpenRule(rule: LiveRule) = Unit
 }
 
 /**
@@ -451,6 +505,8 @@ fun LiveProfileRecordingsScreen(
     now: Long = rememberNow(),
     /** The dialogs of the page over it; [restore] gives the focus back to what opened them. */
     dialogs: @Composable (restore: () -> Unit) -> Unit = {},
+    /** Stage 6: the opened rules of the profiles (`getLiveRecordingRule`, read only). */
+    ruleOpen: Map<String, Loadable<LiveRuleDetail>> = emptyMap(),
 ) {
     val c = SlouchcatTheme.colors
     val focus = rememberFocusMemory()
@@ -473,9 +529,10 @@ fun LiveProfileRecordingsScreen(
                         pluralCount(R.plurals.live_recordings_count, profile.count),
                         sizeText(profile.bytes),
                         profile.scheduled?.takeIf { it > 0 && canPlay }?.let { pluralCount(R.plurals.live_recordings_profiles_scheduled, it) },
+                        profile.rules?.takeIf { it > 0 && canPlay }?.let { pluralCount(R.plurals.live_rules_profileRules, it) },
                     ).joinToString(sep)
                     ProfileFold(profile, summary, opened != null, onClick = { events.onOpenProfile(profile.profileId) }, modifier = Modifier.focusKey(focus, RecordingKeys.profile(profile.profileId)).testTag(RecordingKeys.profile(profile.profileId)))
-                    if (opened != null) ProfileOpen(profile, opened, canPlay, focus, events, now)
+                    if (opened != null) ProfileOpen(profile, opened, canPlay, focus, events, now, ruleOpen)
                 }
                 // No profile with an age limit has recordings or appointments: the page has nothing more.
                 Loadable.Empty -> TvButton(stringResource(R.string.common_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, RecordingKeys.EMPTY).testTag(RecordingKeys.EMPTY))
@@ -496,7 +553,7 @@ fun LiveProfileRecordingsScreen(
 }
 
 @Composable
-private fun ProfileOpen(profile: LiveProfileRecordings, opened: LiveProfileOpen, canPlay: Boolean, focus: FocusMemory, events: LiveProfileRecordingsEvents, now: Long) {
+private fun ProfileOpen(profile: LiveProfileRecordings, opened: LiveProfileOpen, canPlay: Boolean, focus: FocusMemory, events: LiveProfileRecordingsEvents, now: Long, ruleOpen: Map<String, Loadable<LiveRuleDetail>>) {
     val c = SlouchcatTheme.colors
     val sep = stringResource(R.string.format_separator)
     Column(Modifier.padding(start = TvDimens.xl), verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
@@ -513,11 +570,13 @@ private fun ProfileOpen(profile: LiveProfileRecordings, opened: LiveProfileOpen,
             Text(stringResource(R.string.live_recordings_profiles_plannedCaption, profile.name), style = TvType.largeStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s).semantics { heading() })
             when (scheduled) {
                 is Loadable.Ready -> for (row in scheduled.value) {
-                    Text(listOf(whenText(row.start), row.channelName, fullTitle(row.title, row.subtitle), kindWord(row.kind)).filter { it.isNotEmpty() }.joinToString(sep), style = TvType.body, color = c.tx)
+                    Text(listOf(whenText(row.start), row.channelName, fullTitle(row.title, row.subtitle), rowKindWord(row)).filter { it.isNotEmpty() }.joinToString(sep), style = TvType.body, color = c.tx)
                 }
                 Loadable.Empty -> Text(stringResource(R.string.live_recordings_profiles_noScheduled), style = TvType.body, color = c.tx2)
                 else -> LoadableContent(scheduled, onRetry = events::onRetry) {}
             }
+            // Stage 6 (E-28-43 (B)): its series and recurring rules, only to read.
+            opened.rules?.let { ProfileRules(profile.name, it, ruleOpen, focus, events::onOpenRule, events::onRetry) }
             Text(stringResource(R.string.live_recordings_profiles_readOnly, profile.name), style = TvType.small, color = c.tx2)
         }
     }

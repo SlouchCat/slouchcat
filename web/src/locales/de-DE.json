@@ -1354,6 +1354,61 @@
       "player": {
         "loading": "„{{title}}“ wird geladen …"
       }
+    },
+    "rules": {
+      "state": {
+        "suspended": "Ruht: kein Recht „Aufnahmen“"
+      },
+      "editLabel": "Ändern: „{{title}}“",
+      "endLabel": "Beenden: „{{title}}“",
+      "empty": {
+        "seriesBody": "Öffne eine Sendung und wähle „Serie aufnehmen“."
+      },
+      "origin": {
+        "series": "Serienaufnahme „{{name}}“",
+        "recurring": "Wiederkehrende Aufnahme „{{name}}“"
+      },
+      "refused": {
+        "changed": "Die Aufnahme hat sich inzwischen geändert. Schließe den Dialog und versuche es nochmals."
+      },
+      "series": {
+        "sameTitle": "Slouchcat nimmt jede Sendung mit dem Titel „{{title}}“ auf.",
+        "saved": "Serienaufnahme „{{title}}“ angelegt.",
+        "exists": "Die Serie „{{title}}“ nimmst du schon auf.",
+        "changed": "Serienaufnahme „{{title}}“ gespeichert."
+      },
+      "recurring": {
+        "saved": "Wiederkehrende Aufnahme „{{title}}“ angelegt.",
+        "exists": "Die wiederkehrende Aufnahme „{{title}}“ gibt es schon.",
+        "changed": "Wiederkehrende Aufnahme „{{title}}“ gespeichert."
+      },
+      "end": {
+        "question": {
+          "series": "Serienaufnahme „{{title}}“ beenden?",
+          "recurring": "Wiederkehrende Aufnahme „{{title}}“ beenden?"
+        },
+        "done": {
+          "series": "Serienaufnahme „{{title}}“ beendet.",
+          "recurring": "Wiederkehrende Aufnahme „{{title}}“ beendet."
+        },
+        "doneDeleted": {
+          "series_one": "Serienaufnahme „{{title}}“ beendet, {{count, number}} Aufnahme gelöscht.",
+          "series_other": "Serienaufnahme „{{title}}“ beendet, {{count, number}} Aufnahmen gelöscht.",
+          "recurring_one": "Wiederkehrende Aufnahme „{{title}}“ beendet, {{count, number}} Aufnahme gelöscht.",
+          "recurring_other": "Wiederkehrende Aufnahme „{{title}}“ beendet, {{count, number}} Aufnahmen gelöscht."
+        }
+      },
+      "skip": {
+        "rule": {
+          "series": "Ganze Serienaufnahme „{{title}}“ beenden",
+          "recurring": "Ganze wiederkehrende Aufnahme „{{title}}“ beenden"
+        }
+      },
+      "episodes": {
+        "label": "Gedächtnis leeren: „{{title}}“",
+        "question": "Soll „{{title}}“ vergessen, welche Folgen schon aufgenommen sind?",
+        "done": "Das Gedächtnis von „{{title}}“ ist leer."
+      }
     }
   }
 }

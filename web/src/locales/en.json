@@ -996,6 +996,7 @@
       "age_restricted": "With an age limit there is no right to request titles.",
       "unknown_library": "This library does not exist.",
       "too_many_profiles": "An account can have at most 10 profiles.",
+      "too_many_rules": "A profile cannot have more than 100 rules.",
       "already_exists": "This e-mail address is already taken.",
       "pin_format": "The PIN has 4 to 8 digits.",
       "not_burnable": "This subtitle track cannot be burned in.",
@@ -3187,6 +3188,9 @@
         "openDiagnostics": "Open diagnosis",
         "favorites_one": "{{number}} favourite",
         "favorites_other": "{{number}} favourites",
+        "rules_one": "{{number}} recording rule",
+        "rules_other": "{{number}} recording rules",
+        "rulesHelp": "Recording rules are the series and recurring recordings of the profiles on this channel. You only see numbers, never a title or a profile.",
         "save": "Save",
         "saved": "«{{name}}» is saved.",
         "endNow": "End at once …",
@@ -3198,6 +3202,8 @@
         "deleteTitle": "Delete channel «{{name}}»?",
         "deleteBody_one": "{{count}} profile has it as a favourite; the favourite is lost.",
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
+        "deleteRules_one": "{{count}} recording rule records on this channel; it plans no more appointments afterwards.",
+        "deleteRules_other": "{{count}} recording rules record on this channel; they plan no more appointments afterwards.",
         "deleted": "«{{name}}» is deleted.",
         "groups": "Groups of the channel",
         "groupHidden": "hidden from viewers",
@@ -4783,6 +4789,11 @@
           "instantHelp": "After that an instant recording ends by itself.",
           "followEpg": "Adjust scheduled recordings to programme changes",
           "followEpgHelp": "Running recordings are extended, never shortened.",
+          "plan": "Plan appointments ahead",
+          "planHelp": "Display only. Each rule has at most 50 appointments in the plan; more follow once earlier ones are over.",
+          "planValue_one": "Series: as far as the programme data reach ({{count}} day) · recurring: 14 days",
+          "planValue_other": "Series: as far as the programme data reach ({{count}} days) · recurring: 14 days",
+          "toEpg": "Change under EPG",
           "warmup": "Warm-up time in seconds",
           "warmupHelp": "The reception starts {{seconds}} seconds before the pre-roll begins, so that the first picture is there on time.",
           "warmupRange": "Enter the warm-up time as a whole number from {{min}} to {{max}} seconds.",
@@ -8651,6 +8662,11 @@
           "name": "Remove the files of deleted recordings",
           "description": "Removes the files of deleted recordings file by file, only in the locations “Recordings” and only the files of those recordings.",
           "trigger": "after a profile deleted a recording or its retention period passed"
+        },
+        "livetv_dvr_expand": {
+          "name": "Work out the appointments of series and recurring rules",
+          "description": "Plans the appointments of the series and recurring recordings of all profiles: new airings are added, dropped and skipped ones go, at most 50 appointments per rule. Running recordings stay untouched.",
+          "trigger": "Schedule daily and after every match with new programme data"
         }
       },
       "tabs": {
@@ -8684,7 +8700,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates paused",
-      "livetvPause": "Pausing stops imports, checks, reminders and deleting after a retention period, never the reception and never a recording.",
+      "livetvPause": "Pausing stops imports, checks, reminders, planning the recording rules and deleting after a retention period, never the reception and never a recording.",
       "filter": {
         "label": "Filter job types by state",
         "all": "All",
@@ -11620,7 +11636,9 @@
         "resume": "Continue from {{time}}",
         "restart": "From the beginning",
         "fromPreRoll": "From the start of the recording (with pre-roll)"
-      }
+      },
+      "seriesPlanned": "Series scheduled",
+      "seriesPlannedLabel": "Series scheduled, change"
     },
     "warn": {
       "quota": "This recording will probably not fit into the account’s storage.",
@@ -11806,7 +11824,8 @@
       "kind": {
         "instant": "Instant recording",
         "single": "Single",
-        "manual": "Manual"
+        "manual": "Manual",
+        "rule": "From a rule"
       },
       "fail": {
         "quota_full": "Not recorded: the account's storage was full.",
@@ -11824,7 +11843,8 @@
         "profile": "stopped by you",
         "right_revoked": "permission withdrawn",
         "channel_deleted": "channel deleted",
-        "merged": "merged with the same recording"
+        "merged": "merged with the same recording",
+        "skipped": "skipped by you"
       },
       "gaps_one": "{{count, number}} gap, {{minutes, number}} minutes in total",
       "gaps_other": "{{count, number}} gaps, {{minutes, number}} minutes in total",
@@ -11853,9 +11873,14 @@
         "unlimited": "Kept until you delete it",
         "unlimitedOther": "Kept until deleted",
         "kept": "Kept until you delete it",
+        "keepLast_one": "Keep the last episode",
+        "keepLast_other": "Keep the last {{count, number}} episodes",
         "title": "Change how long to keep it",
         "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",
-        "saved": "Saved how long to keep it."
+        "saved": "Saved how long to keep it.",
+        "keepAlways_one": "Always keep this episode (not counted as the last episode)",
+        "keepAlways_other": "Always keep this episode (not counted in the last {{count, number}})",
+        "daysResting": "Paused while this episode is always kept."
       },
       "usage": {
         "title": "Account storage: {{used}} of {{total}} used",
@@ -11953,7 +11978,9 @@
         "noEpg": "There is no programme data for this channel. Record a time instead.",
         "changed": "The recording has changed in the meantime. Close the dialog and try again.",
         "quotaFull": "Your account's storage has no space left. Delete recordings to record.",
-        "storage": "No storage for recordings is ready on the server right now. The server admin can change that."
+        "storage": "No storage for recordings is ready on the server right now. The server admin can change that.",
+        "insteadSeries": "Record the series instead",
+        "insteadTitle": "Record every airing of this title instead"
       },
       "manual": {
         "title": "Manual recording",
@@ -11999,7 +12026,8 @@
         "empty": "No recordings scheduled.",
         "warned_one": "{{count, number}} appointment with warnings",
         "warned_other": "{{count, number}} appointments with warnings",
-        "warnedBody": "See what stands in the way of a recording."
+        "warnedBody": "See what stands in the way of a recording.",
+        "toProgramme": "Go to programme"
       },
       "warnings": {
         "title": "Conflicts and warnings",
@@ -12068,7 +12096,234 @@
         "playLabel": "Play “{{title}}”",
         "deleteLabel": "Delete “{{title}}”"
       },
-      "sizeSoFar": "{{size}} so far"
+      "sizeSoFar": "{{size}} so far",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} episode",
+        "stack_other": "{{title}} · {{count, number}} episodes",
+        "keepAll": "All episodes kept",
+        "back": "All recordings",
+        "size": "Series recording · {{size}}",
+        "open": "Show episodes",
+        "latest": "latest {{date}}",
+        "newCount_one": "{{count, number}} new",
+        "newCount_other": "{{count, number}} new"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "End of the programme unknown",
+        "already_recorded": "episode already recorded",
+        "already_scheduled": "episode already scheduled",
+        "other_channel": "same programme already scheduled on another channel",
+        "rule_limit": "50 appointments are scheduled",
+        "by_profile": "left out by you"
+      },
+      "tabs": "Scheduled recordings",
+      "tab": {
+        "upcoming": "Appointments",
+        "series": "Series",
+        "recurring": "Recurring"
+      },
+      "kind": {
+        "series": "Series",
+        "recurring": "Recurring"
+      },
+      "title": "Series",
+      "name": "Name",
+      "filters": "Restrictions",
+      "when": "When",
+      "counts": "Scheduled and recorded",
+      "caption": {
+        "series": "Series recordings",
+        "recurring": "Recurring recordings"
+      },
+      "profileCaption": "Series and recurring recordings of {{name}}",
+      "profileRules_one": "{{count, number}} rule",
+      "profileRules_other": "{{count, number}} rules",
+      "allChannels": "all channels",
+      "channelGone": "Channel deleted",
+      "keepAll": "keep all",
+      "keepLast_one": "keep {{count, number}}",
+      "keepLast_other": "keep {{count, number}}",
+      "firstRunOnly": "first airings only",
+      "firstRunOnlyLabel": "First airings only",
+      "firstRun": {
+        "hint": "Leaves out programmes the guide marks as a rerun. A programme without this mark is recorded.",
+        "locked": "The guide does not mark reruns on this channel."
+      },
+      "recurringTime": "{{days}} from {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} appointment scheduled",
+      "scheduled_other": "{{count, number}} appointments scheduled",
+      "episodesUnknown": "Episodes cannot be told apart, reruns are recorded too.",
+      "state": {
+        "suspended": "Paused: no right «Recordings»",
+        "channel_gone": "Channel deleted"
+      },
+      "next": "next appointment {{when}}",
+      "noNext": "no appointment in the guide",
+      "padding": "Pre- and post-roll",
+      "upcomingTitle": "Next appointments",
+      "noUpcoming": "No appointment in the guide right now.",
+      "limitReached": "More appointments will follow.",
+      "skippedTitle": "Skipped",
+      "noSkipped": "Nothing skipped.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Change: “{{title}}”",
+      "endAction": "End",
+      "endLabel": "End: “{{title}}”",
+      "readOnly": "You can only look at this rule.",
+      "empty": {
+        "series": "No series recordings.",
+        "seriesBody": "Open a programme and choose «Record series».",
+        "recurring": "No recurring recordings."
+      },
+      "origin": {
+        "series": "Series recording «{{name}}»",
+        "recurring": "Recurring recording «{{name}}»",
+        "ended": {
+          "series": "From an ended series recording",
+          "recurring": "From an ended recurring recording",
+          "rule": "From an ended rule"
+        }
+      },
+      "weekdays": {
+        "label": "Weekdays",
+        "hint": "None chosen: every day. The day the programme starts counts.",
+        "daily": "daily",
+        "range": "{{from}}–{{to}}",
+        "none": "Choose at least one day."
+      },
+      "window": {
+        "label": "Time window",
+        "hint": "The start of the programme counts. Past midnight works too.",
+        "any": "any time",
+        "between": "only at certain times",
+        "from": "Between",
+        "to": "and",
+        "invalid": "Choose two different times for the time window."
+      },
+      "keep": {
+        "label": "Keep",
+        "all": "all",
+        "allEpisodes": "all episodes",
+        "last_one": "the last recording",
+        "last_other": "the last {{count, number}}",
+        "hint": "When a new recording is done, Slouchcat deletes the oldest (by start of the programme). Failed ones do not count.",
+        "drops_one": "After saving, {{count, number}} older recording will be deleted.",
+        "drops_other": "After saving, {{count, number}} older recordings will be deleted."
+      },
+      "preview": {
+        "title": "Coming up",
+        "empty": {
+          "series": "No matching airing in the guide right now. The series recording waits for new appointments.",
+          "recurring": "There is no appointment in the next 14 days."
+        },
+        "more_one": "and {{count, number}} more",
+        "more_other": "and {{count, number}} more",
+        "size": "about {{size}} per recording"
+      },
+      "warning": {
+        "dst_gap": "An appointment falls into the change to summer time. A recording between 02:00 and 02:59 starts at 03:00.",
+        "overlap": "An appointment overlaps with another recording. Both are recorded."
+      },
+      "refused": {
+        "exists": "The same recording exists already. Nothing was changed.",
+        "changed": "The recording has changed in the meantime. Close the dialog and try again.",
+        "invalid": "These details do not fit together. Check the fields and try again."
+      },
+      "series": {
+        "title": "Record series",
+        "changeTitle": "Change series recording",
+        "from": "Starting from {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat records every programme with the title «{{title}}».",
+        "channels": "Channels",
+        "oneChannel": "only the channel of this programme ({{channel}})",
+        "oneChannelGone": "only the channel of this programme",
+        "allChannels": "all channels you can see",
+        "allChannelsHint": "The same programme at the same time on several channels gives one appointment.",
+        "found": "Found: {{names}}",
+        "episodes": "Episodes",
+        "episodesKnown": "Episodes are recognised (season and episode). Episodes already recorded are skipped.",
+        "episodesUnknown": "Episodes cannot be identified: reruns are recorded too.",
+        "uncertain": "Also use uncertain episode details",
+        "filters": "Restrictions of the series",
+        "submit": "Record series",
+        "end": "End series recording",
+        "saved": "Series recording «{{title}}» created.",
+        "exists": "You are already recording the series «{{title}}».",
+        "changed": "Series recording «{{title}}» saved."
+      },
+      "repeat": {
+        "label": "Repeat",
+        "once": "once",
+        "daily": "daily",
+        "workdays": "Mon–Fri",
+        "weekly": "on weekdays"
+      },
+      "recurring": {
+        "intro": "A channel and a time, once or recurring.",
+        "changeTitle": "Change recurring recording",
+        "duration": "Duration in minutes",
+        "durationInvalid": "The duration is 1 to {{max, number}} minutes.",
+        "until": "until {{time}}",
+        "untilNextDay": "until {{time}}, ends the next day",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "A recurring recording runs until you end it. Appointments are made 14 days ahead.",
+        "dst": "When the clocks change to summer time, 02:00 to 02:59 does not exist: a recording in that hour starts at 03:00. The duration stays the same.",
+        "incomplete": "Choose a channel, a start, the days and a duration.",
+        "end": "End recurring recording",
+        "saved": "Recurring recording «{{title}}» created.",
+        "exists": "The recurring recording «{{title}}» exists already.",
+        "changed": "Recurring recording «{{title}}» saved."
+      },
+      "end": {
+        "title": {
+          "series": "End series recording",
+          "recurring": "End recurring recording"
+        },
+        "question": {
+          "series": "End the series recording «{{title}}»?",
+          "recurring": "End the recurring recording «{{title}}»?"
+        },
+        "appointments_one": "{{count, number}} scheduled appointment is dropped.",
+        "appointments_other": "{{count, number}} scheduled appointments are dropped.",
+        "running": "A recording that runs goes on to its end.",
+        "recordings_one": "Your {{count, number}} recording",
+        "recordings_other": "Your {{count, number}} recordings",
+        "keep": "keep",
+        "delete": "delete as well ({{size}})",
+        "confirm": "End",
+        "done": {
+          "series": "Series recording «{{title}}» ended.",
+          "recurring": "Recurring recording «{{title}}» ended."
+        },
+        "doneDeleted": {
+          "series_one": "Series recording «{{title}}» ended, {{count, number}} recording deleted.",
+          "series_other": "Series recording «{{title}}» ended, {{count, number}} recordings deleted.",
+          "recurring_one": "Recurring recording «{{title}}» ended, {{count, number}} recording deleted.",
+          "recurring_other": "Recurring recording «{{title}}» ended, {{count, number}} recordings deleted."
+        }
+      },
+      "skip": {
+        "what": "What should be dropped?",
+        "one": "Leave out only this appointment",
+        "rule": {
+          "series": "End the whole series recording «{{title}}»",
+          "recurring": "End the whole recurring recording «{{title}}»"
+        },
+        "done": "The appointment is left out and does not come back."
+      },
+      "episodes": {
+        "action": "Clear memory",
+        "label": "Clear memory: “{{title}}”",
+        "hint": "The series forgets which episodes it recorded and schedules them again where they air.",
+        "title": "Clear memory?",
+        "question": "Should «{{title}}» forget which episodes are already recorded?",
+        "kept": "Episodes you still have as a recording stay skipped until you delete them.",
+        "confirm": "Clear memory",
+        "done": "The memory of «{{title}}» is empty."
+      },
+      "profileTitle": "Series and recurring recordings"
     }
   }
 }

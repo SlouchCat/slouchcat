@@ -21,7 +21,9 @@ import (
 // profile does not see or without the right is the same model.ErrNotFound. The actions are the
 // server's decision (rule 12); there is no age rating (E-28-28 (A)). Stage 5 (08 3.4): «Aufnehmen»
 // with the effective right «Aufnahmen» for a programme with a known end that has not ended, and the
-// own single recording of the programme (mine.recordingId, recordingState).
+// own single recording of the programme (mine.recordingId, recordingState). Stage 6 (Z-19): «Serie
+// aufnehmen» with the same right for a programme with an episode mark, and the own appointment of a
+// rule as the own recording with its rule (mine.ruleId).
 
 const (
 	// guideMaxMoreAirings caps LiveProgramme.moreAirings (contract).
@@ -95,12 +97,16 @@ func (g *Guide) Programme(ctx context.Context, session model.Session, ref string
 	}
 	if session.LiveRights().Recordings {
 		out.CanRecord = out.State != guideStatePast && !out.Stop.IsZero()
+		// Stage 6 (Z-19): «Serie aufnehmen» for a programme that has not ended and carries an episode
+		// mark of its source (xmltv_ns, onscreen or dd_progid); without one LD-01 offers the series.
+		out.CanRecordSeries = out.State != guideStatePast && (strings.TrimSpace(r.EpisodeNs.String) != "" ||
+			strings.TrimSpace(r.EpisodeOnscreen.String) != "" || strings.TrimSpace(r.ExtProgID.String) != "")
 		rec, err := g.read.GuideOwnRecording(ctx, liveq.GuideOwnRecordingParams{ProfileID: sql.NullInt64{Int64: session.Profile.ID, Valid: true},
 			ChannelID: sql.NullInt64{Int64: channelID, Valid: true}, StartUtc: sql.NullInt64{Int64: out.Start.UnixMilli(), Valid: true},
 			TitleNorm: sql.NullString{String: r.TitleNorm, Valid: true}})
 		switch {
 		case err == nil:
-			out.RecordingID, out.RecordingState = rec.ID, rec.State
+			out.RecordingID, out.RecordingState, out.RuleID = rec.ID, rec.State, rec.RuleID.String
 		case !errors.Is(err, sql.ErrNoRows):
 			return model.LiveProgramme{}, fmt.Errorf("get live recording: %w", err)
 		}

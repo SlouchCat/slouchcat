@@ -564,3 +564,16 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   «PIN geändert». Titel und Sender erfunden, keine Datei. Stichtag 3. Dezember 2026, 06:00 UTC. Entstanden mit
   `store.Dump` nach den Zeilen. `TestFrozenStatesMigrate` prüft mit `frozenLiveTVAufnahmenCoversTheStage`, dass jede
   dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `livetv-serien.sql`: Stand nach Stufe 6 von Konzept 28 (Migration der Regeln 00101; Stufe 5 bringt davor ihre eigene 00100):
+  `livetv-aufnahmen.sql` bis zur Migration der Regeln migriert, dazu erfundene Zeilen der Serien- und wiederkehrenden
+  Aufnahmen: eine Serie auf «Fiktiv Eins» mit «Behalte die letzten 5», eine Serie auf allen Sendern mit allen Filtern
+  (Zeitfenster über Mitternacht, Montag bis Freitag, nur Erstausstrahlungen, Folgenangaben aus `onscreen` und
+  Untertitel) und Frist 30 Tage, eine wiederkehrende Regel auf «Fiktiv Zwei» mit N 2, die ruhende Regel des Kinds, eine
+  Serie, deren Sender gelöscht ist (`channel_gone`), das Folgengedächtnis mit allen vier Systemen sowie Termine und
+  Aufnahmen der Regeln: geplant mit Schlüssel `ext:`, aufgenommen mit `ns:`, wiederkehrend aufgenommen und geplant,
+  ausgelassen, fehlgeschlagen mit zurückgegebenem Schlüssel `r:<id>`, eine Aufnahme einer mit «behalten» beendeten
+  Regel (`rule_id` NULL) und der ruhende Termin des Kinds. Titel und Sender erfunden, keine Datei. Stichtag
+  4. Dezember 2026, 06:00 UTC. Entstanden mit `go test -tags freeze ./internal/store -run TestFreezeLiveTVSerien`
+  (`frozen_livetv_serien_gen_test.go`, `store.Dump` nach den Zeilen). Bekommt die Migration der Regeln eine andere
+  Nummer, wird der Stand mit demselben Befehl neu erzeugt; die Zeilen hängen nicht an der Nummer. `TestFrozenStatesMigrate` prüft mit
+  `frozenLiveTVSerienCoversTheStage`, dass jede dieser Datenarten nach den späteren Migrationen vorhanden ist.

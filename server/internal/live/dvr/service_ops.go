@@ -687,7 +687,7 @@ func (s *Service) stopRunning(ctx context.Context, id string, cancel Reason) err
 }
 
 // Delete implements api.LiveRecordingService (07 10.5): an own appointment goes at once (no data,
-// 11 3.6); a running recording is 409 running; an ended one goes to deleting and its files with
+// 11 3.6), an own appointment of a rule is left out (Z-7); a running recording is 409 running; an ended one goes to deleting and its files with
 // the purge. When the primary profile deletes the recording of a profile with an age limit, the
 // same transaction writes the bell entry of that profile (E-28-43 (B)). The sessions that play it
 // end afterwards (ended_by revoked, Z-22).
@@ -702,7 +702,15 @@ func (s *Service) Delete(ctx context.Context, session model.Session, recordingID
 		if !a.own {
 			return model.ErrNotFound // appointments of the profiles are read only (E-28-43 (B), AK-L-364)
 		}
-		if n, err := s.write.DvpDeleteAppointment(ctx, r.ID); err != nil {
+		var n int64
+		if r.Kind == KindRule {
+			// Z-7: an appointment of a rule is left out, with or without skip (older apps): it stays as
+			// cancelled (skipped) until its end, so expand does not plan it again (07 9, W-17).
+			n, err = s.write.DvpSkipAppointment(ctx, liveq.DvpSkipAppointmentParams{Now: s.o.Clock.Now().UnixMilli(), ID: r.ID})
+		} else {
+			n, err = s.write.DvpDeleteAppointment(ctx, r.ID)
+		}
+		if err != nil {
 			return fmt.Errorf("delete live recording: %w", err)
 		} else if n == 0 {
 			return s.runningOrGone(ctx, r.ID)

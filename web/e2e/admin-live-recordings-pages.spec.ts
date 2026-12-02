@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import {
   channel,
   channelRow,
+  channelWithRules,
   ingests,
   recordingIngests,
   recordingsConfig,
@@ -450,6 +451,183 @@ test('LA-02: removing a source names the running recordings @keyboard', async ({
   );
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+// Stage 6 (contract 1.53.0, 15 LA-06, LA-14 and LA-23): the recording rules of the profiles reach
+// the administration as a number only. LA-06 counts them under «Nutzung» and in the question before
+// deleting a channel; LA-14 shows how far ahead appointments are planned (display only); LA-23
+// names the job that plans them. Never a title or a profile (DR-17).
+
+/** The list and the editor of channel 1 as `answer` gives it at the time of the request. */
+async function channelEditor(page: Page, answer: () => ReturnType<typeof channelWithRules>) {
+  return stubLive(page, (method, path, url) => {
+    if (method === 'GET' && path === '/sources') return sources;
+    if (method === 'GET' && path === '/channels') {
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      return {
+        items: [{ ...channelRow(1), status: answer().status }].slice(offset),
+        total: 1,
+        offset,
+        counts: { active: 1, total: 1, byStatus: {} },
+      };
+    }
+    if (method === 'GET' && path === '/channels/1') return answer();
+    if (method === 'DELETE' && path === '/channels/1') return 204;
+    return undefined;
+  });
+}
+
+test('LA-06: «Nutzung» and the question before deleting count the recording rules @keyboard', async ({
+  page,
+}) => {
+  const calls = await channelEditor(page, () => channelWithRules(1, 2));
+  await page.goto('/admin/live/channels?edit=1');
+  const dialog = page.getByRole('dialog', { name: 'Testkanal 1' });
+  const usage = dialog.getByRole('button', { name: /^Nutzung/ });
+  await expect(usage).toHaveAccessibleDescription('3 Favoriten · 2 Aufnahmeregeln');
+  await expect(usage).toHaveAttribute('aria-expanded', 'false');
+  await usage.focus();
+  await page.keyboard.press('Enter');
+  await expect(usage).toHaveAttribute('aria-expanded', 'true');
+  await expect(dialog).toContainText(
+    'Aufnahmeregeln sind die Serien und wiederkehrenden Aufnahmen der Profile auf diesem Sender. Du siehst nur Zahlen, nie einen Titel oder ein Profil.',
+  );
+
+  // «Sender löschen» by keyboard: the question names favourites and rules, Escape deletes nothing.
+  const remove = dialog.getByRole('button', { name: 'Sender löschen' });
+  await tabTo(page, remove, 20);
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('alertdialog', { name: 'Sender «Testkanal 1» löschen?' });
+  await expect(ask).toContainText(
+    '3 Profile haben ihn als Favoriten; die Favoriten gehen verloren. 2 Aufnahmeregeln nehmen auf diesem Sender auf; sie planen danach keine Termine mehr.',
+  );
+  await expect(ask).not.toContainText(TITLE);
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expectFocusOn(page, remove);
+  expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+
+  // «Sender löschen» again and confirmed: one DELETE.
+  await page.keyboard.press('Enter');
+  await ask.getByRole('button', { name: 'Sender löschen' }).press('Enter');
+  await expect.poll(() => calls.filter((call) => call.method === 'DELETE').length).toBe(1);
+  await expect(page.getByText('«Testkanal 1» ist gelöscht.')).toBeVisible();
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+test('LA-06: one rule in the singular, a server of 1.52.0 without a number of rules', async ({
+  page,
+}) => {
+  let answer = channelWithRules(1, 1);
+  await channelEditor(page, () => answer);
+  await page.goto('/admin/live/channels?edit=1');
+  const dialog = page.getByRole('dialog', { name: 'Testkanal 1' });
+  await expect(dialog.getByRole('button', { name: /^Nutzung/ })).toHaveAccessibleDescription(
+    '3 Favoriten · 1 Aufnahmeregel',
+  );
+  await dialog.getByRole('button', { name: 'Sender löschen' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText(
+    '1 Aufnahmeregel nimmt auf diesem Sender auf; sie plant danach keine Termine mehr.',
+  );
+
+  // A server of 1.52.0 sends no number of rules: neither «Nutzung» nor the question names any.
+  answer = channelWithRules(1);
+  await page.goto('/admin/live/channels?edit=1');
+  await expect(dialog.getByRole('button', { name: /^Nutzung/ })).toHaveAccessibleDescription(
+    '3 Favoriten',
+  );
+  await dialog.getByRole('button', { name: 'Sender löschen' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('3 Profile haben ihn als Favoriten');
+  await expect(ask).not.toContainText('Aufnahmeregel');
+});
+
+test('LA-14: «Termine im Voraus planen» is shown only, its link leads to the EPG sources @keyboard', async ({
+  page,
+}) => {
+  const calls = await stubLive(page, (method, path) => {
+    if (method === 'GET' && path === '/config') return recordingsConfig;
+    if (method === 'GET' && path === '/overview') return recordingsOverview();
+    return undefined;
+  });
+  await page.goto('/admin/live/storage');
+  await expect(page.getByText('Termine im Voraus planen', { exact: true })).toBeVisible();
+  // Series as far as the programme data reach (7 days from the EPG settings), recurring 14 days.
+  await expect(
+    page.getByText('Serien: so weit wie die Programmdaten (7 Tage) · wiederkehrend: 14 Tage', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Nur Anzeige. Je Regel stehen höchstens 50 Termine im Plan; weitere folgen, wenn frühere vorbei sind.',
+    ),
+  ).toBeVisible();
+  // Nothing to choose: no field of its own, only the link to where the days are set.
+  // The line stands before «Höchstzahl gleichzeitiger Aufnahmen» as in 15 3.14 (review N1).
+  const link = page.getByRole('link', { name: 'Ändern unter EPG' });
+  const limit = page.getByRole('combobox', { name: 'Höchstzahl gleichzeitiger Aufnahmen' });
+  const warmup = page.getByRole('textbox', { name: 'Aufwärmzeit in Sekunden' });
+  await resetFocus(page);
+  await tabTo(page, warmup, 80);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, link);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, limit);
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/admin\/live\/epg\?tab=sources$/);
+  expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  await resetFocus(page);
+  await expectNoFocusTrap(page);
+});
+
+test('LA-23: the job livetv.dvr.expand with name, description and trigger @keyboard', async ({
+  page,
+}) => {
+  const TYPE = 'livetv.dvr.expand';
+  const NAME = 'Termine aus Serien und wiederkehrenden Regeln berechnen';
+  await page.route('**/api/v1/admin/job-types', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { types: Record<string, unknown>[] };
+    const base = json.types[0] ?? {};
+    const types = json.types.filter((info) => info.type !== TYPE);
+    await route.fulfill({
+      response,
+      json: {
+        ...json,
+        types: [
+          ...types,
+          { ...base, type: TYPE, group: 'livetv', trigger: 'schedule', paused: false, known: true },
+        ],
+      },
+    });
+  });
+  await page.goto('/admin/jobs');
+  const tab = page.getByRole('tab', { name: /^Live-TV/ });
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('tab', { selected: true }), 60);
+  for (let presses = 0; presses < 8; presses += 1) {
+    if ((await tab.getAttribute('aria-selected')) === 'true') break;
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  const DESCRIPTION =
+    'Plant die Termine der Serien und wiederkehrenden Aufnahmen aller Profile: Neue Ausstrahlungen kommen dazu, entfallene und ausgelassene gehen weg, höchstens 50 Termine je Regel. Laufende Aufnahmen bleiben unberührt.';
+  const row = page.getByRole('row', { name: new RegExp(`^${NAME}`) });
+  await expect(row.getByRole('cell').first()).toHaveText(DESCRIPTION);
+  const toggle = page.getByRole('button', { name: NAME, exact: true });
+  await tabTo(page, toggle, 30);
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(TYPE, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Zeitplan täglich und nach jedem Abgleich mit neuen Programmdaten'),
+  ).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(TITLE);
   await resetFocus(page);
   await expectNoFocusTrap(page);
 });

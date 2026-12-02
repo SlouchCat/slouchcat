@@ -17,6 +17,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingPageCounts
 import com.slouchcat.core.api.generated.models.LiveRecordingPreview
 import com.slouchcat.core.api.generated.models.LiveRecordingPreviewDefaults
 import com.slouchcat.core.api.generated.models.LiveRecordingRetention
+import com.slouchcat.core.api.generated.models.LiveRecordingSeries
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingUpdate
 import com.slouchcat.core.api.generated.models.LiveRecordingUsage
@@ -25,6 +26,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingWarnings
 import com.slouchcat.core.api.generated.models.LiveRecordingsDeleted
 import com.slouchcat.core.api.generated.models.LiveRecordingsDeletedSkippedInner
 import com.slouchcat.core.api.generated.models.LiveRetentionSuggestion
+import com.slouchcat.core.api.generated.models.LiveRuleKind
 import com.slouchcat.core.api.generated.models.LiveWarning
 import com.slouchcat.core.api.generated.models.ProfileLiveUsage
 
@@ -80,6 +82,10 @@ fun testRecording(
     failReason: LiveRecording.FailReason? = null,
     owner: LiveRecordingAllOfOwnedByOtherProfile? = null,
     rev: Int = 1,
+    ruleId: String? = null,
+    ruleKind: LiveRuleKind? = null,
+    ruleName: String? = null,
+    programmeRef: String? = null,
 ) = LiveRecording(
     id = id,
     kind = kind,
@@ -102,6 +108,11 @@ fun testRecording(
     progress = progress,
     failReason = failReason,
     ownedByOtherProfile = owner,
+    ruleId = ruleId,
+    ruleKind = ruleKind,
+    ruleName = ruleName,
+    episodeReliable = if (kind == LiveRecordingKind.RULE) true else null,
+    programmeRef = programmeRef,
 )
 
 /** The brief of [this] row, as lists and sessions carry it. */
@@ -111,6 +122,7 @@ fun LiveRecording.brief() = LiveRecordingBrief(
     preMinutes = preMinutes, postMinutes = postMinutes, untilStopped = untilStopped, bytes = bytes, expectedBytes = expectedBytes,
     progress = progress, failReason = failReason?.let { r -> LiveRecordingBrief.FailReason.entries.first { it.value == r.value } },
     image = image, filesMissing = filesMissing,
+    ruleId = ruleId, ruleKind = ruleKind, ruleName = ruleName, episodeReliable = episodeReliable, programmeRef = programmeRef,
 )
 
 /** A refusal of the server with its problem `code` (and the `reason` of a 409). */
@@ -167,9 +179,9 @@ class FakeLiveRecordings(
     }
 
     override suspend fun list(server: HttpUrl, query: LiveRecordingQuery, offset: Int, limit: Int): ApiResult<LiveRecordingPage> {
-        calls += "list:${query.view}:${query.states.joinToString(",") { it.value }}:${query.profileId ?: ""}"
+        calls += "list:${query.view}:${query.states.joinToString(",") { it.value }}:${query.profileId ?: ""}" + (query.ruleId?.let { ":rule=$it" } ?: "")
         refuse?.let { return it }
-        val source = rowsOf(query.profileId)
+        val source = rowsOf(query.profileId).filter { query.ruleId == null || it.ruleId == query.ruleId }
         val view = source.filter { (it.state == LiveRecordingState.SCHEDULED || it.state == LiveRecordingState.SUSPENDED) == (query.view == LiveRecordingView.Upcoming) }
         val chosen = view.filter { query.states.isEmpty() || it.state in query.states }
         val library = source.filter { it.state != LiveRecordingState.SCHEDULED && it.state != LiveRecordingState.SUSPENDED }
@@ -180,7 +192,37 @@ class FakeLiveRecordings(
             incomplete = library.count { it.state == LiveRecordingState.INCOMPLETE },
             failed = library.count { it.state == LiveRecordingState.FAILED },
         )
-        return ApiResult.Ok(LiveRecordingPage(chosen.drop(offset).take(limit).map { it.brief() }, chosen.size, offset, counts))
+        // Stage 6: the stacks of the rules among the recordings (absent without any, as a server before 1.53.0).
+        val series = if (query.view == LiveRecordingView.Library && query.ruleId == null) {
+            library.filter { it.ruleId != null }.groupBy { it.ruleId!! }.map { (id, list) -> stack(id, list) }
+        } else {
+            emptyList()
+        }
+        return ApiResult.Ok(LiveRecordingPage(chosen.drop(offset).take(limit).map { it.brief() }, chosen.size, offset, counts, series.takeIf { it.isNotEmpty() }))
+    }
+
+    /**
+     * A stack as the server forms it (contract 1.53.0, 5b1eb5d7): the size together, the newest
+     * recording with data (never a failed or cancelled one) for «letzte …», its channel and picture,
+     * the unwatched finished ones («Neu»), the incomplete ones and the N of the rule.
+     */
+    private fun stack(id: String, list: List<LiveRecording>): LiveRecordingSeries {
+        val newest = list.filter { it.state != LiveRecordingState.FAILED && it.state != LiveRecordingState.CANCELLED }.maxByOrNull { it.start }
+        val finished = list.filter { it.state == LiveRecordingState.COMPLETED || it.state == LiveRecordingState.INCOMPLETE }
+        return LiveRecordingSeries(
+            ruleId = id,
+            title = list.first().ruleName ?: list.first().title,
+            count = list.size,
+            bytes = list.sumOf { it.bytes ?: 0L },
+            latestStart = newest?.start,
+            newCount = finished.count { it.progress == null },
+            incompleteCount = list.count { it.state == LiveRecordingState.INCOMPLETE },
+            keepLast = list.firstNotNullOfOrNull { it.retention.keepLast },
+            channelId = newest?.channelId,
+            channelName = newest?.channelName,
+            channelNumber = newest?.channelNumber,
+            image = newest?.image,
+        )
     }
 
     override suspend fun usage(server: HttpUrl, profileId: Long?): ApiResult<LiveRecordingUsage> {
@@ -244,13 +286,7 @@ class FakeLiveRecordings(
         refuseWrites?.let { return it }
         val row = find(id) ?: return ApiResult.NotFound
         if (update.rev != null && update.rev != row.rev) return refusal(409, "live_conflict", "changed")
-        val retention = update.retentionDays?.let { r ->
-            if (r == LiveRetentionSuggestion._0) {
-                LiveRecordingRetention(mode = LiveRecordingRetention.Mode.UNLIMITED)
-            } else {
-                LiveRecordingRetention(mode = LiveRecordingRetention.Mode.DAYS, days = LiveRecordingRetention.Days.entries.first { it.value == r.value })
-            }
-        } ?: row.retention
+        val retention = if (update.retentionDays == null && update.keep == null) row.retention else retentionOf(row.retention, update)
         val changed = row.copy(
             rev = row.rev + 1,
             preMinutes = update.preMinutes ?: row.preMinutes,
@@ -266,6 +302,23 @@ class FakeLiveRecordings(
         update.acknowledge?.let { kinds -> warnings.replaceAll { w -> if (w.recording.id == id) w.copy(warnings = w.warnings.filter { it.kind !in kinds }) else w } }
         warnings.removeAll { it.warnings.isEmpty() }
         return ApiResult.Ok(changed)
+    }
+
+    /**
+     * The retention after [update] as the server forms it (Z-12): «behalten» (`keep`, it stays until
+     * `keep: false`) goes before the days, the days before the N of the rule, which always comes along.
+     */
+    private fun retentionOf(now: LiveRecordingRetention, update: LiveRecordingUpdate): LiveRecordingRetention {
+        val kept = update.keep ?: (now.mode == LiveRecordingRetention.Mode.KEPT)
+        val days = update.retentionDays?.let { r -> LiveRecordingRetention.Days.entries.firstOrNull { it.value == r.value } }
+            ?: now.days.takeIf { update.retentionDays == null }
+        val mode = when {
+            kept -> LiveRecordingRetention.Mode.KEPT
+            days != null -> LiveRecordingRetention.Mode.DAYS
+            now.keepLast != null -> LiveRecordingRetention.Mode.KEEP_LAST
+            else -> LiveRecordingRetention.Mode.UNLIMITED
+        }
+        return LiveRecordingRetention(mode = mode, days = days.takeIf { mode == LiveRecordingRetention.Mode.DAYS }, keepLast = now.keepLast)
     }
 
     override suspend fun stop(server: HttpUrl, id: String): ApiResult<LiveRecording> {

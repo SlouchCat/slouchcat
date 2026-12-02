@@ -422,6 +422,14 @@ sichtbar (Spalte `flags`, `07` 3.7). Nie aufgefüllt: Lücken, Beschreibungen, B
 Der Importbericht je Lauf zählt jede Regel (verworfen, abgeleitet, Überlappungen, Dubletten, unbekannte
 Kanäle) und zeigt sie in der Verwaltung (9.4 des Auftrags: «Importstatus», «Fehleranzeige»).
 
+**So gebaut (Stufe 6, 1. Dezember 2026):** `previously-shown` speichert der Parser schon seit Stufe 2 als
+`epg_programmes.is_rerun` (`epg.db` mit `user_version` 2); Stufe 6 ändert an `epg.db` nichts, es gibt keinen Neubau
+der Datei (X-4 der Bau-Session; «ab Stufe 6» in der Tabelle und in `18` 4.9 ist überholt). «Nur Erstausstrahlungen»
+lässt nur Sendungen mit `is_rerun` weg. Ob ein Sender Wiederholungen kennzeichnet (`firstRunDetectable`), heisst: In
+den vorhandenen Programmdaten des Senders hat mindestens eine Sendung `is_rerun`; bei «alle Sender» genügt einer der
+gefundenen Sender, der Filter wirkt je Sendung (Auslegung der Bau-Session Z-13). Eine Sendung mit `end_unknown`
+plant eine Serie nicht ein (Grund `no_end` in der Vorschau, Auslegung der Bau-Session).
+
 ---
 
 ## 5. Zuordnung Sender ↔ EPG-Kanal
@@ -595,6 +603,16 @@ flowchart TD
   Nachprüfung Nr. 40 fand die Nullbasierung nicht in der gelesenen Zusammenfassung, im Bau an der DTD
   nachlesen, O-2); die Anzeige «Staffel 2, Folge 5» rechnet nur das Format um (+1), sie erfindet nichts.
 - Vergleichsregel D0 bis D3 im Einzelnen: `11` F-2. Stufe 6 (`18` 4.9).
+
+**So gebaut (Stufe 6, 1. Dezember 2026; Auslegungen der Bau-Session):** Stufe A gilt nur, wenn `xmltv_ns` Staffel und
+Folge als Zahlen trägt (verglichen ohne Leerraum); Stufe B nur bei `dd_progid` mit dem Präfix `EP`. Die Anzeige «S2 F5»
+rechnet `xmltv_ns` +1 (Nullbasierung weiter nur aus R4, an echten Daten nicht belegt); ohne Stufe A steht der
+`onscreen`-Text wörtlich, nur mit `dd_progid` bleibt das Etikett leer und gilt als zuverlässig. Ins Folgengedächtnis
+kommt nur eine **fertige** Aufnahme mit Stufe A oder B (C und D nur mit dem Schalter der Regel), je `system` und Quelle.
+Verglichen wird profilweit mit den eigenen Terminen und Aufnahmen: Zwei Serienregeln desselben Profils planen dieselbe
+Folge einmal (7.1, `11` 2.4, `17` `AK-L-330`). Ein Schalter in LD-02 setzt C und D gemeinsam (Z-14). Die Ausstrahlungen
+einer Serie liest der Server über den Titelindex von `epg_titles`; eine Änderung an der Normalisierung der Titel
+verlangt, die gespeicherten Formen neu zu normalisieren (Hinweis im Code).
 
 ### 7.2 Was der Benutzer sieht
 

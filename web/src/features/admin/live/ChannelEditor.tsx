@@ -326,6 +326,16 @@ function EditorForm({
     set('order', order);
   };
   const deletable = channel.status === 'missing' || channel.status === 'no_source';
+  // «Nutzung» (LA-06 9): numbers only, never a profile or a title. `rules` since 1.53.0: the
+  // recording rules of all profiles on this channel; a server before it sends none.
+  const favorites = channel.usage?.favorites ?? 0;
+  const rules = channel.usage?.rules;
+  const usage = [
+    t('admin.live.editor.favorites', { count: favorites, number: number.format(favorites) }),
+    ...(rules === undefined
+      ? []
+      : [t('admin.live.editor.rules', { count: rules, number: number.format(rules) })]),
+  ];
   const technical = channel.technical;
   const general = [
     channel.name,
@@ -778,17 +788,20 @@ function EditorForm({
           collapsible
           icon="heart"
           title={t('admin.live.editor.panels.usage')}
-          meta={t('admin.live.editor.favorites', {
-            count: channel.usage?.favorites ?? 0,
-            number: number.format(channel.usage?.favorites ?? 0),
-          })}
+          meta={usage.join(' · ')}
         >
-          <Text tone="secondary">
-            {t('admin.live.editor.favorites', {
-              count: channel.usage?.favorites ?? 0,
-              number: number.format(channel.usage?.favorites ?? 0),
-            })}
-          </Text>
+          <div className={styles.stack}>
+            {usage.map((line) => (
+              <Text tone="secondary" key={line}>
+                {line}
+              </Text>
+            ))}
+            {rules !== undefined && (
+              <Text variant="caption" tone="secondary">
+                {t('admin.live.editor.rulesHelp')}
+              </Text>
+            )}
+          </div>
         </BandPanel>
 
         <div className={styles.footer}>
@@ -851,7 +864,10 @@ function EditorForm({
         onOpenChange={setDeleting}
         tone="danger"
         title={t('admin.live.editor.deleteTitle', { name: channel.name })}
-        body={t('admin.live.editor.deleteBody', { count: channel.usage?.favorites ?? 0 })}
+        body={[
+          t('admin.live.editor.deleteBody', { count: favorites }),
+          ...(rules ? [t('admin.live.editor.deleteRules', { count: rules })] : []),
+        ].join(' ')}
         confirmLabel={t('admin.live.editor.delete')}
         cancelLabel={t('common.cancel')}
         onConfirm={() => remove.mutate()}

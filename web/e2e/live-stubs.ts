@@ -391,13 +391,24 @@ export function recording(
   } satisfies RecordingBrief;
 }
 
-/** A page of `listLiveRecordings` with the numbers of the filter bar, filtered like the server. */
-export function recordingPage(all: readonly RecordingBrief[], url: URL) {
+/**
+ * A page of `listLiveRecordings` with the numbers of the filter bar, filtered like the server:
+ * `ruleId` keeps the rows of one rule (LS-08 `?series=`); the library carries the stacks
+ * `series` of the rules (contract 1.53.0).
+ */
+export function recordingPage(
+  all: readonly RecordingBrief[],
+  url: URL,
+  series: readonly components['schemas']['LiveRecordingSeries'][] = [],
+) {
   const upcoming = url.searchParams.get('view') === 'upcoming';
-  const view = all.filter((row) =>
-    upcoming
-      ? ['scheduled', 'suspended', 'waiting'].includes(row.state)
-      : !['scheduled', 'suspended'].includes(row.state),
+  const ruleId = url.searchParams.get('ruleId');
+  const view = all.filter(
+    (row) =>
+      (ruleId === null || row.ruleId === ruleId) &&
+      (upcoming
+        ? ['scheduled', 'suspended', 'waiting'].includes(row.state)
+        : !['scheduled', 'suspended'].includes(row.state)),
   );
   const states = url.searchParams.getAll('state') as RecordingState[];
   const items = states.length > 0 ? view.filter((row) => states.includes(row.state)) : view;
@@ -416,5 +427,58 @@ export function recordingPage(all: readonly RecordingBrief[], url: URL) {
       incomplete: count(['incomplete']),
       failed: count(['failed']),
     },
+    ...(!upcoming && series.length > 0 && { series: [...series] }),
   } satisfies components['schemas']['LiveRecordingPage'];
+}
+
+// ---- The rules (contract 1.53.0, stage 6) --------------------------------------------------------
+// Made-up series and recurring rules of the active profile for live-rules*.spec.ts (P9, P10); the
+// pages run against these routes, P7 runs them against the server.
+
+type Rule = components['schemas']['LiveRule'];
+
+/** Every action the owning profile has on a series. */
+const RULE_ACTIONS: Rule['actions'] = { edit: true, delete: true, clearEpisodes: true };
+
+/** A rule of the active profile: a series of «Testkanal 1» unless `extra` says otherwise. */
+export function liveRule(id: string, name: string, extra: Partial<Rule> = {}): Rule {
+  return {
+    id,
+    kind: 'series',
+    name,
+    state: 'active',
+    updatedAt: 1_764_000_000_000,
+    actions: RULE_ACTIONS,
+    channelId: 1,
+    channelName: 'Testkanal 1',
+    allChannels: false,
+    preMinutes: 2,
+    postMinutes: 10,
+    tz: 'Europe/Zurich',
+    episodesDetectable: true,
+    firstRunDetectable: true,
+    limitReached: false,
+    counts: { scheduled: 0, recordings: 0, bytes: 0 },
+    ...extra,
+  } satisfies Rule;
+}
+
+/** A page of `listLiveRecordingRules`, filtered by `kind` like the server; without the details. */
+export function rulePage(all: readonly Rule[], url: URL) {
+  const kind = url.searchParams.get('kind');
+  const items = all
+    .filter((rule) => kind === null || rule.kind === kind)
+    .map((rule) => {
+      const listed = { ...rule };
+      delete listed.upcoming;
+      delete listed.skipped;
+      return listed;
+    });
+  const offset = Number(url.searchParams.get('offset') ?? 0);
+  const limit = Number(url.searchParams.get('limit') ?? 50);
+  return {
+    items: items.slice(offset, offset + limit),
+    total: items.length,
+    offset,
+  } satisfies components['schemas']['LiveRulePage'];
 }

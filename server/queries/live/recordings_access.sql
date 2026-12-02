@@ -22,7 +22,8 @@ WHERE r.id = @id AND r.state <> 'deleting'
 -- @target is the own profile or a profile with an age limit of the primary profile. @library 1 is
 -- the recordings (waiting, running and ended), 0 the appointments (scheduled, suspended, waiting).
 -- @states and @kinds are comma-separated filters ('' = all), @q a part of the title; @sort the order
--- (newest: the latest first, in the appointments the next first).
+-- (newest: the latest first, in the appointments the next first); @rule_id '' or the rule of the rows
+-- (stage 6, LS-08 stack of a rule).
 SELECT sqlc.embed(r),
        CAST(CASE CAST(@sort AS TEXT) WHEN 'channel' THEN r.channel_name WHEN 'title' THEN r.title ELSE '' END AS TEXT) AS sort_text,
        CAST(CASE CAST(@sort AS TEXT) WHEN 'oldest' THEN r.core_start WHEN 'size' THEN -r.bytes
@@ -41,6 +42,7 @@ WHERE r.profile_id = @target AND r.state <> 'deleting'
   AND (CAST(@states AS TEXT) = '' OR instr(',' || CAST(@states AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(@kinds AS TEXT) = '' OR instr(',' || CAST(@kinds AS TEXT) || ',', ',' || r.kind || ',') > 0)
   AND (CAST(@q AS TEXT) = '' OR instr(lower(r.title), lower(CAST(@q AS TEXT))) > 0)
+  AND (CAST(@rule_id AS TEXT) = '' OR r.rule_id = CAST(@rule_id AS TEXT))
 ORDER BY sort_text, sort_num, r.core_start DESC, r.id
 LIMIT @lim OFFSET @off;
 
@@ -62,12 +64,14 @@ WHERE r.profile_id = @target AND r.state <> 'deleting'
        OR (CAST(@library AS INTEGER) = 0 AND r.state IN ('scheduled', 'suspended', 'waiting')))
   AND (CAST(@states AS TEXT) = '' OR instr(',' || CAST(@states AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(@kinds AS TEXT) = '' OR instr(',' || CAST(@kinds AS TEXT) || ',', ',' || r.kind || ',') > 0)
-  AND (CAST(@q AS TEXT) = '' OR instr(lower(r.title), lower(CAST(@q AS TEXT))) > 0);
+  AND (CAST(@q AS TEXT) = '' OR instr(lower(r.title), lower(CAST(@q AS TEXT))) > 0)
+  AND (CAST(@rule_id AS TEXT) = '' OR r.rule_id = CAST(@rule_id AS TEXT));
 
 -- name: DvpAgeLimitedProfiles :many
 -- The profiles of the account with an age limit today besides the primary one (LS-14), with the
 -- number and size of the recordings the access rule lets the primary profile reach, and their
--- appointments (only shown with the own right Live-TV of the primary profile).
+-- appointments and, from stage 6, its rules (both only shown with the own right Live-TV of the primary
+-- profile).
 SELECT p.id, p.name, p.accent,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')
@@ -75,7 +79,8 @@ SELECT p.id, p.name, p.accent,
        CAST((SELECT ifnull(sum(r.bytes), 0) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS bytes,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
-             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled
+             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled,
+       CAST((SELECT count(*) FROM live_recording_rules AS lr WHERE lr.profile_id = p.id) AS INTEGER) AS rules
 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
 WHERE p.account_id = @account_id AND p.is_default = 0 AND min(p.max_rating, a.max_rating) < 18
 ORDER BY p.name, p.id;

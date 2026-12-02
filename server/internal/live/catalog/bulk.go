@@ -80,8 +80,13 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 	s.log.WarnContext(ctx, "live channels changed in bulk", "action", req.Action, "channels", len(ids), "changed", res.Changed,
 		"failed", len(res.Errors), "group_id", req.GroupID, "by_filter", req.Filter != nil)
 	if req.Action == model.LiveBulkEnable || req.Action == model.LiveBulkDisable {
+		missing := map[int64]bool{}
+		for _, v := range sel {
+			missing[v.row.ID] = v.row.MissingSince.Valid
+		}
 		for _, id := range changed {
-			s.tellChannel(ChannelChange{ChannelID: id, Enabled: req.Action == model.LiveBulkEnable})
+			on := req.Action == model.LiveBulkEnable
+			s.tellChannel(ChannelChange{ChannelID: id, Enabled: on, Returned: on && !missing[id]})
 		}
 	}
 	if req.Action == model.LiveBulkSetStrategy {

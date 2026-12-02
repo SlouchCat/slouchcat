@@ -12,7 +12,7 @@ import (
 
 const dvpAccess = `-- name: DvpAccess :one
 
-SELECT r.id, r.kind, r.profile_id, r.account_id, r.owner_age_limited, r.channel_id, r.channel_name, r.channel_number, r.rev, r.core_start, r.core_end, r.max_end, r.pre_minutes, r.post_minutes, r.prev_core_start, r.adjusted_at, r.title, r.subtitle, r.description, r.categories, r.year, r.image_key, r.epg_source_id, r.epg_xmltv_id, r.prog_start_utc, r.prog_stop_utc, r.prog_title, r.prog_title_norm, r.prog_subtitle, r.prog_episode_ns, r.prog_episode_onscreen, r.prog_ext_id, r.prog_match_state, r.state, r.fail_reason, r.cancel_reason, r.conflicts, r.acked_warnings, r.expected_bytes, r.bytes, r.files_missing, r.retention_days, r.keep, r.position_ms, r.watched, r.played_at, r.created_at, r.updated_at, r.started_at, r.ended_at, p.name AS owner_name
+SELECT r.id, r.kind, r.profile_id, r.account_id, r.owner_age_limited, r.channel_id, r.channel_name, r.channel_number, r.rev, r.core_start, r.core_end, r.max_end, r.pre_minutes, r.post_minutes, r.prev_core_start, r.adjusted_at, r.title, r.subtitle, r.description, r.categories, r.year, r.image_key, r.epg_source_id, r.epg_xmltv_id, r.prog_start_utc, r.prog_stop_utc, r.prog_title, r.prog_title_norm, r.prog_subtitle, r.prog_episode_ns, r.prog_episode_onscreen, r.prog_ext_id, r.prog_match_state, r.state, r.fail_reason, r.cancel_reason, r.conflicts, r.acked_warnings, r.expected_bytes, r.bytes, r.files_missing, r.retention_days, r.keep, r.position_ms, r.watched, r.played_at, r.created_at, r.updated_at, r.started_at, r.ended_at, r.rule_id, r.rule_key, p.name AS owner_name
 FROM live_recordings AS r
 JOIN profiles AS p ON p.id = r.profile_id
 JOIN accounts AS a ON a.id = p.account_id
@@ -101,6 +101,8 @@ func (q *Queries) DvpAccess(ctx context.Context, arg DvpAccessParams) (DvpAccess
 		&i.LiveRecording.UpdatedAt,
 		&i.LiveRecording.StartedAt,
 		&i.LiveRecording.EndedAt,
+		&i.LiveRecording.RuleID,
+		&i.LiveRecording.RuleKey,
 		&i.OwnerName,
 	)
 	return i, err
@@ -114,7 +116,8 @@ SELECT p.id, p.name, p.accent,
        CAST((SELECT ifnull(sum(r.bytes), 0) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
              AND r.state NOT IN ('scheduled', 'suspended', 'deleting')) AS INTEGER) AS bytes,
        CAST((SELECT count(*) FROM live_recordings AS r WHERE r.profile_id = p.id AND r.owner_age_limited = 1
-             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled
+             AND r.state IN ('scheduled', 'suspended', 'waiting')) AS INTEGER) AS scheduled,
+       CAST((SELECT count(*) FROM live_recording_rules AS lr WHERE lr.profile_id = p.id) AS INTEGER) AS rules
 FROM profiles AS p JOIN accounts AS a ON a.id = p.account_id
 WHERE p.account_id = ?1 AND p.is_default = 0 AND min(p.max_rating, a.max_rating) < 18
 ORDER BY p.name, p.id
@@ -127,11 +130,13 @@ type DvpAgeLimitedProfilesRow struct {
 	Recordings int64
 	Bytes      int64
 	Scheduled  int64
+	Rules      int64
 }
 
 // The profiles of the account with an age limit today besides the primary one (LS-14), with the
 // number and size of the recordings the access rule lets the primary profile reach, and their
-// appointments (only shown with the own right Live-TV of the primary profile).
+// appointments and, from stage 6, its rules (both only shown with the own right Live-TV of the primary
+// profile).
 func (q *Queries) DvpAgeLimitedProfiles(ctx context.Context, accountID int64) ([]DvpAgeLimitedProfilesRow, error) {
 	rows, err := q.db.QueryContext(ctx, dvpAgeLimitedProfiles, accountID)
 	if err != nil {
@@ -148,6 +153,7 @@ func (q *Queries) DvpAgeLimitedProfiles(ctx context.Context, accountID int64) ([
 			&i.Recordings,
 			&i.Bytes,
 			&i.Scheduled,
+			&i.Rules,
 		); err != nil {
 			return nil, err
 		}
@@ -163,7 +169,7 @@ func (q *Queries) DvpAgeLimitedProfiles(ctx context.Context, accountID int64) ([
 }
 
 const dvpList = `-- name: DvpList :many
-SELECT r.id, r.kind, r.profile_id, r.account_id, r.owner_age_limited, r.channel_id, r.channel_name, r.channel_number, r.rev, r.core_start, r.core_end, r.max_end, r.pre_minutes, r.post_minutes, r.prev_core_start, r.adjusted_at, r.title, r.subtitle, r.description, r.categories, r.year, r.image_key, r.epg_source_id, r.epg_xmltv_id, r.prog_start_utc, r.prog_stop_utc, r.prog_title, r.prog_title_norm, r.prog_subtitle, r.prog_episode_ns, r.prog_episode_onscreen, r.prog_ext_id, r.prog_match_state, r.state, r.fail_reason, r.cancel_reason, r.conflicts, r.acked_warnings, r.expected_bytes, r.bytes, r.files_missing, r.retention_days, r.keep, r.position_ms, r.watched, r.played_at, r.created_at, r.updated_at, r.started_at, r.ended_at,
+SELECT r.id, r.kind, r.profile_id, r.account_id, r.owner_age_limited, r.channel_id, r.channel_name, r.channel_number, r.rev, r.core_start, r.core_end, r.max_end, r.pre_minutes, r.post_minutes, r.prev_core_start, r.adjusted_at, r.title, r.subtitle, r.description, r.categories, r.year, r.image_key, r.epg_source_id, r.epg_xmltv_id, r.prog_start_utc, r.prog_stop_utc, r.prog_title, r.prog_title_norm, r.prog_subtitle, r.prog_episode_ns, r.prog_episode_onscreen, r.prog_ext_id, r.prog_match_state, r.state, r.fail_reason, r.cancel_reason, r.conflicts, r.acked_warnings, r.expected_bytes, r.bytes, r.files_missing, r.retention_days, r.keep, r.position_ms, r.watched, r.played_at, r.created_at, r.updated_at, r.started_at, r.ended_at, r.rule_id, r.rule_key,
        CAST(CASE CAST(?1 AS TEXT) WHEN 'channel' THEN r.channel_name WHEN 'title' THEN r.title ELSE '' END AS TEXT) AS sort_text,
        CAST(CASE CAST(?1 AS TEXT) WHEN 'oldest' THEN r.core_start WHEN 'size' THEN -r.bytes
                  WHEN 'expiring' THEN coalesce(r.ended_at + r.retention_days * 86400000, 9223372036854775807)
@@ -181,8 +187,9 @@ WHERE r.profile_id = ?3 AND r.state <> 'deleting'
   AND (CAST(?7 AS TEXT) = '' OR instr(',' || CAST(?7 AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(?8 AS TEXT) = '' OR instr(',' || CAST(?8 AS TEXT) || ',', ',' || r.kind || ',') > 0)
   AND (CAST(?9 AS TEXT) = '' OR instr(lower(r.title), lower(CAST(?9 AS TEXT))) > 0)
+  AND (CAST(?10 AS TEXT) = '' OR r.rule_id = CAST(?10 AS TEXT))
 ORDER BY sort_text, sort_num, r.core_start DESC, r.id
-LIMIT ?11 OFFSET ?10
+LIMIT ?12 OFFSET ?11
 `
 
 type DvpListParams struct {
@@ -195,6 +202,7 @@ type DvpListParams struct {
 	States    string
 	Kinds     string
 	Q         string
+	RuleID    string
 	Off       int64
 	Lim       int64
 }
@@ -209,7 +217,8 @@ type DvpListRow struct {
 // @target is the own profile or a profile with an age limit of the primary profile. @library 1 is
 // the recordings (waiting, running and ended), 0 the appointments (scheduled, suspended, waiting).
 // @states and @kinds are comma-separated filters (” = all), @q a part of the title; @sort the order
-// (newest: the latest first, in the appointments the next first).
+// (newest: the latest first, in the appointments the next first); @rule_id ” or the rule of the rows
+// (stage 6, LS-08 stack of a rule).
 func (q *Queries) DvpList(ctx context.Context, arg DvpListParams) ([]DvpListRow, error) {
 	rows, err := q.db.QueryContext(ctx, dvpList,
 		arg.Sort,
@@ -221,6 +230,7 @@ func (q *Queries) DvpList(ctx context.Context, arg DvpListParams) ([]DvpListRow,
 		arg.States,
 		arg.Kinds,
 		arg.Q,
+		arg.RuleID,
 		arg.Off,
 		arg.Lim,
 	)
@@ -282,6 +292,8 @@ func (q *Queries) DvpList(ctx context.Context, arg DvpListParams) ([]DvpListRow,
 			&i.LiveRecording.UpdatedAt,
 			&i.LiveRecording.StartedAt,
 			&i.LiveRecording.EndedAt,
+			&i.LiveRecording.RuleID,
+			&i.LiveRecording.RuleKey,
 			&i.SortText,
 			&i.SortNum,
 		); err != nil {
@@ -316,6 +328,7 @@ WHERE r.profile_id = ?1 AND r.state <> 'deleting'
   AND (CAST(?6 AS TEXT) = '' OR instr(',' || CAST(?6 AS TEXT) || ',', ',' || r.state || ',') > 0)
   AND (CAST(?7 AS TEXT) = '' OR instr(',' || CAST(?7 AS TEXT) || ',', ',' || r.kind || ',') > 0)
   AND (CAST(?8 AS TEXT) = '' OR instr(lower(r.title), lower(CAST(?8 AS TEXT))) > 0)
+  AND (CAST(?9 AS TEXT) = '' OR r.rule_id = CAST(?9 AS TEXT))
 `
 
 type DvpListCountsParams struct {
@@ -327,6 +340,7 @@ type DvpListCountsParams struct {
 	States    string
 	Kinds     string
 	Q         string
+	RuleID    string
 }
 
 type DvpListCountsRow struct {
@@ -348,6 +362,7 @@ func (q *Queries) DvpListCounts(ctx context.Context, arg DvpListCountsParams) (D
 		arg.States,
 		arg.Kinds,
 		arg.Q,
+		arg.RuleID,
 	)
 	var i DvpListCountsRow
 	err := row.Scan(
@@ -361,7 +376,7 @@ func (q *Queries) DvpListCounts(ctx context.Context, arg DvpListCountsParams) (D
 }
 
 const dvpOwnActive = `-- name: DvpOwnActive :many
-SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at FROM live_recordings
+SELECT id, kind, profile_id, account_id, owner_age_limited, channel_id, channel_name, channel_number, rev, core_start, core_end, max_end, pre_minutes, post_minutes, prev_core_start, adjusted_at, title, subtitle, description, categories, year, image_key, epg_source_id, epg_xmltv_id, prog_start_utc, prog_stop_utc, prog_title, prog_title_norm, prog_subtitle, prog_episode_ns, prog_episode_onscreen, prog_ext_id, prog_match_state, state, fail_reason, cancel_reason, conflicts, acked_warnings, expected_bytes, bytes, files_missing, retention_days, keep, position_ms, watched, played_at, created_at, updated_at, started_at, ended_at, rule_id, rule_key FROM live_recordings
 WHERE profile_id = ?1 AND state IN ('scheduled', 'suspended', 'waiting', 'recording', 'recording_gap')
 ORDER BY core_start, id
 `
@@ -427,6 +442,8 @@ func (q *Queries) DvpOwnActive(ctx context.Context, profileID sql.NullInt64) ([]
 			&i.UpdatedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.RuleID,
+			&i.RuleKey,
 		); err != nil {
 			return nil, err
 		}

@@ -6,6 +6,8 @@
   kein Folgengedächtnis).
 - Nachtrag: 1. Dezember 2026, Marcos Antworten auf die Widersprüche der Stufe 5 (achter Nachtrag zu Frage 37;
   Abschnitt «Nachtrag» am Schluss)
+- Zweiter Nachtrag: 1. Dezember 2026, Stufe 6 «Serien und wiederkehrende Aufnahmen» (Abschnitt «Zweiter Nachtrag»
+  am Schluss)
 - Quelle: Konzept `docs/planning/28-live-tv/` (`11-dvr.md` ganz; `04-architektur.md` T-1, T-2, T-8, T-16, T-17, T-19,
   T-25, T-29, 8.1, 14.8; `07-datenmodell.md` 1.4, 3.1, 3.8 bis 3.11, 4.3, 4.4, 5.1a, 10.1 bis 10.6, 11.2;
   `08-api.md` 2.4, 2.10 bis 2.12, 3.4, 3.5, 3.8; `12-sicherheit.md` A-12, SM-32 bis SM-37, SM-45, SM-46, SM-56, SM-57;
@@ -144,3 +146,54 @@ Was das für diesen ADR heisst:
   mehr (X-7).
 - **Punkt 12:** Die Sofortaufnahme kennt kein `minutes` (X-1); additiv kommen die Meldungsart `live_channel_gone` und
   das Feld des Zählers «Vorladen mangels Platz unterlassen» an der Übersicht (X-3).
+
+## Zweiter Nachtrag: Stufe 6 «Serien und wiederkehrende Aufnahmen» (1. Dezember 2026)
+
+Gebaut auf Grund der Baufreigabe der Stufen 0 bis 6 (dritter Nachtrag zu Frage 37) nach
+`docs/planning/28-live-tv/18-umsetzungsplan.md` 4.9, Zweig `claude/live-tv-serien`, Vertrag 1.53.0 additiv, Migration
+00101. Quellen: `11-dvr.md` 2.1, 2.4, 3.5, 8.2; `07-datenmodell.md` 3.9, 4.3, 10.4; `08-api.md` 2.5, 3.6; `09-epg.md`
+4, 7; `14-oberflaeche.md` 3.6, 3.11, 5.2, 5.3, 5.6, 5.11; Marcos Antworten E-28-41 (a), E-28-43 (B), E-28-52 (a),
+E-28-53 (B). Was Marcos Wort ist, steht mit seiner Nummer; alles andere ist Auslegung der Bau-Session oder Entscheid
+des Koordinators (`docs/dev/CURRENT_STATUS.md`, Stufe 6, Z-1 bis Z-27).
+
+1. **Regeln aus einer gewählten Sendung, nie aus Freitext:** Eine Serie wählt Sendungen mit gleichem normalisiertem
+   Titel auf dem Sender der Sendung oder auf allen für das Profil sichtbaren Sendern (`09` 7.3), eingeschränkt durch
+   Zeitfenster, Wochentage und «nur Erstausstrahlungen» (E-28-53 (B)); eine wiederkehrende Regel plant Sender,
+   Wochentage, lokale Beginnzeit und Dauer 14 Tage voraus. Höchstens 50 geplante Termine je Regel und 100 Regeln je
+   Profil (Auslegungen der Bau-Session).
+2. **Termine über `livetv.dvr.expand`:** eine Jobart, täglich, nach jedem EPG-Abgleich, bei Recht zurück und wenn ein
+   Sender wieder sichtbar wird; beim Anlegen und Ändern direkt. Nie gleichzeitig mit dem Abgleich (Sperre je Regel
+   um die Schreibtransaktion), nur vor Beginn des Vorlaufs, nur mit wirksamem Recht «Aufnahmen».
+3. **Schlüssel ohne Sender, mit Startminute:** `ext:` oder `ns:` je Quelle bei zuverlässiger Folge, sonst
+   `t:<Titelprüfsumme>:<lokales Datum>T<Startminute mit Versatz>`, wiederkehrend `d:<Datum>`. Die Startminute folgt
+   Marcos Entscheid E-28-52 (a) (jede passende Ausstrahlung); `07` 3.9 nannte nur das Datum und `11` 2.1 den Sender
+   (beides an Marco gemeldet). Der Abgleich setzt den Schlüssel bei einer Verschiebung in derselben Transaktion neu.
+4. **Folgengedächtnis:** nur fertige Aufnahmen mit Stufe A oder B (C und D nur mit dem Schalter der Regel), Vergleich
+   profilweit mit eigenen Terminen und Aufnahmen, nie mit Bibliothek oder EPG. Ohne Folgenkennung jede passende
+   Ausstrahlung mit «Folgen nicht erkennbar» (E-28-52 (a)). Endet ein Termin `failed` oder `incomplete`, wird sein
+   Schlüssel frei und eine spätere Ausstrahlung geplant.
+5. **Auslassen gilt für die Ausstrahlung:** Der Termin bleibt `cancelled`/`skipped` bis zu seinem Ende und folgt einer
+   Verschiebung; ein Löschen ohne `skip` wirkt gleich, damit ältere Apps ihn nicht zurückholen.
+6. **«Behalte die letzten N»** (benannte Ausnahme A-4): älteste nach Sendebeginn, nur `completed` und `incomplete`
+   ohne «immer behalten», nie Laufendes, Wartendes oder gerade Abgespieltes; gelöscht wird nur über `deleting` und den
+   bestehenden Purge (Regel 13: keine neue Stelle in `sites.txt`). Beim Zusammenführen zweier gleicher Regeln gilt das
+   grosszügigere N (Sicherheits-Review M-2); «Regel beenden und Aufnahmen löschen» lässt «immer behalten» stehen.
+7. **Zeitzone:** Die Regel speichert die Zone des Servers beim Anlegen, auch bei einer Serie; Frühlingslücke 03:00
+   mit `dst_gap`, Herbst die erste Stunde. Die Zonendaten sind ins Programm eingebaut (`time/tzdata`).
+8. **Hauptprofil nur lesend** (E-28-43 (B)): Regeln eines Profils mit heutiger Altersgrenze nur mit eigenem
+   «Live-TV», ohne Aktion, nur Termine und Zahlen aus der Zeit mit Altersgrenze; jede Änderung ist dasselbe 404 wie
+   eine unbekannte Regel. A-12 gilt nicht für Regeln. Entzug von «Aufnahmen» lässt Regeln ruhen (E-28-41 (a)), Rückgabe
+   plant sofort.
+9. **Senderpflege:** Zusammenführen verschiebt oder vereinigt Regeln, ein gelöschter Sender setzt sie auf
+   `channel_gone` («alle Sender» bleibt aktiv), auf deaktivierten oder verschwundenen Sendern bleiben Regeln und Termine
+   (DR-16, Entscheid des Koordinators zu Z-17).
+10. **`epg.db` unverändert:** `is_rerun` gibt es seit Stufe 2; die Ankündigung einer neuen `user_version` in `18` 4.9
+    ist überholt.
+11. **Nicht gebaut** (kein Vertrag oder keine Bedienung im Konzept, an Marco gemeldet): Pausieren einer Regel, das
+    Abzeichen «Serie geplant» im Raster, Zahl der geplanten Aufnahmen und Erinnerungen je Sender in der Verwaltung.
+12. **Vertrag 1.53.0 additiv:** sieben Operationen unter `/live/rules`, `programmeRef` am Termin für «Zur Sendung», neue
+    Gründe `no_end` und `by_profile`, 422 `too_many_rules`, 409 `rule_exists`; alle neuen Felder freiwillig.
+
+**Verworfen:** Suchwort-, Personen- und Freitextregeln (AK-L-178, Regel 11); «höchstens eine je Tag» (E-28-52 (b));
+Schalter «Folgen nicht doppelt» und Ende der Wiederholung (Variante (C)); Vergleich mit der Bibliothek; eine neue
+Meldungsart für Regeln (bestehende Arten genügen, Löschen durch N meldet sich nicht).

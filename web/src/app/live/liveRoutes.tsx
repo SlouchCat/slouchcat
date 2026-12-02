@@ -5,6 +5,7 @@ import {
   validateLiveProgrammeSearch,
 } from '@/features/live/guideSearch';
 import { validateLiveRecordingsSearch } from '@/features/live/recordings/search';
+import { validateLiveScheduledSearch } from '@/features/live/rules/search';
 import { validateLiveChannelsSearch, validateLiveWatchSearch } from '@/features/live/search';
 import { loadSpatialNavigation } from '@/ui';
 
@@ -112,6 +113,8 @@ export function liveRoutes<TParent extends AnyRoute>(parent: TParent) {
   const scheduled = createRoute({
     getParentRoute: () => parent,
     path: '/live/scheduled',
+    // The tab «Serien» or «Wiederkehrend» (stage 6); anything else is dropped.
+    validateSearch: validateLiveScheduledSearch,
     component: lazyRouteComponent(
       () => import('@/features/live/recordings/ScheduledPage'),
       'ScheduledPage',

@@ -6,9 +6,11 @@
 
 -- name: DvcToReconcile :many
 -- Every appointment and running recording with a programme reference, by channel and start: the
--- run reads the programmes of each channel once.
+-- run reads the programmes of each channel once. Stage 6 (RD-09): an appointment of a rule the
+-- profile left out too, so its key follows a moved programme and the airing stays left out.
 SELECT * FROM live_recordings
-WHERE state IN ('scheduled', 'waiting', 'recording', 'recording_gap')
+WHERE (state IN ('scheduled', 'waiting', 'recording', 'recording_gap')
+       OR (kind = 'rule' AND state = 'cancelled' AND cancel_reason = 'skipped'))
   AND channel_id IS NOT NULL AND prog_start_utc IS NOT NULL AND prog_title_norm IS NOT NULL
 ORDER BY channel_id, prog_start_utc, id;
 
@@ -50,9 +52,41 @@ DELETE FROM live_recordings WHERE id = @id AND rev = @rev AND state = 'scheduled
 
 -- name: GuideOwnRecording :one
 -- The recording of the profile of one programme (LiveProgramme.mine): the reference stores the start
--- as the guide shows it, like the reminders (GuideOpenReminderID).
-SELECT id, state FROM live_recordings
+-- as the guide shows it, like the reminders (GuideOpenReminderID). Stage 6: an appointment of a rule
+-- is one too, with its rule (mine.ruleId).
+SELECT id, state, rule_id FROM live_recordings
 WHERE profile_id = @profile_id AND channel_id = @channel_id AND prog_start_utc = @start_utc
-  AND prog_title_norm = @title_norm AND kind = 'single' AND state NOT IN ('cancelled', 'deleting')
+  AND prog_title_norm = @title_norm AND kind IN ('single', 'rule') AND state NOT IN ('cancelled', 'deleting')
 ORDER BY created_at DESC, id
 LIMIT 1;
+
+-- Stage 6 (11 2.1 RD-09, plan of stage 6 review M-5): the key of a moved appointment of a rule.
+
+-- name: DvcRuleKeyHolder :one
+-- The other row of the rule that holds the key a moved appointment of the rule takes.
+SELECT * FROM live_recordings WHERE rule_id = @rule_id AND rule_key = @rule_key AND id <> @id;
+
+-- name: DvcSetRuleKey :execrows
+-- The moved appointment takes the key of its new start, in the transaction of the move; so does a
+-- left out one.
+UPDATE live_recordings SET rule_key = @rule_key
+WHERE id = @id AND kind = 'rule' AND (state = 'scheduled' OR (state = 'cancelled' AND cancel_reason = 'skipped'));
+
+-- name: DvcMoveSkipped :execrows
+-- A left out appointment of a rule follows its moved programme like DvcMove, so it stands until the
+-- end of the airing (07 3.9, W-17); the planner has nothing of it, nobody is told.
+UPDATE live_recordings
+SET core_start = @core_start, core_end = @core_end, prog_start_utc = @core_start, prog_stop_utc = sqlc.narg('prog_stop_utc'),
+    prog_title = @prog_title, prog_title_norm = @prog_title_norm, prog_subtitle = sqlc.narg('prog_subtitle'),
+    prog_episode_ns = sqlc.narg('prog_episode_ns'), prog_episode_onscreen = sqlc.narg('prog_episode_onscreen'),
+    prog_ext_id = sqlc.narg('prog_ext_id'), prog_match_state = 'moved_auto', rev = rev + 1, updated_at = @now
+WHERE id = @id AND rev = @rev AND kind = 'rule' AND state = 'cancelled' AND cancel_reason = 'skipped';
+
+-- name: DvcCancelRuleDouble :execrows
+-- Of two appointments of a rule with one key the younger goes, cancelled with the reason merged like
+-- a double of a merge (rev + 1); expand removes the row once its time is over. A null key keeps its
+-- own, else it hands it back (r:<id>).
+UPDATE live_recordings
+SET state = 'cancelled', cancel_reason = 'merged', rule_key = coalesce(sqlc.narg('rule_key'), rule_key),
+    updated_at = @now, ended_at = @now, rev = rev + 1
+WHERE id = @id AND rev = @rev AND kind = 'rule' AND state IN ('scheduled', 'suspended');

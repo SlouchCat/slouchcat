@@ -41,6 +41,14 @@
   max-width: 40rem;
 }
 
+/* The episodes of one rule (LS-08 `?series=`): the way back, the title with the number, «Behalte». */
+.seriesHead {
+  display: grid;
+  justify-items: start;
+  gap: var(--sc-space-2);
+  max-width: var(--sc-size-content-max);
+}
+
 /* Filter, order and «Auswählen» on one line while there is room. */
 .tools {
   display: flex;
@@ -101,6 +109,17 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
+/* LS-09 «Herkunft»: the way to the rule on LS-11, a link in the text of the facts. */
+.originLink {
+  color: var(--sc-color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.originLink:hover {
+  text-decoration-thickness: 2px;
+}
+
 .muted {
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
@@ -134,4 +153,56 @@
   display: grid;
   gap: var(--sc-space-4);
   min-width: 0;
+}
+
+/* LS-11: the body of a tab, the days or the rules one below the other as on the page itself (a
+   flex column: a grid track would grow to the least width of a table and widen the page). The
+   tables of the days keep their columns in line (`fixed`); 60rem leave the title its room beside
+   the fixed columns, below that the table scrolls in its frame (at 768 px beside the side bar
+   the title had no width left). */
+.tabBody {
+  --sc-table-fixed-min-width: 60rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-8);
+  min-width: 0;
+}
+
+/* LD-01 «Stattdessen die Serie aufnehmen»: a way to another dialog, written as a link like
+   TextLink (underlined in the accent), not as a quiet button (design review N8). */
+.insteadLink button {
+  min-height: auto;
+  padding: 0;
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+  text-decoration: underline;
+  text-decoration-color: var(--sc-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+@media (hover: hover) {
+  .insteadLink button:hover {
+    background-color: transparent;
+    color: var(--sc-accent);
+  }
+}
+
+/* LS-08: the edge of a stack behind its picture, as in the mockup (vbr-stk): a second card a
+   little narrower and higher, so a stack reads as several recordings. */
+.stackCell {
+  position: relative;
+  isolation: isolate;
+}
+
+.stackCell::before {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: calc(-1 * var(--sc-space-2));
+  inset-inline: var(--sc-space-3);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-3);
+  content: '';
 }

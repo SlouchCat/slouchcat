@@ -210,6 +210,9 @@ type Options struct {
 	ProfileLiveUsage     ProfileLiveUsageService
 	LiveRecordingStorage LiveRecordingStorageService
 	LiveRecordingAdmin   LiveRecordingAdmin
+	// The rules of stage 6 (contract 1.53.0): series and recurring recordings; a nil service
+	// answers 501 on its operations.
+	LiveRules LiveRuleService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

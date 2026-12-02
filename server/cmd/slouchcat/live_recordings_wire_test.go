@@ -206,14 +206,16 @@ func TestNewLiveTVWiresTheRecordings(t *testing.T) {
 	if n := o.FieldByName("Notifier"); !n.IsNil() && n.Elem().IsNil() {
 		t.Error("the recording service has a nil notifier in its interface (dvr.ServiceOptions.Notifier)")
 	}
-	// The stream management, the mapping of the guide and the recordings hear a channel change.
+	// The stream management, the mapping of the guide, the recordings and (stage 6) the rules hear a
+	// channel change.
 	fns := reflect.ValueOf(lt.manage).Elem().FieldByName("chanFns")
-	gone := false
+	gone, returned := false, false
 	for i := range fns.Len() {
 		gone = gone || same(fns.Index(i), liveChannelGone(nil))
+		returned = returned || same(fns.Index(i), liveChannelReturned(nil, nil))
 	}
-	if fns.Len() != 3 || !gone {
-		t.Errorf("%d listeners of a channel change, want 3 with liveChannelGone of the recordings", fns.Len())
+	if fns.Len() != 4 || !gone || !returned {
+		t.Errorf("%d listeners of a channel change, want 4 with liveChannelGone and liveChannelReturned", fns.Len())
 	}
 	a := reflect.ValueOf(authSvc).Elem()
 	for _, f := range []string{"liveRecordChanged", "liveProfileDeleting", "liveAccountDeleting", "profilePinReplaced"} {

@@ -160,6 +160,13 @@ UPDATE live_recordings SET conflicts = @conflicts WHERE id = @id AND state <> 'd
 -- A cancelled appointment without data goes at once (11 3.6).
 DELETE FROM live_recordings WHERE id = @id AND state IN ('scheduled', 'suspended');
 
+-- name: DvpSkipAppointment :execrows
+-- An appointment of a rule the profile left out (deleteLiveRecording, with or without skip;
+-- interpretation Z-7): it stays as cancelled (skipped) until its time is over, so expand does not
+-- plan it again (07 9, W-17); expand removes it afterwards.
+UPDATE live_recordings SET state = 'cancelled', cancel_reason = 'skipped', rev = rev + 1, updated_at = @now
+WHERE id = @id AND kind = 'rule' AND state IN ('scheduled', 'suspended');
+
 -- name: DvpMarkDeleting :execrows
 -- The deletion of a recording (07 10.5 step 1): never a running one; the files go with the purge.
 UPDATE live_recordings SET state = 'deleting', rev = rev + 1, updated_at = @now

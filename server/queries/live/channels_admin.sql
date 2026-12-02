@@ -44,6 +44,11 @@ SELECT field FROM live_channel_locks WHERE channel_id = ? ORDER BY field;
 -- name: CountLiveChannelFavorites :one
 SELECT count(*) FROM live_favorites WHERE channel_id = ?;
 
+-- name: CountLiveChannelRules :one
+-- Stage 6 (LA-06, X-5): the recording rules of all profiles on the channel, a number only; a series
+-- on all channels has no channel.
+SELECT count(*) FROM live_recording_rules WHERE channel_id = ?;
+
 -- name: LockLiveChannelField :exec
 INSERT INTO live_channel_locks (channel_id, field, locked_at) VALUES (@channel_id, @field, @now)
 ON CONFLICT (channel_id, field) DO NOTHING;

@@ -104,7 +104,7 @@ data class LiveDayRoute(val channelId: Long)
 data object LiveRemindersRoute
 
 /** The pages of the area with the chip row: a tab replaces them ([com.slouchcat.app.mobile.shell.Navigator.openTab]). */
-val LIVE_AREA: Set<KClass<*>> = setOf(LiveStartRoute::class, LiveChannelsRoute::class, LiveFavoritesRoute::class, LiveGuideRoute::class, LiveRemindersRoute::class, LiveRecordingsRoute::class, LiveScheduledRoute::class)
+val LIVE_AREA: Set<KClass<*>> = setOf(LiveStartRoute::class, LiveChannelsRoute::class, LiveFavoritesRoute::class, LiveGuideRoute::class, LiveRemindersRoute::class, LiveRecordingsRoute::class, LiveScheduledRoute::class, LiveRulesRoute::class)
 
 /** Every page of Live-TV: the media entry is marked on each of them. */
-val LIVE_ROUTES: Set<KClass<*>> = LIVE_AREA + LIVE_RECORDING_ROUTES + setOf(LiveWatchRoute::class, LiveSearchRoute::class, LiveProgrammeRoute::class, LiveDayRoute::class)
+val LIVE_ROUTES: Set<KClass<*>> = LIVE_AREA + LIVE_RECORDING_ROUTES + LIVE_RULE_ROUTES + setOf(LiveWatchRoute::class, LiveSearchRoute::class, LiveProgrammeRoute::class, LiveDayRoute::class)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateLiveRecordingsSearch } from './search';
+import { seriesPath, validateLiveRecordingsSearch } from './search';
 
 describe('validateLiveRecordingsSearch', () => {
   it('keeps a known filter and order', () => {
@@ -15,5 +15,21 @@ describe('validateLiveRecordingsSearch', () => {
       {},
     );
     expect(validateLiveRecordingsSearch({ state: ['failed'] })).toEqual({});
+  });
+
+  it('keeps the rule of `?series=` only as an id', () => {
+    const id = '01JD0000000000000000000S01';
+    expect(validateLiveRecordingsSearch({ series: id, sort: 'title' })).toEqual({
+      series: id,
+      sort: 'title',
+    });
+    expect(validateLiveRecordingsSearch({ series: 'Testserie Beta' })).toEqual({});
+    expect(validateLiveRecordingsSearch({ series: id.toLowerCase() })).toEqual({});
+  });
+
+  it('writes the address of the episodes of a rule', () => {
+    expect(seriesPath('01JD0000000000000000000S01')).toBe(
+      '/live/recordings?series=01JD0000000000000000000S01',
+    );
   });
 });

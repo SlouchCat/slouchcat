@@ -68,3 +68,13 @@ export const FilmsStarted: Story = {
     progress: { percent: 33, label: '1 von 3 gesehen' },
   },
 };
+
+/** The recordings of a series in live TV (concept 28, LS-08): 16:9, the number in the name. */
+export const WideRecordings: Story = {
+  args: {
+    shape: 'wide',
+    posterUrl: undefined,
+    name: 'Testserie Beta · 6 Folgen',
+    caption: 'Behalte die letzten 10 Folgen',
+  },
+};

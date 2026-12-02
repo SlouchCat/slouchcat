@@ -59,7 +59,9 @@ function episodeText(t: TFunction, episode: LiveProgramme['episode']): string | 
  * the right «Aufnahmen» (stage 5) «Aufnehmen» opens LD-01 where the server offers it
  * (`actions.record`); a planned recording shows «Aufnahme geplant» (LD-01 to change it), a running
  * one «Nimmt auf» with the way to it and «Aufnahme beenden» (LD-06), and a recorded programme that
- * is over links to the recording. No age rating (E-28-28 (A)).
+ * is over links to the recording. Stage 6: «Serie aufnehmen» opens LD-02 only where the server
+ * offers it (`actions.recordSeries`, AK-L-192); the own series of the programme (`mine.ruleId`) is
+ * «Serie geplant» and opens LD-02 to change it. No age rating (E-28-28 (A)).
  */
 export function LiveProgrammePage() {
   const { t, i18n } = useTranslation();
@@ -130,6 +132,10 @@ export function LiveProgrammePage() {
   const recordingPlanned = isPlannedState(recordingState);
   const canRecord =
     recordRight && data?.actions.record === true && !recordingRuns && !recordingPlanned;
+  // The own series of this programme (contract 1.53.0 `mine.ruleId`), else the offer of the server.
+  const ruleId = recordRight ? data?.mine?.ruleId : undefined;
+  const canRecordSeries =
+    recordRight && ruleId === undefined && data?.actions.recordSeries === true;
   const facts: [string, string][] = [];
   if (episode) facts.push([t('live.programme.episode'), episode]);
   if (data?.year !== undefined) facts.push([t('live.programme.year'), String(data.year)]);
@@ -303,6 +309,33 @@ export function LiveProgrammePage() {
                         focusKey="live-programme-record-stop"
                       />
                     </>
+                  )}
+                  {canRecordSeries && (
+                    <RoundAction
+                      icon="recordSeries"
+                      label={t('live.rec.series')}
+                      onPress={() =>
+                        record.series({
+                          ref: data.ref,
+                          title: data.title,
+                          subtitle: data.subtitle,
+                          start: data.start,
+                          stop: data.stop,
+                          channelName: data.channel.name,
+                        })
+                      }
+                      focusKey="live-programme-series"
+                    />
+                  )}
+                  {ruleId !== undefined && (
+                    <RoundAction
+                      icon="recordSeries"
+                      label={t('live.rec.seriesPlanned')}
+                      aria-label={t('live.rec.seriesPlannedLabel')}
+                      pressed
+                      onPress={() => void record.changeSeries(ruleId)}
+                      focusKey="live-programme-series"
+                    />
                   )}
                   <RoundAction
                     icon="list"

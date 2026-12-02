@@ -129,6 +129,8 @@ class LiveTvFeature(
     private val recordings: (AppGraph) -> LiveRecordingRepository = { graph -> ApiLiveRecordingRepository(graph.api, graph.http) },
     /** Stage 5: the live sessions of kind `recording` (LS-10). */
     private val recordingServer: (AppGraph) -> RecordingServer = { graph -> ApiRecordingServer(graph.api, graph.http) { graph.session.server } },
+    /** Stage 6: the series and recurring rules of the profile (contract 1.53.0). */
+    private val rules: (AppGraph) -> com.slouchcat.core.media.data.LiveRuleRepository = { graph -> com.slouchcat.core.media.data.ApiLiveRuleRepository(graph.api, graph.http) },
     /** The capabilities in TS (T-14); tests bring fixed ones. */
     private val capabilities: (Context, AppGraph) -> suspend () -> PlaybackCapabilities? = { context, _ ->
         {
@@ -153,6 +155,10 @@ class LiveTvFeature(
     }
 
     private fun recordingsOf(graph: AppGraph): LiveRecordingRepository = recordingRepositories.getOrPut(graph) { recordings(graph) }
+
+    private val ruleRepositories = Collections.synchronizedMap(WeakHashMap<AppGraph, com.slouchcat.core.media.data.LiveRuleRepository>())
+
+    private fun rulesOf(graph: AppGraph): com.slouchcat.core.media.data.LiveRuleRepository = ruleRepositories.getOrPut(graph) { rules(graph) }
 
     /** The right and, since stage 2, whether the server has the programme guide (`LiveHome.epgAvailable`). */
     fun accessOf(graph: AppGraph): LiveAccess = accesses.getOrPut(graph) {
@@ -285,13 +291,15 @@ class LiveTvFeature(
          */
         val sheet: @Composable (String?, SnackbarHostState, () -> Unit) -> Unit = { ref, snackbar, close ->
             val plans = viewModel(key = "live-sheet-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
+            val rulePlans = viewModel(key = "live-sheet-rules") { LiveRulePlannerModel(graph.session, rulesOf(graph), recordingsOf(graph)) }
             recordingMessages(plans.messages, toProfiles, snackbar)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
             if (ref != null) {
                 ProgrammeSheetHost(graph, repository(graph), ref, snackbar, close, onWatch = { watch(it, LiveZapList.All) }, onDetails = details, onChannel = channelProgramme, onRecord = { programme, mark ->
-                    if (!plans.onRecord(programme, mark)) toRecording(mark)
+                    if (!plans.onRecord(programme, mark, rulePlans)) toRecording(mark)
                 })
             }
-            PlanSheetHost(app, repository(graph), plans.planner)
+            RulePlanSheetHost(app, repository(graph), plans.planner, rulePlans)
         }
 
         composable<LiveStartRoute> {
@@ -429,6 +437,8 @@ class LiveTvFeature(
             val vm = viewModel { LiveProgrammeViewModel(graph.session, repository(graph), route.ref) }
             val plans = viewModel(key = "live-programme-planner") { LivePlannerModel(graph.session, recordingsOf(graph)) }
             plans.saved = vm::retry
+            val rulePlans = viewModel(key = "live-programme-rules") { LiveRulePlannerModel(graph.session, rulesOf(graph), recordingsOf(graph)) }
+            rulePlans.saved = vm::retry
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
             val state by vm.state.collectAsStateWithLifecycle()
             val lead by vm.lead.collectAsStateWithLifecycle()
@@ -451,13 +461,15 @@ class LiveTvFeature(
                     override fun onMenu(ref: String) { menu = ref }
                     override fun onGuide() = navigator.openTab(LiveGuideRoute, LIVE_AREA)
                     override fun onRecord(programme: LiveProgramme, mark: LiveRecordMark) {
-                        if (!plans.onRecord(programme, mark)) toRecording(mark)
+                        if (!plans.onRecord(programme, mark, rulePlans)) toRecording(mark)
                     }
+                    override fun onSeries(programme: LiveProgramme, mark: com.slouchcat.core.browse.live.LiveSeriesMark) = rulePlans.onSeries(programme, mark)
                 },
                 snackbar = snackbar,
             )
             recordingMessages(plans.messages, toProfiles, snackbar)
-            PlanSheetHost(app, repository(graph), plans.planner)
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
+            RulePlanSheetHost(app, repository(graph), plans.planner, rulePlans)
             sheet(menu, snackbar) { menu = null }
         }
         composable<LiveDayRoute> { entry ->
@@ -486,7 +498,9 @@ class LiveTvFeature(
                 snackbar = snackbar,
             )
             recordingMessages(plans.messages, toProfiles, snackbar)
-            PlanSheetHost(app, repository(graph), plans.planner)
+            val rulePlans = viewModel(key = "live-day-rules") { LiveRulePlannerModel(graph.session, rulesOf(graph), recordingsOf(graph)) }
+            RuleMessages(rulePlans.messages, toProfiles, snackbar)
+            RulePlanSheetHost(app, repository(graph), plans.planner, rulePlans)
             sheet(menu, snackbar) { menu = null }
         }
         composable<LiveRemindersRoute> {
@@ -512,7 +526,9 @@ class LiveTvFeature(
         }
         composable<LiveWatchRoute> { entry -> PlayerPage(app, entry.toRoute()) }
         // Stage 5: the recordings (LS-08 to LS-12, LS-14) and their player (LS-10).
-        recordingPages(app, repository(graph), recordingsOf(graph), recordingAccess, guide = { access.guide.collectAsStateWithLifecycle().value }, tab = tab)
+        recordingPages(app, repository(graph), recordingsOf(graph), recordingAccess, guide = { access.guide.collectAsStateWithLifecycle().value }, tab = tab, rules = rulesOf(graph))
+        // Stage 6: the tabs «Serien» and «Wiederkehrend» of LS-11 and the list of one stack of LS-08.
+        rulePages(app, repository(graph), recordingsOf(graph), rulesOf(graph), recordingAccess, guide = { access.guide.collectAsStateWithLifecycle().value }, tab = tab)
         composable<LiveRecordingPlayRoute> { entry -> RecordingPlayerPage(app, entry.toRoute()) }
     }
 

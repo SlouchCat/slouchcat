@@ -96,6 +96,7 @@ import com.slouchcat.core.media.data.LiveZapList
 import com.slouchcat.core.strings.R
 import com.slouchcat.core.browse.live.LiveRecordMark
 import com.slouchcat.core.browse.live.recordMark
+import com.slouchcat.core.browse.live.seriesMark
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import java.time.LocalDate
@@ -316,6 +317,9 @@ interface LiveProgrammeEvents : ProgrammeActions {
 
     /** «Zum Programm» from a programme that is gone. */
     fun onGuide()
+
+    /** Stage 6: «Serie aufnehmen» (LD-02) or «Serie geplant» (LD-02 to change the own rule), as [mark] names it. */
+    fun onSeries(programme: LiveProgramme, mark: com.slouchcat.core.browse.live.LiveSeriesMark) = Unit
 }
 
 /** Test tags of LS-06. */
@@ -432,11 +436,19 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
             val reminded = programme.mine?.reminderId != null
             // At a large font two per row, so «Aufnehmen» never breaks inside the word (review N2).
             val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_ACTIONS_FONT
+            // Stage 6: four or more on a phone stand two per row, so «Senderprogramm» never breaks (review M4).
+            val count = listOf(programme.actions.watch, programme.actions.remind || reminded, recordMarkText(programme.recordMark()) != null, programme.seriesMark() != com.slouchcat.core.browse.live.LiveSeriesMark.None, true).count { it }
+            val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < WIDE_ACTIONS_DP
             FlowRow(
                 Modifier.padding(horizontal = gutter(), vertical = 14.dp).widthIn(max = PICTURE_MAX).fillMaxWidth().testTag(LiveProgrammeKeys.ACTIONS),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = if (large) 2 else Int.MAX_VALUE,
+                // At the largest fonts on a phone one per row: «Senderprogramm» is one word (re-check (2)).
+                maxItemsInEachRow = when {
+                    narrow && androidx.compose.ui.platform.LocalDensity.current.fontScale >= HUGE_ACTIONS_FONT -> 1
+                    large || (narrow && count >= 4) -> 2
+                    else -> Int.MAX_VALUE
+                },
             ) {
                 if (programme.actions.watch) {
                     RoundAction(SlouchcatIcon.Play.vector, stringResource(R.string.live_reminder_switchOn), on = false, onClick = { events.onWatch(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.WATCH))
@@ -455,6 +467,8 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
                 recordMarkText(mark)?.let { text ->
                     RoundAction(RecordingIcons.Record, text, on = mark is LiveRecordMark.Planned || mark is LiveRecordMark.Recording, enabled = !busy, onClick = { events.onRecord(programme, mark) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.RECORD))
                 }
+                // Stage 6: «Serie aufnehmen» only with `actions.recordSeries`, «Serie geplant» filled (`14` 3.6, Z-19).
+                SeriesAction(programme, busy, events::onSeries, Modifier.weight(1f))
                 RoundAction(SlouchcatIcon.List.vector, stringResource(R.string.live_programme_channelProgramme), on = false, onClick = { events.onChannelProgramme(programme.channel) }, modifier = Modifier.weight(1f).testTag(ProgrammeKeys.CHANNEL))
             }
         }
@@ -486,7 +500,7 @@ private fun ProgrammeContent(programme: LiveProgramme, lead: LiveReminderLead?, 
 
 /** A round action of the details (`hp-ra`): the symbol in a circle, its name below; [on] filled. */
 @Composable
-internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -494,7 +508,7 @@ internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = label
+                contentDescription = spoken
                 if (on) selected = true
             }
             .padding(vertical = 6.dp),
@@ -806,6 +820,12 @@ private fun LeadSheet(reminder: LiveReminder, onSave: (LiveReminderLead) -> Unit
         }
     }
 }
+
+/** From this font scale on a phone the round actions of LS-06 stand one per row. */
+private const val HUGE_ACTIONS_FONT = 1.7f
+
+/** Narrower than this (a phone), four round actions of LS-06 stand two per row. */
+private const val WIDE_ACTIONS_DP = 600
 
 /** From this font scale the round actions of LS-06 stand two per row. */
 private const val LARGE_ACTIONS_FONT = 1.3f

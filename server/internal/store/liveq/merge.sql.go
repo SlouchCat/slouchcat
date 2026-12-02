@@ -75,6 +75,16 @@ func (q *Queries) CountLiveMergeRecording(ctx context.Context, channelID sql.Nul
 	return count, err
 }
 
+const deleteLiveMergeRule = `-- name: DeleteLiveMergeRule :exec
+DELETE FROM live_recording_rules WHERE id = ?1
+`
+
+// Its episode memory goes with it (CASCADE); its rows belong to the rule that stays already.
+func (q *Queries) DeleteLiveMergeRule(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteLiveMergeRule, id)
+	return err
+}
+
 const dropLiveMergeReminders = `-- name: DropLiveMergeReminders :exec
 UPDATE live_reminders SET state = 'dropped', prog_match_state = 'missing', updated_at = ?1
 WHERE channel_id = ?2 AND state = 'planned'
@@ -89,6 +99,43 @@ type DropLiveMergeRemindersParams struct {
 // stays, so this one is dropped without a message.
 func (q *Queries) DropLiveMergeReminders(ctx context.Context, arg DropLiveMergeRemindersParams) error {
 	_, err := q.db.ExecContext(ctx, dropLiveMergeReminders, arg.Now, arg.FromChannel)
+	return err
+}
+
+const dropLiveMergeRuleDouble = `-- name: DropLiveMergeRuleDouble :exec
+UPDATE live_recordings
+SET rule_key = 'r:' || id,
+    state = CASE WHEN state IN ('scheduled', 'suspended') THEN 'cancelled' ELSE state END,
+    cancel_reason = CASE WHEN state IN ('scheduled', 'suspended') THEN 'merged' ELSE cancel_reason END,
+    ended_at = CASE WHEN state IN ('scheduled', 'suspended') THEN ?1 ELSE ended_at END,
+    rev = rev + 1, updated_at = ?1
+WHERE id = ?2 AND kind = 'rule'
+`
+
+type DropLiveMergeRuleDoubleParams struct {
+	Now int64
+	ID  string
+}
+
+// The younger of two rows with one key gives it back; an appointment is cancelled (merged).
+func (q *Queries) DropLiveMergeRuleDouble(ctx context.Context, arg DropLiveMergeRuleDoubleParams) error {
+	_, err := q.db.ExecContext(ctx, dropLiveMergeRuleDouble, arg.Now, arg.ID)
+	return err
+}
+
+const endLiveTombstoneRules = `-- name: EndLiveTombstoneRules :exec
+UPDATE live_recording_rules SET state = 'channel_gone', updated_at = max(CAST(?1 AS INTEGER), updated_at + 1)
+WHERE channel_id = ?2 AND state <> 'channel_gone'
+`
+
+type EndLiveTombstoneRulesParams struct {
+	Now       int64
+	ChannelID sql.NullInt64
+}
+
+// In the transaction of the tombstone, after its appointments were cancelled.
+func (q *Queries) EndLiveTombstoneRules(ctx context.Context, arg EndLiveTombstoneRulesParams) error {
+	_, err := q.db.ExecContext(ctx, endLiveTombstoneRules, arg.Now, arg.ChannelID)
 	return err
 }
 
@@ -315,6 +362,121 @@ func (q *Queries) ListLiveMergeRecordings(ctx context.Context, channelID sql.Nul
 	return items, nil
 }
 
+const listLiveMergeRuleDoubles = `-- name: ListLiveMergeRuleDoubles :many
+SELECT g.id AS gone_row, g.state AS gone_state, g.created_at AS gone_created_at,
+       s.id AS stay_row, s.state AS stay_state, s.created_at AS stay_created_at
+FROM live_recordings g
+JOIN live_recordings s ON s.rule_id = ?1 AND s.rule_key = g.rule_key
+WHERE g.rule_id = ?2
+ORDER BY g.id
+`
+
+type ListLiveMergeRuleDoublesParams struct {
+	StayRule sql.NullString
+	GoneRule sql.NullString
+}
+
+type ListLiveMergeRuleDoublesRow struct {
+	GoneRow       string
+	GoneState     string
+	GoneCreatedAt int64
+	StayRow       string
+	StayState     string
+	StayCreatedAt int64
+}
+
+// The rows of the rule that goes whose key the rule that stays has too.
+func (q *Queries) ListLiveMergeRuleDoubles(ctx context.Context, arg ListLiveMergeRuleDoublesParams) ([]ListLiveMergeRuleDoublesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveMergeRuleDoubles, arg.StayRule, arg.GoneRule)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveMergeRuleDoublesRow{}
+	for rows.Next() {
+		var i ListLiveMergeRuleDoublesRow
+		if err := rows.Scan(
+			&i.GoneRow,
+			&i.GoneState,
+			&i.GoneCreatedAt,
+			&i.StayRow,
+			&i.StayState,
+			&i.StayCreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveMergeRules = `-- name: ListLiveMergeRules :many
+
+SELECT f.id, f.created_at, k.id AS keep_rule_id, k.created_at AS keep_created_at
+FROM live_recording_rules f
+LEFT JOIN live_recording_rules k ON k.channel_id = ?1 AND k.profile_id = f.profile_id AND k.kind = f.kind
+    AND ((f.kind = 'series' AND k.title_norm = f.title_norm)
+         OR (f.kind = 'recurring' AND k.weekdays = f.weekdays AND k.start_minute = f.start_minute
+             AND k.duration_minutes = f.duration_minutes))
+WHERE f.channel_id = ?2
+ORDER BY f.id
+`
+
+type ListLiveMergeRulesParams struct {
+	ToChannel   sql.NullInt64
+	FromChannel sql.NullInt64
+}
+
+type ListLiveMergeRulesRow struct {
+	ID            string
+	CreatedAt     int64
+	KeepRuleID    sql.NullString
+	KeepCreatedAt sql.NullInt64
+}
+
+// Stage 6 (07 7.4, 10.4; interpretation Z-22): the recording rules of a channel given up go to the
+// channel that stays with the merge, the only command that moves them; an import never does (RD-02).
+// A rule of the same profile and the same series or time there is united with it: the older rule
+// stays with its filters and N, the appointments and the episode memory of the other come to it and
+// the other goes. Of two rows with one key the older stays; the other gives its key back (r:<id>)
+// and, as an appointment, is cancelled with the reason merged (rev + 1). A deleted channel ends its
+// rules as channel_gone; a series on all channels has no channel and stays active.
+// The rules of a channel given up, each with the rule of the same profile and the same series or time
+// on the channel that stays (live_recording_rules_once, _recurring_once), if any.
+func (q *Queries) ListLiveMergeRules(ctx context.Context, arg ListLiveMergeRulesParams) ([]ListLiveMergeRulesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveMergeRules, arg.ToChannel, arg.FromChannel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveMergeRulesRow{}
+	for rows.Next() {
+		var i ListLiveMergeRulesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.KeepRuleID,
+			&i.KeepCreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveLiveChannelStream = `-- name: MoveLiveChannelStream :execrows
 
 UPDATE live_channel_streams SET channel_id = ?1, rank = ?2, updated_at = ?3 WHERE id = ?4
@@ -421,6 +583,53 @@ func (q *Queries) MoveLiveMergeReminders(ctx context.Context, arg MoveLiveMergeR
 	return err
 }
 
+const moveLiveMergeRuleEpisodes = `-- name: MoveLiveMergeRuleEpisodes :exec
+INSERT OR IGNORE INTO live_rule_episodes (rule_id, epg_source_id, system, value, recorded_at)
+SELECT CAST(?1 AS TEXT), e.epg_source_id, e.system, e.value, e.recorded_at FROM live_rule_episodes e
+WHERE e.rule_id = ?2
+`
+
+type MoveLiveMergeRuleEpisodesParams struct {
+	StayRule string
+	GoneRule string
+}
+
+func (q *Queries) MoveLiveMergeRuleEpisodes(ctx context.Context, arg MoveLiveMergeRuleEpisodesParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveMergeRuleEpisodes, arg.StayRule, arg.GoneRule)
+	return err
+}
+
+const moveLiveMergeRuleRows = `-- name: MoveLiveMergeRuleRows :exec
+UPDATE live_recordings SET rule_id = ?1, rev = rev + 1, updated_at = ?2 WHERE rule_id = ?3
+`
+
+type MoveLiveMergeRuleRowsParams struct {
+	StayRule sql.NullString
+	Now      int64
+	GoneRule sql.NullString
+}
+
+func (q *Queries) MoveLiveMergeRuleRows(ctx context.Context, arg MoveLiveMergeRuleRowsParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveMergeRuleRows, arg.StayRule, arg.Now, arg.GoneRule)
+	return err
+}
+
+const moveLiveMergeRules = `-- name: MoveLiveMergeRules :exec
+UPDATE live_recording_rules SET channel_id = ?1, updated_at = max(CAST(?2 AS INTEGER), updated_at + 1)
+WHERE channel_id = ?3
+`
+
+type MoveLiveMergeRulesParams struct {
+	ToChannel   sql.NullInt64
+	Now         int64
+	FromChannel sql.NullInt64
+}
+
+func (q *Queries) MoveLiveMergeRules(ctx context.Context, arg MoveLiveMergeRulesParams) error {
+	_, err := q.db.ExecContext(ctx, moveLiveMergeRules, arg.ToChannel, arg.Now, arg.FromChannel)
+	return err
+}
+
 const setLiveChannelMergedInto = `-- name: SetLiveChannelMergedInto :exec
 UPDATE live_channels SET merged_into = ?1 WHERE id = ?2 AND deleted_at IS NOT NULL
 `
@@ -477,6 +686,22 @@ type SetLiveSplitOldMissingParams struct {
 // UpdateLiveMergeKeep).
 func (q *Queries) SetLiveSplitOldMissing(ctx context.Context, arg SetLiveSplitOldMissingParams) error {
 	_, err := q.db.ExecContext(ctx, setLiveSplitOldMissing, arg.Now, arg.ID)
+	return err
+}
+
+const touchLiveMergeRule = `-- name: TouchLiveMergeRule :exec
+UPDATE live_recording_rules SET updated_at = max(CAST(?1 AS INTEGER), updated_at + 1) WHERE id = ?2
+`
+
+type TouchLiveMergeRuleParams struct {
+	Now int64
+	ID  string
+}
+
+// updated_at always grows, so a run of livetv.dvr.expand that read the rule before plans it again
+// (review M-6).
+func (q *Queries) TouchLiveMergeRule(ctx context.Context, arg TouchLiveMergeRuleParams) error {
+	_, err := q.db.ExecContext(ctx, touchLiveMergeRule, arg.Now, arg.ID)
 	return err
 }
 
@@ -540,5 +765,26 @@ func (q *Queries) UpdateLiveMergeKeep(ctx context.Context, arg UpdateLiveMergeKe
 		arg.Now,
 		arg.ID,
 	)
+	return err
+}
+
+const widenLiveMergeRuleKeep = `-- name: WidenLiveMergeRuleKeep :exec
+UPDATE live_recording_rules
+SET keep_last = CASE WHEN live_recording_rules.keep_last IS NULL
+                       OR (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(?1 AS TEXT)) IS NULL THEN NULL
+                     ELSE max(live_recording_rules.keep_last,
+                              (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(?1 AS TEXT))) END
+WHERE live_recording_rules.id = CAST(?2 AS TEXT)
+`
+
+type WidenLiveMergeRuleKeepParams struct {
+	GoneRule string
+	StayRule string
+}
+
+// The rule that stays keeps the more generous N of the two (review of the security of stage 6, M-2):
+// none when one of them keeps all, else the larger one, so the merge deletes no recording.
+func (q *Queries) WidenLiveMergeRuleKeep(ctx context.Context, arg WidenLiveMergeRuleKeepParams) error {
+	_, err := q.db.ExecContext(ctx, widenLiveMergeRuleKeep, arg.GoneRule, arg.StayRule)
 	return err
 }

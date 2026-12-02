@@ -83,6 +83,9 @@ interface LiveScheduledEvents {
     fun onGuide()
     fun onNearEnd()
     fun onRetry()
+
+    /** Stage 6: «Zur Sendung» of an appointment with its programme (`programmeRef`): LS-06. */
+    fun onProgramme(row: LiveRecordingBrief) = Unit
 }
 
 /**
@@ -96,8 +99,12 @@ interface LiveScheduledEvents {
 fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide: Boolean = false, now: Long = rememberNow(),
     /** The dialogs of the page over it; [restore] gives the focus back to what opened them. */
     dialogs: @Composable (restore: () -> Unit) -> Unit = {},
+    /** Stage 6: the tabs «Serien» and «Wiederkehrend»; `null` (or no count) hides them (a server before 1.53.0). */
+    rules: LiveScheduledRules? = null,
 ) {
     val focus = rememberFocusMemory()
+    val tabs = rules?.takeIf { ui.seriesCount != null || ui.recurringCount != null }
+    val ruleTab = tabs?.ui?.takeIf { tabs.tab != LiveScheduledTab.Upcoming }
     var menu by rememberSaveable { mutableStateOf<String?>(null) }
     val days = (ui.days as? Loadable.Ready)?.value.orEmpty()
     val rows = days.flatMap { it.rows }
@@ -115,12 +122,13 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
             horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
             verticalArrangement = Arrangement.spacedBy(TvDimens.m),
         ) {
+            if (tabs != null) ScheduledTabButtons(tabs.tab, focus, tabs.onTab)
             TvButton(stringResource(R.string.live_recordings_newRecording), onClick = events::onNew, icon = SlouchcatIcon.Plus.vector, kind = TvButtonKind.Ghost, modifier = Modifier.focusKey(focus, RecordingKeys.NEW).testTag(RecordingKeys.NEW))
             if (ui.warned > 0) {
                 TvButton(pluralCount(R.plurals.live_recordings_scheduled_warned, ui.warned), onClick = events::onWarnings, icon = SlouchcatIcon.Alert.vector, modifier = Modifier.focusKey(focus, RecordingKeys.WARNINGS).testTag(RecordingKeys.WARNINGS))
             }
         }
-        when (val state = ui.days) {
+        if (ruleTab != null) RulesTab(ruleTab, tabs.events, focus) else when (val state = ui.days) {
             is Loadable.Ready -> LazyColumn(
                 state = rememberLazyListState(),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -161,12 +169,15 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
     }
     focus.StartFocus(
         when {
+            ruleTab != null -> rulesStartKey(ruleTab)
             rows.isNotEmpty() -> RecordingKeys.scheduled(rows.first().id)
             ui.days is Loadable.Failed -> RecordingKeys.RETRY
             ui.days == Loadable.Empty && guide -> RecordingKeys.EMPTY
             else -> RecordingKeys.NEW
         },
         ui.days::class,
+        tabs?.tab,
+        ruleTab?.list?.items?.let { it::class },
     )
     dialogs { focus.restore() }
     val open = rows.firstOrNull { it.id == menu }
@@ -182,9 +193,16 @@ fun LiveScheduledScreen(ui: LiveScheduledUi, events: LiveScheduledEvents, guide:
         }, onDismiss = {
             menu = null
             focus.restore()
+        }, onProgramme = {
+            menu = null
+            focus.restore()
+            events.onProgramme(open)
         })
     }
 }
+
+/** Stage 6: the tab of LS-11 shown, its change, and the rules of a tab «Serien» or «Wiederkehrend» ([ui] `null` on «Termine»). */
+class LiveScheduledRules(val tab: LiveScheduledTab, val onTab: (LiveScheduledTab) -> Unit, val ui: LiveRulesTabUi?, val events: LiveRulesEvents)
 
 /** «Geplant», «Ruht», «Startet in 4 Min.», «Nimmt auf», «Warnung: Kontingent», «Hinweis: Überschneidung». */
 @Composable
@@ -219,7 +237,7 @@ private fun ScheduledRow(row: LiveRecordingBrief, now: Long, onClick: () -> Unit
     val range = coreRange(row)
     val padding = paddingText(row)
     val title = fullTitle(row.title, row.subtitle)
-    val kind = kindWord(row.kind)
+    val kind = rowKindWord(row)
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -260,12 +278,12 @@ private fun ScheduledRow(row: LiveRecordingBrief, now: Long, onClick: () -> Unit
 
 /** OK on a row of LS-11 (`tvOcc`): the appointment, its state and warnings, the expected size, «Ändern», «Nicht aufnehmen». */
 @Composable
-private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit) {
+private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit, onProgramme: () -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val sep = stringResource(R.string.format_separator)
     TvSideMenu(fullTitle(row.title, row.subtitle), onDismiss = onDismiss, initialFocus = first) {
-        Text(listOf(row.channelName, whenText(row.start), kindWord(row.kind)).filter { it.isNotEmpty() }.joinToString(sep), style = TvType.body, color = c.tx2)
+        Text(listOf(row.channelName, whenText(row.start), rowKindWord(row)).filter { it.isNotEmpty() }.joinToString(sep), style = TvType.body, color = c.tx2)
         Text(appointmentState(row, now).first, style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.s))
         Text(paddingText(row), style = TvType.small, color = c.tx2)
         Text(retentionText(row.retention), style = TvType.small, color = c.tx2)
@@ -286,6 +304,10 @@ private fun ScheduledMenu(row: LiveRecordingBrief, now: Long, onChange: () -> Un
             }
             if (row.actions.delete) {
                 TvMenuItem(stringResource(R.string.live_recordings_delete_notRecord), onClick = onCancel, icon = SlouchcatIcon.Close.vector, modifier = Modifier.firstItem().testTag(RecordingKeys.MENU_CANCEL))
+            }
+            // Stage 6 (`14` 3.11 TV «Zur Sendung»): the details of its programme, while the appointment has one.
+            if (row.programmeRef != null) {
+                TvMenuItem(stringResource(R.string.live_recordings_scheduled_toProgramme), onClick = onProgramme, icon = SlouchcatIcon.Info.vector, modifier = Modifier.firstItem().testTag(RuleKeys.MENU_PROGRAMME))
             }
             TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Back.vector, chevron = false, modifier = Modifier.firstItem())
         }

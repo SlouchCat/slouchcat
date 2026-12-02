@@ -27,6 +27,25 @@ func liveChannelGone(rec interface {
 	}
 }
 
+// liveChannelReturned is the listener of catalog.OnChannelChange for the rules (stage 6, 11 2.1): a
+// channel that is visible again (enabled again, found again) has the rules that may use it plan
+// again. The plan runs in a goroutine of its own, so the catalogue never waits for the rules; an
+// error is only logged (the daily run plans again).
+func liveChannelReturned(rec interface {
+	ExpandChannel(ctx context.Context, channelID int64) error
+}, log *slog.Logger) func(catalog.ChannelChange) {
+	return func(c catalog.ChannelChange) {
+		if !c.Returned || c.Deleted {
+			return
+		}
+		go func() {
+			if err := rec.ExpandChannel(context.Background(), c.ChannelID); err != nil {
+				log.Warn("live recording rules of a channel visible again", "channel_id", c.ChannelID, "err", err)
+			}
+		}()
+	}
+}
+
 // livePinReplaced is the hook of auth.Service.WithProfilePinReplaced: the live playback of the profile
 // ends, ended_by revoked (NF-5, interpretations Z-21 and Z-22: films and radio go on).
 func livePinReplaced(sess interface {

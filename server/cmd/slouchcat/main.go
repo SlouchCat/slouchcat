@@ -31,6 +31,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the zone of every recurring rule also without the zone data of the system (11 3.5)
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
 	"github.com/slouchcat/slouchcat/server/internal/api"
@@ -688,6 +689,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			// warning of the running recordings.
 			LiveRecordings: liveSvc.recordings, ProfileLiveUsage: liveSvc.recordings,
 			LiveRecordingStorage: liveSvc.recordingStorage, LiveRecordingAdmin: liveSvc.recordings,
+			// Stage 6: the series and recurring rules of the recordings.
+			LiveRules: liveSvc.recordings.Rules(),
 
 			Integrations: integrationSvc,
 		}),

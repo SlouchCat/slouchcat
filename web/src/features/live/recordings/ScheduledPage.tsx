@@ -7,9 +7,15 @@ import { intlLocale } from '@/i18n';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Button, ButtonLink, Chip, FactList, Notice, Skeleton } from '@/ui';
 import { useWideScreen } from '@/lib/useWideScreen';
-import { DataCards, DataTable, type DataColumn } from '@/ui/aria';
+import { DataCards, DataTable, Tabs, useSearchSelection, type DataColumn } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
+import { ruleCountQuery, type LiveRule } from '../rules/api';
+import { ruleOrigin, rowKindWord } from '../rules/format';
+import { useRuleDialogs } from '../rules/RuleDialogs';
+import { RulesTab } from '../rules/RulesTab';
+import { SCHEDULED_TABS } from '../rules/search';
+import { useSeriesDialog } from '../rules/SeriesDialog';
 import { clockOf, dayLabel, localDay } from '../time';
 import { useNow } from '../useNow';
 import {
@@ -44,12 +50,15 @@ function byDay(items: readonly LiveRecordingBrief[]) {
 }
 
 /**
- * LS-11 «Geplant» (concept 28, 14 section 3.11), in stage 5 only the tab «Termine»: every coming
- * appointment and every running recording of the profile by day, with time and pre- and post-roll,
- * channel, title, kind and state; «Ändern» (LD-01 for a programme, LD-03 for a manual time) and
- * «Abbrechen» (LD-06) where the server allows them. A row folds out to its retention, the expected
- * size, its origin and the last adjustment to the programme data. A band leads to LS-12 when
- * appointments have warnings. Series and repeating recordings come with stage 6.
+ * LS-11 «Geplant» (concept 28, 14 section 3.11) with three tabs in `?tab=`. «Termine» (stage 5):
+ * every coming appointment and every running recording of the profile by day, with time and pre-
+ * and post-roll, channel, title, kind (Einzeln, Manuell, Serie, Wiederkehrend) and state;
+ * «Ändern» (LD-01 for a programme, LD-03 for a manual time) and «Abbrechen» (LD-06; an appointment
+ * of a rule is left out alone or ends its rule) where the server allows them. A row folds out to
+ * its retention, the expected size, its origin and the last adjustment to the programme data.
+ * «Serien» and «Wiederkehrend» (stage 6): the rules with «Ändern» (LD-02, LD-03) and «Beenden»
+ * (LD-06); opened, their next appointments, skipped airings and «Gedächtnis leeren». A band leads
+ * to LS-12 when appointments have warnings.
  */
 export function ScheduledPage() {
   const { t, i18n } = useTranslation();
@@ -59,18 +68,33 @@ export function ScheduledPage() {
   // A phone shows the appointments as cards (14 section 3.11), the columns do not fit 390 px.
   const wide = useWideScreen();
   const today = localDay(now);
+  const [tab, selectTab] = useSearchSelection('tab', SCHEDULED_TABS, 'upcoming', {
+    normalise: true,
+  });
   const list = useInfiniteQuery(recordingListQuery({ view: 'upcoming' }));
   const warnings = useQuery(recordingWarningsQuery);
+  const seriesCount = useQuery(ruleCountQuery('series'));
+  const recurringCount = useQuery(ruleCountQuery('recurring'));
   const remove = useDeleteDialog();
-  const cancel = (row: LiveRecordingBrief) =>
-    remove.ask({
-      kind: 'appointment',
-      id: row.id,
-      title: row.title,
-      when: appointmentWhen(row.start, language),
-    });
+  const rules = useRuleDialogs();
+  const cancel = (row: LiveRecordingBrief) => {
+    const when = appointmentWhen(row.start, language);
+    // An appointment of a rule is left out (it does not come back) or ends its rule (Z-7).
+    if (row.kind === 'rule' && row.ruleId) {
+      rules.leaveOut(row, when);
+      return;
+    }
+    remove.ask({ kind: 'appointment', id: row.id, title: row.title, when });
+  };
   const planDialog = usePlanDialog(cancel);
-  const manual = useManualDialog(cancel);
+  const manual = useManualDialog(cancel, rules.endRule);
+  const series = useSeriesDialog(rules.endRule);
+  const ruleActions = {
+    onEdit: (rule: LiveRule) =>
+      rule.kind === 'series' ? series.change(rule) : manual.changeRule(rule),
+    onEnd: rules.endRule,
+    onClear: rules.clearEpisodes,
+  };
 
   if (isApiError(list.error, 404)) return <LiveNotFound />;
 
@@ -116,7 +140,7 @@ export function ScheduledPage() {
       key: 'kind',
       header: t('live.recordings.scheduled.kind'),
       width: '7rem',
-      cell: (row) => <Chip tone="info">{kindWord(t, row.kind)}</Chip>,
+      cell: (row) => <Chip tone="info">{rowKindWord(t, row)}</Chip>,
     },
     {
       key: 'state',
@@ -178,10 +202,11 @@ export function ScheduledPage() {
           t('live.recordings.detail.origin'),
           row.kind === 'instant'
             ? t('live.recordings.detail.originInstant')
-            : t('live.recordings.detail.originPlanned', {
+            : (ruleOrigin(t, row) ??
+              t('live.recordings.detail.originPlanned', {
                 kind: kindWord(t, row.kind),
                 date: shortDate(row.createdAt, language),
-              }),
+              })),
         ],
       ];
       if (row.adjustedFrom !== undefined) {
@@ -197,51 +222,8 @@ export function ScheduledPage() {
     },
   };
 
-  return (
-    // No arrow navigation of the browsing pages here: the table moves between its rows with ↑ and
-    // ↓ itself (DataTable), as on the administration's tables.
-    <main className={liveStyles.page} aria-busy={list.isPending || undefined}>
-      <div className={liveStyles.head}>
-        <LiveTabs current="recordings" />
-        <div className={styles.titleRow}>
-          <div className={liveStyles.titleLine}>
-            <h1 className={liveStyles.title}>{t('live.recordings.scheduled.title')}</h1>
-            {total > 0 && (
-              <span className={liveStyles.count}>
-                {t('live.recordings.scheduled.count', { count: total })}
-              </span>
-            )}
-          </div>
-          <div className={styles.headActions}>
-            <ButtonLink variant="ghost" icon="back" href={paths.liveRecordings()}>
-              {t('live.recordings.title')}
-            </ButtonLink>
-            <Button variant="primary" icon="plus" onPress={() => manual.create()}>
-              {t('live.recordings.newRecording')}
-            </Button>
-          </div>
-        </div>
-      </div>
-      {remove.status}
-      {planDialog.status}
-      {manual.status}
-
-      {warned > 0 && (
-        <Notice
-          tone="warning"
-          title={t('live.recordings.scheduled.warned', { count: warned })}
-          actions={
-            <div className={styles.actionRow}>
-              <ButtonLink variant="secondary" icon="warning" href={paths.liveScheduledWarnings}>
-                {t('live.recordings.warnings.open')}
-              </ButtonLink>
-            </div>
-          }
-        >
-          {t('live.recordings.scheduled.warnedBody')}
-        </Notice>
-      )}
-
+  const upcomingContent = (
+    <>
       {list.isPending && <Skeleton shape="block" />}
       {list.isError && (
         <Notice
@@ -309,9 +291,98 @@ export function ScheduledPage() {
           </Button>
         </div>
       )}
+    </>
+  );
+
+  return (
+    // No arrow navigation of the browsing pages here: the table moves between its rows with ↑ and
+    // ↓ itself (DataTable), as on the administration's tables.
+    <main className={liveStyles.page} aria-busy={list.isPending || undefined}>
+      <div className={liveStyles.head}>
+        <LiveTabs current="recordings" />
+        <div className={styles.titleRow}>
+          <div className={liveStyles.titleLine}>
+            <h1 className={liveStyles.title}>{t('live.recordings.scheduled.title')}</h1>
+            {total > 0 && (
+              <span className={liveStyles.count}>
+                {t('live.recordings.scheduled.count', { count: total })}
+              </span>
+            )}
+          </div>
+          <div className={styles.headActions}>
+            <ButtonLink variant="ghost" icon="back" href={paths.liveRecordings()}>
+              {t('live.recordings.title')}
+            </ButtonLink>
+            <Button
+              variant="primary"
+              icon="plus"
+              onPress={() => manual.create(tab === 'recurring' ? { repeat: 'daily' } : {})}
+            >
+              {t('live.recordings.newRecording')}
+            </Button>
+          </div>
+        </div>
+      </div>
+      {remove.status}
+      {rules.status}
+      {planDialog.status}
+      {manual.status}
+      {series.status}
+
+      {warned > 0 && (
+        <Notice
+          tone="warning"
+          title={t('live.recordings.scheduled.warned', { count: warned })}
+          actions={
+            <div className={styles.actionRow}>
+              <ButtonLink variant="secondary" icon="warning" href={paths.liveScheduledWarnings}>
+                {t('live.recordings.warnings.open')}
+              </ButtonLink>
+            </div>
+          }
+        >
+          {t('live.recordings.scheduled.warnedBody')}
+        </Notice>
+      )}
+
+      <Tabs
+        label={t('live.rules.tabs')}
+        selectedKey={tab}
+        onSelectionChange={selectTab}
+        tabs={[
+          {
+            id: 'upcoming',
+            label: t('live.rules.tab.upcoming'),
+            ...(list.isSuccess && { count: String(total) }),
+            content: <div className={styles.tabBody}>{upcomingContent}</div>,
+          },
+          {
+            id: 'series',
+            label: t('live.rules.tab.series'),
+            ...(seriesCount.isSuccess && { count: String(seriesCount.data) }),
+            content: (
+              <RulesTab kind="series" actions={ruleActions} onCreate={() => manual.create()} />
+            ),
+          },
+          {
+            id: 'recurring',
+            label: t('live.rules.tab.recurring'),
+            ...(recurringCount.isSuccess && { count: String(recurringCount.data) }),
+            content: (
+              <RulesTab
+                kind="recurring"
+                actions={ruleActions}
+                onCreate={() => manual.create({ repeat: 'daily' })}
+              />
+            ),
+          },
+        ]}
+      />
       {planDialog.dialog}
       {manual.dialog}
+      {series.dialog}
       {remove.dialog}
+      {rules.dialog}
     </main>
   );
 }

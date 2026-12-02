@@ -667,8 +667,10 @@ func (s *Service) transition(ctx context.Context, id string, rev int64) (Reason,
 		} else {
 			reason = FailServerBusy
 		}
-		_, err = q.DvpFailScheduled(ctx, liveq.DvpFailScheduledParams{FailReason: nstr(string(reason)), Now: nint(s.o.Clock.Now().UnixMilli()), ID: id})
-		return err
+		if _, err = q.DvpFailScheduled(ctx, liveq.DvpFailScheduledParams{FailReason: nstr(string(reason)), Now: nint(s.o.Clock.Now().UnixMilli()), ID: id}); err != nil {
+			return err
+		}
+		return ruleEnded(ctx, q, row, StateFailed, s.o.Clock.Now())
 	})
 	return reason, err
 }
@@ -693,8 +695,10 @@ func (s *Service) rejected(ctx context.Context, id string, reason Reason) {
 // failScheduled lets an appointment that cannot start fail with reason and its message; false when
 // the write was refused.
 func (s *Service) failScheduled(ctx context.Context, row liveq.LiveRecording, reason Reason) bool {
-	n, err := s.write.DvpFailScheduled(ctx, liveq.DvpFailScheduledParams{FailReason: nstr(string(reason)),
-		Now: nint(s.o.Clock.Now().UnixMilli()), ID: row.ID})
+	n, err := s.ended(ctx, row, StateFailed, func(q *liveq.Queries) (int64, error) {
+		return q.DvpFailScheduled(ctx, liveq.DvpFailScheduledParams{FailReason: nstr(string(reason)),
+			Now: nint(s.o.Clock.Now().UnixMilli()), ID: row.ID})
+	})
 	if err != nil {
 		s.o.Logger.WarnContext(ctx, "live recording failed", "recording_id", row.ID, "err", err)
 		return false
@@ -815,8 +819,10 @@ func (s *Service) finish(ctx context.Context, id string, at time.Time, res Resul
 	default:
 		state, kind = StateCompleted, NoteDone
 	}
-	n, err := s.write.DvpFinish(ctx, liveq.DvpFinishParams{State: state, FailReason: fail, CancelReason: cancelled,
-		EndedAt: nint(at.UnixMilli()), Now: s.o.Clock.Now().UnixMilli(), ID: id})
+	n, err := s.ended(ctx, row, state, func(q *liveq.Queries) (int64, error) {
+		return q.DvpFinish(ctx, liveq.DvpFinishParams{State: state, FailReason: fail, CancelReason: cancelled,
+			EndedAt: nint(at.UnixMilli()), Now: s.o.Clock.Now().UnixMilli(), ID: id})
+	})
 	if err != nil {
 		s.o.Logger.WarnContext(ctx, "live recording end", "recording_id", id, "err", err)
 		return

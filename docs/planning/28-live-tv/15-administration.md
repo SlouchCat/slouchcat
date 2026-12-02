@@ -624,7 +624,12 @@ Zusammenfassung; mit Fehler offen; über einen Sprunglink aus LA-13 öffnet sich
    Bild»** (reiner Tonsender).
 8. **Verfügbarkeit · «Verfügbar, 2 Ausfälle in 7 Tagen»:** letzte Ausfälle, Wiederverbindungen,
    Quellwechsel; Link «Diagnose öffnen» (LA-13 `?channel=`).
-9. **Nutzung · «12 Favoriten · 3 geplante Aufnahmen»:** nur Zahlen, keine Profile, keine Konten.
+9. **Nutzung · «12 Favoriten · 3 geplante Aufnahmen»:** nur Zahlen, keine Profile, keine Konten. **So gebaut (Stufe 6):**
+   «12 Favoriten · 2 Aufnahmeregeln» (`usage.rules`, nur wenn der Server die Zahl schickt) mit einem Erklärsatz; die
+   Rückfrage vor dem Löschen des Senders nennt die Zahl der Regeln und dass sie danach keine Termine mehr planen
+   (Regel `channel_gone`, `07` 10.4). Der Begriff «Aufnahmeregel» für die Verwaltung ist Auslegung der Bau-Session.
+   Die Zahl der geplanten Aufnahmen und der Erinnerungen fehlt weiter, weil der Vertrag nur `favorites` und `rules`
+   kennt (X-5 der Bau-Session, Lücke der Stufen 2 und 5).
 
 Fuss: «Abbrechen», «Speichern»; Befehl **«Sofort beenden …»** (nur, wenn gerade etwas läuft;
 `ConfirmDialog` danger: «Alles Laufende auf SRF zwei sofort beenden? 1 Zuschauer sieht ‹Sender nicht
@@ -894,7 +899,7 @@ Senders (Protokoll gefiltert).
 | Vorschlag für die Aufbewahrung | **bis das Profil löscht** | 7 · 14 · 30 · 90 Tage · bis das Profil löscht; nur Vorschlag (entschieden am 28. November 2026, E-28-47 (a), `03` F-10) | `03` DR-18; `11` 8.2 |
 | Längste Sofortaufnahme «bis ich stoppe» | **4 Stunden** | 1–12 | `11` 1 |
 | Geplante Aufnahmen an Programmänderungen anpassen | **an** | an/aus; Satz «Laufende Aufnahmen werden verlängert, nie gekürzt.» | `11` 2.3 |
-| Termine im Voraus planen | Serien: so weit wie die Programmdaten; wiederkehrend: 14 Tage | nur Anzeige | `11` 2.1 |
+| Termine im Voraus planen | Serien: so weit wie die Programmdaten; wiederkehrend: 14 Tage | nur Anzeige. **So gebaut (Stufe 6):** «Serien: so weit wie die Programmdaten (N Tage) · wiederkehrend: 14 Tage», Hilfe «höchstens 50 Termine je Regel», Link «Ändern unter EPG»; die Zeile steht wie in dieser Tabelle vor «Höchstzahl» (im ersten Bau stand sie danach; Korrekturrunde Web `aa911e72`, Gestaltungsprüfung N1) | `11` 2.1 |
 | Höchstzahl gleichzeitiger Aufnahmen | **keine Grenze** | Zahl 1 bis 100 oder keine (Schutz der Hardware, nicht des Anbieters). Satz: «Ist die Zahl erreicht, startet eine weitere Aufnahme nicht und wird mit ‹Server ausgelastet› gemeldet. Eine laufende Aufnahme endet nie deswegen.» | entschieden am 28. November 2026 (E-28-49 (B), F-21); `03` LTV-008.27, `07` `live_config.dvr_max_concurrent`, `08` `maxConcurrent`, `11` K-3, 8.3 |
 
 Sätze im Kopf: «Aufnahmen speichern das Signal in Originalqualität, ohne Neucodierung. Alle
@@ -1038,7 +1043,7 @@ mit Präfix `livetv.` (`07` W-18); wo `09`, `11` einen Namen festlegen, gilt er,
 | `livetv.epg.reconcile` | Programmänderungen mit Planungen und Erinnerungen abgleichen | nach jedem EPG-Import | 2 |
 | `livetv.reminder.fire` | Erinnerungen zustellen | je Erinnerung | 2 |
 | `livetv.channels.check` (Vorschlag) | Verfügbarkeit ruhender Sender prüfen (LA-13) | nach den Regeln aus `05` 9.5 | 3 |
-| `livetv.dvr.expand` | Termine aus Serien und wiederkehrenden Regeln berechnen | nach EPG-Import, täglich | 6 |
+| `livetv.dvr.expand` | Termine aus Serien und wiederkehrenden Regeln berechnen | nach EPG-Import, täglich | 6 (so gebaut: Zeitplan täglich und nach jedem Abgleich mit neuen Programmdaten, dazu als Ereignis bei Recht zurück und «Sender wieder sichtbar»; der Satz der Jobgruppe nennt das Planen der Aufnahmeregeln) |
 | `livetv.dvr.retention` | Aufbewahrungsfristen und «behalte N» anwenden | stündlich | 5 |
 | `livetv.dvr.purge` | Dateien gelöschter Aufnahmen entfernen | nach Bedarf | 5 |
 | Zusatzaufgaben von `jobs.prune` | alte Importberichte, Programmdaten nach 24 Stunden | wie heute | 1a, 2 |

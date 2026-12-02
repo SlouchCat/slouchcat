@@ -23,7 +23,12 @@ const (
 	GuideSmall  Guide = "small"  // 5 channels (the tvg-ids of the M3U corpora), 2 days from the base, about 240 programmes, every field
 	GuideShrunk Guide = "shrunk" // GuideSmall with 40 % of its programmes (under the 50 % of 09 3.6)
 	GuideZones  Guide = "zones"  // offsets, times without offset, both clock changes of 2026 in Zurich, the day boundary (fixed dates)
-	GuideLarge  Guide = "large"  // 5'000 channels, 7 days, about 2.4 million programmes, written as a stream (never a file in the repo)
+	// Set "serien" (stage 6, interpretation Z-20): five days from the base in Zurich time with its
+	// offset (a base before 25 October 2026 crosses the clock change), episodes, reruns marked with
+	// previously-shown, programmes without the statement, one over midnight, the same programme on two
+	// channels and a similar title.
+	GuideSeries Guide = "serien"
+	GuideLarge  Guide = "large" // 5'000 channels, 7 days, about 2.4 million programmes, written as a stream (never a file in the repo)
 	// Set "fehlerhaft": one guide per rule of 09 section 4.
 	GuideNoTitle        Guide = "no-title"
 	GuideNoStart        Guide = "no-start"
@@ -59,7 +64,7 @@ const (
 
 // Guides lists every guide.
 var Guides = []Guide{
-	GuideSmall, GuideShrunk, GuideZones, GuideLarge,
+	GuideSmall, GuideShrunk, GuideZones, GuideSeries, GuideLarge,
 	GuideNoTitle, GuideNoStart, GuideNoStop, GuideStopBefore, GuideOver24h, GuideOverlap, GuideDuplicate,
 	GuideUnknownChannel, GuideControl, GuideNbsp, GuideUTF8, GuideUTF16, GuideLatin1, GuideCP1252,
 	GuideCharsetUnknown, GuideLongFields, GuideTruncated, GuideEmpty, GuideUnmapped, GuideDayLimit,
@@ -137,6 +142,8 @@ func WriteGuide(w io.Writer, g Guide, o GuideOptions) error {
 		x.small(o, 0.4)
 	case GuideZones:
 		x.zones()
+	case GuideSeries:
+		x.series(o)
 	case GuideLarge:
 		x.large(o)
 	case GuideNoTitle, GuideNoStart, GuideNoStop, GuideStopBefore, GuideOver24h, GuideOverlap, GuideDuplicate,
@@ -382,6 +389,51 @@ func (x *xw) zones() {
 	p("october", "20261025030000", "20261025040000", "Vier")
 	// Over midnight with an offset: 23:30 -0100 is 00:30 UTC of the next day.
 	p("midnight", "20261201233000 -0100", "20261202003000 -0100", "Mitternacht")
+	x.s("</tv>\n")
+}
+
+// SeriesDays is the number of days of GuideSeries; SeriesChannels are its channels.
+const SeriesDays = 5
+
+var SeriesChannels = []NamedChannel{{"serien-1.livetest", "Serienkanal 1"}, {"serien-2.livetest", "Serienkanal 2"}}
+
+// series writes GuideSeries. On each local day d of Europe/Zurich from the base, on serien-1:
+// «Testserie Beta» 20:15 to 21:00, season 1 episode d+1 (xmltv_ns 0.d.), and 23:30 to 00:15 the
+// episode of the day before marked as a rerun (the first night without episode and without the
+// statement); on serien-2 the same programme at 20:15 without episode marks, «Testserie Delta»
+// 14:00 to 14:30 without marks and without the statement, and at 23:30 the similar title
+// «Testserie Beta (Wh.)». 25 programmes.
+func (x *xw) series(o GuideOptions) {
+	zurich, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		x.err = err
+		return
+	}
+	base := o.base().In(zurich)
+	x.head()
+	for _, c := range SeriesChannels {
+		x.channel(c.ID, c.Name, "")
+	}
+	at := func(d, h, m int) time.Time {
+		return time.Date(base.Year(), base.Month(), base.Day()+d, h, m, 0, 0, zurich)
+	}
+	p := func(ch string, start, stop time.Time, inner string) {
+		x.prog(ch, start, stop, start.Format("-0700"), inner)
+	}
+	one, two := SeriesChannels[0].ID, SeriesChannels[1].ID
+	for d := range SeriesDays {
+		p(one, at(d, 20, 15), at(d, 21, 0), fmt.Sprintf(`<title lang="de">Testserie Beta</title><sub-title lang="de">Folge %d</sub-title>`+
+			`<episode-num system="xmltv_ns">0.%d.</episode-num><episode-num system="onscreen">S1 E%d</episode-num>`, d+1, d, d+1))
+		if d == 0 {
+			p(one, at(d, 23, 30), at(d+1, 0, 15), `<title lang="de">Testserie Beta</title>`)
+		} else {
+			p(one, at(d, 23, 30), at(d+1, 0, 15), fmt.Sprintf(`<title lang="de">Testserie Beta</title><sub-title lang="de">Folge %d</sub-title>`+
+				`<episode-num system="xmltv_ns">0.%d.</episode-num><previously-shown/>`, d, d-1))
+		}
+		p(two, at(d, 14, 0), at(d, 14, 30), `<title lang="de">Testserie Delta</title>`)
+		p(two, at(d, 20, 15), at(d, 21, 0), `<title lang="de">Testserie Beta</title>`)
+		p(two, at(d, 23, 30), at(d+1, 0, 15), `<title lang="de">Testserie Beta (Wh.)</title>`)
+	}
 	x.s("</tv>\n")
 }
 

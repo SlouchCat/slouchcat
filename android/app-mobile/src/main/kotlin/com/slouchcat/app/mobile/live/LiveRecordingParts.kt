@@ -118,13 +118,15 @@ fun recordingMeta(r: LiveRecordingBrief): String {
     return listOfNotNull(r.channelName, dayName(dayOf(r.start)), r.end?.let { lengthText(it - r.start) }).joinToString(sep)
 }
 
-/** «Wird am 27.12. gelöscht», «Behalten, bis du löschst» (the retention of a row). */
+/** «Wird am 27.12. gelöscht», «Behalten, bis du löschst», «Behalte die letzten 10 Folgen» (the retention of a row). */
 @Composable
 fun retentionText(retention: LiveRecordingRetention): String {
     val at = retention.deleteAt
     return when {
         retention.mode == LiveRecordingRetention.Mode.DAYS && at != null -> stringResource(R.string.live_recordings_retention_deleteAt, dayName(dayOf(at)))
         retention.mode == LiveRecordingRetention.Mode.KEPT -> stringResource(R.string.live_recordings_retention_kept)
+        // Stage 6: «Behalte die letzten 10 Folgen» of a recording of a rule (Z-12).
+        retention.mode == LiveRecordingRetention.Mode.KEEP_LAST && retention.keepLast != null -> pluralCount(R.plurals.live_recordings_retention_keepLast, retention.keepLast!!)
         else -> stringResource(R.string.live_recordings_retention_unlimited)
     }
 }

@@ -68,9 +68,11 @@ type ServiceOptions struct {
 	Notifier   Notifier
 	Channels   Channels
 	Programmes Programmes
-	Queue      *jobs.Queue // nil: the purge runs only through Purge (tests)
-	Clock      Clock       // nil: SystemClock
-	Logger     *slog.Logger
+	// Series is the guide of the series rules (stage 6); nil: a series rule plans nothing.
+	Series SeriesGuide
+	Queue  *jobs.Queue // nil: the purge runs only through Purge (tests)
+	Clock  Clock       // nil: SystemClock
+	Logger *slog.Logger
 	// Location is the time zone of the server (11 3.5); nil: time.Local. The daily check of the
 	// conflicts runs at 04:00 there (interpretation Z-23).
 	Location *time.Location
@@ -111,6 +113,10 @@ type Service struct {
 	wg      sync.WaitGroup
 	reloads atomic.Int64 // lists rebuilt after a jump of the clock
 	opens   atomic.Int64 // runs of «Empfang öffnen»
+
+	// rulesMu orders the runs over the appointments of the rules: expand and reconcile take it and
+	// never run at the same time (interpretation Z-24 of stage 6).
+	rulesMu sync.Mutex
 }
 
 // NewService returns the recording service. It plans nothing until Start.
@@ -211,7 +217,8 @@ func ntime(t time.Time) sql.NullInt64 {
 func recordingOf(r liveq.LiveRecording) Recording {
 	return Recording{ID: r.ID, Kind: r.Kind, ProfileID: r.ProfileID.Int64, AccountID: r.AccountID.Int64,
 		OwnerAgeLimited: r.OwnerAgeLimited == 1, ChannelID: r.ChannelID.Int64, ChannelName: r.ChannelName,
-		ChannelNumber: int(r.ChannelNumber.Int64), Rev: r.Rev, CoreStart: ms(r.CoreStart), CoreEnd: nms(r.CoreEnd),
+		ChannelNumber: int(r.ChannelNumber.Int64), RuleID: r.RuleID.String, RuleKey: r.RuleKey.String, Rev: r.Rev,
+		CoreStart: ms(r.CoreStart), CoreEnd: nms(r.CoreEnd),
 		MaxEnd: nms(r.MaxEnd), PreMinutes: int(r.PreMinutes), PostMinutes: int(r.PostMinutes), Title: r.Title, State: r.State,
 		FailReason: Reason(r.FailReason.String), CancelReason: Reason(r.CancelReason.String), ExpectedBytes: r.ExpectedBytes.Int64,
 		Bytes: r.Bytes, FilesMissing: r.FilesMissing == 1, RetentionDays: int(r.RetentionDays.Int64), Keep: r.Keep == 1,

@@ -1062,6 +1062,7 @@
       "age_restricted": "S věkovým omezením není oprávnění žádat o tituly.",
       "unknown_library": "Tato knihovna neexistuje.",
       "too_many_profiles": "Účet může mít nejvýše 10 profilů.",
+      "too_many_rules": "Profil nemůže mít více než 100 pravidel.",
       "already_exists": "Tato e-mailová adresa je už obsazená.",
       "pin_format": "PIN má 4 až 8 číslic.",
       "not_burnable": "Tuto stopu titulků nelze vypálit do obrazu.",
@@ -3427,6 +3428,11 @@
         "favorites_few": "{{number}}× v oblíbených",
         "favorites_many": "{{number}}× v oblíbených",
         "favorites_other": "{{number}}× v oblíbených",
+        "rules_one": "{{number}} pravidlo nahrávání",
+        "rules_few": "{{number}} pravidla nahrávání",
+        "rules_many": "{{number}} pravidla nahrávání",
+        "rules_other": "{{number}} pravidel nahrávání",
+        "rulesHelp": "Pravidla nahrávání jsou seriály a opakovaná nahrávání profilů na tomto kanálu. Vidíte jen čísla, nikdy název ani profil.",
         "save": "Uložit",
         "saved": "„{{name}}“ je uložen.",
         "endNow": "Ukončit hned…",
@@ -3442,6 +3448,10 @@
         "deleteBody_few": "{{count}} profily ho mají v oblíbených; tyto položky se ztratí.",
         "deleteBody_many": "{{count}} profilu ho má v oblíbených; tyto položky se ztratí.",
         "deleteBody_other": "{{count}} profilů ho má v oblíbených; tyto položky se ztratí.",
+        "deleteRules_one": "{{count}} pravidlo nahrávání nahrává na tomto kanálu; poté už nenaplánuje žádné termíny.",
+        "deleteRules_few": "{{count}} pravidla nahrávání nahrávají na tomto kanálu; poté už nenaplánují žádné termíny.",
+        "deleteRules_many": "{{count}} pravidla nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
+        "deleteRules_other": "{{count}} pravidel nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
         "deleted": "„{{name}}“ je smazán.",
         "groups": "Skupiny kanálu",
         "groupHidden": "skryto před diváky",
@@ -5247,7 +5257,14 @@
           "rightsValue_many": "{{number}} z {{count}} účtu s živou TV",
           "rightsValue_other": "{{number}} z {{count}} účtů s živou TV",
           "toStorage": "Umístění úložiště, meze a výchozí kvóta v části „Úložiště“",
-          "saved": "Výchozí hodnoty nahrávek uloženy. Již naplánované nahrávky si ponechají své hodnoty."
+          "saved": "Výchozí hodnoty nahrávek uloženy. Již naplánované nahrávky si ponechají své hodnoty.",
+          "plan": "Plánovat termíny dopředu",
+          "planHelp": "Jen pro zobrazení. Každé pravidlo má v plánu nejvýše 50 termínů; další přibudou, až ty dřívější skončí.",
+          "planValue_one": "Seriály: tak daleko, kam sahají data o programu ({{count}} den) · opakovaná: 14 dní",
+          "planValue_few": "Seriály: tak daleko, kam sahají data o programu ({{count}} dny) · opakovaná: 14 dní",
+          "planValue_many": "Seriály: tak daleko, kam sahají data o programu ({{count}} dne) · opakovaná: 14 dní",
+          "planValue_other": "Seriály: tak daleko, kam sahají data o programu ({{count}} dní) · opakovaná: 14 dní",
+          "toEpg": "Změnit v EPG"
         },
         "recordingLimits": {
           "title": "Nahrávky",
@@ -9399,6 +9416,11 @@
           "name": "Odstranit soubory smazaných nahrávek",
           "description": "Odstraňuje soubory smazaných nahrávek soubor po souboru, jen v umístěních „Nahrávky“ a jen soubory těchto nahrávek.",
           "trigger": "poté, co profil smaže nahrávku, nebo po uplynutí její doby uchování"
+        },
+        "livetv_dvr_expand": {
+          "name": "Vypočítat termíny seriálů a opakovaných pravidel",
+          "description": "Plánuje termíny seriálů a opakovaných nahrávání všech profilů: nová vysílání přibudou, zrušená a vynechaná zmizí, nejvýše 50 termínů na pravidlo. Běžící nahrávky zůstanou nedotčené.",
+          "trigger": "Plán denně a po každém porovnání s novými daty o programu"
         }
       },
       "tabs": {
@@ -9436,7 +9458,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizace pozastaveny",
-      "livetvPause": "Pozastavení zastaví importy, kontroly, připomínky a mazání po uplynutí doby uchování, nikdy příjem ani nahrávku.",
+      "livetvPause": "Pozastavení zastaví importy, kontroly, připomínky, plánování podle pravidel nahrávání a mazání po uplynutí doby uchování, nikdy příjem ani nahrávku.",
       "filter": {
         "label": "Filtrovat typy úloh podle stavu",
         "all": "Vše",
@@ -12561,7 +12583,9 @@
         "resume": "Pokračovat od {{time}}",
         "restart": "Od začátku",
         "fromPreRoll": "Od začátku nahrávky (s předstihem)"
-      }
+      },
+      "seriesPlanned": "Seriál naplánován",
+      "seriesPlannedLabel": "Seriál naplánován, změnit"
     },
     "warn": {
       "quota": "Tato nahrávka se pravděpodobně nevejde do úložiště účtu.",
@@ -12757,7 +12781,8 @@
       "kind": {
         "instant": "Okamžitá nahrávka",
         "single": "Jednotlivá",
-        "manual": "Ruční"
+        "manual": "Ruční",
+        "rule": "Z pravidla"
       },
       "fail": {
         "quota_full": "Nenahráno: úložiště účtu bylo plné.",
@@ -12775,7 +12800,8 @@
         "profile": "ukončeno vámi",
         "right_revoked": "oprávnění odebráno",
         "channel_deleted": "kanál smazán",
-        "merged": "sloučeno se stejnou nahrávkou"
+        "merged": "sloučeno se stejnou nahrávkou",
+        "skipped": "vynecháno vámi"
       },
       "gaps_one": "{{count, number}} mezera, celkem {{minutes, number}} minut",
       "gaps_few": "{{count, number}} mezery, celkem {{minutes, number}} minut",
@@ -12810,7 +12836,16 @@
         "kept": "Uchováno, dokud ji nesmažete",
         "title": "Změnit dobu uchování",
         "auto": "Prošlé nahrávky Slouchcat maže automaticky, protože jste to tak nastavili.",
-        "saved": "Doba uchování uložena."
+        "saved": "Doba uchování uložena.",
+        "keepLast_one": "Uchovat poslední díl",
+        "keepLast_few": "Uchovat poslední {{count, number}} díly",
+        "keepLast_many": "Uchovat posledních {{count, number}} dílu",
+        "keepLast_other": "Uchovat posledních {{count, number}} dílů",
+        "keepAlways_one": "Tento díl uchovat vždy (nepočítá se jako poslední díl)",
+        "keepAlways_few": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
+        "keepAlways_many": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
+        "keepAlways_other": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
+        "daysResting": "Pozastaveno, dokud se tento díl uchovává napořád."
       },
       "usage": {
         "title": "Úložiště účtu: využito {{used}} z {{total}}",
@@ -12918,7 +12953,9 @@
         "noEpg": "Pro tento kanál nejsou data o programu. Nahrajte místo toho časový úsek.",
         "changed": "Nahrávání se mezitím změnilo. Zavřete dialog a zkuste to znovu.",
         "quotaFull": "V úložišti vašeho účtu není volné místo. Pro nahrávání smažte nahrávky.",
-        "storage": "Na serveru teď není připravené úložiště pro nahrávky. Správce serveru to může změnit."
+        "storage": "Na serveru teď není připravené úložiště pro nahrávky. Správce serveru to může změnit.",
+        "insteadSeries": "Místo toho nahrát seriál",
+        "insteadTitle": "Místo toho nahrát každé vysílání tohoto titulu"
       },
       "manual": {
         "title": "Ruční nahrávání",
@@ -12970,7 +13007,8 @@
         "warned_few": "{{count, number}} termíny s varováním",
         "warned_many": "{{count, number}} termínu s varováním",
         "warned_other": "{{count, number}} termínů s varováním",
-        "warnedBody": "Podívejte se, co nahrávání brání."
+        "warnedBody": "Podívejte se, co nahrávání brání.",
+        "toProgramme": "K pořadu"
       },
       "warnings": {
         "title": "Konflikty a varování",
@@ -13043,7 +13081,258 @@
         "playLabel": "Přehrát „{{title}}“",
         "deleteLabel": "Smazat „{{title}}“"
       },
-      "sizeSoFar": "zatím {{size}}"
+      "sizeSoFar": "zatím {{size}}",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} díl",
+        "stack_few": "{{title}} · {{count, number}} díly",
+        "stack_many": "{{title}} · {{count, number}} dílu",
+        "stack_other": "{{title}} · {{count, number}} dílů",
+        "keepAll": "Uchovat všechny díly",
+        "back": "Všechny nahrávky",
+        "size": "Nahrávání seriálu · {{size}}",
+        "open": "Zobrazit díly",
+        "latest": "poslední: {{date}}",
+        "newCount_one": "{{count, number}} nová",
+        "newCount_few": "{{count, number}} nové",
+        "newCount_many": "{{count, number}} nových",
+        "newCount_other": "{{count, number}} nových"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Konec pořadu neznámý",
+        "already_recorded": "díl už je nahraný",
+        "already_scheduled": "díl už je naplánovaný",
+        "other_channel": "stejný pořad je už naplánovaný na jiném kanálu",
+        "rule_limit": "je naplánováno 50 termínů",
+        "by_profile": "vynecháno vámi"
+      },
+      "tabs": "Naplánované nahrávky",
+      "tab": {
+        "upcoming": "Termíny",
+        "series": "Seriály",
+        "recurring": "Opakované"
+      },
+      "kind": {
+        "series": "Seriál",
+        "recurring": "Opakované"
+      },
+      "title": "Seriál",
+      "name": "Název",
+      "filters": "Omezení",
+      "when": "Kdy",
+      "counts": "Naplánováno a nahráno",
+      "caption": {
+        "series": "Nahrávání seriálů",
+        "recurring": "Opakovaná nahrávání"
+      },
+      "profileCaption": "Seriály a opakovaná nahrávání profilu {{name}}",
+      "profileRules_one": "{{count, number}} pravidlo",
+      "profileRules_few": "{{count, number}} pravidla",
+      "profileRules_many": "{{count, number}} pravidla",
+      "profileRules_other": "{{count, number}} pravidel",
+      "allChannels": "všechny kanály",
+      "channelGone": "Kanál smazán",
+      "keepAll": "uchovat vše",
+      "keepLast_one": "uchovat {{count, number}}",
+      "keepLast_few": "uchovat {{count, number}}",
+      "keepLast_many": "uchovat {{count, number}}",
+      "keepLast_other": "uchovat {{count, number}}",
+      "firstRunOnly": "jen premiéry",
+      "firstRunOnlyLabel": "Jen premiéry",
+      "firstRun": {
+        "hint": "Vynechá pořady, které program označuje jako reprízu. Pořad bez tohoto označení se nahraje.",
+        "locked": "Program u tohoto kanálu reprízy neoznačuje."
+      },
+      "recurringTime": "{{days}} od {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} naplánovaný termín",
+      "scheduled_few": "{{count, number}} naplánované termíny",
+      "scheduled_many": "{{count, number}} naplánovaného termínu",
+      "scheduled_other": "{{count, number}} naplánovaných termínů",
+      "episodesUnknown": "Díly nelze rozlišit, nahrají se i reprízy.",
+      "state": {
+        "suspended": "Pozastaveno: chybí oprávnění „Nahrávky“",
+        "channel_gone": "Kanál smazán"
+      },
+      "next": "další termín {{when}}",
+      "noNext": "v programu není žádný termín",
+      "padding": "Předstih a přesah",
+      "upcomingTitle": "Další termíny",
+      "noUpcoming": "V programu teď není žádný termín.",
+      "limitReached": "Další termíny budou následovat.",
+      "skippedTitle": "Přeskočeno",
+      "noSkipped": "Nic nebylo přeskočeno.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Změnit: „{{title}}“",
+      "endAction": "Ukončit",
+      "endLabel": "Ukončit: „{{title}}“",
+      "readOnly": "Toto pravidlo si můžete jen prohlédnout.",
+      "empty": {
+        "series": "Žádné nahrávání seriálů.",
+        "seriesBody": "Otevřete pořad a zvolte „Nahrát seriál“.",
+        "recurring": "Žádná opakovaná nahrávání."
+      },
+      "origin": {
+        "series": "Nahrávání seriálu „{{name}}“",
+        "recurring": "Opakované nahrávání „{{name}}“",
+        "ended": {
+          "series": "Z ukončeného nahrávání seriálu",
+          "recurring": "Z ukončeného opakovaného nahrávání",
+          "rule": "Z ukončeného pravidla"
+        }
+      },
+      "weekdays": {
+        "label": "Dny v týdnu",
+        "hint": "Bez výběru: každý den. Počítá se den, kdy pořad začíná.",
+        "daily": "denně",
+        "range": "{{from}}–{{to}}",
+        "none": "Vyberte alespoň jeden den."
+      },
+      "window": {
+        "label": "Časové okno",
+        "hint": "Počítá se začátek pořadu. Okno může přesahovat i přes půlnoc.",
+        "any": "kdykoli",
+        "between": "jen v určitých časech",
+        "from": "Mezi",
+        "to": "a",
+        "invalid": "Pro časové okno vyberte dva různé časy."
+      },
+      "keep": {
+        "label": "Uchovat",
+        "all": "vše",
+        "allEpisodes": "všechny díly",
+        "last_one": "poslední nahrávku",
+        "last_few": "poslední {{count, number}}",
+        "last_many": "posledních {{count, number}}",
+        "last_other": "posledních {{count, number}}",
+        "hint": "Když je nová nahrávka hotová, Slouchcat smaže tu nejstarší (podle začátku pořadu). Neúspěšné se nepočítají.",
+        "drops_one": "Po uložení se smaže {{count, number}} starší nahrávka.",
+        "drops_few": "Po uložení se smažou {{count, number}} starší nahrávky.",
+        "drops_many": "Po uložení se smaže {{count, number}} starší nahrávky.",
+        "drops_other": "Po uložení se smaže {{count, number}} starších nahrávek."
+      },
+      "preview": {
+        "title": "Brzy",
+        "empty": {
+          "series": "V programu teď není žádné odpovídající vysílání. Nahrávání seriálu čeká na nové termíny.",
+          "recurring": "V příštích 14 dnech není žádný termín."
+        },
+        "more_one": "a {{count, number}} další",
+        "more_few": "a {{count, number}} další",
+        "more_many": "a {{count, number}} dalšího",
+        "more_other": "a {{count, number}} dalších",
+        "size": "asi {{size}} na nahrávku"
+      },
+      "warning": {
+        "dst_gap": "Termín spadá do přechodu na letní čas. Nahrávka mezi 02:00 a 02:59 začne v 03:00.",
+        "overlap": "Termín se překrývá s jinou nahrávkou. Nahrají se obě."
+      },
+      "refused": {
+        "exists": "Stejná nahrávka už existuje. Nic nebylo změněno.",
+        "changed": "Nahrávka se mezitím změnila. Zavřete dialog a zkuste to znovu.",
+        "invalid": "Tyto údaje k sobě nesedí. Zkontrolujte pole a zkuste to znovu."
+      },
+      "series": {
+        "title": "Nahrát seriál",
+        "changeTitle": "Změnit nahrávání seriálu",
+        "from": "Vychází z: {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat nahraje každý pořad s názvem „{{title}}“.",
+        "channels": "Kanály",
+        "oneChannel": "jen kanál tohoto pořadu ({{channel}})",
+        "oneChannelGone": "jen kanál tohoto pořadu",
+        "allChannels": "všechny kanály, které vidíte",
+        "allChannelsHint": "Stejný pořad ve stejný čas na více kanálech dává jeden termín.",
+        "found": "Nalezeno: {{names}}",
+        "episodes": "Díly",
+        "episodesKnown": "Díly se rozpoznávají (řada a díl). Již nahrané díly se přeskočí.",
+        "episodesUnknown": "Díly nelze identifikovat: nahrají se i reprízy.",
+        "uncertain": "Použít i nejisté údaje o dílech",
+        "filters": "Omezení seriálu",
+        "submit": "Nahrát seriál",
+        "end": "Ukončit nahrávání seriálu",
+        "saved": "Nahrávání seriálu „{{title}}“ vytvořeno.",
+        "exists": "Seriál „{{title}}“ už nahráváte.",
+        "changed": "Nahrávání seriálu „{{title}}“ uloženo."
+      },
+      "repeat": {
+        "label": "Opakovat",
+        "once": "jednou",
+        "daily": "denně",
+        "workdays": "po–pá",
+        "weekly": "ve vybrané dny"
+      },
+      "recurring": {
+        "intro": "Kanál a čas, jednou nebo opakovaně.",
+        "changeTitle": "Změnit opakované nahrávání",
+        "duration": "Délka v minutách",
+        "durationInvalid": "Délka je 1 až {{max, number}} minut.",
+        "until": "do {{time}}",
+        "untilNextDay": "do {{time}}, končí následující den",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Opakované nahrávání běží, dokud ho neukončíte. Termíny vznikají 14 dní dopředu.",
+        "dst": "Při přechodu na letní čas neexistuje 02:00 až 02:59: nahrávka v této hodině začne v 03:00. Délka zůstane stejná.",
+        "incomplete": "Vyberte kanál, začátek, dny a délku.",
+        "end": "Ukončit opakované nahrávání",
+        "saved": "Opakované nahrávání „{{title}}“ vytvořeno.",
+        "exists": "Opakované nahrávání „{{title}}“ už existuje.",
+        "changed": "Opakované nahrávání „{{title}}“ uloženo."
+      },
+      "end": {
+        "title": {
+          "series": "Ukončit nahrávání seriálu",
+          "recurring": "Ukončit opakované nahrávání"
+        },
+        "question": {
+          "series": "Ukončit nahrávání seriálu „{{title}}“?",
+          "recurring": "Ukončit opakované nahrávání „{{title}}“?"
+        },
+        "appointments_one": "{{count, number}} naplánovaný termín odpadne.",
+        "appointments_few": "{{count, number}} naplánované termíny odpadnou.",
+        "appointments_many": "{{count, number}} naplánovaného termínu odpadne.",
+        "appointments_other": "{{count, number}} naplánovaných termínů odpadne.",
+        "running": "Běžící nahrávka doběhne do konce.",
+        "recordings_one": "Vaše {{count, number}} nahrávka",
+        "recordings_few": "Vaše {{count, number}} nahrávky",
+        "recordings_many": "Vaše {{count, number}} nahrávky",
+        "recordings_other": "Vašich {{count, number}} nahrávek",
+        "keep": "uchovat",
+        "delete": "také smazat ({{size}})",
+        "confirm": "Ukončit",
+        "done": {
+          "series": "Nahrávání seriálu „{{title}}“ ukončeno.",
+          "recurring": "Opakované nahrávání „{{title}}“ ukončeno."
+        },
+        "doneDeleted": {
+          "series_one": "Nahrávání seriálu „{{title}}“ ukončeno, {{count, number}} nahrávka smazána.",
+          "series_few": "Nahrávání seriálu „{{title}}“ ukončeno, {{count, number}} nahrávky smazány.",
+          "series_many": "Nahrávání seriálu „{{title}}“ ukončeno, smazáno {{count, number}} nahrávky.",
+          "series_other": "Nahrávání seriálu „{{title}}“ ukončeno, smazáno {{count, number}} nahrávek.",
+          "recurring_one": "Opakované nahrávání „{{title}}“ ukončeno, {{count, number}} nahrávka smazána.",
+          "recurring_few": "Opakované nahrávání „{{title}}“ ukončeno, {{count, number}} nahrávky smazány.",
+          "recurring_many": "Opakované nahrávání „{{title}}“ ukončeno, smazáno {{count, number}} nahrávky.",
+          "recurring_other": "Opakované nahrávání „{{title}}“ ukončeno, smazáno {{count, number}} nahrávek."
+        }
+      },
+      "skip": {
+        "what": "Co má odpadnout?",
+        "one": "Vynechat jen tento termín",
+        "rule": {
+          "series": "Ukončit celé nahrávání seriálu „{{title}}“",
+          "recurring": "Ukončit celé opakované nahrávání „{{title}}“"
+        },
+        "done": "Termín je vynechán a už se nevrátí."
+      },
+      "episodes": {
+        "action": "Vymazat paměť",
+        "label": "Vymazat paměť: „{{title}}“",
+        "hint": "Seriál zapomene, které díly nahrál, a znovu je naplánuje tam, kde se vysílají.",
+        "title": "Vymazat paměť?",
+        "question": "Má seriál „{{title}}“ zapomenout, které díly jsou už nahrané?",
+        "kept": "Díly, které ještě máte jako nahrávku, se dál přeskakují, dokud je nesmažete.",
+        "confirm": "Vymazat paměť",
+        "done": "Paměť seriálu „{{title}}“ je prázdná."
+      },
+      "profileTitle": "Seriály a opakovaná nahrávání"
     }
   }
 }

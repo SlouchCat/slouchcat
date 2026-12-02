@@ -996,6 +996,7 @@
       "age_restricted": "Korhatárral nincs jog címeket kérni.",
       "unknown_library": "Ez a könyvtár nem létezik.",
       "too_many_profiles": "Egy fióknak legfeljebb 10 profilja lehet.",
+      "too_many_rules": "Egy profilnak legfeljebb 100 szabálya lehet.",
       "already_exists": "Ez az e-mail-cím már foglalt.",
       "pin_format": "A PIN-kód 4–8 számjegyből áll.",
       "not_burnable": "Ez a feliratsáv nem égethető be.",
@@ -3187,6 +3188,9 @@
         "openDiagnostics": "Diagnosztika megnyitása",
         "favorites_one": "{{number}} kedvenc",
         "favorites_other": "{{number}} kedvenc",
+        "rules_one": "{{number}} felvételi szabály",
+        "rules_other": "{{number}} felvételi szabály",
+        "rulesHelp": "A felvételi szabályok a profilok sorozatfelvételei és ismétlődő felvételei ezen a csatornán. Csak számokat lát, soha nem címet vagy profilt.",
         "save": "Mentés",
         "saved": "„{{name}}” mentve.",
         "endNow": "Azonnali leállítás…",
@@ -3198,6 +3202,8 @@
         "deleteTitle": "Törli a csatornát: „{{name}}”?",
         "deleteBody_one": "{{count}} profil kedvencként jelölte; a kedvenc elvész.",
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
+        "deleteRules_one": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután nem ütemez több időpontot.",
+        "deleteRules_other": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután egyik sem ütemez több időpontot.",
         "deleted": "„{{name}}” törölve.",
         "groups": "A csatorna csoportjai",
         "groupHidden": "rejtve a nézők elől",
@@ -4797,7 +4803,12 @@
           "rightsValue_one": "{{number}} / {{count}} Élő TV-s fiók",
           "rightsValue_other": "{{number}} / {{count}} Élő TV-s fiók",
           "toStorage": "Tárolási hely, korlátok és alapértelmezett kvóta a „Tárhely” alatt",
-          "saved": "A felvételek alapértékei mentve. A már ütemezett felvételek megtartják az értékeiket."
+          "saved": "A felvételek alapértékei mentve. A már ütemezett felvételek megtartják az értékeiket.",
+          "plan": "Időpontok előre ütemezése",
+          "planHelp": "Csak megjelenítés. Szabályonként legfeljebb 50 időpont szerepel a tervben; továbbiak akkor következnek, amikor a korábbiak lezajlottak.",
+          "planValue_one": "Sorozatok: ameddig a műsoradat tart ({{count}} nap) · ismétlődő: 14 nap",
+          "planValue_other": "Sorozatok: ameddig a műsoradat tart ({{count}} nap) · ismétlődő: 14 nap",
+          "toEpg": "Módosítás az EPG alatt"
         },
         "recordingLimits": {
           "title": "Felvételek",
@@ -8651,6 +8662,11 @@
           "name": "Törölt felvételek fájljainak eltávolítása",
           "description": "A törölt felvételek fájljait fájlonként távolítja el, csak a „Felvételek” helyeken, és csak e felvételek fájljait.",
           "trigger": "miután egy profil törölt egy felvételt, vagy lejárt a megőrzési ideje"
+        },
+        "livetv_dvr_expand": {
+          "name": "Időpontok kiszámítása sorozatokból és ismétlődő szabályokból",
+          "description": "Ütemezi az összes profil sorozatfelvételeinek és ismétlődő felvételeinek időpontjait: az új adások bekerülnek, az elmaradtak és a kihagyottak kikerülnek, szabályonként legfeljebb 50 időpont. A futó felvételek érintetlenek maradnak.",
+          "trigger": "Ütemezés naponta és minden, új műsoradattal való egyeztetés után"
         }
       },
       "tabs": {
@@ -8684,7 +8700,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "A frissítés szünetel",
-      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket, az emlékeztetőket és a megőrzési idő utáni törlést, a vételt és a felvételeket soha.",
+      "livetvPause": "A szüneteltetés leállítja az importálásokat, az ellenőrzéseket, az emlékeztetőket, a felvételi szabályok szerinti ütemezést és a megőrzési idő utáni törlést, a vételt és a felvételeket soha.",
       "filter": {
         "label": "Feladattípusok szűrése állapot szerint",
         "all": "Mind",
@@ -11617,7 +11633,9 @@
         "resume": "Folytatás innen: {{time}}",
         "restart": "Elölről",
         "fromPreRoll": "A felvétel kezdetétől (korábbi kezdéssel)"
-      }
+      },
+      "seriesPlanned": "Sorozat ütemezve",
+      "seriesPlannedLabel": "Sorozat ütemezve, szerkesztés"
     },
     "warn": {
       "quota": "Ez a felvétel valószínűleg nem fér el a fiók tárhelyén.",
@@ -11803,7 +11821,8 @@
       "kind": {
         "instant": "Azonnali felvétel",
         "single": "Egyszeri",
-        "manual": "Kézi"
+        "manual": "Kézi",
+        "rule": "Szabályból"
       },
       "fail": {
         "quota_full": "Nem lett felvéve: a fiók tárhelye megtelt.",
@@ -11821,7 +11840,8 @@
         "profile": "Ön állította le",
         "right_revoked": "a jogot visszavonták",
         "channel_deleted": "a csatorna törölve",
-        "merged": "egy azonos felvétellel egyesítve"
+        "merged": "egy azonos felvétellel egyesítve",
+        "skipped": "Ön hagyta ki"
       },
       "gaps_one": "{{count, number}} hézag, összesen {{minutes, number}} perc",
       "gaps_other": "{{count, number}} hézag, összesen {{minutes, number}} perc",
@@ -11852,7 +11872,12 @@
         "kept": "Megőrizve, amíg nem törli",
         "title": "Megőrzési idő módosítása",
         "auto": "A lejárt felvételeket a Slouchcat automatikusan törli, mert Ön így állította be.",
-        "saved": "Megőrzési idő mentve."
+        "saved": "Megőrzési idő mentve.",
+        "keepLast_one": "Az utolsó epizód megtartása",
+        "keepLast_other": "Az utolsó {{count, number}} epizód megtartása",
+        "keepAlways_one": "Ez az epizód mindig megmarad (nem számít bele az utolsó epizódba)",
+        "keepAlways_other": "Ez az epizód mindig megmarad (nem számít bele az utolsó {{count, number}} epizódba)",
+        "daysResting": "Szünetel, amíg ez az epizód mindig megmarad."
       },
       "usage": {
         "title": "Fiók tárhelye: {{used}} / {{total}} használva",
@@ -11950,7 +11975,9 @@
         "noEpg": "Ehhez a csatornához nincs műsoradat. Helyette vegyen fel egy időszakot.",
         "changed": "A felvétel közben megváltozott. Zárja be a párbeszédablakot, és próbálja újra.",
         "quotaFull": "A fiókja tárhelyén nincs szabad hely. A felvételhez töröljön felvételeket.",
-        "storage": "A kiszolgálón jelenleg nincs kész tárhely a felvételekhez. Ezt a kiszolgáló-adminisztrátor módosíthatja."
+        "storage": "A kiszolgálón jelenleg nincs kész tárhely a felvételekhez. Ezt a kiszolgáló-adminisztrátor módosíthatja.",
+        "insteadSeries": "Inkább a sorozat felvétele",
+        "insteadTitle": "Inkább e cím minden adásának felvétele"
       },
       "manual": {
         "title": "Kézi felvétel",
@@ -11996,7 +12023,8 @@
         "empty": "Nincs ütemezett felvétel.",
         "warned_one": "{{count, number}} időpont figyelmeztetéssel",
         "warned_other": "{{count, number}} időpont figyelmeztetéssel",
-        "warnedBody": "Nézze meg, mi akadályozza a felvételt."
+        "warnedBody": "Nézze meg, mi akadályozza a felvételt.",
+        "toProgramme": "A műsorhoz"
       },
       "warnings": {
         "title": "Ütközések és figyelmeztetések",
@@ -12065,7 +12093,234 @@
         "playLabel": "„{{title}}” lejátszása",
         "deleteLabel": "„{{title}}” törlése"
       },
-      "sizeSoFar": "eddig {{size}}"
+      "sizeSoFar": "eddig {{size}}",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} epizód",
+        "stack_other": "{{title}} · {{count, number}} epizód",
+        "keepAll": "Minden epizód megmarad",
+        "back": "Összes felvétel",
+        "size": "Sorozatfelvétel · {{size}}",
+        "open": "Epizódok megjelenítése",
+        "latest": "legutóbbi: {{date}}",
+        "newCount_one": "{{count, number}} új",
+        "newCount_other": "{{count, number}} új"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "a műsor vége ismeretlen",
+        "already_recorded": "az epizód már fel van véve",
+        "already_scheduled": "az epizód már ütemezve van",
+        "other_channel": "ugyanaz a műsor már ütemezve van egy másik csatornán",
+        "rule_limit": "50 időpont van ütemezve",
+        "by_profile": "Ön hagyta ki"
+      },
+      "tabs": "Ütemezett felvételek",
+      "tab": {
+        "upcoming": "Időpontok",
+        "series": "Sorozatok",
+        "recurring": "Ismétlődő"
+      },
+      "kind": {
+        "series": "Sorozat",
+        "recurring": "Ismétlődő"
+      },
+      "title": "Sorozat",
+      "name": "Név",
+      "filters": "Szűkítések",
+      "when": "Mikor",
+      "counts": "Ütemezve és felvéve",
+      "caption": {
+        "series": "Sorozatfelvételek",
+        "recurring": "Ismétlődő felvételek"
+      },
+      "profileCaption": "{{name}} sorozatfelvételei és ismétlődő felvételei",
+      "profileRules_one": "{{count, number}} szabály",
+      "profileRules_other": "{{count, number}} szabály",
+      "allChannels": "minden csatorna",
+      "channelGone": "Csatorna törölve",
+      "keepAll": "összes megtartása",
+      "keepLast_one": "{{count, number}} megtartása",
+      "keepLast_other": "{{count, number}} megtartása",
+      "firstRunOnly": "csak premierek",
+      "firstRunOnlyLabel": "Csak premierek",
+      "firstRun": {
+        "hint": "Kihagyja azokat a műsorokat, amelyeket a műsorfüzet ismétlésként jelöl. A jelölés nélküli műsor felvételre kerül.",
+        "locked": "A műsorfüzet ezen a csatornán nem jelöli az ismétléseket."
+      },
+      "recurringTime": "{{days}}, kezdés: {{time}}, {{minutes, number}} perc",
+      "scheduled_one": "{{count, number}} időpont ütemezve",
+      "scheduled_other": "{{count, number}} időpont ütemezve",
+      "episodesUnknown": "Az epizódok nem különböztethetők meg, az ismétlések is felvételre kerülnek.",
+      "state": {
+        "suspended": "Szünetel: nincs „Felvételek” jog",
+        "channel_gone": "Csatorna törölve"
+      },
+      "next": "következő időpont: {{when}}",
+      "noNext": "nincs időpont a műsorfüzetben",
+      "padding": "Korábbi kezdés és későbbi befejezés",
+      "upcomingTitle": "Következő időpontok",
+      "noUpcoming": "Jelenleg nincs időpont a műsorfüzetben.",
+      "limitReached": "További időpontok következnek.",
+      "skippedTitle": "Kihagyva",
+      "noSkipped": "Semmi sem maradt ki.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Szerkesztés: „{{title}}”",
+      "endAction": "Befejezés",
+      "endLabel": "Befejezés: „{{title}}”",
+      "readOnly": "Ezt a szabályt csak megtekintheti.",
+      "empty": {
+        "series": "Nincsenek sorozatfelvételek.",
+        "seriesBody": "Nyisson meg egy műsort, és válassza a „Sorozat felvétele” lehetőséget.",
+        "recurring": "Nincsenek ismétlődő felvételek."
+      },
+      "origin": {
+        "series": "Sorozatfelvétel: „{{name}}”",
+        "recurring": "Ismétlődő felvétel: „{{name}}”",
+        "ended": {
+          "series": "Befejezett sorozatfelvételből",
+          "recurring": "Befejezett ismétlődő felvételből",
+          "rule": "Befejezett szabályból"
+        }
+      },
+      "weekdays": {
+        "label": "A hét napjai",
+        "hint": "Kijelölés nélkül: minden nap. Az a nap számít, amelyen a műsor kezdődik.",
+        "daily": "naponta",
+        "range": "{{from}}–{{to}}",
+        "none": "Válasszon legalább egy napot."
+      },
+      "window": {
+        "label": "Időablak",
+        "hint": "A műsor kezdete számít. Éjfélen át is működik.",
+        "any": "bármikor",
+        "between": "csak bizonyos időszakokban",
+        "from": "Legkorábban",
+        "to": "legkésőbb",
+        "invalid": "Adjon meg két különböző időpontot az időablakhoz."
+      },
+      "keep": {
+        "label": "Megtartás",
+        "all": "mind",
+        "allEpisodes": "minden epizód",
+        "last_one": "az utolsó felvétel",
+        "last_other": "az utolsó {{count, number}}",
+        "hint": "Ha elkészül egy új felvétel, a Slouchcat törli a legrégebbit (a műsor kezdete szerint). A sikertelenek nem számítanak.",
+        "drops_one": "Mentés után {{count, number}} régebbi felvétel törlődik.",
+        "drops_other": "Mentés után {{count, number}} régebbi felvétel törlődik."
+      },
+      "preview": {
+        "title": "Hamarosan",
+        "empty": {
+          "series": "Jelenleg nincs megfelelő adás a műsorfüzetben. A sorozatfelvétel új időpontokra vár.",
+          "recurring": "A következő 14 napban nincs időpont."
+        },
+        "more_one": "és további {{count, number}}",
+        "more_other": "és további {{count, number}}",
+        "size": "felvételenként kb. {{size}}"
+      },
+      "warning": {
+        "dst_gap": "Egy időpont a nyári időszámításra való átállásra esik. A 02:00 és 02:59 közötti felvétel 03:00-kor indul.",
+        "overlap": "Egy időpont átfed egy másik felvétellel. Mindkettő felvételre kerül."
+      },
+      "refused": {
+        "exists": "Egy azonos felvétel már létezik. Semmi sem változott.",
+        "changed": "A felvétel közben megváltozott. Zárja be a párbeszédablakot, és próbálja újra.",
+        "invalid": "Ezek az adatok nem illenek össze. Ellenőrizze a mezőket, és próbálja újra."
+      },
+      "series": {
+        "title": "Sorozat felvétele",
+        "changeTitle": "Sorozatfelvétel szerkesztése",
+        "from": "Kiindulás: {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "A Slouchcat minden „{{title}}” című műsort felvesz.",
+        "channels": "Csatornák",
+        "oneChannel": "csak ennek a műsornak a csatornája ({{channel}})",
+        "oneChannelGone": "csak ennek a műsornak a csatornája",
+        "allChannels": "minden csatorna, amelyet lát",
+        "allChannelsHint": "Ugyanaz a műsor ugyanabban az időben több csatornán egyetlen időpontot ad.",
+        "found": "Találatok: {{names}}",
+        "episodes": "Epizódok",
+        "episodesKnown": "Az epizódok felismerhetők (évad és epizód). A már felvett epizódok kimaradnak.",
+        "episodesUnknown": "Az epizódok nem azonosíthatók: az ismétlések is felvételre kerülnek.",
+        "uncertain": "Bizonytalan epizódadatok használata is",
+        "filters": "A sorozat szűkítései",
+        "submit": "Sorozat felvétele",
+        "end": "Sorozatfelvétel befejezése",
+        "saved": "Sorozatfelvétel létrehozva: „{{title}}”.",
+        "exists": "Ezt a sorozatot már felveszi: „{{title}}”.",
+        "changed": "Sorozatfelvétel mentve: „{{title}}”."
+      },
+      "repeat": {
+        "label": "Gyakoriság",
+        "once": "egyszer",
+        "daily": "naponta",
+        "workdays": "H–P",
+        "weekly": "megadott napokon"
+      },
+      "recurring": {
+        "intro": "Egy csatorna és egy időpont, egyszer vagy ismétlődően.",
+        "changeTitle": "Ismétlődő felvétel szerkesztése",
+        "duration": "Időtartam percben",
+        "durationInvalid": "Az időtartam 1 és {{max, number}} perc között lehet.",
+        "until": "eddig: {{time}}",
+        "untilNextDay": "eddig: {{time}}, másnap ér véget",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Az ismétlődő felvétel addig fut, amíg be nem fejezi. Az időpontok 14 nappal előre jönnek létre.",
+        "dst": "A nyári időszámításra való átálláskor a 02:00 és 02:59 közötti idő nem létezik: az erre az órára eső felvétel 03:00-kor indul. Az időtartam ugyanaz marad.",
+        "incomplete": "Válasszon csatornát, kezdést, napokat és időtartamot.",
+        "end": "Ismétlődő felvétel befejezése",
+        "saved": "Ismétlődő felvétel létrehozva: „{{title}}”.",
+        "exists": "Ez az ismétlődő felvétel már létezik: „{{title}}”.",
+        "changed": "Ismétlődő felvétel mentve: „{{title}}”."
+      },
+      "end": {
+        "title": {
+          "series": "Sorozatfelvétel befejezése",
+          "recurring": "Ismétlődő felvétel befejezése"
+        },
+        "question": {
+          "series": "Befejezi ezt a sorozatfelvételt: „{{title}}”?",
+          "recurring": "Befejezi ezt az ismétlődő felvételt: „{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} ütemezett időpont elmarad.",
+        "appointments_other": "{{count, number}} ütemezett időpont elmarad.",
+        "running": "A futó felvétel a végéig folytatódik.",
+        "recordings_one": "Saját felvétel ({{count, number}})",
+        "recordings_other": "Saját felvételek ({{count, number}})",
+        "keep": "megtartás",
+        "delete": "törlés is ({{size}})",
+        "confirm": "Befejezés",
+        "done": {
+          "series": "Sorozatfelvétel befejezve: „{{title}}”.",
+          "recurring": "Ismétlődő felvétel befejezve: „{{title}}”."
+        },
+        "doneDeleted": {
+          "series_one": "Sorozatfelvétel befejezve: „{{title}}”, {{count, number}} felvétel törölve.",
+          "series_other": "Sorozatfelvétel befejezve: „{{title}}”, {{count, number}} felvétel törölve.",
+          "recurring_one": "Ismétlődő felvétel befejezve: „{{title}}”, {{count, number}} felvétel törölve.",
+          "recurring_other": "Ismétlődő felvétel befejezve: „{{title}}”, {{count, number}} felvétel törölve."
+        }
+      },
+      "skip": {
+        "what": "Mi maradjon el?",
+        "one": "Csak ennek az időpontnak a kihagyása",
+        "rule": {
+          "series": "A teljes sorozatfelvétel befejezése: „{{title}}”",
+          "recurring": "A teljes ismétlődő felvétel befejezése: „{{title}}”"
+        },
+        "done": "Az időpont kimarad, és nem tér vissza."
+      },
+      "episodes": {
+        "action": "Emlékezet törlése",
+        "label": "Emlékezet törlése: „{{title}}”",
+        "hint": "A sorozat elfelejti, mely epizódokat vette fel, és újra ütemezi őket, ahol adásba kerülnek.",
+        "title": "Törli az emlékezetet?",
+        "question": "Elfelejtse ez a sorozat, mely epizódok vannak már felvéve: „{{title}}”?",
+        "kept": "Azok az epizódok, amelyek még felvételként megvannak, kimaradnak, amíg nem törli őket.",
+        "confirm": "Emlékezet törlése",
+        "done": "Az emlékezet üres: „{{title}}”."
+      },
+      "profileTitle": "Sorozatok és ismétlődő felvételek"
     }
   }
 }

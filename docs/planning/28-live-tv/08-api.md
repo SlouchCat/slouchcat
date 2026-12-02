@@ -177,6 +177,14 @@ Orts in `LiveResources`; mit dem achten Nachtrag zu Frage 37 die Glocke `live_ch
 | DELETE | `/live/rules/{ruleId}` | `deleteLiveRecordingRule` | beenden; `?recordings=keep|delete` | L + A | LD-06 | 6 |
 | DELETE | `/live/rules/{ruleId}/episodes` | `clearLiveRuleEpisodes` | Folgengedächtnis leeren (`11` 2.4) | L + A | LS-11 | 6 |
 
+**So gebaut (Stufe 6, Vertrag 1.53.0, 1. Dezember 2026):** die sieben Operationen oben, alle `x-visibility: scoped`
+mit `x-clients: [app, tv]`, Vertrag additiv (115 Operationen). `previewLiveRecordingRule` nimmt im Ändern-Modus
+`?ruleId=` und als Körper die Regel wie beim Anlegen; `deleteLiveRecordingRule` ohne `recordings` behält die
+Aufnahmen; `clearLiveRuleEpisodes` antwortet 204 auch bei leerem Gedächtnis. `listLiveRecordingRules` liefert die Regeln
+ohne `upcoming` und `skipped` (die liefert `getLiveRecordingRule`); `?profileId=<eigenes Profil>` ist die eigene Liste.
+Eine fremde oder unbekannte Regel ist überall dasselbe 404, auch wenn die Anfrage zugleich einen ungültigen Wert trägt.
+Auslegungen der Bau-Session, weil dieses Papier keine Form nennt: siehe 3.6.
+
 ### 2.6 Erinnerungen (Stufe 2)
 
 | Methode | Pfad | `operationId` | Zweck | Recht | Seite | St. |
@@ -1025,6 +1033,40 @@ LiveReminder:
   200 mit der bestehenden **offenen** (Eindeutigkeit nur für offene, `07` 3.6). `deleteLiveReminder` löscht die
   Zeile; wer dieselbe Erinnerung neu setzt, bekommt eine neue (RD-20).
 - `listLiveReminders`: `offset`, `limit` (1 bis 200); vergangene erscheinen nicht (LS-13).
+
+**So gebaut (Stufe 6, Vertrag 1.53.0, 1. Dezember 2026; Auslegungen der Bau-Session, nicht Marcos Wort, wo der
+Entwurf nur den Zweck nennt):**
+- **`LiveRule`** trägt alles, was LS-11 und der Ändern-Modus von LD-02 und LD-03 brauchen: `channelId`, `channelName`
+  (fehlen bei «alle Sender»), `allChannels`, `startLocal`, `durationMinutes`, Filter, `matchOnscreen`,
+  `matchSubtitle`, `preMinutes`, `postMinutes`, `retentionDays`, `keepLast`, `tz` (nur lesen; die Zone setzt der
+  Server beim Anlegen, auch bei Serien ohne Filter), `episodesDetectable`, `firstRunDetectable`, `limitReached`
+  («weitere Termine folgen», höchstens 50 geplante je Regel), `counts {scheduled, recordings, bytes}`, `next`,
+  `upcoming`, `skipped`, `ownedByOtherProfile` und `updatedAt` (Bedingung beim Ändern).
+- **`LiveRuleSkipped`** nennt Sendung, Sender, Folge (`episode {label, reliable}`) und den Grund; zu den vier Gründen
+  oben kommen `by_profile` (vom Profil ausgelassen; gilt auch für spätere Ausstrahlungen derselben Folge, bis der
+  ausgelassene Termin vorbei ist) und `no_end` (Sendung ohne Ende in den Programmdaten, `09` 4 `end_unknown`).
+- **`LiveRulePreview`** mit eigenem Eintragstyp, `channels`, `warnings` (Kontingent, `dst_gap`, Überschneidung) und
+  `dropsOnKeepLast` (so viele Aufnahmen löscht ein kleineres N beim nächsten Lauf).
+- **`LiveRuleUpdate`** ohne `null`: `keepLast` 0 = alle, `weekdays` leer = jeden Tag (Serie), `windowFrom`/`windowTo`
+  leer = jederzeit; `kind` und `programmeRef` stehen nur im Schema, damit eine Änderung 422 ergibt. Eine Serie «alle
+  Sender» lässt sich nicht zurück auf einen Sender stellen (422 `allChannels` `not_allowed`). Trifft eine Änderung
+  eine gleiche Regel, antwortet der Server 409 `live_conflict` mit dem neuen Grund `rule_exists` und der Kennung der
+  bestehenden (Z-25); `updatedAt` einer anderen Fassung: 409 `changed`.
+- **Anlegen:** `name` ist bei wiederkehrenden Regeln Pflicht (getrimmt, ohne Steuerzeichen), bei Serien 422 (der Name
+  ist der Titel der Sendung, nie ein Suchmerkmal, `17` `AK-L-178`); `windowFrom` gleich `windowTo` 422; eine
+  unbekannte Zone 422 `tz` `invalid_value`; mehr als 100 Regeln je Profil 422 `kind` `too_many_rules` (die gleiche
+  Regel noch einmal bleibt 200).
+- **Erweitert, additiv:** `LiveRecordingKind` + `rule` (`createLiveRecording` mit `kind: rule` 422);
+  `listLiveRecordings` mit `ruleId` (fremde Regel 404) und `kind` bis vier Werte, Antwort `series` für den Stapel in LS-08 (`ruleId`, `title`, `count`, dazu nach den
+  Gestaltungsprüfungen `bytes`, `latestStart`, `newCount`, `incompleteCount`, `keepLast`, Sender, `image` und
+  `channelLogo`); `LiveRecordingBrief.ruleId`, `ruleKind`, `ruleName` (fehlen bei beendeter Regel;
+  der Client zeigt dann einen Ersatztext), `episodeReliable` und `programmeRef` (für «Zur Sendung» in LS-11; fehlt
+  bei manuellen und wiederkehrenden Terminen); `LiveRecordingRetention.mode` + `keep_last` mit `keepLast` (Vorrang
+  `kept` vor `days` vor `keep_last`, Z-12); `cancelReason` + `skipped`; `deleteLiveRecording?skip=true` (ein
+  Regeltermin ohne `skip` wird ebenfalls ausgelassen, damit ältere Apps ihn nicht zurückholen, Z-7);
+  `LiveProfileRecordings.rules`; `LiveProgramme.actions.recordSeries` (Recht, Programmdaten, nicht vorbei und eine
+  Folgenangabe in den Daten, Z-19) und `mine.ruleId`; `AdminLiveChannel.usage.rules` (nur Zahl). Weiter verboten:
+  `minutes` und `isRerun` (X-1 der Stufe 5), Felder für Suchwörter, Personen, Mannschaften, Werbung, Empfehlungen.
 
 ### 3.7 Verwaltung: Quellen und Importe
 

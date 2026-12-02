@@ -319,6 +319,16 @@ const paths = {
       <circle cx="12" cy="12" r="4.5" />
     </>
   ),
+  /**
+   * A series recording (concept 28, 14 section 6.11): two dots, the first filled, «Serie
+   * aufnehmen» beside the single dot of `record`.
+   */
+  recordSeries: (
+    <>
+      <circle cx="8.5" cy="12" r="5" stroke="none" />
+      <circle cx="16.5" cy="12" r="5" fill="none" />
+    </>
+  ),
   /** A point in time (concept 28, 14 section 6.11): «Jetzt» of the programme guide. */
   clock: (
     <>

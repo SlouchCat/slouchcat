@@ -190,33 +190,49 @@ func TestLiveRecordingContractShape(t *testing.T) {
 		}
 		return s
 	}
-	// Z-1, 18 4.8: nothing of stage 6 and only values with a producer; X-1: no fixed minutes.
+	// Since contract 1.53.0 the parts of stage 6 are there (18 4.9, the rule fields and values of
+	// the recordings); X-1 of stage 5 stays: no fixed minutes, no rerun flag of a recording.
 	var names []string
 	for _, n := range []string{"LiveRecordingBrief", "LiveRecording", "LiveRecordingCreate", "LiveRecordingUpdate", "LiveRecordingPage",
 		"LiveRecordingRetention", "LiveProgramme", "LiveProfileRecordings", "LiveRecordingPreview"} {
 		names = append(names, propertyNames(doc, schema(n), 0)...)
 	}
-	for _, forbidden := range []string{"ruleId", "series", "rules", "recordSeries", "keepLast", "minutes", "isRerun"} {
+	for _, forbidden := range []string{"minutes", "isRerun"} {
 		if slices.Contains(names, forbidden) {
-			t.Errorf("a recording schema has the field %s of stage 6 or X-1", forbidden)
+			t.Errorf("a recording schema has the field %s (X-1)", forbidden)
+		}
+	}
+	for _, since153 := range []string{"ruleId", "ruleKind", "ruleName", "episodeReliable", "series", "rules", "recordSeries", "keepLast"} {
+		if !slices.Contains(names, since153) {
+			t.Errorf("the recording schemas lack the field %s of contract 1.53.0", since153)
 		}
 	}
 	enums := fmt.Sprint(schema("LiveRecordingKind")["enum"], schema("LiveRecordingRetention")["properties"].(map[string]any)["mode"],
 		schema("LiveRecordingBrief")["properties"].(map[string]any)["cancelReason"], schema("LiveRecordingCreate")["properties"].(map[string]any)["until"])
-	for _, v := range []string{"rule", "keep_last", "skipped", "minutes"} {
-		if strings.Contains(enums, " "+v+" ") || strings.Contains(enums, "["+v+" ") || strings.Contains(enums, " "+v+"]") {
-			t.Errorf("value %s of stage 6 or X-1 in %s", v, enums)
+	hasValue := func(v string) bool {
+		return strings.Contains(enums, " "+v+" ") || strings.Contains(enums, "["+v+" ") || strings.Contains(enums, " "+v+"]")
+	}
+	for _, v := range []string{"rule", "keep_last", "skipped", "merged"} {
+		if !hasValue(v) {
+			t.Errorf("value %s of contract 1.53.0 (merged: 1.52.0) missing in %s", v, enums)
 		}
 	}
-	if !strings.Contains(enums, "merged") {
-		t.Errorf("cancelReason lacks merged (producer P11): %s", enums)
+	if hasValue("minutes") {
+		t.Errorf("until has the value minutes (X-1): %s", enums)
 	}
+	params := map[string][]string{}
 	for _, id := range []string{"listLiveRecordings", "deleteLiveRecording"} {
 		for _, raw := range asList(all[id]["parameters"]) {
-			if p, _ := raw.(map[string]any); p["name"] == "ruleId" || p["name"] == "skip" || p["name"] == "series" {
-				t.Errorf("%s has the parameter %v of stage 6", id, p["name"])
+			if p, _ := raw.(map[string]any); p["name"] != nil {
+				params[id] = append(params[id], fmt.Sprint(p["name"]))
 			}
 		}
+	}
+	if !slices.Contains(params["listLiveRecordings"], "ruleId") || !slices.Contains(params["deleteLiveRecording"], "skip") {
+		t.Errorf("parameters %v; want ruleId on listLiveRecordings and skip on deleteLiveRecording (contract 1.53.0)", params)
+	}
+	if slices.Contains(params["listLiveRecordings"], "series") {
+		t.Error("listLiveRecordings has a parameter series; the stack is ruleId (LS-08 ?series= is the route of the client)")
 	}
 	// AK-L-286: every new field an app reads or sends is optional; no required field changes.
 	for name, fields := range map[string][]string{"LiveSession": {"recording", "outOfStreamTracks"}, "LiveSessionRequest": {"recordingId"},

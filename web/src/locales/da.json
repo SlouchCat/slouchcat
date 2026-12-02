@@ -996,6 +996,7 @@
       "age_restricted": "Med en aldersgrænse er der ingen tilladelse til at anmode om titler.",
       "unknown_library": "Dette bibliotek findes ikke.",
       "too_many_profiles": "En konto kan have højst 10 profiler.",
+      "too_many_rules": "En profil kan ikke have mere end 100 regler.",
       "already_exists": "Denne e-mailadresse er allerede i brug.",
       "pin_format": "Pinkoden består af 4 til 8 cifre.",
       "not_burnable": "Dette undertekstspor kan ikke brændes ind.",
@@ -3187,6 +3188,9 @@
         "openDiagnostics": "Åbn diagnose",
         "favorites_one": "{{number}} favorit",
         "favorites_other": "{{number}} favoritter",
+        "rules_one": "{{number}} optagelsesregel",
+        "rules_other": "{{number}} optagelsesregler",
+        "rulesHelp": "Optagelsesregler er profilernes serieoptagelser og tilbagevendende optagelser på denne kanal. Du ser kun antal, aldrig en titel eller en profil.",
         "save": "Gem",
         "saved": "»{{name}}« er gemt.",
         "endNow": "Stop straks…",
@@ -3198,6 +3202,8 @@
         "deleteTitle": "Slet kanalen »{{name}}«?",
         "deleteBody_one": "{{count}} profil har den som favorit; favoritten går tabt.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
+        "deleteRules_one": "{{count}} optagelsesregel optager på denne kanal; den planlægger derefter ikke flere optagelser.",
+        "deleteRules_other": "{{count}} optagelsesregler optager på denne kanal; de planlægger derefter ikke flere optagelser.",
         "deleted": "»{{name}}« er slettet.",
         "groups": "Kanalens grupper",
         "groupHidden": "skjult for seerne",
@@ -4797,7 +4803,12 @@
           "rightsValue_one": "{{number}} af {{count}} konto med live-tv",
           "rightsValue_other": "{{number}} af {{count}} konti med live-tv",
           "toStorage": "Lagerplacering, grænser og standardkvote under »Lager«",
-          "saved": "Standardværdierne for optagelser er gemt. Allerede planlagte optagelser beholder deres værdier."
+          "saved": "Standardværdierne for optagelser er gemt. Allerede planlagte optagelser beholder deres værdier.",
+          "plan": "Planlæg optagelser på forhånd",
+          "planHelp": "Kun visning. Hver regel har højst 50 planlagte optagelser i planen; flere følger, når tidligere er overstået.",
+          "planValue_one": "Serier: så langt programdata rækker ({{count}} dag) · tilbagevendende: 14 dage",
+          "planValue_other": "Serier: så langt programdata rækker ({{count}} dage) · tilbagevendende: 14 dage",
+          "toEpg": "Rediger under EPG"
         },
         "recordingLimits": {
           "title": "Optagelser",
@@ -8651,6 +8662,11 @@
           "name": "Fjern filerne fra slettede optagelser",
           "description": "Fjerner filerne fra slettede optagelser fil for fil, kun på placeringerne »Optagelser« og kun filerne fra netop disse optagelser.",
           "trigger": "efter at en profil har slettet en optagelse, eller når dens opbevaringstid er udløbet"
+        },
+        "livetv_dvr_expand": {
+          "name": "Beregn planlagte optagelser for serier og tilbagevendende regler",
+          "description": "Planlægger optagelserne for alle profilers serieoptagelser og tilbagevendende optagelser: Nye udsendelser kommer til, bortfaldne og oversprungne fjernes, højst 50 planlagte optagelser pr. regel. Igangværende optagelser forbliver urørte.",
+          "trigger": "Tidsplan dagligt og efter hver afstemning med nye programdata"
         }
       },
       "tabs": {
@@ -8684,7 +8700,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Opdatering sat på pause",
-      "livetvPause": "At sætte på pause stopper importer, kontroller, påmindelser og sletning efter opbevaringstid, men aldrig modtagelsen og aldrig en optagelse.",
+      "livetvPause": "At sætte på pause stopper importer, kontroller, påmindelser, planlægningen af optagelsesreglerne og sletning efter opbevaringstid, men aldrig modtagelsen og aldrig en optagelse.",
       "filter": {
         "label": "Filtrer jobtyper efter tilstand",
         "all": "Alle",
@@ -11617,7 +11633,9 @@
         "resume": "Fortsæt fra {{time}}",
         "restart": "Fra starten",
         "fromPreRoll": "Fra optagelsens start (med margen før)"
-      }
+      },
+      "seriesPlanned": "Serie planlagt",
+      "seriesPlannedLabel": "Serie planlagt, rediger"
     },
     "warn": {
       "quota": "Denne optagelse kan sandsynligvis ikke være på kontoens lagerplads.",
@@ -11803,7 +11821,8 @@
       "kind": {
         "instant": "Straksoptagelse",
         "single": "Enkelt",
-        "manual": "Manuel"
+        "manual": "Manuel",
+        "rule": "Fra en regel"
       },
       "fail": {
         "quota_full": "Ikke optaget: Kontoens lagerplads var fuld.",
@@ -11821,7 +11840,8 @@
         "profile": "stoppet af dig",
         "right_revoked": "rettighed trukket tilbage",
         "channel_deleted": "kanal slettet",
-        "merged": "slået sammen med en ens optagelse"
+        "merged": "slået sammen med en ens optagelse",
+        "skipped": "sprunget over af dig"
       },
       "gaps_one": "{{count, number}} hul, i alt {{minutes, number}} minutter",
       "gaps_other": "{{count, number}} huller, i alt {{minutes, number}} minutter",
@@ -11852,7 +11872,12 @@
         "kept": "Beholdes, indtil du sletter den",
         "title": "Skift opbevaringstid",
         "auto": "Slouchcat sletter udløbne optagelser automatisk, fordi du har indstillet det sådan.",
-        "saved": "Opbevaringstiden er gemt."
+        "saved": "Opbevaringstiden er gemt.",
+        "keepLast_one": "Behold det seneste afsnit",
+        "keepLast_other": "Behold de seneste {{count, number}} afsnit",
+        "keepAlways_one": "Behold altid dette afsnit (tæller ikke som det seneste afsnit)",
+        "keepAlways_other": "Behold altid dette afsnit (tæller ikke med i de seneste {{count, number}})",
+        "daysResting": "Sat i bero, så længe dette afsnit altid beholdes."
       },
       "usage": {
         "title": "Kontoens lagerplads: {{used}} af {{total}} brugt",
@@ -11950,7 +11975,9 @@
         "noEpg": "Der er ingen programdata til denne kanal. Optag et tidsrum i stedet.",
         "changed": "Optagelsen er ændret i mellemtiden. Luk dialogen, og prøv igen.",
         "quotaFull": "Din kontos lagerplads er fuld. Slet optagelser for at kunne optage.",
-        "storage": "Der er ingen lagerplads til optagelser klar på serveren lige nu. Serveradministratoren kan ændre det."
+        "storage": "Der er ingen lagerplads til optagelser klar på serveren lige nu. Serveradministratoren kan ændre det.",
+        "insteadSeries": "Optag serien i stedet",
+        "insteadTitle": "Optag hver udsendelse af denne titel i stedet"
       },
       "manual": {
         "title": "Manuel optagelse",
@@ -11996,7 +12023,8 @@
         "empty": "Ingen optagelser planlagt.",
         "warned_one": "{{count, number}} planlagt optagelse med advarsler",
         "warned_other": "{{count, number}} planlagte optagelser med advarsler",
-        "warnedBody": "Se, hvad der står i vejen for en optagelse."
+        "warnedBody": "Se, hvad der står i vejen for en optagelse.",
+        "toProgramme": "Til programmet"
       },
       "warnings": {
         "title": "Konflikter og advarsler",
@@ -12065,7 +12093,234 @@
         "playLabel": "Afspil »{{title}}«",
         "deleteLabel": "Slet »{{title}}«"
       },
-      "sizeSoFar": "{{size}} indtil nu"
+      "sizeSoFar": "{{size}} indtil nu",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} afsnit",
+        "stack_other": "{{title}} · {{count, number}} afsnit",
+        "keepAll": "Alle afsnit beholdes",
+        "back": "Alle optagelser",
+        "size": "Serieoptagelse · {{size}}",
+        "open": "Vis afsnit",
+        "latest": "seneste: {{date}}",
+        "newCount_one": "{{count, number}} ny",
+        "newCount_other": "{{count, number}} nye"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Programmets slutning ukendt",
+        "already_recorded": "afsnit allerede optaget",
+        "already_scheduled": "afsnit allerede planlagt",
+        "other_channel": "samme program allerede planlagt på en anden kanal",
+        "rule_limit": "50 optagelser er planlagt",
+        "by_profile": "sprunget over af dig"
+      },
+      "tabs": "Planlagte optagelser",
+      "tab": {
+        "upcoming": "Planlagte",
+        "series": "Serier",
+        "recurring": "Tilbagevendende"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Tilbagevendende"
+      },
+      "title": "Serie",
+      "name": "Navn",
+      "filters": "Begrænsninger",
+      "when": "Hvornår",
+      "counts": "Planlagt og optaget",
+      "caption": {
+        "series": "Serieoptagelser",
+        "recurring": "Tilbagevendende optagelser"
+      },
+      "profileCaption": "Serieoptagelser og tilbagevendende optagelser for {{name}}",
+      "profileRules_one": "{{count, number}} regel",
+      "profileRules_other": "{{count, number}} regler",
+      "allChannels": "alle kanaler",
+      "channelGone": "Kanal slettet",
+      "keepAll": "behold alle",
+      "keepLast_one": "behold {{count, number}}",
+      "keepLast_other": "behold {{count, number}}",
+      "firstRunOnly": "kun førstegangsudsendelser",
+      "firstRunOnlyLabel": "Kun førstegangsudsendelser",
+      "firstRun": {
+        "hint": "Udelader programmer, som programoversigten markerer som genudsendelse. Et program uden denne markering optages.",
+        "locked": "Programoversigten markerer ikke genudsendelser på denne kanal."
+      },
+      "recurringTime": "{{days}} fra kl. {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} optagelse planlagt",
+      "scheduled_other": "{{count, number}} optagelser planlagt",
+      "episodesUnknown": "Afsnit kan ikke skelnes, genudsendelser optages også.",
+      "state": {
+        "suspended": "Sat i bero: ingen ret »Optagelser«",
+        "channel_gone": "Kanal slettet"
+      },
+      "next": "næste planlagte optagelse {{when}}",
+      "noNext": "ingen planlagt optagelse i programoversigten",
+      "padding": "Margen før og efter",
+      "upcomingTitle": "Næste planlagte optagelser",
+      "noUpcoming": "Ingen planlagt optagelse i programoversigten lige nu.",
+      "limitReached": "Flere planlagte optagelser følger.",
+      "skippedTitle": "Sprunget over",
+      "noSkipped": "Intet sprunget over.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Rediger: »{{title}}«",
+      "endAction": "Afslut",
+      "endLabel": "Afslut: »{{title}}«",
+      "readOnly": "Du kan kun se denne regel.",
+      "empty": {
+        "series": "Ingen serieoptagelser.",
+        "seriesBody": "Åbn et program, og vælg »Optag serie«.",
+        "recurring": "Ingen tilbagevendende optagelser."
+      },
+      "origin": {
+        "series": "Serieoptagelse »{{name}}«",
+        "recurring": "Tilbagevendende optagelse »{{name}}«",
+        "ended": {
+          "series": "Fra en afsluttet serieoptagelse",
+          "recurring": "Fra en afsluttet tilbagevendende optagelse",
+          "rule": "Fra en afsluttet regel"
+        }
+      },
+      "weekdays": {
+        "label": "Ugedage",
+        "hint": "Intet valgt: alle dage. Det er dagen, hvor programmet starter, der tæller.",
+        "daily": "dagligt",
+        "range": "{{from}}–{{to}}",
+        "none": "Vælg mindst én dag."
+      },
+      "window": {
+        "label": "Tidsvindue",
+        "hint": "Programmets start tæller. Det kan også gå over midnat.",
+        "any": "når som helst",
+        "between": "kun på bestemte tidspunkter",
+        "from": "Mellem",
+        "to": "og",
+        "invalid": "Vælg to forskellige tidspunkter til tidsvinduet."
+      },
+      "keep": {
+        "label": "Behold",
+        "all": "alle",
+        "allEpisodes": "alle afsnit",
+        "last_one": "den seneste optagelse",
+        "last_other": "de seneste {{count, number}}",
+        "hint": "Når en ny optagelse er færdig, sletter Slouchcat den ældste (efter programmets start). Mislykkede tæller ikke.",
+        "drops_one": "Når du gemmer, slettes {{count, number}} ældre optagelse.",
+        "drops_other": "Når du gemmer, slettes {{count, number}} ældre optagelser."
+      },
+      "preview": {
+        "title": "Snart",
+        "empty": {
+          "series": "Ingen passende udsendelse i programoversigten lige nu. Serieoptagelsen venter på nye planlagte optagelser.",
+          "recurring": "Der er ingen planlagt optagelse de næste 14 dage."
+        },
+        "more_one": "og {{count, number}} mere",
+        "more_other": "og {{count, number}} mere",
+        "size": "ca. {{size}} pr. optagelse"
+      },
+      "warning": {
+        "dst_gap": "En planlagt optagelse falder i overgangen til sommertid. En optagelse mellem 02:00 og 02:59 starter kl. 03:00.",
+        "overlap": "En planlagt optagelse overlapper med en anden optagelse. Begge optages."
+      },
+      "refused": {
+        "exists": "Der findes allerede en ens optagelse. Intet er ændret.",
+        "changed": "Optagelsen er ændret i mellemtiden. Luk dialogen, og prøv igen.",
+        "invalid": "Disse oplysninger passer ikke sammen. Tjek felterne, og prøv igen."
+      },
+      "series": {
+        "title": "Optag serie",
+        "changeTitle": "Rediger serieoptagelse",
+        "from": "Med udgangspunkt i {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat optager hvert program med titlen »{{title}}«.",
+        "channels": "Kanaler",
+        "oneChannel": "kun dette programs kanal ({{channel}})",
+        "oneChannelGone": "kun dette programs kanal",
+        "allChannels": "alle kanaler, du kan se",
+        "allChannelsHint": "Samme program på samme tid på flere kanaler giver én planlagt optagelse.",
+        "found": "Fundet: {{names}}",
+        "episodes": "Afsnit",
+        "episodesKnown": "Afsnit genkendes (sæson og afsnit). Allerede optagede afsnit springes over.",
+        "episodesUnknown": "Afsnit kan ikke identificeres: Genudsendelser optages også.",
+        "uncertain": "Brug også usikre afsnitsoplysninger",
+        "filters": "Begrænsninger for serien",
+        "submit": "Optag serie",
+        "end": "Afslut serieoptagelse",
+        "saved": "Serieoptagelsen »{{title}}« er oprettet.",
+        "exists": "Du optager allerede serien »{{title}}«.",
+        "changed": "Serieoptagelsen »{{title}}« er gemt."
+      },
+      "repeat": {
+        "label": "Gentag",
+        "once": "én gang",
+        "daily": "dagligt",
+        "workdays": "man–fre",
+        "weekly": "på ugedage"
+      },
+      "recurring": {
+        "intro": "En kanal og et tidsrum, én gang eller tilbagevendende.",
+        "changeTitle": "Rediger tilbagevendende optagelse",
+        "duration": "Varighed i minutter",
+        "durationInvalid": "Varigheden er 1 til {{max, number}} minutter.",
+        "until": "til kl. {{time}}",
+        "untilNextDay": "til kl. {{time}}, slutter næste dag",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "En tilbagevendende optagelse kører, indtil du afslutter den. Optagelser planlægges 14 dage frem.",
+        "dst": "Ved overgangen til sommertid findes 02:00 til 02:59 ikke: En optagelse i den time starter kl. 03:00. Varigheden er den samme.",
+        "incomplete": "Vælg en kanal, en start, dagene og en varighed.",
+        "end": "Afslut tilbagevendende optagelse",
+        "saved": "Den tilbagevendende optagelse »{{title}}« er oprettet.",
+        "exists": "Den tilbagevendende optagelse »{{title}}« findes allerede.",
+        "changed": "Den tilbagevendende optagelse »{{title}}« er gemt."
+      },
+      "end": {
+        "title": {
+          "series": "Afslut serieoptagelse",
+          "recurring": "Afslut tilbagevendende optagelse"
+        },
+        "question": {
+          "series": "Afslut serieoptagelsen »{{title}}«?",
+          "recurring": "Afslut den tilbagevendende optagelse »{{title}}«?"
+        },
+        "appointments_one": "{{count, number}} planlagt optagelse bortfalder.",
+        "appointments_other": "{{count, number}} planlagte optagelser bortfalder.",
+        "running": "En igangværende optagelse kører til ende.",
+        "recordings_one": "Din {{count, number}} optagelse",
+        "recordings_other": "Dine {{count, number}} optagelser",
+        "keep": "behold",
+        "delete": "slet også ({{size}})",
+        "confirm": "Afslut",
+        "done": {
+          "series": "Serieoptagelsen »{{title}}« er afsluttet.",
+          "recurring": "Den tilbagevendende optagelse »{{title}}« er afsluttet."
+        },
+        "doneDeleted": {
+          "series_one": "Serieoptagelsen »{{title}}« er afsluttet, {{count, number}} optagelse slettet.",
+          "series_other": "Serieoptagelsen »{{title}}« er afsluttet, {{count, number}} optagelser slettet.",
+          "recurring_one": "Den tilbagevendende optagelse »{{title}}« er afsluttet, {{count, number}} optagelse slettet.",
+          "recurring_other": "Den tilbagevendende optagelse »{{title}}« er afsluttet, {{count, number}} optagelser slettet."
+        }
+      },
+      "skip": {
+        "what": "Hvad skal bortfalde?",
+        "one": "Spring kun denne planlagte optagelse over",
+        "rule": {
+          "series": "Afslut hele serieoptagelsen »{{title}}«",
+          "recurring": "Afslut hele den tilbagevendende optagelse »{{title}}«"
+        },
+        "done": "Den planlagte optagelse springes over og kommer ikke igen."
+      },
+      "episodes": {
+        "action": "Ryd hukommelsen",
+        "label": "Ryd hukommelsen: »{{title}}«",
+        "hint": "Serien glemmer, hvilke afsnit den har optaget, og planlægger dem igen, hvor de sendes.",
+        "title": "Ryd hukommelsen?",
+        "question": "Skal »{{title}}« glemme, hvilke afsnit der allerede er optaget?",
+        "kept": "Afsnit, som du stadig har som optagelse, forbliver sprunget over, indtil du sletter dem.",
+        "confirm": "Ryd hukommelsen",
+        "done": "Hukommelsen for »{{title}}« er tom."
+      },
+      "profileTitle": "Serier og tilbagevendende optagelser"
     }
   }
 }

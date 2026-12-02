@@ -2,6 +2,7 @@ package dvr
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -21,7 +22,10 @@ import (
 // recording is the worse surprise), marked; ambiguous tells the profile «nicht eindeutig», missing
 // is the conflict K-5 of the check that follows the run (Z-23). A running recording is never moved
 // and never shortened: only an exact programme that ends later extends it. Whether the guide acts at
-// all is the switch dvr_follow_epg of the administration (LA-14). ChannelGone takes the tombstone
+// all is the switch dvr_follow_epg of the administration (LA-14). Stage 6 (11 2.1, RD-09, Z-6,
+// Z-24): the run holds rulesMu, a moved appointment of a rule takes its new key in the transaction of
+// the move (moveRule), an appointment of a rule whose programme is missing is neither marked nor told
+// (expand removes it), and the run queues livetv.dvr.expand after it. ChannelGone takes the tombstone
 // of a channel (deleted, merged into another one): the planner reads the rows the catalogue moved
 // or cancelled again, and a recording that runs on a deleted channel ends now.
 
@@ -43,6 +47,18 @@ var ErrGuideUnknown = errors.New("dvr: programme data of the channel not known y
 // returns model.ErrLiveEPGRebuilding while the programme data are rebuilt (the run is skipped, the
 // import after the rebuild queues it again); the error of one channel does not stop the others.
 func (s *Service) Reconcile(ctx context.Context) error {
+	err := s.reconcileAll(ctx)
+	if !errors.Is(err, model.ErrLiveEPGRebuilding) {
+		s.EnqueueExpand(ctx) // the rules plan the new programme data after this run (11 2.1, Z-24)
+	}
+	return err
+}
+
+// reconcileAll is Reconcile under rulesMu (Z-24): livetv.dvr.expand never runs beside it, and the
+// keys reconcile gives the appointments of the rules are the ones expand reads next.
+func (s *Service) reconcileAll(ctx context.Context) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
 	cfg, err := s.config(ctx)
 	if err != nil {
 		return err
@@ -103,6 +119,8 @@ func (s *Service) reconcileChannel(ctx context.Context, rows []liveq.LiveRecordi
 			}
 		case r.State == StateScheduled && now.Before(recordingOf(r).WriteStart()):
 			err = s.reconcileAppointment(ctx, r, state, progs, i, bitrate, now)
+		case r.State == StateCancelled && state == model.LiveRecMatchMovedAuto && r.RuleID.Valid:
+			err = s.moveSkipped(ctx, r, progs[i], now) // left out by the profile (stage 6, RD-09)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("reconcile live recording %s: %w", r.ID, err))
@@ -136,6 +154,9 @@ func (s *Service) reconcileAppointment(ctx context.Context, r liveq.LiveRecordin
 		}
 		return nil
 	default:
+		if r.Kind == KindRule {
+			return nil // Z-6: expand removes it without a message (11 2.1), no mark and no K-5
+		}
 		return s.mark(ctx, r, state, now) // K-5: the check after the run tells the profile
 	}
 }
@@ -189,10 +210,25 @@ func (s *Service) move(ctx context.Context, r liveq.LiveRecording, p Programme, 
 		end = start.Add(nms(r.CoreEnd).Sub(ms(r.CoreStart)))
 	}
 	d := end.Sub(start) + time.Duration(r.PreMinutes+r.PostMinutes)*time.Minute
-	n, err := s.write.DvcMove(ctx, liveq.DvcMoveParams{CoreStart: start.UnixMilli(), Now: now.UnixMilli(), CoreEnd: nint(end.UnixMilli()),
+	arg := liveq.DvcMoveParams{CoreStart: start.UnixMilli(), Now: now.UnixMilli(), CoreEnd: nint(end.UnixMilli()),
 		ProgStopUtc: ntime(p.Stop), ProgTitle: nstr(p.Title), ProgTitleNorm: nstr(p.TitleNorm), ProgSubtitle: nstr(p.Subtitle),
 		ProgEpisodeNs: nstr(p.EpisodeNS), ProgEpisodeOnscreen: nstr(p.Onscreen), ProgExtID: nstr(p.ExtID),
-		ExpectedBytes: nint(Expected(bitrate, d)), ID: r.ID, Rev: r.Rev})
+		ExpectedBytes: nint(Expected(bitrate, d)), ID: r.ID, Rev: r.Rev}
+	var (
+		n   int64
+		err error
+	)
+	if r.Kind == KindRule && r.RuleID.Valid {
+		var gone bool
+		if n, gone, err = s.moveRule(ctx, r, p, now, func(q *liveq.Queries) (int64, error) { return q.DvcMove(ctx, arg) }); err != nil {
+			return err
+		}
+		if gone {
+			return s.Replan(ctx, r.ID)
+		}
+	} else {
+		n, err = s.write.DvcMove(ctx, arg)
+	}
 	if uniqueViolation(err) {
 		if _, err := s.write.DvcDropDouble(ctx, liveq.DvcDropDoubleParams{ID: r.ID, Rev: r.Rev}); err != nil {
 			return err
@@ -211,6 +247,97 @@ func (s *Service) move(ctx context.Context, r liveq.LiveRecording, p Programme, 
 		s.note(ctx, n)
 	}
 	return nil
+}
+
+// moveRule moves an appointment of a rule (stage 6, RD-09): its key follows the new start in the
+// transaction of the move, so the next expand plans no second appointment for the programme and a
+// left out one stays out. When another row of the rule holds the new key (review M-5 of the plan):
+// a row whose key bars nothing gives it back (r:<id>, Z-3); of two appointments the older stays and
+// the younger is cancelled with the reason merged (rev + 1); against a running or recorded row, or
+// one the profile left out, the moving appointment goes. gone reports that r was cancelled; the
+// caller replans it. Its other rows are replanned here. move writes the new times of r; a left out
+// r (moveSkipped) that meets such a row keeps its times and its key.
+func (s *Service) moveRule(ctx context.Context, r liveq.LiveRecording, p Programme, now time.Time,
+	move func(q *liveq.Queries) (int64, error)) (n int64, gone bool, err error) {
+	key := r.RuleKey.String
+	switch row, err := s.read.DvxRule(ctx, r.RuleID.String); {
+	case err == nil:
+		rule := ruleOf(row)
+		if loc, err := s.location(rule); err == nil { // an unknown zone keeps the key; expand plans nothing for it
+			key = ruleKey(rule.Kind, loc, r.EpgSourceID.Int64, p, p.Start)
+		}
+	case !errors.Is(err, sql.ErrNoRows):
+		return 0, false, fmt.Errorf("get live recording rule: %w", err)
+	}
+	var double string
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		if key != r.RuleKey.String {
+			o, err := q.DvcRuleKeyHolder(ctx, liveq.DvcRuleKeyHolderParams{RuleID: r.RuleID, RuleKey: nstr(key), ID: r.ID})
+			switch {
+			case errors.Is(err, sql.ErrNoRows):
+			case err != nil:
+				return fmt.Errorf("get live recording of a rule key: %w", err)
+			default:
+				freed, err := q.DvxFreeKey(ctx, liveq.DvxFreeKeyParams{ID: o.ID, RuleID: r.RuleID})
+				if err != nil {
+					return fmt.Errorf("free live recording key: %w", err)
+				}
+				if freed == 0 && (o.State == StateScheduled || o.State == StateSuspended) && rowBefore(r, o) {
+					if _, err := q.DvcCancelRuleDouble(ctx, liveq.DvcCancelRuleDoubleParams{RuleKey: nstr("r:" + o.ID), Now: now.UnixMilli(),
+						ID: o.ID, Rev: o.Rev}); err != nil {
+						return fmt.Errorf("cancel live recording double: %w", err)
+					}
+					double = o.ID
+				} else if freed == 0 {
+					m, err := q.DvcCancelRuleDouble(ctx, liveq.DvcCancelRuleDoubleParams{Now: now.UnixMilli(), ID: r.ID, Rev: r.Rev})
+					if err != nil {
+						return fmt.Errorf("cancel live recording double: %w", err)
+					}
+					gone = m > 0
+					return nil
+				}
+			}
+		}
+		var err error
+		if n, err = move(q); err != nil || n == 0 {
+			return err
+		}
+		if key != r.RuleKey.String {
+			if _, err := q.DvcSetRuleKey(ctx, liveq.DvcSetRuleKeyParams{RuleKey: nstr(key), ID: r.ID}); err != nil {
+				return fmt.Errorf("set live recording key: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	if double != "" {
+		if err := s.Replan(ctx, double); err != nil {
+			return n, gone, err
+		}
+	}
+	return n, gone, nil
+}
+
+// moveSkipped lets an appointment of a rule the profile left out follow its programme found at
+// another time (moved_auto) with its key, so the airing stays left out (11 2.1 RD-09) and the row
+// stands until its end (07 3.9, W-17). Nobody is told; the planner has nothing of it.
+func (s *Service) moveSkipped(ctx context.Context, r liveq.LiveRecording, p Programme, now time.Time) error {
+	end := p.Stop
+	if end.IsZero() {
+		end = p.Start.Add(nms(r.CoreEnd).Sub(ms(r.CoreStart)))
+	}
+	arg := liveq.DvcMoveSkippedParams{CoreStart: p.Start.UnixMilli(), CoreEnd: nint(end.UnixMilli()), ProgStopUtc: ntime(p.Stop),
+		ProgTitle: nstr(p.Title), ProgTitleNorm: nstr(p.TitleNorm), ProgSubtitle: nstr(p.Subtitle), ProgEpisodeNs: nstr(p.EpisodeNS),
+		ProgEpisodeOnscreen: nstr(p.Onscreen), ProgExtID: nstr(p.ExtID), Now: now.UnixMilli(), ID: r.ID, Rev: r.Rev}
+	_, _, err := s.moveRule(ctx, r, p, now, func(q *liveq.Queries) (int64, error) { return q.DvcMoveSkipped(ctx, arg) })
+	return err
+}
+
+// rowBefore reports whether a was created before b (the id orders a tie).
+func rowBefore(a, b liveq.LiveRecording) bool {
+	return a.CreatedAt < b.CreatedAt || (a.CreatedAt == b.CreatedAt && a.ID < b.ID)
 }
 
 // matchProgramme finds the programme of the reference of r among the programmes of its channel in

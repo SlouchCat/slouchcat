@@ -845,6 +845,8 @@ type LiveRecording struct {
 	UpdatedAt           int64
 	StartedAt           sql.NullInt64
 	EndedAt             sql.NullInt64
+	RuleID              sql.NullString
+	RuleKey             sql.NullString
 }
 
 type LiveRecordingGap struct {
@@ -871,6 +873,35 @@ type LiveRecordingPart struct {
 	State       string
 }
 
+type LiveRecordingRule struct {
+	ID               string
+	Kind             string
+	ProfileID        int64
+	AccountID        int64
+	ChannelID        sql.NullInt64
+	AllChannels      int64
+	Name             string
+	TitleNorm        sql.NullString
+	EpgSourceID      sql.NullInt64
+	OriginProgStart  sql.NullInt64
+	MatchOnscreen    int64
+	MatchSubtitle    int64
+	Weekdays         sql.NullInt64
+	StartMinute      sql.NullInt64
+	DurationMinutes  sql.NullInt64
+	Tz               sql.NullString
+	WindowFromMinute sql.NullInt64
+	WindowToMinute   sql.NullInt64
+	FirstRunOnly     int64
+	PreMinutes       int64
+	PostMinutes      int64
+	RetentionDays    sql.NullInt64
+	KeepLast         sql.NullInt64
+	State            string
+	CreatedAt        int64
+	UpdatedAt        int64
+}
+
 type LiveReminder struct {
 	ID                  string
 	ProfileID           int64
@@ -892,6 +923,14 @@ type LiveReminder struct {
 	ProgMatchState      string
 	CreatedAt           int64
 	UpdatedAt           int64
+}
+
+type LiveRuleEpisode struct {
+	RuleID      string
+	EpgSourceID int64
+	System      string
+	Value       string
+	RecordedAt  int64
 }
 
 type LiveSession struct {

@@ -23,9 +23,17 @@ import {
   type LiveRetention,
 } from './recordings/api';
 import { appointmentWhen, gb } from './recordings/format';
-import { usePlanDialog, useManualDialog, type ManualPrefill } from './recordings/planDialogs';
+import {
+  usePlanDialog,
+  useManualDialog,
+  type ManualPrefill,
+  type PlanProgramme,
+} from './recordings/planDialogs';
 import { RetentionField } from './recordings/retention';
 import { useDeleteDialog } from './recordings/useDeleteDialog';
+import { ruleQuery } from './rules/api';
+import { useRuleDialogs } from './rules/RuleDialogs';
+import { useSeriesDialog } from './rules/SeriesDialog';
 import { clockOf, HOUR, MINUTE } from './time';
 import styles from './Live.module.css';
 
@@ -91,7 +99,7 @@ export function elapsedText(row: Pick<LiveRecordingBrief, 'start' | 'preMinutes'
 export const endWithPost = (row: Pick<LiveRecordingBrief, 'end' | 'postMinutes'>) =>
   row.end === undefined ? undefined : row.end + (row.postMinutes ?? 0) * MINUTE;
 
-/** A programme as LD-01 takes it. */
+/** A programme as LD-01 and LD-02 take it. */
 export interface RecordProgramme {
   ref: string;
   title: string;
@@ -104,9 +112,12 @@ export interface RecordProgramme {
 /**
  * «Aufnehmen» of a programme and the dialogs behind it for a page (LS-04, LS-06, LS-15):
  * `record(programme)` reads the programme first and opens LD-01 to change the recording the profile
- * has planned already («schon geplant», no second appointment, AK-L-131), else to plan it;
- * `change(id)` opens LD-01 or LD-03 of a planned recording, `time(prefill)` LD-03 «Zeit aufnehmen»,
- * `stop(row)` LD-06 for a running one. `dialogs` holds the dialogs and their status lines.
+ * has planned already («schon geplant», no second appointment, AK-L-131), else to plan it with the
+ * way to LD-02 the server allows (Z-27); `change(id)` opens LD-01 or LD-03 of a planned recording,
+ * `time(prefill)` LD-03 «Zeit aufnehmen», `stop(row)` LD-06 for a running one. Stage 6:
+ * `series(programme)` opens LD-02 for a programme, `changeSeries(ruleId)` LD-02 of the own series
+ * («Serie geplant»); an appointment of a rule is left out or ends its rule (LD-06, Z-7). `dialogs`
+ * holds the dialogs and their status lines.
  */
 export function useRecordEntries() {
   const { t, i18n } = useTranslation();
@@ -114,18 +125,21 @@ export function useRecordEntries() {
   const client = useQueryClient();
   const [message, say] = useStatusMessage();
   const remove = useDeleteDialog();
+  const rules = useRuleDialogs();
   const { ask } = remove;
+  const { leaveOut, endRule } = rules;
   const cancel = useCallback(
-    (row: LiveRecordingBrief) =>
-      ask({
-        kind: 'appointment',
-        id: row.id,
-        title: row.title,
-        when: appointmentWhen(row.start, language),
-      }),
-    [ask, language],
+    (row: LiveRecordingBrief) => {
+      const when = appointmentWhen(row.start, language);
+      // An appointment of a rule is left out (it does not come back) or ends its rule (Z-7).
+      if (row.kind === 'rule' && row.ruleId) leaveOut(row, when);
+      else ask({ kind: 'appointment', id: row.id, title: row.title, when });
+    },
+    [ask, language, leaveOut],
   );
-  const planDialog = usePlanDialog(cancel);
+  const seriesDialog = useSeriesDialog(endRule);
+  const { plan: planSeries, change: changeRule } = seriesDialog;
+  const planDialog = usePlanDialog(cancel, planSeries);
   const manualDialog = useManualDialog(cancel);
   const { plan, change: changePlan } = planDialog;
   const { create: createManual, change: changeManual } = manualDialog;
@@ -148,9 +162,14 @@ export function useRecordEntries() {
   const record = useCallback(
     async (programme: RecordProgramme) => {
       let planned: string | undefined;
+      let seriesLink: PlanProgramme['seriesLink'];
       try {
         const details = await client.fetchQuery(programmeQuery(programme.ref));
         planned = details.mine?.recordingId;
+        // LD-01 leads to LD-02 unless the profile records the series already (Z-27).
+        if (details.mine?.ruleId === undefined && details.actions.record === true) {
+          seriesLink = details.actions.recordSeries === true ? 'series' : 'title';
+        }
       } catch {
         // The dialog asks the server again and says what it refuses.
       }
@@ -162,6 +181,7 @@ export function useRecordEntries() {
           channelName: programme.channelName,
           start: programme.start,
           stop: programme.stop,
+          seriesLink,
         });
         return;
       }
@@ -169,6 +189,28 @@ export function useRecordEntries() {
       await change(planned);
     },
     [change, client, plan, say, t],
+  );
+  const series = useCallback(
+    (programme: RecordProgramme) =>
+      planSeries({
+        ref: programme.ref,
+        title: programme.title,
+        subtitle: programme.subtitle,
+        channelName: programme.channelName,
+        start: programme.start,
+        stop: programme.stop,
+      }),
+    [planSeries],
+  );
+  const changeSeries = useCallback(
+    async (ruleId: string) => {
+      try {
+        changeRule(await client.fetchQuery(ruleQuery(ruleId)));
+      } catch (error) {
+        say(problemMessage(t, error));
+      }
+    },
+    [changeRule, client, say, t],
   );
   const time = useCallback((prefill: ManualPrefill) => createManual(prefill), [createManual]);
   const stop = useCallback(
@@ -181,14 +223,18 @@ export function useRecordEntries() {
     <>
       {planDialog.dialog}
       {manualDialog.dialog}
+      {seriesDialog.dialog}
+      {rules.dialog}
       {remove.dialog}
       {planDialog.status}
       {manualDialog.status}
+      {seriesDialog.status}
+      {rules.status}
       {remove.status}
       <StatusRegion message={message} />
     </>
   );
-  return { record, change, time, stop, dialogs };
+  return { record, change, time, stop, series, changeSeries, dialogs };
 }
 
 /** What LD-04 needs of the channel the player shows. */

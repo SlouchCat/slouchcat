@@ -195,6 +195,10 @@ test('LA-14: the defaults of new recordings in one form, the time zone shown @ke
   await warmup.fill('45');
   await expect(page.getByText(/Der Empfang startet 45 Sekunden vor Beginn/)).toBeVisible();
 
+  // «Termine im Voraus planen» stands before «Höchstzahl» (15 3.14, stage 6): its link first.
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, page.getByRole('link', { name: 'Ändern unter EPG' }));
+
   // The most recordings at a time: none from the factory, else 1 to 100 (E-28-49 (B)).
   const limit = page.getByRole('combobox', { name: 'Höchstzahl gleichzeitiger Aufnahmen' });
   await page.keyboard.press('Tab');

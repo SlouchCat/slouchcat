@@ -25,6 +25,7 @@ type access struct {
 	row       liveq.LiveRecording
 	ownerName string
 	own       bool
+	rule      *ruleBrief // the rule of a row of kind rule; nil without one (stage 6)
 }
 
 // rowFor finds the row id for the session (RT-12: the right first, then the ownership).
@@ -45,7 +46,8 @@ func (s *Service) rowFor(ctx context.Context, session model.Session, id string) 
 	if err != nil {
 		return access{}, fmt.Errorf("get live recording: %w", err)
 	}
-	out := access{row: a.LiveRecording, ownerName: a.OwnerName, own: a.LiveRecording.ProfileID.Int64 == session.Profile.ID}
+	out := access{row: a.LiveRecording, ownerName: a.OwnerName, own: a.LiveRecording.ProfileID.Int64 == session.Profile.ID,
+		rule: s.ruleInfo(ctx, nil, a.LiveRecording)}
 	switch {
 	case out.own && !rights.Recordings:
 		return access{}, model.ErrNotFound
@@ -86,6 +88,23 @@ func briefOf(session model.Session, a access) model.LiveRecordingBrief {
 	if a.own && (r.PositionMs.Valid || r.Watched == 1) {
 		b.Progress = &model.LiveRecordingProgress{Position: time.Duration(r.PositionMs.Int64) * time.Millisecond, Watched: r.Watched == 1}
 	}
+	// Stage 6: the rule of the row (absent once it was ended, LS-09), whether its episode is
+	// reliable for a row of a series (one with a programme, 09 7.2), and «Behalte die letzten N».
+	if r.RuleID.Valid {
+		b.RuleID = r.RuleID.String
+	}
+	if a.rule != nil {
+		b.RuleKind, b.RuleName, b.Retention.KeepLast = a.rule.kind, a.rule.name, a.rule.keepLast
+	}
+	if r.Kind == KindRule && r.ProgStartUtc.Valid {
+		ok := reliable(Programme{EpisodeNS: r.ProgEpisodeNs.String, ExtID: r.ProgExtID.String})
+		b.EpisodeReliable = &ok
+	}
+	// «Zur Sendung» (14 LS-11): the programme reference of the row (07 3.10), as the guide forms it.
+	if r.ChannelID.Valid && r.ProgStartUtc.Valid && r.ProgTitleNorm.String != "" {
+		b.ProgrammeRef = programmeRefOf(r.ChannelID.Int64, r.ProgStartUtc.Int64, r.ProgTitleNorm.String)
+	}
+	// The mode is the first of kept, days and keep_last (interpretation Z-12).
 	switch {
 	case r.Keep == 1:
 		b.Retention.Mode = model.LiveRetentionKept
@@ -94,6 +113,8 @@ func briefOf(session model.Session, a access) model.LiveRecordingBrief {
 		if r.EndedAt.Valid {
 			b.Retention.DeleteAt = ms(r.EndedAt.Int64).Add(time.Duration(r.RetentionDays.Int64) * 24 * time.Hour)
 		}
+	case b.Retention.KeepLast > 0:
+		b.Retention.Mode = model.LiveRetentionKeepLast
 	default:
 		b.Retention.Mode = model.LiveRetentionUnlimited
 	}
@@ -113,33 +134,40 @@ func (s *Service) Recordings(ctx context.Context, session model.Session, q model
 			return model.LiveRecordingPage{}, model.ErrNotFound // A-12: no appointments without «Live-TV»
 		}
 	}
-	primary := int64(0)
-	if session.IsPrimary() {
-		primary = 1
+	primary := primaryOf(session)
+	if q.RuleID != "" {
+		// Stage 6: the recordings of one rule of the target (LS-08 stack); another, an unknown or a
+		// foreign rule is the same 404 (m-11).
+		if a, err := s.ruleFor(ctx, session, q.RuleID); err != nil {
+			return model.LiveRecordingPage{}, err
+		} else if a.row.ProfileID != target {
+			return model.LiveRecordingPage{}, model.ErrNotFound
+		}
 	}
 	states, kinds := strings.Join(q.States, ","), strings.Join(q.Kinds, ",")
 	counts, err := s.read.DvpListCounts(ctx, liveq.DvpListCountsParams{Target: nint(target), ProfileID: nint(session.Profile.ID),
-		Primary: primary, AccountID: nint(session.Account.ID), Library: library, States: states, Kinds: kinds, Q: q.Q})
+		Primary: primary, AccountID: nint(session.Account.ID), Library: library, States: states, Kinds: kinds, Q: q.Q, RuleID: q.RuleID})
 	if err != nil {
 		return model.LiveRecordingPage{}, fmt.Errorf("count live recordings: %w", err)
 	}
 	all, err := s.read.DvpListCounts(ctx, liveq.DvpListCountsParams{Target: nint(target), ProfileID: nint(session.Profile.ID),
-		Primary: primary, AccountID: nint(session.Account.ID), Library: library, Q: q.Q})
+		Primary: primary, AccountID: nint(session.Account.ID), Library: library, Q: q.Q, RuleID: q.RuleID})
 	if err != nil {
 		return model.LiveRecordingPage{}, fmt.Errorf("count live recordings: %w", err)
 	}
 	rows, err := s.read.DvpList(ctx, liveq.DvpListParams{Target: nint(target), ProfileID: nint(session.Profile.ID), Primary: primary,
 		AccountID: nint(session.Account.ID), Library: library, States: states, Kinds: kinds, Q: q.Q, Sort: q.Sort,
-		Off: int64(q.Offset), Lim: int64(q.Limit)})
+		Off: int64(q.Offset), Lim: int64(q.Limit), RuleID: q.RuleID})
 	if err != nil {
 		return model.LiveRecordingPage{}, fmt.Errorf("list live recordings: %w", err)
 	}
 	out := model.LiveRecordingPage{Items: make([]model.LiveRecordingBrief, 0, len(rows)), Total: int(counts.Total), Offset: q.Offset,
 		Counts: model.LiveRecordingCounts{All: int(all.Total), Recording: int(all.Running), Completed: int(all.Completed),
 			Incomplete: int(all.Incomplete), Failed: int(all.Failed)}}
+	rules := map[string]*ruleBrief{}
 	for _, lr := range rows {
 		r := lr.LiveRecording
-		a := access{row: r, own: own}
+		a := access{row: r, own: own, rule: s.ruleInfo(ctx, rules, r)}
 		if !own && isAppointment(r.State) && !session.LiveRights().TV {
 			continue
 		}
@@ -148,6 +176,25 @@ func (s *Service) Recordings(ctx context.Context, session model.Session, q model
 			b.Warnings = s.warningKinds(ctx, r)
 		}
 		out.Items = append(out.Items, b)
+	}
+	if library == 1 {
+		// Stage 6: the stacks of the rules among the recordings (LS-08).
+		series, err := s.read.DvqSeries(ctx, liveq.DvqSeriesParams{Target: nint(target), ProfileID: nint(session.Profile.ID),
+			Primary: primary, AccountID: nint(session.Account.ID)})
+		if err != nil {
+			return model.LiveRecordingPage{}, fmt.Errorf("list live recording series: %w", err)
+		}
+		for _, sr := range series {
+			st := model.LiveRecordingSeries{RuleID: sr.RuleID.String, Title: sr.Name, Count: int(sr.Count), Bytes: sr.Bytes,
+				LatestStart: ms(sr.LatestStart), IncompleteCount: int(sr.IncompleteCount), KeepLast: int(sr.KeepLast.Int64),
+				ChannelID: sr.ChannelID, ChannelName: sr.ChannelName, ChannelNumber: int(sr.ChannelNumber), ImageKey: sr.ImageKey,
+				LogoHash: sr.LogoHash}
+			if own { // the progress belongs to the profile (DR-21): no «Neu» for the primary profile (LS-14)
+				n := int(sr.NewCount)
+				st.NewCount = &n
+			}
+			out.Series = append(out.Series, st)
+		}
 	}
 	return out, nil
 }
@@ -280,8 +327,8 @@ func (s *Service) ProfileRecordings(ctx context.Context, session model.Session, 
 		}
 		p := model.LiveProfileRecordings{ProfileID: r.ID, Name: r.Name, Accent: r.Accent.String, Count: int(r.Recordings), Bytes: r.Bytes}
 		if session.LiveRights().TV {
-			n := int(r.Scheduled)
-			p.Scheduled = &n
+			n, rules := int(r.Scheduled), int(r.Rules)
+			p.Scheduled, p.Rules = &n, &rules
 		}
 		out = append(out, p)
 	}

@@ -1029,6 +1029,7 @@
       "age_restricted": "Avec une limite d’âge, il n’y a pas de droit de demander des titres.",
       "unknown_library": "Cette bibliothèque n’existe pas.",
       "too_many_profiles": "Un compte peut avoir 10 profils au maximum.",
+      "too_many_rules": "Un profil ne peut pas avoir plus de 100 règles.",
       "already_exists": "Cette adresse e-mail est déjà utilisée.",
       "pin_format": "Le code PIN comporte de 4 à 8 chiffres.",
       "not_burnable": "Cette piste de sous-titres ne peut pas être incrustée.",
@@ -3307,6 +3308,10 @@
         "favorites_one": "{{number}} favori",
         "favorites_many": "{{number}} de favoris",
         "favorites_other": "{{number}} favoris",
+        "rules_one": "{{number}} règle d’enregistrement",
+        "rules_many": "{{number}} de règles d’enregistrement",
+        "rules_other": "{{number}} règles d’enregistrement",
+        "rulesHelp": "Les règles d’enregistrement sont les enregistrements de séries et récurrents des profils sur cette chaîne. Vous ne voyez que des nombres, jamais un titre ni un profil.",
         "save": "Enregistrer",
         "saved": "Chaîne « {{name}} » enregistrée.",
         "endNow": "Arrêter tout de suite…",
@@ -3320,6 +3325,9 @@
         "deleteBody_one": "{{count}} profil l’a en favori ; ce favori sera perdu.",
         "deleteBody_many": "{{count}} de profils l’ont en favori ; ces favoris seront perdus.",
         "deleteBody_other": "{{count}} profils l’ont en favori ; ces favoris seront perdus.",
+        "deleteRules_one": "{{count}} règle d’enregistrement utilise cette chaîne ; elle ne prévoira ensuite plus aucune programmation.",
+        "deleteRules_many": "{{count}} de règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
+        "deleteRules_other": "{{count}} règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
         "deleted": "Chaîne « {{name}} » supprimée.",
         "groups": "Groupes de la chaîne",
         "groupHidden": "masqué pour les spectateurs",
@@ -5022,7 +5030,13 @@
           "rightsValue_many": "{{number}} comptes sur {{count}} avec la TV en direct",
           "rightsValue_other": "{{number}} comptes sur {{count}} avec la TV en direct",
           "toStorage": "Emplacement de stockage, limites et quota par défaut sous « Stockage »",
-          "saved": "Valeurs par défaut des enregistrements enregistrées. Les enregistrements déjà programmés gardent leurs valeurs."
+          "saved": "Valeurs par défaut des enregistrements enregistrées. Les enregistrements déjà programmés gardent leurs valeurs.",
+          "plan": "Programmations à l’avance",
+          "planHelp": "Affichage seulement. Chaque règle a au plus 50 programmations dans le plan ; d’autres suivent une fois les précédentes passées.",
+          "planValue_one": "Séries : aussi loin que les données de programme ({{count}} jour) · récurrents : 14 jours",
+          "planValue_many": "Séries : aussi loin que les données de programme ({{count}} de jours) · récurrents : 14 jours",
+          "planValue_other": "Séries : aussi loin que les données de programme ({{count}} jours) · récurrents : 14 jours",
+          "toEpg": "Modifier dans EPG"
         },
         "recordingLimits": {
           "title": "Enregistrements",
@@ -9025,6 +9039,11 @@
           "name": "Supprimer les fichiers des enregistrements supprimés",
           "description": "Supprime les fichiers des enregistrements supprimés, fichier par fichier, uniquement dans les emplacements « Enregistrements » et uniquement les fichiers de ces enregistrements.",
           "trigger": "après la suppression d’un enregistrement par un profil ou à l’expiration de sa durée de conservation"
+        },
+        "livetv_dvr_expand": {
+          "name": "Calculer les programmations des règles de série et récurrentes",
+          "description": "Planifie les programmations des enregistrements de séries et récurrents de tous les profils : les nouvelles diffusions s’ajoutent, celles supprimées ou ignorées disparaissent, au plus 50 programmations par règle. Les enregistrements en cours restent intacts.",
+          "trigger": "Planification quotidienne et après chaque mise en accord avec de nouvelles données de programme"
         }
       },
       "tabs": {
@@ -9060,7 +9079,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Actualisation en pause",
-      "livetvPause": "La mise en pause arrête les importations, les vérifications, les rappels et la suppression après expiration de la durée de conservation, jamais la réception ni un enregistrement.",
+      "livetvPause": "La mise en pause arrête les importations, les vérifications, les rappels, la planification des règles d’enregistrement et la suppression après expiration de la durée de conservation, jamais la réception ni un enregistrement.",
       "filter": {
         "label": "Filtrer les types de tâches par état",
         "all": "Tous",
@@ -12089,7 +12108,9 @@
         "resume": "Reprendre à {{time}}",
         "restart": "Depuis le début",
         "fromPreRoll": "Depuis le début de l’enregistrement (avec marge avant)"
-      }
+      },
+      "seriesPlanned": "Série programmée",
+      "seriesPlannedLabel": "Série programmée, modifier"
     },
     "warn": {
       "quota": "Cet enregistrement ne tiendra probablement pas dans l’espace de stockage du compte.",
@@ -12280,7 +12301,8 @@
       "kind": {
         "instant": "Enregistrement immédiat",
         "single": "Individuel",
-        "manual": "Manuel"
+        "manual": "Manuel",
+        "rule": "Issu d’une règle"
       },
       "fail": {
         "quota_full": "Non enregistré : l’espace de stockage du compte était plein.",
@@ -12298,7 +12320,8 @@
         "profile": "arrêté par vous",
         "right_revoked": "droit retiré",
         "channel_deleted": "chaîne supprimée",
-        "merged": "fusionné avec un enregistrement identique"
+        "merged": "fusionné avec un enregistrement identique",
+        "skipped": "ignoré par vous"
       },
       "gaps_one": "{{count, number}} lacune, {{minutes, number}} minutes au total",
       "gaps_many": "{{count, number}} de lacunes, {{minutes, number}} minutes au total",
@@ -12331,7 +12354,14 @@
         "kept": "Conservé jusqu’à suppression",
         "title": "Modifier la durée de conservation",
         "auto": "Slouchcat supprime automatiquement les enregistrements expirés, car vous l’avez réglé ainsi.",
-        "saved": "Durée de conservation enregistrée."
+        "saved": "Durée de conservation enregistrée.",
+        "keepLast_one": "Conserver le dernier épisode ({{count, number}})",
+        "keepLast_many": "Conserver les {{count, number}} derniers épisodes",
+        "keepLast_other": "Conserver les {{count, number}} derniers épisodes",
+        "keepAlways_one": "Toujours conserver cet épisode (non compté dans la limite de {{count, number}})",
+        "keepAlways_many": "Toujours conserver cet épisode (non compté dans les {{count, number}} derniers)",
+        "keepAlways_other": "Toujours conserver cet épisode (non compté dans les {{count, number}} derniers)",
+        "daysResting": "Suspendue tant que cet épisode est toujours conservé."
       },
       "usage": {
         "title": "Stockage du compte : {{used}} utilisés sur {{total}}",
@@ -12434,7 +12464,9 @@
         "noEpg": "Il n’y a pas de données de programme pour cette chaîne. Enregistrez plutôt un créneau.",
         "changed": "L’enregistrement a été modifié entre-temps. Fermez la boîte de dialogue et réessayez.",
         "quotaFull": "L’espace de stockage de votre compte est plein. Supprimez des enregistrements pour pouvoir enregistrer.",
-        "storage": "Aucun stockage pour les enregistrements n’est prêt sur le serveur pour le moment. L’administrateur du serveur peut y remédier."
+        "storage": "Aucun stockage pour les enregistrements n’est prêt sur le serveur pour le moment. L’administrateur du serveur peut y remédier.",
+        "insteadSeries": "Enregistrer plutôt la série",
+        "insteadTitle": "Enregistrer plutôt chaque diffusion de ce titre"
       },
       "manual": {
         "title": "Enregistrement manuel",
@@ -12483,7 +12515,8 @@
         "warned_one": "{{count, number}} programmation avec avertissements",
         "warned_many": "{{count, number}} de programmations avec avertissements",
         "warned_other": "{{count, number}} programmations avec avertissements",
-        "warnedBody": "Voyez ce qui fait obstacle à un enregistrement."
+        "warnedBody": "Voyez ce qui fait obstacle à un enregistrement.",
+        "toProgramme": "Vers l’émission"
       },
       "warnings": {
         "title": "Conflits et avertissements",
@@ -12554,7 +12587,246 @@
         "playLabel": "Lire « {{title}} »",
         "deleteLabel": "Supprimer « {{title}} »"
       },
-      "sizeSoFar": "{{size}} jusqu’ici"
+      "sizeSoFar": "{{size}} jusqu’ici",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} épisode",
+        "stack_many": "{{title}} · {{count, number}} d’épisodes",
+        "stack_other": "{{title}} · {{count, number}} épisodes",
+        "keepAll": "Tous les épisodes conservés",
+        "back": "Tous les enregistrements",
+        "size": "Enregistrement de série · {{size}}",
+        "open": "Voir les épisodes",
+        "latest": "dernier : {{date}}",
+        "newCount_one": "{{count, number}} nouveau",
+        "newCount_many": "{{count, number}} nouveaux",
+        "newCount_other": "{{count, number}} nouveaux"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Fin de l’émission inconnue",
+        "already_recorded": "épisode déjà enregistré",
+        "already_scheduled": "épisode déjà programmé",
+        "other_channel": "même émission déjà programmée sur une autre chaîne",
+        "rule_limit": "50 programmations sont prévues",
+        "by_profile": "ignoré par vous"
+      },
+      "tabs": "Enregistrements programmés",
+      "tab": {
+        "upcoming": "Programmations",
+        "series": "Séries",
+        "recurring": "Récurrents"
+      },
+      "kind": {
+        "series": "Série",
+        "recurring": "Récurrent"
+      },
+      "title": "Série",
+      "name": "Nom",
+      "filters": "Restrictions",
+      "when": "Quand",
+      "counts": "Programmés et enregistrés",
+      "caption": {
+        "series": "Enregistrements de séries",
+        "recurring": "Enregistrements récurrents"
+      },
+      "profileCaption": "Enregistrements de séries et récurrents du profil {{name}}",
+      "profileRules_one": "{{count, number}} règle",
+      "profileRules_many": "{{count, number}} de règles",
+      "profileRules_other": "{{count, number}} règles",
+      "allChannels": "toutes les chaînes",
+      "channelGone": "Chaîne supprimée",
+      "keepAll": "tout conserver",
+      "keepLast_one": "conserver {{count, number}}",
+      "keepLast_many": "conserver {{count, number}}",
+      "keepLast_other": "conserver {{count, number}}",
+      "firstRunOnly": "inédits uniquement",
+      "firstRunOnlyLabel": "Inédits uniquement",
+      "firstRun": {
+        "hint": "Écarte les émissions que le guide signale comme rediffusion. Une émission sans cette indication est enregistrée.",
+        "locked": "Le guide ne signale pas les rediffusions sur cette chaîne."
+      },
+      "recurringTime": "{{days}} à partir de {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} programmation prévue",
+      "scheduled_many": "{{count, number}} de programmations prévues",
+      "scheduled_other": "{{count, number}} programmations prévues",
+      "episodesUnknown": "Épisodes non identifiables, les rediffusions sont aussi enregistrées.",
+      "state": {
+        "suspended": "Suspendue : pas de droit « Enregistrements »",
+        "channel_gone": "Chaîne supprimée"
+      },
+      "next": "prochaine programmation {{when}}",
+      "noNext": "aucune programmation dans le guide",
+      "padding": "Marges avant et après",
+      "upcomingTitle": "Prochaines programmations",
+      "noUpcoming": "Aucune programmation dans le guide pour le moment.",
+      "limitReached": "D’autres programmations suivront.",
+      "skippedTitle": "Ignorées",
+      "noSkipped": "Rien n’a été ignoré.",
+      "skippedLine": "{{what}} : {{reason}}",
+      "editLabel": "Modifier : « {{title}} »",
+      "endAction": "Terminer",
+      "endLabel": "Terminer : « {{title}} »",
+      "readOnly": "Vous pouvez seulement consulter cette règle.",
+      "empty": {
+        "series": "Aucun enregistrement de série.",
+        "seriesBody": "Ouvrez une émission et choisissez « Enregistrer la série ».",
+        "recurring": "Aucun enregistrement récurrent."
+      },
+      "origin": {
+        "series": "Enregistrement de série « {{name}} »",
+        "recurring": "Enregistrement récurrent « {{name}} »",
+        "ended": {
+          "series": "Issu d’un enregistrement de série terminé",
+          "recurring": "Issu d’un enregistrement récurrent terminé",
+          "rule": "Issu d’une règle terminée"
+        }
+      },
+      "weekdays": {
+        "label": "Jours",
+        "hint": "Sans choix : tous les jours. C’est le jour où l’émission commence qui compte.",
+        "daily": "tous les jours",
+        "range": "{{from}}–{{to}}",
+        "none": "Choisissez au moins un jour."
+      },
+      "window": {
+        "label": "Plage horaire",
+        "hint": "C’est le début de l’émission qui compte. Le passage de minuit fonctionne aussi.",
+        "any": "à tout moment",
+        "between": "seulement à certaines heures",
+        "from": "Entre",
+        "to": "et",
+        "invalid": "Choisissez deux heures différentes pour la plage horaire."
+      },
+      "keep": {
+        "label": "Conserver",
+        "all": "tous",
+        "allEpisodes": "tous les épisodes",
+        "last_one": "le dernier enregistrement ({{count, number}})",
+        "last_many": "les {{count, number}} derniers",
+        "last_other": "les {{count, number}} derniers",
+        "hint": "Quand un nouvel enregistrement est terminé, Slouchcat supprime le plus ancien (selon le début de l’émission). Les enregistrements échoués ne comptent pas.",
+        "drops_one": "Après la sauvegarde, {{count, number}} ancien enregistrement sera supprimé.",
+        "drops_many": "Après la sauvegarde, {{count, number}} d’anciens enregistrements seront supprimés.",
+        "drops_other": "Après la sauvegarde, {{count, number}} anciens enregistrements seront supprimés."
+      },
+      "preview": {
+        "title": "Prochainement",
+        "empty": {
+          "series": "Aucune diffusion correspondante dans le guide pour le moment. L’enregistrement de série attend de nouvelles programmations.",
+          "recurring": "Aucune programmation dans les 14 prochains jours."
+        },
+        "more_one": "et {{count, number}} autre",
+        "more_many": "et {{count, number}} d’autres",
+        "more_other": "et {{count, number}} autres",
+        "size": "environ {{size}} par enregistrement"
+      },
+      "warning": {
+        "dst_gap": "Une programmation tombe pendant le passage à l’heure d’été. Un enregistrement entre 02:00 et 02:59 commence à 03:00.",
+        "overlap": "Une programmation chevauche un autre enregistrement. Les deux sont enregistrés."
+      },
+      "refused": {
+        "exists": "Un enregistrement identique existe déjà. Rien n’a été modifié.",
+        "changed": "L’enregistrement a été modifié entre-temps. Fermez la boîte de dialogue et réessayez.",
+        "invalid": "Ces indications ne vont pas ensemble. Vérifiez les champs et réessayez."
+      },
+      "series": {
+        "title": "Enregistrer la série",
+        "changeTitle": "Modifier l’enregistrement de série",
+        "from": "À partir de l’émission {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat enregistre chaque émission intitulée « {{title}} ».",
+        "channels": "Chaînes",
+        "oneChannel": "seulement la chaîne de cette émission ({{channel}})",
+        "oneChannelGone": "seulement la chaîne de cette émission",
+        "allChannels": "toutes les chaînes que vous pouvez voir",
+        "allChannelsHint": "La même émission à la même heure sur plusieurs chaînes donne une seule programmation.",
+        "found": "Trouvé : {{names}}",
+        "episodes": "Épisodes",
+        "episodesKnown": "Les épisodes sont reconnus (saison et épisode). Ceux déjà enregistrés sont ignorés.",
+        "episodesUnknown": "Les épisodes ne peuvent pas être identifiés : les rediffusions sont aussi enregistrées.",
+        "uncertain": "Utiliser aussi les indications d’épisode incertaines",
+        "filters": "Restrictions de la série",
+        "submit": "Enregistrer la série",
+        "end": "Terminer l’enregistrement de série",
+        "saved": "Enregistrement de série « {{title}} » créé.",
+        "exists": "Vous enregistrez déjà la série « {{title}} ».",
+        "changed": "Enregistrement de série « {{title}} » sauvegardé."
+      },
+      "repeat": {
+        "label": "Répéter",
+        "once": "une fois",
+        "daily": "tous les jours",
+        "workdays": "lun–ven",
+        "weekly": "jours choisis"
+      },
+      "recurring": {
+        "intro": "Une chaîne et une heure, une fois ou de façon récurrente.",
+        "changeTitle": "Modifier l’enregistrement récurrent",
+        "duration": "Durée en minutes",
+        "durationInvalid": "La durée va de 1 à {{max, number}} minutes.",
+        "until": "jusqu’à {{time}}",
+        "untilNextDay": "jusqu’à {{time}}, se termine le lendemain",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Un enregistrement récurrent continue jusqu’à ce que vous le terminiez. Les programmations sont créées 14 jours à l’avance.",
+        "dst": "Lors du passage à l’heure d’été, la plage de 02:00 à 02:59 n’existe pas : un enregistrement dans cette heure commence à 03:00. La durée reste la même.",
+        "incomplete": "Choisissez une chaîne, un début, les jours et une durée.",
+        "end": "Terminer l’enregistrement récurrent",
+        "saved": "Enregistrement récurrent « {{title}} » créé.",
+        "exists": "L’enregistrement récurrent « {{title}} » existe déjà.",
+        "changed": "Enregistrement récurrent « {{title}} » sauvegardé."
+      },
+      "end": {
+        "title": {
+          "series": "Terminer l’enregistrement de série",
+          "recurring": "Terminer l’enregistrement récurrent"
+        },
+        "question": {
+          "series": "Terminer l’enregistrement de série « {{title}} » ?",
+          "recurring": "Terminer l’enregistrement récurrent « {{title}} » ?"
+        },
+        "appointments_one": "{{count, number}} programmation prévue est annulée.",
+        "appointments_many": "{{count, number}} de programmations prévues sont annulées.",
+        "appointments_other": "{{count, number}} programmations prévues sont annulées.",
+        "running": "Un enregistrement en cours va jusqu’à son terme.",
+        "recordings_one": "Votre {{count, number}} enregistrement",
+        "recordings_many": "Vos {{count, number}} d’enregistrements",
+        "recordings_other": "Vos {{count, number}} enregistrements",
+        "keep": "conserver",
+        "delete": "supprimer aussi ({{size}})",
+        "confirm": "Terminer",
+        "done": {
+          "series": "Enregistrement de série « {{title}} » terminé.",
+          "recurring": "Enregistrement récurrent « {{title}} » terminé."
+        },
+        "doneDeleted": {
+          "series_one": "Enregistrement de série « {{title}} » terminé, {{count, number}} enregistrement supprimé.",
+          "series_many": "Enregistrement de série « {{title}} » terminé, {{count, number}} d’enregistrements supprimés.",
+          "series_other": "Enregistrement de série « {{title}} » terminé, {{count, number}} enregistrements supprimés.",
+          "recurring_one": "Enregistrement récurrent « {{title}} » terminé, {{count, number}} enregistrement supprimé.",
+          "recurring_many": "Enregistrement récurrent « {{title}} » terminé, {{count, number}} d’enregistrements supprimés.",
+          "recurring_other": "Enregistrement récurrent « {{title}} » terminé, {{count, number}} enregistrements supprimés."
+        }
+      },
+      "skip": {
+        "what": "Qu’est-ce qui doit être annulé ?",
+        "one": "Ignorer seulement cette programmation",
+        "rule": {
+          "series": "Terminer tout l’enregistrement de série « {{title}} »",
+          "recurring": "Terminer tout l’enregistrement récurrent « {{title}} »"
+        },
+        "done": "La programmation est ignorée et ne reviendra pas."
+      },
+      "episodes": {
+        "action": "Vider la mémoire",
+        "label": "Vider la mémoire : « {{title}} »",
+        "hint": "La série oublie quels épisodes elle a enregistrés et les programme de nouveau là où ils sont diffusés.",
+        "title": "Vider la mémoire ?",
+        "question": "Oublier quels épisodes de « {{title}} » sont déjà enregistrés ?",
+        "kept": "Les épisodes que vous avez encore en enregistrement restent ignorés jusqu’à ce que vous les supprimiez.",
+        "confirm": "Vider la mémoire",
+        "done": "La mémoire de « {{title}} » est vide."
+      },
+      "profileTitle": "Séries et enregistrements récurrents"
     }
   }
 }

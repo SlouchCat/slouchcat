@@ -7051,7 +7051,10 @@ export interface paths {
         };
         /**
          * The recordings or the appointments of the active profile (contract 1.52.0)
-         * @description Since contract 1.52.0 (concept 28 stage 5, LS-08, LS-11 «Termine», LS-14). `view=library` (the
+         * @description Since contract 1.53.0 also `kind` `rule`, `ruleId` (the recordings and appointments of one own
+         *     rule, LS-08 `?series=`; another rule, an unknown one and one of another profile answer the same
+         *     404) and `series` in the answer (the stacks of LS-08).
+         *     Since contract 1.52.0 (concept 28 stage 5, LS-08, LS-11 «Termine», LS-14). `view=library` (the
          *     default) lists everything but the appointments (`scheduled`, `suspended`), `view=upcoming` the
          *     appointments and the running recordings by start. Without `profileId` the own ones only, also
          *     for the primary profile (DR-02). With `profileId` the primary profile sees the recordings of a
@@ -7072,7 +7075,8 @@ export interface paths {
          *     milliseconds, the client converts the local time of its form) under `name`. Absent `preMinutes`
          *     and `postMinutes` take the defaults of the administration at this moment for `single` and
          *     `instant`, 0 for `manual` (Z-7); absent `retentionDays` keeps it until the profile deletes it
-         *     (E-28-47 (a)). Idempotent (RD-10): the same programme, the same manual time or a running
+         *     (E-28-47 (a)). `kind` `rule` (since contract 1.53.0) answers 422: rules plan their appointments
+         *     themselves (`createLiveRecordingRule`). Idempotent (RD-10): the same programme, the same manual time or a running
          *     instant recording of the channel answer 200 with the existing row. An appointment is stored
          *     despite warnings; the start refuses it when the quota is full and reports it (E-4). Only an
          *     instant recording is refused at once: 507 `live_quota_full` or `live_storage_full`, 503
@@ -7181,6 +7185,9 @@ export interface paths {
          *     without its own «Live-TV» (A-12); that profile gets `live_recording_deleted` in its bell
          *     (E-28-43 (B)). An appointment of such a profile, a foreign or unknown row and a request
          *     without the right answer the same 404. Playback sessions of the recording end (410).
+         *     Since contract 1.53.0 an appointment of a rule is left out (`cancelled`, `cancelReason:
+         *     skipped`) and does not come back (07 W-17); `skip=true` says so, and without it the server does
+         *     the same, so an older app cannot make it come back (Z-7).
          */
         delete: operations["deleteLiveRecording"];
         options?: never;
@@ -7256,13 +7263,151 @@ export interface paths {
          * @description Since contract 1.52.0 (LS-14, E-28-43 (B), RD-28). Only for the primary profile of an account
          *     with profiles with an age limit today (07 4.4), otherwise 404; it needs neither its own
          *     «Aufnahmen» nor «Live-TV» (A-12, DR-03). Per profile its name, the number and the size of its
-         *     recordings and, only with the own «Live-TV», the number of its appointments; never a title.
-         *     The recordings of a profile come with `listLiveRecordings?profileId=`.
+         *     recordings and, only with the own «Live-TV», the number of its appointments and (since contract
+         *     1.53.0) of its rules; never a title. A profile with rules only is listed too. The recordings of a
+         *     profile come with `listLiveRecordings?profileId=`, its rules with
+         *     `listLiveRecordingRules?profileId=`.
          */
         get: operations["listProfileLiveRecordings"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The series and recurring recordings of the active profile (contract 1.53.0)
+         * @description Since contract 1.53.0 (concept 28 stage 6, LS-11 «Serien», «Wiederkehrend», LS-14, 08 2.5). The
+         *     own rules with their numbers and the next appointment, by name; `kind` takes one tab. `upcoming`
+         *     and `skipped` come with `getLiveRecordingRule` only. With `profileId` the primary profile reads
+         *     the rules of a profile of its account with an age limit (07 4.3), read only (every action false,
+         *     `ownedByOtherProfile`, E-28-43 (B)); that needs its own «Live-TV» (A-12 is for recordings only).
+         *     Any other `profileId` and every request without the right «Aufnahmen» answer the same 404.
+         */
+        get: operations["listLiveRecordingRules"];
+        put?: never;
+        /**
+         * Record a series or a recurring time (contract 1.53.0)
+         * @description Since contract 1.53.0 (LD-02, LD-03 «wiederkehrend», 08 3.6, 11 2.1, 3.5). `series` starts from
+         *     the chosen programme `programmeRef`, never from a free text (AK-L-178): every programme with the
+         *     same normalised title on its channel or, with `allChannels`, on every channel the profile sees,
+         *     within the filters `weekdays`, `windowFrom` to `windowTo` (the start in local time; a `windowTo`
+         *     before `windowFrom` is the next day) and `firstRunOnly` (E-28-53 (B)); its name is the title of
+         *     the programme (`name` answers 422). `recurring` records `channelId` on `weekdays` from
+         *     `startLocal` for `durationMinutes` under `name`. The server keeps its time zone at creation for
+         *     both (11 3.5). Absent `preMinutes` and `postMinutes` take the defaults of the administration for
+         *     a series and 0 for a recurring rule; absent `retentionDays` keeps the recordings until the
+         *     profile deletes them, absent `keepLast` keeps all. The appointments are planned in the request
+         *     and later by the job `livetv.dvr.expand`. Idempotent (RD-10): the same series (title and
+         *     channel) or the same recurring time answers 200 with the existing rule. A programme without
+         *     programme data answers 422 `live_no_epg`, one that is over `live_programme_past`; a channel
+         *     that marks no episodes gives `episodesDetectable: false` (09 7.2). An unknown programme, an
+         *     invisible channel and every request without the right «Aufnahmen» answer 404.
+         */
+        post: operations["createLiveRecordingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The appointments a rule would plan, before it is stored (contract 1.53.0)
+         * @description Since contract 1.53.0 (LD-02, LD-03, LD-07, 08 2.5). The same request as
+         *     `createLiveRecordingRule`; stores nothing. The coming appointments (at most 50, then
+         *     `limitReached`, «weitere Termine folgen»), the airings it skips with their reason, the channels
+         *     it found, whether episodes and reruns can be told (09 7.2, 7.3) and the warnings (K-1 `quota`,
+         *     `dst_gap`, `overlap`). With `ruleId` the preview of a change of that own rule (LD-02, LD-03
+         *     «Ändern»): the body is the rule as it would be after the change, `kind` is the kind of the rule
+         *     and `programmeRef` may be absent; `dropsOnKeepLast` names how many recordings a smaller
+         *     `keepLast` would delete (they go with the next run of `livetv.dvr.retention` after saving).
+         *     Another rule, an unknown one and every request without the right answer the same 404.
+         */
+        post: operations["previewLiveRecordingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A rule with its appointments and the airings it skips (contract 1.53.0)
+         * @description Since contract 1.53.0 (LS-11 opened, LS-14). The own rule with `upcoming` (at most 50) and
+         *     `skipped`; for the primary profile, with its own «Live-TV», also the rule of a profile of its
+         *     account with an age limit, read only (`ownedByOtherProfile`, every action false, E-28-43 (B)).
+         *     Every other, an unknown one and a request without the right answer the same 404.
+         */
+        get: operations["getLiveRecordingRule"];
+        put?: never;
+        post?: never;
+        /**
+         * End a rule (contract 1.53.0)
+         * @description Since contract 1.53.0 (LD-06, 08 2.5). The appointments that have not begun go; a recording that
+         *     runs ends as planned. `recordings=keep` (the default) leaves the recordings of the rule with
+         *     their retention (without «behalte N»); `recordings=delete` deletes them too (running ones are
+         *     left), their files follow with the job `livetv.dvr.purge`. Only the owning profile; every other
+         *     rule, an unknown one and a request without the right answer the same 404.
+         */
+        delete: operations["deleteLiveRecordingRule"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a rule (contract 1.53.0)
+         * @description Since contract 1.53.0 (LD-02, LD-03 «Ändern», 11 2.1). Only sent fields change; the change
+         *     reaches the appointments that are still `scheduled` (those that no longer fit go, new ones
+         *     come), never a running or ended recording; `keepLast` counts for all recordings of the rule.
+         *     `kind` and `programmeRef` cannot change (422). With `updatedAt` a rule that changed since
+         *     answers 409 `live_conflict` (`reason: changed`, extensions `updatedAt`); a change that makes it
+         *     equal to another own rule answers 409 `live_conflict` (`reason: rule_exists`, `ruleId` of that
+         *     rule) and changes nothing. Only the owning profile; the primary profile never changes the rule
+         *     of another profile (404 like a foreign one).
+         */
+        patch: operations["updateLiveRecordingRule"];
+        trace?: never;
+    };
+    "/live/rules/{ruleId}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear the memory of the episodes of a series (contract 1.53.0)
+         * @description Since contract 1.53.0 (LS-11 «Gedächtnis leeren», 11 2.4). The series forgets which episodes it
+         *     recorded; the next run plans them again where they air. A rule without a memory answers 204 as
+         *     well. Only the owning profile; every other rule, an unknown one and a request without the right
+         *     answer the same 404.
+         */
+        delete: operations["clearLiveRuleEpisodes"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8980,9 +9125,11 @@ export interface components {
             /**
              * @description Since contract 1.46.0: the reason of `live_conflict` (`confirm_running`, `active`, `changed`,
              *     `has_source`, `session_kind`; since 1.48.0 `from_source`, `not_held`, `last_stream`; since
-             *     1.50.0 `default_schedule`, `no_other_source`). Absent for other problems.
+             *     1.50.0 `default_schedule`, `no_other_source`; since 1.53.0 `rule_exists`). Absent for other problems.
              */
             reason?: string;
+            /** @description Since contract 1.53.0. The equal rule of `live_conflict` `rule_exists`. Absent for other problems. */
+            ruleId?: string;
             /**
              * @description The profiles that play a title of what is about to be deleted (`playing`, concept 20
              *     O-13), by name, each once. Absent for other problems.
@@ -13876,7 +14023,8 @@ export interface components {
          *     `livetv.epg.reconcile` (reminders follow the changed programme data) and
          *     `livetv.reminder.fire` (one reminder). Since contract 1.52.0 also `livetv.dvr.retention` (hourly:
          *     recordings past their retention go to deleting) and `livetv.dvr.purge` (removes the files of
-         *     deleted recordings).
+         *     deleted recordings). Since contract 1.53.0 also `livetv.dvr.expand` (daily after
+         *     `livetv.epg.reconcile` and on events: the appointments of the series and recurring rules).
          * @example scan.library
          */
         JobTypeName: string;
@@ -18660,6 +18808,12 @@ export interface components {
                  *     not ended on a channel with programme data. Absent on older servers = false.
                  */
                 record?: boolean;
+                /**
+                 * @description Since contract 1.53.0. «Serie aufnehmen» (LS-06, LD-02): the right «Aufnahmen», a
+                 *     programme that has not ended on a channel with programme data, with an episode mark
+                 *     of the source. Absent = false.
+                 */
+                recordSeries?: boolean;
             };
             /** @description What the active profile planned for this programme. */
             mine?: {
@@ -18668,6 +18822,8 @@ export interface components {
                 /** @description Since contract 1.52.0. The own recording of this programme. */
                 recordingId?: string;
                 recordingState?: components["schemas"]["LiveRecordingState"];
+                /** @description Since contract 1.53.0. The own rule that plans this programme. */
+                ruleId?: string;
             };
             /** @description Further airings of the same title on visible channels in the preview. */
             moreAirings?: components["schemas"]["LiveProgrammeCard"][];
@@ -19553,10 +19709,11 @@ export interface components {
         };
         /**
          * @description Since contract 1.52.0 (11 1). `instant` from the live edge, `single` a programme of the guide,
-         *     `manual` a time by hand.
+         *     `manual` a time by hand; since contract 1.53.0 `rule` an appointment of a series or recurring
+         *     rule (`ruleKind`). A client shows a kind it does not know without its word.
          * @enum {string}
          */
-        LiveRecordingKind: "instant" | "single" | "manual";
+        LiveRecordingKind: "instant" | "single" | "manual" | "rule";
         /**
          * @description Since contract 1.52.0 (11 3.6, 07 3.9). `scheduled` an appointment, `suspended` its right is gone
          *     (E-28-41 (a)), `waiting` the reception opened, `recording`, `recording_gap` running inside a gap,
@@ -19586,15 +19743,19 @@ export interface components {
         };
         /**
          * @description Since contract 1.52.0 (11 8.2). `unlimited` «bis ich lösche», `days` with `days` and `deleteAt`,
-         *     `kept` marked «behalten».
+         *     `kept` marked «behalten»; since contract 1.53.0 `keep_last` «Behalte die letzten N» of a rule.
+         *     The mode is the first of `kept`, `days` and `keep_last`; `keepLast` comes with every recording of
+         *     a rule that has an N.
          */
         LiveRecordingRetention: {
             /** @enum {string} */
-            mode: "unlimited" | "days" | "kept";
+            mode: "unlimited" | "days" | "kept" | "keep_last";
             /** @enum {integer} */
             days?: 7 | 14 | 30 | 90;
             /** Format: int64 */
             deleteAt?: number;
+            /** @description Since contract 1.53.0. The N of the rule. */
+            keepLast?: number;
         };
         /**
          * @description Since contract 1.52.0 (U-16, E-28-44 (a)). A track of the source outside the transport stream; a
@@ -19655,8 +19816,28 @@ export interface components {
             retention: components["schemas"]["LiveRecordingRetention"];
             /** @enum {string} */
             failReason?: "quota_full" | "server_busy" | "channel_unavailable" | "source_unreachable" | "source_rejected" | "source_encrypted" | "storage_full" | "storage_missing" | "server_not_running";
-            /** @enum {string} */
-            cancelReason?: "profile" | "right_revoked" | "channel_deleted" | "merged";
+            /**
+             * @description Since contract 1.53.0 also `skipped`, an appointment of a rule the profile left out.
+             * @enum {string}
+             */
+            cancelReason?: "profile" | "right_revoked" | "channel_deleted" | "merged" | "skipped";
+            /** @description Since contract 1.53.0. The rule of a row of kind `rule`; absent when the rule was ended. */
+            ruleId?: string;
+            ruleKind?: components["schemas"]["LiveRuleKind"];
+            /** @description Since contract 1.53.0. The name of the rule, with `ruleId`. */
+            ruleName?: string;
+            /**
+             * @description Since contract 1.53.0. A row of a series: its episode mark is reliable (09 7.1 level A or B,
+             *     7.2); absent for the other kinds.
+             */
+            episodeReliable?: boolean;
+            /**
+             * @description Since contract 1.53.0. The programme the row was planned from or last matched to (07 3.10,
+             *     09 6.2), for «Zur Sendung» (14 LS-11); absent without one (a manual recording, a recurring
+             *     rule, an instant recording without programme data, a deleted channel). A programme no longer
+             *     in the programme data answers 404 at getLiveProgramme.
+             */
+            programmeRef?: components["schemas"]["LiveProgrammeRef"];
             warnings?: components["schemas"]["LiveWarningKind"][];
             /**
              * @description The match to the programme data after the last import (07 3.10).
@@ -19714,11 +19895,14 @@ export interface components {
                 incomplete: number;
                 failed: number;
             };
+            /** @description Since contract 1.53.0. The recordings of the own rules as stacks (LS-08), with `view=library` only. */
+            series?: components["schemas"]["LiveRecordingSeries"][];
         };
         /**
          * @description Since contract 1.52.0 (08 3.5, 11 1). `instant`: `channelId` and `until`; `single`:
          *     `programmeRef`; `manual`: `channelId`, `start`, `end` and `name`. A field of another kind answers
-         *     422. No fixed durations for an instant recording (X-1).
+         *     422, so does `kind` `rule` (since contract 1.53.0). No fixed durations for an instant recording
+         *     (X-1).
          */
         LiveRecordingCreate: {
             kind: components["schemas"]["LiveRecordingKind"];
@@ -19752,8 +19936,9 @@ export interface components {
          * @description Since contract 1.52.0 (11 4.1, 14 LS-12). Conflicts: `quota` (K-1), `storage` (K-2),
          *     `server_busy` (K-3, also the most recordings at a time), `channel_gone` (K-4), `programme_gone`
          *     (K-5), `single_stream` (K-7, the source allows one connection only and another channel of it
-         *     is planned at the same time). Notes: `overlap`, `duplicate`, `time_changed`, `dst_gap`. A client
-         *     ignores a kind it does not know.
+         *     is planned at the same time). Notes: `overlap`, `duplicate`, `time_changed`, `dst_gap` (since
+         *     contract 1.53.0 from recurring rules: the local start fell into the gap of the change to summer
+         *     time, 11 3.5). A client ignores a kind it does not know.
          * @enum {string}
          */
         LiveWarningKind: "quota" | "storage" | "server_busy" | "channel_gone" | "programme_gone" | "single_stream" | "overlap" | "duplicate" | "time_changed" | "dst_gap";
@@ -19885,12 +20070,306 @@ export interface components {
             /** Format: int64 */
             bytes: number;
             scheduled?: number;
+            /** @description Since contract 1.53.0. The number of its rules, only with the own «Live-TV». */
+            rules?: number;
         };
         /** @description Since contract 1.52.0 (`listProfileLiveRecordings`). */
         LiveProfileRecordingsPage: {
             items: components["schemas"]["LiveProfileRecordings"][];
             total: number;
             offset: number;
+        };
+        /**
+         * @description Since contract 1.53.0 (11 2.1, 3.5). `series` every programme with the title of a chosen
+         *     programme, `recurring` a channel on weekdays at a local time. No search word, person or team
+         *     rule (AK-L-178).
+         * @enum {string}
+         */
+        LiveRuleKind: "series" | "recurring";
+        /**
+         * @description Since contract 1.53.0 (07 3.9). `active`; `suspended` «ruht», the right «Aufnahmen» is gone
+         *     (E-28-41 (a)); `channel_gone` the channel of the rule was deleted (07 10.4).
+         * @enum {string}
+         */
+        LiveRuleState: "active" | "suspended" | "channel_gone";
+        /**
+         * @description Since contract 1.53.0 (09 7.1, 7.2). The episode as the programme data name it («S2 F5» or the
+         *     onscreen form); `reliable` for the levels A and B, which the rule compares.
+         */
+        LiveRuleEpisode: {
+            label: string;
+            reliable: boolean;
+        };
+        /**
+         * @description Since contract 1.53.0 (LS-11, LD-02). An airing the rule does not record, and why:
+         *     `already_recorded` the episode is in the memory of the rule (11 2.4), `already_scheduled` an
+         *     earlier airing of it is planned, `other_channel` the same programme at the same time on another
+         *     channel is planned (11 2.1), `rule_limit` 50 appointments are planned, `by_profile` the profile
+         *     left the appointment out (also a later airing of its episode until the time of the left-out
+         *     appointment is over), `no_end` the programme data name no end of the airing (09 4: it is
+         *     recorded only with a duration the profile chooses). A client shows a reason it does not know
+         *     without the reason.
+         */
+        LiveRuleSkipped: {
+            programme: components["schemas"]["LiveProgrammeBrief"];
+            /** Format: int64 */
+            channelId?: number;
+            channelName: string;
+            episode?: components["schemas"]["LiveRuleEpisode"];
+            /** @enum {string} */
+            reason: "already_recorded" | "already_scheduled" | "other_channel" | "rule_limit" | "by_profile" | "no_end";
+        };
+        /**
+         * @description Since contract 1.53.0. What the active profile may do with the rule; the server decides (rule
+         *     12, RD-17). All false for the primary profile on a rule of another profile (read only, E-28-43
+         *     (B)). `clearEpisodes` only for a series with a reliable episode mark.
+         */
+        LiveRuleActions: {
+            edit: boolean;
+            delete: boolean;
+            clearEpisodes: boolean;
+        };
+        /**
+         * @description Since contract 1.53.0 (LS-11, LS-14, LD-02 and LD-03 «Ändern», 08 3.6). A series or a recurring
+         *     recording with its filters, its numbers and its next appointment; `upcoming` and `skipped` only
+         *     from `getLiveRecordingRule`. Times of day are local in the zone `tz` of the rule.
+         */
+        LiveRule: {
+            id: string;
+            kind: components["schemas"]["LiveRuleKind"];
+            /** @description A series is named by the title of its programme, a recurring rule by the profile. */
+            name: string;
+            state: components["schemas"]["LiveRuleState"];
+            /**
+             * Format: int64
+             * @description The last change; `updateLiveRecordingRule.updatedAt`.
+             */
+            updatedAt: number;
+            actions: components["schemas"]["LiveRuleActions"];
+            /**
+             * Format: int64
+             * @description Absent with `allChannels` and when the channel was deleted.
+             */
+            channelId?: number;
+            /** @description Absent with `allChannels`. */
+            channelName?: string;
+            /** @description A series on every channel the profile sees. */
+            allChannels: boolean;
+            /** @description Recurring only. */
+            startLocal?: string;
+            /** @description Recurring only. */
+            durationMinutes?: number;
+            /** @description 1 = Monday to 7 = Sunday. A series without the filter has none (every day). */
+            weekdays?: number[];
+            /** @description Series only, with `windowTo`; absent = at any time. */
+            windowFrom?: string;
+            windowTo?: string;
+            firstRunOnly?: boolean;
+            /** @description Series only; also the uncertain episode marks of level C count (09 7.1). */
+            matchOnscreen?: boolean;
+            /** @description Series only; also level D counts. */
+            matchSubtitle?: boolean;
+            preMinutes: number;
+            postMinutes: number;
+            /**
+             * @description Copied into each appointment when it is planned; absent = «bis ich lösche».
+             * @enum {integer}
+             */
+            retentionDays?: 7 | 14 | 30 | 90;
+            /** @description «Behalte die letzten N» (11 8.2); absent = all. */
+            keepLast?: number;
+            /** @description The IANA zone of the server when the rule was created (11 3.5). */
+            tz: string;
+            /** @description False «Folgen nicht erkennbar»; every airing that fits is recorded (E-28-52 (a)). */
+            episodesDetectable: boolean;
+            /**
+             * @description False: no channel of the rule marks reruns in its programme data; the client locks «Nur
+             *     Erstausstrahlungen» with a hint (14 LD-02).
+             */
+            firstRunDetectable: boolean;
+            /** @description 50 appointments are planned; «weitere Termine folgen» (11 2.1). */
+            limitReached: boolean;
+            counts: {
+                scheduled: number;
+                recordings: number;
+                /** Format: int64 */
+                bytes: number;
+            };
+            next?: components["schemas"]["LiveRecordingBrief"];
+            upcoming?: components["schemas"]["LiveRecordingBrief"][];
+            skipped?: components["schemas"]["LiveRuleSkipped"][];
+            /** @description Only for the primary profile looking at a rule of a profile with an age limit (LS-14). */
+            ownedByOtherProfile?: {
+                /** Format: int64 */
+                profileId: number;
+                profileName: string;
+            };
+        };
+        /** @description Since contract 1.53.0 (`listLiveRecordingRules`). */
+        LiveRulePage: {
+            items: components["schemas"]["LiveRule"][];
+            total: number;
+            offset: number;
+        };
+        /**
+         * @description Since contract 1.53.0 (08 3.6, 11 1, 2.1, 3.5). `series`: `programmeRef`, optional `allChannels`,
+         *     `matchOnscreen`, `matchSubtitle` and the filters `weekdays`, `windowFrom` with `windowTo` and
+         *     `firstRunOnly`; `recurring`: `channelId`, `weekdays`, `startLocal`, `durationMinutes` and
+         *     `name`. A field of the other kind, `name` of a series, a window with one end only or with equal
+         *     ends answer 422. No search word, person, team or free title (AK-L-178).
+         */
+        LiveRuleCreate: {
+            kind: components["schemas"]["LiveRuleKind"];
+            programmeRef?: components["schemas"]["LiveProgrammeRef"];
+            /** @default false */
+            allChannels: boolean;
+            /** @default false */
+            matchOnscreen: boolean;
+            /** @default false */
+            matchSubtitle: boolean;
+            /** Format: int64 */
+            channelId?: number;
+            /** @description 1 = Monday to 7 = Sunday. Required for recurring, an optional filter of a series. */
+            weekdays?: number[];
+            /** @description Series only, with `windowTo`; the start of the programme in local time. */
+            windowFrom?: string;
+            /** @description Before `windowFrom` means the next day. */
+            windowTo?: string;
+            /**
+             * @description Series only; leaves out airings the programme data mark as previously shown.
+             * @default false
+             */
+            firstRunOnly: boolean;
+            startLocal?: string;
+            durationMinutes?: number;
+            /** @description Recurring only. */
+            name?: string;
+            /** @description Absent = the default of the administration (series) or 0 (recurring). */
+            preMinutes?: number;
+            postMinutes?: number;
+            /**
+             * @description Absent = «bis ich lösche».
+             * @enum {integer}
+             */
+            retentionDays?: 7 | 14 | 30 | 90;
+            /** @description Absent = all. */
+            keepLast?: number;
+        };
+        /**
+         * @description Since contract 1.53.0 (LD-02, LD-03 «Ändern»). Only sent fields change. `name`, `channelId`,
+         *     `startLocal` and `durationMinutes` of a recurring rule; `allChannels`, `matchOnscreen`,
+         *     `matchSubtitle`, `windowFrom` with `windowTo` (both empty: at any time) and `firstRunOnly` of a
+         *     series; `weekdays` of both (empty for a series: every day). `kind` and `programmeRef` cannot
+         *     change: sent, they answer 422.
+         */
+        LiveRuleUpdate: {
+            kind?: components["schemas"]["LiveRuleKind"];
+            programmeRef?: components["schemas"]["LiveProgrammeRef"];
+            name?: string;
+            allChannels?: boolean;
+            /** Format: int64 */
+            channelId?: number;
+            weekdays?: number[];
+            startLocal?: string;
+            durationMinutes?: number;
+            windowFrom?: string;
+            windowTo?: string;
+            firstRunOnly?: boolean;
+            matchOnscreen?: boolean;
+            matchSubtitle?: boolean;
+            preMinutes?: number;
+            postMinutes?: number;
+            retentionDays?: components["schemas"]["LiveRetentionSuggestion"];
+            /** @description 0 = all. */
+            keepLast?: number;
+            /**
+             * Format: int64
+             * @description The `updatedAt` the client saw; another one answers 409 `live_conflict` (`changed`).
+             */
+            updatedAt?: number;
+        };
+        /** @description Since contract 1.53.0. An appointment a rule would plan; `start` and `end` are the core, without pre- and post-roll. */
+        LiveRulePreviewItem: {
+            /** Format: int64 */
+            start: number;
+            /** Format: int64 */
+            end: number;
+            /** Format: int64 */
+            channelId?: number;
+            channelName: string;
+            title: string;
+            subtitle?: string;
+            episode?: components["schemas"]["LiveRuleEpisode"];
+            /**
+             * Format: int64
+             * @description Absent when the bitrate is unknown («Grösse unbekannt»).
+             */
+            expectedBytes?: number;
+        };
+        /** @description Since contract 1.53.0. The answer of `previewLiveRecordingRule`. */
+        LiveRulePreview: {
+            upcoming: components["schemas"]["LiveRulePreviewItem"][];
+            skipped: components["schemas"]["LiveRuleSkipped"][];
+            /** @description The channels with airings of the series («SRF 1, Das Erste»); the channel of a recurring rule. */
+            channels: {
+                /** Format: int64 */
+                id: number;
+                name: string;
+            }[];
+            episodesDetectable: boolean;
+            firstRunDetectable: boolean;
+            limitReached: boolean;
+            warnings: components["schemas"]["LiveWarning"][];
+            /** @description With `ruleId` and a smaller `keepLast`, the recordings the next retention run deletes. */
+            dropsOnKeepLast?: number;
+        };
+        /**
+         * @description Since contract 1.53.0 (LS-08 «Tatort · 6 Folgen», 14 3.8). The recordings of one rule as a stack;
+         *     `listLiveRecordings?ruleId=` lists them. The card shows the picture of the newest recording, else
+         *     the logo of its channel, «Serienaufnahme · 12,4 GB», «letzte …», the chips «Serie», «Neu» and
+         *     «Unvollständig» and «Behalte die letzten N». Every field but `ruleId`, `title` and `count` is
+         *     optional (added within 1.53.0).
+         */
+        LiveRecordingSeries: {
+            ruleId: string;
+            title: string;
+            count: number;
+            /**
+             * Format: int64
+             * @description The size of the recordings of the stack together («Serienaufnahme · 12,4 GB»).
+             */
+            bytes?: number;
+            /**
+             * Format: int64
+             * @description The core start of the newest recording («letzte So 22.11.»).
+             */
+            latestStart?: number;
+            /**
+             * @description Finished recordings (completed, incomplete) never watched (chip «Neu», 14 3.8: Neu = nie
+             *     angesehen). Absent for the primary profile looking at a profile with an age limit (LS-14):
+             *     the progress belongs to that profile.
+             */
+            newCount?: number;
+            /** @description Recordings that are incomplete (chip «Unvollständig»). */
+            incompleteCount?: number;
+            /** @description «Behalte die letzten N» of the rule; absent when the rule keeps every recording. */
+            keepLast?: number;
+            /**
+             * Format: int64
+             * @description The channel of the newest recording, for its logo; absent when the channel was deleted.
+             */
+            channelId?: number;
+            /** @description The channel of the newest recording as it was when it was recorded. */
+            channelName?: string;
+            channelNumber?: number;
+            /** @description The picture of the newest recording (as `LiveRecordingBrief.image`); absent without one. */
+            image?: components["schemas"]["LiveImageRef"];
+            /**
+             * @description The logo of the channel of the newest recording, as `LiveChannel.logo`: the address with `v` =
+             *     the content hash and `hash` while the channel is visible and has a stored logo; without `hash`
+             *     the client shows the initials and loads nothing. Absent without `channelId`.
+             */
+            channelLogo?: components["schemas"]["LiveImageRef"];
         };
         /** @description Since contract 1.52.0 (`getProfileLiveUsage`, DR-04). Numbers only, no titles. */
         ProfileLiveUsage: {
@@ -19905,6 +20384,8 @@ export interface components {
         /** @description Numbers only, no profiles; also the numbers of the delete question (S-5). */
         LiveChannelUsage: {
             favorites: number;
+            /** @description Since contract 1.53.0. The rules of all profiles on this channel; never a title or a profile (LA-06). */
+            rules?: number;
         };
         /**
          * @description Since contract 1.46.0, `AdminStream.kind` live only: the channel. A live session has no title:
@@ -20151,7 +20632,9 @@ export interface components {
          *     runs and must be stopped first, `changed` of a recording: its `rev` changed or it is no running
          *     recording, extensions `rev`, `orphans_changed`: the number of orphan files changed, extensions
          *     `files`, `recording`: a channel given up by `mergeLiveChannels` records now; merging works once the
-         *     recording ended),
+         *     recording ended; since contract 1.53.0 `changed` of a rule: its `updatedAt` changed, extensions
+         *     `updatedAt`, `rule_exists`: the change makes the rule equal to another own rule, named by
+         *     `ruleId`),
          *     `live_superseded` (a newer tune of the same session
          *     overtook this waiting answer) or `live_import_running` (an import of the source runs).
          */
@@ -20405,6 +20888,8 @@ export interface components {
         LiveStorageRole: components["schemas"]["LiveStorageRole"];
         /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
         LiveRecordingID: string;
+        /** @description Since contract 1.53.0. Rule id (ULID) from `LiveRule.id`. */
+        LiveRuleID: string;
     };
     requestBodies: never;
     headers: never;
@@ -33685,6 +34170,8 @@ export interface operations {
                 view?: "library" | "upcoming";
                 state?: components["schemas"]["LiveRecordingState"][];
                 kind?: components["schemas"]["LiveRecordingKind"][];
+                /** @description Since contract 1.53.0. */
+                ruleId?: string;
                 profileId?: number;
                 /** @description Searches title and subtitle (DR-13); each word a plain string. */
                 q?: string;
@@ -33861,7 +34348,10 @@ export interface operations {
     };
     deleteLiveRecording: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Since contract 1.53.0. Leave out an appointment of a rule. */
+                skip?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Since contract 1.52.0. Recording id (ULID) from `LiveRecordingBrief.id`. */
@@ -33986,6 +34476,211 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LiveProfileRecordingsPage"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveRecordingRules: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["LiveRuleKind"];
+                profileId?: number;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRulePage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description The same rule existed already (RD-10). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRule"];
+                };
+            };
+            /** @description The new rule with its appointments. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRule"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    previewLiveRecordingRule: {
+        parameters: {
+            query?: {
+                ruleId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRulePreview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.53.0. Rule id (ULID) from `LiveRule.id`. */
+                ruleId: components["parameters"]["LiveRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRule"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecordingRule: {
+        parameters: {
+            query?: {
+                recordings?: "keep" | "delete";
+            };
+            header?: never;
+            path: {
+                /** @description Since contract 1.53.0. Rule id (ULID) from `LiveRule.id`. */
+                ruleId: components["parameters"]["LiveRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            422: components["responses"]["LiveValidationFailed"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    updateLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.53.0. Rule id (ULID) from `LiveRule.id`. */
+                ruleId: components["parameters"]["LiveRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRule"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            422: components["responses"]["LiveRecordingRefused"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    clearLiveRuleEpisodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Since contract 1.53.0. Rule id (ULID) from `LiveRule.id`. */
+                ruleId: components["parameters"]["LiveRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The memory is empty. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveNotFound"];

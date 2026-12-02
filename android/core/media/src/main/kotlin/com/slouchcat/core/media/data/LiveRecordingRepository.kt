@@ -37,12 +37,16 @@ enum class LiveRecordingSort(val api: LiveApi.SortListLiveRecordings) {
     Expiring(LiveApi.SortListLiveRecordings.EXPIRING),
 }
 
-/** One request of `listLiveRecordings`: the view, the states, another profile's (LS-14, `profileId`), the order. */
+/**
+ * One request of `listLiveRecordings`: the view, the states, another profile's (LS-14, `profileId`),
+ * the order; since contract 1.53.0 the recordings of one rule ([ruleId], the stack of LS-08).
+ */
 data class LiveRecordingQuery(
     val view: LiveRecordingView = LiveRecordingView.Library,
     val states: List<LiveRecordingState> = emptyList(),
     val profileId: Long? = null,
     val sort: LiveRecordingSort = LiveRecordingSort.Newest,
+    val ruleId: String? = null,
 )
 
 /**
@@ -99,6 +103,7 @@ class ApiLiveRecordingRepository(private val api: ApiCaller, private val http: C
         live(server).listLiveRecordings(
             view = query.view.api,
             state = query.states.takeIf { it.isNotEmpty() },
+            ruleId = query.ruleId,
             profileId = query.profileId,
             sort = query.sort.api,
             offset = offset.coerceAtLeast(0),

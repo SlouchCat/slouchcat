@@ -1029,6 +1029,7 @@
       "age_restricted": "Com um limite de idade, não há permissão para solicitar títulos.",
       "unknown_library": "Esta biblioteca não existe.",
       "too_many_profiles": "Uma conta pode ter no máximo 10 perfis.",
+      "too_many_rules": "Um perfil não pode ter mais de 100 regras.",
       "already_exists": "Este e-mail já está em uso.",
       "pin_format": "O PIN tem de 4 a 8 dígitos.",
       "not_burnable": "Esta faixa de legendas não pode ser gravada na imagem.",
@@ -3307,6 +3308,10 @@
         "favorites_one": "{{number}} favorito",
         "favorites_many": "{{number}} de favoritos",
         "favorites_other": "{{number}} favoritos",
+        "rules_one": "{{number}} regra de gravação",
+        "rules_many": "{{number}} de regras de gravação",
+        "rules_other": "{{number}} regras de gravação",
+        "rulesHelp": "Regras de gravação são as gravações de séries e recorrentes dos perfis neste canal. Você só vê números, nunca um título ou um perfil.",
         "save": "Salvar",
         "saved": "“{{name}}” foi salvo.",
         "endNow": "Encerrar já…",
@@ -3320,6 +3325,9 @@
         "deleteBody_one": "{{count}} perfil tem este canal como favorito; o favorito será perdido.",
         "deleteBody_many": "{{count}} de perfis têm este canal como favorito; os favoritos serão perdidos.",
         "deleteBody_other": "{{count}} perfis têm este canal como favorito; os favoritos serão perdidos.",
+        "deleteRules_one": "{{count}} regra de gravação grava neste canal; depois disso, ela não cria mais agendamentos.",
+        "deleteRules_many": "{{count}} de regras de gravação gravam neste canal; depois disso, elas não criam mais agendamentos.",
+        "deleteRules_other": "{{count}} regras de gravação gravam neste canal; depois disso, elas não criam mais agendamentos.",
         "deleted": "“{{name}}” foi excluído.",
         "groups": "Grupos do canal",
         "groupHidden": "oculto para os espectadores",
@@ -5022,7 +5030,13 @@
           "rightsValue_many": "{{number}} de {{count}} de contas com TV ao vivo",
           "rightsValue_other": "{{number}} de {{count}} contas com TV ao vivo",
           "toStorage": "Local de armazenamento, limites e cota padrão em “Armazenamento”",
-          "saved": "Padrões para gravações salvos. As gravações já agendadas mantêm seus valores."
+          "saved": "Padrões para gravações salvos. As gravações já agendadas mantêm seus valores.",
+          "plan": "Agendamentos com antecedência",
+          "planHelp": "Só exibição. Cada regra tem no máximo 50 agendamentos no plano; outros vêm quando os anteriores passam.",
+          "planValue_one": "Séries: até onde vão os dados de programação ({{count}} dia) · recorrentes: 14 dias",
+          "planValue_many": "Séries: até onde vão os dados de programação ({{count}} de dias) · recorrentes: 14 dias",
+          "planValue_other": "Séries: até onde vão os dados de programação ({{count}} dias) · recorrentes: 14 dias",
+          "toEpg": "Alterar em EPG"
         },
         "recordingLimits": {
           "title": "Gravações",
@@ -9025,6 +9039,11 @@
           "name": "Remover os arquivos de gravações excluídas",
           "description": "Remove os arquivos de gravações excluídas arquivo por arquivo, só nos locais “Gravações” e só os arquivos dessas gravações.",
           "trigger": "depois que um perfil excluiu uma gravação ou o prazo dela venceu"
+        },
+        "livetv_dvr_expand": {
+          "name": "Calcular os agendamentos das regras de série e recorrentes",
+          "description": "Planeja os agendamentos das gravações de séries e recorrentes de todos os perfis: novas exibições entram, as canceladas e puladas saem, no máximo 50 agendamentos por regra. As gravações em andamento não são alteradas.",
+          "trigger": "Agendamento diário e depois de cada comparação com novos dados de programação"
         }
       },
       "tabs": {
@@ -9060,7 +9079,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Atualizações pausadas",
-      "livetvPause": "Pausar interrompe importações, verificações, lembretes e a exclusão após o prazo, nunca a recepção e nunca uma gravação.",
+      "livetvPause": "Pausar interrompe as importações, as verificações, os lembretes, o planejamento das regras de gravação e a exclusão após o prazo de retenção, nunca a recepção e nunca uma gravação.",
       "filter": {
         "label": "Filtrar tipos de tarefa por estado",
         "all": "Todas",
@@ -12089,7 +12108,9 @@
         "resume": "Continuar de {{time}}",
         "restart": "Do início",
         "fromPreRoll": "Do início da gravação (com margem inicial)"
-      }
+      },
+      "seriesPlanned": "Série agendada",
+      "seriesPlannedLabel": "Série agendada, alterar"
     },
     "warn": {
       "quota": "Esta gravação provavelmente não cabe no armazenamento da conta.",
@@ -12280,7 +12301,8 @@
       "kind": {
         "instant": "Gravação imediata",
         "single": "Única",
-        "manual": "Manual"
+        "manual": "Manual",
+        "rule": "De uma regra"
       },
       "fail": {
         "quota_full": "Não gravada: o armazenamento da conta estava cheio.",
@@ -12298,7 +12320,8 @@
         "profile": "parada por você",
         "right_revoked": "permissão retirada",
         "channel_deleted": "canal excluído",
-        "merged": "unida a uma gravação igual"
+        "merged": "unida a uma gravação igual",
+        "skipped": "pulada por você"
       },
       "gaps_one": "{{count, number}} lacuna, {{minutes, number}} minutos no total",
       "gaps_many": "{{count, number}} de lacunas, {{minutes, number}} minutos no total",
@@ -12331,7 +12354,14 @@
         "kept": "Mantida até você excluir",
         "title": "Alterar prazo de retenção",
         "auto": "O Slouchcat exclui automaticamente as gravações vencidas porque você configurou assim.",
-        "saved": "Prazo de retenção salvo."
+        "saved": "Prazo de retenção salvo.",
+        "keepLast_one": "Manter o último episódio ({{count, number}})",
+        "keepLast_many": "Manter os últimos {{count, number}} de episódios",
+        "keepLast_other": "Manter os últimos {{count, number}} episódios",
+        "keepAlways_one": "Sempre manter este episódio (não conta no limite de {{count, number}})",
+        "keepAlways_many": "Sempre manter este episódio (não conta entre os últimos {{count, number}})",
+        "keepAlways_other": "Sempre manter este episódio (não conta entre os últimos {{count, number}})",
+        "daysResting": "Em pausa enquanto este episódio for sempre mantido."
       },
       "usage": {
         "title": "Armazenamento da conta: {{used}} de {{total}} usados",
@@ -12434,7 +12464,9 @@
         "noEpg": "Não há dados de programação para este canal. Grave um horário em vez disso.",
         "changed": "A gravação mudou nesse meio-tempo. Feche a caixa de diálogo e tente de novo.",
         "quotaFull": "O armazenamento da sua conta não tem mais espaço. Exclua gravações para gravar.",
-        "storage": "Nenhum armazenamento para gravações está pronto no servidor no momento. O administrador do servidor pode alterar isso."
+        "storage": "Nenhum armazenamento para gravações está pronto no servidor no momento. O administrador do servidor pode alterar isso.",
+        "insteadSeries": "Gravar a série em vez disso",
+        "insteadTitle": "Gravar todas as exibições deste título em vez disso"
       },
       "manual": {
         "title": "Gravação manual",
@@ -12483,7 +12515,8 @@
         "warned_one": "{{count, number}} agendamento com avisos",
         "warned_many": "{{count, number}} de agendamentos com avisos",
         "warned_other": "{{count, number}} agendamentos com avisos",
-        "warnedBody": "Veja o que impede uma gravação."
+        "warnedBody": "Veja o que impede uma gravação.",
+        "toProgramme": "Ir para o programa"
       },
       "warnings": {
         "title": "Conflitos e avisos",
@@ -12554,7 +12587,246 @@
         "playLabel": "Reproduzir “{{title}}”",
         "deleteLabel": "Excluir “{{title}}”"
       },
-      "sizeSoFar": "{{size}} até agora"
+      "sizeSoFar": "{{size}} até agora",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} episódio",
+        "stack_many": "{{title}} · {{count, number}} de episódios",
+        "stack_other": "{{title}} · {{count, number}} episódios",
+        "keepAll": "Todos os episódios mantidos",
+        "back": "Todas as gravações",
+        "size": "Gravação de série · {{size}}",
+        "open": "Ver episódios",
+        "latest": "última: {{date}}",
+        "newCount_one": "{{count, number}} novo",
+        "newCount_many": "{{count, number}} novos",
+        "newCount_other": "{{count, number}} novos"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Fim do programa desconhecido",
+        "already_recorded": "episódio já gravado",
+        "already_scheduled": "episódio já agendado",
+        "other_channel": "mesmo programa já agendado em outro canal",
+        "rule_limit": "há 50 agendamentos marcados",
+        "by_profile": "pulada por você"
+      },
+      "tabs": "Gravações agendadas",
+      "tab": {
+        "upcoming": "Agendamentos",
+        "series": "Séries",
+        "recurring": "Recorrentes"
+      },
+      "kind": {
+        "series": "Série",
+        "recurring": "Recorrente"
+      },
+      "title": "Série",
+      "name": "Nome",
+      "filters": "Restrições",
+      "when": "Quando",
+      "counts": "Agendadas e gravadas",
+      "caption": {
+        "series": "Gravações de séries",
+        "recurring": "Gravações recorrentes"
+      },
+      "profileCaption": "Gravações de séries e recorrentes de {{name}}",
+      "profileRules_one": "{{count, number}} regra",
+      "profileRules_many": "{{count, number}} de regras",
+      "profileRules_other": "{{count, number}} regras",
+      "allChannels": "todos os canais",
+      "channelGone": "Canal excluído",
+      "keepAll": "manter todas",
+      "keepLast_one": "manter {{count, number}}",
+      "keepLast_many": "manter {{count, number}}",
+      "keepLast_other": "manter {{count, number}}",
+      "firstRunOnly": "só episódios inéditos",
+      "firstRunOnlyLabel": "Só episódios inéditos",
+      "firstRun": {
+        "hint": "Deixa de fora os programas que o guia marca como reprise. Um programa sem essa marcação é gravado.",
+        "locked": "O guia não marca reprises neste canal."
+      },
+      "recurringTime": "{{days}} a partir das {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} agendamento marcado",
+      "scheduled_many": "{{count, number}} de agendamentos marcados",
+      "scheduled_other": "{{count, number}} agendamentos marcados",
+      "episodesUnknown": "Não dá para distinguir os episódios; as reprises também são gravadas.",
+      "state": {
+        "suspended": "Em pausa: sem a permissão “Gravações”",
+        "channel_gone": "Canal excluído"
+      },
+      "next": "próximo agendamento {{when}}",
+      "noNext": "nenhum agendamento no guia",
+      "padding": "Margens inicial e final",
+      "upcomingTitle": "Próximos agendamentos",
+      "noUpcoming": "No momento, nenhum agendamento no guia.",
+      "limitReached": "Mais agendamentos virão.",
+      "skippedTitle": "Ignoradas",
+      "noSkipped": "Nada foi ignorado.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Alterar: “{{title}}”",
+      "endAction": "Encerrar",
+      "endLabel": "Encerrar: “{{title}}”",
+      "readOnly": "Você só pode visualizar esta regra.",
+      "empty": {
+        "series": "Nenhuma gravação de série.",
+        "seriesBody": "Abra um programa e escolha “Gravar a série”.",
+        "recurring": "Nenhuma gravação recorrente."
+      },
+      "origin": {
+        "series": "Gravação de série “{{name}}”",
+        "recurring": "Gravação recorrente “{{name}}”",
+        "ended": {
+          "series": "De uma gravação de série encerrada",
+          "recurring": "De uma gravação recorrente encerrada",
+          "rule": "De uma regra encerrada"
+        }
+      },
+      "weekdays": {
+        "label": "Dias",
+        "hint": "Sem seleção: todos os dias. Vale o dia em que o programa começa.",
+        "daily": "diariamente",
+        "range": "{{from}}–{{to}}",
+        "none": "Escolha pelo menos um dia."
+      },
+      "window": {
+        "label": "Janela de horário",
+        "hint": "Vale o início do programa. Também dá para passar da meia-noite.",
+        "any": "a qualquer hora",
+        "between": "só em certos horários",
+        "from": "Entre",
+        "to": "e",
+        "invalid": "Escolha dois horários diferentes para a janela de horário."
+      },
+      "keep": {
+        "label": "Manter",
+        "all": "todas",
+        "allEpisodes": "todos os episódios",
+        "last_one": "a última gravação ({{count, number}})",
+        "last_many": "as últimas {{count, number}} de gravações",
+        "last_other": "as últimas {{count, number}} gravações",
+        "hint": "Quando uma gravação nova termina, o Slouchcat exclui a mais antiga (pelo início do programa). As que falharam não contam.",
+        "drops_one": "Ao salvar, {{count, number}} gravação mais antiga será excluída.",
+        "drops_many": "Ao salvar, {{count, number}} de gravações mais antigas serão excluídas.",
+        "drops_other": "Ao salvar, {{count, number}} gravações mais antigas serão excluídas."
+      },
+      "preview": {
+        "title": "Em breve",
+        "empty": {
+          "series": "No momento, nenhuma exibição correspondente no guia. A gravação de série aguarda novos agendamentos.",
+          "recurring": "Não há nenhum agendamento nos próximos 14 dias."
+        },
+        "more_one": "e mais {{count, number}}",
+        "more_many": "e mais {{count, number}}",
+        "more_other": "e mais {{count, number}}",
+        "size": "cerca de {{size}} por gravação"
+      },
+      "warning": {
+        "dst_gap": "Um agendamento cai na mudança para o horário de verão. Uma gravação entre 02:00 e 02:59 começa às 03:00.",
+        "overlap": "Um agendamento se sobrepõe a outra gravação. As duas são gravadas."
+      },
+      "refused": {
+        "exists": "Já existe uma gravação igual. Nada foi alterado.",
+        "changed": "A gravação mudou nesse meio-tempo. Feche a caixa de diálogo e tente de novo.",
+        "invalid": "Estes dados não combinam entre si. Verifique os campos e tente de novo."
+      },
+      "series": {
+        "title": "Gravar a série",
+        "changeTitle": "Alterar gravação de série",
+        "from": "A partir de {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "O Slouchcat grava todos os programas com o título “{{title}}”.",
+        "channels": "Canais",
+        "oneChannel": "só o canal deste programa ({{channel}})",
+        "oneChannelGone": "só o canal deste programa",
+        "allChannels": "todos os canais que você pode ver",
+        "allChannelsHint": "O mesmo programa no mesmo horário em vários canais gera um só agendamento.",
+        "found": "Encontrado: {{names}}",
+        "episodes": "Episódios",
+        "episodesKnown": "Os episódios são reconhecidos (temporada e episódio). Os já gravados são ignorados.",
+        "episodesUnknown": "Não é possível identificar os episódios: as reprises também são gravadas.",
+        "uncertain": "Usar também dados de episódio incertos",
+        "filters": "Restrições da série",
+        "submit": "Gravar a série",
+        "end": "Encerrar gravação de série",
+        "saved": "Gravação de série “{{title}}” criada.",
+        "exists": "Você já está gravando a série “{{title}}”.",
+        "changed": "Gravação de série “{{title}}” salva."
+      },
+      "repeat": {
+        "label": "Repetir",
+        "once": "uma vez",
+        "daily": "diariamente",
+        "workdays": "seg–sex",
+        "weekly": "dias escolhidos"
+      },
+      "recurring": {
+        "intro": "Um canal e um horário, uma vez ou de forma recorrente.",
+        "changeTitle": "Alterar gravação recorrente",
+        "duration": "Duração em minutos",
+        "durationInvalid": "A duração é de 1 a {{max, number}} minutos.",
+        "until": "até {{time}}",
+        "untilNextDay": "até {{time}}, termina no dia seguinte",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Uma gravação recorrente continua até você encerrá-la. Os agendamentos são criados com 14 dias de antecedência.",
+        "dst": "Na mudança para o horário de verão, o intervalo de 02:00 a 02:59 não existe: uma gravação nessa hora começa às 03:00. A duração continua a mesma.",
+        "incomplete": "Escolha um canal, um início, os dias e uma duração.",
+        "end": "Encerrar gravação recorrente",
+        "saved": "Gravação recorrente “{{title}}” criada.",
+        "exists": "A gravação recorrente “{{title}}” já existe.",
+        "changed": "Gravação recorrente “{{title}}” salva."
+      },
+      "end": {
+        "title": {
+          "series": "Encerrar gravação de série",
+          "recurring": "Encerrar gravação recorrente"
+        },
+        "question": {
+          "series": "Encerrar a gravação de série “{{title}}”?",
+          "recurring": "Encerrar a gravação recorrente “{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} agendamento marcado é cancelado.",
+        "appointments_many": "{{count, number}} de agendamentos marcados são cancelados.",
+        "appointments_other": "{{count, number}} agendamentos marcados são cancelados.",
+        "running": "Uma gravação em andamento vai até o fim.",
+        "recordings_one": "Sua {{count, number}} gravação",
+        "recordings_many": "Suas {{count, number}} de gravações",
+        "recordings_other": "Suas {{count, number}} gravações",
+        "keep": "manter",
+        "delete": "excluir também ({{size}})",
+        "confirm": "Encerrar",
+        "done": {
+          "series": "Gravação de série “{{title}}” encerrada.",
+          "recurring": "Gravação recorrente “{{title}}” encerrada."
+        },
+        "doneDeleted": {
+          "series_one": "Gravação de série “{{title}}” encerrada, {{count, number}} gravação excluída.",
+          "series_many": "Gravação de série “{{title}}” encerrada, {{count, number}} de gravações excluídas.",
+          "series_other": "Gravação de série “{{title}}” encerrada, {{count, number}} gravações excluídas.",
+          "recurring_one": "Gravação recorrente “{{title}}” encerrada, {{count, number}} gravação excluída.",
+          "recurring_many": "Gravação recorrente “{{title}}” encerrada, {{count, number}} de gravações excluídas.",
+          "recurring_other": "Gravação recorrente “{{title}}” encerrada, {{count, number}} gravações excluídas."
+        }
+      },
+      "skip": {
+        "what": "O que deve ser cancelado?",
+        "one": "Pular só este agendamento",
+        "rule": {
+          "series": "Encerrar toda a gravação de série “{{title}}”",
+          "recurring": "Encerrar toda a gravação recorrente “{{title}}”"
+        },
+        "done": "O agendamento é pulado e não volta."
+      },
+      "episodes": {
+        "action": "Limpar memória",
+        "label": "Limpar memória: “{{title}}”",
+        "hint": "A série esquece quais episódios gravou e os agenda de novo onde forem exibidos.",
+        "title": "Limpar memória?",
+        "question": "“{{title}}” deve esquecer quais episódios já foram gravados?",
+        "kept": "Os episódios que você ainda tem como gravação continuam ignorados até você excluí-los.",
+        "confirm": "Limpar memória",
+        "done": "A memória de “{{title}}” está vazia."
+      },
+      "profileTitle": "Séries e gravações recorrentes"
     }
   }
 }

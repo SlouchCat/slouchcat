@@ -996,6 +996,7 @@
       "age_restricted": "Med åldersgräns finns ingen behörighet att begära titlar.",
       "unknown_library": "Det här biblioteket finns inte.",
       "too_many_profiles": "Ett konto kan ha högst 10 profiler.",
+      "too_many_rules": "En profil kan inte ha fler än 100 regler.",
       "already_exists": "Den här e-postadressen används redan.",
       "pin_format": "Pinkoden har 4 till 8 siffror.",
       "not_burnable": "Det här undertextspåret kan inte brännas in.",
@@ -3187,6 +3188,9 @@
         "openDiagnostics": "Öppna diagnos",
         "favorites_one": "{{number}} favorit",
         "favorites_other": "{{number}} favoriter",
+        "rules_one": "{{number}} inspelningsregel",
+        "rules_other": "{{number}} inspelningsregler",
+        "rulesHelp": "Inspelningsregler är profilernas serieinspelningar och återkommande inspelningar på den här kanalen. Du ser bara antal, aldrig en titel eller en profil.",
         "save": "Spara",
         "saved": "”{{name}}” har sparats.",
         "endNow": "Avsluta direkt…",
@@ -3198,6 +3202,8 @@
         "deleteTitle": "Ta bort kanalen ”{{name}}”?",
         "deleteBody_one": "{{count}} profil har den som favorit; favoriten försvinner.",
         "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
+        "deleteRules_one": "{{count}} inspelningsregel spelar in på den här kanalen; den planerar sedan inga fler inspelningar.",
+        "deleteRules_other": "{{count}} inspelningsregler spelar in på den här kanalen; de planerar sedan inga fler inspelningar.",
         "deleted": "”{{name}}” har tagits bort.",
         "groups": "Kanalens grupper",
         "groupHidden": "dold för tittarna",
@@ -4797,7 +4803,12 @@
           "rightsValue_one": "{{number}} av {{count}} konto med live-tv",
           "rightsValue_other": "{{number}} av {{count}} konton med live-tv",
           "toStorage": "Lagringsplats, gränser och standardkvot under ”Lagring”",
-          "saved": "Standardvärdena för inspelningar har sparats. Redan schemalagda inspelningar behåller sina värden."
+          "saved": "Standardvärdena för inspelningar har sparats. Redan schemalagda inspelningar behåller sina värden.",
+          "plan": "Planera inspelningar i förväg",
+          "planHelp": "Endast visning. Varje regel har högst 50 planerade inspelningar i planen; fler följer när tidigare är över.",
+          "planValue_one": "Serier: så långt programdata räcker ({{count}} dag) · återkommande: 14 dagar",
+          "planValue_other": "Serier: så långt programdata räcker ({{count}} dagar) · återkommande: 14 dagar",
+          "toEpg": "Ändra under EPG"
         },
         "recordingLimits": {
           "title": "Inspelningar",
@@ -8651,6 +8662,11 @@
           "name": "Ta bort filerna för borttagna inspelningar",
           "description": "Tar bort filerna för borttagna inspelningar fil för fil, bara på platserna ”Inspelningar” och bara filerna för just de inspelningarna.",
           "trigger": "efter att en profil har tagit bort en inspelning eller när dess lagringstid har gått ut"
+        },
+        "livetv_dvr_expand": {
+          "name": "Beräkna planerade inspelningar för serier och återkommande regler",
+          "description": "Planerar inspelningarna för alla profilers serieinspelningar och återkommande inspelningar: nya sändningar läggs till, inställda och överhoppade tas bort, högst 50 planerade inspelningar per regel. Pågående inspelningar lämnas orörda.",
+          "trigger": "schema dagligen och efter varje avstämning mot nya programdata"
         }
       },
       "tabs": {
@@ -8684,7 +8700,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Uppdateringarna är pausade",
-      "livetvPause": "Paus stoppar importer, kontroller, påminnelser och borttagning efter lagringstid, aldrig mottagningen och aldrig en inspelning.",
+      "livetvPause": "Paus stoppar importer, kontroller, påminnelser, planeringen av inspelningsreglerna och borttagning efter lagringstid, aldrig mottagningen och aldrig en inspelning.",
       "filter": {
         "label": "Filtrera jobbtyper efter tillstånd",
         "all": "Alla",
@@ -11617,7 +11633,9 @@
         "resume": "Fortsätt från {{time}}",
         "restart": "Från början",
         "fromPreRoll": "Från inspelningens start (med marginal före)"
-      }
+      },
+      "seriesPlanned": "Serie schemalagd",
+      "seriesPlannedLabel": "Serie schemalagd, ändra"
     },
     "warn": {
       "quota": "Den här inspelningen ryms troligen inte i kontots lagringsutrymme.",
@@ -11803,7 +11821,8 @@
       "kind": {
         "instant": "Direktinspelning",
         "single": "Enstaka",
-        "manual": "Manuell"
+        "manual": "Manuell",
+        "rule": "Från en regel"
       },
       "fail": {
         "quota_full": "Inte inspelad: kontots lagringsutrymme var fullt.",
@@ -11821,7 +11840,8 @@
         "profile": "stoppad av dig",
         "right_revoked": "rättigheten återkallad",
         "channel_deleted": "kanalen borttagen",
-        "merged": "sammanslagen med en likadan inspelning"
+        "merged": "sammanslagen med en likadan inspelning",
+        "skipped": "överhoppad av dig"
       },
       "gaps_one": "{{count, number}} lucka, totalt {{minutes, number}} minuter",
       "gaps_other": "{{count, number}} luckor, totalt {{minutes, number}} minuter",
@@ -11852,7 +11872,12 @@
         "kept": "Behålls tills du tar bort den",
         "title": "Ändra lagringstid",
         "auto": "Slouchcat tar bort utgångna inspelningar automatiskt eftersom du har ställt in det så.",
-        "saved": "Lagringstiden har sparats."
+        "saved": "Lagringstiden har sparats.",
+        "keepLast_one": "Behåll det senaste avsnittet",
+        "keepLast_other": "Behåll de senaste {{count, number}} avsnitten",
+        "keepAlways_one": "Behåll alltid det här avsnittet (räknas inte som det senaste avsnittet)",
+        "keepAlways_other": "Behåll alltid det här avsnittet (räknas inte till de senaste {{count, number}})",
+        "daysResting": "Vilar så länge det här avsnittet alltid behålls."
       },
       "usage": {
         "title": "Kontots lagringsutrymme: {{used}} av {{total}} använt",
@@ -11950,7 +11975,9 @@
         "noEpg": "Det finns inga programdata för den här kanalen. Spela in en tid i stället.",
         "changed": "Inspelningen har ändrats under tiden. Stäng dialogrutan och försök igen.",
         "quotaFull": "Ditt kontos lagringsutrymme är fullt. Ta bort inspelningar för att kunna spela in.",
-        "storage": "Inget lagringsutrymme för inspelningar är redo på servern just nu. Serveradministratören kan ändra det."
+        "storage": "Inget lagringsutrymme för inspelningar är redo på servern just nu. Serveradministratören kan ändra det.",
+        "insteadSeries": "Spela in serien i stället",
+        "insteadTitle": "Spela in varje sändning av den här titeln i stället"
       },
       "manual": {
         "title": "Manuell inspelning",
@@ -11996,7 +12023,8 @@
         "empty": "Inga inspelningar schemalagda.",
         "warned_one": "{{count, number}} planerad inspelning med varningar",
         "warned_other": "{{count, number}} planerade inspelningar med varningar",
-        "warnedBody": "Se vad som står i vägen för en inspelning."
+        "warnedBody": "Se vad som står i vägen för en inspelning.",
+        "toProgramme": "Till programmet"
       },
       "warnings": {
         "title": "Konflikter och varningar",
@@ -12065,7 +12093,234 @@
         "playLabel": "Spela upp ”{{title}}”",
         "deleteLabel": "Ta bort ”{{title}}”"
       },
-      "sizeSoFar": "{{size}} hittills"
+      "sizeSoFar": "{{size}} hittills",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} avsnitt",
+        "stack_other": "{{title}} · {{count, number}} avsnitt",
+        "keepAll": "Alla avsnitt behålls",
+        "back": "Alla inspelningar",
+        "size": "Serieinspelning · {{size}}",
+        "open": "Visa avsnitt",
+        "latest": "senaste: {{date}}",
+        "newCount_one": "{{count, number}} ny",
+        "newCount_other": "{{count, number}} nya"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Programmets slut okänt",
+        "already_recorded": "avsnittet redan inspelat",
+        "already_scheduled": "avsnittet redan schemalagt",
+        "other_channel": "samma program redan schemalagt på en annan kanal",
+        "rule_limit": "50 inspelningar är planerade",
+        "by_profile": "överhoppad av dig"
+      },
+      "tabs": "Schemalagda inspelningar",
+      "tab": {
+        "upcoming": "Planerade",
+        "series": "Serier",
+        "recurring": "Återkommande"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Återkommande"
+      },
+      "title": "Serie",
+      "name": "Namn",
+      "filters": "Begränsningar",
+      "when": "När",
+      "counts": "Schemalagda och inspelade",
+      "caption": {
+        "series": "Serieinspelningar",
+        "recurring": "Återkommande inspelningar"
+      },
+      "profileCaption": "Serieinspelningar och återkommande inspelningar för {{name}}",
+      "profileRules_one": "{{count, number}} regel",
+      "profileRules_other": "{{count, number}} regler",
+      "allChannels": "alla kanaler",
+      "channelGone": "Kanalen borttagen",
+      "keepAll": "behåll alla",
+      "keepLast_one": "behåll {{count, number}}",
+      "keepLast_other": "behåll {{count, number}}",
+      "firstRunOnly": "bara premiärsändningar",
+      "firstRunOnlyLabel": "Bara premiärsändningar",
+      "firstRun": {
+        "hint": "Hoppar över program som tablån markerar som repris. Ett program utan den markeringen spelas in.",
+        "locked": "Tablån markerar inte repriser på den här kanalen."
+      },
+      "recurringTime": "{{days}} från {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} inspelning planerad",
+      "scheduled_other": "{{count, number}} inspelningar planerade",
+      "episodesUnknown": "Avsnitten kan inte särskiljas, repriser spelas också in.",
+      "state": {
+        "suspended": "Vilar: ingen rätt ”Inspelningar”",
+        "channel_gone": "Kanalen borttagen"
+      },
+      "next": "nästa planerade inspelning {{when}}",
+      "noNext": "ingen planerad inspelning i tablån",
+      "padding": "Marginal före och efter",
+      "upcomingTitle": "Nästa planerade inspelningar",
+      "noUpcoming": "Ingen planerad inspelning i tablån just nu.",
+      "limitReached": "Fler planerade inspelningar följer.",
+      "skippedTitle": "Överhoppade",
+      "noSkipped": "Inget överhoppat.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Ändra: ”{{title}}”",
+      "endAction": "Avsluta",
+      "endLabel": "Avsluta: ”{{title}}”",
+      "readOnly": "Du kan bara visa den här regeln.",
+      "empty": {
+        "series": "Inga serieinspelningar.",
+        "seriesBody": "Öppna ett program och välj ”Spela in serie”.",
+        "recurring": "Inga återkommande inspelningar."
+      },
+      "origin": {
+        "series": "Serieinspelning ”{{name}}”",
+        "recurring": "Återkommande inspelning ”{{name}}”",
+        "ended": {
+          "series": "Från en avslutad serieinspelning",
+          "recurring": "Från en avslutad återkommande inspelning",
+          "rule": "Från en avslutad regel"
+        }
+      },
+      "weekdays": {
+        "label": "Veckodagar",
+        "hint": "Inget val: alla dagar. Det är dagen då programmet börjar som räknas.",
+        "daily": "dagligen",
+        "range": "{{from}}–{{to}}",
+        "none": "Välj minst en dag."
+      },
+      "window": {
+        "label": "Tidsfönster",
+        "hint": "Det är programmets början som räknas. Det går också över midnatt.",
+        "any": "när som helst",
+        "between": "bara vid vissa tider",
+        "from": "Mellan",
+        "to": "och",
+        "invalid": "Välj två olika tider för tidsfönstret."
+      },
+      "keep": {
+        "label": "Behåll",
+        "all": "alla",
+        "allEpisodes": "alla avsnitt",
+        "last_one": "den senaste inspelningen",
+        "last_other": "de senaste {{count, number}}",
+        "hint": "När en ny inspelning är klar tar Slouchcat bort den äldsta (efter programmets start). Misslyckade räknas inte.",
+        "drops_one": "När du sparar tas {{count, number}} äldre inspelning bort.",
+        "drops_other": "När du sparar tas {{count, number}} äldre inspelningar bort."
+      },
+      "preview": {
+        "title": "Kommande",
+        "empty": {
+          "series": "Ingen passande sändning i tablån just nu. Serieinspelningen väntar på nya planerade inspelningar.",
+          "recurring": "Det finns ingen planerad inspelning de kommande 14 dagarna."
+        },
+        "more_one": "och {{count, number}} till",
+        "more_other": "och {{count, number}} till",
+        "size": "cirka {{size}} per inspelning"
+      },
+      "warning": {
+        "dst_gap": "En planerad inspelning infaller vid övergången till sommartid. En inspelning mellan 02:00 och 02:59 börjar kl. 03:00.",
+        "overlap": "En planerad inspelning överlappar en annan inspelning. Båda spelas in."
+      },
+      "refused": {
+        "exists": "En likadan inspelning finns redan. Inget har ändrats.",
+        "changed": "Inspelningen har ändrats under tiden. Stäng dialogrutan och försök igen.",
+        "invalid": "De här uppgifterna passar inte ihop. Kontrollera fälten och försök igen."
+      },
+      "series": {
+        "title": "Spela in serie",
+        "changeTitle": "Ändra serieinspelning",
+        "from": "Utgående från {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat spelar in varje program med titeln ”{{title}}”.",
+        "channels": "Kanaler",
+        "oneChannel": "bara det här programmets kanal ({{channel}})",
+        "oneChannelGone": "bara det här programmets kanal",
+        "allChannels": "alla kanaler du kan se",
+        "allChannelsHint": "Samma program vid samma tid på flera kanaler ger en planerad inspelning.",
+        "found": "Hittade: {{names}}",
+        "episodes": "Avsnitt",
+        "episodesKnown": "Avsnitten känns igen (säsong och avsnitt). Redan inspelade avsnitt hoppas över.",
+        "episodesUnknown": "Avsnitten kan inte identifieras: repriser spelas också in.",
+        "uncertain": "Använd även osäkra avsnittsuppgifter",
+        "filters": "Begränsningar för serien",
+        "submit": "Spela in serie",
+        "end": "Avsluta serieinspelning",
+        "saved": "Serieinspelningen ”{{title}}” har skapats.",
+        "exists": "Du spelar redan in serien ”{{title}}”.",
+        "changed": "Serieinspelningen ”{{title}}” har sparats."
+      },
+      "repeat": {
+        "label": "Upprepa",
+        "once": "en gång",
+        "daily": "dagligen",
+        "workdays": "mån–fre",
+        "weekly": "på veckodagar"
+      },
+      "recurring": {
+        "intro": "En kanal och en tid, en gång eller återkommande.",
+        "changeTitle": "Ändra återkommande inspelning",
+        "duration": "Längd i minuter",
+        "durationInvalid": "Längden är 1 till {{max, number}} minuter.",
+        "until": "till {{time}}",
+        "untilNextDay": "till {{time}}, slutar nästa dag",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "En återkommande inspelning pågår tills du avslutar den. Inspelningar planeras 14 dagar i förväg.",
+        "dst": "Vid övergången till sommartid finns inte 02:00 till 02:59: en inspelning under den timmen börjar kl. 03:00. Längden är densamma.",
+        "incomplete": "Välj en kanal, en start, dagarna och en längd.",
+        "end": "Avsluta återkommande inspelning",
+        "saved": "Den återkommande inspelningen ”{{title}}” har skapats.",
+        "exists": "Den återkommande inspelningen ”{{title}}” finns redan.",
+        "changed": "Den återkommande inspelningen ”{{title}}” har sparats."
+      },
+      "end": {
+        "title": {
+          "series": "Avsluta serieinspelning",
+          "recurring": "Avsluta återkommande inspelning"
+        },
+        "question": {
+          "series": "Avsluta serieinspelningen ”{{title}}”?",
+          "recurring": "Avsluta den återkommande inspelningen ”{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} planerad inspelning utgår.",
+        "appointments_other": "{{count, number}} planerade inspelningar utgår.",
+        "running": "En pågående inspelning fortsätter till slutet.",
+        "recordings_one": "Din {{count, number}} inspelning",
+        "recordings_other": "Dina {{count, number}} inspelningar",
+        "keep": "behåll",
+        "delete": "ta också bort ({{size}})",
+        "confirm": "Avsluta",
+        "done": {
+          "series": "Serieinspelningen ”{{title}}” har avslutats.",
+          "recurring": "Den återkommande inspelningen ”{{title}}” har avslutats."
+        },
+        "doneDeleted": {
+          "series_one": "Serieinspelningen ”{{title}}” har avslutats, {{count, number}} inspelning har tagits bort.",
+          "series_other": "Serieinspelningen ”{{title}}” har avslutats, {{count, number}} inspelningar har tagits bort.",
+          "recurring_one": "Den återkommande inspelningen ”{{title}}” har avslutats, {{count, number}} inspelning har tagits bort.",
+          "recurring_other": "Den återkommande inspelningen ”{{title}}” har avslutats, {{count, number}} inspelningar har tagits bort."
+        }
+      },
+      "skip": {
+        "what": "Vad ska utgå?",
+        "one": "Hoppa bara över den här planerade inspelningen",
+        "rule": {
+          "series": "Avsluta hela serieinspelningen ”{{title}}”",
+          "recurring": "Avsluta hela den återkommande inspelningen ”{{title}}”"
+        },
+        "done": "Den planerade inspelningen hoppas över och kommer inte tillbaka."
+      },
+      "episodes": {
+        "action": "Rensa minnet",
+        "label": "Rensa minnet: ”{{title}}”",
+        "hint": "Serien glömmer vilka avsnitt den har spelat in och planerar dem igen där de sänds.",
+        "title": "Rensa minnet?",
+        "question": "Ska ”{{title}}” glömma vilka avsnitt som redan är inspelade?",
+        "kept": "Avsnitt som du fortfarande har som inspelning förblir överhoppade tills du tar bort dem.",
+        "confirm": "Rensa minnet",
+        "done": "Minnet för ”{{title}}” är tomt."
+      },
+      "profileTitle": "Serier och återkommande inspelningar"
     }
   }
 }

@@ -592,6 +592,24 @@ ohne Doppel, und auf Wunsch nur die letzten N Folgen behalten.
 | **Verträglichkeit** | neue Vertragsfassung; additiv |
 | **Grösse** | **mittel**; mit den Filtern der Serienregel und den Seiten in den Apps etwas grösser als in Fassung 3 |
 
+**So gebaut (1. Dezember 2026, Zweig `claude/live-tv-serien`, Vertrag 1.53.0, Migration 00101):** Server, Web, TV-App
+und Handy-App wie oben, mit diesen Abweichungen (Auslegungen der Bau-Session, nicht dein Wort; Einzelheiten in
+`docs/dev/CURRENT_STATUS.md` und im Nachtrag zu ADR 0053): Die Migration heisst 00101, weil Stufe 5 die 00100 für die
+Glocke «Sender weg» brauchte. **`epg.db` ändert sich nicht:** `is_rerun` und die `user_version` 2 gibt es seit Stufe 2;
+die Zeile «Tabellen» oben ist überholt. Der Schlüssel eines Serientermins trägt die Startminute, damit nach deinem
+Entscheid E-28-52 (a) jede passende Ausstrahlung einen Termin bekommt (`07` 3.9 nannte nur das Datum). Ein Profil hat
+höchstens 100 Regeln, eine Regel höchstens 50 geplante Termine. Ein Auslassen gilt für die Ausstrahlung. Beim
+Zusammenführen zweier gleicher Regeln gilt das grosszügigere «behalte N». «Regel beenden und Aufnahmen löschen» lässt
+Aufnahmen mit «immer behalten» stehen. Nicht gebaut, weil Vertrag oder Bedienung fehlen: Pausieren einer Regel (X-2),
+das Abzeichen «Serie geplant» im Raster (X-3). **Prüfliste:** (1) `TestDvrExpandSeriesEpisodes`,
+`TestDvrExpandSameProgrammeSeveralChannels` und `TestLiveRulesSim`; Folgen ohne sichere Kennung plant die Serie nach
+E-28-52 (a) trotzdem, nur ohne Erkennung «schon aufgenommen» (der Satz «plant nur Folgen mit sicherer Kennung» in der
+Prüfliste passt dazu nicht genau, gemeldet); (2) `TestDvrExpandRecurringClockChange` (`AK-L-134`); (3)
+`TestDvrExpandFilters`, `TestGuideSeriesSim` (`AK-L-363`). Gegen den echten Server läuft
+`web/e2e/live-rules-server.spec.ts` (Serie aus dem echten Programm, Auslassen, Regel beenden, wiederkehrend täglich,
+Hauptprofil nur lesend). Die Messung V-12 ist gestrichen; die Zonendaten sind ins Programm eingebaut. Die Apps sind
+nur in Robolectric geprüft, am Gerät erst mit dem gebündelten App-Release. Der Nachtrag zu ADR 0053 ist geschrieben.
+
 ### 4.10 Stufe L: RTSP und RTMP
 
 **Ziel in einem Satz für dich:** Quellen, die nur RTSP oder RTMP sprechen, lassen sich nutzen, ohne dass FFmpeg

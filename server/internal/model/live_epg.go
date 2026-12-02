@@ -76,6 +76,10 @@ type LiveProgramme struct {
 	CanRecord      bool
 	RecordingID    string
 	RecordingState string
+	// Stage 6 (contract 1.53.0): CanRecordSeries is the server's decision on «Serie aufnehmen»
+	// (rule 12, interpretation Z-19), RuleID the own rule that plans this programme.
+	CanRecordSeries bool
+	RuleID          string
 }
 
 // LiveGuideQuery is a request of getLiveGuide: the window and one page of the channels of the

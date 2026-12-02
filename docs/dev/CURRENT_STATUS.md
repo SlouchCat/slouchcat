@@ -25,17 +25,17 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 2 | Programmzeitschrift | **gemergt** 30. November 2026 | #256 | 1.49.0, `v1.49.0` |
 | 3 | Empfang und Umschalten | **gemergt** 30. November 2026 | #257 | 1.50.0, `v1.50.0` |
 | 4 | Persönliches Timeshift | **gemergt** 1. Dezember 2026 | #258 | 1.51.0, `v1.51.0` |
-| 5 | Aufnahmen | **gebaut, im Pull Request** (Zweig `claude/live-tv-aufnahmen`): Server, Web, TV-App und Handy-App, achter Nachtrag zu Frage 37 umgesetzt, 20 Sprachen mit Zweitlesung, Nachprüfungen der Gestaltung Web, TV und Handy abnahmereif, `task ci` grün | folgt | 1.52.0, Migrationen 00099 und 00100, ADR 0053 |
-| 6 | Serien und wiederkehrende Aufnahmen | **im Bau** (Zweig `claude/live-tv-serien`, Worktree `lt-6`, gestapelt auf Stufe 5, nicht gepusht) | – | – |
+| 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
+| 6 | Serien und wiederkehrende Aufnahmen | **im Pull Request** (Zweig `claude/live-tv-serien`): Server, Web, TV-App und Handy-App, 20 Sprachen mit Zweitlesung; Korrekturrunden nach den Gestaltungsprüfungen, Nachprüfungen Web, TV und Handy abnahmereif; Versionscommit 1.53.0, lokaler `task ci` grün bis auf zwei e2e-Fälle (LS-04 nachgezogen, O-2 allein grün) | noch keiner | 1.53.0 vorbereitet, Migration 00101, Nachtrag ADR 0053 |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
-**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3 und 4 sind in `main` und als Kandidaten `v1.46.0` bis `v1.51.0`
+**Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4 und 5 sind in `main` und als Kandidaten `v1.46.0` bis `v1.52.0`
 getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die App-Ausgaben liegen in `main`,
 aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November 2026, TV-App `tv-v1.0.1` vom
 24. November 2026, beide ohne Live-TV).
 
-**Daran:** Stufe 5 «Aufnahmen» im Pull Request; nach grünem Gate «ci» Merge und Kandidat `v1.52.0` (Bau-Session).
-dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `lt-6`, gestapelt auf Stufe 5).
+**Daran:** Stufe 6 «Serien und wiederkehrende Aufnahmen» im Pull Request: CI, Merge, Kandidat `v1.53.0`,
+danach dev auf main mit `--keep-data`.
 
 **Was fehlt, über alle Stufen:**
 
@@ -954,8 +954,123 @@ dev nur mit `--keep-data` und nach Ankündigung. Stufe 6 ist im Bau (Worktree `l
     - **Eingefrorener Stand:** `testdata/db/livetv-aufnahmen.sql` steht auf 00099, nicht auf 00100.
     - **App-Ausgaben:** TV-App und Handy-App mit Stufe 5 liegen erst im Zweig; Prüfliste (12) und die Abnahme der Stufe
       (E-28-01 (c), E-28-58 (a)) brauchen das gebündelte App-Release mit Marcos Signatur.
-  - **Offen vor dem PR:** P16 (20 Sprachen), Versionscommit 1.52.0, `task ci` (Koordinator), dev mit `--keep-data`
-    nach Ankündigung (Zweigwechsel) und deine Prüfliste (`18` 4.8).
+  - **Abschluss:** Pull Request #260 gemergt (`f1c99f2d`), Kandidat `v1.52.0` gesetzt (2. Dezember 2026); «latest»
+    (`promote.yml`), dev und deine Prüfliste (`18` 4.8) stehen aus.
+
+- **Stufe 6 «Serien und wiederkehrende Aufnahmen»: Server, Web, TV-App und Handy-App gebaut, der Server verdrahtet
+  (1. Dezember 2026, Zweig `claude/live-tv-serien`, gestapelt auf Stufe 5, nach dem Merge von #260 mit `main` vereint
+  (`66e95395`); Vertrag 1.53.0 additiv, Migration 00101, Nachtrag zu ADR 0053), nur gegen den Simulator (Satz «serien»)
+  geprüft; Versionscommit 1.53.0 (`9fad386b`), lokaler `task ci` grün bis auf LS-04 (nachgezogen, `7425310c`) und
+  O-2 unter Last (allein grün):** Serienregel aus einer gewählten Sendung (gleicher
+  normalisierter Titel, ein Sender oder alle sichtbaren) mit Zeitfenster, Wochentagen und «nur Erstausstrahlungen»
+  (E-28-53 (B)); Folgenerkennung nur bei Stufe A oder B, ohne Kennung jede passende Ausstrahlung mit «Folgen nicht
+  erkennbar» (E-28-52 (a)); Folgengedächtnis mit «Gedächtnis leeren»; wiederkehrende Regel (Sender, Wochentage, Beginn,
+  Dauer, Zone beim Anlegen, 14 Tage voraus, Zeitumstellung); Termine über die Jobart `livetv.dvr.expand`; «behalte die
+  letzten N»; Auslassen eines Termins, Regel ändern und beenden (Aufnahmen behalten oder löschen); Hauptprofil liest
+  Regeln eines Profils mit Altersgrenze (E-28-43 (B)); Entzug lässt Regeln ruhen (E-28-41 (a)); EPG-Abgleich,
+  Zusammenführen, gelöschter Sender; LS-11 «Serien» und «Wiederkehrend», LD-02, LD-03 wiederkehrend, LD-06, LS-06
+  «Serie aufnehmen», LD-01-Link, LS-08 Stapel, LS-09 Herkunft, LD-11 «immer behalten», LS-14 Regeln, LA-06, LA-14,
+  LA-23 in Web, TV-App und Handy-App (Verwaltung nur Web). Pakete und Commits: P1 Migration (`e0158e3c`, nach dem Merge
+  `6dcde799` 00100 → 00101, `dadecd1d`), P2 Vertrag (`41ef48d3`, `cf35a40b`), P3 Regeln, Dienst und Zugriff
+  (`6d799f96`, `b3e6f606`, `371ec316`, `07c294d4`), P4 Termine aus Regeln (`12e4e457`, `c00a2470`, `c4c44d90`,
+  `4a8e1839`, Review-Korrekturen `ab37b832` bis `9f968113`, `809ea48c`, `dd25b987`, `eda64478`, Sicherheit
+  `e37d9e7c`, `5e21e39f`, `58f96062`), P5 Bestand der Aufnahmen (`436abef1`), P6 EPG-Abgleich und Senderpflege
+  (`aa5a4a09`, `ada2649e`, `36dfb4cb`, `8f78ea8c`), P7 Verdrahtung, Querschnitt, e2e (`6133bc63`, `d4381400`,
+  `d219c082`, `64c661f6`, `e384e6cf`, `a0fdf149`, `1ebd70e7`, `9075e11b`, `a7d844b2`), P8 Web-Verwaltung
+  (`441e589f`), P9 Web-Regeln (`f16fe77a`, `d300834b`), P10 Web-Einstiege (`b06637bd`), P11 20 Sprachen mit
+  Zweitlesung (`1c435e2a` bis `9d3df7b6`, `11a68ea0` bis `ed06d9c8`, `6586abfc`), P12 Android-Kern (`1b84f231`,
+  `4d6f49c9`, `8da280de`), P13 TV-App (`91278fd0`, `267b10e1`, `d5d16306`), P14 Handy-App (`ba4459a6`, `5c7a37e2`);
+  Merge der Stufe 5 (`66e95395`, `f5625ff9`). Korrekturrunden nach den Gestaltungsprüfungen: Web (`ff0146f0`,
+  `4c0e3c50`, `aa911e72`, `d6f41082`, `476461c9`, `c29b1897`, `e652a9f4`), TV-App (`0837a049`,
+  `c7182d76`, `55551955`, `15217e95`), Handy-App (`fb12be7f`, `1a6a43da`, `281db9b2`, `adb0c6f9`); Vertrag additiv
+  für die Stapelkarte von LS-08 (`5b1eb5d7`: `LiveRecordingSeries` mit `bytes`, `latestStart`, `newCount`,
+  `incompleteCount`, `keepLast`, Sender und `image`; `26e437f8`: `channelLogo`).
+  - **Verdrahtung (P7):** `cmd/slouchcat/live.go` gibt dem Aufnahmedienst die Ausstrahlungen der Serien
+    (`epg.RecordingSeries`) und hört auf «Sender wieder sichtbar» (`ExpandChannel` in eigener Goroutine); `main.go`
+    gibt der API den Regeldienst (`LiveRules`). Jobart und «Recht zurück» laufen über `dvr.RegisterJobs` und
+    `RecordChanged`. `TestNewLiveTVWiresTheRules` belegt die Wirkung; die Attrappe `liverulefake_test.go` ist gelöscht.
+  - **Prüfwege:** `live_rules_cross_test.go` (SM-37 Spalte «Serienregel» je Akteur, Reihenfolge der Prüfungen nach
+    `AK-L-346`, 10'000 Kennungen), `live_rules_sim_livetest_test.go` (EPG-Import, Abgleich, Termine, Aufnahme, «behalte
+    N», Gedächtnis), `web/e2e/live-rules-server.spec.ts` (echter Server im Testbetrieb, Simulator-Satz «serien»:
+    LS-06 zu LD-02 per Tastatur, Auslassen, Regel beenden, wiederkehrend täglich, Hauptprofil nur lesend), der
+    eingefrorene Stand `testdata/db/livetv-serien.sql` (00101) und `scripts/live-selfcheck.sh` mit den Tests der Stufe 6
+    (nach dem Umnummerieren nachgeführt, `a7d844b2`). Regel 13: keine neue Stelle; «behalte N» und «Regel beenden mit
+    Löschen» setzen nur `deleting`, die Dateien entfernt der bestehende Purge.
+  - **Reviews:** Code-Review Welle 2 (1 hoch, 6 mittel, 10 niedrig, alle behoben, Nachprüfung zustimmend), Sicherheits-
+    Review Welle 3 (Risiko mittel, keine Rechteausweitung; M-1 bis M-3, N-1 bis N-4 behoben; `review-6-expand`,
+    `review-6-sec` der Bau-Session). Gestaltungsprüfungen: Web zuerst nicht abnahmereif (H1 Regeltabellen am Handy,
+    M1 bis M5), TV-App nicht abnahmereif (H1 Termine im Seitenmenü nicht erreichbar, H2 dritter Knopf in LD-01 «Ändern»
+    abgeschnitten, aus Stufe 5, also auch in `v1.52.0`), Handy-App nicht abnahmereif (sechs mittel); nach den
+    Korrekturrunden sind die **Nachprüfungen von Web, TV-App und Handy-App abnahmereif**.
+  - **Auslegungen der Bau-Session (nicht Marcos Wort), aus dem Arbeitsplan Z-1 bis Z-27, mit Quelle:** Z-1 Termine nur
+    vor Beginn des Vorlaufs (`11` 2.1); Z-2 Schlüssel `ext:`/`ns:` je Quelle, sonst Titelprüfsumme mit lokalem Datum,
+    Startminute und Versatz, wiederkehrend `d:` (`07` 3.9, E-28-52 (a)); Z-3 `failed`/`incomplete` und abgesagt ohne
+    Daten (nicht `skipped`) geben den Schlüssel als `r:<id>` frei (`11` 2.4); Z-4 Gedächtnis nur aus fertigen
+    Aufnahmen mit Stufe A/B (`09` 7.1); Z-5 gleiche Sendung auf mehreren Sendern ein Termin: bestehender, sonst Sender
+    der Regel, sonst kleinste Nummer, nur bei gleichen oder fehlenden Folgenmerkmalen (`11` 2.1); Z-6 Serientermin
+    ohne Sendung still entfernt, nur wenn die Programmdaten des Senders über ihn hinaus reichen (`11` 2.1 gegen 2.3);
+    Z-7 Löschen eines Regeltermins ohne `skip` = Auslassen (`07` W-17); Z-8 Regel beenden (`08` 2.5, `14` LD-06); Z-9
+    Vor- und Nachlauf: Serie Standard der Verwaltung, wiederkehrend 0 (`14` 5.2, 5.3); Z-10 Regeländerung erreicht
+    geplante Termine mit den alten Werten in derselben Transaktion, vom Profil geänderte bleiben (`11` 2.1); Z-11
+    Zählung «behalte N» (`11` 8.2); Z-12 Vorrang `kept` > `days` > `keep_last` (`08` 3.5); Z-13 `firstRunDetectable`
+    aus `is_rerun` in den vorhandenen Daten (`09` 7.2); Z-14 ein Schalter für C und D (`14` 5.2); Z-15 Zone immer
+    gespeichert, Frühling 03:00, Herbst erste Stunde (`11` 3.5); Z-16 Grenzen 50 Termine, 14 Tage (`11` 2.1); Z-17
+    Sichtbarkeit: Recht weg lässt Regeln ruhen, deaktivierte oder verschwundene Sender behalten Regeln und Termine
+    (DR-16, **Entscheid des Koordinators**); Z-18 Vertragsteile, die `08` nur als Zweck nennt (`08` 2.5, 3.6); Z-19
+    `actions.recordSeries` (`08` 3.3, `14` 3.6); Z-20 Simulator-Satz «serien» statt «klein» (`17` `AK-L-363`); Z-21
+    keine neue Meldungsart (`11` 11); Z-22 Vereinigen beim Zusammenführen: ältere Regel bleibt mit ihren Filtern und
+    bekommt das **grosszügigere N** (`07` 7.4; Nachtrag nach dem Sicherheits-Review M-2, Entscheid des Koordinators);
+    Z-24 expand und Abgleich nie gleichzeitig, Sperre je Regel um die Schreibtransaktion (`11` 2.1); Z-25 409
+    `rule_exists` (`07` 3.9); Z-26 Vorschau nennt die Folgen, die ein kleineres N löscht (`11` 8.2); Z-27 Linktext in
+    LD-01 je Fall (`14` 3.6, 5.1). Z-23 (dev) ist Arbeitsweise. Dazu aus den Paketen: höchstens **100 Regeln je
+    Profil**, 422 `too_many_rules` (Sicherheits-Review M-3, kein Wert im Konzept; Frage an Marco); «Regel beenden und
+    Aufnahmen löschen» lässt «immer behalten» stehen; Auslassen gilt für die Ausstrahlung und sperrt dieselbe Folge bis
+    zum Ende des ausgelassenen Termins (`by_profile`); `no_end` für Sendungen ohne Ende; eine Serie «alle Sender» lässt
+    sich nicht zurück auf einen Sender stellen; `name` bei wiederkehrend Pflicht; LS-08-Stapel nur im Filter «Alle»
+    und ab 2 Folgen; LS-11 in den Apps nur mit Antwort des Servers; LD-11: Tage gesperrt (Web, TV) bzw. ausgeblendet
+    (Handy-App); TV «Zur Sendung» über `LiveRecordingBrief.programmeRef` (Vertrag 1.53.0 additiv, `9075e11b`). Aus
+    den Korrekturrunden: Das Senderlogo der Stapelkarte lädt nur mit `hash` (sonst Initialen); die Handy-App zeigt auf
+    dem Tablet die Reiter links und den Inhalt mittig wie die Seiten der Stufe 5 (gemeinsames `LivePage`, Handy N3);
+    LD-11 zeigt die Tage in allen drei Clients sichtbar gesperrt mit dem Grund «Ruht, solange diese Folge immer behalten
+    wird», erst die Tage, dann der Schalter (**Entscheid des Koordinators**, ersetzt das Ausblenden in der Handy-App);
+    die Namen der Knöpfe einer Regel beginnen mit dem sichtbaren Wort («Ändern: …», «Beenden: …», «Gedächtnis leeren:
+    …»); die Grösse des Stapels ist die Zahl des Servers (`bytes`), ältere Server ohne diese Felder bekommen die erste
+    geladene Aufnahme.
+    Einzelheiten in den Papieren unter «So gebaut» (`07` 3.9, 11.2, `08` 2.5, 3.6, `09` 4, 7, `11` 15b, `14` 3.6, 17,
+    `15` LA-06, LA-14, LA-23, `17`, `18` 4.9).
+  - **Widersprüche, an Marco gemeldet, nicht anders gebaut (offen):** X-1 Ersatzschlüssel `t:<Titel>:<Datum>` in `07`
+    3.9 erlaubt nur einen Termin je Tag, E-28-52 (a) verlangt jede passende Ausstrahlung (gebaut mit Startminute);
+    X-2 Pausieren einer Regel (`07` 4.3, `11` 7, `AK-L-364`) ohne Operation und Bedienung (nicht gebaut); X-3
+    Abzeichen «Serie geplant» im Raster ohne Vertragsfeld (nicht gebaut); X-4 `epg.db` mit neuer `user_version` «ab
+    Stufe 6» (`18` 4.9, `07` 11.2, `09` 4), gebaut ist `is_rerun` seit Stufe 2 (Papiere nachgeführt); X-5
+    `AdminLiveChannel.usage` nennt in `08` auch Erinnerungen und Termine, gebaut nur `rules` (Lücke der Stufen 2 und
+    5); X-6 Zahl der Jobarten in `AK-L-288` (mit dem achten Nachtrag erledigt: Liste aus LA-23); X-9 Schlüssel in `11`
+    2.1 mit Sender gegen `07` 3.9 ohne Sender (gebaut nach `07`). Neu beim Nachführen: Die Prüfliste (1) in `18` 4.9
+    «plant nur Folgen mit sicherer Kennung» passt nicht genau zu E-28-52 (a) (ohne Kennung jede Ausstrahlung).
+  - **Not covered (kein Tor):** V-9 (echte XMLTV-Daten: Anteil Folgenkennung, `previously-shown`), V-12 und `11` M-7 als
+    Messung (Test mit gesetzter Zone, Zonendaten im Programm), Bedeutung der `dd_progid`-Präfixe, Nullbasierung von
+    `xmltv_ns` (Anzeige +1 als Annahme), echte Anbieter, CT unter UTC, Geräteteile von `AK-L-296`, `-297`, Safari,
+    iPhone, iPad; X-2, X-3, X-5; die Vorschau des Zusammenführens zählt Doppel vereinigter Regeln nicht; die Reihenfolge
+    der Sperren ist nur im Code belegt, ohne Nebenläufigkeitstest; der Zustand «EPG wird neu gebaut» für Regeln
+    (`AK-L-346`) lässt sich in der Fixture nicht herstellen; Bilder der Blätter der Handy-App (LD-02, LD-03, LD-06,
+    LD-11); die App-Ausgaben bis zum gebündelten App-Release.
+  - **Offene Punkte:**
+    - **Letzte Kleinigkeiten im Web** aus der Nachprüfung (erster Satz von «ganz beenden» in LD-06, aufgeklappte Regel
+      beim Wechsel über 768 px, gekürzter Folgentitel in `?series=` bei 390 px, Stapelkante) behoben (`e652a9f4`).
+    - **Mängelliste (nicht gebaut):** zwei Kartenformen auf LS-11 in der Web-Ansicht am Handy (Termine mit
+      Feldnamen, Serien als Satz); der Schalter «Auch unsichere Folgenangaben nutzen» kann wirkungslos sein, weil der
+      Vertrag nicht sagt, ob die Programmdaten C/D-Angaben haben (Web N4); LS-06 «Senderprogramm» bei grosser Schrift
+      in der Handy-App nur in Robolectric geprüft (der Wortbruch lässt sich dort nicht nachbauen); Web N5 (Symbol), N9
+      (Begriff in `15` nachgezogen), N10 («alle 1 Tage» in LA-23, älter).
+    - **Fragen an Marco:** Höchstzahl 100 Regeln je Profil; grosszügigeres N beim Zusammenführen; «immer behalten»
+      bleibt beim Beenden mit Löschen; echte Sendernamen als Beispiele in `14` und `15` (Code nutzt erfundene); Symbol
+      `recordSeries` (liest sich wie ein Kippschalter).
+    - **Wackler:** ein einzelner roter Lauf von `internal/live/dvr` ohne `-race` (nicht wiederholbar, Name nicht
+      erfasst): Flake-Suche für dieses Paket vor dem Pull Request. TV `RecordingDialogsTest.ld03ChoosesAChannelAndTimes`
+      war uhrzeitabhängig rot (in Stufe 5 mit `c00d50d8` behoben, in lt-6 nach dem Merge zu prüfen); Tests mit echter
+      Uhr in den Apps bleiben ein Restrisiko.
+  - **Offen vor dem PR:** letzte Kleinigkeiten im Web, Versionscommit 1.53.0, `task ci` (Koordinator), dev mit
+    Zweigwechsel nur nach Ankündigung, deine Prüfliste (`18` 4.9).
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 

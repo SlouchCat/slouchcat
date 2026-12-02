@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -11,6 +12,7 @@ import { formatClock } from '@/lib/format';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  AppLink,
   Chip,
   FactList,
   Notice,
@@ -25,6 +27,8 @@ import { RecordingTimeline } from '@/ui/aria';
 import { LiveNotFound } from '../LiveNotFound';
 import { LiveTabs } from '../LiveTabs';
 import { programmeImage } from '../programmes';
+import { ruleOrigin } from '../rules/format';
+import { scheduledPath } from '../rules/search';
 import { clockOf, MINUTE } from '../time';
 import { useNow } from '../useNow';
 import { isRunningState, recordingQuery, type LiveRecording } from './api';
@@ -128,6 +132,7 @@ export function RecordingDetailPage() {
             data={data}
             now={now}
             language={language}
+            withArea={withArea}
             onRetention={() => retention.edit(data)}
             onDelete={() =>
               remove.ask({
@@ -165,6 +170,7 @@ function Detail({
   data,
   now,
   language,
+  withArea,
   onRetention,
   onDelete,
   onStop,
@@ -173,6 +179,8 @@ function Detail({
   data: LiveRecording;
   now: number;
   language: string;
+  /** The own right «Aufnahmen»: the origin of a rule links to LS-11. */
+  withArea: boolean;
   onRetention: () => void;
   onDelete: () => void;
   onStop: () => void;
@@ -214,15 +222,29 @@ function Detail({
   const lineEnd = running ? Math.min(now, plannedEnd ?? now) : (plannedEnd ?? now);
   const gaps = gapsText(t, data.gaps, now, language);
 
-  const origin =
-    data.kind === 'instant'
-      ? t('live.recordings.detail.originInstant')
-      : t('live.recordings.detail.originPlanned', {
-          kind: kindWord(t, data.kind),
-          date: shortDate(data.createdAt, language),
-        });
+  // «Herkunft» (14 3.9): a rule that runs links to its tab of LS-11 for the own recordings; an
+  // ended rule says so (stage 6).
+  const fromRule = ruleOrigin(t, data);
+  const origin: ReactNode =
+    data.kind === 'instant' ? (
+      t('live.recordings.detail.originInstant')
+    ) : fromRule === undefined ? (
+      t('live.recordings.detail.originPlanned', {
+        kind: kindWord(t, data.kind),
+        date: shortDate(data.createdAt, language),
+      })
+    ) : data.ruleId && withArea && !other ? (
+      <AppLink
+        className={styles.originLink}
+        href={scheduledPath(data.ruleKind === 'recurring' ? 'recurring' : 'series')}
+      >
+        {fromRule}
+      </AppLink>
+    ) : (
+      fromRule
+    );
 
-  const facts: [string, string][] = [
+  const facts: [string, ReactNode][] = [
     [
       t('live.recordings.detail.when'),
       `${longDate(data.start, language)}, ${coreRange(t, data, language)}`,

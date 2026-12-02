@@ -47,6 +47,7 @@ type candidate struct {
 	titleNorm, subtitle  string
 	matchState           string
 	timeChanged, running bool
+	rule                 bool // an appointment of a rule (stage 6)
 	acked                int64
 }
 
@@ -55,7 +56,7 @@ func candidateOf(r liveq.LiveRecording) candidate {
 	return candidate{id: r.ID, accountID: r.AccountID.Int64, profileID: r.ProfileID.Int64, channelID: r.ChannelID.Int64,
 		writeStart: rec.WriteStart(), writeEnd: rec.WriteEnd(), expected: r.ExpectedBytes.Int64, titleNorm: r.ProgTitleNorm.String,
 		subtitle: r.ProgSubtitle.String, matchState: r.ProgMatchState.String, timeChanged: r.PrevCoreStart.Valid,
-		running: isRunning(r.State), acked: r.AckedWarnings}
+		running: isRunning(r.State), rule: r.Kind == KindRule, acked: r.AckedWarnings}
 }
 
 // warnings computes the warnings of c and the conflict bits.
@@ -131,8 +132,10 @@ func (s *Service) warnings(ctx context.Context, c candidate) ([]model.LiveWarnin
 		if o.ProfileID.Int64 != c.profileID {
 			continue // a foreign row is only counted
 		}
+		// The same programme on another channel, or once by a rule and once on its own (14 LS-12
+		// «Doppelt geplant», also on the same channel), is a duplicate; else an overlap.
 		if c.titleNorm != "" && o.ProgTitleNorm.String == c.titleNorm && o.ProgSubtitle.String == c.subtitle &&
-			o.ChannelID.Int64 != c.channelID {
+			(o.ChannelID.Int64 != c.channelID || (o.Kind == KindRule) != c.rule) {
 			add(model.LiveWarning{Kind: model.LiveWarnDuplicate, Severity: model.LiveWarnInfo, OtherRecordingID: o.ID}, 0)
 			continue
 		}
@@ -230,6 +233,7 @@ func (s *Service) Warnings(ctx context.Context, session model.Session) ([]model.
 		return nil, fmt.Errorf("list own live recordings: %w", err)
 	}
 	out := []model.LiveRecordingWarnings{}
+	rules := map[string]*ruleBrief{}
 	for _, r := range rows {
 		ws, _, err := s.warnings(ctx, candidateOf(r))
 		if err != nil {
@@ -238,7 +242,7 @@ func (s *Service) Warnings(ctx context.Context, session model.Session) ([]model.
 		if len(ws) == 0 {
 			continue
 		}
-		b := briefOf(session, access{row: r, own: true})
+		b := briefOf(session, access{row: r, own: true, rule: s.ruleInfo(ctx, rules, r)})
 		for _, w := range ws {
 			b.Warnings = append(b.Warnings, w.Kind)
 		}

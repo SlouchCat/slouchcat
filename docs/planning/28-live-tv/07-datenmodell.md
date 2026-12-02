@@ -1411,6 +1411,16 @@ CREATE TABLE live_rule_episodes (
 ) STRICT, WITHOUT ROWID;
 ```
 
+**So gebaut (Stufe 6, Migration 00101, 1. Dezember 2026):** `live_recording_rules` und `live_rule_episodes` wörtlich
+nach den Entwürfen oben, mit allen CHECK-Regeln und Indizes. Die Migration hiess im Bau zuerst 00100; weil Stufe 5 die
+Nummer 00100 für `live_channel_gone` brauchte (3.11), heisst sie seit dem Einmergen der Stufe 5 `00101_live_recording_rules.sql`
+(lief nie auf dev). `live_recordings` bekommt `rule_id` (`ON DELETE SET NULL`) und `rule_key` mit der Spalten-CHECK-Regel
+`(kind = 'rule') = (rule_key IS NOT NULL)` (11.2), dazu `live_recordings_rule_key` (eindeutig je Regel) und
+`live_recordings_rule`. `epg.db` ändert sich nicht: `is_rerun` steht dort schon seit Stufe 2 (X-4 der Bau-Session).
+Ein Pausieren einer Regel durch das Profil gibt es nicht (4.3 nennt es; kein Vertrag, keine Bedienung; X-2, offen);
+`suspended` entsteht nur durch den Entzug des Rechts «Aufnahmen». Höchstens **100 Regeln je Profil**, darüber 422
+`too_many_rules` (Auslegung der Bau-Session nach dem Sicherheits-Review, das Konzept nennt keine Zahl).
+
 **`live_recordings`** · Termin und Aufnahme in einer Zeile (`11` 2.1). Privat je Profil; Kontingent je Konto.
 Stufe 5; `rule_id`, `rule_key` Stufe 6.
 
@@ -1596,6 +1606,21 @@ Teils stehen im JSON `params` des Teils, ohne eigene Spalte (Auslegung der Bau-S
 Daten läuft nach ihrer Frist ab (5.1a); der Teilindex `live_recordings_retention` nennt nur `completed` und
 `incomplete`, die stündliche Abfrage liest die abgesagten ohne ihn. **Offen (Review N-5):** Ein abgesagter Termin ohne
 Daten mit `channel_deleted` oder `merged` bleibt als Zeile stehen und läuft nie ab.
+
+**So gebaut (Stufe 6, 1. Dezember 2026), `rule_key` und Aufräumen (Auslegungen der Bau-Session, nicht Marcos Wort):**
+- Schlüssel in der Reihenfolge dieses Abschnitts, je mit der Quelle: `ext:<epg_source_id>:<prog_ext_id>` nur bei
+  Stufe B (`dd_progid` mit `EP…`), sonst `ns:<epg_source_id>:<xmltv_ns>` nur bei Stufe A, sonst
+  `t:<Titelprüfsumme>:<lokales Datum>T<lokale Startminute mit Versatz>`, wiederkehrend `d:<lokales Datum>`. Der
+  Ersatzschlüssel `t:<Titel>:<Datum>` oben liesse nur einen Termin je Tag zu, Marcos Entscheid E-28-52 (a) verlangt jede
+  passende Ausstrahlung; deshalb die Startminute, und der Versatz trennt die doppelte Stunde im Herbst (X-1 der
+  Bau-Session, Z-2; dieser Abschnitt ist bis zu Marcos Bestätigung nicht umgeschrieben).
+- Endet ein Regeltermin `failed` oder `incomplete` oder ist er ohne Daten abgesagt (ausser `skipped`), wird sein
+  Schlüssel in derselben Transaktion zu `r:<id>`, damit eine spätere Ausstrahlung derselben Folge geplant wird
+  (`11` 2.4; Z-3). `completed` und `skipped` behalten ihn.
+- Nach Terminende räumt `livetv.dvr.expand` nur `cancelled`/`skipped` ohne Daten weg (W-17, Abschnitt 9); Zeilen mit
+  `channel_deleted`, `merged` oder `right_revoked` bleiben stehen, nur ihr Schlüssel wird frei (Entscheid des
+  Koordinators nach dem Code-Review, N-2).
+- Ein ausgelassener Termin folgt einer Verschiebung samt Schlüssel (reconcile), sonst käme die Ausstrahlung zurück.
 
 ### 3.10 Die Spaltengruppe «Programmverweis» (P)
 
@@ -2327,6 +2352,11 @@ Das Ende einer Wiedergabe durch Löschen der Aufnahme oder durch den PIN-Ersatz 
 Dazu `00100_live_channel_gone.sql`, ein Neubau von `notifications` für die Art `live_channel_gone` (achter Nachtrag zu
 Frage 37, 3.11); Stufe 6 bekommt deshalb die nächste Nummer. Der eingefrorene Stand `testdata/db/livetv-aufnahmen.sql`
 steht auf 00099; ob er vor dem Pull Request auf 00100 neu eingefroren wird, ist offen.
+
+**So gebaut (Stufe 6, 1. Dezember 2026):** Zeile 6 der Tabelle als `00101_live_recording_rules.sql` (nach der 00100
+der Stufe 5), ohne Änderung an `epg.db`: `is_rerun` und `user_version` 2 gibt es seit Stufe 2, der Parser füllt
+`previously-shown` (X-4 der Bau-Session; die Zeile oben ist überholt). Eingefroren ist `testdata/db/livetv-serien.sql`
+auf dem Stand 00101.
 
 ---
 

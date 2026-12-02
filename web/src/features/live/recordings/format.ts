@@ -156,7 +156,11 @@ export function gapsText(
   };
 }
 
-/** The retention line of a card (14 3.8): «Wird am 27.12. gelöscht» or «Behalten, bis du löschst». */
+/**
+ * The retention line of a card and of LS-09 (14 3.8): «Wird am 27.12. gelöscht», «Behalten, bis du
+ * löschst» or, for a recording of a rule with an N, «Behalte die letzten 10 Folgen». The mode comes
+ * from the server: `kept` before `days` before `keep_last` (Z-12).
+ */
 export function retentionText(
   t: TFunction,
   retention: LiveRecordingBrief['retention'],
@@ -173,6 +177,9 @@ export function retentionText(
     return t('live.recordings.retention.days', { count: retention.days });
   }
   if (retention.mode === 'kept') return t('live.recordings.retention.kept');
+  if (retention.mode === 'keep_last' && retention.keepLast !== undefined) {
+    return t('live.recordings.retention.keepLast', { count: retention.keepLast });
+  }
   return t('live.recordings.retention.unlimited');
 }
 

@@ -145,3 +145,78 @@ UPDATE live_channels
 SET logo_mode = 'upload', logo_url_enc = NULL, logo_state = 'ok', logo_hash = @logo_hash, logo_tried_at = @now,
     updated_at = @now
 WHERE id = @id AND deleted_at IS NULL;
+
+-- Stage 6 (07 7.4, 10.4; interpretation Z-22): the recording rules of a channel given up go to the
+-- channel that stays with the merge, the only command that moves them; an import never does (RD-02).
+-- A rule of the same profile and the same series or time there is united with it: the older rule
+-- stays with its filters and N, the appointments and the episode memory of the other come to it and
+-- the other goes. Of two rows with one key the older stays; the other gives its key back (r:<id>)
+-- and, as an appointment, is cancelled with the reason merged (rev + 1). A deleted channel ends its
+-- rules as channel_gone; a series on all channels has no channel and stays active.
+
+-- name: ListLiveMergeRules :many
+-- The rules of a channel given up, each with the rule of the same profile and the same series or time
+-- on the channel that stays (live_recording_rules_once, _recurring_once), if any.
+SELECT f.id, f.created_at, k.id AS keep_rule_id, k.created_at AS keep_created_at
+FROM live_recording_rules f
+LEFT JOIN live_recording_rules k ON k.channel_id = @to_channel AND k.profile_id = f.profile_id AND k.kind = f.kind
+    AND ((f.kind = 'series' AND k.title_norm = f.title_norm)
+         OR (f.kind = 'recurring' AND k.weekdays = f.weekdays AND k.start_minute = f.start_minute
+             AND k.duration_minutes = f.duration_minutes))
+WHERE f.channel_id = @from_channel
+ORDER BY f.id;
+
+-- name: ListLiveMergeRuleDoubles :many
+-- The rows of the rule that goes whose key the rule that stays has too.
+SELECT g.id AS gone_row, g.state AS gone_state, g.created_at AS gone_created_at,
+       s.id AS stay_row, s.state AS stay_state, s.created_at AS stay_created_at
+FROM live_recordings g
+JOIN live_recordings s ON s.rule_id = @stay_rule AND s.rule_key = g.rule_key
+WHERE g.rule_id = @gone_rule
+ORDER BY g.id;
+
+-- name: DropLiveMergeRuleDouble :exec
+-- The younger of two rows with one key gives it back; an appointment is cancelled (merged).
+UPDATE live_recordings
+SET rule_key = 'r:' || id,
+    state = CASE WHEN state IN ('scheduled', 'suspended') THEN 'cancelled' ELSE state END,
+    cancel_reason = CASE WHEN state IN ('scheduled', 'suspended') THEN 'merged' ELSE cancel_reason END,
+    ended_at = CASE WHEN state IN ('scheduled', 'suspended') THEN @now ELSE ended_at END,
+    rev = rev + 1, updated_at = @now
+WHERE id = @id AND kind = 'rule';
+
+-- name: MoveLiveMergeRuleRows :exec
+UPDATE live_recordings SET rule_id = @stay_rule, rev = rev + 1, updated_at = @now WHERE rule_id = @gone_rule;
+
+-- name: MoveLiveMergeRuleEpisodes :exec
+INSERT OR IGNORE INTO live_rule_episodes (rule_id, epg_source_id, system, value, recorded_at)
+SELECT CAST(@stay_rule AS TEXT), e.epg_source_id, e.system, e.value, e.recorded_at FROM live_rule_episodes e
+WHERE e.rule_id = @gone_rule;
+
+-- name: WidenLiveMergeRuleKeep :exec
+-- The rule that stays keeps the more generous N of the two (review of the security of stage 6, M-2):
+-- none when one of them keeps all, else the larger one, so the merge deletes no recording.
+UPDATE live_recording_rules
+SET keep_last = CASE WHEN live_recording_rules.keep_last IS NULL
+                       OR (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(@gone_rule AS TEXT)) IS NULL THEN NULL
+                     ELSE max(live_recording_rules.keep_last,
+                              (SELECT g.keep_last FROM live_recording_rules g WHERE g.id = CAST(@gone_rule AS TEXT))) END
+WHERE live_recording_rules.id = CAST(@stay_rule AS TEXT);
+
+-- name: DeleteLiveMergeRule :exec
+-- Its episode memory goes with it (CASCADE); its rows belong to the rule that stays already.
+DELETE FROM live_recording_rules WHERE id = @id;
+
+-- name: TouchLiveMergeRule :exec
+-- updated_at always grows, so a run of livetv.dvr.expand that read the rule before plans it again
+-- (review M-6).
+UPDATE live_recording_rules SET updated_at = max(CAST(@now AS INTEGER), updated_at + 1) WHERE id = @id;
+
+-- name: MoveLiveMergeRules :exec
+UPDATE live_recording_rules SET channel_id = @to_channel, updated_at = max(CAST(@now AS INTEGER), updated_at + 1)
+WHERE channel_id = @from_channel;
+
+-- name: EndLiveTombstoneRules :exec
+-- In the transaction of the tombstone, after its appointments were cancelled.
+UPDATE live_recording_rules SET state = 'channel_gone', updated_at = max(CAST(@now AS INTEGER), updated_at + 1)
+WHERE channel_id = @channel_id AND state <> 'channel_gone';

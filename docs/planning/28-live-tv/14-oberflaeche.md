@@ -514,6 +514,13 @@ Beschreibung «Mehr» → Weitere Termine.
 **Zustände:** Sendung nicht mehr im Programm (Programmdaten geändert) = Seite «Nicht gefunden» mit
 Text «Diese Sendung steht nicht mehr im Programm.» und Link «Zum Senderprogramm».
 
+**So gebaut (Stufe 6):** «Serie aufnehmen» erscheint in allen drei Clients nur, wenn der Server
+`actions.recordSeries` meldet (Recht «Aufnahmen», Programmdaten, Sendung nicht vorbei, eine Folgenangabe in den Daten;
+Auslegung der Bau-Session Z-19). Hat das Profil schon eine Regel für die Sendung (`mine.ruleId`), heisst der Knopf
+«Serie geplant» und öffnet LD-02 im Ändern-Modus. Der Link in LD-01 heisst mit `recordSeries` «Stattdessen die Serie
+aufnehmen» (5.1), ohne «Stattdessen jede Ausstrahlung dieses Titels aufnehmen» (hier); beide öffnen LD-02 (Z-27). Am TV
+steht der Eintrag im Seitenmenü, im Web zusätzlich im Kontextmenü einer Rasterzelle. Weitere Abweichungen in Abschnitt 17.
+
 ### 3.7 LS-07 Live-Player
 
 Siehe Abschnitt 4.5 bis 4.10.
@@ -1943,3 +1950,23 @@ umschalten? Heute verschwindet das laufende Bild, und es erscheint das Fehlerbil
 **Gemeldet, nicht geändert:** 4.2 verlangt auf dem quer gehaltenen Handy die Liste; die Handy-App zeigt ab 700 dp
 schon vor Stufe 3 das Raster.
 
+
+## 17. So gebaut: Serien und wiederkehrende Aufnahmen (Stufe 6, 1. Dezember 2026)
+
+Nachtrag nach dem Bau, Zweig `claude/live-tv-serien`, Vertrag 1.53.0. **Alles in diesem Abschnitt ist Auslegung der
+Bau-Session, nicht Marcos Wort**, soweit nicht anders vermerkt. Die Regeln des Servers stehen in `11` 15b und im
+Nachtrag zu ADR 0053.
+
+| Stelle | So gebaut |
+|---|---|
+| 3.6 LS-06 | siehe «So gebaut» in 3.6. |
+| 3.8 LS-08 | Stapel einer Regel ab 2 Aufnahmen, nur im Filter «Alle» und ohne Auswahl (die Zahl des Servers zählt die ganze Bibliothek), für Serien und wiederkehrende Regeln; `?series=<Regel>` zeigt die Folgen mit «Alle Aufnahmen» und der Zeile «Behalte die letzten N». Am TV eine Reihe «Serien». Die Stapelkarte zeigt in allen drei Clients, was der Server zählt (Vertrag additiv `LiveRecordingSeries`): Bild, sonst das Logo des Senders der neuesten Aufnahme (nur mit `hash` geladen, sonst Initialen), «Serienaufnahme · Grösse», «letzte …», Chips «Serie», «N neu», «Unvollständig» und «Behalte die letzten N». |
+| 3.9 LS-09 | Herkunft als Link auf LS-11 «Serien» bzw. «Wiederkehrend», nur für eigene Aufnahmen mit Recht «Aufnahmen»; ohne Regel ein Ersatztext («Aus einer beendeten …»). |
+| 3.11 LS-11 | Reiter «Termine», «Serien», «Wiederkehrend» (`?tab=`), in den Apps nur, wenn der Server Regeln liefert (älterer Server: keine Reiter). Die Zeile einer Regel nennt Sender, Filter, Behalten, Zahl der Termine und Aufnahmen; aufgeklappt die nächsten Termine, die übersprungenen mit Grund und «Gedächtnis leeren» mit Rückfrage. Zu den Gründen der Übersprungenen kommen «von dir ausgelassen» und «Ende der Sendung unbekannt». Am TV öffnet OK ein Seitenmenü «Ändern / Serienaufnahme beenden / Gedächtnis leeren», bei Terminen «Zur Sendung» nur mit Programmverweis (`programmeRef`, Vertrag 1.53.0). In der Handy-App Karten und Chips; auf dem Tablet Reiter links und Inhalt mittig wie die Seiten der Stufe 5. Im Web am Computer eine Regelzeile mit der Zusammenfassung in einer Zeile, am Handy Karten (Termine mit Feldnamen, Serien als Satz: zwei Kartenformen, Mängelliste). Am TV stehen im Seitenmenü je drei nächste Termine und Übersprungene mit «und N weitere» über den Einträgen. Die Namen der Knöpfe beginnen mit dem sichtbaren Wort («Ändern: …», «Beenden: …», «Gedächtnis leeren: …»). |
+| 3.14 LS-14 | Regeln der Profile mit Altersgrenze nur lesend, ohne übersprungene Ausstrahlungen und nur mit Terminen aus der Zeit mit Altersgrenze (Sicherheits-Review M-1). |
+| 4.1 LS-04 | Das Abzeichen «Serie geplant» in den Rasterzellen fehlt: Der Vertrag gibt `LiveProgrammeBrief` kein `mine` (X-3 der Bau-Session, offen; schon in Stufe 5 ohne ●). |
+| 5.2 LD-02 | Der Schalter «Auch unsichere Folgenangaben nutzen» setzt beide Stufen C und D (Z-14) und steht nur, wenn die Folgen nicht sicher erkennbar sind oder er schon an ist (kein Vertragsfeld «hat C/D-Angaben», daher kann er wirkungslos sein: Mängelliste, Web N4). In der Handy-App sind Vorlauf, Nachlauf, Aufbewahren und Behalten zugeklappt wie in LD-01. «Nur Erstausstrahlungen» gesperrt mit dem Satz aus der Tabelle (am TV als Satz statt Schalter). Ein kleineres «Behalten» nennt vor dem Speichern, wie viele ältere Folgen gelöscht werden. |
+| 5.3 LD-03 | Titel bleibt «Manuelle Aufnahme», mit «Wiederholen»; im Ändern-Modus «Wiederkehrende Aufnahme ändern» ohne «einmal». Der Name ist bei «wiederholen» Pflicht, Vorgabe aus Sender und Zeit. Vorlauf und Nachlauf ab Werk 0 (Z-9). |
+| 5.6 LD-06 | Abbrechen eines Regeltermins fragt «Nur diesen Termin auslassen» oder «Ganze … beenden»; bei «ganz» stehen Zahl der Termine, «Aufnahmen behalten» oder «auch löschen» und die Grösse im selben Dialog. Ohne Aufnahmen gibt es keine Wahl. Aufnahmen mit «immer behalten» löscht «auch löschen» nicht. |
+| 5.11 LD-11 | «Diese Folge immer behalten (zählt nicht zu den N)» nur bei einer Regel mit «behalte N»; erst die Tage, dann der Schalter; solange er an ist, sind die Tage in allen drei Clients sichtbar gesperrt mit dem Grund «Ruht, solange diese Folge immer behalten wird» (Entscheid des Koordinators nach den Gestaltungsprüfungen). |
+| 6.11 Symbol `recordSeries` | im Web nach dem Mockup gezeichnet; die Gestaltungsprüfung meldet, dass es sich wie ein Kippschalter liest (niedrig, Marco zeigen). |

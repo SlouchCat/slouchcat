@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isApiError } from '@/api/client';
+import { imageUrl, isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
@@ -33,6 +33,7 @@ import {
   RUNNING_STATES,
   upcomingCountQuery,
   type LiveRecordingBrief,
+  type LiveRecordingSeries,
   type LiveRecordingState,
 } from './api';
 import {
@@ -45,14 +46,17 @@ import {
   retentionText,
   shortDate,
   stateBadge,
+  stateWord,
 } from './format';
 import { useManualDialog } from './planDialogs';
 import {
   RECORDING_FILTERS,
   RECORDING_SORTS,
+  seriesPath,
   type RecordingFilter,
   type RecordingSort,
 } from './search';
+import { stackSeries } from './series';
 import { UsageMeter } from './UsageMeter';
 import { useDeleteDialog } from './useDeleteDialog';
 import liveStyles from '../Live.module.css';
@@ -75,7 +79,12 @@ const FILTER_STATES: Record<Exclude<RecordingFilter, 'all' | 'failed'>, LiveReco
  * «Aufnahmen meiner Profile» for the primary profile, the filters with their numbers and the order
  * in the URL, «Läuft» on top, the grid of the recordings, «Fehlgeschlagen und nicht aufgenommen»
  * folded with the reason in words, and «Auswählen» to delete several (LD-06). Without the right
- * «Aufnahmen» the server answers 404 and the page is «Nicht gefunden».
+ * «Aufnahmen» the server answers 404 and the page is «Nicht gefunden». Stage 6: the recordings of a
+ * rule with more than one recording stand as one stack in the grid of «Alle» («Testserie Beta · 6
+ * Folgen», a recording card with the chip «Serie»); Enter opens its episodes in `?series=`, with
+ * the way back to all recordings. A filter of the state or the selection shows the recordings one by one (Auslegung der
+ * Bau-Session: the numbers of the stacks count the whole library). A foreign or unknown rule is
+ * «Nicht gefunden».
  */
 export function RecordingsPage() {
   const { t, i18n } = useTranslation();
@@ -87,13 +96,14 @@ export function RecordingsPage() {
   const now = useNow();
   const filter: RecordingFilter = search.state ?? 'all';
   const sort: RecordingSort = search.sort ?? 'newest';
+  const series = search.series;
   const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, number>>(new Map());
 
   const all = filter === 'all';
   const usage = useQuery(recordingUsageQuery());
   const running = useInfiniteQuery({
-    ...recordingListQuery({ state: [...RUNNING_STATES], sort }),
+    ...recordingListQuery({ state: [...RUNNING_STATES], sort, ruleId: series }),
     enabled: all || filter === 'running',
   });
   const gridStates = all
@@ -102,11 +112,11 @@ export function RecordingsPage() {
       ? []
       : FILTER_STATES[filter];
   const grid = useInfiniteQuery({
-    ...recordingListQuery({ state: gridStates, sort }),
+    ...recordingListQuery({ state: gridStates, sort, ruleId: series }),
     enabled: gridStates.length > 0,
   });
   const failed = useInfiniteQuery({
-    ...recordingListQuery({ state: ['failed'], sort }),
+    ...recordingListQuery({ state: ['failed'], sort, ruleId: series }),
     enabled: all || filter === 'failed',
   });
   const upcoming = useQuery(upcomingCountQuery);
@@ -152,9 +162,27 @@ export function RecordingsPage() {
       search: {
         ...(state !== 'all' && { state }),
         ...(order !== 'newest' && { sort: order }),
+        ...(series && { series }),
       },
     });
   };
+
+  // The stacks of the rules (stage 6) and the rule of `?series=`.
+  const stacks = first?.series;
+  const shown = series ? stacks?.find((entry) => entry.ruleId === series) : undefined;
+  const ruleRows = [...runningItems, ...gridItems, ...failedItems];
+  /** «Behalte die letzten 10 Folgen» of a rule, as its recordings carry it, else «alle». */
+  const keepOf = (ruleId: string) => {
+    const keepLast = ruleRows.find((row) => row.ruleId === ruleId && row.retention.keepLast)
+      ?.retention.keepLast;
+    return keepLast === undefined
+      ? t('live.recordings.series.keepAll')
+      : t('live.recordings.retention.keepLast', { count: keepLast });
+  };
+  const grouped =
+    !series && all && !choosing
+      ? stackSeries(gridItems, stacks)
+      : gridItems.map((row) => ({ kind: 'row' as const, row }));
 
   const toggle = (row: LiveRecordingBrief) =>
     setChosen((before) => {
@@ -192,7 +220,9 @@ export function RecordingsPage() {
     return (
       <li key={row.id} className={liveStyles.cell}>
         <ProgrammeCard
-          title={fullTitle(t, row)}
+          // In the episodes of a stack (`?series=`) the heading names the series: a card shows
+          // its episode, not the series title again before it (cut on a phone otherwise).
+          title={series && row.ruleId === series && row.subtitle ? row.subtitle : fullTitle(t, row)}
           channel={{ name: row.channelName, number: row.channelNumber }}
           time={time}
           imageUrl={programmeImage(row.image, 'w640')}
@@ -214,6 +244,69 @@ export function RecordingsPage() {
           selection={
             choosing ? { selected: chosen.has(row.id), onToggle: () => toggle(row) } : undefined
           }
+        />
+      </li>
+    );
+  };
+
+  // A stack looks like its neighbours (14 3.8 point 6, mockup viewer-b-2.js vbStackCard): the
+  // picture of its newest recording, else the logo of that recording's channel; the title with
+  // the number of episodes (its logo from `channelLogo`), «Serienaufnahme · 12,4 GB», «letzte So., 22.11.», the chips «Serie»,
+  // «2 neu» and «Unvollständig» and «Behalte die letzten 10 Folgen» — all as the server counts
+  // them for the whole rule (`LiveRecordingSeries`, contract 1.53.0). An older server without
+  // these fields falls back to the first recording of the page.
+  const stack = (entry: LiveRecordingSeries, cover: LiveRecordingBrief) => {
+    const bytes =
+      entry.bytes ??
+      ruleRows
+        .filter((row) => row.ruleId === entry.ruleId)
+        .reduce((sum, row) => sum + (row.bytes ?? 0), 0);
+    const badges: ProgrammeCardBadge[] = [
+      { tone: 'info', text: t('live.rules.kind.series') },
+      ...((entry.newCount ?? 0) > 0
+        ? [
+            {
+              tone: 'info' as const,
+              text: t('live.recordings.series.newCount', { count: entry.newCount }),
+            },
+          ]
+        : []),
+      ...((entry.incompleteCount ?? 0) > 0
+        ? [{ tone: 'warning' as const, text: stateWord(t, 'incomplete') }]
+        : []),
+    ];
+    const keep =
+      entry.keepLast !== undefined
+        ? t('live.recordings.retention.keepLast', { count: entry.keepLast })
+        : entry.bytes !== undefined
+          ? t('live.recordings.series.keepAll')
+          : keepOf(entry.ruleId);
+    return (
+      <li key={`series-${entry.ruleId}`} className={`${liveStyles.cell} ${styles.stackCell}`}>
+        <ProgrammeCard
+          title={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
+          channel={{
+            name: entry.channelName ?? cover.channelName,
+            number: entry.channelName !== undefined ? entry.channelNumber : cover.channelNumber,
+            // The logo only with its hash, as LiveChannel.logo; without it the initials, no load.
+            logoUrl: entry.channelLogo?.hash ? imageUrl({ url: entry.channelLogo.url }) : undefined,
+          }}
+          time={t('live.recordings.series.size', { size: gb(bytes, language) })}
+          imageUrl={programmeImage(entry.image ?? cover.image, 'w640')}
+          badges={badges}
+          note={[
+            ...(entry.latestStart !== undefined
+              ? [
+                  t('live.recordings.series.latest', {
+                    date: shortDate(entry.latestStart, language),
+                  }),
+                ]
+              : []),
+            keep,
+          ]}
+          actionLabel={t('live.recordings.series.open')}
+          href={seriesPath(entry.ruleId)}
+          focusKey={`live-rec-series-${entry.ruleId}`}
         />
       </li>
     );
@@ -307,6 +400,25 @@ export function RecordingsPage() {
         {manual.status}
 
         {usage.data && <UsageMeter usage={usage.data} />}
+
+        {series && (
+          <div className={styles.seriesHead}>
+            <SpatialGroup>
+              <SpatialButtonLink variant="ghost" icon="back" href={paths.liveRecordings()}>
+                {t('live.recordings.series.back')}
+              </SpatialButtonLink>
+            </SpatialGroup>
+            {(shown || counts) && (
+              <h2 className={liveStyles.sectionTitle}>
+                {t('live.recordings.series.stack', {
+                  title: shown?.title ?? ruleRows[0]?.title ?? '',
+                  count: counts?.all ?? shown?.count ?? 0,
+                })}
+              </h2>
+            )}
+            <p className={styles.muted}>{keepOf(series)}</p>
+          </div>
+        )}
 
         {kids.length > 0 && (
           <div className={styles.linkCard}>
@@ -430,7 +542,9 @@ export function RecordingsPage() {
               {t('live.recordings.gridTitle')}
             </h2>
             <SpatialGroup focusKey="live-rec-grid" className={styles.grid} as="ul">
-              {gridItems.map(card)}
+              {grouped.map((entry) =>
+                entry.kind === 'stack' ? stack(entry.series, entry.cover) : card(entry.row),
+              )}
             </SpatialGroup>
             {more(grid)}
           </section>

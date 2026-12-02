@@ -54,7 +54,9 @@ const PRINCIPLES = ['quality', 'retention', 'quota', 'unattended'] as const;
  * pre- and post-roll, the suggested retention (only a suggestion, E-28-47 (a)), the longest instant
  * recording, whether appointments follow the programme data, the warm-up of the reception before
  * the pre-roll (10 to 120 s), the most recordings at a time (none from the factory, E-28-49 (B)) —
- * and the time zone the server plans in. Numbers only: no title, no account, no channel (DR-17).
+ * and the time zone the server plans in. Shown only (stage 6, 11 2.1): how far ahead the rules plan
+ * their appointments, series as far as the programme data reach (the days of the EPG settings),
+ * recurring rules 14 days; the row stands with the other rows that are shown only, after the form. Numbers only: no title, no account, no channel (DR-17).
  * One form, one save bar; a change takes effect at once for new recordings.
  */
 export function DvrTab({ config, ...rest }: DvrTabProps) {
@@ -62,7 +64,7 @@ export function DvrTab({ config, ...rest }: DvrTabProps) {
   if (!config) return <Skeleton shape="block" />;
   if (!config.recordings)
     return <Notice tone="warning" live={false} title={t('admin.live.storage.dvr.missing')} />;
-  return <DvrForm stored={config.recordings} {...rest} />;
+  return <DvrForm stored={config.recordings} epgDays={config.epg.days} {...rest} />;
 }
 
 function DvrForm({
@@ -72,7 +74,8 @@ function DvrForm({
   onMessage,
   locale,
   titleRef,
-}: Omit<DvrTabProps, 'config'> & { stored: LiveRecordingConfig }) {
+  epgDays,
+}: Omit<DvrTabProps, 'config'> & { stored: LiveRecordingConfig; epgDays: number }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
@@ -236,6 +239,18 @@ function DvrForm({
             }
             onChange={(value) => set({ warmup: value.replace(/\D/g, '').slice(0, 3) })}
           />
+        </SettingRow>
+        {/* Before «Höchstzahl» as in 15 3.14 (design review N1). */}
+        <SettingRow
+          label={t('admin.live.storage.dvr.plan')}
+          help={t('admin.live.storage.dvr.planHelp')}
+        >
+          <span className={styles.stack}>
+            <Text>{t('admin.live.storage.dvr.planValue', { count: epgDays })}</Text>
+            <TextLink href={`${paths.adminLiveEpg}?tab=sources`}>
+              {t('admin.live.storage.dvr.toEpg')}
+            </TextLink>
+          </span>
         </SettingRow>
         <SettingRow
           label={t('admin.live.storage.dvr.maxConcurrent')}

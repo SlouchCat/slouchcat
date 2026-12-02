@@ -199,7 +199,7 @@ test('jobs, «Meine Medien» and the backup with live TV @keyboard', async ({ pa
   await tab.click();
   await expect(
     page.getByText(
-      'Pausieren hält Importe, Prüfungen, Erinnerungen und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.',
+      'Pausieren hält Importe, Prüfungen, Erinnerungen, das Planen der Aufnahmeregeln und das Löschen nach Frist an, nie den Empfang und nie eine Aufnahme.',
     ),
   ).toBeVisible();
   const jobs = page.getByRole('table', { name: 'Jobs der Gruppe Live-TV' });

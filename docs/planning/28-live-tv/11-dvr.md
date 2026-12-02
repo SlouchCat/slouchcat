@@ -1183,6 +1183,55 @@ die wichtigsten für dieses Papier:
 - **12:** `stop_grace_period: 30s` in `deploy/compose.yaml`, `deploy/compose.live.yaml` mit `RECORDINGS_DIR` als
   `/recordings`; beim Signal hält zuerst der Planer an, dann schliessen die Schreiber ihre Teile.
 
+## 15b. So gebaut (Stufe 6, 1. Dezember 2026)
+
+Gebaut wie in diesem Papier, mit den folgenden Abweichungen und Auslegungen der Bau-Session (nicht Marcos Wort;
+vollständig in `docs/dev/CURRENT_STATUS.md` und im Nachtrag zu ADR 0053):
+
+- **2.1 Termine aus Regeln:** Job `livetv.dvr.expand` (Schlüssel `dvr-expand`) täglich, nach jedem
+  `livetv.epg.reconcile`, wenn das Recht «Aufnahmen» zurückkommt und wenn ein Sender wieder sichtbar wird (wieder
+  eingeschaltet oder vom Import wieder gefunden); beim Anlegen und Ändern direkt in der Anfrage. expand und reconcile
+  laufen nie gleichzeitig (eine Sperre je Regel um die Schreibtransaktion, Z-24). Geplant wird nur, solange der Vorlauf
+  nicht begonnen hat (Z-1), und nur mit wirksamem Recht «Aufnahmen» von Profil und Konto. Höchstens 50 geplante Termine
+  je Regel, wiederkehrend 14 Tage voraus, Serien so weit wie die Programmdaten (Z-16). Ein kürzerer Horizont der
+  Programmdaten entfernt keinen Termin; entfernt wird ein Serientermin nur, wenn die Daten des Senders über ihn hinaus
+  reichen und seine Sendung fehlt (dann ohne Meldung, Z-6).
+- **2.1 Schlüssel:** gebaut nach `07` 3.9 **ohne** Sender (damit die gleiche Sendung auf mehreren Sendern ein Termin
+  bleibt) und mit Startminute samt Versatz nach Marcos Entscheid E-28-52 (a). Die Tabelle oben («Regel, Sender, Beginn
+  laut EPG, Prüfsumme des Titels») widerspricht `07` 3.9 (X-9 der Bau-Session, offen, an Marco gemeldet).
+- **2.1 Gleiche Sendung auf mehreren Sendern:** ein Termin, nur wenn die Folgenmerkmale gleich sind oder fehlen; bei
+  «alle Sender» speichert die Regel keinen Ursprungssender, gewählt wird der bestehende Termin, sonst die kleinste
+  Kanalnummer (Z-5).
+- **2.1 Abgesagter Termin einer Regel (Auslassen):** gilt für die **Ausstrahlung**: Die Zeile bleibt `cancelled`/
+  `skipped` bis zum Ende ihres Termins und folgt einer Verschiebung; solange sie lebt, plant die Regel auch keine spätere
+  Ausstrahlung derselben Folge (Grund `by_profile`). Ein Löschen eines Regeltermins ohne `skip` wirkt gleich (Z-7).
+- **2.4 Folgengedächtnis:** nur fertige Aufnahmen mit Stufe A oder B (Z-4); ein Termin, der `failed` oder `incomplete`
+  endet, gibt seinen Schlüssel frei, eine spätere Ausstrahlung wird geplant (Z-3). «Gedächtnis leeren» löscht nur das
+  Gedächtnis; eine noch vorhandene fertige Aufnahme derselben Folge sperrt sie weiter, bis sie gelöscht ist.
+- **3.5 Zeitzone:** Die Regel speichert die Zone des Servers beim Anlegen immer, auch bei einer Serie ohne Filter;
+  Frühlingslücke 03:00 mit Hinweis `dst_gap`, Herbst die erste Stunde; eine unbekannte Zone plant nichts (Anlegen
+  422). Die Zonendaten sind ins Programm eingebaut (`time/tzdata`), ein Container ohne `tzdata` rechnet trotzdem.
+- **8.2 «Behalte die letzten N»:** «älteste» nach Sendebeginn; es zählen `completed` und `incomplete` ohne «behalten»,
+  nicht `failed` und nicht abgebrochene mit Daten; Geschützte (läuft, wartet, wird abgespielt) bleiben, die Regel liegt
+  dann bis zum nächsten Lauf über N (Z-11). Lauf stündlich in `livetv.dvr.retention` und nach jeder fertigen
+  Regelaufnahme; gelöscht wird nur über `deleting` und den bestehenden `livetv.dvr.purge`. Ein kleineres N löscht erst
+  nach dem Speichern, die Vorschau nennt die Zahl (Z-26). Löschen durch N meldet sich nicht (Z-21).
+- **Regel ändern:** Geänderter Vor- und Nachlauf (wiederkehrend auch Zeit, Dauer, Name, Sender) erreicht in derselben
+  Transaktion jeden geplanten Termin, der noch die alten Werte trägt und dessen alter und neuer Vorlauf vor uns liegen;
+  ein vom Profil selbst geänderter Termin bleibt. Die Frist bleibt die beim Anlegen kopierte (Z-10).
+- **Regel beenden:** geplante und ruhende Termine gehen, laufende laufen zu Ende; «mit Löschen» setzt nur Aufnahmen
+  mit Daten auf `deleting`, nie laufende und nie eine mit «immer behalten» (Auslegung der Bau-Session nach dem
+  Sicherheits-Review, N-2); «behalten» löst die Aufnahmen von der Regel, «behalte N» endet für sie (Z-8).
+- **7, 10.4 Senderpflege:** Zusammenführen verschiebt Regeln; zwei gleiche Regeln eines Profils werden vereinigt, die
+  ältere bleibt mit ihren Filtern und bekommt das **grosszügigere N** (ohne Grenze, wenn eine keine hat), damit nichts
+  still gelöscht wird (Z-22 mit Nachtrag nach dem Sicherheits-Review, M-2). Ein gelöschter Sender setzt seine Regeln auf
+  `channel_gone`, «alle Sender» bleibt aktiv. Auf einem deaktivierten oder verschwundenen Sender bleiben Regeln und
+  Termine (DR-16); neue Termine plant expand dort erst, wenn der Sender wieder sichtbar ist (Z-17).
+- **7 Pausieren:** Ein Pausieren einer Regel durch das Profil gibt es nicht, `08` und `14` haben weder Operation noch
+  Bedienung (X-2, offen). `suspended` entsteht nur durch den Entzug des Rechts «Aufnahmen».
+- **Höchstzahl der Regeln:** 100 je Profil (Auslegung der Bau-Session nach dem Sicherheits-Review, das Konzept nennt
+  keine Zahl; Frage an Marco).
+
 ## 16. Änderungen gegenüber der vorigen Fassung
 
 Fassung 1 → 2 (Konsolidierung 1; Grundlage `04` Fassung 3 Abschnitte 13.4, 14, 15, `07-datenmodell.md`,

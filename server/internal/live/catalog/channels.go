@@ -319,6 +319,10 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 	if err != nil {
 		return model.AdminLiveChannel{}, fmt.Errorf("count live favourites: %w", err)
 	}
+	rules, err := s.read.CountLiveChannelRules(ctx, sql.NullInt64{Int64: channelID, Valid: true})
+	if err != nil {
+		return model.AdminLiveChannel{}, fmt.Errorf("count live recording rules: %w", err)
+	}
 	groupIDs, err := s.read.ListLiveChannelGroupIDs(ctx, channelID)
 	if err != nil {
 		return model.AdminLiveChannel{}, fmt.Errorf("list live channel groups: %w", err)
@@ -337,13 +341,13 @@ func (s *Service) AdminChannel(ctx context.Context, channelID int64) (model.Admi
 			SourceName: st.SourceName, SourceEnabled: st.SourceEnabled, NoValue: st.NoValue})
 	}
 	v.classify()
-	f := int(favs)
+	f, nr := int(favs), int(rules)
 	out := model.AdminLiveChannel{
 		LiveChannel: model.LiveChannel{ID: c.ID, Number: int(c.Number.Int64), Name: c.Name, Country: c.Country.String,
 			Language: c.Language.String, Categories: cats, State: "unknown", NoAudio: c.NoAudio == 1, NoVideo: c.NoVideo == 1,
 			LogoHash: logoHash(c.LogoState, c.LogoHash), GroupIDs: nonNil(groupIDs)},
 		LogoMode: c.LogoMode, Enabled: c.Enabled == 1, DisabledAt: msTime(c.DisabledAt), Status: v.status, MissingSince: msTime(c.MissingSince),
-		GroupNames: v.groups(), Locks: locks, Favorites: &f, Technical: technical(streams),
+		GroupNames: v.groups(), Locks: locks, Favorites: &f, Rules: &nr, Technical: technical(streams),
 		Strategy: strategyOf(c.Strategy), ScheduleID: c.ScheduleID.Int64,
 	}
 	switch v.status {
@@ -570,7 +574,7 @@ func (s *Service) UpdateChannel(ctx context.Context, channelID int64, u model.Li
 		return model.AdminLiveChannel{}, err
 	}
 	if enabledChanged {
-		s.tellChannel(ChannelChange{ChannelID: channelID, Enabled: p.Enabled == 1})
+		s.tellChannel(ChannelChange{ChannelID: channelID, Enabled: p.Enabled == 1, Returned: p.Enabled == 1 && !c.MissingSince.Valid})
 	}
 	if stChanged {
 		s.log.WarnContext(ctx, "live channel reception changed", "channel_id", channelID, "strategy", strategyOf(st),

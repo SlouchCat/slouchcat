@@ -996,6 +996,7 @@
       "age_restricted": "Met een leeftijdsgrens is er geen recht om titels aan te vragen.",
       "unknown_library": "Deze bibliotheek bestaat niet.",
       "too_many_profiles": "Een account kan maximaal 10 profielen hebben.",
+      "too_many_rules": "Een profiel kan niet meer dan 100 regels hebben.",
       "already_exists": "Dit e-mailadres is al in gebruik.",
       "pin_format": "De pincode bestaat uit 4 tot 8 cijfers.",
       "not_burnable": "Dit ondertitelspoor kan niet worden ingebrand.",
@@ -3187,6 +3188,9 @@
         "openDiagnostics": "Diagnose openen",
         "favorites_one": "{{number}} favoriet",
         "favorites_other": "{{number}} favorieten",
+        "rules_one": "{{number}} opnameregel",
+        "rules_other": "{{number}} opnameregels",
+        "rulesHelp": "Opnameregels zijn de serieopnamen en terugkerende opnamen van de profielen op deze zender. Je ziet alleen aantallen, nooit een titel of een profiel.",
         "save": "Opslaan",
         "saved": "“{{name}}” is opgeslagen.",
         "endNow": "Meteen beëindigen…",
@@ -3198,6 +3202,8 @@
         "deleteTitle": "Zender “{{name}}” verwijderen?",
         "deleteBody_one": "{{count}} profiel heeft hem als favoriet; de favoriet gaat verloren.",
         "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
+        "deleteRules_one": "{{count}} opnameregel neemt op deze zender op; daarna plant die geen opnamen meer.",
+        "deleteRules_other": "{{count}} opnameregels nemen op deze zender op; daarna plannen ze geen opnamen meer.",
         "deleted": "“{{name}}” is verwijderd.",
         "groups": "Groepen van de zender",
         "groupHidden": "verborgen voor kijkers",
@@ -4797,7 +4803,12 @@
           "rightsValue_one": "{{number}} van {{count}} account met live-tv",
           "rightsValue_other": "{{number}} van {{count}} accounts met live-tv",
           "toStorage": "Opslaglocatie, grenzen en standaardquotum onder “Opslag”",
-          "saved": "Standaardwaarden voor opnamen opgeslagen. Al geplande opnamen houden hun waarden."
+          "saved": "Standaardwaarden voor opnamen opgeslagen. Al geplande opnamen houden hun waarden.",
+          "plan": "Opnamen vooruit plannen",
+          "planHelp": "Alleen weergave. Per regel staan hoogstens 50 geplande opnamen in de planning; meer volgen zodra eerdere voorbij zijn.",
+          "planValue_one": "Series: zo ver als de programmagegevens reiken ({{count}} dag) · terugkerend: 14 dagen",
+          "planValue_other": "Series: zo ver als de programmagegevens reiken ({{count}} dagen) · terugkerend: 14 dagen",
+          "toEpg": "Wijzigen onder EPG"
         },
         "recordingLimits": {
           "title": "Opnamen",
@@ -8651,6 +8662,11 @@
           "name": "Bestanden van verwijderde opnamen verwijderen",
           "description": "Verwijdert de bestanden van verwijderde opnamen bestand voor bestand, alleen in de locaties “Opnamen” en alleen de bestanden van die opnamen.",
           "trigger": "nadat een profiel een opname heeft verwijderd of de termijn ervan is verstreken"
+        },
+        "livetv_dvr_expand": {
+          "name": "Geplande opnamen van series en terugkerende regels berekenen",
+          "description": "Plant de opnamen voor de series en terugkerende opnamen van alle profielen: nieuwe uitzendingen komen erbij, vervallen en overgeslagen uitzendingen gaan eruit, hoogstens 50 geplande opnamen per regel. Lopende opnamen blijven onaangeroerd.",
+          "trigger": "Schema dagelijks en na elke afstemming op nieuwe programmagegevens"
         }
       },
       "tabs": {
@@ -8684,7 +8700,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Updates gepauzeerd",
-      "livetvPause": "Pauzeren stopt imports, controles, herinneringen en het verwijderen na een bewaartermijn, nooit de ontvangst en nooit een opname.",
+      "livetvPause": "Pauzeren stopt imports, controles, herinneringen, het plannen van de opnameregels en het verwijderen na een bewaartermijn, nooit de ontvangst en nooit een opname.",
       "filter": {
         "label": "Taaktypen filteren op status",
         "all": "Alle",
@@ -11617,7 +11633,9 @@
         "resume": "Verder vanaf {{time}}",
         "restart": "Vanaf het begin",
         "fromPreRoll": "Vanaf het begin van de opname (met voorloop)"
-      }
+      },
+      "seriesPlanned": "Serie gepland",
+      "seriesPlannedLabel": "Serie gepland, wijzigen"
     },
     "warn": {
       "quota": "Deze opname past waarschijnlijk niet in de opslag van het account.",
@@ -11803,7 +11821,8 @@
       "kind": {
         "instant": "Directe opname",
         "single": "Eenmalig",
-        "manual": "Handmatig"
+        "manual": "Handmatig",
+        "rule": "Uit een regel"
       },
       "fail": {
         "quota_full": "Niet opgenomen: de opslag van het account was vol.",
@@ -11821,7 +11840,8 @@
         "profile": "door jou gestopt",
         "right_revoked": "recht ingetrokken",
         "channel_deleted": "zender verwijderd",
-        "merged": "samengevoegd met een gelijke opname"
+        "merged": "samengevoegd met een gelijke opname",
+        "skipped": "door jou overgeslagen"
       },
       "gaps_one": "{{count, number}} gat, {{minutes, number}} minuten in totaal",
       "gaps_other": "{{count, number}} gaten, {{minutes, number}} minuten in totaal",
@@ -11852,7 +11872,12 @@
         "kept": "Bewaard tot je verwijdert",
         "title": "Bewaartermijn wijzigen",
         "auto": "Slouchcat verwijdert verlopen opnamen automatisch, omdat je dat zo hebt ingesteld.",
-        "saved": "Bewaartermijn opgeslagen."
+        "saved": "Bewaartermijn opgeslagen.",
+        "keepLast_one": "De laatste aflevering bewaren",
+        "keepLast_other": "De laatste {{count, number}} afleveringen bewaren",
+        "keepAlways_one": "Deze aflevering altijd bewaren (telt niet mee als laatste aflevering)",
+        "keepAlways_other": "Deze aflevering altijd bewaren (telt niet mee bij de laatste {{count, number}})",
+        "daysResting": "Gepauzeerd zolang deze aflevering altijd bewaard blijft."
       },
       "usage": {
         "title": "Opslag van het account: {{used}} van {{total}} gebruikt",
@@ -11950,7 +11975,9 @@
         "noEpg": "Voor deze zender zijn er geen programmagegevens. Neem in plaats daarvan een tijd op.",
         "changed": "De opname is intussen gewijzigd. Sluit het venster en probeer het opnieuw.",
         "quotaFull": "In de opslag van je account is geen ruimte meer vrij. Verwijder opnamen om op te nemen.",
-        "storage": "Op de server is nu geen opslag voor opnamen gereed. De serverbeheerder kan dat wijzigen."
+        "storage": "Op de server is nu geen opslag voor opnamen gereed. De serverbeheerder kan dat wijzigen.",
+        "insteadSeries": "In plaats daarvan de serie opnemen",
+        "insteadTitle": "In plaats daarvan elke uitzending van deze titel opnemen"
       },
       "manual": {
         "title": "Handmatige opname",
@@ -11996,7 +12023,8 @@
         "empty": "Geen opnamen gepland.",
         "warned_one": "{{count, number}} geplande opname met waarschuwingen",
         "warned_other": "{{count, number}} geplande opnamen met waarschuwingen",
-        "warnedBody": "Bekijk wat een opname in de weg staat."
+        "warnedBody": "Bekijk wat een opname in de weg staat.",
+        "toProgramme": "Naar het programma"
       },
       "warnings": {
         "title": "Conflicten en waarschuwingen",
@@ -12065,7 +12093,234 @@
         "playLabel": "“{{title}}” afspelen",
         "deleteLabel": "“{{title}}” verwijderen"
       },
-      "sizeSoFar": "tot nu toe {{size}}"
+      "sizeSoFar": "tot nu toe {{size}}",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} aflevering",
+        "stack_other": "{{title}} · {{count, number}} afleveringen",
+        "keepAll": "Alle afleveringen bewaard",
+        "back": "Alle opnamen",
+        "size": "Serieopname · {{size}}",
+        "open": "Afleveringen tonen",
+        "latest": "laatste: {{date}}",
+        "newCount_one": "{{count, number}} nieuw",
+        "newCount_other": "{{count, number}} nieuw"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Einde van het programma onbekend",
+        "already_recorded": "aflevering al opgenomen",
+        "already_scheduled": "aflevering al gepland",
+        "other_channel": "hetzelfde programma al gepland op een andere zender",
+        "rule_limit": "50 opnamen zijn gepland",
+        "by_profile": "door jou overgeslagen"
+      },
+      "tabs": "Geplande opnamen",
+      "tab": {
+        "upcoming": "Gepland",
+        "series": "Series",
+        "recurring": "Terugkerend"
+      },
+      "kind": {
+        "series": "Serie",
+        "recurring": "Terugkerend"
+      },
+      "title": "Serie",
+      "name": "Naam",
+      "filters": "Beperkingen",
+      "when": "Wanneer",
+      "counts": "Gepland en opgenomen",
+      "caption": {
+        "series": "Serieopnamen",
+        "recurring": "Terugkerende opnamen"
+      },
+      "profileCaption": "Serieopnamen en terugkerende opnamen van {{name}}",
+      "profileRules_one": "{{count, number}} regel",
+      "profileRules_other": "{{count, number}} regels",
+      "allChannels": "alle zenders",
+      "channelGone": "Zender verwijderd",
+      "keepAll": "alle bewaren",
+      "keepLast_one": "{{count, number}} bewaren",
+      "keepLast_other": "{{count, number}} bewaren",
+      "firstRunOnly": "alleen eerste uitzendingen",
+      "firstRunOnlyLabel": "Alleen eerste uitzendingen",
+      "firstRun": {
+        "hint": "Laat programma’s weg die de gids als herhaling markeert. Een programma zonder deze markering wordt opgenomen.",
+        "locked": "De gids markeert op deze zender geen herhalingen."
+      },
+      "recurringTime": "{{days}} vanaf {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} opname gepland",
+      "scheduled_other": "{{count, number}} opnamen gepland",
+      "episodesUnknown": "Afleveringen niet herkenbaar, herhalingen worden ook opgenomen.",
+      "state": {
+        "suspended": "Gepauzeerd: geen recht “Opnamen”",
+        "channel_gone": "Zender verwijderd"
+      },
+      "next": "volgende geplande opname {{when}}",
+      "noNext": "geen geplande opname in de gids",
+      "padding": "Voorloop en naloop",
+      "upcomingTitle": "Volgende geplande opnamen",
+      "noUpcoming": "Op dit moment geen geplande opname in de gids.",
+      "limitReached": "Er volgen meer geplande opnamen.",
+      "skippedTitle": "Overgeslagen",
+      "noSkipped": "Niets overgeslagen.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Wijzigen: “{{title}}”",
+      "endAction": "Beëindigen",
+      "endLabel": "Beëindigen: “{{title}}”",
+      "readOnly": "Deze regel kun je alleen bekijken.",
+      "empty": {
+        "series": "Geen serieopnamen.",
+        "seriesBody": "Open een programma en kies “Serie opnemen”.",
+        "recurring": "Geen terugkerende opnamen."
+      },
+      "origin": {
+        "series": "Serieopname “{{name}}”",
+        "recurring": "Terugkerende opname “{{name}}”",
+        "ended": {
+          "series": "Uit een beëindigde serieopname",
+          "recurring": "Uit een beëindigde terugkerende opname",
+          "rule": "Uit een beëindigde regel"
+        }
+      },
+      "weekdays": {
+        "label": "Weekdagen",
+        "hint": "Niets gekozen: elke dag. De dag waarop het programma begint, telt.",
+        "daily": "dagelijks",
+        "range": "{{from}}–{{to}}",
+        "none": "Kies minstens één dag."
+      },
+      "window": {
+        "label": "Tijdvenster",
+        "hint": "Het begin van het programma telt. Over middernacht heen kan ook.",
+        "any": "op elk tijdstip",
+        "between": "alleen op bepaalde tijden",
+        "from": "Tussen",
+        "to": "en",
+        "invalid": "Kies twee verschillende tijden voor het tijdvenster."
+      },
+      "keep": {
+        "label": "Bewaren",
+        "all": "alle",
+        "allEpisodes": "alle afleveringen",
+        "last_one": "de laatste opname",
+        "last_other": "de laatste {{count, number}}",
+        "hint": "Is een nieuwe opname klaar, dan verwijdert Slouchcat de oudste (volgens begin van het programma). Mislukte opnamen tellen niet mee.",
+        "drops_one": "Na het opslaan wordt {{count, number}} oudere opname verwijderd.",
+        "drops_other": "Na het opslaan worden {{count, number}} oudere opnamen verwijderd."
+      },
+      "preview": {
+        "title": "Binnenkort",
+        "empty": {
+          "series": "Op dit moment geen passende uitzending in de gids. De serieopname wacht op nieuwe geplande opnamen.",
+          "recurring": "In de komende 14 dagen is er geen geplande opname."
+        },
+        "more_one": "en nog {{count, number}}",
+        "more_other": "en nog {{count, number}}",
+        "size": "ongeveer {{size}} per opname"
+      },
+      "warning": {
+        "dst_gap": "Een geplande opname valt in de overgang naar zomertijd. Een opname tussen 02:00 en 02:59 begint om 03:00.",
+        "overlap": "Een geplande opname overlapt met een andere opname. Beide worden opgenomen."
+      },
+      "refused": {
+        "exists": "Er bestaat al een gelijke opname. Er is niets gewijzigd.",
+        "changed": "De opname is intussen gewijzigd. Sluit het dialoogvenster en probeer het opnieuw.",
+        "invalid": "Deze gegevens passen niet bij elkaar. Controleer de velden en probeer het opnieuw."
+      },
+      "series": {
+        "title": "Serie opnemen",
+        "changeTitle": "Serieopname wijzigen",
+        "from": "Uitgaande van {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat neemt elk programma met de titel “{{title}}” op.",
+        "channels": "Zenders",
+        "oneChannel": "alleen de zender van dit programma ({{channel}})",
+        "oneChannelGone": "alleen de zender van dit programma",
+        "allChannels": "alle zenders die je kunt zien",
+        "allChannelsHint": "Hetzelfde programma op hetzelfde tijdstip op meerdere zenders geeft één geplande opname.",
+        "found": "Gevonden: {{names}}",
+        "episodes": "Afleveringen",
+        "episodesKnown": "Afleveringen worden herkend (seizoen en aflevering). Al opgenomen afleveringen worden overgeslagen.",
+        "episodesUnknown": "Afleveringen kunnen niet worden herkend: herhalingen worden ook opgenomen.",
+        "uncertain": "Ook onzekere afleveringsgegevens gebruiken",
+        "filters": "Beperkingen van de serie",
+        "submit": "Serie opnemen",
+        "end": "Serieopname beëindigen",
+        "saved": "Serieopname “{{title}}” aangemaakt.",
+        "exists": "Je neemt de serie “{{title}}” al op.",
+        "changed": "Serieopname “{{title}}” opgeslagen."
+      },
+      "repeat": {
+        "label": "Herhalen",
+        "once": "eenmalig",
+        "daily": "dagelijks",
+        "workdays": "ma–vr",
+        "weekly": "op gekozen dagen"
+      },
+      "recurring": {
+        "intro": "Een zender en een tijd, eenmalig of terugkerend.",
+        "changeTitle": "Terugkerende opname wijzigen",
+        "duration": "Duur in minuten",
+        "durationInvalid": "De duur is 1 tot {{max, number}} minuten.",
+        "until": "tot {{time}}",
+        "untilNextDay": "tot {{time}}, eindigt de volgende dag",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Een terugkerende opname loopt tot je die beëindigt. Opnamen worden 14 dagen vooruit gepland.",
+        "dst": "Bij de overgang naar zomertijd bestaat 02:00 tot 02:59 niet: een opname in dat uur begint om 03:00. De duur blijft gelijk.",
+        "incomplete": "Kies een zender, een begin, de dagen en een duur.",
+        "end": "Terugkerende opname beëindigen",
+        "saved": "Terugkerende opname “{{title}}” aangemaakt.",
+        "exists": "De terugkerende opname “{{title}}” bestaat al.",
+        "changed": "Terugkerende opname “{{title}}” opgeslagen."
+      },
+      "end": {
+        "title": {
+          "series": "Serieopname beëindigen",
+          "recurring": "Terugkerende opname beëindigen"
+        },
+        "question": {
+          "series": "Serieopname “{{title}}” beëindigen?",
+          "recurring": "Terugkerende opname “{{title}}” beëindigen?"
+        },
+        "appointments_one": "{{count, number}} geplande opname vervalt.",
+        "appointments_other": "{{count, number}} geplande opnamen vervallen.",
+        "running": "Een lopende opname loopt door tot het einde.",
+        "recordings_one": "Je {{count, number}} opname",
+        "recordings_other": "Je {{count, number}} opnamen",
+        "keep": "bewaren",
+        "delete": "ook verwijderen ({{size}})",
+        "confirm": "Beëindigen",
+        "done": {
+          "series": "Serieopname “{{title}}” beëindigd.",
+          "recurring": "Terugkerende opname “{{title}}” beëindigd."
+        },
+        "doneDeleted": {
+          "series_one": "Serieopname “{{title}}” beëindigd, {{count, number}} opname verwijderd.",
+          "series_other": "Serieopname “{{title}}” beëindigd, {{count, number}} opnamen verwijderd.",
+          "recurring_one": "Terugkerende opname “{{title}}” beëindigd, {{count, number}} opname verwijderd.",
+          "recurring_other": "Terugkerende opname “{{title}}” beëindigd, {{count, number}} opnamen verwijderd."
+        }
+      },
+      "skip": {
+        "what": "Wat moet er vervallen?",
+        "one": "Alleen deze geplande opname overslaan",
+        "rule": {
+          "series": "De hele serieopname “{{title}}” beëindigen",
+          "recurring": "De hele terugkerende opname “{{title}}” beëindigen"
+        },
+        "done": "De geplande opname wordt overgeslagen en komt niet terug."
+      },
+      "episodes": {
+        "action": "Geheugen wissen",
+        "label": "Geheugen wissen: “{{title}}”",
+        "hint": "De serie vergeet welke afleveringen ze heeft opgenomen en plant ze opnieuw waar ze worden uitgezonden.",
+        "title": "Geheugen wissen?",
+        "question": "Moet “{{title}}” vergeten welke afleveringen al zijn opgenomen?",
+        "kept": "Afleveringen die je nog als opname hebt, blijven overgeslagen tot je ze verwijdert.",
+        "confirm": "Geheugen wissen",
+        "done": "Het geheugen van “{{title}}” is leeg."
+      },
+      "profileTitle": "Series en terugkerende opnamen"
     }
   }
 }

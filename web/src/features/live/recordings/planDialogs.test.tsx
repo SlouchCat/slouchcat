@@ -118,4 +118,59 @@ describe('LD-01 Aufnahme planen', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Aufnahme planen' });
     expect(await within(dialog).findByText('Diese Sendung ist schon vorbei.')).toBeVisible();
   });
+
+  it('offers LD-02 instead in the wording of the programme and hands it over (Z-27)', async () => {
+    mockApi({ 'POST /live/recordings/preview': () => preview(false) });
+    const onSeries = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function SeriesHarness() {
+      const plan = usePlanDialog(undefined, onSeries);
+      return (
+        <>
+          <button type="button" onClick={() => plan.plan({ ...programme, seriesLink: 'series' })}>
+            Serie
+          </button>
+          <button type="button" onClick={() => plan.plan({ ...programme, seriesLink: 'title' })}>
+            Titel
+          </button>
+          <button type="button" onClick={() => plan.plan(programme)}>
+            Ohne
+          </button>
+          {plan.dialog}
+        </>
+      );
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SeriesHarness />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Titel' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Aufnahme planen' });
+    expect(
+      within(dialog).queryByRole('button', { name: 'Stattdessen die Serie aufnehmen' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Stattdessen jede Ausstrahlung dieses Titels aufnehmen',
+      }),
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(onSeries).toHaveBeenCalledWith(expect.objectContaining({ ref: programme.ref }));
+
+    await user.click(screen.getByRole('button', { name: 'Serie' }));
+    dialog = await screen.findByRole('dialog', { name: 'Aufnahme planen' });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Stattdessen die Serie aufnehmen' }),
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(onSeries).toHaveBeenCalledTimes(2);
+
+    // Without the hint of the page (a channel without programme data never gets here): no link.
+    await user.click(screen.getByRole('button', { name: 'Ohne' }));
+    dialog = await screen.findByRole('dialog', { name: 'Aufnahme planen' });
+    expect(within(dialog).queryByRole('button', { name: /^Stattdessen/ })).not.toBeInTheDocument();
+  });
 });

@@ -1062,6 +1062,7 @@
       "age_restricted": "Przy ograniczeniu wiekowym nie ma uprawnienia do proszenia o tytuły.",
       "unknown_library": "Taka biblioteka nie istnieje.",
       "too_many_profiles": "Jedno konto może mieć najwyżej 10 profili.",
+      "too_many_rules": "Profil nie może mieć więcej niż 100 reguł.",
       "already_exists": "Ten adres e-mail jest już zajęty.",
       "pin_format": "Kod PIN ma od 4 do 8 cyfr.",
       "not_burnable": "Tej ścieżki napisów nie można wypalić w obrazie.",
@@ -3427,6 +3428,11 @@
         "favorites_few": "{{number}} w ulubionych",
         "favorites_many": "{{number}} w ulubionych",
         "favorites_other": "{{number}} w ulubionych",
+        "rules_one": "{{number}} reguła nagrywania",
+        "rules_few": "{{number}} reguły nagrywania",
+        "rules_many": "{{number}} reguł nagrywania",
+        "rules_other": "{{number}} reguły nagrywania",
+        "rulesHelp": "Reguły nagrywania to seriale i nagrania cykliczne profili na tym kanale. Widzisz tylko liczby, nigdy tytułu ani profilu.",
         "save": "Zapisz",
         "saved": "Zapisano „{{name}}”.",
         "endNow": "Zakończ od razu…",
@@ -3442,6 +3448,10 @@
         "deleteBody_few": "{{count}} profile mają go w ulubionych; te wpisy zostaną utracone.",
         "deleteBody_many": "{{count}} profili ma go w ulubionych; te wpisy zostaną utracone.",
         "deleteBody_other": "{{count}} profilu ma go w ulubionych; te wpisy zostaną utracone.",
+        "deleteRules_one": "{{count}} reguła nagrywania nagrywa na tym kanale; potem nie zaplanuje już żadnych terminów.",
+        "deleteRules_few": "{{count}} reguły nagrywania nagrywają na tym kanale; potem nie zaplanują już żadnych terminów.",
+        "deleteRules_many": "{{count}} reguł nagrywania nagrywa na tym kanale; potem nie zaplanują już żadnych terminów.",
+        "deleteRules_other": "{{count}} reguły nagrywania nagrywa na tym kanale; potem nie zaplanują już żadnych terminów.",
         "deleted": "Usunięto „{{name}}”.",
         "groups": "Grupy kanału",
         "groupHidden": "ukryta przed widzami",
@@ -5247,7 +5257,14 @@
           "rightsValue_many": "{{number}} z {{count}} kont z telewizją na żywo",
           "rightsValue_other": "{{number}} z {{count}} konta z telewizją na żywo",
           "toStorage": "Miejsce przechowywania, granice i domyślny przydział w sekcji „Pamięć”",
-          "saved": "Zapisano ustawienia domyślne nagrań. Już zaplanowane nagrania zachowują swoje wartości."
+          "saved": "Zapisano ustawienia domyślne nagrań. Już zaplanowane nagrania zachowują swoje wartości.",
+          "plan": "Planowanie terminów naprzód",
+          "planHelp": "Tylko do wglądu. Każda reguła ma w planie najwyżej 50 terminów; kolejne pojawiają się, gdy wcześniejsze miną.",
+          "planValue_one": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dzień) · cykliczne: 14 dni",
+          "planValue_few": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dni) · cykliczne: 14 dni",
+          "planValue_many": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dni) · cykliczne: 14 dni",
+          "planValue_other": "Seriale: tak daleko, jak sięgają dane programowe ({{count}} dnia) · cykliczne: 14 dni",
+          "toEpg": "Zmień w EPG"
         },
         "recordingLimits": {
           "title": "Nagrania",
@@ -9399,6 +9416,11 @@
           "name": "Usuń pliki usuniętych nagrań",
           "description": "Usuwa pliki usuniętych nagrań plik po pliku, tylko w miejscach „Nagrania” i tylko pliki tych nagrań.",
           "trigger": "po usunięciu nagrania przez profil lub po upływie jego okresu przechowywania"
+        },
+        "livetv_dvr_expand": {
+          "name": "Wyznacz terminy seriali i reguł cyklicznych",
+          "description": "Planuje terminy seriali i nagrań cyklicznych wszystkich profili: nowe emisje są dodawane, odwołane i pominięte znikają, najwyżej 50 terminów na regułę. Trwające nagrania pozostają nienaruszone.",
+          "trigger": "Harmonogram codziennie i po każdym uzgodnieniu z nowymi danymi programowymi"
         }
       },
       "tabs": {
@@ -9436,7 +9458,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "Aktualizacja wstrzymana",
-      "livetvPause": "Wstrzymanie zatrzymuje importy, sprawdzanie, przypomnienia i usuwanie po upływie okresu przechowywania, ale nigdy nie odbiór ani nagrania.",
+      "livetvPause": "Wstrzymanie zatrzymuje importy, sprawdzanie, przypomnienia, planowanie według reguł nagrywania i usuwanie po upływie okresu przechowywania, ale nigdy nie odbiór ani nagrania.",
       "filter": {
         "label": "Filtruj typy zadań według stanu",
         "all": "Wszystkie",
@@ -12561,7 +12583,9 @@
         "resume": "Wznów od {{time}}",
         "restart": "Od początku",
         "fromPreRoll": "Od początku nagrania (z marginesem przed)"
-      }
+      },
+      "seriesPlanned": "Serial zaplanowany",
+      "seriesPlannedLabel": "Serial zaplanowany, zmień"
     },
     "warn": {
       "quota": "To nagranie prawdopodobnie nie zmieści się w pamięci konta.",
@@ -12757,7 +12781,8 @@
       "kind": {
         "instant": "Nagranie natychmiastowe",
         "single": "Pojedyncze",
-        "manual": "Ręczne"
+        "manual": "Ręczne",
+        "rule": "Z reguły nagrywania"
       },
       "fail": {
         "quota_full": "Nie nagrano: pamięć konta była pełna.",
@@ -12775,7 +12800,8 @@
         "profile": "zatrzymane przez ciebie",
         "right_revoked": "odebrano uprawnienie",
         "channel_deleted": "usunięto kanał",
-        "merged": "scalone z takim samym nagraniem"
+        "merged": "scalone z takim samym nagraniem",
+        "skipped": "pominięte przez ciebie"
       },
       "gaps_one": "{{count, number}} luka, łącznie {{minutes, number}} minut",
       "gaps_few": "{{count, number}} luki, łącznie {{minutes, number}} minut",
@@ -12810,7 +12836,16 @@
         "kept": "Zachowane, dopóki go nie usuniesz",
         "title": "Zmień okres przechowywania",
         "auto": "Slouchcat automatycznie usuwa wygasłe nagrania, bo tak to ustawiono.",
-        "saved": "Zapisano okres przechowywania."
+        "saved": "Zapisano okres przechowywania.",
+        "keepLast_one": "Zachowaj ostatni odcinek",
+        "keepLast_few": "Zachowaj ostatnie {{count, number}} odcinki",
+        "keepLast_many": "Zachowaj ostatnie {{count, number}} odcinków",
+        "keepLast_other": "Zachowaj ostatnie {{count, number}} odcinka",
+        "keepAlways_one": "Zawsze zachowuj ten odcinek (nie liczy się jako ostatni odcinek)",
+        "keepAlways_few": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
+        "keepAlways_many": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
+        "keepAlways_other": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
+        "daysResting": "Wstrzymane, dopóki ten odcinek jest zawsze zachowywany."
       },
       "usage": {
         "title": "Pamięć konta: użyto {{used}} z {{total}}",
@@ -12918,7 +12953,9 @@
         "noEpg": "Dla tego kanału nie ma danych programowych. Zamiast tego nagraj zakres czasu.",
         "changed": "Nagranie zmieniło się w międzyczasie. Zamknij okno i spróbuj ponownie.",
         "quotaFull": "W pamięci konta nie ma wolnego miejsca. Usuń nagrania, aby nagrywać.",
-        "storage": "Na serwerze nie ma teraz gotowej pamięci na nagrania. Administrator serwera może to zmienić."
+        "storage": "Na serwerze nie ma teraz gotowej pamięci na nagrania. Administrator serwera może to zmienić.",
+        "insteadSeries": "Zamiast tego nagraj serial",
+        "insteadTitle": "Zamiast tego nagraj każdą emisję tego tytułu"
       },
       "manual": {
         "title": "Nagranie ręczne",
@@ -12970,7 +13007,8 @@
         "warned_few": "{{count, number}} terminy z ostrzeżeniami",
         "warned_many": "{{count, number}} terminów z ostrzeżeniami",
         "warned_other": "{{count, number}} terminu z ostrzeżeniami",
-        "warnedBody": "Sprawdź, co przeszkadza w nagraniu."
+        "warnedBody": "Sprawdź, co przeszkadza w nagraniu.",
+        "toProgramme": "Do audycji"
       },
       "warnings": {
         "title": "Konflikty i ostrzeżenia",
@@ -13043,7 +13081,258 @@
         "playLabel": "Odtwórz „{{title}}”",
         "deleteLabel": "Usuń „{{title}}”"
       },
-      "sizeSoFar": "dotąd {{size}}"
+      "sizeSoFar": "dotąd {{size}}",
+      "series": {
+        "stack_one": "{{title}} · {{count, number}} odcinek",
+        "stack_few": "{{title}} · {{count, number}} odcinki",
+        "stack_many": "{{title}} · {{count, number}} odcinków",
+        "stack_other": "{{title}} · {{count, number}} odcinka",
+        "keepAll": "Zachowaj wszystkie odcinki",
+        "back": "Wszystkie nagrania",
+        "size": "Nagrywanie serialu · {{size}}",
+        "open": "Pokaż odcinki",
+        "latest": "ostatnie: {{date}}",
+        "newCount_one": "{{count, number}} nowe",
+        "newCount_few": "{{count, number}} nowe",
+        "newCount_many": "{{count, number}} nowych",
+        "newCount_other": "{{count, number}} nowych"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "Koniec programu nieznany",
+        "already_recorded": "odcinek już nagrany",
+        "already_scheduled": "odcinek już zaplanowany",
+        "other_channel": "ten sam program jest już zaplanowany na innym kanale",
+        "rule_limit": "zaplanowano 50 terminów",
+        "by_profile": "pominięte przez ciebie"
+      },
+      "tabs": "Zaplanowane nagrania",
+      "tab": {
+        "upcoming": "Terminy",
+        "series": "Seriale",
+        "recurring": "Cykliczne"
+      },
+      "kind": {
+        "series": "Serial",
+        "recurring": "Cykliczne"
+      },
+      "title": "Serial",
+      "name": "Nazwa",
+      "filters": "Ograniczenia",
+      "when": "Kiedy",
+      "counts": "Zaplanowane i nagrane",
+      "caption": {
+        "series": "Nagrywanie seriali",
+        "recurring": "Nagrania cykliczne"
+      },
+      "profileCaption": "Seriale i nagrania cykliczne profilu {{name}}",
+      "profileRules_one": "{{count, number}} reguła",
+      "profileRules_few": "{{count, number}} reguły",
+      "profileRules_many": "{{count, number}} reguł",
+      "profileRules_other": "{{count, number}} reguły",
+      "allChannels": "wszystkie kanały",
+      "channelGone": "Kanał usunięty",
+      "keepAll": "zachowaj wszystkie",
+      "keepLast_one": "zachowaj {{count, number}}",
+      "keepLast_few": "zachowaj {{count, number}}",
+      "keepLast_many": "zachowaj {{count, number}}",
+      "keepLast_other": "zachowaj {{count, number}}",
+      "firstRunOnly": "tylko premiery",
+      "firstRunOnlyLabel": "Tylko premiery",
+      "firstRun": {
+        "hint": "Pomija programy, które program TV oznacza jako powtórkę. Program bez tego oznaczenia jest nagrywany.",
+        "locked": "Program TV nie oznacza powtórek na tym kanale."
+      },
+      "recurringTime": "{{days}} od {{time}}, {{minutes, number}} min",
+      "scheduled_one": "{{count, number}} zaplanowany termin",
+      "scheduled_few": "{{count, number}} zaplanowane terminy",
+      "scheduled_many": "{{count, number}} zaplanowanych terminów",
+      "scheduled_other": "{{count, number}} zaplanowanego terminu",
+      "episodesUnknown": "Nie można rozróżnić odcinków, powtórki też są nagrywane.",
+      "state": {
+        "suspended": "Wstrzymane: brak uprawnienia „Nagrania”",
+        "channel_gone": "Kanał usunięty"
+      },
+      "next": "następny termin {{when}}",
+      "noNext": "brak terminu w programie TV",
+      "padding": "Margines przed i po",
+      "upcomingTitle": "Następne terminy",
+      "noUpcoming": "Obecnie brak terminów w programie TV.",
+      "limitReached": "Kolejne terminy pojawią się później.",
+      "skippedTitle": "Pominięte",
+      "noSkipped": "Nic nie pominięto.",
+      "skippedLine": "{{what}}: {{reason}}",
+      "editLabel": "Zmień: „{{title}}”",
+      "endAction": "Zakończ",
+      "endLabel": "Zakończ: „{{title}}”",
+      "readOnly": "Tę regułę możesz tylko przeglądać.",
+      "empty": {
+        "series": "Brak nagrywanych seriali.",
+        "seriesBody": "Otwórz program i wybierz „Nagraj serial”.",
+        "recurring": "Brak nagrań cyklicznych."
+      },
+      "origin": {
+        "series": "Nagrywanie serialu „{{name}}”",
+        "recurring": "Nagranie cykliczne „{{name}}”",
+        "ended": {
+          "series": "Z zakończonego nagrywania serialu",
+          "recurring": "Z zakończonego nagrania cyklicznego",
+          "rule": "Z zakończonej reguły nagrywania"
+        }
+      },
+      "weekdays": {
+        "label": "Dni tygodnia",
+        "hint": "Bez wyboru: każdy dzień. Liczy się dzień, w którym program się zaczyna.",
+        "daily": "codziennie",
+        "range": "{{from}}–{{to}}",
+        "none": "Wybierz co najmniej jeden dzień."
+      },
+      "window": {
+        "label": "Okno czasowe",
+        "hint": "Liczy się początek programu. Okno może też obejmować północ.",
+        "any": "o dowolnej porze",
+        "between": "tylko w określonych godzinach",
+        "from": "Między",
+        "to": "a",
+        "invalid": "Wybierz dwie różne godziny dla okna czasowego."
+      },
+      "keep": {
+        "label": "Zachowaj",
+        "all": "wszystkie",
+        "allEpisodes": "wszystkie odcinki",
+        "last_one": "ostatnie nagranie",
+        "last_few": "ostatnie {{count, number}}",
+        "last_many": "ostatnie {{count, number}}",
+        "last_other": "ostatnie {{count, number}}",
+        "hint": "Gdy nowe nagranie jest gotowe, Slouchcat usuwa najstarsze (według początku programu). Nieudane się nie liczą.",
+        "drops_one": "Po zapisaniu zostanie usunięte {{count, number}} starsze nagranie.",
+        "drops_few": "Po zapisaniu zostaną usunięte {{count, number}} starsze nagrania.",
+        "drops_many": "Po zapisaniu zostanie usuniętych {{count, number}} starszych nagrań.",
+        "drops_other": "Starsze nagrania usunięte po zapisaniu: {{count, number}}."
+      },
+      "preview": {
+        "title": "Wkrótce",
+        "empty": {
+          "series": "Obecnie brak pasującej emisji w programie TV. Nagrywanie serialu czeka na nowe terminy.",
+          "recurring": "W ciągu najbliższych 14 dni nie ma żadnego terminu."
+        },
+        "more_one": "i {{count, number}} kolejny",
+        "more_few": "i {{count, number}} kolejne",
+        "more_many": "i {{count, number}} kolejnych",
+        "more_other": "i {{count, number}} kolejnego",
+        "size": "około {{size}} na nagranie"
+      },
+      "warning": {
+        "dst_gap": "Termin wypada w czasie zmiany na czas letni. Nagranie między 02:00 a 02:59 zaczyna się o 03:00.",
+        "overlap": "Termin nakłada się na inne nagranie. Oba zostaną nagrane."
+      },
+      "refused": {
+        "exists": "Takie samo nagranie już istnieje. Niczego nie zmieniono.",
+        "changed": "Nagranie zmieniło się w międzyczasie. Zamknij okno i spróbuj ponownie.",
+        "invalid": "Te dane do siebie nie pasują. Sprawdź pola i spróbuj ponownie."
+      },
+      "series": {
+        "title": "Nagraj serial",
+        "changeTitle": "Zmień nagrywanie serialu",
+        "from": "Na podstawie: {{title}}, {{when}}, {{channel}}",
+        "sameTitle": "Slouchcat nagrywa każdy program o tytule „{{title}}”.",
+        "channels": "Kanały",
+        "oneChannel": "tylko kanał tego programu ({{channel}})",
+        "oneChannelGone": "tylko kanał tego programu",
+        "allChannels": "wszystkie kanały, które widzisz",
+        "allChannelsHint": "Ten sam program o tej samej porze na kilku kanałach daje jeden termin.",
+        "found": "Znaleziono: {{names}}",
+        "episodes": "Odcinki",
+        "episodesKnown": "Odcinki są rozpoznawane (sezon i odcinek). Już nagrane odcinki są pomijane.",
+        "episodesUnknown": "Nie można zidentyfikować odcinków: powtórki też są nagrywane.",
+        "uncertain": "Używaj też niepewnych danych o odcinkach",
+        "filters": "Ograniczenia serialu",
+        "submit": "Nagraj serial",
+        "end": "Zakończ nagrywanie serialu",
+        "saved": "Utworzono nagrywanie serialu „{{title}}”.",
+        "exists": "Serial „{{title}}” jest już nagrywany.",
+        "changed": "Zapisano nagrywanie serialu „{{title}}”."
+      },
+      "repeat": {
+        "label": "Powtarzaj",
+        "once": "raz",
+        "daily": "codziennie",
+        "workdays": "pon.–pt.",
+        "weekly": "w wybrane dni"
+      },
+      "recurring": {
+        "intro": "Kanał i godzina, raz lub cyklicznie.",
+        "changeTitle": "Zmień nagranie cykliczne",
+        "duration": "Czas trwania w minutach",
+        "durationInvalid": "Czas trwania wynosi od 1 do {{max, number}} minut.",
+        "until": "do {{time}}",
+        "untilNextDay": "do {{time}}, kończy się następnego dnia",
+        "defaultName": "{{channel}}, {{days}} {{time}}",
+        "untilEnded": "Nagranie cykliczne trwa, dopóki go nie zakończysz. Terminy powstają z 14-dniowym wyprzedzeniem.",
+        "dst": "Przy zmianie na czas letni godziny od 02:00 do 02:59 nie istnieją: nagranie w tej godzinie zaczyna się o 03:00. Czas trwania pozostaje taki sam.",
+        "incomplete": "Wybierz kanał, początek, dni i czas trwania.",
+        "end": "Zakończ nagranie cykliczne",
+        "saved": "Utworzono nagranie cykliczne „{{title}}”.",
+        "exists": "Nagranie cykliczne „{{title}}” już istnieje.",
+        "changed": "Zapisano nagranie cykliczne „{{title}}”."
+      },
+      "end": {
+        "title": {
+          "series": "Zakończ nagrywanie serialu",
+          "recurring": "Zakończ nagranie cykliczne"
+        },
+        "question": {
+          "series": "Zakończyć nagrywanie serialu „{{title}}”?",
+          "recurring": "Zakończyć nagranie cykliczne „{{title}}”?"
+        },
+        "appointments_one": "{{count, number}} zaplanowany termin zostanie odwołany.",
+        "appointments_few": "{{count, number}} zaplanowane terminy zostaną odwołane.",
+        "appointments_many": "{{count, number}} zaplanowanych terminów zostanie odwołanych.",
+        "appointments_other": "Odwołane zaplanowane terminy: {{count, number}}.",
+        "running": "Trwające nagranie zostanie dokończone.",
+        "recordings_one": "Twoje nagrania: {{count, number}}",
+        "recordings_few": "Twoje nagrania: {{count, number}}",
+        "recordings_many": "Twoje nagrania: {{count, number}}",
+        "recordings_other": "Twoje nagrania: {{count, number}}",
+        "keep": "zachowaj",
+        "delete": "usuń także ({{size}})",
+        "confirm": "Zakończ",
+        "done": {
+          "series": "Zakończono nagrywanie serialu „{{title}}”.",
+          "recurring": "Zakończono nagranie cykliczne „{{title}}”."
+        },
+        "doneDeleted": {
+          "series_one": "Zakończono nagrywanie serialu „{{title}}”, usunięto {{count, number}} nagranie.",
+          "series_few": "Zakończono nagrywanie serialu „{{title}}”, usunięto {{count, number}} nagrania.",
+          "series_many": "Zakończono nagrywanie serialu „{{title}}”, usunięto {{count, number}} nagrań.",
+          "series_other": "Zakończono nagrywanie serialu „{{title}}”, usunięto {{count, number}} nagrania.",
+          "recurring_one": "Zakończono nagranie cykliczne „{{title}}”, usunięto {{count, number}} nagranie.",
+          "recurring_few": "Zakończono nagranie cykliczne „{{title}}”, usunięto {{count, number}} nagrania.",
+          "recurring_many": "Zakończono nagranie cykliczne „{{title}}”, usunięto {{count, number}} nagrań.",
+          "recurring_other": "Zakończono nagranie cykliczne „{{title}}”, usunięto {{count, number}} nagrania."
+        }
+      },
+      "skip": {
+        "what": "Co ma zostać odwołane?",
+        "one": "Pomiń tylko ten termin",
+        "rule": {
+          "series": "Zakończ całe nagrywanie serialu „{{title}}”",
+          "recurring": "Zakończ całe nagranie cykliczne „{{title}}”"
+        },
+        "done": "Termin został pominięty i nie wróci."
+      },
+      "episodes": {
+        "action": "Wyczyść pamięć",
+        "label": "Wyczyść pamięć: „{{title}}”",
+        "hint": "Serial zapomina, które odcinki nagrał, i planuje je ponownie, gdy będą emitowane.",
+        "title": "Wyczyścić pamięć?",
+        "question": "Czy serial „{{title}}” ma zapomnieć, które odcinki są już nagrane?",
+        "kept": "Odcinki, które nadal masz jako nagranie, pozostają pomijane, dopóki ich nie usuniesz.",
+        "confirm": "Wyczyść pamięć",
+        "done": "Wyczyszczono pamięć serialu „{{title}}”."
+      },
+      "profileTitle": "Seriale i nagrania cykliczne"
     }
   }
 }

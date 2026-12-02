@@ -963,6 +963,7 @@
       "age_restricted": "年齢制限がある場合、作品をリクエストする権限はありません。",
       "unknown_library": "このライブラリは存在しません。",
       "too_many_profiles": "1つのアカウントに作成できるプロフィールは10個までです。",
+      "too_many_rules": "1つのプロフィールに作成できるルールは100件までです。",
       "already_exists": "このメールアドレスはすでに使われています。",
       "pin_format": "PINは4〜8桁の数字です。",
       "not_burnable": "この字幕トラックは焼き込みできません。",
@@ -3067,6 +3068,8 @@
         "availabilitySummary_other": "{{state}}、7日間で{{count}}件の障害",
         "openDiagnostics": "診断を開く",
         "favorites_other": "お気に入り{{number}}件",
+        "rules_other": "録画ルール{{number}}件",
+        "rulesHelp": "録画ルールとは、このチャンネルでの各プロフィールのシリーズ録画と定期録画です。表示されるのは件数だけで、タイトルやプロフィールは表示されません。",
         "save": "保存",
         "saved": "「{{name}}」を保存しました。",
         "endNow": "すぐに終了…",
@@ -3076,6 +3079,7 @@
         "delete": "チャンネルを削除",
         "deleteTitle": "チャンネル「{{name}}」を削除しますか？",
         "deleteBody_other": "{{count}}件のプロフィールがお気に入りに登録しています。お気に入りは失われます。",
+        "deleteRules_other": "{{count}}件の録画ルールがこのチャンネルで録画しています。削除後、これらのルールは予約を作成しなくなります。",
         "deleted": "「{{name}}」を削除しました。",
         "groups": "チャンネルのグループ",
         "groupHidden": "視聴者には非表示",
@@ -4572,7 +4576,11 @@
           "rightsHelp": "アカウントごとに、割り当て容量とあわせて設定します。そのアカウントのプロフィールについては、メインプロフィールが決めます。",
           "rightsValue_other": "ライブTVを使えるアカウント{{count}}件のうち{{number}}件",
           "toStorage": "保存場所、上限、既定の割り当て容量は「ストレージ」で設定",
-          "saved": "録画の既定値を保存しました。予約済みの録画は、それぞれの値を保持します。"
+          "saved": "録画の既定値を保存しました。予約済みの録画は、それぞれの値を保持します。",
+          "plan": "予約の作成範囲",
+          "planHelp": "表示のみです。予約はルールごとに最大50件で、前の予約が終わると次の予約が追加されます。",
+          "planValue_other": "シリーズ：番組情報の範囲まで（{{count}}日） · 定期：14日",
+          "toEpg": "EPGで変更"
         },
         "recordingLimits": {
           "title": "録画",
@@ -8277,6 +8285,11 @@
           "name": "削除された録画のファイルを消去",
           "description": "削除された録画のファイルを1つずつ消去します。対象は保存場所「録画」にある、それらの録画のファイルだけです。",
           "trigger": "プロフィールが録画を削除した後、または保存期間が過ぎた後"
+        },
+        "livetv_dvr_expand": {
+          "name": "シリーズと定期ルールの予約を算出",
+          "description": "すべてのプロフィールのシリーズ録画と定期録画の予約を作成します。新しい放送は追加され、なくなった放送や除外された放送は外されます。予約はルールごとに最大50件です。録画中のものには影響しません。",
+          "trigger": "毎日のスケジュール、および新しい番組情報との照合のたび"
         }
       },
       "tabs": {
@@ -8308,7 +8321,7 @@
       "separator": " · ",
       "none": "–",
       "livePaused": "更新を一時停止中",
-      "livetvPause": "一時停止すると、インポート、確認、リマインダー、保存期間後の削除は止まりますが、受信と録画は止まりません。",
+      "livetvPause": "一時停止すると、インポート、確認、リマインダー、録画ルールによる予約、保存期間後の削除は止まりますが、受信と録画は止まりません。",
       "filter": {
         "label": "ジョブの種類を状態で絞り込む",
         "all": "すべて",
@@ -11145,7 +11158,9 @@
         "resume": "{{time}}から再開",
         "restart": "最初から",
         "fromPreRoll": "録画の開始から（開始前マージンを含む）"
-      }
+      },
+      "seriesPlanned": "シリーズ予約済み",
+      "seriesPlannedLabel": "シリーズ予約済み、変更"
     },
     "warn": {
       "quota": "この録画はアカウントのストレージに収まらない可能性があります。",
@@ -11326,7 +11341,8 @@
       "kind": {
         "instant": "即時録画",
         "single": "単発",
-        "manual": "手動"
+        "manual": "手動",
+        "rule": "ルールによる録画"
       },
       "fail": {
         "quota_full": "録画されませんでした：アカウントのストレージがいっぱいでした。",
@@ -11344,7 +11360,8 @@
         "profile": "自分で停止",
         "right_revoked": "権限の取り消し",
         "channel_deleted": "チャンネルの削除",
-        "merged": "同じ録画と統合"
+        "merged": "同じ録画と統合",
+        "skipped": "自分で除外"
       },
       "gaps_other": "欠落{{count, number}}件、合計{{minutes, number}}分",
       "gapAt": "{{from}}〜{{to}}：{{reason}}",
@@ -11373,7 +11390,10 @@
         "kept": "削除するまで保存",
         "title": "保存期間を変更",
         "auto": "期限が過ぎた録画は、設定に従ってSlouchcatが自動で削除します。",
-        "saved": "保存期間を保存しました。"
+        "saved": "保存期間を保存しました。",
+        "keepLast_other": "最新{{count, number}}話を保存",
+        "keepAlways_other": "このエピソードを常に保存（最新{{count, number}}話に数えない）",
+        "daysResting": "このエピソードを常に保存している間は休止中です。"
       },
       "usage": {
         "title": "アカウントのストレージ：{{total}}のうち{{used}}を使用中",
@@ -11466,7 +11486,9 @@
         "noEpg": "このチャンネルには番組情報がありません。代わりに時間を指定して録画してください。",
         "changed": "この録画はその間に変更されました。ダイアログを閉じて、もう一度お試しください。",
         "quotaFull": "アカウントのストレージに空きがありません。録画するには、録画を削除してください。",
-        "storage": "現在、サーバーに録画用のストレージが用意されていません。サーバー管理者が変更できます。"
+        "storage": "現在、サーバーに録画用のストレージが用意されていません。サーバー管理者が変更できます。",
+        "insteadSeries": "代わりにシリーズを録画",
+        "insteadTitle": "代わりにこのタイトルの放送をすべて録画"
       },
       "manual": {
         "title": "手動録画",
@@ -11509,7 +11531,8 @@
         "adjustedText": "時間を調整しました：{{before}}から{{now}}に変更",
         "empty": "予約されている録画はありません。",
         "warned_other": "警告のある予約{{count, number}}件",
-        "warnedBody": "録画の妨げになっている点を確認してください。"
+        "warnedBody": "録画の妨げになっている点を確認してください。",
+        "toProgramme": "番組へ"
       },
       "warnings": {
         "title": "競合と警告",
@@ -11576,7 +11599,222 @@
         "playLabel": "「{{title}}」を再生",
         "deleteLabel": "「{{title}}」を削除"
       },
-      "sizeSoFar": "現在{{size}}"
+      "sizeSoFar": "現在{{size}}",
+      "series": {
+        "stack_other": "{{title}} · {{count, number}}話",
+        "keepAll": "全エピソードを保存",
+        "back": "すべての録画",
+        "size": "シリーズ録画 · {{size}}",
+        "open": "エピソードを表示",
+        "latest": "最新：{{date}}",
+        "newCount_other": "新着 {{count, number}}件"
+      }
+    },
+    "rules": {
+      "skipped": {
+        "no_end": "番組の終了時刻が不明",
+        "already_recorded": "エピソードは録画済み",
+        "already_scheduled": "エピソードは予約済み",
+        "other_channel": "同じ番組がほかのチャンネルで予約済み",
+        "rule_limit": "予約が50件に達している",
+        "by_profile": "自分で除外"
+      },
+      "tabs": "予約録画",
+      "tab": {
+        "upcoming": "予約",
+        "series": "シリーズ",
+        "recurring": "定期"
+      },
+      "kind": {
+        "series": "シリーズ",
+        "recurring": "定期"
+      },
+      "title": "シリーズ",
+      "name": "名前",
+      "filters": "条件",
+      "when": "日時",
+      "counts": "予約済み・録画済み",
+      "caption": {
+        "series": "シリーズ録画",
+        "recurring": "定期録画"
+      },
+      "profileCaption": "{{name}}のシリーズ録画と定期録画",
+      "profileRules_other": "ルール{{count, number}}件",
+      "allChannels": "すべてのチャンネル",
+      "channelGone": "チャンネル削除済み",
+      "keepAll": "すべて保存",
+      "keepLast_other": "{{count, number}}件まで保存",
+      "firstRunOnly": "初回放送のみ",
+      "firstRunOnlyLabel": "初回放送のみ",
+      "firstRun": {
+        "hint": "番組表で再放送と示されている番組は録画しません。この表示がない番組は録画されます。",
+        "locked": "このチャンネルでは、番組表に再放送の表示がありません。"
+      },
+      "recurringTime": "{{days}} {{time}}から{{minutes, number}}分",
+      "scheduled_other": "予約{{count, number}}件",
+      "episodesUnknown": "エピソードを区別できないため、再放送も録画されます。",
+      "state": {
+        "suspended": "休止中：「録画」の権限なし",
+        "channel_gone": "チャンネル削除済み"
+      },
+      "next": "次の予約：{{when}}",
+      "noNext": "番組表に予約なし",
+      "padding": "開始前・終了後マージン",
+      "upcomingTitle": "次の予約",
+      "noUpcoming": "現在、番組表に予約はありません。",
+      "limitReached": "予約はこの後も追加されます。",
+      "skippedTitle": "スキップされた放送",
+      "noSkipped": "スキップされたものはありません。",
+      "skippedLine": "{{what}}：{{reason}}",
+      "editLabel": "変更：「{{title}}」",
+      "endAction": "終了",
+      "endLabel": "終了：「{{title}}」",
+      "readOnly": "このルールは閲覧のみ可能です。",
+      "empty": {
+        "series": "シリーズ録画はありません。",
+        "seriesBody": "番組を開いて「シリーズを録画」を選んでください。",
+        "recurring": "定期録画はありません。"
+      },
+      "origin": {
+        "series": "シリーズ録画「{{name}}」",
+        "recurring": "定期録画「{{name}}」",
+        "ended": {
+          "series": "終了したシリーズ録画から",
+          "recurring": "終了した定期録画から",
+          "rule": "終了したルールから"
+        }
+      },
+      "weekdays": {
+        "label": "曜日",
+        "hint": "選択しない場合は毎日です。番組が始まる日が基準になります。",
+        "daily": "毎日",
+        "range": "{{from}}〜{{to}}",
+        "none": "曜日を1つ以上選んでください。"
+      },
+      "window": {
+        "label": "時間枠",
+        "hint": "番組の開始時刻が基準です。深夜0時をまたぐ設定もできます。",
+        "any": "いつでも",
+        "between": "特定の時間帯のみ",
+        "from": "開始",
+        "to": "終了",
+        "invalid": "時間枠には異なる2つの時刻を選んでください。"
+      },
+      "keep": {
+        "label": "保存",
+        "all": "すべて",
+        "allEpisodes": "すべてのエピソード",
+        "last_other": "最新{{count, number}}件",
+        "hint": "新しい録画が完了すると、Slouchcatは最も古い録画（番組の開始時刻順）を削除します。失敗した録画は数えません。",
+        "drops_other": "保存すると、古い録画{{count, number}}件が削除されます。"
+      },
+      "preview": {
+        "title": "今後の予定",
+        "empty": {
+          "series": "現在、番組表に該当する放送はありません。シリーズ録画は新しい予約を待ちます。",
+          "recurring": "今後14日間に予約はありません。"
+        },
+        "more_other": "ほか{{count, number}}件",
+        "size": "録画1件あたり約{{size}}"
+      },
+      "warning": {
+        "dst_gap": "予約の1件が夏時間への切り替えにかかっています。02:00〜02:59の録画は03:00に始まります。",
+        "overlap": "予約の1件がほかの録画と時間が重なっています。両方とも録画されます。"
+      },
+      "refused": {
+        "exists": "同じ録画がすでにあります。何も変更していません。",
+        "changed": "この録画はその間に変更されました。ダイアログを閉じて、もう一度お試しください。",
+        "invalid": "入力内容が合っていません。各項目を確認して、もう一度お試しください。"
+      },
+      "series": {
+        "title": "シリーズを録画",
+        "changeTitle": "シリーズ録画を変更",
+        "from": "元の番組：{{title}}、{{when}}、{{channel}}",
+        "sameTitle": "Slouchcatは「{{title}}」というタイトルの番組をすべて録画します。",
+        "channels": "チャンネル",
+        "oneChannel": "この番組のチャンネルのみ（{{channel}}）",
+        "oneChannelGone": "この番組のチャンネルのみ",
+        "allChannels": "視聴できるすべてのチャンネル",
+        "allChannelsHint": "同じ番組が同じ時間に複数のチャンネルで放送される場合、予約は1件になります。",
+        "found": "検出：{{names}}",
+        "episodes": "エピソード",
+        "episodesKnown": "エピソードを認識します（シーズンとエピソード）。録画済みのエピソードはスキップします。",
+        "episodesUnknown": "エピソードを識別できないため、再放送も録画されます。",
+        "uncertain": "不確かなエピソード情報も使う",
+        "filters": "シリーズの条件",
+        "submit": "シリーズを録画",
+        "end": "シリーズ録画を終了",
+        "saved": "シリーズ録画「{{title}}」を作成しました。",
+        "exists": "シリーズ「{{title}}」はすでに録画しています。",
+        "changed": "シリーズ録画「{{title}}」を保存しました。"
+      },
+      "repeat": {
+        "label": "繰り返し",
+        "once": "1回",
+        "daily": "毎日",
+        "workdays": "月〜金",
+        "weekly": "曜日を指定"
+      },
+      "recurring": {
+        "intro": "チャンネルと時間を指定して、1回または定期的に録画します。",
+        "changeTitle": "定期録画を変更",
+        "duration": "長さ（分）",
+        "durationInvalid": "長さは1〜{{max, number}}分です。",
+        "until": "{{time}}まで",
+        "untilNextDay": "{{time}}まで、翌日に終了",
+        "defaultName": "{{channel}}、{{days}} {{time}}",
+        "untilEnded": "定期録画は終了するまで続きます。予約は14日先まで作成されます。",
+        "dst": "夏時間への切り替え時には02:00〜02:59が存在しないため、この時間帯の録画は03:00に始まります。長さは変わりません。",
+        "incomplete": "チャンネル、開始時刻、曜日、長さを選んでください。",
+        "end": "定期録画を終了",
+        "saved": "定期録画「{{title}}」を作成しました。",
+        "exists": "定期録画「{{title}}」はすでにあります。",
+        "changed": "定期録画「{{title}}」を保存しました。"
+      },
+      "end": {
+        "title": {
+          "series": "シリーズ録画を終了",
+          "recurring": "定期録画を終了"
+        },
+        "question": {
+          "series": "シリーズ録画「{{title}}」を終了しますか？",
+          "recurring": "定期録画「{{title}}」を終了しますか？"
+        },
+        "appointments_other": "予約{{count, number}}件が取り消されます。",
+        "running": "録画中のものは最後まで録画されます。",
+        "recordings_other": "録画{{count, number}}件",
+        "keep": "保存",
+        "delete": "あわせて削除（{{size}}）",
+        "confirm": "終了",
+        "done": {
+          "series": "シリーズ録画「{{title}}」を終了しました。",
+          "recurring": "定期録画「{{title}}」を終了しました。"
+        },
+        "doneDeleted": {
+          "series_other": "シリーズ録画「{{title}}」を終了し、録画{{count, number}}件を削除しました。",
+          "recurring_other": "定期録画「{{title}}」を終了し、録画{{count, number}}件を削除しました。"
+        }
+      },
+      "skip": {
+        "what": "何を取り消しますか？",
+        "one": "この予約だけを除外",
+        "rule": {
+          "series": "シリーズ録画「{{title}}」全体を終了",
+          "recurring": "定期録画「{{title}}」全体を終了"
+        },
+        "done": "この予約は除外され、再び追加されることはありません。"
+      },
+      "episodes": {
+        "action": "履歴を消去",
+        "label": "履歴を消去：「{{title}}」",
+        "hint": "シリーズは録画したエピソードの履歴を消去し、放送があれば再び予約します。",
+        "title": "履歴を消去しますか？",
+        "question": "「{{title}}」で録画済みのエピソードの履歴を消去しますか？",
+        "kept": "録画として残っているエピソードは、削除するまでスキップされたままです。",
+        "confirm": "履歴を消去",
+        "done": "「{{title}}」の履歴を消去しました。"
+      },
+      "profileTitle": "シリーズ録画と定期録画"
     }
   }
 }
