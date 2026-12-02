@@ -127,9 +127,8 @@ class LiveSourceOffScreensTest {
         remote.down()
         remote.assertFocused(s(R.string.live_channels_watchNumber, "2", off.name))
         remote.assertFocused(line)
-        compose.onNodeWithText(shown, useUnmergedTree = true).assertIsDisplayed()
-        // The preview: the word and who can change it in a quiet note, not the sentence of a lock.
-        compose.onNodeWithText(line, useUnmergedTree = true).assertIsDisplayed()
+        // The row and the preview: the word strong and who can change it, in a quiet note, not the sentence of a lock.
+        compose.onAllNodesWithText(shown, useUnmergedTree = true).assertCountEquals(2)
         assertCalm()
         // Switching on stays possible (Z-7c).
         remote.ok()
@@ -197,7 +196,7 @@ class LiveSourceOffScreensTest {
             state = LiveProgramme.State.LIVE, actions = LiveProgrammeAllOfActions(watch = true, remind = false),
         )
         show { ProgrammeMenu(Loadable.Ready(programme), null, false, null, events, now = now) }
-        compose.onNodeWithText(line, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(shown, useUnmergedTree = true).assertIsDisplayed()
         assertCalm()
         assertNothingRuns()
         // «Einschalten» stays and is reached, but the focus starts on «Senderprogramm».
@@ -229,6 +228,31 @@ class LiveSourceOffScreensTest {
         compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText(shown)).assertExists()
         compose.onNode(hasTestTag(LivePlayerKeys.BANNER) and hasText("Sendung 2")).assertDoesNotExist()
         assertCalm()
+    }
+
+    /**
+     * The start of a channel whose sources are off ends as the server ends it (Z-7c): the error picture
+     * says «Ausgeschaltet · …» with the sign of a switch, as the web, never «… nicht erreichbar. Slouchcat
+     * versucht es weiter.», no countdown and no «Erneut versuchen»; «Anderer Sender» has the focus.
+     */
+    @Test
+    fun thePlayerSaysItIsSwitchedOffNotUnreachable() = playerSaysSwitchedOff(com.slouchcat.core.player.LiveError.Unreachable)
+
+    @Test
+    fun aFailedStartSaysItToo() = playerSaysSwitchedOff(com.slouchcat.core.player.LiveError.Failed)
+
+    private fun playerSaysSwitchedOff(error: com.slouchcat.core.player.LiveError) {
+        val ui = LivePlayerUi(list = LiveZapList.All, lists = listOf(LiveZapList.All), zap = channels, all = channels)
+        show { LivePlayerScreen(LiveState(channel = off, list = channels, since = 0, error = error, retryInSeconds = 10), ui, null, PlayerEvents(), autoHide = false, now = { 0L }) }
+        compose.onNode(hasTestTag(LivePlayerKeys.SWITCHED_OFF) and hasText(shown)).assertIsDisplayed()
+        for (text in listOf(s(R.string.live_errors_unreachable, off.name), s(R.string.live_player_retryIn, "10"), s(R.string.live_errors_retry), s(R.string.live_errors_failed))) {
+            compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
+        remote.assertFocused(s(R.string.live_errors_otherChannel))
+        remote.assertEveryControlReachable(androidx.compose.ui.test.hasAnyAncestor(hasTestTag(LivePlayerKeys.ERROR)))
+        assertCalm()
+        // Nothing holds Back: it leaves the player.
+        assertTrue(backLeaves())
     }
 
     /** The sign of a switch («Power», as web and phone) where a missing confirmation has the lock, drawn beside the word. */

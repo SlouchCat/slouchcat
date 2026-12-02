@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -261,7 +262,12 @@ enum class NoteTone { Plain, Warn, Bad }
 
 /** `.tnote`: a framed note with an icon; not focusable (it is read, not used). */
 @Composable
-fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) {
+fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) =
+    TvNote(AnnotatedString(text), modifier, tone, icon, small, iconSize)
+
+/** [TvNote] with styled words (a strong word of a live status, `14` 16 and 18). */
+@Composable
+fun TvNote(text: AnnotatedString, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) {
     val c = SlouchcatTheme.colors
     val frame = when (tone) {
         NoteTone.Plain -> c.frame

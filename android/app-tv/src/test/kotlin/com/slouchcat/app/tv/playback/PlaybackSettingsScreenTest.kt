@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -94,8 +97,36 @@ class PlaybackSettingsScreenTest {
         node.assertIsOn()
         remote.ok()
         assertFalse(asks())
+        // The note of the page stays in sight above the section (review N2).
+        compose.onNodeWithTag(PlaybackKeys.DEVICE_NOTE).assertIsDisplayed()
+        // Off and in focus, frame and knob stand out from the light row (≥ 3:1, WCAG 1.4.11).
+        assertTrue(contrastOfFocusedSwitch() >= 3.0)
         // Back leaves the page: nothing holds it.
         assertTrue(backLeaves())
+    }
+
+    /** Every switch of the page, off and in focus: frame and knob ≥ 3:1 against the light row (review M1). */
+    @Test
+    fun everySwitchOffInFocusStandsOut() {
+        runBlocking { store.update { it.copy(autoplayNext = false, offerSkipIntro = false) } }
+        show(liveTv = true)
+        for (title in listOf(s(R.string.app_playback_autoplay), s(R.string.app_playback_skipIntro), s(R.string.settings_playback_live_askBeforeSwitch))) {
+            repeat(ROWS) { if (!remote.focusedLabel().contains(title)) remote.down() }
+            remote.assertFocused(title)
+            val contrast = contrastOfFocusedSwitch()
+            assertTrue("$title: $contrast", contrast >= 3.0)
+        }
+    }
+
+    /** The contrast between the darkest and the lightest pixel of the focused switch's track. */
+    private fun contrastOfFocusedSwitch(): Double {
+        val track = compose.onNode(hasTestTag(PlaybackKeys.SWITCH_TRACK) and hasAnyAncestor(androidx.compose.ui.test.isFocused()), useUnmergedTree = true)
+        val bitmap = track.captureToImage().asAndroidBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        fun channel(v: Int): Double = (v / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        fun luminance(p: Int) = 0.2126 * channel(p shr 16 and 0xFF) + 0.7152 * channel(p shr 8 and 0xFF) + 0.0722 * channel(p and 0xFF)
+        val l = pixels.map(::luminance)
+        return (l.max() + 0.05) / (l.min() + 0.05)
     }
 
     @Test

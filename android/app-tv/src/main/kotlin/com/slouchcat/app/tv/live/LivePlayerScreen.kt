@@ -186,6 +186,9 @@ interface LivePlayerEvents {
 
 /** Focus keys and test tags of the live player. */
 object LivePlayerKeys {
+    /** The words «Ausgeschaltet · …» of the error picture of a channel whose sources are off. */
+    const val SWITCHED_OFF = "live-switched-off"
+
     /** The picture: holds the focus while nothing else shows, so the remote's keys arrive. */
     const val SURFACE = "live-surface"
     const val PREVIOUS = "live-previous"
@@ -290,6 +293,8 @@ fun LivePlayerScreen(
     // Where the focus belongs while nothing is open: the picture, or the first button of the error picture.
     val start = when {
         error == null -> LivePlayerKeys.SURFACE
+        // A channel whose sources are off: trying again does not help, «Anderer Sender» first.
+        switchedOff(channel, error) -> LivePlayerKeys.OTHER
         error in RETRYABLE -> LivePlayerKeys.RETRY
         error in LIMITS || error == LiveError.RightRevoked -> LivePlayerKeys.LEAVE
         // Not allowed, source refused, gone, not playable: «Anderer Sender» first.
@@ -1000,6 +1005,9 @@ private fun ErrorPicture(
 ) {
     val c = SlouchcatTheme.colors
     val name = channel?.name.orEmpty()
+    // The start of a channel whose sources are off ends as the server ends it (Z-7c): the picture says
+    // the words of the channel's state, as the web (`14` 18), not «… versucht es weiter».
+    val off = switchedOff(channel, error)
     val text = when (error) {
         LiveError.Unreachable -> stringResource(R.string.live_errors_unreachable, name)
         LiveError.NotPermitted -> stringResource(R.string.live_errors_notPermitted)
@@ -1032,8 +1040,20 @@ private fun ErrorPicture(
         }
         if (title != null) Text(title, style = TvType.largeStrong, color = c.tx)
         if (error == LiveError.NotPermitted) TvIcon(SlouchcatIcon.Lock, TvDimens.Browse.Icon, tint = c.tx2)
-        Text(text, style = TvType.large, color = c.tx2, textAlign = TextAlign.Center)
-        if (retryIn != null && error == LiveError.Unreachable) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
+        if (off) {
+            val status = LiveChannelStatus.SourceOff
+            TvIcon(status.icon, TvDimens.Browse.Icon, tint = c.tx2)
+            Text(
+                blockedText(status),
+                style = TvType.large,
+                color = c.tx2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(LivePlayerKeys.SWITCHED_OFF),
+            )
+        } else {
+            Text(text, style = TvType.large, color = c.tx2, textAlign = TextAlign.Center)
+        }
+        if (retryIn != null && error == LiveError.Unreachable && !off) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             val retry = @Composable { primary: Boolean ->
                 TvButton(stringResource(R.string.live_errors_retry), onClick = events::onRetry, icon = SlouchcatIcon.Refresh.vector, kind = if (primary) TvButtonKind.Primary else TvButtonKind.Standard, modifier = Modifier.focusKey(focus, LivePlayerKeys.RETRY).testTag(LivePlayerKeys.RETRY))
@@ -1042,7 +1062,9 @@ private fun ErrorPicture(
                 TvButton(stringResource(R.string.live_errors_otherChannel), onClick = onOther, icon = SlouchcatIcon.List.vector, kind = if (primary) TvButtonKind.Primary else TvButtonKind.Standard, modifier = Modifier.focusKey(focus, LivePlayerKeys.OTHER).testTag(LivePlayerKeys.OTHER))
             }
             when (error) {
-                LiveError.Unreachable, LiveError.Failed -> {
+                LiveError.Unreachable, LiveError.Failed -> if (off) {
+                    other(true)
+                } else {
                     retry(true)
                     other(false)
                 }
@@ -1147,6 +1169,10 @@ private fun RecordingMenu(recording: com.slouchcat.core.api.generated.models.Liv
 }
 
 private const val RECORD_TICK_MS = 1_000L
+
+/** A start that failed on a channel whose sources are all turned off (contract 1.54.0, `source_off`). */
+private fun switchedOff(channel: LiveChannel?, error: LiveError?): Boolean =
+    channel?.status == LiveChannelStatus.SourceOff && (error == LiveError.Unreachable || error == LiveError.Failed)
 
 /** The errors whose first button is «Erneut versuchen». */
 private val RETRYABLE = setOf(LiveError.Unreachable, LiveError.Failed, LiveError.Busy, LiveError.Network)

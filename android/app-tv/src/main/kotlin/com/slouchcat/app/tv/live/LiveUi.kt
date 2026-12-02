@@ -26,8 +26,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -195,10 +196,18 @@ val LiveChannelStatus.icon: SlouchcatIcon
 
 /**
  * The logo and the picture of [channel] greyed out while its sources are turned off (`14` 18, Z-7b,
- * Marco: «ausgegraut»): without colour, as the web, and dimmed by the token `tv.opacity.disabled`.
+ * Marco: «ausgegraut»): as the web's `StationLogo` and the phone, without colour (`grayscale(1)`) and
+ * under the scrim of the tokens (`--sc-color-scrim-medium`).
  */
 fun Modifier.greyedWhileOff(channel: LiveChannel): Modifier =
-    if (channel.status == LiveChannelStatus.SourceOff) alpha(TvMotion.disabled).desaturated() else this
+    if (channel.status == LiveChannelStatus.SourceOff) {
+        desaturated().drawWithContent {
+            drawContent()
+            drawRect(SlouchcatTokens.Color.Scrim.Medium)
+        }
+    } else {
+        this
+    }
 
 /**
  * The second line of a channel as a screen reader says it: «Gestört · Gerade nicht erreichbar» or
@@ -436,16 +445,22 @@ fun BlockedLine(status: LiveChannelStatus, modifier: Modifier = Modifier, ink: C
         Box(Modifier.height(with(LocalDensity.current) { TvType.small.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
             TvIcon(status.icon, TvDimens.Browse.Icon, tint = ink ?: c.tx2)
         }
-        val word = statusWord(status)
-        val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(status)
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = ink ?: c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
-                append(rest)
-            },
-            style = TvType.small,
-            color = ink ?: c.tx2,
-        )
+        Text(blockedText(status, ink), style = TvType.small, color = ink ?: c.tx2)
+    }
+}
+
+/**
+ * The words of a status that [blocks], as one running text: the word strong («Ausgeschaltet»), then
+ * «· Gilt für alle Profile. …»; the dot never begins a line. [ink] as in [StateLine].
+ */
+@Composable
+fun blockedText(status: LiveChannelStatus, ink: Color? = null): AnnotatedString {
+    val c = SlouchcatTheme.colors
+    val word = statusWord(status)
+    val rest = stringResource(R.string.format_separator).replaceFirst(' ', NO_BREAK_SPACE) + statusText(status)
+    return buildAnnotatedString {
+        withStyle(SpanStyle(color = ink ?: c.tx, fontWeight = FontWeight.SemiBold)) { append(word) }
+        append(rest)
     }
 }
 
@@ -476,7 +491,7 @@ fun StatusNote(channel: LiveChannel, modifier: Modifier = Modifier, status: Live
         LiveChannelStatus.Disturbed -> TvNote(stringResource(R.string.live_errors_unreachable, channel.name), modifier, tone = NoteTone.Warn, small = true)
         LiveChannelStatus.NotPermitted -> TvNote(stringResource(R.string.live_errors_notPermitted), modifier, icon = status.icon.vector, small = true, iconSize = TvDimens.Browse.Icon)
         // No lock: nothing to confirm, the administrator turned the source off.
-        LiveChannelStatus.SourceOff -> TvNote(statusLine(status), modifier, icon = status.icon.vector, small = true, iconSize = TvDimens.Browse.Icon)
+        LiveChannelStatus.SourceOff -> TvNote(blockedText(status), modifier, icon = status.icon.vector, small = true, iconSize = TvDimens.Browse.Icon)
         null -> Unit
     }
 }
