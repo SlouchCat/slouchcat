@@ -390,6 +390,9 @@ test('LS-11: an appointment of a series is left out and does not come back (AK-L
   // The title follows the choice (design review M3).
   await dialog.getByText('Ganze Serienaufnahme «Testserie Beta» beenden', { exact: true }).click();
   const whole = page.getByRole('dialog', { name: 'Serienaufnahme beenden' });
+  // The question follows as well: no longer «Aufnahme … nicht machen?» (re-check 1).
+  await expect(whole.getByText('Serienaufnahme «Testserie Beta» beenden?')).toBeVisible();
+  await expect(whole.getByText(/nicht machen\?/)).toHaveCount(0);
   await expect(whole.getByText(/1 geplanter Termin entfällt\./)).toBeVisible();
   await expect(whole.getByRole('button', { name: 'Beenden' })).toBeVisible();
   await whole.getByText('Nur diesen Termin auslassen', { exact: true }).click();
@@ -610,4 +613,28 @@ test('LD-02: «Behalten», «Vorlauf» and «Nachlauf» stay in one row, the hin
     expect(Math.abs(top - after[0])).toBeLessThan(2);
     expect(Math.abs(top - before[index])).toBeLessThan(2);
   }
+});
+
+test('LS-11: an opened rule stays open when the width crosses 768 px (table and cards)', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubRules(page);
+  await page.goto('/live/scheduled?tab=series');
+  const beta = page.getByRole('button', { name: /^Testserie Beta/ });
+  await beta.click();
+  await expect(beta).toHaveAttribute('aria-expanded', 'true');
+  // A phone: the card of the rule has its details open.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.getByRole('list', { name: 'Serienaufnahmen' });
+  await expect(cards).toBeVisible();
+  await expect(cards.locator('details').first()).toHaveAttribute('open', '');
+  await expect(cards.locator('details').nth(1)).not.toHaveAttribute('open', '');
+  await expect(cards.getByRole('heading', { name: 'Nächste Termine' })).toBeVisible();
+  // Closed on the phone, it is closed in the table again.
+  await cards.getByText('Details', { exact: true }).first().click();
+  await expect(cards.locator('details').first()).not.toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(beta).toHaveAttribute('aria-expanded', 'false');
 });

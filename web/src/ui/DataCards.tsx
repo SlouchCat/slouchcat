@@ -15,6 +15,12 @@ interface DataCardsProps<T> {
    */
   detail?: (row: T) => ReactNode;
   detailLabel?: string;
+  /**
+   * The open details when the page holds them (the same set as `DataTableExpand.expandedKeys`,
+   * so a row stays open when the page switches between table and cards); uncontrolled without.
+   */
+  expandedKeys?: ReadonlySet<string>;
+  onExpandedChange?: (key: string, expanded: boolean) => void;
 }
 
 /**
@@ -32,6 +38,8 @@ export function DataCards<T>({
   rowKey,
   detail,
   detailLabel,
+  expandedKeys,
+  onExpandedChange,
 }: DataCardsProps<T>) {
   return (
     <ul className={styles.cards} aria-label={label}>
@@ -54,8 +62,21 @@ export function DataCards<T>({
             ),
           )}
           {detail && (
-            <details className={styles.detail}>
-              <summary className={styles.summary}>{detailLabel}</summary>
+            <details
+              className={styles.detail}
+              {...(expandedKeys && { open: expandedKeys.has(rowKey(row)) })}
+            >
+              <summary
+                className={styles.summary}
+                onClick={(event) => {
+                  // Held by the page: the page opens and closes it (Enter and Space click too).
+                  if (!expandedKeys) return;
+                  event.preventDefault();
+                  onExpandedChange?.(rowKey(row), !expandedKeys.has(rowKey(row)));
+                }}
+              >
+                {detailLabel}
+              </summary>
               {detail(row)}
             </details>
           )}

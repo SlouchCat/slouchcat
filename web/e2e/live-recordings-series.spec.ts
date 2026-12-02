@@ -451,6 +451,10 @@ test('LS-08: a series is one stack, Enter opens its episodes in `?series=`, Back
   await expect(stack.getByText('2 neu', { exact: true })).toBeVisible();
   await expect(stack.getByText('Unvollständig', { exact: true })).toBeVisible();
   await expect(stack).toContainText('2 Testkanal 2');
+  // The edge of a stack behind its picture (mockup vbr-stk).
+  expect(
+    await stack.evaluate((element) => getComputedStyle(element.closest('li')!, '::before').content),
+  ).not.toBe('none');
   // Its logo as the channel has it (`channelLogo` with a hash).
   // The stub answers the picture with 404, so the card falls back to the initials afterwards;
   // what counts is that it asked for the logo of the newest recording's channel.
@@ -488,6 +492,16 @@ test('LS-08: a series is one stack, Enter opens its episodes in `?series=`, Back
   for (const name of ['Folge Eins', 'Folge Zwei', 'Folge Drei']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   }
+  // The episodes of a stack name the episode, not the series again before it: on a phone the
+  // title is not cut (re-check 3).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const first = page.getByRole('link', { name: /Folge Eins/ }).getByText('Folge Eins', {
+    exact: true,
+  });
+  await expect(first).toBeVisible();
+  expect(await first.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(page.getByText(/Testserie Beta · «Folge/)).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByRole('link', { name: /Testsendung Epsilon/ })).toHaveCount(0);
   expect(server.calls.some((call) => call.url.includes(`ruleId=${BETA}`))).toBe(true);
 

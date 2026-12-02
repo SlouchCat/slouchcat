@@ -188,3 +188,21 @@
     color: var(--sc-accent);
   }
 }
+
+/* LS-08: the edge of a stack behind its picture, as in the mockup (vbr-stk): a second card a
+   little narrower and higher, so a stack reads as several recordings. */
+.stackCell {
+  position: relative;
+  isolation: isolate;
+}
+
+.stackCell::before {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: calc(-1 * var(--sc-space-2));
+  inset-inline: var(--sc-space-3);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-3);
+  content: '';
+}

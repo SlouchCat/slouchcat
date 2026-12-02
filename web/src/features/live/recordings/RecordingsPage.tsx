@@ -220,7 +220,9 @@ export function RecordingsPage() {
     return (
       <li key={row.id} className={liveStyles.cell}>
         <ProgrammeCard
-          title={fullTitle(t, row)}
+          // In the episodes of a stack (`?series=`) the heading names the series: a card shows
+          // its episode, not the series title again before it (cut on a phone otherwise).
+          title={series && row.ruleId === series && row.subtitle ? row.subtitle : fullTitle(t, row)}
           channel={{ name: row.channelName, number: row.channelNumber }}
           time={time}
           imageUrl={programmeImage(row.image, 'w640')}
@@ -280,7 +282,7 @@ export function RecordingsPage() {
           ? t('live.recordings.series.keepAll')
           : keepOf(entry.ruleId);
     return (
-      <li key={`series-${entry.ruleId}`} className={liveStyles.cell}>
+      <li key={`series-${entry.ruleId}`} className={`${liveStyles.cell} ${styles.stackCell}`}>
         <ProgrammeCard
           title={t('live.recordings.series.stack', { title: entry.title, count: entry.count })}
           channel={{

@@ -190,11 +190,14 @@ export function useRuleDialogs() {
           )}
           {target.kind === 'appointment' && (
             <>
+              {/* The question follows the choice: the one appointment or the whole rule. */}
               <p>
-                {t('live.recordings.delete.appointment', {
-                  title: target.row.title,
-                  when: target.when,
-                })}
+                {whole
+                  ? t(`live.rules.end.question.${kind}`, { title: name })
+                  : t('live.recordings.delete.appointment', {
+                      title: target.row.title,
+                      when: target.when,
+                    })}
               </p>
               <RadioGroup
                 label={t('live.rules.skip.what')}

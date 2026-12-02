@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
@@ -250,6 +251,16 @@ export function RuleTable({
         ]
       : []),
   ];
+  // The open rules live here, not in the table or the cards: a rule stays open when the width
+  // crosses 768 px and the page switches between them.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const onExpandedChange = (key: string, open: boolean) =>
+    setExpanded((before) => {
+      const next = new Set(before);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const details = (rule: LiveRule) => (
     <RuleDetails
       rule={rule}
@@ -266,7 +277,7 @@ export function RuleTable({
       columns={columns}
       rows={rules}
       rowKey={(rule) => rule.id}
-      expand={{ render: details }}
+      expand={{ render: details, expandedKeys: expanded, onExpandedChange }}
     />
   ) : (
     <DataCards
@@ -276,6 +287,8 @@ export function RuleTable({
       rowKey={(rule) => rule.id}
       detail={details}
       detailLabel={t('live.recordings.details')}
+      expandedKeys={expanded}
+      onExpandedChange={onExpandedChange}
     />
   );
 }
