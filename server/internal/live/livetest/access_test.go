@@ -42,9 +42,11 @@ func TestAccessRejectNext(t *testing.T) {
 	if st := s.AccessStats("acc"); st.Admitted != 2 || st.Rejected != 2 || st.MaxOpen != 1 {
 		t.Errorf("access stats %+v", st)
 	}
-	// Another status, and a refusal by closing before the first byte.
-	s.SetAccess("acc", Access{Mode: RejectNext, Code: http.StatusTooManyRequests})
+	// Another status, and a refusal by closing before the first byte. The server may free the
+	// place of the second stream before or after the new rule: wait for it and its release delay.
 	eventually(t, "the place to free", func() bool { return s.AccessStats("acc").Open == 0 })
+	time.Sleep(350 * time.Millisecond)
+	s.SetAccess("acc", Access{Mode: RejectNext, Code: http.StatusTooManyRequests})
 	held := openStream(t, s.URL("/ts/a"))
 	if code := status(t, s.URL("/ts/b")); code != http.StatusTooManyRequests {
 		t.Errorf("code 429: got %d", code)

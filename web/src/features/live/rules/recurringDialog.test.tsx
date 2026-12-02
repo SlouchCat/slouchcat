@@ -13,7 +13,8 @@ import type { LiveRule } from './api';
 // change of a recurring rule offers no «einmal» and sends `updatedAt`.
 
 const MINUTE = 60_000;
-const start = new Date('2026-11-30T19:30:00+01:00').getTime();
+// 19:30 in the zone of the test run (CI runs in UTC): the form shows the start in the browser's zone.
+const start = new Date(2026, 10, 30, 19, 30).getTime();
 
 const channels = () =>
   json({
