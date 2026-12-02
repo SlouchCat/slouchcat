@@ -23,6 +23,9 @@ export const STATUS_DOT = {
   new: 'active',
   // Waits for «Ziele im Heimnetz», no outage (contract 1.50.0).
   not_permitted: 'warning',
+  // Every present stream belongs to a source that is off (contract 1.54.0): switched off on
+  // purpose like «Inaktiv», no outage.
+  source_off: 'pending',
 } as const satisfies Record<AdminLiveChannelStatus, string>;
 
 /** The dot of a receiver's state (LA-12 «Empfang»; «zurückgestellt» since stage 3). */

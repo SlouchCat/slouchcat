@@ -693,6 +693,8 @@ function ChannelsContent() {
                           : []),
                         'new',
                         'missing',
+                        // Channels whose every source is off (contract 1.54.0); quiet, on purpose.
+                        ...((counts.byStatus.source_off ?? 0) > 0 ? (['source_off'] as const) : []),
                       ] as const
                     ).map((status) => ({
                       key: status,

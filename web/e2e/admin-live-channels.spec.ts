@@ -228,3 +228,53 @@ test('at 768 px the name of a channel stays out of «Land · Sprache»', async (
   });
   expect(gap).toBeGreaterThan(0);
 });
+
+test('«Quelle ausgeschaltet»: its number, the filter in the address and the editor @keyboard', async ({
+  page,
+}) => {
+  // Seventh addendum to question 37, point 7 (contract 1.54.0): every stream of channel 3 belongs
+  // to a source that is off.
+  const off = { ...channelRow(3), status: 'source_off' as const };
+  const calls = await stubLive(page, (method, path, url) => {
+    if (method === 'GET' && path === '/sources') return sources;
+    if (method === 'GET' && path === '/channels') {
+      const only = url.searchParams.get('status') === 'source_off';
+      return {
+        items: only ? [off] : [channelRow(1), channelRow(2), off],
+        total: only ? 1 : 3,
+        offset: 0,
+        counts: { active: 3, total: 3, byStatus: { source_off: 1 } },
+      };
+    }
+    if (method === 'GET' && path === '/channels/3') return { ...channel(3), status: 'source_off' };
+    return undefined;
+  });
+  await page.goto('/admin/live/channels');
+  await expect(page.getByRole('group', { name: 'Sender in Zahlen' })).toContainText(
+    'Quelle ausgeschaltet',
+  );
+  const table = page.getByRole('table', { name: 'Sender von Live-TV' });
+  await expect(table.getByRole('row', { name: /Testkanal 3\b/ })).toContainText(
+    'Quelle ausgeschaltet',
+  );
+  // The filter «Zustand» by keyboard: the value is in the address and in the request.
+  const status = page.getByLabel('Zustand');
+  await resetFocus(page);
+  await tabTo(page, status, 60);
+  await expectVisibleFocus(page);
+  await status.selectOption('source_off');
+  await expect(page).toHaveURL(/status=source_off/);
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+  expect(calls.some((call) => call.url.includes('status=source_off'))).toBe(true);
+  await expect(
+    page.getByRole('button', { name: 'Filter Quelle ausgeschaltet entfernen' }),
+  ).toBeVisible();
+  // The editor names the state in its head (LA-06).
+  await table.getByRole('link', { name: 'Testkanal 3', exact: true }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Testkanal 3' });
+  await expect(dialog).toContainText('Quelle ausgeschaltet');
+  await dialog.getByRole('button', { name: 'Sender schliessen' }).press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 120);
+});
