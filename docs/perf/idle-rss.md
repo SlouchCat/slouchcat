@@ -25,8 +25,9 @@ Lauf 46957027908: 94,6 MB). Gestreut hat nur `RssAnon` (27 bis 62 MB), `RssFile`
 
 ## Änderung
 
-`debug.FreeOSMemory()` einmal nach «listening» in `serve` (`server/cmd/slouchcat/main.go`): ein GC
-und das sofortige Zurückgeben. Kosten: wenige Millisekunden, einmal je Start.
+`debug.FreeOSMemory()` einmal nach «listening» in `serveUntilSignal` (`server/cmd/slouchcat/main.go`): ein GC
+und das sofortige Zurückgeben. Kosten: geschätzt wenige Millisekunden (nicht gemessen), einmal je Start; der
+Server bedient Anfragen dabei schon, weil `srv.Serve` vorher in einer eigenen Goroutine läuft.
 
 ## Messung (lokal, Image aus demselben Stand, 8 Läufe je Variante, `measure-healthy.sh`)
 
@@ -36,3 +37,5 @@ und das sofortige Zurückgeben. Kosten: wenige Millisekunden, einmal je Start.
 | nachher | 58,4 bis 60,6 MB | 27,4 bis 28,6 MB |
 
 Der Rest (RssFile 33 MB, RssAnon 28 MB) ist der Dauerzustand des leeren Servers.
+
+Auf dem CI-Läufer (PR #266, Lauf 46966899367): 59,5 MB, `RssAnon` 26,3 MB.
