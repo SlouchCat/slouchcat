@@ -12360,7 +12360,8 @@
         "keepLast_other": "Conserver les {{count, number}} derniers épisodes",
         "keepAlways_one": "Toujours conserver cet épisode (non compté dans la limite de {{count, number}})",
         "keepAlways_many": "Toujours conserver cet épisode (non compté dans les {{count, number}} derniers)",
-        "keepAlways_other": "Toujours conserver cet épisode (non compté dans les {{count, number}} derniers)"
+        "keepAlways_other": "Toujours conserver cet épisode (non compté dans les {{count, number}} derniers)",
+        "daysResting": "Suspendue tant que cet épisode est toujours conservé."
       },
       "usage": {
         "title": "Stockage du compte : {{used}} utilisés sur {{total}}",
@@ -12514,7 +12515,8 @@
         "warned_one": "{{count, number}} programmation avec avertissements",
         "warned_many": "{{count, number}} de programmations avec avertissements",
         "warned_other": "{{count, number}} programmations avec avertissements",
-        "warnedBody": "Voyez ce qui fait obstacle à un enregistrement."
+        "warnedBody": "Voyez ce qui fait obstacle à un enregistrement.",
+        "toProgramme": "Vers l’émission"
       },
       "warnings": {
         "title": "Conflits et avertissements",
@@ -12591,7 +12593,9 @@
         "stack_many": "{{title}} · {{count, number}} d’épisodes",
         "stack_other": "{{title}} · {{count, number}} épisodes",
         "keepAll": "Tous les épisodes conservés",
-        "back": "Tous les enregistrements"
+        "back": "Tous les enregistrements",
+        "size": "Enregistrement de série · {{size}}",
+        "open": "Voir les épisodes"
       }
     },
     "rules": {
@@ -12615,7 +12619,7 @@
       },
       "title": "Série",
       "name": "Nom",
-      "filters": "Filtres",
+      "filters": "Restrictions",
       "when": "Quand",
       "counts": "Programmés et enregistrés",
       "caption": {
@@ -12647,8 +12651,8 @@
         "suspended": "Suspendue : pas de droit « Enregistrements »",
         "channel_gone": "Chaîne supprimée"
       },
-      "next": "Prochaine programmation {{when}}",
-      "noNext": "Aucune programmation dans le guide",
+      "next": "prochaine programmation {{when}}",
+      "noNext": "aucune programmation dans le guide",
       "padding": "Marges avant et après",
       "upcomingTitle": "Prochaines programmations",
       "noUpcoming": "Aucune programmation dans le guide pour le moment.",
@@ -12694,7 +12698,7 @@
         "label": "Conserver",
         "all": "tous",
         "allEpisodes": "tous les épisodes",
-        "last_one": "le dernier ({{count, number}})",
+        "last_one": "le dernier enregistrement ({{count, number}})",
         "last_many": "les {{count, number}} derniers",
         "last_other": "les {{count, number}} derniers",
         "hint": "Quand un nouvel enregistrement est terminé, Slouchcat supprime le plus ancien (selon le début de l’émission). Les enregistrements échoués ne comptent pas.",
@@ -12737,7 +12741,7 @@
         "episodesKnown": "Les épisodes sont reconnus (saison et épisode). Ceux déjà enregistrés sont ignorés.",
         "episodesUnknown": "Les épisodes ne peuvent pas être identifiés : les rediffusions sont aussi enregistrées.",
         "uncertain": "Utiliser aussi les indications d’épisode incertaines",
-        "filters": "Filtres de la série",
+        "filters": "Restrictions de la série",
         "submit": "Enregistrer la série",
         "end": "Terminer l’enregistrement de série",
         "saved": "Enregistrement de série « {{title}} » créé.",
@@ -12810,14 +12814,15 @@
       },
       "episodes": {
         "action": "Vider la mémoire",
-        "label": "Vider la mémoire de « {{title}} »",
+        "label": "Vider la mémoire : « {{title}} »",
         "hint": "La série oublie quels épisodes elle a enregistrés et les programme de nouveau là où ils sont diffusés.",
         "title": "Vider la mémoire ?",
         "question": "Oublier quels épisodes de « {{title}} » sont déjà enregistrés ?",
         "kept": "Les épisodes que vous avez encore en enregistrement restent ignorés jusqu’à ce que vous les supprimiez.",
         "confirm": "Vider la mémoire",
         "done": "La mémoire de « {{title}} » est vide."
-      }
+      },
+      "profileTitle": "Séries et enregistrements récurrents"
     }
   }
 }

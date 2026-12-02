@@ -11879,7 +11879,8 @@
         "auto": "Abgelaufene Aufnahmen löscht Slouchcat automatisch, weil du es so eingestellt hast.",
         "saved": "Aufbewahrung gespeichert.",
         "keepAlways_one": "Diese Folge immer behalten (zählt nicht zur letzten Folge)",
-        "keepAlways_other": "Diese Folge immer behalten (zählt nicht zu den {{count, number}})"
+        "keepAlways_other": "Diese Folge immer behalten (zählt nicht zu den {{count, number}})",
+        "daysResting": "Ruht, solange diese Folge immer behalten wird."
       },
       "usage": {
         "title": "Speicher des Kontos: {{used}} von {{total}} belegt",
@@ -12025,7 +12026,8 @@
         "empty": "Keine Aufnahmen geplant.",
         "warned_one": "{{count, number}} Termin mit Warnungen",
         "warned_other": "{{count, number}} Termine mit Warnungen",
-        "warnedBody": "Sieh nach, was einer Aufnahme im Weg steht."
+        "warnedBody": "Sieh nach, was einer Aufnahme im Weg steht.",
+        "toProgramme": "Zur Sendung"
       },
       "warnings": {
         "title": "Konflikte und Warnungen",
@@ -12099,7 +12101,9 @@
         "stack_one": "{{title}} · {{count, number}} Folge",
         "stack_other": "{{title}} · {{count, number}} Folgen",
         "keepAll": "Alle Folgen behalten",
-        "back": "Alle Aufnahmen"
+        "back": "Alle Aufnahmen",
+        "size": "Serienaufnahme · {{size}}",
+        "open": "Folgen ansehen"
       }
     },
     "rules": {
@@ -12152,8 +12156,8 @@
         "suspended": "Ruht: kein Recht «Aufnahmen»",
         "channel_gone": "Sender gelöscht"
       },
-      "next": "Nächster Termin {{when}}",
-      "noNext": "Kein Termin im Programm",
+      "next": "nächster Termin {{when}}",
+      "noNext": "kein Termin im Programm",
       "padding": "Vor- und Nachlauf",
       "upcomingTitle": "Nächste Termine",
       "noUpcoming": "Gerade kein Termin im Programm.",
@@ -12199,7 +12203,7 @@
         "label": "Behalten",
         "all": "alle",
         "allEpisodes": "alle Folgen",
-        "last_one": "die letzte",
+        "last_one": "die letzte Aufnahme",
         "last_other": "die letzten {{count, number}}",
         "hint": "Ist eine neue Aufnahme fertig, löscht Slouchcat die älteste (nach Sendebeginn). Fehlgeschlagene zählen nicht.",
         "drops_one": "Nach dem Speichern wird {{count, number}} ältere Aufnahme gelöscht.",
@@ -12308,14 +12312,15 @@
       },
       "episodes": {
         "action": "Gedächtnis leeren",
-        "label": "Gedächtnis von «{{title}}» leeren",
+        "label": "Gedächtnis leeren für «{{title}}»",
         "hint": "Die Serie vergisst, welche Folgen sie aufgenommen hat, und plant sie wieder, wo sie laufen.",
         "title": "Gedächtnis leeren?",
         "question": "Soll «{{title}}» vergessen, welche Folgen schon aufgenommen sind?",
         "kept": "Folgen, die du noch als Aufnahme hast, bleiben übersprungen, bis du sie löschst.",
         "confirm": "Gedächtnis leeren",
         "done": "Das Gedächtnis von «{{title}}» ist leer."
-      }
+      },
+      "profileTitle": "Serien und wiederkehrende Aufnahmen"
     }
   }
 }

@@ -1405,7 +1405,7 @@
         }
       },
       "episodes": {
-        "label": "Gedächtnis von „{{title}}“ leeren",
+        "label": "Gedächtnis leeren für „{{title}}“",
         "question": "Soll „{{title}}“ vergessen, welche Folgen schon aufgenommen sind?",
         "done": "Das Gedächtnis von „{{title}}“ ist leer."
       }

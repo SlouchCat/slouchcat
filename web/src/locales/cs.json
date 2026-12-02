@@ -12844,7 +12844,8 @@
         "keepAlways_one": "Tento díl uchovat vždy (nepočítá se jako poslední díl)",
         "keepAlways_few": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
         "keepAlways_many": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
-        "keepAlways_other": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})"
+        "keepAlways_other": "Tento díl uchovat vždy (nepočítá se do posledních {{count, number}})",
+        "daysResting": "Pozastaveno, dokud se tento díl uchovává napořád."
       },
       "usage": {
         "title": "Úložiště účtu: využito {{used}} z {{total}}",
@@ -13006,7 +13007,8 @@
         "warned_few": "{{count, number}} termíny s varováním",
         "warned_many": "{{count, number}} termínu s varováním",
         "warned_other": "{{count, number}} termínů s varováním",
-        "warnedBody": "Podívejte se, co nahrávání brání."
+        "warnedBody": "Podívejte se, co nahrávání brání.",
+        "toProgramme": "K pořadu"
       },
       "warnings": {
         "title": "Konflikty a varování",
@@ -13086,7 +13088,9 @@
         "stack_many": "{{title}} · {{count, number}} dílu",
         "stack_other": "{{title}} · {{count, number}} dílů",
         "keepAll": "Uchovat všechny díly",
-        "back": "Všechny nahrávky"
+        "back": "Všechny nahrávky",
+        "size": "Nahrávání seriálu · {{size}}",
+        "open": "Zobrazit díly"
       }
     },
     "rules": {
@@ -13145,8 +13149,8 @@
         "suspended": "Pozastaveno: chybí oprávnění „Nahrávky“",
         "channel_gone": "Kanál smazán"
       },
-      "next": "Další termín {{when}}",
-      "noNext": "V programu není žádný termín",
+      "next": "další termín {{when}}",
+      "noNext": "v programu není žádný termín",
       "padding": "Předstih a přesah",
       "upcomingTitle": "Další termíny",
       "noUpcoming": "V programu teď není žádný termín.",
@@ -13315,14 +13319,15 @@
       },
       "episodes": {
         "action": "Vymazat paměť",
-        "label": "Vymazat paměť seriálu „{{title}}“",
+        "label": "Vymazat paměť: „{{title}}“",
         "hint": "Seriál zapomene, které díly nahrál, a znovu je naplánuje tam, kde se vysílají.",
         "title": "Vymazat paměť?",
         "question": "Má seriál „{{title}}“ zapomenout, které díly jsou už nahrané?",
         "kept": "Díly, které ještě máte jako nahrávku, se dál přeskakují, dokud je nesmažete.",
         "confirm": "Vymazat paměť",
         "done": "Paměť seriálu „{{title}}“ je prázdná."
-      }
+      },
+      "profileTitle": "Seriály a opakovaná nahrávání"
     }
   }
 }

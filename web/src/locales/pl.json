@@ -12844,7 +12844,8 @@
         "keepAlways_one": "Zawsze zachowuj ten odcinek (nie liczy się jako ostatni odcinek)",
         "keepAlways_few": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
         "keepAlways_many": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
-        "keepAlways_other": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})"
+        "keepAlways_other": "Zawsze zachowuj ten odcinek (nie wlicza się do ostatnich {{count, number}})",
+        "daysResting": "Wstrzymane, dopóki ten odcinek jest zawsze zachowywany."
       },
       "usage": {
         "title": "Pamięć konta: użyto {{used}} z {{total}}",
@@ -13006,7 +13007,8 @@
         "warned_few": "{{count, number}} terminy z ostrzeżeniami",
         "warned_many": "{{count, number}} terminów z ostrzeżeniami",
         "warned_other": "{{count, number}} terminu z ostrzeżeniami",
-        "warnedBody": "Sprawdź, co przeszkadza w nagraniu."
+        "warnedBody": "Sprawdź, co przeszkadza w nagraniu.",
+        "toProgramme": "Do audycji"
       },
       "warnings": {
         "title": "Konflikty i ostrzeżenia",
@@ -13086,7 +13088,9 @@
         "stack_many": "{{title}} · {{count, number}} odcinków",
         "stack_other": "{{title}} · {{count, number}} odcinka",
         "keepAll": "Zachowaj wszystkie odcinki",
-        "back": "Wszystkie nagrania"
+        "back": "Wszystkie nagrania",
+        "size": "Nagrywanie serialu · {{size}}",
+        "open": "Pokaż odcinki"
       }
     },
     "rules": {
@@ -13145,8 +13149,8 @@
         "suspended": "Wstrzymane: brak uprawnienia „Nagrania”",
         "channel_gone": "Kanał usunięty"
       },
-      "next": "Następny termin {{when}}",
-      "noNext": "Brak terminu w programie TV",
+      "next": "następny termin {{when}}",
+      "noNext": "brak terminu w programie TV",
       "padding": "Margines przed i po",
       "upcomingTitle": "Następne terminy",
       "noUpcoming": "Obecnie brak terminów w programie TV.",
@@ -13315,14 +13319,15 @@
       },
       "episodes": {
         "action": "Wyczyść pamięć",
-        "label": "Wyczyść pamięć serialu „{{title}}”",
+        "label": "Wyczyść pamięć: „{{title}}”",
         "hint": "Serial zapomina, które odcinki nagrał, i planuje je ponownie, gdy będą emitowane.",
         "title": "Wyczyścić pamięć?",
         "question": "Czy serial „{{title}}” ma zapomnieć, które odcinki są już nagrane?",
         "kept": "Odcinki, które nadal masz jako nagranie, pozostają pomijane, dopóki ich nie usuniesz.",
         "confirm": "Wyczyść pamięć",
         "done": "Wyczyszczono pamięć serialu „{{title}}”."
-      }
+      },
+      "profileTitle": "Seriale i nagrania cykliczne"
     }
   }
 }

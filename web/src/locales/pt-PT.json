@@ -12360,7 +12360,8 @@
         "keepLast_other": "Manter os últimos {{count, number}} episódios",
         "keepAlways_one": "Manter sempre este episódio (não conta como o último episódio)",
         "keepAlways_many": "Manter sempre este episódio (não conta para os últimos {{count, number}})",
-        "keepAlways_other": "Manter sempre este episódio (não conta para os últimos {{count, number}})"
+        "keepAlways_other": "Manter sempre este episódio (não conta para os últimos {{count, number}})",
+        "daysResting": "Suspensa enquanto este episódio for sempre mantido."
       },
       "usage": {
         "title": "Armazenamento da conta: {{used}} de {{total}} utilizados",
@@ -12514,7 +12515,8 @@
         "warned_one": "{{count, number}} agendamento com avisos",
         "warned_many": "{{count, number}} de agendamentos com avisos",
         "warned_other": "{{count, number}} agendamentos com avisos",
-        "warnedBody": "Veja o que impede uma gravação."
+        "warnedBody": "Veja o que impede uma gravação.",
+        "toProgramme": "Ir para o programa"
       },
       "warnings": {
         "title": "Conflitos e avisos",
@@ -12591,7 +12593,9 @@
         "stack_many": "{{title}} · {{count, number}} de episódios",
         "stack_other": "{{title}} · {{count, number}} episódios",
         "keepAll": "Todos os episódios mantidos",
-        "back": "Todas as gravações"
+        "back": "Todas as gravações",
+        "size": "Gravação de série · {{size}}",
+        "open": "Ver episódios"
       }
     },
     "rules": {
@@ -12632,8 +12636,8 @@
       "keepLast_one": "manter {{count, number}}",
       "keepLast_many": "manter {{count, number}}",
       "keepLast_other": "manter {{count, number}}",
-      "firstRunOnly": "só episódios novos",
-      "firstRunOnlyLabel": "Só episódios novos",
+      "firstRunOnly": "só estreias",
+      "firstRunOnlyLabel": "Só estreias",
       "firstRun": {
         "hint": "Omite os programas que o guia marca como repetição. Um programa sem esta indicação é gravado.",
         "locked": "O guia não marca as repetições neste canal."
@@ -12647,8 +12651,8 @@
         "suspended": "Suspensa: sem a permissão «Gravações»",
         "channel_gone": "Canal eliminado"
       },
-      "next": "Próximo agendamento: {{when}}",
-      "noNext": "Nenhum agendamento no guia",
+      "next": "próximo agendamento: {{when}}",
+      "noNext": "nenhum agendamento no guia",
       "padding": "Margens inicial e final",
       "upcomingTitle": "Próximos agendamentos",
       "noUpcoming": "De momento, não há agendamentos no guia.",
@@ -12810,14 +12814,15 @@
       },
       "episodes": {
         "action": "Limpar memória",
-        "label": "Limpar a memória de «{{title}}»",
+        "label": "Limpar memória: «{{title}}»",
         "hint": "A série esquece que episódios gravou e volta a agendá-los onde forem emitidos.",
         "title": "Limpar memória?",
         "question": "«{{title}}» deve esquecer que episódios já foram gravados?",
         "kept": "Os episódios que ainda tem como gravação continuam a ser ignorados até os eliminar.",
         "confirm": "Limpar memória",
         "done": "A memória de «{{title}}» está vazia."
-      }
+      },
+      "profileTitle": "Séries e gravações recorrentes"
     }
   }
 }

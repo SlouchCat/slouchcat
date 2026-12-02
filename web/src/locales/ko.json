@@ -11392,7 +11392,8 @@
         "auto": "설정한 대로 Slouchcat이 기간이 지난 녹화를 자동으로 삭제해요.",
         "saved": "보관 기간을 저장했어요.",
         "keepLast_other": "최근 {{count, number}}회 보관",
-        "keepAlways_other": "이 회차 항상 보관 (최근 {{count, number}}회에 포함 안 함)"
+        "keepAlways_other": "이 회차 항상 보관 (최근 {{count, number}}회에 포함 안 함)",
+        "daysResting": "이 회차를 항상 보관하는 동안에는 쉬는 중입니다."
       },
       "usage": {
         "title": "계정 저장 공간: {{total}} 중 {{used}} 사용",
@@ -11530,7 +11531,8 @@
         "adjustedText": "시간 조정됨: {{before}} 대신 {{now}}",
         "empty": "예약된 녹화가 없어요.",
         "warned_other": "경고가 있는 예약 {{count, number}}개",
-        "warnedBody": "녹화를 방해하는 것이 무엇인지 확인하세요."
+        "warnedBody": "녹화를 방해하는 것이 무엇인지 확인하세요.",
+        "toProgramme": "프로그램으로"
       },
       "warnings": {
         "title": "충돌과 경고",
@@ -11601,7 +11603,9 @@
       "series": {
         "stack_other": "{{title}} · {{count, number}}회",
         "keepAll": "모든 회차 보관",
-        "back": "모든 녹화"
+        "back": "모든 녹화",
+        "size": "시리즈 녹화 · {{size}}",
+        "open": "회차 보기"
       }
     },
     "rules": {
@@ -11800,14 +11804,15 @@
       },
       "episodes": {
         "action": "기록 지우기",
-        "label": "“{{title}}” 기록 지우기",
+        "label": "기록 지우기: “{{title}}”",
         "hint": "시리즈가 녹화한 회차 기록을 잊고, 방송되면 다시 예약해요.",
         "title": "기록을 지울까요?",
         "question": "“{{title}}”에서 이미 녹화한 회차 기록을 지울까요?",
         "kept": "아직 녹화로 남아 있는 회차는 삭제할 때까지 계속 건너뛰어요.",
         "confirm": "기록 지우기",
         "done": "“{{title}}” 기록을 지웠어요."
-      }
+      },
+      "profileTitle": "시리즈 녹화 및 반복 녹화"
     }
   }
 }

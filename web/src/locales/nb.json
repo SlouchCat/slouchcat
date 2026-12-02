@@ -11876,7 +11876,8 @@
         "keepLast_one": "Behold den siste episoden",
         "keepLast_other": "Behold de siste {{count, number}} episodene",
         "keepAlways_one": "Behold alltid denne episoden (teller ikke som den siste episoden)",
-        "keepAlways_other": "Behold alltid denne episoden (teller ikke blant de {{count, number}} siste)"
+        "keepAlways_other": "Behold alltid denne episoden (teller ikke blant de {{count, number}} siste)",
+        "daysResting": "Hviler så lenge denne episoden alltid beholdes."
       },
       "usage": {
         "title": "Lagringsplass for kontoen: {{used}} av {{total}} brukt",
@@ -12022,7 +12023,8 @@
         "empty": "Ingen opptak planlagt.",
         "warned_one": "{{count, number}} planlagt opptak med advarsler",
         "warned_other": "{{count, number}} planlagte opptak med advarsler",
-        "warnedBody": "Se hva som står i veien for et opptak."
+        "warnedBody": "Se hva som står i veien for et opptak.",
+        "toProgramme": "Til programmet"
       },
       "warnings": {
         "title": "Konflikter og advarsler",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} episode",
         "stack_other": "{{title}} · {{count, number}} episoder",
         "keepAll": "Alle episoder beholdes",
-        "back": "Alle opptak"
+        "back": "Alle opptak",
+        "size": "Serieopptak · {{size}}",
+        "open": "Vis episoder"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "behold alle",
       "keepLast_one": "behold {{count, number}}",
       "keepLast_other": "behold {{count, number}}",
-      "firstRunOnly": "bare nye episoder",
-      "firstRunOnlyLabel": "Bare nye episoder",
+      "firstRunOnly": "bare førstegangssendinger",
+      "firstRunOnlyLabel": "Bare førstegangssendinger",
       "firstRun": {
         "hint": "Utelater programmer som TV-guiden merker som reprise. Et program uten denne merkingen tas opp.",
         "locked": "TV-guiden merker ikke reprisene på denne kanalen."
@@ -12149,8 +12153,8 @@
         "suspended": "Hviler: mangler retten «Opptak»",
         "channel_gone": "Kanalen er slettet"
       },
-      "next": "Neste planlagte opptak: {{when}}",
-      "noNext": "Ingen planlagte opptak i TV-guiden",
+      "next": "neste planlagte opptak: {{when}}",
+      "noNext": "ingen planlagte opptak i TV-guiden",
       "padding": "Margin før og etter",
       "upcomingTitle": "Neste planlagte opptak",
       "noUpcoming": "Ingen planlagte opptak i TV-guiden akkurat nå.",
@@ -12196,7 +12200,7 @@
         "label": "Behold",
         "all": "alle",
         "allEpisodes": "alle episoder",
-        "last_one": "den siste",
+        "last_one": "det siste opptaket",
         "last_other": "de siste {{count, number}}",
         "hint": "Når et nytt opptak er ferdig, sletter Slouchcat det eldste (etter programstart). Mislykte opptak teller ikke.",
         "drops_one": "Etter lagring slettes {{count, number}} eldre opptak.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Tøm minnet",
-        "label": "Tøm minnet til «{{title}}»",
+        "label": "Tøm minnet: «{{title}}»",
         "hint": "Serien glemmer hvilke episoder den har tatt opp, og planlegger dem igjen der de sendes.",
         "title": "Tømme minnet?",
         "question": "Skal «{{title}}» glemme hvilke episoder som allerede er tatt opp?",
         "kept": "Episoder du fortsatt har som opptak, hoppes over til du sletter dem.",
         "confirm": "Tøm minnet",
         "done": "Minnet til «{{title}}» er tomt."
-      }
+      },
+      "profileTitle": "Serier og gjentakende opptak"
     }
   }
 }

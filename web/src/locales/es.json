@@ -12360,7 +12360,8 @@
         "keepLast_other": "Conservar los últimos {{count, number}} episodios",
         "keepAlways_one": "Conservar siempre este episodio (no cuenta como el último episodio)",
         "keepAlways_many": "Conservar siempre este episodio (no cuenta entre los últimos {{count, number}})",
-        "keepAlways_other": "Conservar siempre este episodio (no cuenta entre los últimos {{count, number}})"
+        "keepAlways_other": "Conservar siempre este episodio (no cuenta entre los últimos {{count, number}})",
+        "daysResting": "En pausa mientras este episodio se conserve siempre."
       },
       "usage": {
         "title": "Almacenamiento de la cuenta: {{used}} de {{total}} usados",
@@ -12514,7 +12515,8 @@
         "warned_one": "{{count, number}} grabación programada con avisos",
         "warned_many": "{{count, number}} de grabaciones programadas con avisos",
         "warned_other": "{{count, number}} grabaciones programadas con avisos",
-        "warnedBody": "Mira qué impide una grabación."
+        "warnedBody": "Mira qué impide una grabación.",
+        "toProgramme": "Ir al programa"
       },
       "warnings": {
         "title": "Conflictos y avisos",
@@ -12591,7 +12593,9 @@
         "stack_many": "{{title}} · {{count, number}} de episodios",
         "stack_other": "{{title}} · {{count, number}} episodios",
         "keepAll": "Se conservan todos los episodios",
-        "back": "Todas las grabaciones"
+        "back": "Todas las grabaciones",
+        "size": "Grabación de serie · {{size}}",
+        "open": "Ver episodios"
       }
     },
     "rules": {
@@ -12615,7 +12619,7 @@
       },
       "title": "Serie",
       "name": "Nombre",
-      "filters": "Filtros",
+      "filters": "Restricciones",
       "when": "Cuándo",
       "counts": "Programadas y grabadas",
       "caption": {
@@ -12647,8 +12651,8 @@
         "suspended": "En pausa: sin permiso «Grabaciones»",
         "channel_gone": "Canal eliminado"
       },
-      "next": "Próxima grabación programada {{when}}",
-      "noNext": "Ninguna grabación programada en la guía",
+      "next": "próxima grabación programada {{when}}",
+      "noNext": "ninguna grabación programada en la guía",
       "padding": "Márgenes previo y posterior",
       "upcomingTitle": "Próximas grabaciones",
       "noUpcoming": "Ahora mismo no hay ninguna grabación programada en la guía.",
@@ -12737,7 +12741,7 @@
         "episodesKnown": "Se reconocen los episodios (temporada y episodio). Los ya grabados se omiten.",
         "episodesUnknown": "No se pueden identificar los episodios: también se graban las reposiciones.",
         "uncertain": "Usar también datos de episodio dudosos",
-        "filters": "Filtros de la serie",
+        "filters": "Restricciones de la serie",
         "submit": "Grabar la serie",
         "end": "Finalizar grabación de serie",
         "saved": "Grabación de serie «{{title}}» creada.",
@@ -12810,14 +12814,15 @@
       },
       "episodes": {
         "action": "Borrar memoria",
-        "label": "Borrar la memoria de «{{title}}»",
+        "label": "Borrar memoria: «{{title}}»",
         "hint": "La serie olvida qué episodios ha grabado y los vuelve a programar donde se emitan.",
         "title": "¿Borrar memoria?",
         "question": "¿Debe «{{title}}» olvidar qué episodios ya están grabados?",
         "kept": "Los episodios que aún tienes como grabación siguen omitidos hasta que los elimines.",
         "confirm": "Borrar memoria",
         "done": "La memoria de «{{title}}» está vacía."
-      }
+      },
+      "profileTitle": "Series y grabaciones periódicas"
     }
   }
 }

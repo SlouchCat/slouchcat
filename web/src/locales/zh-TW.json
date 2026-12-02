@@ -11392,7 +11392,8 @@
         "auto": "由於你的設定，Slouchcat 會自動刪除已到期的錄製。",
         "saved": "保留期限已儲存。",
         "keepLast_other": "保留最近 {{count, number}} 集",
-        "keepAlways_other": "一律保留這一集（不計入最近 {{count, number}} 集）"
+        "keepAlways_other": "一律保留這一集（不計入最近 {{count, number}} 集）",
+        "daysResting": "始終保留此集期間，此設定已暫停。"
       },
       "usage": {
         "title": "帳戶儲存空間：已使用 {{used}}，共 {{total}}",
@@ -11530,7 +11531,8 @@
         "adjustedText": "時間已調整：現為 {{now}}，原為 {{before}}",
         "empty": "沒有已排程的錄製。",
         "warned_other": "{{count, number}} 個排程有警告",
-        "warnedBody": "查看哪些情況會妨礙錄製。"
+        "warnedBody": "查看哪些情況會妨礙錄製。",
+        "toProgramme": "前往節目"
       },
       "warnings": {
         "title": "衝突和警告",
@@ -11601,7 +11603,9 @@
       "series": {
         "stack_other": "{{title}} · {{count, number}} 集",
         "keepAll": "保留所有集數",
-        "back": "所有錄製"
+        "back": "所有錄製",
+        "size": "系列錄製 · {{size}}",
+        "open": "查看各集"
       }
     },
     "rules": {
@@ -11800,14 +11804,15 @@
       },
       "episodes": {
         "action": "清除紀錄",
-        "label": "清除「{{title}}」的紀錄",
+        "label": "清除紀錄：「{{title}}」",
         "hint": "系列會忘記已錄製過哪些集數，並在這些集數播出時重新排程。",
         "title": "要清除紀錄嗎？",
         "question": "要讓「{{title}}」忘記哪些集數已錄製嗎？",
         "kept": "仍保留為錄製的集數會繼續被略過，直到你刪除它們。",
         "confirm": "清除紀錄",
         "done": "「{{title}}」的紀錄已清除。"
-      }
+      },
+      "profileTitle": "系列錄製與重複錄製"
     }
   }
 }

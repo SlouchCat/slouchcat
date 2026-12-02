@@ -12360,7 +12360,8 @@
         "keepLast_other": "Manter os últimos {{count, number}} episódios",
         "keepAlways_one": "Sempre manter este episódio (não conta no limite de {{count, number}})",
         "keepAlways_many": "Sempre manter este episódio (não conta entre os últimos {{count, number}})",
-        "keepAlways_other": "Sempre manter este episódio (não conta entre os últimos {{count, number}})"
+        "keepAlways_other": "Sempre manter este episódio (não conta entre os últimos {{count, number}})",
+        "daysResting": "Em pausa enquanto este episódio for sempre mantido."
       },
       "usage": {
         "title": "Armazenamento da conta: {{used}} de {{total}} usados",
@@ -12514,7 +12515,8 @@
         "warned_one": "{{count, number}} agendamento com avisos",
         "warned_many": "{{count, number}} de agendamentos com avisos",
         "warned_other": "{{count, number}} agendamentos com avisos",
-        "warnedBody": "Veja o que impede uma gravação."
+        "warnedBody": "Veja o que impede uma gravação.",
+        "toProgramme": "Ir para o programa"
       },
       "warnings": {
         "title": "Conflitos e avisos",
@@ -12591,7 +12593,9 @@
         "stack_many": "{{title}} · {{count, number}} de episódios",
         "stack_other": "{{title}} · {{count, number}} episódios",
         "keepAll": "Todos os episódios mantidos",
-        "back": "Todas as gravações"
+        "back": "Todas as gravações",
+        "size": "Gravação de série · {{size}}",
+        "open": "Ver episódios"
       }
     },
     "rules": {
@@ -12615,7 +12619,7 @@
       },
       "title": "Série",
       "name": "Nome",
-      "filters": "Filtros",
+      "filters": "Restrições",
       "when": "Quando",
       "counts": "Agendadas e gravadas",
       "caption": {
@@ -12647,8 +12651,8 @@
         "suspended": "Em pausa: sem a permissão “Gravações”",
         "channel_gone": "Canal excluído"
       },
-      "next": "Próximo agendamento {{when}}",
-      "noNext": "Nenhum agendamento no guia",
+      "next": "próximo agendamento {{when}}",
+      "noNext": "nenhum agendamento no guia",
       "padding": "Margens inicial e final",
       "upcomingTitle": "Próximos agendamentos",
       "noUpcoming": "No momento, nenhum agendamento no guia.",
@@ -12737,7 +12741,7 @@
         "episodesKnown": "Os episódios são reconhecidos (temporada e episódio). Os já gravados são ignorados.",
         "episodesUnknown": "Não é possível identificar os episódios: as reprises também são gravadas.",
         "uncertain": "Usar também dados de episódio incertos",
-        "filters": "Filtros da série",
+        "filters": "Restrições da série",
         "submit": "Gravar a série",
         "end": "Encerrar gravação de série",
         "saved": "Gravação de série “{{title}}” criada.",
@@ -12810,14 +12814,15 @@
       },
       "episodes": {
         "action": "Limpar memória",
-        "label": "Limpar a memória de “{{title}}”",
+        "label": "Limpar memória: “{{title}}”",
         "hint": "A série esquece quais episódios gravou e os agenda de novo onde forem exibidos.",
         "title": "Limpar memória?",
         "question": "“{{title}}” deve esquecer quais episódios já foram gravados?",
         "kept": "Os episódios que você ainda tem como gravação continuam ignorados até você excluí-los.",
         "confirm": "Limpar memória",
         "done": "A memória de “{{title}}” está vazia."
-      }
+      },
+      "profileTitle": "Séries e gravações recorrentes"
     }
   }
 }

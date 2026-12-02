@@ -11876,7 +11876,8 @@
         "keepLast_one": "Behold det seneste afsnit",
         "keepLast_other": "Behold de seneste {{count, number}} afsnit",
         "keepAlways_one": "Behold altid dette afsnit (tæller ikke som det seneste afsnit)",
-        "keepAlways_other": "Behold altid dette afsnit (tæller ikke med i de seneste {{count, number}})"
+        "keepAlways_other": "Behold altid dette afsnit (tæller ikke med i de seneste {{count, number}})",
+        "daysResting": "Sat i bero, så længe dette afsnit altid beholdes."
       },
       "usage": {
         "title": "Kontoens lagerplads: {{used}} af {{total}} brugt",
@@ -12022,7 +12023,8 @@
         "empty": "Ingen optagelser planlagt.",
         "warned_one": "{{count, number}} planlagt optagelse med advarsler",
         "warned_other": "{{count, number}} planlagte optagelser med advarsler",
-        "warnedBody": "Se, hvad der står i vejen for en optagelse."
+        "warnedBody": "Se, hvad der står i vejen for en optagelse.",
+        "toProgramme": "Til programmet"
       },
       "warnings": {
         "title": "Konflikter og advarsler",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} afsnit",
         "stack_other": "{{title}} · {{count, number}} afsnit",
         "keepAll": "Alle afsnit beholdes",
-        "back": "Alle optagelser"
+        "back": "Alle optagelser",
+        "size": "Serieoptagelse · {{size}}",
+        "open": "Vis afsnit"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "behold alle",
       "keepLast_one": "behold {{count, number}}",
       "keepLast_other": "behold {{count, number}}",
-      "firstRunOnly": "kun nye afsnit",
-      "firstRunOnlyLabel": "Kun nye afsnit",
+      "firstRunOnly": "kun førstegangsudsendelser",
+      "firstRunOnlyLabel": "Kun førstegangsudsendelser",
       "firstRun": {
         "hint": "Udelader programmer, som programoversigten markerer som genudsendelse. Et program uden denne markering optages.",
         "locked": "Programoversigten markerer ikke genudsendelser på denne kanal."
@@ -12149,8 +12153,8 @@
         "suspended": "Sat i bero: ingen ret »Optagelser«",
         "channel_gone": "Kanal slettet"
       },
-      "next": "Næste planlagte optagelse {{when}}",
-      "noNext": "Ingen planlagt optagelse i programoversigten",
+      "next": "næste planlagte optagelse {{when}}",
+      "noNext": "ingen planlagt optagelse i programoversigten",
       "padding": "Margen før og efter",
       "upcomingTitle": "Næste planlagte optagelser",
       "noUpcoming": "Ingen planlagt optagelse i programoversigten lige nu.",
@@ -12196,7 +12200,7 @@
         "label": "Behold",
         "all": "alle",
         "allEpisodes": "alle afsnit",
-        "last_one": "den seneste",
+        "last_one": "den seneste optagelse",
         "last_other": "de seneste {{count, number}}",
         "hint": "Når en ny optagelse er færdig, sletter Slouchcat den ældste (efter programmets start). Mislykkede tæller ikke.",
         "drops_one": "Når du gemmer, slettes {{count, number}} ældre optagelse.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Ryd hukommelsen",
-        "label": "Ryd hukommelsen for »{{title}}«",
+        "label": "Ryd hukommelsen: »{{title}}«",
         "hint": "Serien glemmer, hvilke afsnit den har optaget, og planlægger dem igen, hvor de sendes.",
         "title": "Ryd hukommelsen?",
         "question": "Skal »{{title}}« glemme, hvilke afsnit der allerede er optaget?",
         "kept": "Afsnit, som du stadig har som optagelse, forbliver sprunget over, indtil du sletter dem.",
         "confirm": "Ryd hukommelsen",
         "done": "Hukommelsen for »{{title}}« er tom."
-      }
+      },
+      "profileTitle": "Serier og tilbagevendende optagelser"
     }
   }
 }

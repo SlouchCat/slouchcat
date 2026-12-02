@@ -11876,7 +11876,8 @@
         "keepLast_one": "Säilytä viimeisin jakso",
         "keepLast_other": "Säilytä viimeiset {{count, number}} jaksoa",
         "keepAlways_one": "Säilytä tämä jakso aina (ei lasketa viimeisimmäksi jaksoksi)",
-        "keepAlways_other": "Säilytä tämä jakso aina (ei lasketa {{count, number}} viimeisimmän jakson joukkoon)"
+        "keepAlways_other": "Säilytä tämä jakso aina (ei lasketa {{count, number}} viimeisimmän jakson joukkoon)",
+        "daysResting": "Tauolla, niin kauan kuin tämä jakso säilytetään aina."
       },
       "usage": {
         "title": "Tilin tallennustila: {{used}} / {{total}} käytössä",
@@ -12022,7 +12023,8 @@
         "empty": "Ei ajastettuja tallennuksia.",
         "warned_one": "{{count, number}} ajastus, jossa on varoituksia",
         "warned_other": "{{count, number}} ajastusta, joissa on varoituksia",
-        "warnedBody": "Katso, mikä estää tallennuksen."
+        "warnedBody": "Katso, mikä estää tallennuksen.",
+        "toProgramme": "Ohjelmaan"
       },
       "warnings": {
         "title": "Ristiriidat ja varoitukset",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} jakso",
         "stack_other": "{{title}} · {{count, number}} jaksoa",
         "keepAll": "Kaikki jaksot säilytetään",
-        "back": "Kaikki tallenteet"
+        "back": "Kaikki tallenteet",
+        "size": "Sarjatallennus · {{size}}",
+        "open": "Näytä jaksot"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "säilytä kaikki",
       "keepLast_one": "säilytä {{count, number}}",
       "keepLast_other": "säilytä {{count, number}}",
-      "firstRunOnly": "vain uudet jaksot",
-      "firstRunOnlyLabel": "Vain uudet jaksot",
+      "firstRunOnly": "vain ensiesitykset",
+      "firstRunOnlyLabel": "Vain ensiesitykset",
       "firstRun": {
         "hint": "Jättää pois ohjelmat, jotka TV-opas merkitsee uusinnoiksi. Ohjelma ilman tätä merkintää tallennetaan.",
         "locked": "TV-opas ei merkitse uusintoja tällä kanavalla."
@@ -12149,8 +12153,8 @@
         "suspended": "Tauolla: ei oikeutta ”Tallenteet”",
         "channel_gone": "Kanava poistettu"
       },
-      "next": "Seuraava ajastus: {{when}}",
-      "noNext": "Ei ajastuksia TV-oppaassa",
+      "next": "seuraava ajastus: {{when}}",
+      "noNext": "ei ajastuksia TV-oppaassa",
       "padding": "Aikainen aloitus ja myöhäinen lopetus",
       "upcomingTitle": "Seuraavat ajastukset",
       "noUpcoming": "TV-oppaassa ei juuri nyt ole ajastuksia.",
@@ -12196,7 +12200,7 @@
         "label": "Säilytä",
         "all": "kaikki",
         "allEpisodes": "kaikki jaksot",
-        "last_one": "viimeisin",
+        "last_one": "viimeisin tallennus",
         "last_other": "viimeiset {{count, number}}",
         "hint": "Kun uusi tallenne valmistuu, Slouchcat poistaa vanhimman (ohjelman alkamisajan mukaan). Epäonnistuneita ei lasketa.",
         "drops_one": "Muutosten tallentamisen jälkeen poistetaan {{count, number}} vanhempi tallenne.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Tyhjennä muisti",
-        "label": "Tyhjennä sarjan ”{{title}}” muisti",
+        "label": "Tyhjennä muisti: ”{{title}}”",
         "hint": "Sarja unohtaa, mitkä jaksot se on tallentanut, ja ajastaa ne uudelleen, kun niitä esitetään.",
         "title": "Tyhjennetäänkö muisti?",
         "question": "Unohdetaanko, mitkä sarjan ”{{title}}” jaksot on jo tallennettu?",
         "kept": "Jaksot, jotka ovat yhä tallenteina, ohitetaan, kunnes ne poistetaan.",
         "confirm": "Tyhjennä muisti",
         "done": "Sarjan ”{{title}}” muisti on tyhjä."
-      }
+      },
+      "profileTitle": "Sarjat ja toistuvat tallennukset"
     }
   }
 }

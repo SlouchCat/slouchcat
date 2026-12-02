@@ -11876,7 +11876,8 @@
         "keepLast_one": "Az utolsó epizód megtartása",
         "keepLast_other": "Az utolsó {{count, number}} epizód megtartása",
         "keepAlways_one": "Ez az epizód mindig megmarad (nem számít bele az utolsó epizódba)",
-        "keepAlways_other": "Ez az epizód mindig megmarad (nem számít bele az utolsó {{count, number}} epizódba)"
+        "keepAlways_other": "Ez az epizód mindig megmarad (nem számít bele az utolsó {{count, number}} epizódba)",
+        "daysResting": "Szünetel, amíg ez az epizód mindig megmarad."
       },
       "usage": {
         "title": "Fiók tárhelye: {{used}} / {{total}} használva",
@@ -12022,7 +12023,8 @@
         "empty": "Nincs ütemezett felvétel.",
         "warned_one": "{{count, number}} időpont figyelmeztetéssel",
         "warned_other": "{{count, number}} időpont figyelmeztetéssel",
-        "warnedBody": "Nézze meg, mi akadályozza a felvételt."
+        "warnedBody": "Nézze meg, mi akadályozza a felvételt.",
+        "toProgramme": "A műsorhoz"
       },
       "warnings": {
         "title": "Ütközések és figyelmeztetések",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} epizód",
         "stack_other": "{{title}} · {{count, number}} epizód",
         "keepAll": "Minden epizód megmarad",
-        "back": "Összes felvétel"
+        "back": "Összes felvétel",
+        "size": "Sorozatfelvétel · {{size}}",
+        "open": "Epizódok megjelenítése"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "összes megtartása",
       "keepLast_one": "{{count, number}} megtartása",
       "keepLast_other": "{{count, number}} megtartása",
-      "firstRunOnly": "csak új epizódok",
-      "firstRunOnlyLabel": "Csak új epizódok",
+      "firstRunOnly": "csak premierek",
+      "firstRunOnlyLabel": "Csak premierek",
       "firstRun": {
         "hint": "Kihagyja azokat a műsorokat, amelyeket a műsorfüzet ismétlésként jelöl. A jelölés nélküli műsor felvételre kerül.",
         "locked": "A műsorfüzet ezen a csatornán nem jelöli az ismétléseket."
@@ -12149,8 +12153,8 @@
         "suspended": "Szünetel: nincs „Felvételek” jog",
         "channel_gone": "Csatorna törölve"
       },
-      "next": "Következő időpont: {{when}}",
-      "noNext": "Nincs időpont a műsorfüzetben",
+      "next": "következő időpont: {{when}}",
+      "noNext": "nincs időpont a műsorfüzetben",
       "padding": "Korábbi kezdés és későbbi befejezés",
       "upcomingTitle": "Következő időpontok",
       "noUpcoming": "Jelenleg nincs időpont a műsorfüzetben.",
@@ -12196,7 +12200,7 @@
         "label": "Megtartás",
         "all": "mind",
         "allEpisodes": "minden epizód",
-        "last_one": "az utolsó",
+        "last_one": "az utolsó felvétel",
         "last_other": "az utolsó {{count, number}}",
         "hint": "Ha elkészül egy új felvétel, a Slouchcat törli a legrégebbit (a műsor kezdete szerint). A sikertelenek nem számítanak.",
         "drops_one": "Mentés után {{count, number}} régebbi felvétel törlődik.",
@@ -12312,7 +12316,8 @@
         "kept": "Azok az epizódok, amelyek még felvételként megvannak, kimaradnak, amíg nem törli őket.",
         "confirm": "Emlékezet törlése",
         "done": "Az emlékezet üres: „{{title}}”."
-      }
+      },
+      "profileTitle": "Sorozatok és ismétlődő felvételek"
     }
   }
 }

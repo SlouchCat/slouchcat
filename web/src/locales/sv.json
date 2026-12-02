@@ -11876,7 +11876,8 @@
         "keepLast_one": "Behåll det senaste avsnittet",
         "keepLast_other": "Behåll de senaste {{count, number}} avsnitten",
         "keepAlways_one": "Behåll alltid det här avsnittet (räknas inte som det senaste avsnittet)",
-        "keepAlways_other": "Behåll alltid det här avsnittet (räknas inte till de senaste {{count, number}})"
+        "keepAlways_other": "Behåll alltid det här avsnittet (räknas inte till de senaste {{count, number}})",
+        "daysResting": "Vilar så länge det här avsnittet alltid behålls."
       },
       "usage": {
         "title": "Kontots lagringsutrymme: {{used}} av {{total}} använt",
@@ -12022,7 +12023,8 @@
         "empty": "Inga inspelningar schemalagda.",
         "warned_one": "{{count, number}} planerad inspelning med varningar",
         "warned_other": "{{count, number}} planerade inspelningar med varningar",
-        "warnedBody": "Se vad som står i vägen för en inspelning."
+        "warnedBody": "Se vad som står i vägen för en inspelning.",
+        "toProgramme": "Till programmet"
       },
       "warnings": {
         "title": "Konflikter och varningar",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} avsnitt",
         "stack_other": "{{title}} · {{count, number}} avsnitt",
         "keepAll": "Alla avsnitt behålls",
-        "back": "Alla inspelningar"
+        "back": "Alla inspelningar",
+        "size": "Serieinspelning · {{size}}",
+        "open": "Visa avsnitt"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "behåll alla",
       "keepLast_one": "behåll {{count, number}}",
       "keepLast_other": "behåll {{count, number}}",
-      "firstRunOnly": "bara nya avsnitt",
-      "firstRunOnlyLabel": "Bara nya avsnitt",
+      "firstRunOnly": "bara premiärsändningar",
+      "firstRunOnlyLabel": "Bara premiärsändningar",
       "firstRun": {
         "hint": "Hoppar över program som tablån markerar som repris. Ett program utan den markeringen spelas in.",
         "locked": "Tablån markerar inte repriser på den här kanalen."
@@ -12149,8 +12153,8 @@
         "suspended": "Vilar: ingen rätt ”Inspelningar”",
         "channel_gone": "Kanalen borttagen"
       },
-      "next": "Nästa planerade inspelning {{when}}",
-      "noNext": "Ingen planerad inspelning i tablån",
+      "next": "nästa planerade inspelning {{when}}",
+      "noNext": "ingen planerad inspelning i tablån",
       "padding": "Marginal före och efter",
       "upcomingTitle": "Nästa planerade inspelningar",
       "noUpcoming": "Ingen planerad inspelning i tablån just nu.",
@@ -12196,7 +12200,7 @@
         "label": "Behåll",
         "all": "alla",
         "allEpisodes": "alla avsnitt",
-        "last_one": "den senaste",
+        "last_one": "den senaste inspelningen",
         "last_other": "de senaste {{count, number}}",
         "hint": "När en ny inspelning är klar tar Slouchcat bort den äldsta (efter programmets start). Misslyckade räknas inte.",
         "drops_one": "När du sparar tas {{count, number}} äldre inspelning bort.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Rensa minnet",
-        "label": "Rensa minnet för ”{{title}}”",
+        "label": "Rensa minnet: ”{{title}}”",
         "hint": "Serien glömmer vilka avsnitt den har spelat in och planerar dem igen där de sänds.",
         "title": "Rensa minnet?",
         "question": "Ska ”{{title}}” glömma vilka avsnitt som redan är inspelade?",
         "kept": "Avsnitt som du fortfarande har som inspelning förblir överhoppade tills du tar bort dem.",
         "confirm": "Rensa minnet",
         "done": "Minnet för ”{{title}}” är tomt."
-      }
+      },
+      "profileTitle": "Serier och återkommande inspelningar"
     }
   }
 }

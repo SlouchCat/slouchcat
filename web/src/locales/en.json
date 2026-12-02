@@ -11879,7 +11879,8 @@
         "auto": "Slouchcat deletes expired recordings automatically because you set it up that way.",
         "saved": "Saved how long to keep it.",
         "keepAlways_one": "Always keep this episode (not counted as the last episode)",
-        "keepAlways_other": "Always keep this episode (not counted in the last {{count, number}})"
+        "keepAlways_other": "Always keep this episode (not counted in the last {{count, number}})",
+        "daysResting": "Paused while this episode is always kept."
       },
       "usage": {
         "title": "Account storage: {{used}} of {{total}} used",
@@ -12025,7 +12026,8 @@
         "empty": "No recordings scheduled.",
         "warned_one": "{{count, number}} appointment with warnings",
         "warned_other": "{{count, number}} appointments with warnings",
-        "warnedBody": "See what stands in the way of a recording."
+        "warnedBody": "See what stands in the way of a recording.",
+        "toProgramme": "Go to programme"
       },
       "warnings": {
         "title": "Conflicts and warnings",
@@ -12099,7 +12101,9 @@
         "stack_one": "{{title}} · {{count, number}} episode",
         "stack_other": "{{title}} · {{count, number}} episodes",
         "keepAll": "All episodes kept",
-        "back": "All recordings"
+        "back": "All recordings",
+        "size": "Series recording · {{size}}",
+        "open": "Show episodes"
       }
     },
     "rules": {
@@ -12123,7 +12127,7 @@
       },
       "title": "Series",
       "name": "Name",
-      "filters": "Limits",
+      "filters": "Restrictions",
       "when": "When",
       "counts": "Scheduled and recorded",
       "caption": {
@@ -12138,8 +12142,8 @@
       "keepAll": "keep all",
       "keepLast_one": "keep {{count, number}}",
       "keepLast_other": "keep {{count, number}}",
-      "firstRunOnly": "new episodes only",
-      "firstRunOnlyLabel": "New episodes only",
+      "firstRunOnly": "first airings only",
+      "firstRunOnlyLabel": "First airings only",
       "firstRun": {
         "hint": "Leaves out programmes the guide marks as a rerun. A programme without this mark is recorded.",
         "locked": "The guide does not mark reruns on this channel."
@@ -12152,8 +12156,8 @@
         "suspended": "Paused: no right «Recordings»",
         "channel_gone": "Channel deleted"
       },
-      "next": "Next appointment {{when}}",
-      "noNext": "No appointment in the guide",
+      "next": "next appointment {{when}}",
+      "noNext": "no appointment in the guide",
       "padding": "Pre- and post-roll",
       "upcomingTitle": "Next appointments",
       "noUpcoming": "No appointment in the guide right now.",
@@ -12199,7 +12203,7 @@
         "label": "Keep",
         "all": "all",
         "allEpisodes": "all episodes",
-        "last_one": "the last one",
+        "last_one": "the last recording",
         "last_other": "the last {{count, number}}",
         "hint": "When a new recording is done, Slouchcat deletes the oldest (by start of the programme). Failed ones do not count.",
         "drops_one": "After saving, {{count, number}} older recording will be deleted.",
@@ -12239,7 +12243,7 @@
         "episodesKnown": "Episodes are recognised (season and episode). Episodes already recorded are skipped.",
         "episodesUnknown": "Episodes cannot be identified: reruns are recorded too.",
         "uncertain": "Also use uncertain episode details",
-        "filters": "Limits of the series",
+        "filters": "Restrictions of the series",
         "submit": "Record series",
         "end": "End series recording",
         "saved": "Series recording «{{title}}» created.",
@@ -12308,14 +12312,15 @@
       },
       "episodes": {
         "action": "Clear memory",
-        "label": "Clear the memory of «{{title}}»",
+        "label": "Clear memory for «{{title}}»",
         "hint": "The series forgets which episodes it recorded and schedules them again where they air.",
         "title": "Clear memory?",
         "question": "Should «{{title}}» forget which episodes are already recorded?",
         "kept": "Episodes you still have as a recording stay skipped until you delete them.",
         "confirm": "Clear memory",
         "done": "The memory of «{{title}}» is empty."
-      }
+      },
+      "profileTitle": "Series and recurring recordings"
     }
   }
 }

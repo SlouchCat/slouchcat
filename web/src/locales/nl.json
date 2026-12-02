@@ -11876,7 +11876,8 @@
         "keepLast_one": "De laatste aflevering bewaren",
         "keepLast_other": "De laatste {{count, number}} afleveringen bewaren",
         "keepAlways_one": "Deze aflevering altijd bewaren (telt niet mee als laatste aflevering)",
-        "keepAlways_other": "Deze aflevering altijd bewaren (telt niet mee bij de laatste {{count, number}})"
+        "keepAlways_other": "Deze aflevering altijd bewaren (telt niet mee bij de laatste {{count, number}})",
+        "daysResting": "Gepauzeerd zolang deze aflevering altijd bewaard blijft."
       },
       "usage": {
         "title": "Opslag van het account: {{used}} van {{total}} gebruikt",
@@ -12022,7 +12023,8 @@
         "empty": "Geen opnamen gepland.",
         "warned_one": "{{count, number}} geplande opname met waarschuwingen",
         "warned_other": "{{count, number}} geplande opnamen met waarschuwingen",
-        "warnedBody": "Bekijk wat een opname in de weg staat."
+        "warnedBody": "Bekijk wat een opname in de weg staat.",
+        "toProgramme": "Naar het programma"
       },
       "warnings": {
         "title": "Conflicten en waarschuwingen",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} aflevering",
         "stack_other": "{{title}} · {{count, number}} afleveringen",
         "keepAll": "Alle afleveringen bewaard",
-        "back": "Alle opnamen"
+        "back": "Alle opnamen",
+        "size": "Serieopname · {{size}}",
+        "open": "Afleveringen tonen"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "alle bewaren",
       "keepLast_one": "{{count, number}} bewaren",
       "keepLast_other": "{{count, number}} bewaren",
-      "firstRunOnly": "alleen nieuwe afleveringen",
-      "firstRunOnlyLabel": "Alleen nieuwe afleveringen",
+      "firstRunOnly": "alleen eerste uitzendingen",
+      "firstRunOnlyLabel": "Alleen eerste uitzendingen",
       "firstRun": {
         "hint": "Laat programma’s weg die de gids als herhaling markeert. Een programma zonder deze markering wordt opgenomen.",
         "locked": "De gids markeert op deze zender geen herhalingen."
@@ -12149,8 +12153,8 @@
         "suspended": "Gepauzeerd: geen recht “Opnamen”",
         "channel_gone": "Zender verwijderd"
       },
-      "next": "Volgende geplande opname {{when}}",
-      "noNext": "Geen geplande opname in de gids",
+      "next": "volgende geplande opname {{when}}",
+      "noNext": "geen geplande opname in de gids",
       "padding": "Voorloop en naloop",
       "upcomingTitle": "Volgende geplande opnamen",
       "noUpcoming": "Op dit moment geen geplande opname in de gids.",
@@ -12196,7 +12200,7 @@
         "label": "Bewaren",
         "all": "alle",
         "allEpisodes": "alle afleveringen",
-        "last_one": "de laatste",
+        "last_one": "de laatste opname",
         "last_other": "de laatste {{count, number}}",
         "hint": "Is een nieuwe opname klaar, dan verwijdert Slouchcat de oudste (volgens begin van het programma). Mislukte opnamen tellen niet mee.",
         "drops_one": "Na het opslaan wordt {{count, number}} oudere opname verwijderd.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Geheugen wissen",
-        "label": "Geheugen van “{{title}}” wissen",
+        "label": "Geheugen wissen: “{{title}}”",
         "hint": "De serie vergeet welke afleveringen ze heeft opgenomen en plant ze opnieuw waar ze worden uitgezonden.",
         "title": "Geheugen wissen?",
         "question": "Moet “{{title}}” vergeten welke afleveringen al zijn opgenomen?",
         "kept": "Afleveringen die je nog als opname hebt, blijven overgeslagen tot je ze verwijdert.",
         "confirm": "Geheugen wissen",
         "done": "Het geheugen van “{{title}}” is leeg."
-      }
+      },
+      "profileTitle": "Series en terugkerende opnamen"
     }
   }
 }

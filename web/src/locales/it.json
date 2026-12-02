@@ -12360,7 +12360,8 @@
         "keepLast_other": "Conserva gli ultimi {{count, number}} episodi",
         "keepAlways_one": "Conserva sempre questo episodio (non conta come ultimo episodio)",
         "keepAlways_many": "Conserva sempre questo episodio (non conta tra gli ultimi {{count, number}})",
-        "keepAlways_other": "Conserva sempre questo episodio (non conta tra gli ultimi {{count, number}})"
+        "keepAlways_other": "Conserva sempre questo episodio (non conta tra gli ultimi {{count, number}})",
+        "daysResting": "Sospesa finché questo episodio viene sempre conservato."
       },
       "usage": {
         "title": "Spazio dell’account: {{used}} di {{total}} usati",
@@ -12514,7 +12515,8 @@
         "warned_one": "{{count, number}} appuntamento con avvisi",
         "warned_many": "{{count, number}} di appuntamenti con avvisi",
         "warned_other": "{{count, number}} appuntamenti con avvisi",
-        "warnedBody": "Guarda cosa ostacola una registrazione."
+        "warnedBody": "Guarda cosa ostacola una registrazione.",
+        "toProgramme": "Vai al programma"
       },
       "warnings": {
         "title": "Conflitti e avvisi",
@@ -12591,7 +12593,9 @@
         "stack_many": "{{title}} · {{count, number}} di episodi",
         "stack_other": "{{title}} · {{count, number}} episodi",
         "keepAll": "Tutti gli episodi conservati",
-        "back": "Tutte le registrazioni"
+        "back": "Tutte le registrazioni",
+        "size": "Registrazione di serie · {{size}}",
+        "open": "Mostra episodi"
       }
     },
     "rules": {
@@ -12615,7 +12619,7 @@
       },
       "title": "Serie",
       "name": "Nome",
-      "filters": "Filtri",
+      "filters": "Limitazioni",
       "when": "Quando",
       "counts": "Programmate e registrate",
       "caption": {
@@ -12647,8 +12651,8 @@
         "suspended": "Sospesa: manca il permesso «Registrazioni»",
         "channel_gone": "Canale eliminato"
       },
-      "next": "Prossimo appuntamento {{when}}",
-      "noNext": "Nessun appuntamento nella guida",
+      "next": "prossimo appuntamento {{when}}",
+      "noNext": "nessun appuntamento nella guida",
       "padding": "Margini iniziale e finale",
       "upcomingTitle": "Prossimi appuntamenti",
       "noUpcoming": "Al momento nessun appuntamento nella guida.",
@@ -12737,7 +12741,7 @@
         "episodesKnown": "Gli episodi vengono riconosciuti (stagione ed episodio). Quelli già registrati vengono saltati.",
         "episodesUnknown": "Gli episodi non si possono identificare: vengono registrate anche le repliche.",
         "uncertain": "Usa anche dati dell’episodio incerti",
-        "filters": "Filtri della serie",
+        "filters": "Limitazioni della serie",
         "submit": "Registra la serie",
         "end": "Termina registrazione della serie",
         "saved": "Registrazione della serie «{{title}}» creata.",
@@ -12810,14 +12814,15 @@
       },
       "episodes": {
         "action": "Svuota memoria",
-        "label": "Svuota la memoria di «{{title}}»",
+        "label": "Svuota memoria: «{{title}}»",
         "hint": "La serie dimentica quali episodi ha registrato e li programma di nuovo dove vanno in onda.",
         "title": "Svuotare la memoria?",
         "question": "«{{title}}» deve dimenticare quali episodi sono già registrati?",
         "kept": "Gli episodi che hai ancora come registrazione restano saltati finché non li elimini.",
         "confirm": "Svuota memoria",
         "done": "La memoria di «{{title}}» è vuota."
-      }
+      },
+      "profileTitle": "Serie e registrazioni periodiche"
     }
   }
 }

@@ -11392,7 +11392,8 @@
         "auto": "期限が過ぎた録画は、設定に従ってSlouchcatが自動で削除します。",
         "saved": "保存期間を保存しました。",
         "keepLast_other": "最新{{count, number}}話を保存",
-        "keepAlways_other": "このエピソードを常に保存（最新{{count, number}}話に数えない）"
+        "keepAlways_other": "このエピソードを常に保存（最新{{count, number}}話に数えない）",
+        "daysResting": "このエピソードを常に保存している間は休止中です。"
       },
       "usage": {
         "title": "アカウントのストレージ：{{total}}のうち{{used}}を使用中",
@@ -11530,7 +11531,8 @@
         "adjustedText": "時間を調整しました：{{before}}から{{now}}に変更",
         "empty": "予約されている録画はありません。",
         "warned_other": "警告のある予約{{count, number}}件",
-        "warnedBody": "録画の妨げになっている点を確認してください。"
+        "warnedBody": "録画の妨げになっている点を確認してください。",
+        "toProgramme": "番組へ"
       },
       "warnings": {
         "title": "競合と警告",
@@ -11601,7 +11603,9 @@
       "series": {
         "stack_other": "{{title}} · {{count, number}}話",
         "keepAll": "全エピソードを保存",
-        "back": "すべての録画"
+        "back": "すべての録画",
+        "size": "シリーズ録画 · {{size}}",
+        "open": "エピソードを表示"
       }
     },
     "rules": {
@@ -11800,14 +11804,15 @@
       },
       "episodes": {
         "action": "履歴を消去",
-        "label": "「{{title}}」の履歴を消去",
+        "label": "履歴を消去：「{{title}}」",
         "hint": "シリーズは録画したエピソードの履歴を消去し、放送があれば再び予約します。",
         "title": "履歴を消去しますか？",
         "question": "「{{title}}」で録画済みのエピソードの履歴を消去しますか？",
         "kept": "録画として残っているエピソードは、削除するまでスキップされたままです。",
         "confirm": "履歴を消去",
         "done": "「{{title}}」の履歴を消去しました。"
-      }
+      },
+      "profileTitle": "シリーズ録画と定期録画"
     }
   }
 }

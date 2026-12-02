@@ -11876,7 +11876,8 @@
         "keepLast_one": "Son bölümü sakla",
         "keepLast_other": "Son {{count, number}} bölümü sakla",
         "keepAlways_one": "Bu bölümü her zaman sakla (son bölüm olarak sayılmaz)",
-        "keepAlways_other": "Bu bölümü her zaman sakla (son {{count, number}} bölüme dahil değil)"
+        "keepAlways_other": "Bu bölümü her zaman sakla (son {{count, number}} bölüme dahil değil)",
+        "daysResting": "Bu bölüm her zaman saklandığı sürece askıda."
       },
       "usage": {
         "title": "Hesap depolama alanı: {{total}} içinden {{used}} kullanıldı",
@@ -12022,7 +12023,8 @@
         "empty": "Planlanmış kayıt yok.",
         "warned_one": "Uyarı içeren {{count, number}} planlı kayıt",
         "warned_other": "Uyarı içeren {{count, number}} planlı kayıt",
-        "warnedBody": "Bir kaydın önünde neyin durduğuna bakın."
+        "warnedBody": "Bir kaydın önünde neyin durduğuna bakın.",
+        "toProgramme": "Programa git"
       },
       "warnings": {
         "title": "Çakışmalar ve uyarılar",
@@ -12096,7 +12098,9 @@
         "stack_one": "{{title}} · {{count, number}} bölüm",
         "stack_other": "{{title}} · {{count, number}} bölüm",
         "keepAll": "Tüm bölümler saklanıyor",
-        "back": "Tüm kayıtlar"
+        "back": "Tüm kayıtlar",
+        "size": "Dizi kaydı · {{size}}",
+        "open": "Bölümleri göster"
       }
     },
     "rules": {
@@ -12135,8 +12139,8 @@
       "keepAll": "tümünü sakla",
       "keepLast_one": "{{count, number}} tanesini sakla",
       "keepLast_other": "{{count, number}} tanesini sakla",
-      "firstRunOnly": "yalnızca yeni bölümler",
-      "firstRunOnlyLabel": "Yalnızca yeni bölümler",
+      "firstRunOnly": "yalnızca ilk yayınlar",
+      "firstRunOnlyLabel": "Yalnızca ilk yayınlar",
       "firstRun": {
         "hint": "Yayın akışının tekrar olarak işaretlediği programları atlar. Bu işareti olmayan program kaydedilir.",
         "locked": "Yayın akışı bu kanalda tekrarları işaretlemiyor."
@@ -12149,8 +12153,8 @@
         "suspended": "Askıda: “Kayıtlar” hakkı yok",
         "channel_gone": "Kanal silindi"
       },
-      "next": "Sonraki planlı kayıt: {{when}}",
-      "noNext": "Yayın akışında planlı kayıt yok",
+      "next": "sonraki planlı kayıt: {{when}}",
+      "noNext": "yayın akışında planlı kayıt yok",
       "padding": "Erken başlama ve geç bitirme",
       "upcomingTitle": "Sonraki planlı kayıtlar",
       "noUpcoming": "Şu anda yayın akışında planlı kayıt yok.",
@@ -12196,7 +12200,7 @@
         "label": "Sakla",
         "all": "tümü",
         "allEpisodes": "tüm bölümler",
-        "last_one": "sonuncusu",
+        "last_one": "son kayıt",
         "last_other": "son {{count, number}} tanesi",
         "hint": "Yeni bir kayıt tamamlandığında Slouchcat en eskisini (program başlangıcına göre) siler. Başarısız olanlar sayılmaz.",
         "drops_one": "Kaydettikten sonra {{count, number}} eski kayıt silinecek.",
@@ -12305,14 +12309,15 @@
       },
       "episodes": {
         "action": "Belleği temizle",
-        "label": "“{{title}}” dizisinin belleğini temizle",
+        "label": "Belleği temizle: “{{title}}”",
         "hint": "Dizi, hangi bölümleri kaydettiğini unutur ve yayınlandıkları yerde onları yeniden planlar.",
         "title": "Bellek temizlensin mi?",
         "question": "“{{title}}” dizisi, hangi bölümlerin zaten kaydedildiğini unutsun mu?",
         "kept": "Hâlâ kayıt olarak sahip olduğunuz bölümler, siz silene kadar atlanmaya devam eder.",
         "confirm": "Belleği temizle",
         "done": "“{{title}}” dizisinin belleği boş."
-      }
+      },
+      "profileTitle": "Diziler ve yinelenen kayıtlar"
     }
   }
 }
