@@ -9785,7 +9785,7 @@
       },
       "live": {
         "title": "电视直播",
-        "askBeforeSwitch": "时移时切换频道前先询问",
+        "askBeforeSwitch": "时移状态下切换频道前先询问",
         "thisDevice": "仅对此设备有效。"
       },
       "notifications": {
