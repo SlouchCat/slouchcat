@@ -651,6 +651,7 @@ private fun DayHead(ui: LiveDayUi, server: HttpUrl?, events: LiveDayEvents) {
                 when (channel.status) {
                     LiveChannelStatus.Disturbed -> Text(stringResource(R.string.live_channels_unavailable), style = SlouchcatType.caption, color = c.warn)
                     LiveChannelStatus.NotPermitted -> NotPermittedLine()
+                    LiveChannelStatus.SourceOff -> Text(statusLine(LiveChannelStatus.SourceOff), style = SlouchcatType.caption, color = c.tx2)
                     null -> Unit
                 }
             }

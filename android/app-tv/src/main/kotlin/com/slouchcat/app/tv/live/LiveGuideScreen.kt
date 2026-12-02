@@ -677,13 +677,11 @@ private fun ChannelCell(channel: LiveChannel, server: HttpUrl?, current: Boolean
             Text(channel.number?.toString().orEmpty(), style = TvType.bodyStrong, maxLines = 1, modifier = Modifier.width(TvDimens.Browse.HeadIcon))
             ChannelLogo(channel, server, TvDimens.Browse.HeadIcon)
             Text(channel.name, style = TvType.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (status != null) {
-                // An outage in the warning colour, a missing confirmation in the ink of the cell (also in focus).
-                val tint = when (status) {
-                    LiveChannelStatus.Disturbed -> c.warn
-                    LiveChannelStatus.NotPermitted -> LocalContentColor.current
-                }
-                com.slouchcat.app.tv.ui.TvIcon(status.icon, TvDimens.Browse.Icon, tint = tint)
+            // An outage in the warning colour, a missing confirmation in the ink of the cell (also in focus);
+            // a source turned off has no sign: its logo is dimmed and the label says the word.
+            status?.icon?.let { icon ->
+                val tint = if (status == LiveChannelStatus.Disturbed) c.warn else LocalContentColor.current
+                com.slouchcat.app.tv.ui.TvIcon(icon, TvDimens.Browse.Icon, tint = tint)
             }
         }
     }

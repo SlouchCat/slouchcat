@@ -352,6 +352,16 @@ class LiveTimeShiftTest {
         assertFalse(store.ask.first())
     }
 
+    @Test
+    fun theSwitchOfTheSettingsAsksAgain() = runTest {
+        val store = MemoryLiveAskStore()
+        store.stopAsking()
+        store.setAsk(true)
+        assertTrue(store.ask.first())
+        store.setAsk(false)
+        assertFalse(store.ask.first())
+    }
+
     private companion object {
         /** When the viewer tuned in, Unix ms of the test clock. */
         const val TUNED = 1_000_000L

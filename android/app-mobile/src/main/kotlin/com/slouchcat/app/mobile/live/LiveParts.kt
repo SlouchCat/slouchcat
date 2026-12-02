@@ -114,6 +114,7 @@ fun statusWord(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_disturbed
         LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermitted
+        LiveChannelStatus.SourceOff -> R.string.live_channels_sourceOff
     },
 )
 
@@ -122,7 +123,7 @@ fun statusWord(status: LiveChannelStatus): String = stringResource(
 private fun statusText(status: LiveChannelStatus): String = stringResource(
     when (status) {
         LiveChannelStatus.Disturbed -> R.string.live_channels_unavailable
-        LiveChannelStatus.NotPermitted -> R.string.live_channels_notPermittedText
+        LiveChannelStatus.NotPermitted, LiveChannelStatus.SourceOff -> R.string.live_channels_notPermittedText
     },
 )
 
@@ -445,6 +446,7 @@ fun StatusSign(status: LiveChannelStatus, modifier: Modifier = Modifier, size: T
     when (status) {
         LiveChannelStatus.Disturbed -> SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, modifier = modifier, size = dp, tint = c.warn)
         LiveChannelStatus.NotPermitted -> SlouchcatIconImage(SlouchcatIcon.Lock, contentDescription = null, modifier = modifier, size = dp, tint = c.tx2)
+        LiveChannelStatus.SourceOff -> Unit
     }
 }
 

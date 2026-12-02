@@ -1028,7 +1028,7 @@ private fun ErrorPicture(
             else -> null
         }
         if (title != null) Text(title, style = TvType.largeStrong, color = c.tx)
-        if (error == LiveError.NotPermitted) TvIcon(LiveChannelStatus.NotPermitted.icon, TvDimens.Browse.Icon, tint = c.tx2)
+        if (error == LiveError.NotPermitted) TvIcon(SlouchcatIcon.Lock, TvDimens.Browse.Icon, tint = c.tx2)
         Text(text, style = TvType.large, color = c.tx2, textAlign = TextAlign.Center)
         if (retryIn != null && error == LiveError.Unreachable) Text(stringResource(R.string.live_player_retryIn, retryIn.toString()), style = TvType.body, color = c.tx2)
         Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
