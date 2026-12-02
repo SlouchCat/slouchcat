@@ -31137,7 +31137,9 @@ components:
             Stable reason code like the reasons of the playback decision. Since contract 1.54.0
             `long_segment` (segments of the source longer than the ring holds for the direct path) only
             comes with `path` `video_transcode` while containment is in effect; without containment
-            such a channel plays on the `original` path straight from the ring.
+            such a channel plays on the `original` path straight from the ring while its newest whole
+            segment stays held there (segments up to 12 s with the ring of 30 s), and longer segments
+            are refused with `containment_unavailable`.
         hardware:
           type: boolean
         cappedTo:
