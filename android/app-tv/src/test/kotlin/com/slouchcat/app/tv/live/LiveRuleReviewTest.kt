@@ -352,10 +352,69 @@ class LiveRuleReviewTest {
 
     private val server = okhttp3.HttpUrl.Builder().scheme("https").host("server.invalid").build()
 
-    private fun stack(image: com.slouchcat.core.api.generated.models.LiveImageRef? = null) = com.slouchcat.core.api.generated.models.LiveRecordingSeries(
-        ruleId = "s1", title = "Testserie Beta", count = 6, bytes = 12_400_000_000, latestStart = now - 3 * 1440 * minute, newCount = 2, incompleteCount = 1, keepLast = 10,
-        channelId = 1, channelName = "Testsender 1", channelNumber = 1, image = image,
+    private val logo = com.slouchcat.core.api.generated.models.LiveImageRef(url = "/api/v1/live/images/channel/1/w256?v=h1", hash = "h1")
+
+    private fun stack(
+        image: com.slouchcat.core.api.generated.models.LiveImageRef? = null,
+        channelLogo: com.slouchcat.core.api.generated.models.LiveImageRef? = logo,
+        newCount: Int = 2,
+    ) = com.slouchcat.core.api.generated.models.LiveRecordingSeries(
+        ruleId = "s1", title = "Testserie Beta", count = 6, bytes = 12_400_000_000, latestStart = now - 3 * 1440 * minute, newCount = newCount, incompleteCount = 1, keepLast = 10,
+        channelId = 1, channelName = "Testsender 1", channelNumber = 1, image = image, channelLogo = channelLogo,
     )
+
+    private fun layoutOf(node: androidx.compose.ui.semantics.SemanticsNode): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        return layouts.single()
+    }
+
+    @Test
+    fun r3AStackWithoutAStoredLogoLoadsNothing() {
+        // `channelLogo` without a hash: the channel has no stored logo (or is not visible), the initials show.
+        remote.show { LiveRecordingsScreen(com.slouchcat.core.browse.live.LiveRecordingsUi(series = listOf(stack(channelLogo = com.slouchcat.core.api.generated.models.LiveImageRef(url = "/api/v1/live/images/channel/1/w256")))), Paged(Loadable.Empty, 0), Paged(Loadable.Ready(listOf(watchedEpisode)), 1), Paged(Loadable.Empty, 0), server, ListEvents(), now = now) }
+        compose.onNodeWithTag(RuleKeys.stackLogo("s1"), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("T1", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun r2TheSignsOfAStackWrapInsteadOfCuttingAWord() {
+        remote.show { LiveRecordingsScreen(com.slouchcat.core.browse.live.LiveRecordingsUi(series = listOf(stack(newCount = 12))), Paged(Loadable.Empty, 0), Paged(Loadable.Ready(listOf(watchedEpisode)), 1), Paged(Loadable.Empty, 0), server, ListEvents(), now = now) }
+        val card = bounds(RuleKeys.stack("s1"))
+        for (text in listOf(s(R.string.live_rules_kind_series), q(R.plurals.live_recordings_series_newCount, 12), s(R.string.live_recordings_state_incomplete))) {
+            val node = compose.onNode(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(RuleKeys.stackSigns("s1"))), useUnmergedTree = true).fetchSemanticsNode()
+            assertFalse("«$text» is cut", layoutOf(node).hasVisualOverflow)
+            assertTrue("«$text» leaves the card", node.boundsInRoot.right <= card.right + 1f)
+        }
+    }
+
+    @Test
+    fun r1ASkippedAiringKeepsItsReasonOnTwoLines() {
+        val rule = testRule("s1", name = "Testserie Beta")
+        val longChannel = com.slouchcat.core.api.generated.models.LiveRuleSkipped(
+            programme = testProgramme(2, now + 2000 * minute, 45, "Testserie Beta"),
+            channelName = "Testsender mit einem ziemlich langen Namen für den Fernseher",
+            reason = LiveRuleSkipped.Reason.OTHER_CHANNEL,
+            channelId = 2,
+        )
+        val open = mapOf("s1" to Loadable.Ready(LiveRuleDetail(rule.copy(upcoming = emptyList(), skipped = listOf(longChannel)))))
+        remote.show {
+            LiveScheduledScreen(
+                LiveScheduledUi(days = Loadable.Empty, seriesCount = 1, recurringCount = 0),
+                ScheduledEvents(),
+                now = now,
+                rules = LiveScheduledRules(LiveScheduledTab.Series, onTab = {}, ui = LiveRulesTabUi(LiveRuleKind.SERIES, Paged(Loadable.Ready(listOf(rule)), 1), open), events = RuleEvents()),
+            )
+        }
+        remote.ok()
+        val reason = s(R.string.live_rules_skipped_other_channel)
+        val node = compose.onNode(androidx.compose.ui.test.hasText(reason, substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        val layout = layoutOf(node)
+        // Every character is laid out and nothing is hidden: the reason at the end is read in full.
+        assertEquals("the reason is cut", layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+        assertFalse("the reason is cut", layout.hasVisualOverflow)
+    }
 
     @Test
     fun ls08TheStackOfASeriesShowsWhatItsNeighboursShow() {

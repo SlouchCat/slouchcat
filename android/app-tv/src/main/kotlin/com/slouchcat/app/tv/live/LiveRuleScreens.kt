@@ -6,6 +6,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -154,6 +155,7 @@ object RuleKeys {
     fun stack(ruleId: String) = "$ROW_SERIES-$ruleId"
     fun stackImage(ruleId: String) = "stack-image-$ruleId"
     fun stackLogo(ruleId: String) = "stack-logo-$ruleId"
+    fun stackSigns(ruleId: String) = "stack-signs-$ruleId"
     fun weekday(day: Int) = "dlg-weekday-$day"
     fun weekdayOn(day: Int) = "dlg-weekday-$day-on"
     fun profileRule(id: String) = "rule-profile-$id"
@@ -271,10 +273,16 @@ fun ruleStatus(rule: LiveRule): String? = liveRuleStateRes(rule.state)?.let { st
 /** «Mo 30.11. 20:15 · Testsender 1: Folge schon aufgenommen (S2 F5)»; `null` for a reason this app does not know. */
 @Composable
 fun skippedText(skipped: LiveRuleSkipped): String? {
+    val (what, reason) = skippedParts(skipped) ?: return null
+    return stringResource(R.string.live_rules_skippedLine, what, reason)
+}
+
+/** What was skipped («Mo 30.11. 20:15 · Testsender 1 · S2 F5») and why; `null` for a reason this app does not know. */
+@Composable
+fun skippedParts(skipped: LiveRuleSkipped): Pair<String, String>? {
     val reason = liveRuleSkipReasonRes(skipped.reason)?.let { stringResource(it) } ?: return null
     val sep = stringResource(R.string.format_separator)
-    val what = listOfNotNull(whenText(skipped.programme.start), skipped.channelName, skipped.episode?.label).joinToString(sep)
-    return stringResource(R.string.live_rules_skippedLine, what, reason)
+    return listOfNotNull(whenText(skipped.programme.start), skipped.channelName, skipped.episode?.label).joinToString(sep) to reason
 }
 
 // ---- LS-11: the tabs and the rules ----
@@ -484,9 +492,15 @@ fun RuleDetailText(detail: Loadable<LiveRuleDetail>?, modifier: Modifier = Modif
                 if (d.upcoming.size > DETAIL_ROWS) Text(pluralCount(R.plurals.live_rules_preview_more, d.upcoming.size - DETAIL_ROWS), style = TvType.small, color = c.tx2)
                 if (d.rule.limitReached) Text(stringResource(R.string.live_rules_limitReached), style = TvType.small, color = c.tx2)
                 Text(stringResource(R.string.live_rules_skippedTitle), style = TvType.bodyStrong, color = c.tx, modifier = Modifier.padding(top = TvDimens.xs).semantics { heading() })
-                val skipped = d.skipped.mapNotNull { skippedText(it) }
+                val skipped = d.skipped.mapNotNull { skippedParts(it) }
                 if (skipped.isEmpty()) Text(stringResource(R.string.live_rules_noSkipped), style = TvType.small, color = c.tx2)
-                for (line in skipped.take(DETAIL_ROWS)) Text(line, style = TvType.small, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Two lines each: what was skipped, then its reason on a line of its own (re-check R1).
+                for ((what, reason) in skipped.take(DETAIL_ROWS)) {
+                    Column(Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(what, style = TvType.small, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(reason, style = TvType.small, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 if (skipped.size > DETAIL_ROWS) Text(pluralCount(R.plurals.live_rules_preview_more, skipped.size - DETAIL_ROWS), style = TvType.small, color = c.tx2)
             }
             null, Loadable.Loading -> Text(stringResource(R.string.common_loading), style = TvType.body, color = c.tx2)
@@ -512,9 +526,11 @@ fun SeriesStackRow(stacks: List<LiveRecordingSeries>, focus: FocusMemory, onStac
     }
 }
 
-/** The logo of a channel through the server (`getLiveChannelLogo`, w256); 404 without one, then the initials below show. */
-private fun stackLogo(server: HttpUrl?, channelId: Long?): String? =
-    if (server == null || channelId == null) null else com.slouchcat.core.player.ServerPaths.absolute(server, "/api/v1/live/images/channel/$channelId/w256")
+/** The logo of the channel of the stack (`LiveRecordingSeries.channelLogo`, 26e437f8) as [channelLogo] does it: only with a hash, else nothing loads. */
+private fun stackLogo(server: HttpUrl?, logo: com.slouchcat.core.api.generated.models.LiveImageRef?): String? {
+    if (logo?.hash == null) return null
+    return server?.let { com.slouchcat.core.player.ServerPaths.absolute(it, logo.url) }
+}
 
 /** «So., 22.11.» of «letzte …»: a fixed date with the weekday. */
 @Composable
@@ -532,7 +548,7 @@ private fun shortWeekDate(ms: Long): String {
 
 /**
  * A stack of a series (`14` 3.8 point 6, mockup `tvp-card rec stack`, contract `LiveRecordingSeries`
- * 5b1eb5d7) like its neighbours: the picture of the newest recording, else the logo of its channel
+ * 5b1eb5d7, 26e437f8) like its neighbours: the picture of the newest recording, else the logo of its channel
  * (the initials when there is none), the signs «Serie», «2 neu» and «Unvollständig»; below
  * «Testserie Beta · 6 Folgen», «Serienaufnahme · 12,4 GB», channel and «letzte So., 22.11.», and
  * «Behalte die letzten 10 Folgen» or «Alle Folgen behalten». An older server sends only title and count.
@@ -575,11 +591,16 @@ private fun StackCard(stack: LiveRecordingSeries, server: HttpUrl?, onClick: () 
                     TvImage(image, Modifier.fillMaxSize().testTag(RuleKeys.stackImage(stack.ruleId)), contentScale = ContentScale.Crop)
                 } else {
                     Text(initials(stack.channelName ?: stack.title), style = TvType.h1, color = c.tx2, maxLines = 1)
-                    stackLogo(server, stack.channelId)?.let { logo ->
+                    stackLogo(server, stack.channelLogo)?.let { logo ->
                         TvImage(logo, Modifier.fillMaxSize().padding(TvDimens.xl).testTag(RuleKeys.stackLogo(stack.ruleId)), contentScale = ContentScale.Fit)
                     }
                 }
-                Row(Modifier.align(Alignment.TopStart).padding(TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                // The signs wrap to a second line rather than cut a word (re-check R2).
+                FlowRow(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth().padding(TvDimens.s).testTag(RuleKeys.stackSigns(stack.ruleId)),
+                    horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
+                    verticalArrangement = Arrangement.spacedBy(TvDimens.xs),
+                ) {
                     RecordingSign(kind, running = false)
                     if (fresh != null) RecordingSign(fresh, running = false)
                     if (incomplete != null) RecordingSign(incomplete, running = false, tone = NoteTone.Warn)
