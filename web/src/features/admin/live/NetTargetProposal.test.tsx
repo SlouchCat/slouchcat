@@ -153,7 +153,8 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
       within(dialog).getByText('Ein Gerät im Heimnetz kann diesen Sender fälschen'),
     ).toBeVisible();
     // V-3 and the sentence about the provider of a list from the internet describe it.
-    expect(within(dialog).getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
+    // On the checkbox itself, not only on its group.
+    expect(confirmation(dialog)).toHaveAccessibleDescription(
       /^Mit dieser Freigabe darf Slouchcat .* Der Anbieter dieser Liste kann/,
     );
     expect(within(dialog).getByText(/^Der Anbieter dieser Liste kann/)).toBeVisible();
@@ -460,11 +461,18 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     await waitFor(() => expect(bodies()).toEqual([{ token: 'token-2' }]));
   });
 
-  it('a 409 confirm_running without a number is a failure, not the old count', async () => {
-    const { bodies } = renderButton(
+  it('a 409 confirm_running without a number is a failure; the next try sends the number of now', async () => {
+    let tries = 0;
+    const { bodies, accepts } = renderButton(
       {
         [`GET ${PROPOSAL}`]: () => json(proposal()),
-        [`POST ${ACCEPT}`]: () => problem(409, 'live_conflict', { reason: 'confirm_running' }),
+        'GET /admin/live/sources/7': () => json(source({ running: { viewers: 3, recordings: 0 } })),
+        [`POST ${ACCEPT}`]: () => {
+          tries += 1;
+          return tries === 1
+            ? problem(409, 'live_conflict', { reason: 'confirm_running' })
+            : json(accepted);
+        },
       },
       { running: { viewers: 2, recordings: 0 } },
     );
@@ -474,12 +482,21 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     await waitFor(() => expect(bodies()).toHaveLength(1));
     expect(await within(dialog).findByRole('alert')).toBeVisible();
     expect(within(dialog).queryByText(/^Jetzt laufen 2 Zuschauer/)).toBeNull();
+    // The source read anew names its 3 viewers; the next acceptance sends them.
+    expect(
+      await within(dialog).findByText(/^Über diese Quelle laufen gerade 3 Zuschauer\./),
+    ).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Vorschlag annehmen' }));
+    await waitFor(() => expect(accepts()).toEqual(['2', '3']));
   });
 
   it('puts the focus into the dialog also when the proposal cannot be read', async () => {
     renderButton({ [`GET ${PROPOSAL}`]: () => problem(500, 'internal') });
     const { dialog } = await open();
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // «Erneut versuchen» is the dialog's first focus when there is no first sentence.
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Erneut versuchen' })).toHaveFocus(),
+    );
     expect(within(dialog).getByRole('link', { name: 'Ziele von Hand eintragen' })).toBeVisible();
   });
 

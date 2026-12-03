@@ -155,9 +155,8 @@ test('LA-02: the proposal of the server, the interface, one confirmation, and th
   const v3 = dialog.getByRole('checkbox', {
     name: 'Ich gebe 3 Netze mit zusammen 48 Adressen frei, jedes mit einem Port. Damit darf die Senderliste dieser Quelle jedes Gerät in diesen Netzen auf diesen Ports ansprechen, auch ohne dass du es merkst.',
   });
-  await expect(dialog.getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
-    /^Mit dieser Freigabe darf Slouchcat/,
-  );
+  // V-3 (and the sentence about the provider) describe the checkbox itself.
+  await expect(v3).toHaveAccessibleDescription(/^Mit dieser Freigabe darf Slouchcat/);
   await expect(dialog).not.toContainText('Der Anbieter dieser Liste');
 
   // The source is on and has no interface: the dialog asks for it. The loopback of the test build

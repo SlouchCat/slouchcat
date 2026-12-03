@@ -251,6 +251,12 @@
   outline-offset: var(--sc-focus-ring-offset);
 }
 
+/* The dialog «Vorschlag»: its running text at the size of its labels at every width (as
+   «Ziele im Heimnetz»), so V-3 never outweighs the confirmation and a sentence never its heading. */
+.proposal {
+  --sc-text-body-size: var(--sc-font-size-md);
+}
+
 /* The first sentence of the dialog «Vorschlag»: its numbers, which take the focus when it opens. */
 .lead {
   margin: 0 0 var(--sc-space-2);

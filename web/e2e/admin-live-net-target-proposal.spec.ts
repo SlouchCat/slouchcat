@@ -134,7 +134,8 @@ test('LA-02: the proposal by keyboard, accepted with one confirmation @keyboard'
   await expect(v3(page)).toHaveAccessibleName(
     /^Ich gebe 15 Netze mit zusammen 240 Adressen frei, jedes mit einem Port\./,
   );
-  await expect(dialog.getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
+  // V-3 (and the sentence about the provider) describe the checkbox itself.
+  await expect(v3(page)).toHaveAccessibleDescription(
     /^Mit dieser Freigabe darf Slouchcat .* Der Anbieter dieser Liste kann/,
   );
 

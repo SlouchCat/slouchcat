@@ -148,6 +148,8 @@ function ProposalDialog({
   const proposal = useQuery(liveNetTargetProposalQuery(source.id));
   const accepting = useIsMutating({ mutationKey: acceptProposalKey(source.id) }) > 0;
   const lead = useRef<HTMLParagraphElement>(null);
+  // Without a proposal there is no first sentence: «Erneut versuchen» takes the focus.
+  const retry = useRef<HTMLButtonElement>(null);
   return (
     <FormDialog
       isOpen={proposal.isFetchedAfterMount || proposal.isError}
@@ -156,10 +158,10 @@ function ProposalDialog({
       }}
       title={t('admin.live.netTargets.proposal.title', { name: source.name })}
       description={t('admin.live.netTargets.proposal.intro')}
-      initialFocus={lead}
+      initialFocus={proposal.isError ? retry : lead}
     >
       {proposal.isError ? (
-        <div className={styles.stack}>
+        <div className={`${styles.stack} ${styles.proposal}`}>
           <Notice tone="danger" title={liveProblem(t, proposal.error)} />
           {/* Without a proposal the targets are still entered by hand. */}
           <span className={styles.footer}>
@@ -168,7 +170,7 @@ function ProposalDialog({
               <AriaButton variant="ghost" onPress={onClose}>
                 {t('common.close')}
               </AriaButton>
-              <AriaButton icon="refresh" onPress={() => void proposal.refetch()}>
+              <AriaButton ref={retry} icon="refresh" onPress={() => void proposal.refetch()}>
                 {t('common.retry')}
               </AriaButton>
             </span>
@@ -284,7 +286,12 @@ function ProposalForm({
         // Without the number of now the question cannot name it: a failure, and the source anew.
         if (now === undefined) {
           setRetry(null);
-          await queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey });
+          // The next try names and sends the number the source has now.
+          const fresh = await queryClient.fetchQuery({
+            ...liveSourceQuery(source.id),
+            staleTime: 0,
+          });
+          setViewers(fresh.running?.viewers ?? 0);
           return;
         }
         setViewers(now);
@@ -336,7 +343,7 @@ function ProposalForm({
   const refused = retry === 'interface' && listenInterface === '';
 
   return (
-    <Form className={styles.stack} onSubmit={onSubmit}>
+    <Form className={`${styles.stack} ${styles.proposal}`} onSubmit={onSubmit}>
       <p ref={lead} tabIndex={-1} className={`${styles.focusTitle} ${styles.lead}`}>
         {empty === undefined
           ? t('admin.live.netTargets.proposal.totals', {
@@ -414,7 +421,6 @@ function ProposalForm({
           <div ref={confirmation}>
             <CheckboxGroup
               label={t('admin.live.netTargets.confirmLabel')}
-              aria-describedby={confirmId}
               value={confirmed ? ['wide'] : []}
               onChange={(value) => {
                 setConfirmedToken(value.includes('wide') ? (data.token ?? '') : null);
@@ -425,6 +431,7 @@ function ProposalForm({
                 {
                   value: 'wide',
                   label: t('admin.live.netTargets.proposal.wideConfirm', { networks, addresses }),
+                  describedBy: confirmId,
                 },
               ]}
             />
