@@ -2893,7 +2893,8 @@
           "help": "Slouchcat adresi bir kez getirir ve bu sırada hiçbir kanalı değiştirmez.",
           "fix": "“Geri” ile adrese dönüp tekrar deneyin.",
           "asSingle": "Tek yayın olarak ekle",
-          "first": "Önce kaynağı test edin."
+          "first": "Önce kaynağı test edin.",
+          "expired": "Önizlemenin süresi dolmuştu, kaynak kaydedilmedi. Test yeniden çalışıyor; ardından önizlemeyi kontrol edip yeniden uygulayın."
         },
         "single": {
           "label": "Yayın nereye ait?",

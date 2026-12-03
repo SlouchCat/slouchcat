@@ -49,6 +49,7 @@ import {
   protocolOfScheme,
   protocolText,
   PRELOAD_ID,
+  previewGone,
   revokedTargets,
   TARGETS_ID,
   targetText,
@@ -242,6 +243,17 @@ function NewSource() {
     // confirmed; the server says so (422 `enabled: interface_missing`), the form goes back to
     // step 2a and its field.
     onError: (error) => {
+      // A preview serves one source and lasts an hour; for an expired or used one the server
+      // stores nothing (422 `previewImportId: not_found`): back to the test, which runs again.
+      if (previewGone(error)) {
+        setPreviewExpired(true);
+        setTested(null);
+        setPreviewRows([]);
+        setExcluded(new Set());
+        go('test');
+        test.mutate(writeOf(draft));
+        return;
+      }
       if (!interfaceRefused(error)) return;
       setInterfaceAsked(true);
       setTargetsShown(true);
@@ -250,6 +262,7 @@ function NewSource() {
     },
   });
   const [interfaceAsked, setInterfaceAsked] = useState(false);
+  const [previewExpired, setPreviewExpired] = useState(false);
   // Leaves once the guard of unsaved input knows the source is stored; the new source stands
   // open in the list (eben Angelegtes ist offen).
   const [created, setCreated] = useState<number>();
@@ -281,6 +294,9 @@ function NewSource() {
     event?.preventDefault();
     if (!canLeave(step)) return;
     if (step === 'apply') {
+      // One create at a time: Enter again while it runs, or after it, adds no second source.
+      if (create.isPending || created !== undefined) return;
+      setPreviewExpired(false);
       create.mutate();
       return;
     }
@@ -391,6 +407,7 @@ function NewSource() {
               {t('admin.live.sources.test')}
             </AriaButton>
           </span>
+          {previewExpired && <Notice tone="warning" title={t('admin.live.form.test.expired')} />}
           {test.error && <Notice tone="danger" title={liveProblem(t, test.error)} />}
           {tested && (
             <SourceTestResult
@@ -484,7 +501,9 @@ function NewSource() {
                 : []),
             ]}
           />
-          {create.error && <Notice tone="danger" title={netTargetProblem(t, create.error)} />}
+          {create.error && !previewExpired && (
+            <Notice tone="danger" title={netTargetProblem(t, create.error)} />
+          )}
         </>
       );
       break;

@@ -2989,7 +2989,8 @@
           "help": "Slouchcat richiama l’indirizzo una volta e non modifica alcun canale.",
           "fix": "Torna all’indirizzo con «Indietro» e riprova.",
           "asSingle": "Aggiungi come stream singolo",
-          "first": "Verifica prima la sorgente."
+          "first": "Verifica prima la sorgente.",
+          "expired": "L’anteprima era scaduta, la fonte non è stata salvata. Il test viene ripetuto; poi controlla l’anteprima e applica di nuovo."
         },
         "single": {
           "label": "A cosa appartiene lo stream?",

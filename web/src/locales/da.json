@@ -2893,7 +2893,8 @@
           "help": "Slouchcat henter adressen én gang og ændrer ingen kanaler.",
           "fix": "Gå »Tilbage« til adressen, og prøv igen.",
           "asSingle": "Tilføj som enkelt stream",
-          "first": "Test kilden først."
+          "first": "Test kilden først.",
+          "expired": "Forhåndsvisningen var udløbet, og kilden er ikke gemt. Testen kører igen; tjek derefter forhåndsvisningen, og anvend igen."
         },
         "single": {
           "label": "Hvor hører streamen til?",

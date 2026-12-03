@@ -2893,7 +2893,8 @@
           "help": "Slouchcat ruft die Adresse einmal ab und ändert dabei keinen Sender.",
           "fix": "Geh mit «Zurück» zur Adresse und versuch es noch einmal.",
           "asSingle": "Als Einzelstrom anlegen",
-          "first": "Teste die Quelle zuerst."
+          "first": "Teste die Quelle zuerst.",
+          "expired": "Die Vorschau war abgelaufen, die Quelle ist nicht gespeichert. Der Test läuft neu; prüfe danach die Vorschau und übernimm noch einmal."
         },
         "single": {
           "label": "Wohin gehört der Stream?",

@@ -2989,7 +2989,8 @@
           "help": "O Slouchcat acessa o endereço uma vez e não altera nenhum canal.",
           "fix": "Use “Voltar” para ir ao endereço e tente novamente.",
           "asSingle": "Adicionar como transmissão única",
-          "first": "Teste a fonte primeiro."
+          "first": "Teste a fonte primeiro.",
+          "expired": "A prévia expirou; a fonte não foi salva. O teste é executado de novo; depois confira a prévia e aplique novamente."
         },
         "single": {
           "label": "A que canal pertence a transmissão?",

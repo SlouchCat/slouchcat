@@ -2893,7 +2893,8 @@
           "help": "Slouchcat hakee osoitteen kerran eikä muuta yhtään kanavaa.",
           "fix": "Palaa osoitteeseen painikkeella ”Takaisin” ja yritä uudelleen.",
           "asSingle": "Lisää yksittäisenä virtana",
-          "first": "Testaa lähde ensin."
+          "first": "Testaa lähde ensin.",
+          "expired": "Esikatselu oli vanhentunut, eikä lähdettä tallennettu. Testi ajetaan uudelleen; tarkista sitten esikatselu ja ota käyttöön uudelleen."
         },
         "single": {
           "label": "Mihin lähetysvirta kuuluu?",

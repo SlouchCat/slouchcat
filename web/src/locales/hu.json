@@ -2893,7 +2893,8 @@
           "help": "A Slouchcat egyszer lekéri a címet, és közben egyetlen csatornát sem módosít.",
           "fix": "A „Vissza” gombbal térjen vissza a címhez, és próbálja újra.",
           "asSingle": "Felvétel önálló streamként",
-          "first": "Előbb tesztelje a forrást."
+          "first": "Előbb tesztelje a forrást.",
+          "expired": "Az előnézet lejárt, a forrás nincs mentve. A teszt újra lefut; utána ellenőrizze az előnézetet, és alkalmazza újra."
         },
         "single": {
           "label": "Hová tartozik a stream?",

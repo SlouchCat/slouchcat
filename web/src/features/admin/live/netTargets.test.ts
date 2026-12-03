@@ -14,6 +14,7 @@ import {
   missesInterface,
   needsTargets,
   netTargetProblem,
+  previewGone,
   protocolOfScheme,
   revokedTargets,
   waitingChannels,
@@ -272,6 +273,13 @@ describe('netTargetProblem (422 of the resolution and of a save)', () => {
     expect(interfaceRefused(invalid('enabled', 'invalid'))).toBe(false);
     expect(interfaceRefused(invalid('listenInterface', 'interface_missing'))).toBe(false);
     expect(interfaceRefused(new Error('network'))).toBe(false);
+  });
+
+  it('tells an expired or used preview of a create apart (LA-03 step 6)', () => {
+    expect(previewGone(invalid('previewImportId', 'not_found'))).toBe(true);
+    expect(previewGone(invalid('previewImportId', 'invalid'))).toBe(false);
+    expect(previewGone(invalid('uploadId', 'not_found'))).toBe(false);
+    expect(previewGone(new Error('network'))).toBe(false);
   });
 
   it('says a known refusal of a target as its reason, an unknown code as invalid', () => {

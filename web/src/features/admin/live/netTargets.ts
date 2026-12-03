@@ -529,6 +529,17 @@ export const interfaceRefused = (error: unknown): boolean =>
   );
 
 /**
+ * The 422 of `createLiveSource` for a preview that is expired or already used (LA-03 step 6): the
+ * server stored no source, the wizard tests again.
+ */
+export const previewGone = (error: unknown): boolean =>
+  isApiError(error) &&
+  error.code === 'validation_failed' &&
+  (error.problem?.errors ?? []).some(
+    (entry) => entry.field === 'previewImportId' && entry.code === 'not_found',
+  );
+
+/**
  * What a refused acceptance of a proposal asks for (contract 1.55.0): the proposal is to be read
  * again (`changed`: the targets or the blocked entries of the source changed, 409 `live_conflict`
  * `changed`; `expired`: the token is expired, spent or not this one, 422 `token`), the number of

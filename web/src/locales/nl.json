@@ -2893,7 +2893,8 @@
           "help": "Slouchcat haalt het adres één keer op en wijzigt daarbij geen zender.",
           "fix": "Ga met “Terug” naar het adres en probeer het opnieuw.",
           "asSingle": "Als losse stream toevoegen",
-          "first": "Test eerst de bron."
+          "first": "Test eerst de bron.",
+          "expired": "De voorvertoning was verlopen; de bron is niet opgeslagen. De test loopt opnieuw; controleer daarna de voorvertoning en pas opnieuw toe."
         },
         "single": {
           "label": "Waar hoort de stream bij?",
