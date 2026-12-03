@@ -8282,6 +8282,15 @@ export interface paths {
          *     that channel gets its new number too. `numbers.start` or `numbers.step` 0 is 422 `invalid`. A
          *     `filter` that matches more than 10000 channels is 422 `filter` `too_many`. `changed` counts the
          *     channels that changed. Disabling is no security measure (T-29); running playback goes on.
+         *
+         *     Since contract 1.56.0 (tenth addendum to question 37, LA-05 «Löschen …») `delete` deletes the
+         *     channels like `deleteLiveChannel` (07 10.4): only channels without a present source entry or
+         *     missing ones. `delete` is all or nothing too: when a channel of the request still has a source,
+         *     no channel is deleted and the answer is 409 with `changed: 0` and one entry `has_source` per such
+         *     channel in `errors`. Otherwise every channel becomes a tombstone; favourites, recently watched,
+         *     group memberships go, its planned recordings are cancelled and every affected profile gets a
+         *     warning (03 DR-16), its recording rules end; recordings keep what they have. `changed` counts
+         *     the deleted channels.
          */
         post: operations["bulkUpdateLiveChannels"];
         delete?: never;
@@ -18535,13 +18544,14 @@ export interface components {
          *     alpha-2, empty removes), `set_language` (ISO 639-1, empty removes), `add_category` and
          *     `remove_category` (a `LiveCategory`); `numbers` and `sort` for `assign_numbers`. Since contract
          *     1.50.0 `set_strategy` with `value` a `LiveChannelStrategy` (`default` back to the default) and,
-         *     for `scheduled`, `scheduleId` (422 `scheduleId` `required` or `not_found`).
+         *     for `scheduled`, `scheduleId` (422 `scheduleId` `required` or `not_found`). Since contract 1.56.0
+         *     `delete` (only channels without a present source entry or missing ones, all or nothing).
          */
         LiveBulkRequest: {
             ids?: number[];
             filter?: components["schemas"]["LiveBulkFilter"];
             /** @enum {string} */
-            action: "enable" | "disable" | "add_group" | "remove_group" | "set_country" | "set_language" | "add_category" | "remove_category" | "assign_numbers" | "set_strategy";
+            action: "enable" | "disable" | "add_group" | "remove_group" | "set_country" | "set_language" | "add_category" | "remove_category" | "assign_numbers" | "set_strategy" | "delete";
             /** Format: int64 */
             groupId?: number;
             /**
@@ -18573,7 +18583,8 @@ export interface components {
             changed: number;
             /**
              * @description Empty on 200. On 409 (`assign_numbers`, all or nothing) every channel that failed, with a stable
-             *     code: `number_taken` with `otherChannelId`, or `out_of_range`.
+             *     code: `number_taken` with `otherChannelId`, or `out_of_range`; since contract 1.56.0 on 409 of
+             *     `delete` (all or nothing) `has_source` for every channel that still has a source.
              */
             errors: components["schemas"]["LiveBulkError"][];
         };
@@ -36082,7 +36093,9 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description `assign_numbers` changed nothing: `changed` is 0 and `errors` names every channel whose number
-             *     is taken by a channel outside the numbering or beyond 9999.
+             *     is taken by a channel outside the numbering or beyond 9999. Since contract 1.56.0 also
+             *     `delete` that deleted nothing: `errors` names every channel that still has a source
+             *     (`has_source`).
              */
             409: {
                 headers: {
