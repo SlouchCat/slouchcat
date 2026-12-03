@@ -1,5 +1,28 @@
 # Aktueller Stand
 
+## Live-TV: Neustart-Stürme beim Umschalten (3. Dezember 2026, Zweig `claude/live-tv-zap-fixes`)
+
+Eine Untersuchung der Meldungen «springt zurück», «Sender lädt nicht» und langsamer Starts fand FFmpeg-Neustarts etwa
+alle 10 Sekunden. Sechs Korrekturen, je ein Commit mit einem Test, der ohne die Korrektur fehlschlägt:
+
+- **Ring in ganzen Paketen lesen:** `hub.BlockSize` war 256 KiB, kein Vielfaches von 188. Ein Leser, der mehr als einen
+  Block zwischen zwei Keyframes las (1080i mit 8 bis 12 Mbit/s, Schub beim Start), gab Stücke ab, die mitten in einem
+  Paket begannen. Der Zuführer an FFmpeg las daraus falsche PCR und übergab mit einem vermeintlichen Überlauf der
+  Quellzeit; Segmentierer und Timeshift verloren die Zähler der Tabellen. Jetzt 262'072 Bytes (ganze Pakete).
+- **Überlauf der Quellzeit** zählt nur noch auf der PCR-PID des Programms, und nur von knapp unter 2³³ auf knapp über 0
+  (je zehn Minuten), im Zuführer am Ring wie in dem aus dem Sitzungspuffer.
+- **Protokoll:** Die Fehlerausgabe von FFmpeg kommt nicht mehr ins Log, auch nicht bereinigt (Regel 10); ein Lauf, der
+  bei einer Übergabe mit Exit ungleich 0 endet, warnt nicht mehr.
+- **Player:** Während ein Sender startet, fragt der Herzschlag dreimal alle 0,5 s, dann alle 2 s (der Server nimmt drei
+  auf einmal, dann einen je 2 s).
+- **Analyse:** Bild kopiert, Ton umgewandelt: FFmpeg analysiert 32 KiB statt 2 MiB; erstes Byte in Echtzeit 0,18 s statt
+  1,2 s (`docs/perf/28-live-tv.md`). AAC in LATM behält 2 MiB, sonst scheitert der Lauf.
+- **Neustart-Budget** (Nachtrag «Neustart-Budget» zu Frage 37, Marcos Wahl vom 3. Dezember 2026): frisch je Sender;
+  Übergaben zählen getrennt und warten nie; die Bremse für Sprünge und Ausgabewechsel bleibt.
+- **Nicht geändert** (Marcos Entscheid nötig): Segmentlänge, Einstellungen des Encoders, Entscheid zum Deinterlacing,
+  Wartezeit beim Einstellen.
+- **Nicht gedeckt:** Messung mit jellyfin-ffmpeg 7.1 und echten Sendern auf CT 190; das Neustart-Verhalten auf dev.
+
 ## Vorschlag fester Ziele im Heimnetz (3. Dezember 2026, Zweig `claude/live-tv-zielvorschlag`)
 
 Neunter Nachtrag zu Frage 37, Marcos Wort vom 2. Dezember 2026: «Ja, /28 und deinen Vorschlag erlauben und planen und

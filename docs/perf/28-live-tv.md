@@ -128,3 +128,27 @@ abbrechen, sobald ein Teil überschrieben ist, und gäbe dem Player ein kaputtes
 Die Spitze ist begrenzt durch die Segmentanfragen je Sitzung (`SegmentRequests`), die Segmentlänge und die Zahl der
 Sitzungen (`live_config.max_sessions`); geschätzt sind das in der Spitze um 80 MB (Befund beim Bau der Sitzungen, nicht gemessen).
 Geprüft wird das mit den Messungen von CT 190, die gestrichen sind.
+
+### Neustart-Stürme beim Umschalten (Zweig `claude/live-tv-zap-fixes`, 3. Dezember 2026)
+
+Werte beim Bau auf Marcos Rechner, kein Tor. Ströme: die Testströme Q-E (H.264 1080i, 10 Mbit/s, MP2), Q-H (AC-3) und
+Q-B mit Ton als AAC in LATM nachgebaut; keine echten Sender. FFmpeg 6.1.1 des Rechners (im Image läuft
+jellyfin-ffmpeg 7.1), ohne Einschliessung. Gemessen mit einem Wegwerf-Skript, das den Strom in Echtzeit in den Eingang
+von FFmpeg schreibt (wahlweise mit einem Schub von 2 s vorab, wie ihn der Ring beim Start liefert) und die Zeit bis zum
+ersten Byte der Ausgabe nimmt; je Wert der Median aus fünf Läufen. Argumente wie `liveArgs` für «Bild kopiert, Ton
+umgewandelt».
+
+| Wert | vorher (2 MiB, 1 s) | nachher (32 KiB, 0,5 s) |
+|---|---|---|
+| Erstes Byte, Eingang in Echtzeit, MP2 (Q-E 1080i) | 1,200 s | 0,180 s |
+| Erstes Byte, Eingang in Echtzeit, AC-3 (Q-H) | 1,131 s | 0,157 s |
+| Erstes Byte, mit Schub von 2 s, MP2 (Q-E 1080i) | 0,043 s | 0,043 s |
+| Erstes Byte, mit Schub von 2 s, AC-3 (Q-H) | 0,044 s | 0,038 s |
+| AAC in LATM mit 32 KiB | 1,077 s (Echtzeit) | Lauf scheitert («Cannot map stream», Exit 234): LATM behält 2 MiB |
+
+Lesart: Mit dem Schub aus dem Ring liegen die Daten für die Analyse sofort vor, die kleinere Analyse ändert dort nichts.
+Sie wirkt, wo FFmpeg in Echtzeit gefüttert wird: bei jeder Übergabe an einen neuen Lauf und bei einem Start ohne Schub.
+Den Codec LATM erkennt der Demuxer von FFmpeg 6.1 erst nach rund 256 KiB.
+
+**Lesen des Rings in ganzen Paketen:** Der Nachbau mit Q-E-Werten (1080i, 10 Mbit/s, Bildgruppe 1 s, als Schub im Ring)
+übergab vor der Korrektur nach 792'420 Bytes mit «source clock wrapped», danach nirgends.
