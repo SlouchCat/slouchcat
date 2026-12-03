@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // TestBulkDelete (contract 1.56.0, tenth addendum to question 37, LA-05 «Löschen …»): delete takes
@@ -95,5 +96,50 @@ func TestBulkDelete(t *testing.T) {
 	res, err = h.svc.BulkUpdateChannels(h.ctx, model.LiveBulkRequest{Action: model.LiveBulkDelete, Filter: &model.AdminLiveChannelQuery{}})
 	if err != nil || res.Changed != 0 || len(res.Errors) != 2 {
 		t.Errorf("filter with sources: %+v %v", res, err)
+	}
+}
+
+// TestBulkDeleteRuleInTx: deleteChannels reads the rule in the write transaction, not from the
+// selection before it. A channel that got a present source entry after the selection is has_source
+// and nothing is deleted; one deleted after the selection is 422 ids not_found.
+func TestBulkDeleteRuleInTx(t *testing.T) {
+	h := newHarness(t)
+	src := h.createURLSource("A", h.put("/a.m3u", m3u(streamBase, 3, nil)))
+	h.runImport(src.ID)
+	ids := h.channelIDs(src.ID)
+	orphan, sourced, gone := ids["s001.invalid"], ids["s002.invalid"], ids["s003.invalid"]
+	for _, id := range []int64{orphan, gone} {
+		h.exec(`DELETE FROM live_channel_streams WHERE channel_id = ?`, id)
+	}
+	if err := h.svc.DeleteChannel(h.ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	run := func(sel ...int64) ([]int64, []model.LiveBulkError, error) {
+		var changed []int64
+		var errs []model.LiveBulkError
+		err := h.svc.inTx(h.ctx, func(q *liveq.Queries) error {
+			var err error
+			changed, errs, err = h.svc.deleteChannels(h.ctx, q, sel, h.svc.nowMs())
+			return err
+		})
+		return changed, errs, err
+	}
+
+	// sourced stands for a channel that had no source at the selection and has one now.
+	changed, errs, err := run(orphan, sourced)
+	if err != nil || len(changed) != 0 || len(errs) != 1 || errs[0] != (model.LiveBulkError{ChannelID: sourced, Code: "has_source"}) {
+		t.Errorf("source after the selection: %v %+v %v", changed, errs, err)
+	}
+	if n := h.count(`SELECT count(*) FROM live_channels WHERE id = ? AND deleted_at IS NULL`, orphan); n != 1 {
+		t.Error("all or nothing: the channel without source went")
+	}
+
+	// gone was deleted after the selection: like an unknown id, nothing deleted.
+	var verr *model.ValidationError
+	if _, _, err := run(orphan, gone); !errors.As(err, &verr) {
+		t.Errorf("deleted after the selection: %v, want 422 ids not_found", err)
+	}
+	if n := h.count(`SELECT count(*) FROM live_channels WHERE id = ? AND deleted_at IS NULL`, orphan); n != 1 {
+		t.Error("the refused transaction deleted a channel")
 	}
 }
