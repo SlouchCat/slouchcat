@@ -877,6 +877,50 @@ func TestLiveRunEndsAtTheWrapOfTheSourceClock(t *testing.T) {
 	}
 }
 
+// A burst of an interlaced HD channel like Q-E (1080i, 10 Mbit/s, GOP of 1 s, MP2) in the ring:
+// the feeder reads more than one block between two keyframes, at the start of a reader from the
+// last complete GOP and over the whole stream. It hands over nowhere (no clock wrap read from a
+// packet cut in two) and hands ffmpeg whole packets only.
+func TestHubInputTakesAnInterlacedHDBurstWithoutHandover(t *testing.T) {
+	r := newLiveRig(t)
+	ts := r.makeTS("qe1080", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=50", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+		"-t", "4", "-vf", "tinterlace=mode=interleave_top,setfield=tff", "-c:v", "libx264", "-preset", "ultrafast",
+		"-flags", "+ildct+ilme", "-x264opts", "tff=1:nal-hrd=cbr", "-b:v", "10M", "-minrate", "10M", "-maxrate", "10M",
+		"-bufsize", "2M", "-g", "25", "-pix_fmt", "yuv420p", "-c:a", "mp2", "-b:a", "192k")
+	h, ins := feedHub(t, ts, 1) // the first reader starts at the first keyframe and reads it all
+	defer h.Close(nil)
+	rd, err := h.NewReader(hub.ReaderOptions{}) // the second at the last complete GOP of the ring
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rd.Close()
+	for i, in := range []*HubInput{ins[0], NewHubInput(rd)} {
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		var out []byte
+		for {
+			data, err := in.Next(ctx, false)
+			var ho *HandoverError
+			if errors.As(err, &ho) {
+				cancel()
+				t.Fatalf("reader %d handed over with %v after %d bytes", i, ho.Reason, len(out))
+			}
+			if err != nil {
+				break
+			}
+			out = append(out, data...)
+		}
+		cancel()
+		if len(out) <= 2*hub.BlockSize {
+			t.Fatalf("reader %d: %d bytes, want more than two read blocks", i, len(out))
+		}
+		for j := 0; j < len(out); j += mpegts.PacketSize {
+			if len(out)-j < mpegts.PacketSize || out[j] != mpegts.SyncByte {
+				t.Fatalf("reader %d: no whole packet at byte %d of %d", i, j, len(out))
+			}
+		}
+	}
+}
+
 // The probe runs contained over a pipe and reads codec, size and interlacing (T-14).
 func TestLiveProbeReadsTheStream(t *testing.T) {
 	r := newLiveRig(t)

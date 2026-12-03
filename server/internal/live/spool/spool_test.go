@@ -144,6 +144,35 @@ func TestSegmentsStartAtKeyframesWithTables(t *testing.T) {
 	}
 }
 
+// A GOP of 1 s at about 10 Mbit/s spans several read blocks: the segmenter follows the tables
+// and counters of every packet in between, so the tables it puts before a later segment fit the
+// packets after them.
+func TestSegmentsOfLongGOPsKeepTheCounters(t *testing.T) {
+	r := newRig(t, mpegtstest.Config{GOP: time.Second, KeyBytes: 150000, FrameBytes: 45000}, 48<<20, Options{})
+	r.write(3 * time.Second)
+	r.start()
+	r.write(12 * time.Second)
+	segs := r.waitSegments(4)
+	for i, seg := range segs {
+		if seg.End-seg.Start <= hub.BlockSize {
+			t.Fatalf("segment %d holds %d bytes, want more than one read block", i, seg.End-seg.Start)
+		}
+		data, err := r.s.Read(seg, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		an := mpegts.NewAnalyzer(0)
+		for j := 0; j+mpegts.PacketSize <= len(data); j += mpegts.PacketSize {
+			if _, err := an.Feed(data[j : j+mpegts.PacketSize]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := an.CCErrors(); len(n) != 0 {
+			t.Errorf("segment %d: continuity errors %v (the inserted tables must fit)", i, n)
+		}
+	}
+}
+
 func TestDropRemovesTracks(t *testing.T) {
 	r := newRig(t, mpegtstest.Config{GOP: time.Second, Audio: 3}, 8<<20, Options{})
 	r.write(2 * time.Second)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
 	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts/mpegtstest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -866,5 +867,45 @@ func TestTimeshiftOwner(t *testing.T) {
 	r.open(sessA, 1)
 	if _, err := r.pool.Open(Owner{Session: sessA, Tune: 1}, r.h, r.now); !errors.Is(err, ErrOwner) {
 		t.Fatalf("second buffer of one tune: %v", err)
+	}
+}
+
+// TestTimeshiftLongGOPsKeepTheCounters: a GOP of 1 s at about 10 Mbit/s spans several read blocks
+// of the ring; the feed follows every packet in between, so the tables before a segment that
+// starts inside a piece fit the packets after them.
+func TestTimeshiftLongGOPsKeepTheCounters(t *testing.T) {
+	r := newRig(t, nil)
+	r.g = mpegtstest.New(mpegtstest.Config{GOP: time.Second, KeyBytes: 150000, FrameBytes: 45000})
+	r.write(3 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(8*time.Second, b)
+	segs := b.Segments()
+	if len(segs) < 2 {
+		t.Fatalf("%d segments", len(segs))
+	}
+	inside := 0
+	for _, s := range segs {
+		if s.Length <= hub.BlockSize {
+			t.Fatalf("segment %d holds %d bytes, want more than one read block", s.Seq, s.Length)
+		}
+		if s.Offset > int64(len(s.Tables)) {
+			inside++ // starts inside its piece: its tables come from the feed's analyzer
+		}
+		data, err := b.Read(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		an := mpegts.NewAnalyzer(0)
+		for j := 0; j+mpegts.PacketSize <= len(data); j += mpegts.PacketSize {
+			if _, err := an.Feed(data[j : j+mpegts.PacketSize]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := an.CCErrors(); len(n) != 0 {
+			t.Errorf("segment %d: continuity errors %v (the inserted tables must fit)", s.Seq, n)
+		}
+	}
+	if inside == 0 {
+		t.Fatal("no segment starts inside a piece")
 	}
 }

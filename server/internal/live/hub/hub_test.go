@@ -213,6 +213,44 @@ func TestReaderStartsAtLastCompleteGOP(t *testing.T) {
 	}
 }
 
+// A GOP of 1 s at about 10 Mbit/s (like an interlaced HD channel) lies far over one block between
+// two marks: every chunk still holds whole packets and starts at one, so the consumers that parse
+// it packet by packet (the feeder, the segmenter, timeshift and recording) stay in step.
+func TestReaderChunksStayPacketAlignedOverLongGOPs(t *testing.T) {
+	h := newHub(t, Config{Bytes: 32 << 20})
+	f := newFeeder(t, h, mpegtstest.Config{GOP: time.Second, KeyBytes: 150000, FrameBytes: 45000})
+	f.keep = true
+	f.seconds(5 * time.Second)
+	r, err := h.NewReader(ReaderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	chunks := drain(t, r)
+	var out []byte
+	long := 0
+	for i, c := range chunks {
+		data := c.Data[c.Tables:]
+		if len(data)%mpegts.PacketSize != 0 || len(data) == 0 || data[0] != mpegts.SyncByte {
+			t.Fatalf("chunk %d at %d: %d bytes, first byte %#x; want whole packets", i, c.Pos, len(data), data[0])
+		}
+		if c.Keyframe == nil {
+			long++ // a chunk cut by the block size, not by a mark
+		}
+		out = append(out, c.Data...)
+	}
+	if long == 0 {
+		t.Fatal("no chunk inside a GOP: the stream does not exceed one block between marks")
+	}
+	first := chunks[0]
+	if !bytes.Equal(out[first.Tables:], f.all[first.Pos:]) {
+		t.Fatal("reader data differs from the stream")
+	}
+	if n, _ := ccErrors(t, out); n != 0 {
+		t.Fatalf("%d continuity errors", n)
+	}
+}
+
 // Streaming 3.2 point 4: a closed entry point is preferred when one starts a complete GOP.
 func TestReaderPrefersClosedEntryPoint(t *testing.T) {
 	h := newHub(t, Config{Bytes: 16 << 20})

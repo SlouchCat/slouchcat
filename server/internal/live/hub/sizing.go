@@ -24,8 +24,10 @@ const (
 	// ResizeAbove is how far the measured reservation may exceed the current one before the
 	// ring is reserved anew (more than 20 %).
 	ResizeAbove = 1.20
-	// BlockSize is the largest block one copy from the ring takes.
-	BlockSize = 256 << 10
+	// BlockSize is the largest block one copy from the ring takes: 256 KiB rounded down to whole
+	// packets, so a reader that copies more than one block between two marks still hands out
+	// chunks that start at a packet (its consumers parse them packet by packet).
+	BlockSize = 256 << 10 / mpegts.PacketSize * mpegts.PacketSize
 	// DiscontinuityJump is the clock jump that counts as a discontinuity.
 	DiscontinuityJump = 2 * time.Second
 	// ScrambledAfter is how long the video or audio PIDs must be scrambled before the stream
