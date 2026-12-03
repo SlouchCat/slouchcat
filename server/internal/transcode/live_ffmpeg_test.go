@@ -416,6 +416,70 @@ func TestLiveOneProcessPerTranscodingSession(t *testing.T) {
 	}
 }
 
+// spans returns the first and the last packet time in seconds of the video and of the sound.
+func (r *liveRig) spans(ts []byte) (video, audio [2]float64) {
+	r.t.Helper()
+	cmd := exec.Command(r.ffprobe, "-hide_banner", "-loglevel", "error", "-f", "mpegts", "-i", "pipe:0",
+		"-show_entries", "packet=codec_type,pts_time", "-of", "csv=p=0")
+	cmd.Stdin = bytes.NewReader(ts)
+	out, err := cmd.Output()
+	if err != nil {
+		r.t.Fatalf("ffprobe: %v", err)
+	}
+	seen := map[string]bool{}
+	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Split(line, ",") // a packet with side data has a field more
+		if len(f) < 2 {
+			continue
+		}
+		kind := f[0]
+		v, err := strconv.ParseFloat(f[1], 64)
+		if err != nil {
+			continue
+		}
+		span := &video
+		if kind == "audio" {
+			span = &audio
+		} else if kind != "video" {
+			continue
+		}
+		if !seen[kind] {
+			*span, seen[kind] = [2]float64{v, v}, true
+		}
+		span[0], span[1] = min(span[0], v), max(span[1], v)
+	}
+	return video, audio
+}
+
+// 05 5.1 row 7: a run that copies the video and converts the sound probes only 32 KiB. In an HD
+// stream of 10 Mbit/s that is a few milliseconds; the sound still comes from the start, for MP2,
+// AC-3 and AAC in LATM (which keeps the full probe, see liveArgs).
+func TestLiveAudioTranscodeStartsWithTheSmallProbe(t *testing.T) {
+	r := newLiveRig(t)
+	for _, tc := range []struct {
+		codec string
+		audio []string
+	}{
+		{"mp2", []string{"-c:a", "mp2", "-b:a", "192k"}},
+		{"ac3", []string{"-c:a", "ac3", "-b:a", "384k"}},
+		{"aac_latm", []string{"-c:a", "aac", "-b:a", "128k", "-mpegts_flags", "latm"}},
+	} {
+		args := slices.Concat([]string{"-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25", "-f", "lavfi", "-i",
+			"sine=frequency=440:sample_rate=48000", "-t", "4", "-c:v", "libx264", "-preset", "ultrafast", "-x264opts", "nal-hrd=cbr",
+			"-b:v", "10M", "-minrate", "10M", "-maxrate", "10M", "-bufsize", "2M", "-g", "25", "-pix_fmt", "yuv420p"}, tc.audio)
+		ts := r.makeTS("hd-"+tc.codec, args...)
+		target := LiveTarget{VideoPID: 0x100, Video: LiveVideo{Codec: "h264", Width: 1920, Height: 1080}, VideoCopy: true,
+			AudioPID: 0x101, AudioCodec: tc.codec}
+		p, out := r.run("SMALLPROBE", target, &bytesInput{data: ts})
+		got := r.result(p, out)
+		video, audio := r.spans(got)
+		if video[1]-video[0] < 3 || audio[0]-video[0] > 0.2 || audio[1] < video[1]-0.3 {
+			t.Errorf("%s: video %.3f to %.3f s, sound %.3f to %.3f s; want the sound from the start to the end",
+				tc.codec, video[0], video[1], audio[0], audio[1])
+		}
+	}
+}
+
 // AK-L-069: audio transcode keeps the video bit for bit, the sound becomes AAC; it costs 0.25.
 func TestLiveAudioTranscodeKeepsTheVideo(t *testing.T) {
 	r := newLiveRig(t)

@@ -60,8 +60,8 @@ var (
 		"-muxpreload":            exact("0"),
 		"-mpegts_copyts":         exact("1"),
 		"-flush_packets":         exact("1"),
-		"-probesize":             exact(strconv.Itoa(liveProbeBytes)),
-		"-analyzeduration":       exact("1000000"),
+		"-probesize":             exact(strconv.Itoa(liveProbeBytes), strconv.Itoa(liveCopyProbeBytes)),
+		"-analyzeduration":       exact("1000000", strconv.Itoa(liveCopyAnalyze)),
 		"-hwaccel":               exact("cuda", "qsv", "vaapi"),
 		"-hwaccel_output_format": exact("cuda", "qsv", "vaapi"),
 		"-hwaccel_device":        exact("va", "cu"),
@@ -269,6 +269,32 @@ func TestParseLiveProbeKeepsOnlyCheckedValues(t *testing.T) {
 	many := `{"streams":[` + strings.Repeat(`{"id":"0x100","codec_type":"data"},`, maxProbeStreams) + `{"id":"0x100"}]}`
 	if _, err := parseLiveProbe([]byte(many)); err == nil {
 		t.Error("more than maxProbeStreams accepted")
+	}
+}
+
+// 05 5.1 row 7: a run that copies the video and converts the sound probes 32 KiB, except AAC in
+// LATM, which the demuxer names only after more data; a video transcode keeps one second.
+func TestLiveArgsProbeLittleForAnAudioTranscode(t *testing.T) {
+	video := LiveVideo{Codec: "h264", Width: 1920, Height: 1080}
+	for _, tc := range []struct {
+		name   string
+		target LiveTarget
+		probe  int
+	}{
+		{"mp2", LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "mp2"}, liveCopyProbeBytes},
+		{"ac3", LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "ac3"}, liveCopyProbeBytes},
+		{"aac_latm", LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "aac_latm"}, liveProbeBytes},
+		{"video transcode", LiveTarget{VideoPID: 0x100, Video: video, Width: 1280, Height: 720, VideoBitrate: 4_000_000,
+			AudioPID: 0x101, AudioCodec: "mp2"}, liveProbeBytes},
+	} {
+		args, err := liveArgs(Capabilities{Backend: BackendSoftware}, tc.target)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		joined := strings.Join(args, " ")
+		if !strings.Contains(joined, "-probesize "+strconv.Itoa(tc.probe)+" ") {
+			t.Errorf("%s: %q, want -probesize %d", tc.name, joined, tc.probe)
+		}
 	}
 }
 

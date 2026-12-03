@@ -122,6 +122,11 @@ const (
 	// liveProbeTimeout and liveProbeBytes bound a probe (security 6.5).
 	liveProbeTimeout = 10 * time.Second
 	liveProbeBytes   = 2 << 20
+	// liveCopyProbeBytes and liveCopyAnalyze are the analysis of a run that copies the video and
+	// converts only the sound: the stored parameters describe the stream (05 5.1 row 7), the
+	// demuxer needs no more than the first audio frames.
+	liveCopyProbeBytes = 32 << 10
+	liveCopyAnalyze    = 500_000
 )
 
 // LiveOptions configures live transcodes.
@@ -604,8 +609,15 @@ func liveArgs(caps Capabilities, t LiveTarget) ([]string, error) {
 		args = append(args, c.in...)
 	}
 	// The tables and the stored parameters describe the stream already: ffmpeg probes one second at
-	// most, so a run starts without waiting five (04 7.5, Fall 4 of the benchmark).
-	args = append(args, "-probesize", strconv.Itoa(liveProbeBytes), "-analyzeduration", "1000000",
+	// most, so a run starts without waiting five (04 7.5, Fall 4 of the benchmark). With the video
+	// copied it probes 32 KiB (05 5.1 row 7: small analysis values), but not for AAC in LATM: the
+	// demuxer names that codec only after more data (measured with ffmpeg 6.1: 256 KiB) and the run
+	// would fail.
+	probe, analyze := liveProbeBytes, 1_000_000
+	if t.VideoCopy && t.AudioCodec != "aac_latm" {
+		probe, analyze = liveCopyProbeBytes, liveCopyAnalyze
+	}
+	args = append(args, "-probesize", strconv.Itoa(probe), "-analyzeduration", strconv.Itoa(analyze),
 		"-f", "mpegts", "-i", "pipe:0",
 		"-map", "0:i:"+strconv.Itoa(int(t.VideoPID)))
 	if t.AudioPID != 0 {
