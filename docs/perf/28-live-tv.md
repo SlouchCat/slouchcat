@@ -152,3 +152,8 @@ Den Codec LATM erkennt der Demuxer von FFmpeg 6.1 erst nach rund 256 KiB.
 
 **Lesen des Rings in ganzen Paketen:** Der Nachbau mit Q-E-Werten (1080i, 10 Mbit/s, Bildgruppe 1 s, als Schub im Ring)
 übergab vor der Korrektur nach 792'420 Bytes mit «source clock wrapped», danach nirgends.
+
+**Live-Kante des Sitzungspuffers:** Ein Leser, der dem Schreiber des Sitzungspuffers mit Q-E-Werten folgte, bekam vor
+der Korrektur Stücke, die keine ganzen Pakete waren (im Test schon das 19. Stück mit 12 Bytes); danach in 40 Schritten
+von 0,1 s keines. Die Blöcke der Schreiber sind jetzt 1'048'476 statt 1'048'576 Bytes; ein Unterschied in der Leistung
+ist bei dieser Grösse nicht zu erwarten und nicht gemessen.

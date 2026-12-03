@@ -209,6 +209,11 @@ nicht: Die Umwandlung schreibt wie in Stufe 1a in ihren kleinen Ring im Speicher
 endet nach 60 Sekunden ohne Segmentanfrage; ein Spulen oder ein Herzschlag «spielt» startet sie wieder. Auslegungen
 der Bau-Session.
 
+**Nachtrag (Neustart-Budget), 3. Dezember 2026** (`docs/planning/04-entscheidungen.md`): Die zwei Neustarts in
+10 Sekunden zählen nur, was der Zuschauer auslöst (Spulen, Wechsel von Spur oder Qualität), und beginnen bei jedem
+Wechsel auf einen anderen Sender neu. Übergaben von FFmpeg (Überlauf, Erneuerung, neuer Abschnitt) zählen getrennt
+und warten nie; mehr als fünf Übergaben einer Ausgabe in 10 Sekunden beenden das Einstellen.
+
 ## 7. Zusammenspiel mit Aufnahmen
 
 Grundsatz aus T-16: Die Aufnahme zweigt am Verteiler ab, mit eigenem Leser, **unabhängig von jeder

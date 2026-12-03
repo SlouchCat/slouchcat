@@ -3,22 +3,34 @@
 ## Live-TV: Neustart-Stürme beim Umschalten (3. Dezember 2026, Zweig `claude/live-tv-zap-fixes`)
 
 Eine Untersuchung der Meldungen «springt zurück», «Sender lädt nicht» und langsamer Starts fand FFmpeg-Neustarts etwa
-alle 10 Sekunden. Sechs Korrekturen, je ein Commit mit einem Test, der ohne die Korrektur fehlschlägt:
+alle 10 Sekunden. Die Korrekturen, je ein Commit mit einem Test, der ohne die Korrektur fehlschlägt (sechs aus dem
+Auftrag, fünf aus der unabhängigen Prüfung):
 
 - **Ring in ganzen Paketen lesen:** `hub.BlockSize` war 256 KiB, kein Vielfaches von 188. Ein Leser, der mehr als einen
   Block zwischen zwei Keyframes las (1080i mit 8 bis 12 Mbit/s, Schub beim Start), gab Stücke ab, die mitten in einem
   Paket begannen. Der Zuführer an FFmpeg las daraus falsche PCR und übergab mit einem vermeintlichen Überlauf der
   Quellzeit; Segmentierer und Timeshift verloren die Zähler der Tabellen. Jetzt 262'072 Bytes (ganze Pakete).
+- **Live-Kante des Sitzungspuffers** (aus der Prüfung, bestand schon vorher): Sitzungspuffer und Aufnahmen schrieben in
+  Blöcken von 1 MiB, ebenfalls kein Vielfaches von 188; das lesbare Ende eines Stücks lag mitten in einem Paket. Ein
+  Leser, der die Live-Kante einholte, gab den Rest bis dorthin als eigenes Stück ab, alle weiteren Stücke waren
+  verschoben, und die Umwandlung im Zeitversatz blieb stehen. Jetzt wartet der Leser, bis ein ganzes Paket lesbar ist,
+  und beide Blockgrössen sind ganze Pakete (1'048'476 Bytes). Das Format der Dateien ändert sich nicht.
 - **Überlauf der Quellzeit** zählt nur noch auf der PCR-PID des Programms, und nur von knapp unter 2³³ auf knapp über 0
   (je zehn Minuten), im Zuführer am Ring wie in dem aus dem Sitzungspuffer.
 - **Protokoll:** Die Fehlerausgabe von FFmpeg kommt nicht mehr ins Log, auch nicht bereinigt (Regel 10); ein Lauf, der
   bei einer Übergabe mit Exit ungleich 0 endet, warnt nicht mehr.
-- **Player:** Während ein Sender startet, fragt der Herzschlag dreimal alle 0,5 s, dann alle 2 s (der Server nimmt drei
-  auf einmal, dann einen je 2 s).
+- **Player:** Während ein Sender startet, fragt der Herzschlag die ersten drei Male alle 0,5 s, dann alle 2 s. Der
+  Server nimmt drei auf einmal, dann einen je 2 s; der Player rechnet diesen Vorrat mit und fragt schnell nur, solange
+  er reicht. Beim schnellen Umschalten gibt es so kein 429. Ein Start gehört zu Sitzung und Einstellung: eine neue
+  Sitzung mit derselben Nummer der Einstellung fragt wieder schnell.
 - **Analyse:** Bild kopiert, Ton umgewandelt: FFmpeg analysiert 32 KiB statt 2 MiB; erstes Byte in Echtzeit 0,18 s statt
-  1,2 s (`docs/perf/28-live-tv.md`). AAC in LATM behält 2 MiB, sonst scheitert der Lauf.
+  1,2 s (`docs/perf/28-live-tv.md`). AAC in LATM behält 2 MiB, sonst scheitert der Lauf. Endet ein solcher Lauf vor
+  seiner ersten Ausgabe mit einem Fehler (eine Tonspur, die erst später kommt), versucht die Pumpe ihn einmal mit der
+  ganzen Analyse, die Tabellen vorab. Die Wiedergabe einer Aufnahme liest von der Platte und analysiert immer ganz.
 - **Neustart-Budget** (Nachtrag «Neustart-Budget» zu Frage 37, Marcos Wahl vom 3. Dezember 2026): frisch je Sender;
-  Übergaben zählen getrennt und warten nie; die Bremse für Sprünge und Ausgabewechsel bleibt.
+  Übergaben zählen getrennt und warten nie; die Bremse für Sprünge und Ausgabewechsel bleibt. Sicherheitsnetz (Annahme
+  der Bau-Session): Mehr als fünf Übergaben einer Ausgabe in 10 Sekunden beenden das Einstellen mit «kein Bild», damit
+  eine flatternde Quelle FFmpeg nicht mehrmals je Sekunde startet.
 - **Nicht geändert** (Marcos Entscheid nötig): Segmentlänge, Einstellungen des Encoders, Entscheid zum Deinterlacing,
   Wartezeit beim Einstellen.
 - **Nicht gedeckt:** Messung mit jellyfin-ffmpeg 7.1 und echten Sendern auf CT 190; das Neustart-Verhalten auf dev.
