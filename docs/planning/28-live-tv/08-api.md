@@ -1428,8 +1428,9 @@ LiveMergeRequest:
 - **`bulkUpdateLiveChannels`:** in Stapeln zu 500 (`07` 8.1); doppelte Nummern: Zeile im Ergebnis mit `code:
   number_taken` und `otherChannelId`, die übrigen Änderungen gelten (Teilerfolg, 200). Ein Filter statt `ids`
   wirkt auf den Stand beim Absenden. Seit Vertrag 1.56.0 `delete` (zehnter Nachtrag zu Frage 37): Regel von
-  `deleteLiveChannel`, alles oder nichts; hat ein Sender noch eine Quelle, 409 mit `changed: 0` und je solchem Sender
-  `code: has_source`.
+  `deleteLiveChannel`, alles oder nichts: Hat ein Sender noch eine Quelle, wird keiner gelöscht, 409 mit `changed: 0` und
+  je solchem Sender einem Eintrag `code: has_source`; ein inzwischen gelöschter Sender ist 422 `ids` `not_found`, auch
+  bei einem Filter.
 - **`deleteLiveChannel`:** nur ohne Quelle oder verschwunden, sonst 409 `live_conflict` (`reason: has_source`);
   Wirkung nach `07` 10.4. Die Zahlen der Rückfrage stehen in `AdminLiveChannel.usage` (S-5).
 - **`mergeLiveChannels`:** Wirkung nach `07` 7.4 (Doppel von Erinnerungen und Terminen fallen weg, Serienregeln
@@ -2152,5 +2153,7 @@ Marcos Wahl vom 3. Dezember 2026: «Sammel-Löschen». Alles Weitere ist Auslegu
 - `LiveBulkRequest.action` bekommt den Wert `delete`. Er löscht nur Sender ohne vorhandene Senderquelle oder
   verschwundene, wie `deleteLiveChannel` (`07` 10.4), alles oder nichts: Hat ein Sender noch eine Quelle, wird keiner
   gelöscht, Antwort 409 mit `changed: 0` und je solchem Sender einem Eintrag `{channelId, code: has_source}` in
-  `errors` (`LiveBulkError.code` ist ein freier Code, die Form bleibt). `changed` zählt die gelöschten Sender.
+  `errors` (`LiveBulkError.code` ist ein freier Code, die Form bleibt). `changed` zählt die gelöschten Sender. Ein
+  Sender, der zwischen Auswahl und Löschen gelöscht wurde, ergibt 422 mit Feld `ids` und Code `not_found`, auch bei
+  einer Anfrage mit `filter`; dann wird nichts gelöscht.
 - Keine neue Operation, kein neues Schema; Zählung unverändert 117 Operationen unter `/live` und `/admin/live`.

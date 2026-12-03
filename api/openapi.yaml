@@ -16074,9 +16074,10 @@ paths:
 
         Since contract 1.56.0 (tenth addendum to question 37, LA-05 «Löschen …») `delete` deletes the
         channels like `deleteLiveChannel` (07 10.4): only channels without a present source entry or
-        missing ones. `delete` is all or nothing too: when a channel of the request still has a source,
-        no channel is deleted and the answer is 409 with `changed: 0` and one entry `has_source` per such
-        channel in `errors`. Otherwise every channel becomes a tombstone; favourites, recently watched,
+        missing ones. `delete` is all or nothing: when a channel of the request still has a source, no
+        channel is deleted and the answer is 409 with `changed: 0` and one entry `has_source` per such
+        channel in `errors`. A channel deleted between the selection and the deletion is 422 with the
+        field `ids` and the code `not_found`, also for a request with `filter`; nothing is deleted. Otherwise every channel becomes a tombstone; favourites, recently watched,
         group memberships go, its planned recordings are cancelled and every affected profile gets a
         warning (03 DR-16), its recording rules end; recordings keep what they have. `changed` counts
         the deleted channels.
