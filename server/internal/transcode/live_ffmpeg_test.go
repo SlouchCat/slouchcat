@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -918,6 +919,61 @@ func TestHubInputTakesAnInterlacedHDBurstWithoutHandover(t *testing.T) {
 				t.Fatalf("reader %d: no whole packet at byte %d of %d", i, j, len(out))
 			}
 		}
+	}
+}
+
+// handoverInput hands over at once, before ffmpeg got a byte: ffmpeg ends with an error.
+type handoverInput struct{}
+
+func (handoverInput) Next(context.Context, bool) ([]byte, error) {
+	return nil, &HandoverError{Reason: ErrRunRenewal}
+}
+
+var liveExitErr = regexp.MustCompile(`^live ffmpeg (exit \d+|killed by [a-z ]+)$`)
+
+// Rule 10, architecture 10.4: the error output of a live ffmpeg reaches neither its error nor the
+// log, not even cleaned (it may name the source); a run that fails logs its exit, and a run that
+// ends at a handover, where an exit other than 0 is expected, logs no warning.
+func TestLiveRunLogsNoErrorOutputOfFFmpeg(t *testing.T) {
+	r := newLiveRig(t)
+	var logs bytes.Buffer
+	o := r.live.o
+	o.Log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	l := NewLive(o)
+	defer l.Close()
+
+	missing := LiveTarget{VideoPID: 0x1F0, Video: LiveVideo{Codec: "h264"}, VideoCopy: true, AudioPID: 0x101, AudioCodec: "aac"}
+	p, err := l.Start("FAIL", missing, &bytesInput{data: r.qb()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = io.Copy(io.Discard, p) }()
+	err = p.Wait()
+	stderr := strings.TrimSpace(p.stderr.String())
+	if err == nil || !liveExitErr.MatchString(err.Error()) || stderr == "" {
+		t.Fatalf("failed run: error %v, error output %d bytes; want the exit only", err, len(stderr))
+	}
+	for _, line := range strings.Split(stderr, "\n") {
+		if line = strings.TrimSpace(line); len(line) > 8 && (strings.Contains(logs.String(), line) ||
+			strings.Contains(logs.String(), sanitizeLine(line))) {
+			t.Fatalf("the log holds the error output of ffmpeg: %q\n%s", line, logs.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "live ffmpeg exit") {
+		t.Fatalf("a failed run logs no warning with its exit:\n%s", logs.String())
+	}
+
+	logs.Reset()
+	p, err = l.Start("HANDOVER", missing, handoverInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = io.Copy(io.Discard, p) }()
+	if err := p.Wait(); err == nil || !errors.Is(p.Reason(), ErrRunRenewal) {
+		t.Fatalf("handover run: error %v, reason %v; want an exit other than 0 at the renewal", err, p.Reason())
+	}
+	if strings.Contains(logs.String(), "level=WARN") || strings.Contains(logs.String(), "level=ERROR") {
+		t.Fatalf("a run that ended at a handover logged a warning:\n%s", logs.String())
 	}
 }
 

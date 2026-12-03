@@ -85,7 +85,7 @@ func (l *Live) Probe(ctx context.Context, data []byte) (LiveProbe, error) {
 		if ctx.Err() != nil {
 			return LiveProbe{}, fmt.Errorf("live probe: %w", ctx.Err())
 		}
-		return LiveProbe{}, fmt.Errorf("live probe: %w: %s", err, sanitizeLine(lastLine(stderr.String())))
+		return LiveProbe{}, fmt.Errorf("live probe: %w", err) // the error output of ffprobe stays out (10.4)
 	}
 	return parseLiveProbe(out)
 }

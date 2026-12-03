@@ -368,14 +368,21 @@ func (p *LiveProcess) wait(feeding <-chan struct{}) {
 	p.l.mu.Lock()
 	delete(p.l.procs, p)
 	p.l.mu.Unlock()
-	if err != nil && !stopped {
+	switch {
+	case err == nil || stopped:
+	case isHandover(p.Reason()):
+		// The feeder ended the run at a source keyframe and closed its input: ffmpeg may end
+		// with an error there, and the next run follows.
+		p.l.log.Debug("live ffmpeg ended at a handover", "session", p.owner, "reason", p.Reason(), "err", err)
+	default:
 		p.l.log.Warn("live ffmpeg failed", "session", p.owner, "err", err)
 	}
 	close(p.done)
 }
 
 // classify turns the result of Wait into the run's error: nil for a normal end and a stop, a
-// *ContainmentError when the launcher refused, else the exit with the last stderr line, cleaned.
+// *ContainmentError when the launcher refused, else the exit code or the signal. The error output
+// of ffmpeg stays out of it, also cleaned: it may name the source (architecture 10.4, AK-L-248).
 func (p *LiveProcess) classify(err error, stopped bool) error {
 	if err == nil {
 		return nil
@@ -392,11 +399,15 @@ func (p *LiveProcess) classify(err error, stopped bool) error {
 	if stopped {
 		return nil // stopped on purpose (Stop, Close, the 24-hour limit)
 	}
-	line := lastLine(tail)
 	if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-		return fmt.Errorf("live ffmpeg killed by %s: %s", ws.Signal(), sanitizeLine(line))
+		return fmt.Errorf("live ffmpeg killed by %s", ws.Signal())
 	}
-	return fmt.Errorf("live ffmpeg exit %d: %s", exit.ExitCode(), sanitizeLine(line))
+	return fmt.Errorf("live ffmpeg exit %d", exit.ExitCode())
+}
+
+// isHandover reports whether reason ends a run at a source keyframe for the next one.
+func isHandover(reason error) bool {
+	return errors.Is(reason, ErrSourceWrap) || errors.Is(reason, ErrRunRenewal) || errors.Is(reason, ErrNewSection)
 }
 
 func (p *LiveProcess) setReason(err error) {
@@ -630,12 +641,6 @@ func liveArgs(caps Capabilities, t LiveTarget) ([]string, error) {
 		"-flush_packets", "1",
 		"-f", "mpegts", "pipe:1",
 	), nil
-}
-
-// lastLine returns the last non-empty line of s.
-func lastLine(s string) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	return lines[len(lines)-1]
 }
 
 var unsafeChars = regexp.MustCompile(`[^A-Za-z0-9 .,:;_()\[\]/+=-]`)
