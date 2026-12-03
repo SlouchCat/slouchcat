@@ -59,6 +59,10 @@ const (
 	// RestartsPer and RestartWindow bound the restarts of ffmpeg of one session (04 8.5).
 	RestartsPer   = 2
 	RestartWindow = 10 * time.Second
+	// HandoversPer bounds the handovers of one output in RestartWindow: a source whose sections
+	// flap would otherwise start ffmpeg several times a second (an assumption of the build session,
+	// addendum «Neustart-Budget» of 3 December 2026). The next one ends the tune.
+	HandoversPer = 5
 
 	// endedKeep is how long an ended session answers 410 (or the daily limit) from memory.
 	endedKeep = 10 * time.Minute

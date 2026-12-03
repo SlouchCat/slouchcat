@@ -98,3 +98,55 @@ func TestHandoversAreOutsideTheRestartBudget(t *testing.T) {
 		t.Fatal("a third restart of the viewer within 10 s went through: the brake is gone")
 	}
 }
+
+// A source whose sections flap: HandoversPer handovers in RestartWindow go through, the next one
+// ends the tune with live_source_no_picture instead of starting ffmpeg again.
+func TestHandoverStormEndsTheTune(t *testing.T) {
+	te := newTssEnv(t, sessOpt{transcode: true})
+	loop := func(name string, audio byte) *livetest.Loop {
+		return synthLoop(t, name, livetest.SynthOptions{GOP: 500 * time.Millisecond, Duration: 2 * time.Second,
+			Audio: []byte{audio}})
+	}
+	mp2, ac3 := loop("a-mp2", livetest.TypeMP2Audio), loop("a-ac3", livetest.TypeAC3)
+	te.liveChannel(1, "a", time.Second, livetest.Channel{Loop: mp2})
+	v := te.mustCreate(te.timeshiftLogin(te.profile("A", model.PlaybackLimits{})), 1)
+	v.waitSegments(1, 10*time.Second)
+	if v.ls.Decision.Path != PathAudioTranscode {
+		t.Fatalf("path %s, want audio_transcode", v.ls.Decision.Path)
+	}
+	tn := te.tuneOf(v)
+	failed := func() bool {
+		tn.mu.Lock()
+		defer tn.mu.Unlock()
+		return tn.state == stateFailed
+	}
+	first := te.tc.startsOf(v.ls.ID)
+	begin := time.Now()
+	sections := 0
+	for !failed() {
+		if sections == 3*HandoversPer {
+			t.Fatalf("%d new sections in %v, %d runs: the tune never ended", sections, time.Since(begin),
+				te.tc.startsOf(v.ls.ID)-first)
+		}
+		starts := te.tc.startsOf(v.ls.ID)
+		if err := te.sim.Switch("a", []*livetest.Loop{ac3, mp2}[sections%2]); err != nil {
+			t.Fatal(err)
+		}
+		sections++
+		at := time.Now()
+		for te.tc.startsOf(v.ls.ID) == starts && !failed() {
+			if time.Since(at) > 4*time.Second {
+				t.Fatalf("new section %d: neither a new run nor the end within 4 s", sections)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	tn.mu.Lock()
+	code := tn.startErr
+	tn.mu.Unlock()
+	if runs := te.tc.startsOf(v.ls.ID) - first; sections != HandoversPer+1 || runs != HandoversPer ||
+		code != liveStartCode(CodeNoPicture) {
+		t.Fatalf("ended after %d sections and %d new runs with %q; want %d sections, %d runs, %s", sections, runs,
+			code, HandoversPer+1, HandoversPer, CodeNoPicture)
+	}
+}

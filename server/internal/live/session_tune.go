@@ -48,6 +48,10 @@ const (
 // errRedecide ends an output whose stream started a new section the running path cannot follow.
 var errRedecide = errors.New("live: decide again")
 
+// errHandoverStorm ends an output whose ffmpeg handed over more than HandoversPer times in
+// RestartWindow; the tune fails with live_source_no_picture.
+var errHandoverStorm = errors.New("live: ffmpeg hands over too often")
+
 type segKey struct {
 	gen int
 	seq int64
@@ -827,9 +831,10 @@ func (t *tune) guard(out *output, fn func() error) {
 // at a source keyframe (clock wrap, renewal before 24 hours) starts the next run at once with the
 // same input and a discontinuity in the output; a new section decides again and runs on when the
 // path stays a transcode. Handovers are outside the restart budget of the session (addendum
-// «Neustart-Budget» of 3 December 2026).
+// «Neustart-Budget» of 3 December 2026), but more than HandoversPer in RestartWindow end the tune.
 func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarget, out *hub.Hub) error {
 	var al mpegts.Aligner
+	var recent []time.Time // the handovers of this output in the last RestartWindow
 	buf := make([]byte, 64<<10)
 	var pkts []byte
 	for run := 0; ; run++ {
@@ -901,6 +906,14 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 			}
 			return reason
 		}
+		now := t.s.now()
+		recent = slices.DeleteFunc(recent, func(at time.Time) bool { return now.Sub(at) >= RestartWindow })
+		if len(recent) >= HandoversPer {
+			t.s.log.Warn("live ffmpeg hands over too often", "session", t.ss.id, "tune", t.seq, "reason", reason,
+				"handovers", len(recent)+1)
+			return errHandoverStorm
+		}
+		recent = append(recent, now)
 		n := t.ss.handover()
 		t.s.log.Info("live ffmpeg handed over", "session", t.ss.id, "tune", t.seq, "reason", reason, "handovers", n)
 		al.Reset()
