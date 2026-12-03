@@ -3880,7 +3880,8 @@
           "category": "Categoria…",
           "numbers": "Atribuir números…",
           "merge": "Unir…",
-          "strategy": "Receção…"
+          "strategy": "Receção…",
+          "delete": "Eliminar…"
         },
         "title": {
           "enable": "Ativar canais",
@@ -3935,7 +3936,19 @@
         "tooMany": "Os filtros encontram mais de {{max}} canais. Restrinja-os e tente novamente.",
         "strategy": "Estratégia",
         "schedule": "Agendamento",
-        "noSchedules": "Ainda não há agendamentos. Crie um em Receção › Agendamentos."
+        "noSchedules": "Ainda não há agendamentos. Crie um em Receção › Agendamentos.",
+        "deleteTitle_one": "Eliminar {{number}} canal?",
+        "deleteTitle_many": "Eliminar {{number}} de canais?",
+        "deleteTitle_other": "Eliminar {{number}} canais?",
+        "deleted_one": "{{number}} canal eliminado.",
+        "deleted_many": "{{number}} de canais eliminados.",
+        "deleted_other": "{{number}} canais eliminados.",
+        "deleteRefused_one": "Nada eliminado: {{number}} canal ainda tem uma fonte.",
+        "deleteRefused_many": "Nada eliminado: {{number}} de canais ainda têm uma fonte.",
+        "deleteRefused_other": "Nada eliminado: {{number}} canais ainda têm uma fonte.",
+        "deleteBody": "Os favoritos destes canais perdem-se. As gravações agendadas neles são canceladas e os perfis recebem um aviso; as regras de gravação deixam de planear agendamentos neles. As gravações concluídas mantêm-se.",
+        "deleteConfirm": "Eliminar",
+        "hasSource": "{{name}}: ainda tem uma fonte."
       },
       "groups": {
         "intro": "Os grupos organizam os canais para os espectadores. Não são permissões: quem pode ver TV em direto vê todos os canais ativos.",

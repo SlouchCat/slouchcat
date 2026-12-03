@@ -3718,7 +3718,8 @@
           "category": "Kategória…",
           "numbers": "Számok kiosztása…",
           "merge": "Egyesítés…",
-          "strategy": "Vétel…"
+          "strategy": "Vétel…",
+          "delete": "Törlés…"
         },
         "title": {
           "enable": "Csatornák engedélyezése",
@@ -3768,7 +3769,16 @@
         "tooMany": "A szűrők több mint {{max}} csatornára illenek. Szűkítse őket, és próbálja újra.",
         "strategy": "Stratégia",
         "schedule": "Ütemezés",
-        "noSchedules": "Még nincs ütemezés. Hozzon létre egyet itt: Vétel › Ütemezések."
+        "noSchedules": "Még nincs ütemezés. Hozzon létre egyet itt: Vétel › Ütemezések.",
+        "deleteTitle_one": "{{number}} csatorna törlése?",
+        "deleteTitle_other": "{{number}} csatorna törlése?",
+        "deleted_one": "{{number}} csatorna törölve.",
+        "deleted_other": "{{number}} csatorna törölve.",
+        "deleteRefused_one": "Semmi sem törlődött: {{number}} csatornának még van forrása.",
+        "deleteRefused_other": "Semmi sem törlődött: {{number}} csatornának még van forrása.",
+        "deleteBody": "Ezeknek a csatornáknak a kedvencei elvesznek. A rajtuk ütemezett felvételek törlődnek, és a profilok értesítést kapnak; a felvételi szabályok nem ütemeznek rajtuk több időpontot. A kész felvételek megmaradnak.",
+        "deleteConfirm": "Törlés",
+        "hasSource": "{{name}}: még van forrása."
       },
       "groups": {
         "intro": "A csoportok a nézők számára rendezik a csatornákat. Nem jogosultságok: aki nézhet élő TV-t, minden aktív csatornát lát.",

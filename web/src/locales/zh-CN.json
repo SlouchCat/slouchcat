@@ -3556,7 +3556,8 @@
           "category": "分类…",
           "numbers": "分配编号…",
           "merge": "合并…",
-          "strategy": "接收…"
+          "strategy": "接收…",
+          "delete": "删除…"
         },
         "title": {
           "enable": "启用频道",
@@ -3601,7 +3602,13 @@
         "tooMany": "筛选条件匹配的频道超过 {{max}} 个。请缩小范围后重试。",
         "strategy": "策略",
         "schedule": "计划",
-        "noSchedules": "还没有计划。请在“接收”›“计划”中添加。"
+        "noSchedules": "还没有计划。请在“接收”›“计划”中添加。",
+        "deleteTitle_other": "删除 {{number}} 个频道？",
+        "deleted_other": "已删除 {{number}} 个频道。",
+        "deleteRefused_other": "未删除任何内容：{{number}} 个频道仍有源。",
+        "deleteBody": "这些频道的收藏将会丢失。其上的预约录制会被取消，相关个人资料会收到通知；录制规则将不再在这些频道上安排预约。已完成的录制会保留。",
+        "deleteConfirm": "删除",
+        "hasSource": "{{name}}：仍有源。"
       },
       "groups": {
         "intro": "分组用于为观众整理频道。分组不是权限：凡是可以观看电视直播的人，都能看到所有已启用的频道。",

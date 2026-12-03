@@ -3718,7 +3718,8 @@
           "category": "Kategori…",
           "numbers": "Tildel numre…",
           "merge": "Slå sammen…",
-          "strategy": "Mottak…"
+          "strategy": "Mottak…",
+          "delete": "Slett…"
         },
         "title": {
           "enable": "Slå på kanaler",
@@ -3768,7 +3769,16 @@
         "tooMany": "Filtrene treffer flere enn {{max}} kanaler. Snevre dem inn og prøv igjen.",
         "strategy": "Strategi",
         "schedule": "Tidsplan",
-        "noSchedules": "Ingen tidsplan ennå. Opprett en under Mottak › Tidsplaner."
+        "noSchedules": "Ingen tidsplan ennå. Opprett en under Mottak › Tidsplaner.",
+        "deleteTitle_one": "Slette {{number}} kanal?",
+        "deleteTitle_other": "Slette {{number}} kanaler?",
+        "deleted_one": "{{number}} kanal slettet.",
+        "deleted_other": "{{number}} kanaler slettet.",
+        "deleteRefused_one": "Ingenting slettet: {{number}} kanal har fortsatt en kilde.",
+        "deleteRefused_other": "Ingenting slettet: {{number}} kanaler har fortsatt en kilde.",
+        "deleteBody": "Favoritter for disse kanalene går tapt. Planlagte opptak på dem avlyses, og profilene får en melding; opptaksregler planlegger ingen flere opptak på dem. Ferdige opptak beholdes.",
+        "deleteConfirm": "Slett",
+        "hasSource": "{{name}}: har fortsatt en kilde."
       },
       "groups": {
         "intro": "Grupper ordner kanalene for seerne. De er ikke tilganger: Den som har lov til å se direkte-TV, ser alle aktive kanaler.",

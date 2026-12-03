@@ -3718,7 +3718,8 @@
           "category": "Luokka…",
           "numbers": "Anna numerot…",
           "merge": "Yhdistä…",
-          "strategy": "Vastaanotto…"
+          "strategy": "Vastaanotto…",
+          "delete": "Poista…"
         },
         "title": {
           "enable": "Ota kanavat käyttöön",
@@ -3768,7 +3769,16 @@
         "tooMany": "Suodattimet osuvat yli {{max}} kanavaan. Rajaa niitä ja yritä uudelleen.",
         "strategy": "Strategia",
         "schedule": "Aikataulu",
-        "noSchedules": "Ei vielä aikataulua. Lisää aikataulu kohdassa Vastaanotto › Aikataulut."
+        "noSchedules": "Ei vielä aikataulua. Lisää aikataulu kohdassa Vastaanotto › Aikataulut.",
+        "deleteTitle_one": "Poistetaanko {{number}} kanava?",
+        "deleteTitle_other": "Poistetaanko {{number}} kanavaa?",
+        "deleted_one": "{{number}} kanava poistettu.",
+        "deleted_other": "{{number}} kanavaa poistettu.",
+        "deleteRefused_one": "Mitään ei poistettu: {{number}} kanavalla on vielä lähde.",
+        "deleteRefused_other": "Mitään ei poistettu: {{number}} kanavalla on vielä lähde.",
+        "deleteBody": "Näiden kanavien suosikit menetetään. Niille ajastetut tallennukset perutaan, ja profiilit saavat ilmoituksen; tallennussäännöt eivät enää ajasta niille tallennuksia. Valmiit tallenteet säilyvät.",
+        "deleteConfirm": "Poista",
+        "hasSource": "{{name}}: kanavalla on vielä lähde."
       },
       "groups": {
         "intro": "Ryhmät järjestävät kanavat katsojille. Ne eivät ole oikeuksia: jokainen, jolla on Live-TV:n oikeus, näkee kaikki käytössä olevat kanavat.",

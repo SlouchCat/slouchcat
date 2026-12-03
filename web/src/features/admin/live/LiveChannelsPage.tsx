@@ -24,6 +24,7 @@ import {
   AdminPage,
   AriaButton,
   BulkBar,
+  ConfirmDialog,
   DataTable,
   SelectCheck,
   StatusRegion,
@@ -35,7 +36,14 @@ import {
   type DataColumn,
 } from '@/ui/aria';
 import { AdminOnly } from './AdminOnly';
-import { BULK_ACTIONS, BulkDialog, type BulkAction, type BulkTarget } from './BulkDialog';
+import {
+  BULK_ACTIONS,
+  BulkDialog,
+  BulkErrors,
+  type BulkAction,
+  type BulkTarget,
+} from './BulkDialog';
+import { canDeleteChoice } from './bulkDelete';
 import { ChannelEditor } from './ChannelEditor';
 import { DisableDialog, useDisableChannel } from './DisableDialog';
 import { DuplicatesTab } from './DuplicatesTab';
@@ -43,6 +51,7 @@ import { STATUS_DOT, clockText, liveProblem } from './format';
 import { GroupsTab } from './GroupsTab';
 import { MergeDialog } from './MergeDialog';
 import {
+  bulkUpdateLiveChannels,
   liveAdminKeys,
   liveChannelsSource,
   liveConfigQuery,
@@ -65,6 +74,7 @@ import type {
   AdminLiveChannelRow,
   AdminLiveChannelStatus,
   LiveBulkFilter,
+  LiveBulkResult,
   LiveGroup,
 } from './types';
 import { useNow } from './useNow';
@@ -195,6 +205,9 @@ function ChannelsContent() {
   const allLoadedChosen = loaded.length > 0 && loaded.every((id) => choice.ids.has(id));
   const [bulk, setBulk] = useState<{ action: BulkAction; target: BulkTarget; count: number }>();
   const [merging, setMerging] = useState<Merging>();
+  // «Löschen …» (contract 1.56.0): the question, then what the server refused (has_source).
+  const [deleting, setDeleting] = useState<{ target: BulkTarget; count: number }>();
+  const [deleteRefused, setDeleteRefused] = useState<LiveBulkResult>();
   const afterChange = async (text: string) => {
     setMessage(text);
     await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
@@ -449,7 +462,27 @@ function ChannelsContent() {
     },
   ];
 
-  const failure = enable.error ?? disable.error;
+  const remove = useMutation({
+    mutationFn: (target: BulkTarget) =>
+      bulkUpdateLiveChannels({ ...target, action: 'delete', sort: 'number' }),
+    onMutate: () => setDeleteRefused(undefined),
+    onSuccess: async (result) => {
+      // All or nothing: a channel that still has a source deletes none (409 has_source).
+      if (result.refused) {
+        setDeleteRefused(result);
+        return;
+      }
+      clearChoice();
+      await afterChange(
+        t('admin.live.bulk.deleted', {
+          count: result.changed,
+          number: number.format(result.changed),
+        }),
+      );
+    },
+  });
+
+  const failure = enable.error ?? disable.error ?? remove.error;
   const groupList = groups.data ?? [];
   const duplicateCount = duplicates.data?.total ?? 0;
   const openBulk = (action: BulkAction, whole = false) =>
@@ -468,9 +501,14 @@ function ChannelsContent() {
       label: t('admin.live.bulk.button.merge'),
       disabled: choice.all || chosen < 2 || chosen > MERGE_MAX,
     },
+    // Only for channels without source or missing ones, as «Sender löschen» in LA-06.
+    ...(canDeleteChoice(choice, paged.slots, search.status)
+      ? [{ id: 'delete', label: t('admin.live.bulk.button.delete'), danger: true }]
+      : []),
   ];
   const onBulkAction = (id: string) => {
     if (id === 'merge') setMerging({ ids: [...choice.ids] });
+    else if (id === 'delete') setDeleting({ target, count: chosen });
     else {
       const action = BULK_ACTIONS.find((entry) => entry === id);
       if (action) openBulk(action);
@@ -574,6 +612,15 @@ function ChannelsContent() {
         />
       )}
       {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
+      {deleteRefused && (
+        <BulkErrors
+          result={deleteRefused}
+          title={t('admin.live.bulk.deleteRefused', {
+            count: deleteRefused.errors.length,
+            number: number.format(deleteRefused.errors.length),
+          })}
+        />
+      )}
       {first.isError && (
         <Notice
           tone="danger"
@@ -771,6 +818,23 @@ function ChannelsContent() {
         ]}
       />
       <DisableDialog state={disable} />
+      <ConfirmDialog
+        isOpen={deleting !== undefined}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setDeleting(undefined);
+        }}
+        tone="danger"
+        title={t('admin.live.bulk.deleteTitle', {
+          count: deleting?.count ?? 0,
+          number: number.format(deleting?.count ?? 0),
+        })}
+        body={t('admin.live.bulk.deleteBody')}
+        confirmLabel={t('admin.live.bulk.deleteConfirm')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting.target);
+        }}
+      />
       {bulk && (
         <BulkDialog
           action={bulk.action}

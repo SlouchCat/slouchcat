@@ -3718,7 +3718,8 @@
           "category": "Kategorie …",
           "numbers": "Nummern vergeben …",
           "merge": "Zusammenführen …",
-          "strategy": "Empfang …"
+          "strategy": "Empfang …",
+          "delete": "Löschen …"
         },
         "title": {
           "enable": "Sender aktivieren",
@@ -3768,7 +3769,16 @@
         "tooMany": "Die Filter treffen mehr als {{max}} Sender. Grenze sie ein und versuche es noch einmal.",
         "strategy": "Strategie",
         "schedule": "Zeitplan",
-        "noSchedules": "Noch kein Zeitplan. Lege ihn unter Empfang › Zeitpläne an."
+        "noSchedules": "Noch kein Zeitplan. Lege ihn unter Empfang › Zeitpläne an.",
+        "deleteTitle_one": "{{number}} Sender löschen?",
+        "deleteTitle_other": "{{number}} Sender löschen?",
+        "deleted_one": "{{number}} Sender gelöscht.",
+        "deleted_other": "{{number}} Sender gelöscht.",
+        "deleteRefused_one": "Nichts gelöscht: {{number}} Sender hat noch eine Quelle.",
+        "deleteRefused_other": "Nichts gelöscht: {{number}} Sender haben noch eine Quelle.",
+        "deleteBody": "Favoriten dieser Sender gehen verloren. Geplante Aufnahmen auf ihnen werden abgesagt, und die Profile bekommen eine Meldung; Aufnahmeregeln planen auf ihnen keine Termine mehr. Fertige Aufnahmen bleiben erhalten.",
+        "deleteConfirm": "Löschen",
+        "hasSource": "{{name}}: hat noch eine Quelle."
       },
       "groups": {
         "intro": "Gruppen ordnen Sender für die Zuschauer. Sie sind keine Rechte: Wer Live-TV darf, sieht alle aktiven Sender.",

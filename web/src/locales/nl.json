@@ -3718,7 +3718,8 @@
           "category": "Categorie…",
           "numbers": "Nummers toekennen…",
           "merge": "Samenvoegen…",
-          "strategy": "Ontvangst…"
+          "strategy": "Ontvangst…",
+          "delete": "Verwijderen…"
         },
         "title": {
           "enable": "Zenders inschakelen",
@@ -3768,7 +3769,16 @@
         "tooMany": "De filters vinden meer dan {{max}} zenders. Beperk ze en probeer het opnieuw.",
         "strategy": "Strategie",
         "schedule": "Schema",
-        "noSchedules": "Nog geen schema. Maak er een aan onder Ontvangst › Schema’s."
+        "noSchedules": "Nog geen schema. Maak er een aan onder Ontvangst › Schema’s.",
+        "deleteTitle_one": "{{number}} zender verwijderen?",
+        "deleteTitle_other": "{{number}} zenders verwijderen?",
+        "deleted_one": "{{number}} zender verwijderd.",
+        "deleted_other": "{{number}} zenders verwijderd.",
+        "deleteRefused_one": "Niets verwijderd: {{number}} zender heeft nog een bron.",
+        "deleteRefused_other": "Niets verwijderd: {{number}} zenders hebben nog een bron.",
+        "deleteBody": "Favorieten van deze zenders gaan verloren. Geplande opnamen op deze zenders worden geannuleerd en de profielen krijgen een melding; opnameregels plannen er geen opnamen meer op. Voltooide opnamen blijven bewaard.",
+        "deleteConfirm": "Verwijderen",
+        "hasSource": "{{name}}: heeft nog een bron."
       },
       "groups": {
         "intro": "Groepen ordenen zenders voor de kijkers. Het zijn geen rechten: wie live-tv mag kijken, ziet alle actieve zenders.",

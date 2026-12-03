@@ -3718,7 +3718,8 @@
           "category": "Category …",
           "numbers": "Assign numbers …",
           "merge": "Merge …",
-          "strategy": "Reception …"
+          "strategy": "Reception …",
+          "delete": "Delete …"
         },
         "title": {
           "enable": "Enable channels",
@@ -3768,7 +3769,16 @@
         "tooMany": "The filters match more than {{max}} channels. Narrow them and try again.",
         "strategy": "Strategy",
         "schedule": "Schedule",
-        "noSchedules": "No schedule yet. Add one under Reception › Schedules."
+        "noSchedules": "No schedule yet. Add one under Reception › Schedules.",
+        "deleteTitle_one": "Delete {{number}} channel?",
+        "deleteTitle_other": "Delete {{number}} channels?",
+        "deleted_one": "{{number}} channel deleted.",
+        "deleted_other": "{{number}} channels deleted.",
+        "deleteRefused_one": "Nothing deleted: {{number}} channel still has a source.",
+        "deleteRefused_other": "Nothing deleted: {{number}} channels still have a source.",
+        "deleteBody": "Favourites of these channels are lost. Planned recordings on them are cancelled and the profiles get a notification; recording rules plan no more appointments on them. Finished recordings are kept.",
+        "deleteConfirm": "Delete",
+        "hasSource": "{{name}}: still has a source."
       },
       "groups": {
         "intro": "Groups order channels for the viewers. They are no rights: whoever may watch live TV sees every active channel.",

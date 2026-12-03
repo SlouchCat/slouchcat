@@ -3718,7 +3718,8 @@
           "category": "Kategori…",
           "numbers": "Tildel numre…",
           "merge": "Slå sammen…",
-          "strategy": "Modtagelse…"
+          "strategy": "Modtagelse…",
+          "delete": "Slet…"
         },
         "title": {
           "enable": "Aktivér kanaler",
@@ -3768,7 +3769,16 @@
         "tooMany": "Filtrene rammer mere end {{max}} kanaler. Indsnævr dem, og prøv igen.",
         "strategy": "Strategi",
         "schedule": "Tidsplan",
-        "noSchedules": "Ingen tidsplan endnu. Opret en under Modtagelse › Tidsplaner."
+        "noSchedules": "Ingen tidsplan endnu. Opret en under Modtagelse › Tidsplaner.",
+        "deleteTitle_one": "Slet {{number}} kanal?",
+        "deleteTitle_other": "Slet {{number}} kanaler?",
+        "deleted_one": "{{number}} kanal slettet.",
+        "deleted_other": "{{number}} kanaler slettet.",
+        "deleteRefused_one": "Intet slettet: {{number}} kanal har stadig en kilde.",
+        "deleteRefused_other": "Intet slettet: {{number}} kanaler har stadig en kilde.",
+        "deleteBody": "Favoritter for disse kanaler går tabt. Planlagte optagelser på dem annulleres, og profilerne får en besked; optagelsesregler planlægger ikke flere optagelser på dem. Færdige optagelser bevares.",
+        "deleteConfirm": "Slet",
+        "hasSource": "{{name}}: har stadig en kilde."
       },
       "groups": {
         "intro": "Grupper ordner kanalerne for seerne. De er ikke rettigheder: Den, der må se live-tv, ser alle aktive kanaler.",

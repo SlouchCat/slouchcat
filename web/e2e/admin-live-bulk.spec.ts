@@ -243,3 +243,109 @@ test('on a phone the BulkBar holds its actions in one menu @keyboard', async ({ 
   await resetFocus(page);
   await expectNoFocusTrap(page);
 });
+
+test('«Löschen …» deletes every channel without source at once @keyboard', async ({ page }) => {
+  // Tenth addendum to question 37 (contract 1.56.0): the filter «Ohne Quelle», «Alle … Treffer
+  // auswählen», «Löschen …» with its question; all or nothing, a channel with a source is named.
+  const ORPHANS = 250;
+  const orphan = (id: number) => ({
+    ...channelRow(id),
+    streamCount: 0,
+    enabled: false,
+    status: 'no_source' as const,
+  });
+  let refuseOnce = true;
+  const calls = await stubLive(page, async (method, path, url, route) => {
+    if (method === 'GET' && path === '/sources') return sources;
+    if (method === 'GET' && path === '/groups') return groups;
+    if (method === 'GET' && path === '/duplicates') return { items: [], total: 0, offset: 0 };
+    if (method === 'GET' && path === '/channels') {
+      const none = url.searchParams.get('status') === 'no_source';
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 100);
+      const total = none ? ORPHANS : 3;
+      return {
+        items: Array.from(
+          { length: Math.max(0, Math.min(limit, total - offset)) },
+          (_, i) => offset + i + 1,
+        ).map((id) => (none ? orphan(id) : channelRow(id))),
+        total,
+        offset,
+        counts: { active: 3, total: ORPHANS + 3, byStatus: { no_source: ORPHANS } },
+      };
+    }
+    if (method === 'GET' && /^\/channels\/\d+$/.test(path)) {
+      const id = Number(path.split('/')[2]);
+      return { ...channelRow(id), locks: [], streams: [], running: { viewers: 0 } };
+    }
+    if (method === 'POST' && path === '/channels/bulk') {
+      // A source came back for one channel meanwhile: nothing deleted, that one named (409).
+      if (refuseOnce) {
+        refuseOnce = false;
+        await route.fulfill({
+          status: 409,
+          json: { changed: 0, errors: [{ channelId: 7, code: 'has_source' }] },
+        });
+        return 'handled';
+      }
+      return { changed: ORPHANS, errors: [] };
+    }
+    return undefined;
+  });
+  await page.goto('/admin/live/channels');
+  const table = page.getByRole('table', { name: 'Sender von Live-TV' });
+  const bar = page.getByRole('region', { name: 'Massenbearbeitung' });
+  // A channel with a source: the bar offers no «Löschen …».
+  await table.getByRole('checkbox', { name: 'Testkanal 1 auswählen' }).focus();
+  await page.keyboard.press('Space');
+  await expect(bar).toContainText('1 ausgewählt');
+  await expect(bar.getByRole('button', { name: 'Löschen …' })).toHaveCount(0);
+
+  // The filter «Ohne Quelle» starts a new choice; the box in the head, then every match.
+  await page.getByLabel('Zustand').selectOption('no_source');
+  await expect(page).toHaveURL(/status=no_source/);
+  await expect(table.getByRole('link', { name: 'Testkanal 1', exact: true })).toBeVisible();
+  const all = table.getByRole('checkbox', { name: 'Alle Sender der Liste auswählen' });
+  await all.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Space');
+  await bar.getByRole('button', { name: /^Alle 250 Treffer auswählen$/ }).press('Enter');
+  await expect(bar).toContainText('Alle 250 Treffer ausgewählt');
+
+  // «Löschen …» asks first; Escape cancels without a call and gives the focus back.
+  const remove = bar.getByRole('button', { name: 'Löschen …' });
+  await remove.focus();
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('alertdialog', { name: '250 Sender löschen?' });
+  await expect(question).toContainText('Favoriten dieser Sender gehen verloren.');
+  await expect(question).toContainText('Geplante Aufnahmen auf ihnen werden abgesagt');
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expectFocusOn(page, remove);
+  expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(0);
+
+  // Enter confirms («Löschen» has the focus); the server refuses all of it for one channel.
+  await page.keyboard.press('Enter');
+  await expect(question).toBeVisible();
+  await expectFocusOn(page, question.getByRole('button', { name: 'Löschen', exact: true }));
+  await page.keyboard.press('Enter');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.')).toBeVisible();
+  await expect(page.getByText('Testkanal 7: hat noch eine Quelle.')).toBeVisible();
+  expect(calls.filter((call) => call.url === '/channels/bulk').at(-1)?.body).toEqual({
+    filter: { status: ['no_source'] },
+    action: 'delete',
+    sort: 'number',
+  });
+
+  // Again: every channel goes, the page says how many, the choice is gone.
+  await remove.press('Enter');
+  await question.getByRole('button', { name: 'Löschen', exact: true }).press('Enter');
+  await expect(page.getByText('250 Sender gelöscht.')).toBeVisible();
+  await expect(page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.')).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(2);
+  await resetFocus(page);
+  await expectNoFocusTrap(page, 140);
+});

@@ -433,10 +433,12 @@ const NAMED_ERRORS = 10;
 
 /**
  * Why «Nummern vergeben» changed nothing, one line per row: «Testkanal 5: Nummer schon vergeben
- * an Testkanal 40.», «… ausserhalb des Bereichs». The names come from the channels themselves
- * (the result carries ids only); a code the client does not know gets a sentence, never the code.
+ * an Testkanal 40.», «… ausserhalb des Bereichs»; since contract 1.56.0 also why «Löschen …»
+ * deleted nothing («Testkanal 5: hat noch eine Quelle.», `title` says so). The names come from the
+ * channels themselves (the result carries ids only); a code the client does not know gets a
+ * sentence, never the code.
  */
-function BulkErrors({ result }: { result: LiveBulkResult }) {
+export function BulkErrors({ result, title }: { result: LiveBulkResult; title?: string }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const shown = result.errors.slice(0, NAMED_ERRORS);
@@ -455,10 +457,13 @@ function BulkErrors({ result }: { result: LiveBulkResult }) {
   return (
     <Notice
       tone="danger"
-      title={t('admin.live.bulk.refused', {
-        count: result.errors.length,
-        number: number.format(result.errors.length),
-      })}
+      title={
+        title ??
+        t('admin.live.bulk.refused', {
+          count: result.errors.length,
+          number: number.format(result.errors.length),
+        })
+      }
     >
       <ul className={styles.rows}>
         {shown.map((error) => (
@@ -473,7 +478,9 @@ function BulkErrors({ result }: { result: LiveBulkResult }) {
                     name: nameOf(error.channelId),
                     max: number.format(NUMBER_MAX),
                   })
-                : t('admin.live.bulk.rowError', { name: nameOf(error.channelId) })}
+                : error.code === 'has_source'
+                  ? t('admin.live.bulk.hasSource', { name: nameOf(error.channelId) })
+                  : t('admin.live.bulk.rowError', { name: nameOf(error.channelId) })}
           </li>
         ))}
       </ul>

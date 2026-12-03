@@ -3556,7 +3556,8 @@
           "category": "카테고리…",
           "numbers": "번호 지정…",
           "merge": "합치기…",
-          "strategy": "수신…"
+          "strategy": "수신…",
+          "delete": "삭제…"
         },
         "title": {
           "enable": "채널 활성화",
@@ -3601,7 +3602,13 @@
         "tooMany": "필터에 맞는 채널이 {{max}}개를 넘어요. 필터를 좁혀서 다시 시도하세요.",
         "strategy": "방식",
         "schedule": "일정",
-        "noSchedules": "아직 일정이 없어요. 수신 › 일정에서 만드세요."
+        "noSchedules": "아직 일정이 없어요. 수신 › 일정에서 만드세요.",
+        "deleteTitle_other": "채널 {{number}}개를 삭제할까요?",
+        "deleted_other": "채널 {{number}}개를 삭제했어요.",
+        "deleteRefused_other": "아무것도 삭제하지 않았어요: 채널 {{number}}개에 아직 소스가 있어요.",
+        "deleteBody": "이 채널들의 즐겨찾기가 사라져요. 예약된 녹화는 취소되고 프로필에 알림이 가요. 녹화 규칙은 이 채널들에서 더 이상 예약을 만들지 않아요. 완료된 녹화는 남아 있어요.",
+        "deleteConfirm": "삭제",
+        "hasSource": "{{name}}: 아직 소스가 있어요."
       },
       "groups": {
         "intro": "그룹은 시청자를 위해 채널을 정리해요. 권한이 아니에요. 실시간 TV를 볼 수 있는 사람은 모든 활성 채널을 봐요.",

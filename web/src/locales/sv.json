@@ -3718,7 +3718,8 @@
           "category": "Kategori…",
           "numbers": "Tilldela nummer…",
           "merge": "Slå ihop…",
-          "strategy": "Mottagning…"
+          "strategy": "Mottagning…",
+          "delete": "Ta bort…"
         },
         "title": {
           "enable": "Aktivera kanaler",
@@ -3768,7 +3769,16 @@
         "tooMany": "Filtren träffar fler än {{max}} kanaler. Begränsa dem och försök igen.",
         "strategy": "Strategi",
         "schedule": "Schema",
-        "noSchedules": "Inget schema än. Lägg till ett under Mottagning › Scheman."
+        "noSchedules": "Inget schema än. Lägg till ett under Mottagning › Scheman.",
+        "deleteTitle_one": "Ta bort {{number}} kanal?",
+        "deleteTitle_other": "Ta bort {{number}} kanaler?",
+        "deleted_one": "{{number}} kanal har tagits bort.",
+        "deleted_other": "{{number}} kanaler har tagits bort.",
+        "deleteRefused_one": "Inget borttaget: {{number}} kanal har fortfarande en källa.",
+        "deleteRefused_other": "Inget borttaget: {{number}} kanaler har fortfarande en källa.",
+        "deleteBody": "Favoriter för de här kanalerna försvinner. Planerade inspelningar på dem avbryts och profilerna får ett meddelande; inspelningsregler planerar inga fler inspelningar på dem. Färdiga inspelningar finns kvar.",
+        "deleteConfirm": "Ta bort",
+        "hasSource": "{{name}}: har fortfarande en källa."
       },
       "groups": {
         "intro": "Grupper ordnar kanalerna för tittarna. De är inga behörigheter: den som får titta på live-tv ser alla aktiva kanaler.",

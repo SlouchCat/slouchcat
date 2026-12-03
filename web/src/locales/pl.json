@@ -4042,7 +4042,8 @@
           "category": "Kategoria…",
           "numbers": "Nadaj numery…",
           "merge": "Scal…",
-          "strategy": "Odbiór…"
+          "strategy": "Odbiór…",
+          "delete": "Usuń…"
         },
         "title": {
           "enable": "Włącz kanały",
@@ -4102,7 +4103,22 @@
         "tooMany": "Filtry pasują do ponad {{max}} kanałów. Zawęź je i spróbuj ponownie.",
         "strategy": "Strategia",
         "schedule": "Harmonogram",
-        "noSchedules": "Nie ma jeszcze harmonogramu. Utwórz go w sekcji Odbiór › Harmonogramy."
+        "noSchedules": "Nie ma jeszcze harmonogramu. Utwórz go w sekcji Odbiór › Harmonogramy.",
+        "deleteTitle_one": "Usunąć {{number}} kanał?",
+        "deleteTitle_few": "Usunąć {{number}} kanały?",
+        "deleteTitle_many": "Usunąć {{number}} kanałów?",
+        "deleteTitle_other": "Usunąć {{number}} kanału?",
+        "deleted_one": "Usunięto kanały: {{number}}.",
+        "deleted_few": "Usunięto kanały: {{number}}.",
+        "deleted_many": "Usunięto kanały: {{number}}.",
+        "deleted_other": "Usunięto kanały: {{number}}.",
+        "deleteRefused_one": "Nic nie usunięto: kanały, które mają jeszcze źródło: {{number}}.",
+        "deleteRefused_few": "Nic nie usunięto: kanały, które mają jeszcze źródło: {{number}}.",
+        "deleteRefused_many": "Nic nie usunięto: kanały, które mają jeszcze źródło: {{number}}.",
+        "deleteRefused_other": "Nic nie usunięto: kanały, które mają jeszcze źródło: {{number}}.",
+        "deleteBody": "Ulubione wpisy tych kanałów zostaną utracone. Zaplanowane na nich nagrania zostaną anulowane, a profile dostaną powiadomienie; reguły nagrywania nie zaplanują na nich już żadnych terminów. Gotowe nagrania pozostaną.",
+        "deleteConfirm": "Usuń",
+        "hasSource": "{{name}}: ma jeszcze źródło."
       },
       "groups": {
         "intro": "Grupy porządkują kanały dla widzów. Nie są uprawnieniami: kto ma dostęp do telewizji na żywo, widzi wszystkie aktywne kanały.",

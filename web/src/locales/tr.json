@@ -3718,7 +3718,8 @@
           "category": "Kategori…",
           "numbers": "Numara ver…",
           "merge": "Birleştir…",
-          "strategy": "Alım…"
+          "strategy": "Alım…",
+          "delete": "Sil…"
         },
         "title": {
           "enable": "Kanalları etkinleştir",
@@ -3768,7 +3769,16 @@
         "tooMany": "Filtreler {{max}} kanaldan fazlasıyla eşleşiyor. Filtreleri daraltıp tekrar deneyin.",
         "strategy": "Strateji",
         "schedule": "Zamanlama",
-        "noSchedules": "Henüz zamanlama yok. Alım › Zamanlamalar altında bir zamanlama oluşturun."
+        "noSchedules": "Henüz zamanlama yok. Alım › Zamanlamalar altında bir zamanlama oluşturun.",
+        "deleteTitle_one": "{{number}} kanal silinsin mi?",
+        "deleteTitle_other": "{{number}} kanal silinsin mi?",
+        "deleted_one": "{{number}} kanal silindi.",
+        "deleted_other": "{{number}} kanal silindi.",
+        "deleteRefused_one": "Hiçbir şey silinmedi: {{number}} kanalın hâlâ kaynağı var.",
+        "deleteRefused_other": "Hiçbir şey silinmedi: {{number}} kanalın hâlâ kaynağı var.",
+        "deleteBody": "Bu kanalların favorileri kaybolur. Bu kanallardaki planlı kayıtlar iptal edilir ve profillere bildirim gider; kayıt kuralları bu kanallarda artık kayıt planlamaz. Tamamlanmış kayıtlar korunur.",
+        "deleteConfirm": "Sil",
+        "hasSource": "{{name}}: hâlâ kaynağı var."
       },
       "groups": {
         "intro": "Gruplar kanalları izleyiciler için düzenler. Gruplar birer yetki değildir: canlı TV izleme izni olan herkes tüm etkin kanalları görür.",

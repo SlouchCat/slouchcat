@@ -8,6 +8,8 @@ export interface BulkBarAction {
   id: string;
   label: string;
   disabled?: boolean;
+  /** Destructive («Löschen …»): in the danger colour, in the menu under «Gefahr». */
+  danger?: boolean;
 }
 
 interface BulkBarProps {
@@ -77,6 +79,7 @@ export function BulkBar({
                 <AriaButton
                   key={action.id}
                   size="sm"
+                  variant={action.danger ? 'dangerQuiet' : undefined}
                   isDisabled={action.disabled}
                   onPress={() => onAction(action.id)}
                 >
