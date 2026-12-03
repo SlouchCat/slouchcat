@@ -177,8 +177,19 @@ func TestCreateWithPreviewOnce(t *testing.T) {
 			}
 			_, err = h.svc.CreateSource(h.ctx, model.LiveSourceWrite{Kind: ptr(kindFile), Name: ptr("Datei"), UploadID: ptr(up.ID),
 				PreviewImportID: ptr(res.PreviewImportID)})
-			if err == nil {
-				t.Fatal("create without a place for the list succeeded")
+			// The step that failed: the apply refuses the preview, or the preview applied and
+			// its 12 channels became tombstones when the upload could not be adopted.
+			if failApply {
+				if !isPreviewNotFound(err) {
+					t.Fatalf("create without the preview file: %v", err)
+				}
+			} else {
+				if err == nil || isPreviewNotFound(err) {
+					t.Fatalf("create without a place for the list: %v", err)
+				}
+				if n := h.count(`SELECT count(*) FROM live_channels WHERE deleted_at IS NOT NULL`); n != 12 {
+					t.Errorf("%d tombstones, want the 12 channels of the applied preview", n)
+				}
 			}
 			if n := h.count(`SELECT count(*) FROM live_sources`); n != 0 {
 				t.Errorf("%d sources after the failed create, want 0", n)
