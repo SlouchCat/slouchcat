@@ -2259,7 +2259,9 @@ in einer Anweisung und braucht dafür die Indizes auf allen Kindspalten (RD-04: 
 Der Grabstein löscht in derselben Transaktion Senderquellen (Geheimnisse), Gruppen-Mitgliedschaften, Kategorien,
 Sperren, EPG-Zuordnung und Duplikat-Paare, setzt `number = NULL`, `enabled = 0`, `deleted_at`. Die Zeile bleibt,
 damit Verweise aus Aufnahmen, Diagnose und Sitzungen gültig bleiben. Gelöscht werden darf nur ein Sender ohne
-Quelle oder ein verschwundener (`15` LA-06).
+Quelle oder ein verschwundener (`15` LA-06). Seit Vertrag 1.56.0 (zehnter Nachtrag zu Frage 37) auch viele auf einmal
+(`bulkUpdateLiveChannels` mit `delete`, `15` LA-05): dieselbe Regel und derselbe Grabstein je Sender, alles oder nichts in
+einer Transaktion.
 
 ### 10.5 Aufnahme gelöscht
 

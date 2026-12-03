@@ -70,6 +70,12 @@ ganz oder gar nicht. Ist die Vorschau abgelaufen oder schon verwendet, speichert
 Assistent testet neu; ein zweites «Quelle speichern» legt keine zweite Quelle mit denselben Sendern mehr an. Ändert den
 Vertrag nicht, keine Migration.
 
+**Sammel-Löschen der Sender ohne Quelle** (zehnter Nachtrag zu Frage 37, 3. Dezember 2026, Zweig
+`claude/live-tv-create-once`, Vertrag **1.56.0** additiv, keine Migration): In LA-05 löscht «Löschen …» der Leiste
+alle gewählten Sender ohne Quelle oder verschwundenen auf einmal (Filter «Ohne Quelle», «Alle … Treffer auswählen»),
+mit Rückfrage; `bulkUpdateLiveChannels` mit `delete`, alles oder nichts (409 `has_source`). «Behalten» beim Entfernen
+einer Quelle bleibt die Vorgabe. Gebaut, nicht gemergt und nicht getaggt.
+
 **Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 und die Nacharbeit N7 sind in `main` und als
 Kandidaten `v1.46.0` bis `v1.54.0` getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die
 App-Ausgaben liegen in `main`, aber noch in keinem App-Release (Handy-App zuletzt `app-v1.0.5` vom 28. November
