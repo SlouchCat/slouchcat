@@ -1051,13 +1051,13 @@ func TestLiveRunLogsNoErrorOutputOfFFmpeg(t *testing.T) {
 	}
 
 	logs.Reset()
-	p, err = l.Start("HANDOVER", missing, handoverInput{})
+	h, err := l.Start("HANDOVER", missing, handoverInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _, _ = io.Copy(io.Discard, p) }()
-	if err := p.Wait(); err == nil || !errors.Is(p.Reason(), ErrRunRenewal) {
-		t.Fatalf("handover run: error %v, reason %v; want an exit other than 0 at the renewal", err, p.Reason())
+	go func() { _, _ = io.Copy(io.Discard, h) }()
+	if err := h.Wait(); err == nil || !errors.Is(h.Reason(), ErrRunRenewal) {
+		t.Fatalf("handover run: error %v, reason %v; want an exit other than 0 at the renewal", err, h.Reason())
 	}
 	if strings.Contains(logs.String(), "level=WARN") || strings.Contains(logs.String(), "level=ERROR") {
 		t.Fatalf("a run that ended at a handover logged a warning:\n%s", logs.String())
