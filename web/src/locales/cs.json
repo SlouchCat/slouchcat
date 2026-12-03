@@ -3085,7 +3085,8 @@
           "help": "Slouchcat adresu jednou načte a nezmění přitom žádný kanál.",
           "fix": "Vraťte se tlačítkem „Zpět“ k adrese a zkuste to znovu.",
           "asSingle": "Přidat jako jednotlivý stream",
-          "first": "Nejdřív zdroj otestujte."
+          "first": "Nejdřív zdroj otestujte.",
+          "expired": "Náhled už neplatí, proto zdroj není uložen. Test proběhne znovu; potom zkontrolujte náhled a použijte jej znovu."
         },
         "single": {
           "label": "Kam stream patří?",
@@ -3457,6 +3458,7 @@
         "deleteRules_few": "{{count}} pravidla nahrávání nahrávají na tomto kanálu; poté už nenaplánují žádné termíny.",
         "deleteRules_many": "{{count}} pravidla nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
         "deleteRules_other": "{{count}} pravidel nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
+        "deletePlanned": "Naplánovaná nahrávání na tomto kanálu se zruší a profily dostanou upozornění. Hotové nahrávky zůstanou zachovány.",
         "deleted": "„{{name}}“ je smazán.",
         "groups": "Skupiny kanálu",
         "groupHidden": "skryto před diváky",
@@ -4041,7 +4043,8 @@
           "category": "Kategorie…",
           "numbers": "Přidělit čísla…",
           "merge": "Sloučit…",
-          "strategy": "Příjem…"
+          "strategy": "Příjem…",
+          "delete": "Smazat…"
         },
         "title": {
           "enable": "Aktivovat kanály",
@@ -4101,7 +4104,22 @@
         "tooMany": "Filtrům odpovídá více než {{max}} kanálů. Zužte je a zkuste to znovu.",
         "strategy": "Strategie",
         "schedule": "Plán",
-        "noSchedules": "Zatím žádný plán. Vytvořte ho v části Příjem › Plány."
+        "noSchedules": "Zatím žádný plán. Vytvořte ho v části Příjem › Plány.",
+        "deleteTitle_one": "Smazat {{number}} kanál?",
+        "deleteTitle_few": "Smazat {{number}} kanály?",
+        "deleteTitle_many": "Smazat {{number}} kanálu?",
+        "deleteTitle_other": "Smazat {{number}} kanálů?",
+        "deleted_one": "{{number}} kanál smazán.",
+        "deleted_few": "{{number}} kanály smazány.",
+        "deleted_many": "{{number}} kanálu smazáno.",
+        "deleted_other": "{{number}} kanálů smazáno.",
+        "deleteRefused_one": "Nic nesmazáno: {{number}} kanál má ještě zdroj.",
+        "deleteRefused_few": "Nic nesmazáno: {{number}} kanály mají ještě zdroj.",
+        "deleteRefused_many": "Nic nesmazáno: {{number}} kanálu má ještě zdroj.",
+        "deleteRefused_other": "Nic nesmazáno: {{number}} kanálů má ještě zdroj.",
+        "deleteBody": "Oblíbené položky těchto kanálů se ztratí. Naplánovaná nahrávání na nich se zruší a profily dostanou upozornění; pravidla nahrávání na nich už nenaplánují žádné termíny. Hotové nahrávky zůstanou zachovány.",
+        "deleteConfirm": "Smazat",
+        "hasSource": "{{name}}: má ještě zdroj."
       },
       "groups": {
         "intro": "Skupiny řadí kanály pro diváky. Nejsou to oprávnění: kdo smí sledovat živou TV, vidí všechny aktivní kanály.",

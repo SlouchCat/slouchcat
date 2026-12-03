@@ -2797,7 +2797,8 @@
           "help": "Slouchcat 會擷取一次這個網址，不會變更任何頻道。",
           "fix": "點「上一步」回到網址，再試一次。",
           "asSingle": "新增為單一串流",
-          "first": "請先測試來源。"
+          "first": "請先測試來源。",
+          "expired": "預覽已失效，因此來源未儲存。正在重新測試；之後請檢查預覽並再次套用。"
         },
         "single": {
           "label": "這個串流屬於哪裡？",
@@ -3085,6 +3086,7 @@
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleteRules_other": "有 {{count}} 條錄製規則在這個頻道上錄製；刪除後，這些規則將不再建立排程。",
+        "deletePlanned": "這個頻道上的預約錄製會被取消，相關個人資料會收到通知。已完成的錄製會保留。",
         "deleted": "已刪除「{{name}}」。",
         "groups": "頻道的群組",
         "groupHidden": "對觀眾隱藏",
@@ -3555,7 +3557,8 @@
           "category": "分類…",
           "numbers": "指派編號…",
           "merge": "合併…",
-          "strategy": "接收…"
+          "strategy": "接收…",
+          "delete": "刪除…"
         },
         "title": {
           "enable": "啟用頻道",
@@ -3600,7 +3603,13 @@
         "tooMany": "篩選條件符合的頻道超過 {{max}} 個。請縮小範圍後再試一次。",
         "strategy": "策略",
         "schedule": "排程",
-        "noSchedules": "還沒有排程。請在「接收」›「排程」中新增。"
+        "noSchedules": "還沒有排程。請在「接收」›「排程」中新增。",
+        "deleteTitle_other": "刪除 {{number}} 個頻道？",
+        "deleted_other": "已刪除 {{number}} 個頻道。",
+        "deleteRefused_other": "未刪除任何內容：{{number}} 個頻道仍有來源。",
+        "deleteBody": "這些頻道的收藏將會遺失。其上的預約錄製會被取消，相關個人資料會收到通知；錄製規則將不再在這些頻道上建立排程。已完成的錄製會保留。",
+        "deleteConfirm": "刪除",
+        "hasSource": "{{name}}：仍有來源。"
       },
       "groups": {
         "intro": "群組用來為觀眾整理頻道。群組不是權限：凡是可以收看電視直播的人，都能看到所有已啟用的頻道。",

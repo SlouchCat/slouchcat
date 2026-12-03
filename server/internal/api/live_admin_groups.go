@@ -153,7 +153,7 @@ func (s *server) BulkUpdateLiveChannels(ctx context.Context, req gen.BulkUpdateL
 		return s.liveProblem(ctx, err), nil
 	}
 	if len(res.Errors) > 0 {
-		// assign_numbers is all or nothing: nothing changed, every failed row is named.
+		// assign_numbers and delete are all or nothing: nothing changed, every failed row is named.
 		return gen.BulkUpdateLiveChannels409JSONResponse(toLiveBulkResult(res)), nil
 	}
 	return gen.BulkUpdateLiveChannels200JSONResponse(toLiveBulkResult(res)), nil

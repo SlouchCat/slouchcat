@@ -799,10 +799,13 @@ func (s *Service) applyPreview(ctx context.Context, sourceID, previewID int64, e
 	if err := s.apply(ctx, sourceID, src.LiveSource, pl, run, nil); err != nil {
 		return 0, errors.Join(err, s.failRun(context.WithoutCancel(ctx), run, codeInterrupted, 0, nil))
 	}
-	if err := liveq.New(s.db.Write).DeleteLiveSourceImport(ctx, previewID); err != nil {
-		return 0, fmt.Errorf("delete live preview: %w", err)
+	// The channels are in: a preview left behind (a cancelled request) only waits for the sweep
+	// (Sweep, 1 hour), it never turns the applied run into an error.
+	if err := liveq.New(s.db.Write).DeleteLiveSourceImport(context.WithoutCancel(ctx), previewID); err != nil {
+		s.log.WarnContext(ctx, "live preview not deleted", "import_id", previewID, "err", err)
+	} else {
+		_ = os.Remove(p)
 	}
-	_ = os.Remove(p)
 	s.afterApply(ctx)
 	return run.id, nil
 }

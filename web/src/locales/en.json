@@ -2893,7 +2893,8 @@
           "help": "Slouchcat fetches the address once and changes no channel.",
           "fix": "Go «Back» to the address and try again.",
           "asSingle": "Add as a single stream",
-          "first": "Test the source first."
+          "first": "Test the source first.",
+          "expired": "The preview is no longer valid, so the source is not saved. The test runs again; then check the preview and apply once more."
         },
         "single": {
           "label": "Where does the stream go?",
@@ -3209,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
         "deleteRules_one": "{{count}} recording rule records on this channel; it plans no more appointments afterwards.",
         "deleteRules_other": "{{count}} recording rules record on this channel; they plan no more appointments afterwards.",
+        "deletePlanned": "Planned recordings on this channel are cancelled and the profiles get a notification. Finished recordings are kept.",
         "deleted": "«{{name}}» is deleted.",
         "groups": "Groups of the channel",
         "groupHidden": "hidden from viewers",
@@ -3717,7 +3719,8 @@
           "category": "Category …",
           "numbers": "Assign numbers …",
           "merge": "Merge …",
-          "strategy": "Reception …"
+          "strategy": "Reception …",
+          "delete": "Delete …"
         },
         "title": {
           "enable": "Enable channels",
@@ -3767,7 +3770,16 @@
         "tooMany": "The filters match more than {{max}} channels. Narrow them and try again.",
         "strategy": "Strategy",
         "schedule": "Schedule",
-        "noSchedules": "No schedule yet. Add one under Reception › Schedules."
+        "noSchedules": "No schedule yet. Add one under Reception › Schedules.",
+        "deleteTitle_one": "Delete {{number}} channel?",
+        "deleteTitle_other": "Delete {{number}} channels?",
+        "deleted_one": "{{number}} channel deleted.",
+        "deleted_other": "{{number}} channels deleted.",
+        "deleteRefused_one": "Nothing deleted: {{number}} channel still has a source.",
+        "deleteRefused_other": "Nothing deleted: {{number}} channels still have a source.",
+        "deleteBody": "Favourites of these channels are lost. Planned recordings on them are cancelled and the profiles get a notification; recording rules plan no more appointments on them. Finished recordings are kept.",
+        "deleteConfirm": "Delete",
+        "hasSource": "{{name}}: still has a source."
       },
       "groups": {
         "intro": "Groups order channels for the viewers. They are no rights: whoever may watch live TV sees every active channel.",

@@ -2893,7 +2893,8 @@
           "help": "Slouchcat henter adressen én gang og endrer ingen kanaler.",
           "fix": "Gå «Tilbake» til adressen og prøv igjen.",
           "asSingle": "Legg til som enkelt strøm",
-          "first": "Test kilden først."
+          "first": "Test kilden først.",
+          "expired": "Forhåndsvisningen gjelder ikke lenger, derfor er kilden ikke lagret. Testen kjøres på nytt; sjekk deretter forhåndsvisningen og bruk den på nytt."
         },
         "single": {
           "label": "Hvor hører strømmen hjemme?",
@@ -3209,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiler har den som favoritt; favorittene går tapt.",
         "deleteRules_one": "{{count}} opptaksregel tar opp på denne kanalen; den planlegger ingen flere opptak etterpå.",
         "deleteRules_other": "{{count}} opptaksregler tar opp på denne kanalen; de planlegger ingen flere opptak etterpå.",
+        "deletePlanned": "Planlagte opptak på denne kanalen avlyses, og profilene får en melding. Ferdige opptak beholdes.",
         "deleted": "«{{name}}» er slettet.",
         "groups": "Kanalens grupper",
         "groupHidden": "skjult for seerne",
@@ -3717,7 +3719,8 @@
           "category": "Kategori…",
           "numbers": "Tildel numre…",
           "merge": "Slå sammen…",
-          "strategy": "Mottak…"
+          "strategy": "Mottak…",
+          "delete": "Slett…"
         },
         "title": {
           "enable": "Slå på kanaler",
@@ -3767,7 +3770,16 @@
         "tooMany": "Filtrene treffer flere enn {{max}} kanaler. Snevre dem inn og prøv igjen.",
         "strategy": "Strategi",
         "schedule": "Tidsplan",
-        "noSchedules": "Ingen tidsplan ennå. Opprett en under Mottak › Tidsplaner."
+        "noSchedules": "Ingen tidsplan ennå. Opprett en under Mottak › Tidsplaner.",
+        "deleteTitle_one": "Slette {{number}} kanal?",
+        "deleteTitle_other": "Slette {{number}} kanaler?",
+        "deleted_one": "{{number}} kanal slettet.",
+        "deleted_other": "{{number}} kanaler slettet.",
+        "deleteRefused_one": "Ingenting slettet: {{number}} kanal har fortsatt en kilde.",
+        "deleteRefused_other": "Ingenting slettet: {{number}} kanaler har fortsatt en kilde.",
+        "deleteBody": "Favoritter for disse kanalene går tapt. Planlagte opptak på dem avlyses, og profilene får en melding; opptaksregler planlegger ingen flere opptak på dem. Ferdige opptak beholdes.",
+        "deleteConfirm": "Slett",
+        "hasSource": "{{name}}: har fortsatt en kilde."
       },
       "groups": {
         "intro": "Grupper ordner kanalene for seerne. De er ikke tilganger: Den som har lov til å se direkte-TV, ser alle aktive kanaler.",

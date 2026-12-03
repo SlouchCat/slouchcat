@@ -54,6 +54,9 @@ const (
 	LiveBulkRemoveCategory = "remove_category"
 	LiveBulkAssignNumbers  = "assign_numbers"
 	LiveBulkSetStrategy    = "set_strategy" // stage 3: Value a strategy, ScheduleID with scheduled
+	// LiveBulkDelete deletes channels without a present source entry or missing ones, all or
+	// nothing (contract 1.56.0, tenth addendum to question 37).
+	LiveBulkDelete = "delete"
 )
 
 // LiveBulkRequest is one action on the channels IDs or on every channel of Filter (exactly one of
@@ -74,8 +77,8 @@ type LiveBulkRequest struct {
 }
 
 // LiveBulkResult is the result of a bulk action: the number of changed channels and, for an
-// assign_numbers that changed nothing (all or nothing), every channel that failed with a stable
-// code.
+// assign_numbers or a delete that changed nothing (all or nothing), every channel that failed with
+// a stable code.
 type LiveBulkResult struct {
 	Changed int
 	Errors  []LiveBulkError

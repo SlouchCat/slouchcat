@@ -2989,7 +2989,8 @@
           "help": "Slouchcat récupère l’adresse une fois, sans modifier aucune chaîne.",
           "fix": "Revenez à l’adresse avec « Retour » et réessayez.",
           "asSingle": "Ajouter comme flux unique",
-          "first": "Testez d’abord la source."
+          "first": "Testez d’abord la source.",
+          "expired": "L’aperçu n’est plus valable, la source n’est donc pas enregistrée. Le test est relancé ; vérifiez ensuite l’aperçu et appliquez à nouveau."
         },
         "single": {
           "label": "Où va le flux ?",
@@ -3333,6 +3334,7 @@
         "deleteRules_one": "{{count}} règle d’enregistrement utilise cette chaîne ; elle ne prévoira ensuite plus aucune programmation.",
         "deleteRules_many": "{{count}} de règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
         "deleteRules_other": "{{count}} règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
+        "deletePlanned": "Les enregistrements programmés sur cette chaîne sont annulés et les profils reçoivent une notification. Les enregistrements terminés sont conservés.",
         "deleted": "Chaîne « {{name}} » supprimée.",
         "groups": "Groupes de la chaîne",
         "groupHidden": "masqué pour les spectateurs",
@@ -3879,7 +3881,8 @@
           "category": "Catégorie…",
           "numbers": "Attribuer les numéros…",
           "merge": "Fusionner…",
-          "strategy": "Réception…"
+          "strategy": "Réception…",
+          "delete": "Supprimer…"
         },
         "title": {
           "enable": "Activer les chaînes",
@@ -3934,7 +3937,19 @@
         "tooMany": "Les filtres trouvent plus de {{max}} chaînes. Affinez-les et réessayez.",
         "strategy": "Stratégie",
         "schedule": "Planification",
-        "noSchedules": "Aucune planification pour le moment. Créez-en une sous Réception › Planifications."
+        "noSchedules": "Aucune planification pour le moment. Créez-en une sous Réception › Planifications.",
+        "deleteTitle_one": "Supprimer {{number}} chaîne ?",
+        "deleteTitle_many": "Supprimer {{number}} de chaînes ?",
+        "deleteTitle_other": "Supprimer {{number}} chaînes ?",
+        "deleted_one": "{{number}} chaîne supprimée.",
+        "deleted_many": "{{number}} de chaînes supprimées.",
+        "deleted_other": "{{number}} chaînes supprimées.",
+        "deleteRefused_one": "Rien n’a été supprimé : {{number}} chaîne a encore une source.",
+        "deleteRefused_many": "Rien n’a été supprimé : {{number}} de chaînes ont encore une source.",
+        "deleteRefused_other": "Rien n’a été supprimé : {{number}} chaînes ont encore une source.",
+        "deleteBody": "Les favoris de ces chaînes seront perdus. Les enregistrements programmés sur elles sont annulés et les profils reçoivent une notification ; les règles d’enregistrement n’y prévoient plus aucune programmation. Les enregistrements terminés sont conservés.",
+        "deleteConfirm": "Supprimer",
+        "hasSource": "{{name}} : a encore une source."
       },
       "groups": {
         "intro": "Les groupes organisent les chaînes pour les spectateurs. Ce ne sont pas des droits : toute personne autorisée à regarder la TV en direct voit toutes les chaînes actives.",

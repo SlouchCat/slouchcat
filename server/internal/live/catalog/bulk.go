@@ -20,6 +20,7 @@ import (
 const (
 	bulkNumberTaken = "number_taken"
 	bulkOutOfRange  = "out_of_range"
+	bulkHasSource   = model.LiveConflictHasSource // delete of a channel with a present source entry
 )
 
 // maxBulkIDs is the most channels one request names (contract LiveBulkRequest.ids).
@@ -36,7 +37,9 @@ var bulkLock = map[string]string{
 // BulkUpdateChannels applies one action to the channels of req (bulkUpdateLiveChannels). A
 // filter takes the channels as of the request, at most maxBulkIDs. assign_numbers numbers the
 // channels in the order req.Sort, all or nothing: with an entry in Errors (number_taken with the
-// holder, out_of_range) no channel changed and Changed is 0.
+// holder, out_of_range) no channel changed and Changed is 0. delete (contract 1.56.0, tenth
+// addendum to question 37) deletes the channels like DeleteChannel, all or nothing too: with a
+// channel that still has a source (has_source) no channel is deleted.
 func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequest) (model.LiveBulkResult, error) {
 	value, err := s.checkBulk(ctx, &req)
 	if err != nil {
@@ -57,6 +60,10 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 		var err error
 		if req.Action == model.LiveBulkAssignNumbers {
 			changed, res.Errors, err = assignNumbers(ctx, q, ids, req, now)
+			return err
+		}
+		if req.Action == model.LiveBulkDelete {
+			changed, res.Errors, err = s.deleteChannels(ctx, q, ids, now)
 			return err
 		}
 		if req.Action == model.LiveBulkSetStrategy {
@@ -92,6 +99,11 @@ func (s *Service) BulkUpdateChannels(ctx context.Context, req model.LiveBulkRequ
 	if req.Action == model.LiveBulkSetStrategy {
 		s.tellReception(ReceptionChange{Channels: changed})
 	}
+	if req.Action == model.LiveBulkDelete {
+		for _, id := range changed {
+			s.tellChannel(ChannelChange{ChannelID: id, Deleted: true})
+		}
+	}
 	return res, nil
 }
 
@@ -104,7 +116,7 @@ func (s *Service) checkBulk(ctx context.Context, req *model.LiveBulkRequest) (st
 	}
 	value := strings.TrimSpace(req.Value)
 	switch req.Action {
-	case model.LiveBulkEnable, model.LiveBulkDisable:
+	case model.LiveBulkEnable, model.LiveBulkDisable, model.LiveBulkDelete:
 	case model.LiveBulkAddGroup, model.LiveBulkRemoveGroup:
 		if req.GroupID <= 0 {
 			verr = verr.Add("groupId", "required")
@@ -248,6 +260,39 @@ func bulkSchedule(req model.LiveBulkRequest, value string) sql.NullInt64 {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: req.ScheduleID, Valid: true}
+}
+
+// deleteChannels makes a tombstone of every channel ids (07 10.4), with the rule of DeleteChannel
+// read in this transaction: a channel with a present source entry that is not missing itself is
+// has_source. All or nothing: with such a channel nothing is deleted and every such channel is
+// returned.
+func (s *Service) deleteChannels(ctx context.Context, q *liveq.Queries, ids []int64, now int64) ([]int64, []model.LiveBulkError, error) {
+	var errs []model.LiveBulkError
+	for _, id := range ids {
+		c, err := q.GetLiveChannel(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) { // deleted since the selection, like an unknown id
+			var verr *model.ValidationError
+			return nil, nil, verr.Add("ids", "not_found")
+		} else if err != nil {
+			return nil, nil, fmt.Errorf("read live channel: %w", err)
+		}
+		present, err := q.CountLiveChannelPresentStreams(ctx, id)
+		if err != nil {
+			return nil, nil, fmt.Errorf("count live streams: %w", err)
+		}
+		if present > 0 && !c.MissingSince.Valid {
+			errs = append(errs, model.LiveBulkError{ChannelID: id, Code: bulkHasSource})
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errs, nil
+	}
+	for _, id := range ids {
+		if err := s.tombstone(ctx, q, id, now); err != nil {
+			return nil, nil, err
+		}
+	}
+	return ids, nil, nil
 }
 
 // assignNumbers gives the channels ids (in their order) the numbers start, start+step, … (the

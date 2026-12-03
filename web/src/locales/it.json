@@ -2989,7 +2989,8 @@
           "help": "Slouchcat richiama l’indirizzo una volta e non modifica alcun canale.",
           "fix": "Torna all’indirizzo con «Indietro» e riprova.",
           "asSingle": "Aggiungi come stream singolo",
-          "first": "Verifica prima la sorgente."
+          "first": "Verifica prima la sorgente.",
+          "expired": "L’anteprima non è più valida, quindi la sorgente non è stata salvata. Il test viene ripetuto; poi controlla l’anteprima e applica di nuovo."
         },
         "single": {
           "label": "A cosa appartiene lo stream?",
@@ -3333,6 +3334,7 @@
         "deleteRules_one": "{{count}} regola di registrazione registra su questo canale; dopo non pianificherà più appuntamenti.",
         "deleteRules_many": "{{count}} di regole di registrazione registrano su questo canale; dopo non pianificheranno più appuntamenti.",
         "deleteRules_other": "{{count}} regole di registrazione registrano su questo canale; dopo non pianificheranno più appuntamenti.",
+        "deletePlanned": "Le registrazioni pianificate su questo canale vengono annullate e i profili ricevono un avviso. Le registrazioni concluse restano.",
         "deleted": "«{{name}}» è stato eliminato.",
         "groups": "Gruppi del canale",
         "groupHidden": "nascosto agli spettatori",
@@ -3879,7 +3881,8 @@
           "category": "Categoria…",
           "numbers": "Assegna numeri…",
           "merge": "Unisci…",
-          "strategy": "Ricezione…"
+          "strategy": "Ricezione…",
+          "delete": "Elimina…"
         },
         "title": {
           "enable": "Attiva canali",
@@ -3934,7 +3937,19 @@
         "tooMany": "I filtri trovano più di {{max}} canali. Restringili e riprova.",
         "strategy": "Strategia",
         "schedule": "Pianificazione",
-        "noSchedules": "Ancora nessuna pianificazione. Creala in Ricezione › Pianificazioni."
+        "noSchedules": "Ancora nessuna pianificazione. Creala in Ricezione › Pianificazioni.",
+        "deleteTitle_one": "Eliminare {{number}} canale?",
+        "deleteTitle_many": "Eliminare {{number}} di canali?",
+        "deleteTitle_other": "Eliminare {{number}} canali?",
+        "deleted_one": "{{number}} canale eliminato.",
+        "deleted_many": "{{number}} di canali eliminati.",
+        "deleted_other": "{{number}} canali eliminati.",
+        "deleteRefused_one": "Nessuna eliminazione: {{number}} canale ha ancora una sorgente.",
+        "deleteRefused_many": "Nessuna eliminazione: {{number}} di canali hanno ancora una sorgente.",
+        "deleteRefused_other": "Nessuna eliminazione: {{number}} canali hanno ancora una sorgente.",
+        "deleteBody": "I preferiti di questi canali vanno persi. Le registrazioni pianificate su di essi vengono annullate e i profili ricevono un avviso; le regole di registrazione non pianificheranno più appuntamenti su di essi. Le registrazioni concluse restano.",
+        "deleteConfirm": "Elimina",
+        "hasSource": "{{name}}: ha ancora una sorgente."
       },
       "groups": {
         "intro": "I gruppi ordinano i canali per gli spettatori. Non sono permessi: chi può guardare la TV in diretta vede tutti i canali attivi.",

@@ -235,7 +235,7 @@ Auslegungen der Bau-Session, weil dieses Papier keine Form nennt: siehe 3.6.
 | PATCH | `/admin/live/channels/{channelId}` | `updateLiveChannel` | Angaben, aktiv, Empfang, Logo-Art | LA-06, LA-05 Schalter | 1a (Empfang 3) |
 | POST | `/admin/live/channels/{channelId}/end-now` | `endLiveChannelNow` | deaktivierten Sender «sofort beenden»: Wiedergaben und Aufnahmen enden (T-29) | LA-06, LA-12 | 1a (Aufnahmen 5) |
 | DELETE | `/admin/live/channels/{channelId}` | `deleteLiveChannel` | löschen (Grabstein) | LA-06 | 1a |
-| POST | `/admin/live/channels/bulk` | `bulkUpdateLiveChannels` | Massenbearbeitung, Nummern vergeben | LA-05 | 1b |
+| POST | `/admin/live/channels/bulk` | `bulkUpdateLiveChannels` | Massenbearbeitung, Nummern vergeben, seit 1.56.0 Löschen ohne Quelle | LA-05 | 1b |
 | PUT | `/admin/live/channels/{channelId}/streams` | `setLiveChannelStreams` | Rangfolge der Senderquellen | LA-06, LA-07 | 1a |
 | POST | `/admin/live/channels/{channelId}/streams/{streamId}/split` | `splitLiveChannelStream` | als eigenen Sender abtrennen | LA-06 | 1b |
 | POST | `/admin/live/streams/{streamId}/test` | `testLiveChannelStream` | eine Senderquelle prüfen | LA-06, LA-13 «Jetzt prüfen» | 1a |
@@ -1386,7 +1386,7 @@ LiveBulkRequest:
   properties:
     ids: {type: array, items: {type: integer, format: int64}, maxItems: 10000}
     filter: {type: object, description: The filter of listAdminLiveChannels («Alle 412 Treffer auswählen»).}
-    action: {type: string, enum: [enable, disable, add_group, remove_group, set_country, set_language, add_category, remove_category, set_strategy, assign_numbers]}
+    action: {type: string, enum: [enable, disable, add_group, remove_group, set_country, set_language, add_category, remove_category, set_strategy, assign_numbers, delete]}
     groupId: {type: integer, format: int64}
     value: {type: string}
     sort: {type: string, enum: [number, name, status], description: Order for assign_numbers («in der aktuellen Sortierung», RD-29).}
@@ -1427,7 +1427,10 @@ LiveMergeRequest:
   (RD-29; `15` LA-06 nachziehen).
 - **`bulkUpdateLiveChannels`:** in Stapeln zu 500 (`07` 8.1); doppelte Nummern: Zeile im Ergebnis mit `code:
   number_taken` und `otherChannelId`, die übrigen Änderungen gelten (Teilerfolg, 200). Ein Filter statt `ids`
-  wirkt auf den Stand beim Absenden.
+  wirkt auf den Stand beim Absenden. Seit Vertrag 1.56.0 `delete` (zehnter Nachtrag zu Frage 37): Regel von
+  `deleteLiveChannel`, alles oder nichts: Hat ein Sender noch eine Quelle, wird keiner gelöscht, 409 mit `changed: 0` und
+  je solchem Sender einem Eintrag `code: has_source`; ein inzwischen gelöschter Sender ist 422 `ids` `not_found`, auch
+  bei einem Filter.
 - **`deleteLiveChannel`:** nur ohne Quelle oder verschwunden, sonst 409 `live_conflict` (`reason: has_source`);
   Wirkung nach `07` 10.4. Die Zahlen der Rückfrage stehen in `AdminLiveChannel.usage` (S-5).
 - **`mergeLiveChannels`:** Wirkung nach `07` 7.4 (Doppel von Erinnerungen und Terminen fallen weg, Serienregeln
@@ -2141,3 +2144,16 @@ Weitere ist Auslegung der Bau-Session (`docs/planning/04-entscheidungen.md`, neu
 - `LiveLocalNotAllowed.network` und damit `LiveSource.localNotAllowed` und `LiveSourceTest.localNotAllowed` zählen je Netz /28
   (IPv4) bzw. /124 (IPv6) statt /24 bzw. /64. Form der Felder unverändert.
 - Zählung: 117 Operationen unter `/live` und `/admin/live` statt 115.
+
+## Nachtrag zum zehnten Nachtrag zu Frage 37 (Vertrag 1.56.0, nur additiv)
+
+Marcos Wahl vom 3. Dezember 2026: «Sammel-Löschen». Alles Weitere ist Auslegung der Bau-Session
+(`docs/planning/04-entscheidungen.md`, zehnter Nachtrag).
+
+- `LiveBulkRequest.action` bekommt den Wert `delete`. Er löscht nur Sender ohne vorhandene Senderquelle oder
+  verschwundene, wie `deleteLiveChannel` (`07` 10.4), alles oder nichts: Hat ein Sender noch eine Quelle, wird keiner
+  gelöscht, Antwort 409 mit `changed: 0` und je solchem Sender einem Eintrag `{channelId, code: has_source}` in
+  `errors` (`LiveBulkError.code` ist ein freier Code, die Form bleibt). `changed` zählt die gelöschten Sender. Ein
+  Sender, der zwischen Auswahl und Löschen gelöscht wurde, ergibt 422 mit Feld `ids` und Code `not_found`, auch bei
+  einer Anfrage mit `filter`; dann wird nichts gelöscht.
+- Keine neue Operation, kein neues Schema; Zählung unverändert 117 Operationen unter `/live` und `/admin/live`.

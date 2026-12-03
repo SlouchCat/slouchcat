@@ -137,6 +137,11 @@ func TestLiveManageThroughTheCatalogue(t *testing.T) {
 		t.Errorf("assign a taken number (all or nothing): %q", b.String())
 	}
 	call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[2],"action":"assign_numbers","numbers":{"start":1,"step":0}}`, http.StatusUnprocessableEntity)
+	// delete (contract 1.56.0) of a channel that has a source: all or nothing, 409 with has_source.
+	if b := call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[1],"action":"delete"}`,
+		http.StatusConflict); b.String() != `{"changed":0,"errors":[{"channelId":1,"code":"has_source"}]}`+"\n" {
+		t.Errorf("delete a channel with a source (all or nothing): %q", b.String())
+	}
 	call(http.MethodPost, "/admin/live/channels/bulk", `{"action":"enable"}`, http.StatusUnprocessableEntity)
 	call(http.MethodPost, "/admin/live/channels/bulk", `{"ids":[1],"filter":{},"action":"enable"}`, http.StatusUnprocessableEntity)
 

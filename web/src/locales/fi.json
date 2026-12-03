@@ -2893,7 +2893,8 @@
           "help": "Slouchcat hakee osoitteen kerran eikä muuta yhtään kanavaa.",
           "fix": "Palaa osoitteeseen painikkeella ”Takaisin” ja yritä uudelleen.",
           "asSingle": "Lisää yksittäisenä virtana",
-          "first": "Testaa lähde ensin."
+          "first": "Testaa lähde ensin.",
+          "expired": "Esikatselu ei ole enää voimassa, joten lähdettä ei tallennettu. Testi ajetaan uudelleen; tarkista sitten esikatselu ja ota käyttöön uudelleen."
         },
         "single": {
           "label": "Mihin lähetysvirta kuuluu?",
@@ -3209,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
         "deleteRules_one": "{{count}} tallennussääntö tallentaa tältä kanavalta; sen jälkeen se ei enää ajasta tallennuksia.",
         "deleteRules_other": "{{count}} tallennussääntöä tallentaa tältä kanavalta; sen jälkeen ne eivät enää ajasta tallennuksia.",
+        "deletePlanned": "Tälle kanavalle ajastetut tallennukset perutaan, ja profiilit saavat ilmoituksen. Valmiit tallenteet säilyvät.",
         "deleted": "”{{name}}” on poistettu.",
         "groups": "Kanavan ryhmät",
         "groupHidden": "piilotettu katsojilta",
@@ -3717,7 +3719,8 @@
           "category": "Luokka…",
           "numbers": "Anna numerot…",
           "merge": "Yhdistä…",
-          "strategy": "Vastaanotto…"
+          "strategy": "Vastaanotto…",
+          "delete": "Poista…"
         },
         "title": {
           "enable": "Ota kanavat käyttöön",
@@ -3767,7 +3770,16 @@
         "tooMany": "Suodattimet osuvat yli {{max}} kanavaan. Rajaa niitä ja yritä uudelleen.",
         "strategy": "Strategia",
         "schedule": "Aikataulu",
-        "noSchedules": "Ei vielä aikataulua. Lisää aikataulu kohdassa Vastaanotto › Aikataulut."
+        "noSchedules": "Ei vielä aikataulua. Lisää aikataulu kohdassa Vastaanotto › Aikataulut.",
+        "deleteTitle_one": "Poistetaanko {{number}} kanava?",
+        "deleteTitle_other": "Poistetaanko {{number}} kanavaa?",
+        "deleted_one": "{{number}} kanava poistettu.",
+        "deleted_other": "{{number}} kanavaa poistettu.",
+        "deleteRefused_one": "Mitään ei poistettu: {{number}} kanavalla on vielä lähde.",
+        "deleteRefused_other": "Mitään ei poistettu: {{number}} kanavalla on vielä lähde.",
+        "deleteBody": "Näiden kanavien suosikit menetetään. Niille ajastetut tallennukset perutaan, ja profiilit saavat ilmoituksen; tallennussäännöt eivät enää ajasta niille tallennuksia. Valmiit tallenteet säilyvät.",
+        "deleteConfirm": "Poista",
+        "hasSource": "{{name}}: kanavalla on vielä lähde."
       },
       "groups": {
         "intro": "Ryhmät järjestävät kanavat katsojille. Ne eivät ole oikeuksia: jokainen, jolla on Live-TV:n oikeus, näkee kaikki käytössä olevat kanavat.",

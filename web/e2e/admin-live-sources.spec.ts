@@ -287,3 +287,114 @@ test('import result: groups by keyboard, faulty entries with line and reason @ke
   await resetFocus(page);
   await expectNoFocusTrap(page);
 });
+
+test('«Quelle hinzufügen»: one save at a time; an expired preview leads back to the test @keyboard', async ({
+  page,
+}) => {
+  // LA-03 step 6: a preview serves one source and lasts an hour. The server refuses an expired or
+  // used one and stores nothing (422 `previewImportId: not_found`); the wizard tests again and
+  // saves from the new preview. A second submit while the save runs sends nothing.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let tests = 0;
+  const calls = await stubLive(page, async (method, path, url, route) => {
+    if (method === 'POST' && path === '/source-tests') {
+      tests += 1;
+      return { ...previewTest, previewImportId: 49 + tests };
+    }
+    if (method === 'GET' && /^\/imports\/5[01]$/.test(path))
+      return { ...preview, id: Number(path.slice('/imports/'.length)) };
+    if (method === 'GET' && /^\/imports\/5[01]\/items$/.test(path))
+      return {
+        items: importItems[url.searchParams.get('kind') ?? 'new'] ?? [],
+        total: 3,
+        offset: 0,
+      };
+    if (method === 'POST' && path === '/sources') {
+      const body = route.request().postDataJSON() as { previewImportId?: number };
+      if (body.previewImportId === 50) {
+        await held;
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/problem+json',
+          json: {
+            type: 'about:blank',
+            title: 'validation failed',
+            status: 422,
+            code: 'validation_failed',
+            errors: [{ field: 'previewImportId', code: 'not_found' }],
+          },
+        });
+        return 'handled';
+      }
+      return { ...sources[0], id: 3, name: 'Neue Liste' };
+    }
+    if (method === 'GET' && path === '/sources')
+      return [...sources, { ...sources[0], id: 3, name: 'Neue Liste' }];
+    if (method === 'GET' && path.endsWith('/imports')) return [];
+    return undefined;
+  });
+  await page.goto('/admin/live/sources/new');
+  const step = (n: number, title: string) =>
+    page.getByRole('heading', { level: 2, name: `Schritt ${n} von 6 · ${title}` });
+  const next = page.getByRole('button', { name: 'Weiter' });
+  await page
+    .getByRole('radiogroup', { name: 'Art der Quelle' })
+    .getByRole('radio', { name: /Senderliste als Adresse/ })
+    .focus();
+  await next.press('Enter');
+  await expect(step(2, 'Adresse und Zugang')).toBeFocused();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Neue Liste');
+  await page
+    .getByRole('textbox', { name: 'Adresse' })
+    .fill('https://iptv.example.invalid/liste.m3u');
+  await page.getByRole('textbox', { name: 'Adresse' }).press('Enter');
+  const toApply = async () => {
+    await expect(page.getByText('Senderliste erkannt')).toBeVisible();
+    await next.press('Enter');
+    await expect(step(4, 'Vorschau')).toBeFocused();
+    await next.press('Enter');
+    await expect(step(5, 'Einstellungen')).toBeFocused();
+    await next.press('Enter');
+    await expect(step(6, 'Übernehmen')).toBeFocused();
+  };
+  await expect(step(3, 'Testen')).toBeFocused();
+  await toApply();
+  const apply = page.getByRole('button', { name: 'Quelle speichern und Sender übernehmen' });
+  await apply.press('Enter');
+  const posts = () => calls.filter((call) => call.method === 'POST' && call.url === '/sources');
+  await expect.poll(() => posts().length).toBe(1);
+  // While the save runs, the form submitted once more sends no second create.
+  await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+  release();
+
+  // Refused: back in step 3, the note says why, the test runs again on its own.
+  await expect(step(3, 'Testen')).toBeVisible();
+  const note = page.getByText(
+    'Die Vorschau gilt nicht mehr, darum ist die Quelle nicht gespeichert.',
+    {
+      exact: false,
+    },
+  );
+  await expect(note).toBeVisible();
+  await expect.poll(() => tests).toBe(2);
+  expect(posts()).toHaveLength(1);
+  await expect(step(3, 'Testen')).toBeFocused();
+  // The note belongs to that moment: «Zurück» clears it, the new result stays without a new test.
+  await page.getByRole('button', { name: 'Zurück' }).press('Enter');
+  await expect(step(2, 'Adresse und Zugang')).toBeFocused();
+  await next.press('Enter');
+  await expect(step(3, 'Testen')).toBeFocused();
+  await expect(note).toHaveCount(0);
+  expect(tests).toBe(2);
+  await toApply();
+  // The refused save of before shows no error on the last step.
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await apply.press('Enter');
+  await expect(page).toHaveURL(/\/admin\/live\/sources\?open=3$/);
+  expect(posts()).toHaveLength(2);
+  expect(posts()[1]?.body).toMatchObject({ previewImportId: 51 });
+});

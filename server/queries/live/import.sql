@@ -148,6 +148,12 @@ WHERE live_source_imports.source_id = @source_id AND live_source_imports.outcome
 -- name: DeleteLiveSourceImport :exec
 DELETE FROM live_source_imports WHERE id = ?;
 
+-- name: ClaimLiveSourcePreview :execrows
+-- A create takes the preview of its test inside its own transaction: a preview serves one source,
+-- an expired or used one none (LA-03 step 6).
+UPDATE live_source_imports SET source_id = @source_id
+WHERE id = @id AND outcome = 'preview' AND source_id IS NULL AND started_at >= @since;
+
 -- name: DeleteExpiredLivePreviews :many
 -- A preview run stays 1 hour (07 3.2, 08 3.7).
 DELETE FROM live_source_imports WHERE outcome = 'preview' AND started_at < @before RETURNING id;

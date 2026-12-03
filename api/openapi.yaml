@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.55.0
+  version: 1.56.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -16071,6 +16071,16 @@ paths:
         that channel gets its new number too. `numbers.start` or `numbers.step` 0 is 422 `invalid`. A
         `filter` that matches more than 10000 channels is 422 `filter` `too_many`. `changed` counts the
         channels that changed. Disabling is no security measure (T-29); running playback goes on.
+
+        Since contract 1.56.0 (tenth addendum to question 37, LA-05 «Löschen …») `delete` deletes the
+        channels like `deleteLiveChannel` (07 10.4): only channels without a present source entry or
+        missing ones. `delete` is all or nothing: when a channel of the request still has a source, no
+        channel is deleted and the answer is 409 with `changed: 0` and one entry `has_source` per such
+        channel in `errors`. A channel deleted between the selection and the deletion is 422 with the
+        field `ids` and the code `not_found`, also for a request with `filter`; nothing is deleted. Otherwise every channel becomes a tombstone; favourites, recently watched,
+        group memberships go, its planned recordings are cancelled and every affected profile gets a
+        warning (03 DR-16), its recording rules end; recordings keep what they have. `changed` counts
+        the deleted channels.
       tags: [live-admin]
       x-visibility: admin
       requestBody:
@@ -16093,7 +16103,9 @@ paths:
         "409":
           description: |
             `assign_numbers` changed nothing: `changed` is 0 and `errors` names every channel whose number
-            is taken by a channel outside the numbering or beyond 9999.
+            is taken by a channel outside the numbering or beyond 9999. Since contract 1.56.0 also
+            `delete` that deleted nothing: `errors` names every channel that still has a source
+            (`has_source`).
           content:
             application/json:
               schema:
@@ -33458,7 +33470,8 @@ components:
         alpha-2, empty removes), `set_language` (ISO 639-1, empty removes), `add_category` and
         `remove_category` (a `LiveCategory`); `numbers` and `sort` for `assign_numbers`. Since contract
         1.50.0 `set_strategy` with `value` a `LiveChannelStrategy` (`default` back to the default) and,
-        for `scheduled`, `scheduleId` (422 `scheduleId` `required` or `not_found`).
+        for `scheduled`, `scheduleId` (422 `scheduleId` `required` or `not_found`). Since contract 1.56.0
+        `delete` (only channels without a present source entry or missing ones, all or nothing).
       required: [action]
       properties:
         ids:
@@ -33473,7 +33486,7 @@ components:
         action:
           type: string
           enum: [enable, disable, add_group, remove_group, set_country, set_language, add_category, remove_category, assign_numbers,
-                 set_strategy]
+                 set_strategy, delete]
         groupId:
           type: integer
           format: int64
@@ -33524,7 +33537,8 @@ components:
           type: array
           description: |
             Empty on 200. On 409 (`assign_numbers`, all or nothing) every channel that failed, with a stable
-            code: `number_taken` with `otherChannelId`, or `out_of_range`.
+            code: `number_taken` with `otherChannelId`, or `out_of_range`; since contract 1.56.0 on 409 of
+            `delete` (all or nothing) `has_source` for every channel that still has a source.
           items:
             $ref: "#/components/schemas/LiveBulkError"
 

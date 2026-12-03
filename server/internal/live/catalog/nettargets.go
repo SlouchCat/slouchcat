@@ -672,6 +672,15 @@ func (s *Service) spendTokens(uses []tokenUse) error {
 	return nil
 }
 
+// releaseTokens gives back the tokens spendTokens marked, for a save undone after its commit.
+func (s *Service) releaseTokens(uses []tokenUse) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range uses {
+		delete(s.spent, u.key)
+	}
+}
+
 // resolveTargets checks LiveSourceWrite.localTargets against the stored targets cur: an entry with
 // id alone keeps a stored one, a new one needs the confirmToken of resolveLiveNetTarget for its
 // address and ports and, for a network or a range, wideConfirm with the counts; netguard.Confirmable

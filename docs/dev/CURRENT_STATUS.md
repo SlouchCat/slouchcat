@@ -62,8 +62,19 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
 | 6 | Serien und wiederkehrende Aufnahmen | **gemergt** 2. Dezember 2026 | #263 | 1.53.0, `v1.53.0`, Migration 00101, Nachtrag ADR 0053 |
 | N7 | Nacharbeit zum siebten Nachtrag zu Frage 37 (Pille «Pausiert», Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Zustand «Quelle aus», «Schnittstelle fehlt», Direktweg für lange Segmente bis 12 s) | **gemergt** 2. Dezember 2026 | #264 | 1.54.0, `v1.54.0`, keine Migration |
-| N9 | Vorschlag fester Ziele: /28 in der Sammelzeile, der Server schlägt die Netze vor, eine Bestätigung für alle (neunter Nachtrag zu Frage 37) | **im Pull Request** (Zweig `claude/live-tv-zielvorschlag`): Server und Web (Verwaltung nur Web); Code- und Sicherheits-Review, Gestaltungsprüfung, Zweitlesung | – | 1.55.0, keine Migration |
+| N9 | Vorschlag fester Ziele: /28 in der Sammelzeile, der Server schlägt die Netze vor, eine Bestätigung für alle (neunter Nachtrag zu Frage 37) | **gemergt** 3. Dezember 2026 | #268 (`51b45908`) | 1.55.0, `v1.55.0`, keine Migration |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
+
+**Korrektur Quelle einmal anlegen** (3. Dezember 2026, Zweig `claude/live-tv-create-once`): Eine neue Quelle aus einer Vorschau entsteht
+ganz oder gar nicht. Ist die Vorschau abgelaufen oder schon verwendet, speichert der Server keine Quelle (422), und der
+Assistent testet neu; ein zweites «Quelle speichern» legt keine zweite Quelle mit denselben Sendern mehr an. Ändert den
+Vertrag nicht, keine Migration.
+
+**Sammel-Löschen der Sender ohne Quelle** (zehnter Nachtrag zu Frage 37, 3. Dezember 2026, Zweig
+`claude/live-tv-create-once`, Vertrag **1.56.0** additiv, keine Migration): In LA-05 löscht «Löschen …» der Leiste
+alle gewählten Sender ohne Quelle oder verschwundenen auf einmal (Filter «Ohne Quelle», «Alle … Treffer auswählen»),
+mit Rückfrage; `bulkUpdateLiveChannels` mit `delete`, alles oder nichts (409 `has_source`). «Behalten» beim Entfernen
+einer Quelle bleibt die Vorgabe. Gebaut, nicht gemergt und nicht getaggt.
 
 **Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 und die Nacharbeit N7 sind in `main` und als
 Kandidaten `v1.46.0` bis `v1.54.0` getaggt. Jede Stufe liefert Web-App, TV-App und Handy-App (E-28-01 (c)); die

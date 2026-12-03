@@ -2989,7 +2989,8 @@
           "help": "Slouchcat consulta la dirección una vez y no cambia ningún canal.",
           "fix": "Vuelve a la dirección con «Atrás» e inténtalo de nuevo.",
           "asSingle": "Añadir como transmisión única",
-          "first": "Prueba primero la fuente."
+          "first": "Prueba primero la fuente.",
+          "expired": "La vista previa ya no es válida, así que la fuente no se ha guardado. La prueba se repite; después revisa la vista previa y aplica de nuevo."
         },
         "single": {
           "label": "¿A dónde va la transmisión?",
@@ -3333,6 +3334,7 @@
         "deleteRules_one": "{{count}} regla de grabación graba en este canal; después ya no programará más grabaciones.",
         "deleteRules_many": "{{count}} de reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
         "deleteRules_other": "{{count}} reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
+        "deletePlanned": "Las grabaciones programadas en este canal se cancelan y los perfiles reciben un aviso. Las grabaciones terminadas se conservan.",
         "deleted": "Canal «{{name}}» eliminado.",
         "groups": "Grupos del canal",
         "groupHidden": "oculto para los espectadores",
@@ -3879,7 +3881,8 @@
           "category": "Categoría…",
           "numbers": "Asignar números…",
           "merge": "Fusionar…",
-          "strategy": "Recepción…"
+          "strategy": "Recepción…",
+          "delete": "Eliminar…"
         },
         "title": {
           "enable": "Activar canales",
@@ -3934,7 +3937,19 @@
         "tooMany": "Los filtros encuentran más de {{max}} canales. Acótalos y vuelve a intentarlo.",
         "strategy": "Estrategia",
         "schedule": "Programación",
-        "noSchedules": "Aún no hay ninguna programación. Créala en Recepción › Programaciones."
+        "noSchedules": "Aún no hay ninguna programación. Créala en Recepción › Programaciones.",
+        "deleteTitle_one": "¿Eliminar {{number}} canal?",
+        "deleteTitle_many": "¿Eliminar {{number}} de canales?",
+        "deleteTitle_other": "¿Eliminar {{number}} canales?",
+        "deleted_one": "{{number}} canal eliminado.",
+        "deleted_many": "{{number}} de canales eliminados.",
+        "deleted_other": "{{number}} canales eliminados.",
+        "deleteRefused_one": "No se ha eliminado nada: {{number}} canal aún tiene una fuente.",
+        "deleteRefused_many": "No se ha eliminado nada: {{number}} de canales aún tienen una fuente.",
+        "deleteRefused_other": "No se ha eliminado nada: {{number}} canales aún tienen una fuente.",
+        "deleteBody": "Los favoritos de estos canales se perderán. Las grabaciones programadas en ellos se cancelan y los perfiles reciben un aviso; las reglas de grabación ya no programarán más grabaciones en ellos. Las grabaciones terminadas se conservan.",
+        "deleteConfirm": "Eliminar",
+        "hasSource": "{{name}}: aún tiene una fuente."
       },
       "groups": {
         "intro": "Los grupos ordenan los canales para los espectadores. No son permisos: quien puede ver la TV en directo ve todos los canales activos.",

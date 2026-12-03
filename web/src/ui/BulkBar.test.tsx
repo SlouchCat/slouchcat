@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AriaButton } from './AriaButton';
 import { BulkBar } from './BulkBar';
+import buttonStyles from './Button.module.css';
 
 const props = {
   label: 'Massenbearbeitung',
@@ -51,5 +52,29 @@ describe('BulkBar (concept 28, LA-05)', () => {
     // The same element, now with the count: screen readers announce the change.
     expect(container.querySelector('[aria-live="polite"]')).toBe(live);
     expect(live).toHaveTextContent('1 ausgewählt');
+  });
+
+  it('shows a dangerous action in the danger colour and in the menu under «Gefahr»', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <BulkBar
+        {...props}
+        actions={[...props.actions, { id: 'delete', label: 'Löschen …', danger: true }]}
+        count="250 ausgewählt"
+        onAction={onAction}
+        onClear={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Löschen …' });
+    expect(button).toHaveClass(buttonStyles.dangerQuiet!);
+    expect(screen.getByRole('button', { name: 'Aktivieren' })).not.toHaveClass(
+      buttonStyles.dangerQuiet!,
+    );
+    await user.click(screen.getByRole('button', { name: 'Aktionen …' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('group', { name: 'Gefahr' })).toContainElement(
+      within(menu).getByRole('menuitem', { name: 'Löschen …' }),
+    );
   });
 });
