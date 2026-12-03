@@ -17,6 +17,7 @@ import {
 // pictures of 14 section 4.12 follow the server's answers.
 
 const SESSION = '01JC0000000000000000000000';
+const OTHER = '01JC0000000000000000000001';
 
 function session(
   channelId: number,
@@ -158,14 +159,13 @@ describe('LiveController', () => {
 
   it('asks three times every 0.5 s while the channel starts, then every 2 s, anew for each tune', async () => {
     const f = fakes();
-    const starting = () =>
-      Promise.resolve<LiveHeartbeat>({ state: 'starting', expiresInSeconds: 60 } as never);
+    let state: LiveSession['state'] = 'starting';
     f.api.create.mockResolvedValueOnce({ session: session(1, 1, 'starting') });
     const asked: number[] = [];
     const t0 = Date.now();
     f.api.heartbeat.mockImplementation(() => {
       asked.push(Date.now() - t0);
-      return starting();
+      return Promise.resolve<LiveHeartbeat>({ state, expiresInSeconds: 60 } as never);
     });
     f.controller.attach(document.createElement('video'));
     f.controller.start();
@@ -174,6 +174,10 @@ describe('LiveController', () => {
     // The server takes a burst of three heartbeats, then one every 2 s (04 8.5).
     expect(asked).toEqual([500, 1_000, 1_500, 3_500, 5_500]);
 
+    // The channel plays: one heartbeat every 10 s, the burst fills again.
+    state = 'live';
+    await vi.advanceTimersByTimeAsync(7_000);
+    state = 'starting';
     // A switch to another channel starts its tune with three quick questions again.
     f.api.tune.mockResolvedValueOnce({ session: session(2, 2, 'starting') });
     f.controller.watch(2);
@@ -183,6 +187,56 @@ describe('LiveController', () => {
     asked.length = 0;
     await vi.advanceTimersByTimeAsync(3_500);
     expect(asked.map((at) => at - tuned)).toEqual([500, 1_000, 1_500, 3_500]);
+  });
+
+  it('asks quickly only while the burst of the server has room, so fast zapping gets no 429', async () => {
+    const f = fakes();
+    f.api.create.mockResolvedValueOnce({ session: session(1, 1, 'starting') });
+    const asked: number[] = [];
+    const t0 = Date.now();
+    f.api.heartbeat.mockImplementation(() => {
+      asked.push(Date.now() - t0);
+      return Promise.resolve<LiveHeartbeat>({ state: 'starting', expiresInSeconds: 60 } as never);
+    });
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(asked).toEqual([500, 1_000, 1_500]); // the burst of three is taken
+
+    // The next channel at once: tuned at 1.8 s the bucket holds 0.65 heartbeats (a token bucket
+    // of 0.5 per second, burst 3); the next one is there at 2.5 s, then one every 2 s.
+    f.api.tune.mockResolvedValueOnce({ session: session(2, 2, 'starting') });
+    f.controller.watch(2);
+    await vi.advanceTimersByTimeAsync(300);
+    await flush();
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked).toEqual([2_500, 4_500, 6_500]);
+  });
+
+  it('asks quickly again for a new session with the same tune number', async () => {
+    const f = fakes();
+    f.api.create
+      .mockResolvedValueOnce({ session: session(1, 1, 'starting') })
+      .mockResolvedValueOnce({ session: { ...session(1, 1, 'starting'), id: OTHER } });
+    const asked: number[] = [];
+    const t0 = Date.now();
+    f.api.heartbeat.mockImplementation(() => {
+      asked.push(Date.now() - t0);
+      if (asked.length === 4) return Promise.reject(problem(410, 'live_session_gone'));
+      return Promise.resolve<LiveHeartbeat>({ state: 'starting', expiresInSeconds: 60 } as never);
+    });
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(3_500); // three quick, the fourth finds the session gone
+    expect(asked).toEqual([500, 1_000, 1_500, 3_500]);
+    expect(f.api.create).toHaveBeenCalledTimes(2);
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(1_500);
+    // A new session has its own burst of three; its tune 1 is not the old session's tune 1.
+    expect(asked.map((at) => at - 3_500)).toEqual([500, 1_000, 1_500]);
   });
 
   it('sends the heartbeat every 10 s while it plays', async () => {

@@ -127,8 +127,9 @@ export interface LiveSnapshot {
 export const HEARTBEAT_MS = 10_000;
 /**
  * While the channel starts the heartbeat asks STARTING_FIRST_POLLS times every
- * STARTING_FIRST_POLL_MS, then every STARTING_POLL_MS: the server takes a burst of three
- * heartbeats, then one every 2 s.
+ * STARTING_FIRST_POLL_MS, then every STARTING_POLL_MS: the server takes a burst of BEAT_BURST
+ * heartbeats, then one every 2 s. A quick question waits until that burst has room again, so fast
+ * zapping gets no 429.
  */
 export const STARTING_FIRST_POLLS = 3;
 export const STARTING_FIRST_POLL_MS = 500;
@@ -137,6 +138,8 @@ export const STARTING_POLL_MS = 2_000;
 export const TUNE_SETTLE_MS = 300;
 /** The server takes one heartbeat every 2 s; an opened channel list asks no sooner. */
 const HEARTBEAT_SPACING_MS = 2_000;
+/** The burst of heartbeats the server takes per session (04 8.5). */
+const BEAT_BURST = 3;
 /** The server allows one tune per second with a burst of 5 (04 14.4). */
 const TUNE_SPACING_MS = 1_000;
 const TUNE_BURST = 5;
@@ -212,9 +215,11 @@ export class LiveController {
   private inFlight = false;
   private settleTimer: number | undefined;
   private beatTimer: number | undefined;
-  /** The tune whose start the heartbeat follows, and how often it asked so far. */
-  private startingTune: number | undefined;
+  /** The session and tune whose start the heartbeat follows, and how often it asked so far. */
+  private startingTune: string | undefined;
   private startingPolls = 0;
+  /** What the player knows of the server's heartbeat bucket of the session. */
+  private beatBucket = { session: '', tokens: BEAT_BURST, at: 0 };
   private tuneTimes: number[] = [];
   private playing = true;
   private destroyed = false;
@@ -571,15 +576,41 @@ export class LiveController {
     if (state !== 'starting') this.startingTune = undefined;
   }
 
-  /** The wait before the next heartbeat while the current tune starts. */
+  /**
+   * The wait before the next heartbeat while the current tune starts: the first ones quickly, but
+   * not before the server's burst has room for one.
+   */
   private startingPoll(): number {
-    const tune = this.snapshot.session?.tune;
+    const session = this.snapshot.session;
+    const tune = session ? `${session.id}/${session.tune}` : '';
     if (tune !== this.startingTune) {
       this.startingTune = tune;
       this.startingPolls = 0;
     }
     this.startingPolls++;
-    return this.startingPolls <= STARTING_FIRST_POLLS ? STARTING_FIRST_POLL_MS : STARTING_POLL_MS;
+    if (this.startingPolls > STARTING_FIRST_POLLS) return STARTING_POLL_MS;
+    return Math.min(STARTING_POLL_MS, Math.max(STARTING_FIRST_POLL_MS, this.untilBeatToken()));
+  }
+
+  /** The heartbeat bucket of the session in `at` ms: the burst, filled by one every 2 s. */
+  private beatTokens(id: string, at: number): number {
+    const b = this.beatBucket;
+    if (b.session !== id) return BEAT_BURST;
+    return Math.min(BEAT_BURST, b.tokens + (at - b.at) / HEARTBEAT_SPACING_MS);
+  }
+
+  /** A heartbeat of session `id` leaves: it takes a token if the bucket has one. */
+  private takeBeatToken(id: string): void {
+    const now = this.now();
+    const tokens = this.beatTokens(id, now);
+    this.beatBucket = { session: id, tokens: tokens >= 1 ? tokens - 1 : tokens, at: now };
+  }
+
+  /** How long until the bucket of the current session has a token again, ms. */
+  private untilBeatToken(): number {
+    if (!this.sessionId) return 0;
+    const tokens = this.beatTokens(this.sessionId, this.now());
+    return tokens >= 1 ? 0 : Math.ceil((1 - tokens) * HEARTBEAT_SPACING_MS);
   }
 
   /** Loads the playlist of the current tune once the server reports it `live`. */
@@ -608,6 +639,7 @@ export class LiveController {
     if (this.destroyed || !this.sessionId) return;
     const id = this.sessionId;
     this.lastBeat = this.now();
+    this.takeBeatToken(id);
     try {
       const at = this.shift.position()?.position;
       const beat = await this.opts.api.heartbeat(
@@ -674,6 +706,7 @@ export class LiveController {
         return;
       }
       // A network problem or 429: the next heartbeat tries again.
+      if (isApiError(error, 429)) this.beatBucket = { session: id, tokens: 0, at: this.now() };
       this.scheduleBeat(
         isApiError(error, 429) ? (error.retryAfterMs ?? STARTING_POLL_MS) : HEARTBEAT_MS,
       );
