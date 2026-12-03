@@ -9,7 +9,8 @@ import (
 )
 
 // Fixed targets in the home network (concept 28 stage H, contract 1.47.0, x-visibility admin):
-// resolveLiveNetTarget through Options.LiveNetTargets (nil answers 501), and the mapping of the
+// resolveLiveNetTarget and, since contract 1.55.0, getLiveNetTargetProposal and
+// acceptLiveNetTargetProposal through Options.LiveNetTargets (nil answers 501), and the mapping of the
 // targets, the summary rows, the test hint and the network mode used by the source and overview
 // handlers in live_admin_handlers.go.
 
@@ -35,6 +36,55 @@ func (s *server) ResolveLiveNetTarget(ctx context.Context, req gen.ResolveLiveNe
 		return s.liveProblem(ctx, err), nil
 	}
 	return gen.ResolveLiveNetTarget200JSONResponse(toLiveNetTargetResolution(res)), nil
+}
+
+// GetLiveNetTargetProposal answers the proposal of fixed targets of a source (contract 1.55.0).
+func (s *server) GetLiveNetTargetProposal(ctx context.Context, req gen.GetLiveNetTargetProposalRequestObject) (gen.GetLiveNetTargetProposalResponseObject, error) {
+	if s.opts.LiveNetTargets == nil {
+		return s.liveProblem(ctx, model.ErrNotImplemented), nil
+	}
+	p, err := s.opts.LiveNetTargets.Proposal(ctx, adminAccountID(ctx), req.SourceId)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	// The answer carries a token: no proxy and no browser cache keeps it.
+	return noStoreJSON{body: toLiveNetTargetProposal(p)}, nil
+}
+
+// AcceptLiveNetTargetProposal stores the proposal of the token as fixed targets (contract 1.55.0).
+func (s *server) AcceptLiveNetTargetProposal(ctx context.Context, req gen.AcceptLiveNetTargetProposalRequestObject) (gen.AcceptLiveNetTargetProposalResponseObject, error) {
+	if s.opts.LiveNetTargets == nil {
+		return s.liveProblem(ctx, model.ErrNotImplemented), nil
+	}
+	b := deref(req.Body)
+	src, err := s.opts.LiveNetTargets.AcceptProposal(ctx, req.SourceId, model.LiveNetTargetProposalAccept{Token: b.Token,
+		ListenInterface: b.ListenInterface, AdminID: adminAccountID(ctx)}, req.Params.Confirm)
+	if err != nil {
+		return s.liveProblem(ctx, err), nil
+	}
+	return gen.AcceptLiveNetTargetProposal200JSONResponse(toLiveSource(src)), nil
+}
+
+func toLiveNetTargetProposal(p model.LiveNetTargetProposal) gen.LiveNetTargetProposal {
+	out := gen.LiveNetTargetProposal{Targets: make([]gen.LiveNetTargetProposed, 0, len(p.Targets)),
+		Uncovered: make([]gen.LiveNetTargetUncovered, 0, len(p.Uncovered)),
+		Totals: gen.LiveNetTargetProposalTotals{Networks: p.Networks, Addresses: p.Addresses, Entries: p.Entries,
+			UncoveredEntries: p.UncoveredEntries, WithoutNetwork: p.WithoutNetwork},
+		ExistingTargets: p.ExistingTargets, MaxTargets: p.MaxTargets, ListFromInternet: p.ListFromInternet,
+		InterfaceMissing: p.InterfaceMissing, Token: optString(p.Token)}
+	if p.Token != "" {
+		out.ExpiresAt = optMs(p.ExpiresAt)
+	}
+	for _, t := range p.Targets {
+		out.Targets = append(out.Targets, gen.LiveNetTargetProposed{Protocol: gen.LiveNetProtocol(t.Protocol), Address: t.Address,
+			PrefixLength: t.PrefixLength, PortFrom: t.PortFrom, PortTo: t.PortTo, AddressCount: t.AddressCount, PortCount: t.PortCount,
+			Entries: t.Entries})
+	}
+	for _, u := range p.Uncovered {
+		out.Uncovered = append(out.Uncovered, gen.LiveNetTargetUncovered{Protocol: gen.LiveNetProtocol(u.Protocol), Network: u.Network,
+			Port: u.Port, Entries: u.Entries, Reason: u.Reason})
+	}
+	return out
 }
 
 func toLiveNetTargetResolution(r model.LiveNetTargetResolution) gen.LiveNetTargetResolution {
@@ -124,6 +174,18 @@ func toLiveNetwork(n *model.LiveNetwork) *gen.LiveNetwork {
 }
 
 func (e liveProblem) VisitResolveLiveNetTargetResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+
+func (e liveProblem) VisitGetLiveNetTargetProposalResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+
+func (n noStoreJSON) VisitGetLiveNetTargetProposalResponse(w http.ResponseWriter) error {
+	return n.visit(w)
+}
+
+func (e liveProblem) VisitAcceptLiveNetTargetProposalResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
 

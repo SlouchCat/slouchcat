@@ -6,6 +6,7 @@ import {
   imports,
   network,
   overview,
+  proposalOf,
   resolution,
   sources,
   stubLive,
@@ -14,8 +15,8 @@ import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard'
 
 // «Testen» of an existing source (15 3.4, contract 1.50.0): the test of a list names its entries
 // outside the fixed targets per network and port (`localNotAllowed`), as the preview of a new
-// source does, with the way to «Ziele im Heimnetz». Never an address. On LA-02 and in «Quelle
-// ändern». Rule 8: Tab, Enter, visible focus, no focus trap. Invented groups of MCAST-TEST-NET
+// source does, with «Diese Ziele freigeben» (the proposal of the server, ninth addendum to question
+// 37) and its way to «Ziele im Heimnetz». Never an address. On LA-02 and in «Quelle ändern». Rule 8: Tab, Enter, visible focus, no focus trap. Invented groups of MCAST-TEST-NET
 // only, against typed stubs.
 
 test.use({ serviceWorkers: 'block' });
@@ -24,8 +25,8 @@ type Schemas = components['schemas'];
 
 /** The rows of the test differ from the stored ones of the source: the page shows the test's. */
 const rows = [
-  { network: '233.252.0.0/24', port: 5510, scheme: 'udp', entries: 242 },
-  { network: '233.252.1.0/24', port: 5512, scheme: 'udp', entries: 8 },
+  { network: '233.252.0.16/28', port: 5510, scheme: 'udp', entries: 16 },
+  { network: '233.252.1.0/28', port: 5512, scheme: 'udp', entries: 8 },
 ] satisfies Schemas['LiveLocalNotAllowed'][];
 
 const tested = {
@@ -35,7 +36,7 @@ const tested = {
   localNotAllowed: rows,
 } satisfies Schemas['LiveSourceTest'];
 
-const NOTICE = /^250 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe\./;
+const NOTICE = /^24 Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe\./;
 const ENTRIES = 'Diese Sender lassen sich erst nach der Freigabe schauen.';
 
 /** The networks and ports of the test, in its order, never a single address. */
@@ -44,10 +45,10 @@ async function expectTestRows(page: Page) {
   await expect(page.getByText(ENTRIES)).toBeVisible();
   const outside = page
     .getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' })
-    .filter({ hasText: '233.252.0.0/24' });
+    .filter({ hasText: '233.252.0.16/28' });
   await expect(outside.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/24 · Port 5510/,
-    /^udp · 233\.252\.1\.0\/24 · Port 5512/,
+    /^UDP\/RTP · 233\.252\.0\.16\/28 · Port 5510/,
+    /^UDP\/RTP · 233\.252\.1\.0\/28 · Port 5512/,
   ]);
   await expect(page.getByText(/siehst du nach dem Speichern/)).toHaveCount(0);
 }
@@ -62,6 +63,7 @@ test('LA-02: «Testen» names the networks and ports outside the targets @keyboa
     if (path === '/sources/4') return homeSource;
     if (path.endsWith('/imports')) return imports;
     if (path === '/overview') return overview({ network: network() });
+    if (path === '/sources/4/net-target-proposal') return proposalOf(homeSource);
     return undefined;
   });
   await page.goto('/admin/live/sources');
@@ -76,15 +78,18 @@ test('LA-02: «Testen» names the networks and ports outside the targets @keyboa
   await expectTestRows(page);
   expect(calls.find((call) => call.url === '/source-tests')?.body).toEqual({ sourceId: 4 });
 
-  // The way on: «Diese Ziele freigeben» opens «Ziele im Heimnetz» of this source.
-  const free = page.getByRole('link', { name: 'Diese Ziele freigeben' });
+  // The way on: «Diese Ziele freigeben» opens the proposal; by hand into «Ziele im Heimnetz».
+  const free = page.getByRole('button', { name: 'Diese Ziele freigeben' });
   await expect(free).toHaveCount(1);
-  await expect(free).toHaveAttribute('href', '/admin/live/sources/4#heimnetz');
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
   await resetFocus(page);
   await tabTo(page, free, 80);
   await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {
+    name: 'Feste Ziele für «Heimnetz Beispiel» freigeben',
+  });
+  await dialog.getByRole('link', { name: 'Ziele von Hand eintragen' }).press('Enter');
   await expect(page).toHaveURL(/\/admin\/live\/sources\/4#heimnetz$/);
   const fold = page.getByRole('button', { name: 'Ziele im Heimnetz', exact: true });
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
@@ -109,6 +114,7 @@ test('«Quelle ändern»: «Testen» names the networks and ports and leads into
     if (path === '/sources/4') return homeSource;
     if (path.endsWith('/imports')) return imports;
     if (path === '/overview') return overview({ network: network() });
+    if (path === '/sources/4/net-target-proposal') return proposalOf(homeSource);
     return undefined;
   });
   await page.goto('/admin/live/sources/4');
@@ -131,6 +137,12 @@ test('«Quelle ändern»: «Testen» names the networks and ports and leads into
   await resetFocus(page);
   await tabTo(page, free, 60);
   await page.keyboard.press('Enter');
+  // On «Quelle ändern» the way by hand closes the dialog and opens the section.
+  const dialog = page.getByRole('dialog', {
+    name: 'Feste Ziele für «Heimnetz Beispiel» freigeben',
+  });
+  await dialog.getByRole('button', { name: 'Ziele von Hand eintragen' }).press('Enter');
+  await expect(dialog).toHaveCount(0);
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expectFocusOn(page, fold);
   await resetFocus(page);

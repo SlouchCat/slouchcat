@@ -492,7 +492,14 @@ func TestImportLocalSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "[{10.0.0.0/24 1 http 250} {10.0.0.0/24 2 http 250} {192.168.1.0/24 5004 udp 1} {239.1.1.0/24 5000 rtp 1} {239.1.1.0/24 5000 udp 1}]"
+	// Rows per /28 (contract 1.55.0): the 14 full networks 10.0.0.16/28 to 10.0.0.224/28 with 16
+	// entries per port, then 10.0.0.0/28 (.1 to .15) and 10.0.0.240/28 (.240 to .250).
+	var full strings.Builder
+	for net := 16; net <= 224; net += 16 {
+		fmt.Fprintf(&full, "{10.0.0.%d/28 1 http 16} {10.0.0.%d/28 2 http 16} ", net, net)
+	}
+	want := "[" + full.String() + "{10.0.0.0/28 1 http 15} {10.0.0.0/28 2 http 15} {10.0.0.240/28 1 http 11} {10.0.0.240/28 2 http 11} " +
+		"{192.168.1.16/28 5004 udp 1} {239.1.1.0/28 5000 rtp 1} {239.1.1.0/28 5000 udp 1}]"
 	if fmt.Sprint(s.LocalNotAllowed) != want {
 		t.Errorf("summary %v, want %s", s.LocalNotAllowed, want)
 	}
@@ -542,7 +549,8 @@ func TestImportLocalSummary(t *testing.T) {
 		t.Errorf("after the targets: %d blocked, %d requests", n.count(`SELECT count(*) FROM live_channel_streams WHERE state = 'local_not_allowed'`), requests)
 	}
 	s, _ = n.svc.Source(n.ctx, src.ID)
-	want = "[{10.0.0.0/24 2 http 250} {10.0.0.0/24 1 http 249} {239.1.1.0/24 5000 rtp 1}]"
+	want = "[" + full.String() + "{10.0.0.0/28 2 http 15} {10.0.0.0/28 1 http 14} {10.0.0.240/28 1 http 11} {10.0.0.240/28 2 http 11} " +
+		"{239.1.1.0/28 5000 rtp 1}]"
 	if fmt.Sprint(s.LocalNotAllowed) != want || s.NotPermitted != 500 {
 		t.Errorf("summary %v, %d not permitted, want %s and 500", s.LocalNotAllowed, s.NotPermitted, want)
 	}

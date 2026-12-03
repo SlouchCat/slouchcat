@@ -3900,7 +3900,7 @@
           "check": "Wybierz „{{check}}”, a potem „{{take}}”.",
           "save": "Potwierdź zezwolenie i wybierz „{{save}}”.",
           "interface": "Poniżej, w polu „{{field}}”, wybierz interfejs, na który przychodzi strumień.",
-          "group": "Wpisz grupę multicast z jednej z tych sieci. Dzięki „{{wide}}” jeden cel obejmuje kilka kolejnych grup, najwyżej {{prefix}}, a w razie potrzeby zakres najwyżej {{ports}} sąsiednich portów.",
+          "group": "Wpisz grupę multicast z jednej z tych sieci albo, dzięki „{{wide}}”, całą sieć jednego wiersza ({{prefix}}), w razie potrzeby z zakresem najwyżej {{ports}} sąsiednich portów.",
           "sender": "Wpisz z jednej z tych sieci adres nadawcy, z którego przychodzi strumień.",
           "port": "Użyj portu z tego samego wiersza i odbioru przez UDP lub RTP.",
           "checkWide": "Wybierz „{{check}}”. W przypadku sieci daj potem drugie potwierdzenie. Następnie wybierz „{{take}}”.",
@@ -3935,12 +3935,11 @@
         },
         "many": {
           "title": "Wiele grup",
-          "size": "Sieć /24 składa się z 16 sieci /28. Ich ostatnia liczba zaczyna się od 0, 16, 32 i tak dalej aż do 240.",
-          "each": "Każda sieć /28 to osobny cel z własnym drugim potwierdzeniem. Używaj tylko sieci, których naprawdę potrzebujesz.",
-          "limit": "Więcej niż {{max}} celów na źródło nie jest możliwe. Z jednym portem obejmują dokładnie jedną sieć /24.",
-          "ports": "Cel może też obejmować zakres najwyżej {{ports}} sąsiednich portów. Wtedy {{max}} celów obejmuje tę samą sieć /24 ze wszystkimi portami tego zakresu. Na drugą sieć /24 albo na porty położone dalej od siebie nie zostaje już żaden cel.",
+          "each": "Każdy wiersz to sieć /28 (dla IPv6 /124) i mieści się dokładnie w jednym celu z własnym drugim potwierdzeniem. Używaj tylko sieci, których naprawdę potrzebujesz.",
+          "limit": "Więcej niż {{max}} celów na źródło nie jest możliwe, czyli najwyżej {{max}} takich sieci z jednym portem każda.",
+          "ports": "Cel może też obejmować zakres najwyżej {{ports}} sąsiednich portów. Porty położone dalej od siebie wymagają kolejnego celu dla tej samej sieci.",
           "rate": "„{{check}}” działa najwyżej {{max}} razy na minutę. Przy większej liczbie sieci odczekaj minutę po {{max}} sprawdzeniach, zanim sprawdzisz kolejne.",
-          "v6": "Dla IPv6 Slouchcat pokazuje sieci /64. Cel obejmuje najwyżej jedną sieć /124, czyli 16 adresów. Dlatego nawet {{max}} celów nigdy nie obejmie całej sieci /64. Używaj tylko grup lub małych sieci, których naprawdę potrzebujesz."
+          "proposal": "Dzięki „{{free}}” Slouchcat sam zaproponuje te sieci; jedno potwierdzenie przyjmie je wszystkie."
         },
         "limitTitle": "Wszystkie cele tego źródła ({{max}}) są zajęte",
         "limitBody_one": "{{number}} kanał nadal leży poza celami i pozostaje zablokowany. Slouchcat nie pozwala na więcej celów dla jednego źródła.",
@@ -3958,7 +3957,51 @@
         "ownGroup_many": "{{count}} ({{ports}})",
         "ownGroup_other": "{{count}} ({{ports}})",
         "takeSingle": "Dodaj jako cel",
-        "takeNewSingle": "Użyj nowego adresu"
+        "takeNewSingle": "Użyj nowego adresu",
+        "proposal": {
+          "title": "Zezwól na stałe cele dla „{{name}}”",
+          "intro": "Dla zablokowanych kanałów tego źródła Slouchcat proponuje sieci /28 (IPv6 /124) z jednym portem każda, nigdy pojedynczy adres i nigdy zakres portów. Przy obliczaniu propozycji Slouchcat nie nawiązał żadnego połączenia.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; potem {{after}} z {{max}} celów.",
+          "networks_one": "{{number}} sieć",
+          "networks_few": "{{number}} sieci",
+          "networks_many": "{{number}} sieci",
+          "networks_other": "{{number}} sieci",
+          "entries_one": "{{number}} kanał",
+          "entries_few": "{{number}} kanały",
+          "entries_many": "{{number}} kanałów",
+          "entries_other": "{{number}} kanału",
+          "targetsTitle": "Proponowane sieci",
+          "uncoveredTitle": "Nieobjęte",
+          "uncovered_one": "{{number}} kanał leży w sieci, której propozycja nie obejmuje.",
+          "uncovered_few": "{{number}} kanały leżą w sieciach, których propozycja nie obejmuje.",
+          "uncovered_many": "{{number}} kanałów leży w sieciach, których propozycja nie obejmuje.",
+          "uncovered_other": "{{number}} kanału leży w sieciach, których propozycja nie obejmuje.",
+          "withoutNetwork_one": "{{number}} kanał nie ma adresu (nazwa hosta lub unicast bez nadawcy). Nie ma dla niego propozycji.",
+          "withoutNetwork_few": "{{number}} kanały nie mają adresu (nazwa hosta lub unicast bez nadawcy). Nie ma dla nich propozycji.",
+          "withoutNetwork_many": "{{number}} kanałów nie ma adresu (nazwa hosta lub unicast bez nadawcy). Nie ma dla nich propozycji.",
+          "withoutNetwork_other": "{{number}} kanału nie ma adresu (nazwa hosta lub unicast bez nadawcy). Nie ma dla nich propozycji.",
+          "uncoveredRows": "Sieci i powody",
+          "moreRows": "Pokazano najwyżej {{number}} sieci, te z największą liczbą kanałów; policzone są wszystkie.",
+          "manualHint": "To, czego propozycja nie obejmuje, wpisz ręcznie w sekcji „{{panel}}”, na przykład jako pojedyncze adresy.",
+          "manual": "Wpisz cele ręcznie",
+          "accept": "Przyjmij propozycję",
+          "wideConfirm": "Zezwalam na {{networks}} z łącznie {{addresses}}, każdą z jednym portem. Lista kanałów tego źródła może wtedy łączyć się z każdym urządzeniem w tych sieciach na tych portach, nawet jeśli tego nie zauważysz.",
+          "changed": "Cele lub zablokowane kanały źródła w międzyczasie się zmieniły. Slouchcat ponownie obliczył propozycję: sprawdź ją i potwierdź jeszcze raz.",
+          "expired": "Propozycja jest ważna {{minutes}} minut i tylko raz. Slouchcat obliczył ją ponownie: sprawdź ją i potwierdź jeszcze raz.",
+          "done_one": "Zezwolono na {{number}} sieć dla „{{name}}”.",
+          "done_few": "Zezwolono na {{number}} sieci dla „{{name}}”.",
+          "done_many": "Zezwolono na {{number}} sieci dla „{{name}}”.",
+          "done_other": "Zezwolono na {{number}} sieci dla „{{name}}”.",
+          "reason": {
+            "limit": "Osiągnięto limit {{max}} celów na źródło."
+          },
+          "empty": {
+            "nothing": "Nic do zaproponowania: żaden kanał tego źródła nie czeka na zezwolenie.",
+            "full": "Nic do zaproponowania: źródło ma już maksymalną liczbę celów ({{max}}). Aby dodać kolejną sieć, najpierw cofnij cel, którego nie potrzebujesz.",
+            "refused": "Nic do zaproponowania: żadnej oczekującej sieci nie można dopuścić w całości. Powody są poniżej.",
+            "noNetwork": "Nic do zaproponowania: oczekujące kanały nie mają adresu. Wpisz urządzenie ręcznie."
+          }
+        }
       },
       "refresh": {
         "byHand": "tylko ręcznie",

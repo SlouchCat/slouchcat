@@ -3753,7 +3753,7 @@
           "check": "Scegli «{{check}}» e poi «{{take}}».",
           "save": "Conferma l’autorizzazione e scegli «{{save}}».",
           "interface": "Più sotto, in «{{field}}», scegli l’interfaccia su cui arriva lo stream.",
-          "group": "Inserisci un gruppo multicast di una di queste reti. Con «{{wide}}» una destinazione comprende più gruppi consecutivi, al massimo {{prefix}}, e se serve un intervallo di al massimo {{ports}} porte adiacenti.",
+          "group": "Inserisci un gruppo multicast di una di queste reti oppure, con «{{wide}}», l’intera rete di una riga ({{prefix}}), se serve con un intervallo di al massimo {{ports}} porte adiacenti.",
           "sender": "Inserisci l’indirizzo del mittente da cui arriva lo stream, preso da una di queste reti.",
           "port": "Usa la porta della stessa riga e la ricezione tramite UDP o RTP.",
           "checkWide": "Scegli «{{check}}». Per una rete dai poi la seconda conferma. Quindi scegli «{{take}}».",
@@ -3785,12 +3785,11 @@
         },
         "many": {
           "title": "Molti gruppi",
-          "size": "Una rete /24 è composta da 16 reti /28. Il loro ultimo numero inizia da 0, 16, 32 e così via fino a 240.",
-          "each": "Ogni rete /28 è una destinazione a sé, con una propria seconda conferma. Usa solo le reti che ti servono davvero.",
-          "limit": "Non sono possibili più di {{max}} destinazioni per sorgente. Con una porta coprono esattamente una rete /24.",
-          "ports": "Una destinazione può anche comprendere un intervallo di al massimo {{ports}} porte adiacenti. Le {{max}} destinazioni coprono allora la stessa rete /24 con tutte le porte di quell’intervallo. Non resta alcuna destinazione per una seconda rete /24 o per porte più distanti tra loro.",
+          "each": "Ogni riga è una rete /28 (/124 per IPv6) e sta esattamente in una destinazione, con una propria seconda conferma. Usa solo le reti che ti servono davvero.",
+          "limit": "Non sono possibili più di {{max}} destinazioni per sorgente, quindi al massimo {{max}} reti di questo tipo con una porta ciascuna.",
+          "ports": "Una destinazione può anche comprendere un intervallo di al massimo {{ports}} porte adiacenti. Porte più distanti tra loro richiedono un’altra destinazione per la stessa rete.",
           "rate": "«{{check}}» funziona al massimo {{max}} volte al minuto. Con più reti, dopo {{max}} verifiche aspetta un minuto prima di verificare le successive.",
-          "v6": "Con IPv6 Slouchcat mostra reti /64. Una destinazione comprende al massimo una rete /124, cioè 16 indirizzi. Per questo nemmeno {{max}} destinazioni coprono mai un’intera rete /64. Usa solo i gruppi o le piccole reti che ti servono davvero."
+          "proposal": "Con «{{free}}» Slouchcat propone da sé queste reti; una sola conferma le accetta tutte."
         },
         "limitTitle": "Tutte le {{max}} destinazioni di questa sorgente sono occupate",
         "limitBody_one": "{{number}} canale è ancora fuori da queste destinazioni e resta bloccato. Slouchcat non consente più destinazioni per una sorgente.",
@@ -3806,7 +3805,46 @@
         "ownGroup_many": "{{count}} con {{ports}}",
         "ownGroup_other": "{{count}} con {{ports}}",
         "takeSingle": "Aggiungi come destinazione",
-        "takeNewSingle": "Usa nuovo indirizzo"
+        "takeNewSingle": "Usa nuovo indirizzo",
+        "proposal": {
+          "title": "Consenti destinazioni fisse per «{{name}}»",
+          "intro": "Per i canali bloccati di questa sorgente Slouchcat propone reti /28 (IPv6 /124) con una porta ciascuna, mai un singolo indirizzo e mai un intervallo di porte. Per calcolare la proposta Slouchcat non ha aperto alcuna connessione.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; poi {{after}} destinazioni su {{max}}.",
+          "networks_one": "{{number}} rete",
+          "networks_many": "{{number}} di reti",
+          "networks_other": "{{number}} reti",
+          "entries_one": "{{number}} canale",
+          "entries_many": "{{number}} di canali",
+          "entries_other": "{{number}} canali",
+          "targetsTitle": "Reti proposte",
+          "uncoveredTitle": "Non coperto",
+          "uncovered_one": "{{number}} canale si trova in una rete che la proposta non copre.",
+          "uncovered_many": "{{number}} di canali si trovano in reti che la proposta non copre.",
+          "uncovered_other": "{{number}} canali si trovano in reti che la proposta non copre.",
+          "withoutNetwork_one": "{{number}} canale non ha un indirizzo (un nome host o unicast senza mittente). Non c’è una proposta per esso.",
+          "withoutNetwork_many": "{{number}} di canali non hanno un indirizzo (un nome host o unicast senza mittente). Non c’è una proposta per essi.",
+          "withoutNetwork_other": "{{number}} canali non hanno un indirizzo (un nome host o unicast senza mittente). Non c’è una proposta per essi.",
+          "uncoveredRows": "Reti e motivi",
+          "moreRows": "Sono mostrate al massimo {{number}} reti, quelle con più canali; sono contate tutte.",
+          "manualHint": "Ciò che la proposta non copre lo inserisci a mano in «{{panel}}», per esempio come singoli indirizzi.",
+          "manual": "Inserisci destinazioni a mano",
+          "accept": "Accetta proposta",
+          "wideConfirm": "Consento {{networks}} con {{addresses}} in tutto, ciascuna con una porta. L’elenco di canali di questa sorgente può così raggiungere ogni dispositivo in queste reti su queste porte, anche senza che tu te ne accorga.",
+          "changed": "Nel frattempo le destinazioni o i canali bloccati della sorgente sono cambiati. Slouchcat ha ricalcolato la proposta: controllala e conferma di nuovo.",
+          "expired": "Una proposta vale {{minutes}} minuti e una sola volta. Slouchcat l’ha ricalcolata: controllala e conferma di nuovo.",
+          "done_one": "{{number}} rete consentita per «{{name}}».",
+          "done_many": "{{number}} di reti consentite per «{{name}}».",
+          "done_other": "{{number}} reti consentite per «{{name}}».",
+          "reason": {
+            "limit": "Raggiunto il limite di {{max}} destinazioni per sorgente."
+          },
+          "empty": {
+            "nothing": "Niente da proporre: nessun canale di questa sorgente attende un consenso.",
+            "full": "Niente da proporre: la sorgente ha già tutte le {{max}} destinazioni. Per un’altra rete revoca prima una destinazione che non ti serve.",
+            "refused": "Niente da proporre: nessuna rete in attesa si può consentire per intero. I motivi sono qui sotto.",
+            "noNetwork": "Niente da proporre: i canali in attesa non hanno un indirizzo. Inserisci il dispositivo a mano."
+          }
+        }
       },
       "refresh": {
         "byHand": "solo a mano",

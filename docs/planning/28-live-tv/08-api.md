@@ -222,6 +222,8 @@ Auslegungen der Bau-Session, weil dieses Papier keine Form nennt: siehe 3.6.
 | GET | `/admin/live/imports/{importId}/items` | `listLiveSourceImportItems` | Einträge je Gruppe (Lauf oder Vorschau) | LA-04 | 1a |
 | POST | `/admin/live/imports/{importId}/apply` | `applyHeldLiveSourceImport` | zurückgehaltene Liste trotzdem übernehmen | LA-04 | 1b |
 | POST | `/admin/live/net-targets/resolve` | `resolveLiveNetTarget` | Hostname auflösen, Adressen zum Bestätigen zeigen (Senderquelle und EPG-Quelle, E-28-25 (a)) | LA-03 Heimnetz, LA-10 | H |
+| GET | `/admin/live/sources/{sourceId}/net-target-proposal` | `getLiveNetTargetProposal` | Vorschlag des Servers: Netze /28 bzw. /124 für die gesperrten Einträge (neunter Nachtrag zu Frage 37) | LA-02, LA-03, LA-04 Dialog «Vorschlag» | H (1.55.0) |
+| POST | `/admin/live/sources/{sourceId}/net-target-proposal/accept` | `acceptLiveNetTargetProposal` | den Vorschlag mit einer Bestätigung annehmen | LA-03 Dialog «Vorschlag» | H (1.55.0) |
 | PUT (Bin) | `/admin/live/uploads/{kind}` | `uploadLiveFile` | M3U- oder XMLTV-Datei hochladen | LA-03, LA-10 | 1a (XMLTV 2) |
 
 ### 2.9 Verwaltung: Sender, Gruppen, Duplikate
@@ -1269,6 +1271,20 @@ LiveImportItem:
 - **`resolveLiveNetTarget`:** `{host, port}` → `{addresses: [..], confirmToken, refused: [{address, reason:
   loopback|link_local|own_address|public}]}`; der Token bindet die gezeigte Auflösung, damit ein späterer Wechsel
   eine neue Rückfrage braucht (`04` 10.9). Dieselbe Operation dient den festen Zielen einer EPG-Quelle (E-28-25 (a)).
+- **`getLiveNetTargetProposal`** (Vertrag 1.55.0, neunter Nachtrag zu Frage 37, `12` 4.5): `{targets: [{protocol, address,
+  prefixLength: 28|124, portFrom, portTo, addressCount, portCount, entries}], uncovered: [{protocol, network, port, entries,
+  reason}], totals: {networks, addresses, entries, uncoveredEntries, withoutNetwork}, existingTargets, maxTargets: 16,
+  listFromInternet, interfaceMissing, token?, expiresAt?}`. Nur Lesen, nichts verbindet; `token` fehlt, wenn es nichts
+  vorzuschlagen gibt. Gründe in `uncovered`: `limit` (16 Ziele erreicht) und die Codes von `resolveLiveNetTarget`
+  (`gateway`, bei Unicast-Netzen auch für eine Adresse auf .1 oder .254, nie bei Multicast-Gruppen; `own_network`, `public` …).
+  404 für eine unbekannte Quelle; die Antwort trägt `Cache-Control: no-store`.
+- **`acceptLiveNetTargetProposal`:** `{token, listenInterface?}` mit `?confirm=<Zuschauer>` → die Quelle (`LiveSource`). Fügt
+  alle Netze des Vorschlags als bestätigte Ziele hinzu, über denselben Schreibweg wie `updateLiveSource` mit `localTargets`
+  (alle Prüfungen von 4.4 erneut, Protokoll je Ziel, Empfänger verbinden neu). 409 `live_conflict` `changed`, wenn sich
+  Ziele oder gesperrte Einträge seit dem Vorschlag geändert haben, `confirm_running` wie bei `updateLiveSource`; 422
+  `validation_failed` für ein ungültiges, abgelaufenes oder schon benutztes Token (`token: invalid`, auch für eine
+  unbekannte Quelle, weil das Token an die Quelle gebunden ist; 404 nur für eine nach dem Vorschlag gelöschte Quelle), für
+  `enabled: interface_missing` (Z-8b) und für jede Regel der Ziele.
 
 **Fehler der Gruppe:** 404 (unbekannt), 409 (`live_import_running`, `live_conflict`), 413 `body_too_large`
 (gebaut als Muster der Upload-Grenze), 422 (`validation_failed`: Schema nicht erlaubt, Ursprung ausserhalb von
@@ -1876,7 +1892,7 @@ Die Serverdeckel (Eingänge, Sitzungen, Byte-Budget) sind keine Rate-Limits; sie
 | LD-01 bis LD-11 | `previewLiveRecording`, `previewLiveRecordingRule` | `createLiveRecording`, `createLiveRecordingRule`, `updateLiveRecording`, `updateLiveRecordingRule`, `deleteLiveRecording`, `deleteLiveRecordingRule`, `createLiveReminder`, `updateLiveReminder`, `deleteLiveReminder`, `tuneLiveSession` (LD-10) |
 | LA-01 Übersicht | `getLiveOverview`, `listLiveIngests` | – (Links) |
 | LA-02 Quellen | `listLiveSources` (`counts.orphans` und `running` für die Lösch- und Änderungsfrage, `runtime`), `listLiveSourceImports` | `refreshLiveSource`, `testLiveSource`, `deleteLiveSource` |
-| LA-03 Quelle anlegen/ändern | `getLiveSource` | `uploadLiveFile`, `testLiveSource` (ohne und mit `sourceId`, auch Stichprobe), `resolveLiveNetTarget`, `createLiveSource`, `updateLiveSource`, `createLiveEpgSource` (Angebot) |
+| LA-03 Quelle anlegen/ändern | `getLiveSource` | `uploadLiveFile`, `testLiveSource` (ohne und mit `sourceId`, auch Stichprobe), `resolveLiveNetTarget`, `getLiveNetTargetProposal`, `acceptLiveNetTargetProposal` (1.55.0), `createLiveSource`, `updateLiveSource`, `createLiveEpgSource` (Angebot) |
 | LA-04 Import | `getLiveSourceImport`, `listLiveSourceImportItems` (auch Vorschau: Import mit `outcome=preview`) | `applyHeldLiveSourceImport`, `createLiveSource` (`previewImportId`, `excludeEntries`), `bulkUpdateLiveChannels` (Abschalten), `mergeLiveChannels`, `dismissLiveDuplicate` |
 | LA-05 Sender | `listAdminLiveChannels`, Senderlogo über die Bildroute (4.1) | `updateLiveChannel` (aktiv), `bulkUpdateLiveChannels`, `mergeLiveChannels` |
 | LA-06 Sender bearbeiten | `getAdminLiveChannel` (`running` für die Lösch- und Beenden-Frage), `searchLiveEpgChannels` | `updateLiveChannel`, `uploadLiveChannelLogo`, `setLiveChannelStreams`, `splitLiveChannelStream`, `testLiveChannelStream`, `setLiveEpgMapping`, `deleteLiveChannel`, `endLiveChannelNow` (T-29) |
@@ -2112,3 +2128,16 @@ Alles ausser den Worten Marcos ist Auslegung der Bau-Session. Keine neue Operati
 - `LiveDecision.reason` `long_segment` kommt ohne Sperre nur noch bei Segmenten über 12 Sekunden vor (dann mit der
   Ablehnung `containment_unavailable`); bis 12 Sekunden läuft ohne Sperre der Direktweg (Punkt 9, Z-9a, Auslegung der
   Bau-Session nach Review M-1/M-2).
+
+## Nachtrag zum neunten Nachtrag zu Frage 37 (Vertrag 1.55.0, nur additiv)
+
+Marcos Wort vom 2. Dezember 2026: «Ja, /28 und deinen Vorschlag erlauben und planen und direkt umsetzen. Der Server soll die
+Vorschläge berechnen und die Freigabe vorschlagen und der Serverbetreiber soll dies einfach nur akzeptieren können.» Alles
+Weitere ist Auslegung der Bau-Session (`docs/planning/04-entscheidungen.md`, neunter Nachtrag).
+
+- Zwei neue Operationen der Verwaltung, `x-visibility: admin`, ohne `x-clients`: `getLiveNetTargetProposal` und
+  `acceptLiveNetTargetProposal` (2.8, 3.7). Neue Schemas `LiveNetTargetProposal`, `LiveNetTargetProposed`,
+  `LiveNetTargetUncovered`, `LiveNetTargetProposalTotals`, `LiveNetTargetProposalAccept`.
+- `LiveLocalNotAllowed.network` und damit `LiveSource.localNotAllowed` und `LiveSourceTest.localNotAllowed` zählen je Netz /28
+  (IPv4) bzw. /124 (IPv6) statt /24 bzw. /64. Form der Felder unverändert.
+- Zählung: 117 Operationen unter `/live` und `/admin/live` statt 115.

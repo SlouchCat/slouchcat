@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -17,7 +18,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -304,8 +304,8 @@ func (s *Service) relocal(ctx context.Context, q *liveq.Queries, sourceID int64,
 	return nil
 }
 
-// localNotAllowed counts the present entries of a source outside its targets per network (/24,
-// /64), port and scheme, the most entries first, at most 100 rows (LiveSource.localNotAllowed).
+// localNotAllowed counts the present entries of a source outside its targets per network (/28,
+// /124 since contract 1.55.0, ninth addendum to question 37), port and scheme, the most entries first, at most 100 rows (LiveSource.localNotAllowed).
 // An entry without an address in its site (a unicast udp entry without a sender) has no network
 // and is not counted.
 func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.LiveLocalNotAllowed, error) {
@@ -321,11 +321,13 @@ func (s *Service) localNotAllowed(ctx context.Context, sourceID int64) ([]model.
 }
 
 // localRows groups the blocked entries per site into the rows of localNotAllowed, for a source and
-// for the preview of an import (LiveSourceTest): only networks, never an address (12 4.5).
+// for the preview of an import (LiveSourceTest): only networks of the size of the widest fixed target
+// (/28, /124), never an address (12 4.5).
 func localRows(sites map[string]int) []model.LiveLocalNotAllowed {
 	type key struct {
-		network, scheme string
-		port            int
+		network netip.Prefix
+		scheme  string
+		port    int
 	}
 	sum := map[key]int{}
 	for site, entries := range sites {
@@ -334,34 +336,44 @@ func localRows(sites map[string]int) []model.LiveLocalNotAllowed {
 		if !ok || err != nil {
 			continue
 		}
-		a = a.Unmap()
-		bits := 64
-		if a.Is4() {
-			bits = 24
-		}
-		sum[key{network: netip.PrefixFrom(a, bits).Masked().String(), scheme: scheme, port: int(port)}] += entries
+		sum[key{network: summaryNet(a), scheme: scheme, port: int(port)}] += entries
 	}
-	out := make([]model.LiveLocalNotAllowed, 0, len(sum))
-	for k, n := range sum {
-		out = append(out, model.LiveLocalNotAllowed{Network: k.network, Port: k.port, Scheme: k.scheme, Entries: n})
+	keys := make([]key, 0, len(sum))
+	for k := range sum {
+		keys = append(keys, k)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.Entries != b.Entries {
-			return a.Entries > b.Entries
+	// The most entries first, then the networks in the order of their addresses.
+	slices.SortFunc(keys, func(a, b key) int {
+		if c := cmp.Compare(sum[b], sum[a]); c != 0 {
+			return c
 		}
-		if a.Network != b.Network {
-			return a.Network < b.Network
+		if c := a.network.Addr().Compare(b.network.Addr()); c != 0 {
+			return c
 		}
-		if a.Port != b.Port {
-			return a.Port < b.Port
+		if c := cmp.Compare(a.port, b.port); c != 0 {
+			return c
 		}
-		return a.Scheme < b.Scheme
+		return strings.Compare(a.scheme, b.scheme)
 	})
-	if len(out) > maxLocalRows {
-		out = out[:maxLocalRows]
+	if len(keys) > maxLocalRows {
+		keys = keys[:maxLocalRows]
+	}
+	out := make([]model.LiveLocalNotAllowed, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, model.LiveLocalNotAllowed{Network: k.network.String(), Port: k.port, Scheme: k.scheme, Entries: sum[k]})
 	}
 	return out
+}
+
+// summaryNet is the network of a summary row and of a proposal: the widest network a fixed target
+// may hold, /28 (IPv4) or /124 (IPv6).
+func summaryNet(a netip.Addr) netip.Prefix {
+	a = a.Unmap()
+	bits := netguard.MinBits6
+	if a.Is4() {
+		bits = netguard.MinBits4
+	}
+	return netip.PrefixFrom(a, bits).Masked()
 }
 
 // targetPorts checks a port or a range of ports: "" or the code of the field.

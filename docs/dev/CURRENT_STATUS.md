@@ -1,5 +1,29 @@
 # Aktueller Stand
 
+## Vorschlag fester Ziele im Heimnetz (3. Dezember 2026, Zweig `claude/live-tv-zielvorschlag`)
+
+Neunter Nachtrag zu Frage 37, Marcos Wort vom 2. Dezember 2026: «Ja, /28 und deinen Vorschlag erlauben und planen und
+direkt umsetzen. Der Server soll die Vorschläge berechnen und die Freigabe vorschlagen und der Serverbetreiber soll dies
+einfach nur akzeptieren können.» Vertrag **1.55.0** (additiv), keine Migration.
+
+- **Server:** `LiveSource.localNotAllowed` und die Vorschau des Imports zählen je /28 (IPv6 /124) statt /24 (/64).
+  Neu `getLiveNetTargetProposal` (die kleinste Menge von /28-Netzen je Protokoll und Port, höchstens 16 je Quelle,
+  Netze nach `12` 4.4 abgelehnt als «nicht gedeckt» mit Grund) und `acceptLiveNetTargetProposal` (ein Token, 10 Minuten,
+  an Administrator, Quelle und Stand gebunden, einmal; derselbe Schreibweg wie das Speichern von Hand, Protokoll je
+  Ziel, 409 `changed` bei geändertem Stand auch innerhalb der Transaktion). Die Regel «.1 und .254 gelten als Gateway»
+  gilt nur für Unicast; Multicast-Gruppen eines ganzen /24 werden vollständig vorgeschlagen (16 Netze).
+- **Web:** «Diese Ziele freigeben» öffnet in LA-02, LA-03 und LA-04 den Dialog «Vorschlag»: Summen, Netze gefaltet je
+  Protokoll und Port, «Nicht gedeckt» mit Gründen, Schnittstelle wenn nötig, der Zählsatz als Kästchen, V-3 und der Satz
+  zum Anbieter als Beschreibung darüber, ein Knopf «Vorschlag annehmen», daneben «Ziele von Hand eintragen». Der
+  Assistent für eine neue Quelle bleibt bei Schritt 2a.
+- **Auslegungen der Bau-Session (nicht Marcos Wort):** ein Port je Netz; nur /28 bzw. /124; Reihenfolge nach Zahl der
+  Sender; kein Vorschlag vor dem ersten Speichern; der Zählsatz als Kästchen statt V-3 (`15` LA-03 «So gebaut»); der
+  Dialog sagt «Sender» wie die Seite.
+- **Prüfungen:** Code- und Sicherheits-Review Server (frei, fünf kleine Befunde behoben und nachgeprüft), Code-Review Web,
+  Gestaltungsprüfung mit Nachprüfungen, Zweitlesung aller Sprachen (pl korrigiert).
+- **Nicht gedeckt:** echte Multicast-Liste auf dev (nur Simulator und Nachbauten), Bildschirmleser, Firefox für den
+  Grössentest des Dialogs (läuft nach `playwright.config.ts` nur in Chromium).
+
 ## Ruhe-RSS des Images: Startmüll sofort zurückgeben (2. Dezember 2026, PR #266)
 
 Das Tor «Ruhe-RSS < 80 MB» im Job `image (amd64, arm64)` streute bei gleichem Servercode zwischen 60 und
@@ -38,6 +62,7 @@ Kandidaten-Tag und ihren Eintrag weiter unten in diesem Abschnitt (mit Umfang, A
 | 5 | Aufnahmen | **gemergt** 2. Dezember 2026 | #260 | 1.52.0, `v1.52.0`, Migrationen 00099 und 00100, ADR 0053 |
 | 6 | Serien und wiederkehrende Aufnahmen | **gemergt** 2. Dezember 2026 | #263 | 1.53.0, `v1.53.0`, Migration 00101, Nachtrag ADR 0053 |
 | N7 | Nacharbeit zum siebten Nachtrag zu Frage 37 (Pille «Pausiert», Schalter «Vor dem Senderwechsel mit Zeitversatz fragen», Zustand «Quelle aus», «Schnittstelle fehlt», Direktweg für lange Segmente bis 12 s) | **gemergt** 2. Dezember 2026 | #264 | 1.54.0, `v1.54.0`, keine Migration |
+| N9 | Vorschlag fester Ziele: /28 in der Sammelzeile, der Server schlägt die Netze vor, eine Bestätigung für alle (neunter Nachtrag zu Frage 37) | **im Pull Request** (Zweig `claude/live-tv-zielvorschlag`): Server und Web (Verwaltung nur Web); Code- und Sicherheits-Review, Gestaltungsprüfung, Zweitlesung | – | 1.55.0, keine Migration |
 | L, W, E | RTSP/RTMP, DASH und HLS mit fMP4, Untertitel im Browser und stehendes Bild | **keine Baufreigabe** (gilt wie ein Nicht-Ziel) | – | – |
 
 **Abgeschlossen:** Stufen 0, 1a, H, 1b, 2, 3, 4, 5 und 6 und die Nacharbeit N7 sind in `main` und als
@@ -271,7 +296,7 @@ Am Gerät geprüft ist Live-TV in den Apps noch nicht (nur Robolectric).
     (Heimnetz-Schnittstelle) und von `AK-L-281`; Aufnahme-Teil von `AK-L-340` (Stufe 5); MPD-Teil (W) und XMLTV-Teil
     (2) von `AK-L-254`; `AK-L-367` und Prüfliste (4) (Stufe 2, A-1); `macvlan` und `ipvlan` auf dev nicht belegt
     (braucht eine feste LAN-Adresse); die Init7-Liste auf dev nur in Marcos Abnahme, nie automatisch; ob Multicast
-    durch `vmbr` auf pve2 ankommt (IGMP-Snooping); ob die Init7-Liste in 16 Ziele zu je /28 passt (R-H7, offene Frage);
+    durch `vmbr` auf pve2 ankommt (IGMP-Snooping); ob die Init7-Liste in 16 Ziele zu je /28 passt (R-H7; seit dem neunten Nachtrag schlägt der Server die /28-Netze selbst vor);
     Updater-Begleiter und Caddy im Modus «host» (R-H4, offene Frage an Marco); der Empfangspuffer hängt ohne
     `CAP_NET_ADMIN` an `net.core.rmem_max` des Hosts (R-H5, der erreichte Wert steht in `receiveBuffer`).
 - **Stufe 1b «Senderverwaltung erweitert»: Server, Web, TV-App und Handy-App gebaut (30. November 2026, Zweig

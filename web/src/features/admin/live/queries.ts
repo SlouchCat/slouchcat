@@ -21,6 +21,7 @@ import type {
   LiveEpgSuggestionAccept,
   LiveImportItemKind,
   LiveMergeRequest,
+  LiveNetTargetProposalAccept,
   LiveNetTargetResolveRequest,
   LiveScheduleWrite,
   LiveStrategyFilter,
@@ -170,6 +171,45 @@ export const testLiveSource = (body: LiveSourceTestRequest) =>
  */
 export const resolveLiveNetTarget = (body: LiveNetTargetResolveRequest) =>
   request(api.POST('/admin/live/net-targets/resolve', { body }));
+
+/**
+ * The fixed targets the server proposes for the blocked entries of a source (contract 1.55.0):
+ * only reads. Not under `sources`: a refresh of the list does not compute a new proposal (and a
+ * new token) while the reader looks at one.
+ */
+export const liveNetTargetProposalQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveAdminKeys.all, 'net-target-proposal', sourceId] as const,
+    queryFn: ({ signal }) =>
+      request(
+        api.GET('/admin/live/sources/{sourceId}/net-target-proposal', {
+          params: { path: { sourceId } },
+          signal,
+        }),
+      ),
+    staleTime: 0,
+    gcTime: 0,
+    // A new reading is a new token: never behind the reader's back while the dialog is open.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+/** The key of an acceptance under way: the dialog does not close while one runs. */
+export const acceptProposalKey = (sourceId: number) =>
+  [...liveAdminKeys.all, 'net-target-proposal-accept', sourceId] as const;
+
+/** Accepts the proposal `body.token` binds, with the number of viewers the dialog named. */
+export const acceptLiveNetTargetProposal = (
+  sourceId: number,
+  body: LiveNetTargetProposalAccept,
+  confirm: number,
+) =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/net-target-proposal/accept', {
+      params: { path: { sourceId }, query: { confirm } },
+      body,
+    }),
+  );
 
 export const refreshLiveSource = (sourceId: number) =>
   request(api.POST('/admin/live/sources/{sourceId}/refresh', { params: { path: { sourceId } } }));

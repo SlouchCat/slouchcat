@@ -336,7 +336,7 @@
         "steps": {
           "check": "Wähle „{{check}}“ und danach „{{take}}“.",
           "save": "Bestätige die Freigabe und wähle „{{save}}“.",
-          "group": "Trage eine Gruppe aus einem dieser Netze ein. Über „{{wide}}“ umfasst ein Ziel mehrere aufeinanderfolgende Gruppen, höchstens {{prefix}}, und bei Bedarf einen Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
+          "group": "Trage eine Gruppe aus einem dieser Netze ein oder über „{{wide}}“ das ganze Netz einer Zeile ({{prefix}}), bei Bedarf mit einem Bereich von höchstens {{ports}} nebeneinanderliegenden Ports.",
           "interface": "Wähle unten bei „{{field}}“ die Schnittstelle, an der der Stream ankommt.",
           "checkWide": "Wähle „{{check}}“. Bei einem Netz gibst du danach die zweite Bestätigung. Wähle dann „{{take}}“.",
           "revokeFirst": "Entziehe unten zuerst ein Ziel, das du nicht brauchst. Danach erscheint „{{add}}“ wieder.",
@@ -346,11 +346,18 @@
           "outside": "Deine Ziele decken {{network}} nicht ganz: Sender von Port {{port}} können auch außerhalb davon liegen und brauchen dann ein weiteres Ziel."
         },
         "many": {
-          "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst."
+          "rate": "„{{check}}“ geht höchstens {{max}}-mal je Minute. Bei mehr Netzen wartest du nach {{max}} Prüfungen eine Minute, bevor du die nächsten prüfst.",
+          "proposal": "„{{free}}“ lässt Slouchcat diese Netze selbst vorschlagen; eine Bestätigung nimmt alle an."
         },
         "limitBody_one": "{{number}} Sender liegt noch außerhalb und bleibt gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
         "limitBody_other": "{{number}} Sender liegen noch außerhalb und bleiben gesperrt. Mehr Ziele lässt Slouchcat für eine Quelle nicht zu.",
-        "intro": "Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über „{{wide}}“ auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen."
+        "intro": "Gib jedes Ziel im Heimnetz frei, das diese Quelle erreichen darf. Ein Ziel ist eine Adresse mit einem Port, zum Beispiel 192.168.1.20 und 9981 oder die Multicast-Gruppe 239.10.0.1 und 5000; über „{{wide}}“ auch ein kleines Netz oder ein Bereich von Ports. Einen Hostnamen löst Slouchcat beim Prüfen auf und speichert die gefundenen Adressen.",
+        "proposal": {
+          "title": "Feste Ziele für „{{name}}“ freigeben",
+          "manualHint": "Was der Vorschlag nicht deckt, trägst du unter „{{panel}}“ von Hand ein, zum Beispiel als einzelne Adressen.",
+          "done_one": "{{number}} Netz für „{{name}}“ freigegeben.",
+          "done_other": "{{number}} Netze für „{{name}}“ freigegeben."
+        }
       },
       "bulk": {
         "noGroups": "Noch keine Gruppen. Lege im Reiter „Gruppen“ eine an.",

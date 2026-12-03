@@ -6,6 +6,7 @@ import type {
   LiveLocalNotAllowed,
   LiveNetTarget,
   LiveNetTargetCandidate,
+  LiveNetTargetProposal,
   LiveNetProtocol,
   LiveNetTargetWrite,
   LiveSource,
@@ -53,9 +54,10 @@ export const needsTargets = (source: LiveSource): boolean =>
   source.notPermittedAttention === true && waitingChannels(source) > 0;
 
 /**
- * The port and protocol of the adder when the source waits for exactly one network and port;
- * never an address (12 4.5: rows name networks, and only the administrator enters a device). When
- * own targets of that network lack the port, the range of the largest group of them that holds it
+ * The port and protocol of the adder when every waiting row has the same port and protocol (one
+ * network, or since the ninth addendum to question 37 several networks /28 of one list); never an
+ * address (12 4.5: rows name networks, and only the administrator enters a device). When own
+ * targets of the one network lack the port, the range of the largest group of them that holds it
  * (a network then: «Netz statt Adresse …»), so a target entered again keeps its ports.
  */
 export function waitingSuggestion(
@@ -63,9 +65,14 @@ export function waitingSuggestion(
   drafts: readonly NetTargetDraft[] = [],
 ): { port: string; protocol: LiveNetProtocol; range?: { from: number; to: number } } | undefined {
   const [only, ...more] = rows;
-  if (!only || more.length > 0) return undefined;
+  if (!only) return undefined;
   const protocol = protocolOfScheme(only.scheme);
-  const range = portAdvice(only, drafts)?.groups.find((group) => group.range)?.range;
+  if (more.some((row) => row.port !== only.port || protocolOfScheme(row.scheme) !== protocol))
+    return undefined;
+  const range =
+    more.length === 0
+      ? portAdvice(only, drafts)?.groups.find((group) => group.range)?.range
+      : undefined;
   return range
     ? { port: `${range.from}-${range.to}`, protocol, range }
     : { port: String(only.port), protocol };
@@ -92,7 +99,7 @@ const waitingKind = (row: LiveLocalNotAllowed): WaitingKind =>
 
 const networkAddress = ({ network }: LiveLocalNotAllowed) => network.replace(/\/\d+$/, '');
 
-/** The row is a network of IPv6 (/64), not of IPv4 (/24). */
+/** The row is a network of IPv6 (/124), not of IPv4 (/28; since the ninth addendum to question 37). */
 export const isV6Row = (row: LiveLocalNotAllowed) => isV6(networkAddress(row));
 
 /** The waiting rows by how they are allowed, so each kind has its own steps. */
@@ -286,7 +293,7 @@ const ipv6 = (address: string): bigint | undefined => {
   return value;
 };
 
-/** `address` lies in `network` («233.252.0.0/24», «ff0e::/64»), the network of a waiting row. */
+/** `address` lies in `network` («233.252.0.16/28», «ff0e::10/124»), the network of a waiting row. */
 export function inNetwork(address: string, network: string): boolean {
   const [base = '', length = ''] = network.split('/');
   const prefix = Number(length);
@@ -360,7 +367,7 @@ export interface PortGroup {
  * them that lack the port, each with its own range of at most 16 ports that would hold it, and
  * whether the own targets take the whole network, so the waiting channels lie in one of those
  * lacking the port. Undefined when no own target of the network lacks the port. Which targets the
- * channels lie in, the page does not know (only the /24 or /64). Whether they take the whole
+ * channels lie in, the page does not know (only the /28 or /124 of the row). Whether they take the whole
  * network follows `stored`, the targets the server counted the waiting channels against, when
  * given: a target revoked in the form, not saved yet, still holds its channels.
  */
@@ -520,6 +527,56 @@ export const interfaceRefused = (error: unknown): boolean =>
   (error.problem?.errors ?? []).some(
     (entry) => entry.field === 'enabled' && entry.code === 'interface_missing',
   );
+
+/**
+ * What a refused acceptance of a proposal asks for (contract 1.55.0): the proposal is to be read
+ * again (`changed`: the targets or the blocked entries of the source changed, 409 `live_conflict`
+ * `changed`; `expired`: the token is expired, spent or not this one, 422 `token`), the number of
+ * viewers changed (409 `confirm_running`), or the source that is on needs its interface (422
+ * `enabled: interface_missing`). Undefined for every other problem.
+ */
+export type ProposalRetry = 'changed' | 'expired' | 'viewers' | 'interface';
+
+export function proposalRetry(error: unknown): ProposalRetry | undefined {
+  if (!isApiError(error)) return undefined;
+  if (interfaceRefused(error)) return 'interface';
+  if (error.code === 'live_conflict') {
+    const reason = (error.problem as { reason?: unknown } | null)?.reason;
+    if (reason === 'changed') return 'changed';
+    if (reason === 'confirm_running') return 'viewers';
+    return undefined;
+  }
+  if (
+    error.code === 'validation_failed' &&
+    (error.problem?.errors ?? []).some((entry) => entry.field === 'token')
+  )
+    return 'expired';
+  return undefined;
+}
+
+/**
+ * Why a proposal holds no target: nothing waits for a target, the source has all its targets
+ * (`limit`), no network of the waiting entries can be a target, or the entries have no address.
+ * Undefined when it proposes something.
+ */
+export type EmptyProposal = 'nothing' | 'full' | 'refused' | 'noNetwork';
+
+export function emptyProposal(proposal: LiveNetTargetProposal): EmptyProposal | undefined {
+  if (proposal.targets.length > 0) return undefined;
+  if (proposal.uncovered.some((row) => row.reason === 'limit')) return 'full';
+  if (proposal.uncovered.length > 0) return 'refused';
+  if (proposal.totals.withoutNetwork > 0) return 'noNetwork';
+  return 'nothing';
+}
+
+/**
+ * The text of a reason of `LiveNetTargetUncovered`: the limit of targets, or the refusal of
+ * `resolveLiveNetTarget` (a gateway in the network, …), translated like a refused address.
+ */
+export const uncoveredText = (t: TFunction, reason: string): string =>
+  reason === 'limit'
+    ? t('admin.live.netTargets.proposal.reason.limit', { max: MAX_TARGETS })
+    : refusalText(t, reason);
 
 /**
  * The message of a failed resolution or of a save that the server refused for a target: a field

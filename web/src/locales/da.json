@@ -3606,7 +3606,7 @@
           "check": "Vælg »{{check}}« og derefter »{{take}}«.",
           "save": "Bekræft tilladelsen, og vælg »{{save}}«.",
           "interface": "Vælg nedenfor ved »{{field}}« det netværksinterface, som streamen kommer ind på.",
-          "group": "Angiv en multicastgruppe fra et af disse netværk. Med »{{wide}}« omfatter ét mål flere grupper i træk, højst {{prefix}}, og om nødvendigt et område på højst {{ports}} tilstødende porte.",
+          "group": "Angiv en multicastgruppe fra et af disse netværk, eller med »{{wide}}« hele netværket i en række ({{prefix}}), om nødvendigt med et område på højst {{ports}} tilstødende porte.",
           "sender": "Angiv fra et af disse netværk den afsenderadresse, som streamen kommer fra.",
           "port": "Brug porten fra samme række og modtagelse via UDP eller RTP.",
           "checkWide": "Vælg »{{check}}«. Ved et netværk giver du derefter den anden bekræftelse. Vælg så »{{take}}«.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Mange grupper",
-          "size": "Et /24-netværk består af 16 /28-netværk. Deres sidste tal begynder ved 0, 16, 32 og så videre op til 240.",
-          "each": "Hvert /28-netværk er et selvstændigt mål med sin egen anden bekræftelse. Brug kun de netværk, du virkelig har brug for.",
-          "limit": "Mere end {{max}} mål pr. kilde er ikke muligt. Med én port dækker de præcis ét /24-netværk.",
-          "ports": "Et mål kan også omfatte et område på højst {{ports}} tilstødende porte. Så dækker de {{max}} mål det samme /24-netværk med alle porte i dette område. Der er ikke flere mål til et andet /24-netværk eller til porte, der ligger længere fra hinanden.",
+          "each": "Hver række er et /28-netværk (/124 ved IPv6) og passer præcis i ét mål med sin egen anden bekræftelse. Brug kun de netværk, du virkelig har brug for.",
+          "limit": "Mere end {{max}} mål pr. kilde er ikke muligt, altså højst {{max}} sådanne netværk med én port hver.",
+          "ports": "Et mål kan også omfatte et område på højst {{ports}} tilstødende porte. Porte, der ligger længere fra hinanden, kræver endnu et mål til det samme netværk.",
           "rate": "»{{check}}« virker højst {{max}} gange i minuttet. Med flere netværk venter du et minut efter {{max}} kontroller, før du kontrollerer de næste.",
-          "v6": "Ved IPv6 viser Slouchcat /64-netværk. Et mål omfatter højst ét /124-netværk, altså 16 adresser. Derfor dækker selv {{max}} mål aldrig et helt /64-netværk. Brug kun de grupper eller små netværk, du virkelig har brug for."
+          "proposal": "Med »{{free}}« foreslår Slouchcat selv disse netværk; én bekræftelse accepterer dem alle."
         },
         "limitTitle": "Alle {{max}} mål for denne kilde er i brug",
         "limitBody_one": "{{number}} kanal ligger stadig uden for dem og forbliver spærret. Slouchcat tillader ikke flere mål for én kilde.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} med {{ports}}",
         "ownGroup_other": "{{count}} med {{ports}}",
         "takeSingle": "Brug som mål",
-        "takeNewSingle": "Brug ny adresse"
+        "takeNewSingle": "Brug ny adresse",
+        "proposal": {
+          "title": "Tillad faste mål for »{{name}}«",
+          "intro": "For de blokerede kanaler i denne kilde foreslår Slouchcat /28-netværk (IPv6 /124) med én port hver, aldrig en enkelt adresse og aldrig et portområde. Slouchcat har ikke oprettet nogen forbindelse for at beregne forslaget.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; derefter {{after}} af {{max}} mål.",
+          "networks_one": "{{number}} netværk",
+          "networks_other": "{{number}} netværk",
+          "entries_one": "{{number}} kanal",
+          "entries_other": "{{number}} kanaler",
+          "targetsTitle": "Foreslåede netværk",
+          "uncoveredTitle": "Ikke dækket",
+          "uncovered_one": "{{number}} kanal ligger i et netværk, som forslaget ikke dækker.",
+          "uncovered_other": "{{number}} kanaler ligger i netværk, som forslaget ikke dækker.",
+          "withoutNetwork_one": "{{number}} kanal har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til den.",
+          "withoutNetwork_other": "{{number}} kanaler har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til dem.",
+          "uncoveredRows": "Netværk og årsager",
+          "moreRows": "Der vises højst {{number}} netværk, dem med flest kanaler; alle tælles med.",
+          "manualHint": "Det, forslaget ikke dækker, angiver du manuelt under »{{panel}}«, for eksempel som enkelte adresser.",
+          "manual": "Angiv mål manuelt",
+          "accept": "Accepter forslag",
+          "wideConfirm": "Jeg tillader {{networks}} med i alt {{addresses}}, hver med én port. Kanallisten for denne kilde må dermed kontakte alle enheder i disse netværk på disse porte, også uden at du bemærker det.",
+          "changed": "Kildens mål eller blokerede kanaler er ændret i mellemtiden. Slouchcat har beregnet forslaget igen: Kontrollér det, og bekræft en gang til.",
+          "expired": "Et forslag gælder i {{minutes}} minutter og kun én gang. Slouchcat har beregnet det igen: Kontrollér det, og bekræft en gang til.",
+          "done_one": "{{number}} netværk tilladt for »{{name}}«.",
+          "done_other": "{{number}} netværk tilladt for »{{name}}«.",
+          "reason": {
+            "limit": "Grænsen på {{max}} mål pr. kilde er nået."
+          },
+          "empty": {
+            "nothing": "Intet at foreslå: Ingen kanal i denne kilde venter på at blive tilladt.",
+            "full": "Intet at foreslå: Kilden har allerede alle {{max}} mål. Fjern først et mål, du ikke har brug for, før du tilføjer et netværk mere.",
+            "refused": "Intet at foreslå: Intet ventende netværk kan tillades som helhed. Årsagerne står nedenfor.",
+            "noNetwork": "Intet at foreslå: De ventende kanaler har ingen adresse. Angiv enheden manuelt."
+          }
+        }
       },
       "refresh": {
         "byHand": "kun manuelt",

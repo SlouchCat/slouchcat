@@ -64,8 +64,9 @@ func TestNetTargetsWithSimulator(t *testing.T) {
 		t.Fatalf("import %+v", im)
 	}
 	s, _ := n.svc.Source(n.ctx, src.ID)
-	if len(s.LocalNotAllowed) != 2 || s.LocalNotAllowed[0].Network != "10.0.0.0/24" || s.LocalNotAllowed[0].Entries != 250 ||
-		s.LocalNotAllowed[1].Entries != 250 || len(s.LocalTargets) != 1 {
+	// One row per /28 and port (contract 1.55.0): 10.0.0.1-250 on ports 1 and 2 are 16 networks.
+	if len(s.LocalNotAllowed) != 32 || s.LocalNotAllowed[0].Network != "10.0.0.16/28" || s.LocalNotAllowed[0].Entries != 16 ||
+		s.LocalNotAllowed[31].Network != "10.0.0.240/28" || s.LocalNotAllowed[31].Entries != 11 || len(s.LocalTargets) != 1 {
 		t.Errorf("source %+v", s)
 	}
 

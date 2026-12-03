@@ -210,10 +210,15 @@ func (e *mcEnv) wantBlocked(step string, n int) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	var rows []model.LiveLocalNotAllowed // only the /24, never a smaller network or an address (12 4.5)
-	if n > 0 {
-		rows = []model.LiveLocalNotAllowed{{Network: mcNet + "0/24", Port: mcPort, Scheme: "udp", Entries: n}}
+	// The last n groups wait: one row per /28 (contract 1.55.0), never an address (12 4.5), the
+	// fullest networks first.
+	var rows []model.LiveLocalNotAllowed
+	for first := 0; first < mcGroups; first += 16 {
+		if waiting := min(first+16, mcGroups) - max(first, mcGroups-n); waiting > 0 {
+			rows = append(rows, model.LiveLocalNotAllowed{Network: fmt.Sprint(mcNet, first, "/28"), Port: mcPort, Scheme: "udp", Entries: waiting})
+		}
 	}
+	slices.SortStableFunc(rows, func(a, b model.LiveLocalNotAllowed) int { return b.Entries - a.Entries })
 	attention := slices.ContainsFunc(o.Attention, func(a model.LiveAttention) bool { return a.Kind == "source_not_permitted" && *a.Count == n })
 	if src.NotPermittedAttention() != attention {
 		e.t.Fatalf("%s: the source says attention %v, the overview %v", step, src.NotPermittedAttention(), attention)

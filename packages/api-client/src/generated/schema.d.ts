@@ -7900,6 +7900,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/live/sources/{sourceId}/net-target-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fixed targets the server proposes for the blocked entries of a source (contract 1.55.0)
+         * @description Since contract 1.55.0 (ninth addendum to question 37, 12 4.5, LA-02, LA-03, LA-04 dialog
+         *     «Vorschlag»). From the entries of the source that point to the home network outside its fixed
+         *     targets (`LiveSource.localNotAllowed`) the server computes networks /28 (IPv4) or /124 (IPv6)
+         *     with one port each, one per protocol (`tcp` for `http` and `https` entries, `udp` for `udp` and
+         *     `rtp` entries), network and port, the ones with the most entries first, until the source
+         *     would have 16 fixed targets. Never a single address and never a port range. A network that can
+         *     never be a fixed target (a gateway in it, a network of the server, public, … as
+         *     `resolveLiveNetTarget` refuses it) and every network beyond the 16 targets is in `uncovered`
+         *     with its reason; entries without an address (a hostname, a unicast stream without sender) are
+         *     only counted (`totals.withoutNetwork`). Only reads: nothing connects, nothing is stored.
+         *     `token` binds exactly this proposal to the calling administrator and the source for 10 minutes;
+         *     it is absent when there is nothing to propose. The answer carries `Cache-Control: no-store`.
+         */
+        get: operations["getLiveNetTargetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/net-target-proposal/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the proposed fixed targets with one confirmation (contract 1.55.0)
+         * @description Since contract 1.55.0 (ninth addendum to question 37). Adds every target of the proposal that
+         *     `token` binds to the fixed targets of the source as confirmed, the networks with their second
+         *     confirmation recorded: the one confirmation of the dialog (V-3, with the sentence for a list
+         *     from the internet when `LiveNetTargetProposal.listFromInternet`) stands for all of them. The
+         *     write takes the path of `updateLiveSource` with `localTargets`: every rule of the targets is
+         *     checked again, the log of the administration gets an entry `net_target_confirmed` per target,
+         *     and the receivers of the source end within 5 seconds and connect with the new rules, so it
+         *     needs `confirm` with the number of viewers like `updateLiveSource` (409 `live_conflict`,
+         *     `reason: confirm_running`). 409 `live_conflict` with `reason: changed` when the fixed targets
+         *     or the blocked entries of the source changed since the proposal: read it again. 422
+         *     `validation_failed` with the field `token` and the code `invalid` for a token that is
+         *     malformed, expired, of another administrator or source or used before; with the field
+         *     `enabled` and the code `interface_missing` when the source is on and would have a `udp` target
+         *     without `listenInterface` (Z-8b, give `listenInterface`). A token holds only for the source
+         *     it was proposed for, so an unknown source answers 422 `token: invalid`, not 404; 404 comes
+         *     for a source deleted after its proposal. Stores in the database only, so the sandbox (ADR
+         *     0057) does not stop it.
+         */
+        post: operations["acceptLiveNetTargetProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/sources/{sourceId}": {
         parameters: {
             query?: never;
@@ -17744,10 +17811,11 @@ export interface components {
             interfaceMissing?: boolean;
             /**
              * @description Since contract 1.47.0 (12 4.5, LA-02). Entries of the list of the last import that point to
-             *     the home network outside the fixed targets: never connected, counted per network (/24 for
-             *     IPv4, /64 for IPv6) and port, without a single address and without a connection attempt, so
-             *     the state is the same whether something listens there or not. The rows with the most
-             *     entries first.
+             *     the home network outside the fixed targets: never connected, counted per network (since
+             *     contract 1.55.0 /28 for IPv4 and /124 for IPv6, before /24 and /64) and port, without a
+             *     single address and without a connection attempt, so the state is the same whether something
+             *     listens there or not. The rows with the most entries first. `getLiveNetTargetProposal`
+             *     proposes fixed targets for them.
              */
             localNotAllowed?: components["schemas"]["LiveLocalNotAllowed"][];
             refresh?: components["schemas"]["LiveSourceRefresh"];
@@ -17790,7 +17858,10 @@ export interface components {
         };
         /** @description One summary row «n Sender zeigen auf Ziele im Heimnetz ausserhalb der Freigabe» (contract 1.47.0). */
         LiveLocalNotAllowed: {
-            /** @description The network in CIDR notation, /24 (IPv4) or /64 (IPv6), for example `192.168.1.0/24`. */
+            /**
+             * @description The network in CIDR notation: since contract 1.55.0 /28 (IPv4) or /124 (IPv6), for example
+             *     `10.0.0.16/28`; before /24 or /64.
+             */
             network: string;
             port: number;
             /** @enum {string} */
@@ -17927,6 +17998,102 @@ export interface components {
              */
             expiresAt?: number;
         };
+        /**
+         * @description The answer of `getLiveNetTargetProposal` (contract 1.55.0, ninth addendum to question 37):
+         *     the fixed targets the server proposes for the blocked entries of a source and what they do not
+         *     cover. Never a single address of the list.
+         */
+        LiveNetTargetProposal: {
+            /** @description The networks to add, the most entries first; empty when there is nothing to propose. */
+            targets: components["schemas"]["LiveNetTargetProposed"][];
+            /**
+             * @description The networks the proposal does not cover, with their reason, the most entries first; at most
+             *     100 rows (`totals.uncoveredEntries` counts every one).
+             */
+            uncovered: components["schemas"]["LiveNetTargetUncovered"][];
+            totals: components["schemas"]["LiveNetTargetProposalTotals"];
+            /** @description The fixed targets the source has now (`LiveSource.localTargets`). */
+            existingTargets: number;
+            /** @description The most fixed targets of a source, 16; `existingTargets` plus `targets` never exceed it. */
+            maxTargets: number;
+            /**
+             * @description The list of the source comes from the internet, not from one of its fixed targets or of the
+             *     proposal (a list address or an Xtream panel whose host no `tcp` target holds): the
+             *     confirmation adds the sentence of 12 4.5 about the provider of the list. False for an
+             *     uploaded file and a single stream.
+             */
+            listFromInternet: boolean;
+            /**
+             * @description After the acceptance the source would have a `udp` target and no `listenInterface`. When the
+             *     source is on, `acceptLiveNetTargetProposal` then needs `listenInterface` (else 422 `enabled:
+             *     interface_missing`); a source that is off takes the targets and shows «Schnittstelle fehlt».
+             */
+            interfaceMissing: boolean;
+            /**
+             * @description Binds exactly this proposal to the calling administrator and the source; for
+             *     `acceptLiveNetTargetProposal`, once. Absent when `targets` is empty.
+             */
+            token?: string;
+            /**
+             * Format: int64
+             * @description Unix milliseconds; the token is valid 10 minutes. Absent without `token`.
+             */
+            expiresAt?: number;
+        };
+        /** @description One fixed target of a proposal (contract 1.55.0), a network with one port. */
+        LiveNetTargetProposed: {
+            protocol: components["schemas"]["LiveNetProtocol"];
+            /** @description The first address of the network, for example `233.252.0.16`. */
+            address: string;
+            /** @description 28 (IPv4) or 124 (IPv6). */
+            prefixLength: number;
+            portFrom: number;
+            /** @description Equal to `portFrom`. */
+            portTo: number;
+            addressCount: number;
+            portCount: number;
+            /** @description The blocked entries of the list the target covers. */
+            entries: number;
+        };
+        /** @description A network of blocked entries the proposal does not cover (contract 1.55.0). */
+        LiveNetTargetUncovered: {
+            protocol: components["schemas"]["LiveNetProtocol"];
+            /** @description The network in CIDR notation, /28 or /124. */
+            network: string;
+            port: number;
+            entries: number;
+            /**
+             * @description Stable code, translated by the client; no enum. `limit`: the source would have more than 16
+             *     fixed targets; else a code of `LiveNetTargetRefused.reason` (`gateway`, `own_network`,
+             *     `public`, `multicast`, `privileged_port` …): the network can never be a fixed target, a
+             *     smaller target may be entered by hand.
+             */
+            reason: string;
+        };
+        /** @description The counts of a proposal (contract 1.55.0) for the dialog. */
+        LiveNetTargetProposalTotals: {
+            /** @description The number of `targets`. */
+            networks: number;
+            /** @description The addresses the `targets` hold together. */
+            addresses: number;
+            /** @description The blocked entries the `targets` cover. */
+            entries: number;
+            /** @description The blocked entries in the networks of `uncovered`, also beyond its 100 rows. */
+            uncoveredEntries: number;
+            /** @description Blocked entries without an address (a hostname, a unicast stream without sender). */
+            withoutNetwork: number;
+        };
+        /** @description The acceptance of a proposal (contract 1.55.0, `acceptLiveNetTargetProposal`). */
+        LiveNetTargetProposalAccept: {
+            /** @description `LiveNetTargetProposal.token`. */
+            token: string;
+            /**
+             * @description Optional, as `LiveSourceWrite.listenInterface`: the interface the UDP, RTP and multicast
+             *     streams of the source listen on, one of `LiveOverview.network.interfaces`; absent keeps the
+             *     stored one, an empty string removes it.
+             */
+            listenInterface?: string;
+        };
         LiveSourceHeaderWrite: {
             name: string;
             /** @description Absent keeps the stored value of this header. */
@@ -18028,7 +18195,8 @@ export interface components {
             previewImportId?: number;
             /**
              * @description Since contract 1.50.0 (15 3.4, 12 4.5). Only with `previewImportId`: the entries of the
-             *     list in the home network outside the fixed targets, per network (/24 or /64), port and
+             *     list in the home network outside the fixed targets, per network (since contract 1.55.0 /28
+             *     or /124, before /24 or /64), port and
              *     scheme, the rows `LiveSource.localNotAllowed` would have after this import. The targets of
              *     the request count as confirmed, without any in the request the stored ones of the source.
              *     An entry the list names twice counts once, so the sum can be less than
@@ -35360,6 +35528,70 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             422: components["responses"]["LiveValidationFailed"];
             429: components["responses"]["LiveTooFast"];
+        };
+    };
+    getLiveNetTargetProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveNetTargetProposal"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+        };
+    };
+    acceptLiveNetTargetProposal: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The number of running viewers the confirmation named (`LiveSource.running.viewers`,
+                 *     `AdminLiveChannel.running.viewers`).
+                 */
+                confirm?: components["parameters"]["LiveConfirm"];
+            };
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveNetTargetProposalAccept"];
+            };
+        };
+        responses: {
+            /** @description The source with its new fixed targets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveNotFound"];
+            409: components["responses"]["LiveConflict"];
+            422: components["responses"]["LiveValidationFailed"];
         };
     };
     getLiveSource: {

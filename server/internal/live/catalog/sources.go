@@ -875,9 +875,19 @@ func (s *Service) insertSingle(ctx context.Context, q *liveq.Queries, sourceID i
 // origins needs confirm, the number of running viewers, and ends the receivers of the source
 // after the commit (07 10.3).
 func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSourceWrite, confirm *int) (model.LiveSource, error) {
+	return s.updateSource(ctx, id, w, confirm, nil)
+}
+
+// updateSource is UpdateSource; acc, when not nil, is an accepted proposal (AcceptProposal): the
+// stored targets must still be the ones it was computed with, and its token is spent with the
+// targets.
+func (s *Service) updateSource(ctx context.Context, id int64, w model.LiveSourceWrite, confirm *int, acc *accepted) (model.LiveSource, error) {
 	cur, err := s.loadSource(ctx, s.read, id)
 	if err != nil {
 		return model.LiveSource{}, err
+	}
+	if acc != nil && !sameIDs(storedTargets(cur.targets), acc.ids) {
+		return model.LiveSource{}, &model.LiveConflictError{Reason: model.LiveConflictChanged}
 	}
 	in, err := s.resolveWrite(ctx, w, cur)
 	if err == nil {
@@ -885,6 +895,9 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 	}
 	if err != nil {
 		return model.LiveSource{}, err
+	}
+	if acc != nil {
+		in.tokens = append(in.tokens, acc.use)
 	}
 	if in.rulesChanged() {
 		if err := s.checkConfirm(id, confirm); err != nil {
@@ -947,6 +960,11 @@ func (s *Service) UpdateSource(ctx context.Context, id int64, w model.LiveSource
 			// server are serialised, so the targets read here are the ones this write replaces.
 			if err := s.sameTargets(ctx, q, id, in.curTargets); err != nil {
 				return err
+			}
+			if acc != nil {
+				if err := acc.sameSites(ctx, q); err != nil {
+					return err
+				}
 			}
 			if err := s.spendTokens(in.tokens); err != nil {
 				return err

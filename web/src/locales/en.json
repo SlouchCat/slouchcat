@@ -3606,7 +3606,7 @@
           "check": "Choose “{{check}}”, then “{{take}}”.",
           "save": "Confirm the permission and choose “{{save}}”.",
           "interface": "Below, at “{{field}}”, choose the interface the stream arrives on.",
-          "group": "Enter a group from one of these networks. With “{{wide}}” one target covers several consecutive groups, at most {{prefix}}, and if needed a range of at most {{ports}} adjacent ports.",
+          "group": "Enter a group from one of these networks, or via «{{wide}}» the whole network of a row ({{prefix}}), if needed with a range of at most {{ports}} adjacent ports.",
           "sender": "From one of these networks, enter the address the stream comes from.",
           "port": "Use the port of the same row and reception over UDP or RTP.",
           "checkWide": "Choose “{{check}}”. For a network, then give the second confirmation. Then choose “{{take}}”.",
@@ -3635,12 +3635,11 @@
         },
         "many": {
           "title": "Many groups",
-          "size": "A /24 network consists of 16 /28 networks. Their last number starts at 0, 16, 32 and so on up to 240.",
-          "each": "Each /28 network is a target of its own with its own second confirmation. Use only the networks you really need.",
-          "limit": "More than {{max}} targets per source are not possible. With one port they cover exactly one /24 network.",
-          "ports": "A target can also cover a range of at most {{ports}} adjacent ports. The {{max}} targets then cover the same /24 network with every port of that range. No target is left for a second /24 network or for ports further apart.",
+          "each": "Each row is a /28 network (/124 for IPv6) and fits exactly one target with its own second confirmation. Use only the networks you really need.",
+          "limit": "More than {{max}} targets per source are not possible, so at most {{max}} such networks with one port each.",
+          "ports": "A target can also cover a range of at most {{ports}} adjacent ports. Ports further apart need another target for the same network.",
           "rate": "“{{check}}” works at most {{max}} times a minute. With more networks, wait a minute after {{max}} checks before you check the next ones.",
-          "v6": "For IPv6, Slouchcat shows /64 networks. A target covers at most one /124 network, which is 16 addresses. So even {{max}} targets never cover a whole /64 network. Use only the groups or small networks you really need."
+          "proposal": "«{{free}}» lets Slouchcat propose these networks itself; one confirmation accepts them all."
         },
         "limitTitle": "All {{max}} targets of this source are in use",
         "limitBody_one": "{{number}} channel is still outside them and stays blocked. Slouchcat does not allow more targets for one source.",
@@ -3654,7 +3653,41 @@
         "ownGroup_one": "{{count}} with {{ports}}",
         "ownGroup_other": "{{count}} with {{ports}}",
         "takeSingle": "Take as target",
-        "takeNewSingle": "Take new address"
+        "takeNewSingle": "Take new address",
+        "proposal": {
+          "title": "Allow fixed targets for «{{name}}»",
+          "intro": "For the blocked channels of this source Slouchcat proposes /28 networks (IPv6 /124) with one port each, never a single address and never a range of ports. Slouchcat made no connection to compute the proposal.",
+          "totals": "{{networks}}, {{addresses}}, {{entries}}; afterwards {{after}} of {{max}} targets.",
+          "networks_one": "{{number}} network",
+          "networks_other": "{{number}} networks",
+          "entries_one": "{{number}} channel",
+          "entries_other": "{{number}} channels",
+          "targetsTitle": "Proposed networks",
+          "uncoveredTitle": "Not covered",
+          "uncovered_one": "{{number}} channel lies in a network the proposal does not cover.",
+          "uncovered_other": "{{number}} channels lie in networks the proposal does not cover.",
+          "withoutNetwork_one": "{{number}} channel has no address (a hostname or unicast without a sender). There is no proposal for it.",
+          "withoutNetwork_other": "{{number}} channels have no address (a hostname or unicast without a sender). There is no proposal for them.",
+          "uncoveredRows": "Networks and reasons",
+          "moreRows": "At most {{number}} networks are shown, those with the most channels; all of them are counted.",
+          "manualHint": "Enter what the proposal does not cover by hand under «{{panel}}», for example as single addresses.",
+          "manual": "Enter targets by hand",
+          "accept": "Accept proposal",
+          "wideConfirm": "I allow {{networks}} with {{addresses}} in total, each with one port. The channel list of this source may then reach every device in these networks on these ports, even without you noticing.",
+          "changed": "The targets or the blocked channels of the source have changed in the meantime. Slouchcat has computed the proposal again: check it and confirm once more.",
+          "expired": "A proposal is valid for {{minutes}} minutes and only once. Slouchcat has computed it again: check it and confirm once more.",
+          "done_one": "{{number}} network allowed for «{{name}}».",
+          "done_other": "{{number}} networks allowed for «{{name}}».",
+          "reason": {
+            "limit": "Limit of {{max}} targets per source reached."
+          },
+          "empty": {
+            "nothing": "Nothing to propose: no channel of this source is waiting to be allowed.",
+            "full": "Nothing to propose: the source already has all {{max}} targets. For another network, first revoke a target you do not need.",
+            "refused": "Nothing to propose: no waiting network can be allowed as a whole. The reasons are below.",
+            "noNetwork": "Nothing to propose: the waiting channels have no address. Enter the device by hand."
+          }
+        }
       },
       "refresh": {
         "byHand": "by hand only",

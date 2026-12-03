@@ -49,6 +49,11 @@ export type LiveNetwork = Schemas['LiveNetwork'];
 export type LiveNetInterface = Schemas['LiveNetInterface'];
 export type LiveUdpCounters = Schemas['LiveUdpCounters'];
 export type LiveNetProtocol = Schemas['LiveNetProtocol'];
+// The proposal of fixed targets the server computes (contract 1.55.0, ninth addendum to question 37).
+export type LiveNetTargetProposal = Schemas['LiveNetTargetProposal'];
+export type LiveNetTargetProposed = Schemas['LiveNetTargetProposed'];
+export type LiveNetTargetUncovered = Schemas['LiveNetTargetUncovered'];
+export type LiveNetTargetProposalAccept = Schemas['LiveNetTargetProposalAccept'];
 // Groups, bulk changes, duplicates and merging (stage 1b, contract 1.48.0).
 export type LiveGroup = Schemas['LiveGroup'];
 export type LiveGroupWrite = Schemas['LiveGroupWrite'];

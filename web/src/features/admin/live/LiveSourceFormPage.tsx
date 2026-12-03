@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { FactList, Notice, SelectField, Skeleton, Text, TextLink } from '@/ui';
 import {
   AdminPage,
+  afterDialogsClosed,
   afterRender,
   AriaButton,
   BandPanel,
@@ -18,6 +19,7 @@ import {
   SaveBar,
   StatusRegion,
   TextField,
+  focusTitleIfLost,
   useStatusMessage,
   useUnsavedChanges,
 } from '@/ui/aria';
@@ -33,6 +35,7 @@ import {
 } from './NetTargetList';
 import {
   anythingWaits,
+  draftsOfTargets,
   focusFold,
   hasNewTargets,
   hostOf,
@@ -52,7 +55,9 @@ import {
   waitingChannels,
   waitingEntries,
   waitingSuggestion,
+  writeOfTargets,
 } from './netTargets';
+import { ProposalButton } from './NetTargetProposal';
 import { NotPermittedNotice } from './NotPermittedNotice';
 import {
   createLiveSource,
@@ -815,6 +820,41 @@ function EditSource({ source }: { source: LiveSource }) {
   };
   const [removing, setRemoving] = useState(false);
   const changed = conflictViewers(save.error);
+  // «Diese Ziele freigeben» (ninth addendum to question 37): the proposal of the server while the
+  // form holds the stored targets; with targets changed in the form the reader is entering them by
+  // hand, and the button opens the fold as before.
+  const openTargets = () => {
+    setTargetsOpen(true);
+    focusFold(TARGETS_ID);
+  };
+  const targetsChanged = writeOfTargets(draft.targets, source.localTargets ?? []) !== undefined;
+  const proposalButton = targetsChanged ? (
+    <AriaButton icon="home" onPress={openTargets}>
+      {t('admin.live.netTargets.free')}
+    </AriaButton>
+  ) : (
+    <ProposalButton
+      source={source}
+      listenInterface={draft.listenInterface}
+      onManual={() => {
+        setTargetsOpen(true);
+        void afterDialogsClosed().then(() => focusFold(TARGETS_ID));
+      }}
+      onDone={async (text, next, sentInterface) => {
+        // The new targets are stored; the other fields of the form keep what the reader typed,
+        // the interface too unless the dialog stored one.
+        setDraft((was) => ({
+          ...was,
+          targets: draftsOfTargets(next.localTargets),
+          targetsConfirmed: false,
+          listenInterface: sentInterface ?? was.listenInterface,
+        }));
+        setMessage(text);
+        await afterDialogsClosed();
+        focusTitleIfLost(titleRef);
+      }}
+    />
+  );
 
   const onOff = (value: boolean) => t(value ? 'admin.live.on' : 'admin.live.off');
   const accessSummary = [
@@ -887,22 +927,7 @@ function EditSource({ source }: { source: LiveSource }) {
             notice must stand above the save bar before anything is scrolled. */}
         {!phone && <BackLink />}
         {!phone && head}
-        {needsTargets(source) && (
-          <NotPermittedNotice
-            source={source}
-            action={
-              <AriaButton
-                icon="home"
-                onPress={() => {
-                  setTargetsOpen(true);
-                  focusFold(TARGETS_ID);
-                }}
-              >
-                {t('admin.live.netTargets.free')}
-              </AriaButton>
-            }
-          />
-        )}
+        {needsTargets(source) && <NotPermittedNotice source={source} action={proposalButton} />}
         {noticeFirst && <span>{testButton}</span>}
         {phone && <BackLink />}
         {phone && head}
@@ -919,17 +944,7 @@ function EditSource({ source }: { source: LiveSource }) {
                 </AriaButton>
               ) : undefined
             }
-            freeTargets={
-              <AriaButton
-                icon="home"
-                onPress={() => {
-                  setTargetsOpen(true);
-                  focusFold(TARGETS_ID);
-                }}
-              >
-                {t('admin.live.netTargets.free')}
-              </AriaButton>
-            }
+            freeTargets={proposalButton}
           />
         )}
         {save.error && (
@@ -1003,6 +1018,9 @@ function EditSource({ source }: { source: LiveSource }) {
               prefill={prefill?.value}
               showUnconfirmed={targetsUnconfirmed}
               refused={interfaceRefused(save.error)}
+              // One «Diese Ziele freigeben» on the page: the notice has it when it stands.
+              {...(targetsChanged || needsTargets(source) ? {} : { proposal: proposalButton })}
+              proposalOffered={!targetsChanged}
             />
           </BandPanel>
         </div>
@@ -1159,6 +1177,8 @@ function HomeNetworkFields({
   prefill,
   showUnconfirmed,
   refused = false,
+  proposal,
+  proposalOffered = false,
 }: {
   draft: SourceDraft;
   set: SetDraft;
@@ -1169,6 +1189,10 @@ function HomeNetworkFields({
   showUnconfirmed: boolean;
   /** The server refused the save for want of an interface (422 `enabled: interface_missing`). */
   refused?: boolean;
+  /** «Diese Ziele freigeben» of a stored source (the proposal of the server). */
+  proposal?: ReactNode;
+  /** The proposal is offered on the page (here or in the notice): «Viele Gruppen» says so. */
+  proposalOffered?: boolean;
 }) {
   const { t } = useTranslation();
   const overview = useQuery(liveOverviewQuery);
@@ -1196,6 +1220,8 @@ function HomeNetworkFields({
           listenInterface={draft.listenInterface}
           savedIn={source ? 'form' : 'wizard'}
           stored={source?.localTargets}
+          {...(proposal ? { proposal } : {})}
+          proposalOffered={source !== undefined && proposalOffered}
         />
       )}
       <NetworkHints network={network} />
