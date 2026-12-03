@@ -149,11 +149,40 @@ describe('LiveController', () => {
       phase: 'starting',
       startingReason: 'connecting',
     });
-    // While it starts the heartbeat asks every 2 s.
-    await vi.advanceTimersByTimeAsync(2_000);
+    // While it starts the heartbeat asks soon (the schedule: the next test).
+    await vi.advanceTimersByTimeAsync(500);
     expect(f.controller.getSnapshot().startingReason).toBe('waiting_picture');
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(f.loads).toHaveLength(1);
+  });
+
+  it('asks three times every 0.5 s while the channel starts, then every 2 s, anew for each tune', async () => {
+    const f = fakes();
+    const starting = () =>
+      Promise.resolve<LiveHeartbeat>({ state: 'starting', expiresInSeconds: 60 } as never);
+    f.api.create.mockResolvedValueOnce({ session: session(1, 1, 'starting') });
+    const asked: number[] = [];
+    const t0 = Date.now();
+    f.api.heartbeat.mockImplementation(() => {
+      asked.push(Date.now() - t0);
+      return starting();
+    });
+    f.controller.attach(document.createElement('video'));
+    f.controller.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(5_500);
+    // The server takes a burst of three heartbeats, then one every 2 s (04 8.5).
+    expect(asked).toEqual([500, 1_000, 1_500, 3_500, 5_500]);
+
+    // A switch to another channel starts its tune with three quick questions again.
+    f.api.tune.mockResolvedValueOnce({ session: session(2, 2, 'starting') });
+    f.controller.watch(2);
+    await vi.advanceTimersByTimeAsync(300); // the settle time of a command
+    await flush();
+    const tuned = Date.now() - t0;
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(3_500);
+    expect(asked.map((at) => at - tuned)).toEqual([500, 1_000, 1_500, 3_500]);
   });
 
   it('sends the heartbeat every 10 s while it plays', async () => {

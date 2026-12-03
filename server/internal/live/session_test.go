@@ -85,3 +85,27 @@ func TestNoLiveLimitOfItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// The heartbeat of the player while a channel starts (web/src/features/live/player/controller.ts):
+// three after 0.5, 1 and 1.5 s, then one every 2 s. The bucket of a session (04 8.5: 0.5 per
+// second, burst 3) takes all of them, from a full bucket; a fourth quick one would be refused.
+func TestHeartbeatLimitTakesTheStartingPolls(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	s := &Sessions{now: func() time.Time { return at }}
+	l := s.newLimiter("live-heartbeat", heartbeatPerSecond, heartbeatBurst)
+	start := at
+	for _, ms := range []int{500, 1000, 1500, 3500, 5500, 7500, 9500} {
+		at = start.Add(time.Duration(ms) * time.Millisecond)
+		if !l.Allow() {
+			t.Fatalf("heartbeat at %d ms refused", ms)
+		}
+	}
+	quick := s.newLimiter("live-heartbeat", heartbeatPerSecond, heartbeatBurst)
+	for i, ms := range []int{500, 1000, 1500, 2000} {
+		at = start.Add(time.Duration(ms) * time.Millisecond)
+		if got := quick.Allow(); got != (i < heartbeatBurst) {
+			t.Fatalf("quick heartbeat %d at %d ms: allowed %v", i+1, ms, got)
+		}
+	}
+}

@@ -125,7 +125,13 @@ export interface LiveSnapshot {
 
 /** The heartbeat of a running session (contract: `heartbeatSeconds`, 10). */
 export const HEARTBEAT_MS = 10_000;
-/** While the channel starts the heartbeat asks this often (the server allows one every 2 s). */
+/**
+ * While the channel starts the heartbeat asks STARTING_FIRST_POLLS times every
+ * STARTING_FIRST_POLL_MS, then every STARTING_POLL_MS: the server takes a burst of three
+ * heartbeats, then one every 2 s.
+ */
+export const STARTING_FIRST_POLLS = 3;
+export const STARTING_FIRST_POLL_MS = 500;
 export const STARTING_POLL_MS = 2_000;
 /** Commands closer together than this are one: fast zapping tunes only the last channel (4.8). */
 export const TUNE_SETTLE_MS = 300;
@@ -206,6 +212,9 @@ export class LiveController {
   private inFlight = false;
   private settleTimer: number | undefined;
   private beatTimer: number | undefined;
+  /** The tune whose start the heartbeat follows, and how often it asked so far. */
+  private startingTune: number | undefined;
+  private startingPolls = 0;
   private tuneTimes: number[] = [];
   private playing = true;
   private destroyed = false;
@@ -558,7 +567,19 @@ export class LiveController {
         this.loadIfLive();
         break;
     }
-    this.scheduleBeat(state === 'starting' ? STARTING_POLL_MS : HEARTBEAT_MS);
+    this.scheduleBeat(state === 'starting' ? this.startingPoll() : HEARTBEAT_MS);
+    if (state !== 'starting') this.startingTune = undefined;
+  }
+
+  /** The wait before the next heartbeat while the current tune starts. */
+  private startingPoll(): number {
+    const tune = this.snapshot.session?.tune;
+    if (tune !== this.startingTune) {
+      this.startingTune = tune;
+      this.startingPolls = 0;
+    }
+    this.startingPolls++;
+    return this.startingPolls <= STARTING_FIRST_POLLS ? STARTING_FIRST_POLL_MS : STARTING_POLL_MS;
   }
 
   /** Loads the playlist of the current tune once the server reports it `live`. */
