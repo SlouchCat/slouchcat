@@ -162,6 +162,11 @@ func (s *Sessions) tune(ctx context.Context, ss *liveSession, ch model.LiveChann
 	ss.seq++
 	seq := ss.seq
 	old := ss.cur
+	if old == nil || old.channel.ID != ch.ID {
+		// Another channel starts with the whole restart budget: the seeks of the one before do not
+		// brake it (addendum «Neustart-Budget» of 3 December 2026).
+		ss.restarts = nil
+	}
 	if old != nil && old.channel.ID != ch.ID {
 		// Another channel: the old hold goes first, so a source with a single connection is free
 		// for the new one (05 5.1 row 3).
@@ -819,9 +824,10 @@ func (t *tune) guard(out *output, fn func() error) {
 }
 
 // pump runs the session's ffmpeg on the input and writes its TS into the output ring. A handover
-// at a source keyframe (clock wrap, renewal before 24 hours) starts the next run with the same
-// input and a discontinuity in the output; a new section decides again and runs on when the path
-// stays a transcode. At most RestartsPer restarts in RestartWindow (04 8.5).
+// at a source keyframe (clock wrap, renewal before 24 hours) starts the next run at once with the
+// same input and a discontinuity in the output; a new section decides again and runs on when the
+// path stays a transcode. Handovers are outside the restart budget of the session (addendum
+// «Neustart-Budget» of 3 December 2026).
 func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarget, out *hub.Hub) error {
 	var al mpegts.Aligner
 	buf := make([]byte, 64<<10)
@@ -895,28 +901,10 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 			}
 			return reason
 		}
-		if err := t.waitRestart(ctx); err != nil {
-			return err
-		}
+		n := t.ss.handover()
+		t.s.log.Info("live ffmpeg handed over", "session", t.ss.id, "tune", t.seq, "reason", reason, "handovers", n)
 		al.Reset()
 		out.Discontinuity()
-	}
-}
-
-// waitRestart keeps the restarts of ffmpeg of the session at RestartsPer in RestartWindow, one
-// count with the seeks (04 8.5, 10 6).
-func (t *tune) waitRestart(ctx context.Context) error {
-	wait, _ := t.ss.bookRestart(t.s.now(), false)
-	if wait <= 0 {
-		return nil
-	}
-	tm := time.NewTimer(wait)
-	defer tm.Stop()
-	select {
-	case <-tm.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
 	}
 }
 

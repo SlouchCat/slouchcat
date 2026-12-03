@@ -318,9 +318,14 @@ type liveSession struct {
 	// tsRight is the effective right «Timeshift» as the last tune or check saw it (stage 4): a
 	// buffer after a failed location comes back only with it.
 	tsRight bool
-	// restarts are the restarts of ffmpeg in the last RestartWindow: handovers and seeks of every
-	// tune together (04 8.5, 10 6: «höchstens zwei Neustarts je Sitzung in 10 Sekunden»).
+	// restarts are the restarts of ffmpeg in the last RestartWindow that the viewer caused: seeks
+	// and output changes (04 8.5, 10 6: «höchstens zwei Neustarts je Sitzung in 10 Sekunden»). A
+	// tune to another channel starts with none, and handovers count apart (handovers) and are never
+	// braked (addendum «Neustart-Budget» of 3 December 2026).
 	restarts []time.Time
+	// handovers counts the handovers of ffmpeg of the session (a clock wrap, the renewal, a new
+	// section): each starts the next run at once.
+	handovers int64
 }
 
 // bookRestart books a restart of ffmpeg at now: wait is how long it must wait for its place among
@@ -343,6 +348,14 @@ func (ss *liveSession) bookRestart(now time.Time, refuse bool) (wait time.Durati
 	}
 	ss.restarts = append(ss.restarts, now.Add(max(wait, 0)))
 	return wait, true
+}
+
+// handover counts a handover of ffmpeg and returns how many the session had.
+func (ss *liveSession) handover() int64 {
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	ss.handovers++
+	return ss.handovers
 }
 
 // endState reports whether the session ended and why.
@@ -650,7 +663,7 @@ func (s *Sessions) SetOutput(ctx context.Context, session model.Session, liveSes
 		// With a session buffer the new output starts where the viewer is (10 6), not at live.
 		pos = t.keepPlace()
 		if t.path() != PathOriginal && t.path() != "" {
-			ss.bookRestart(s.now(), false) // a new ffmpeg counts with the seeks and handovers
+			ss.bookRestart(s.now(), false) // a new ffmpeg counts with the seeks
 		}
 		t.redecide()
 	}

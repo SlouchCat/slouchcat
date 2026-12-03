@@ -1018,7 +1018,8 @@ func (rp *recPlay) startOutput(ctx context.Context, from recStart) (*output, str
 
 // pump runs ffmpeg on the parts and writes its TS into the output ring: a new run at a new part
 // (decided anew from its parameters), at a discontinuity or wrap of the source time and before 24
-// hours, at most RestartsPer in RestartWindow. io.EOF: the recording is played to its end.
+// hours, each at once and outside the restart budget of the session (addendum «Neustart-Budget» of
+// 3 December 2026). io.EOF: the recording is played to its end.
 func (rp *recPlay) pump(ctx context.Context, in *recInput, target transcode.LiveTarget, out *hub.Hub) error {
 	var al mpegts.Aligner
 	buf := make([]byte, 64<<10)
@@ -1085,27 +1086,10 @@ func (rp *recPlay) pump(ctx context.Context, in *recInput, target transcode.Live
 		default:
 			return reason
 		}
-		if err := rp.waitRestart(ctx); err != nil {
-			return err
-		}
+		n := rp.ss.handover() // at once, outside the restart budget (as tune.pump)
+		rp.s.log.Info("live ffmpeg handed over", "session", rp.ss.id, "recording_id", rp.id, "reason", reason, "handovers", n)
 		al.Reset()
 		out.Discontinuity()
-	}
-}
-
-// waitRestart keeps the restarts of ffmpeg of the session at RestartsPer in RestartWindow.
-func (rp *recPlay) waitRestart(ctx context.Context) error {
-	wait, _ := rp.ss.bookRestart(rp.s.now(), false)
-	if wait <= 0 {
-		return nil
-	}
-	tm := time.NewTimer(wait)
-	defer tm.Stop()
-	select {
-	case <-tm.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
 	}
 }
 
@@ -1584,7 +1568,7 @@ func (rp *recPlay) setOutput(ctx context.Context) (float64, error) {
 	if !ok {
 		return 0, nil
 	}
-	rp.ss.bookRestart(rp.s.now(), false) // a new ffmpeg counts with the seeks and handovers
+	rp.ss.bookRestart(rp.s.now(), false) // a new ffmpeg counts with the seeks
 	installed := rp.installedCh()
 	rp.switchTo(from)
 	rp.waitFirst(ctx, installed, restartWait)
