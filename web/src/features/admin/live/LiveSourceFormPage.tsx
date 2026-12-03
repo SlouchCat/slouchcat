@@ -835,17 +835,19 @@ function EditSource({ source }: { source: LiveSource }) {
   ) : (
     <ProposalButton
       source={source}
+      listenInterface={draft.listenInterface}
       onManual={() => {
         setTargetsOpen(true);
         void afterDialogsClosed().then(() => focusFold(TARGETS_ID));
       }}
-      onDone={async (text, next) => {
-        // The new targets are stored; the other fields of the form keep what the reader typed.
+      onDone={async (text, next, sentInterface) => {
+        // The new targets are stored; the other fields of the form keep what the reader typed,
+        // the interface too unless the dialog stored one.
         setDraft((was) => ({
           ...was,
           targets: draftsOfTargets(next.localTargets),
           targetsConfirmed: false,
-          listenInterface: next.listenInterface ?? '',
+          listenInterface: sentInterface ?? was.listenInterface,
         }));
         setMessage(text);
         await afterDialogsClosed();
@@ -1016,7 +1018,9 @@ function EditSource({ source }: { source: LiveSource }) {
               prefill={prefill?.value}
               showUnconfirmed={targetsUnconfirmed}
               refused={interfaceRefused(save.error)}
-              {...(targetsChanged ? {} : { proposal: proposalButton })}
+              // One «Diese Ziele freigeben» on the page: the notice has it when it stands.
+              {...(targetsChanged || needsTargets(source) ? {} : { proposal: proposalButton })}
+              proposalOffered={!targetsChanged}
             />
           </BandPanel>
         </div>
@@ -1174,6 +1178,7 @@ function HomeNetworkFields({
   showUnconfirmed,
   refused = false,
   proposal,
+  proposalOffered = false,
 }: {
   draft: SourceDraft;
   set: SetDraft;
@@ -1186,6 +1191,8 @@ function HomeNetworkFields({
   refused?: boolean;
   /** «Diese Ziele freigeben» of a stored source (the proposal of the server). */
   proposal?: ReactNode;
+  /** The proposal is offered on the page (here or in the notice): «Viele Gruppen» says so. */
+  proposalOffered?: boolean;
 }) {
   const { t } = useTranslation();
   const overview = useQuery(liveOverviewQuery);
@@ -1214,6 +1221,7 @@ function HomeNetworkFields({
           savedIn={source ? 'form' : 'wizard'}
           stored={source?.localTargets}
           {...(proposal ? { proposal } : {})}
+          proposalOffered={source !== undefined && proposalOffered}
         />
       )}
       <NetworkHints network={network} />

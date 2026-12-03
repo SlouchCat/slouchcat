@@ -3504,31 +3504,31 @@
         "takeNewSingle": "採用新位址",
         "proposal": {
           "title": "允許「{{name}}」的固定目標",
-          "intro": "對於這個來源中被封鎖的項目，Slouchcat 會建議每個只帶一個連接埠的 /28 網段（IPv6 為 /124），絕不建議單一位址，也絕不建議連接埠範圍。計算建議時，Slouchcat 沒有建立任何連線。",
+          "intro": "對於這個來源中被封鎖的頻道，Slouchcat 會建議每個只帶一個連接埠的 /28 網段（IPv6 為 /124），絕不建議單一位址，也絕不建議連接埠範圍。計算建議時，Slouchcat 沒有建立任何連線。",
           "totals": "{{networks}}，{{addresses}}，{{entries}}；之後目標為 {{after}}/{{max}} 個。",
           "networks_other": "{{number}} 個網段",
-          "entries_other": "{{number}} 個項目",
+          "entries_other": "{{number}} 個頻道",
           "targetsTitle": "建議的網段",
           "uncoveredTitle": "未涵蓋",
-          "uncovered_other": "{{number}} 個項目位於建議未涵蓋的網段中。",
-          "withoutNetwork_other": "{{number}} 個項目沒有位址（主機名稱或沒有傳送端的單播）。這些項目沒有建議。",
+          "uncovered_other": "{{number}} 個頻道位於建議未涵蓋的網段中。",
+          "withoutNetwork_other": "{{number}} 個頻道沒有位址（主機名稱或沒有傳送端的單播）。這些頻道沒有建議。",
           "uncoveredRows": "網段和原因",
-          "moreRows": "最多顯示 {{number}} 個項目最多的網段；所有網段都已計入。",
+          "moreRows": "最多顯示 {{number}} 個頻道最多的網段；所有網段都已計入。",
           "manualHint": "建議未涵蓋的內容，請在「{{panel}}」中手動輸入，例如作為單一位址。",
           "manual": "手動輸入目標",
           "accept": "接受建議",
           "wideConfirm": "我允許 {{networks}}，共 {{addresses}}，每個網段一個連接埠。這樣一來，這個來源的頻道清單就可以透過這些連接埠存取這些網段中的每台裝置，即使你沒有察覺。",
-          "changed": "在此期間，這個來源的目標或被封鎖的項目已有變更。Slouchcat 已重新計算建議：請檢查後再確認一次。",
+          "changed": "在此期間，這個來源的目標或被封鎖的頻道已有變更。Slouchcat 已重新計算建議：請檢查後再確認一次。",
           "expired": "建議的有效期為 {{minutes}} 分鐘，且只能使用一次。Slouchcat 已重新計算：請檢查後再確認一次。",
           "done_other": "已為「{{name}}」允許 {{number}} 個網段。",
           "reason": {
             "limit": "已達到每個來源 {{max}} 個目標的上限。"
           },
           "empty": {
-            "nothing": "沒有可建議的內容：這個來源沒有等待允許的項目。",
+            "nothing": "沒有可建議的內容：這個來源沒有等待允許的頻道。",
             "full": "沒有可建議的內容：這個來源已有全部 {{max}} 個目標。若要新增其他網段，請先撤銷一個不需要的目標。",
             "refused": "沒有可建議的內容：沒有可整體允許的等待中網段。原因見下方。",
-            "noNetwork": "沒有可建議的內容：等待中的項目沒有位址。請手動輸入裝置。"
+            "noNetwork": "沒有可建議的內容：等待中的頻道沒有位址。請手動輸入裝置。"
           }
         }
       },

@@ -55,6 +55,11 @@ interface WaitingTargetsProps {
    * «Vorschlag» of the server (ninth addendum to question 37). Absent in the wizard.
    */
   proposal?: ReactNode;
+  /**
+   * The source is stored and its targets in the form unchanged: «Diese Ziele freigeben» (here or in
+   * the notice above) shows the proposal of the server, and «Viele Gruppen» says so.
+   */
+  proposalOffered?: boolean;
 }
 
 /**
@@ -73,6 +78,7 @@ export function WaitingTargets({
   savedIn,
   stored,
   proposal,
+  proposalOffered = proposal !== undefined,
 }: WaitingTargetsProps) {
   const { t, i18n } = useTranslation();
   const format = new Intl.NumberFormat(intlLocale(i18n.language));
@@ -135,7 +141,7 @@ export function WaitingTargets({
               <ManyGroups
                 level={kinds.length > 1 ? 5 : 4}
                 open={targets.length === 0}
-                proposed={proposal !== undefined}
+                proposed={proposalOffered}
               />
             )}
           </div>

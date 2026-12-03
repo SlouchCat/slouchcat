@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Brug ny adresse",
         "proposal": {
           "title": "Tillad faste mål for »{{name}}«",
-          "intro": "For de blokerede poster i denne kilde foreslår Slouchcat /28-netværk (IPv6 /124) med én port hver, aldrig en enkelt adresse og aldrig et portområde. Slouchcat har ikke oprettet nogen forbindelse for at beregne forslaget.",
+          "intro": "For de blokerede kanaler i denne kilde foreslår Slouchcat /28-netværk (IPv6 /124) med én port hver, aldrig en enkelt adresse og aldrig et portområde. Slouchcat har ikke oprettet nogen forbindelse for at beregne forslaget.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; derefter {{after}} af {{max}} mål.",
           "networks_one": "{{number}} netværk",
           "networks_other": "{{number}} netværk",
-          "entries_one": "{{number}} post",
-          "entries_other": "{{number}} poster",
+          "entries_one": "{{number}} kanal",
+          "entries_other": "{{number}} kanaler",
           "targetsTitle": "Foreslåede netværk",
           "uncoveredTitle": "Ikke dækket",
-          "uncovered_one": "{{number}} post ligger i et netværk, som forslaget ikke dækker.",
-          "uncovered_other": "{{number}} poster ligger i netværk, som forslaget ikke dækker.",
-          "withoutNetwork_one": "{{number}} post har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til den.",
-          "withoutNetwork_other": "{{number}} poster har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til dem.",
+          "uncovered_one": "{{number}} kanal ligger i et netværk, som forslaget ikke dækker.",
+          "uncovered_other": "{{number}} kanaler ligger i netværk, som forslaget ikke dækker.",
+          "withoutNetwork_one": "{{number}} kanal har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til den.",
+          "withoutNetwork_other": "{{number}} kanaler har ingen adresse (et værtsnavn eller unicast uden afsender). Der er intet forslag til dem.",
           "uncoveredRows": "Netværk og årsager",
-          "moreRows": "Der vises højst {{number}} netværk, dem med flest poster; alle tælles med.",
+          "moreRows": "Der vises højst {{number}} netværk, dem med flest kanaler; alle tælles med.",
           "manualHint": "Det, forslaget ikke dækker, angiver du manuelt under »{{panel}}«, for eksempel som enkelte adresser.",
           "manual": "Angiv mål manuelt",
           "accept": "Accepter forslag",
           "wideConfirm": "Jeg tillader {{networks}} med i alt {{addresses}}, hver med én port. Kanallisten for denne kilde må dermed kontakte alle enheder i disse netværk på disse porte, også uden at du bemærker det.",
-          "changed": "Kildens mål eller blokerede poster er ændret i mellemtiden. Slouchcat har beregnet forslaget igen: Kontrollér det, og bekræft en gang til.",
+          "changed": "Kildens mål eller blokerede kanaler er ændret i mellemtiden. Slouchcat har beregnet forslaget igen: Kontrollér det, og bekræft en gang til.",
           "expired": "Et forslag gælder i {{minutes}} minutter og kun én gang. Slouchcat har beregnet det igen: Kontrollér det, og bekræft en gang til.",
           "done_one": "{{number}} netværk tilladt for »{{name}}«.",
           "done_other": "{{number}} netværk tilladt for »{{name}}«.",
@@ -3682,10 +3682,10 @@
             "limit": "Grænsen på {{max}} mål pr. kilde er nået."
           },
           "empty": {
-            "nothing": "Intet at foreslå: Ingen post i denne kilde venter på at blive tilladt.",
+            "nothing": "Intet at foreslå: Ingen kanal i denne kilde venter på at blive tilladt.",
             "full": "Intet at foreslå: Kilden har allerede alle {{max}} mål. Fjern først et mål, du ikke har brug for, før du tilføjer et netværk mere.",
             "refused": "Intet at foreslå: Intet ventende netværk kan tillades som helhed. Årsagerne står nedenfor.",
-            "noNetwork": "Intet at foreslå: De ventende poster har ingen adresse. Angiv enheden manuelt."
+            "noNetwork": "Intet at foreslå: De ventende kanaler har ingen adresse. Angiv enheden manuelt."
           }
         }
       },

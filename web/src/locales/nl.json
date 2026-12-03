@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Nieuw adres overnemen",
         "proposal": {
           "title": "Vaste doelen toestaan voor “{{name}}”",
-          "intro": "Voor de geblokkeerde items van deze bron stelt Slouchcat /28-netwerken (IPv6 /124) met elk één poort voor, nooit één los adres en nooit een poortbereik. Voor het voorstel heeft Slouchcat geen verbinding gemaakt.",
+          "intro": "Voor de geblokkeerde zenders van deze bron stelt Slouchcat /28-netwerken (IPv6 /124) met elk één poort voor, nooit één los adres en nooit een poortbereik. Voor het voorstel heeft Slouchcat geen verbinding gemaakt.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; daarna {{after}} van {{max}} doelen.",
           "networks_one": "{{number}} netwerk",
           "networks_other": "{{number}} netwerken",
-          "entries_one": "{{number}} item",
-          "entries_other": "{{number}} items",
+          "entries_one": "{{number}} zender",
+          "entries_other": "{{number}} zenders",
           "targetsTitle": "Voorgestelde netwerken",
           "uncoveredTitle": "Niet gedekt",
-          "uncovered_one": "{{number}} item ligt in een netwerk dat het voorstel niet dekt.",
-          "uncovered_other": "{{number}} items liggen in netwerken die het voorstel niet dekt.",
-          "withoutNetwork_one": "{{number}} item heeft geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
-          "withoutNetwork_other": "{{number}} items hebben geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
+          "uncovered_one": "{{number}} zender ligt in een netwerk dat het voorstel niet dekt.",
+          "uncovered_other": "{{number}} zenders liggen in netwerken die het voorstel niet dekt.",
+          "withoutNetwork_one": "{{number}} zender heeft geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
+          "withoutNetwork_other": "{{number}} zenders hebben geen adres (een hostnaam of unicast zonder afzender). Daarvoor is er geen voorstel.",
           "uncoveredRows": "Netwerken en redenen",
-          "moreRows": "Er worden maximaal {{number}} netwerken getoond, die met de meeste items; alle worden meegeteld.",
+          "moreRows": "Er worden maximaal {{number}} netwerken getoond, die met de meeste zenders; alle worden meegeteld.",
           "manualHint": "Wat het voorstel niet dekt, voer je met de hand in onder “{{panel}}”, bijvoorbeeld als losse adressen.",
           "manual": "Doelen met de hand invoeren",
           "accept": "Voorstel accepteren",
           "wideConfirm": "Ik sta {{networks}} met samen {{addresses}} toe, elk met één poort. Daarmee mag de zenderlijst van deze bron elk apparaat in deze netwerken op deze poorten aanspreken, ook zonder dat je het merkt.",
-          "changed": "De doelen of de geblokkeerde items van de bron zijn intussen veranderd. Slouchcat heeft het voorstel opnieuw berekend: controleer het en bevestig nog een keer.",
+          "changed": "De doelen of de geblokkeerde zenders van de bron zijn intussen veranderd. Slouchcat heeft het voorstel opnieuw berekend: controleer het en bevestig nog een keer.",
           "expired": "Een voorstel geldt {{minutes}} minuten en maar één keer. Slouchcat heeft het opnieuw berekend: controleer het en bevestig nog een keer.",
           "done_one": "{{number}} netwerk toegestaan voor “{{name}}”.",
           "done_other": "{{number}} netwerken toegestaan voor “{{name}}”.",
@@ -3682,10 +3682,10 @@
             "limit": "Grens van {{max}} doelen per bron bereikt."
           },
           "empty": {
-            "nothing": "Niets voor te stellen: geen item van deze bron wacht op toestemming.",
+            "nothing": "Niets voor te stellen: geen zender van deze bron wacht op toestemming.",
             "full": "Niets voor te stellen: de bron heeft al alle {{max}} doelen. Trek voor een extra netwerk eerst een doel in dat je niet nodig hebt.",
             "refused": "Niets voor te stellen: geen wachtend netwerk kan als geheel worden toegestaan. De redenen staan hieronder.",
-            "noNetwork": "Niets voor te stellen: de wachtende items hebben geen adres. Voer het apparaat met de hand in."
+            "noNetwork": "Niets voor te stellen: de wachtende zenders hebben geen adres. Voer het apparaat met de hand in."
           }
         }
       },

@@ -189,8 +189,14 @@ export const liveNetTargetProposalQuery = (sourceId: number) =>
       ),
     staleTime: 0,
     gcTime: 0,
+    // A new reading is a new token: never behind the reader's back while the dialog is open.
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+
+/** The key of an acceptance under way: the dialog does not close while one runs. */
+export const acceptProposalKey = (sourceId: number) =>
+  [...liveAdminKeys.all, 'net-target-proposal-accept', sourceId] as const;
 
 /** Accepts the proposal `body.token` binds, with the number of viewers the dialog named. */
 export const acceptLiveNetTargetProposal = (

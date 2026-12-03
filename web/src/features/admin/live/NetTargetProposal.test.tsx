@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, type Routes } from '@/test/api';
@@ -111,8 +111,11 @@ const open = async () => {
   return { user, dialog };
 };
 
+/** The confirmation says what it covers in its own name (12 4.5). */
 const confirmation = (dialog: HTMLElement) =>
-  within(dialog).getByRole('checkbox', { name: /^Mit dieser Freigabe darf Slouchcat/ });
+  within(dialog).getByRole('checkbox', {
+    name: /^Ich gebe 2 Netze mit zusammen 32 Adressen frei, jedes mit einem Port\./,
+  });
 
 describe('ProposalButton (dialog «Vorschlag»)', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -121,16 +124,24 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     renderButton({ [`GET ${PROPOSAL}`]: () => json(proposal()) });
     const { dialog } = await open();
     const lead = within(dialog).getByText(
-      '2 Netze, 32 Adressen, 36 Einträge; danach 3 von 16 Zielen.',
+      '2 Netze, 32 Adressen, 36 Sender; danach 3 von 16 Zielen.',
     );
     await waitFor(() => expect(lead).toHaveFocus());
-    const rows = within(dialog).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('UDP/RTP · 233.252.0.0/28 · Port 551030 Einträge');
-    expect(rows[1]).toHaveTextContent('UDP/RTP · 233.252.0.16/28 · Port 55106 Einträge');
+    // Few networks: their fold by protocol and port is open, one line per network.
+    const proposed = within(dialog).getByRole('region', { name: 'Vorgeschlagene Netze' });
+    expect(within(proposed).getByRole('button', { name: /^UDP\/RTP · Port 5510/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const rows = within(proposed).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '233.252.0.0/2830 Sender',
+      '233.252.0.16/286 Sender',
+    ]);
     expect(
-      within(dialog).getByText('4 Einträge liegen in Netzen, die der Vorschlag nicht deckt.'),
+      within(dialog).getByText('4 Sender liegen in Netzen, die der Vorschlag nicht deckt.'),
     ).toBeVisible();
-    expect(within(dialog).getByText(/^2 Einträge haben keine Adresse/)).toBeVisible();
+    expect(within(dialog).getByText(/^2 Sender haben keine Adresse/)).toBeVisible();
     // The networks with their reason are folded while something is proposed.
     expect(within(dialog).getByRole('button', { name: /Netze und Gründe/ })).toHaveAttribute(
       'aria-expanded',
@@ -141,9 +152,11 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     expect(
       within(dialog).getByText('Ein Gerät im Heimnetz kann diesen Sender fälschen'),
     ).toBeVisible();
-    expect(confirmation(dialog)).toHaveAccessibleDescription(
-      /^Ich gebe 2 Netze mit zusammen 32 Adressen frei, jedes mit einem Port\..*Der Anbieter dieser Liste/,
+    // V-3 and the sentence about the provider of a list from the internet describe it.
+    expect(within(dialog).getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
+      /^Mit dieser Freigabe darf Slouchcat .* Der Anbieter dieser Liste kann/,
     );
+    expect(within(dialog).getByText(/^Der Anbieter dieser Liste kann/)).toBeVisible();
     expect(within(dialog).queryByLabelText(/Schnittstelle/)).not.toBeInTheDocument();
   });
 
@@ -174,6 +187,7 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
       expect(onDone).toHaveBeenCalledWith(
         '2 Netze für «Multicast Beispiel» freigegeben.',
         expect.objectContaining({ id: 7 }),
+        undefined,
       ),
     );
     expect(accepts()).toEqual(['2']);
@@ -198,7 +212,7 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     await user.click(confirmation(dialog));
     await user.click(within(dialog).getByRole('button', { name: 'Vorschlag annehmen' }));
     expect(
-      await within(dialog).findByText(/^Die Ziele oder die gesperrten Einträge der Quelle/),
+      await within(dialog).findByText(/^Die Ziele oder die gesperrten Sender der Quelle/),
     ).toBeVisible();
     await waitFor(() => expect(read).toBe(2));
     expect(confirmation(dialog)).not.toBeChecked();
@@ -344,7 +358,164 @@ describe('ProposalButton (dialog «Vorschlag»)', () => {
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole('button', { name: 'Erneut versuchen' }));
     expect(
-      await within(dialog).findByText('2 Netze, 32 Adressen, 36 Einträge; danach 3 von 16 Zielen.'),
+      await within(dialog).findByText('2 Netze, 32 Adressen, 36 Sender; danach 3 von 16 Zielen.'),
     ).toBeVisible();
+  });
+
+  it('has no sentence about a provider for a list that is not from the internet', async () => {
+    renderButton({ [`GET ${PROPOSAL}`]: () => json(proposal({ listFromInternet: false })) });
+    const { dialog } = await open();
+    expect(within(dialog).queryByText(/Der Anbieter dieser Liste/)).toBeNull();
+    expect(within(dialog).getByText(/^Mit dieser Freigabe darf Slouchcat/)).toBeVisible();
+  });
+
+  it('folds many networks by protocol and port; the totals stay', async () => {
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      ...proposal().targets[0]!,
+      address: `233.252.0.${index * 16}`,
+      entries: 16,
+    }));
+    renderButton({
+      [`GET ${PROPOSAL}`]: () =>
+        json(
+          proposal({
+            targets: [
+              ...many,
+              {
+                ...many[0]!,
+                protocol: 'tcp',
+                address: '192.168.1.16',
+                portFrom: 9981,
+                portTo: 9981,
+              },
+            ],
+            totals: {
+              networks: 7,
+              addresses: 112,
+              entries: 112,
+              uncoveredEntries: 0,
+              withoutNetwork: 0,
+            },
+            uncovered: [],
+          }),
+        ),
+    });
+    const { user, dialog } = await open();
+    expect(
+      within(dialog).getByText('7 Netze, 112 Adressen, 112 Sender; danach 8 von 16 Zielen.'),
+    ).toBeVisible();
+    const udp = within(dialog).getByRole('button', { name: /^UDP\/RTP · Port 5510/ });
+    const http = within(dialog).getByRole('button', { name: /^HTTP · Port 9981/ });
+    expect(udp).toHaveAttribute('aria-expanded', 'false');
+    expect(http).toHaveAttribute('aria-expanded', 'false');
+    await user.click(udp);
+    const proposed = within(dialog).getByRole('region', { name: 'Vorgeschlagene Netze' });
+    expect(within(proposed).getAllByRole('listitem')).toHaveLength(6);
+  });
+
+  it('sends one acceptance for two submits, and neither «Abbrechen» nor Escape closes it meanwhile', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { bodies, onDone } = renderButton({
+      [`GET ${PROPOSAL}`]: () => json(proposal()),
+      [`POST ${ACCEPT}`]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const { user, dialog } = await open();
+    await user.click(confirmation(dialog));
+    const form = dialog.querySelector('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(bodies()).toHaveLength(1));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toBeDisabled(),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    answer(json(accepted));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(bodies()).toHaveLength(1);
+  });
+
+  it('reads the proposal anew when it opens again and never sends the token of before', async () => {
+    let read = 0;
+    const { bodies, calls } = renderButton({
+      [`GET ${PROPOSAL}`]: () => {
+        read += 1;
+        return json(proposal({ token: `token-${read}` }));
+      },
+      [`POST ${ACCEPT}`]: () => json(accepted),
+    });
+    const first = await open();
+    await first.user.click(confirmation(first.dialog));
+    await first.user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const { user, dialog } = await open();
+    expect(calls.filter((call) => call.path === PROPOSAL)).toHaveLength(2);
+    // The tick of before does not carry over to the new proposal.
+    expect(confirmation(dialog)).not.toBeChecked();
+    await user.click(confirmation(dialog));
+    await user.click(within(dialog).getByRole('button', { name: 'Vorschlag annehmen' }));
+    await waitFor(() => expect(bodies()).toEqual([{ token: 'token-2' }]));
+  });
+
+  it('a 409 confirm_running without a number is a failure, not the old count', async () => {
+    const { bodies } = renderButton(
+      {
+        [`GET ${PROPOSAL}`]: () => json(proposal()),
+        [`POST ${ACCEPT}`]: () => problem(409, 'live_conflict', { reason: 'confirm_running' }),
+      },
+      { running: { viewers: 2, recordings: 0 } },
+    );
+    const { user, dialog } = await open();
+    await user.click(confirmation(dialog));
+    await user.click(within(dialog).getByRole('button', { name: 'Vorschlag annehmen' }));
+    await waitFor(() => expect(bodies()).toHaveLength(1));
+    expect(await within(dialog).findByRole('alert')).toBeVisible();
+    expect(within(dialog).queryByText(/^Jetzt laufen 2 Zuschauer/)).toBeNull();
+  });
+
+  it('puts the focus into the dialog also when the proposal cannot be read', async () => {
+    renderButton({ [`GET ${PROPOSAL}`]: () => problem(500, 'internal') });
+    const { dialog } = await open();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(within(dialog).getByRole('link', { name: 'Ziele von Hand eintragen' })).toBeVisible();
+  });
+
+  it('starts with the interface the page holds and reports the one it stored', async () => {
+    const api = mockApi({
+      'GET /admin/live/overview': () =>
+        json({
+          network: {
+            mode: 'own',
+            interfaces: [{ name: 'eth1', addresses: ['192.0.2.10'], multicast: true }],
+          },
+        }),
+      [`GET ${PROPOSAL}`]: () => json(proposal({ interfaceMissing: true })),
+      [`POST ${ACCEPT}`]: () => json(accepted),
+    });
+    const onDone = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProposalButton source={source()} listenInterface="eth1" onDone={onDone} />
+      </QueryClientProvider>,
+    );
+    const { user, dialog } = await open();
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Schnittstelle für UDP, RTP und Multicast' }),
+      ).toHaveValue('eth1'),
+    );
+    await user.click(confirmation(dialog));
+    await user.click(within(dialog).getByRole('button', { name: 'Vorschlag annehmen' }));
+    await waitFor(() =>
+      expect(onDone).toHaveBeenCalledWith(expect.any(String), expect.anything(), 'eth1'),
+    );
+    expect(api.calls.find((call) => call.path === ACCEPT)?.body).toEqual({
+      token: 'token-1',
+      listenInterface: 'eth1',
+    });
   });
 });

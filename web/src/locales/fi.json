@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Ota uusi osoite",
         "proposal": {
           "title": "Salli kiinteät kohteet lähteelle ”{{name}}”",
-          "intro": "Tämän lähteen estetyille merkinnöille Slouchcat ehdottaa /28-verkkoja (IPv6 /124), joissa kussakin on yksi portti, ei koskaan yksittäistä osoitetta eikä porttialuetta. Slouchcat ei muodostanut yhteyttä ehdotusta laskiessaan.",
+          "intro": "Tämän lähteen estetyille kanaville Slouchcat ehdottaa /28-verkkoja (IPv6 /124), joissa kussakin on yksi portti, ei koskaan yksittäistä osoitetta eikä porttialuetta. Slouchcat ei muodostanut yhteyttä ehdotusta laskiessaan.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; sen jälkeen {{after}}/{{max}} kohdetta.",
           "networks_one": "{{number}} verkko",
           "networks_other": "{{number}} verkkoa",
-          "entries_one": "{{number}} merkintä",
-          "entries_other": "{{number}} merkintää",
+          "entries_one": "{{number}} kanava",
+          "entries_other": "{{number}} kanavaa",
           "targetsTitle": "Ehdotetut verkot",
           "uncoveredTitle": "Ei katettu",
-          "uncovered_one": "{{number}} merkintä on verkossa, jota ehdotus ei kata.",
-          "uncovered_other": "{{number}} merkintää on verkoissa, joita ehdotus ei kata.",
-          "withoutNetwork_one": "{{number}} merkinnällä ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Sille ei ole ehdotusta.",
-          "withoutNetwork_other": "{{number}} merkinnällä ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Niille ei ole ehdotusta.",
+          "uncovered_one": "{{number}} kanava on verkossa, jota ehdotus ei kata.",
+          "uncovered_other": "{{number}} kanavaa on verkoissa, joita ehdotus ei kata.",
+          "withoutNetwork_one": "{{number}} kanavalla ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Sille ei ole ehdotusta.",
+          "withoutNetwork_other": "{{number}} kanavalla ei ole osoitetta (isäntänimi tai unicast ilman lähettäjää). Niille ei ole ehdotusta.",
           "uncoveredRows": "Verkot ja syyt",
-          "moreRows": "Näytetään enintään {{number}} verkkoa, ne joissa on eniten merkintöjä; kaikki lasketaan mukaan.",
+          "moreRows": "Näytetään enintään {{number}} verkkoa, ne joissa on eniten kanavia; kaikki lasketaan mukaan.",
           "manualHint": "Mitä ehdotus ei kata, sen annat käsin kohdassa ”{{panel}}”, esimerkiksi yksittäisinä osoitteina.",
           "manual": "Anna kohteet käsin",
           "accept": "Hyväksy ehdotus",
           "wideConfirm": "Sallin {{networks}}, joissa on yhteensä {{addresses}}, kussakin yksi portti. Tämän lähteen kanavalista saa silloin ottaa yhteyden mihin tahansa näiden verkkojen laitteeseen näissä porteissa, myös huomaamatta.",
-          "changed": "Lähteen kohteet tai estetyt merkinnät ovat sillä välin muuttuneet. Slouchcat laski ehdotuksen uudelleen: tarkista se ja vahvista vielä kerran.",
+          "changed": "Lähteen kohteet tai estetyt kanavat ovat sillä välin muuttuneet. Slouchcat laski ehdotuksen uudelleen: tarkista se ja vahvista vielä kerran.",
           "expired": "Ehdotus on voimassa {{minutes}} minuuttia ja vain kerran. Slouchcat laski sen uudelleen: tarkista se ja vahvista vielä kerran.",
           "done_one": "{{number}} verkko sallittu lähteelle ”{{name}}”.",
           "done_other": "{{number}} verkkoa sallittu lähteelle ”{{name}}”.",
@@ -3682,10 +3682,10 @@
             "limit": "Lähdekohtainen {{max}} kohteen raja on täynnä."
           },
           "empty": {
-            "nothing": "Ei ehdotettavaa: mikään tämän lähteen merkintä ei odota sallimista.",
+            "nothing": "Ei ehdotettavaa: mikään tämän lähteen kanava ei odota sallimista.",
             "full": "Ei ehdotettavaa: lähteellä on jo kaikki {{max}} kohdetta. Poista ensin kohde, jota et tarvitse, ennen kuin lisäät uuden verkon.",
             "refused": "Ei ehdotettavaa: mitään odottavaa verkkoa ei voi sallia kokonaisena. Syyt ovat alla.",
-            "noNetwork": "Ei ehdotettavaa: odottavilla merkinnöillä ei ole osoitetta. Anna laite käsin."
+            "noNetwork": "Ei ehdotettavaa: odottavilla kanavilla ei ole osoitetta. Anna laite käsin."
           }
         }
       },

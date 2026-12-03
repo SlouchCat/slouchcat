@@ -116,6 +116,18 @@
   white-space: nowrap;
 }
 
+/* In a narrow row of networks (a phone with large text) the parts wrap rather than stick out. */
+.outsideRow {
+  container-type: inline-size;
+}
+
+@container (width < 16rem) {
+  .keep {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .rowHead {
   display: flex;
   flex-wrap: wrap;
@@ -239,14 +251,50 @@
   outline-offset: var(--sc-focus-ring-offset);
 }
 
-/*
- * The first sentence of a dialog that takes the focus when it opens (the dialog «Vorschlag»): only
- * a script focuses it, after the overlay hid the page, and the browser then does not count it as
- * :focus-visible. The ring shows on every focus, so the reader sees where Tab goes on.
- */
-.focusLead:focus {
-  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
-  outline-offset: var(--sc-focus-ring-offset);
+/* The first sentence of the dialog «Vorschlag»: its numbers, which take the focus when it opens. */
+.lead {
+  margin: 0 0 var(--sc-space-2);
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* Compact rows of networks (dialog «Vorschlag»): the network, its number at the end, one line. */
+.compactRows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compactRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--sc-space-1) var(--sc-space-3);
+  padding-block: var(--sc-space-2);
+  border-block-end: 1px solid var(--sc-color-border-frame);
+}
+
+.compactRow:last-child {
+  border-block-end: 0;
+}
+
+/* A network or a row of parts wraps where it must (a phone at 200 %), never wider than the dialog. */
+.compactNet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.compactCount {
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.compactRow > .detail {
+  grid-column: 1 / -1;
 }
 
 .footer {

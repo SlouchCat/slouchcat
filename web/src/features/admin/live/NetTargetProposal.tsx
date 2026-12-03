@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Fragment, useRef, useState, type FormEvent, type RefObject } from 'react';
+import {
+  useIsFetching,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Notice, Text, TextLink } from '@/ui';
@@ -18,7 +24,6 @@ import {
   emptyProposal,
   protocolText,
   proposalRetry,
-  portsText,
   targetsHref,
   uncoveredText,
   waitingChannels,
@@ -27,21 +32,39 @@ import {
 } from './netTargets';
 import {
   acceptLiveNetTargetProposal,
+  acceptProposalKey,
   liveAdminKeys,
   liveNetTargetProposalQuery,
   liveOverviewQuery,
   liveSourceQuery,
 } from './queries';
-import type { LiveNetTargetProposal, LiveNetTargetUncovered, LiveSource } from './types';
+import type {
+  LiveNetProtocol,
+  LiveNetTargetProposal,
+  LiveNetTargetProposed,
+  LiveNetTargetUncovered,
+  LiveSource,
+} from './types';
 import styles from './Live.module.css';
+
+/** Above this many proposed networks their lists start folded (Marco's rule «zugeklappt»). */
+const FOLD_ABOVE = 5;
 
 interface ProposalButtonProps {
   /** A stored source: the server proposes from its blocked entries (not in the wizard, (e)). */
   source: LiveSource;
   size?: 'sm';
   variant?: 'primary' | 'secondary';
-  /** After the acceptance: the page says `message` and keeps or moves the focus. */
-  onDone: (message: string, next: LiveSource) => Promise<void> | void;
+  /**
+   * The interface the page holds for the source, also one not saved yet («Quelle ändern»): the
+   * dialog starts with it when the source then needs one. Else the stored one.
+   */
+  listenInterface?: string;
+  /**
+   * After the acceptance: the page says `message` and keeps or moves the focus. `sentInterface`
+   * is the interface the acceptance stored, absent when it sent none.
+   */
+  onDone: (message: string, next: LiveSource, sentInterface?: string) => Promise<void> | void;
   /**
    * «Ziele von Hand eintragen» on «Quelle ändern», which has the fold of the targets itself;
    * without it, the link to that fold.
@@ -51,20 +74,34 @@ interface ProposalButtonProps {
 
 /**
  * «Diese Ziele freigeben» of a stored source (LA-02, LA-03, LA-04; ninth addendum to question 37):
- * reads the proposal of the server and opens the dialog «Vorschlag» once it is there, so the
- * dialog starts with its numbers. The button is busy meanwhile.
+ * reads the proposal of the server anew on every press and opens the dialog «Vorschlag» once it is
+ * there, so the dialog starts with its numbers. The button is busy meanwhile. Closing forgets the
+ * proposal: a token is spent once, a dialog opened again never shows the one of before.
  */
-export function ProposalButton({ source, size, variant, onDone, onManual }: ProposalButtonProps) {
+export function ProposalButton({
+  source,
+  size,
+  variant,
+  listenInterface,
+  onDone,
+  onManual,
+}: ProposalButtonProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const proposal = useQuery({ ...liveNetTargetProposalQuery(source.id), enabled: open });
+  const { queryKey } = liveNetTargetProposalQuery(source.id);
+  const reading = useIsFetching({ queryKey, exact: true }) > 0;
+  const close = () => {
+    setOpen(false);
+    queryClient.removeQueries({ queryKey, exact: true });
+  };
   return (
     <>
       <AriaButton
         icon="home"
         {...(size ? { size } : {})}
         {...(variant ? { variant } : {})}
-        isPending={open && proposal.isPending}
+        isPending={open && reading}
         onPress={() => setOpen(true)}
       >
         {t('admin.live.netTargets.free')}
@@ -72,8 +109,8 @@ export function ProposalButton({ source, size, variant, onDone, onManual }: Prop
       {open && (
         <ProposalDialog
           source={source}
-          proposal={proposal}
-          onClose={() => setOpen(false)}
+          initialInterface={listenInterface ?? source.listenInterface ?? ''}
+          onClose={close}
           onDone={onDone}
           {...(onManual ? { onManual } : {})}
         />
@@ -86,37 +123,40 @@ export function ProposalButton({ source, size, variant, onDone, onManual }: Prop
 const INTERFACE_FIELD = 'live-proposal-interface';
 
 /**
- * The dialog «Vorschlag» (15 LA-03, 12 4.5): the networks /28 (/124) the server proposes with
- * protocol, port and entries, their sum, what they do not cover and why, the text V-3 with what
- * it covers as one confirmation for all networks, the interface when the source then needs one,
- * and one button «Vorschlag annehmen». A changed or expired proposal is read again and shown with
- * a note; a changed number of viewers is named before the reader confirms again.
+ * The dialog «Vorschlag» (15 LA-03, 12 4.5): the networks /28 (/124) the server proposes, by
+ * protocol and port, their sum, what they do not cover and why, one confirmation that counts what
+ * it covers (with V-3 and, for a list from the internet, the sentence about its provider), the
+ * interface when the source then needs one, and one button «Vorschlag annehmen». It opens only with
+ * a proposal read for this opening. A changed or expired proposal is read again and shown with a
+ * note; a changed number of viewers is named before the reader confirms again. While the
+ * acceptance runs, neither Escape nor «Abbrechen» closes it.
  */
 function ProposalDialog({
   source,
-  proposal,
+  initialInterface,
   onClose,
   onDone,
   onManual,
 }: {
   source: LiveSource;
-  proposal: UseQueryResult<LiveNetTargetProposal>;
+  initialInterface: string;
   onClose: () => void;
   onDone: ProposalButtonProps['onDone'];
   onManual?: () => void;
 }) {
   const { t } = useTranslation();
+  const proposal = useQuery(liveNetTargetProposalQuery(source.id));
+  const accepting = useIsMutating({ mutationKey: acceptProposalKey(source.id) }) > 0;
   const lead = useRef<HTMLParagraphElement>(null);
   return (
     <FormDialog
-      isOpen={!proposal.isPending}
+      isOpen={proposal.isFetchedAfterMount || proposal.isError}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !accepting) onClose();
       }}
       title={t('admin.live.netTargets.proposal.title', { name: source.name })}
       description={t('admin.live.netTargets.proposal.intro')}
       initialFocus={lead}
-      size="wide"
     >
       {proposal.isError ? (
         <div className={styles.stack}>
@@ -138,6 +178,7 @@ function ProposalDialog({
         <ProposalForm
           source={source}
           data={proposal.data}
+          initialInterface={initialInterface}
           reading={proposal.isFetching}
           reread={() => proposal.refetch()}
           lead={lead}
@@ -153,6 +194,7 @@ function ProposalDialog({
 function ProposalForm({
   source,
   data,
+  initialInterface,
   reading,
   reread,
   lead,
@@ -162,6 +204,7 @@ function ProposalForm({
 }: {
   source: LiveSource;
   data: LiveNetTargetProposal;
+  initialInterface: string;
   /** The proposal is read again (after a refused acceptance). */
   reading: boolean;
   reread: () => Promise<unknown>;
@@ -174,25 +217,33 @@ function ProposalForm({
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   const queryClient = useQueryClient();
   const overview = useQuery(liveOverviewQuery);
-  const [confirmed, setConfirmed] = useState(false);
+  const confirmId = useId();
+  // The confirmation belongs to the proposal the reader saw: a new token (read again) unticks it.
+  const [confirmedToken, setConfirmedToken] = useState<string | null>(null);
+  const confirmed = confirmedToken !== null && confirmedToken === (data.token ?? '');
   const [showUnconfirmed, setShowUnconfirmed] = useState(false);
-  const [listenInterface, setListenInterface] = useState(source.listenInterface ?? '');
+  const [listenInterface, setListenInterface] = useState(initialInterface);
   // The viewers the dialog names and sends as `confirm`; a 409 `confirm_running` brings the new
   // number, which the dialog names before the reader confirms again.
   const [viewers, setViewers] = useState(source.running?.viewers ?? 0);
   const [retry, setRetry] = useState<ProposalRetry | null>(null);
   const confirmation = useRef<HTMLDivElement>(null);
+  // A second Enter before the first answer sends nothing (the pending state shows a render later).
+  const sending = useRef(false);
+  const sentInterface =
+    data.interfaceMissing && listenInterface !== '' ? listenInterface : undefined;
 
   const accept = useMutation({
+    mutationKey: acceptProposalKey(source.id),
     mutationFn: () =>
       acceptLiveNetTargetProposal(
         source.id,
-        {
-          token: data.token ?? '',
-          ...(data.interfaceMissing && listenInterface !== '' ? { listenInterface } : {}),
-        },
+        { token: data.token ?? '', ...(sentInterface ? { listenInterface: sentInterface } : {}) },
         viewers,
       ),
+    onSettled: () => {
+      sending.current = false;
+    },
     onSuccess: async (next) => {
       queryClient.setQueryData(liveSourceQuery(source.id).queryKey, next);
       const waits = waitingChannels(next);
@@ -224,25 +275,28 @@ function ProposalForm({
         queryKey: liveAdminKeys.all,
         predicate: (query) => query.queryKey[2] !== 'net-target-proposal',
       });
-      await onDone(message, next);
+      await onDone(message, next, sentInterface);
     },
     onError: async (error) => {
       const kind = proposalRetry(error);
-      setRetry(kind ?? null);
       if (kind === 'viewers') {
-        setViewers(conflictViewers(error) ?? viewers);
-        return;
+        const now = conflictViewers(error);
+        // Without the number of now the question cannot name it: a failure, and the source anew.
+        if (now === undefined) {
+          setRetry(null);
+          await queryClient.invalidateQueries({ queryKey: liveSourceQuery(source.id).queryKey });
+          return;
+        }
+        setViewers(now);
       }
+      setRetry(kind ?? null);
       if (kind === 'interface') {
         await afterRender();
         document.getElementById(INTERFACE_FIELD)?.querySelector('select')?.focus();
         return;
       }
-      if (kind === 'changed' || kind === 'expired') {
-        // The confirmation was for the proposal the reader saw: the new one needs its own.
-        setConfirmed(false);
-        await reread();
-      }
+      // The confirmation was for the proposal the reader saw: the new token unticks it.
+      if (kind === 'changed' || kind === 'expired') await reread();
     },
   });
 
@@ -257,17 +311,16 @@ function ProposalForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (reading || accept.isPending) return;
+    if (reading || sending.current) return;
     if (!confirmed) {
       setShowUnconfirmed(true);
       confirmation.current?.querySelector('input')?.focus();
       return;
     }
+    sending.current = true;
     setRetry(null);
     accept.mutate();
   };
-
-  const manual = <ManualWay source={source} onClose={onClose} onManual={onManual} />;
 
   // A refused acceptance in words: the note of a proposal read again, the viewers now, the
   // interface at its field, every other problem as the live pages say it.
@@ -284,7 +337,7 @@ function ProposalForm({
 
   return (
     <Form className={styles.stack} onSubmit={onSubmit}>
-      <p ref={lead} tabIndex={-1} className={`${styles.focusLead} ${styles.rowTitle}`}>
+      <p ref={lead} tabIndex={-1} className={`${styles.focusTitle} ${styles.lead}`}>
         {empty === undefined
           ? t('admin.live.netTargets.proposal.totals', {
               networks,
@@ -304,28 +357,13 @@ function ProposalForm({
           <h3 id="live-proposal-targets" className={styles.sectionTitle}>
             {t('admin.live.netTargets.proposal.targetsTitle')}
           </h3>
-          <ul className={styles.rows}>
-            {data.targets.map((target) => (
-              <li
-                key={`${target.protocol} ${target.address}/${target.prefixLength} ${target.portFrom}`}
-                className={styles.row}
-              >
-                <Parts
-                  parts={[
-                    protocolText(t, target.protocol),
-                    `${target.address}/${target.prefixLength}`,
-                    portsText(t, target),
-                  ]}
-                />
-                <span className={styles.detail}>
-                  {t('admin.live.netTargets.proposal.entries', {
-                    count: target.entries,
-                    number: number.format(target.entries),
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {groupsOf(data.targets).map((group) => (
+            <TargetGroup
+              key={`${group.protocol} ${group.port}`}
+              group={group}
+              open={data.targets.length <= FOLD_ABOVE}
+            />
+          ))}
         </section>
       )}
 
@@ -367,23 +405,26 @@ function ProposalForm({
           {viewers > 0 && (
             <Text tone="secondary">{t('admin.live.form.confirmBody', { count: viewers })}</Text>
           )}
+          {/* V-3 and the sentence about the provider at the size of the text, describing the
+              checkbox; the checkbox itself says what it covers (12 4.5, as «Netz statt Adresse …»). */}
+          <div id={confirmId} className={styles.stack}>
+            <Text>{t('admin.live.netTargets.v3')}</Text>
+            {data.listFromInternet && <Text>{t('admin.live.netTargets.v3Provider')}</Text>}
+          </div>
           <div ref={confirmation}>
             <CheckboxGroup
               label={t('admin.live.netTargets.confirmLabel')}
-              value={confirmed ? ['v3'] : []}
+              aria-describedby={confirmId}
+              value={confirmed ? ['wide'] : []}
               onChange={(value) => {
-                setConfirmed(value.includes('v3'));
+                setConfirmedToken(value.includes('wide') ? (data.token ?? '') : null);
                 setShowUnconfirmed(false);
               }}
               isInvalid={showUnconfirmed && !confirmed}
               options={[
                 {
-                  value: 'v3',
-                  label: t('admin.live.netTargets.v3'),
-                  description: [
-                    t('admin.live.netTargets.proposal.wideConfirm', { networks, addresses }),
-                    ...(data.listFromInternet ? [t('admin.live.netTargets.v3Provider')] : []),
-                  ].join(' '),
+                  value: 'wide',
+                  label: t('admin.live.netTargets.proposal.wideConfirm', { networks, addresses }),
                 },
               ]}
             />
@@ -398,9 +439,14 @@ function ProposalForm({
       {failure && <Notice tone="danger" title={failure} />}
 
       <span className={styles.footer}>
-        {manual}
+        <ManualWay
+          source={source}
+          onClose={onClose}
+          onManual={onManual}
+          isDisabled={accept.isPending}
+        />
         <span className={styles.actions}>
-          <AriaButton variant="ghost" onPress={onClose}>
+          <AriaButton variant="ghost" isDisabled={accept.isPending} onPress={onClose}>
             {t(data.targets.length > 0 ? 'common.cancel' : 'common.close')}
           </AriaButton>
           {data.targets.length > 0 && (
@@ -414,6 +460,74 @@ function ProposalForm({
   );
 }
 
+/** Proposed networks of one protocol and port: the server gives each network one port. */
+interface TargetGroupData {
+  protocol: LiveNetProtocol;
+  port: number;
+  targets: LiveNetTargetProposed[];
+  entries: number;
+}
+
+/** The networks by protocol and port, in the order of the server (the most entries first). */
+function groupsOf(targets: readonly LiveNetTargetProposed[]): TargetGroupData[] {
+  const groups = new Map<string, TargetGroupData>();
+  for (const target of targets) {
+    const key = `${target.protocol} ${target.portFrom}`;
+    const group = groups.get(key) ?? {
+      protocol: target.protocol,
+      port: target.portFrom,
+      targets: [],
+      entries: 0,
+    };
+    group.targets.push(target);
+    group.entries += target.entries;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * «UDP/RTP · Port 5510» with its networks and channels as one fold, each network one line with its
+ * number at the end; open when the proposal has few networks.
+ */
+function TargetGroup({ group, open }: { group: TargetGroupData; open: boolean }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(intlLocale(i18n.language));
+  return (
+    <DisclosureGroup
+      title={[
+        protocolText(t, group.protocol),
+        t('admin.live.netTargets.port', { port: group.port }),
+      ].join(t('format.separator'))}
+      level={4}
+      count={number.format(group.targets.length)}
+      countLabel={t('admin.live.netTargets.proposal.networks', {
+        count: group.targets.length,
+        number: number.format(group.targets.length),
+      })}
+      meta={t('admin.live.netTargets.proposal.entries', {
+        count: group.entries,
+        number: number.format(group.entries),
+      })}
+      defaultExpanded={open}
+    >
+      <ul className={styles.compactRows}>
+        {group.targets.map((target) => (
+          <li key={`${target.address}/${target.prefixLength}`} className={styles.compactRow}>
+            <code className={styles.compactNet}>{`${target.address}/${target.prefixLength}`}</code>
+            <span className={styles.compactCount}>
+              {t('admin.live.netTargets.proposal.entries', {
+                count: target.entries,
+                number: number.format(target.entries),
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </DisclosureGroup>
+  );
+}
+
 /**
  * «Ziele von Hand eintragen»: the fold of the targets of «Quelle ändern» for what the proposal does
  * not cover; on that page itself a button that closes the dialog and opens the fold.
@@ -422,10 +536,13 @@ function ManualWay({
   source,
   onClose,
   onManual,
+  isDisabled = false,
 }: {
   source: LiveSource;
   onClose: () => void;
   onManual?: (() => void) | undefined;
+  /** An acceptance runs: the dialog stays until its answer (the link leaves the page anyway). */
+  isDisabled?: boolean;
 }) {
   const { t } = useTranslation();
   if (!onManual)
@@ -437,6 +554,7 @@ function ManualWay({
   return (
     <AriaButton
       variant="ghost"
+      isDisabled={isDisabled}
       onPress={() => {
         onClose();
         onManual();
@@ -449,7 +567,7 @@ function ManualWay({
 
 /**
  * What the proposal does not cover: the sum always, the networks with their reason in a fold
- * (open when nothing is proposed), and the entries without an address as a number only.
+ * (open when nothing is proposed), and the channels without an address as a number only.
  */
 function Uncovered({ data, open }: { data: LiveNetTargetProposal; open: boolean }) {
   const { t, i18n } = useTranslation();
@@ -490,7 +608,7 @@ function Uncovered({ data, open }: { data: LiveNetTargetProposal; open: boolean 
           defaultExpanded={open}
         >
           <div className={styles.stack}>
-            <ul className={styles.rows}>
+            <ul className={styles.compactRows}>
               {uncovered.map((row) => (
                 <UncoveredRow key={`${row.protocol} ${row.network} ${row.port}`} row={row} />
               ))}
@@ -519,41 +637,21 @@ function UncoveredRow({ row }: { row: LiveNetTargetUncovered }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
   return (
-    <li className={styles.row}>
-      <Parts
-        parts={[
+    <li className={styles.compactRow}>
+      <code className={styles.compactNet}>
+        {[
           protocolText(t, row.protocol),
           row.network,
           t('admin.live.netTargets.port', { port: row.port }),
-        ]}
-      />
-      <span className={styles.detail}>
-        {[
-          t('admin.live.netTargets.proposal.entries', {
-            count: row.entries,
-            number: number.format(row.entries),
-          }),
-          uncoveredText(t, row.reason),
         ].join(t('format.separator'))}
+      </code>
+      <span className={styles.compactCount}>
+        {t('admin.live.netTargets.proposal.entries', {
+          count: row.entries,
+          number: number.format(row.entries),
+        })}
       </span>
+      <span className={styles.detail}>{uncoveredText(t, row.reason)}</span>
     </li>
-  );
-}
-
-/**
- * «UDP/RTP · 233.252.0.16/28 · Port 5000»: each part on one line, as the rows of the page
- * (LocalNotAllowedRows), so a phone does not break «Port 5000» before its number.
- */
-function Parts({ parts }: { parts: readonly string[] }) {
-  const { t } = useTranslation();
-  return (
-    <code>
-      {parts.map((part, index) => (
-        <Fragment key={part}>
-          {index > 0 && t('format.separator')}
-          <span className={styles.keep}>{part}</span>
-        </Fragment>
-      ))}
-    </code>
   );
 }

@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Neue Adresse übernehmen",
         "proposal": {
           "title": "Feste Ziele für «{{name}}» freigeben",
-          "intro": "Slouchcat schlägt für die gesperrten Einträge dieser Quelle Netze /28 (IPv6 /124) mit je einem Port vor, nie eine einzelne Adresse und nie einen Bereich von Ports. Für den Vorschlag hat Slouchcat keine Verbindung aufgebaut.",
+          "intro": "Slouchcat schlägt für die gesperrten Sender dieser Quelle Netze /28 (IPv6 /124) mit je einem Port vor, nie eine einzelne Adresse und nie einen Bereich von Ports. Für den Vorschlag hat Slouchcat keine Verbindung aufgebaut.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; danach {{after}} von {{max}} Zielen.",
           "networks_one": "{{number}} Netz",
           "networks_other": "{{number}} Netze",
-          "entries_one": "{{number}} Eintrag",
-          "entries_other": "{{number}} Einträge",
+          "entries_one": "{{number}} Sender",
+          "entries_other": "{{number}} Sender",
           "targetsTitle": "Vorgeschlagene Netze",
           "uncoveredTitle": "Nicht gedeckt",
-          "uncovered_one": "{{number}} Eintrag liegt in einem Netz, das der Vorschlag nicht deckt.",
-          "uncovered_other": "{{number}} Einträge liegen in Netzen, die der Vorschlag nicht deckt.",
-          "withoutNetwork_one": "{{number}} Eintrag hat keine Adresse (ein Hostname oder Unicast ohne Absender). Dafür gibt es keinen Vorschlag.",
-          "withoutNetwork_other": "{{number}} Einträge haben keine Adresse (ein Hostname oder Unicast ohne Absender). Dafür gibt es keinen Vorschlag.",
+          "uncovered_one": "{{number}} Sender liegt in einem Netz, das der Vorschlag nicht deckt.",
+          "uncovered_other": "{{number}} Sender liegen in Netzen, die der Vorschlag nicht deckt.",
+          "withoutNetwork_one": "{{number}} Sender hat keine Adresse (ein Hostname oder Unicast ohne Absender). Dafür gibt es keinen Vorschlag.",
+          "withoutNetwork_other": "{{number}} Sender haben keine Adresse (ein Hostname oder Unicast ohne Absender). Dafür gibt es keinen Vorschlag.",
           "uncoveredRows": "Netze und Gründe",
-          "moreRows": "Gezeigt sind höchstens {{number}} Netze, die mit den meisten Einträgen; gezählt sind alle.",
+          "moreRows": "Gezeigt sind höchstens {{number}} Netze, die mit den meisten Sendern; gezählt sind alle.",
           "manualHint": "Was der Vorschlag nicht deckt, trägst du unter «{{panel}}» von Hand ein, zum Beispiel als einzelne Adressen.",
           "manual": "Ziele von Hand eintragen",
           "accept": "Vorschlag annehmen",
           "wideConfirm": "Ich gebe {{networks}} mit zusammen {{addresses}} frei, jedes mit einem Port. Damit darf die Senderliste dieser Quelle jedes Gerät in diesen Netzen auf diesen Ports ansprechen, auch ohne dass du es merkst.",
-          "changed": "Die Ziele oder die gesperrten Einträge der Quelle haben sich inzwischen geändert. Slouchcat hat den Vorschlag neu berechnet: Prüfe ihn und bestätige noch einmal.",
+          "changed": "Die Ziele oder die gesperrten Sender der Quelle haben sich inzwischen geändert. Slouchcat hat den Vorschlag neu berechnet: Prüfe ihn und bestätige noch einmal.",
           "expired": "Ein Vorschlag gilt {{minutes}} Minuten und nur einmal. Slouchcat hat ihn neu berechnet: Prüfe ihn und bestätige noch einmal.",
           "done_one": "{{number}} Netz für «{{name}}» freigegeben.",
           "done_other": "{{number}} Netze für «{{name}}» freigegeben.",
@@ -3682,10 +3682,10 @@
             "limit": "Grenze von {{max}} Zielen je Quelle erreicht."
           },
           "empty": {
-            "nothing": "Nichts vorzuschlagen: Kein Eintrag dieser Quelle wartet auf eine Freigabe.",
+            "nothing": "Nichts vorzuschlagen: Kein Sender dieser Quelle wartet auf eine Freigabe.",
             "full": "Nichts vorzuschlagen: Die Quelle hat schon alle {{max}} Ziele. Für ein weiteres Netz entziehe zuerst ein Ziel, das du nicht brauchst.",
             "refused": "Nichts vorzuschlagen: Kein wartendes Netz lässt sich als Ganzes freigeben. Die Gründe stehen unten.",
-            "noNetwork": "Nichts vorzuschlagen: Die wartenden Einträge haben keine Adresse. Trage das Gerät von Hand ein."
+            "noNetwork": "Nichts vorzuschlagen: Die wartenden Sender haben keine Adresse. Trage das Gerät von Hand ein."
           }
         }
       },

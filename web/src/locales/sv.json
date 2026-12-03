@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Använd ny adress",
         "proposal": {
           "title": "Tillåt fasta mål för ”{{name}}”",
-          "intro": "För de blockerade posterna i den här källan föreslår Slouchcat /28-nätverk (IPv6 /124) med en port vardera, aldrig en enskild adress och aldrig ett portintervall. Slouchcat har inte anslutit till något för att beräkna förslaget.",
+          "intro": "För de blockerade kanalerna i den här källan föreslår Slouchcat /28-nätverk (IPv6 /124) med en port vardera, aldrig en enskild adress och aldrig ett portintervall. Slouchcat har inte anslutit till något för att beräkna förslaget.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; därefter {{after}} av {{max}} mål.",
           "networks_one": "{{number}} nätverk",
           "networks_other": "{{number}} nätverk",
-          "entries_one": "{{number}} post",
-          "entries_other": "{{number}} poster",
+          "entries_one": "{{number}} kanal",
+          "entries_other": "{{number}} kanaler",
           "targetsTitle": "Föreslagna nätverk",
           "uncoveredTitle": "Inte täckt",
-          "uncovered_one": "{{number}} post ligger i ett nätverk som förslaget inte täcker.",
-          "uncovered_other": "{{number}} poster ligger i nätverk som förslaget inte täcker.",
-          "withoutNetwork_one": "{{number}} post har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för den.",
-          "withoutNetwork_other": "{{number}} poster har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för dem.",
+          "uncovered_one": "{{number}} kanal ligger i ett nätverk som förslaget inte täcker.",
+          "uncovered_other": "{{number}} kanaler ligger i nätverk som förslaget inte täcker.",
+          "withoutNetwork_one": "{{number}} kanal har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för den.",
+          "withoutNetwork_other": "{{number}} kanaler har ingen adress (ett värdnamn eller unicast utan avsändare). Det finns inget förslag för dem.",
           "uncoveredRows": "Nätverk och orsaker",
-          "moreRows": "Högst {{number}} nätverk visas, de med flest poster; alla räknas.",
+          "moreRows": "Högst {{number}} nätverk visas, de med flest kanaler; alla räknas.",
           "manualHint": "Det som förslaget inte täcker anger du för hand under ”{{panel}}”, till exempel som enskilda adresser.",
           "manual": "Ange mål för hand",
           "accept": "Godkänn förslaget",
           "wideConfirm": "Jag tillåter {{networks}} med totalt {{addresses}}, vart och ett med en port. Kanallistan för den här källan får då kontakta varje enhet i de här nätverken på de här portarna, även utan att du märker det.",
-          "changed": "Källans mål eller blockerade poster har ändrats under tiden. Slouchcat har beräknat förslaget på nytt: kontrollera det och bekräfta en gång till.",
+          "changed": "Källans mål eller blockerade kanaler har ändrats under tiden. Slouchcat har beräknat förslaget på nytt: kontrollera det och bekräfta en gång till.",
           "expired": "Ett förslag gäller i {{minutes}} minuter och bara en gång. Slouchcat har beräknat det på nytt: kontrollera det och bekräfta en gång till.",
           "done_one": "{{number}} nätverk tillåtet för ”{{name}}”.",
           "done_other": "{{number}} nätverk tillåtna för ”{{name}}”.",
@@ -3682,10 +3682,10 @@
             "limit": "Gränsen på {{max}} mål per källa är nådd."
           },
           "empty": {
-            "nothing": "Inget att föreslå: ingen post i den här källan väntar på att tillåtas.",
+            "nothing": "Inget att föreslå: ingen kanal i den här källan väntar på att tillåtas.",
             "full": "Inget att föreslå: källan har redan alla {{max}} mål. För ett nätverk till återkallar du först ett mål som du inte behöver.",
             "refused": "Inget att föreslå: inget väntande nätverk kan tillåtas i sin helhet. Orsakerna står nedan.",
-            "noNetwork": "Inget att föreslå: de väntande posterna har ingen adress. Ange enheten för hand."
+            "noNetwork": "Inget att föreslå: de väntande kanalerna har ingen adress. Ange enheten för hand."
           }
         }
       },

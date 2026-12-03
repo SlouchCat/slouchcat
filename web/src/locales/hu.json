@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Új cím átvétele",
         "proposal": {
           "title": "Fix célok engedélyezése: „{{name}}”",
-          "intro": "A forrás letiltott bejegyzéseihez a Slouchcat /28-as hálózatokat (IPv6 esetén /124) javasol, mindegyiket egy porttal, soha nem egyetlen címet és soha nem porttartományt. A javaslat kiszámításához a Slouchcat nem létesített kapcsolatot.",
+          "intro": "A forrás letiltott csatornáihoz a Slouchcat /28-as hálózatokat (IPv6 esetén /124) javasol, mindegyiket egy porttal, soha nem egyetlen címet és soha nem porttartományt. A javaslat kiszámításához a Slouchcat nem létesített kapcsolatot.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; utána {{after}}/{{max}} cél.",
           "networks_one": "{{number}} hálózat",
           "networks_other": "{{number}} hálózat",
-          "entries_one": "{{number}} bejegyzés",
-          "entries_other": "{{number}} bejegyzés",
+          "entries_one": "{{number}} csatorna",
+          "entries_other": "{{number}} csatorna",
           "targetsTitle": "Javasolt hálózatok",
           "uncoveredTitle": "Nincs lefedve",
-          "uncovered_one": "{{number}} bejegyzés olyan hálózatban van, amelyet a javaslat nem fed le.",
-          "uncovered_other": "{{number}} bejegyzés olyan hálózatokban van, amelyeket a javaslat nem fed le.",
-          "withoutNetwork_one": "{{number}} bejegyzésnek nincs címe (gazdagépnév vagy feladó nélküli unicast). Ehhez nincs javaslat.",
-          "withoutNetwork_other": "{{number}} bejegyzésnek nincs címe (gazdagépnév vagy feladó nélküli unicast). Ezekhez nincs javaslat.",
+          "uncovered_one": "{{number}} csatorna olyan hálózatban van, amelyet a javaslat nem fed le.",
+          "uncovered_other": "{{number}} csatorna olyan hálózatokban van, amelyeket a javaslat nem fed le.",
+          "withoutNetwork_one": "{{number}} csatornának nincs címe (gazdagépnév vagy feladó nélküli unicast). Ehhez nincs javaslat.",
+          "withoutNetwork_other": "{{number}} csatornának nincs címe (gazdagépnév vagy feladó nélküli unicast). Ezekhez nincs javaslat.",
           "uncoveredRows": "Hálózatok és okok",
-          "moreRows": "Legfeljebb {{number}} hálózat látható, a legtöbb bejegyzést tartalmazók; mindegyik beleszámít.",
+          "moreRows": "Legfeljebb {{number}} hálózat látható, a legtöbb csatornát tartalmazók; mindegyik beleszámít.",
           "manualHint": "Amit a javaslat nem fed le, azt kézzel adja meg itt: „{{panel}}”, például egyes címekként.",
           "manual": "Célok megadása kézzel",
           "accept": "Javaslat elfogadása",
           "wideConfirm": "Engedélyezem: {{networks}}, összesen {{addresses}}, mindegyik egy porttal. Így ennek a forrásnak a csatornalistája ezekben a hálózatokban minden eszközt elérhet ezeken a portokon, akár anélkül is, hogy észrevenné.",
-          "changed": "A forrás céljai vagy letiltott bejegyzései időközben megváltoztak. A Slouchcat újraszámolta a javaslatot: ellenőrizze, és erősítse meg újra.",
+          "changed": "A forrás céljai vagy letiltott csatornái időközben megváltoztak. A Slouchcat újraszámolta a javaslatot: ellenőrizze, és erősítse meg újra.",
           "expired": "Egy javaslat {{minutes}} percig és csak egyszer érvényes. A Slouchcat újraszámolta: ellenőrizze, és erősítse meg újra.",
           "done_one": "{{number}} hálózat engedélyezve: „{{name}}”.",
           "done_other": "{{number}} hálózat engedélyezve: „{{name}}”.",
@@ -3682,10 +3682,10 @@
             "limit": "Elérte a forrásonkénti {{max}} cél határát."
           },
           "empty": {
-            "nothing": "Nincs mit javasolni: a forrás egyetlen bejegyzése sem vár engedélyezésre.",
+            "nothing": "Nincs mit javasolni: a forrás egyetlen csatornája sem vár engedélyezésre.",
             "full": "Nincs mit javasolni: a forrásnak már megvan mind a {{max}} célja. Újabb hálózathoz előbb vonjon vissza egy célt, amelyre nincs szüksége.",
             "refused": "Nincs mit javasolni: egyetlen várakozó hálózat sem engedélyezhető egészében. Az okok lent láthatók.",
-            "noNetwork": "Nincs mit javasolni: a várakozó bejegyzéseknek nincs címe. Adja meg kézzel az eszközt."
+            "noNetwork": "Nincs mit javasolni: a várakozó csatornáknak nincs címe. Adja meg kézzel az eszközt."
           }
         }
       },

@@ -3504,31 +3504,31 @@
         "takeNewSingle": "采用新地址",
         "proposal": {
           "title": "允许“{{name}}”的固定目标",
-          "intro": "对于此源中被阻止的条目，Slouchcat 会建议每个只带一个端口的 /28 网段（IPv6 为 /124），绝不建议单个地址，也绝不建议端口范围。计算建议时，Slouchcat 没有建立任何连接。",
+          "intro": "对于此源中被阻止的频道，Slouchcat 会建议每个只带一个端口的 /28 网段（IPv6 为 /124），绝不建议单个地址，也绝不建议端口范围。计算建议时，Slouchcat 没有建立任何连接。",
           "totals": "{{networks}}，{{addresses}}，{{entries}}；之后目标为 {{after}}/{{max}} 个。",
           "networks_other": "{{number}} 个网段",
-          "entries_other": "{{number}} 个条目",
+          "entries_other": "{{number}} 个频道",
           "targetsTitle": "建议的网段",
           "uncoveredTitle": "未涵盖",
-          "uncovered_other": "{{number}} 个条目位于建议未涵盖的网段中。",
-          "withoutNetwork_other": "{{number}} 个条目没有地址（主机名或没有发送方的单播）。这些条目没有建议。",
+          "uncovered_other": "{{number}} 个频道位于建议未涵盖的网段中。",
+          "withoutNetwork_other": "{{number}} 个频道没有地址（主机名或没有发送方的单播）。这些频道没有建议。",
           "uncoveredRows": "网段和原因",
-          "moreRows": "最多显示 {{number}} 个条目最多的网段；所有网段都已计入。",
+          "moreRows": "最多显示 {{number}} 个频道最多的网段；所有网段都已计入。",
           "manualHint": "建议未涵盖的内容，请在“{{panel}}”中手动输入，例如作为单个地址。",
           "manual": "手动输入目标",
           "accept": "接受建议",
           "wideConfirm": "我允许 {{networks}}，共 {{addresses}}，每个网段一个端口。这样，此源的频道列表就可以通过这些端口访问这些网段中的每台设备，即使你没有察觉。",
-          "changed": "在此期间，此源的目标或被阻止的条目已发生变化。Slouchcat 已重新计算建议：请检查后再确认一次。",
+          "changed": "在此期间，此源的目标或被阻止的频道已发生变化。Slouchcat 已重新计算建议：请检查后再确认一次。",
           "expired": "建议的有效期为 {{minutes}} 分钟，且只能使用一次。Slouchcat 已重新计算：请检查后再确认一次。",
           "done_other": "已为“{{name}}”允许 {{number}} 个网段。",
           "reason": {
             "limit": "已达到每个源 {{max}} 个目标的上限。"
           },
           "empty": {
-            "nothing": "没有可建议的内容：此源没有等待允许的条目。",
+            "nothing": "没有可建议的内容：此源没有等待允许的频道。",
             "full": "没有可建议的内容：此源已有全部 {{max}} 个目标。若要添加其他网段，请先撤销一个不需要的目标。",
             "refused": "没有可建议的内容：没有可整体允许的等待中网段。原因见下方。",
-            "noNetwork": "没有可建议的内容：等待中的条目没有地址。请手动输入设备。"
+            "noNetwork": "没有可建议的内容：等待中的频道没有地址。请手动输入设备。"
           }
         }
       },

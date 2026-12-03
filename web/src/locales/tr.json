@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Yeni adresi al",
         "proposal": {
           "title": "“{{name}}” için sabit hedeflere izin ver",
-          "intro": "Slouchcat, bu kaynağın engellenen kayıtları için her biri tek bağlantı noktalı /28 ağları (IPv6 /124) önerir; asla tek bir adres ve asla bir bağlantı noktası aralığı önermez. Öneriyi hesaplamak için Slouchcat hiçbir bağlantı kurmadı.",
+          "intro": "Slouchcat, bu kaynağın engellenen kanalları için her biri tek bağlantı noktalı /28 ağları (IPv6 /124) önerir; asla tek bir adres ve asla bir bağlantı noktası aralığı önermez. Öneriyi hesaplamak için Slouchcat hiçbir bağlantı kurmadı.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; ardından {{after}}/{{max}} hedef.",
           "networks_one": "{{number}} ağ",
           "networks_other": "{{number}} ağ",
-          "entries_one": "{{number}} kayıt",
-          "entries_other": "{{number}} kayıt",
+          "entries_one": "{{number}} kanal",
+          "entries_other": "{{number}} kanal",
           "targetsTitle": "Önerilen ağlar",
           "uncoveredTitle": "Kapsanmayan",
-          "uncovered_one": "{{number}} kayıt, önerinin kapsamadığı bir ağda bulunuyor.",
-          "uncovered_other": "{{number}} kayıt, önerinin kapsamadığı ağlarda bulunuyor.",
-          "withoutNetwork_one": "{{number}} kaydın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunun için öneri yok.",
-          "withoutNetwork_other": "{{number}} kaydın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunlar için öneri yok.",
+          "uncovered_one": "{{number}} kanal, önerinin kapsamadığı bir ağda bulunuyor.",
+          "uncovered_other": "{{number}} kanal, önerinin kapsamadığı ağlarda bulunuyor.",
+          "withoutNetwork_one": "{{number}} kanalın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunun için öneri yok.",
+          "withoutNetwork_other": "{{number}} kanalın adresi yok (bir ana bilgisayar adı veya göndereni olmayan unicast). Bunlar için öneri yok.",
           "uncoveredRows": "Ağlar ve nedenler",
-          "moreRows": "En çok kayda sahip en fazla {{number}} ağ gösterilir; hepsi sayılır.",
+          "moreRows": "En çok kanala sahip en fazla {{number}} ağ gösterilir; hepsi sayılır.",
           "manualHint": "Önerinin kapsamadıklarını “{{panel}}” altında elle girin, örneğin tek tek adresler olarak.",
           "manual": "Hedefleri elle gir",
           "accept": "Öneriyi kabul et",
           "wideConfirm": "Toplam {{addresses}} içeren {{networks}} için, her biri tek bağlantı noktasıyla izin veriyorum. Böylece bu kaynağın kanal listesi, siz fark etmeden bile bu ağlardaki her cihaza bu bağlantı noktalarından erişebilir.",
-          "changed": "Bu arada kaynağın hedefleri veya engellenen kayıtları değişti. Slouchcat öneriyi yeniden hesapladı: kontrol edin ve bir kez daha onaylayın.",
+          "changed": "Bu arada kaynağın hedefleri veya engellenen kanalları değişti. Slouchcat öneriyi yeniden hesapladı: kontrol edin ve bir kez daha onaylayın.",
           "expired": "Bir öneri {{minutes}} dakika ve yalnızca bir kez geçerlidir. Slouchcat öneriyi yeniden hesapladı: kontrol edin ve bir kez daha onaylayın.",
           "done_one": "“{{name}}” için {{number}} ağa izin verildi.",
           "done_other": "“{{name}}” için {{number}} ağa izin verildi.",
@@ -3682,10 +3682,10 @@
             "limit": "Kaynak başına {{max}} hedef sınırına ulaşıldı."
           },
           "empty": {
-            "nothing": "Önerilecek bir şey yok: Bu kaynağın hiçbir kaydı izin beklemiyor.",
+            "nothing": "Önerilecek bir şey yok: Bu kaynağın hiçbir kanalı izin beklemiyor.",
             "full": "Önerilecek bir şey yok: Kaynağın {{max}} hedefinin tümü zaten dolu. Başka bir ağ için önce ihtiyacınız olmayan bir hedefi geri alın.",
             "refused": "Önerilecek bir şey yok: Bekleyen ağların hiçbirine bütün olarak izin verilemez. Nedenler aşağıda.",
-            "noNetwork": "Önerilecek bir şey yok: Bekleyen kayıtların adresi yok. Cihazı elle girin."
+            "noNetwork": "Önerilecek bir şey yok: Bekleyen kanalların adresi yok. Cihazı elle girin."
           }
         }
       },

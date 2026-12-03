@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Bruk ny adresse",
         "proposal": {
           "title": "Tillat faste mål for «{{name}}»",
-          "intro": "For de blokkerte oppføringene i denne kilden foreslår Slouchcat /28-nettverk (IPv6 /124) med én port hver, aldri én enkelt adresse og aldri et portområde. Slouchcat koblet ikke til noe for å beregne forslaget.",
+          "intro": "For de blokkerte kanalene i denne kilden foreslår Slouchcat /28-nettverk (IPv6 /124) med én port hver, aldri én enkelt adresse og aldri et portområde. Slouchcat koblet ikke til noe for å beregne forslaget.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; deretter {{after}} av {{max}} mål.",
           "networks_one": "{{number}} nettverk",
           "networks_other": "{{number}} nettverk",
-          "entries_one": "{{number}} oppføring",
-          "entries_other": "{{number}} oppføringer",
+          "entries_one": "{{number}} kanal",
+          "entries_other": "{{number}} kanaler",
           "targetsTitle": "Foreslåtte nettverk",
           "uncoveredTitle": "Ikke dekket",
-          "uncovered_one": "{{number}} oppføring ligger i et nettverk som forslaget ikke dekker.",
-          "uncovered_other": "{{number}} oppføringer ligger i nettverk som forslaget ikke dekker.",
-          "withoutNetwork_one": "{{number}} oppføring har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for den.",
-          "withoutNetwork_other": "{{number}} oppføringer har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for dem.",
+          "uncovered_one": "{{number}} kanal ligger i et nettverk som forslaget ikke dekker.",
+          "uncovered_other": "{{number}} kanaler ligger i nettverk som forslaget ikke dekker.",
+          "withoutNetwork_one": "{{number}} kanal har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for den.",
+          "withoutNetwork_other": "{{number}} kanaler har ingen adresse (et vertsnavn eller unicast uten avsender). Det finnes ikke noe forslag for dem.",
           "uncoveredRows": "Nettverk og årsaker",
-          "moreRows": "Høyst {{number}} nettverk vises, de med flest oppføringer; alle telles med.",
+          "moreRows": "Høyst {{number}} nettverk vises, de med flest kanaler; alle telles med.",
           "manualHint": "Det forslaget ikke dekker, legger du inn for hånd under «{{panel}}», for eksempel som enkeltadresser.",
           "manual": "Legg inn mål for hånd",
           "accept": "Godta forslaget",
           "wideConfirm": "Jeg tillater {{networks}} med til sammen {{addresses}}, hvert med én port. Kanallisten for denne kilden får da kontakte hver enhet i disse nettverkene på disse portene, også uten at du merker det.",
-          "changed": "Målene eller de blokkerte oppføringene i kilden er endret i mellomtiden. Slouchcat har beregnet forslaget på nytt: Kontroller det og bekreft én gang til.",
+          "changed": "Målene eller de blokkerte kanalene i kilden er endret i mellomtiden. Slouchcat har beregnet forslaget på nytt: Kontroller det og bekreft én gang til.",
           "expired": "Et forslag gjelder i {{minutes}} minutter og bare én gang. Slouchcat har beregnet det på nytt: Kontroller det og bekreft én gang til.",
           "done_one": "{{number}} nettverk tillatt for «{{name}}».",
           "done_other": "{{number}} nettverk tillatt for «{{name}}».",
@@ -3682,10 +3682,10 @@
             "limit": "Grensen på {{max}} mål per kilde er nådd."
           },
           "empty": {
-            "nothing": "Ingenting å foreslå: Ingen oppføring i denne kilden venter på å bli tillatt.",
+            "nothing": "Ingenting å foreslå: Ingen kanal i denne kilden venter på å bli tillatt.",
             "full": "Ingenting å foreslå: Kilden har allerede alle {{max}} målene. For et nytt nettverk må du først trekke tilbake et mål du ikke trenger.",
             "refused": "Ingenting å foreslå: Ingen ventende nettverk kan tillates som helhet. Årsakene står nedenfor.",
-            "noNetwork": "Ingenting å foreslå: De ventende oppføringene har ingen adresse. Legg inn enheten for hånd."
+            "noNetwork": "Ingenting å foreslå: De ventende kanalene har ingen adresse. Legg inn enheten for hånd."
           }
         }
       },

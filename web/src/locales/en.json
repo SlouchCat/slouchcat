@@ -3656,25 +3656,25 @@
         "takeNewSingle": "Take new address",
         "proposal": {
           "title": "Allow fixed targets for «{{name}}»",
-          "intro": "For the blocked entries of this source Slouchcat proposes /28 networks (IPv6 /124) with one port each, never a single address and never a range of ports. Slouchcat made no connection to compute the proposal.",
+          "intro": "For the blocked channels of this source Slouchcat proposes /28 networks (IPv6 /124) with one port each, never a single address and never a range of ports. Slouchcat made no connection to compute the proposal.",
           "totals": "{{networks}}, {{addresses}}, {{entries}}; afterwards {{after}} of {{max}} targets.",
           "networks_one": "{{number}} network",
           "networks_other": "{{number}} networks",
-          "entries_one": "{{number}} entry",
-          "entries_other": "{{number}} entries",
+          "entries_one": "{{number}} channel",
+          "entries_other": "{{number}} channels",
           "targetsTitle": "Proposed networks",
           "uncoveredTitle": "Not covered",
-          "uncovered_one": "{{number}} entry lies in a network the proposal does not cover.",
-          "uncovered_other": "{{number}} entries lie in networks the proposal does not cover.",
-          "withoutNetwork_one": "{{number}} entry has no address (a hostname or unicast without a sender). There is no proposal for it.",
-          "withoutNetwork_other": "{{number}} entries have no address (a hostname or unicast without a sender). There is no proposal for them.",
+          "uncovered_one": "{{number}} channel lies in a network the proposal does not cover.",
+          "uncovered_other": "{{number}} channels lie in networks the proposal does not cover.",
+          "withoutNetwork_one": "{{number}} channel has no address (a hostname or unicast without a sender). There is no proposal for it.",
+          "withoutNetwork_other": "{{number}} channels have no address (a hostname or unicast without a sender). There is no proposal for them.",
           "uncoveredRows": "Networks and reasons",
-          "moreRows": "At most {{number}} networks are shown, those with the most entries; all of them are counted.",
+          "moreRows": "At most {{number}} networks are shown, those with the most channels; all of them are counted.",
           "manualHint": "Enter what the proposal does not cover by hand under «{{panel}}», for example as single addresses.",
           "manual": "Enter targets by hand",
           "accept": "Accept proposal",
           "wideConfirm": "I allow {{networks}} with {{addresses}} in total, each with one port. The channel list of this source may then reach every device in these networks on these ports, even without you noticing.",
-          "changed": "The targets or the blocked entries of the source have changed in the meantime. Slouchcat has computed the proposal again: check it and confirm once more.",
+          "changed": "The targets or the blocked channels of the source have changed in the meantime. Slouchcat has computed the proposal again: check it and confirm once more.",
           "expired": "A proposal is valid for {{minutes}} minutes and only once. Slouchcat has computed it again: check it and confirm once more.",
           "done_one": "{{number}} network allowed for «{{name}}».",
           "done_other": "{{number}} networks allowed for «{{name}}».",
@@ -3682,10 +3682,10 @@
             "limit": "Limit of {{max}} targets per source reached."
           },
           "empty": {
-            "nothing": "Nothing to propose: no entry of this source is waiting to be allowed.",
+            "nothing": "Nothing to propose: no channel of this source is waiting to be allowed.",
             "full": "Nothing to propose: the source already has all {{max}} targets. For another network, first revoke a target you do not need.",
             "refused": "Nothing to propose: no waiting network can be allowed as a whole. The reasons are below.",
-            "noNetwork": "Nothing to propose: the waiting entries have no address. Enter the device by hand."
+            "noNetwork": "Nothing to propose: the waiting channels have no address. Enter the device by hand."
           }
         }
       },
