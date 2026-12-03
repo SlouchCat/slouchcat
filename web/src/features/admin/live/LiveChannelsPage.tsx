@@ -92,6 +92,21 @@ function filterOf(filter: LiveChannelFilter): LiveBulkFilter {
   return rest;
 }
 
+/**
+ * Whether the focus has nowhere to stay after a delete or a merge: on the body, on a removed
+ * element, in the BulkBar that goes with the choice, or in a dialog that is closing (no dialog of
+ * the page is open when this is asked; react-aria keeps a closing one in the document while its
+ * exit animation runs, with the focus inside, and Chromium is still there when the list is back).
+ */
+function focusLost(element: Element | null): boolean {
+  return (
+    element === null ||
+    element === document.body ||
+    !element.isConnected ||
+    element.closest('[role="dialog"], [role="alertdialog"], [data-bulk-bar]') !== null
+  );
+}
+
 /** At most this many channels merge at once (contract `mergeIds`, keep included). */
 const MERGE_MAX = 20;
 
@@ -230,14 +245,13 @@ function ChannelsContent() {
     setTitleTick((tick) => tick + 1);
   };
   // The list reloads before this runs: when the reader has opened something meanwhile (a channel,
-  // another dialog) or the focus stands somewhere, it stays there.
+  // another dialog) or moved the focus to the page, it stays there.
   const editing = search.edit !== undefined;
   const dialogOpen = bulk !== undefined || addingGroup || editing;
   useEffect(() => {
     if (!titlePending.current || merging || deleting) return;
     titlePending.current = false;
-    const lost = document.activeElement === null || document.activeElement === document.body;
-    if (!dialogOpen && lost) titleRef.current?.focus();
+    if (!dialogOpen && focusLost(document.activeElement)) titleRef.current?.focus();
   }, [titleTick, merging, deleting, dialogOpen]);
   const refusedTitle = (result: LiveBulkResult) =>
     t('admin.live.bulk.deleteRefused', {
