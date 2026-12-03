@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiles have it as a favourite; the favourites are lost.",
         "deleteRules_one": "{{count}} recording rule records on this channel; it plans no more appointments afterwards.",
         "deleteRules_other": "{{count}} recording rules record on this channel; they plan no more appointments afterwards.",
+        "deletePlanned": "Planned recordings on this channel are cancelled and the profiles get a notification. Finished recordings are kept.",
         "deleted": "«{{name}}» is deleted.",
         "groups": "Groups of the channel",
         "groupHidden": "hidden from viewers",

@@ -129,6 +129,8 @@ test('duplicates: «Kein Duplikat» and «Zusammenführen …» in four steps @k
   await expect(
     page.getByText('«Testkanal 1» hat jetzt 2 Quellen in dieser Rangfolge.'),
   ).toBeVisible();
+  // The merged suggestion is gone: the focus goes to the h1, not to the end of the document.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sender' })).toBeFocused();
   const merge = calls.find((call) => call.url.startsWith('/channels/merge?'));
   expect(merge?.url).toBe('/channels/merge?confirm=2');
   expect(merge?.body).toMatchObject({ keepId: 1, mergeIds: [2], streamOrder: [102, 101] });

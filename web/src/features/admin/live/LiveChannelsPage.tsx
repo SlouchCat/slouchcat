@@ -198,16 +198,39 @@ function ChannelsContent() {
       else ids.delete(id);
       return { key: choiceKey, ids, all: false };
     });
-  const clearChoice = () => setChoice({ key: choiceKey, ids: new Set(), all: false });
+  const clearChoice = () => {
+    setChoice({ key: choiceKey, ids: new Set(), all: false });
+    setDeleteRefused(undefined);
+  };
   const target: BulkTarget = choice.all ? { filter: bulkFilter } : { ids: [...choice.ids] };
   // The rows read so far (a virtual table reads page by page as it scrolls).
   const loaded = paged.slots.flatMap((row) => (row ? [row.id] : []));
   const allLoadedChosen = loaded.length > 0 && loaded.every((id) => choice.ids.has(id));
   const [bulk, setBulk] = useState<{ action: BulkAction; target: BulkTarget; count: number }>();
   const [merging, setMerging] = useState<Merging>();
-  // «Löschen …» (contract 1.56.0): the question, then what the server refused (has_source).
+  // «Löschen …» (contract 1.56.0): the question, then what the server refused (has_source). The
+  // refusal belongs to the filters like the choice; another filter or «Auswahl aufheben» ends it.
   const [deleting, setDeleting] = useState<{ target: BulkTarget; count: number }>();
-  const [deleteRefused, setDeleteRefused] = useState<LiveBulkResult>();
+  const [refusedState, setDeleteRefused] = useState<{ key: string; result: LiveBulkResult }>();
+  const deleteRefused = refusedState?.key === choiceKey ? refusedState.result : undefined;
+  const refusedRef = useRef<HTMLDivElement>(null);
+  // The refusal takes the focus: it scrolls into view above the BulkBar (scroll-padding).
+  useEffect(() => {
+    if (deleteRefused) refusedRef.current?.focus();
+  }, [deleteRefused]);
+  // After a delete or a merge the chosen rows and the bar are gone: the focus goes to the h1 once
+  // the dialog has closed, not to the end of the document.
+  const titlePending = useRef(false);
+  const [titleTick, setTitleTick] = useState(0);
+  const focusTitleSoon = () => {
+    titlePending.current = true;
+    setTitleTick((tick) => tick + 1);
+  };
+  useEffect(() => {
+    if (!titlePending.current || merging || deleting) return;
+    titlePending.current = false;
+    titleRef.current?.focus();
+  }, [titleTick, merging, deleting]);
   const afterChange = async (text: string) => {
     setMessage(text);
     await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
@@ -468,8 +491,10 @@ function ChannelsContent() {
     onMutate: () => setDeleteRefused(undefined),
     onSuccess: async (result) => {
       // All or nothing: a channel that still has a source deletes none (409 has_source).
+      // The rows show their real state again, so «Löschen …» leaves a choice that no longer fits.
       if (result.refused) {
-        setDeleteRefused(result);
+        setDeleteRefused({ key: choiceKey, result });
+        await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
         return;
       }
       clearChoice();
@@ -479,6 +504,7 @@ function ChannelsContent() {
           number: number.format(result.changed),
         }),
       );
+      focusTitleSoon();
     },
   });
 
@@ -503,7 +529,15 @@ function ChannelsContent() {
     },
     // Only for channels without source or missing ones, as «Sender löschen» in LA-06.
     ...(canDeleteChoice(choice, paged.slots, search.status)
-      ? [{ id: 'delete', label: t('admin.live.bulk.button.delete'), danger: true }]
+      ? [
+          {
+            id: 'delete',
+            label: t('admin.live.bulk.button.delete'),
+            danger: true,
+            // No second question while the first delete runs.
+            disabled: remove.isPending,
+          },
+        ]
       : []),
   ];
   const onBulkAction = (id: string) => {
@@ -613,13 +647,15 @@ function ChannelsContent() {
       )}
       {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
       {deleteRefused && (
-        <BulkErrors
-          result={deleteRefused}
-          title={t('admin.live.bulk.deleteRefused', {
-            count: deleteRefused.errors.length,
-            number: number.format(deleteRefused.errors.length),
-          })}
-        />
+        <div ref={refusedRef} tabIndex={-1} className={styles.refused}>
+          <BulkErrors
+            result={deleteRefused}
+            title={t('admin.live.bulk.deleteRefused', {
+              count: deleteRefused.errors.length,
+              number: number.format(deleteRefused.errors.length),
+            })}
+          />
+        </div>
       )}
       {first.isError && (
         <Notice
@@ -831,6 +867,8 @@ function ChannelsContent() {
         body={t('admin.live.bulk.deleteBody')}
         confirmLabel={t('admin.live.bulk.deleteConfirm')}
         cancelLabel={t('common.cancel')}
+        // Enter twice in the bar must not delete hundreds of channels (Dialog.tsx defaultFocus).
+        defaultFocus="cancel"
         onConfirm={() => {
           if (deleting) remove.mutate(deleting.target);
         }}
@@ -854,6 +892,7 @@ function ChannelsContent() {
           onMerged={async (text) => {
             clearChoice();
             await afterChange(text);
+            focusTitleSoon();
           }}
         />
       )}

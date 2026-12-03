@@ -246,7 +246,8 @@
 }
 
 .stepTitle:focus-visible,
-.focusTitle:focus-visible {
+.focusTitle:focus-visible,
+.refused:focus-visible {
   outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
   outline-offset: var(--sc-focus-ring-offset);
 }

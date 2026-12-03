@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiler har den som favorit; favoritterne går tabt.",
         "deleteRules_one": "{{count}} optagelsesregel optager på denne kanal; den planlægger derefter ikke flere optagelser.",
         "deleteRules_other": "{{count}} optagelsesregler optager på denne kanal; de planlægger derefter ikke flere optagelser.",
+        "deletePlanned": "Planlagte optagelser på denne kanal annulleres, og profilerne får en besked. Færdige optagelser bevares.",
         "deleted": "»{{name}}« er slettet.",
         "groups": "Kanalens grupper",
         "groupHidden": "skjult for seerne",

@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
         "deleteRules_one": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután nem ütemez több időpontot.",
         "deleteRules_other": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután egyik sem ütemez több időpontot.",
+        "deletePlanned": "Az ezen a csatornán ütemezett felvételek törlődnek, és a profilok értesítést kapnak. A kész felvételek megmaradnak.",
         "deleted": "„{{name}}” törölve.",
         "groups": "A csatorna csoportjai",
         "groupHidden": "rejtve a nézők elől",

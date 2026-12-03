@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiililla se on suosikkina; suosikit menetetään.",
         "deleteRules_one": "{{count}} tallennussääntö tallentaa tältä kanavalta; sen jälkeen se ei enää ajasta tallennuksia.",
         "deleteRules_other": "{{count}} tallennussääntöä tallentaa tältä kanavalta; sen jälkeen ne eivät enää ajasta tallennuksia.",
+        "deletePlanned": "Tälle kanavalle ajastetut tallennukset perutaan, ja profiilit saavat ilmoituksen. Valmiit tallenteet säilyvät.",
         "deleted": "”{{name}}” on poistettu.",
         "groups": "Kanavan ryhmät",
         "groupHidden": "piilotettu katsojilta",

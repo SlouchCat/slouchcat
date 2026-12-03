@@ -245,6 +245,8 @@ test('on a phone the BulkBar holds its actions in one menu @keyboard', async ({ 
 });
 
 test('«Löschen …» deletes every channel without source at once @keyboard', async ({ page }) => {
+  // 1440 × 900: the sticky BulkBar must not cover the refusal (design review L2).
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Tenth addendum to question 37 (contract 1.56.0): the filter «Ohne Quelle», «Alle … Treffer
   // auswählen», «Löschen …» with its question; all or nothing, a channel with a source is named.
   const ORPHANS = 250;
@@ -325,26 +327,41 @@ test('«Löschen …» deletes every channel without source at once @keyboard', 
   await expectFocusOn(page, remove);
   expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(0);
 
-  // Enter confirms («Löschen» has the focus); the server refuses all of it for one channel.
+  // The question opens with the focus on «Abbrechen»: Enter twice deletes nothing. Tab, then Enter
+  // confirms; the server refuses all of it for one channel.
+  const lists = () => calls.filter((call) => call.url.startsWith('/channels?')).length;
   await page.keyboard.press('Enter');
   await expect(question).toBeVisible();
+  await expectFocusOn(page, question.getByRole('button', { name: 'Abbrechen' }));
+  await page.keyboard.press('Tab');
   await expectFocusOn(page, question.getByRole('button', { name: 'Löschen', exact: true }));
+  const before = lists();
   await page.keyboard.press('Enter');
   await expect(question).toHaveCount(0);
-  await expect(page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.')).toBeVisible();
+  // The refusal takes the focus, stands above the bar, and the list is read anew.
+  const refusal = page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.');
+  await expect(refusal).toBeVisible();
   await expect(page.getByText('Testkanal 7: hat noch eine Quelle.')).toBeVisible();
+  const notice = page.locator(':focus');
+  await expect(notice).toContainText('Testkanal 7: hat noch eine Quelle.');
+  await expectVisibleFocus(page);
+  const noticeBox = await notice.boundingBox();
+  const barBox = await bar.boundingBox();
+  expect((noticeBox?.y ?? 0) + (noticeBox?.height ?? 0)).toBeLessThanOrEqual(barBox?.y ?? 0);
+  await expect.poll(lists).toBeGreaterThan(before);
   expect(calls.filter((call) => call.url === '/channels/bulk').at(-1)?.body).toEqual({
     filter: { status: ['no_source'] },
     action: 'delete',
     sort: 'number',
   });
 
-  // Again: every channel goes, the page says how many, the choice is gone.
+  // Again: every channel goes, the page says how many, the choice is gone, the focus on the h1.
   await remove.press('Enter');
   await question.getByRole('button', { name: 'Löschen', exact: true }).press('Enter');
   await expect(page.getByText('250 Sender gelöscht.')).toBeVisible();
-  await expect(page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.')).toHaveCount(0);
+  await expect(refusal).toHaveCount(0);
   await expect(bar).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Sender' })).toBeFocused();
   expect(calls.filter((call) => call.url === '/channels/bulk')).toHaveLength(2);
   await resetFocus(page);
   await expectNoFocusTrap(page, 140);

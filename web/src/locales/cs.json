@@ -3458,6 +3458,7 @@
         "deleteRules_few": "{{count}} pravidla nahrávání nahrávají na tomto kanálu; poté už nenaplánují žádné termíny.",
         "deleteRules_many": "{{count}} pravidla nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
         "deleteRules_other": "{{count}} pravidel nahrávání nahrává na tomto kanálu; poté už nenaplánují žádné termíny.",
+        "deletePlanned": "Naplánovaná nahrávání na tomto kanálu se zruší a profily dostanou upozornění. Hotové nahrávky zůstanou zachovány.",
         "deleted": "„{{name}}“ je smazán.",
         "groups": "Skupiny kanálu",
         "groupHidden": "skryto před diváky",

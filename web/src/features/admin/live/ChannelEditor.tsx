@@ -867,6 +867,8 @@ function EditorForm({
         body={[
           t('admin.live.editor.deleteBody', { count: favorites }),
           ...(rules ? [t('admin.live.editor.deleteRules', { count: rules })] : []),
+          // The same consequences as «Löschen …» of LA-05 (DR-16): planned recordings end.
+          t('admin.live.editor.deletePlanned'),
         ].join(' ')}
         confirmLabel={t('admin.live.editor.delete')}
         cancelLabel={t('common.cancel')}

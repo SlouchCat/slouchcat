@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profielen hebben hem als favoriet; de favorieten gaan verloren.",
         "deleteRules_one": "{{count}} opnameregel neemt op deze zender op; daarna plant die geen opnamen meer.",
         "deleteRules_other": "{{count}} opnameregels nemen op deze zender op; daarna plannen ze geen opnamen meer.",
+        "deletePlanned": "Geplande opnamen op deze zender worden geannuleerd en de profielen krijgen een melding. Voltooide opnamen blijven bewaard.",
         "deleted": "“{{name}}” is verwijderd.",
         "groups": "Groepen van de zender",
         "groupHidden": "verborgen voor kijkers",

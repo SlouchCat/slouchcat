@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profilde favori olarak kayıtlı; favoriler kaybolur.",
         "deleteRules_one": "{{count}} kayıt kuralı bu kanaldan kayıt yapıyor; bundan sonra başka kayıt planlamaz.",
         "deleteRules_other": "{{count}} kayıt kuralı bu kanaldan kayıt yapıyor; bunlar bundan sonra başka kayıt planlamaz.",
+        "deletePlanned": "Bu kanaldaki planlı kayıtlar iptal edilir ve profillere bildirim gider. Tamamlanmış kayıtlar korunur.",
         "deleted": "“{{name}}” silindi.",
         "groups": "Kanalın grupları",
         "groupHidden": "izleyicilerden gizli",

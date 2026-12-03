@@ -3086,6 +3086,7 @@
         "deleteTitle": "채널 “{{name}}”을(를) 삭제할까요?",
         "deleteBody_other": "프로필 {{count}}개가 즐겨찾기에 추가했어요. 즐겨찾기가 사라져요.",
         "deleteRules_other": "녹화 규칙 {{count}}개가 이 채널에서 녹화하고 있어요. 삭제하면 이 규칙들은 더 이상 예약을 만들지 않아요.",
+        "deletePlanned": "이 채널의 예약된 녹화는 취소되고 프로필에 알림이 가요. 완료된 녹화는 남아 있어요.",
         "deleted": "“{{name}}”을(를) 삭제했어요.",
         "groups": "채널의 그룹",
         "groupHidden": "시청자에게 숨김",

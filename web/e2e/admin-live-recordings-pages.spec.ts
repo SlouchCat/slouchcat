@@ -501,7 +501,7 @@ test('LA-06: «Nutzung» and the question before deleting count the recording ru
   await page.keyboard.press('Enter');
   const ask = page.getByRole('alertdialog', { name: 'Sender «Testkanal 1» löschen?' });
   await expect(ask).toContainText(
-    '3 Profile haben ihn als Favoriten; die Favoriten gehen verloren. 2 Aufnahmeregeln nehmen auf diesem Sender auf; sie planen danach keine Termine mehr.',
+    '3 Profile haben ihn als Favoriten; die Favoriten gehen verloren. 2 Aufnahmeregeln nehmen auf diesem Sender auf; sie planen danach keine Termine mehr. Geplante Aufnahmen auf diesem Sender werden abgesagt, und die Profile bekommen eine Meldung. Fertige Aufnahmen bleiben erhalten.',
   );
   await expect(ask).not.toContainText(TITLE);
   await page.keyboard.press('Escape');

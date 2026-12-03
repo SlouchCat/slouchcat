@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} Profile haben ihn als Favoriten; die Favoriten gehen verloren.",
         "deleteRules_one": "{{count}} Aufnahmeregel nimmt auf diesem Sender auf; sie plant danach keine Termine mehr.",
         "deleteRules_other": "{{count}} Aufnahmeregeln nehmen auf diesem Sender auf; sie planen danach keine Termine mehr.",
+        "deletePlanned": "Geplante Aufnahmen auf diesem Sender werden abgesagt, und die Profile bekommen eine Meldung. Fertige Aufnahmen bleiben erhalten.",
         "deleted": "«{{name}}» ist gelöscht.",
         "groups": "Gruppen des Senders",
         "groupHidden": "für Zuschauer ausgeblendet",

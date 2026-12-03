@@ -3458,6 +3458,7 @@
         "deleteRules_few": "{{count}} reguły nagrywania nagrywają na tym kanale; potem nie zaplanują już żadnych terminów.",
         "deleteRules_many": "{{count}} reguł nagrywania nagrywa na tym kanale; potem nie zaplanują już żadnych terminów.",
         "deleteRules_other": "{{count}} reguły nagrywania nagrywa na tym kanale; potem nie zaplanują już żadnych terminów.",
+        "deletePlanned": "Zaplanowane nagrania na tym kanale zostaną anulowane, a profile dostaną powiadomienie. Gotowe nagrania pozostaną.",
         "deleted": "Usunięto „{{name}}”.",
         "groups": "Grupy kanału",
         "groupHidden": "ukryta przed widzami",

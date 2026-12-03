@@ -3334,6 +3334,7 @@
         "deleteRules_one": "{{count}} règle d’enregistrement utilise cette chaîne ; elle ne prévoira ensuite plus aucune programmation.",
         "deleteRules_many": "{{count}} de règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
         "deleteRules_other": "{{count}} règles d’enregistrement utilisent cette chaîne ; elles ne prévoiront ensuite plus aucune programmation.",
+        "deletePlanned": "Les enregistrements programmés sur cette chaîne sont annulés et les profils reçoivent une notification. Les enregistrements terminés sont conservés.",
         "deleted": "Chaîne « {{name}} » supprimée.",
         "groups": "Groupes de la chaîne",
         "groupHidden": "masqué pour les spectateurs",

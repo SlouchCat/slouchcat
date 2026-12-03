@@ -3334,6 +3334,7 @@
         "deleteRules_one": "{{count}} regra de gravação grava neste canal; depois disso, ela não cria mais agendamentos.",
         "deleteRules_many": "{{count}} de regras de gravação gravam neste canal; depois disso, elas não criam mais agendamentos.",
         "deleteRules_other": "{{count}} regras de gravação gravam neste canal; depois disso, elas não criam mais agendamentos.",
+        "deletePlanned": "As gravações agendadas neste canal são canceladas e os perfis recebem um aviso. As gravações concluídas são mantidas.",
         "deleted": "“{{name}}” foi excluído.",
         "groups": "Grupos do canal",
         "groupHidden": "oculto para os espectadores",

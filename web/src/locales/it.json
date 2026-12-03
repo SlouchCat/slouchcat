@@ -3334,6 +3334,7 @@
         "deleteRules_one": "{{count}} regola di registrazione registra su questo canale; dopo non pianificherà più appuntamenti.",
         "deleteRules_many": "{{count}} di regole di registrazione registrano su questo canale; dopo non pianificheranno più appuntamenti.",
         "deleteRules_other": "{{count}} regole di registrazione registrano su questo canale; dopo non pianificheranno più appuntamenti.",
+        "deletePlanned": "Le registrazioni pianificate su questo canale vengono annullate e i profili ricevono un avviso. Le registrazioni concluse restano.",
         "deleted": "«{{name}}» è stato eliminato.",
         "groups": "Gruppi del canale",
         "groupHidden": "nascosto agli spettatori",

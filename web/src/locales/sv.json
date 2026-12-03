@@ -3210,6 +3210,7 @@
         "deleteBody_other": "{{count}} profiler har den som favorit; favoriterna försvinner.",
         "deleteRules_one": "{{count}} inspelningsregel spelar in på den här kanalen; den planerar sedan inga fler inspelningar.",
         "deleteRules_other": "{{count}} inspelningsregler spelar in på den här kanalen; de planerar sedan inga fler inspelningar.",
+        "deletePlanned": "Planerade inspelningar på den här kanalen avbryts och profilerna får ett meddelande. Färdiga inspelningar finns kvar.",
         "deleted": "”{{name}}” har tagits bort.",
         "groups": "Kanalens grupper",
         "groupHidden": "dold för tittarna",

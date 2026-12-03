@@ -3086,6 +3086,7 @@
         "deleteTitle": "要删除频道“{{name}}”吗？",
         "deleteBody_other": "{{count}} 个个人资料收藏了该频道；这些收藏将会丢失。",
         "deleteRules_other": "有 {{count}} 条录制规则在此频道上录制；删除后，这些规则将不再安排预约。",
+        "deletePlanned": "此频道上的预约录制会被取消，相关个人资料会收到通知。已完成的录制会保留。",
         "deleted": "已删除“{{name}}”。",
         "groups": "频道的分组",
         "groupHidden": "对观众隐藏",

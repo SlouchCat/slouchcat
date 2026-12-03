@@ -612,9 +612,11 @@ ausgewählt ist.
 Entfernen einer Quelle behalten wurden: Filter «Ohne Quelle», «Alle 412 Treffer auswählen», «Löschen …». `ConfirmDialog`
 danger: «412 Sender löschen?» «Favoriten dieser Sender gehen verloren. Geplante Aufnahmen auf ihnen werden abgesagt, und
 die Profile bekommen eine Meldung; Aufnahmeregeln planen auf ihnen keine Termine mehr. Fertige Aufnahmen bleiben
-erhalten.» [Abbrechen] [Löschen]. Danach «412 Sender gelöscht.», die Auswahl ist aufgehoben. Hat einer der Sender
-inzwischen wieder eine Quelle, wird keiner gelöscht; über der Tabelle steht «Nichts gelöscht: 1 Sender hat noch eine
-Quelle.» mit dem Sender. Die Wahl «Behalten» beim Entfernen einer Quelle (LA-02) bleibt die Vorgabe. **Auslegung der
+erhalten.» [Abbrechen] [Löschen]; der Fokus steht beim Öffnen auf «Abbrechen», damit zweimal Enter nichts löscht.
+Danach «412 Sender gelöscht.», die Auswahl ist aufgehoben, der Fokus geht auf die Überschrift (wie nach
+«Zusammenführen»). Hat einer der Sender inzwischen wieder eine Quelle, wird keiner gelöscht; über der Tabelle steht
+«Nichts gelöscht: 1 Sender hat noch eine Quelle.» mit dem Sender, der Hinweis bekommt den Fokus und steht über der
+Leiste, und die Tabelle liest ihre Zeilen neu. Die Wahl «Behalten» beim Entfernen einer Quelle (LA-02) bleibt die Vorgabe. **Auslegung der
 Bau-Session:** Die Aktion steht nur in der Leiste, wenn jeder gewählte Sender «Ohne Quelle» oder «Verschwunden» ist oder
 alle Treffer unter einem dieser beiden Filter gewählt sind (sonst fehlt sie, statt ausgegraut zu stehen); sie steht in
 der Gefahrfarbe, im Menü unter «Gefahr». Die Rückfrage nennt die Folgen ohne Zahlen, weil die Zeilen der Tabelle keine
@@ -675,7 +677,9 @@ Fuss: «Abbrechen», «Speichern»; Befehl **«Sofort beenden …»** (nur, wenn
 `ConfirmDialog` danger: «Alles Laufende auf SRF zwei sofort beenden? 1 Zuschauer sieht ‹Sender nicht
 verfügbar›, 2 Aufnahmen enden als ‹unvollständig, Sender deaktiviert›.» [Abbrechen] [Sofort beenden]; der
 Sender wird dabei deaktiviert; `04` T-29); Gefahr-Link «Sender löschen» (nur bei Sendern ohne Quelle oder
-verschwundenen; `ConfirmDialog` mit Favoriten und Planungen wie in LA-02).
+verschwundenen; `ConfirmDialog` mit Favoriten und Planungen wie in LA-02; seit Vertrag 1.56.0 nennt die Rückfrage wie
+«Löschen …» in LA-05 auch, dass geplante Aufnahmen abgesagt werden, die Profile eine Meldung bekommen und fertige
+Aufnahmen bleiben).
 
 ### 3.7 LA-07 Duplikate und Zusammenführen
 

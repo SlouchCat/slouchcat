@@ -3334,6 +3334,7 @@
         "deleteRules_one": "{{count}} regla de grabación graba en este canal; después ya no programará más grabaciones.",
         "deleteRules_many": "{{count}} de reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
         "deleteRules_other": "{{count}} reglas de grabación graban en este canal; después ya no programarán más grabaciones.",
+        "deletePlanned": "Las grabaciones programadas en este canal se cancelan y los perfiles reciben un aviso. Las grabaciones terminadas se conservan.",
         "deleted": "Canal «{{name}}» eliminado.",
         "groups": "Grupos del canal",
         "groupHidden": "oculto para los espectadores",

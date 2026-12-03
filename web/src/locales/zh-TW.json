@@ -3086,6 +3086,7 @@
         "deleteTitle": "要刪除頻道「{{name}}」嗎？",
         "deleteBody_other": "{{count}} 個個人資料收藏了這個頻道；這些收藏將會遺失。",
         "deleteRules_other": "有 {{count}} 條錄製規則在這個頻道上錄製；刪除後，這些規則將不再建立排程。",
+        "deletePlanned": "這個頻道上的預約錄製會被取消，相關個人資料會收到通知。已完成的錄製會保留。",
         "deleted": "已刪除「{{name}}」。",
         "groups": "頻道的群組",
         "groupHidden": "對觀眾隱藏",
