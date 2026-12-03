@@ -832,6 +832,8 @@ func (t *tune) guard(out *output, fn func() error) {
 // same input and a discontinuity in the output; a new section decides again and runs on when the
 // path stays a transcode. Handovers are outside the restart budget of the session (addendum
 // «Neustart-Budget» of 3 December 2026), but more than HandoversPer in RestartWindow end the tune.
+// A run that copies the video and fails before its first output tries once more with the full
+// analysis (tryFullProbe).
 func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarget, out *hub.Hub) error {
 	var al mpegts.Aligner
 	var recent []time.Time // the handovers of this output in the last RestartWindow
@@ -851,6 +853,7 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 			}
 		}()
 		var werr error
+		wrote := false
 		bi, fromBuffer := in.(*bufferInput)
 		if fromBuffer {
 			bi.rebase() // a new run starts its clock anew
@@ -858,6 +861,7 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 		for {
 			n, err := p.Read(buf)
 			if n > 0 {
+				wrote = true
 				if pkts = al.Align(pkts[:0], buf[:n]); len(pkts) > 0 {
 					at := t.s.now()
 					if fromBuffer {
@@ -874,7 +878,7 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 				break
 			}
 		}
-		_ = p.Wait()
+		runErr := p.Wait()
 		close(stopped)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -888,6 +892,12 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 			}
 		}
 		reason := p.Reason()
+		if tryFullProbe(target, reason, wrote, runErr) {
+			target.FullProbe = true
+			in.Again()
+			t.s.log.Info("live ffmpeg tries again with the full analysis", "session", t.ss.id, "tune", t.seq, "err", runErr)
+			continue
+		}
 		switch {
 		case errors.Is(reason, transcode.ErrNewSection):
 			d := t.decide()
@@ -919,6 +929,14 @@ func (t *tune) pump(ctx context.Context, in pumpInput, target transcode.LiveTarg
 		al.Reset()
 		out.Discontinuity()
 	}
+}
+
+// tryFullProbe reports whether a run that copies the video and analyzed little, and that failed
+// before its first output, gets one more try with the full analysis: a sound track that starts
+// late is not in the first 32 KiB (05 5.1 row 7).
+func tryFullProbe(t transcode.LiveTarget, reason error, wrote bool, runErr error) bool {
+	var ce *transcode.ContainmentError
+	return runErr != nil && reason == nil && !wrote && t.VideoCopy && !t.FullProbe && !errors.As(runErr, &ce)
 }
 
 // reserveTranscode gives the session of tune t cost units (the reservation belongs to the session

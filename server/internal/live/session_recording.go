@@ -1025,7 +1025,8 @@ func (rp *recPlay) pump(ctx context.Context, in *recInput, target transcode.Live
 	buf := make([]byte, 64<<10)
 	var pkts []byte
 	for {
-		in.rebase() // before the run: its input reads from another goroutine
+		in.rebase()             // before the run: its input reads from another goroutine
+		target.FullProbe = true // the parts are on disk: the whole analysis waits for nothing
 		p, err := rp.s.tc.Start(rp.ss.id, target, in)
 		if err != nil {
 			return err

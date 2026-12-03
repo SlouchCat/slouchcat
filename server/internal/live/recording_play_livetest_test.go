@@ -488,6 +488,11 @@ func TestRecordingPlayTranscode(t *testing.T) {
 	if len(targets) < 2 || targets[0].Video.Height != 720 || targets[len(targets)-1].Video.Height != 1080 {
 		t.Fatalf("targets of the runs %+v, want a new decision for the second part", targets)
 	}
+	for i, tg := range targets {
+		if !tg.FullProbe {
+			t.Fatalf("run %d analyzes little, but a recording is on disk: the whole analysis waits for nothing", i)
+		}
+	}
 	if hb, err := v.beat(true); err != nil || hb.State != model.LiveStateRecordingDone {
 		t.Fatalf("heartbeat %+v, %v", hb, err)
 	}

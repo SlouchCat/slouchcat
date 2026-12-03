@@ -73,10 +73,21 @@ type fakeTC struct {
 	peak    int
 	// stopDelay is how long Stop of a process takes (a real ffmpeg takes up to 2 s).
 	stopDelay time.Duration
+	// failCopy makes a run that copies the video read its first chunk and fail without output:
+	// failSmall only with the small analysis, failAll always (a sound track that starts late).
+	failCopy int
+	// firsts is the PID of the first packet each run of a session read.
+	firsts map[string][]uint16
 }
 
+const (
+	failSmall = 1
+	failAll   = 2
+)
+
 func newFakeTC() *fakeTC {
-	return &fakeTC{running: map[*fakeProc]struct{}{}, started: map[string]int{}, targets: map[string][]transcode.LiveTarget{}}
+	return &fakeTC{running: map[*fakeProc]struct{}{}, started: map[string]int{}, targets: map[string][]transcode.LiveTarget{},
+		firsts: map[string][]uint16{}}
 }
 
 func (f *fakeTC) Available() bool { return true }
@@ -105,6 +116,7 @@ func (f *fakeTC) Start(owner string, t transcode.LiveTarget, in transcode.LiveIn
 	f.started[owner]++
 	f.targets[owner] = append(f.targets[owner], t)
 	f.peak = max(f.peak, len(f.running))
+	fail := t.VideoCopy && (f.failCopy == failAll || f.failCopy == failSmall && !t.FullProbe)
 	f.mu.Unlock()
 	go func() {
 		defer close(p.done)
@@ -113,8 +125,18 @@ func (f *fakeTC) Start(owner string, t transcode.LiveTarget, in transcode.LiveIn
 			delete(f.running, p)
 			f.mu.Unlock()
 		}()
-		for {
+		for first := true; ; first = false {
 			b, err := in.Next(ctx, false)
+			if first && err == nil && len(b) >= mpegts.PacketSize {
+				f.mu.Lock()
+				f.firsts[owner] = append(f.firsts[owner], mpegts.PID(b))
+				f.mu.Unlock()
+			}
+			if fail && err == nil {
+				p.err = errors.New("live ffmpeg exit 234")
+				_ = pw.Close()
+				return
+			}
 			if err != nil {
 				var ho *transcode.HandoverError
 				if errors.As(err, &ho) {
@@ -162,10 +184,11 @@ type fakeProc struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	reason error
+	err    error
 }
 
 func (p *fakeProc) Read(b []byte) (int, error) { return p.r.Read(b) }
-func (p *fakeProc) Wait() error                { <-p.done; return nil }
+func (p *fakeProc) Wait() error                { <-p.done; return p.err }
 func (p *fakeProc) Reason() error              { <-p.done; return p.reason }
 func (p *fakeProc) Stop() {
 	p.f.mu.Lock()

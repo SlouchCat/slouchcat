@@ -59,6 +59,11 @@ func NewHubInput(r *hub.Reader, drop ...uint16) *HubInput {
 // SetDrop replaces the dropped streams (after a new section, before the next run).
 func (h *HubInput) SetDrop(drop ...uint16) { h.filter = mpegts.NewFilter(drop...) }
 
+// Again starts the next run with the tables of the stream and reads on from there: the second try
+// of a run that ended before its first output. A run that copies the video drops the picture up to
+// the next keyframe.
+func (h *HubInput) Again() { h.resume = true }
+
 // Next implements LiveInput.
 func (h *HubInput) Next(ctx context.Context, cut bool) ([]byte, error) {
 	h.out = h.out[:0]

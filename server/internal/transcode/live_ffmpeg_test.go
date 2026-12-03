@@ -480,6 +480,29 @@ func TestLiveAudioTranscodeStartsWithTheSmallProbe(t *testing.T) {
 	}
 }
 
+// A sound track the 32 KiB do not name (here AAC in LATM where the stored parameters say AAC):
+// the run with the small analysis ends before its first output, which is what the pump tries once
+// more; the run with FullProbe plays the sound.
+func TestLiveFullProbeFindsWhatTheSmallMissed(t *testing.T) {
+	r := newLiveRig(t)
+	ts := r.makeTS("hd-latm-late", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25", "-f", "lavfi", "-i",
+		"sine=frequency=440:sample_rate=48000", "-t", "4", "-c:v", "libx264", "-preset", "ultrafast", "-x264opts", "nal-hrd=cbr",
+		"-b:v", "10M", "-minrate", "10M", "-maxrate", "10M", "-bufsize", "2M", "-g", "25", "-pix_fmt", "yuv420p",
+		"-c:a", "aac", "-b:a", "128k", "-mpegts_flags", "latm")
+	target := LiveTarget{VideoPID: 0x100, Video: LiveVideo{Codec: "h264", Width: 1920, Height: 1080}, VideoCopy: true,
+		AudioPID: 0x101, AudioCodec: "aac"}
+	p, out := r.run("SMALLMISS", target, &bytesInput{data: ts})
+	if got := <-out; len(got) != 0 || p.Wait() == nil || p.Reason() != nil {
+		t.Fatalf("small analysis: %d bytes, %v, reason %v; want an error before the first output", len(got), p.Wait(), p.Reason())
+	}
+	target.FullProbe = true
+	p, out = r.run("FULLPROBE", target, &bytesInput{data: ts})
+	video, audio := r.spans(r.result(p, out))
+	if video[1]-video[0] < 3 || audio[1]-audio[0] < 3 {
+		t.Fatalf("full analysis: video %.3f to %.3f s, sound %.3f to %.3f s", video[0], video[1], audio[0], audio[1])
+	}
+}
+
 // AK-L-069: audio transcode keeps the video bit for bit, the sound becomes AAC; it costs 0.25.
 func TestLiveAudioTranscodeKeepsTheVideo(t *testing.T) {
 	r := newLiveRig(t)

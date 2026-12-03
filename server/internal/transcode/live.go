@@ -502,6 +502,10 @@ type LiveTarget struct {
 	AudioCodec    string // source codec, mpegts names
 	AudioCopy     bool
 	AudioChannels int
+	// FullProbe analyzes as much as a run that encodes the picture (liveProbeBytes) also when the
+	// video is copied: the second try of a run that ended before its first output, and a run that
+	// reads a recording from disk, where the analysis waits for nothing.
+	FullProbe bool
 }
 
 // Fixed lists of the live argument lists (security 6.1).
@@ -612,9 +616,9 @@ func liveArgs(caps Capabilities, t LiveTarget) ([]string, error) {
 	// most, so a run starts without waiting five (04 7.5, Fall 4 of the benchmark). With the video
 	// copied it probes 32 KiB (05 5.1 row 7: small analysis values), but not for AAC in LATM: the
 	// demuxer names that codec only after more data (measured with ffmpeg 6.1: 256 KiB) and the run
-	// would fail.
+	// would fail. FullProbe takes the whole analysis.
 	probe, analyze := liveProbeBytes, 1_000_000
-	if t.VideoCopy && t.AudioCodec != "aac_latm" {
+	if t.VideoCopy && !t.FullProbe && t.AudioCodec != "aac_latm" {
 		probe, analyze = liveCopyProbeBytes, liveCopyAnalyze
 	}
 	args = append(args, "-probesize", strconv.Itoa(probe), "-analyzeduration", strconv.Itoa(analyze),

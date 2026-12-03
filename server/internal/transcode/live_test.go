@@ -286,6 +286,8 @@ func TestLiveArgsProbeLittleForAnAudioTranscode(t *testing.T) {
 		{"aac_latm", LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "aac_latm"}, liveProbeBytes},
 		{"video transcode", LiveTarget{VideoPID: 0x100, Video: video, Width: 1280, Height: 720, VideoBitrate: 4_000_000,
 			AudioPID: 0x101, AudioCodec: "mp2"}, liveProbeBytes},
+		{"full probe", LiveTarget{VideoPID: 0x100, Video: video, VideoCopy: true, AudioPID: 0x101, AudioCodec: "mp2",
+			FullProbe: true}, liveProbeBytes},
 	} {
 		args, err := liveArgs(Capabilities{Backend: BackendSoftware}, tc.target)
 		if err != nil {

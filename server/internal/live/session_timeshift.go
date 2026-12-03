@@ -674,6 +674,8 @@ func (t *tune) ahead(o *output) int {
 type pumpInput interface {
 	transcode.LiveInput
 	SetDrop(drop ...uint16)
+	// Again starts the next run with the tables of the stream and reads on (tryFullProbe).
+	Again()
 }
 
 // bufferInput is the LiveInput of a transcode that reads the session buffer from an entry on: the
@@ -691,6 +693,7 @@ type bufferInput struct {
 	data    []byte
 	pending []byte
 	resume  bool
+	again   bool // the next chunk gets the tables of the stream before it (Again)
 	wrapped bool
 	clock   transcode.SourceClock
 	mu      sync.Mutex
@@ -710,6 +713,10 @@ func newBufferInput(t *tune, out *output, b *timeshift.Buffer, c *timeshift.Curs
 
 // SetDrop implements pumpInput.
 func (in *bufferInput) SetDrop(drop ...uint16) { in.filter = mpegts.NewFilter(drop...) }
+
+// Again implements pumpInput. A run that copies the video drops the picture up to the next
+// keyframe.
+func (in *bufferInput) Again() { in.again = true }
 
 // Next implements transcode.LiveInput.
 func (in *bufferInput) Next(ctx context.Context, cut bool) ([]byte, error) {
@@ -745,6 +752,12 @@ func (in *bufferInput) Next(ctx context.Context, cut bool) ([]byte, error) {
 		data = ch.Data
 	}
 	in.data = in.data[:0]
+	if tb := in.an.Tables(); in.again && tb != nil {
+		for i := 0; i+mpegts.PacketSize <= len(tb.Packets); i += mpegts.PacketSize {
+			in.data = in.filter.Filter(in.data, tb.Packets[i:i+mpegts.PacketSize])
+		}
+	}
+	in.again = false
 	for i := 0; i+mpegts.PacketSize <= len(data); i += mpegts.PacketSize {
 		pkt := data[i : i+mpegts.PacketSize]
 		if h, err := in.an.Feed(pkt); err == nil && in.clock.Wrapped(in.an, h) {
