@@ -23,13 +23,32 @@ type HubInput struct {
 	pending []byte // a chunk kept for the next run (starts at an entry point), nil = none
 	resume  bool   // the next Next starts a run: tables first, then pending
 	wrapped bool   // the source clock wrapped: hand over at the next entry point
-	lastPCR int64
-	havePCR bool
+	clock   SourceClock
 }
 
-// pcrWrap is how far the clock must fall to count as a wrap of the 33-bit counter rather than a
-// jump back (half the range: 13.25 hours).
-const pcrWrap = 1 << 32
+// pcrWrapEdge is how close to the ends of the 33-bit range the program clock must be on both
+// sides of a wrap: the last PCR at most this far below 2³³, the next one below it (ten minutes).
+const pcrWrapEdge = 10 * 60 * mpegts.ClockRate
+
+// SourceClock follows the PCR of the program's PCR PID and notices a wrap of the 33-bit source
+// clock (04 7.5 point 1): the last PCR near 2³³, the next one near 0. A PCR of another PID, or any
+// other fall (a jump of the source, which the hub marks as a discontinuity), is no wrap.
+type SourceClock struct {
+	last int64
+	have bool
+}
+
+// Wrapped takes the header of the packet the analyzer an was just fed and reports whether the
+// clock wrapped before it.
+func (c *SourceClock) Wrapped(an *mpegts.Analyzer, h mpegts.Header) bool {
+	p, ok := an.Program()
+	if !ok || !h.HasPCR || h.PID != p.PCRPID {
+		return false
+	}
+	wrapped := c.have && c.last >= 1<<33-pcrWrapEdge && h.PCR < pcrWrapEdge
+	c.last, c.have = h.PCR, true
+	return wrapped
+}
 
 // NewHubInput reads r and drops the elementary streams on drop. The reader stays the caller's.
 func NewHubInput(r *hub.Reader, drop ...uint16) *HubInput {
@@ -75,12 +94,8 @@ func (h *HubInput) Next(ctx context.Context, cut bool) ([]byte, error) {
 	}
 	for i := 0; i+mpegts.PacketSize <= len(data); i += mpegts.PacketSize {
 		pkt := data[i : i+mpegts.PacketSize]
-		hd, err := h.an.Feed(pkt)
-		if err == nil && hd.HasPCR {
-			if h.havePCR && hd.PCR < h.lastPCR-pcrWrap {
-				h.wrapped = true
-			}
-			h.lastPCR, h.havePCR = hd.PCR, true
+		if hd, err := h.an.Feed(pkt); err == nil && h.clock.Wrapped(h.an, hd) {
+			h.wrapped = true
 		}
 		h.out = h.filter.Filter(h.out, pkt)
 	}

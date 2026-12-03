@@ -686,13 +686,13 @@ type bufferInput struct {
 	b       *timeshift.Buffer
 	c       *timeshift.Cursor
 	filter  *mpegts.Filter
+	an      *mpegts.Analyzer // the program, for its PCR PID
 	buf     []byte
 	data    []byte
 	pending []byte
 	resume  bool
 	wrapped bool
-	lastPCR int64
-	havePCR bool
+	clock   transcode.SourceClock
 	mu      sync.Mutex
 	err     error
 	// the clock of stamp: base is the time of the entry (then of the last stamp at a new run),
@@ -704,8 +704,8 @@ type bufferInput struct {
 }
 
 func newBufferInput(t *tune, out *output, b *timeshift.Buffer, c *timeshift.Cursor, from timeshift.Entry, drop []uint16) *bufferInput {
-	return &bufferInput{t: t, out: out, b: b, c: c, filter: mpegts.NewFilter(drop...), buf: make([]byte, hub.BlockSize+hub.MinRead),
-		base: from.At}
+	return &bufferInput{t: t, out: out, b: b, c: c, filter: mpegts.NewFilter(drop...), an: mpegts.NewAnalyzer(0),
+		buf: make([]byte, hub.BlockSize+hub.MinRead), base: from.At}
 }
 
 // SetDrop implements pumpInput.
@@ -747,19 +747,13 @@ func (in *bufferInput) Next(ctx context.Context, cut bool) ([]byte, error) {
 	in.data = in.data[:0]
 	for i := 0; i+mpegts.PacketSize <= len(data); i += mpegts.PacketSize {
 		pkt := data[i : i+mpegts.PacketSize]
-		if h, err := mpegts.ParseHeader(pkt); err == nil && h.HasPCR {
-			if in.havePCR && h.PCR < in.lastPCR-pcrWrapTicks {
-				in.wrapped = true
-			}
-			in.lastPCR, in.havePCR = h.PCR, true
+		if h, err := in.an.Feed(pkt); err == nil && in.clock.Wrapped(in.an, h) {
+			in.wrapped = true
 		}
 		in.data = in.filter.Filter(in.data, pkt)
 	}
 	return in.data, nil
 }
-
-// pcrWrapTicks is how far the clock must fall to count as a wrap (as transcode.HubInput).
-const pcrWrapTicks = 1 << 32
 
 // throttle waits while the output runs aheadSegments ahead of the client.
 func (in *bufferInput) throttle(ctx context.Context) error {

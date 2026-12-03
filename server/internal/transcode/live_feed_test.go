@@ -1,6 +1,7 @@
 package transcode
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -129,6 +130,81 @@ func TestHubInputHandsOverAtTheFirstKeyframeAfterTheWrap(t *testing.T) {
 	// The next run reads on and hands over no more (one wrap).
 	if _, reason := untilHandover(t, in, 1<<30); !errors.Is(reason, context.DeadlineExceeded) {
 		t.Fatalf("second run handed over with %v", reason)
+	}
+}
+
+// pcrPacket is an adaptation-only packet on pid that carries only a PCR (a stray clock: a packet
+// of another track, or bytes of a cut packet that happen to look like one).
+func pcrPacket(pid uint16, pcr int64) []byte {
+	p := bytes.Repeat([]byte{0xFF}, mpegts.PacketSize)
+	p[0], p[1], p[2], p[3] = mpegts.SyncByte, byte(pid>>8)&0x1F, byte(pid), 0x20
+	p[4], p[5] = 183, 0x10
+	p[6], p[7], p[8], p[9] = byte(pcr>>25), byte(pcr>>17), byte(pcr>>9), byte(pcr>>1)
+	p[10], p[11] = byte(pcr&1)<<7|0x7E, 0
+	return p
+}
+
+// Only the program's clock near the top of its range falling to near 0 is a wrap (04 7.5 point
+// 1). A PCR of another PID that falls far, or a jump of the program clock back from the middle of
+// its range, hands over nowhere: each would restart ffmpeg for nothing.
+func TestHubInputTakesOnlyTheProgramClockNearTheEndForAWrap(t *testing.T) {
+	const mid = 3 << 31 // 19.9 hours: more than half the range, far from its end
+	t.Run("PCR of another PID", func(t *testing.T) {
+		r := newFeedRig(t, mpegtstest.Config{StartPTS: mid})
+		in := r.input()
+		r.seconds(3 * time.Second)
+		if err := r.h.Write(pcrPacket(0x101, 0), r.now); err != nil {
+			t.Fatal(err)
+		}
+		r.seconds(4 * time.Second)
+		if _, reason := untilHandover(t, in, 1<<30); !errors.Is(reason, context.DeadlineExceeded) {
+			t.Fatalf("handover with %v, want none", reason)
+		}
+	})
+	t.Run("jump back of the program clock", func(t *testing.T) {
+		r := newFeedRig(t, mpegtstest.Config{StartPTS: mid})
+		in := r.input()
+		r.seconds(3 * time.Second)
+		r.g.Jump(-(mid - 10*mpegts.ClockRate)) // to about 13 s: a fall of 19.9 hours
+		r.seconds(4 * time.Second)
+		if _, reason := untilHandover(t, in, 1<<30); !errors.Is(reason, context.DeadlineExceeded) {
+			t.Fatalf("handover with %v, want none", reason)
+		}
+	})
+}
+
+func TestSourceClockWrapped(t *testing.T) {
+	g := mpegtstest.New(mpegtstest.Config{})
+	an := mpegts.NewAnalyzer(0)
+	feed := func(pkts []byte) mpegts.Header {
+		var h mpegts.Header
+		for i := 0; i+mpegts.PacketSize <= len(pkts); i += mpegts.PacketSize {
+			h, _ = an.Feed(pkts[i : i+mpegts.PacketSize])
+		}
+		return h
+	}
+	feed(g.Frame()) // the tables
+	const top, minute = 1 << 33, 60 * mpegts.ClockRate
+	for _, tc := range []struct {
+		name       string
+		pid        uint16
+		last, next int64
+		want       bool
+	}{
+		{"wrap", 0x100, top - minute, minute, true},
+		{"wrap at the edges", 0x100, top - pcrWrapEdge, pcrWrapEdge - 1, true},
+		{"last too far from the end", 0x100, top - pcrWrapEdge - 1, 0, false},
+		{"next too far from 0", 0x100, top - 1, pcrWrapEdge, false},
+		{"fall from the middle", 0x100, 3 << 31, 0, false},
+		{"another PID", 0x101, top - 1, 0, false},
+	} {
+		var c SourceClock
+		if c.Wrapped(an, feed(pcrPacket(tc.pid, tc.last))) {
+			t.Fatalf("%s: the first PCR reported a wrap", tc.name)
+		}
+		if got := c.Wrapped(an, feed(pcrPacket(tc.pid, tc.next))); got != tc.want {
+			t.Errorf("%s: wrapped = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
