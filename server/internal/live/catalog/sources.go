@@ -838,29 +838,38 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 	s.log.WarnContext(ctx, "live source created", "source_id", id, "kind", in.kind, "name", in.name, "site", siteOf(in.url),
 		"origins", len(in.adminOrigins), "headers", len(in.headers), "credentials", in.user != "" || in.pass != "",
 		"net_targets", len(in.targets), "listen_interface", in.listen, "preload", in.preload)
-	if in.kind == kindFile {
-		if err := s.adoptUpload(in.uploadID, id); err != nil {
-			return model.LiveSource{}, err
+	// The preview carries its list, so the upload is adopted only once the preview applied: a
+	// failed create leaves the upload in place for the next test.
+	if in.previewID != 0 {
+		if _, err := s.applyPreview(ctx, id, in.previewID, in.exclude, "create"); err != nil {
+			return model.LiveSource{}, s.undoCreate(ctx, id, in, err)
 		}
 	}
-	switch {
-	case in.previewID != 0:
-		if _, err := s.applyPreview(ctx, id, in.previewID, in.exclude, "create"); err != nil {
-			// The administrator sees an error: no source may stay behind, or the next attempt
-			// adds the same list a second time.
-			if derr := s.removeSource(context.WithoutCancel(ctx), id, false); derr != nil {
-				s.log.ErrorContext(ctx, "live source left after a failed create", "source_id", id, "err", derr)
-			} else {
-				s.log.WarnContext(ctx, "live source removed after a failed create", "source_id", id, "err", err)
-			}
-			return model.LiveSource{}, err
+	if in.kind == kindFile {
+		if err := s.adoptUpload(in.uploadID, id); err != nil {
+			return model.LiveSource{}, s.undoCreate(ctx, id, in, err)
 		}
-	case in.kind != kindSingle && s.queue != nil:
+	}
+	if in.previewID == 0 && in.kind != kindSingle && s.queue != nil {
 		if _, err := s.queueRefresh(ctx, id, "create"); err != nil {
 			return model.LiveSource{}, err
 		}
 	}
 	return s.Source(ctx, id)
+}
+
+// undoCreate removes a source whose create failed after its commit and returns cause: the
+// administrator sees an error, so no source may stay behind, or the next attempt adds the same
+// list a second time. Channels the preview created become tombstones (a new source has no
+// favourites), and the confirmTokens of its targets are free again for that attempt.
+func (s *Service) undoCreate(ctx context.Context, id int64, in *sourceInput, cause error) error {
+	if err := s.removeSource(context.WithoutCancel(ctx), id, in.name, in.kind, true); err != nil {
+		s.log.ErrorContext(ctx, "live source left after a failed create", "source_id", id, "err", err)
+		return cause
+	}
+	s.releaseTokens(in.tokens)
+	s.log.WarnContext(ctx, "live source removed after a failed create", "source_id", id, "err", cause)
+	return cause
 }
 
 // insertSingle creates the channel of a single stream, or adds the stream to an existing channel
@@ -1134,18 +1143,15 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 	if err := s.checkConfirm(id, confirm); err != nil {
 		return err
 	}
-	return s.removeSource(ctx, id, deleteOrphans)
+	return s.removeSource(ctx, id, src.Name, src.Kind, deleteOrphans)
 }
 
-// removeSource is DeleteSource after its checks; a failed create calls it for its new source.
-func (s *Service) removeSource(ctx context.Context, id int64, deleteOrphans bool) error {
-	src, err := s.read.GetLiveSource(ctx, id)
-	if err != nil {
-		return notFound(err)
-	}
+// removeSource is DeleteSource after its checks (name and kind for the log); a failed create
+// calls it for its new source (undoCreate).
+func (s *Service) removeSource(ctx context.Context, id int64, name, kind string, deleteOrphans bool) error {
 	var tombstones []int64
 	var targets []netTarget
-	err = s.inTx(ctx, func(q *liveq.Queries) error {
+	err := s.inTx(ctx, func(q *liveq.Queries) error {
 		now := s.nowMs()
 		rows, err := s.sourceTargets(ctx, q, id)
 		if err != nil {
@@ -1188,7 +1194,7 @@ func (s *Service) removeSource(ctx context.Context, id int64, deleteOrphans bool
 	if err != nil {
 		return err
 	}
-	s.log.WarnContext(ctx, "live source deleted", "source_id", id, "name", src.Name, "kind", src.Kind,
+	s.log.WarnContext(ctx, "live source deleted", "source_id", id, "name", name, "kind", kind,
 		"orphans_deleted", deleteOrphans, "channels_deleted", len(tombstones), "net_targets", len(targets))
 	for _, t := range targets {
 		s.log.WarnContext(ctx, "live net target revoked", "source_id", id, "address", t.display(),
