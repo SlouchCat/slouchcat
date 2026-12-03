@@ -2894,7 +2894,7 @@
           "fix": "Go «Back» to the address and try again.",
           "asSingle": "Add as a single stream",
           "first": "Test the source first.",
-          "expired": "The preview had expired, the source is not saved. The test runs again; then check the preview and apply once more."
+          "expired": "The preview is no longer valid, so the source is not saved. The test runs again; then check the preview and apply once more."
         },
         "single": {
           "label": "Where does the stream go?",

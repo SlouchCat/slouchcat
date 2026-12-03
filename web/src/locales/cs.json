@@ -3086,7 +3086,7 @@
           "fix": "Vraťte se tlačítkem „Zpět“ k adrese a zkuste to znovu.",
           "asSingle": "Přidat jako jednotlivý stream",
           "first": "Nejdřív zdroj otestujte.",
-          "expired": "Náhled vypršel, zdroj není uložen. Test proběhne znovu; potom zkontrolujte náhled a použijte jej znovu."
+          "expired": "Náhled už neplatí, proto zdroj není uložen. Test proběhne znovu; potom zkontrolujte náhled a použijte jej znovu."
         },
         "single": {
           "label": "Kam stream patří?",

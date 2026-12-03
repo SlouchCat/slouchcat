@@ -2990,7 +2990,7 @@
           "fix": "Revenez à l’adresse avec « Retour » et réessayez.",
           "asSingle": "Ajouter comme flux unique",
           "first": "Testez d’abord la source.",
-          "expired": "L’aperçu avait expiré, la source n’est pas enregistrée. Le test est relancé ; vérifiez ensuite l’aperçu et appliquez à nouveau."
+          "expired": "L’aperçu n’est plus valable, la source n’est donc pas enregistrée. Le test est relancé ; vérifiez ensuite l’aperçu et appliquez à nouveau."
         },
         "single": {
           "label": "Où va le flux ?",

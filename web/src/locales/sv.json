@@ -2894,7 +2894,7 @@
           "fix": "Gå ”Tillbaka” till adressen och försök igen.",
           "asSingle": "Lägg till som enskild ström",
           "first": "Testa källan först.",
-          "expired": "Förhandsvisningen hade gått ut och källan är inte sparad. Testet körs igen; kontrollera sedan förhandsvisningen och tillämpa igen."
+          "expired": "Förhandsvisningen gäller inte längre, därför är källan inte sparad. Testet körs igen; kontrollera sedan förhandsvisningen och tillämpa igen."
         },
         "single": {
           "label": "Vart hör strömmen hemma?",

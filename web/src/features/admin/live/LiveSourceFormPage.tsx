@@ -154,6 +154,8 @@ function NewSource() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<SourceDraft>(emptyDraft);
+  // The server refused the preview of the save: the test step says so until the next change.
+  const [previewExpired, setPreviewExpired] = useState(false);
   const set: SetDraft = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
     // A change of what was tested asks for a new test.
@@ -164,8 +166,10 @@ function NewSource() {
       key !== 'refreshEvery' &&
       key !== 'refreshAt' &&
       key !== 'preloadEnabled'
-    )
+    ) {
       setTested(null);
+      setPreviewExpired(false);
+    }
   };
   // Step 2a (stage H) stands in step 2 once the address, the test or the preview points to the
   // home network; the address the test named is taken into the adder.
@@ -262,7 +266,6 @@ function NewSource() {
     },
   });
   const [interfaceAsked, setInterfaceAsked] = useState(false);
-  const [previewExpired, setPreviewExpired] = useState(false);
   // Leaves once the guard of unsaved input knows the source is stored; the new source stands
   // open in the list (eben Angelegtes ist offen).
   const [created, setCreated] = useState<number>();
@@ -305,6 +308,7 @@ function NewSource() {
     if (following === 'test' && !tested) test.mutate(writeOf(draft));
   };
   const back = () => {
+    setPreviewExpired(false);
     const previous = steps[index - 1];
     if (previous) go(previous);
   };
@@ -501,7 +505,7 @@ function NewSource() {
                 : []),
             ]}
           />
-          {create.error && !previewExpired && (
+          {create.error && !previewGone(create.error) && (
             <Notice tone="danger" title={netTargetProblem(t, create.error)} />
           )}
         </>

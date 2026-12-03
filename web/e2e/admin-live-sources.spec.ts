@@ -373,15 +373,26 @@ test('«Quelle hinzufügen»: one save at a time; an expired preview leads back 
 
   // Refused: back in step 3, the note says why, the test runs again on its own.
   await expect(step(3, 'Testen')).toBeVisible();
-  await expect(
-    page.getByText('Die Vorschau war abgelaufen, die Quelle ist nicht gespeichert.', {
+  const note = page.getByText(
+    'Die Vorschau gilt nicht mehr, darum ist die Quelle nicht gespeichert.',
+    {
       exact: false,
-    }),
-  ).toBeVisible();
+    },
+  );
+  await expect(note).toBeVisible();
   await expect.poll(() => tests).toBe(2);
   expect(posts()).toHaveLength(1);
   await expect(step(3, 'Testen')).toBeFocused();
+  // The note belongs to that moment: «Zurück» clears it, the new result stays without a new test.
+  await page.getByRole('button', { name: 'Zurück' }).press('Enter');
+  await expect(step(2, 'Adresse und Zugang')).toBeFocused();
+  await next.press('Enter');
+  await expect(step(3, 'Testen')).toBeFocused();
+  await expect(note).toHaveCount(0);
+  expect(tests).toBe(2);
   await toApply();
+  // The refused save of before shows no error on the last step.
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await apply.press('Enter');
   await expect(page).toHaveURL(/\/admin\/live\/sources\?open=3$/);
   expect(posts()).toHaveLength(2);

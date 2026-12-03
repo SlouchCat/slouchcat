@@ -2990,7 +2990,7 @@
           "fix": "Use “Voltar” para ir ao endereço e tente novamente.",
           "asSingle": "Adicionar como transmissão única",
           "first": "Teste a fonte primeiro.",
-          "expired": "A prévia expirou; a fonte não foi salva. O teste é executado de novo; depois confira a prévia e aplique novamente."
+          "expired": "A prévia não é mais válida, por isso a fonte não foi salva. O teste é executado de novo; depois confira a prévia e aplique novamente."
         },
         "single": {
           "label": "A que canal pertence a transmissão?",

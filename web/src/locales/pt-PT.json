@@ -2990,7 +2990,7 @@
           "fix": "Use «Voltar» para regressar ao endereço e tente novamente.",
           "asSingle": "Adicionar como transmissão única",
           "first": "Teste primeiro a fonte.",
-          "expired": "A pré-visualização tinha expirado; a fonte não foi guardada. O teste é repetido; depois verifique a pré-visualização e aplique novamente."
+          "expired": "A pré-visualização já não é válida, por isso a fonte não foi guardada. O teste é repetido; depois verifique a pré-visualização e aplique novamente."
         },
         "single": {
           "label": "A que canal pertence a transmissão?",

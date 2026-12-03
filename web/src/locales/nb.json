@@ -2894,7 +2894,7 @@
           "fix": "Gå «Tilbake» til adressen og prøv igjen.",
           "asSingle": "Legg til som enkelt strøm",
           "first": "Test kilden først.",
-          "expired": "Forhåndsvisningen var utløpt, og kilden er ikke lagret. Testen kjøres på nytt; sjekk deretter forhåndsvisningen og bruk den på nytt."
+          "expired": "Forhåndsvisningen gjelder ikke lenger, derfor er kilden ikke lagret. Testen kjøres på nytt; sjekk deretter forhåndsvisningen og bruk den på nytt."
         },
         "single": {
           "label": "Hvor hører strømmen hjemme?",

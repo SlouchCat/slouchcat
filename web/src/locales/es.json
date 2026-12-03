@@ -2990,7 +2990,7 @@
           "fix": "Vuelve a la dirección con «Atrás» e inténtalo de nuevo.",
           "asSingle": "Añadir como transmisión única",
           "first": "Prueba primero la fuente.",
-          "expired": "La vista previa había caducado; la fuente no se ha guardado. La prueba se repite; después revisa la vista previa y aplica de nuevo."
+          "expired": "La vista previa ya no es válida, así que la fuente no se ha guardado. La prueba se repite; después revisa la vista previa y aplica de nuevo."
         },
         "single": {
           "label": "¿A dónde va la transmisión?",

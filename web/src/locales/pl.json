@@ -3086,7 +3086,7 @@
           "fix": "Wróć przyciskiem „Wstecz” do adresu i spróbuj ponownie.",
           "asSingle": "Dodaj jako pojedynczy strumień",
           "first": "Najpierw przetestuj źródło.",
-          "expired": "Podgląd wygasł, źródło nie zostało zapisane. Test zostanie powtórzony; potem sprawdź podgląd i zastosuj ponownie."
+          "expired": "Podgląd jest już nieważny, dlatego źródło nie zostało zapisane. Test zostanie powtórzony; potem sprawdź podgląd i zastosuj ponownie."
         },
         "single": {
           "label": "Dokąd należy strumień?",
