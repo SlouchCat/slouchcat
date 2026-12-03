@@ -498,7 +498,7 @@ test('a list of the home network without a target: «Noch nicht freigegeben», a
   await page.goto(`${server.url}/admin/live/sources/${source.id}#heimnetz`);
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
   // Per network /28 since the ninth addendum to question 37.
-  await expect(waiting).toContainText('http · 10.20.30.32/28 · Port 9981');
+  await expect(waiting).toContainText('HTTP · 10.20.30.32/28 · Port 9981');
   expect(await page.locator('main').innerText()).not.toContain('10.20.30.40');
   const device = page.getByRole('textbox', { name: 'Ziel (Adresse oder Hostname)' });
   await expect(device).toHaveValue('');

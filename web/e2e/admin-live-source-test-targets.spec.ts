@@ -47,8 +47,8 @@ async function expectTestRows(page: Page) {
     .getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' })
     .filter({ hasText: '233.252.0.16/28' });
   await expect(outside.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.16\/28 · Port 5510/,
-    /^udp · 233\.252\.1\.0\/28 · Port 5512/,
+    /^UDP\/RTP · 233\.252\.0\.16\/28 · Port 5510/,
+    /^UDP\/RTP · 233\.252\.1\.0\/28 · Port 5512/,
   ]);
   await expect(page.getByText(/siehst du nach dem Speichern/)).toHaveCount(0);
 }

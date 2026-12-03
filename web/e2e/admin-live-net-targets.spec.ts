@@ -464,10 +464,12 @@ test('sources and import: the badge, the entries outside the targets, «Diese Zi
   const rows = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
   // Per network /28 since the ninth addendum to question 37.
   await expect(rows.getByRole('listitem').first()).toContainText(
-    'http · 192.168.1.16/28 · Port 9981',
+    'HTTP · 192.168.1.16/28 · Port 9981',
   );
   await expect(rows.getByRole('listitem').first()).toContainText('12 Sender');
-  await expect(rows.getByRole('listitem').nth(1)).toContainText('udp · 239.10.1.0/28 · Port 5000');
+  await expect(rows.getByRole('listitem').nth(1)).toContainText(
+    'UDP/RTP · 239.10.1.0/28 · Port 5000',
+  );
 
   // «Diese Ziele freigeben» opens the proposal of the server; its way to the targets by hand opens
   // «Ziele im Heimnetz» of the source (a jump link opens its target).

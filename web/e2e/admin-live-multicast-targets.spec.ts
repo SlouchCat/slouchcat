@@ -110,7 +110,7 @@ const rowsOf = (source: Schemas['LiveSource']) =>
   (source.localNotAllowed ?? []).map(
     (row) =>
       new RegExp(
-        `^${row.scheme} · ${row.network.replace(/[.]/g, '\\.')} · Port ${row.port}${row.entries} Sender$`,
+        `^${row.scheme === 'udp' || row.scheme === 'rtp' ? 'UDP/RTP' : 'HTTP'} · ${row.network.replace(/[.]/g, '\\.')} · Port ${row.port}${row.entries} Sender$`,
       ),
   );
 
@@ -184,7 +184,7 @@ test('at the limit, «all» only when the own targets take the whole network @ke
     waitingOn5520(Array.from({ length: 16 }, (_, index) => singleTarget(index))),
   );
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     WIDEN_15,
     `${OUTSIDE} ${ROOM}`,
     RANGE_NOTE,
@@ -200,7 +200,7 @@ test('at the limit, «all» only when the own targets take the whole network @ke
   ];
   await open(page, { ...waitingOn5520(mixed), id: 8, name: 'Gemischt Beispiel' });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     WIDEN_1(5520),
     RANGE_NOTE,
     AFTER_REVOKE,
@@ -223,8 +223,8 @@ test('at the limit, a waiting port with no range to widen to says how to make ro
     ],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.32\/28 · Port 551016 Sender$/,
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.32\/28 · Port 551016 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     WIDEN_15,
     OUTSIDE,
     RANGE_NOTE,
@@ -241,7 +241,7 @@ test('at the limit, a waiting port with no range to widen to says how to make ro
     localNotAllowed: [{ ...ROW_5520, port: 5540 }],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 554012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 554012 Sender$/,
     'Dein Ziel mit Port 5510 kann Port 5540 nicht aufnehmen: Ein Bereich mit beiden hätte mehr als 16 Ports.',
     REVOKE_FIRST,
   ]);
@@ -281,7 +281,7 @@ test('at the limit with two ports in one network: a range per group, «too far»
     }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     WIDEN_1(5520),
     'Dein Ziel mit Port 5530: Liegen Sender von Port 5520 in seinem Netz, entziehe es und trage es mit dem Bereich 5520–5530 neu ein.',
     'Deine Ziele decken 233.252.0.0/28 ganz. Welche davon die Sender von Port 5520 enthalten, zeigt Slouchcat nicht: im Zweifel alle 2 ohne diesen Port.',
@@ -318,8 +318,9 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
   expect(rowsOf(source)).toHaveLength(15);
   await expect(waiting.getByRole('listitem')).toHaveText([...rowsOf(source), ...GROUP_STEPS]);
   await expect(waiting.getByText(/^Deine Ziele in/)).toHaveCount(0);
-  // The proposal of the server for the stored source stands next to the steps.
-  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
+  // The proposal of the server: the notice above has the one button of the page.
+  await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' })).toHaveCount(1);
+  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toHaveCount(0);
   await expect(manyGroups(page)).toHaveAttribute('aria-expanded', 'false');
   await manyGroups(page).focus();
   await page.keyboard.press('Enter');
@@ -401,7 +402,7 @@ test('242 groups, one of 16 networks confirmed: what to do, and the next one by 
   // The confirmed network has no row any more; the proposal is back with the stored targets.
   await expect(waiting.getByRole('listitem')).toHaveCount(14 + 5);
   await expect(waiting).not.toContainText('233.252.0.16/28');
-  await expect(waiting.getByRole('button', { name: 'Diese Ziele freigeben' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' })).toHaveCount(1);
   expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
     localTargets: [
       { id: 100 },
@@ -529,7 +530,7 @@ test('the limit is reached and entries still wait: said clearly, one target make
     waiting.getByText('Deine Ziele in 233.252.0.0/28: 1 mit Port 5510.', { exact: true }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     WIDEN_1(5520),
     RANGE_NOTE,
     AFTER_REVOKE,
@@ -558,7 +559,7 @@ test('the limit is reached and entries still wait: said clearly, one target make
   // with the port of the row. The target is entered again as a network with both ports in one
   // range, so running receptions of the other channels stay.
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 552012 Sender$/,
     ...GROUP_STEPS,
   ]);
   await tabTo(page, page.getByRole('button', { name: 'Netz statt Adresse …' }), 40);
@@ -605,14 +606,14 @@ test('HTTP, multicast and a single sender: each kind with its own steps @keyboar
     'UDP oder RTP direkt von einer Absenderadresse',
   ]);
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^http · 192\.168\.1\.16\/28 · Port 9981/,
+    /^HTTP · 192\.168\.1\.16\/28 · Port 9981/,
     'Trage das Gerät aus diesem Netz mit diesem Port ein, bei mehreren Zeilen jedes einzeln.',
     'Wähle «Prüfen» und danach «Als Ziel übernehmen».',
     'Bestätige die Freigabe und wähle «Speichern».',
-    /^rtp · 233\.252\.0\.0\/28 · Port 5510/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 5510/,
     ...GROUP_STEPS,
     ...MANY_GROUPS,
-    /^udp · 192\.168\.2\.32\/28 · Port 5530/,
+    /^UDP\/RTP · 192\.168\.2\.32\/28 · Port 5530/,
     'Trage aus einem dieser Netze die Adresse ein, von der der Stream kommt.',
     'Nimm dazu den Port derselben Zeile und den Empfang über UDP oder RTP.',
     'Wähle «Prüfen» und danach «Als Ziel übernehmen».',
@@ -676,7 +677,7 @@ test('IPv6: a /124 per row, the most one target holds', async ({ page }) => {
     localNotAllowed: [{ network: 'ff0e::db8:0:0/124', port: 5510, scheme: 'udp', entries: 40 }],
   });
   await expect(waiting.getByRole('listitem')).toHaveText([
-    /^udp · ff0e::db8:0:0\/124 · Port 5510/,
+    /^UDP\/RTP · ff0e::db8:0:0\/124 · Port 5510/,
     'Trage eine Gruppe aus einem dieser Netze ein oder über «Netz statt Adresse …» das ganze Netz einer Zeile (/124), bei Bedarf mit einem Bereich von höchstens 16 nebeneinanderliegenden Ports.',
     ...GROUP_STEPS.slice(1),
     ...MANY_GROUPS,

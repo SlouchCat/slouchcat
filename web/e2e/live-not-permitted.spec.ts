@@ -365,7 +365,7 @@ test('more than 50 newer entries: LA-01, LA-02 and LA-03 keep the hint and the w
     await byHand(page, free);
     await expectInTargets(page, 5);
     await expect(page.getByText(NOTICE)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Diese Ziele freigeben' })).toHaveCount(1);
   }
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
@@ -467,11 +467,7 @@ test('LA-02 and LA-03 with text at 200 %, and every control of LA-02 wholly in v
     await page.goto(url);
     await expect(page.getByText(NOTICE)).toBeVisible();
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-    // The button of the notice: on LA-03 the open fold has one of its own below.
-    const free = page
-      .getByRole('main')
-      .getByRole('button', { name: 'Diese Ziele freigeben' })
-      .first();
+    const free = page.getByRole('main').getByRole('button', { name: 'Diese Ziele freigeben' });
     await expect
       .poll(() => free.evaluate((element) => element.getBoundingClientRect().right))
       .toBeLessThanOrEqual(390);
@@ -541,8 +537,8 @@ test('LA-03: from the notice to the network and port, a target, and the notice i
   await expect(page.getByText(/^keine · 1.204 Sender warten$/)).toBeVisible();
   // Where there is room the way back comes first, as in LA-04. On a phone the save bar does not
   // cover the button before anything is scrolled.
-  // The button of the notice; the open fold has one of its own below.
-  const jump = page.getByRole('button', { name: 'Diese Ziele freigeben' }).first();
+  // The button of the notice, the only one: the open fold has none of its own while it stands.
+  const jump = page.getByRole('button', { name: 'Diese Ziele freigeben' });
   const back = page.getByRole('main').getByRole('link', { name: 'Quellen', exact: true }).last();
   const y = async (locator: Locator) => (await locator.boundingBox())?.y ?? Number.NaN;
   const backFirst = async () => (await y(back)) < (await y(jump));
@@ -579,7 +575,7 @@ test('LA-03: from the notice to the network and port, a target, and the notice i
   // brings its port and protocol, the device stays empty.
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
   await expect(waiting.getByRole('listitem').first()).toContainText(
-    'http · 192.168.1.16/28 · Port 9981',
+    'HTTP · 192.168.1.16/28 · Port 9981',
   );
   await expect(waiting.getByRole('listitem')).toHaveText([
     /192\.168\.1\.16\/28.*1.204 Sender$/,
@@ -650,7 +646,7 @@ test('LA-03: below half the fold opens without the notice, a save says what stil
   await expect(page.getByText('2 bestätigt · 15 Sender warten · Schnittstelle eth0')).toBeVisible();
   // Two rows: none of them is the port to suggest.
   const waiting = page.getByRole('region', { name: 'Ziele im Heimnetz ausserhalb der Freigabe' });
-  await expect(waiting).toContainText('udp · 239.10.1.0/28 · Port 5000');
+  await expect(waiting).toContainText('UDP/RTP · 239.10.1.0/28 · Port 5000');
   await expect(page.getByRole('textbox', { name: 'Port', exact: true })).toHaveValue('');
 
   await page.getByRole('button', { name: 'Allgemein', exact: true }).press('Enter');
@@ -793,7 +789,7 @@ test('a new source and its import: the notice stands where the administrator lan
   // LA-04 of a later import: what is blocked now with its networks, and the same way.
   await page.goto('/admin/live/sources/5/import/9');
   await expect(page.getByText(ENTRIES)).toBeVisible();
-  await expect(page.getByText('http · 192.168.1.16/28 · Port 9981')).toBeVisible();
+  await expect(page.getByText('HTTP · 192.168.1.16/28 · Port 9981')).toBeVisible();
   await resetFocus(page);
   const again = page.getByRole('button', { name: 'Diese Ziele freigeben' });
   await tabTo(page, again, 80);
@@ -850,7 +846,9 @@ test('a new list: the preview and step 2a name the networks and ports before sav
   // The preview: the network and the port with their number, never an address.
   await expect(page.getByText(/^12 Sender zeigen auf Ziele im Heimnetz/)).toBeVisible();
   const outside = page.getByRole('list', { name: 'Netze und Ports ausserhalb der Freigabe' });
-  await expect(outside.getByRole('listitem')).toHaveText([/^udp · 233\.252\.0\.0\/28 · Port 5510/]);
+  await expect(outside.getByRole('listitem')).toHaveText([
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 5510/,
+  ]);
   await expect(page.getByText(/siehst du nach dem Speichern/)).toHaveCount(0);
   await resetFocus(page);
   await tabTo(page, page.getByRole('button', { name: 'Diese Ziele freigeben' }), 40);
@@ -866,7 +864,7 @@ test('a new list: the preview and step 2a name the networks and ports before sav
     }),
   ).toBeVisible();
   await expect(waiting.getByRole('listitem').first()).toHaveText(
-    /^udp · 233\.252\.0\.0\/28 · Port 551012 Sender$/,
+    /^UDP\/RTP · 233\.252\.0\.0\/28 · Port 551012 Sender$/,
   );
   await expect(waiting).toContainText('Wähle unten bei «Schnittstelle für UDP, RTP und Multicast»');
   await expect(waiting).not.toContainText('Gerät');
@@ -948,7 +946,7 @@ test('channels imported but off: no count, but the fold and LA-04 say what to do
   // LA-04, where the import ends: the entries, their networks and the way to them.
   await page.goto('/admin/live/sources/5/import/9');
   await expect(page.getByText(ENTRIES)).toBeVisible();
-  await expect(page.getByText('http · 192.168.1.16/28 · Port 9981')).toBeVisible();
+  await expect(page.getByText('HTTP · 192.168.1.16/28 · Port 9981')).toBeVisible();
   await resetFocus(page);
   const free = page.getByRole('button', { name: 'Diese Ziele freigeben' });
   await tabTo(page, free, 80);

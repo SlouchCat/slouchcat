@@ -30,7 +30,7 @@ test.use({ serviceWorkers: 'block' });
 type Schemas = components['schemas'];
 
 const NAME = 'Feste Ziele für «Multicast Beispiel» freigeben';
-const TOTALS = '15 Netze, 240 Adressen, 230 Einträge; danach 16 von 16 Zielen.';
+const TOTALS = '15 Netze, 240 Adressen, 230 Sender; danach 16 von 16 Zielen.';
 
 /** What the stub answers to the acceptance: the next answer, then the stored source. */
 type Answer = { status: number; json: object } | 'accept';
@@ -97,8 +97,9 @@ async function openDialog(page: Page) {
   return { free, dialog };
 }
 
+/** The confirmation, named by what it covers (12 4.5). */
 const v3 = (page: Page) =>
-  page.getByRole('dialog').getByRole('checkbox', { name: /^Mit dieser Freigabe darf Slouchcat/ });
+  page.getByRole('dialog').getByRole('checkbox', { name: /^Ich gebe \d+ Netze mit zusammen/ });
 const accept = (page: Page) =>
   page.getByRole('dialog').getByRole('button', { name: 'Vorschlag annehmen' });
 
@@ -112,17 +113,29 @@ test('LA-02: the proposal by keyboard, accepted with one confirmation @keyboard'
   const lead = dialog.getByText(TOTALS, { exact: true });
   await expectFocusOn(page, lead);
   await expectVisibleFocus(page);
-  const rows = dialog.getByRole('region', { name: 'Vorgeschlagene Netze' }).getByRole('listitem');
+  // 15 networks of one protocol and port: one fold, folded; Enter opens it, one line per network.
+  const proposed = dialog.getByRole('region', { name: 'Vorgeschlagene Netze' });
+  const group = proposed.getByRole('button', { name: /^UDP\/RTP · Port 5510/ });
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(proposed).toContainText('230 Sender');
+  await tabTo(page, group, 3);
+  await page.keyboard.press('Enter');
+  const rows = proposed.getByRole('listitem');
   await expect(rows).toHaveCount(15);
-  await expect(rows.first()).toHaveText('UDP/RTP · 233.252.0.16/28 · Port 551016 Einträge');
-  await expect(rows.last()).toHaveText('UDP/RTP · 233.252.0.240/28 · Port 55106 Einträge');
+  await expect(rows.first()).toHaveText('233.252.0.16/2816 Sender');
+  await expect(rows.last()).toHaveText('233.252.0.240/286 Sender');
+  await page.keyboard.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
   // Never an address of the list: networks with their prefix only.
   await expect(dialog).not.toContainText(/\d+\.\d+\.\d+\.\d+ ·/);
   // The warning for UDP, then the confirmation that counts what it covers and names the provider
   // of a list from the internet.
   await expect(dialog.getByText('Ein Gerät im Heimnetz kann diesen Sender fälschen')).toBeVisible();
-  await expect(v3(page)).toHaveAccessibleDescription(
-    /^Ich gebe 15 Netze mit zusammen 240 Adressen frei, jedes mit einem Port\. .* Der Anbieter dieser Liste kann/,
+  await expect(v3(page)).toHaveAccessibleName(
+    /^Ich gebe 15 Netze mit zusammen 240 Adressen frei, jedes mit einem Port\./,
+  );
+  await expect(dialog.getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
+    /^Mit dieser Freigabe darf Slouchcat .* Der Anbieter dieser Liste kann/,
   );
 
   // Arrows do not leave the dialog; Tab reaches the confirmation, Space ticks it.
@@ -221,7 +234,7 @@ test('a changed proposal is read again, a changed number of viewers is named @ke
   await page.keyboard.press('Enter');
   await expect(
     dialog.getByText(
-      'Die Ziele oder die gesperrten Einträge der Quelle haben sich inzwischen geändert. Slouchcat hat den Vorschlag neu berechnet: Prüfe ihn und bestätige noch einmal.',
+      'Die Ziele oder die gesperrten Sender der Quelle haben sich inzwischen geändert. Slouchcat hat den Vorschlag neu berechnet: Prüfe ihn und bestätige noch einmal.',
     ),
   ).toBeVisible();
   await expect.poll(reads).toBe(2);
@@ -269,7 +282,9 @@ test('LA-03: without an interface the dialog asks for it; the way by hand opens 
     ],
   });
   // The notice of «Quelle ändern» and the one of the open fold: the notice comes first.
-  const free = page.getByRole('button', { name: 'Diese Ziele freigeben' }).first();
+  // One button on the page: the notice has it, the open fold none of its own.
+  const free = page.getByRole('button', { name: 'Diese Ziele freigeben' });
+  await expect(free).toHaveCount(1);
   await resetFocus(page);
   await tabTo(page, free, 60);
   await page.keyboard.press('Enter');
@@ -363,9 +378,10 @@ test('nothing to propose: why, the networks with their reason, and only «Schlie
   );
   const why = dialog.getByRole('button', { name: /Netze und Gründe/ });
   await expect(why).toHaveAttribute('aria-expanded', 'true');
-  await expect(dialog).toContainText(
-    'UDP/RTP · 233.252.0.0/28 · Port 552012 Einträge · Grenze von 16 Zielen je Quelle erreicht.',
-  );
+  const reasons = dialog.getByRole('region', { name: 'Nicht gedeckt' }).getByRole('listitem');
+  await expect(reasons).toHaveText([
+    'UDP/RTP · 233.252.0.0/28 · Port 552012 SenderGrenze von 16 Zielen je Quelle erreicht.',
+  ]);
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Vorschlag annehmen' })).toHaveCount(0);
   // Folded by keyboard, and closed.

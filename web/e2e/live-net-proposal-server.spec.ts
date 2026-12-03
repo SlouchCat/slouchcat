@@ -131,26 +131,34 @@ test('LA-02: the proposal of the server, the interface, one confirmation, and th
 
   // The numbers of the server first, with the focus; the three networks it proposes, the most
   // entries first, and nothing it does not cover.
-  const lead = dialog.getByText('3 Netze, 48 Adressen, 27 Einträge; danach 3 von 16 Zielen.', {
+  const lead = dialog.getByText('3 Netze, 48 Adressen, 27 Sender; danach 3 von 16 Zielen.', {
     exact: true,
   });
   await expectFocusOn(page, lead);
-  await expect(
-    dialog.getByRole('region', { name: 'Vorgeschlagene Netze' }).getByRole('listitem'),
-  ).toHaveText([
-    `UDP/RTP · 233.252.0.16/28 · Port ${PORT}15 Einträge`,
-    `UDP/RTP · 233.252.0.32/28 · Port ${PORT}9 Einträge`,
-    `UDP/RTP · 233.252.0.0/28 · Port ${PORT}3 Einträge`,
+  // Three networks: their fold by protocol and port is open, one line per network.
+  const proposed = dialog.getByRole('region', { name: 'Vorgeschlagene Netze' });
+  await expect(proposed.getByRole('button', { name: /^UDP\/RTP · Port 5510/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(proposed.getByRole('listitem')).toHaveText([
+    '233.252.0.16/2815 Sender',
+    '233.252.0.32/289 Sender',
+    '233.252.0.0/283 Sender',
   ]);
   await expect(dialog.getByRole('region', { name: 'Nicht gedeckt' })).toHaveCount(0);
   // Never a group of the list.
   await expect(dialog).not.toContainText(/233\.252\.0\.\d+ ·|233\.252\.0\.\d+:/);
 
   // An uploaded file has no provider who changes it: V-3 without the sentence about the provider.
-  const v3 = dialog.getByRole('checkbox', { name: /^Mit dieser Freigabe darf Slouchcat/ });
-  await expect(v3).toHaveAccessibleDescription(
-    'Ich gebe 3 Netze mit zusammen 48 Adressen frei, jedes mit einem Port. Damit darf die Senderliste dieser Quelle jedes Gerät in diesen Netzen auf diesen Ports ansprechen, auch ohne dass du es merkst.',
+  // The confirmation is named by what it covers; V-3 describes it.
+  const v3 = dialog.getByRole('checkbox', {
+    name: 'Ich gebe 3 Netze mit zusammen 48 Adressen frei, jedes mit einem Port. Damit darf die Senderliste dieser Quelle jedes Gerät in diesen Netzen auf diesen Ports ansprechen, auch ohne dass du es merkst.',
+  });
+  await expect(dialog.getByRole('group', { name: 'Bestätigung' })).toHaveAccessibleDescription(
+    /^Mit dieser Freigabe darf Slouchcat/,
   );
+  await expect(dialog).not.toContainText('Der Anbieter dieser Liste');
 
   // The source is on and has no interface: the dialog asks for it. The loopback of the test build
   // listens (loopbackListen; the release build refuses it, A-7).
