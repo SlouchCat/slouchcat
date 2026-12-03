@@ -31,7 +31,7 @@
 //     are its least part of the byte budget, which nothing else takes; beyond that the writers share
 //     the rest. The writer never holds up the ring: a full backlog drops data up to the next keyframe
 //     and the recording gets a gap «disk_too_slow» (11 5.3, T-8).
-//   - Data is written in blocks of 1 MiB, with fdatasync every 10 s and at the end of a part; the
+//   - Data is written in blocks of 1 MiB (whole packets), with fdatasync every 10 s and at the end of a part; the
 //     stand that is synced goes to the database afterwards, outside every transaction (07 8.1).
 //   - Every file is created relative to the folder the location opened when it was checked
 //     (Space.OpenRoot): never in an empty mount point, never in another location (T-25, 10.3). A

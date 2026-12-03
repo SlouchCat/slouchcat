@@ -63,6 +63,7 @@ func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 			return Chunk{}, ErrGone
 		}
 		avail := p.flushed - c.off
+		closed := p.closed
 		var next *piece
 		if p.closed && i+1 < len(b.pieces) {
 			next = b.pieces[i+1]
@@ -70,12 +71,14 @@ func (c *Cursor) Read(ctx context.Context, buf []byte) (Chunk, error) {
 		wait := b.changed
 		b.mu.Unlock()
 		switch {
-		case avail > 0:
+		case avail >= mpegts.PacketSize || closed && avail > 0:
+			// Less than a packet at the live edge waits for the rest: a chunk with a part of a
+			// packet would shift every packet after it.
 			ch := Chunk{Tables: len(c.tables) + c.inFile, Entry: c.entry, Discontinuity: c.disc, NewSection: c.newSec}
 			n := copy(buf, c.tables)
 			want := min(avail, int64(room-n)) / mpegts.PacketSize * mpegts.PacketSize
 			if want == 0 {
-				want = min(avail, int64(room-n))
+				want = min(avail, int64(room-n)) // the rest of a closed piece
 			}
 			mem := c.mem
 			if c.mem = nil; int64(cap(mem)) < want {

@@ -99,8 +99,8 @@ func (x *indexer) resumeAt(k entry, first entry) {
 	x.hints, x.out = nil, nil
 }
 
-// feed analyzes the next bytes of the part, also across packets (a block of 1 MiB ends inside
-// one); a rest shorter than a packet waits for the next bytes.
+// feed analyzes the next bytes of the part, also across packets (a read of the recovery may end
+// inside one); a rest shorter than a packet waits for the next bytes.
 func (x *indexer) feed(b []byte) {
 	if n := len(x.carry); n > 0 {
 		k := min(mpegts.PacketSize-n, len(b))

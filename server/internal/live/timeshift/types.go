@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
@@ -17,8 +18,9 @@ const (
 	// PieceDuration is the length of a piece: it ends at the first keyframe after it (Z-1: a
 	// constant; tests set Options.PieceDuration).
 	PieceDuration = 60 * time.Second
-	// BlockSize is the size of one write.
-	BlockSize = 1 << 20
+	// BlockSize is the size of one write: 1 MiB in whole packets, so the readable end of a piece
+	// is a packet boundary for a cursor at the live edge.
+	BlockSize = 1 << 20 / mpegts.PacketSize * mpegts.PacketSize
 	// MaxBacklog is the most a writer holds in memory before it drops up to the next keyframe.
 	MaxBacklog = 16 << 20
 	// MinKeep is the shortest window the cap leaves a buffer with (an assumption of 04 14.6).

@@ -14,7 +14,7 @@
 //     complete; then piece 0 is deleted (the rewind limit at the key press, E-28-35 (a)).
 //   - A piece lasts about 60 seconds, starts at a keyframe with PAT and PMT and also ends at a
 //     new section, a discontinuity and a gap of the writer (10 3.1). The directory of keyframes
-//     and segments lives in memory only (T-22); pieces are written in blocks of 1 MiB without
+//     and segments lives in memory only (T-22); pieces are written in blocks of 1 MiB (whole packets) without
 //     fdatasync, a crash leaves nothing to recover because the start empties the location.
 //   - The backlog of a writer is at most 16 MiB and counts against the byte budget while in use;
 //     a full backlog drops data up to the next keyframe (a discontinuity with a new piece), the

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -907,5 +908,125 @@ func TestTimeshiftLongGOPsKeepTheCounters(t *testing.T) {
 	}
 	if inside == 0 {
 		t.Fatal("no segment starts inside a piece")
+	}
+}
+
+// wholePackets fails unless every chunk holds whole packets, each starting with the sync byte.
+func wholePackets(t *testing.T, what string, ch Chunk) {
+	t.Helper()
+	d := ch.Data[ch.Tables:]
+	if len(d)%mpegts.PacketSize != 0 {
+		t.Fatalf("%s: %d bytes, not whole packets", what, len(d))
+	}
+	for i := 0; i < len(d); i += mpegts.PacketSize {
+		if d[i] != mpegts.SyncByte {
+			t.Fatalf("%s: packet at %d starts with %#x", what, i, d[i])
+		}
+	}
+}
+
+// TestTimeshiftCursorAtTheLiveEdgeGivesWholePackets: a cursor that caught up with the writer reads
+// each new block as it is flushed; every block ends at a packet boundary and every chunk holds
+// whole packets, also with GOPs of about 10 Mbit/s that fill several blocks.
+func TestTimeshiftCursorAtTheLiveEdgeGivesWholePackets(t *testing.T) {
+	r := newRig(t, nil)
+	r.g = mpegtstest.New(mpegtstest.Config{GOP: time.Second, KeyBytes: 150000, FrameBytes: 45000})
+	r.write(3 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(4*time.Second, b)
+	segs := b.Segments()
+	e, ok := b.Entry(segs[0].Seq)
+	if !ok {
+		t.Fatal("no entry")
+	}
+	c, err := b.Open(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	buf := make([]byte, hub.BlockSize+hub.MinRead)
+	chunks := 0
+	for k := range 40 {
+		r.write(100 * time.Millisecond)
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+			ch, err := c.Read(ctx, buf)
+			cancel()
+			if errors.Is(err, context.DeadlineExceeded) {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			chunks++
+			wholePackets(t, fmt.Sprintf("step %d, chunk %d", k, chunks), ch)
+		}
+		b.mu.Lock()
+		for _, p := range b.pieces {
+			if p.flushed%mpegts.PacketSize != 0 {
+				b.mu.Unlock()
+				t.Fatalf("step %d: piece %d readable up to %d, inside a packet", k, p.n, p.flushed)
+			}
+		}
+		b.mu.Unlock()
+	}
+	if chunks < 10 {
+		t.Fatalf("%d chunks: the cursor did not follow the writer", chunks)
+	}
+}
+
+// TestTimeshiftCursorWaitsForTheRestOfAPacket: when the readable end of the piece being written
+// lies inside a packet, the cursor hands out the packets before it and waits for the rest.
+func TestTimeshiftCursorWaitsForTheRestOfAPacket(t *testing.T) {
+	r := newRig(t, nil)
+	r.g = mpegtstest.New(mpegtstest.Config{GOP: time.Second, KeyBytes: 150000, FrameBytes: 45000})
+	r.write(3 * time.Second)
+	b := r.open(sessA, 1)
+	r.advance(8*time.Second, b)
+	segs := b.Segments()
+	e, ok := b.Entry(segs[0].Seq)
+	if !ok {
+		t.Fatal("no entry")
+	}
+	c, err := b.Open(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const short = 100 // the readable end moves this many bytes back into the last packet
+	b.mu.Lock()
+	p := b.pieces[len(b.pieces)-1]
+	if p.closed || p.flushed < 2*mpegts.PacketSize {
+		b.mu.Unlock()
+		t.Fatalf("last piece: closed %v, %d bytes readable", p.closed, p.flushed)
+	}
+	p.flushed -= short
+	b.mu.Unlock()
+	buf := make([]byte, hub.BlockSize+hub.MinRead)
+	read := func(what string) int {
+		n := 0
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			ch, err := c.Read(ctx, buf)
+			cancel()
+			if errors.Is(err, context.DeadlineExceeded) {
+				return n
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			wholePackets(t, what, ch)
+			n += len(ch.Data)
+		}
+	}
+	if read("before the rest") == 0 {
+		t.Fatal("the cursor read nothing")
+	}
+	b.mu.Lock()
+	p.flushed += short
+	b.signalLocked()
+	b.mu.Unlock()
+	if n := read("with the rest"); n < mpegts.PacketSize {
+		t.Fatalf("%d bytes after the rest came", n)
 	}
 }

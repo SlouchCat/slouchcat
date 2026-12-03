@@ -7,14 +7,16 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/hub"
+	"github.com/slouchcat/slouchcat/server/internal/live/mpegts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
 // The values of 11-dvr.md 5.3, 5.4 and architecture 14.5.
 const (
-	// BlockSize is the size of one write.
-	BlockSize = 1 << 20
+	// BlockSize is the size of one write: 1 MiB in whole packets, so the readable end of an open
+	// part is a packet boundary.
+	BlockSize = 1 << 20 / mpegts.PacketSize * mpegts.PacketSize
 	// MaxBacklog is the most a writer holds in memory; BacklogTime bounds it further at the
 	// stored bitrate of the channel (the smaller counts).
 	MaxBacklog  = 64 << 20
