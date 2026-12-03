@@ -214,9 +214,12 @@ function ChannelsContent() {
   const [refusedState, setDeleteRefused] = useState<{ key: string; result: LiveBulkResult }>();
   const deleteRefused = refusedState?.key === choiceKey ? refusedState.result : undefined;
   const refusedRef = useRef<HTMLDivElement>(null);
-  // The refusal takes the focus: it scrolls into view above the BulkBar (scroll-padding).
+  // The refusal takes the focus and shows its start below the sticky header, even when it is
+  // taller than the strip above the BulkBar (360 px, 200 % text); scroll-margin in Live.module.css.
   useEffect(() => {
-    if (deleteRefused) refusedRef.current?.focus();
+    if (!deleteRefused) return;
+    refusedRef.current?.focus({ preventScroll: true });
+    refusedRef.current?.scrollIntoView({ block: 'start' });
   }, [deleteRefused]);
   // After a delete or a merge the chosen rows and the bar are gone: the focus goes to the h1 once
   // the dialog has closed, not to the end of the document.
@@ -226,11 +229,21 @@ function ChannelsContent() {
     titlePending.current = true;
     setTitleTick((tick) => tick + 1);
   };
+  // The list reloads before this runs: when the reader has opened something meanwhile (a channel,
+  // another dialog) or the focus stands somewhere, it stays there.
+  const editing = search.edit !== undefined;
+  const dialogOpen = bulk !== undefined || addingGroup || editing;
   useEffect(() => {
     if (!titlePending.current || merging || deleting) return;
     titlePending.current = false;
-    titleRef.current?.focus();
-  }, [titleTick, merging, deleting]);
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!dialogOpen && lost) titleRef.current?.focus();
+  }, [titleTick, merging, deleting, dialogOpen]);
+  const refusedTitle = (result: LiveBulkResult) =>
+    t('admin.live.bulk.deleteRefused', {
+      count: result.errors.length,
+      number: number.format(result.errors.length),
+    });
   const afterChange = async (text: string) => {
     setMessage(text);
     await queryClient.invalidateQueries({ queryKey: liveAdminKeys.channels });
@@ -647,14 +660,15 @@ function ChannelsContent() {
       )}
       {failure && <Notice tone="danger" title={liveProblem(t, failure)} />}
       {deleteRefused && (
-        <div ref={refusedRef} tabIndex={-1} className={styles.refused}>
-          <BulkErrors
-            result={deleteRefused}
-            title={t('admin.live.bulk.deleteRefused', {
-              count: deleteRefused.errors.length,
-              number: number.format(deleteRefused.errors.length),
-            })}
-          />
+        // A named group: the focus lands on it and a screen reader says what it is.
+        <div
+          ref={refusedRef}
+          tabIndex={-1}
+          role="group"
+          aria-label={refusedTitle(deleteRefused)}
+          className={styles.refused}
+        >
+          <BulkErrors result={deleteRefused} title={refusedTitle(deleteRefused)} />
         </div>
       )}
       {first.isError && (

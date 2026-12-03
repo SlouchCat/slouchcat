@@ -245,6 +245,11 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
+/* The refusal of «Löschen …» scrolls to its start: below the sticky header of the app. */
+.refused {
+  scroll-margin-block-start: calc(var(--sc-size-header-height) + var(--sc-space-3));
+}
+
 .stepTitle:focus-visible,
 .focusTitle:focus-visible,
 .refused:focus-visible {

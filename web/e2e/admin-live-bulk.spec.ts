@@ -342,11 +342,16 @@ test('«Löschen …» deletes every channel without source at once @keyboard', 
   const refusal = page.getByText('Nichts gelöscht: 1 Sender hat noch eine Quelle.');
   await expect(refusal).toBeVisible();
   await expect(page.getByText('Testkanal 7: hat noch eine Quelle.')).toBeVisible();
-  const notice = page.locator(':focus');
+  // A named group; its start below the sticky header, its end above the bar.
+  const notice = page.getByRole('group', {
+    name: 'Nichts gelöscht: 1 Sender hat noch eine Quelle.',
+  });
+  await expectFocusOn(page, notice);
   await expect(notice).toContainText('Testkanal 7: hat noch eine Quelle.');
-  await expectVisibleFocus(page);
   const noticeBox = await notice.boundingBox();
   const barBox = await bar.boundingBox();
+  const headerBox = await page.getByRole('banner').boundingBox();
+  expect(noticeBox?.y ?? 0).toBeGreaterThanOrEqual((headerBox?.y ?? 0) + (headerBox?.height ?? 0));
   expect((noticeBox?.y ?? 0) + (noticeBox?.height ?? 0)).toBeLessThanOrEqual(barBox?.y ?? 0);
   await expect.poll(lists).toBeGreaterThan(before);
   expect(calls.filter((call) => call.url === '/channels/bulk').at(-1)?.body).toEqual({
