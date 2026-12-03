@@ -3210,7 +3210,7 @@
         "deleteBody_other": "{{count}} profil kedvencként jelölte; a kedvencek elvesznek.",
         "deleteRules_one": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután nem ütemez több időpontot.",
         "deleteRules_other": "{{count}} felvételi szabály vesz fel erről a csatornáról; ezután egyik sem ütemez több időpontot.",
-        "deletePlanned": "Az ezen a csatornán ütemezett felvételek törlődnek, és a profilok értesítést kapnak. A kész felvételek megmaradnak.",
+        "deletePlanned": "Az ezen a csatornán ütemezett felvételek elmaradnak, és a profilok értesítést kapnak. A kész felvételek megmaradnak.",
         "deleted": "„{{name}}” törölve.",
         "groups": "A csatorna csoportjai",
         "groupHidden": "rejtve a nézők elől",
@@ -3777,7 +3777,7 @@
         "deleted_other": "{{number}} csatorna törölve.",
         "deleteRefused_one": "Semmi sem törlődött: {{number}} csatornának még van forrása.",
         "deleteRefused_other": "Semmi sem törlődött: {{number}} csatornának még van forrása.",
-        "deleteBody": "Ezeknek a csatornáknak a kedvencei elvesznek. A rajtuk ütemezett felvételek törlődnek, és a profilok értesítést kapnak; a felvételi szabályok nem ütemeznek rajtuk több időpontot. A kész felvételek megmaradnak.",
+        "deleteBody": "Ezeknek a csatornáknak a kedvencei elvesznek. A rajtuk ütemezett felvételek elmaradnak, és a profilok értesítést kapnak; a felvételi szabályok nem ütemeznek rajtuk több időpontot. A kész felvételek megmaradnak.",
         "deleteConfirm": "Törlés",
         "hasSource": "{{name}}: még van forrása."
       },
