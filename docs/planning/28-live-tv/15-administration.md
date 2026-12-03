@@ -435,6 +435,16 @@ keine, fragt der Dialog sie ab. **Ein** Knopf «Vorschlag annehmen» nimmt alle 
 Zuschauer der Quelle werden wie bei jeder Änderung der Ziele genannt (Rückfrage mit `confirm`). Antwortet der Server 409
 `changed`, rechnet der Dialog den Vorschlag neu und zeigt ihn wieder; der Eintrag von Hand (Schritt 2a) bleibt für alles,
 was der Vorschlag nicht deckt. Auslegungen der Bau-Session im neunten Nachtrag (`docs/planning/04-entscheidungen.md`).
+**So gebaut (3. Dezember 2026), Auslegung der Bau-Session (nicht Marcos Wort), nach Design- und Code-Review:** Das
+Kästchen trägt den Satz, der zählt, was es umfasst («Ich gebe 15 Netze mit zusammen 240 Adressen frei, jedes mit einem
+Port. Damit darf die Senderliste …»), so wie die zweite Bestätigung beim Eintrag von Hand; der Text V-3 und, für eine
+Liste aus dem Internet, der Zusatzsatz aus `12` 4.5 stehen in Textgrösse direkt darüber und beschreiben das Kästchen
+(`aria-describedby`). Der Dialog zählt «Sender» wie die Sammelzeilen der Seite, die das Protokoll nennen («UDP/RTP»,
+«HTTP»). Die Netze stehen je Protokoll und Port in einem Aufklapper, je Netz eine Zeile mit der Zahl der Sender; ab mehr
+als 5 Netzen sind die Aufklapper zu, die Summe steht immer da. In LA-03 trägt der grosse Hinweis den einzigen Knopf
+«Diese Ziele freigeben», solange er steht; sonst steht der Knopf bei den wartenden Einträgen. Mit geänderten Zielen im
+Formular öffnet der Knopf den Abschnitt «Ziele im Heimnetz» wie bisher. LA-01 («Braucht Aufmerksamkeit») und LA-12
+führen weiter als Link in LA-03.
 
 Der grosse Hinweis in LA-02 und LA-03 erscheint, wenn mindestens ein und mindestens die Hälfte der Sender der
 Quelle «nicht freigegeben» sind (`LiveSource.notPermittedAttention`, dieselbe Regel wie `source_not_permitted` in
