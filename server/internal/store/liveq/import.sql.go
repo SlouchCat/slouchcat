@@ -10,6 +10,27 @@ import (
 	"database/sql"
 )
 
+const claimLiveSourcePreview = `-- name: ClaimLiveSourcePreview :execrows
+UPDATE live_source_imports SET source_id = ?1
+WHERE id = ?2 AND outcome = 'preview' AND source_id IS NULL AND started_at >= ?3
+`
+
+type ClaimLiveSourcePreviewParams struct {
+	SourceID sql.NullInt64
+	ID       int64
+	Since    int64
+}
+
+// A create takes the preview of its test inside its own transaction: a preview serves one source,
+// an expired or used one none (LA-03 step 6).
+func (q *Queries) ClaimLiveSourcePreview(ctx context.Context, arg ClaimLiveSourcePreviewParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, claimLiveSourcePreview, arg.SourceID, arg.ID, arg.Since)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const clearLiveSourceChannelsMissing = `-- name: ClearLiveSourceChannelsMissing :many
 UPDATE live_channels SET missing_since = NULL, updated_at = ?1
 WHERE missing_since IS NOT NULL AND deleted_at IS NULL

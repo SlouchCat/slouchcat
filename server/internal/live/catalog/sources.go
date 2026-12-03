@@ -755,7 +755,9 @@ func (s *Service) writeRefresh(ctx context.Context, q *liveq.Queries, id int64, 
 
 // CreateSource adds a source (createLiveSource, LA-03 step 6): from a preview run it applies
 // exactly that state; a single stream gets its channel right away; any other source is queued
-// for its first import.
+// for its first import. A create with a preview is all or nothing: the transaction claims the
+// preview, so an expired or already used one adds no source, and a failed apply removes the new
+// source again.
 func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (model.LiveSource, error) {
 	in, err := s.resolveWrite(ctx, w, nil)
 	if err == nil {
@@ -788,6 +790,17 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 		var err error
 		if id, err = q.InsertLiveSource(ctx, p); err != nil {
 			return fmt.Errorf("insert live source: %w", err)
+		}
+		if in.previewID != 0 {
+			n, err := q.ClaimLiveSourcePreview(ctx, liveq.ClaimLiveSourcePreviewParams{SourceID: nullInt(id),
+				ID: in.previewID, Since: s.now().Add(-previewTTL).UnixMilli()})
+			if err != nil {
+				return fmt.Errorf("claim live preview: %w", err)
+			}
+			if n == 0 {
+				var verr *model.ValidationError
+				return verr.Add("previewImportId", "not_found")
+			}
 		}
 		if err := s.writeSecrets(ctx, q, id, in); err != nil {
 			return err
@@ -833,6 +846,13 @@ func (s *Service) CreateSource(ctx context.Context, w model.LiveSourceWrite) (mo
 	switch {
 	case in.previewID != 0:
 		if _, err := s.applyPreview(ctx, id, in.previewID, in.exclude, "create"); err != nil {
+			// The administrator sees an error: no source may stay behind, or the next attempt
+			// adds the same list a second time.
+			if derr := s.removeSource(context.WithoutCancel(ctx), id, false); derr != nil {
+				s.log.ErrorContext(ctx, "live source left after a failed create", "source_id", id, "err", derr)
+			} else {
+				s.log.WarnContext(ctx, "live source removed after a failed create", "source_id", id, "err", err)
+			}
 			return model.LiveSource{}, err
 		}
 	case in.kind != kindSingle && s.queue != nil:
@@ -1113,6 +1133,15 @@ func (s *Service) DeleteSource(ctx context.Context, id int64, deleteOrphans bool
 	}
 	if err := s.checkConfirm(id, confirm); err != nil {
 		return err
+	}
+	return s.removeSource(ctx, id, deleteOrphans)
+}
+
+// removeSource is DeleteSource after its checks; a failed create calls it for its new source.
+func (s *Service) removeSource(ctx context.Context, id int64, deleteOrphans bool) error {
+	src, err := s.read.GetLiveSource(ctx, id)
+	if err != nil {
+		return notFound(err)
 	}
 	var tombstones []int64
 	var targets []netTarget
