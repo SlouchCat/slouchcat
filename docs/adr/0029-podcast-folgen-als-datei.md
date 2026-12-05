@@ -158,11 +158,3 @@ Abruf vor dem Planer. Test `TestPairPodcastEpisodesAndThePlannerLoadNothingTwice
 von 5'019 Gruppen. Die 32'265 weich gelöschten Datei-Folgen früherer Paarungen bleiben stehen (offener Punkt in
 `docs/perf/19-podcasts.md`, Abschnitt 8); neue Paarungen hinterlassen keine mehr.
 
-## Nachtrag vom 29. November 2026: eigene schreibbare Wurzeln für Live-TV (ADR 0046, A-7)
-
-Neben den Podcast-Ordnern dieses ADR schreibt Slouchcat mit Live-TV (Konzept 28) in eigene, schreibbare
-Speicherorte für Aufnahmen und Timeshift (A-7). Sie sind eigene Wurzeln, die der Betreiber ausdrücklich als
-Live-TV-Speicherorte einrichtet; Slouchcat schreibt dort nur über `paths` (Regel 4) und nie in einen
-Bibliotheksordner, auch nicht in einen schreibbar eingebundenen Podcast-Ordner. Der Startpuffer liegt nur im
-Arbeitsspeicher und hinterlässt keine Dateien (E-28-10 (b)). Für Filme, Serien, Hörbücher und Podcasts gilt
-B-1 wie in diesem ADR.

@@ -153,35 +153,6 @@
         "base": { "$value": "#ec77a3" },
         "on": { "$value": "#1f0812" }
       }
-    },
-    "live": {
-      "$description": "Live TV (concept 28, 14 section 6.12): the dot of «LIVE» and of a recording.",
-      "record": {
-        "base": {
-          "$value": "#ff5a52",
-          "$description": "The dot of «LIVE» and «nimmt auf»; never the only sign, the word stands beside it."
-        },
-        "on": { "$value": "#16080a", "$description": "Text on a filled recording ground." }
-      },
-      "now-line": {
-        "$value": "#ffd24a",
-        "$description": "The line of the current time over the programme guide and its mark on the time axis (14 section 4.1)."
-      },
-      "cell": {
-        "$description": "Programme cells of the guide (14 section 4.1); the text on them stays text.primary and text.secondary.",
-        "current": {
-          "$value": "#2a2f3d",
-          "$description": "A programme that runs now: one step lighter than surface.2."
-        },
-        "gap": {
-          "$value": "#6e7488",
-          "$description": "The stripes of «Keine Programmdaten»: at least 3:1 against surface.1, under a plate that carries the text."
-        },
-        "past": {
-          "$value": "#14161c",
-          "$description": "A programme that is over: between bg.base and surface.1, the text stays bright."
-        }
-      }
     }
   }
 }

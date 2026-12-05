@@ -455,20 +455,3 @@ func TestBrowseRootWarning(t *testing.T) {
 		}
 	}
 }
-
-// SLOUCHCAT_LIVE_NETWORK takes host, own or empty (bridge) exactly; every other value is an error
-// that names the variable, so a typo never means another network mode (concept 28 stage H).
-func TestLiveNetworkValues(t *testing.T) {
-	for _, value := range []string{"", LiveNetworkHost, LiveNetworkOwn} {
-		cfg, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_LIVE_NETWORK": value}))
-		if err != nil || cfg.LiveNetwork != value {
-			t.Errorf("%q: mode %q, err %v", value, cfg.LiveNetwork, err)
-		}
-	}
-	for _, value := range []string{"bridge", "Host", " host", "host ", "macvlan", "on"} {
-		_, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_LIVE_NETWORK": value}))
-		if err == nil || !strings.Contains(err.Error(), "SLOUCHCAT_LIVE_NETWORK") || !strings.Contains(err.Error(), `"`+value+`"`) {
-			t.Errorf("%q: err %v, want an error naming the variable and quoting the value", value, err)
-		}
-	}
-}

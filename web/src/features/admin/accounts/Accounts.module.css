@@ -171,8 +171,3 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
 }
-
-/* The quota of recordings in GB (LA-22): a field for a few digits, not the width of the form. */
-.quotaField {
-  max-width: 16rem;
-}

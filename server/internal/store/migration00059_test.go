@@ -19,9 +19,7 @@ func TestMigration00059MyMedia(t *testing.T) {
 	ctx := context.Background()
 	cfg := t.TempDir()
 	replay(t, cfg+"/"+FileName, frozenState(t, "personenseite.sql"))
-	// Up to 00089: migration 00090 rebuilds the table with livetv (TestMigration00090MyMediaLiveTV).
-	db, err := Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		migrations: migrationsBefore(t, "00090")})
+	db, err := Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

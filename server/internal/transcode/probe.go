@@ -532,9 +532,9 @@ func (r Runner) ffprobe(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, errors.New("ffprobe path is not configured")
 	}
 	var stderr bytes.Buffer
-	cmd := newProcess(ctx, r.FFprobePath, args...)
+	cmd := exec.CommandContext(ctx, r.FFprobePath, args...) //nolint:gosec // G204: configured binary, fixed argument list, path resolved by package paths
 	cmd.Stderr = &stderr
-	out, err := processOutput(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		wrapped := fmt.Errorf("ffprobe: %w: %s", err, msg)

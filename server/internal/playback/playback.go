@@ -88,8 +88,6 @@ type Service struct {
 	// ends its listen sessions too); nil = none. Guarded by hookMu.
 	hookMu       sync.Mutex
 	onProfileEnd func(ctx context.Context, profileID int64, stoppedBy string) error
-	// live is live TV (SetLiveTV, concept 28 T-26); nil = none. Guarded by hookMu.
-	live LiveTV
 
 	// chapterSince is the end (Unix ms) of the last time span whose ended playbacks the sweep
 	// handed to the chapter images (sweepChapterImages); 0 before the first sweep.

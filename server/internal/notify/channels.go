@@ -21,8 +21,7 @@ import (
 var (
 	channelNames = []string{model.ChannelEmail, model.ChannelPush, model.ChannelTelegram}
 	eventNames   = []string{model.EventNewContent, model.EventErrors, model.EventInvitations, model.EventAnnouncements,
-		model.EventWishAvailable, model.EventWishStatus, model.EventWishReview, model.EventLiveReminder,
-		model.EventLiveRecordingDone, model.EventLiveRecordingFailed}
+		model.EventWishAvailable, model.EventWishStatus, model.EventWishReview}
 )
 
 const maxEmailLen = 254
@@ -179,15 +178,7 @@ func (s *Service) setting(ctx context.Context, session model.Session, r systemq.
 // invalid address), model.ErrEventNotAllowed (errors or wish_review on a guest account),
 // model.ErrChannelUnavailable (switching on a channel the server lacks; switching off is always
 // allowed).
-//
-// upd.LiveTitles is the switch of the active profile for titles in reminders (concept 28 stage 2,
-// SM-56; nil = unchanged): a profile that is not the primary one may send it only with the channel
-// as stored (updateLiveTitles); without an active profile it is a *model.ValidationError
-// (liveTitles profile_required), without the right «Live-TV» too (not_allowed).
 func (s *Service) UpdateChannel(ctx context.Context, session model.Session, channel string, upd model.ChannelSettingUpdate) (model.ChannelSetting, error) {
-	if upd.LiveTitles != nil && session.HasProfile() && !session.IsPrimary() {
-		return s.updateLiveTitles(ctx, session, channel, upd)
-	}
 	if err := requireManager(session); err != nil {
 		return model.ChannelSetting{}, err
 	}
@@ -209,11 +200,6 @@ func (s *Service) UpdateChannel(ctx context.Context, session model.Session, chan
 		address = strings.ToLower(strings.TrimSpace(*upd.EmailAddress))
 		if !validAddress(address) {
 			verr = verr.Add("email.address", "invalid_email")
-		}
-	}
-	if upd.LiveTitles != nil {
-		if err := s.liveTitlesAllowed(ctx, session); err != nil {
-			return model.ChannelSetting{}, err
 		}
 	}
 	if verr != nil {
@@ -248,50 +234,7 @@ func (s *Service) UpdateChannel(ctx context.Context, session model.Session, chan
 	}); err != nil {
 		return model.ChannelSetting{}, fmt.Errorf("store channel: %w", err)
 	}
-	if upd.LiveTitles != nil {
-		if err := s.storeLiveTitles(ctx, session, *upd.LiveTitles); err != nil {
-			return model.ChannelSetting{}, err
-		}
-	}
 	return s.setting(ctx, session, row, srv)
-}
-
-// updateLiveTitles stores the switch liveTitles of a profile that is not the primary one: the
-// channel itself must come as stored (enabled, the same events and, for e-mail, no other address),
-// else model.ErrPrimaryProfileRequired (ADR 0005: the channels belong to the account).
-func (s *Service) updateLiveTitles(ctx context.Context, session model.Session, channel string, upd model.ChannelSettingUpdate) (model.ChannelSetting, error) {
-	if !slices.Contains(channelNames, channel) {
-		return model.ChannelSetting{}, model.ErrNotFound
-	}
-	row, err := s.channelRow(ctx, session.Account.ID, channel)
-	if err != nil {
-		return model.ChannelSetting{}, err
-	}
-	stored := parseEvents(row.Events)
-	same := upd.Enabled == (row.Enabled == 1)
-	for _, e := range upd.Events {
-		same = same && slices.Contains(stored, e)
-	}
-	for _, e := range stored {
-		same = same && slices.Contains(upd.Events, e)
-	}
-	if channel == model.ChannelEmail && upd.EmailAddress != nil {
-		address := parseConfig(row.Config).Address
-		if address == "" {
-			address = session.Account.Email
-		}
-		same = same && strings.EqualFold(strings.TrimSpace(*upd.EmailAddress), address)
-	}
-	if !same {
-		return model.ChannelSetting{}, model.ErrPrimaryProfileRequired
-	}
-	if err := s.liveTitlesAllowed(ctx, session); err != nil {
-		return model.ChannelSetting{}, err
-	}
-	if err := s.storeLiveTitles(ctx, session, *upd.LiveTitles); err != nil {
-		return model.ChannelSetting{}, err
-	}
-	return s.setting(ctx, session, row, s.serverState(ctx))
 }
 
 // validAddress accepts a bare e-mail address (no display name) of at most 254 characters.

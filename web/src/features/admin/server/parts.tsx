@@ -39,7 +39,6 @@ import { useHealth } from '../../system/useHealth';
 import { PROVIDERS } from '../integrations/ProviderCard';
 import { integrationDetail, integrationHref, serviceHref } from '../integrations/services';
 import { formatSeconds, typeName } from '../jobsFormat';
-import { liveOverviewQuery } from '../live/queries';
 import { dashboardQuery } from '../queries';
 import { reloadPage, RESTART_POLL_MS, restartedSince } from '../restart';
 import { arrErrorText, serviceName } from '../wishes/progress';
@@ -916,28 +915,11 @@ export function UpdateInstall({
     status.data !== undefined && status.dataUpdatedAt > dashboardAt ? status.data : update.install;
   const running = isInstalling(install);
 
-  // What an update would interrupt (LA-27, E-28-48 (a)): recordings that run or start within 15
-  // minutes; numbers only. Only on a server with live TV, read when the install can start.
-  const live = useQuery({
-    ...liveOverviewQuery,
-    enabled: update.available && update.updaterAvailable,
-    retry: false,
-  });
-  // The server answers 409 `live_recordings_running` when the numbers changed since: its numbers.
-  const [refusedImpact, setRefusedImpact] = useState<LiveImpact | null>(null);
-  const impact = refusedImpact ?? live.data?.updateImpact;
-  const interrupts = impact !== undefined && impact.running + impact.startingWithin15Min > 0;
   const start = useMutation({
-    mutationFn: (confirmLiveRecordings: boolean) =>
-      request(
-        api.POST('/admin/update/install', {
-          params: { query: confirmLiveRecordings ? { confirmLiveRecordings: true } : {} },
-        }),
-      ),
+    mutationFn: () => request(api.POST('/admin/update/install')),
     onMutate: () => {
       setRefusal(null);
       setUnavailable(false);
-      setRefusedImpact(null);
     },
     onSuccess: (state) => {
       const at = Date.now();
@@ -952,17 +934,11 @@ export function UpdateInstall({
         setRefusal({ code: error.code, detail: error.problem?.detail });
       } else if (isApiError(error, 503)) {
         setUnavailable(true);
-      } else if (isApiError(error, 409) && error.code === 'live_recordings_running') {
-        setRefusedImpact({
-          running: error.problem?.extensions?.running ?? 0,
-          startingWithin15Min: error.problem?.extensions?.startingWithin15Min ?? 0,
-        });
       }
     },
   });
   const handled =
     (isApiError(start.error, 409) && start.error.code === 'update_running') ||
-    (isApiError(start.error, 409) && start.error.code === 'live_recordings_running') ||
     isApiError(start.error, 422) ||
     isApiError(start.error, 503);
 
@@ -1059,11 +1035,6 @@ export function UpdateInstall({
       {start.error && !handled ? (
         <Notice tone="danger">{problemMessage(t, start.error)}</Notice>
       ) : null}
-      {refusedImpact && (
-        <Notice tone="warning" title={t('admin.home.install.live.changedTitle')}>
-          {liveImpactText(t, refusedImpact)}
-        </Notice>
-      )}
       {latest && !running && manual === null && (
         <ConfirmDialog
           trigger={
@@ -1073,17 +1044,10 @@ export function UpdateInstall({
           }
           title={t('admin.home.install.title', { version: latest })}
           body={t('admin.home.install.body')}
-          confirmLabel={
-            interrupts ? t('admin.home.install.live.confirm') : t('admin.home.install.confirm')
-          }
-          cancelLabel={interrupts ? t('admin.home.install.live.later') : t('common.cancel')}
-          onConfirm={() => start.mutate(interrupts)}
+          confirmLabel={t('admin.home.install.confirm')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => start.mutate()}
         >
-          {interrupts && impact && (
-            <Notice tone="warning" live={false} title={t('admin.home.install.live.title')}>
-              {liveImpactText(t, impact)}
-            </Notice>
-          )}
           {update.notes && (
             // Plain text from the manifest, rendered as text, never as markup. Text that scrolls
             // must take the focus (axe «scrollable-region-focusable»); the arrows then scroll it.
@@ -1104,28 +1068,6 @@ export function UpdateInstall({
       )}
     </div>
   );
-}
-
-/** Running recordings and those that start within 15 minutes (LiveUpdateImpact, LA-27). */
-interface LiveImpact {
-  running: number;
-  startingWithin15Min: number;
-}
-
-/**
- * «2 Aufnahmen laufen, 1 beginnt in den nächsten 15 Minuten. Ein Update unterbricht sie (Lücke von
- * etwa einer Minute).» Numbers only: no title, no channel, no account (15 3.17).
- */
-function liveImpactText(t: TFunction, impact: LiveImpact): string {
-  const parts = [
-    ...(impact.running > 0
-      ? [t('admin.home.install.live.running', { count: impact.running })]
-      : []),
-    ...(impact.startingWithin15Min > 0
-      ? [t('admin.home.install.live.starting', { count: impact.startingWithin15Min })]
-      : []),
-  ];
-  return t('admin.home.install.live.body', { what: parts.join(t('admin.home.install.live.and')) });
 }
 
 /** A plain release "X.Y.Z" as numbers; undefined for anything else (a pre-release, a build). */

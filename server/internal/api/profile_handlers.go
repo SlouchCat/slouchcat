@@ -81,14 +81,11 @@ func (s *server) SelectProfile(ctx context.Context, req gen.SelectProfileRequest
 			return s.problem(ctx, err), nil
 		}
 	}
-	// So do the listen tokens of the radio (concept 16, 3.7) and the live sessions (concept 28).
+	// So do the listen tokens of the radio (concept 16, 3.7).
 	if s.opts.Radio != nil {
 		if err := s.opts.Radio.EndSession(ctx, session.ID, model.StoppedByRevoked); err != nil {
 			return s.problem(ctx, err), nil
 		}
-	}
-	if s.opts.Live != nil {
-		s.opts.Live.EndLogin(session.ID)
 	}
 	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched),
 		rating: s.ratingSystem(ctx)}, nil
@@ -119,7 +116,7 @@ func (s *server) CreateProfile(ctx context.Context, req gen.CreateProfileRequest
 	in := model.ProfileInput{
 		Name: &b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), Accent: accentPtr(b.Accent),
 		AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, PIN: b.Pin, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
-		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, CanLiveRecord: b.CanLiveRecord, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
+		AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.CreateProfile(ctx, session, in)
 	if err != nil {
@@ -137,7 +134,7 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	in := model.ProfileInput{
 		Name: b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), MetadataLanguage: b.MetadataLanguage,
 		Accent: accentPtr(b.Accent), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
-		CanLiveTV: b.CanLiveTv, CanLiveTimeshift: b.CanLiveTimeshift, CanLiveRecord: b.CanLiveRecord, AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
+		AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.UpdateProfile(ctx, session, req.Id, in)
 	if err != nil {

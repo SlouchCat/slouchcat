@@ -6,7 +6,6 @@ import com.slouchcat.core.browse.testing.settle
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.MemoryDeviceSettingsStore
-import com.slouchcat.core.player.MemoryLiveAskStore
 import com.slouchcat.core.player.QualityChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,9 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -53,28 +50,6 @@ class PlaybackSettingsViewModelTest {
         val saved = store.settings.first()
         assertEquals(DeviceSettings(qualityMobile = QualityChoice.Saver, autoplayNext = false, offerSkipIntro = false, downloadsWifiOnly = false), saved)
         assertEquals(saved, vm.state.value.device)
-    }
-
-    /**
-     * The switch «Vor dem Senderwechsel mit Zeitversatz fragen» (seventh addendum to question 37,
-     * point 5): it shows what the player's store holds, also «Nicht mehr fragen» of the player, and
-     * turns the question on again.
-     */
-    @Test
-    fun theAskSwitchTurnsTheQuestionOfThePlayerOnAndOff() = runTest(dispatcher) {
-        val ask = MemoryLiveAskStore()
-        ask.stopAsking()
-        val vm = PlaybackSettingsViewModel(store, prefs, ask)
-        settle()
-        assertFalse(vm.state.value.askBeforeSwitch)
-        vm.onAskBeforeSwitch(true)
-        settle()
-        assertTrue(ask.ask.first())
-        assertTrue(vm.state.value.askBeforeSwitch)
-        vm.onAskBeforeSwitch(false)
-        settle()
-        assertFalse(ask.ask.first())
-        assertFalse(vm.state.value.askBeforeSwitch)
     }
 
     @Test

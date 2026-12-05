@@ -168,12 +168,3 @@ Altersgrenze.
 - `updateAccountAccess` liest das Konto in der Schreibtransaktion, damit Prüfung und Schreiben
   dieselbe Stufe sehen und ein Wächter nie als 500 durchschlägt.
 - Neue Texte: der Grund `age_restricted` (Titel, Fehler, Formulare) in `de`, `de-DE` und `en`.
-
-## Nachtrag vom 29. November 2026: Live-TV-Rechte folgen der Altersgrenze nicht (ADR 0046, A-5)
-
-Die drei Rechte von Live-TV (Konzept 28) «Live-TV», «Aufnahmen» und «Timeshift» sind **nicht** an die
-Altersgrenze gekoppelt (A-5): Das Hauptprofil kann sie für ein Profil mit Altersgrenze einschalten, und eine
-neue oder geänderte Altersgrenze schaltet sie nicht von selbst um; Live-TV hat keine Altersprüfung (A-2). Ein
-neues Profil mit Altersgrenze hat sie ab Werk aus (E-28-09 (a) mit (i)). Das Wunschrecht bleibt unter diesem ADR.
-Gemeinsam ist beiden die Rechnung der wirksamen Grenze: «Profil mit Altersgrenze» heisst für Live-TV
-`min(profiles.max_rating, accounts.max_rating) < 18` wie hier (ADR 0046 Punkt 8, E-28-07 Teil B (a)).

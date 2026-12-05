@@ -29,7 +29,6 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
-	"github.com/slouchcat/slouchcat/server/internal/live/timeshift"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
@@ -1275,9 +1274,6 @@ type profileFixture struct {
 
 	wishes *wishes.Service // concept 25: Seerr test, state, users and mapping (no Seerr configured)
 
-	live *liveServices // concept 28 stage 1a: the live services (contract_live_fixture_test.go)
-	ring *secrets.Keyring
-
 	// restarts counts the calls of the fake restart function (restore and restartServer, concept
 	// 11): no test restarts the process.
 	restarts *atomic.Int32
@@ -1342,8 +1338,6 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		"pa2": f.PA2, "pa2k": f.PA2K,
 	}
 	pf := profileFixture{books: books, f: f, tokens: tokens, sessions: sessions, tc: newFakeTranscoder(), a: a, pa: pa, admin: adm, tracks: tracks, restarts: restarts}
-	pf.ring = ring
-	grantLive(t, f) // the right «Live-TV» before the sessions start (concept 28)
 	for name, p := range tokens {
 		pf.newSession(t, name, p)
 	}
@@ -1366,25 +1360,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	a.WithServerIdentity(ring.Derive("server-identity")).WithDeviceLinked(pf.notifySvc.DeviceLinked)
 	// Concept 09: the registry and scheduler of the fixture (download.prepare, notify.deliver, the
 	// metadata types), started once so job_types and job_schedules have their rows.
-	// Concept 28 stage 1a: the real live services on the fixture's database, with one imported
-	// list (contract_live_fixture_test.go).
-	pf.live = newLiveServices(t, f, ring, pf.queue, pf.pb, adm, a, liveOptions{fetcher: listFetcher{body: liveFixtureList},
-		lookup: liveFixtureLookup, notify: pf.notifySvc, images: imageFetcher{},
-		// Stage 4: the location and the pool as in main. The orphan sweep of this pool waits an hour,
-		// so a second set of services of a simulator test on the same location keeps its buffers.
-		timeshift: &timeshift.Options{OrphanTick: time.Hour},
-		// Stage 5: the location «Aufnahmen», the writers and the recording service as in main.
-		recordings: true})
-	seedLive(t, f, pf.live)
-	// The favourite of P18 that liveProfileRegistry's setLiveFavoriteOrder leaves out (422).
-	if _, err := f.DB.Write.Exec(`INSERT INTO live_favorites (profile_id, channel_id, position, created_at) VALUES (?, ?, 0, 1)`,
-		f.P18.ID, liveChannel2); err != nil {
-		t.Fatal(err)
-	}
 	registry := jobs.NewRegistry(pf.queue, log)
-	pf.live.cat.RegisterJobs(registry)        // livetv.sources.refresh, livetv.logo.fetch
-	pf.live.registerEPGJobs(registry)         // stage 2: livetv.epg.*, livetv.reminder.fire
-	pf.live.recordings.RegisterJobs(registry) // stage 5: livetv.dvr.retention, livetv.dvr.purge
 	pf.off.RegisterTypes(registry)
 	pf.notifySvc.RegisterTypes(registry)
 	pods.RegisterTypes(registry)
@@ -1400,9 +1376,6 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		t.Fatal(err)
 	}
 	adm.WithJobControl(registry, scheduler, map[jobs.Pool]int{jobs.PoolGeneral: 2, jobs.PoolDownload: 1, jobs.PoolNotify: 1, jobs.PoolIndex: 1})
-	// Stage 2: the fixture EPG source, imported on a worker of the pool epg after the job types
-	// have their rows (contract_live_epg_fixture_test.go).
-	seedLiveEPG(t, pf, registry)
 	// M9: the webhook receiver; the fixture has no integration, so every token is unknown (401).
 	pf.integrations = integrations.New(f.DB, contractPathScanner{}, log)
 	adm.WithIntegrations(pf.integrations)
@@ -1420,13 +1393,6 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,
 	}
-	pf.opts.Live, pf.opts.LiveAdmin = pf.live.api()
-	pf.opts.LiveNetTargets = pf.live.cat    // stage H: the catalogue resolves fixed targets
-	pf.live.wireManage(&pf.opts)            // stage 1b: the catalogue manages groups, duplicates, logos and held lists
-	pf.live.wireEPG(&pf.opts, pf.notifySvc) // stage 2: the programme guide, reminders, EPG sources and mappings
-	pf.live.wireReception(&pf.opts)         // stage 3: the reception schedules and the switch to the next source
-	pf.live.wireTimeshift(&pf.opts)         // stage 4: the seek of the sessions and the location «Timeshift»
-	pf.live.wireRecordings(&pf.opts)        // stage 5: the recordings and the location «Aufnahmen»
 	pf.h = NewHandler(pf.opts)
 	return pf
 }

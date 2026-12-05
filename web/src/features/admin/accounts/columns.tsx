@@ -64,12 +64,6 @@ export function accountColumns(
               <WishChip account={account} />
             </span>
           )}
-          {/* Live TV (concept 28, LA-22): the switch of the account, only when it is on. */}
-          {account.live?.tv && (
-            <span className={styles.wrapChip}>
-              <Chip tone="outline">{t('admin.accounts.live.chip')}</Chip>
-            </span>
-          )}
         </span>
       ),
     },

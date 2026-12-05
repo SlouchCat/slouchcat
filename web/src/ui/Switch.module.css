@@ -58,27 +58,22 @@
 }
 
 /* Disabled (concept 24, Z-5): a dashed track without fill, the label muted, no paleness. The
-   handle tells on from off by its shape as well as its place: a ring when off, a dot when on.
-   A locked switch (LS-21) looks the same; it only keeps its Tab stop and focus ring. */
-.switch[data-disabled],
-.switch.locked {
+   handle tells on from off by its shape as well as its place: a ring when off, a dot when on. */
+.switch[data-disabled] {
   color: var(--sc-color-text-muted);
   cursor: default;
 }
 
-.switch[data-disabled] .track,
-.switch.locked .track {
+.switch[data-disabled] .track {
   border-style: dashed;
   background-color: transparent;
 }
 
-.switch[data-disabled] .handle,
-.switch.locked .handle {
+.switch[data-disabled] .handle {
   border: 2px solid var(--sc-color-text-muted);
   background-color: transparent;
 }
 
-.switch[data-disabled][data-selected] .handle,
-.switch.locked[data-selected] .handle {
+.switch[data-disabled][data-selected] .handle {
   background-color: var(--sc-color-text-muted);
 }

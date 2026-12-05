@@ -21,11 +21,6 @@ interface Option {
    * and muted words (no paleness), skipped by Tab; its description should say why.
    */
   isDisabled?: boolean;
-  /**
-   * Ids of text outside the group that describes this checkbox (a paragraph above it that the
-   * confirmation refers to); read with the checkbox, after its own description.
-   */
-  describedBy?: string;
 }
 
 interface CheckboxGroupProps extends Omit<
@@ -57,9 +52,7 @@ export function CheckboxGroup({ label, description, options, ...rest }: Checkbox
               isDisabled={option.isDisabled}
               className={styles.option}
               aria-labelledby={`${id}-${option.value}-label`}
-              aria-describedby={[`${id}-${option.value}-description`, option.describedBy]
-                .filter(Boolean)
-                .join(' ')}
+              aria-describedby={`${id}-${option.value}-description`}
             >
               <span className={styles.box} aria-hidden="true">
                 <Icon name="check" size="sm" />
@@ -77,7 +70,6 @@ export function CheckboxGroup({ label, description, options, ...rest }: Checkbox
               value={option.value}
               isDisabled={option.isDisabled}
               className={styles.option}
-              {...(option.describedBy ? { 'aria-describedby': option.describedBy } : {})}
             >
               <span className={styles.box} aria-hidden="true">
                 <Icon name="check" size="sm" />

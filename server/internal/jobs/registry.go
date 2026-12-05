@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -50,9 +49,6 @@ const (
 	// podcast episodes, so that loading a thousand episodes never holds up the one download worker
 	// of the devices; two counters in package library bound what loads at once.
 	PoolPodcast Pool = "podcast"
-	// PoolEPG has exactly one worker (concept 28 stage 2, 09 11): one import of an EPG source at a
-	// time, with its own writer of epg.db, never holding up a general worker.
-	PoolEPG Pool = "epg"
 )
 
 // Trigger says what starts a run of the type: the scheduler, an event in the server (a scan, a
@@ -459,18 +455,6 @@ func (r *Registry) Attach(w *Worker, pools ...Pool) {
 			continue
 		}
 		w.Handle(t.Name, t.Handler)
-	}
-}
-
-// AttachTypes gives w the handlers of the named types only: a worker of its own for a type that
-// must not wait behind the other jobs of its pool (livetv.reminder.fire beside the deliveries of
-// the pool notify, concept 28 stage 2).
-func (r *Registry) AttachTypes(w *Worker, names ...string) {
-	w.runs = r.runs
-	for _, t := range r.Types() {
-		if t.Handler != nil && slices.Contains(names, t.Name) {
-			w.Handle(t.Name, t.Handler)
-		}
 	}
 }
 

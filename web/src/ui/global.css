@@ -40,12 +40,11 @@ body {
 }
 
 /*
- * A sticky SaveBar or BulkBar covers the bottom of the viewport: what takes the focus scrolls into
- * view above it, not under it (WCAG 2.2, 2.4.11). Room for the bar wrapped to two lines on a narrow
- * screen, its padding and its distance from the bottom.
+ * A sticky SaveBar covers the bottom of the viewport: what takes the focus scrolls into view above
+ * it, not under it (WCAG 2.2, 2.4.11). Room for the bar wrapped to two lines on a narrow screen,
+ * its padding and its distance from the bottom.
  */
-:root:has([data-save-bar]),
-:root:has([data-bulk-bar]) {
+:root:has([data-save-bar]) {
   scroll-padding-block-end: calc(2 * var(--sc-control-height) + 4 * var(--sc-space-3));
 }
 

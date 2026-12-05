@@ -38,7 +38,6 @@ export { BarChart, type BarDatum } from './BarChart';
 export { CheckboxGroup } from './CheckboxGroup';
 export { CodeBlock } from './CodeBlock';
 export { DataTable, type DataColumn } from './DataTable';
-export { DataCards } from './DataCards';
 export { ConfirmDialog, ConfirmInputDialog, FormDialog } from './Dialog';
 export { EditorDialog } from './EditorDialog';
 // The question «Weiterschauen ab … / Von vorn starten» before a direct start (concept 20 P-4).
@@ -68,8 +67,6 @@ export {
   providerListError,
 } from './ProviderList';
 export { RadioGroup } from './RadioGroup';
-// The time line of a recording with its gaps (concept 28, 14 sections 3.9 and 6.5, LS-09).
-export { RecordingTimeline, type RecordingTimelineGap } from './RecordingTimeline';
 export { SelectCheck } from './SelectCheck';
 export { StatTile } from './StatTile';
 export { StorageMeter, type StoragePart } from './StorageMeter';
@@ -77,12 +74,10 @@ export { Switch } from './Switch';
 export { Tabs } from './Tabs';
 export { TextField } from './TextField';
 export { TrailerDialog } from './TrailerDialog';
-// The weekdays of a schedule (concept 28, 14 section 6.9; LA-09 «Zeitpläne»).
-export { WEEKDAYS, WeekdayPicker, weekdayName } from './WeekdayPicker';
 // The radio's «Jetzt läuft» (concept 16, 10.3), loaded when the mini player opens it.
 export { NowPlayingDialog } from './NowPlayingDialog';
 // The radio page's filters (concept 16, 10.1): a facet with counts, the phone's sheet.
-export { FacetChoice, FacetOptions, FacetSelect, type FacetOption } from './FacetSelect';
+export { FacetOptions, FacetSelect, type FacetOption } from './FacetSelect';
 export { FilterSheet } from './FilterSheet';
 export { AudioPlayer, type AudioPlayerMenu } from './AudioPlayer';
 // Building blocks of the player (concept 13, 11.10).
@@ -106,13 +101,6 @@ export {
   type PlayerChromeStep,
   type PlayerChromeTab,
 } from './PlayerChrome';
-// The time shift bar of the live player (concept 28, 14 section 6.5).
-export {
-  LIVE_SEEK_LONG_STEP_SECONDS,
-  LIVE_SEEK_STEP_SECONDS,
-  LiveSeekBar,
-  type LiveSeekBarMark,
-} from './LiveSeekBar';
 export { PlayerPanel, PlayerPanelAnchor, pressClosedPanel } from './PlayerPanel';
 export type { PlayerStepCard } from './PlayerStep';
 export {
@@ -124,7 +112,6 @@ export {
 export { BOOST_MAX, clampVolume, VOLUME_STEP, VolumeControl } from './VolumeControl';
 // Building blocks of the administration pages (concept 12, 11.2).
 export { ActionMenu, type ActionMenuItem } from './ActionMenu';
-export { ContextMenu } from './ContextMenu';
 export { AdminDensityScope, useDensityPortalProps } from './adminDensity';
 export { AdminPage } from './AdminPage';
 export { BandPanel } from './BandPanel';
@@ -135,7 +122,6 @@ export { ImageTile } from './ImageTile';
 export { MasterDetail, type MasterDetailItem } from './MasterDetail';
 export { RankedChoiceList, type RankedChoice } from './RankedChoiceList';
 export { RankHint, RankSelect, rankTo, type RankMode } from './RankSelect';
-export { BulkBar } from './BulkBar';
 export { SaveBar } from './SaveBar';
 export { SectionHeader } from './SectionHeader';
 export { SettingRow } from './SettingRow';

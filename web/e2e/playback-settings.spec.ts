@@ -8,7 +8,6 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { liveRight } from './live-stubs';
 
 // «Einstellungen» (concept 13 11.4, F-13) by keyboard (rule 8): the audio languages in order
 // (add, pick and swap with the arrows on a closed select, remove), the subtitle rule with the
@@ -217,51 +216,4 @@ test('«Einstellungen» by keyboard: removing the last audio language @keyboard'
   } finally {
     await restore(page.request, before);
   }
-});
-
-// The question of the live player before a switch away from a shifted position (LD-10): a profile
-// with «Live-TV» turns it off and on again here, for this device only (seventh addendum to
-// question 37, point 5; Z-5a, Z-5b). Space toggles, the ring shows, nothing goes to the server.
-test('«Einstellungen» by keyboard: the switch of the live question @keyboard', async ({ page }) => {
-  await liveRight(page, true);
-  await page.goto('/');
-  await page.goto('/settings/playback');
-  const field = page.getByRole('region', { name: 'Live-TV' });
-  const ask = field.getByRole('switch', { name: 'Vor dem Senderwechsel mit Zeitversatz fragen' });
-  await expect(ask).toBeChecked();
-  await expect(ask).toHaveAccessibleDescription('Gilt nur auf diesem Gerät.');
-  await tabToFromTop(page, ask);
-  await expectVisibleFocus(page);
-  const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET') sent.push(request.url());
-  });
-  await page.keyboard.press('Space');
-  await expect(ask).not.toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem('slouchcat.live.askBeforeSwitch'))).toBe(
-    '0',
-  );
-  // It stays as it was set, also after a reload.
-  await page.reload();
-  await expect(ask).not.toBeChecked();
-  await tabToFromTop(page, ask);
-  await page.keyboard.press('Space');
-  await expect(ask).toBeChecked();
-  expect(
-    await page.evaluate(() => localStorage.getItem('slouchcat.live.askBeforeSwitch')),
-  ).toBeNull();
-  // Nothing of it goes to the server (the app syncs its downloads on a reload, that is all).
-  expect(sent.filter((url) => /\/live\/|playback-prefs|\/me\b/.test(url))).toEqual([]);
-  await expectNoFocusTrap(page, 200);
-  // Back leads to the page before.
-  await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
-});
-
-test('«Einstellungen» without «Live-TV» has no live switch', async ({ page }) => {
-  await liveRight(page, false);
-  await page.goto('/settings/playback');
-  await expect(page.getByRole('region', { name: 'Benachrichtigungen' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Live-TV' })).toHaveCount(0);
-  await expect(page.getByRole('switch')).toHaveCount(0);
 });

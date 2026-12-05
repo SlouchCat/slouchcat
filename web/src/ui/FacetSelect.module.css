@@ -131,16 +131,3 @@
   color: var(--sc-color-text-muted);
   font-size: var(--sc-font-size-sm);
 }
-
-/* FacetChoice: the chosen value in the button, cut when long. */
-.value {
-  overflow: hidden;
-  max-width: 12rem;
-  font-weight: var(--sc-font-weight-bold);
-  text-overflow: ellipsis;
-}
-
-/* One value at a time: a round mark, as a radio button. */
-.option[data-single] .check {
-  border-radius: var(--sc-radius-full);
-}

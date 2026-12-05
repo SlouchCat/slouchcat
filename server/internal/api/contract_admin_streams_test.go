@@ -46,8 +46,7 @@ func TestContractStreamOverviewFields(t *testing.T) {
 		t.Errorf("AdminStream.kind = %v, want a required AdminStreamKind", kind)
 	}
 	kinds, _ := resolve(doc, "#/components/schemas/AdminStreamKind").(map[string]any)
-	// live since contract 1.46.0 (concept 28 stage 1a), live_recording since contract 1.52.0 (stage 5).
-	if got := enum(kinds); !slices.Equal(got, []string{"movie", "episode", "extra", "audiobook", "podcast_episode", "live", "live_recording"}) {
+	if got := enum(kinds); !slices.Equal(got, []string{"movie", "episode", "extra", "audiobook", "podcast_episode"}) {
 		t.Errorf("AdminStreamKind = %v", got)
 	}
 	source, _ := stream["source"].(map[string]any)

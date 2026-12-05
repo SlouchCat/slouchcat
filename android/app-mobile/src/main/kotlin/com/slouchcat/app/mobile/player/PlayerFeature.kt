@@ -172,10 +172,10 @@ private fun PlayerWindow(phone: Boolean, playing: Boolean) {
     }
 }
 
-/** Media3's view without its own controls: the picture and the subtitles (outlined, K26 stage 0 point 3); also the live player's. */
+/** Media3's view without its own controls: the picture and the subtitles (outlined, K26 stage 0 point 3). */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun VideoSurface(engine: Media3Engine) {
+private fun VideoSurface(engine: Media3Engine) {
     val c = SlouchcatTheme.colors
     val text = c.tx.toArgb()
     val edge = c.bg.toArgb()

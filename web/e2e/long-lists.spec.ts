@@ -158,61 +158,6 @@ test("the station table of 40'000 draws a few rows and ↓ goes on past them @ke
   expect(row!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
 });
 
-test('←/→ from a control of a row reach every column of a wide virtual table @keyboard', async ({
-  page,
-}) => {
-  // Its frame is no Tab stop (Firefox would jump to the middle of all rows), so the arrows are
-  // the way to the columns after the last control of a row.
-  await serve(page, '**/api/v1/admin/radio/stations?*', STATIONS, (offset, count) => ({
-    total: STATIONS,
-    offset,
-    items: Array.from({ length: count }, (_, n) => ({
-      id: offset + n + 1,
-      name: `Sender ${offset + n + 1}`,
-      country: 'CH',
-      languages: [],
-      genres: [],
-      kinds: [],
-      moods: [],
-      hls: false,
-      showsTitles: false,
-      recommended: false,
-      state: 'ok',
-      source: 'catalog',
-      offered: true,
-      failures: 0,
-      tags: [],
-      locks: [],
-      logoState: 'none',
-      aliasCount: 0,
-      streams: [],
-      createdAt: 0,
-      updatedAt: 0,
-    })),
-  }));
-  await page.setViewportSize({ width: 768, height: 800 });
-  await page.goto('/admin/radio?tab=sender');
-  const table = page.getByRole('table', { name: 'Sender', exact: true });
-  const first = table.getByRole('row').nth(1).getByRole('button').first();
-  await expect(first).toBeVisible();
-  const frame = () =>
-    table.evaluate((element) => {
-      const box = element.parentElement!;
-      return { left: Math.round(box.scrollLeft), end: box.scrollWidth - box.clientWidth };
-    });
-  const { end } = await frame();
-  expect(end).toBeGreaterThan(100);
-  await first.focus();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  for (let presses = 0; presses < 20; presses += 1) await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => (await frame()).left).toBe(end);
-  for (let presses = 0; presses < 30; presses += 1) await page.keyboard.press('ArrowLeft');
-  await expect.poll(async () => (await frame()).left).toBe(0);
-  // The focus stays on its control, and the page did not jump into the rows.
-  await expect(first).toBeFocused();
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(800);
-});
-
 const WATCHLIST = 150;
 
 test('focus stays after removing on page 2 of the watchlist @keyboard', async ({ page }) => {

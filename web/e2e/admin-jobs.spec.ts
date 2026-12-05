@@ -178,16 +178,12 @@ test('background jobs by keyboard: tabs, fold-out, run, pause, resume, runs and 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  // The live TV group sits after «System» once its job types exist (concept 28, stage 1a).
-  await expect(tabs.getByRole('tab', { selected: true })).toHaveText(/^Live-TV/);
-  await expect(page).toHaveURL(/\/admin\/jobs\?tab=livetv$/);
-  await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { selected: true })).toHaveText(/^Fehlschläge/);
   await expect(page).toHaveURL(/\/admin\/jobs\?tab=failed$/);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Fehlschläge (alle Arten)' }),
   ).toBeVisible();
-  for (let presses = 0; presses < 5; presses += 1) await page.keyboard.press('ArrowLeft');
+  for (let presses = 0; presses < 4; presses += 1) await page.keyboard.press('ArrowLeft');
   await expect(tabs.getByRole('tab', { selected: true })).toHaveText(/^Bibliothek/);
   await expect(page).toHaveURL(/\/admin\/jobs$/);
   await expectVisibleFocus(page);

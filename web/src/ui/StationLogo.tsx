@@ -55,11 +55,6 @@ interface StationLogoProps {
   priority?: boolean;
   /** Told once the picture is on screen (the start page's prepaint gives way then). */
   onShown?: () => void;
-  /**
-   * Under a scrim: a live channel whose sources are all switched off (contract 1.54.0). Never the
-   * only sign; the word stands beside it (WCAG 1.4.1).
-   */
-  dimmed?: boolean;
 }
 
 /** Square station picture; decorative, the surrounding control names the station. */
@@ -70,7 +65,6 @@ export function StationLogo({
   size = 'md',
   priority = false,
   onShown,
-  dimmed = false,
 }: StationLogoProps) {
   const [failed, setFailed] = useState<readonly string[]>([]);
   const image = [src, fallbackSrc].find((url) => url !== undefined && !failed.includes(url));
@@ -79,7 +73,6 @@ export function StationLogo({
       className={`${styles.logo} ${styles[size]}`}
       style={image ? undefined : swatchStyle(stationAccent(name))}
       data-initials={image ? undefined : ''}
-      data-dimmed={dimmed ? '' : undefined}
       aria-hidden="true"
     >
       {image ? (

@@ -19,9 +19,6 @@ interface StatTileProps {
   href?: string;
 }
 
-/** A word («Eingeschränkt», «Wiederverbindungen») that a narrow tile cannot hold in full size. */
-const LONG_WORD = /\p{L}{11,}/u;
-
 /**
  * A number with its label (dashboard counters, statistics): a description list of its own, so
  * the label is the term and the number its value; the number shows large, the label below it.
@@ -30,9 +27,7 @@ export function StatTile({ label, value, note, tone = 'neutral', compact, href }
   const tile = (
     <dl className={`${styles.tile} ${styles[tone]} ${compact ? styles.compact : ''}`}>
       <dt className={styles.label}>{label}</dt>
-      <dd className={styles.value} data-long={LONG_WORD.test(value) ? '' : undefined}>
-        {value}
-      </dd>
+      <dd className={styles.value}>{value}</dd>
       {note && <dd className={styles.note}>{note}</dd>}
     </dl>
   );

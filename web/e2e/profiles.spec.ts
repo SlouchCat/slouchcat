@@ -477,66 +477,6 @@ test.describe('profile management', () => {
     await expectFocusOn(page, form.getByLabel('Gleichzeitige Streams'));
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel('Schauzeit pro Tag (Minuten)'));
-    // The block «Live-TV» (concept 28, LS-21): folded, its summary in the heading; Enter opens
-    // it. A profile with an age limit gets the switch only after a question, which Escape
-    // cancels; the switch stays off.
-    await page.keyboard.press('Tab');
-    const liveBlock = form.getByRole('button', { name: 'Live-TV' });
-    await expectFocusOn(page, liveBlock);
-    await expect(liveBlock).toHaveAttribute('aria-expanded', 'false');
-    await page.keyboard.press('Enter');
-    await expect(liveBlock).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('Tab');
-    const liveSwitch = form.getByRole('switch', { name: 'Live-TV' });
-    await expectFocusOn(page, liveSwitch);
-    await expect(liveSwitch).not.toBeChecked();
-    await page.keyboard.press('Space');
-    const ask = page.getByRole('alertdialog', { name: 'Live-TV für Tastatur einschalten?' });
-    await expect(ask).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(ask).toBeHidden();
-    await expectFocusOn(page, liveSwitch);
-    await expect(liveSwitch).not.toBeChecked();
-    // «Aufnahmen» (stage 5) and «Timeshift» (stage 4) need «Live-TV»: locked, but Tab stops that
-    // name their reason (LS-21, `aria-disabled`); Space changes nothing.
-    const recordings = form.getByRole('switch', { name: 'Aufnahmen' });
-    const timeshift = form.getByRole('switch', { name: 'Timeshift' });
-    for (const locked of [recordings, timeshift]) {
-      await expect(locked).toBeDisabled();
-      await expect(locked).toHaveAttribute('aria-disabled', 'true');
-    }
-    await expect(form.getByText('Zuerst Live-TV einschalten.')).toHaveCount(2);
-    await expect(form.getByText('Live-TV: aus · Aufnahmen: aus · Timeshift: aus')).toBeVisible();
-    await page.keyboard.press('Tab');
-    await expectFocusOn(page, recordings);
-    await expect(recordings).toHaveAccessibleDescription('Zuerst Live-TV einschalten.');
-    await page.keyboard.press('Space');
-    await expect(recordings).not.toBeChecked();
-    await page.keyboard.press('Tab');
-    await expectFocusOn(page, timeshift);
-    await expect(timeshift).toHaveAccessibleDescription('Zuerst Live-TV einschalten.');
-    await page.keyboard.press('Space');
-    await expect(timeshift).not.toBeChecked();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, liveSwitch);
-    await page.keyboard.press('Space');
-    await ask.getByRole('button', { name: 'Einschalten' }).press('Enter');
-    await expect(ask).toBeHidden();
-    await expect(liveSwitch).toBeChecked();
-    await expectFocusOn(page, liveSwitch);
-    // A new profile with an age limit has both off (03 DR-01); Space switches them on.
-    await page.keyboard.press('Tab');
-    await expectFocusOn(page, recordings);
-    await expect(recordings).not.toBeChecked();
-    await page.keyboard.press('Space');
-    await expect(recordings).toBeChecked();
-    await page.keyboard.press('Tab');
-    await expectFocusOn(page, timeshift);
-    await expect(timeshift).not.toBeChecked();
-    await page.keyboard.press('Space');
-    await expect(timeshift).toBeChecked();
-    await expect(form.getByText('Live-TV: an · Aufnahmen: an · Timeshift: an')).toBeVisible();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel(/^PIN/));
     await page.keyboard.press('Tab');

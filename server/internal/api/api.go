@@ -70,18 +70,6 @@ const (
 	// ADR 0027).
 	trickplaySheetPath         = "/items/{id}/trickplay/{sheet}"
 	downloadTrickplaySheetPath = "/downloads/{id}/trickplay/{sheet}"
-	// Live TV (concept 28 stage 1a, contract 1.46.0): the HLS of a live session, authorised by the
-	// live token lt (liveAuth, live_binary.go), the channel logo and the upload of an M3U file
-	// (raw body, largeBodies); since contract 1.48.0 the upload of a channel logo (raw body,
-	// live_logo_upload.go). The segment path has no extension, like hlsSegmentPath.
-	livePlayMasterPath  = "/live/play/{sessionId}/{tune}/index.m3u8"
-	livePlayMediaPath   = "/live/play/{sessionId}/{tune}/media.m3u8"
-	livePlaySegmentPath = "/live/play/{sessionId}/{tune}/seg/{gen}/{n}"
-	liveLogoPath        = "/live/images/channel/{id}/{size}"
-	liveUploadPath      = "/admin/live/uploads/{kind}"
-	liveChannelLogoPath = "/admin/live/channels/{channelId}/logo"
-	// The image of a programme (stage 2, contract 1.49.0, live_programme.go).
-	liveProgrammeImagePath = "/live/images/programme/{id}/{size}"
 )
 
 // binaryRoute is the x-visibility and the x-clients of a binary route.
@@ -129,14 +117,6 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + externalImagePath:      {"scoped", appAndTV},
 	"GET " + BasePath + adminExternalImagePath: {"admin", nil},
 	"GET " + BasePath + genreBackdropPath:      {"scoped", appAndTV},
-
-	"GET " + BasePath + livePlayMasterPath:     {"scoped", appAndTV},
-	"GET " + BasePath + livePlayMediaPath:      {"scoped", appAndTV},
-	"GET " + BasePath + livePlaySegmentPath:    {"scoped", appAndTV},
-	"GET " + BasePath + liveLogoPath:           {"scoped", appAndTV},
-	"PUT " + BasePath + liveUploadPath:         {"admin", nil},
-	"PUT " + BasePath + liveChannelLogoPath:    {"admin", nil},
-	"GET " + BasePath + liveProgrammeImagePath: {"scoped", appAndTV},
 }
 
 // Options configure NewHandler.
@@ -171,48 +151,6 @@ type Options struct {
 	// Wishes is the Seerr test, state, instance, users and mapping (concept 25, contract 1.41.0);
 	// nil answers 501 on them.
 	Wishes WishesService
-	// Live is live TV for the viewers and LiveAdmin its administration (concept 28 stage 1a,
-	// contract 1.46.0); nil answers 501 on their JSON operations, the logo and the upload, and 404
-	// on the routes of the live token lt (liveAuth).
-	Live      LiveService
-	LiveAdmin LiveAdminService
-	// LiveNetTargets resolves fixed targets in the home network (concept 28 stage H, contract
-	// 1.47.0); nil answers 501 on resolveLiveNetTarget.
-	LiveNetTargets LiveNetTargetService
-	// The channel management of stage 1b (contract 1.48.0); a nil service answers 501 on its
-	// operations.
-	LiveGroups      LiveGroupService
-	LiveBulk        LiveBulkService
-	LiveMerge       LiveMergeService
-	LiveLogoUpload  LiveLogoUploadService
-	LiveHeldImports LiveHeldImportService
-	// The programme guide of stage 2 (contract 1.49.0): programmes and reminders for the viewers,
-	// the switch for titles in reminders, EPG sources and mappings for the administration; a nil
-	// service answers 501 on its operations (liveTitles is then left out of getMyChannels).
-	LiveProgrammes  LiveProgrammeService
-	LiveReminders   LiveReminderService
-	LiveNotifyTitle LiveNotifyTitlesService
-	LiveEPGSources  LiveEPGSourceService
-	LiveEPGMappings LiveEPGMappingService
-	// The reception of stage 3 (contract 1.50.0): the named schedules and the switch to the next
-	// source of a receiver; a nil service answers 501 on its operations.
-	LiveSchedules    LiveScheduleService
-	LiveSourceSwitch LiveSourceSwitchService
-	// The personal timeshift of stage 4 (contract 1.51.0): «spiele ab Uhrzeit» of a live session and the
-	// storage location «Timeshift» of the administration; a nil service answers 501 on its operations.
-	LiveSeek    LiveSeekService
-	LiveStorage LiveStorageService
-	// The recordings of stage 5 (contract 1.52.0): the recordings of the viewers, the use of a
-	// profile for the dialog that deletes it, the location «Aufnahmen» and the update impact; a
-	// nil service answers 501 on its operations (LiveRecordingStorage: the role recordings, and
-	// getLiveStorage leaves it out; LiveRecordingAdmin: overview and installUpdate ask nothing).
-	LiveRecordings       LiveRecordingService
-	ProfileLiveUsage     ProfileLiveUsageService
-	LiveRecordingStorage LiveRecordingStorageService
-	LiveRecordingAdmin   LiveRecordingAdmin
-	// The rules of stage 6 (contract 1.53.0): series and recurring recordings; a nil service
-	// answers 501 on its operations.
-	LiveRules LiveRuleService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.
@@ -299,14 +237,6 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(externalImagePath, s.getExternalTitleImage)
 		r.With(authorize).Get(adminExternalImagePath, s.getAdminExternalTitleImage)
 		r.With(authorize).Get(genreBackdropPath, s.getWishGenreBackdrop)
-		liveAuth := p.liveAuth(o.Live)
-		r.With(liveAuth).Get(livePlayMasterPath, s.getLivePlayMaster)
-		r.With(liveAuth).Get(livePlayMediaPath, s.getLivePlayMedia)
-		r.With(liveAuth).Get(livePlaySegmentPath, s.getLivePlaySegment)
-		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
-		r.With(authorize).Put(liveUploadPath, s.uploadLiveFile)
-		r.With(authorize).Put(liveChannelLogoPath, s.uploadLiveChannelLogo)
-		r.With(authorize).Get(liveProgrammeImagePath, s.getLiveProgrammeImage)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

@@ -96,24 +96,7 @@ object ProfileSettingsFeature : TvFeature {
                     override fun onSave() = vm.onSave()
                 }
             }
-            // Live TV stage 5 (`14` LS-21): «Aufnahmen meiner Profile» and the recordings in the delete dialog.
-            val liveTv = remember(graph) { graph.registry.features.filterIsInstance<com.slouchcat.app.tv.live.LiveTvFeature>().firstOrNull() }
-            val rights = liveTv?.recordingAccessOf(graph)?.rights?.collectAsStateWithLifecycle()?.value
-            val deleting = state.editor?.takeIf { it.confirmDelete }?.id
-            val usage by androidx.compose.runtime.produceState<com.slouchcat.core.api.generated.models.ProfileLiveUsage?>(null, deleting, rights) {
-                value = null
-                if (deleting != null && liveTv != null && rights != null && (rights.recordings || rights.profileRecordings)) value = liveTv.profileUsage(graph, deleting)
-            }
-            ProfileSettingsScreen(
-                state,
-                events,
-                onProfileRecordings = if (rights?.profileRecordings == true && navigator.canOpen(com.slouchcat.app.tv.live.LiveProfileRecordingsRoute::class)) {
-                    { navigator.navigate(com.slouchcat.app.tv.live.LiveProfileRecordingsRoute) }
-                } else {
-                    null
-                },
-                deleteUsage = usage,
-            )
+            ProfileSettingsScreen(state, events)
         }
     }
 

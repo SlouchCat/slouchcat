@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -27,25 +26,6 @@ type Streams interface {
 	StopStream(ctx context.Context, id string) error
 	// EndDevice ends every playback session of a device.
 	EndDevice(ctx context.Context, deviceID string) error
-}
-
-// LiveStreams is implemented by package live (live.Admin): the open live sessions in the stream
-// overview, how one ends and the live tile of the dashboard (concept 28, LA-20, LA-26).
-type LiveStreams interface {
-	// LiveStreams returns the open live sessions as streams of kind live, without titles.
-	LiveStreams(ctx context.Context) ([]model.AdminStream, error)
-	// StopLiveStream ends a live session (ended by admin); model.ErrNotFound for an id that is
-	// no open live session.
-	StopLiveStream(ctx context.Context, id string) error
-	// DashboardLive returns the live tile; nil while no source exists.
-	DashboardLive(ctx context.Context) (*model.DashboardLive, error)
-}
-
-// WithLive sets live TV behind the stream overview and the dashboard tile and returns the
-// receiver.
-func (s *Service) WithLive(l LiveStreams) *Service {
-	s.live = l
-	return s
 }
 
 // activeWindow matches playback.ActiveWindow: streams with a request within it count as running.
@@ -144,20 +124,8 @@ func (s *Service) ListStreams(ctx context.Context) ([]model.AdminStream, error) 
 		return nil, ErrNotConfigured
 	}
 	streams, err := s.streams.ListStreams(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// The live sessions have no title in the library (concept 28): they come after the files,
-	// newest first among themselves.
-	var live []model.AdminStream
-	if s.live != nil {
-		if live, err = s.live.LiveStreams(ctx); err != nil {
-			return nil, err
-		}
-		slices.Reverse(live)
-	}
-	if len(streams) == 0 {
-		return append(streams, live...), nil
+	if err != nil || len(streams) == 0 {
+		return streams, err
 	}
 	itemIDs := make([]string, 0, len(streams))
 	fileIDs := make([]string, 0, len(streams))
@@ -263,7 +231,7 @@ func (s *Service) ListStreams(ctx context.Context) ([]model.AdminStream, error) 
 		}
 		out = append(out, *st)
 	}
-	return append(out, live...), nil
+	return out, nil
 }
 
 // chapterAt is the title of the last chapter that starts at or before the position ("" without a
@@ -312,9 +280,5 @@ func (s *Service) StopStream(ctx context.Context, id string) error {
 	if s.streams == nil {
 		return ErrNotConfigured
 	}
-	err := s.streams.StopStream(ctx, id)
-	if errors.Is(err, model.ErrNotFound) && s.live != nil {
-		return s.live.StopLiveStream(ctx, id)
-	}
-	return err
+	return s.streams.StopStream(ctx, id)
 }

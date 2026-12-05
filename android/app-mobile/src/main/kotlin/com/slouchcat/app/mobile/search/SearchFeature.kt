@@ -14,8 +14,6 @@ import com.slouchcat.app.mobile.browse.LibraryRoute
 import com.slouchcat.app.mobile.browse.PersonRoute
 import com.slouchcat.app.mobile.browse.SEARCH_TARGET
 import com.slouchcat.app.mobile.browse.SearchRoute
-import com.slouchcat.app.mobile.live.LiveSearchRoute
-import com.slouchcat.app.mobile.live.LiveTvFeature
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
 import com.slouchcat.app.mobile.shell.TopDestination
@@ -25,7 +23,6 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.SearchRepository
 import com.slouchcat.core.strings.R
-import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * «Suche» of stage 4 (mockup `/search`): the target «Suche» of the bar (order 20) and the page
@@ -48,9 +45,6 @@ class SearchFeature(
             val libraries by graph.librariesSource.libraries.collectAsStateWithLifecycle()
             val server = graph.session.server ?: return@composable
             val images = remember(server) { ServerImages(server) }
-            // LS-24 (concept 28 stage 2): the way into the programme search, only on a server with the guide and with the right.
-            val live = remember(graph) { graph.registry.features.filterIsInstance<LiveTvFeature>().firstOrNull()?.accessOf(graph) }
-            val guide by remember(live) { live?.guide ?: MutableStateFlow(false) }.collectAsStateWithLifecycle()
             SearchScreen(
                 state = state,
                 images = images,
@@ -68,7 +62,6 @@ class SearchFeature(
                 onCollection = { navigator.opener(CollectionRoute(it)) },
                 onLibrary = { navigator.opener(LibraryRoute(it)) },
                 missing = { query -> com.slouchcat.app.mobile.wishes.MissingTitles(app, query) },
-                liveGuide = if (guide && navigator.canOpen(LiveSearchRoute::class)) ({ query -> navigator.navigate(LiveSearchRoute(q = query)) }) else null,
             )
         }
     }

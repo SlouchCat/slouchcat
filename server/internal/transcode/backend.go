@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -310,9 +311,9 @@ func (r Runner) detectOutput(ctx context.Context, timeout time.Duration, args ..
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var stderr bytes.Buffer
-	cmd := newProcess(ctx, r.FFmpegPath, args...)
+	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, fixed argument list
 	cmd.Stderr = &stderr
-	out, err := processOutput(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("ffmpeg %s: %w: %s", args[len(args)-1], err, tail(stderr.Bytes(), 512))
 	}

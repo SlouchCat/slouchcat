@@ -19,21 +19,6 @@
   color: var(--sc-on-swatch);
 }
 
-/*
- * Dimmed (a live channel whose sources are off): «ausgegraut», Marco's word. The logo or the
- * initials lose their colour, and a scrim from the tokens lies over them.
- */
-.logo[data-dimmed] {
-  filter: grayscale(1);
-}
-
-.logo[data-dimmed]::after {
-  position: absolute;
-  inset: 0;
-  background-color: var(--sc-color-scrim-medium);
-  content: '';
-}
-
 .sm {
   width: 2.5rem;
 }

@@ -166,8 +166,6 @@ const fieldKeys = {
   age_restricted: 'errors.field.age_restricted',
   unknown_library: 'errors.field.unknown_library',
   too_many_profiles: 'errors.field.too_many_profiles',
-  // A profile has at most 100 rules of live recordings (concept 28 stage 6, field `kind`).
-  too_many_rules: 'errors.field.too_many_rules',
   already_exists: 'errors.field.already_exists',
   invalid_value: 'errors.field.invalid',
   invalid_pin: 'errors.field.pin_format',

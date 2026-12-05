@@ -32,11 +32,6 @@ tasks:
       # A group in testgroups.txt that names a package which no longer exists would run no tests
       # and still pass. Here that is a red lint instead.
       - scripts/testgroups.sh --check
-      # The release-binary check (concept 28, SM-26) is only as good as this test of it.
-      - scripts/release-binary-check_selftest.sh
-      # The named exceptions of live TV in 02, ADR 0046, the spec and CLAUDE.md (concept 28,
-      # AK-L-272, SM-43). Reads text only, milliseconds.
-      - scripts/live-exceptions-check.sh
 
   test:
     desc: >-
@@ -64,69 +59,6 @@ tasks:
         # nothing of ours to check. Marco's decision of 4 November 2026. CI runs this task as well
         # (`task server:test GROUP=...`), so local and CI builds stay the same.
         ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -timeout 30m $packages
-        # The live TV simulator (concept 28, step 0.7) builds only with the tag livetest, so the
-        # package list above never contains it, nor the live tests that run against it. Every live
-        # package runs once more with the tag in the group "rest" (and in every local run), the
-        # simulator's self-tests about 12 s under -race locally. Not the whole suite with the tag:
-        # test builds swap files by tag (the simulator dialer), and the release paths stay tested
-        # by the run above. The API runs once more with the tag only for its tests against the
-        # simulator (TestLiveSessionFlowSim and the other ...Sim tests: the server as main wires it).
-        # The same -gcflags as above: the live tests with the tag read and write SQLite as much as
-        # the others, and with checkptr in modernc.org internal/live took 420 of the 600 s Go allows
-        # a package (TestCheckWholeDay and TestChannelHealthEveryCombination 132 s, without 58 s;
-        # measured 30 November 2026).
-        case "{{.GROUP}}" in
-          all|rest)
-            ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
-            ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest -run 'Sim$' ./internal/api/ ;;
-        esac
-
-  fuzz:live:
-    desc: >-
-      Fuzz the parsers of live TV (concept 28 AK-L-254) for FUZZTIME per target (default 60s): MPEG-TS
-      (aligner, analyzer, sections, PES header, picture), the ring, the segmenter, HLS playlists, RTP headers
-      (stage H), M3U lists, Xtream answers and XMLTV guides with their times (stage 2), all with -race (AK-L-254).
-      The weekly CI run calls it; a found crash stays in testdata/fuzz of the package
-    vars:
-      FUZZTIME: '{{.FUZZTIME | default "60s"}}'
-    cmds:
-      - |
-        set -eu
-        while read -r pkg target; do
-          go test -race -run '^$' -fuzz "^${target}\$" -fuzztime "{{.FUZZTIME}}" -fuzzminimizetime 10s "$pkg"
-        done <<'EOF'
-        ./internal/live/mpegts FuzzAligner
-        ./internal/live/mpegts FuzzAnalyzer
-        ./internal/live/mpegts FuzzSection
-        ./internal/live/mpegts FuzzPESHeader
-        ./internal/live/mpegts FuzzPicture
-        ./internal/live/hub FuzzHub
-        ./internal/live/spool FuzzSegmenter
-        ./internal/live/ingest FuzzParsePlaylist
-        ./internal/live/ingest FuzzRTP
-        ./internal/live/catalog FuzzParseM3U
-        ./internal/live/catalog FuzzReadObjects
-        ./internal/live/epg/xmltv FuzzXMLTV
-        ./internal/live/epg/xmltv FuzzTime
-        EOF
-
-  test:livetest:
-    desc: >-
-      The live TV packages with the tag livetest (the simulator internal/live/livetest, cmd/livesim and
-      the live tests against it) under the race detector; `test` without the tag skips those parts
-    cmds:
-      # checkptr off inside modernc.org only, as in test (Marco's decision of 4 November 2026).
-      - ../scripts/heavy-slot.sh go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
-      - go test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -tags livetest -run 'Sim$' ./internal/api/
-
-  test:livemedia:
-    desc: >-
-      Generate the live TV test streams (`task testdata:live`, ffmpeg) and check them against
-      testdata/live/expected.txt and through the simulator (tags livetest and livemedia); by hand
-      after a change of testdata/live/generate.sh, CI does not make the streams
-    cmds:
-      - task -d .. testdata:live
-      - go test -count=1 -tags livetest,livemedia ./internal/live/livetest/ -run 'TestGenerated'
 
   test:sandbox:
     desc: >-
@@ -150,11 +82,6 @@ tasks:
     vars:
       BASE: '{{.BASE | default "origin/main"}}'
     cmds:
-      # Documents, not packages, so it runs every time (milliseconds; AK-L-272, see lint).
-      - scripts/live-exceptions-check.sh
-      # The self-check of the live TV tests (AK-L-309): twelve test kinds, nothing skipped, every
-      # test stream described. Files only, milliseconds.
-      - scripts/live-selfcheck.sh
       # Two steps for the same reason as in `test`: a failing script must not turn into an empty
       # package list.
       - |
@@ -167,17 +94,6 @@ tasks:
         echo "$packages"
         go vet $packages
         go test -count=1 $packages
-      # The live TV simulator and the live tests against it build only with the tag livetest, so
-      # changedpkgs.sh does not see them: vet and test them here when a live file changed.
-      - |
-        set -eu
-        fork=$(git merge-base "{{.BASE}}" HEAD)
-        changed=$(git diff --name-only "$fork" -- internal/live cmd/livesim internal/api cmd/slouchcat; git ls-files --others --exclude-standard -- internal/live cmd/livesim internal/api cmd/slouchcat)
-        if [ -n "$changed" ]; then
-          go vet -tags livetest ./internal/live/... ./cmd/livesim/... ./internal/api/ ./cmd/slouchcat/
-          go test -count=1 -tags livetest ./internal/live/... ./cmd/livesim/...
-          go test -count=1 -tags livetest -run 'Sim$' ./internal/api/
-        fi
 
   freeze:x-clients:
     desc: >-
@@ -215,26 +131,16 @@ tasks:
       CGO_ENABLED: "0"
     cmds:
       - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat ./cmd/slouchcat
-      # No test tag and no test package in the release binary (concept 28, SM-26, AK-L-255).
-      - scripts/release-binary-check.sh bin/slouchcat
-
-  build:check:selftest:
-    desc: Check scripts/release-binary-check.sh, which `build` and the image rely on, against throwaway binaries
-    cmds:
-      - scripts/release-binary-check_selftest.sh
 
   build:e2e:
     desc: >-
-      Build the e2e server binary bin/slouchcat-e2e with the tags radiotest (plan 3.8: the radio
-      reads its catalog URL from SLOUCHCAT_TEST_RADIO_CATALOG_URL and may dial the loopback) and
-      livetest (concept 28: live TV may reach the source simulator at SLOUCHCAT_TEST_LIVE_SIM, and
-      nothing else local), and the simulator bin/livesim that the suite starts next to it. Only
-      the Playwright suite runs them; the image and bin/slouchcat never carry a test tag
+      Build the e2e server binary bin/slouchcat-e2e with the tag radiotest (plan 3.8): the radio
+      reads its catalog URL from SLOUCHCAT_TEST_RADIO_CATALOG_URL and may dial the loopback. Only
+      the Playwright suite runs it; the image and bin/slouchcat never carry the tag
     env:
       CGO_ENABLED: "0"
     cmds:
-      - go build -tags radiotest,livetest -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat-e2e ./cmd/slouchcat
-      - go build -tags livetest -trimpath -ldflags "-s -w" -o bin/livesim ./cmd/livesim
+      - go build -tags radiotest -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o bin/slouchcat-e2e ./cmd/slouchcat
 
   dev:
     desc: Run the server in development mode with data under ../.dev
@@ -308,13 +214,10 @@ tasks:
         vars:
           CLI_ARGS: '-devices {{.CLI_ARGS}}'
 
-  # govulncheck in the version of server/go.mod (tool), not @latest: the same check locally and in
-  # CI (security review of stage 1a, S8). It needs network access for the vulnerability database
-  # (vuln.go.dev); the standard library counts in the version of the Go that runs it.
   vuln:
-    desc: Check dependencies and the standard library for known vulnerabilities (needs network access)
+    desc: Check dependencies for known vulnerabilities (needs network access)
     cmds:
-      - go tool govulncheck ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   ci:
     desc: Everything CI runs for the server, in order

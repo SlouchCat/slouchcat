@@ -36,54 +36,6 @@ const table = () =>
     />,
   );
 
-describe('DataTable frame, a Tab stop of Firefox once it scrolls sideways', () => {
-  const frame = (virtual: boolean) => {
-    render(
-      <DataTable
-        caption="Jobarten"
-        columns={columns}
-        rows={rows}
-        rowKey={(row) => row.id}
-        layout="fixed"
-        virtual={virtual}
-      />,
-    );
-    return screen.getByRole('table', { name: 'Jobarten' }).parentElement;
-  };
-
-  it('is none in a virtual table, as tall as all its rows', () => {
-    expect(frame(true)).toHaveAttribute('tabindex', '-1');
-  });
-
-  it('stays one in a table that is drawn whole', () => {
-    expect(frame(false)).not.toHaveAttribute('tabindex');
-  });
-  it('brings a control it shows only in part wholly into view', () => {
-    const box = frame(false)!;
-    const button = screen.getByRole('button', { name: 'Starten Bibliotheksscan' });
-    const rect = (left: number, width: number) =>
-      ({ left, right: left + width, top: 0, bottom: 20, width, height: 20 }) as DOMRect;
-    box.getBoundingClientRect = () => rect(0, 100);
-    // 20 of 60 px in view: the frame scrolls by the 40 px beyond its edge.
-    button.getBoundingClientRect = () => rect(80, 60);
-    box.scrollLeft = 0;
-    button.focus();
-    expect(box.scrollLeft).toBe(40);
-    // Wider than the frame: its start comes into view, not its end.
-    button.blur();
-    box.scrollLeft = 0;
-    button.getBoundingClientRect = () => rect(30, 200);
-    button.focus();
-    expect(box.scrollLeft).toBe(30);
-    // Wholly in view: nothing moves.
-    button.blur();
-    box.scrollLeft = 0;
-    button.getBoundingClientRect = () => rect(10, 50);
-    button.focus();
-    expect(box.scrollLeft).toBe(0);
-  });
-});
-
 describe('DataTable with rows that fold out (concept 12, 11.2)', () => {
   it('keeps the table, its headers and the roles row and cell', () => {
     table();

@@ -227,7 +227,7 @@ func (m *Manager) AcquireDownload(ctx context.Context, id string, cost float64) 
 			m.mu.Unlock()
 			return nil, ErrClosed
 		}
-		if len(m.waiting) == 0 && len(m.liveWaiting) == 0 && m.used+m.liveUsed+m.leaseUnitsLocked(false)+cost <= m.budget {
+		if len(m.waiting) == 0 && m.used+m.leaseUnitsLocked(false)+cost <= m.budget {
 			l := &DownloadLease{m: m, id: id, cost: cost, preempted: make(chan struct{})}
 			m.leases = append(m.leases, l)
 			m.mu.Unlock()

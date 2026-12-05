@@ -19,11 +19,6 @@ interface ResumeChoiceProps {
   cancelLabel: string;
   onResume: () => void;
   onRestart: () => void;
-  /**
-   * A third way to start, after «Von vorne»: the recording player of live TV starts «Ab
-   * Aufnahmebeginn (mit Vorlauf)» there (concept 28, 14 section 3.10).
-   */
-  alternative?: { label: string; onPress: () => void };
 }
 
 /**
@@ -59,7 +54,6 @@ export function ResumeChoice({
   cancelLabel,
   onResume,
   onRestart,
-  alternative,
 }: ResumeChoiceProps) {
   useSpatialHold(isOpen);
   return (
@@ -102,19 +96,6 @@ export function ResumeChoice({
                 >
                   {restartLabel}
                 </AriaButton>
-                {alternative && (
-                  <AriaButton
-                    size="lg"
-                    icon="previous"
-                    onKeyDown={moveFocus}
-                    onPress={() => {
-                      close();
-                      alternative.onPress();
-                    }}
-                  >
-                    {alternative.label}
-                  </AriaButton>
-                )}
                 <AriaButton variant="ghost" onKeyDown={moveFocus} onPress={close}>
                   {cancelLabel}
                 </AriaButton>

@@ -55,21 +55,6 @@ class LogTest {
     }
 
     @Test
-    fun theLiveTokenIsScrubbedAndTheLiveKeysAreSecret() {
-        val out = capture {
-            Log.w("live", "playlist /api/v1/live/play/01J/3/index.m3u8?lt=LIVETOKEN&x=1", "playlistUrl" to "/api/v1/live/play/01J/3/index.m3u8?lt=OTHER")
-        }
-        for (secret in listOf("LIVETOKEN", "OTHER")) assertFalse("$secret leaked: $out", secret in out)
-        assertTrue(out, "lt=[redacted]&x=1" in out)
-        // concept 28 stage 0: the keys of server/internal/logging (sensitiveKeys) the app shares
-        for (key in listOf("lt", "set_cookie", "username", "source_url", "stream_url", "epg_url", "manifest_url", "segment_url", "key_url", "source_headers", "headers", "xtream_user")) {
-            assertTrue(key, Redaction.isSecret(key))
-        }
-        // `lt` only as the whole name, as on the server: no `alt`, `default`, `result`
-        for (key in listOf("alt", "default", "result", "channel")) assertFalse(key, Redaction.isSecret(key))
-    }
-
-    @Test
     fun secretKeysIgnoreCaseAndSeparatorsAndMatchAsSuffix() {
         for (key in listOf(
             "token", "Bearer_Token", "X-Slouchcat-Device", "pickupSecret", "newPassword", "fcm_token",

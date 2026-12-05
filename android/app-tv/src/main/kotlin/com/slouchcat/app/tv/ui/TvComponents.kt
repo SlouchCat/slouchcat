@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,12 +261,7 @@ enum class NoteTone { Plain, Warn, Bad }
 
 /** `.tnote`: a framed note with an icon; not focusable (it is read, not used). */
 @Composable
-fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) =
-    TvNote(AnnotatedString(text), modifier, tone, icon, small, iconSize)
-
-/** [TvNote] with styled words (a strong word of a live status, `14` 16 and 18). */
-@Composable
-fun TvNote(text: AnnotatedString, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false, iconSize: Dp = if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon) {
+fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTone.Plain, icon: ImageVector = SlouchcatIcon.Alert.vector, small: Boolean = false) {
     val c = SlouchcatTheme.colors
     val frame = when (tone) {
         NoteTone.Plain -> c.frame
@@ -285,7 +279,7 @@ fun TvNote(text: AnnotatedString, modifier: Modifier = Modifier, tone: NoteTone 
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(if (small) TvDimens.m else TvDimens.l),
     ) {
-        TvIcon(icon, iconSize, tint = if (tone == NoteTone.Plain) c.tx2 else frame)
+        TvIcon(icon, if (small) TvDimens.Badge.Icon else TvDimens.Note.Icon, tint = if (tone == NoteTone.Plain) c.tx2 else frame)
         Text(text, style = if (small) TvType.small else TvType.body, color = c.tx2, modifier = Modifier.weight(1f))
     }
 }

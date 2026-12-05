@@ -72,9 +72,6 @@ import com.slouchcat.core.browse.search.SearchHits
 import com.slouchcat.core.browse.search.SearchUiState
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatIcon
-import com.slouchcat.core.design.ButtonKind
-import com.slouchcat.core.design.SlouchcatButton
-import androidx.compose.ui.platform.testTag
 import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatTheme
@@ -115,12 +112,6 @@ fun SearchScreen(
     onLibrary: (Long) -> (() -> Unit)?,
     modifier: Modifier = Modifier,
     missing: @Composable (query: String) -> Unit = {},
-    /**
-     * LS-24 (concept 28 stage 2): «Im TV-Programm suchen: «…»» for the query, only a link into the
-     * programme search of live TV (E-28-23 (a): this search shows no programmes itself); `null`
-     * without the right or on a server without the guide.
-     */
-    liveGuide: ((query: String) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val wide = isWideLayout()
@@ -183,18 +174,6 @@ fun SearchScreen(
                 }
                 is Loadable.Ready -> results(found.value, found.value.query, images, onItem, onPerson, onCollection, onMore)
                 else -> item("state") { LoadableContent(found, onRetry = onRetry, modifier = Modifier.padding(horizontal = gutter())) {} }
-            }
-            if (liveGuide != null && state.query.length >= 2 && (state.hits is Loadable.Ready || state.hits == Loadable.Empty)) {
-                item("live") {
-                    Box(Modifier.padding(horizontal = gutter(), vertical = 8.dp).testTag(SEARCH_LIVE_GUIDE)) {
-                        SlouchcatButton(
-                            stringResource(R.string.live_search_inGuide, state.query),
-                            onClick = { liveGuide(state.query) },
-                            kind = ButtonKind.Secondary,
-                            leadingIcon = SlouchcatIcon.Tv,
-                        )
-                    }
-                }
             }
             if (state.hits != null && state.query.length >= 2) item("missing") { missing(state.query) }
             item("end") { Spacer(Modifier.heightIn(min = 24.dp)) }
@@ -442,6 +421,3 @@ private fun ResultRow(
         if (onClick != null) SlouchcatIconImage(SlouchcatIcon.Right, contentDescription = null, size = 18.dp, tint = c.tx3)
     }
 }
-
-/** The test tag of the link of LS-24 into the programme search of live TV. */
-const val SEARCH_LIVE_GUIDE = "search-live-guide"

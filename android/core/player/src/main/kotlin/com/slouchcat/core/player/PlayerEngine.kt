@@ -64,14 +64,9 @@ data class EngineMedia(
     val subtitle: String? = null,
     /** The cover for the media session's notification and lock screen (stage 7), an address of the server. */
     val artworkUrl: String? = null,
-    /**
-     * A live TV session (concept 28 `05` 5.3): Media3's `LiveConfiguration` at speed 1.0 (no catching
-     * up) and «behind the live window» continues at the window's default position.
-     */
-    val live: Boolean = false,
 ) {
-    /** Without the addresses: they carry the stream token `st` or the live token `lt` (rule 10). */
-    override fun toString() = "EngineMedia(hls=$hls, live=$live, subtitles=${subtitleUrl != null}, title=$title)"
+    /** Without the addresses: they carry the stream token `st` (rule 10). */
+    override fun toString() = "EngineMedia(hls=$hls, subtitles=${subtitleUrl != null}, title=$title)"
 }
 
 /** One [EngineEvent] of the load numbered [load] (the number given to [PlayerEngine.load]). */

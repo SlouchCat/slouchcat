@@ -6,7 +6,6 @@ import { api, request } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { useActiveSession, useRatingSystem } from '@/app/session';
 import { intlLocale, languageName } from '@/i18n';
-import { formatBytes } from '@/lib/format';
 import { Chip, Notice, Panel, ProfileAvatar, Skeleton, Text } from '@/ui';
 import {
   ActionMenu,
@@ -143,28 +142,13 @@ export function ProfileList({
       });
     }
     if (action === 'delete') {
-      // The dialog names the number and size of the profile's recordings (DR-04, AK-L-146): read
-      // first, numbers only. A server before contract 1.52.0 has none to name.
-      void request(api.GET('/profiles/{id}/live-usage', { params: { path: { id: profile.id } } }))
-        .catch(() => undefined)
-        .then((usage) =>
-          ask({
-            title: t('profiles.settings.delete.title', { name: profile.name }),
-            body:
-              usage && usage.recordings > 0
-                ? `${t('profiles.settings.delete.body')} ${t(
-                    'profiles.settings.delete.recordings',
-                    {
-                      count: usage.recordings,
-                      size: formatBytes(usage.bytes, intlLocale(i18n.language)),
-                    },
-                  )}`
-                : t('profiles.settings.delete.body'),
-            confirmLabel: t('profiles.settings.delete.confirm'),
-            tone: 'danger',
-            onConfirm: () => remove.mutate(profile.id),
-          }),
-        );
+      ask({
+        title: t('profiles.settings.delete.title', { name: profile.name }),
+        body: t('profiles.settings.delete.body'),
+        confirmLabel: t('profiles.settings.delete.confirm'),
+        tone: 'danger',
+        onConfirm: () => remove.mutate(profile.id),
+      });
     }
   };
 

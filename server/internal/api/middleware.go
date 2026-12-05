@@ -61,7 +61,7 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 				slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
 				slog.String("request_id", requestIDFrom(r.Context())),
 			}
-			if r.URL.RawQuery != "" && !strings.HasPrefix(r.URL.Path, BasePath+"/live/recordings") { // no title search of a recording (15 «Protokolle»)
+			if r.URL.RawQuery != "" {
 				attrs = append(attrs, slog.String("query", r.URL.Query().Encode()))
 			}
 			level := slog.LevelInfo

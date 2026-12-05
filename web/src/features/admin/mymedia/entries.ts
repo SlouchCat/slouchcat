@@ -62,14 +62,13 @@ export const stateOf = (row: MyMediaRow): MyMediaState =>
         ? 'sidebarOnly'
         : 'visible';
 
-/** The entry's name: the library's, or «Radio», «Live-TV», «Sammlungen», «User-Empfehlungen». */
+/** The entry's name: the library's, or «Radio», «Sammlungen», «User-Empfehlungen». */
 export const entryName = (t: TFunction, row: MyMediaRow): string =>
   row.key === 'library' ? (row.libraryName ?? '') : t(`admin.myMedia.name.${row.key}`);
 
-/** The text of what radio, live TV, collections and picks hold. */
+/** The text of what radio, collections and picks hold. */
 const CONTENT = {
   radio: 'admin.myMedia.content.stations',
-  livetv: 'admin.myMedia.content.channels',
   collections: 'admin.myMedia.content.collections',
   picks: 'admin.myMedia.content.titles',
 } as const;

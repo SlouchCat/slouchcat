@@ -25,17 +25,14 @@ import com.slouchcat.core.api.generated.models.SubtitleMode
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.ApiPlaybackPrefsRepository
-import com.slouchcat.core.player.DataStoreLiveAskStore
 import com.slouchcat.core.player.DeviceFacts
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.DeviceSettingsStore
-import com.slouchcat.core.player.LiveAskStore
 import com.slouchcat.core.player.PlaybackPrefsRepository
 import com.slouchcat.core.player.QualityChoice
 import com.slouchcat.core.session.SessionState
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.CoroutineContext
@@ -47,16 +44,13 @@ data object PlaybackSettingsRoute
 /**
  * The page «Wiedergabe» and its row in the settings (order 30, after «Profile verwalten»; mockup
  * `MD_SET`) with «Automatisch · Ton Automatisch» as its second line. The menu «Ton» of the player
- * opens it as well. [settings], [repository], [facts], [askStore]: tests bring fakes. With the right
- * «Live-TV» the page has the section «Live-TV» (seventh addendum to question 37, point 5; `14` 4.8).
+ * opens it as well. [settings], [repository], [facts]: tests bring fakes.
  */
 class PlaybackSettingsFeature(
     private val deviceSettings: (Context) -> DeviceSettingsStore = ::tvDeviceSettings,
     private val repository: (TvGraph) -> PlaybackPrefsRepository = { graph -> ApiPlaybackPrefsRepository(graph.api, graph.http) { graph.session.server } },
     private val facts: (Context, TvGraph) -> DeviceFacts = { context, graph -> TvFactsReader(context) { graph.device.name }.read() },
     private val background: CoroutineContext = Dispatchers.Default,
-    /** «Vor dem Senderwechsel mit Zeitversatz fragen», the same store the live player reads. */
-    private val askStore: (Context) -> LiveAskStore = ::DataStoreLiveAskStore,
 ) : TvFeature {
     override val settings = listOf(
         SettingsEntry(
@@ -90,11 +84,8 @@ class PlaybackSettingsFeature(
         val graph = app.graph
         composable<PlaybackSettingsRoute> {
             val context = LocalContext.current.applicationContext
-            val vm = viewModel { PlaybackSettingsViewModel(deviceSettings(context), repository(graph), askStore(context)) { withContext(background) { facts(context, graph) } } }
+            val vm = viewModel { PlaybackSettingsViewModel(deviceSettings(context), repository(graph)) { withContext(background) { facts(context, graph) } } }
             val state by vm.state.collectAsStateWithLifecycle()
-            // The right «Live-TV» of the profile shown, as the rail reads it; without the live feature none.
-            val liveAccess = remember(graph) { graph.registry.features.filterIsInstance<com.slouchcat.app.tv.live.LiveTvFeature>().firstOrNull()?.accessOf(graph)?.tv ?: MutableStateFlow(false) }
-            val liveTv by liveAccess.collectAsStateWithLifecycle()
             val session by graph.session.state.collectAsStateWithLifecycle()
             LaunchedEffect(vm) {
                 vm.messages.collect { message ->
@@ -105,7 +96,7 @@ class PlaybackSettingsFeature(
                 }
             }
             val events = remember(vm) { events(vm) }
-            PlaybackSettingsScreen(state, events, profileName = (session as? SessionState.Ready)?.profile?.name, liveTv = liveTv)
+            PlaybackSettingsScreen(state, events, profileName = (session as? SessionState.Ready)?.profile?.name)
         }
     }
 
@@ -130,5 +121,4 @@ internal fun events(vm: PlaybackSettingsViewModel) = object : PlaybackSettingsEv
     override fun onSoundManual() = vm.onSoundManual()
     override fun onFormat(format: String, on: Boolean) = vm.onFormat(format, on)
     override fun onChannels(channels: Int) = vm.onChannels(channels)
-    override fun onAskBeforeSwitch(on: Boolean) = vm.onAskBeforeSwitch(on)
 }

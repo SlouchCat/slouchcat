@@ -2,21 +2,6 @@
   display: inline-flex;
   gap: var(--sc-space-2);
   align-items: center;
-  max-inline-size: 100%;
-}
-
-/* With a description: label, select and sentence one below the other, as the form fields. */
-.formField {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-1);
-  align-items: flex-start;
-  max-inline-size: 100%;
-}
-
-.description {
-  color: var(--sc-color-text-muted);
-  font-size: var(--sc-font-size-sm);
 }
 
 .label {
@@ -24,10 +9,7 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* A long option (a group's name) shortens the select instead of pushing it out of its box. */
 .select {
-  min-inline-size: 0;
-  max-inline-size: 100%;
   min-height: var(--sc-control-height);
   padding: 0 var(--sc-space-4);
   border: 1px solid var(--sc-color-border-control);
@@ -45,8 +27,4 @@
 .select option {
   background-color: var(--sc-color-surface-2);
   color: var(--sc-color-text-primary);
-}
-
-.formField .select {
-  max-inline-size: 100%;
 }

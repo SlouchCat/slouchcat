@@ -1,5 +1,4 @@
 import { AppLink } from './AppLink';
-import { Icon, type IconName } from './Icon';
 import styles from './InboxEntry.module.css';
 import { useSpatialItem } from './spatial';
 
@@ -17,8 +16,6 @@ interface InboxEntryProps {
    * von …, 21.10.2026"); on screen the dot shows "unread".
    */
   label: string;
-  /** A sign before the title for a kind of its own (a reminder of live TV, concept 28 LS-23). */
-  icon?: IconName;
   focusKey?: string;
   /** Called on activation, before the link navigates (marks the entry read). */
   onOpen?: () => void;
@@ -32,7 +29,6 @@ export function InboxEntry({
   time,
   unread,
   label,
-  icon,
   focusKey,
   onOpen,
 }: InboxEntryProps) {
@@ -48,10 +44,7 @@ export function InboxEntry({
       onClick={onOpen}
     >
       <span className={styles.dot} aria-hidden="true" />
-      <span className={styles.title}>
-        {icon && <Icon name={icon} size="sm" />}
-        {title}
-      </span>
+      <span className={styles.title}>{title}</span>
       {context && <span className={styles.context}>{context}</span>}
       <span className={styles.time}>{time}</span>
     </AppLink>

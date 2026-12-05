@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { afterRender, focusTitleIfLost } from './focusAfter';
 import { guardAutoRestore, loadSpatialNavigation, nextInOrder } from './spatial';
 
 // A row that wraps: play, back and download on the first line, manage under play. By geometry ↓
@@ -66,31 +65,14 @@ describe('guardAutoRestore', () => {
     expect(scheduler?.guarded).toBe(true);
   });
 
-  it('restores after 300 ms, a task and a frame when the focus is lost', async () => {
+  it('restores after 300 ms when the focus is lost', () => {
     vi.useFakeTimers();
     const { setFocus, restore } = service();
     restore('content');
-    await vi.advanceTimersByTimeAsync(300);
+    vi.advanceTimersByTime(299);
     expect(setFocus).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(20);
+    vi.advanceTimersByTime(1);
     expect(setFocus).toHaveBeenCalledWith('content');
-  });
-
-  // LA-14 in Firefox (run 46758416183): «Verwerfen» went away 10 ms before the 300 ms ended, and
-  // the page moves the focus to its h1 after a task and a frame; the restore gives way to it.
-  it('gives way to the page that moves the focus itself after a task and a frame', async () => {
-    vi.useFakeTimers();
-    const { setFocus, restore } = service();
-    restore('content');
-    await vi.advanceTimersByTimeAsync(290);
-    const title = document.body.appendChild(document.createElement('h1'));
-    title.tabIndex = -1;
-    void afterRender().then(() => focusTitleIfLost({ current: title }));
-    await vi.advanceTimersByTimeAsync(10);
-    expect(setFocus).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(title).toHaveFocus();
-    expect(setFocus).not.toHaveBeenCalled();
   });
 
   it('leaves the focus where the reader put it in the meantime', () => {
@@ -104,18 +86,12 @@ describe('guardAutoRestore', () => {
     expect(setFocus).not.toHaveBeenCalled();
   });
 
-  it('is cancelled by cancel, which norigin calls on every setFocus', async () => {
+  it('is cancelled by cancel, which norigin calls on every setFocus', () => {
     vi.useFakeTimers();
     const { setFocus, restore } = service();
     restore('content');
     restore.cancel();
-    await vi.advanceTimersByTimeAsync(400);
-    expect(setFocus).not.toHaveBeenCalled();
-    // after the 300 ms, while it waits for the frame, as well
-    restore('content');
-    await vi.advanceTimersByTimeAsync(300);
-    restore.cancel();
-    await vi.advanceTimersByTimeAsync(200);
+    vi.advanceTimersByTime(300);
     expect(setFocus).not.toHaveBeenCalled();
   });
 

@@ -31,10 +31,7 @@ UPDATE account_channels SET events = '["wish_available","announcements"]' WHERE 
 CREATE TABLE before_00072 AS SELECT account_id, channel, enabled, events FROM account_channels;
 `
 	replay(t, cfg+"/"+FileName, frozenState(t, "ordner-metadaten.sql")+extra)
-	// Up to 00092: 00093 appends live_reminder to the switched-on push rows (stage 2, Z-9), tested
-	// in migration00093_test.go.
-	db, err := Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		migrations: migrationsBefore(t, "00093")})
+	db, err := Open(ctx, Options{ConfigDir: cfg, Version: "migration-test", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +54,8 @@ CREATE TABLE before_00072 AS SELECT account_id, channel, enabled, events FROM ac
 		// Every row has the event exactly once.
 		`SELECT count(*) FROM account_channels AS c
 		 WHERE (SELECT count(*) FROM json_each(c.events) WHERE value = 'wish_available') = 1`: rows,
-		// Appended to the old list; enabled unchanged. The test runs the later migrations up to 00092
-		// too: 00073 appends wish_review to the rows of administrators.
+		// Appended to the old list; enabled unchanged. The test runs every later migration too:
+		// 00073 appends wish_review to the rows of administrators.
 		`SELECT count(*) FROM account_channels AS c JOIN before_00072 AS b USING (account_id, channel)
 		 WHERE b.events NOT LIKE '%wish_available%' AND c.enabled = b.enabled
 		   AND c.events IN (json_insert(b.events, '$[#]', 'wish_available'),

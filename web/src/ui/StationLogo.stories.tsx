@@ -66,15 +66,3 @@ export const CoverFallback: Story = {
     </Stack>
   ),
 };
-
-/** Dimmed (a live channel whose sources are off, contract 1.54.0): a logo and initials. */
-export const Dimmed: Story = {
-  render: () => (
-    <Stack direction="row" gap={4}>
-      <StationLogo name="Radio Swiss Pop" src={art.posterMoss} size="md" />
-      <StationLogo name="Radio Swiss Pop" src={art.posterMoss} size="md" dimmed />
-      <StationLogo name="Couleur 3" size="md" />
-      <StationLogo name="Couleur 3" size="md" dimmed />
-    </Stack>
-  ),
-};
