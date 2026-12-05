@@ -245,7 +245,7 @@ Eine Stufe ist abgenommen, wenn alle ihre Kriterien erfüllt sind und Marco sie 
 | AK-1-19 | Testbetrieb: Empfänger für Quellen mit Zugangsdaten oder Limit sind gesperrt (409 `sandbox`); mit dem Schalter der Umgebung sind sie offen, auf dev für die Vorführung und auf test für die Abnahme (`11` S-50). |
 | AK-1-20 | Ein Profil mit täglichem Schauzeit-Limit: Live-Minuten zählen; ist das Limit erreicht, schliesst der Strom innert einer Minute und ein neuer Abruf bekommt `403 watch_limit_reached` (`11` S-25). |
 | AK-1-21 | Der Import von 10 000 Einträgen dauert auf dev unter 5 s (NA-005). |
-| AK-1-22 | Direktweg: Mit «Direkt» an einer Quelle ohne Zugangsdaten bekommt die App über TLS Adresse und Kopfzeilen und spielt den Sender. 404 bekommen der Browser, ein Abruf ohne TLS, ein Profil mit Altersgrenze und jeder Abruf für Multicast, für einen Zugang mit Limit oder für eine Xtream-Quelle; die App nimmt dann den Server (`04` Abschnitt 7, `11` S-06). |
+| AK-1-22 | Direktweg: Mit «Direkt» an einer M3U- oder Einzeladresse ohne Limit (kein Xtream, kein Multicast) bekommt die App über TLS Adresse und Kopfzeilen und spielt den Sender. 404 bekommen der Browser, ein Abruf ohne TLS, ein Profil mit Altersgrenze und jeder Abruf für Multicast, für einen Zugang mit Limit oder für eine Xtream-Quelle; die App nimmt dann den Server (`04` Abschnitt 7, `11` S-06). |
 
 ### Stufe 2 Programm
 

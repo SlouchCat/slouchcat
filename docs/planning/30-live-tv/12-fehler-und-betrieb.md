@@ -9,7 +9,7 @@ die einzige Stelle, die den Ablauf einer Störung festlegt; die anderen Papiere 
 | Art | Merkmal | Antwort |
 |---|---|---|
 | Kurz | Daten bleiben bis 2 s aus; einzelne Paketverluste | Niemand merkt mehr als ein stehendes Bild. Der Server wartet. |
-| Anhaltend | Quelle über 2 s weg oder antwortet mit Fehler | Bruch nach Abschnitt 2: neuer Abruf, Neuverbinden, nach 3 s Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
+| Anhaltend | Quelle über 2 s weg oder antwortet mit Fehler | Bruch nach Abschnitt 2: neuer Abruf, Neuverbinden, nach 3 s ohne Nutzpaket Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
 | Unverträglich | Format, das das Gerät nicht dekodiert; Quelle, die kein MPEG-TS und kein HLS liefert; verschlüsselt, mehrere Programme, Pakete zu 192 oder 204 Byte | Sender ist auf diesem Gerät als nicht verfügbar markiert oder im Assistenten abgewiesen. Kein Versuch beim Schauen. |
 
 ## 2. Ablauf bei einer Störung

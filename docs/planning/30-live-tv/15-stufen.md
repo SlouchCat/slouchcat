@@ -195,13 +195,13 @@ Mit dem Bau, in der Stufe, die es braucht:
 | `docs/adr/` | ADR «FFmpeg-Tondecoder in den Android-Apps»: Decoderliste, Bauweise, Fassung und SHA-256, Pflege (`11` S-60) | 1 |
 | `docs/adr/` | ADR «WASM-Tondecoder im Browser»: Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker (`11` S-61) | 1 |
 | ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js | 1 |
-| ADR 0057 (Testbetrieb), Nachtrag | Empfang belegt Plätze beim Anbieter und gilt deshalb nicht als «liest nur»; Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` für die Vorführung auf dev, nie aus Datenbank oder Verwaltung (`11` S-50) | 1 |
+| ADR 0057 (Testbetrieb), Nachtrag | Empfang belegt Plätze beim Anbieter und gilt deshalb nicht als «liest nur»; Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` für die Vorführung auf dev und die Abnahme eines Kandidaten auf test, nie aus Datenbank oder Verwaltung (`11` S-50) | 1 |
 | `CLAUDE.md` Regel 2, `depguard` | Tabellen `live_*` und ihr sqlc-Paket nur unter `internal/live`; `live` fragt `items`, `media_files`, `tracks` nie ab | 1 |
 | `CLAUDE.md` Regel 10, `internal/logging` | Schwärzung nach `11` S-03: neue Schlüsselnamen in Liste und Test; dazu Maskierung in Werten, gleich unter welchem Schlüssel (Abfrageteile mit Benutzer und Passwort, Benutzerteil einer Adresse, Xtream-Pfade); Test mit einer Xtream-Adresse unter neutralem Namen und als Fehlertext. Antworten von Quellen und M3U-Zeilen nie ins Log | 1 |
 | `CLAUDE.md` Regel 13, `server/internal/sandboxguard/sites.txt` | Empfänger für Quellen mit Zugangsdaten oder Limit, Warmhalten, Stichprobe und Testbild: «gesperrt» mit `TestSandboxLiveLimitedSourceBlocked`. Abruf von Listen und Programmdaten: «liest nur». Multicast und Quellen ohne Zugangsdaten: «liest nur», begründet | 1 |
 | `CLAUDE.md` Regel 8 | der Steuerkreuz-Test der TV-App steht als Pflicht je Seite in der Regel (heute nur in Konzept 26) | 1 |
 | `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz. Der Server verweigert den Start in der unsicheren Kombination | 1 |
-| `docs/dev/UMGEBUNGEN.md` | Abschnitt «Live-TV auf test und dev»: Empfang für Zugänge gesperrt, Schalter für die Vorführung | 1 |
+| `docs/dev/UMGEBUNGEN.md` | Abschnitt «Live-TV auf test und dev»: Empfang für Zugänge gesperrt, Schalter für die Vorführung auf dev und die Abnahme auf test | 1 |
 | `docs/dev/VERTRAEGLICHKEIT.md`, `task server:freeze:x-clients` | neue Operationen der Apps aufnehmen; Stand nach dem Tag einfrieren | 1 bis 4 |
 | `docs/dev/SETUP.md`, `android/` | Bauschritt für den FFmpeg-Tondecoder (NDK) | 1 |
 | `docs/dev/CURRENT_STATUS.md` | Stand je Stufe | 0 bis 4 |

@@ -244,3 +244,7 @@ Prüfung eine Wahl offen liess, gilt:
 | 1-7 | Marcos Wortlaut von LTV-013 bleibt; der Hinweis «Zu LTV-013» darunter und B-4 berichtigen ihn. |
 | 3-3, 3-9 | In B-1 und B-10 von `02` ergänzt. |
 | 3-4 bis 3-8 | Neue Punkte B-19 bis B-23 in `02` Abschnitt 4.1, zur Bestätigung durch Marco. |
+
+Eine enge Nachprüfung der Korrekturen hat alle 25 Befunde als behoben bestätigt und drei Reste genannt, die
+ebenfalls behoben sind: der Schalter im Nachtrag zu ADR 0057 und in `UMGEBUNGEN.md` (`15` Abschnitt 5), die
+Bezugszeit der Ersatzquelle in `12` Abschnitt 1 und die Quelle im Kriterium AK-1-22 (`14`).
