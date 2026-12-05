@@ -1,5 +1,30 @@
 # Aktueller Stand
 
+## Live-TV zurückgerollt: Konzept 28 und sein Bau verlassen `main` (5. Dezember 2026)
+
+Zweig `claude/live-tv-rueckroll`. Marcos Entscheid vom 5. Dezember 2026 (Entscheidungsprotokoll,
+Eintrag vom selben Tag): Live-TV wird von vorne begonnen, der bisherige Bau ist nicht brauchbar, das
+Konzept geht mit. **Live-TV ist wieder ein Nicht-Ziel** (Spec «Non-Goals», `CLAUDE.md` Regel 11),
+Frage 37 und ADR 0046 gibt es nicht mehr.
+
+- **Baum:** auf dem Stand des Merges von PR #250 (`07656a58`, Version 1.45.1, letzter Stand ohne
+  Live-TV), als ein Commit, kein Revert-Stapel. Weg sind `server/internal/live`, `store/liveq`, die
+  Migrationen ab 00087, die Live-Teile von Vertrag, Web, Handy- und TV-App, `docs/planning/28-live-tv/`,
+  die Mockups und ADR 0046. Die 18 Merges #242 und #251 bis #269 sind damit ohne Wirkung; ihr Verlauf
+  bleibt in `main` lesbar.
+- **Nachgezogen:** PR #266 (Speicher nach dem Start einmal zurückgeben, `docs/perf/idle-rss.md`), die
+  eine Änderung ohne Live-TV aus der Zwischenzeit.
+- **Versionsstellen** auf 1.57.0 (`deploy/`); der Vertrag ist wieder 1.45.0, der eingefrorene
+  Vertragsstand der Apps bleibt `v1.45.0`. Die Nummern 1.46 bis 1.56 bleiben verbraucht.
+- **Nach dem Merge** (auf Marcos Wort, in dieser Reihenfolge): Tags und GitHub-Releases v1.46.0 bis
+  v1.56.0 (mit v1.54.1), `candidate`, `app-v1.1.0` und `tv-v1.1.0` löschen; die Images dieser
+  Kandidaten in GHCR löscht Marco (kein `packages`-Recht); PR #270 schliessen; die Zweige
+  `claude/live-tv-*`, `release-1.46.0`, `release-1.54.1`, `apps-1.1.0` und ihre Worktrees löschen;
+  dev (CT 192) mit `scripts/env/dev-deploy.sh main --replace` auf `main` setzen (die Daten von dev,
+  darunter die Quelle von Init7, gehen verloren; von Marco in Kauf genommen). **«latest» bleibt
+  1.45.1**, produktiv (CT 190) ist nicht betroffen.
+- **Belege:** `task ci` auf dem Zweig (im Pull Request).
+
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)
 
 Zweig `claude/drei-umgebungen-stufe-3`. Stufe 3 von Konzept 29 «Drei Umgebungen»
