@@ -5,7 +5,7 @@
 unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01 bis R-15; `11` Fassung 2).
 
 Gebaut wird erst, wenn Marco das ganze Konzept ausdrücklich freigegeben hat (V-20). Bis dahin bleibt
-Live-TV ein Nicht-Ziel (Regel 11).
+Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026; Stufe 0 läuft.
 
 ## 1. Regeln für jede Stufe
 

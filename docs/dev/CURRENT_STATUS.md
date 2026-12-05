@@ -1,5 +1,25 @@
 # Aktueller Stand
 
+## Live-TV, zweiter Anlauf: Konzept 30 freigegeben, Stufe 0 begonnen (5. Dezember 2026)
+
+Zweig `claude/k30-freigabe` (nur Dokumente). Marco hat Konzept 30 (`docs/planning/30-live-tv/`,
+Fassung 2) am 5. Dezember 2026 freigegeben: «Konzept freigegeben. Bitte entwickle autonom ohne
+mich.» Eingetragen als **Frage 39** im Entscheidungsprotokoll (Entscheide LTV-001 bis LTV-023, dazu
+die bestätigten Festlegungen F-1 bis F-13 und B-1 bis B-23). **Live-TV ist im Umfang von Konzept 30
+und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr** (Spec «Non-Goals», Plan, `CLAUDE.md`
+Regel 11); Stand: Stufe 0, die Messung, ohne Produktcode.
+
+- **Konzept:** PR #273 gemergt, Merge `abedae132`.
+- **Freigabe-Dokumente** nach `15-stufen.md` Abschnitt 5: Frage 39, ADR 0058 «Live-TV durch
+  Durchreichen von MPEG-TS» (vorgeschlagen, angenommen mit Stufe 1; nennt die Ausnahme von Regel 5
+  für `live-epg.db`), Regel 11, Spec und Plan. Die Änderungen an den Regeln 2, 8, 10 und 13 kommen
+  mit Stufe 1.
+- **Stufe 0 (Messung) begonnen** auf Wegwerf-Zweigen `claude/k30-stufe-0-*`, die nie gemergt
+  werden. Ergebnis wird `docs/perf/live-tv-stufe-0.md`; danach gibt Marco die endgültigen Ziele frei
+  (LTV-019), erst dann beginnt Stufe 1.
+- **Gebraucht von Marco:** die echten Quellen; Zugang zu TV-Box und Handy; Safari auf dem iPhone;
+  die Messung mit der Kamera gegen VLC.
+
 ## Live-TV zurückgerollt: Konzept 28 und sein Bau verlassen `main` (5. Dezember 2026)
 
 Zweig `claude/live-tv-rueckroll`. Marcos Entscheid vom 5. Dezember 2026 (Entscheidungsprotokoll,

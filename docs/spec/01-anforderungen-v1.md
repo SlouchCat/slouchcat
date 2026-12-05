@@ -55,6 +55,10 @@ Slouchcat ist ein selbst gehosteter, vollständig eigenständiger Media-Server f
 ## Non-Goals
 - Musik, Fotos, Live-TV und DVR (spätere Versionen). Ausnahme seit 6. November 2026: Live-Webradio
   (Frage 23 im Entscheidungsprotokoll, Konzept 16, ADR 0025); Musikbibliothek und DVR bleiben Nicht-Ziele.
+  Ausnahme seit 5. Dezember 2026: Live-TV im Umfang von Konzept 30 und nur für Stufen mit Baufreigabe
+  (Frage 39 im Entscheidungsprotokoll, Konzept 30, ADR 0058); Stand: Stufe 0, die Messung, ohne
+  Produktcode; Stufen 1 bis 4 je erst nach dem Tor der Stufe davor (`docs/planning/30-live-tv/15-stufen.md`).
+  Aufnahme, VPN, Fire TV, iOS-App, Tuner, DRM, Catch-up und Xtream-VOD bleiben Nicht-Ziele.
 - TV-Apps (Apple TV, webOS, Tizen, Fire TV) und native iOS-Apps (spätere Versionen). Ausnahme seit
   21. November 2026: die native Android-Handy-App (Frage 35 im Entscheidungsprotokoll, Konzept 27) und die
   Android-TV-App (Frage 34, Konzept 26) sind Ziel.
