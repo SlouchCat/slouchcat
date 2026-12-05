@@ -18,7 +18,9 @@ wird ohne Root unter `~/.local` installiert; die gepinnten Versionen stehen in `
 | Design-Werkzeuge (Grafik, Browser-Prüfung, MCP-Server), Design-Skills | `~/.local/share/slouchcat-design`, `~/.claude/skills` | `scripts/install-design-tools.sh`, `scripts/install-design-skills.sh` (`docs/dev/DESIGN-WERKZEUGE.md`) |
 | Gradle | Wrapper in `android/` | keine Installation nötig |
 
-Go-Upgrade: neues Tarball nach `~/.local/share/go` entpacken, `go.mod` und `.tool-versions` anpassen.
+Go-Upgrade: neues Tarball nach `~/.local/share/go` entpacken, die Zeile `toolchain` in `server/go.mod` und
+`relay/go.mod` (`go mod edit -toolchain=go1.X.Y`; die CI liest sie über `go-version-file`) und `.tool-versions`
+anpassen.
 
 ## Mit sudo (macht Marco im Terminal-Panel)
 
