@@ -4,7 +4,8 @@
 `pruefung-1-architektur.md` (3 kritisch, 9 gewichtig, 18 klein), `pruefung-2-sicherheit.md` (2 hoch,
 12 mittel, 9 niedrig) und `pruefung-3-vollstaendigkeit.md` (19 Widersprüche, 10 Lücken, 6 Verweise).
 Alle Befunde sind angenommen, ausser wo «abweichend» steht. Die Beschlüsse sind Festlegungen des
-Koordinators; was Marcos Entscheide berührt, steht in `02-entscheide.md` Abschnitt 4 zur Bestätigung.
+Koordinators; was Marcos Entscheide berührt, steht in `02-entscheide.md` Abschnitt 4. Marco hat diese Punkte (B-1 bis
+B-23) am 5. Dezember 2026 gesammelt bestätigt (LTV-023).
 
 Kein Entscheid LTV-001 bis LTV-022 wird aufgehoben. Zwei werden im Wortlaut berichtigt (LTV-013 Schauzeit,
 F-3 Mechanik), einer bekommt eine Ausnahme (LTV-004, 300 ms).
@@ -161,7 +162,7 @@ erhalten. Stufe 0 probiert den Zusatz auf dev aus.
 | A1 | Tonspur-Merker im Gerät; Spalte und Operation entfallen |
 | A2 | Hauptschalter aus: 404 |
 | A3, A10 | R-02 |
-| A4 | 300 ms bleibt als Ausnahme (R-03), zur Bestätigung |
+| A4 | 300 ms bleibt als Ausnahme (R-03); B-9, bestätigt mit LTV-023 |
 | A5 | Der Hinweis «Pause lädt im Mobilnetz weiter» erscheint nur, wo das Gerät das Netz erkennt (Apps; Browser nur Chromium auf Android). Das Sparen im Raster entfällt. Hotspot und Datensparmodus brauchen keine Behandlung, weil nie vorgeladen wird |
 | A6 | «Keine Datei» gilt für den Weg des Stroms. Ausnahmen, die genannt werden: Logos im Zwischenspeicher, `live-epg.db`, abgelegte M3U-Datei, Zwischendatei beim Lesen von XMLTV |
 | A7 | FA-007 gilt für Quellen mit Adresse |
@@ -236,14 +237,14 @@ Prüfung eine Wahl offen liess, gilt:
 
 | Befund | Beschluss |
 |---|---|
-| 2-1 | Der Schalter `SLOUCHCAT_SANDBOX_LIVE=receive` öffnet den Empfang für die Vorführung auf dev und für die Abnahme auf test. `15` Abschnitt 1, `03` NA-022 und `14` AK-1-19 folgen `11` S-50 und `02` B-5. Ohne ihn liesse sich ein Kandidat mit einem Zugang nicht abnehmen. Marco bestätigt B-5. |
+| 2-1 | Der Schalter `SLOUCHCAT_SANDBOX_LIVE=receive` öffnet den Empfang für die Vorführung auf dev und für die Abnahme auf test. `15` Abschnitt 1, `03` NA-022 und `14` AK-1-19 folgen `11` S-50 und `02` B-5. Ohne ihn liesse sich ein Kandidat mit einem Zugang nicht abnehmen. Marco hat B-5 mit LTV-023 bestätigt. |
 | 1-2 | Der Wächter greift auch bei einem Abruf, den der Server nur offen hält: Das Gerät stellt alle 15 s neu. Ein wartender Abruf belegt keinen eigenen Platz. Die 5 Minuten zählt der Server je Sender ab `gestört`, nicht je Abruf (`12` Abschnitt 2). |
 | 2-3 | Der Direktweg gehört zu Stufe 1 (`15`) und hat das Kriterium AK-1-22 (`14`). |
 | 2-5 | Die Operation `GET /admin/live/diag/channels/{id}` gibt es ab Stufe 1 mit Quelle, Zuschauern, Zeitmarken und Zeit bis Bild; Bitrate, Paketfehler, letzte Fehler und Verlauf kommen in Stufe 4 dazu. |
 | 2-6 | Die Belege in `13` Abschnitt 3 heissen neu Q-1 bis Q-31, damit sie nicht mit B-1 ff. in `02` verwechselt werden. |
 | 1-7 | Marcos Wortlaut von LTV-013 bleibt; der Hinweis «Zu LTV-013» darunter und B-4 berichtigen ihn. |
 | 3-3, 3-9 | In B-1 und B-10 von `02` ergänzt. |
-| 3-4 bis 3-8 | Neue Punkte B-19 bis B-23 in `02` Abschnitt 4.1, zur Bestätigung durch Marco. |
+| 3-4 bis 3-8 | Neue Punkte B-19 bis B-23 in `02` Abschnitt 4.1; bestätigt mit LTV-023. |
 
 Eine enge Nachprüfung der Korrekturen hat alle 25 Befunde als behoben bestätigt und drei Reste genannt, die
 ebenfalls behoben sind: der Schalter im Nachtrag zu ADR 0057 und in `UMGEBUNGEN.md` (`15` Abschnitt 5), die

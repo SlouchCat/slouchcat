@@ -1,12 +1,14 @@
 # Konzept 30: Live-TV (Neukonzeption)
 
-**Stand:** 5. Dezember 2026, Fassung 2, Konzeptphase. Das Interview ist abgeschlossen (22 Entscheide). Drei
+**Stand:** 5. Dezember 2026, Fassung 2, Konzeptphase. Das Interview ist abgeschlossen (23 Entscheide). Drei
 unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Eine
 Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Nichts ist
 freigegeben, nichts wird gebaut.
 
-**Offen bei Marco:** die Festlegungen des Koordinators in `02-entscheide.md` Abschnitt 4 bestätigen (23
-Punkte, die einen Entscheid berühren, und die technischen Vorgaben), dann das Konzept freigeben.
+Marco hat die 23 Festlegungen des Koordinators, die einen Entscheid berühren (B-1 bis B-23), am 5. Dezember
+2026 gesammelt bestätigt (LTV-023).
+
+**Offen bei Marco:** das Konzept freigeben und die echten Quellen für Stufe 0 nennen.
 
 Live-TV wird von null neu konzipiert. Das frühere Konzept 28 und sein Bau sind zurückgerollt und binden nichts.
 Bis Marco dieses Konzept ausdrücklich freigibt, bleibt Live-TV ein Nicht-Ziel (CLAUDE.md, Regel 11).
@@ -32,7 +34,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | Datei | Inhalt |
 |---|---|
 | `01-analyse.md` | Ausgangslage: Slouchcat heute, Lehren aus dem alten Bau, Recherche mit Nachprüfung |
-| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-022, Festlegungen F-1 bis F-13, offene Bestätigungen B-1 bis B-23 |
+| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-023, Festlegungen F-1 bis F-13 und B-1 bis B-23 (beide bestätigt) |
 | `03-anforderungen.md` | funktionale und nichtfunktionale Anforderungen; was bewusst nicht dabei ist |
 | `04-architektur.md` | System, Datenweg, Ring, geteilter Empfang, Platzzähler, Zustände, Anmeldung |
 | `05-senderwechsel.md` | Warmhalten, Ablauf eines Wechsels, kalter Start, Messpunkte |
@@ -57,6 +59,6 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 
 - Ein Entscheid gilt erst, wenn Marco ihn getroffen hat. Er steht dann in `02-entscheide.md`.
 - Was der Koordinator ohne Marcos Wort festlegt, heisst «Festlegung des Koordinators» und steht in
-  `02-entscheide.md` Abschnitt 4 zur Bestätigung.
+  `02-entscheide.md` Abschnitt 4. Berührt sie einen Entscheid, bestätigt Marco sie (B-1 bis B-23: LTV-023).
 - Aussagen aus der Recherche tragen «belegt» oder «nicht belegt».
 - Rohberichte der Analysen liegen ausserhalb des Repos in `.omc/research/live-tv-neu/` (A1, A2, R1 bis R4).

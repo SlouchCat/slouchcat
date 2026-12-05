@@ -56,6 +56,7 @@ Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
 | LTV-020 | Geräte ausserhalb der drei | **A: Nur die drei.** Das Konzept gilt für Browser und PWA, Android-Handy-App und Android-TV-App (auch Google TV). iPhone und iPad erreichen Live-TV über den Browser, soweit Safari es kann (ab iOS 17.1). Fire TV und eine iOS-App bleiben Nicht-Ziele; das Konzept hält fest, was für sie später nötig wäre. Verworfen: Fire TV als viertes Gerät (B), später entscheiden (C). | 5.12.2026 |
 | LTV-021 | Stufen | **A: Vier Stufen nach Funktion, je Stufe alle drei Geräte.** Stufe 0: Messung, kein Produktcode. Stufe 1 Kern: Quellen (M3U, einzelne Adresse, Xtream, Multicast, einfache HLS-Quellen), Ring, Durchreichen, Warmhalten, Limit, Ersatzquelle, Assistent, einfache Senderliste, Vollbild mit Senderleiste und Schnellliste, Schalter je Profil, Diagnose-Grundseite; Tor: Ziele für Wechsel und Stabilität erreicht. Stufe 2 Programm: Programmdaten, Zuordnungs-Assistent, «Jetzt» und «Danach», Programmraster, Favoriten, Gruppen je Profil. Stufe 3 Pause: Pause und Zeitversatz im Gerät. Stufe 4 Abrundung: HLS durchreichen, Diagnose-Ausbau, Untertitel im Browser und Teletext (F-2), «Schaust du noch?». Jede Stufe endet mit Messung an echten Geräten, Vorführung auf dev und Marcos Abnahme, bevor die nächste beginnt. Verworfen: Gerät für Gerät (B), ein Wurf (C). | 5.12.2026 |
 | LTV-022 | Sammelbestätigung F-1 bis F-13 | **Alle wie vorgeschlagen.** Die dreizehn Festlegungen des Koordinators in Abschnitt 2.1 gelten als Marcos Entscheide. | 5.12.2026 |
+| LTV-023 | Sammelbestätigung B-1 bis B-23 | **Alle wie vorgeschlagen.** Die 23 Festlegungen des Koordinators in Abschnitt 4.1 gelten als Marcos Entscheide, so wie sie dort stehen. Die Frage nannte die neun spürbaren Punkte einzeln (B-1, B-3, B-4, B-5, B-6, B-9, B-10, B-21, B-22) und bot an, sie einzeln durchzugehen. | 5.12.2026 |
 
 ### 2.1 Festlegungen F-1 bis F-13 (von Marco am 5.12.2026 gesammelt bestätigt, LTV-022)
 
@@ -75,16 +76,16 @@ Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
 | F-12 | **Protokolle:** HTTP, HTTPS, HLS, UDP und RTP (auch mit fester Absenderadresse). Nicht dabei: RTSP, SRT, RTMP. |
 | F-13 | **Repo:** neue Frage im Entscheidungsprotokoll, ein ADR, Regel 11 geändert bei Freigabe; eigene Tabellen nur unter `internal/live`; Log-Schwärzung erweitert. |
 
-Zu F-7: In der Frage an Marco stand «Senderkennung und kurzlebiges Token». `04-architektur.md` Abschnitt 6 nimmt statt eines Tokens in der Adresse die bestehende Sitzung (Cookie oder Bearer). Das ist eine Festlegung des Koordinators und steht in Abschnitt 4 zur Bestätigung.
+Zu F-7: In der Frage an Marco stand «Senderkennung und kurzlebiges Token». `04-architektur.md` Abschnitt 6 nimmt statt eines Tokens in der Adresse die bestehende Sitzung (Cookie oder Bearer). Das ist B-13 in Abschnitt 4; Marco hat es mit LTV-023 bestätigt.
 
 Zu LTV-013: Die Frage nannte eine «erlaubte Tageszeit des Profils». Die gibt es im Produkt nicht; es gibt das
-tägliche Schauzeit-Limit (K-5). Die Berichtigung steht in Abschnitt 4 als B-4 zur Bestätigung.
+tägliche Schauzeit-Limit (K-5). Die Berichtigung ist B-4 in Abschnitt 4; Marco hat sie mit LTV-023 bestätigt.
 
 Zu F-2 und LTV-021: «Untertitel» in Stufe 4 meint Untertitel im Browser und Teletext. DVB-Untertitel in den Apps kommen mit Stufe 1.
 
 ## 3. Offene Punkte
 
-Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-022). Offen bleibt, was erst Stufe 0 misst:
+Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-023). Offen bleibt, was erst Stufe 0 misst:
 
 | Punkt | Wo es entschieden wird |
 |---|---|
@@ -93,14 +94,17 @@ Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-022). Offen b
 | Untertitel im Browser und Teletext | nach Stufe 0 (F-2) |
 | Fire TV | Nicht-Ziel; bei Bedarf eine eigene Frage (LTV-020) |
 
-## 4. Festlegungen des Koordinators, zur Bestätigung
+## 4. Festlegungen des Koordinators (4.1 von Marco am 5.12.2026 gesammelt bestätigt, LTV-023)
 
 Drei unabhängige Prüfungen haben das Konzept gelesen (`anhang/pruefung-1` bis `-3`). Ihre Befunde sind in
 Fassung 2 aller Papiere eingearbeitet; die Beschlüsse dazu stehen in `anhang/pruefung-4-umsetzung.md`
 (R-01 bis R-16). Eine vierte, unabhängige Gegenprüfung hat Fassung 2 gelesen
 (`anhang/pruefung-5-gegenpruefung.md`); ihre 25 Befunde sind behoben, und die Punkte B-19 bis B-23 stammen
-aus ihr. Kein Entscheid von Marco wurde aufgehoben. Was hier steht, hat der Koordinator festgelegt,
-nicht Marco. Es gilt erst, wenn Marco es bestätigt.
+aus ihr. Kein Entscheid von Marco wurde aufgehoben. Was hier steht, hat der Koordinator festgelegt.
+Die Punkte B-1 bis B-23 in Abschnitt 4.1 hat Marco am 5. Dezember 2026 gesammelt bestätigt («Alle wie
+vorgeschlagen», LTV-023); sie gelten als seine Entscheide. Die technischen Vorgaben in Abschnitt 4.2 bleiben
+Festlegungen des Koordinators: Es sind Zahlen und Grenzen, die Stufe 0 misst, und über die Ziele hat Marco
+nach LTV-019 das letzte Wort.
 
 ### 4.1 Punkte, die einen Entscheid berühren oder das Verhalten spürbar ändern
 
@@ -152,7 +156,7 @@ Namen von Tabellen und Operationen, Messverfahren und Abnahmekriterien. Fassung 
 
 Alle Zahlen darin sind Vorgaben, bis Stufe 0 misst; LTV-019 gibt Marco das letzte Wort über die Ziele.
 
-### 4.3 Was nach der Bestätigung noch offen bleibt
+### 4.3 Was noch offen bleibt
 
 - Die echten Quellen für Stufe 0 (Marco: «welche ich dir danach gebe»).
 - Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.

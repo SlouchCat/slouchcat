@@ -1,6 +1,6 @@
 # 03 Anforderungen
 
-**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: `02-entscheide.md` (V-01 bis V-20, LTV-001 bis LTV-022,
+**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: `02-entscheide.md` (V-01 bis V-20, LTV-001 bis LTV-023,
 F-1 bis F-13), `04-architektur.md`, `05-senderwechsel.md`, `11-sicherheit-und-rechte.md` Fassung 2.
 Fassung 2 arbeitet die drei unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01
 bis R-15).
@@ -81,7 +81,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 | FA-035 | Die Senderleiste erscheint mit dem Tastendruck, vor dem Bild; das alte Bild bleibt abgedunkelt stehen, der alte Ton endet sofort. | F-10, LTV-015 |
 | FA-036 | Der Spieler und, bei gleichem Format, der Decoder bleiben über den Wechsel bestehen. Jeder Wechsel ist ein neuer Abruf; eine Reserveverbindung gibt es nicht. Welche Art des Wechsels im Spieler die schnellere ist, misst Stufe 0. | LTV-004, LTV-006, R-10, R-13 (L-1) |
 | FA-037 | Beim Durchschalten startet jeder Tastendruck sofort einen Abruf und bricht den vorigen ab; einzige Ausnahme ist FA-038. | LTV-004 |
-| FA-038 | **Ausnahme zu LTV-004:** Für kalte Sender eines Zugangs mit Limit wartet das Gerät 300 ms auf einen weiteren Tastendruck, damit beim Durchschalten nicht für jeden Sender eine Verbindung zum Anbieter auf- und abgebaut wird. | Festlegung des Koordinators, zur Bestätigung (R-03, 05 3) |
+| FA-038 | **Ausnahme zu LTV-004:** Für kalte Sender eines Zugangs mit Limit wartet das Gerät 300 ms auf einen weiteren Tastendruck, damit beim Durchschalten nicht für jeden Sender eine Verbindung zum Anbieter auf- und abgebaut wird. | B-9, bestätigt mit LTV-023 (R-03, `05` 3) |
 | FA-039 | Kanal hoch und runter, Zifferneingabe (Schalten nach 1,2 s oder mit OK) und «letzter Sender» sind in allen drei Geräten bedienbar. | LTV-015, 05 3 |
 | FA-040 | Sender, die das Gerät nicht spielen kann, werden beim Durchschalten übersprungen und zählen nicht als Nachbarn. | LTV-017 |
 | FA-041 | Das Gerät meldet nach jedem ersten Bild die Zeitmarken t0 bis t4 an den Server. Ob der Sender warm war, merkt der Server selbst zur Zeitmarke. | LTV-019, 05 7, S-26 |
@@ -158,7 +158,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 |---|---|---|
 | FA-079 | Je Profil gibt es den Schalter «Live-TV»; Profile mit Altersgrenze starten mit «aus». | LTV-013 |
 | FA-080 | Die Verwaltung kann ein Profil auf Sendergruppen beschränken; ohne Angabe sieht es alle Sender. | LTV-013 |
-| FA-081 | Das tägliche Schauzeit-Limit des Profils (K-5) gilt für Live-TV: Live-Minuten zählen darauf. Ist es erreicht, schliesst der Server den Strom bei der nächsten Prüfung im Minutentakt; neue Abrufe bekommen die bestehende Antwort `403 watch_limit_reached`. Die Grenze für gleichzeitige Streams gilt nicht. Eine erlaubte Tageszeit kennt das Produkt nicht. | LTV-013 (Wortlaut berichtigt, zur Bestätigung), R-15, S-25 |
+| FA-081 | Das tägliche Schauzeit-Limit des Profils (K-5) gilt für Live-TV: Live-Minuten zählen darauf. Ist es erreicht, schliesst der Server den Strom bei der nächsten Prüfung im Minutentakt; neue Abrufe bekommen die bestehende Antwort `403 watch_limit_reached`. Die Grenze für gleichzeitige Streams gilt nicht. Eine erlaubte Tageszeit kennt das Produkt nicht. | LTV-013 (Wortlaut berichtigt, B-4, bestätigt mit LTV-023), R-15, S-25 |
 | FA-082 | Ein nicht erlaubter Sender existiert für das Profil nicht: Liste, Programm, Strom und Warmwunsch antworten mit 404. 404 wird vor `409` geprüft. | LTV-013, S-21 |
 | FA-083 | Quellen, Sender, Programmquellen und Diagnose sind nur für Administratoren erreichbar. | LTV-013 |
 | FA-104 | Kein Profil sieht, was andere Profile schauen: Es gibt keine Operation «laufende Sender», und die Antwort auf einen Abruf verrät nicht, ob ein Sender warm war. | S-26 |
@@ -208,7 +208,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 | NA-019 | Der Server verbindet zu privaten Adressen und Multicast-Gruppen nur, wenn die Verwaltung genau diese Ziele im Assistenten bestätigt hat: Multicast als Präfixe von höchstens `/24`, HTTP im Heimnetz als einzelne Adresse mit einzelnem Port. Eine Freigabe gilt nur für ihre Quelle und ihr Protokoll; jede Weiterleitung wird neu geprüft. | V-19, LTV-010, F-7, S-12, S-13 |
 | NA-020 | M3U, Programmdaten, Antworten von Xtream, Logos und HLS (Liste, Segment, Zieldauer, Varianten) haben Grössenschranken, auch nach dem Entpacken. | F-7, S-40 bis S-46 |
 | NA-021 | Beim Einschalten von «Direkt» bestätigt die Verwaltung: Adresse und Zugangsdaten gehen an die Apps; Ausschalten widerruft nichts, die Zugangsdaten müssen dann beim Anbieter gewechselt werden. Der Hinweis steht beim Schalter «Direkt» unter «Erweitert». | 04 7, S-06 |
-| NA-022 | Jede Stelle, die nach aussen verbindet, steht in `sandboxguard/sites.txt`. Im Testbetrieb sind Empfänger, Warmhalten, Stichprobe und Testbild für Quellen mit Zugangsdaten oder Limit gesperrt (409 `sandbox`); nur der Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` öffnet den Empfang für eine Vorführung auf dev oder die Abnahme eines Kandidaten auf test. | Regel 13, S-50 (zur Bestätigung) |
+| NA-022 | Jede Stelle, die nach aussen verbindet, steht in `sandboxguard/sites.txt`. Im Testbetrieb sind Empfänger, Warmhalten, Stichprobe und Testbild für Quellen mit Zugangsdaten oder Limit gesperrt (409 `sandbox`); nur der Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` öffnet den Empfang für eine Vorführung auf dev oder die Abnahme eines Kandidaten auf test. | Regel 13, S-50 (B-5, bestätigt mit LTV-023) |
 | NA-032 | Alle Antworten von Live-TV tragen feste Medientypen, nie den Typ der Quelle, dazu `nosniff`; Strom, HLS und Schlüssel dazu `Content-Security-Policy: sandbox` und `Cache-Control: no-store`. | S-17 |
 | NA-033 | Durchgereichte HLS-Listen entstehen neu aus einer festen Liste erlaubter Tags; enthält die Ausgabe eine fremde Adresse, antwortet der Server 502. | S-16 |
 | NA-034 | Jeder Abruf nach aussen folgt höchstens fünf Weiterleitungen, sendet keinen `Referer`, gibt eigene Kopfzeilen nur an denselben Host und weist eine Herabstufung von HTTPS auf HTTP ab. Aus Listen übernimmt der Server nur `User-Agent`, `Referer` und `Origin`. | S-10, S-18 |

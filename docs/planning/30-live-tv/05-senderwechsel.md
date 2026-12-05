@@ -108,7 +108,7 @@ nicht da ist, wird abgebrochen. Es gibt keine Wartezeit vor dem Abruf: Ein Abruf
 den Server fast nichts. Hält eine Gerätesitzung mehr als zwei Abrufe zugleich, schliesst der Server den
 ältesten.
 
-**Ausnahme zu LTV-004** (Festlegung des Koordinators, zur Bestätigung): Für **kalte Sender eines Zugangs
+**Ausnahme zu LTV-004** (B-9, von Marco bestätigt mit LTV-023): Für **kalte Sender eines Zugangs
 mit Limit** wartet das Gerät 300 ms, ob ein weiterer Tastendruck folgt. Sonst würde beim Durchschalten für
 jeden Sender eine Verbindung zum Anbieter auf- und abgebaut.
 

@@ -30,13 +30,13 @@ Ein Kandidat je Stufe, nicht je Korrektur. Der alte Bau lieferte elf Kandidaten 
 Abnahme; hier gibt es höchstens vier Kandidaten (Stufen 1 bis 4; Stufe 0 hat keinen), und jeder ist
 abgenommen, bevor der nächste entsteht.
 
-**Umgebungen und Plätze beim Anbieter** (`11` S-50, Festlegung des Koordinators, zur Bestätigung): test und
+**Umgebungen und Plätze beim Anbieter** (`11` S-50; B-5, bestätigt mit LTV-023): test und
 dev tragen nach dem Auffrischen dieselben Zugänge wie produktiv, zählen ihre Plätze aber selbst. Im
 Testbetrieb sind deshalb Empfänger, Warmhalten, Stichprobe und Testbild für Quellen mit Zugangsdaten oder
 Limit gesperrt; test und dev belegen keinen Platz eines Zugangs. Erlaubt bleiben Multicast und Quellen ohne
 Zugangsdaten. Für die Vorführung einer Stufe auf dev (Schritt c) und für Marcos
 Abnahme eines Kandidaten auf test öffnet nur der Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` den
-Empfang (`11` S-50, `02` B-5, zur Bestätigung). Er wird dafür gesetzt und danach wieder entfernt; solange er
+Empfang (`11` S-50, `02` B-5). Er wird dafür gesetzt und danach wieder entfernt; solange er
 gesetzt ist, kann diese Instanz zusammen mit produktiv das Limit überschreiten, und Marco weiss das. Ohne
 den Schalter prüft die Abnahme auf test Update, Verwaltung, Multicast und Quellen ohne Zugangsdaten.
 
@@ -180,7 +180,7 @@ Mit Marcos Freigabe des Konzepts, vor Stufe 0, in einem eigenen Pull Request (nu
 
 | Wo | Änderung | Grundlage |
 |---|---|---|
-| `docs/planning/04-entscheidungen.md` | neue Frage «Live-TV, zweiter Anlauf» mit Marcos Wortlaut und den Entscheiden LTV-001 bis LTV-022, samt den bestätigten Festlegungen aus `02` Abschnitt 4 | F-13 |
+| `docs/planning/04-entscheidungen.md` | neue Frage «Live-TV, zweiter Anlauf» mit Marcos Wortlaut und den Entscheiden LTV-001 bis LTV-023, samt den bestätigten Festlegungen aus `02` Abschnitt 4 | F-13 |
 | `docs/adr/` | neuer ADR «Live-TV durch Durchreichen von MPEG-TS» (Stand «vorgeschlagen», angenommen mit Stufe 1). Er nennt die Ausnahme von Regel 5: `live-epg.db` hat ein festes Schema ohne Migrationen und wird bei einer Änderung neu angelegt (R-13 L-9) | F-13, LTV-001 |
 | `CLAUDE.md` Regel 11 | Live-TV ist kein Nicht-Ziel mehr, im Umfang dieses Konzepts und nur für Stufen mit Baufreigabe. Weiter Nicht-Ziel: Aufnahme, VPN, Fire TV, iOS-App, Tuner, DRM, Catch-up, Xtream-VOD | F-13, `03` Abschnitt 3 |
 | Spec «Non-Goals», Plan | derselbe Wortlaut | F-13 |
