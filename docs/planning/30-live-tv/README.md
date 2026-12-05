@@ -1,7 +1,11 @@
 # Konzept 30: Live-TV (Neukonzeption)
 
-**Stand:** 5. Dezember 2026, Konzeptphase. Das Interview ist abgeschlossen, alle Papiere liegen als Fassung 1
-vor. Nichts ist freigegeben, nichts wird gebaut.
+**Stand:** 5. Dezember 2026, Fassung 2, Konzeptphase. Das Interview ist abgeschlossen (22 Entscheide). Drei
+unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Nichts ist
+freigegeben, nichts wird gebaut.
+
+**Offen bei Marco:** die Festlegungen des Koordinators in `02-entscheide.md` Abschnitt 4 bestätigen (18
+Punkte, die einen Entscheid berühren, und die technischen Vorgaben), dann das Konzept freigeben.
 
 Live-TV wird von null neu konzipiert. Das frühere Konzept 28 und sein Bau sind zurückgerollt und binden nichts.
 Bis Marco dieses Konzept ausdrücklich freigibt, bleibt Live-TV ein Nicht-Ziel (CLAUDE.md, Regel 11).
@@ -11,8 +15,9 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 ## Das Konzept in zehn Sätzen
 
 1. Der Server empfängt jeden Sender höchstens einmal und reicht den MPEG-TS-Strom unverändert über HTTP weiter.
-2. Es gibt kein FFmpeg, keine Segmente und keine Datei auf der Platte des Servers.
+2. Es gibt kein FFmpeg, keine Segmente und keine Datei im Weg des Stroms.
 3. Je Sender liegen wenige Sekunden im Arbeitsspeicher; ein neuer Zuschauer beginnt am letzten Vollbild.
+   Jeder Bruch im Strom beendet die Antwort, und das Gerät ruft sofort neu ab.
 4. Der Server hält die Nachbarsender warm; zum Gerät fliesst immer nur der gewählte Sender.
 5. Die Geräte dekodieren selbst: die Apps mit Media3, der Browser mit MSE und einem WASM-Tondecoder.
 6. Alle drei Geräte haben dieselben Ziele: warmer Sender in 0,3 Sekunden (vorläufig, bis Stufe 0 misst).
@@ -26,7 +31,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | Datei | Inhalt |
 |---|---|
 | `01-analyse.md` | Ausgangslage: Slouchcat heute, Lehren aus dem alten Bau, Recherche mit Nachprüfung |
-| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-022, Festlegungen F-1 bis F-13 |
+| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-022, Festlegungen F-1 bis F-13, offene Bestätigungen B-1 bis B-18 |
 | `03-anforderungen.md` | funktionale und nichtfunktionale Anforderungen; was bewusst nicht dabei ist |
 | `04-architektur.md` | System, Datenweg, Ring, geteilter Empfang, Platzzähler, Zustände, Anmeldung |
 | `05-senderwechsel.md` | Warmhalten, Ablauf eines Wechsels, kalter Start, Messpunkte |
@@ -41,7 +46,10 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | `14-messung-test-abnahme.md` | Ziele, Messverfahren, Stufe 0, Tests, Abnahmekriterien |
 | `15-stufen.md` | Stufen 0 bis 4, Migration, Rückfall, Änderungen am Repo |
 | `anhang/auftrag-2026-12-05.md` | Marcos Auftrag im Wortlaut |
-| `anhang/pruefung-*.md` | unabhängige Prüfungen: Architektur, Sicherheit, Vollständigkeit |
+| `anhang/pruefung-1-architektur.md` | unabhängige Prüfung von Fassung 1: Kernweg, Clients, Netz, Datenmodell |
+| `anhang/pruefung-2-sicherheit.md` | unabhängige Sicherheitsprüfung von Fassung 1 |
+| `anhang/pruefung-3-vollstaendigkeit.md` | unabhängige Prüfung von Fassung 1 gegen Auftrag und Entscheide; Liste K-001 bis K-117 |
+| `anhang/pruefung-4-umsetzung.md` | Beschlüsse R-01 bis R-15: wie Fassung 2 die Befunde umsetzt |
 
 ## Regeln für dieses Konzept
 

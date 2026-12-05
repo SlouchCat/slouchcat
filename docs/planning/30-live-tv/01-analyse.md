@@ -1,7 +1,9 @@
 # 01 Analyse der Ausgangslage
 
-**Stand:** 5. Dezember 2026, Fassung 1. Grundlage: vier Analysen vom selben Tag (Architektur, alter Bau,
-Player und VLC, Netz). «Belegt» heisst: am Code, an einer Messung oder an einer abgerufenen Quelle geprüft.
+**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: vier Analysen vom selben Tag (Architektur, alter Bau,
+Player und VLC, Netz). Fassung 2 berichtigt nur zwei Dinge aus den unabhängigen Prüfungen: Abschnitt 1 nannte
+das tägliche Schauzeit-Limit fälschlich «Tageszeit», und Abschnitt 4 sowie Abschnitt 9 tragen nach, was
+Prüfung 1 am Bytecode von Media3 gefunden hat. Alles andere ist unverändert. «Belegt» heisst: am Code, an einer Messung oder an einer abgerufenen Quelle geprüft.
 «Nicht belegt» heisst: Fachwissen ohne Nachprüfung; vor einem Entscheid, der darauf steht, wird nachgeprüft.
 
 ## 1. Slouchcat heute (belegt am Code, Stand ohne Live-TV)
@@ -23,8 +25,8 @@ Player und VLC, Netz). «Belegt» heisst: am Code, an einer Messung oder an eine
   FFmpeg-Decoder, keine UDP-Quelle. Die TV-App kennt keine Kanal- und Zifferntasten.
 - **Betrieb:** Compose im Standard-Bridge-Netz, ein Port. Der Updater ersetzt `compose.yaml`; Zusätze gehen
   nur als Overlay. Die Container laufen unprivilegiert in LXC auf Proxmox.
-- **Rechte:** Konto, Profile mit Altersgrenze, Tageszeit (K-5) und Streamgrenze (W-8). Für Live-TV ist dort
-  nichts geregelt.
+- **Rechte:** Konto, Profile mit Altersgrenze, tägliches Schauzeit-Limit (K-5) und Streamgrenze (W-8). Eine
+  erlaubte Tageszeit kennt das Produkt nicht. Für Live-TV ist dort nichts geregelt.
 
 ## 2. Regeln, die das Konzept einhalten oder ausdrücklich ändern muss
 
@@ -93,6 +95,10 @@ zum Spieler nachgeprüft.
 4. VLC taktet nach der Uhr des Senders (PCR).
 
 Übertragbar ist alles davon. Punkt 3 ist der wichtigste: kein Umpacken, keine Segmente.
+
+Nachtrag zu Punkt 4 (Prüfung 1, K-1): Weder Media3 noch das `video`-Element takten von sich aus nach der PCR.
+Media3 spielt nach der Uhr seines Tonausgangs, der Browser nach der Systemuhr. Wer Punkt 4 übernehmen will,
+muss das Abspieltempo selbst nach dem Füllstand regeln (`anhang/pruefung-4-umsetzung.md`, R-01).
 
 ## 5. Woraus die Umschaltzeit besteht
 
@@ -165,6 +171,14 @@ Diese Werte fehlen und entscheiden über Ziele in Zahlen:
 | libVLC für Android | 3.7.8 vom 23.11.2026, LGPL 2.1. Die Java-Schnittstelle kennt Adresse und Dateideskriptor, keinen eigenen Eingang per Rückruf |
 | VLC-Vorgaben (Fassung 4) | `network-caching` 1000 ms, `live-caching` 300 ms |
 | Spieler bekannter IPTV-Apps | nicht belegbar |
+| Neue PMT im laufenden Strom (Prüfung 1, K-2; am Bytecode von Media3 1.11.1 geprüft) | `TsExtractor$PmtReader` entfernt sich ausserhalb von `MODE_HLS` nach der ersten PMT; eine spätere PMT wird nicht gelesen. Andere PIDs, ein anderer Codec oder eine neue Tonspur bleiben ohne Bild oder Ton, bis der Spieler neu vorbereitet wird |
+| `discontinuity_indicator` (Prüfung 1, K-2; Bytecode) | `TsExtractor` liest im Anpassungsfeld nur `random_access_indicator`; ein Sprung der Zeitstempel wird nicht als Bruch erkannt |
+| Gleicher Paketzähler (Prüfung 1, K-2; Bytecode) | ein Paket mit dem Zählerstand des vorigen Pakets derselben PID gilt als Doppel und wird verworfen |
+| Decoder beim Ersetzen der Quelle (Prüfung 1, G-8; Bytecode) | `MediaCodecRenderer.onReset` gibt den Decoder frei, `onDisabled` leert oder gibt frei. Ob `setMediaSource` die Renderer nur deaktiviert oder zurücksetzt, ist nicht geprüft; Stufe 0 misst es |
+
+Folge aus den drei Zeilen zu K-2: Ein Bruch mitten in einer laufenden Antwort ist mit Media3 nicht
+zuverlässig spielbar. Das Konzept beendet deshalb bei jedem Bruch die Antwort und lässt das Gerät neu
+abrufen (R-02).
 
 ## 10. Nachprüfung Browser (5.12.2026, belegt an abgerufenen Quellen)
 

@@ -1,7 +1,8 @@
 # 08 Programm
 
-**Stand:** 5. Dezember 2026, Fassung 1. Grundlage: LTV-014, LTV-012, V-13, V-14, V-16, F-7, F-11;
-`04-architektur.md`, `10-datenmodell-und-api.md`, `11-sicherheit-und-rechte.md`. «Nicht belegt» heisst:
+**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: LTV-014, LTV-012, V-13, V-14, V-16, F-7, F-11;
+`04-architektur.md`, `10-datenmodell-und-api.md`, `11-sicherheit-und-rechte.md`. Fassung 2 arbeitet die drei
+unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`; `11` Fassung 2). «Nicht belegt» heisst:
 Fachwissen aus der Recherche ohne Nachprüfung an einer Quelle. «Festlegung des Koordinators» heisst: nicht
 von Marco entschieden, steht zur Bestätigung an.
 
@@ -37,7 +38,7 @@ Dieselbe Adresse in zwei Listen ergibt eine Programmquelle, nicht zwei.
 
 | Anlass | Was geschieht |
 |---|---|
-| Import einer Quelle | Die Programmquellen der Liste werden sofort geholt; der Assistent zeigt das Ergebnis (`09`) |
+| Import einer Quelle | Die Programmquellen der Liste werden sofort geholt; der Assistent zeigt das Ergebnis (`09`). Zeigt eine Adresse aus dem Kopf der Liste ins Heimnetz, wartet sie auf die Bestätigung der Ziele (`11` S-15). |
 | Zweimal täglich | Job `live.epg.refresh` holt alle Programmquellen |
 | Von Hand | Knopf «Jetzt aktualisieren» an der Programmquelle |
 | Nach dem Aktualisieren einer Senderliste | Nur die Zuordnung läuft neu, ohne Abruf |
@@ -49,9 +50,12 @@ Dieselbe Adresse in zwei Listen ergibt eine Programmquelle, nicht zwei.
 - **Fehler:** Ein fehlgeschlagener Abruf lässt die alten Daten stehen. Die Programmquelle zeigt den Fehler und
   den Zeitpunkt des letzten guten Abrufs. Der Job versucht es nach 15 Minuten und nach einer Stunde erneut
   (Festlegung des Koordinators).
-- **Netzschutz:** Der Abruf läuft über den geschützten Wähler wie jede Quelle (`11` S-14). Eine
-  Programmquelle im Heimnetz braucht eine freigegebene Adresse.
-- **Testbetrieb:** Der Abruf ist `GET` und gilt als «liest nur» (`11` S-50).
+- **Netzschutz:** Der Abruf läuft über den geschützten Wähler der Senderquelle, mit denselben Regeln für
+  Weiterleitungen (`11` S-10, S-13, S-14). Eine Programmquelle im Heimnetz braucht eine freigegebene Adresse:
+  eine einzelne Adresse mit einem einzelnen Port (`11` S-12). Eine Adresse, die die Verwaltung selbst
+  eingibt, gilt als bestätigt; eine Adresse aus dem Inhalt einer Liste erst nach der Bestätigung (`11` S-15).
+- **Testbetrieb:** Der Abruf von Programmdaten ist `GET` und gilt als «liest nur» (`11` S-50). Er belegt
+  keinen Platz, den ein Zuschauer braucht (Abschnitt 9).
 - Kopfzeilen der Senderquelle (User-Agent) gelten auch für ihre Programmquellen aus dem Kopf der M3U und für
   `xmltv.php`.
 
@@ -63,6 +67,7 @@ Der Leser arbeitet als Strom: Er hält nie die ganze Datei im Speicher.
 |---|---|
 | Verpackung | unverpackt und gzip, erkannt am Anfang des Inhalts, nicht an der Endung. `xz` und `zip` nicht in der ersten Fassung (Festlegung des Koordinators). |
 | Grösse | höchstens 100 MB verpackt und 1 GB entpackt; der Entpacker bricht an der Grenze ab (`11` S-41) |
+| Zwischendatei | Der Abruf läuft als Strom in eine Zwischendatei im Zwischenspeicher des Servers, verpackt wie geliefert. Sie wird nach dem Abruf gelöscht, auch nach einem Fehler, und beim Start des Servers aufgeräumt. Das ist eine der benannten Ausnahmen vom Satz «keine Datei auf der Platte»; er gilt für den Weg des Stroms. |
 | Texte | Titel höchstens 300 Zeichen, Beschreibung höchstens 4000; länger wird gekürzt (Festlegung des Koordinators) |
 | Externe Verweise | werden nicht aufgelöst; `encoding/xml` kennt keine externen Entitäten |
 | Zeichensatz | UTF-8; eine andere Angabe im Kopf wird umgewandelt, soweit Go sie kennt |
@@ -83,7 +88,7 @@ Der Leser arbeitet als Strom: Er hält nie die ganze Datei im Speicher.
 **Zwei Durchgänge in einem Abruf.**
 
 1. Alle `<channel>` lesen und zuordnen (Abschnitt 6). XMLTV stellt die Sender voran. Tut eine Datei das
-   nicht, liest der Server sie ein zweites Mal aus der Zwischendatei.
+   nicht, liest der Server sie ein zweites Mal aus der Zwischendatei, ohne zweiten Abruf.
 2. `<programme>` lesen. Behalten wird nur, was zu einem Sender der Senderliste gehört **und** im Fenster
    liegt. Alles andere wird beim Lesen verworfen.
 
@@ -157,7 +162,7 @@ die Zuordnung, wenn sie von seinem Eintrag stammt; sonst läuft sie für ihn neu
 
 ## 7. Zuordnungs-Assistent und Zuordnung von Hand
 
-Seite «Programm» der Verwaltung, Bereich «Zuordnung» (`09` Abschnitt 2.3).
+Seite «Programm» der Verwaltung, Bereich «Zuordnung» (`09` Abschnitt 3).
 
 - Zeigt nur, was Arbeit braucht: Sender mit Vorschlag und Sender ohne Programm. Die Zahl steht oben:
   «212 von 240 Sendern haben ein Programm. 19 Vorschläge, 9 ohne Treffer.»
@@ -185,24 +190,40 @@ Die Zuordnung von Hand am einzelnen Sender (Seite «Sender») nutzt dieselbe Suc
   der Quelle: Sonst erfährt ein fremder Host die Adressen der Zuschauer, und Kopfzeilen der Quelle fehlen.
 - Der Job `live.logo.fetch` holt Logos nach dem Import und nach dem Abruf des Programms, mit kleiner
   Parallelität und einer Frist je Bild. Die Senderliste wartet nie darauf.
-- Schranken: höchstens 2 MB, nur die Bildformate der Radio-Logos, Netzschutz wie jede Quelle (`11` S-43, S-14).
-- Gespeichert im Zwischenspeicher des Servers unter eigener Kennung, auf eine einheitliche Grösse verkleinert.
-  Ein Bild, das nicht ladbar ist, wird nach 7 Tagen neu versucht (Festlegung des Koordinators).
-- Die Antwort trägt eine lange Gültigkeit; ändert sich das Logo, ändert sich die Kennung.
+- **Netzschutz:** wie jede Quelle (`11` S-14). Ein Logo im Heimnetz holt der Server nur, wenn sein Ziel für
+  diese Quelle freigegeben ist, und nie vor der Bestätigung der Ziele (`11` S-15).
+- **Adresse:** Die Adresse eines Logos liegt verschlüsselt wie die anderen Adressen der Quelle; Anbieter
+  führen dort Token (`11` S-01).
+- **Schranken** (`11` S-43): höchstens 2 MB und 4096 mal 4096 Bildpunkte; das Mass wird vor dem Dekodieren
+  geprüft. Nur PNG, JPEG, GIF und WebP, erkannt am Inhalt, nicht an der Endung oder am Typ der Quelle.
+- **Verarbeitung ohne FFmpeg:** Der Server dekodiert und verkleinert die Bilder in Go auf eine einheitliche
+  Grösse und speichert sie als PNG im Zwischenspeicher des Servers unter eigener Kennung (Festlegung des
+  Koordinators). Der Satz «FFmpeg kommt in Live-TV nicht vor» (LTV-017) bleibt wörtlich wahr. Das Lesen von
+  WebP braucht `golang.org/x/image`; die Abhängigkeit wird beim Bau bestätigt.
+- Ein Bild, das nicht ladbar ist, wird nach 7 Tagen neu versucht (Festlegung des Koordinators).
+- **Antwort** (`11` S-17): der geprüfte Bildtyp, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Resource-Policy: same-origin` und `Cache-Control: private` mit langer Gültigkeit, nie
+  `public`: Ein vorgeschalteter Dienst darf Logos nicht für alle zwischenspeichern. Ändert sich das Logo,
+  ändert sich die Kennung.
 
 ## 9. Programm von Xtream
 
 - Der Server nutzt `xmltv.php`: ein Abruf für alle Sender, derselbe Leser, dieselben Schranken.
+- Die Antworten von `player_api.php` (Sender, Kategorien) liest der Server Eintrag für Eintrag, nie als
+  Ganzes im Speicher, und höchstens 50 MB (`11` S-42).
 - Die Zuordnung der Stufe 1 nimmt `epg_channel_id` des Senders als Kennung.
 - `get_short_epg` und `get_simple_data_table` (Abrufe je Sender, Titel in Base64) nutzt der Server nicht:
   Hunderte Abrufe statt einem, und die Zeitangaben sind je Anbieter verschieden (nicht belegt).
 - Liefert ein Zugang kein `xmltv.php`, hat die Quelle kein eigenes Programm. Die Verwaltung kann eine
   XMLTV-Adresse dazunehmen; die Zuordnung nach Name greift dann wie sonst.
-- Der Abruf des Programms zählt nicht als Verbindung im Sinn des Limits (nicht belegt; Stufe 0 prüft).
+- Ob `xmltv.php` und `player_api.php` beim Anbieter als Verbindung im Sinn des Limits zählen, ist nicht
+  belegt; Stufe 0 klärt es. Bis dahin laufen sie nacheinander und nie gleichzeitig mit der Stichprobe des
+  Assistenten (`11` S-33). Zählen sie, gehen sie durch den Platzzähler wie ein Empfänger.
 
 ## 10. Speicherung
 
 Eigene SQLite-Datei `live-epg.db` neben der Hauptdatenbank (Festlegung des Koordinators, `10` Abschnitt 3).
+Sie hat ein festes Schema ohne Migrationen; das ist eine Ausnahme von Regel 5 und steht im ADR (R-13, L-9).
 
 | Wo | Was |
 |---|---|
@@ -230,9 +251,11 @@ Eigene SQLite-Datei `live-epg.db` neben der Hauptdatenbank (Festlegung des Koord
 - Seitengrösse und Fenster des Rasters: Festlegung des Koordinators.
 - Alle Operationen sind `scoped`: Ein Profil sieht nur Sendungen seiner erlaubten Sender; sonst 404.
 - Die Senderleiste beim Wechsel braucht keinen Abruf: Sie zeigt «Jetzt» aus der Liste, die das Gerät schon
-  hat (`05` Abschnitt 2).
-- Das Gerät hält die Senderliste und das zuletzt geladene Raster im Speicher, nicht dauerhaft.
-- Auf einer Verbindung mit Volumengrenze (F-5) lädt das Gerät Raster und Logos nur für das Sichtbare.
+  hat (`05-senderwechsel.md`).
+- Das Gerät hält die Senderliste und das zuletzt geladene Raster im Arbeitsspeicher, solange Live-TV offen
+  ist, nicht dauerhaft. Nach einem Neustart der App lädt es sie neu.
+- Raster und Logos lädt das Gerät immer nur für das Sichtbare. Eine Unterscheidung nach Netzart gibt es
+  nicht: F-5 braucht keine Erkennung, weil nie etwas vorgeladen wird.
 
 ## 12. Verhalten ohne Programm (V-14)
 
@@ -252,8 +275,7 @@ Limits und Warmhalte-Regel (LTV-014).
 
 ## 14. Was Stufe 0 und der Bau prüfen
 
-1. Grösse und Dauer: Abruf und Lesen von Marcos echten Programmquellen; Ziel unter 60 Sekunden und unter
-   150 MB Arbeitsspeicher (Festlegung des Koordinators, als Akzeptanzwert für Stufe 2 vorgeschlagen).
-2. Trefferquote der Stufen 1 und 2 an Marcos echten Listen, und jede falsche Zuordnung «nach Name» einzeln.
-3. Ob `xmltv.php` als Verbindung zählt.
-4. Ob Dateien ohne vorangestellte `<channel>` in der Praxis vorkommen.
+Die Annahmen dieses Papiers stehen in der einen Liste für Stufe 0: `14-messung-test-abnahme.md` Abschnitt 3.2
+(R-06). Hier steht keine eigene Liste mehr. Der Akzeptanzwert für Stufe 2 bleibt als Vorschlag: Abruf und
+Lesen der echten Programmquellen unter 60 Sekunden und unter 150 MB Arbeitsspeicher (Festlegung des
+Koordinators).

@@ -1,7 +1,8 @@
 # 15 Stufen, Migration und Rückfall
 
-**Stand:** 5. Dezember 2026, Fassung 1. Grundlage: LTV-019, LTV-021, F-2, F-13, V-20,
-`14-messung-test-abnahme.md`, Konzept 29 (`docs/dev/UMGEBUNGEN.md`).
+**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: LTV-019, LTV-021, F-2, F-13, V-20,
+`14-messung-test-abnahme.md`, Konzept 29 (`docs/dev/UMGEBUNGEN.md`). Fassung 2 arbeitet die drei
+unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01 bis R-15; `11` Fassung 2).
 
 Gebaut wird erst, wenn Marco das ganze Konzept ausdrücklich freigegeben hat (V-20). Bis dahin bleibt
 Live-TV ein Nicht-Ziel (Regel 11).
@@ -26,9 +27,24 @@ Live-TV ein Nicht-Ziel (Regel 11).
 | f | Kandidat nach Konzept 29: Tag nur auf Marcos Wort; Marco hebt test über die Update-Funktion und prüft; «latest» setzt nur `promote.yml` auf sein Wort |
 
 Ein Kandidat je Stufe, nicht je Korrektur. Der alte Bau lieferte elf Kandidaten in fünf Tagen und keine
-Abnahme; hier gibt es höchstens fünf Kandidaten und jeder ist abgenommen, bevor der nächste entsteht.
+Abnahme; hier gibt es höchstens vier Kandidaten (Stufen 1 bis 4; Stufe 0 hat keinen), und jeder ist
+abgenommen, bevor der nächste entsteht.
+
+**Umgebungen und Plätze beim Anbieter** (`11` S-50, Festlegung des Koordinators, zur Bestätigung): test und
+dev tragen nach dem Auffrischen dieselben Zugänge wie produktiv, zählen ihre Plätze aber selbst. Im
+Testbetrieb sind deshalb Empfänger, Warmhalten, Stichprobe und Testbild für Quellen mit Zugangsdaten oder
+Limit gesperrt; test und dev belegen keinen Platz eines Zugangs. Erlaubt bleiben Multicast und Quellen ohne
+Zugangsdaten. Für die Vorführung einer Stufe auf dev (Schritt c) öffnet nur der Schalter der Umgebung
+`SLOUCHCAT_SANDBOX_LIVE=receive` den Empfang. Er wird für die Vorführung gesetzt und danach wieder entfernt;
+solange er gesetzt ist, können dev und produktiv zusammen das Limit überschreiten, und Marco weiss das. Auf
+test bleibt der Empfang für Zugänge gesperrt; die Abnahme eines Kandidaten auf test prüft dort Update,
+Verwaltung, Multicast und Quellen ohne Zugangsdaten.
 
 ## 2. Die Stufen
+
+Welche Tabelle in welcher Stufe entsteht, steht in `10-datenmodell-und-api.md` (Spalte «Stufe»). Hier steht
+je Stufe nur die Art der Migrationen. Keine Stufe legt eine Tabelle oder Spalte an, die erst eine spätere
+Stufe braucht (Regel 3 oben).
 
 ### Stufe 0: Messung
 
@@ -38,7 +54,21 @@ Abnahme; hier gibt es höchstens fünf Kandidaten und jeder ist abgenommen, bevo
 | Ergebnis | `docs/perf/live-tv-stufe-0.md`; Marcos Freigabe der endgültigen Ziele |
 | Nicht dabei | Produktcode, Migration, Vertrag, Oberfläche. Der Wegwerf-Zweig wird nie gemergt. |
 | Braucht von Marco | die Quellen; Zugang zu TV-Box, Handy und einem Rechner je Browser |
-| Kann Entscheide berühren | LTV-006 (Zeilensprung, Decoder behalten), LTV-007 (MSE-Start, WASM-Ton), LTV-017 (Zahl der nicht spielbaren Sender), F-2, F-9, Karenz und Startbild aus `04` |
+| Kann Entscheide berühren | LTV-006 (Zeilensprung, Decoder behalten), LTV-007 (MSE-Start, WASM-Ton), LTV-017 (Zahl der nicht spielbaren Sender), LTV-010 (Host-Netz-Zusatz), F-2, F-9, Zielvorrat, Karenz und Startbild aus `04` |
+
+Die Annahmen, die Stufe 0 prüft, stehen in genau einer Liste: `14` Abschnitt 3.2. AK-0-4 bindet die ganze
+Liste; `06` und `13` verweisen darauf (R-06). Seit den Prüfungen gehören dazu:
+
+| Annahme | Was Stufe 0 tut | Beschluss |
+|---|---|---|
+| Vorrat und Abspieltempo | Dauerlauf von vier Stunden je Gerät am Wegwerf-Aufbau, mit Regelschleife und gemessener Abweichung der Uhren | R-01 |
+| Bruch im Strom | Antwort beenden, neuer Abruf: Zeit bis zum Bild an allen drei Geräten | R-02 |
+| Wechsel im Spieler | Apps: `setMediaSource` gegen Übergang in der Wiedergabeliste. Browser: dieselbe `SourceBuffer` gegen neue `MediaSource`, stehendes Bild über `canvas` | R-10 |
+| Verbindung beim Durchschalten | HTTP/2 auf einer Verbindung gegen eine eigene Verbindung je Abruf | R-13 (L-1) |
+| Host-Netz | der Zusatz mit Caddy und Updater auf dev: HTTPS-Profil, OPFS und Update laufen weiter; Port 8096 antwortet auf der Heimnetz-Adresse nicht | R-07, `11` S-51 |
+| Verhalten des Anbieters | schneller Auf- und Abbau von Verbindungen, Karenz je Anbieter, ob `player_api.php` und `xmltv.php` als Verbindung zählen | R-03, R-08 |
+| Inhaltsverteiler | Pufferung und Bedingungen für Videoverkehr, falls der Zugriff von aussen über einen solchen Proxy läuft | R-13 (L-13) |
+| Formate im Browser und Übriges | MP2 und AC-3 über MSE, `ManagedMediaSource` und installierte PWA, OPFS ohne HTTPS, Last des Servers, Lizenzpflichten | R-06 |
 
 Hält eine Annahme nicht, geht der betroffene Entscheid als Frage zurück an Marco. Das Konzept wird dann
 nachgeführt, bevor Stufe 1 beginnt.
@@ -48,22 +78,24 @@ nachgeführt, bevor Stufe 1 beginnt.
 | Bereich | Inhalt |
 |---|---|
 | Quellen | M3U-Datei und -Adresse, einzelne Adresse, Xtream, Multicast UDP und RTP, einfache HLS-Quellen als Kette |
-| Server | Katalog, Empfänger, Ring, Abgabe, vier Zustände, Wiederverbinden, Ersatzquelle, Platzzähler, Warmhalter, Netzschutz mit freigegebenen Zielen, Hauptschalter |
-| Wiedergabe | Vollbild mit Senderleiste und Schnellliste, Kanal hoch und runter, Ziffern, «letzter Sender», Tonspurwahl (F-1), DVB-Untertitel in den Apps (F-2), Zeitmarken t0 bis t4 |
+| Server | Katalog, Empfänger, Ring, Abgabe, vier Zustände, Bruchregel und Wiederverbinden (R-02, `12` Abschnitt 2), Ersatzquelle, Platzzähler je Zugang mit Übergabe (R-03, `04` Abschnitt 3.5), Warmhalter mit Verbindungsbremse (R-08, `05` Abschnitt 2.2), Netzschutz mit freigegebenen Zielen, Hauptschalter |
+| Wiedergabe | Vollbild mit Senderleiste und Schnellliste, Kanal hoch und runter, Ziffern, «letzter Sender», Tonspurwahl (F-1), DVB-Untertitel in den Apps (F-2), Zielvorrat mit Regelschleife (R-01, `05` Abschnitt 5), Zeitmarken t0 bis t4 |
 | Liste | einfache Senderliste: Gruppen, Nummer, Logo, Name; ohne Programm, ohne Favoriten |
 | Verwaltung | Assistent in vier Schritten, Quellen, Sender (zusammenlegen, trennen, ordnen, ausblenden), Schalter «Live-TV» je Profil, Diagnose-Grundseite (Zustand, Quelle, Zuschauer, Plätze, Zeit bis Bild) |
 | Apps | eigener Leser für Media3, FFmpeg-Tondecoder, Meldung der Decoder des Geräts |
 | Browser | TS-Leser im Worker, Umpacken, MSE, WASM-Ton |
-| Betrieb | Compose-Zusatz «Host-Netz», den der Updater behält |
+| Betrieb | Compose-Zusatz «Host-Netz» nach `11` S-51 (Server, Caddy und Updater), den der Updater behält; Riegel des Testbetriebs nach `11` S-50 |
+| Migrationen | Tabellen für Einstellungen, Quellen, gewählte Gruppen je Quelle, Einträge, freigegebene Ziele, Gruppen, Sender, Quellen je Sender, Recht je Profil, zuletzt gesehener Sender (`10` Abschnitt 2, Stufe 1) |
 | Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2) |
-| Nicht dabei | Programmdaten, Raster, Favoriten, Gruppen je Profil, Pause, durchgereichtes HLS, «Schaust du noch?» |
+| Nicht dabei | Programmdaten, Raster, Favoriten, Gruppen je Profil, Pause, durchgereichtes HLS, «Schaust du noch?». Nicht kettbare HLS-Quellen meldet der Assistent als «noch nicht unterstützt» (R-11 B3). |
 
 Stufe 1 ist die grösste Stufe. Sie wird in Planschritte geteilt (je Planschritt ein Commit), aber nicht in
 mehrere Kandidaten: Abgenommen wird der Kern als Ganzes, weil erst das Ganze messbar ist.
 
 Reihenfolge innerhalb der Stufe (Festlegung des Koordinators): zuerst Server-Kern mit künstlicher Quelle und
 CI-Messung, dann die Wiedergabe in den drei Geräten parallel, dann Assistent und Verwaltung, zuletzt
-Multicast mit Host-Netz auf dev.
+Multicast mit Host-Netz auf dev. Am Anfang der Stufe laufen `govulncheck` und `pnpm audit` mit den neuen
+Abhängigkeiten (`11` Abschnitt 4).
 
 ### Stufe 2: Programm
 
@@ -72,6 +104,7 @@ Multicast mit Host-Netz auf dev.
 | Server | Programmquellen (Kopf der M3U, XMLTV-Adresse und -Datei, Xtream), Rangfolge, Zuordnung, Aktualisierung zweimal täglich, sieben Tage |
 | Oberfläche | «Jetzt» und «Danach» in Senderliste und Senderleiste, Programmraster, Favoriten je Profil |
 | Verwaltung | Zuordnungs-Assistent, Programmquellen, Gruppen je Profil |
+| Migrationen | Tabellen für Programmquellen, abgelehnte Zuordnungen, Favoriten, Gruppen je Profil; zwei Spalten für die Programmzuordnung am Sender; dazu die Datei `live-epg.db` mit festem Schema ohne Migrationen (`10` Abschnitt 2 und 3) |
 | Tor | AK-2-1 bis AK-2-8; die Ziele aus Stufe 1 gelten weiter (AK-2-5, AK-2-6) |
 | Hängt ab von | Stufe 1 (Katalog, Senderliste) |
 | Nicht dabei | Suche, Erinnerungen, EIT |
@@ -80,21 +113,23 @@ Multicast mit Host-Netz auf dev.
 
 | Bereich | Inhalt |
 |---|---|
-| Apps | Ringdatei im Zwischenspeicher der App, zeitversetzte Wiedergabe, Spulen, «Live», Grenze, Aufräumen |
+| Apps | Ringdatei im Zwischenspeicher der App, zeitversetzte Wiedergabe, Spulen, «Live», Grenze, Aufräumen (auch bei Abmelden und Profilwechsel, `11` S-53) |
 | Browser | Ringdatei in OPFS, dieselben Funktionen; kurze Pause im Arbeitsspeicher ohne Dateispeicher |
 | Server | nichts Neues; der Server speichert nichts für die Pause |
+| Migrationen | keine |
 | Tor | AK-3-1 bis AK-3-7 |
 | Hängt ab von | Stufe 1 (Leser in App und Browser) |
-| Nicht dabei | Pause für durchgereichtes HLS (kommt mit Stufe 4), Zurückspulen ohne Pause |
+| Nicht dabei | Pause für durchgereichtes HLS (Stufe 4 bringt dafür nur die kurze Pause im Puffer), Zurückspulen ohne Pause |
 
 ### Stufe 4: Abrundung
 
 | Bereich | Inhalt |
 |---|---|
-| Server | HLS durchreichen (Liste umschreiben, Segmente einmal holen), Platzzähler und Warmhalten dafür |
-| Geräte | durchgereichtes HLS mit dem vorhandenen HLS-Spieler, Pause dafür, «Schaust du noch?» |
+| Server | HLS durchreichen (Liste aus der Positivliste neu schreiben, Segmente einmal holen, Grenzen nach `11` S-16 und S-46), Platzzähler und Warmhalten dafür |
+| Geräte | durchgereichtes HLS mit dem vorhandenen HLS-Spieler, dafür nur die kurze Pause im Puffer des Spielers (30 bis 60 s); «Schaust du noch?», gestellt und vollzogen vom Gerät |
 | Untertitel | Browser und Teletext, falls Stufe 0 zeigt, dass die Quellen sie führen (F-2) |
 | Verwaltung | Diagnose-Ausbau: Bitrate, Paketfehler, letzte Fehler, Verlauf der Zeit bis Bild |
+| Migrationen | keine (`10` Abschnitt 2) |
 | Tor | AK-4-1 bis AK-4-6; volle Testmatrix gemessen |
 | Hängt ab von | Stufen 1 und 3 |
 
@@ -104,7 +139,7 @@ DVB-Untertitel der Apps liegen in Stufe 1.
 ### Nach Stufe 4
 
 Eigene Entscheide, kein Teil dieses Bauauftrags: Umwandlung für MPEG-2-Bild und Zeilensprung (LTV-017),
-Fire TV (LTV-020).
+Fire TV und eine iOS-App (LTV-020, Abschnitt 6).
 
 ## 3. Migration vom alten Bau
 
@@ -133,7 +168,7 @@ Es gibt nichts zu migrieren. Der alte Bau ist seit dem Merge von PR #271 aus `ma
 | Eine Quelle | In der Verwaltung ausschalten; ihre Empfänger enden sofort, Sender mit Ersatzquelle laufen weiter. |
 | Eine Stufe | Jede Stufe ist ein Kandidat und wird erst nach Marcos Abnahme auf test «latest». Fällt sie durch, bleibt «latest» auf dem vorigen Stand; produktiv sieht den Kandidaten nie. |
 | Ein Release nach der Freigabe | Zurück auf das vorige Image. Die Tabellen `live_*` und die Programmdatei sind zusätzlich; ein älterer Stand liest sie nicht und stört sich nicht an ihnen. Vor jeder Migration sichert der Server die Datenbank (Regel 5). |
-| Host-Netz | Der Compose-Zusatz ist abschaltbar. Ohne ihn läuft alles ausser Multicast; der Assistent meldet es. |
+| Host-Netz | Der Compose-Zusatz ist abschaltbar. Ohne ihn läuft alles ausser Multicast; der Assistent meldet es. Mit ihm bleiben HTTPS-Profil und Updater erhalten (`11` S-51, R-07). |
 | Apps | Ein Server ohne Live-TV oder mit ausgeschaltetem Hauptschalter: Die Apps zeigen den Bereich nicht. Eine App, die älter ist als Stufe 1, kennt ihn nicht. |
 
 Kein Rückfall ändert Filme, Serien, Radio oder Podcasts: Live-TV teilt mit ihnen keine Tabelle und keinen
@@ -145,24 +180,50 @@ Mit Marcos Freigabe des Konzepts, vor Stufe 0, in einem eigenen Pull Request (nu
 
 | Wo | Änderung | Grundlage |
 |---|---|---|
-| `docs/planning/04-entscheidungen.md` | neue Frage «Live-TV, zweiter Anlauf» mit Marcos Wortlaut und den Entscheiden LTV-001 bis LTV-022 | F-13 |
-| `docs/adr/` | neuer ADR «Live-TV durch Durchreichen von MPEG-TS» (Stand «vorgeschlagen», angenommen mit Stufe 1) | F-13, LTV-001 |
+| `docs/planning/04-entscheidungen.md` | neue Frage «Live-TV, zweiter Anlauf» mit Marcos Wortlaut und den Entscheiden LTV-001 bis LTV-022, samt den bestätigten Festlegungen aus `02` Abschnitt 4 | F-13 |
+| `docs/adr/` | neuer ADR «Live-TV durch Durchreichen von MPEG-TS» (Stand «vorgeschlagen», angenommen mit Stufe 1). Er nennt die Ausnahme von Regel 5: `live-epg.db` hat ein festes Schema ohne Migrationen und wird bei einer Änderung neu angelegt (R-13 L-9) | F-13, LTV-001 |
 | `CLAUDE.md` Regel 11 | Live-TV ist kein Nicht-Ziel mehr, im Umfang dieses Konzepts und nur für Stufen mit Baufreigabe. Weiter Nicht-Ziel: Aufnahme, VPN, Fire TV, iOS-App, Tuner, DRM, Catch-up, Xtream-VOD | F-13, `03` Abschnitt 3 |
 | Spec «Non-Goals», Plan | derselbe Wortlaut | F-13 |
+
+F-13 nannte «ein ADR». Der Bau braucht zwei weitere für neue Abhängigkeiten und einen Nachtrag (R-11 A15,
+Festlegung des Koordinators); sie entstehen mit Stufe 1 und stehen in der Tabelle unten.
 
 Mit dem Bau, in der Stufe, die es braucht:
 
 | Wo | Änderung | Stufe |
 |---|---|---|
-| `CLAUDE.md` Regel 2, `depguard` | Tabellen `live_*` und ihr sqlc-Paket nur unter `internal/live`; `live` fragt `items`, `media_files`, `tracks` nie ab | 1 |
-| `CLAUDE.md` Regel 10, `internal/logging` | Schlüsselnamen für Adressen, Kopfzeilen und Zugangsdaten der Quellen in die Schwärzungsliste und in den Test; Antworten von Quellen und M3U-Zeilen nie ins Log | 1 |
-| `CLAUDE.md` Regel 8 | der Steuerkreuz-Test der TV-App steht als Pflicht je Seite in der Regel (heute nur in Konzept 26) | 1 |
-| `server/internal/sandboxguard/sites.txt` | jede Stelle, die zu einer Quelle verbindet, mit Einstufung | 1 |
+| `docs/adr/` | ADR «FFmpeg-Tondecoder in den Android-Apps»: Decoderliste, Bauweise, Fassung und SHA-256, Pflege (`11` S-60) | 1 |
+| `docs/adr/` | ADR «WASM-Tondecoder im Browser»: Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker (`11` S-61) | 1 |
 | ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js | 1 |
+| ADR 0057 (Testbetrieb), Nachtrag | Empfang belegt Plätze beim Anbieter und gilt deshalb nicht als «liest nur»; Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` für die Vorführung auf dev, nie aus Datenbank oder Verwaltung (`11` S-50) | 1 |
+| `CLAUDE.md` Regel 2, `depguard` | Tabellen `live_*` und ihr sqlc-Paket nur unter `internal/live`; `live` fragt `items`, `media_files`, `tracks` nie ab | 1 |
+| `CLAUDE.md` Regel 10, `internal/logging` | Schwärzung nach `11` S-03: neue Schlüsselnamen in Liste und Test; dazu Maskierung in Werten, gleich unter welchem Schlüssel (Abfrageteile mit Benutzer und Passwort, Benutzerteil einer Adresse, Xtream-Pfade); Test mit einer Xtream-Adresse unter neutralem Namen und als Fehlertext. Antworten von Quellen und M3U-Zeilen nie ins Log | 1 |
+| `CLAUDE.md` Regel 13, `server/internal/sandboxguard/sites.txt` | Empfänger für Quellen mit Zugangsdaten oder Limit, Warmhalten, Stichprobe und Testbild: «gesperrt» mit `TestSandboxLiveLimitedSourceBlocked`. Abruf von Listen und Programmdaten: «liest nur». Multicast und Quellen ohne Zugangsdaten: «liest nur», begründet | 1 |
+| `CLAUDE.md` Regel 8 | der Steuerkreuz-Test der TV-App steht als Pflicht je Seite in der Regel (heute nur in Konzept 26) | 1 |
+| `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz. Der Server verweigert den Start in der unsicheren Kombination | 1 |
+| `docs/dev/UMGEBUNGEN.md` | Abschnitt «Live-TV auf test und dev»: Empfang für Zugänge gesperrt, Schalter für die Vorführung | 1 |
 | `docs/dev/VERTRAEGLICHKEIT.md`, `task server:freeze:x-clients` | neue Operationen der Apps aufnehmen; Stand nach dem Tag einfrieren | 1 bis 4 |
-| `deploy/` | Compose-Zusatz «Host-Netz»; der Updater behält ihn | 1 |
 | `docs/dev/SETUP.md`, `android/` | Bauschritt für den FFmpeg-Tondecoder (NDK) | 1 |
 | `docs/dev/CURRENT_STATUS.md` | Stand je Stufe | 0 bis 4 |
 | `docs/perf/` | Messwerte je Stufe | 0 bis 4 |
 
 Keine Ausnahme braucht Regel 3: Live-TV startet keinen Prozess.
+
+## 6. Was Fire TV und eine iOS-App später bräuchten
+
+LTV-020 lässt beide als Nicht-Ziele und verlangt, festzuhalten, was sie später bräuchten. Das Folgende ist
+eine Einschätzung des Koordinators aus `06` und `13`, nicht belegt und kein Bauauftrag. Jede der beiden
+bräuchte eine eigene Frage an Marco und eine geänderte Regel 11.
+
+| | Fire TV | iOS-App |
+|---|---|---|
+| Server | nichts Neues: derselbe Strom, dieselben Operationen; eine neue Art in `x-clients`, falls sie eigene Rechte braucht | nichts Neues am Strom; dieselbe Frage zu `x-clients` |
+| Spieler | Die Kette der TV-App (Media3, eigener Leser, FFmpeg-Tondecoder) läuft voraussichtlich unverändert, weil Fire OS auf Android beruht | Media3 gibt es dort nicht. Der Spieler des Systems spielt MPEG-TS über HTTP nicht als endlosen Strom, sondern erwartet HLS. Nötig wäre eine eigene Kette (eigener Leser, Dekodieren über die Schnittstellen des Systems, eigener Tondecoder) oder eine fertige Engine wie die von VLC; beides ist ein eigener Entscheid zur Technologie |
+| Formate | je Gerät neu zu erheben: Bild- und Tondecoder, Zeilensprung, MPEG-2 | H.264 und HEVC mit Hardware; AC-3 und E-AC-3 kennt das System; MPEG-2-Bild und MP2 wären zu prüfen |
+| Pause | wie in der TV-App | eigener Dateispeicher der App; einfacher als im Browser auf dem iPhone |
+| Bedienung | Fernbedienung ohne Zifferntasten auf manchen Geräten: Zifferneingabe am Bildschirm | Wischen wie in der Handy-App |
+| Auslieferung | eigener Store, eigene Abnahme, keine Google-Dienste: Push und Kopplung der TV-App wären zu prüfen | eigener Store mit Prüfung, Entwicklerkonto, Signatur; Kopplung und Push neu |
+| Messung | Stufe 0 für dieses Gerät wiederholen | Stufe 0 für dieses Gerät wiederholen |
+
+Bis dahin erreichen iPhone und iPad Live-TV über den Browser, soweit Safari es kann (LTV-020); Fire TV
+erreicht es nicht.

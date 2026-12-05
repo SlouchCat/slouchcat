@@ -1,7 +1,8 @@
 # 13 Technologiebewertung
 
-**Stand:** 5. Dezember 2026, Fassung 1. Grundlage: Auftrag Abschnitt B 17; LTV-001, LTV-006, LTV-007, LTV-017,
-LTV-018; `01-analyse.md` Abschnitte 4, 9 und 10; `04-architektur.md`, `06-clients.md`.
+**Stand:** 5. Dezember 2026, Fassung 2. Grundlage: Auftrag Abschnitt B 17; LTV-001, LTV-006, LTV-007, LTV-017,
+LTV-018; `01-analyse.md` Abschnitte 4, 9 und 10; `04-architektur.md`, `06-clients.md`. Fassung 2 arbeitet die
+drei Prüfungen ein, nach den Beschlüssen in `anhang/pruefung-4-umsetzung.md` (R-01, R-02, R-04, R-06, R-10).
 
 **Lesart:** «belegt» heisst: am 5. Dezember 2026 an einer abgerufenen Quelle nachgeprüft (Quelltext,
 offizielle Dokumentation, Paketseite). «Nicht belegt» heisst: Fachwissen oder Rohbericht ohne Nachprüfung,
@@ -44,12 +45,13 @@ Puffer, sondern aus dem Weg bis zum ersten Bild. Wie VLC den Wert `network-cachi
 | Keine Analyse über PAT und PMT hinaus | Der Server kennt die Formate aus der Prüfung und schickt PAT und PMT als Erstes. Die Geräte lesen nur MPEG-TS, ohne Formate durchzuprobieren. | `04` 3.3, `06` 2 und 3 |
 | Erstes Bild am ersten Vollbild | Der Server beginnt am Startbild. Das Gerät muss nie auf ein Vollbild warten. Das geht über VLC hinaus: VLC wartet am rohen Strom bis zu einem Vollbildabstand. | LTV-001, `05` 1 |
 | Kein Umpacken, keine Segmente | Der Strom geht durch, wie er kommt. | LTV-001 |
-| Puffer als Zielverzögerung | Kleiner Startpuffer, der Schub aus dem Ring füllt ihn sofort. | `06` 2 |
-| Robust gegen kaputte Ströme | Lücken markiert der Server mit `discontinuity_indicator`; nach einer Lücke kommen PAT, PMT und Vollbild. | `04` 4 |
-| Takt nach dem Sender | Der Server taktet nicht neu. Die Geräte takten nach PCR und PTS des Stroms. | `04` 3.2 |
+| Puffer als Zielverzögerung | Kleiner Startpuffer, der Schub aus dem Ring füllt ihn sofort. Danach hält jedes Gerät einen Zielvorrat (Kandidat 1,0 s) über eine Regelschleife des Abspieltempos (R-01). | `06` 1.3 und 2 |
+| Robust gegen kaputte Ströme | Anders gelöst als in VLC: Der Server beendet bei jedem Bruch die Antwort, das Gerät stellt sofort einen neuen Abruf und beginnt wieder mit PAT, PMT und Vollbild (R-02). Kein Spieler muss einen Bruch im laufenden Strom verdauen. | `06` 1.2, `12` |
+| Takt nach dem Sender | Der Server taktet nicht neu. **Berichtigt:** Die Geräte takten nicht nach der PCR. Media3 spielt nach der Uhr seines Tonausgangs, das `video`-Element nach der Systemuhr. Den Ausgleich zwischen der Uhr des Senders und der Uhr des Geräts leistet die Regelschleife über den Vorrat (R-01); VLC leistet ihn über die PCR. | `06` 1.3 |
 
-Nicht übernommen: VLC als Programm oder Bibliothek (Abschnitt 4), der Puffer von 1000 ms, das Entflechten
-im Programm (LTV-017: Zeilensprung wird durchgereicht).
+Nicht übernommen: VLC als Programm oder Bibliothek (Abschnitt 4), der Puffer von 1000 ms als Startwartezeit,
+das Entflechten im Programm (LTV-017: Zeilensprung wird durchgereicht). Der Zielvorrat von rund 1,0 s liegt
+nahe am Wert von VLC, wird aber nach dem ersten Bild aufgebaut, nicht davor.
 
 ## 2. Bewertung
 
@@ -62,7 +64,7 @@ Grund der Belege in Abschnitt 3, keine Messwerte.
 |---|---|---|---|---|
 | Wiedergabestart | ++ | + mit kleinem Startpuffer | + | + |
 | Zapping | ++ | + (ein Spieler, Decoder behalten) | + | o |
-| Stabilität | ++ an kaputten Strömen | + ; Lücken zu messen | + | + |
+| Stabilität | ++ an kaputten Strömen | + ; Brüche über einen neuen Abruf (R-02), kein Takt nach PCR (R-01) | + | + |
 | Protokolle | ++ (HTTP, HLS, UDP, RTP, RTSP) | + (HTTP-TS, HLS, UDP) | ++ | ++ |
 | Formate ohne Zusatz | ++ (alles in Software) | o (Decoder des Geräts) | ++ | ++ |
 | Plattformen | Android, kein Browser | Android, kein Browser | Android, kein Browser | Android, kein Browser |
@@ -112,7 +114,31 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
 | Zukunft | + | + | + |
 | Kann umwandeln | ja | **nein** (LTV-017: gewollt) | nein |
 
+### 2.4 Wiedergabe-Engines der Plattform
+
+Auch angesehen, weil der Auftrag sie nennt: die Spieler, die die Plattform ohne Bibliothek mitbringt.
+
+| Engine | Urteil |
+|---|---|
+| Android `MediaPlayer` | Nimmt nur Adresse oder Datei, kein eigener Netzleser, kein Band, keine Kontrolle über Startpuffer und Decoder. Media3 ist der gepflegte Nachfolger. Ausgeschieden. (nicht belegt, Fachwissen) |
+| `video`-Element mit Adresse | Spielt MPEG-TS über HTTP in keinem Zielbrowser ausser über HLS in Safari. Braucht ausserdem ein Geheimnis in der Adresse oder ein Cookie ohne `fetch`. Bleibt nur für durchgereichtes HLS in Safari. (nicht belegt, Fachwissen) |
+| HLS-Spieler der Plattform (Safari, `HlsMediaSource`) | Für durchgereichtes HLS genutzt (LTV-018). Für den Hauptweg zu langsam: Segmente und Abstand zu Live. |
+| `AVPlayer` | iOS-App ist Nicht-Ziel (LTV-020). |
+
+### 2.5 Protokolle ausserhalb von F-12
+
+F-12 schliesst RTSP, SRT und RTMP aus. Die Gründe, alle nicht belegt (Fachwissen):
+
+| Protokoll | Warum nicht |
+|---|---|
+| RTSP | Eigener Zustandsautomat mit Aushandlung, RTP über UDP oder verschachtelt in TCP, Probleme hinter Adressumsetzung. Üblich bei Kameras, bei Senderlisten selten. Keine der Quellenarten des Auftrags braucht es. |
+| SRT | Protokoll für die Zuführung zwischen Studios, nicht für die Abgabe an Kunden. Bräuchte eine neue Abhängigkeit im Server. |
+| RTMP | Trägt FLV, kein MPEG-TS. Der Server müsste umpacken; das widerspricht LTV-001. |
+
+Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an Marco, kein stiller Ausbau.
+
 ## 3. Belege zu den tragenden Aussagen
+
 
 | Nr. | Aussage | Stand |
 |---|---|---|
@@ -144,6 +170,9 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
 | B-26 | go-astits und mediacommon: MIT; lesen und schreiben MPEG-TS. Eignung für Vollbild-Erkennung im Durchsatz eines Relays. | Lizenz belegt; Eignung nicht belegt |
 | B-27 | FFmpeg braucht je Sender einen Prozess und analysiert den Strom vor dem Start. | nicht belegt (Fachwissen) |
 | B-28 | Alle Zeiten: Start, Wechsel, CPU-Last, Grösse der WASM-Decoder. | nicht belegt, Stufe 0 |
+| B-29 | `TsExtractor` in `MODE_SINGLE_PMT`: liest nach der ersten PMT keine weitere; wertet `discontinuity_indicator` nicht aus; verwirft ein Paket mit gleichem Zählerstand wie das vorige als Doppel. | belegt (Bytecode Media3 1.11.1, `anhang/pruefung-1-architektur.md` K-2) |
+| B-30 | `MediaCodecRenderer` gibt den Decoder beim Zurücksetzen frei. Ob `setMediaSource` die Renderer zurücksetzt oder nur abschaltet. | erstes belegt (Bytecode), zweites nicht belegt |
+| B-31 | Media3 mit fortlaufendem Strom und das `video`-Element takten nicht nach der PCR; Quarze von Geräten weichen 20 bis 100 ppm ab. | nicht belegt (Fachwissen der Prüfung 1) |
 
 ## 4. Gewählt und warum
 
@@ -156,7 +185,8 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
 - Preis: kein Umwandeln, keine Anpassung der Bitrate, Bild bis zu einem Vollbildabstand hinter dem Sender.
   Marco hat das mit LTV-001 und LTV-017 angenommen.
 - **TS-Leser:** eigener, kleiner Leser im Paket `live/ts` (`04` Abschnitt 3). Er braucht nur Synchronisation,
-  PAT, PMT, PCR, Zähler und das Erkennen von Vollbildern, und er darf im Durchsatz nichts kopieren.
+  PAT, PMT, PCR (sie ist die Zeitbasis im Ring, R-05), Zähler und das Erkennen von Vollbildern nach den vier
+  Regeln aus R-04, und er darf im Durchsatz nichts kopieren.
   *Festlegung des Koordinators:* go-astits und mediacommon dienen als Vergleich in den Tests und als
   Rückfall, falls der eigene Leser in Stufe 0 an echten Strömen scheitert. Eine neue Abhängigkeit bekäme ein
   ADR.
@@ -173,6 +203,9 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
   Der Spieler muss nur noch wenig puffern (B-11) und das erste Bild sofort zeigen (B-12).
 - Die Lücke von Media3 ist der Ton. Der FFmpeg-Tondecoder schliesst sie (B-7). Die Lücke beim Bild
   (MPEG-2 auf Handys, Zeilensprung) bleibt und ist mit LTV-017 angenommen.
+- Was Media3 im fortlaufenden Strom nicht kann (neue PMT, `discontinuity_indicator`, Takt nach PCR; B-29,
+  B-31), verlangt die Architektur nicht mehr von ihm: Brüche beenden die Antwort (R-02), den Takt hält die
+  Regelschleife (R-01). Offen ist die Wechselmechanik, mit der der Decoder bleibt (B-30, R-10).
 - **Rückfall:** Verfehlt Media3 in Stufe 0 die Ziele aus LTV-019 deutlich, wird libVLC am selben Aufbau
   gemessen und Marco neu gefragt. Kein stiller Wechsel der Engine.
 
@@ -183,6 +216,8 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
   Installationen laufen im Heimnetz ohne HTTPS.
 - Der Browser dekodiert das Bild selbst, mit Hardware. Der Server wandelt nichts um (LTV-002, LTV-007).
 - Der eigene Leser im Worker gibt uns dasselbe Band wie in den Apps. Daran hängt die Pause.
+- Eine `MediaSource` je Besuch; Wechsel und Bruch leeren die `SourceBuffer` und setzen neu auf. Das alte Bild
+  hält ein `canvas` (R-10, `06` Abschnitt 3).
 - **Umpacker:** mpegts.js ist der Kandidat (B-18), weil es das Umpacken nach fMP4 gepflegt mitbringt.
   *Festlegung des Koordinators:* Es wird nur genommen, wenn es Bytes aus unserem Leser annimmt und den Ton
   abgeben kann; sonst ein eigener Umpacker für H.264, HEVC und AAC. Entscheid nach Stufe 0, festgehalten als
@@ -200,28 +235,23 @@ belegt), zlplayer (MIT, nur H.264 und AAC über WebCodecs, belegt).
 
 | Abhängigkeit | Wo | Lizenz | Braucht |
 |---|---|---|---|
-| FFmpeg-Tondecoder (`decoder-ffmpeg`, eigener Bau) | beide Android-Apps | Apache-2.0 und LGPL | ADR, Bau in der CI, Lizenzseite |
-| WASM-Tondecoder (MP2; AC-3, E-AC-3) | Web | LGPL (FFmpeg), frei (MP2, zu wählen) | ADR, Bau in der CI, Lizenzseite |
+| FFmpeg-Tondecoder (`decoder-ffmpeg`, eigener Bau) | beide Android-Apps | Apache-2.0 und LGPL | ADR, Bau in der CI, Lizenzseite, Pflege nach `11` S-60 |
+| WASM-Tondecoder (MP2; AC-3, E-AC-3) | Web | LGPL (FFmpeg), frei (MP2, zu wählen) | ADR, Bau in der CI, Lizenzseite, Pflege nach `11` S-61 |
 | mpegts.js oder eigener Umpacker | Web | Apache-2.0 | Nachtrag zu ADR 0004 |
 | Keine | Server | – | – |
 
 ## 5. Offen bis Stufe 0
 
-Stufe 0 misst, bevor gebaut wird (LTV-019, LTV-021). Jede Zeile kann eine Wahl aus Abschnitt 4 kippen.
+Stufe 0 misst, bevor gebaut wird (LTV-019, LTV-021). Die Annahmen stehen in einer einzigen Liste:
+`14-messung-test-abnahme.md` Abschnitt 3.2 (A-01 bis A-25). Jede Zeile dort nennt, welche Wahl aus
+Abschnitt 4 sie kippen kann. Die Fragen O-1 bis O-14 aus Fassung 1 sind dort aufgegangen:
 
-| Nr. | Frage | Betrifft | Kippt bei |
+| Früher | Jetzt | Früher | Jetzt |
 |---|---|---|---|
-| O-1 | Zeit bis zum ersten Bild in Media3 am Schub, warm und kalt, gegen VLC am selben Sender | LTV-006 | Ziel aus LTV-019 klar verfehlt: libVLC messen |
-| O-2 | Kleinster Startpuffer in Media3 ohne Stocken über 4 Stunden | LTV-006 | – (Wert festlegen) |
-| O-3 | Decoder behalten oder neu anlegen beim Wechsel; verschiedene Bildraten | LTV-006 | – (Regel festlegen) |
-| O-4 | Media3 an `discontinuity_indicator` und an Uhrsprüngen | LTV-006, F-3 | Hänger: Spieler bei Lücke neu vorbereiten |
-| O-5 | H.264 mit Zeilensprung und MPEG-2-Bild auf Handys | LTV-017 | Viele Geräte betroffen: Marco neu fragen |
-| O-6 | MP2 im FFmpeg-Tondecoder; Grösse des Zusatzes je Prozessorart | LTV-006 | MP2 fehlt: `mp2` eigens einbauen |
-| O-7 | mpegts.js mit eigenem Leser und ohne Ton | LTV-007 | Geht nicht: eigener Umpacker |
-| O-8 | Startzeit von MSE am Schub, je Browser | LTV-007, LTV-002 | Ziel verfehlt: Marco neu fragen (Ziel je Gerät) |
-| O-9 | WASM-Ton: Grösse, CPU-Last auf dem Handy, Gleichlauf über 30 Minuten, Zeit bis Ton | LTV-007 | Gleichlauf nicht haltbar: Marco neu fragen |
-| O-10 | AC-3 und E-AC-3 über MSE in Safari und Edge | LTV-007 | – (Weg je Browser festlegen) |
-| O-11 | `ManagedMediaSource` auf dem iPhone, auch als installierte PWA | LTV-020 | iPhone nur eingeschränkt zusagen |
-| O-12 | Eigener TS-Leser an echten Strömen: Vollbild-Erkennung für H.264, HEVC, MPEG-2; Durchsatz | LTV-001 | Scheitert: go-astits oder mediacommon |
-| O-13 | Last des Servers je warmem Sender und je Zuschauer | LTV-005 | Obergrenzen aus `04` Abschnitt 9 anpassen |
-| O-14 | Pflichten aus LGPL für den Zusatz in den Apps und im Web | 4.4 | Nicht erfüllbar: Marco neu fragen |
+| O-1 | A-01 | O-8 | A-07 |
+| O-2 | A-03 | O-9 | A-09 |
+| O-3 | A-05 | O-10 | A-10 |
+| O-4 | A-04 | O-11 | A-11 |
+| O-5 | A-13 | O-12 | A-15 |
+| O-6 | A-14 | O-13 | A-21 |
+| O-7 | A-08 | O-14 | A-22 |

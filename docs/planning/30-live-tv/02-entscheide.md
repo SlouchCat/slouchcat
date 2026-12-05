@@ -1,6 +1,7 @@
 # 02 Vorgaben, Entscheide und offene Fragen
 
-**Stand:** 5. Dezember 2026. Das Interview zu den Grundlagen ist abgeschlossen: 22 Entscheide, alle von Marco.
+**Stand:** 5. Dezember 2026, Fassung 2. Das Interview zu den Grundlagen ist abgeschlossen: 22 Entscheide, alle
+von Marco. Fassung 2 ergänzt Abschnitt 4: was nach den drei unabhängigen Prüfungen noch Marcos Wort braucht.
 
 ## 1. Vorgaben aus dem Auftrag
 
@@ -76,6 +77,9 @@ Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
 
 Zu F-7: In der Frage an Marco stand «Senderkennung und kurzlebiges Token». `04-architektur.md` Abschnitt 6 nimmt statt eines Tokens in der Adresse die bestehende Sitzung (Cookie oder Bearer). Das ist eine Festlegung des Koordinators und steht in Abschnitt 4 zur Bestätigung.
 
+Zu LTV-013: Die Frage nannte eine «erlaubte Tageszeit des Profils». Die gibt es im Produkt nicht; es gibt das
+tägliche Schauzeit-Limit (K-5). Die Berichtigung steht in Abschnitt 4 als B-4 zur Bestätigung.
+
 Zu F-2 und LTV-021: «Untertitel» in Stufe 4 meint Untertitel im Browser und Teletext. DVB-Untertitel in den Apps kommen mit Stufe 1.
 
 ## 3. Offene Punkte
@@ -88,3 +92,60 @@ Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-022). Offen b
 | Umwandlung für MPEG-2-Bild und Zeilensprung | nach Stufe 0, anhand der Formate der echten Quellen (LTV-017) |
 | Untertitel im Browser und Teletext | nach Stufe 0 (F-2) |
 | Fire TV | Nicht-Ziel; bei Bedarf eine eigene Frage (LTV-020) |
+
+## 4. Festlegungen des Koordinators, zur Bestätigung
+
+Drei unabhängige Prüfungen haben das Konzept gelesen (`anhang/pruefung-1` bis `-3`). Ihre Befunde sind in
+Fassung 2 aller Papiere eingearbeitet; die Beschlüsse dazu stehen in `anhang/pruefung-4-umsetzung.md`
+(R-01 bis R-15). Kein Entscheid von Marco wurde aufgehoben. Was hier steht, hat der Koordinator festgelegt,
+nicht Marco. Es gilt erst, wenn Marco es bestätigt.
+
+### 4.1 Punkte, die einen Entscheid berühren oder das Verhalten spürbar ändern
+
+| Nr. | Festlegung | Berührt | Warum | Fundstelle |
+|---|---|---|---|---|
+| B-1 | **Vorrat und Abspieltempo.** Jedes Gerät hält einen Zielvorrat (Kandidat 1,0 s) und regelt ihn über das Abspieltempo zwischen 0,98 und 1,02. Das erste Bild kommt so früh wie bisher. | LTV-001, LTV-019 | Ohne Regelung wäre der Vorrat je Wechsel zufällig, und die Uhren von Sender und Gerät liefen auseinander: Stocken nach ein bis drei Stunden. | `05` 5, `06` |
+| B-2 | **Bruchregel.** Jeder Bruch im Strom (Störung, Ersatzquelle, neues Format, zu langsame Leitung) beendet die Antwort; das Gerät stellt sofort einen neuen Abruf. Der Server ändert kein Paket. Nach 5 Minuten Störung endet der Versuch, bis jemand eine Taste drückt. | F-3 (Mechanik; alle Zusagen bleiben) | Media3 liest nach der ersten PMT keine weitere und beachtet das Bruch-Kennzeichen nicht (am Bytecode geprüft). Ein neuer Abruf geht auf allen Geräten und ist so schnell wie ein Senderwechsel. | `12` 2, `04` 4 |
+| B-3 | **Zugang und Platz.** Der Platzzähler hängt am Zugang (Host und Benutzer), nicht an der Quelle. Wer umschaltet, übergibt seinen Platz und wird nie gegen sich selbst abgewiesen. Der Server wartet nicht vorsorglich, sondern nur nach einer Abweisung des Anbieters. Bei Limit 1 ist nie ein Sender warm; jeder Wechsel ist dort kalt. | LTV-005, LTV-008, LTV-019 | Sonst bekäme ein einzelner Zuschauer mit Limit 1 «Alle Plätze belegt» beim eigenen Umschalten. | `04` 3.5, `05` 2.2 |
+| B-4 | **Schauzeit statt Tageszeit.** Das tägliche Schauzeit-Limit des Profils gilt für Live-TV, und Live-Minuten zählen darauf. | LTV-013 (Wortlaut berichtigt) | Die «erlaubte Tageszeit» aus der Frage gibt es im Produkt nicht. Ohne Zählung umginge ein Kinderprofil sein Limit über Live-TV. | `11` S-25, `04` 6 |
+| B-5 | **Testbetrieb.** Auf test und dev ist der Empfang für Zugänge mit Zugangsdaten oder Limit gesperrt. Für die Vorführung auf dev und die Abnahme auf test öffnet ihn nur ein Schalter der Umgebung (`SLOUCHCAT_SANDBOX_LIVE=receive`); diese Instanz belegt dann Plätze des Zugangs. | Regel 13, ADR 0057, Konzept 29 | test und dev tragen die Zugänge von produktiv, zählen aber für sich. Zusammen überschritten sie das Limit: Abweisung zuhause oder Sperre beim Anbieter. | `11` S-50 |
+| B-6 | **Direktweg enger.** Nur über TLS, nicht für Xtream-Quellen, nicht für Profile mit Altersgrenze. Ausschalten widerruft nichts. | LTV-003, F-8 | Die Zugangsdaten eines Xtream-Zugangs öffnen den ganzen Zugang ausserhalb von Slouchcat und am Platzzähler vorbei. | `11` S-06, `04` 7 |
+| B-7 | **Host-Netz.** Der Zusatz bindet den Server an eine Adresse, nimmt Caddy und den Updater mit ins Host-Netz, und der Server startet in der unsicheren Kombination nicht. | LTV-010 | Im Host-Netz hörte der Server sonst auf jeder Karte, auch im Netz des Fernsehanbieters, und HTTPS-Profil und Updater brächen. | `11` S-51, `07` 6.1 |
+| B-8 | **Warmhalten ohne Sturm.** Bei HTTP-Quellen wirkt ein Warmwunsch erst nach 500 ms Verweilen; je Zugang höchstens zwei neue Verbindungen je Sekunde; trägt eine Adresse Zugangsdaten ohne lesbares Limit, gilt Limit 1, bis die Verwaltung es einträgt. Multicast bleibt sofort. | LTV-005 | Viele Anbieter sperren bei schnellem Auf- und Abbau von Verbindungen. | `05` 2.2, `04` 3.5 |
+| B-9 | **300 ms bei kalten Sendern mit Limit.** Das Gerät wartet 300 ms auf einen weiteren Tastendruck, bevor es einen kalten Sender eines Zugangs mit Limit abruft. | LTV-004 (Ausnahme zu «jeder Tastendruck sofort») | Sonst entsteht beim Durchschalten je Sender eine Verbindung zum Anbieter. | `05` 3 |
+| B-10 | **Nicht unterstützt:** Ströme mit mehreren Programmen, Pakete zu 192 oder 204 Byte, verschlüsselte Ströme. Der Assistent meldet sie. | V-02, LTV-016 | Selten; jede Unterstützung bräuchte Umschreiben des Stroms. | `04` 3.1 |
+| B-11 | **Ring bis 48 MB in Ausnahmen;** alle Ringe zusammen höchstens 512 MB. Passt ein Vollbildabstand auch in 48 MB nicht, startet der Sender ohne Startbild (wie kalt). | F-9 (verfeinert) | 16 MB halten bei hoher Bitrate und langem Vollbildabstand kein Startbild. | `04` 3.2 |
+| B-12 | **Tonspur merkt das Gerät,** nicht der Server. | F-1 (Ort offen gelassen) | Keine Tabelle und keine Operation dafür; die Wahl hängt ohnehin an den Decodern des Geräts. | `06` 1 |
+| B-13 | **Sitzung statt Token in der Adresse.** Der Strom nutzt die bestehende Anmeldung (Cookie oder Bearer). | F-7 (Wortlaut der Frage) | Kein Geheimnis in einer Adresse, kein Aufruf vor dem ersten Bild. | `04` 6 |
+| B-14 | **«Schaust du noch?» stellt nur das Gerät.** Der Server schliesst nicht selbst. | F-4 | Keine zusätzliche Operation; ein aktiver Zuschauer wird nie vom Server getrennt. | `12` 3 |
+| B-15 | **Hauptschalter «Live-TV» ab Werk aus;** bei «aus» antwortet jede Operation für Zuschauer 404. | F-13, Regel 11 | Rückfall ohne Rückbau: Ausschalten genügt. | `15` 4, `10` 4.1 |
+| B-16 | **Hinweis «Kein VPN in Slouchcat»** unter «Erweitert» und bei nicht erreichbarer Quelle. | LTV-011 («Gar nichts») | Nur ein Satz in der Oberfläche; keine Funktion. | `07` 8, `09` |
+| B-17 | **Ziele im Heimnetz werden in Schritt 2 des Assistenten bestätigt,** nicht in Schritt 3. Vor der Bestätigung ruft der Server kein Ziel im Heimnetz ab, das nur aus dem Inhalt einer Liste stammt. | LTV-016 (Reihenfolge), LTV-010 | Sonst liesse eine fremde Liste den Server Adressen im Heimnetz abrufen, bevor jemand zugestimmt hat. | `09` 2.1, `11` S-15 |
+| B-18 | **Tondurchleitung an einen Verstärker:** Dort lässt sich das Abspieltempo nicht regeln. Das Gerät hält an, wenn der Vorrat leer ist, und ruft mit grösserem Vorrat neu ab. Stufe 0 misst, wie oft das geschieht. | B-1, LTV-006 | Durchgeleiteter Ton (AC-3 an den Verstärker) kann nicht gedehnt werden. | `06` 1.3, `14` A-25 |
+
+### 4.2 Technische Vorgaben und Zahlen
+
+Die vollständige Liste steht in `anhang/pruefung-3-vollstaendigkeit.md` Abschnitt 4 (K-001 bis K-117). Sie
+enthält Grenzen (Grössen, Fristen, Obergrenzen), Lesarten von Listen und Programmdaten, Pfade der Seiten,
+Namen von Tabellen und Operationen, Messverfahren und Abnahmekriterien. Fassung 2 ändert daran:
+
+| Nr. | Stand in Fassung 2 |
+|---|---|
+| K-015, K-016, K-017 | entfallen oder ersetzt durch B-2 und B-14 |
+| K-006, K-018 | ersetzt durch B-3 (Karenz nur nach Abweisung; Limit nie unter 1) |
+| K-021 | ersetzt durch B-1 |
+| K-025 | entfällt (B-3) |
+| K-027 | B-9 |
+| K-034 | umbenannte Einträge sind nur noch ein Vorschlag zum Zusammenlegen |
+| K-044 | Freigaben je Ziel mit Protokoll; Multicast höchstens `/24`, HTTP nur einzelne Adresse und Port (`11` S-12) |
+| K-059 | Logos in Go verarbeitet, ohne FFmpeg, mit Pixelgrenze (`11` S-43) |
+| K-078 | 404 (B-15) |
+| K-082 | B-12 |
+| neu | alle Massnahmen S-01 bis S-61 in `11` Fassung 2; Zeitbasis PCR und HLS-Kette zwei Segmente vor dem Ende (`04` 3.1, 3.2); keine Reserveverbindung (`04` 3.3); Job `live.sources.refresh` 03:30 bis 04:30 |
+
+Alle Zahlen darin sind Vorgaben, bis Stufe 0 misst; LTV-019 gibt Marco das letzte Wort über die Ziele.
+
+### 4.3 Was nach der Bestätigung noch offen bleibt
+
+- Die echten Quellen für Stufe 0 (Marco: «welche ich dir danach gebe»).
+- Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.
