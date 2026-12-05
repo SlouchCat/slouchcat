@@ -142,37 +142,37 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 
 | Nr. | Aussage | Stand |
 |---|---|---|
-| B-1 | libVLC für Android: `libvlc-all` 3.7.8 vom 23. November 2026, LGPL 2.1; 4.0.0 nur als Vorschau. | belegt |
-| B-2 | Die Java-Bindung nimmt Adresse oder Dateideskriptor; eine eigene Datenquelle in Java wurde nicht gefunden. | belegt (negativ) |
-| B-3 | Grösse von libVLC je Prozessorart. Bekannt nur: `libvlc-all` 3.4.9 hat 79,5 MB für alle zusammen. | nicht belegt |
-| B-4 | libVLC entflechtet auch bei Hardware-Dekodierung. | nicht belegt |
-| B-5 | libVLC darf in geschlossene Apps (Aussage des Projekts von 2017); Pflichten der LGPL im Einzelnen. | belegt als Aussage; Pflichten nicht geprüft |
-| B-6 | Verbreitete IPTV-Apps nutzen ExoPlayer oder VLC. Einzig belegt: eine App liefert eine VLC-Engine mit. | sonst nicht belegt |
-| B-7 | Media3 `decoder-ffmpeg`: nur Ton, kein fertiges Paket, Bau mit dem NDK; `ac3`, `eac3`, `mp3` (deckt MP2). | belegt |
-| B-8 | Media3 hat kein Software-Modul für MPEG-2-Bild und kein Entflechten. | belegt |
-| B-9 | Android 17: MPEG-2 samt Entflechten Pflicht für Fernseher; H.264 und HEVC Pflicht für alle; MPEG-2 nicht für Handys; AC-3 und E-AC-3 für kein Gerät. | belegt (CDD) |
-| B-10 | `TsExtractor`: Flags für Nicht-IDR-Vollbilder; live nicht spulbar; DVB-Untertitel ja, Teletext nicht gefunden. | belegt |
-| B-11 | `DefaultLoadControl`: Start nach 1000 ms, nach Stocken 2000 ms, Puffer 50 s; alles einstellbar. | belegt |
-| B-12 | Media3 zeigt das erste Bild vor Wiedergabestart: internes Verhalten, keine dokumentierte Einstellung. | belegt |
-| B-13 | Decoder behalten: vier Stufen; gemeldete Störungen über Sender mit verschiedener Bildrate (androidx/media#2941). | belegt |
-| B-14 | 1080i-H.264 mit Bildverlusten auf manchen Geräten (google/ExoPlayer#7294). | belegt als Fehlerbericht |
-| B-15 | libmpv: kein offizielles Android-Paket, GPL ab Werk, LGPL mit eigenem Bau. | nicht belegt |
-| B-16 | GStreamer auf Android: gross, LGPL, eigener Bau der Bindung. | nicht belegt |
-| B-17 | hls.js: kein E-AC-3 in TS; AC-3 und HEVC nur im vollen Bau. Im Haus läuft 1.7.3 im leichten Bau (ADR 0004). | belegt |
-| B-18 | mpegts.js: Apache-2.0, 1.8.2 vom 14. August 2026; TS über HTTP; kein MPEG-2-Bild; MP2 nicht zugesagt; keine Prüfung mit `isTypeSupported`. | belegt |
-| B-19 | WebCodecs: nur mit HTTPS; `VideoDecoder` fehlt in Firefox auf Android; kein MPEG-2, MP2, AC-3, E-AC-3 im Verzeichnis; Fehler mit Nicht-IDR-Vollbildern in Chrome offen. | belegt |
-| B-20 | Chrome auf dem Rechner dekodiert AC-3 und E-AC-3 ab Werk nicht. | belegt |
-| B-21 | MSE: Grenzen 100 bis 290 MB je Puffer nach Browser (Quelle undatiert). iPhone nur `ManagedMediaSource` ab iOS 17.1. MSE im Worker nicht in Firefox. | belegt |
-| B-22 | libmedia: LGPL-3.0, 1.4.0 vom 29. November 2026; WASM-Decoder für AC-3, E-AC-3, MPEG-2; MP2 nicht genannt; Threads verlangen COOP/COEP. | belegt |
-| B-23 | rtp2httpd: Bild über MSE, MP2 über WASM und WebAudio ohne AudioWorklet, läuft ohne HTTPS; Driftschleife 250 ms. GPL-2.0. | belegt |
-| B-24 | Ein Vorbild für AC-3 über WASM neben MSE-Bild. | nicht gefunden |
-| B-25 | libav.js: FFmpeg in WASM, eigene Auswahl der Decoder möglich; Hülle 0BSD, FFmpeg LGPL. | belegt |
-| B-26 | go-astits und mediacommon: MIT; lesen und schreiben MPEG-TS. Eignung für Vollbild-Erkennung im Durchsatz eines Relays. | Lizenz belegt; Eignung nicht belegt |
-| B-27 | FFmpeg braucht je Sender einen Prozess und analysiert den Strom vor dem Start. | nicht belegt (Fachwissen) |
-| B-28 | Alle Zeiten: Start, Wechsel, CPU-Last, Grösse der WASM-Decoder. | nicht belegt, Stufe 0 |
-| B-29 | `TsExtractor` in `MODE_SINGLE_PMT`: liest nach der ersten PMT keine weitere; wertet `discontinuity_indicator` nicht aus; verwirft ein Paket mit gleichem Zählerstand wie das vorige als Doppel. | belegt (Bytecode Media3 1.11.1, `anhang/pruefung-1-architektur.md` K-2) |
-| B-30 | `MediaCodecRenderer` gibt den Decoder beim Zurücksetzen frei. Ob `setMediaSource` die Renderer zurücksetzt oder nur abschaltet. | erstes belegt (Bytecode), zweites nicht belegt |
-| B-31 | Media3 mit fortlaufendem Strom und das `video`-Element takten nicht nach der PCR; Quarze von Geräten weichen 20 bis 100 ppm ab. | nicht belegt (Fachwissen der Prüfung 1) |
+| Q-1 | libVLC für Android: `libvlc-all` 3.7.8 vom 23. November 2026, LGPL 2.1; 4.0.0 nur als Vorschau. | belegt |
+| Q-2 | Die Java-Bindung nimmt Adresse oder Dateideskriptor; eine eigene Datenquelle in Java wurde nicht gefunden. | belegt (negativ) |
+| Q-3 | Grösse von libVLC je Prozessorart. Bekannt nur: `libvlc-all` 3.4.9 hat 79,5 MB für alle zusammen. | nicht belegt |
+| Q-4 | libVLC entflechtet auch bei Hardware-Dekodierung. | nicht belegt |
+| Q-5 | libVLC darf in geschlossene Apps (Aussage des Projekts von 2017); Pflichten der LGPL im Einzelnen. | belegt als Aussage; Pflichten nicht geprüft |
+| Q-6 | Verbreitete IPTV-Apps nutzen ExoPlayer oder VLC. Einzig belegt: eine App liefert eine VLC-Engine mit. | sonst nicht belegt |
+| Q-7 | Media3 `decoder-ffmpeg`: nur Ton, kein fertiges Paket, Bau mit dem NDK; `ac3`, `eac3`, `mp3` (deckt MP2). | belegt |
+| Q-8 | Media3 hat kein Software-Modul für MPEG-2-Bild und kein Entflechten. | belegt |
+| Q-9 | Android 17: MPEG-2 samt Entflechten Pflicht für Fernseher; H.264 und HEVC Pflicht für alle; MPEG-2 nicht für Handys; AC-3 und E-AC-3 für kein Gerät. | belegt (CDD) |
+| Q-10 | `TsExtractor`: Flags für Nicht-IDR-Vollbilder; live nicht spulbar; DVB-Untertitel ja, Teletext nicht gefunden. | belegt |
+| Q-11 | `DefaultLoadControl`: Start nach 1000 ms, nach Stocken 2000 ms, Puffer 50 s; alles einstellbar. | belegt |
+| Q-12 | Media3 zeigt das erste Bild vor Wiedergabestart: internes Verhalten, keine dokumentierte Einstellung. | belegt |
+| Q-13 | Decoder behalten: vier Stufen; gemeldete Störungen über Sender mit verschiedener Bildrate (androidx/media#2941). | belegt |
+| Q-14 | 1080i-H.264 mit Bildverlusten auf manchen Geräten (google/ExoPlayer#7294). | belegt als Fehlerbericht |
+| Q-15 | libmpv: kein offizielles Android-Paket, GPL ab Werk, LGPL mit eigenem Bau. | nicht belegt |
+| Q-16 | GStreamer auf Android: gross, LGPL, eigener Bau der Bindung. | nicht belegt |
+| Q-17 | hls.js: kein E-AC-3 in TS; AC-3 und HEVC nur im vollen Bau. Im Haus läuft 1.7.3 im leichten Bau (ADR 0004). | belegt |
+| Q-18 | mpegts.js: Apache-2.0, 1.8.2 vom 14. August 2026; TS über HTTP; kein MPEG-2-Bild; MP2 nicht zugesagt; keine Prüfung mit `isTypeSupported`. | belegt |
+| Q-19 | WebCodecs: nur mit HTTPS; `VideoDecoder` fehlt in Firefox auf Android; kein MPEG-2, MP2, AC-3, E-AC-3 im Verzeichnis; Fehler mit Nicht-IDR-Vollbildern in Chrome offen. | belegt |
+| Q-20 | Chrome auf dem Rechner dekodiert AC-3 und E-AC-3 ab Werk nicht. | belegt |
+| Q-21 | MSE: Grenzen 100 bis 290 MB je Puffer nach Browser (Quelle undatiert). iPhone nur `ManagedMediaSource` ab iOS 17.1. MSE im Worker nicht in Firefox. | belegt |
+| Q-22 | libmedia: LGPL-3.0, 1.4.0 vom 29. November 2026; WASM-Decoder für AC-3, E-AC-3, MPEG-2; MP2 nicht genannt; Threads verlangen COOP/COEP. | belegt |
+| Q-23 | rtp2httpd: Bild über MSE, MP2 über WASM und WebAudio ohne AudioWorklet, läuft ohne HTTPS; Driftschleife 250 ms. GPL-2.0. | belegt |
+| Q-24 | Ein Vorbild für AC-3 über WASM neben MSE-Bild. | nicht gefunden |
+| Q-25 | libav.js: FFmpeg in WASM, eigene Auswahl der Decoder möglich; Hülle 0BSD, FFmpeg LGPL. | belegt |
+| Q-26 | go-astits und mediacommon: MIT; lesen und schreiben MPEG-TS. Eignung für Vollbild-Erkennung im Durchsatz eines Relays. | Lizenz belegt; Eignung nicht belegt |
+| Q-27 | FFmpeg braucht je Sender einen Prozess und analysiert den Strom vor dem Start. | nicht belegt (Fachwissen) |
+| Q-28 | Alle Zeiten: Start, Wechsel, CPU-Last, Grösse der WASM-Decoder. | nicht belegt, Stufe 0 |
+| Q-29 | `TsExtractor` in `MODE_SINGLE_PMT`: liest nach der ersten PMT keine weitere; wertet `discontinuity_indicator` nicht aus; verwirft ein Paket mit gleichem Zählerstand wie das vorige als Doppel. | belegt (Bytecode Media3 1.11.1, `anhang/pruefung-1-architektur.md` K-2) |
+| Q-30 | `MediaCodecRenderer` gibt den Decoder beim Zurücksetzen frei. Ob `setMediaSource` die Renderer zurücksetzt oder nur abschaltet. | erstes belegt (Bytecode), zweites nicht belegt |
+| Q-31 | Media3 mit fortlaufendem Strom und das `video`-Element takten nicht nach der PCR; Quarze von Geräten weichen 20 bis 100 ppm ab. | nicht belegt (Fachwissen der Prüfung 1) |
 
 ## 4. Gewählt und warum
 
@@ -198,38 +198,38 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 - Eine Engine für Filme und Fernsehen: gleiche Fähigkeitsmeldung, gleiche Tondurchleitung (ADR 0041), gleiche
   Tests, kein zweiter Fehlerraum.
 - Media3 lässt den eigenen Netzleser und das Band zu (`DataSource`). Daran hängen Pause, Zeitmarken und der
-  Wächter (`06` Abschnitt 4). Bei libVLC wurde dieser Zugang nicht gefunden (B-2).
+  Wächter (`06` Abschnitt 4). Bei libVLC wurde dieser Zugang nicht gefunden (Q-2).
 - Was VLC schnell macht, liefert hier der Server: Start am Vollbild, PAT und PMT zuerst, Schub.
-  Der Spieler muss nur noch wenig puffern (B-11) und das erste Bild sofort zeigen (B-12).
-- Die Lücke von Media3 ist der Ton. Der FFmpeg-Tondecoder schliesst sie (B-7). Die Lücke beim Bild
+  Der Spieler muss nur noch wenig puffern (Q-11) und das erste Bild sofort zeigen (Q-12).
+- Die Lücke von Media3 ist der Ton. Der FFmpeg-Tondecoder schliesst sie (Q-7). Die Lücke beim Bild
   (MPEG-2 auf Handys, Zeilensprung) bleibt und ist mit LTV-017 angenommen.
-- Was Media3 im fortlaufenden Strom nicht kann (neue PMT, `discontinuity_indicator`, Takt nach PCR; B-29,
-  B-31), verlangt die Architektur nicht mehr von ihm: Brüche beenden die Antwort (R-02), den Takt hält die
-  Regelschleife (R-01). Offen ist die Wechselmechanik, mit der der Decoder bleibt (B-30, R-10).
+- Was Media3 im fortlaufenden Strom nicht kann (neue PMT, `discontinuity_indicator`, Takt nach PCR; Q-29,
+  Q-31), verlangt die Architektur nicht mehr von ihm: Brüche beenden die Antwort (R-02), den Takt hält die
+  Regelschleife (R-01). Offen ist die Wechselmechanik, mit der der Decoder bleibt (Q-30, R-10).
 - **Rückfall:** Verfehlt Media3 in Stufe 0 die Ziele aus LTV-019 deutlich, wird libVLC am selben Aufbau
   gemessen und Marco neu gefragt. Kein stiller Wechsel der Engine.
 
 ### 4.3 Browser: MSE mit eigenem Leser und WASM-Ton (LTV-007)
 
-- MSE läuft in allen Zielbrowsern, auch ohne HTTPS, und auf dem iPhone ab iOS 17.1 (B-21). WebCodecs
-  scheidet als Grundlage aus: nur mit HTTPS, nicht in Firefox auf Android, offene Fehler (B-19). Viele
+- MSE läuft in allen Zielbrowsern, auch ohne HTTPS, und auf dem iPhone ab iOS 17.1 (Q-21). WebCodecs
+  scheidet als Grundlage aus: nur mit HTTPS, nicht in Firefox auf Android, offene Fehler (Q-19). Viele
   Installationen laufen im Heimnetz ohne HTTPS.
 - Der Browser dekodiert das Bild selbst, mit Hardware. Der Server wandelt nichts um (LTV-002, LTV-007).
 - Der eigene Leser im Worker gibt uns dasselbe Band wie in den Apps. Daran hängt die Pause.
 - Eine `MediaSource` je Besuch; Wechsel und Bruch leeren die `SourceBuffer` und setzen neu auf. Das alte Bild
   hält ein `canvas` (R-10, `06` Abschnitt 3).
-- **Umpacker:** mpegts.js ist der Kandidat (B-18), weil es das Umpacken nach fMP4 gepflegt mitbringt.
+- **Umpacker:** mpegts.js ist der Kandidat (Q-18), weil es das Umpacken nach fMP4 gepflegt mitbringt.
   *Festlegung des Koordinators:* Es wird nur genommen, wenn es Bytes aus unserem Leser annimmt und den Ton
   abgeben kann; sonst ein eigener Umpacker für H.264, HEVC und AAC. Entscheid nach Stufe 0, festgehalten als
   Nachtrag zu ADR 0004 (zweiter Spieler neben hls.js).
 - **WASM-Ton:** MP2 über einen kleinen MPEG-Audio-Decoder, AC-3 und E-AC-3 über einen eigenen Bau der
-  FFmpeg-Decoder (B-25). libmedia als Ganzes wird nicht genommen: LGPL-3.0, eigener Spieler statt Baustein,
-  Threads nur mit HTTPS (B-22).
-- **Lizenz:** rtp2httpd ist Vorbild für den Aufbau, nicht Quelle für Code (GPL-2.0, B-23). Die WASM-Decoder
+  FFmpeg-Decoder (Q-25). libmedia als Ganzes wird nicht genommen: LGPL-3.0, eigener Spieler statt Baustein,
+  Threads nur mit HTTPS (Q-22).
+- **Lizenz:** rtp2httpd ist Vorbild für den Aufbau, nicht Quelle für Code (GPL-2.0, Q-23). Die WASM-Decoder
   sind LGPL und werden als eigene, austauschbare Datei ausgeliefert und auf der Lizenzseite genannt.
   Die Pflichten im Einzelnen sind nicht geprüft und gehören in das ADR.
 - hls.js bleibt für durchgereichtes HLS (LTV-018), unverändert im leichten Bau. AC-3-Ton in solchen Sendern
-  ist damit im Browser nicht spielbar (B-17); die Fähigkeitsmeldung zeigt es.
+  ist damit im Browser nicht spielbar (Q-17); die Fähigkeitsmeldung zeigt es.
 
 ### 4.4 Neue Abhängigkeiten im Überblick
 
@@ -243,7 +243,7 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 ## 5. Offen bis Stufe 0
 
 Stufe 0 misst, bevor gebaut wird (LTV-019, LTV-021). Die Annahmen stehen in einer einzigen Liste:
-`14-messung-test-abnahme.md` Abschnitt 3.2 (A-01 bis A-25). Jede Zeile dort nennt, welche Wahl aus
+`14-messung-test-abnahme.md` Abschnitt 3.2 (A-01 bis A-28). Jede Zeile dort nennt, welche Wahl aus
 Abschnitt 4 sie kippen kann. Die Fragen O-1 bis O-14 aus Fassung 1 sind dort aufgegangen:
 
 | Früher | Jetzt | Früher | Jetzt |

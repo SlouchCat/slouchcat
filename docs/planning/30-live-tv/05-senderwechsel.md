@@ -128,9 +128,9 @@ sequenceDiagram
   G->>S: GET /live/channels/9/stream.ts
   S->>G: Kopf der Antwort (200), noch keine Daten
   S->>Q: Platz nehmen, verbinden oder Gruppe beitreten
-  Q->>S: Pakete; PAT, PMT, erstes Vollbild
+  Q->>S: Pakete mit PAT, PMT und erstem Vollbild
   S->>G: PAT, PMT, Strom ab dem ersten Vollbild
-  G->>G: erstes Bild; Vorrat wächst über das Abspieltempo
+  G->>G: erstes Bild, Vorrat wächst über das Abspieltempo
 ```
 
 | Quelle | Was dazukommt |

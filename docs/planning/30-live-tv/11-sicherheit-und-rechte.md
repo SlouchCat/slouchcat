@@ -97,7 +97,7 @@ einen Decoder in WASM. Herkunft und Pflege sind deshalb Sicherheitsanforderungen
 | Nr. | Massnahme |
 |---|---|
 | S-50 | Testbetrieb (Regel 13): test und dev tragen nach dem Auffrischen dieselben Zugänge wie produktiv, aber einen eigenen Platzzähler. Ein Empfang dort belegt beim Anbieter Plätze, die zuhause fehlen. Im Testbetrieb sind deshalb Empfänger für Quellen mit Zugangsdaten oder Limit gesperrt (`model.ErrSandbox`; Zuschauer bekommen 409 `sandbox`), ebenso Warmhalten, Stichprobe und Testbild für diese Quellen. Erlaubt bleiben Quellen ohne Zugangsdaten und Multicast. Abruf von Listen und Programmdaten ist «liest nur». In `sandboxguard/sites.txt`: Empfänger «gesperrt» mit `TestSandboxLiveLimitedSourceBlocked`, Listen und Programm «liest nur». Für die Vorführung einer Stufe auf dev und für Marcos Abnahme eines Kandidaten auf test öffnet nur ein Schalter der Umgebung (`SLOUCHCAT_SANDBOX_LIVE=receive`) den Empfang; wer ihn setzt, weiss, dass diese Instanz dann Plätze des Zugangs belegt. Er steht nie in der Datenbank (M-7; zur Bestätigung in `02` Abschnitt 4). |
-| S-51 | Host-Netz (LTV-010): Im Host-Netz gilt `ports` der Compose-Datei nicht; ohne Gegenmassnahme hörte der Server auf jeder Karte, auch im IPTV-VLAN, und `compose.https-only.yaml` wirkte nicht mehr. Deshalb: Der Zusatz `compose.hostnet.yaml` setzt `SLOUCHCAT_LISTEN` auf eine Adresse statt `:8096`: mit HTTPS-Profil `127.0.0.1:8096`, und Caddy läuft im selben Zusatz ebenfalls im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; ohne HTTPS-Profil die Adresse der Heimnetz-Karte. Der Server startet nicht, wenn `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_TRUSTED_PROXIES` gesetzt sind und die Adresse in `SLOUCHCAT_LISTEN` keine Loopback-Adresse ist; er bricht mit einer klaren Meldung ab. Der Assistent zeigt vor dem Einschalten die Karten, auf denen Slouchcat danach erreichbar ist, und warnt bei einer Karte ohne Standard-Route ins Heimnetz. Test in Stufe 1: Mit Host-Netz und HTTPS-Profil antwortet Port 8096 auf der Heimnetz-Adresse nicht (H-1). |
+| S-51 | Host-Netz (LTV-010): Im Host-Netz gilt `ports` der Compose-Datei nicht; ohne Gegenmassnahme hörte der Server auf jeder Karte, auch im IPTV-VLAN, und `compose.https-only.yaml` wirkte nicht mehr. Deshalb: Der Zusatz `compose.hostnet.yaml` setzt `SLOUCHCAT_LISTEN` auf eine Adresse statt `:8096`: mit HTTPS-Profil `127.0.0.1:8096`, und Caddy läuft im selben Zusatz ebenfalls im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; ohne HTTPS-Profil die Adresse der Heimnetz-Karte. Der Updater bleibt in seinem eigenen Netz: Er veröffentlicht seinen Port nur auf `127.0.0.1`, und der Server erreicht ihn über `SLOUCHCAT_UPDATER_URL` (`07` Abschnitt 6.1). Der Server startet nicht, wenn `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_TRUSTED_PROXIES` gesetzt sind und die Adresse in `SLOUCHCAT_LISTEN` keine Loopback-Adresse ist; er bricht mit einer klaren Meldung ab. Der Assistent zeigt vor dem Einschalten die Karten, auf denen Slouchcat danach erreichbar ist, und warnt bei einer Karte ohne Standard-Route ins Heimnetz. Test in Stufe 1: Mit Host-Netz und HTTPS-Profil antwortet Port 8096 auf der Heimnetz-Adresse nicht (H-1). |
 | S-52 | Kein VPN in Slouchcat (LTV-011): Slouchcat kann nicht erkennen, ob ein VPN des Betreibers steht. Die Verwaltung liest das als Hinweis bei jeder Quelle unter «Erweitert». |
 | S-53 | Pause im Gerät: Abmelden und Profilwechsel löschen den Pausenspeicher (`live/` in OPFS, `cacheDir/live`), wie Senderwechsel und Schliessen (L-7). |
 
@@ -128,11 +128,11 @@ Alle 23 Befunde sind eingearbeitet. Abweichungen vom Vorschlag der Prüfung:
 
 | Befund | Umsetzung |
 |---|---|
-| M-7 | wie vorgeschlagen, dazu der Schalter der Umgebung für die Vorführung auf dev; ohne ihn liesse sich keine Stufe auf dev zeigen |
+| M-7 | wie vorgeschlagen, dazu der Schalter der Umgebung für die Vorführung auf dev und die Abnahme auf test; ohne ihn liesse sich keine Stufe zeigen und kein Kandidat mit einem Zugang abnehmen |
 | M-11 | `GET /live/running` und `X-Live-Warm` entfallen ganz |
 | L-4 | Logos werden in Go verarbeitet; der Satz «FFmpeg kommt in Live-TV nicht vor» (LTV-017) bleibt wörtlich wahr |
 | L-8 | F-4 bleibt, wie Marco es bestätigt hat (nur Quellen mit Limit); das Restrisiko steht in S-35 |
 
 Offen für die Sicherheitsprüfung beim Bau: `govulncheck` und `pnpm audit` mit den neuen Abhängigkeiten am
-Anfang von Stufe 1. HTTP/2 ohne TLS ist nicht vorgesehen; ohne TLS bleibt es bei HTTP/1.1 mit
-Reserveverbindung.
+Anfang von Stufe 1. HTTP/2 ohne TLS ist nicht vorgesehen; ohne TLS bleibt es bei HTTP/1.1 und
+einer eigenen Verbindung je Abruf (`04` Abschnitt 3.3).

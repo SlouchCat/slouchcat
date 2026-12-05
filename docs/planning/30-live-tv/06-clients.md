@@ -51,11 +51,11 @@ sendet keine Leerpakete als Lebenszeichen. Die ganze Zeitfolge steht in `12` Abs
 | Antwort endet (Bruch) | Sofort neuer Abruf auf demselben Spieler, wie bei einem Senderwechsel auf denselben Sender. Das letzte Bild bleibt stehen (F-10). Die Senderleiste erscheint nicht. |
 | Der neue Abruf liefert noch nichts | Der Server hält ihn offen, bis wieder ein Vollbild im Ring steht. Nach 2 s ohne Bild zeigt das Gerät ein kleines Ladezeichen, keinen Text. |
 | 10 s ohne Bild | Meldung «Sender im Moment nicht erreichbar» über dem stehenden Bild, mit «Anderen Sender wählen». Senderwechsel bleibt möglich. |
-| 15 s ohne ein Byte auf einem Abruf | Der Wächter bricht den Abruf ab und stellt ihn neu. Der Spieler hängt nie. |
+| 15 s ohne ein Byte auf einem Abruf | Der Wächter bricht den Abruf ab und stellt ihn sofort neu, auch wenn der Server den Abruf nur offen hält (gestörter Sender, langsamer kalter Start). Der Spieler hängt nie. Die 5 Minuten zählt der Server je Sender, nicht je Abruf (`12` Abschnitt 2). |
 | Abruf scheitert an Netz oder Server | Neuer Abruf sofort, dann nach 1, 2 und 5 s, danach alle 5 s (gleicher Takt wie im Server). |
 | Antwort `503 live_source_down` | Der Server hat den Empfänger nach 5 Minuten Störung beendet. Das Gerät bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder. |
 | Spieler meldet einen Fehler | Spieler mit denselben Daten neu vorbereiten; beim zweiten Fehler in 10 s neuer Abruf (*Festlegung des Koordinators*). |
-| Antwort 404, `403 watch_limit_reached`, `409 live_source_full`, `409 live_unplayable` | Kein Wiederholen. Anzeige nach `09` Abschnitt 4.4. |
+| Antwort 404, `403 watch_limit_reached`, `409 live_source_full`, `409 live_unplayable`, `409 sandbox` | Kein Wiederholen. Anzeige nach `09` Abschnitt 4.4. |
 
 Der Wächter misst ankommende Bytes auf dem Abruf, nicht den Zustand des Spielers. Ein Spieler, der Daten
 bekommt und trotzdem 5 s kein Bild zeigt, wird neu vorbereitet.

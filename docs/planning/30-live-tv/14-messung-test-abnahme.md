@@ -17,8 +17,8 @@ Gemessen im Heimnetz (Kabel oder WLAN mit gutem Empfang), an TV-App, Handy-App u
 |---|---|---|
 | Warmer Sender, Zeit bis Bild (t3 − t0) | Median 0,3 s, 95 % unter 0,5 s | NA-001 |
 | Zeit vom Bild bis zum Ton (t4 − t3) | höchstens 0,2 s | NA-002 |
-| Senderleiste nach Tastendruck | im nächsten gezeichneten Bild, unter 50 ms | *Festlegung des Koordinators;* FA-035 nennt keine Zahl |
-| Server: Abruf bis erstes gesendetes Byte, warmer Sender | unter 10 ms | *Festlegung des Koordinators;* NA-004 nennt keine Zahl |
+| Senderleiste nach Tastendruck | im nächsten gezeichneten Bild, unter 50 ms | NA-029 |
+| Server: Abruf bis erstes gesendetes Byte, warmer Sender | unter 10 ms | NA-030 |
 | Wiederverbindung, sobald die Quelle wieder liefert | 3 s | NA-007 |
 | Neuer Abruf nach einem Bruch (Ersatzquelle, neue PMT, langsamer Zuschauer) | wie ein warmer Sender | R-02 |
 | Vorrat im Gerät nach dem Einschwingen | Zielvorrat (Kandidat 1,0 s), gehalten über vier Stunden | R-01 |
@@ -242,9 +242,10 @@ Eine Stufe ist abgenommen, wenn alle ihre Kriterien erfüllt sind und Marco sie 
 | AK-1-16 | Zugang mit Limit 1: Ein Zuschauer schaltet 20-mal um und bekommt nie `409 live_source_full`; der falsche Xtream-Server sieht nie zwei Verbindungen. |
 | AK-1-17 | Quelle 5 Minuten weg, keine Ersatzquelle: Der Server beendet den Empfänger, das Gerät bekommt `503 live_source_down`, bleibt bei der Meldung und stellt nicht mehr von selbst neu. |
 | AK-1-18 | Host-Netz mit HTTPS-Profil: Port 8096 antwortet auf der Heimnetz-Adresse nicht; in der unsicheren Kombination startet der Server nicht (`11` S-51). |
-| AK-1-19 | Testbetrieb: Empfänger für Quellen mit Zugangsdaten oder Limit sind gesperrt (409 `sandbox`); mit dem Schalter der Umgebung auf dev sind sie offen (`11` S-50). |
+| AK-1-19 | Testbetrieb: Empfänger für Quellen mit Zugangsdaten oder Limit sind gesperrt (409 `sandbox`); mit dem Schalter der Umgebung sind sie offen, auf dev für die Vorführung und auf test für die Abnahme (`11` S-50). |
 | AK-1-20 | Ein Profil mit täglichem Schauzeit-Limit: Live-Minuten zählen; ist das Limit erreicht, schliesst der Strom innert einer Minute und ein neuer Abruf bekommt `403 watch_limit_reached` (`11` S-25). |
 | AK-1-21 | Der Import von 10 000 Einträgen dauert auf dev unter 5 s (NA-005). |
+| AK-1-22 | Direktweg: Mit «Direkt» an einer Quelle ohne Zugangsdaten bekommt die App über TLS Adresse und Kopfzeilen und spielt den Sender. 404 bekommen der Browser, ein Abruf ohne TLS, ein Profil mit Altersgrenze und jeder Abruf für Multicast, für einen Zugang mit Limit oder für eine Xtream-Quelle; die App nimmt dann den Server (`04` Abschnitt 7, `11` S-06). |
 
 ### Stufe 2 Programm
 

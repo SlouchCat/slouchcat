@@ -1,10 +1,11 @@
 # Konzept 30: Live-TV (Neukonzeption)
 
 **Stand:** 5. Dezember 2026, Fassung 2, Konzeptphase. Das Interview ist abgeschlossen (22 Entscheide). Drei
-unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Nichts ist
+unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Eine
+Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Nichts ist
 freigegeben, nichts wird gebaut.
 
-**Offen bei Marco:** die Festlegungen des Koordinators in `02-entscheide.md` Abschnitt 4 bestätigen (18
+**Offen bei Marco:** die Festlegungen des Koordinators in `02-entscheide.md` Abschnitt 4 bestätigen (23
 Punkte, die einen Entscheid berühren, und die technischen Vorgaben), dann das Konzept freigeben.
 
 Live-TV wird von null neu konzipiert. Das frühere Konzept 28 und sein Bau sind zurückgerollt und binden nichts.
@@ -31,7 +32,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | Datei | Inhalt |
 |---|---|
 | `01-analyse.md` | Ausgangslage: Slouchcat heute, Lehren aus dem alten Bau, Recherche mit Nachprüfung |
-| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-022, Festlegungen F-1 bis F-13, offene Bestätigungen B-1 bis B-18 |
+| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-022, Festlegungen F-1 bis F-13, offene Bestätigungen B-1 bis B-23 |
 | `03-anforderungen.md` | funktionale und nichtfunktionale Anforderungen; was bewusst nicht dabei ist |
 | `04-architektur.md` | System, Datenweg, Ring, geteilter Empfang, Platzzähler, Zustände, Anmeldung |
 | `05-senderwechsel.md` | Warmhalten, Ablauf eines Wechsels, kalter Start, Messpunkte |
@@ -49,7 +50,8 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | `anhang/pruefung-1-architektur.md` | unabhängige Prüfung von Fassung 1: Kernweg, Clients, Netz, Datenmodell |
 | `anhang/pruefung-2-sicherheit.md` | unabhängige Sicherheitsprüfung von Fassung 1 |
 | `anhang/pruefung-3-vollstaendigkeit.md` | unabhängige Prüfung von Fassung 1 gegen Auftrag und Entscheide; Liste K-001 bis K-117 |
-| `anhang/pruefung-4-umsetzung.md` | Beschlüsse R-01 bis R-15: wie Fassung 2 die Befunde umsetzt |
+| `anhang/pruefung-4-umsetzung.md` | Beschlüsse R-01 bis R-16: wie Fassung 2 die Befunde umsetzt |
+| `anhang/pruefung-5-gegenpruefung.md` | unabhängige Gegenprüfung von Fassung 2; Befunde behoben nach R-16 |
 
 ## Regeln für dieses Konzept
 

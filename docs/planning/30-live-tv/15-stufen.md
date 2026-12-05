@@ -34,11 +34,11 @@ abgenommen, bevor der nächste entsteht.
 dev tragen nach dem Auffrischen dieselben Zugänge wie produktiv, zählen ihre Plätze aber selbst. Im
 Testbetrieb sind deshalb Empfänger, Warmhalten, Stichprobe und Testbild für Quellen mit Zugangsdaten oder
 Limit gesperrt; test und dev belegen keinen Platz eines Zugangs. Erlaubt bleiben Multicast und Quellen ohne
-Zugangsdaten. Für die Vorführung einer Stufe auf dev (Schritt c) öffnet nur der Schalter der Umgebung
-`SLOUCHCAT_SANDBOX_LIVE=receive` den Empfang. Er wird für die Vorführung gesetzt und danach wieder entfernt;
-solange er gesetzt ist, können dev und produktiv zusammen das Limit überschreiten, und Marco weiss das. Auf
-test bleibt der Empfang für Zugänge gesperrt; die Abnahme eines Kandidaten auf test prüft dort Update,
-Verwaltung, Multicast und Quellen ohne Zugangsdaten.
+Zugangsdaten. Für die Vorführung einer Stufe auf dev (Schritt c) und für Marcos
+Abnahme eines Kandidaten auf test öffnet nur der Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` den
+Empfang (`11` S-50, `02` B-5, zur Bestätigung). Er wird dafür gesetzt und danach wieder entfernt; solange er
+gesetzt ist, kann diese Instanz zusammen mit produktiv das Limit überschreiten, und Marco weiss das. Ohne
+den Schalter prüft die Abnahme auf test Update, Verwaltung, Multicast und Quellen ohne Zugangsdaten.
 
 ## 2. Die Stufen
 
@@ -78,7 +78,7 @@ nachgeführt, bevor Stufe 1 beginnt.
 | Bereich | Inhalt |
 |---|---|
 | Quellen | M3U-Datei und -Adresse, einzelne Adresse, Xtream, Multicast UDP und RTP, einfache HLS-Quellen als Kette |
-| Server | Katalog, Empfänger, Ring, Abgabe, vier Zustände, Bruchregel und Wiederverbinden (R-02, `12` Abschnitt 2), Ersatzquelle, Platzzähler je Zugang mit Übergabe (R-03, `04` Abschnitt 3.5), Warmhalter mit Verbindungsbremse (R-08, `05` Abschnitt 2.2), Netzschutz mit freigegebenen Zielen, Hauptschalter |
+| Server | Katalog, Empfänger, Ring, Abgabe, vier Zustände, Bruchregel und Wiederverbinden (R-02, `12` Abschnitt 2), Ersatzquelle, Platzzähler je Zugang mit Übergabe (R-03, `04` Abschnitt 3.5), Warmhalter mit Verbindungsbremse (R-08, `05` Abschnitt 2.2), Netzschutz mit freigegebenen Zielen, Hauptschalter, Direktweg für die Apps mit seinen Grenzen (LTV-003, `04` Abschnitt 7, `11` S-06) |
 | Wiedergabe | Vollbild mit Senderleiste und Schnellliste, Kanal hoch und runter, Ziffern, «letzter Sender», Tonspurwahl (F-1), DVB-Untertitel in den Apps (F-2), Zielvorrat mit Regelschleife (R-01, `05` Abschnitt 5), Zeitmarken t0 bis t4 |
 | Liste | einfache Senderliste: Gruppen, Nummer, Logo, Name; ohne Programm, ohne Favoriten |
 | Verwaltung | Assistent in vier Schritten, Quellen, Sender (zusammenlegen, trennen, ordnen, ausblenden), Schalter «Live-TV» je Profil, Diagnose-Grundseite (Zustand, Quelle, Zuschauer, Plätze, Zeit bis Bild) |

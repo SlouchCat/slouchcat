@@ -8,8 +8,8 @@ die einzige Stelle, die den Ablauf einer Störung festlegt; die anderen Papiere 
 
 | Art | Merkmal | Antwort |
 |---|---|---|
-| Kurz | Daten bleiben bis 3 s aus; einzelne Paketverluste | Niemand merkt mehr als ein stehendes Bild. Der Server verbindet neu. |
-| Anhaltend | Quelle über 3 s weg oder antwortet mit Fehler | Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
+| Kurz | Daten bleiben bis 2 s aus; einzelne Paketverluste | Niemand merkt mehr als ein stehendes Bild. Der Server wartet. |
+| Anhaltend | Quelle über 2 s weg oder antwortet mit Fehler | Bruch nach Abschnitt 2: neuer Abruf, Neuverbinden, nach 3 s Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
 | Unverträglich | Format, das das Gerät nicht dekodiert; Quelle, die kein MPEG-TS und kein HLS liefert; verschlüsselt, mehrere Programme, Pakete zu 192 oder 204 Byte | Sender ist auf diesem Gerät als nicht verfügbar markiert oder im Assistenten abgewiesen. Kein Versuch beim Schauen. |
 
 ## 2. Ablauf bei einer Störung
@@ -31,12 +31,19 @@ Als Daten zählen TS-Pakete der PIDs des Programms. Leerpakete der Quelle (PID `
 | 3 s | wechselt auf die nächste Quelle des Senders, falls vorhanden | |
 | Daten wieder da | PAT, PMT und Schub ab dem Startbild an alle wartenden Abrufe | zeigt das Bild; keine Meldung |
 | 10 s ohne Bild | versucht weiter | Meldung «Sender im Moment nicht erreichbar», mit «Anderen Sender wählen»; die Senderliste bleibt bedienbar |
-| 15 s ohne ein Byte auf einem Abruf | | der Wächter im Gerät bricht den Abruf ab und stellt ihn neu; der Spieler hängt nie |
+| 15 s ohne ein Byte auf einem Abruf | | der Wächter im Gerät bricht den Abruf ab und stellt ihn sofort neu, auch wenn der Server ihn nur offen hält; der Spieler hängt nie |
 | 5 min `gestört` | beendet den Empfänger und gibt den Platz frei; wartende Abrufe enden mit `503 live_source_down` | bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder |
 
 Dazu gilt:
 
-- Ein gestörter Sender ohne wartenden Abruf endet nach dem Nachlauf von 60 s.
+- Der Wächter greift auch bei einem Abruf, den der Server offen hält (gestörter Sender, kalter Start einer
+  langsamen Quelle). Das Gerät stellt dann alle 15 s einen neuen Abruf. Das kostet nichts: Ein wartender
+  Abruf belegt keinen eigenen Platz; den Platz hält der Empfänger des Senders, und der neue Abruf tritt
+  demselben Empfänger bei.
+- Die 5 Minuten zählt der Server je Sender ab dem Wechsel auf `gestört`, nicht je Abruf. Ein neu gestellter
+  Abruf setzt sie nicht zurück; erst ein Vollbild im Ring beendet die Störung.
+- Ein gestörter Sender ohne wartenden Abruf endet nach dem Nachlauf von 60 s. Die Lücke zwischen dem
+  abgebrochenen und dem neuen Abruf des Wächters liegt weit darunter.
 - Scheitert ein Abruf an Netz oder Server (kein `200`, Verbindung weg), stellt das Gerät ihn neu: sofort,
   nach 1, 2, 5 s, dann alle 5 s. `404`, `403` und `409` wiederholt es nicht.
 - Auf der Ersatzquelle bleibt der Sender, bis sie ausfällt oder der Empfänger endet (`04` Abschnitt 4).

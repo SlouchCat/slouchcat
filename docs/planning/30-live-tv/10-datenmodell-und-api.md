@@ -130,7 +130,7 @@ Antwort, stellt das Gerät sofort einen neuen Abruf (`12` Abschnitt 2).
 | Sender | 1 | `GET /admin/live/channels` · `PUT /admin/live/channels/{id}` · `POST /admin/live/channels/bulk` (ein- und ausblenden, Gruppe, löschen) · `PUT /admin/live/channels/order` · `POST /admin/live/channels/merge` · `POST /admin/live/channels/{id}/split` · `PUT /admin/live/channels/{id}/sources` (Reihenfolge) · `GET /admin/live/merge-suggestions` · `POST /admin/live/merge-suggestions` (bestätigen, ablehnen) |
 | Gruppen | 1 | `GET`, `POST /admin/live/groups` · `PUT`, `DELETE /admin/live/groups/{id}` |
 | Rechte | 1 | `GET`, `PUT /admin/live/access/{profileId}` (Schalter; ab Stufe 2 Gruppen) |
-| Diagnose | 1 | `GET /admin/live/diag` (Zustand je Sender, Plätze, Zähler) · `GET /admin/live/diag/channels/{id}` (letzte Fehler, Zeitmarken) |
+| Diagnose | 1 | `GET /admin/live/diag` (Zustand je Sender, Plätze, Zähler) · `GET /admin/live/diag/channels/{id}` (Quelle, Zuschauer, Zeitmarken und Zeit bis Bild; ab Stufe 4 dazu Bitrate, Paketfehler, letzte Fehler und Verlauf) |
 | Programm | 2 | `GET`, `POST /admin/live/epg/sources` · `PUT`, `DELETE …/{id}` · `POST …/{id}/refresh` · `GET /admin/live/epg/mapping` (offene Vorschläge) · `POST /admin/live/epg/mapping` (bestätigen, ablehnen, von Hand setzen) · `GET /admin/live/epg/channels` (Suche in den Sendern der Programmquellen) |
 
 Ein **Entwurf** des Assistenten liegt nur im Arbeitsspeicher des Servers, gehört der Sitzung, die ihn

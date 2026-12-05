@@ -183,7 +183,7 @@ erhalten. Stufe 0 probiert den Zusatz auf dev aus.
 | B5 | `04` 3 nennt die Pakete `live/guard`, `live/draft`, `live/iface`, `live/logo`; der Warmhalter liegt in `live/hub` |
 | B7 | `15` bekommt einen Abschnitt «Was Fire TV und eine iOS-App später bräuchten» |
 | B8 | Nutzungsbedingungen in `11` 3; Energie und schwankende Bandbreite in `12`; Hotspot in `06` |
-| B9 | Sequenzdiagramme: Beitritt zu geteiltem Empfang und kalter Start (`04`), Störung mit Ersatzquelle (`12`), voller Zugang (`04`), Assistent (`09`) |
+| B9 | Sequenzdiagramme: Beitritt zu geteiltem Empfang (`04`), kalter Start (`05` Abschnitt 4), Störung mit Ersatzquelle (`12`), voller Zugang (`04`), Assistent (`09`) |
 | B10 | Senderlisten: Job `live.sources.refresh`, täglich zwischen 03:30 und 04:30 Ortszeit des Servers |
 | C1 bis C6 | Verweise berichtigt; `02` bekommt Abschnitt 4 |
 
@@ -227,3 +227,20 @@ Das Produkt kennt ein tägliches Schauzeit-Limit je Profil (K-5), keine erlaubte
 nannte fälschlich die Tageszeit. In allen Papieren heisst es neu: Das tägliche Schauzeit-Limit gilt, und
 Live-Minuten zählen darauf (`11` S-25). Antwort bei erreichtem Limit: die bestehende
 `403 watch_limit_reached`.
+
+## R-16 Gegenprüfung von Fassung 2 (Prüfung 5)
+
+Eine unabhängige Gegenprüfung hat Fassung 2 gegen R-01 bis R-15 gelesen
+(`pruefung-5-gegenpruefung.md`): 1 hoher, 15 mittlere und 9 niedrige Befunde. Alle sind behoben. Wo die
+Prüfung eine Wahl offen liess, gilt:
+
+| Befund | Beschluss |
+|---|---|
+| 2-1 | Der Schalter `SLOUCHCAT_SANDBOX_LIVE=receive` öffnet den Empfang für die Vorführung auf dev und für die Abnahme auf test. `15` Abschnitt 1, `03` NA-022 und `14` AK-1-19 folgen `11` S-50 und `02` B-5. Ohne ihn liesse sich ein Kandidat mit einem Zugang nicht abnehmen. Marco bestätigt B-5. |
+| 1-2 | Der Wächter greift auch bei einem Abruf, den der Server nur offen hält: Das Gerät stellt alle 15 s neu. Ein wartender Abruf belegt keinen eigenen Platz. Die 5 Minuten zählt der Server je Sender ab `gestört`, nicht je Abruf (`12` Abschnitt 2). |
+| 2-3 | Der Direktweg gehört zu Stufe 1 (`15`) und hat das Kriterium AK-1-22 (`14`). |
+| 2-5 | Die Operation `GET /admin/live/diag/channels/{id}` gibt es ab Stufe 1 mit Quelle, Zuschauern, Zeitmarken und Zeit bis Bild; Bitrate, Paketfehler, letzte Fehler und Verlauf kommen in Stufe 4 dazu. |
+| 2-6 | Die Belege in `13` Abschnitt 3 heissen neu Q-1 bis Q-31, damit sie nicht mit B-1 ff. in `02` verwechselt werden. |
+| 1-7 | Marcos Wortlaut von LTV-013 bleibt; der Hinweis «Zu LTV-013» darunter und B-4 berichtigen ihn. |
+| 3-3, 3-9 | In B-1 und B-10 von `02` ergänzt. |
+| 3-4 bis 3-8 | Neue Punkte B-19 bis B-23 in `02` Abschnitt 4.1, zur Bestätigung durch Marco. |

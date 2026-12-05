@@ -256,8 +256,9 @@ stateDiagram-v2
 «Warm» und «läuft» sind kein eigener Zustand: `empfängt` mit null oder mit mindestens einem Zuschauer.
 
 **Störung.** Wird ein Sender `gestört`, schliesst der `hub` die Antworten aller seiner Zuschauer (Bruch) und
-verbindet die Quelle neu: sofort, dann nach 1, 2 und 5 Sekunden, danach alle 5 Sekunden. Nach 3 Sekunden
-wechselt er auf die nächste Quelle des Senders, falls es eine gibt (F-3). Die Geräte stellen sofort einen
+verbindet die Quelle neu: sofort, dann nach 1, 2 und 5 Sekunden, danach alle 5 Sekunden. 3 Sekunden nach
+dem letzten Nutzpaket wechselt er auf die nächste Quelle des Senders, falls es eine gibt (F-3; Zeitleiste
+in `12` Abschnitt 2). Die Geräte stellen sofort einen
 neuen Abruf; der Server hält ihn offen wie bei einem kalten Start und sendet PAT, PMT und Schub, sobald
 wieder ein Vollbild im Ring steht. Nach 5 Minuten endet der Empfänger, und wartende Abrufe enden mit
 `503 live_source_down`. Die ganze Zeitleiste für Server und Gerät steht in `12` Abschnitt 2; sie ist die

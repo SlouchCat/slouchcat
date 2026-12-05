@@ -145,9 +145,9 @@ in Stufe 0 an echten Zugängen geprüft.
 - **Limit:** `max_connections` füllt das Limit des Zugangs vor; die Verwaltung kann es übersteuern (LTV-008).
   Der Server liest `user_info` beim Import und bei jeder Aktualisierung. Nie vor einem Senderwechsel: Der
   Platzzähler im Server entscheidet (`04` Abschnitt 3.5).
-- **Karenz** (R-03): Vorgabe 0 s. Der Server verbindet nach einem geschlossenen Strom sofort neu. Weist der
-  Anbieter die neue Verbindung ab, wartet der Server die Karenz des Zugangs (Vorgabe 2 s; Stufe 0 misst sie je
-  Anbieter) und versucht es genau einmal neu.
+- **Karenz** (R-03): Der Server wartet nie vorsorglich; nach einem geschlossenen Strom verbindet er sofort
+  neu. Nur wenn der Anbieter die neue Verbindung abweist, wartet der Server die Karenz des Zugangs
+  (`grace_ms`, Vorgabe 2 s; Stufe 0 misst sie je Anbieter) und versucht es genau einmal neu.
 - **Wirksames Limit:** Es sinkt nie unter 1 und nicht bei einer einzelnen Abweisung, sondern erst nach drei
   Abweisungen in zehn Minuten, dann um 1. Die nächste erfolgreiche Abfrage von `user_info` setzt es zurück.
 - **Zählweise der Anbieter:** nicht belegt. Offen sind die wirkliche Karenz, das Verhalten bei
