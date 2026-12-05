@@ -15,12 +15,13 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
 - **Trägt nicht oder nur teilweise:** mpegts.js als Umpacker (eigener Umpacker gewählt), H.264 mit
   offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton,
   Videoverkehr über den Proxy des Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
-- **24 Befunde gegen das Konzept** (K-1 bis K-24, Abschnitt 8 des Berichts): gemeldet, nicht
-  eingearbeitet.
+- **25 Befunde gegen das Konzept** (K-1 bis K-25, Abschnitt 8 des Berichts): gemeldet, nicht
+  eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.
 - **Gebraucht von Marco** (Abschnitt 10 des Berichts): die echten Quellen; TV-Box, Handy und Safari;
   die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19; die Freigabe für
-  emsdk. Dazu drei Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
-  nach einem Bruch mit neuem Inhalt (K-1), Jurist für die Lizenzfragen (A-22).
+  emsdk. Dazu vier Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
+  nach einem Bruch mit neuem Inhalt (K-1), Jurist für die Lizenzfragen (A-22), und die Befunde K-8,
+  K-22 und K-23, die bestätigte Festlegungen berühren (Tempo, Ton nach Bild).
 
 ## Live-TV, zweiter Anlauf: Konzept 30 freigegeben, Stufe 0 begonnen (5. Dezember 2026)
 
