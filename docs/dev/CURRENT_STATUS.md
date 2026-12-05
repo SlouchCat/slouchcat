@@ -1,5 +1,28 @@
 # Aktueller Stand
 
+## Live-TV, Stufe 0: Zwischenbericht der Messung (5. Dezember 2026)
+
+Zweig `claude/k30-stufe-0-bericht` (nur Dokumente). `docs/perf/live-tv-stufe-0.md` ist ein
+**Zwischenbericht, nicht der Abschluss der Stufe 0**: gemessen ist, was ohne Marcos Quellen und Geräte
+geht (künstliche Quellen, Chromium und Firefox auf dem Rechner, zwei Android-Emulatoren). Die
+Abnahmekriterien AK-0-1 bis AK-0-5 sind nicht erfüllt, **das Tor nach Stufe 0 (LTV-019) bleibt zu**,
+Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
+`claude/k30-stufe-0-messung`, `-web` und `-android` liegen nur lokal und werden nie gemergt.
+
+- **Trägt am Aufbau:** Server (Ring, Vollbild-Erkennung, Schub, Bruchregel, 18 warme Sender),
+  Media3-Kette mit FFmpeg-Ton am Emulator, Browser-Kette in Chromium, Leser für Programmdaten,
+  Host-Netz-Zusatz mit Update.
+- **Trägt nicht oder nur teilweise:** mpegts.js als Umpacker (eigener Umpacker gewählt), H.264 mit
+  offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton,
+  Videoverkehr über den Proxy des Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
+- **25 Befunde gegen das Konzept** (K-1 bis K-25, Abschnitt 8 des Berichts): gemeldet, nicht
+  eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.
+- **Gebraucht von Marco** (Abschnitt 10 des Berichts): die echten Quellen; TV-Box, Handy und Safari;
+  die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19; die Freigabe für
+  emsdk. Dazu vier Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
+  nach einem Bruch mit neuem Inhalt (K-1), Jurist für die Lizenzfragen (A-22), und die Befunde K-8,
+  K-22 und K-23, die bestätigte Festlegungen berühren (Tempo, Ton nach Bild).
+
 ## Live-TV, zweiter Anlauf: Konzept 30 freigegeben, Stufe 0 begonnen (5. Dezember 2026)
 
 Zweig `claude/k30-freigabe` (nur Dokumente). Marco hat Konzept 30 (`docs/planning/30-live-tv/`,
