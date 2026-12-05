@@ -1,17 +1,20 @@
 # Konzept 30: Live-TV (Neukonzeption)
 
-**Stand:** 5. Dezember 2026, Fassung 2, Konzeptphase. Das Interview ist abgeschlossen (23 Entscheide). Drei
+**Stand:** 5. Dezember 2026, Fassung 2, **freigegeben am 5. Dezember 2026** (Frage 39 im
+Entscheidungsprotokoll, ADR 0058). Das Interview ist abgeschlossen (23 Entscheide). Drei
 unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Eine
-Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Nichts ist
-freigegeben, nichts wird gebaut.
+Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Stufe 0 (Messung, kein Produktcode)
+läuft; Stufen 1 bis 4 je erst nach dem Tor der Stufe davor (`15-stufen.md`).
 
 Marco hat die 23 Festlegungen des Koordinators, die einen Entscheid berühren (B-1 bis B-23), am 5. Dezember
 2026 gesammelt bestätigt (LTV-023).
 
-**Offen bei Marco:** das Konzept freigeben und die echten Quellen für Stufe 0 nennen.
+**Offen bei Marco:** die echten Quellen und die Geräte für Stufe 0 (TV-Box, Handy, iPhone mit Safari, Messung
+mit der Kamera gegen VLC).
 
 Live-TV wird von null neu konzipiert. Das frühere Konzept 28 und sein Bau sind zurückgerollt und binden nichts.
-Bis Marco dieses Konzept ausdrücklich freigibt, bleibt Live-TV ein Nicht-Ziel (CLAUDE.md, Regel 11).
+Live-TV ist seit der Freigabe im Umfang dieses Konzepts und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr
+(CLAUDE.md, Regel 11).
 
 Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC ist die Referenz.
 

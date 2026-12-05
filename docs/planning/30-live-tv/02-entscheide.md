@@ -159,4 +159,6 @@ Alle Zahlen darin sind Vorgaben, bis Stufe 0 misst; LTV-019 gibt Marco das letzt
 ### 4.3 Was noch offen bleibt
 
 - Die echten Quellen für Stufe 0 (Marco: «welche ich dir danach gebe»).
-- Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.
+- ~~Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.~~ Erteilt am
+  5. Dezember 2026, Marcos Worte: «Konzept freigegeben. Bitte entwickle autonom ohne mich.» und «mache alles
+  100% autonom» (Frage 39 im Entscheidungsprotokoll).
