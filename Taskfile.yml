@@ -192,13 +192,15 @@ tasks:
       - task: ci:e2e:parallel
 
   # The parts `task ci` is made of, each one a CI job. Not to be confused with `server:ci` and
-  # `web:ci`, which are the older per-area shortcuts and also run `server:vuln` (network).
+  # `web:ci`, which are the older per-area shortcuts. server:vuln needs network access for the
+  # vulnerability database (security review of stage 1a, S8).
   ci:server:
-    desc: The server half of `task ci` (CI job "server"); needs ffmpeg and the test media
+    desc: The server half of `task ci` (CI jobs "server"); needs ffmpeg, the test media and network for server:vuln
     cmds:
       - task: server:gen
       - task: server:gen:check
       - task: server:lint
+      - task: server:vuln
       - task: server:test
 
   # The second Go module (concept 27 section 5.7): both relay services, their check programs and

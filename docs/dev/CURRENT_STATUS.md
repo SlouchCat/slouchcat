@@ -16,13 +16,21 @@ Frage 37 und ADR 0046 gibt es nicht mehr.
   eine Änderung ohne Live-TV aus der Zwischenzeit.
 - **Versionsstellen** auf 1.57.0 (`deploy/`); der Vertrag ist wieder 1.45.0, der eingefrorene
   Vertragsstand der Apps bleibt `v1.45.0`. Die Nummern 1.46 bis 1.56 bleiben verbraucht.
-- **Nach dem Merge** (auf Marcos Wort, in dieser Reihenfolge): Tags und GitHub-Releases v1.46.0 bis
-  v1.56.0 (mit v1.54.1), `candidate`, `app-v1.1.0` und `tv-v1.1.0` löschen; die Images dieser
-  Kandidaten in GHCR löscht Marco (kein `packages`-Recht); PR #270 schliessen; die Zweige
-  `claude/live-tv-*`, `release-1.46.0`, `release-1.54.1`, `apps-1.1.0` und ihre Worktrees löschen;
-  dev (CT 192) mit `scripts/env/dev-deploy.sh main --replace` auf `main` setzen (die Daten von dev,
-  darunter die Quelle von Init7, gehen verloren; von Marco in Kauf genommen). **«latest» bleibt
-  1.45.1**, produktiv (CT 190) ist nicht betroffen.
+- **Gemergt und aufgeräumt am 5. Dezember 2026** (Marcos Wort «Ja, mergen»): PR #271, Merge
+  `914105993`, CI-Lauf 47527104063 grün. Danach in dieser Reihenfolge: Tags und GitHub-Releases
+  v1.46.0 bis v1.56.0 (mit v1.54.1), `candidate`, `app-v1.1.0` und `tv-v1.1.0` gelöscht
+  (`gh release delete --cleanup-tag`); PR #270 geschlossen; die Zweige `claude/live-tv-*`,
+  `claude/release-1.46.0`, `claude/release-1.54.1`, `claude/apps-1.1.0` lokal und auf GitHub samt
+  Worktrees gelöscht. **«latest» ist weiter 1.45.1**, produktiv (CT 190) nicht betroffen. **Offen bei
+  Marco:** die Images dieser Kandidaten in GHCR löschen (die Sitzung hat kein `packages`-Recht).
+- **Nachzug (Zweig `claude/rueckroll-nachzug`):** Drei Änderungen ohne Live-TV steckten in Live-TV-PRs
+  und fehlten nach dem Rückroll: `scripts/env/dev-deploy.sh` liest einen leeren Update-Kanal als
+  keinen Kanal (sonst bricht jedes Einspielen auf dev bei Riegel (c) ab, so geschehen beim ersten
+  Versuch, dev auf `main` zu setzen); Go 1.27.4 wegen GO-2026-6859; `govulncheck` aus `go.mod` in
+  der CI und kin-openapi 0.148.0. Alles andere aus den 18 Merges gehört zu Live-TV und bleibt weg.
+- **dev (CT 192):** nach dem Merge des Nachzugs mit `scripts/env/dev-deploy.sh main --replace` auf
+  `main` gesetzt (die Daten von dev, darunter die Quelle von Init7, sind weg; von Marco in Kauf
+  genommen).
 - **Belege:** `task ci` auf dem Zweig (im Pull Request).
 
 ## Konzept 29 Stufe 3: ein Tag ist ein Kandidat, «latest» setzt die Freigabe (29. November 2026)

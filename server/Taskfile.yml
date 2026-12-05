@@ -214,10 +214,13 @@ tasks:
         vars:
           CLI_ARGS: '-devices {{.CLI_ARGS}}'
 
+  # govulncheck in the version of server/go.mod (tool), not @latest: the same check locally and in
+  # CI (security review of stage 1a, S8). It needs network access for the vulnerability database
+  # (vuln.go.dev); the standard library counts in the version of the Go that runs it.
   vuln:
-    desc: Check dependencies for known vulnerabilities (needs network access)
+    desc: Check dependencies and the standard library for known vulnerabilities (needs network access)
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - go tool govulncheck ./...
 
   ci:
     desc: Everything CI runs for the server, in order

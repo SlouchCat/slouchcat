@@ -260,6 +260,12 @@ config_refused 5d '.services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME = "Te
 config_refused 5e '.services.slouchcat.image = "ghcr.io/slouchcat/slouchcat:1.45.0"' 'shows the image ghcr.io/slouchcat/slouchcat:1.45.0'
 config_refused 5f '.services.updater = {image: "x"}' 'shows an updater service on dev'
 config_refused 5g '.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL = "candidate"' 'update channel candidate on dev'
+# Since 1.45.1 compose.yaml passes the channel through as ${SLOUCHCAT_UPDATE_CHANNEL:-}: on dev,
+# whose .env has none, the server sees an empty value. That is no channel.
+fresh
+printf '%s\n' '.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL = ""' >"$FAKE_DIR/config_jq"
+run claude/feature-a
+[ "$RC" = 0 ] && pass "5j an empty update channel is no channel" || fail "5j exit $RC" "$OUT"
 config_refused 5h '.services.slouchcat.volumes[0].read_only = false' '/media writable'
 config_refused 5i '.services.slouchcat.volumes += [{type: "bind", source: "/srv/media/nas/x", target: "/media/nas/x"}]' 'mounts more below /media'
 fresh
