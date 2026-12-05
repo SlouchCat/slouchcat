@@ -148,3 +148,40 @@ Diese Werte fehlen und entscheiden über Ziele in Zahlen:
 2. Umschaltzeit von VLC an denselben Quellen, als Referenz.
 3. Beitrittszeit einer Multicast-Gruppe im Container.
 4. Verhalten der Xtream-Anbieter bei einer zweiten Verbindung.
+
+## 9. Nachprüfung Android-Spieler (5.12.2026, belegt an abgerufenen Quellen)
+
+| Punkt | Befund |
+|---|---|
+| Media3 `decoder-ffmpeg` | nur Ton (`FfmpegAudioRenderer`): AC-3, E-AC-3, MP2/MP3. Kein fertiges Paket; die App baut es selbst mit dem NDK |
+| MPEG-2-Bild in Software | kein Modul in Media3 |
+| Android CDD 17, Fernseher | MPEG-2 Pflicht, samt Deinterlacing für MPEG-2; H.264 und HEVC Pflicht |
+| Android CDD 17, Handy | H.264 und HEVC Pflicht; MPEG-2 nicht |
+| AC-3, E-AC-3 in der CDD | weder für Fernseher noch für Handys Pflicht |
+| Deinterlacing in Media3 | keines gefunden; H.264 mit Zeilensprung hängt vom Decoder des Geräts ab (Bericht über Bildverluste bei 1080i) |
+| Startpuffer Media3 | Vorgabe 1000 ms, nach Stocken 2000 ms; einstellbar. Kein dokumentierter Schalter «erstes Bild vor dem Schwellwert» |
+| Decoder behalten | `DecoderReuseEvaluation` gibt es; über Senderwechsel mit anderer Bildrate sind Störungen gemeldet |
+| Vorladen in Media3 | `DefaultPreloadManager` ist als instabil markiert |
+| libVLC für Android | 3.7.8 vom 23.11.2026, LGPL 2.1. Die Java-Schnittstelle kennt Adresse und Dateideskriptor, keinen eigenen Eingang per Rückruf |
+| VLC-Vorgaben (Fassung 4) | `network-caching` 1000 ms, `live-caching` 300 ms |
+| Spieler bekannter IPTV-Apps | nicht belegbar |
+
+## 10. Nachprüfung Browser (5.12.2026, belegt an abgerufenen Quellen)
+
+| Punkt | Befund |
+|---|---|
+| WebCodecs Bild | Chrome und Edge 94, Firefox 130 (nicht Android), Safari 16.4 |
+| WebCodecs Ton | Safari erst ab 26 |
+| WebCodecs braucht HTTPS | ja; ein Server mit blankem HTTP im Heimnetz bekommt es nicht |
+| WebCodecs-Formate | kein MPEG-2-Bild, kein MP2, kein AC-3, kein E-AC-3 im Register |
+| Zeilensprung in WebCodecs | Chrome hat erst in 144 einen Fehler mit Hardware-Decodern behoben; Firefox und Safari offen |
+| AC-3 in Chrome | nein (Schalter ab Werk aus) |
+| mpegts.js | 1.8.2 vom 14.8.2026, gepflegt. Packt AC-3 um, prüft aber nicht, ob der Browser es kann: Fehler statt Bild ohne Ton |
+| Fertige Bibliothek mit allen Formaten | keine. libmedia (LGPL-3.0) kommt am nächsten: AC-3, E-AC-3 und MPEG-2 in WASM, MP2 nicht genannt |
+| Vorbild für «Bild über MSE, Ton über WASM» | Web-Spieler von rtp2httpd (GPL-2.0): MP2 in WASM, Takt aus dem `AudioContext` mit Driftregelung |
+| Speicher für die Pause | MSE fasst 100 bis 290 MB Bild; 30 bis 60 Minuten brauchen 1,8 bis 6,75 GB, also OPFS |
+| OPFS | Chrome 102, Firefox 111, Safari 15.2, nur im Worker; Kontingent bis rund 60 % der Platte |
+| Netzart im Browser | nur Chrome auf Android meldet sie; Firefox und Safari nichts |
+| iPhone | MSE nur als `ManagedMediaSource` ab iOS 17.1 |
+
+Für keinen der Wege gibt es eine veröffentlichte Messung der Umschaltzeit.
