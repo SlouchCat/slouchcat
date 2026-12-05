@@ -1,6 +1,6 @@
 # 02 Vorgaben, Entscheide und offene Fragen
 
-**Stand:** 5. Dezember 2026. Das Interview läuft; es gibt eine Frage auf einmal.
+**Stand:** 5. Dezember 2026. Das Interview zu den Grundlagen ist abgeschlossen: 22 Entscheide, alle von Marco.
 
 ## 1. Vorgaben aus dem Auftrag
 
@@ -51,24 +51,38 @@ Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
 | LTV-016 | Einrichtungsassistent | **A: Ein Feld, dann Automatik; vier Schritte.** (1) Quelle: ein Feld für Adresse oder Datei; der Server erkennt M3U, Xtream, einzelnen Strom und Multicast selbst. (2) Prüfung von selbst: Erreichbarkeit, Protokoll, Zahl der Sender und Gruppen, Stichprobe der Bild- und Tonformate mit Spielbarkeit je Gerät, Programmdaten gefunden und zugeordnet, Limit gelesen, bei Multicast Host-Netz und Netzwerkkarte; Ergebnis als kurze Liste in Grün, Gelb mit Lösung, Rot. (3) Sender: Gruppen wählen, Vorschläge zum Zusammenlegen gesammelt bestätigen, bei Multicast die Ziele bestätigen. (4) Testbild und Speichern. «Erweitert» ist zugeklappt: Limit, Weg, Warmhalten, Kopfzeilen, Programmquellen. Gespeichert wird erst am Schluss; Abbrechen hinterlässt nichts. Verworfen: acht bis zehn Einzelschritte (B), ein Formular ohne Assistent (C). | 5.12.2026 |
 | LTV-017 | Formate, die ein Gerät nicht spielen kann | **A: Keine Umwandlung in der ersten Fassung.** FFmpeg kommt in Live-TV nicht vor. Der Server kennt aus der Prüfung die Formate jedes Senders; jedes Gerät meldet, was es dekodieren kann. Nicht spielbare Sender sind auf dem Gerät als «auf diesem Gerät nicht verfügbar» markiert und werden beim Durchschalten übersprungen. Zeilensprung wird durchgereicht, wie er ist. Die Verwaltung sieht je Sender, auf welchen Geräten er spielt. Die Umwandlung beschreibt das Konzept als spätere Stufe; über ihren Bau entscheiden die Formate der echten Quellen. In Kauf genommen: einzelne Sender fehlen im Browser und allenfalls am Handy; Kammstreifen auf manchen Geräten. Verworfen: Umwandlung als Ausnahme von Anfang an (B), erst Quellen prüfen (C). | 5.12.2026 |
 | LTV-018 | HLS-Quellen | **A: Ketten, wo es geht; sonst HLS durchreichen.** HLS mit MPEG-TS-Segmenten und Ton im selben Strom: der Server holt Liste und Segmente einmal, wählt die beste Qualität und hängt die Segmente in den Ring; für das Gerät ein Sender wie jeder andere. Alles andere (fMP4, getrennte Tonspuren): der Server holt Liste und Segmente einmal für alle, schreibt die Liste um und reicht HLS durch; das Gerät spielt mit seinem vorhandenen HLS-Spieler. AES-128 löst der Server. Geteilter Empfang und Limit gelten für beide Wege. Der Assistent zeigt den Weg je Quelle. Bei Xtream nimmt der Server immer MPEG-TS. In Kauf genommen: zwei Wege im Gerät; durchgereichte HLS-Sender wechseln langsamer und brauchen für die Pause eine eigene Lösung. Verworfen: nur ketten (B), HLS immer durchreichen (C). | 5.12.2026 |
+| LTV-019 | Ziele in Zahlen und Messung | **A: Messstufe vor dem Bau, danach Tor je Stufe.** Vorläufige Ziele im Heimnetz, an allen drei Geräten: warmer Sender Bild in 0,3 s (95 % unter 0,5 s), Ton höchstens 0,2 s danach; kalter Sender höchstens 0,3 s langsamer als VLC am selben Sender; Wiederverbindung nach Abriss in 3 s; vier Stunden ohne Unterbruch an stabiler Quelle. Die Zahlen sind Schätzungen. Stufe 0 (nach Freigabe des Konzepts, vor dem Produktbau) erhebt Formate, Vollbildabstand und Tonformate der echten Quellen, misst VLC als Referenz je Gerät und misst mit einem Wegwerf-Aufbau die Kette Ring, Media3, MSE. Danach gibt Marco die endgültigen Ziele frei. Jede Stufe wird nur abgenommen, wenn die Messung an den echten Geräten im Ziel liegt; eine selbsttätige Messung mit künstlicher Quelle läuft in der CI; Messwerte stehen in `docs/perf`. Verworfen: bauen, dann messen (B), nur Vergleich mit VLC (C). | 5.12.2026 |
+| LTV-020 | Geräte ausserhalb der drei | **A: Nur die drei.** Das Konzept gilt für Browser und PWA, Android-Handy-App und Android-TV-App (auch Google TV). iPhone und iPad erreichen Live-TV über den Browser, soweit Safari es kann (ab iOS 17.1). Fire TV und eine iOS-App bleiben Nicht-Ziele; das Konzept hält fest, was für sie später nötig wäre. Verworfen: Fire TV als viertes Gerät (B), später entscheiden (C). | 5.12.2026 |
+| LTV-021 | Stufen | **A: Vier Stufen nach Funktion, je Stufe alle drei Geräte.** Stufe 0: Messung, kein Produktcode. Stufe 1 Kern: Quellen (M3U, einzelne Adresse, Xtream, Multicast, einfache HLS-Quellen), Ring, Durchreichen, Warmhalten, Limit, Ersatzquelle, Assistent, einfache Senderliste, Vollbild mit Senderleiste und Schnellliste, Schalter je Profil, Diagnose-Grundseite; Tor: Ziele für Wechsel und Stabilität erreicht. Stufe 2 Programm: Programmdaten, Zuordnungs-Assistent, «Jetzt» und «Danach», Programmraster, Favoriten, Gruppen je Profil. Stufe 3 Pause: Pause und Zeitversatz im Gerät. Stufe 4 Abrundung: HLS durchreichen, Diagnose-Ausbau, Untertitel, «Schaust du noch?». Jede Stufe endet mit Messung an echten Geräten, Vorführung auf dev und Marcos Abnahme, bevor die nächste beginnt. Verworfen: Gerät für Gerät (B), ein Wurf (C). | 5.12.2026 |
+| LTV-022 | Sammelbestätigung F-1 bis F-13 | **Alle wie vorgeschlagen.** Die dreizehn Festlegungen des Koordinators in Abschnitt 2.1 gelten als Marcos Entscheide. | 5.12.2026 |
 
-## 3. Noch offene Fragen
+### 2.1 Festlegungen F-1 bis F-13 (von Marco am 5.12.2026 gesammelt bestätigt, LTV-022)
 
-Reihenfolge und Zahl können sich im Interview ändern. Die Nummer bekommt eine Frage erst, wenn sie gestellt wird.
-
-| Frage | Hängt ab von |
+| Nr. | Festlegung |
 |---|---|
-| Programmdaten: Quellen, Aktualisierung, Zuordnung; EIT aus dem Strom | 012 |
-| Oberfläche: Senderliste, Jetzt und Danach, Programmraster; Favoriten und Reihenfolge je Profil | 012, 013 |
-| Assistent: Schritte und was er selbst erkennt | 010, 012 |
-| Formate, die ein Gerät nicht spielen kann (MPEG-2-Bild, Zeilensprung): Umwandlung im Server oder «hier nicht spielbar» | 006, 007; braucht die Formate der echten Quellen |
-| Tonspuren, Untertitel und Teletext | 006, 007 |
-| Fehlerbehandlung: Wiederverbinden, Ersatzquelle, was der Zuschauer sieht | 012 |
-| «Schaust du noch?» nach langer Zeit ohne Bedienung | 008 |
-| Getaktetes Netz: Erkennung, Schalter im Gerät, Pause im Mobilnetz | 004, 009 |
-| HLS-Quellen: wie der Server sie in den durchgereichten Strom bringt | 001 |
-| Ziele in Zahlen und Messung als Tor; Messaufbau vor dem Bau | 002, 006, 007 |
-| Geräte ausserhalb der drei: Fire TV, iPhone als App | 002 |
-| Diagnose für die Verwaltung | |
-| Umfang der ersten Fassung und Stufen | alle |
-| Regeln des Repos: neue Frage im Entscheidungsprotokoll, ADR, Regel 11 | alle |
+| F-1 | **Tonspuren:** Alle Tonspuren werden durchgereicht. Das Gerät wählt nach der Sprache des Profils. Die Wahl im Vollbild wird je Sender gemerkt. |
+| F-2 | **Untertitel:** DVB-Untertitel in den Apps ab Stufe 1. Browser und Teletext in Stufe 4, falls die Quellen sie führen (zeigt Stufe 0). |
+| F-3 | **Störung:** Das letzte Bild bleibt stehen. Der Server verbindet selbst neu. Nach 3 s nimmt er die Ersatzquelle, falls es eine gibt. Nach 10 s zeigt das Gerät «Sender im Moment nicht erreichbar»; der Versuch läuft weiter. Nach 15 s ohne Daten beendet ein Wächter den Abruf; kein hängender Spieler. |
+| F-4 | **«Schaust du noch?»:** nur bei Quellen mit Limit, nach 4 Stunden ohne Bedienung, 60 Sekunden Frist. |
+| F-5 | **Getaktetes Netz:** Zum Gerät fliesst immer nur der gewählte Sender; es gibt nichts zu erkennen. Pause im Mobilnetz lädt weiter und zeigt einmal einen Hinweis. |
+| F-6 | **Diagnose:** Seite mit Zustand je Sender (kalt, warm, läuft), Quelle, Bitrate, Paketfehler, Zuschauer, belegte Plätze, letzte Fehler, gemessene Zeit bis Bild. |
+| F-7 | **Sicherheit:** Zugangsdaten verschlüsselt, nie im Log. Geräte bekommen nur die Senderkennung, nie die Adresse der Quelle (Ausnahme Direktweg). Quellen im Heimnetz nur nach Bestätigung im Assistenten. Grössenschranken für Listen und Programmdaten. |
+| F-8 | **Direktweg:** nur in den Apps. Der Browser nimmt immer den Server. |
+| F-9 | **Ring:** zwei Vollbildabstände, mindestens 3 s, höchstens 16 MB je Sender, nur Arbeitsspeicher. Höchstens 12 warme Sender am Server ab Werk. |
+| F-10 | **Bild beim Wechsel:** Die Senderleiste erscheint sofort. Das alte Bild bleibt abgedunkelt stehen, bis das neue da ist. |
+| F-11 | **Quellen aktualisieren:** täglich und von Hand. Neue Sender gewählter Gruppen kommen dazu. Verschwundene werden ausgeblendet, nicht gelöscht. |
+| F-12 | **Protokolle:** HTTP, HTTPS, HLS, UDP und RTP (auch mit fester Absenderadresse). Nicht dabei: RTSP, SRT, RTMP. |
+| F-13 | **Repo:** neue Frage im Entscheidungsprotokoll, ein ADR, Regel 11 geändert bei Freigabe; eigene Tabellen nur unter `internal/live`; Log-Schwärzung erweitert. |
+
+Die Anmerkung in LTV-003 zum «kurzlebigen Token» ist in `04-architektur.md` Abschnitt 6 ausgeführt.
+
+## 3. Offene Punkte
+
+Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-022). Offen bleibt, was erst Stufe 0 misst:
+
+| Punkt | Wo es entschieden wird |
+|---|---|
+| Endgültige Ziele in Zahlen | Marcos Freigabe nach Stufe 0 (LTV-019) |
+| Umwandlung für MPEG-2-Bild und Zeilensprung | nach Stufe 0, anhand der Formate der echten Quellen (LTV-017) |
+| Untertitel im Browser und Teletext | nach Stufe 0 (F-2) |
+| Fire TV | Nicht-Ziel; bei Bedarf eine eigene Frage (LTV-020) |
