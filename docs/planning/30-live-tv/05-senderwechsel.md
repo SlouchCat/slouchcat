@@ -22,7 +22,8 @@ Schätzungen, bis Stufe 0 sie misst.
 
 ### 2.1 Welche Sender warm sind
 
-Je Zuschauer höchstens fünf Warmwünsche:
+Je Zuschauer höchstens fünf Warmwünsche gleichzeitig. Die letzte Zeile gilt nur, solange der Zuschauer noch
+keinen Strom hat; sobald er schaut, treten die ersten vier an ihre Stelle.
 
 | Wunsch | Auslöser |
 |---|---|

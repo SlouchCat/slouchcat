@@ -192,7 +192,7 @@ zu starten ausser einer Netzverbindung.
 | Auspacken | Media3 `TsExtractor` | eigener TS-Leser im Worker |
 | Bild | `MediaCodec` des Geräts | Umpacken nach fMP4, MSE, `video`-Element |
 | Ton, wenn das Gerät ihn kann | `MediaCodec` | fMP4 über MSE |
-| Ton sonst (AC-3, E-AC-3, MP2) | FFmpeg-Tondecoder in der App | WASM-Decoder, WebAudio |
+| Ton, wenn dem Gerät der Decoder fehlt (AC-3, E-AC-3, MP2) | FFmpeg-Tondecoder in der App | WASM-Decoder, WebAudio |
 | Pause | Ringdatei im Zwischenspeicher der App | Ringdatei in OPFS |
 
 Einzelheiten in `06-clients.md`.
@@ -205,6 +205,8 @@ Der Strom ist eine gewöhnliche `scoped`-Operation mit `x-clients: [app, tv]`.
   `fetch` holt und nicht über ein `video`-Element mit Adresse.
 - Es gibt deshalb **kein Token in der Adresse**. Nichts Geheimes steht in einer URL, also auch nicht in
   Logs eines Proxys.
+  **Festlegung des Koordinators:** F-7 nannte in der Frage an Marco ein «kurzlebiges Token». Die Sitzung
+  erfüllt denselben Zweck ohne Geheimnis in der Adresse und ohne Aufruf vor dem ersten Strom.
 - Der Handler prüft über `authorize`: gültige Sitzung, gewähltes Profil, Live-TV für das Profil eingeschaltet,
   Sender in den erlaubten Gruppen, erlaubte Tageszeit. Nicht erlaubt heisst 404.
 - Die Rechte eines Profils liegen im Arbeitsspeicher und werden bei jeder Änderung neu geladen. Der Abruf
