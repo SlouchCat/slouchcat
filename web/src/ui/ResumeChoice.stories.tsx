@@ -47,15 +47,3 @@ export const Listening: Story = {
     resumeLabel: 'Weiterhören ab 8:05',
   },
 };
-
-/** A live TV recording with a pre-roll (concept 28, LS-10): a third way, from the pre-roll on. */
-export const Recording: Story = {
-  tags: ['press:Tab+Enter'],
-  args: {
-    title: 'Testsendung Alpha',
-    body: 'Du hast diese Aufnahme angefangen.',
-    resumeLabel: 'Weiter ab 35:12',
-    restartLabel: 'Von vorne',
-    alternative: { label: 'Ab Aufnahmebeginn (mit Vorlauf)', onPress: () => undefined },
-  },
-};

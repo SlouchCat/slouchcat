@@ -66,9 +66,6 @@ enum class SlouchcatIcon(private val svg: String) {
     Link("""<path d="M10 14a4 4 0 0 0 6 0l3-3a4.200 4.200 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4.200 4.200 0 0 0 6 6l1-1"/>"""),
     Refresh("""<path d="M20 5v5h-5M4 19v-5h5M19 10a7.500 7.500 0 0 0-13-2.500M5 14a7.500 7.500 0 0 0 13 2.500"/>"""),
     Heart("""<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.400 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>"""),
-
-    /** The chosen heart (a favourite channel), filled like [BookmarkOn]. */
-    HeartOn("""<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.400 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z" fill="currentColor"/>"""),
     Share("""<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6"/>"""),
     Dots("""<circle cx="12" cy="5" r="1.600" fill="currentColor"/><circle cx="12" cy="12" r="1.600" fill="currentColor"/><circle cx="12" cy="19" r="1.600" fill="currentColor"/>"""),
     Hd("""<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 9.500v5m0-2.500h3m0-2.500v5M14 9.500v5h1.500a2.500 2.500 0 0 0 0-5z"/>"""),
@@ -78,12 +75,6 @@ enum class SlouchcatIcon(private val svg: String) {
     Globe("""<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.300 3 14.700 0 18M12 3c-3 3.300-3 14.700 0 18"/>"""),
     Shield("""<path d="M12 3 5 6v6c0 4.500 3 7.700 7 9 4-1.300 7-4.500 7-9V6z"/>"""),
     Storage("""<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>"""),
-
-    /**
-     * The sign of a switch (the web's `power`): a live channel whose sources are turned off, where a
-     * channel without its confirmation shows [Lock] (contract 1.54.0, `source_off`).
-     */
-    Power("""<path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" fill="none"/>"""),
 
     /** The crossed eye of the password field (`eyeOff` in setup.js). */
     EyeOff("""<path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>""");

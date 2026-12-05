@@ -7,12 +7,11 @@
 //	slouchcat dump [flags]        write a replayable SQL snapshot of the database to stdout
 //	slouchcat watchbench --root DIR [--passes N] [--inotify]  measure change detection of a root
 //	slouchcat hlsbench --file F [--streams N] [--mode transcode|remux]  measure concurrent HLS sessions
-//	slouchcat sandbox-exec [flags] -- FFMPEG ARGS  contained launcher of live ffmpeg (internal/transcode/contain)
 //	slouchcat scanbench --root DIR [--kind movies|series|both] [--workers N] [--json]  measure scans
 //
 // The healthcheck subcommand serves the container HEALTHCHECK, so the image needs no curl. dump
 // produces the frozen milestone states in testdata/db (plan 6.2 point 4). All subcommands read the
-// same flags and SLOUCHCAT_* environment variables, except sandbox-exec, which reads only its own.
+// same flags and SLOUCHCAT_* environment variables.
 package main
 
 import (
@@ -31,7 +30,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	_ "time/tzdata" // the zone of every recurring rule also without the zone data of the system (11 3.5)
 
 	"github.com/slouchcat/slouchcat/server/internal/admin"
 	"github.com/slouchcat/slouchcat/server/internal/api"
@@ -42,7 +40,6 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
-	"github.com/slouchcat/slouchcat/server/internal/live/reminder"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -55,7 +52,6 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
-	"github.com/slouchcat/slouchcat/server/internal/transcode/contain"
 	"github.com/slouchcat/slouchcat/server/internal/updater"
 	"github.com/slouchcat/slouchcat/server/internal/visibility"
 	"github.com/slouchcat/slouchcat/server/internal/webassets"
@@ -77,12 +73,6 @@ const (
 )
 
 func main() {
-	// The contained launcher of live ffmpeg comes before anything else of the server (concept 28,
-	// architecture 10.8, rule 1): it loads no configuration, opens no database and never reads
-	// secret.key, and it replaces itself with ffmpeg.
-	if len(os.Args) > 1 && os.Args[1] == contain.Subcommand {
-		os.Exit(contain.Run(os.Args[2:]))
-	}
 	os.Exit(run(os.Args[1:]))
 }
 
@@ -187,10 +177,6 @@ func serve(cfg config.Config) int {
 		return 2
 	}
 	log.Info("starting slouchcat", "version", version, "config", cfg)
-	if limit, from := goMemoryLimit(os.Getenv, os.ReadFile); limit > 0 {
-		debug.SetMemoryLimit(limit) // memlimit.go: half of the container's limit, when GOMEMLIMIT is unset
-		log.Info("go memory limit set", "bytes", limit, "container_limit_from", from)
-	}
 	// Before anything opens the database, records a start for the updater or touches the queue: a
 	// copy carries its marker and must not run outside sandbox mode (concept 29 section 8).
 	if !checkSandbox(cfg, log) {
@@ -272,7 +258,7 @@ func reexec(log *slog.Logger) {
 	exe, err := os.Executable()
 	if err == nil {
 		log.Info("restarting")
-		err = syscall.Exec(exe, os.Args, os.Environ()) //nolint:gosec,forbidigo // G204: the server's own binary with its own arguments; the restart replaces the server with itself (A-4), no external program
+		err = syscall.Exec(exe, os.Args, os.Environ()) //nolint:gosec // G204: the server's own binary with its own arguments
 	}
 	log.Error("restart failed; exiting for the container to start again", "err", err)
 }
@@ -314,10 +300,6 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	}
 	queue := jobs.NewQueue(db.Write, nil)
 	runner := transcode.Runner{FFmpegPath: cfg.FFmpeg, FFprobePath: cfg.FFprobe}
-	// The containment check of live ffmpeg converts a short generated stream (T-27): it runs while
-	// the other services start, and live TV waits for its result below.
-	containment := make(chan contain.Status, 1)
-	go func() { containment <- checkContainment(ctx, cfg, log) }()
 	authSvc := auth.New(db, log)
 	// admin stores and reveals the TMDB key, metadata checks and uses it: the key source is
 	// resolved lazily so both can be constructed without a cycle.
@@ -343,11 +325,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if !cfg.Dev && cfg.TelegramBaseURL != "" {
 		log.Warn("SLOUCHCAT_TELEGRAM_BASE_URL is ignored without --dev")
 	}
-	// The zone of the watch-time grid and of the job windows, resolved once by name (concept 12);
-	// the times of the live TV reminders outside the bell are written in it (stage 2, Z-8).
-	zone, zoneName := admin.ResolveZone(os.Getenv)
 	notifySvc := notify.New(db, visibility.New(db, log), log, notify.WithQueue(queue), notify.WithDevPush(cfg.Dev),
-		notify.WithSandbox(cfg.Sandbox), notify.WithLocation(zone),
+		notify.WithSandbox(cfg.Sandbox),
 		notify.WithPushRelay(cfg.PushRelay),
 		notify.WithSenders(notify.Senders{Telegram: &telegram.Client{BaseURL: cfg.TelegramAPIBase()}}),
 		notify.WithAttemptLimit(authSvc.AllowAttempt))
@@ -430,11 +409,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if mgr != nil {
 		load = mgr
 	}
-	// The folders of the locations «Aufnahmen» of live TV are never library roots (AK-L-148): live
-	// TV is built after the library and hands them over (newLiveTV).
-	recordingRoots := &liveRecordingRoots{}
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
-		library.WithLiveRecordingRoots(recordingRoots.Roots),
 		library.WithImageCheck(metaSvc.QueueIncompleteImages),
 		library.WithMetadataCheck(metaSvc.QueuePendingMetadata),
 		library.WithNewEpisodes(notifySvc.NewEpisodes), library.WithScanAborted(notifySvc.ScanAborted),
@@ -445,6 +420,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		library.WithRootMetadataCheck(metadata.ValidateRootMetadata))
 	authSvc.WithMetadataLanguages(metaSvc.AvailableMetadataLanguages)
 	adminSvc := admin.New(db, authSvc, libSvc, keyring, metaSvc, os.Getenv, log)
+	// The zone of the watch-time grid, resolved once by name (concept 12).
+	zone, zoneName := admin.ResolveZone(os.Getenv)
 	adminSvc.WithLocation(zone)
 	log.Info("time zone of the statistics", "zone", zoneName)
 	adminSvc.WithTrickplay(libSvc).WithPodcastStorage(libSvc).WithImageRemoval(metaSvc.RemoveItemImages)
@@ -531,19 +508,6 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			return langs[0]
 		}))
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
-	liveSvc, err := newLiveTV(ctx, liveDeps{cfg: cfg, db: db, keyring: keyring, queue: queue, registry: registry,
-		playback: playbackSvc, mgr: mgr, caps: caps, auth: authSvc, admin: adminSvc, notify: notifySvc,
-		language: serverLanguage(ctx, metaSvc), library: libSvc, zone: zone, zoneName: zoneName, recordingRoots: recordingRoots,
-		log: log}, <-containment)
-	if err != nil {
-		return fmt.Errorf("start live tv: %w", err)
-	}
-	// epg.db closes after the workers (registered before their defer, so it runs after it).
-	defer func() {
-		if err := liveSvc.close(); err != nil {
-			log.Error("close live epg", "err", err)
-		}
-	}()
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)
@@ -642,8 +606,6 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	sweeper.Go(func() { offlineSvc.Run(sweepCtx) })
 	// Listen sessions of the last run end, the 30-s sweep runs, and every relay stops at the end.
 	sweeper.Go(func() { radioSvc.Run(sweepCtx) })
-	// Live TV: the sessions and streams end before the transcode manager and the database close.
-	sweeper.Go(func() { liveSvc.run(sweepCtx) })
 	defer func() {
 		stopSweep() // the sweep stops transcodes, so it ends before the manager closes
 		sweeper.Wait()
@@ -660,37 +622,13 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Sandbox: cfg.Sandbox, InstanceName: cfg.InstanceName,
 			Auth: authSvc, Profiles: authSvc, Access: authSvc, Pairing: authSvc, Admin: adminSvc, TrustedProxies: cfg.TrustedProxies,
 			// -1 draws (concept 08, F-2); the row «Meine Sender» reads the radio (concept 16, 10.2).
-			// The entry «Live-TV» of «Meine Medien» counts the visible channels (concept 28).
 			Catalog: discover.New(db, cfg.CacheDir, log, discover.WithHeroStart(cfg.HeroStart), discover.WithRadio(radioSvc),
-				discover.WithFulfilledWishes(wishSvc.FulfilledItems), discover.WithLiveChannels(liveSvc.viewer)),
+				discover.WithFulfilledWishes(wishSvc.FulfilledItems)),
 			Playback: playbackSvc,
 			Offline:  offlineSvc,
 			Notify:   notifySvc,
 			Radio:    radioSvc,
 			Wishes:   wishSvc,
-			// Live TV (concept 28 stage 1a): viewers and administration.
-			Live:      liveSvc.viewer,
-			LiveAdmin: liveSvc.admin,
-			// Stage H: fixed targets in the home network (resolveLiveNetTarget).
-			LiveNetTargets: liveSvc.netTargets,
-			// Stage 1b: the channel management of the catalogue (groups, bulk changes, duplicates,
-			// merge and split, the own logo, the held back list).
-			LiveGroups: liveSvc.manage, LiveBulk: liveSvc.manage, LiveMerge: liveSvc.manage,
-			LiveLogoUpload: liveSvc.manage, LiveHeldImports: liveSvc.manage,
-			// Stage 2: the programme guide, the reminders, the switch liveTitles of a profile, the
-			// EPG sources and the mappings.
-			LiveProgrammes: liveSvc.programmes, LiveReminders: liveSvc.reminders, LiveNotifyTitle: notifySvc,
-			LiveEPGSources: liveSvc.epgSources, LiveEPGMappings: liveSvc.mappings,
-			// Stage 3: the reception schedules and the switch of a receiver to its next source.
-			LiveSchedules: liveSvc.schedules, LiveSourceSwitch: liveSvc.sourceSwitch,
-			// Stage 4: the seek of a session in its buffer and the location «Timeshift».
-			LiveSeek: liveSvc.seek, LiveStorage: liveSvc.storage,
-			// Stage 5: the recordings, the use of a profile, the location «Aufnahmen» and the update
-			// warning of the running recordings.
-			LiveRecordings: liveSvc.recordings, ProfileLiveUsage: liveSvc.recordings,
-			LiveRecordingStorage: liveSvc.recordingStorage, LiveRecordingAdmin: liveSvc.recordings,
-			// Stage 6: the series and recurring rules of the recordings.
-			LiveRules: liveSvc.recordings.Rules(),
 
 			Integrations: integrationSvc,
 		}),
@@ -720,21 +658,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 
 // poolWorkers returns the workers per pool: general workers from SLOUCHCAT_WORKERS, one each for
 // downloads, notifications, the keyframe index and trickplay (concept 09 F-9, concept 14 F-2,
-// concept 18 O-1; not adjustable), five for the stored podcast episodes (concept 19 part A, 6.2)
-// and one for the imports of the EPG sources (concept 28 stage 2, 09 11).
+// concept 18 O-1; not adjustable), five for the stored podcast episodes (concept 19 part A, 6.2).
 func poolWorkers(general int) map[jobs.Pool]int {
 	return map[jobs.Pool]int{jobs.PoolGeneral: general, jobs.PoolDownload: 1, jobs.PoolNotify: 1, jobs.PoolIndex: 1, jobs.PoolTrickplay: 1,
-		jobs.PoolPodcast: 5, jobs.PoolEPG: 1}
-}
-
-// serverLanguage is the language of the server for the EPG sources without a preferred language:
-// the first metadata language, read once at the start ("" when none is set).
-func serverLanguage(ctx context.Context, meta *metadata.Service) string {
-	langs, err := meta.AvailableMetadataLanguages(ctx)
-	if err != nil || len(langs) == 0 {
-		return ""
-	}
-	return langs[0]
+		jobs.PoolPodcast: 5}
 }
 
 // startWorkers starts the workers of counts (poolWorkers) on wg, each claiming only the job types
@@ -747,8 +674,7 @@ func startWorkers(ctx context.Context, wg *sync.WaitGroup, queue *jobs.Queue, re
 	// hold up scans and probes), for notification deliveries (M8: a slow mail server never holds
 	// up scans) and for the full keyframe reads (concept 14, 6.3: a read of minutes never holds
 	// up a general worker, and two never run at once) and for the preview tiles (concept 18).
-	for _, pool := range []jobs.Pool{jobs.PoolGeneral, jobs.PoolDownload, jobs.PoolNotify, jobs.PoolIndex, jobs.PoolTrickplay, jobs.PoolPodcast,
-		jobs.PoolEPG} {
+	for _, pool := range []jobs.Pool{jobs.PoolGeneral, jobs.PoolDownload, jobs.PoolNotify, jobs.PoolIndex, jobs.PoolTrickplay, jobs.PoolPodcast} {
 		prefix := string(pool)
 		if pool == jobs.PoolGeneral {
 			prefix = "worker"
@@ -763,14 +689,6 @@ func startWorkers(ctx context.Context, wg *sync.WaitGroup, queue *jobs.Queue, re
 			}
 			wg.Go(func() { w.Run(ctx) })
 		}
-	}
-	// Live TV stage 2: the reminders fire on a worker of their own beside notify-1, so a slow
-	// mail server or Telegram never holds a reminder past its moment (09 10.3, AK-L-114); the
-	// type stays in the pool notify, and notify-1 takes it too when it is free.
-	w := jobs.NewWorker(queue, "notify-reminder", log)
-	registry.AttachTypes(w, reminder.JobFire)
-	if len(w.Handlers()) > 0 {
-		wg.Go(func() { w.Run(ctx) })
 	}
 }
 

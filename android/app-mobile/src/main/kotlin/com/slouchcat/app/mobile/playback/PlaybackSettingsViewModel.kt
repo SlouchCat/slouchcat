@@ -10,8 +10,6 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.toLoadable
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.DeviceSettingsStore
-import com.slouchcat.core.player.LiveAskStore
-import com.slouchcat.core.player.MemoryLiveAskStore
 import com.slouchcat.core.player.PlaybackPrefsRepository
 import com.slouchcat.core.player.QualityChoice
 import kotlinx.coroutines.channels.Channel
@@ -47,8 +45,6 @@ data class PlaybackSettingsUiState(
     val prefs: Loadable<LanguagePrefs> = Loadable.Loading,
     val sheet: PlaybackSheet? = null,
     val resetting: Boolean = false,
-    /** «Vor dem Senderwechsel mit Zeitversatz fragen» on this device (LD-10, [LiveAskStore]). */
-    val askBeforeSwitch: Boolean = true,
 )
 
 sealed interface PlaybackMessage {
@@ -74,23 +70,17 @@ interface PlaybackSettingsEvents {
     /** `null`: no subtitle language. */
     fun onSubtitleLanguage(code: String?)
     fun onResetSeries()
-
-    /** The switch of the section «Live-TV»: on asks again before a switch away from a shifted position. */
-    fun onAskBeforeSwitch(on: Boolean)
 }
 
 /**
  * «Einstellungen › Wiedergabe» (mockup `/settings/playback`; web «Einstellungen»): the quality per
  * network, the flow and the downloads for this device, the languages and the subtitle rule of the
  * active profile on the server (`getMyPlaybackPrefs`, `putMyPlaybackPrefs`, `resetMySeriesTracks`).
- * A choice saves at once; a refusal puts the old value back. Live TV: whether a switch away from a
- * shifted position asks first, on this device ([askStore], the store the live player reads; seventh
- * addendum to question 37, point 5).
+ * A choice saves at once; a refusal puts the old value back.
  */
 class PlaybackSettingsViewModel(
     private val store: DeviceSettingsStore,
     private val repository: PlaybackPrefsRepository,
-    private val askStore: LiveAskStore = MemoryLiveAskStore(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(PlaybackSettingsUiState())
     val state: StateFlow<PlaybackSettingsUiState> = _state.asStateFlow()
@@ -100,7 +90,6 @@ class PlaybackSettingsViewModel(
 
     init {
         viewModelScope.launch { store.settings.collect { device -> _state.update { it.copy(device = device) } } }
-        viewModelScope.launch { askStore.ask.collect { ask -> _state.update { it.copy(askBeforeSwitch = ask) } } }
         load()
     }
 
@@ -127,11 +116,6 @@ class PlaybackSettingsViewModel(
     fun onAutoplay(on: Boolean) = device { it.copy(autoplayNext = on) }
     fun onSkipIntro(on: Boolean) = device { it.copy(offerSkipIntro = on) }
     fun onWifiOnly(on: Boolean) = device { it.copy(downloadsWifiOnly = on) }
-
-    /** On asks again; off as «Nicht mehr fragen» in the question of the player. */
-    fun onAskBeforeSwitch(on: Boolean) {
-        viewModelScope.launch { askStore.setAsk(on) }
-    }
 
     fun onAudioLanguage(code: String?) = prefs { p -> p.copy(audio = if (code == null) emptyList() else withFirst(p.audio, code)) }
 

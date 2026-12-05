@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/appq"
@@ -104,35 +103,4 @@ func (s *Service) setTargetsWatched(ctx context.Context, profile model.Profile, 
 		return fmt.Errorf("commit watched: %w", err)
 	}
 	return nil
-}
-
-// LiveTV is what file playback asks live TV (concept 28, T-26: one limit system, coupled in both
-// directions through callbacks like the radio's, since playback may not read store/liveq):
-//
-//   - ActiveStreams: the open live sessions of the profile and of the account count to the stream
-//     limits of every start (admit, AdmitLive), under the same start lock.
-//   - PlayedMs and PlayedByQuarter: the watch time of live TV (the delivered segments, per quarter
-//     hour = server milliseconds / 900000) adds to the daily limit and to the report, without a
-//     channel.
-//   - EndProfile: the end of a profile's playback (daily limit reached, profile deleted) ends its
-//     live sessions too; stoppedBy is a model.StoppedBy value.
-type LiveTV interface {
-	ActiveStreams(profileID, accountID int64) (profile, account int)
-	PlayedMs(ctx context.Context, profileID int64, from, to time.Time) (int64, error)
-	PlayedByQuarter(ctx context.Context, profileID int64, from, to time.Time) (map[int64]int64, error)
-	EndProfile(ctx context.Context, profileID int64, stoppedBy string) error
-}
-
-// SetLiveTV couples live TV to the limits of file playback (T-26). A setter, not an option, because
-// the live service is built after the playback service, like OnProfileEnd.
-func (s *Service) SetLiveTV(l LiveTV) {
-	s.hookMu.Lock()
-	s.live = l
-	s.hookMu.Unlock()
-}
-
-func (s *Service) liveTV() LiveTV {
-	s.hookMu.Lock()
-	defer s.hookMu.Unlock()
-	return s.live
 }

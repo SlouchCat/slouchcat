@@ -196,29 +196,3 @@ export const PhoneEpisode: Story = {
   args: { ...Episode.args, layout: 'phone', muteOnly: true, playing: false },
   parameters: { frame: { width: '24rem', height: '44rem' } },
 };
-
-/**
- * A recording of live TV (concept 28 stage 5, LS-10): pre- and post-roll lighter at the ends, a gap
- * hatched, the chapter buttons greyed («Keine Kapitel»), no tabs.
- */
-export const Recording: Story = {
-  args: {
-    title: 'Testsendung Alpha',
-    headingDetail: 'Testkanal 1 · Aufnahme',
-    lineLabel: 'Aufnahme 20:15–21:45 · Vorlauf und Nachlauf heller · Lücken schraffiert',
-    currentMs: 2_400_000,
-    durationMs: 6_120_000,
-    buffered: [[2_300_000, 2_700_000]],
-    chapters: [],
-    segments: {
-      intro: { startMs: 0, endMs: 120_000 },
-      outro: { startMs: 5_520_000, endMs: 6_120_000 },
-    },
-    gaps: [{ startMs: 3_300_000, endMs: 3_480_000 }],
-    previousChapter: { label: 'Vorheriges Kapitel', onPress: noop, unavailable: 'Keine Kapitel' },
-    nextChapter: { label: 'Nächstes Kapitel', onPress: noop, unavailable: 'Keine Kapitel' },
-    pictureInPicture: undefined,
-    subtitles: undefined,
-    tabs: undefined,
-  },
-};

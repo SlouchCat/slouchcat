@@ -19,11 +19,6 @@ export { Backdrop } from './Backdrop';
 export { AppLink, LinkRouterProvider } from './AppLink';
 export { Button, ButtonLink, SpatialButton, SpatialButtonLink, type ButtonVariant } from './Button';
 export { CandidateCard } from './CandidateCard';
-export { ChannelCard } from './ChannelCard';
-export { ChannelNumberEntry } from './ChannelNumberEntry';
-export { ChannelRow } from './ChannelRow';
-export { ChannelStatus, blocksPlay, dimsPicture, type ChannelStatusInfo } from './ChannelStatus';
-export { ChannelZapList, type ZapChannel } from './ChannelZapList';
 export { CastCard } from './CastCard';
 export { Chip } from './Chip';
 export { ChoiceChips } from './ChoiceChips';
@@ -34,26 +29,16 @@ export { EpisodeRow } from './EpisodeRow';
 export { FactList } from './FactList';
 export { FilterChips } from './FilterChips';
 export { GenreChip } from './GenreChip';
-export {
-  cellAt,
-  GuideGrid,
-  type GuideCell,
-  type GuideCommand,
-  type GuideFocus,
-  type GuideRow,
-} from './GuideGrid';
 export { dismissHeroPrepaint, HeroCarousel, HERO_PLAY_KEY, type HeroSlide } from './HeroCarousel';
 export { Icon, type IconName } from './Icon';
 export { InboxEntry } from './InboxEntry';
 export { LetterBar } from './LetterBar';
-export { LiveIndicator, LiveShiftIndicator } from './LiveIndicator';
 export { DisclosureTile } from './DisclosureTile';
 export { LibraryTile, type LibraryTileCover } from './LibraryTile';
 export { InstanceBadge } from './InstanceBadge';
 export { Logo } from './Logo';
 export { MiniPlayer, type MiniPlayerState } from './MiniPlayer';
 export { Notice } from './Notice';
-export { NowNextBanner } from './NowNextBanner';
 export { NoticeBand } from './NoticeBand';
 export { BADGE_MAX, NotificationBadge } from './NotificationBadge';
 export { Page, PageNav } from './Page';
@@ -62,8 +47,6 @@ export { Panel } from './Panel';
 export { dismissPosterPrepaint, PosterCard } from './PosterCard';
 export { PosterFallback } from './PosterFallback';
 export { ProfileAvatar, ProfileTile } from './ProfileTile';
-export { ProgrammeCard, type ProgrammeCardBadge } from './ProgrammeCard';
-export { ProgrammeRow } from './ProgrammeRow';
 export { ProgressBar } from './ProgressBar';
 export { RequestMark } from './RequestMark';
 export { RoundAction } from './RoundAction';

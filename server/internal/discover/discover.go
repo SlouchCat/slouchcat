@@ -74,12 +74,6 @@ type HomeRadio interface {
 	HomeStations(ctx context.Context, profile model.Profile) ([]model.RadioHomeStation, error)
 }
 
-// LiveChannels counts the channels of live TV a profile sees (live.Viewer): the count of the entry
-// «Live-TV» of «Meine Medien». discover does not read the tables of live TV itself (rule 2).
-type LiveChannels interface {
-	VisibleChannelCount(ctx context.Context, profile model.Profile) (int, error)
-}
-
 // MaxRows caps the start page (E-9, F-12; the contract's HomePage.rows maxItems).
 const MaxRows = model.MaxVisibleHomeRows
 
@@ -99,8 +93,6 @@ type Service struct {
 	radio HomeRadio
 	// wishes fills the row wishes (WithFulfilledWishes); nil leaves it empty, so it never appears.
 	wishes FulfilledWishes
-	// live counts the channels of the entry livetv (WithLiveChannels); nil counts 0.
-	live LiveChannels
 
 	// The draw of the stage's first title (concept 08, F-2): rnd is not safe for concurrent use,
 	// so rndMu guards it; heroStart >= 0 replaces the draw by a fixed index (WithHeroStart).
@@ -134,11 +126,6 @@ func WithHeroStart(k int) Option {
 // WithRadio sets the source of the start page row radio («Meine Sender», concept 16).
 func WithRadio(r HomeRadio) Option {
 	return func(s *Service) { s.radio = r }
-}
-
-// WithLiveChannels sets the source of the count of the entry «Live-TV» of «Meine Medien».
-func WithLiveChannels(c LiveChannels) Option {
-	return func(s *Service) { s.live = c }
 }
 
 // WithFulfilledWishes sets the source of the start page row wishes («Erfüllte Wünsche»).
@@ -420,22 +407,6 @@ func (s *Service) wishesRow(ctx context.Context, profile model.Profile, scope vi
 const wishesRowCandidates = 5 * visibility.MaxRowItems
 
 // radioRow returns the tiles of the row radio, none without a radio service or on its error.
-// liveCount is the count of the entry livetv: the channels the profile sees, 0 without a source
-// or on its error (like the row radio).
-func (s *Service) liveCount(ctx context.Context, profile model.Profile) int {
-	if s.live == nil {
-		return 0
-	}
-	n, err := s.live.VisibleChannelCount(ctx, profile)
-	if err != nil {
-		if ctx.Err() == nil {
-			s.log.WarnContext(ctx, "live channel count left out", "err", err)
-		}
-		return 0
-	}
-	return n
-}
-
 func (s *Service) radioRow(ctx context.Context, profile model.Profile) []model.RadioHomeStation {
 	if s.radio == nil {
 		return nil

@@ -414,9 +414,6 @@ export function RadioProvider({ children, engine = createRadioEngine }: RadioPro
   const pathname = useRouterState({ select: (router) => router.resolvedLocation?.pathname });
   useEffect(() => {
     if (pathname?.startsWith('/play/')) dispatch({ type: 'event', event: 'playStarts' });
-    // Live TV ends the radio too (concept 28, E-28-65 (a)); the live player stops it as well
-    // before it tunes, this keeps the table's word for every way into the player.
-    if (pathname?.startsWith('/live/watch/')) dispatch({ type: 'event', event: 'liveStarts' });
   }, [pathname]);
 
   // Another profile or a logout stops the radio; the picker alone does not (R-1).

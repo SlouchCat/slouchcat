@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -29,10 +30,10 @@ func (r Runner) Fingerprint(ctx context.Context, path string, from, length time.
 	ctx, cancel := context.WithTimeout(ctx, fingerprintTimeout)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
-	cmd := newProcess(ctx, r.FFmpegPath, FingerprintArgs(path, from, length)...)
+	cmd := exec.CommandContext(ctx, r.FFmpegPath, FingerprintArgs(path, from, length)...) //nolint:gosec // G204: configured binary, fixed argument list, path resolved by package paths
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if err := runProcess(cmd); err != nil {
+	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("fingerprint: %w", ctx.Err())
 		}

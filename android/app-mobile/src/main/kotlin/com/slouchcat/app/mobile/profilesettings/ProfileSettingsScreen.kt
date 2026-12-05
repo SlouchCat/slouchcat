@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -74,7 +73,6 @@ import com.slouchcat.core.design.SwitchRow
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.strings.R
-import com.slouchcat.core.api.generated.models.ProfileLiveUsage
 import java.util.Locale
 
 /** The events of the page and its sheet, one object so the screen keeps a short signature. */
@@ -112,17 +110,7 @@ interface ProfileSettingsEvents {
  * than the primary one sees the rows only, with the note and «Profil wechseln».
  */
 @Composable
-fun ProfileSettingsScreen(
-    state: ProfileSettingsUiState,
-    snackbar: SnackbarHostState,
-    events: ProfileSettingsEvents,
-    modifier: Modifier = Modifier,
-    /**
-     * Since live TV stage 5 (`14` LS-21, `03` DR-04): the number and size of the recordings of the
-     * profile the sheet asks to delete (`getProfileLiveUsage`); `null` while unknown or without any.
-     */
-    deleteUsage: ProfileLiveUsage? = null,
-) {
+fun ProfileSettingsScreen(state: ProfileSettingsUiState, snackbar: SnackbarHostState, events: ProfileSettingsEvents, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Box(modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
@@ -142,7 +130,7 @@ fun ProfileSettingsScreen(
         }
         SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
-    state.editor?.let { Editor(it, state, events, deleteUsage) }
+    state.editor?.let { Editor(it, state, events) }
 }
 
 @Composable
@@ -289,7 +277,7 @@ private fun Label(text: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events: ProfileSettingsEvents, deleteUsage: ProfileLiveUsage? = null) {
+private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events: ProfileSettingsEvents) {
     val c = SlouchcatTheme.colors
     val title = stringResource(if (editor.isNew) R.string.profiles_settings_form_createTitle else R.string.profiles_settings_form_editTitle)
     SlouchcatSheet(title, onDismiss = events::onDismiss) {
@@ -398,15 +386,6 @@ private fun Editor(editor: ProfileEditor, state: ProfileSettingsUiState, events:
             }
             if (editor.confirmDelete) {
                 Note(stringResource(R.string.app_profiles_manage_deleteWarning, editor.name), warning = true, icon = SlouchcatIcon.Trash)
-                // Live TV stage 5: its recordings go with it, running ones end first (`03` DR-04).
-                deleteUsage?.takeIf { it.recordings > 0 }?.let { usage ->
-                    Note(
-                        com.slouchcat.app.mobile.media.pluralCount(R.plurals.profiles_settings_delete_recordings, usage.recordings, com.slouchcat.app.mobile.downloads.fileSize(usage.bytes)),
-                        warning = true,
-                        icon = SlouchcatIcon.Film,
-                        modifier = Modifier.testTag(PROFILE_DELETE_RECORDINGS),
-                    )
-                }
             }
             editor.error?.let { Note(errorText(it), warning = true) }
         }
@@ -587,6 +566,3 @@ fun profilesSubtitle(count: Int?, canManage: Boolean): String = when {
     count == null -> stringResource(R.string.profiles_settings_title)
     else -> pluralStringResource(R.plurals.app_profiles_manage_subtitle, count, count)
 }
-
-/** Test tag of the sentence about the recordings in the delete question (live TV stage 5). */
-const val PROFILE_DELETE_RECORDINGS = "profile-delete-recordings"

@@ -297,15 +297,9 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     await expectFocusOn(page, first);
     await page.keyboard.press('Space');
     await expect(first).toBeChecked();
-    // One Tab per further library, then the fold «Live-TV» (concept 28, LA-22; closed, both
-    // rights off for a new account), then the button.
+    // One Tab per further library, then the button.
     const others = (await dialog.getByRole('checkbox').count()) - 1;
     for (let index = 0; index < others; index += 1) await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const live = dialog.getByRole('button', { name: 'Live-TV' });
-    await expectFocusOn(page, live);
-    await expect(live).toHaveAttribute('aria-expanded', 'false');
-    await expect(live).toHaveAccessibleDescription('aus');
     await page.keyboard.press('Tab');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Einladung erstellen' }));
     await page.keyboard.press('Enter');

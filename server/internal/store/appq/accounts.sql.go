@@ -41,29 +41,24 @@ func (q *Queries) ListAccountLibrariesAll(ctx context.Context) ([]AccountLibrary
 const listAccountsAdmin = `-- name: ListAccountsAdmin :many
 
 SELECT id, email, role, is_owner, max_rating, all_libraries, created_at, last_seen_at,
-       max_bitrate_kbps, max_height, max_streams, can_request, can_live_tv, can_live_timeshift,
-       can_live_record, live_quota_bytes
+       max_bitrate_kbps, max_height, max_streams, can_request
 FROM accounts
 ORDER BY is_owner DESC, role = 'user', created_at DESC, id DESC
 `
 
 type ListAccountsAdminRow struct {
-	ID               int64
-	Email            string
-	Role             string
-	IsOwner          int64
-	MaxRating        int64
-	AllLibraries     int64
-	CreatedAt        int64
-	LastSeenAt       sql.NullInt64
-	MaxBitrateKbps   sql.NullInt64
-	MaxHeight        sql.NullInt64
-	MaxStreams       sql.NullInt64
-	CanRequest       int64
-	CanLiveTv        int64
-	CanLiveTimeshift int64
-	CanLiveRecord    int64
-	LiveQuotaBytes   sql.NullInt64
+	ID             int64
+	Email          string
+	Role           string
+	IsOwner        int64
+	MaxRating      int64
+	AllLibraries   int64
+	CreatedAt      int64
+	LastSeenAt     sql.NullInt64
+	MaxBitrateKbps sql.NullInt64
+	MaxHeight      sql.NullInt64
+	MaxStreams     sql.NullInt64
+	CanRequest     int64
 }
 
 // Accounts as the administration and the account owner see them (M8, A-2; packages auth and
@@ -92,10 +87,6 @@ func (q *Queries) ListAccountsAdmin(ctx context.Context) ([]ListAccountsAdminRow
 			&i.MaxHeight,
 			&i.MaxStreams,
 			&i.CanRequest,
-			&i.CanLiveTv,
-			&i.CanLiveTimeshift,
-			&i.CanLiveRecord,
-			&i.LiveQuotaBytes,
 		); err != nil {
 			return nil, err
 		}

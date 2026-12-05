@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import { myMediaQuery } from '@/features/catalog/queries';
 import { notificationsQuery, notificationsSource } from '@/features/discover/queries';
 import { Announcements } from '@/features/notifications/Announcements';
-import { ReminderBand } from '@/features/notifications/ReminderBand';
 import type { AdminFinder as AdminFinderType } from '@/features/admin/AdminFinder';
 import type { AdminShellNav as AdminShellNavType } from '@/features/admin/AdminShellNav';
 import { currentSection, firstSectionOf } from '@/features/admin/sections';
@@ -306,18 +305,6 @@ export function AppLayout() {
         current: pathname.startsWith(paths.radio),
       };
     }
-    if (entry.key === 'livetv') {
-      // Live TV (concept 28, 14 section 1.1, LS-20): only listed for the effective right; the
-      // server counts the channels the profile sees.
-      return {
-        href: paths.live,
-        label: t('live.nav.title'),
-        icon: 'live',
-        count: t('live.nav.count', { count }),
-        accessibleLabel: t('live.nav.label', { name: t('live.nav.title'), count }),
-        current: pathname === paths.live || pathname.startsWith(`${paths.live}/`),
-      };
-    }
     if (entry.key === 'collections') {
       return {
         href: paths.collections,
@@ -351,20 +338,6 @@ export function AppLayout() {
       icon: 'search',
       current: pathname.startsWith(paths.search),
     },
-    // Live TV beside start and search (concept 28, E-28-16 (B), LS-20): only with the effective
-    // right, which the server decides (rule 12); hiding it in «Meine Medien» leaves this one (NF-7).
-    ...(session.live?.tv
-      ? [
-          {
-            href: paths.live,
-            label: t('live.nav.title'),
-            icon: 'live' as const,
-            // The band's entry leads to the same page; the arrow keys need two names.
-            focusId: 'live-top',
-            current: pathname === paths.live || pathname.startsWith(`${paths.live}/`),
-          },
-        ]
-      : []),
     // Without a count (concept 17, decision of 8 November 2026).
     {
       href: paths.watchlist,
@@ -487,9 +460,7 @@ export function AppLayout() {
   const currentEntry = [...nav, ...(typeof libraries === 'string' ? [] : libraries)]
     .concat(account)
     .find((entry) => entry.current);
-  const returnKey = barShown
-    ? currentEntry && sideNavFocusKey(currentEntry.focusId ?? currentEntry.href)
-    : HEADER_MENU_KEY;
+  const returnKey = barShown ? currentEntry && sideNavFocusKey(currentEntry.href) : HEADER_MENU_KEY;
   const wasAdminShell = useRef(adminShell);
   useLayoutEffect(() => {
     if (wasAdminShell.current === adminShell) return;
@@ -564,8 +535,6 @@ export function AppLayout() {
           className={styles.content}
           data-radio={radioShown ? '' : undefined}
         >
-          {/* A reminder of live TV that fires (concept 28 LS-13): first in the content's order. */}
-          {session.live?.tv && <ReminderBand />}
           <SpatialGroup focusKey="content">
             <Outlet />
           </SpatialGroup>

@@ -55,69 +55,6 @@ export const paths = {
   adminPodcast: (id: string) => `/admin/podcasts/${encodeURIComponent(id)}`,
   /** Webradio in the administration (concept 16, 11): catalog, relays, stations, settings. */
   adminRadio: '/admin/radio',
-  /** Live TV in the administration (concept 28, 15 section 1.1), an area of its own. */
-  adminLive: '/admin/live',
-  adminLiveSources: '/admin/live/sources',
-  adminLiveSourceNew: '/admin/live/sources/new',
-  adminLiveSource: (id: number) => `/admin/live/sources/${id}`,
-  adminLiveImport: (sourceId: number, importId: number) =>
-    `/admin/live/sources/${sourceId}/import/${importId}`,
-  adminLiveChannels: '/admin/live/channels',
-  /** The programme data (stage 2): `?tab=mapping` is LA-11. */
-  adminLiveEpg: '/admin/live/epg',
-  /** Reception (LA-09, stage 3): `?tab=schedules` and `?tab=exceptions`. */
-  adminLiveReception: '/admin/live/reception',
-  adminLiveStreams: '/admin/live/streams',
-  adminLiveDiagnostics: '/admin/live/diagnostics',
-  /** Timeshift (LA-15) and its storage (LA-16, `?tab=storage`), stage 4. */
-  adminLiveStorage: '/admin/live/storage',
-  /** Live TV for viewers (concept 28, 14 section 2): start, channels, favourites, the player. */
-  live: '/live',
-  liveChannels: '/live/channels',
-  liveFavorites: '/live/channels/favorites',
-  /** The live player; `list` is the zapping list it came from (14 section 4.8). */
-  liveWatch: (channelId: number, list?: string) =>
-    `/live/watch/${channelId}${list ? `?list=${encodeURIComponent(list)}` : ''}`,
-  /** The programme guide (LS-04, stage 2); `day`, `time` and the group in the query. */
-  liveGuide: '/live/guide',
-  /** The search of the programme guide (LS-05); `q`, `when`, `genre` and the group. */
-  liveGuideSearch: (search: { q?: string; genre?: string; when?: string } = {}) => {
-    const query = new URLSearchParams(
-      Object.entries(search).filter((entry): entry is [string, string] => Boolean(entry[1])),
-    ).toString();
-    return `/live/guide/search${query ? `?${query}` : ''}`;
-  },
-  /** The details of a programme (LS-06) by its `programmeRef`. */
-  liveProgramme: (ref: string) => `/live/programs/${encodeURIComponent(ref)}`,
-  /** The programme of one channel on one day (LS-15); without a day today. */
-  liveChannelProgramme: (channelId: number, day?: string) =>
-    `/live/guide/channel/${channelId}${day ? `?day=${day}` : ''}`,
-  /** The reminders of the active profile (LS-13). */
-  liveReminders: '/live/reminders',
-  /**
-   * The recordings of the active profile (LS-08, stage 5); `state` and `sort` in the query
-   * (`?sort=size` from «Aufnahmen aufräumen»).
-   */
-  liveRecordings: (search: { state?: string; sort?: string } = {}) => {
-    const query = new URLSearchParams(
-      Object.entries(search).filter((entry): entry is [string, string] => Boolean(entry[1])),
-    ).toString();
-    return `/live/recordings${query ? `?${query}` : ''}`;
-  },
-  /** One recording (LS-09). */
-  liveRecording: (id: string) => `/live/recordings/${encodeURIComponent(id)}`,
-  /**
-   * The recording player (LS-10); `from` is where it starts: `resume` at the own position,
-   * `start` at the beginning of the programme (after the pre-roll).
-   */
-  liveRecordingPlay: (id: string, from?: 'resume' | 'start') =>
-    `/live/recordings/${encodeURIComponent(id)}/play${from ? `?from=${from}` : ''}`,
-  /** The recordings of the profiles with an age limit, for the primary profile (LS-14). */
-  liveRecordingProfiles: '/live/recordings/profiles',
-  /** The appointments of the active profile (LS-11, tab «Termine»). */
-  liveScheduled: '/live/scheduled',
-  /** The conflicts and notes of the appointments (LS-12). */
-  liveScheduledWarnings: '/live/scheduled/warnings',
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

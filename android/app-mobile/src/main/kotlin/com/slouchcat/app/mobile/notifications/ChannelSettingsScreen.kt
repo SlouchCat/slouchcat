@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +29,6 @@ import com.slouchcat.app.mobile.common.LoadableContent
 import com.slouchcat.core.api.generated.models.Channel
 import com.slouchcat.core.api.generated.models.ChannelSetting
 import com.slouchcat.core.api.generated.models.EventType
-import com.slouchcat.core.api.generated.models.LiveNotifyTitles
 import com.slouchcat.core.browse.notifications.ChannelSettingsUiState
 import com.slouchcat.core.browse.notifications.VIEWER_EVENTS
 import com.slouchcat.core.design.Badge
@@ -76,9 +74,6 @@ interface ChannelSettingsEvents {
 
     /** «Profil wechseln» for a profile that is not the primary one. */
     val onSwitchProfile: (() -> Unit)?
-
-    /** «Titel und Sender in Meldungen nach aussen nennen» of the active profile (contract 1.49.0). */
-    fun onLiveTitles(on: Boolean) = Unit
 }
 
 /**
@@ -89,23 +84,9 @@ interface ChannelSettingsEvents {
  * opens its sheet (on or off, events, test message, Telegram link). Changing a channel needs the
  * primary profile (the page says so); the device's own subscription works with every profile.
  * [blocked]: Android does not show the app's notifications now.
- *
- * Since live TV stage 2 (`14` LS-22, SM-56): with [reminderEvent] the sheet of a channel offers
- * «Live-TV: Erinnerungen»; [titles] (the active profile's `liveTitles`, absent before contract
- * 1.49.0 and without the right «Live-TV») shows the block «Live-TV» with the switch «Titel und
- * Sender in Meldungen nach aussen nennen», locked with its reason for a profile with a PIN.
  */
 @Composable
-fun ChannelSettingsScreen(
-    state: ChannelSettingsUiState,
-    blocked: Boolean,
-    events: ChannelSettingsEvents,
-    snackbar: SnackbarHostState,
-    modifier: Modifier = Modifier,
-    titles: LiveNotifyTitles? = null,
-    titlesBusy: Boolean = false,
-    reminderEvent: Boolean = false,
-) {
+fun ChannelSettingsScreen(state: ChannelSettingsUiState, blocked: Boolean, events: ChannelSettingsEvents, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Box(modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
@@ -130,19 +111,6 @@ fun ChannelSettingsScreen(
                         }
                     }
                 }
-                if (titles != null) {
-                    Section(stringResource(R.string.live_profile_block))
-                    Group {
-                        SwitchRow(
-                            stringResource(R.string.settings_notifications_liveTitles_label),
-                            checked = titles.enabled && !titles.pinLocked,
-                            onCheckedChange = events::onLiveTitles,
-                            subtitle = stringResource(if (titles.pinLocked) R.string.settings_notifications_liveTitles_pinLocked else R.string.settings_notifications_liveTitles_help),
-                            enabled = !titles.pinLocked && !titlesBusy,
-                            modifier = Modifier.testTag(ChannelSettingsKeys.LIVE_TITLES),
-                        )
-                    }
-                }
                 if (!state.canChange) {
                     Note(stringResource(R.string.settings_notifications_onlyPrimary_body), title = stringResource(R.string.settings_notifications_onlyPrimary_title))
                     events.onSwitchProfile?.let { SlouchcatButton(stringResource(R.string.settings_notifications_onlyPrimary_action), onClick = it, kind = ButtonKind.Secondary) }
@@ -154,12 +122,7 @@ fun ChannelSettingsScreen(
     }
     val draft = state.draft
     val setting = draft?.let { state.channel(it.channel) }
-    if (draft != null && setting != null) ChannelSheet(state, setting, events, if (reminderEvent) VIEWER_EVENTS + EventType.LIVE_REMINDER else VIEWER_EVENTS)
-}
-
-/** Test tags of «Einstellungen › Benachrichtigungen». */
-object ChannelSettingsKeys {
-    const val LIVE_TITLES = "channels-live-titles"
+    if (draft != null && setting != null) ChannelSheet(state, setting, events)
 }
 
 @Composable
@@ -253,7 +216,7 @@ private fun ChannelRow(setting: ChannelSetting, canChange: Boolean, onOpen: () -
 }
 
 @Composable
-private fun ChannelSheet(state: ChannelSettingsUiState, setting: ChannelSetting, events: ChannelSettingsEvents, shown: List<EventType>) {
+private fun ChannelSheet(state: ChannelSettingsUiState, setting: ChannelSetting, events: ChannelSettingsEvents) {
     val draft = state.draft ?: return
     val name = channelName(setting.channel)
     val title = stringResource(R.string.app_notifications_channelSheet, name)
@@ -261,7 +224,7 @@ private fun ChannelSheet(state: ChannelSettingsUiState, setting: ChannelSetting,
         SheetTitle(title)
         SwitchRow(stringResource(R.string.settings_notifications_enabled), checked = draft.enabled, onCheckedChange = events::onDraftEnabled, subtitle = stringResource(R.string.settings_notifications_enabledHelp))
         SheetText(stringResource(R.string.settings_notifications_events_help))
-        shown.forEach { event ->
+        VIEWER_EVENTS.forEach { event ->
             SwitchRow(eventName(event), checked = event in draft.events, onCheckedChange = { events.onDraftEvent(event, it) })
         }
         if (setting.channel == Channel.TELEGRAM) Telegram(setting, state.linking, events)
@@ -292,9 +255,8 @@ private fun Telegram(setting: ChannelSetting, linking: Boolean, events: ChannelS
     }
 }
 
-/** The name of [event] in the sheet; an event of a newer server than the app knows is «Ereignisse» (never «Wünsche: Freigabe nötig»). */
 @Composable
-internal fun eventName(event: EventType): String = stringResource(
+private fun eventName(event: EventType): String = stringResource(
     when (event) {
         EventType.NEW_CONTENT -> R.string.settings_notifications_events_new_content
         EventType.WISH_AVAILABLE -> R.string.settings_notifications_events_wish_available
@@ -302,10 +264,6 @@ internal fun eventName(event: EventType): String = stringResource(
         EventType.ANNOUNCEMENTS -> R.string.settings_notifications_events_announcements
         EventType.INVITATIONS -> R.string.settings_notifications_events_invitations
         EventType.ERRORS -> R.string.settings_notifications_events_errors
-        EventType.WISH_REVIEW -> R.string.settings_notifications_events_wish_review
-        EventType.LIVE_REMINDER -> R.string.settings_notifications_events_live_reminder
-        EventType.LIVE_RECORDING_DONE -> R.string.settings_notifications_events_live_recording_done
-        EventType.LIVE_RECORDING_FAILED -> R.string.settings_notifications_events_live_recording_failed
-        EventType.UNKNOWN_DEFAULT_OPEN_API -> R.string.settings_notifications_events_label
+        else -> R.string.settings_notifications_events_wish_review
     },
 )

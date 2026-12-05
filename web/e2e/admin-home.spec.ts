@@ -288,8 +288,7 @@ test('the overview: band, four key figures, attention, active, areas, the server
     'href',
     '/admin/jobs',
   );
-  // The five areas and «Live-TV einrichten» while live TV has no source (concept 28, LA-20).
-  await expect(card(page, 'Direkt zu deinen Aufgaben').getByRole('link')).toHaveCount(6);
+  await expect(card(page, 'Direkt zu deinen Aufgaben').getByRole('link')).toHaveCount(5);
   const summary = card(page, 'Server & letzte Aktivitäten');
   await expect(summary.getByRole('link', { name: 'Serverdetails' }).first()).toHaveAttribute(
     'href',

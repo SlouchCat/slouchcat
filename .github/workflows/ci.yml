@@ -179,7 +179,7 @@ jobs:
 
       - uses: ./.github/actions/task
 
-      # The first four steps of `task ci:server`; the fifth, server:test, is the job below.
+      # The first three steps of `task ci:server`; the fourth, server:test, is the job below.
       # golangci-lint and sqlc need no ffmpeg and no test media. One step each, and the later ones
       # also after a red one, so a generator's drift does not hide a lint finding.
       # Not after a red server:gen, though: half-written generated code only gives follow-up errors.
@@ -190,13 +190,6 @@ jobs:
         if: (success() || failure()) && steps.gen.outcome == 'success'
 
       - run: task server:lint
-        if: (success() || failure()) && steps.gen.outcome == 'success'
-
-      # govulncheck in the version of server/go.mod (security review of stage 1a, S8): known
-      # vulnerabilities in the dependencies and in the Go of this runner that the server's code
-      # reaches. It reads the database at vuln.go.dev; 11 s on a workstation (an estimate of under a
-      # minute here) on top of the job's six minutes, which are not on the critical path of a run.
-      - run: task server:vuln
         if: (success() || failure()) && steps.gen.outcome == 'success'
 
       # The checks of the workflows themselves, `task ci:workflows` (docs/perf/ci-optimierungsplan.md,
@@ -298,15 +291,6 @@ jobs:
         env:
           GOFLAGS: -count=1
           TEST_GROUP: ${{ matrix.group }}
-
-      # The weekly run fuzzes the parsers of live TV (MPEG-TS, the ring, the segmenter, HLS, RTP,
-      # M3U, Xtream), 11 targets with -race, 60 s each (concept 28 AK-L-254): about 14 minutes
-      # (estimate, no weekly run yet), in the group "rest", whose tests take about 6. Pull requests
-      # only run the seed corpora, as unit tests.
-      - name: Fuzz the parsers of live TV (weekly run)
-        if: github.event_name == 'schedule' && matrix.group == 'rest'
-        timeout-minutes: 20
-        run: task server:fuzz:live
 
       # Also after red tests: what was compiled is valid either way.
       - name: Save the -race build cache
@@ -791,12 +775,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slouchcat-binary
-          # Both builds: the e2e suite runs slouchcat-e2e (tags radiotest and livetest, plan 3.8,
-          # concept 28) and next to it the live TV source simulator livesim.
+          # Both builds: the e2e suite runs slouchcat-e2e (tag radiotest, plan 3.8).
           path: |
             server/bin/slouchcat
             server/bin/slouchcat-e2e
-            server/bin/livesim
           retention-days: 1
           if-no-files-found: error
 
@@ -871,7 +853,7 @@ jobs:
       # An artefact is a zip, and a zip from upload-artifact carries no execute bit: without this
       # the server never starts and every spec of the shard fails at the first page load.
       - name: Make the binary executable again (artefacts lose the bit)
-        run: chmod +x server/bin/slouchcat server/bin/slouchcat-e2e server/bin/livesim
+        run: chmod +x server/bin/slouchcat server/bin/slouchcat-e2e
 
       # Every shard plans the same split (deterministic) and runs its part with --test-list.
       - run: task ci:e2e SHARD="$SHARD_INDEX/$SHARD_TOTAL"

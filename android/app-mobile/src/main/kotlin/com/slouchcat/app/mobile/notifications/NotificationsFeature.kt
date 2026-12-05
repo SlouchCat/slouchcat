@@ -42,16 +42,7 @@ import com.slouchcat.core.browse.notifications.ChannelSettingsViewModel
 import com.slouchcat.core.browse.notifications.NotificationsMessage
 import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.design.SlouchcatIcon
-import com.slouchcat.app.mobile.live.LiveProfileRecordingsRoute
-import com.slouchcat.app.mobile.live.LiveRecordingRoute
-import com.slouchcat.app.mobile.live.LiveRecordingsRoute
-import com.slouchcat.app.mobile.live.LiveRemindersRoute
-import com.slouchcat.app.mobile.live.LiveScheduledRoute
-import com.slouchcat.app.mobile.live.LiveWarningsRoute
-import com.slouchcat.app.mobile.live.LiveWatchRoute
 import com.slouchcat.core.media.DevicePush
-import com.slouchcat.core.media.LiveInboxTarget
-import com.slouchcat.core.media.liveTarget
 import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.ChannelsRepository
@@ -107,22 +98,7 @@ class NotificationsFeature(
                     override fun onRetry() = vm.retry()
                     override fun onMore() = vm.onMore()
                     override fun onOpen(entry: Notification) {
-                        val target = vm.onOpen(entry)
-                        // An entry about live TV (stage 2): its channel or the reminders; since stage 5 the
-                        // recording, the appointments, the warnings, «Aufnahmen meiner Profile» or the own
-                        // recordings (a page that is not registered, no right: nothing); information only otherwise.
-                        when (val live = entry.liveTarget()) {
-                            is LiveInboxTarget.Channel -> return navigator.opener(LiveWatchRoute(live.channelId))?.invoke() ?: Unit
-                            LiveInboxTarget.Reminders -> return navigator.opener(LiveRemindersRoute)?.invoke() ?: Unit
-                            is LiveInboxTarget.Recording -> return navigator.opener(LiveRecordingRoute(live.recordingId))?.invoke() ?: Unit
-                            LiveInboxTarget.Recordings -> return navigator.opener(LiveRecordingsRoute())?.invoke() ?: Unit
-                            LiveInboxTarget.Scheduled -> return navigator.opener(LiveScheduledRoute)?.invoke() ?: Unit
-                            LiveInboxTarget.Warnings -> return navigator.opener(LiveWarningsRoute)?.invoke() ?: Unit
-                            LiveInboxTarget.ProfileRecordings -> return navigator.opener(LiveProfileRecordingsRoute)?.invoke() ?: Unit
-                            LiveInboxTarget.None -> return
-                            null -> Unit
-                        }
-                        when (target) {
+                        when (val target = vm.onOpen(entry)) {
                             is NotificationTarget.Item -> navigator.opener(ItemRoute(target.id))?.invoke()
                             NotificationTarget.Wishes -> if (navigator.canOpen(WishesRoute::class)) navigator.openTarget(WishesFeature.TARGET, WishesRoute(tab = WishesFeature.MINE))
                             NotificationTarget.None -> Unit
@@ -138,13 +114,8 @@ class NotificationsFeature(
         composable<NotificationSettingsRoute> {
             val context = LocalContext.current
             val push = devicePush(graph)
-            // One repository for both models: the page reads the channels once and keeps `liveTitles` (stage 2).
-            val withTitles = remember(graph) { LiveTitlesChannels(channels(graph)) }
-            val vm = viewModel { ChannelSettingsViewModel(graph.session, withTitles, push) }
-            val titlesModel = viewModel { LiveTitlesModel(graph.session, withTitles) }
+            val vm = viewModel { ChannelSettingsViewModel(graph.session, channels(graph), push) }
             val state by vm.state.collectAsStateWithLifecycle()
-            val titles by titlesModel.titles.collectAsStateWithLifecycle()
-            val titlesBusy by titlesModel.busy.collectAsStateWithLifecycle()
             val snackbar = remember { SnackbarHostState() }
             var blocked by remember { mutableStateOf(!allowed(context)) }
             // Back from Android's settings: the permission may have changed.
@@ -154,7 +125,7 @@ class NotificationsFeature(
                 // A refusal leaves push off; the page shows how to allow it later.
                 if (granted) vm.onDevicePush(true)
             }
-            val text: android.content.res.Resources.(ChannelMessage) -> String = { message ->
+            ShowMessages(vm.messages, snackbar) { message ->
                 when (message) {
                     ChannelMessage.Saved -> getString(R.string.settings_notifications_saved)
                     ChannelMessage.TestSent -> getString(R.string.settings_notifications_testSent)
@@ -162,8 +133,6 @@ class NotificationsFeature(
                     is ChannelMessage.Failed -> getString(errorText(message.code))
                 }
             }
-            ShowMessages(vm.messages, snackbar, text)
-            ShowMessages(titlesModel.messages, snackbar, text)
             val events = remember(vm, navigator) {
                 object : ChannelSettingsEvents {
                     override fun onBack() = navigator.back()
@@ -184,11 +153,9 @@ class NotificationsFeature(
                         if (needsPermission(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystemSettings(context)
                     }
                     override val onSwitchProfile: (() -> Unit) = navigator::toProfiles
-                    override fun onLiveTitles(on: Boolean) = titlesModel.onTitles(on)
                 }
             }
-            val loaded = (state.channels as? com.slouchcat.core.media.Loadable.Ready)?.value.orEmpty()
-            ChannelSettingsScreen(state, blocked, events, snackbar, titles = titles, titlesBusy = titlesBusy, reminderEvent = titles != null || loaded.any { EventType.LIVE_REMINDER in it.events })
+            ChannelSettingsScreen(state, blocked, events, snackbar)
         }
     }
 }

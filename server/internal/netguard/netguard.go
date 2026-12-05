@@ -8,12 +8,6 @@
 // Feed and enclosure URLs may carry credentials in their path or query (private feeds), so fetch
 // errors name only the scheme and host of a URL (Clean, CLAUDE.md rule 10). The package has no
 // database access.
-//
-// Live TV (concept 28) dials through a Guard per source and rule revision (guard.go): the same
-// address classes, plus the server's own addresses, decided on the dialled address only; a local
-// address passes only inside a fixed target of the source (stage H), and some never
-// (Confirmable). Its test build lets exactly the source simulator through and maps the home
-// network addresses of the tests to it (guard_livetest.go).
 package netguard
 
 import (
@@ -37,12 +31,6 @@ var ErrRefused = errors.New("address in the local network refused")
 // prefixes that embed an IPv4 address (NAT64, IPv4-compatible, 6to4) and deprecated site-local.
 // An embedding prefix may carry a local IPv4 address the dialer cannot see, so the whole prefix
 // is refused; there are no public servers a household needs on them.
-//
-// Concept 28 (architecture 10.9, security 4.4, SM-03) adds the ranges that are never public
-// either: local-use NAT64 (RFC 8215), Teredo (embeds an IPv4 address), IPv4-translated
-// addresses (SIIT), the IETF protocol assignments and the reserved block with the limited
-// broadcast address. The addition holds for every guarded fetch, also of webradio and podcasts
-// (decided on 28 November 2026, E-28-64 (a)).
 var localPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),
 	netip.MustParsePrefix("198.18.0.0/15"),
@@ -51,17 +39,11 @@ var localPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("::/96"),
 	netip.MustParsePrefix("2002::/16"),
 	netip.MustParsePrefix("fec0::/10"),
-	netip.MustParsePrefix("64:ff9b:1::/48"),
-	netip.MustParsePrefix("2001::/32"),
-	netip.MustParsePrefix("::ffff:0:0:0/96"),
-	netip.MustParsePrefix("192.0.0.0/24"),
-	netip.MustParsePrefix("240.0.0.0/4"),
 }
 
 // Local reports whether ip is an address a guarded fetch refuses: loopback, private (10/8,
 // 172.16/12, 192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), multicast, unspecified
-// and the ranges of localPrefixes (among them 192.0.0/24, 240/4 with 255.255.255.255, Teredo,
-// local-use NAT64 and IPv4-translated IPv6). A global IPv6 address of a host in the household's network
+// and the ranges of localPrefixes. A global IPv6 address of a host in the household's network
 // cannot be told from any other and is not refused (ADR 0025).
 func Local(ip netip.Addr) bool {
 	ip = ip.Unmap()

@@ -32,10 +32,9 @@ interface CollectionCardProps {
   deferImage?: boolean;
   /**
    * `square`: an audiobook series or collection (concept 19 D4.2), cover and sheets in square
-   * frames; `wide`: the recordings of a series in live TV (concept 28, LS-08), 16:9 like the cards
-   * of the recordings beside it; else the 2:3 frame of a film collection.
+   * frames; else the 2:3 frame of a film collection.
    */
-  shape?: 'poster' | 'square' | 'wide';
+  shape?: 'poster' | 'square';
   /** Small label over the cover's top left ("6 Bände", "2 von 6 Bänden"). */
   badge?: string;
   /** An icon before the badge's text: the stack of a film collection with its count (concept 21 P-10). */
@@ -49,7 +48,7 @@ interface CollectionCardProps {
  * A collection (E-6): the collection's own poster, else the cover title's, on a small stack of
  * sheets, so it reads as more than one title, with the name and the count below. Square for an
  * audiobook series or collection (concept 19 D4.2), with the number of volumes as a badge and a
- * bar of the volumes heard; wide (16:9) for the recordings of a series in live TV. A poster that
+ * bar of the volumes heard. A poster that
  * does not load gives way to the next one, last to the neutral tile. One link to the collection
  * page; focus and hover behave like a PosterCard.
  */
@@ -80,7 +79,7 @@ export function CollectionCard({
     <AppLink
       ref={ref}
       href={href}
-      className={shape === 'poster' ? styles.card : `${styles.card} ${styles[shape]}`}
+      className={shape === 'square' ? `${styles.card} ${styles.square}` : styles.card}
       style={itemAccentStyle(accent)}
       onFocus={onFocus}
     >
@@ -94,7 +93,7 @@ export function CollectionCard({
               sizes={responsive ? CARD_SIZES : undefined}
               alt=""
               width={400}
-              height={shape === 'square' ? 400 : shape === 'wide' ? 225 : 600}
+              height={shape === 'square' ? 400 : 600}
               loading={eager ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}

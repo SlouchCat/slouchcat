@@ -197,18 +197,6 @@ class ChannelSettingsScreenTest {
         assertEquals(listOf("event:new_content:true", "link", "save"), events)
     }
 
-    /** Contract 1.49.0: `live_reminder` has its own name, and no event is ever called «Wünsche: Freigabe nötig» but that one. */
-    @Test @Config(qualifiers = PHONE)
-    fun everyEventHasItsOwnName() {
-        val names = mutableMapOf<EventType, String>()
-        compose.setContent { SlouchcatTheme { EventType.entries.forEach { names[it] = eventName(it) } } }
-        compose.waitForIdle()
-        assertEquals(s(R.string.settings_notifications_events_live_reminder), names[EventType.LIVE_REMINDER])
-        assertEquals(s(R.string.settings_notifications_events_wish_review), names[EventType.WISH_REVIEW])
-        assertEquals(listOf(EventType.WISH_REVIEW), names.filterValues { it == s(R.string.settings_notifications_events_wish_review) }.keys.toList())
-        assertEquals(names.size, names.values.toSet().size)
-    }
-
     @Test @Config(qualifiers = PHONE)
     fun sheetPhone() = sheet()
 

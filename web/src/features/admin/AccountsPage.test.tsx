@@ -1,4 +1,4 @@
-import type { AdminAccount, Invitation, components } from '@slouchcat/api-client';
+import type { AdminAccount, Invitation } from '@slouchcat/api-client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -76,31 +76,6 @@ const invitation = (overrides: Partial<Invitation> = {}): Invitation => ({
   expiresAt: '2026-10-26T10:00:00Z',
   ...overrides,
 });
-
-/** The live settings of a server of stage 5: the default quota of 20 GB (E-28-39). */
-const liveConfig = {
-  reception: {
-    graceSeconds: 30,
-    maxIngests: 8,
-    ringBudgetMb: 512,
-    effectiveRingBudgetMb: 512,
-    maxSessions: 16,
-    transcodeSharePct: 50,
-  },
-  monitoring: { alertAfterMinutes: 10, alertUsedOnly: true },
-  epg: { days: 7, lookbackHours: 24, programmeImages: true },
-  recordings: {
-    preMinutes: 2,
-    postMinutes: 10,
-    retentionSuggestionDays: 0,
-    instantMaxHours: 4,
-    followEpg: true,
-    warmupSeconds: 30,
-    maxConcurrent: 0,
-    defaultQuotaBytes: 20_000_000_000,
-    serverTimeZone: 'Europe/Zurich',
-  },
-} satisfies components['schemas']['LiveConfig'];
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
@@ -278,13 +253,13 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
     expect(within(names).getByText('Profile verwaltet jedes Konto selbst.')).toBeVisible();
     expect(within(names).queryByRole('button')).toBeNull();
     expect(within(other).queryByRole('region', { name: 'Konto ändern' })).toBeNull();
-    // The fold-out keeps only the buttons of its form (the fold «Live-TV», concept 28, LA-22, and
-    // the save); appoint and remove are in the menu, the removal under «Gefahr».
+    // The fold-out keeps only the buttons of its form; appoint and remove are in the menu, the
+    // removal under «Gefahr».
     expect(
       within(other)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Live-TV', 'Zugriff speichern']);
+    ).toEqual(['Zugriff speichern']);
     let menu = await openMenu(user, 'gast@example.test');
     expect(
       within(menu)
@@ -422,145 +397,6 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
     expect(within(access()).queryByRole('button', { name: 'Verwerfen' })).toBeNull();
     expect(within(access()).getByRole('button', { name: 'Zugriff speichern' })).toHaveFocus();
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
-  });
-
-  it('switches «Timeshift» only with «Live-TV», folded with its summary (concept 28, LA-22)', async () => {
-    const live = { ...guest, live: { tv: true, timeshift: true } };
-    const { calls } = mockApi(
-      routes({
-        'GET /admin/accounts': () => json([owner, live]),
-        'PATCH /admin/accounts/7': () => new Response(null, { status: 204 }),
-      }),
-    );
-    renderApp('/admin/accounts');
-    await screen.findByRole('table', { name: 'Konten' });
-    const user = userEvent.setup();
-    const other = await openRow(user, 'gast@example.test');
-    const fold = within(other).getByRole('button', { name: 'Live-TV' });
-    expect(fold).toHaveAttribute('aria-expanded', 'false');
-    expect(fold).toHaveAccessibleDescription('an · Timeshift an');
-    await user.click(fold);
-    const tv = within(other).getByRole('switch', { name: 'Live-TV' });
-    const timeshift = within(other).getByRole('switch', { name: 'Timeshift' });
-    expect(timeshift).toBeChecked();
-
-    // Without «Live-TV» it is off and locked, but focusable with its reason (LS-21); a press
-    // changes nothing. Back on, it has its value again (DR-22).
-    await user.click(tv);
-    expect(timeshift).toHaveAttribute('aria-disabled', 'true');
-    expect(timeshift).not.toBeDisabled();
-    expect(timeshift).not.toBeChecked();
-    expect(timeshift).toHaveAccessibleDescription(/^Timeshift braucht «Live-TV»\./);
-    expect(within(other).getByText(/^Timeshift braucht «Live-TV»\./)).toBeVisible();
-    await user.click(timeshift);
-    expect(timeshift).not.toBeChecked();
-    expect(fold).toHaveAccessibleDescription('aus');
-    await user.click(tv);
-    expect(timeshift).not.toHaveAttribute('aria-disabled');
-    expect(timeshift).toBeChecked();
-
-    // Only «Timeshift» away: what ends stands below, and only this switch is sent.
-    await user.click(timeshift);
-    expect(
-      within(other).getByText(/löscht Slouchcat die laufenden Puffer der Profile\./),
-    ).toBeVisible();
-    expect(fold).toHaveAccessibleDescription('an · Timeshift aus');
-    await user.click(within(other).getByRole('button', { name: 'Zugriff speichern' }));
-    await waitFor(() =>
-      expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({
-        live: { timeshift: false },
-      }),
-    );
-    expect((calls.find((call) => call.method === 'PATCH')?.body as { live: object }).live).toEqual({
-      timeshift: false,
-    });
-  });
-
-  it('switches «Aufnahmen» with its quota, says what a lower quota and taking it away mean (LA-22, stage 5)', async () => {
-    const recording = {
-      ...guest,
-      live: {
-        tv: true,
-        timeshift: true,
-        recordings: true,
-        quotaBytes: 200_000_000_000,
-        usedBytes: 142_000_000_000,
-        recordingsCount: 31,
-        overQuota: false,
-      },
-    };
-    const { calls } = mockApi(
-      routes({
-        'GET /admin/accounts': () => json([owner, recording]),
-        'GET /admin/live/config': () => json(liveConfig),
-        'PATCH /admin/accounts/7': () => new Response(null, { status: 204 }),
-      }),
-    );
-    renderApp('/admin/accounts');
-    await screen.findByRole('table', { name: 'Konten' });
-    const user = userEvent.setup();
-    const other = await openRow(user, 'gast@example.test');
-    const fold = within(other).getByRole('button', { name: 'Live-TV' });
-    await waitFor(() =>
-      expect(fold).toHaveAccessibleDescription(/^an · Aufnahmen an \(200\sGB\) · Timeshift an$/),
-    );
-    await user.click(fold);
-    const recordings = within(other).getByRole('switch', { name: 'Aufnahmen' });
-    expect(recordings).toBeChecked();
-    // Numbers only: what the recordings take, never a title.
-    expect(
-      within(other).getByText(/^Aufnahmen: 142\sGB von 200\sGB · 31 Aufnahmen$/),
-    ).toBeVisible();
-    const quota = within(other).getByRole('textbox', { name: 'Kontingent für Aufnahmen in GB' });
-    expect(quota).toHaveValue('200');
-    expect(quota).toHaveAccessibleDescription(/Standard-Kontingent von 20\sGB/);
-    // Below the use: allowed, nothing is deleted (11 8.1).
-    await user.clear(quota);
-    await user.type(quota, '50');
-    expect(
-      within(other).getByText(/^Belegt sind 142\sGB\. Neue Aufnahmen werden abgelehnt/),
-    ).toBeVisible();
-    await user.click(within(other).getByRole('button', { name: 'Zugriff speichern' }));
-    await waitFor(() =>
-      expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({
-        live: { quotaBytes: 50_000_000_000 },
-      }),
-    );
-    expect((calls.find((call) => call.method === 'PATCH')?.body as { live: object }).live).toEqual({
-      quotaBytes: 50_000_000_000,
-    });
-  });
-
-  it('locks «Aufnahmen» without «Live-TV» and says what ends (E-28-41 (a), A-12)', async () => {
-    const recording = {
-      ...guest,
-      live: { tv: true, timeshift: false, recordings: true, usedBytes: 0, recordingsCount: 0 },
-    };
-    mockApi(
-      routes({
-        'GET /admin/accounts': () => json([owner, recording]),
-        'GET /admin/live/config': () => json(liveConfig),
-      }),
-    );
-    renderApp('/admin/accounts');
-    await screen.findByRole('table', { name: 'Konten' });
-    const user = userEvent.setup();
-    const other = await openRow(user, 'gast@example.test');
-    const fold = within(other).getByRole('button', { name: 'Live-TV' });
-    await user.click(fold);
-    const recordings = await within(other).findByRole('switch', { name: 'Aufnahmen' });
-    // Empty quota: the default quota of the account (E-28-39).
-    expect(
-      within(other).getByRole('textbox', { name: 'Kontingent für Aufnahmen in GB' }),
-    ).toHaveValue('');
-    expect(fold).toHaveAccessibleDescription(/^an · Aufnahmen an \(20\sGB\) · Timeshift aus$/);
-    await user.click(recordings);
-    expect(within(other).getByText(/^Laufende Aufnahmen enden als ‹abgebrochen›\./)).toBeVisible();
-    await user.click(recordings);
-    await user.click(within(other).getByRole('switch', { name: 'Live-TV' }));
-    expect(recordings).toHaveAttribute('aria-disabled', 'true');
-    expect(recordings).toHaveAccessibleDescription(/^Aufnahmen brauchen «Live-TV»\./);
-    expect(within(other).getByText(/aber nicht abspielen\.$/)).toBeVisible();
   });
 
   it('appoints and removes, and says what the server answered', async () => {
@@ -981,9 +817,6 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
       maxRating: 16,
       allLibraries: false,
       libraryIds: [2],
-      // «Live-TV», «Timeshift» and «Aufnahmen» off for a new account by default (concept 28,
-      // E-28-09 (a)).
-      live: { tv: false, timeshift: false, recordings: false },
     });
     // The one-time link lives in the dialog only, never in the mutation cache.
     await waitFor(() =>

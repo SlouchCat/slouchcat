@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FocusEvent,
   type ReactNode,
 } from 'react';
 import { Icon } from './Icon';
@@ -21,11 +20,6 @@ export interface DataColumn<T> {
   rowHeader?: boolean;
   /** Keep the header for screen readers only (an actions column). */
   hideHeader?: boolean;
-  /**
-   * A control in the header cell instead of the text (the box «Alle auswählen» of a column of
-   * row boxes); `header` stays the column's name for screen readers.
-   */
-  headerContent?: ReactNode;
   /** Right-aligned content (actions, numbers). */
   align?: 'start' | 'end';
   /**
@@ -126,21 +120,6 @@ function moveBetweenRows(event: KeyboardEvent) {
 }
 
 /**
- * Tab to a control the frame shows only in part brings its whole width into view. Chromium and
- * Firefox scroll a sideways box only for a control wholly outside it: at 1280 px «jetzt
- * aktualisieren» of LA-02 stood 37 of 182 px in view with its focus ring cut off.
- */
-function showWhole(event: FocusEvent<HTMLDivElement>) {
-  const frame = event.currentTarget;
-  if (event.target === frame) return;
-  const box = frame.getBoundingClientRect();
-  const own = event.target.getBoundingClientRect();
-  if (own.left < box.left) frame.scrollLeft -= box.left - own.left;
-  else if (own.right > box.right)
-    frame.scrollLeft += Math.min(own.right - box.right, own.left - box.left);
-}
-
-/**
  * A table of records (devices, streams) with header row and row headers. Each row's controls
  * (buttons, links) are in the Tab order; ↑/↓ jump between rows. On narrow screens the table
  * scrolls sideways inside its frame instead of widening the page. With `expand` a row folds out
@@ -202,17 +181,7 @@ export function DataTable<T>({
       </tr>
     ) : null;
   return (
-    <div
-      className={styles.frame}
-      // Firefox makes a box that scrolls sideways a Tab stop and brings it into view. A virtual
-      // table is as tall as all its rows (480'000 px with 10'000), so Tab jumped to its middle and
-      // the first rows were gone. Tab alone does not show every column (those after the last
-      // control of a row stay out of view), but ←/→ from any control of a row scroll to both
-      // ends, measured in Firefox and Chromium. A table drawn whole keeps the stop: without a
-      // control it may be the only way to scroll it by keyboard.
-      tabIndex={virtual ? -1 : undefined}
-      onFocus={showWhole}
-    >
+    <div className={styles.frame}>
       <table
         className={`${styles.table} ${layout === 'fixed' ? styles.fixed : ''}`}
         // A virtual table has only some of its rows in the document: their count and positions.
@@ -242,12 +211,7 @@ export function DataTable<T>({
                 scope="col"
                 className={`${styles.head} ${column.align === 'end' ? styles.end : ''}`}
               >
-                {column.headerContent !== undefined ? (
-                  <>
-                    <span className={styles.caption}>{column.header}</span>
-                    {column.headerContent}
-                  </>
-                ) : column.hideHeader ? (
+                {column.hideHeader ? (
                   <span className={styles.caption}>{column.header}</span>
                 ) : (
                   column.header

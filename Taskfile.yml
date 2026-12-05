@@ -53,8 +53,8 @@ tasks:
 
   build:
     desc: >-
-      Build web app and server binaries (web assets are embedded): bin/slouchcat, the e2e
-      build bin/slouchcat-e2e (tags radiotest, livetest) and the live TV simulator bin/livesim
+      Build web app and server binaries (web assets are embedded): bin/slouchcat and the e2e
+      build bin/slouchcat-e2e (tag radiotest)
     cmds:
       - task: web:build
       - task: server:build
@@ -110,7 +110,6 @@ tasks:
     generates:
       - server/bin/slouchcat
       - server/bin/slouchcat-e2e
-      - server/bin/livesim
     cmds:
       - task: server:build
       - task: server:build:e2e
@@ -176,27 +175,6 @@ tasks:
     cmds:
       - task: server:devicecheck
 
-  # The live TV source simulator (concept 28, build step 0.7; server/internal/live/livetest/README.md).
-  live:sim:
-    desc: >-
-      Start the live TV source simulator (server/cmd/livesim, tag livetest) on 127.0.0.1:LIVE_SIM_PORT
-      (8190) with the streams of `task testdata:live`; arguments after `--` go to livesim
-    vars:
-      LIVE_SIM_PORT: '{{.LIVE_SIM_PORT | default "8190"}}'
-    dir: server
-    cmds:
-      - go run -tags livetest ./cmd/livesim -listen 127.0.0.1:{{.LIVE_SIM_PORT}} -media ../testdata/media/live {{.CLI_ARGS}}
-
-  live:sim:build:
-    desc: >-
-      Build the simulator as a static binary server/bin/livesim (CGO off, tag livetest) for a
-      container on the dev instance; never part of the image
-    dir: server
-    env:
-      CGO_ENABLED: "0"
-    cmds:
-      - go build -tags livetest -trimpath -ldflags "-s -w" -o bin/livesim ./cmd/livesim
-
   # The one local command that builds and checks everything (plan section 4). It runs the same
   # checks as CI, in an order that makes sense on one machine; CI runs the ci:* tasks below in
   # parallel jobs instead. Whatever is added to one of them is therefore in `task ci` too -- that
@@ -214,15 +192,13 @@ tasks:
       - task: ci:e2e:parallel
 
   # The parts `task ci` is made of, each one a CI job. Not to be confused with `server:ci` and
-  # `web:ci`, which are the older per-area shortcuts. server:vuln needs network access for the
-  # vulnerability database (security review of stage 1a, S8).
+  # `web:ci`, which are the older per-area shortcuts and also run `server:vuln` (network).
   ci:server:
-    desc: The server half of `task ci` (CI jobs "server"); needs ffmpeg, the test media and network for server:vuln
+    desc: The server half of `task ci` (CI job "server"); needs ffmpeg and the test media
     cmds:
       - task: server:gen
       - task: server:gen:check
       - task: server:lint
-      - task: server:vuln
       - task: server:test
 
   # The second Go module (concept 27 section 5.7): both relay services, their check programs and

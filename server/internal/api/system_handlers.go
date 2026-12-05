@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
@@ -62,11 +61,6 @@ func (s *server) GetDashboard(ctx context.Context, _ gen.GetDashboardRequestObje
 		Counts: gen.DashboardCounts{
 			Titles: d.Counts.Titles, Accounts: d.Counts.Accounts, MaintenanceOpen: d.Counts.MaintenanceOpen,
 		},
-	}
-	if l := d.Live; l != nil {
-		c := toLiveContainment(l.Containment)
-		out.Live = &gen.DashboardLive{Ingests: l.Ingests, Viewers: l.Viewers, Disturbed: l.Disturbed, Containment: &c,
-			Recordings: l.Recordings}
 	}
 	for _, a := range d.Attention.AbortedScans {
 		out.Attention.AbortedScans = append(out.Attention.AbortedScans, gen.AbortedScan{LibraryId: a.LibraryID, Name: a.Name, Reason: a.Reason})
@@ -169,16 +163,7 @@ func (s *server) CheckForUpdate(ctx context.Context, _ gen.CheckForUpdateRequest
 
 // InstallUpdate asks the updater companion to install the newest release (concept 15 P-8,
 // ADR 0024): 202 with its state, 409 update_running, 422 with its code, 503 updater_unavailable.
-// Since contract 1.52.0 first the live recordings: while they run or start within 15 minutes 409
-// live_recordings_running without confirmLiveRecordings (E-28-48 (a)).
-func (s *server) InstallUpdate(ctx context.Context, req gen.InstallUpdateRequestObject) (gen.InstallUpdateResponseObject, error) {
-	if err := s.liveUpdateGuard(ctx, deref(req.Params.ConfirmLiveRecordings)); err != nil {
-		var running *liveRecordingsRunningError
-		if errors.As(err, &running) {
-			return liveRecordingsRunningProblem{serviceProblem: s.problem(ctx, err), impact: running.impact}, nil
-		}
-		return s.problem(ctx, err), nil
-	}
+func (s *server) InstallUpdate(ctx context.Context, _ gen.InstallUpdateRequestObject) (gen.InstallUpdateResponseObject, error) {
 	in, err := s.opts.Admin.InstallUpdate(ctx)
 	if err != nil {
 		return s.problem(ctx, err), nil

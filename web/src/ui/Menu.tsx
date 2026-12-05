@@ -1,4 +1,4 @@
-import type { Key, ReactNode } from 'react';
+import type { Key } from 'react';
 import {
   Header,
   Menu as AriaMenu,
@@ -29,11 +29,8 @@ export interface MenuGroup {
 }
 
 interface MenuButtonProps {
-  /**
-   * Text of the button (the current choice, "1080p"); an element when the page hides it on narrow
-   * screens (the live player's bar), `buttonLabel` names the button either way.
-   */
-  label: ReactNode;
+  /** Text of the button (the current choice, "1080p"). */
+  label: string;
   /**
    * Spoken name of the button, with the current choice ("Version: 1080p"). react-aria labels the
    * menu by its button, so the menu has the same name.

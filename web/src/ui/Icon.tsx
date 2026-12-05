@@ -287,54 +287,11 @@ const paths = {
       <path d="M8 3l4 4 4-4" fill="none" />
     </>
   ),
-  // Live TV (concept 28, 14 section 6.11): a transmitter mast with its waves, apart from `tv`,
-  // which stands for the series.
-  live: (
-    <>
-      <path d="M12 13.5v7M9 20.5h6" fill="none" />
-      <circle cx="12" cy="11" r="1.8" fill="none" />
-      <path
-        d="M8.2 7.5a5.2 5.2 0 0 0 0 7M15.8 7.5a5.2 5.2 0 0 1 0 7M5.5 5a9 9 0 0 0 0 12M18.5 5a9 9 0 0 1 0 12"
-        fill="none"
-      />
-    </>
-  ),
   book: (
     <path
       d="M12 7c-1.8-1.3-4.5-2-7.5-2v13c3 0 5.7.7 7.5 2 1.8-1.3 4.5-2 7.5-2V5c-3 0-5.7.7-7.5 2ZM12 7v13"
       fill="none"
     />
-  ),
-  /** A reminder of a programme (concept 28, 14 section 6.11): an alarm clock, not the bell. */
-  reminder: (
-    <>
-      <circle cx="12" cy="13" r="7" fill="none" />
-      <path d="M12 9.5V13l2.5 1.5M4.5 6.5 7 4M19.5 6.5 17 4" fill="none" />
-    </>
-  ),
-  /** A recording (concept 28, 14 section 6.11): the dot ● in a ring; «nimmt auf» fills it red. */
-  record: (
-    <>
-      <circle cx="12" cy="12" r="8.5" fill="none" />
-      <circle cx="12" cy="12" r="4.5" />
-    </>
-  ),
-  /**
-   * A series recording (concept 28, 14 section 6.11): two dots, the first filled, «Serie
-   * aufnehmen» beside the single dot of `record`.
-   */
-  recordSeries: (
-    <>
-      <circle cx="8.5" cy="12" r="5" stroke="none" />
-      <circle cx="16.5" cy="12" r="5" fill="none" />
-    </>
-  ),
-  /** A point in time (concept 28, 14 section 6.11): «Jetzt» of the programme guide. */
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" fill="none" />
-      <path d="M12 7.5V12l3 2" fill="none" />
-    </>
   ),
   sliders: (
     <>

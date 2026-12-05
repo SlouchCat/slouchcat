@@ -33,12 +33,6 @@ interface ActionMenuProps {
    */
   onAction: (id: string) => void;
   isDisabled?: boolean;
-  /**
-   * A visible name instead of the icon alone («Aktionen …»): the menu that stands for a row of
-   * buttons where they do not fit (the BulkBar on a phone). Without it the button is the icon
-   * with «Weitere Aktionen für <name>».
-   */
-  label?: string;
 }
 
 /**
@@ -47,7 +41,7 @@ interface ActionMenuProps {
  * the focus returns to the button. Destructive actions stand in a section «Gefahr» at the bottom.
  * Unlike MenuButton, which picks one of several values, nothing in it stays checked.
  */
-export function ActionMenu({ rowName, items, onAction, isDisabled, label }: ActionMenuProps) {
+export function ActionMenu({ rowName, items, onAction, isDisabled }: ActionMenuProps) {
   const { t } = useTranslation();
   const density = useDensityPortalProps();
   const button = useRef<HTMLButtonElement>(null);
@@ -83,20 +77,14 @@ export function ActionMenu({ rowName, items, onAction, isDisabled, label }: Acti
   );
   return (
     <MenuTrigger>
-      {label === undefined ? (
-        <AriaButton
-          ref={button}
-          variant="ghost"
-          icon="more"
-          iconOnly
-          aria-label={t('ui.actionMenu.label', { name: rowName })}
-          isDisabled={isDisabled}
-        />
-      ) : (
-        <AriaButton ref={button} size="sm" isDisabled={isDisabled}>
-          {label}
-        </AriaButton>
-      )}
+      <AriaButton
+        ref={button}
+        variant="ghost"
+        icon="more"
+        iconOnly
+        aria-label={t('ui.actionMenu.label', { name: rowName })}
+        isDisabled={isDisabled}
+      />
       <Popover className={styles.popover} placement="bottom end" offset={4} {...density}>
         <AriaMenu className={styles.menu} onAction={pick}>
           {safe.length > 0 && (

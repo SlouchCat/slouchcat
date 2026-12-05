@@ -48,21 +48,6 @@
   background-color: var(--sc-accent);
 }
 
-/* A gap of a recording: nothing recorded, so nothing played over it either; stripes, never colour
-   alone (the page says the gaps in words). Twice as high as the thin track, so the stripes show. */
-.gap {
-  position: absolute;
-  top: calc(var(--sc-space-1) * -0.5);
-  bottom: calc(var(--sc-space-1) * -0.5);
-  border-radius: var(--sc-radius-sm);
-  background-color: var(--sc-color-surface-1);
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--sc-color-live-cell-gap) 0 2px,
-    transparent 2px 6px
-  );
-}
-
 /* A chapter mark is a narrow notch through the track and the fill. */
 .mark {
   position: absolute;

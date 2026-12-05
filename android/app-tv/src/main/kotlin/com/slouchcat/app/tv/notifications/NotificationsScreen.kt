@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,24 +66,13 @@ import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MediaItem
 import com.slouchcat.core.media.MoreState
-import com.slouchcat.core.media.InboxKind
-import com.slouchcat.core.media.LiveInboxTarget
 import com.slouchcat.core.media.NotificationTarget
-import com.slouchcat.core.media.inboxKind
-import com.slouchcat.core.media.liveTarget
-import com.slouchcat.core.media.isRecording
-import com.slouchcat.core.media.liveFailReason
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
 import com.slouchcat.core.strings.R
 
 /** Where an entry leads ([NotificationTarget]) and «Start» for the empty page. */
-class NotificationsLinks(
-    val open: (NotificationTarget) -> Unit,
-    val home: (() -> Unit)?,
-    /** An entry about live TV (stage 2): its channel or the reminders. */
-    val live: (LiveInboxTarget) -> Unit = {},
-)
+class NotificationsLinks(val open: (NotificationTarget) -> Unit, val home: (() -> Unit)?)
 
 /** Focus keys of «Benachrichtigungen». */
 object NotificationsKeys {
@@ -165,10 +153,7 @@ fun NotificationsScreen(state: NotificationsUiState, images: ServerImages, links
                         state.isUnread(entry),
                         images,
                         focus,
-                        onOpen = {
-                            val target = vm.onOpen(entry)
-                            entry.liveTarget()?.let(links.live) ?: links.open(target)
-                        },
+                        onOpen = { links.open(vm.onOpen(entry)) },
                         modifier = Modifier.onFocusChanged { if (it.hasFocus && items.value.indexOf(entry) >= items.value.size - NEAR_END) vm.onMore() },
                     )
                 }
@@ -264,10 +249,6 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, fo
         Row(Modifier.padding(start = W.NotePad, top = W.NotePad, bottom = W.NotePad, end = W.NotePadEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(W.NoteGap)) {
             Box(Modifier.width(W.NotePoster).aspectRatio(POSTER).clip(RoundedCornerShape(TvDimens.radiusCard)).background(c.s2)) {
                 picture?.let { MediaItem.from(it, images).poster.forWidth(W.NotePoster) }?.let { TvImage(it, Modifier.fillMaxSize()) }
-                // Stage 5: an entry about a recording has the record symbol (`14` LS-23), never a picture of the programme.
-                if (picture == null && entry.inboxKind.isRecording) {
-                    com.slouchcat.app.tv.ui.TvIcon(com.slouchcat.app.tv.live.RecordingIcons.Record, W.Dot * 4, Modifier.align(Alignment.Center), tint = com.slouchcat.core.design.SlouchcatTokens.Color.Live.Record.Base)
-                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.xs / 2)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.s)) {
@@ -287,22 +268,9 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, fo
     }
 }
 
-/**
- * «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile
- * does not see it; since stage 2 the programme of a reminder as the entry was written; for a kind
- * this app does not know, «Diese Fassung der App kennt diese Art noch nicht.».
- */
+/** «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile does not see it. */
 @Composable
 private fun entryTitle(entry: Notification): String {
-    when (entry.inboxKind) {
-        InboxKind.LiveReminder, InboxKind.LiveReminderDropped, InboxKind.LiveScheduleMoved -> return liveTitle(entry)
-        InboxKind.LiveRecordingMoved, InboxKind.LiveRecordingDone, InboxKind.LiveRecordingIncomplete, InboxKind.LiveRecordingFailed,
-        InboxKind.LiveRecordingRejected, InboxKind.LiveQuotaRejectedProfile, InboxKind.LiveScheduleUnclear, InboxKind.LiveScheduleConflict,
-        InboxKind.LiveRecordingDeleted, InboxKind.ProfilePinChanged, InboxKind.LiveChannelGone,
-        -> return recordingTitle(entry)
-        InboxKind.Other -> return stringResource(R.string.notifications_otherBody)
-        InboxKind.Episode, InboxKind.Wish -> Unit
-    }
     val item = entry.item ?: return entry.wish?.title.orEmpty()
     val season = item.seasonNumber
     val episode = item.episodeNumber
@@ -313,25 +281,6 @@ private fun entryTitle(entry: Notification): String {
 /** What happened: a new episode of a series, or what became of a wish (web `entryContext`). */
 @Composable
 private fun entryContext(entry: Notification): String {
-    when (entry.inboxKind) {
-        InboxKind.LiveReminder -> return stringResource(R.string.notifications_live_reminder)
-        InboxKind.LiveReminderDropped -> return stringResource(R.string.notifications_live_reminder_dropped)
-        InboxKind.LiveScheduleMoved -> return stringResource(R.string.notifications_live_schedule_moved)
-        // Stage 5 (contract 1.52.0, `14` LS-23): what happened to a recording, an appointment, the PIN.
-        InboxKind.LiveRecordingMoved -> return stringResource(R.string.notifications_live_schedule_moved_recording)
-        InboxKind.LiveRecordingDone -> return stringResource(R.string.notifications_live_recording_done)
-        InboxKind.LiveRecordingIncomplete -> return stringResource(R.string.notifications_live_recording_incomplete)
-        InboxKind.LiveRecordingFailed -> return stringResource(R.string.notifications_live_recording_failed)
-        InboxKind.LiveRecordingRejected -> return stringResource(R.string.notifications_live_recording_rejected)
-        InboxKind.LiveQuotaRejectedProfile -> return stringResource(R.string.notifications_live_quota_rejected_profile)
-        InboxKind.LiveScheduleUnclear -> return stringResource(R.string.notifications_live_schedule_unclear)
-        InboxKind.LiveScheduleConflict -> return stringResource(R.string.notifications_live_schedule_conflict)
-        InboxKind.LiveRecordingDeleted -> return stringResource(R.string.notifications_live_recording_deleted)
-        InboxKind.ProfilePinChanged -> return stringResource(R.string.notifications_profile_pin_changed)
-        InboxKind.LiveChannelGone -> return stringResource(R.string.notifications_live_channel_gone)
-        InboxKind.Other -> return stringResource(R.string.notifications_other)
-        InboxKind.Episode, InboxKind.Wish -> Unit
-    }
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -351,63 +300,3 @@ private fun entryContext(entry: Notification): String {
 private const val NEAR_END = 4
 private const val BODY_LINES = 3
 private const val POSTER = 2f / 3f
-
-/** «Testsendung um 20:05 auf Testsender 1», «… beginnt neu um …», «… steht nicht mehr im Programm.» (what the entry names). */
-@Composable
-private fun liveTitle(entry: Notification): String {
-    val live = entry.live
-    val title = live?.title ?: stringResource(R.string.notifications_live_programme)
-    val at = live?.at
-    val channel = live?.channelName
-    return when {
-        entry.inboxKind == InboxKind.LiveReminderDropped -> stringResource(R.string.notifications_live_gone, title)
-        at != null && channel != null -> stringResource(
-            if (entry.inboxKind == InboxKind.LiveScheduleMoved) R.string.notifications_live_movedTo else R.string.notifications_live_startsAt,
-            title,
-            com.slouchcat.app.tv.live.clockText(at),
-            channel,
-        )
-        else -> title
-    }
-}
-
-/**
- * The entries of stage 5 (web `liveEntries.ts`): «Testsendung ist aufgenommen.», «… · Nicht
- * aufgenommen: Der Speicher des Kontos war voll.», «… wird neu um 20:20 auf Testsender 1
- * aufgenommen.», «Eine Aufnahme von Mia wurde nicht gemacht …», «Das Hauptprofil hat … gelöscht.»,
- * «Deine PIN wurde vom Hauptprofil geändert.»; only what the entry names (a profile with a PIN gets
- * no title outside the bell, the server writes it so).
- */
-@Composable
-private fun recordingTitle(entry: Notification): String {
-    val live = entry.live
-    val title = live?.title ?: stringResource(R.string.notifications_live_programme)
-    val at = live?.at
-    val channel = live?.channelName
-    return when (entry.inboxKind) {
-        InboxKind.LiveRecordingDone -> stringResource(R.string.notifications_live_recordingDone, title)
-        InboxKind.LiveRecordingIncomplete -> stringResource(R.string.notifications_live_recordingIncomplete, title)
-        InboxKind.LiveRecordingFailed, InboxKind.LiveRecordingRejected ->
-            stringResource(R.string.notifications_live_recordingFailed, title, stringResource(com.slouchcat.core.browse.live.liveRecordingFailRes(entry.liveFailReason)))
-        InboxKind.LiveRecordingMoved -> if (at != null && channel != null) {
-            stringResource(R.string.notifications_live_recordingMoved, title, com.slouchcat.app.tv.live.clockText(at), channel)
-        } else {
-            title
-        }
-        InboxKind.LiveQuotaRejectedProfile -> {
-            val profile = live?.profileName.orEmpty()
-            val named = live?.title
-            if (named != null) stringResource(R.string.notifications_live_quotaProfileTitled, named, profile) else stringResource(R.string.notifications_live_quotaProfile, profile)
-        }
-        InboxKind.LiveScheduleUnclear -> stringResource(R.string.notifications_live_scheduleUnclear, title)
-        InboxKind.LiveScheduleConflict -> stringResource(R.string.notifications_live_scheduleConflict, title)
-        InboxKind.LiveRecordingDeleted -> stringResource(R.string.notifications_live_recordingDeleted, title)
-        InboxKind.ProfilePinChanged -> stringResource(R.string.notifications_live_pinChanged)
-        // A deleted channel cancelled appointments (eighth amendment to question 37), as many as the entry says.
-        InboxKind.LiveChannelGone -> {
-            val count = live?.count ?: 1
-            pluralStringResource(R.plurals.notifications_live_channelGone, count, count, live?.channelName.orEmpty())
-        }
-        else -> title
-    }
-}

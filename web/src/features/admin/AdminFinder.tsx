@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { CommandPalette, type CommandPaletteItem } from '@/ui/aria';
-import { dashboardQuery } from './queries';
-import { adminAreaIcons, firstSectionOf, sectionsOf, shownAreas } from './sections';
+import { adminAreaIcons, adminAreas, firstSectionOf, sectionsOf } from './sections';
 
 /**
  * The search palette of the administration (build plan 2.4), opened by «Bereich suchen» in the
@@ -14,8 +12,6 @@ import { adminAreaIcons, firstSectionOf, sectionsOf, shownAreas } from './sectio
 export function AdminFinder({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const areaDetail = t('admin.finder.area');
-  // «Live-TV» only once a source exists, as in the sidebar (concept 28, E-28-15 (C)).
-  const adminAreas = shownAreas(useQuery(dashboardQuery).data?.live !== undefined);
   const items: CommandPaletteItem[] = [
     { id: 'overview', title: t('admin.nav.overview'), icon: 'grid', href: paths.admin },
     ...adminAreas.map((area) => ({

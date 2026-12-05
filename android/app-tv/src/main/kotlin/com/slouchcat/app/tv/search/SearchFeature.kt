@@ -47,9 +47,6 @@ object SearchFeature : TvFeature {
             val tiles = (libraries as? Loadable.Ready)?.value.orEmpty().filter { it.kind == LibraryKind.VIDEO }.map { library ->
                 SearchLibrary(library.name, libraryIcon(library)) { navigator.openerOf("library-${library.id}")?.invoke() ?: navigator.navigate(LibraryRoute(library.id)) }
             }
-            // LS-24 (concept 28 stage 2): the way into the programme search, only on a server with the guide and with the right.
-            val live = remember(graph) { graph.registry.features.filterIsInstance<com.slouchcat.app.tv.live.LiveTvFeature>().firstOrNull()?.accessOf(graph) }
-            val guide by (live?.guide ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsStateWithLifecycle()
             val links = SearchLinks(
                 item = if (navigator.canOpen(ItemRoute::class)) ({ navigator.navigate(ItemRoute(it)) }) else null,
                 person = if (navigator.canOpen(PersonRoute::class)) ({ navigator.navigate(PersonRoute(it)) }) else null,
@@ -58,7 +55,6 @@ object SearchFeature : TvFeature {
                 voice = voice,
                 // Stage 5: «Noch nicht in der Bibliothek?» once the wishes' pages are there.
                 missing = if (navigator.canOpen(WishTitleRoute::class)) ({ query, focus -> MissingTitles(graph, navigator, query, focus) }) else null,
-                liveGuide = if (guide && navigator.canOpen(com.slouchcat.app.tv.live.LiveSearchRoute::class)) ({ query -> navigator.navigate(com.slouchcat.app.tv.live.LiveSearchRoute(q = query)) }) else null,
             )
             SearchScreen(state, images, links, vm)
         }

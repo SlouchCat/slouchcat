@@ -8,9 +8,6 @@
 # GPU: add -f compose.nvidia.yaml, -f compose.intel.yaml or -f compose.amd.yaml.
 # Stored podcast episodes (optional, ADR 0029): add -f compose.podcasts.yaml with PODCAST_DIR and
 #   PODCAST_TARGET in .env; it makes the podcast folder writable, everything else stays read-only.
-# Live TV recordings (optional, ADR 0053): add -f compose.live.yaml with RECORDINGS_DIR in .env; it
-#   mounts a writable folder at /recordings, which the administration chooses as the location
-#   «Aufnahmen».
 # Updater companion (optional, ADR 0024): add -f compose.updater.yaml last, after all other files.
 # The updater replaces this file on an update (a copy stays as compose.yaml.bak-vor-<version>).
 # Put your own changes into .env or into an own override file, not into this file.
@@ -23,34 +20,13 @@ services:
     # update check only says that there is one. The optional updater companion
     # (compose.updater.yaml, ADR 0024) takes that step on a click in the administration.
     # `docker compose up --build` builds locally instead.
-    image: ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION:-1.56.0}
+    image: ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION:-1.57.0}
     build:
       context: ..
       dockerfile: deploy/Dockerfile
     container_name: slouchcat
     restart: unless-stopped
-    # Live TV recordings (concept 28 stage 5, 04 14.8, 11 12, ADR 0053): at a stop the server closes
-    # the parts of running recordings and waits for open requests; 30 s instead of Docker's 10 s
-    # let it finish before a SIGKILL, so a recording continues with a gap after the restart.
-    stop_grace_period: 30s
     user: "${PUID:-1000}:${PGID:-1000}"
-    # Hardening for every installation (concept 28, E-28-03 (a)). The server runs as an ordinary
-    # user and starts no setuid program, so it needs no capability: binding 8096 needs none, the
-    # GPU overrides reach /dev/dri through group_add and NVIDIA through the container toolkit.
-    # pids_limit counts threads: one software transcode of ffmpeg has about 80 on 28 cores (x264
-    # and the decoder scale with the cores), the server about as many; 4096 leaves room for
-    # several transcodes, trickplay, radio and live TV on a large CPU and still stops a runaway
-    # process from filling the host. nofile: about 500 descriptors carry 50 viewers on 50
-    # channels (concept 28, 13 O-6); 65536 is the reserve.
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    pids_limit: 4096
-    ulimits:
-      nofile:
-        soft: 65536
-        hard: 65536
     ports:
       - "8096:8096"
     volumes:

@@ -7,11 +7,6 @@ version: "2"
 run:
   timeout: 5m
   relative-path-mode: gomod
-  # The live TV source simulator (internal/live/livetest, cmd/livesim) builds only with the tag
-  # livetest, so the release binary never contains it (concept 28, SM-26). Linting with the tag
-  # keeps its files in view; no file of the server is excluded by it.
-  build-tags:
-    - livetest
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -76,28 +71,6 @@ linters:
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/wishq
               desc: the wish tables are read and written only by package wishes (concept 25, architecture 2.3)
-        liveq:
-          # The live TV tables (concept 28, architecture T-24 and 3.2): only the live packages
-          # read and write them; the others ask the services of package live. store/liveq does not
-          # exist before stage 1a; the rule holds from its first file on.
-          files:
-            - $all
-            - "!**/internal/live/**"
-            - "!**/internal/store/**"
-          deny:
-            - pkg: github.com/slouchcat/slouchcat/server/internal/store/liveq
-              desc: the live TV tables are read and written only by the packages below internal/live (concept 28, architecture T-24)
-        epgq:
-          # The programme data in epg.db (concept 28, 07-datenmodell.md 3.7, E-28-24 (a), ADR 0049):
-          # only the live packages read and write it, package live/epg above all; the others ask
-          # the services of package live. Like liveq, itemsaccess confines store/epgq.
-          files:
-            - $all
-            - "!**/internal/live/**"
-            - "!**/internal/store/**"
-          deny:
-            - pkg: github.com/slouchcat/slouchcat/server/internal/store/epgq
-              desc: the programme data in epg.db is read and written only by the packages below internal/live (concept 28, ADR 0049)
         arr:
           # Radarr and Sonarr (concept 25 section 2.6, CLAUDE.md rule 11): only package wishes sets
           # the profile tag and reads the download progress; nothing else of the server calls them.
@@ -114,10 +87,7 @@ linters:
           # ships must never reach them; vistest builds on storetest, so the two may import each
           # other. radiotest is the webradio test station (concept 16, build plan S4). seerrtest is
           # the fake Seerr (concept 25, build step 1.1), arrtest the fake Radarr and Sonarr (build
-          # step 4.6a). livetest is the live TV source simulator (concept 28, build step 0.7); its
-          # program cmd/livesim may import it. mpegtstest writes synthetic MPEG-TS for the tests of
-          # the live packages (concept 28, build step 1.2). dvrtest holds the fakes of the seams of the
-          # recordings (concept 28 stage 5, P4).
+          # step 4.6a).
           files:
             - $all
             - "!$test"
@@ -126,10 +96,6 @@ linters:
             - "!**/internal/radio/radiotest/**"
             - "!**/internal/seerr/seerrtest/**"
             - "!**/internal/arr/arrtest/**"
-            - "!**/internal/live/livetest/**"
-            - "!**/internal/live/mpegts/mpegtstest/**"
-            - "!**/internal/live/dvr/dvrtest/**"
-            - "!**/cmd/livesim/**"
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/storetest
               desc: test helper; import it only from _test.go files
@@ -141,12 +107,6 @@ linters:
               desc: fake Seerr; import it only from _test.go files
             - pkg: github.com/slouchcat/slouchcat/server/internal/arr/arrtest
               desc: fake Radarr and Sonarr; import it only from _test.go files
-            - pkg: github.com/slouchcat/slouchcat/server/internal/live/livetest
-              desc: live TV source simulator; import it only from _test.go files and cmd/livesim
-            - pkg: github.com/slouchcat/slouchcat/server/internal/live/mpegts/mpegtstest
-              desc: synthetic MPEG-TS for tests; import it only from _test.go files
-            - pkg: github.com/slouchcat/slouchcat/server/internal/live/dvr/dvrtest
-              desc: fakes of the recording seams; import it only from _test.go files
         browse:
           # The folder browser (idea 02) is the first code that lists directories. It gets its own
           # boundary instead of a place in internal/admin, which may read titles unfiltered: a
@@ -172,18 +132,6 @@ linters:
         - pattern: ^exec\.(Command|CommandContext|LookPath)$
           pkg: ^os/exec$
           msg: external processes run only through internal/transcode (and docker compose in cmd/updater, ADR 0024), with exec.CommandContext and an argument list (CLAUDE.md rule 3)
-        # Concept 28 (architecture 10.8, security 6.3 point 4, A-11): replacing or spawning a
-        # process by system call is the contained launcher of live ffmpeg in internal/transcode,
-        # and nowhere else. The exclusion for internal/transcode below covers it.
-        - pattern: ^(syscall|unix)\.(Exec|ForkExec|StartProcess)$
-          pkg: ^(syscall|golang\.org/x/sys/unix)$
-          msg: processes are replaced or spawned by system call only in internal/transcode (contained launcher of live ffmpeg, concept 28 A-11, CLAUDE.md rule 3)
-        - pattern: ^(syscall|unix)\.SYS_EXECVE(AT)?$
-          pkg: ^(syscall|golang\.org/x/sys/unix)$
-          msg: no raw execve outside internal/transcode (contained launcher of live ffmpeg, concept 28 A-11, CLAUDE.md rule 3)
-        - pattern: ^os\.StartProcess$
-          pkg: ^os$
-          msg: processes are started only through internal/transcode with exec.CommandContext (concept 28 A-11, CLAUDE.md rule 3)
         # ADR 0032 (concept 20 section 11): files below a root are deleted only through
         # paths.Remove and paths.RemoveEmptyDir, which check the path, refuse symlinks and never
         # delete recursively. The deletes in the cache and of a download's own files say so at

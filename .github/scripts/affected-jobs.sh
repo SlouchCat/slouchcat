@@ -80,9 +80,6 @@ while IFS= read -r path; do
     # The store graphics are held to the logo by a web test (web/src/ui/logoMark.test.ts);
     # .github/scripts/docs-only.sh does not count them as documentation.
     docs/store/grafiken/*) add web ;;
-    # A server test reads the installation guide (server/internal/api/live_cross_test.go);
-    # .github/scripts/docs-only.sh does not count it as documentation.
-    docs/INSTALLATION.md) add server ;;
     scripts/i18n/*) add web ;;
     # Run by task ci:workflows in the job "server (generators, linters)": the CI failure reader,
     # and the scripts of the environments (concept 29) with their self-tests.

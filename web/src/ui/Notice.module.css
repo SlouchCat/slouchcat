@@ -58,12 +58,3 @@
   gap: var(--sc-space-2);
   margin-top: var(--sc-space-3);
 }
-
-/* A button wider than the notice (a phone with text at 200 %) breaks its label instead of
-   widening the page; one that fits keeps its line. */
-.actions > :is(a, button) {
-  max-inline-size: 100%;
-  padding-block: var(--sc-space-1);
-  line-height: var(--sc-font-line-height-snug);
-  white-space: normal;
-}

@@ -76,13 +76,6 @@ ihren allgemeinen Fehlertext. `getHealth.sandbox` und `getHealth.instanceName` s
 Felder; ein Server vor 1.45.0 schickt sie nicht. Die Apps lesen beide mit ihrer nächsten Version
 (Frage 38, F-10) und dürfen bis dahin nichts davon voraussetzen.
 
-**Sonderfall Live-TV «nicht freigegeben»** (Vertrag 1.50.0, ADR 0050). Sind alle Ströme eines Senders, die zählen,
-im Heimnetz nicht freigegeben, endet ein Start mit `live_channel_not_permitted` statt wie bisher mit
-`live_source_unreachable`. Ein anderer Fehlercode für denselben Fall ist nach der Liste oben ein **Bruch**. Der Test
-prüft Codes nicht und meldet ihn deshalb nicht. Vor der ersten öffentlichen App-Version ist die Regel Übung. Die Apps
-kennen den Code seit Stufe 3 (`866dd7ff`); eine ältere zeigt für jeden unbekannten Code «nicht erreichbar». Nach der ersten öffentlichen App-Version
-bräuchte eine solche Änderung die Übergangszeit.
-
 ## Die Übergangszeit
 
 Eine brechende Änderung kommt nie auf einmal. Der Server liefert **alt und neu nebeneinander**,

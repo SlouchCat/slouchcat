@@ -7,11 +7,8 @@ import { VisuallyHidden } from './VisuallyHidden';
 interface DisclosureGroupProps {
   /** The heading: a library, a job group, a device type. */
   title: string;
-  /**
-   * h3 inside a section of the page (the default), h2 when the groups are the sections, h4 or h5
-   * when a fold sits below the heading of a part of a section.
-   */
-  level?: 2 | 3 | 4 | 5;
+  /** h3 inside a section of the page (the default), h2 when the groups are the sections. */
+  level?: 2 | 3;
   /** A number after the title ("12"), formatted by the page. */
   count?: string;
   /** Spoken form of the number ("12 Titel"). */

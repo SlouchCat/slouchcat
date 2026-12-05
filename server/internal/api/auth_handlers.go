@@ -251,10 +251,6 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 				return s.problem(ctx, err), nil
 			}
 		}
-		// And the live sessions (concept 28, AK-L-265).
-		if s.opts.Live != nil {
-			s.opts.Live.EndLogin(session.ID)
-		}
 		if err := s.opts.Auth.Logout(ctx, session.ID); err != nil {
 			return s.problem(ctx, err), nil
 		}

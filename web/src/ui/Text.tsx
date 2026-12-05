@@ -9,21 +9,9 @@ interface TextProps {
   variant?: Variant;
   tone?: Tone;
   as?: 'p' | 'span' | 'h1' | 'h2' | 'h3';
-  /** For a control that names this text as its description (`aria-describedby`). */
-  id?: string;
 }
 
 /** Typography primitive; sizes, weights and colours come from the design tokens. */
-export function Text({
-  children,
-  variant = 'body',
-  tone = 'primary',
-  as: Tag = 'p',
-  id,
-}: TextProps) {
-  return (
-    <Tag id={id} className={`${styles.text} ${styles[variant]} ${styles[tone]}`}>
-      {children}
-    </Tag>
-  );
+export function Text({ children, variant = 'body', tone = 'primary', as: Tag = 'p' }: TextProps) {
+  return <Tag className={`${styles.text} ${styles[variant]} ${styles[tone]}`}>{children}</Tag>;
 }

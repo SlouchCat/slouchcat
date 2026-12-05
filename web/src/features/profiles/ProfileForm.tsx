@@ -1,7 +1,7 @@
 import type { PlaybackPrefs, Profile, ProfileRequest } from '@slouchcat/api-client';
 import { accentNames, type AccentName } from '@slouchcat/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
@@ -10,17 +10,7 @@ import { currentLanguage, isLanguage, type Language } from '@/i18n';
 import { formText } from '@/lib/form';
 import { useTransientMutation } from '@/lib/useTransientMutation';
 import { isAccentName, Notice, Text } from '@/ui';
-import {
-  AccentPicker,
-  AriaButton,
-  ConfirmDialog,
-  DisclosureGroup,
-  Form,
-  PinField,
-  RadioGroup,
-  Switch,
-  TextField,
-} from '@/ui/aria';
+import { AccentPicker, AriaButton, Form, PinField, RadioGroup, Switch, TextField } from '@/ui/aria';
 import {
   accentOptions,
   languageOptions,
@@ -120,58 +110,6 @@ export function ProfileForm({
       : crossing
         ? 'profiles.settings.form.canRequestReturns'
         : 'profiles.settings.form.canRequestHelp';
-  // «Live-TV» (concept 28, 14 section 1.3, LS-21): the primary profile switches it per profile;
-  // the account's switch caps it (`liveCapped`), and the server applies the cap (rule 12). A new
-  // profile leaves it to the server until it is touched: on without an age limit, off with one.
-  // The rating never changes it later (RD-05). «Timeshift» (stage 4) and «Aufnahmen» (stage 5)
-  // follow the same rules and need «Live-TV».
-  const [name, setName] = useState(profile?.name ?? '');
-  const livePolicy = profile ?? session.profile;
-  const liveCapped =
-    livePolicy.liveCapped?.includes('tv') === true ||
-    session.live?.reason === 'account_not_allowed';
-  const [canLiveTv, setCanLiveTv] = useState(profile?.canLiveTv ?? !restricted);
-  const [liveTouched, setLiveTouched] = useState(false);
-  const liveShown = liveCapped ? false : liveTouched || profile ? canLiveTv : !restricted;
-  const [confirmLive, setConfirmLive] = useState(false);
-  const switchLive = (on: boolean) => {
-    // A profile with an age limit gets live TV only with an explicit «yes» (14 section 1.3).
-    if (on && restricted) {
-      setConfirmLive(true);
-      return;
-    }
-    setLiveTouched(true);
-    setCanLiveTv(on);
-  };
-  // A server before contract 1.51.0 knows no timeshift.
-  const hasTimeshift = livePolicy.canLiveTimeshift !== undefined;
-  const timeshiftCapped = liveCapped || livePolicy.liveCapped?.includes('timeshift') === true;
-  const [canTimeshift, setCanTimeshift] = useState(profile?.canLiveTimeshift ?? !restricted);
-  const [timeshiftTouched, setTimeshiftTouched] = useState(false);
-  const timeshiftLocked = timeshiftCapped || !liveShown;
-  const timeshiftShown =
-    !timeshiftLocked && (timeshiftTouched || profile ? canTimeshift : !restricted);
-  // A server before contract 1.52.0 knows no recordings.
-  const hasRecordings = livePolicy.canLiveRecord !== undefined;
-  const recordCapped = liveCapped || livePolicy.liveCapped?.includes('recordings') === true;
-  const [canRecord, setCanRecord] = useState(profile?.canLiveRecord ?? !restricted);
-  const [recordTouched, setRecordTouched] = useState(false);
-  const recordLocked = recordCapped || !liveShown;
-  const recordShown = !recordLocked && (recordTouched || profile ? canRecord : !restricted);
-  const recordHint = recordCapped
-    ? 'live.profile.capped'
-    : liveShown
-      ? 'live.profile.recordingsHelp'
-      : 'live.profile.needsLive';
-  const recordHintId = useId();
-  const timeshiftHint = timeshiftCapped
-    ? 'live.profile.capped'
-    : liveShown
-      ? 'live.profile.timeshiftHelp'
-      : 'live.profile.needsLive';
-  const liveHintId = useId();
-  const timeshiftHintId = useId();
-  const onOff = (on: boolean) => t(on ? 'live.profile.on' : 'live.profile.off');
   // The playback preferences as the profile holds them. A new profile leaves them to the server
   // until they are changed: it starts them from the language chosen above (F-12), so the fields
   // follow that language meanwhile.
@@ -236,11 +174,6 @@ export function ProfileForm({
       limits: limitsOf(limits),
       ...(prefs ?? {}),
       ...(showRequest && !requestLocked ? { canRequest } : {}),
-      ...(!liveCapped && liveTouched ? { canLiveTv: liveShown } : {}),
-      ...(hasRecordings && !recordLocked && recordTouched ? { canLiveRecord: canRecord } : {}),
-      ...(hasTimeshift && !timeshiftLocked && timeshiftTouched
-        ? { canLiveTimeshift: canTimeshift }
-        : {}),
       ...(!profile && pin ? { pin } : {}),
     });
   };
@@ -255,8 +188,7 @@ export function ProfileForm({
       <TextField
         name="name"
         label={t('profiles.settings.form.name')}
-        value={name}
-        onChange={setName}
+        defaultValue={profile?.name}
         maxLength={60}
         autoComplete="off"
         isRequired
@@ -338,89 +270,6 @@ export function ProfileForm({
           </Text>
         </fieldset>
       )}
-      <DisclosureGroup
-        title={t('live.profile.block')}
-        meta={[
-          t('live.profile.summary', { state: onOff(liveShown) }),
-          ...(hasRecordings
-            ? [t('live.profile.summaryRecordings', { state: onOff(recordShown) })]
-            : []),
-          ...(hasTimeshift
-            ? [t('live.profile.summaryTimeshift', { state: onOff(timeshiftShown) })]
-            : []),
-        ].join(' · ')}
-      >
-        <div className={styles.liveBlock}>
-          {/* Locked under the cap of the account, but focusable with its reason (LS-21). */}
-          <Switch
-            name="canLiveTv"
-            isSelected={liveShown}
-            isLocked={liveCapped}
-            aria-describedby={liveHintId}
-            onChange={switchLive}
-          >
-            {t('live.profile.liveTv')}
-          </Switch>
-          <Text tone="secondary" variant="caption" id={liveHintId}>
-            {t(liveCapped ? 'live.profile.capped' : 'live.profile.liveTvHelp')}
-          </Text>
-          {hasRecordings && (
-            <>
-              {/* Locked under the cap of the account or without «Live-TV», but focusable with
-                  its reason (LS-21). Taking it away suspends the appointments (E-28-41 (a)). */}
-              <Switch
-                name="canLiveRecord"
-                isSelected={recordShown}
-                isLocked={recordLocked}
-                aria-describedby={recordHintId}
-                onChange={(on) => {
-                  setRecordTouched(true);
-                  setCanRecord(on);
-                }}
-              >
-                {t('live.profile.recordings')}
-              </Switch>
-              <Text tone="secondary" variant="caption" id={recordHintId}>
-                {t(recordHint)}
-              </Text>
-            </>
-          )}
-          {hasTimeshift && (
-            <>
-              {/* Locked under the cap of the account or without «Live-TV», but focusable with
-                  its reason (LS-21, review 21). */}
-              <Switch
-                name="canLiveTimeshift"
-                isSelected={timeshiftShown}
-                isLocked={timeshiftLocked}
-                aria-describedby={timeshiftHintId}
-                onChange={(on) => {
-                  setTimeshiftTouched(true);
-                  setCanTimeshift(on);
-                }}
-              >
-                {t('live.profile.timeshift')}
-              </Switch>
-              <Text tone="secondary" variant="caption" id={timeshiftHintId}>
-                {t(timeshiftHint)}
-              </Text>
-            </>
-          )}
-          {restricted && <Notice>{t('live.profile.noAgeCheck')}</Notice>}
-        </div>
-      </DisclosureGroup>
-      <ConfirmDialog
-        isOpen={confirmLive}
-        onOpenChange={setConfirmLive}
-        title={t('live.profile.confirm.title', { name: name.trim() })}
-        body={t('live.profile.confirm.body', { name: name.trim() })}
-        confirmLabel={t('live.profile.confirm.action')}
-        cancelLabel={t('live.profile.confirm.cancel')}
-        onConfirm={() => {
-          setLiveTouched(true);
-          setCanLiveTv(true);
-        }}
-      />
       {!profile && (
         <PinField
           name="pin"

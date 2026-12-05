@@ -25,55 +25,11 @@ class TvRemoteKeys {
     private val events = MutableSharedFlow<RemoteKey>(extraBufferCapacity = BUFFER)
     val keys: SharedFlow<RemoteKey> = events.asSharedFlow()
 
-    private val guides = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
-
-    /**
-     * The key GUIDE no page took (concept 28 `14` 4.13: it opens the programme guide from
-     * everywhere); live TV subscribes while the profile has the guide. Not a media key: the audio
-     * player and the video player never see it.
-     */
-    val guide: SharedFlow<Unit> = guides.asSharedFlow()
-
-    private val records = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
-
-    /**
-     * The key RECORD (`KEYCODE_MEDIA_RECORD`, concept 28 `14` 4.13): in the live player the instant
-     * recording (LD-04), in the programme guide «Aufnehmen» of the focused programme (LD-01). Only a
-     * page that is seen takes it ([OnRecordKey]); without one (and without the right «Aufnahmen»,
-     * the pages do not subscribe then) it goes on to the system. Not a media key: the video and
-     * audio players never see it.
-     */
-    val record: SharedFlow<Unit> = records.asSharedFlow()
-
-    private val dvrs = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
-
-    /**
-     * The key DVR (`KEYCODE_DVR`, `14` 4.13): opens «Meine Aufnahmen» (LS-08) from everywhere; live
-     * TV subscribes while the profile has the right «Aufnahmen».
-     */
-    val dvr: SharedFlow<Unit> = dvrs.asSharedFlow()
-
     /** `true` when a page takes the key; the release of a taken key is taken as well. */
     fun dispatch(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_GUIDE) {
-            if (guides.subscriptionCount.value == 0) return false
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) guides.tryEmit(Unit)
-            return true
-        }
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_RECORD -> return emitTo(records, event)
-            KeyEvent.KEYCODE_DVR -> return emitTo(dvrs, event)
-        }
         val key = KEYS[event.keyCode] ?: return false
         if (events.subscriptionCount.value == 0) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) events.tryEmit(key)
-        return true
-    }
-
-    /** One press to [flow] while someone listens; its release and repeats are taken with it. */
-    private fun emitTo(flow: MutableSharedFlow<Unit>, event: KeyEvent): Boolean {
-        if (flow.subscriptionCount.value == 0) return false
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) flow.tryEmit(Unit)
         return true
     }
 
@@ -107,23 +63,6 @@ fun OnRemoteKey(keys: TvRemoteKeys, onKey: (RemoteKey) -> Unit) {
     LaunchedEffect(keys, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             keys.keys.collect { current(it) }
-        }
-    }
-}
-
-/**
- * Takes the key RECORD while this page is seen (its back stack entry started): the live player and
- * the programme guide (concept 28 `14` 4.13). [enabled] `false` (no right «Aufnahmen») takes nothing:
- * the key then does nothing in the app.
- */
-@Composable
-fun OnRecordKey(keys: TvRemoteKeys, enabled: Boolean = true, onRecord: () -> Unit) {
-    if (!enabled) return
-    val current by rememberUpdatedState(onRecord)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(keys, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            keys.record.collect { current() }
         }
     }
 }

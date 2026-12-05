@@ -6,10 +6,9 @@ import { api, request } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
-import { askBeforeSwitch, setAskBeforeSwitch } from '@/features/live/player/askPref';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { ButtonLink, Notice, Panel, Skeleton, Text } from '@/ui';
-import { AdminPage, AriaButton, ConfirmDialog, Form, SectionHeader, Switch } from '@/ui/aria';
+import { ButtonLink, Notice, Panel, Skeleton } from '@/ui';
+import { AdminPage, AriaButton, ConfirmDialog, Form, SectionHeader } from '@/ui/aria';
 import { PlaybackPrefsFields } from './PlaybackPrefsFields';
 import { adoptPlaybackPrefs, myPlaybackPrefsQuery, putMyPlaybackPrefs } from './playbackPrefs';
 import styles from './PlaybackSettingsPage.module.css';
@@ -19,9 +18,7 @@ import styles from './PlaybackSettingsPage.module.css';
  * own audio languages, subtitle rule and subtitle languages, saved together, and forgets the
  * languages it chose per series (after a confirmation). The server chooses the tracks of a start
  * from them (rule 12). A third field leads to the notification channels of the account, which
- * have no entry in the sidebar (concept 20, O-8). A profile with «Live-TV» turns the question
- * before a switch away from a shifted position (LD-10) off and on again here; it holds for this
- * device only (seventh addendum to question 37, point 5; Z-5a, Z-5b).
+ * have no entry in the sidebar (concept 20, O-8).
  */
 export function PlaybackSettingsPage() {
   const { t } = useTranslation();
@@ -31,9 +28,6 @@ export function PlaybackSettingsPage() {
   const languagesId = useId();
   const seriesId = useId();
   const notificationsId = useId();
-  const liveId = useId();
-  const liveHintId = useId();
-  const [ask, setAsk] = useState(askBeforeSwitch);
   const prefs = useQuery(myPlaybackPrefsQuery);
   // The changed preferences until they are saved; null shows what the server holds.
   const [draft, setDraft] = useState<PlaybackPrefs | null>(null);
@@ -128,27 +122,6 @@ export function PlaybackSettingsPage() {
           </ButtonLink>
         </div>
       </Panel>
-      {/* Last: the question of the live player holds for this device only (Z-5a). */}
-      {session.live?.tv === true && (
-        <Panel as="section" aria-labelledby={liveId}>
-          <SectionHeader id={liveId} title={t('settings.playback.live.title')} />
-          <div className={styles.setting}>
-            <Switch
-              isSelected={ask}
-              aria-describedby={liveHintId}
-              onChange={(on) => {
-                setAskBeforeSwitch(on);
-                setAsk(on);
-              }}
-            >
-              {t('settings.playback.live.askBeforeSwitch')}
-            </Switch>
-            <Text tone="secondary" variant="caption" id={liveHintId}>
-              {t('settings.playback.live.thisDevice')}
-            </Text>
-          </div>
-        </Panel>
-      )}
     </AdminPage>
   );
 }

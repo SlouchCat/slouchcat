@@ -30,23 +30,6 @@ const MaxRadioOfferBodyBytes = 1 << 20
 // model.MaxImageUploadBytes itself.
 const MaxImageUploadBodyBytes = model.MaxImageUploadBytes + 1<<20
 
-// MaxLiveUploadBodyBytes caps the upload of an M3U file for live TV (uploadLiveFile, concept 28
-// 04 14.9): the raw file; the service refuses more than model.MaxLiveUploadBytes itself.
-const MaxLiveUploadBodyBytes = model.MaxLiveUploadBytes + 1
-
-// MaxLiveXMLTVUploadBodyBytes caps the upload of an XMLTV file (uploadLiveFile kind xmltv,
-// concept 28 stage 2, 09 12): the raw file, packed or not; the service refuses more than
-// model.MaxLiveXMLTVUploadBytes itself.
-const MaxLiveXMLTVUploadBodyBytes = model.MaxLiveXMLTVUploadBytes + 1
-
-// MaxLiveLogoBodyBytes caps the upload of a channel logo (uploadLiveChannelLogo, concept 28 stage
-// 1b): the raw image; more than model.MaxLiveLogoBytes answers 413.
-const MaxLiveLogoBodyBytes = model.MaxLiveLogoBytes + 1
-
-// liveXMLTVUploadPath is the upload route of kind xmltv; its exact entry wins over the pattern
-// liveUploadPath in bodyLimit.
-const liveXMLTVUploadPath = "/admin/live/uploads/xmltv"
-
 // largeBodies are the routes ("METHOD path") with a larger limit than MaxBodyBytes. A path
 // segment in braces ("{id}") is a parameter and matches any one non-empty segment.
 var largeBodies = map[string]int64{
@@ -58,9 +41,6 @@ var largeBodies = map[string]int64{
 	http.MethodPut + " " + BasePath + radioLogoUploadPath:           MaxImageUploadBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview": MaxRadioOfferBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":   MaxRadioOfferBodyBytes,
-	http.MethodPut + " " + BasePath + liveUploadPath:                MaxLiveUploadBodyBytes,
-	http.MethodPut + " " + BasePath + liveXMLTVUploadPath:           MaxLiveXMLTVUploadBodyBytes,
-	http.MethodPut + " " + BasePath + liveChannelLogoPath:           MaxLiveLogoBodyBytes,
 }
 
 // bodyLimit returns the larger limit of the route ("METHOD path") from largeBodies, 0 when it has

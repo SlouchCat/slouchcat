@@ -31,11 +31,6 @@ export interface SideNavEntry extends NavItem {
   accessibleLabel?: string;
   /** Small badge after the name ("Update"); `accessibleLabel` names it. */
   badge?: string;
-  /**
-   * The entry's own name for the arrow-key focus where two entries lead to the same page («Live-TV»
-   * beside start and search and in «Meine Medien», concept 28 LS-20); else its `href`.
-   */
-  focusId?: string;
 }
 
 /** The card with the active profile at the top (concept 17, D-8 variant B). */
@@ -198,7 +193,7 @@ interface SideNavContentProps extends SideNavProps {
 
 const entryItem = (prefix: string, entry: SideNavEntry) => (
   <li key={entry.href}>
-    <EntryLink entry={entry} focusKey={entryKey(prefix, entry.focusId ?? entry.href)} />
+    <EntryLink entry={entry} focusKey={entryKey(prefix, entry.href)} />
   </li>
 );
 
@@ -275,7 +270,7 @@ function currentKey({ primary, libraries, picks, account }: SideNavProps): strin
     ...account,
   ];
   const current = entries.find((entry) => entry.current);
-  return current && sideNavFocusKey(current.focusId ?? current.href);
+  return current && sideNavFocusKey(current.href);
 }
 
 /**

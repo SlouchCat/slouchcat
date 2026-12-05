@@ -410,20 +410,6 @@ export function HomePage() {
                 />
               );
             }
-            if (tile.key === 'livetv') {
-              // Live TV (concept 28), only when the administration shows its tile (LA-26) and
-              // the profile has the right; otherwise the server leaves it out.
-              return (
-                <LibraryTile
-                  key={tile.id}
-                  {...common}
-                  href={paths.live}
-                  name={t('live.nav.title')}
-                  caption={t('live.nav.count', { count: tile.count })}
-                  icon="tv"
-                />
-              );
-            }
             return tile.key === 'collections' ? (
               <LibraryTile
                 key={tile.id}

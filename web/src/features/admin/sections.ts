@@ -12,20 +12,12 @@ import type { IconName } from '@/ui';
  * The areas of the administration (redesign, build plan section 1): the sidebar has one entry per
  * area besides the overview, and every page of an area shows the area's pages as tabs above it.
  */
-export const adminAreas = ['media', 'livetv', 'people', 'home', 'automation', 'system'] as const;
+export const adminAreas = ['media', 'people', 'home', 'automation', 'system'] as const;
 export type AdminArea = (typeof adminAreas)[number];
-
-/**
- * The areas the navigation shows: «Live-TV» only once a source exists or while one of its pages
- * is open, which «Live-TV einrichten» on the overview leads to (concept 28, F-13 / E-28-15 (C)).
- */
-export const shownAreas = (live: boolean): readonly AdminArea[] =>
-  live ? adminAreas : adminAreas.filter((area) => area !== 'livetv');
 
 /** The icon of an area's sidebar entry. */
 export const adminAreaIcons = {
   media: 'folder',
-  livetv: 'tv',
   people: 'users',
   home: 'star',
   automation: 'refresh',
@@ -42,14 +34,6 @@ export interface AdminSection {
     | 'podcasts'
     | 'radio'
     | 'audiobookSources'
-    | 'liveOverview'
-    | 'liveSources'
-    | 'liveChannels'
-    | 'liveEpg'
-    | 'liveReception'
-    | 'liveStreams'
-    | 'liveDiagnostics'
-    | 'liveStorage'
     | 'accounts'
     | 'devices'
     | 'streams'
@@ -90,17 +74,6 @@ export const adminSections: readonly AdminSection[] = [
   { key: 'radio', href: paths.adminRadio, icon: 'radio', area: 'media' },
   // A page of its own in the area since the redesign; «Metadaten» keeps its link to it.
   { key: 'audiobookSources', href: paths.adminAudiobookSources, icon: 'book', area: 'media' },
-  // Live TV (concept 28, 15 section 1.1): the pages of stages 1a to 4; a page of a later stage
-  // is missing until it is built (no empty tab).
-  { key: 'liveOverview', href: paths.adminLive, icon: 'grid', area: 'livetv' },
-  { key: 'liveSources', href: paths.adminLiveSources, icon: 'list', area: 'livetv' },
-  { key: 'liveChannels', href: paths.adminLiveChannels, icon: 'tv', area: 'livetv' },
-  { key: 'liveEpg', href: paths.adminLiveEpg, icon: 'book', area: 'livetv' },
-  { key: 'liveReception', href: paths.adminLiveReception, icon: 'live', area: 'livetv' },
-  { key: 'liveStreams', href: paths.adminLiveStreams, icon: 'play', area: 'livetv' },
-  { key: 'liveDiagnostics', href: paths.adminLiveDiagnostics, icon: 'activity', area: 'livetv' },
-  // Timeshift (stage 4); the recordings join this page with their stage.
-  { key: 'liveStorage', href: paths.adminLiveStorage, icon: 'disk', area: 'livetv' },
   { key: 'accounts', href: paths.adminAccounts, icon: 'users', area: 'people' },
   { key: 'devices', href: paths.adminDevices, icon: 'monitor', area: 'people' },
   { key: 'streams', href: paths.adminStreams, icon: 'play', area: 'people' },

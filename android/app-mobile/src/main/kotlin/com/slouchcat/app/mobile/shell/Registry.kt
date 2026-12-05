@@ -71,12 +71,6 @@ data class MediaEntry(
     /** A number that needs its own request (stations of the radio); wins over [count]. */
     val liveCount: ((AppGraph) -> Flow<Int?>)? = null,
     /**
-     * Whether the entry shows now, for an entry behind a right of the profile (Live-TV, concept 28
-     * `14` 0 Grundsatz 1: without the right no entry, no hint); `null`: always. Until the flow says
-     * `true` the entry is not there.
-     */
-    val visible: ((AppGraph) -> Flow<Boolean>)? = null,
-    /**
      * The target the page opens under; `null`: the first target (Start). The mockup counts media
      * pages to «Start» (code review M-7).
      */
@@ -141,13 +135,6 @@ interface Feature {
      */
     val accessory: (@Composable (AppScope) -> Unit)? get() = null
 
-    /**
-     * What the shell draws over every page at the top, with a chosen profile: the band of a live TV
-     * reminder that is due (concept 28 `14` 3.13). It draws nothing when it has nothing to show
-     * and leaves the rest of the page to the touch.
-     */
-    val banner: (@Composable (AppScope) -> Unit)? get() = null
-
     /** Turns an in-app address (`item/42` of a notification) into a jump; `null` when it is not this feature's. */
     fun link(address: String): AppLink? = null
 
@@ -163,8 +150,7 @@ class ShellRegistry(val features: List<Feature>) {
     val media: List<MediaEntries> = features.flatMap { it.media }
     val more: List<MoreEntry> = features.flatMap { it.more }.sortedWith(compareBy({ it.section }, { it.order }))
     val fullScreen: Set<KClass<*>> = features.flatMapTo(mutableSetOf()) { it.fullScreen }
-    val banners: List<@Composable (AppScope) -> Unit> = features.mapNotNull { it.banner }
-        val accessory: (@Composable (AppScope) -> Unit)? = features.mapNotNull { it.accessory }.let {
+    val accessory: (@Composable (AppScope) -> Unit)? = features.mapNotNull { it.accessory }.let {
         require(it.size <= 1) { "two features bring an accessory" }
         it.firstOrNull()
     }

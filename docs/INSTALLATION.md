@@ -112,14 +112,6 @@ Nach wenigen Sekunden steht bei `slouchcat` der Zustand `healthy`. Dann ist die 
 
 Geht etwas schief, zeigt `docker compose logs slouchcat` den Grund.
 
-`compose.yaml` startet den Container gehärtet: ohne Sonderrechte (`cap_drop: ALL`,
-`no-new-privileges`), mit einer Obergrenze für Prozesse (`pids_limit`) und genug offenen Dateien
-(`ulimits`). Du musst dafür nichts einstellen; auch die Dateien für den Grafikchip laufen so.
-Ausnahme: Hast du `PUID=0` gesetzt (Container als root), fehlt root jetzt das Recht, fremde
-Dateien trotz fehlender Berechtigung zu lesen. Gehören Medien oder `config` einem anderen Benutzer
-und sind sie nicht für alle lesbar, findet Slouchcat sie nach dem Update nicht mehr. Dann `PUID` und
-`PGID` auf den Besitzer der Ordner setzen.
-
 ### Mit Grafikchip
 
 Ohne Grafikchip wandelt Slouchcat Videos auf dem Hauptprozessor um. Das funktioniert, braucht aber
@@ -364,258 +356,6 @@ Vorlage `.env` führt sie auskommentiert.
   Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
   versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
 
-### Live-TV einrichten (ab 1.46.0)
-
-Live-TV spielt Internetfernsehen aus IPTV-Quellen, die du selbst einträgst. Es braucht keinen weiteren Dienst,
-keinen weiteren Container und keine Einstellung in der `.env`.
-
-1. **Recht vergeben:** Unter Verwaltung → Konten den Schalter «Live-TV» am Konto einschalten, danach im Hauptprofil
-   des Kontos an den Profilen, die fernsehen dürfen. Ab Werk haben nur Administratorkonten den Schalter, und Profile
-   nur dann, wenn Profil und Konto ohne Altersgrenze sind. Ohne Recht sieht ein Profil Live-TV gar nicht.
-2. **Quelle eintragen:** Verwaltung → Live-TV → Quellen: eine M3U-Adresse, eine hochgeladene M3U-Datei, ein
-   Xtream-Zugang oder ein einzelner Stream. «Quelle testen» ruft die Quelle einmal ab und zeigt, was sie liefert.
-   Benutzername, Passwort, eigene Kopfzeilen und User-Agent speichert der Server verschlüsselt mit `secret.key` und
-   zeigt sie nie wieder an; er schickt sie nur an die festen Ursprünge der Quelle.
-3. **Sender prüfen:** Der Import legt die Sender an; unter «Sender» schaltest du einzelne aus, änderst Namen,
-   Nummern und Kategorien. Eine von Hand geänderte Angabe bleibt beim nächsten Import stehen.
-
-**Was der Server nicht tut:** Er ruft keine Adresse im Heimnetz auf (private, lokale und eigene Adressen sind
-gesperrt, auch nach einer Weiterleitung); eine solche Quelle zeigt «Ziel im Heimnetz nicht freigegeben». Ab 1.47.0
-gilt eine Ausnahme nur für feste Ziele, die ein Administrator je Quelle bestätigt (siehe «Live-TV aus dem
-Heimnetz» unten). Er spielt
-keine kopiergeschützten Streams und umgeht keinen Schutz. Tuner, SAT>IP, DVB, Catch-up und Aufnahmen gibt es in
-dieser Fassung nicht.
-
-**Umwandlung nur mit Sperre (Landlock).** Braucht ein Gerät eine Umwandlung (anderes Bildformat, Ton wie AC-3 im
-Browser, Zeilensprung), startet der Server FFmpeg für Live-TV nur in einer Sperre aus Landlock und Seccomp. Beim
-Start steht im Protokoll entweder `live ffmpeg containment available` oder `live ffmpeg containment not available`
-mit dem Grund; dieselbe Angabe zeigt die Verwaltung unter Live-TV. Ohne Sperre gibt es nur den Direktweg: Sender,
-die das Gerät so abspielt, laufen; braucht nur der Ton eine Umwandlung, läuft das Bild ohne Ton (mit Hinweis); braucht
-das Bild eine Umwandlung, ist der Sender auf diesem Gerät nicht schaubar. Landlock muss der Kernel des Hosts
-aktiviert haben: `cat /sys/kernel/security/lsm` nennt dann `landlock`. Fehlt es, kommt es mit dem Boot-Parameter
-`lsm=` (die bisherige Liste und `landlock`) dazu; das verlangt einen Neustart des Hosts. Auf `linux/arm64` gibt es
-die Sperre nicht (Grund `platform_unsupported`), dort nur den Direktweg.
-
-**Arbeitsspeicher.** Hat der Container eine Speichergrenze (zum Beispiel `mem_limit` in der Compose-Datei), setzt
-der Server die Grenze seiner Go-Laufzeit (`GOMEMLIMIT`) auf die Hälfte davon; die andere Hälfte bleibt für die Puffer
-von Live-TV und für FFmpeg. Ohne Containergrenze oder wenn die Hälfte unter 256 MiB liegt, setzt er nichts. Ein
-eigener Wert `GOMEMLIMIT` in `environment` der Compose-Datei hat Vorrang.
-
-**Sicherheitshinweise:**
-
-- Du bist dafür verantwortlich, dass du die eingetragenen Quellen nutzen und im Haushalt verteilen darfst. Slouchcat
-  prüft keine Nutzungsrechte und gibt keine Rechtsauskunft.
-- Kopiergeschützte Streams spielt Slouchcat nicht ab und umgeht keinen Schutz.
-- Eine Sicherung ohne Geheimnisse (Verwaltung → Sicherung) behält die Quellen, aber nicht ihre Zugangsdaten: Nach der
-  Wiederherstellung zeigt die Quelle «Zugang neu eingeben».
-- Die Standard-`compose.yaml` setzt seit 1.46.0 `no-new-privileges`, `cap_drop: ALL`, ein Prozesslimit und ein
-  Limit der offenen Dateien. Wer eine eigene Compose-Datei pflegt, übernimmt diese Zeilen. Auch mit `PUID=0` läuft
-  der Server dann ohne Capabilities: Ordner, die einem anderen Benutzer gehören, kann er nicht mehr schreiben; die
-  Ordner gehören darum dem Benutzer aus `PUID`/`PGID`.
-
-### Live-TV aus dem Heimnetz (ab 1.47.0, freiwillig)
-
-Manche Quellen stehen nicht im Internet, sondern im Heimnetz: ein IPTV-Gateway, eine Kamera, ein Encoder, oder
-dein Anbieter schickt das Fernsehen als Multicast über den Anschluss. Solche Quellen ruft der Server nur an
-**festen Zielen** auf, die ein Administrator je Quelle bestätigt (Verwaltung → Live-TV → Quellen, Schritt
-«Ziele im Heimnetz»): eine Adresse mit einem Port, ein kleines Netz oder mehrere Ports nur mit einer zweiten
-Bestätigung, nie das Gateway, nie der Rechner selbst. Jede Bestätigung und jeder Entzug steht im Protokoll.
-
-Für HTTP an ein Gerät im Heimnetz brauchst du sonst nichts. Für UDP und RTP nimmst du eine Zusatzdatei dazu, wie
-die Dateien für den Grafikchip:
-
-| Was die Quelle schickt | Zusatzdatei | In `.env` |
-|---|---|---|
-| UDP oder RTP an den Server (Unicast) | `compose.live-udp.yaml` | `SLOUCHCAT_LIVE_UDP_BIND=` die Adresse des Rechners im Heimnetz (Pflicht), `SLOUCHCAT_LIVE_UDP_PORTS=5000-5015` (Vorgabe; ein Port oder ein Bereich ab 1024) |
-| Multicast (das Fernsehen deines Anbieters) | `compose.live-hostnet.yaml` | nichts weiter |
-| Multicast über ein eigenes Netz des Containers | `compose.live-macvlan.yaml` | `SLOUCHCAT_LIVE_PARENT`, `SLOUCHCAT_LIVE_SUBNET`, `SLOUCHCAT_LIVE_ADDRESS`, optional `SLOUCHCAT_LIVE_DRIVER=ipvlan` |
-
-```bash
-curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.live-hostnet.yaml
-# in .env, mit Grafikchip dazwischen:
-COMPOSE_FILE=compose.yaml:compose.intel.yaml:compose.live-hostnet.yaml
-docker compose up -d
-```
-
-Multicast kommt aus dem gewöhnlichen Netz von Docker nicht im Heimnetz an. Darum läuft der Container dafür im
-**Netzmodus «host»**: Er benutzt die Netzwerkkarten des Rechners direkt. Die andere Möglichkeit ist ein eigenes
-Netz des Containers (`macvlan` oder `ipvlan`) mit einer festen Adresse im Heimnetz, die dein Router nicht
-anderweitig vergibt (zum Beispiel `SLOUCHCAT_LIVE_SUBNET=192.0.2.0/24` und `SLOUCHCAT_LIVE_ADDRESS=192.0.2.10`;
-die Werte deines Heimnetzes stehen im Router). Dabei erreicht der Rechner selbst den Container über diese Adresse
-nicht, und mit `macvlan` muss der Switch mehrere Hardware-Adressen an einem Anschluss dulden. Diese zweite
-Möglichkeit ist gebaut, im Projekt aber nie an einem echten Heimnetz geprüft; den Netzmodus «host» empfängt ein
-Testcontainer im Projekt nachweislich.
-
-**Das sind Lockerungen, keine blosse Einstellung.** Der Netzmodus «host» und veröffentlichte UDP-Ports haben
-diese Folgen:
-
-1. `127.0.0.1` ist dann das Loopback des Docker-Hosts. Alles, was dort lauscht, liegt hinter jeder Lücke der
-   Abwehr.
-2. Der Server bekommt die IPv6-Adressen des Hosts; die bekannte Lücke «weltweite IPv6-Adresse im Heimnetz ist
-   nicht erkennbar» wird wirksam.
-3. Die Annahmen über vertrauenswürdige Proxys und die HTTPS-Variante ändern sich.
-4. Ein lauschender UDP-Socket ist für jedes Gerät im Netz erreichbar.
-
-Was das heisst: Die Folgen 1 bis 3 gelten im Netzmodus «host», die Folge 4 für jede der drei Dateien. Zu 1: Dienste
-auf deinem Rechner, die nur auf `127.0.0.1` lauschen (eine Datenbank, eine Verwaltungsseite), sind sonst für den
-Container unerreichbar; im Netzmodus «host» schützt sie nur noch der Netzschutz des Servers, der solche Ziele nie
-freigibt. Zu 2: Der Server sperrt die Adressen und IPv6-Präfixe des Rechners und die IPv6-Netze, die direkt an
-seinen Netzwerkkarten hängen, als Ziel (im Netzmodus «host» und mit dem eigenen Netz). Ein Netz hinter einem
-weiteren Router, etwa ein anderes VLAN des Haushalts, erkennt er nicht: Die weltweiten IPv6-Adressen der Geräte
-dort sehen für ihn wie Adressen im Internet aus. Zu 3: Der Server sieht die
-Adressen der Geräte jetzt direkt statt über Docker; prüfe `SLOUCHCAT_TRUSTED_PROXIES` (Abschnitt 6). Zu 4: Der
-Server nimmt Pakete nur an bestätigten Ports und Gruppen an, bei Unicast nur vom bestätigten Absender (nie vom
-Router und nie aus einem Netz von Docker), aber ein Absender lässt sich fälschen; wer kann, trennt die IPTV-Geräte
-in ein eigenes Netz (VLAN). `compose.live-udp.yaml` veröffentlicht die Ports nur an der Adresse aus
-`SLOUCHCAT_LIVE_UDP_BIND`, nie an allen Adressen des Rechners; ohne den Wert startet Compose nicht.
-
-**Was im Netzmodus «host» nicht geht:**
-
-- **Port 8096** belegt der Server auf dem Rechner selbst; kein anderes Programm darf ihn benutzen.
-  `compose.live-udp.yaml` brauchst du dann nicht (die Ports des Rechners sind schon die des Servers).
-- **Der Updater-Begleiter** (`compose.updater.yaml`, Abschnitt 8) findet den Server nicht: Beide sprechen über
-  den Namen im Docker-Netz miteinander, und den gibt es im Netzmodus «host» nicht. Lass den Begleiter weg und
-  aktualisiere von Hand (`docker compose pull` und `docker compose up -d`).
-- **Caddy aus dem Profil `https`** (Abschnitt 6) erreicht den Server aus demselben Grund nicht. Ein Reverse-Proxy
-  direkt auf dem Rechner (`127.0.0.1:8096`) geht weiter; dann `SLOUCHCAT_TRUSTED_PROXIES` passend setzen.
-
-Mit dem eigenen Netz (`compose.live-macvlan.yaml`) bleibt das Standardnetz mit Port 8096 bestehen; Begleiter und
-Caddy laufen dort wie bisher.
-
-### Programmzeitschrift für Live-TV (ab 1.49.0)
-
-Die Programmdaten kommen aus **EPG-Quellen** im Format XMLTV, die du unter Verwaltung → Live-TV → EPG einträgst:
-eine Adresse, eine hochgeladene Datei (höchstens 1 GiB, roh, gzip, zip mit genau einer Datei oder bzip2) oder die
-Programmdaten einer eingetragenen Xtream-Quelle. Eine Adresse speichert der Server verschlüsselt und zeigt danach
-nur noch ihren Ort (Schema, Host und Port). Er holt sie in einem einstellbaren Abstand (Vorgabe einmal am Tag)
-und nur lesend; eine Adresse im Heimnetz geht nur über feste Ziele wie bei den Senderquellen (Abschnitt oben).
-Die Sender ordnet er über ihre Kennung (`tvg-id` oder Xtream) selbst zu; ähnliche Namen schlägt er nur vor, unter
-«Zuordnung» bestätigst du sie. Nennt eine Liste selbst eine Programmadresse (`url-tvg`), bietet die Verwaltung sie
-nur an, sie wird nie von selbst abgerufen.
-
-**Die Datei `epg.db`.** Die Programmdaten liegen nicht in der Datenbank `slouchcat.db`, sondern in einer eigenen
-Datei: `cache/live/epg.db`. Liegt `cache` auf einem Netzlaufwerk (NFS, SMB), nimmt der Server stattdessen
-`config/live-epg.db`, weil die Datenbank auf einem Netzlaufwerk nicht sicher schreibt. Die Datei kann gross werden
-(viele Sender über eine Woche: rund 1 GiB); der Server hält auf dem Laufwerk von `cache` eine Reserve frei und
-räumt Sendungen ausserhalb der Rückschau auf. Nach einer neuen Fassung mit anderem Aufbau der Datei löscht der
-Server sie und lädt die Quellen neu; bis dahin zeigen die Sender «Keine Programmdaten» und lassen sich weiter
-schauen. Sendungsbilder (in den Einstellungen der Programmdaten abschaltbar) holt der Server nur von öffentlichen Adressen
-und legt sie als JPEG unter `cache/images/live/epg/` ab, höchstens 2 GiB.
-
-**Erinnerungen.** Jedes Profil kann sich an eine Sendung erinnern lassen (zur Startzeit, 5, 15 oder 30 Minuten
-vorher). Die Erinnerung steht immer in der Glocke des Profils; auf E-Mail, Push und Telegram des Kontos kommt sie,
-wenn der Kanal das Ereignis «Live-TV: Erinnerungen» hat. Dort nennt sie ab Werk nur die Uhrzeit, Titel und
-Sender erst, wenn das Profil in seinen Benachrichtigungen die Titel einschaltet, und bei einem Profil mit PIN nie. Die Uhrzeit steht in der
-Zeitzone der Jobfenster des Servers (`TZ`).
-
-### Empfang von Live-TV: dauerhaft, nach Zeitplan, Vorladen (ab 1.50.0)
-
-Unter Verwaltung → Live-TV → Empfang legst du fest, wie Sender empfangen werden: ab Werk «bei Bedarf» (ein Sender
-läuft, solange jemand schaut), dazu «dauerhaft», «zeitgesteuert» mit benannten Zeitplänen und «automatisch» (die
-Favoriten und die meistgeschauten Sender halten sich bereit, solange jemand schaut). Die Vorgabe gilt für alle
-Sender, eine Ausnahme je Sender geht vor. Dauerhafte Sender und Zeitplan-Sender in ihrem Fenster startet der Server
-**nach einem Neustart von selbst**, gestaffelt im Hintergrund. Sind alle Eingänge belegt, weicht ein dauerhafter
-Sender, den gerade niemand schaut, einem Zuschauer; er heisst dann «zurückgestellt» und kommt von selbst wieder,
-sobald eine Minute lang Platz ist. Ein Sender, den jemand schaut, wird nie unterbrochen.
-
-**Zugänge mit nur einer Verbindung.** Viele Anbieter erlauben nur eine oder wenige gleichzeitige Verbindungen.
-Vorladen (die Nachbarn beim Umschalten) und «automatisch» brauchen zusätzliche Verbindungen. Darum ist der Schalter
-**«Vorladen für Sender dieser Quelle»** bei jeder Quelle ab Werk **aus**; schalte ihn nur bei Quellen ein, die
-mehrere Verbindungen erlauben. Für einen Zugang mit nur einer Verbindung lass ihn aus. Schaltest du ihn trotzdem ein
-und lehnt die Quelle eine weitere Verbindung ab oder trennt sie die ältere, ruht der vorsorgliche Empfang dieser
-Quelle von selbst (30 Minuten, beim nächsten Mal 6, dann 24 Stunden); die Diagnose zeigt «bis wann» und den Hinweis
-«Zugang mit nur einer Verbindung». Ein Neustart vergisst das.
-
-**Ersatzquellen.** Hat ein Sender Ströme aus mehreren Quellen (zusammengeführte Sender), wechselt der Server bei
-einem Ausfall selbst auf den nächsten; wer schaut, bleibt dabei und sieht kurz «Ersatzquelle». Meldungen über
-Ausfälle und zurückgestellte Dauersender gehen an die Administratoren über das Ereignis «Fehler» der
-Benachrichtigungen.
-
-### Timeshift für Live-TV: Speicherplanung (ab 1.51.0)
-
-Wer das Recht «Timeshift» hat (Verwaltung → Konten, im Profil der Schalter «Timeshift»; ab Werk wie «Live-TV»),
-kann im Player anhalten, zurückspulen bis zum eigenen Einschalten und wieder zu «Live» springen. Dafür schreibt der
-Server für **jeden Zuschauer einen eigenen Puffer** auf einen Datenträger; beim Umschalten und am Ende der Sitzung
-ist er sofort weg. Ab Werk liegt er im Cache unter `/cache/live/timeshift`; ändern kannst du den Ort unter
-Verwaltung → Live-TV → Speicher.
-
-**Wie viel Platz?** Je Zuschauer und Stunde Zeitversatz rund **3,6 GB bei 8 Mbit/s** (HD), 1,8 GB bei 4 Mbit/s,
-7,2 GB bei 16 Mbit/s. Belegt ist höchstens die eingestellte Höchstdauer (ab Werk 60 Minuten) je Zuschauer, also
-bei drei Zuschauern in HD höchstens rund 10,8 GB. Über alle Puffer gilt ein Deckel, ab Werk der kleinere Wert aus
-20 % des freien Platzes beim Einrichten und 50 GB. Daneben bleibt immer eine **Reserve** frei, ab Werk der grössere
-Wert aus 5 GB und 5 % des Datenträgers (einstellbar unter Speicher → Grenzen); darunter schreibt Live-TV nichts
-Neues mehr. So schützt die Reserve auch Filmwiedergabe und Downloads, die im selben Cache liegen.
-
-**Welcher Datenträger?** Eine **SSD oder NVMe wird empfohlen**: Drei Personen, die täglich vier Stunden schauen,
-schreiben rund 43 GB am Tag; eine SSD mit 600 TBW hält das rund 38 Jahre. Eine Festplatte geht, wenn sie nicht
-schlafen geht (das Anlaufen dauert länger, als der Server überbrücken kann). Von einem **Netzlaufwerk (SMB, NFS)
-wird abgeraten**: Ein Neuaufbau der Verbindung dauert oft länger, als der Puffer überbrücken kann, und ein
-hängendes Laufwerk hält die Puffer an. Eine **RAM-Disk (`tmpfs`)** geht nur für kurze Fenster und wenige
-Zuschauer: Ihr Inhalt zählt zum Arbeitsspeicher des Containers; die Verwaltung rechnet beim Wählen vor, wie viele
-Minuten hineinpassen, und setzt den Deckel darunter.
-
-**Einen eigenen Ordner einbinden.** Soll der Puffer auf einem anderen Datenträger liegen, binde ihn in
-`deploy/compose.yaml` als eigenes Volume ein (zum Beispiel `- /mnt/ssd/slouchcat-timeshift:/timeshift`), starte neu
-und wähle ihn unter Speicher → «Speicherort ändern». Nur eingehängte, beschreibbare Ordner stehen zur Wahl, nie
-der Medienordner und nie `/config`. Der Server legt dort eine Markerdatei `.slouchcat-live-timeshift` an und prüft
-sie vor jedem Stück und jede Minute. Fehlt sie oder ist das Dateisystem ein anderes (zum Beispiel weil der
-Datenträger nicht eingehängt ist), gilt der Ort als «fehlt»: Slouchcat schreibt dann **nirgends sonst** hin, Live
-läuft ohne Zeitversatz weiter, und die Administratoren bekommen die Meldung «Speicher». Hänge den Datenträger
-wieder ein; neu einrichten musst du ihn nur, wenn der Ordner wirklich leer ist. Der Ort darf nie in einem Medienordner liegen:
-Dazu zählen die Ordner der Bibliotheken und die Ordner, die `SLOUCHCAT_BROWSE_ROOTS` dem Ordnerwähler freigibt
-(ab Werk `/media`). Nimmst du dort `/cache` oder einen Ordner darüber auf, gilt der Ort «Timeshift» als «nicht
-beschreibbar», Slouchcat schreibt nichts mehr hinein und meldet, dass er in einem Medienordner liegt.
-
-**Wenn der Platz knapp wird:** Der grösste Puffer verliert zuerst seine älteste Minute, aber keiner fällt unter 5
-Minuten. Reicht der Platz auch dann nicht für 5 Minuten je Puffer, beendet der Server einzelne Puffer, den grössten
-zuerst; wer schaut, sieht live weiter, nur Zurückspulen fehlt mit einem Hinweis. Neue Sitzungen bekommen dann keinen
-Puffer, bis wieder Platz ist. Reicht der Platz für 5 Minuten je Puffer, aber nicht für das nächste Stück (etwa nach
-dem Senken des Deckels), schreiben die Puffer nichts Neues, bis Platz frei wird; Live läuft dabei aus dem Ring
-weiter.
-
-**Testinstanzen:** Im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) bleibt der Ort immer unter `/cache/live/timeshift`.
-Nach dem Auffrischen von test oder dev aus einer Datenbankkopie ohne Cache steht der Ort auf «fehlt»; richte ihn
-unter Speicher mit «Hier neu einrichten» wieder ein.
-
-### Aufnahmen von Live-TV (ab 1.52.0, freiwillig)
-
-Wer das Recht «Aufnahmen» hat (ab Werk wie «Live-TV»; Verwaltung → Konten und im Profil), kann Sendungen privat
-aufnehmen: sofort im Player, aus dem Programm oder mit Sender und Zeit. Die Aufnahmen gehören dem Profil; das
-Hauptprofil sieht und löscht nur die Aufnahmen von Profilen mit Altersgrenze. Ab Werk ist **kein Speicherort**
-eingerichtet; solange nimmt der Server nichts auf, und die Übersicht von Live-TV sagt es.
-
-**Einen Ordner einbinden.** Aufnahmen brauchen einen eigenen, beschreibbaren Ordner, **nicht** im Medienordner und
-nicht im Cache. Lege ihn auf dem Rechner an, mit demselben Benutzer wie der Server (`PUID:PGID`), und trage ihn in
-`.env` ein:
-
-```bash
-COMPOSE_FILE=compose.yaml:compose.live.yaml
-RECORDINGS_DIR=/srv/slouchcat/recordings
-```
-
-`compose.live.yaml` liegt bei den übrigen Compose-Dateien des Releases. Nach `docker compose up -d` wählst du
-unter Verwaltung → Live-TV → Aufnahmen und Speicher bei «Aufnahmen» den Ordner `/recordings`. Der Server legt dort
-die Markerdatei `.slouchcat-live-store` an und prüft sie jede Minute. Fehlt sie (Datenträger nicht eingehängt), gilt
-der Ort als «fehlt»: Laufende Aufnahmen bekommen eine Lücke, fällige schlagen fehl, und Slouchcat schreibt **nirgends
-sonst** hin. Als Bibliothek lässt sich der Ordner nicht einrichten.
-
-**Wie viel Platz?** Rund **3,6 GB je Stunde bei 8 Mbit/s** (HD), 1,8 GB bei 4 Mbit/s. Jedes Konto hat ab Werk ein
-**Kontingent von 20 GB** (Verwaltung → Live-TV → Aufnahmen; je Konto änderbar); ist es voll, läuft eine laufende
-Aufnahme zu Ende, die nächste wird abgelehnt und gemeldet, gelöscht wird nichts. Daneben bleibt auf dem Datenträger
-eine **Reserve** frei, der grössere Wert aus 20 GB und 5 %; eine Grenze «insgesamt höchstens» ist frei wählbar. Ein
-Laufwerk, das schlafen geht oder hängt, kostet Lücken; mit Netzlaufwerken (SMB, NFS) ist Stufe 5 nicht geprüft.
-
-**Stoppen und Aktualisieren.** `compose.yaml` gibt dem Server beim Stoppen **30 Sekunden** (`stop_grace_period`):
-Er schliesst die Teile laufender Aufnahmen und setzt sie nach dem Start mit einer Lücke fort. Ein Update aus der
-Verwaltung fragt nach, solange Aufnahmen laufen oder in den nächsten 15 Minuten beginnen.
-
-**Sicherung.** Das Archiv der Verwaltung enthält die Angaben der Aufnahmen (Titel, Zeiten, Lücken), **nicht ihre
-Dateien**. Sichere den Ordner der Aufnahmen bei Bedarf selbst. Fehlen nach einer Wiederherstellung die Dateien,
-merkt der Server das bei offenen Teilen beim Start und bei abgeschlossenen erst beim Abspielen («Dateien fehlen»).
-
-**Testinstanzen:** Im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) ist der einzige Ort `/cache/live/recordings`; einen
-anderen Ordner lehnt der Server ab. Nach dem Auffrischen von test oder dev richte ihn dort neu ein.
-
 ## 6. Von aussen erreichbar machen (HTTPS)
 
 Im Heimnetz reicht `http://…:8096`. Von unterwegs brauchst du HTTPS: Browser verlangen es für die
@@ -679,13 +419,6 @@ Einstellungen, **keine Mediendatei**. Zwei Fassungen:
 Die Archive liegen unter `config/backups`. Kopiere sie regelmässig irgendwo anders hin — ein Archiv
 auf derselben Platte hilft nicht, wenn die Platte ausfällt.
 
-**Aufnahmen von Live-TV sind nie im Archiv**, nur ihre Angaben (ab 1.52.0, siehe «Aufnahmen von Live-TV»).
-
-**Programmdaten von Live-TV sind nie im Archiv** (`epg.db` beziehungsweise `config/live-epg.db`, ab 1.49.0): Sie kommen
-nach einer Wiederherstellung von den EPG-Quellen wieder, sobald diese laufen. Eine Sicherung ohne Schlüssel behält
-die EPG-Quellen ohne ihre Adresse («Zugang neu eingeben»); eine hochgeladene Programmdatei lädst du nach einer
-Wiederherstellung auf einem anderen Rechner neu hoch.
-
 Vor jeder Datenbank-Änderung durch eine neue Fassung sichert der Server die Datenbank von selbst und
 behält die letzten fünf Stände.
 
@@ -735,8 +468,7 @@ kleines eigenes Programm im Container `slouchcat-updater`:
 - Es startet nur den Container `slouchcat` neu, mit genau den Compose-Dateien, mit denen er gestartet
   wurde; Caddy und sich selbst lässt es stehen.
 
-Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich. Mit `compose.live-hostnet.yaml`
-(Live-TV im Netzmodus «host», Abschnitt 5) geht der Begleiter nicht: Er erreicht den Server dort nicht.
+Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich.
 
 **Einrichten.**
 
@@ -838,9 +570,6 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
 - **AMD-Grafikchips (VAAPI).** Gebaut, nie auf echter Hardware gemessen.
 - **Dauerhaftigkeit der Downloads über 30 Tage.** Geprüft sind drei Tage am Rechner; länger wurde nicht
   beobachtet, und auf Android wurde es nicht durchgeführt.
-- **Timeshift auf echten Datenträgern (ab 1.51.0).** Geprüft gegen einen nachgestellten freien Platz und mit dem
-  Testsender des Projekts. Eine wirklich volle Platte, ein Netzlaufwerk, das hängt, eigene Volumes und der Player
-  am Rand des Fensters auf Fernseher und Handy sind nicht nachgewiesen.
 
 Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis steht im Abnahmebericht
 (`docs/dev/ABNAHME-1.0.md`).

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -39,23 +38,6 @@ func gridWindowDays(days int) int {
 
 // quarterMs is a quarter hour in milliseconds, the unit of StatsWatchTimeByQuarter.
 const quarterMs = int64(15 * time.Minute / time.Millisecond)
-
-// LiveWatch is the watch time of live TV for the statistics (concept 28, 03 DR-12, LTV-Q-12.16):
-// per profile and per UTC quarter hour (Unix milliseconds / 900000), never per channel. Package
-// admin may not read store/liveq; package live answers (live.Sessions).
-type LiveWatch interface {
-	// WatchByProfile returns the watched time and the live sessions of each profile in
-	// [fromMs, toMs) with its name and account (StatProfile without channel).
-	WatchByProfile(ctx context.Context, fromMs, toMs int64) ([]model.StatProfile, error)
-	// WatchByQuarter returns the watched time per quarter hour in [fromMs, toMs).
-	WatchByQuarter(ctx context.Context, fromMs, toMs int64) (map[int64]int64, error)
-}
-
-// WithLiveWatch adds the watch time of live TV to the statistics and returns the receiver.
-func (s *Service) WithLiveWatch(l LiveWatch) *Service {
-	s.liveWatch = l
-	return s
-}
 
 // Stats returns the statistics of the last days days (7, 30, 90 or 365) up to now.
 func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
@@ -146,54 +128,7 @@ func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
 	for _, d := range devices {
 		out.Devices = append(out.Devices, model.StatDevice{Type: d.DeviceType, Count: int(d.Devices), WatchedMs: d.WatchedMs})
 	}
-	if s.liveWatch != nil {
-		if err := s.addLiveWatch(ctx, &out, from, toMs, fromWindow); err != nil {
-			return model.Stats{}, err
-		}
-	}
 	return out, nil
-}
-
-// addLiveWatch adds the watch time of live TV to the played time per profile (a live session is a
-// play) and to the watch-time grid, without naming a channel (03 DR-12, like the radio without a
-// title). The top titles, the modes and the devices stay those of the titles.
-func (s *Service) addLiveWatch(ctx context.Context, out *model.Stats, from, toMs, fromWindow int64) error {
-	profiles, err := s.liveWatch.WatchByProfile(ctx, from, toMs)
-	if err != nil {
-		return fmt.Errorf("stats live watch time: %w", err)
-	}
-	quarters, err := s.liveWatch.WatchByQuarter(ctx, fromWindow, toMs)
-	if err != nil {
-		return fmt.Errorf("stats live watch grid: %w", err)
-	}
-	index := map[int64]int{}
-	for i, p := range out.WatchTime {
-		index[p.ProfileID] = i
-	}
-	for _, p := range profiles {
-		if i, ok := index[p.ProfileID]; ok {
-			out.WatchTime[i].WatchedMs += p.WatchedMs
-			out.WatchTime[i].Plays += p.Plays
-			continue
-		}
-		index[p.ProfileID] = len(out.WatchTime)
-		out.WatchTime = append(out.WatchTime, p)
-	}
-	sort.SliceStable(out.WatchTime, func(i, j int) bool {
-		a, b := out.WatchTime[i], out.WatchTime[j]
-		if a.WatchedMs != b.WatchedMs {
-			return a.WatchedMs > b.WatchedMs
-		}
-		return a.ProfileID < b.ProfileID
-	})
-	rows := make([]systemq.StatsWatchTimeByQuarterRow, 0, len(quarters))
-	for q, ms := range quarters {
-		rows = append(rows, systemq.StatsWatchTimeByQuarterRow{Quarter: q, WatchedMs: ms})
-	}
-	for i, v := range weekGrid(rows, s.zone) {
-		out.WatchTimeByQuarterHour[i] += v
-	}
-	return nil
 }
 
 // weekGrid adds the played time of each UTC quarter hour to its quarter hour of the week in loc:

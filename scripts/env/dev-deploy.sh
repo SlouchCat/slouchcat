@@ -6,19 +6,18 @@
 # stop or rewrite another container). Before its first change it checks through that channel
 # that CT 192 is dev: its compose.env.yaml names the instance Dev and sandbox mode.
 #
-#   dev-deploy.sh <branch or commit> [--replace] [--keep-data] [--target-version X.Y.Z]
-#                 [--live-network host|bridge] [--dry-run]
+#   dev-deploy.sh <branch or commit> [--replace] [--keep-data] [--target-version X.Y.Z] [--dry-run]
 #
 # Environment: SLOUCHCAT_PVE_HOST (default root@192.168.1.102), SLOUCHCAT_DEV_WHO (who deploys,
 # for the occupancy file; default git user.name).
 #
 # Order: occupancy (read, then claimed as "pending"), guards 1 and 2 for exactly this commit
 # (go test), build the image on dev, refresh dev without start (refresh.sh --no-start: steps 1
-# to 8), set the branch image and the network of live TV (--live-network; ADR 0051), check docker
-# compose config, start, check healthz, occupancy "running". Dev never starts in between: the
-# refresh leaves the stack down, and the stack starts only with the branch image whose guards were
-# green. A failure after the data were touched leaves dev's stack down and the occupancy "stopped"
-# with the reason; a failure before that gives the occupancy back as it was.
+# to 8), set the branch image, check docker compose config, start, check healthz, occupancy
+# "running". Dev never starts in between: the refresh leaves the stack down, and the stack starts
+# only with the branch image whose guards were green. A failure after the data were touched
+# leaves dev's stack down and the occupancy "stopped" with the reason; a failure before that gives
+# the occupancy back as it was.
 #
 # The refresh is the checkout's scripts/env/refresh.sh, not the deployed commit's: the refresh is
 # infrastructure, the commit is the payload. The guard tests come from the deployed commit itself.
@@ -30,18 +29,13 @@ set -E
 
 usage_text() {
   cat <<'EOF'
-usage: dev-deploy.sh <branch or commit> [--replace] [--keep-data] [--target-version X.Y.Z]
-                     [--live-network host|bridge] [--dry-run]
+usage: dev-deploy.sh <branch or commit> [--replace] [--keep-data] [--target-version X.Y.Z] [--dry-run]
 
   <branch or commit>  what dev shows next (a local or origin/ branch, or a commit)
   --replace           dev shows another branch (or a deployment is pending): take it over
   --keep-data         the same branch stays: no refresh, its data stay
   --target-version    passed on to refresh.sh, needed while production runs a version without
                       sandbox mode (below 1.45.0)
-  --live-network      the network of the container for live TV (ADR 0051): host takes the
-                      commit's deploy/compose.live-hostnet.yaml (network mode host, multicast from
-                      the home network), bridge leaves it out. Default: host when the commit has
-                      the file, bridge otherwise
   --dry-run           prints the steps, runs nothing
   -h, --help          this text
 
@@ -60,7 +54,7 @@ HEALTH_TIMEOUT=${SLOUCHCAT_DEV_HEALTH_TIMEOUT:-600}
 HEALTH_INTERVAL=${SLOUCHCAT_DEV_HEALTH_INTERVAL:-5}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-REF='' REPLACE=0 KEEP_DATA=0 TARGET_VERSION='' LIVE_NET='' DRY_RUN=0
+REF='' REPLACE=0 KEEP_DATA=0 TARGET_VERSION='' DRY_RUN=0
 STARTED=0 DONE=0 BUILD_DIR='' EXPORT='' GUARD_LOG='' GUARDS_RED=0 FAIL_REASON=''
 CLAIMED=0 DISTURBED=0 OCC_FINAL=0 PREV_OCC='' PENDING='' RUNNING_OCC=''
 branch='' sha='' tag='' who=''
@@ -150,49 +144,6 @@ trap - EXIT
 EOF
 )
 
-# The network of live TV on dev (concept 28 stage H, ADR 0051), in dev's .env and deploy folder.
-# Arguments: deploy folder, host or bridge. host: compose.live-hostnet.yaml from stdin (the deployed
-# commit's file) into the folder, owner and mode of compose.yaml, and named in COMPOSE_FILE right
-# before compose.env.yaml, which stays last (bolt (a)). bridge: neither the name nor the file.
-# Idempotent: the refresh writes COMPOSE_FILE anew from production, --keep-data keeps the last one.
-SET_LIVE_NET=$(
-  cat <<'EOF'
-set -eu
-d=$1 mode=$2 f=compose.live-hostnet.yaml
-[ -f "$d/.env" ] || { echo "dev has no .env (refresh first)" >&2; exit 1; }
-cur=$(awk 'index($0, "COMPOSE_FILE=") == 1 { print substr($0, 14); exit }' "$d/.env")
-new=$(M=$mode F=$f awk -v s="$cur" 'BEGIN {
-  n = split(s, a, ":"); out = ""
-  if (n == 0 || a[n] != "compose.env.yaml") exit 3
-  for (i = 1; i <= n; i++) {
-    if (a[i] !~ /^compose[A-Za-z0-9._-]*\.yaml$/) exit 4
-    if (a[i] == ENVIRON["F"]) continue
-    if (i == n && ENVIRON["M"] == "host") out = out ENVIRON["F"] ":"
-    out = out a[i] (i < n ? ":" : "")
-  }
-  print out }') || { echo "the COMPOSE_FILE of dev does not end with compose.env.yaml or names more than compose*.yaml files" >&2; exit 1; }
-tmp=$(mktemp "$d/.env.deploy.XXXXXX")
-trap 'rm -f "$tmp" "$d/.$f.deploy"' EXIT
-if [ "$mode" = host ]; then
-  cat >"$d/.$f.deploy"
-  grep -q '^ *network_mode: host$' "$d/.$f.deploy" || { echo "the $f of the commit does not set network_mode: host" >&2; exit 1; }
-  chown --reference="$d/compose.yaml" "$d/.$f.deploy"
-  chmod --reference="$d/compose.yaml" "$d/.$f.deploy"
-  mv -f "$d/.$f.deploy" "$d/$f"
-else
-  rm -f -- "$d/$f"
-fi
-V=$new awk 'BEGIN { v = ENVIRON["V"] }
-  index($0, "COMPOSE_FILE=") == 1 { if (!d) print "COMPOSE_FILE=" v; d = 1; next }
-  { print }' "$d/.env" >"$tmp"
-chown --reference="$d/.env" "$tmp"
-chmod --reference="$d/.env" "$tmp"
-mv -f "$tmp" "$d/.env"
-trap - EXIT
-printf '%s\n' "$new"
-EOF
-)
-
 # The way out. A second Ctrl-C or a dropped connection must not cut it short.
 on_exit() {
   local rc=$? new
@@ -238,7 +189,6 @@ while [[ $# -gt 0 ]]; do
     --replace) REPLACE=1; shift ;;
     --keep-data) KEEP_DATA=1; shift ;;
     --target-version) [[ $# -ge 2 ]] || usage; TARGET_VERSION=$2; shift 2 ;;
-    --live-network) [[ $# -ge 2 && ("$2" == host || "$2" == bridge) ]] || usage; LIVE_NET=$2; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     -*) usage ;;
     *) [[ -z "$REF" ]] || usage; REF=$1; shift ;;
@@ -280,20 +230,6 @@ tag="$slug-$short"
 [[ "$tag" =~ ^[a-z][a-z0-9.-]{0,127}$ ]] || die "internal: tag '$tag'"
 who=${SLOUCHCAT_DEV_WHO:-$(git -C "$repo" config user.name || echo unknown)}
 ok "commit $sha, branch $branch, image $IMAGE:$tag (VERSION=$tag, a development build)"
-# The network of live TV: what the run does is named here and checked before the start (bolt (c)).
-HOSTNET=deploy/compose.live-hostnet.yaml
-has_hostnet=0
-git -C "$repo" cat-file -e "$sha:$HOSTNET" 2>/dev/null && has_hostnet=1
-if [[ -z "$LIVE_NET" ]]; then
-  if [[ "$has_hostnet" == 1 ]]; then LIVE_NET=host; else LIVE_NET=bridge; fi
-elif [[ "$LIVE_NET" == host && "$has_hostnet" != 1 ]]; then
-  die "--live-network host, but commit $short has no $HOSTNET"
-fi
-if [[ "$LIVE_NET" == host ]]; then
-  ok "live TV network: host (the commit's $HOSTNET, right before compose.env.yaml)"
-else
-  ok "live TV network: bridge (no compose.live-hostnet.yaml)"
-fi
 
 if [[ "$DRY_RUN" == 1 ]]; then
   say ""
@@ -307,11 +243,8 @@ if [[ "$DRY_RUN" == 1 ]]; then
   else
     say "  [5/9] refresh dev without start on $PVE (refresh.sh dev --no-start${TARGET_VERSION:+ --target-version $TARGET_VERSION})"
   fi
-  say "  [6/9] SLOUCHCAT_VERSION=$tag in the .env of dev; live TV network $LIVE_NET ($(if [[ "$LIVE_NET" == host ]]; then
-    echo "copy $HOSTNET of $short, COMPOSE_FILE with it before compose.env.yaml"
-  else echo "COMPOSE_FILE without compose.live-hostnet.yaml"; fi));"
-  say "        require sandbox on, name Dev, this image, no updater, no update channel, /media read-only"
-  say "        without more below it, network mode $LIVE_NET in docker compose config"
+  say "  [6/9] SLOUCHCAT_VERSION=$tag in the .env of dev; require sandbox on, name Dev, this image, no updater,"
+  say "        no update channel, /media read-only without more below it in docker compose config"
   say "  [7/9] docker compose up -d; require healthz version $tag, sandbox true, name Dev"
   say "  [8/9] write $OCCUPANCY (running)"
   say "  [9/9] remove older branch images of ours on dev"
@@ -431,13 +364,6 @@ fi
 step 6 "set the branch image and check before the start"
 dev_sh "$SET_VERSION" "$DEPLOY" "$tag" || die "could not set SLOUCHCAT_VERSION in the .env of dev"
 ok "SLOUCHCAT_VERSION=$tag in the .env of dev"
-if [[ "$LIVE_NET" == host ]]; then
-  compose_files=$(git -C "$repo" show "$sha:$HOSTNET" | dev_run_in bash -c "$SET_LIVE_NET" _ "$DEPLOY" host) ||
-    die "could not put compose.live-hostnet.yaml of $short into COMPOSE_FILE of dev"
-else
-  compose_files=$(dev_sh "$SET_LIVE_NET" "$DEPLOY" bridge) || die "could not take compose.live-hostnet.yaml out of COMPOSE_FILE of dev"
-fi
-ok "live TV network $LIVE_NET: COMPOSE_FILE=$compose_files"
 dev_run test -f "$DEPLOY/config/sandbox-required" || die "bolt (b): dev has no config/sandbox-required; nothing started"
 ok "bolt (b): config/sandbox-required is there"
 config=$(dev_compose config --format json 2>/dev/null) ||
@@ -445,16 +371,13 @@ config=$(dev_compose config --format json 2>/dev/null) ||
 seen=$(jq -r '[.name // "-",
     .services.slouchcat.environment.SLOUCHCAT_SANDBOX // "-", .services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME // "-",
     .services.slouchcat.image // "-", (if .services.updater then "updater" else "none" end),
-    (.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "" | if . == "" then "none" else . end),
+    .services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "none",
     ([.services.slouchcat.volumes[]? | select(.target == "/media")][0].read_only // false | tostring),
-    ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring),
-    (.services.slouchcat.network_mode // "bridge"), (.services.slouchcat.ports // [] | length | tostring),
-    (.services.slouchcat.environment.SLOUCHCAT_LIVE_NETWORK // "" | if . == "" then "none" else . end),
-    ([.services // {} | keys[] | select(. != "slouchcat")] | length | tostring)]
+    ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring)]
   | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' <<<"$config" 2>/dev/null) ||
   die "bolt (c): the output of docker compose config does not parse; nothing started"
 config=''
-read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_media_extra c_netmode c_ports c_livenet c_others <<<"$seen"
+read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_media_extra <<<"$seen"
 [[ "$c_sandbox" == on ]] || die "bolt (c): docker compose config shows SLOUCHCAT_SANDBOX=$c_sandbox, not on; nothing started"
 [[ "$c_project" == slouchcat ]] || die "docker compose config shows the project $c_project, not slouchcat; nothing started"
 [[ "$c_name" == Dev ]] || die "docker compose config shows the name $c_name, not Dev; nothing started"
@@ -463,16 +386,7 @@ read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_medi
 [[ "$c_channel" == none ]] || die "docker compose config shows the update channel $c_channel on dev, which has none; nothing started"
 [[ "$c_media_ro" == true ]] || die "docker compose config shows /media writable; nothing started"
 [[ "$c_media_extra" == 0 ]] || die "docker compose config mounts more below /media (the podcast folder?); nothing started"
-if [[ "$LIVE_NET" == host ]]; then
-  [[ "$c_netmode" == host && "$c_livenet" == host ]] ||
-    die "docker compose config shows network mode $c_netmode and SLOUCHCAT_LIVE_NETWORK $c_livenet, not host; nothing started"
-  [[ "$c_ports" == 0 ]] || die "docker compose config shows published ports in network mode host; nothing started"
-  [[ "$c_others" == 0 ]] || die "docker compose config shows another service beside slouchcat in network mode host; nothing started"
-else
-  [[ "$c_netmode" == bridge && "$c_livenet" == none ]] ||
-    die "docker compose config shows network mode $c_netmode and SLOUCHCAT_LIVE_NETWORK $c_livenet, not the bridge network; nothing started"
-fi
-ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, no updater, no channel, /media read-only, network $LIVE_NET"
+ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, no updater, no channel, /media read-only"
 
 # [7] Start and check.
 step 7 "start dev"

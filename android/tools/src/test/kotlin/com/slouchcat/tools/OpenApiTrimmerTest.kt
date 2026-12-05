@@ -98,37 +98,6 @@ class OpenApiTrimmerTest {
         assertFalse(OpenApiTrimmer.keeps(op("admin", null), "app", kept))
     }
 
-    /** `when` of searchLiveProgrammes: an inline enumeration under a Kotlin keyword becomes a schema of its own. */
-    @Suppress("UNCHECKED_CAST")
-    @Test
-    fun anInlineEnumUnderAKotlinKeywordBecomesASchema() {
-        val root = load(
-            """
-            openapi: 3.1.0
-            info: {title: t, version: 1.0.0}
-            paths:
-              /live/programmes:
-                get:
-                  operationId: searchLiveProgrammes
-                  x-visibility: scoped
-                  parameters:
-                    - {name: when, in: query, schema: {type: string, enum: [now, week], default: week}}
-                    - {name: q, in: query, schema: {type: string, enum: [a]}}
-                  responses: {'204': {description: none}}
-            """,
-        )
-        OpenApiTrimmer.trim(root, "app", setOf("scoped"))
-        val params = ((root["paths"] as Map<String, Any?>)["/live/programmes"] as Map<String, Any?>)
-            .let { (it["get"] as Map<String, Any?>)["parameters"] as List<Map<String, Any?>> }
-        assertEquals("when", params[0]["name"])
-        assertEquals(mapOf("\$ref" to "#/components/schemas/SearchLiveProgrammesWhen"), params[0]["schema"])
-        assertEquals("not a keyword: stays inline", listOf("a"), (params[1]["schema"] as Map<String, Any?>)["enum"])
-        val schemas = (root["components"] as Map<String, Any?>)["schemas"] as Map<String, Any?>
-        val hoisted = schemas["SearchLiveProgrammesWhen"] as Map<String, Any?>
-        assertEquals(listOf("now", "week"), hoisted["enum"])
-        assertEquals("week", hoisted["default"])
-    }
-
     /** `off` of `SubtitleMode` must stay a string for the YAML 1.1 reader of openapi-generator. */
     @Test
     fun yaml11BooleanWordsStayQuoted() {

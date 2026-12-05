@@ -26,11 +26,6 @@ interface SelectFieldProps<T extends string> {
   focusKey?: string;
   /** No choice while something else of the same thing is on its way. */
   isDisabled?: boolean;
-  /**
-   * A sentence under the select that describes it (`aria-describedby`); a field with one stands
-   * as a form field, the label above the select, so a long label does not squeeze it.
-   */
-  description?: string;
 }
 
 const optionOf = <T extends string>(option: SelectOption<T>) => (
@@ -51,16 +46,14 @@ export function SelectField<T extends string>({
   onChange,
   focusKey,
   isDisabled = false,
-  description,
 }: SelectFieldProps<T>) {
   const id = useId();
-  const descriptionId = `${id}-description`;
   const { ref, onFocus } = useSpatialItem<HTMLSelectElement>({
     focusKey,
     onArrowPress: (direction) => direction === 'left' || direction === 'right',
   });
   return (
-    <span className={description === undefined ? styles.field : styles.formField}>
+    <span className={styles.field}>
       {!hideLabel && (
         <label htmlFor={id} className={styles.label}>
           {label}
@@ -70,7 +63,6 @@ export function SelectField<T extends string>({
         ref={ref}
         id={id}
         aria-label={hideLabel ? label : undefined}
-        aria-describedby={description === undefined ? undefined : descriptionId}
         className={styles.select}
         value={value}
         disabled={isDisabled}
@@ -91,11 +83,6 @@ export function SelectField<T extends string>({
           ),
         )}
       </select>
-      {description !== undefined && (
-        <span id={descriptionId} className={styles.description}>
-          {description}
-        </span>
-      )}
     </span>
   );
 }

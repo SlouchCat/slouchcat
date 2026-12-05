@@ -213,20 +213,6 @@
   transform: scale(1);
 }
 
-/* An option with its own line under the label (RadioGroup `vertical`, option `description`):
-   the line starts under the label, past the dot. */
-.radioOption {
-  display: flex;
-  flex-direction: column;
-  padding-block-end: var(--sc-space-2);
-}
-
-.radioDescription {
-  padding-inline-start: calc(var(--sc-space-4) + var(--sc-space-3));
-  color: var(--sc-color-text-secondary);
-  font-size: var(--sc-font-size-sm);
-}
-
 /* Disabled (concept 24, Z-5): a dashed ring, the label muted, no paleness. */
 .radio[data-disabled] {
   color: var(--sc-color-text-muted);

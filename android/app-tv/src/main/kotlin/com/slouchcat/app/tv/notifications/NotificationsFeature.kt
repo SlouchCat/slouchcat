@@ -35,14 +35,6 @@ import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.browse.notifications.badge
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
-import com.slouchcat.app.tv.live.LiveRemindersRoute
-import com.slouchcat.app.tv.live.LiveWatchRoute
-import com.slouchcat.app.tv.live.LiveRecordingRoute
-import com.slouchcat.app.tv.live.LiveRecordingsRoute
-import com.slouchcat.app.tv.live.LiveScheduledRoute
-import com.slouchcat.app.tv.live.LiveWarningsRoute
-import com.slouchcat.app.tv.live.LiveProfileRecordingsRoute
-import com.slouchcat.core.media.LiveInboxTarget
 import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.NotificationsRepository
@@ -113,20 +105,6 @@ class NotificationsFeature(
                         }
                     },
                     home = navigator.openerOf(graph.registry.home.key),
-                    live = { target ->
-                        when (target) {
-                            // A reminder fired: its channel (the programme begins now or in a few minutes).
-                            is LiveInboxTarget.Channel -> if (navigator.canOpen(LiveWatchRoute::class)) navigator.navigate(LiveWatchRoute(target.channelId))
-                            LiveInboxTarget.Reminders -> if (navigator.canOpen(LiveRemindersRoute::class)) navigator.navigate(LiveRemindersRoute)
-                            // Stage 5: a recording (LS-09), the recordings (LS-08), the appointments (LS-11), the warnings (LS-12), the profiles' (LS-14).
-                            is LiveInboxTarget.Recording -> if (navigator.canOpen(LiveRecordingRoute::class)) navigator.navigate(LiveRecordingRoute(target.recordingId))
-                            LiveInboxTarget.Recordings -> if (navigator.canOpen(LiveRecordingsRoute::class)) navigator.navigate(LiveRecordingsRoute)
-                            LiveInboxTarget.Scheduled -> if (navigator.canOpen(LiveScheduledRoute::class)) navigator.navigate(LiveScheduledRoute)
-                            LiveInboxTarget.Warnings -> if (navigator.canOpen(LiveWarningsRoute::class)) navigator.navigate(LiveWarningsRoute)
-                            LiveInboxTarget.ProfileRecordings -> if (navigator.canOpen(LiveProfileRecordingsRoute::class)) navigator.navigate(LiveProfileRecordingsRoute)
-                            LiveInboxTarget.None -> Unit
-                        }
-                    },
                 )
             }
             val server = graph.session.server ?: return@composable

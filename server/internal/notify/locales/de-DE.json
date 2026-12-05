@@ -1,23 +1,3 @@
 {
-  "device_linked_body": "Am {{time}} wurde ein {{kind}} mit deinem Konto verbunden. Das Gerät nennt sich „{{name}}“ ({{system}}); diese Angaben stammen vom Gerät selbst. Warst du das nicht, melde das Gerät unter „Meine Geräte“ ab und ändere dein Passwort.",
-  "live_storage_low_subject": "Live-TV: Speicherort „Timeshift“ fast voll",
-  "live_storage_low_body": "Auf dem Speicherort „Timeshift“ sind seit {{time}} nur noch {{free}} frei; die Reserve beträgt {{reserve}}. Noch läuft Timeshift normal. Gib Platz frei oder wähle unter Verwaltung › Live-TV › Timeshift und Speicher einen größeren Datenträger.",
-  "live_storage_full_subject": "Live-TV: Speicherort „Timeshift“ voll",
-  "live_storage_full_body": "Der Speicherort „Timeshift“ ist seit {{time}} voll: {{free}} frei, die Reserve beträgt {{reserve}}. Slouchcat kürzt die größten Puffer, aber keinen unter 5 Minuten; reicht das nicht, beendet es einzelne Puffer. Neue Zuschauer schauen ohne Zeitversatz. Live läuft weiter. Gib Platz frei: Ist 60 Sekunden lang genug Platz, beginnen neue Puffer von selbst.",
-  "live_storage_missing_subject": "Live-TV: Speicherort „Timeshift“ fehlt",
-  "live_storage_missing_body": "Der Speicherort „Timeshift“ fehlt seit {{time}}; vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt in keinen anderen Ordner, alle schauen ohne Zeitversatz live weiter. Ist der Ort wieder da, beginnen nach 60 Sekunden neue Puffer von selbst. Mehr unter Verwaltung › Live-TV › Timeshift und Speicher.",
-  "live_storage_unwritable_subject": "Live-TV: Speicherort „Timeshift“ nicht beschreibbar",
-  "live_storage_unwritable_body": "Slouchcat kann seit {{time}} keine Dateien im Speicherort „Timeshift“ anlegen und weicht in keinen anderen Ordner aus; alle schauen ohne Zeitversatz live weiter. Prüfe die Rechte des Ordners unter Verwaltung › Live-TV › Timeshift und Speicher.",
-  "live_storage_media_subject": "Live-TV: Speicherort „Timeshift“ liegt in einem Medienordner",
-  "live_storage_media_body": "Der Speicherort „Timeshift“ liegt seit {{time}} in einem Medienordner oder im Konfigurationsordner, oder er enthält einen. Slouchcat schreibt dort nichts mehr und weicht in keinen anderen Ordner aus; alle schauen ohne Zeitversatz live weiter. Wähle unter Verwaltung › Live-TV › Timeshift und Speicher einen anderen Ort oder nimm den Ordner aus der Bibliothek.",
-  "live_storage_recordings_low_subject": "Live-TV: Speicherort „Aufnahmen“ fast voll",
-  "live_storage_recordings_low_body": "Auf dem Speicherort „Aufnahmen“ sind seit {{time}} nur noch {{free}} frei; die Reserve beträgt {{reserve}}. Noch laufen die Aufnahmen normal. Gib Platz frei oder wähle in der Verwaltung von Live-TV einen größeren Datenträger.",
-  "live_storage_recordings_full_subject": "Live-TV: Speicherort „Aufnahmen“ voll",
-  "live_storage_recordings_full_body": "Der Speicherort „Aufnahmen“ ist seit {{time}} voll: {{free}} frei, die Reserve beträgt {{reserve}}. Neue Aufnahmen schlagen fehl, laufende haben eine Lücke, bis wieder Platz ist. Slouchcat löscht keine Aufnahme und schreibt in keinen anderen Ordner. Gib Platz frei.",
-  "live_storage_recordings_missing_subject": "Live-TV: Speicherort „Aufnahmen“ fehlt",
-  "live_storage_recordings_missing_body": "Der Speicherort „Aufnahmen“ fehlt seit {{time}}; vielleicht ist ein Laufwerk nicht eingehängt. Slouchcat schreibt in keinen anderen Ordner: Fällige Aufnahmen schlagen fehl, laufende haben eine Lücke. Ist der Ort wieder da, schreiben laufende Aufnahmen von selbst weiter.",
-  "live_storage_recordings_unwritable_subject": "Live-TV: Speicherort „Aufnahmen“ nicht beschreibbar",
-  "live_storage_recordings_unwritable_body": "Slouchcat kann seit {{time}} keine Dateien im Speicherort „Aufnahmen“ anlegen und weicht in keinen anderen Ordner aus: Fällige Aufnahmen schlagen fehl, laufende haben eine Lücke. Prüfe die Rechte des Ordners in der Verwaltung von Live-TV.",
-  "live_storage_recordings_media_subject": "Live-TV: Speicherort „Aufnahmen“ liegt in einem Medienordner",
-  "live_storage_recordings_media_body": "Der Speicherort „Aufnahmen“ liegt seit {{time}} in einem Medienordner oder im Konfigurationsordner, oder er enthält einen. Slouchcat schreibt dort nichts mehr und weicht in keinen anderen Ordner aus: Fällige Aufnahmen schlagen fehl. Wähle in der Verwaltung von Live-TV einen anderen Ort oder nimm den Ordner aus der Bibliothek."
+  "device_linked_body": "Am {{time}} wurde ein {{kind}} mit deinem Konto verbunden. Das Gerät nennt sich „{{name}}“ ({{system}}); diese Angaben stammen vom Gerät selbst. Warst du das nicht, melde das Gerät unter „Meine Geräte“ ab und ändere dein Passwort."
 }

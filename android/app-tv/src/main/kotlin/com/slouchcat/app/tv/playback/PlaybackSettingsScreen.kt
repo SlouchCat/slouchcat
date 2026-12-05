@@ -27,7 +27,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -85,7 +84,6 @@ interface PlaybackSettingsEvents {
     fun onSoundManual()
     fun onFormat(format: String, on: Boolean)
     fun onChannels(channels: Int)
-    fun onAskBeforeSwitch(on: Boolean)
 }
 
 /** The name of a quality of the device's settings. */
@@ -155,12 +153,11 @@ private val CHANNELS = listOf(2, 6, 8)
 /**
  * «Wiedergabe» (mockup `/settings/playback`, photo `38-settings-playback`): «Bild und Sprache»
  * (quality, audio language, subtitles, subtitle language), «Serien» (next episode, skip intro),
- * «Ton» (automatic, always stereo, formats by hand, with what the TV found), and with the right
- * [liveTv] «Live-TV» (whether a switch away from a shifted position asks first, on this TV only;
- * seventh addendum to question 37, point 5). A row opens a menu from the right; a switch saves at once.
+ * «Ton» (automatic, always stereo, formats by hand, with what the TV found). A row opens a menu
+ * from the right; a switch saves at once.
  */
 @Composable
-fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSettingsEvents, profileName: String?, liveTv: Boolean = false) {
+fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSettingsEvents, profileName: String?) {
     val focus = rememberFocusMemory()
     val device = state.device
     Column(Modifier.fillMaxSize().tvPage().verticalScroll(rememberScrollState()).padding(bottom = B.Bottom)) {
@@ -198,18 +195,7 @@ fun PlaybackSettingsScreen(state: PlaybackSettingsUiState, events: PlaybackSetti
                 }
                 ValueRow(stringResource(R.string.tv_playback_channels), channelLayout(audio.channels), { events.onMenu(PlaybackMenu.Channels) }, Modifier.focusKey(focus, "channels"))
             }
-            // The note of quality, flow and sound before «Live-TV», whose switch says its own (review N2).
-            Help(stringResource(R.string.tv_playback_deviceNote), Modifier.testTag(PlaybackKeys.DEVICE_NOTE))
-            if (liveTv) {
-                Section(stringResource(R.string.settings_playback_live_title))
-                SwitchRow(
-                    stringResource(R.string.settings_playback_live_askBeforeSwitch),
-                    stringResource(R.string.settings_playback_live_thisDevice),
-                    state.askBeforeSwitch,
-                    events::onAskBeforeSwitch,
-                    Modifier.focusKey(focus, ASK_BEFORE_SWITCH).testTag(PlaybackKeys.ASK_BEFORE_SWITCH),
-                )
-            }
+            Help(stringResource(R.string.tv_playback_deviceNote))
         }
     }
     focus.StartFocus(QUALITY)
@@ -253,7 +239,7 @@ private fun Section(title: String) =
     Text(title, style = TvType.largeStrong, color = SlouchcatTheme.colors.tx2, modifier = Modifier.padding(top = B.SectionTop, bottom = B.SectionBottom).semantics { heading() })
 
 @Composable
-private fun Help(text: String, modifier: Modifier = Modifier) = Text(text, style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = modifier.padding(top = TvDimens.m))
+private fun Help(text: String) = Text(text, style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.padding(top = TvDimens.m))
 
 /** The colours of a row of the page (`.md-srow`, `.md-radio`): light in focus with a frame. */
 @Composable
@@ -323,19 +309,16 @@ private fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: 
                 if (hint != null) Text(hint, style = TvType.small, color = if (focused) c.bg else c.tx3)
             }
             val track = RoundedCornerShape(TvDimens.Switch.TrackHeight / 2)
-            // Off on the light ground of the focus, frame and knob take the ink of the row (≥ 3:1, WCAG 1.4.11).
-            val offInk = if (focused) c.bg else null
             Box(
                 Modifier
                     .size(TvDimens.Switch.TrackWidth, TvDimens.Switch.TrackHeight)
                     .clip(track)
                     .background(if (checked) c.accent else Color.Transparent)
-                    .border(BorderStroke(TvDimens.borderThick, if (checked) c.accent else offInk ?: c.ctl), track)
-                    .padding(horizontal = TvDimens.Switch.ThumbInset)
-                    .testTag(PlaybackKeys.SWITCH_TRACK),
+                    .border(BorderStroke(TvDimens.borderThick, if (checked) c.accent else c.ctl), track)
+                    .padding(horizontal = TvDimens.Switch.ThumbInset),
                 contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
-                Box(Modifier.size(TvDimens.Switch.Thumb).clip(CircleShape).background(if (checked) c.onAccent else offInk ?: c.tx3))
+                Box(Modifier.size(TvDimens.Switch.Thumb).clip(CircleShape).background(if (checked) c.onAccent else c.tx3))
             }
         }
     }
@@ -425,17 +408,5 @@ private fun Menu(menu: PlaybackMenu, state: PlaybackSettingsUiState, events: Pla
     }
 }
 
-/** Test tags of the page. */
-object PlaybackKeys {
-    const val ASK_BEFORE_SWITCH = "playback-ask-before-switch"
-
-    /** «Qualität, Ablauf und Ton gelten für diesen Fernseher.» */
-    const val DEVICE_NOTE = "playback-device-note"
-
-    /** The track of a switch row (its frame and knob). */
-    const val SWITCH_TRACK = "playback-switch-track"
-}
-
 private const val QUALITY = "quality"
-private const val ASK_BEFORE_SWITCH = "ask-before-switch"
 private const val SOUND_AUTO = "sound-auto"

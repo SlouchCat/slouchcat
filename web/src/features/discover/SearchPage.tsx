@@ -146,11 +146,7 @@ export function SearchPage() {
   const found = total + people.length + collections.length + missingCount > 0;
   const showResults = body !== null && results.isSuccess;
   // The same text in «Suche» of the wishes area (N-57), while the server shows its pages.
-  const session = useActiveSession();
-  const wishSearch = session.wishes?.discover === true && typed.length >= 2;
-  // Only a way to the search of the TV guide (concept 28 LS-24, E-28-23 (a)): this search finds no
-  // programmes and never recordings.
-  const liveSearch = session.live?.tv === true && typed.length >= 2;
+  const wishSearch = useActiveSession().wishes?.discover === true && typed.length >= 2;
 
   const genreOptions = [
     { value: '', label: t('search.filters.allGenres') },
@@ -293,18 +289,6 @@ export function SearchPage() {
         <p className={styles.muted} role="status">
           {status}
         </p>
-        {/* After the filters, so the arrows from the field reach them first (as before). */}
-        {liveSearch && (
-          <SpatialGroup focusKey="search-live">
-            <SpatialButtonLink
-              variant="ghost"
-              icon="live"
-              href={paths.liveGuideSearch({ q: typed })}
-            >
-              {t('live.search.inGuide', { q: typed })}
-            </SpatialButtonLink>
-          </SpatialGroup>
-        )}
 
         {/* While a changed search loads, the previous results stay: busy, not gone. */}
         <div className={styles.results} aria-busy={results.isFetching || undefined}>

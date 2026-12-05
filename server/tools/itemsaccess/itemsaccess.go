@@ -10,10 +10,6 @@
 //
 // A package is allowed when its import path contains /internal/<name> for one of the names in
 // the -allowed flag, including subpackages (store/systemq holds the generated system queries).
-// The packages in Confined are checked even below an allowed package: store/liveq holds the
-// generated queries of the live TV tables (server/queries/live), store/epgq those of the programme
-// data in epg.db (server/queries/epg), and no live query may touch the title tables (concept 28,
-// architecture T-24, ADR 0049).
 package itemsaccess
 
 import (
@@ -38,9 +34,6 @@ var Analyzer = &analysis.Analyzer{
 	Requires: []*analysis.Analyzer{inspect.Analyzer},
 	Run:      run,
 }
-
-// Confined lists the packages below internal/ that are checked although a parent is allowed.
-var Confined = []string{"store/liveq", "store/epgq"}
 
 var allowed string
 
@@ -81,15 +74,9 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// isAllowed reports whether path is one of the allowed packages under internal/ or below one,
-// and not one of the Confined packages or below one.
+// isAllowed reports whether path is one of the allowed packages under internal/ or below one.
 func isAllowed(path string, names []string) bool {
 	path = strings.TrimSuffix(path, "_test")
-	for _, name := range Confined {
-		if strings.Contains(path+"/", "/internal/"+name+"/") {
-			return false
-		}
-	}
 	for _, name := range names {
 		name = strings.TrimSpace(name)
 		if name == "" {

@@ -82,10 +82,6 @@ type Target struct {
 	ConstantRate bool
 	// AudioBitrate is the AAC bit rate in kbit/s of an audio encode; 0 = the HLS default (M5 downloads).
 	AudioBitrate int
-	// Deinterlace removes the interlacing before scaling (concept 28 T-15): a filter of the backend
-	// in the video chain. Only live TV sets it; file playback never does, so its arguments stay as
-	// they were (AK-L-282).
-	Deinterlace bool
 }
 
 // Segment is one HLS media segment on the source timeline.

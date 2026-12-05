@@ -11,8 +11,6 @@
 #    their Markdown files too, so a README there can turn the web job red.
 #  - deploy/: the image copies deploy/licenses/FFMPEG-NOTICE.md (deploy/Dockerfile).
 #  - docs/store/grafiken/: web/src/ui/logoMark.test.ts holds the store graphics to the logo.
-#  - docs/INSTALLATION.md: a server test holds it free of live TV middleware variables
-#    (server/internal/api/live_cross_test.go).
 #  - the code and data of the other modules (server/, relay/, android/, testdata/, scripts/,
 #    api/): a test or a tool there may list or read every file of a folder, so a README inside
 #    counts as a change of the module.
@@ -26,7 +24,7 @@ while IFS= read -r path; do
   [ -n "$path" ] || continue
   seen=1
   case "$path" in
-    web/* | packages/* | deploy/* | docs/store/grafiken/* | docs/INSTALLATION.md | server/* | relay/* | android/* | \
+    web/* | packages/* | deploy/* | docs/store/grafiken/* | server/* | relay/* | android/* | \
       testdata/* | scripts/* | api/*) docs_only=false ;;
     docs/* | *.md | release-notes*.txt) ;;
     *) docs_only=false ;;

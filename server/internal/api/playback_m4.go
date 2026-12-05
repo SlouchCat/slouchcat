@@ -132,9 +132,6 @@ func toAdminStream(st model.AdminStream) gen.AdminStream {
 		q := gen.Quality(st.Quality)
 		item.Quality = &q
 	}
-	if c := st.LiveChannel; c != nil {
-		item.LiveChannel = &gen.AdminStreamLiveChannel{Id: c.ID, Name: c.Name, Number: optPositive(c.Number)}
-	}
 	if d := st.Device; d != nil {
 		item.Device = &struct {
 			Id   string  `json:"id"`
