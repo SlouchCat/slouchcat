@@ -1,6 +1,6 @@
 # Aktueller Stand
 
-## Live-TV, Stufe 0: Zwischenbericht der Messung (5. Dezember 2026)
+## Live-TV, Stufe 0: Zwischenbericht der Messung (5. Dezember 2026, Nachträge vom 6. und 7. Dezember)
 
 Zweig `claude/k30-stufe-0-bericht` (nur Dokumente). `docs/perf/live-tv-stufe-0.md` ist ein
 **Zwischenbericht, nicht der Abschluss der Stufe 0**: gemessen ist, was ohne Marcos Quellen und Geräte
@@ -14,16 +14,40 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
   Host-Netz-Zusatz mit Update.
 - **Trägt nicht oder nur teilweise:** mpegts.js als Umpacker (eigener Umpacker gewählt), H.264 mit
   offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton in
-  Firefox (in Chromium mit korrigierter Wegwerf-Seite knapp verfehlt), Videoverkehr über den Proxy des
-  Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
+  Chromium und Firefox (das Ziel 0,2 s hält in keiner gemessenen Variante, siehe den zweiten Nachtrag),
+  Videoverkehr über den Proxy des Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
 - **Nachtrag vom 6. Dezember 2026 (A-09):** Marco hat emsdk freigegeben. AC-3 und E-AC-3 laufen im
   Browser über einen eigenen WASM-Bau aus FFmpeg 6.0.1 (eine Datei, 387 KiB, gepackt 176 KiB, LGPL 2.1
   oder später, gegen natives FFmpeg geprüft). Chromium hält den Gleichlauf (höchstens 23 ms über
   30 min), Firefox mit AC-3 nicht (Ursache weiter ungeklärt). Der kalte Tonstart von 3,3 s (Befund
   K-22) geht vermutlich auf einen Fehler der Wegwerf-Seite zurück: An einer Ersatzquelle kommt der Ton
-  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen.
+  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen
+  (überholt durch den zweiten Nachtrag: dort nachgemessen, und der Ton bricht danach wieder ab).
   Der Nachtrag ist unabhängig gegen die Rohdateien geprüft, die Befunde sind eingearbeitet.
-- **25 Befunde gegen das Konzept** (K-1 bis K-25, Abschnitt 8 des Berichts): gemeldet, nicht
+- **Zweiter Nachtrag vom 7. Dezember 2026 (A-03, A-09, K-24):** die fünf Punkte, die ohne echte Quellen
+  und Geräte gingen, gemessen am 6. und 7. Dezember neben fremder Last auf dem Rechner.
+  - *Zielvorrat 0,5, 1,0 und 1,5 s:* hält über 30 Minuten an beiden Emulatoren und in Chromium mit
+    WASM-Ton (0 Unterbrechungen). In Chromium mit Ton über MSE springt der Vorrat nach 20 bis 24 Minuten
+    um rund 0,16 bis 0,17 s nach oben und bleibt dort (Ursache offen). Firefox war bei 0,5 und 1,5 s
+    nicht messbar (Speichergrenze).
+  - *Vier Stunden:* nur Chromium mit WASM-Ton lief durch (14 418 s, 0 Unterbrechungen, 0 verlorene
+    Bilder, Abstand Ton zu Bild höchstens 29 ms). Die Emulatoren endeten nach 49 bis 96 Minuten, weil der Emulator-Prozess
+    um rund 50 MB je Minute wuchs, Firefox nach 2 h 9 min, weil sein Speicher um rund 60 MB je Minute
+    wuchs (Ursachen nicht untersucht): auf diesem Rechner nicht messbar. Der
+    Vierstundenlauf der Apps braucht die Geräte.
+  - *Kalter Tonstart mit WASM-Ton (K-22):* Die 3,3 s sind am Wegwerf-Server nachgebildet und
+    verschwinden mit der Korrektur der Seite. Der Ton beginnt dann aber über dem stehenden Bild und wird
+    neu ausgerichtet; im Gleichlauf ist er in Chromium erst nach 1,3 bis 3,0 s, mit «der Ton wartet mit
+    dem Bild» nach 0,81 bis 1,05 s. Das Ziel 0,2 s hält in keiner Variante; der Satz «knapp verfehlt»
+    aus dem ersten Nachtrag ist berichtigt.
+  - *Eigener MP2-Decoder (K-24):* eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt
+    195 KiB, LGPL 2.1 oder später), MP2 gegen natives FFmpeg geprüft, Gleichlauf in Chromium höchstens
+    23 ms über 30 Minuten. Grösser als das fertige Paket (gepackt 61 KiB).
+  - *Neuer Befund K-26:* Das Band im Gerät braucht eine Obergrenze und eine Regel für den Überlauf (am
+    überlasteten Emulator wuchs es in 30 Minuten auf 145 s).
+  - Firefox wurde nur gemessen, nicht untersucht (so der Auftrag für diese Runde). Der Nachtrag ist unabhängig gegen die
+    Rohdateien geprüft.
+- **26 Befunde gegen das Konzept** (K-1 bis K-26, Abschnitt 8 des Berichts): gemeldet, nicht
   eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.
 - **Gebraucht von Marco** (Abschnitt 10 des Berichts): die echten Quellen; TV-Box, Handy und Safari;
   die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19 (die Freigabe für
