@@ -215,9 +215,9 @@ Warmer Wechsel, 30 Wechsel je Sender, Zeiten in ms ab dem Aufruf (Median / p90 /
   Sender, 10 s Verweilzeit, t4 ist der Zeitpunkt, zu dem das erste Tonstück fällig ist), nicht am
   Wegwerf-Server selbst (in Nachtrag 2 dort nachgemessen). Ohne Korrektur bekommt MP2 dort in Chromium in 8 von 10 Starts keinen Ton, und
   AC-3 und E-AC-3 kommen 1,0 bis 5,1 s nach dem Bild. Mit Korrektur kommt der Ton in Chromium an allen
-  vier Sendern, 160 bis 307 ms nach dem Bild; das Ziel 0,2 s ist im Median an zwei von vier Sendern
-  erreicht, an den zwei anderen verfehlt; diese Werte messen einen Ton, der während des stehenden Bildes
-  beginnt und danach neu ausgerichtet wird (Nachtrag 2). Das Weiterzählen ist damit die Hauptursache an dieser
+  vier Sendern, 160 bis 307 ms nach dem Bild (im Median an zwei von vier Sendern unter 0,2 s); diese
+  Werte messen aber einen Ton, der während des stehenden Bildes beginnt und danach neu ausgerichtet wird,
+  das Ziel ist damit nicht erreicht (Nachtrag 2). Das Weiterzählen ist damit die Hauptursache an dieser
   Seite, nicht die einzige: Ein Start ohne Unterbrechung brauchte trotzdem 1,4 s bis zum Ton. Vorbehalt:
   Mit der Korrektur setzt der Ton ein, während das Bild noch steht (hier vermutet, in Nachtrag 2 in 60 von
   60 Starts belegt; in 79 von 80 kalten Starts in Chromium gibt es genau eine Unterbrechung); ob danach
