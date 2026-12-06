@@ -13,13 +13,21 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
   Media3-Kette mit FFmpeg-Ton am Emulator, Browser-Kette in Chromium, Leser für Programmdaten,
   Host-Netz-Zusatz mit Update.
 - **Trägt nicht oder nur teilweise:** mpegts.js als Umpacker (eigener Umpacker gewählt), H.264 mit
-  offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton,
-  Videoverkehr über den Proxy des Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
+  offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton in
+  Firefox (in Chromium mit korrigierter Wegwerf-Seite knapp verfehlt), Videoverkehr über den Proxy des
+  Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
+- **Nachtrag vom 6. Dezember 2026 (A-09):** Marco hat emsdk freigegeben. AC-3 und E-AC-3 laufen im
+  Browser über einen eigenen WASM-Bau aus FFmpeg 6.0.1 (eine Datei, 387 KiB, gepackt 176 KiB, LGPL 2.1
+  oder später, gegen natives FFmpeg geprüft). Chromium hält den Gleichlauf (höchstens 23 ms über
+  30 min), Firefox mit AC-3 nicht (Ursache weiter ungeklärt). Der kalte Tonstart von 3,3 s (Befund
+  K-22) geht vermutlich auf einen Fehler der Wegwerf-Seite zurück: An einer Ersatzquelle kommt der Ton
+  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen.
+  Der Nachtrag ist unabhängig gegen die Rohdateien geprüft, die Befunde sind eingearbeitet.
 - **25 Befunde gegen das Konzept** (K-1 bis K-25, Abschnitt 8 des Berichts): gemeldet, nicht
   eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.
 - **Gebraucht von Marco** (Abschnitt 10 des Berichts): die echten Quellen; TV-Box, Handy und Safari;
-  die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19; die Freigabe für
-  emsdk. Dazu vier Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
+  die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19 (die Freigabe für
+  emsdk ist seit dem 6. Dezember erteilt). Dazu vier Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
   nach einem Bruch mit neuem Inhalt (K-1), Jurist für die Lizenzfragen (A-22), und die Befunde K-8,
   K-22 und K-23, die bestätigte Festlegungen berühren (Tempo, Ton nach Bild).
 
