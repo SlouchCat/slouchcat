@@ -21,7 +21,8 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
   oder später, gegen natives FFmpeg geprüft). Chromium hält den Gleichlauf (höchstens 23 ms über
   30 min), Firefox mit AC-3 nicht (Ursache weiter ungeklärt). Der kalte Tonstart von 3,3 s (Befund
   K-22) geht vermutlich auf einen Fehler der Wegwerf-Seite zurück: An einer Ersatzquelle kommt der Ton
-  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen.
+  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen
+  (überholt durch den zweiten Nachtrag: dort nachgemessen, und der Ton bricht danach wieder ab).
   Der Nachtrag ist unabhängig gegen die Rohdateien geprüft, die Befunde sind eingearbeitet.
 - **Zweiter Nachtrag vom 7. Dezember 2026 (A-03, A-09, K-24):** die fünf Punkte, die ohne echte Quellen
   und Geräte gingen, gemessen am 6. und 7. Dezember neben fremder Last auf dem Rechner.
@@ -30,8 +31,9 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
     um rund 0,16 bis 0,17 s nach oben und bleibt dort (Ursache offen). Firefox war bei 0,5 und 1,5 s
     nicht messbar (Speichergrenze).
   - *Vier Stunden:* nur Chromium mit WASM-Ton lief durch (14 418 s, 0 Unterbrechungen, 0 verlorene
-    Bilder, Abstand Ton zu Bild höchstens 29 ms). Die Emulatoren endeten nach 49 bis 96 Minuten, Firefox
-    nach 2 h 9 min, jeweils am Speicher des Rechners: auf diesem Rechner nicht messbar. Der
+    Bilder, Abstand Ton zu Bild höchstens 29 ms). Die Emulatoren endeten nach 49 bis 96 Minuten, weil der Emulator-Prozess
+    um rund 50 MB je Minute wuchs, Firefox nach 2 h 9 min, weil sein Speicher um rund 60 MB je Minute
+    wuchs (Ursachen nicht untersucht): auf diesem Rechner nicht messbar. Der
     Vierstundenlauf der Apps braucht die Geräte.
   - *Kalter Tonstart mit WASM-Ton (K-22):* Die 3,3 s sind am Wegwerf-Server nachgebildet und
     verschwinden mit der Korrektur der Seite. Der Ton beginnt dann aber über dem stehenden Bild und wird
@@ -43,7 +45,7 @@ Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
     23 ms über 30 Minuten. Grösser als das fertige Paket (gepackt 61 KiB).
   - *Neuer Befund K-26:* Das Band im Gerät braucht eine Obergrenze und eine Regel für den Überlauf (am
     überlasteten Emulator wuchs es in 30 Minuten auf 145 s).
-  - Firefox wurde nur gemessen, nicht untersucht (Marcos Vorgabe). Der Nachtrag ist unabhängig gegen die
+  - Firefox wurde nur gemessen, nicht untersucht (so der Auftrag für diese Runde). Der Nachtrag ist unabhängig gegen die
     Rohdateien geprüft.
 - **26 Befunde gegen das Konzept** (K-1 bis K-26, Abschnitt 8 des Berichts): gemeldet, nicht
   eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.

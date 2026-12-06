@@ -31,7 +31,8 @@ Tabellen; dieser Bericht fasst sie zusammen.
 
 Zu Nachtrag 2: Die Läufe vom 6. und 7. Dezember liefen auf demselben Rechner unter fremder Last. Neben
 ihnen lief ein Spiel ohne Kernbindung, und Emulator- und Browser-Läufe liefen gleichzeitig, auf getrennten
-Kernen (Browser 4 bis 11, Emulator 12 bis 27) und je in einem eigenen Speicherkäfig (`MemoryMax` = verfügbarer
+Kernen (Browser 4 bis 11, Emulator 12 bis 27; die zwei Vierstundenläufe im Browser liefen gleichzeitig,
+Chromium auf 4 bis 7 und Firefox auf 8 bis 11) und je in einem eigenen Speicherkäfig (`MemoryMax` = verfügbarer
 Speicher minus 4 GB). Der Wegwerf-Server und sein Zuspieler teilten sich die Kerne mit beiden. Der Speicher
 war knapp: Der Kernel beendete an der Grenze eines Käfigs zweimal einen Emulator und viermal Firefox. Ruhig
 war der Rechner nicht; wo ein Ergebnis davon abhängen kann, steht es dabei. Chromium legt beim Start einen
@@ -47,7 +48,7 @@ Urteil nach AK-0-4 noch gemessen werden muss.
 |---|---|---|---|
 | A-01 | hält am Emulator für den warmen Wechsel; kalt nicht gemessen | warmer Wechsel t3 Median 169 bis 194 ms, p90 197 bis 242 ms, Maximum 225 bis 303 ms (Ziel: Median 300 ms, 95 % unter 500 ms); das erste Bild kommt vor dem Ton. Am Handy-Emulator mit `setMediaSource` sind nur 66 von 150 Wechseln als warm belegt, vier waren kalt (t3 bis 3,5 s) | TV-Box und Handy, kalter Start, VLC am selben Sender, Kamera |
 | A-02 | hält am Server; am Emulator nur bei 500 ms gemessen; im Browser warm ja, kalt mit WASM-Ton weder in Chromium noch in Firefox (Befund K-22, Nachtrag 2) | bei 500 ms reicht der Ton in 220 von 220 Abrufen mindestens 211 ms über das Startbild; bei 250 ms fehlt er in einzelnen Abrufen (Minimum −51 ms). Emulator: t4 − t3 Median 43 bis 92 ms, p90 höchstens 138 ms. Browser: t3 ist bei 250, 500 und 1000 ms gleich (24 bis 55 ms), nur der Vorrat beim ersten Bild wächst (0,54 bis 1,38 s); warm kommt der Ton im Median 45 bis 120 ms nach dem Bild | t3 und t4 an Geräten |
-| A-03 | über 30 Minuten: hält an beiden Emulatoren und in Chromium mit WASM-Ton bei 0,5, 1,0 und 1,5 s; in Chromium mit Ton über MSE nur 20 bis 24 Minuten lang, dann eine Stufe im Vorrat (Ursache offen); Firefox bei 0,5 und 1,5 s nicht messbar. Über vier Stunden: hält in Chromium mit WASM-Ton bei 1,0 s (ein Lauf); an den Emulatoren und in Firefox auf diesem Rechner nicht messbar (Nachtrag 2) | Emulatoren, je 30 min an H.264 1080p50 mit AAC, Vorrat ab 60 s als Median (kleinster bis grösster Wert) bei Ziel 0,5 / 1,0 / 1,5 s: Handy 592 (437 bis 774) / 1065 (818 bis 1199, Lauf vom 5. Dezember) / 1582 (1407 bis 1719) ms, TV 578 (446 bis 705) / 1075 (956 bis 1195) / 1565 (1362 bis 1697) ms; in allen sechs Läufen 0 Unterbrechungen, 0 verworfene Bilder, 0 Brüche. Die aus dem Tempo gerechnete Uhrabweichung (+482 bis +964 ppm) gilt nur für diese Emulatoren. Vier Stunden am Emulator: drei Läufe nach 87, 96 und 49 Minuten beendet, weil der Emulator-Prozess beim Abspielen um rund 50 MB je Minute wuchs (der Speicher der App blieb flach); bis dahin 0 Unterbrechungen. Browser, je 30 min: Chromium an H.264 1080i25 mit MP2 über WASM Vorrat ab 5 min 0,47 bis 0,63 / 0,90 bis 1,05 / 1,40 bis 1,56 s, 0 Unterbrechungen, 0 verlorene Bilder; Chromium an H.264 1080p50 mit AAC über MSE im Band von ±0,1 s bis 1200 / 1440 / 1200 s, dann springt der Vorrat um rund 0,16 bis 0,17 s nach oben und kommt nicht zurück, dazu verlorene Bilder (0,7 bis 1,1 % über den Lauf); Firefox mit WASM-Ton erreicht das Ziel 1,0 s nicht (Vorrat bleibt bei 0,68 s, Tempo im Mittel 0,971); Firefox mit Ton über MSE hält 1,0 s über 10 min (0,87 bis 1,10 s). Vier Stunden im Browser, Ziel 1,0 s: Chromium mit MP2 über WASM 14 418 s, 0 Unterbrechungen, 0 von 360 442 Bildern verloren, Vorrat ab der 50. Minute bei 1,05 bis 1,06 s (Median je 10 min), 8,6 % der Sekunden ausserhalb ±0,1 s; Firefox mit AAC über MSE nach 2 h 9 min an der Speichergrenze beendet (Zuwachs rund 60 MB je Minute), bis dahin ohne Unterbrechung. Abschnitte 4.1 und 4.2 | vier Stunden an TV-Box und Handy, an einem Multicast- und einem Xtream-Sender; Zielvorrat 0,5 und 1,5 s an Geräten; Ursache der Stufe in Chromium mit Ton über MSE; Speicherzuwachs in Firefox |
+| A-03 | über 30 Minuten: hält an beiden Emulatoren und in Chromium mit WASM-Ton bei 0,5, 1,0 und 1,5 s; in Chromium mit Ton über MSE nur 20 bis 24 Minuten lang, dann eine Stufe im Vorrat (Ursache offen); Firefox bei 0,5 und 1,5 s nicht messbar. Über vier Stunden: hält in Chromium mit WASM-Ton bei 1,0 s (ein Lauf; Vorrat ab der 50. Minute am oberen Rand des Bandes); an den Emulatoren und in Firefox auf diesem Rechner nicht messbar (Nachtrag 2) | Emulatoren, je 30 min an H.264 1080p50 mit AAC, Vorrat ab 60 s als Median (kleinster bis grösster Wert) bei Ziel 0,5 / 1,0 / 1,5 s: Handy 592 (437 bis 774) / 1065 (818 bis 1199, Lauf vom 5. Dezember) / 1582 (1407 bis 1719) ms, TV 578 (446 bis 705) / 1075 (956 bis 1195) / 1565 (1362 bis 1697) ms; in allen sechs Läufen 0 Unterbrechungen, 0 verworfene Bilder, 0 Brüche. Die aus dem Tempo gerechnete Uhrabweichung (+482 bis +964 ppm) gilt nur für diese Emulatoren. Vier Stunden am Emulator: drei Läufe nach 87, 96 und 49 Minuten beendet, weil der Emulator-Prozess beim Abspielen um rund 50 MB je Minute wuchs (der Speicher der App blieb flach); bis dahin 0 Unterbrechungen. Browser, je 30 min: Chromium an H.264 1080i25 mit MP2 über WASM Vorrat ab 5 min 0,47 bis 0,63 / 0,90 bis 1,05 / 1,40 bis 1,56 s, 0 Unterbrechungen, 0 verlorene Bilder; Chromium an H.264 1080p50 mit AAC über MSE im Band von ±0,1 s bis 1200 / 1440 / 1200 s, dann springt der Vorrat um rund 0,16 bis 0,17 s nach oben und kommt nicht zurück, dazu verlorene Bilder (0,7 bis 1,1 % über den Lauf); Firefox mit WASM-Ton erreicht das Ziel 1,0 s nicht (Vorrat bleibt bei 0,68 s, Tempo im Mittel 0,971); Firefox mit Ton über MSE hält 1,0 s über 10 min (0,87 bis 1,10 s). Vier Stunden im Browser, Ziel 1,0 s: Chromium mit MP2 über WASM 14 418 s, 0 Unterbrechungen, 0 von 360 442 Bildern verloren, Vorrat ab der 50. Minute bei 1,05 bis 1,06 s (Median je 10 min), 8,6 % der Sekunden ausserhalb ±0,1 s; Firefox mit AAC über MSE nach 2 h 9 min an der Speichergrenze beendet (Zuwachs rund 60 MB je Minute), bis dahin ohne Unterbrechung. Abschnitte 4.1 und 4.2 | vier Stunden an TV-Box und Handy, an einem Multicast- und einem Xtream-Sender; Zielvorrat 0,5 und 1,5 s an Geräten; Ursache der Stufe in Chromium mit Ton über MSE; Speicherzuwachs in Firefox |
 | A-04 | hält teilweise | Bruch ohne neuen Inhalt (Steuerbefehl, langsamer Zuschauer): neuer Abruf warm, Bild am Emulator nach 168 bis 175 ms. Neue PMT, Quellenwechsel, Ersatzquelle: neuer Abruf kalt, wartet auf das nächste Vollbild (Server: 0,4 s nach neuer PMT, 0,67 s nach Quellenwechsel, 2,6 s bei der Ersatzquelle; Emulator nach neuer PMT 430 ms Median, 1090 ms Maximum). Wächter greift nach 15,0 bis 15,5 s. Browser: nach einem Bruch mit warmem Ring steht das Bild im Median nach 23 ms (Chromium) und 60 ms (Firefox) wieder, höchstens 57 und 76 ms; nach einem Quellenwechsel kalt nach 548 und 1119 ms | Geräte; Entscheid zu Befund K-1 |
 | A-05 | hält am Emulator | gleicher Codec: 0 neue Decoder in 30 von 30 Wechseln, mit `setMediaSource` und mit Wiedergabeliste; Unterschied der Zeiten unter 15 ms | Hardware-Decoder von TV-Box und Handy; Störungen zwischen 50p und 25i (Befund K-6) |
 | A-06 | hält teilweise | beide Wege liegen im Ziel. Dieselbe `SourceBuffer`: Chromium p90 43 ms gegen 165 ms mit neuer `MediaSource`; in Firefox ist die neue `MediaSource` schneller (Median 38 gegen 83 ms). Dieselbe `SourceBuffer` geht in Chromium nur, solange die Spurmenge gleich bleibt (Befund K-20). Das `canvas` hält das alte Bild | Safari |
@@ -136,7 +137,8 @@ Einzelheiten in `spike/k30/android/RESULTS-android.md` (Zweig `claude/k30-stufe-
   Mal im Band von ±100 ms. Der Speicher der App (PSS) lag in den fünf Läufen vom 6. Dezember bei 66 bis
   76 MB am Handy und 48 bis 62 MB am TV, ohne Zuwachs. Die aus dem Tempo gerechnete Uhrabweichung (+482 bis
   +964 ppm) gilt nur für diese Emulatoren; das Konzept rechnet an Geräten mit 20 bis 100 ppm. Übertragbar
-  ist nur: 0 Unterbrechungen über 30 Minuten bei jedem der drei Ziele.
+  ist nur: 0 Unterbrechungen über 30 Minuten bei jedem der drei Ziele, bei dieser Abweichung der Uhren und
+  an künstlichen Quellen über `adb reverse`.
 - **Band ohne Obergrenze (Nachtrag 2, Befund K-26):** Ein verworfener Versuch mit zwei Emulatoren
   nebeneinander überlastete beide. Am Handy stand das Tempo dauernd an der Grenze 1,020, 62 905 Bilder
   wurden verworfen, und der Vorrat wuchs in 30 Minuten auf 160 s: Der Spieler hielt seine Obergrenze von
@@ -183,8 +185,8 @@ Warmer Wechsel, 30 Wechsel je Sender, Zeiten in ms ab dem Aufruf (Median / p90 /
 | Gleichlauf Ton zu Bild über 30 Minuten (Ziel unter 40 ms) | Median 8 ms, höchstens 27 ms, 0 Neuausrichtungen | Median 134 ms, höchstens 275 ms, 81 Neuausrichtungen |
 | Gleichlauf mit AC-3 5.1 über 30 Minuten (Nachtrag) | Median 8 ms, höchstens 23 ms, 0 Neuausrichtungen | Median 119 ms, höchstens 257 ms, 15 Neuausrichtungen |
 | Gleichlauf mit E-AC-3 5.1 über 10 Minuten (Nachtrag) | Median 8 ms, höchstens 22 ms, 0 Neuausrichtungen | Median 14 ms, höchstens 27 ms, 0 Neuausrichtungen |
-| Kalter Tonstart ohne Schub, t4 − t3, kleinster bis grösster Wert aus je 10 Starts an AC-3 2.0, AC-3 5.1 und E-AC-3 5.1 (Nachtrag) | 1,0 bis 5,1 s; mit Korrektur der Seite 171 bis 264 ms | 104 bis 1839 ms; mit Korrektur 109 bis 1762 ms |
-| Kalter Tonstart ohne Schub, MP2, 10 Starts (Nachtrag) | Ton nur in 2 von 10 Starts binnen 10 s; mit Korrektur 10 von 10, 160 bis 307 ms | 1269 bis 3328 ms bei 4 bis 13 Unterbrechungen je Start; mit Korrektur 188 bis 1383 ms bei 0 bis 14 Unterbrechungen |
+| Kalter Tonstart ohne Schub, t4 − t3, kleinster bis grösster Wert aus je 10 Starts an AC-3 2.0, AC-3 5.1 und E-AC-3 5.1 (Nachtrag) | 1,0 bis 5,1 s; mit Korrektur der Seite 171 bis 264 ms (der Ton beginnt über dem stehenden Bild und bricht wieder ab, siehe Nachtrag 2) | 104 bis 1839 ms; mit Korrektur 109 bis 1762 ms |
+| Kalter Tonstart ohne Schub, MP2, 10 Starts (Nachtrag) | Ton nur in 2 von 10 Starts binnen 10 s; mit Korrektur 10 von 10, 160 bis 307 ms (der Ton beginnt über dem stehenden Bild und bricht wieder ab, siehe Nachtrag 2) | 1269 bis 3328 ms bei 4 bis 13 Unterbrechungen je Start; mit Korrektur 188 bis 1383 ms bei 0 bis 14 Unterbrechungen |
 | 10 Minuten, Ton über MSE (AAC) | nicht gemessen | Vorrat 0,87 bis 1,10 s, 0 Unterbrechungen, 3,2 % der Bilder verworfen |
 | 30 Minuten, Zielvorrat 0,5 / 1,5 s, MP2 über WASM (Nachtrag 2) | Vorrat ab 5 min 0,47 bis 0,63 s / 1,40 bis 1,56 s, je 0 Unterbrechungen, 0 von 45 057 und 0 von 45 059 Bildern verloren, Abstand Ton zu Bild höchstens 28 ms | nicht gemessen |
 | 30 Minuten, Zielvorrat 0,5 / 1,0 / 1,5 s, AAC über MSE (Nachtrag 2) | im Band von ±0,1 s bis 1200 / 1440 / 1200 s, dann springt der Vorrat um rund 0,16 bis 0,17 s nach oben und bleibt dort; 0 Unterbrechungen; 1008 / 624 / 986 von rund 90 100 Bildern verloren | 0,5 s: ab 421 s an der Speichergrenze, nach 601 s beendet; 1,5 s: nach Sekunden beendet; beide nicht messbar |
@@ -205,18 +207,21 @@ Warmer Wechsel, 30 Wechsel je Sender, Zeiten in ms ab dem Aufruf (Median / p90 /
   über 1,02 (Befund K-23). Die Ursache ist nicht nachgewiesen. Vermutet wird ein anderer Zeitbezug von
   `requestVideoFrameCallback` und `getOutputTimestamp` als in Chromium, also ein Fehler der Wegwerf-Seite
   und keiner der Kette. Das ist zu klären, bevor daraus eine Frage zu LTV-007 wird (Abschnitt 10).
-- **Kalter Tonstart (berichtigt am 6. Dezember):** Die 3,3 s vom 5. Dezember (MP2, Chromium, am
+- **Kalter Tonstart (berichtigt am 6. Dezember, in Teilen überholt durch Nachtrag 2, siehe den Punkt
+  danach):** Die 3,3 s vom 5. Dezember (MP2, Chromium, am
   Wegwerf-Server) gehen vermutlich auf einen Fehler der Wegwerf-Seite zurück: Sie zählte die Bildstelle
   weiter, während das Bild wegen eines leeren Vorrats stand, und verwarf allen Ton dahinter. Belegt ist
   das an einer Ersatzquelle ohne Schub (Start am nächsten Vollbild, zufälliger Zeitpunkt, 10 Starts je
   Sender, 10 s Verweilzeit, t4 ist der Zeitpunkt, zu dem das erste Tonstück fällig ist), nicht am
-  Wegwerf-Server selbst. Ohne Korrektur bekommt MP2 dort in Chromium in 8 von 10 Starts keinen Ton, und
+  Wegwerf-Server selbst (in Nachtrag 2 dort nachgemessen). Ohne Korrektur bekommt MP2 dort in Chromium in 8 von 10 Starts keinen Ton, und
   AC-3 und E-AC-3 kommen 1,0 bis 5,1 s nach dem Bild. Mit Korrektur kommt der Ton in Chromium an allen
   vier Sendern, 160 bis 307 ms nach dem Bild; das Ziel 0,2 s ist im Median an zwei von vier Sendern
-  erreicht, an den zwei anderen knapp verfehlt. Das Weiterzählen ist damit die Hauptursache an dieser
+  erreicht, an den zwei anderen verfehlt; diese Werte messen einen Ton, der während des stehenden Bildes
+  beginnt und danach neu ausgerichtet wird (Nachtrag 2). Das Weiterzählen ist damit die Hauptursache an dieser
   Seite, nicht die einzige: Ein Start ohne Unterbrechung brauchte trotzdem 1,4 s bis zum Ton. Vorbehalt:
-  Mit der Korrektur setzt der Ton vermutlich ein, während das Bild noch steht (in 79 von 80 kalten Starts
-  in Chromium gibt es genau eine Unterbrechung); ob danach neu ausgerichtet wird, war hier nicht gemessen (jetzt gemessen, siehe den Punkt zu Nachtrag 2 unten). In
+  Mit der Korrektur setzt der Ton ein, während das Bild noch steht (hier vermutet, in Nachtrag 2 in 60 von
+  60 Starts belegt; in 79 von 80 kalten Starts in Chromium gibt es genau eine Unterbrechung); ob danach
+  neu ausgerichtet wird, war hier nicht gemessen (in Nachtrag 2 gemessen: ja, in 60 von 60 Starts). In
   Firefox ändert die Korrektur mit AC-3 und E-AC-3 wenig (einzelne Starts bis 1,8 s); mit MP2 sinkt der
   Median von über 1,5 auf 0,2 s, einzelne Starts brauchen weiter bis 1,4 s, und es bleiben bis zu
   14 Unterbrechungen je Start. Die Ursache in Firefox ist nicht geklärt (Befund K-22).
@@ -234,8 +239,9 @@ Warmer Wechsel, 30 Wechsel je Sender, Zeiten in ms ab dem Aufruf (Median / p90 /
   Lauf gemessen, aber je PES und damit nicht gleichartig. Am Handy nicht gemessen.
 - **Kalter Tonstart im Einzelnen (Nachtrag 2, 6. Dezember nachmittags):** Je 10 kalte Starts je Sender
   und Variante, an der Ersatzquelle und am Wegwerf-Server; «Gleichlauf» heisst hier: Ton und Bild laufen,
-  und ihr Abstand bleibt bis zum Ende der Verweilzeit bei höchstens 100 ms. Jeder kalte Start mit WASM-Ton
-  in Chromium hat genau eine Unterbrechung gleich nach dem ersten Bild.
+  und ihr Abstand bleibt bis zum Ende der Verweilzeit bei höchstens 100 ms. In den 180 kalten
+  Chromium-Starts mit WASM-Ton dieses Nachmittags gibt es je genau eine Unterbrechung gleich nach dem ersten
+  Bild; der Start ohne Unterbrechung vom Vormittag trat nicht wieder auf.
   - *Am Wegwerf-Server nachgemessen:* Der Wert vom 5. Dezember ist dort nachgebildet (geplanter Beginn des
     ersten Tonstücks im Median 3,8 s nach dem Bild, in 5 von 10 Starts vorhanden; mit 10 s Verweilzeit Ton
     im Median 4,3 s nach dem Bild) und verschwindet mit der Korrektur. Dass der Fehler der Seite der
@@ -243,8 +249,8 @@ Warmer Wechsel, 30 Wechsel je Sender, Zeiten in ms ab dem Aufruf (Median / p90 /
   - *Mit Korrektur* (die Bildstelle steht, solange das Bild steht): Der Ton beginnt in 60 von 60 Starts,
     während das Bild noch steht (0,30 bis 0,63 s vor dem Ende der Unterbrechung). In 60 von 60 Starts
     folgt genau eine Neuausrichtung, bei einem Abstand von 0,41 bis 0,74 s; danach eine Lücke im Ton. Im
-    Gleichlauf ist der Ton erst 1,3 bis 3,0 s nach dem ersten Bild (55 von 60 Starts; in fünf Starts mit
-    2,5 s Verweilzeit gar nicht). Die 160 bis 307 ms aus dem ersten Nachtrag messen also einen Ton, der
+    Gleichlauf ist der Ton erst 1,3 bis 3,0 s nach dem ersten Bild (55 von 60 Starts; in fünf Starts am
+    Wegwerf-Server mit 2,5 s Verweilzeit nicht innerhalb der Verweilzeit). Die 160 bis 307 ms aus dem ersten Nachtrag messen also einen Ton, der
     wieder abbricht, und kein fast erreichtes Ziel.
   - *Variante «der Ton wartet mit dem Bild»:* Hält die Seite das Bild an, stoppt sie auch den Ton und
     plant erst nach dem ersten neuen Bild wieder. Kein Ton im Stillstand, keine Neuausrichtung, Gleichlauf
@@ -428,9 +434,9 @@ technische Vorgabe nach `02` Abschnitt 4.2, die mit dem Abschluss der Stufe 0 fe
 | K-21 | «Führende Bilder verwerfen» genügt in Chromium für H.264 mit offenen Bildgruppen nicht: rund ein Drittel der Starts endet mit einem Dekodierfehler bis zum nächsten Vollbild | `06` 3 (Umpacker), R-04 | an echten Sendern nachmessen; für den Browser am nächsten IDR-Bild starten oder den Fehler als «warten auf das nächste Vollbild» behandeln |
 | K-22 | «Der Ton führt, das Bild folgt» und «erstes Bild sofort» vertragen sich beim kalten Start mit WASM-Ton nicht ohne Weiteres. Stand nach Nachtrag 2: Die 3,3 s vom 5. Dezember sind am Wegwerf-Server nachgebildet und verschwinden, wenn die Bildstelle nicht weiterzählt, während das Bild steht. Dann beginnt der Ton in Chromium aber über dem stehenden Bild (60 von 60 Starts) und wird einmal neu ausgerichtet; im Gleichlauf ist er erst 1,3 bis 3,0 s nach dem ersten Bild. Wartet der Ton mit dem Bild, sind es 0,81 bis 1,05 s, ohne Neuausrichtung. Das Ziel NA-002 (0,2 s) hält beim kalten Start mit WASM-Ton in keiner gemessenen Variante. Firefox erreicht den Gleichlauf nach einem kalten Start in 1 von 180 Starts (Ursache ungeklärt) | `06` 3.1, `05` 3, NA-002 | zwei Regeln aufnehmen: Die Bildstelle zählt nicht weiter, während das Bild steht, und der Ton wartet mit dem Bild. Prüfen, ob der kalte Start ohne Unterbrechung am Anfang auskommt (nicht gemessen; Vermutung: dann nahe am warmen Wert). Ziel für den kalten Start mit WASM-Ton eigens nennen |
 | K-23 | Zieltempo 0,98 bis 1,02 und «um höchstens weitere 2 % verstellt» ergeben für das Bild zusammen 0,96 bis 1,04, mehr als die Grenze aus R-01. Firefox sank im Dauerlauf bis 0,964 (Mittel 0,971) | `06` 3.1, R-01 | Gesamtgrenze für das Bildtempo nennen |
-| K-24 | `mpg123-decoder` bettet sein WASM in den JavaScript-Code ein; der enthaltene mpg123 steht unter LGPL 2.1. Die Auflage «eigene, austauschbare WASM-Datei» (Abschnitt 6) erfüllt das Paket so nicht | A-22, `06` 3 | eigener Bau des Decoders als eigene Datei; fertige Pakete nur für die Messung. Für AC-3 und E-AC-3 zeigt der eigene Bau vom 6. Dezember, dass das geht. Nachtrag 2: Für MP2 ebenso; eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt 195 KiB) rechnet richtig und hält in Chromium den Gleichlauf, ist aber grösser als `mpg123-decoder` (gepackt 61 KiB) |
+| K-24 | `mpg123-decoder` bettet sein WASM in den JavaScript-Code ein; der enthaltene mpg123 steht unter LGPL 2.1. Die Auflage «eigene, austauschbare WASM-Datei» (Abschnitt 6) erfüllt das Paket so nicht | A-22, `06` 3 | eigener Bau des Decoders als eigene Datei; fertige Pakete nur für die Messung. Für AC-3 und E-AC-3 zeigt der eigene Bau vom 6. Dezember, dass das geht. Nachtrag 2: Für MP2 ebenso; eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt 195 KiB) rechnet bei MP2 richtig (der Teil für AC-3 und E-AC-3 ist nicht eigens geprüft) und hält in Chromium den Gleichlauf, ist aber grösser als `mpg123-decoder` (gepackt 61 KiB) |
 | K-25 | «Der Updater ersetzt nur `compose.yaml`» stimmt nicht: Er ersetzt auch `compose.updater.yaml` (beide mit Sicherung). Der Host-Netz-Zusatz bleibt, wie verlangt | `07` 6.1 | Satz berichtigen |
-| K-26 | Nachtrag 2: Das Band im Gerät hat keine Obergrenze. Spielt ein Gerät dauernd langsamer, als der Sender liefert, und reicht das Tempo 1,02 nicht, wächst das Band ohne Ende: Am überlasteten Handy-Emulator in 30 Minuten auf 145 s, der Speicher der App von 68 auf 207 MB (verworfener Versuch, Abschnitt 4.1) | `06` 1.3, `05` 5 | Obergrenze für das Band und eine Regel für den Überlauf nennen, zum Beispiel ein neuer Abruf am Kopf; gehört zu K-8 |
+| K-26 | Nachtrag 2: Das Konzept begrenzt das Band nicht für ein Gerät, das zu langsam spielt. `06` 4.1 regelt nur den hängenden Spieler (Wächter), `06` 1.3 den neuen Abruf bei Zielvorrat plus 2 s nur für die Tondurchleitung. Am überlasteten Handy-Emulator reichte das Tempo 1,02 nicht: Das Band der Wegwerf-App wuchs in 30 Minuten auf 145 s, ihr Speicher von 68 auf 207 MB (verworfener Versuch, Abschnitt 4.1) | `06` 1.3, `06` 4.1, `05` 5 | Obergrenze für das Band und eine Regel für den Überlauf nennen, zum Beispiel ein neuer Abruf am Kopf; gehört zu K-8 |
 
 ## 9. Stand gegen die Abnahme der Stufe 0
 
@@ -448,8 +454,9 @@ und ohne den Vergleich mit VLC lässt sich kein Ziel vorschlagen. Vorläufig: Am
 den Zielvorrat 1,0 s und den Start 500 ms hinter dem Kopf; 250 ms reichen für den Ton nicht immer. Seit
 Nachtrag 2 sind auch 0,5 und 1,5 s gemessen: An den Emulatoren und in Chromium mit WASM-Ton hielten alle
 drei Ziele über 30 Minuten ohne Unterbrechung; bei 0,5 s lag der kleinste Vorrat am Emulator bei 437 ms.
-Ein Vorschlag folgt daraus nicht: Der Aufbau hat keinen Paketverlust und keine Schwankung im Netz, und
-genau daran entscheidet sich die Wahl. Zur Karenz des Anbieters gibt es keine Messung (A-19).
+Ein Vorschlag folgt daraus nicht: Der Aufbau läuft mit künstlichen Quellen über Loopback und `adb reverse`;
+Paketverlust, Schwankungen im Netz, echte Quellen und die Uhren echter Geräte fehlen. Vermutlich
+entscheidet sich die Wahl erst daran. Zur Karenz des Anbieters gibt es keine Messung (A-19).
 
 Nicht gemessen und in keiner Annahme geführt: Import von 10 000 Einträgen (NA-005), Zeitstempel-Überlauf
 nach 33 Bit. HLS mit AES-128 steht bei A-16 als offen. Der Host-Netz-Zusatz lief nicht auf dev, wie `07`
@@ -485,12 +492,12 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
    Nachtrag 2: Das Ziel 0,2 s hält beim kalten Start mit WASM-Ton am Aufbau in keiner Variante. Am
    nächsten kommt «der Ton wartet mit dem Bild» mit 0,81 bis 1,05 s in Chromium. Ob ein kalter Start ohne
    Unterbrechung am Anfang den warmen Wert erreicht, ist nicht gemessen; davon hängt ab, ob es die Frage
-   an Marco braucht. K-26 (Obergrenze des Bandes) gehört zu K-8.
+   an Marco braucht. K-26 (Obergrenze des Bandes) gehört zu K-8 und wird mit ihm entschieden.
 5. Zurückgestellt, noch keine Frage: A-09 und LTV-007. Der Gleichlauf mit WASM-Ton hält in Firefox am
    Wegwerf-Aufbau nicht. Zuerst wird geklärt, ob die Wegwerf-Seite falsch misst; hält er danach immer
    noch nicht, geht die Frage zu LTV-007 an Marco (`14` Abschnitt 3.5). Dasselbe gilt für den kalten
    Tonstart in Firefox.
-6. Die übrigen Befunde (K-2 bis K-7, K-9 bis K-14, K-16 bis K-21, K-24 bis K-26) sind technische Vorgaben;
+6. Die übrigen Befunde (K-2 bis K-7, K-9 bis K-14, K-16 bis K-21, K-24, K-25) sind technische Vorgaben;
    K-16 bis K-19 betreffen die Festlegung B-7 zum Host-Netz. Sie gehen mit dem Abschluss der Stufe 0 in
    eine Fassung 3 des Konzepts, wenn Marco nicht widerspricht.
 
