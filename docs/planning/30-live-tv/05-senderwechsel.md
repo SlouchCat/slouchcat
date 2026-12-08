@@ -4,6 +4,11 @@
 Schätzungen, bis Stufe 0 sie misst. Fassung 2 arbeitet die Prüfungen ein (`anhang/pruefung-4-umsetzung.md`,
 R-01, R-03, R-08).
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024), hier K-2 (`503` nach dem Kopf), K-4 (Startfrist), K-8 und K-26 (grosser Vorrat, Obergrenze) und K-22 (kalter
+Tonstart). Stufe 0 ist geschlossen; was sie nicht gemessen hat, misst die Abnahme von Stufe 1 (`14`
+Abschnitt 6). Wo hier «Stufe 0 misst» steht, gilt das.
+
 ## 1. Woher die Zeit kommt und wer sie kürzt
 
 | Anteil | Kalt, ohne Massnahme | Massnahme | Danach |
@@ -41,7 +46,8 @@ darf. Sender, die das Gerät nicht spielen kann, zählen nicht als Nachbarn (LTV
 
 ### 2.2 Regeln
 
-Die Zahlen dieses Abschnitts sind Festlegungen des Koordinators; Stufe 0 prüft sie am echten Anbieter.
+Die Zahlen dieses Abschnitts sind Festlegungen des Koordinators. Am echten Anbieter prüft sie nach LTV-024
+die Abnahme von Stufe 1, die Rate und die Karenz nur mit Marcos Wort (A-19, AK-1-33).
 
 - Ein Warmwunsch ist ein Wunsch, kein Anspruch. Der `hub` erfüllt ihn, wenn die Obergrenzen es zulassen.
 - **Zuschauer gehen vor.** Braucht ein Zuschauer einen Platz oder ist eine Obergrenze erreicht, weicht ein
@@ -101,7 +107,8 @@ sequenceDiagram
    Zugangs, übergibt der Server den Platz selbst (`04` Abschnitt 3.5).
 4. Der Spieler bleibt bestehen. Er bekommt eine neue Quelle; Oberfläche und, bei gleichem Format, Decoder
    bleiben. Wie das je Plattform geschieht, steht in `06`; Stufe 0 misst die Varianten.
-5. Das erste dekodierte Bild wird sofort gezeigt. Der Ton setzt ein, sobald er zum Bild passt.
+5. Das erste dekodierte Bild wird sofort gezeigt. Der Ton setzt ein, sobald er zum Bild passt. Beim kalten
+   Start mit WASM-Ton im Browser wartet der Ton mit dem Bild (`06` Abschnitt 3.1, Befund K-22 aus Stufe 0).
 
 **Schnelles Durchschalten.** Jeder Tastendruck löst sofort Schritt 1 bis 3 aus. Ein Abruf, dessen Bild noch
 nicht da ist, wird abgebrochen. Es gibt keine Wartezeit vor dem Abruf: Ein Abruf eines warmen Senders kostet
@@ -143,7 +150,13 @@ Der Server kann diese Zeit nicht kürzen; er vermeidet sie durch Warmhalten. Das
 deshalb relativ: höchstens 0,3 Sekunden langsamer als VLC am selben Sender (LTV-019). Für Zugänge mit Limit
 heisst es «VLC plus gemessene Karenz», weil VLC keine zweite Verbindung neben einer alten öffnen muss.
 
-Kommt nach 5 Sekunden kein Vollbild, gilt der Sender als `gestört` (`04` Abschnitt 4).
+Kommt innerhalb der Startfrist kein Vollbild, gilt der Sender als `gestört` (`04` Abschnitt 4). Die
+Startfrist ist der Vollbildabstand des Senders plus 5 s, bei unbekanntem Abstand 15 s (Festlegung des
+Koordinators, Fassung 3, Befund K-4 aus Stufe 0).
+
+Weil der Kopf der Antwort mit `200` sofort geht, kann ein wartender Abruf kein `503` mehr bekommen. Endet der
+Empfänger nach 5 Minuten Störung, beendet der Server den Abruf ohne Daten; der nächste Abruf des Geräts
+bekommt sofort `503 live_source_down` (Befund K-2 aus Stufe 0, `12` Abschnitt 2).
 
 ## 5. Vorrat, Abstand zu Live und Abspieltempo
 
@@ -155,11 +168,27 @@ Wechsel zufällig, und die Uhren von Sender und Gerät liefen auseinander (bis 0
 
 Deshalb regelt jedes Gerät (R-01, Festlegung des Koordinators):
 
-- Es hat einen **Zielvorrat**. Kandidat 1,0 s; Stufe 0 misst ihn je Gerät und Quellenart.
+- Es hat einen **Zielvorrat**. Kandidat 1,0 s. Stufe 0 hat 0,5, 1,0 und 1,5 s am Aufbau gemessen: Über
+  30 Minuten hielten alle drei an beiden Emulatoren und in Chromium mit WASM-Ton, ohne Unterbrechung
+  (Bericht, A-03). Je Gerät und Quellenart misst ihn die Abnahme von Stufe 1; dort bestätigt Marco den Wert
+  (LTV-024).
 - Eine Regelschleife misst den Füllstand und stellt das Abspieltempo zwischen 0,98 und 1,02. Ist der Vorrat
   kleiner als das Ziel, spielt das Gerät etwas langsamer, bis er aufgefüllt ist; ist er grösser, etwas
   schneller, und der Abstand zu Live schrumpft. Im Gleichgewicht folgt das Tempo der Uhr des Senders.
 - Das erste Bild wartet nicht auf den Zielvorrat. Das Ziel von 0,3 Sekunden bleibt.
+- **Grosser Vorrat nach dem Wechsel** (Festlegung des Koordinators, Fassung 3, Befund K-8 aus Stufe 0; bei der
+  Abnahme von Stufe 1 an echten Geräten zu messen): Unterhalb der Obergrenze springt das Gerät nicht; es
+  regelt mit Tempo bis 1,02. In Kauf genommen: Nach dem Wechsel auf einen Sender mit langem Vollbildabstand
+  liegt der Zuschauer einige Minuten weiter hinter Live, bei 8 s Vollbildabstand rund 6 Minuten bis zum
+  Zielvorrat. Grund: Jeder Sprung landet wieder auf einem Vollbild; bei langem Vollbildabstand bringt weder
+  ein neuer Abruf noch ein Sprung im Band den Vorrat näher ans Ziel.
+- **Obergrenze** (Festlegung des Koordinators, Fassung 3, Befund K-26 aus Stufe 0; bei der Abnahme von
+  Stufe 1 an echten Geräten zu messen): Im Live-Betrieb gilt für den Vorrat (Band plus Puffer des Spielers)
+  die Obergrenze Zielvorrat plus 15 s. Darüber stellt das Gerät einen neuen Abruf am Kopf, zählt das als
+  Unterbrechung und meldet es. Die Grenze gilt nicht bei Pause und Zeitversatz (Stufe 3). 15 s liegt über
+  dem grössten Startvorrat (Vollbildabstand 8 s plus 0,5 s), damit ein neuer Abruf nicht sofort wieder über
+  der Grenze liegt. Grund: Ohne Grenze wuchsen am überlasteten Handy-Emulator, bei dauernd 1,02, das Band in
+  30 Minuten auf 145 s und der Speicher der App von 68 auf 207 MB (verworfener Versuch im Bericht).
 
 Zwei Zuschauer desselben Senders liegen nach wenigen Sekunden beide beim Zielvorrat und damit fast
 gleichauf. Wer «Live» drückt, löst einen neuen Abruf aus und bekommt das dann neueste Startbild.

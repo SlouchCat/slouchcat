@@ -5,6 +5,10 @@ von Marco. Fassung 2 ergänzt Abschnitt 4: was nach den drei unabhängigen Prüf
 Am 8. Dezember 2026 schliesst Marco Stufe 0 ohne erfüllte Abnahme (LTV-024); die offenen Messungen wandern in
 die Abnahme von Stufe 1.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde K-1 bis K-26 aus Stufe 0 ein (Bericht
+`docs/perf/live-tv-stufe-0.md` Abschnitt 8, LTV-024 Punkt 4). Abschnitt 4.4 listet jede Festlegung mit Art,
+Berührtem, Grund und Fundstelle; Abschnitte 3 und 4.3 nennen, was offen bleibt.
+
 ## 1. Vorgaben aus dem Auftrag
 
 Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
@@ -102,6 +106,9 @@ Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-023). Stufe 0
 | Untertitel im Browser und Teletext | sobald die echten Quellen erhoben sind, spätestens bei der Abnahme von Stufe 1 (F-2, LTV-024) |
 | Jurist für die drei Lizenzfragen zum Ton-Zusatz (A-22) | vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz (LTV-024) |
 | Verhalten des Anbieters bei schnellen Verbindungen und seine Karenz (A-19) | Messung am echten Zugang nur mit Marcos Wort; ohne es gelten die Vorgaben aus `04` Abschnitt 3.5 |
+| Firefox mit WASM-Ton (A-09, LTV-007) | Abnahme von Stufe 1 (AK-1-29): zuerst klären, ob die Wegwerf-Seite falsch gemessen hat; hält der Gleichlauf im Produkt nicht, geht die Frage zu LTV-007 an Marco |
+| Tondurchleitung bei langem Vollbildabstand (B-18) | Abnahme von Stufe 1 (AK-1-27); B-18 bleibt unverändert, siehe 4.3 |
+| Grenzen und Lesart der Programmdaten (Befunde K-13 und K-14 aus Stufe 0) | vor dem Bau von Stufe 2, an echten Dateien (`08` Abschnitt 14) |
 | Fire TV | Nicht-Ziel; bei Bedarf eine eigene Frage (LTV-020) |
 
 ## 4. Festlegungen des Koordinators (4.1 von Marco am 5.12.2026 gesammelt bestätigt, LTV-023)
@@ -176,6 +183,60 @@ Alle Zahlen darin sind Vorgaben, bis die Abnahme von Stufe 1 sie an den echten Q
   (LTV-024).
 - A-19 (Verhalten des Anbieters bei schnellen Verbindungen, Karenz): nur mit Marcos Wort und in kleinen
   Schritten am echten Zugang.
+- **Firefox mit WASM-Ton** (offenes Risiko): Der Gleichlauf hielt am Aufbau in vier von fünf Läufen nicht,
+  nach einem kalten Start in 1 von 180 Starts; die Ursache ist ungeklärt. Bei der Abnahme von Stufe 1 wird
+  zuerst geklärt, ob die Wegwerf-Seite falsch gemessen hat. Hält der Gleichlauf im Produkt nicht, geht die
+  Frage zu LTV-007 an Marco (AK-1-29, `06` Abschnitt 6).
+- **B-18 bei langem Vollbildabstand** (Widerspruch, nicht gelöst): Mit Tondurchleitung ruft das Gerät bei
+  Zielvorrat plus 2 s neu ab. Ein neuer Abruf beginnt aber mit einem Vorrat bis Vollbildabstand plus 0,5 s.
+  Ab rund 2,5 s Vollbildabstand (bei Zielvorrat 1,0 s) liegt er damit gleich wieder über der Grenze, und das
+  Gerät ruft immer wieder neu ab. B-18 ist Marcos Entscheid und bleibt unverändert. Gemessen wird es bei der
+  Abnahme von Stufe 1 an der TV-Box mit Verstärker (AK-1-27); hält es nicht, braucht es Marcos Wort
+  (`06` Abschnitte 1.3 und 6).
+- Befunde K-13 und K-14 aus Stufe 0 (Grenzen und Lesart der Programmdaten): vor dem Bau von Stufe 2 an echten
+  Dateien festlegen (`08` Abschnitt 14).
 - ~~Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.~~ Erteilt am
   5. Dezember 2026, Marcos Worte: «Konzept freigegeben. Bitte entwickle autonom ohne mich.» und «mache alles
   100% autonom» (Frage 39 im Entscheidungsprotokoll).
+
+### 4.4 Festlegungen der Fassung 3 (Befunde aus Stufe 0)
+
+Fassung 3 vom 8. Dezember 2026 arbeitet die Befunde K-1 bis K-26 aus dem Bericht der Stufe 0 ein
+(`docs/perf/live-tv-stufe-0.md` Abschnitt 8), wie LTV-024 Punkt 4 es verlangt. Die Befunde heissen hier immer
+«Befund K-n aus Stufe 0»; sie sind nicht dieselben wie die technischen Vorgaben K-001 bis K-117 in Abschnitt
+4.2. Kein Entscheid von Marco ist aufgehoben; LTV-019 ist nur in dem Punkt geändert, den LTV-024 nennt. Die
+Spalte «Art» sagt, woher die Festlegung kommt: «LTV-024» heisst Marcos Wort; «Festlegung des Koordinators (Fassung 3), bei der Abnahme von Stufe 1 an echten Geräten zu messen» heisst: vom Koordinator
+vorgegeben; «Festlegung des Koordinators (Fassung 3)» ohne Zusatz heisst: technische Vorgabe nach dem
+Vorschlag des Berichts, mit den genannten Zahlen; «offen» heisst: nicht festgelegt, mit Ort der Klärung.
+
+| Befund | Festlegung | Art | Berührt | Warum | Fundstelle |
+|---|---|---|---|---|---|
+| K-1 | Ziel nach einem Bruch geteilt: ohne neuen Inhalt (langsamer Zuschauer) wie ein warmer Sender; mit neuem Inhalt (neue PMT, Wechsel der Quelle, Ersatzquelle) höchstens ein Vollbildabstand | LTV-024 | R-02, B-2 (Ziel, nicht Mechanik) | Nach neuem Inhalt liegt kein gültiges Vollbild im Ring | `14` 1.1, AK-1-15, `04` 3.3, `12` 2, `06` 1.2, `03` NA-008 |
+| K-2 | Nach 5 Minuten Störung endet ein wartender Abruf ohne Daten; der Server merkt sich je Gerät, dessen Abruf er so beendet hat, ein einmaliges `503 live_source_down`, höchstens 60 s (so lang wie der Nachlauf); der nächste Abruf danach startet den Sender neu | Festlegung des Koordinators (Fassung 3); 60 s und «je Gerät, einmal» eigene Wahl | B-2 (bleibt: «bis jemand eine Taste drückt») | Ein Kopf mit 200 lässt kein 503 mehr zu; je Gerät und einmal, damit der Tastendruck danach wirkt und Geräte, die nicht zuschauten, normal starten | `12` 2, `04` 4, `10` 4.1, `06` 1.2, AK-1-17 |
+| K-3 | HLS-Ketten: statt 2 s ohne Nutzpaket gilt 1,5 Zieldauern plus 2 s | Festlegung des Koordinators (Fassung 3) | – | Daten kommen nur einmal je Zieldauer; am Aufbau 30 Minuten ohne falschen Bruch | `04` 4, `12` 1 und 2 |
+| K-4 | Startfrist = Vollbildabstand plus 5 s; Vollbildabstand unbekannt: 10 s, also 15 s | Festlegung des Koordinators (Fassung 3); 5 s und 10 s eigene Wahl | – | 5 s sind die bisherige Frist für Verbindung und Beitritt; 10 s ist der längste Abstand in `05` 1 | `04` 4, `05` 4, `12` 3 |
+| K-5 | Erster Ringblock 4 MB, einmal ersetzt, wenn er nicht reicht; RAM-Ziel in `04` 9 bleibt unter 300 MB | Festlegung des Koordinators (Fassung 3); 4 MB eigene Wahl | NA-012 | Gemessene Ringe 1,5 bis 6,0 MB; mit 16 MB lag der RSS bei 386 MB | `04` 3.2 und 9, `03` NA-012, AK-1-31 |
+| K-6 | Die Senderliste trägt die Bildrate aus der Prüfung; unbekannt heisst: die Prüfung entscheidet ohne Bildrate | Festlegung des Koordinators (Fassung 3); «unbekannt» eigene Wahl | LTV-006 (Mechanik, nicht Zusage) | Media3 liefert aus dem TS-Leser keine Bildrate | `06` 2, `10` 4.1 |
+| K-7 | Zähler der vorangestellten PAT und PMT bleiben, wie sie sind; der Sprung ist in `04` genannt | Festlegung des Koordinators (Fassung 3) | – | VLC meldet ihn und spielt weiter | `04` 3.3 |
+| K-8 | Unterhalb der Obergrenze kein Sprung, Tempo bis 1,02; bei 8 s Vollbildabstand rund 6 Minuten bis zum Zielvorrat (in Kauf genommen) | Festlegung des Koordinators (Fassung 3), bei der Abnahme von Stufe 1 an echten Geräten zu messen | B-1 (bleibt) | Ein Sprung landete wieder auf einem Vollbild | `05` 5, `06` 1.3, `14` 1.2, `03` FA-097 |
+| K-9 | XMLTV ohne `<channel>` ist ein Fehler; das vorhandene Programm bleibt | Festlegung des Koordinators (Fassung 3) | V-14 | Sonst leert die Datei das Programm ohne Meldung | `08` 4 |
+| K-10 | `epg_programmes` bekommt die Spalte `id`, gleich für alle Sprachzeilen einer Sendung | Festlegung des Koordinators (Fassung 3) | – | `GET /live/programmes/{id}` braucht eine Kennung | `10` 3 |
+| K-11 | `tvg-shift` wird beim Ausliefern je Sender verschoben (`live_channels.epg_shift`, ab Stufe 2, aus dem Eintrag, über den die Zuordnung läuft); gespeichert wird unverschoben | Festlegung des Koordinators (Fassung 3); Spalte und Herkunft eigene Wahl | – | Zwei Sender mit verschiedener Verschiebung am selben Programmsender | `08` 5, `10` 2 und 3 |
+| K-12 | Grenze je Element im Bytestrom vor dem Leser: 1 MiB; darüber gilt die Datei als kaputt | Festlegung des Koordinators (Fassung 3); 1 MiB eigene Wahl, in Stufe 2 an echten Dateien zu prüfen | – | Die Kürzung der Texte begrenzt den Speicher nicht; 1 MiB liegt weit über 4000 Zeichen Beschreibung | `08` 4 und 14 |
+| K-13 | Grössengrenzen verpackt, entpackt, unverpackt | offen, Stufe 2 an echten Dateien | – | Packverhältnis der künstlichen Dateien passt nicht zu den Grenzen | `08` 4 und 14 |
+| K-14 | «Mehrere Treffer» vor oder nach dem Filter nach Land; Erkennen, dass die Sender nicht voranstehen; kaputte einzelne Einträge | offen, Stufe 2 | – | nicht geregelt | `08` 4, 6 und 14 |
+| K-15 | Live-TV von unterwegs über einen eigenen Namen ohne den Proxy eines Inhaltsverteilers, als Regel; Folgen: sichtbare Adresse des Anschlusses, eigenes Zertifikat, Eintrag im eigenen DNS ohne NAT-Loopback | LTV-024 | NA-043 | Die Bedingungen des Inhaltsverteilers erlauben Videoverkehr nicht | `07` 7, `11` S-54, `09` 2.4 und 3, `15` 5 (`docs/INSTALLATION.md`), `03` NA-043, AK-1-34 |
+| K-16 | Host-Netz-Zusatz in `COMPOSE_FILE` nach dem Updater-Zusatz; Anleitung und Assistent nennen es | Festlegung des Koordinators (Fassung 3) | B-7 | Sonst löst der Server die Adresse des Updaters nicht auf | `07` 6.1, `11` S-51, `09` 2.3, `15` 5 |
+| K-17 | Platzhalter für das Ziel in der offiziellen `Caddyfile`; die Datei ins Manifest des Updaters | Festlegung des Koordinators (Fassung 3) | B-7 | Das Ziel steht in der `Caddyfile`; ohne Manifest keine Korrektur | `07` 6.1, `11` S-51, `15` 5 |
+| K-18 | Caddy im Zusatz mit `admin off` und `default_bind` auf der Heimnetz-Adresse | Festlegung des Koordinators (Fassung 3) | B-7 | Admin-Schnittstelle ohne Anmeldung; Caddy hörte im IPTV-VLAN | `07` 6.1, `11` S-51, `15` 5 |
+| K-19 | Updater auf `127.0.0.1` nur durch das Token geschützt; in die Begründung von S-51 aufgenommen | Festlegung des Koordinators (Fassung 3) | B-7 | stand nicht in S-51 | `11` S-51, `07` 6.1 |
+| K-20 | Neue `MediaSource`, wenn sich die Spurmenge ändert; `currentTime` erst setzen, wenn jede `SourceBuffer` Daten des neuen Senders hat | Festlegung des Koordinators (Fassung 3) | R-10 | Chromium verweigert `addSourceBuffer` nach dem ersten Anhängen und hängt sonst | `06` 3, `13` 4.3 |
+| K-21 | Browser beginnt am IDR-Bild; ein Dekodierfehler vor dem ersten Bild heisst «warten auf das nächste Vollbild»; an echten Sendern nachmessen | Festlegung des Koordinators (Fassung 3) | R-04 | Ein Drittel der Starts mit offenen Bildgruppen endete in Chromium mit einem Dekodierfehler | `06` 3, `04` 3.2, `13` 4.3, AK-1-28 |
+| K-22 | Bildstelle zählt nicht weiter, solange das Bild steht; der Ton wartet mit dem Bild. Ziel kalter Start mit WASM-Ton: Ton höchstens 1,1 s nach dem ersten Bild. NA-002 (0,2 s) bleibt für die belegten Fälle | Festlegung des Koordinators (Fassung 3), bei der Abnahme von Stufe 1 an echten Geräten zu messen | NA-002, LTV-019 | Gemessen 0,81 bis 1,05 s in Chromium; 0,2 s hält kalt in keiner Variante. Offen: ob ein kalter Start ohne Unterbrechung den warmen Wert erreicht | `06` 3.1, `05` 3, `14` 1.1, AK-1-30, `03` NA-002 |
+| K-23 | `video.playbackRate` insgesamt 0,98 bis 1,02; sonst hartes Neuausrichten ab 250 ms | Festlegung des Koordinators (Fassung 3), bei der Abnahme von Stufe 1 an echten Geräten zu messen | B-1 (bleibt unverändert) | Zieltempo und Verstellung ergaben zusammen 0,96 bis 1,04 | `06` 3.1, AK-1-30 |
+| K-24 | Eigener Bau `avdec.wasm` aus FFmpeg (MP2, AC-3, E-AC-3) als eigene Datei; fertige Pakete nur für die Messung | Festlegung des Koordinators (Fassung 3) | LTV-007, A-22 | `mpg123-decoder` bettet sein WASM ein; Auflage «eigene, austauschbare Datei» | `06` 3.1, `11` S-61, `13` 4.3 und 4.4, `15` 5 |
+| K-25 | Der Updater ersetzt `compose.yaml` und `compose.updater.yaml`, beide mit Sicherung | Berichtigung | – | Satz stimmte nicht | `07` 6.1, `15` 5 |
+| K-26 | Obergrenze Zielvorrat plus 15 s; darüber neuer Abruf am Kopf, zählt als Unterbrechung, wird gemeldet; nicht bei Pause und Zeitversatz (Stufe 3) | Festlegung des Koordinators (Fassung 3), bei der Abnahme von Stufe 1 an echten Geräten zu messen | B-1, B-18 | Ein zu langsames Gerät liess das Band am Aufbau auf 145 s wachsen; 15 s liegt über 8 s plus 0,5 s | `06` 1.3 und 4.1, `05` 5, `14` 1.1, `03` FA-097 |
+
+Dazu Ergebnisse der Annahmen, die eine Wahl entschieden haben: mpegts.js ist verworfen (A-08), es gilt der
+eigene Umpacker (`06` 3, `13` 4.3). Die Zählung der Abfragen bei Xtream (A-19) bleibt offen (Abschnitt 4.3).

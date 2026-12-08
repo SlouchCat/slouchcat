@@ -1,12 +1,18 @@
 # Konzept 30: Live-TV (Neukonzeption)
 
-**Stand:** 5. Dezember 2026, Fassung 2, **freigegeben am 5. Dezember 2026** (Frage 39 im
+**Stand:** 8. Dezember 2026, Fassung 3. Fassung 2 ist **freigegeben am 5. Dezember 2026** (Frage 39 im
 Entscheidungsprotokoll, ADR 0058). Das Interview ist abgeschlossen (23 Entscheide). Drei
 unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Eine
 Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Stufe 0 (Messung, kein Produktcode)
 ist seit dem 8. Dezember 2026 geschlossen, ohne erfüllte Abnahme, auf Marcos Wort (LTV-024; Bericht
 `docs/perf/live-tv-stufe-0.md`). Die offenen Messungen gehören zur Abnahme von Stufe 1. Stufe 1 beginnt;
 Stufen 2 bis 4 je erst nach dem Tor der Stufe davor (`15-stufen.md`).
+
+**Fassung 3** vom 8. Dezember 2026: Die Befunde K-1 bis K-26 aus dem Bericht der Stufe 0 sind in die Papiere
+eingearbeitet (LTV-024 Punkt 4). Jede Festlegung steht mit Art, Grund und Fundstelle in `02-entscheide.md`
+Abschnitt 4.4; die Befunde heissen dort und in allen Papieren «Befund K-n aus Stufe 0» und sind nicht
+dieselben wie K-001 bis K-117. Offen bleiben Firefox mit WASM-Ton, B-18 bei langem Vollbildabstand und die
+Programmdaten-Befunde K-13 und K-14 (`02` Abschnitte 3 und 4.3).
 
 Marco hat die 23 Festlegungen des Koordinators, die einen Entscheid berühren (B-1 bis B-23), am 5. Dezember
 2026 gesammelt bestätigt (LTV-023).
@@ -42,7 +48,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 | Datei | Inhalt |
 |---|---|
 | `01-analyse.md` | Ausgangslage: Slouchcat heute, Lehren aus dem alten Bau, Recherche mit Nachprüfung |
-| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-024, Festlegungen F-1 bis F-13 und B-1 bis B-23 (beide bestätigt) |
+| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-024, Festlegungen F-1 bis F-13 und B-1 bis B-23 (beide bestätigt), Festlegungen der Fassung 3 (Abschnitt 4.4) |
 | `03-anforderungen.md` | funktionale und nichtfunktionale Anforderungen; was bewusst nicht dabei ist |
 | `04-architektur.md` | System, Datenweg, Ring, geteilter Empfang, Platzzähler, Zustände, Anmeldung |
 | `05-senderwechsel.md` | Warmhalten, Ablauf eines Wechsels, kalter Start, Messpunkte |
@@ -68,5 +74,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 - Ein Entscheid gilt erst, wenn Marco ihn getroffen hat. Er steht dann in `02-entscheide.md`.
 - Was der Koordinator ohne Marcos Wort festlegt, heisst «Festlegung des Koordinators» und steht in
   `02-entscheide.md` Abschnitt 4. Berührt sie einen Entscheid, bestätigt Marco sie (B-1 bis B-23: LTV-023).
+  Die Festlegungen der Fassung 3 (Abschnitt 4.4) misst die Abnahme von Stufe 1; Marco bestätigt die Ziele
+  dort (LTV-024).
 - Aussagen aus der Recherche tragen «belegt» oder «nicht belegt».
 - Rohberichte der Analysen liegen ausserhalb des Repos in `.omc/research/live-tv-neu/` (A1, A2, R1 bis R4).

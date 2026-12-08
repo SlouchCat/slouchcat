@@ -4,6 +4,11 @@
 Abschnitt 7, `03-anforderungen.md`. Fassung 2 arbeitet die drei Prüfungen ein, nach den Beschlüssen R-01 bis
 R-15 in `anhang/pruefung-4-umsetzung.md`. Abschnitt 3.2 ist jetzt die einzige Liste der Annahmen für Stufe 0.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-1 (geteiltes Ziel nach einem Bruch), K-2 (`503`), K-8 und K-26 (Abstand zu Live,
+Obergrenze des Vorrats), K-22 (Ziel für den kalten Tonstart mit WASM-Ton); dazu B-18 als offener Punkt in
+AK-1-27. «Festlegung des Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
+
 Alle Zahlen in Abschnitt 1 sind **vorläufig**. Stufe 0 ist am 8. Dezember 2026 ohne erfüllte Abnahme
 geschlossen (LTV-024, Bericht `docs/perf/live-tv-stufe-0.md`). Die vorläufigen Ziele gelten weiter als
 Bauziele; endgültig bestätigt Marco sie mit der Messung an den echten Geräten bei der Abnahme von Stufe 1.
@@ -19,11 +24,13 @@ Gemessen im Heimnetz (Kabel oder WLAN mit gutem Empfang), an TV-App, Handy-App u
 |---|---|---|
 | Warmer Sender, Zeit bis Bild (t3 − t0) | Median 0,3 s, 95 % unter 0,5 s | NA-001 |
 | Zeit vom Bild bis zum Ton (t4 − t3) | höchstens 0,2 s | NA-002 |
+| Zeit vom Bild bis zum Ton, kalter Start mit WASM-Ton im Browser | höchstens 1,1 s (Festlegung des Koordinators, Fassung 3, Befund K-22 aus Stufe 0; gemessen in Chromium 0,81 bis 1,05 s) | NA-002 |
 | Senderleiste nach Tastendruck | im nächsten gezeichneten Bild, unter 50 ms | NA-029 |
 | Server: Abruf bis erstes gesendetes Byte, warmer Sender | unter 10 ms | NA-030 |
 | Wiederverbindung, sobald die Quelle wieder liefert | 3 s | NA-007 |
-| Neuer Abruf nach einem Bruch (Ersatzquelle, neue PMT, langsamer Zuschauer) | wie ein warmer Sender | R-02 |
-| Vorrat im Gerät nach dem Einschwingen | Zielvorrat (Kandidat 1,0 s), gehalten über vier Stunden | R-01 |
+| Neuer Abruf nach einem Bruch ohne neuen Inhalt (langsamer Zuschauer) | wie ein warmer Sender | R-02, LTV-024 (Befund K-1 aus Stufe 0) |
+| Neuer Abruf nach einem Bruch mit neuem Inhalt (neue PMT, Wechsel der Quelle, Ersatzquelle) | höchstens ein Vollbildabstand bis zum Bild; für die Ersatzquelle zusätzlich AK-1-8 | R-02, LTV-024 (Befund K-1 aus Stufe 0) |
+| Vorrat im Gerät nach dem Einschwingen | Zielvorrat (Kandidat 1,0 s), gehalten über vier Stunden; im Live-Betrieb nie über Zielvorrat plus 15 s (Befund K-26 aus Stufe 0) | R-01 |
 | Wiedergabe ohne Unterbruch an stabiler Quelle | 4 Stunden | NA-006 |
 | Zusätzliche Verbindungen zur Quelle bei mehreren Zuschauern | 0 | FA-011 |
 | RAM je empfangenem Sender | höchstens 16 MB; bei langem Vollbildabstand bis 48 MB | NA-012, R-12 |
@@ -42,7 +49,7 @@ Diese Anteile kann Slouchcat nicht kürzen, nur durch Warmhalten vermeiden. Das 
 | Kalter Wechsel an einem Zugang mit Limit, wenn kein Platz frei ist | Der alte Strom muss zuerst enden; weist der Anbieter ab, gilt seine Karenz | VLC am selben Sender plus die gemessene Karenz des Anbieters (R-03). Bei Limit 1 ist jeder Wechsel so. |
 | Kalter Sender, HLS-Kette | Liste und ein Segment holen | wie oben |
 | Durchgereichtes HLS | Segmentdauer und Abstand zu Live des Anbieters | nicht langsamer als der HLS-Spieler des Geräts direkt an der Quelle |
-| Abstand zu Live | anfangs bis ein Vollbildabstand plus 0,5 s; die Regelschleife führt ihn auf den Zielvorrat (`05` Abschnitt 5) | kein Ziel; wird gemessen und gezeigt |
+| Abstand zu Live | anfangs bis ein Vollbildabstand plus 0,5 s; die Regelschleife führt ihn ohne Sprung mit Tempo bis 1,02 auf den Zielvorrat, bei 8 s Vollbildabstand in rund 6 Minuten (`05` Abschnitt 5, Befund K-8 aus Stufe 0) | kein Ziel; wird gemessen und gezeigt |
 | Bildfehler der Quelle, Paketverlust im Zubringernetz | nicht behebbar | Diagnose zählt sie; kein hängender Spieler |
 
 Keine Zusage gibt es für Mobilnetz und für Verbindungen von unterwegs: Dort bestimmt die Leitung. Gemessen
@@ -254,9 +261,9 @@ Stufe 1 im Block «Aus Stufe 0 verschoben (LTV-024)».
 | AK-1-12 | Kein Log der Abnahme enthält eine Adresse oder Zugangsdaten einer Quelle. |
 | AK-1-13 | `task ci` ist grün; jede neue Seite hat ihre drei Tests. |
 | AK-1-14 | Hauptschalter aus: keine Empfänger, keine Seiten für Zuschauer, alle Operationen für Zuschauer antworten 404. |
-| AK-1-15 | Bruch: Wechsel auf die Ersatzquelle, neue PMT und ein zu langsamer Zuschauer beenden die Antwort; das Gerät stellt von selbst neu und zeigt das Bild in der freigegebenen Zeit eines warmen Senders. Kein Gerät bleibt an einem Bruch hängen. |
+| AK-1-15 | Bruch: Wechsel auf die Ersatzquelle, neue PMT und ein zu langsamer Zuschauer beenden die Antwort; das Gerät stellt von selbst neu. Nach dem zu langsamen Zuschauer zeigt es das Bild in der freigegebenen Zeit eines warmen Senders, nach neuer PMT und Wechsel der Quelle nach höchstens einem Vollbildabstand (LTV-024, Befund K-1 aus Stufe 0; Abschnitt 1.1). Kein Gerät bleibt an einem Bruch hängen. |
 | AK-1-16 | Zugang mit Limit 1: Ein Zuschauer schaltet 20-mal um und bekommt nie `409 live_source_full`; der falsche Xtream-Server sieht nie zwei Verbindungen. |
-| AK-1-17 | Quelle 5 Minuten weg, keine Ersatzquelle: Der Server beendet den Empfänger, das Gerät bekommt `503 live_source_down`, bleibt bei der Meldung und stellt nicht mehr von selbst neu. |
+| AK-1-17 | Quelle 5 Minuten weg, keine Ersatzquelle: Der Server beendet den Empfänger und den wartenden Abruf ohne Daten; der nächste Abruf des Geräts bekommt sofort `503 live_source_down` (Befund K-2 aus Stufe 0, `12` Abschnitt 2). Das Gerät bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck startet den Sender neu. |
 | AK-1-18 | Host-Netz mit HTTPS-Profil: Port 8096 antwortet auf der Heimnetz-Adresse nicht; in der unsicheren Kombination startet der Server nicht (`11` S-51). |
 | AK-1-19 | Testbetrieb: Empfänger für Quellen mit Zugangsdaten oder Limit sind gesperrt (409 `sandbox`); mit dem Schalter der Umgebung sind sie offen, auf dev für die Vorführung und auf test für die Abnahme (`11` S-50). |
 | AK-1-20 | Ein Profil mit täglichem Schauzeit-Limit: Live-Minuten zählen; ist das Limit erreicht, schliesst der Strom innert einer Minute und ein neuer Abruf bekommt `403 watch_limit_reached` (`11` S-25). |
@@ -278,10 +285,10 @@ wird (`15` Stufe 1). Neue Zielzahlen entstehen hier nicht.
 | AK-1-24 | **VLC als Referenz** nach Abschnitt 3.3 an jedem Gerät, mindestens fünf Sender je Quellenart, mit der Kamera; daneben dieselben Sender in Slouchcat, warm und kalt. Erst damit hat das Ziel «höchstens 0,3 s langsamer als VLC» (NA-003) einen Vergleichswert. | AK-0-2; A-01 (kalt, VLC, Kamera) |
 | AK-1-25 | **Apps an TV-Box und Handy:** erstes Bild warm und kalt (A-01), Ton nach Bild (A-02), Neuabruf nach einem Bruch (A-04), Decoder behalten mit den Hardware-Decodern der Geräte und zwischen 50p und 25i (A-05), Zeilensprung und MPEG-2-Bild am Handy und an der TV-Box (A-13), FFmpeg-Zusatz auf ARM gebaut und gespielt (A-14). | A-01, A-02, A-04, A-05, A-13, A-14 |
 | AK-1-26 | **Vierstundenlauf an TV-Box und Handy,** je an einem Multicast- und einem Xtream-Sender; Zielvorrat 0,5, 1,0 und 1,5 s an den Geräten; Verlauf von Vorrat und Tempo, Abweichung der Uhren in ppm, Unterbrechungen. Daraus folgt der Zielvorrat, den Marco bestätigt. | AK-0-3; A-03 |
-| AK-1-27 | **Tondurchleitung an einen Verstärker** an der TV-Box, als Teil des Vierstundenlaufs: wie oft das Gerät anhält oder neu abruft (B-18). | A-25 |
+| AK-1-27 | **Tondurchleitung an einen Verstärker** an der TV-Box, als Teil des Vierstundenlaufs: wie oft das Gerät anhält oder neu abruft (B-18). Dabei ein Sender mit langem Vollbildabstand: Offen ist, ob der neue Abruf bei Zielvorrat plus 2 s wieder über der Grenze beginnt und das Gerät immer neu abruft (`06` Abschnitt 6, `02` Abschnitt 4.3). | A-25 |
 | AK-1-28 | **Browser Chrome, Firefox und Safari:** Wechsel warm und kalt (A-07), auch an echten Sendern mit offenen Bildgruppen (Befund K-21 aus Stufe 0); dieselbe `SourceBuffer` gegen neue `MediaSource` (A-06); Tonformate über MSE in Safari und Edge (A-10); `ManagedMediaSource` auf dem iPhone, auch als installierte PWA (A-11); OPFS in Safari (A-12); schnelles Durchschalten über WLAN und an Geräten (A-17); vier Stunden je Browser (A-03), dabei die Stufe im Vorrat in Chromium mit Ton über MSE und der Speicherzuwachs in Firefox geklärt. | A-03, A-06, A-07, A-10, A-11, A-12, A-17 |
 | AK-1-29 | **Firefox mit WASM-Ton:** Zuerst wird geklärt, ob die Wegwerf-Seite falsch gemessen hat. Dann Gleichlauf über 30 Minuten und kalter Tonstart im Produkt. Hält der Gleichlauf im Produkt nicht, geht die Frage zu LTV-007 an Marco. | A-09 (Firefox); Bericht Abschnitt 10, Punkt 5 |
-| AK-1-30 | **WASM-Ton im Übrigen:** Grösse und CPU-Last am Handy, Hörprobe bei 2 % Tempo, kalter Tonstart (ob ein Start ohne Unterbrechung am Anfang den warmen Wert erreicht; Befund K-22 aus Stufe 0), AC-3 und E-AC-3 aus `avdec` gegen natives FFmpeg geprüft. | A-09 |
+| AK-1-30 | **WASM-Ton im Übrigen:** Grösse und CPU-Last am Handy, Hörprobe bei 2 % Tempo, kalter Tonstart mit dem Ziel höchstens 1,1 s (Abschnitt 1.1; offen, ob ein Start ohne Unterbrechung am Anfang den warmen Wert erreicht; Befund K-22 aus Stufe 0), Gleichlauf mit `video.playbackRate` insgesamt zwischen 0,98 und 1,02 (Befund K-23 aus Stufe 0), AC-3 und E-AC-3 aus `avdec` gegen natives FFmpeg geprüft. | A-09 |
 | AK-1-31 | **Server an echten Quellen:** Vollbild-Erkennung an Marcos Strömen gegen `ffprobe` (A-15); HLS-Kette an echten HLS-Quellen samt AES-128 und Wahl der Variante (A-16); Speicher des Servers mit 12 warmen und 6 laufenden Sendern, RSS gegen die Summe der Ringe (A-21, Befund K-5 aus Stufe 0). | A-15, A-16, A-21 |
 | AK-1-32 | **Host-Netz und Multicast auf dev:** Zusatz nach `11` S-51 auf dev, Prüfung von einem zweiten Gerät, echte Ports, ein Update durchgespielt (A-18); Beitritt, 12 Gruppen über 10 Minuten, kein Abriss nach 5 Minuten (A-24); Empfangspuffer, Snooping und Ursachen aus `07` Abschnitt 6.4 erkennbar (A-27). | A-18, A-24, A-27 |
 | AK-1-33 | **Anbieter:** ob `player_api.php` und `xmltv.php` beim Anbieter als Verbindung zählen (A-20). Rate und Karenz am echten Zugang (A-19) nur mit Marcos Wort und in kleinen Schritten; ohne sein Wort gelten die Vorgaben aus `04` Abschnitt 3.5, und das Kriterium nennt das. | A-19, A-20 |

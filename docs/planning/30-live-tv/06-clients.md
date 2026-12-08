@@ -6,6 +6,14 @@ Abschnitte 9 und 10. Fassung 2 arbeitet die drei Prüfungen ein, nach den Beschl
 `anhang/pruefung-4-umsetzung.md`. Zeiten und Grössen sind Schätzungen, bis Stufe 0 sie misst. «Festlegung des
 Koordinators» heisst: von Marco nicht entschieden, hier vorgeschlagen.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-1 und K-2 (Bruch, Ende einer Störung), K-6 (Bildrate), K-8 und K-26 (grosser
+Vorrat, Obergrenze), K-20 (Spurmenge in MSE), K-21 (offene Bildgruppen im Browser), K-22 (kalter Tonstart
+mit WASM-Ton), K-23 (Gesamtgrenze des Bildtempos), K-24 (eigener WASM-Decoder); dazu das Ergebnis von A-08
+(eigener Umpacker). Stufe 0 ist geschlossen. Wo dieses Papier sagt, Stufe 0 messe oder prüfe etwas, gilt:
+Gemessen ist, was der Bericht nennt; das Übrige misst die Abnahme von Stufe 1 (`14` Abschnitt 6).
+«Festlegung des Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
+
 ## 1. Was für alle drei Geräte gilt
 
 | Thema | Regel |
@@ -14,7 +22,7 @@ Koordinators» heisst: von Marco nicht entschieden, hier vorgeschlagen.
 | Abruf | `GET …/stream.ts` nach `04` Abschnitt 3.3; `list=` und `dir=` nach `05` Abschnitt 2. Das Gerät liest die Antwort selbst und reicht die Bytes an den Spieler. Jeder Senderwechsel ist ein neuer Abruf; eine Reserveverbindung gibt es nicht. Endet eine Antwort, stellt das Gerät sofort einen neuen Abruf (Abschnitt 1.2). |
 | Leser und Spieler getrennt | Ein Leser nimmt die Bytes im Takt des Senders ab, gleich was der Spieler tut. Dazwischen liegt das **Band** (Abschnitt 4). So bremst eine Pause nie den Server. |
 | Bild beim Wechsel | Senderleiste sofort, altes Bild abgedunkelt, bis das neue da ist (F-10). Der alte Ton endet mit dem Tastendruck. |
-| Vorrat und Tempo | Jedes Gerät hält einen Zielvorrat vor der Abspielstelle und regelt dafür das Abspieltempo zwischen 0,98 und 1,02 (Abschnitt 1.3, R-01). |
+| Vorrat und Tempo | Jedes Gerät hält einen Zielvorrat vor der Abspielstelle und regelt dafür das Abspieltempo zwischen 0,98 und 1,02 (Abschnitt 1.3, R-01). Im Live-Betrieb ist der Vorrat nach oben begrenzt: Zielvorrat plus 15 s (Abschnitt 1.3). |
 | Zeitmarken | t0 bis t4 nach `05` Abschnitt 7, nach dem ersten Bild an den Server, ohne auf die Antwort zu warten. Ob der Sender warm war, merkt der Server selbst. |
 | Tonspuren | Alle Tonspuren kommen im Strom an (F-1). Das Gerät wählt die Spur in der Sprache des Profils, sonst die erste. Die Wahl im Vollbild merkt sich das Gerät je Sender und Profil. *Festlegung des Koordinators:* Der Merker liegt im Gerät, nicht im Server; es gibt dafür keine Spalte und keine Operation. |
 | Untertitel | DVB-Untertitel in den Apps ab Stufe 1, ab Werk aus. Browser und Teletext nach F-2. |
@@ -48,12 +56,12 @@ sendet keine Leerpakete als Lebenszeichen. Die ganze Zeitfolge steht in `12` Abs
 
 | Lage | Verhalten |
 |---|---|
-| Antwort endet (Bruch) | Sofort neuer Abruf auf demselben Spieler, wie bei einem Senderwechsel auf denselben Sender. Das letzte Bild bleibt stehen (F-10). Die Senderleiste erscheint nicht. |
+| Antwort endet (Bruch) | Sofort neuer Abruf auf demselben Spieler, wie bei einem Senderwechsel auf denselben Sender. Das letzte Bild bleibt stehen (F-10). Die Senderleiste erscheint nicht. Ohne neuen Inhalt (zu langsamer Zuschauer) ist der neue Abruf ein warmer Start; mit neuem Inhalt (neue PMT, Wechsel der Quelle, Ersatzquelle) wartet er auf das nächste Vollbild (LTV-024, Befund K-1 aus Stufe 0; Ziele in `14` Abschnitt 1.1). |
 | Der neue Abruf liefert noch nichts | Der Server hält ihn offen, bis wieder ein Vollbild im Ring steht. Nach 2 s ohne Bild zeigt das Gerät ein kleines Ladezeichen, keinen Text. |
 | 10 s ohne Bild | Meldung «Sender im Moment nicht erreichbar» über dem stehenden Bild, mit «Anderen Sender wählen». Senderwechsel bleibt möglich. |
 | 15 s ohne ein Byte auf einem Abruf | Der Wächter bricht den Abruf ab und stellt ihn sofort neu, auch wenn der Server den Abruf nur offen hält (gestörter Sender, langsamer kalter Start). Der Spieler hängt nie. Die 5 Minuten zählt der Server je Sender, nicht je Abruf (`12` Abschnitt 2). |
 | Abruf scheitert an Netz oder Server | Neuer Abruf sofort, dann nach 1, 2 und 5 s, danach alle 5 s (gleicher Takt wie im Server). |
-| Antwort `503 live_source_down` | Der Server hat den Empfänger nach 5 Minuten Störung beendet. Das Gerät bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder. |
+| Antwort `503 live_source_down` | Der Server hat den Empfänger nach 5 Minuten Störung beendet. Ein Abruf, der schon wartete, endet dabei ohne Daten wie ein Bruch; erst der neue Abruf bekommt sofort `503` (Befund K-2 aus Stufe 0, `12` Abschnitt 2). Das Gerät bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder. |
 | Spieler meldet einen Fehler | Spieler mit denselben Daten neu vorbereiten; beim zweiten Fehler in 10 s neuer Abruf (*Festlegung des Koordinators*). |
 | Antwort 404, `403 watch_limit_reached`, `409 live_source_full`, `409 live_unplayable`, `409 sandbox` | Kein Wiederholen. Anzeige nach `09` Abschnitt 4.4. |
 
@@ -69,7 +77,9 @@ Abweichung der beiden Uhren leer oder voll. Weder Media3 (fortlaufender Strom oh
 
 - **Vorrat** heisst: Medienzeit zwischen der Abspielstelle und dem Ende des Empfangenen (Band plus Puffer
   des Spielers).
-- **Zielvorrat:** Kandidat 1,0 s. Stufe 0 misst ihn je Gerät und Quellenart (Multicast, Xtream, HLS-Kette).
+- **Zielvorrat:** Kandidat 1,0 s. Stufe 0 hat 0,5, 1,0 und 1,5 s am Aufbau gemessen (Bericht, A-03); je Gerät
+  und Quellenart (Multicast, Xtream, HLS-Kette) misst ihn die Abnahme von Stufe 1, und Marco bestätigt ihn
+  dort (LTV-024).
 - **Start:** Das erste Bild erscheint, sobald es dekodiert ist; der Startpuffer bleibt klein (Abschnitt 2).
   Die Regelschleife bringt den Vorrat danach auf den Zielvorrat.
 - **Regelschleife:** Sie vergleicht den Vorrat mit dem Zielvorrat und stellt das Abspieltempo zwischen 0,98
@@ -77,6 +87,17 @@ Abweichung der beiden Uhren leer oder voll. Weder Media3 (fortlaufender Strom oh
   Gleichgewicht gleicht sie die Abweichung zwischen der Uhr des Senders und der Uhr des Geräts aus.
   *Festlegung des Koordinators:* Tempo 1,00, solange der Vorrat höchstens 100 ms vom Ziel abweicht; die
   Grenzen 0,98 und 1,02 ab 500 ms Abweichung.
+- **Grosser Vorrat** (Festlegung des Koordinators, Fassung 3, Befund K-8 aus Stufe 0; bei der Abnahme von
+  Stufe 1 an echten Geräten zu messen): Unterhalb der Obergrenze springt das Gerät nicht; es regelt mit Tempo
+  bis 1,02. Nach dem Wechsel auf einen Sender mit langem Vollbildabstand liegt der Zuschauer deshalb einige
+  Minuten weiter hinter Live, bei 8 s Vollbildabstand rund 6 Minuten bis zum Zielvorrat (in Kauf genommen).
+  Jeder Sprung landete wieder auf einem Vollbild und brächte den Vorrat nicht näher ans Ziel.
+- **Obergrenze** (Festlegung des Koordinators, Fassung 3, Befund K-26 aus Stufe 0; bei der Abnahme von
+  Stufe 1 an echten Geräten zu messen): Im Live-Betrieb gilt für den Vorrat (Band plus Puffer des Spielers)
+  die Obergrenze Zielvorrat plus 15 s. Darüber stellt das Gerät einen neuen Abruf am Kopf, zählt das als
+  Unterbrechung und meldet es. Die Grenze gilt nicht bei Pause und Zeitversatz (Stufe 3). 15 s liegt über
+  dem grössten Startvorrat (Vollbildabstand 8 s plus 0,5 s), damit ein neuer Abruf nicht sofort wieder über
+  der Grenze liegt. Sie fängt ein Gerät, das selbst mit 1,02 zu langsam spielt (`05` Abschnitt 5).
 - **Leerer Vorrat:** Der Spieler hält an und läuft weiter, sobald der halbe Zielvorrat da ist. Das Gerät
   zählt es als Unterbrechung (`14` Abschnitt 2).
 - **Zeitversatz:** Nach einer Pause ruht die Schleife; der Vorrat ist dann der Zeitversatz (Abschnitt 4).
@@ -85,7 +106,7 @@ Abweichung der beiden Uhren leer oder voll. Weder Media3 (fortlaufender Strom oh
 | Plattform | Stellgrösse |
 |---|---|
 | Apps | `ExoPlayer.setPlaybackParameters`; Media3 dehnt den Ton dabei ohne Änderung der Tonhöhe. Eigene Schleife, einmal je Sekunde: Die Live-Regelung von Media3 setzt ein Live-Fenster voraus, das ein fortlaufender TS-Strom nicht hat (nicht belegt; Stufe 0 prüft). |
-| Apps mit Tondurchleitung an einen Verstärker | Das Tempo lässt sich nicht verändern. *Festlegung des Koordinators:* Dort hält das Gerät bei leerem Vorrat kurz an und stellt bei zu grossem Vorrat (Zielvorrat plus 2 s) einen neuen Abruf. Stufe 0 misst, wie oft das in vier Stunden geschieht. |
+| Apps mit Tondurchleitung an einen Verstärker | Das Tempo lässt sich nicht verändern. *Festlegung des Koordinators:* Dort hält das Gerät bei leerem Vorrat kurz an und stellt bei zu grossem Vorrat (Zielvorrat plus 2 s) einen neuen Abruf. Stufe 0 misst, wie oft das in vier Stunden geschieht (seit LTV-024 die Abnahme von Stufe 1, AK-1-27). Offen bei langem Vollbildabstand: Abschnitt 6. |
 | Browser, Ton über MSE | `video.playbackRate`; der Browser hält die Tonhöhe. |
 | Browser, Ton über WASM | Eine gemeinsame Schleife mit der Driftregelung (Abschnitt 3.1). |
 
@@ -113,7 +134,7 @@ flowchart LR
 | Startpuffer | `DefaultLoadControl` mit `bufferForPlaybackMs` klein statt 1000 ms (Vorgabe, belegt). Kandidat 100 bis 250 ms; nach leerem Vorrat der halbe Zielvorrat. Der Schub füllt den Puffer sofort; den Zielvorrat stellt danach die Regelschleife her (Abschnitt 1.3). Die Werte misst Stufe 0. |
 | Obergrenze Puffer | Höchstens 15 s und fest in Bytes, damit hohe Bitraten den Speicher nicht füllen. |
 | Erstes Bild | Media3 zeigt das erste dekodierte Bild vor dem Start der Wiedergabe. Das ist internes Verhalten, keine dokumentierte Einstellung (belegt); Stufe 0 misst es. |
-| Decoder behalten | Eigene Prüfung über `canReuseCodec`: behalten bei gleichem Codec, Profil, Bildgrösse und gleicher Bildrate, sonst neu anlegen. Grund: gemeldete Störungen beim Behalten über verschiedene Bildraten (belegt). `MediaCodecRenderer` gibt den Decoder beim Zurücksetzen frei; ob ein Ersetzen der Quelle die Renderer nur abschaltet oder zurücksetzt, ist nicht belegt und entscheidet über 0 oder 50 bis 300 ms je Wechsel. Deshalb die zwei Kandidaten in der Zeile «Spieler». |
+| Decoder behalten | Eigene Prüfung über `canReuseCodec`: behalten bei gleichem Codec, Profil, Bildgrösse und gleicher Bildrate, sonst neu anlegen. Die Bildrate nimmt das Gerät aus der Senderliste (Prüfung des Servers, `10` Abschnitt 4.1), weil Media3 aus dem TS-Leser keine liefert (`Format.frameRate = -1`; Befund K-6 aus Stufe 0, Festlegung des Koordinators, Fassung 3); kennt der Server sie noch nicht, entscheidet die Prüfung ohne Bildrate. Am Emulator behielt Media3 den Decoder auch zwischen 50p und 25i; ob das an den Geräten stört, misst die Abnahme von Stufe 1 (A-05). Grund: gemeldete Störungen beim Behalten über verschiedene Bildraten (belegt). `MediaCodecRenderer` gibt den Decoder beim Zurücksetzen frei; ob ein Ersetzen der Quelle die Renderer nur abschaltet oder zurücksetzt, ist nicht belegt und entscheidet über 0 oder 50 bis 300 ms je Wechsel. Deshalb die zwei Kandidaten in der Zeile «Spieler». |
 | Ton | `MediaCodec` zuerst, auch für die Durchleitung an einen Verstärker (ADR 0041). Fehlt dem Gerät der Decoder, übernimmt der FFmpeg-Tondecoder (Erweiterungs-Renderer hinter den Geräte-Renderern). |
 | Untertitel | DVB-Untertitel über den `TsExtractor` (belegt). Teletext kennt Media3 nicht (Schluss aus dem Quelltext). |
 | Verbindung | Jeder Wechsel ist ein neuer Abruf. Mit TLS spricht OkHttp HTTP/2 und kann den Abruf als neuen Strom auf der bestehenden Verbindung führen; ohne TLS nimmt er eine Verbindung aus dem Pool oder baut eine neue. Ob beim schnellen Durchschalten HTTP/2 oder eine eigene Verbindung je Abruf schneller ist (Reste eines abgebrochenen Schubs auf derselben Verbindung), misst Stufe 0. Eine Reserveverbindung gibt es nicht. |
@@ -175,10 +196,10 @@ flowchart LR
 |---|---|
 | Worker | `fetch` mit Sitzungs-Cookie, `AbortController` für den Abbruch. Leser, Band, TS-Leser, Umpacker und Tondecoder laufen im Worker; der Hauptfaden zeichnet nur. |
 | TS-Leser | Eigener, kleiner Leser: Synchronisation, PAT, PMT, Zusammensetzen der PES-Pakete. Er nennt Bild- und Tonformat, bevor etwas an MSE geht, und rechnet den Überlauf der Zeitstempel (33 Bit, nach rund 26,5 Stunden) selbst. |
-| Umpacker | Kandidat mpegts.js 1.8.2 (Apache-2.0, gepflegt; belegt). Bedingung: Es nimmt Bytes aus unserem Leser an und lässt den Ton abschalten. Das prüft Stufe 0. Sonst ein eigener Umpacker für H.264, HEVC und AAC nach fMP4. Beginnt der Strom an einem Vollbild ohne geschlossene Gruppe, verwirft der Umpacker die Bilder, die auf Bilder vor dem Start verweisen (R-04); sonst drohen Bildfehler oder ein Dekodierfehler. |
+| Umpacker | ~~Kandidat mpegts.js 1.8.2~~: Stufe 0 hat ihn verworfen (A-08 hält nicht: gibt den Ton nicht ab, bricht bei AC-3 in Chromium ab). Es gilt der Rückfall: ein eigener Umpacker für H.264, HEVC und AAC nach fMP4 (am Aufbau rund 330 Zeilen). Beginnt der Strom an einem Vollbild ohne geschlossene Gruppe, verwirft der Umpacker die Bilder, die auf Bilder vor dem Start verweisen (R-04). *Festlegung des Koordinators (Fassung 3, Befund K-21 aus Stufe 0):* Das genügt in Chromium für H.264 mit offenen Bildgruppen nicht (rund ein Drittel der Starts endete mit einem Dekodierfehler bis zum nächsten Vollbild). Der Browser beginnt deshalb am IDR-Bild, wo sein Leser es im Schub erkennt. Ein Dekodierfehler vor dem ersten Bild gilt als «warten auf das nächste Vollbild», nicht als Fehlschlag: kein neuer Abruf, keine Meldung. An echten Sendern misst das die Abnahme von Stufe 1 (AK-1-28). |
 | Prüfung vor dem Anhängen | `MediaSource.isTypeSupported` für jedes Bild- und Tonformat. mpegts.js prüft das selbst nicht und meldet sonst nur einen Fehler (belegt). |
-| MSE | `MediaSource` im Hauptfaden (im Worker fehlt es in Firefox; belegt). Auf dem iPhone `ManagedMediaSource` ab iOS 17.1 mit ausgeschalteter Fernwiedergabe (belegt). **Eine `MediaSource` je Besuch von Live-TV** (R-10). |
-| Senderwechsel und Bruch | Die `SourceBuffer` bleibt: `abort`, `remove` des Gepufferten, neues Init-Segment, `timestampOffset` neu, bei anderem Codec `changeType`. Stufe 0 misst das gegen eine neue `MediaSource` je Wechsel; die schnellere Variante wird Regel. |
+| MSE | `MediaSource` im Hauptfaden (im Worker fehlt es in Firefox; belegt). Auf dem iPhone `ManagedMediaSource` ab iOS 17.1 mit ausgeschalteter Fernwiedergabe (belegt). **Eine `MediaSource` je Besuch von Live-TV** (R-10), solange die Spurmenge gleich bleibt. *Festlegung des Koordinators (Fassung 3, Befund K-20 aus Stufe 0):* Ändert sich beim Wechsel die Menge der Spuren in MSE (etwa Ton über MSE bei AAC, über WASM bei MP2 oder AC-3), legt die Seite eine neue `MediaSource` an; Chromium verweigert sonst `addSourceBuffer` nach dem ersten Anhängen. |
+| Senderwechsel und Bruch | Die `SourceBuffer` bleibt: `abort`, `remove` des Gepufferten, neues Init-Segment, `timestampOffset` neu, bei anderem Codec `changeType`. `currentTime` setzt die Seite erst, wenn jede `SourceBuffer` Daten des neuen Senders hat; sonst hängt Chromium (Befund K-20 aus Stufe 0). Stufe 0 hat das gegen eine neue `MediaSource` je Wechsel gemessen: beide Wege liegen im Ziel; in Chromium ist dieselbe `SourceBuffer` schneller (p90 43 gegen 165 ms), in Firefox die neue `MediaSource` (Median 38 gegen 83 ms). Ohne Safari ist keine Regel gewählt; die Abnahme von Stufe 1 misst Safari, dann wird die schnellere Variante je Browser Regel (A-06). |
 | Stehendes Bild (F-10) | Vor dem Leeren kopiert die Seite das letzte Bild in ein `canvas` über dem Video und dunkelt es ab. Es verschwindet mit dem ersten neuen Bild. So bleibt das alte Bild auch dann stehen, wenn das `video`-Element beim Leeren schwarz wird. |
 | Ton, den der Browser kann | AAC als fMP4 über MSE. Das `video`-Element hält Bild und Ton selbst gleich. *Festlegung des Koordinators* (Zusatz zu LTV-007): Auch AC-3 und E-AC-3 gehen über MSE, wo `isTypeSupported` es bejaht; der WASM-Decoder bleibt für alle anderen Fälle. |
 | Ton sonst | AC-3, E-AC-3, MP2: WASM-Decoder im Worker, Ausgabe als PCM über WebAudio. |
@@ -191,9 +212,13 @@ flowchart LR
 Vorbild ist der Web-Spieler von rtp2httpd: Bild über MSE, MP2-Ton über WASM und WebAudio, ohne AudioWorklet,
 lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein gefundenes Vorbild.
 
-- **Decoder:** MP2 über einen kleinen MPEG-Audio-Decoder. AC-3 und E-AC-3 über einen eigenen WASM-Bau der
-  FFmpeg-Decoder (Kandidat libav.js mit eigener Auswahl; die fertigen Fassungen enthalten sie nicht belegt).
-  Eine fertige WASM-Fassung von liba52 wurde nicht gefunden. Grösse und CPU-Last sind nicht gemessen.
+- **Decoder** (Festlegung des Koordinators, Fassung 3, Befund K-24 aus Stufe 0): ein eigener Bau
+  `avdec.wasm` aus FFmpeg für MP2, AC-3 und E-AC-3, als eigene, austauschbare Datei, nur LGPL 2.1 oder
+  später, nur die nötigen Decoder, nichts eingebettet. Fertige Pakete (etwa `mpg123-decoder`, das sein WASM
+  in den JavaScript-Code einbettet) dienen nur der Messung. Am Aufbau: 426 KiB (gepackt 195 KiB), MP2 gegen
+  natives FFmpeg geprüft, Gleichlauf in Chromium über 30 Minuten höchstens 23 ms. Die fertigen Fassungen von
+  libav.js enthalten die nötigen Decoder nicht. Grösse und CPU-Last am Handy misst die Abnahme von Stufe 1
+  (AK-1-30).
 - **Ausgabe:** PCM-Stücke als `AudioBufferSourceNode`, lückenlos hintereinander auf der Uhr des
   `AudioContext`. Kein AudioWorklet und kein `SharedArrayBuffer`, weil beides HTTPS verlangt.
   *Festlegung des Koordinators:* Ausgabe in Stereo; Mehrkanalton mischt der Decoder herunter.
@@ -202,7 +227,19 @@ lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein
   `AudioBufferSourceNode.playbackRate`. (2) Aus dem Abstand zwischen Tonstelle und Bildstelle das Tempo des
   Bildes: `video.playbackRate` ist das Zieltempo, um höchstens weitere 2 % verstellt, bis das Bild beim Ton
   ist. Der Ton führt, das Bild folgt. Über 250 ms Abstand: hartes Neuausrichten mit kurzem Ausblenden. Ziel:
-  Abstand unter 40 ms. *Festlegung des Koordinators:* Die Tonhöhe ändert sich dabei um höchstens 2 %; ob das
+  Abstand unter 40 ms. *Festlegung des Koordinators (Fassung 3, Befund K-23 aus Stufe 0; bei der Abnahme von
+  Stufe 1 zu messen):* `video.playbackRate` bleibt insgesamt zwischen 0,98 und 1,02, Zieltempo und
+  Verstellung für den Gleichlauf zusammen. Reicht das nicht, greift das harte Neuausrichten ab 250 ms
+  Abstand. B-1 bleibt damit unverändert. Grund: Zieltempo und Verstellung ergaben zusammen 0,96 bis 1,04;
+  Firefox sank im Dauerlauf bis 0,964.
+- **Kalter Start mit WASM-Ton** (Festlegung des Koordinators, Fassung 3, Befund K-22 aus Stufe 0; bei der
+  Abnahme von Stufe 1 zu messen). Zwei Regeln: (1) Die Bildstelle zählt nicht weiter, während das Bild steht.
+  (2) Der Ton wartet mit dem Bild: Steht das Bild, steht auch der Ton, und er wird erst nach dem ersten neuen
+  Bild wieder geplant. Eigenes vorläufiges Ziel für diesen Fall: Ton höchstens 1,1 s nach dem ersten Bild
+  (gemessen in Chromium mit beiden Regeln: 0,81 bis 1,05 s, in 60 von 60 Starts, ohne Neuausrichtung). NA-002
+  (0,2 s) gilt weiter für die übrigen Fälle; der Bericht belegt es am Aufbau für den warmen Wechsel (Apps am
+  Emulator, Browser mit Ton über MSE und über WASM). Offen und in Stufe 1 zu messen: ob ein kalter Start
+  ohne Unterbrechung am Anfang den warmen Wert erreicht (AK-1-30). *Festlegung des Koordinators:* Die Tonhöhe ändert sich dabei um höchstens 2 %; ob das
   hörbar ist, prüft Stufe 0. Sonst dehnt der Decoder den Ton ohne Änderung der Tonhöhe, wie es das Vorbild
   tut. `video.currentTime` ist nur eine Näherung (belegt); wo vorhanden, liefert
   `requestVideoFrameCallback` die genauere Bildzeit.
@@ -211,8 +248,9 @@ lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein
   Handlung des Nutzers.
 - Der Decoder kommt aus einer festgehaltenen Quelle, wird in der CI gebaut und nie von fremden Hosts geladen
   (`11` S-61).
-- Das ist das grösste Risiko im Browser (LTV-007). Stufe 0 misst Gleichlauf über 30 Minuten, Zeit bis Ton und
-  den Dauerlauf über vier Stunden.
+- Das ist das grösste Risiko im Browser (LTV-007). Stufe 0 hat Gleichlauf über 30 Minuten, Zeit bis Ton und
+  den Dauerlauf über vier Stunden am Aufbau gemessen: In Chromium hält der Gleichlauf (über vier Stunden
+  höchstens 29 ms), in Firefox in vier von fünf Läufen nicht (Abschnitt 6).
 
 ### 3.2 Bedienung, Hintergrund, HTTPS
 
@@ -232,7 +270,9 @@ lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein
 Zwischen Leser und Spieler liegt in jedem Gerät ein Band: eine Warteschlange aus TS-Bytes mit einer
 Schreibstelle (Leser) und einer Lesestelle (Spieler).
 
-- **Live:** Das Band liegt im Arbeitsspeicher und ist fast leer. Nichts wird gespeichert.
+- **Live:** Das Band liegt im Arbeitsspeicher und ist fast leer. Nichts wird gespeichert. Der Vorrat (Band
+  plus Puffer des Spielers) hat die Obergrenze Zielvorrat plus 15 s; darüber stellt das Gerät einen neuen
+  Abruf am Kopf (Abschnitt 1.3, Befund K-26 aus Stufe 0).
 - **Pause:** Der Spieler hält an und liest nicht mehr. Der Leser schreibt weiter. Was sich staut, geht in
   die Ringdatei. Die Daten ab der Pausenstelle bleiben erhalten.
 - **Weiter:** Der Spieler liest dort weiter, wo er stand. Er liegt jetzt um die Pausendauer hinter dem
@@ -328,9 +368,23 @@ Speicher noch reicht.
 
 «Offen» heisst: hängt vom Decoder des Geräts ab und wird in Stufe 0 an echten Geräten erhoben.
 
-## 6. Offen bis Stufe 0
+## 6. Offen bis Stufe 0, seit LTV-024 bis zur Abnahme von Stufe 1
 
 Die Annahmen dieses Papiers, die Stufe 0 prüft, stehen in einer einzigen Liste: `14-messung-test-abnahme.md`
 Abschnitt 3.2. Dort stehen auch die acht Punkte, die Fassung 1 hier nannte (Startpuffer, Decoder behalten,
 Verhalten an Brüchen, Zeilensprung und MPEG-2-Bild, MP2 und AC-3, mpegts.js, WASM-Ton, MSE auf dem iPhone und
-OPFS), dazu der Dauerlauf mit der Regelschleife und die Wechselmechanik je Spieler.
+OPFS), dazu der Dauerlauf mit der Regelschleife und die Wechselmechanik je Spieler. Stufe 0 ist geschlossen
+(LTV-024); was offen blieb, steht in `14` Abschnitt 6 unter Stufe 1, «Aus Stufe 0 verschoben».
+
+Dazu zwei offene Punkte aus Fassung 3, ohne Lösung:
+
+- **Firefox mit WASM-Ton** (A-09, LTV-007; Bericht Abschnitt 10, Punkt 5): Der Gleichlauf hielt am Aufbau in
+  vier von fünf Läufen nicht, nach einem kalten Start in 1 von 180 Starts. Die Ursache ist nicht
+  nachgewiesen; vermutet wird ein Fehler der Wegwerf-Seite. In Stufe 1 wird zuerst geklärt, ob sie falsch
+  gemessen hat. Hält der Gleichlauf im Produkt nicht, geht die Frage zu LTV-007 an Marco (AK-1-29). Das
+  bleibt ein offenes Risiko.
+- **Tondurchleitung bei langem Vollbildabstand** (B-18, Abschnitt 1.3): Der neue Abruf bei Zielvorrat plus
+  2 s beginnt mit einem Vorrat bis Vollbildabstand plus 0,5 s. Ist der Vollbildabstand länger als rund
+  2,5 s (bei Zielvorrat 1,0 s), liegt auch der neue Abruf wieder über der Grenze, und das Gerät ruft immer
+  wieder neu ab. Das Konzept fängt das nicht ab. B-18 bleibt, wie Marco es bestätigt hat; die Frage wird bei
+  der Abnahme von Stufe 1 an der TV-Box mit Verstärker gemessen (AK-1-27) und geht, wenn nötig, an Marco.

@@ -4,6 +4,13 @@
 Datenweg, geteilten Empfang und Zustände. Der Senderwechsel steht in `05-senderwechsel.md`. Fassung 2
 arbeitet die drei Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, R-01 bis R-15).
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde K-1 bis K-26 aus Stufe 0 ein
+(`docs/perf/live-tv-stufe-0.md` Abschnitt 8; LTV-024). Hier: K-1 (Ziel nach einem Bruch), K-2 (Ende nach
+5 Minuten Störung), K-3 (Grenze für HLS-Ketten), K-4 (Startfrist), K-5 (erster Ringblock), K-7 (Zähler vor
+dem Schub). Wo dieses Papier sagt, Stufe 0 messe oder bestätige einen Wert, gilt seit LTV-024: Gemessen ist,
+was der Bericht nennt; das Übrige misst die Abnahme von Stufe 1 (`14` Abschnitt 6). «Festlegung des
+Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
+
 ## 1. Der Grundsatz in einem Satz
 
 Der Server empfängt jeden Sender höchstens einmal, hält wenige Sekunden davon im Arbeitsspeicher und reicht
@@ -104,7 +111,12 @@ Je Sender ein Ring im Arbeitsspeicher.
 
 - **Inhalt:** TS-Pakete in Ankunftsfolge, unverändert.
 - **Speicher:** ein fester Block je Sender, vorab belegt; keine Stücke je Paket. Das hält die
-  Speicherbereinigung von Go aus dem Weg des Stroms.
+  Speicherbereinigung von Go aus dem Weg des Stroms. *Festlegung des Koordinators (Fassung 3, Befund K-5
+  aus Stufe 0):* Der erste Block ist 4 MB gross. Braucht der Sender mehr (zwei Vollbildabstände, Regel
+  unten), ersetzt der Ring den Block einmal durch einen Block der nötigen Grösse und gibt den alten frei.
+  Grund: Am Wegwerf-Server waren die Ringe 1,5 bis 6,0 MB gross (bei 20 Mbit/s und 8 s Vollbildabstand
+  38,9 MB); mit einem ersten Block von 16 MB je Sender lag der RSS bei 18 Sendern bei bis 386 MB, die Ringe
+  zusammen bei 166 MB.
 - **Grösse:** zwei Vollbildabstände, mindestens 3 Sekunden, ab Werk höchstens 16 MB (F-9). Passt ein
   Vollbildabstand plus 500 ms nicht in 16 MB (lange Abstände bei hoher Bitrate), wächst der Ring dieses
   Senders bis höchstens 48 MB. Passt er auch dann nicht, hat der Sender **kein Startbild**: Zuschauer steigen
@@ -127,7 +139,9 @@ Je Sender ein Ring im Arbeitsspeicher.
    Paket mit `payload_unit_start_indicator` zurück; dort beginnt das Startbild.
 3. Vollbilder ohne geschlossene Gruppe (SEI «recovery point», HEVC CRA, MPEG-2 ohne `closed_gop`) gelten als
    Startbild. Die Bilder davor, die auf Früheres verweisen, verwirft das Gerät (`06`): Media3 mit
-   `FLAG_ALLOW_NON_IDR_KEYFRAMES`, der Umpacker im Browser von sich aus.
+   `FLAG_ALLOW_NON_IDR_KEYFRAMES`, der Umpacker im Browser von sich aus. Im Browser genügt das für H.264
+   mit offenen Bildgruppen in Chromium nicht (Befund K-21 aus Stufe 0); der Browser beginnt deshalb am
+   IDR-Bild, wo sein Leser es erkennt (`06` Abschnitt 3).
 
 Nicht jede Quelle setzt das Kennzeichen. Die zweite Stufe liest nur Köpfe, nie ein ganzes Bild.
 
@@ -148,12 +162,21 @@ Ablauf für einen neuen Zuschauer:
 der Schub Bild und Ton, und der Spieler kann sofort beides starten. Beim kalten Start gibt es nur ein
 Vollbild: Der Server sendet ab diesem, der Ton folgt. Den Wert 500 ms bestätigt oder ändert Stufe 0.
 
+**Zähler der vorangestellten Pakete** (Festlegung des Koordinators, Fassung 3, Befund K-7 aus Stufe 0): PAT
+und PMT vor dem Schub gehen so hinaus, wie die Quelle sie gesendet hat, samt ihrem Paketzähler. Auf PID 0
+und der PMT-PID springt der Zähler deshalb zwischen den vorangestellten Paketen und dem Schub. VLC meldet
+diesen Sprung und spielt weiter. Der Server passt die Zähler nicht an; er schreibt kein Paket um
+(Abschnitt 1).
+
 **Vorrat:** Der Schub ist der Vorrat des Geräts. Er ist so alt wie das Startbild und damit je Wechsel
 verschieden. Das Gerät regelt ihn danach über das Abspieltempo auf seinen Zielvorrat (`05` Abschnitt 5,
 `06`). Der Server tut dafür nichts.
 
-**Bruch:** Jeder Bruch im Strom beendet die Antwort; das Gerät stellt sofort einen neuen Abruf und bekommt
-einen warmen Start (Abschnitt 4). Brüche sind: Störung der Quelle, Wechsel der Quelle, neue Fassung der PMT,
+**Bruch:** Jeder Bruch im Strom beendet die Antwort; das Gerät stellt sofort einen neuen Abruf (Abschnitt 4).
+Nach einem Bruch ohne neuen Inhalt (zu langsamer Zuschauer) liegt ein gültiges Startbild im Ring, und der
+neue Abruf ist ein warmer Start. Nach einem Bruch mit neuem Inhalt (neue PMT, Wechsel der Quelle,
+Ersatzquelle) liegt keines darin; der Abruf wartet wie ein kalter Start auf das nächste Vollbild (LTV-024,
+Befund K-1 aus Stufe 0; Ziele in `14` Abschnitt 1.1). Brüche sind: Störung der Quelle, Wechsel der Quelle, neue Fassung der PMT,
 `EXT-X-DISCONTINUITY` in einer HLS-Kette, und ein Lesezeiger, der hinter das Ende des Rings fällt (langsamer
 Zuschauer). Der Server versetzt keinen Zeiger und setzt kein Kennzeichen im Strom. Ein langsamer Zuschauer
 bremst nie den Empfang und nie andere Zuschauer; die Diagnose zählt seine Brüche.
@@ -246,8 +269,8 @@ stateDiagram-v2
   [*] --> aus
   aus --> startet: Zuschauer oder Warmhalter
   startet --> empfängt: erstes Vollbild im Ring
-  startet --> gestört: Frist 5 s oder Fehler
-  empfängt --> gestört: 2 s ohne Nutzpaket oder Verbindung weg
+  startet --> gestört: Startfrist oder Fehler
+  empfängt --> gestört: 2 s ohne Nutzpaket (HLS-Kette länger) oder Verbindung weg
   gestört --> empfängt: Vollbild wieder im Ring
   gestört --> aus: kein wartender Abruf und Nachlauf 60 s vorbei, oder 5 min gestört
   empfängt --> aus: kein Zuschauer, kein Warmwunsch, Nachlauf 60 s vorbei
@@ -255,13 +278,25 @@ stateDiagram-v2
 
 «Warm» und «läuft» sind kein eigener Zustand: `empfängt` mit null oder mit mindestens einem Zuschauer.
 
+**Startfrist** (Festlegung des Koordinators, Fassung 3, Befund K-4 aus Stufe 0): der Vollbildabstand des
+Senders plus 5 s. Den Vollbildabstand kennt der Server aus der letzten Prüfung oder dem letzten Empfang des
+Senders; ist er unbekannt, rechnet er mit 10 s, dem längsten Abstand aus `05` Abschnitt 1. Die 5 s sind die
+bisherige Frist; sie bleiben für Verbindung und Beitritt. Grund: Eine feste Frist von 5 s ist kürzer als die
+langen Vollbildabstände, mit denen der Ring rechnet (am Aufbau 8 s); ein kalter Start scheiterte einmal daran.
+
+**Ohne Nutzpaket bei HLS-Ketten** (Festlegung des Koordinators, Fassung 3, Befund K-3 aus Stufe 0): Eine
+HLS-Kette liefert Daten nur einmal je Zieldauer. Für sie gilt statt 2 s die Grenze 1,5 Zieldauern plus 2 s;
+so mass es der Wegwerf-Server über 30 Minuten ohne falschen Bruch.
+
 **Störung.** Wird ein Sender `gestört`, schliesst der `hub` die Antworten aller seiner Zuschauer (Bruch) und
 verbindet die Quelle neu: sofort, dann nach 1, 2 und 5 Sekunden, danach alle 5 Sekunden. 3 Sekunden nach
 dem letzten Nutzpaket wechselt er auf die nächste Quelle des Senders, falls es eine gibt (F-3; Zeitleiste
 in `12` Abschnitt 2). Die Geräte stellen sofort einen
 neuen Abruf; der Server hält ihn offen wie bei einem kalten Start und sendet PAT, PMT und Schub, sobald
-wieder ein Vollbild im Ring steht. Nach 5 Minuten endet der Empfänger, und wartende Abrufe enden mit
-`503 live_source_down`. Die ganze Zeitleiste für Server und Gerät steht in `12` Abschnitt 2; sie ist die
+wieder ein Vollbild im Ring steht. Nach 5 Minuten endet der Empfänger. Ein wartender Abruf hat seinen Kopf
+mit 200 schon bekommen; er kann kein `503` mehr erhalten, und der Server beendet ihn ohne Daten. Das Gerät
+erfährt den Zustand aus seinem nächsten Abruf, den der Server sofort mit `503 live_source_down` beantwortet
+(Befund K-2 aus Stufe 0; Einzelheiten in `12` Abschnitt 2). Die ganze Zeitleiste für Server und Gerät steht in `12` Abschnitt 2; sie ist die
 einzige Stelle dafür.
 
 **Ersatzquelle.** Der Sender bleibt auf der Ersatzquelle, bis sie ausfällt oder der Empfänger endet. Der
@@ -339,12 +374,13 @@ Start.
 
 ## 9. Grössenordnung
 
-Nicht gemessen; Stufe 0 und Stufe 1 liefern die Werte nach `docs/perf`.
+Am Wegwerf-Server gemessen, was der Bericht der Stufe 0 nennt (A-21: 0,8 % eines Kerns je warmem Sender);
+die Werte an echten Quellen liefert die Abnahme von Stufe 1 nach `docs/perf`.
 
 | Grösse | Erwartung |
 |---|---|
 | RAM je empfangenem Sender | 4 bis 16 MB (Ring), in Ausnahmen bis 48 MB |
-| RAM bei 12 warmen und 6 laufenden Sendern | unter 300 MB |
+| RAM bei 12 warmen und 6 laufenden Sendern | unter 300 MB, mit dem ersten Ringblock von 4 MB (Abschnitt 3.2). Am Wegwerf-Server mit ersten Blöcken von 16 MB gemessen: Ringe 166 MB, RSS bis 386 MB bei 18 Sendern (Bericht Stufe 0, A-21); die Abnahme von Stufe 1 misst neu (AK-1-31) |
 | RAM höchstens | 512 MB für alle Ringe und HLS-Segmente zusammen |
 | CPU je Sender | Kopieren von 1 bis 2 MB je Sekunde: ein Bruchteil eines Kerns |
 | CPU je Zuschauer | ein Schreibvorgang je Paketbündel |

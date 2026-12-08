@@ -18,6 +18,14 @@ zu Frage 39 im Entscheidungsprotokoll.
   Apps, Verstärker, Safari), das Verhalten des Anbieters bei schnellen Verbindungen (A-19) und Firefox mit
   WASM-Ton bleiben bis zur Abnahme von Stufe 1 ungemessen; einzelne echte Sender könnten am Ende nicht
   spielen.
+- **Fassung 3 des Konzepts:** Die Befunde K-1 bis K-26 aus dem Bericht sind an ihren Fundstellen
+  eingearbeitet (`02`, `03`, `04` bis `15`, README). Jede Festlegung steht mit Art, Grund und Fundstelle in
+  `02-entscheide.md` Abschnitt 4.4; der Bericht nennt in Abschnitt 8 je Befund, wo er eingearbeitet ist.
+  Neu sind unter anderem das geteilte Ziel nach einem Bruch und der eigene Name ohne Proxy (beide LTV-024),
+  die Obergrenze des Vorrats (Zielvorrat plus 15 s), die Gesamtgrenze des Bildtempos im Browser (0,98 bis
+  1,02), das Ziel 1,1 s für den kalten Tonstart mit WASM-Ton und der eigene Bau `avdec.wasm`. Offen und
+  gemeldet: Firefox mit WASM-Ton, B-18 bei langem Vollbildabstand (Neuabruf-Schleife ab rund 2,5 s
+  Vollbildabstand möglich; B-18 unverändert, Messung AK-1-27), K-13 und K-14 für Stufe 2.
 - **Nächster Schritt:** Bau von Stufe 1. Merge und Tag nur auf Marcos Wort.
 - **Gebraucht von Marco für die Abnahme von Stufe 1:** die echten Quellen (Senderlisten, Xtream-Zugang,
   Multicast-Gruppen, Adressen der Programmdaten, Zugangsdaten ausserhalb von Git); TV-Box und Handy mit

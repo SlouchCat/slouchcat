@@ -4,24 +4,36 @@
 Fassung 2 arbeitet die Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, R-02, R-03, R-12). Abschnitt 2 ist
 die einzige Stelle, die den Ablauf einer Störung festlegt; die anderen Papiere verweisen hierher.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-1 (Ziel nach einem Bruch), K-2 (Ende nach 5 Minuten Störung), K-3 (Grenze für
+HLS-Ketten), K-4 (Startfrist). Stufe 0 ist geschlossen; was dieses Papier Stufe 0 zuschreibt, ist gemessen,
+soweit der Bericht es nennt, sonst misst es die Abnahme von Stufe 1 (`14` Abschnitt 6). «Festlegung des
+Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
+
 ## 1. Drei Arten von Störung
 
 | Art | Merkmal | Antwort |
 |---|---|---|
 | Kurz | Daten bleiben bis 2 s aus; einzelne Paketverluste | Niemand merkt mehr als ein stehendes Bild. Der Server wartet. |
-| Anhaltend | Quelle über 2 s weg oder antwortet mit Fehler | Bruch nach Abschnitt 2: neuer Abruf, Neuverbinden, nach 3 s ohne Nutzpaket Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
+| Anhaltend | Quelle über 2 s weg (HLS-Kette: über 1,5 Zieldauern plus 2 s) oder antwortet mit Fehler | Bruch nach Abschnitt 2: neuer Abruf, Neuverbinden, nach 3 s ohne Nutzpaket Ersatzquelle, falls vorhanden. Nach 10 s Meldung am Gerät, Versuch läuft weiter. Nach 5 min endet der Versuch. |
 | Unverträglich | Format, das das Gerät nicht dekodiert; Quelle, die kein MPEG-TS und kein HLS liefert; verschlüsselt, mehrere Programme, Pakete zu 192 oder 204 Byte | Sender ist auf diesem Gerät als nicht verfügbar markiert oder im Assistenten abgewiesen. Kein Versuch beim Schauen. |
 
 ## 2. Ablauf bei einer Störung
 
-**Grundregel (R-02): Jeder Bruch beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf und
-bekommt einen warmen Start.** Der Server schreibt kein Paket um, setzt kein Kennzeichen im Strom und sendet
+**Grundregel (R-02): Jeder Bruch beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf. Bleibt
+der Inhalt gleich (langsamer Zuschauer), bekommt es einen warmen Start; nach neuem Inhalt (neue PMT, Wechsel
+der Quelle, Ersatzquelle) liegt kein gültiges Vollbild im Ring, und der Abruf wartet wie ein kalter Start auf
+das nächste** (LTV-024, Befund K-1 aus Stufe 0; die zwei Ziele stehen in `14` Abschnitt 1.1). Der Server schreibt kein Paket um, setzt kein Kennzeichen im Strom und sendet
 keine Leerpakete. Grund: Die Spieler verdauen Brüche mitten im Strom nicht verlässlich. Media3 liest nach
 der ersten PMT keine weitere und beachtet `discontinuity_indicator` nicht (Prüfung 1, am Bytecode von
 Media3 1.11.1 geprüft); im Browser bräuchte jeder Bruch ohnehin ein neues Aufsetzen. Ein neuer Abruf ist
 der eine Weg, der überall geht, und er ist so schnell wie ein Senderwechsel.
 
 Als Daten zählen TS-Pakete der PIDs des Programms. Leerpakete der Quelle (PID `0x1FFF`) zählen nicht.
+
+Für HLS-Ketten gilt in der Tabelle statt 2 s die Grenze 1,5 Zieldauern plus 2 s, weil Daten dort nur einmal
+je Zieldauer kommen (Festlegung des Koordinators, Fassung 3, Befund K-3 aus Stufe 0; `04` Abschnitt 4). Die
+übrigen Zeiten zählen ab dieser Grenze gleich weiter.
 
 | Zeit seit dem letzten Nutzpaket | Server | Gerät |
 |---|---|---|
@@ -32,7 +44,7 @@ Als Daten zählen TS-Pakete der PIDs des Programms. Leerpakete der Quelle (PID `
 | Daten wieder da | PAT, PMT und Schub ab dem Startbild an alle wartenden Abrufe | zeigt das Bild; keine Meldung |
 | 10 s ohne Bild | versucht weiter | Meldung «Sender im Moment nicht erreichbar», mit «Anderen Sender wählen»; die Senderliste bleibt bedienbar |
 | 15 s ohne ein Byte auf einem Abruf | | der Wächter im Gerät bricht den Abruf ab und stellt ihn sofort neu, auch wenn der Server ihn nur offen hält; der Spieler hängt nie |
-| 5 min `gestört` | beendet den Empfänger und gibt den Platz frei; wartende Abrufe enden mit `503 live_source_down` | bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder |
+| 5 min `gestört` | beendet den Empfänger und gibt den Platz frei. Wartende Abrufe haben ihren Kopf mit `200` schon bekommen; der Server beendet sie ohne Daten. Er merkt sich je Gerät, dessen Abruf er so beendet hat, ein einmaliges `503 live_source_down` für diesen Sender, höchstens 60 s lang (so lang wie der Nachlauf), und beantwortet dessen nächsten Abruf sofort damit (Befund K-2 aus Stufe 0) | stellt nach dem Ende sofort neu, bekommt `503`, bleibt bei der Meldung und stellt nicht mehr von selbst neu; ein Tastendruck versucht es wieder und startet den Sender neu |
 
 Dazu gilt:
 
@@ -42,6 +54,10 @@ Dazu gilt:
   demselben Empfänger bei.
 - Die 5 Minuten zählt der Server je Sender ab dem Wechsel auf `gestört`, nicht je Abruf. Ein neu gestellter
   Abruf setzt sie nicht zurück; erst ein Vollbild im Ring beendet die Störung.
+- Das einmalige `503` je Gerät, höchstens 60 s lang, ist eine Festlegung des Koordinators (Fassung 3, Befund
+  K-2 aus Stufe 0): Der sofortige neue Abruf des Geräts erfährt so den Zustand; der nächste Abruf, nach einem
+  Tastendruck, startet den Sender neu. Geräte, die nicht zuschauten, bekommen kein `503`, sondern einen
+  kalten Start. Die API ändert sich dafür nicht.
 - Ein gestörter Sender ohne wartenden Abruf endet nach dem Nachlauf von 60 s. Die Lücke zwischen dem
   abgebrochenen und dem neuen Abruf des Wächters liegt weit darunter.
 - Scheitert ein Abruf an Netz oder Server (kein `200`, Verbindung weg), stellt das Gerät ihn neu: sofort,
@@ -91,7 +107,7 @@ Gerät, damit die Ursache sichtbar ist.
 | HLS: Adresse mit abgelaufenem Token | Die Liste wird neu von der gespeicherten Einstiegsadresse geholt, nie von einer gemerkten Zwischenadresse. |
 | Anbieter weist eine Verbindung ab, obwohl der Zähler einen Platz frei hat | Der Server wartet die Karenz des Zugangs und versucht es einmal neu. Nach drei Abweisungen in zehn Minuten senkt er das wirksame Limit um 1, nie unter 1, bis zur nächsten erfolgreichen Abfrage von `user_info`, und meldet es in der Diagnose. |
 | Multicast: Beitritt ohne Daten | Nach 5 s `gestört`. Die Diagnose nennt die wahrscheinliche Ursache (Schnittstelle, Snooping, Rückwegprüfung). |
-| Sender startet, liefert aber nie ein Vollbild | Nach 5 s `gestört`; der Eintrag bekommt in der Diagnose das Kennzeichen «kein Vollbild erkannt». |
+| Sender startet, liefert aber nie ein Vollbild | Nach der Startfrist (Vollbildabstand plus 5 s, unbekannt 15 s; Befund K-4 aus Stufe 0, `04` Abschnitt 4) `gestört`; der Eintrag bekommt in der Diagnose das Kennzeichen «kein Vollbild erkannt». |
 | Vollbildabstand zu lang für den Ring | Der Sender hat kein Startbild: Jeder Einstieg wartet auf das nächste Vollbild. Diagnose und Assistent zeigen es (`04` Abschnitt 3.2). |
 | Alle Plätze belegt | `409 live_source_full` mit den laufenden Sendern dieses Zugangs (LTV-008). Keine Wiederholung von selbst. |
 | Eigener Wechsel bei vollem Zugang | Übergabe des Platzes, kein `409` (`04` Abschnitt 3.5). |

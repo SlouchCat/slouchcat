@@ -4,6 +4,11 @@
 Vorschläge für den Bau (Festlegung des Koordinators); verbindlich sind Inhalt und Zahl. Fassung 2 arbeitet
 die Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, R-03, R-09).
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-2 (`503` nach 5 Minuten), K-6 (Bildrate in der Senderliste), K-10 (Kennung der
+Sendung), K-11 (Verschiebung `tvg-shift` je Sender). «Festlegung des Koordinators (Fassung 3)» steht in `02`
+Abschnitt 4.4.
+
 ## 1. Grundsätze
 
 - Sender sind keine Titel. Die Tabellen `live_*` haben ein eigenes sqlc-Paket `store/liveq`; nur Pakete unter
@@ -26,7 +31,7 @@ Der alte Bau hatte 34 Tabellen und 121 Operationen. Dieses Modell hat 14 Tabelle
 | `live_entries` | 1 | ein Eintrag einer Quelle | `source_id`, `stable_key`, `name`, `group_name`, `tvg_id`, `logo_url_enc`, `locator_enc`, `transport` (`udp`, `rtp`, `http_ts`, `hls_chain`, `hls_pass`), `formats` (JSON aus der Prüfung), `present`, `missing_runs`, `merge_state` (`none`, `suggested`, `rejected`), `merge_channel_id` |
 | `live_allowed_targets` | 1 | freigegebene Ziele im Heimnetz, eine Zeile je Ziel | `source_id`, `proto` (`udp_mcast`, `http`), `cidr`, `port`, `confirmed_at` (leer: wartet auf Bestätigung) |
 | `live_groups` | 1 | Sendergruppe | `name`, `position` |
-| `live_channels` | 1 | ein Sender der Senderliste | `number`, `name`, `logo_ref`, `group_id`, `enabled`, `direct_override`; ab Stufe 2 `epg_ref`, `epg_match` (`id`, `name`, `manual`, `none`) |
+| `live_channels` | 1 | ein Sender der Senderliste | `number`, `name`, `logo_ref`, `group_id`, `enabled`, `direct_override`; ab Stufe 2 `epg_ref`, `epg_match` (`id`, `name`, `manual`, `none`), `epg_shift` (Verschiebung in Minuten aus `tvg-shift`) |
 | `live_channel_sources` | 1 | Quellen eines Senders in Reihenfolge | `channel_id`, `entry_id`, `rank` |
 | `live_profile_access` | 1 | Recht je Profil | `profile_id`, `enabled` |
 | `live_profile_state` | 1 | zuletzt gesehener Sender | `profile_id`, `last_channel_id` |
@@ -63,6 +68,12 @@ wartet auf eine laufende.
 **Löschen einer Quelle** beendet zuerst ihre Empfänger und entfernt dann ihre Einträge. Sender, die danach
 keine Quelle mehr haben, werden gelöscht, samt Favoriten. Die Verwaltung sieht vorher die Zahl.
 
+**Verschiebung des Programms** (`epg_shift`, Festlegung des Koordinators, Fassung 3, Befund K-11 aus
+Stufe 0): Der Wert kommt aus dem Eintrag der Senderliste, über den die Zuordnung läuft (`tvg-shift`; ohne
+Angabe 0). Die Programmdaten in `live-epg.db` bleiben unverschoben; der Server verschiebt Beginn und Ende
+erst beim Ausliefern je Sender. So gehen zwei Sender mit verschiedener Verschiebung am selben Sender der
+Programmquelle (`08` Abschnitt 5).
+
 **Zuletzt gesehener Sender** und verbrauchte Schauzeit schreibt der Server im Minutentakt seiner Prüfung
 und am Ende eines Stroms, nie im Abruf (`04` Abschnitt 6).
 
@@ -73,7 +84,7 @@ Datei `live-epg.db` neben der Hauptdatenbank, ab Stufe 2. Festlegung des Koordin
 | Tabelle | Inhalt |
 |---|---|
 | `epg_channels` | Sender einer Programmquelle: `epg_source_id`, `key` (XMLTV-`id`), Namen, Logo |
-| `epg_programmes` | Sendung: `epg_source_id`, `channel_key`, `start`, `stop` (UTC), `title`, `subtitle`, `description`, `lang`, `category` |
+| `epg_programmes` | Sendung: `id` (Kennung der Sendung, für `GET /live/programmes/{id}`; Befund K-10 aus Stufe 0), `epg_source_id`, `channel_key`, `start`, `stop` (UTC, unverschoben), `title`, `subtitle`, `description`, `lang`, `category`. Eine Sendung mit Texten in mehreren Sprachen hat eine Zeile je Sprache unter derselben `id` |
 
 Gründe: Die Daten werden zweimal täglich fast ganz ersetzt; in der Hauptdatei würden sie jede Sicherung
 vergrössern und beim Schreiben den übrigen Server bremsen. Geht die Datei verloren, baut der nächste Abruf
@@ -90,7 +101,7 @@ Alle Pfade unter dem Präfix der bestehenden API. JSON über den erzeugten stric
 
 | Operation | Stufe | Zweck |
 |---|---|---|
-| `GET /live/channels` | 1 | Senderliste des Profils: Sender, Gruppen, Kennzeichen «auf diesem Gerät spielbar», Weg (`ts`, `hls`, `direct`); ab Stufe 2 Favoriten und je Sender «Jetzt» und «Danach». Mit `ETag`. |
+| `GET /live/channels` | 1 | Senderliste des Profils: Sender, Gruppen, Kennzeichen «auf diesem Gerät spielbar», Weg (`ts`, `hls`, `direct`), Bildrate aus der Prüfung, wenn bekannt (für die Apps, die damit über das Behalten des Decoders entscheiden; Befund K-6 aus Stufe 0, `06` Abschnitt 2); ab Stufe 2 Favoriten und je Sender «Jetzt» und «Danach». Mit `ETag`. |
 | `PUT /live/capabilities` | 1 | das Gerät meldet seine Decoder; der Server merkt sie je Gerätesitzung |
 | `POST /live/warm` | 1 | Warmwunsch für einen Sender (Fokus, Öffnen); Antwort 204 |
 | `POST /live/timing` | 1 | Zeitmarken eines Wechsels für die Diagnose; nur Zahlen und Kennungen, höchstens 1 KiB; Antwort 204 |
@@ -115,7 +126,7 @@ nur im Körper von `409 live_source_full`, und die Tonspur merkt das Gerät (`11
 | `409 live_source_full` | alle Plätze belegt; der Körper nennt die laufenden Sender dieses Zugangs aus den erlaubten Gruppen | nein |
 | `409 live_unplayable` | das Gerät kann das Format nicht | nein |
 | `409 sandbox` | Testbetrieb: Empfang für diesen Zugang gesperrt (`11` S-50) | nein |
-| `503 live_source_down` | Quelle seit 5 Minuten gestört | nein; erst auf Tastendruck |
+| `503 live_source_down` | Quelle seit 5 Minuten gestört. Ein wartender Abruf hat seinen Kopf mit `200` schon; ihn beendet der Server ohne Daten, und erst der nächste Abruf des Geräts bekommt `503` (Befund K-2 aus Stufe 0, `12` Abschnitt 2) | nein; erst auf Tastendruck |
 
 `404` wird vor allen anderen geprüft. Nach Beginn des Stroms gibt es keinen Statuscode mehr: Endet die
 Antwort, stellt das Gerät sofort einen neuen Abruf (`12` Abschnitt 2).

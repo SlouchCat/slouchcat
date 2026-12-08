@@ -6,6 +6,10 @@ Fassung 2 arbeitet die drei unabhängigen Prüfungen ein (`anhang/pruefung-4-ums
 Beschreibung; Mockups entstehen nach der Freigabe des Konzepts. «Festlegung des Koordinators» heisst: nicht
 von Marco entschieden, steht zur Bestätigung an. Alle Texte in Anführungszeichen sind Entwürfe.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-15 (eigener Name für unterwegs, LTV-024 Punkt 4) und K-16 (Reihenfolge der
+Compose-Dateien). «Festlegung des Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
+
 ## 1. Regeln für alle Seiten
 
 - Abschnitte zugeklappt, guter Kontrast, ein Formular je Seite (Marcos Gestaltungsregeln).
@@ -107,7 +111,7 @@ Prüfung 5.
 
 | Lage | Farbe | Meldung | Lösung, die der Assistent zeigt |
 |---|---|---|---|
-| Host-Netz fehlt | Rot | «Diese Liste enthält Multicast-Sender. Slouchcat kann sie in der jetzigen Aufstellung nicht empfangen.» | Die Zeilen für `.env`, der eine Befehl zum Neustart, Knopf «Kopieren»; danach «Erneut prüfen». Davor die Folge (`11` S-51, `07` Abschnitt 6.1): die Liste der Karten, auf denen Slouchcat danach erreichbar ist, mit Warnung bei einer Karte ohne Standard-Route ins Heimnetz. Andere Sender der Liste bleiben nutzbar. |
+| Host-Netz fehlt | Rot | «Diese Liste enthält Multicast-Sender. Slouchcat kann sie in der jetzigen Aufstellung nicht empfangen.» | Die Zeilen für `.env`, der eine Befehl zum Neustart, Knopf «Kopieren»; danach «Erneut prüfen». In der Zeile `COMPOSE_FILE` steht der Host-Netz-Zusatz nach dem Updater-Zusatz, als letzte Datei (Befund K-16 aus Stufe 0, `07` Abschnitt 6.1). Davor die Folge (`11` S-51, `07` Abschnitt 6.1): die Liste der Karten, auf denen Slouchcat danach erreichbar ist, mit Warnung bei einer Karte ohne Standard-Route ins Heimnetz. Andere Sender der Liste bleiben nutzbar. |
 | Kein Strom auf einer Karte | Rot | «Beitritt gelungen, aber auf keiner Netzwerkkarte kommen Daten an.» | Geprüfte Karten und Gruppen; Ursachen der Reihe nach: IPTV-VLAN, IGMP-Proxy am Router, `rp_filter` bei mehreren Karten (`07` Abschnitt 6.4) |
 | Strom reisst nach Minuten ab | Gelb | «Der Empfang brach nach 4 Minuten ab. Das deutet auf IGMP-Snooping ohne Abfrager.» | Befehl für den Host (Proxmox-Bridge); die Quelle bleibt gespeichert und zeigt den Hinweis, bis eine Prüfung 6 Minuten hält |
 | Zugang voll | Gelb | «Alle Plätze dieses Zugangs sind belegt. Bild und Ton wurden nicht geprüft.» | «Erneut prüfen», sobald ein Platz frei ist; die laufenden Sender stehen dabei. Speichern geht trotzdem. |
@@ -136,6 +140,11 @@ Die Meldungen nennen Host und Zahl, nie die ganze Adresse und nie Zugangsdaten (
 - **Geteilter Zugang:** Hat die Quelle Zugangsdaten, zeigt Schritt 4 vor dem Speichern einmal den Hinweis:
   «Slouchcat teilt diesen Zugang nur unter den Profilen dieser Installation und überschreitet das Limit nie.
   Ob dein Vertrag mit dem Anbieter mehrere Zuschauer erlaubt, liegt bei dir.» (`11` Abschnitt 3.)
+- **Von unterwegs** (LTV-024 Punkt 4, Befund K-15 aus Stufe 0; `07` Abschnitt 7, `11` S-54): Am Ende des
+  Assistenten ein Hinweis, zugeklappt: Live-TV von unterwegs braucht einen eigenen Namen ohne den Proxy eines
+  Inhaltsverteilers. Er nennt die drei Folgen: Die Adresse des Anschlusses wird sichtbar; der Name braucht ein
+  eigenes Zertifikat; im Heimnetz braucht er einen Eintrag im eigenen DNS, wenn der Router kein NAT-Loopback
+  kann. Dazu ein Verweis auf die Anleitung. Der Assistent richtet den Namen nicht selbst ein.
 - **Testbild:** Der Assistent wählt einen Sender, den der Browser der Verwaltung spielen kann. Gibt es
   keinen, zeigt er statt des Bilds die Tatsachen des Empfangs: Bitrate, Formate, Zeit bis zum ersten Vollbild.
 - **«Erweitert»** ist in jedem Schritt zugeklappt erreichbar: Limit, Weg (Server oder «Direkt»), Warmhalten,
@@ -229,6 +238,8 @@ Live-Minuten zählen darauf (`11` S-25); die Seite zeigt es nur an, eingestellt 
 **Einstellungen.** Ein Formular: Hauptschalter «Live-TV» (aus: der Bereich verschwindet auf allen Geräten,
 Empfänger enden); zugeklappt «Obergrenzen» mit «Warm gehaltene Sender» (12), «Gleichzeitig empfangene
 Sender» (32) und «Speicher für Live-TV» (512 MB). Beim ersten Einschalten ohne Quelle führt die Seite in den Assistenten.
+Unter dem Hauptschalter derselbe Hinweis «Von unterwegs» wie im Assistenten (Abschnitt 2.4, Befund K-15 aus
+Stufe 0), zugeklappt.
 
 **Diagnose (F-6).** Eine Seite, die sich selbst auffrischt; Inhalt nach `12` Abschnitt 5. Je Sender der
 Zustand (kalt, warm, läuft), Quelle, Bitrate, Paketfehler, Zuschauer; je Zugang die Plätze und die Geräte,

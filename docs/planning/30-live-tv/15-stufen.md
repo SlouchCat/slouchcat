@@ -4,6 +4,10 @@
 `14-messung-test-abnahme.md`, Konzept 29 (`docs/dev/UMGEBUNGEN.md`). Fassung 2 arbeitet die drei
 unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01 bis R-15; `11` Fassung 2).
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024), hier in Abschnitt 5: K-15 (Anleitung für den eigenen Namen), K-16 bis K-19
+(Host-Netz-Zusatz, `Caddyfile`), K-24 (ADR zum eigenen Bau `avdec.wasm`), K-25 (was der Updater ersetzt).
+
 Gebaut wird erst, wenn Marco das ganze Konzept ausdrücklich freigegeben hat (V-20). Bis dahin bleibt
 Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026. Stufe 0 ist seit dem 8. Dezember 2026
 geschlossen, ohne erfüllte Abnahme und ohne Freigabe der endgültigen Ziele (LTV-024); Stufe 1 beginnt.
@@ -199,14 +203,16 @@ Mit dem Bau, in der Stufe, die es braucht:
 | Wo | Änderung | Stufe |
 |---|---|---|
 | `docs/adr/` | ADR «FFmpeg-Tondecoder in den Android-Apps»: Decoderliste, Bauweise, Fassung und SHA-256, Pflege (`11` S-60) | 1 |
-| `docs/adr/` | ADR «WASM-Tondecoder im Browser»: Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker (`11` S-61) | 1 |
-| ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js | 1 |
+| `docs/adr/` | ADR «WASM-Tondecoder im Browser»: eigener Bau `avdec.wasm` aus FFmpeg (MP2, AC-3, E-AC-3; LGPL 2.1 oder später) als eigene, austauschbare Datei, Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker; fertige Pakete nur für die Messung (`11` S-61, Befund K-24 aus Stufe 0) | 1 |
+| ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js: eigener Umpacker, weil mpegts.js in Stufe 0 nicht hielt (A-08) | 1 |
 | ADR 0057 (Testbetrieb), Nachtrag | Empfang belegt Plätze beim Anbieter und gilt deshalb nicht als «liest nur»; Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` für die Vorführung auf dev und die Abnahme eines Kandidaten auf test, nie aus Datenbank oder Verwaltung (`11` S-50) | 1 |
 | `CLAUDE.md` Regel 2, `depguard` | Tabellen `live_*` und ihr sqlc-Paket nur unter `internal/live`; `live` fragt `items`, `media_files`, `tracks` nie ab | 1 |
 | `CLAUDE.md` Regel 10, `internal/logging` | Schwärzung nach `11` S-03: neue Schlüsselnamen in Liste und Test; dazu Maskierung in Werten, gleich unter welchem Schlüssel (Abfrageteile mit Benutzer und Passwort, Benutzerteil einer Adresse, Xtream-Pfade); Test mit einer Xtream-Adresse unter neutralem Namen und als Fehlertext. Antworten von Quellen und M3U-Zeilen nie ins Log | 1 |
 | `CLAUDE.md` Regel 13, `server/internal/sandboxguard/sites.txt` | Empfänger für Quellen mit Zugangsdaten oder Limit, Warmhalten, Stichprobe und Testbild: «gesperrt» mit `TestSandboxLiveLimitedSourceBlocked`. Abruf von Listen und Programmdaten: «liest nur». Multicast und Quellen ohne Zugangsdaten: «liest nur», begründet | 1 |
 | `CLAUDE.md` Regel 8 | der Steuerkreuz-Test der TV-App steht als Pflicht je Seite in der Regel (heute nur in Konzept 26) | 1 |
-| `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz. Der Server verweigert den Start in der unsicheren Kombination | 1 |
+| `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`, `admin off` und `default_bind` auf der Heimnetz-Adresse (Befund K-18 aus Stufe 0); Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz; er ersetzt `compose.yaml` und `compose.updater.yaml` mit Sicherung (Befund K-25 aus Stufe 0). Der Zusatz steht in `COMPOSE_FILE` nach dem Updater-Zusatz (Befund K-16 aus Stufe 0). Der Server verweigert den Start in der unsicheren Kombination | 1 |
+| `deploy/Caddyfile`, Manifest des Updaters | Platzhalter für das Ziel von Caddy in der offiziellen `Caddyfile`, den der Host-Netz-Zusatz setzt; die `Caddyfile` ins Manifest des Updaters (Befund K-17 aus Stufe 0, `07` Abschnitt 6.1) | 1 |
+| `docs/INSTALLATION.md` | Host-Netz-Zusatz mit der Reihenfolge in `COMPOSE_FILE` (Befund K-16 aus Stufe 0); Live-TV von unterwegs über einen eigenen Namen ohne den Proxy eines Inhaltsverteilers, mit den Folgen: sichtbare Adresse des Anschlusses, eigenes Zertifikat, Eintrag im eigenen DNS ohne NAT-Loopback (LTV-024, Befund K-15 aus Stufe 0, `11` S-54) | 1 |
 | `docs/dev/UMGEBUNGEN.md` | Abschnitt «Live-TV auf test und dev»: Empfang für Zugänge gesperrt, Schalter für die Vorführung auf dev und die Abnahme auf test | 1 |
 | `docs/dev/VERTRAEGLICHKEIT.md`, `task server:freeze:x-clients` | neue Operationen der Apps aufnehmen; Stand nach dem Tag einfrieren | 1 bis 4 |
 | `docs/dev/SETUP.md`, `android/` | Bauschritt für den FFmpeg-Tondecoder (NDK) | 1 |
