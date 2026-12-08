@@ -10,8 +10,9 @@ Obergrenze des Vorrats), K-22 (Ziel für den kalten Tonstart mit WASM-Ton); dazu
 AK-1-27. «Festlegung des Koordinators (Fassung 3)» steht in `02` Abschnitt 4.4.
 
 Alle Zahlen in Abschnitt 1 sind **vorläufig**. Stufe 0 ist am 8. Dezember 2026 ohne erfüllte Abnahme
-geschlossen (LTV-024, Bericht `docs/perf/live-tv-stufe-0.md`). Die vorläufigen Ziele gelten weiter als
-Bauziele; endgültig bestätigt Marco sie mit der Messung an den echten Geräten bei der Abnahme von Stufe 1.
+geschlossen (LTV-024, Bericht `docs/perf/live-tv-stufe-0.md`). Die vorläufigen Ziele gelten weiter (LTV-024
+Punkt 3), als Bauziele; endgültig bestätigt Marco sie mit der Messung an den echten Geräten bei der Abnahme
+von Stufe 1 (Lesart des Koordinators aus LTV-024, nicht Marcos Wortlaut).
 Vorher gilt keine Zahl als zugesagt.
 
 ## 1. Ziele in Zahlen
@@ -239,7 +240,7 @@ Eine Stufe ist abgenommen, wenn alle ihre Kriterien erfüllt sind und Marco sie 
 | AK-0-5 | `docs/perf/live-tv-stufe-0.md` liegt vor; Marco hat die endgültigen Ziele samt Zielvorrat freigegeben. |
 | AK-0-6 | Der Wegwerf-Zweig ist nicht gemergt. |
 
-**Stand (LTV-024, 8. Dezember 2026):** AK-0-1 bis AK-0-5 sind nicht erfüllt und von Marco erlassen; AK-0-6
+**Stand (LTV-024, 8. Dezember 2026):** AK-0-1 bis AK-0-5 sind nicht erfüllt und damit erlassen (Lesart des Koordinators aus LTV-024, nicht Marcos Wortlaut); AK-0-6
 ist erfüllt. Stufe 0 ist damit geschlossen. Was die erlassenen Kriterien verlangten, steht jetzt unter
 Stufe 1 im Block «Aus Stufe 0 verschoben (LTV-024)».
 
@@ -286,10 +287,10 @@ wird (`15` Stufe 1). Neue Zielzahlen entstehen hier nicht.
 | AK-1-25 | **Apps an TV-Box und Handy:** erstes Bild warm und kalt (A-01), Ton nach Bild (A-02), Neuabruf nach einem Bruch (A-04), Decoder behalten mit den Hardware-Decodern der Geräte und zwischen 50p und 25i (A-05), Zeilensprung und MPEG-2-Bild am Handy und an der TV-Box (A-13), FFmpeg-Zusatz auf ARM gebaut und gespielt (A-14). | A-01, A-02, A-04, A-05, A-13, A-14 |
 | AK-1-26 | **Vierstundenlauf an TV-Box und Handy,** je an einem Multicast- und einem Xtream-Sender; Zielvorrat 0,5, 1,0 und 1,5 s an den Geräten; Verlauf von Vorrat und Tempo, Abweichung der Uhren in ppm, Unterbrechungen. Daraus folgt der Zielvorrat, den Marco bestätigt. | AK-0-3; A-03 |
 | AK-1-27 | **Tondurchleitung an einen Verstärker** an der TV-Box, als Teil des Vierstundenlaufs: wie oft das Gerät anhält oder neu abruft (B-18). Dabei ein Sender mit langem Vollbildabstand: Offen ist, ob der neue Abruf bei Zielvorrat plus 2 s wieder über der Grenze beginnt und das Gerät immer neu abruft (`06` Abschnitt 6, `02` Abschnitt 4.3). | A-25 |
-| AK-1-28 | **Browser Chrome, Firefox und Safari:** Wechsel warm und kalt (A-07), auch an echten Sendern mit offenen Bildgruppen (Befund K-21 aus Stufe 0); dieselbe `SourceBuffer` gegen neue `MediaSource` (A-06); Tonformate über MSE in Safari und Edge (A-10); `ManagedMediaSource` auf dem iPhone, auch als installierte PWA (A-11); OPFS in Safari (A-12); schnelles Durchschalten über WLAN und an Geräten (A-17); vier Stunden je Browser (A-03), dabei die Stufe im Vorrat in Chromium mit Ton über MSE und der Speicherzuwachs in Firefox geklärt. | A-03, A-06, A-07, A-10, A-11, A-12, A-17 |
+| AK-1-28 | **Browser Chrome, Firefox und Safari:** Wechsel warm und kalt (A-07), auch an echten Sendern mit offenen Bildgruppen (Befund K-21 aus Stufe 0); dieselbe `SourceBuffer` gegen neue `MediaSource` (A-06); Tonformate über MSE in Safari und Edge (A-10); `ManagedMediaSource` auf dem iPhone, auch als installierte PWA (A-11); OPFS in Safari (A-12); schnelles Durchschalten über WLAN und an Geräten (A-17), dazu Chrome auf dem Handy (A-07); vier Stunden je Browser (A-03), dabei die Stufe im Vorrat in Chromium mit Ton über MSE und der Speicherzuwachs in Firefox geklärt. | A-03, A-06, A-07, A-10, A-11, A-12, A-17 |
 | AK-1-29 | **Firefox mit WASM-Ton:** Zuerst wird geklärt, ob die Wegwerf-Seite falsch gemessen hat. Dann Gleichlauf über 30 Minuten und kalter Tonstart im Produkt. Hält der Gleichlauf im Produkt nicht, geht die Frage zu LTV-007 an Marco. | A-09 (Firefox); Bericht Abschnitt 10, Punkt 5 |
 | AK-1-30 | **WASM-Ton im Übrigen:** Grösse und CPU-Last am Handy, Hörprobe bei 2 % Tempo, kalter Tonstart mit dem Ziel höchstens 1,1 s (Abschnitt 1.1; offen, ob ein Start ohne Unterbrechung am Anfang den warmen Wert erreicht; Befund K-22 aus Stufe 0), Gleichlauf mit `video.playbackRate` insgesamt zwischen 0,98 und 1,02 (Befund K-23 aus Stufe 0), AC-3 und E-AC-3 aus `avdec` gegen natives FFmpeg geprüft. | A-09 |
-| AK-1-31 | **Server an echten Quellen:** Vollbild-Erkennung an Marcos Strömen gegen `ffprobe` (A-15); HLS-Kette an echten HLS-Quellen samt AES-128 und Wahl der Variante (A-16); Speicher des Servers mit 12 warmen und 6 laufenden Sendern, RSS gegen die Summe der Ringe (A-21, Befund K-5 aus Stufe 0). | A-15, A-16, A-21 |
+| AK-1-31 | **Server an echten Quellen:** Vollbild-Erkennung an Marcos Strömen gegen `ffprobe` (A-15); HLS-Kette an echten HLS-Quellen samt AES-128 und Wahl der Variante (A-16); Speicher des Servers mit 12 warmen und 6 laufenden Sendern, RSS gegen die Summe der Ringe (A-21, Befund K-5 aus Stufe 0); Überlauf der Zeitstempel nach 33 Bit im Dauerlauf oder mit dem TS-Erzeuger aus NA-040 (Bericht Abschnitt 9). | A-15, A-16, A-21 |
 | AK-1-32 | **Host-Netz und Multicast auf dev:** Zusatz nach `11` S-51 auf dev, Prüfung von einem zweiten Gerät, echte Ports, ein Update durchgespielt (A-18); Beitritt, 12 Gruppen über 10 Minuten, kein Abriss nach 5 Minuten (A-24); Empfangspuffer, Snooping und Ursachen aus `07` Abschnitt 6.4 erkennbar (A-27). | A-18, A-24, A-27 |
 | AK-1-33 | **Anbieter:** ob `player_api.php` und `xmltv.php` beim Anbieter als Verbindung zählen (A-20). Rate und Karenz am echten Zugang (A-19) nur mit Marcos Wort und in kleinen Schritten; ohne sein Wort gelten die Vorgaben aus `04` Abschnitt 3.5, und das Kriterium nennt das. | A-19, A-20 |
 | AK-1-34 | **Weg von unterwegs** über den eigenen Namen ohne Proxy (Befund K-15 aus Stufe 0): Wechsel, Start und Dauerlauf über die öffentliche Adresse gemessen. | A-23 |

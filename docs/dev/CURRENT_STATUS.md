@@ -8,8 +8,9 @@ den Tests nicht einfach überspringen?», und nach der Darlegung, was ungemessen
 zu Frage 39 im Entscheidungsprotokoll.
 
 - **Stufe 0 ist geschlossen** mit dem Stand des zweiten Nachtrags vom 7. Dezember
-  (`docs/perf/live-tv-stufe-0.md`, Messwerte unverändert). AK-0-1 bis AK-0-5 sind nicht erfüllt, Marco
-  verzichtet auf sie. LTV-019 ändert sich in einem Punkt: Die endgültigen Ziele bestätigt Marco bei der
+  (`docs/perf/live-tv-stufe-0.md`, Messwerte unverändert). AK-0-1 bis AK-0-5 sind nicht erfüllt und gelten
+  damit als erlassen (Lesart des Koordinators). LTV-019 ändert sich in einem Punkt (Lesart des Koordinators
+  aus LTV-024 Punkt 3): Die endgültigen Ziele bestätigt Marco bei der
   Abnahme von Stufe 1, nicht mehr nach Stufe 0. Bis dahin gelten die vorläufigen Ziele als Bauziele.
 - **Die offenen Messungen** stehen als AK-1-23 bis AK-1-34 in `14-messung-test-abnahme.md` Abschnitt 6
   (Stufe 1, «Aus Stufe 0 verschoben»), die Programmdaten als AK-2-9. Hält eine Annahme dort nicht, geht der

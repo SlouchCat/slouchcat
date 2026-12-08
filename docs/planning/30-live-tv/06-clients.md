@@ -91,12 +91,14 @@ Abweichung der beiden Uhren leer oder voll. Weder Media3 (fortlaufender Strom oh
   Stufe 1 an echten Geräten zu messen): Unterhalb der Obergrenze springt das Gerät nicht; es regelt mit Tempo
   bis 1,02. Nach dem Wechsel auf einen Sender mit langem Vollbildabstand liegt der Zuschauer deshalb einige
   Minuten weiter hinter Live, bei 8 s Vollbildabstand rund 6 Minuten bis zum Zielvorrat (in Kauf genommen).
-  Jeder Sprung landete wieder auf einem Vollbild und brächte den Vorrat nicht näher ans Ziel.
+  Ein Sprung kann nur auf einem Vollbild landen und brächte den Vorrat bei langem Vollbildabstand nicht
+  näher ans Ziel.
 - **Obergrenze** (Festlegung des Koordinators, Fassung 3, Befund K-26 aus Stufe 0; bei der Abnahme von
   Stufe 1 an echten Geräten zu messen): Im Live-Betrieb gilt für den Vorrat (Band plus Puffer des Spielers)
   die Obergrenze Zielvorrat plus 15 s. Darüber stellt das Gerät einen neuen Abruf am Kopf, zählt das als
   Unterbrechung und meldet es. Die Grenze gilt nicht bei Pause und Zeitversatz (Stufe 3). 15 s liegt über
-  dem grössten Startvorrat (Vollbildabstand 8 s plus 0,5 s), damit ein neuer Abruf nicht sofort wieder über
+  dem grössten erwarteten Startvorrat (Vollbildabstand bis 10 s nach `05` Abschnitt 1, plus 0,5 s; am Aufbau
+  gemessen bis 8 s), damit ein neuer Abruf nicht sofort wieder über
   der Grenze liegt. Sie fängt ein Gerät, das selbst mit 1,02 zu langsam spielt (`05` Abschnitt 5).
 - **Leerer Vorrat:** Der Spieler hält an und läuft weiter, sobald der halbe Zielvorrat da ist. Das Gerät
   zählt es als Unterbrechung (`14` Abschnitt 2).
@@ -225,13 +227,16 @@ lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein
 - **Gleichlauf und Tempo, eine Schleife:** Alle 250 ms rechnet eine Regelschleife zwei Dinge. (1) Aus dem
   Vorrat das Zieltempo zwischen 0,98 und 1,02 (Abschnitt 1.3); es gilt für den Ton über
   `AudioBufferSourceNode.playbackRate`. (2) Aus dem Abstand zwischen Tonstelle und Bildstelle das Tempo des
-  Bildes: `video.playbackRate` ist das Zieltempo, um höchstens weitere 2 % verstellt, bis das Bild beim Ton
-  ist. Der Ton führt, das Bild folgt. Über 250 ms Abstand: hartes Neuausrichten mit kurzem Ausblenden. Ziel:
+  Bildes: `video.playbackRate` ist das Zieltempo, um höchstens weitere 2 % verstellt, insgesamt aber nur
+  zwischen 0,98 und 1,02 (siehe unten), bis das Bild beim Ton ist. Der Ton führt, das Bild folgt. Über 250 ms Abstand: hartes Neuausrichten mit kurzem Ausblenden. Ziel:
   Abstand unter 40 ms. *Festlegung des Koordinators (Fassung 3, Befund K-23 aus Stufe 0; bei der Abnahme von
   Stufe 1 zu messen):* `video.playbackRate` bleibt insgesamt zwischen 0,98 und 1,02, Zieltempo und
   Verstellung für den Gleichlauf zusammen. Reicht das nicht, greift das harte Neuausrichten ab 250 ms
   Abstand. B-1 bleibt damit unverändert. Grund: Zieltempo und Verstellung ergaben zusammen 0,96 bis 1,04;
-  Firefox sank im Dauerlauf bis 0,964.
+  Firefox sank im Dauerlauf bis 0,964. *Festlegung des Koordinators:* Die Tonhöhe ändert sich dabei um
+  höchstens 2 %; ob das hörbar ist, prüft die Abnahme von Stufe 1 (AK-1-30). Sonst dehnt der Decoder den Ton
+  ohne Änderung der Tonhöhe, wie es das Vorbild tut. `video.currentTime` ist nur eine Näherung (belegt); wo
+  vorhanden, liefert `requestVideoFrameCallback` die genauere Bildzeit.
 - **Kalter Start mit WASM-Ton** (Festlegung des Koordinators, Fassung 3, Befund K-22 aus Stufe 0; bei der
   Abnahme von Stufe 1 zu messen). Zwei Regeln: (1) Die Bildstelle zählt nicht weiter, während das Bild steht.
   (2) Der Ton wartet mit dem Bild: Steht das Bild, steht auch der Ton, und er wird erst nach dem ersten neuen
@@ -239,10 +244,7 @@ lauffähig ohne HTTPS (belegt). Für AC-3 über WASM neben MSE-Bild gibt es kein
   (gemessen in Chromium mit beiden Regeln: 0,81 bis 1,05 s, in 60 von 60 Starts, ohne Neuausrichtung). NA-002
   (0,2 s) gilt weiter für die übrigen Fälle; der Bericht belegt es am Aufbau für den warmen Wechsel (Apps am
   Emulator, Browser mit Ton über MSE und über WASM). Offen und in Stufe 1 zu messen: ob ein kalter Start
-  ohne Unterbrechung am Anfang den warmen Wert erreicht (AK-1-30). *Festlegung des Koordinators:* Die Tonhöhe ändert sich dabei um höchstens 2 %; ob das
-  hörbar ist, prüft Stufe 0. Sonst dehnt der Decoder den Ton ohne Änderung der Tonhöhe, wie es das Vorbild
-  tut. `video.currentTime` ist nur eine Näherung (belegt); wo vorhanden, liefert
-  `requestVideoFrameCallback` die genauere Bildzeit.
+  ohne Unterbrechung am Anfang den warmen Wert erreicht (AK-1-30).
 
 - **Start:** Der `AudioContext` entsteht mit der Bedienung, die Live-TV öffnet. Browser verlangen dafür eine
   Handlung des Nutzers.

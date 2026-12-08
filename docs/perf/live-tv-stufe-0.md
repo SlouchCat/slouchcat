@@ -15,10 +15,10 @@ Stufe 0 ist mit diesem Stand am 8. Dezember 2026 auf Marcos Wort geschlossen (LT
 > AK-0-5 sind **nicht** erfüllt (Abschnitt 9). Das Tor nach Stufe 0 (LTV-019) bleibt zu.
 
 > **Abschluss vom 8. Dezember 2026 (LTV-024):** Marco hat Stufe 0 mit dem Stand dieses Berichts (zweiter
-> Nachtrag vom 7. Dezember) geschlossen: «Ja, überspringen». AK-0-1 bis AK-0-5 bleiben unerfüllt; Marco
-> verzichtet auf sie. Die offenen Messungen wandern in die Abnahme von Stufe 1 (`14` Abschnitt 6, Stufe 1,
-> «Aus Stufe 0 verschoben (LTV-024)»), die vorläufigen Ziele gelten als Bauziele und werden dort endgültig
-> bestätigt, und die Befunde K-1 bis K-26 (Abschnitt 8) gehen in Fassung 3 des Konzepts. Der Satz oben
+> Nachtrag vom 7. Dezember) geschlossen: «Ja, überspringen». AK-0-1 bis AK-0-5 bleiben unerfüllt und gelten
+> damit als erlassen (Lesart des Koordinators). Die offenen Messungen wandern in die Abnahme von Stufe 1 (`14` Abschnitt 6, Stufe 1,
+> «Aus Stufe 0 verschoben (LTV-024)»), die vorläufigen Ziele gelten weiter (als Bauziele, die dort endgültig
+> bestätigt werden: Lesart des Koordinators), und die Befunde K-1 bis K-26 (Abschnitt 8) gehen in Fassung 3 des Konzepts. Der Satz oben
 > «Das Tor nach Stufe 0 (LTV-019) bleibt zu» gilt damit nur bis zum 7. Dezember. Alle Messwerte dieses
 > Berichts bleiben unverändert stehen; sie belegen weiter nur die Logik der Kette, nicht ihr Verhalten an
 > echten Sendern und Geräten.

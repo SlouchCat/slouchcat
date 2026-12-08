@@ -15,7 +15,7 @@ Jede Anforderung ist ein prüfbarer Satz. Die Spalte «Grundlage» nennt den Ent
 «04 3.3» heisst: `04-architektur.md`, Abschnitt 3.3. «R-02» heisst: Beschluss R-02 in
 `anhang/pruefung-4-umsetzung.md`; «S-16» heisst: Massnahme S-16 in `11-sicherheit-und-rechte.md`. Zahlen
 ohne Messung sind Schätzungen und stehen unter dem Vorbehalt von Stufe 0 (LTV-019); seit LTV-024 gelten
-sie als Bauziele und werden bei der Abnahme von Stufe 1 bestätigt. Was Marco nicht
+sie als Bauziele und werden bei der Abnahme von Stufe 1 bestätigt (Lesart des Koordinators aus LTV-024, nicht Marcos Wortlaut). Was Marco nicht
 entschieden hat, trägt «Festlegung des Koordinators»; das gilt für jede Anforderung, deren Grundlage ein
 Beschluss R oder eine Massnahme S ist, bis Marco sie bestätigt (`02` Abschnitt 4). Nummern aus Fassung 1
 sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-104, NA-029 bis NA-043).
@@ -94,7 +94,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 | FA-041 | Das Gerät meldet nach jedem ersten Bild die Zeitmarken t0 bis t4 an den Server. Ob der Sender warm war, merkt der Server selbst zur Zeitmarke. | LTV-019, 05 7, S-26 |
 | FA-095 | Warmwünsche für Multicast wirken sofort. Warmwünsche für HTTP-Quellen wirken erst, wenn der Zuschauer 500 ms auf dem Sender oder dem Fokus bleibt. Je Zugang öffnet der Server höchstens zwei neue Verbindungen je Sekunde; weitere Wünsche warten, der neueste zuerst, überholte entfallen. Der Abruf eines Zuschauers wartet nie. | R-08, 04 3.5 |
 | FA-096 | Muss ein warmer Empfänger weichen, dann der älteste Wunsch des Zuschauers mit den meisten warmen Sendern. | R-08 |
-| FA-097 | Jedes Gerät hält einen Zielvorrat vor der Abspielstelle (Kandidat 1,0 s; die Abnahme von Stufe 1 misst ihn je Gerät und Quellenart). Eine Regelschleife im Gerät hält ihn mit einem Abspieltempo zwischen 0,98 und 1,02 und gleicht so die Abweichung zwischen der Uhr des Senders und der Uhr des Geräts aus. Unterhalb der Obergrenze springt das Gerät nicht; ein grosser Startvorrat baut sich mit Tempo bis 1,02 ab (Befund K-8 aus Stufe 0). Im Live-Betrieb ist der Vorrat auf Zielvorrat plus 15 s begrenzt; darüber stellt das Gerät einen neuen Abruf am Kopf, zählt es als Unterbrechung und meldet es; nicht bei Pause und Zeitversatz (Befund K-26 aus Stufe 0). | R-01, 05 5, 06 1.3 |
+| FA-097 | Jedes Gerät hält einen Zielvorrat vor der Abspielstelle (Kandidat 1,0 s; die Abnahme von Stufe 1 misst ihn je Gerät und Quellenart). Eine Regelschleife im Gerät hält ihn mit einem Abspieltempo zwischen 0,98 und 1,02 und gleicht so die Abweichung zwischen der Uhr des Senders und der Uhr des Geräts aus. Unterhalb der Obergrenze springt das Gerät nicht; ein grosser Startvorrat baut sich mit Tempo bis 1,02 ab (Befund K-8 aus Stufe 0). Im Live-Betrieb ist der Vorrat auf Zielvorrat plus 15 s begrenzt; darüber stellt das Gerät einen neuen Abruf am Kopf, zählt es als Unterbrechung und meldet es; nicht bei Pause und Zeitversatz (Befund K-26 aus Stufe 0). | R-01, 05 5, 06 1.3; Kein Sprung und Obergrenze: Festlegung des Koordinators (`02` 4.4, Befunde K-8 und K-26 aus Stufe 0) |
 | FA-098 | «Live» löst einen neuen Abruf aus und beginnt am dann neuesten Startbild. | 05 5, R-01 |
 
 ### 1.4 Pause
@@ -177,7 +177,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 | Nr. | Anforderung | Grundlage |
 |---|---|---|
 | NA-001 | Warmer Sender im Heimnetz: Bild nach 0,3 s im Median, 95 % unter 0,5 s, an allen drei Geräten (vorläufig). | LTV-019, LTV-002 |
-| NA-002 | Der Ton folgt dem ersten Bild nach höchstens 0,2 s (vorläufig). Ausnahme: kalter Start mit WASM-Ton im Browser, dort höchstens 1,1 s (vorläufig, Befund K-22 aus Stufe 0, `06` Abschnitt 3.1). | LTV-019, LTV-024 |
+| NA-002 | Der Ton folgt dem ersten Bild nach höchstens 0,2 s (vorläufig). Ausnahme: kalter Start mit WASM-Ton im Browser, dort höchstens 1,1 s (vorläufig; Festlegung des Koordinators, Fassung 3, Befund K-22 aus Stufe 0, bei der Abnahme von Stufe 1 an echten Geräten zu messen; `06` Abschnitt 3.1). | LTV-019; Ausnahme: Festlegung des Koordinators (`02` 4.4) |
 | NA-003 | Kalter Sender: höchstens 0,3 s langsamer als VLC am selben Sender und Gerät (vorläufig). An Zugängen mit Limit heisst das Ziel «VLC plus gemessene Karenz des Anbieters». | LTV-019, V-18, R-03 |
 | NA-004 | Der Abruf eines Stroms ist ein einziges `GET`; er schreibt nie in die Datenbank und liest höchstens einmal. Den zuletzt gesehenen Sender schreibt der Server im Minutentakt und am Ende eines Stroms. | 04 1, 04 6, R-09 |
 | NA-005 | Der Import von 10 000 Einträgen dauert unter 5 s (Schätzung; der alte Bau mass 0,6 s). Gemessen wird mit einem Go-Benchmark an einer erzeugten Liste, in der CI. | V-15, R-11 (B4) |
@@ -200,7 +200,7 @@ sind geblieben; neue Anforderungen stehen am Ende ihres Blocks (FA-084 bis FA-10
 | Nr. | Anforderung | Grundlage |
 |---|---|---|
 | NA-011 | Im Weg des Stroms schreibt Live-TV keine Datei auf die Platte des Servers. Die genannten Ausnahmen liegen ausserhalb dieses Wegs: Katalog in der Datenbank, Programmdaten in `live-epg.db`, Logos im Zwischenspeicher, eine hochgeladene M3U-Datei und die Zwischendatei beim Lesen von XMLTV. | 04 9, V-06, R-11 (A6) |
-| NA-012 | Je empfangenem Sender in der Regel höchstens 16 MB Arbeitsspeicher für den Ring, im Ausnahmefall bis 48 MB; alle Ringe und gehaltenen HLS-Segmente zusammen höchstens 512 MB ab Werk. Mit 12 warmen und 6 laufenden Sendern unter 300 MB (Schätzung); dafür beginnt jeder Ring mit einem Block von 4 MB statt mit seiner vollen Grösse (Befund K-5 aus Stufe 0, `04` Abschnitt 3.2). | F-9, 04 9, R-12 |
+| NA-012 | Je empfangenem Sender in der Regel höchstens 16 MB Arbeitsspeicher für den Ring, im Ausnahmefall bis 48 MB; alle Ringe und gehaltenen HLS-Segmente zusammen höchstens 512 MB ab Werk. Mit 12 warmen und 6 laufenden Sendern unter 300 MB (Schätzung); dafür beginnt jeder Ring mit einem Block von 4 MB statt mit seiner vollen Grösse (Befund K-5 aus Stufe 0, `04` Abschnitt 3.2). | F-9, 04 9, R-12; erster Block 4 MB: Festlegung des Koordinators (`02` 4.4) |
 | NA-013 | Die CPU-Last je empfangenem Sender liegt unter 2 % eines Kerns (Schätzung, Festlegung des Koordinators). | Auftrag B 14 |
 | NA-014 | Ohne Zuschauer und ohne Warmwunsch empfängt der Server nach 60 s nichts mehr: kein Verkehr, keine CPU, kein belegter Platz. Das ist auch die Aussage zum Energieverbrauch; eine eigene Messung dazu gibt es nicht. | LTV-005, Auftrag B 14 |
 

@@ -58,7 +58,7 @@ Stufe braucht (Regel 3 oben).
 |---|---|
 | Inhalt | Erhebung der Quellen, VLC als Referenz, Wegwerf-Aufbau der Kette Ring, Media3, MSE (`14` Abschnitt 3) |
 | Ergebnis | `docs/perf/live-tv-stufe-0.md` (Zwischenbericht vom 5. Dezember, Nachträge vom 6. und 7. Dezember 2026) |
-| Stand | **Abgeschlossen am 8. Dezember 2026 nach LTV-024**, mit dem Stand vom 7. Dezember. AK-0-1 bis AK-0-5 sind nicht erfüllt und von Marco erlassen. Die endgültigen Ziele sind nicht freigegeben: Die vorläufigen gelten als Bauziele, Marco bestätigt sie bei der Abnahme von Stufe 1. Die offenen Messungen stehen dort (`14` Abschnitt 6, «Aus Stufe 0 verschoben»), die 26 Befunde des Berichts in Fassung 3 des Konzepts. |
+| Stand | **Abgeschlossen am 8. Dezember 2026 nach LTV-024**, mit dem Stand vom 7. Dezember. AK-0-1 bis AK-0-5 sind nicht erfüllt und damit erlassen. Die endgültigen Ziele sind nicht freigegeben: Die vorläufigen gelten weiter, als Bauziele, und Marco bestätigt sie bei der Abnahme von Stufe 1 (Lesart des Koordinators aus LTV-024, nicht Marcos Wortlaut). Die offenen Messungen stehen dort (`14` Abschnitt 6, «Aus Stufe 0 verschoben»), die 26 Befunde des Berichts in Fassung 3 des Konzepts. |
 | Nicht dabei | Produktcode, Migration, Vertrag, Oberfläche. Der Wegwerf-Zweig wird nie gemergt. |
 | Braucht von Marco | die Quellen; Zugang zu TV-Box, Handy und einem Rechner je Browser |
 | Kann Entscheide berühren | LTV-006 (Zeilensprung, Decoder behalten), LTV-007 (MSE-Start, WASM-Ton), LTV-017 (Zahl der nicht spielbaren Sender), LTV-010 (Host-Netz-Zusatz), F-2, F-9, Zielvorrat, Karenz und Startbild aus `04` |

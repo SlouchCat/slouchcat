@@ -4,7 +4,7 @@
   Stufe 1**. Bis dahin wird kein Produktcode gebaut; Stufe 0 misst nur, auf Wegwerf-Zweigen. Nachtrag vom
   8. Dezember 2026: Stufe 0 ist ohne erfüllte Abnahme geschlossen (LTV-024); Stufe 1 beginnt.
 - Quelle: Konzept `docs/planning/30-live-tv/` (Fassung 2), **Frage 39** in
-  `docs/planning/04-entscheidungen.md`; Marcos Entscheide LTV-001 bis LTV-023 und die bestätigten
+  `docs/planning/04-entscheidungen.md`; Marcos Entscheide LTV-001 bis LTV-024 und die bestätigten
   Festlegungen F-1 bis F-13 (LTV-022) und B-1 bis B-23 (LTV-023) in `02-entscheide.md`; die
   Beschlüsse R-01 bis R-16 in `anhang/pruefung-4-umsetzung.md`
 - Vertrag und Migrationen: noch keine. Die Tabellen `live_*` kommen ab Stufe 1 mit Migrationen ab
@@ -57,8 +57,9 @@ kürzt nur ein Server, der den Sender schon empfängt und am letzten Vollbild be
    Vollbildabstand nicht, startet der Sender ohne Startbild.
 4. **Bruchregel (R-02, B-2).** Jeder Bruch im Strom (Störung der Quelle, Wechsel auf die
    Ersatzquelle, neue Fassung der PMT, Bruch in einer HLS-Kette, ein Zuschauer, dessen Lesezeiger aus
-   dem Ring fällt) beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf und bekommt
-   einen warmen Start. Der Server schreibt kein Paket um, setzt kein `discontinuity_indicator` und
+   dem Ring fällt) beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf. Ohne neuen
+   Inhalt (zu langsamer Zuschauer) ist das ein warmer Start; nach neuem Inhalt (neue PMT, Wechsel der
+   Quelle, Ersatzquelle) wartet der Abruf auf das nächste Vollbild (LTV-024, Befund K-1 aus Stufe 0). Der Server schreibt kein Paket um, setzt kein `discontinuity_indicator` und
    sendet keine Leerpakete: «unverändert durchreichen» bleibt wörtlich wahr.
 5. **Platzzähler je Zugang (LTV-008, B-3).** Der Server zählt jede Verbindung zu einem Anbieter je
    Zugang (Host und Benutzer), nicht je Quelle. Zuschauer desselben Senders teilen einen Platz. Wer

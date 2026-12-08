@@ -255,7 +255,8 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 
 ## 5. Offen bis Stufe 0
 
-*Seit LTV-024 geschlossen:* Stufe 0 endete am 7. Dezember 2026 mit dem Bericht `docs/perf/live-tv-stufe-0.md`;
+*Seit LTV-024 geschlossen:* Stufe 0 ist am 8. Dezember 2026 geschlossen, mit dem Stand des Berichts vom 7. Dezember 2026
+(`docs/perf/live-tv-stufe-0.md`);
 was offen blieb, misst die Abnahme von Stufe 1 (`14` Abschnitt 6, AK-1-23 bis AK-1-34). Der folgende Text
 bleibt als Stand der Fassung 2.
 

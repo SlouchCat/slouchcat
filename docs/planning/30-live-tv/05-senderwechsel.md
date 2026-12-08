@@ -186,7 +186,8 @@ Deshalb regelt jedes Gerät (R-01, Festlegung des Koordinators):
   Stufe 1 an echten Geräten zu messen): Im Live-Betrieb gilt für den Vorrat (Band plus Puffer des Spielers)
   die Obergrenze Zielvorrat plus 15 s. Darüber stellt das Gerät einen neuen Abruf am Kopf, zählt das als
   Unterbrechung und meldet es. Die Grenze gilt nicht bei Pause und Zeitversatz (Stufe 3). 15 s liegt über
-  dem grössten Startvorrat (Vollbildabstand 8 s plus 0,5 s), damit ein neuer Abruf nicht sofort wieder über
+  dem grössten erwarteten Startvorrat (Vollbildabstand bis 10 s nach Abschnitt 1, plus 0,5 s; am Aufbau
+  gemessen bis 8 s), damit ein neuer Abruf nicht sofort wieder über
   der Grenze liegt. Grund: Ohne Grenze wuchsen am überlasteten Handy-Emulator, bei dauernd 1,02, das Band in
   30 Minuten auf 145 s und der Speicher der App von 68 auf 207 MB (verworfener Versuch im Bericht).
 
