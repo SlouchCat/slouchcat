@@ -5,11 +5,13 @@
 unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01 bis R-15; `11` Fassung 2).
 
 Gebaut wird erst, wenn Marco das ganze Konzept ausdrücklich freigegeben hat (V-20). Bis dahin bleibt
-Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026; Stufe 0 läuft.
+Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026. Stufe 0 ist seit dem 8. Dezember 2026
+geschlossen, ohne erfüllte Abnahme und ohne Freigabe der endgültigen Ziele (LTV-024); Stufe 1 beginnt.
 
 ## 1. Regeln für jede Stufe
 
-1. Eine Stufe beginnt erst, wenn Marco die vorige abgenommen hat.
+1. Eine Stufe beginnt erst, wenn Marco die vorige abgenommen hat. Für Stufe 0 gilt an deren Stelle LTV-024:
+   Marco hat sie am 8. Dezember 2026 ohne erfüllte Abnahme geschlossen.
 2. Jede Stufe liefert Web, TV-App und Handy-App zusammen (LTV-002, LTV-021). Stufe 0 liefert keinen
    Produktcode.
 3. Nichts aus einer späteren Stufe wird vorgezogen: kein Code, keine Migration, kein Vertrag.
@@ -51,7 +53,8 @@ Stufe braucht (Regel 3 oben).
 | | |
 |---|---|
 | Inhalt | Erhebung der Quellen, VLC als Referenz, Wegwerf-Aufbau der Kette Ring, Media3, MSE (`14` Abschnitt 3) |
-| Ergebnis | `docs/perf/live-tv-stufe-0.md`; Marcos Freigabe der endgültigen Ziele |
+| Ergebnis | `docs/perf/live-tv-stufe-0.md` (Zwischenbericht vom 5. Dezember, Nachträge vom 6. und 7. Dezember 2026) |
+| Stand | **Abgeschlossen am 8. Dezember 2026 nach LTV-024**, mit dem Stand vom 7. Dezember. AK-0-1 bis AK-0-5 sind nicht erfüllt und von Marco erlassen. Die endgültigen Ziele sind nicht freigegeben: Die vorläufigen gelten als Bauziele, Marco bestätigt sie bei der Abnahme von Stufe 1. Die offenen Messungen stehen dort (`14` Abschnitt 6, «Aus Stufe 0 verschoben»), die 26 Befunde des Berichts in Fassung 3 des Konzepts. |
 | Nicht dabei | Produktcode, Migration, Vertrag, Oberfläche. Der Wegwerf-Zweig wird nie gemergt. |
 | Braucht von Marco | die Quellen; Zugang zu TV-Box, Handy und einem Rechner je Browser |
 | Kann Entscheide berühren | LTV-006 (Zeilensprung, Decoder behalten), LTV-007 (MSE-Start, WASM-Ton), LTV-017 (Zahl der nicht spielbaren Sender), LTV-010 (Host-Netz-Zusatz), F-2, F-9, Zielvorrat, Karenz und Startbild aus `04` |
@@ -70,8 +73,10 @@ Liste; `06` und `13` verweisen darauf (R-06). Seit den Prüfungen gehören dazu:
 | Inhaltsverteiler | Pufferung und Bedingungen für Videoverkehr, falls der Zugriff von aussen über einen solchen Proxy läuft | R-13 (L-13) |
 | Formate im Browser und Übriges | MP2 und AC-3 über MSE, `ManagedMediaSource` und installierte PWA, OPFS ohne HTTPS, Last des Servers, Lizenzpflichten | R-06 |
 
-Hält eine Annahme nicht, geht der betroffene Entscheid als Frage zurück an Marco. Das Konzept wird dann
-nachgeführt, bevor Stufe 1 beginnt.
+Hält eine Annahme nicht, geht der betroffene Entscheid als Frage zurück an Marco. Seit LTV-024 gilt diese
+Regel in Stufe 1: Die offenen Annahmen werden bei ihrer Abnahme an den echten Quellen und Geräten gemessen;
+hält eine dort nicht, geht die Frage an Marco, bevor Stufe 1 abgenommen wird, und das Konzept wird
+nachgeführt. Was Stufe 0 am Aufbau gefunden hat, ist in Fassung 3 nachgeführt.
 
 ### Stufe 1: Kern
 
@@ -86,7 +91,8 @@ nachgeführt, bevor Stufe 1 beginnt.
 | Browser | TS-Leser im Worker, Umpacken, MSE, WASM-Ton |
 | Betrieb | Compose-Zusatz «Host-Netz» nach `11` S-51 (Server, Caddy und Updater), den der Updater behält; Riegel des Testbetriebs nach `11` S-50 |
 | Migrationen | Tabellen für Einstellungen, Quellen, gewählte Gruppen je Quelle, Einträge, freigegebene Ziele, Gruppen, Sender, Quellen je Sender, Recht je Profil, zuletzt gesehener Sender (`10` Abschnitt 2, Stufe 1) |
-| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2) |
+| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2); dazu die aus Stufe 0 verschobenen Kriterien AK-1-23 bis AK-1-34 (`14` Abschnitt 6, LTV-024). Danach bestätigt Marco die endgültigen Ziele samt Zielvorrat. |
+| Braucht von Marco | für die Abnahme: die echten Quellen (Senderlisten, Xtream-Zugang, Multicast-Gruppen des Anschlusses, Adressen der Programmdaten; Zugangsdaten an einem Ort ausserhalb von Git); die Geräte (TV-Box oder Fernseher mit Android TV, Handy, beide mit Debugging; Rechner oder iPhone mit Safari; Verstärker an der TV-Box); die Kameramessung gegen VLC; das Wort für A-19 (Verhalten des Anbieters bei schnellen Verbindungen) oder den Verzicht darauf |
 | Nicht dabei | Programmdaten, Raster, Favoriten, Gruppen je Profil, Pause, durchgereichtes HLS, «Schaust du noch?». Nicht kettbare HLS-Quellen meldet der Assistent als «noch nicht unterstützt» (R-11 B3). |
 
 Stufe 1 ist die grösste Stufe. Sie wird in Planschritte geteilt (je Planschritt ein Commit), aber nicht in

@@ -4,13 +4,16 @@
 Entscheidungsprotokoll, ADR 0058). Das Interview ist abgeschlossen (23 Entscheide). Drei
 unabhängige Prüfungen haben Fassung 1 gelesen; ihre Befunde sind in Fassung 2 eingearbeitet. Eine
 Gegenprüfung hat Fassung 2 gelesen; auch ihre Befunde sind behoben. Stufe 0 (Messung, kein Produktcode)
-läuft; Stufen 1 bis 4 je erst nach dem Tor der Stufe davor (`15-stufen.md`).
+ist seit dem 8. Dezember 2026 geschlossen, ohne erfüllte Abnahme, auf Marcos Wort (LTV-024; Bericht
+`docs/perf/live-tv-stufe-0.md`). Die offenen Messungen gehören zur Abnahme von Stufe 1. Stufe 1 beginnt;
+Stufen 2 bis 4 je erst nach dem Tor der Stufe davor (`15-stufen.md`).
 
 Marco hat die 23 Festlegungen des Koordinators, die einen Entscheid berühren (B-1 bis B-23), am 5. Dezember
 2026 gesammelt bestätigt (LTV-023).
 
-**Offen bei Marco:** die echten Quellen und die Geräte für Stufe 0 (TV-Box, Handy, iPhone mit Safari, Messung
-mit der Kamera gegen VLC).
+**Offen bei Marco:** die echten Quellen und die Geräte für die Abnahme von Stufe 1 (TV-Box, Handy, iPhone
+oder Rechner mit Safari, Verstärker, Messung mit der Kamera gegen VLC), das Wort für A-19 und vor der ersten
+Store-Fassung der Apps mit dem Ton-Zusatz der Jurist (A-22).
 
 Live-TV wird von null neu konzipiert. Das frühere Konzept 28 und sein Bau sind zurückgerollt und binden nichts.
 Live-TV ist seit der Freigabe im Umfang dieses Konzepts und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr
@@ -26,18 +29,20 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
    Jeder Bruch im Strom beendet die Antwort, und das Gerät ruft sofort neu ab.
 4. Der Server hält die Nachbarsender warm; zum Gerät fliesst immer nur der gewählte Sender.
 5. Die Geräte dekodieren selbst: die Apps mit Media3, der Browser mit MSE und einem WASM-Tondecoder.
-6. Alle drei Geräte haben dieselben Ziele: warmer Sender in 0,3 Sekunden (vorläufig, bis Stufe 0 misst).
+6. Alle drei Geräte haben dieselben Ziele: warmer Sender in 0,3 Sekunden (vorläufig; endgültig bestätigt bei
+   der Abnahme von Stufe 1, LTV-024).
 7. Mehrere Zuschauer eines Senders teilen eine Verbindung; das Limit je Zugang wird nie überschritten.
 8. Die Pause speichert das Gerät, erst ab dem Druck auf Pause, bis 60 Minuten.
 9. Eine Quelle richtet man in vier Schritten ein; der Server erkennt Art, Netz, Formate und Programm selbst.
-10. Gebaut wird in vier Stufen nach einer Messstufe; jede Stufe wird gemessen und von Marco abgenommen.
+10. Gebaut wird in vier Stufen nach einer Messstufe; jede Stufe wird gemessen und von Marco abgenommen. Die
+    Messstufe ist ohne erfüllte Abnahme geschlossen; was sie offen liess, misst die Abnahme von Stufe 1.
 
 ## Papiere
 
 | Datei | Inhalt |
 |---|---|
 | `01-analyse.md` | Ausgangslage: Slouchcat heute, Lehren aus dem alten Bau, Recherche mit Nachprüfung |
-| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-023, Festlegungen F-1 bis F-13 und B-1 bis B-23 (beide bestätigt) |
+| `02-entscheide.md` | Vorgaben aus dem Auftrag, Entscheide LTV-001 bis LTV-024, Festlegungen F-1 bis F-13 und B-1 bis B-23 (beide bestätigt) |
 | `03-anforderungen.md` | funktionale und nichtfunktionale Anforderungen; was bewusst nicht dabei ist |
 | `04-architektur.md` | System, Datenweg, Ring, geteilter Empfang, Platzzähler, Zustände, Anmeldung |
 | `05-senderwechsel.md` | Warmhalten, Ablauf eines Wechsels, kalter Start, Messpunkte |

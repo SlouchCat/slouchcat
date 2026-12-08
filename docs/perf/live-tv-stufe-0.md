@@ -5,6 +5,7 @@ Konzept `docs/planning/30-live-tv/`, Messplan `14-messung-test-abnahme.md` Absch
 Tonstart), nach Marcos Freigabe für emsdk. Zweiter Nachtrag vom 7. Dezember 2026 («Nachtrag 2») zu A-03
 und A-09: Zielvorrat 0,5 und 1,5 s, Vierstundenläufe, kalter Tonstart am Wegwerf-Server und eigener
 MP2-Decoder (Befund K-24), gemessen am 6. und 7. Dezember, weiter ohne echte Quellen und Geräte.
+Stufe 0 ist mit diesem Stand am 8. Dezember 2026 auf Marcos Wort geschlossen (LTV-024).
 
 > **Das ist ein Zwischenbericht, nicht der Abschluss der Stufe 0.** Gemessen wurde nur, was ohne Marcos
 > Quellen und Geräte geht: künstliche Quellen auf einem Rechner, Browser auf diesem Rechner, zwei
@@ -12,6 +13,15 @@ MP2-Decoder (Befund K-24), gemessen am 6. und 7. Dezember, weiter ohne echte Que
 > TV-Box, kein Handy, kein Safari, kein iPhone, keine Kamera, kein Verstärker. Jede Zahl hier belegt die
 > Logik der Kette, nicht ihr Verhalten an echten Sendern und Geräten. Die Abnahmekriterien AK-0-1 bis
 > AK-0-5 sind **nicht** erfüllt (Abschnitt 9). Das Tor nach Stufe 0 (LTV-019) bleibt zu.
+
+> **Abschluss vom 8. Dezember 2026 (LTV-024):** Marco hat Stufe 0 mit dem Stand dieses Berichts (zweiter
+> Nachtrag vom 7. Dezember) geschlossen: «Ja, überspringen». AK-0-1 bis AK-0-5 bleiben unerfüllt; Marco
+> verzichtet auf sie. Die offenen Messungen wandern in die Abnahme von Stufe 1 (`14` Abschnitt 6, Stufe 1,
+> «Aus Stufe 0 verschoben (LTV-024)»), die vorläufigen Ziele gelten als Bauziele und werden dort endgültig
+> bestätigt, und die Befunde K-1 bis K-26 (Abschnitt 8) gehen in Fassung 3 des Konzepts. Der Satz oben
+> «Das Tor nach Stufe 0 (LTV-019) bleibt zu» gilt damit nur bis zum 7. Dezember. Alle Messwerte dieses
+> Berichts bleiben unverändert stehen; sie belegen weiter nur die Logik der Kette, nicht ihr Verhalten an
+> echten Sendern und Geräten.
 
 ## 1. Aufbau
 
@@ -449,7 +459,12 @@ technische Vorgabe nach `02` Abschnitt 4.2, die mit dem Abschluss der Stufe 0 fe
 | AK-0-5 Bericht und Freigabe der Ziele | dieser Zwischenbericht; der Vorschlag der endgültigen Ziele fehlt (unten), die Freigabe steht aus |
 | AK-0-6 Wegwerf-Zweig nicht gemergt | erfüllt |
 
-**Vorschlag der endgültigen Ziele (`14` Abschnitt 3.5): offen.** Ohne Werte an echten Sendern und Geräten
+**Stand nach LTV-024 (8. Dezember 2026):** AK-0-1 bis AK-0-5 bleiben unerfüllt; Marco hat auf sie
+verzichtet und Stufe 0 geschlossen. Was sie verlangten, steht jetzt als AK-1-23 bis AK-1-34 (und AK-2-9 für
+die Programmdaten) in `14` Abschnitt 6 und wird bei der Abnahme von Stufe 1 gemessen.
+
+**Vorschlag der endgültigen Ziele (`14` Abschnitt 3.5): offen.** Nach LTV-024 entsteht er bei der Abnahme
+von Stufe 1, an den echten Quellen und Geräten; bis dahin gelten die vorläufigen Ziele als Bauziele. Ohne Werte an echten Sendern und Geräten
 und ohne den Vergleich mit VLC lässt sich kein Ziel vorschlagen. Vorläufig: Am Aufbau spricht nichts gegen
 den Zielvorrat 1,0 s und den Start 500 ms hinter dem Kopf; 250 ms reichen für den Ton nicht immer. Seit
 Nachtrag 2 sind auch 0,5 und 1,5 s gemessen: An den Emulatoren und in Chromium mit WASM-Ton hielten alle
@@ -464,7 +479,11 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
 
 ## 10. Was Marco liefern oder entscheiden muss
 
-**Liefern, damit Stufe 0 abschliessen kann:**
+Stand vom 7. Dezember 2026. Seit dem 8. Dezember (LTV-024) ist Stufe 0 ohne diese Lieferungen geschlossen;
+die Punkte unter «Liefern» braucht jetzt die Abnahme von Stufe 1, und die Punkte unter «Entscheiden» sind
+nachgeführt.
+
+**Liefern, damit Stufe 0 abschliessen kann (seit LTV-024: für die Abnahme von Stufe 1):**
 
 1. Die Quellen: Senderlisten (M3U), den Xtream-Zugang, die Multicast-Gruppen des Anschlusses, die Adressen
    der Programmdaten. Zugangsdaten gehören nicht ins Repo und nicht in den Chat; ein Ort ausserhalb von
@@ -481,11 +500,13 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
 **Entscheiden:**
 
 1. A-23 und K-15: eigener Name ohne Proxy für Live-TV von unterwegs, oder Live-TV nur im Heimnetz und
-   über VPN, bis das geklärt ist.
+   über VPN, bis das geklärt ist. *Entschieden am 8. Dezember 2026 (LTV-024, Punkt 4):* eigener Name ohne
+   Proxy.
 2. K-1: ob das Ziel «wie ein warmer Sender» für Brüche mit neuem Inhalt auf «ein Vollbildabstand»
-   gelockert wird.
+   gelockert wird. *Entschieden am 8. Dezember 2026 (LTV-024, Punkt 4):* geteiltes Ziel, wie vorgeschlagen.
 3. A-22: ob ein Jurist die drei offenen Fragen prüfen soll, bevor die Apps mit dem Zusatz in den Store
-   gehen.
+   gehen. *Am 8. Dezember 2026 (LTV-024, Punkt 5):* bleibt offen bis vor der ersten Store-Fassung der Apps
+   mit dem Ton-Zusatz.
 4. K-8, K-22 und K-23 berühren bestätigte Festlegungen (B-1: Tempo 0,98 bis 1,02; NA-002: Ton 0,2 s nach
    dem Bild): ob das Gerät bei grossem Vorrat springen darf statt zu regeln, welches Ziel für den kalten
    Tonstart mit WASM-Ton gilt, und welche Gesamtgrenze das Bildtempo im Browser hat. Zu K-22 seit
@@ -493,12 +514,18 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
    nächsten kommt «der Ton wartet mit dem Bild» mit 0,81 bis 1,05 s in Chromium. Ob ein kalter Start ohne
    Unterbrechung am Anfang den warmen Wert erreicht, ist nicht gemessen; davon hängt ab, ob es die Frage
    an Marco braucht. K-26 (Obergrenze des Bandes) gehört zu K-8 und wird mit ihm entschieden.
+   *Am 8. Dezember 2026 (LTV-024, Punkt 4):* Die Befunde gehen wie vorgeschlagen in Fassung 3; die Werte
+   legt der Koordinator dort fest, gemessen werden sie bei der Abnahme von Stufe 1 (Abschnitt 8).
 5. Zurückgestellt, noch keine Frage: A-09 und LTV-007. Der Gleichlauf mit WASM-Ton hält in Firefox am
    Wegwerf-Aufbau nicht. Zuerst wird geklärt, ob die Wegwerf-Seite falsch misst; hält er danach immer
    noch nicht, geht die Frage zu LTV-007 an Marco (`14` Abschnitt 3.5). Dasselbe gilt für den kalten
-   Tonstart in Firefox.
+   Tonstart in Firefox. *Seit dem 8. Dezember 2026:* weiter offen, jetzt als Kriterium AK-1-29 der Abnahme
+   von Stufe 1.
 6. Die übrigen Befunde (K-2 bis K-7, K-9 bis K-14, K-16 bis K-21, K-24, K-25) sind technische Vorgaben;
    K-16 bis K-19 betreffen die Festlegung B-7 zum Host-Netz. Sie gehen mit dem Abschluss der Stufe 0 in
-   eine Fassung 3 des Konzepts, wenn Marco nicht widerspricht.
+   eine Fassung 3 des Konzepts, wenn Marco nicht widerspricht. *Am 8. Dezember 2026 (LTV-024, Punkt 4):*
+   so geschehen, Abschnitt 8.
 
-Gebaut wird erst nach Marcos Freigabe der Ziele (LTV-019).
+~~Gebaut wird erst nach Marcos Freigabe der Ziele (LTV-019).~~ Überholt am 8. Dezember 2026 durch
+LTV-024: Stufe 1 wird mit den vorläufigen Zielen als Bauziele gebaut; Marco bestätigt die endgültigen Ziele
+bei ihrer Abnahme. Merge und Tag bleiben auf seinem Wort.

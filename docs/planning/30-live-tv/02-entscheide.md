@@ -1,7 +1,9 @@
 # 02 Vorgaben, Entscheide und offene Fragen
 
-**Stand:** 5. Dezember 2026, Fassung 2. Das Interview zu den Grundlagen ist abgeschlossen: 22 Entscheide, alle
+**Stand:** 8. Dezember 2026. Das Interview zu den Grundlagen ist abgeschlossen: 23 Entscheide, alle
 von Marco. Fassung 2 ergänzt Abschnitt 4: was nach den drei unabhängigen Prüfungen noch Marcos Wort braucht.
+Am 8. Dezember 2026 schliesst Marco Stufe 0 ohne erfüllte Abnahme (LTV-024); die offenen Messungen wandern in
+die Abnahme von Stufe 1.
 
 ## 1. Vorgaben aus dem Auftrag
 
@@ -52,11 +54,12 @@ Diese Punkte hat Marco im Auftrag festgelegt. Sie werden nicht mehr gefragt.
 | LTV-016 | Einrichtungsassistent | **A: Ein Feld, dann Automatik; vier Schritte.** (1) Quelle: ein Feld für Adresse oder Datei; der Server erkennt M3U, Xtream, einzelnen Strom und Multicast selbst. (2) Prüfung von selbst: Erreichbarkeit, Protokoll, Zahl der Sender und Gruppen, Stichprobe der Bild- und Tonformate mit Spielbarkeit je Gerät, Programmdaten gefunden und zugeordnet, Limit gelesen, bei Multicast Host-Netz und Netzwerkkarte; Ergebnis als kurze Liste in Grün, Gelb mit Lösung, Rot. (3) Sender: Gruppen wählen, Vorschläge zum Zusammenlegen gesammelt bestätigen, bei Multicast die Ziele bestätigen. (4) Testbild und Speichern. «Erweitert» ist zugeklappt: Limit, Weg, Warmhalten, Kopfzeilen, Programmquellen. Gespeichert wird erst am Schluss; Abbrechen hinterlässt nichts. Verworfen: acht bis zehn Einzelschritte (B), ein Formular ohne Assistent (C). | 5.12.2026 |
 | LTV-017 | Formate, die ein Gerät nicht spielen kann | **A: Keine Umwandlung in der ersten Fassung.** FFmpeg kommt in Live-TV nicht vor. Der Server kennt aus der Prüfung die Formate jedes Senders; jedes Gerät meldet, was es dekodieren kann. Nicht spielbare Sender sind auf dem Gerät als «auf diesem Gerät nicht verfügbar» markiert und werden beim Durchschalten übersprungen. Zeilensprung wird durchgereicht, wie er ist. Die Verwaltung sieht je Sender, auf welchen Geräten er spielt. Die Umwandlung beschreibt das Konzept als spätere Stufe; über ihren Bau entscheiden die Formate der echten Quellen. In Kauf genommen: einzelne Sender fehlen im Browser und allenfalls am Handy; Kammstreifen auf manchen Geräten. Verworfen: Umwandlung als Ausnahme von Anfang an (B), erst Quellen prüfen (C). | 5.12.2026 |
 | LTV-018 | HLS-Quellen | **A: Ketten, wo es geht; sonst HLS durchreichen.** HLS mit MPEG-TS-Segmenten und Ton im selben Strom: der Server holt Liste und Segmente einmal, wählt die beste Qualität und hängt die Segmente in den Ring; für das Gerät ein Sender wie jeder andere. Alles andere (fMP4, getrennte Tonspuren): der Server holt Liste und Segmente einmal für alle, schreibt die Liste um und reicht HLS durch; das Gerät spielt mit seinem vorhandenen HLS-Spieler. AES-128 löst der Server. Geteilter Empfang und Limit gelten für beide Wege. Der Assistent zeigt den Weg je Quelle. Bei Xtream nimmt der Server immer MPEG-TS. In Kauf genommen: zwei Wege im Gerät; durchgereichte HLS-Sender wechseln langsamer und brauchen für die Pause eine eigene Lösung. Verworfen: nur ketten (B), HLS immer durchreichen (C). | 5.12.2026 |
-| LTV-019 | Ziele in Zahlen und Messung | **A: Messstufe vor dem Bau, danach Tor je Stufe.** Vorläufige Ziele im Heimnetz, an allen drei Geräten: warmer Sender Bild in 0,3 s (95 % unter 0,5 s), Ton höchstens 0,2 s danach; kalter Sender höchstens 0,3 s langsamer als VLC am selben Sender; Wiederverbindung nach Abriss in 3 s; vier Stunden ohne Unterbruch an stabiler Quelle. Die Zahlen sind Schätzungen. Stufe 0 (nach Freigabe des Konzepts, vor dem Produktbau) erhebt Formate, Vollbildabstand und Tonformate der echten Quellen, misst VLC als Referenz je Gerät und misst mit einem Wegwerf-Aufbau die Kette Ring, Media3, MSE. Danach gibt Marco die endgültigen Ziele frei. Jede Stufe wird nur abgenommen, wenn die Messung an den echten Geräten im Ziel liegt; eine selbsttätige Messung mit künstlicher Quelle läuft in der CI; Messwerte stehen in `docs/perf`. Verworfen: bauen, dann messen (B), nur Vergleich mit VLC (C). | 5.12.2026 |
+| LTV-019 | Ziele in Zahlen und Messung | **A: Messstufe vor dem Bau, danach Tor je Stufe.** Vorläufige Ziele im Heimnetz, an allen drei Geräten: warmer Sender Bild in 0,3 s (95 % unter 0,5 s), Ton höchstens 0,2 s danach; kalter Sender höchstens 0,3 s langsamer als VLC am selben Sender; Wiederverbindung nach Abriss in 3 s; vier Stunden ohne Unterbruch an stabiler Quelle. Die Zahlen sind Schätzungen. Stufe 0 (nach Freigabe des Konzepts, vor dem Produktbau) erhebt Formate, Vollbildabstand und Tonformate der echten Quellen, misst VLC als Referenz je Gerät und misst mit einem Wegwerf-Aufbau die Kette Ring, Media3, MSE. Danach gibt Marco die endgültigen Ziele frei. Jede Stufe wird nur abgenommen, wenn die Messung an den echten Geräten im Ziel liegt; eine selbsttätige Messung mit künstlicher Quelle läuft in der CI; Messwerte stehen in `docs/perf`. Verworfen: bauen, dann messen (B), nur Vergleich mit VLC (C). **Am 8.12.2026 in einem Punkt geändert durch LTV-024:** Die Messstufe endet ohne erfüllte Abnahme, und die Freigabe der endgültigen Ziele wandert von «nach Stufe 0» zur Abnahme von Stufe 1. | 5.12.2026 |
 | LTV-020 | Geräte ausserhalb der drei | **A: Nur die drei.** Das Konzept gilt für Browser und PWA, Android-Handy-App und Android-TV-App (auch Google TV). iPhone und iPad erreichen Live-TV über den Browser, soweit Safari es kann (ab iOS 17.1). Fire TV und eine iOS-App bleiben Nicht-Ziele; das Konzept hält fest, was für sie später nötig wäre. Verworfen: Fire TV als viertes Gerät (B), später entscheiden (C). | 5.12.2026 |
 | LTV-021 | Stufen | **A: Vier Stufen nach Funktion, je Stufe alle drei Geräte.** Stufe 0: Messung, kein Produktcode. Stufe 1 Kern: Quellen (M3U, einzelne Adresse, Xtream, Multicast, einfache HLS-Quellen), Ring, Durchreichen, Warmhalten, Limit, Ersatzquelle, Assistent, einfache Senderliste, Vollbild mit Senderleiste und Schnellliste, Schalter je Profil, Diagnose-Grundseite; Tor: Ziele für Wechsel und Stabilität erreicht. Stufe 2 Programm: Programmdaten, Zuordnungs-Assistent, «Jetzt» und «Danach», Programmraster, Favoriten, Gruppen je Profil. Stufe 3 Pause: Pause und Zeitversatz im Gerät. Stufe 4 Abrundung: HLS durchreichen, Diagnose-Ausbau, Untertitel im Browser und Teletext (F-2), «Schaust du noch?». Jede Stufe endet mit Messung an echten Geräten, Vorführung auf dev und Marcos Abnahme, bevor die nächste beginnt. Verworfen: Gerät für Gerät (B), ein Wurf (C). | 5.12.2026 |
 | LTV-022 | Sammelbestätigung F-1 bis F-13 | **Alle wie vorgeschlagen.** Die dreizehn Festlegungen des Koordinators in Abschnitt 2.1 gelten als Marcos Entscheide. | 5.12.2026 |
 | LTV-023 | Sammelbestätigung B-1 bis B-23 | **Alle wie vorgeschlagen.** Die 23 Festlegungen des Koordinators in Abschnitt 4.1 gelten als Marcos Entscheide, so wie sie dort stehen. Die Frage nannte die neun spürbaren Punkte einzeln (B-1, B-3, B-4, B-5, B-6, B-9, B-10, B-21, B-22) und bot an, sie einzeln durchzugehen. | 5.12.2026 |
+| LTV-024 | Abschluss der Stufe 0 ohne erfüllte Abnahme | Marco fragte: «Können wir das mit den Tests nicht einfach überspringen?» Der Koordinator legte dar, was ungemessen bleibt, und schlug sechs Punkte vor. Marcos Antwort: «Ja, überspringen». **Die sechs Punkte, so wie vorgeschlagen:** (1) Stufe 0 schliesst mit dem Stand vom 7. Dezember 2026 (zweiter Nachtrag des Berichts `docs/perf/live-tv-stufe-0.md`). Die Akzeptanzkriterien AK-0-1 bis AK-0-5 sind nicht erfüllt; Marco verzichtet auf sie. (2) Die offenen Messungen wandern in die Abnahme von Stufe 1 (`14` Abschnitt 6, «Aus Stufe 0 verschoben»); dort braucht es Marcos Quellen und Geräte ohnehin. (3) Die vorläufigen Ziele aus `14` Abschnitt 1 gelten weiter, als Bauziele; endgültig bestätigt werden sie mit der Messung an den echten Geräten bei der Abnahme von Stufe 1. (4) Die Befunde K-1 bis K-26 aus Stufe 0 (Abschnitt 8 des Berichts) gehen wie vorgeschlagen ins Konzept (Fassung 3); ausdrücklich genannt: eigener Name ohne Proxy für Live-TV von unterwegs (Befund K-15) und das geteilte Ziel nach einem Bruch (Befund K-1). (5) Der Jurist (A-22) bleibt offen bis vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz. (6) Danach Bau von Stufe 1; Merge und Tag bleiben auf Marcos Wort. **Ändert LTV-019 in einem Punkt:** Die Messstufe endet ohne erfüllte Abnahme, und die Freigabe der endgültigen Ziele wandert von «nach Stufe 0» zur Abnahme von Stufe 1. Alles andere aus LTV-019 bleibt: Tor je Stufe, Messung an echten Geräten, Messung in der CI, Messwerte in `docs/perf`. **In Kauf genommen** (so hat es der Koordinator vor der Antwort gesagt): Bis zur Abnahme von Stufe 1 ungemessen bleiben die Formate der echten Sender (MPEG-2-Bild, Zeilensprung, Tonformate, Vollbildabstand), mit dem Risiko, dass einzelne echte Sender am Ende nicht spielen; VLC als Referenz je Gerät (das Ziel «höchstens 0,3 s langsamer als VLC» hat bis zur Abnahme keinen Vergleichswert); die echten Geräte (vier Stunden in den Apps, Verstärker, Safari); das Verhalten des Anbieters bei schnellen Verbindungen (A-19); Firefox (der Gleichlauf mit WASM-Ton hält dort bisher nicht). Verworfen: Stufe 0 an echten Quellen und Geräten abschliessen. | 8.12.2026 |
 
 ### 2.1 Festlegungen F-1 bis F-13 (von Marco am 5.12.2026 gesammelt bestätigt, LTV-022)
 
@@ -83,15 +86,22 @@ tägliche Schauzeit-Limit (K-5). Die Berichtigung ist B-4 in Abschnitt 4; Marco 
 
 Zu F-2 und LTV-021: «Untertitel» in Stufe 4 meint Untertitel im Browser und Teletext. DVB-Untertitel in den Apps kommen mit Stufe 1.
 
+Zu F-2 und B-18 seit LTV-024: Was dort «Stufe 0» zeigen oder messen soll (Untertitel in den Quellen, Halt
+und Neuabruf bei Tondurchleitung), leistet jetzt die Abnahme von Stufe 1 (`14` Abschnitt 6, «Aus Stufe 0
+verschoben»). Der Wortlaut der beiden Entscheide bleibt.
+
 ## 3. Offene Punkte
 
-Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-023). Offen bleibt, was erst Stufe 0 misst:
+Das Interview zu den Grundlagen ist abgeschlossen (LTV-001 bis LTV-023). Stufe 0 ist seit dem 8. Dezember
+2026 geschlossen (LTV-024). Offen bleibt, was sie nicht messen konnte; das misst jetzt die Abnahme von Stufe 1:
 
 | Punkt | Wo es entschieden wird |
 |---|---|
-| Endgültige Ziele in Zahlen | Marcos Freigabe nach Stufe 0 (LTV-019) |
-| Umwandlung für MPEG-2-Bild und Zeilensprung | nach Stufe 0, anhand der Formate der echten Quellen (LTV-017) |
-| Untertitel im Browser und Teletext | nach Stufe 0 (F-2) |
+| Endgültige Ziele in Zahlen, samt Zielvorrat | Marcos Bestätigung bei der Abnahme von Stufe 1, nach der Messung an den echten Geräten (LTV-024, ändert LTV-019); bis dahin gelten die vorläufigen Ziele als Bauziele |
+| Umwandlung für MPEG-2-Bild und Zeilensprung | sobald die echten Quellen erhoben sind, spätestens bei der Abnahme von Stufe 1, anhand ihrer Formate (LTV-017, LTV-024) |
+| Untertitel im Browser und Teletext | sobald die echten Quellen erhoben sind, spätestens bei der Abnahme von Stufe 1 (F-2, LTV-024) |
+| Jurist für die drei Lizenzfragen zum Ton-Zusatz (A-22) | vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz (LTV-024) |
+| Verhalten des Anbieters bei schnellen Verbindungen und seine Karenz (A-19) | Messung am echten Zugang nur mit Marcos Wort; ohne es gelten die Vorgaben aus `04` Abschnitt 3.5 |
 | Fire TV | Nicht-Ziel; bei Bedarf eine eigene Frage (LTV-020) |
 
 ## 4. Festlegungen des Koordinators (4.1 von Marco am 5.12.2026 gesammelt bestätigt, LTV-023)
@@ -103,8 +113,8 @@ Fassung 2 aller Papiere eingearbeitet; die Beschlüsse dazu stehen in `anhang/pr
 aus ihr. Kein Entscheid von Marco wurde aufgehoben. Was hier steht, hat der Koordinator festgelegt.
 Die Punkte B-1 bis B-23 in Abschnitt 4.1 hat Marco am 5. Dezember 2026 gesammelt bestätigt («Alle wie
 vorgeschlagen», LTV-023); sie gelten als seine Entscheide. Die technischen Vorgaben in Abschnitt 4.2 bleiben
-Festlegungen des Koordinators: Es sind Zahlen und Grenzen, die Stufe 0 misst, und über die Ziele hat Marco
-nach LTV-019 das letzte Wort.
+Festlegungen des Koordinators: Es sind Zahlen und Grenzen, die nach LTV-024 die Abnahme von Stufe 1 an den
+echten Quellen und Geräten misst, und über die Ziele hat Marco nach LTV-019 und LTV-024 das letzte Wort.
 
 ### 4.1 Punkte, die einen Entscheid berühren oder das Verhalten spürbar ändern
 
@@ -154,11 +164,18 @@ Namen von Tabellen und Operationen, Messverfahren und Abnahmekriterien. Fassung 
 | K-082 | B-12 |
 | neu | alle Massnahmen S-01 bis S-61 in `11` Fassung 2; Zeitbasis PCR und HLS-Kette zwei Segmente vor dem Ende (`04` 3.1, 3.2); keine Reserveverbindung (`04` 3.3); Job `live.sources.refresh` 03:30 bis 04:30 |
 
-Alle Zahlen darin sind Vorgaben, bis Stufe 0 misst; LTV-019 gibt Marco das letzte Wort über die Ziele.
+Alle Zahlen darin sind Vorgaben, bis die Abnahme von Stufe 1 sie an den echten Quellen und Geräten misst
+(LTV-024); LTV-019 und LTV-024 geben Marco das letzte Wort über die Ziele.
 
 ### 4.3 Was noch offen bleibt
 
-- Die echten Quellen für Stufe 0 (Marco: «welche ich dir danach gebe»).
+- ~~Die echten Quellen für Stufe 0 (Marco: «welche ich dir danach gebe»).~~ Stufe 0 ist ohne sie geschlossen
+  (LTV-024, 8. Dezember 2026). Die echten Quellen und Geräte braucht jetzt die Abnahme von Stufe 1
+  (`15-stufen.md`, Stufe 1, «Braucht von Marco»).
+- Der Jurist für die drei Lizenzfragen (A-22): vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz
+  (LTV-024).
+- A-19 (Verhalten des Anbieters bei schnellen Verbindungen, Karenz): nur mit Marcos Wort und in kleinen
+  Schritten am echten Zugang.
 - ~~Die Freigabe des ganzen Konzepts (V-20). Vorher wird nichts gebaut, auch kein Messaufbau.~~ Erteilt am
   5. Dezember 2026, Marcos Worte: «Konzept freigegeben. Bitte entwickle autonom ohne mich.» und «mache alles
   100% autonom» (Frage 39 im Entscheidungsprotokoll).
