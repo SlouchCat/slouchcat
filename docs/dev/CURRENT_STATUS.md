@@ -95,7 +95,8 @@ Fassung 2) am 5. Dezember 2026 freigegeben: «Konzept freigegeben. Bitte entwick
 mich.» Eingetragen als **Frage 39** im Entscheidungsprotokoll (Entscheide LTV-001 bis LTV-023, dazu
 die bestätigten Festlegungen F-1 bis F-13 und B-1 bis B-23). **Live-TV ist im Umfang von Konzept 30
 und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr** (Spec «Non-Goals», Plan, `CLAUDE.md`
-Regel 11); Stand: Stufe 0, die Messung, ohne Produktcode.
+Regel 11); Stand: Stufe 0 ist seit dem 8. Dezember 2026 geschlossen (LTV-024), Stufe 1 (Kern) ist zum
+Bau freigegeben.
 
 - **Konzept:** PR #273 gemergt, Merge `abedae132`.
 - **Freigabe-Dokumente** nach `15-stufen.md` Abschnitt 5: Frage 39, ADR 0058 «Live-TV durch

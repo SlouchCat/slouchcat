@@ -76,8 +76,9 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     `android.util.Log`, `println` und `printStackTrace` meldet die Lint-Regel `SlouchcatDirectLog`.
 11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, Live-TV
     (benannte Ausnahme nach Frage 39 und Konzept 30: Live-TV im Umfang des Konzepts und nur für Stufen mit
-    Baufreigabe; Stand: Stufe 0, die Messung, ohne Produktcode; Stufen 1 bis 4 je erst nach dem Tor der
-    Stufe davor, `docs/planning/30-live-tv/15-stufen.md`. Aufnahme, VPN, Fire TV, iOS-App, Tuner, DRM,
+    Baufreigabe; Stand: Stufe 0 ist seit dem 8. Dezember 2026 geschlossen (LTV-024), Stufe 1 (Kern) ist
+    zum Bau freigegeben; Stufen 2 bis 4 je erst nach dem Tor der Stufe davor,
+    `docs/planning/30-live-tv/15-stufen.md`. Aufnahme, VPN, Fire TV, iOS-App, Tuner, DRM,
     Catch-up und Xtream-VOD bleiben Nicht-Ziele), TV-Apps und native Apps
     (zwei benannte Ausnahmen: die Android-Handy-App nach Frage 35
     und Konzept 27 und die Android-TV-App nach Frage 34 und Konzept 26; Apple TV, webOS, Tizen, Fire TV und
