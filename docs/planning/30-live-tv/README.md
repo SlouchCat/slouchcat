@@ -36,7 +36,7 @@ Leitsatz des Auftrags: **Speed first. Stability first. Simplicity first.** VLC i
 4. Der Server hält die Nachbarsender warm; zum Gerät fliesst immer nur der gewählte Sender.
 5. Die Geräte dekodieren selbst: die Apps mit Media3, der Browser mit MSE und einem WASM-Tondecoder.
 6. Alle drei Geräte haben dieselben Ziele: warmer Sender in 0,3 Sekunden (vorläufig; endgültig bestätigt bei
-   der Abnahme von Stufe 1, LTV-024).
+   der Abnahme von Stufe 1, Lesart des Koordinators aus LTV-024).
 7. Mehrere Zuschauer eines Senders teilen eine Verbindung; das Limit je Zugang wird nie überschritten.
 8. Die Pause speichert das Gerät, erst ab dem Druck auf Pause, bis 60 Minuten.
 9. Eine Quelle richtet man in vier Schritten ein; der Server erkennt Art, Netz, Formate und Programm selbst.

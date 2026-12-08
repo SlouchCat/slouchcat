@@ -95,7 +95,7 @@ nachgeführt. Was Stufe 0 am Aufbau gefunden hat, ist in Fassung 3 nachgeführt.
 | Browser | TS-Leser im Worker, Umpacken, MSE, WASM-Ton |
 | Betrieb | Compose-Zusatz «Host-Netz» nach `11` S-51 (Server, Caddy und Updater), den der Updater behält; Riegel des Testbetriebs nach `11` S-50 |
 | Migrationen | Tabellen für Einstellungen, Quellen, gewählte Gruppen je Quelle, Einträge, freigegebene Ziele, Gruppen, Sender, Quellen je Sender, Recht je Profil, zuletzt gesehener Sender (`10` Abschnitt 2, Stufe 1) |
-| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2); dazu die aus Stufe 0 verschobenen Kriterien AK-1-23 bis AK-1-34 (`14` Abschnitt 6, LTV-024). Danach bestätigt Marco die endgültigen Ziele samt Zielvorrat. |
+| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2); dazu die aus Stufe 0 verschobenen Kriterien AK-1-23 bis AK-1-34 (`14` Abschnitt 6, LTV-024). Danach bestätigt Marco die endgültigen Ziele samt Zielvorrat (Lesart des Koordinators aus LTV-024). |
 | Braucht von Marco | für die Abnahme: die echten Quellen (Senderlisten, Xtream-Zugang, Multicast-Gruppen des Anschlusses, Adressen der Programmdaten; Zugangsdaten an einem Ort ausserhalb von Git); die Geräte (TV-Box oder Fernseher mit Android TV, Handy, beide mit Debugging; Rechner oder iPhone mit Safari; Verstärker an der TV-Box); die Kameramessung gegen VLC; das Wort für A-19 (Verhalten des Anbieters bei schnellen Verbindungen) oder den Verzicht darauf |
 | Nicht dabei | Programmdaten, Raster, Favoriten, Gruppen je Profil, Pause, durchgereichtes HLS, «Schaust du noch?». Nicht kettbare HLS-Quellen meldet der Assistent als «noch nicht unterstützt» (R-11 B3). |
 

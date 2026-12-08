@@ -124,7 +124,7 @@ Aus `02-entscheide.md` und `13-technologie.md` Abschnitte 2 und 4:
   R-01).
 - **Die Zahlen sind vorläufig.** Ring, Vorrat, Obergrenzen und Ziele misst nach LTV-024 die Abnahme von
   Stufe 1 an den echten Quellen und Geräten (Stufe 0 hat am 8. Dezember 2026 ohne sie geschlossen); die
-  endgültigen Ziele bestätigt Marco dort (LTV-019, geändert durch LTV-024). Hält eine
+  endgültigen Ziele bestätigt Marco dort (LTV-019, geändert durch LTV-024; Lesart des Koordinators aus LTV-024). Hält eine
   Annahme nicht, geht der betroffene Entscheid an Marco zurück, und dieser ADR wird vor der Abnahme von
   Stufe 1 nachgeführt.
 - **Rückfall ohne Rückbau:** Der Hauptschalter «Live-TV» ist ab Werk aus; bei «aus» antwortet jede

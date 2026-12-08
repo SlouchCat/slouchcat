@@ -90,7 +90,7 @@ Stufe 0 beginnt nach der Freigabe des Konzepts und liefert keinen Produktcode (L
 > **Abgeschlossen am 8. Dezember 2026 nach LTV-024.** Stufe 0 endet mit dem Stand des zweiten Nachtrags vom
 > 7. Dezember 2026 im Bericht `docs/perf/live-tv-stufe-0.md`: gemessen an künstlichen Quellen, Browsern auf
 > einem Rechner und zwei Android-Emulatoren, ohne Marcos Quellen und Geräte. AK-0-1 bis AK-0-5 sind nicht
-> erfüllt; Marco hat auf sie verzichtet. Die Abschnitte 3.1 bis 3.5 bleiben als Plan der Messung stehen.
+> erfüllt und gelten damit als erlassen (Lesart des Koordinators aus LTV-024). Die Abschnitte 3.1 bis 3.5 bleiben als Plan der Messung stehen.
 > Was offen blieb, misst die Abnahme von Stufe 1: Abschnitt 6, Stufe 1, «Aus Stufe 0 verschoben
 > (LTV-024)». Die Befunde K-1 bis K-26 des Berichts sind in Fassung 3 des Konzepts eingearbeitet.
 
@@ -179,7 +179,7 @@ Ziele und der Werte für Zielvorrat und Karenz. Hält eine
 Grundannahme nicht (Beispiel: Gleichlauf mit WASM-Ton), nennt der Bericht den betroffenen Entscheid und geht
 als Frage an Marco. ~~Gebaut wird erst nach seiner Freigabe der Ziele.~~ Überholt am 8. Dezember 2026 durch
 LTV-024: Stufe 1 wird mit den vorläufigen Zielen als Bauziele gebaut; die Freigabe der Ziele geschieht bei
-ihrer Abnahme. Der Bericht trägt den Stand vom 7. Dezember; das Urteil «hält» oder «hält nicht» für die
+ihrer Abnahme (Lesart des Koordinators aus LTV-024). Der Bericht trägt den Stand vom 7. Dezember; das Urteil «hält» oder «hält nicht» für die
 offenen Annahmen fällt bei der Abnahme von Stufe 1.
 
 ## 4. Testmatrix
@@ -248,7 +248,7 @@ Stufe 1 im Block «Aus Stufe 0 verschoben (LTV-024)».
 
 | Nr. | Kriterium |
 |---|---|
-| AK-1-1 | Die Ziele für warmen und kalten Sender aus Abschnitt 1 sind an allen drei Geräten erreicht, gemessen an Marcos Quellen; Marco bestätigt sie danach als endgültige Ziele (LTV-024). |
+| AK-1-1 | Die Ziele für warmen und kalten Sender aus Abschnitt 1 sind an allen drei Geräten erreicht, gemessen an Marcos Quellen; Marco bestätigt sie danach als endgültige Ziele (Lesart des Koordinators aus LTV-024). |
 | AK-1-2 | Vier Stunden Wiedergabe ohne Unterbruch an je einem Multicast- und einem Xtream-Sender, an allen drei Geräten; der Vorrat bleibt dabei beim Zielvorrat. |
 | AK-1-3 | Drei Zuschauer desselben Senders: der Anbieter sieht genau eine Verbindung. |
 | AK-1-4 | Zugang mit Limit 2: Der dritte Wunsch nach einem weiteren Sender wird mit der Liste der laufenden Sender abgewiesen; die zwei Zuschauer sehen keinen Bildfehler. |

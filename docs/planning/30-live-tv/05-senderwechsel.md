@@ -171,7 +171,7 @@ Deshalb regelt jedes Gerät (R-01, Festlegung des Koordinators):
 - Es hat einen **Zielvorrat**. Kandidat 1,0 s. Stufe 0 hat 0,5, 1,0 und 1,5 s am Aufbau gemessen: Über
   30 Minuten hielten alle drei an beiden Emulatoren und in Chromium mit WASM-Ton, ohne Unterbrechung
   (Bericht, A-03). Je Gerät und Quellenart misst ihn die Abnahme von Stufe 1; dort bestätigt Marco den Wert
-  (LTV-024).
+  (Lesart des Koordinators aus LTV-024).
 - Eine Regelschleife misst den Füllstand und stellt das Abspieltempo zwischen 0,98 und 1,02. Ist der Vorrat
   kleiner als das Ziel, spielt das Gerät etwas langsamer, bis er aufgefüllt ist; ist er grösser, etwas
   schneller, und der Abstand zu Live schrumpft. Im Gleichgewicht folgt das Tempo der Uhr des Senders.

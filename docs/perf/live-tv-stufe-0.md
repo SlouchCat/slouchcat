@@ -463,12 +463,12 @@ und Grund in `02` Abschnitt 4.4. Die Spalten links bleiben der Stand vom 7. Deze
 | AK-0-5 Bericht und Freigabe der Ziele | dieser Zwischenbericht; der Vorschlag der endgültigen Ziele fehlt (unten), die Freigabe steht aus |
 | AK-0-6 Wegwerf-Zweig nicht gemergt | erfüllt |
 
-**Stand nach LTV-024 (8. Dezember 2026):** AK-0-1 bis AK-0-5 bleiben unerfüllt; Marco hat auf sie
-verzichtet und Stufe 0 geschlossen. Was sie verlangten, steht jetzt als AK-1-23 bis AK-1-34 (und AK-2-9 für
+**Stand nach LTV-024 (8. Dezember 2026):** AK-0-1 bis AK-0-5 bleiben unerfüllt und gelten
+damit als erlassen (Lesart des Koordinators); Marco hat Stufe 0 geschlossen. Was sie verlangten, steht jetzt als AK-1-23 bis AK-1-34 (und AK-2-9 für
 die Programmdaten) in `14` Abschnitt 6 und wird bei der Abnahme von Stufe 1 gemessen.
 
 **Vorschlag der endgültigen Ziele (`14` Abschnitt 3.5): offen.** Nach LTV-024 entsteht er bei der Abnahme
-von Stufe 1, an den echten Quellen und Geräten; bis dahin gelten die vorläufigen Ziele als Bauziele. Ohne Werte an echten Sendern und Geräten
+von Stufe 1, an den echten Quellen und Geräten; bis dahin gelten die vorläufigen Ziele als Bauziele (Lesart des Koordinators aus LTV-024). Ohne Werte an echten Sendern und Geräten
 und ohne den Vergleich mit VLC lässt sich kein Ziel vorschlagen. Vorläufig: Am Aufbau spricht nichts gegen
 den Zielvorrat 1,0 s und den Start 500 ms hinter dem Kopf; 250 ms reichen für den Ton nicht immer. Seit
 Nachtrag 2 sind auch 0,5 und 1,5 s gemessen: An den Emulatoren und in Chromium mit WASM-Ton hielten alle
@@ -532,4 +532,4 @@ nachgeführt.
 
 ~~Gebaut wird erst nach Marcos Freigabe der Ziele (LTV-019).~~ Überholt am 8. Dezember 2026 durch
 LTV-024: Stufe 1 wird mit den vorläufigen Zielen als Bauziele gebaut; Marco bestätigt die endgültigen Ziele
-bei ihrer Abnahme. Merge und Tag bleiben auf seinem Wort.
+bei ihrer Abnahme (Lesart des Koordinators aus LTV-024). Merge und Tag bleiben auf seinem Wort.

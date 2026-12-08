@@ -79,7 +79,7 @@ Abweichung der beiden Uhren leer oder voll. Weder Media3 (fortlaufender Strom oh
   des Spielers).
 - **Zielvorrat:** Kandidat 1,0 s. Stufe 0 hat 0,5, 1,0 und 1,5 s am Aufbau gemessen (Bericht, A-03); je Gerät
   und Quellenart (Multicast, Xtream, HLS-Kette) misst ihn die Abnahme von Stufe 1, und Marco bestätigt ihn
-  dort (LTV-024).
+  dort (Lesart des Koordinators aus LTV-024).
 - **Start:** Das erste Bild erscheint, sobald es dekodiert ist; der Startpuffer bleibt klein (Abschnitt 2).
   Die Regelschleife bringt den Vorrat danach auf den Zielvorrat.
 - **Regelschleife:** Sie vergleicht den Vorrat mit dem Zielvorrat und stellt das Abspieltempo zwischen 0,98
