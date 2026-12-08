@@ -1,9 +1,10 @@
 # ADR 0058: Live-TV durch Durchreichen von MPEG-TS
 
 - Status: **vorgeschlagen** (5. Dezember 2026, mit der Freigabe von Konzept 30), **angenommen mit
-  Stufe 1**. Bis dahin wird kein Produktcode gebaut; Stufe 0 misst nur, auf Wegwerf-Zweigen.
+  Stufe 1**. Bis dahin wird kein Produktcode gebaut; Stufe 0 misst nur, auf Wegwerf-Zweigen. Nachtrag vom
+  8. Dezember 2026: Stufe 0 ist ohne erfüllte Abnahme geschlossen (LTV-024); Stufe 1 beginnt.
 - Quelle: Konzept `docs/planning/30-live-tv/` (Fassung 2), **Frage 39** in
-  `docs/planning/04-entscheidungen.md`; Marcos Entscheide LTV-001 bis LTV-023 und die bestätigten
+  `docs/planning/04-entscheidungen.md`; Marcos Entscheide LTV-001 bis LTV-024 und die bestätigten
   Festlegungen F-1 bis F-13 (LTV-022) und B-1 bis B-23 (LTV-023) in `02-entscheide.md`; die
   Beschlüsse R-01 bis R-16 in `anhang/pruefung-4-umsetzung.md`
 - Vertrag und Migrationen: noch keine. Die Tabellen `live_*` kommen ab Stufe 1 mit Migrationen ab
@@ -56,8 +57,9 @@ kürzt nur ein Server, der den Sender schon empfängt und am letzten Vollbild be
    Vollbildabstand nicht, startet der Sender ohne Startbild.
 4. **Bruchregel (R-02, B-2).** Jeder Bruch im Strom (Störung der Quelle, Wechsel auf die
    Ersatzquelle, neue Fassung der PMT, Bruch in einer HLS-Kette, ein Zuschauer, dessen Lesezeiger aus
-   dem Ring fällt) beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf und bekommt
-   einen warmen Start. Der Server schreibt kein Paket um, setzt kein `discontinuity_indicator` und
+   dem Ring fällt) beendet die HTTP-Antwort. Das Gerät stellt sofort einen neuen Abruf. Ohne neuen
+   Inhalt (zu langsamer Zuschauer) ist das ein warmer Start; nach neuem Inhalt (neue PMT, Wechsel der
+   Quelle, Ersatzquelle) wartet der Abruf auf das nächste Vollbild (LTV-024, Befund K-1 aus Stufe 0). Der Server schreibt kein Paket um, setzt kein `discontinuity_indicator` und
    sendet keine Leerpakete: «unverändert durchreichen» bleibt wörtlich wahr.
 5. **Platzzähler je Zugang (LTV-008, B-3).** Der Server zählt jede Verbindung zu einem Anbieter je
    Zugang (Host und Benutzer), nicht je Quelle. Zuschauer desselben Senders teilen einen Platz. Wer
@@ -83,10 +85,11 @@ Aus `02-entscheide.md` und `13-technologie.md` Abschnitte 2 und 4:
   auch ohne Umwandlung, und C liest fremde Ströme. Das eigene Go-Relay gibt ab dem Startbild als Schub
   ab, Warmhalten kostet nur den Empfang, und Regel 3 bleibt unberührt.
 - **Umwandlung als Ausnahme von Anfang an (LTV-017 B):** Über eine Umwandlung entscheiden die Formate
-  der echten Quellen nach Stufe 0.
+  der echten Quellen, sobald sie erhoben sind, spätestens bei der Abnahme von Stufe 1 (LTV-024).
 - **libVLC in den Apps (LTV-006 B, C):** zweite Engine mit fremdem C-Code, grosse Bibliothek, und in
   der Java-Bindung wurde keine eigene Datenquelle gefunden, an der Pause und Wächter hängen. libVLC
-  bleibt Rückfall: Verfehlt Media3 in Stufe 0 die Ziele deutlich, wird es am selben Aufbau gemessen
+  bleibt Rückfall: Verfehlt Media3 an den echten Geräten (nach LTV-024 bei der Abnahme von Stufe 1) die
+  Ziele deutlich, wird es am selben Aufbau gemessen
   und Marco neu gefragt.
 - **hls.js als Hauptweg im Browser:** nur HLS, also Segmente. Es bleibt für durchgereichtes HLS
   (LTV-018).
@@ -119,9 +122,10 @@ Aus `02-entscheide.md` und `13-technologie.md` Abschnitte 2 und 4:
 - **Den Takt halten die Geräte:** Media3 und das `video`-Element takten nicht nach der Uhr des
   Senders. Jedes Gerät hält einen Zielvorrat und regelt das Abspieltempo zwischen 0,98 und 1,02 (B-1,
   R-01).
-- **Die Zahlen sind vorläufig.** Ring, Vorrat, Obergrenzen und Ziele misst Stufe 0 an den echten
-  Quellen und Geräten; die endgültigen Ziele gibt Marco nach Stufe 0 frei (LTV-019). Hält eine
-  Annahme nicht, geht der betroffene Entscheid an Marco zurück, und dieser ADR wird vor Stufe 1
-  nachgeführt.
+- **Die Zahlen sind vorläufig.** Ring, Vorrat, Obergrenzen und Ziele misst nach LTV-024 die Abnahme von
+  Stufe 1 an den echten Quellen und Geräten (Stufe 0 hat am 8. Dezember 2026 ohne sie geschlossen); die
+  endgültigen Ziele bestätigt Marco dort (LTV-019, geändert durch LTV-024; Lesart des Koordinators aus LTV-024). Hält eine
+  Annahme nicht, geht der betroffene Entscheid an Marco zurück, und dieser ADR wird vor der Abnahme von
+  Stufe 1 nachgeführt.
 - **Rückfall ohne Rückbau:** Der Hauptschalter «Live-TV» ist ab Werk aus; bei «aus» antwortet jede
   Operation für Zuschauer 404 (B-15).

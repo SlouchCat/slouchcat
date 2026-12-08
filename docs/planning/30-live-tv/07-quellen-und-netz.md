@@ -6,6 +6,12 @@ F-7, F-11, F-12, V-16; `04-architektur.md`. Fassung 2 arbeitet die drei unabhän
 Fachwissen aus der Recherche ohne Nachprüfung an einer Quelle; Stufe 0 oder der Bau prüft es. «Festlegung des Koordinators» heisst: nicht von
 Marco entschieden, steht zur Bestätigung an.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-15 (eigener Name ohne Proxy, LTV-024 Punkt 4), K-16 bis K-19 (Host-Netz-Zusatz),
+K-25 (was der Updater ersetzt). Stufe 0 ist geschlossen; wo dieses Papier sagt, Stufe 0 prüfe etwas, prüft
+es die Abnahme von Stufe 1 (`14` Abschnitt 6, AK-1-23 bis AK-1-34). «Festlegung des Koordinators
+(Fassung 3)» steht in `02` Abschnitt 4.4.
+
 ## 1. Quellenarten
 
 Eine Quelle ist ein Eintrag der Verwaltung, aus dem Sender entstehen. Der Assistent erkennt die Art selbst
@@ -210,7 +216,12 @@ Im Standardnetz von Docker kommt kein Multicast aus dem Heimnetz an (nicht beleg
 bestätigt). Der Container läuft deshalb im Host-Netz (LTV-010).
 
 - **Zusatz:** eine Datei `deploy/compose.hostnet.yaml` mit `network_mode: host`. Man hängt sie in `.env` an
-  `COMPOSE_FILE` an, wie die übrigen Zusätze. Der Updater ersetzt nur `compose.yaml`; der Zusatz bleibt.
+  `COMPOSE_FILE` an, wie die übrigen Zusätze. Der Updater ersetzt `compose.yaml` und `compose.updater.yaml`,
+  beide mit Sicherung; der Zusatz bleibt (Befund K-25 aus Stufe 0).
+- **Reihenfolge** (Befund K-16 aus Stufe 0): Der Host-Netz-Zusatz steht in `COMPOSE_FILE` nach dem
+  Updater-Zusatz, als letzte Datei. Sonst gilt `SLOUCHCAT_UPDATER_URL` mit dem Containernamen des Updaters,
+  den ein Server im Host-Netz nicht auflöst. Anleitung und Assistent nennen diese Reihenfolge; die bisherige
+  Regel «Updater-Zusatz als letzte Datei» gilt mit dieser einen Ausnahme.
 - **Erkennen, dass er fehlt** (Festlegung des Koordinators): Der Zusatz setzt die Umgebungsvariable
   `SLOUCHCAT_HOST_NETWORK=on`. Fehlt sie und enthält eine Quelle Multicast-Einträge, zeigt der Assistent Rot
   mit den Zeilen für `.env`, dem einen Befehl und dem Neustart. Die Variable ist nur ein Hinweis; ob Daten
@@ -225,15 +236,16 @@ Server nicht mehr und der Server den Updater nicht. Der Zusatz regelt deshalb vi
 | Punkt | Regel |
 |---|---|
 | Bindeadresse | Der Zusatz setzt `SLOUCHCAT_LISTEN` auf eine Adresse statt `:8096`. Mit HTTPS-Profil ist es `127.0.0.1:8096`. Ohne HTTPS-Profil ist es die Adresse der Heimnetz-Karte aus `.env`; der Assistent schlägt die Karte mit der Standard-Route vor. Der Server hört nie im IPTV-VLAN. |
-| Caddy | Läuft im selben Zusatz ebenfalls im Host-Netz, mit `reverse_proxy 127.0.0.1:8096`. HTTPS, und damit OPFS für die Pause im Browser, bleibt neben Multicast erhalten. |
-| Updater | Der Updater-Begleiter veröffentlicht seinen Port im Zusatz auf `127.0.0.1`; der Zusatz setzt `SLOUCHCAT_UPDATER_URL` darauf. |
+| Caddy | Läuft im selben Zusatz ebenfalls im Host-Netz, mit `reverse_proxy 127.0.0.1:8096`. HTTPS, und damit OPFS für die Pause im Browser, bleibt neben Multicast erhalten. Das Ziel von Caddy steht in der `Caddyfile`, nicht in der Compose-Datei: Die offizielle `Caddyfile` bekommt einen Platzhalter für das Ziel, den der Zusatz über die Umgebung setzt, und die `Caddyfile` kommt ins Manifest des Updaters, damit Korrekturen ankommen (Befund K-17 aus Stufe 0). Im Zusatz gilt `admin off`, und `default_bind` nennt die Heimnetz-Adresse: Sonst läge die Admin-Schnittstelle von Caddy ohne Anmeldung auf dem Loopback des Hosts, und Caddy lauschte auf allen Karten, auch im IPTV-VLAN (Befund K-18 aus Stufe 0). |
+| Updater | Der Updater-Begleiter veröffentlicht seinen Port im Zusatz auf `127.0.0.1`; der Zusatz setzt `SLOUCHCAT_UPDATER_URL` darauf. Dort erreicht ihn jeder Prozess des Hosts; geschützt ist er nur durch sein Token (Datei mit Rechten 0600; Befund K-19 aus Stufe 0, `11` S-51). |
 | Startverweigerung | Der Server startet nicht, wenn `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_TRUSTED_PROXIES` gesetzt sind und `SLOUCHCAT_LISTEN` keine Loopback-Adresse nennt. Er bricht mit einer klaren Meldung ab. Sonst könnte jedes Gerät im Heimnetz `X-Forwarded-For` fälschen und die Bremse gegen Anmeldeversuche umgehen. |
 
 - **Anzeige vor dem Einschalten:** Der Assistent zeigt die Karten, auf denen Slouchcat danach erreichbar ist,
   und warnt bei einer Karte ohne Standard-Route ins Heimnetz.
 - **Bedingung der Stufe 1, mit Test:** Mit Host-Netz und HTTPS-Profil antwortet Port 8096 auf der
-  Heimnetz-Adresse nicht; Caddy und Updater arbeiten. Stufe 0 probiert den Zusatz vorher auf dev aus (Fassung
-  von Compose, Aufheben der Zeile `ports`).
+  Heimnetz-Adresse nicht; Caddy und Updater arbeiten; die Admin-Schnittstelle von Caddy antwortet nicht.
+  Stufe 0 sollte den Zusatz vorher auf dev ausprobieren (Fassung von Compose, Aufheben der Zeile `ports`); seit
+  LTV-024 geschieht das bei der Abnahme von Stufe 1 (AK-1-32).
 
 ### 6.2 Schnittstelle finden
 
@@ -340,8 +352,17 @@ Für ein Gerät unterwegs ist Live-TV dieselbe HTTP-Antwort wie zuhause. Der Ser
   über HTTP/2 auf derselben Verbindung oder über eine eigene Verbindung läuft, entscheidet Stufe 0 (R-13).
 - **Proxy eines Inhaltsverteilers vor dem Server** (R-13, L-13): Läuft der Zugriff von aussen über einen
   solchen Dienst, gelten dessen Bedingungen für Videoverkehr, dessen Pufferung und dessen Zeitgrenzen für
-  lange Antworten; nicht belegt. Stufe 0 prüft es am echten Weg von unterwegs. Trägt der Dienst Live-TV nicht,
-  bekommt Live-TV einen eigenen Namen ohne diesen Proxy.
+  lange Antworten. Stufe 0 hat die Bedingungen gelesen: Videoverkehr über den Proxy ist dort nicht erlaubt
+  (Bericht Abschnitt 7, A-23, Befund K-15 aus Stufe 0).
+- **Eigener Name ohne Proxy, als Regel** (LTV-024 Punkt 4, Befund K-15 aus Stufe 0): Live-TV von unterwegs
+  läuft über einen eigenen Namen, der nicht über den Proxy eines Inhaltsverteilers führt. Das ist die Regel,
+  kein Rückfall. Folgen, die Anleitung, Assistent (`09` Abschnitt 2.4) und Einstellungen nennen:
+  - Der Name zeigt direkt auf den Anschluss zuhause. Dessen öffentliche Adresse wird für jeden sichtbar, der
+    den Namen auflöst.
+  - Der Name braucht ein eigenes Zertifikat für diesen Namen.
+  - Im Heimnetz löst der Name ohne NAT-Loopback des Routers nicht auf den Server auf. Dafür braucht es einen
+    Eintrag im eigenen DNS des Heimnetzes, der den Namen auf die Heimnetz-Adresse des Servers zeigt.
+  - Pufferung und Lesefrist am eigenen Weg misst die Abnahme von Stufe 1 (AK-1-34).
 - Die Ziele in Zahlen gelten im Heimnetz (LTV-019). Von unterwegs kommt die Laufzeit der Leitung dazu.
 
 ## 8. Kein VPN in Slouchcat

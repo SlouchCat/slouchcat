@@ -6,6 +6,12 @@ unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`; `11` Fassung 2).
 Fachwissen aus der Recherche ohne Nachprüfung an einer Quelle. «Festlegung des Koordinators» heisst: nicht
 von Marco entschieden, steht zur Bestätigung an.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): K-9 (Datei ohne Sender), K-11 (`tvg-shift`), K-12 (Grenze je Element); K-13 und K-14
+bleiben offen für Stufe 2 (Abschnitt 14). Stufe 0 ist geschlossen; wo dieses Papier sagt, Stufe 0 kläre
+etwas, klärt es die Abnahme von Stufe 1 (`14` Abschnitt 6). «Festlegung des Koordinators (Fassung 3)» steht
+in `02` Abschnitt 4.4.
+
 ## 1. Grundsatz
 
 Das Programm ist Beiwerk. Es darf nie einen Senderwechsel bremsen und nie einen Sender unbrauchbar machen
@@ -66,12 +72,14 @@ Der Leser arbeitet als Strom: Er hält nie die ganze Datei im Speicher.
 | Punkt | Regel |
 |---|---|
 | Verpackung | unverpackt und gzip, erkannt am Anfang des Inhalts, nicht an der Endung. `xz` und `zip` nicht in der ersten Fassung (Festlegung des Koordinators). |
-| Grösse | höchstens 100 MB verpackt und 1 GB entpackt; der Entpacker bricht an der Grenze ab (`11` S-41) |
+| Grösse | höchstens 100 MB verpackt und 1 GB entpackt; der Entpacker bricht an der Grenze ab (`11` S-41). Offen für Stufe 2 (Befund K-13 aus Stufe 0): Die zwei Grenzen passen nur bei einem Packverhältnis von rund 10:1 zusammen; die künstlichen Dateien packten 6,2:1. Für unverpackte Dateien ist offen, welche Grenze gilt. Festgelegt wird an echten Dateien (Abschnitt 14) |
 | Zwischendatei | Der Abruf läuft als Strom in eine Zwischendatei im Zwischenspeicher des Servers, verpackt wie geliefert. Sie wird nach dem Abruf gelöscht, auch nach einem Fehler, und beim Start des Servers aufgeräumt. Das ist eine der benannten Ausnahmen vom Satz «keine Datei auf der Platte»; er gilt für den Weg des Stroms. |
-| Texte | Titel höchstens 300 Zeichen, Beschreibung höchstens 4000; länger wird gekürzt (Festlegung des Koordinators) |
+| Texte | Titel höchstens 300 Zeichen, Beschreibung höchstens 4000; länger wird gekürzt (Festlegung des Koordinators). Die Kürzung begrenzt den Speicher nicht, weil der Leser ein Element erst ganz liest. Darum gilt vor dem Leser eine Grenze je Element im Bytestrom: höchstens 1 MiB; ein längeres Element macht die Datei kaputt (Zeile «Kaputte Datei»). Festlegung des Koordinators (Fassung 3, Befund K-12 aus Stufe 0); die Zahl prüft Stufe 2 an echten Dateien |
 | Externe Verweise | werden nicht aufgelöst; `encoding/xml` kennt keine externen Entitäten |
 | Zeichensatz | UTF-8; eine andere Angabe im Kopf wird umgewandelt, soweit Go sie kennt |
 | Kaputte Datei | Bis zum Fehler Gelesenes wird verworfen. Die alten Daten bleiben. |
+| Datei ohne `<channel>` | gilt als Fehler wie eine kaputte Datei: Das vorhandene Programm bleibt, die Verwaltung sieht den Fehler bei der Programmquelle. Sonst ergäbe sie kein Programm und leerte beim Ersetzen das vorhandene ohne Meldung (Befund K-9 aus Stufe 0) |
+| Kaputte einzelne Einträge | offen für Stufe 2 (Befund K-14 aus Stufe 0): ob ein einzelner fehlerhafter `<programme>` oder `<channel>` übersprungen wird oder die Datei kaputt macht (Abschnitt 14) |
 
 **Was gelesen wird.**
 
@@ -88,7 +96,8 @@ Der Leser arbeitet als Strom: Er hält nie die ganze Datei im Speicher.
 **Zwei Durchgänge in einem Abruf.**
 
 1. Alle `<channel>` lesen und zuordnen (Abschnitt 6). XMLTV stellt die Sender voran. Tut eine Datei das
-   nicht, liest der Server sie ein zweites Mal aus der Zwischendatei, ohne zweiten Abruf.
+   nicht, liest der Server sie ein zweites Mal aus der Zwischendatei, ohne zweiten Abruf. Woran der Leser
+   erkennt, dass die Sender nicht voranstehen, ist offen für Stufe 2 (Befund K-14 aus Stufe 0, Abschnitt 14).
 2. `<programme>` lesen. Behalten wird nur, was zu einem Sender der Senderliste gehört **und** im Fenster
    liegt. Alles andere wird beim Lesen verworfen.
 
@@ -104,7 +113,11 @@ Namen und Logo (`epg_channels`), aber keine Sendungen.
   beim nächsten Abruf weg; dazwischen blendet die Abfrage es aus.
 - **Zeitpunkte in UTC.** XMLTV schreibt `JJJJMMTThhmmss ±hhmm`. Der Leser rechnet mit dem Versatz in UTC um.
   Fehlt der Versatz, gilt UTC (nicht belegt; so beschreibt es das Format).
-- **`tvg-shift`:** Die Verschiebung eines Eintrags in Stunden wird beim Speichern eingerechnet, je Sender.
+- **`tvg-shift`:** Die Verschiebung eines Eintrags in Stunden wird nicht beim Speichern eingerechnet,
+  sondern beim Ausliefern, je Sender der Senderliste (`live_channels.epg_shift`, `10` Abschnitt 2). Die
+  gespeicherten Sendungen bleiben unverschoben. Sonst gingen zwei Sender mit verschiedener Verschiebung am
+  selben Sender der Programmquelle nicht (Festlegung des Koordinators, Fassung 3, Befund K-11 aus Stufe 0).
+  Die Überlappung unten gilt für die unverschobenen Sendungen eines Programmsenders.
 - **Zeitzone und Sommerzeit rechnet das Gerät.** Der Server liefert feste Zeitpunkte. Web und Apps zeigen
   sie in der Zeitzone des Geräts. Eine Sendung über die Zeitumstellung hat so immer die richtige Dauer.
 - **Fehlendes Ende:** Hat eine Sendung kein `stop`, endet sie mit dem Beginn der nächsten desselben Senders.
@@ -145,7 +158,7 @@ keiner der Sperrgründe gilt. `tvg-name` und alle `<display-name>` zählen als N
 | Regionalfenster: der Name trägt einen Zusatz, den der andere nicht hat | «Sender Nord» ist nicht «Sender» |
 | Verschiedene Länder: Präfix der Liste oder Endung der Kennung (`.ch`, `.de`) widersprechen sich | «srf1.ch» ist nicht «DE: …» |
 | Verschiedene Ziffern | «Sender 1» ist nicht «Sender 2» |
-| Mehrere Treffer | zwei Sender der Programmquelle heissen gleich |
+| Mehrere Treffer | zwei Sender der Programmquelle heissen gleich. Ob die Sperre vor oder nach dem Filter nach Land greift, ist offen für Stufe 2 (Befund K-14 aus Stufe 0, Abschnitt 14) |
 
 Diese Wörter und Zeichen werden vor der Bereinigung erkannt und nie entfernt.
 
@@ -217,7 +230,7 @@ Die Zuordnung von Hand am einzelnen Sender (Seite «Sender») nutzt dieselbe Suc
 - Liefert ein Zugang kein `xmltv.php`, hat die Quelle kein eigenes Programm. Die Verwaltung kann eine
   XMLTV-Adresse dazunehmen; die Zuordnung nach Name greift dann wie sonst.
 - Ob `xmltv.php` und `player_api.php` beim Anbieter als Verbindung im Sinn des Limits zählen, ist nicht
-  belegt; Stufe 0 klärt es. Bis dahin laufen sie nacheinander und nie gleichzeitig mit der Stichprobe des
+  belegt; Stufe 0 sollte es klären, seit LTV-024 klärt es die Abnahme von Stufe 1 (AK-1-33). Bis dahin laufen sie nacheinander und nie gleichzeitig mit der Stichprobe des
   Assistenten (`11` S-33). Zählen sie, gehen sie durch den Platzzähler wie ein Empfänger.
 
 ## 10. Speicherung
@@ -279,3 +292,11 @@ Die Annahmen dieses Papiers stehen in der einen Liste für Stufe 0: `14-messung-
 (R-06). Hier steht keine eigene Liste mehr. Der Akzeptanzwert für Stufe 2 bleibt als Vorschlag: Abruf und
 Lesen der echten Programmquellen unter 60 Sekunden und unter 150 MB Arbeitsspeicher (Festlegung des
 Koordinators).
+
+Stufe 0 hat den Leser an künstlichen Dateien gemessen (Bericht, Abschnitt 8, Befunde K-9 bis K-14). Offen
+für Stufe 2, festzulegen vor dem Bau des Lesers an echten Dateien:
+
+- Grenzen für Grösse verpackt, entpackt und unverpackt (Befund K-13 aus Stufe 0).
+- Ob «Mehrere Treffer» vor oder nach dem Filter nach Land sperrt; woran der Leser erkennt, dass die Sender
+  nicht voranstehen; was mit einzelnen kaputten Einträgen geschieht (Befund K-14 aus Stufe 0).
+- Ob die Grenze von 1 MiB je Element passt (Befund K-12 aus Stufe 0).

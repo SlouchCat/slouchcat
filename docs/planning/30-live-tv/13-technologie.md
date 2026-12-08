@@ -9,6 +9,13 @@ offizielle Dokumentation, Paketseite). «Nicht belegt» heisst: Fachwissen oder 
 oder eine Schätzung. Gemessen ist nichts; alle Urteile zu Zeit und Last sind Schätzungen, bis Stufe 0 sie
 misst. «Festlegung des Koordinators» heisst: von Marco nicht entschieden, hier vorgeschlagen.
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024): A-08 (mpegts.js verworfen, eigener Umpacker), K-20 (`MediaSource` bei geänderter
+Spurmenge), K-21 (Start am IDR-Bild im Browser), K-24 (eigener Bau `avdec.wasm`). Stufe 0 ist geschlossen;
+gemessen ist, was der Bericht nennt, das Übrige misst die Abnahme von Stufe 1 (`14` Abschnitt 6). Der Satz
+«Gemessen ist nichts» oben gilt für Fassung 2. «Festlegung des Koordinators (Fassung 3)» steht in `02`
+Abschnitt 4.4.
+
 ## 1. Warum VLC schnell ist und was wir übernehmen
 
 ### 1.1 Nachgeprüfte Vorgabewerte (VLC, Hauptzweig)
@@ -217,14 +224,20 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 - Der Browser dekodiert das Bild selbst, mit Hardware. Der Server wandelt nichts um (LTV-002, LTV-007).
 - Der eigene Leser im Worker gibt uns dasselbe Band wie in den Apps. Daran hängt die Pause.
 - Eine `MediaSource` je Besuch; Wechsel und Bruch leeren die `SourceBuffer` und setzen neu auf. Das alte Bild
-  hält ein `canvas` (R-10, `06` Abschnitt 3).
-- **Umpacker:** mpegts.js ist der Kandidat (Q-18), weil es das Umpacken nach fMP4 gepflegt mitbringt.
+  hält ein `canvas` (R-10, `06` Abschnitt 3). Ändert sich beim Wechsel die Menge der Spuren in MSE, kommt eine
+  neue `MediaSource`; `currentTime` wird erst gesetzt, wenn jede `SourceBuffer` Daten des neuen Senders hat
+  (Befund K-20 aus Stufe 0).
+- **Umpacker:** mpegts.js war der Kandidat (Q-18), weil es das Umpacken nach fMP4 gepflegt mitbringt.
   *Festlegung des Koordinators:* Es wird nur genommen, wenn es Bytes aus unserem Leser annimmt und den Ton
-  abgeben kann; sonst ein eigener Umpacker für H.264, HEVC und AAC. Entscheid nach Stufe 0, festgehalten als
-  Nachtrag zu ADR 0004 (zweiter Spieler neben hls.js).
-- **WASM-Ton:** MP2 über einen kleinen MPEG-Audio-Decoder, AC-3 und E-AC-3 über einen eigenen Bau der
-  FFmpeg-Decoder (Q-25). libmedia als Ganzes wird nicht genommen: LGPL-3.0, eigener Spieler statt Baustein,
-  Threads nur mit HTTPS (Q-22).
+  abgeben kann; sonst ein eigener Umpacker für H.264, HEVC und AAC. Stufe 0 hat entschieden: Es gibt den Ton
+  nicht ab und bricht bei AC-3 in Chromium ab (A-08 hält nicht). Gewählt ist der eigene Umpacker (am Aufbau
+  rund 330 Zeilen), festgehalten als Nachtrag zu ADR 0004 (zweiter Spieler neben hls.js). Er beginnt im
+  Browser am IDR-Bild (Befund K-21 aus Stufe 0, `06` Abschnitt 3).
+- **WASM-Ton:** ~~MP2 über einen kleinen MPEG-Audio-Decoder, AC-3 und E-AC-3 über einen eigenen Bau der
+  FFmpeg-Decoder (Q-25).~~ Seit Fassung 3 ein einziger eigener Bau `avdec.wasm` aus FFmpeg für MP2, AC-3 und
+  E-AC-3, als eigene, austauschbare Datei; fertige Pakete nur für die Messung (Festlegung des Koordinators,
+  Fassung 3, Befund K-24 aus Stufe 0; `06` Abschnitt 3.1). libmedia als Ganzes wird nicht genommen:
+  LGPL-3.0, eigener Spieler statt Baustein, Threads nur mit HTTPS (Q-22).
 - **Lizenz:** rtp2httpd ist Vorbild für den Aufbau, nicht Quelle für Code (GPL-2.0, Q-23). Die WASM-Decoder
   sind LGPL und werden als eigene, austauschbare Datei ausgeliefert und auf der Lizenzseite genannt.
   Die Pflichten im Einzelnen sind nicht geprüft und gehören in das ADR.
@@ -236,11 +249,16 @@ Kommt eine echte Quelle mit einem dieser Protokolle, ist das eine neue Frage an 
 | Abhängigkeit | Wo | Lizenz | Braucht |
 |---|---|---|---|
 | FFmpeg-Tondecoder (`decoder-ffmpeg`, eigener Bau) | beide Android-Apps | Apache-2.0 und LGPL | ADR, Bau in der CI, Lizenzseite, Pflege nach `11` S-60 |
-| WASM-Tondecoder (MP2; AC-3, E-AC-3) | Web | LGPL (FFmpeg), frei (MP2, zu wählen) | ADR, Bau in der CI, Lizenzseite, Pflege nach `11` S-61 |
-| mpegts.js oder eigener Umpacker | Web | Apache-2.0 | Nachtrag zu ADR 0004 |
+| WASM-Tondecoder `avdec.wasm` (MP2, AC-3, E-AC-3; eigener Bau aus FFmpeg) | Web | LGPL 2.1 oder später (FFmpeg) | ADR, Bau in der CI, Lizenzseite, Pflege nach `11` S-61 |
+| eigener Umpacker (mpegts.js verworfen, A-08) | Web | eigener Code | Nachtrag zu ADR 0004 |
 | Keine | Server | – | – |
 
 ## 5. Offen bis Stufe 0
+
+*Seit LTV-024 geschlossen:* Stufe 0 ist am 8. Dezember 2026 geschlossen, mit dem Stand des Berichts vom 7. Dezember 2026
+(`docs/perf/live-tv-stufe-0.md`);
+was offen blieb, misst die Abnahme von Stufe 1 (`14` Abschnitt 6, AK-1-23 bis AK-1-34). Der folgende Text
+bleibt als Stand der Fassung 2.
 
 Stufe 0 misst, bevor gebaut wird (LTV-019, LTV-021). Die Annahmen stehen in einer einzigen Liste:
 `14-messung-test-abnahme.md` Abschnitt 3.2 (A-01 bis A-28). Jede Zeile dort nennt, welche Wahl aus

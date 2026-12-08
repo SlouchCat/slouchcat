@@ -1,5 +1,39 @@
 # Aktueller Stand
 
+## Live-TV: Stufe 0 geschlossen nach LTV-024, Stufe 1 beginnt (8. Dezember 2026)
+
+Zweig `claude/k30-fassung-3` (nur Dokumente). Marco hat am 8. Dezember 2026 gefragt: «Können wir das mit
+den Tests nicht einfach überspringen?», und nach der Darlegung, was ungemessen bleibt, geantwortet: «Ja,
+überspringen». Eingetragen als **LTV-024** (`docs/planning/30-live-tv/02-entscheide.md`) und als Nachtrag
+zu Frage 39 im Entscheidungsprotokoll.
+
+- **Stufe 0 ist geschlossen** mit dem Stand des zweiten Nachtrags vom 7. Dezember
+  (`docs/perf/live-tv-stufe-0.md`, Messwerte unverändert). AK-0-1 bis AK-0-5 sind nicht erfüllt und gelten
+  damit als erlassen (Lesart des Koordinators). LTV-019 ändert sich in einem Punkt (Lesart des Koordinators
+  aus LTV-024 Punkt 3): Die endgültigen Ziele bestätigt Marco bei der
+  Abnahme von Stufe 1, nicht mehr nach Stufe 0. Bis dahin gelten die vorläufigen Ziele als Bauziele.
+- **Die offenen Messungen** stehen als AK-1-23 bis AK-1-34 in `14-messung-test-abnahme.md` Abschnitt 6
+  (Stufe 1, «Aus Stufe 0 verschoben»), die Programmdaten als AK-2-9. Hält eine Annahme dort nicht, geht der
+  betroffene Entscheid als Frage an Marco, bevor Stufe 1 abgenommen wird.
+- **In Kauf genommen:** Formate der echten Sender, VLC als Referenz, die echten Geräte (vier Stunden in den
+  Apps, Verstärker, Safari), das Verhalten des Anbieters bei schnellen Verbindungen (A-19) und Firefox mit
+  WASM-Ton bleiben bis zur Abnahme von Stufe 1 ungemessen; einzelne echte Sender könnten am Ende nicht
+  spielen.
+- **Fassung 3 des Konzepts:** Die Befunde K-1 bis K-26 aus dem Bericht sind an ihren Fundstellen
+  eingearbeitet (`02`, `03`, `04` bis `15`, README). Jede Festlegung steht mit Art, Grund und Fundstelle in
+  `02-entscheide.md` Abschnitt 4.4; der Bericht nennt in Abschnitt 8 je Befund, wo er eingearbeitet ist.
+  Neu sind unter anderem das geteilte Ziel nach einem Bruch und der eigene Name ohne Proxy (beide LTV-024),
+  die Obergrenze des Vorrats (Zielvorrat plus 15 s), die Gesamtgrenze des Bildtempos im Browser (0,98 bis
+  1,02), das Ziel 1,1 s für den kalten Tonstart mit WASM-Ton und der eigene Bau `avdec.wasm`. Offen und
+  gemeldet: Firefox mit WASM-Ton, B-18 bei langem Vollbildabstand (Neuabruf-Schleife ab rund 2,5 s
+  Vollbildabstand möglich; B-18 unverändert, Messung AK-1-27), K-13 und K-14 für Stufe 2.
+- **Nächster Schritt:** Bau von Stufe 1. Merge und Tag nur auf Marcos Wort.
+- **Gebraucht von Marco für die Abnahme von Stufe 1:** die echten Quellen (Senderlisten, Xtream-Zugang,
+  Multicast-Gruppen, Adressen der Programmdaten, Zugangsdaten ausserhalb von Git); TV-Box und Handy mit
+  Debugging; Safari; Verstärker an der TV-Box; die Kameramessung gegen VLC; das Wort für A-19 oder den
+  Verzicht. Vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz: der Jurist für die drei Lizenzfragen
+  (A-22).
+
 ## Live-TV, Stufe 0: Zwischenbericht der Messung (5. Dezember 2026, Nachträge vom 6. und 7. Dezember)
 
 Zweig `claude/k30-stufe-0-bericht` (nur Dokumente). `docs/perf/live-tv-stufe-0.md` ist ein
@@ -62,7 +96,8 @@ Fassung 2) am 5. Dezember 2026 freigegeben: «Konzept freigegeben. Bitte entwick
 mich.» Eingetragen als **Frage 39** im Entscheidungsprotokoll (Entscheide LTV-001 bis LTV-023, dazu
 die bestätigten Festlegungen F-1 bis F-13 und B-1 bis B-23). **Live-TV ist im Umfang von Konzept 30
 und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr** (Spec «Non-Goals», Plan, `CLAUDE.md`
-Regel 11); Stand: Stufe 0, die Messung, ohne Produktcode.
+Regel 11); Stand: Stufe 0 ist seit dem 8. Dezember 2026 geschlossen (LTV-024), Stufe 1 (Kern) ist zum
+Bau freigegeben.
 
 - **Konzept:** PR #273 gemergt, Merge `abedae132`.
 - **Freigabe-Dokumente** nach `15-stufen.md` Abschnitt 5: Frage 39, ADR 0058 «Live-TV durch

@@ -4,12 +4,18 @@
 `14-messung-test-abnahme.md`, Konzept 29 (`docs/dev/UMGEBUNGEN.md`). Fassung 2 arbeitet die drei
 unabhängigen Prüfungen ein (`anhang/pruefung-4-umsetzung.md`, Beschlüsse R-01 bis R-15; `11` Fassung 2).
 
+**Fassung 3** vom 8. Dezember 2026: arbeitet die Befunde aus Stufe 0 ein (`docs/perf/live-tv-stufe-0.md`
+Abschnitt 8; LTV-024), hier in Abschnitt 5: K-15 (Anleitung für den eigenen Namen), K-16 bis K-19
+(Host-Netz-Zusatz, `Caddyfile`), K-24 (ADR zum eigenen Bau `avdec.wasm`), K-25 (was der Updater ersetzt).
+
 Gebaut wird erst, wenn Marco das ganze Konzept ausdrücklich freigegeben hat (V-20). Bis dahin bleibt
-Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026; Stufe 0 läuft.
+Live-TV ein Nicht-Ziel (Regel 11). Freigegeben am 5. Dezember 2026. Stufe 0 ist seit dem 8. Dezember 2026
+geschlossen, ohne erfüllte Abnahme und ohne Freigabe der endgültigen Ziele (LTV-024); Stufe 1 beginnt.
 
 ## 1. Regeln für jede Stufe
 
-1. Eine Stufe beginnt erst, wenn Marco die vorige abgenommen hat.
+1. Eine Stufe beginnt erst, wenn Marco die vorige abgenommen hat. Für Stufe 0 gilt an deren Stelle LTV-024:
+   Marco hat sie am 8. Dezember 2026 ohne erfüllte Abnahme geschlossen.
 2. Jede Stufe liefert Web, TV-App und Handy-App zusammen (LTV-002, LTV-021). Stufe 0 liefert keinen
    Produktcode.
 3. Nichts aus einer späteren Stufe wird vorgezogen: kein Code, keine Migration, kein Vertrag.
@@ -51,7 +57,8 @@ Stufe braucht (Regel 3 oben).
 | | |
 |---|---|
 | Inhalt | Erhebung der Quellen, VLC als Referenz, Wegwerf-Aufbau der Kette Ring, Media3, MSE (`14` Abschnitt 3) |
-| Ergebnis | `docs/perf/live-tv-stufe-0.md`; Marcos Freigabe der endgültigen Ziele |
+| Ergebnis | `docs/perf/live-tv-stufe-0.md` (Zwischenbericht vom 5. Dezember, Nachträge vom 6. und 7. Dezember 2026) |
+| Stand | **Abgeschlossen am 8. Dezember 2026 nach LTV-024**, mit dem Stand vom 7. Dezember. AK-0-1 bis AK-0-5 sind nicht erfüllt und damit erlassen. Die endgültigen Ziele sind nicht freigegeben: Die vorläufigen gelten weiter, als Bauziele, und Marco bestätigt sie bei der Abnahme von Stufe 1 (Lesart des Koordinators aus LTV-024, nicht Marcos Wortlaut). Die offenen Messungen stehen dort (`14` Abschnitt 6, «Aus Stufe 0 verschoben»), die 26 Befunde des Berichts in Fassung 3 des Konzepts. |
 | Nicht dabei | Produktcode, Migration, Vertrag, Oberfläche. Der Wegwerf-Zweig wird nie gemergt. |
 | Braucht von Marco | die Quellen; Zugang zu TV-Box, Handy und einem Rechner je Browser |
 | Kann Entscheide berühren | LTV-006 (Zeilensprung, Decoder behalten), LTV-007 (MSE-Start, WASM-Ton), LTV-017 (Zahl der nicht spielbaren Sender), LTV-010 (Host-Netz-Zusatz), F-2, F-9, Zielvorrat, Karenz und Startbild aus `04` |
@@ -70,8 +77,10 @@ Liste; `06` und `13` verweisen darauf (R-06). Seit den Prüfungen gehören dazu:
 | Inhaltsverteiler | Pufferung und Bedingungen für Videoverkehr, falls der Zugriff von aussen über einen solchen Proxy läuft | R-13 (L-13) |
 | Formate im Browser und Übriges | MP2 und AC-3 über MSE, `ManagedMediaSource` und installierte PWA, OPFS ohne HTTPS, Last des Servers, Lizenzpflichten | R-06 |
 
-Hält eine Annahme nicht, geht der betroffene Entscheid als Frage zurück an Marco. Das Konzept wird dann
-nachgeführt, bevor Stufe 1 beginnt.
+Hält eine Annahme nicht, geht der betroffene Entscheid als Frage zurück an Marco. Seit LTV-024 gilt diese
+Regel in Stufe 1: Die offenen Annahmen werden bei ihrer Abnahme an den echten Quellen und Geräten gemessen;
+hält eine dort nicht, geht die Frage an Marco, bevor Stufe 1 abgenommen wird, und das Konzept wird
+nachgeführt. Was Stufe 0 am Aufbau gefunden hat, ist in Fassung 3 nachgeführt.
 
 ### Stufe 1: Kern
 
@@ -86,7 +95,8 @@ nachgeführt, bevor Stufe 1 beginnt.
 | Browser | TS-Leser im Worker, Umpacken, MSE, WASM-Ton |
 | Betrieb | Compose-Zusatz «Host-Netz» nach `11` S-51 (Server, Caddy und Updater), den der Updater behält; Riegel des Testbetriebs nach `11` S-50 |
 | Migrationen | Tabellen für Einstellungen, Quellen, gewählte Gruppen je Quelle, Einträge, freigegebene Ziele, Gruppen, Sender, Quellen je Sender, Recht je Profil, zuletzt gesehener Sender (`10` Abschnitt 2, Stufe 1) |
-| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2) |
+| Tor | Ziele für Wechsel und Stabilität erreicht (AK-1-1, AK-1-2); dazu die aus Stufe 0 verschobenen Kriterien AK-1-23 bis AK-1-34 (`14` Abschnitt 6, LTV-024). Danach bestätigt Marco die endgültigen Ziele samt Zielvorrat (Lesart des Koordinators aus LTV-024). |
+| Braucht von Marco | für die Abnahme: die echten Quellen (Senderlisten, Xtream-Zugang, Multicast-Gruppen des Anschlusses, Adressen der Programmdaten; Zugangsdaten an einem Ort ausserhalb von Git); die Geräte (TV-Box oder Fernseher mit Android TV, Handy, beide mit Debugging; Rechner oder iPhone mit Safari; Verstärker an der TV-Box); die Kameramessung gegen VLC; das Wort für A-19 (Verhalten des Anbieters bei schnellen Verbindungen) oder den Verzicht darauf |
 | Nicht dabei | Programmdaten, Raster, Favoriten, Gruppen je Profil, Pause, durchgereichtes HLS, «Schaust du noch?». Nicht kettbare HLS-Quellen meldet der Assistent als «noch nicht unterstützt» (R-11 B3). |
 
 Stufe 1 ist die grösste Stufe. Sie wird in Planschritte geteilt (je Planschritt ein Commit), aber nicht in
@@ -193,14 +203,16 @@ Mit dem Bau, in der Stufe, die es braucht:
 | Wo | Änderung | Stufe |
 |---|---|---|
 | `docs/adr/` | ADR «FFmpeg-Tondecoder in den Android-Apps»: Decoderliste, Bauweise, Fassung und SHA-256, Pflege (`11` S-60) | 1 |
-| `docs/adr/` | ADR «WASM-Tondecoder im Browser»: Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker (`11` S-61) | 1 |
-| ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js | 1 |
+| `docs/adr/` | ADR «WASM-Tondecoder im Browser»: eigener Bau `avdec.wasm` aus FFmpeg (MP2, AC-3, E-AC-3; LGPL 2.1 oder später) als eigene, austauschbare Datei, Herkunft, Fassung und SHA-256, Bau in der CI, CSP nur für den Worker; fertige Pakete nur für die Messung (`11` S-61, Befund K-24 aus Stufe 0) | 1 |
+| ADR 0004 (Web-Player), Nachtrag | zweiter Spieler im Web für MPEG-TS neben hls.js: eigener Umpacker, weil mpegts.js in Stufe 0 nicht hielt (A-08) | 1 |
 | ADR 0057 (Testbetrieb), Nachtrag | Empfang belegt Plätze beim Anbieter und gilt deshalb nicht als «liest nur»; Schalter der Umgebung `SLOUCHCAT_SANDBOX_LIVE=receive` für die Vorführung auf dev und die Abnahme eines Kandidaten auf test, nie aus Datenbank oder Verwaltung (`11` S-50) | 1 |
 | `CLAUDE.md` Regel 2, `depguard` | Tabellen `live_*` und ihr sqlc-Paket nur unter `internal/live`; `live` fragt `items`, `media_files`, `tracks` nie ab | 1 |
 | `CLAUDE.md` Regel 10, `internal/logging` | Schwärzung nach `11` S-03: neue Schlüsselnamen in Liste und Test; dazu Maskierung in Werten, gleich unter welchem Schlüssel (Abfrageteile mit Benutzer und Passwort, Benutzerteil einer Adresse, Xtream-Pfade); Test mit einer Xtream-Adresse unter neutralem Namen und als Fehlertext. Antworten von Quellen und M3U-Zeilen nie ins Log | 1 |
 | `CLAUDE.md` Regel 13, `server/internal/sandboxguard/sites.txt` | Empfänger für Quellen mit Zugangsdaten oder Limit, Warmhalten, Stichprobe und Testbild: «gesperrt» mit `TestSandboxLiveLimitedSourceBlocked`. Abruf von Listen und Programmdaten: «liest nur». Multicast und Quellen ohne Zugangsdaten: «liest nur», begründet | 1 |
 | `CLAUDE.md` Regel 8 | der Steuerkreuz-Test der TV-App steht als Pflicht je Seite in der Regel (heute nur in Konzept 26) | 1 |
-| `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`; Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz. Der Server verweigert den Start in der unsicheren Kombination | 1 |
+| `deploy/compose.hostnet.yaml` | neuer Zusatz nach `11` S-51 und R-07: Server im Host-Netz mit `SLOUCHCAT_HOST_NETWORK=on` und `SLOUCHCAT_LISTEN` auf einer Adresse (mit HTTPS-Profil `127.0.0.1:8096`); Caddy im Host-Netz mit `reverse_proxy 127.0.0.1:8096`, `admin off` und `default_bind` auf der Heimnetz-Adresse (Befund K-18 aus Stufe 0); Updater-Begleiter mit Port auf `127.0.0.1` und `SLOUCHCAT_UPDATER_URL` darauf. Der Updater behält den Zusatz; er ersetzt `compose.yaml` und `compose.updater.yaml` mit Sicherung (Befund K-25 aus Stufe 0). Der Zusatz steht in `COMPOSE_FILE` nach dem Updater-Zusatz (Befund K-16 aus Stufe 0). Der Server verweigert den Start in der unsicheren Kombination | 1 |
+| `deploy/Caddyfile`, Manifest des Updaters | Platzhalter für das Ziel von Caddy in der offiziellen `Caddyfile`, den der Host-Netz-Zusatz setzt; die `Caddyfile` ins Manifest des Updaters (Befund K-17 aus Stufe 0, `07` Abschnitt 6.1) | 1 |
+| `docs/INSTALLATION.md` | Host-Netz-Zusatz mit der Reihenfolge in `COMPOSE_FILE` (Befund K-16 aus Stufe 0); Live-TV von unterwegs über einen eigenen Namen ohne den Proxy eines Inhaltsverteilers, mit den Folgen: sichtbare Adresse des Anschlusses, eigenes Zertifikat, Eintrag im eigenen DNS ohne NAT-Loopback (LTV-024, Befund K-15 aus Stufe 0, `11` S-54) | 1 |
 | `docs/dev/UMGEBUNGEN.md` | Abschnitt «Live-TV auf test und dev»: Empfang für Zugänge gesperrt, Schalter für die Vorführung auf dev und die Abnahme auf test | 1 |
 | `docs/dev/VERTRAEGLICHKEIT.md`, `task server:freeze:x-clients` | neue Operationen der Apps aufnehmen; Stand nach dem Tag einfrieren | 1 bis 4 |
 | `docs/dev/SETUP.md`, `android/` | Bauschritt für den FFmpeg-Tondecoder (NDK) | 1 |

@@ -5,6 +5,7 @@ Konzept `docs/planning/30-live-tv/`, Messplan `14-messung-test-abnahme.md` Absch
 Tonstart), nach Marcos Freigabe für emsdk. Zweiter Nachtrag vom 7. Dezember 2026 («Nachtrag 2») zu A-03
 und A-09: Zielvorrat 0,5 und 1,5 s, Vierstundenläufe, kalter Tonstart am Wegwerf-Server und eigener
 MP2-Decoder (Befund K-24), gemessen am 6. und 7. Dezember, weiter ohne echte Quellen und Geräte.
+Stufe 0 ist mit diesem Stand am 8. Dezember 2026 auf Marcos Wort geschlossen (LTV-024).
 
 > **Das ist ein Zwischenbericht, nicht der Abschluss der Stufe 0.** Gemessen wurde nur, was ohne Marcos
 > Quellen und Geräte geht: künstliche Quellen auf einem Rechner, Browser auf diesem Rechner, zwei
@@ -12,6 +13,15 @@ MP2-Decoder (Befund K-24), gemessen am 6. und 7. Dezember, weiter ohne echte Que
 > TV-Box, kein Handy, kein Safari, kein iPhone, keine Kamera, kein Verstärker. Jede Zahl hier belegt die
 > Logik der Kette, nicht ihr Verhalten an echten Sendern und Geräten. Die Abnahmekriterien AK-0-1 bis
 > AK-0-5 sind **nicht** erfüllt (Abschnitt 9). Das Tor nach Stufe 0 (LTV-019) bleibt zu.
+
+> **Abschluss vom 8. Dezember 2026 (LTV-024):** Marco hat Stufe 0 mit dem Stand dieses Berichts (zweiter
+> Nachtrag vom 7. Dezember) geschlossen: «Ja, überspringen». AK-0-1 bis AK-0-5 bleiben unerfüllt und gelten
+> damit als erlassen (Lesart des Koordinators). Die offenen Messungen wandern in die Abnahme von Stufe 1 (`14` Abschnitt 6, Stufe 1,
+> «Aus Stufe 0 verschoben (LTV-024)»), die vorläufigen Ziele gelten weiter (als Bauziele, die dort endgültig
+> bestätigt werden: Lesart des Koordinators), und die Befunde K-1 bis K-26 (Abschnitt 8) gehen in Fassung 3 des Konzepts. Der Satz oben
+> «Das Tor nach Stufe 0 (LTV-019) bleibt zu» gilt damit nur bis zum 7. Dezember. Alle Messwerte dieses
+> Berichts bleiben unverändert stehen; sie belegen weiter nur die Logik der Kette, nicht ihr Verhalten an
+> echten Sendern und Geräten.
 
 ## 1. Aufbau
 
@@ -409,34 +419,38 @@ im eigenen DNS. Das ist ein Entscheid für Marco (Abschnitt 10).
 Gemeldet, nicht eingearbeitet. Das Konzept ist bestätigt; jede Änderung braucht Marcos Wort oder ist eine
 technische Vorgabe nach `02` Abschnitt 4.2, die mit dem Abschluss der Stufe 0 festgelegt wird.
 
-| Nr. | Befund | Betrifft | Vorschlag |
-|---|---|---|---|
-| K-1 | «Neuer Abruf nach einem Bruch wie ein warmer Sender» gilt nur, wenn der Inhalt gleich bleibt (langsamer Zuschauer). Nach neuer PMT, Quellenwechsel und Ersatzquelle liegt kein gültiges Vollbild im Ring; der Abruf wartet wie ein kalter Start (am Server 0,4 s nach neuer PMT, 0,67 s nach Quellenwechsel, 2,6 s bei der Ersatzquelle; bei 8 s Vollbildabstand bis 8 s) | `14` 1.1 (R-02), A-04 | Ziel teilen: «warm» für Brüche ohne neuen Inhalt, «ein Vollbildabstand» für die anderen |
-| K-2 | `503 live_source_down` nach 5 Minuten geht nicht mehr, wenn der Kopf der Antwort mit 200 schon gesendet ist (kalter Start, gestörter Sender) | `12` 2, `05` 4 | Antwort beenden; das Gerät erfährt den Zustand aus dem nächsten Abruf, der sofort 503 bekommt |
-| K-3 | 2 s ohne Nutzpaket stört jede HLS-Kette mit Segmenten ab 2 s, weil Daten nur einmal je Zieldauer kommen | `12` 2, `04` 4 | für HLS-Ketten eine eigene Grenze; der Wegwerf-Server nimmt 1,5 Zieldauern plus 2 s |
-| K-4 | Startfrist 5 s ist kürzer als lange Vollbildabstände, mit denen R-12 rechnet (im Test 8 s); ein kalter Start scheiterte einmal daran | `04` 4, `05` 4 | Frist mindestens ein Vollbildabstand plus Verbindungszeit |
-| K-5 | Die Grösse des ersten Ringblocks ist nicht festgelegt. Mit 16 MB je Sender liegt der RSS über der Summe der Ringe (386 MB bei 18 Sendern) | R-12, `04` 9 | kleinerer Startblock oder Speicher nach dem Umstellen freigeben; Obergrenze in `04` 9 anpassen |
-| K-6 | Media3 liefert aus dem TS-Leser keine Bildrate (`Format.frameRate = -1`). Die Regel «Decoder behalten bei gleicher Bildrate» lässt sich im Gerät nicht prüfen; Media3 behält den Decoder auch zwischen 50p und 25i | `06` 2 | Bildrate aus der Prüfung des Servers in die Senderliste geben |
-| K-7 | PAT und PMT vor dem Schub ergeben einen Zählersprung auf PID 0 und der PMT-PID; VLC meldet ihn und spielt weiter | `04` 3 | Zähler der vorangestellten Pakete an den Ring anpassen oder so belassen und in `04` nennen |
-| K-8 | Nach dem Wechsel auf einen Sender mit langem Vollbildabstand ist der Vorrat bis 8 s gross. Mit höchstens 2 % Tempo dauert der Abbau auf 1 s rund 6 Minuten | `05` 5, `06` 1.3 | Grenze nennen, ab der das Gerät springt statt regelt |
-| K-9 | Eine XMLTV-Datei ganz ohne `<channel>` ergibt kein Programm und leert beim Ersetzen das vorhandene, ohne Fehler | `08` | als Fehler behandeln oder die Kennungen aus `programme channel` nehmen |
-| K-10 | `epg_programmes` hat eine Zeile je Sprache, aber keine Kennung der Sendung; `GET /live/programmes/{id}` braucht eine | `10` | Spalte ergänzen |
-| K-11 | `08` rechnet `tvg-shift` beim Speichern je Sender der Liste ein, `10` speichert je Sender der Programmquelle. Zwei Sender mit verschiedener Verschiebung am selben Programmsender gehen nicht | `08`, `10` | beim Ausliefern verschieben |
-| K-12 | Die Kürzung der Texte begrenzt den Speicher nicht (Abschnitt 5) | `08` | Grenze je Element im Bytestrom vor dem Leser |
-| K-13 | 100 MB gepackt und 1 GB entpackt passen nur bei einem Packverhältnis von rund 10:1 zusammen; die künstlichen Dateien packen 6,2:1, die 100 MB greifen dort bei rund 2700 Sendern × 7 Tagen. Für unverpackte Dateien ist offen, welche Grenze gilt | `08` | an echten Dateien messen, dann festlegen |
-| K-14 | Offen ist, ob «mehrere Treffer» vor oder nach dem Filter nach Land sperrt; und wie der Leser erkennt, dass die Senderliste nicht voransteht. Kaputte einzelne Einträge sind nicht geregelt | `08` | festlegen |
-| K-15 | Videoverkehr über den Proxy des Inhaltsverteilers ist nach dessen Bedingungen nicht erlaubt (Abschnitt 7) | `07`, `11`, A-23 | eigener Name ohne Proxy als Regel, nicht als Rückfall |
-| K-16 | Reihenfolge der Compose-Dateien: Anleitung und `compose.updater.yaml` verlangen den Updater-Zusatz als letzte Datei. Der Host-Netz-Zusatz muss danach kommen, sonst gilt `SLOUCHCAT_UPDATER_URL` mit dem Containernamen, den ein Server im Host-Netz nicht auflöst | `11` S-51, `07` 6.1 | Reihenfolge in Anleitung und Assistent nennen |
-| K-17 | Das Ziel von Caddy steht in der `Caddyfile`, nicht in der Compose-Datei. Der Zusatz braucht eine zweite Caddy-Datei oder einen Platzhalter in der offiziellen. Die `Caddyfile` steht nicht im Manifest des Updaters: Er lässt sie in Ruhe, liefert aber auch keine Korrektur aus | `11` S-51, `15` 5 | Platzhalter für das Ziel in der offiziellen `Caddyfile`; Datei ins Manifest |
-| K-18 | Caddy im Host-Netz: Die Admin-Schnittstelle liegt ohne Anmeldung auf dem Loopback des Hosts (`localhost:2019`), und Caddy lauscht auf allen Karten, auch in einem IPTV-VLAN. «Der Server hört nie im IPTV-VLAN» gilt nur für den Server | `07` 6.1, `11` S-51 | `admin off` und `default_bind` auf die Heimnetz-Adresse im Zusatz |
-| K-19 | Der Updater ist im Zusatz für jeden Prozess des Hosts über `127.0.0.1` erreichbar; geschützt ist er nur durch das Token (Datei 0600). Passt zu S-51, steht dort aber nicht | `11` S-51 | in die Begründung aufnehmen |
-| K-20 | «Eine `MediaSource` je Besuch» und «die `SourceBuffer` bleibt» gehen in Chromium nur, solange jeder Sender dieselben Spuren an MSE gibt. Wechselt der Ton zwischen MSE (AAC) und WASM (MP2, AC-3), verweigert Chromium `addSourceBuffer` nach dem ersten Anhängen. Dazu: `currentTime` erst setzen, wenn jede `SourceBuffer` Daten des neuen Senders hat, sonst hängt Chromium | `06` 3 (R-10), A-06 | neue `MediaSource` beim Wechsel der Spurmenge, oder immer eine Tonspur in MSE führen |
-| K-21 | «Führende Bilder verwerfen» genügt in Chromium für H.264 mit offenen Bildgruppen nicht: rund ein Drittel der Starts endet mit einem Dekodierfehler bis zum nächsten Vollbild | `06` 3 (Umpacker), R-04 | an echten Sendern nachmessen; für den Browser am nächsten IDR-Bild starten oder den Fehler als «warten auf das nächste Vollbild» behandeln |
-| K-22 | «Der Ton führt, das Bild folgt» und «erstes Bild sofort» vertragen sich beim kalten Start mit WASM-Ton nicht ohne Weiteres. Stand nach Nachtrag 2: Die 3,3 s vom 5. Dezember sind am Wegwerf-Server nachgebildet und verschwinden, wenn die Bildstelle nicht weiterzählt, während das Bild steht. Dann beginnt der Ton in Chromium aber über dem stehenden Bild (60 von 60 Starts) und wird einmal neu ausgerichtet; im Gleichlauf ist er erst 1,3 bis 3,0 s nach dem ersten Bild. Wartet der Ton mit dem Bild, sind es 0,81 bis 1,05 s, ohne Neuausrichtung. Das Ziel NA-002 (0,2 s) hält beim kalten Start mit WASM-Ton in keiner gemessenen Variante. Firefox erreicht den Gleichlauf nach einem kalten Start in 1 von 180 Starts (Ursache ungeklärt) | `06` 3.1, `05` 3, NA-002 | zwei Regeln aufnehmen: Die Bildstelle zählt nicht weiter, während das Bild steht, und der Ton wartet mit dem Bild. Prüfen, ob der kalte Start ohne Unterbrechung am Anfang auskommt (nicht gemessen; Vermutung: dann nahe am warmen Wert). Ziel für den kalten Start mit WASM-Ton eigens nennen |
-| K-23 | Zieltempo 0,98 bis 1,02 und «um höchstens weitere 2 % verstellt» ergeben für das Bild zusammen 0,96 bis 1,04, mehr als die Grenze aus R-01. Firefox sank im Dauerlauf bis 0,964 (Mittel 0,971) | `06` 3.1, R-01 | Gesamtgrenze für das Bildtempo nennen |
-| K-24 | `mpg123-decoder` bettet sein WASM in den JavaScript-Code ein; der enthaltene mpg123 steht unter LGPL 2.1. Die Auflage «eigene, austauschbare WASM-Datei» (Abschnitt 6) erfüllt das Paket so nicht | A-22, `06` 3 | eigener Bau des Decoders als eigene Datei; fertige Pakete nur für die Messung. Für AC-3 und E-AC-3 zeigt der eigene Bau vom 6. Dezember, dass das geht. Nachtrag 2: Für MP2 ebenso; eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt 195 KiB) rechnet bei MP2 richtig (der Teil für AC-3 und E-AC-3 ist nicht eigens geprüft) und hält in Chromium den Gleichlauf, ist aber grösser als `mpg123-decoder` (gepackt 61 KiB) |
-| K-25 | «Der Updater ersetzt nur `compose.yaml`» stimmt nicht: Er ersetzt auch `compose.updater.yaml` (beide mit Sicherung). Der Host-Netz-Zusatz bleibt, wie verlangt | `07` 6.1 | Satz berichtigen |
-| K-26 | Nachtrag 2: Das Konzept begrenzt das Band nicht für ein Gerät, das zu langsam spielt. `06` 4.1 regelt nur den hängenden Spieler (Wächter), `06` 1.3 den neuen Abruf bei Zielvorrat plus 2 s nur für die Tondurchleitung. Am überlasteten Handy-Emulator reichte das Tempo 1,02 nicht: Das Band der Wegwerf-App wuchs in 30 Minuten auf 145 s, ihr Speicher von 68 auf 207 MB (verworfener Versuch, Abschnitt 4.1) | `06` 1.3, `06` 4.1, `05` 5 | Obergrenze für das Band und eine Regel für den Überlauf nennen, zum Beispiel ein neuer Abruf am Kopf; gehört zu K-8 |
+*Nachtrag vom 8. Dezember 2026:* Mit LTV-024 sind die Befunde in Fassung 3 des Konzepts eingearbeitet. Die
+letzte Spalte nennt die Fundstellen (Papiere von `docs/planning/30-live-tv/`); jede Festlegung steht mit Art
+und Grund in `02` Abschnitt 4.4. Die Spalten links bleiben der Stand vom 7. Dezember.
+
+| Nr. | Befund | Betrifft | Vorschlag | Eingearbeitet in Fassung 3 |
+|---|---|---|---|---|
+| K-1 | «Neuer Abruf nach einem Bruch wie ein warmer Sender» gilt nur, wenn der Inhalt gleich bleibt (langsamer Zuschauer). Nach neuer PMT, Quellenwechsel und Ersatzquelle liegt kein gültiges Vollbild im Ring; der Abruf wartet wie ein kalter Start (am Server 0,4 s nach neuer PMT, 0,67 s nach Quellenwechsel, 2,6 s bei der Ersatzquelle; bei 8 s Vollbildabstand bis 8 s) | `14` 1.1 (R-02), A-04 | Ziel teilen: «warm» für Brüche ohne neuen Inhalt, «ein Vollbildabstand» für die anderen | `14` 1.1, AK-1-15, `04` 3.3, `12` 2, `06` 1.2, `03` NA-008 (LTV-024) |
+| K-2 | `503 live_source_down` nach 5 Minuten geht nicht mehr, wenn der Kopf der Antwort mit 200 schon gesendet ist (kalter Start, gestörter Sender) | `12` 2, `05` 4 | Antwort beenden; das Gerät erfährt den Zustand aus dem nächsten Abruf, der sofort 503 bekommt | `12` 2, `04` 4, `10` 4.1, `06` 1.2, AK-1-17 |
+| K-3 | 2 s ohne Nutzpaket stört jede HLS-Kette mit Segmenten ab 2 s, weil Daten nur einmal je Zieldauer kommen | `12` 2, `04` 4 | für HLS-Ketten eine eigene Grenze; der Wegwerf-Server nimmt 1,5 Zieldauern plus 2 s | `04` 4, `12` 1 und 2 |
+| K-4 | Startfrist 5 s ist kürzer als lange Vollbildabstände, mit denen R-12 rechnet (im Test 8 s); ein kalter Start scheiterte einmal daran | `04` 4, `05` 4 | Frist mindestens ein Vollbildabstand plus Verbindungszeit | `04` 4, `05` 4, `12` 3 |
+| K-5 | Die Grösse des ersten Ringblocks ist nicht festgelegt. Mit 16 MB je Sender liegt der RSS über der Summe der Ringe (386 MB bei 18 Sendern) | R-12, `04` 9 | kleinerer Startblock oder Speicher nach dem Umstellen freigeben; Obergrenze in `04` 9 anpassen | `04` 3.2 und 9, `03` NA-012 |
+| K-6 | Media3 liefert aus dem TS-Leser keine Bildrate (`Format.frameRate = -1`). Die Regel «Decoder behalten bei gleicher Bildrate» lässt sich im Gerät nicht prüfen; Media3 behält den Decoder auch zwischen 50p und 25i | `06` 2 | Bildrate aus der Prüfung des Servers in die Senderliste geben | `06` 2, `10` 4.1 |
+| K-7 | PAT und PMT vor dem Schub ergeben einen Zählersprung auf PID 0 und der PMT-PID; VLC meldet ihn und spielt weiter | `04` 3 | Zähler der vorangestellten Pakete an den Ring anpassen oder so belassen und in `04` nennen | `04` 3.3 (belassen und genannt) |
+| K-8 | Nach dem Wechsel auf einen Sender mit langem Vollbildabstand ist der Vorrat bis 8 s gross. Mit höchstens 2 % Tempo dauert der Abbau auf 1 s rund 6 Minuten | `05` 5, `06` 1.3 | Grenze nennen, ab der das Gerät springt statt regelt | `05` 5, `06` 1.3, `14` 1.2, `03` FA-097 |
+| K-9 | Eine XMLTV-Datei ganz ohne `<channel>` ergibt kein Programm und leert beim Ersetzen das vorhandene, ohne Fehler | `08` | als Fehler behandeln oder die Kennungen aus `programme channel` nehmen | `08` 4 (als Fehler) |
+| K-10 | `epg_programmes` hat eine Zeile je Sprache, aber keine Kennung der Sendung; `GET /live/programmes/{id}` braucht eine | `10` | Spalte ergänzen | `10` 3 |
+| K-11 | `08` rechnet `tvg-shift` beim Speichern je Sender der Liste ein, `10` speichert je Sender der Programmquelle. Zwei Sender mit verschiedener Verschiebung am selben Programmsender gehen nicht | `08`, `10` | beim Ausliefern verschieben | `08` 5, `10` 2 und 3 |
+| K-12 | Die Kürzung der Texte begrenzt den Speicher nicht (Abschnitt 5) | `08` | Grenze je Element im Bytestrom vor dem Leser | `08` 4 und 14 |
+| K-13 | 100 MB gepackt und 1 GB entpackt passen nur bei einem Packverhältnis von rund 10:1 zusammen; die künstlichen Dateien packen 6,2:1, die 100 MB greifen dort bei rund 2700 Sendern × 7 Tagen. Für unverpackte Dateien ist offen, welche Grenze gilt | `08` | an echten Dateien messen, dann festlegen | offen für Stufe 2: `08` 4 und 14, `02` 3 und 4.3 |
+| K-14 | Offen ist, ob «mehrere Treffer» vor oder nach dem Filter nach Land sperrt; und wie der Leser erkennt, dass die Senderliste nicht voransteht. Kaputte einzelne Einträge sind nicht geregelt | `08` | festlegen | offen für Stufe 2: `08` 4, 6 und 14, `02` 3 und 4.3 |
+| K-15 | Videoverkehr über den Proxy des Inhaltsverteilers ist nach dessen Bedingungen nicht erlaubt (Abschnitt 7) | `07`, `11`, A-23 | eigener Name ohne Proxy als Regel, nicht als Rückfall | `07` 7, `11` S-54, `09` 2.4 und 3, `15` 5, `03` NA-043 (LTV-024) |
+| K-16 | Reihenfolge der Compose-Dateien: Anleitung und `compose.updater.yaml` verlangen den Updater-Zusatz als letzte Datei. Der Host-Netz-Zusatz muss danach kommen, sonst gilt `SLOUCHCAT_UPDATER_URL` mit dem Containernamen, den ein Server im Host-Netz nicht auflöst | `11` S-51, `07` 6.1 | Reihenfolge in Anleitung und Assistent nennen | `07` 6.1, `11` S-51, `09` 2.3, `15` 5 |
+| K-17 | Das Ziel von Caddy steht in der `Caddyfile`, nicht in der Compose-Datei. Der Zusatz braucht eine zweite Caddy-Datei oder einen Platzhalter in der offiziellen. Die `Caddyfile` steht nicht im Manifest des Updaters: Er lässt sie in Ruhe, liefert aber auch keine Korrektur aus | `11` S-51, `15` 5 | Platzhalter für das Ziel in der offiziellen `Caddyfile`; Datei ins Manifest | `07` 6.1, `11` S-51, `15` 5 |
+| K-18 | Caddy im Host-Netz: Die Admin-Schnittstelle liegt ohne Anmeldung auf dem Loopback des Hosts (`localhost:2019`), und Caddy lauscht auf allen Karten, auch in einem IPTV-VLAN. «Der Server hört nie im IPTV-VLAN» gilt nur für den Server | `07` 6.1, `11` S-51 | `admin off` und `default_bind` auf die Heimnetz-Adresse im Zusatz | `07` 6.1, `11` S-51, `15` 5 |
+| K-19 | Der Updater ist im Zusatz für jeden Prozess des Hosts über `127.0.0.1` erreichbar; geschützt ist er nur durch das Token (Datei 0600). Passt zu S-51, steht dort aber nicht | `11` S-51 | in die Begründung aufnehmen | `11` S-51, `07` 6.1 |
+| K-20 | «Eine `MediaSource` je Besuch» und «die `SourceBuffer` bleibt» gehen in Chromium nur, solange jeder Sender dieselben Spuren an MSE gibt. Wechselt der Ton zwischen MSE (AAC) und WASM (MP2, AC-3), verweigert Chromium `addSourceBuffer` nach dem ersten Anhängen. Dazu: `currentTime` erst setzen, wenn jede `SourceBuffer` Daten des neuen Senders hat, sonst hängt Chromium | `06` 3 (R-10), A-06 | neue `MediaSource` beim Wechsel der Spurmenge, oder immer eine Tonspur in MSE führen | `06` 3, `13` 4.3 |
+| K-21 | «Führende Bilder verwerfen» genügt in Chromium für H.264 mit offenen Bildgruppen nicht: rund ein Drittel der Starts endet mit einem Dekodierfehler bis zum nächsten Vollbild | `06` 3 (Umpacker), R-04 | an echten Sendern nachmessen; für den Browser am nächsten IDR-Bild starten oder den Fehler als «warten auf das nächste Vollbild» behandeln | `06` 3, `04` 3.2, `13` 4.3, AK-1-28 |
+| K-22 | «Der Ton führt, das Bild folgt» und «erstes Bild sofort» vertragen sich beim kalten Start mit WASM-Ton nicht ohne Weiteres. Stand nach Nachtrag 2: Die 3,3 s vom 5. Dezember sind am Wegwerf-Server nachgebildet und verschwinden, wenn die Bildstelle nicht weiterzählt, während das Bild steht. Dann beginnt der Ton in Chromium aber über dem stehenden Bild (60 von 60 Starts) und wird einmal neu ausgerichtet; im Gleichlauf ist er erst 1,3 bis 3,0 s nach dem ersten Bild. Wartet der Ton mit dem Bild, sind es 0,81 bis 1,05 s, ohne Neuausrichtung. Das Ziel NA-002 (0,2 s) hält beim kalten Start mit WASM-Ton in keiner gemessenen Variante. Firefox erreicht den Gleichlauf nach einem kalten Start in 1 von 180 Starts (Ursache ungeklärt) | `06` 3.1, `05` 3, NA-002 | zwei Regeln aufnehmen: Die Bildstelle zählt nicht weiter, während das Bild steht, und der Ton wartet mit dem Bild. Prüfen, ob der kalte Start ohne Unterbrechung am Anfang auskommt (nicht gemessen; Vermutung: dann nahe am warmen Wert). Ziel für den kalten Start mit WASM-Ton eigens nennen | `06` 3.1, `05` 3, `14` 1.1, AK-1-30, `03` NA-002 |
+| K-23 | Zieltempo 0,98 bis 1,02 und «um höchstens weitere 2 % verstellt» ergeben für das Bild zusammen 0,96 bis 1,04, mehr als die Grenze aus R-01. Firefox sank im Dauerlauf bis 0,964 (Mittel 0,971) | `06` 3.1, R-01 | Gesamtgrenze für das Bildtempo nennen | `06` 3.1, AK-1-30 |
+| K-24 | `mpg123-decoder` bettet sein WASM in den JavaScript-Code ein; der enthaltene mpg123 steht unter LGPL 2.1. Die Auflage «eigene, austauschbare WASM-Datei» (Abschnitt 6) erfüllt das Paket so nicht | A-22, `06` 3 | eigener Bau des Decoders als eigene Datei; fertige Pakete nur für die Messung. Für AC-3 und E-AC-3 zeigt der eigene Bau vom 6. Dezember, dass das geht. Nachtrag 2: Für MP2 ebenso; eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt 195 KiB) rechnet bei MP2 richtig (der Teil für AC-3 und E-AC-3 ist nicht eigens geprüft) und hält in Chromium den Gleichlauf, ist aber grösser als `mpg123-decoder` (gepackt 61 KiB) | `06` 3.1, `11` S-61, `13` 4.3 und 4.4, `15` 5 |
+| K-25 | «Der Updater ersetzt nur `compose.yaml`» stimmt nicht: Er ersetzt auch `compose.updater.yaml` (beide mit Sicherung). Der Host-Netz-Zusatz bleibt, wie verlangt | `07` 6.1 | Satz berichtigen | `07` 6.1, `15` 5 |
+| K-26 | Nachtrag 2: Das Konzept begrenzt das Band nicht für ein Gerät, das zu langsam spielt. `06` 4.1 regelt nur den hängenden Spieler (Wächter), `06` 1.3 den neuen Abruf bei Zielvorrat plus 2 s nur für die Tondurchleitung. Am überlasteten Handy-Emulator reichte das Tempo 1,02 nicht: Das Band der Wegwerf-App wuchs in 30 Minuten auf 145 s, ihr Speicher von 68 auf 207 MB (verworfener Versuch, Abschnitt 4.1) | `06` 1.3, `06` 4.1, `05` 5 | Obergrenze für das Band und eine Regel für den Überlauf nennen, zum Beispiel ein neuer Abruf am Kopf; gehört zu K-8 | `06` 1.3 und 4.1, `05` 5, `14` 1.1, `03` FA-097 |
 
 ## 9. Stand gegen die Abnahme der Stufe 0
 
@@ -449,7 +463,12 @@ technische Vorgabe nach `02` Abschnitt 4.2, die mit dem Abschluss der Stufe 0 fe
 | AK-0-5 Bericht und Freigabe der Ziele | dieser Zwischenbericht; der Vorschlag der endgültigen Ziele fehlt (unten), die Freigabe steht aus |
 | AK-0-6 Wegwerf-Zweig nicht gemergt | erfüllt |
 
-**Vorschlag der endgültigen Ziele (`14` Abschnitt 3.5): offen.** Ohne Werte an echten Sendern und Geräten
+**Stand nach LTV-024 (8. Dezember 2026):** AK-0-1 bis AK-0-5 bleiben unerfüllt und gelten
+damit als erlassen (Lesart des Koordinators); Marco hat Stufe 0 geschlossen. Was sie verlangten, steht jetzt als AK-1-23 bis AK-1-34 (und AK-2-9 für
+die Programmdaten) in `14` Abschnitt 6 und wird bei der Abnahme von Stufe 1 gemessen.
+
+**Vorschlag der endgültigen Ziele (`14` Abschnitt 3.5): offen.** Nach LTV-024 entsteht er bei der Abnahme
+von Stufe 1, an den echten Quellen und Geräten; bis dahin gelten die vorläufigen Ziele als Bauziele (Lesart des Koordinators aus LTV-024). Ohne Werte an echten Sendern und Geräten
 und ohne den Vergleich mit VLC lässt sich kein Ziel vorschlagen. Vorläufig: Am Aufbau spricht nichts gegen
 den Zielvorrat 1,0 s und den Start 500 ms hinter dem Kopf; 250 ms reichen für den Ton nicht immer. Seit
 Nachtrag 2 sind auch 0,5 und 1,5 s gemessen: An den Emulatoren und in Chromium mit WASM-Ton hielten alle
@@ -464,7 +483,11 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
 
 ## 10. Was Marco liefern oder entscheiden muss
 
-**Liefern, damit Stufe 0 abschliessen kann:**
+Stand vom 7. Dezember 2026. Seit dem 8. Dezember (LTV-024) ist Stufe 0 ohne diese Lieferungen geschlossen;
+die Punkte unter «Liefern» braucht jetzt die Abnahme von Stufe 1, und die Punkte unter «Entscheiden» sind
+nachgeführt.
+
+**Liefern, damit Stufe 0 abschliessen kann (seit LTV-024: für die Abnahme von Stufe 1):**
 
 1. Die Quellen: Senderlisten (M3U), den Xtream-Zugang, die Multicast-Gruppen des Anschlusses, die Adressen
    der Programmdaten. Zugangsdaten gehören nicht ins Repo und nicht in den Chat; ein Ort ausserhalb von
@@ -481,11 +504,13 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
 **Entscheiden:**
 
 1. A-23 und K-15: eigener Name ohne Proxy für Live-TV von unterwegs, oder Live-TV nur im Heimnetz und
-   über VPN, bis das geklärt ist.
+   über VPN, bis das geklärt ist. *Entschieden am 8. Dezember 2026 (LTV-024, Punkt 4):* eigener Name ohne
+   Proxy.
 2. K-1: ob das Ziel «wie ein warmer Sender» für Brüche mit neuem Inhalt auf «ein Vollbildabstand»
-   gelockert wird.
+   gelockert wird. *Entschieden am 8. Dezember 2026 (LTV-024, Punkt 4):* geteiltes Ziel, wie vorgeschlagen.
 3. A-22: ob ein Jurist die drei offenen Fragen prüfen soll, bevor die Apps mit dem Zusatz in den Store
-   gehen.
+   gehen. *Am 8. Dezember 2026 (LTV-024, Punkt 5):* bleibt offen bis vor der ersten Store-Fassung der Apps
+   mit dem Ton-Zusatz.
 4. K-8, K-22 und K-23 berühren bestätigte Festlegungen (B-1: Tempo 0,98 bis 1,02; NA-002: Ton 0,2 s nach
    dem Bild): ob das Gerät bei grossem Vorrat springen darf statt zu regeln, welches Ziel für den kalten
    Tonstart mit WASM-Ton gilt, und welche Gesamtgrenze das Bildtempo im Browser hat. Zu K-22 seit
@@ -493,12 +518,18 @@ Abschnitt 6.1 es vorsieht, sondern am Arbeitsrechner (Abschnitt 4.3).
    nächsten kommt «der Ton wartet mit dem Bild» mit 0,81 bis 1,05 s in Chromium. Ob ein kalter Start ohne
    Unterbrechung am Anfang den warmen Wert erreicht, ist nicht gemessen; davon hängt ab, ob es die Frage
    an Marco braucht. K-26 (Obergrenze des Bandes) gehört zu K-8 und wird mit ihm entschieden.
+   *Am 8. Dezember 2026 (LTV-024, Punkt 4):* Die Befunde gehen wie vorgeschlagen in Fassung 3; die Werte
+   legt der Koordinator dort fest, gemessen werden sie bei der Abnahme von Stufe 1 (Abschnitt 8).
 5. Zurückgestellt, noch keine Frage: A-09 und LTV-007. Der Gleichlauf mit WASM-Ton hält in Firefox am
    Wegwerf-Aufbau nicht. Zuerst wird geklärt, ob die Wegwerf-Seite falsch misst; hält er danach immer
    noch nicht, geht die Frage zu LTV-007 an Marco (`14` Abschnitt 3.5). Dasselbe gilt für den kalten
-   Tonstart in Firefox.
+   Tonstart in Firefox. *Seit dem 8. Dezember 2026:* weiter offen, jetzt als Kriterium AK-1-29 der Abnahme
+   von Stufe 1.
 6. Die übrigen Befunde (K-2 bis K-7, K-9 bis K-14, K-16 bis K-21, K-24, K-25) sind technische Vorgaben;
    K-16 bis K-19 betreffen die Festlegung B-7 zum Host-Netz. Sie gehen mit dem Abschluss der Stufe 0 in
-   eine Fassung 3 des Konzepts, wenn Marco nicht widerspricht.
+   eine Fassung 3 des Konzepts, wenn Marco nicht widerspricht. *Am 8. Dezember 2026 (LTV-024, Punkt 4):*
+   so geschehen, Abschnitt 8.
 
-Gebaut wird erst nach Marcos Freigabe der Ziele (LTV-019).
+~~Gebaut wird erst nach Marcos Freigabe der Ziele (LTV-019).~~ Überholt am 8. Dezember 2026 durch
+LTV-024: Stufe 1 wird mit den vorläufigen Zielen als Bauziele gebaut; Marco bestätigt die endgültigen Ziele
+bei ihrer Abnahme (Lesart des Koordinators aus LTV-024). Merge und Tag bleiben auf seinem Wort.
