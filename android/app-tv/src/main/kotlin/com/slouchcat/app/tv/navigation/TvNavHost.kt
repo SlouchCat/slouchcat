@@ -51,6 +51,7 @@ import com.slouchcat.app.tv.shell.LibrariesMenu
 import com.slouchcat.app.tv.shell.librariesMenuEntry
 import com.slouchcat.app.tv.shell.railLibraryCapacity
 import com.slouchcat.app.tv.shell.PairRoute
+import com.slouchcat.app.tv.shell.RailEntry
 import com.slouchcat.app.tv.shell.ProfilesRoute
 import com.slouchcat.app.tv.shell.SetupRoute
 import com.slouchcat.app.tv.shell.TvNavigator
@@ -120,11 +121,8 @@ fun TvNavHost(graph: TvGraph, onExit: () -> Unit, clock: () -> Long = SystemCloc
                 val all = if (profile == null) emptyList() else (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries)
                 // As many libraries as fit (code review M-3), then «Alle Bibliotheken …» with the menu.
                 val capacity = railLibraryCapacity(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() })
-                // The capacity counts libraries only: the radio and «Läuft gerade» (stage 4) always show.
-                val (shelves, others) = all.partition { it.route is LibraryRoute }
-                // The capacity reserves one place for the radio; «Läuft gerade» takes one more (review m-8).
-                val reserve = (others.size - 1).coerceAtLeast(0)
-                val shown = (shelves.take((capacity - reserve).coerceAtLeast(1)) + others).sortedBy { it.order }
+                val shelves = all.filter { it.route is LibraryRoute }
+                val shown = fitRailMedia(all, capacity)
                 // «Alle Bibliotheken …» only with a library or a list: an empty menu helps nobody.
                 val menu = shelves.isNotEmpty() || graph.registry.lists.isNotEmpty()
                 val media = if (profile == null) emptyList() else shown + listOfNotNull(librariesMenuEntry().takeIf { menu })
@@ -338,3 +336,14 @@ private fun AppTooOldDialog(onClose: () -> Unit) {
     }
 }
 
+/**
+ * The media entries the rail shows for a [capacity] of libraries: the entries that are no library
+ * (the radio, «Fernsehen», «Läuft gerade») always show. The capacity reserves one place for the
+ * radio; every other such entry takes the place of one more library (review m-8), which then waits
+ * in «Alle Bibliotheken …». At least one library stays.
+ */
+internal fun fitRailMedia(all: List<RailEntry>, capacity: Int): List<RailEntry> {
+    val (shelves, others) = all.partition { it.route is LibraryRoute }
+    val reserve = (others.size - 1).coerceAtLeast(0)
+    return (shelves.take((capacity - reserve).coerceAtLeast(1)) + others).sortedBy { it.order }
+}
