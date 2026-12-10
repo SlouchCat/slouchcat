@@ -66,7 +66,7 @@ func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64)
 		t.Fatal(err)
 	}
 	ended := make(chan problem, 1)
-	rc, err := receive(sl, sourceID, src, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	rc, err := receive(sl, sourceID, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
 	return rc, ended, err
 }
 

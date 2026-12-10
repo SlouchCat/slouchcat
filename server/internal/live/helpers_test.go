@@ -88,6 +88,7 @@ type device struct {
 	data     []byte
 	hang     bool
 	deadline time.Time
+	status   int
 }
 
 func (d *device) Header() http.Header {
@@ -97,7 +98,17 @@ func (d *device) Header() http.Header {
 	return d.header
 }
 
-func (d *device) WriteHeader(int) {}
+func (d *device) WriteHeader(code int) {
+	d.mu.Lock()
+	d.status = code
+	d.mu.Unlock()
+}
+
+func (d *device) statusCode() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.status
+}
 
 func (d *device) Write(p []byte) (int, error) {
 	d.mu.Lock()

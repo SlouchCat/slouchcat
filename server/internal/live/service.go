@@ -1,0 +1,193 @@
+// Package live is live TV («Fernsehen», concept 31, package 1): sources of the kind «single
+// address» that deliver MPEG-TS over HTTP, one reception per watched channel shared by all its
+// viewers, and the stream endpoint with the rights, limits and watch time of section 14.
+//
+// The data path (ServeStream, ListChannels, Enabled, ActiveStreams) reads only memory: the
+// catalog, the receptions and the viewers. The database is read when the administration changes a
+// source (the catalog is loaded again), when a profile has a watch-time or stream limit, and in
+// the background (watch time every 30 s, the recheck of rights every 60 s).
+package live
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store"
+)
+
+// Intervals of the background work (build plan D.2).
+const (
+	// recheckEvery: running fetches are checked against their session, the rights and the channel
+	// this often (K31-S-04).
+	recheckEvery = 60 * time.Second
+	// creditFlushEvery: the credited watch time is written this often, and when a fetch ends.
+	creditFlushEvery = 30 * time.Second
+	// pruneEvery: watch time older than watchTimeKeep is deleted once a day.
+	pruneEvery = 24 * time.Hour
+	// watchTimeKeep is how long watch time is kept (as the radio's listen time).
+	watchTimeKeep = 90 * 24 * time.Hour
+)
+
+// WatchClock is what the service needs of the playback service (*playback.Service satisfies it):
+// the K-5 watch time of a profile and the playback streams a profile and its account run.
+type WatchClock interface {
+	WatchTime(ctx context.Context, profile model.Profile, now time.Time) (*model.WatchTime, error)
+	CountStreams(ctx context.Context, session model.Session, now time.Time) (profile, account int, err error)
+}
+
+// Keyring seals the address of a source in the database (*secrets.Keyring satisfies it).
+type Keyring interface {
+	Encrypt(plaintext string) (string, error)
+	Decrypt(ciphertext string) (string, error)
+}
+
+// options are the collaborators and settings New takes (Option).
+type options struct {
+	watch        WatchClock // nil: no watch-time or stream limit is checked
+	sandbox      bool       // SLOUCHCAT_SANDBOX (ADR 0057)
+	sandboxSlots int        // SLOUCHCAT_SANDBOX_LIVE_SLOTS: receptions in sandbox mode, all sources together
+	userAgent    string     // User-Agent of every request to a source
+	dialControl  source.DialControl
+}
+
+// Option configures New.
+type Option func(*options)
+
+// WithWatch sets the watch time and the stream count of the playback service; without it no
+// limit is checked.
+func WithWatch(w WatchClock) Option { return func(o *options) { o.watch = w } }
+
+// WithSandbox switches the sandbox mode on (CLAUDE.md rule 13, concept 31 section 5.11): no
+// reception without SLOUCHCAT_SANDBOX_LIVE_SLOTS, at most that many in total.
+func WithSandbox(on bool) Option { return func(o *options) { o.sandbox = on } }
+
+// WithSandboxLiveSlots sets how many receptions the sandbox mode allows in total (0: none).
+// Outside the sandbox mode it has no effect.
+func WithSandboxLiveSlots(n int) Option { return func(o *options) { o.sandboxSlots = n } }
+
+// WithUserAgent sets the User-Agent the sources see (plan A.3 no. 13).
+func WithUserAgent(ua string) Option { return func(o *options) { o.userAgent = ua } }
+
+// WithDialControl replaces netguard.RefuseLocal as the dial guard of every source. Only tests use
+// it, to reach a fake provider on loopback.
+func WithDialControl(c source.DialControl) Option { return func(o *options) { o.dialControl = c } }
+
+// Service is the live TV service; it implements api.LiveService. Create it with New, then Start;
+// Stop ends every reception and writes the last watch time.
+type Service struct {
+	db   *store.DB
+	keys Keyring
+	log  *slog.Logger
+	o    options
+	now  func() time.Time
+
+	slots *slots
+	cat   atomic.Pointer[catalog]
+
+	// Seams of the tests: openFor returns the opener of a source (nil: its HTTP receiver),
+	// localHost decides whether an address of the administration is local.
+	openFor   func(sourceID int64) opener
+	localHost func(ctx context.Context, rawURL string) bool
+
+	mu   sync.Mutex
+	srcs map[int64]*sourceRT     // by source id
+	recs map[int64]*reception    // running receptions by channel id
+	gone map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
+
+	vmu     sync.Mutex
+	viewers map[*watcher]struct{}
+	credits map[creditKey]int64
+	pruned  time.Time
+
+	loopCancel context.CancelFunc
+	loopDone   chan struct{}
+}
+
+// sourceRT is the runtime part of a source: its receiver, its scrubber and the problem its last
+// reception ended with.
+type sourceRT struct {
+	id      int64
+	address string
+	src     *source.HTTP
+	sc      *scrubber
+	problem problem
+}
+
+// New returns the service. log is the redacting logger; keys seals the addresses.
+func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
+	s := &Service{db: db, keys: keys, log: log, now: time.Now, localHost: netguard.LocalHost,
+		srcs: map[int64]*sourceRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
+		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}}
+	for _, o := range opts {
+		o(&s.o)
+	}
+	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
+	s.cat.Store(&catalog{byID: map[int64]*channel{}})
+	return s
+}
+
+// Start loads the catalog and starts the background work (watch time, recheck, pruning). No
+// reception starts without a viewer.
+func (s *Service) Start(ctx context.Context) error {
+	if err := s.reload(ctx); err != nil {
+		return err
+	}
+	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	s.loopCancel, s.loopDone = cancel, make(chan struct{})
+	go s.loop(lctx)
+	return nil
+}
+
+// Stop ends the background work, every fetch and every reception, closes the receivers and writes
+// the credited watch time.
+func (s *Service) Stop() {
+	if s.loopCancel != nil {
+		s.loopCancel()
+		<-s.loopDone
+	}
+	s.vmu.Lock()
+	for w := range s.viewers {
+		w.cancel()
+	}
+	s.vmu.Unlock()
+	s.mu.Lock()
+	var running []*reception
+	for _, rc := range s.recs {
+		rc.stop()
+		running = append(running, rc)
+	}
+	for _, rt := range s.srcs {
+		rt.src.Close()
+	}
+	s.mu.Unlock()
+	for _, rc := range running {
+		<-rc.done
+	}
+	s.flush(context.Background())
+}
+
+func (s *Service) loop(ctx context.Context) {
+	defer close(s.loopDone)
+	flush := time.NewTicker(creditFlushEvery)
+	defer flush.Stop()
+	recheck := time.NewTicker(recheckEvery)
+	defer recheck.Stop()
+	s.prune(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-flush.C:
+			s.flush(ctx)
+			s.prune(ctx)
+		case <-recheck.C:
+			s.recheck(ctx)
+		}
+	}
+}

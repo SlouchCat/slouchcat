@@ -1,0 +1,238 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// watcher is one admitted fetch: whom it counts for (streams, watch time, recheck) and how to end
+// it.
+type watcher struct {
+	sessionID int64
+	accountID int64
+	profile   model.Profile
+	channelID int64
+	cancel    context.CancelFunc
+	last      time.Time // the last credited write of channel data
+}
+
+// ServeStream answers getLiveChannelStream in the order of section 5.8 (build plan D.5): the
+// 404 cases, the slots, the limits, then the reception. Before admission it writes nothing and
+// returns the refusal; afterwards it writes the stream until it ends and returns nil.
+func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error {
+	ch, err := s.admitChannel(r, session, channelID)
+	if err != nil {
+		return err
+	}
+	if !s.warm(ch.id) {
+		if err := s.slots.check(ch.sourceID); err != nil {
+			return err
+		}
+	}
+	// A device that cannot take a write deadline could hold the fetch for ever (5.4).
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+		return errNoDeadline
+	}
+
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel}
+	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
+	defer s.endWatcher(wt)
+	if err := s.checkLimits(ctx, session); err != nil {
+		return err
+	}
+
+	v, err := s.attach(ctx, ch)
+	if err != nil {
+		return err
+	}
+	defer v.Close()
+	if err := v.WaitStart(ctx); err != nil {
+		switch {
+		case r.Context().Err() != nil:
+			return nil // the device left
+		case ctx.Err() != nil:
+			return model.ErrNotFound // the right or the session ended meanwhile
+		}
+		return model.ErrLiveNoSignal
+	}
+
+	h := w.Header()
+	h.Set("Content-Type", "video/mp2t")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Accel-Buffering", "no")
+	h.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	err = v.Serve(ctx, w, func(int) { s.credit(wt) })
+	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
+		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", err)
+	}
+	return nil
+}
+
+// warm reports whether the channel has a running reception.
+func (s *Service) warm(channelID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rc := s.recs[channelID]
+	return rc != nil
+}
+
+// attach joins the reception of the channel or starts it (the slot is taken now, 5.6). A
+// reception that is ending is waited for, then a new one starts.
+func (s *Service) attach(ctx context.Context, ch *channel) (*Viewer, error) {
+	for {
+		s.mu.Lock()
+		rt := s.srcs[ch.sourceID]
+		if rt == nil {
+			s.mu.Unlock()
+			return nil, model.ErrNotFound
+		}
+		if rc := s.recs[ch.id]; rc != nil {
+			v, ok := rc.attach()
+			if ok {
+				s.mu.Unlock()
+				return v, nil
+			}
+			gone := s.gone[ch.id]
+			s.mu.Unlock()
+			select {
+			case <-gone:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		var open opener
+		if s.openFor != nil {
+			open = s.openFor(ch.sourceID)
+		}
+		gone := make(chan struct{})
+		var rc *reception
+		rc, err := receive(s.slots, ch.sourceID, rt.src, open, rt.sc, s.log, func(p problem) {
+			s.mu.Lock()
+			if s.recs[ch.id] == rc {
+				delete(s.recs, ch.id)
+				delete(s.gone, ch.id)
+			}
+			if cur := s.srcs[ch.sourceID]; cur == rt {
+				rt.problem = p
+			}
+			s.mu.Unlock()
+			close(gone)
+		})
+		if err != nil {
+			s.mu.Unlock()
+			return nil, err
+		}
+		rt.problem = problemNone
+		s.recs[ch.id] = rc
+		s.gone[ch.id] = gone
+		v, _ := rc.attach() // a new reception is not ending
+		s.mu.Unlock()
+		return v, nil
+	}
+}
+
+// checkLimits applies the limits of the profile and of its account, only those that are set
+// (plan A.3 no. 2): the watch time (403 watch_limit_reached) and the concurrent streams, where a TV
+// fetch counts as one stream (409 stream_limit_reached, K31-F-61). The calling fetch is already
+// registered and counts itself.
+func (s *Service) checkLimits(ctx context.Context, session model.Session) error {
+	if s.o.watch == nil {
+		return nil
+	}
+	now := s.now()
+	p := session.Profile
+	if p.Effective.WatchLimitMinutes > 0 {
+		wt, err := s.o.watch.WatchTime(ctx, p, now)
+		if err != nil {
+			return fmt.Errorf("live: watch time: %w", err)
+		}
+		if wt != nil && wt.RemainingMinutes <= 0 {
+			return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
+		}
+	}
+	pMax, aMax := p.Effective.MaxStreams, session.Account.Limits.MaxStreams
+	if pMax <= 0 && aMax <= 0 {
+		return nil
+	}
+	pPlay, aPlay, err := s.o.watch.CountStreams(ctx, session, now)
+	if err != nil {
+		return fmt.Errorf("live: count streams: %w", err)
+	}
+	pTV, aTV := s.ActiveStreams(p.ID, session.Account.ID)
+	if pMax > 0 && pPlay+pTV > pMax {
+		return &model.StreamLimitError{MaxStreams: pMax, ActiveStreams: pPlay + pTV - 1}
+	}
+	if aMax > 0 && aPlay+aTV > aMax {
+		return &model.StreamLimitError{MaxStreams: aMax, ActiveStreams: aPlay + aTV - 1}
+	}
+	return nil
+}
+
+// ActiveStreams returns the TV fetches a profile and its account run now: the hook of
+// playback.Service.OnExtraStreams. Memory only, it never blocks for long.
+func (s *Service) ActiveStreams(profileID, accountID int64) (profile, account int) {
+	s.vmu.Lock()
+	defer s.vmu.Unlock()
+	for w := range s.viewers {
+		if w.profile.ID == profileID {
+			profile++
+		}
+		if w.accountID == accountID {
+			account++
+		}
+	}
+	return profile, account
+}
+
+func (s *Service) addWatcher(w *watcher) {
+	s.vmu.Lock()
+	s.viewers[w] = struct{}{}
+	s.vmu.Unlock()
+}
+
+// endWatcher removes a fetch and writes the watch time credited so far.
+func (s *Service) endWatcher(w *watcher) {
+	s.vmu.Lock()
+	_, was := s.viewers[w]
+	delete(s.viewers, w)
+	credited := !w.last.IsZero()
+	s.vmu.Unlock()
+	if was && credited {
+		s.flush(context.Background())
+	}
+}
+
+// endWhere ends every fetch for which match is true.
+func (s *Service) endWhere(match func(*watcher) bool) {
+	s.vmu.Lock()
+	defer s.vmu.Unlock()
+	for w := range s.viewers {
+		if match(w) {
+			w.cancel()
+		}
+	}
+}
+
+// EndSession ends the fetches of a login session (logout, profile switch, a removed device).
+func (s *Service) EndSession(_ context.Context, sessionID int64) {
+	s.endWhere(func(w *watcher) bool { return w.sessionID == sessionID })
+}
+
+// EndAccount ends the fetches of an account (deleted, right taken away).
+func (s *Service) EndAccount(_ context.Context, accountID int64) {
+	s.endWhere(func(w *watcher) bool { return w.accountID == accountID })
+}
+
+// EndProfile ends the fetches of a profile (right taken away, watch time used up).
+func (s *Service) EndProfile(_ context.Context, profileID int64) {
+	s.endWhere(func(w *watcher) bool { return w.profile.ID == profileID })
+}
