@@ -725,3 +725,41 @@ type RadioService interface {
 	EndProfile(ctx context.Context, profileID int64, by string) error
 	EndAccount(ctx context.Context, accountID int64) error
 }
+
+// LiveService is live TV («Fernsehen», concept 31 package 1, contract 1.58.0; package live). The
+// viewer side reads only the in-memory catalog and the rights the session carries (K31-N-02); a
+// failed check of the order of section 5.8 is model.ErrNotFound, never another code.
+type LiveService interface {
+	// ListChannels returns the enabled channels, ordered by name, then id. Without the right of the
+	// account and of the profile (Account.LiveTV, Profile.LiveTV): model.ErrNotFound.
+	ListChannels(ctx context.Context, session model.Session) ([]model.LiveChannel, error)
+	// ServeStream answers getLiveChannelStream. Before the first byte it writes nothing and returns
+	// the refusal for the handler to map: model.ErrNotFound (no right, unknown or disabled channel,
+	// a cookie request from another site), model.ErrLiveSlotsBusy, model.ErrSandbox,
+	// *model.WatchLimitError, *model.StreamLimitError, model.ErrLiveNoSignal. Once admitted it
+	// writes the status, the headers and the stream itself and returns nil when the response ends.
+	ServeStream(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
+	// Enabled reports SessionInfo.liveTv: the right of the account and of the active profile and at
+	// least one enabled channel. In memory only.
+	Enabled(session model.Session) bool
+
+	// Administration (x-visibility admin). The address never leaves the service.
+	// ListSources returns every source with its runtime state, ordered by name, then id.
+	ListSources(ctx context.Context) ([]model.LiveSource, error)
+	// CreateSource stores a source of the kind stream and its one channel. *model.ValidationError on
+	// name (required, too_long) or address (model.LiveAddress*).
+	CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error)
+	// UpdateSource changes the set fields; a new address ends a running reception and closes the
+	// connections of the source. model.ErrNotFound, *model.ValidationError as CreateSource.
+	UpdateSource(ctx context.Context, sourceID int64, in model.LiveSourceInput) (model.LiveSource, error)
+	// DeleteSource removes the source and its channel and ends a running reception;
+	// model.ErrNotFound for an unknown one.
+	DeleteSource(ctx context.Context, sourceID int64) error
+
+	// Session hooks, called where the radio's are (logout, profile switch, a removed device, a
+	// deleted account) and when the right is taken away: each ends the running streams concerned at
+	// once. In memory only.
+	EndSession(ctx context.Context, sessionID int64)
+	EndAccount(ctx context.Context, accountID int64)
+	EndProfile(ctx context.Context, profileID int64)
+}

@@ -1087,6 +1087,13 @@ var profileRegistry = map[string]profileCall{
 		path: "/radio/live/{ls}/init/0?rt={rt}", want: radioStatus(http.StatusOK)},
 	"getRadioLiveSegment": {contract: "GET /radio/live/{listenId}/seg/{n}", streamOnly: true, radioMint: true,
 		path: "/radio/live/{ls}/seg/0?rt={rt}", want: radioStatus(http.StatusOK)},
+	// Live TV (concept 31 package 1, contract 1.58.0): the fixture runs without the live service, so
+	// the channel list answers 501 and every channel is unknown (404 not_found). The real service and
+	// its rights come with the wiring of package 1 (build step B5).
+	"listLiveChannels": {contract: "GET /live/channels", path: "/live/channels",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotImplemented }},
+	"getLiveChannelStream": {contract: "GET /live/channels/{channelId}/stream", path: "/live/channels/1/stream",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // A syntactically valid listen session id and listen token of nobody, and the fixture stations as

@@ -505,6 +505,15 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	// Concept 19 part B (contract 1.28.0): the offer. The preview stores nothing; the apply of version
 	// 0 (the fixture's) runs on a fresh fixture because it stores the offer.
+	// Live TV (concept 31 package 1, contract 1.58.0): the fixture runs without the live service, so
+	// every operation answers 501 until the wiring of package 1 (build step B5).
+	"listLiveSources": {contract: "GET /admin/live/sources", path: "/admin/live/sources", ownerStatus: http.StatusNotImplemented},
+	"createLiveSource": {contract: "POST /admin/live/sources", path: "/admin/live/sources",
+		body: `{"name":"Eins","address":"https://tv.example/eins.ts"}`, ownerStatus: http.StatusNotImplemented},
+	"updateLiveSource": {contract: "PATCH /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
+		body: `{"name":"Zwei"}`, ownerStatus: http.StatusNotImplemented},
+	"deleteLiveSource": {contract: "DELETE /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
+		ownerStatus: http.StatusNotImplemented},
 	"getRadioOffer": {contract: "GET /admin/radio/offer", path: "/admin/radio/offer", ownerStatus: http.StatusOK},
 	"previewRadioOffer": {contract: "POST /admin/radio/offer/preview", path: "/admin/radio/offer/preview",
 		body: `{"steps":[{"op":"chooseCountry","country":"FR"},{"op":"demarkMatching","country":"CH","q":"broken"},` +

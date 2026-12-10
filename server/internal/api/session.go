@@ -718,6 +718,10 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 			ext["maxStreams"], ext["activeStreams"] = sl.MaxStreams, sl.ActiveStreams
 		}
 		p.writeExtended(w, r, http.StatusConflict, "stream_limit_reached", "The profile already runs as many streams as it may.", ext)
+	case errors.Is(err, model.ErrLiveSlotsBusy):
+		p.write(w, r, http.StatusConflict, "live_slots_busy", "No reception slot is free for this channel; watch a channel that is already received, or try again later.")
+	case errors.Is(err, model.ErrLiveNoSignal):
+		p.write(w, r, http.StatusServiceUnavailable, "live_no_signal", "The channel delivers no picture right now.")
 	case errors.Is(err, model.ErrRadioCapacity):
 		ext := map[string]int{}
 		var rc *model.RadioCapacityError
