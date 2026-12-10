@@ -1,6 +1,45 @@
 # Aktueller Stand
 
-## Live-TV: Konzept 31 freigegeben, Bau wartet auf Marcos Bauauftrag (10. Dezember 2026)
+## Live-TV: Paket 1 von Konzept 31 gebaut, wartet auf Abnahme und Merge (10. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`. Marcos Bauauftrag vom 10. Dezember 2026 gilt für **Paket 1 (Kern:
+ein Sender auf dem Fernseher)**; die Pakete 2 bis 9 brauchen je ein eigenes Wort. Vertrag 1.58.0
+(additiv), Migration 00101. Kein Tag, kein Release, nichts auf produktiv, test oder dev. **Nichts
+gemessen, nichts ausprobiert, kein echter Anbieter**: geprüft ist mit Tests an nachgestellten
+Gegenübern und einer Uhr-Attrappe; wie schnell ein Sender startet, zeigt erst Marcos Abnahme.
+
+- **Server** (`server/internal/live`): Empfänger für MPEG-TS über HTTP, Paketprüfer, Ring im
+  Arbeitsspeicher (rund 8 s, höchstens 32 MB), Verteilung an Zuschauer, Generationen,
+  Lebenszeichen, Erholung mit begrenzten Versuchen, Empfangsplätze. Strom-Endpunkt
+  `GET /live/channels/{channelId}/stream` (`video/mp2t`, `scoped`, `app` und `tv`) mit der
+  Reihenfolge der Prüfungen aus 5.8 (404 zuerst), Senderliste `GET /live/channels`, Verwaltung
+  `/admin/live/sources`. Schauzeit in `live_watch_time`, Fernsehen zählt als Strom für das Limit.
+- **Recht «Fernsehen»** auf Konto, Profil und Einladung (`live_tv`; Administratoren an, Gäste aus,
+  Profile mit Altersgrenze aus). Entzug, Abmelden, Profilwechsel, Löschen und widerrufene
+  Sitzungen beenden den Strom sofort, sonst die Nachprüfung alle 60 s.
+- **Verwaltung:** Seite `/admin/tv` mit einem Feld (Name, Adresse); die Adresse wird versiegelt
+  gespeichert und nie zurückgegeben. Schalter in Konto, Einladung und Profil.
+- **TV-App:** Eintrag «Fernsehen» in der Leiste (nur mit Recht) spielt den ersten Sender über einen
+  langen Abruf; eigene Versuchsfolge, Meldungen, Abstand zu Live über das Tempo. Die Handy-App und
+  der Browser spielen noch nicht (Pakete 3 und 4).
+- **Sicherheit:** Zugangsdaten in keiner Antwort und keinem Log (Schwärzung in `logging`, Scrubber
+  in `live`), Verbindungen nur über `netguard` mit Prüfung jeder Verbindung, im Testbetrieb
+  Empfänge nur nach `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (Vorgabe 0; Art `live` im Wächter, Zeile 11 in
+  Konzept 29 Tabelle 8.1, Nachtrag zu ADR 0057, Regeln 10 und 13).
+- **Grenzen von Paket 1** (Konzept, Abschnitt 20.1): Adressen im Heimnetz werden abgewiesen
+  (Freigaben und Multicast kommen mit Paket 2), ein Empfangsplatz je Quelle, kein Zappen, keine
+  Liste, kein «Nur im Heimnetz». Globale IPv6-Adressen des Heimnetzes gelten erst mit Paket 2 als
+  lokal. Profile mit Schauzeit- oder Stromgrenze lesen beim Zulassen bis zu zweimal aus der
+  Datenbank.
+- **Geprüft:** vier unabhängige Prüfungen (Code und Sicherheit am Kern, API/Rechte/Web, TV-App);
+  alle Befunde behoben oder in 20.1 begründet zurückgestellt. `task ci` auf dem fertigen Zweig.
+- **Abnahme auf dev** braucht Marcos Wort (`dev-deploy.sh --keep-data`), eine frei erreichbare
+  Adresse eines MPEG-TS-Stroms und, weil dev im Testbetrieb läuft,
+  `SLOUCHCAT_SANDBOX_LIVE_SLOTS=1`. Nur am echten Gerät zu sehen: ob die Tempo-Regelung bei
+  diesem Strom greift.
+- **Nebenbei behoben:** Die Liste der Einladungen trug Wunschrecht und Wunschlimit nicht mit.
+
+## Live-TV: Konzept 31 freigegeben (10. Dezember 2026)
 
 Zweig `claude/fernsehen-neustart`, PR #279 (Aufräumen, Konzept, Freigabe). Marco hat Konzept 31 am
 10. Dezember 2026 mit den fünf Empfehlungen freigegeben (Frage 40 im Entscheidungsprotokoll).
@@ -22,12 +61,8 @@ Zweig `claude/fernsehen-neustart`, PR #279 (Aufräumen, Konzept, Freigabe). Marc
   (21.1), hls.js und kurze Pause im Browser (21.2), Bild-Umwandlung für Browser als Paket 9 nach
   den Paketen 1 bis 8 (21.3), Schalter «Nur im Heimnetz» je Quelle (21.4), im Testbetrieb Empfänge
   nach `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (21.5).
-- **Nächster Schritt:** Marcos Bauauftrag. Dann Paket 1 des Entwicklungsplans (Abschnitt 20): Kern,
-  ein Sender auf dem Fernseher. Keine Mess-, Versuchs- oder Prototypenphase davor. Die Regeln 10
-  und 13 und der Nachtrag zu ADR 0057 kommen mit dem Paket, das sie umsetzt.
-- **Lokal noch vorhanden, nicht im Repository:** die Arbeitszweige und Worktrees des verworfenen
-  Konzepts 30 und seine Mess- und Rechercheunterlagen. Sie waren keine Grundlage; gelöscht wird
-  auf Marcos Wort.
+- **Danach:** Bauauftrag für Paket 1 am selben Tag (Abschnitt oben). Die Arbeitszweige und
+  Unterlagen des verworfenen Konzepts 30 sind auf Marcos Wort gelöscht.
 
 ## Live-TV: Konzept 30 verworfen, Altlasten entfernt (10. Dezember 2026)
 
