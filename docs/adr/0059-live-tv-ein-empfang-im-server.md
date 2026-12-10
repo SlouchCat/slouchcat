@@ -1,7 +1,7 @@
 # ADR 0059: Live-TV – ein Empfang im Server, ein langer Abruf je Gerät
 
-- Status: **vorgeschlagen** (10. Dezember 2026, Fassung 2 nach unabhängiger Prüfung). Angenommen erst mit Marcos Freigabe von Konzept 31. Bis dahin
-  bleibt Live-TV ein Nicht-Ziel (CLAUDE.md, Regel 11), und es wird nichts gebaut.
+- Status: **angenommen** (10. Dezember 2026, mit Marcos Freigabe von Konzept 31, Frage 40 im
+  Entscheidungsprotokoll). Angenommen ist der Entscheid, noch nicht der Bau: Gebaut wird auf Marcos Bauauftrag.
 - Quelle: Konzept `docs/planning/31-live-tv/README.md` (Abschnitte 4 bis 8, 11, 12), Marcos Auftrag vom
   10. Dezember 2026 (`docs/planning/31-live-tv/auftrag-2026-12-10.md`), Prüfung `docs/planning/31-live-tv/pruefung.md`.
 - Ersetzt nichts: ADR 0058 (Konzept 30) wurde mit Konzept 30 entfernt; seine Nummer bleibt verbraucht. Wie weit
@@ -41,7 +41,7 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
    «Kompatibel»: Bild kopiert, Ton als AAC, erzeugt von einem ffmpeg-Prozess **je Sender** (nicht je Zuschauer),
    der nur über Pipes liest und schreibt. Er liefert zwei Verpackungen aus einer Ton-Kodierung: MPEG-TS für
    Android-Geräte ohne Tondecoder (derselbe lange Abruf) und fMP4-Segmente für den Browser, die das vorhandene
-   hls.js spielt. Der Server wählt die Form je Abruf. (Browser-Weg: offener Entscheid 21.2 des Konzepts.)
+   hls.js spielt. Der Server wählt die Form je Abruf. (Browser-Weg: Entscheid 21.2 des Konzepts.)
 6. **Ein Erholungsweg.** Bei jedem Bruch (Quelle neu verbunden, andere Elementarströme, Zeitsprung, Zuschauer zu
    langsam) endet der Abruf, und das Gerät ruft neu ab. Der Server hält keinen Zustand je Zuschauer über einen
    Abruf hinaus. Während er eine Quelle neu verbindet, schickt er Lebenszeichen.
@@ -51,7 +51,7 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
    das gilt auch für Prüfabrufe. Eine Sperrzeit nach dem Schliessen gibt es nur, wo ein Anbieter sie verlangt hat.
 9. **Multicast: ein Begleiter im Host-Netz** (dasselbe Image, Unterbefehl `slouchcat multicast`, ohne besondere
    Rechte) tritt der Gruppe bei und reicht den offenen Socket über einen Unix-Socket an den Server. Der Server
-   bleibt im Bridge-Netz und liest selbst. (Offener Entscheid 21.1 des Konzepts.)
+   bleibt im Bridge-Netz und liest selbst. (Entscheid 21.1 des Konzepts.)
 10. **Netzwerkfreigaben** sind eine Liste genauer Ziele je Quelle (Multicast: Gruppe, Port, Schnittstelle; Heimnetz:
     Schema, Adresse, Port, Pfad), die der Administrator als Bündel bestätigt. `netguard` bekommt dafür einen Wähler
     mit Freigabeprüfung; sein Verhalten für alle heutigen Aufrufer bleibt. ffmpeg bekommt nie eine Adresse.
@@ -61,7 +61,7 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
 12. **Abstand zu Live** hält das Gerät über das Abspieltempo; Media3 tut es für einen langen Abruf nicht selbst.
 13. **Testbetrieb:** nichts ohne Zuschauer; Zugänge mit Limit öffnen nur so viele Empfänge, wie die Umgebung des
     Containers erlaubt (ohne Angabe keinen). Eine Kopie von produktiv darf dem Haushalt keinen Empfangsplatz
-    wegnehmen. (Offener Entscheid 21.5 des Konzepts.)
+    wegnehmen. (Entscheid 21.5 des Konzepts.)
 
 ## Verworfen
 
@@ -72,7 +72,7 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
 | Low-Latency HLS | viel Bau, kein Gewinn beim Wechsel |
 | WebRTC | Ton und oft Bild müssten immer neu kodiert werden |
 | mpegts.js im Browser | löst MP2, AC-3 nach DVB und MPEG-2 nicht; Wandlung im Server bliebe nötig |
-| Eigener Lader im Browser auf `MediaSource` | nicht verworfen, sondern Variante B des offenen Entscheids 21.2 (lange Pause im Browser gegen mehr Eigenbau) |
+| Eigener Lader im Browser auf `MediaSource` | Variante B des Entscheids 21.2; Marco hat A gewählt (kurze Pause im Browser, kein Eigenbau). Lässt sich später nachrüsten, ohne den Server zu ändern |
 | Umpacken für den Browser in Go | zweiter Browser-Weg, obwohl ffmpeg wegen des Tons nötig bleibt |
 | ffmpeg je warmem Sender vor dem Ring | ein Prozess je bereitgehaltenem Sender, langsamer Kaltstart |
 | libVLC oder FFmpeg-Erweiterung in den Apps | zweite Engine oder gebundener Zusatzbau; die Form «Kompatibel» gibt es ohnehin |
@@ -91,5 +91,6 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
 - Neu im Betrieb: eine optionale Datei `compose.multicast.yaml`. Ohne sie ändert sich an einer Installation nichts.
 - Bekannter Preis: Das Bild liegt 1 bis 3 s hinter der Sendekante (bei einer Bildgruppe von 1 s; sonst mehr). Zugänge mit einem einzigen Empfangsplatz
   starten immer kalt. Browser bekommen Stereo-Ton und nur eine kurze Pause. Eine Bitrate je Sender.
-- Mit der Annahme dieses ADR ändern sich CLAUDE.md (Regeln 3, 10, 11, 13), ADR 0057 (Nachtrag), die Spec und der
-  Plan; nicht vorher.
+- Mit der Annahme dieses ADR ändern sich CLAUDE.md (Regel 11), die Spec und der Plan. Die Regeln 10 (neue
+  Schlüsselnamen der Redaction) und 13 (neue Art von Stelle im Testbetrieb) und der Nachtrag zu ADR 0057 kommen
+  mit dem Paket, das sie umsetzt, zusammen mit Code und Test.

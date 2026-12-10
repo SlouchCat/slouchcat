@@ -133,8 +133,8 @@ Anbietern ohne HTTPS (10.2), Kennung je Player statt je Sitzung (6.4).
 
 ## 5. Was offen bleibt
 
-- Die zwei Fragen, die beide Prüfer als Entscheid für Marco benannt haben, stehen in 21.2 (Browser) und 21.5
-  (Testbetrieb).
+- Die zwei Fragen, die beide Prüfer als Entscheid für Marco benannt haben, standen in 21.2 (Browser) und 21.5
+  (Testbetrieb). Marco hat am 10. Dezember 2026 alle fünf Entscheide aus Abschnitt 21 wie empfohlen getroffen.
 - Ob Media3 den Decoder beim Wechsel wirklich behält, ob die Übergabe des Sockets zwischen zwei Containern
   überall trägt, und alle Zeitangaben: Annahmen, Liste in 19.3. Sie klären sich am fertigen Stück, nicht vorher.
 - Belege, die nicht am 10. Dezember 2026 nachgelesen wurden, sind in Abschnitt 22 so vermerkt (Q30, Q31).

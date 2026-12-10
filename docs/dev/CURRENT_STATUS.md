@@ -1,15 +1,16 @@
 # Aktueller Stand
 
-## Live-TV: Konzept 31 als Entwurf, wartet auf Marcos Freigabe (10. Dezember 2026)
+## Live-TV: Konzept 31 freigegeben, Bau wartet auf Marcos Bauauftrag (10. Dezember 2026)
 
-Zweig `claude/fernsehen-neustart`, zweiter Commit nach dem Aufräumen (Abschnitt gleich unten).
-**Live-TV bleibt ein Nicht-Ziel**, bis Marco das Konzept ausdrücklich freigibt. Es gibt keinen Code,
-keine Migration, keine Vertragsänderung; Spec, Plan und `CLAUDE.md` sind unverändert.
+Zweig `claude/fernsehen-neustart`, PR #279 (Aufräumen, Konzept, Freigabe). Marco hat Konzept 31 am
+10. Dezember 2026 mit den fünf Empfehlungen freigegeben (Frage 40 im Entscheidungsprotokoll).
+**Live-TV ist im Umfang von Konzept 31 eine benannte Ausnahme von den Nicht-Zielen** (Spec, Plan,
+`CLAUDE.md` Regel 11). Es gibt noch keinen Code, keine Migration, keine Vertragsänderung.
 
 - **Papiere:** `docs/planning/31-live-tv/README.md` (Konzept, Fassung 2, 22 Abschnitte,
   Anforderungen `K31-F`, `K31-N`, `K31-S` mit Abnahme), `pruefung.md` (unabhängige Prüfung durch
   Kritiker, zweiten Architekten und Sicherheitsprüfer und was daraus folgte),
-  `auftrag-2026-12-10.md` (Marcos Auftrag im Wortlaut), ADR 0059 (Status «vorgeschlagen»).
+  `auftrag-2026-12-10.md` (Marcos Auftrag im Wortlaut), ADR 0059 (Status «angenommen»).
 - **Weg dahin:** Recherche an Standards, Dokumentation und Quelltext freier Software, Vergleich von
   sechs Architekturen, Konzept, drei unabhängige Prüfungen, eine Überarbeitung. Nach Marcos Verbot
   **nichts gemessen, nichts ausprobiert, kein Prototyp, kein Zugriff auf produktiv, test oder dev**;
@@ -17,12 +18,13 @@ keine Migration, keine Vertragsänderung; Spec, Plan und `CLAUDE.md` sind unver�
 - **Kern:** ein Empfang je Sender im Server, MPEG-TS wie empfangen in einem Ring im Arbeitsspeicher,
   Android über einen langen HTTP-Abruf, Browser über Segmente mit dem vorhandenen hls.js,
   Multicast über einen Begleiter im Host-Netz, Pause nur im Gerät.
-- **Offen für Marco** (Konzept, Abschnitt 21): Multicast-Empfang (21.1), Browser-Weg und Länge der
-  Pause im Browser (21.2), Bild-Umwandlung für Browser (21.3), «Nur im Heimnetz» (21.4),
-  Fernsehen im Testbetrieb (21.5).
-- **Nächster Schritt:** Marcos Freigabe oder Einwände. Erst danach Frage im Entscheidungsprotokoll,
-  Ausnahme in Regel 11, Spec und Plan, ADR 0059 auf «angenommen», dann Paket 1 des
-  Entwicklungsplans (Abschnitt 20).
+- **Entschieden mit der Freigabe** (Konzept, Abschnitt 21): Begleiter im Host-Netz für Multicast
+  (21.1), hls.js und kurze Pause im Browser (21.2), Bild-Umwandlung für Browser als Paket 9 nach
+  den Paketen 1 bis 8 (21.3), Schalter «Nur im Heimnetz» je Quelle (21.4), im Testbetrieb Empfänge
+  nach `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (21.5).
+- **Nächster Schritt:** Marcos Bauauftrag. Dann Paket 1 des Entwicklungsplans (Abschnitt 20): Kern,
+  ein Sender auf dem Fernseher. Keine Mess-, Versuchs- oder Prototypenphase davor. Die Regeln 10
+  und 13 und der Nachtrag zu ADR 0057 kommen mit dem Paket, das sie umsetzt.
 - **Lokal noch vorhanden, nicht im Repository:** die Arbeitszweige und Worktrees des verworfenen
   Konzepts 30 und seine Mess- und Rechercheunterlagen. Sie waren keine Grundlage; gelöscht wird
   auf Marcos Wort.

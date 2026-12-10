@@ -74,7 +74,12 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     `packet`, `sealedtoken` und `fcmtoken` für das Google-Token; `password` steht schon drin). In `android/`
     nur über `com.slouchcat.core.api.log.Log` (gleiche Schlüsselendungen wie der Server, Werte als Felder);
     `android.util.Log`, `println` und `printStackTrace` meldet die Lint-Regel `SlouchcatDirectLog`.
-11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, Live-TV, TV-Apps und native Apps
+11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, Live-TV
+    (benannte Ausnahme nach Frage 40 und Konzept 31: Live-TV im Umfang des Konzepts,
+    `docs/planning/31-live-tv/README.md`; gebaut wird erst auf Marcos Bauauftrag, ohne
+    vorgeschaltete Mess-, Versuchs- oder Prototypenphase; Messungen, Benchmarks und Langläufe nur auf Marcos
+    Auftrag (Konzept 31, Abschnitte 17.3 und 18). Aufnahme, Timeshift im Server, Catch-up, Xtream-VOD,
+    eigenes VPN, DRM und weitere Clients bleiben Nicht-Ziele), TV-Apps und native Apps
     (zwei benannte Ausnahmen: die Android-Handy-App nach Frage 35
     und Konzept 27 und die Android-TV-App nach Frage 34 und Konzept 26; Apple TV, webOS, Tizen, Fire TV und
     native iOS-Apps bleiben Nicht-Ziele), Plugins,

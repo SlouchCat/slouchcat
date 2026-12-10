@@ -1,14 +1,15 @@
 # Konzept 31: Live-TV («Fernsehen»), Neukonzeption
 
-Stand: 10. Dezember 2026, Fassung 2 (Entwurf nach unabhängiger Prüfung, wartet auf Marcos Freigabe). Grundlage ist allein Marcos Auftrag
+Stand: 10. Dezember 2026, Fassung 2 (nach unabhängiger Prüfung). **Von Marco am 10. Dezember 2026 freigegeben**,
+mit den fünf Empfehlungen aus Abschnitt 21 (Frage 40 im Entscheidungsprotokoll). Grundlage ist allein Marcos Auftrag
 vom 10. Dezember 2026 ([auftrag-2026-12-10.md](auftrag-2026-12-10.md)). Die früheren Live-TV-Konzepte 28 und 30
 und ihre Entscheide sind aufgehoben und waren keine Vorlage (zur Frage, wie weit das gelungen ist, siehe die
 Prüfung, Teil «Altlasten»). Die unabhängige Prüfung und was aus ihr folgte, steht in
 [pruefung.md](pruefung.md), der Architekturentscheid in [ADR 0059](../../adr/0059-live-tv-ein-empfang-im-server.md)
-(Status «vorgeschlagen»).
+(Status «angenommen»).
 
-**Gebaut wird nichts, bevor Marco dieses Konzept ausdrücklich freigibt.** Bis dahin bleibt Live-TV ein Nicht-Ziel
-(CLAUDE.md, Regel 11).
+**Freigegeben ist das Konzept, noch nicht der Bau.** Live-TV ist damit im Umfang dieses Konzepts eine benannte
+Ausnahme von den Nicht-Zielen (CLAUDE.md, Regel 11); gebaut wird erst auf Marcos Bauauftrag.
 
 Motto: **Einfach. Schnell. Stabil. Ohne Schnickschnack.** Rangfolge bei Zielkonflikten: (1) Senderstart und
 Senderwechsel, (2) Stabilität, (3) Einfachheit, (4) Ressourcen, (5) weitere Funktionen.
@@ -20,10 +21,10 @@ Jede Aussage trägt, wo es zählt, eine Kennzeichnung:
 | Zeichen | Bedeutung |
 |---|---|
 | **[M]** | Verbindliche Anforderung aus Marcos Auftrag |
-| **[E]** | Technische Empfehlung dieses Konzepts (von Marco mit der Freigabe zu bestätigen) |
+| **[E]** | Technische Empfehlung dieses Konzepts (mit Marcos Freigabe vom 10. Dezember 2026 bestätigt) |
 | **[D]** | Extern dokumentierte Eigenschaft (Norm, Herstellerdokumentation, Quellcode); Quelle in Abschnitt 22 |
 | **[A]** | Technische Annahme, nicht praktisch geprüft |
-| **[O]** | Offene Produktentscheidung, siehe Abschnitt 21 |
+| **[O]** | Produktentscheidung, siehe Abschnitt 21. Bei der Freigabe alle wie empfohlen entschieden; das Zeichen bleibt als Verweis auf die Begründung stehen |
 | **[Z]** | Leistungsziel, nicht gemessen und nicht zugesichert |
 
 **In diesem Konzept steht kein einziger eigener Messwert.** Der Auftrag verbietet Messungen, Prototypen und
@@ -223,7 +224,7 @@ Rechten und eigener Konfiguration), libVLC als zweite Engine in den Apps (92,6 M
 am wenigsten Teile. Für den Browser ist der Unterschied zwischen A und A2 klein (rund 0,1 s warm, ein halbes
 Segment kalt [A]); A nimmt dafür eine Bibliothek, die das Projekt schon für die Bibliothek benutzt, statt einen
 eigenen Lader zu bauen (Auftrag, Abschnitt 22). Der Preis von A ist eine kurze Pause im Browser. Weil das eine
-Pflichtfunktion berührt, entscheidet Marco: [O] 21.2. D bleibt der beschriebene Ausweichweg für Android, falls
+Pflichtfunktion berührt, hat Marco entschieden: [O] 21.2, Variante A. D bleibt der beschriebene Ausweichweg für Android, falls
 Quellen im Betrieb häufig brechen.
 
 ### 4.4 Bibliotheken und vorhandene Bausteine
@@ -494,10 +495,11 @@ heute GET-Abrufe nicht als Wirkung nach aussen kennt; ADR 0057 bekommt beim Bau 
 
 ### 5.12 Was sich an den Regeln ändert, wenn gebaut wird
 
-Mit der Freigabe, nicht vorher: Regel 11 nennt Live-TV als Ausnahme mit Verweis auf dieses Konzept und zählt die
-Nicht-Ziele aus 1.2 auf. Regel 10 bekommt die neuen Schlüsselnamen (K31-S-01). Regel 3 nennt die zwei neuen
-ffmpeg-Aufrufe in `transcode`. Regel 13 und ADR 0057 bekommen den Nachtrag aus 5.11. `docs/INSTALLATION.md`
-beschreibt die Zusatzdatei für Multicast und die Hinweise für Reverse Proxys. Spec und Plan bekommen den Verweis.
+Mit der Freigabe (geschehen am 10. Dezember 2026): Regel 11 nennt Live-TV als Ausnahme mit Verweis auf dieses
+Konzept und zählt die wichtigsten Nicht-Ziele aus 1.2 auf; Spec und Plan tragen den Verweis. Mit dem Paket, das es
+umsetzt, zusammen mit Code und Test: Regel 10 bekommt die neuen Schlüsselnamen (K31-S-01), Regel 3 nennt die zwei
+neuen ffmpeg-Aufrufe in `transcode`, Regel 13 und ADR 0057 bekommen den Nachtrag aus 5.11, und
+`docs/INSTALLATION.md` beschreibt die Zusatzdatei für Multicast und die Hinweise für Reverse Proxys.
 
 ## 6. Schnellstmögliche Senderwechsel
 
@@ -925,7 +927,7 @@ Decoder-Erweiterung dazu [E].
 | MPEG-2-Bild | Original (auf Fernsehern Pflicht [D Q13]) | Original, wenn gemeldet; sonst [O] 21.3 | [O] 21.3 (kein Browser dekodiert es [D Q9]) |
 | Zeilensprung | Original [A: Fernseher entflechten selbst] | Original [A] | Kompatibel; Kammstreifen bei Bewegung möglich [D Q27, schwacher Beleg], besser mit [O] 21.3 |
 
-Ohne Bild-Umwandlung gilt für die Felder mit [O]: «Dieser Sender kann hier nicht abgespielt werden» (K31-F-15).
+Bis zur Bild-Umwandlung (Paket 9) gilt für die Felder mit [O]: «Dieser Sender kann hier nicht abgespielt werden» (K31-F-15).
 
 ### 11.5 Bedienung für Zuschauer
 
@@ -1245,9 +1247,9 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 - Sender von Zugängen mit einem einzigen Empfangsplatz starten immer kalt (7.3).
 - Kein Browser spielt das Original; jeder Browser-Zuschauer braucht die Form «Kompatibel». 5.1-Ton gibt es im
   Browser nicht (AAC Stereo).
-- Ohne [O] 21.3 spielen Browser keine Sender mit MPEG-2-Bild und HEVC nur, wo der Browser es kann.
+- Bis Paket 9 ([O] 21.3) spielen Browser keine Sender mit MPEG-2-Bild und HEVC nur, wo der Browser es kann.
 - Eine Bitrate je Sender; keine Anpassung an die Leitung.
-- Die Pause im Browser ist kurz (12.1), solange [O] 21.2 nicht anders entschieden ist.
+- Die Pause im Browser ist kurz (12.1; so entschieden, 21.2).
 - Kein Spulen in der Pause; keine Untertitel und kein Teletext in der ersten Fassung; Tonspurwahl nur in den
   Android-Apps.
 - HLS-Quellen: weiter hinter Live, keine getrennten Tonspuren, keine Verschlüsselung.
@@ -1297,7 +1299,7 @@ dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-
 | 6 | **Programmdaten.** Laden, Zuordnen, Jetzt/Danach, Programmführer in drei Clients, Reiter «Programmdaten». | Einblendung und Raster zeigen das Programm | K31-F-40 bis F-44, N-07, S-06 |
 | 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2. | Pause in drei Clients | K31-F-14 |
 | 8 | **Verwaltung und Abschluss.** Übersicht mit Problemen, Sendertabelle, Favoriten, «Nur im Heimnetz», Einstellungen, Installationsanleitung, ADR auf «angenommen», Regeln in CLAUDE.md. | Abnahme des Ganzen | K31-F-52, F-53, S-10, N-01 |
-| 9 | *Nur bei Ja zu [O] 21.3:* Bild-Umwandlung für Browser. | Sender mit MPEG-2, Zeilensprung, HEVC im Browser | Zeilen [O] in 11.4 |
+| 9 | Bild-Umwandlung für Browser (Entscheid 21.3), erst nach Abnahme der Pakete 1 bis 8. | Sender mit MPEG-2, Zeilensprung, HEVC im Browser | Zeilen [O] in 11.4 |
 
 Jedes Paket bringt die Verwaltung mit, die es selbst braucht (Paket 1: ein Feld; Paket 3: Senderliste ein/aus).
 Paket 8 vervollständigt sie. Ab Paket 1 läuft ein Sender; ab Paket 3 ist es Fernsehen. Paket 1 lässt sich auf dev
@@ -1305,7 +1307,10 @@ mit einer frei zugänglichen Test-Adresse oder mit der Einstellung aus 5.11 abne
 
 ## 21. Offene Entscheidungen
 
-Fünf Entscheide brauchen Marcos Wort. Alles andere ist in 21.6 festgelegt und gilt ohne Einwand.
+Fünf Entscheide brauchten Marcos Wort. **Marco hat am 10. Dezember 2026 alle fünf wie empfohlen entschieden**
+(«Ja, freigeben» auf die Frage, ob er das Konzept mit den fünf Empfehlungen freigibt; Frage 40 im
+Entscheidungsprotokoll). Die Tabellen bleiben als Begründung stehen. Die Festlegungen in 21.6 gelten mit der
+Freigabe; Marco hat nichts eingewendet.
 
 ### 21.1 Wie empfängt der Container Multicast?
 
@@ -1318,7 +1323,7 @@ Fünf Entscheide brauchen Marcos Wort. Alles andere ist in 21.6 festgelegt und g
 | Komplexität | im Code etwas mehr, in der Einrichtung am wenigsten | in der Einrichtung mehr | in der Einrichtung am meisten | im Code keine, im Betrieb mehr |
 | Ressourcen | vernachlässigbar | keine | keine | gering |
 
-**Empfehlung: A.** D bleibt möglich für alle, die so ein Gerät schon haben (8.2).
+**Entschieden: A** (Begleiter im Host-Netz). D bleibt möglich für alle, die so ein Gerät schon haben (8.2).
 
 ### 21.2 Browser: vorhandene Bibliothek mit kurzer Pause, oder eigener Lader mit langer Pause?
 
@@ -1333,7 +1338,7 @@ Beide unabhängigen Prüfer haben diese Frage als Entscheid für Marco benannt.
 | Komplexität | klein | Paket 4 und Paket 7 je deutlich grösser |
 | Ressourcen | ein Segmentfenster von rund 6 MB je Sender | gleich |
 
-**Empfehlung: A.** Die lange Pause bleibt auf Fernseher und Handy, wo ferngesehen wird. B lässt sich später
+**Entschieden: A** (vorhandenes hls.js, kurze Pause im Browser). Die lange Pause bleibt auf Fernseher und Handy, wo ferngesehen wird. B lässt sich später
 nachrüsten, ohne den Server zu ändern, wenn die kurze Pause im Browser stört.
 
 ### 21.3 Soll der Server für den Browser auch das Bild umwandeln?
@@ -1350,7 +1355,7 @@ betroffen.
 | Komplexität | keine | ein Paket; nutzt die vorhandene Hardware-Erkennung von `transcode` |
 | Ressourcen | keine | mit Hardware 0,1 bis 0,3 Kern je Sender, ohne 1,5 bis 3 Kerne [A]; begrenzt auf wenige gleichzeitig |
 
-**Empfehlung: B, aber erst nach Abnahme der Pakete 1 bis 8.** Bis dahin gilt A.
+**Entschieden: B, aber erst nach Abnahme der Pakete 1 bis 8** (Paket 9). Bis dahin gilt A.
 
 ### 21.4 Fernsehen ausser Haus: je Quelle einschränkbar?
 
@@ -1361,7 +1366,7 @@ betroffen.
 | Geschwindigkeit, Stabilität, Ressourcen | keine Wirkung | keine Wirkung | keine Wirkung |
 | Komplexität | keine | ein Feld, eine Liste von Netzen, eine Prüfung | wie B |
 
-**Empfehlung: B.** Unabhängig davon gilt für den Weg ausser Haus 19.2 (fremder Proxy).
+**Entschieden: B** (Schalter je Quelle; Vorgabe an bei Multicast, aus bei den übrigen). Unabhängig davon gilt für den Weg ausser Haus 19.2 (fremder Proxy).
 
 ### 21.5 Fernsehen im Testbetrieb (test und dev)
 
@@ -1376,9 +1381,9 @@ Platz des Haushalts.
 | Stabilität | Abnahme unmöglich, Fehler zeigen sich erst im Betrieb | Abnahme möglich | Abnahme möglich |
 | Komplexität | klein | klein | keine |
 
-**Empfehlung: B.**
+**Entschieden: B** (Zahl der Empfänge aus der Umgebung des Containers, ohne Angabe 0).
 
-### 21.6 Festlegungen, die ohne Einwand gelten
+### 21.6 Festlegungen (mit der Freigabe angenommen)
 
 - Der Eintrag heisst überall «Fernsehen» und steht vor «Radio».
 - Ein Recht je Konto und ein Schalter je Profil; für Kinderprofile ab Werk aus, aber einschaltbar. Keine
