@@ -29,6 +29,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -148,14 +149,31 @@ var webhookPath = regexp.MustCompile(`(?i)(/webhooks/)[A-Za-z0-9_-]{16,}`)
 var botPath = regexp.MustCompile(`(?i)(/bot)[0-9]+:[A-Za-z0-9_-]+`)
 
 // userInfo matches the user info before the host of a URL, scheme://user[:password]@ (concept 31,
-// K31-S-01 a). The character class stops at the first slash, space or quote, so a later "@" in a
-// path or a sentence is not taken for one.
-var userInfo = regexp.MustCompile(`(://)[^/@\s"'<>]+@`)
+// K31-S-01 a). It runs greedy to the last "@" before the path, so a password with an "@" goes
+// whole; the character class stops at a slash, "?", "#", space or quote, so a later "@" in a path,
+// a query or a sentence is not taken for one.
+var userInfo = regexp.MustCompile(`(://)[^/?#\s"'<>]*@`)
 
-// xtreamPath matches the credentials in the path of an Xtream stream, /live/<user>/<password>/
-// <id>.ts or .m3u8 (concept 31, K31-S-01 a). It is narrow on purpose: Slouchcat's own
-// /api/v1/live/channels/12/stream and the radio's /radio/live/<id>/… paths do not match.
-var xtreamPath = regexp.MustCompile(`(/live/)[^/\s"']+/[^/\s"']+/(\d+\.(?:ts|m3u8))`)
+// xtreamPath matches the credentials in the path of an Xtream stream,
+// /live|movie|series|timeshift/<user>/<password>/<id>[.ext] (concept 31, K31-S-01 a). It is narrow
+// on purpose: only these prefixes, a numeric id after the two segments, so Slouchcat's own
+// /api/v1/live/channels/12/stream and /3/movie/550 do not match. The radio's own
+// /radio/live/<id>/seg/7 is captured in group 1 and left alone.
+var xtreamPath = regexp.MustCompile(`(/radio)?(/(?:live|movie|series|timeshift)/)[^/\s"']+/[^/\s"']+/(\d+(?:\.[A-Za-z0-9]+)?)\b`)
+
+// xtreamPrefixes are the guards of xtreamPath.
+var xtreamPrefixes = []string{"/live/", "/movie/", "/series/", "/timeshift/"}
+
+// redactXtream replaces the credentials of every Xtream path in s.
+func redactXtream(s string) string {
+	return xtreamPath.ReplaceAllStringFunc(s, func(m string) string {
+		g := xtreamPath.FindStringSubmatch(m)
+		if g[1] != "" {
+			return m
+		}
+		return g[2] + Redacted + "/" + g[3]
+	})
+}
 
 // RedactString masks the values of secret query parameters, the tokens that travel in a URL path
 // (invitation, webhook, Telegram bot), the user info of a URL and the credentials of an Xtream
@@ -176,8 +194,8 @@ func RedactString(s string) string {
 	if strings.Contains(s, "@") && strings.Contains(s, "://") {
 		s = userInfo.ReplaceAllString(s, "${1}"+Redacted+"@")
 	}
-	if strings.Contains(lower, "/live/") {
-		s = xtreamPath.ReplaceAllString(s, "${1}"+Redacted+"/${2}")
+	if slices.ContainsFunc(xtreamPrefixes, func(p string) bool { return strings.Contains(lower, p) }) {
+		s = redactXtream(s)
 	}
 	if !strings.Contains(s, "=") {
 		return s
