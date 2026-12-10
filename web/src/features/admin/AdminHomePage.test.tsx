@@ -742,6 +742,7 @@ const SHEET = [
   ['Pflege', '/admin/maintenance'],
   ['Wünsche', '/admin/wishes'],
   ['Podcasts', '/admin/podcasts'],
+  ['Fernsehen', '/admin/tv'],
   ['Radio', '/admin/radio'],
   ['Hörbuch-Quellen', '/admin/metadata/audiobooks'],
   ['Konten', '/admin/accounts'],
