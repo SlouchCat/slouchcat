@@ -248,7 +248,8 @@ func (s *Service) ListInvitations(ctx context.Context) ([]model.Invitation, erro
 		inv := appq.Invitation{
 			ID: r.ID, TokenHash: r.TokenHash, Note: r.Note, MaxRating: r.MaxRating, AllLibraries: r.AllLibraries,
 			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, UsedAt: r.UsedAt, UsedBy: r.UsedBy, RevokedAt: r.RevokedAt,
-			LiveTv: r.LiveTv,
+			CanRequest: r.CanRequest, WishLimitMode: r.WishLimitMode, WishMovieLimit: r.WishMovieLimit, WishMovieDays: r.WishMovieDays,
+			WishTvLimit: r.WishTvLimit, WishTvDays: r.WishTvDays, LiveTv: r.LiveTv,
 		}
 		out = append(out, toInvitation(inv, libs[r.ID], r.UsedByEmail.String, now))
 	}
