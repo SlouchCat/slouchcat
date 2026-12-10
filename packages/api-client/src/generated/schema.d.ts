@@ -6593,6 +6593,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV channels the active profile may watch (contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, section 5.8). Only enabled channels, ordered by name,
+         *     then id. Without the right of the account and of the profile (`liveTv`) the answer is 404
+         *     `not_found`. Later packages add fields (number, group, logo, now and next, favourite) as new
+         *     response fields.
+         */
+        get: operations["listLiveChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One TV channel as a long MPEG-TS response (binary, contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, sections 5.4 and 5.8). Implemented as an
+         *     `http.Handler`. Authorised like every scoped route (cookie or bearer `app`/`tv`), without a
+         *     stream token. The server checks in this order and answers 404 `not_found` when one check fails:
+         *     session and profile, the right of the account and of the profile (`liveTv`), the channel known
+         *     and enabled; a request with the cookie whose `Sec-Fetch-Site` is present and neither
+         *     `same-origin` nor `none` is 404 as well. Only then come 409 `live_slots_busy`, 409 `sandbox`,
+         *     403 `watch_limit_reached`, 409 `stream_limit_reached` and 503 `live_no_signal`.
+         *
+         *     The body has no length: the packets of the channel from its newest entry point on, the program
+         *     tables first, then the live packets as they arrive. During a short break of the source the server
+         *     sends a null packet (PID 0x1FFF) every second. The response ends when the source changes its
+         *     programs or restarts (a new generation), when the viewer falls too far behind, when the reception
+         *     ends, and when the right goes; the client requests the stream again. A stream counts as one
+         *     stream of the profile and towards its daily watch time; the limits of bitrate and picture height
+         *     do not apply.
+         */
+        get: operations["getLiveChannelStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV sources with their state (contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, section 11.6). Every source, ordered by name, then
+         *     id. `state` and `problem` are the runtime state of the server; the address never appears.
+         */
+        get: operations["listLiveSources"];
+        put?: never;
+        /**
+         * Add a TV source of the kind «single address» (contract 1.58.0)
+         * @description Since contract 1.58.0. Creates the source and its one channel (enabled, named like the source).
+         *     The address is stored encrypted and never returned. Nothing is received until a viewer asks.
+         */
+        post: operations["createLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a TV source (contract 1.58.0)
+         * @description Since contract 1.58.0. Removes the source and its channel; a running reception ends at once and
+         *     the connections of the source close.
+         */
+        delete: operations["deleteLiveSource"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a TV source (contract 1.58.0)
+         * @description Since contract 1.58.0. Absent fields keep their value. A new address ends a running reception at
+         *     once and closes the connections of the source.
+         */
+        patch: operations["updateLiveSource"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6877,6 +6986,13 @@ export interface components {
              *     «Meine Wünsche», F-9, concept 4.5). Absent without an active profile.
              */
             wishes?: components["schemas"]["WishRights"];
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14): the active profile may watch TV: the
+             *     account's right, the profile's switch and at least one enabled channel. The server decides
+             *     (rule 12); the client shows the entry «Fernsehen» only when it is true. Absent without an
+             *     active profile.
+             */
+            liveTv?: boolean;
         };
         Account: {
             /** Format: int64 */
@@ -6952,6 +7068,12 @@ export interface components {
              *     loses the right, and when the limit goes the right comes back.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile, set by the
+             *     primary profile; it applies only when the account has the right too. TV has no age ratings,
+             *     and the switch does not follow `maxRating`.
+             */
+            liveTv?: boolean;
         };
         /** @description A profile as the picker shows it; carries no settings beyond the look and whether a PIN is set. */
         ProfileSummary: {
@@ -7005,6 +7127,14 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+             *     primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+             *     also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+             *     ratings. `true` while the account has no right is refused (422 `liveTv`
+             *     `account_not_allowed`). A change of `maxRating` never changes it.
+             */
+            liveTv?: boolean;
         };
         /** @description Partial update; every field is optional and only sent fields change. */
         ProfileUpdate: {
@@ -7039,6 +7169,14 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+             *     primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+             *     also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+             *     ratings. `true` while the account has no right is refused (422 `liveTv`
+             *     `account_not_allowed`). A change of `maxRating` never changes it.
+             */
+            liveTv?: boolean;
         };
         /**
          * @description A language of the playback preferences as an ISO 639-1 code (`de`, `en`), like `Profile.language`
@@ -7149,6 +7287,11 @@ export interface components {
             canRequest?: boolean;
             /** @description Since contract 1.41.0. The wish limit the new account gets; absent = `default`. */
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV right the new account gets; absent =
+             *     `false` (guest accounts start without it).
+             */
+            liveTv?: boolean;
         };
         /** @enum {string} */
         InvitationState: "open" | "used" | "expired" | "revoked";
@@ -7177,6 +7320,8 @@ export interface components {
              */
             canRequest?: boolean;
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /** @description Since contract 1.58.0 (concept 31, section 14). The TV right the account of this invitation gets. */
+            liveTv?: boolean;
         };
         InvitationCreated: components["schemas"]["Invitation"] & {
             /**
@@ -7242,6 +7387,12 @@ export interface components {
              *     right and this field is ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14): the TV right of the account, the cap of all
+             *     its profiles. Like `canRequest` also taken for an administrator account. No age rule: TV has
+             *     no age ratings. Taking it away ends the running TV streams of the account.
+             */
+            liveTv?: boolean;
         };
         ItemRatingRequest: {
             /** @description New own rating, or null to drop the manual override. */
@@ -13144,6 +13295,8 @@ export interface components {
              *     1.44.0 always off while the account has an age limit (ADR 0045).
              */
             canRequest?: boolean;
+            /** @description Since contract 1.58.0 (concept 31, section 14). The TV right of the account. */
+            liveTv?: boolean;
             /**
              * @description Since contract 1.41.0. The chip of the account: `allowed` (right and a ready Seerr user),
              *     `not_allowed` (no right), `mapping_missing` (right, but no ready Seerr user: it sends through
@@ -14181,6 +14334,72 @@ export interface components {
             relays: components["schemas"]["RadioRelay"][];
             load: components["schemas"]["RadioLoad"];
         };
+        /** @description A TV channel as a viewer sees it (contract 1.58.0, concept 31 package 1). */
+        LiveChannel: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        LiveChannelList: {
+            channels: components["schemas"]["LiveChannel"][];
+        };
+        /**
+         * @description Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
+         *     (the connection broke and the server tries again), `disturbed` (the last attempt failed; the next
+         *     viewer request tries again).
+         * @enum {string}
+         */
+        LiveSourceState: "idle" | "receiving" | "recovering" | "disturbed";
+        /**
+         * @description The class of the last failure of a disturbed source (contract 1.58.0); never a text of the other
+         *     side. `unreachable` (no connection), `local_address_refused` (the address or a redirect leads to a
+         *     local address), `not_mpegts` (the answer is no MPEG-TS), `auth_rejected` (401 or 403; no further
+         *     attempt), `http_status` (another error status), `no_data` (10 s without data), `encrypted` (the
+         *     programme is encrypted).
+         * @enum {string}
+         */
+        LiveSourceProblem: "unreachable" | "local_address_refused" | "not_mpegts" | "auth_rejected" | "http_status" | "no_data" | "encrypted";
+        /** @description A TV source as the administration sees it (contract 1.58.0); the address never appears. */
+        LiveSource: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description `stream`: a single address of an MPEG-TS stream over HTTP or HTTPS.
+             * @enum {string}
+             */
+            kind: "stream";
+            name: string;
+            /** @description `scheme://host[:port]` of the address, without user, password, path and query. */
+            origin: string;
+            /**
+             * Format: int64
+             * @description The one channel of the source.
+             */
+            channelId: number;
+            state: components["schemas"]["LiveSourceState"];
+            /** @description Only while `state` is `disturbed`. */
+            problem?: components["schemas"]["LiveSourceProblem"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LiveSourceList: {
+            sources: components["schemas"]["LiveSource"][];
+        };
+        LiveSourceCreate: {
+            /** @description Shown as plain text; control and direction characters are removed. */
+            name: string;
+            /**
+             * @description The address of the stream, `http` or `https` only; it may carry a user and a password. Stored
+             *     encrypted, never returned and never logged.
+             */
+            address: string;
+        };
+        /** @description Partial update; only sent fields change. */
+        LiveSourceUpdate: {
+            name?: string;
+            /** @description A new address (like `LiveSourceCreate.address`); absent keeps the stored one. */
+            address?: string;
+        };
     };
     responses: {
         /**
@@ -14405,6 +14624,10 @@ export interface components {
         IntegrationID: number;
         ChannelName: components["schemas"]["Channel"];
         PushSubscriptionID: number;
+        /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+        LiveChannelID: number;
+        /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+        LiveSourceID: number;
         /** @description Station id (`RadioStation.id`), stable across catalog syncs. */
         RadioStationID: number;
         /** @description Station id (`RadioStation.id`). */
@@ -27061,6 +27284,252 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /** @description Unknown or ended listen session (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The account or the profile may not watch TV (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveChannelStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live MPEG-TS stream of the channel, without a length. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Accel-Buffering"?: "no";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No right of the account or the profile, an unknown or disabled channel, or a request with the
+             *     cookie from another site (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The channel is not received yet and no reception slot is free (`live_slots_busy`); the server
+             *     runs in sandbox mode without reception slots (`sandbox`); the profile already runs as many
+             *     streams as its limit allows (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /**
+             * @description The channel delivers no picture (`live_no_signal`): no entry point within the start time, the
+             *     source is disturbed, refused the login, delivers no MPEG-TS or an encrypted programme.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSourceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceCreate"];
+            };
+        };
+        responses: {
+            /** @description The new source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description A value is invalid (`validation_failed`): `name` outside 1..100 characters, or `address` with
+             *     the codes `invalid_address` (not readable, no host, a fragment, longer than 2048 characters),
+             *     `scheme_not_supported` (anything but `http` and `https`) or `local_not_allowed` (the host is
+             *     local or resolves to a local address).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description Unknown source (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description Unknown source (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A value is invalid (`validation_failed`), with the same field codes as `createLiveSource`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

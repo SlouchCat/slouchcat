@@ -737,6 +737,11 @@
       "arrError": {
         "not_confirmed": "Die Adresse aus Seerr wartet auf „Testen“."
       }
+    },
+    "tv": {
+      "dialog": {
+        "nameHelp": "So heißt der Sender für alle Profile."
+      }
     }
   },
   "invite": {

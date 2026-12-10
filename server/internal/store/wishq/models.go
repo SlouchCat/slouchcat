@@ -24,6 +24,7 @@ type Account struct {
 	MaxHeight      sql.NullInt64
 	MaxStreams     sql.NullInt64
 	CanRequest     int64
+	LiveTv         int64
 }
 
 type AccountChannel struct {
@@ -329,6 +330,7 @@ type Invitation struct {
 	WishMovieDays  sql.NullInt64
 	WishTvLimit    sql.NullInt64
 	WishTvDays     sql.NullInt64
+	LiveTv         int64
 }
 
 type InvitationLibrary struct {
@@ -554,6 +556,32 @@ type LibraryRoot struct {
 	Images    sql.NullString
 }
 
+type LiveChannel struct {
+	ID           int64
+	SourceID     int64
+	SourceKey    string
+	Name         string
+	StreamUrlEnc string
+	Enabled      int64
+	CreatedAt    int64
+}
+
+type LiveSource struct {
+	ID         int64
+	Kind       string
+	Name       string
+	AddressEnc string
+	Origin     string
+	CreatedAt  int64
+	UpdatedAt  int64
+}
+
+type LiveWatchTime struct {
+	ProfileID int64
+	Quarter   int64
+	PlayedMs  int64
+}
+
 type MediaFile struct {
 	ID              string
 	ItemID          string
@@ -741,6 +769,7 @@ type Profile struct {
 	SubtitleMode      string
 	SubtitleLanguages string
 	CanRequest        int64
+	LiveTv            int64
 }
 
 type ProfileLibrary struct {

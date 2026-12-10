@@ -70,6 +70,9 @@ const (
 	// ADR 0027).
 	trickplaySheetPath         = "/items/{id}/trickplay/{sheet}"
 	downloadTrickplaySheetPath = "/downloads/{id}/trickplay/{sheet}"
+	// The long MPEG-TS response of a TV channel (concept 31 package 1, contract 1.58.0), authorised
+	// by the session like every scoped route, without a stream token.
+	liveStreamPath = "/live/channels/{channelId}/stream"
 )
 
 // binaryRoute is the x-visibility and the x-clients of a binary route.
@@ -117,6 +120,8 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + externalImagePath:      {"scoped", appAndTV},
 	"GET " + BasePath + adminExternalImagePath: {"admin", nil},
 	"GET " + BasePath + genreBackdropPath:      {"scoped", appAndTV},
+
+	"GET " + BasePath + liveStreamPath: {"scoped", appAndTV},
 }
 
 // Options configure NewHandler.
@@ -151,6 +156,9 @@ type Options struct {
 	// Wishes is the Seerr test, state, instance, users and mapping (concept 25, contract 1.41.0);
 	// nil answers 501 on them.
 	Wishes WishesService
+	// Live is live TV (concept 31 package 1, contract 1.58.0); nil answers 501 on the JSON
+	// operations and 404 on the stream.
+	Live LiveService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.
@@ -237,6 +245,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(externalImagePath, s.getExternalTitleImage)
 		r.With(authorize).Get(adminExternalImagePath, s.getAdminExternalTitleImage)
 		r.With(authorize).Get(genreBackdropPath, s.getWishGenreBackdrop)
+		r.With(authorize).Get(liveStreamPath, s.getLiveChannelStream)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a
