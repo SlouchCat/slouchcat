@@ -77,7 +77,10 @@ test('add, edit and remove a source by keyboard; a local address stays at its fi
     await page.keyboard.type('http://127.0.0.1:9/x.ts');
     // Enter in a field sends the form; the server's refusal stands at the address.
     await page.keyboard.press('Enter');
-    await expect(dialog.getByText('Adressen im lokalen Netz sind nicht erlaubt.')).toBeVisible();
+    // Exact: the field's help ends with the same sentence.
+    await expect(
+      dialog.getByText('Adressen im lokalen Netz sind nicht erlaubt.', { exact: true }),
+    ).toBeVisible();
     await expect(address).toHaveAttribute('aria-invalid', 'true');
 
     await address.focus();
