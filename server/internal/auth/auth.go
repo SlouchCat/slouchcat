@@ -332,6 +332,7 @@ func (s *Service) CreateOwnerProfile(ctx context.Context, email, password, langu
 	prof, err := q.InsertProfile(ctx, appq.InsertProfileParams{
 		AccountID: acc.ID, Name: name, MaxRating: defaultMaxRating, Language: language,
 		Accent: sql.NullString{String: accent, Valid: accent != ""}, AllLibraries: 1, IsDefault: 1, AudioLanguages: audio, SubtitleMode: mode, SubtitleLanguages: subs, Now: now,
+		LiveTv: liveTVDefault(defaultMaxRating),
 	})
 	if err != nil {
 		return model.Account{}, model.Profile{}, fmt.Errorf("insert profile: %w", err)
@@ -700,6 +701,7 @@ func toAccount(a appq.Account, libs []int64) model.Account {
 	return model.Account{
 		ID: a.ID, Email: a.Email, Role: a.Role, IsOwner: a.IsOwner == 1, MaxRating: int(a.MaxRating),
 		AllLibraries: a.AllLibraries == 1, LibraryIDs: libs, Limits: AccountLimits(a), CanRequest: a.CanRequest == 1,
+		LiveTV: a.LiveTv == 1,
 	}
 }
 
@@ -715,6 +717,7 @@ func toProfile(p appq.Profile, libs []int64, account model.PlaybackLimits) model
 		MetadataLanguage: p.MetadataLanguage.String,
 		AllLibraries:     p.AllLibraries == 1, LibraryIDs: libs, Accent: p.Accent.String,
 		HasPin: p.PinHash.Valid, HasOfflinePin: p.OfflinePin.Valid, IsPrimary: p.IsDefault == 1, CanRequest: p.CanRequest == 1,
+		LiveTV: p.LiveTv == 1,
 		Limits: limits, Effective: limits.Cap(account), Prefs: prefsOf(p),
 	}
 }

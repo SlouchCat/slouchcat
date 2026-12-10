@@ -99,7 +99,7 @@ func (s *server) AcceptInvitation(ctx context.Context, req gen.AcceptInvitationR
 		return s.problem(ctx, err), nil
 	}
 	s.forgetDashboardCounts() // a new account (concept 11)
-	return sessionStarted{status: http.StatusCreated, r: requestFrom(ctx), session: session, token: token}, nil
+	return sessionStarted{status: http.StatusCreated, r: requestFrom(ctx), session: session, token: token, live: s.liveTV(session)}, nil
 }
 
 func (s *server) ListInvitations(ctx context.Context, _ gen.ListInvitationsRequestObject) (gen.ListInvitationsResponseObject, error) {
@@ -130,7 +130,7 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	b := deref(req.Body)
 	inv, err := svc.CreateInvitation(ctx, session.Account, model.InvitationRequest{
 		Note: deref(b.Note), MaxRating: b.MaxRating, AllLibraries: b.AllLibraries, LibraryIDs: deref(b.LibraryIds),
-		CanRequest: b.CanRequest, WishLimit: fromInvitationWishLimit(b.WishLimit),
+		CanRequest: b.CanRequest, LiveTV: b.LiveTv, WishLimit: fromInvitationWishLimit(b.WishLimit),
 	})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -139,7 +139,7 @@ func (s *server) CreateInvitation(ctx context.Context, req gen.CreateInvitationR
 	return invitationCreated{gen.CreateInvitation201JSONResponse{
 		AllLibraries: base.AllLibraries, CreatedAt: base.CreatedAt, ExpiresAt: base.ExpiresAt, Id: base.Id,
 		LibraryIds: base.LibraryIds, MaxRating: base.MaxRating, Note: base.Note, State: base.State,
-		UsedAt: base.UsedAt, UsedByEmail: base.UsedByEmail,
+		UsedAt: base.UsedAt, UsedByEmail: base.UsedByEmail, LiveTv: base.LiveTv,
 		Token: inv.Token, Url: "/invite/" + url.PathEscape(inv.Token),
 	}}, nil
 }
@@ -170,7 +170,7 @@ func toInvitation(inv model.Invitation) gen.Invitation {
 		Id: inv.ID, Note: optString(inv.Note), State: gen.InvitationState(inv.State), MaxRating: inv.MaxRating,
 		AllLibraries: inv.AllLibraries, LibraryIds: nonNil(inv.LibraryIDs),
 		CreatedAt: inv.CreatedAt.UTC(), ExpiresAt: inv.ExpiresAt.UTC(), UsedAt: utc(inv.UsedAt),
-		CanRequest: &inv.CanRequest, WishLimit: toInvitationWishLimit(inv.WishLimit),
+		CanRequest: &inv.CanRequest, LiveTv: &inv.LiveTV, WishLimit: toInvitationWishLimit(inv.WishLimit),
 	}
 	if inv.UsedByEmail != "" {
 		e := openapi_types.Email(inv.UsedByEmail)
