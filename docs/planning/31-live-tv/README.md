@@ -1337,7 +1337,9 @@ Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist 
 | Gleichzeitiger Start an der Stromgrenze | Starten zwei Geräte im selben Augenblick an der Grenze, können beide abgewiesen werden; überschritten wird die Grenze nie | die Prüfung zählt den eigenen Abruf vor dem Lesen mit |
 | Globale IPv6-Adressen des Heimnetzes | gelten erst mit Paket 2 als lokal (K31-S-02, letzter Satz) | der Server im Brückennetz des Containers kennt die Netze des Heimnetzes nicht, der Begleiter schon. Bis dahin kann die Weiterleitung eines Anbieters einen blinden Abruf an eine solche Adresse auslösen; Antworten sieht niemand ausser als Problemklasse in der Verwaltung |
 | Beförderung zum Administrator | ändert das Recht «Fernsehen» nicht | Abschnitt 14 legt nur den Stand beim Anlegen fest |
-| Schalter im Profilformular | sperrt sich erst nach der Antwort des Servers («Konto hat das Recht nicht») | eine Sperre vorab bräuchte ein neues Feld im Vertrag |
+| Schalter im Profilformular | ist gesperrt, wenn das Konto das Recht nicht hat; die Sitzung trägt dafür das Recht des Kontos (`Account.liveTv`) | sonst zeigte das Formular «an», obwohl nichts spielt |
+| Sitzungen widerrufen | Passwortwechsel, Herabstufen, neues Koppeln desselben Geräts und das Entfernen eines Geräts beenden die Fernsehströme genau der widerrufenen Sitzungen sofort | Abschnitt 14 und K31-S-04; ohne das liefe der Strom bis zur Nachprüfung nach 60 s weiter |
+| Herunterfahren | Der Dienst beendet die Zuschauer, sobald der Webserver herunterfährt, und schreibt die Schauzeit | Abrufe enden nie von selbst und hielten das Herunterfahren sonst bis zur Frist auf |
 
 ## 21. Offene Entscheidungen
 
