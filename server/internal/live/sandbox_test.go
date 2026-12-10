@@ -4,6 +4,7 @@ import (
 	"errors"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
@@ -24,7 +25,7 @@ func sandboxEnv(t *testing.T, slots int, upstreams ...*livetest.Upstream) (*env,
 	for _, u := range upstreams {
 		allowed[u.Listener.Addr().String()] = true
 	}
-	e := newEnv(t, true, WithSandbox(true), WithSandboxLiveSlots(slots), WithDialControl(allowOnly(allowed)))
+	e := newEnv(t, true, WithSandbox(true), WithSandboxLiveSlots(slots), withDialControl(allowOnly(allowed)))
 	e.start()
 	var srcs []model.LiveSource
 	for i, u := range upstreams {
@@ -132,9 +133,49 @@ func TestSandboxLiveNothingWithoutViewer(t *testing.T) {
 	}
 	f := e.fetch(viewerSession(1, 1, 10), srcs[0].ChannelID)
 	f.waitData(t)
+	e.s.mu.Lock()
+	rc := e.s.recs[srcs[0].ChannelID]
+	e.s.mu.Unlock()
 	f.stop(t)
+	<-rc.done // ends because the viewer left, not after a wait
 	waitIdle(t, e, u)
 	if requests(u) != 1 {
 		t.Fatalf("%d requests for one viewer", requests(u))
+	}
+}
+
+// TestSandboxLiveNoRejoinWait (review finding 8, 5.11 point 1): in sandbox mode a reception whose
+// last fetch the server ended (a new generation) does not wait rejoinWait for the device; it ends
+// at once.
+func TestSandboxLiveNoRejoinWait(t *testing.T) {
+	for _, sandbox := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			e := newEnv(t, false, WithSandbox(sandbox), WithSandboxLiveSlots(1))
+			e.start()
+			ch := e.addSource("Eins", testAddress(1)).ChannelID
+			f := e.fetch(viewerSession(1, 1, 10), ch)
+			w := <-e.pipe.conns
+			s := livetest.NewStream()
+			feedPaced(t, w, s, 2*s.GOP)
+			f.waitData(t)
+			e.s.mu.Lock()
+			rc := e.s.recs[ch]
+			e.s.mu.Unlock()
+			_ = w.Close() // the connection breaks; the reconnect is a new generation
+			w2 := <-e.pipe.conns
+			go feedUntilClosed(t.Context(), w2)
+			if err := <-f.done; err != nil {
+				t.Fatal(err)
+			}
+			endedAt := time.Now()
+			<-rc.done
+			want := rejoinWait
+			if sandbox {
+				want = 0
+			}
+			if waited := time.Since(endedAt); waited != want {
+				t.Fatalf("sandbox %v: reception ended %v after the server ended the fetch, want %v", sandbox, waited, want)
+			}
+		})
 	}
 }

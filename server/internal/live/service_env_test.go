@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/api"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
@@ -36,6 +38,7 @@ type fakeWatch struct {
 	account    int // playback streams of the account
 	watchCalls int
 	countCalls int
+	onCount    func() // runs inside CountStreams, before it answers
 }
 
 func (f *fakeWatch) WatchTime(context.Context, model.Profile, time.Time) (*model.WatchTime, error) {
@@ -48,11 +51,18 @@ func (f *fakeWatch) WatchTime(context.Context, model.Profile, time.Time) (*model
 	return &model.WatchTime{LimitMinutes: f.limit, UsedMinutes: f.limit - f.remaining, RemainingMinutes: f.remaining}, nil
 }
 
-func (f *fakeWatch) CountStreams(context.Context, model.Session, time.Time) (int, int, error) {
+func (f *fakeWatch) CountStreams(ctx context.Context, _ model.Session, _ time.Time) (int, int, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.countCalls++
-	return f.profile, f.account, nil
+	hook, profile, account := f.onCount, f.profile, f.account
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, 0, fmt.Errorf("count active playback sessions: %w", err)
+	}
+	return profile, account, nil
 }
 
 func (f *fakeWatch) set(fn func(f *fakeWatch)) {
@@ -239,3 +249,7 @@ func (e *env) seedViewer() {
 		}
 	}
 }
+
+// withDialControl replaces the dial guard of every source, so the tests reach a fake provider on
+// loopback. It exists only in the tests (review finding 16).
+func withDialControl(c source.DialControl) Option { return func(o *options) { o.dialControl = c } }

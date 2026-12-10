@@ -32,6 +32,18 @@ const (
 	pruneEvery = 24 * time.Hour
 	// watchTimeKeep is how long watch time is kept (as the radio's listen time).
 	watchTimeKeep = 90 * 24 * time.Hour
+	// creditRetryKeep: credits that could not be written are retried at the next flush while their
+	// quarter is younger than this (a deleted profile's credits are dropped after it).
+	creditRetryKeep = 24 * time.Hour
+	// maxFetchesPerSession bounds the parallel fetches of one login session; a further fetch ends
+	// the session's oldest one (newest wins, review finding M2). The rule per player and its 429
+	// come with package 3 (concept 6.4).
+	maxFetchesPerSession = 4
+	// finalRetryAfter: after a source delivered no MPEG-TS or an encrypted programme, fetches are
+	// refused without a connection for this long, then one new attempt is allowed (a temporary error
+	// page of the provider must not block the channel for ever). A rejected login is retried only
+	// after the source is saved again or the server restarts (K31-N-05).
+	finalRetryAfter = 60 * time.Second
 )
 
 // WatchClock is what the service needs of the playback service (*playback.Service satisfies it):
@@ -74,12 +86,10 @@ func WithSandboxLiveSlots(n int) Option { return func(o *options) { o.sandboxSlo
 // WithUserAgent sets the User-Agent the sources see (plan A.3 no. 13).
 func WithUserAgent(ua string) Option { return func(o *options) { o.userAgent = ua } }
 
-// WithDialControl replaces netguard.RefuseLocal as the dial guard of every source. Only tests use
-// it, to reach a fake provider on loopback.
-func WithDialControl(c source.DialControl) Option { return func(o *options) { o.dialControl = c } }
-
 // Service is the live TV service; it implements api.LiveService. Create it with New, then Start;
-// Stop ends every reception and writes the last watch time.
+// Stop ends every reception and writes the last watch time. The dial guard of the sources
+// (netguard.RefuseLocal) and the local-address check of the administration (netguard.LocalHost)
+// can be replaced only by the tests of this package (options.dialControl, localHost).
 type Service struct {
 	db   *store.DB
 	keys Keyring
@@ -91,16 +101,24 @@ type Service struct {
 	cat   atomic.Pointer[catalog]
 
 	// Seams of the tests: openFor returns the opener of a source (nil: its HTTP receiver),
-	// localHost decides whether an address of the administration is local.
-	openFor   func(sourceID int64) opener
-	localHost func(ctx context.Context, rawURL string) bool
+	// localHost decides whether an address of the administration is local, reloadRead runs between
+	// the database read and the apply of a reload.
+	openFor    func(sourceID int64) opener
+	localHost  func(ctx context.Context, rawURL string) bool
+	reloadRead func()
 
-	mu   sync.Mutex
-	srcs map[int64]*sourceRT     // by source id
-	recs map[int64]*reception    // running receptions by channel id
-	gone map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
+	// reloadMu makes each reload one step from the database read to the apply, so an older
+	// snapshot can never replace a newer one.
+	reloadMu sync.Mutex
+
+	mu      sync.Mutex
+	stopped bool                    // Stop ran: no reception starts any more
+	srcs    map[int64]*sourceRT     // by source id
+	recs    map[int64]*reception    // running receptions by channel id
+	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
 
 	vmu     sync.Mutex
+	seq     uint64 // order of the fetches (the oldest of a session ends first)
 	viewers map[*watcher]struct{}
 	credits map[creditKey]int64
 	pruned  time.Time
@@ -110,13 +128,26 @@ type Service struct {
 }
 
 // sourceRT is the runtime part of a source: its receiver, its scrubber and the problem its last
-// reception ended with.
+// reception ended with, and when.
 type sourceRT struct {
-	id      int64
-	address string
-	src     *source.HTTP
-	sc      *scrubber
-	problem problem
+	id        int64
+	address   string
+	src       *source.HTTP
+	sc        *scrubber
+	problem   problem
+	problemAt time.Time
+}
+
+// refusedLocked reports whether a new reception of the source is refused without a connection
+// because of the final problem of its last one (K31-N-05).
+func (rt *sourceRT) refusedLocked(now time.Time) bool {
+	switch rt.problem {
+	case problemAuthRejected:
+		return true
+	case problemNotMPEGTS, problemEncrypted:
+		return now.Sub(rt.problemAt) < finalRetryAfter
+	}
+	return false
 }
 
 // New returns the service. log is the redacting logger; keys seals the addresses.
@@ -147,6 +178,9 @@ func (s *Service) Start(ctx context.Context) error {
 // Stop ends the background work, every fetch and every reception, closes the receivers and writes
 // the credited watch time.
 func (s *Service) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	s.mu.Unlock()
 	if s.loopCancel != nil {
 		s.loopCancel()
 		<-s.loopDone

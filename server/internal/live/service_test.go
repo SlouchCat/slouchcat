@@ -284,7 +284,8 @@ func TestStreamLimits(t *testing.T) {
 }
 
 // TestWatchTimeSplitsQuarters: the time between two data writes is credited to the quarter hours
-// it falls in; a silent gap (keep-alive packets only) is not credited.
+// it falls in; a gap longer than keepAliveEvery (silence, or a source that sends in bursts) credits
+// at most keepAliveEvery (review finding 4).
 func TestWatchTimeSplitsQuarters(t *testing.T) {
 	e := newEnv(t, false)
 	base := time.UnixMilli(5*quarterMs - 500)
@@ -294,11 +295,27 @@ func TestWatchTimeSplitsQuarters(t *testing.T) {
 	e.s.credit(w)
 	now = base.Add(800 * time.Millisecond)
 	e.s.credit(w)
-	now = now.Add(3 * time.Second) // silence
+	now = now.Add(3 * time.Second) // a long silence: at most one second
 	e.s.credit(w)
-	want := map[creditKey]int64{{7, 4}: 500, {7, 5}: 300}
+	want := map[creditKey]int64{{7, 4}: 500, {7, 5}: 300 + 1000}
 	if len(e.s.credits) != 2 || e.s.credits[creditKey{7, 4}] != want[creditKey{7, 4}] || e.s.credits[creditKey{7, 5}] != want[creditKey{7, 5}] {
 		t.Fatalf("credits %v, want %v", e.s.credits, want)
+	}
+
+	// A source that sends one chunk every two seconds still accrues: ten chunks, nine gaps.
+	b := &watcher{profile: model.Profile{ID: 8}}
+	for range 10 {
+		e.s.credit(b)
+		now = now.Add(2 * time.Second)
+	}
+	var burst int64
+	for k, ms := range e.s.credits {
+		if k.profileID == 8 {
+			burst += ms
+		}
+	}
+	if burst != 9*keepAliveEvery.Milliseconds() {
+		t.Fatalf("bursty source credited %d ms, want %d", burst, 9*keepAliveEvery.Milliseconds())
 	}
 }
 
@@ -449,6 +466,10 @@ func TestServiceDisturbedSourceShowsOnlyTheClass(t *testing.T) {
 		}
 		if e.opens() != 1 {
 			t.Fatalf("%d attempts after 403", e.opens())
+		}
+		// A second fetch is refused the same way, without a new attempt (K31-N-05).
+		if err := e.refused(viewerSession(2, 2, 20), src.ChannelID); !errors.Is(err, model.ErrLiveNoSignal) || e.opens() != 1 {
+			t.Fatalf("second fetch: %v, %d attempts", err, e.opens())
 		}
 	})
 }

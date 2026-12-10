@@ -123,6 +123,13 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if err := s.reload(ctx); err != nil {
 		return model.LiveSource{}, err
 	}
+	// Saving a source again is the administrator's word to try it anew, also after a rejected
+	// login and with an unchanged address (K31-N-05).
+	s.mu.Lock()
+	if rt := s.srcs[sourceID]; rt != nil {
+		rt.problem = problemNone
+	}
+	s.mu.Unlock()
 	for _, c := range s.cat.Load().byID {
 		if c.sourceID == sourceID {
 			channelID = c.id

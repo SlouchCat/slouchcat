@@ -98,6 +98,8 @@ type reception struct {
 	state   state
 	problem problem
 	rejoin  *time.Timer
+	// rejoinAfter is rejoinWait, or 0 in sandbox mode (5.11 point 1: nothing without a viewer).
+	rejoinAfter time.Duration
 }
 
 // newReception returns a reception that opens its connections with open. onEnd, if not nil, is
@@ -105,7 +107,7 @@ type reception struct {
 func newReception(open opener, log *slog.Logger, scrub func(string) string, onEnd func(problem)) *reception {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &reception{
-		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd,
+		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd, rejoinAfter: rejoinWait,
 		ring: newRing(), ctx: ctx, cancel: cancel, done: make(chan struct{}), state: stateReceiving,
 	}
 }
@@ -152,7 +154,7 @@ func (rc *reception) attach() (*Viewer, bool) {
 }
 
 // detach removes a viewer. The last one ends the reception at once (no grace time, plan A.3
-// no. 10), unless the server ended its fetch: then the device comes back within rejoinWait.
+// no. 10), unless the server ended its fetch: then the device comes back within rejoinAfter.
 func (rc *reception) detach(byServer bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
@@ -160,11 +162,11 @@ func (rc *reception) detach(byServer bool) {
 	if rc.viewers > 0 || rc.ending {
 		return
 	}
-	if !byServer {
+	if !byServer || rc.rejoinAfter <= 0 {
 		rc.stopLocked()
 		return
 	}
-	rc.rejoin = time.AfterFunc(rejoinWait, func() {
+	rc.rejoin = time.AfterFunc(rc.rejoinAfter, func() {
 		rc.mu.Lock()
 		defer rc.mu.Unlock()
 		if rc.viewers == 0 {
