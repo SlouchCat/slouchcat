@@ -1,114 +1,24 @@
 # Aktueller Stand
 
-## Live-TV: Stufe 0 geschlossen nach LTV-024, Stufe 1 beginnt (8. Dezember 2026)
+## Live-TV: Konzept 30 verworfen, Altlasten entfernt (10. Dezember 2026)
 
-Zweig `claude/k30-fassung-3` (nur Dokumente). Marco hat am 8. Dezember 2026 gefragt: «Können wir das mit
-den Tests nicht einfach überspringen?», und nach der Darlegung, was ungemessen bleibt, geantwortet: «Ja,
-überspringen». Eingetragen als **LTV-024** (`docs/planning/30-live-tv/02-entscheide.md`) und als Nachtrag
-zu Frage 39 im Entscheidungsprotokoll.
+Zweig `claude/fernsehen-neustart`. Marcos Auftrag vom 10. Dezember 2026: Live-TV beginnt noch einmal
+vollständig von vorne; alle bisherigen Konzepte, Architekturentscheide, Annahmen und Freigaben sind
+aufgehoben (Entscheidungsprotokoll, Eintrag vom selben Tag). **Live-TV ist wieder ein Nicht-Ziel**
+(Spec «Non-Goals», Plan, `CLAUDE.md` Regel 11); Frage 39, die Entscheide LTV-001 bis LTV-024 und
+ADR 0058 gibt es nicht mehr.
 
-- **Stufe 0 ist geschlossen** mit dem Stand des zweiten Nachtrags vom 7. Dezember
-  (`docs/perf/live-tv-stufe-0.md`, Messwerte unverändert). AK-0-1 bis AK-0-5 sind nicht erfüllt und gelten
-  damit als erlassen (Lesart des Koordinators). LTV-019 ändert sich in einem Punkt (Lesart des Koordinators
-  aus LTV-024 Punkt 3): Die endgültigen Ziele bestätigt Marco bei der
-  Abnahme von Stufe 1, nicht mehr nach Stufe 0. Bis dahin gelten die vorläufigen Ziele als Bauziele.
-- **Die offenen Messungen** stehen als AK-1-23 bis AK-1-34 in `14-messung-test-abnahme.md` Abschnitt 6
-  (Stufe 1, «Aus Stufe 0 verschoben»), die Programmdaten als AK-2-9. Hält eine Annahme dort nicht, geht der
-  betroffene Entscheid als Frage an Marco, bevor Stufe 1 abgenommen wird.
-- **In Kauf genommen:** Formate der echten Sender, VLC als Referenz, die echten Geräte (vier Stunden in den
-  Apps, Verstärker, Safari), das Verhalten des Anbieters bei schnellen Verbindungen (A-19) und Firefox mit
-  WASM-Ton bleiben bis zur Abnahme von Stufe 1 ungemessen; einzelne echte Sender könnten am Ende nicht
-  spielen.
-- **Fassung 3 des Konzepts:** Die Befunde K-1 bis K-26 aus dem Bericht sind an ihren Fundstellen
-  eingearbeitet (`02`, `03`, `04` bis `15`, README). Jede Festlegung steht mit Art, Grund und Fundstelle in
-  `02-entscheide.md` Abschnitt 4.4; der Bericht nennt in Abschnitt 8 je Befund, wo er eingearbeitet ist.
-  Neu sind unter anderem das geteilte Ziel nach einem Bruch und der eigene Name ohne Proxy (beide LTV-024),
-  die Obergrenze des Vorrats (Zielvorrat plus 15 s), die Gesamtgrenze des Bildtempos im Browser (0,98 bis
-  1,02), das Ziel 1,1 s für den kalten Tonstart mit WASM-Ton und der eigene Bau `avdec.wasm`. Offen und
-  gemeldet: Firefox mit WASM-Ton, B-18 bei langem Vollbildabstand (Neuabruf-Schleife ab rund 2,5 s
-  Vollbildabstand möglich; B-18 unverändert, Messung AK-1-27), K-13 und K-14 für Stufe 2.
-- **Nächster Schritt:** Bau von Stufe 1. Merge und Tag nur auf Marcos Wort.
-- **Gebraucht von Marco für die Abnahme von Stufe 1:** die echten Quellen (Senderlisten, Xtream-Zugang,
-  Multicast-Gruppen, Adressen der Programmdaten, Zugangsdaten ausserhalb von Git); TV-Box und Handy mit
-  Debugging; Safari; Verstärker an der TV-Box; die Kameramessung gegen VLC; das Wort für A-19 oder den
-  Verzicht. Vor der ersten Store-Fassung der Apps mit dem Ton-Zusatz: der Jurist für die drei Lizenzfragen
-  (A-22).
-
-## Live-TV, Stufe 0: Zwischenbericht der Messung (5. Dezember 2026, Nachträge vom 6. und 7. Dezember)
-
-Zweig `claude/k30-stufe-0-bericht` (nur Dokumente). `docs/perf/live-tv-stufe-0.md` ist ein
-**Zwischenbericht, nicht der Abschluss der Stufe 0**: gemessen ist, was ohne Marcos Quellen und Geräte
-geht (künstliche Quellen, Chromium und Firefox auf dem Rechner, zwei Android-Emulatoren). Die
-Abnahmekriterien AK-0-1 bis AK-0-5 sind nicht erfüllt, **das Tor nach Stufe 0 (LTV-019) bleibt zu**,
-Stufe 1 ist nicht begonnen. Es gibt keinen Produktcode; die Wegwerf-Zweige
-`claude/k30-stufe-0-messung`, `-web` und `-android` liegen nur lokal und werden nie gemergt.
-
-- **Trägt am Aufbau:** Server (Ring, Vollbild-Erkennung, Schub, Bruchregel, 18 warme Sender),
-  Media3-Kette mit FFmpeg-Ton am Emulator, Browser-Kette in Chromium, Leser für Programmdaten,
-  Host-Netz-Zusatz mit Update.
-- **Trägt nicht oder nur teilweise:** mpegts.js als Umpacker (eigener Umpacker gewählt), H.264 mit
-  offenen Bildgruppen in Chromium, Gleichlauf mit WASM-Ton in Firefox, kalter Tonstart mit WASM-Ton in
-  Chromium und Firefox (das Ziel 0,2 s hält in keiner gemessenen Variante, siehe den zweiten Nachtrag),
-  Videoverkehr über den Proxy des Inhaltsverteilers (nach dessen Bedingungen nicht erlaubt).
-- **Nachtrag vom 6. Dezember 2026 (A-09):** Marco hat emsdk freigegeben. AC-3 und E-AC-3 laufen im
-  Browser über einen eigenen WASM-Bau aus FFmpeg 6.0.1 (eine Datei, 387 KiB, gepackt 176 KiB, LGPL 2.1
-  oder später, gegen natives FFmpeg geprüft). Chromium hält den Gleichlauf (höchstens 23 ms über
-  30 min), Firefox mit AC-3 nicht (Ursache weiter ungeklärt). Der kalte Tonstart von 3,3 s (Befund
-  K-22) geht vermutlich auf einen Fehler der Wegwerf-Seite zurück: An einer Ersatzquelle kommt der Ton
-  mit Korrektur in Chromium 0,16 bis 0,31 s nach dem Bild; am Wegwerf-Server ist nicht nachgemessen
-  (überholt durch den zweiten Nachtrag: dort nachgemessen, und der Ton bricht danach wieder ab).
-  Der Nachtrag ist unabhängig gegen die Rohdateien geprüft, die Befunde sind eingearbeitet.
-- **Zweiter Nachtrag vom 7. Dezember 2026 (A-03, A-09, K-24):** die fünf Punkte, die ohne echte Quellen
-  und Geräte gingen, gemessen am 6. und 7. Dezember neben fremder Last auf dem Rechner.
-  - *Zielvorrat 0,5, 1,0 und 1,5 s:* hält über 30 Minuten an beiden Emulatoren und in Chromium mit
-    WASM-Ton (0 Unterbrechungen). In Chromium mit Ton über MSE springt der Vorrat nach 20 bis 24 Minuten
-    um rund 0,16 bis 0,17 s nach oben und bleibt dort (Ursache offen). Firefox war bei 0,5 und 1,5 s
-    nicht messbar (Speichergrenze).
-  - *Vier Stunden:* nur Chromium mit WASM-Ton lief durch (14 418 s, 0 Unterbrechungen, 0 verlorene
-    Bilder, Abstand Ton zu Bild höchstens 29 ms). Die Emulatoren endeten nach 49 bis 96 Minuten, weil der Emulator-Prozess
-    um rund 50 MB je Minute wuchs, Firefox nach 2 h 9 min, weil sein Speicher um rund 60 MB je Minute
-    wuchs (Ursachen nicht untersucht): auf diesem Rechner nicht messbar. Der
-    Vierstundenlauf der Apps braucht die Geräte.
-  - *Kalter Tonstart mit WASM-Ton (K-22):* Die 3,3 s sind am Wegwerf-Server nachgebildet und
-    verschwinden mit der Korrektur der Seite. Der Ton beginnt dann aber über dem stehenden Bild und wird
-    neu ausgerichtet; im Gleichlauf ist er in Chromium erst nach 1,3 bis 3,0 s, mit «der Ton wartet mit
-    dem Bild» nach 0,81 bis 1,05 s. Das Ziel 0,2 s hält in keiner Variante; der Satz «knapp verfehlt»
-    aus dem ersten Nachtrag ist berichtigt.
-  - *Eigener MP2-Decoder (K-24):* eine Datei `avdec.wasm` für MP2, AC-3 und E-AC-3 (426 KiB, gepackt
-    195 KiB, LGPL 2.1 oder später), MP2 gegen natives FFmpeg geprüft, Gleichlauf in Chromium höchstens
-    23 ms über 30 Minuten. Grösser als das fertige Paket (gepackt 61 KiB).
-  - *Neuer Befund K-26:* Das Band im Gerät braucht eine Obergrenze und eine Regel für den Überlauf (am
-    überlasteten Emulator wuchs es in 30 Minuten auf 145 s).
-  - Firefox wurde nur gemessen, nicht untersucht (so der Auftrag für diese Runde). Der Nachtrag ist unabhängig gegen die
-    Rohdateien geprüft.
-- **26 Befunde gegen das Konzept** (K-1 bis K-26, Abschnitt 8 des Berichts): gemeldet, nicht
-  eingearbeitet. Der Bericht ist unabhängig gegen die Ergebnisdateien der Wegwerf-Zweige geprüft.
-- **Gebraucht von Marco** (Abschnitt 10 des Berichts): die echten Quellen; TV-Box, Handy und Safari;
-  die Kameramessung gegen VLC und den Lauf mit dem Verstärker; das Wort für A-19 (die Freigabe für
-  emsdk ist seit dem 6. Dezember erteilt). Dazu vier Entscheide: eigener Name ohne Proxy für Live-TV von unterwegs (A-23), das Ziel
-  nach einem Bruch mit neuem Inhalt (K-1), Jurist für die Lizenzfragen (A-22), und die Befunde K-8,
-  K-22 und K-23, die bestätigte Festlegungen berühren (Tempo, Ton nach Bild).
-
-## Live-TV, zweiter Anlauf: Konzept 30 freigegeben, Stufe 0 begonnen (5. Dezember 2026)
-
-Zweig `claude/k30-freigabe` (nur Dokumente). Marco hat Konzept 30 (`docs/planning/30-live-tv/`,
-Fassung 2) am 5. Dezember 2026 freigegeben: «Konzept freigegeben. Bitte entwickle autonom ohne
-mich.» Eingetragen als **Frage 39** im Entscheidungsprotokoll (Entscheide LTV-001 bis LTV-023, dazu
-die bestätigten Festlegungen F-1 bis F-13 und B-1 bis B-23). **Live-TV ist im Umfang von Konzept 30
-und nur für Stufen mit Baufreigabe kein Nicht-Ziel mehr** (Spec «Non-Goals», Plan, `CLAUDE.md`
-Regel 11); Stand: Stufe 0 ist seit dem 8. Dezember 2026 geschlossen (LTV-024), Stufe 1 (Kern) ist zum
-Bau freigegeben.
-
-- **Konzept:** PR #273 gemergt, Merge `abedae132`.
-- **Freigabe-Dokumente** nach `15-stufen.md` Abschnitt 5: Frage 39, ADR 0058 «Live-TV durch
-  Durchreichen von MPEG-TS» (vorgeschlagen, angenommen mit Stufe 1; nennt die Ausnahme von Regel 5
-  für `live-epg.db`), Regel 11, Spec und Plan. Die Änderungen an den Regeln 2, 8, 10 und 13 kommen
-  mit Stufe 1.
-- **Stufe 0 (Messung) begonnen** auf Wegwerf-Zweigen `claude/k30-stufe-0-*`, die nie gemergt
-  werden. Ergebnis wird `docs/perf/live-tv-stufe-0.md`; danach gibt Marco die endgültigen Ziele frei
-  (LTV-019), erst dann beginnt Stufe 1.
-- **Gebraucht von Marco:** die echten Quellen; Zugang zu TV-Box und Handy; Safari auf dem iPhone;
-  die Messung mit der Kamera gegen VLC.
+- **Entfernt:** `docs/planning/30-live-tv/` (Konzept 30 samt Anhang), ADR 0058,
+  `docs/perf/live-tv-stufe-0.md`, die Ausnahme für Live-TV in Regel 11, Spec und Plan, Frage 39 samt
+  Nachtrag (ersetzt durch den Eintrag vom 10. Dezember 2026) und die Statusabschnitte vom 5. und
+  8. Dezember 2026.
+- **Kein Code betroffen:** In `main` lag von Konzept 30 nur Dokumentation. Vertrag (1.45.0),
+  Migrationen, Server, Web-App, Android-Apps, CI und Deploy sind unverändert; Webradio ist nicht
+  berührt. Der begonnene Bau von Stufe 1 und die Messzweige von Stufe 0 waren nie in `main`.
+- **Stehen gelassen:** der Abschnitt zum Rückroll von Konzept 28 gleich unten (er erklärt Version
+  1.57.0 und den Nachzug), die Listen der Nicht-Ziele in älteren Papieren und
+  `docs/perf/idle-rss.md` (nennt die damaligen Aufträge `livetv.*` als Umstand der Messung).
+- **Die Nummern bleiben verbraucht:** Konzept 30, Frage 39, ADR 0058.
 
 ## Live-TV zurückgerollt: Konzept 28 und sein Bau verlassen `main` (5. Dezember 2026)
 
