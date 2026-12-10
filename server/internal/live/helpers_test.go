@@ -88,6 +88,7 @@ type device struct {
 	data     []byte
 	hang     bool
 	deadline time.Time
+	setAt    time.Time // when the deadline was set last
 	status   int
 }
 
@@ -126,7 +127,7 @@ func (d *device) Write(p []byte) (int, error) {
 
 func (d *device) SetWriteDeadline(t time.Time) error {
 	d.mu.Lock()
-	d.deadline = t
+	d.deadline, d.setAt = t, time.Now()
 	d.mu.Unlock()
 	return nil
 }
@@ -137,4 +138,11 @@ func (d *device) bytes() []byte {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return append([]byte(nil), d.data...)
+}
+
+// deadlineSpan returns how far ahead the last write deadline was set.
+func (d *device) deadlineSpan() time.Duration {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.deadline.Sub(d.setAt)
 }

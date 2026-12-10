@@ -20,10 +20,10 @@ type serveResult struct {
 	at  time.Time
 }
 
-func serve(v *Viewer, d *device) chan serveResult {
+func serve(v *viewer, d *device) chan serveResult {
 	ch := make(chan serveResult, 1)
 	go func() {
-		err := v.Serve(context.Background(), d, nil)
+		err := v.serve(context.Background(), d, nil)
 		ch <- serveResult{err, time.Now()}
 	}()
 	return ch
@@ -73,7 +73,26 @@ func TestViewerHangingDoesNotBrakeOthers(t *testing.T) {
 			ends = append(ends, serve(v, d))
 		}
 		began := time.Now()
-		fed = append(fed, feedPaced(t, w, s, 20*s.GOP)...) // 20 s of stream
+		synctest.Wait()
+		before := []int{len(devs[0].bytes()), len(devs[1].bytes())}
+		// Half the write deadline: the hanging device is still held, the others keep receiving.
+		half := int(writeDeadline/time.Second) / 2 * s.GOP
+		fed = append(fed, feedPaced(t, w, s, half)...)
+		synctest.Wait()
+		if span := devs[2].deadlineSpan(); span != writeDeadline {
+			t.Fatalf("the hanging device got a deadline %v ahead, want %v", span, writeDeadline)
+		}
+		select {
+		case r := <-ends[2]:
+			t.Fatalf("the hanging viewer ended early: %v", r.err)
+		default:
+		}
+		for i := range 2 {
+			if n := len(devs[i].bytes()); n <= before[i] {
+				t.Fatalf("fast viewer %d got nothing while the other hangs (%d bytes)", i, n)
+			}
+		}
+		fed = append(fed, feedPaced(t, w, s, 20*s.GOP-half)...) // 20 s of stream in all
 		if took := time.Since(began); took != 20*time.Second {
 			t.Fatalf("feeding 20 s of stream took %v: the reception waited", took)
 		}
@@ -102,15 +121,15 @@ func TestViewerOvertakenEnds(t *testing.T) {
 		feedPaced(t, w, s, 2*s.GOP)
 		v, _ := rc.attach()
 		buf := make([]byte, copyChunk)
-		if _, _, err := v.Read(context.Background(), buf); err != nil {
+		if _, _, err := v.read(context.Background(), buf); err != nil {
 			t.Fatal(err)
 		}
 		feedPaced(t, w, s, 12*s.GOP) // more than ringSpan without reading
-		_, _, err := v.Read(context.Background(), buf)
+		_, _, err := v.read(context.Background(), buf)
 		if !errors.Is(err, errOverrun) {
 			t.Fatalf("read after falling out: %v, want errOverrun", err)
 		}
-		v.Close()
+		v.close()
 	})
 }
 
@@ -122,10 +141,10 @@ func TestKeepAliveEverySecond(t *testing.T) {
 		s := livetest.NewStream()
 		feedPaced(t, w, s, 2*s.GOP)
 		v, _ := rc.attach()
-		defer v.Close()
+		defer v.close()
 		buf := make([]byte, copyChunk)
 		for { // drain what the ring holds
-			n, data, err := v.Read(context.Background(), buf)
+			n, data, err := v.read(context.Background(), buf)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -139,7 +158,7 @@ func TestKeepAliveEverySecond(t *testing.T) {
 		silent := time.Now()
 		null := ts.NullPacket()
 		for i := 1; i <= 5; i++ {
-			n, data, err := v.Read(context.Background(), buf)
+			n, data, err := v.read(context.Background(), buf)
 			if err != nil || data || !bytes.Equal(buf[:n], null[:]) {
 				t.Fatalf("read %d in silence: %d bytes data %v err %v", i, n, data, err)
 			}
@@ -148,7 +167,7 @@ func TestKeepAliveEverySecond(t *testing.T) {
 			}
 		}
 		go func() { _, _ = w.Write(s.Next()) }()
-		if _, data, err := v.Read(context.Background(), buf); err != nil || !data {
+		if _, data, err := v.read(context.Background(), buf); err != nil || !data {
 			t.Fatalf("after silence: data %v err %v", data, err)
 		}
 	})
@@ -163,9 +182,9 @@ func TestViewerColdStartWait(t *testing.T) {
 		s.Key = livetest.H264P // no access point at all
 		go func() { _, _ = w.Write(s.Frames(5)) }()
 		v, _ := rc.attach()
-		defer v.Close()
+		defer v.close()
 		began := time.Now()
-		if err := v.WaitStart(context.Background()); !errors.Is(err, errNoSignal) || time.Since(began) != coldStartWait {
+		if err := v.waitStart(context.Background()); !errors.Is(err, errNoSignal) || time.Since(began) != coldStartWait {
 			t.Fatalf("WaitStart: %v after %v", err, time.Since(began))
 		}
 	})
@@ -179,8 +198,8 @@ func TestViewerRefusesWriterWithoutDeadline(t *testing.T) {
 		s := livetest.NewStream()
 		feedPaced(t, w, s, s.GOP+1)
 		v, _ := rc.attach()
-		defer v.Close()
-		if err := v.Serve(context.Background(), plainWriter{}, nil); !errors.Is(err, errNoDeadline) {
+		defer v.close()
+		if err := v.serve(context.Background(), plainWriter{}, nil); !errors.Is(err, errNoDeadline) {
 			t.Fatalf("Serve: %v", err)
 		}
 	})

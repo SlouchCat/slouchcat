@@ -36,17 +36,16 @@ var ErrBadPacket = errors.New("broken transport packet")
 
 // Packet is the parsed header of one transport packet. Payload aliases the packet bytes.
 type Packet struct {
-	PID            uint16
-	PUSI           bool  // payload_unit_start_indicator
-	TEI            bool  // transport_error_indicator
-	Scrambling     uint8 // transport_scrambling_control; anything but 0 is encrypted
-	CC             uint8 // continuity_counter
-	HasPayload     bool
-	Discontinuity  bool // discontinuity_indicator of the adaptation field
-	HasPCR         bool
-	PCR            uint64 // 27 MHz units, valid with HasPCR
-	Payload        []byte
-	adaptationOnly bool
+	PID           uint16
+	PUSI          bool  // payload_unit_start_indicator
+	TEI           bool  // transport_error_indicator
+	Scrambling    uint8 // transport_scrambling_control; anything but 0 is encrypted
+	CC            uint8 // continuity_counter
+	HasPayload    bool
+	Discontinuity bool // discontinuity_indicator of the adaptation field
+	HasPCR        bool
+	PCR           uint64 // 27 MHz units, valid with HasPCR
+	Payload       []byte
 }
 
 // ParsePacket parses pkt, which must be exactly PacketSize bytes. It refuses every length that
@@ -107,8 +106,6 @@ func ParsePacket(pkt []byte) (Packet, error) {
 	if afc&0x01 != 0 {
 		p.HasPayload = true
 		p.Payload = pkt[pos:]
-	} else {
-		p.adaptationOnly = true
 	}
 	return p, nil
 }

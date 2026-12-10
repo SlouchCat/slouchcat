@@ -3,6 +3,7 @@ package sandboxguard
 import (
 	"go/ast"
 	"go/types"
+	"maps"
 	"slices"
 	"testing"
 )
@@ -113,4 +114,51 @@ func isConfig(t types.Type) bool {
 	}
 	n, ok := types.Unalias(t).(*types.Named)
 	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == modulePath+"/internal/config" && n.Obj().Name() == "Config"
+}
+
+// TestDialGuardNotBypassed is the inverse of TestSandboxSwitchIsWired for the dial guard of live
+// TV (K31-S-03, review finding 16): live.WithDialControl and source.WithDialControl replace
+// netguard.RefuseLocal and exist only for tests. No non-test code calls live.WithDialControl;
+// source.WithDialControl is called only inside internal/live, which forwards the option. The check
+// of local addresses in the administration is an unexported field and not reachable from outside.
+func TestDialGuardNotBypassed(t *testing.T) {
+	pkgs := loadModule(t)
+	targets := map[*types.Func]string{}
+	for _, p := range pkgs {
+		rel := relPkg(p.PkgPath)
+		if rel != "internal/live" && rel != "internal/live/source" {
+			continue
+		}
+		if fn, ok := p.Types.Scope().Lookup("WithDialControl").(*types.Func); ok {
+			targets[fn] = rel
+		}
+	}
+	if len(targets) != 2 {
+		t.Fatalf("found WithDialControl in %v, want internal/live and internal/live/source", slices.Collect(maps.Values(targets)))
+	}
+	for _, p := range pkgs {
+		rel := relPkg(p.PkgPath)
+		if excludedPackage(rel) != "" {
+			continue
+		}
+		for _, file := range p.Syntax {
+			ast.Inspect(file, func(n ast.Node) bool {
+				id, ok := n.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				fn, ok := p.TypesInfo.Uses[id].(*types.Func)
+				if !ok {
+					return true
+				}
+				owner, known := targets[fn.Origin()]
+				if !known || (owner == "internal/live/source" && rel == "internal/live") {
+					return true
+				}
+				t.Errorf("%s: non-test code uses %s.WithDialControl; it turns off the dial guard and is for tests only",
+					shortPos(p.Fset.Position(id.Pos())), owner)
+				return true
+			})
+		}
+	}
 }

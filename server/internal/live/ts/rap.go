@@ -19,10 +19,6 @@ const (
 	RAPSequence
 )
 
-// NoIDR reports whether the access point is no IDR picture; the administration counts those per
-// channel (5.4).
-func (r RAP) NoIDR() bool { return r != RAPNone && r != RAPIDR }
-
 // nalHeadMax is how many bytes of a NAL unit (or MPEG-2 start code) the scanner collects to decide
 // on it, across packet boundaries: the NAL header and the first SEI messages or slice header fields.
 const nalHeadMax = 32

@@ -232,3 +232,22 @@ func TestReceiveTransportPerSource(t *testing.T) {
 		t.Fatalf("after Close: %d connections, %d requests", u.Connections(), u.Requests())
 	}
 }
+
+// TestOpenBadLocationNotQuoted (review finding 11): a Location header the client cannot parse is
+// reported as an unusable redirect target, without its raw value (which can carry credentials).
+func TestOpenBadLocationNotQuoted(t *testing.T) {
+	u := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "http://loc-user-FAKE:loc-pw-FAKE@%zz/live/7.ts")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer u.Close()
+	err := open(t, "http://"+addr(u)+"/start", allow(addr(u)))
+	if err == nil || !strings.Contains(err.Error(), "redirect target unusable") {
+		t.Fatalf("open: %v", err)
+	}
+	for _, secret := range []string{"loc-user-FAKE", "loc-pw-FAKE", "%zz"} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("error text holds %q: %v", secret, err)
+		}
+	}
+}

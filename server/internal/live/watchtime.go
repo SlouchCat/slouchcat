@@ -21,8 +21,9 @@ type creditKey struct {
 	quarter   int64
 }
 
-// credit adds the time since the fetch's last data write. A gap longer than keepAliveEvery was
-// silence (the device got keep-alive packets) and is not credited.
+// credit adds the time since the fetch's last data write, at most keepAliveEvery per gap: a longer
+// gap was silence (the device got keep-alive packets), but a source that sends in bursts (a chunk
+// every two seconds) still accrues.
 func (s *Service) credit(w *watcher) {
 	now := s.now()
 	s.vmu.Lock()
@@ -32,8 +33,8 @@ func (s *Service) credit(w *watcher) {
 	if last.IsZero() {
 		return
 	}
-	gap := now.Sub(last)
-	if gap <= 0 || gap > keepAliveEvery {
+	gap := min(now.Sub(last), keepAliveEvery)
+	if gap <= 0 {
 		return
 	}
 	from := last.UnixMilli()
@@ -58,12 +59,25 @@ func (s *Service) flush(ctx context.Context) {
 	}
 	q := liveq.New(s.db.Write)
 	touched := map[int64]bool{}
+	failed := map[creditKey]int64{}
 	for k, ms := range credits {
 		if err := q.AddLiveWatchTime(ctx, liveq.AddLiveWatchTimeParams{ProfileID: k.profileID, Quarter: k.quarter, PlayedMs: ms}); err != nil {
 			s.log.WarnContext(ctx, "add live watch time", "profile_id", k.profileID, "err", err)
+			failed[k] = ms
 			continue
 		}
 		touched[k.profileID] = true
+	}
+	if len(failed) > 0 {
+		// Retried at the next flush, while the quarter is recent.
+		oldest := s.now().Add(-creditRetryKeep).UnixMilli() / quarterMs
+		s.vmu.Lock()
+		for k, ms := range failed {
+			if k.quarter >= oldest {
+				s.credits[k] += ms
+			}
+		}
+		s.vmu.Unlock()
 	}
 	if s.o.watch == nil {
 		return

@@ -209,3 +209,19 @@ func TestLiveTVRightsThroughTheContract(t *testing.T) {
 		t.Errorf("EndSession calls = %v; want one for the switch and one for the logout", live.sessions)
 	}
 }
+
+// Deleting a profile ends its TV streams (review finding 17, concept 31 section 14).
+func TestLiveTVDeleteProfileEndsStreams(t *testing.T) {
+	e, live, cookie := newLiveRightsEnv(t)
+	rec := e.call(t, http.MethodPost, "/api/v1/profiles", map[string]any{"name": "Gast", "maxRating": 12, "liveTv": true}, cookie)
+	wantStatus(t, rec, http.StatusCreated)
+	var guest gen.Profile
+	decodeJSON(t, rec.Body.Bytes(), &guest)
+	rec = e.call(t, http.MethodDelete, fmt.Sprintf("/api/v1/profiles/%d", guest.Id), nil, cookie)
+	wantStatus(t, rec, http.StatusNoContent)
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	if !slices.Contains(live.profiles, guest.Id) {
+		t.Errorf("EndProfile calls = %v, want %d", live.profiles, guest.Id)
+	}
+}

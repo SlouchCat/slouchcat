@@ -194,6 +194,3 @@ func (r *ring) copyLocked(p []byte, pos uint64) (int, uint64) {
 	}
 	return n, pos
 }
-
-// sizeLocked returns the bytes the ring holds in blocks (allocated, not only filled).
-func (r *ring) sizeLocked() int { return len(r.blocks) * blockBytes }

@@ -17,8 +17,23 @@ type watcher struct {
 	accountID int64
 	profile   model.Profile
 	channelID int64
+	seq       uint64 // order of admission
 	cancel    context.CancelFunc
 	last      time.Time // the last credited write of channel data
+}
+
+// ended maps an error of the admission when the fetch's context ended: the device left (nil,
+// nothing to answer), or the service ended the fetch (an End hook, the recheck, a newer fetch of
+// the session: 404). Otherwise err is returned as it is; a raw context error never reaches the
+// mapper of the api.
+func ended(r *http.Request, ctx context.Context, err error) error {
+	switch {
+	case r.Context().Err() != nil:
+		return nil
+	case ctx.Err() != nil:
+		return model.ErrNotFound
+	}
+	return err
 }
 
 // ServeStream answers getLiveChannelStream in the order of section 5.8 (build plan D.5): the
@@ -45,22 +60,16 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
 	if err := s.checkLimits(ctx, session); err != nil {
-		return err
+		return ended(r, ctx, err)
 	}
 
-	v, err := s.attach(ctx, ch)
+	v, sc, err := s.attach(ctx, ch)
 	if err != nil {
-		return err
+		return ended(r, ctx, err)
 	}
-	defer v.Close()
-	if err := v.WaitStart(ctx); err != nil {
-		switch {
-		case r.Context().Err() != nil:
-			return nil // the device left
-		case ctx.Err() != nil:
-			return model.ErrNotFound // the right or the session ended meanwhile
-		}
-		return model.ErrLiveNoSignal
+	defer v.close()
+	if err := v.waitStart(ctx); err != nil {
+		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
 
 	h := w.Header()
@@ -69,9 +78,10 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	h.Set("X-Accel-Buffering", "no")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	err = v.Serve(ctx, w, func(int) { s.credit(wt) })
+	err = v.serve(ctx, w, func(int) { s.credit(wt) })
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
-		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", err)
+		// The reception's error can carry text of the other side: only through the scrubber.
+		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
 	}
 	return nil
 }
@@ -85,20 +95,22 @@ func (s *Service) warm(channelID int64) bool {
 }
 
 // attach joins the reception of the channel or starts it (the slot is taken now, 5.6). A
-// reception that is ending is waited for, then a new one starts.
-func (s *Service) attach(ctx context.Context, ch *channel) (*Viewer, error) {
+// reception that is ending is waited for, then a new one starts. A source whose last reception
+// ended with a final problem is not connected again (sourceRT.refusedLocked): the fetch gets
+// model.ErrLiveNoSignal without a connection. It returns the source's scrubber for the log.
+func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, error) {
 	for {
 		s.mu.Lock()
 		rt := s.srcs[ch.sourceID]
-		if rt == nil {
+		if rt == nil || s.stopped {
 			s.mu.Unlock()
-			return nil, model.ErrNotFound
+			return nil, nil, model.ErrNotFound
 		}
 		if rc := s.recs[ch.id]; rc != nil {
 			v, ok := rc.attach()
 			if ok {
 				s.mu.Unlock()
-				return v, nil
+				return v, rt.sc, nil
 			}
 			gone := s.gone[ch.id]
 			s.mu.Unlock()
@@ -106,8 +118,12 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*Viewer, error) {
 			case <-gone:
 				continue
 			case <-ctx.Done():
-				return nil, ctx.Err()
+				return nil, nil, ctx.Err()
 			}
+		}
+		if rt.refusedLocked(s.now()) {
+			s.mu.Unlock()
+			return nil, nil, model.ErrLiveNoSignal
 		}
 		var open opener
 		if s.openFor != nil {
@@ -122,21 +138,26 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*Viewer, error) {
 				delete(s.gone, ch.id)
 			}
 			if cur := s.srcs[ch.sourceID]; cur == rt {
-				rt.problem = p
+				rt.problem, rt.problemAt = p, s.now()
 			}
 			s.mu.Unlock()
 			close(gone)
 		})
 		if err != nil {
 			s.mu.Unlock()
-			return nil, err
+			return nil, nil, err
+		}
+		if s.o.sandbox {
+			rc.mu.Lock()
+			rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
+			rc.mu.Unlock()
 		}
 		rt.problem = problemNone
 		s.recs[ch.id] = rc
 		s.gone[ch.id] = gone
 		v, _ := rc.attach() // a new reception is not ending
 		s.mu.Unlock()
-		return v, nil
+		return v, rt.sc, nil
 	}
 }
 
@@ -193,10 +214,29 @@ func (s *Service) ActiveStreams(profileID, accountID int64) (profile, account in
 	return profile, account
 }
 
+// addWatcher registers a fetch. A session that already runs maxFetchesPerSession fetches loses
+// its oldest one: it ends cleanly, the newest wins.
 func (s *Service) addWatcher(w *watcher) {
 	s.vmu.Lock()
+	defer s.vmu.Unlock()
+	s.seq++
+	w.seq = s.seq
+	var oldest *watcher
+	n := 0
+	for o := range s.viewers {
+		if o.sessionID != w.sessionID {
+			continue
+		}
+		n++
+		if oldest == nil || o.seq < oldest.seq {
+			oldest = o
+		}
+	}
+	if n >= maxFetchesPerSession {
+		oldest.cancel()
+		delete(s.viewers, oldest)
+	}
 	s.viewers[w] = struct{}{}
-	s.vmu.Unlock()
 }
 
 // endWatcher removes a fetch and writes the watch time credited so far.

@@ -28,6 +28,8 @@ type catalog struct {
 // line: a source with a new address gets a new receiver (the old one is closed and its reception
 // ends, K31-S-12), a removed source is closed.
 func (s *Service) reload(ctx context.Context) error {
+	s.reloadMu.Lock()
+	defer s.reloadMu.Unlock()
 	rows, err := liveq.New(s.db.Read).ListLiveCatalog(ctx)
 	if err != nil {
 		return fmt.Errorf("live: list catalog: %w", err)
@@ -48,6 +50,9 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 	}
 
+	if s.reloadRead != nil {
+		s.reloadRead()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, rt := range s.srcs {

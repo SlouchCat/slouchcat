@@ -27,15 +27,11 @@ type Aligner struct {
 	locked   bool
 	ever     bool // locked at least once on this connection
 	searched int  // bytes dropped before the first lock
-	dropped  int  // bytes dropped outside the grid, in total
 	scratch  []byte
 }
 
 // Locked reports whether the aligner has locked at least once on this connection.
 func (a *Aligner) Locked() bool { return a.ever }
-
-// Dropped returns how many bytes the aligner dropped outside the packet grid.
-func (a *Aligner) Dropped() int { return a.dropped }
 
 // Feed cuts p (with the bytes carried from earlier calls) into packets and calls emit for each.
 // The slice emit gets is valid only during the call. Feed returns ErrNotMPEGTS once more than
@@ -82,7 +78,6 @@ func (a *Aligner) Feed(p []byte, emit func(pkt []byte)) error {
 }
 
 func (a *Aligner) drop(n int) {
-	a.dropped += n
 	if !a.ever {
 		a.searched += n
 	}

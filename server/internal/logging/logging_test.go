@@ -330,3 +330,24 @@ func TestRedactLiveTV(t *testing.T) {
 		}
 	}
 }
+
+// TestRedactLiveTVForms (review finding 9): a password with an "@" goes whole, and the Xtream
+// forms /movie/, /series/ and /timeshift/ (with or without an extension) lose their credentials,
+// while other paths stay readable.
+func TestRedactLiveTVForms(t *testing.T) {
+	cases := map[string]string{
+		"http://u-FAKE:p@ss-FAKE@tv.example.org/get.php":                            "http://" + Redacted + "@tv.example.org/get.php",
+		"http://tv.example.org/movie/mu-FAKE/mp-FAKE/4711.mkv":                      "http://tv.example.org/movie/" + Redacted + "/4711.mkv",
+		"http://tv.example.org/series/su-FAKE/sp-FAKE/815.mp4":                      "http://tv.example.org/series/" + Redacted + "/815.mp4",
+		"http://tv.example.org/timeshift/tu-FAKE/tp-FAKE/120/2026-12-10:20-00/7.ts": "http://tv.example.org/timeshift/" + Redacted + "/120/2026-12-10:20-00/7.ts",
+		"http://tv.example.org/live/lu-FAKE/lp-FAKE/12":                             "http://tv.example.org/live/" + Redacted + "/12",
+		"https://api.themoviedb.org/3/movie/550":                                    "https://api.themoviedb.org/3/movie/550",
+		"/api/v1/live/channels/12/stream":                                           "/api/v1/live/channels/12/stream",
+		"write to support@example.org about https://example.org/a?b=c@d":            "write to support@example.org about https://example.org/a?b=c@d",
+	}
+	for in, want := range cases {
+		if got := RedactString(in); got != want {
+			t.Errorf("RedactString(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

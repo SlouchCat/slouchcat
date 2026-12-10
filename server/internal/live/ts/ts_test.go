@@ -79,9 +79,6 @@ func TestAlignerRelocksAfterLostSync(t *testing.T) {
 	if want := append(append([]byte{}, a1...), a2...); !bytes.Equal(got, want) {
 		t.Fatalf("got %d bytes, want %d", len(got), len(want))
 	}
-	if a.Dropped() != 3 {
-		t.Fatalf("dropped %d, want 3", a.Dropped())
-	}
 }
 
 // TestCheckerDropsBrokenAndMarksEncrypted is the table test of K31-S-14: broken packets never pass,
@@ -416,5 +413,21 @@ func TestCheckerStream(t *testing.T) {
 	}
 	if raps != 3 || pcrs != 3*s.GOP {
 		t.Fatalf("%d access points, %d PCRs", raps, pcrs)
+	}
+}
+
+// TestPATOnlyFirstSection (review finding 15): only a PAT section with section_number 0 is taken.
+func TestPATOnlyFirstSection(t *testing.T) {
+	pkt := livetest.NewMuxer().PAT(livetest.Program{Number: 1, PMTPID: 0x1000})
+	n := 3 + (int(pkt[6]&0x0F)<<8 | int(pkt[7]))
+	sec := append([]byte{}, pkt[5:5+n]...)
+	if _, pid, ok := parsePAT(sec); !ok || pid != 0x1000 {
+		t.Fatalf("section 0: %#x %v", pid, ok)
+	}
+	sec[6] = 1
+	crc := livetest.CRC32(sec[:n-4])
+	sec[n-4], sec[n-3], sec[n-2], sec[n-1] = byte(crc>>24), byte(crc>>16), byte(crc>>8), byte(crc)
+	if _, _, ok := parsePAT(sec); ok {
+		t.Fatal("a PAT with section_number 1 was taken")
 	}
 }

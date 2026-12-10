@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -26,12 +27,12 @@ func since(t0 time.Time, ts []time.Time) []time.Duration {
 }
 
 // reader reads v until it ends and reports the end.
-func reader(v *Viewer) chan error {
+func reader(v *viewer) chan error {
 	errc := make(chan error, 1)
 	go func() {
 		buf := make([]byte, copyChunk)
 		for {
-			if _, _, err := v.Read(context.Background(), buf); err != nil {
+			if _, _, err := v.read(context.Background(), buf); err != nil {
 				errc <- err
 				return
 			}
@@ -52,7 +53,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		v, _ := rc.attach()
 		buf := make([]byte, copyChunk)
 		for { // drain the ring
-			if _, data, err := v.Read(context.Background(), buf); err != nil || !data {
+			if _, data, err := v.read(context.Background(), buf); err != nil || !data {
 				break
 			}
 		}
@@ -68,7 +69,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		var err error
 		for err == nil {
 			var data bool
-			_, data, err = v.Read(context.Background(), buf)
+			_, data, err = v.read(context.Background(), buf)
 			if err == nil && !data {
 				keepAlives++
 			}
@@ -88,7 +89,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		if keepAlives != 8 {
 			t.Fatalf("%d keep-alives in 8.5 s, want 8", keepAlives)
 		}
-		v.Close() // by the server: the reception waits for the device
+		v.close() // by the server: the reception waits for the device
 
 		w = <-src.conns
 		go func() { _, _ = w.Write(s.Frames(s.GOP + 1)) }()
@@ -96,8 +97,8 @@ func TestRecoveryShortOutage(t *testing.T) {
 		if !ok {
 			t.Fatal("the reception ended instead of waiting for the device")
 		}
-		defer v2.Close()
-		if n, data, err := v2.Read(context.Background(), buf); err != nil || !data || n == 0 {
+		defer v2.close()
+		if n, data, err := v2.read(context.Background(), buf); err != nil || !data || n == 0 {
 			t.Fatalf("after recovery: %d bytes data %v err %v", n, data, err)
 		}
 		if st, p := rc.status(); st != stateReceiving || p != problemNone {
@@ -141,7 +142,7 @@ func TestRecoveryGivesUp(t *testing.T) {
 		if _, ok := rc.attach(); ok {
 			t.Fatal("a disturbed reception took a viewer")
 		}
-		v.Close()
+		v.close()
 	})
 }
 
@@ -257,4 +258,105 @@ func TestRecoveryStartsOverAfterHealthyRun(t *testing.T) {
 			t.Fatalf("%d opens, want %d", n, 7+len(recoveryWaits))
 		}
 	})
+}
+
+// TestRecoveryBytesWithoutPackets (review finding 2): a connection that keeps delivering bytes,
+// but no packet that passes the checker, is broken after noDataTimeout like a silent one: only
+// null packets, or garbage after the lock. Without the fix the watchdog was reset by every byte and
+// the reception never reconnected.
+func TestRecoveryBytesWithoutPackets(t *testing.T) {
+	for name, junk := range map[string][]byte{
+		"null packets":       livetest.Null(),
+		"garbage after lock": bytes.Repeat([]byte{0xA5}, 188),
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				_, src, w := startPiped(t)
+				s := livetest.NewStream()
+				feedPaced(t, w, s, s.GOP)
+				lastData := time.Now().Add(-s.FrameDur)
+				ctx := t.Context()
+				go func() {
+					tick := time.NewTicker(s.FrameDur)
+					defer tick.Stop()
+					for {
+						if _, err := w.Write(junk); err != nil {
+							return
+						}
+						select {
+						case <-tick.C:
+						case <-ctx.Done():
+							return
+						}
+					}
+				}()
+				select {
+				case <-src.conns:
+				case <-time.After(3 * noDataTimeout):
+					t.Fatalf("no reconnect within %v of bytes without a passing packet", 3*noDataTimeout)
+				}
+				opens := since(lastData, src.openTimes())
+				if len(opens) != 2 || opens[1] != noDataTimeout {
+					t.Fatalf("opens at %v, want the second %v after the last passing packet", opens, noDataTimeout)
+				}
+			})
+		})
+	}
+}
+
+// panicReader is a source whose stream panics on the first read.
+type panicReader struct{}
+
+func (panicReader) Read([]byte) (int, error) { panic("broken reader") }
+func (panicReader) Close() error             { return nil }
+
+// TestRecoveryPanicEndsReception (review finding 7): a panic in the reception's goroutine ends
+// that reception as unreachable, gives its slot back exactly once and leaves the process running.
+func TestRecoveryPanicEndsReception(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl := newSlots(false, 0)
+		if err := sl.acquire(1); err != nil {
+			t.Fatal(err)
+		}
+		ended := make(chan problem, 2)
+		releases := 0
+		rc := newReception(func(context.Context) (io.ReadCloser, error) { return panicReader{}, nil },
+			discardLog(), noScrub, func(p problem) {
+				releases++
+				sl.release(1)
+				ended <- p
+			})
+		rc.start()
+		v, _ := rc.attach()
+		if err := v.waitStart(context.Background()); !errors.Is(err, errPanic) {
+			t.Fatalf("viewer: %v", err)
+		}
+		<-rc.done
+		if p := <-ended; p != problemUnreachable || releases != 1 || sl.inUse() != 0 {
+			t.Fatalf("ended %q, %d releases, %d slots", p, releases, sl.inUse())
+		}
+		if st, p := rc.status(); st != stateDisturbed || p != problemUnreachable {
+			t.Fatalf("status %s %s", st, p)
+		}
+		v.close()
+	})
+}
+
+// TestStreamClockSmallStepBack (review finding 12): a PCR that steps back 200 ms (below the jump
+// threshold) is no jump, and the step forward after it does not make the clock run ahead.
+func TestStreamClockSmallStepBack(t *testing.T) {
+	var c streamClock
+	wall := time.Unix(0, 0)
+	pcr := func(d time.Duration) uint64 { return livetest.PCRAt(0, d) }
+	steps := []struct {
+		wall, pcr time.Duration
+	}{{0, 0}, {time.Second, time.Second}, {1040 * time.Millisecond, 800 * time.Millisecond}, {1080 * time.Millisecond, 1080 * time.Millisecond}}
+	for _, st := range steps {
+		if c.observe(wall.Add(st.wall), pcr(st.pcr), true) {
+			t.Fatalf("jump at wall %v", st.wall)
+		}
+	}
+	if c.now != 1080*time.Millisecond {
+		t.Fatalf("stream clock at %v, want 1.08s", c.now)
+	}
 }
