@@ -3,7 +3,7 @@
 # <kind>  <package>  <function>  <class>  [<guard tests>]  <reason>
 #
 # Kinds: http (non-GET request), smtp, webpush, file (creates, changes or removes in the file
-# system). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper.
+# system), live (a request, round trip or dial below internal/live, GET included). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper.
 
 # --- http ------------------------------------------------------------------------------------------
 
@@ -24,6 +24,15 @@ smtp  internal/notify/email  (Sender).auth  blocked  TestSandboxSendersRefuse,Te
 
 webpush  internal/notify/push  (Sender).Send  blocked  TestSandboxSendersRefuse,TestSandboxDeliveriesSkipped,TestSandboxPushKeepsSubscriptions  the Web Push send to browsers and, through the push relay, to the phone app; reached only through notify, whose pusher is sandboxPusher in sandbox mode behind the guards of deliver and sendOn
 webpush  internal/notify/push  GenerateVAPID  inside  generates the server's VAPID key pair locally; sends nothing
+
+# --- live ------------------------------------------------------------------------------------------
+# A reception of live TV is a GET, but it takes a slot of the household's subscription and the
+# provider may count it (concept 31, 5.11; ADR 0057, addendum). Every reception takes a slot of
+# the live service first (slots.acquire): in sandbox mode none without SLOUCHCAT_SANDBOX_LIVE_SLOTS
+# (model.ErrSandbox, 409 sandbox), at most that many in total, and only for a viewer.
+
+live  internal/live/source  NewHTTP  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the dialer of a source's own transport (d.DialContext as value); it dials only for (*HTTP).Open
+live  internal/live/source  (*HTTP).Open  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the stream request of a reception; called only by a reception, which the live service starts after slots.acquire for a viewer
 
 # --- file: helpers (every caller below is a site of its own) ---------------------------------------
 
