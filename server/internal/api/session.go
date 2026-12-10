@@ -550,6 +550,17 @@ func (s *server) ratingSystem(ctx context.Context) *gen.RatingSystem {
 	return &out
 }
 
+// liveTV is SessionInfo.liveTv (contract 1.58.0, concept 31 section 14): the live service decides
+// from the rights the session carries and its in-memory catalog (rule 12). False without the
+// service, absent without an active profile.
+func (s *server) liveTV(session model.Session) *bool {
+	if !session.HasProfile() {
+		return nil
+	}
+	on := s.opts.Live != nil && s.opts.Live.Enabled(session)
+	return &on
+}
+
 func toSessionInfo(s model.Session) gen.SessionInfo {
 	info := gen.SessionInfo{Account: toAccount(s.Account)}
 	if s.HasProfile() {
@@ -575,7 +586,7 @@ func toProfile(p model.Profile) gen.Profile {
 		Id: p.ID, Name: p.Name, MaxRating: p.MaxRating, Language: gen.Language(p.Language),
 		AllLibraries: p.AllLibraries, LibraryIds: nonNil(p.LibraryIDs), HasPin: p.HasPin, HasOfflinePin: p.HasOfflinePin,
 		IsPrimary: p.IsPrimary, Limits: toPlaybackLimits(p.Limits), EffectiveLimits: toEffectiveLimits(p.Effective),
-		CanRequest:     &p.CanRequest,
+		CanRequest: &p.CanRequest, LiveTv: &p.LiveTV,
 		AudioLanguages: nonNilStrings(p.Prefs.AudioLanguages), SubtitleMode: gen.SubtitleMode(p.Prefs.SubtitleMode),
 		SubtitleLanguages: nonNilStrings(p.Prefs.SubtitleLanguages),
 	}
