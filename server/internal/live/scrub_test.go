@@ -88,3 +88,27 @@ func TestScrubLogAndState(t *testing.T) {
 		}
 	})
 }
+
+// TestScrubWholeTokens (review finding 10): secrets are replaced only as whole tokens, a short user
+// name only inside a URL, and a lower-case path segment that holds no credential stays readable.
+func TestScrubWholeTokens(t *testing.T) {
+	short := newScrubber("http://a:pw-FAKE-9@tv.example.org/live/stream/7.ts")
+	if got := short.text("a source answered after a while"); got != "a source answered after a while" {
+		t.Errorf("short user name replaced in plain text: %q", got)
+	}
+	if got := short.text(`Get "http://a@cdn.example.net/x": EOF`); strings.Contains(got, "a@") {
+		t.Errorf("short user name kept inside a URL: %q", got)
+	}
+	plain := newScrubber("http://tv.example.org/hls/channel/index.m3u8")
+	if got := plain.text("live: hls channel index broken"); got != "live: hls channel index broken" {
+		t.Errorf("lower-case path segments replaced: %q", got)
+	}
+	xt := newScrubber("http://tv.example.org/live/alice/secret/7.ts")
+	if got := xt.text("live: alice with secret, alicex"); got != "live: [redacted] with [redacted], alicex" {
+		t.Errorf("Xtream credentials: %q", got)
+	}
+	word := newScrubber(scrubAddress)
+	if got := word.text("user42x and xsecretpw stay, user42 goes"); got != "user42x and xsecretpw stay, [redacted] goes" {
+		t.Errorf("not whole tokens: %q", got)
+	}
+}
