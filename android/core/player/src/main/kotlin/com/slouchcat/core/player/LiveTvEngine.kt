@@ -49,6 +49,7 @@ interface LiveTvPlayer {
     /**
      * Opens the stream at [url] and plays it from its start (the server starts at an entry point).
      * Its events carry [load]; what [stop] causes carries [PlayerEngine.NO_LOAD]. The speed is 1.
+     * The player holds its decoders from here until [background] (11.2).
      */
     fun open(url: String, load: Long)
 
@@ -56,6 +57,12 @@ interface LiveTvPlayer {
 
     /** Ends the request; the player stays usable for the next [open]. */
     fun stop()
+
+    /**
+     * The app left the screen (Home, standby, another input): the player gives its decoders back
+     * until the next [open]. Called after [stop].
+     */
+    fun background()
 
     fun release()
 }
@@ -123,7 +130,6 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
 
     init {
         Media3Logs.install()
-        player.setForegroundMode(LiveTvBuffering.FOREGROUND_MODE)
         player.addListener(
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
@@ -171,6 +177,8 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
     override fun open(url: String, load: Long) {
         current = load
         speedFixed = false
+        // The decoders stay while the screen is in front: a new request does not wait for them (11.2).
+        player.setForegroundMode(true)
         player.playbackParameters = PlaybackParameters.DEFAULT
         player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build())
         player.playWhenReady = true
@@ -187,44 +195,56 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
         player.clearMediaItems()
     }
 
+    override fun background() {
+        player.setForegroundMode(false)
+    }
+
     override fun release() {
         player.release()
     }
 
-    private fun failure(error: PlaybackException): LiveTvEvent.Failed {
-        val refusal = generateSequence(error.cause) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
-        val rendererMime = (error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType
-        val failure = when (error.errorCode) {
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> EngineFailure.Refused
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
-            PlaybackException.ERROR_CODE_TIMEOUT,
-            -> EngineFailure.Network
-            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
-            PlaybackException.ERROR_CODE_DECODING_FAILED,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-            -> if (MimeTypes.isAudio(rendererMime)) EngineFailure.AudioDecoder else EngineFailure.VideoDecoder
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
-            -> EngineFailure.Container
-            else -> EngineFailure.Other
-        }
-        return LiveTvEvent.Failed(failure, refusal?.responseCode, refusal?.responseBody?.let(::problemCode))
-    }
-
     internal companion object {
+        /** What [error] means for [LiveTvController]: the kind, and the status and `code` of a refusal. */
+        fun failure(error: PlaybackException): LiveTvEvent.Failed {
+            val refusal = generateSequence(error.cause) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+            val rendererMime = (error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType
+            val failure = when (error.errorCode) {
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> EngineFailure.Refused
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                PlaybackException.ERROR_CODE_TIMEOUT,
+                -> EngineFailure.Network
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+                PlaybackException.ERROR_CODE_DECODING_FAILED,
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                -> if (MimeTypes.isAudio(rendererMime)) EngineFailure.AudioDecoder else EngineFailure.VideoDecoder
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+                -> EngineFailure.Container
+                else -> EngineFailure.Other
+            }
+            return LiveTvEvent.Failed(failure, refusal?.responseCode, refusal?.responseBody?.let(::problemCode))
+        }
+
         /** No retry inside Media3: [LiveTvController] owns the one bounded sequence of attempts. */
-        private val NO_RETRY: LoadErrorHandlingPolicy = object : DefaultLoadErrorHandlingPolicy() {
+        val NO_RETRY: LoadErrorHandlingPolicy = object : DefaultLoadErrorHandlingPolicy() {
             override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET
         }
 
-        /** The shared client with the read timeout of the devices and no limit for the whole call (5.7). */
+        /**
+         * The shared client with the read timeout of the devices and no limit for the whole call
+         * (5.7). OkHttp does not try a failed connection again itself: one attempt of
+         * [LiveTvController] is one connect. What remains is the shared client's
+         * `SlouchcatHttp.NetworkChangeRetry`: a GET whose connection a network change broke goes
+         * once more, in the new network.
+         */
         fun liveHttp(shared: OkHttpClient): OkHttpClient = shared.newBuilder()
             .readTimeout(LiveTvBuffering.READ_TIMEOUT)
             .callTimeout(LiveTvBuffering.CALL_TIMEOUT)
+            .retryOnConnectionFailure(false)
             .build()
 
         /** Only the TS reader, with [LiveTvBuffering.TS_FLAGS]: the type is fixed, nothing is probed. */

@@ -27,6 +27,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     /** Every speed the controller set, in order. */
     val speeds = mutableListOf<Float>()
     var stops = 0
+
+    /** What was asked of the player, in order: `open`, `stop`, `background`. */
+    val calls = mutableListOf<String>()
     var released = false
     override var aheadMs = 0L
     override var speedFixed = false
@@ -38,6 +41,7 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     override fun open(url: String, load: Long) {
         current = load
         opens += url
+        calls += "open"
         emit(LiveTvEvent.Buffering(true))
     }
 
@@ -67,6 +71,11 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     override fun stop() {
         current = PlayerEngine.NO_LOAD
         stops++
+        calls += "stop"
+    }
+
+    override fun background() {
+        calls += "background"
     }
 
     override fun release() {

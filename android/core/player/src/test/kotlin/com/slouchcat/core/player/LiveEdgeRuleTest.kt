@@ -12,8 +12,13 @@ class LiveEdgeRuleTest {
 
     @Test
     fun theTargetIsTheBufferAfterADropout() {
-        // Plan A.3 no. 11: 1000 ms, the start buffer after a dropout of 11.2.
-        assertEquals(1_000L, target)
+        // Plan A.3 no. 11: the start buffer after a dropout of 11.2 is the middle of the dead band.
+        val afterDropout = LiveTvBuffering.AFTER_REBUFFER_MS.toLong()
+        assertEquals(Speed(1f), LiveEdgeRule.decide(afterDropout, speedFixed = false))
+        assertEquals(Speed(1f), LiveEdgeRule.decide(afterDropout + LiveEdgeRule.DEAD_BAND_MS, speedFixed = false))
+        assertEquals(Speed(1f), LiveEdgeRule.decide(afterDropout - LiveEdgeRule.DEAD_BAND_MS, speedFixed = false))
+        assertEquals(Speed(1.01f), LiveEdgeRule.decide(afterDropout + LiveEdgeRule.DEAD_BAND_MS + 1, speedFixed = false))
+        assertEquals(Speed(0.99f), LiveEdgeRule.decide(afterDropout - LiveEdgeRule.DEAD_BAND_MS - 1, speedFixed = false))
     }
 
     @Test

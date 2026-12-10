@@ -4,7 +4,14 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,19 +27,45 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LiveTvBufferingTest {
+    private val player = PlayerId("live")
+
+    /** The stream over the network (the load control keeps other values for a local file). */
+    private val stream = SinglePeriodTimeline(C.TIME_UNSET, false, true, false, null, MediaItem.fromUri("https://server.test/api/v1/live/channels/3/stream"))
+
+    private fun parameters(bufferedMs: Long, rebuffering: Boolean = false) = LoadControl.Parameters(
+        player,
+        stream,
+        MediaSource.MediaPeriodId(stream.getUidOfPeriod(0)),
+        0,
+        bufferedMs * 1_000,
+        1f,
+        true,
+        rebuffering,
+        C.TIME_UNSET,
+        C.TIME_UNSET,
+    )
+
     @Test
-    fun theBufferStartsAtThreeHundredMillisecondsAndWaitsForOneSecondAfterADropout() {
-        assertEquals(300, LiveTvBuffering.START_MS)
-        assertEquals(1_000, LiveTvBuffering.AFTER_REBUFFER_MS)
-        assertEquals(10_000, LiveTvBuffering.MAX_BUFFER_MS)
-        // Media3 checks the order of the four values when it builds the load control.
-        LiveTvEngine.liveLoadControl()
+    fun playStartsAtThreeHundredMillisecondsAndAfterADropoutAtOneSecond() {
+        val control = LiveTvEngine.liveLoadControl().also { it.onPrepared(player) }
+        assertFalse(control.shouldStartPlayback(parameters(299)))
+        assertTrue(control.shouldStartPlayback(parameters(300)))
+        assertFalse(control.shouldStartPlayback(parameters(999, rebuffering = true)))
+        assertTrue(control.shouldStartPlayback(parameters(1_000, rebuffering = true)))
     }
 
     @Test
-    fun theTsReaderTakesIFramesWithoutIdrAndThePlayerStaysInTheForeground() {
-        assertEquals(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES, LiveTvBuffering.TS_FLAGS)
-        assertTrue(LiveTvBuffering.FOREGROUND_MODE)
+    fun thePlayerReadsWithoutPauseUpToTenSeconds() {
+        // The lower bound is the upper one: below it the player always reads (5.4), at it it stops.
+        val control = LiveTvEngine.liveLoadControl().also { it.onPrepared(player) }
+        assertTrue(control.shouldContinueLoading(parameters(0)))
+        assertTrue(control.shouldContinueLoading(parameters(9_999)))
+        assertFalse(control.shouldContinueLoading(parameters(10_000)))
+    }
+
+    @Test
+    fun theTsReaderTakesIFramesWithoutIdr() {
+        assertEquals(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES, LiveTvBuffering.TS_FLAGS and DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
     }
 
     @Test
@@ -49,6 +82,8 @@ class LiveTvBufferingTest {
         val live = LiveTvEngine.liveHttp(shared)
         assertEquals(15_000, live.readTimeoutMillis)
         assertEquals(0, live.callTimeoutMillis)
+        // One attempt of the controller is one connect.
+        assertFalse(live.retryOnConnectionFailure)
         // The shared client's headers and bearer token stay (its interceptors).
         assertEquals(listOf(credentials), live.networkInterceptors)
         assertEquals(30_000, shared.readTimeoutMillis)
