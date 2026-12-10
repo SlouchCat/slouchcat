@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.45.0
+  version: 1.58.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -159,6 +159,14 @@ info:
     (formerly Jellyseerr; `/admin/seerr`), tests it, decides about another instance, reads the Seerr
     users and sets the Seerr user of an account by hand (`/admin/wishes/mappings`) and the settings of
     the wishes (`/admin/wishes/settings`). The api key of Seerr is write-only.
+
+    Live TV («Fernsehen», concept 31 package 1, contract 1.58.0; additive): the administration adds
+    sources of the kind «single address» (`/admin/live/sources`), each with exactly one channel; the
+    address is write-only and stored encrypted. A profile watches when its account has the right and the
+    primary profile switched it on for the profile (`liveTv` on accounts, profiles and invitations,
+    section 14); TV has no age ratings. `listLiveChannels` lists the enabled channels and
+    `getLiveChannelStream` delivers one as a long MPEG-TS response. Every check of the order of
+    section 5.8 that fails answers 404, so no error tells that a channel exists.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -198,6 +206,8 @@ tags:
     description: Webradio stations, favourites and listen sessions of the active profile (concept 16).
   - name: wishes
     description: Titles outside the library and the wishes of the active profile (concept 25).
+  - name: live
+    description: Live TV («Fernsehen») of the active profile and its sources (concept 31).
 paths:
   /healthz:
     get:
@@ -12892,6 +12902,238 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /live/channels:
+    get:
+      operationId: listLiveChannels
+      summary: The TV channels the active profile may watch (contract 1.58.0)
+      description: |
+        Since contract 1.58.0 (concept 31 package 1, section 5.8). Only enabled channels, ordered by name,
+        then id. Without the right of the account and of the profile (`liveTv`) the answer is 404
+        `not_found`. Later packages add fields (number, group, logo, now and next, favourite) as new
+        response fields.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The channels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannelList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: The account or the profile may not watch TV (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/channels/{channelId}/stream:
+    get:
+      operationId: getLiveChannelStream
+      summary: One TV channel as a long MPEG-TS response (binary, contract 1.58.0)
+      description: |
+        Since contract 1.58.0 (concept 31 package 1, sections 5.4 and 5.8). Implemented as an
+        `http.Handler`. Authorised like every scoped route (cookie or bearer `app`/`tv`), without a
+        stream token. The server checks in this order and answers 404 `not_found` when one check fails:
+        session and profile, the right of the account and of the profile (`liveTv`), the channel known
+        and enabled; a request with the cookie whose `Sec-Fetch-Site` is present and neither
+        `same-origin` nor `none` is 404 as well. Only then come 409 `live_slots_busy`, 409 `sandbox`,
+        403 `watch_limit_reached`, 409 `stream_limit_reached` and 503 `live_no_signal`.
+
+        The body has no length: the packets of the channel from its newest entry point on, the program
+        tables first, then the live packets as they arrive. During a short break of the source the server
+        sends a null packet (PID 0x1FFF) every second. The response ends when the source changes its
+        programs or restarts (a new generation), when the viewer falls too far behind, when the reception
+        ends, and when the right goes; the client requests the stream again. A stream counts as one
+        stream of the profile and towards its daily watch time; the limits of bitrate and picture height
+        do not apply.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The live MPEG-TS stream of the channel, without a length.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+            X-Accel-Buffering:
+              schema:
+                type: string
+                enum: ["no"]
+            X-Content-Type-Options:
+              schema:
+                type: string
+                enum: [nosniff]
+          content:
+            video/mp2t:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: |
+            No right of the account or the profile, an unknown or disabled channel, or a request with the
+            cookie from another site (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: |
+            The channel is not received yet and no reception slot is free (`live_slots_busy`); the server
+            runs in sandbox mode without reception slots (`sandbox`); the profile already runs as many
+            streams as its limit allows (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: |
+            The channel delivers no picture (`live_no_signal`): no entry point within the start time, the
+            source is disturbed, refused the login, delivers no MPEG-TS or an encrypted programme.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /admin/live/sources:
+    get:
+      operationId: listLiveSources
+      summary: The TV sources with their state (contract 1.58.0)
+      description: |
+        Since contract 1.58.0 (concept 31 package 1, section 11.6). Every source, ordered by name, then
+        id. `state` and `problem` are the runtime state of the server; the address never appears.
+      tags: [admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The sources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSourceList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    post:
+      operationId: createLiveSource
+      summary: Add a TV source of the kind «single address» (contract 1.58.0)
+      description: |
+        Since contract 1.58.0. Creates the source and its one channel (enabled, named like the source).
+        The address is stored encrypted and never returned. Nothing is received until a viewer asks.
+      tags: [admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSourceCreate"
+      responses:
+        "201":
+          description: The new source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          description: |
+            A value is invalid (`validation_failed`): `name` outside 1..100 characters, or `address` with
+            the codes `invalid_address` (not readable, no host, a fragment, longer than 2048 characters),
+            `scheme_not_supported` (anything but `http` and `https`) or `local_not_allowed` (the host is
+            local or resolves to a local address).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /admin/live/sources/{sourceId}:
+    patch:
+      operationId: updateLiveSource
+      summary: Change a TV source (contract 1.58.0)
+      description: |
+        Since contract 1.58.0. Absent fields keep their value. A new address ends a running reception at
+        once and closes the connections of the source.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSourceUpdate"
+      responses:
+        "200":
+          description: The changed source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          description: Unknown source (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: A value is invalid (`validation_failed`), with the same field codes as `createLiveSource`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: deleteLiveSource
+      summary: Remove a TV source (contract 1.58.0)
+      description: |
+        Since contract 1.58.0. Removes the source and its channel; a running reception ends at once and
+        the connections of the source close.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          description: Unknown source (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
 components:
   responses:
     AppTooOld:
@@ -13268,6 +13510,24 @@ components:
       schema:
         type: integer
         format: int64
+    LiveChannelID:
+      name: channelId
+      in: path
+      required: true
+      description: Channel id (`LiveChannel.id`, contract 1.58.0).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    LiveSourceID:
+      name: sourceId
+      in: path
+      required: true
+      description: Source id (`LiveSource.id`, contract 1.58.0).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
     RadioStationID:
       name: stationId
       in: path
@@ -13843,6 +14103,13 @@ components:
             server decides (rule 12); with `canRequest` false the client offers no missing titles and no
             request, and shows the entry «Wünsche» only when the profile already has wishes (then only
             «Meine Wünsche», F-9, concept 4.5). Absent without an active profile.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14): the active profile may watch TV: the
+            account's right, the profile's switch and at least one enabled channel. The server decides
+            (rule 12); the client shows the entry «Fernsehen» only when it is true. Absent without an
+            active profile.
 
     Account:
       type: object
@@ -13950,6 +14217,12 @@ components:
             1.44.0 (ADR 0045) it follows the rating: a profile without an age limit (`maxRating` 18)
             starts with it, one with an age limit has it never; when a profile gets an age limit it
             loses the right, and when the limit goes the right comes back.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile, set by the
+            primary profile; it applies only when the account has the right too. TV has no age ratings,
+            and the switch does not follow `maxRating`.
 
     ProfileSummary:
       type: object
@@ -14038,6 +14311,14 @@ components:
             `age_restricted`, ADR 0045). Absent on creation: on without an age limit, off with one.
             When the request moves `maxRating` across 18 the rating sets the right and this field is
             ignored.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+            primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+            also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+            ratings. `true` while the account has no right is refused (422 `liveTv`
+            `account_not_allowed`). A change of `maxRating` never changes it.
 
     ProfileUpdate:
       type: object
@@ -14090,6 +14371,14 @@ components:
             `age_restricted`, ADR 0045). Absent on creation: on without an age limit, off with one.
             When the request moves `maxRating` across 18 the rating sets the right and this field is
             ignored.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+            primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+            also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+            ratings. `true` while the account has no right is refused (422 `liveTv`
+            `account_not_allowed`). A change of `maxRating` never changes it.
 
     PlaybackLanguage:
       type: string
@@ -14275,6 +14564,11 @@ components:
         wishLimit:
           $ref: "#/components/schemas/InvitationWishLimit"
           description: Since contract 1.41.0. The wish limit the new account gets; absent = `default`.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14). The TV right the new account gets; absent =
+            `false` (guest accounts start without it).
 
     InvitationState:
       type: string
@@ -14320,6 +14614,9 @@ components:
             contract 1.44.0 always off with an age limit (ADR 0045).
         wishLimit:
           $ref: "#/components/schemas/InvitationWishLimit"
+        liveTv:
+          type: boolean
+          description: Since contract 1.58.0 (concept 31, section 14). The TV right the account of this invitation gets.
 
     InvitationCreated:
       allOf:
@@ -14425,6 +14722,12 @@ components:
             rating: `true` for an account with an age limit is refused (422 `canRequest`
             `age_restricted`), and when the request moves `maxRating` across 18 the rating sets the
             right and this field is ignored.
+        liveTv:
+          type: boolean
+          description: |
+            Since contract 1.58.0 (concept 31, section 14): the TV right of the account, the cap of all
+            its profiles. Like `canRequest` also taken for an administrator account. No age rule: TV has
+            no age ratings. Taking it away ends the running TV streams of the account.
 
     ItemRatingRequest:
       type: object
@@ -23803,6 +24106,9 @@ components:
           description: |
             Since contract 1.41.0. The request right of the account (concept 25); since contract
             1.44.0 always off while the account has an age limit (ADR 0045).
+        liveTv:
+          type: boolean
+          description: Since contract 1.58.0 (concept 31, section 14). The TV right of the account.
         wishState:
           type: string
           enum: [allowed, not_allowed, mapping_missing]
@@ -25637,3 +25943,117 @@ components:
             $ref: "#/components/schemas/RadioRelay"
         load:
           $ref: "#/components/schemas/RadioLoad"
+
+    LiveChannel:
+      type: object
+      description: A TV channel as a viewer sees it (contract 1.58.0, concept 31 package 1).
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    LiveChannelList:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveChannel"
+
+    LiveSourceState:
+      type: string
+      enum: [idle, receiving, recovering, disturbed]
+      description: |
+        Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
+        (the connection broke and the server tries again), `disturbed` (the last attempt failed; the next
+        viewer request tries again).
+
+    LiveSourceProblem:
+      type: string
+      enum: [unreachable, local_address_refused, not_mpegts, auth_rejected, http_status, no_data, encrypted]
+      description: |
+        The class of the last failure of a disturbed source (contract 1.58.0); never a text of the other
+        side. `unreachable` (no connection), `local_address_refused` (the address or a redirect leads to a
+        local address), `not_mpegts` (the answer is no MPEG-TS), `auth_rejected` (401 or 403; no further
+        attempt), `http_status` (another error status), `no_data` (10 s without data), `encrypted` (the
+        programme is encrypted).
+
+    LiveSource:
+      type: object
+      description: A TV source as the administration sees it (contract 1.58.0); the address never appears.
+      required: [id, kind, name, origin, channelId, state, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum: [stream]
+          description: "`stream`: a single address of an MPEG-TS stream over HTTP or HTTPS."
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        origin:
+          type: string
+          description: "`scheme://host[:port]` of the address, without user, password, path and query."
+        channelId:
+          type: integer
+          format: int64
+          description: The one channel of the source.
+        state:
+          $ref: "#/components/schemas/LiveSourceState"
+        problem:
+          $ref: "#/components/schemas/LiveSourceProblem"
+          description: Only while `state` is `disturbed`.
+        createdAt:
+          type: string
+          format: date-time
+
+    LiveSourceList:
+      type: object
+      required: [sources]
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveSource"
+
+    LiveSourceCreate:
+      type: object
+      required: [name, address]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Shown as plain text; control and direction characters are removed.
+        address:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          writeOnly: true
+          description: |
+            The address of the stream, `http` or `https` only; it may carry a user and a password. Stored
+            encrypted, never returned and never logged.
+
+    LiveSourceUpdate:
+      type: object
+      description: Partial update; only sent fields change.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          writeOnly: true
+          description: A new address (like `LiveSourceCreate.address`); absent keeps the stored one.
