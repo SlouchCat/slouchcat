@@ -9,7 +9,7 @@ import (
 // tableRows is the number of rows of table 8.1 of docs/planning/29-drei-umgebungen.md. The test
 // does not read docs/ (it lies outside the module), so a new row of table 8.1 has to be counted
 // here and listed in rows.txt by hand.
-const tableRows = 10
+const tableRows = 11
 
 // TestSandboxHasATestPerRow keeps the index of guard 1 (concept 29, section 8.4): every row of
 // table 8.1 names at least one guard test, and every named test exists in the module.

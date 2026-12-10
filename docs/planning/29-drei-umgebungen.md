@@ -498,6 +498,7 @@ Seite zeigt den Text dazu.
 | Podcast: Folgen laden (`podcast.download`), Schreibprobe des Ordners (`podcast_folder_check.go`) | Zeitplan, Verwaltung | übersprungen; der Ordner gilt als «nur lesbar» | Seite sagt es |
 | Dateien einer Bibliothek löschen (`delete_files.go`) | Verwaltung | abgelehnt | Meldung |
 | Quellen mit kleinem Tageskontingent (YouTube-Suche) | Job `trailer.find` | für diese Quelle übersprungen | – |
+| Fernsehen: Empfänge nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe keiner (Konzept 31, 5.11; Nachtrag in ADR 0057) | Zuschauer öffnet einen Sender | ohne Angabe abgelehnt (409 `sandbox`), sonst höchstens so viele Empfänge wie angegeben, über alle Quellen; ohne Zuschauer kein Empfang | Meldung im Player |
 
 **Ausdrücklich erlaubt**, obwohl technisch ein POST: der Prüfaufruf `CSRFProtection` bei Seerr
 (Verbindungstest), die Anmeldung bei TVDB, Abfragen bei AniList und Wikidata. Sie lesen nur.
