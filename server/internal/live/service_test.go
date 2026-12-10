@@ -177,6 +177,47 @@ func TestRightsNotFoundFirst(t *testing.T) {
 			f.stop(t)
 			c2.stop(t)
 			c3.stop(t)
+			synctest.Wait()
+
+			// K31-S-04: while another channel of the same source holds its slot, every case above
+			// is still 404, never «slots busy».
+			sameSource := func(key string, enabled int) int64 {
+				var id int64
+				err := e.db.Write.QueryRowContext(t.Context(), `INSERT INTO live_channels (source_id, source_key, name, stream_url_enc, enabled, created_at)
+					SELECT source_id, ?, ?, stream_url_enc, ?, created_at FROM live_channels WHERE id = ? RETURNING id`, key, key, enabled, ch).Scan(&id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return id
+			}
+			other, offHere := sameSource("zwei", 1), sameSource("drei", 0)
+			if err := e.s.reload(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			holder := e.fetch(viewerSession(5, 5, 50), other)
+			holder.waitData(t)
+			if err := e.refused(ok, ch); !errors.Is(err, model.ErrLiveSlotsBusy) {
+				t.Fatalf("the slot is not held: %v", err)
+			}
+			for _, tc := range []struct {
+				name    string
+				session model.Session
+				channel int64
+				header  []string
+			}{
+				{"account without right", noAccount, ch, nil},
+				{"profile without right", noProfile, ch, nil},
+				{"no profile", noProfileAtAll, ch, nil},
+				{"unknown channel", ok, 9999, nil},
+				{"disabled channel of the busy source", ok, offHere, nil},
+				{"cookie from another site", cookie, ch, []string{"Sec-Fetch-Site", "cross-site"}},
+				{"cookie from a sibling site", cookie, ch, []string{"Sec-Fetch-Site", "same-site"}},
+			} {
+				if err := e.refused(tc.session, tc.channel, tc.header...); !isNotFound(err) {
+					t.Errorf("slot held, %s: %v, want not found", tc.name, err)
+				}
+			}
+			holder.stop(t)
 		}
 	})
 }

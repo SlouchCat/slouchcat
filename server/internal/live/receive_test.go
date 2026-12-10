@@ -294,7 +294,20 @@ func TestReceiveRejoinAfterServerEnd(t *testing.T) {
 						t.Fatal("reception ended before the device came back")
 					}
 					defer v2.close()
-					time.Sleep(time.Minute)
+					// Long past rejoinWait the reception still receives and the device gets data.
+					fed := feedPaced(t, w, s, 5*s.GOP)
+					synctest.Wait()
+					if st, p := rc.status(); st != stateReceiving || p != problemNone {
+						t.Fatalf("status %s %s after the device came back", st, p)
+					}
+					buf := make([]byte, copyChunk)
+					if err := v2.waitStart(context.Background()); err != nil {
+						t.Fatal(err)
+					}
+					n, data, err := v2.read(context.Background(), buf)
+					if err != nil || !data || n == 0 || len(fed) == 0 {
+						t.Fatalf("the returned device reads %d bytes, data %v: %v", n, data, err)
+					}
 				}
 				synctest.Wait()
 				select {

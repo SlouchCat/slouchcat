@@ -73,7 +73,26 @@ func TestViewerHangingDoesNotBrakeOthers(t *testing.T) {
 			ends = append(ends, serve(v, d))
 		}
 		began := time.Now()
-		fed = append(fed, feedPaced(t, w, s, 20*s.GOP)...) // 20 s of stream
+		synctest.Wait()
+		before := []int{len(devs[0].bytes()), len(devs[1].bytes())}
+		// Half the write deadline: the hanging device is still held, the others keep receiving.
+		half := int(writeDeadline/time.Second) / 2 * s.GOP
+		fed = append(fed, feedPaced(t, w, s, half)...)
+		synctest.Wait()
+		if span := devs[2].deadlineSpan(); span != writeDeadline {
+			t.Fatalf("the hanging device got a deadline %v ahead, want %v", span, writeDeadline)
+		}
+		select {
+		case r := <-ends[2]:
+			t.Fatalf("the hanging viewer ended early: %v", r.err)
+		default:
+		}
+		for i := range 2 {
+			if n := len(devs[i].bytes()); n <= before[i] {
+				t.Fatalf("fast viewer %d got nothing while the other hangs (%d bytes)", i, n)
+			}
+		}
+		fed = append(fed, feedPaced(t, w, s, 20*s.GOP-half)...) // 20 s of stream in all
 		if took := time.Since(began); took != 20*time.Second {
 			t.Fatalf("feeding 20 s of stream took %v: the reception waited", took)
 		}
