@@ -477,6 +477,11 @@ test.describe('profile management', () => {
     await expectFocusOn(page, form.getByLabel('Gleichzeitige Streams'));
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel('Schauzeit pro Tag (Minuten)'));
+    // «Darf fernsehen» (concept 31): off for a profile aged 6 until it is switched.
+    await page.keyboard.press('Tab');
+    const tv = form.getByRole('switch', { name: 'Darf fernsehen' });
+    await expectFocusOn(page, tv);
+    await expect(tv).not.toBeChecked();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, form.getByLabel(/^PIN/));
     await page.keyboard.press('Tab');
@@ -526,6 +531,41 @@ test.describe('profile management', () => {
     } finally {
       await disconnectSeerr(page.request, before);
     }
+  });
+
+  test('«Darf fernsehen» for a child profile by keyboard, kept after a reload (concept 31) @keyboard', async ({
+    page,
+    owner,
+  }) => {
+    // The owner's account may watch TV; a child profile starts without it (no age rule after).
+    const child = await createProfile(owner, { name: 'Fernsehkind', maxRating: 6 });
+    expect(child.liveTv).toBe(false);
+    await page.reload();
+    const card = article(page, 'Fernsehkind');
+    await card.getByRole('button', { name: 'Bearbeiten' }).click();
+    let form = page.getByRole('dialog', { name: 'Profil bearbeiten' });
+    let tv = form.getByRole('switch', { name: 'Darf fernsehen' });
+    await tabTo(page, tv, 60);
+    await expect(tv).not.toBeChecked();
+    await expect(form.getByText('Fernsehen kennt keine Altersfreigaben.')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(tv).toBeChecked();
+    await tabTo(page, form.getByRole('button', { name: 'Speichern' }), 10);
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().includes('/api/v1/profiles/'),
+    );
+    await page.keyboard.press('Enter');
+    expect((await saved).status()).toBe(200);
+    await expect(form).toBeHidden();
+
+    await page.reload();
+    await article(page, 'Fernsehkind').getByRole('button', { name: 'Bearbeiten' }).click();
+    form = page.getByRole('dialog', { name: 'Profil bearbeiten' });
+    tv = form.getByRole('switch', { name: 'Darf fernsehen' });
+    await expect(tv).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(form).toBeHidden();
+    await expectNoFocusTrap(page);
   });
 
   test('a library restriction round-trips and the restricted profile sees none of the other titles', async ({

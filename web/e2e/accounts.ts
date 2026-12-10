@@ -22,6 +22,8 @@ export interface ProfileData {
   hasPin: boolean;
   maxRating: number;
   language: string;
+  /** The TV switch of the profile (contract 1.58.0, concept 31). */
+  liveTv?: boolean;
 }
 
 export interface SessionData {

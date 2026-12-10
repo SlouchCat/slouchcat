@@ -121,6 +121,8 @@ function InvitationForm({
   const wishes =
     seerr.data && seerr.data.state !== 'not_configured' ? wishSettings.data : undefined;
   const [canRequest, setCanRequest] = useState<boolean | undefined>(undefined);
+  // «Darf fernsehen» (concept 31 section 14): a guest account starts without TV.
+  const [liveTv, setLiveTv] = useState(false);
   const [wishLimit, setWishLimit] = useState<WishLimitDraft | undefined>(undefined);
   // An invitation with an age limit never gives the right (ADR 0045): off and locked, not sent.
   const restricted = ratingOf(rating) < NO_AGE_LIMIT;
@@ -151,6 +153,8 @@ function InvitationForm({
       maxRating: ratingOf(rating),
       allLibraries: selection.all,
       libraryIds: selection.all ? [] : libraryIdsOf(selection.ids),
+      // Off is the server's default; only «on» is sent.
+      ...(liveTv ? { liveTv } : {}),
       ...(wishes && limit
         ? {
             ...(restricted ? {} : { canRequest: requestRight }),
@@ -211,6 +215,15 @@ function InvitationForm({
             )}
           </fieldset>
         )}
+        <fieldset className={styles.fieldset}>
+          <legend>{t('admin.accounts.liveTv.title')}</legend>
+          <Switch name="liveTv" isSelected={liveTv} onChange={setLiveTv}>
+            {t('admin.accounts.liveTv.label')}
+          </Switch>
+          <Text tone="secondary" variant="caption">
+            {t('admin.accounts.liveTv.invitationHelp')}
+          </Text>
+        </fieldset>
         <div className={styles.dialogActions}>
           <AriaButton type="submit" variant="primary" icon="plus" isPending={create.isPending}>
             {create.isPending

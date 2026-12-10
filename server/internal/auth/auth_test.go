@@ -76,7 +76,7 @@ func TestOwnerLoginResolveLogout(t *testing.T) {
 	}
 	want := model.Profile{ID: prof.ID, AccountID: acc.ID, Name: "marco", MaxRating: 18, Language: "en", AllLibraries: true, LibraryIDs: []int64{}, IsPrimary: true, CanRequest: true, // the owner's primary profile may request (concept 25)
 		LiveTV: true, // and watch TV (concept 31 section 14)
-		Prefs: model.PlaybackPrefs{AudioLanguages: []string{"en"}, SubtitleMode: model.SubtitleModeForced, SubtitleLanguages: []string{"en"}}}
+		Prefs:  model.PlaybackPrefs{AudioLanguages: []string{"en"}, SubtitleMode: model.SubtitleModeForced, SubtitleLanguages: []string{"en"}}}
 	if !reflect.DeepEqual(prof, want) {
 		t.Fatalf("profile = %+v, want %+v", prof, want)
 	}

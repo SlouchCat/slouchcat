@@ -90,6 +90,32 @@ func TestSandboxValues(t *testing.T) {
 	}
 }
 
+// Concept 31 section 5.11 point 2: SLOUCHCAT_SANDBOX_LIVE_SLOTS comes from the environment only,
+// takes digits 0 to 16 (anything else stops the start, also without sandbox mode) and counts only
+// in sandbox mode.
+func TestSandboxLiveSlots(t *testing.T) {
+	for _, tc := range []struct {
+		sandbox, slots string
+		want           int
+	}{
+		{"on", "", 0}, {"on", "0", 0}, {"on", "1", 1}, {"on", "16", 16}, {"on", "02", 2},
+		{"", "3", 0}, {"off", "16", 0}, {"", "", 0},
+	} {
+		cfg, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_SANDBOX": tc.sandbox, "SLOUCHCAT_SANDBOX_LIVE_SLOTS": tc.slots}))
+		if err != nil || cfg.SandboxLiveSlots != tc.want {
+			t.Errorf("sandbox %q, slots %q: %d, err %v; want %d", tc.sandbox, tc.slots, cfg.SandboxLiveSlots, err, tc.want)
+		}
+	}
+	for _, sandbox := range []string{"on", ""} {
+		for _, value := range []string{"17", "-1", "+1", " 1", "1 ", "1.0", "eins", "0x1", "99999999999999999999"} {
+			_, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_SANDBOX": sandbox, "SLOUCHCAT_SANDBOX_LIVE_SLOTS": value}))
+			if err == nil || !strings.Contains(err.Error(), "SLOUCHCAT_SANDBOX_LIVE_SLOTS") || !strings.Contains(err.Error(), `"`+value+`"`) {
+				t.Errorf("sandbox %q, slots %q: err %v, want an error naming the variable and quoting the value", sandbox, value, err)
+			}
+		}
+	}
+}
+
 func TestInstanceName(t *testing.T) {
 	for value, want := range map[string]string{
 		"":                     "",

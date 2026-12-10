@@ -479,6 +479,13 @@ const adminRadioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/RadioAdminPage'), 'RadioAdminPage'),
 });
 
+// admin concept 31 package 1: live TV, the sources (one address per channel).
+const adminTvRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv',
+  component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
+});
+
 // The "Zugriff" page became part of "Konten" (ADR 0014): the invitations sit below the account
 // list, where the account an invitation creates is managed. Old links and bookmarks go there.
 const accessRoute = createRoute({
@@ -852,6 +859,7 @@ export const routeTree = rootRoute.addChildren([
           podcastsRoute,
           podcastRoute,
           adminRadioRoute,
+          adminTvRoute,
           // admin M7
           picksRoute,
           collectionsAdminRoute,

@@ -25,6 +25,7 @@ const AREAS: readonly (readonly [string, readonly (readonly [string, string, str
       ['Pflege', '/admin/maintenance', 'Pflege'],
       ['Wünsche', '/admin/wishes', 'Wünsche'],
       ['Podcasts', '/admin/podcasts', 'Podcasts'],
+      ['Fernsehen', '/admin/tv', 'Fernsehen'],
       ['Radio', '/admin/radio', 'Radio'],
       ['Hörbuch-Quellen', '/admin/metadata/audiobooks', 'Hörbücher: Quellen'],
     ],
@@ -124,9 +125,9 @@ test('the sidebar: back, the overview and five areas as a tree; one Tab stop and
   await expectNoFocusTrap(page, 120);
 });
 
-test('the area tabs reach every one of the 22 pages by keyboard', async ({ page }) => {
+test('the area tabs reach every one of the 23 pages by keyboard', async ({ page }) => {
   test.setTimeout(150_000);
-  expect(PAGES).toHaveLength(22);
+  expect(PAGES).toHaveLength(23);
   for (const [area, pages] of AREAS) {
     const [first] = pages;
     if (!first) throw new Error(`no page in ${area}`);
@@ -239,8 +240,8 @@ test('the palette: the button and Ctrl+K open it, typing filters, Enter opens, E
   await page.keyboard.press('Enter');
   await expect(palette(page)).toBeVisible();
   await expectFocusOn(page, paletteField(page));
-  // Overview, five areas, 22 pages, back to the app and the media search.
-  await expect(palette(page).getByRole('option')).toHaveCount(30);
+  // Overview, five areas, 23 pages, back to the app and the media search.
+  await expect(palette(page).getByRole('option')).toHaveCount(31);
   // The focus stays inside while it is open.
   for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
     await page.keyboard.press(key);
@@ -401,12 +402,12 @@ test('the tree on the overview: five closed areas, back and the overview as the 
   }
 });
 
-test('every one of the 22 pages by deep link opens its area in the tree, the others closed', async ({
+test('every one of the 23 pages by deep link opens its area in the tree, the others closed', async ({
   page,
 }) => {
-  // 22 fresh loads, each checking five buttons and its area's list: about 50 s in Firefox.
+  // 23 fresh loads, each checking five buttons and its area's list: about 50 s in Firefox.
   test.setTimeout(150_000);
-  expect(PAGES).toHaveLength(22);
+  expect(PAGES).toHaveLength(23);
   for (const [area, name, path, heading] of PAGES) {
     await page.goto(path);
     await expect(h1(page, heading)).toBeVisible();
@@ -429,10 +430,10 @@ test('deep links with search params and a hash keep the address and mark the tre
   }
 });
 
-test('every one of the 22 pages through the tree by keyboard from the overview @keyboard', async ({
+test('every one of the 23 pages through the tree by keyboard from the overview @keyboard', async ({
   page,
 }) => {
-  // Five rounds from the overview, each opening an area and following all of its pages: 22 page
+  // Five rounds from the overview, each opening an area and following all of its pages: 23 page
   // changes with their checks, about as long as the tabs test above.
   test.setTimeout(150_000);
   let reached = 0;
@@ -465,7 +466,7 @@ test('every one of the 22 pages through the tree by keyboard from the overview @
       reached += 1;
     }
   }
-  expect(reached).toBe(22);
+  expect(reached).toBe(23);
   // Tab leaves the column in one press, to the area's tabs; then on to the end of the page.
   await page.keyboard.press('Tab');
   await expectFocusOn(page, areaTab(page, 'Server'));
@@ -725,7 +726,7 @@ test.describe('on a phone', () => {
       await page.keyboard.press('Enter');
       const sheet = page.getByRole('dialog', { name: 'Seiten der Verwaltung' });
       await expect(sheet).toBeVisible();
-      await expect(sheet.getByRole('link')).toHaveCount(24);
+      await expect(sheet.getByRole('link')).toHaveCount(25);
       const link = sheet
         .getByRole('list', { name: area })
         .getByRole('link', { name: new RegExp(`^${name}(,|$)`) });
