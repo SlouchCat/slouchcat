@@ -36,14 +36,15 @@ func (s *server) UpdateAccountAccess(ctx context.Context, req gen.UpdateAccountA
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	// A withdrawn TV right ends the account's TV streams at once (concept 31 section 14). It only
+	// touches the live service's memory and comes first, so a failed recheck cannot skip it.
+	if s.opts.Live != nil && b.LiveTv != nil && !*b.LiveTv {
+		s.opts.Live.EndAccount(ctx, req.Id)
+	}
 	// A lowered ceiling or a withdrawn library hides titles at once, so a running direct stream
 	// that it covers has to end (ADR 0005).
 	if err := s.recheckStreams(ctx); err != nil {
 		return s.problem(ctx, err), nil
-	}
-	// A withdrawn TV right ends the account's TV streams at once (concept 31 section 14).
-	if s.opts.Live != nil && b.LiveTv != nil && !*b.LiveTv {
-		s.opts.Live.EndAccount(ctx, req.Id)
 	}
 	return gen.UpdateAccountAccess204Response{}, nil
 }
