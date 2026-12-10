@@ -70,6 +70,8 @@ var (
 	errEncrypted = errors.New("live: the channel is encrypted")
 	// errStopped: the reception was stopped (no viewer left, source changed or removed).
 	errStopped = errors.New("live: reception stopped")
+	// errPanic: the reception's goroutine panicked; it ends as unreachable.
+	errPanic = errors.New("live: the reception failed")
 )
 
 // opener opens one connection to the source and returns its stream. The HTTP receiver of package
@@ -89,7 +91,6 @@ type reception struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
-	conns  atomic.Int64 // open connections
 
 	mu      sync.Mutex
 	viewers int
@@ -199,7 +200,7 @@ func (rc *reception) setState(s state, p problem) {
 
 func (rc *reception) run() {
 	defer close(rc.done)
-	err := rc.loop()
+	err := rc.guardedLoop()
 	p := problemNone
 	if !errors.Is(err, errStopped) {
 		p = classify(err)
@@ -219,6 +220,18 @@ func (rc *reception) run() {
 	}
 }
 
+// guardedLoop runs loop and turns a panic (a broken reader, a bug in the checker) into the end of
+// this reception as unreachable, so the server, the slot and the other receptions stay intact.
+// The panic value is not logged: it may hold bytes of the other side.
+func (rc *reception) guardedLoop() (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errPanic
+		}
+	}()
+	return rc.loop()
+}
+
 // loop connects, pumps and recovers until the reception is stopped or the source is disturbed.
 func (rc *reception) loop() error {
 	failures := 0
@@ -232,7 +245,6 @@ func (rc *reception) loop() error {
 			return errStopped
 		}
 		if err == nil {
-			rc.conns.Add(1)
 			if connected {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}
@@ -242,7 +254,6 @@ func (rc *reception) loop() error {
 			var started bool
 			started, err = rc.pump(body)
 			_ = body.Close()
-			rc.conns.Add(-1)
 			if rc.ctx.Err() != nil {
 				return errStopped
 			}
@@ -274,8 +285,9 @@ func (rc *reception) newGeneration() {
 }
 
 // pump reads one connection until it breaks. It reports whether the connection delivered a start
-// point. The connection is closed from outside when the reception stops or no data came for
-// noDataTimeout, which ends the blocked read.
+// point. The connection is closed from outside when the reception stops or no packet passed the
+// checker for noDataTimeout (bytes alone, null packets or garbage after the lock, do not count),
+// which ends the blocked read.
 func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 	stop := context.AfterFunc(rc.ctx, func() { _ = body.Close() })
 	defer stop()
@@ -291,8 +303,11 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
-			watchdog.Reset(noDataTimeout)
-			if ferr := f.feed(buf[:n]); ferr != nil {
+			passed, ferr := f.feed(buf[:n])
+			if passed > 0 {
+				watchdog.Reset(noDataTimeout)
+			}
+			if ferr != nil {
 				return f.started, ferr
 			}
 		}
@@ -319,22 +334,26 @@ type feeder struct {
 	clock     streamClock
 	encrypted bool
 	started   bool // a start point arrived on this connection
+	passed    int  // packets of the current feed that went into the ring
 }
 
-// feed writes one read into the ring under one lock and wakes the viewers once.
-func (f *feeder) feed(b []byte) error {
+// feed writes one read into the ring under one lock and wakes the viewers once. It returns how
+// many packets passed the checker into the ring.
+func (f *feeder) feed(b []byte) (int, error) {
 	r := f.ring
 	r.mu.Lock()
+	f.passed = 0
 	err := f.aligner.Feed(b, f.packet)
+	passed := f.passed
 	r.mu.Unlock()
 	r.notify()
 	if err != nil {
-		return err
+		return passed, err
 	}
 	if f.encrypted {
-		return errEncrypted
+		return passed, errEncrypted
 	}
-	return nil
+	return passed, nil
 }
 
 // packet handles one packet with the ring's write lock held.
@@ -365,6 +384,7 @@ func (f *feeder) packet(pkt []byte) {
 		return
 	}
 	r.appendLocked(pkt, f.clock.now)
+	f.passed++
 	if res.RAP != ts.RAPNone {
 		r.markRAPLocked(res.RAPBack, res.RAP)
 		f.started = true
@@ -404,9 +424,12 @@ func (c *streamClock) observe(wall time.Time, pcr uint64, has bool) bool {
 	if d-wall.Sub(c.lastWall) > pcrJumpAhead || d < -pcrJumpBack {
 		return true
 	}
-	if d > 0 {
-		c.now += d
+	if d < 0 {
+		// A small step back (reordered or jittered PCR) is no jump; the clock keeps its last PCR,
+		// or the step forward after it would be counted twice and the clock would run ahead.
+		return false
 	}
+	c.now += d
 	c.lastPCR, c.lastWall = pcr, wall
 	return false
 }

@@ -110,8 +110,8 @@ func TestReceiveOneConnectionForManyViewers(t *testing.T) {
 		}
 		<-handlerDone
 		<-rc.done
-		if sl.inUse() != 0 || rc.conns.Load() != 0 || u.Open() != 0 {
-			t.Fatalf("after the last viewer: %d slots, %d connections, %d open requests", sl.inUse(), rc.conns.Load(), u.Open())
+		if sl.inUse() != 0 || u.Open() != 0 {
+			t.Fatalf("after the last viewer: %d slots, %d open requests", sl.inUse(), u.Open())
 		}
 	}
 }
@@ -168,9 +168,9 @@ func TestReceiveReleasesEverything(t *testing.T) {
 			rc.mu.Lock()
 			viewers := rc.viewers
 			rc.mu.Unlock()
-			if viewers != 0 || sl.inUse() != 0 || rc.conns.Load() != 0 || u.Open() != 0 || u.Requests() != 1 {
-				t.Fatalf("%d viewers, %d slots, %d connections, %d open and %d requests at the provider",
-					viewers, sl.inUse(), rc.conns.Load(), u.Open(), u.Requests())
+			if viewers != 0 || sl.inUse() != 0 || u.Open() != 0 || u.Requests() != 1 {
+				t.Fatalf("%d viewers, %d slots, %d open and %d requests at the provider",
+					viewers, sl.inUse(), u.Open(), u.Requests())
 			}
 		})
 	}
