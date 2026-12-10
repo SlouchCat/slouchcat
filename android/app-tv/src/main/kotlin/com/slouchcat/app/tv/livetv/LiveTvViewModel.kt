@@ -78,6 +78,9 @@ class LiveTvViewModel(
     private val controller = LiveTvController(viewModelScope, player, streamUrl, clock)
     private val list = MutableStateFlow<ChannelList>(ChannelList.Loading)
 
+    /** The page is in front: only then a request may open (a list that answers later waits for it). */
+    private var foreground = true
+
     val ui: StateFlow<LiveTvUi> = combine(list, controller.state, ::LiveTvUi)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvUi())
 
@@ -103,7 +106,7 @@ class LiveTvViewModel(
                 // 401 and 426 reached the session events through the API call.
                 else -> ChannelList.Failed
             }
-            (list.value as? ChannelList.Ready)?.let { controller.start(it.channel.id) }
+            (list.value as? ChannelList.Ready)?.takeIf { foreground }?.let { controller.start(it.channel.id) }
         }
     }
 
@@ -112,12 +115,25 @@ class LiveTvViewModel(
         if (list.value is ChannelList.Ready) controller.retry() else load()
     }
 
-    /** Home, the screen saver, standby: the request ends. */
-    fun onBackground() = controller.stop()
+    /**
+     * Home, the screen saver, standby, another input of the TV: the request ends and the player gives
+     * its decoders back. A message stays as it is: its request already ended.
+     */
+    fun onBackground() {
+        foreground = false
+        if (controller.state.value.error == null) controller.stop()
+        player.background()
+    }
 
-    /** Back in front: the channel again (nothing while it plays already). */
+    /**
+     * Back in front: the channel again (nothing while it plays already). A refusal without
+     * «Nochmals» (a limit, no right, the device cannot play it) stays: the return does not ask again.
+     */
     fun onForeground() {
-        (list.value as? ChannelList.Ready)?.let { controller.start(it.channel.id) }
+        foreground = true
+        val ready = list.value as? ChannelList.Ready ?: return
+        if (controller.state.value.error?.offersRetry == false) return
+        controller.start(ready.channel.id)
     }
 
     override fun onCleared() = controller.close()
