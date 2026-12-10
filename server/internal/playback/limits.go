@@ -230,10 +230,29 @@ func (s *Service) extra(profileID, accountID int64) (profile, account int) {
 // own). A count whose limit is unset (the profile's Effective.MaxStreams, the account's
 // Limits.MaxStreams) stays 0 without a database read, so a profile without a stream limit costs
 // nothing (concept 31 K31-N-02). The live service checks a TV start with it (K31-F-61).
+//
+// Under a limit it counts under the start lock of admit (same key: the account under a guest cap,
+// else the profile). The live service registers its fetch before it calls this, and admit reads
+// that fetch through the hook under the same lock, so a film start and a TV start can never both
+// take the last stream: whichever counts second sees the other. The hook only reads the live
+// service's memory and never calls back here, so the lock cannot deadlock.
 func (s *Service) CountStreams(ctx context.Context, session model.Session, now time.Time) (profile, account int, err error) {
+	profileMax, accountMax := session.Profile.Effective.MaxStreams, session.Account.Limits.MaxStreams
+	if profileMax <= 0 && accountMax <= 0 {
+		return 0, 0, nil
+	}
+	key := startKey{id: session.Profile.ID}
+	if accountMax > 0 {
+		key = startKey{account: true, id: session.Account.ID}
+	}
+	unlock, err := s.starts.lock(ctx, key)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer unlock()
 	resProfile, resAccount := s.starts.reserved(session.Profile.ID, session.Account.ID)
 	activeAfter := now.Add(-ActiveWindow).UnixMilli()
-	if session.Profile.Effective.MaxStreams > 0 {
+	if profileMax > 0 {
 		n, err := s.read.CountActivePlaybackSessions(ctx, appq.CountActivePlaybackSessionsParams{
 			ProfileID: session.Profile.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})
@@ -242,7 +261,7 @@ func (s *Service) CountStreams(ctx context.Context, session model.Session, now t
 		}
 		profile = int(n) + resProfile
 	}
-	if session.Account.Limits.MaxStreams > 0 {
+	if accountMax > 0 {
 		n, err := s.read.CountActiveAccountPlaybackSessions(ctx, appq.CountActiveAccountPlaybackSessionsParams{
 			AccountID: session.Account.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})

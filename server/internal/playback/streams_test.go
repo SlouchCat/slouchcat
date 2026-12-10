@@ -3,7 +3,9 @@ package playback
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -118,5 +120,67 @@ func TestExtraStreamsWithoutHookUnchanged(t *testing.T) {
 		if err != nil || profile != 0 || account != 0 {
 			t.Errorf("CountStreams without limits = %d, %d, %v; want zeros", profile, account, err)
 		}
+	}
+}
+
+// Review of package 1: a film start and a TV start never both take the last stream. The worst
+// interleaving is forced: admit's hook has read «no TV yet» and holds the start; the TV start then
+// registers its fetch and counts. CountStreams waits for the start lock, so it sees the film's
+// reserved stream and the TV start is refused; without the lock it counted zero and both ran.
+func TestFilmAndTVNeverBothTakeTheLastStream(t *testing.T) {
+	t.Parallel()
+	f := vistest.New(t)
+	s := New(f.DB, vistest.Logger(), WithTokenKey(testKey))
+	ctx := context.Background()
+	one := f.AddLimitedProfile(t, "One", model.PlaybackLimits{MaxStreams: 1})
+	session := browserSession(t, f, one)
+
+	var tvMu sync.Mutex
+	tv := 0 // the TV fetches of the profile, as the live service holds them
+	tvAdmitted := make(chan bool, 1)
+	tvStart := func() {
+		tvMu.Lock()
+		tv++ // registered before the count, as live does
+		tvMu.Unlock()
+		played, _, err := s.CountStreams(ctx, session, s.now())
+		if err != nil {
+			t.Error(err)
+		}
+		ok := played+1 <= 1
+		if !ok {
+			tvMu.Lock()
+			tv--
+			tvMu.Unlock()
+		}
+		tvAdmitted <- ok
+	}
+	first := true
+	s.OnExtraStreams(func(profileID, _ int64) (int, int) {
+		tvMu.Lock()
+		n := tv
+		tvMu.Unlock()
+		if first {
+			first = false
+			// The TV start runs now, while admit holds the start with «no TV» read. With the lock it
+			// cannot finish before admit has reserved the film's stream; give it the chance anyway.
+			go tvStart()
+			select {
+			case ok := <-tvAdmitted:
+				tvAdmitted <- ok
+			case <-time.After(300 * time.Millisecond):
+			}
+		}
+		if profileID == one.ID {
+			return n, 0
+		}
+		return 0, 0
+	})
+	_, filmErr := s.Start(ctx, session, f.Rated(6).ID, model.PlaybackRequest{})
+	tvOK := <-tvAdmitted
+	if filmErr == nil && tvOK {
+		t.Fatal("the film and the TV stream both started under maxStreams 1")
+	}
+	if filmErr != nil && !errors.Is(filmErr, model.ErrStreamLimit) {
+		t.Fatalf("film: %v", filmErr)
 	}
 }
