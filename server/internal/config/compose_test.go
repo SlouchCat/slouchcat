@@ -33,7 +33,7 @@ func readCompose(t *testing.T, path string) composeFile {
 // stage 1 into the containers. A compose file is an allow list: a variable it does not name never
 // reaches the container, whatever .env says.
 func TestComposePassesEnvironmentSettings(t *testing.T) {
-	settings := []string{"SLOUCHCAT_UPDATE_CHANNEL", "SLOUCHCAT_SANDBOX", "SLOUCHCAT_INSTANCE_NAME"}
+	settings := []string{"SLOUCHCAT_UPDATE_CHANNEL", "SLOUCHCAT_SANDBOX", "SLOUCHCAT_SANDBOX_LIVE_SLOTS", "SLOUCHCAT_INSTANCE_NAME"}
 
 	// Every file below is named in full: the map of affected CI jobs reads these paths
 	// (.github/scripts/affected-jobs.test.sh), and a join on the folder alone would stand for all
