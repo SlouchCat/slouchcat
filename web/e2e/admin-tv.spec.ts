@@ -8,7 +8,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { TABS_TO_PAGE_ACTION } from './admin';
+import { TABS_TO_PAGE_ACTION, adminArea, adminEntry } from './admin';
 
 // /admin/tv (concept 31 package 1, 11.6 «ein Feld») by keyboard (rule 8) against the real
 // administration API: Tab to «Quelle hinzufügen», Enter opens the dialog on its name, Tab to the
@@ -38,10 +38,27 @@ test('add, edit and remove a source by keyboard; a local address stays at its fi
 }) => {
   await removeSources(owner);
   try {
-    // Come from the administration's overview, so Back has a page to return to.
+    // From the administration's overview through the sidebar's tree by arrows (rule 8): the
+    // overview, ↓ to the area «Medien», Enter opens it, ↓ to «Fernsehen», Enter. Back then has the
+    // overview to return to.
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.goto('/admin/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Alles im Blick' })).toBeVisible();
+    await resetFocus(page);
+    await tabTo(page, adminEntry(page, 'Übersicht'));
+    await page.keyboard.press('ArrowDown');
+    const media = adminArea(page, 'Medien');
+    await expectFocusOn(page, media);
+    await page.keyboard.press('Enter');
+    await expect(media).toHaveAttribute('aria-expanded', 'true');
+    const entry = adminEntry(page, 'Fernsehen');
+    for (let presses = 0; presses < 15; presses += 1) {
+      if (await entry.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('ArrowDown');
+    }
+    await expectFocusOn(page, entry);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/tv$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
     // «Quelle hinzufügen» by Tab, Enter opens the dialog on the name.
@@ -99,6 +116,10 @@ test('add, edit and remove a source by keyboard; a local address stays at its fi
     await expect(page.getByText(`${NAME} neu ist gespeichert.`)).toBeVisible();
     await page.reload();
     await expect(table.getByRole('rowheader', { name: `${NAME} neu` })).toBeVisible();
+    // The empty address field kept the stored address: the row still shows its origin.
+    await expect(table.getByRole('row').filter({ hasText: `${NAME} neu` })).toContainText(
+      'https://203.0.113.10',
+    );
 
     // «Entfernen» asks first; Escape keeps the source, Enter on the confirmation removes it.
     const remove = table.getByRole('button', { name: `${NAME} neu entfernen` });
