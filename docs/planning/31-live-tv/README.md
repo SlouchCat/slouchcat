@@ -1319,7 +1319,7 @@ Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist 
 | «Nur im Heimnetz» | entfällt in Paket 1 | Paket 8 |
 | Empfangsplätze | fest 1 je Quelle, ohne Eingabe | die Eingabe kommt mit Paket 3 |
 | Nachlauf | 0 in Paket 1 | Bereithalten und Nachlauf kommen mit Paket 3 |
-| Halten nach eigenem Ende | Beendet der Server selbst den letzten Abruf (neue Generation, langsamer Zuschauer), hält er den Empfang 2 s für den sofortigen Neuabruf des Geräts. Geht der Zuschauer selbst, endet der Empfang sofort | sonst öffnete jeder Bruch eine zweite Verbindung beim Anbieter |
+| Halten nach eigenem Ende | Beendet der Server selbst den letzten Abruf (neue Generation, langsamer Zuschauer), hält er den Empfang 2 s für den sofortigen Neuabruf des Geräts. Geht der Zuschauer selbst, endet der Empfang sofort. Im Testbetrieb entfällt das Halten (5.11, Punkt 1) | sonst öffnete jeder Bruch eine zweite Verbindung beim Anbieter |
 | Zähler der Versuche | beginnt erst neu, wenn eine Verbindung 10 s gelaufen ist und einen Einstiegspunkt geliefert hat | eine Quelle, die jedes Mal sofort endet, verbände sich sonst endlos neu (K31-N-05) |
 | Testbetrieb | `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gilt als Summe über alle Quellen mit Limit | die strengere Lesart von 5.11 |
 | Grenzen des Profils | Profile mit Schauzeit- oder Stromgrenze lesen beim Zulassen bis zu zweimal aus der Datenbank; Profile ohne Grenze nie | die Grenzen liegen nur dort; ein Spiegel im Speicher wäre mehr Bau, als Paket 1 trägt. Abweichung von K31-N-02 für diese Profile |
@@ -1329,6 +1329,15 @@ Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist 
 | Abstand zu Live | Ziel 1000 ms Vorrat, Ruheband ±250 ms, Tempo 0,97 bis 1,03; Neuabruf höchstens einmal je Minute; bei festem Tempo ab 2 s über dem Ziel | 11.1 nannte kein Ziel; Einstellungen im Code |
 | Weg zum Sender | Eintrag «Fernsehen» in der Leiste der TV-App vor «Radio», nur mit Recht; er spielt den ersten Sender | Senderliste und Zappen kommen mit Paket 3 |
 | Radio in der TV-App | Startet Fernsehen, stoppt das Radio, wie beim Film | 11.1; zwei kleine Änderungen am Ton-Feature der TV-App, sonst ist das Radio unberührt |
+| Abgelehnte Anmeldung | Nach «Anmeldung abgelehnt» öffnet der Server keine Verbindung mehr, bis die Quelle in der Verwaltung neu gespeichert wird oder der Server neu startet; Zuschauer bekommen «kein Signal» | K31-N-05: gar kein neuer Versuch. Sonst löste jeder Neuabruf des Geräts eine Anmeldung aus |
+| «Kein MPEG-TS», «verschlüsselt» | 60 s kein neuer Versuch, dann einer | eine vorübergehende Fehlerseite des Anbieters soll den Sender nicht für immer sperren |
+| Verbindung ohne brauchbare Daten | 10 s ohne ein Paket, das die Prüfung besteht (nur Füllpakete, Müll), gelten als Abbruch; es folgt die Erholung aus 5.7 | sonst bliebe das Standbild ohne Meldung stehen und der Platz belegt |
+| Abrufe je Sitzung | höchstens 4 gleichzeitig; ein fünfter beendet den ältesten derselben Sitzung | Schutz vor Überlast ohne neue Antwort; die Regel je Player und das 429 aus 6.4 kommen mit Paket 3 |
+| Schauzeit bei Schüben | Eine Lücke zwischen zwei Datenstücken zählt mit höchstens 1 s | Quellen, die in Schüben liefern, schrieben sonst keine Schauzeit gut; echte Stille zählt weiterhin fast nichts |
+| Gleichzeitiger Start an der Stromgrenze | Starten zwei Geräte im selben Augenblick an der Grenze, können beide abgewiesen werden; überschritten wird die Grenze nie | die Prüfung zählt den eigenen Abruf vor dem Lesen mit |
+| Globale IPv6-Adressen des Heimnetzes | gelten erst mit Paket 2 als lokal (K31-S-02, letzter Satz) | der Server im Brückennetz des Containers kennt die Netze des Heimnetzes nicht, der Begleiter schon. Bis dahin kann die Weiterleitung eines Anbieters einen blinden Abruf an eine solche Adresse auslösen; Antworten sieht niemand ausser als Problemklasse in der Verwaltung |
+| Beförderung zum Administrator | ändert das Recht «Fernsehen» nicht | Abschnitt 14 legt nur den Stand beim Anlegen fest |
+| Schalter im Profilformular | sperrt sich erst nach der Antwort des Servers («Konto hat das Recht nicht») | eine Sperre vorab bräuchte ein neues Feld im Vertrag |
 
 ## 21. Offene Entscheidungen
 
