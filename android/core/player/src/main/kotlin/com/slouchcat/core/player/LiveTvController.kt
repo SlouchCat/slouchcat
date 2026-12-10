@@ -97,6 +97,12 @@ class LiveTvController(
     /** The current request reported ready: only then its first frame is the picture. */
     private var ready = false
 
+    /** The picture of the current request is there (it may be paused). */
+    private var picture = false
+
+    /** The player does not play although it could: paused, or another app took the sound. */
+    private var paused = false
+
     /** The requests asked again since [disturbedSince]. */
     private var retries = 0
 
@@ -111,7 +117,13 @@ class LiveTvController(
 
     init {
         scope.launch {
-            player.events.collect { signal -> if (signal.load == loadId) onEvent(signal.event) }
+            player.events.collect { signal ->
+                when {
+                    // Paused belongs to the player, whatever request is open.
+                    signal.event is LiveTvEvent.Paused -> onPaused(signal.event.paused)
+                    signal.load == loadId -> onEvent(signal.event)
+                }
+            }
         }
     }
 
@@ -155,6 +167,7 @@ class LiveTvController(
         }
         loadId = ++loads
         ready = false
+        picture = false
         speed = 1f
         player.open(url, loadId)
         armHint()
@@ -171,6 +184,8 @@ class LiveTvController(
                 ready = true
                 onPicture()
             }
+            // Handled for every request in the collector.
+            is LiveTvEvent.Paused -> Unit
             LiveTvEvent.Ended -> {
                 Log.i(TAG, "stream ended", "retries" to retries)
                 recover(LiveTvError.Disturbed)
@@ -201,14 +216,26 @@ class LiveTvController(
         }
         hintJob?.cancel()
         hintJob = null
-        mutable.update { it.copy(playing = true, loading = false, error = null) }
+        picture = true
+        mutable.update { it.copy(playing = !paused, loading = false, error = null) }
         if (edgeJob?.isActive != true) edgeJob = scope.launch { keepLiveEdge() }
     }
 
     /** A dropout: the last picture stands, after a second the hint (5.7); the request stays open. */
+    /**
+     * While paused or silenced the picture does not count as playing (the screen may sleep) and the
+     * rule «Abstand zu Live halten» treats the player as behind live: no speed, no new request
+     * that would take the sound back.
+     */
+    private fun onPaused(now: Boolean) {
+        paused = now
+        if (picture) mutable.update { it.copy(playing = !paused) }
+    }
+
     private fun onStall() {
         edgeJob?.cancel()
         edgeJob = null
+        picture = false
         mutable.update { it.copy(playing = false) }
         disturbed()
         armHint()
@@ -279,9 +306,14 @@ class LiveTvController(
 
     /** Every [EDGE_CHECK_MS] while the picture runs: the speed of [LiveEdgeRule], or a new request. */
     private suspend fun keepLiveEdge() {
+        val recent = ArrayDeque<Long>(EDGE_WINDOW)
         while (true) {
             delay(EDGE_CHECK_MS)
-            when (val decision = LiveEdgeRule.decide(player.aheadMs, player.speedFixed)) {
+            // A buffer fed in bursts jumps between checks: its lowest value of the last checks decides.
+            recent.addLast(player.aheadMs)
+            if (recent.size > EDGE_WINDOW) recent.removeFirst()
+            val ahead = recent.min()
+            when (val decision = LiveEdgeRule.decide(ahead, player.speedFixed, live = !paused)) {
                 is LiveEdgeDecision.Speed -> if (decision.speed != speed) {
                     speed = decision.speed
                     player.setSpeed(decision.speed)
@@ -290,7 +322,7 @@ class LiveTvController(
                     val now = clock()
                     val last = edgeRefetchAt
                     if (last == null || now - last >= EDGE_REFETCH_GAP_MS) {
-                        Log.i(TAG, "buffer ran away from live, asking again", "aheadms" to player.aheadMs)
+                        Log.i(TAG, "buffer ran away from live, asking again", "aheadms" to ahead)
                         edgeRefetchAt = now
                         endRequest()
                         mutable.update { it.copy(playing = false) }
@@ -305,6 +337,7 @@ class LiveTvController(
     }
 
     private fun endRequest() {
+        picture = false
         retryJob?.cancel()
         retryJob = null
         edgeJob?.cancel()
@@ -353,6 +386,9 @@ class LiveTvController(
 
         /** How often the rule «Abstand zu Live halten» reads the buffer. */
         const val EDGE_CHECK_MS = 1_000L
+
+        /** The rule decides on the lowest buffer of this many last checks. */
+        const val EDGE_WINDOW = 5
 
         /**
          * The rule asks again at most once in this time: a channel whose start burst alone is above

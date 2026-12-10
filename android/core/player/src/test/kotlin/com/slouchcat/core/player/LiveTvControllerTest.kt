@@ -475,10 +475,56 @@ class LiveTvControllerTest {
         assertTrue(player.speeds.isEmpty())
         assertEquals(1, player.opens.size)
         player.aheadMs = LiveTvBuffering.TARGET_BUFFER_MS + LiveEdgeRule.FIXED_SPEED_SLACK_MS + 1
+        // The lowest of the last five checks decides.
+        advanceTimeBy(4 * LiveTvController.EDGE_CHECK_MS)
+        runCurrent()
+        assertEquals(1, player.opens.size)
         advanceTimeBy(LiveTvController.EDGE_CHECK_MS)
         runCurrent()
         assertEquals(2, player.opens.size)
         assertTrue(live.state.value.error == null)
+    }
+
+    @Test
+    fun aSawtoothBufferNeitherAsksAgainNorFlipsTheSpeed() = runTest {
+        // A buffer fed in bursts: the rule reads the lowest value of the last checks.
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        repeat(4) {
+            for (ahead in listOf(800L, 2_350L, 3_900L, 5_450L, 7_000L)) {
+                player.aheadMs = ahead
+                advanceTimeBy(LiveTvController.EDGE_CHECK_MS)
+                runCurrent()
+            }
+        }
+        assertEquals(1, player.opens.size)
+        assertTrue(player.speeds.toString(), player.speeds.isEmpty())
+        assertTrue(live.state.value.playing)
+    }
+
+    @Test
+    fun whileThePlayerIsPausedOrSilencedTheRuleRestsAndThePictureDoesNotCountAsPlaying() = runTest {
+        // Another app took the sound (audio focus): no new request would take it back.
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        player.pause(true)
+        runCurrent()
+        assertFalse(live.state.value.playing)
+        player.aheadMs = LiveTvBuffering.MAX_BUFFER_MS.toLong()
+        advanceTimeBy(10 * LiveTvController.EDGE_CHECK_MS)
+        runCurrent()
+        assertEquals(1, player.opens.size)
+        assertTrue(player.speeds.isEmpty())
+        assertNull(live.state.value.error)
+        player.pause(false)
+        runCurrent()
+        assertTrue(live.state.value.playing)
     }
 
     @Test

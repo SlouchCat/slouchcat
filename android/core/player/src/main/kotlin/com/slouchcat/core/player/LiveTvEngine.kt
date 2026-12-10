@@ -70,6 +70,13 @@ sealed interface LiveTvEvent {
     /** The player waits for data (start, dropout) or plays again (`false`). */
     data class Buffering(val buffering: Boolean) : LiveTvEvent
 
+    /**
+     * The player does not play although it could (`playWhenReady` off, or the playback is
+     * suppressed: another app took the audio focus), or it plays again (`false`). It belongs to the
+     * player, not to one request.
+     */
+    data class Paused(val paused: Boolean) : LiveTvEvent
+
     /** The body of the request ended (a new generation, a slow viewer, the end of the reception). */
     data object Ended : LiveTvEvent
 
@@ -132,6 +139,14 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
                     }
                 }
 
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    emitPaused()
+                }
+
+                override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                    emitPaused()
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     emit(failure(error))
                 }
@@ -145,6 +160,10 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
                 }
             },
         )
+    }
+
+    private fun emitPaused() {
+        emit(LiveTvEvent.Paused(!player.playWhenReady || player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE))
     }
 
     override val aheadMs: Long get() = player.totalBufferedDuration

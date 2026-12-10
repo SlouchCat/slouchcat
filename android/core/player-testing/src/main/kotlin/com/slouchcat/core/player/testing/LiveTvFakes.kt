@@ -50,6 +50,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     /** A dropout: the player waits for data, the request stays open. */
     fun stall() = emit(LiveTvEvent.Buffering(true))
 
+    /** The player paused itself or another app took the sound ([paused]), or it plays again. */
+    fun pause(paused: Boolean) = emit(LiveTvEvent.Paused(paused))
+
     /** The body of the request ended. */
     fun end() = emit(LiveTvEvent.Ended)
 
