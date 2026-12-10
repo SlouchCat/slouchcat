@@ -86,10 +86,16 @@ func WithSandboxLiveSlots(n int) Option { return func(o *options) { o.sandboxSlo
 // WithUserAgent sets the User-Agent the sources see (plan A.3 no. 13).
 func WithUserAgent(ua string) Option { return func(o *options) { o.userAgent = ua } }
 
+// WithDialControl replaces netguard.RefuseLocal as the dial guard of every source. Only tests use
+// it, to reach a fake provider on loopback; TestDialGuardNotBypassed (internal/sandboxguard) fails
+// when non-test code calls it.
+func WithDialControl(c source.DialControl) Option { return func(o *options) { o.dialControl = c } }
+
 // Service is the live TV service; it implements api.LiveService. Create it with New, then Start;
 // Stop ends every reception and writes the last watch time. The dial guard of the sources
-// (netguard.RefuseLocal) and the local-address check of the administration (netguard.LocalHost)
-// can be replaced only by the tests of this package (options.dialControl, localHost).
+// (netguard.RefuseLocal) can be replaced only by tests (WithDialControl, guarded by
+// TestDialGuardNotBypassed); the local-address check of the administration (netguard.LocalHost)
+// only by the tests of this package (the unexported field localHost).
 type Service struct {
 	db   *store.DB
 	keys Keyring

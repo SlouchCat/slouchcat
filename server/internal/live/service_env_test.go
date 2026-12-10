@@ -14,7 +14,6 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/api"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
-	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
@@ -249,7 +248,3 @@ func (e *env) seedViewer() {
 		}
 	}
 }
-
-// withDialControl replaces the dial guard of every source, so the tests reach a fake provider on
-// loopback. It exists only in the tests (review finding 16).
-func withDialControl(c source.DialControl) Option { return func(o *options) { o.dialControl = c } }

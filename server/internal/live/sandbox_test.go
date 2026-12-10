@@ -25,7 +25,7 @@ func sandboxEnv(t *testing.T, slots int, upstreams ...*livetest.Upstream) (*env,
 	for _, u := range upstreams {
 		allowed[u.Listener.Addr().String()] = true
 	}
-	e := newEnv(t, true, WithSandbox(true), WithSandboxLiveSlots(slots), withDialControl(allowOnly(allowed)))
+	e := newEnv(t, true, WithSandbox(true), WithSandboxLiveSlots(slots), WithDialControl(allowOnly(allowed)))
 	e.start()
 	var srcs []model.LiveSource
 	for i, u := range upstreams {
