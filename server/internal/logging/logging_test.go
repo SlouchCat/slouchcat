@@ -288,3 +288,45 @@ func TestRedactPairingKeys(t *testing.T) {
 		t.Errorf("output lost the account: %s", out)
 	}
 }
+
+// TestRedactLiveTV is K31-S-01 (a) and rule 10 for concept 31: the login of an IPTV provider never
+// reaches the log, whether it travels as query parameters, as user info before the host, in the
+// path of an Xtream stream or under the attribute keys of a source address. Slouchcat's own live
+// paths and the radio's stay readable. The credentials are made up.
+func TestRedactLiveTV(t *testing.T) {
+	var buf bytes.Buffer
+	log, err := New(&buf, FormatJSON, slog.LevelDebug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log.Info("live reception broken",
+		"err", errors.New(`Get "http://iptvuser:iptv-FAKE-pass@tv.example.org:8080/get.php?username=uname-FAKE&password=pw-FAKE&type=m3u": EOF`),
+		"redirect", "https://cdn.example.org/live/xuser-FAKE/xpass-FAKE/12345.ts?User=u2-FAKE&PASS=p2-FAKE&format=ts",
+		"hls", "http://cdn.example.org/live/xuser2-FAKE/xpass2-FAKE/777.m3u8",
+		"stream_url", "http://plain.example.org/stream-FAKE.ts",
+		"sourceUrl", "http://plain.example.org/source-FAKE.ts",
+		"source_address", "http://plain.example.org/address-FAKE.ts",
+		"own", "/api/v1/live/channels/12/stream",
+		"radio", "/api/v1/radio/live/01JZZZZZZZZZZZZZZZZZZZZZZZ/index.m3u8",
+		"mail", "write to support@example.org about https://example.org/a",
+	)
+	out := buf.String()
+	for _, secret := range []string{"iptvuser", "iptv-FAKE-pass", "uname-FAKE", "pw-FAKE", "xuser-FAKE", "xpass-FAKE",
+		"u2-FAKE", "p2-FAKE", "xuser2-FAKE", "xpass2-FAKE", "stream-FAKE", "source-FAKE", "address-FAKE"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("output contains %q: %s", secret, out)
+		}
+	}
+	for _, keep := range []string{"://" + Redacted + "@tv.example.org:8080", "type=m3u", "format=ts", "/live/" + Redacted + "/12345.ts",
+		"/live/" + Redacted + "/777.m3u8", "/api/v1/live/channels/12/stream", "/api/v1/radio/live/01JZZZZZZZZZZZZZZZZZZZZZZZ/index.m3u8",
+		"support@example.org", "https://example.org/a"} {
+		if !strings.Contains(out, keep) {
+			t.Errorf("output lost %q: %s", keep, out)
+		}
+	}
+	for _, key := range []string{"stream_url", "streamUrl", "source_url", "sourceAddress", "source-address"} {
+		if !isSensitiveKey(key) {
+			t.Errorf("isSensitiveKey(%q) = false, want true", key)
+		}
+	}
+}

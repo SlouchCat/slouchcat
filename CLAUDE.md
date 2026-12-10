@@ -71,7 +71,11 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     `newpassword`, `radarrapikey`, `sonarrapikey`, seit Konzept 27 `apptoken`, `devicetoken` und
     `slouchcatdevice` für App- und Gerätetoken und die Gerätekennung, `voucher` für den Kopplungsgutschein,
     `pickup`, `pickuphash` für das Abholgeheimnis, `pairid`, `meetingpointid` für die Treffpunkt-Kennung,
-    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token; `password` steht schon drin). In `android/`
+    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token, seit Konzept 31 `streamurl`, `sourceurl` und
+    `sourceaddress` für die Adressen von Fernsehquellen; `password` steht schon drin). Seit Konzept 31 maskiert die
+    Redaction auch die Parameter `username`, `password`, `user`, `pass`, Benutzerangaben vor dem Host
+    (`://benutzer:passwort@`) und das Xtream-Pfadmuster `/live/<benutzer>/<passwort>/<id>.ts`; Fehlertexte
+    einer Fernsehquelle gehen zusätzlich durch deren Wäscher (`internal/live/scrub.go`). In `android/`
     nur über `com.slouchcat.core.api.log.Log` (gleiche Schlüsselendungen wie der Server, Werte als Felder);
     `android.util.Log`, `println` und `printStackTrace` meldet die Lint-Regel `SlouchcatDirectLog`.
 11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, Live-TV
