@@ -71,3 +71,15 @@ sql:
         package: wishq
         out: internal/store/wishq
         emit_empty_slices: true
+
+  # Live TV (package store/liveq, concept 31 package 1, section 5.9): the sources, their channels and
+  # the watch time. Importing it is allowed only in package live (depguard rule "liveq"); it never
+  # touches items, media_files or tracks (CLAUDE.md rule 2).
+  - engine: sqlite
+    schema: migrations
+    queries: queries/live
+    gen:
+      go:
+        package: liveq
+        out: internal/store/liveq
+        emit_empty_slices: true
