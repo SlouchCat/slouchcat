@@ -27,12 +27,12 @@ func since(t0 time.Time, ts []time.Time) []time.Duration {
 }
 
 // reader reads v until it ends and reports the end.
-func reader(v *Viewer) chan error {
+func reader(v *viewer) chan error {
 	errc := make(chan error, 1)
 	go func() {
 		buf := make([]byte, copyChunk)
 		for {
-			if _, _, err := v.Read(context.Background(), buf); err != nil {
+			if _, _, err := v.read(context.Background(), buf); err != nil {
 				errc <- err
 				return
 			}
@@ -53,7 +53,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		v, _ := rc.attach()
 		buf := make([]byte, copyChunk)
 		for { // drain the ring
-			if _, data, err := v.Read(context.Background(), buf); err != nil || !data {
+			if _, data, err := v.read(context.Background(), buf); err != nil || !data {
 				break
 			}
 		}
@@ -69,7 +69,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		var err error
 		for err == nil {
 			var data bool
-			_, data, err = v.Read(context.Background(), buf)
+			_, data, err = v.read(context.Background(), buf)
 			if err == nil && !data {
 				keepAlives++
 			}
@@ -89,7 +89,7 @@ func TestRecoveryShortOutage(t *testing.T) {
 		if keepAlives != 8 {
 			t.Fatalf("%d keep-alives in 8.5 s, want 8", keepAlives)
 		}
-		v.Close() // by the server: the reception waits for the device
+		v.close() // by the server: the reception waits for the device
 
 		w = <-src.conns
 		go func() { _, _ = w.Write(s.Frames(s.GOP + 1)) }()
@@ -97,8 +97,8 @@ func TestRecoveryShortOutage(t *testing.T) {
 		if !ok {
 			t.Fatal("the reception ended instead of waiting for the device")
 		}
-		defer v2.Close()
-		if n, data, err := v2.Read(context.Background(), buf); err != nil || !data || n == 0 {
+		defer v2.close()
+		if n, data, err := v2.read(context.Background(), buf); err != nil || !data || n == 0 {
 			t.Fatalf("after recovery: %d bytes data %v err %v", n, data, err)
 		}
 		if st, p := rc.status(); st != stateReceiving || p != problemNone {
@@ -142,7 +142,7 @@ func TestRecoveryGivesUp(t *testing.T) {
 		if _, ok := rc.attach(); ok {
 			t.Fatal("a disturbed reception took a viewer")
 		}
-		v.Close()
+		v.close()
 	})
 }
 
@@ -328,7 +328,7 @@ func TestRecoveryPanicEndsReception(t *testing.T) {
 			})
 		rc.start()
 		v, _ := rc.attach()
-		if err := v.WaitStart(context.Background()); !errors.Is(err, errPanic) {
+		if err := v.waitStart(context.Background()); !errors.Is(err, errPanic) {
 			t.Fatalf("viewer: %v", err)
 		}
 		<-rc.done
@@ -338,7 +338,7 @@ func TestRecoveryPanicEndsReception(t *testing.T) {
 		if st, p := rc.status(); st != stateDisturbed || p != problemUnreachable {
 			t.Fatalf("status %s %s", st, p)
 		}
-		v.Close()
+		v.close()
 	})
 }
 

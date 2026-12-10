@@ -159,3 +159,6 @@ func TestRingCopyAcrossBlocks(t *testing.T) {
 		t.Fatalf("read %d packets", next)
 	}
 }
+
+// sizeLocked returns the bytes the ring holds in blocks (allocated, not only filled).
+func (r *ring) sizeLocked() int { return len(r.blocks) * blockBytes }

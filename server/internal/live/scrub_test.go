@@ -67,8 +67,8 @@ func TestScrubLogAndState(t *testing.T) {
 		rc := newReception(fail, log, newScrubber(scrubAddress).text, func(p problem) { ended <- p })
 		rc.start()
 		v, _ := rc.attach()
-		err := v.WaitStart(context.Background())
-		v.Close()
+		err := v.waitStart(context.Background())
+		v.close()
 		if !errors.Is(err, source.ErrAuthRejected) {
 			t.Fatalf("WaitStart: %v", err)
 		}

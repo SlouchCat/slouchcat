@@ -41,10 +41,10 @@ var (
 
 var copyPool = sync.Pool{New: func() any { return new([copyChunk]byte) }}
 
-// Viewer is one fetch of a channel: a read pointer into the ring of its reception. It has no
+// viewer is one fetch of a channel: a read pointer into the ring of its reception. It has no
 // goroutine and no buffer of its own; the goroutine of the HTTP request reads through it. A
-// Viewer is used by one goroutine.
-type Viewer struct {
+// viewer is used by one goroutine.
+type viewer struct {
 	r        *ring
 	gen      uint64
 	pos      uint64
@@ -56,10 +56,10 @@ type Viewer struct {
 	release  func(byServer bool)
 }
 
-// WaitStart waits until the ring holds a start point, at most coldStartWait. Until then the viewer
+// waitStart waits until the ring holds a start point, at most coldStartWait. Until then the viewer
 // follows new generations. It returns errNoSignal when the time runs out, the reception's error
 // when it ended.
-func (v *Viewer) WaitStart(ctx context.Context) error {
+func (v *viewer) waitStart(ctx context.Context) error {
 	if v.started {
 		return nil
 	}
@@ -91,15 +91,15 @@ func (v *Viewer) WaitStart(ctx context.Context) error {
 	}
 }
 
-// Read copies the next data into p, which must hold at least copyChunk bytes: first the tables,
+// read copies the next data into p, which must hold at least copyChunk bytes: first the tables,
 // then whole packets from the read pointer. Without data for keepAliveEvery it returns one stuffing
 // packet with data false. It returns errGeneration, errOverrun, the reception's error or the
 // context's error when the fetch must end.
-func (v *Viewer) Read(ctx context.Context, p []byte) (n int, data bool, err error) {
+func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err error) {
 	if len(p) < copyChunk {
 		return 0, false, fmt.Errorf("live: read buffer of %d bytes, want %d", len(p), copyChunk)
 	}
-	if err := v.WaitStart(ctx); err != nil {
+	if err := v.waitStart(ctx); err != nil {
 		return 0, false, err
 	}
 	if v.timer == nil {
@@ -148,15 +148,15 @@ func (v *Viewer) Read(ctx context.Context, p []byte) (n int, data bool, err erro
 	}
 }
 
-// Serve copies the viewer to w until it ends: every write has writeDeadline (a device that takes
+// serve copies the viewer to w until it ends: every write has writeDeadline (a device that takes
 // nothing is cut off after it) and is flushed at once. onData, if not nil, gets the bytes of
-// channel data written (keep-alives excluded). Serve returns why it ended.
-func (v *Viewer) Serve(ctx context.Context, w http.ResponseWriter, onData func(n int)) error {
+// channel data written (keep-alives excluded). serve returns why it ended.
+func (v *viewer) serve(ctx context.Context, w http.ResponseWriter, onData func(n int)) error {
 	rc := http.NewResponseController(w)
 	buf := copyPool.Get().(*[copyChunk]byte) //nolint:forcetypeassert // the pool holds only buffers
 	defer copyPool.Put(buf)
 	for {
-		n, data, err := v.Read(ctx, buf[:])
+		n, data, err := v.read(ctx, buf[:])
 		if err != nil {
 			return err
 		}
@@ -178,8 +178,8 @@ func (v *Viewer) Serve(ctx context.Context, w http.ResponseWriter, onData func(n
 	}
 }
 
-// Close ends the viewer and detaches it from its reception. It is safe to call twice.
-func (v *Viewer) Close() {
+// close ends the viewer and detaches it from its reception. It is safe to call twice.
+func (v *viewer) close() {
 	if v.closed {
 		return
 	}

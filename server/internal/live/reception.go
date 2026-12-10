@@ -139,7 +139,7 @@ func receive(sl *slots, sourceID int64, src *source.HTTP, open opener, sc *scrub
 func (rc *reception) start() { go rc.run() }
 
 // attach adds a viewer; false when the reception is ending (wait for done, then start a new one).
-func (rc *reception) attach() (*Viewer, bool) {
+func (rc *reception) attach() (*viewer, bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	if rc.ending {
@@ -150,7 +150,7 @@ func (rc *reception) attach() (*Viewer, bool) {
 		rc.rejoin.Stop()
 		rc.rejoin = nil
 	}
-	return &Viewer{r: rc.ring, release: rc.detach}, true
+	return &viewer{r: rc.ring, release: rc.detach}, true
 }
 
 // detach removes a viewer. The last one ends the reception at once (no grace time, plan A.3

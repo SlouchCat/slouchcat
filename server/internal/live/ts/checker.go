@@ -78,9 +78,6 @@ func NewChecker() *Checker {
 // before both are known. The slice changes only on a result with TablesChanged.
 func (c *Checker) Tables() []byte { return c.tables }
 
-// Streams returns the elementary streams of the program's current PMT.
-func (c *Checker) Streams() []ES { return c.pmt.streams }
-
 // Feed decides on one packet of exactly PacketSize bytes.
 func (c *Checker) Feed(pkt []byte) Result {
 	r := c.feed(pkt)

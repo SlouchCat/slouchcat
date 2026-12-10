@@ -63,7 +63,7 @@ func TestGeneration(t *testing.T) {
 				go func() {
 					buf := make([]byte, copyChunk)
 					for {
-						if _, _, err := v.Read(context.Background(), buf); err != nil {
+						if _, _, err := v.read(context.Background(), buf); err != nil {
 							errc <- err
 							return
 						}
@@ -95,15 +95,15 @@ func TestGeneration(t *testing.T) {
 				if !tc.newGen {
 					return // the reader still runs; the cleanup stops the reception and ends it
 				}
-				v.Close()
+				v.close()
 				if tc.start {
 					v2, ok := rc.attach()
 					if !ok {
 						t.Fatal("reception ended")
 					}
-					defer v2.Close()
+					defer v2.close()
 					began := time.Now()
-					if err := v2.WaitStart(context.Background()); err != nil || time.Since(began) != 0 {
+					if err := v2.waitStart(context.Background()); err != nil || time.Since(began) != 0 {
 						t.Fatalf("new viewer: %v after %v", err, time.Since(began))
 					}
 				}

@@ -67,8 +67,8 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err != nil {
 		return ended(r, ctx, err)
 	}
-	defer v.Close()
-	if err := v.WaitStart(ctx); err != nil {
+	defer v.close()
+	if err := v.waitStart(ctx); err != nil {
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
 
@@ -78,7 +78,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	h.Set("X-Accel-Buffering", "no")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	err = v.Serve(ctx, w, func(int) { s.credit(wt) })
+	err = v.serve(ctx, w, func(int) { s.credit(wt) })
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
 		// The reception's error can carry text of the other side: only through the scrubber.
 		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
@@ -98,7 +98,7 @@ func (s *Service) warm(channelID int64) bool {
 // reception that is ending is waited for, then a new one starts. A source whose last reception
 // ended with a final problem is not connected again (sourceRT.refusedLocked): the fetch gets
 // model.ErrLiveNoSignal without a connection. It returns the source's scrubber for the log.
-func (s *Service) attach(ctx context.Context, ch *channel) (*Viewer, *scrubber, error) {
+func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, error) {
 	for {
 		s.mu.Lock()
 		rt := s.srcs[ch.sourceID]

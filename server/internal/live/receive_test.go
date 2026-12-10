@@ -71,14 +71,14 @@ func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64)
 }
 
 // watch attaches a viewer and reads its first data.
-func watch(t *testing.T, rc *reception) *Viewer {
+func watch(t *testing.T, rc *reception) *viewer {
 	t.Helper()
 	v, ok := rc.attach()
 	if !ok {
 		t.Fatal("reception ended")
 	}
 	buf := make([]byte, copyChunk)
-	if n, data, err := v.Read(context.Background(), buf); err != nil || !data || n == 0 {
+	if n, data, err := v.read(context.Background(), buf); err != nil || !data || n == 0 {
 		t.Fatalf("first read: %d bytes data %v err %v", n, data, err)
 	}
 	return v
@@ -95,7 +95,7 @@ func TestReceiveOneConnectionForManyViewers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var vs []*Viewer
+		var vs []*viewer
 		for range n {
 			vs = append(vs, watch(t, rc))
 		}
@@ -103,7 +103,7 @@ func TestReceiveOneConnectionForManyViewers(t *testing.T) {
 			t.Fatalf("%d viewers: %d connections, %d requests at the provider", n, u.Connections(), u.Requests())
 		}
 		for _, v := range vs {
-			v.Close()
+			v.close()
 		}
 		if p := <-ended; p != problemNone {
 			t.Fatalf("ended with %s", p)
@@ -125,15 +125,15 @@ func TestReceiveReleasesEverything(t *testing.T) {
 		end      func(t *testing.T, rc *reception)
 		want     problem
 	}{
-		{"viewer leaves", streamingUpstream, func(t *testing.T, rc *reception) { watch(t, rc).Close() }, problemNone},
+		{"viewer leaves", streamingUpstream, func(t *testing.T, rc *reception) { watch(t, rc).close() }, problemNone},
 		{"fetch aborted", streamingUpstream, func(t *testing.T, rc *reception) {
 			v := watch(t, rc)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if _, _, err := v.Read(ctx, make([]byte, copyChunk)); !errors.Is(err, context.Canceled) {
+			if _, _, err := v.read(ctx, make([]byte, copyChunk)); !errors.Is(err, context.Canceled) {
 				t.Fatalf("aborted read: %v", err)
 			}
-			v.Close()
+			v.close()
 		}, problemNone},
 		{"source rejects the login", func(t *testing.T) (*livetest.Upstream, chan struct{}) {
 			done := make(chan struct{}, 16)
@@ -145,10 +145,10 @@ func TestReceiveReleasesEverything(t *testing.T) {
 			return u, done
 		}, func(t *testing.T, rc *reception) {
 			v, _ := rc.attach()
-			if err := v.WaitStart(context.Background()); classify(err) != problemAuthRejected {
+			if err := v.waitStart(context.Background()); classify(err) != problemAuthRejected {
 				t.Fatalf("WaitStart: %v", err)
 			}
-			v.Close()
+			v.close()
 		}, problemAuthRejected},
 	}
 	for _, tc := range cases {
@@ -192,8 +192,8 @@ func TestReceiveNoStreamFromHTMLSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := rc.attach()
-	defer v.Close()
-	if n, _, err := v.Read(context.Background(), make([]byte, copyChunk)); n != 0 || classify(err) != problemNotMPEGTS {
+	defer v.close()
+	if n, _, err := v.read(context.Background(), make([]byte, copyChunk)); n != 0 || classify(err) != problemNotMPEGTS {
 		t.Fatalf("viewer got %d bytes, err %v", n, err)
 	}
 	if p := <-ended; p != problemNotMPEGTS || u.Requests() != 1 {
@@ -286,14 +286,14 @@ func TestReceiveRejoinAfterServerEnd(t *testing.T) {
 				v, _ := rc.attach()
 				v.byServer = tc.byServer
 				left := time.Now()
-				v.Close()
+				v.close()
 				if tc.rejoinIn > 0 {
 					time.Sleep(tc.rejoinIn)
 					v2, ok := rc.attach()
 					if !ok {
 						t.Fatal("reception ended before the device came back")
 					}
-					defer v2.Close()
+					defer v2.close()
 					time.Sleep(time.Minute)
 				}
 				synctest.Wait()
