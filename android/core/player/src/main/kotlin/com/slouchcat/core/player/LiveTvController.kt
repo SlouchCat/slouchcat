@@ -15,8 +15,11 @@ enum class LiveTvError(
     /** The message offers «Nochmals». */
     val offersRetry: Boolean,
 ) {
-    /** The attempts of 5.7 came to nothing (no network, the body ended, 503 `live_no_signal`). */
+    /** The attempts of 5.7 came to nothing (no network, the body ended, another failure). */
     Disturbed(true),
+
+    /** 503 `live_no_signal` up to the last attempt: the source sends no picture. */
+    NoSignal(true),
 
     /** 409 `live_slots_busy` up to the last attempt. */
     SlotsBusy(true),
@@ -153,7 +156,13 @@ class LiveTvController(
             is LiveTvEvent.Failed -> {
                 Log.i(TAG, "stream failed", "failure" to event.failure.name, "status" to event.httpStatus, "code" to event.code)
                 val final = finalError(event)
-                if (final != null) fail(final) else recover(if (event.code == SLOTS_BUSY) LiveTvError.SlotsBusy else LiveTvError.Disturbed)
+                if (final != null) fail(final) else recover(
+                    when (event.code) {
+                        SLOTS_BUSY -> LiveTvError.SlotsBusy
+                        NO_SIGNAL -> LiveTvError.NoSignal
+                        else -> LiveTvError.Disturbed
+                    },
+                )
             }
         }
     }
@@ -268,6 +277,7 @@ class LiveTvController(
         private const val TAG = "livetv"
         private const val HTTP_CONFLICT = 409
         private const val SLOTS_BUSY = "live_slots_busy"
+        private const val NO_SIGNAL = "live_no_signal"
 
         /**
          * The waits before the attempts after a disturbance (5.7): at once, 0.5, 1, 2 s, then every

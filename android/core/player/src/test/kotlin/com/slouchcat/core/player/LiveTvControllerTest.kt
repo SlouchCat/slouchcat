@@ -186,13 +186,14 @@ class LiveTvControllerTest {
     }
 
     @Test
-    fun noSignalFromTheServerIsADisturbanceWithinTheSequence() = runTest {
+    fun noSignalFromTheServerFollowsTheSequenceAndEndsWithItsOwnMessage() = runTest {
         val player = FakeLiveTvPlayer()
         val live = controller(player)
         live.start(channel)
         val opened = failEveryRequest(player, until = 60_000) { fail(503, "live_no_signal") }
         assertEquals(sequence, opened)
-        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        assertEquals(LiveTvError.NoSignal, live.state.value.error)
+        assertTrue(LiveTvError.NoSignal.offersRetry)
     }
 
     @Test
