@@ -63,8 +63,10 @@ WHERE account_id = @account_id AND device_id = @device_id AND kind <> 'browser' 
   AND revoked_at IS NULL
 RETURNING id;
 
--- name: RevokeAccountSessions :execrows
-UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND revoked_at IS NULL;
+-- name: RevokeAccountSessions :many
+-- The ids of the revoked sessions go to the live TV service (demotion; concept 31, 14).
+UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND revoked_at IS NULL
+RETURNING id;
 
 -- name: DeleteExpiredSessions :execrows
 -- A session that a playback session still refers to stays (deleting it would delete the playback

@@ -534,6 +534,15 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
 		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version))
 	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
+	// A session revoked outside the handlers that end streams (password change, demotion, a new
+	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
+	endLive := func(ctx context.Context, ids []int64) {
+		for _, id := range ids {
+			liveSvc.EndSession(ctx, id)
+		}
+	}
+	authSvc.WithSessionsRevoked(endLive)
+	adminSvc.WithSessionsRevoked(endLive)
 	if err := liveSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}

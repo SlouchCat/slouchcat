@@ -25,6 +25,8 @@ UPDATE accounts SET email = @email, updated_at = @now WHERE id = @id;
 -- name: UpdateAccountPassword :execrows
 UPDATE accounts SET password_hash = @password_hash, updated_at = @now WHERE id = @id;
 
--- name: RevokeOtherAccountSessions :execrows
--- A new password ends every other session of the account; the calling one stays.
-UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND id <> @keep_id AND revoked_at IS NULL;
+-- name: RevokeOtherAccountSessions :many
+-- A new password ends every other session of the account; the calling one stays. The ids of the
+-- revoked sessions go to the live TV service, which ends their streams at once (concept 31, 14).
+UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND id <> @keep_id AND revoked_at IS NULL
+RETURNING id;

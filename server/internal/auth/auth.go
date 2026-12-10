@@ -83,6 +83,10 @@ type Service struct {
 	// requestRightChanged runs after an administrator changed the request right of an account
 	// (package wishes: the rights of a Seerr user Slouchcat opened follow it, N-110). nil = none.
 	requestRightChanged func(ctx context.Context, accountID int64)
+	// sessionsRevoked gets the sessions a password change, a demotion or a new app sign-in on the
+	// same device revoked, after the commit (the live TV service ends their streams at once,
+	// concept 31 section 14). It must return at once. nil = none.
+	sessionsRevoked func(ctx context.Context, sessionIDs []int64)
 
 	// metadataLanguages names the metadata languages a profile may choose (package metadata,
 	// ADR 0018, ADR 0036: the union of the server's and every folder's own list); nil = de and en.
@@ -191,6 +195,21 @@ func (s *Service) WithPasswordSeen(fn func(ctx context.Context, accountID int64,
 func (s *Service) WithRequestRightChanged(fn func(ctx context.Context, accountID int64)) *Service {
 	s.requestRightChanged = fn
 	return s
+}
+
+// WithSessionsRevoked runs fn after a password change, a demotion or an app sign-in that replaced
+// the older app sessions of the device committed, with the ids of the sessions it revoked (the live
+// TV service ends their streams, concept 31 section 14). fn must not block. It returns the receiver.
+func (s *Service) WithSessionsRevoked(fn func(ctx context.Context, sessionIDs []int64)) *Service {
+	s.sessionsRevoked = fn
+	return s
+}
+
+// revoked hands ids to the hook of WithSessionsRevoked.
+func (s *Service) revoked(ctx context.Context, ids []int64) {
+	if s.sessionsRevoked != nil && len(ids) > 0 {
+		s.sessionsRevoked(ctx, ids)
+	}
 }
 
 func (s *Service) seen(ctx context.Context, accountID int64, email, password, moment string) {

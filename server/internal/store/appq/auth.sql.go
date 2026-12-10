@@ -401,8 +401,9 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (S
 	return i, err
 }
 
-const revokeAccountSessions = `-- name: RevokeAccountSessions :execrows
+const revokeAccountSessions = `-- name: RevokeAccountSessions :many
 UPDATE sessions SET revoked_at = ?1 WHERE account_id = ?2 AND revoked_at IS NULL
+RETURNING id
 `
 
 type RevokeAccountSessionsParams struct {
@@ -410,12 +411,28 @@ type RevokeAccountSessionsParams struct {
 	AccountID int64
 }
 
-func (q *Queries) RevokeAccountSessions(ctx context.Context, arg RevokeAccountSessionsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, revokeAccountSessions, arg.Now, arg.AccountID)
+// The ids of the revoked sessions go to the live TV service (demotion; concept 31, 14).
+func (q *Queries) RevokeAccountSessions(ctx context.Context, arg RevokeAccountSessionsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, revokeAccountSessions, arg.Now, arg.AccountID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeOlderBearerSessionsOnDevice = `-- name: RevokeOlderBearerSessionsOnDevice :many
