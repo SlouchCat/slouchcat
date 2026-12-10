@@ -61,8 +61,10 @@ data class LiveTvState(
  * One channel in full screen (concept 31, 11.1 and 5.7, device side): one player, one request. There
  * is one way back after a disturbance: the request ends, the device asks again, immediately, then
  * after 0.5, 1 and 2 s and then every 5 s; after [GIVE_UP_MS] without a picture the screen shows
- * the message with «Nochmals» and nothing is asked any more (K31-F-16, K31-N-05). The end of a body
- * that played (a new generation, a slow viewer) asks again at once. A refusal that another attempt
+ * the message with «Nochmals» and nothing is asked any more (K31-F-16, K31-N-05), also when a
+ * dropout keeps its request open or an attempt is still open at that mark. The end of a body that
+ * played for [STEADY_MS] (a new generation, a slow viewer) asks again at once; a shorter picture
+ * stays in the sequence. A refusal that another attempt
  * cannot change (401, 426, 404, 403, 409 other than `live_slots_busy`, every other 4xx, a stream the
  * device cannot decode) ends at once, without any further attempt. While the picture runs, the rule
  * «Abstand zu Live halten» ([LiveEdgeRule]) sets the speed every [EDGE_CHECK_MS].
@@ -83,8 +85,17 @@ class LiveTvController(
     private var loadId = NO_LOAD
     private var loads = 0L
 
-    /** When the picture went (or the start began); `null` while it runs. */
+    /**
+     * When the picture went (or the start began); `null` once it held [STEADY_MS]. The message comes
+     * [GIVE_UP_MS] after it, whatever is open then.
+     */
     private var disturbedSince: Long? = null
+
+    /** The message [giveUpJob] shows: the failure seen last in this sequence. */
+    private var pending = LiveTvError.Disturbed
+
+    /** The current request reported ready: only then its first frame is the picture. */
+    private var ready = false
 
     /** The requests asked again since [disturbedSince]. */
     private var retries = 0
@@ -93,6 +104,8 @@ class LiveTvController(
     private var edgeRefetchAt: Long? = null
     private var speed = 1f
     private var retryJob: Job? = null
+    private var giveUpJob: Job? = null
+    private var steadyJob: Job? = null
     private var hintJob: Job? = null
     private var edgeJob: Job? = null
 
@@ -108,9 +121,8 @@ class LiveTvController(
         if (current.channelId == channelId && current.error == null) return
         reset()
         mutable.value = LiveTvState(channelId = channelId)
-        disturbedSince = clock()
-        retries = 0
         edgeRefetchAt = null
+        disturbed()
         open()
     }
 
@@ -142,6 +154,7 @@ class LiveTvController(
             return
         }
         loadId = ++loads
+        ready = false
         speed = 1f
         player.open(url, loadId)
         armHint()
@@ -149,9 +162,15 @@ class LiveTvController(
 
     private fun onEvent(event: LiveTvEvent) {
         when (event) {
-            LiveTvEvent.FirstFrame -> onPicture()
+            // A first frame before the request is ready may be a late callback of the one before.
+            LiveTvEvent.FirstFrame -> if (ready) onPicture()
             // Ready: the renderers have what they need (also a channel without picture).
-            is LiveTvEvent.Buffering -> if (event.buffering) onStall() else onPicture()
+            is LiveTvEvent.Buffering -> if (event.buffering) {
+                onStall()
+            } else {
+                ready = true
+                onPicture()
+            }
             LiveTvEvent.Ended -> {
                 Log.i(TAG, "stream ended", "retries" to retries)
                 recover(LiveTvError.Disturbed)
@@ -171,8 +190,15 @@ class LiveTvController(
     }
 
     private fun onPicture() {
-        disturbedSince = null
-        retries = 0
+        giveUpJob?.cancel()
+        giveUpJob = null
+        if (disturbedSince != null && steadyJob?.isActive != true) {
+            steadyJob = scope.launch {
+                delay(STEADY_MS)
+                disturbedSince = null
+                retries = 0
+            }
+        }
         hintJob?.cancel()
         hintJob = null
         mutable.update { it.copy(playing = true, loading = false, error = null) }
@@ -184,7 +210,28 @@ class LiveTvController(
         edgeJob?.cancel()
         edgeJob = null
         mutable.update { it.copy(playing = false) }
+        disturbed()
         armHint()
+    }
+
+    /**
+     * The picture went (or the start began): from the first such moment the message comes after
+     * [GIVE_UP_MS], also while a request is still open then; a picture that holds [STEADY_MS] ends the
+     * sequence.
+     */
+    private fun disturbed() {
+        steadyJob?.cancel()
+        steadyJob = null
+        val since = disturbedSince ?: clock().also {
+            disturbedSince = it
+            retries = 0
+            pending = LiveTvError.Disturbed
+        }
+        if (giveUpJob?.isActive == true) return
+        giveUpJob = scope.launch {
+            delay((since + GIVE_UP_MS - clock()).coerceAtLeast(0))
+            fail(pending)
+        }
     }
 
     private fun armHint() {
@@ -202,21 +249,15 @@ class LiveTvController(
      */
     private fun recover(error: LiveTvError) {
         endRequest()
+        disturbed()
+        pending = error
         val now = clock()
-        val since = disturbedSince ?: now.also {
-            disturbedSince = it
-            retries = 0
-        }
+        val since = disturbedSince ?: now
         val wait = WAITS_MS[minOf(retries, WAITS_MS.lastIndex)]
         mutable.update { it.copy(playing = false) }
         armHint()
-        if (now + wait - since >= GIVE_UP_MS) {
-            retryJob = scope.launch {
-                delay((since + GIVE_UP_MS - now).coerceAtLeast(0))
-                fail(error)
-            }
-            return
-        }
+        // No attempt at or after the mark: the message comes there.
+        if (now + wait - since >= GIVE_UP_MS) return
         retries++
         retryJob = scope.launch {
             delay(wait)
@@ -227,6 +268,10 @@ class LiveTvController(
     /** The message; no attempt follows until [retry] or [start]. */
     private fun fail(error: LiveTvError) {
         endRequest()
+        giveUpJob?.cancel()
+        giveUpJob = null
+        steadyJob?.cancel()
+        steadyJob = null
         hintJob?.cancel()
         hintJob = null
         mutable.update { it.copy(playing = false, loading = false, error = error) }
@@ -249,8 +294,8 @@ class LiveTvController(
                         edgeRefetchAt = now
                         endRequest()
                         mutable.update { it.copy(playing = false) }
-                        disturbedSince = now
-                        retries = 0
+                        disturbedSince = null
+                        disturbed()
                         open()
                         return
                     }
@@ -270,6 +315,10 @@ class LiveTvController(
 
     private fun reset() {
         endRequest()
+        giveUpJob?.cancel()
+        giveUpJob = null
+        steadyJob?.cancel()
+        steadyJob = null
         hintJob?.cancel()
         hintJob = null
         disturbedSince = null
@@ -291,6 +340,13 @@ class LiveTvController(
 
         /** After this long without a picture the message with «Nochmals» (5.7). */
         const val GIVE_UP_MS = 60_000L
+
+        /**
+         * The picture counts as back once it held this long: only then the sequence starts anew
+         * (the server's rule in concept 20.1). A source that is ready and ends at once stays in the
+         * sequence instead of being asked again without pause.
+         */
+        const val STEADY_MS = 10_000L
 
         /** «Sender wird geladen» after this long without a picture (11.1, plan E.2). */
         const val LOADING_HINT_MS = 1_000L

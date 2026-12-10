@@ -17,6 +17,7 @@ import org.junit.Test
 class LiveTvControllerTest {
     private val channel = 7L
     private val url = "http://server.test/api/v1/live/channels/7/stream"
+    private val GIVE_UP = LiveTvController.GIVE_UP_MS
 
     private fun TestScope.controller(player: FakeLiveTvPlayer, signedIn: Boolean = true) =
         LiveTvController(backgroundScope, player, { id -> if (signedIn) "http://server.test/api/v1/live/channels/$id/stream" else null }, clock = { testScheduler.currentTime })
@@ -138,7 +139,9 @@ class LiveTvControllerTest {
         player.picture()
         runCurrent()
         assertEquals(LiveTvState(channelId = channel, playing = true), live.state.value)
-        // A new disturbance starts a new sequence: at once again.
+        // A new disturbance after the picture held starts a new sequence: at once again.
+        advanceTimeBy(LiveTvController.STEADY_MS)
+        runCurrent()
         val before = player.opens.size
         player.end()
         runCurrent()
@@ -276,6 +279,120 @@ class LiveTvControllerTest {
             assertEquals(sequence, opened)
             assertEquals(LiveTvError.Disturbed, live.state.value.error)
         }
+    }
+
+    @Test
+    fun aDropoutWithoutEndGivesTheMessageSixtySecondsAfterThePictureWent() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        advanceTimeBy(30_000)
+        runCurrent()
+        // Signs of life keep the request open, but no picture comes back.
+        player.stall()
+        runCurrent()
+        advanceTimeBy(GIVE_UP - 1)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvState(channelId = channel, error = LiveTvError.Disturbed), live.state.value)
+        // The open request ends with the message.
+        assertEquals(1, player.stops)
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    fun anAttemptStillOpenAtTheMarkEndsWithTheMessage() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        failEveryRequest(player, until = 58_000) { fail() }
+        // The attempt at 58.5 s opens and hangs: no answer, no picture.
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(sequence.size, player.opens.size)
+        val stops = player.stops
+        advanceTimeBy(GIVE_UP - testScheduler.currentTime - 1)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        assertEquals(stops + 1, player.stops)
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        assertEquals(sequence.size, player.opens.size)
+    }
+
+    @Test
+    fun aSourceThatIsReadyAndEndsAtOnceFollowsTheSequence() = runTest {
+        // The attempt counter starts anew only after the picture held 10 s (concept 20.1).
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        val opened = mutableListOf<Long>()
+        var seen = 0
+        while (testScheduler.currentTime < 60_000 && opened.size < 100) {
+            if (player.opens.size > seen) {
+                seen = player.opens.size
+                opened += testScheduler.currentTime
+                player.picture()
+                player.end()
+                runCurrent()
+            } else {
+                advanceTimeBy(100)
+                runCurrent()
+            }
+        }
+        assertEquals(sequence, opened)
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+    }
+
+    @Test
+    fun aPictureThatHeldTenSecondsStartsTheSequenceAnew() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        failEveryRequest(player, until = 3_000) { fail() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        player.picture()
+        advanceTimeBy(LiveTvController.STEADY_MS)
+        runCurrent()
+        val before = player.opens.size
+        player.end()
+        runCurrent()
+        // At once, as after a body that played; the message only 60 s from now.
+        assertEquals(before + 1, player.opens.size)
+        val base = testScheduler.currentTime
+        failEveryRequest(player, until = base + GIVE_UP - 100) { fail() }
+        advanceTimeBy(base + GIVE_UP - 1 - testScheduler.currentTime)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+    }
+
+    @Test
+    fun aFirstFrameBeforeTheNewRequestIsReadyIsNotThePicture() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        player.end()
+        runCurrent()
+        assertEquals(2, player.opens.size)
+        // A late first-frame callback of the old request, tagged with the new one.
+        player.emit(LiveTvEvent.FirstFrame)
+        runCurrent()
+        assertFalse(live.state.value.playing)
+        player.picture()
+        runCurrent()
+        assertTrue(live.state.value.playing)
     }
 
     @Test
