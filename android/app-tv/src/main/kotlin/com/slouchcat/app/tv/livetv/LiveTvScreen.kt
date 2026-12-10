@@ -154,6 +154,7 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
         null -> null
         LiveTvError.Disturbed -> Notice(R.string.liveTv_disturbed, null, error.offersRetry)
         LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, null, error.offersRetry)
+        LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, null, error.offersRetry)
         LiveTvError.SlotsBusy, LiveTvError.Sandbox -> Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
         LiveTvError.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
         LiveTvError.WatchLimit -> Notice(R.string.player_watchLimit_title, R.string.player_watchLimit_bodyUnknown, retry = false)

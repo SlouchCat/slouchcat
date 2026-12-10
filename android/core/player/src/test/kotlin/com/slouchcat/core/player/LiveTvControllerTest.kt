@@ -223,6 +223,62 @@ class LiveTvControllerTest {
     }
 
     @Test
+    fun everyOtherRefusalOfTheClientEndsAtOnce() = runTest {
+        // Concept 20.1: only `live_slots_busy` and the server's own failures are worth another attempt.
+        val cases = listOf(409 to "something_new", 409 to null, 400 to "bad_request", 410 to null, 429 to null)
+        for ((status, code) in cases) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            live.start(channel)
+            runCurrent()
+            player.fail(status, code)
+            runCurrent()
+            advanceTimeBy(10 * 60_000)
+            runCurrent()
+            assertEquals("$status $code", 1, player.opens.size)
+            assertEquals("$status $code", LiveTvError.Disturbed, live.state.value.error)
+        }
+    }
+
+    @Test
+    fun aStreamTheDeviceCannotPlayEndsAtOnceWithoutRetry() = runTest {
+        for (failure in listOf(EngineFailure.VideoDecoder, EngineFailure.AudioDecoder, EngineFailure.Container)) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            live.start(channel)
+            player.picture()
+            runCurrent()
+            player.emit(LiveTvEvent.Failed(failure))
+            runCurrent()
+            advanceTimeBy(10 * 60_000)
+            runCurrent()
+            assertEquals("$failure", 1, player.opens.size)
+            assertEquals("$failure", LiveTvState(channelId = channel, error = LiveTvError.NotPlayable), live.state.value)
+        }
+        assertFalse(LiveTvError.NotPlayable.offersRetry)
+    }
+
+    @Test
+    fun theNetworkTheServerAndAnotherFailureStayInTheSequence() = runTest {
+        val failures = listOf<FakeLiveTvPlayer.() -> Unit>(
+            { emit(LiveTvEvent.Failed(EngineFailure.Network)) },
+            { emit(LiveTvEvent.Failed(EngineFailure.Other)) },
+            { fail(500, null) },
+            { fail(502, "bad_gateway") },
+            { end() },
+        )
+        for (failure in failures) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            val base = testScheduler.currentTime
+            live.start(channel)
+            val opened = failEveryRequest(player, until = base + 60_000, failure).map { it - base }
+            assertEquals(sequence, opened)
+            assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        }
+    }
+
+    @Test
     fun aSignedOutSessionNeverAsks() = runTest {
         val player = FakeLiveTvPlayer()
         val live = controller(player, signedIn = false)

@@ -8602,6 +8602,7 @@
     "slotsBusy": "All reception slots are busy. Try again later.",
     "notAllowed": "TV is not allowed for this profile.",
     "noChannel": "No channel is set up yet.",
-    "noSignal": "The channel delivers no picture right now."
+    "noSignal": "The channel delivers no picture right now.",
+    "notPlayable": "This channel cannot be played on this device."
   }
 }

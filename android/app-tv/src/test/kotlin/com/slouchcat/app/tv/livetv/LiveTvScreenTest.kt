@@ -22,6 +22,8 @@ import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LiveTvEvent
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
@@ -190,6 +192,21 @@ class LiveTvScreenTest {
         idle(FRAME)
         pages.waitFor(s(R.string.player_streamLimit_title))
         remote.assertFocused(s(R.string.common_back))
+        idle(10 * 60_000L)
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    fun aStreamTheDeviceCannotPlayShowsItsMessageWithoutRetry() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        player.emit(LiveTvEvent.Failed(EngineFailure.VideoDecoder))
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
         idle(10 * 60_000L)
         assertEquals(1, player.opens.size)
     }

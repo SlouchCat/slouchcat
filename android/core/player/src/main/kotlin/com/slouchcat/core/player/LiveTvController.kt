@@ -36,6 +36,9 @@ enum class LiveTvError(
     /** 409 `sandbox`: the test mode lets no reception open (rule 13). */
     Sandbox(false),
 
+    /** The device cannot decode the channel's picture or sound, or read its stream: another attempt reads the same. */
+    NotPlayable(false),
+
     /** 401: the session is gone. No attempt follows (K31-N-05). */
     SignedOut(false),
 
@@ -60,9 +63,9 @@ data class LiveTvState(
  * after 0.5, 1 and 2 s and then every 5 s; after [GIVE_UP_MS] without a picture the screen shows
  * the message with «Nochmals» and nothing is asked any more (K31-F-16, K31-N-05). The end of a body
  * that played (a new generation, a slow viewer) asks again at once. A refusal that another attempt
- * cannot change (401, 426, 404, 403, 409 other than `live_slots_busy`) ends at once, without any
- * further attempt. While the picture runs, the rule «Abstand zu Live halten» ([LiveEdgeRule]) sets
- * the speed every [EDGE_CHECK_MS].
+ * cannot change (401, 426, 404, 403, 409 other than `live_slots_busy`, every other 4xx, a stream the
+ * device cannot decode) ends at once, without any further attempt. While the picture runs, the rule
+ * «Abstand zu Live halten» ([LiveEdgeRule]) sets the speed every [EDGE_CHECK_MS].
  *
  * [streamUrl] names the address of a channel's stream on the own server (`null` once signed out);
  * the stream request carries the bearer token of the shared client. [scope] lives as long as the
@@ -276,6 +279,7 @@ class LiveTvController(
     companion object {
         private const val TAG = "livetv"
         private const val HTTP_CONFLICT = 409
+        private val CLIENT_ERRORS = 400..499
         private const val SLOTS_BUSY = "live_slots_busy"
         private const val NO_SIGNAL = "live_no_signal"
 
@@ -303,19 +307,33 @@ class LiveTvController(
         /** Matches no event, not even those of [LiveTvPlayer.stop]. */
         private const val NO_LOAD = -1L
 
-        /** The refusals another attempt cannot change: they end at once (K31-N-05). */
-        internal fun finalError(failed: LiveTvEvent.Failed): LiveTvError? = when (failed.httpStatus) {
-            401 -> LiveTvError.SignedOut
-            426 -> LiveTvError.AppTooOld
-            404 -> LiveTvError.NotAllowed
-            403 -> if (failed.code == "watch_limit_reached") LiveTvError.WatchLimit else LiveTvError.NotAllowed
-            HTTP_CONFLICT -> when (failed.code) {
-                SLOTS_BUSY -> null
-                "stream_limit_reached" -> LiveTvError.StreamLimit
-                "sandbox" -> LiveTvError.Sandbox
+        /**
+         * The failures another attempt cannot change: they end at once (K31-N-05, concept 20.1). Of
+         * the client's refusals only `live_slots_busy` is worth another attempt; a 409 with another
+         * or no readable code and every other 4xx end, too. A stream the device cannot decode or read
+         * reads the same on the next request. The network, the server's own failures (5xx) and the
+         * end of a body stay in the sequence.
+         */
+        internal fun finalError(failed: LiveTvEvent.Failed): LiveTvError? {
+            when (failed.failure) {
+                EngineFailure.VideoDecoder, EngineFailure.AudioDecoder, EngineFailure.Container -> return LiveTvError.NotPlayable
+                EngineFailure.Network, EngineFailure.Refused, EngineFailure.Other -> Unit
+            }
+            return when (failed.httpStatus) {
+                null -> null
+                401 -> LiveTvError.SignedOut
+                426 -> LiveTvError.AppTooOld
+                404 -> LiveTvError.NotAllowed
+                403 -> if (failed.code == "watch_limit_reached") LiveTvError.WatchLimit else LiveTvError.NotAllowed
+                HTTP_CONFLICT -> when (failed.code) {
+                    SLOTS_BUSY -> null
+                    "stream_limit_reached" -> LiveTvError.StreamLimit
+                    "sandbox" -> LiveTvError.Sandbox
+                    else -> LiveTvError.Disturbed
+                }
+                in CLIENT_ERRORS -> LiveTvError.Disturbed
                 else -> null
             }
-            else -> null
         }
     }
 }
