@@ -577,7 +577,7 @@ func toAccount(a model.Account) gen.Account {
 	}
 	return gen.Account{
 		Id: a.ID, Email: types.Email(a.Email), Role: role, IsOwner: a.IsOwner, MaxRating: a.MaxRating,
-		AllLibraries: a.AllLibraries, LibraryIds: nonNil(a.LibraryIDs),
+		AllLibraries: a.AllLibraries, LibraryIds: nonNil(a.LibraryIDs), LiveTv: &a.LiveTV,
 	}
 }
 

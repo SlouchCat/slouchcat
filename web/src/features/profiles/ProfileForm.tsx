@@ -112,13 +112,15 @@ export function ProfileForm({
         : 'profiles.settings.form.canRequestHelp';
   // «Darf fernsehen» (concept 31 section 14): the primary profile switches it, also for a child (no
   // age rule). Until it is touched it shows what the server keeps or gives a new profile: on without
-  // an age limit, off with one; and only a change is sent. The account's right caps it; the session
-  // does not carry that right, so the server's refusal (422 liveTv account_not_allowed) locks it.
+  // an age limit, off with one; and only a change is sent. The account's right caps it: without it
+  // (session.account.liveTv) the switch is off and locked up front; the server's refusal (422 liveTv
+  // account_not_allowed, a right withdrawn meanwhile) locks it as well.
   const showLiveTv = session.profile.isPrimary;
   const [liveTv, setLiveTv] = useState<boolean | undefined>(undefined);
   const [liveTvRefused, setLiveTvRefused] = useState(false);
+  const liveTvCapped = liveTvRefused || session.account.liveTv === false;
   const storedLiveTv = profile ? (profile.liveTv ?? false) : ratingOf(rating) >= NO_AGE_LIMIT;
-  const liveTvShown = !liveTvRefused && (liveTv ?? storedLiveTv);
+  const liveTvShown = !liveTvCapped && (liveTv ?? storedLiveTv);
   const liveTvChanged =
     liveTv !== undefined && (profile === undefined || liveTv !== profile.liveTv);
   // The playback preferences as the profile holds them. A new profile leaves them to the server
@@ -191,7 +193,7 @@ export function ProfileForm({
       limits: limitsOf(limits),
       ...(prefs ?? {}),
       ...(showRequest && !requestLocked ? { canRequest } : {}),
-      ...(showLiveTv && !liveTvRefused && liveTvChanged ? { liveTv } : {}),
+      ...(showLiveTv && !liveTvCapped && liveTvChanged ? { liveTv } : {}),
       ...(!profile && pin ? { pin } : {}),
     });
   };
@@ -297,13 +299,13 @@ export function ProfileForm({
           <Switch
             name="liveTv"
             isSelected={liveTvShown}
-            isDisabled={liveTvRefused}
+            isDisabled={liveTvCapped}
             onChange={setLiveTv}
           >
             {t('profiles.liveTv.label')}
           </Switch>
           <Text tone="secondary" variant="caption">
-            {t(liveTvRefused ? 'profiles.liveTv.capped' : 'profiles.liveTv.help')}
+            {t(liveTvCapped ? 'profiles.liveTv.capped' : 'profiles.liveTv.help')}
           </Text>
         </fieldset>
       )}

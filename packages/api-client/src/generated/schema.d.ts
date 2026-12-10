@@ -7016,6 +7016,12 @@ export interface components {
             allLibraries: boolean;
             /** @description Libraries the account may see; empty when `allLibraries` is true. */
             libraryIds: number[];
+            /**
+             * @description The account's own TV right (concept 31 section 14): the cap of every profile's switch
+             *     «Darf fernsehen». Unlike `SessionInfo.liveTv` it does not depend on the active profile
+             *     or on an enabled channel. Since 1.58.0.
+             */
+            liveTv?: boolean;
         };
         /** @description A viewing profile with its settings. Profiles carry no e-mail and no password (K-1); only `name` is required. */
         Profile: {
