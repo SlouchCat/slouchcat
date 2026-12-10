@@ -1,0 +1,399 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+)
+
+// Times of a reception (concept 31 sections 5.3 and 5.7, build plan D.2 and D.4).
+const (
+	// readChunk is the reception's read buffer.
+	readChunk = 64 << 10
+	// noDataTimeout: a connection that delivers nothing for this long is broken (5.3).
+	noDataTimeout = 10 * time.Second
+	// pcrJumpAhead and pcrJumpBack: a PCR step that runs this much ahead of the wall clock, or
+	// goes back this much, starts a new generation (5.7).
+	pcrJumpAhead = 2 * time.Second
+	pcrJumpBack  = time.Second
+	// recoveredAfter: a connection that ran this long and delivered a start point ends a
+	// recovery; the next break starts the sequence of recoveryWaits from the beginning. A source
+	// that breaks sooner each time (a file behind a stream address) runs out of attempts.
+	recoveredAfter = 10 * time.Second
+	// rejoinWait: when the server ended the last fetch (new generation, slow viewer), the device
+	// fetches again at once (5.7); the reception waits this long for it before it ends.
+	rejoinWait = 2 * time.Second
+)
+
+// recoveryWaits are the waits before the attempts after a break: 0, 0.5, 1, 2, 5, 10 s (5.7).
+// After the last failed attempt the source is disturbed and the reception ends.
+var recoveryWaits = []time.Duration{0, 500 * time.Millisecond, time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second}
+
+// Reception states (contract LiveSource.state).
+type state string
+
+const (
+	stateIdle       state = "idle"
+	stateReceiving  state = "receiving"
+	stateRecovering state = "recovering"
+	stateDisturbed  state = "disturbed"
+)
+
+// problem is the error class of a disturbed source (contract LiveSource.problem); the
+// administration gets only this, never a text of the other side (K31-S-03).
+type problem string
+
+const (
+	problemNone        problem = ""
+	problemUnreachable problem = "unreachable"
+	problemNotMPEGTS   problem = "not_mpegts"
+	problemNoData      problem = "no_data"
+	problemEncrypted   problem = "encrypted"
+)
+
+var (
+	// errNoData: noDataTimeout passed without a byte.
+	errNoData = errors.New("live: no data from the source")
+	// errEncrypted: the program is encrypted (K31-S-14); the reception ends (plan A.3 no. 14).
+	errEncrypted = errors.New("live: the channel is encrypted")
+	// errStopped: the reception was stopped (no viewer left, source changed or removed).
+	errStopped = errors.New("live: reception stopped")
+)
+
+// opener opens one connection to the source and returns its stream. The HTTP receiver of package
+// source is one; tests use a pipe.
+type opener func(ctx context.Context) (io.ReadCloser, error)
+
+// reception is the one reception of a warm channel (K31-F-12): one goroutine owns the connection,
+// the aligner, the checker and the write side of the ring. It never waits for a viewer.
+type reception struct {
+	open  opener
+	log   *slog.Logger
+	scrub func(string) string // makes an error text safe to log (K31-S-01)
+	waits []time.Duration
+	onEnd func(problem)
+
+	ring   *ring
+	ctx    context.Context
+	cancel context.CancelFunc
+	done   chan struct{}
+	conns  atomic.Int64 // open connections
+
+	mu      sync.Mutex
+	viewers int
+	ending  bool
+	state   state
+	problem problem
+	rejoin  *time.Timer
+}
+
+// newReception returns a reception that opens its connections with open. onEnd, if not nil, is
+// called once when it ended, with the problem of a disturbed source (problemNone when stopped).
+func newReception(open opener, log *slog.Logger, scrub func(string) string, onEnd func(problem)) *reception {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &reception{
+		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd,
+		ring: newRing(), ctx: ctx, cancel: cancel, done: make(chan struct{}), state: stateReceiving,
+	}
+}
+
+// start runs the reception in its goroutine.
+func (rc *reception) start() { go rc.run() }
+
+// attach adds a viewer; false when the reception is ending (wait for done, then start a new one).
+func (rc *reception) attach() (*Viewer, bool) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.ending {
+		return nil, false
+	}
+	rc.viewers++
+	if rc.rejoin != nil {
+		rc.rejoin.Stop()
+		rc.rejoin = nil
+	}
+	return &Viewer{r: rc.ring, release: rc.detach}, true
+}
+
+// detach removes a viewer. The last one ends the reception at once (no grace time, plan A.3
+// no. 10), unless the server ended its fetch: then the device comes back within rejoinWait.
+func (rc *reception) detach(byServer bool) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	rc.viewers--
+	if rc.viewers > 0 || rc.ending {
+		return
+	}
+	if !byServer {
+		rc.stopLocked()
+		return
+	}
+	rc.rejoin = time.AfterFunc(rejoinWait, func() {
+		rc.mu.Lock()
+		defer rc.mu.Unlock()
+		if rc.viewers == 0 {
+			rc.stopLocked()
+		}
+	})
+}
+
+// stop ends the reception; viewers end with errStopped.
+func (rc *reception) stop() {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	rc.stopLocked()
+}
+
+func (rc *reception) stopLocked() {
+	rc.ending = true
+	rc.cancel()
+}
+
+func (rc *reception) setState(s state, p problem) {
+	rc.mu.Lock()
+	rc.state, rc.problem = s, p
+	rc.mu.Unlock()
+}
+
+func (rc *reception) run() {
+	defer close(rc.done)
+	err := rc.loop()
+	p := problemNone
+	if !errors.Is(err, errStopped) {
+		p = classify(err)
+		rc.setState(stateDisturbed, p)
+		rc.log.Warn("live reception disturbed", "problem", string(p), "err", rc.scrub(err.Error()))
+	}
+	rc.mu.Lock()
+	rc.ending = true
+	if rc.rejoin != nil {
+		rc.rejoin.Stop()
+	}
+	rc.mu.Unlock()
+	rc.cancel()
+	rc.ring.end(err)
+	if rc.onEnd != nil {
+		rc.onEnd(p)
+	}
+}
+
+// loop connects, pumps and recovers until the reception is stopped or the source is disturbed.
+func (rc *reception) loop() error {
+	failures := 0
+	connected := false
+	for {
+		body, err := rc.open(rc.ctx)
+		if rc.ctx.Err() != nil {
+			if err == nil {
+				_ = body.Close()
+			}
+			return errStopped
+		}
+		if err == nil {
+			rc.conns.Add(1)
+			if connected {
+				rc.newGeneration() // a new connection is a new generation (5.7)
+			}
+			connected = true
+			rc.setState(stateReceiving, problemNone)
+			began := time.Now()
+			var started bool
+			started, err = rc.pump(body)
+			_ = body.Close()
+			rc.conns.Add(-1)
+			if rc.ctx.Err() != nil {
+				return errStopped
+			}
+			if started && time.Since(began) >= recoveredAfter {
+				failures = 0
+			}
+		}
+		if final(err) || failures == len(rc.waits) {
+			return err
+		}
+		rc.setState(stateRecovering, problemNone)
+		rc.log.Info("live reception broken, reconnecting", "attempt", failures+1, "err", rc.scrub(err.Error()))
+		t := time.NewTimer(rc.waits[failures])
+		failures++
+		select {
+		case <-t.C:
+		case <-rc.ctx.Done():
+			t.Stop()
+			return errStopped
+		}
+	}
+}
+
+func (rc *reception) newGeneration() {
+	rc.ring.mu.Lock()
+	rc.ring.newGenerationLocked()
+	rc.ring.mu.Unlock()
+	rc.ring.notify()
+}
+
+// pump reads one connection until it breaks. It reports whether the connection delivered a start
+// point. The connection is closed from outside when the reception stops or no data came for
+// noDataTimeout, which ends the blocked read.
+func (rc *reception) pump(body io.ReadCloser) (bool, error) {
+	stop := context.AfterFunc(rc.ctx, func() { _ = body.Close() })
+	defer stop()
+	var silent atomic.Bool
+	watchdog := time.AfterFunc(noDataTimeout, func() {
+		silent.Store(true)
+		_ = body.Close()
+	})
+	defer watchdog.Stop()
+
+	f := feeder{ring: rc.ring, checker: ts.NewChecker()}
+	buf := make([]byte, readChunk)
+	for {
+		n, err := body.Read(buf)
+		if n > 0 {
+			watchdog.Reset(noDataTimeout)
+			if ferr := f.feed(buf[:n]); ferr != nil {
+				return f.started, ferr
+			}
+		}
+		if err != nil {
+			switch {
+			case silent.Load():
+				return f.started, errNoData
+			case !f.aligner.Locked():
+				// A source that ends before a packet grid answered with something else.
+				return f.started, fmt.Errorf("%w: %w", ts.ErrNotMPEGTS, err)
+			case errors.Is(err, io.EOF):
+				return f.started, errors.New("live: the source closed the stream")
+			}
+			return f.started, fmt.Errorf("live: read from the source: %w", err)
+		}
+	}
+}
+
+// feeder is the write path of one connection: aligner, checker, stream clock, ring.
+type feeder struct {
+	ring      *ring
+	aligner   ts.Aligner
+	checker   *ts.Checker
+	clock     streamClock
+	encrypted bool
+	started   bool // a start point arrived on this connection
+}
+
+// feed writes one read into the ring under one lock and wakes the viewers once.
+func (f *feeder) feed(b []byte) error {
+	r := f.ring
+	r.mu.Lock()
+	err := f.aligner.Feed(b, f.packet)
+	r.mu.Unlock()
+	r.notify()
+	if err != nil {
+		return err
+	}
+	if f.encrypted {
+		return errEncrypted
+	}
+	return nil
+}
+
+// packet handles one packet with the ring's write lock held.
+func (f *feeder) packet(pkt []byte) {
+	if f.encrypted {
+		return
+	}
+	res := f.checker.Feed(pkt)
+	if res.Encrypted {
+		f.encrypted = true
+		return
+	}
+	r := f.ring
+	if res.FormatChange {
+		r.newGenerationLocked()
+		f.clock = streamClock{}
+	}
+	now := time.Now()
+	if f.clock.observe(now, res.PCR, res.HasPCR) {
+		r.newGenerationLocked()
+		f.clock = streamClock{}
+		f.clock.observe(now, res.PCR, res.HasPCR)
+	}
+	if res.TablesChanged {
+		r.setTablesLocked(f.checker.Tables())
+	}
+	if !res.Pass() {
+		return
+	}
+	r.appendLocked(pkt, f.clock.now)
+	if res.RAP != ts.RAPNone {
+		r.markRAPLocked(res.RAPBack, res.RAP)
+		f.started = true
+	}
+}
+
+// streamClock is the stream time of one generation: PCR deltas once the program clock is seen;
+// before that, and for sources without PCR, the arrival time (arrival substitute, 5.4).
+type streamClock struct {
+	began    bool
+	base     time.Time // wall clock at the first packet (arrival substitute)
+	pcrSeen  bool
+	lastPCR  uint64
+	lastWall time.Time
+	now      time.Duration
+}
+
+// observe advances the clock by one packet; true if the PCR jumped against the wall clock: more
+// than pcrJumpAhead ahead of the wall time since the last PCR, or more than pcrJumpBack back. A
+// stall of the source (stream time behind the wall clock) is no jump, nor is the wrap of the PCR.
+func (c *streamClock) observe(wall time.Time, pcr uint64, has bool) bool {
+	if !c.began {
+		c.began, c.base = true, wall
+	}
+	if !has {
+		if !c.pcrSeen {
+			c.now = wall.Sub(c.base)
+		}
+		return false
+	}
+	if !c.pcrSeen {
+		c.pcrSeen, c.lastPCR, c.lastWall = true, pcr, wall
+		c.now = wall.Sub(c.base)
+		return false
+	}
+	d := ts.PCRDelta(c.lastPCR, pcr)
+	if d-wall.Sub(c.lastWall) > pcrJumpAhead || d < -pcrJumpBack {
+		return true
+	}
+	if d > 0 {
+		c.now += d
+	}
+	c.lastPCR, c.lastWall = pcr, wall
+	return false
+}
+
+// final reports whether err ends the reception without a new attempt (5.7, plan D.4).
+func final(err error) bool {
+	switch classify(err) {
+	case problemNotMPEGTS, problemEncrypted:
+		return true
+	}
+	return false
+}
+
+// classify maps the error of a reception to its problem class.
+func classify(err error) problem {
+	switch {
+	case errors.Is(err, ts.ErrNotMPEGTS):
+		return problemNotMPEGTS
+	case errors.Is(err, errEncrypted):
+		return problemEncrypted
+	case errors.Is(err, errNoData):
+		return problemNoData
+	}
+	return problemUnreachable
+}

@@ -241,8 +241,13 @@ func CRC32(b []byte) uint32 {
 	return c
 }
 
-// PCRAt returns the 27 MHz PCR of a stream time d after base.
+// PCRAt returns the 27 MHz PCR of a stream time d after base (d may be negative), modulo the wrap of
+// the 33-bit base.
 func PCRAt(base uint64, d time.Duration) uint64 {
 	const modulus = (1 << 33) * 300
-	return (base + uint64(d.Nanoseconds())*27/1000) % modulus //nolint:gosec // G115: stream times in tests are positive
+	v := (int64(base%modulus) + d.Nanoseconds()*27/1000) % modulus
+	if v < 0 {
+		v += modulus
+	}
+	return uint64(v) //nolint:gosec // G115: v is in [0, modulus)
 }

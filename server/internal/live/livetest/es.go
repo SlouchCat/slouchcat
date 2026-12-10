@@ -115,6 +115,8 @@ func Picture(f Frame, size int) []byte {
 type Stream struct {
 	M         *Muxer
 	PMTPID    uint16
+	Video     uint16 // PID of the video PES (and of the PCR); change PMT along with it
+	Audio     uint16
 	PMT       PMT
 	FrameDur  time.Duration
 	GOP       int
@@ -137,6 +139,8 @@ func NewStream() *Stream {
 	return &Stream{
 		M:      NewMuxer(),
 		PMTPID: 0x1000,
+		Video:  VideoPID,
+		Audio:  AudioPID,
 		PMT: PMT{Program: 1, PCRPID: VideoPID, Streams: []ES{
 			{PID: VideoPID, Type: TypeH264}, {PID: AudioPID, Type: TypeAAC},
 		}},
@@ -171,8 +175,8 @@ func (s *Stream) Next() []byte {
 		kind = s.Key
 	}
 	pcr := s.PCR()
-	out = append(out, s.M.PES(VideoPID, Picture(kind, s.FrameSize), &pcr)...)
-	out = append(out, s.M.AudioPES(AudioPID, body(200))...)
+	out = append(out, s.M.PES(s.Video, Picture(kind, s.FrameSize), &pcr)...)
+	out = append(out, s.M.AudioPES(s.Audio, body(200))...)
 	s.n++
 	s.t += s.FrameDur
 	return out
