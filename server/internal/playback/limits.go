@@ -173,6 +173,8 @@ func (s *Service) admit(ctx context.Context, session model.Session, itemID strin
 		return nil, nil, err
 	}
 	resProfile, resAccount := s.starts.reserved(session.Profile.ID, session.Account.ID)
+	xProfile, xAccount := s.extra(session.Profile.ID, session.Account.ID)
+	resProfile, resAccount = resProfile+xProfile, resAccount+xAccount
 	activeAfter := now.Add(-ActiveWindow).UnixMilli()
 	if limits.MaxStreams > 0 {
 		n, err := s.read.CountActivePlaybackSessions(ctx, appq.CountActivePlaybackSessionsParams{
@@ -198,6 +200,58 @@ func (s *Service) admit(ctx context.Context, session model.Session, itemID strin
 	}
 	s.starts.reserve(session.Profile.ID, session.Account.ID, 1)
 	return watch, &slot{s: s, key: key, profile: session.Profile.ID, account: session.Account.ID}, nil
+}
+
+// OnExtraStreams sets the hook admit adds to the counted streams: f returns the streams outside
+// playback a profile and its account run now (live TV, concept 31 section 14: a TV stream counts
+// as one stream toward «gleichzeitige Ströme», K31-F-61). f runs under the start lock and must not
+// block. A setter, not an option, because the live service is built after the playback service.
+// Without a hook, or while f returns zeros, admit counts exactly as before.
+func (s *Service) OnExtraStreams(f func(profileID, accountID int64) (profile, account int)) {
+	s.hookMu.Lock()
+	s.extraStreams = f
+	s.hookMu.Unlock()
+}
+
+// extra is the count of the OnExtraStreams hook, zero without one.
+func (s *Service) extra(profileID, accountID int64) (profile, account int) {
+	s.hookMu.Lock()
+	f := s.extraStreams
+	s.hookMu.Unlock()
+	if f == nil {
+		return 0, 0
+	}
+	return f(profileID, accountID)
+}
+
+// CountStreams returns the playback streams the session's profile and its account run at now:
+// the active playback sessions and the starts being admitted, as admit counts them, without the
+// streams of the OnExtraStreams hook (the caller of this method is that hook's owner and adds its
+// own). A count whose limit is unset (the profile's Effective.MaxStreams, the account's
+// Limits.MaxStreams) stays 0 without a database read, so a profile without a stream limit costs
+// nothing (concept 31 K31-N-02). The live service checks a TV start with it (K31-F-61).
+func (s *Service) CountStreams(ctx context.Context, session model.Session, now time.Time) (profile, account int, err error) {
+	resProfile, resAccount := s.starts.reserved(session.Profile.ID, session.Account.ID)
+	activeAfter := now.Add(-ActiveWindow).UnixMilli()
+	if session.Profile.Effective.MaxStreams > 0 {
+		n, err := s.read.CountActivePlaybackSessions(ctx, appq.CountActivePlaybackSessionsParams{
+			ProfileID: session.Profile.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
+		})
+		if err != nil {
+			return 0, 0, fmt.Errorf("count active playback sessions: %w", err)
+		}
+		profile = int(n) + resProfile
+	}
+	if session.Account.Limits.MaxStreams > 0 {
+		n, err := s.read.CountActiveAccountPlaybackSessions(ctx, appq.CountActiveAccountPlaybackSessionsParams{
+			AccountID: session.Account.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
+		})
+		if err != nil {
+			return 0, 0, fmt.Errorf("count active playback sessions of account: %w", err)
+		}
+		account = int(n) + resAccount
+	}
+	return profile, account, nil
 }
 
 // endReplaced ends the playback sessions a start of the browser session replaces, those of the
