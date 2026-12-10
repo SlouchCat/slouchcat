@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formErrors } from '@/api/errors';
 import { Notice } from '@/ui';
 import { AriaButton, Form, FormDialog, TextField } from '@/ui/aria';
-import styles from '../radio/Radio.module.css';
+import styles from './LiveTv.module.css';
 import {
   createLiveSource,
   updateLiveSource,
@@ -51,6 +51,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // A second Enter while the first save runs would store the source twice.
+    if (save.isPending) return;
     save.mutate();
   };
 
@@ -77,7 +79,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         />
         <TextField
           name="address"
-          type="url"
+          // Text with the URL keyboard: the browser's own URL check would stand in for the
+          // server's texts (invalid_address, scheme_not_supported).
+          type="text"
+          inputMode="url"
           label={t('admin.tv.dialog.address')}
           description={
             source

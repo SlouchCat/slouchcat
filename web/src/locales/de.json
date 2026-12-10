@@ -6981,6 +6981,7 @@
         "no_data": "Keine Daten",
         "encrypted": "Verschlüsselt"
       },
+      "noProblem": "Keiner",
       "edit": "Bearbeiten",
       "editLabel": "{{name}} bearbeiten",
       "remove": {

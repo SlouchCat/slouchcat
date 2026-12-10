@@ -17,7 +17,7 @@ import {
   useStatusMessage,
   type DataColumn,
 } from '@/ui/aria';
-import styles from './radio/Radio.module.css';
+import styles from './livetv/LiveTv.module.css';
 import { SourceDialog } from './livetv/SourceDialog';
 import { deleteLiveSource, liveSourcesQuery, liveTvKeys, type LiveSource } from './livetv/queries';
 
@@ -85,7 +85,7 @@ function LiveTvContent() {
       key: 'origin',
       width: '28%',
       header: t('admin.tv.columns.origin'),
-      cell: (source) => <span className={styles.url}>{source.origin}</span>,
+      cell: (source) => <span className={styles.origin}>{source.origin}</span>,
     },
     {
       key: 'state',
@@ -99,7 +99,8 @@ function LiveTvContent() {
       key: 'problem',
       width: '14rem',
       header: t('admin.tv.columns.problem'),
-      cell: (source) => (source.problem ? t(`admin.tv.problems.${source.problem}`) : '–'),
+      cell: (source) =>
+        t(source.problem ? `admin.tv.problems.${source.problem}` : 'admin.tv.noProblem'),
     },
     {
       key: 'actions',

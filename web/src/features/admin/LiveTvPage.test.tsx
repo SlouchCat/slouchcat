@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
@@ -53,7 +53,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     ).toEqual(['http://tv.example:8080', 'Gestört', 'Anmeldung abgelehnt', 'BearbeitenEntfernen']);
     const first = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
     expect(within(first).getByText('Empfängt')).toBeVisible();
-    expect(within(first).getByText('–')).toBeVisible();
+    expect(within(first).getByText('Keiner')).toBeVisible();
   });
 
   it('shows the empty state without a source', async () => {
@@ -101,6 +101,59 @@ describe('admin live TV (concept 31 package 1)', () => {
       name: 'Neu',
       address: 'https://stream.example/live.ts',
     });
+  });
+
+  it("leaves the address check to the server: its own texts, not the browser's", async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/sources': () =>
+          problem(422, 'validation_failed', {
+            errors: [{ field: 'address', code: 'scheme_not_supported' }],
+          }),
+      }),
+    );
+    renderApp('/admin/tv');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
+    const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
+    expect(address).toHaveAttribute('type', 'text');
+    expect(address).toHaveAttribute('inputmode', 'url');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Eins');
+    // Not a URL to the browser either: it reaches the server, whose text stands at the field.
+    await user.type(address, 'rtsp tv eins');
+    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    expect(
+      await within(dialog).findByText('Nur Adressen mit http oder https sind möglich.'),
+    ).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it('sends a source once while its save runs', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/sources': () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      }),
+    );
+    renderApp('/admin/tv');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Eins');
+    const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
+    await user.type(address, 'https://203.0.113.10/eins.ts{Enter}');
+    await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1));
+    // A second submit while the first save runs sends nothing (the pending button already blocks a
+    // click and Enter; the dialog ignores a submit of the form itself).
+    fireEvent.submit(address.closest('form')!);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    answer(json({ ...sources[0], id: 3, name: 'Eins', state: 'idle' }, 201));
+    expect(await screen.findByText('Eins ist hinzugefügt.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
   });
 
   it('edits a source: an empty address keeps the stored one', async () => {
