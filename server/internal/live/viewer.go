@@ -106,6 +106,9 @@ func (v *Viewer) Read(ctx context.Context, p []byte) (n int, data bool, err erro
 		v.timer = time.NewTimer(keepAliveEvery)
 	}
 	for {
+		if err := ctx.Err(); err != nil {
+			return 0, false, err
+		}
 		v.r.mu.RLock()
 		switch {
 		case v.r.ended:

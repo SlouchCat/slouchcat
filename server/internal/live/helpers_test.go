@@ -38,6 +38,18 @@ func (p *pipeSource) open(context.Context) (io.ReadCloser, error) {
 	return pr, nil
 }
 
+func (p *pipeSource) setFail(err error) {
+	p.mu.Lock()
+	p.fail = err
+	p.mu.Unlock()
+}
+
+func (p *pipeSource) openTimes() []time.Time {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]time.Time(nil), p.opens...)
+}
+
 func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func noScrub(s string) string { return s }

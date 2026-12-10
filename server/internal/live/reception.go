@@ -10,7 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
 // Times of a reception (concept 31 sections 5.3 and 5.7, build plan D.2 and D.4).
@@ -51,11 +53,14 @@ const (
 type problem string
 
 const (
-	problemNone        problem = ""
-	problemUnreachable problem = "unreachable"
-	problemNotMPEGTS   problem = "not_mpegts"
-	problemNoData      problem = "no_data"
-	problemEncrypted   problem = "encrypted"
+	problemNone         problem = ""
+	problemUnreachable  problem = "unreachable"
+	problemLocalRefused problem = "local_address_refused"
+	problemNotMPEGTS    problem = "not_mpegts"
+	problemAuthRejected problem = "auth_rejected"
+	problemHTTPStatus   problem = "http_status"
+	problemNoData       problem = "no_data"
+	problemEncrypted    problem = "encrypted"
 )
 
 var (
@@ -102,6 +107,25 @@ func newReception(open opener, log *slog.Logger, scrub func(string) string, onEn
 		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd,
 		ring: newRing(), ctx: ctx, cancel: cancel, done: make(chan struct{}), state: stateReceiving,
 	}
+}
+
+// receive takes a reception slot of the source and starts a reception of src (5.6: the slot is
+// taken before the connection opens). When the reception ended, its transport's idle connections
+// are closed, the slot is given back, and then onEnd (if not nil) gets the problem of a disturbed
+// source. Error texts of the reception are logged only through the source's scrubber.
+func receive(sl *slots, sourceID int64, src *source.HTTP, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
+	if err := sl.acquire(sourceID); err != nil {
+		return nil, err
+	}
+	rc := newReception(src.Open, log, sc.text, func(p problem) {
+		src.CloseIdle()
+		sl.release(sourceID)
+		if onEnd != nil {
+			onEnd(p)
+		}
+	})
+	rc.start()
+	return rc, nil
 }
 
 // start runs the reception in its goroutine.
@@ -156,6 +180,13 @@ func (rc *reception) stopLocked() {
 	rc.cancel()
 }
 
+// status returns the state and, when disturbed, the problem.
+func (rc *reception) status() (state, problem) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.state, rc.problem
+}
+
 func (rc *reception) setState(s state, p problem) {
 	rc.mu.Lock()
 	rc.state, rc.problem = s, p
@@ -190,7 +221,7 @@ func (rc *reception) loop() error {
 	connected := false
 	for {
 		body, err := rc.open(rc.ctx)
-		if rc.ctx.Err() != nil {
+		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {
 			if err == nil {
 				_ = body.Close()
 			}
@@ -379,7 +410,7 @@ func (c *streamClock) observe(wall time.Time, pcr uint64, has bool) bool {
 // final reports whether err ends the reception without a new attempt (5.7, plan D.4).
 func final(err error) bool {
 	switch classify(err) {
-	case problemNotMPEGTS, problemEncrypted:
+	case problemAuthRejected, problemNotMPEGTS, problemEncrypted:
 		return true
 	}
 	return false
@@ -387,7 +418,14 @@ func final(err error) bool {
 
 // classify maps the error of a reception to its problem class.
 func classify(err error) problem {
+	var status *source.StatusError
 	switch {
+	case errors.Is(err, source.ErrAuthRejected):
+		return problemAuthRejected
+	case errors.Is(err, netguard.ErrRefused):
+		return problemLocalRefused
+	case errors.As(err, &status):
+		return problemHTTPStatus
 	case errors.Is(err, ts.ErrNotMPEGTS):
 		return problemNotMPEGTS
 	case errors.Is(err, errEncrypted):
