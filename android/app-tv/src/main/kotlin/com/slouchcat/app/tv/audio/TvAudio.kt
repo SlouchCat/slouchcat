@@ -8,6 +8,9 @@ import com.slouchcat.core.player.AudioPlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** What plays, as the rail and the small indicator show it (mockup `mdSync`, `mdRailNow`). */
@@ -135,6 +138,13 @@ class AudioForeground(private val audio: TvAudio, private val scope: CoroutineSc
     private var started = true
     private var pending: Job? = null
     private var hdmi: Job? = null
+    private val gone = MutableStateFlow(false)
+
+    /**
+     * The HDMI output stayed away for [graceMs] (another input of the TV); `false` again once it is
+     * back. Live TV ends its request on the same signal.
+     */
+    val outputGone: StateFlow<Boolean> = gone.asStateFlow()
 
     private fun later() {
         pending?.cancel()
@@ -181,12 +191,14 @@ class AudioForeground(private val audio: TvAudio, private val scope: CoroutineSc
     fun onHdmi(plugged: Boolean) {
         hdmi?.cancel()
         if (plugged) {
+            gone.value = false
             // Back on this input with the app in front: the title waits paused (as after Home).
             if (started) audio.foreground()
             return
         }
         hdmi = scope.launch {
             delay(graceMs)
+            gone.value = true
             audio.background()
         }
     }

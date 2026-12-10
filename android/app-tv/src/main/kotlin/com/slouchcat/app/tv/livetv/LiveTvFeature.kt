@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
@@ -27,6 +28,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.slouchcat.app.tv.TvGraph
+import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LiveTvRoute
 import com.slouchcat.app.tv.shell.Label
 import com.slouchcat.app.tv.shell.RailEntry
@@ -42,6 +45,7 @@ import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
 import com.slouchcat.core.strings.R
+import kotlinx.coroutines.flow.drop
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -109,6 +113,7 @@ class LiveTvFeature(
             val ui by vm.ui.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
+            OutputGone(graph, vm)
             KeepScreenOn(ui.live.playing)
             LiveTvScreen(
                 ui = ui,
@@ -128,6 +133,26 @@ class LiveTvFeature(
 
         /** Directly before the radio (`AudioFeature.RADIO_ORDER` = 1000), after the libraries. */
         const val ORDER = 999
+    }
+}
+
+/**
+ * Another input of the TV: the activity stays started, so the HDMI output that went away
+ * ([AudioForeground.outputGone], the radio's signal) ends the request; its return starts it again
+ * while the page is in front.
+ */
+@Composable
+private fun OutputGone(graph: TvGraph, vm: LiveTvViewModel) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val gone = remember(graph) { graph.registry.features.filterIsInstance<AudioFeature>().firstOrNull()?.audioOf(graph, context)?.lifecycle?.outputGone }
+    LaunchedEffect(gone, vm) {
+        gone?.drop(1)?.collect { away ->
+            when {
+                away -> vm.onBackground()
+                lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) -> vm.onForeground()
+            }
+        }
     }
 }
 

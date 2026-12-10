@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LibraryRoute
 import com.slouchcat.app.tv.navigation.fitRailMedia
 import com.slouchcat.app.tv.player.PlayerFeature
@@ -239,6 +240,23 @@ class LiveTvScreenTest {
         openTv()
         idle(FRAME)
         assertTrue(audio.radio.calls.toString(), audio.radio.calls.any { it.startsWith("end:") })
+    }
+
+    @Test
+    fun anotherInputOfTheTvEndsTheRequestAndTheReturnStartsAgain() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        // The same signal that sends the radio away (AudioForeground, review m-7).
+        val output = audio.feature.audioOf(pages.graph, compose.activity).lifecycle
+        output.onHdmi(plugged = false)
+        idle(AudioForeground.GRACE_MS + FRAME)
+        assertEquals(listOf("open", "stop", "background"), player.calls)
+        output.onHdmi(plugged = true)
+        idle(FRAME)
+        assertEquals(listOf("open", "stop", "background", "open"), player.calls)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
     }
 
     @Test
