@@ -662,6 +662,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
+	// A TV response never ends by itself: without this, Shutdown would wait its whole timeout for
+	// them and the deferred Stop (which writes the credited watch time) might never run before the
+	// container is killed. Shutdown runs Stop at its start, which ends every fetch; the deferred Stop
+	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently.
+	srv.RegisterOnShutdown(liveSvc.Stop)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())
