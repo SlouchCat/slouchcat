@@ -192,3 +192,32 @@ kommt mit Stufe 2:
 - **Riegel im Netzwerkweg aller Clients:** von Marco verworfen (F-11).
 - **Eine Operation mit Sitzung statt `Health`:** Die Marke fehlte vor der Anmeldung, wo die
   Verwechslung beginnt.
+
+## Nachtrag vom 10. Dezember 2026: Empfänge von Fernsehen (Konzept 31)
+
+**Anlass:** Konzept 31 (Live-TV, Frage 40) holt Sender als Strom von einem Anbieter. Ein Stromabruf ist
+ein GET und fiele nach diesem ADR unter «liest nur». Er nimmt aber dem Haushalt einen Empfangsplatz
+seines Abonnements weg, wenn die Instanz eine Kopie von produktiv ist, und der Anbieter kann ihn zählen.
+Test und dev laufen im Testbetrieb, und dort nimmt Marco jedes Paket ab; ganz sperren ginge also nicht
+(Konzept 31, Abschnitt 5.11).
+
+**Entscheid:**
+
+- Im Testbetrieb gibt es beim Fernsehen nichts ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine
+  Nachbarn.
+- Empfänge öffnet der Server im Testbetrieb nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, zusammen über alle
+  Quellen. Ohne Angabe gilt 0: Der Abruf antwortet 409 `sandbox`, bevor eine Verbindung aufgeht. Der Wert
+  kommt wie der Schalter selbst nur aus der Umgebung, nie aus der Datenbank oder der Verwaltung.
+- `sandboxguard` kennt dafür eine neue Art von Stelle, **`live`**: in Paketen unter `internal/live` jeder
+  Aufruf von `Do`, `Get` und `Head` eines `*http.Client` (und des Standard-Clients), von `RoundTrip`,
+  von `Dial` und `DialContext` eines `*net.Dialer` und von `net.Dial…`, auch als GET. Jede solche Stelle
+  steht in `sites.txt`, gesperrt mit den Tests `TestSandboxLiveNoSlotsNoReception`,
+  `TestSandboxLiveCapHolds` und `TestSandboxLiveNothingWithoutViewer`. Der Test
+  `TestSandboxLiveFinderReportsNewSite` schleust einen Empfang in ein Paket unter `internal/live` und in
+  ein anderes ein und prüft, dass nur der erste als Stelle gilt.
+- Tabelle 8.1 von Konzept 29 hat dafür Zeile 11, `rows.txt` und `tableRows` zählen mit.
+
+**Grenzen:** Die Art `live` gilt nur unter `internal/live`. Ein Empfang, den jemand ausserhalb dieses
+Pakets baut, findet der Sucher nicht; das verbietet die Gliederung von Konzept 31 und prüft die
+Durchsicht. Die Anmeldung bei Xtream (Punkt 3 von 5.11) und Multicast kommen mit späteren Paketen; sie
+fallen dann unter dieselbe Art.

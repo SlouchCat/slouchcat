@@ -109,7 +109,9 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     Gegenüber, kein Aufruf kommt an), begründet als «liest nur» oder «bleibt in der Installation», oder
     als Helfer, dessen Aufrufer einzeln beurteilt werden; sonst schlägt
     `TestSandboxCoversEveryOutwardSite` fehl. Der Schalter kommt nur aus der Umgebung, nie aus der
-    Datenbank oder der Verwaltung.
+    Datenbank oder der Verwaltung. Empfänge von Fernsehen sind Stellen der eigenen Art `live`, auch als
+    GET, und öffnen im Testbetrieb nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (ohne Angabe keine; Konzept 31,
+    Nachtrag in ADR 0057).
 
 ## Arbeitsweise
 
