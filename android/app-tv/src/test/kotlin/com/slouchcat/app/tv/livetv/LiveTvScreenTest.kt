@@ -1,0 +1,248 @@
+package com.slouchcat.app.tv.livetv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.browse.LibraryRoute
+import com.slouchcat.app.tv.navigation.fitRailMedia
+import com.slouchcat.app.tv.player.PlayerFeature
+import com.slouchcat.app.tv.shell.Label
+import com.slouchcat.app.tv.shell.RailEntry
+import com.slouchcat.app.tv.shell.RailSection
+import com.slouchcat.app.tv.shell.ShellTags
+import com.slouchcat.app.tv.testing.FakeAuth
+import com.slouchcat.app.tv.testing.Pages
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.testing.TestAudio
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.browse.testing.FakeHome
+import com.slouchcat.core.browse.testing.FakeRadio
+import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.player.testing.FakeLiveTvPlayer
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/**
+ * «Fernsehen» on the TV (concept 31, package 1; plan E.2, rule 8): the rail entry only with
+ * `liveTv` (K31-F-60), before the radio; OK plays the first channel in full screen over its stream
+ * address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Back closes
+ * them first, then leaves and ends the request; the messages with «Nochmals» only where it helps;
+ * starting TV stops the radio. Every control reachable and labelled, at two widths.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LiveTvScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val pages = Pages(compose)
+    private val remote = pages.remote
+    private val audio = TestAudio()
+    private val player = FakeLiveTvPlayer()
+    private var channels: ApiResult<List<LiveChannel>> = ApiResult.Ok(listOf(LiveChannel(3, "Das Erste"), LiveChannel(5, "ZDF")))
+    private var asked = 0
+    private val live = LiveTvFeature(player = { _, _ -> player }, channels = { LiveChannels { asked++; channels } })
+    private val radio = FakeRadio()
+
+    private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
+
+    private fun open(liveTv: Boolean = true) {
+        val auth = FakeAuth().apply { if (liveTv) info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
+        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
+        pages.show({ it.copy(home = FakeHome(), radio = radio) }, features = features, auth = auth)
+    }
+
+    private fun idle(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        remote.settle()
+    }
+
+    private fun entry(key: String) = compose.onAllNodes(hasTestTag(ShellTags.entry(key))).fetchSemanticsNodes()
+
+    private fun openTv() {
+        pages.waitFor(s(R.string.nav_liveTv))
+        pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+    }
+
+    @Test
+    fun withoutTheRightThereIsNoEntry() {
+        open(liveTv = false)
+        pages.waitFor(s(R.string.app_radio_title))
+        assertTrue(entry(LiveTvFeature.LIVE_TV).isEmpty())
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun theEntrySitsBeforeTheRadioAndPlaysTheFirstChannel() {
+        open()
+        pages.waitFor(s(R.string.nav_liveTv))
+        val tv = entry(LiveTvFeature.LIVE_TV).single().boundsInRoot.top
+        val station = entry(AudioFeature.RADIO).single().boundsInRoot.top
+        assertTrue("TV $tv above the radio $station", tv < station)
+        openTv()
+        // The first channel of the list, over the stream of the own server (bearer by the shared client).
+        assertEquals(listOf("https://media.example.test/api/v1/live/channels/3/stream"), player.opens)
+        // No picture for a second: «Sender wird geladen».
+        idle(LOADING_MS)
+        pages.waitFor(s(R.string.liveTv_loading))
+        player.picture()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        // Back while the overlay shows closes only the overlay; the page and its request stay.
+        remote.back()
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+        assertTrue(!player.released)
+        pages.waitFor("Das Erste")
+        remote.assertFocused("Das Erste")
+        remote.assertEveryControlReachable()
+        // Up, Down and OK change no channel and ask nothing new.
+        remote.up()
+        remote.down()
+        assertEquals(1, player.opens.size)
+        // The second Back leaves; leaving ends the request.
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertTrue(player.released)
+    }
+
+    @Test
+    fun theOverlayGoesAfterFourSecondsAndOkBringsItBack() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
+        idle(OVERLAY_MS)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
+        remote.ok()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
+        idle(OVERLAY_MS)
+        // Without the overlay Back leaves at once.
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aProfileWithoutTheRightGetsItsMessageWithoutRetry() {
+        channels = ApiResult.NotFound
+        open()
+        openTv()
+        pages.waitFor(s(R.string.liveTv_notAllowed))
+        remote.assertFocused(s(R.string.common_back))
+        remote.assertEveryControlReachable()
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+        assertTrue(player.opens.isEmpty())
+        remote.ok()
+        idle(FRAME)
+        compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_notAllowed))).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+    }
+
+    @Test
+    fun noChannelSaysSo() {
+        channels = ApiResult.Ok(emptyList())
+        open()
+        openTv()
+        pages.waitFor(s(R.string.liveTv_noChannel))
+        assertTrue(player.opens.isEmpty())
+    }
+
+    @Test
+    fun aDisturbedStartOffersRetryAndRetryPlays() {
+        channels = ApiResult.Offline
+        open()
+        openTv()
+        pages.waitFor(s(R.string.liveTv_disturbed))
+        remote.assertFocused(s(R.string.liveTv_retry))
+        remote.assertEveryControlReachable()
+        channels = ApiResult.Ok(listOf(LiveChannel(5, "ZDF")))
+        remote.ok()
+        idle(FRAME)
+        assertEquals(listOf("https://media.example.test/api/v1/live/channels/5/stream"), player.opens)
+        player.picture()
+        idle(FRAME)
+        pages.waitFor("ZDF")
+    }
+
+    @Test
+    fun aRefusedStreamShowsTheLimitWithoutRetry() {
+        open()
+        openTv()
+        player.fail(409, "stream_limit_reached")
+        idle(FRAME)
+        pages.waitFor(s(R.string.player_streamLimit_title))
+        remote.assertFocused(s(R.string.common_back))
+        idle(10 * 60_000L)
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun theMessageAndThePictureHoldAtASecondWidth() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        pages.waitFor("Das Erste")
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        remote.assertEveryControlReachable()
+        player.fail(403, "watch_limit_reached")
+        idle(FRAME)
+        pages.waitFor(s(R.string.player_watchLimit_title))
+        remote.assertEveryControlReachable()
+    }
+
+    @Test
+    fun startingTvStopsTheRadio() {
+        open()
+        pages.openRail(s(R.string.app_radio_title))
+        pages.waitFor("Radio 2")
+        remote.ok()
+        audio.engine.ready()
+        idle(FRAME)
+        assertTrue(audio.radio.calls.none { it.startsWith("end:") })
+        openTv()
+        idle(FRAME)
+        assertTrue(audio.radio.calls.toString(), audio.radio.calls.any { it.startsWith("end:") })
+    }
+
+    @Test
+    fun theRailGivesAPlaceOfALibraryToTheEntry() {
+        // TvNavHost: the capacity reserves one place for the radio; «Fernsehen» takes one more library's.
+        fun item(key: String, order: Int, route: Any) =
+            RailEntry(key, RailSection.Media, order, Label.Plain(key), SlouchcatIcon.Tv.vector, route, isCurrent = { false })
+        val libraries = (1..6).map { item("library-$it", 10 + it, LibraryRoute(it.toLong())) }
+        val radioEntry = item(AudioFeature.RADIO, AudioFeature.RADIO_ORDER, com.slouchcat.app.tv.browse.RadioRoute)
+        val tvEntry = item(LiveTvFeature.LIVE_TV, LiveTvFeature.ORDER, com.slouchcat.app.tv.browse.LiveTvRoute)
+        assertEquals(libraries.take(5) + radioEntry, fitRailMedia(libraries + radioEntry, capacity = 5))
+        assertEquals(libraries.take(4) + tvEntry + radioEntry, fitRailMedia(libraries + radioEntry + tvEntry, capacity = 5))
+        // At least one library stays.
+        assertEquals(libraries.take(1) + tvEntry + radioEntry, fitRailMedia(libraries + radioEntry + tvEntry, capacity = 1))
+    }
+
+    private companion object {
+        const val FRAME = 100L
+        const val LOADING_MS = 1_000L
+
+        /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
+        const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
+    }
+}

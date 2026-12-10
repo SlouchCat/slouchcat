@@ -95,6 +95,10 @@ data object RadioRoute
 @Serializable
 data object RadioListenRoute
 
+/** «Fernsehen» (concept 31, package 1): the first channel in full screen, without the rail. */
+@Serializable
+data object LiveTvRoute
+
 /**
  * Where «Abspielen» of a title leads (stage 4): an audiobook or an episode to the audio player, a
  * podcast to its page (the episodes; its big button plays the newest), every other title to the

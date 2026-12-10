@@ -76,6 +76,7 @@ class Pages(private val compose: TvRule) {
         libraries: List<LibraryNav> = listOf(library(7, "Filme"), library(8, "Serien", contents = listOf(com.slouchcat.core.api.generated.models.RootContent.SERIES))),
         profile: ActiveProfile = PRIMARY,
         features: List<TvFeature> = com.slouchcat.app.tv.shell.features,
+        auth: FakeAuth = FakeAuth(),
     ): TvGraph {
         graph = TvGraph(
             context,
@@ -85,7 +86,7 @@ class Pages(private val compose: TvRule) {
             accountStore = FakeAccounts(EMAIL, profile),
             relaySettings = MemoryRelaySettings(),
             serverProbe = FakeProbe(ProbeResult.Unreachable),
-            auth = FakeAuth(),
+            auth = auth,
             librariesRepository = FakeLibraries(ApiResult.Ok(libraries)),
             mediaData = { g -> data(MediaData.api(g.api, g.http)) },
         )
