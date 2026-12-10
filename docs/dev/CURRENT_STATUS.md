@@ -1,5 +1,32 @@
 # Aktueller Stand
 
+## Live-TV: Konzept 31 als Entwurf, wartet auf Marcos Freigabe (10. Dezember 2026)
+
+Zweig `claude/fernsehen-neustart`, zweiter Commit nach dem Aufräumen (Abschnitt gleich unten).
+**Live-TV bleibt ein Nicht-Ziel**, bis Marco das Konzept ausdrücklich freigibt. Es gibt keinen Code,
+keine Migration, keine Vertragsänderung; Spec, Plan und `CLAUDE.md` sind unverändert.
+
+- **Papiere:** `docs/planning/31-live-tv/README.md` (Konzept, Fassung 2, 22 Abschnitte,
+  Anforderungen `K31-F`, `K31-N`, `K31-S` mit Abnahme), `pruefung.md` (unabhängige Prüfung durch
+  Kritiker, zweiten Architekten und Sicherheitsprüfer und was daraus folgte),
+  `auftrag-2026-12-10.md` (Marcos Auftrag im Wortlaut), ADR 0059 (Status «vorgeschlagen»).
+- **Weg dahin:** Recherche an Standards, Dokumentation und Quelltext freier Software, Vergleich von
+  sechs Architekturen, Konzept, drei unabhängige Prüfungen, eine Überarbeitung. Nach Marcos Verbot
+  **nichts gemessen, nichts ausprobiert, kein Prototyp, kein Zugriff auf produktiv, test oder dev**;
+  alle Zeiten sind Schätzungen oder Ziele und so gekennzeichnet.
+- **Kern:** ein Empfang je Sender im Server, MPEG-TS wie empfangen in einem Ring im Arbeitsspeicher,
+  Android über einen langen HTTP-Abruf, Browser über Segmente mit dem vorhandenen hls.js,
+  Multicast über einen Begleiter im Host-Netz, Pause nur im Gerät.
+- **Offen für Marco** (Konzept, Abschnitt 21): Multicast-Empfang (21.1), Browser-Weg und Länge der
+  Pause im Browser (21.2), Bild-Umwandlung für Browser (21.3), «Nur im Heimnetz» (21.4),
+  Fernsehen im Testbetrieb (21.5).
+- **Nächster Schritt:** Marcos Freigabe oder Einwände. Erst danach Frage im Entscheidungsprotokoll,
+  Ausnahme in Regel 11, Spec und Plan, ADR 0059 auf «angenommen», dann Paket 1 des
+  Entwicklungsplans (Abschnitt 20).
+- **Lokal noch vorhanden, nicht im Repository:** die Arbeitszweige und Worktrees des verworfenen
+  Konzepts 30 und seine Mess- und Rechercheunterlagen. Sie waren keine Grundlage; gelöscht wird
+  auf Marcos Wort.
+
 ## Live-TV: Konzept 30 verworfen, Altlasten entfernt (10. Dezember 2026)
 
 Zweig `claude/fernsehen-neustart`. Marcos Auftrag vom 10. Dezember 2026: Live-TV beginnt noch einmal

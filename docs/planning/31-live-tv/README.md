@@ -1,0 +1,1444 @@
+# Konzept 31: Live-TV («Fernsehen»), Neukonzeption
+
+Stand: 10. Dezember 2026, Fassung 2 (Entwurf nach unabhängiger Prüfung, wartet auf Marcos Freigabe). Grundlage ist allein Marcos Auftrag
+vom 10. Dezember 2026 ([auftrag-2026-12-10.md](auftrag-2026-12-10.md)). Die früheren Live-TV-Konzepte 28 und 30
+und ihre Entscheide sind aufgehoben und waren keine Vorlage (zur Frage, wie weit das gelungen ist, siehe die
+Prüfung, Teil «Altlasten»). Die unabhängige Prüfung und was aus ihr folgte, steht in
+[pruefung.md](pruefung.md), der Architekturentscheid in [ADR 0059](../../adr/0059-live-tv-ein-empfang-im-server.md)
+(Status «vorgeschlagen»).
+
+**Gebaut wird nichts, bevor Marco dieses Konzept ausdrücklich freigibt.** Bis dahin bleibt Live-TV ein Nicht-Ziel
+(CLAUDE.md, Regel 11).
+
+Motto: **Einfach. Schnell. Stabil. Ohne Schnickschnack.** Rangfolge bei Zielkonflikten: (1) Senderstart und
+Senderwechsel, (2) Stabilität, (3) Einfachheit, (4) Ressourcen, (5) weitere Funktionen.
+
+## Wie dieses Dokument zu lesen ist
+
+Jede Aussage trägt, wo es zählt, eine Kennzeichnung:
+
+| Zeichen | Bedeutung |
+|---|---|
+| **[M]** | Verbindliche Anforderung aus Marcos Auftrag |
+| **[E]** | Technische Empfehlung dieses Konzepts (von Marco mit der Freigabe zu bestätigen) |
+| **[D]** | Extern dokumentierte Eigenschaft (Norm, Herstellerdokumentation, Quellcode); Quelle in Abschnitt 22 |
+| **[A]** | Technische Annahme, nicht praktisch geprüft |
+| **[O]** | Offene Produktentscheidung, siehe Abschnitt 21 |
+| **[Z]** | Leistungsziel, nicht gemessen und nicht zugesichert |
+
+**In diesem Konzept steht kein einziger eigener Messwert.** Der Auftrag verbietet Messungen, Prototypen und
+Versuche in der Konzeptphase. Jede Zeitangabe ist eine Schätzung aus Dokumentation und Rechnung ([A] oder [Z])
+oder ein Wert aus einer genannten fremden Quelle ([D]).
+
+Anforderungen tragen neue Nummern mit dem Vorsatz `K31-` (`K31-F` Funktion, `K31-N` nichtfunktional, `K31-S`
+Sicherheit). Sie haben keinen Bezug zu den Nummern früherer Konzepte (`LTV-…`, `NF-…`).
+
+Begriffe: **Quelle** = eine Senderliste, ein Xtream-Zugang oder eine einzelne Strom-Adresse. **Sender** = ein
+Eintrag daraus. **Empfang** = die eine Verbindung des Servers zu einem Sender (bei Multicast die Mitgliedschaft in
+der Gruppe). **Empfangsplatz** = ein gleichzeitig erlaubter Empfang eines Zugangs (5.6). **Warm** = der Server empfängt
+den Sender schon. **Kalt** = der Empfang muss erst aufgebaut werden. **Einstiegspunkt** = eine Stelle im Strom, ab
+der ein Decoder ohne Vorwissen ein Bild zeigen kann (Random Access Point, RAP).
+
+## 1. Ziele und Nicht-Ziele
+
+### 1.1 Ziele
+
+1. Fernsehen fühlt sich an wie ein Fernseher: Ein Tastendruck, und der neue Sender läuft. [M]
+2. Alle Quellenarten des Auftrags laufen über **einen** Weg durch den Server: M3U (Datei, Adresse), einzelne
+   Adresse, Xtream, Multicast über UDP und RTP, HTTP, HTTPS, HLS. [M]
+3. Jeder Sender ist auf allen drei Clients (Web-App, Android-Handy-App, Android-TV-App) im Heimnetz und ausserhalb
+   schaubar, auch Multicast-Sender, ohne dass das Gerät Multicast braucht. [M]
+4. Pause, Fortsetzen und «zurück zu Live» mit Speicher allein im Gerät. [M]
+5. Programmführer mit sicherer automatischer und mit händischer Zuordnung. [M]
+6. Das Recht «Fernsehen» je Konto und Profil, im Server durchgesetzt. [M]
+7. Eine Verwaltung, in der eine Senderliste in wenigen Schritten zum ersten Bild führt. [M]
+
+### 1.2 Nicht-Ziele
+
+Aus dem Auftrag, Abschnitt 21 [M]: Aufnahmen, DVR, Aufnahmeplanung, Serienaufnahmen, Timeshift im Server,
+Catch-up, Xtream-VOD und Xtream-Bibliotheken, eigenes VPN, Cluster, externe Transcoding-Knoten, zusätzliche
+Dienste, Enterprise-Funktionen, KI-Empfehlungen und KI-Vorhersagen, Analyseplattform, Werbung, DRM-Umgehung.
+Nichts davon wird vorbereitet: keine Tabellen, Schnittstellen oder Module auf Vorrat.
+
+Zusätzlich lässt dieses Konzept bewusst weg [E]: Vorschau beim Blättern, Bild-in-Bild, Mini-Player, Spulen im
+Pause-Speicher, Erinnerungen, Suche im Programm, Sendergruppen je Profil, Altersfreigaben je Sendung,
+Ersatzquelle je Sender, Hochladen eigener Logos, eine anpassbare Bitrate je Zuschauer, weitere Clients (Apple TV,
+iOS-App, webOS, Tizen), Protokolle RTSP, RTMP, SRT und MMS, verschlüsselte Ströme jeder Art, HLS mit getrennter
+Tonspur.
+
+## 2. Funktionale Anforderungen
+
+Spalte «Herkunft»: Abschnitt des Auftrags oder [E]. Jede Zeile ist nach dem Bau mit einem kurzen automatischen
+Test oder einer Handprüfung an einer nachgestellten Quelle belegbar (Abschnitt 18).
+
+### 2.1 Quellen
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-01 | Eine Quelle entsteht aus **einem** Feld «Adresse oder Datei» (für Xtream zusätzlich drei Felder, K31-F-05). Der Server erkennt die Art selbst: M3U-Senderliste, Xtream-Zugang, einzelner Strom (HTTP/HTTPS als MPEG-TS, HLS, UDP- oder RTP-Multicast), Programmdatei. | Je Art eine nachgestellte Quelle: richtige Art, Ergebnis in einem Satz **vor** dem Speichern. Eine HLS-Playlist wird nie als Senderliste gelesen, eine Senderliste nie als Strom. Eine Webseite, RTSP oder eine XMLTV-Datei ergeben je einen eigenen klaren Fehlertext. | M 6, 12 |
+| K31-F-02 | Aus der Liste übernommen: Name, Logo, Gruppe, Nummer, EPG-Kennung, EPG-Adresse, Strom-Adresse, Zugangsparameter (z. B. `user-agent`, `http-referrer`). | Testliste mit allen Attributen: jedes Feld steht beim Sender. Fehlende Attribute brechen nichts ab. | M 12 |
+| K31-F-03 | Aktualisieren von Hand und nach Zeitplan. Eigener Name, Nummer, Gruppe, Ein/Aus, Bereithalten, Favoriten und EPG-Zuordnung bleiben erhalten. | Liste mit geänderter Reihenfolge, geänderten Adressen und umbenannten Sendern: Die eigenen Angaben stehen danach unverändert beim selben Sender. | M 12 |
+| K31-F-04 | Eine leere, fehlerhafte oder stark geschrumpfte Antwort ersetzt den Bestand nie. | Leere Antwort, HTML statt Liste, abgeschnittene Liste, Liste mit weniger als der Hälfte der Sender: alter Stand bleibt, die Übersicht meldet ein Problem, «Trotzdem übernehmen» gibt es nur von Hand. | M 12 |
+| K31-F-05 | Xtream: Einrichtung mit den drei Feldern Server, Benutzer, Passwort. Eine Xtream-M3U-Adresse (`get.php?username=…&password=…`) wird erkannt und als Xtream-Zugang vorgeschlagen. | Drei Felder ausfüllen: Zugang geprüft, Sender geladen. Adresse einfügen: Vorschlag «Xtream-Zugang erkannt», Felder vorausgefüllt. Nach dem Speichern steht die Adresse mit Zugangsdaten nirgends im Klartext (K31-S-01). | M 13 |
+| K31-F-06 | Xtream liefert: Anmeldung, Live-Kategorien, Live-Sender, Namen, Logos, Programmdaten, Zustand des Zugangs, Ablaufdatum, erlaubte Verbindungen, soweit der Anbieter sie meldet. Nur Live. | Nachgestellter Anbieter: Werte stehen in der Verwaltung. Fehlen Felder, steht «unbekannt», nichts bricht ab. VOD- und Serien-Endpunkte ruft der Server nie auf. | M 13 |
+| K31-F-07 | Xtream verträgt abweichende Anbieter: Zahl als Text, `null`, Liste als Objekt, Base64 in Texten, fehlende Felder, HTML-Fehlerseiten. | Tabellentest mit den Abweichungen aus Abschnitt 10.2: jede ergibt entweder den richtigen Wert oder einen benannten Fehler, nie einen Absturz und nie halbe Daten. | M 13 |
+| K31-F-08 | Die Zahl gleichzeitiger Empfänge je Zugang («Empfangsplätze») wird **nie** überschritten: nicht durch Bereithalten, nicht durch schnelles Zappen, nicht durch Prüfläufe, nicht durch zwei Quellen desselben Zugangs, nicht nach einem Neustart. | Nachgestellter Anbieter zählt offene Verbindungen: bei jeder Folge aus Zappen, Bereithalten, Abgleich, «Sender prüfen», Neustart und zwei Quellen desselben Zugangs bleibt die Zahl ≤ Grenze. | M 9, 13 |
+
+### 2.2 Wiedergabe
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-10 | Jeder eingeschaltete Sender ist in Web-App, Handy-App und TV-App abspielbar, im Heimnetz und ausserhalb, über dieselbe Adresse des Servers und die bestehende Anmeldung. | Je Client ein Sender je Quellenart. Ausserhalb: derselbe Aufruf über die öffentliche Adresse der Installation. | M 6 |
+| K31-F-11 | Multicast-Sender erreichen Geräte, die selbst kein Multicast empfangen können. Der Server empfängt, das Gerät bekommt HTTP. | Gerät in anderem Netz als die Quelle spielt einen Multicast-Sender. Am Gerät ist keine Multicast-Einstellung nötig. | M 10 |
+| K31-F-12 | Schauen mehrere denselben Sender, gibt es **einen** Empfang. | Zwei und fünf Zuschauer desselben Senders: beim nachgestellten Anbieter ist genau eine Verbindung offen. | M 9, 13 |
+| K31-F-13 | Senderwechsel ohne Zwischenschritt: vor, zurück, Direktwahl, Liste, Programmführer. Der zuletzt gewählte Sender gewinnt, alles davor wird beendet. | 10 Wechsel in 2 s: am Ende läuft der letzte Sender, im Server bleibt kein Zuschauer und kein Hilfsprozess der übersprungenen Sender zurück, die Empfangsplätze stimmen. | M 7, 16 |
+| K31-F-14 | Pause, Fortsetzen, «Live». Der Speicher liegt nur im Gerät. Der Server legt für eine Pause nichts an. | Pause und Fortsetzen (Android: Test des Pause-Speichers mit Uhr-Attrappe über 5 min Stromzeit): Bild läuft an der Pausenstelle weiter. «Live»: Bild springt an die Sendekante. Während der Pause entsteht im Server keine Datei, und sein Speicher je Zuschauer wächst nicht. Dauer je Plattform nach Abschnitt 12. | M 15 |
+| K31-F-15 | Der Server liefert einem Gerät nur eine Form, die es abspielen kann: das Original, eine Fassung mit umgewandeltem Ton, oder die klare Meldung «Dieser Sender kann hier nicht abgespielt werden». | Gerät ohne AC-3: Sender mit AC-3 läuft mit Ton. Browser und Sender mit MPEG-2-Bild: Meldung statt schwarzem Bild (siehe [O] 21.3). | M 17 |
+| K31-F-16 | Nach einer Störung erholt sich die Wiedergabe selbst, mit begrenzten Versuchen. Danach steht eine Meldung mit Ursache und «Nochmals». | Mit Uhr-Attrappe: Quelle 5 s weg, Bild kommt ohne Eingriff zurück. Quelle 2 min weg: nach der Versuchsfolge aus 5.7 Meldung; ohne Zuschauer nur der ruhige Versuch für bereitgehaltene Sender. | M 16 |
+
+### 2.3 Bereithalten
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-20 | Der Administrator legt je Sender fest, ob der Server ihn dauernd empfängt («Bereithalten»). | Schalter an: Sender ist warm, ohne dass jemand schaut. Der Wechsel dorthin startet aus dem Startpuffer. | M 9 |
+| K31-F-21 | Zuschauer gehen vor. Braucht ein Zuschauer einen Empfangsplatz, weicht zuerst ein nachlaufender, dann ein bereitgehaltener Sender. Ein Sender mit Zuschauern weicht nie. | Zugang mit 3 Plätzen, 2 bereitgehaltene Sender, ein Zuschauer auf einem dritten; ein zweiter Zuschauer wählt einen vierten: Ein bereitgehaltener endet, der zweite Zuschauer sieht sein Bild, der erste bleibt ungestört. | M 9, 13 |
+| K31-F-22 | Auf Geräte geht nur der gewählte Sender. Kein Client lädt Sender im Voraus. | Zähler im Server beim Zappen eines Players: nie mehr als ein Abruf dieses Players gleichzeitig offen (beim Wechsel kurz der endende und der neue). | M 9 |
+| K31-F-23 | Verlässt der letzte Zuschauer einen Sender, bleibt der Empfang kurz bestehen (Nachlauf). | Hin- und Herschalten zwischen zwei Sendern: Der zweite Wechsel zurück ist warm. | E |
+| K31-F-24 | Für Multicast-Quellen hält der Server zusätzlich den vorherigen und den nächsten Sender der Liste des Zuschauers warm. | Zuschauer auf Sender 5 einer Multicast-Quelle: 4 und 6 sind sofort warm. Zugänge mit Limit: nie. | E |
+
+### 2.4 Netz
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-30 | Empfang von Multicast über UDP und über RTP, mit und ohne feste Quelladresse (SSM), auf einer bestimmten Netzwerkschnittstelle. | Nachgestellte Sender `udp://@gruppe:port`, `rtp://@gruppe:port`, `udp://quelle@gruppe:port`: je gültiges TS mit Einstiegspunkt beim Zuschauer. | M 10 |
+| K31-F-31 | Braucht eine Quelle Zugriffe, die der Schutz des Servers sonst sperrt (Multicast-Gruppen, Adressen im Heimnetz), zeigt die Verwaltung **einen gebündelten Vorschlag je Quelle** mit «Freigeben», «Ablehnen», «Details». | Liste mit 300 Multicast-Sendern: ein Vorschlag, ein Klick. Ohne Freigabe öffnet der Server keinen dieser Zugriffe. | M 11 |
+| K31-F-32 | Eine Freigabe gilt genau für die Ziele dieser Quelle (8.4) und nur für Fernsehen. Vorhandene passende Freigaben gelten weiter. Jede Freigabe ist widerrufbar. | Aktualisierte Liste mit 3 neuen Gruppen: Vorschlag nur für die 3 neuen. Widerruf: die betroffenen Sender enden sofort. | M 11 |
+| K31-F-33 | Der Server erkennt, wenn Multicast nicht ankommt, und nennt die wahrscheinlichen Ursachen in Alltagsworten. Router, Firewall und Host ändert er nie. | Gruppe ohne Daten: Meldung nach 5 s mit Hinweisen (Netz des Containers, IGMP, Schnittstelle). Kein Befehl an fremde Geräte im Code. | M 10, 11 |
+
+### 2.5 Programmführer
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-40 | Programmdaten aus XMLTV: eigene Adresse, Verweis in der M3U-Liste, `xmltv.php` eines Xtream-Zugangs. Abruf nach Zeitplan im Hintergrund. | Je Herkunft eine Testdatei (auch gzip): Sendungen stehen bei den Sendern. | M 14 |
+| K31-F-41 | Automatisch zugeordnet wird nur, was eindeutig ist. Alles andere ist ein Vorschlag, den der Administrator bestätigt, ändert oder verwirft. | Testsatz mit gleichen Namen, «+1»-Sendern, HD/SD-Paaren: keine falsche automatische Zuordnung. | M 14 |
+| K31-F-42 | Händische und bestätigte Zuordnungen überleben jeden Abgleich. | Abgleich nach händischer Zuordnung: unverändert. | M 14 |
+| K31-F-43 | Anzeige: laufende und nächste Sendung, Beginn, Ende, Beschreibung, einfaches Raster. Zeiten in der Zeitzone des Geräts, richtig über die Zeitumstellung. | Testdaten über die Umstellung Ende März und Ende Oktober: keine Lücke, keine Verschiebung um eine Stunde. | M 14 |
+| K31-F-44 | Ein Sender ohne Programmdaten ist abspielbar. Beim Senderwechsel wird nie beim Anbieter nach Programmdaten gefragt. | Sender ohne Zuordnung spielt. Beim Zappen geht kein Aufruf an eine Programmquelle. | M 14 |
+
+### 2.6 Bedienung und Rechte
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-F-50 | Zuschauer haben in allen drei Clients: Senderliste, Gruppen, Vollbild, vor/zurück, Jetzt/Danach, Programmführer, Pause, Fortsetzen, Live. Keine Bestätigung, kein Dialog, keine Animation beim Wechsel. | Je Client die Schrittzahlen aus Abschnitt 11.5. Tastaturtest je Web-Seite, Oberflächentest je Handy-Seite (Regel 8). | M 18 |
+| K31-F-51 | Die TV-App ist mit Steuerkreuz, OK und Zurück vollständig bedienbar. Kanal-, Ziffern-, Info- und Guide-Tasten sind Abkürzungen. | Jede Funktion ohne Sondertaste erreichbar. | M 18 |
+| K31-F-52 | Favoriten je Profil: ein Stern je Sender, eine Gruppe «Favoriten». | Stern setzen: Sender steht in «Favoriten» dieses Profils, nicht bei anderen. | E (M 18 prüft) |
+| K31-F-53 | Verwaltung im Web: Quellen hinzufügen, bearbeiten, aktualisieren, entfernen; Freigaben; Sender; Programmdaten zuordnen; Bereithalten; Probleme mit Ursache. | Von der M3U-Adresse bis zum ersten Bild höchstens 4 Handlungen, mit einer Netzwerkfreigabe 5 (Abschnitt 11.6). | M 12, 18 |
+| K31-F-60 | Das Recht «Fernsehen» hat zwei Stufen: Der Administrator gibt es je Konto frei, das Hauptprofil schaltet es je Profil, auch für ein Kinderprofil (Abschnitt 14). | Kinderprofil mit eingeschaltetem Recht schaut. Kinderprofil ohne Recht: kein Eintrag in der Navigation; jeder Aufruf von Senderliste, Programmführer, Logo und Strom antwortet 404. | M 19 |
+| K31-F-61 | Die bestehenden Grenzen des Profils gelten: tägliche Schauzeit und gleichzeitige Ströme. | Schauzeit aufgebraucht: Fernsehen endet mit dem vorhandenen Text. | M 19 |
+
+## 3. Nichtfunktionale Anforderungen
+
+| ID | Anforderung | Abnahme | Herkunft |
+|---|---|---|---|
+| K31-N-01 | Senderwechsel: Ziele aus Abschnitt 17. Bis zu einer von Marco beauftragten Messung sind es Ziele, keine Grenzwerte. | Abschnitt 17 nennt Ziele und spätere Kennzahlen. Gemessen wird erst, wenn Marco es beauftragt; der Bau enthält kein Messwerkzeug. | Z, M 23 |
+| K31-N-02 | Der Server fügt beim warmen Wechsel keine Wartezeit hinzu: kein Prozessstart, keine Anfrage an den Anbieter, kein Warten auf einen Einstiegspunkt, kein Datenbankzugriff im Datenweg. | Test am Kern: Die Anfrage auf einen warmen Sender bekommt die ersten Bytes aus dem Speicher, ohne dass Empfang, Datenbank oder ein Prozess berührt werden (gezählt mit Attrappen). | M 7 |
+| K31-N-03 | Dauerbetrieb über Stunden ohne wachsenden Speicher: Jeder Puffer hat eine feste Obergrenze, jede Warteschlange eine feste Länge. | Durchsicht und Test: Jeder Puffer des Kerns hat eine benannte Grenze; ein Test schreibt weit mehr als die Grenze und prüft die Grösse. | M 16 |
+| K31-N-04 | Ein langsamer oder hängender Zuschauer bremst weder den Empfang noch andere Zuschauer. | Test: ein Zuschauer liest nicht; die anderen bekommen jedes Paket ohne Verzug; der hängende wird nach der Frist getrennt. | M 16 |
+| K31-N-05 | Keine endlosen Wiederverbindungen, weder im Server noch im Client. Nach einer abgelehnten Anmeldung gar kein neuer Versuch. | Test mit Uhr-Attrappe: Folge der Versuche wie in Abschnitt 5.7, danach Ruhe. | M 16 |
+| K31-N-06 | Wer nichts mehr braucht, gibt es frei: Zuschauer weg, Wechsel, Abbruch, Fehler. Empfang, Hilfsprozess und Verbindung enden innerhalb der Nachlaufzeit. | Test: nach jedem dieser Fälle sind Zähler für Zuschauer, Empfänge und Prozesse wieder auf dem erwarteten Stand. | M 16 |
+| K31-N-07 | Programmdaten laden, speichern und zuordnen berührt den Datenweg der Ströme nicht. | Der Datenweg greift nie auf die Datenbank zu (K31-N-02); der Import schreibt in kleinen Transaktionen. | M 14 |
+| K31-N-08 | Ein Prozess, kein neuer Dienst, keine neue Datenbank. Fremdprozesse nur über das Paket `transcode` (Regel 3) und nur für Wandlungen, nie für den Empfang und nie mit Netzzugriff. | Durchsicht: `depguard` und `forbidigo` bleiben grün; die ffmpeg-Aufrufe für Fernsehen enthalten keine Adresse. | M 22 |
+| K31-N-09 | Andere Funktionen bleiben unberührt: Webradio, Abspielen, Transcoding-Plätze, Jobs. Ist Fernsehen nicht eingerichtet, läuft nichts davon. | Bestehende Tests grün; ohne Quelle startet der Server keinen Empfang, keinen Job-Lauf mit Wirkung und keinen Prozess. | M 4, 22 |
+| K31-N-10 | Rechenlast und Speicher sind begrenzt und einstellbar: Empfänge je Zugang, warme Sender ohne Zuschauer insgesamt, Wandlungen gleichzeitig. | Grenze erreicht: klare Meldung statt Überlast (Abschnitt 16). | M 9, 20 |
+
+Sicherheitsanforderungen (`K31-S`) stehen in Abschnitt 15.
+
+## 4. Technologie- und Architekturvergleich
+
+Schreibtischvergleich aus Normen, Herstellerdokumentation, Quellcode freier Projekte und veröffentlichten
+Erfahrungen. Nichts davon ist hier gemessen. Quellen `[Qn]` stehen in Abschnitt 22.
+
+### 4.1 Woraus eine Wechselzeit besteht
+
+Gemessen wird vom Tastendruck bis zum ersten richtig dargestellten Bild des neuen Senders [M].
+
+| Posten | Grösse | Wer bestimmt |
+|---|---|---|
+| Empfang öffnen | Multicast-Beitritt kurz, je nach Hausnetz [A]; HTTP-Anbieter mit TCP, TLS, Anmeldung und Weiterleitung 0,1 bis 0,8 s [A] | Netz, Anbieter |
+| Warten auf Programmtabellen (PAT, PMT) | Bruchteile einer Sekunde [A] | Quelle |
+| Warten auf den nächsten Einstiegspunkt | 0 bis eine Bildgruppe (GOP), im Mittel eine halbe. GOP im Fernsehen um 1 s, bei HEVC bis 5 s [D Q2] | Quelle |
+| Startpuffer des Players | VLC 1000 ms, Media3 1000 ms als Vorgabe [D Q3, Q4] | Player, einstellbar |
+| Decoder starten, erstes Bild | Zehntelsekunden, je nach Gerät [A] | Gerät |
+
+Folgerung [E]: Die drei ersten Posten verschwinden, wenn der Server den Sender **schon empfängt** und die letzten
+Sekunden mit den letzten Einstiegspunkten **im Arbeitsspeicher hält**. Der vierte schrumpft, wenn der Server dem
+Gerät den Anfang als Stoss schickt statt in Echtzeit. So arbeiten SRS (`gop_cache`), msd_lite (Vorpuffer) und
+die Schnellumschaltung nach RFC 6285 [D Q1, Q5, Q6]. Der Preis: Das Bild liegt um Bruchteile einer GOP hinter
+der Sendekante. Eine veröffentlichte Messreihe dazu haben wir nicht gefunden; die Zeitangaben bleiben [A].
+
+### 4.2 Untersuchte Techniken
+
+| Technik (Auftrag, Abschnitt 8) | Befund | Urteil |
+|---|---|---|
+| Gerät spielt die Quelle direkt | Kein Multicast im Browser und ausser Haus, Zugangsdaten im Gerät, kein geteilter Empfang, Anbieterlimit je Gerät | verworfen |
+| Weiterleitung über SlouchCat | Ein Empfang für alle, Rechte und Limits an einer Stelle, Multicast wird zu HTTP | **gewählt** |
+| Gemeinsamer Strom für mehrere Zuschauer | Ein Ring je Sender, jeder Zuschauer mit eigenem Lesezeiger; bewährtes Muster (TVHeadend, msd_lite, SRS) [D Q5, Q6] | **gewählt** |
+| MPEG-TS | Format fast aller IPTV-Quellen; trägt H.264, HEVC, MPEG-2, AAC, MP2, AC-3 ohne Umpacken; Media3 liest es [D Q13] | **gewählt** als inneres Format und als Endform für Android |
+| UDP und RTP bis zum Gerät | Nur im Heimnetz, nicht im Browser, WLAN-Multicast unzuverlässig | nur für den Empfang im Server |
+| HTTP, ein langer Abruf | Eine Anfrage, erste Bytes sofort abspielbar, läuft durch jeden Reverse Proxy mit abgeschalteter Pufferung [D Q19] | **gewählt** |
+| HLS zum Gerät | Robust, aber kalt eine GOP langsamer (ein Segment muss fertig sein), Abfragetakt je Segment | für den Browser **gewählt** (vorhandene Bibliothek); für Android nur Ausweichweg |
+| Low-Latency HLS | Verlangt Teilsegmente, Vorlade-Hinweise und blockierende Playlists; Rückstand laut Entwurf mindestens 2 bis 3 Teilsegmentdauern [D Q7]; viel Bau für keinen Gewinn beim Wechsel | verworfen |
+| WebRTC | Browser müssen nur Opus und G.711 können, B-Bilder sind nicht vorgesehen [D Q8]: Ton und oft Bild müssten immer neu kodiert werden. Gewinn wäre Latenz, nicht Wechselzeit | verworfen |
+| Umpacken (Remux) | Nötig für Browser (kein MPEG-TS in MSE von Chrome und Firefox [D Q9]) | **gewählt**, ein Prozess je Sender |
+| Transcoding | Ton: nötig, wo das Gerät MP2, AC-3 oder E-AC-3 nicht kann. Bild: nur für Browser bei MPEG-2, Zeilensprung, HEVC ohne Decoder | Ton **gewählt**; Bild [O] 21.3 |
+| Hardware-Dekodierung | Standard in Media3 (MediaCodec) und im Browser | genutzt, nichts zu bauen |
+| Player-Instanz wiederverwenden | Eine Instanz je Vollbild, beim Wechsel nur neues Medium | **gewählt** |
+| Decoder wiederverwenden | Media3 gibt Decoder im Vordergrundmodus nicht frei [D Q29]; ob ein Gerät ihn dann weiterbenutzt, hängt am Gerät [A] | eingestellt (11.2) |
+| Kurzer Startpuffer im Server | Kern der Lösung (4.1) | **gewählt**, hart begrenzt |
+| Sender vorladen | Macht aus kalt warm; im Server, nie im Gerät | **gewählt** (Abschnitt 7) |
+| Verbindungen wiederverwenden | HTTP/2 oder Keep-Alive zum Server; zum Anbieter bringt es nichts (ein Strom je Verbindung) | genutzt |
+
+### 4.3 Gesamtvarianten
+
+Annahmen der Rechnung [A]: Heimnetz, HD-Sender mit 8 Mbit/s, GOP 1 s. Die Zeiten sind Schätzungen aus den
+Posten in 4.1 und Abschnitt 6.
+
+| | **A: Warmer TS-Ring; Android langer Abruf, Browser kurze Segmente mit hls.js** | A2: wie A, Browser mit endlosem fMP4 und eigenem Lader | B: wie A2, Browser-Umpacken in Go | C: TS für alle, Browser mit mpegts.js | D: Kurz-HLS für alle Clients | E: ffmpeg je warmem Sender vor dem Ring |
+|---|---|---|---|---|---|---|
+| Wechsel warm, Android | 0,1–0,4 s | wie A | wie A | wie A | 0,2–0,5 s | wie A plus Verzug des Muxers |
+| Wechsel warm, Browser | 0,15–0,4 s, wenn die Wandlung läuft | etwa 0,1 s schneller | wie A2 | Browser packt selbst um | wie A | wie A |
+| Start kalt | Empfang + Einstiegspunkt; Browser zusätzlich ein fertiges Segment | Browser ein halbes Segment schneller | wie A2 | wie A | überall **plus eine GOP** | plus Prozessstart je Kaltstart |
+| Stabilität | Android: ein Abruf, Bruch = neuer Abruf. Browser: erprobte Bibliothek, die schon im Projekt ist | eigener Lader muss Pufferräumung, Kontingentfehler, Nahtstellen, Aufholen und iPhone selbst lösen | zwei Browser-Wege | Browser kann MP2, AC-3 nach DVB und MPEG-2 nicht (Beleg in 4.4) | sehr hoch | Prozess je warmem Sender |
+| Pause im Browser | kurz (Puffer des Browsers, [O] 21.2) | lang möglich (eigener Speicher) | wie A2 | – | kurz | wie A |
+| CPU | Durchreichen fast nichts; ffmpeg nur für geschaute Sender mit Wandlung | gleich | etwas weniger | Server wenig, Gerät mehr | wie A | Ton-Kodierung für jeden warmen Sender |
+| RAM je warmem Sender | etwa 8 MB | gleich | gleich | gleich | mehr (mindestens 4 GOP) | 40–80 MB |
+| Eigenbau | Paketleser, Ring, Verteilung | zusätzlich der Lader im Browser | zusätzlich ein fMP4-Muxer | Fremdbibliothek eines Einzelnen, Wandlung im Server trotzdem nötig | Segmentierer und Playlists für alle | hoch |
+| Lizenzen | ffmpeg als Prozess (GPL, schon im Image), Go-Bibliotheken MIT/BSD, hls.js Apache-2.0 (vorhanden) | gleich | MIT | Apache-2.0 | wie A | wie A |
+
+Früh verworfen: fertige Relais einbetten (MediaMTX, go2rtc, Dispatcharr, Threadfin: ein zweites System mit eigenen
+Rechten und eigener Konfiguration), libVLC als zweite Engine in den Apps (92,6 MB, LGPL-2.1, doppelte Pflege
+[D Q28]), ein Puffer je Zuschauer im Server (vom Auftrag verboten).
+
+**Empfehlung: Variante A** [E]. Für Android ist der lange Abruf aus dem warmen Ring der schnellste Weg, und er hat
+am wenigsten Teile. Für den Browser ist der Unterschied zwischen A und A2 klein (rund 0,1 s warm, ein halbes
+Segment kalt [A]); A nimmt dafür eine Bibliothek, die das Projekt schon für die Bibliothek benutzt, statt einen
+eigenen Lader zu bauen (Auftrag, Abschnitt 22). Der Preis von A ist eine kurze Pause im Browser. Weil das eine
+Pflichtfunktion berührt, entscheidet Marco: [O] 21.2. D bleibt der beschriebene Ausweichweg für Android, falls
+Quellen im Betrieb häufig brechen.
+
+### 4.4 Bibliotheken und vorhandene Bausteine
+
+| Baustein | Bibliothek | Stand, Lizenz | Urteil |
+|---|---|---|---|
+| Codec-Köpfe lesen (H.264, HEVC, MPEG-2) | `bluenviron/mediacommon` | v2.10.1, MIT, vom Autor von MediaMTX gepflegt | **neu** im Server. Sie bringt `go-astits` als Abhängigkeit mit [D Q34]; ob der Paketleser dessen Tabellenleser nutzt oder die zwei Tabellen (PAT, PMT) selbst liest, entscheidet der Bau |
+| HLS-Playlists lesen | `bluenviron/gohlslib`, nur `pkg/playlist` | v2.4.9, MIT | **neu** im Server |
+| Multicast-Beitritt | `golang.org/x/net/ipv4` | Go-Projekt, BSD | **neu** (Begleiter) [D Q17] |
+| XMLTV | Go `encoding/xml` | Standardbibliothek | vorhanden [D Q22] |
+| Ton wandeln, für den Browser umpacken | jellyfin-ffmpeg 7.1.4 als Prozess | GPL, schon im Image | vorhanden |
+| Android | Media3 1.11.1 (`TsExtractor`) | Apache-2.0 | vorhanden; keine zweite Engine |
+| Browser | hls.js 1.7.3 | Apache-2.0 | vorhanden; spielt heute die Bibliothek |
+| nicht genommen | mpegts.js 1.8.2 (Einzelprojekt; laut eigener Anleitung ohne MPEG-2-Bild, und der Zweig für AC-3 nach DVB ist im Quelltext auskommentiert [D Q10, am 10.12.2026 nachgelesen]); pion (der RTP-Kopf sind 12 Byte); Media3-FFmpeg-Erweiterung (NDK-Bau oder GPL-3.0-Artefakt, an die Media3-Fassung gebunden [D Q28]) | | |
+
+**Vorbild Webradio.** Das Radio hat im selben Server schon ein Relais je Sender für alle Hörer, Generationen bei
+Stromwechsel, Wiederverbinden mit wachsendem Abstand, einen HLS-Quellenleser hinter `netguard`, einen
+ffmpeg-Packager über Pipes, eine Logo-Kette und die Anrechnung auf die Tagesgrenze (`internal/radio`). Fernsehen
+übernimmt diese **Muster** und die gemeinsamen Pakete (`netguard`, `secrets`, `transcode`, `jobs`). Den Code des
+Radios fasst es nicht an und teilt ihn nicht [M 4]: Ton-Rahmen und TS-Pakete sind verschiedene Daten, und das Radio
+führt einen Zeitversatz im Server, den Fernsehen nicht haben darf.
+
+Eigenbau bleibt klein und ist kein Streaming-Stack: ein Paketleser für MPEG-TS (feste 188-Byte-Pakete, kein
+Demuxer, kein Muxer) und der Ring. Es entsteht kein eigener Decoder, kein eigenes Protokoll und kein eigener
+Player.
+
+## 5. Empfohlene Architektur
+
+### 5.1 Überblick
+
+```
+Quelle                  Server (ein Prozess)                                        Gerät
+──────                  ────────────────────                                        ─────
+Multicast (Socket vom ─┐
+  Begleiter)           │
+HTTP / Xtream ─────────┼─► Empfänger ─► Paketprüfer ─► TS-Ring ─┬─► «Original»: TS, ein langer Abruf ──► Android TV, Handy
+HLS ───────────────────┘   (einer je     (Einstiegs-   (RAM,    │
+                            Sender)       punkte)      ~8 s)    └─► ffmpeg (nur Pipes, einer je Sender, nur bei Bedarf)
+                                                                      ├─► TS mit AAC, zweiter Ring ─► langer Abruf ─► Android ohne Tondecoder
+                                                                      └─► fMP4-Segmente (Fenster) ──► hls.js ───────► Browser
+```
+
+Ein Sender, ein Empfang, ein Ring. Ein Android-Zuschauer ist **ein langer HTTP-Abruf** mit der normalen Anmeldung;
+ein Senderwechsel ist: alten Abruf schliessen, neuen öffnen. Der Browser holt kurze Segmente mit dem vorhandenen
+hls.js. Es gibt keine Wiedergabesitzung und kein Token.
+
+### 5.2 Bausteine im Server
+
+| Paket | Aufgabe |
+|---|---|
+| `internal/live` | Der Dienst: je Sender ein Verteiler mit Ring, Zuschauer, Regel fürs Bereithalten, Empfangsplätze, Freigabeliste, Rechteprüfung, Strom-Endpunkte (`http.Handler`, Regel 6), Verwaltung. |
+| `internal/live/ts` | Paketprüfer: 188-Byte-Raster, Programmtabellen, Einstiegspunkte, Bruch-Erkennung, Erkennen verschlüsselter Pakete. Kein Demuxer. |
+| `internal/live/source` | Empfänger (HTTP-TS, HLS, Multicast), M3U-Leser, Xtream-Client, Erkennung der Eingabe. |
+| `internal/live/epg` | XMLTV-Leser und Zuordnung. |
+| `internal/transcode` | Zwei neue ffmpeg-Aufrufe, beide nur mit Pipes (Regel 3): «Kompatibel» (TS hinein; TS mit AAC und fMP4 hinaus) und «HLS-fMP4 → TS». |
+| `internal/netguard` | Ein Zusatz: ein Wähler, der vor dem Ablehnen einer lokalen Adresse eine Freigabeprüfung des Aufrufers fragt. Das Verhalten für alle heutigen Aufrufer bleibt. |
+| `cmd/slouchcat`, Unterbefehl `multicast` | Der Begleiter für den Multicast-Empfang (Abschnitt 8). |
+| `internal/jobs` | Zwei Aufträge: Quellen abgleichen, Programmdaten laden. |
+
+Neue Dienste, Datenbanken oder Ports gibt es nicht [M 22]. Der Begleiter ist derselbe Server-Binärcode im selben
+Image und hört nur auf einem Unix-Socket. Die Abfragen von Fernsehen betreffen keine Titel (`items`); sie liegen wie
+die des Radios ausserhalb von `queries/scoped/` (Regel 2 bleibt unberührt).
+
+### 5.3 Empfang
+
+- **HTTP und Xtream:** `http.Client` mit dem Wähler von `netguard` und den Freigaben der Quelle, je Quelle ein
+  eigener Transport (K31-S-12). Die ersten Bytes müssen MPEG-TS sein (dreimal `0x47` im 188er-Raster), sonst bricht
+  der Empfang ab: Es fliesst nie beliebiger Inhalt durch. Kommen 10 s keine Daten, gilt der Empfang als gebrochen.
+- **HLS-Quellen:** Der Server ist hier der Client. Er liest die Playlist, nimmt die beste Variante und beginnt
+  **drei Zieldauern vor dem Ende**, wie es RFC 8216 für Clients verlangt [D Q7]; danach lädt er Segment für
+  Segment, frühestens im Takt der halben Zieldauer. TS-Segmente gehen unverändert in den Prüfer. fMP4-Segmente
+  laufen durch einen ffmpeg-Prozess, der nur umpackt. Der Startpunkt eines Zuschauers liegt bei HLS-Quellen
+  mindestens eine Zieldauer zurück (Regel in 5.4), sonst stünde das Bild bei jedem Segmentwechsel. HLS-Quellen bleiben
+  damit von Natur aus träger und weiter hinter Live [A]. Varianten mit getrennter Tonspur (`EXT-X-MEDIA` mit
+  `TYPE=AUDIO`) unterstützt die erste Fassung nicht; der Sender bekommt den Grund «Ton getrennt, nicht unterstützt».
+- **Multicast (UDP, RTP):** Der Begleiter tritt der Gruppe bei und reicht den Socket an den Server (8.2). Der
+  Server liest selbst, entfernt den RTP-Kopf und zählt Lücken.
+- ffmpeg öffnet **nie** eine Adresse. Alles Netz liegt in Go und damit unter `netguard` (K31-S-02).
+
+### 5.4 Der Ring
+
+- Ein fester Speicher je warmem Sender, bemessen nach der Bitrate: etwa 8 s, höchstens 32 MB [E]. Die Obergrenze
+  geht vor; passt bei sehr langer GOP nur ein Einstiegspunkt hinein, bleibt dieser eine. Der Ring ist der «kurze,
+  gemeinsame, technische Startpuffer» des Auftrags und nichts darüber hinaus: Niemand kann daraus zurückspulen, er
+  gehört keinem Zuschauer, er liegt nie auf der Platte.
+- **Einstiegspunkte** sucht der Paketprüfer nur auf der Bild-PID und über Paketgrenzen hinweg: H.264 ein IDR-Bild,
+  oder ein I-Bild mit Wiedereinstiegs-Hinweis (Recovery-Point-SEI), hilfsweise ein I-Bild allein; HEVC ein
+  IRAP-Bild; MPEG-2 ein Sequenzkopf mit I-Bild. Ein wiederholter Parametersatz allein ist **kein** Einstiegspunkt.
+  Das Bit `random_access_indicator` ist nur ein Hinweis [E, aus der Prüfung]. Die Verwaltung zählt je Sender die
+  Einstiege ohne IDR.
+- **Startpunkt eines Zuschauers:** der jüngste Einstiegspunkt, hinter dem schon so viel Strom liegt, wie der Player
+  zum Loslaufen braucht: Startpuffer (300 ms, 11.2) plus 200 ms Spielraum, weil der Ton im Strom dem Bild oft
+  nachläuft [A]. Gerechnet wird in Stromzeit (PCR), nicht in Ankunftszeit. Erfüllt das kein Punkt im Ring, gilt der
+  älteste. Bei HLS-Quellen liegt der Startpunkt zusätzlich mindestens eine Zieldauer zurück (5.3). Der Wert folgt
+  also aus dem Startpuffer und ist eine Einstellung, kein Befund. Das erste Bild kostet
+  er nicht (es kommt vom Anfang des Stosses); er kostet Abstand zu Live.
+- Vor die Daten stellt der Server die Programmtabellen, damit das Gerät nicht auf sie warten muss. Trägt ein Strom
+  mehrere Programme, wählt der Server das erste mit einer Programmnummer ungleich 0 und reicht nur dessen PIDs
+  durch; die Tabellen schreibt er nicht um. Füllpakete lässt er weg.
+- **Verteilung:** Jeder Zuschauer hat einen eigenen Lesezeiger. Der Empfänger schreibt, ohne je auf einen
+  Zuschauer zu warten. Jeder Schreibvorgang zum Gerät hat eine Frist von der Länge des Rings (8 s): Wer so lange
+  nichts abnimmt, ist ohnehin aus dem Ring gefallen (`http.ResponseController` [D Q18]).
+- **Langsamer Zuschauer:** Überholt der Ring seinen Lesezeiger, beendet der Server dessen Abruf. Das Gerät ruft
+  neu ab und steht wieder an einem Einstiegspunkt. Das ist derselbe Weg wie beim Senderwechsel, also der am
+  meisten benutzte und geprüfte.
+- **Lebenszeichen:** Liefert die Quelle kurz nichts, schickt der Server jede Sekunde ein Füllpaket (gültiges TS,
+  kein Inhalt). So laufen weder die Lesefrist des Geräts noch die eines Reverse Proxys ab, während der Server neu
+  verbindet (5.7).
+
+### 5.5 Die Endformen
+
+| | Original | Kompatibel |
+|---|---|---|
+| Inhalt | MPEG-TS, wie empfangen (ein Programm, ohne Füllpakete) | Bild kopiert, Ton als AAC Stereo; in zwei Verpackungen aus **einer** Ton-Kodierung |
+| Verpackung | – | (a) MPEG-TS mit AAC, (b) fMP4 in Segmenten |
+| Entsteht durch | Kopie aus dem Ring | ein ffmpeg-Prozess **je Sender**, gespeist aus dem Ring |
+| Ausgeliefert als | langer Abruf | (a) langer Abruf aus einem zweiten Ring, mit denselben Regeln wie das Original; (b) Playlist und Segmente für hls.js |
+| Für | Android TV; Handys, die Bild- und Tonformat dekodieren | (a) Android-Geräte ohne passenden Tondecoder; (b) Browser |
+| Lebt | solange der Sender warm ist | vom ersten Zuschauer dieser Form bis zum Ende des Nachlaufs |
+
+Der Server entscheidet je Abruf, welche Form ein Gerät bekommt (Regel 12). Das Gerät meldet, was es dekodieren
+kann (Android: wie ADR 0041; Browser: `MediaSource.isTypeSupported`). Der Server kennt die Formate eines Senders
+aus dessen Programmtabellen, sobald er ihn einmal empfangen hat, und speichert sie.
+
+Einzelheiten zu «Kompatibel» [E]:
+
+- **Start:** ffmpeg bekommt den **ganzen** Ring ab dessen ältestem Einstiegspunkt, mit festem Eingangsformat
+  (`-f mpegts`) und knapp begrenzter Analyse. Den Rückstand arbeitet es schneller als in Echtzeit ab; nach
+  geschätzt 0,3 bis 0,8 s liegen die ersten Segmente vor [A]. Das ist der Zuschlag für den **ersten** Zuschauer
+  dieser Form; jeder weitere startet ohne ihn.
+- **Segmente (b):** je Bildgruppe eines, jedes beginnt mit einem Einstiegspunkt. Der Server hält den Kopf
+  (`init`) des laufenden Prozesses und ein Fenster der letzten sechs Segmente im Arbeitsspeicher und führt die
+  Playlist. Das Fenster ist ein Startpuffer wie der Ring, kein Zeitversatz: Es ist für alle gleich und reicht
+  wenige Sekunden zurück.
+- **Nachbarn:** Schaut ein Zuschauer die Form «Kompatibel» und sind seine Nachbarsender warm (7.2), startet die
+  Wandlung auch für diese, innerhalb der Grenze gleichzeitiger Wandlungen. So ist Blättern im Browser auf
+  Multicast-Quellen nicht bei jedem Schritt ein Prozessstart.
+- **Neue Generation** (5.7): Der Prozess startet neu; im Segmentfenster steht eine Nahtmarke
+  (`EXT-X-DISCONTINUITY`). Das zählt nicht als Absturz.
+- **Absturz:** Abrufe dieser Form enden; neu gestartet wird höchstens dreimal in einer Minute, danach meldet der
+  Sender «Wandlung gestört».
+- Die Wandlungen haben eine eigene Grenze (Vorgabe 4 gleichzeitig) und laufen mit niedriger Priorität. Sie
+  belegen keine Transcoding-Plätze der Bibliothek und verdrängen dort nichts; ist die Grenze erreicht, bekommt der
+  Zuschauer eine klare Meldung.
+
+Eine weitere Form mit neu kodiertem Bild (für Browser bei MPEG-2, Zeilensprung und HEVC ohne Decoder) ist [O] 21.3.
+
+### 5.6 Empfangsplätze
+
+- Empfangsplätze gehören einem **Zugang**, nicht einer Quelle: Quellen mit demselben Anbieter-Host und Benutzer
+  teilen einen Zähler von selbst, andere kann der Administrator zusammenlegen («teilt Plätze mit …»). Sonst sähe
+  der Anbieter zwei Verbindungen, wo SlouchCat je Quelle eine zählt.
+- Zahl der Plätze: Xtream der gemeldete Wert `max_connections`; der Administrator kann ihn senken, nicht erhöhen.
+  Andere HTTP- und HLS-Quellen: Eingabe des Administrators, Vorgabe 1. Multicast: Vorgabe 8, einstellbar; die
+  Grenze setzen dort Bandbreite und Arbeitsspeicher, kein Anbieter und auch nicht der Kern (dessen Grenze für
+  Mitgliedschaften zählt je Socket [D Q33], und jede Gruppe hat ihren eigenen).
+- Ein Platz ist belegt, **bevor** der Server die Verbindung öffnet, und frei, wenn sie geschlossen ist. Das gilt
+  für jeden Abruf einer Strom-Adresse: Zuschauer, Bereithalten, «Sender prüfen» und die Prüfung beim Hinzufügen.
+  Ist kein Platz frei, wartet eine Prüfung («Prüfen, sobald ein Platz frei ist»).
+- **Sperrzeit nach dem Schliessen:** Vorgabe 0. Weist ein Anbieter eine Verbindung wegen des Limits ab, obwohl der
+  Server einen Platz frei sah, bekommt der Zugang eine Sperrzeit (1 s, bei jeder weiteren Abweisung verdoppelt,
+  höchstens 30 s). Sie bleibt gespeichert, steht in der Verwaltung und ist dort änderbar. So kostet die Vorsicht
+  nur dort Zeit, wo ein Anbieter sie verlangt [E].
+- Bei Zugängen mit Limit läuft **ein** Verbindungsaufbau zugleich; Multicast-Beitritte laufen nebeneinander.
+  Zwischen verschiedenen Geräten gilt die Reihenfolge der Ankunft. «Der jüngste Wunsch gewinnt» gilt nur innerhalb
+  **eines** Players (6.4).
+- Kein freier Platz für einen Zuschauer: Es weicht ein Sender ohne Zuschauer (Abschnitt 7). Haben alle Zuschauer,
+  bekommt der neue die Antwort «Alle Empfangsplätze belegt» mit den Sendern, die gerade laufen und ohne neuen
+  Platz schaubar sind (nur Sender, keine Personen). Niemand wird verdrängt [E].
+- Nach einem Neustart des Servers öffnen bereitgehaltene Sender von Zugängen mit Limit erst nach 60 s und einzeln:
+  Hart getrennte Verbindungen zählt ein Anbieter eine Weile weiter [A].
+- Was der Server nicht sieht: Verbindungen anderer Programme mit demselben Zugang. Meldet Xtream `active_cons`,
+  zeigt die Übersicht den Wert als Hinweis.
+
+### 5.7 Störungen
+
+| Fall | Server | Gerät |
+|---|---|---|
+| Quelle liefert kurz nichts oder bricht ab | verbindet neu nach 0 / 0,5 / 1 / 2 / 5 / 10 s und schickt solange Lebenszeichen (5.4); danach Sender «gestört» und die Abrufe enden. Nächster Versuch auf Wunsch eines Zuschauers; für bereitgehaltene Sender ruhig alle 60 s | Standbild, nach 1 s Hinweis; ruft **nicht** neu ab, solange Lebenszeichen kommen |
+| Anmeldung abgelehnt, Zugang abgelaufen | **kein** neuer Versuch, auch nicht für bereitgehaltene Sender; Quelle «Anmeldung fehlgeschlagen» | Meldung |
+| Anbieter meldet Limit, obwohl der Server einen Platz frei sieht | Sperrzeit setzen (5.6), ein zweiter Versuch danach, dann Fehler | Meldung «Empfangsplätze belegt» |
+| Die Menge der Elementarströme ändert sich (andere PID oder anderes Format); die Stromzeit springt gegen die Wanduhr um mehr als 2 s vor oder 1 s zurück; die Quelle wurde neu verbunden | **neue Generation**: Alle Abrufe enden sauber, der Ring beginnt beim nächsten Einstiegspunkt neu | ruft sofort neu ab; das Bild kommt mit dem nächsten Einstiegspunkt, also kurz kalt |
+| Nur die Fassung der Programmtabelle ändert sich (Sprachkennung, Untertitel) | nichts | nichts |
+| Überlauf der Zeitstempel (alle rund 26,5 Stunden) | nichts; kein Sprung im Sinn der Regel | Media3 behandelt ihn selbst [D Q14] |
+| Paketverlust bei Multicast | reicht durch, zählt die Lücken für die Verwaltung | Decoder überbrückt |
+| Zuschauer zu langsam, WLAN bricht, Wechsel WLAN ↔ Mobilfunk | beendet den Abruf (5.4) | ruft neu ab: sofort, nach 0,5 s, 1 s, 2 s, dann alle 5 s; nach 60 s Meldung mit «Nochmals» |
+| Server startet neu | Bereitgehaltene Sender werden wieder warm (5.6) | ruft neu ab |
+
+Es gibt genau **einen** Erholungsweg: Abruf endet, Gerät ruft neu ab. Der Server führt keinen Zustand je
+Zuschauer über einen Abruf hinaus. Zeitstempel schreibt er nie um. Die Verwaltung zählt je Sender die Generationen
+je Stunde und meldet ab einer Schwelle «unruhige Quelle».
+
+Die Fristen sind aufeinander abgestimmt [E]: Lebenszeichen jede Sekunde; Lesefrist der Geräte 15 s; Schreibfrist
+des Servers 8 s; ein Reverse Proxy darf 60 s Stille erlauben (Vorgabe von nginx [D Q19]) und sieht nie mehr als 1 s. Caddy gibt
+Antworten ohne bekannte Länge sofort weiter [D Q32].
+
+### 5.8 Schnittstellen
+
+Vertrag `api/openapi.yaml`, alles additiv (Verträglichkeitsregel). JSON über den generierten Server, die Ströme
+als `http.Handler` (Regel 6).
+
+| Operation | Pfad | `x-visibility` | `x-clients` |
+|---|---|---|---|
+| Senderliste: Gruppen, Nummern, Jetzt/Danach, Favorit, Hinweis «knappe Quelle» | `GET /live/channels` | scoped | app, tv |
+| Programmführer für ein Zeitfenster | `GET /live/guide` | scoped | app, tv |
+| Favorit setzen, lösen | `PUT`, `DELETE /live/favorites/{channelId}` | scoped | app, tv |
+| Strom als langer Abruf (Original oder Kompatibel-TS). Parameter: Fähigkeiten des Geräts, bis zu zwei Nachbarsender; Kopf `X-Slouchcat-Player` (Zufallswert je Player) | `GET /live/channels/{channelId}/stream` | scoped | app, tv |
+| Strom in Segmenten für den Browser: Playlist, Kopf, Segment | `GET /live/channels/{channelId}/hls/…` | scoped | keine (nur Web-App) |
+| Senderlogo aus dem Zwischenspeicher des Servers | `GET /live/channels/{channelId}/logo` | scoped | app, tv |
+| Eingabe prüfen, ohne zu speichern | `POST /admin/live/sources/probe` | admin | – |
+| Quellen: anlegen, ändern, entfernen, abgleichen | `/admin/live/sources…` | admin | – |
+| Freigaben: Vorschläge, bestätigen, ablehnen, entziehen | `/admin/live/grants…` | admin | – |
+| Sender: Liste, ändern (auch mehrere), prüfen | `/admin/live/channels…` | admin | – |
+| Programmdaten: Zuordnungen, Vorschläge | `/admin/live/epg…` | admin | – |
+| Zustand: Empfänge, Zuschauer, Plätze, Probleme; einen Zuschauer beenden | `/admin/live/status…` | admin | – |
+| Recht | Felder `liveTv` in den vorhandenen Operationen für Konten, Profile und Einladungen | wie heute | wie heute |
+
+Geprüft wird in fester Reihenfolge: Sitzung, Profil, Recht von Konto und Profil, Sender sichtbar und
+eingeschaltet, «nur im Heimnetz». Scheitert eines davon, ist die Antwort **404**. Erst danach kommen 409
+`live_slots_busy`, 409 `sandbox`, 403 `watch_limit_reached` und 409 `stream_limit_reached` (wie heute), 415
+`live_not_playable`, 503 `live_no_signal`, 429 bei zu vielen Abrufen. So verrät kein Fehler, dass es einen Sender
+gibt. Kopfzeilen: `Cache-Control: no-store`, `X-Accel-Buffering: no`, `X-Content-Type-Options: nosniff`.
+
+Der Browser hat keinen langen Abruf. Als Zuschauer gilt dort, wer in den letzten drei Zieldauern die Playlist
+geholt hat (gleicher Kopf `X-Slouchcat-Player`); das ist der einzige Zustand, den der Server über eine Anfrage
+hinaus führt, und er verfällt von selbst.
+
+### 5.9 Daten
+
+Sechs Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
+
+| Tabelle | Inhalt |
+|---|---|
+| `live_sources` | Art (Liste, Xtream, einzelner Strom, Programmdatei), Name, Adresse und Zugang **verschlüsselt**, Kennung gegenüber dem Anbieter (User-Agent), Zugang (für geteilte Empfangsplätze), Empfangsplätze, Sperrzeit, «nur im Heimnetz», Stand des letzten Abgleichs, Zustand des Xtream-Zugangs |
+| `live_channels` | Quelle, stabiler Schlüssel, Name aus der Quelle und eigener Name, Nummer, Gruppe, Logo, Strom-Adresse **verschlüsselt**, ein/aus, bereithalten, Programmdaten-Zuordnung mit Art (Kennung, Name, von Hand, keine), gelernte Formate, «fehlt seit» |
+| `live_grants` | Bestätigte oder abgelehnte Netzwerkfreigaben **einer** Quelle: Art, Adresse (als IP), Port, bei HTTP Schema und Pfad, Schnittstelle, wer, wann |
+| `live_epg_channels` | Kanäle einer Programmquelle: Kennung, Anzeigenamen, für Vorschläge |
+| `live_programmes` | Sendungen: Kanal, Beginn und Ende in UTC, Titel, Untertitel, Beschreibung |
+| `live_favorites` | Profil, Sender |
+| Spalten `accounts.live_tv`, `profiles.live_tv`, `invitations.live_tv` | Recht je Konto, Schalter je Profil, Vorgabe einer Einladung (Abschnitt 14). Ohne Trigger an der Altersgrenze |
+
+Nicht gespeichert, nur im Arbeitsspeicher: wer schaut, welche Sender warm sind, Jetzt/Danach als Nachschlagetabelle.
+Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle.
+
+### 5.10 Aufträge im Hintergrund
+
+Zwei Jobarten im vorhandenen Paket `jobs`, mit einstellbarem Zeitplan (Konzept 09): **Quellen abgleichen**
+(Vorgabe täglich) und **Programmdaten laden** (Vorgabe alle 12 Stunden). Bereithalten ist kein Job, sondern
+Laufzeitzustand des Dienstes. Fehlertexte dieser Jobs gehen durch den Wäscher aus K31-S-01, bevor sie gespeichert
+werden.
+
+### 5.11 Testbetrieb (Regel 13)
+
+Ein Stromabruf ist ein GET und fiele nach dem Wortlaut der Regel unter «liest nur». Er nimmt aber dem Haushalt
+einen Empfangsplatz weg, wenn die Instanz eine Kopie von produktiv ist, und eine Anmeldung bei Xtream kann der
+Anbieter zählen. Test **und** dev laufen im Testbetrieb, und dort nimmt Marco jedes Paket ab. Eine Regel, die
+Ströme ganz sperrt, machte diese Abnahme unmöglich. Darum [E], [O] 21.5:
+
+1. Im Testbetrieb gibt es nichts ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine Nachbarn.
+2. Zugänge mit Limit (Xtream, HTTP, HLS) öffnen nur so viele Empfänge, wie die Umgebung des Containers erlaubt:
+   `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe 0. Bei 0 antwortet der Abruf 409 `sandbox`. Der Wert kommt wie der
+   Schalter selbst nur aus der Umgebung, nie aus der kopierten Datenbank.
+3. Anmeldungen bei Xtream (`player_api.php`) laufen im Testbetrieb nur auf Knopfdruck, nicht nach Zeitplan.
+4. Multicast, Listen und Programmdaten laufen wie sonst (GET, kein Anbieterlimit); Punkt 1 gilt.
+
+`sandboxguard` bekommt dafür eine neue Art von Stelle (Empfang, Beitritt, Xtream-Anmeldung), weil sein Sucher
+heute GET-Abrufe nicht als Wirkung nach aussen kennt; ADR 0057 bekommt beim Bau einen Nachtrag.
+
+### 5.12 Was sich an den Regeln ändert, wenn gebaut wird
+
+Mit der Freigabe, nicht vorher: Regel 11 nennt Live-TV als Ausnahme mit Verweis auf dieses Konzept und zählt die
+Nicht-Ziele aus 1.2 auf. Regel 10 bekommt die neuen Schlüsselnamen (K31-S-01). Regel 3 nennt die zwei neuen
+ffmpeg-Aufrufe in `transcode`. Regel 13 und ADR 0057 bekommen den Nachtrag aus 5.11. `docs/INSTALLATION.md`
+beschreibt die Zusatzdatei für Multicast und die Hinweise für Reverse Proxys. Spec und Plan bekommen den Verweis.
+
+## 6. Schnellstmögliche Senderwechsel
+
+### 6.1 Der warme Wechsel, Schritt für Schritt
+
+Heimnetz. Alle Werte [A]: geschätzt aus Dokumentation und Rechnung, nicht gemessen. Die unabhängige Prüfung hat
+die erste Fassung dieser Tabelle als zu günstig beurteilt; die Spannen sind seither breiter.
+
+| # | Schritt | Android TV (Original) | Handy | Browser (Segmente) | Wer bestimmt |
+|---|---|---|---|---|---|
+| 1 | Taste, alter Abruf endet, neues Medium | 5–30 ms | 5–30 ms | 5–20 ms | App |
+| 2 | Anfragen beim Server | 1–10 ms (eine) | 1–10 ms (eine) | 5–30 ms (Playlist, Kopf, erstes Segment) | Netz |
+| 3 | Recht prüfen, Startpunkt wählen (alles im Speicher) | < 1 ms | < 1 ms | < 1 ms | Server |
+| 4 | Daten für das erste Bild und den Startpuffer beim Gerät (rund 0,5 MB) | am Kabel 2–20 ms, im WLAN 20–80 ms | 20–80 ms | 10–80 ms | Netz, Server (Stoss) |
+| 5 | Lesen, an den Decoder geben | < 10 ms | < 10 ms | 20–100 ms | Gerät, App, Bibliothek |
+| 6 | Decoder bereit | 0–10 ms, wenn er bleibt; sonst 50–250 ms | 50–250 ms | 30–150 ms | Gerät |
+| 7 | Erstes Bild auf dem Schirm | 10–50 ms | 10–50 ms | 16–50 ms | Gerät |
+| | **Summe bis zum ersten Bild** | **etwa 80–400 ms** | **etwa 100–450 ms** | **etwa 150–450 ms**, wenn die Wandlung für den Sender läuft; sonst **0,5–1,2 s** | |
+| 8 | Ton im Gleichlauf | 20–100 ms nach dem Bild | ebenso | ebenso | Gerät |
+
+Die Summe ist keine blosse Addition: Rechnerisch ergäben die besten Werte aller Zeilen rund 20 ms (Fernseher)
+und rund 90 ms (Handy, Browser). Das untere Ende ist vorsichtiger angesetzt, weil nie alle Schritte zugleich am
+besten laufen; das obere Ende ist die Addition, gerundet.
+
+Lesehilfe: Das untere Ende für den Fernseher gilt nur, wenn der Decoder über den Wechsel hinweg bleibt und das
+Gerät am Kabel hängt. Im Browser entscheidet, ob die Form «Kompatibel» für den Zielsender schon läuft: beim Blättern
+auf Multicast-Quellen ja (5.5), bei einem Sprung auf einen beliebigen Sender nein.
+
+Ausser Haus kommen Laufzeit und Bandbreite der Strecke dazu. Ohne HTTP/2 bis zum Gerät kostet jeder Wechsel einen
+neuen Verbindungsaufbau, mit TLS zwei bis drei Umläufe mehr [A].
+
+### 6.2 Zuschläge im kalten Fall
+
+- Multicast: Beitritt (kurz, hängt am Hausnetz [A]), dann Warten auf die Programmtabellen und den Einstiegspunkt:
+  im Mittel eine halbe GOP, schlimmstenfalls eine ganze. Bei GOP 1 s zusammen im Mittel 0,8 bis 1,5 s [A].
+- HTTP und Xtream: Verbindung, TLS, Anmeldung und Weiterleitungen des Anbieters 0,1 bis 0,8 s, dann der
+  Einstiegspunkt. Zusammen 0,8 bis 2,5 s [A], plus eine Sperrzeit, falls der Anbieter eine verlangt (5.6). Hier
+  bestimmt der Anbieter.
+- HLS-Quelle: Playlist und die ersten Segmente, 0,3 bis 1,5 s; dafür beginnt ein Segment mit einem Einstiegspunkt [A].
+- Browser: zusätzlich der Start der Wandlung und ein fertiges Segment (eine GOP).
+- Sender mit langer GOP (HEVC bis 5 s [D Q2]) starten kalt entsprechend langsamer. Das kann nur Bereithalten heilen.
+
+### 6.3 Wartezeiten, die SlouchCat selbst verursachen könnte und vermeidet
+
+| Mögliche Wartezeit | Vermieden durch |
+|---|---|
+| Anfrage «Wiedergabe starten», dann zweite Anfrage für den Strom | Android: ein einziger Abruf; kein Token, keine Sitzung |
+| Datenbankzugriff beim Wechsel | Rechte, Senderliste und Plätze liegen im Speicher |
+| Anfrage beim Anbieter (Anmeldung, Programmdaten) je Wechsel | Xtream-Adressen baut der Server selbst; Programmdaten liegen vor |
+| Prozessstart je Wechsel | Original braucht keinen Prozess; die Wandlung ist ein Prozess je Sender, bleibt im Nachlauf und läuft für warme Nachbarn mit |
+| Warten auf den nächsten Einstiegspunkt | Ring mit den letzten Einstiegspunkten |
+| Warten auf Programmtabellen | werden vorangestellt |
+| Startpuffer in Echtzeit füllen | Stoss aus dem Ring ab einem etwas älteren Einstiegspunkt |
+| Formaterkennung im Player | das Gerät bekommt den Typ gesagt und probiert nicht |
+| Neuer Player, neue Oberfläche, neuer Decoder | eine Player-Instanz, dieselbe Bildfläche, Decoder bleibt, wo das Gerät es erlaubt (11.2) |
+| Vorsorgliche Pause vor einer neuen Anbieterverbindung | Sperrzeit nur, wenn ein Anbieter sie verlangt hat (5.6) |
+| Warten nach dem Tastendruck, ob noch einer kommt | geladen wird sofort (6.4); Ausnahmen nur, wo ein Abruf den Anbieter kostet |
+| Animation, Bestätigung, Dialog | gibt es nicht (Abschnitt 11) |
+| Altes Bild bleibt stehen und täuscht Tempo vor | altes Bild endet sofort; gemessen wird bis zum neuen Bild |
+
+### 6.4 Schnelles Durchzappen
+
+1. Jeder Tastendruck zeigt **sofort** Name, Nummer und laufende Sendung des Zielsenders aus den Daten, die das
+   Gerät schon hat. Das alte Bild und der alte Ton enden sofort.
+2. Jeder Tastendruck **lädt sofort** und bricht den vorigen Abruf ab. Ein abgebrochener Abruf auf einen warmen
+   Sender kostet den Server einen Lesezeiger, sonst nichts.
+3. Zwei Ausnahmen, beide nur zum Schutz: Eine **gehaltene** Taste (Wiederholungen des Systems) lädt erst beim
+   Loslassen. Sender von Zugängen mit höchstens zwei Empfangsplätzen lädt das Gerät erst, wenn 0,4 s keine Taste
+   mehr kam; dort kostet jeder verworfene Versuch eine Verbindung beim Anbieter.
+4. Im Server zählt je Player (Kopf `X-Slouchcat-Player`) nur der jüngste Abruf; ein neuer beendet den alten. Zwei
+   Fenster derselben Sitzung stören sich so nicht. Ein Verbindungsaufbau zum Anbieter, den niemand mehr will, wird
+   abgebrochen und zählt als geschlossen (K31-F-13). Mehr als 20 Abrufe in 10 s von einem Player beantwortet der
+   Server mit 429.
+
+### 6.5 Wechsel zwischen Formaten und Quellen
+
+Ist der Zielsender warm, spielt die Quellenart keine Rolle: Multicast, Xtream und HLS sehen für das Gerät gleich
+aus. Wechselt das Bildformat (H.264 zu HEVC oder MPEG-2), startet der Decoder neu: plus 50 bis 250 ms [A]. Die
+Form «Kompatibel» hat immer denselben Ton (AAC).
+
+## 7. Vorladen und Warmhalten
+
+### 7.1 Die Möglichkeiten im Vergleich
+
+| Möglichkeit (Auftrag, Abschnitt 9) | Befund | Urteil |
+|---|---|---|
+| Erst bei Bedarf öffnen | Jeder Wechsel kalt | nur der Rückfall |
+| Häufig genutzte Sender dauernd empfangen | Bräuchte Statistik und Vorhersage | nein; der Administrator weiss es selbst |
+| **Ausgewählte Sender dauernd empfangen** | Einfach, vorhersagbar, kostet je Sender Bitrate und etwa 8 MB | **ja**: «Bereithalten» |
+| Alle Sender dauernd empfangen | 242 Sender einer TV7-Liste zu je 8 Mbit/s wären rund 2 Gbit/s; bei Xtream durch das Limit unmöglich | nein |
+| **Sender vor und nach dem aktuellen** | Macht Blättern warm; kostet zwei Empfänge je Zuschauer | **ja, nur Multicast** (kostet dort keine Anbieterverbindung) |
+| **Zuletzt genutzte warmhalten** | Macht Zurückschalten warm; kostet nichts Neues | **ja**: Nachlauf |
+| Nach Senderliste vorladen | Entspricht «Nachbarn» | abgedeckt |
+| Nach Favoriten vorladen | Favoriten gehören Profilen, Bereithalten gilt für den Haushalt | nein; der Administrator hält bereit, was der Haushalt schaut |
+| Vorladen im Server | Kostet das Gerät keine Daten, auch im Mobilfunk | **ja**, einziger Ort |
+| Vorladen im Gerät | Mehrere Ströme zum Gerät, mehrere Decoder; im Mobilfunk untragbar | nein [M] |
+
+Antwort auf Marcos Frage: Ja, es ist sinnvoll, ausgewählte Sender dauernd zu empfangen, auch wenn niemand schaut.
+Bei Multicast kostet es nur Bandbreite im Heimnetz. Bei Xtream und anderen Anbietern mit Limit nur, wenn mehr
+Plätze da sind, als Zuschauer gleichzeitig schauen.
+
+### 7.2 Die Regel
+
+Warm ist ein Sender, wenn eines zutrifft. Die Reihenfolge ist der Vorrang.
+
+1. **Geschaut:** mindestens ein Zuschauer. Weicht nie.
+2. **Bereitgehalten:** Schalter des Administrators je Sender (Vorgabe: keiner).
+3. **Nachlauf:** eine Weile, nachdem der letzte Zuschauer gegangen ist. Vorgabe 60 s, einstellbar von 0 bis 300 s.
+   Der Wert ist eine Wahl, kein Befund: lang genug für «kurz umschalten und zurück», kurz genug, dass ein
+   verlassener Sender nicht lange Bandbreite und einen Platz bindet [E].
+4. **Nachbarn** (nur Multicast-Quellen): der vorherige und der nächste Sender in der Liste, die der Zuschauer
+   gerade benutzt, **sofort** mit seinem Abruf, der in Blätterrichtung zuerst; gehalten bis zum Ende des Nachlaufs
+   nach dem Weiterschalten. Das Gerät nennt die zwei Sender im Abruf; es bekommt sie nicht geschickt. Der Server
+   nimmt sie nur an, wenn sie eingeschaltet sind, zur selben Multicast-Quelle gehören und in der Liste neben dem
+   Sender stehen.
+
+Nachbarn gibt es bei Zugängen mit Limit nicht, auch wenn Plätze frei wären: Jeder Nachbar wäre dort eine
+zusätzliche Verbindung beim Anbieter, die beim Blättern im Sekundentakt auf- und abgebaut würde [E].
+
+Grenzen: die Empfangsplätze des Zugangs (5.6) und eine Gesamtzahl warmer Sender ohne Zuschauer (Vorgabe 8,
+einstellbar). Braucht ein Zuschauer einen Platz, weichen zuerst Nachbarn, dann Nachlauf, dann Bereitgehaltene,
+jeweils der älteste. Bereithalten lässt sich je Zugang nur für «Plätze minus 1» Sender einschalten, sonst könnte
+niemand mehr auf einen anderen Sender wechseln.
+
+### 7.3 Zugänge mit einem einzigen Platz
+
+Nichts wird bereitgehalten, es gibt keinen Nachlauf und keine Nachbarn. Wechselt der eine Zuschauer, schliesst der
+Server die alte Verbindung und öffnet die neue (nach der Sperrzeit, falls der Anbieter eine verlangt hat). Jeder
+Wechsel ist kalt; das kann SlouchCat nicht ändern, ohne das Limit zu überschreiten [M]. Will ein zweites Profil
+einen anderen Sender, steht dort «Alle Empfangsplätze belegt» mit dem laufenden Sender zum Mitschauen. Denselben
+Sender können beliebig viele schauen (K31-F-12).
+
+### 7.4 Kosten
+
+Je warmem Sender: seine Bitrate am Anschluss, etwa 8 MB Arbeitsspeicher, kaum Rechenzeit (Abschnitt 16). Die Form
+«Kompatibel» wird nie bereitgehalten; sie läuft nur für geschaute Sender, im Nachlauf und für warme Nachbarn eines
+Zuschauers dieser Form (5.5). Ein ffmpeg-Prozess je bereitgehaltenem Sender wäre dauernde Last für einen seltenen
+Gewinn.
+
+## 8. Multicast und Netzwerkfreigaben
+
+### 8.1 Zwei getrennte Dinge
+
+**Empfang:** Der Server muss die Multicast-Gruppe erreichen. Das hängt am Netz des Hauses (Router mit IGMP-Proxy,
+Schalter, VLAN) und daran, wie der Container am Netz hängt. **Weiterleitung:** Das Gerät bekommt denselben
+HTTP-Abruf wie bei jeder anderen Quelle, mit Anmeldung und, über den Reverse Proxy der Installation,
+verschlüsselt. Ein Fernseher in einem anderen VLAN, ein Handy im Mobilfunk und ein Browser bei einem anderen
+Anbieter unterscheiden sich für den Server nicht [M 10].
+
+### 8.2 Empfang im Container
+
+Ein Container im Bridge-Netz von Docker empfängt kein Multicast von aussen [D Q15]. Vier Wege:
+
+| | Server ins Host-Netz | macvlan | **Begleiter im Host-Netz** | Fremdes Hilfsprogramm (udpxy, msd_lite) |
+|---|---|---|---|---|
+| Einrichtung | eine Zeile; aber Caddy und der Updater erreichen den Server heute über seinen Docker-Namen und müssten mit umgestellt werden | Elternschnittstelle, Subnetz und Adresse von Hand; Host und Container erreichen sich nicht [D Q15] | eine Zusatzdatei `compose.multicast.yaml` | eigener Dienst mit eigener Einrichtung |
+| Was im Host-Netz läuft | der ganze Server | nichts | ein kleiner Prozess, der nur Multicast-Gruppen beitritt | ein fremder Dienst mit offenem HTTP-Port im Heimnetz |
+| Installation ohne Multicast | ändert sich | ändert sich | bleibt, wie sie ist | bleibt |
+| Rechte | keine besonderen | keine besonderen | keine besonderen: nicht root, nicht privilegiert, keine Capabilities | je nach Programm |
+
+**Empfehlung: der Begleiter** [E], [O] 21.1. Er ist dasselbe Image mit dem Unterbefehl `slouchcat multicast`,
+läuft als derselbe Benutzer und legt einen Unix-Socket in einen Ordner, den auch der Server einhängt (Vorbild:
+der Updater-Begleiter, ADR 0024). Er arbeitet so [E, aus der Prüfung]:
+
+- Der Server bittet über den Unix-Socket um eine Gruppe. Der Begleiter öffnet im Netz des Hosts einen UDP-Socket,
+  tritt der Gruppe bei und **reicht den offenen Socket an den Server weiter** (`SCM_RIGHTS` [D Q31]). Ein Socket
+  bleibt in dem Netz, in dem er entstand; der Server liest danach selbst. Durch den Begleiter fliesst kein einziges
+  Paket, er führt keinen Zustand, und sein Neustart stört keinen laufenden Sender.
+- Der Begleiter prüft **selbst**, unabhängig vom Server (K31-S-08): nur Multicast-Adressen, nie die
+  Steuerbereiche des Heimnetzes (224.0.0.0/24, 239.255.255.250, ff02::/16), nur Ports ab 1024, nur Schnittstellen
+  aus seiner eigenen Liste, höchstens 60 Beitritte je Minute. Er öffnet keinen Netzwerk-Port, sendet nie Daten und
+  kennt keine Zugangsdaten und keine Konfiguration des Servers.
+- Die Zusatzdatei hängt nur den Ordner des Sockets ein, gibt dem Begleiter keine Schlüssel aus der Umgebung des
+  Servers, macht sein Dateisystem nur lesbar und nimmt ihm alle Capabilities.
+
+Wer schon ein Gerät hat, das Multicast in HTTP wandelt (udpxy, msd_lite, ein Router mit dieser Funktion), braucht
+den Begleiter nicht: Diese Adressen sind für SlouchCat gewöhnliche HTTP-Quellen.
+
+### 8.3 Beitritt
+
+- Go `x/net/ipv4`: `JoinGroup` oder, mit Quelladresse, `JoinSourceSpecificGroup`, immer auf einer benannten
+  Schnittstelle [D Q17]. Der Kern spricht je nach Netz IGMPv2 oder IGMPv3; SlouchCat erzwingt nichts.
+- Je Gruppe ein eigener Socket, gebunden an Gruppe und Port, mit `IP_MULTICAST_ALL` aus, damit kein Sender Pakete
+  einer anderen Gruppe auf demselben Port bekommt [D Q16].
+- RTP: Kopf von 12 Byte plus Erweiterungen entfernen; Nutzlast ist MPEG-TS (Typ 33 [D Q25]).
+- Schnittstelle: Vorgabe ist die mit der Standardroute. Hat der Host mehrere (zweiter Anschluss, VLAN), probiert
+  die Prüfung beim Hinzufügen jede erlaubte Schnittstelle kurz aus und schlägt die vor, auf der Daten ankommen. Die
+  Wahl steht in der Freigabe.
+- Der Server liest jeden Socket in einem eigenen Leser mit festem Empfangspuffer. Kommt er nicht nach, verwirft der
+  Kern Pakete; der Server zählt die Lücken (5.7). Nichts staut sich.
+
+### 8.4 Freigaben
+
+`netguard` weist Verbindungen zu lokalen Adressen ab: privat, Loopback, Link-local, Multicast. Eine Ausnahme kennt
+es heute nur für Podcasts, deren Feed der Administrator selbst im Heimnetz betreibt. Fernsehen ist strenger, weil
+eine Senderliste vom Anbieter kommt und hunderte Adressen nennt: Es führt eine **Freigabeliste je Quelle**, und
+nur der Empfang von Fernsehen fragt sie.
+
+- Beim Prüfen einer Quelle sammelt der Server alle Ziele, die der Schutz sperren würde, und zeigt **einen
+  Vorschlag je Quelle**:
+
+  > **Diese Quelle braucht Zugriff auf dein Heimnetz**
+  > Multicast: 300 Gruppen in 239.192.0.0/22, Port 5000, über Schnittstelle `eth0` (300 Sender)
+  > Grund: Empfang der Sender dieser Liste. Ohne Freigabe sperrt SlouchCat Adressen im Heimnetz.
+  > [Freigeben] [Ablehnen] [Details]
+
+- Gespeichert wird **genau**, was die Quelle braucht. Multicast: jede Gruppe mit Port und Schnittstelle. Adressen
+  im Heimnetz: Schema, Adresse (als IP), Port **und Pfad**; bei HLS die Playlist und der Ordner ihrer Segmente. Der
+  zusammengefasste Bereich ist nur die Anzeige. Der ganze Multicast-Bereich oder ein ganzes privates Netz lässt
+  sich nicht freigeben [M].
+- Multicast-Gruppen und Adressen im Heimnetz stehen im Vorschlag **getrennt**, jede Art mit eigenem Knopf. Eine
+  einzelne Adresse im Heimnetz kann sich so nicht unter 300 Gruppen verstecken; sie steht mit Adresse, Port und
+  Pfad sichtbar da, nicht erst unter «Details».
+- Ein Name wird bei der Freigabe aufgelöst; freigegeben sind die angezeigten Adressen. Löst der Name später
+  anders auf, sind die betroffenen Sender aus, mit dem Grund «Adresse geändert».
+- **Nie freigebbar:** der Server selbst (Loopback), Link-local samt `169.254.169.254`, unbestimmte Adressen, das
+  Docker-Netz des Servers samt Updater-Begleiter. Vor dem Vergleich werden Schreibweisen vereinheitlicht
+  (IPv4 in IPv6).
+- Freigaben gehören **einer** Quelle. Vorhandene Freigaben derselben Quelle gelten bei jedem Abgleich weiter; neu
+  vorgeschlagen wird nur, was dazukommt (auch ein neuer Pfad auf einer schon freigegebenen Adresse). Braucht eine
+  zweite Quelle dieselben Multicast-Gruppen auf derselben Schnittstelle, übernimmt sie diese Freigaben von selbst
+  [M: «bestehende geeignete Freigaben wiederverwenden»]: Eine Gruppe zu empfangen wirkt auf kein Gerät im Heimnetz.
+  Adressen im Heimnetz übernimmt eine zweite Quelle nicht still; sie bekommt einen vorausgefüllten Vorschlag.
+- «Details» zeigt die Sender je Adresse, warum SlouchCat sonst sperrt, und was die Freigabe erlaubt.
+- Ohne Freigabe sind die Sender aus, mit dem Grund «Netzwerkfreigabe fehlt». Ablehnen und Entziehen sind jederzeit
+  möglich; ein Entzug beendet laufende Empfänge und schliesst ruhende Verbindungen. Entfernen der Quelle entfernt
+  ihre Freigaben.
+- Öffentliche Adressen brauchen keine Freigabe. Eine Weiterleitung oder ein HLS-Segment, das von einer
+  öffentlichen auf eine lokale Adresse zeigt, bleibt gesperrt, solange genau dieses Ziel nicht freigegeben ist.
+- Zuschauer wählen Sender, nie Adressen. Fernsehen kann nicht als Proxy ins Heimnetz dienen (K31-S-03).
+
+### 8.5 Wenn nichts ankommt
+
+Nach «Freigeben» prüft der Server einen Sender der Quelle (über einen Empfangsplatz, 5.6). Kommt nichts, zeigt die
+Verwaltung das Fehlerbild und was zu tun ist. SlouchCat ändert davon nichts selbst [M 11].
+
+| Fehlerbild | Wahrscheinliche Ursache | Hinweis |
+|---|---|---|
+| Keine einzige Gruppe liefert | Begleiter fehlt, falsche Schnittstelle, Router ohne IGMP-Proxy, Firewall | Zusatzdatei einrichten; Schnittstelle wählen; Anleitung des Anbieters für den Router |
+| Einzelne Gruppen liefern nicht | Sender abgeschaltet oder Adresse geändert | Quelle abgleichen |
+| Empfang endet nach einigen Minuten | IGMP-Snooping ohne Querier am Schalter oder an der Bridge des Hosts (Mitgliedschaft läuft ab) [D Q16] | Querier einschalten oder Snooping für diese Bridge ausschalten |
+| Pakete kommen am Host an, nicht beim Server | `rp_filter` streng bei mehreren Schnittstellen [D Q16] | `rp_filter` für diese Schnittstelle lockern |
+| Daten kommen, aber kein Bild | Strom verschlüsselt oder kein MPEG-TS | wird nicht unterstützt |
+
+Das dritte Fehlerbild ist bei Docker in einem Container auf einem Virtualisierungs-Host mit Linux-Bridge der
+Regelfall, nicht die Ausnahme [A, aus der Prüfung]. Es steht darum als Schritt in der Installationsanleitung für
+Multicast, nicht nur in dieser Tabelle.
+
+### 8.6 Anbieterbedingungen
+
+Der Auftrag verlangt, Multicast-Sender auch ausserhalb des Quellnetzes zu schauen, «sofern die Nutzung zulässig
+ist», und verbietet, Beschränkungen zu umgehen. Technisch umgeht SlouchCat nichts: Der Server empfängt im eigenen
+Anschluss und reicht an angemeldete Mitglieder des Haushalts weiter. Vertraglich ist es je Anbieter verschieden.
+Die Nutzungsbedingungen von Init7 TV7 (Fassung 01/2022) sprechen vom Empfang «innerhalb des Init7-Netzes in der
+Schweiz» und «nur für seine eigenen privaten Zwecke» [D Q23]. Ob ein Familienmitglied unterwegs darunter fällt,
+sagt der Text nicht; das ist keine Frage, die dieses Konzept beantworten kann. Darum [E], [O] 21.4: ein
+Schalter je Quelle «Nur im Heimnetz», bei Multicast-Quellen als Vorgabe an, mit einem Satz zu den Bedingungen
+des Anbieters. Dasselbe gilt für jeden anderen Anbieter: Ob dessen Bedingungen das Weiterreichen im Haushalt und
+unterwegs erlauben, prüft der Betreiber der Installation; der Hilfetext an der Quelle sagt es.
+
+**Was «im Heimnetz» heisst** [E]: Die Verwaltung führt eine Liste von Netzen (Vorgabe: die privaten Bereiche).
+Massgeblich ist die Adresse des Geräts, wie der Server sie sieht. Steht ein Reverse Proxy davor, sieht der Server
+nur dann die Adresse des Geräts, wenn der Proxy als vertrauenswürdig eingetragen ist
+(`SLOUCHCAT_TRUSTED_PROXIES`). Kommt eine Anfrage erkennbar über einen Proxy, der nicht eingetragen ist, gilt das
+Gerät als **ausser Haus**, und die Übersicht meldet es: Sonst gälte jeder Zugriff von aussen als «zu Hause».
+Geräte, die auch zu Hause über einen fremden Proxy mit öffentlichem Namen zugreifen, gelten als ausser Haus; sie
+brauchen einen lokalen Namenseintrag oder die lokale Adresse (19.2).
+
+Programmdaten bietet Init7 nicht als dokumentierte XMLTV-Adresse an [D Q23]. Für TV7 trägt der Administrator
+eine eigene XMLTV-Adresse ein (Abschnitt 13). Ein nicht dokumentiertes Backend fragt SlouchCat nicht ab.
+
+## 9. M3U und IPTV-Quellen
+
+Drei Quellenarten genügen [E]: **Liste** (M3U-Datei oder M3U-Adresse), **Xtream-Zugang** (Abschnitt 10),
+**einzelner Strom**. Programmdateien sind eine vierte Art derselben Tabelle (Abschnitt 13).
+
+### 9.1 Erkennen, was eingegeben wurde
+
+Die Verwaltung hat ein Feld «Adresse oder Datei» und daneben den Weg «Xtream-Zugang» mit den drei Feldern Server,
+Benutzer, Passwort [M 13]. Für das eine Feld gilt die Reihenfolge unten, billigste Prüfung zuerst. Jeder Abruf
+hat ein Zeitlimit und eine Lesegrenze von 64 KiB, weil eine Strom-Adresse endlos liefert. Zeigt die Eingabe auf
+einen Strom, geht die Prüfung über einen Empfangsplatz (5.6). Für Ziele im Heimnetz nennt die Prüfung nur eine
+Fehlerklasse («nicht erreichbar», «keine Fernsehdaten», «Zeitüberschreitung»), nie den Text des Gegenübers.
+
+1. Schema `udp://` oder `rtp://`: einzelner Multicast-Strom. `rtsp://`, `rtmp://`, `mms://`: «wird nicht unterstützt».
+2. `http(s)://` mit Xtream-Merkmalen (`player_api.php`, `get.php`, `xmltv.php`, `username=` und `password=`, oder
+   Pfad `/live/<benutzer>/<passwort>/<nummer>`): Der Server fragt `player_api.php`. Antwortet sie mit `user_info`
+   und `server_info`, ist es ein Xtream-Zugang, und die drei Felder sind vorausgefüllt.
+3. Sonst entscheiden die ersten Bytes, nie der `Content-Type` allein: gzip entpacken und neu prüfen; `#EXTM3U`
+   mit `#EXT-X-STREAM-INF`, `#EXT-X-TARGETDURATION` oder `#EXT-X-MEDIA-SEQUENCE` ist ein **HLS-Strom**, ohne diese
+   eine **Senderliste**; `<tv` ist eine Programmdatei; `0x47` dreimal im 188er-Raster ist MPEG-TS; `<html` oder
+   `{` ist eine Fehlerseite.
+4. Das Ergebnis steht in einem Satz unter dem Feld, bevor etwas gespeichert wird (K31-F-01).
+
+### 9.2 Liste lesen
+
+- Gelesen [D Q20]: aus `#EXTINF` Name (nach dem letzten Komma), `tvg-id`, `tvg-name`, `tvg-logo`, `group-title`,
+  `tvg-chno` oder `channel-number`; aus dem Kopf `url-tvg` oder `x-tvg-url` (Adresse der Programmdaten);
+  `#EXTGRP` als Gruppe; aus `#EXTVLCOPT` nur `http-user-agent` und `http-referrer`.
+- Verträgt: fehlendes `#EXTM3U`, BOM, CRLF, leere Zeilen, Komma im Namen, einfache Anführungszeichen, doppelte
+  `tvg-id`, mehrere Gruppen (die erste gilt).
+- Nicht ausgewertet und nie aufgerufen: Catch-up-Attribute, `#KODIPROP`, Lizenz-Adressen. Ein Eintrag mit
+  DRM-Angaben wird als «nicht abspielbar» markiert und ist aus.
+- Ein Eintrag darf auf eine `.m3u8` zeigen: Dann ist dieser Sender eine HLS-Quelle; die Liste bleibt eine Liste.
+- Grenzen gegen Missbrauch: höchstens 50 MB nach dem Entpacken, höchstens 50 000 Einträge, Zeilen und Namen
+  gekürzt, Steuerzeichen entfernt (K31-S-05).
+
+### 9.3 Abgleichen, ohne etwas zu verlieren
+
+- Jeder Sender hat einen **stabilen Schlüssel** innerhalb seiner Quelle: bei Xtream die `stream_id`; bei Listen
+  `tvg-id`, falls in der Liste eindeutig, sonst Name und Gruppe. Die Strom-Adresse ist nur ein Wert und darf sich
+  ändern (K31-F-03). Eigene Angaben hängen am Schlüssel.
+- Neue Sender kommen eingeschaltet dazu, wenn ihre Gruppe eingeschaltet ist. Fehlt ein Sender in der neuen Liste,
+  bleibt er als «fehlt in der Quelle» stehen und ist nicht schaubar; nach 14 Tagen wird er entfernt. Kommt er
+  vorher zurück, ist alles wie zuvor.
+- **Schutzregel** (K31-F-04): Ein Abgleich wird verworfen, wenn die Antwort leer ist, keine Liste ist, mitten im
+  Eintrag endet oder weniger als die Hälfte der bisherigen Sender enthält. Der alte Stand bleibt, die Übersicht
+  meldet es, «Trotzdem übernehmen» gibt es nur von Hand.
+- Nummern: aus der Liste, sonst fortlaufend hinter dem letzten Sender. Der Administrator kann sie ändern; doppelte
+  Nummern weist das Formular ab. Die Reihenfolge der Senderliste ist die Nummer.
+- Gruppen sind ein Textfeld am Sender. Es gibt keine eigene Gruppenverwaltung; die Gruppenwahl der Zuschauer
+  zeigt die Gruppen in der Reihenfolge ihrer kleinsten Sendernummer.
+
+### 9.4 Was nicht geht
+
+RTSP, RTMP, SRT, MMS; verschlüsseltes HLS (`EXT-X-KEY` oder `EXT-X-SESSION-KEY` mit einer Methode ausser `NONE`),
+verschlüsseltes MPEG-TS (gesetzte Verschlüsselungsbits, Zugangsschutz in der Programmtabelle) und jede andere
+Form von DRM: SlouchCat erkennt es, sagt es und versucht nie zu entschlüsseln. Ferner HLS mit getrennter Tonspur
+(5.3), HTTP-Ströme, die kein MPEG-TS und kein HLS sind, und Unicast-UDP (der Server lauscht auf keinem Port).
+Jeder Fall hat einen eigenen Fehlertext.
+
+## 10. Xtream Codes API
+
+Es gibt keine amtliche Spezifikation. Grundlage sind der Quellcode freier Projekte und eine Dokumentation der
+Gemeinschaft, die sich stellenweise widerspricht [D Q21]. Darum gilt überall: tolerant lesen, nichts voraussetzen.
+
+### 10.1 Aufrufe
+
+| Wann | Aufruf | Wozu |
+|---|---|---|
+| Anlegen, auf Knopf, nach einem Fehler | `player_api.php` ohne Aktion | Anmeldung, Zustand, Ablauf, erlaubte Verbindungen, erlaubte Formate |
+| Anlegen, Abgleich nach Zeitplan, auf Knopf | `get_live_categories`, `get_live_streams` | Gruppen, Sender, Namen, Logos, Programmkennung |
+| Programmdaten nach Zeitplan | `xmltv.php` | Programmdaten als gewöhnliche XMLTV-Datei |
+| Zuschauer schaut | `/live/<benutzer>/<passwort>/<nummer>.ts` | der Strom; `.m3u8` nur, wenn der Anbieter `ts` nicht erlaubt. Gebaut aus der Adresse, die der Administrator eingegeben hat, nicht aus `server_info` |
+
+Nie aufgerufen: alles zu VOD, Serien, Catch-up, Timeshift; `get_short_epg` und `get_simple_data_table`
+(uneinheitlich, teils Base64 [D Q21]); `direct_source` und andere fremde Adressen aus den Antworten. **Beim
+Senderwechsel geht kein API-Aufruf an den Anbieter**: Die Strom-Adresse baut der Server aus gespeicherten Werten.
+
+### 10.2 Robustheit
+
+| Fall | Verhalten |
+|---|---|
+| Zahl als Text, Text als Zahl, `null`, fehlendes Feld | ein Lesetyp für alle; fehlt ein Wert, steht «unbekannt» |
+| Liste als Objekt mit nummerierten Schlüsseln | wird als Liste gelesen |
+| HTTP 200 mit Fehlertext, HTML-Seite, leerer Körper, `user_info: null` | benannter Fehler; alter Stand bleibt |
+| Falsche Zugangsdaten, Zugang abgelaufen oder gesperrt | Quelle «Anmeldung fehlgeschlagen» oder «Zugang abgelaufen»; **kein** selbsttätiger neuer Versuch (Sperrgefahr [D Q21]); Warnung 14 Tage vor Ablauf |
+| Anbieter nicht erreichbar | Abgleich: alter Stand bleibt. Strom: Regeln aus 5.7 |
+| Strom-Adressen ändern sich, Weiterleitung auf anderen Host | der Server folgt (höchstens 5 Schritte, jeder geprüft, K31-S-02) und zählt es als **eine** Verbindung. Er schickt dabei nie einen `Referer` mit, der die alte Adresse nennt (K31-S-01) |
+| Verbindungslimit erreicht | Empfangsplätze je Zugang (5.6); ob ein Anbieter abweist oder die älteste Verbindung verdrängt, ist nirgends dokumentiert [A]: Der Server öffnet deshalb nie mehr als erlaubt und schliesst die alte Verbindung, bevor er die neue öffnet. Zählt ein Anbieter eine geschlossene Verbindung noch nach (bei HLS üblich [A]), lernt der Zugang eine Sperrzeit |
+| Kurze Störung | Wiederverbinden nach 5.7 |
+| Mehrere Zuschauer | ein Empfang je Sender; verschiedene Sender nur bis zur Zahl der Plätze |
+| Anbieter sperrt unbekannte Kennungen | User-Agent je Quelle als freies Feld, nie leer; Vorgabe `Slouchcat/<Version>`. Es gibt keine eingebauten Vorlagen fremder Player; der Hilfetext verweist auf die Bedingungen des Anbieters |
+| Anbieter spricht nur HTTP | die Quelle trägt den Hinweis «Zugangsdaten gehen unverschlüsselt zum Anbieter» |
+
+### 10.3 Zugangsdaten
+
+Benutzer, Passwort und jede Adresse, die sie enthält, liegen verschlüsselt (K31-S-01). Die Verwaltung zeigt den
+Benutzernamen; das Passwort ist nur schreibbar. Kein Gerät sieht je eine Adresse des Anbieters: nicht den Strom,
+nicht das Logo (der Server holt Logos selbst).
+
+## 11. Client-Architektur
+
+### 11.1 Gemeinsam
+
+- Ein Vollbild-Player je Client. Beim Öffnen von «Fernsehen» lädt das Gerät einmal die Senderliste mit
+  Jetzt/Danach und führt sie an Sendungsgrenzen nach. Damit steht bei jedem Wechsel sofort die Einblendung.
+- Senderwechsel: alten Abruf schliessen, neuen öffnen (6.4). Erholung: Endet ein Abruf, ruft das Gerät neu ab (5.7).
+- **Abstand zu Live halten** [E, aus der Prüfung]: Die Uhr des Geräts und die des Senders laufen nie genau gleich.
+  Ohne Ausgleich leert sich über Stunden der Vorrat (Bild stockt), oder der Abstand zu Live wächst. Im Zustand
+  «Live» misst der Player darum seinen Vorrat und spielt in engem Band schneller oder langsamer (0,97 bis 1,03).
+  Liegt der Vorrat mehr als 5 s über dem Ziel, oder ist das Tempo fest (Ton wird unverändert an einen Verstärker
+  gegeben), ruft er neu ab. Media3 regelt das für einen langen Abruf nicht selbst [D Q29]; hls.js bringt die
+  Regel mit [D Q30]. Hinter Live (nach einer Pause) gilt die Regel nicht.
+- Das Gerät sagt im Abruf, was es dekodieren kann. Der Server wählt die Form (Regel 12).
+- Startet Fernsehen, stoppt das Radio. Verlassen des Vollbilds beendet den Abruf.
+
+### 11.2 Android: TV-App und Handy-App
+
+Beide benutzen das vorhandene Modul `core/player` mit Media3. Es kommt **keine zweite Engine** und keine
+Decoder-Erweiterung dazu [E].
+
+- Ein `ExoPlayer` für die ganze Zeit im Vollbild, auf derselben Bildfläche. Wechsel: neues Medium setzen,
+  vorbereiten. Der Typ ist immer MPEG-TS und fest vorgegeben, der Player probiert nicht.
+- Der TS-Leser wird so eingestellt, dass er auch I-Bilder ohne IDR als Einstieg nimmt
+  (`FLAG_ALLOW_NON_IDR_KEYFRAMES`) [D Q29]. Ohne diese Einstellung startet Media3 Sender nicht, die selten oder
+  nie ein IDR-Bild senden.
+- Der Player läuft im Vollbild im Vordergrundmodus (`setForegroundMode`), damit er die Decoder beim Wechsel
+  nicht freigibt [D Q29]. Ob ein Gerät den Decoder dann wirklich weiterbenutzt, hängt am Gerät [A].
+- Startpuffer 300 ms, nach einem Aussetzer 1000 ms; Vorrat nach oben begrenzt (rund 10 s) [E, am fertigen Stück zu
+  bestätigen]. Der Stoss des Servers füllt den Startpuffer in einem Zug.
+- `TsExtractor` kann nicht spulen, folgt einem Formatwechsel im Strom nicht und kennt keine Zeitsprünge
+  [D Q14]. Darum erkennt der Server diese Brüche und beginnt eine neue Generation (5.7).
+- Originalströme bringen alle Tonspuren mit; die Wahl der Tonspur ist das vorhandene Menü des Players.
+- TV-App: Tasten nach 11.5. Handy-App: hochkant Bild oben und Liste darunter, quer Vollbild.
+
+### 11.3 Web-App
+
+- Der vorhandene Player mit hls.js, in einer Einstellung für Live: Start zwei Segmente vor dem Ende, Aufholen über
+  das Abspieltempo, begrenzter Puffer [D Q30]. Safari auf iPhone und iPad spielt dieselbe Playlist mit seinem
+  eingebauten HLS, in jeder Fassung von iOS, die die Web-App sonst unterstützt.
+- Wechsel: neue Playlist laden; der Player bleibt derselbe.
+- Die Abrufe laufen mit dem Cookie der Sitzung und nur vom eigenen Ursprung (K31-S-04). In keiner Adresse steht
+  ein Geheimnis (K31-S-01).
+- Es entsteht kein eigener Lader und kein Demuxer im Browser. Die Alternative (endloses fMP4, eigener Lader auf
+  `MediaSource`, dafür lange Pause) ist [O] 21.2.
+
+### 11.4 Welche Form für welches Gerät
+
+| Sender | Android TV | Handy | Browser |
+|---|---|---|---|
+| H.264 ohne Zeilensprung, Ton AAC | Original | Original | Kompatibel (Bild kopiert) |
+| Ton MP2, AC-3, E-AC-3 | Original, wenn das Gerät den Decoder meldet; sonst Kompatibel | ebenso | Kompatibel (Ton als AAC) |
+| HEVC | Original, wenn gemeldet | Original, wenn gemeldet | Kompatibel, wenn der Browser HEVC meldet; sonst [O] 21.3 |
+| MPEG-2-Bild | Original (auf Fernsehern Pflicht [D Q13]) | Original, wenn gemeldet; sonst [O] 21.3 | [O] 21.3 (kein Browser dekodiert es [D Q9]) |
+| Zeilensprung | Original [A: Fernseher entflechten selbst] | Original [A] | Kompatibel; Kammstreifen bei Bewegung möglich [D Q27, schwacher Beleg], besser mit [O] 21.3 |
+
+Ohne Bild-Umwandlung gilt für die Felder mit [O]: «Dieser Sender kann hier nicht abgespielt werden» (K31-F-15).
+
+### 11.5 Bedienung für Zuschauer
+
+Der Eintrag heisst in allen Clients **«Fernsehen»** und steht bei den Medien vor «Radio». Er erscheint nur, wenn
+der Server für das aktive Profil Fernsehen meldet. Es gibt drei Ansichten, überall gleich:
+
+- **Senderliste:** Gruppenwahl in einer Reihe («Favoriten», «Alle», die Gruppen). Je Zeile Nummer, Logo, Name,
+  laufende Sendung mit Fortschritt, nächste Sendung, Stern. Keine Vorschau beim Blättern (jede Vorschau wäre ein
+  Empfang). Die gewählte Gruppe ist der Ring für vor und zurück.
+- **Vollbild mit Einblendung:** Nummer, Logo, Name, Jetzt mit Zeiten und Fortschritt, Danach, rechts «LIVE» oder
+  der Rückstand («−4:12»). Die Einblendung erscheint bei jedem Wechsel sofort und bleibt 4 s ab dem ersten Bild.
+  Kein Übergang: altes Bild weg, Einblendung, neues Bild.
+- **Programmführer:** Zeilen sind Sender, Spalten Zeit in halben Stunden, eine Linie «jetzt», oben die
+  Beschreibung der markierten Sendung. OK auf irgendeiner Zelle heisst «diesen Sender schauen». Höchstens 24 Stunden.
+
+| Taste (TV-App) | Im Vollbild | In der Senderliste | Im Programmführer |
+|---|---|---|---|
+| Hoch, Runter, Kanal +/− | nächster, vorheriger Sender | Zeile (Kanal: Seite) | Sender (Kanal: Seite) |
+| Links | Senderliste über dem Bild | Gruppenwahl | frühere Sendung |
+| Rechts, Info | Einblendung | Programmführer | spätere Sendung |
+| OK | Senderliste über dem Bild | Sender schauen | Sender schauen |
+| Zurück | Einblendung zu, sonst hinaus | Ebene zu, sonst hinaus | zurück |
+| Ziffern | Direktwahl (lädt bei OK, bei eindeutiger Nummer oder nach 1,5 s) | Sprung zur Nummer | Sprung zur Nummer |
+| Play/Pause | Pause, Fortsetzen | – | – |
+| Vorspulen | zu Live | – | – |
+| Guide | Programmführer | Programmführer | schliessen |
+
+Im Browser gelten dieselben Pfeile, dazu Leertaste (Pause), `l` (Live), `g` (Programmführer), Ziffern, Esc. Am
+Handy: senkrecht wischen wechselt den Sender, Tippen zeigt die Einblendung mit allen Knöpfen; jede Geste hat auch
+einen Knopf.
+
+Schritte, prüfbar (K31-F-50): von der Leiste der TV-App zum Bild 2 Drucke; Senderwechsel 1; Direktwahl 1 bis 3
+Ziffern; Programmführer aus dem Vollbild 2 (mit Guide-Taste 1); Pause 1 oder 2; zu Live 1 oder 2.
+
+Zustände, überall gleich benannt: lädt (nach 1 s ohne Bild «Sender wird geladen»), gestört (Ursache in
+Alltagsworten, «Nochmals»), keine Programmdaten, Empfangsplätze belegt (mit den laufenden Sendern zum Mitschauen),
+hier nicht abspielbar, nicht freigegeben, pausiert, hinter Live.
+
+Verwendet wird das bestehende Designsystem (Regel 9). Es entstehen keine neuen Grundbausteine und keine
+Mockup-Reihen; ein Bild je Ansicht genügt vor dem Bau.
+
+### 11.6 Verwaltung (nur Web, `/admin/tv`)
+
+Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten**, **Einstellungen**.
+
+- **Quelle hinzufügen:** Knopf; Adresse einfügen oder Datei wählen (Prüfung startet selbst, Ergebnis in einem
+  Satz, bei Listen die Gruppen zum Abwählen, falls nötig der Vorschlag zur Netzwerkfreigabe); «Hinzufügen»;
+  «Ersten Sender abspielen». Das sind **4 Handlungen** bis zum Bild (K31-F-53), mit Freigabe 5. Unter dem Feld
+  steht «Xtream-Zugang eingeben»: Server, Benutzer, Passwort (K31-F-05).
+- **Übersicht:** Zustand je Quelle, Empfangsplätze («1 von 2 belegt»), wer was schaut (mit «Beenden»),
+  bereitgehaltene Sender, offene Freigaben, und **Probleme**: je Zeile was, seit wann, wer betroffen ist, was zu
+  tun ist. Gleiche Ursache steht einmal, nicht je Sender. «Details» zeigt die letzte technische Meldung ohne
+  Zugangsdaten; für Ziele im Heimnetz nur die Fehlerklasse.
+- **Sender:** Tabelle mit Suche und Filter; ändern von Name, Nummer, Gruppe, ein/aus, Bereithalten, Programmdaten;
+  «Sender prüfen».
+- **Programmdaten:** Quellen, letzter Abruf, Zähler («248 automatisch, 31 Vorschläge, 33 ohne»), Arbeitsliste der
+  Vorschläge mit «Bestätigen», «Anderer …», «Keine».
+- **Einstellungen:** Freigaben (entziehen), Grenze warmer Sender, Nachlauf, Netze des Heimnetzes. Je Quelle im
+  Formular der Quelle: Empfangsplätze, Sperrzeit, «teilt Plätze mit …», «Nur im Heimnetz», Kennung.
+- Das Recht steht in den vorhandenen Formularen für Konto, Profil und Einladung; die Zuschauer stehen zusätzlich
+  auf der Seite «Streams».
+
+## 12. Lokale Pause
+
+**Grundsatz [M]:** Der Server weiss von einer Pause nichts. Für ihn ist ein pausierendes Gerät ein Zuschauer, der
+weiterliest. Er legt nichts ab, hält keinen Puffer je Zuschauer und verlängert weder Ring noch Segmentfenster.
+
+Damit das stimmt, muss das Gerät in der Pause **weiter empfangen** und selbst speichern. Hört es auf zu lesen,
+beendet der Server den Abruf nach wenigen Sekunden (5.4).
+
+### 12.1 Verfahren je Plattform
+
+| | Android TV und Handy | Browser |
+|---|---|---|
+| Wo | Ein **Pause-Speicher** im Modul `core/player` zwischen Netz und Player. Ein **eigener Leser** holt den Abruf vom Netz, unabhängig davon, wie viel der Player gerade will; sonst hörte Media3 bei vollem Vorrat auf zu lesen, und der Server trennte [E, aus der Prüfung]. Im Zustand «Live» reicht der Speicher nur durch. Ab der Pause sammelt er: zuerst im Arbeitsspeicher (16 MB, bei 8 Mbit/s rund 16 s), dann in Dateien von 8 MB im internen Cache-Ordner der App [D Q24] | Der Puffer des Browsers, den hls.js füllt: der Player lädt in der Pause weiter, bis seine Grenze erreicht ist (Einstellung: rund 100 MB) [D Q11, Q30] |
+| Grenze | Die kleinste von: Einstellung (Vorgabe 30 min), die Hälfte des freien Cache-Kontingents, und es müssen 500 MB frei bleiben | Die Grenze des Puffers: bei 8 Mbit/s rund anderthalb Minuten, bei kleinerer Bitrate mehr. Der Browser bestimmt sie mit [A] |
+| Wenig Platz (weniger als 500 MB frei) | nur Arbeitsspeicher, dann bis 64 MB: bei 8 Mbit/s rund eine Minute; die Einblendung sagt «Kurze Pause: wenig Speicher» | – |
+| Fortsetzen | Der Player liest aus dem Speicher weiter; gelesene Dateien werden gelöscht. Das Bild bleibt um die Pausendauer hinter Live, und der Speicher läuft als Durchlauf weiter (hinein vom Netz, hinaus zum Player), mit derselben Grenze | Der Player spielt den Puffer ab und lädt weiter, solange die nächsten Segmente noch im Fenster des Servers liegen; sonst springt er mit einem Hinweis zu Live |
+| Live | Speicher verwerfen, neu abrufen (ein warmer Wechsel auf denselben Sender) | an die Sendekante springen |
+| Nahtstelle | Jede Verbindung ist im Speicher ein eigenes Stück; der Player spielt die Stücke nacheinander als Liste. So stören doppelte oder springende Zeitstempel nach einem Neuabruf nicht [E, aus der Prüfung] | löst hls.js über die Nahtmarke der Playlist |
+
+Die Pause im Browser ist damit **kurz**, die auf Android lang. Eine lange Pause im Browser verlangte einen eigenen
+Speicher im privaten Dateisystem des Ursprungs (OPFS, nur über HTTPS verfügbar) und einen eigenen Lader; das ist
+[O] 21.2. Spulen im Pause-Speicher gibt es nirgends [E]: nur Pause, Fortsetzen, Live.
+
+### 12.2 Verhalten in den Fällen des Auftrags
+
+| Fall | Verhalten |
+|---|---|
+| Speicher voll | Das Bild bleibt angehalten, das Gerät hört auf zu empfangen, und die Einblendung sagt «Pause-Speicher voll». «Fortsetzen» spielt das Gespeicherte ab und springt danach mit einem Hinweis zu Live. Nichts Gespeichertes geht verloren, nichts läuft ohne Zuschauer los, und Empfangsplatz und Datenverbrauch sind frei [E]. Die Alternative (das Bild läuft von selbst weiter) steht in 21.6 |
+| Anderer Sender gewählt, Vollbild verlassen | Speicher verworfen, Dateien gelöscht |
+| App beendet, Tab geschlossen | Speicher verloren. Beim nächsten Start löscht die App alle Reste im Cache-Ordner |
+| System hält die App an (Handy im Hintergrund, Bildschirm aus, eingefrorener Tab) | Der Abruf endet. Kommt der Zuschauer zurück, spielt «Fortsetzen» das Gespeicherte ab und springt danach mit einem Hinweis zu Live. In der ersten Fassung hält eine Pause am Handy nur, solange die App sichtbar ist |
+| Netz unterbrochen | Das Gespeicherte bleibt. Das Gerät ruft nach 5.7 neu ab und speichert weiter; an der Nahtstelle fehlt die Zeit der Unterbrechung |
+| Plattform ohne verlässlichen Speicher (privates Fenster, iPhone räumt den Puffer selbst) | kurze Pause, so lange der Browser den Puffer hält; danach wie «Speicher voll» |
+| Mobilfunk | Die Pause lädt weiter mit der Bitrate des Senders (bei 8 Mbit/s rund 60 MB je Minute). Die Einblendung sagt es beim Pausieren; Vorgabe der Grenze im getakteten Netz 5 min |
+
+Den normalen Senderwechsel bremst das nicht: Im Zustand «Live» wird nichts auf die Platte geschrieben, und ein
+Wechsel verwirft den Speicher, ohne auf ihn zu warten. Es entsteht keine Aufnahmefunktion: Der Speicher gehört
+einem Abspielvorgang, hat keinen Namen, kein Verzeichnis ausserhalb des App-Caches und überlebt das Vollbild nicht.
+Die Pause-Dateien liegen im internen Speicher der App, für andere Apps unlesbar und von der Gerätesicherung
+ausgenommen.
+
+## 13. EPG (Programmführer)
+
+### 13.1 Woher die Daten kommen
+
+XMLTV aus einer eigenen Adresse, aus dem Verweis im Kopf einer M3U-Liste (`url-tvg`, `x-tvg-url`) oder aus
+`xmltv.php` eines Xtream-Zugangs. Verweise aus Listen und Xtream übernimmt der Server selbst (K31-F-40).
+
+### 13.2 Laden
+
+- Job nach Zeitplan (Vorgabe alle 12 Stunden) und auf Knopf. Abruf mit `ETag` und `Last-Modified`; unverändert
+  heisst: nichts tun.
+- Herunterladen in eine temporäre Datei mit Grössengrenze (200 MB gepackt), gzip am Inhalt erkennen, prüfen, dass
+  die Datei mit `</tv>` endet. Erst dann lesen. Ein misslungener Abruf ändert nichts am Bestand.
+- Lesen als Strom mit `encoding/xml`: Element für Element. HTML-Entitäten und fremde Zeichensätze werden
+  angenommen [D Q22]. Externe Entitäten löst der Leser nicht auf.
+- Grenzen beim Lesen (K31-S-06): höchstens 1 GB nach dem Entpacken, höchstens 64 KiB je Textfeld (der Rest wird
+  überlesen, nicht geladen), höchstens 50 000 Kanäle und 2 000 Sendungen je Kanal im Zeitfenster, eine Laufzeitgrenze
+  je Import.
+- Zeiten: mit Zone wie angegeben; ohne Zone gilt UTC, wie es die DTD festlegt [D Q22]. Liefert eine Quelle
+  Ortszeit ohne Zone, stellt der Administrator für diese Quelle eine Ersatzzone ein. Gespeichert wird immer UTC;
+  das Gerät zeigt in seiner Zeitzone. Damit stimmen Sommer- und Winterzeit ohne Sonderfall (K31-F-43).
+- Gespeichert werden nur Sendungen von Kanälen, die einem eingeschalteten Sender zugeordnet sind, von 3 Stunden
+  zurück bis 48 Stunden voraus [E]. Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
+- Unsaubere Daten: fehlendes Ende ist der nächste Beginn; Überschneidung wird am nächsten Beginn gekappt; Ende vor
+  Beginn wird verworfen; bei gleichem Beginn gilt der letzte Eintrag. Lücken bleiben Lücken («keine Angabe»);
+  erfunden wird nichts.
+
+### 13.3 Zuordnen
+
+1. **Automatisch** nur, wenn die Kennung des Senders (`tvg-id`, bei Xtream `epg_channel_id`) gleich der Kennung
+   in den Programmdaten ist (ohne Gross/Klein, ohne Leerraum) **und** dort mindestens eine Sendung in den nächsten
+   24 Stunden steht.
+2. **Automatisch nach Namen** nur, wenn der volle, bereinigte Name (klein, ohne Satzzeichen, ohne `hd`, `uhd`,
+   `fhd`, `sd`, `4k`) in den Programmdaten genau einmal und in der Senderliste genau einmal vorkommt und kein
+   «+1»-artiger Zusatz im Namen steht.
+3. **Alles andere ist ein Vorschlag**, sortiert nach Ähnlichkeit, mit der dort laufenden Sendung als Beleg. Der
+   Administrator bestätigt, wählt einen anderen Kanal oder «Keine» (K31-F-41).
+4. Bestätigte und händische Zuordnungen überschreibt kein Lauf. Verschwindet die Kennung aus den Programmdaten,
+   steht die Zuordnung als «veraltet» da und bleibt (K31-F-42).
+5. Je Sender sichtbar: aus Kennung, aus Namen, von Hand, veraltet, keine.
+
+### 13.4 Trennung vom Datenweg
+
+Jetzt/Danach für alle Sender liegt als Tabelle im Arbeitsspeicher; sie wird nach jedem Import und an
+Sendungsgrenzen erneuert. Senderliste und Wechsel lesen nur diese Tabelle. Der Import läuft als Job in eigenen
+kleinen Transaktionen und berührt keinen Strom (K31-N-07). Programmdaten werden nie beim Wechsel geholt (K31-F-44).
+
+Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung, Bilder zu Sendungen.
+
+## 14. Benutzer und Berechtigungen
+
+- **Ein Recht, zwei Stufen:** Der Administrator gibt Fernsehen je **Konto** frei; das Hauptprofil des Kontos
+  schaltet es je **Profil**. Es wirkt nur beides zusammen. Die Einteilung ist dieselbe wie beim Wunschrecht
+  (Konzept 25), samt der Vorgabe an einer Einladung. Kein neues Rollen- oder Gruppensystem [M].
+- Vorgaben: Konten von Eigentümer und Administratoren an, Gästekonten aus. Profile ohne Altersgrenze an, Profile
+  mit Altersgrenze **aus** [E]. Hilfetext am Schalter: «Fernsehen kennt keine Altersfreigaben.»
+- Anders als beim Wunschrecht (ADR 0045) folgt das Recht der Altersgrenze **nicht** zwingend: Der Hauptnutzer kann
+  Fernsehen für ein Kinderprofil einschalten [M 19]. Es gibt darum keinen Trigger an der Altersgrenze.
+- Keine Einstufung einzelner Sendungen, keine Senderauswahl je Profil [M].
+- **Durchsetzung im Server** (K31-F-60, K31-S-04): Jede Operation unter `/live/` prüft in der Reihenfolge aus 5.8.
+  Fehlt etwas, ist die Antwort 404, wie überall sonst für Unsichtbares. Das gilt auch für Logo, Programmführer,
+  Strom und Segmente und für geratene Sendernummern.
+- Laufende Abrufe enden sofort bei: Abmelden, Profilwechsel, entzogenem Recht, ausgeschaltetem Sender,
+  entkoppeltem Gerät, widerrufener Sitzung, gelöschtem Konto, aufgebrauchter Schauzeit. Als Netz darunter wird
+  jeder lange Abruf alle 60 s nachgeprüft; die Segmente des Browsers prüft jede Anfrage.
+- Fernsehen zählt zur täglichen Schauzeit des Profils und als ein Strom zu «gleichzeitige Ströme» [E]. Gezählt
+  wird die Schauzeit nach dem Muster des Radios (Gutschrift im Viertelstundenraster, ohne Datenbank im Datenweg).
+  Die Grenzen für Bitrate und Bildhöhe des Profils gelten für Fernsehen nicht, weil der Server das Bild nicht
+  umrechnet; das steht im Hilfetext der Grenzen.
+- Der Client entscheidet nichts (Regel 12): Er zeigt den Eintrag, wenn der Server ihn meldet.
+
+## 15. Sicherheit
+
+Die unabhängige Sicherheitsprüfung hat 23 Befunde geliefert, davon 5 mit hohem Gewicht; alle stehen unten als
+Anforderung (Einzelheiten in [pruefung.md](pruefung.md)).
+
+| ID | Anforderung | Abnahme |
+|---|---|---|
+| K31-S-01 | **Zugangsdaten:** Passwörter und jede Adresse mit Zugangsdaten liegen verschlüsselt in der Datenbank (Paket `secrets`). Sie stehen nie in Logs, Fehlermeldungen, Diagnosen, Adressen im Browser, Antworten an Zuschauer, Testdaten oder Commits. Dafür: (a) die Redaction lernt die Parameter `username`, `password`, `user`, `pass` und das Pfadmuster von Xtream (`/live/<benutzer>/<passwort>/…`) sowie Benutzerangaben vor dem Host; (b) ein **Wäscher je Quelle** ersetzt in jedem Fehlertext die bekannten Werte von Benutzer, Passwort und die volle Adresse, **bevor** der Text gespeichert oder ausgeliefert wird (Log, Fehlertext eines Jobs, Zustand der Quelle, «Details»); (c) bei Weiterleitungen schickt der Server nie einen `Referer` mit, der die vorige Adresse nennt, und an Logo- und Programmdaten-Adressen nie Zugangsdaten. | Tabellentest mit Fehlertexten aus `net/http`, Playlist-Leser, ffmpeg-Ausgabe, Weiterleitung und Xtream-Antwort: Die Testzugangsdaten kommen in Log, Job-Tabelle und Verwaltungsantwort nicht vor. Attrappe A leitet einen Xtream-Strom auf Attrappe B um: B sieht weder Kopf noch Adresse mit dem Passwort. Vertragstest: Keine Antwort unter `/live/` enthält eine Quelladresse; die Verwaltung liefert das Passwort nie zurück. Testdaten sind erfunden. |
+| K31-S-02 | **SSRF:** Jede Verbindung nach aussen (Liste, Programmdatei, Xtream, Strom, Logo, HLS-Playlist, jedes Segment, jede Weiterleitung) läuft über `netguard`. Geprüft wird die aufgelöste Adresse jeder einzelnen Verbindung, also auch nach DNS-Wechsel. Erlaubt sind nur `http`, `https` und, über den Begleiter, Multicast. Lokale Ziele nur mit einer Freigabe, die Schema, Adresse, Port **und Pfad** trifft (8.4). Globale IPv6-Adressen in den Netzen des Heimnetzes (8.6) gelten als lokal. | Tests mit nachgestelltem Gegenüber: Weiterleitung auf `127.0.0.1`, auf eine private Adresse, auf `169.254.169.254`; Name, der erst öffentlich und dann privat auflöst; `file://` und `gopher://` in einer Liste; freigegeben ist `http://10.0.0.5:8080/a.ts`, Liste, Weiterleitung oder Segment zeigen auf `http://10.0.0.5:8080/cgi/x`. Jeder Fall wird abgewiesen, die Attrappe zählt null Aufrufe. |
+| K31-S-03 | **Kein Netzwerkproxy:** Zuschauer wählen Sendernummern, nie Adressen. Der Server reicht nur geprüftes MPEG-TS weiter. Die Prüfung einer Eingabe gibt eine Einordnung zurück, nie den Inhalt, und für lokale Ziele nur eine Fehlerklasse. Prüfungen sind begrenzt (10 je Minute) und werden mit Person und Quelle protokolliert. | Test: Eine Quelle, die HTML, JSON oder eine Datei liefert, erzeugt keinen Strom. Fehlertext für ein lokales Ziel enthält keinen Text des Gegenübers und keine Zertifikatsangaben. |
+| K31-S-04 | **Zugriff:** Rechteprüfung im Server bei jeder Operation in der Reihenfolge aus 5.8 und laufend im Strom (Abschnitt 14). Keine Token in Adressen. Abrufe mit Cookie nimmt der Server nur vom eigenen Ursprung an (`Sec-Fetch-Site: same-origin`, sonst der vorhandene Schutzkopf); ein Link von aussen öffnet so keinen Empfang. | Vertragstest je Operation mit Profil ohne Recht: 404, auch im Testbetrieb und bei belegten Plätzen. Test: Recht entziehen oder Gerät entkoppeln beendet den laufenden Abruf. Abruf mit `Sec-Fetch-Site: cross-site`: 404, kein Empfang geöffnet. |
+| K31-S-05 | **Manipulierte Listen:** Grössen- und Mengengrenzen (9.2). Texte aus Quellen werden im Server zu reinem Text (Steuer- und Richtungszeichen entfernt, Länge begrenzt) und in allen Clients nur als Text angezeigt. **Logos** nach dem Muster des Radios: geholt nur im Hintergrund, nie auf Anfrage eines Zuschauers; nur Rasterbilder, Grösse vor dem Dekodieren geprüft, immer neu kodiert, mit festem Typ ausgeliefert; Logos nutzen keine Netzwerkfreigaben. | Tests: übergrosse Liste, überlange Zeile, Skript und Richtungszeichen im Namen, Logo-Adresse auf lokales Ziel, SVG mit Skript, Bild mit riesigen Massen; Abruf eines Logos bei leerem Zwischenspeicher erzeugt keinen Aufruf nach aussen. |
+| K31-S-06 | **Manipulierte Programmdaten und Antworten:** Stromleser, keine externen Entitäten, Grenzen nach dem Entpacken (13.2), gekürzte Felder; Xtream-Antworten höchstens 64 MB. | Tests: verschachtelte Entitäten, 10 MB gzip mit sehr grossem Inhalt, ein Textfeld von 100 MB, abgeschnittene Datei, falsche Kodierung, übergrosse Xtream-Antwort: benannter Fehler, Speicher des Tests unter fester Grenze, alter Stand bleibt. |
+| K31-S-07 | **Ressourcen:** feste Obergrenzen für Empfänge je Zugang, warme Sender ohne Zuschauer insgesamt, Wandlungen, Ringgrösse, Schreibfrist je Zuschauer; Ströme je Profil über die vorhandene Grenze; Abrufe je Player begrenzt (6.4); Reihenfolge der Ankunft zwischen Geräten (5.6), damit ein Gerät andere nicht verdrängt; Nachbarn nur nach der Prüfung aus 7.2. | Tests zu K31-N-03, N-04, N-10. Test: Player A ruft 50-mal je Sekunde ab, Gerät B bekommt seinen Sender trotzdem. Nachbar aus fremder Quelle: kein Empfang. |
+| K31-S-08 | **Freigaben und Begleiter:** nur Administratoren; genau die Ziele der Quelle; Freigaben gehören einer Quelle (Ausnahme Multicast-Gruppen, 8.4); nie freigebbare Ziele; widerrufbar; jede Freigabe mit Person und Zeit. Der Begleiter prüft selbst (8.2), sein Socket gehört dem Benutzer des Servers, und er prüft die Benutzerkennung des Gegenübers. | Tests: ohne Freigabe kein Zugriff; Quelle B mit derselben Heimnetz-Adresse wie A ist ohne eigene Bestätigung aus; Formular lehnt `127.0.0.1`, `::ffff:127.0.0.1`, `169.254.169.254` und das Docker-Netz ab; der Begleiter weist Unicast, `224.0.0.251:5353`, `239.255.255.250:1900` und Port 80 ab. Durchsicht: Die Zusatzdatei gibt dem Begleiter weder Schlüssel noch den Konfigurationsordner. |
+| K31-S-09 | **Testbetrieb:** Regeln aus 5.11, geprüft über eine neue Art von Stelle in `sandboxguard`. | `TestSandboxLive…`: Im Testbetrieb ohne erlaubte Plätze zählt der nachgestellte Anbieter null Strom- und null Anmeldeaufrufe aus Zeitplan und von Zuschauern; eine Prüfung auf Knopfdruck meldet sich an, öffnet aber keinen Strom. Der Sucher meldet eine neu eingefügte Empfangsstelle ohne Eintrag. |
+| K31-S-10 | **Ausser Haus:** dieselbe Anmeldung, derselbe Weg, dieselbe Verschlüsselung wie der Rest von SlouchCat. Kein neuer Port, keine eigene Anmeldung für Fernsehen. «Nur im Heimnetz» nach 8.6, im Zweifel gesperrt. | Durchsicht: `compose.yaml` bekommt keinen neuen Port. Test: Anfrage über einen nicht eingetragenen Proxy auf eine Quelle «Nur im Heimnetz»: 404; mit eingetragenem Proxy und Adresse im Heimnetz: erlaubt. |
+| K31-S-11 | **ffmpeg liest fremde Ströme.** Die zwei Aufrufe für Fernsehen bekommen: festes Eingangsformat, nur Pipes (`-protocol_whitelist pipe`), keine Daten- und Untertitelspuren, eine **leere Umgebung** (keine Schlüssel des Servers), einen leeren Arbeitsordner, Grenzen für Speicher und offene Dateien, Ende mit dem Server. Ein Absturz beendet nur die Abrufe dieser Form (5.5); die Fehlerausgabe wird gekürzt und gewaschen. | Durchsicht der Argumente. Test: Die Umgebung des Kindprozesses enthält keine Variable des Servers. Test: Absturz der Wandlung lässt Original-Zuschauer unberührt. |
+| K31-S-12 | **Verbindungen je Quelle:** ein eigener HTTP-Transport je Quelle; Entzug einer Freigabe oder Entfernen der Quelle schliesst auch ruhende Verbindungen. | Test: Quelle A mit Freigabe hält eine Verbindung offen; Quelle B ohne Freigabe auf dieselbe Adresse wird abgewiesen; nach dem Entzug wird keine ruhende Verbindung wiederverwendet. |
+| K31-S-13 | **HLS-Quellen:** Playlist höchstens 1 MiB und 1 000 Segmente, Segment höchstens 32 MB und 30 s Abrufzeit, Nachladen frühestens nach der halben Zieldauer (mindestens 1 s); jedes Segment wird am Inhalt geprüft; jede Adresse aus der Playlist läuft durch K31-S-02; Verschlüsselung heisst «nicht unterstützt» (9.4). | Tabellentest mit solchen Playlists gegen eine Attrappe; der Aufrufzähler bleibt unter der Grenze. |
+| K31-S-14 | **Verschlüsselte und kaputte Ströme:** Der Paketprüfer erkennt verschlüsselte Pakete und Zugangsschutz in der Programmtabelle und markiert den Sender; er verwirft Pakete mit falschem Raster oder unmöglichen Längen, statt sie an die Geräte weiterzugeben. | Tabellentest mit solchen Paketen: Sender aus mit Grund; kein fehlerhaftes Paket in der Ausgabe; kein Absturz. |
+
+Was bleibt [A]: ffmpeg läuft unter demselben Benutzer wie der Server und könnte bei einer Lücke in seinem Leser
+dessen Dateien lesen. Das gilt heute schon für jede Datei der Bibliothek und jeden Radiostrom. Eine weitergehende
+Abschottung (etwa Landlock) beträfe alle ffmpeg-Aufrufe und ist ein eigenes Vorhaben, kein Teil dieses Konzepts.
+
+Geschwindigkeit ist nirgends gegen Sicherheit getauscht: Die Rechteprüfung beim Wechsel liest aus dem
+Arbeitsspeicher und kostet keine messbare Zeit [A].
+
+## 16. Geschätzter Ressourcenbedarf
+
+Alles gerechnet oder angenommen [A], nichts gemessen. Rechenbeispiel: HD-Sender mit 8 Mbit/s.
+
+| Posten | Bedarf | Rechenweg |
+|---|---|---|
+| Arbeitsspeicher je warmem Sender | etwa 8 MB; UHD mit 20 Mbit/s etwa 20 MB; Grenze 32 MB | 8 s × Bitrate |
+| 10 warme HD-Sender | etwa 90 MB | 10 × 8 MB plus Verwaltung |
+| Form «Kompatibel» je Sender | etwa 14 MB (zweiter Ring und Segmentfenster) plus 40 bis 80 MB für ffmpeg | Bild kopiert, Ton kodiert |
+| Rechenzeit Durchreichen | 0,5 bis 2 % eines Kerns je Sender mit einem Zuschauer | 1 MB/s lesen, prüfen, schreiben |
+| Rechenzeit «Kompatibel» | 1 bis 4 % eines Kerns je Sender | Ton dekodieren und als AAC kodieren |
+| Rechenzeit Bild-Umwandlung ([O] 21.3) | mit Hardware 0,1 bis 0,3 Kern plus Grafikanteil; ohne 1,5 bis 3 Kerne je Sender | 1080i zu 720p50 H.264 |
+| Netz je warmem Sender | seine Bitrate am Anschluss; 10 Sender = 80 Mbit/s | bei Multicast im Heimnetz, bei Xtream aus dem Internet |
+| Netz je Zuschauer | die Bitrate des Senders, plus einmal 0,5 bis 1,5 MB Stoss beim Wechsel | ausser Haus im Upload des Heimanschlusses |
+| Datenbank | einige zehntausend Zeilen Programmdaten | 250 Sender × 2 Tage × etwa 40 Sendungen |
+| Platte im Server | nichts für Ströme; Logos im Zwischenspeicher | |
+| Gerät in der Pause | Android bis zur Grenze aus 12.1, bei 30 min und 8 Mbit/s etwa 1,8 GB; Browser rund 100 MB | |
+
+Grenzen (K31-N-10): Empfangsplätze je Zugang, warme Sender ohne Zuschauer insgesamt (Vorgabe 8), gleichzeitige
+Wandlungen (Vorgabe 4). An jeder Grenze steht eine klare Meldung. Die Wandlungen laufen mit niedriger Priorität
+und neben den Transcoding-Plätzen der Bibliothek; auf einem schwachen Gerät teilen sie sich dieselben Kerne
+(Risiko R-14). Ist Fernsehen nicht eingerichtet, verbraucht es nichts.
+
+## 17. Performance-Ziele
+
+### 17.1 Ziele
+
+Alle Werte sind Ziele [Z]. Sie sind nicht gemessen und nicht als Grenzwerte freigegeben [M 23].
+
+| Kennzahl | Ziel [Z] | Einschätzung [A] |
+|---|---|---|
+| Warmer Wechsel, Android TV, Heimnetz | unter 300 ms | Erreichbar, wenn der Decoder über den Wechsel bleibt und das Gerät am Kabel hängt (Rechnung 6.1: 80 bis 400 ms). Auf schwachen Geräten und mit neuem Decoder eher 150 bis 400 ms. Ein Ziel, keine Zusage |
+| Warmer Wechsel im Alltag (Android, WLAN) | unter 500 ms | Realistisch |
+| Warmer Wechsel im Browser | unter 500 ms, wenn die Wandlung für den Sender läuft; sonst unter 1,2 s | Beim Blättern auf Multicast-Quellen läuft sie für die Nachbarn mit; bei einem Sprung auf einen beliebigen Sender startet sie erst |
+| Kalter Start, Multicast, GOP bis 1 s | um 1 s | Im Mittel 0,8 bis 1,5 s. «Unter 1 s» ist nur in günstigen Fällen erreichbar, weil im Mittel eine halbe GOP abgewartet werden muss |
+| Kalter Start, Xtream und HTTP | unter 2,5 s | «Unter 1 s» ist hier **nicht** realistisch: Verbindungsaufbau und Anmeldung liegen beim Anbieter. Vergleichbar mit schnellen IPTV-Playern, denn die haben denselben Weg |
+| Zusatzverzug des Servers beim warmen Wechsel | unter 20 ms | Speicherzugriffe und ein Schreibvorgang |
+| Ton nach dem ersten Bild | unter 100 ms | bestimmt das Gerät |
+| Rückstand hinter der Sendekante | 1 bis 3 s bei GOP 1 s; bis eine GOP plus 1 s bei längerer GOP; HLS-Quellen zusätzlich eine bis drei Zieldauern | Startpunkt plus Startpuffer; gewollter Preis für den schnellen Start. Gehalten durch die Regel aus 11.1 |
+| Warmer Wechsel ausser Haus | unter 1 s | zusätzlich Laufzeit und Bandbreite der Strecke; ohne HTTP/2 ein Verbindungsaufbau je Wechsel |
+
+Zu den Ausgangswerten des Auftrags: **Warm unter 300 ms** ist für den Fernseher ein vertretbares Ziel, für Handy
+und Browser eher 500 ms. **Kalt unter 1 s** ist als Regel nicht erreichbar; realistisch ist «um 1 s» bei Multicast
+und «unter 2,5 s» bei Anbietern im Internet. Wer kalte Starts vermeiden will, hält bereit (Abschnitt 7).
+
+Was SlouchCat beeinflusst: die Wartezeiten aus 6.3 und, über die Regel in 7.2, wie viele Wechsel warm sind. Was
+SlouchCat nicht beeinflusst: Abstand der Einstiegspunkte der Quelle, Antwortzeit des Anbieters, Multicast-Beitritt
+im Hausnetz, Decoder-Start und Bildausgabe des Geräts, WLAN und Mobilfunk.
+
+### 17.2 Kennzahlen für später
+
+Sinnvoll, sobald Marco eine Messung beauftragt: Zeit bis zum ersten Bild und bis zum ersten Ton (getrennt nach
+warm und kalt, nach Client und Quellenart), Median und 95. Perzentil der Wechselzeit, Anteil warmer Wechsel,
+fehlgeschlagene Wechsel, Unterbrechungen je Stunde, Neuverbindungen und Generationen je Sender, Abstand zu Live,
+Versatz von Bild und Ton, Rechenzeit, Arbeitsspeicher und Netz je warmem Sender.
+
+### 17.3 Was der Bau dafür nicht tut
+
+Er baut kein Messwerkzeug, keine Messkampagne und keine Messphase vor dem Baubeginn [M]. Die Verwaltung zeigt nur
+Betriebszähler, die sie ohnehin braucht: Neuverbindungen, Generationen und Lücken je Sender, belegte Plätze,
+Zuschauer.
+
+## 18. Schlanke Teststrategie
+
+Kurze, wiederholbare, automatische Tests nach den vier Stufen aus CLAUDE.md. Keine Langläufe, keine Lasttests,
+keine echten Anbieter, keine neue Testumgebung [M 24]. Zeitabhängige Regeln (Nachlauf, Wiederverbinden, Fristen,
+Pause) prüfen die Tests mit einer Uhr-Attrappe, nicht in Echtzeit.
+
+| Bereich | Wie geprüft | Nachgestellt durch |
+|---|---|---|
+| Listen, Xtream, Programmdaten lesen | Tabellentests je Abweichung (9.2, 10.2, 13.2) | Textdateien im Test, erfunden |
+| Erkennen der Eingabe | Tabellentest je Art und je Fehlerbild | kleiner HTTP-Server im Test |
+| Ring, Einstiegspunkte (auch ohne IDR), Verteilung, langsamer Zuschauer, Generationen, Überlauf der Zeitstempel | Paketweise Tests mit künstlich erzeugten TS-Paketen und einer Uhr-Attrappe | Go-Test, wenige Sekunden Strom aus dem vorhandenen Generator für Testmedien |
+| Empfangsplätze, Vorrang, Zappen, Aufräumen | Zustandstests: Folgen von Zuschauer kommt, geht, wechselt, zwei Quellen eines Zugangs, Neustart; Zähler am Ende | Anbieter-Attrappe, die Verbindungen zählt |
+| Xtream-Verhalten | Attrappe eines Panels mit Limit, Fehlertexten, Weiterleitung | Go-Test |
+| Multicast | Begleiter und Socket-Übergabe gegen die Loopback-Schnittstelle, wo die CI es zulässt; sonst die Prüfregeln des Begleiters mit einer Attrappe | Go-Test |
+| Sicherheit | Tests aus Abschnitt 15 | nachgestelltes Gegenüber |
+| Rechte | Vertragstest je Operation (Regel 7), Profil ohne Recht bekommt 404 | vorhandenes Muster |
+| Testbetrieb | `TestSandboxLive…` (Regel 13) | vorhandenes Muster |
+| Web | Playwright-Tastaturtest je neuer Seite (Regel 8) gegen einen kurzen künstlichen Strom | vorhandenes Muster |
+| Android | Oberflächentest je Seite; Logik des Pause-Speichers als Unit-Test | vorhandenes Muster |
+| Bestehendes | die vorhandenen Suiten bleiben grün (K31-N-09) | `task ci` vor dem PR |
+
+Echte Sender und echte Geräte sieht Fernsehen erst bei Marcos Abnahme, zuerst auf dev, dann am Kandidaten auf test
+(Stufe 4 der bestehenden Arbeitsweise). Beide laufen im Testbetrieb; für Quellen mit Limit setzt Marco dort
+`SLOUCHCAT_SANDBOX_LIVE_SLOTS` ([O] 21.5). Das ist die Abnahme des fertigen Pakets, keine Messphase. Dieses Konzept
+verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
+
+## 19. Risiken und bekannte Einschränkungen
+
+### 19.1 Risiken
+
+| # | Risiko | Wirkung | Antwort |
+|---|---|---|---|
+| R-1 | Zeitangaben sind Schätzungen | Ziele in 17.1 werden auf einzelnen Geräten verfehlt | Ziele sind als Ziele gekennzeichnet; die Stellschrauben (Startpunkt, Startpuffer, Nachlauf) sind Einstellungen |
+| R-2 | Quellen mit häufigen Brüchen (Formatwechsel, Zeitsprünge, Werbefenster in HLS) | viele Neuabrufe, kurze Bildstopps; die Wandlung startet jedes Mal neu | Generation nur bei echtem Wechsel (5.7); Zähler «unruhige Quelle»; Ausweichweg D aus 4.3 bleibt beschrieben |
+| R-3 | Der Decoder bleibt beim Wechsel nicht erhalten | warmer Wechsel auf dem Fernseher eher 150 bis 400 ms | Einstellungen aus 11.2; mehr kann die App nicht tun |
+| R-4 | ffmpeg startet langsamer als angenommen | Browser-Wechsel auf einen neuen Sender über 1,2 s | Wandlung für Nachbarn mitlaufen lassen (5.5); Nachlauf verlängern |
+| R-5 | Anbieter zählen Verbindungen verzögert oder verdrängen statt abzuweisen | Fehler beim Wechsel bei einem Platz | gelernte Sperrzeit (5.6), klare Meldung; Restrisiko einer Sperre durch den Anbieter liegt beim Zugang |
+| R-6 | Multicast im Hausnetz (IGMP, Bridge, mehrere Schnittstellen) | Empfang bricht ab oder kommt nicht an | Fehlerbilder mit Hinweisen (8.5), Schritt in der Anleitung; zu lösen ausserhalb von SlouchCat |
+| R-7 | Zeilensprung im Browser und auf Handys | Kammstreifen | [O] 21.3 |
+| R-8 | Ausser Haus: Upload des Anschlusses, Mobilfunk, feste Bitrate | Aussetzer unterwegs | ehrlicher Hinweis mit der Bitrate |
+| R-9 | Reverse Proxy puffert oder trennt lange Antworten | Bild startet spät oder bricht ab | Kopfzeile `X-Accel-Buffering: no`, Lebenszeichen jede Sekunde (5.4); Hinweise in der Anleitung für Nginx Proxy Manager, Caddy, Traefik |
+| R-10 | Cloudflare-Proxy vor der Installation | Die Bedingungen der Tarife ohne Enterprise schliessen Video über das normale CDN aus [D Q19] | Hinweis in Verwaltung und Anleitung. Die Entscheidung liegt beim Betreiber; siehe 19.2 |
+| R-11 | Anbieterbedingungen (TV7: «innerhalb des Init7-Netzes») | Nutzung unterwegs kann den Bedingungen widersprechen | [O] 21.4; Verantwortung beim Betreiber |
+| R-12 | Pause am Handy im Hintergrund, im Browser, auf dem iPhone | Pause kürzer als erwartet | klar benanntes Verhalten (12.2); [O] 21.2 |
+| R-13 | Der Paketleser erkennt Einstiegspunkte bei ungewöhnlichen Kodierungen nicht | Start mit Bildfehlern oder spät | Regel aus 5.4 mit Rückfall; Zähler je Sender; «Sender prüfen» |
+| R-14 | Wandlungen laufen neben den Transcoding-Plätzen der Bibliothek | auf schwachen Geräten bremsen sich Fernsehen im Browser und ein Film mit Umwandlung gegenseitig | eigene Grenze, niedrige Priorität; die Bibliothek wird nie verdrängt |
+| R-15 | Die Übergabe des Sockets vom Begleiter an den Server verhält sich in einer Umgebung anders als dokumentiert | Multicast über den Begleiter geht dort nicht | Rückfall: Der Begleiter reicht die Daten selbst durch (gleiche Zusatzdatei, mehr Code); oder Server im Host-Netz (21.1) |
+| R-16 | Uhren von Gerät und Sender laufen auseinander | Stocken oder wachsender Abstand zu Live nach Stunden | Regel aus 11.1 |
+
+### 19.2 Bekannte Einschränkungen
+
+- Sender von Zugängen mit einem einzigen Empfangsplatz starten immer kalt (7.3).
+- Kein Browser spielt das Original; jeder Browser-Zuschauer braucht die Form «Kompatibel». 5.1-Ton gibt es im
+  Browser nicht (AAC Stereo).
+- Ohne [O] 21.3 spielen Browser keine Sender mit MPEG-2-Bild und HEVC nur, wo der Browser es kann.
+- Eine Bitrate je Sender; keine Anpassung an die Leitung.
+- Die Pause im Browser ist kurz (12.1), solange [O] 21.2 nicht anders entschieden ist.
+- Kein Spulen in der Pause; keine Untertitel und kein Teletext in der ersten Fassung; Tonspurwahl nur in den
+  Android-Apps.
+- HLS-Quellen: weiter hinter Live, keine getrennten Tonspuren, keine Verschlüsselung.
+- Multicast braucht die Zusatzdatei und ein Hausnetz, das Multicast bis zum Host bringt.
+- Programmdaten für TV7 muss der Administrator selbst beibringen (8.6).
+- Im Testbetrieb gibt es kein Bereithalten, und Quellen mit Limit spielen nur mit der Einstellung aus 5.11.
+- **Ausser Haus über einen fremden Proxy:** Wer die Installation über einen Dienst wie Cloudflare veröffentlicht,
+  schickt jeden Fernsehstrom durch diesen Dienst. Dessen Bedingungen können das ausschliessen (R-10). SlouchCat
+  baut kein eigenes VPN und ändert kein Netz [M 21]. Dem Betreiber bleiben Wege ausserhalb von SlouchCat: ein
+  Name ohne zwischengeschalteten Proxy, oder ein eigener Tunnel. Greifen auch die Geräte zu Hause über den
+  öffentlichen Namen zu, gelten sie als «ausser Haus» (8.6) und gehen ebenfalls durch den fremden Dienst; ein
+  lokaler Namenseintrag im Heimnetz behebt beides. Die Anleitung beschreibt es.
+
+### 19.3 Annahmen, die nicht praktisch geprüft sind
+
+1. Alle Zeiten in 6.1, 6.2 und 17.1.
+2. Ein Startpunkt mit 0,5 s Strom dahinter füllt den Startpuffer in einem Stoss; 300 ms Startpuffer genügen in Media3.
+3. Media3 behält den Decoder beim Senderwechsel, wenn das Format gleich bleibt und der Vordergrundmodus an ist.
+4. ffmpeg liefert aus dem ganzen Ring in 0,3 bis 0,8 s die ersten Segmente.
+5. hls.js startet mit sechs kurzen Segmenten im Fenster so schnell wie in 6.1 gerechnet.
+6. Fernseher entflechten Zeilensprung selbst; Handys tun es ausreichend.
+7. Welche Android-Geräte MP2, AC-3, E-AC-3 und MPEG-2 dekodieren (das Gerät meldet es; die Verteilung ist unbekannt).
+8. Ein Anbieter-Limit lässt sich mit gelernter Sperrzeit sauber einhalten.
+9. Der Begleiter tritt im Host-Netz ohne besondere Rechte bei, und der übergebene Socket empfängt im Server, auch
+   bei Docker in einem LXC-Container.
+10. Der Cache-Ordner der App trägt eine Pause von 30 min auf üblichen Geräten; der Browser hält rund 100 MB.
+11. Rechenzeit und Speicher aus Abschnitt 16.
+12. Typische Abstände der Einstiegspunkte (um 1 s) bei den Sendern, die Marco schaut.
+13. Das Abspieltempo lässt sich in Media3 im Band aus 11.1 regeln, ohne dass man es hört.
+
+Jede dieser Annahmen klärt sich im zugehörigen Arbeitspaket am fertigen Stück oder bei Marcos Abnahme. Keine ist
+eine Voraussetzung für den Baubeginn.
+
+## 20. Entwicklungsplan
+
+Acht Pakete. Jedes ist ein eigener Zweig mit PR, endet mit etwas, das man benutzen und prüfen kann, und geht vor
+dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-, Versuchs- oder Prototypenphase
+[M 28]. Vertragsänderungen sind additiv.
+
+| # | Paket | Ergebnis | Prüfung |
+|---|---|---|---|
+| 1 | **Kern: ein Sender auf dem Fernseher.** Dienst `live` mit Empfänger (HTTP-TS), Paketprüfer, Ring, Verteilung, Generationen, Lebenszeichen, Erholung. Strom-Endpunkt mit Rechteprüfung. Quelle «einzelne Adresse» mit minimalem Formular. Recht je Konto, Profil und Einladung. TV-App: Vollbild-Player mit der Regel «Abstand zu Live». Regeln des Testbetriebs. | Eine HTTP-Adresse spielt in der TV-App; zweiter Zuschauer teilt den Empfang | K31-F-10, F-12, F-16, F-60, F-61, N-02 bis N-06, N-08, N-09, S-01 bis S-04, S-09, S-12, S-14 |
+| 2 | **Multicast.** Begleiter und Zusatzdatei, UDP, RTP, SSM, Schnittstellenwahl, Freigaben mit Vorschlag, Fehlerbilder, Anleitung. | Eine Adresse `udp://@…` spielt in der TV-App | K31-F-11, F-30 bis F-33, S-08 |
+| 3 | **Liste und Zappen.** M3U (Adresse, Datei), Senderliste, Zappen in TV-App und Handy-App (Tasten, Ziffern, Regel aus 6.4), Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn. | Eine Liste ist importiert; Blättern ist warm | K31-F-01 bis F-04, F-08, F-13, F-20 bis F-24, F-50, F-51, N-10, S-05, S-07 |
+| 4 | **Wandlung und Browser.** Form «Kompatibel» mit beiden Verpackungen, Seiten `/tv` und `/tv/$channelId` mit Tastaturtests, Entscheid der Form je Gerät, Handys ohne Tondecoder. | Fernsehen läuft im Browser und auf Handys ohne Tondecoder | K31-F-15, Zeile Browser in F-10, Web-Teil von F-50, S-11 |
+| 5 | **Weitere Quellen.** Xtream (Zugang, Sender, Limit, Robustheit), HLS-Quellen, Erkennung der Eingabe vollständig, Abgleich nach Zeitplan mit Schutzregel. | Alle Quellenarten des Auftrags laufen | K31-F-05 bis F-07, S-13 |
+| 6 | **Programmdaten.** Laden, Zuordnen, Jetzt/Danach, Programmführer in drei Clients, Reiter «Programmdaten». | Einblendung und Raster zeigen das Programm | K31-F-40 bis F-44, N-07, S-06 |
+| 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2. | Pause in drei Clients | K31-F-14 |
+| 8 | **Verwaltung und Abschluss.** Übersicht mit Problemen, Sendertabelle, Favoriten, «Nur im Heimnetz», Einstellungen, Installationsanleitung, ADR auf «angenommen», Regeln in CLAUDE.md. | Abnahme des Ganzen | K31-F-52, F-53, S-10, N-01 |
+| 9 | *Nur bei Ja zu [O] 21.3:* Bild-Umwandlung für Browser. | Sender mit MPEG-2, Zeilensprung, HEVC im Browser | Zeilen [O] in 11.4 |
+
+Jedes Paket bringt die Verwaltung mit, die es selbst braucht (Paket 1: ein Feld; Paket 3: Senderliste ein/aus).
+Paket 8 vervollständigt sie. Ab Paket 1 läuft ein Sender; ab Paket 3 ist es Fernsehen. Paket 1 lässt sich auf dev
+mit einer frei zugänglichen Test-Adresse oder mit der Einstellung aus 5.11 abnehmen.
+
+## 21. Offene Entscheidungen
+
+Fünf Entscheide brauchen Marcos Wort. Alles andere ist in 21.6 festgelegt und gilt ohne Einwand.
+
+### 21.1 Wie empfängt der Container Multicast?
+
+| | A: Begleiter im Host-Netz (reicht Sockets weiter) | B: Server im Host-Netz | C: macvlan | D: fremdes Hilfsprogramm (udpxy, msd_lite) |
+|---|---|---|---|---|
+| Vorteile | Server bleibt abgeschottet; ohne Multicast ändert sich nichts; eine Zusatzdatei | kein zusätzlicher Prozess | kein zusätzlicher Prozess, eigene Adresse im Netz | kein Eigenbau |
+| Nachteile | ein zweiter kleiner Container, wenig eigener Code; ein Prozess im Host-Netz | ganzer Server im Host-Netz; Caddy und Updater müssen mit umgestellt werden | Einrichtung von Hand, fehleranfällig | fremder Dienst mit offenem Port im Heimnetz, eigene Einrichtung, keine Freigabeprüfung |
+| Geschwindigkeit | gleich | gleich | gleich | ein Sprung mehr |
+| Stabilität | gut; Neustart des Begleiters stört nicht | gut | abhängig von der Einrichtung | abhängig vom Programm |
+| Komplexität | im Code etwas mehr, in der Einrichtung am wenigsten | in der Einrichtung mehr | in der Einrichtung am meisten | im Code keine, im Betrieb mehr |
+| Ressourcen | vernachlässigbar | keine | keine | gering |
+
+**Empfehlung: A.** D bleibt möglich für alle, die so ein Gerät schon haben (8.2).
+
+### 21.2 Browser: vorhandene Bibliothek mit kurzer Pause, oder eigener Lader mit langer Pause?
+
+Beide unabhängigen Prüfer haben diese Frage als Entscheid für Marco benannt.
+
+| | A: Segmente mit dem vorhandenen hls.js (so beschrieben) | B: endloser Strom mit eigenem Lader auf `MediaSource` |
+|---|---|---|
+| Vorteile | kein eigener Player-Code; Nahtstellen, Aufholen, Pufferräumung und iPhone löst die Bibliothek; jedes iOS | Pause im Browser bis 30 min (eigener Speicher, nur über HTTPS); kalter Start rund ein halbes Segment schneller |
+| Nachteile | Pause im Browser nur rund anderthalb Minuten bei HD | ein eigener Baustein von spürbarer Grösse mit vielen Sonderfällen; iPhone erst ab iOS 17.1 [D Q12] und dort trotzdem nur kurze Pause |
+| Geschwindigkeit | warm 0,15 bis 0,45 s [A] | warm rund 0,1 s schneller [A] |
+| Stabilität | erprobt, im Projekt schon im Einsatz | neu, erst am fertigen Stück beurteilbar |
+| Komplexität | klein | Paket 4 und Paket 7 je deutlich grösser |
+| Ressourcen | ein Segmentfenster von rund 6 MB je Sender | gleich |
+
+**Empfehlung: A.** Die lange Pause bleibt auf Fernseher und Handy, wo ferngesehen wird. B lässt sich später
+nachrüsten, ohne den Server zu ändern, wenn die kurze Pause im Browser stört.
+
+### 21.3 Soll der Server für den Browser auch das Bild umwandeln?
+
+Betroffen: Sender mit MPEG-2-Bild, mit Zeilensprung, und HEVC in Browsern ohne HEVC. Der Fernseher ist nicht
+betroffen.
+
+| | A: Nein | B: Ja, als letztes Paket |
+|---|---|---|
+| Vorteile | einfachster Stand; keine Dauerlast | Browser zeigt jeden Sender sauber |
+| Nachteile | Browser: «kann hier nicht abgespielt werden» bei MPEG-2; Kammstreifen bei Zeilensprung | eine weitere Form; Last je geschautem Sender |
+| Geschwindigkeit | unverändert | betroffene Sender im Browser 0,4 bis 0,9 s langsamer beim ersten Zuschauer [A] |
+| Stabilität | unverändert | ein Encoder mehr, der ausfallen kann |
+| Komplexität | keine | ein Paket; nutzt die vorhandene Hardware-Erkennung von `transcode` |
+| Ressourcen | keine | mit Hardware 0,1 bis 0,3 Kern je Sender, ohne 1,5 bis 3 Kerne [A]; begrenzt auf wenige gleichzeitig |
+
+**Empfehlung: B, aber erst nach Abnahme der Pakete 1 bis 8.** Bis dahin gilt A.
+
+### 21.4 Fernsehen ausser Haus: je Quelle einschränkbar?
+
+| | A: Kein Schalter, nur Hinweis | B: Schalter «Nur im Heimnetz» je Quelle; Vorgabe an bei Multicast, aus bei den übrigen | C: wie B, Vorgabe bei allen an |
+|---|---|---|---|
+| Vorteile | nichts zu bauen | nimmt Anbieterbedingungen wie die von TV7 ernst; ein Klick, um es bewusst zu öffnen | am vorsichtigsten |
+| Nachteile | Betreiber muss selbst daran denken | «im Heimnetz» erkennt der Server an der Adresse des Geräts (8.6): Hinter einem Reverse Proxy muss dieser eingetragen sein, sonst gilt jedes Gerät als ausser Haus; Geräte, die zu Hause über einen fremden Proxy zugreifen, ebenfalls | wie B; dazu ein Schritt mehr für jede Quelle |
+| Geschwindigkeit, Stabilität, Ressourcen | keine Wirkung | keine Wirkung | keine Wirkung |
+| Komplexität | keine | ein Feld, eine Liste von Netzen, eine Prüfung | wie B |
+
+**Empfehlung: B.** Unabhängig davon gilt für den Weg ausser Haus 19.2 (fremder Proxy).
+
+### 21.5 Fernsehen im Testbetrieb (test und dev)
+
+Test und dev sind Kopien von produktiv mit denselben Zugangsdaten. Jeder Empfang dort belegt beim Anbieter einen
+Platz des Haushalts.
+
+| | A: gesperrt | B: Zahl der Empfänge aus der Umgebung des Containers, ohne Angabe 0 (so beschrieben, 5.11) | C: wie produktiv, nur ohne Bereithalten |
+|---|---|---|---|
+| Vorteile | eine Kopie kann dem Haushalt nie einen Platz nehmen | Vorgabe ist sicher; für eine Abnahme öffnet Marco bewusst einen Platz | keine Sonderregel |
+| Nachteile | Xtream-, HTTP- und HLS-Quellen lassen sich vor produktiv nie ansehen | eine Einstellung mehr | eine Kopie nimmt dem Haushalt Plätze weg, sobald dort jemand schaut |
+| Geschwindigkeit, Ressourcen | keine Wirkung | keine Wirkung | keine Wirkung |
+| Stabilität | Abnahme unmöglich, Fehler zeigen sich erst im Betrieb | Abnahme möglich | Abnahme möglich |
+| Komplexität | klein | klein | keine |
+
+**Empfehlung: B.**
+
+### 21.6 Festlegungen, die ohne Einwand gelten
+
+- Der Eintrag heisst überall «Fernsehen» und steht vor «Radio».
+- Ein Recht je Konto und ein Schalter je Profil; für Kinderprofile ab Werk aus, aber einschaltbar. Keine
+  Sendergruppen je Profil.
+- Sind alle Empfangsplätze belegt, wird abgelehnt, nicht verdrängt.
+- Pause auf Android bis 30 min im Speicher des Geräts. Der Auftrag verlangt ein Speicherverfahren je Plattform;
+  eine Pause nur im Arbeitsspeicher (rund eine Minute) erfüllte das nur dem Wortlaut nach.
+- Ist der Pause-Speicher voll, bleibt das Bild angehalten (12.2). Die Alternative: Das Bild läuft von selbst an der
+  Pausenstelle weiter, wie bei klassischen Empfängern.
+- Favoriten: ja, ein Stern je Sender und Profil, ohne eigene Reihenfolge.
+- Tonspurwahl in den Android-Apps; Untertitel und Teletext nicht in der ersten Fassung.
+- Nachbarsender nur bei Multicast-Quellen.
+- Fernsehen zählt zur Schauzeit und zu den gleichzeitigen Strömen des Profils.
+- Vorgaben, alle einstellbar und ohne Messung gewählt: Ring 8 s, Startpuffer 300 ms, Nachlauf 60 s, Zapp-Ruhe
+  0,4 s (nur knappe Zugänge), Sperrzeit 0 (gelernt), 8 warme Sender ohne Zuschauer, 4 Wandlungen.
+
+Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen, Untertitel und Teletext, «Übernehmen» eines belegten
+Platzes, Bild-in-Bild, eine sparsamere Fassung für unterwegs (kleinere Bitrate), lange Pause im Browser,
+Abschottung aller ffmpeg-Aufrufe.
+
+## 22. Quellen
+
+Abgerufen am 10. Dezember 2026, soweit nicht anders vermerkt. «Suchauszug» heisst: nur über einen Suchtreffer
+gelesen, nicht die ganze Seite.
+
+| | Quelle |
+|---|---|
+| Q1 | RFC 6285, Unicast-Based Rapid Acquisition of Multicast RTP Sessions (Verfahren, keine Zeitangabe). <https://www.rfc-editor.org/rfc/rfc6285.html> |
+| Q2 | ETSI TS 101 154 V2.10.1, DVB-Kodierung (Abstände der Einstiegspunkte; Suchauszug). <https://www.etsi.org/deliver/etsi_ts/101100_101199/101154/02.10.01_60/ts_101154v021001p.pdf> |
+| Q3 | VLC, `src/libvlc-module.c` (`network-caching`). <https://raw.githubusercontent.com/videolan/vlc/master/src/libvlc-module.c> |
+| Q4 | Android Media3, `DefaultLoadControl`. <https://developer.android.com/reference/androidx/media3/exoplayer/DefaultLoadControl> |
+| Q5 | SRS, Low Latency (`gop_cache`). <https://ossrs.io/lts/en-us/docs/v6/doc/low-latency> |
+| Q6 | msd_lite, README und Konfiguration; udpxy, README. <https://github.com/rozhuk-im/msd_lite>, <https://github.com/pcherenkov/udpxy> |
+| Q7 | RFC 8216 (Abschnitt 6.3.3: Start nicht näher als drei Zieldauern am Ende) und draft-pantos-hls-rfc8216bis (HOLD-BACK, PART-HOLD-BACK). <https://www.rfc-editor.org/rfc/rfc8216>, <https://datatracker.ietf.org/doc/html/draft-pantos-hls-rfc8216bis> |
+| Q8 | RFC 7742 und RFC 7874 (WebRTC-Codecs); MediaMTX, WebRTC-specific features. <https://www.rfc-editor.org/rfc/rfc7874.html>, <https://mediamtx.org/docs/features/webrtc-specific-features> |
+| Q9 | Chromium, `media/base/supported_types.cc`. <https://chromium.googlesource.com/chromium/src/+/main/media/base/supported_types.cc> |
+| Q10 | mpegts.js, README und `src/demux/ts-demuxer.ts`. <https://github.com/xqq/mpegts.js> |
+| Q11 | Chrome Developers, «Exceeding the buffering quota». <https://developer.chrome.com/blog/quotaexceedederror> |
+| Q12 | WebKit, Features in Safari 17.1 (ManagedMediaSource). <https://webkit.org/blog/14735/webkit-features-in-safari-17-1/> |
+| Q13 | Android Media3, Supported formats; Android Compatibility Definition (Decoder auf Fernsehern). <https://developer.android.com/media/media3/exoplayer/supported-formats>, <https://source.android.com/docs/compatibility/17/android-17-cdd> |
+| Q14 | Media3, `TsExtractor.java` und `TimestampAdjuster.java`. <https://raw.githubusercontent.com/androidx/media/release/libraries/extractor/src/main/java/androidx/media3/extractor/ts/TsExtractor.java> |
+| Q15 | moby/moby Issue 23659 (kein externes Multicast im Bridge-Netz); Docker, Macvlan und Host network driver. <https://github.com/moby/moby/issues/23659>, <https://docs.docker.com/engine/network/drivers/macvlan/> |
+| Q16 | Linux: IP Sysctl (`rp_filter`), Ethernet Bridging (Snooping, Querier), `IP_MULTICAST_ALL`. <https://docs.kernel.org/networking/ip-sysctl.html>, <https://docs.kernel.org/networking/bridge.html>, <https://man7.org/linux/man-pages/man2/IP_MULTICAST_ALL.2const.html> |
+| Q17 | `golang.org/x/net/ipv4`. <https://pkg.go.dev/golang.org/x/net/ipv4> |
+| Q18 | Go `net/http`, `ResponseController`. <https://pkg.go.dev/net/http#ResponseController> |
+| Q19 | nginx, `ngx_http_proxy_module` (`X-Accel-Buffering`); Cloudflare, Service-Specific Terms (Stand 28.09.2026). <https://nginx.org/en/docs/http/ngx_http_proxy_module.html>, <https://www.cloudflare.com/service-specific-terms-application-services/> |
+| Q20 | Kodi pvr.iptvsimple, README und `PlaylistLoader.cpp`; Jellyfin, `M3uParser.cs`. <https://github.com/kodi-pvr/pvr.iptvsimple>, <https://github.com/jellyfin/jellyfin/blob/master/src/Jellyfin.LiveTv/TunerHosts/M3uParser.cs> |
+| Q21 | Xtream: Dispatcharr `core/xtream_codes.py`; Typen von `@iptv/xtream-api`; inoffizielle Dokumentation der Gemeinschaft; Emby, IPTV-Verbindungsgrenzen. <https://raw.githubusercontent.com/Dispatcharr/Dispatcharr/main/core/xtream_codes.py>, <https://cdn.jsdelivr.net/npm/@iptv/xtream-api@1.4.1/dist/types/index.d.ts>, <https://emby.media/learn/articles/live-tv/sources/capacity/TV-IPTV-Limits.html> |
+| Q22 | XMLTV DTD; Go `encoding/xml`. <https://raw.githubusercontent.com/XMLTV/xmltv/master/xmltv.dtd>, <https://pkg.go.dev/encoding/xml> |
+| Q23 | Init7: öffentliche Senderliste, Nutzungsbedingungen TV7 (01/2022), Vortrag RIPE 87. <https://api.init7.net/tvchannels.m3u>, <https://www.init7.net/media/Files/2022-01-nutzungsbedingungen-tv-init7.pdf>, <https://ripe87.ripe.net/wp-content/uploads/presentations/58-2_isp_perspective.pdf> |
+| Q24 | MDN, Storage quotas and eviction criteria; Android, App-specific storage und `StorageManager`. <https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria>, <https://developer.android.com/training/data-storage/app-specific> |
+| Q25 | RFC 3376 (IGMPv3), RFC 3550, RFC 2250, RFC 3551 (RTP, Nutzlasttyp 33). <https://www.rfc-editor.org/rfc/rfc3376.html>, <https://www.rfc-editor.org/rfc/rfc3551.html> |
+| Q27 | Plex-Forum, «1080i (interlaced) in browsers does not work» (Suchauszug, schwacher Beleg). <https://forums.plex.tv/t/1080i-interlaced-in-browsers-does-not-work/911717> |
+| Q28 | Maven Central: `org.videolan.android:libvlc-all` 3.7.8 (LGPL-2.1), `org.jellyfin.media3:media3-ffmpeg-decoder` (GPL-3.0); Media3 `decoder_ffmpeg/README.md`. <https://repo1.maven.org/maven2/org/videolan/android/libvlc-all/>, <https://raw.githubusercontent.com/androidx/media/release/libraries/decoder_ffmpeg/README.md> |
+| Q29 | Media3: `DefaultTsPayloadReaderFactory.java` (`FLAG_ALLOW_NON_IDR_KEYFRAMES`), `ExoPlayerImplInternal.java` (Tempo-Regelung nur für dynamische Fenster; Freigabe der Decoder beim Stopp ausser im Vordergrundmodus), `ProgressiveMediaSource.java`. Von der unabhängigen Prüfung am Quelltext gelesen. <https://raw.githubusercontent.com/androidx/media/release/libraries/extractor/src/main/java/androidx/media3/extractor/ts/DefaultTsPayloadReaderFactory.java>, <https://raw.githubusercontent.com/androidx/media/release/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImplInternal.java> |
+| Q30 | hls.js, API (`liveSyncDurationCount`, `maxLiveSyncPlaybackRate`, `maxBufferLength`, `maxBufferSize`). Nicht am 10.12.2026 abgerufen; bekannte Einstellungen der im Projekt eingesetzten Bibliothek, beim Bau nachzulesen. <https://github.com/video-dev/hls.js/blob/master/docs/API.md> |
+| Q31 | Linux, `unix(7)` (`SCM_RIGHTS`: Übergabe offener Dateien zwischen Prozessen). Nicht am 10.12.2026 abgerufen; die Anwendung zwischen zwei Containern ist Annahme 9 in 19.3. <https://man7.org/linux/man-pages/man7/unix.7.html> |
+| Q32 | Caddy, `reverse_proxy` (`flush_interval`, `stream_timeout`). Von der unabhängigen Prüfung gelesen. <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
+| Q33 | Linux, `net/ipv4/igmp.c`: `igmp_max_memberships` zählt je Socket. Von der unabhängigen Prüfung gelesen; darum beruft sich 5.6 nicht mehr auf diesen Wert. <https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/igmp.c> |
+| Q34 | `bluenviron/mediacommon`, `go.mod` (Abhängigkeit `go-astits`). Von der unabhängigen Prüfung gelesen. <https://raw.githubusercontent.com/bluenviron/mediacommon/main/go.mod> |
+
+Q26 ist nicht vergeben (in Fassung 2 entfallen). Die vollständigen Rechercheberichte und die drei Prüfberichte liegen als Arbeitsunterlagen ausserhalb des
+Repositories.
