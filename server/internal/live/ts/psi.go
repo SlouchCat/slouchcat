@@ -144,9 +144,10 @@ func sectionOK(sec []byte, table byte) bool {
 }
 
 // parsePAT returns the program number and PMT PID of the first program other than 0 (the network
-// PID), with true; false if sec is no valid PAT or names no such program.
+// PID), with true; false if sec is no valid PAT, is not its first section (section_number 0) or
+// names no such program.
 func parsePAT(sec []byte) (program, pmtPID uint16, ok bool) {
-	if !sectionOK(sec, tablePAT) {
+	if !sectionOK(sec, tablePAT) || sec[6] != 0 {
 		return 0, 0, false
 	}
 	body := sec[8 : len(sec)-4]
@@ -167,7 +168,6 @@ type ES struct {
 
 // pmt is a parsed program map table.
 type pmt struct {
-	version uint8
 	pcrPID  uint16
 	streams []ES // in table order
 	ca      bool // a CA descriptor on the program or on a stream (conditional access)
@@ -179,7 +179,7 @@ func parsePMT(sec []byte, program uint16) (pmt, bool) {
 	if !sectionOK(sec, tablePMT) || uint16(sec[3])<<8|uint16(sec[4]) != program {
 		return pmt{}, false
 	}
-	m := pmt{version: (sec[5] >> 1) & 0x1F, pcrPID: uint16(sec[8]&0x1F)<<8 | uint16(sec[9])}
+	m := pmt{pcrPID: uint16(sec[8]&0x1F)<<8 | uint16(sec[9])}
 	end := len(sec) - 4
 	pil := int(sec[10]&0x0F)<<8 | int(sec[11])
 	if 12+pil > end {
