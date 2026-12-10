@@ -17,6 +17,7 @@ import org.junit.Test
 class LiveTvControllerTest {
     private val channel = 7L
     private val url = "http://server.test/api/v1/live/channels/7/stream"
+    private val GIVE_UP = LiveTvController.GIVE_UP_MS
 
     private fun TestScope.controller(player: FakeLiveTvPlayer, signedIn: Boolean = true) =
         LiveTvController(backgroundScope, player, { id -> if (signedIn) "http://server.test/api/v1/live/channels/$id/stream" else null }, clock = { testScheduler.currentTime })
@@ -138,7 +139,9 @@ class LiveTvControllerTest {
         player.picture()
         runCurrent()
         assertEquals(LiveTvState(channelId = channel, playing = true), live.state.value)
-        // A new disturbance starts a new sequence: at once again.
+        // A new disturbance after the picture held starts a new sequence: at once again.
+        advanceTimeBy(LiveTvController.STEADY_MS)
+        runCurrent()
         val before = player.opens.size
         player.end()
         runCurrent()
@@ -223,6 +226,176 @@ class LiveTvControllerTest {
     }
 
     @Test
+    fun everyOtherRefusalOfTheClientEndsAtOnce() = runTest {
+        // Concept 20.1: only `live_slots_busy` and the server's own failures are worth another attempt.
+        val cases = listOf(409 to "something_new", 409 to null, 400 to "bad_request", 410 to null, 429 to null)
+        for ((status, code) in cases) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            live.start(channel)
+            runCurrent()
+            player.fail(status, code)
+            runCurrent()
+            advanceTimeBy(10 * 60_000)
+            runCurrent()
+            assertEquals("$status $code", 1, player.opens.size)
+            assertEquals("$status $code", LiveTvError.Disturbed, live.state.value.error)
+        }
+    }
+
+    @Test
+    fun aStreamTheDeviceCannotPlayEndsAtOnceWithoutRetry() = runTest {
+        for (failure in listOf(EngineFailure.VideoDecoder, EngineFailure.AudioDecoder, EngineFailure.Container)) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            live.start(channel)
+            player.picture()
+            runCurrent()
+            player.emit(LiveTvEvent.Failed(failure))
+            runCurrent()
+            advanceTimeBy(10 * 60_000)
+            runCurrent()
+            assertEquals("$failure", 1, player.opens.size)
+            assertEquals("$failure", LiveTvState(channelId = channel, error = LiveTvError.NotPlayable), live.state.value)
+        }
+        assertFalse(LiveTvError.NotPlayable.offersRetry)
+    }
+
+    @Test
+    fun theNetworkTheServerAndAnotherFailureStayInTheSequence() = runTest {
+        val failures = listOf<FakeLiveTvPlayer.() -> Unit>(
+            { emit(LiveTvEvent.Failed(EngineFailure.Network)) },
+            { emit(LiveTvEvent.Failed(EngineFailure.Other)) },
+            { fail(500, null) },
+            { fail(502, "bad_gateway") },
+            { end() },
+        )
+        for (failure in failures) {
+            val player = FakeLiveTvPlayer()
+            val live = controller(player)
+            val base = testScheduler.currentTime
+            live.start(channel)
+            val opened = failEveryRequest(player, until = base + 60_000, failure).map { it - base }
+            assertEquals(sequence, opened)
+            assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        }
+    }
+
+    @Test
+    fun aDropoutWithoutEndGivesTheMessageSixtySecondsAfterThePictureWent() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        advanceTimeBy(30_000)
+        runCurrent()
+        // Signs of life keep the request open, but no picture comes back.
+        player.stall()
+        runCurrent()
+        advanceTimeBy(GIVE_UP - 1)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvState(channelId = channel, error = LiveTvError.Disturbed), live.state.value)
+        // The open request ends with the message.
+        assertEquals(1, player.stops)
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    fun anAttemptStillOpenAtTheMarkEndsWithTheMessage() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        failEveryRequest(player, until = 58_000) { fail() }
+        // The attempt at 58.5 s opens and hangs: no answer, no picture.
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(sequence.size, player.opens.size)
+        val stops = player.stops
+        advanceTimeBy(GIVE_UP - testScheduler.currentTime - 1)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        assertEquals(stops + 1, player.stops)
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        assertEquals(sequence.size, player.opens.size)
+    }
+
+    @Test
+    fun aSourceThatIsReadyAndEndsAtOnceFollowsTheSequence() = runTest {
+        // The attempt counter starts anew only after the picture held 10 s (concept 20.1).
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        val opened = mutableListOf<Long>()
+        var seen = 0
+        while (testScheduler.currentTime < 60_000 && opened.size < 100) {
+            if (player.opens.size > seen) {
+                seen = player.opens.size
+                opened += testScheduler.currentTime
+                player.picture()
+                player.end()
+                runCurrent()
+            } else {
+                advanceTimeBy(100)
+                runCurrent()
+            }
+        }
+        assertEquals(sequence, opened)
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+    }
+
+    @Test
+    fun aPictureThatHeldTenSecondsStartsTheSequenceAnew() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        failEveryRequest(player, until = 3_000) { fail() }
+        advanceTimeBy(1_000)
+        runCurrent()
+        player.picture()
+        advanceTimeBy(LiveTvController.STEADY_MS)
+        runCurrent()
+        val before = player.opens.size
+        player.end()
+        runCurrent()
+        // At once, as after a body that played; the message only 60 s from now.
+        assertEquals(before + 1, player.opens.size)
+        val base = testScheduler.currentTime
+        failEveryRequest(player, until = base + GIVE_UP - 100) { fail() }
+        advanceTimeBy(base + GIVE_UP - 1 - testScheduler.currentTime)
+        runCurrent()
+        assertNull(live.state.value.error)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+    }
+
+    @Test
+    fun aFirstFrameBeforeTheNewRequestIsReadyIsNotThePicture() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        player.end()
+        runCurrent()
+        assertEquals(2, player.opens.size)
+        // A late first-frame callback of the old request, tagged with the new one.
+        player.emit(LiveTvEvent.FirstFrame)
+        runCurrent()
+        assertFalse(live.state.value.playing)
+        player.picture()
+        runCurrent()
+        assertTrue(live.state.value.playing)
+    }
+
+    @Test
     fun aSignedOutSessionNeverAsks() = runTest {
         val player = FakeLiveTvPlayer()
         val live = controller(player, signedIn = false)
@@ -302,10 +475,56 @@ class LiveTvControllerTest {
         assertTrue(player.speeds.isEmpty())
         assertEquals(1, player.opens.size)
         player.aheadMs = LiveTvBuffering.TARGET_BUFFER_MS + LiveEdgeRule.FIXED_SPEED_SLACK_MS + 1
+        // The lowest of the last five checks decides.
+        advanceTimeBy(4 * LiveTvController.EDGE_CHECK_MS)
+        runCurrent()
+        assertEquals(1, player.opens.size)
         advanceTimeBy(LiveTvController.EDGE_CHECK_MS)
         runCurrent()
         assertEquals(2, player.opens.size)
         assertTrue(live.state.value.error == null)
+    }
+
+    @Test
+    fun aSawtoothBufferNeitherAsksAgainNorFlipsTheSpeed() = runTest {
+        // A buffer fed in bursts: the rule reads the lowest value of the last checks.
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        repeat(4) {
+            for (ahead in listOf(800L, 2_350L, 3_900L, 5_450L, 7_000L)) {
+                player.aheadMs = ahead
+                advanceTimeBy(LiveTvController.EDGE_CHECK_MS)
+                runCurrent()
+            }
+        }
+        assertEquals(1, player.opens.size)
+        assertTrue(player.speeds.toString(), player.speeds.isEmpty())
+        assertTrue(live.state.value.playing)
+    }
+
+    @Test
+    fun whileThePlayerIsPausedOrSilencedTheRuleRestsAndThePictureDoesNotCountAsPlaying() = runTest {
+        // Another app took the sound (audio focus): no new request would take it back.
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        player.pause(true)
+        runCurrent()
+        assertFalse(live.state.value.playing)
+        player.aheadMs = LiveTvBuffering.MAX_BUFFER_MS.toLong()
+        advanceTimeBy(10 * LiveTvController.EDGE_CHECK_MS)
+        runCurrent()
+        assertEquals(1, player.opens.size)
+        assertTrue(player.speeds.isEmpty())
+        assertNull(live.state.value.error)
+        player.pause(false)
+        runCurrent()
+        assertTrue(live.state.value.playing)
     }
 
     @Test

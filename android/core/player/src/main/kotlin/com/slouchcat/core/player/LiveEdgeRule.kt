@@ -44,8 +44,8 @@ object LiveEdgeRule {
 
     /**
      * The decision for a buffer of [aheadMs] ahead of the play position. [speedFixed]: the speed
-     * cannot change (passthrough sound). [live]: the player plays at the live edge (always in
-     * package 1); behind live the speed is 1 and nothing is fetched again.
+     * cannot change (passthrough sound). [live]: the player plays at the live edge; `false` while
+     * it is paused or another app took the sound: then the speed is 1 and nothing is fetched again.
      */
     fun decide(aheadMs: Long, speedFixed: Boolean, live: Boolean = true): LiveEdgeDecision {
         if (!live) return LiveEdgeDecision.Speed(1f)

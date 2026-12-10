@@ -47,6 +47,7 @@ import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
@@ -79,6 +80,7 @@ fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> 
     val channel = (ui.list as? ChannelList.Ready)?.channel
     val message = message(ui)
     Box(Modifier.fillMaxSize().background(c.bg)) {
+        if (ui.list == ChannelList.Loading) ListLoading()
         if (channel != null && message == null) {
             surface()
             Picture(channel.name, ui.live.playing, ui.live.loading)
@@ -142,6 +144,28 @@ private fun Picture(name: String, playing: Boolean, loading: Boolean) {
     }
 }
 
+/**
+ * The channel list is on its way: the page holds the focus (Back leaves as always) and shows
+ * «Sender wird geladen» after the same second as a picture that does not come.
+ */
+@Composable
+private fun ListLoading() {
+    var hint by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val title = stringResource(R.string.liveTv_title)
+    Box(Modifier.fillMaxSize().focusRequester(focus).focusable().semantics { contentDescription = title }) {
+        if (hint) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
+    }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { focus.requestFocus() }
+    }
+    LaunchedEffect(Unit) {
+        delay(LiveTvController.LOADING_HINT_MS)
+        hint = true
+    }
+}
+
 /** A message: what happened, «Nochmals» where it helps, «Zurück». */
 private data class Notice(@StringRes val title: Int, @StringRes val body: Int?, val retry: Boolean)
 
@@ -154,7 +178,10 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
         null -> null
         LiveTvError.Disturbed -> Notice(R.string.liveTv_disturbed, null, error.offersRetry)
         LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, null, error.offersRetry)
-        LiveTvError.SlotsBusy, LiveTvError.Sandbox -> Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
+        LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, null, error.offersRetry)
+        LiveTvError.SlotsBusy -> Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
+        // The test mode opens no reception (rule 13): the app's own text for it.
+        LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, null, retry = false)
         LiveTvError.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
         LiveTvError.WatchLimit -> Notice(R.string.player_watchLimit_title, R.string.player_watchLimit_bodyUnknown, retry = false)
         LiveTvError.StreamLimit -> Notice(R.string.player_streamLimit_title, R.string.player_streamLimit_bodyUnknown, retry = false)

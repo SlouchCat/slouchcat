@@ -27,6 +27,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     /** Every speed the controller set, in order. */
     val speeds = mutableListOf<Float>()
     var stops = 0
+
+    /** What was asked of the player, in order: `open`, `stop`, `background`. */
+    val calls = mutableListOf<String>()
     var released = false
     override var aheadMs = 0L
     override var speedFixed = false
@@ -38,6 +41,7 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     override fun open(url: String, load: Long) {
         current = load
         opens += url
+        calls += "open"
         emit(LiveTvEvent.Buffering(true))
     }
 
@@ -49,6 +53,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
 
     /** A dropout: the player waits for data, the request stays open. */
     fun stall() = emit(LiveTvEvent.Buffering(true))
+
+    /** The player paused itself or another app took the sound ([paused]), or it plays again. */
+    fun pause(paused: Boolean) = emit(LiveTvEvent.Paused(paused))
 
     /** The body of the request ended. */
     fun end() = emit(LiveTvEvent.Ended)
@@ -64,6 +71,11 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     override fun stop() {
         current = PlayerEngine.NO_LOAD
         stops++
+        calls += "stop"
+    }
+
+    override fun background() {
+        calls += "background"
     }
 
     override fun release() {

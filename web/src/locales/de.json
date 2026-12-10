@@ -8603,6 +8603,7 @@
     "slotsBusy": "Alle Empfangsplätze sind belegt. Versuch es später nochmals.",
     "notAllowed": "Fernsehen ist für dieses Profil nicht freigegeben.",
     "noChannel": "Es ist noch kein Sender eingerichtet.",
-    "noSignal": "Der Sender liefert gerade kein Bild."
+    "noSignal": "Der Sender liefert gerade kein Bild.",
+    "notPlayable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen."
   }
 }

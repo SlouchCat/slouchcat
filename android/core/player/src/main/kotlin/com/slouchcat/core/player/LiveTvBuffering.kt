@@ -37,9 +37,6 @@ object LiveTvBuffering {
      */
     const val TS_FLAGS = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
 
-    /** The player keeps its decoders for the whole time in full screen (11.2). */
-    const val FOREGROUND_MODE = true
-
     /**
      * How long the device waits for the next bytes of the stream (5.7: «Lesefrist der Geräte 15 s»);
      * the server sends a sign of life every second.

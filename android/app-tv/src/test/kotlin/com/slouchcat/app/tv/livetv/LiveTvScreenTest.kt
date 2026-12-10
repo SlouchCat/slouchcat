@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LibraryRoute
 import com.slouchcat.app.tv.navigation.fitRailMedia
 import com.slouchcat.app.tv.player.PlayerFeature
@@ -22,8 +23,11 @@ import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LiveTvEvent
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,7 +58,19 @@ class LiveTvScreenTest {
     private val player = FakeLiveTvPlayer()
     private var channels: ApiResult<List<LiveChannel>> = ApiResult.Ok(listOf(LiveChannel(3, "Das Erste"), LiveChannel(5, "ZDF")))
     private var asked = 0
-    private val live = LiveTvFeature(player = { _, _ -> player }, channels = { LiveChannels { asked++; channels } })
+
+    /** Holds the channel list back until it completes. */
+    private var gate: CompletableDeferred<Unit>? = null
+    private val live = LiveTvFeature(
+        player = { _, _ -> player },
+        channels = {
+            LiveChannels {
+                asked++
+                gate?.await()
+                channels
+            }
+        },
+    )
     private val radio = FakeRadio()
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
@@ -111,11 +127,17 @@ class LiveTvScreenTest {
         pages.waitFor("Das Erste")
         remote.assertFocused("Das Erste")
         remote.assertEveryControlReachable()
-        // Up, Down and OK change no channel and ask nothing new.
+        // Up, Down and OK change no channel and ask nothing new; OK shows the name again.
         remote.up()
         remote.down()
+        remote.ok()
+        idle(FRAME)
         assertEquals(1, player.opens.size)
-        // The second Back leaves; leaving ends the request.
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        remote.back()
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+        // The next Back leaves; leaving ends the request.
         remote.back()
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
@@ -154,6 +176,36 @@ class LiveTvScreenTest {
         remote.ok()
         idle(FRAME)
         compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_notAllowed))).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        // «Zurück» left the full screen: the rail is back.
+        pages.waitFor(s(R.string.nav_liveTv))
+        assertTrue(entry(LiveTvFeature.LIVE_TV).isNotEmpty())
+    }
+
+    @Test
+    fun whileTheListLoadsTheHintComesAfterASecondAndBackLeaves() {
+        gate = CompletableDeferred()
+        open()
+        openTv()
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_loading))).fetchSemanticsNodes().isEmpty())
+        remote.assertFocused(s(R.string.liveTv_title))
+        idle(LOADING_MS)
+        pages.waitFor(s(R.string.liveTv_loading))
+        remote.back()
+        idle(FRAME)
+        pages.waitFor(s(R.string.nav_liveTv))
+        assertTrue(player.opens.isEmpty())
+    }
+
+    @Test
+    fun theTestModeSaysSoWithoutRetry() {
+        open()
+        openTv()
+        player.fail(409, "sandbox")
+        idle(FRAME)
+        pages.waitFor(s(R.string.errors_code_sandbox))
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_slotsBusy))).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+        remote.assertFocused(s(R.string.common_back))
     }
 
     @Test
@@ -195,6 +247,21 @@ class LiveTvScreenTest {
     }
 
     @Test
+    fun aStreamTheDeviceCannotPlayShowsItsMessageWithoutRetry() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        player.emit(LiveTvEvent.Failed(EngineFailure.VideoDecoder))
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+        idle(10 * 60_000L)
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
     @Config(qualifiers = WIDE_TV)
     fun theMessageAndThePictureHoldAtASecondWidth() {
         open()
@@ -222,6 +289,23 @@ class LiveTvScreenTest {
         openTv()
         idle(FRAME)
         assertTrue(audio.radio.calls.toString(), audio.radio.calls.any { it.startsWith("end:") })
+    }
+
+    @Test
+    fun anotherInputOfTheTvEndsTheRequestAndTheReturnStartsAgain() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        // The same signal that sends the radio away (AudioForeground, review m-7).
+        val output = audio.feature.audioOf(pages.graph, compose.activity).lifecycle
+        output.onHdmi(plugged = false)
+        idle(AudioForeground.GRACE_MS + FRAME)
+        assertEquals(listOf("open", "stop", "background"), player.calls)
+        output.onHdmi(plugged = true)
+        idle(FRAME)
+        assertEquals(listOf("open", "stop", "background", "open"), player.calls)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
     }
 
     @Test
