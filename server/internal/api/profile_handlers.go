@@ -166,6 +166,10 @@ func (s *server) DeleteProfile(ctx context.Context, req gen.DeleteProfileRequest
 	if err := svc.DeleteProfile(ctx, session, req.Id, end); err != nil {
 		return s.problem(ctx, err), nil
 	}
+	// The TV streams of the deleted profile end as well (concept 31 section 14).
+	if s.opts.Live != nil {
+		s.opts.Live.EndProfile(ctx, req.Id)
+	}
 	return gen.DeleteProfile204Response{}, nil
 }
 
