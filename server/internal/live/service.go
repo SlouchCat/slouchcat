@@ -116,6 +116,9 @@ type Service struct {
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
 	reloadMu sync.Mutex
+	stopOnce sync.Once
+	// stopFlush is the last flush of Stop (s.flush; a seam of the tests).
+	stopFlush func(context.Context)
 
 	mu      sync.Mutex
 	stopped bool                    // Stop ran: no reception starts any more
@@ -164,6 +167,7 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 	for _, o := range opts {
 		o(&s.o)
 	}
+	s.stopFlush = s.flush
 	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s
@@ -182,8 +186,12 @@ func (s *Service) Start(ctx context.Context) error {
 }
 
 // Stop ends the background work, every fetch and every reception, closes the receivers and writes
-// the credited watch time.
-func (s *Service) Stop() {
+// the credited watch time. It is idempotent and safe to call concurrently (the HTTP server's
+// shutdown hook and the deferred call of main): a later call returns once the first has finished
+// and does nothing else.
+func (s *Service) Stop() { s.stopOnce.Do(s.stop) }
+
+func (s *Service) stop() {
 	s.mu.Lock()
 	s.stopped = true
 	s.mu.Unlock()
@@ -209,7 +217,7 @@ func (s *Service) Stop() {
 	for _, rc := range running {
 		<-rc.done
 	}
-	s.flush(context.Background())
+	s.stopFlush(context.Background())
 }
 
 func (s *Service) loop(ctx context.Context) {

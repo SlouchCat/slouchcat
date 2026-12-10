@@ -282,3 +282,44 @@ func TestWatchTimeFlushRetries(t *testing.T) {
 		t.Fatalf("%d ms written, %d credits left", played, len(e.s.credits))
 	}
 }
+
+// TestServiceStopTwiceConcurrently (addition to review finding 13): Stop is idempotent and safe to
+// call concurrently (the HTTP server's shutdown hook and the deferred call of main). With running
+// fetches both calls return, the fetches end, and the last flush runs once.
+func TestServiceStopTwiceConcurrently(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		e.feed()
+		ch := e.addSource("Eins", testAddress(1)).ChannelID
+		f1 := e.fetch(viewerSession(1, 1, 10), ch)
+		f2 := e.fetch(viewerSession(2, 2, 20), ch)
+		f1.waitData(t)
+		f2.waitData(t)
+		var flushes atomic.Int32
+		e.s.stopFlush = func(ctx context.Context) {
+			flushes.Add(1)
+			e.s.flush(ctx)
+		}
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(e.s.Stop)
+		}
+		wg.Wait()
+		for _, f := range []*fetch{f1, f2} {
+			if err := <-f.done; err != nil {
+				t.Fatalf("fetch ended with %v", err)
+			}
+		}
+		e.s.Stop()
+		if n := flushes.Load(); n != 1 {
+			t.Fatalf("%d last flushes, want 1", n)
+		}
+		e.s.mu.Lock()
+		recs := len(e.s.recs)
+		e.s.mu.Unlock()
+		if recs != 0 {
+			t.Fatalf("%d receptions left", recs)
+		}
+	})
+}
