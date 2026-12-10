@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -116,6 +117,9 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// errRedirectTarget replaces the error text of a Location header the client could not use.
+var errRedirectTarget = errors.New("redirect target unusable")
+
 // Open connects and returns the stream. Errors name the address only by scheme and host
 // (netguard.Clean); 401 and 403 are ErrAuthRejected, other statuses a *StatusError.
 func (h *HTTP) Open(ctx context.Context) (io.ReadCloser, error) {
@@ -134,6 +138,11 @@ func (h *HTTP) Open(ctx context.Context) (io.ReadCloser, error) {
 	}
 	resp, err := h.client.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) && ue.Err != nil && strings.Contains(ue.Err.Error(), "Location header") {
+			// net/http quotes the raw Location value, which can carry credentials of the target.
+			ue.Err = errRedirectTarget
+		}
 		return nil, netguard.Clean(err)
 	}
 	switch {
