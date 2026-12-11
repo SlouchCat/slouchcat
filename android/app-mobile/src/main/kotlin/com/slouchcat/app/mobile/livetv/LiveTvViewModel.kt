@@ -100,7 +100,8 @@ data class LiveTvUi(
  * the chosen group: a swipe or «Vorheriger/Nächster Sender» goes one channel on, a line of the list
  * plays its channel. The request names the decoders of the phone ([codecs], `codecs`, B.23), so
  * the server picks the form (11.4); a channel the server marks `unplayable` is never asked for. The
- * request ends when the page goes and when the app leaves the screen (20.1, 12.2). A lost session
+ * request ends when the page goes and when the app leaves the screen (20.1, 12.2). Pause, resume
+ * and live (package 7) go to the controller; a pause holds only while the app is visible. A lost session
  * or a too old app found by the stream goes to the app's [SessionEvents], like an API call's.
  */
 class LiveTvViewModel(
@@ -183,6 +184,12 @@ class LiveTvViewModel(
     /** A vertical swipe, «Vorheriger Sender» (−1), «Nächster Sender» (+1): one channel on in the ring. */
     fun step(delta: Int) = zapping.step(delta)
 
+    /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */
+    fun togglePause() = controller.togglePause()
+
+    /** «Zu Live»: back to the live edge (the pause store is discarded). */
+    fun live() = controller.live()
+
     /** The group of the list: its channels are the ring from now on; `null`: «Alle». */
     fun chooseGroup(name: String?) {
         group.value = name
@@ -191,7 +198,9 @@ class LiveTvViewModel(
 
     /**
      * Home, the screen off, another app in front (12.2: the system holds the app): the request ends
-     * and the player gives its decoders back. A message stays as it is: its request already ended.
+     * and the player gives its decoders back; a pause ends with it and its store is discarded (on
+     * the phone a pause holds only while the app is visible). A message stays as it is: its request
+     * already ended.
      */
     fun onBackground() {
         foreground = false

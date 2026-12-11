@@ -17,6 +17,7 @@ import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.app.mobile.testing.reveal
 import androidx.compose.ui.test.onFirst
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LivePauseInfo
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
@@ -34,7 +35,9 @@ import org.robolectric.shadows.ShadowLooper
  * Every gesture has its button: a vertical swipe and «Vorheriger/Nächster Sender» switch the
  * channel, a tap shows the overlay; the overlay goes after 4 s; Back in the overlay leaves, the
  * system's Back first closes the panel; the messages offer «Nochmals» only where it helps; busy
- * slots offer the running channels; a channel the phone cannot play says so.
+ * slots offer the running channels; a channel the phone cannot play says so. Pause (package 7):
+ * «Pause», «Fortsetzen» and «Zu Live» are buttons; behind live the lag stands instead of «LIVE»;
+ * «Pausiert», «Pause-Speicher voll», the bound on a metered network and «Weiter geht es live».
  * Through the real NavHost: [LiveTvFeatureTest].
  */
 @RunWith(RobolectricTestRunner::class)
@@ -240,6 +243,117 @@ class LiveTvScreenTest {
         states(ChannelList.Failed, R.string.liveTv_disturbed, retry = true)
         compose.onNodeWithText(s(R.string.liveTv_retry)).performClick()
         assertEquals(listOf("retry"), events.calls)
+    }
+
+    private fun pausedUi(full: Boolean = false, metered: Boolean = false) = readyUi(playing = false).let {
+        it.copy(
+            live = it.live.copy(
+                paused = true,
+                pause = LivePauseInfo(short = false, metered = metered, maxMs = if (metered) 5 * 60_000L else 30 * 60_000L),
+                behindMs = 12_000,
+                pauseFull = full,
+            ),
+        )
+    }
+
+    private fun none(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
+
+    /** 12: at the live edge «Pause» stands between the channel buttons, no «Zu Live». */
+    private fun pauseAtTheLiveEdge() {
+        show(readyUi())
+        compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_toLive)))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_pause)).performClick()
+        assertEquals(listOf("playPause"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun pauseAtTheLiveEdgePhone() = pauseAtTheLiveEdge()
+
+    @Test @Config(qualifiers = TABLET)
+    fun pauseAtTheLiveEdgeTablet() = pauseAtTheLiveEdge()
+
+    /** Paused on a metered network: the lag instead of «LIVE», «Pausiert», the bound in minutes, «Fortsetzen», «Zu Live». */
+    private fun paused() {
+        show(pausedUi(metered = true))
+        compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_live)))
+        compose.onNodeWithText(s(R.string.liveTv_paused)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.liveTv_pauseMobileLimit, "5")).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_pauseBufferFull)))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).performClick()
+        compose.onNodeWithText(s(R.string.liveTv_toLive)).performClick()
+        // The channel buttons stay: another channel discards the pause.
+        compose.onNodeWithContentDescription(s(R.string.liveTv_nextChannel)).performClick()
+        assertEquals(listOf("playPause", "live", "step:1"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aPauseShowsItsStateAndItsButtonsPhone() = paused()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun aPauseShowsItsStateAndItsButtonsPhoneLargeFont() = paused()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aPauseShowsItsStateAndItsButtonsTablet() = paused()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun aPauseShowsItsStateAndItsButtonsOnATurnedPhoneAtLargeFont() = paused()
+
+    /** Without a metered network the pause names no bound. */
+    @Test @Config(qualifiers = PHONE)
+    fun aPauseOnWifiNamesNoBound() {
+        show(pausedUi())
+        assertTrue(none(s(R.string.liveTv_pauseMobileLimit, "30")))
+        assertTrue(none(s(R.string.liveTv_pauseMobileLimit, "5")))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aFullStoreSaysSoAndResumePlaysTheKeptPart() {
+        show(pausedUi(full = true))
+        compose.onNodeWithText(s(R.string.liveTv_pauseBufferFull)).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).performClick()
+        assertEquals(listOf("playPause"), events.calls)
+    }
+
+    /** Behind live and playing: the lag, «Pause» again, «Zu Live»; no «Pausiert». */
+    @Test @Config(qualifiers = TABLET)
+    fun behindLiveThePictureRunsWithTheLagAndGoLive() {
+        show(pausedUi().let { it.copy(live = it.live.copy(paused = false, playing = true)) })
+        compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_live)))
+        assertTrue(none(s(R.string.liveTv_paused)))
+        compose.onNodeWithContentDescription(s(R.string.liveTv_pause)).performClick()
+        compose.onNodeWithText(s(R.string.liveTv_toLive)).performClick()
+        assertEquals(listOf("playPause", "live"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun afterTheKeptPartTheHintSaysItGoesOnLive() {
+        show(readyUi().let { it.copy(live = it.live.copy(backToLive = true)) })
+        compose.onNodeWithText(s(R.string.liveTv_pauseToLive)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_toLive)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun whilePausedTheOverlayStays() {
+        compose.mainClock.autoAdvance = false
+        show(pausedUi(), screenReader = false)
+        compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).assertExists()
+    }
+
+    /** Over a message there is nothing to pause. */
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageOffersNoPause() {
+        show(readyUi(error = LiveTvError.Disturbed))
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_pause))).fetchSemanticsNodes().isEmpty())
+        assertTrue(none(s(R.string.liveTv_toLive)))
     }
 
     private companion object {
