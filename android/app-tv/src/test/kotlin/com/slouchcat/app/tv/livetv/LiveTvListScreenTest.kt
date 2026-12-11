@@ -404,7 +404,7 @@ class LiveTvListScreenTest {
         holdOk()
         idle(FRAME)
         assertEquals(listOf(3L to true), starred)
-        pages.waitFor(s(R.string.errors_code_unknown))
+        pages.waitFor(s(R.string.liveTv_favoriteFailed, "Das Erste"))
         assertTrue(star(3).isEmpty())
         assertEquals(listOf(s(R.string.liveTv_addFavorite)), actions(3))
     }

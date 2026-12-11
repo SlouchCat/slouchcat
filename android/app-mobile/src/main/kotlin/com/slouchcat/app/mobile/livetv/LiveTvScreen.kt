@@ -256,7 +256,7 @@ private fun StatePage(list: ChannelList, events: LiveTvEvents) {
                     }
                     if (hint) Busy()
                 }
-                ChannelList.NoChannel -> EmptyState(stringResource(R.string.liveTv_noChannel), icon = SlouchcatIcon.Tv)
+                ChannelList.NoChannel -> EmptyState(stringResource(R.string.liveTv_noChannelHere), icon = SlouchcatIcon.Tv)
                 ChannelList.NotAllowed -> EmptyState(stringResource(R.string.liveTv_notAllowed), icon = SlouchcatIcon.Tv)
                 ChannelList.Failed -> {
                     EmptyState(stringResource(R.string.liveTv_disturbed), icon = SlouchcatIcon.Tv)

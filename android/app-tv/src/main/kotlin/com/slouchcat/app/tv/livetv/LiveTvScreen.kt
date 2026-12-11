@@ -408,7 +408,7 @@ private data class Notice(
 
 private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     ChannelList.Loading -> null
-    ChannelList.NoChannel -> Notice(R.string.liveTv_noChannel, null, retry = false)
+    ChannelList.NoChannel -> Notice(R.string.liveTv_noChannelHere, null, retry = false)
     ChannelList.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
     ChannelList.Failed -> Notice(R.string.liveTv_disturbed, null, retry = true)
     is ChannelList.Ready -> when (val error = ui.live.error) {

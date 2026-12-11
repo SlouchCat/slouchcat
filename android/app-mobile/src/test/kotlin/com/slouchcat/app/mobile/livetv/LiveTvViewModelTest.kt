@@ -367,11 +367,11 @@ class LiveTvViewModelTest {
         runCurrent()
         assertEquals(listOf(5L to true), starred)
         assertEquals(false, vm.ui.value.shown.single { it.id == 5L }.favorite)
-        assertEquals(listOf<LiveTvMessage>(LiveTvMessage.FavoriteFailed(offline = false)), messages)
+        assertEquals(listOf<LiveTvMessage>(LiveTvMessage.FavoriteFailed("ZDF")), messages)
         starAnswer = ApiResult.Offline
         vm.toggleFavorite(5)
         runCurrent()
-        assertEquals(LiveTvMessage.FavoriteFailed(offline = true), messages.last())
+        assertEquals(LiveTvMessage.FavoriteFailed("ZDF"), messages.last())
         vm.onBackground()
         runCurrent()
     }

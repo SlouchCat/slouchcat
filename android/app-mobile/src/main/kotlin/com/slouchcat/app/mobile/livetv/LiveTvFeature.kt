@@ -154,7 +154,7 @@ class LiveTvFeature(
             LaunchedEffect(vm) {
                 vm.messages.collect { message ->
                     when (message) {
-                        is LiveTvMessage.FavoriteFailed -> graph.notices.show(if (message.offline) R.string.errors_code_network else R.string.errors_code_unknown)
+                        is LiveTvMessage.FavoriteFailed -> graph.notices.show(R.string.liveTv_favoriteFailed, message.name)
                     }
                 }
             }
