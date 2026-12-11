@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
@@ -133,6 +135,9 @@ type reception struct {
 	linger    time.Duration
 	idleSince time.Time
 	onIdle    func()
+	// onFormats, if not nil, gets the formats of the programme tables whenever they change (plan
+	// B.23); it runs on the reception's goroutine and must not block.
+	onFormats func([]string)
 }
 
 // newReception returns a reception that opens its connections with open. onEnd, if not nil, is
@@ -488,6 +493,12 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 		n, err := body.Read(buf)
 		if n > 0 {
 			passed, ferr := f.feed(buf[:n])
+			if f.learned {
+				f.learned = false
+				if rc.onFormats != nil {
+					rc.onFormats(f.formats)
+				}
+			}
 			if passed > 0 {
 				watchdog.Reset(noDataTimeout)
 				if !arrived {
@@ -525,6 +536,8 @@ type feeder struct {
 	encrypted bool
 	started   bool // a start point arrived on this connection
 	passed    int  // packets of the current feed that went into the ring
+	formats   []string
+	learned   bool // formats changed with the tables of the current feed
 }
 
 // feed writes one read into the ring under one lock and wakes the viewers once. It returns how
@@ -569,6 +582,9 @@ func (f *feeder) packet(pkt []byte) {
 	}
 	if res.TablesChanged {
 		r.setTablesLocked(f.checker.Tables())
+		if nf := f.checker.Formats(); f.formats == nil || !slices.Equal(nf, f.formats) {
+			f.formats, f.learned = nf, true
+		}
 	}
 	if !res.Pass() {
 		return
@@ -638,7 +654,7 @@ func multicastFault(err error) problem {
 // final reports whether err ends the reception without a new attempt (5.7, plan D.4).
 func final(err error) bool {
 	switch classify(err) {
-	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged:
+	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged, problemConversionFailed:
 		return true
 	}
 	return false
@@ -670,6 +686,8 @@ func classify(err error) problem {
 		return problemNoMulticastData
 	case errors.Is(err, source.ErrMulticastStopped):
 		return problemMulticastStopped
+	case errors.Is(err, compat.ErrDisturbed):
+		return problemConversionFailed
 	}
 	return problemUnreachable
 }

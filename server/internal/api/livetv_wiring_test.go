@@ -109,3 +109,66 @@ func TestLiveTVWiredStartsNothingWithoutViewer(t *testing.T) {
 		t.Errorf("%d jobs or job types of live TV, want none", jobs)
 	}
 }
+
+// The channel administration answers its two refusals with the contract's codes
+// (LiveChannelInvalid): a number of another channel is 422 number_taken, keeping warm on a login
+// with one slot is 422 keep_warm_exceeds_slots, each with the field error of its field.
+func TestLiveTVChannelRefusalCodes(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	ring, err := secrets.Load(t.TempDir(), vistest.Logger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := live.New(pf.f.DB, ring, vistest.Logger(), live.WithWatch(pf.pb),
+		live.WithDialControl(func(string, string, syscall.RawConn) error { return syscall.ECONNREFUSED }))
+	if err := svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Stop)
+	o := pf.opts
+	o.Live = svc
+	h := NewHandler(o)
+	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
+		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
+		"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1,Eins\nhttps://198.51.100.7/eins.ts\n" +
+		"#EXTINF:-1,Zwei\nhttps://198.51.100.7/zwei.ts\n\r\n--registry--\r\n"
+	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
+	}
+	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/channels", "p18", "", nil)
+	var list struct {
+		Channels []struct {
+			ID     int64 `json:"id"`
+			Number int   `json:"number"`
+		} `json:"channels"`
+	}
+	decodeJSON(t, rec.Body.Bytes(), &list)
+	if len(list.Channels) != 2 {
+		t.Fatalf("channels %+v, want two", list.Channels)
+	}
+	path := BasePath + "/admin/live/channels/" + strconv.FormatInt(list.Channels[1].ID, 10)
+	for _, c := range []struct{ body, code, field string }{
+		{`{"number":` + strconv.Itoa(list.Channels[0].Number) + `}`, "number_taken", "number"},
+		{`{"keepWarm":true}`, "keep_warm_exceeds_slots", "keepWarm"},
+	} {
+		rec := send(t, h, http.MethodPatch, path, "p18", c.body, nil)
+		var p struct {
+			Code   string `json:"code"`
+			Fields []struct {
+				Field string `json:"field"`
+				Code  string `json:"code"`
+			} `json:"errors"`
+		}
+		decodeJSON(t, rec.Body.Bytes(), &p)
+		if rec.Code != http.StatusUnprocessableEntity || p.Code != c.code || len(p.Fields) != 1 || p.Fields[0].Field != c.field || p.Fields[0].Code != c.code {
+			t.Errorf("%s: status %d %s, want 422 %s on %s", c.body, rec.Code, rec.Body.String(), c.code, c.field)
+		}
+	}
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels", "p18",
+		`{"ids":[`+strconv.FormatInt(list.Channels[0].ID, 10)+`],"keepWarm":true}`, nil); rec.Code != http.StatusUnprocessableEntity ||
+		problemCode(t, rec) != "keep_warm_exceeds_slots" {
+		t.Errorf("bulk keep warm: status %d %s, want 422 keep_warm_exceeds_slots", rec.Code, rec.Body.String())
+	}
+}

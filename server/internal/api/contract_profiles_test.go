@@ -1095,15 +1095,17 @@ var profileRegistry = map[string]profileCall{
 	"listLiveChannels": {contract: "GET /live/channels", path: "/live/channels", want: liveTVStatus},
 	"getLiveChannelStream": {contract: "GET /live/channels/{channelId}/stream", path: "/live/channels/1/stream",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
-	// Contract 1.59.0 (concept 31 packages 4, 6 and 8): not built yet, the service answers 501
+	// Contract 1.59.0 (concept 31 package 4): the HLS of the browser checks every request like the
+	// stream; with an empty catalog every channel is unknown (404 not_found).
+	"getLiveHlsPlaylist": {contract: "GET /live/channels/{channelId}/hls/index.m3u8", path: "/live/channels/1/hls/index.m3u8",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveHlsInit": {contract: "GET /live/channels/{channelId}/hls/init/{gen}", path: "/live/channels/1/hls/init/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveHlsSegment": {contract: "GET /live/channels/{channelId}/hls/seg/{n}", path: "/live/channels/1/hls/seg/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.59.0 (concept 31 packages 6 and 8): not built yet, the service answers 501
 	// not_built for every profile (server/internal/live/notbuilt_p<N>.go); the lane that builds an
 	// operation sets its real answer here.
-	"getLiveHlsPlaylist": {contract: "GET /live/channels/{channelId}/hls/index.m3u8", path: "/live/channels/1/hls/index.m3u8",
-		want: liveNotBuilt},
-	"getLiveHlsInit": {contract: "GET /live/channels/{channelId}/hls/init/{gen}", path: "/live/channels/1/hls/init/0",
-		want: liveNotBuilt},
-	"getLiveHlsSegment": {contract: "GET /live/channels/{channelId}/hls/seg/{n}", path: "/live/channels/1/hls/seg/0",
-		want: liveNotBuilt},
 	"getLiveChannelLogo": {contract: "GET /live/channels/{channelId}/logo", path: "/live/channels/1/logo", want: liveNotBuilt},
 	"getLiveGuide":       {contract: "GET /live/guide", path: "/live/guide", want: liveNotBuilt},
 	"putLiveFavorite":    {contract: "PUT /live/favorites/{channelId}", path: "/live/favorites/1", want: liveNotBuilt},

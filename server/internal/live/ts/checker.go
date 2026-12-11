@@ -1,5 +1,7 @@
 package ts
 
+import "slices"
+
 // Drop is why the checker drops a packet; DropNone passes it.
 type Drop uint8
 
@@ -77,6 +79,26 @@ func NewChecker() *Checker {
 // Tables returns the PAT and PMT packets last seen complete, for the start of a new viewer; nil
 // before both are known. The slice changes only on a result with TablesChanged.
 func (c *Checker) Tables() []byte { return c.tables }
+
+// Formats returns the formats of the program's streams as the contract names them (LiveCodecs),
+// the picture first, each once; nil before the PMT is known. It changes only on a result with
+// TablesChanged.
+func (c *Checker) Formats() []string {
+	if !c.havePMT {
+		return nil
+	}
+	var video, sound []string
+	for _, es := range c.pmt.streams {
+		switch {
+		case es.Codec == "" || slices.Contains(video, es.Codec) || slices.Contains(sound, es.Codec):
+		case codecOf(es.StreamType) != codecNone:
+			video = append(video, es.Codec)
+		default:
+			sound = append(sound, es.Codec)
+		}
+	}
+	return append(append([]string{}, video...), sound...)
+}
 
 // Feed decides on one packet of exactly PacketSize bytes.
 func (c *Checker) Feed(pkt []byte) Result {

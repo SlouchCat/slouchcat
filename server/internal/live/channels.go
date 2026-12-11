@@ -123,6 +123,7 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, GroupTitle: r.GroupTitle, Enabled: r.Enabled,
 		KeepWarm: r.KeepWarm, ID: id}
 	var verr *model.ValidationError
+	var refused *model.LiveFieldError // number_taken or keep_warm_exceeds_slots, after the invalid values
 	if in.Name != nil {
 		name := model.CleanDeviceName(*in.Name, 0)
 		switch {
@@ -142,7 +143,7 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		case err != nil:
 			return model.LiveAdminChannel{}, fmt.Errorf("live: number: %w", err)
 		case other != 0 && other != id:
-			verr = verr.Add("number", "taken")
+			refused = &model.LiveFieldError{Field: "number", Code: model.LiveNumberTaken}
 		default:
 			p.Number = sql.NullInt64{Int64: int64(n), Valid: true}
 		}
@@ -163,12 +164,15 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	}
 	if in.KeepWarm != nil {
 		p.KeepWarm = boolInt(*in.KeepWarm)
-		if *in.KeepWarm && r.KeepWarm == 0 && !s.mayKeepWarm([]int64{id}) {
-			verr = verr.Add("keepWarm", "too_many")
+		if *in.KeepWarm && r.KeepWarm == 0 && !s.mayKeepWarm([]int64{id}) && refused == nil {
+			refused = &model.LiveFieldError{Field: "keepWarm", Code: model.LiveKeepWarmExceedsSlots}
 		}
 	}
 	if verr != nil {
 		return model.LiveAdminChannel{}, verr
+	}
+	if refused != nil {
+		return model.LiveAdminChannel{}, refused
 	}
 	if _, err := liveq.New(s.db.Write).UpdateLiveChannelAdmin(ctx, p); err != nil {
 		return model.LiveAdminChannel{}, fmt.Errorf("live: update channel: %w", err)
@@ -193,11 +197,11 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 	if in.Enabled == nil && in.KeepWarm == nil {
 		verr = verr.Add("enabled", "required")
 	}
-	if verr == nil && in.KeepWarm != nil && *in.KeepWarm && !s.mayKeepWarm(in.IDs) {
-		verr = verr.Add("keepWarm", "too_many")
-	}
 	if verr != nil {
 		return 0, verr
+	}
+	if in.KeepWarm != nil && *in.KeepWarm && !s.mayKeepWarm(in.IDs) {
+		return 0, &model.LiveFieldError{Field: "keepWarm", Code: model.LiveKeepWarmExceedsSlots}
 	}
 	var n int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
@@ -359,6 +363,9 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	if err != nil {
 		return out, err
 	}
+	s.mu.Lock()
+	s.maxConv = out.MaxConversions // a running conversion beyond a lowered limit runs on to its end
+	s.mu.Unlock()
 	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
 	return out, nil
 }
@@ -370,7 +377,7 @@ func (s *Service) loadSettings(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
-	s.linger, s.maxWarm = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm
+	s.linger, s.maxWarm, s.maxConv = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm, set.MaxConversions
 	s.mu.Unlock()
 	return nil
 }

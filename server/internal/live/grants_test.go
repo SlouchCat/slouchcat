@@ -429,7 +429,10 @@ func TestTransportPerSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-fa.done:
+	case err := <-fa.done:
+		if err != nil {
+			t.Fatalf("A ended with %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the revoke did not end the reception")
 	}

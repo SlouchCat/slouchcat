@@ -365,3 +365,34 @@ func TestFeedsInput(t *testing.T) {
 
 // The conversion of package transcode is the process of production.
 var _ Process = (*transcode.LiveCompat)(nil)
+
+// A reader opened after the TS output of the running process ended (its fMP4 still runs) waits
+// for the next process instead of getting a reader that never ends.
+func TestOpenTSAfterOutputEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		p := h.proc(t)
+		_ = p.tsW.Close()
+		synctest.Wait()
+		opened := make(chan io.ReadCloser, 1)
+		go func() {
+			r, err := h.c.OpenTS(t.Context())
+			if err != nil {
+				t.Error(err)
+			}
+			opened <- r
+		}()
+		synctest.Wait()
+		if len(opened) != 0 {
+			t.Fatal("OpenTS returned a reader of a process whose output ended")
+		}
+		p.crash()
+		p = h.proc(t)
+		r := <-opened
+		go func() { _, _ = p.tsW.Write([]byte("next")) }()
+		buf := make([]byte, 16)
+		if n, err := r.Read(buf); err != nil || string(buf[:n]) != "next" {
+			t.Fatalf("Read = %q, %v", buf[:n], err)
+		}
+	})
+}

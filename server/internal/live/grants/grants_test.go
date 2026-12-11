@@ -285,7 +285,7 @@ func TestControl(t *testing.T) {
 			t.Errorf("%s: %v, want allowed %v", tc.address, err, tc.ok)
 		}
 		for _, e := range []error{ErrGrantMissing, ErrAddressChanged} {
-			if errors.Is(err, e) != (tc.why == e) {
+			if errors.Is(err, e) != errors.Is(tc.why, e) {
 				t.Errorf("%s: %v, want %v", tc.address, err, tc.why)
 			}
 		}

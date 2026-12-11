@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -42,6 +43,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/library"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -282,7 +284,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		stop()
 	}
 
-	for _, dir := range []string{cfg.ConfigDir, cfg.CacheDir} {
+	// <cache>/live holds the empty working folders of the live TV conversions (K31-S-11).
+	liveWork := filepath.Join(cfg.CacheDir, "live")
+	for _, dir := range []string{cfg.ConfigDir, cfg.CacheDir, liveWork} {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return fmt.Errorf("create directory: %w", err)
 		}
@@ -537,7 +541,15 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
 	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
 		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version),
-		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)))
+		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),
+		// The form «Kompatibel» (5.5): one ffmpeg per channel, only on pipes, in an empty folder.
+		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)
+			if err != nil {
+				return nil, err
+			}
+			return p, nil
+		}))
 	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
 	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).

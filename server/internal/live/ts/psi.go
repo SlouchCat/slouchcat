@@ -19,6 +19,9 @@ const (
 	tablePAT     = 0x00
 	tablePMT     = 0x02
 	descriptorCA = 0x09
+	// DVB carries AC-3 and E-AC-3 as private data (stream type 0x06) with one of these descriptors.
+	descriptorAC3  = 0x6A
+	descriptorEAC3 = 0x7A
 )
 
 // Stream types of the video formats whose random access points the checker finds.
@@ -164,6 +167,48 @@ func parsePAT(sec []byte) (program, pmtPID uint16, ok bool) {
 type ES struct {
 	PID        uint16
 	StreamType uint8
+	// Codec is the format name of the contract (LiveCodecs: h264, hevc, mpeg2, aac, ac3, eac3,
+	// mp2), "" for any other stream.
+	Codec string
+}
+
+// Stream types of the sound formats (ISO/IEC 13818-1, ATSC A/52).
+const (
+	streamMPEG1Audio = 0x03
+	streamMPEG2Audio = 0x04
+	streamPrivate    = 0x06
+	streamAACADTS    = 0x0F
+	streamAACLATM    = 0x11
+	streamAC3        = 0x81
+	streamEAC3       = 0x87
+)
+
+// codecName names the format of a stream from its type and, for private data, its descriptors.
+func codecName(streamType uint8, d []byte) string {
+	switch streamType {
+	case streamH264:
+		return "h264"
+	case streamHEVC:
+		return "hevc"
+	case streamMPEG1Video, streamMPEG2Video:
+		return "mpeg2"
+	case streamMPEG1Audio, streamMPEG2Audio:
+		return "mp2"
+	case streamAACADTS, streamAACLATM:
+		return "aac"
+	case streamAC3:
+		return "ac3"
+	case streamEAC3:
+		return "eac3"
+	case streamPrivate:
+		switch {
+		case hasDescriptor(d, descriptorAC3):
+			return "ac3"
+		case hasDescriptor(d, descriptorEAC3):
+			return "eac3"
+		}
+	}
+	return ""
 }
 
 // pmt is a parsed program map table.
@@ -200,6 +245,7 @@ func parsePMT(sec []byte, program uint16) (pmt, bool) {
 		if hasCA(sec[i+5 : i+5+eil]) {
 			m.ca = true
 		}
+		es.Codec = codecName(es.StreamType, sec[i+5:i+5+eil])
 		m.streams = append(m.streams, es)
 		i += 5 + eil
 	}
@@ -207,9 +253,12 @@ func parsePMT(sec []byte, program uint16) (pmt, bool) {
 }
 
 // hasCA reports whether the descriptor loop d holds a CA descriptor.
-func hasCA(d []byte) bool {
+func hasCA(d []byte) bool { return hasDescriptor(d, descriptorCA) }
+
+// hasDescriptor reports whether the descriptor loop d holds a descriptor with tag.
+func hasDescriptor(d []byte, tag byte) bool {
 	for len(d) >= 2 {
-		if d[0] == descriptorCA {
+		if d[0] == tag {
 			return true
 		}
 		l := int(d[1])

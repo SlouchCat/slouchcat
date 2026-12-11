@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -33,11 +34,25 @@ func (s *Service) credit(w *watcher) {
 	if last.IsZero() {
 		return
 	}
-	gap := min(now.Sub(last), keepAliveEvery)
+	s.addCreditLocked(w, last, min(now.Sub(last), keepAliveEvery))
+}
+
+// creditSpan credits d of watch time ending now (a delivered segment of the browser, plan B.25)
+// and marks the fetch as credited.
+func (s *Service) creditSpan(w *watcher, d time.Duration) {
+	now := s.now()
+	s.vmu.Lock()
+	defer s.vmu.Unlock()
+	w.last = now
+	s.addCreditLocked(w, now.Add(-d), d)
+}
+
+// addCreditLocked adds gap from from to the quarters of the profile.
+func (s *Service) addCreditLocked(w *watcher, since time.Time, gap time.Duration) {
 	if gap <= 0 {
 		return
 	}
-	from := last.UnixMilli()
+	from := since.UnixMilli()
 	for left := gap.Milliseconds(); left > 0; {
 		q := from / quarterMs
 		part := min(left, (q+1)*quarterMs-from)

@@ -73,6 +73,15 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err := s.checkLimits(ctx, session); err != nil {
 		return ended(r, ctx, err)
 	}
+	// The form per request (11.4, plan B.23): 415 and 409 live_conversions_busy before a reception.
+	dev, has := decoders(r)
+	f, err := pickForm(dev, has, s.formatsOf(ch))
+	if err == nil && f == formCompatible {
+		err = s.convertible(ch)
+	}
+	if err != nil {
+		return ended(r, ctx, err)
+	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
 	if errors.Is(err, errSlotsBusy) {
@@ -89,6 +98,19 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
 	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
+	out := v // the original viewer holds the reception the conversion reads
+	if f == formCompatible {
+		cv, _, err := s.attachCompat(ctx, ch)
+		if err != nil {
+			return ended(r, ctx, err)
+		}
+		defer cv.close()
+		defer s.holdConversions(ch, neighboursOf(r, cameFrom))()
+		if err := cv.waitStart(ctx); err != nil {
+			return ended(r, ctx, model.ErrLiveNoSignal)
+		}
+		out = cv
+	}
 
 	h := w.Header()
 	h.Set("Content-Type", "video/mp2t")
@@ -96,7 +118,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	h.Set("X-Accel-Buffering", "no")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	err = v.serve(ctx, w, func(int) { s.credit(wt) })
+	err = out.serve(ctx, w, func(int) { s.credit(wt) })
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
 		// The reception's error can carry text of the other side: only through the scrubber.
 		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
@@ -220,6 +242,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
 	}
 	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
+	rc.onFormats = s.learnFormats(ch.id)
 	rc.mu.Unlock()
 	rt.problem = problemNone
 	s.sourceRTLocked(ch.sourceID).problem = problemNone
@@ -238,14 +261,8 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 	}
 	now := s.now()
 	p := session.Profile
-	if p.Effective.WatchLimitMinutes > 0 {
-		wt, err := s.o.watch.WatchTime(ctx, p, now)
-		if err != nil {
-			return fmt.Errorf("live: watch time: %w", err)
-		}
-		if wt != nil && wt.RemainingMinutes <= 0 {
-			return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
-		}
+	if err := s.checkWatchTime(ctx, p); err != nil {
+		return err
 	}
 	pMax, aMax := p.Effective.MaxStreams, session.Account.Limits.MaxStreams
 	if pMax <= 0 && aMax <= 0 {
@@ -261,6 +278,21 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 	}
 	if aMax > 0 && aPlay+aTV > aMax {
 		return &model.StreamLimitError{MaxStreams: aMax, ActiveStreams: aPlay + aTV - 1}
+	}
+	return nil
+}
+
+// checkWatchTime refuses a profile whose daily watch time is used up (403 watch_limit_reached).
+func (s *Service) checkWatchTime(ctx context.Context, p model.Profile) error {
+	if s.o.watch == nil || p.Effective.WatchLimitMinutes <= 0 {
+		return nil
+	}
+	wt, err := s.o.watch.WatchTime(ctx, p, s.now())
+	if err != nil {
+		return fmt.Errorf("live: watch time: %w", err)
+	}
+	if wt != nil && wt.RemainingMinutes <= 0 {
+		return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
 	}
 	return nil
 }

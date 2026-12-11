@@ -10,6 +10,10 @@ import (
 )
 
 func fieldCode(err error) string {
+	var refused *model.LiveFieldError
+	if errors.As(err, &refused) {
+		return refused.Field + "/" + refused.Code
+	}
 	var verr *model.ValidationError
 	if !errors.As(err, &verr) || len(verr.Fields) == 0 {
 		return ""
@@ -33,7 +37,7 @@ func TestChannelAdmin(t *testing.T) {
 		t.Fatalf("update: %+v %v", c, err)
 	}
 	taken := 1
-	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Number: &taken}); fieldCode(err) != "number/taken" {
+	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Number: &taken}); fieldCode(err) != "number/number_taken" {
 		t.Fatalf("taken number: %v", err)
 	}
 	for _, n := range []int{0, numberMax + 1} {
@@ -52,13 +56,13 @@ func TestChannelAdmin(t *testing.T) {
 	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{KeepWarm: &on}); err != nil {
 		t.Fatalf("keep warm one of two slots: %v", err)
 	}
-	if _, err := e.s.UpdateChannel(ctx, ch[1], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+	if _, err := e.s.UpdateChannel(ctx, ch[1], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
 		t.Fatalf("keep warm a second of two slots: %v", err)
 	}
-	if _, err := e.s.UpdateChannel(ctx, single[0], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+	if _, err := e.s.UpdateChannel(ctx, single[0], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
 		t.Fatalf("keep warm on one slot: %v", err)
 	}
-	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], ch[2]}, KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], ch[2]}, KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
 		t.Fatalf("bulk keep warm: %v", err)
 	}
 	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], 999}, Enabled: &off}); err != nil || n != 1 {

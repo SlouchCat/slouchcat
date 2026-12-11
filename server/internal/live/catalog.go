@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -35,6 +36,7 @@ type channel struct {
 	userAgent  string // the User-Agent the provider sees for it
 	referrer   string // the http-referrer of its list entry, "" = none
 	login      loginKey
+	formats    []string // learned at its first reception (plan B.23), nil = unknown
 }
 
 // catalog is the snapshot of the channels the data path reads (K31-N-02); it is replaced as a
@@ -153,6 +155,9 @@ func (s *Service) reload(ctx context.Context) error {
 			c.userAgent = row.HttpUserAgent.String
 		}
 		c.referrer = row.HttpReferrer.String
+		if row.Formats.Valid {
+			_ = json.Unmarshal([]byte(row.Formats.String), &c.formats) // the column holds a JSON array (CHECK)
+		}
 		next.byID[c.id] = c
 		next.bySource[c.sourceID] = append(next.bySource[c.sourceID], c)
 		if c.enabled {
@@ -187,11 +192,17 @@ func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginK
 			if rc := s.recs[id]; rc != nil {
 				rc.stop()
 			}
+			s.stopConversionLocked(id)
 		}
 	}
 	for id := range s.srcs {
 		if _, ok := keys[id]; !ok {
 			delete(s.srcs, id)
+		}
+	}
+	for id := range s.learned {
+		if next.byID[id] == nil {
+			delete(s.learned, id)
 		}
 	}
 	s.cat.Store(next)

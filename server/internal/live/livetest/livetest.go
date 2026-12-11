@@ -21,6 +21,9 @@ const (
 // Stream types.
 const (
 	TypeMPEG2Video = 0x02
+	TypeMP2        = 0x04
+	TypePrivate    = 0x06
+	TypeAC3        = 0x81
 	TypeAAC        = 0x0F
 	TypeH264       = 0x1B
 	TypeHEVC       = 0x24
@@ -36,7 +39,8 @@ type Program struct {
 type ES struct {
 	PID  uint16
 	Type uint8
-	CA   bool // a CA descriptor on this stream
+	CA   bool   // a CA descriptor on this stream
+	Desc []byte // further descriptors of this stream (an AC-3 descriptor of DVB, say)
 }
 
 // PMT describes a program map table.
@@ -120,7 +124,7 @@ func (m *Muxer) PMTPackets(pid uint16, t PMT) []byte {
 	body = u16(body, 0xF000|len(pinfo))
 	body = append(body, pinfo...)
 	for _, es := range t.Streams {
-		d := ca(es.CA)
+		d := append(ca(es.CA), es.Desc...)
 		body = u16(append(body, es.Type), 0xE000|int(es.PID))
 		body = u16(body, 0xF000|len(d))
 		body = append(body, d...)

@@ -1,0 +1,363 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// The browser has no long fetch (concept 31 sections 5.5, 5.8, 11.3, plan B.25 and B.33): it gets
+// the form «Kompatibel» as a live HLS playlist of fMP4 segments. A player that fetched the
+// playlist within the last three target durations is a viewer: it holds the original reception
+// and the conversion, counts as one stream of the profile and accrues the durations of the
+// segments it got. Every request checks the rights again.
+
+// hlsTargets is how many target durations a browser stays a viewer after its last playlist.
+const hlsTargets = 3
+
+// browser is one viewer of the browser: a player watching a channel through HLS.
+type browser struct {
+	key    playerKey
+	ch     *channel
+	wt     *watcher
+	ctx    context.Context
+	cancel context.CancelFunc // ends it (End hooks, the recheck, a newer playlist of the player)
+
+	mu      sync.Mutex
+	orig    *viewer // holds the original reception the conversion reads
+	out     *viewer // holds the second reception and with it the conversion
+	conv    *conversion
+	release []func()
+	timer   *time.Timer
+	sent    map[int64]bool // segments credited to the watch time
+	ended   bool
+}
+
+// keep stores what the browser holds; false (and v closed) when it ended meanwhile.
+func (b *browser) keep(fn func(), v *viewer) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ended {
+		if v != nil {
+			v.close()
+		}
+		return false
+	}
+	fn()
+	return true
+}
+
+// alive reports a browser that runs and whose conversion runs.
+func (b *browser) alive() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ended || b.conv == nil {
+		return false
+	}
+	select {
+	case <-b.conv.gone:
+		return false
+	default:
+		return true
+	}
+}
+
+// touch renews the viewer rule after a playlist: three target durations from now.
+func (b *browser) touch() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.ended {
+		return
+	}
+	d := hlsTargets * b.conv.c.TargetDuration()
+	if b.timer == nil {
+		b.timer = time.AfterFunc(d, b.cancel)
+		return
+	}
+	b.timer.Reset(d)
+}
+
+// firstSend reports whether segment n is delivered to this browser for the first time.
+func (b *browser) firstSend(n int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.sent[n] {
+		return false
+	}
+	b.sent[n] = true
+	for k := range b.sent {
+		if k < n-2*compat.Window {
+			delete(b.sent, k)
+		}
+	}
+	return true
+}
+
+// ServeHLSPlaylist answers getLiveHlsPlaylist in the order of section 5.8: the 404 cases, the
+// requests of the player, the slots, the limits, the form (415 for a picture no browser decodes,
+// 409 live_conversions_busy), the reception. Before it answers it writes nothing.
+func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error {
+	ch, err := s.admitChannel(r, session, channelID)
+	if err != nil {
+		return err
+	}
+	pk := playerOf(r, session)
+	if err := s.players.allow(pk, s.now()); err != nil {
+		return err
+	}
+	ctx := r.Context()
+	b, err := s.browserFor(ctx, pk, ch, session)
+	if err != nil {
+		return ended(r, ctx, err)
+	}
+	body, err := s.playlistOf(ctx, b)
+	if err != nil {
+		return ended(r, ctx, err)
+	}
+	b.touch()
+	h := w.Header()
+	h.Set("Content-Type", "application/vnd.apple.mpegurl")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+	return nil
+}
+
+// ServeHLSInit answers getLiveHlsInit: the init part of a generation of the conversion, for a
+// browser that is a viewer of the channel; everything else is 404.
+func (s *Service) ServeHLSInit(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64, gen int) error {
+	b, err := s.admitBrowser(r, session, channelID)
+	if err != nil {
+		return err
+	}
+	data, ok := b.conv.c.Init(gen)
+	if !ok {
+		return model.ErrNotFound
+	}
+	writeSegment(w, data)
+	return nil
+}
+
+// ServeHLSSegment answers getLiveHlsSegment: a segment of the window for a browser that is a
+// viewer of the channel (403 when the watch time is used up); each segment counts once per player
+// towards the watch time (plan B.25).
+func (s *Service) ServeHLSSegment(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64, n int64) error {
+	b, err := s.admitBrowser(r, session, channelID)
+	if err != nil {
+		return err
+	}
+	if err := s.checkWatchTime(r.Context(), session.Profile); err != nil {
+		return err
+	}
+	seg, ok := b.conv.c.Segment(n)
+	if !ok {
+		return model.ErrNotFound
+	}
+	if b.firstSend(n) {
+		s.creditSpan(b.wt, seg.Duration)
+	}
+	writeSegment(w, seg.Data)
+	return nil
+}
+
+func writeSegment(w http.ResponseWriter, data []byte) {
+	h := w.Header()
+	h.Set("Content-Type", "video/mp4")
+	h.Set("Cache-Control", "private, immutable")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Length", strconv.Itoa(len(data)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// admitBrowser checks a request for init part or segment: the rights as for every fetch, then a
+// player that is a viewer of the channel (a playlist within three target durations).
+func (s *Service) admitBrowser(r *http.Request, session model.Session, channelID int64) (*browser, error) {
+	ch, err := s.admitChannel(r, session, channelID)
+	if err != nil {
+		return nil, err
+	}
+	s.hmu.Lock()
+	b := s.browsers[playerOf(r, session)]
+	s.hmu.Unlock()
+	if b == nil || b.ch.id != ch.id || !b.alive() {
+		return nil, model.ErrNotFound
+	}
+	return b, nil
+}
+
+// browserFor returns the running browser of the player on the channel, or admits a new one; a
+// browser of the player on another channel ends (the newest request wins, 6.4).
+func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session) (*browser, error) {
+	s.hmu.Lock()
+	cur := s.browsers[pk]
+	s.hmu.Unlock()
+	if cur != nil {
+		if cur.ch.id == ch.id && cur.alive() {
+			return cur, nil
+		}
+		cur.cancel()
+	}
+	if err := s.admissible(ch); err != nil {
+		if errors.Is(err, errSlotsBusy) {
+			return nil, s.busyError(ch)
+		}
+		return nil, err
+	}
+	bctx, cancel := context.WithCancel(context.Background())
+	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}}
+	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel}
+	s.addWatcher(b.wt) // counts from here on, as a fetch does
+	context.AfterFunc(bctx, func() { s.dropBrowser(b) })
+	fail := func(err error) (*browser, error) {
+		cancel()
+		return nil, err
+	}
+	if err := s.checkLimits(ctx, session); err != nil {
+		return fail(err)
+	}
+	if pictureOf(s.formatsOf(ch)) == "mpeg2" { // no browser decodes it (11.4, [O] 21.3)
+		return fail(model.ErrLiveNotPlayable)
+	}
+	if err := s.convertible(ch); err != nil {
+		return fail(err)
+	}
+	orig, _, err := s.attach(ctx, ch, forViewer)
+	if errors.Is(err, errSlotsBusy) {
+		err = s.busyError(ch)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	if !b.keep(func() { b.orig = orig }, orig) {
+		return nil, model.ErrNotFound
+	}
+	if err := orig.waitStart(ctx); err != nil {
+		if errors.Is(err, errLimitRefused) {
+			return fail(s.busyError(ch))
+		}
+		return fail(model.ErrLiveNoSignal)
+	}
+	out, conv, err := s.attachCompat(ctx, ch)
+	if err != nil {
+		return fail(err)
+	}
+	if !b.keep(func() { b.out, b.conv = out, conv }, out) {
+		return nil, model.ErrNotFound
+	}
+	ids := s.browserNeighbours(ch)
+	hold := s.holdNeighbours(ch, ids...)
+	if !b.keep(func() { b.release = append(b.release, hold) }, nil) {
+		hold()
+		return nil, model.ErrNotFound
+	}
+	convs := s.holdConversions(ch, ids)
+	if !b.keep(func() { b.release = append(b.release, convs) }, nil) {
+		convs()
+		return nil, model.ErrNotFound
+	}
+	s.hmu.Lock()
+	old := s.browsers[pk]
+	s.browsers[pk] = b
+	s.hmu.Unlock()
+	if old != nil {
+		old.cancel()
+	}
+	return b, nil
+}
+
+// browserNeighbours are the channels right before and after ch in the list, of its source (the
+// browser names no neighbours; 7.2 and holdNeighbours decide what is held).
+func (s *Service) browserNeighbours(ch *channel) []int64 {
+	cat := s.cat.Load()
+	var ids []int64
+	for i, c := range cat.order {
+		if c.id != ch.id {
+			continue
+		}
+		for _, j := range []int{i + 1, i - 1} {
+			if j >= 0 && j < len(cat.order) && cat.adjacent(ch, cat.order[j]) {
+				ids = append(ids, cat.order[j].id)
+			}
+		}
+		break
+	}
+	return ids
+}
+
+// playlistOf returns the playlist of the browser's conversion; until the first segment it waits
+// at most coldStartWait (503 live_no_signal after it). A conversion that ended ends the browser.
+func (s *Service) playlistOf(ctx context.Context, b *browser) ([]byte, error) {
+	c := b.conv.c
+	t := time.NewTimer(coldStartWait)
+	defer t.Stop()
+	for {
+		body, err := c.Playlist()
+		switch {
+		case err == nil:
+			return body, nil
+		case !errors.Is(err, compat.ErrNotReady):
+			b.cancel()
+			return nil, model.ErrLiveNoSignal
+		}
+		select {
+		case <-c.Ready():
+		case <-c.Done():
+		case <-t.C:
+			return nil, model.ErrLiveNoSignal
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// dropBrowser ends a browser once: it gives back what it holds (the linger of the conversion and
+// of the reception starts) and stops counting as a stream.
+func (s *Service) dropBrowser(b *browser) {
+	b.mu.Lock()
+	if b.ended {
+		b.mu.Unlock()
+		return
+	}
+	b.ended = true
+	out, orig, release, timer := b.out, b.orig, b.release, b.timer
+	b.mu.Unlock()
+	if timer != nil {
+		timer.Stop()
+	}
+	for _, f := range release {
+		f()
+	}
+	for _, v := range []*viewer{out, orig} {
+		if v != nil {
+			v.close()
+		}
+	}
+	s.hmu.Lock()
+	if s.browsers[b.key] == b {
+		delete(s.browsers, b.key)
+	}
+	s.hmu.Unlock()
+	s.endWatcher(b.wt)
+}
+
+// dropBrowsers ends every browser (Stop).
+func (s *Service) dropBrowsers() {
+	s.hmu.Lock()
+	all := make([]*browser, 0, len(s.browsers))
+	for _, b := range s.browsers {
+		all = append(all, b)
+	}
+	s.hmu.Unlock()
+	for _, b := range all {
+		s.dropBrowser(b)
+	}
+}

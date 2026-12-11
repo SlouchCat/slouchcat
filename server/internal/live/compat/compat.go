@@ -99,6 +99,7 @@ type Conversion struct {
 	crashes   []time.Time
 	restart   bool          // Restart was asked for the running process
 	in        io.ReadCloser // input of the running process
+	tsOpen    bool          // the TS output of the running process is still read (drain runs)
 	subs      map[*tsReader]struct{}
 	readyOnce sync.Once
 	procUp    chan struct{} // closed and replaced whenever a process starts or the conversion ends
@@ -219,6 +220,7 @@ func (c *Conversion) generation() (clean bool, segments int) {
 	c.gen++
 	gen := c.gen
 	c.in = in
+	c.tsOpen = true
 	up := c.procUp
 	c.procUp = make(chan struct{})
 	c.mu.Unlock()
@@ -370,7 +372,7 @@ func (c *Conversion) Playlist() ([]byte, error) {
 func (c *Conversion) OpenTS(ctx context.Context) (io.ReadCloser, error) {
 	for {
 		c.mu.Lock()
-		err, running, up := c.err, c.in != nil, c.procUp
+		err, running, up := c.err, c.in != nil && c.tsOpen, c.procUp
 		if err == nil && running {
 			r := &tsReader{c: c, gen: c.gen, data: make(chan []byte, tsQueue), end: make(chan struct{})}
 			c.subs[r] = struct{}{}
@@ -416,6 +418,9 @@ func (c *Conversion) drain(ts io.Reader, gen int) {
 		}
 	}
 	c.mu.Lock()
+	if gen == c.gen {
+		c.tsOpen = false // a reader opened from now on waits for the next process
+	}
 	reason := ErrGeneration
 	if c.err != nil {
 		reason = c.err

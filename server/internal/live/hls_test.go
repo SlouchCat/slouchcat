@@ -1,0 +1,235 @@
+package live
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// hlsCall is one request of the browser: what (index.m3u8, init/<gen>, seg/<n>) for a player.
+func (e *env) hlsCall(session model.Session, channelID int64, player, what string) (*httptest.ResponseRecorder, error) {
+	e.t.Helper()
+	r := httptest.NewRequestWithContext(e.t.Context(), http.MethodGet,
+		"/api/v1/live/channels/"+strconv.FormatInt(channelID, 10)+"/hls/"+what, nil)
+	if player != "" {
+		r.Header.Set(playerHeader, player)
+	}
+	w := httptest.NewRecorder()
+	var err error
+	switch {
+	case what == "index.m3u8":
+		err = e.s.ServeHLSPlaylist(w, r, session, channelID)
+	case strings.HasPrefix(what, "init/"):
+		gen, _ := strconv.Atoi(strings.TrimPrefix(what, "init/"))
+		err = e.s.ServeHLSInit(w, r, session, channelID, gen)
+	default:
+		n, _ := strconv.ParseInt(strings.TrimPrefix(what, "seg/"), 10, 64)
+		err = e.s.ServeHLSSegment(w, r, session, channelID, n)
+	}
+	if err != nil && w.Body.Len() > 0 {
+		e.t.Fatalf("%s refused after writing %d bytes", what, w.Body.Len())
+	}
+	return w, err
+}
+
+// credited is the watch time credited in memory so far.
+func (e *env) credited() time.Duration {
+	e.s.vmu.Lock()
+	defer e.s.vmu.Unlock()
+	var ms int64
+	for _, v := range e.s.credits {
+		ms += v
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+var segLine = regexp.MustCompile(`(?m)^seg/(\d+)$`)
+
+// TestHLSBrowser (5.5, 5.8, plan B.25): the playlist of the form «Kompatibel» with relative init
+// and segment URIs and the headers of the contract; a player is a viewer and one stream while it
+// fetches the playlist within three target durations; a segment counts once per player towards
+// the watch time; init and segments need a player that is a viewer, and the rights of every
+// request (K31-S-04).
+func TestHLSBrowser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		viewer := viewerSession(1, 1, 10)
+		w, err := e.hlsCall(viewer, ch, "tab-1", "index.m3u8")
+		if err != nil || w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" ||
+			w.Header().Get("Content-Type") != "application/vnd.apple.mpegurl" || !strings.Contains(w.Body.String(), `#EXT-X-MAP:URI="init/0"`) {
+			t.Fatalf("playlist %d %v %q", w.Code, err, w.Body.String())
+		}
+		m := segLine.FindStringSubmatch(w.Body.String())
+		if m == nil || run.starts() != 1 {
+			t.Fatalf("no segment in %q (%d processes)", w.Body.String(), run.starts())
+		}
+		if p, _ := e.s.ActiveStreams(10, 1); p != 1 {
+			t.Fatalf("active streams %d, want the browser as one", p)
+		}
+		if w, err := e.hlsCall(viewer, ch, "tab-1", "init/0"); err != nil || w.Body.String() != "init" || w.Header().Get("Content-Type") != "video/mp4" {
+			t.Fatalf("init %v %q", err, w.Body.String())
+		}
+		for range 2 {
+			w, err := e.hlsCall(viewer, ch, "tab-1", "seg/"+m[1])
+			if err != nil || !strings.HasPrefix(w.Body.String(), "moof-") || w.Header().Get("Cache-Control") != "private, immutable" {
+				t.Fatalf("segment %v %q", err, w.Body.String())
+			}
+		}
+		if got := e.credited(); got != time.Second {
+			t.Fatalf("credited %v, want one segment of 1 s once", got)
+		}
+		other := viewerSession(2, 2, 20)
+		noRight := viewer
+		noRight.Profile.LiveTV = false
+		cookie := viewer
+		cookie.Kind = model.SessionBrowser
+		for _, tc := range []struct {
+			name    string
+			session model.Session
+			player  string
+			what    string
+		}{
+			{"another player", viewer, "tab-2", "seg/" + m[1]},
+			{"another session", other, "tab-1", "seg/" + m[1]},
+			{"profile without right", noRight, "tab-1", "seg/" + m[1]},
+			{"past generation", viewer, "tab-1", "init/7"},
+			{"segment outside the window", viewer, "tab-1", "seg/999"},
+		} {
+			if _, err := e.hlsCall(tc.session, ch, tc.player, tc.what); !isNotFound(err) {
+				t.Errorf("%s: %v, want not found", tc.name, err)
+			}
+		}
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/live/channels/1/hls/seg/0", nil)
+		r.Header.Set("Sec-Fetch-Site", "cross-site")
+		if err := e.s.ServeHLSSegment(httptest.NewRecorder(), r, cookie, ch, 0); !isNotFound(err) {
+			t.Errorf("cookie from another site: %v", err)
+		}
+
+		// Without a playlist for three target durations the player is no viewer any more; the
+		// conversion lingers after it like a reception.
+		time.Sleep(hlsTargets*time.Second + 10*time.Millisecond)
+		settle()
+		if p, _ := e.s.ActiveStreams(10, 1); p != 0 {
+			t.Fatalf("active streams %d after the viewer rule", p)
+		}
+		if _, err := e.hlsCall(viewer, ch, "tab-1", "seg/"+m[1]); !isNotFound(err) {
+			t.Fatalf("segment after the viewer rule: %v", err)
+		}
+		if run.last().isClosed() {
+			t.Fatal("the conversion ended without its linger")
+		}
+		if _, err := e.hlsCall(viewer, ch, "tab-1", "index.m3u8"); err != nil || run.starts() != 1 {
+			t.Fatalf("back within the linger: %v, %d processes", err, run.starts())
+		}
+		e.s.EndProfile(t.Context(), 10)
+		settle()
+		if _, err := e.hlsCall(viewer, ch, "tab-1", "init/0"); !isNotFound(err) {
+			t.Fatalf("init after the right went: %v", err)
+		}
+	})
+}
+
+// TestHLSRefusals: a picture no browser decodes is 415 and the limit of conversions 409, both
+// before any reception; the 21st playlist of a player within 10 s is 429; a newer playlist of the
+// player on another channel ends the first (6.4).
+func TestHLSRefusals(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 3, 1)
+		e.setFormats(`["mpeg2","mp2"]`, ch[0])
+		viewer := viewerSession(1, 1, 10)
+		if _, err := e.hlsCall(viewer, ch[0], "", "index.m3u8"); !errors.Is(err, model.ErrLiveNotPlayable) || e.opens() != 0 {
+			t.Fatalf("mpeg2: %v, %d connections", err, e.opens())
+		}
+		one := 1
+		if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{MaxConversions: &one}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.hlsCall(viewer, ch[1], "a", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		opens := e.opens()
+		if _, err := e.hlsCall(viewerSession(2, 2, 20), ch[2], "b", "index.m3u8"); !errors.Is(err, model.ErrLiveConversionsBusy) || e.opens() != opens {
+			t.Fatalf("beyond the limit: %v", err)
+		}
+		var err error
+		for range 20 {
+			if _, err = e.hlsCall(viewer, ch[1], "a", "index.m3u8"); err != nil {
+				break
+			}
+		}
+		if !errors.Is(err, model.ErrLiveTooManyRequests) {
+			t.Fatalf("21st playlist: %v", err)
+		}
+		time.Sleep(playerWindow)
+		two := 2
+		if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{MaxConversions: &two}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.hlsCall(viewer, ch[2], "a", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.hlsCall(viewer, ch[1], "a", "seg/0"); !isNotFound(err) {
+			t.Fatalf("the first channel after zapping: %v", err)
+		}
+		if p, _ := e.s.ActiveStreams(10, 1); p != 1 {
+			t.Fatalf("active streams %d after zapping", p)
+		}
+	})
+}
+
+// TestHLSNeighbours (5.5 «Nachbarn»): a browser on a multicast channel keeps its neighbours warm
+// and their conversions running, within the limit of conversions.
+func TestHLSNeighbours(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceMulticast, 0, 3, 1)
+		if _, err := e.hlsCall(viewerSession(1, 1, 10), ch[1], "", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		settle()
+		e.s.mu.Lock()
+		running := len(e.s.convs)
+		e.s.mu.Unlock()
+		if running != 3 || e.warmSet(ch...) != fmt.Sprint(ch) {
+			t.Fatalf("%d conversions, warm %s", running, e.warmSet(ch...))
+		}
+	})
+}
+
+// TestSandboxLiveBrowser (rule 13, 5.11): in sandbox mode without reception slots the playlist of
+// the browser is 409 sandbox; no connection opens and no process starts.
+func TestSandboxLiveBrowser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithSandbox(true), WithCompat(run.start))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		if _, err := e.hlsCall(viewerSession(1, 1, 10), ch, "", "index.m3u8"); !errors.Is(err, model.ErrSandbox) {
+			t.Fatalf("playlist: %v", err)
+		}
+		if e.opens() != 0 || run.starts() != 0 {
+			t.Fatalf("%d connections, %d processes in sandbox mode", e.opens(), run.starts())
+		}
+	})
+}

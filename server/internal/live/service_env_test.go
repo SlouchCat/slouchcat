@@ -88,6 +88,8 @@ type env struct {
 	db    *store.DB
 	pipe  *pipeSource
 	watch *fakeWatch
+	// sound, if not 0, is the stream type of the sound of the channels feed sends (AAC otherwise).
+	sound uint8
 }
 
 func newEnv(t *testing.T, real bool, opts ...Option) *env {
@@ -255,7 +257,7 @@ func (e *env) feed() {
 		for {
 			select {
 			case w := <-e.pipe.conns:
-				go feedUntilClosed(ctx, w)
+				go feedStream(ctx, w, e.sound)
 			case <-ctx.Done():
 				return
 			}
@@ -264,8 +266,14 @@ func (e *env) feed() {
 }
 
 // feedUntilClosed feeds w until the reception closes it or the test ends.
-func feedUntilClosed(ctx context.Context, w *io.PipeWriter) {
+func feedUntilClosed(ctx context.Context, w *io.PipeWriter) { feedStream(ctx, w, 0) }
+
+// feedStream is feedUntilClosed with the stream type of the sound (0: AAC).
+func feedStream(ctx context.Context, w *io.PipeWriter, sound uint8) {
 	s := livetest.NewStream()
+	if sound != 0 {
+		s.PMT.Streams[1].Type = sound
+	}
 	t := time.NewTicker(s.FrameDur)
 	defer t.Stop()
 	for {

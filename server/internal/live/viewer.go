@@ -53,6 +53,7 @@ type viewer struct {
 	timer    *time.Timer
 	closed   bool
 	byServer bool // the server ended the fetch (generation, overrun): the device comes back at once
+	oldest   bool // start at the oldest access point (the input of a conversion, 5.5), not the youngest
 	release  func(byServer bool)
 }
 
@@ -75,6 +76,9 @@ func (v *viewer) waitStart(ctx context.Context) error {
 		v.gen = v.r.gen
 		if sp, ok := v.r.startLocked(); ok {
 			v.pos, v.started = sp, true
+			if v.oldest {
+				v.pos = v.r.raps[0].num
+			}
 		}
 		ch := v.r.changed
 		v.r.mu.RUnlock()
