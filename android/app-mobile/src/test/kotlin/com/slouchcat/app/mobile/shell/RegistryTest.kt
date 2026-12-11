@@ -79,7 +79,7 @@ class RegistryTest {
         DownloadsRoute::class, OfflinePlayerRoute::class,
         com.slouchcat.app.mobile.browse.ListenRoute::class, com.slouchcat.app.mobile.browse.AudioSeriesRoute::class,
         com.slouchcat.app.mobile.browse.AudiobooksRoute::class, com.slouchcat.app.mobile.browse.PodcastsRoute::class,
-        com.slouchcat.app.mobile.browse.RadioRoute::class,
+        com.slouchcat.app.mobile.browse.RadioRoute::class, com.slouchcat.app.mobile.browse.LiveTvRoute::class,
         WishesRoute::class, WishTitleRoute::class, NotificationsRoute::class, NotificationSettingsRoute::class,
         TvLinkRoute::class, RelayRoute::class,
     )
@@ -96,6 +96,8 @@ class RegistryTest {
         // Stage 7: the small player in the slot of the shell, Webradio in the media choice and «Mehr».
         assertTrue(registry.accessory != null)
         assertTrue(entries.any { it.key == "radio" })
+        // Concept 31: «Fernsehen» just before «Webradio» (the shell shows it only with `liveTv`).
+        assertEquals(listOf("livetv", "radio"), entries.filter { it.section == MediaSection.Media }.map { it.key }.takeLast(2))
         assertEquals(
             listOf("watchlist", "watched", "collections", "audiobooks", "podcasts", "radio"),
             registry.more.filter { it.section == MoreSection.Library }.map { it.key },

@@ -33,6 +33,7 @@ import com.slouchcat.app.mobile.setup.SetupViewModel
 import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.AppShell
+import com.slouchcat.app.mobile.shell.MediaEntry
 import com.slouchcat.app.mobile.shell.Navigator
 import com.slouchcat.app.mobile.shell.ProfilesRoute
 import com.slouchcat.app.mobile.shell.SetupRoute
@@ -103,7 +104,7 @@ fun SlouchcatNavHost(graph: AppGraph) {
                 }
             }
             val libraries by graph.librariesSource.libraries.collectAsStateWithLifecycle()
-            val media = if (profile == null) emptyList() else (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries)
+            val media = if (profile == null) emptyList() else shownEntries(graph, (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries))
             val badges = buildMap<String, ShellBadge> {
                 for (destination in graph.registry.destinations) {
                     val flow = remember(destination.key) { destination.badge?.invoke(graph) ?: flowOf(null) }
@@ -137,6 +138,19 @@ fun SlouchcatNavHost(graph: AppGraph) {
                 }
             }
         }
+    }
+}
+
+/**
+ * The media entries that show: those without [MediaEntry.shown] and those whose question says so,
+ * asked once per entry within the epoch (the NavHost's `key(epoch)` asks again in the next one).
+ */
+@Composable
+private fun shownEntries(graph: AppGraph, entries: List<MediaEntry>): List<MediaEntry> = entries.filter { entry ->
+    val shown = entry.shown ?: return@filter true
+    key(entry.key) {
+        val answer = remember { shown(graph) }
+        answer.collectAsStateWithLifecycle(false).value
     }
 }
 
