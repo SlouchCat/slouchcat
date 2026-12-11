@@ -51,6 +51,7 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
@@ -87,6 +88,9 @@ interface LiveTvEvents {
 
     /** Fast-forward in full screen: back to live. */
     fun onLive()
+
+    /** Guide, or Right and Info in the list: the programme guide at [channelId] (11.5). */
+    fun onGuide(channelId: Long?)
 }
 
 /** Test tags of the live TV screen. */
@@ -97,34 +101,56 @@ object LiveTvKeys {
 }
 
 /**
- * «Fernsehen» in full screen (concept 31, 11.5; packages 1 and 3). The picture with the overlay
- * (number, name, «LIVE»), which shows at once on every change of channel and stays [OVERLAY_MS]
+ * «Fernsehen» in full screen (concept 31, 11.5; packages 1, 3 and 6). The picture with the overlay
+ * (number, logo, name, «LIVE», the programme now with its times and progress, the one next, or
+ * «Keine Programmdaten»), which shows at once on every change of channel and stays [OVERLAY_MS]
  * from the first picture; «Sender wird geladen» after a second without picture; a message with
  * «Nochmals» where another attempt can help. Keys in full screen: Up, Down and Channel +/− switch
  * the channel (also from a message about the one channel), digits pick one by number, Left and OK open the channel list
- * over the picture ([ChannelListPanel]), Right and Info show the overlay, Back closes the overlay
- * first, then leaves. Play/Pause pauses and plays on behind live, fast-forward goes back to live
+ * over the picture ([ChannelListPanel]), Right and Info show the overlay, Guide opens the programme guide
+ * ([LiveTvGuide]; also from the list with Right and Info; Back there leads to where it came from),
+ * Back closes the overlay first, then leaves. Play/Pause pauses and plays on behind live, fast-forward goes back to live
  * (package 7); the overlay then says «Pausiert», how far behind live the picture is, «Pause-Speicher
  * voll», and «Weiter geht es live» once the kept part played. [surface] draws the player's picture
  * behind everything.
  */
 @Composable
-fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit) {
+fun LiveTvScreen(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    surface: @Composable () -> Unit,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    guide: LiveTvGuideUi,
+    guideEvents: LiveTvGuideEvents,
+) {
     val c = SlouchcatTheme.colors
     val ready = ui.list is ChannelList.Ready
     val message = message(ui)
     var listOpen by remember { mutableStateOf(false) }
-    val zapping = ready && !listOpen && message?.zaps != false
+    val guideOpen = ready && guide.state != GuideState.Closed
+    val zapping = ready && !listOpen && !guideOpen && message?.zaps != false
+    // OK in the guide watches the channel in full screen, also when the guide came from the list.
+    val inGuide = remember(guideEvents) {
+        object : LiveTvGuideEvents by guideEvents {
+            override fun onWatch(channelId: Long) {
+                listOpen = false
+                guideEvents.onWatch(channelId)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, listOpen, onList = { listOpen = true }, events = events)
+            Picture(ui, channel, clock, logo, listOpen || guideOpen, onList = { listOpen = true }, events = events)
         }
-        if (message != null) Message(message, ui, events)
+        if (message != null && !guideOpen) Message(message, ui, events)
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.TopEnd)) }
-        if (ready && listOpen) ChannelListPanel(ui, events, onClose = { listOpen = false })
+        // The list stays open under the guide: Back in the guide leads to it again.
+        if (ready && listOpen && !guideOpen) ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onClose = { listOpen = false })
+        if (guideOpen) LiveTvGuide(guide, logo, inGuide)
     }
 }
 
@@ -149,7 +175,7 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
 
 /** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onList: () -> Unit, events: LiveTvEvents) {
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, events: LiveTvEvents) {
     val live = ui.live
     val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
@@ -200,6 +226,10 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
                         asked++
                         true
                     }
+                    Key.Guide -> {
+                        events.onGuide(channel.id)
+                        true
+                    }
                     else -> false
                 }
             }
@@ -214,19 +244,22 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
     ) {
         if (ui.live.loading && !playing) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
         if (overlay) {
-            Row(
+            Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY).testTag(LiveTvKeys.OVERLAY),
-                horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(TvDimens.s),
             ) {
-                Text(channel.number.toString(), style = TvType.h2, color = SlouchcatTheme.colors.tx2)
-                Text(channel.name, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                PauseBadges(live)
-                if (live.behind) {
-                    TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
-                } else if (playing) {
-                    TvBadge(liveText, tone = BadgeTone.Accent)
+                Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
+                    Text(channel.number.toString(), style = TvType.h2, color = SlouchcatTheme.colors.tx2)
+                    LiveLogo(logo(channel), TvDimens.Menu.Item)
+                    Text(channel.name, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    PauseBadges(live)
+                    if (live.behind) {
+                        TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
+                    } else if (playing) {
+                        TvBadge(liveText, tone = BadgeTone.Accent)
+                    }
                 }
+                NowAndNext(LiveNowNext.of(channel, clock.now), clock, TvDimens.Dialog.Width)
             }
             if (live.backToLive) {
                 Text(
