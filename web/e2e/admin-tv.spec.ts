@@ -21,6 +21,10 @@ import { E2E_LIST, removeSources } from './livetv';
 
 const NAME = 'E2E Liste';
 
+// The Xtream test answers the check from the page (B.32: no panel exists); a service worker would
+// let the request bypass the route.
+test.use({ serviceWorkers: 'block' });
+
 /** The same list with one channel: less than half, so a sync refuses it (9.3). */
 const SHORT_LIST = E2E_LIST.split('\n').slice(0, 3).join('\n');
 
@@ -303,6 +307,123 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
       page.getByRole('button', { name: `Freigabe für ${MULTICAST} ansehen` }),
     ).toBeVisible();
 
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+// An Xtream login (concept 31, section 10, 11.6, K31-F-05; plan B.18) by keyboard (rule 8). No
+// panel exists in e2e (B.32): the check of the address is answered from the page as the server
+// answers a login with Xtream marks (server and user, never the password). The proposal names
+// server and user, the field is cleared, and the password is nowhere in the document, the address
+// bar or the page's storage; «Hinzufügen» sends the address with `asXtream` to the real server,
+// which cannot reach `panel.example`. «Xtream-Zugang eingeben» then shows server, user and a
+// password field; after the refused login the password stands only in its own field.
+const XTREAM = 'E2E Xtream';
+const SECRET = 's3cret-test';
+
+/** Whether `secret` stands anywhere but in a password field: markup, address, storage. */
+const leaks = (page: Page, secret: string) =>
+  page.evaluate((needle) => {
+    const copy = document.documentElement.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('input[type="password"]').forEach((input) => input.remove());
+    const values = [...document.querySelectorAll('input:not([type="password"]), textarea')].map(
+      (input) => (input as HTMLInputElement).value,
+    );
+    const stored = [
+      ...[localStorage, sessionStorage].flatMap((storage) =>
+        Object.keys(storage).map((key) => storage.getItem(key) ?? ''),
+      ),
+      JSON.stringify(history.state as unknown),
+    ];
+    return [copy.outerHTML, location.href, ...values, ...stored].some((text) =>
+      String(text).includes(needle),
+    );
+  }, secret);
+
+test('an Xtream login from an address and from its three fields, the password write-only @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  await page.route('**/admin/live/sources/probe', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        kind: 'xtream',
+        xtream: { server: 'http://panel.example', username: 'user' },
+      }),
+    }),
+  );
+  try {
+    await page.goto('/admin');
+    await page.goto('/admin/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    await resetFocus(page);
+    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
+    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
+    await page.keyboard.type(XTREAM);
+    await page.keyboard.press('Tab');
+    const address = dialog.getByRole('textbox', { name: /^Adresse oder Datei/ });
+    await expectFocusOn(page, address);
+    await page.keyboard.type(`http://panel.example/get.php?username=user&password=${SECRET}`);
+
+    // The proposal: server and user; the field is cleared and keeps the focus.
+    await expect(dialog.getByText('Xtream-Zugang erkannt')).toBeVisible();
+    await expect(
+      dialog.getByText(/^Server http:\/\/panel\.example, Benutzer user\. /),
+    ).toBeVisible();
+    await expect(address).toHaveValue('');
+    await expectFocusOn(page, address);
+    expect(await leaks(page, SECRET)).toBe(false);
+
+    // «Hinzufügen» sends the address with asXtream; the server cannot reach the panel.
+    const created = page.waitForRequest(
+      (request) => request.method() === 'POST' && /\/admin\/live\/sources$/.test(request.url()),
+    );
+    await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen' }), 10);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    expect((await created).postDataJSON()).toMatchObject({ name: XTREAM, asXtream: true });
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    expect(await leaks(page, SECRET)).toBe(false);
+
+    // «Verwerfen», then «Xtream-Zugang eingeben»: server, user and a password field.
+    await tabTo(page, dialog.getByRole('button', { name: 'Verwerfen' }), 10);
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByText('Xtream-Zugang erkannt')).toHaveCount(0);
+    await expectFocusOn(page, address);
+    await tabTo(page, dialog.getByRole('button', { name: 'Xtream-Zugang eingeben' }), 6);
+    await page.keyboard.press('Enter');
+    const server = dialog.getByRole('textbox', { name: /^Server/ });
+    await expectFocusOn(page, server);
+    await expect(address).toHaveCount(0);
+    await page.keyboard.type('http://panel.example:8080');
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Benutzer/ }));
+    await page.keyboard.type('user');
+    await page.keyboard.press('Tab');
+    const password = dialog.getByLabel(/^Passwort/);
+    await expectFocusOn(page, password);
+    await expect(password).toHaveAttribute('type', 'password');
+    await page.keyboard.type('pw-FAKE');
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    expect(await leaks(page, 'pw-FAKE')).toBe(false);
+    await expect(page.locator('body')).not.toContainText('{{');
+
+    // Escape closes onto «Quelle hinzufügen»; nothing was stored.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expectFocusOn(page, add);
+    await expect(page.getByRole('rowheader', { name: XTREAM })).toHaveCount(0);
+    expect(await leaks(page, 'pw-FAKE')).toBe(false);
     await resetFocus(page);
     await expectNoFocusTrap(page);
   } finally {

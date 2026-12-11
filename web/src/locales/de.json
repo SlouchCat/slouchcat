@@ -7292,6 +7292,40 @@
         "no_multicast_data": "Keine einzige Gruppe liefert Daten: Prüfe die Schnittstelle, den IGMP-Proxy des Routers und die Firewall.",
         "multicast_stopped": "Der Empfang endet nach einigen Minuten: Schalte am Switch oder an der Bridge des Hosts einen IGMP-Querier ein oder dort IGMP-Snooping aus.",
         "some_groups_silent": "Einzelne Gruppen liefern nicht: Der Sender ist abgeschaltet oder seine Adresse hat sich geändert; gleiche die Quelle ab."
+      },
+      "xtream": {
+        "enter": "Xtream-Zugang eingeben",
+        "leave": "Adresse oder Datei eingeben",
+        "section": "Xtream-Zugang",
+        "server": "Server",
+        "serverHelp": "Die Adresse des Anbieters mit http oder https, etwa http://anbieter.example:8080.",
+        "username": "Benutzer",
+        "password": "Passwort",
+        "passwordHelp": "Wird verschlüsselt gespeichert und nie mehr angezeigt.",
+        "passwordKeep": "Leer lassen, um das gespeicherte Passwort zu behalten. Es wird nie angezeigt.",
+        "foundTitle": "Xtream-Zugang erkannt",
+        "found": "Server {{server}}, Benutzer {{username}}. Das Passwort aus der Adresse übernimmt der Server beim Hinzufügen; es wird nie mehr angezeigt.",
+        "discard": "Verwerfen",
+        "sandbox": "Testbetrieb: Hier meldet sich der Server bei keinem Xtream-Anbieter an.",
+        "check": "Anmeldung prüfen",
+        "checkLabel": "Anmeldung von {{name}} prüfen",
+        "user": "Benutzer {{username}}",
+        "status": {
+          "active": "Angemeldet",
+          "login_failed": "Anmeldung fehlgeschlagen",
+          "expired": "Abgelaufen",
+          "unknown": "Zustand unbekannt"
+        },
+        "until": "bis {{date}}",
+        "connections_one": "{{active}} von {{count}} Verbindung beim Anbieter",
+        "connections_other": "{{active}} von {{count}} Verbindungen beim Anbieter",
+        "noticeTitle": "Xtream-Zugang {{name}}",
+        "warn": {
+          "login_failed": "Der Anbieter lehnt Benutzer oder Passwort ab. Slouchcat versucht es nicht selbst nochmals, damit der Anbieter den Zugang nicht sperrt: Korrigiere den Zugang unter Bearbeiten oder wähle Anmeldung prüfen.",
+          "expired": "Der Zugang beim Anbieter ist abgelaufen. Verlängere ihn beim Anbieter und wähle dann Anmeldung prüfen.",
+          "expiring": "Der Zugang läuft am {{date}} ab.",
+          "httpOnly": "Der Anbieter spricht nur HTTP: Die Zugangsdaten gehen unverschlüsselt zum Anbieter."
+        }
       }
     }
   },

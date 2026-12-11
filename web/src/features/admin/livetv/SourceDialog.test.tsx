@@ -141,7 +141,7 @@ describe('the source dialog of live TV', () => {
     ).toBeVisible();
   });
 
-  it('takes an Xtream login the check found, without a password field', async () => {
+  it('takes an Xtream login the check found, without a password field (proposal, B.18)', async () => {
     const { calls } = mockApi(
       routes({
         'POST /admin/live/sources/probe': () =>
@@ -156,7 +156,11 @@ describe('the source dialog of live TV', () => {
       'http://panel.example/get.php?username=anna&password=pw-FAKE',
     );
     expect(
-      await within(dialog).findByText('Erkannt: ein Xtream-Zugang für anna.', {}, AFTER_PAUSE),
+      await within(dialog).findByText(
+        /^Server http:\/\/panel\.example, Benutzer anna\. /,
+        {},
+        AFTER_PAUSE,
+      ),
     ).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     await waitFor(() => expect(creates(calls)).toHaveLength(1));
