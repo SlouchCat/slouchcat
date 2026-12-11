@@ -1453,12 +1453,16 @@ dem, was dort stand.
 | «Sender prüfen» | wartet im Speicher auf einen freien Platz («Prüfen, sobald ein Platz frei ist»), nicht über einen Neustart | 5.6 |
 | Eintrag ohne Sender | `SessionInfo.liveTv` kennt den Ort nicht. Sind alle Sender «Nur im Heimnetz», sieht ein Gerät ausser Haus «Fernsehen» mit leerer Liste; die Clients zeigen dafür einen Leerzustand | den Eintrag nach dem Ort zu richten hiesse, jede Sitzungsabfrage nach dem Ort zu prüfen |
 
-Im Browser (Bauschritt W-10): Die Verwaltung bekommt den Reiter «Übersicht» mit dem Zustand je Quelle, den
-Plätzen («1 von 2 belegt»), den Zuschauern mit «Beenden», den bereitgehaltenen Sendern, offenen Freigaben und den
-Problemen; die Sendertabelle bekommt Suche, Filter und «Sender prüfen»; der Quellendialog «Nur im Heimnetz» und
-die Kennung; die Einstellungen die Netze des Heimnetzes. Auf `/tv` gibt es den Stern und die Gruppe «Favoriten»,
-auf der Seite «Streams» die Fernsehzuschauer, und nach «Hinzufügen» «Ersten Sender abspielen» (K31-F-53).
-<!-- W-10: nach dem Bericht der Web-Bahn prüfen -->
+Im Browser (Bauschritt W-10): Die Verwaltung hat den Reiter «Übersicht» und öffnet mit ihm. Er zeigt den Zustand
+je Quelle, die Plätze («1 von 2 belegt»), die Zuschauer mit Profil, Sender, Gerät («Gerät unbekannt», wenn der
+Server keines nennt) und Form, «Beenden» mit Rückfrage, die bereitgehaltenen Sender, offene Freigaben und die
+Probleme mit einem Satz, was zu tun ist; eine Problemart, die die Oberfläche nicht kennt, steht als «Anderes
+Problem» da. Die Übersicht liest alle 5 Sekunden neu. Die Sendertabelle hat Suche, Filter und «Prüfen» je Zeile;
+der Quellendialog die zugeklappte Gruppe «Heimnetz und Kennung»; die Einstellungen die Netze des Heimnetzes, eines
+je Zeile. Auf `/tv` und in der Liste über dem Bild hat jede Zeile einen Stern als Knopf, «Favoriten» steht zuerst,
+solange es einen Stern gibt. Die Seite «Streams» zeigt die Fernsehzuschauer als Kacheln aus `getLiveStatus`
+(ohne Konto, der Server nennt dort nur das Profil) und beendet sie mit `endLiveViewer`. Nach «Hinzufügen» einer
+Quelle steht über den Reitern der Hinweis «Ersten Sender abspielen» (K31-F-53).
 
 **Vertrag**
 

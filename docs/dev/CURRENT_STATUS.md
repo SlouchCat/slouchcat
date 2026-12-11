@@ -12,10 +12,9 @@ nichts auf produktiv oder test. Die Entscheide beim Bau und alle Abweichungen st
   Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
   Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn; Form «Kompatibel» und HLS für den Browser;
   Programmdaten, Logos; Übersicht mit Problemen, Favoriten, «Nur im Heimnetz», Kennung je Quelle.
-- **Web:** Verwaltung `/admin/tv` mit Quellen, Freigaben, Sendern, Programmdaten und Einstellungen;
-  `/tv` und `/tv/$channelId` mit hls.js, Zappen, Jetzt/Danach, Programmführer und kurzer Pause. Übersicht,
-  Suche in der Sendertabelle, «Sender prüfen» und Favoriten im Browser (Schritt W-10) werden noch fertig.
-  <!-- W-10: nach dem Bericht der Web-Bahn prüfen -->
+- **Web:** Verwaltung `/admin/tv` mit Übersicht (Zustand, Plätze, Zuschauer mit «Beenden», Probleme), Quellen,
+  Freigaben, Sendern (Suche, Filter, «Prüfen»), Programmdaten und Einstellungen; `/tv` und `/tv/$channelId`
+  mit hls.js, Zappen, Jetzt/Danach, Programmführer, kurzer Pause und Favoriten; Fernsehzuschauer auf «Streams».
 - **TV-App:** Liste über dem Bild, Zappen mit Tasten und Ziffern, Jetzt/Danach, Logos, Programmführer,
   Pause bis 30 min, Favoriten (langes OK), Tonspur.
 - **Handy-App:** Liste und Vollbild, Wischen, Jetzt/Danach, Programmführer, Pause solange die App sichtbar
