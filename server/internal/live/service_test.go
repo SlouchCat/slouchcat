@@ -97,14 +97,11 @@ func TestServiceAdmin(t *testing.T) {
 			t.Errorf("create %q %q: %v, want %s %s", tc.name, tc.address, err, tc.field, tc.code)
 		}
 	}
-	// Since contract 1.59.0: RTSP has a probe code of its own (9.1), multicast comes with package 2.
-	rtsp, udp := "rtsp://198.51.100.7/a", "udp://@239.0.0.1:1234"
+	// Since contract 1.59.0: RTSP has a probe code of its own (9.1); multicast is TestMulticastSource.
+	rtsp := "rtsp://198.51.100.7/a"
 	var pe *model.LiveProbeError
 	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &rtsp}); !errors.As(err, &pe) || pe.Code != model.LiveProbeRTSPNotSupported {
 		t.Errorf("create rtsp: %v", err)
-	}
-	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &udp}); !errors.Is(err, model.ErrLiveNotBuilt) {
-		t.Errorf("create udp: %v", err)
 	}
 	if list, _ := e.s.ListSources(ctx); len(list) != 0 {
 		t.Fatalf("a refused source was stored: %+v", list)

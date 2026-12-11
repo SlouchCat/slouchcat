@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
@@ -61,6 +62,10 @@ const (
 	problemHTTPStatus   problem = "http_status"
 	problemNoData       problem = "no_data"
 	problemEncrypted    problem = "encrypted"
+	// Multicast (package 2, section 8.5).
+	problemCompanionMissing problem = "companion_missing"
+	problemNoMulticastData  problem = "no_multicast_data"
+	problemMulticastStopped problem = "multicast_stopped"
 )
 
 var (
@@ -78,6 +83,14 @@ var (
 	// time is set, one more attempt after it, then the viewer gets «Empfangsplätze belegt»).
 	errLimitRefused = errors.New("live: the provider refused the connection for its limit")
 )
+
+// receiver is the receiver of a channel: its HTTP receiver (*source.HTTP) or its multicast
+// receiver (*source.Multicast).
+type receiver interface {
+	Open(ctx context.Context) (io.ReadCloser, error)
+	CloseIdle()
+	Close()
+}
 
 // opener opens one connection to the source and returns its stream. The HTTP receiver of package
 // source is one; tests use a pipe.
@@ -135,7 +148,7 @@ func newReception(open opener, log *slog.Logger, scrub func(string) string, onEn
 // onEnd (if not nil) gets the problem of a disturbed source. Error texts of the reception are
 // logged only through the source's scrubber. open replaces src.Open when it is not nil (the
 // opener seam of the service tests, build plan D.9); src may then be nil.
-func prepare(sl *slots, key loginKey, p purpose, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
+func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
 	if err := sl.acquire(key, p); err != nil {
 		return nil, err
 	}
@@ -620,6 +633,12 @@ func classify(err error) problem {
 		return problemEncrypted
 	case errors.Is(err, errNoData):
 		return problemNoData
+	case errors.Is(err, companion.ErrMissing):
+		return problemCompanionMissing
+	case errors.Is(err, source.ErrNoMulticastData):
+		return problemNoMulticastData
+	case errors.Is(err, source.ErrMulticastStopped):
+		return problemMulticastStopped
 	}
 	return problemUnreachable
 }

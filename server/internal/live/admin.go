@@ -68,8 +68,9 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 
 // CreateSource stores a source; its kind follows from the address as the probe tells (9.1): a
 // stream (MPEG-TS or HLS) with its one channel, or a list with its channels (9.2, 9.3). The fetch
-// of an http(s) address takes a reception slot of its login (5.6). Multicast (package 2), Xtream
-// (package 5) and programme data (package 6) are not built yet.
+// of an http(s) address takes a reception slot of its login (5.6). A udp:// or rtp:// address is a
+// multicast stream with its one channel; it is not fetched (only the companion joins it, 8.2).
+// Xtream (package 5) and programme data (package 6) are not built yet.
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
 	if in.AsXtream || in.Xtream != nil {
 		return model.LiveSource{}, model.ErrLiveNotBuilt
@@ -90,7 +91,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 				return model.LiveSource{}, err
 			}
 		case kind == model.LiveProbeMulticast:
-			return model.LiveSource{}, model.ErrLiveNotBuilt
+			return s.createMulticast(ctx, in, name, address)
 		}
 	}
 	name, address, verr := s.validate(ctx, name, address, true, true)
@@ -166,6 +167,50 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	return s.getSource(ctx, id)
 }
 
+// createMulticast stores a multicast source with its one channel (section 5.3): the address names a
+// group the companion would join, «Nur im Heimnetz» is on unless the input says otherwise (21.4 B),
+// and the login has its own slots (default 8, B.10).
+func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput, name, address string) (model.LiveSource, error) {
+	name, _, verr := s.validate(ctx, name, "", true, false)
+	if _, err := multicastTarget(address); err != nil {
+		verr = mergeValidation(verr, (&model.ValidationError{}).Add("address", model.LiveAddressInvalid))
+	}
+	f, ferr := s.sourceFields(ctx, in, nil, model.LiveSourceMulticast)
+	if ferr != nil {
+		verr = mergeValidation(verr, ferr)
+	}
+	if verr != nil {
+		return model.LiveSource{}, verr
+	}
+	enc, err := s.keys.Encrypt(address)
+	if err != nil {
+		return model.LiveSource{}, fmt.Errorf("live: seal address: %w", err)
+	}
+	now := s.now().UnixMilli()
+	var id int64
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: model.LiveSourceMulticast, Name: name,
+			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
+			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: now})
+		if err != nil {
+			return fmt.Errorf("insert source: %w", err)
+		}
+		id = src.ID
+		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
+			return fmt.Errorf("insert channel: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return model.LiveSource{}, err
+	}
+	if err := s.reload(ctx); err != nil {
+		return model.LiveSource{}, err
+	}
+	return s.getSource(ctx, id)
+}
+
 // UpdateSource changes the set fields. A new address closes the old receiver: the running
 // reception ends and the idle connections of its transport are closed (K31-S-12). A list keeps
 // its kind; its channels follow at the next sync.
@@ -180,7 +225,8 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: get source: %w", err)
 	}
-	if in.Address != nil && (!old.AddressEnc.Valid || (old.Kind != model.LiveSourceStream && old.Kind != model.LiveSourceList)) {
+	if in.Address != nil && (!old.AddressEnc.Valid || (old.Kind != model.LiveSourceStream && old.Kind != model.LiveSourceList &&
+		old.Kind != model.LiveSourceMulticast)) {
 		return model.LiveSource{}, (&model.ValidationError{}).Add("address", model.LiveAddressInvalid)
 	}
 	name, enc, origin := old.Name, old.AddressEnc, old.Origin
@@ -191,7 +237,14 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if in.Address != nil {
 		newAddress = *in.Address
 	}
-	newName, newAddress, verr := s.validate(ctx, newName, newAddress, in.Name != nil, in.Address != nil)
+	multicast := old.Kind == model.LiveSourceMulticast
+	newName, newAddress, verr := s.validate(ctx, newName, newAddress, in.Name != nil, in.Address != nil && !multicast)
+	if multicast && in.Address != nil {
+		newAddress = strings.TrimSpace(*in.Address)
+		if _, err := multicastTarget(newAddress); err != nil {
+			verr = mergeValidation(verr, (&model.ValidationError{}).Add("address", model.LiveAddressInvalid))
+		}
+	}
 	f, ferr := s.sourceFields(ctx, in, &old, old.Kind)
 	if ferr != nil {
 		verr = mergeValidation(verr, ferr)
@@ -217,7 +270,7 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 		if n == 0 {
 			return model.ErrNotFound
 		}
-		if old.Kind == model.LiveSourceStream {
+		if old.Kind == model.LiveSourceStream || multicast {
 			if _, err := q.UpdateLiveSourceChannel(ctx, liveq.UpdateLiveSourceChannelParams{Name: name, StreamUrlEnc: enc.String, SourceID: sourceID}); err != nil {
 				return fmt.Errorf("update channel: %w", err)
 			}

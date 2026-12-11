@@ -73,6 +73,10 @@ func NewMulticast(join MulticastJoin) *Multicast {
 // connections of the receiver.
 func (m *Multicast) Gaps() int64 { return m.gaps.Load() }
 
+// CloseIdle does nothing: a multicast receiver keeps no idle connection (each Open is its own
+// joined socket, closed with its stream).
+func (m *Multicast) CloseIdle() {}
+
 // Close ends the receiver: Open fails from now on. Open streams end when their reader closes them.
 func (m *Multicast) Close() {
 	m.mu.Lock()

@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -49,7 +50,7 @@ type catalog struct {
 // scrubber and the final problem its last reception ended with, and when.
 type chanRT struct {
 	address, userAgent, referrer string
-	src                          *source.HTTP // nil: no HTTP address (the opener seam of the tests, or a later kind)
+	src                          receiver // nil: no usable address (the opener seam of the tests, or a later kind)
 	sc                           *scrubber
 	problem                      problem
 	problemAt                    time.Time
@@ -179,7 +180,15 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 		return rt
 	}
 	rt := &chanRT{address: c.address, userAgent: c.userAgent, referrer: c.referrer, sc: newScrubber(c.address)}
-	if strings.HasPrefix(c.address, "http://") || strings.HasPrefix(c.address, "https://") {
+	switch {
+	case strings.HasPrefix(c.address, "udp://") || strings.HasPrefix(c.address, "rtp://"):
+		j, err := multicastJoin(c.address)
+		if err != nil {
+			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
+			break
+		}
+		rt.src = source.NewMulticast(func(ctx context.Context) (*os.File, error) { return s.join(ctx, j) })
+	case strings.HasPrefix(c.address, "http://") || strings.HasPrefix(c.address, "https://"):
 		opts := []source.Option{source.WithUserAgent(c.userAgent), source.WithReferrer(c.referrer)}
 		if s.o.dialControl != nil {
 			opts = append(opts, source.WithDialControl(s.o.dialControl))
@@ -187,6 +196,7 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 		src, err := source.NewHTTP(c.address, opts...)
 		if err != nil {
 			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
+			break
 		}
 		rt.src = src
 	}

@@ -153,6 +153,11 @@ type Config struct {
 	// Sandbox it comes from the environment only. The value is checked in every mode, so a typo
 	// stops the start, but it takes effect only in sandbox mode: without it the field is 0.
 	SandboxLiveSlots int
+	// MulticastSocket is the Unix socket of the multicast companion of live TV
+	// (SLOUCHCAT_MULTICAST_SOCKET, concept 31 section 8.2, build plan B.8): an absolute path, by
+	// default DefaultMulticastSocket. Without a companion listening there, multicast sources answer
+	// «Begleiter fehlt».
+	MulticastSocket string
 	// InstanceName is the name of this instance (SLOUCHCAT_INSTANCE_NAME, concept 29 section 9),
 	// shown as a badge so that copies of one server can be told apart; empty = no name. At most
 	// InstanceNameMaxLen printable characters.
@@ -171,6 +176,10 @@ const CandidateUpdateManifestURL = "https://github.com/SlouchCat/slouchcat/relea
 
 // InstanceNameMaxLen is the longest SLOUCHCAT_INSTANCE_NAME in characters (runes).
 const InstanceNameMaxLen = 20
+
+// DefaultMulticastSocket is where the server looks for the multicast companion (the socket folder
+// that deploy/compose.multicast.yaml mounts into both containers).
+const DefaultMulticastSocket = "/run/slouchcat-multicast/multicast.sock"
 
 // SandboxMarkerFile is the marker of a copy in the config directory: with it the server starts only
 // in sandbox mode (concept 29 section 8, CheckSandboxMarker).
@@ -516,6 +525,10 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if cfg.Sandbox {
 		cfg.SandboxLiveSlots = slots
 	}
+	cfg.MulticastSocket = env("MULTICAST_SOCKET", DefaultMulticastSocket)
+	if !filepath.IsAbs(cfg.MulticastSocket) {
+		return Config{}, fmt.Errorf("%sMULTICAST_SOCKET %q: want an absolute path", EnvPrefix, cfg.MulticastSocket)
+	}
 	if cfg.InstanceName, err = parseInstanceName(getenv(EnvPrefix + "INSTANCE_NAME")); err != nil {
 		return Config{}, err
 	}
@@ -603,6 +616,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("update_channel", c.UpdateChannel),
 		slog.Bool("sandbox", c.Sandbox),
 		slog.Int("sandbox_live_slots", c.SandboxLiveSlots),
+		slog.String("multicast_socket", c.MulticastSocket),
 		slog.String("instance_name", c.InstanceName),
 		slog.String("updater_url", c.UpdaterURL),
 		slog.String("updater_dir", c.UpdaterDir()),

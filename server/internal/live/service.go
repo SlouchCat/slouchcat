@@ -66,6 +66,7 @@ type options struct {
 	sandboxSlots int        // SLOUCHCAT_SANDBOX_LIVE_SLOTS: receptions in sandbox mode, all sources together
 	userAgent    string     // User-Agent of every request to a source
 	dialControl  source.DialControl
+	companion    Companion // nil: no multicast companion (companion_missing)
 }
 
 // Option configures New.
