@@ -207,6 +207,9 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 			src.problem, src.problemAt = pr, s.now()
 		}
 		s.mu.Unlock()
+		if pr == problemEncrypted && ch.unplayable == "" {
+			s.markUnplayable(ch.id, model.LiveUnplayableEncrypted)
+		}
 		close(gone)
 	})
 	if err != nil {

@@ -168,6 +168,9 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 // Start loads the catalog and starts the background work (watch time, recheck, pruning). No
 // reception starts without a viewer.
 func (s *Service) Start(ctx context.Context) error {
+	if err := s.loadSettings(ctx); err != nil {
+		return err
+	}
 	if err := s.reload(ctx); err != nil {
 		return err
 	}

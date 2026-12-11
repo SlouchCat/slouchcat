@@ -42,7 +42,7 @@ func (s *Service) admitChannel(r *http.Request, session model.Session, channelID
 	return c, nil
 }
 
-// ListChannels returns the enabled channels, ordered by name, then id; model.ErrNotFound without
+// ListChannels returns the enabled channels, ordered by number, then id; model.ErrNotFound without
 // the right of the account and of the profile.
 func (s *Service) ListChannels(_ context.Context, session model.Session) ([]model.LiveChannel, error) {
 	if !mayWatch(session) {
