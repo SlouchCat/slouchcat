@@ -4,7 +4,8 @@
 
 Zweig `claude/fernsehen-paket-1`. Marcos Bauauftrag vom 10. Dezember 2026 gilt für **Paket 1 (Kern:
 ein Sender auf dem Fernseher)**; die Pakete 2 bis 9 brauchen je ein eigenes Wort. Vertrag 1.58.0
-(additiv), Migration 00101. Kein Tag, kein Release, nichts auf produktiv, test oder dev. **Nichts
+(additiv), Migration 00101. Kein Tag, kein Release, nichts auf produktiv oder test; auf dev läuft
+der Zweig seit dem 11. Dezember 2026 zur Abnahme. **Nichts
 gemessen, nichts ausprobiert, kein echter Anbieter**: geprüft ist mit Tests an nachgestellten
 Gegenübern und einer Uhr-Attrappe; wie schnell ein Sender startet, zeigt erst Marcos Abnahme.
 
@@ -33,10 +34,14 @@ Gegenübern und einer Uhr-Attrappe; wie schnell ein Sender startet, zeigt erst M
   Datenbank.
 - **Geprüft:** vier unabhängige Prüfungen (Code und Sicherheit am Kern, API/Rechte/Web, TV-App);
   alle Befunde behoben oder in 20.1 begründet zurückgestellt. `task ci` auf dem fertigen Zweig.
-- **Abnahme auf dev** braucht Marcos Wort (`dev-deploy.sh --keep-data`), eine frei erreichbare
-  Adresse eines MPEG-TS-Stroms und, weil dev im Testbetrieb läuft,
-  `SLOUCHCAT_SANDBOX_LIVE_SLOTS=1`. Nur am echten Gerät zu sehen: ob die Tempo-Regelung bei
-  diesem Strom greift.
+- **Abnahme auf dev:** Auf Marcos Wort am 11. Dezember 2026 mit
+  `scripts/env/dev-deploy.sh claude/fernsehen-paket-1 --replace` eingespielt (frische Kopie von
+  produktiv, Migration 00101 angewendet, healthz mit Vertrag 1.58.0). Weil dev im Testbetrieb
+  läuft, steht `SLOUCHCAT_SANDBOX_LIVE_SLOTS: "1"` in der `compose.env.yaml` von dev. Die Abnahme
+  braucht eine frei erreichbare Adresse eines MPEG-TS-Stroms. Nur am echten Gerät zu sehen: ob
+  die Tempo-Regelung bei diesem Strom greift. Der erste Versuch am 10. Dezember brach vor der
+  ersten Änderung ab, weil produktiv (CT 190) seit dem Neustart von pve2 am 5. Dezember gestoppt
+  war; Marco liess CT 190 am 11. Dezember starten.
 - **Nebenbei behoben:** Die Liste der Einladungen trug Wunschrecht und Wunschlimit nicht mit.
 
 ## Live-TV: Konzept 31 freigegeben (10. Dezember 2026)
