@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -21,6 +22,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
@@ -40,13 +43,19 @@ import com.slouchcat.app.mobile.shell.MediaSection
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.DeviceFactsReader
+import com.slouchcat.core.player.DeviceType
+import com.slouchcat.core.player.LiveTvCodecs
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
 import com.slouchcat.core.strings.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /**
  * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; package 3): an entry of the media choice
@@ -54,14 +63,19 @@ import kotlinx.coroutines.flow.flow
  * server decides, rule 12). It opens [LiveTvRoute] without the shell: the channel watched last on
  * this phone plays, else the one with the smallest number (B.13). Starting TV stops the sound
  * (radio, audiobook), like the video player. The system bars hide while the picture fills the
- * screen (quer); the screen stays on while it plays. [player], [channels], [last], [allowed]: tests
- * bring fakes.
+ * screen (quer); the screen stays on while it plays. The request names the decoders of the phone
+ * (package 4, 11.4: the server sends the original or the compatible form, or 415 «hier nicht
+ * abspielbar»). Leaving the screen ends the request (20.1, 12.2); the return starts the channel
+ * again. [player], [channels], [codecs], [last], [allowed]: tests bring fakes; [codecs] runs in
+ * [background].
  */
 class LiveTvFeature(
     private val player: (Context, AppGraph) -> LiveTvPlayer = { context, graph -> LiveTvEngine(context, graph.http) },
     private val channels: (AppGraph) -> LiveChannels = { graph -> ApiLiveChannels(graph.api, graph.http) { graph.session.server } },
+    private val codecs: (Context, DeviceType) -> String? = { context, type -> LiveTvCodecs.of(DeviceFactsReader(context).read(type)) },
     private val last: (Context) -> LastLiveChannel = ::DataStoreLastLiveChannel,
     private val allowed: (AppGraph) -> Flow<Boolean> = ::liveTvAllowed,
+    private val background: CoroutineContext = Dispatchers.Default,
 ) : Feature {
     override val fullScreen = setOf(LiveTvRoute::class)
 
@@ -88,6 +102,7 @@ class LiveTvFeature(
         val navigator = app.navigator
         composable<LiveTvRoute> {
             val context = LocalContext.current.applicationContext
+            val type = if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_DP) DeviceType.Tablet else DeviceType.Phone
             val vm = viewModel {
                 // One thing at a time (11.1): TV ends the sound.
                 graph.stopSound()
@@ -98,10 +113,13 @@ class LiveTvFeature(
                     sessionEvents = graph.sessionEvents,
                     epoch = { graph.session.epoch.value },
                     clock = SystemClock::elapsedRealtime,
+                    codecs = { withContext(background) { codecs(context, type) } },
                     last = last(context),
                 )
             }
             val ui by vm.ui.collectAsStateWithLifecycle()
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             LiveTvWindow(playing = ui.live.playing)
             LiveTvScreen(
                 ui = ui,
@@ -122,6 +140,8 @@ class LiveTvFeature(
 
         /** Directly before «Webradio» (order 90 in `AudioFeature`), after the libraries. */
         const val ORDER = 89
+
+        private const val TABLET_DP = 600
     }
 }
 
@@ -158,7 +178,7 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
 private fun LiveTvWindow(playing: Boolean) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
-    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     DisposableEffect(activity, landscape) {
         val bars = WindowCompat.getInsetsController(activity.window, view)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

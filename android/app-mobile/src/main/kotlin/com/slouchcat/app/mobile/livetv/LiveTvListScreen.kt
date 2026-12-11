@@ -52,7 +52,8 @@ object LiveTvListKeys {
 /**
  * «Senderliste» (concept 31, 11.5; package 3): the group choice in a row of chips («Alle», the
  * groups of the server; none without groups), below it the channels of the chosen group with
- * number and name, the channel shown marked. A tap on a line watches its channel ([onChosen]
+ * number and name, «Hier nicht abspielbar» where the server says so (B.14), the channel shown
+ * marked. A tap on a line watches its channel ([onChosen]
  * follows: the panel over the picture closes). No preview while browsing: every preview would be a
  * reception. The chosen group is the ring of the swipes. Hochkant it stands below the picture, quer
  * in the panel over it ([LiveTvScreen]).
@@ -103,7 +104,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, modifier: Modifier = M
     }
 }
 
-/** A line: the number, the name, the channel shown framed in the accent. */
+/** A line: the number, the name, «Hier nicht abspielbar» where it applies, the channel shown framed in the accent. */
 @Composable
 private fun ChannelRow(channel: LiveChannel, current: Boolean, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
@@ -131,6 +132,7 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, onClick: () -> Un
         )
         Column(Modifier.weight(1f)) {
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
         }
     }
 }

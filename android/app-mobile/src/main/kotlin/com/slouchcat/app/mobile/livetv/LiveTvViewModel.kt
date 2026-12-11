@@ -17,6 +17,7 @@ import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.ZapChannel
 import com.slouchcat.core.player.ZapState
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -93,12 +94,14 @@ data class LiveTvUi(
 }
 
 /**
- * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; package 3): loads the channel list once,
- * plays the channel watched last on this device or else the one with the smallest number (B.13),
- * and zaps through [LiveTvZapping] (the controller of `core/player`, A1-1) in the ring of the chosen
- * group: a swipe or «Vorheriger/Nächster Sender» goes one channel on, a line of the list plays its
- * channel. The request ends when the page goes. A lost session or a too old app found by the
- * stream goes to the app's [SessionEvents], like an API call's.
+ * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; packages 3 and 4): loads the channel list
+ * once, plays the channel watched last on this device or else the one with the smallest number
+ * (B.13), and zaps through [LiveTvZapping] (the controller of `core/player`, A1-1) in the ring of
+ * the chosen group: a swipe or «Vorheriger/Nächster Sender» goes one channel on, a line of the list
+ * plays its channel. The request names the decoders of the phone ([codecs], `codecs`, B.23), so
+ * the server picks the form (11.4); a channel the server marks `unplayable` is never asked for. The
+ * request ends when the page goes and when the app leaves the screen (20.1, 12.2). A lost session
+ * or a too old app found by the stream goes to the app's [SessionEvents], like an API call's.
  */
 class LiveTvViewModel(
     private val channels: LiveChannels,
@@ -108,12 +111,20 @@ class LiveTvViewModel(
     private val sessionEvents: SessionEvents,
     private val epoch: () -> Long,
     clock: () -> Long,
+    private val codecs: suspend () -> String? = { null },
     private val last: LastLiveChannel = LastLiveChannel.None,
 ) : ViewModel() {
-    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock)
+    private var decoders: String? = null
+    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders })
     private val zapping = LiveTvZapping(viewModelScope, controller)
     private val list = MutableStateFlow<ChannelList>(ChannelList.Loading)
     private val group = MutableStateFlow<String?>(null)
+
+    /** The page is in front: only then a request may open (a list that answers later waits for it). */
+    private var foreground = true
+
+    /** The channel «Fernsehen» starts with. */
+    private var first: Long? = null
 
     val ui: StateFlow<LiveTvUi> = combine(list, controller.state, zapping.state, group, ::LiveTvUi)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvUi())
@@ -137,7 +148,10 @@ class LiveTvViewModel(
     private fun load() {
         list.value = ChannelList.Loading
         viewModelScope.launch {
+            // The decoders while the list loads (MediaCodecList takes a moment).
+            val facts = async { runCatching { codecs() }.getOrNull() }
             val answer = channels.list()
+            decoders = facts.await()
             list.value = when (answer) {
                 is ApiResult.Ok -> answer.value.takeIf { it.channels.isNotEmpty() }?.let { ChannelList.Ready(it.channels.sortedBy(LiveChannel::number), it.groups) } ?: ChannelList.NoChannel
                 ApiResult.NotFound -> ChannelList.NotAllowed
@@ -147,7 +161,8 @@ class LiveTvViewModel(
             val ready = list.value as? ChannelList.Ready ?: return@launch
             ring()
             val remembered = last.read()?.takeIf { id -> ready.channels.any { it.id == id } }
-            zapping.play(remembered ?: ready.channels.first().id)
+            first = remembered ?: ready.channels.first().id
+            if (foreground) first?.let(zapping::play)
         }
     }
 
@@ -174,9 +189,31 @@ class LiveTvViewModel(
         ring()
     }
 
+    /**
+     * Home, the screen off, another app in front (12.2: the system holds the app): the request ends
+     * and the player gives its decoders back. A message stays as it is: its request already ended.
+     */
+    fun onBackground() {
+        foreground = false
+        zapping.cancel()
+        if (controller.state.value.error == null) controller.stop()
+        player.background()
+    }
+
+    /**
+     * Back in front: the channel again (nothing while it plays already). A refusal without
+     * «Nochmals» (a limit, no right, the phone cannot play it) stays: the return does not ask again.
+     */
+    fun onForeground() {
+        foreground = true
+        if (list.value !is ChannelList.Ready) return
+        if (controller.state.value.error?.offersRetry == false) return
+        (zapping.state.value.channelId ?: first)?.let(zapping::play)
+    }
+
     override fun onCleared() = controller.close()
 
     private companion object {
-        fun zap(channel: LiveChannel) = ZapChannel(channel.id, channel.number, channel.scarce)
+        fun zap(channel: LiveChannel) = ZapChannel(channel.id, channel.number, channel.scarce, channel.unplayable != null)
     }
 }

@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.app.mobile.testing.reveal
+import androidx.compose.ui.test.onFirst
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.strings.R
@@ -31,7 +33,8 @@ import org.robolectric.shadows.ShadowLooper
  * list, quer the picture over the whole screen with the list in a panel; two widths, 200 % font.
  * Every gesture has its button: a vertical swipe and «Vorheriger/Nächster Sender» switch the
  * channel, a tap shows the overlay; the overlay goes after 4 s; Back in the overlay leaves, the
- * system's Back first closes the panel; the messages offer «Nochmals» only where it helps.
+ * system's Back first closes the panel; the messages offer «Nochmals» only where it helps; busy
+ * slots offer the running channels; a channel the phone cannot play says so.
  * Through the real NavHost: [LiveTvFeatureTest].
  */
 @RunWith(RobolectricTestRunner::class)
@@ -160,6 +163,43 @@ class LiveTvScreenTest {
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
         assertEquals(listOf("back"), events.calls)
+    }
+
+    /** 11.5: busy slots name the channels that run without a new slot; each plays at a tap. */
+    private fun slotsBusy() {
+        show(readyUi(error = LiveTvError.SlotsBusy, running = listOf(5, 7)))
+        compose.onNodeWithText(s(R.string.liveTv_slotsBusyWatch)).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        // The message comes first on the page; hochkant the list below it names the channel, too.
+        compose.reveal(compose.onAllNodes(hasText("ZDF")).onFirst()).performClick()
+        compose.reveal(compose.onNode(hasText(s(R.string.liveTv_retry)))).performClick()
+        assertEquals(listOf("play:5", "retry"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun busySlotsOfferTheRunningChannelsPhone() = slotsBusy()
+
+    @Test @Config(qualifiers = TABLET)
+    fun busySlotsOfferTheRunningChannelsTablet() = slotsBusy()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun busySlotsOfferTheRunningChannelsOnATurnedPhoneAtLargeFont() = slotsBusy()
+
+    /** 11.4: a channel this phone cannot play says so without «Nochmals»; the other channels stay a swipe away. */
+    @Test @Config(qualifiers = PHONE)
+    fun aChannelThePhoneCannotPlaySaysSoWithoutRetry() {
+        show(readyUi(error = LiveTvError.NotPlayable))
+        compose.onNodeWithText(s(R.string.liveTv_notPlayable)).assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription(s(R.string.liveTv_nextChannel)).performClick()
+        assertEquals(listOf("step:1"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun tooManyConversionsOfferRetry() {
+        show(readyUi(error = LiveTvError.ConversionsBusy))
+        compose.onNodeWithText(s(R.string.liveTv_conversionsBusy)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.liveTv_retry)).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = PHONE)

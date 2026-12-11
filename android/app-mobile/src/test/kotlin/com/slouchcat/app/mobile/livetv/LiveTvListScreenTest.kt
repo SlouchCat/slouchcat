@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
@@ -28,8 +29,8 @@ internal const val TABLET = "w1280dp-h800dp-land"
 
 internal fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
-internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false) =
-    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = false, group = group)
+internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false, unplayable: LiveUnplayable? = null) =
+    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = false, group = group, unplayable = unplayable)
 
 internal val CHANNELS = listOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"))
 
@@ -59,7 +60,7 @@ internal class RecordedLiveTv : LiveTvEvents {
 /**
  * «Senderliste» on the phone (concept 31, 11.5; rule 8): two widths, 200 % font; «Alle» and the
  * groups as chips, a line plays its channel and closes the panel, the channel shown is marked; an
- * empty group says so; without groups there is no choice.
+ * empty group says so; without groups there is no choice; «Hier nicht abspielbar» (B.14).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -110,6 +111,14 @@ class LiveTvListScreenTest {
     fun anEmptyGroupSaysSo() {
         show(readyUi(group = "Sport"))
         compose.onNodeWithText(s(R.string.liveTv_emptyGroup)).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aChannelTheServerMarksUnplayableSaysSoAndStaysChoosable() {
+        show(readyUi(channels = listOf(channel(3, "Das Erste", 1), channel(5, "Pay TV", 2, unplayable = LiveUnplayable.ENCRYPTED))))
+        compose.onNodeWithText(s(R.string.liveTv_notPlayableHere)).assertExists()
+        compose.onNodeWithText("Pay TV").performClick()
+        assertEquals(listOf("play:5"), events.calls)
     }
 
     @Test @Config(qualifiers = PHONE)

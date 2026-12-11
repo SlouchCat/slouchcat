@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
@@ -237,7 +239,7 @@ private fun Picture(
                 },
         )
         if (notice == null && ui.live.loading && !playing) Busy(Modifier.align(Alignment.Center))
-        if (notice != null) Message(notice, events, full)
+        if (notice != null) Message(notice, ui, events, full)
         if (overlay || notice != null) Overlay(ui, events, full, zaps, onList, Modifier.matchParentSize(), shade = notice == null)
     }
 }
@@ -306,15 +308,17 @@ private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit, m
 }
 
 /**
- * A message over the picture: what happened and «Nochmals» where another attempt can help. [zaps]:
- * the swipes and the buttons go on to another channel; not where the message holds for every
- * channel (a limit, the test mode).
+ * A message over the picture: what happened and «Nochmals» where another attempt can help.
+ * [watchAlong]: busy slots with the channels that run without a new slot, each a button (11.5).
+ * [zaps]: the swipes and the buttons go on to another channel; not where the message holds for
+ * every channel (a limit, the test mode).
  */
 private data class Notice(
     @StringRes val title: Int,
     @StringRes val body: Int? = null,
     val retry: Boolean,
     val zaps: Boolean = true,
+    val watchAlong: Boolean = false,
 )
 
 private fun message(ui: LiveTvUi): Notice? = when (val error = ui.live.error) {
@@ -322,7 +326,11 @@ private fun message(ui: LiveTvUi): Notice? = when (val error = ui.live.error) {
     LiveTvError.Disturbed -> Notice(R.string.liveTv_disturbed, retry = error.offersRetry)
     LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, retry = error.offersRetry)
     LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, retry = error.offersRetry)
-    LiveTvError.SlotsBusy -> Notice(R.string.liveTv_slotsBusy, retry = error.offersRetry)
+    LiveTvError.SlotsBusy -> if (ui.running.isEmpty()) {
+        Notice(R.string.liveTv_slotsBusy, retry = error.offersRetry)
+    } else {
+        Notice(R.string.liveTv_slotsBusyWatch, retry = error.offersRetry, watchAlong = true)
+    }
     LiveTvError.ConversionsBusy -> Notice(R.string.liveTv_conversionsBusy, retry = error.offersRetry)
     // The test mode opens no reception (rule 13): the app's own text for it.
     LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, retry = false, zaps = false)
@@ -337,8 +345,9 @@ private fun message(ui: LiveTvUi): Notice? = when (val error = ui.live.error) {
  * The message, clear of the top row and the side buttons. Hochkant it sets the height of the
  * picture area (at least 16:9); quer a long text at a large font scrolls.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Message(notice: Notice, events: LiveTvEvents, full: Boolean) {
+private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, full: Boolean) {
     val c = SlouchcatTheme.colors
     Column(
         (if (full) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth())
@@ -348,6 +357,13 @@ private fun Message(notice: Notice, events: LiveTvEvents, full: Boolean) {
     ) {
         Text(stringResource(notice.title), style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         notice.body?.let { Text(stringResource(it), style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center) }
+        if (notice.watchAlong) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ui.running.forEach { channel ->
+                    SlouchcatButton(channel.name, onClick = { events.onPlay(channel.id) }, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Tv)
+                }
+            }
+        }
         if (notice.retry) {
             SlouchcatButton(stringResource(R.string.liveTv_retry), onClick = events::onRetry, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Refresh)
         }
