@@ -18,7 +18,9 @@ import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.TestAudio
 import com.slouchcat.core.api.ApiResult
+import androidx.compose.ui.input.key.Key
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelList
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
@@ -38,13 +40,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * «Fernsehen» on the TV (concept 31, package 1; plan E.2, rule 8): the rail entry only with
+ * «Fernsehen» on the TV (concept 31, packages 1 and 3; rule 8): the rail entry only with
  * `liveTv` (K31-F-60), before the radio; OK plays the first channel in full screen over its stream
- * address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Back closes
- * them first, then leaves and ends the request; the messages with «Nochmals» only where it helps;
- * starting TV stops the radio. Every control reachable and labelled, at two widths.
+ * address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Up and Down
+ * switch the channel; Back closes the overlay first, then leaves and ends the request; the messages
+ * with «Nochmals» only where it helps; starting TV stops the radio. The channel list over the
+ * picture has its own test ([LiveTvListScreenTest]).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,7 +60,9 @@ class LiveTvScreenTest {
     private val remote = pages.remote
     private val audio = TestAudio()
     private val player = FakeLiveTvPlayer()
-    private var channels: ApiResult<List<LiveChannel>> = ApiResult.Ok(listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2)))
+    private var channels: ApiResult<LiveChannelList> = list(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))
+
+    private fun list(vararg channels: LiveChannel) = ApiResult.Ok(LiveChannelList(channels = channels.toList(), groups = emptyList()))
 
     private fun channel(id: Long, name: String, number: Int) =
         LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
@@ -74,6 +80,9 @@ class LiveTvScreenTest {
                 channels
             }
         },
+        codecs = { _, _ -> null },
+        last = { LastLiveChannel.None },
+        background = EmptyCoroutineContext,
     )
     private val radio = FakeRadio()
 
@@ -116,7 +125,7 @@ class LiveTvScreenTest {
         assertTrue("TV $tv above the radio $station", tv < station)
         openTv()
         // The first channel of the list, over the stream of the own server (bearer by the shared client).
-        assertEquals(listOf("https://media.example.test/api/v1/live/channels/3/stream"), player.opens)
+        assertEquals(listOf("$STREAM/3/stream?prev=5&next=5"), player.opens)
         // No picture for a second: «Sender wird geladen».
         idle(LOADING_MS)
         pages.waitFor(s(R.string.liveTv_loading))
@@ -130,13 +139,24 @@ class LiveTvScreenTest {
         assertTrue(!player.released)
         pages.waitFor("Das Erste")
         remote.assertFocused("Das Erste")
-        remote.assertEveryControlReachable()
-        // Up, Down and OK change no channel and ask nothing new; OK shows the name again.
+        // Up switches to the next channel at once and shows it at once, Down back (6.4, 11.5).
         remote.up()
-        remote.down()
-        remote.ok()
         idle(FRAME)
-        assertEquals(1, player.opens.size)
+        assertEquals("$STREAM/5/stream?prev=3&next=3", player.opens.last())
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        pages.waitFor("ZDF")
+        remote.assertFocused("ZDF")
+        remote.down()
+        idle(FRAME)
+        assertEquals(3, player.opens.size)
+        assertEquals(2, player.stops)
+        player.picture()
+        idle(FRAME)
+        // Right shows the overlay again.
+        idle(OVERLAY_MS)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
+        remote.right()
+        idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
         remote.back()
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
@@ -149,7 +169,7 @@ class LiveTvScreenTest {
     }
 
     @Test
-    fun theOverlayGoesAfterFourSecondsAndOkBringsItBack() {
+    fun theOverlayGoesAfterFourSecondsAndInfoBringsItBack() {
         open()
         openTv()
         player.picture()
@@ -157,7 +177,7 @@ class LiveTvScreenTest {
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
         idle(OVERLAY_MS)
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
-        remote.ok()
+        remote.press(Key.Info)
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
         idle(OVERLAY_MS)
@@ -214,7 +234,7 @@ class LiveTvScreenTest {
 
     @Test
     fun noChannelSaysSo() {
-        channels = ApiResult.Ok(emptyList())
+        channels = list()
         open()
         openTv()
         pages.waitFor(s(R.string.liveTv_noChannel))
@@ -229,10 +249,10 @@ class LiveTvScreenTest {
         pages.waitFor(s(R.string.liveTv_disturbed))
         remote.assertFocused(s(R.string.liveTv_retry))
         remote.assertEveryControlReachable()
-        channels = ApiResult.Ok(listOf(channel(5, "ZDF", 2)))
+        channels = list(channel(5, "ZDF", 2))
         remote.ok()
         idle(FRAME)
-        assertEquals(listOf("https://media.example.test/api/v1/live/channels/5/stream"), player.opens)
+        assertEquals(listOf("$STREAM/5/stream"), player.opens)
         player.picture()
         idle(FRAME)
         pages.waitFor("ZDF")
@@ -274,7 +294,7 @@ class LiveTvScreenTest {
         idle(FRAME)
         pages.waitFor("Das Erste")
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
-        remote.assertEveryControlReachable()
+        remote.assertFocused("Das Erste")
         player.fail(403, "watch_limit_reached")
         idle(FRAME)
         pages.waitFor(s(R.string.player_watchLimit_title))
@@ -329,6 +349,7 @@ class LiveTvScreenTest {
     private companion object {
         const val FRAME = 100L
         const val LOADING_MS = 1_000L
+        const val STREAM = "https://media.example.test/api/v1/live/channels"
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
