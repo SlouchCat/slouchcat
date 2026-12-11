@@ -122,6 +122,8 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await resetFocus(page);
     await tabTo(page, channels, 30);
     await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
+    await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=einstellungen$/);
     const linger = page.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
     await tabTo(page, linger, 6);

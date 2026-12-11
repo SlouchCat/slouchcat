@@ -1,0 +1,213 @@
+import type { APIRequestContext } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
+import { addListFile, minutesFromNow, removeSources } from './livetv';
+
+// /admin/tv «Programmdaten» (concept 31, 11.6 and 13) by keyboard (rule 8), without a programme
+// source (build plan B.32: no real guide address): the channels come from a list file through
+// the API, the overview of the programme data and the mapping from page.route. ←/→ reach the tab
+// (and the address follows); the counts and the programme source with its last fetch show what
+// the server says; «Jetzt aktualisieren» starts the load; «Bestätigen» stores the first
+// candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
+// «Programmquelle hinzufügen» opens the source dialog. Visible focus, no focus trap, Back leaves.
+
+const SOURCE = 'E2E Programmdaten';
+const GUIDE_ID = 9001;
+
+// The answers come from page.route; requests through the service worker would pass it by.
+test.use({ serviceWorkers: 'block' });
+
+async function channelIds(owner: APIRequestContext): Promise<Record<string, number>> {
+  const response = await owner.get('/api/v1/admin/live/channels');
+  expect(response.status(), await response.text()).toBe(200);
+  const { channels } = (await response.json()) as { channels: { id: number; name: string }[] };
+  return Object.fromEntries(channels.map((channel) => [channel.name, channel.id]));
+}
+
+const candidate = (epgChannelId: string, name: string, title?: string) => ({
+  epgSourceId: GUIDE_ID,
+  epgChannelId,
+  name,
+  ...(title ? { now: { title, start: minutesFromNow(-10), end: minutesFromNow(20) } } : {}),
+});
+
+test('confirm, choose another and refuse a programme suggestion by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const ids = await channelIds(owner);
+    const names = ['E2E Eins', 'E2E Zwei', 'E2E Drei'];
+    let open = names.map((name, index) => ({
+      channelId: ids[name] ?? 0,
+      channelName: name,
+      number: 901 + index,
+      candidates:
+        index === 1
+          ? [
+              candidate('zwei.e2e', 'E2E Kanal Zwei', 'E2E Sportschau'),
+              candidate('zwei.hd.e2e', 'E2E Kanal Zwei HD', 'E2E Sportschau'),
+              candidate('zwo.e2e', 'E2E Kanal Zwo'),
+            ]
+          : [candidate(`${index}.e2e`, `E2E Kanal ${name.slice(4)}`, 'E2E Abendnachrichten')],
+    }));
+    await page.route('**/api/v1/admin/live/epg', async (route) => {
+      await route.fulfill({
+        json: {
+          sources: [
+            {
+              id: GUIDE_ID,
+              name: 'E2E Programm',
+              channels: 120,
+              programmes: 340,
+              lastFetch: { at: minutesFromNow(-90), result: 'failed' },
+            },
+          ],
+          counts: { automatic: 248, manual: 2, suggested: open.length, none: 33, stale: 1 },
+          suggestions: open,
+        },
+      });
+    });
+    const mapped: { channelId: number; body: unknown }[] = [];
+    await page.route('**/api/v1/admin/live/channels/*/epg', async (route) => {
+      const channelId = Number(/\/channels\/(\d+)\/epg/.exec(route.request().url())?.[1]);
+      const body: unknown = route.request().postDataJSON();
+      mapped.push({ channelId, body });
+      open = open.filter((entry) => entry.channelId !== channelId);
+      await route.fulfill({
+        json: {
+          id: channelId,
+          sourceId: 1,
+          sourceName: 'E2E',
+          name: 'E2E',
+          number: 901,
+          enabled: true,
+          keepWarm: false,
+          epgMode: 'manual',
+          generationsPerHour: 0,
+          entriesWithoutIdr: 0,
+        },
+      });
+    });
+    let refreshed = 0;
+    await page.route('**/api/v1/admin/live/epg/refresh', async (route) => {
+      refreshed += 1;
+      await route.fulfill({ status: 202, body: '' });
+    });
+
+    await page.goto('/admin');
+    await page.goto('/admin/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+
+    // The tab by arrows: «Quellen», «Sender», «Programmdaten»; the address follows.
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('tab', { name: 'Quellen' }), 30);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const tab = page.getByRole('tab', { name: 'Programmdaten' });
+    await expectFocusOn(page, tab);
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
+
+    // The counts and the programme source as the server reports them.
+    const counts = page.getByRole('group', { name: 'Zuordnung der Programmdaten' });
+    await expect(counts).toContainText('248');
+    await expect(counts).toContainText('Vorschläge');
+    const sources = page.getByRole('table', { name: 'Programmquellen' });
+    await expect(sources.getByRole('rowheader', { name: 'E2E Programm' })).toBeVisible();
+    await expect(sources).toContainText('Fehlgeschlagen');
+    await expect(sources).toContainText('340');
+
+    // «Jetzt aktualisieren» starts the load.
+    await tabTo(page, page.getByRole('button', { name: 'Jetzt aktualisieren' }), 10);
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByText('Die Programmdaten werden geladen.', { exact: false }),
+    ).toBeVisible();
+    expect(refreshed).toBe(1);
+
+    // «Bestätigen» stores the first candidate; the row leaves the work list.
+    const list = page.getByRole('table', { name: 'Vorschläge' });
+    await expect(list.getByRole('rowheader')).toHaveText(names);
+    await expect(list).toContainText('Jetzt: E2E Abendnachrichten');
+    const confirm = list.getByRole('button', { name: 'E2E Kanal Eins für E2E Eins bestätigen' });
+    await tabTo(page, confirm, 10);
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByText('E2E Eins bekommt die Programmdaten von E2E Kanal Eins.'),
+    ).toBeVisible();
+    expect(mapped.at(-1)).toEqual({
+      channelId: ids['E2E Eins'],
+      body: { epgSourceId: GUIDE_ID, epgChannelId: '0.e2e' },
+    });
+    await expect(list.getByRole('rowheader')).toHaveText(['E2E Zwei', 'E2E Drei']);
+    // The focus goes on to the next suggestion.
+    await expectFocusOn(
+      page,
+      list.getByRole('button', { name: 'E2E Kanal Zwei für E2E Zwei bestätigen' }),
+    );
+
+    // «Anderer …»: the server's candidates; Escape returns the focus, ↓ and Enter pick one.
+    const other = list.getByRole('button', { name: 'Anderen Vorschlag für E2E Zwei wählen' });
+    await resetFocus(page);
+    await tabTo(page, other, 40);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Programmdaten für E2E Zwei' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('radio')).toHaveCount(3);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expectFocusOn(page, other);
+    await page.keyboard.press('Enter');
+    const second = dialog.getByRole('radio', { name: /^E2E Kanal Zwei HD/ });
+    await expect(second).toBeChecked();
+    await second.focus();
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(
+      page,
+      dialog.getByRole('radio', { name: /^E2E Kanal Zwo · Keine Angabe$/ }),
+    );
+    await tabTo(page, dialog.getByRole('button', { name: 'Übernehmen' }), 5);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByText('E2E Zwei bekommt die Programmdaten von E2E Kanal Zwo.'),
+    ).toBeVisible();
+    expect(mapped.at(-1)).toEqual({
+      channelId: ids['E2E Zwei'],
+      body: { epgSourceId: GUIDE_ID, epgChannelId: 'zwo.e2e' },
+    });
+
+    // «Keine»: no programme data for the channel (neither field).
+    const none = list.getByRole('button', { name: 'Keine Programmdaten für E2E Drei' });
+    await resetFocus(page);
+    await tabTo(page, none, 40);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('E2E Drei hat keine Programmdaten.')).toBeVisible();
+    expect(mapped.at(-1)).toEqual({ channelId: ids['E2E Drei'], body: {} });
+    await expect(page.getByText('Keine offenen Vorschläge.')).toBeVisible();
+
+    // «Programmquelle hinzufügen» opens the dialog of a new source; Escape closes it.
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await resetFocus(page);
+    await tabTo(page, add, 40);
+    await page.keyboard.press('Enter');
+    const sourceDialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
+    await expect(sourceDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sourceDialog).toHaveCount(0);
+    await expectFocusOn(page, add);
+    await expect(page.locator('#content')).not.toContainText('{{');
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+
+    // Back leaves the page: the tabs replaced their entries.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin$/);
+  } finally {
+    await removeSources(owner);
+  }
+});

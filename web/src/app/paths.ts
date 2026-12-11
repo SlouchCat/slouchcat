@@ -66,6 +66,9 @@ export const paths = {
   radio: '/radio',
   /** «Fernsehen» (concept 31, 11.5): the channel list; `group` the group shown. */
   tv: (group?: string) => `/tv${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,
+  /** The programme guide as the view of «Fernsehen»; `group` the group shown (11.5). */
+  tvGuide: (group?: string) =>
+    `/tv?${group === undefined ? '' : `group=${encodeURIComponent(group)}&`}view=guide`,
   /** A channel in full screen; `group` is the ring of up and down (11.5). */
   tvChannel: (channelId: number, group?: string) =>
     `/tv/${channelId}${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,

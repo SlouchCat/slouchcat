@@ -32,16 +32,15 @@ import {
 /** Typing waits this long before the list follows. */
 const DEBOUNCE_MS = 300;
 
-/**
- * The filters of «Zeigen» built so far; `no_guide` and `guide_suggested` come with the programme
- * data (package 6).
- */
+/** The filters of «Zeigen»; `no_guide` and `guide_suggested` are the programme data (package 6). */
 const FILTERS = [
   'enabled',
   'disabled',
   'missing',
   'unplayable',
   'keep_warm',
+  'no_guide',
+  'guide_suggested',
 ] as const satisfies readonly LiveChannelFilterKind[];
 type Filter = (typeof FILTERS)[number];
 

@@ -27,3 +27,34 @@ export const channelsOf = (
   group: string | undefined,
 ): LiveChannel[] =>
   group === undefined ? [...channels] : channels.filter((channel) => channel.group === group);
+
+export type LiveGuide = components['schemas']['LiveGuide'];
+
+/**
+ * One window of the programme guide (`getLiveGuide`, 11.5): the programmes of every channel from
+ * `from` for `hours` hours. Programme data never comes with a channel change (K31-F-44); the guide
+ * asks for it when it opens and when it reaches the end of what it has.
+ */
+export const liveGuideQuery = (from: number, hours: number) =>
+  queryOptions({
+    queryKey: ['live', 'guide', from, hours],
+    queryFn: ({ signal }): Promise<LiveGuide> =>
+      request(
+        api.GET('/live/guide', {
+          params: { query: { from: new Date(from).toISOString(), hours } },
+          signal,
+        }),
+      ),
+    staleTime: 5 * 60_000,
+  });
+
+/**
+ * The logo of a channel from the server's cache (`getLiveChannelLogo`), with the session's cookie
+ * like every image of the app; `v` makes it cacheable for good. Undefined without a logo.
+ */
+export const liveLogoUrl = (
+  channel: Pick<LiveChannel, 'id' | 'logoVersion'>,
+): string | undefined =>
+  channel.logoVersion
+    ? apiUrl(`/live/channels/${channel.id}/logo?v=${encodeURIComponent(channel.logoVersion)}`)
+    : undefined;

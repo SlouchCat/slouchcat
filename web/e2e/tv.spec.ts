@@ -1,6 +1,13 @@
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
-import { addListFile, mockPlaylist, removeSources } from './livetv';
+import {
+  addListFile,
+  minutesFromNow,
+  mockPlaylist,
+  mockProgrammeData,
+  removeSources,
+  type E2EProgramme,
+} from './livetv';
 
 // «Fernsehen» (concept 31, 11.5) by keyboard (rule 8) against the real API, without a stream
 // (build plan B.32): a list file with three channels under `.example` names comes in through the
@@ -91,6 +98,175 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
     await page.keyboard.press('ArrowDown');
     await expectVisibleFocus(page);
     await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+/** The programmes of the guide tests: two channels with data, «E2E Drei» without. */
+function programmeData() {
+  const evening: E2EProgramme = {
+    title: 'E2E Abendnachrichten',
+    start: minutesFromNow(-20),
+    end: minutesFromNow(25),
+    description: 'E2E Die Meldungen des Tages.',
+  };
+  const film: E2EProgramme = {
+    title: 'E2E Spielfilm',
+    start: minutesFromNow(25),
+    end: minutesFromNow(145),
+    subtitle: 'E2E Teil eins',
+    description: 'E2E Ein langer Film.',
+  };
+  const late: E2EProgramme = {
+    title: 'E2E Spätprogramm',
+    start: minutesFromNow(145),
+    end: minutesFromNow(205),
+  };
+  const sport: E2EProgramme = {
+    title: 'E2E Sportschau',
+    start: minutesFromNow(-50),
+    end: minutesFromNow(40),
+  };
+  const talk: E2EProgramme = {
+    title: 'E2E Talk',
+    start: minutesFromNow(40),
+    end: minutesFromNow(100),
+  };
+  return {
+    extras: {
+      'E2E Eins': { logoVersion: 'e2e-logo-1', now: evening, next: film },
+      'E2E Zwei': { logoVersion: 'e2e-logo-2', now: sport, next: talk },
+    },
+    programmes: { 'E2E Eins': [evening, film, late], 'E2E Zwei': [sport, talk] },
+    logos: ['E2E Eins'],
+  };
+}
+
+test('now and next, logos and the programme guide by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const asked = await mockProgrammeData(page, programmeData());
+
+    // The list: now with its progress and next; a logo where the cache has one, nothing where
+    // its request fails (no broken picture), number and name as before without programme data.
+    await page.goto('/tv');
+    const eins = page.getByRole('link', { name: /E2E Eins/ });
+    await expect(eins).toContainText('E2E Abendnachrichten');
+    await expect(eins).toContainText('E2E Spielfilm');
+    await expect(eins.getByRole('progressbar')).toBeVisible();
+    await expect(eins.locator('img')).toHaveCount(1);
+    await expect
+      .poll(() => eins.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(1);
+    const zwei = page.getByRole('link', { name: /E2E Zwei/ });
+    await expect(zwei).toContainText('E2E Sportschau');
+    await expect(zwei.locator('img')).toHaveCount(0);
+    const drei = page.getByRole('link', { name: /E2E Drei/ });
+    await expect(drei.getByRole('progressbar')).toHaveCount(0);
+
+    // `g` opens the guide as the page's view; the mark is the programme running now in the
+    // first row, its description above the grid.
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Programmführer' })).toBeVisible();
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (name: RegExp) => grid.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await expect(page.getByText('E2E Die Meldungen des Tages.')).toBeVisible();
+    expect(asked.guideWindows.length).toBeGreaterThan(0);
+
+    // → the next programme, ↓ the next channel at that time, ↓ a channel without programme data.
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Spielfilm, /));
+    await expect(page.getByText('E2E Teil eins')).toBeVisible();
+    // «E2E Sportschau» still runs when «E2E Spielfilm» starts.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Drei: Keine Programmdaten$/));
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Talk, /));
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+
+    // Tab leaves the grid (one stop), Shift+Tab comes back; no trap.
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await expectNoFocusTrap(page);
+
+    // Escape returns to the list, the focus on «Programmführer» where the guide was opened.
+    await cell(/^E2E Sportschau, /).focus();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+    const toGuide = page.getByRole('link', { name: 'Programmführer' });
+    await expectFocusOn(page, toGuide);
+
+    // Enter on a cell watches its channel.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+
+    // The overlay shows now with times and progress, and next; `g` opens the guide over the
+    // picture at the channel on screen, ↓ and Enter switch, Escape closes it again.
+    const player = page.locator('[data-overlay]');
+    await expect(player.getByText('E2E Sportschau', { exact: true })).toBeVisible();
+    await expect(player.getByText('E2E Talk', { exact: true })).toBeVisible();
+    await expect(player.getByRole('progressbar')).toBeVisible();
+    const zweiUrl = page.url();
+    await page.keyboard.press('g');
+    const layer = page.getByRole('region', { name: 'Programmführer' });
+    await expect(layer).toBeVisible();
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Sportschau, / }));
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Abendnachrichten, / }));
+    await page.keyboard.press('Enter');
+    await expect(layer).toHaveCount(0);
+    await expect(page).not.toHaveURL(zweiUrl);
+    await expect(player.getByText('E2E Abendnachrichten', { exact: true })).toBeVisible();
+    await page.keyboard.press('g');
+    await expect(layer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide fits a phone: the grid scrolls, the page does not', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockProgrammeData(page, programmeData());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/tv?view=guide');
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    await expect(grid.getByRole('gridcell', { name: /^E2E Abendnachrichten, / })).toBeFocused();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const scroller = grid.locator('xpath=..');
+    expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(grid.getByRole('gridcell', { name: /^E2E Spätprogramm, / })).toBeFocused();
+    await expect(grid.getByRole('gridcell', { name: /^E2E Spätprogramm, / })).toBeInViewport();
   } finally {
     await removeSources(owner);
   }

@@ -13,9 +13,12 @@ import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
 import { liveTvKeyAction } from './keys';
+import { ChannelLogo, NowNextLines } from './NowNext';
 import { isBehind, lagOf } from './playback';
+import { ProgrammeGuide } from './ProgrammeGuide';
 import { channelsOf, liveTvChannelsQuery, type LiveChannel } from './queries';
 import { useLiveTv } from './useLiveTv';
+import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import { useOverlay } from './useOverlay';
 import styles from './LiveTv.module.css';
 
@@ -72,6 +75,8 @@ const isActivatable = (target: EventTarget | null) =>
 
 interface ListLayerProps {
   channels: readonly LiveChannel[];
+  /** The clock of the progress bars. */
+  now: number;
   groups: readonly string[];
   group: string | undefined;
   current: number;
@@ -86,6 +91,7 @@ interface ListLayerProps {
  */
 function ListLayer({
   channels,
+  now,
   groups,
   group,
   current,
@@ -135,9 +141,42 @@ function ListLayer({
             onWatch(channel);
           }}
           focusKey={LAYER_KEY}
+          now={now}
         />
       </section>
     </SpatialPage>
+  );
+}
+
+interface GuideLayerProps {
+  channels: readonly LiveChannel[];
+  current: number;
+  onWatch: (channel: LiveChannel) => void;
+  onClose: () => void;
+}
+
+/**
+ * The programme guide over the picture (11.5): `g` opens it, Enter on any cell switches to that
+ * channel, Escape or `g` closes it. Its keys belong to the guide; the picture keeps playing.
+ */
+function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
+  const { t } = useTranslation();
+  return (
+    <section className={styles.guideLayerFrame} aria-label={t('liveTv.guide')}>
+      <div className={styles.layerHead}>
+        <h2 className={styles.layerTitle}>{t('liveTv.guide')}</h2>
+        <Button variant="ghost" icon="close" aria-label={t('liveTv.guideClose')} onPress={onClose}>
+          {t('common.close')}
+        </Button>
+      </div>
+      <ProgrammeGuide
+        channels={channels}
+        current={current}
+        onWatch={onWatch}
+        onClose={onClose}
+        className={styles.guideLayer}
+      />
+    </section>
   );
 }
 
@@ -150,7 +189,8 @@ function ListLayer({
  * 1.5 s. Starting TV stops the radio (11.1). Space pauses and resumes, `l` jumps to live (12.1):
  * hls.js keeps loading in the pause until its buffer is full, the overlay shows the lag («−4:12»)
  * instead of «LIVE», and at the end of a full buffer's stored part the picture jumps to live with
- * a hint (12.2). The guide (`g`) and the lines now and next come with package 6.
+ * a hint (12.2). The overlay shows the programme now with its progress and the next one; `g` (or
+ * «Programmführer») opens the guide of the group over the picture (package 6).
  */
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
@@ -163,6 +203,10 @@ export function LiveTvChannelPage() {
   const video = useRef<HTMLVideoElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  // The element focused when the guide opened gets the focus back when it closes.
+  const guideReturn = useRef<HTMLElement | null>(null);
+  const clock = useProgrammeClock();
   const [ringGroup, setRingGroup] = useState(group);
   const [muted, setMuted] = useState(false);
 
@@ -209,6 +253,7 @@ export function LiveTvChannelPage() {
 
   const shownId = zap.channelId ?? state.channelId ?? channelId;
   const channel = all?.find((entry) => entry.id === shownId);
+  useNowNextRefresh(channel ? [channel] : undefined, clock);
   const known = all?.some((entry) => entry.id === channelId) ?? false;
   useDocumentTitle(channel?.name ?? t('liveTv.title'));
 
@@ -230,10 +275,24 @@ export function LiveTvChannelPage() {
     requestAnimationFrame(() => listButton.current?.focus({ preventScroll: true }));
   }, []);
 
+  const openGuide = useCallback(() => {
+    const active = document.activeElement;
+    guideReturn.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    setGuideOpen(true);
+  }, []);
+  const closeGuide = useCallback(() => {
+    setGuideOpen(false);
+    requestAnimationFrame(() => {
+      const back = guideReturn.current?.isConnected ? guideReturn.current : listButton.current;
+      back?.focus({ preventScroll: true });
+    });
+  }, []);
+  const layerOpen = listOpen || guideOpen;
+
   // Space and `l` belong to the player even on a focused button (Space would press it), so they
   // are taken before the controls see them; Enter still presses a button.
   useEffect(() => {
-    if (listOpen) return;
+    if (layerOpen) return;
     const onPlayerKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       const action = liveTvKeyAction(event);
@@ -247,10 +306,10 @@ export function LiveTvChannelPage() {
     };
     window.addEventListener('keydown', onPlayerKey, true);
     return () => window.removeEventListener('keydown', onPlayerKey, true);
-  }, [listOpen, overlay, playback]);
+  }, [layerOpen, overlay, playback]);
 
   useEffect(() => {
-    if (listOpen) return;
+    if (layerOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       if (event.key === 'Tab') {
@@ -287,6 +346,10 @@ export function LiveTvChannelPage() {
           event.preventDefault();
           overlay.show();
           return;
+        case 'guide':
+          event.preventDefault();
+          if (channels) openGuide();
+          return;
         case 'back':
           event.preventDefault();
           if (zap.digits !== null) zapping.cancel();
@@ -307,7 +370,7 @@ export function LiveTvChannelPage() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [goBack, listOpen, overlay, zap.digits, zapping]);
+  }, [channels, goBack, layerOpen, openGuide, overlay, zap.digits, zapping]);
 
   const message = state.error
     ? errorMessage(t, state.error)
@@ -388,6 +451,7 @@ export function LiveTvChannelPage() {
           {channel && (
             <p className={styles.channel}>
               <span className={styles.channelNumber}>{channel.number}</span>
+              <ChannelLogo channel={channel} />
               <span className={styles.channelName}>{channel.name}</span>
               {lag !== null ? (
                 <span className={styles.lag} aria-label={t('liveTv.behindLive', { time: lag })}>
@@ -398,7 +462,7 @@ export function LiveTvChannelPage() {
               )}
             </p>
           )}
-          {/* Package 6 (W-8) adds the lines now and next under the channel here. */}
+          {channel && <NowNextLines channel={channel} now={clock} variant="overlay" />}
         </div>
         <p className={styles.pauseState} role="status">
           {state.notice === 'toLive'
@@ -452,6 +516,15 @@ export function LiveTvChannelPage() {
           >
             {t('liveTv.channelList')}
           </Button>
+          <Button
+            variant="secondary"
+            icon="grid"
+            overlay
+            isDisabled={!channels}
+            onPress={openGuide}
+          >
+            {t('liveTv.guide')}
+          </Button>
           {muted && (
             <Button
               variant="secondary"
@@ -470,6 +543,7 @@ export function LiveTvChannelPage() {
       {listOpen && all && (
         <ListLayer
           channels={all}
+          now={clock}
           groups={groups}
           group={shownGroup}
           current={shownId}
@@ -479,6 +553,18 @@ export function LiveTvChannelPage() {
             closeList();
           }}
           onClose={closeList}
+        />
+      )}
+
+      {guideOpen && channels && (
+        <GuideLayer
+          channels={channels.ring}
+          current={shownId}
+          onWatch={(chosen) => {
+            zapping.play(chosen.id);
+            closeGuide();
+          }}
+          onClose={closeGuide}
         />
       )}
     </div>

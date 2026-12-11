@@ -7063,7 +7063,8 @@
         "label": "Parts of TV",
         "sources": "Sources",
         "channels": "Channels",
-        "settings": "Settings"
+        "settings": "Settings",
+        "guide": "Programme data"
       },
       "kinds": {
         "stream": "Stream",
@@ -7108,7 +7109,9 @@
           "disabled": "Switched off",
           "missing": "Missing in the source",
           "unplayable": "Cannot play",
-          "keep_warm": "Kept warm"
+          "keep_warm": "Kept warm",
+          "no_guide": "Without programme data",
+          "guide_suggested": "With a suggestion"
         },
         "noMatch": "No channel matches the search.",
         "selected_one": "{{count}} selected",
@@ -7326,6 +7329,50 @@
           "expiring": "The login ends on {{date}}.",
           "httpOnly": "The provider speaks only HTTP: the credentials go to it unencrypted."
         }
+      },
+      "guide": {
+        "counts": "Programme data mapping",
+        "automatic": "Automatic",
+        "manual": "By hand",
+        "suggested": "Suggestions",
+        "without": "None",
+        "stale": "Stale",
+        "sources": "Programme sources",
+        "refresh": "Update now",
+        "add": "Add a programme source",
+        "noSources": "No programme source yet. Add an address with programme data (XMLTV); a channel list that refers to programme data and an Xtream login bring their own.",
+        "refreshing": "The programme data is loading. The new state appears here once the fetch is done.",
+        "derived": "From “{{name}}”",
+        "columns": {
+          "origin": "Origin",
+          "channels": "Channels",
+          "programmes": "Programmes",
+          "fetch": "Last fetch",
+          "channel": "Channel",
+          "candidate": "Suggestion"
+        },
+        "fetch": {
+          "ok": "Loaded",
+          "unchanged": "Unchanged",
+          "refused": "Refused",
+          "failed": "Failed",
+          "never": "Never fetched"
+        },
+        "suggestions": "Suggestions",
+        "suggestionsHelp": "The server could not map these channels for certain. Confirm the suggestion, choose another one or “None”.",
+        "noSuggestions": "No open suggestions.",
+        "running": "Now: {{title}}, {{start}} – {{end}}",
+        "confirm": "Confirm",
+        "confirmLabel": "Confirm {{name}} for {{channel}}",
+        "other": "Other …",
+        "otherLabel": "Choose another suggestion for {{channel}}",
+        "none": "None",
+        "noneLabel": "No programme data for {{channel}}",
+        "otherTitle": "Programme data for {{channel}}",
+        "candidates": "Channels in the programme data",
+        "take": "Use this one",
+        "mapped": "{{channel}} gets the programme data of {{name}}.",
+        "unmapped": "{{channel}} has no programme data."
       }
     }
   },
@@ -8962,6 +9009,7 @@
     "conversionsBusy": "The server is converting as many channels as it may. Try again later.",
     "unmute": "Turn sound on",
     "lag": "−{{time}}",
-    "pauseLowSpace": "Short pause: little storage left"
+    "pauseLowSpace": "Short pause: little storage left",
+    "progress": "Progress of {{title}}"
   }
 }

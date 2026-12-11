@@ -163,3 +163,33 @@ export const decideLiveGrants = (
 /** Revokes a grant; a refused one is removed, so its target is proposed again. */
 export const revokeLiveGrant = (grantId: number) =>
   request(api.DELETE('/admin/live/grants/{grantId}', { params: { path: { grantId } } }));
+
+// Programme data (concept 31, 13 and 11.6): the programme sources with their last fetch, the
+// counts of the mappings and the work list of the suggestions. A mapping is what the server
+// stores; the administration only confirms, picks another candidate or says «Keine».
+
+export type LiveEpgOverview = components['schemas']['LiveEpgOverview'];
+export type LiveEpgSource = components['schemas']['LiveEpgSource'];
+export type LiveEpgSuggestion = components['schemas']['LiveEpgSuggestion'];
+export type LiveEpgCandidate = components['schemas']['LiveEpgCandidate'];
+
+export const liveEpgQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'epg'],
+  queryFn: ({ signal }): Promise<LiveEpgOverview> =>
+    request(api.GET('/admin/live/epg', { signal })),
+});
+
+/** Maps a channel to a channel of a programme source; null is «Keine» (no programme data). */
+export const setLiveChannelEpg = (
+  channelId: number,
+  target: Pick<LiveEpgCandidate, 'epgSourceId' | 'epgChannelId'> | null,
+): Promise<LiveAdminChannel> =>
+  request(
+    api.PUT('/admin/live/channels/{channelId}/epg', {
+      params: { path: { channelId } },
+      body: target ? { epgSourceId: target.epgSourceId, epgChannelId: target.epgChannelId } : {},
+    }),
+  );
+
+/** «Jetzt aktualisieren»: the server starts loading every programme source; it answers first. */
+export const refreshLiveEpg = () => request(api.POST('/admin/live/epg/refresh', {}));
