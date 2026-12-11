@@ -99,6 +99,9 @@ interface LiveTvEvents {
 
     /** «Zu Live»: back to the live edge. */
     fun onLive()
+
+    /** The channel list came on the screen or went (hochkant it always stands below the picture). */
+    fun onListShown(shown: Boolean)
 }
 
 /** Test tags of the live TV page. */
@@ -123,7 +126,7 @@ object LiveTvKeys {
  *
  * Pause (package 7, 12): between the channel buttons «Pause» and «Fortsetzen»; behind live the top
  * row shows the lag («0:12 hinter Live») instead of «LIVE» and the bottom row «Zu Live». The bottom
- * row also says «Pausiert», «Pause-Speicher voll», on a metered network how long the pause holds
+ * row also says «Pausiert», «Kurze Pause: wenig Speicher», «Pause-Speicher voll», on a metered network how long the pause holds
  * (12.2), and «Weiter geht es live» once the kept part played. While paused the overlay stays; it
  * shows at once on every change of the pause.
  */
@@ -149,6 +152,7 @@ fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> 
             }
         }
         BackHandler(enabled = full && listOpen) { listOpen = false }
+        LaunchedEffect(full, listOpen) { events.onListShown(!full || listOpen) }
     }
 }
 
@@ -322,7 +326,7 @@ private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boo
 }
 
 /**
- * The bottom row of the overlay (12.2): «Pausiert», «Pause-Speicher voll», the hint of the pause
+ * The bottom row of the overlay (12.2): «Pausiert», «Kurze Pause: wenig Speicher», «Pause-Speicher voll», the hint of the pause
  * and, behind live, «Zu Live». Empty at the live edge without a hint.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -349,6 +353,8 @@ private fun PauseRow(live: LiveTvState, events: LiveTvEvents) {
             if (live.paused || live.pauseFull) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (live.paused) Badge(stringResource(R.string.liveTv_paused), icon = SlouchcatIcon.Pause)
+                    // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
+                    if (live.paused && live.pause?.short == true) Badge(stringResource(R.string.liveTv_pauseLowSpace), icon = SlouchcatIcon.Alert)
                     if (live.pauseFull) Badge(stringResource(R.string.liveTv_pauseBufferFull), icon = SlouchcatIcon.Alert)
                 }
             }

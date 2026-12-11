@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.livetv
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
@@ -21,6 +22,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * «Fernsehen» on the phone (concept 31, packages 3 and 4): the request names the decoders of the
@@ -219,5 +222,81 @@ class LiveTvViewModelTest {
         runCurrent()
         assertEquals(9L, vm.ui.value.live.channelId)
         assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
+    }
+
+    @Test
+    fun nowAndNextFollowTheBoundaryBesideThePicture() = runTest(dispatcher) {
+        // 11.1: «Danach» of n-tv becomes «Jetzt» at 20:00; the list loads again, the channel, the group and the request stay.
+        val base = Instant.parse("2026-12-11T19:55:00Z")
+        fun brief(title: String, from: Long, to: Long) = LiveProgrammeBrief(title, base.plusSeconds(from * 60).atOffset(ZoneOffset.UTC), base.plusSeconds(to * 60).atOffset(ZoneOffset.UTC))
+        val before = news.map { if (it.id == 7L) it.copy(now = brief("Nachrichten", -25, 5), next = brief("Reportage", 5, 35)) else it }
+        val after = news.map { if (it.id == 7L) it.copy(now = brief("Reportage", 5, 35), next = brief("Börse", 35, 40)) else it }
+        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(list(*before.toTypedArray()), list(*after.toTypedArray()), ApiResult.Offline))
+        val vm = LiveTvViewModel(
+            channels = { answers.removeFirst() },
+            player = player,
+            streamUrl = { id -> "https://server.test/api/v1/live/channels/$id/stream" },
+            sessionEvents = SessionEvents(),
+            epoch = { 0L },
+            clock = { testScheduler.currentTime },
+            last = remembered,
+            wallClock = { base.plusMillis(testScheduler.currentTime) },
+        )
+        runCurrent()
+        vm.chooseGroup("News")
+        vm.play(7)
+        runCurrent()
+        player.picture()
+        runCurrent()
+        val calls = player.calls.toList()
+        advanceTimeBy(6 * 60_000L)
+        runCurrent()
+        assertEquals(1, answers.size)
+        assertEquals("Reportage", vm.ui.value.channel?.now?.title)
+        assertEquals(7L, vm.ui.value.live.channelId)
+        assertEquals("News", vm.ui.value.group)
+        assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
+        assertEquals(calls, player.calls)
+        // The next boundary (20:30) fails: what is shown stays.
+        advanceTimeBy(31 * 60_000L)
+        runCurrent()
+        assertEquals(0, answers.size)
+        assertEquals("Börse", vm.ui.value.channel?.next?.title)
+        assertTrue(vm.ui.value.list is ChannelList.Ready)
+        assertEquals(calls, player.calls)
+        vm.onBackground()
+        runCurrent()
+    }
+
+    /** In the background nothing plays and no list shows: no reload at the boundary until the return. */
+    @Test
+    fun theBackgroundHoldsTheReloadUntilTheReturn() = runTest(dispatcher) {
+        val base = Instant.parse("2026-12-11T19:55:00Z")
+        val now = LiveProgrammeBrief("Nachrichten", base.minusSeconds(60).atOffset(ZoneOffset.UTC), base.plusSeconds(60).atOffset(ZoneOffset.UTC))
+        var asked = 0
+        val vm = LiveTvViewModel(
+            channels = { asked++; list(channel(3, "Das Erste", 1).copy(now = now)) },
+            player = player,
+            streamUrl = { id -> "https://server.test/api/v1/live/channels/$id/stream" },
+            sessionEvents = SessionEvents(),
+            epoch = { 0L },
+            clock = { testScheduler.currentTime },
+            wallClock = { base.plusMillis(testScheduler.currentTime) },
+        )
+        runCurrent()
+        vm.onBackground()
+        advanceTimeBy(5 * 60_000L)
+        runCurrent()
+        assertEquals(1, asked)
+        vm.listShown(true)
+        vm.onForeground()
+        runCurrent()
+        // The channel starts again: not while it changes (K31-F-44), but with its first picture.
+        assertEquals(1, asked)
+        player.picture()
+        runCurrent()
+        assertEquals(2, asked)
+        vm.onBackground()
+        runCurrent()
     }
 }

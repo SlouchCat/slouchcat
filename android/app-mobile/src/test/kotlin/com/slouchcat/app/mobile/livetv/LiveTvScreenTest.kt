@@ -78,6 +78,8 @@ class LiveTvScreenTest {
         compose.onNodeWithText("ZDF").performClick()
         compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
         assertEquals(listOf("step:1", "step:-1", "step:1", "step:-1", "play:5", "back"), events.calls)
+        // Hochkant the list is always on the screen: now and next follow (11.1).
+        assertEquals(listOf(true), events.listShown)
     }
 
     @Test @Config(qualifiers = PHONE)
@@ -107,6 +109,8 @@ class LiveTvScreenTest {
         assertTrue(!exists(LiveTvKeys.PANEL))
         compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
         assertEquals(listOf("step:1", "play:7", "back"), events.calls)
+        // Quer the list shows only while its panel is open.
+        assertEquals(listOf(false, true, false, true, false, true, false), events.listShown)
     }
 
     @Test @Config(qualifiers = TABLET)
@@ -232,8 +236,18 @@ class LiveTvScreenTest {
         compose.assertEveryControlLabelledAndTappable()
     }
 
+    /** No channel listed although the profile may watch (away from home only «Nur im Heimnetz» channels): one sentence, the way back. */
+    private fun noChannel() {
+        states(ChannelList.NoChannel, R.string.liveTv_noChannel, retry = false)
+        compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+
     @Test @Config(qualifiers = PHONE)
-    fun noChannelSaysSo() = states(ChannelList.NoChannel, R.string.liveTv_noChannel, retry = false)
+    fun noChannelSaysSo() = noChannel()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun noChannelSaysSoOnATurnedPhoneAtLargeFont() = noChannel()
 
     @Test @Config(qualifiers = TABLET)
     fun aProfileWithoutTheRightGetsItsMessageWithoutRetry() = states(ChannelList.NotAllowed, R.string.liveTv_notAllowed, retry = false)
@@ -245,11 +259,11 @@ class LiveTvScreenTest {
         assertEquals(listOf("retry"), events.calls)
     }
 
-    private fun pausedUi(full: Boolean = false, metered: Boolean = false) = readyUi(playing = false).let {
+    private fun pausedUi(full: Boolean = false, metered: Boolean = false, short: Boolean = false) = readyUi(playing = false).let {
         it.copy(
             live = it.live.copy(
                 paused = true,
-                pause = LivePauseInfo(short = false, metered = metered, maxMs = if (metered) 5 * 60_000L else 30 * 60_000L),
+                pause = LivePauseInfo(short = short, metered = metered, maxMs = if (metered) 5 * 60_000L else 30 * 60_000L),
                 behindMs = 12_000,
                 pauseFull = full,
             ),
@@ -301,6 +315,25 @@ class LiveTvScreenTest {
 
     @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
     fun aPauseShowsItsStateAndItsButtonsOnATurnedPhoneAtLargeFont() = paused()
+
+    /** 12.1 «Wenig Platz»: the store keeps the pause only in memory and says so while paused. */
+    private fun lowSpace() {
+        show(pausedUi(short = true))
+        compose.onNodeWithText(s(R.string.liveTv_pauseLowSpace)).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aShortPauseSaysLittleStorageIsLeftPhone() = lowSpace()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun aShortPauseSaysLittleStorageIsLeftOnATurnedPhoneAtLargeFont() = lowSpace()
+
+    @Test @Config(qualifiers = PHONE)
+    fun aPauseWithEnoughStorageSaysNothingOfIt() {
+        show(pausedUi())
+        assertTrue(none(s(R.string.liveTv_pauseLowSpace)))
+    }
 
     /** Without a metered network the pause names no bound. */
     @Test @Config(qualifiers = PHONE)

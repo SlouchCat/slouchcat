@@ -57,6 +57,10 @@ internal class RecordedLiveTv : LiveTvEvents {
     override fun onGroup(name: String?) { calls += "group:$name" }
     override fun onPlayPause() { calls += "playPause" }
     override fun onLive() { calls += "live" }
+
+    /** What [onListShown] said, in order. */
+    val listShown = mutableListOf<Boolean>()
+    override fun onListShown(shown: Boolean) { listShown += shown }
 }
 
 /**

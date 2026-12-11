@@ -132,6 +132,7 @@ class LiveTvFeature(
                     override fun onGroup(name: String?) = vm.chooseGroup(name)
                     override fun onPlayPause() = vm.togglePause()
                     override fun onLive() = vm.live()
+                    override fun onListShown(shown: Boolean) = vm.listShown(shown)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
             )
