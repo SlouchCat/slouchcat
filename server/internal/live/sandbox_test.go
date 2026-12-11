@@ -251,9 +251,7 @@ func TestSandboxLiveNoRejoinWait(t *testing.T) {
 func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
 	e, p, _ := panelEnv(t, WithSandbox(true), WithSandboxLiveSlots(1))
 	name := "Panel"
-	if _, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Xtream: xtreamFields(xtreamPass)}); !errors.Is(err, model.ErrSandbox) {
-		t.Fatalf("create: %v", err)
-	}
+	// What starts by itself: the probe of an address with Xtream marks asks no player_api.php.
 	address := xtreamServer + "/player_api.php?username=" + xtreamUser + "&password=" + xtreamPass
 	if pr, err := e.s.Probe(t.Context(), viewerSession(1, 1, 10), address); err != nil || pr.Kind == model.LiveProbeXtream {
 		t.Fatalf("probe: %+v %v", pr, err)
@@ -266,11 +264,19 @@ func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
 	if err := e.s.handleSourcesSync(t.Context(), nil); !errors.Is(err, model.ErrSandbox) || p.apiCalls() != 0 {
 		t.Fatalf("scheduled sync: %v, %d calls", err, p.apiCalls())
 	}
+	// The buttons log in: «Anmeldung prüfen», «Speichern» with new login fields, «Hinzufügen».
 	if res, err := e.s.RefreshSource(t.Context(), id, false); err != nil || res.Added != 2 || p.apiCalls() != 3 {
 		t.Fatalf("the button: %+v %v, %d calls", res, err, p.apiCalls())
 	}
-	if _, err := e.s.UpdateSource(t.Context(), id, model.LiveSourceInput{Xtream: xtreamFields(xtreamPass)}); !errors.Is(err, model.ErrSandbox) {
-		t.Fatalf("new login fields: %v", err)
+	if _, err := e.s.UpdateSource(t.Context(), id, model.LiveSourceInput{Xtream: xtreamFields(xtreamPass)}); err != nil || p.apiCalls() != 6 {
+		t.Fatalf("new login fields: %v, %d calls", err, p.apiCalls())
+	}
+	other := "Panel 2"
+	if _, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &other, Xtream: xtreamFields(xtreamPass)}); err != nil || p.apiCalls() != 9 {
+		t.Fatalf("create: %v, %d calls", err, p.apiCalls())
+	}
+	if err := e.s.handleSourcesSync(t.Context(), nil); !errors.Is(err, model.ErrSandbox) || p.apiCalls() != 9 {
+		t.Fatalf("scheduled sync after the buttons: %v, %d calls", err, p.apiCalls())
 	}
 	p.mu.Lock()
 	p.status = http.StatusUnauthorized
@@ -280,8 +286,8 @@ func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond) // a login after the fault would start in the background now
 	e.s.bg.Wait()
-	if n := p.apiCalls(); n != 3 {
-		t.Fatalf("%d player_api.php calls after the fault", n-3)
+	if n := p.apiCalls(); n != 9 {
+		t.Fatalf("%d player_api.php calls after the fault", n-9)
 	}
 }
 

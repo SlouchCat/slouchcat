@@ -261,8 +261,8 @@ func (s *Service) probeXtream(ctx context.Context, address string) (model.LivePr
 
 // createXtream stores an Xtream login with its channels (section 10, K31-F-05): it logs in, reads
 // the categories and the live channels and syncs them by their stream_id. The password stays in the
-// server (B.18). In sandbox mode the login is refused (409 sandbox, B.20); a sync runs only on the
-// administrator's button there.
+// server (B.18). «Hinzufügen» is the administrator's button: it logs in in sandbox mode as well
+// (5.11 point 3, B.20); only what starts by itself is refused or skipped there.
 func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
 	if in.Xtream != nil && in.Address != nil {
 		return model.LiveSource{}, (&model.ValidationError{}).Add("address", "required")
@@ -282,9 +282,6 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	if verr != nil {
 		return model.LiveSource{}, verr
-	}
-	if s.o.sandbox {
-		return model.LiveSource{}, model.ErrSandbox
 	}
 	ua := s.o.userAgent
 	if f.UserAgent.Valid {
@@ -350,7 +347,8 @@ func (s *Service) storedXtream(src liveq.LiveSource) (xtreamLogin, error) {
 }
 
 // updateXtreamLogin logs in with new login fields of an Xtream source and stores them with its
-// channels (their stream addresses carry the login). In sandbox mode 409 sandbox (B.20).
+// channels (their stream addresses carry the login). «Speichern» is a button: it runs in sandbox
+// mode as well (B.20).
 func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, in model.LiveSourceInput) error {
 	stored, err := s.storedXtream(src)
 	if err != nil {
@@ -359,9 +357,6 @@ func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, i
 	l, verr := xtreamInput(model.LiveSourceInput{Xtream: in.Xtream}, &stored)
 	if verr != nil {
 		return verr
-	}
-	if s.o.sandbox {
-		return model.ErrSandbox
 	}
 	_, err = s.syncXtream(ctx, src, &l, true)
 	return err
