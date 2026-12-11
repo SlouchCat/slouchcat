@@ -318,7 +318,9 @@ func TestCompatCrash(t *testing.T) {
 			run.last().crash()
 			settle()
 		}
-		<-conv.done
+		if err := <-conv.done; err != nil {
+			t.Fatalf("the fetch of the disturbed form: %v", err)
+		}
 		e.s.mu.Lock()
 		running, pr := len(e.s.convs), e.s.srcs[e.s.channelOf(ch).sourceID].problem
 		e.s.mu.Unlock()

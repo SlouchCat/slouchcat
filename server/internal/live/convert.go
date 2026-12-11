@@ -55,17 +55,17 @@ func (s *Service) convertibleLocked(ch *channel) error {
 
 // attachCompat joins the conversion of the channel or starts it, and returns a viewer of its
 // second reception. A conversion that is ending is waited for, then a new one starts.
-func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, error) {
+func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conversion, error) {
 	for {
 		s.mu.Lock()
 		if s.stopped || s.channelOf(ch.id) == nil {
 			s.mu.Unlock()
-			return nil, model.ErrNotFound
+			return nil, nil, model.ErrNotFound
 		}
 		if cv := s.convs[ch.id]; cv != nil {
 			if v, ok := cv.rc.attach(); ok {
 				s.mu.Unlock()
-				return v, nil
+				return v, cv, nil
 			}
 			gone := cv.gone
 			s.mu.Unlock()
@@ -73,18 +73,18 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, error
 			case <-gone:
 				continue
 			case <-ctx.Done():
-				return nil, ctx.Err()
+				return nil, nil, ctx.Err()
 			}
 		}
 		if err := s.convertibleLocked(ch); err != nil {
 			s.mu.Unlock()
-			return nil, err
+			return nil, nil, err
 		}
 		cv := s.startConversionLocked(ch)
 		v, _ := cv.rc.attach() // nothing ends a reception that does not run yet
 		cv.rc.start()
 		s.mu.Unlock()
-		return v, nil
+		return v, cv, nil
 	}
 }
 
@@ -118,6 +118,46 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 	s.convs[ch.id] = cv
 	cv.c.Start()
 	return cv
+}
+
+// holdConversions keeps the conversions of the neighbours a viewer of the form «Kompatibel» holds
+// warm (5.5 «Nachbarn», only multicast, see holdNeighbours) running, within the limit of
+// conversions: zapping in the browser need not start a process at every step. The returned
+// function gives them back.
+func (s *Service) holdConversions(ch *channel, ids []int64) func() {
+	if ch.kind != model.LiveSourceMulticast || s.o.sandbox {
+		return func() {}
+	}
+	var held []*viewer
+	s.mu.Lock()
+	for _, id := range ids {
+		n := s.channelOf(id)
+		if n == nil || s.recs[id] == nil || pictureOf(s.formatsLocked(n)) == "mpeg2" {
+			continue
+		}
+		cv, fresh := s.convs[id], false
+		if cv == nil {
+			if s.convertibleLocked(n) != nil {
+				continue
+			}
+			cv, fresh = s.startConversionLocked(n), true
+		}
+		if v, ok := cv.rc.attach(); ok {
+			held = append(held, v)
+		}
+		if fresh {
+			cv.rc.start()
+		}
+	}
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			for _, v := range held {
+				v.close()
+			}
+		})
+	}
 }
 
 // stopConversionLocked ends the conversion of a channel, if it runs.

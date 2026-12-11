@@ -100,11 +100,12 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
 	out := v // the original viewer holds the reception the conversion reads
 	if f == formCompatible {
-		cv, err := s.attachCompat(ctx, ch)
+		cv, _, err := s.attachCompat(ctx, ch)
 		if err != nil {
 			return ended(r, ctx, err)
 		}
 		defer cv.close()
+		defer s.holdConversions(ch, neighboursOf(r, cameFrom))()
 		if err := cv.waitStart(ctx); err != nil {
 			return ended(r, ctx, model.ErrLiveNoSignal)
 		}
@@ -260,14 +261,8 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 	}
 	now := s.now()
 	p := session.Profile
-	if p.Effective.WatchLimitMinutes > 0 {
-		wt, err := s.o.watch.WatchTime(ctx, p, now)
-		if err != nil {
-			return fmt.Errorf("live: watch time: %w", err)
-		}
-		if wt != nil && wt.RemainingMinutes <= 0 {
-			return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
-		}
+	if err := s.checkWatchTime(ctx, p); err != nil {
+		return err
 	}
 	pMax, aMax := p.Effective.MaxStreams, session.Account.Limits.MaxStreams
 	if pMax <= 0 && aMax <= 0 {
@@ -283,6 +278,21 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 	}
 	if aMax > 0 && aPlay+aTV > aMax {
 		return &model.StreamLimitError{MaxStreams: aMax, ActiveStreams: aPlay + aTV - 1}
+	}
+	return nil
+}
+
+// checkWatchTime refuses a profile whose daily watch time is used up (403 watch_limit_reached).
+func (s *Service) checkWatchTime(ctx context.Context, p model.Profile) error {
+	if s.o.watch == nil || p.Effective.WatchLimitMinutes <= 0 {
+		return nil
+	}
+	wt, err := s.o.watch.WatchTime(ctx, p, s.now())
+	if err != nil {
+		return fmt.Errorf("live: watch time: %w", err)
+	}
+	if wt != nil && wt.RemainingMinutes <= 0 {
+		return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
 	}
 	return nil
 }
