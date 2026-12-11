@@ -13924,8 +13924,9 @@ paths:
           $ref: "#/components/responses/LiveAdminNotFound"
         "422":
           description: |
-            A value is invalid (`validation_failed`): only one of the two fields (`required`), an unknown
-            programme channel (`epgChannelId`, `unknown`).
+            A value is invalid (`validation_failed`): only one of the two fields, or a programme channel
+            that the programme source does not have; both as field `epgChannelId` with code
+            `invalid_value`.
           content:
             application/problem+json:
               schema:

@@ -29526,8 +29526,9 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
             /**
-             * @description A value is invalid (`validation_failed`): only one of the two fields (`required`), an unknown
-             *     programme channel (`epgChannelId`, `unknown`).
+             * @description A value is invalid (`validation_failed`): only one of the two fields, or a programme channel
+             *     that the programme source does not have; both as field `epgChannelId` with code
+             *     `invalid_value`.
              */
             422: {
                 headers: {
