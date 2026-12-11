@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
+	"time"
 )
 
 // «Nur im Heimnetz» (concept 31 section 8.6, K31-S-10, plan B.29): a channel of a source with the
@@ -43,7 +45,10 @@ func (s *Service) atHome(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
-	addr, ok := deviceAddr(r, s.o.trusted)
+	addr, ok, untrusted := deviceAddr(r, s.o.trusted)
+	if untrusted {
+		s.untrusted.saw(s.now())
+	}
 	if !ok {
 		return false
 	}
@@ -55,39 +60,71 @@ func (s *Service) atHome(r *http.Request) bool {
 }
 
 // deviceAddr is the address of the device: the peer, or behind trusted proxies the last
-// X-Forwarded-For entry that is not one of them. False when the request came through a proxy
-// that is not trusted (it carries X-Forwarded-For or Forwarded) or the chain cannot be read.
-func deviceAddr(r *http.Request, trusted []netip.Prefix) (netip.Addr, bool) {
+// X-Forwarded-For entry that is not one of them. ok is false when the request came through a proxy
+// that is not trusted (it carries X-Forwarded-For or Forwarded; then untrusted is true as well) or
+// the chain cannot be read.
+func deviceAddr(r *http.Request, trusted []netip.Prefix) (addr netip.Addr, ok, untrusted bool) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
 	peer, err := netip.ParseAddr(host)
 	if err != nil {
-		return netip.Addr{}, false
+		return netip.Addr{}, false, false
 	}
 	peer = peer.Unmap()
 	forwarded := r.Header.Values("X-Forwarded-For")
 	if !inNets(trusted, peer) {
 		if len(forwarded) > 0 || len(r.Header.Values("Forwarded")) > 0 {
-			return netip.Addr{}, false
+			return netip.Addr{}, false, true
 		}
-		return peer, true
+		return peer, true, false
 	}
 	if len(forwarded) == 0 {
-		return peer, true
+		return peer, true, false
 	}
 	hops := strings.Split(strings.Join(forwarded, ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {
 		ip, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
 		if err != nil {
-			return netip.Addr{}, false
+			return netip.Addr{}, false, false
 		}
 		if ip = ip.Unmap(); !inNets(trusted, ip) || i == 0 {
-			return ip, true
+			return ip, true, false
 		}
 	}
-	return peer, true
+	return peer, true, false
+}
+
+// untrustedFor is how long the overview reports requests through a proxy that is not trusted
+// after the last one (like the counters of 5.7, one hour).
+const untrustedFor = time.Hour
+
+// proxySeen keeps when requests through a proxy that is not trusted were seen, in memory only:
+// no address and no header of a request (rule 10), only the first and the last time of the run
+// of such requests that is still reported.
+type proxySeen struct {
+	mu          sync.Mutex
+	first, last time.Time
+}
+
+func (p *proxySeen) saw(now time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.last.IsZero() || now.Sub(p.last) >= untrustedFor {
+		p.first = now
+	}
+	p.last = now
+}
+
+// since returns the first time of the run that is still reported, false when there is none.
+func (p *proxySeen) since(now time.Time) (time.Time, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.last.IsZero() || now.Sub(p.last) >= untrustedFor {
+		return time.Time{}, false
+	}
+	return p.first, true
 }
 
 func inNets(nets []netip.Prefix, a netip.Addr) bool {
@@ -98,3 +135,7 @@ func inNets(nets []netip.Prefix, a netip.Addr) bool {
 	}
 	return false
 }
+
+// problemUntrustedProxy is the problem of the overview while requests through a proxy that is not
+// trusted were seen (8.6); it is no problem of a source.
+const problemUntrustedProxy problem = "untrusted_proxy"

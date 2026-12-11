@@ -113,6 +113,18 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 		problems[cause{id, "unsteady"}] = &model.LiveStatusProblem{Kind: "unsteady", Since: s.now().Add(-time.Hour), SourceID: id,
 			Channels: n, Detail: "unsteady"}
 	}
+	// A device came recently through a proxy that is not trusted (8.6): it counts as away from home
+	// and does not see the channels «Nur im Heimnetz», the ones counted here. No source of its own.
+	if since, ok := s.untrusted.since(s.now()); ok {
+		n := 0
+		for _, c := range cat.order {
+			if c.onlyHome {
+				n++
+			}
+		}
+		problems[cause{0, problemUntrustedProxy}] = &model.LiveStatusProblem{Kind: string(problemUntrustedProxy), Since: since,
+			Channels: n, Detail: string(problemUntrustedProxy)}
+	}
 	for _, p := range problems {
 		out.Problems = append(out.Problems, *p)
 	}

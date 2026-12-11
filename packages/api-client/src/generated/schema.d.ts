@@ -15490,7 +15490,16 @@ export interface components {
             reason: "keep_warm" | "linger" | "neighbour";
         };
         LiveStatusProblem: {
-            /** @description A `LiveSourceProblem` value, or `unsteady` (a source that restarts often). */
+            /**
+             * @description A `LiveSourceProblem` value, or `unsteady` (a source that restarts often).
+             *
+             *     Since contract 1.59.0 (concept 31 section 8.6): `untrusted_proxy` (in the last hour a
+             *     request came through a reverse proxy that is not entered in `SLOUCHCAT_TRUSTED_PROXIES`;
+             *     such a device counts as away from home and does not see the channels «Nur im Heimnetz»).
+             *     It has no `sourceId`; `channels` counts the channels «Nur im Heimnetz»; `since` is the
+             *     first such request after an hour without one. Neither the address of the device nor a
+             *     header value is reported.
+             */
             kind: string;
             /** Format: date-time */
             since: string;

@@ -156,4 +156,20 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 	if err := pf.f.DB.Read.QueryRow(`SELECT count(*) FROM live_favorites WHERE channel_id = ?`, homeID).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("favourite rows %d (%v), want the one kept", n, err)
 	}
+
+	// The overview reports the request through the untrusted proxy once, without a source, an
+	// address or a header value (8.6).
+	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/status", "p18", "", nil)
+	var st struct {
+		Problems []struct {
+			Kind     string `json:"kind"`
+			SourceID *int64 `json:"sourceId"`
+			Channels int    `json:"channels"`
+		} `json:"problems"`
+	}
+	decodeJSON(t, rec.Body.Bytes(), &st)
+	if rec.Code != http.StatusOK || len(st.Problems) != 1 || st.Problems[0].Kind != "untrusted_proxy" || st.Problems[0].SourceID != nil ||
+		st.Problems[0].Channels != 1 || strings.Contains(rec.Body.String(), "192.168.1.2") {
+		t.Errorf("status %d %s, want one problem untrusted_proxy", rec.Code, rec.Body.String())
+	}
 }

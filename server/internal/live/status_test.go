@@ -2,6 +2,9 @@ package live
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -76,6 +79,76 @@ func TestStatus(t *testing.T) {
 		time.Sleep(time.Hour)
 		if gens, x := e.s.countsRead(ch[0]); gens != 0 || x != 0 {
 			t.Fatalf("an hour later: %d generations, %d without IDR", gens, x)
+		}
+	})
+}
+
+// TestStatusUntrustedProxy is 8.6: a request through a proxy that is not trusted counts as away
+// from home, and the overview reports it as one problem without a source for an hour after the
+// last such request; it carries neither the address nor a header of the device.
+func TestStatusUntrustedProxy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		ids := e.insertChannels(model.LiveSourceList, 0, 2, 1)
+		if _, err := e.db.Write.Exec(`UPDATE live_sources SET only_home = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.s.reload(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		req := func(header ...string) *http.Request {
+			r := httptest.NewRequest(http.MethodGet, "/api/v1/live/channels", nil)
+			r.RemoteAddr = "192.168.1.20:5000"
+			for i := 0; i+1 < len(header); i += 2 {
+				r.Header.Set(header[i], header[i+1])
+			}
+			return r
+		}
+		reported := func() *model.LiveStatusProblem {
+			t.Helper()
+			st, err := e.s.Status(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, p := range st.Problems {
+				if p.Kind == "untrusted_proxy" {
+					return &st.Problems[i]
+				}
+			}
+			return nil
+		}
+		// From home and from outside without a proxy: nothing to report.
+		if _, err := e.s.ListChannels(t.Context(), req(), viewerSession(1, 1, 10)); err != nil {
+			t.Fatal(err)
+		}
+		if p := reported(); p != nil {
+			t.Fatalf("reported without a proxy: %+v", p)
+		}
+		first := time.Now()
+		list, err := e.s.ListChannels(t.Context(), req("X-Forwarded-For", "192.168.1.21"), viewerSession(1, 1, 10))
+		if err != nil || len(list) != 0 {
+			t.Fatalf("through an untrusted proxy: %d channels, %v", len(list), err)
+		}
+		p := reported()
+		if p == nil || p.SourceID != 0 || p.Channels != len(ids) || !p.Since.Equal(first) || p.Detail != "untrusted_proxy" {
+			t.Fatalf("problem: %+v", p)
+		}
+		if strings.Contains(p.Detail, "192.168") {
+			t.Fatalf("the detail names an address: %q", p.Detail)
+		}
+		// A second request half an hour later keeps the first time and the report another hour.
+		time.Sleep(30 * time.Minute)
+		if err := e.refused(viewerSession(1, 1, 10), ids[0], "Forwarded", "for=192.168.1.21"); !isNotFound(err) {
+			t.Fatalf("stream through an untrusted proxy: %v", err)
+		}
+		time.Sleep(59 * time.Minute)
+		if p := reported(); p == nil || !p.Since.Equal(first) {
+			t.Fatalf("59 minutes after the last request: %+v", p)
+		}
+		time.Sleep(time.Minute)
+		if p := reported(); p != nil {
+			t.Fatalf("an hour after the last request: %+v", p)
 		}
 	})
 }
