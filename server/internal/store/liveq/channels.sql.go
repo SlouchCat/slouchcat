@@ -127,6 +127,24 @@ func (q *Queries) LiveChannelWithNumber(ctx context.Context, number sql.NullInt6
 	return id, err
 }
 
+const setLiveChannelFormats = `-- name: SetLiveChannelFormats :exec
+UPDATE live_channels
+SET formats = ?1
+WHERE id = ?2
+`
+
+type SetLiveChannelFormatsParams struct {
+	Formats sql.NullString
+	ID      int64
+}
+
+// The formats a reception learned from the programme tables (plan B.23, a JSON array of the
+// contract's names); a sync keeps them.
+func (q *Queries) SetLiveChannelFormats(ctx context.Context, arg SetLiveChannelFormatsParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelFormats, arg.Formats, arg.ID)
+	return err
+}
+
 const setLiveChannelUnplayable = `-- name: SetLiveChannelUnplayable :exec
 UPDATE live_channels
 SET unplayable = ?1

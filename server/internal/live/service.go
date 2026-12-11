@@ -68,7 +68,8 @@ type options struct {
 	sandboxSlots int        // SLOUCHCAT_SANDBOX_LIVE_SLOTS: receptions in sandbox mode, all sources together
 	userAgent    string     // User-Agent of every request to a source
 	dialControl  source.DialControl
-	companion    Companion // nil: no multicast companion (companion_missing)
+	companion    Companion     // nil: no multicast companion (companion_missing)
+	compat       CompatStarter // nil: no conversion «Kompatibel»
 }
 
 // Option configures New.
@@ -142,6 +143,9 @@ type Service struct {
 	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
 	linger  time.Duration           // after the last viewer (7.2 point 3)
 	maxWarm int                     // warm channels without a viewer in total (N-10)
+	convs   map[int64]*conversion   // running conversions «Kompatibel» by channel id (5.5)
+	learned map[int64][]string      // formats learned by receptions (plan B.23), by channel id
+	maxConv int                     // conversions at the same time (plan B.24)
 
 	vmu     sync.Mutex
 	seq     uint64 // order of the fetches (the oldest of a session ends first)
@@ -153,6 +157,8 @@ type Service struct {
 
 	loopCancel context.CancelFunc
 	loopDone   chan struct{}
+	// bg are the stores the data path starts in the background (learned formats); Stop waits.
+	bg sync.WaitGroup
 }
 
 // sourceRT is the runtime part of a source: the problem its last reception ended with, and when
@@ -166,7 +172,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
+		convs: map[int64]*conversion{}, learned: map[int64][]string{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
@@ -222,6 +228,9 @@ func (s *Service) stop() {
 		rc.stop()
 		running = append(running, rc)
 	}
+	for id := range s.convs {
+		running = append(running, s.stopConversionLocked(id))
+	}
 	for _, rt := range s.chans {
 		rt.close()
 	}
@@ -229,6 +238,7 @@ func (s *Service) stop() {
 	for _, rc := range running {
 		<-rc.done
 	}
+	s.bg.Wait()
 	s.stopFlush(context.Background())
 }
 

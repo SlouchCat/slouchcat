@@ -34,6 +34,13 @@ UPDATE live_channels
 SET unplayable = @unplayable
 WHERE id = @id;
 
+-- name: SetLiveChannelFormats :exec
+-- The formats a reception learned from the programme tables (plan B.23, a JSON array of the
+-- contract's names); a sync keeps them.
+UPDATE live_channels
+SET formats = @formats
+WHERE id = @id;
+
 -- name: ListLiveSettings :many
 SELECT key, value FROM settings WHERE key LIKE 'live.%';
 

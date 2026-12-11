@@ -45,7 +45,7 @@ ORDER BY s.name, s.id;
 -- contract 1.59.0; a channel of package 1 always has a number, migration 00102). Since package 3 with
 -- what the slots of a login (5.6), keeping warm (7.2) and the viewers' list (9.3) need.
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
-       c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent, c.http_referrer,
+       c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent, c.http_referrer, c.formats,
        s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id

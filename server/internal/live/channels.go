@@ -363,6 +363,9 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	if err != nil {
 		return out, err
 	}
+	s.mu.Lock()
+	s.maxConv = out.MaxConversions // a running conversion beyond a lowered limit runs on to its end
+	s.mu.Unlock()
 	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
 	return out, nil
 }
@@ -374,7 +377,7 @@ func (s *Service) loadSettings(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
-	s.linger, s.maxWarm = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm
+	s.linger, s.maxWarm, s.maxConv = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm, set.MaxConversions
 	s.mu.Unlock()
 	return nil
 }

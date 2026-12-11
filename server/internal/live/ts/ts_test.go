@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -429,5 +430,43 @@ func TestPATOnlyFirstSection(t *testing.T) {
 	sec[n-4], sec[n-3], sec[n-2], sec[n-1] = byte(crc>>24), byte(crc>>16), byte(crc>>8), byte(crc)
 	if _, _, ok := parsePAT(sec); ok {
 		t.Fatal("a PAT with section_number 1 was taken")
+	}
+}
+
+// TestFormatsFromPMT: the formats of the program (plan B.23) follow from the stream types of its
+// PMT, AC-3 and E-AC-3 of DVB from their descriptors on private data; the picture comes first,
+// each format once, unknown streams are left out, and nothing before the PMT.
+func TestFormatsFromPMT(t *testing.T) {
+	es := func(pid uint16, typ uint8, desc ...byte) livetest.ES {
+		return livetest.ES{PID: pid, Type: typ, Desc: desc}
+	}
+	for _, tc := range []struct {
+		name    string
+		streams []livetest.ES
+		want    string
+	}{
+		{"h264 aac", []livetest.ES{es(0x100, livetest.TypeH264), es(0x101, livetest.TypeAAC)}, "h264,aac"},
+		{"sound before picture", []livetest.ES{es(0x101, livetest.TypeMP2), es(0x100, livetest.TypeMPEG2Video)}, "mpeg2,mp2"},
+		{"atsc ac3 and two mp2", []livetest.ES{es(0x100, livetest.TypeHEVC), es(0x101, livetest.TypeAC3),
+			es(0x102, livetest.TypeMP2), es(0x103, livetest.TypeMP2)}, "hevc,ac3,mp2"},
+		{"dvb ac3 and eac3", []livetest.ES{es(0x100, livetest.TypeH264), es(0x101, livetest.TypePrivate, 0x6A, 1, 0),
+			es(0x102, livetest.TypePrivate, 0x7A, 1, 0)}, "h264,ac3,eac3"},
+		{"teletext only", []livetest.ES{es(0x100, livetest.TypeH264), es(0x105, livetest.TypePrivate, 0x56, 0)}, "h264"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := livetest.NewMuxer()
+			c := NewChecker()
+			if c.Formats() != nil {
+				t.Fatal("formats before the PMT")
+			}
+			pmt := livetest.PMT{Program: 1, PCRPID: 0x100, Streams: tc.streams}
+			_, rs := run(c, append(m.PAT(livetest.Program{Number: 1, PMTPID: 0x1000}), m.PMTPackets(0x1000, pmt)...))
+			if !rs[len(rs)-1].TablesChanged {
+				t.Fatal("no table change")
+			}
+			if got := fmt.Sprint(c.Formats()); got != "["+strings.ReplaceAll(tc.want, ",", " ")+"]" {
+				t.Fatalf("formats %s, want %s", got, tc.want)
+			}
+		})
 	}
 }

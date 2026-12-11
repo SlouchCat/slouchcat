@@ -73,6 +73,15 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err := s.checkLimits(ctx, session); err != nil {
 		return ended(r, ctx, err)
 	}
+	// The form per request (11.4, plan B.23): 415 and 409 live_conversions_busy before a reception.
+	dev, has := decoders(r)
+	f, err := pickForm(dev, has, s.formatsOf(ch))
+	if err == nil && f == formCompatible {
+		err = s.convertible(ch)
+	}
+	if err != nil {
+		return ended(r, ctx, err)
+	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
 	if errors.Is(err, errSlotsBusy) {
@@ -89,6 +98,18 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
 	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
+	out := v // the original viewer holds the reception the conversion reads
+	if f == formCompatible {
+		cv, err := s.attachCompat(ctx, ch)
+		if err != nil {
+			return ended(r, ctx, err)
+		}
+		defer cv.close()
+		if err := cv.waitStart(ctx); err != nil {
+			return ended(r, ctx, model.ErrLiveNoSignal)
+		}
+		out = cv
+	}
 
 	h := w.Header()
 	h.Set("Content-Type", "video/mp2t")
@@ -96,7 +117,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	h.Set("X-Accel-Buffering", "no")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	err = v.serve(ctx, w, func(int) { s.credit(wt) })
+	err = out.serve(ctx, w, func(int) { s.credit(wt) })
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
 		// The reception's error can carry text of the other side: only through the scrubber.
 		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
@@ -220,6 +241,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
 	}
 	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
+	rc.onFormats = s.learnFormats(ch.id)
 	rc.mu.Unlock()
 	rt.problem = problemNone
 	s.sourceRTLocked(ch.sourceID).problem = problemNone
