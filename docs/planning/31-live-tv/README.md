@@ -1342,6 +1342,192 @@ Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist 
 | Sitzungen widerrufen | Passwortwechsel, Herabstufen, neues Koppeln desselben Geräts und das Entfernen eines Geräts beenden die Fernsehströme genau der widerrufenen Sitzungen sofort | Abschnitt 14 und K31-S-04; ohne das liefe der Strom bis zur Nachprüfung nach 60 s weiter |
 | Herunterfahren | Der Dienst beendet die Zuschauer, sobald der Webserver herunterfährt, und schreibt die Schauzeit | Abrufe enden nie von selbst und hielten das Herunterfahren sonst bis zur Frist auf |
 
+### 20.2 Pakete 2 bis 8: Entscheide beim Bau
+
+Die Pakete 2 bis 8 sind in einem Zug gebaut (Marcos Auftrag vom 11. Dezember 2026: alles fertig bauen, auf dev
+zeigen, CI erst nach seiner Freigabe). Auch hier hat das Konzept an Stellen nichts oder nichts Eindeutiges
+gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist gemessen. Die Punkte aus 20.1, die ein späteres
+Paket nannten, sind hier aufgelöst. Weicht der Bau von einem früheren Abschnitt ab, steht «Abweichung von …» mit
+dem, was dort stand.
+
+**Paket 2: Multicast und Freigaben**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Begleiter | Unterbefehl `slouchcat multicast` im selben Image, gestartet von `deploy/compose.multicast.yaml`. Socket `multicast.sock` im Host-Ordner `./multicast`, Rechte 0600, nur ein Gegenüber mit derselben Benutzernummer (`SO_PEERCRED`). Der Server findet ihn über `SLOUCHCAT_MULTICAST_SOCKET`; der Begleiter nimmt seine Schnittstellen aus `SLOUCHCAT_MULTICAST_INTERFACES`, leer heisst die mit der Standardroute. Je Anfrage eine JSON-Zeile, bei `join` mit dem Socket als `SCM_RIGHTS` | 8.2; die Einzelheiten stehen im Nachtrag zu ADR 0059 |
+| Tests ohne Beitritt | Kein Test tritt einer echten Gruppe bei. Die Prüfregeln des Begleiters sind Tabellentests; die Übergabe läuft über ein `socketpair` mit einem Beitreter, der einen UDP-Socket auf 127.0.0.1 öffnet | ein echter Beitritt braucht ein Hausnetz mit Multicast |
+| Schnittstelle | Der Administrator wählt sie bei der Freigabe; vorgeschlagen ist die Schnittstelle der Standardroute des Begleiters. **Abweichung von 8.3:** Dort probiert die Prüfung beim Hinzufügen jede erlaubte Schnittstelle aus und schlägt die vor, auf der Daten ankommen | jeder Probelauf wäre ein Empfang mehr; die Wahl steht wie in 8.3 in der Freigabe |
+| Genaue Freigabe | Freigegeben sind Schema, IP, Port und Pfad; bei HLS die Playlist und der Ordner ihrer Segmente (bis zum letzten `/`). Der Wähler jeder Quelle (`netguard.RefuseLocalUnless`) prüft jede Verbindung an der aufgelösten Adresse; den Pfad nimmt er aus dem Abruf. Ein Transport mit einer Freigabe im Heimnetz hält keine ruhenden Verbindungen | sonst diente eine offene Verbindung einem anderen Pfad auf demselben Gerät (K31-S-12) |
+| Nie freigebbar | Loopback, Link-local samt `169.254.169.254`, unbestimmte Adressen, IPv4 in IPv6 vereinheitlicht; dazu die Netze jeder eigenen Schnittstelle des Server-Containers, beim Start einmal gelesen | 8.4; die eigenen Netze sind das Docker-Netz samt Updater-Begleiter |
+| Adresse im Heimnetz vor der Freigabe | wird nicht abgerufen. Prüfen und Anlegen antworten mit der Art «einzelner Strom» und dem Vorschlag für das Heimnetz. Eine Senderliste auf einem Gerät im Heimnetz lädt der Administrator als Datei hoch | ein Abruf vor der Freigabe wäre genau der Zugriff, den erst die Freigabe erlaubt |
+| Prüfung nach der Freigabe | Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen Platz, damit die Verwaltung ein Fehlerbild aus 8.5 nennen kann. Im Testbetrieb entfällt das | 8.5; im Testbetrieb gibt es nichts ohne Zuschauer (5.11 Punkt 1) |
+| Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed` | 8.4, 8.5; SlouchCat ändert am Netz nichts |
+| Globale IPv6 des Heimnetzes | Der Begleiter meldet auf Anfrage die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum Heimnetz, beim Schutz wie bei «Nur im Heimnetz». Ohne Begleiter bleibt es beim Stand von 20.1 | löst den Punkt aus 20.1 |
+| Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt | der Updater bleibt unverändert; die Anleitung sagt es |
+
+**Paket 3: Verwaltung und Zappen**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Empfangsplätze | gehören einem Zugang: Host (klein, mit Port) plus Benutzer aus den Benutzerangaben der Adresse, dem Query `username` oder `user` oder dem Xtream-Benutzer. Nur im Speicher. Vorgaben: HTTP und HLS 1, Multicast 8, Xtream `max_connections` (senken ja, erhöhen nein). «Teilt Plätze mit» ist eine Spalte der Quelle; es gilt die kleinste Zahl der Quellen eines Zugangs | löst «Empfangsplätze» aus 20.1; 5.6 |
+| Abweisung wegen Limit | erkennt der Server an 429, 458, 509 und 503. Dann Sperrzeit 1 s, je weitere Abweisung doppelt, höchstens 30 s, gespeichert und je Quelle änderbar. 401 und 403 bleiben «Anmeldung abgelehnt» | 5.6 nennt keine Antworten; diese vier benutzen Anbieter für ein Limit |
+| Nachlauf | Vorgabe 60 s, einstellbar von 0 bis 300 s. Zugänge mit einem Platz haben keinen Nachlauf und kein Bereithalten (7.3). Das Halten von 2 s aus 20.1 bleibt; ein längerer Nachlauf deckt es. Im Testbetrieb beides 0 | löst «Nachlauf» aus 20.1 |
+| Einstellungen | Nachlauf, Grenze warmer Sender (Vorgabe 8), Grenze der Wandlungen und Netze des Heimnetzes liegen in der vorhandenen Tabelle `settings` (`live.*`); der Datenweg liest nur den Spiegel im Speicher | 5.9 nennt dafür keinen Ort; keine neue Tabelle |
+| Abrufe je Player | Kopf `X-Slouchcat-Player` (1 bis 64 Zeichen `[A-Za-z0-9_-]`): je Player gilt nur der jüngste Abruf, ab dem 21. Abruf in 10 s antwortet der Server 429 `live_too_many_requests`. Ohne Kopf oder mit ungültigem Wert gilt die Sitzung als ein Player. Die Grenze 4 je Sitzung aus 20.1 bleibt. Das Gerät behandelt 429 wie 5xx | löst «Abrufe je Sitzung» aus 20.1; 6.4, K31-S-07 |
+| Weg zum Sender | «Fernsehen» spielt den zuletzt auf diesem Gerät geschauten Sender, sonst den mit der kleinsten Nummer. OK oder Links öffnet die Liste über dem Bild | löst «Weg zum Sender» aus 20.1; die 2 Drucke aus 11.5 |
+| Zapp-Ruhe | 0,4 s bei Sendern eines knappen Zugangs (`scarce`: höchstens 2 Plätze), in TV-App, Handy-App und Browser fest im Code. **Abweichung von 21.6:** Dort heisst es, alle Vorgaben seien einstellbar | eine Einstellung mehr für einen Wert, den noch niemand gemessen hat |
+| Nicht abspielbare Sender | Der Grund steht beim Sender (Spalte `unplayable`), die Verwaltung zeigt ihn, Zuschauer sehen «hier nicht abspielbar». Listeneinträge mit DRM-Angaben kommen mit `drm` und ausgeschaltet. Die 60-s-Regel aus 20.1 bleibt | löst «Verschlüsselter Sender» aus 20.1; die kleinere Lesart von K31-S-14 |
+| Nummern | Die Senderliste ist nach Nummer geordnet, nicht mehr nach Name (Paket 1). Nummern sind über alle Quellen eindeutig; neue Sender bekommen die nächste freie. Eine doppelte Nummer antwortet 422 `number_taken`, mehr Bereithalten als Plätze minus eins 422 `keep_warm_exceeds_slots` | 9.3 |
+| Nachbarn | Die Android-Apps nennen sie immer (`prev`, `next` am Strom, Nachbarn in der gewählten Gruppe); der Server nimmt sie nur bei Multicast-Quellen an | 7.2, 21.6 |
+| Prüfung einer Adresse | Jede Prüfung einer `http(s)`-Adresse belegt einen Platz des Zugangs; höchstens 10 je Minute und Administrator, dann 429; jede steht mit Konto und Ursprung im Log. **Abweichung von 9.1:** Dort geht nur die Prüfung eines Stroms über einen Platz | vor dem Abruf weiss der Server nicht, ob die Adresse ein Strom ist (K31-S-03) |
+| Liste als Datei | `createLiveSourceFile` und `updateLiveSourceFile`, höchstens 50 MB. Eine Dateiquelle hat keine Adresse und keinen Abgleich; eine neue Fassung wird neu hochgeladen | 9.1, 9.2 |
+| Fehlende Sender | bleiben als «fehlt in der Quelle» stehen und werden nach 14 Tagen entfernt; eigene Angaben (Nummer, Gruppe, ein/aus, Bereithalten) überschreibt kein Abgleich | 9.3 |
+| Kennung je Listeneintrag | `http-user-agent` und `http-referrer` aus `#EXTVLCOPT` gehen beim ersten Abruf mit; der Referer folgt keiner Weiterleitung | 9.2, K31-S-01 |
+| Zähler | Generationen und Einstiege ohne IDR je Sender in der letzten Stunde, nur im Speicher; nach einem Neustart beginnen sie bei 0. «Unruhige Quelle» ab 6 Generationen je Stunde | 5.7 nennt nur «ab einer Schwelle»; die Zahl ist gewählt, nicht gemessen |
+
+**Paket 4: Formen und Browser**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Fähigkeiten des Geräts | Query `codecs` am Strom (aus `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`). Ohne `codecs` oder solange die Formate des Senders unbekannt sind: «Original», wie in Paket 1. Die Formate lernt der Server beim ersten Empfang und speichert sie (`live_channels.formats`) | 5.5 |
+| Bild ohne Decoder | 415 `live_not_playable`; der Server wandelt kein Bild (Paket 9). Fehlt nur der Ton und kann das Gerät AAC: «Kompatibel» | 11.4 |
+| Eine Kodierung, zwei Verpackungen | ffmpeg schreibt über den Muxer `tee` TS mit AAC nach `pipe:1` und fMP4 nach `pipe:3`. Das TS speist einen zweiten Empfang mit eigenem Ring; aus dem fMP4 entstehen Segmente je Bildgruppe, im Fenster die letzten sechs. Neustart höchstens dreimal je Minute, dann Problem `conversion_failed` | 5.5 |
+| Grenzen für ffmpeg | Umgebung leer, eigener leerer Arbeitsordner unter dem Cache, niedrige Priorität. Adressraum 1 GiB und 64 offene Dateien setzt `transcode` direkt nach dem Start (`unix.Prlimit`); ein Fenster von Mikrosekunden davor bleibt | Go gibt einem Kind keine Grenzen beim Start (K31-S-11) |
+| Grenze der Wandlungen | Vorgabe 4, einstellbar von 0 bis 16; darüber 409 `live_conversions_busy` | K31-N-10 «klare Meldung» |
+| Browser | holt immer HLS in der Form «Kompatibel». Zuschauer ist ein Player, solange er die Playlist in den letzten drei Zieldauern geholt hat; die Schauzeit ist die Summe der ausgelieferten Segmente. Sender mit bekanntem MPEG-2-Bild antworten 415. **Abweichung von 11.4:** Der Browser meldet keine Fähigkeiten; HEVC geht unverändert hinaus, ob der Browser es kann, zeigt erst sein Player | ein zweiter Fähigkeitsweg nur für HEVC wäre Bau für Paket 9 |
+| Nachbarn im Browser | Die Playlist nennt keine. Der Server nimmt die Sender vor und nach dem geschauten in der Liste seiner Quelle und hält ihre Wandlung bei Multicast-Quellen warm, innerhalb der Grenze. **Abweichung von 5.8:** Dort nennt das Gerät die Nachbarn | hls.js kennt keine Nachbarn; die Gruppe des Browsers ist dem Server unbekannt |
+| Browser-Endpunkte | `x-clients: [app]`. **Abweichung von 5.8:** Dort «keine (nur Web-App)» | Regel 7 verlangt für jede `scoped`-Operation eine Art; die Rechte prüft jede Anfrage |
+| e2e ohne Strom | Die Tastaturtests der Seiten laufen gegen Listen aus Dateien und Adressen mit der Endung `.example` und spielen nichts ab; die Strompfade prüfen Go-Tests. **Abweichung von 18:** Dort «gegen einen kurzen künstlichen Strom» | der e2e-Server erreicht eine Attrappe nur über 127.0.0.1, und Loopback ist nie freigebbar |
+
+**Paket 5: Xtream und HLS**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Passwort | geht nie zurück. Die Prüfung einer Xtream-Adresse liefert nur Server und Benutzer; beim Anlegen mit `asXtream` nimmt der Server das Passwort selbst aus der Adresse. `LiveXtreamState.server` zeigt den gespeicherten Server mit Pfad ohne Zugangsdaten, damit der Bearbeiten-Dialog ihn nicht verliert | K31-S-01, 10.3 |
+| Anmeldung | bei Anlegen, auf Knopf und nach einem Fehler; nach «Anmeldung fehlgeschlagen» nie von selbst. Zustand, Ablauf, `max_connections`, `active_cons` (als Hinweis in der Übersicht) und «nur HTTP» stehen an der Quelle | 10.1, 10.2 |
+| Xtream im Testbetrieb | Jeder Aufruf von `player_api.php` gilt als Anmeldung. «Hinzufügen», «Speichern» mit neuen Zugangsdaten und «Anmeldung prüfen» sind Knöpfe und melden sich auch im Testbetrieb an (über einen Platz); der Abgleich nach Zeitplan lässt Xtream aus und endet «übersprungen». Die Prüfung beim Einfügen einer Adresse fragt `player_api.php` im Testbetrieb nicht; dort führt «Xtream-Zugang eingeben» zum Ziel | 5.11 Punkt 3. Zuerst wies der Server Anlegen im Testbetrieb mit 409 `sandbox` ab; das machte die Abnahme auf dev unmöglich und ist korrigiert |
+| Xtream-Server im Heimnetz | wird abgewiesen (`local_not_allowed`); vor der ersten Anmeldung gibt es keinen Weg zur Freigabe | eine Freigabe vor der Anmeldung bräuchte den Vorschlagsweg einer einzelnen Adresse; nicht gebaut |
+| HLS-Quelle | erkennt der Server an `.m3u8` im Pfad (einzelne Adresse, Listeneintrag, Xtream-Strom). Eine Adresse, die die Prüfung «HLS» nennt, deren Pfad aber kein `.m3u8` trägt, wird als HTTP-Strom gespeichert und endet mit `not_mpegts`. **Abweichung von 9.1:** Dort entscheiden die ersten Bytes | den Befund der Prüfung zu speichern bräuchte eine Spalte; für die üblichen Adressen nicht nötig |
+| HLS-Empfang | beste Variante, Nachladen frühestens nach der halben Zieldauer, fMP4 über den zweiten ffmpeg-Aufruf (`StartLiveRepack`) zu TS. `EXT-X-KEY` gibt `encrypted_hls`, getrennter Ton `separate_audio`. Jede Adresse geht über den Transport der Quelle mit ihren Freigaben | 5.3, 9.4, K31-S-13 |
+| Abgleich nach Zeitplan | Job `live.sources.sync`, täglich zwischen 03:30 und 05:30, Zeitplan einstellbar; Listen per Adresse und Xtream-Zugänge, mit der Schutzregel aus 9.3 | 5.10 |
+
+**Paket 6: Programmdaten**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Laden | Job `live.epg.load` alle 12 h mit `ETag` und `Last-Modified`. Laden auf Knopf holt die ganze Datei | eine Zuordnung von Hand braucht Sendungen, die ein 304 nicht brächte |
+| Herkunft | eigene XMLTV-Adresse, `url-tvg` einer Liste und `xmltv.php` eines Xtream-Zugangs als abgeleitete Quellen. Eine XMLTV-Datei zum Hochladen gibt es nicht; das ist keine Abweichung, 13.1 nennt keine | 13.1 |
+| `xmltv.php` im Testbetrieb | nur auf Knopf; der Job lässt es aus. Eigene Adressen und `url-tvg` laden wie sonst. **Abweichung von 5.11 Punkt 4:** Dort laufen Programmdaten im Testbetrieb wie sonst | die Adresse trägt die Zugangsdaten des Xtream-Zugangs |
+| Fehlergrund | Ein misslungenes Laden hält seine Klasse (`LiveGuideProblem`: nicht erreichbar, Zeitüberschreitung, Heimnetz ohne Freigabe, Anmeldung, Fehlerantwort, zu gross, unvollständig, keine Programmdaten) und meldet `guide_failed` in der Übersicht. Nur im Speicher: Nach einem Neustart fehlt der Grund bis zum nächsten Laden | gebaut über den Plan hinaus, damit der Reiter «Programmdaten» sagt, was fehlt |
+| «Anderer …» | Operation `searchLiveEpgChannels` sucht in allen Kanälen der Programmquellen (Kennung und Anzeigename, ohne Gross/Klein, Satzzeichen, Leerraum), höchstens 50 Treffer | 13.3 Punkt 3; die Kandidaten der Vorschläge allein reichten nicht |
+| Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB | 11.5, 13.2 |
+| Logos | Job `live.logos.fetch` täglich und nach jedem Abgleich: nur Rasterbilder, Masse vor dem Dekodieren geprüft, über `transcode` neu als quadratisches WebP unter `<cacheDir>/images/live/<Sender>/`, versioniert über `logo_hash`. Ohne Freigaben, ohne Platz, ohne Zugangsdaten. Ist der Zwischenspeicher leer, antwortet der Abruf 404, nie mit einem Aufruf nach aussen | K31-S-05, 10.3 |
+| Jetzt und Danach in den Clients | Die Clients führen die Senderliste an Sendungsgrenzen nach; die Android-Apps höchstens einmal je 60 s mit einer Streuung von 0 bis 20 s, nie während eines Wechsels | 11.1 |
+
+**Paket 7: Pause**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Datenweg auf Android | Ein eigener Leser (eine Verbindung je Stück) schreibt in den Pause-Speicher; Media3 öffnet den Strom nicht mehr selbst, sondern spielt die Stücke über `LivePauseDataSource`. Abweisungen (409, 5xx) meldet der Leser als Ereignis | 12.1 |
+| Grenzen auf Android | 16 MB im Arbeitsspeicher, dann Dateien zu 8 MB im Cache der App; höchstens 30 min Stromzeit, die Hälfte des freien Kontingents, 500 MB bleiben frei; bei wenig Platz bis 64 MB mit «Kurze Pause: wenig Speicher»; im getakteten Netz höchstens 5 min. Reste löscht die App beim Start. **Abweichung von 12.1 und 21.6:** Die 30 min sind fest im Code, keine Einstellung | die Werte sind die des Konzepts; eine Einstellung kam im Bau nicht vor |
+| Handy | Die Pause hält nur, solange die App sichtbar ist; im Hintergrund endet der Abruf und der Speicher wird verworfen | 12.2, erste Fassung |
+| TV | Der Bildschirm bleibt in der Pause an | sonst schaltete der Fernseher während einer langen Pause ab |
+| Grenzen im Browser | hls.js lädt in der Pause weiter, bis rund 100 MB oder 60 min im Puffer liegen. Als voll gilt der Puffer, wenn er vier Segmente vor der Sendekante stehen bleibt; dann hört der Browser auf zu laden, der Server beendet den Zuschauer, «Fortsetzen» spielt das Gespeicherte und springt danach mit Hinweis zu Live. In der Pause sagt die Seite «Dieser Browser hält die Pause nur kurz.» | 12.1, 12.2, Entscheid 21.2 A |
+| Netzunterbruch im Browser | **Abweichung von 12.2:** Dort bleibt das Gespeicherte. Im Browser geht es beim Neuabruf verloren | nicht gebaut; einen eigenen Speicher im Browser hat Entscheid 21.2 (A) ausgeschlossen |
+| Hinweis Mobilfunk | **Abweichung von 12.2:** Dort sagt die Einblendung beim Pausieren, wie viel die Pause über Mobilfunk lädt. Weder Browser noch Android-Apps zeigen das; der Text `liveTv.pauseMobileData` ist da, aber ungenutzt. Die Grenze von 5 min im getakteten Netz gilt auf Android | die Bitrate eines Senders kennt kein Client, und `navigator.connection` ist im Browser unzuverlässig |
+
+**Paket 8: Übersicht, Favoriten und «Nur im Heimnetz»**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Massgebliche Adresse | Die Adresse des Geräts, wie der Server sie nach `SLOUCHCAT_TRUSTED_PROXIES` sieht. Eine Anfrage mit `X-Forwarded-For` oder `Forwarded` von einem nicht eingetragenen Gegenüber gilt als ausser Haus (Problem `untrusted_proxy`) | 8.6, K31-S-10 |
+| Vertrauter Proxy ohne Angabe des Geräts | Kommt eine Anfrage von einer eingetragenen Adresse ohne `X-Forwarded-For`, gilt das Gerät als ausser Haus (Problem `proxy_names_no_device`). `Forwarded` (RFC 7239) liest der Server nicht. Folge: Mit `SLOUCHCAT_TRUSTED_PROXIES=private` gelten Geräte, die zu Hause direkt auf den Server zugreifen, als ausser Haus und sehen die Sender «Nur im Heimnetz» nicht. Abhilfe: nur die genaue Adresse des Proxys eintragen. Marco am 11. Dezember 2026 genannt, Antwort offen | zuerst galt ein solches Gerät als zu Hause, und damit jedes Gerät hinter einem Proxy, der die Kette nicht setzt; im Zweifel gesperrt |
+| Meldung in der Übersicht | Beide Proxy-Probleme stehen eine Stunde nach der letzten solchen Anfrage, ohne Adresse und ohne Kopfzeile, und nur, wenn eine solche Anfrage einen Sender «Nur im Heimnetz» berührte | 8.6 «die Übersicht meldet es»; Regel 10 |
+| Wirkung | Ausser Haus fehlen die Sender «Nur im Heimnetz» in jeder Operation der Zuschauer: Liste (auch ihre Gruppen), Programmführer, Logo, Favoriten setzen und lösen, Strom und HLS (404 in der Reihenfolge 5.8). Ein Favorit bleibt gespeichert und erscheint zu Hause wieder | sonst verriete die Liste Sender, die der Strom verweigert |
+| Netze des Heimnetzes | Vorgabe ohne Eintrag: die privaten Bereiche, dazu Loopback und Link-local (IPv4 und IPv6), dazu die globalen IPv6-Präfixe des Begleiters. Eine eigene Liste ersetzt die Vorgabe. **Abweichung von 8.6:** Dort ist die Vorgabe «die privaten Bereiche» | Loopback und Link-local erreichen den Server nur aus dem eigenen Netz |
+| Vorgabe je Quelle | «Nur im Heimnetz» ist bei Multicast-Quellen an, bei den übrigen aus | 21.4 B |
+| Kennung | je Quelle ein freies Feld; Vorrang hat der Wert eines Listeneintrags, dann der der Quelle, sonst `Slouchcat/<Version>`. Nie leer | 10.2 |
+| Favoriten | Tabelle `live_favorites` je Profil, ohne Reihenfolge. Die Gruppe «Favoriten» steht zuerst, solange das Profil einen Stern hat. TV-App: Stern durch langes OK, ohne Hinweis am Bildschirm, dazu eine TalkBack-Aktion. Handy-App: Stern als Knopf je Zeile | 21.6; am Fernseher hat OK in der Liste schon «schauen» |
+| Tonspur | in beiden Android-Apps wählbar, nur ab zwei Spuren; in der TV-App gilt die gewählte Sprache auch für die folgenden Sender | 11.2, 21.6 |
+| Zuschauer | stehen in `getLiveStatus` mit Sender, Profil, Gerät, seit und Form; «Beenden» ruft `endLiveViewer`. Das Gerät fehlt, wenn es keinen Namen hat. `listStreams` bleibt unverändert. **Abweichung vom Bauplan B.31** (zusätzliches Feld an `listStreams`) | die Sitzung trägt nur die Gerätekennung, die Operation «Streams» bleibt wie sie ist |
+| «Sender prüfen» | wartet im Speicher auf einen freien Platz («Prüfen, sobald ein Platz frei ist»), nicht über einen Neustart | 5.6 |
+| Eintrag ohne Sender | `SessionInfo.liveTv` kennt den Ort nicht. Sind alle Sender «Nur im Heimnetz», sieht ein Gerät ausser Haus «Fernsehen» mit leerer Liste; die Clients zeigen dafür einen Leerzustand | den Eintrag nach dem Ort zu richten hiesse, jede Sitzungsabfrage nach dem Ort zu prüfen |
+
+Im Browser (Bauschritt W-10): Die Verwaltung bekommt den Reiter «Übersicht» mit dem Zustand je Quelle, den
+Plätzen («1 von 2 belegt»), den Zuschauern mit «Beenden», den bereitgehaltenen Sendern, offenen Freigaben und den
+Problemen; die Sendertabelle bekommt Suche, Filter und «Sender prüfen»; der Quellendialog «Nur im Heimnetz» und
+die Kennung; die Einstellungen die Netze des Heimnetzes. Auf `/tv` gibt es den Stern und die Gruppe «Favoriten»,
+auf der Seite «Streams» die Fernsehzuschauer, und nach «Hinzufügen» «Ersten Sender abspielen» (K31-F-53).
+<!-- W-10: nach dem Bericht der Web-Bahn prüfen -->
+
+**Vertrag**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Fassung | Der ganze Vertrag der Pakete 2 bis 8 kam zu Beginn auf einmal, Fassung 1.59.0. 1.58.0 (Paket 1) ist nie veröffentlicht; 1.59.0 trennt die Stände auf dev und die Mindestfassung der Apps. Die Nummer bestätigt der Koordinator vor dem PR | alle Bahnen bauten gegen denselben erzeugten Client; `task gen` lief an einer Stelle |
+| Noch nicht gebaute Operationen | antworteten während des Baus 501 `not_built`. Am Ende sind die Antwort, `model.ErrLiveNotBuilt` und `LiveNotBuilt` aus Server und Vertrag entfernt | kein Stub bleibt |
+| Zusätze im Bau | `searchLiveEpgChannels`, `LiveXtreamState.server`, `LiveSyncState.problem` (`LiveGuideProblem`), Problemarten `guide_failed`, `untrusted_proxy`, `proxy_names_no_device` und `unsteady`, `LiveViewer.device` optional. Alles additiv in 1.59.0 | Befunde der Web-Bahn und der Kern-Korrekturen |
+| Form gegen den Bauplan | `live_slots_busy` trägt die laufenden Sender als `channels` des Problems, nicht unter `extensions`. `listLiveAdminChannels` antwortet `{channels}`. `LiveSourceCreate.address` ist nicht Pflicht (Xtream kommt über `xtream`) | der Vertrag ist massgeblich, nicht der Text des Plans |
+| Codes | 422 `number_taken` und `keep_warm_exceeds_slots` wie im Vertrag; `setLiveChannelEpg` antwortet bei unvollständiger oder unbekannter Zuordnung 422 `invalid_value` am Feld `epgChannelId`; jedes 429 von Fernsehen heisst `live_too_many_requests`, auch das der Prüfung | der Server folgt dem Vertrag; wo der Vertragstext falsch war, ist der Text korrigiert |
+| Migrationen | 00102 (Umbau von `live_sources` und `live_channels`, vorhandene Sender bekommen Nummern nach Name), 00103 Freigaben, 00104 Programmdaten, 00105 Favoriten. Eingefrorener Stand `fernsehen-1.sql` bei 00101 | Regel 5; der Umbau ist an einem Stand geprüft, wie dev ihn hat |
+
+**Testbetrieb**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Plätze | Jeder Abruf einer `http(s)`-Adresse belegt vorher einen Platz aus `SLOUCHCAT_SANDBOX_LIVE_SLOTS`: Strom, Prüfung, Laden einer Liste, jeder Xtream-Aufruf; ohne Platz 409 `sandbox`, auch für die Playlist des Browsers. **Abweichung von 5.11 Punkt 4:** Dort laufen Listen wie sonst. Ohne Plätze lädt eine Testinstanz keine Liste von einer Adresse; hochgeladene Listen gehen immer | vor dem Abruf ist nicht zu erkennen, ob die Adresse eine Liste oder ein Strom ist |
+| Multicast | belegt keinen Platz; ein Multicast-Sender läuft aber nur mit Zuschauer. Der Begleiter-Client steht in `sites.txt` als `inside`, nicht als `reads` wie im Bauplan | der Beitritt geschieht im Begleiter derselben Installation; durch den Socket geht nichts nach aussen |
+| Nichts ohne Zuschauer | kein Bereithalten, kein Nachlauf, keine Nachbarn, keine Prüfung nach einer Freigabe; ein Empfang endet mit seinem letzten Abruf | 5.11 Punkt 1 |
+| Stellen | Neue Stellen der Art `live` und `file` stehen in `sites.txt` mit ihren Tests (`TestSandboxLiveXtreamOnlyByHand`, `TestSandboxLiveGuideXtreamByHand`, `TestSandboxLiveProbeNeedsSlot`, `TestSandboxLiveBrowser`, `TestSandboxLiveNoRejoinWait`); Nachtrag zu ADR 0057 | Regel 13 |
+
+**Sicherheit**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Schlüssel im Log | neu `listurl`, `guideurl`, `logourl`, `playlisturl`, `segmenturl` in der Schwärzung (Regel 10) | diese Adressen tragen Zugangsdaten oder fremde Token |
+| Zuschauer wählen Sender | nie Adressen; jede Verbindung (Strom, Liste, Programmdaten, Xtream, Logo, Playlist, Segment, Weiterleitung) geht über `netguard`, geprüft an der aufgelösten Adresse | K31-S-02, K31-S-03 |
+| ffmpeg | öffnet keine Adresse (`-protocol_whitelist pipe`), bekommt keine Umgebung; beide Aufrufe stehen in `transcode` (Regel 3) | K31-S-11 |
+| Begleiter | nicht root, nicht privilegiert, keine Capabilities, nur lesbares Dateisystem, nur `./multicast` eingehängt, keine Schlüssel des Servers in der Umgebung; prüft Gruppe, Port, Schnittstelle und die Zahl der Beitritte selbst (höchstens 60 je Minute) | 8.2, K31-S-08 |
+| Vertrauter Proxy | siehe Paket 8: ohne `X-Forwarded-For` ausser Haus, `Forwarded` nicht gelesen | im Zweifel gesperrt (K31-S-10) |
+
+**Nicht gebaut**
+
+Für die Pakete 2 bis 8 nennen Konzept oder Bauplan diese Dinge, im Code fehlen sie:
+
+- Die Probe jeder erlaubten Schnittstelle bei Multicast (8.3); die Schnittstelle wählt der Administrator.
+- Der Rückfall aus R-15 (der Begleiter reicht die Daten selbst durch).
+- Ein Freigabeweg für einen Xtream-Server im Heimnetz.
+- Die Erkennung einer HLS-Quelle ohne `.m3u8` im Pfad.
+- Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (12.2), in allen drei Clients.
+- Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (12.2).
+- Die Einstellung der Pause-Grenze (30 min) und der Zapp-Ruhe (0,4 s); beide stehen fest im Code.
+- Ein Eintrag «Fernsehen», der den Ort des Geräts kennt (`SessionInfo.liveTv`).
+
+**Nicht geprüft**
+
+Alles hier lief nur in kurzen automatischen Tests gegen Attrappen: nachgestellte Anbieter, Listen, Programmdaten,
+Xtream-Antworten und HLS-Playlists aus `httptest`, künstliche TS-Pakete, eine Uhr-Attrappe. Nie gelaufen ist:
+
+- kein Gerät, kein Emulator, kein echter Strom im Browser; die Wiedergabe über `LivePauseDataSource` lief nie in
+  einem echten ExoPlayer, die Pause im Browser nur mit einer Attrappe statt hls.js;
+- kein echter Anbieter, keine echte XMLTV-Datei, kein echter Xtream-Zugang, kein echter Reverse Proxy;
+- keine echte Multicast-Gruppe, kein echter Begleiter-Container und kein Image-Bau mit dem Begleiter; die
+  Übergabe des Sockets in Docker in einem LXC-Container (19.3 Nr. 9, R-15) ist ungeprüft;
+- kein echtes ffmpeg im Pfad des Dienstes für die Form «Kompatibel», das Umpacken von HLS und die Logos: Die Tests
+  von `transcode` rufen ffmpeg mit einem künstlichen Strom aus `lavfi`, der Dienst selbst lief nur mit
+  Attrappen-Wandlern;
+- Firefox und Safari: Die e2e-Tests der Seiten liefen nur mit Chromium (`task e2e:quick`); dazu das iPhone;
+- die Befehle der Installationsanleitung (sysctl-Schreibweise, Pfade der Bridge, Unbound, «Advanced» im Nginx
+  Proxy Manager);
+- keine unabhängige Durchsicht, kein `task ci`, keine CI auf GitHub.
+
+Für keine Zahl gibt es einen Messwert. Unbelegt sind unter anderem: der Puffer von rund 100 MB im Browser und
+seine «anderthalb Minuten» bei 8 Mbit/s, «unruhig» ab 6 Generationen je Stunde, die Zapp-Ruhe von 0,4 s bei
+knappen Zugängen, Nachlauf 60 s, 8 warme Sender, 4 Wandlungen, die 0,3 bis 0,8 s bis zu den ersten Segmenten der
+Wandlung, das Fenster von sechs Segmenten, die Grenzen für ffmpeg (1 GiB, 64 Dateien), die Werte des
+Pause-Speichers (16 MB, 8 MB, 30 min, 500 MB, 64 MB, 5 min), die Sperrzeit von 1 bis 30 s, 20 Abrufe in 10 s und
+alle Ziele aus 17.1.
+
 ## 21. Offene Entscheidungen
 
 Fünf Entscheide brauchten Marcos Wort. **Marco hat am 10. Dezember 2026 alle fünf wie empfohlen entschieden**
