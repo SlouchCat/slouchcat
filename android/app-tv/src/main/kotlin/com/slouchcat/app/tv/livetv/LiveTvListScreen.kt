@@ -220,6 +220,7 @@ fun ChannelListPanel(
                 itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
                     val number = stringResource(R.string.liveTv_number, channel.number)
                     val star = stringResource(if (channel.favorite) R.string.liveTv_removeFavorite else R.string.liveTv_addFavorite)
+                    val requester = remember(channel.id) { rows.getOrPut(channel.id) { FocusRequester() } }
                     TvMenuItem(
                         channel.name,
                         onClick = {
@@ -244,7 +245,7 @@ fun ChannelListPanel(
                                 customActions = listOf(CustomAccessibilityAction(star) { events.onFavorite(channel.id); true })
                             }
                             .testTag(LiveTvListKeys.row(channel.id))
-                            .focusRequester(rows.getOrPut(channel.id) { FocusRequester() })
+                            .focusRequester(requester)
                             .onFocusChanged { if (it.isFocused) focused = index },
                     )
                 }
