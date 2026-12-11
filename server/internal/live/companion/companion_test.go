@@ -42,6 +42,14 @@ func (f *fakeJoiner) join(j Join) (*os.File, error) {
 
 func (f *fakeJoiner) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.joins) }
 
+// first returns the first join and the address of its socket. The joiner runs in the goroutine
+// that serves the connection, so the test reads its record under the lock.
+func (f *fakeJoiner) first() (Join, netip.AddrPort) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.joins[0], f.addrs[0]
+}
+
 func newTestCompanion(t *testing.T) (*Companion, *fakeJoiner) {
 	t.Helper()
 	fj := &fakeJoiner{}
@@ -141,10 +149,11 @@ func TestCompanionHandsSocket(t *testing.T) {
 	}
 	defer func() { _ = pc.Close() }()
 	want.Interface = "eth0" // the default
-	if fj.joins[0] != want {
-		t.Errorf("joined %+v, want %+v", fj.joins[0], want)
+	joined, addr := fj.first()
+	if joined != want {
+		t.Errorf("joined %+v, want %+v", joined, want)
 	}
-	sender, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(fj.addrs[0]))
+	sender, err := net.DialUDP("udp4", nil, net.UDPAddrFromAddrPort(addr))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,8 +195,11 @@ func TestCompanionForeignUID(t *testing.T) {
 
 func TestCompanionRateLimit(t *testing.T) {
 	c, fj := newTestCompanion(t)
+	// The companion reads the clock in the goroutine that serves the connection.
+	var clock sync.Mutex
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
-	c.now = func() time.Time { return now }
+	c.now = func() time.Time { clock.Lock(); defer clock.Unlock(); return now }
+	advance := func(d time.Duration) { clock.Lock(); defer clock.Unlock(); now = now.Add(d) }
 	client := pairClient(t, c)
 	join := func() error {
 		f, err := client.Join(context.Background(), j("239.192.0.1", 5000, "eth0"))
@@ -200,13 +212,13 @@ func TestCompanionRateLimit(t *testing.T) {
 		if err := join(); err != nil {
 			t.Fatalf("join %d: %v", i, err)
 		}
-		now = now.Add(500 * time.Millisecond)
+		advance(500 * time.Millisecond)
 	}
 	var re *RefusedError
 	if err := join(); !errors.As(err, &re) || re.Code != CodeRate {
 		t.Fatalf("join 61: %v, want refused rate", err)
 	}
-	now = now.Add(31 * time.Second) // the first join is a minute old
+	advance(31 * time.Second) // the first join is a minute old
 	if err := join(); err != nil {
 		t.Fatalf("join after a minute: %v", err)
 	}
