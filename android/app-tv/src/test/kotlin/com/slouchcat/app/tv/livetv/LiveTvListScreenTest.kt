@@ -2,6 +2,7 @@ package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -27,6 +28,8 @@ import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.player.LiveAudioTrack
+import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
@@ -40,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -88,7 +92,12 @@ class LiveTvListScreenTest {
         codecs = { _, _ -> null },
         last = { last },
         background = EmptyCoroutineContext,
+        favorites = { LiveFavorites { id, on -> starred += id to on; starAnswer } },
     )
+
+    /** What `putLiveFavorite` and `deleteLiveFavorite` were asked, and their answer. */
+    private val starred = mutableListOf<Pair<Long, Boolean>>()
+    private var starAnswer: ApiResult<Unit> = ApiResult.Ok(Unit)
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
@@ -113,6 +122,8 @@ class LiveTvListScreenTest {
     private fun panel() = compose.onAllNodes(hasTestTag(LiveTvListKeys.PANEL)).fetchSemanticsNodes()
 
     private val inPanel = hasAnyAncestor(hasTestTag(LiveTvListKeys.PANEL))
+
+    private val isAudioTrack = SemanticsMatcher("a sound track of the menu") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("livetv-audio-") == true }
 
     private val isGroup = SemanticsMatcher("a group of the list") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("livetv-group-") == true }
 
@@ -326,6 +337,146 @@ class LiveTvListScreenTest {
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
         assertTrue(player.released)
+    }
+
+    /** OK held on the focused line: the system repeats the key, the first repeat is the long press. */
+    private fun holdOk() {
+        compose.onRoot().performKeyInput {
+            keyDown(Key.DirectionCenter)
+            advanceEventTime(HOLD_MS)
+            keyUp(Key.DirectionCenter)
+        }
+        remote.settle()
+    }
+
+    private fun star(id: Long) = compose.onAllNodes(hasTestTag(LiveTvListKeys.star(id)), useUnmergedTree = true).fetchSemanticsNodes()
+
+    private fun actions(id: Long) = compose.onNode(hasTestTag(LiveTvListKeys.row(id))).fetchSemanticsNode()
+        .config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+
+    @Test
+    fun okHeldSetsTheStarAndTheGroupFavoritesShowsIt() {
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        remote.assertFocused("ZDF")
+        // Without a star there is no «Favoriten»; a screen reader offers the star as an action.
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvListKeys.group(LiveTvGroup.Favorites))).fetchSemanticsNodes().isEmpty())
+        assertEquals(listOf(s(R.string.liveTv_addFavorite)), actions(5))
+        holdOk()
+        idle(FRAME)
+        // The star shows at once, the long press watched nothing and the list stays open.
+        assertEquals(listOf(5L to true), starred)
+        assertTrue(star(5).isNotEmpty())
+        assertEquals(listOf(s(R.string.liveTv_removeFavorite)), actions(5))
+        assertEquals(listOf(3L), asked())
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("ZDF")
+        // «Favoriten» comes first in the group row (11.5): Left to «Alle», Left again.
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_all))
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_favorites))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(compose.onAllNodes(hasText("Das Erste") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        remote.down()
+        remote.assertFocused("ZDF")
+        // Held again: the star goes, the group stays chosen and says how to fill it.
+        holdOk()
+        idle(FRAME)
+        assertEquals(listOf(5L to true, 5L to false), starred)
+        pages.waitFor(s(R.string.liveTv_noFavorites))
+        assertTrue(star(5).isEmpty())
+    }
+
+    @Test
+    fun aRefusedStarGoesBackWithAMessage() {
+        starAnswer = ApiResult.NotFound
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        holdOk()
+        idle(FRAME)
+        assertEquals(listOf(3L to true), starred)
+        pages.waitFor(s(R.string.errors_code_unknown))
+        assertTrue(star(3).isEmpty())
+        assertEquals(listOf(s(R.string.liveTv_addFavorite)), actions(3))
+    }
+
+    private fun language(code: String) = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+
+    @Test
+    fun theSoundTrackIsChosenInThePlayersMenu() {
+        player.audio.value = listOf(LiveAudioTrack("de", null, 2, selected = true), LiveAudioTrack("en", null, 6), LiveAudioTrack(null, null, 2))
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        // «Tonspur» above the groups, reached with the arrows like every control of the list.
+        walkList()
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and inPanel).fetchSemanticsNodes().forEach { node ->
+            assertTrue("unlabelled control", label(node).isNotBlank())
+        }
+        remote.left()
+        remote.up()
+        remote.assertFocused(s(R.string.liveTv_audioTrack))
+        remote.ok()
+        idle(FRAME)
+        // The menu of the player: the track that plays has the focus; a track without language has its number.
+        remote.assertFocused(language("de"))
+        pages.waitFor(s(R.string.liveTv_audioTrackNumber, "3"))
+        remote.assertEveryControlReachable(isAudioTrack)
+        remote.down()
+        remote.assertFocused(language("en"))
+        remote.ok()
+        idle(FRAME)
+        assertEquals(listOf(1), player.audioChoices)
+        // The choice closes the menu, the list is there again; nothing was asked for.
+        assertTrue(panel().isNotEmpty())
+        assertEquals(1, player.opens.size)
+        remote.back()
+        assertTrue(panel().isEmpty())
+        // The audio key of the remote opens the menu in full screen; Back closes it, the picture stays.
+        remote.press(Key.MediaAudioTrack)
+        idle(FRAME)
+        remote.assertFocused(language("en"))
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvKeys.audio(0))).fetchSemanticsNodes().isEmpty())
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun theStarAndTheSoundTrackHoldAtASecondWidth() {
+        player.audio.value = listOf(LiveAudioTrack("de", null, 2, selected = true), LiveAudioTrack("fr", null, 2))
+        channels = channels.map { if (it.id == 9L) it.copy(favorite = true) else it }
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(star(9).isNotEmpty())
+        walkList()
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and inPanel).fetchSemanticsNodes().forEach { node ->
+            assertTrue("unlabelled control", label(node).isNotBlank())
+        }
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_all))
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_favorites))
+        remote.up()
+        remote.assertFocused(s(R.string.liveTv_audioTrack))
+        remote.back()
+        assertTrue(panel().isEmpty())
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.slouchcat.core.player.testing
 
 import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LivePauseInfo
 import com.slouchcat.core.player.LivePauseLimits
 import com.slouchcat.core.player.LiveTvEvent
@@ -8,13 +9,15 @@ import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.LiveTvSignal
 import com.slouchcat.core.player.PlayerEngine
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * A live TV player without Media3: it records every request and speed; a test says what happens
  * ([picture], [stall], [end], [fail]) and sets the buffer ([aheadMs]) and a fixed speed. Like
  * [com.slouchcat.core.player.LiveTvEngine] it numbers its requests; after [stop] its events belong
  * to no request. Its pause store is a value: [behindMs] and [pauseInfo] as the test sets them;
- * [full], [drained] and [receiving] say what the store did.
+ * [full], [drained] and [receiving] say what the store did. Its sound tracks are [audio] as the
+ * test sets them; [selectAudio] records the choice and marks it.
  */
 class FakeLiveTvPlayer : LiveTvPlayer {
     val signals = MutableSharedFlow<LiveTvSignal>(extraBufferCapacity = 64)
@@ -111,6 +114,16 @@ class FakeLiveTvPlayer : LiveTvPlayer {
 
     override fun setSpeed(speed: Float) {
         speeds += speed
+    }
+
+    override val audio = MutableStateFlow<List<LiveAudioTrack>>(emptyList())
+
+    /** Every sound track chosen, by its index. */
+    val audioChoices = mutableListOf<Int>()
+
+    override fun selectAudio(index: Int) {
+        audioChoices += index
+        audio.value = audio.value.mapIndexed { n, track -> track.copy(selected = n == index) }
     }
 
     override fun stop() {

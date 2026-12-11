@@ -369,6 +369,24 @@ class LiveTvScreenTest {
     }
 
     @Test
+    fun aShortPauseSaysItWhilePaused() {
+        // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
+        player.pauseInfo = player.pauseInfo.copy(short = true)
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        assertTrue(!shows(s(R.string.liveTv_pauseLowSpace)))
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_pauseLowSpace))
+        // Played on behind live: no longer paused, the hint goes.
+        remote.press(Key.MediaPlay)
+        idle(FRAME)
+        assertTrue(!shows(s(R.string.liveTv_pauseLowSpace)))
+    }
+
+    @Test
     fun aFullPauseStoreSaysSoAndAfterItsKeptPartTheChannelIsLiveAgain() {
         open()
         openTv()

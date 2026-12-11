@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
+import com.slouchcat.app.tv.player.languageName
 import com.slouchcat.app.tv.player.timecode
 import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.TvBadge
@@ -47,10 +48,13 @@ import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvIcon
+import com.slouchcat.app.tv.ui.TvMenuItem
+import com.slouchcat.app.tv.ui.TvSideMenu
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
@@ -80,8 +84,14 @@ interface LiveTvEvents {
     /** OK during a direct entry; `false`: none is open. */
     fun onConfirm(): Boolean
 
-    /** The group of the list; `null`: «Alle». */
-    fun onGroup(name: String?)
+    /** The group of the list. */
+    fun onGroup(choice: LiveTvGroup)
+
+    /** The star of a channel: set or taken away (K31-F-52). */
+    fun onFavorite(channelId: Long)
+
+    /** A sound track of the stream, by its place in [LiveTvUi.audio] (21.6). */
+    fun onAudio(index: Int)
 
     /** Play/Pause in full screen: pause, or play on behind live (12). */
     fun onPlayPause()
@@ -91,6 +101,9 @@ interface LiveTvEvents {
 
     /** Guide, or Right and Info in the list: the programme guide at [channelId] (11.5). */
     fun onGuide(channelId: Long?)
+
+    /** The channel list opened or closed over the picture (now and next follow while it shows, 11.1). */
+    fun onListShown(shown: Boolean) = Unit
 }
 
 /** Test tags of the live TV screen. */
@@ -98,6 +111,9 @@ object LiveTvKeys {
     const val PICTURE = "livetv-picture"
     const val OVERLAY = "livetv-overlay"
     const val DIGITS = "livetv-digits"
+
+    /** A line of the menu of the sound tracks. */
+    fun audio(index: Int) = "livetv-audio-$index"
 }
 
 /**
@@ -128,8 +144,9 @@ fun LiveTvScreen(
     val ready = ui.list is ChannelList.Ready
     val message = message(ui)
     var listOpen by remember { mutableStateOf(false) }
+    var audioOpen by remember { mutableStateOf(false) }
     val guideOpen = ready && guide.state != GuideState.Closed
-    val zapping = ready && !listOpen && !guideOpen && message?.zaps != false
+    val zapping = ready && !listOpen && !guideOpen && !audioOpen && message?.zaps != false
     // OK in the guide watches the channel in full screen, also when the guide came from the list.
     val inGuide = remember(guideEvents) {
         object : LiveTvGuideEvents by guideEvents {
@@ -139,18 +156,23 @@ fun LiveTvScreen(
             }
         }
     }
+    LaunchedEffect(listOpen) { events.onListShown(listOpen) }
     Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, clock, logo, listOpen || guideOpen, onList = { listOpen = true }, events = events)
+            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, events = events)
         }
         if (message != null && !guideOpen) Message(message, ui, events)
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.TopEnd)) }
         // The list stays open under the guide: Back in the guide leads to it again.
-        if (ready && listOpen && !guideOpen) ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onClose = { listOpen = false })
+        if (ready && listOpen && !guideOpen && !audioOpen) {
+            ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false })
+        }
         if (guideOpen) LiveTvGuide(guide, logo, inGuide)
+        // The list stays open under the menu as under the guide: Back in the menu leads to it again.
+        if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }
 }
 
@@ -175,7 +197,7 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
 
 /** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, events: LiveTvEvents) {
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, events: LiveTvEvents) {
     val live = ui.live
     val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
@@ -230,6 +252,11 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                         events.onGuide(channel.id)
                         true
                     }
+                    // The audio key of a remote: the menu of the sound tracks (21.6).
+                    Key.MediaAudioTrack -> {
+                        if (ui.audio.size > 1) onAudio()
+                        true
+                    }
                     else -> false
                 }
             }
@@ -279,10 +306,52 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
     }
 }
 
+/**
+ * «Tonspur» (21.6): the sound tracks of the stream in the player's side menu, the one that plays
+ * marked and focused. A choice closes the menu; Back closes it as well.
+ */
+@Composable
+private fun AudioMenu(tracks: List<LiveAudioTrack>, events: LiveTvEvents, onClose: () -> Unit) {
+    val first = remember { FocusRequester() }
+    val names = audioNames(tracks)
+    TvSideMenu(stringResource(R.string.liveTv_audioTrack), onDismiss = onClose, initialFocus = first) {
+        Column(verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
+            val chosen = tracks.indexOfFirst { it.selected }.coerceAtLeast(0)
+            tracks.forEachIndexed { n, track ->
+                TvMenuItem(
+                    names[n],
+                    onClick = {
+                        onClose()
+                        events.onAudio(n)
+                    },
+                    selected = track.selected,
+                    modifier = Modifier.testTag(LiveTvKeys.audio(n)).then(if (n == chosen) Modifier.focusRequester(first) else Modifier),
+                )
+            }
+        }
+    }
+    // A new request without a choice (the stream ended): nothing left to choose.
+    LaunchedEffect(tracks.size) { if (tracks.size < 2) onClose() }
+}
+
+/**
+ * The names of the sound tracks: the language where the stream names it, else its title, else
+ * «Tonspur 2»; two tracks of one name get their number as well.
+ */
+@Composable
+private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
+    val numbered = tracks.indices.map { stringResource(R.string.liveTv_audioTrackNumber, (it + 1).toString()) }
+    val names = tracks.mapIndexed { n, track -> languageName(track.language) ?: track.label?.takeIf { it.isNotBlank() } ?: numbered[n] }
+    val separator = stringResource(R.string.format_separator)
+    return names.mapIndexed { n, name -> if (name != numbered[n] && names.count { it == name } > 1) name + separator + numbered[n] else name }
+}
+
 /** «Pausiert» and «Pause-Speicher voll» in the overlay (11.5, 12.2). */
 @Composable
 private fun PauseBadges(live: LiveTvState) {
     if (live.paused) TvBadge(stringResource(R.string.liveTv_paused))
+    // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
+    if (live.paused && live.pause?.short == true) TvBadge(stringResource(R.string.liveTv_pauseLowSpace), tone = BadgeTone.Warn)
     if (live.pauseFull) TvBadge(stringResource(R.string.liveTv_pauseBufferFull), tone = BadgeTone.Warn)
 }
 

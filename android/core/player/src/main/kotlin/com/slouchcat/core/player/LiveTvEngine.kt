@@ -12,8 +12,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
@@ -34,7 +37,10 @@ import androidx.media3.extractor.ts.TsExtractor
 import com.slouchcat.core.api.SlouchcatApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -95,6 +101,15 @@ interface LiveTvPlayer {
 
     fun setSpeed(speed: Float)
 
+    /** The sound tracks the stream carries, in its order (21.6: the choice of the audio track). */
+    val audio: StateFlow<List<LiveAudioTrack>>
+
+    /**
+     * Plays the sound track at [index] of [audio]. Its language stays the wish of this player, so
+     * the same language plays again after a new request or on the next channel where it exists.
+     */
+    fun selectAudio(index: Int)
+
     /** Ends the request and discards the pause store; the player stays usable for the next [open]. */
     fun stop()
 
@@ -106,6 +121,14 @@ interface LiveTvPlayer {
 
     fun release()
 }
+
+/** A sound track of the stream: its language as Media3 read it (`deu` becomes `de`), its title, channels. */
+data class LiveAudioTrack(
+    val language: String?,
+    val label: String?,
+    val channels: Int = 0,
+    val selected: Boolean = false,
+)
 
 /** One [LiveTvEvent] of the request numbered [load]. */
 data class LiveTvSignal(val load: Long, val event: LiveTvEvent)
@@ -181,6 +204,10 @@ class LiveTvEngine(
     override var speedFixed: Boolean = false
         private set
 
+    private val tracks = MutableStateFlow<List<LiveAudioTrack>>(emptyList())
+    override val audio: StateFlow<List<LiveAudioTrack>> = tracks.asStateFlow()
+    private var lastTracks: Tracks = Tracks.EMPTY
+
     private val main = Handler(Looper.getMainLooper())
     private val reader = LivePauseReader(liveHttp(http), store)
     private var connection: LiveConnection? = null
@@ -201,6 +228,14 @@ class LiveTvEngine(
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     emit(LiveTvEvent.FirstFrame)
+                }
+
+                override fun onTracksChanged(tracks: Tracks) {
+                    lastTracks = tracks
+                    this@LiveTvEngine.tracks.value = audioGroups(tracks).map { group ->
+                        val format = group.getTrackFormat(0)
+                        LiveAudioTrack(format.language, format.label, format.channelCount.takeIf { it != Format.NO_VALUE } ?: 0, group.isSelected)
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -304,12 +339,24 @@ class LiveTvEngine(
         player.playbackParameters = PlaybackParameters(speed)
     }
 
+    override fun selectAudio(index: Int) {
+        val group = audioGroups(lastTracks).getOrNull(index) ?: return
+        val language = group.getTrackFormat(0).language
+        val params = player.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+        if (language != null) params.setPreferredAudioLanguage(language)
+        player.trackSelectionParameters = params.build()
+    }
+
+    private fun audioGroups(tracks: Tracks): List<Tracks.Group> = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+
     override fun stop() {
         cancelConnection()
         current = PlayerEngine.NO_LOAD
         player.stop()
         player.clearMediaItems()
         store.reset()
+        lastTracks = Tracks.EMPTY
+        tracks.value = emptyList()
     }
 
     override fun background() {

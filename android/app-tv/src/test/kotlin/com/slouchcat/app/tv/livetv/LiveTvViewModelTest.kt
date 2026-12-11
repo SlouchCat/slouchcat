@@ -4,11 +4,15 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.player.LiveAudioTrack
+import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +25,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * «Fernsehen» (concept 31, packages 1 and 3): the request only while the app is in front; the
@@ -32,6 +38,17 @@ class LiveTvViewModelTest {
     private val player = FakeLiveTvPlayer()
     private val answer = CompletableDeferred<ApiResult<LiveChannelList>>()
     private val remembered = MemoryLastChannel()
+
+    /** The answers of `putLiveFavorite` and `deleteLiveFavorite`, and what was asked. */
+    private var starAnswer: ApiResult<Unit> = ApiResult.Ok(Unit)
+    private val starred = mutableListOf<Pair<Long, Boolean>>()
+    private val starGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+    private var gate = starGate
+    private val stars = LiveFavorites { id, on ->
+        starred += id to on
+        gate.await()
+        starAnswer
+    }
 
     private class MemoryLastChannel(var id: Long? = null) : LastLiveChannel {
         val written = mutableListOf<Long>()
@@ -59,6 +76,7 @@ class LiveTvViewModelTest {
         clock = { testScheduler.currentTime },
         codecs = { "h264,aac" },
         last = remembered,
+        favorites = stars,
     ).also { runCurrent() }
 
     private fun channels(vararg list: LiveChannel = arrayOf(channel(3, "Das Erste", 1))) =
@@ -147,7 +165,7 @@ class LiveTvViewModelTest {
         answer.complete(channels(*news))
         assertEquals(9L, vm().ui.value.live.channelId)
         remembered.id = 42
-        val again = LiveTvViewModel({ channels(*news) }, FakeLiveTvPlayer(), { "https://server.test/$it" }, SessionEvents(), { 0L }, { testScheduler.currentTime }, last = remembered)
+        val again = LiveTvViewModel({ channels(*news) }, FakeLiveTvPlayer(), { "https://server.test/$it" }, SessionEvents(), { 0L }, { testScheduler.currentTime }, last = remembered, favorites = stars)
         runCurrent()
         assertEquals(3L, again.ui.value.live.channelId)
     }
@@ -156,7 +174,7 @@ class LiveTvViewModelTest {
     fun theChosenGroupIsTheRingOfUpAndDown() = runTest(dispatcher) {
         answer.complete(channels(*news))
         val vm = vm()
-        vm.chooseGroup("News")
+        vm.chooseGroup(LiveTvGroup.Named("News"))
         vm.play(7)
         runCurrent()
         assertEquals("https://server.test/api/v1/live/channels/7/stream?prev=9&next=9&codecs=h264%2Caac", player.opens.last())
@@ -167,7 +185,7 @@ class LiveTvViewModelTest {
         runCurrent()
         assertEquals(7L, vm.ui.value.live.channelId)
         assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
-        vm.chooseGroup(null)
+        vm.chooseGroup(LiveTvGroup.All)
         vm.step(+1, repeat = false)
         runCurrent()
         assertEquals(9L, vm.ui.value.live.channelId)
@@ -185,5 +203,125 @@ class LiveTvViewModelTest {
         vm.onForeground()
         runCurrent()
         assertEquals(5L, vm.ui.value.live.channelId)
+    }
+
+    @Test
+    fun nowAndNextFollowTheBoundaryBesideThePicture() = runTest(dispatcher) {
+        // 11.1: «Danach» of n-tv becomes «Jetzt» at 20:00; the list loads again, the channel, the group and the request stay.
+        val base = Instant.parse("2026-12-11T19:55:00Z")
+        fun brief(title: String, from: Long, to: Long) = LiveProgrammeBrief(title, base.plusSeconds(from * 60).atOffset(ZoneOffset.UTC), base.plusSeconds(to * 60).atOffset(ZoneOffset.UTC))
+        val before = news.map { if (it.id == 7L) it.copy(now = brief("Nachrichten", -25, 5), next = brief("Reportage", 5, 35)) else it }
+        val after = news.map { if (it.id == 7L) it.copy(now = brief("Reportage", 5, 35), next = brief("Börse", 35, 40)) else it }
+        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(channels(*before.toTypedArray()), channels(*after.toTypedArray()), ApiResult.Offline))
+        val vm = LiveTvViewModel(
+            channels = { answers.removeFirst() },
+            player = player,
+            streamUrl = { id -> "https://server.test/api/v1/live/channels/$id/stream" },
+            sessionEvents = SessionEvents(),
+            epoch = { 0L },
+            clock = { testScheduler.currentTime },
+            last = remembered,
+            wallClock = { base.plusMillis(testScheduler.currentTime) },
+            favorites = stars,
+        )
+        runCurrent()
+        vm.chooseGroup(LiveTvGroup.Named("News"))
+        vm.play(7)
+        runCurrent()
+        player.picture()
+        runCurrent()
+        val calls = player.calls.toList()
+        advanceTimeBy(6 * 60_000L)
+        runCurrent()
+        assertEquals(1, answers.size)
+        assertEquals("Reportage", vm.ui.value.channel?.now?.title)
+        assertEquals(7L, vm.ui.value.live.channelId)
+        assertEquals(LiveTvGroup.Named("News"), vm.ui.value.group)
+        assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
+        assertEquals(calls, player.calls)
+        // The next boundary (20:30) fails: what is shown stays.
+        advanceTimeBy(31 * 60_000L)
+        runCurrent()
+        assertEquals(0, answers.size)
+        assertEquals("Börse", vm.ui.value.channel?.next?.title)
+        assertTrue(vm.ui.value.list is ChannelList.Ready)
+        assertEquals(calls, player.calls)
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
+    fun aStarShowsAtOnceAndTheGroupFavoritesFollowsIt() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        // Without a star there is no «Favoriten» (B.30).
+        assertEquals(listOf(LiveTvGroup.All, LiveTvGroup.Named("Haupt"), LiveTvGroup.Named("News")), vm.ui.value.groups)
+        gate = CompletableDeferred()
+        vm.toggleFavorite(9)
+        runCurrent()
+        // Before the server answers.
+        assertTrue(vm.ui.value.shown.single { it.id == 9L }.favorite)
+        assertEquals(LiveTvGroup.Favorites, vm.ui.value.groups.first())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(9L to true), starred)
+        vm.chooseGroup(LiveTvGroup.Favorites)
+        runCurrent()
+        assertEquals(listOf(9L), vm.ui.value.shown.map { it.id })
+        // The ring of up and down is the favourites: one channel, it stays.
+        vm.play(9)
+        runCurrent()
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+        // The last star goes: the group stays chosen and is empty.
+        vm.toggleFavorite(9)
+        runCurrent()
+        assertEquals(listOf(9L to true, 9L to false), starred)
+        assertTrue(vm.ui.value.shown.isEmpty())
+        assertEquals(LiveTvGroup.Favorites, vm.ui.value.groups.first())
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
+    fun aRefusedStarGoesBackWithAMessage() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        val messages = mutableListOf<LiveTvMessage>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        starAnswer = ApiResult.NotFound
+        gate = CompletableDeferred()
+        vm.toggleFavorite(5)
+        runCurrent()
+        assertTrue(vm.ui.value.shown.single { it.id == 5L }.favorite)
+        // A second press while the answer is out changes nothing.
+        vm.toggleFavorite(5)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(5L to true), starred)
+        assertEquals(false, vm.ui.value.shown.single { it.id == 5L }.favorite)
+        assertEquals(listOf<LiveTvMessage>(LiveTvMessage.FavoriteFailed(offline = false)), messages)
+        starAnswer = ApiResult.Offline
+        vm.toggleFavorite(5)
+        runCurrent()
+        assertEquals(LiveTvMessage.FavoriteFailed(offline = true), messages.last())
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
+    fun theSoundTracksOfTheStreamAreTheChoice() = runTest(dispatcher) {
+        answer.complete(channels())
+        val vm = vm()
+        player.audio.value = listOf(LiveAudioTrack("de", null, 2, selected = true), LiveAudioTrack("en", null, 6))
+        runCurrent()
+        assertEquals(listOf("de", "en"), vm.ui.value.audio.map { it.language })
+        vm.selectAudio(1)
+        runCurrent()
+        assertEquals(listOf(1), player.audioChoices)
+        assertTrue(vm.ui.value.audio[1].selected)
+        vm.onBackground()
+        runCurrent()
     }
 }

@@ -40,6 +40,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -47,9 +49,11 @@ import androidx.tv.material3.Text
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvZapping
@@ -62,24 +66,43 @@ object LiveTvListKeys {
     const val PANEL = "livetv-list"
     const val GROUPS = "livetv-groups"
 
+    const val AUDIO = "livetv-list-audio"
+
     fun row(channelId: Long) = "livetv-row-$channelId"
 
-    fun group(name: String?) = "livetv-group-${name ?: "*"}"
+    fun star(channelId: Long) = "livetv-star-$channelId"
+
+    fun group(choice: LiveTvGroup) = "livetv-group-" + when (choice) {
+        LiveTvGroup.All -> "*"
+        LiveTvGroup.Favorites -> "+"
+        is LiveTvGroup.Named -> choice.name
+    }
 }
 
 /**
- * «Senderliste» over the picture (concept 31, 11.5; packages 3 and 6): the group choice in a row
- * («Alle», the groups of the server), below it the channels of the chosen group with number, logo,
+ * «Senderliste» over the picture (concept 31, 11.5; packages 3, 6 and 8): the group choice in a row
+ * («Favoriten» while the profile has one, «Alle», the groups of the server), below it the channels of the chosen group with number, logo,
  * name, the programme now with its progress and the one next, and «Hier nicht abspielbar» where the
  * server says so (B.14). No preview while browsing: every preview
  * would be a reception. The chosen group is the ring of up and down in full screen. Keys: Up and
  * Down move by line, Channel +/− by page, Left goes to the group choice, Right and Info open the programme guide at
- * the line, Guide as well, OK watches the channel, digits jump to the number, Back closes the list. The focus stays inside.
+ * the line, Guide as well, OK watches the channel, OK held sets or takes away the star of the line
+ * (a screen reader names it as an action), digits jump to the number, Back closes the list. The
+ * star shows at the end of the line. When the stream carries more than one sound track, «Tonspur»
+ * above the groups opens their menu ([onAudio]). The focus stays inside.
  */
 @Composable
-fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> Any?, events: LiveTvEvents, onGuide: (channelId: Long?) -> Unit, onClose: () -> Unit) {
+fun ChannelListPanel(
+    ui: LiveTvUi,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvEvents,
+    onGuide: (channelId: Long?) -> Unit,
+    onAudio: () -> Unit,
+    onClose: () -> Unit,
+) {
     val c = SlouchcatTheme.colors
-    val ready = ui.list as? ChannelList.Ready ?: return
+    if (ui.list !is ChannelList.Ready) return
     val shown = ui.shown
     val title = stringResource(R.string.liveTv_channelList)
     val separator = stringResource(R.string.format_separator)
@@ -154,15 +177,31 @@ fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> An
                 .padding(start = TvDimens.safeX, end = TvDimens.Menu.PadStart, top = TvDimens.safeY, bottom = TvDimens.safeY),
             verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.TitleGap),
         ) {
-            Text(title, style = TvType.h2, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+                Text(title, style = TvType.h2, modifier = Modifier.weight(1f).semantics { heading() })
+                if (ui.audio.size > 1) {
+                    TvButton(
+                        stringResource(R.string.liveTv_audioTrack),
+                        onClick = onAudio,
+                        icon = SlouchcatIcon.Audio.vector,
+                        kind = TvButtonKind.Ghost,
+                        small = true,
+                        modifier = Modifier.testTag(LiveTvListKeys.AUDIO),
+                    )
+                }
+            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).testTag(LiveTvListKeys.GROUPS),
                 horizontalArrangement = Arrangement.spacedBy(TvDimens.s),
             ) {
-                for (group in listOf<String?>(null) + ready.groups) {
+                for (group in ui.groups) {
                     val selected = group == ui.group
                     TvButton(
-                        group ?: stringResource(R.string.liveTv_all),
+                        when (group) {
+                            LiveTvGroup.All -> stringResource(R.string.liveTv_all)
+                            LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
+                            is LiveTvGroup.Named -> group.name
+                        },
                         onClick = { events.onGroup(group) },
                         small = true,
                         kind = if (selected) TvButtonKind.Primary else TvButtonKind.Standard,
@@ -170,7 +209,9 @@ fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> An
                     )
                 }
             }
-            if (shown.isEmpty()) Text(stringResource(R.string.liveTv_emptyGroup), style = TvType.body, color = c.tx2)
+            if (shown.isEmpty()) {
+                Text(stringResource(if (ui.group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup), style = TvType.body, color = c.tx2)
+            }
             LazyColumn(
                 Modifier.onFocusChanged { inRows = it.hasFocus },
                 state = list,
@@ -178,6 +219,8 @@ fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> An
             ) {
                 itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
                     val number = stringResource(R.string.liveTv_number, channel.number)
+                    val star = stringResource(if (channel.favorite) R.string.liveTv_removeFavorite else R.string.liveTv_addFavorite)
+                    val requester = remember(channel.id) { rows.getOrPut(channel.id) { FocusRequester() } }
                     TvMenuItem(
                         channel.name,
                         onClick = {
@@ -191,9 +234,18 @@ fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> An
                         below = { focused ->
                             NowAndNext(LiveNowNext.of(channel, clock.now), clock, TvDimens.Card.Wide, noGuide = false, tint = if (focused) c.bg else null)
                         },
+                        trailing = { focused ->
+                            if (channel.favorite) {
+                                Box(Modifier.testTag(LiveTvListKeys.star(channel.id))) { TvIcon(SlouchcatIcon.Star, TvDimens.Menu.Icon, tint = if (focused) c.bg else c.accent) }
+                            }
+                        },
+                        onLongClick = { events.onFavorite(channel.id) },
                         modifier = Modifier
+                            .semantics {
+                                customActions = listOf(CustomAccessibilityAction(star) { events.onFavorite(channel.id); true })
+                            }
                             .testTag(LiveTvListKeys.row(channel.id))
-                            .focusRequester(rows.getOrPut(channel.id) { FocusRequester() })
+                            .focusRequester(requester)
                             .onFocusChanged { if (it.isFocused) focused = index },
                     )
                 }
