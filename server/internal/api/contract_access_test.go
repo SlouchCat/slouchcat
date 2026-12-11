@@ -539,10 +539,8 @@ var adminRegistry = map[string]adminCall{
 	"listLiveGrants": {contract: "GET /admin/live/grants", path: "/admin/live/grants", ownerStatus: http.StatusOK},
 	"revokeLiveGrant": {contract: "DELETE /admin/live/grants/{grantId}", path: "/admin/live/grants/9999",
 		ownerStatus: http.StatusNotFound},
-	// Contract 1.59.0 (concept 31 packages 2 to 8): not built yet, the service answers 501
-	// not_built (server/internal/live/notbuilt_p<N>.go); the lane that builds an operation sets
-	// its real answer here.
-	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusNotImplemented},
+	// Package 2 (step K1-11): the companion's state; without one it is «missing», still 200.
+	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusOK},
 	// Package 3 (step K1-7): the fixture has no channel; an unknown id in a bulk change is left
 	// out, an unknown channel answers 404; the settings change on a fixture of their own.
 	"listLiveAdminChannels": {contract: "GET /admin/live/channels", path: "/admin/live/channels",

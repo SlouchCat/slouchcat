@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -117,11 +118,14 @@ type Service struct {
 	// lookup resolves the host names of addresses for their grants (grants.DefaultLookup);
 	// testRoute, if not nil, routes the connections of the HTTP receivers to fake providers
 	// (source.WithTestDialer); own are the networks of the server's interfaces, never grantable.
-	lookup     grants.Lookup
-	testRoute  func(address string) (seen, dial string)
-	own        []netip.Prefix
-	home       atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
-	reloadRead func()
+	lookup    grants.Lookup
+	testRoute func(address string) (seen, dial string)
+	// testMulticast, if not nil, is the receiver of a joined group in the tests of this package
+	// (a socket does not block durably under testing/synctest).
+	testMulticast func(j companion.Join) receiver
+	own           []netip.Prefix
+	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
+	reloadRead    func()
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.

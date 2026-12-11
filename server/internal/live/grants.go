@@ -365,7 +365,13 @@ func (s *Service) DecideGrants(ctx context.Context, session model.Session, sourc
 	}
 	s.log.InfoContext(ctx, "live grant decided", "account_id", session.Account.ID, "source_id", sourceID, "kind", d.Kind,
 		"decision", d.Decision, "targets", len(targets))
-	return s.reload(ctx)
+	if err := s.reload(ctx); err != nil {
+		return err
+	}
+	if d.Kind == model.LiveGrantMulticast && state == model.LiveGrantGranted {
+		s.checkMulticast(sourceID)
+	}
+	return nil
 }
 
 // upsertOf returns the row of a decided target.

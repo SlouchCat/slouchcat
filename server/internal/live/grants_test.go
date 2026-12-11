@@ -262,7 +262,8 @@ func TestGrantProposals(t *testing.T) {
 	admin := model.Session{ID: 1, Account: model.Account{ID: 1}}
 	a := e.answer()
 	a.set(listAddress, multicastList(0, 300)+"#EXTINF:-1,Heim\nhttp://10.0.0.5:8080/a.ts\n")
-	src := e.createList("TV7", listAddress, model.LiveSourceInput{})
+	slots := 2 // the check after the multicast grant holds one (8.5), the sync takes the other
+	src := e.createList("TV7", listAddress, model.LiveSourceInput{Slots: &slots})
 	ov, err := e.s.ListGrants(t.Context())
 	if err != nil || len(ov.Proposals) != 2 || len(ov.Grants) != 0 {
 		t.Fatalf("proposals: %v %+v", err, ov)

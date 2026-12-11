@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Companion is what the service needs of the multicast companion (*companion.Client satisfies it,
@@ -46,4 +49,69 @@ func (s *Service) join(ctx context.Context, j companion.Join) (*os.File, error) 
 		return nil, companion.ErrMissing
 	}
 	return s.o.companion.Join(ctx, j)
+}
+
+// checkHold is how long the check after a multicast grant holds its reception (8.5): two periods
+// of the 5 s silence of source.Multicast, so a group that delivers and stops is told apart from
+// one that never delivers.
+const checkHold = 10 * time.Second
+
+// checkMulticast receives the first watchable channel of a multicast source after its grant, over a
+// reception slot taken like a probe, without a viewer (8.5, 5.6), so the administration names a fault of 8.5 without
+// anyone watching. The reception is held for checkHold, then it lingers and ends like a neighbour.
+// SlouchCat changes nothing at the router, firewall or host (K31-F-33). Not in sandbox mode
+// (5.11 point 1: nothing without a viewer).
+func (s *Service) checkMulticast(sourceID int64) {
+	if s.o.sandbox {
+		return
+	}
+	cat := s.cat.Load()
+	var ch *channel
+	for _, c := range cat.order {
+		if c.sourceID == sourceID && c.enabled && c.unplayable == "" && isMulticastAddress(c.address) {
+			ch = c
+			break
+		}
+	}
+	if ch == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped || s.recs[ch.id] != nil {
+		return
+	}
+	rt := s.receiverLocked(ch)
+	rc, err := s.startLocked(ch, rt, forProbe) // a check like a probe: no restart hold of warm channels
+	if err != nil {
+		s.log.Debug("live multicast check not started", "channel_id", ch.id, "err", rt.sc.text(err.Error()))
+		return
+	}
+	rc.hold()
+	rc.start()
+	time.AfterFunc(checkHold, rc.unhold)
+}
+
+// isMulticastAddress reports whether a channel's address is a multicast group (udp:// or rtp://).
+func isMulticastAddress(address string) bool {
+	return strings.HasPrefix(address, "udp://") || strings.HasPrefix(address, "rtp://")
+}
+
+// Multicast answers getLiveMulticast: whether the companion answers and the interfaces it allows
+// (8.2, 8.3). Without a companion, or when it does not answer, Running is false.
+func (s *Service) Multicast(ctx context.Context) (model.LiveMulticast, error) {
+	out := model.LiveMulticast{Interfaces: []model.LiveMulticastInterface{}}
+	if s.o.companion == nil {
+		return out, nil
+	}
+	ifaces, err := s.o.companion.Interfaces(ctx)
+	if err != nil {
+		s.log.InfoContext(ctx, "live multicast companion not answering", "err", err)
+		return out, nil
+	}
+	out.Running = true
+	for _, i := range ifaces {
+		out.Interfaces = append(out.Interfaces, model.LiveMulticastInterface{Name: i.Name, IsDefault: i.Default})
+	}
+	return out, nil
 }

@@ -514,23 +514,36 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 }
 
 // sourceState is the state of the receptions of the source's channels (receiving before
-// recovering), or what its last reception ended with.
+// recovering), or what its last reception ended with. A multicast fault of a recovering reception
+// (8.5) makes the source disturbed with it; when other channels of the source receive at the same
+// time, the fault is «Einzelne Gruppen liefern nicht» (some_groups_silent).
 func (s *Service) sourceState(sourceID int64) (state, problem) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	best := stateIdle
+	best, fault := stateIdle, problemNone
+	receiving := false
 	for chID, rc := range s.recs {
 		if c := s.channelOf(chID); c == nil || c.sourceID != sourceID {
 			continue
 		}
-		switch st, _ := rc.status(); st {
+		switch st, p := rc.status(); st {
 		case stateReceiving:
-			return stateReceiving, problemNone
+			receiving = true
 		case stateRecovering:
 			best = stateRecovering
+			if p != problemNone && fault != problemNoMulticastData {
+				fault = p
+			}
 		}
 	}
-	if best != stateIdle {
+	switch {
+	case receiving && fault == problemNoMulticastData:
+		return stateDisturbed, problemSomeGroupsSilent
+	case receiving:
+		return stateReceiving, problemNone
+	case fault != problemNone:
+		return stateDisturbed, fault
+	case best != stateIdle:
 		return best, problemNone
 	}
 	if rt := s.srcs[sourceID]; rt != nil && rt.problem != problemNone {

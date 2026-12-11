@@ -205,7 +205,7 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 	g := s.cat.Load().grantsOf(c.sourceID)
 	rt := &chanRT{address: c.address, userAgent: c.userAgent, referrer: c.referrer, grantKey: g.key, sc: newScrubber(c.address)}
 	switch {
-	case strings.HasPrefix(c.address, "udp://") || strings.HasPrefix(c.address, "rtp://"):
+	case isMulticastAddress(c.address):
 		t, err := multicastTarget(c.address)
 		if err != nil {
 			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
@@ -218,6 +218,10 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 			break
 		}
 		j := companion.Join{Group: t.IP, Source: t.SourceIP, Port: t.Port, Interface: iface}
+		if s.testMulticast != nil {
+			rt.src = s.testMulticast(j)
+			break
+		}
 		rt.src = source.NewMulticast(func(ctx context.Context) (*os.File, error) { return s.join(ctx, j) })
 	case strings.HasPrefix(c.address, "http://") || strings.HasPrefix(c.address, "https://"):
 		opts := []source.Option{source.WithUserAgent(c.userAgent), source.WithReferrer(c.referrer),
