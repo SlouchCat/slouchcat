@@ -39,18 +39,24 @@ func (s *Service) admitChannel(r *http.Request, session model.Session, channelID
 	if c == nil || !c.enabled {
 		return nil, model.ErrNotFound
 	}
+	if c.onlyHome && !s.atHome(r) { // the last check of 5.8, still 404 (B.29)
+		return nil, model.ErrNotFound
+	}
 	return c, nil
 }
 
 // ListChannels returns the enabled channels, ordered by number, then id; model.ErrNotFound without
 // the right of the account and of the profile.
-func (s *Service) ListChannels(_ context.Context, session model.Session) ([]model.LiveChannel, error) {
+func (s *Service) ListChannels(ctx context.Context, session model.Session) ([]model.LiveChannel, error) {
 	if !mayWatch(session) {
 		return nil, model.ErrNotFound
 	}
 	list := s.cat.Load().list
 	out := append(make([]model.LiveChannel, 0, len(list)), list...)
 	s.withNowNext(out, s.now()) // from the table in memory (13.4)
+	if err := s.withFavorites(ctx, session.Profile.ID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

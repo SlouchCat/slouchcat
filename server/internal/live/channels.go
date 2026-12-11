@@ -367,6 +367,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	s.maxConv = out.MaxConversions // a running conversion beyond a lowered limit runs on to its end
 	s.mu.Unlock()
 	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
+	s.setHomeNets(out.HomeNetworks)
 	return out, nil
 }
 
@@ -379,6 +380,7 @@ func (s *Service) loadSettings(ctx context.Context) error {
 	s.mu.Lock()
 	s.linger, s.maxWarm, s.maxConv = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm, set.MaxConversions
 	s.mu.Unlock()
+	s.setHomeNets(set.HomeNetworks)
 	return nil
 }
 

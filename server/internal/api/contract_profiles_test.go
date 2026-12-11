@@ -1108,15 +1108,13 @@ var profileRegistry = map[string]profileCall{
 	"getLiveChannelLogo": {contract: "GET /live/channels/{channelId}/logo", path: "/live/channels/1/logo",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"getLiveGuide": {contract: "GET /live/guide", path: "/live/guide", want: liveTVStatus},
-	// Contract 1.59.0 (concept 31 package 8): not built yet, the service answers 501
-	// not_built for every profile (server/internal/live/notbuilt_p<N>.go); the lane that builds an
-	// operation sets its real answer here.
-	"putLiveFavorite":    {contract: "PUT /live/favorites/{channelId}", path: "/live/favorites/1", want: liveNotBuilt},
-	"deleteLiveFavorite": {contract: "DELETE /live/favorites/{channelId}", path: "/live/favorites/1", want: liveNotBuilt},
+	// Contract 1.59.0 (concept 31 package 8): with an empty catalog every channel is unknown
+	// (404 not_found).
+	"putLiveFavorite": {contract: "PUT /live/favorites/{channelId}", path: "/live/favorites/1",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"deleteLiveFavorite": {contract: "DELETE /live/favorites/{channelId}", path: "/live/favorites/1",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
-
-// liveNotBuilt is the want of an operation of contract 1.59.0 the live service has not built yet.
-func liveNotBuilt(*vistest.Fixture, model.Profile) int { return http.StatusNotImplemented }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the
 // store holds them (accounts.live_tv, profiles.live_tv), 404 not_found otherwise.

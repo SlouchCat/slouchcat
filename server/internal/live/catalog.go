@@ -37,6 +37,7 @@ type channel struct {
 	referrer   string // the http-referrer of its list entry, "" = none
 	login      loginKey
 	formats    []string // learned at its first reception (plan B.23), nil = unknown
+	onlyHome   bool     // its source is «Nur im Heimnetz» (8.6)
 }
 
 // catalog is the snapshot of the channels the data path reads (K31-N-02); it is replaced as a
@@ -144,7 +145,7 @@ func (s *Service) reload(ctx context.Context) error {
 		c := &channel{id: row.ID, sourceID: row.SourceID, name: row.Name, number: int(row.Number.Int64),
 			group: row.GroupTitle.String, enabled: row.Enabled == 1 && !row.MissingSince.Valid, keepWarm: row.KeepWarm == 1,
 			unplayable: row.Unplayable.String, kind: row.SourceKind, address: address, login: keys[row.SourceID],
-			userAgent: s.o.userAgent}
+			userAgent: s.o.userAgent, onlyHome: row.OnlyHome == 1}
 		if row.OwnName.Valid {
 			c.name = row.OwnName.String
 		}

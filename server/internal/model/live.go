@@ -20,9 +20,6 @@ var (
 	// the source is disturbed, refused the login, delivers no MPEG-TS or an encrypted programme
 	// (503 live_no_signal).
 	ErrLiveNoSignal = errors.New("live channel has no signal")
-	// ErrLiveNotBuilt: the operation of contract 1.59.0 is not built yet (501 not_built). Removed
-	// with the last unbuilt operation (build plan step K1-19).
-	ErrLiveNotBuilt = errors.New("live operation not built")
 	// ErrLiveTooManyRequests: more than 20 requests of one player within 10 s (429
 	// live_too_many_requests, section 6.4).
 	ErrLiveTooManyRequests = errors.New("live too many requests")

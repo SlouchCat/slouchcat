@@ -21,8 +21,7 @@ import (
 //
 // Packages 2 to 8 (contract 1.59.0): the routes of the HLS of the browser and of the channel logo,
 // the JSON operations of viewers and of the administration, and the mapping of the errors of the
-// live service (writeLive). An operation the service has not built yet answers 501 not_built
-// (model.ErrLiveNotBuilt).
+// live service (writeLive).
 
 func (e serviceProblem) VisitListLiveChannelsResponse(w http.ResponseWriter) error { return e.visit(w) }
 func (e serviceProblem) VisitListLiveSourcesResponse(w http.ResponseWriter) error  { return e.visit(w) }
@@ -237,8 +236,6 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 	var probe *model.LiveProbeError
 	var field *model.LiveFieldError
 	switch {
-	case errors.Is(err, model.ErrLiveNotBuilt):
-		p.write(w, r, http.StatusNotImplemented, "not_built", "This live TV operation is not built yet.")
 	case errors.As(err, &busy):
 		body := problemBody(r, http.StatusConflict, "live_slots_busy",
 			"No reception slot is free for this channel; watch a channel that is already received, or try again later.", nil, nil)

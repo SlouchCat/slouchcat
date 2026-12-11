@@ -533,6 +533,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		live.WithCacheDir(cfg.CacheDir),
 		// The programme load and the logo job run through the queue; logos are encoded anew (10.3).
 		live.WithQueue(queue), live.WithLogoRecoder(runner),
+		// «Nur im Heimnetz» (8.6): the device address after the trusted proxies.
+		live.WithTrustedProxies(cfg.TrustedProxies),
 		// The form «Kompatibel» (5.5): one ffmpeg per channel, only on pipes, in an empty folder.
 		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
 			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)

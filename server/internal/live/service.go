@@ -12,6 +12,7 @@ import (
 	"context"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -77,6 +78,7 @@ type options struct {
 	cacheDir     string             // programme downloads (and logos); "": the temporary folder
 	queue        *jobs.Queue        // the programme load and the logo job; nil: in the background
 	recoder      logo.Recoder       // encodes logos anew; nil: no logos
+	trusted      []netip.Prefix     // SLOUCHCAT_TRUSTED_PROXIES («Nur im Heimnetz», 8.6)
 }
 
 // Option configures New.
@@ -96,6 +98,10 @@ func WithSandboxLiveSlots(n int) Option { return func(o *options) { o.sandboxSlo
 
 // WithUserAgent sets the User-Agent the sources see (plan A.3 no. 13).
 func WithUserAgent(ua string) Option { return func(o *options) { o.userAgent = ua } }
+
+// defaultUserAgent is the User-Agent without WithUserAgent: a provider never sees an empty one
+// (plan K1-19, concept 31 section 14).
+const defaultUserAgent = "Slouchcat"
 
 // WithDialControl replaces netguard.RefuseLocal as the dial guard of every source. Only tests use
 // it, to reach a fake provider on loopback; TestDialGuardNotBypassed (internal/sandboxguard) fails
@@ -136,6 +142,7 @@ type Service struct {
 	testMulticast func(j companion.Join) receiver
 	own           []netip.Prefix
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
+	homeNets      atomic.Pointer[[]netip.Prefix] // the networks of the home network of the settings (8.6)
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
 	nowNext atomic.Pointer[nowNext]
@@ -200,6 +207,9 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
+	}
+	if strings.TrimSpace(s.o.userAgent) == "" {
+		s.o.userAgent = defaultUserAgent
 	}
 	s.stopFlush = s.flush
 	own, err := grants.OwnNetworks()
