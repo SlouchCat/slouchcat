@@ -144,6 +144,7 @@ type Service struct {
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
 	homeNets      atomic.Pointer[[]netip.Prefix] // the networks of the home network of the settings (8.6)
 	untrusted     proxySeen                      // requests through a proxy that is not trusted (8.6)
+	nameless      proxySeen                      // requests from a trusted proxy that names no device (8.6)
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
 	nowNext atomic.Pointer[nowNext]

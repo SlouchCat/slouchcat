@@ -136,15 +136,19 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	}
 	// A device came recently through a proxy that is not trusted (8.6): it counts as away from home
 	// and does not see the channels «Nur im Heimnetz», the ones counted here. No source of its own.
-	if since, ok := s.untrusted.since(s.now()); ok {
+	// The same for a trusted proxy that sent no X-Forwarded-For: the device is unknown.
+	for kind, seen := range map[problem]*proxySeen{problemUntrustedProxy: &s.untrusted, problemProxyNamesNoDevice: &s.nameless} {
+		since, ok := seen.since(s.now())
+		if !ok {
+			continue
+		}
 		n := 0
 		for _, c := range cat.order {
 			if c.onlyHome {
 				n++
 			}
 		}
-		problems[cause{0, problemUntrustedProxy}] = &model.LiveStatusProblem{Kind: string(problemUntrustedProxy), Since: since,
-			Channels: n, Detail: string(problemUntrustedProxy)}
+		problems[cause{0, kind}] = &model.LiveStatusProblem{Kind: string(kind), Since: since, Channels: n, Detail: string(kind)}
 	}
 	// A programme source whose last load failed (13.2): its class, and the enabled channels that
 	// follow its programme data.

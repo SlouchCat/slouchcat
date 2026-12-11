@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -190,6 +191,94 @@ func TestStatusUntrustedProxy(t *testing.T) {
 		time.Sleep(time.Minute)
 		if p := reported(); p != nil {
 			t.Fatalf("an hour after the last request: %+v", p)
+		}
+	})
+}
+
+// TestStatusProxyNamesNoDevice is 8.6: a request from a trusted proxy without X-Forwarded-For (here
+// `private` as the list of trusted proxies and a device that connects directly) counts as away from
+// home, and the overview reports it like untrusted_proxy: no source, the channels «Nur im
+// Heimnetz», the first time of the run, for an hour after the last such request, neither the
+// address nor a header. Both kinds can stand side by side.
+func TestStatusProxyNamesNoDevice(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		private := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"),
+			netip.MustParsePrefix("192.168.0.0/16")}
+		e := newEnv(t, false, WithTrustedProxies(private))
+		e.start()
+		ids := e.insertChannels(model.LiveSourceList, 0, 2, 1)
+		if _, err := e.db.Write.Exec(`UPDATE live_sources SET only_home = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.s.reload(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		req := func(remote string, header ...string) *http.Request {
+			r := httptest.NewRequest(http.MethodGet, "/api/v1/live/channels", nil)
+			r.RemoteAddr = remote
+			for i := 0; i+1 < len(header); i += 2 {
+				r.Header.Set(header[i], header[i+1])
+			}
+			return r
+		}
+		reported := func() map[string]model.LiveStatusProblem {
+			t.Helper()
+			st, err := e.s.Status(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := map[string]model.LiveStatusProblem{}
+			for _, p := range st.Problems {
+				if p.Kind == "untrusted_proxy" || p.Kind == "proxy_names_no_device" {
+					out[p.Kind] = p
+				}
+			}
+			return out
+		}
+		// Through the trusted proxy with the device named, and from outside: nothing to report.
+		if list, err := e.s.ListChannels(t.Context(), req("10.9.0.2:5000", "X-Forwarded-For", "192.168.1.21"),
+			viewerSession(1, 1, 10)); err != nil || len(list) != len(ids) {
+			t.Fatalf("through the trusted proxy from home: %d channels, %v", len(list), err)
+		}
+		if _, err := e.s.ListChannels(t.Context(), req("203.0.113.9:5000"), viewerSession(1, 1, 10)); err != nil {
+			t.Fatal(err)
+		}
+		if got := reported(); len(got) != 0 {
+			t.Fatalf("reported with the device named: %+v", got)
+		}
+		first := time.Now()
+		list, err := e.s.ListChannels(t.Context(), req("192.168.1.20:5000"), viewerSession(1, 1, 10))
+		if err != nil || len(list) != 0 {
+			t.Fatalf("a home device straight to the port: %d channels, %v", len(list), err)
+		}
+		got := reported()
+		p, ok := got["proxy_names_no_device"]
+		if !ok || len(got) != 1 || p.SourceID != 0 || p.Channels != len(ids) || !p.Since.Equal(first) || p.Detail != "proxy_names_no_device" {
+			t.Fatalf("problems: %+v", got)
+		}
+		if strings.Contains(p.Detail, "192.168") {
+			t.Fatalf("the detail names an address: %q", p.Detail)
+		}
+		// A proxy that is not trusted at the same time: both kinds stand side by side.
+		time.Sleep(30 * time.Minute)
+		second := time.Now()
+		if _, err := e.s.ListChannels(t.Context(), req("203.0.113.9:5000", "X-Forwarded-For", "192.168.1.21"),
+			viewerSession(1, 1, 10)); err != nil {
+			t.Fatal(err)
+		}
+		got = reported()
+		if len(got) != 2 || !got["proxy_names_no_device"].Since.Equal(first) || !got["untrusted_proxy"].Since.Equal(second) ||
+			got["untrusted_proxy"].Channels != len(ids) {
+			t.Fatalf("both kinds: %+v", got)
+		}
+		// Each ends an hour after its own last request.
+		time.Sleep(30 * time.Minute)
+		if got := reported(); len(got) != 1 || got["untrusted_proxy"].Kind == "" {
+			t.Fatalf("an hour after the last request without a device: %+v", got)
+		}
+		time.Sleep(30 * time.Minute)
+		if got := reported(); len(got) != 0 {
+			t.Fatalf("an hour after both: %+v", got)
 		}
 	})
 }

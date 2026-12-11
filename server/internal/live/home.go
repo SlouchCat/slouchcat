@@ -45,9 +45,12 @@ func (s *Service) atHome(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
-	addr, ok, untrusted := deviceAddr(r, s.o.trusted)
-	if untrusted {
+	addr, ok, fault := deviceAddr(r, s.o.trusted)
+	switch fault {
+	case proxyUntrusted:
 		s.untrusted.saw(s.now())
+	case proxyNamesNoDevice:
+		s.nameless.saw(s.now())
 	}
 	if !ok {
 		return false
@@ -59,49 +62,60 @@ func (s *Service) atHome(r *http.Request) bool {
 	return inNets(nets, addr) || inNets(s.homePrefixes(), addr)
 }
 
+// proxyFault is why deviceAddr knows no device in a way the overview reports (8.6).
+type proxyFault int
+
+const (
+	proxyFine          proxyFault = iota
+	proxyUntrusted                // a proxy that is not trusted (X-Forwarded-For or Forwarded)
+	proxyNamesNoDevice            // a trusted peer that sent no X-Forwarded-For
+)
+
 // deviceAddr is the address of the device: the peer, or behind trusted proxies the last
 // X-Forwarded-For entry that is not one of them. ok is false when the request came through a proxy
-// that is not trusted (it carries X-Forwarded-For or Forwarded; then untrusted is true as well), when
-// a trusted proxy names no device in X-Forwarded-For (the proxy's own address says nothing about the
-// device, and Forwarded is not read: «im Zweifel gesperrt», K31-S-10) or the chain cannot be read.
-func deviceAddr(r *http.Request, trusted []netip.Prefix) (addr netip.Addr, ok, untrusted bool) {
+// that is not trusted (it carries X-Forwarded-For or Forwarded; fault proxyUntrusted), when a
+// trusted proxy names no device in X-Forwarded-For (the proxy's own address says nothing about the
+// device, and Forwarded is not read: «im Zweifel gesperrt», K31-S-10; fault proxyNamesNoDevice) or
+// the chain cannot be read.
+func deviceAddr(r *http.Request, trusted []netip.Prefix) (addr netip.Addr, ok bool, fault proxyFault) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
 	peer, err := netip.ParseAddr(host)
 	if err != nil {
-		return netip.Addr{}, false, false
+		return netip.Addr{}, false, proxyFine
 	}
 	peer = peer.Unmap()
 	forwarded := r.Header.Values("X-Forwarded-For")
 	if !inNets(trusted, peer) {
 		if len(forwarded) > 0 || len(r.Header.Values("Forwarded")) > 0 {
-			return netip.Addr{}, false, true
+			return netip.Addr{}, false, proxyUntrusted
 		}
-		return peer, true, false
+		return peer, true, proxyFine
 	}
 	if len(forwarded) == 0 {
-		return netip.Addr{}, false, false
+		return netip.Addr{}, false, proxyNamesNoDevice
 	}
 	hops := strings.Split(strings.Join(forwarded, ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {
 		ip, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
 		if err != nil {
-			return netip.Addr{}, false, false
+			return netip.Addr{}, false, proxyFine
 		}
 		if ip = ip.Unmap(); !inNets(trusted, ip) || i == 0 {
-			return ip, true, false
+			return ip, true, proxyFine
 		}
 	}
-	return peer, true, false
+	return peer, true, proxyFine
 }
 
-// untrustedFor is how long the overview reports requests through a proxy that is not trusted
-// after the last one (like the counters of 5.7, one hour).
+// untrustedFor is how long the overview reports requests through a proxy that is not trusted, or
+// from a trusted proxy that names no device, after the last one (like the counters of 5.7, one hour).
 const untrustedFor = time.Hour
 
-// proxySeen keeps when requests through a proxy that is not trusted were seen, in memory only:
+// proxySeen keeps when requests through a proxy that is not trusted (or from a trusted proxy that
+// names no device) were seen, in memory only:
 // no address and no header of a request (rule 10), only the first and the last time of the run
 // of such requests that is still reported.
 type proxySeen struct {
@@ -140,3 +154,9 @@ func inNets(nets []netip.Prefix, a netip.Addr) bool {
 // problemUntrustedProxy is the problem of the overview while requests through a proxy that is not
 // trusted were seen (8.6); it is no problem of a source.
 const problemUntrustedProxy problem = "untrusted_proxy"
+
+// problemProxyNamesNoDevice is the problem of the overview while requests from a trusted proxy
+// without X-Forwarded-For were seen (8.6): the device is unknown and counts as away from home. A
+// proxy that does not set the header, or a list of trusted proxies that contains ordinary devices
+// (such as `private`) while devices connect directly.
+const problemProxyNamesNoDevice problem = "proxy_names_no_device"
