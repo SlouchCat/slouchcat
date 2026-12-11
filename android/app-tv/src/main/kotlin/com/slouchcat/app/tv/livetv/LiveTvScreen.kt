@@ -91,6 +91,9 @@ interface LiveTvEvents {
 
     /** Guide, or Right and Info in the list: the programme guide at [channelId] (11.5). */
     fun onGuide(channelId: Long?)
+
+    /** The channel list opened or closed over the picture (now and next follow while it shows, 11.1). */
+    fun onListShown(shown: Boolean) = Unit
 }
 
 /** Test tags of the live TV screen. */
@@ -139,6 +142,7 @@ fun LiveTvScreen(
             }
         }
     }
+    LaunchedEffect(listOpen) { events.onListShown(listOpen) }
     Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel

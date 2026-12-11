@@ -10,6 +10,7 @@ import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.generated.apis.LiveApi
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.player.LiveListRefresh
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvPlayer
@@ -21,6 +22,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.HttpUrl
+import java.time.Instant
 
 /** `listLiveChannels`: the enabled channels the profile may watch, by number, and their groups (the server decides). */
 fun interface LiveChannels {
@@ -98,7 +101,9 @@ data class LiveTvUi(
  * watched last on this device or else the one with the smallest number (B.13), and zaps through
  * [LiveTvZapping] in the ring of the chosen group. The request names the decoders of the device
  * ([codecs], B.23). It ends when the page goes. A lost session or a too old app found by the stream
- * goes to the app's [SessionEvents], like an API call's.
+ * goes to the app's [SessionEvents], like an API call's. Now and next follow the programme
+ * boundaries ([LiveListRefresh], 11.1): the list loads again beside the picture, on the clock
+ * [wallClock], and keeps the channel, the group and what the list shows.
  */
 class LiveTvViewModel(
     private val channels: LiveChannels,
@@ -110,6 +115,7 @@ class LiveTvViewModel(
     clock: () -> Long,
     private val codecs: suspend () -> String? = { null },
     private val last: LastLiveChannel = LastLiveChannel.None,
+    wallClock: () -> Instant = Instant::now,
 ) : ViewModel() {
     private var decoders: String? = null
     private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders })
@@ -118,7 +124,12 @@ class LiveTvViewModel(
     private val group = MutableStateFlow<String?>(null)
 
     /** The page is in front: only then a request may open (a list that answers later waits for it). */
-    private var foreground = true
+    private val foreground = MutableStateFlow(true)
+
+    /** The channel list is open over the picture. */
+    private val listShown = MutableStateFlow(false)
+
+    private val refresh = LiveListRefresh(viewModelScope, wallClock, reload = ::reload)
 
     /** The channel «Fernsehen» starts with. */
     private var first: Long? = null
@@ -140,6 +151,15 @@ class LiveTvViewModel(
         viewModelScope.launch {
             controller.state.filter { it.playing }.map { it.channelId }.distinctUntilChanged().collect { id -> id?.let { last.write(it) } }
         }
+        viewModelScope.launch {
+            combine(controller.state, zapping.state, foreground, listShown) { live, zap, front, shown ->
+                val watching = live.playing || live.paused || live.behind
+                refresh.active(front && (shown || watching))
+                // From the key until the first picture of the channel (K31-F-44).
+                val chosen = zap.channelId != null && zap.channelId != live.channelId
+                refresh.changing(chosen || (live.channelId != null && live.error == null && !watching))
+            }.collect()
+        }
     }
 
     private fun load() {
@@ -156,10 +176,24 @@ class LiveTvViewModel(
             }
             val ready = list.value as? ChannelList.Ready ?: return@launch
             ring()
+            refresh.follow(ready.channels)
             val remembered = last.read()?.takeIf { id -> ready.channels.any { it.id == id } }
             first = remembered ?: ready.channels.first().id
-            if (foreground) first?.let(zapping::play)
+            if (foreground.value) first?.let(zapping::play)
         }
+    }
+
+    /**
+     * The list again at a programme boundary: the new now and next, the same channel, group and
+     * ring; nothing opens or ends a request. A failure or an empty answer keeps what is shown.
+     */
+    private suspend fun reload(): List<LiveChannel>? {
+        val answer = channels.list() as? ApiResult.Ok ?: return null
+        val fresh = answer.value.channels.takeIf { it.isNotEmpty() }?.sortedBy(LiveChannel::number) ?: return null
+        if (list.value !is ChannelList.Ready) return null
+        list.value = ChannelList.Ready(fresh, answer.value.groups)
+        ring()
+        return fresh
     }
 
     private fun ring() {
@@ -192,6 +226,11 @@ class LiveTvViewModel(
     /** OK during a direct entry; `false`: none is open. */
     fun confirm(): Boolean = zapping.confirm()
 
+    /** The channel list opened or closed over the picture: while it shows, now and next follow (11.1). */
+    fun listShown(shown: Boolean) {
+        listShown.value = shown
+    }
+
     /** The group of the list: its channels are the ring from now on; `null`: «Alle». */
     fun chooseGroup(name: String?) {
         group.value = name
@@ -203,7 +242,7 @@ class LiveTvViewModel(
      * its decoders back. A message stays as it is: its request already ended.
      */
     fun onBackground() {
-        foreground = false
+        foreground.value = false
         zapping.cancel()
         if (controller.state.value.error == null) controller.stop()
         player.background()
@@ -214,7 +253,7 @@ class LiveTvViewModel(
      * «Nochmals» (a limit, no right, the device cannot play it) stays: the return does not ask again.
      */
     fun onForeground() {
-        foreground = true
+        foreground.value = true
         if (list.value !is ChannelList.Ready) return
         if (controller.state.value.error?.offersRetry == false) return
         (zapping.state.value.channelId ?: first)?.let(zapping::play)

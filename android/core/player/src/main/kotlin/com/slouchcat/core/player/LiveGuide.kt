@@ -65,9 +65,9 @@ data class LiveNowNext(
 
     companion object {
         /**
-         * Now and next of [channel] at [at]. The list is loaded once, so a programme that ended
-         * while it is shown gives way: «Danach» becomes «Jetzt», and what follows it is not known
-         * until the next list. A programme that has not begun yet is only «Danach».
+         * Now and next of [channel] at [at]. A programme that ended while the list is shown gives
+         * way: «Danach» becomes «Jetzt», and what follows it is not known until the list loads
+         * again at the boundary ([LiveListRefresh]). A programme that has not begun yet is only «Danach».
          */
         fun of(channel: LiveChannel, at: Instant): LiveNowNext = of(channel.now, channel.next, at)
 

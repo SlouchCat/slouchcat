@@ -74,8 +74,8 @@ import java.util.WeakHashMap
  * last on this TV, else the one with the smallest number, in full screen ([LiveTvRoute], without
  * the rail): from the rail to the picture 2 presses (11.5, B.13). Starting TV stops the radio
  * (`AudioFeature`). Now and next, logos and the programme guide (package 6): the times show on the
- * clock of the device ([wallClock], [zone], read again every [TICK_MS]), the logos come through the
- * app's image loader. [player], [channels], [codecs], [last], [guide]: tests bring fakes; [codecs]
+ * clock of the device ([wallClock], [zone], read again every [TICK_MS]), the list loads again at
+ * programme boundaries on the same clock, the logos come through the app's image loader. [player], [channels], [codecs], [last], [guide]: tests bring fakes; [codecs]
  * runs in [background].
  */
 class LiveTvFeature(
@@ -139,6 +139,7 @@ class LiveTvFeature(
                     clock = SystemClock::elapsedRealtime,
                     codecs = { withContext(background) { codecs(context, graph) } },
                     last = last(context),
+                    wallClock = wallClock,
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
@@ -184,6 +185,8 @@ class LiveTvFeature(
                     override fun onLive() = vm.live()
 
                     override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
+
+                    override fun onListShown(shown: Boolean) = vm.listShown(shown)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
                 clock = clock,
