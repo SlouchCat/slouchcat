@@ -94,9 +94,9 @@ func (c *Client) do(ctx context.Context, req request) (answer, *os.File, error) 
 	if err != nil {
 		return answer{}, nil, fmt.Errorf("multicast companion: %w", err)
 	}
-	if _, err := conn.Write(append(line, '\n')); err != nil {
-		return answer{}, nil, fmt.Errorf("multicast companion: %w", err)
-	}
+	// The companion refuses a foreign peer before it reads the request and closes the connection;
+	// the write may then fail while its answer is already waiting, so the answer is read anyway.
+	_, writeErr := conn.Write(append(line, '\n'))
 	var buf []byte
 	var file *os.File
 	chunk, oob := make([]byte, maxLine), make([]byte, unix.CmsgSpace(4*4))
@@ -118,6 +118,9 @@ func (c *Client) do(ctx context.Context, req request) (answer, *os.File, error) 
 			}
 			if err == nil {
 				err = errors.New("answer too long")
+			}
+			if writeErr != nil {
+				return answer{}, nil, fmt.Errorf("multicast companion: %w", writeErr)
 			}
 			return answer{}, nil, fmt.Errorf("multicast companion: answer unreadable: %w", err)
 		}

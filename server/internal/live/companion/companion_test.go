@@ -175,6 +175,35 @@ func TestCompanionHandsSocket(t *testing.T) {
 	_ = f2.Close()
 }
 
+// TestClientReadsEarlyRefusal: the companion answered and closed before the client wrote its
+// request (as for a foreign peer); the write fails with a broken pipe, and the client still
+// returns the refusal.
+func TestClientReadsEarlyRefusal(t *testing.T) {
+	client := &Client{dial: func(context.Context) (*net.UnixConn, error) {
+		fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+		if err != nil {
+			return nil, err
+		}
+		server := os.NewFile(uintptr(fds[0]), "server")
+		if _, err := server.WriteString(`{"error":"` + CodePeer + `"}` + "\n"); err != nil {
+			t.Fatal(err)
+		}
+		_ = server.Close()
+		f := os.NewFile(uintptr(fds[1]), "client")
+		defer func() { _ = f.Close() }()
+		fc, err := net.FileConn(f)
+		if err != nil {
+			return nil, err
+		}
+		return fc.(*net.UnixConn), nil
+	}}
+	_, err := client.Join(context.Background(), j("239.192.0.1", 5000, "eth0"))
+	var re *RefusedError
+	if !errors.As(err, &re) || re.Code != CodePeer {
+		t.Fatalf("Join = %v, want refused peer", err)
+	}
+}
+
 // A peer with another user ID is refused before its request is read.
 func TestCompanionForeignUID(t *testing.T) {
 	c, fj := newTestCompanion(t)
