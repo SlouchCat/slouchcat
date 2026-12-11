@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -71,6 +72,7 @@ type options struct {
 	companion    Companion          // nil: no multicast companion (companion_missing)
 	compat       CompatStarter      // nil: no conversion «Kompatibel»
 	repack       source.StartRepack // nil: HLS sources in fMP4 are refused (unsupported)
+	cacheDir     string             // programme downloads (and logos); "": the temporary folder
 }
 
 // Option configures New.
@@ -130,7 +132,11 @@ type Service struct {
 	testMulticast func(j companion.Join) receiver
 	own           []netip.Prefix
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
-	reloadRead    func()
+	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
+	// last programme load by channel (13.3 rule 3).
+	nowNext    atomic.Pointer[nowNext]
+	suggest    atomic.Pointer[map[int64][]epg.Candidate]
+	reloadRead func()
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -258,8 +264,11 @@ func (s *Service) loop(ctx context.Context) {
 	defer recheck.Stop()
 	warm := time.NewTicker(keepWarmEvery)
 	defer warm.Stop()
+	guide := time.NewTicker(nowNextEvery)
+	defer guide.Stop()
 	s.prune(ctx)
 	s.refreshHome(ctx)
+	s.refreshNowNext(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -272,6 +281,8 @@ func (s *Service) loop(ctx context.Context) {
 			s.refreshHome(ctx)
 		case <-warm.C:
 			s.keepWarm()
+		case <-guide.C:
+			s.refreshNowNext(ctx)
 		}
 	}
 }

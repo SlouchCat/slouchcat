@@ -397,7 +397,8 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	var res model.LiveSyncResult
 	seen := map[int64]bool{}
-	if keys == nil {
+	isList := keys == nil
+	if isList {
 		keys = stableKeys(l.Entries)
 	}
 	for i, key := range keys {
@@ -469,6 +470,20 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	if _, err := q.DeleteLiveChannelsMissingBefore(ctx, sql.NullInt64{Int64: now.Add(-missingKeep).UnixMilli(), Valid: true}); err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("remove missing: %w", err)
+	}
+	if isList {
+		// The url-tvg of the list is a programme source of its own that follows the list (13.1).
+		guide := ""
+		if len(l.GuideURLs) > 0 {
+			guide = l.GuideURLs[0]
+		}
+		src, err := q.GetLiveSource(ctx, sourceID)
+		if err != nil {
+			return model.LiveSyncResult{}, fmt.Errorf("get source: %w", err)
+		}
+		if err := s.ensureDerivedGuide(ctx, q, sourceID, src.Name, guide); err != nil {
+			return model.LiveSyncResult{}, err
+		}
 	}
 	state := model.LiveSyncOK
 	if res.Added == 0 && res.Changed == 0 && res.Missing == 0 {

@@ -529,6 +529,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
 		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version),
 		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),
+		// Programme downloads are spooled below the cache (13.2).
+		live.WithCacheDir(cfg.CacheDir),
 		// The form «Kompatibel» (5.5): one ffmpeg per channel, only on pipes, in an empty folder.
 		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
 			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)

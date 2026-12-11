@@ -37,8 +37,8 @@ const (
 )
 
 // ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
-// a part of its name, or by a filter of the contract. guide_suggested has no channel before the
-// programme data of package 6.
+// a part of its name, or by a filter of the contract. guide_suggested are the channels with
+// suggestions of the last programme load (13.3 rule 3; kept in memory).
 func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error) {
 	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{SourceID: f.SourceID})
 	if err != nil {
@@ -51,7 +51,7 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 		if q != "" && !strings.Contains(strings.ToLower(c.Name), q) && !strings.Contains(strings.ToLower(c.SourceName), q) {
 			continue
 		}
-		if !matchesFilter(c, f.Filter) {
+		if !matchesFilter(c, f.Filter, s.suggested(c.ID)) {
 			continue
 		}
 		out = append(out, c)
@@ -59,7 +59,7 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 	return out, nil
 }
 
-func matchesFilter(c model.LiveAdminChannel, filter string) bool {
+func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool {
 	switch filter {
 	case "enabled":
 		return c.Enabled
@@ -74,7 +74,7 @@ func matchesFilter(c model.LiveAdminChannel, filter string) bool {
 	case "no_guide":
 		return c.EpgMode == model.LiveEpgNone
 	case "guide_suggested":
-		return false
+		return suggested
 	}
 	return true
 }
@@ -380,4 +380,10 @@ func (s *Service) loadSettings(ctx context.Context) error {
 	s.linger, s.maxWarm, s.maxConv = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm, set.MaxConversions
 	s.mu.Unlock()
 	return nil
+}
+
+// suggested reports whether the last programme load suggested programme channels for the channel.
+func (s *Service) suggested(channelID int64) bool {
+	m := s.suggest.Load()
+	return m != nil && len((*m)[channelID]) > 0
 }
