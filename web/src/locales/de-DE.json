@@ -313,6 +313,9 @@
     "streams": {
       "radio": {
         "stopBody": "Die Wiedergabe von „{{station}}“ stoppt auf dem Gerät innert Sekunden."
+      },
+      "tv": {
+        "stopBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden."
       }
     },
     "podcasts": {
@@ -748,11 +751,17 @@
       "dialog": {
         "nameHelp": "So heißt der Sender für alle Profile.",
         "fileTooLarge": "Die Datei ist größer als 50 MB.",
-        "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst."
+        "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst.",
+        "homeOff": "auch außer Haus",
+        "onlyAtHomeHelp": "Ob die Bedingungen des Anbieters das Schauen im Haushalt und unterwegs erlauben, prüfst du als Betreiber. Ist der Schalter an, sehen Geräte außer Haus diese Sender nicht."
       },
       "channels": {
         "dialog": {
           "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“."
+        },
+        "check": {
+          "queued": "„{{name}}“ wird geprüft, sobald ein Empfangsplatz frei ist.",
+          "running": "„{{name}}“ wird jetzt geprüft."
         }
       },
       "guide": {
@@ -761,6 +770,16 @@
         "problems": {
           "too_large": "Datei zu groß"
         }
+      },
+      "overview": {
+        "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen."
+      },
+      "hints": {
+        "untrusted_proxy": "Geräte hinter diesem Proxy gelten als außer Haus: Trage den Proxy in SLOUCHCAT_TRUSTED_PROXIES ein.",
+        "proxy_names_no_device": "Der Proxy gibt die Adresse des Geräts nicht weiter: Lass ihn den Kopf X-Forwarded-For setzen. Bis dahin gelten diese Geräte als außer Haus."
+      },
+      "first": {
+        "title": "„{{name}}“ ist eingerichtet"
       }
     }
   },
@@ -894,6 +913,7 @@
     }
   },
   "liveTv": {
-    "guideClose": "Programmführer schließen"
+    "guideClose": "Programmführer schließen",
+    "favoriteFailed": "Der Stern von „{{name}}“ ließ sich nicht ändern. Versuch es nochmals."
   }
 }

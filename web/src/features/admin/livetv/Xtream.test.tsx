@@ -45,7 +45,7 @@ const routes = (sources: LiveSource[], extra: Routes = {}): Routes => ({
 });
 
 async function openAdd() {
-  renderApp('/admin/tv');
+  renderApp('/admin/tv?tab=quellen');
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -179,7 +179,7 @@ describe('Xtream logins in the TV administration', () => {
         'POST /admin/live/sources/5/refresh': () => json({ added: 1, changed: 0, missing: 0 }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('row', { name: /Anbieter/ });
@@ -220,7 +220,7 @@ describe('Xtream logins in the TV administration', () => {
         'PATCH /admin/live/sources/5': () => json(login),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     expect(
       await screen.findByText(/^Der Anbieter lehnt Benutzer oder Passwort ab\. /),

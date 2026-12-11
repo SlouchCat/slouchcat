@@ -12,6 +12,7 @@ import {
   DisclosureGroup,
   Form,
   FormDialog,
+  Switch,
   TextField,
 } from '@/ui/aria';
 import { proposalsOf } from './GrantDecisions';
@@ -43,6 +44,8 @@ const MAX_FILE_BYTES = 51 * 1024 * 1024;
 /** Reception slots and lock time a source may have (contract 1.59.0). */
 const SLOTS_MAX = 64;
 const LOCK_MAX = 30;
+/** The longest identifier (User-Agent) towards the provider. */
+const USER_AGENT_MAX = 256;
 
 /**
  * An Xtream login the check found in an address (B.18): server and user to show, and the address
@@ -72,6 +75,9 @@ interface SourceDialogProps {
   onSaved: (source: LiveSource, note?: string) => void;
 }
 
+/** A list from a file: no address, so nothing is fetched (B.19). */
+const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
+
 /** A whole number from `min` to `max` as typed, or an empty field. */
 const inRange = (value: string, min: number, max: number) => {
   const text = value.trim();
@@ -95,6 +101,10 @@ const inRange = (value: string, min: number, max: number) => {
  * Xtream (section 10, B.18): «Xtream-Zugang eingeben» shows server, user and password in place
  * of the address; a check that finds a login in an address proposes it with server and user and
  * clears the field. The password is write-only throughout.
+ *
+ * «Heimnetz und Kennung» (collapsed, 8.6 and 10.2): «Nur im Heimnetz» (by default on for
+ * multicast, off for the other kinds; the help names the provider's terms) and the identifier
+ * (User-Agent) towards the provider; empty is the server's default.
  */
 export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const { t, i18n } = useTranslation();
@@ -124,6 +134,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const [shares, setShares] = useState(
     source?.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith),
   );
+  // «Nur im Heimnetz»: null keeps the default of the kind for a new source (multicast on).
+  const [onlyAtHome, setOnlyAtHome] = useState<boolean | null>(source?.onlyAtHome ?? null);
+  const [userAgent, setUserAgent] = useState(source?.userAgent ?? '');
   const sources = useQuery(liveSourcesQuery);
   const queryClient = useQueryClient();
   // The new source while its network proposals wait for a decision.
@@ -173,6 +186,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const current = !file && probe?.address === typed ? probe : null;
   const recognised = current?.state === 'done' ? current.result : undefined;
   const groups = recognised?.kind === 'list' ? (recognised.groups ?? []) : [];
+  const atHome = onlyAtHome ?? recognised?.kind === 'multicast';
 
   const save = useMutation({
     mutationFn: (): Promise<LiveSource> => {
@@ -190,6 +204,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         if (slots.trim()) body.slots = Number(slots);
         if (lock.trim()) body.lockSeconds = Number(lock);
         if (shares) body.sharesSlotsWith = Number(shares);
+        if (onlyAtHome !== null) body.onlyAtHome = onlyAtHome;
+        if (userAgent.trim()) body.userAgent = userAgent.trim();
         return createLiveSource(body);
       }
       const body: LiveSourceUpdate = {};
@@ -205,6 +221,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       if (shares !== (source.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith))) {
         body.sharesSlotsWith = Number(shares || 0);
       }
+      if (onlyAtHome !== null && onlyAtHome !== source.onlyAtHome) body.onlyAtHome = onlyAtHome;
+      // An emptied identifier goes back to the server's default.
+      if (userAgent.trim() !== source.userAgent) body.userAgent = userAgent.trim();
       return updateLiveSource(source.id, body);
     },
     onSuccess: async (saved) => {
@@ -311,6 +330,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     (other) => other.id !== source?.id && other.kind !== 'guide',
   );
   const showSlots = !(file && !source) && source?.kind !== 'guide';
+  // A programme source has no channels to keep at home; a list from a file fetches nothing, so it
+  // has no identifier (a new upload is a file as well).
+  const showHome = source?.kind !== 'guide' && recognised?.kind !== 'guide';
+  const showUserAgent = !file && !(source && isFileList(source));
 
   const close = (open: boolean) => {
     if (open) return;
@@ -543,6 +566,48 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
                 }}
               />
               <Text tone="secondary">{t('admin.tv.dialog.sharesHelp')}</Text>
+            </div>
+          </DisclosureGroup>
+        )}
+        {(showHome || showUserAgent) && (
+          <DisclosureGroup
+            title={t('admin.tv.dialog.homeSection')}
+            count={
+              showHome
+                ? t(atHome ? 'admin.tv.dialog.homeOn' : 'admin.tv.dialog.homeOff')
+                : undefined
+            }
+          >
+            <div className={styles.form}>
+              {showHome && (
+                <div className={styles.switchField}>
+                  <Switch
+                    isSelected={atHome}
+                    onChange={(on) => {
+                      setOnlyAtHome(on);
+                      reset();
+                    }}
+                  >
+                    {t('admin.tv.dialog.onlyAtHome')}
+                  </Switch>
+                  <Text variant="caption" tone="secondary">
+                    {t('admin.tv.dialog.onlyAtHomeHelp')}
+                  </Text>
+                </div>
+              )}
+              {showUserAgent && (
+                <TextField
+                  name="userAgent"
+                  label={t('admin.tv.dialog.userAgent')}
+                  description={t('admin.tv.dialog.userAgentHelp')}
+                  value={userAgent}
+                  onChange={change(setUserAgent)}
+                  autoComplete="off"
+                  spellCheck="false"
+                  mono
+                  maxLength={USER_AGENT_MAX}
+                />
+              )}
             </div>
           </DisclosureGroup>
         )}

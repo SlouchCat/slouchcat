@@ -166,3 +166,10 @@
   font-size: var(--sc-font-size-sm);
   white-space: nowrap;
 }
+
+/* «Nur im Heimnetz» with its help sentence below the switch. */
+.switchField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}

@@ -807,12 +807,21 @@ const radioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/radio/RadioPage'), 'RadioPage'),
 });
 
-/** `group`: the group of the channel list (concept 31, 11.5); anything else is dropped. */
-const tvSearch = (search: Record<string, unknown>): { group?: string } =>
-  typeof search.group === 'string' && search.group !== '' ? { group: search.group } : {};
+/**
+ * `group`: the group of the channel list (concept 31, 11.5), or `favorites=1` for «Favoriten»
+ * (which wins over a group); anything else is dropped.
+ */
+const tvSearch = (search: Record<string, unknown>): { group?: string; favorites?: 1 } => {
+  if (search.favorites === 1 || search.favorites === '1' || search.favorites === true) {
+    return { favorites: 1 };
+  }
+  return typeof search.group === 'string' && search.group !== '' ? { group: search.group } : {};
+};
 
 /** `/tv` also takes `view=guide`: the programme guide as the page's view (11.5). */
-const tvListSearch = (search: Record<string, unknown>): { group?: string; view?: 'guide' } => ({
+const tvListSearch = (
+  search: Record<string, unknown>,
+): { group?: string; favorites?: 1; view?: 'guide' } => ({
   ...tvSearch(search),
   ...(search.view === 'guide' ? { view: 'guide' as const } : {}),
 });

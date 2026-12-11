@@ -83,7 +83,7 @@ function server(proposals: LiveGrantProposal[], extra: Routes = {}, multicast = 
 }
 
 async function addMulticast() {
-  renderApp('/admin/tv');
+  renderApp('/admin/tv?tab=quellen');
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -222,7 +222,7 @@ describe('the network grants of live TV', () => {
     };
     const { sources, calls } = server([multicastProposal]);
     sources.push(multicastSource, other);
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     expect(
       await screen.findByText('Kabel Multicast wartet auf eine Netzwerkfreigabe'),
@@ -272,7 +272,8 @@ describe('the network grants of live TV', () => {
       decidedAt: '2026-12-10T10:06:00Z',
     };
     const { overview, sources, calls } = server([], {
-      'GET /admin/live/settings': () => json({ lingerSeconds: 60, maxWarm: 8 }),
+      'GET /admin/live/settings': () =>
+        json({ lingerSeconds: 60, maxWarm: 8, maxConversions: 2, homeNetworks: [] }),
       'DELETE /admin/live/grants/*': (call) => {
         const id = Number(call.path.split('/').at(-1));
         overview.grants = overview.grants.filter((grant) => grant.id !== id);

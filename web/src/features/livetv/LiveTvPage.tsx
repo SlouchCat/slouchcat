@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { paths } from '@/app/paths';
+import { paths, tvGroupOf, tvGroupSearch } from '@/app/paths';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
@@ -18,7 +18,7 @@ import {
 } from '@/ui';
 import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import { ProgrammeGuide } from './ProgrammeGuide';
-import { channelsOf, liveTvChannelsQuery } from './queries';
+import { channelsOf, liveTvChannelsQuery, shownGroupOf } from './queries';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
 
@@ -44,7 +44,9 @@ const isEditable = (target: EventTarget | null) =>
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
-  const { group, view } = route.useSearch();
+  const search = route.useSearch();
+  const group = tvGroupOf(search);
+  const view = search.view;
   const navigate = route.useNavigate();
   const list = useQuery(liveTvChannelsQuery);
   const clock = useProgrammeClock();
@@ -55,7 +57,7 @@ export function LiveTvPage() {
   const channels = list.data?.channels ?? [];
   const groups = list.data?.groups ?? [];
   // A group that is gone (renamed in the administration) shows «Alle».
-  const shownGroup = group !== undefined && groups.includes(group) ? group : undefined;
+  const shownGroup = shownGroupOf(group, groups);
   const shown = channelsOf(channels, shownGroup);
   const first = shown[0];
   useNowNextRefresh(list.data?.channels, clock);
@@ -158,9 +160,7 @@ export function LiveTvPage() {
             channels={channels}
             groups={groups}
             group={shownGroup}
-            onGroup={(next) =>
-              void navigate({ search: next === undefined ? {} : { group: next }, replace: true })
-            }
+            onGroup={(next) => void navigate({ search: tvGroupSearch(next), replace: true })}
             hrefOf={(channel) => paths.tvChannel(channel.id, shownGroup)}
             focusKey={LIST_KEY}
             now={clock}

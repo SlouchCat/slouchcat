@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { Notice, Skeleton } from '@/ui';
 import {
@@ -27,16 +28,23 @@ import {
 const LINGER_MAX = 300;
 const WARM_MAX = 64;
 
-/** The form's state: numbers as typed. */
+/** The form's state: numbers as typed, the networks of the home network one per line. */
 interface Draft {
   lingerSeconds: string;
   maxWarm: string;
+  homeNetworks: string;
 }
 
 const draftOf = (settings: LiveSettings): Draft => ({
   lingerSeconds: String(settings.lingerSeconds),
   maxWarm: String(settings.maxWarm),
+  homeNetworks: settings.homeNetworks.join('\n'),
 });
+
+/** The networks as typed: one per line (commas and spaces separate as well). */
+const networksOf = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+const sameNetworks = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((net, index) => net === b[index]);
 
 /** A whole number from 0 to `max` as typed, or undefined. */
 const parse = (value: string, max: number) => {
@@ -52,11 +60,11 @@ interface SettingsTabProps {
 }
 
 /**
- * «Einstellungen» (concept 31, 11.6 and 7.2): how long a channel stays received after its last
- * viewer («Nachlauf») and how many channels the server receives without a viewer at most. Both
- * take effect at once; they save together with «Speichern». Below the save bar, apart from that
- * form, stand the network grants with «Entziehen» (package 2). The networks of the home network
- * come with package 8.
+ * «Einstellungen» (concept 31, 11.6, 7.2 and 8.6): how long a channel stays received after its
+ * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, and
+ * the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
+ * ranges, which the help names). All take effect at once; they save together with «Speichern».
+ * Below the save bar, apart from that form, stand the network grants with «Entziehen».
  */
 export function SettingsTab({ titleRef }: SettingsTabProps) {
   const { t } = useTranslation();
@@ -79,14 +87,18 @@ function SettingsForm({
   const [draft, setDraft] = useState(() => draftOf(settings));
   const linger = parse(draft.lingerSeconds, LINGER_MAX);
   const warm = parse(draft.maxWarm, WARM_MAX);
+  const networks = networksOf(draft.homeNetworks);
+  const networksChanged = !sameNetworks(networks, settings.homeNetworks);
   const update: LiveSettingsUpdate = {
     ...(linger !== undefined && linger !== settings.lingerSeconds ? { lingerSeconds: linger } : {}),
     ...(warm !== undefined && warm !== settings.maxWarm ? { maxWarm: warm } : {}),
+    ...(networksChanged ? { homeNetworks: networks } : {}),
   };
   const valid = linger !== undefined && warm !== undefined;
   const dirty =
     draft.lingerSeconds !== String(settings.lingerSeconds) ||
-    draft.maxWarm !== String(settings.maxWarm);
+    draft.maxWarm !== String(settings.maxWarm) ||
+    networksChanged;
 
   const save = useMutation({
     mutationFn: () => updateLiveSettings(update),
@@ -97,6 +109,11 @@ function SettingsForm({
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
     },
   });
+
+  // The server names the field only (`homeNetworks` `invalid_value`), not the line.
+  const networksRefused =
+    isApiError(save.error) &&
+    (save.error.problem?.errors ?? []).some((entry) => entry.field === 'homeNetworks');
 
   return (
     <div className={styles.tab}>
@@ -132,6 +149,28 @@ function SettingsForm({
           />
         </SettingRow>
       </BandPanel>
+      <BandPanel title={t('admin.tv.settings.homeCard')} icon="home">
+        <SettingRow
+          label={t('admin.tv.settings.homeNetworks')}
+          help={t('admin.tv.settings.homeNetworksHelp')}
+        >
+          <TextField
+            label={t('admin.tv.settings.homeNetworks')}
+            hideLabel
+            rows={4}
+            mono
+            placeholder={t('admin.tv.settings.homeNetworksPlaceholder')}
+            value={draft.homeNetworks}
+            onChange={(homeNetworks) => {
+              setDraft((previous) => ({ ...previous, homeNetworks }));
+              // The refusal sits on the field until its value changes.
+              if (networksRefused) save.reset();
+            }}
+            validate={() => (networksRefused ? t('admin.tv.settings.homeNetworksInvalid') : null)}
+            validationBehavior="aria"
+          />
+        </SettingRow>
+      </BandPanel>
       <SaveBar
         dirty={dirty}
         saving={save.isPending}
@@ -143,7 +182,9 @@ function SettingsForm({
           void afterRender().then(() => focusTitleIfLost(titleRef));
         }}
       />
-      {save.error && <Notice tone="danger">{problemMessage(t, save.error)}</Notice>}
+      {save.error && !networksRefused && (
+        <Notice tone="danger">{problemMessage(t, save.error)}</Notice>
+      )}
       <GrantsPanel titleRef={titleRef} />
     </div>
   );

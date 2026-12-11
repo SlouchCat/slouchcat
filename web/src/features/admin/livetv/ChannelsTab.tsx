@@ -19,6 +19,7 @@ import {
 import { ChannelDialog } from './ChannelDialog';
 import styles from './LiveTv.module.css';
 import {
+  checkLiveChannel,
   liveChannelsQuery,
   liveSourcesQuery,
   liveTvKeys,
@@ -79,7 +80,9 @@ interface ChannelsTabProps {
  * «Sender» (concept 31, 11.6 and 7.2): every channel of every source in the order of its number
  * (9.3), searched (name, own name, group) and narrowed by source and state. Per row a switch for
  * on/off and one for «Bereithalten», and «Bearbeiten» for name, number and group; selected rows
- * switch together. A long list draws only the rows near the view.
+ * switch together. «Prüfen» (5.6, B.28) receives a channel once to learn what it delivers; the
+ * server runs it at once or as soon as a reception slot is free. A long list draws only the rows
+ * near the view.
  */
 export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   const { t } = useTranslation();
@@ -151,6 +154,16 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       await refresh();
     },
   });
+  const check = useMutation({
+    mutationFn: (channel: LiveAdminChannel) => checkLiveChannel(channel.id),
+    onSuccess: (result, channel) =>
+      onMessage(t(`admin.tv.channels.check.${result.state}`, { name: channel.name })),
+  });
+  const checkFailure =
+    check.error &&
+    (isApiError(check.error) && check.error.code === 'sandbox'
+      ? t('admin.tv.channels.check.sandbox')
+      : problemMessage(t, check.error));
   const failure = toggle.error ?? bulk.error;
 
   const columns: DataColumn<LiveAdminChannel>[] = [
@@ -232,19 +245,30 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     },
     {
       key: 'actions',
-      width: '8rem',
+      width: '13rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
       cell: (channel) => (
-        <AriaButton
-          variant="ghost"
-          size="sm"
-          aria-label={t('admin.tv.channels.editLabel', { name: channel.name })}
-          onPress={() => setEditing(channel)}
-        >
-          {t('admin.tv.edit')}
-        </AriaButton>
+        <span className={styles.actions}>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.channels.check.label', { name: channel.name })}
+            isPending={check.isPending && check.variables.id === channel.id}
+            onPress={() => check.mutate(channel)}
+          >
+            {t('admin.tv.channels.check.action')}
+          </AriaButton>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.channels.editLabel', { name: channel.name })}
+            onPress={() => setEditing(channel)}
+          >
+            {t('admin.tv.edit')}
+          </AriaButton>
+        </span>
       ),
     },
   ];
@@ -283,6 +307,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
         />
       </div>
       {failure && <Notice tone="danger" title={switchFailure(t, failure)} />}
+      {checkFailure && <Notice tone="warning" title={checkFailure} />}
       {channels.isError && <Notice tone="danger" title={problemMessage(t, channels.error)} />}
       {channels.isPending ? (
         <Skeleton shape="block" />

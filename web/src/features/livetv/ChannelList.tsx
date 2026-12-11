@@ -1,26 +1,40 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppLink, ChoiceChips, SpatialGroup, setSpatialFocus, useSpatialItem } from '@/ui';
+import { TV_FAVORITES, type TvGroup } from '@/app/paths';
+import {
+  AppLink,
+  ChoiceChips,
+  SpatialButton,
+  SpatialGroup,
+  setSpatialFocus,
+  useSpatialItem,
+} from '@/ui';
+import { useLiveFavorite } from './favorites';
 import { ChannelLogo, NowNextLines } from './NowNext';
 import { channelsOf, type LiveChannel } from './queries';
 import styles from './LiveTv.module.css';
 
-// The channel list (concept 31, 11.5): the group choice in a row («Alle», then the groups in the
-// order of their smallest number), one line per channel with number and name. No preview while
-// browsing (every preview would be a reception). Arrow keys move through the lines (spatial
-// navigation); ← on a line goes to the group choice; digits jump to a number. Used by `/tv` and
-// over the picture of `/tv/$channelId`.
+// The channel list (concept 31, 11.5): the group choice in a row («Favoriten» while the profile
+// has a star or while it is chosen, «Alle», then the groups in the order of their smallest
+// number), one line per channel with number, logo, name, now and next, and its star. No preview
+// while browsing (every preview would be a reception). Arrow keys move through the lines (spatial
+// navigation); ← on a line goes to the group choice, → to its star; digits jump to a number. A
+// star changes at once and goes back with a sentence when the server refuses it (K31-F-52). Used
+// by `/tv` and over the picture of `/tv/$channelId`.
 
-/** The value of «Alle» among the group chips; a group's value is `g:<name>`. */
+/** The value of «Alle» and «Favoriten» among the group chips; a group's value is `g:<name>`. */
 const ALL = 'all';
-const groupValue = (group: string) => `g:${group}`;
+const FAVORITES = 'fav';
+const groupValue = (group: Exclude<TvGroup, undefined>) =>
+  group === TV_FAVORITES ? FAVORITES : `g:${group}`;
 
 /** A direct entry in the list waits this long for the next digit. */
 const JUMP_DIGIT_MS = 1_500;
 
 export const channelRowKey = (prefix: string, channelId: number) => `${prefix}-row-${channelId}`;
-export const groupChipKey = (prefix: string, group: string | undefined) =>
+export const groupChipKey = (prefix: string, group: TvGroup) =>
   `${prefix}-group-${group === undefined ? ALL : groupValue(group)}`;
+const starKey = (rowKey: string) => `${rowKey}-star`;
 
 interface ChannelRowProps {
   channel: LiveChannel;
@@ -34,6 +48,7 @@ interface ChannelRowProps {
   /** Another line of the list has a logo: this one keeps the logo's place, so the names line up. */
   reserveLogo: boolean;
   onWatch?: (channel: LiveChannel, event: MouseEvent<HTMLAnchorElement>) => void;
+  onFavorite: (channel: LiveChannel) => void;
 }
 
 function ChannelRow({
@@ -45,13 +60,15 @@ function ChannelRow({
   now,
   reserveLogo,
   onWatch,
+  onFavorite,
 }: ChannelRowProps) {
   const { t } = useTranslation();
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({
     focusKey,
     onArrowPress: (direction) => {
-      if (direction !== 'left') return true;
-      setSpatialFocus(groupKey);
+      if (direction === 'left') setSpatialFocus(groupKey);
+      else if (direction === 'right') setSpatialFocus(starKey(focusKey));
+      else return true;
       return false;
     },
   });
@@ -76,6 +93,25 @@ function ChannelRow({
           <span className={styles.rowNote}>{t('liveTv.notPlayableHere')}</span>
         )}
       </AppLink>
+      {/* The star stands over the end of the line, a button of its own beside the link. */}
+      <span className={styles.star}>
+        <SpatialButton
+          focusKey={starKey(focusKey)}
+          onArrowPress={(direction) => {
+            if (direction !== 'left') return true;
+            setSpatialFocus(focusKey);
+            return false;
+          }}
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon="star"
+          aria-label={t('liveTv.favoriteLabel', { name: channel.name })}
+          aria-pressed={channel.favorite}
+          title={t(channel.favorite ? 'liveTv.removeFavorite' : 'liveTv.addFavorite')}
+          onPress={() => onFavorite(channel)}
+        />
+      </span>
     </li>
   );
 }
@@ -84,8 +120,8 @@ interface ChannelListProps {
   channels: readonly LiveChannel[];
   groups: readonly string[];
   /** The group shown; undefined: «Alle». */
-  group: string | undefined;
-  onGroup: (group: string | undefined) => void;
+  group: TvGroup;
+  onGroup: (group: TvGroup) => void;
   /** Where a line leads (`/tv/$channelId` with the group). */
   hrefOf: (channel: LiveChannel) => string;
   /** The channel on screen, marked as current. */
@@ -112,6 +148,10 @@ export function ChannelList({
   const { t } = useTranslation();
   const shown = channelsOf(channels, group);
   const reserveLogo = shown.some((channel) => channel.logoVersion !== undefined);
+  const favorite = useLiveFavorite();
+  // «Favoriten» first while the profile has a star, and while it is chosen (also once the last
+  // star went, so the choice does not jump away under the reader).
+  const withFavorites = group === TV_FAVORITES || channels.some((channel) => channel.favorite);
   const typed = useRef('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -131,9 +171,12 @@ export function ChannelList({
   };
 
   const options = [
+    ...(withFavorites ? [{ value: FAVORITES, label: t('liveTv.favorites') }] : []),
     { value: ALL, label: t('liveTv.all') },
     ...groups.map((name) => ({ value: groupValue(name), label: name })),
   ];
+  const chosen = (value: string): TvGroup =>
+    value === ALL ? undefined : value === FAVORITES ? TV_FAVORITES : value.slice(2);
   return (
     // The digits of the lines and chips below bubble here: one handler for the whole list.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -142,11 +185,16 @@ export function ChannelList({
         label={t('liveTv.groups')}
         options={options}
         value={group === undefined ? ALL : groupValue(group)}
-        onChange={(value) => onGroup(value === ALL ? undefined : value.slice(2))}
+        onChange={(value) => onGroup(chosen(value))}
         focusKey={`${focusKey}-group`}
       />
+      <p className={styles.favoriteNote} role="status">
+        {favorite.failed}
+      </p>
       {shown.length === 0 ? (
-        <p className={styles.empty}>{t('liveTv.emptyGroup')}</p>
+        <p className={styles.empty}>
+          {t(group === TV_FAVORITES ? 'liveTv.noFavorites' : 'liveTv.emptyGroup')}
+        </p>
       ) : (
         <SpatialGroup as="ul" focusKey={`${focusKey}-rows`} className={styles.rows}>
           {shown.map((channel) => (
@@ -160,6 +208,13 @@ export function ChannelList({
               now={now}
               reserveLogo={reserveLogo}
               onWatch={onWatch}
+              onFavorite={(chosenChannel) => {
+                favorite.change(chosenChannel, !chosenChannel.favorite);
+                // In «Favoriten» the line goes with its star: the focus waits on the chip.
+                if (group === TV_FAVORITES && chosenChannel.favorite) {
+                  setSpatialFocus(groupChipKey(focusKey, TV_FAVORITES));
+                }
+              }}
             />
           ))}
         </SpatialGroup>

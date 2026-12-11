@@ -213,3 +213,30 @@ export const liveEpgSearchQuery = (q: string) =>
     enabled: q.length >= EPG_SEARCH_MIN,
     staleTime: 30_000,
   });
+
+// The overview (concept 31, 11.6 and 17.3): the state and slots of every source, who watches what
+// (with «Beenden»), the channels kept warm, the open grants and the problems, one line per cause.
+
+export type LiveStatus = components['schemas']['LiveStatus'];
+export type LiveStatusSource = components['schemas']['LiveStatusSource'];
+export type LiveViewer = components['schemas']['LiveViewer'];
+export type LiveWarmChannel = components['schemas']['LiveWarmChannel'];
+export type LiveStatusProblem = components['schemas']['LiveStatusProblem'];
+
+/** The overview and the TV viewers on «Streams» are asked again this often. */
+export const LIVE_STATUS_POLL_MS = 5_000;
+
+export const liveStatusQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'status'],
+  queryFn: ({ signal }): Promise<LiveStatus> => request(api.GET('/admin/live/status', { signal })),
+});
+
+/** «Beenden»: the viewer's stream ends at once; its device may ask again. */
+export const endLiveViewer = (viewerId: number) =>
+  request(api.DELETE('/admin/live/status/viewers/{viewerId}', { params: { path: { viewerId } } }));
+
+export type LiveChannelCheck = components['schemas']['LiveChannelCheck'];
+
+/** «Sender prüfen» (5.6, B.28): runs at once or waits in the server for a free slot. */
+export const checkLiveChannel = (channelId: number): Promise<LiveChannelCheck> =>
+  request(api.POST('/admin/live/channels/{channelId}/check', { params: { path: { channelId } } }));

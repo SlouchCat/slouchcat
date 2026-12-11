@@ -119,9 +119,10 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    // The tab by arrows: «Quellen», «Sender», «Programmdaten»; the address follows.
+    // The tab by arrows: «Übersicht», «Quellen», «Sender», «Programmdaten»; the address follows.
     await resetFocus(page);
-    await tabTo(page, page.getByRole('tab', { name: 'Quellen' }), 30);
+    await tabTo(page, page.getByRole('tab', { name: 'Übersicht' }), 30);
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     const tab = page.getByRole('tab', { name: 'Programmdaten' });

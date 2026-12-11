@@ -1,36 +1,39 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useActiveSession } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Notice } from '@/ui';
 import {
   AdminPage,
+  afterRender,
   AriaButton,
+  focusTitleIfLost,
   StatusRegion,
   Tabs,
   useSearchSelection,
   useStatusMessage,
 } from '@/ui/aria';
 import { ChannelsTab } from './livetv/ChannelsTab';
+import { FirstChannel } from './livetv/FirstChannel';
 import { GuideTab } from './livetv/GuideTab';
+import { OverviewTab } from './livetv/OverviewTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
 import { liveTvKeys, type LiveSource } from './livetv/queries';
 
-/**
- * The tabs of 11.6 that exist so far; the ids are part of links and stay stable. «Übersicht»
- * comes with package 8.
- */
-const TABS = ['quellen', 'sender', 'programmdaten', 'einstellungen'] as const;
+/** The tabs of 11.6; the ids are part of links and stay stable. */
+const TABS = ['uebersicht', 'quellen', 'sender', 'programmdaten', 'einstellungen'] as const;
 
 /**
- * «Fernsehen» in the administration (concept 31, 11.6; tabs as on the radio page): «Quellen»
+ * «Fernsehen» in the administration (concept 31, 11.6; tabs as on the radio page): «Übersicht»
+ * (state, slots, viewers with «Beenden», channels kept warm, open grants, problems), «Quellen»
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
  * channel of every source), «Programmdaten» (the mappings, their suggestions and the programme
  * sources, package 6) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
- * the page's main action from every tab; the new source stands in «Quellen».
+ * the page's main action from every tab; the new source stands in «Quellen», and above the tabs
+ * «Ersten Sender abspielen» leads to its first channel (K31-F-53: four actions to the picture).
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -53,9 +56,18 @@ function LiveTvContent() {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
-  const [tab, selectTab] = useSearchSelection('tab', TABS, 'quellen', { normalise: true });
+  const [tab, selectTab] = useSearchSelection('tab', TABS, 'uebersicht', { normalise: true });
   // «Quelle hinzufügen»: the dialog of a new source; editing opens from a row of «Quellen».
   const [dialog, setDialog] = useState<LiveSource | 'new' | null>(null);
+  // The source added last, for «Ersten Sender abspielen».
+  const [added, setAdded] = useState<LiveSource | null>(null);
+  // Ends the wait after «Schliessen» of that notice with the page, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
 
   return (
     <AdminPage
@@ -69,11 +81,34 @@ function LiveTvContent() {
       }
     >
       <StatusRegion message={message} />
+      {added && (
+        <FirstChannel
+          source={added}
+          onDismiss={() => {
+            setAdded(null);
+            const signal = unmounted.current?.signal;
+            void afterRender(signal).then(() => {
+              if (!signal?.aborted) focusTitleIfLost(titleRef);
+            });
+          }}
+        />
+      )}
       <Tabs
         label={t('admin.tv.tabs.label')}
         selectedKey={tab}
         onSelectionChange={selectTab}
         tabs={[
+          {
+            id: 'uebersicht',
+            label: t('admin.tv.tabs.overview'),
+            content: (
+              <OverviewTab
+                titleRef={titleRef}
+                onMessage={setMessage}
+                onShowGrants={() => selectTab('quellen')}
+              />
+            ),
+          },
           {
             id: 'quellen',
             label: t('admin.tv.tabs.sources'),
@@ -108,6 +143,7 @@ function LiveTvContent() {
             });
             setMessage(note ? `${done} ${note}` : done);
             setDialog(null);
+            if (dialog === 'new' && saved.kind !== 'guide') setAdded(saved);
             // A programme source added from «Programmdaten» shows there; any other in «Quellen».
             if (dialog === 'new' && tab !== 'programmdaten') selectTab('quellen');
             void queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
