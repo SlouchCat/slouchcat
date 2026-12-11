@@ -7206,6 +7206,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/live/epg/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find channels of the programme data for a mapping (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 13.3 point 3, K31-F-41). The administrator
+         *     chooses another channel than the suggested ones: the channels of the programme sources whose id
+         *     or display name contains `q` (without case, punctuation and white space), ordered by similarity
+         *     like the candidates of a suggestion, with the programme running there. Reads only what the last
+         *     loads stored; no programme source is asked. A `sourceId` that is no programme source finds
+         *     nothing. Every channel found can be given to `setLiveChannelEpg`.
+         */
+        get: operations["searchLiveEpgChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/epg/refresh": {
         parameters: {
             query?: never;
@@ -15036,7 +15061,23 @@ export interface components {
              * @enum {string}
              */
             result: "ok" | "unchanged" | "refused" | "failed";
+            /**
+             * @description Since contract 1.59.0 (concept 31 section 13.2). Only for a programme source (kind `guide`)
+             *     whose last load failed (`result` `failed`): the class of the failure. Absent after a restart of
+             *     the server until the next load.
+             */
+            problem?: components["schemas"]["LiveGuideProblem"];
         };
+        /**
+         * @description Since contract 1.59.0 (concept 31 sections 13.2, K31-S-06). The class of a failed load of programme
+         *     data; never a text of the other side and never the address. `unreachable` (no connection),
+         *     `timeout` (the load took too long), `local_not_allowed` (the address or a redirect leads to a
+         *     local address without a grant), `login_failed` (401 or 403), `http_status` (another error
+         *     status), `too_large` (more than the limit, packed or unpacked), `truncated` (the file does not
+         *     end with `</tv>`), `not_tv_data` (no readable XMLTV data).
+         * @enum {string}
+         */
+        LiveGuideProblem: "unreachable" | "timeout" | "local_not_allowed" | "login_failed" | "http_status" | "too_large" | "truncated" | "not_tv_data";
         /**
          * @description Since contract 1.59.0 (concept 31 package 5, sections 10.1 to 10.3). The state of an Xtream login;
          *     the password never appears.
@@ -15324,7 +15365,12 @@ export interface components {
             maxWarm: number;
             /** @description Conversions «compatible» at the same time (default 4). */
             maxConversions: number;
-            /** @description Networks of the home network in CIDR notation, besides the private ranges (section 8.6). */
+            /**
+             * @description Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
+             *     empty list is the default: the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+             *     loopback `127.0.0.0/8` and `::1/128`, link-local `169.254.0.0/16` and `fe80::/10`, and
+             *     `fc00::/7`. The global IPv6 prefixes of the home network count in either case.
+             */
             homeNetworks: string[];
         };
         /** @description Partial update; only sent fields change. */
@@ -15438,6 +15484,24 @@ export interface components {
             name: string;
             now?: components["schemas"]["LiveProgrammeBrief"];
         };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). A channel of the programme data. */
+        LiveEpgChannelHit: {
+            /**
+             * Format: int64
+             * @description The programme source; `epgSourceId` of `setLiveChannelEpg`.
+             */
+            sourceId: number;
+            sourceName: string;
+            /** @description The id of the channel in the programme data; `epgChannelId` of `setLiveChannelEpg`. */
+            id: string;
+            /** @description The display name most similar to `q` (the first when none is). */
+            name: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). The answer of `searchLiveEpgChannels`. */
+        LiveEpgChannelHits: {
+            channels: components["schemas"]["LiveEpgChannelHit"][];
+        };
         LiveEpgSuggestion: {
             /** Format: int64 */
             channelId: number;
@@ -15503,6 +15567,11 @@ export interface components {
              *     It has no `sourceId`; `channels` counts the channels «Nur im Heimnetz»; `since` is the
              *     first such request after an hour without one. Neither the address of the device nor a
              *     header value is reported.
+             *
+             *     Since contract 1.59.0 (concept 31 section 13.2): `guide_failed` (the last load of a programme
+             *     source failed). `sourceId` is the programme source, `detail` the class of the failure (a
+             *     `LiveGuideProblem` value), `channels` the enabled channels that follow its programme data,
+             *     `since` the first failed load after the last good one.
              */
             kind: string;
             /** Format: date-time */
@@ -29577,6 +29646,45 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+        };
+    };
+    searchLiveEpgChannels: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Only the channels of this programme source (`LiveSource.id` of the kind `guide`). */
+                sourceId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels found, the most similar first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEpgChannelHits"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description Validation failed (`validation_failed`; `q` `too_short` or `too_long`, `limit` or `sourceId`
+             *     `invalid_value`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     refreshLiveEpg: {

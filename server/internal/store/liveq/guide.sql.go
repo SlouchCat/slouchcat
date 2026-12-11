@@ -320,6 +320,51 @@ func (q *Queries) ListLiveDerivedGuides(ctx context.Context, derivedFrom sql.Nul
 	return items, nil
 }
 
+const listLiveEpgChannelNames = `-- name: ListLiveEpgChannelNames :many
+SELECT e.source_id, g.name AS source_name, e.epg_channel_id, e.names
+FROM live_epg_channels AS e
+JOIN live_sources AS g ON g.id = e.source_id
+WHERE (e.source_id = ?1 OR ?1 = 0)
+ORDER BY e.source_id, e.epg_channel_id
+`
+
+type ListLiveEpgChannelNamesRow struct {
+	SourceID     int64
+	SourceName   string
+	EpgChannelID string
+	Names        string
+}
+
+// The channels of the programme sources with their display names and the name of their source, for
+// the search of the administration (searchLiveEpgChannels); source_id 0 is every source.
+func (q *Queries) ListLiveEpgChannelNames(ctx context.Context, sourceID int64) ([]ListLiveEpgChannelNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveEpgChannelNames, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveEpgChannelNamesRow{}
+	for rows.Next() {
+		var i ListLiveEpgChannelNamesRow
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.SourceName,
+			&i.EpgChannelID,
+			&i.Names,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveEpgChannels = `-- name: ListLiveEpgChannels :many
 SELECT e.source_id, e.epg_channel_id, e.names,
        CAST(EXISTS (SELECT 1 FROM live_programmes AS p WHERE p.source_id = e.source_id AND p.epg_channel_id = e.epg_channel_id

@@ -34,6 +34,8 @@ type fakePanel struct {
 	api      int
 	xmltv    int
 	streams  map[string]int
+	// xmltvStatus: xmltv.php answers this error status (0: the programme data).
+	xmltvStatus int
 }
 
 func newFakePanel() *fakePanel {
@@ -74,7 +76,12 @@ func (p *fakePanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/xmltv.php" {
 		p.xmltv++
+		status := p.xmltvStatus
 		p.mu.Unlock()
+		if status != 0 {
+			w.WriteHeader(status)
+			return
+		}
 		(&fakeGuide{}).ServeHTTP(w, r) // the programme data of the login, packed
 		return
 	}

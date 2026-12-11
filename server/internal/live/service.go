@@ -151,6 +151,9 @@ type Service struct {
 	guideMu, logoMu sync.Mutex
 	suggest         atomic.Pointer[map[int64][]epg.Candidate]
 	reloadRead      func()
+	// guideFail is the class of the last failed load of each programme source and the first
+	// failed load after the last good one (13.2), guarded by mu; in memory only.
+	guideFail map[int64]guideFailure
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -205,7 +208,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, linger: lingerDefault, maxWarm: maxWarmDefault}
+		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}

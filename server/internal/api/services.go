@@ -825,6 +825,9 @@ type LiveService interface {
 	// SetChannelEpg maps a channel by hand (both zero: «Keine»); model.ErrNotFound,
 	// *model.ValidationError (package 6).
 	SetChannelEpg(ctx context.Context, channelID int64, mapping model.LiveEpgMapping) (model.LiveAdminChannel, error)
+	// SearchEpgChannels finds channels of the programme data by id or name for a mapping (source 0:
+	// every source; limit 0: the default); *model.ValidationError (package 6).
+	SearchEpgChannels(ctx context.Context, query string, sourceID int64, limit int) ([]model.LiveEpgChannelHit, error)
 	// RefreshEpg starts the job live.epg.load (package 6).
 	RefreshEpg(ctx context.Context) error
 	// Status returns the overview of the administration (package 8).

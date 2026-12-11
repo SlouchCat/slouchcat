@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -31,6 +32,8 @@ type fakeGuide struct {
 	etag     string
 	requests int
 	revalid  int
+	status   int  // answer this error status instead of the data (0: the data)
+	cut      bool // answer the data without its end
 }
 
 func xmltvAround(now time.Time) string {
@@ -52,7 +55,12 @@ func xmltvAround(now time.Time) string {
 func (g *fakeGuide) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.requests++
-	etag := g.etag
+	etag, status, cut := g.etag, g.status, g.cut
+	if status != 0 {
+		g.mu.Unlock()
+		w.WriteHeader(status)
+		return
+	}
 	if r.Header.Get("If-None-Match") != "" && r.Header.Get("If-None-Match") == etag {
 		g.revalid++
 		g.mu.Unlock()
@@ -64,6 +72,9 @@ func (g *fakeGuide) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("ETag", etag)
 	}
 	body := []byte(xmltvAround(time.Now()))
+	if cut {
+		body = body[:len(body)/2]
+	}
 	if strings.HasSuffix(r.URL.Path, ".gz") || r.URL.Path == "/xmltv.php" {
 		var buf bytes.Buffer
 		zw := gzip.NewWriter(&buf)
@@ -198,5 +209,125 @@ func TestEpgJob(t *testing.T) {
 	chs, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{SourceID: list.ID})
 	if err != nil || len(chs) != 1 || chs[0].EpgMode != model.LiveEpgByName || chs[0].EpgChannelID != "andere.de" {
 		t.Fatalf("mapping by name: %+v %v", chs, err)
+	}
+}
+
+// TestGuideLoadProblem is 13.2 in the administration: a failed load shows its class in
+// listLiveSources, listLiveEpg and the overview (with the channels that follow the source), never a
+// text of the other side or an address with credentials; the next good load clears it.
+func TestGuideLoadProblem(t *testing.T) {
+	e, p, g, a := guideEnv(t)
+	a.set(guideURL, xmltvAround(time.Now()))
+	own := e.createList("Programm", guideURL, model.LiveSourceInput{})
+	a.set(listAddress, "#EXTM3U\n#EXTINF:-1 tvg-id=\"eins.de\",Eins\nhttp://198.51.100.7/1.ts\n")
+	e.createList("Liste", listAddress, model.LiveSourceInput{})
+	if err := e.s.LoadGuides(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+
+	// problemOf returns the class in the three answers of the administration.
+	problemOf := func(id int64) (inSources, inEpg string, inStatus *model.LiveStatusProblem) {
+		t.Helper()
+		src, err := e.s.getSource(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if src.LastSync != nil {
+			inSources = src.LastSync.Problem
+		}
+		ov, err := e.s.ListEpg(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range ov.Sources {
+			if s.ID == id && s.LastFetch != nil {
+				inEpg = s.LastFetch.Problem
+			}
+		}
+		st, err := e.s.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range st.Problems {
+			if p.SourceID == id && p.Kind == model.LiveStatusGuideFailed {
+				inStatus = &p
+			}
+		}
+		return inSources, inEpg, inStatus
+	}
+	if s, ep, st := problemOf(own.ID); s != "" || ep != "" || st != nil {
+		t.Fatalf("after a good load: %q %q %+v", s, ep, st)
+	}
+
+	for _, tc := range []struct {
+		status int
+		cut    bool
+		want   string
+	}{
+		{status: http.StatusInternalServerError, want: model.LiveGuideProblemHTTPStatus},
+		{status: http.StatusForbidden, want: model.LiveProbeLoginFailed},
+		{cut: true, want: model.LiveGuideProblemTruncated},
+	} {
+		g.mu.Lock()
+		g.status, g.cut = tc.status, tc.cut
+		g.mu.Unlock()
+		if err := e.s.LoadGuides(t.Context(), true); err == nil {
+			t.Fatalf("%s: the load did not fail", tc.want)
+		}
+		s, ep, st := problemOf(own.ID)
+		if s != tc.want || ep != tc.want || st == nil || st.Detail != tc.want || st.Channels != 1 {
+			t.Fatalf("%s: sources %q, epg %q, status %+v", tc.want, s, ep, st)
+		}
+		if src, _ := e.s.getSource(t.Context(), own.ID); src.LastSync.Result != model.LiveSyncFailed {
+			t.Fatalf("%s: result %q", tc.want, src.LastSync.Result)
+		}
+	}
+
+	// A good load clears it, also one that answers «unchanged».
+	g.mu.Lock()
+	g.status, g.cut = 0, false
+	g.mu.Unlock()
+	if err := e.s.LoadGuides(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if s, ep, st := problemOf(own.ID); s != "" || ep != "" || st != nil {
+		t.Fatalf("after the good load: %q %q %+v", s, ep, st)
+	}
+
+	// The xmltv.php of a login carries its credentials: the class is all the answers say.
+	p.mu.Lock()
+	p.xmltvStatus = http.StatusBadGateway
+	p.mu.Unlock()
+	login := e.createXtream("Panel")
+	err := e.s.LoadGuides(t.Context(), true)
+	if err == nil || strings.Contains(err.Error(), xtreamPass) || strings.Contains(err.Error(), xtreamUser) {
+		t.Fatalf("load error: %v", err)
+	}
+	var derived int64
+	ov, err := e.s.ListEpg(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range ov.Sources {
+		if s.DerivedFrom == login.ID {
+			derived = s.ID
+		}
+	}
+	if s, ep, st := problemOf(derived); derived == 0 || s != model.LiveGuideProblemHTTPStatus || ep != s || st == nil || st.Detail != s {
+		t.Fatalf("login: source %d, %q %q %+v", derived, s, ep, st)
+	}
+	all, err := e.s.ListSources(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.s.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []any{all, ov, st} {
+		b, _ := json.Marshal(v)
+		if strings.Contains(string(b), xtreamPass) || strings.Contains(string(b), "xmltv.php") {
+			t.Fatalf("the credentials left the service: %s", b)
+		}
 	}
 }

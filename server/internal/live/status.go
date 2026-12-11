@@ -146,6 +146,25 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 		problems[cause{0, problemUntrustedProxy}] = &model.LiveStatusProblem{Kind: string(problemUntrustedProxy), Since: since,
 			Channels: n, Detail: string(problemUntrustedProxy)}
 	}
+	// A programme source whose last load failed (13.2): its class, and the enabled channels that
+	// follow its programme data.
+	var follow map[int64]int
+	for _, src := range srcs {
+		if src.Kind != model.LiveSourceGuide || src.LastSync == nil || src.LastSync.Problem == "" {
+			continue
+		}
+		f, ok := s.guideFailureOf(src.ID)
+		if !ok {
+			continue
+		}
+		if follow == nil {
+			if follow, err = s.followingChannels(ctx); err != nil {
+				return model.LiveStatus{}, err
+			}
+		}
+		problems[cause{src.ID, model.LiveStatusGuideFailed}] = &model.LiveStatusProblem{Kind: model.LiveStatusGuideFailed,
+			Since: f.since, SourceID: src.ID, Channels: follow[src.ID], Detail: src.LastSync.Problem}
+	}
 	for _, p := range problems {
 		out.Problems = append(out.Problems, *p)
 	}
@@ -248,4 +267,20 @@ func (s *Service) checkQueued(channelID int64) bool {
 	s.cmu.Lock()
 	defer s.cmu.Unlock()
 	return s.checks[channelID]
+}
+
+// followingChannels counts the enabled channels that follow the programme data of each programme
+// source.
+func (s *Service) followingChannels(ctx context.Context) (map[int64]int, error) {
+	rows, err := liveq.New(s.db.Read).ListLiveEpgMappings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("live: list mappings: %w", err)
+	}
+	out := map[int64]int{}
+	for _, r := range rows {
+		if r.Enabled == 1 && r.EpgSourceID.Valid && mapped(r.EpgMode) {
+			out[r.EpgSourceID.Int64]++
+		}
+	}
+	return out, nil
 }

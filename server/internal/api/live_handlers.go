@@ -220,8 +220,11 @@ func (e serviceProblem) VisitGetLiveSettingsResponse(w http.ResponseWriter) erro
 func (e serviceProblem) VisitUpdateLiveSettingsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
-func (e serviceProblem) VisitListLiveEpgResponse(w http.ResponseWriter) error     { return e.visit(w) }
-func (e serviceProblem) VisitRefreshLiveEpgResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitListLiveEpgResponse(w http.ResponseWriter) error    { return e.visit(w) }
+func (e serviceProblem) VisitRefreshLiveEpgResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitSearchLiveEpgChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitGetLiveStatusResponse(w http.ResponseWriter) error   { return e.visit(w) }
 func (e serviceProblem) VisitEndLiveViewerResponse(w http.ResponseWriter) error   { return e.visit(w) }
 func (e serviceProblem) VisitGetLiveGuideResponse(w http.ResponseWriter) error    { return e.visit(w) }
@@ -694,6 +697,22 @@ func (s *server) ListLiveEpg(ctx context.Context, _ gen.ListLiveEpgRequestObject
 	return gen.ListLiveEpg200JSONResponse(out), nil
 }
 
+func (s *server) SearchLiveEpgChannels(ctx context.Context, req gen.SearchLiveEpgChannelsRequestObject) (gen.SearchLiveEpgChannelsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	hits, err := s.opts.Live.SearchEpgChannels(ctx, req.Params.Q, deref(req.Params.SourceId), deref(req.Params.Limit))
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.LiveEpgChannelHits{Channels: make([]gen.LiveEpgChannelHit, 0, len(hits))}
+	for _, h := range hits {
+		out.Channels = append(out.Channels, gen.LiveEpgChannelHit{SourceId: h.SourceID, SourceName: h.SourceName, Id: h.ID, Name: h.Name,
+			Now: toLiveProgrammeBrief(h.Now)})
+	}
+	return gen.SearchLiveEpgChannels200JSONResponse(out), nil
+}
+
 func (s *server) RefreshLiveEpg(ctx context.Context, _ gen.RefreshLiveEpgRequestObject) (gen.RefreshLiveEpgResponseObject, error) {
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
@@ -778,7 +797,12 @@ func toLiveSyncState(st *model.LiveSyncState) *gen.LiveSyncState {
 	if st == nil {
 		return nil
 	}
-	return &gen.LiveSyncState{At: st.At.UTC(), Result: gen.LiveSyncStateResult(st.Result)}
+	out := &gen.LiveSyncState{At: st.At.UTC(), Result: gen.LiveSyncStateResult(st.Result)}
+	if st.Problem != "" {
+		p := gen.LiveGuideProblem(st.Problem)
+		out.Problem = &p
+	}
+	return out
 }
 
 func toLiveProgrammeBrief(p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {

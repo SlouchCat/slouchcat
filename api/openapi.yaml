@@ -14038,6 +14038,63 @@ paths:
         "403":
           $ref: "#/components/responses/AdminOnly"
 
+  /admin/live/epg/channels:
+    get:
+      operationId: searchLiveEpgChannels
+      summary: Find channels of the programme data for a mapping (contract 1.59.0)
+      description: |
+        Since contract 1.59.0 (concept 31 package 6, section 13.3 point 3, K31-F-41). The administrator
+        chooses another channel than the suggested ones: the channels of the programme sources whose id
+        or display name contains `q` (without case, punctuation and white space), ordered by similarity
+        like the candidates of a suggestion, with the programme running there. Reads only what the last
+        loads stored; no programme source is asked. A `sourceId` that is no programme source finds
+        nothing. Every channel found can be given to `setLiveChannelEpg`.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: sourceId
+          in: query
+          required: false
+          description: Only the channels of this programme source (`LiveSource.id` of the kind `guide`).
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: The channels found, the most similar first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveEpgChannelHits"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          description: |
+            Validation failed (`validation_failed`; `q` `too_short` or `too_long`, `limit` or `sourceId`
+            `invalid_value`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /admin/live/epg/refresh:
     post:
       operationId: refreshLiveEpg
@@ -27178,6 +27235,23 @@ components:
           type: string
           enum: [ok, unchanged, refused, failed]
           description: "`refused`: the protection rule kept the old state; `failed`: the fetch failed, the old state stays."
+        problem:
+          $ref: "#/components/schemas/LiveGuideProblem"
+          description: |
+            Since contract 1.59.0 (concept 31 section 13.2). Only for a programme source (kind `guide`)
+            whose last load failed (`result` `failed`): the class of the failure. Absent after a restart of
+            the server until the next load.
+
+    LiveGuideProblem:
+      type: string
+      enum: [unreachable, timeout, local_not_allowed, login_failed, http_status, too_large, truncated, not_tv_data]
+      description: |
+        Since contract 1.59.0 (concept 31 sections 13.2, K31-S-06). The class of a failed load of programme
+        data; never a text of the other side and never the address. `unreachable` (no connection),
+        `timeout` (the load took too long), `local_not_allowed` (the address or a redirect leads to a
+        local address without a grant), `login_failed` (401 or 403), `http_status` (another error
+        status), `too_large` (more than the limit, packed or unpacked), `truncated` (the file does not
+        end with `</tv>`), `not_tv_data` (no readable XMLTV data).
 
     LiveXtreamState:
       type: object
@@ -27714,7 +27788,11 @@ components:
         homeNetworks:
           type: array
           maxItems: 64
-          description: Networks of the home network in CIDR notation, besides the private ranges (section 8.6).
+          description: |
+            Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
+            empty list is the default: the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+            loopback `127.0.0.0/8` and `::1/128`, link-local `169.254.0.0/16` and `fe80::/10`, and
+            `fc00::/7`. The global IPv6 prefixes of the home network count in either case.
           items:
             type: string
             maxLength: 64
@@ -27942,6 +28020,37 @@ components:
         now:
           $ref: "#/components/schemas/LiveProgrammeBrief"
 
+    LiveEpgChannelHit:
+      type: object
+      description: Since contract 1.59.0 (concept 31 section 13.3). A channel of the programme data.
+      required: [sourceId, sourceName, id, name]
+      properties:
+        sourceId:
+          type: integer
+          format: int64
+          description: The programme source; `epgSourceId` of `setLiveChannelEpg`.
+        sourceName:
+          type: string
+        id:
+          type: string
+          description: The id of the channel in the programme data; `epgChannelId` of `setLiveChannelEpg`.
+        name:
+          type: string
+          description: The display name most similar to `q` (the first when none is).
+        now:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
+
+    LiveEpgChannelHits:
+      type: object
+      description: Since contract 1.59.0 (concept 31 section 13.3). The answer of `searchLiveEpgChannels`.
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LiveEpgChannelHit"
+
     LiveEpgSuggestion:
       type: object
       required: [channelId, channelName, number, candidates]
@@ -28055,6 +28164,11 @@ components:
             It has no `sourceId`; `channels` counts the channels «Nur im Heimnetz»; `since` is the
             first such request after an hour without one. Neither the address of the device nor a
             header value is reported.
+
+            Since contract 1.59.0 (concept 31 section 13.2): `guide_failed` (the last load of a programme
+            source failed). `sourceId` is the programme source, `detail` the class of the failure (a
+            `LiveGuideProblem` value), `channels` the enabled channels that follow its programme data,
+            `since` the first failed load after the last good one.
         since:
           type: string
           format: date-time

@@ -149,3 +149,41 @@ func TestMatchCommonWords(t *testing.T) {
 		t.Errorf("%d candidates", len(c))
 	}
 }
+
+// TestSearch (13.3 point 3): the administrator finds any programme channel by a part of its id or
+// of a display name, without case, punctuation and white space, the most similar first, at most
+// the limit.
+func TestSearch(t *testing.T) {
+	theirs := []epg.Theirs{
+		{SourceID: 1, ID: "srf1.ch", Names: []string{"SRF 1"}},
+		{SourceID: 1, ID: "srf2.ch", Names: []string{"SRF zwei", "SRF 2"}},
+		{SourceID: 2, ID: "srf1.ch", Names: []string{"SRF 1 HD"}},
+		{SourceID: 1, ID: "DasErste.de", Names: []string{"Das Erste"}},
+		{SourceID: 1, ID: "ch.info", Names: []string{"SRF info"}},
+	}
+	ids := func(cs []epg.Candidate) []string {
+		out := make([]string, 0, len(cs))
+		for _, c := range cs {
+			out = append(out, fmt.Sprintf("%d/%s %s", c.SourceID, c.EpgID, c.Name))
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		q     string
+		limit int
+		want  string
+	}{
+		// By name, the most similar first; the name shown is the one most similar to q.
+		{"srf 1", 10, "[1/srf1.ch SRF 1 2/srf1.ch SRF 1 HD]"},
+		{"SRF-2", 10, "[1/srf2.ch SRF 2]"},
+		{"srf", 2, "[1/srf1.ch SRF 1 1/srf2.ch SRF 2]"},
+		// By id.
+		{"daserste", 10, "[1/DasErste.de Das Erste]"},
+		{"CH.INFO", 10, "[1/ch.info SRF info]"},
+		{"zzz", 10, "[]"},
+	} {
+		if got := fmt.Sprint(ids(epg.Search(tc.q, theirs, tc.limit))); got != tc.want {
+			t.Errorf("Search(%q, %d) = %s, want %s", tc.q, tc.limit, got, tc.want)
+		}
+	}
+}

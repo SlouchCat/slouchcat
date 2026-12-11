@@ -561,6 +561,8 @@ var adminRegistry = map[string]adminCall{
 	"getLiveStatus":  {contract: "GET /admin/live/status", path: "/admin/live/status", ownerStatus: http.StatusOK},
 	"endLiveViewer": {contract: "DELETE /admin/live/status/viewers/{viewerId}", path: "/admin/live/status/viewers/9999",
 		ownerStatus: http.StatusNotFound},
+	"searchLiveEpgChannels": {contract: "GET /admin/live/epg/channels", path: "/admin/live/epg/channels?q=eins",
+		ownerStatus: http.StatusOK},
 	"getRadioOffer": {contract: "GET /admin/radio/offer", path: "/admin/radio/offer", ownerStatus: http.StatusOK},
 	"previewRadioOffer": {contract: "POST /admin/radio/offer/preview", path: "/admin/radio/offer/preview",
 		body: `{"steps":[{"op":"chooseCountry","country":"FR"},{"op":"demarkMatching","country":"CH","q":"broken"},` +

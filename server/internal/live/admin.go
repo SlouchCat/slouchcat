@@ -520,6 +520,9 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	}
 	if r.SyncAt.Valid {
 		out.LastSync = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}
+		if r.Kind == model.LiveSourceGuide {
+			s.withGuideProblem(r.ID, out.LastSync)
+		}
 	}
 	if st == stateDisturbed {
 		out.Problem = string(p)
