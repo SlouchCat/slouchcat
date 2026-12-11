@@ -15365,7 +15365,12 @@ export interface components {
             maxWarm: number;
             /** @description Conversions «compatible» at the same time (default 4). */
             maxConversions: number;
-            /** @description Networks of the home network in CIDR notation, besides the private ranges (section 8.6). */
+            /**
+             * @description Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
+             *     empty list is the default: the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+             *     loopback `127.0.0.0/8` and `::1/128`, link-local `169.254.0.0/16` and `fe80::/10`, and
+             *     `fc00::/7`. The global IPv6 prefixes of the home network count in either case.
+             */
             homeNetworks: string[];
         };
         /** @description Partial update; only sent fields change. */
