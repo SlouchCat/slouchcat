@@ -43,6 +43,8 @@ Gegenübern und einer Uhr-Attrappe; wie schnell ein Sender startet, zeigt erst M
   ersten Änderung ab, weil produktiv (CT 190) seit dem Neustart von pve2 am 5. Dezember gestoppt
   war; Marco liess CT 190 am 11. Dezember starten.
 - **Nebenbei behoben:** Die Liste der Einladungen trug Wunschrecht und Wunschlimit nicht mit.
+  Go 1.27.5 und `golang.org/x/net` 0.64.0 wegen GO-2026-7037, -7038, -7039, -7049, -7051 und
+  -7052 (seit dem 11. Dezember 2026 von `govulncheck` gemeldet, auch auf `main`).
 
 ## Live-TV: Konzept 31 freigegeben (10. Dezember 2026)
 
