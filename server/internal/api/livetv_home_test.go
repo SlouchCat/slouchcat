@@ -108,6 +108,7 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 		{"through a trusted proxy from home", "10.9.0.2:5000", []string{"X-Forwarded-For", "192.168.1.21"}, true},
 		{"from outside", "203.0.113.9:5000", nil, false},
 		{"through an untrusted proxy", "192.168.1.20:5000", []string{"X-Forwarded-For", "192.168.1.21"}, false},
+		{"from a trusted proxy that names no device", "10.9.0.2:5000", nil, false},
 	} {
 		rec := from(http.MethodGet, BasePath+"/live/channels", c.remote, c.header...)
 		var list struct {
@@ -157,8 +158,8 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 		t.Fatalf("favourite rows %d (%v), want the one kept", n, err)
 	}
 
-	// The overview reports the request through the untrusted proxy once, without a source, an
-	// address or a header value (8.6).
+	// The overview reports the request through the untrusted proxy and the one from the trusted
+	// proxy without X-Forwarded-For once each, without a source, an address or a header value (8.6).
 	rec := send(t, h, http.MethodGet, BasePath+"/admin/live/status", "p18", "", nil)
 	var st struct {
 		Problems []struct {
@@ -168,8 +169,13 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 		} `json:"problems"`
 	}
 	decodeJSON(t, rec.Body.Bytes(), &st)
-	if rec.Code != http.StatusOK || len(st.Problems) != 1 || st.Problems[0].Kind != "untrusted_proxy" || st.Problems[0].SourceID != nil ||
-		st.Problems[0].Channels != 1 || strings.Contains(rec.Body.String(), "192.168.1.2") {
-		t.Errorf("status %d %s, want one problem untrusted_proxy", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || len(st.Problems) != 2 || strings.Contains(rec.Body.String(), "192.168.1.2") ||
+		strings.Contains(rec.Body.String(), "10.9.0.2") {
+		t.Fatalf("status %d %s, want two problems", rec.Code, rec.Body.String())
+	}
+	for i, kind := range []string{"proxy_names_no_device", "untrusted_proxy"} {
+		if p := st.Problems[i]; p.Kind != kind || p.SourceID != nil || p.Channels != 1 {
+			t.Errorf("problem %d: %+v, want %s without a source for one channel", i, p, kind)
+		}
 	}
 }

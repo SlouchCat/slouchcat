@@ -15568,6 +15568,14 @@ export interface components {
              *     first such request after an hour without one. Neither the address of the device nor a
              *     header value is reported.
              *
+             *     Since contract 1.59.0 (concept 31 section 8.6): `proxy_names_no_device` (in the last hour a
+             *     request came from a peer entered in `SLOUCHCAT_TRUSTED_PROXIES` that sent no
+             *     `X-Forwarded-For`; the device is unknown, counts as away from home and does not see the
+             *     channels «Nur im Heimnetz»). Typical causes: a proxy that does not set the header, or a list
+             *     of trusted proxies so wide that it contains ordinary devices (such as `private`) while
+             *     devices connect directly to the server. Same fields as `untrusted_proxy`; both can stand
+             *     side by side.
+             *
              *     Since contract 1.59.0 (concept 31 section 13.2): `guide_failed` (the last load of a programme
              *     source failed). `sourceId` is the programme source, `detail` the class of the failure (a
              *     `LiveGuideProblem` value), `channels` the enabled channels that follow its programme data,
