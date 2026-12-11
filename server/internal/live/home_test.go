@@ -41,6 +41,14 @@ func TestOnlyAtHome(t *testing.T) {
 		{"trusted proxy, device at home", req("10.9.0.2:5000", "X-Forwarded-For", "203.0.113.1, 192.168.1.21"), true},
 		{"trusted proxy, device away", req("10.9.0.2:5000", "X-Forwarded-For", "203.0.113.1"), false},
 		{"trusted proxy, broken chain", req("10.9.0.2:5000", "X-Forwarded-For", "nonsense"), false},
+		// A trusted proxy that names no device: its own address says nothing about the device.
+		{"trusted proxy without X-Forwarded-For", req("10.9.0.2:5000"), false},
+		{"trusted proxy with only Forwarded", req("10.9.0.2:5000", "Forwarded", "for=192.168.1.21"), false},
+		{"trusted proxy, home device", req("10.9.0.2:5000", "X-Forwarded-For", "192.168.1.21"), true},
+		// Entries left of the first untrusted hop are the device's own words: the right-most untrusted
+		// address counts, behind two trusted hops as well.
+		{"trusted proxies, spoofed home entry", req("10.9.0.2:5000", "X-Forwarded-For", "192.168.1.5, 203.0.113.1, 10.9.0.3"), false},
+		{"trusted proxies, spoofed away entry", req("10.9.0.2:5000", "X-Forwarded-For", "203.0.113.1, 192.168.1.21, 10.9.0.3"), true},
 	} {
 		if got := e.s.atHome(c.r); got != c.home {
 			t.Errorf("%s: at home %v, want %v", c.name, got, c.home)

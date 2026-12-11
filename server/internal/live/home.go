@@ -61,8 +61,9 @@ func (s *Service) atHome(r *http.Request) bool {
 
 // deviceAddr is the address of the device: the peer, or behind trusted proxies the last
 // X-Forwarded-For entry that is not one of them. ok is false when the request came through a proxy
-// that is not trusted (it carries X-Forwarded-For or Forwarded; then untrusted is true as well) or
-// the chain cannot be read.
+// that is not trusted (it carries X-Forwarded-For or Forwarded; then untrusted is true as well), when
+// a trusted proxy names no device in X-Forwarded-For (the proxy's own address says nothing about the
+// device, and Forwarded is not read: «im Zweifel gesperrt», K31-S-10) or the chain cannot be read.
 func deviceAddr(r *http.Request, trusted []netip.Prefix) (addr netip.Addr, ok, untrusted bool) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -81,7 +82,7 @@ func deviceAddr(r *http.Request, trusted []netip.Prefix) (addr netip.Addr, ok, u
 		return peer, true, false
 	}
 	if len(forwarded) == 0 {
-		return peer, true, false
+		return netip.Addr{}, false, false
 	}
 	hops := strings.Split(strings.Join(forwarded, ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {
