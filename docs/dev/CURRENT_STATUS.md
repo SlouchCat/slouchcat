@@ -6,7 +6,10 @@ Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt noch P
 Marcos Auftrag vom 11. Dezember 2026: alles fertig bauen, auf dev zeigen, CI erst nach seiner Freigabe.
 Vertrag 1.59.0 (additiv, 1.58.0 nie veröffentlicht), Migrationen 00102 bis 00105. Kein Tag, kein Release,
 nichts auf produktiv oder test. Die Entscheide beim Bau und alle Abweichungen stehen im Konzept, Abschnitt
-20.2.
+20.2. Auf dev (CT 192) läuft seit dem 11. Dezember 2026 der Stand 93c8390f7 mit den Daten aus Paket 1
+(`--keep-data`, Image `claude-fernsehen-paket-1-93c8390`, Vertrag 1.59.0, Testbetrieb mit einem Empfangsplatz).
+Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
+`task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
 - **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
   Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
