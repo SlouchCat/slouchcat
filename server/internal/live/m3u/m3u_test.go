@@ -96,7 +96,7 @@ func TestReadTolerances(t *testing.T) {
 // long names, groups, identifiers and lines are cut.
 func TestReadCleansText(t *testing.T) {
 	long := strings.Repeat("x", 300)
-	list := "#EXTINF:-1 tvg-id=\"" + long + "\" group-title=\"‮Gruppe‍\",<script>alert(1)</script>‮\x1b[31mRot\n" +
+	list := "#EXTINF:-1 tvg-id=\"" + long + "\" group-title=\"\u202eGruppe\u200d\",<script>alert(1)</script>\u202e\x1b[31mRot\n" +
 		"http://198.51.100.7/1.ts\n" +
 		"#EXTINF:-1," + strings.Repeat("Ä", 150) + "\n" +
 		"http://198.51.100.7/2.ts\n" +

@@ -16,7 +16,8 @@ import (
 
 // K31-N-09 at the wiring level: the live service wired as in main (playback's stream hook, Start,
 // Stop) starts nothing without a viewer. With no source the channel list is empty for a profile
-// with the right and every channel is unknown; a source stored, listed, renamed and removed by the
+// with the right and every channel is unknown; a list uploaded as a file (since contract 1.59.0 an
+// address is probed once when it is added, section 9.1), listed, renamed and removed by the
 // administration opens no connection; no job of live TV is registered or queued; Stop returns at
 // once. A process is impossible by construction: package live may not import os/exec (rule 3).
 func TestLiveTVWiredStartsNothingWithoutViewer(t *testing.T) {
@@ -63,8 +64,8 @@ func TestLiveTVWiredStartsNothingWithoutViewer(t *testing.T) {
 	o := pf.opts
 	o.Live = svc
 	h := NewHandler(o)
-	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/sources", "p18",
-		`{"name":"Eins","address":"https://203.0.113.10/eins.ts"}`, nil)
+	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", liveListUploadBody,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
 	}

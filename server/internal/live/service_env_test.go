@@ -1,7 +1,9 @@
 package live
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +20,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 	"github.com/slouchcat/slouchcat/server/internal/store/storetest"
 )
 
@@ -100,6 +103,7 @@ func newEnv(t *testing.T, real bool, opts ...Option) *env {
 	e := &env{t: t, db: db, pipe: newPipeSource(), watch: &fakeWatch{}}
 	e.s = New(db, keys, discardLog(), append([]Option{WithWatch(e.watch)}, opts...)...)
 	e.s.localHost = func(context.Context, string) bool { return false }
+	e.s.probeOpen = func(string) opener { return tsAnswer }
 	if !real {
 		e.s.openFor = func(int64) opener { return e.pipe.open }
 	}
@@ -127,6 +131,38 @@ func (e *env) addSource(name, address string) model.LiveSource {
 		e.t.Fatalf("create source %q: %v", name, err)
 	}
 	return src
+}
+
+// tsAnswer is the answer of a stream address to a probe: a few MPEG-TS pictures.
+func tsAnswer(context.Context) (io.ReadCloser, error) {
+	st := livetest.NewStream()
+	return io.NopCloser(bytes.NewReader(append(st.Tables(), st.Frames(3)...))), nil
+}
+
+// insertSource stores a single address without the probe (no slot, no fetch), as package 1 did.
+func (e *env) insertSource(name, address string) model.LiveSource {
+	e.t.Helper()
+	enc, err := e.s.keys.Encrypt(address)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	q := liveq.New(e.db.Write)
+	src, err := q.InsertLiveSource(e.t.Context(), liveq.InsertLiveSourceParams{Name: name, AddressEnc: sql.NullString{String: enc, Valid: true},
+		Origin: originOf(address), Now: 1})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := q.InsertLiveChannel(e.t.Context(), liveq.InsertLiveChannelParams{SourceID: src.ID, Name: name, StreamUrlEnc: enc, Now: 1}); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.s.reload(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+	out, err := e.s.getSource(e.t.Context(), src.ID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return out
 }
 
 // viewerSession is a session of the phone app whose account and profile may watch.

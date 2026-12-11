@@ -109,7 +109,9 @@ type Service struct {
 	// Seams of the tests: openFor returns the opener of a source (nil: its HTTP receiver),
 	// localHost decides whether an address of the administration is local, reloadRead runs between
 	// the database read and the apply of a reload.
-	openFor    func(sourceID int64) opener
+	openFor func(sourceID int64) opener
+	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver.
+	probeOpen  func(address string) opener
 	localHost  func(ctx context.Context, rawURL string) bool
 	reloadRead func()
 
@@ -129,6 +131,7 @@ type Service struct {
 
 	vmu     sync.Mutex
 	seq     uint64 // order of the fetches (the oldest of a session ends first)
+	probes  probeLimiters
 	viewers map[*watcher]struct{}
 	credits map[creditKey]int64
 	pruned  time.Time

@@ -29,7 +29,7 @@ func sandboxEnv(t *testing.T, slots int, upstreams ...*livetest.Upstream) (*env,
 	e.start()
 	var srcs []model.LiveSource
 	for i, u := range upstreams {
-		srcs = append(srcs, e.addSource("Sender "+string(rune('A'+i)), u.URL+testAddressPath))
+		srcs = append(srcs, e.insertSource("Sender "+string(rune('A'+i)), u.URL+testAddressPath))
 	}
 	return e, srcs
 }

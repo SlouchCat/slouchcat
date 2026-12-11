@@ -106,7 +106,8 @@ func (s *Service) flush(ctx context.Context) {
 	}
 }
 
-// prune deletes watch time older than watchTimeKeep, at most once per pruneEvery.
+// prune deletes watch time older than watchTimeKeep and the channels missing in their source for
+// 14 days, at most once per pruneEvery.
 func (s *Service) prune(ctx context.Context) {
 	now := s.now()
 	s.vmu.Lock()
@@ -121,4 +122,5 @@ func (s *Service) prune(ctx context.Context) {
 	if _, err := liveq.New(s.db.Write).DeleteOldLiveWatchTime(ctx, now.Add(-watchTimeKeep).UnixMilli()/quarterMs); err != nil {
 		s.log.WarnContext(ctx, "delete old live watch time", "err", err)
 	}
+	s.pruneMissing(ctx)
 }

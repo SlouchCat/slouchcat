@@ -215,10 +215,10 @@ func Sniff(head []byte) (string, error) {
 		}
 		return model.LiveProbeList, nil
 	case strings.HasPrefix(text, "<"):
-		switch tag := firstTag(text); {
-		case tag == "tv":
+		switch firstTag(text) {
+		case "tv":
 			return model.LiveProbeGuide, nil
-		case tag == "html" || tag == "head" || tag == "body" || tag == "!doctype html":
+		case "html", "head", "body", "!doctype html":
 			return "", fail(model.LiveProbeHTMLPage)
 		}
 	}
