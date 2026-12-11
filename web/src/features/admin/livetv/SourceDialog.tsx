@@ -142,6 +142,13 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   // The new source while its network proposals wait for a decision.
   const [created, setCreated] = useState<LiveSource | null>(null);
   const introRef = useRef<HTMLParagraphElement>(null);
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   // The sentences of the decisions made in that step, for the page's status line.
   const [notes, setNotes] = useState<readonly string[]>([]);
   const finish = (stored: LiveSource, all: readonly string[]) =>
@@ -243,7 +250,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       }
       setCreated(saved);
       // The form went with its submit button; the sentence of the step takes the focus.
-      void afterRender().then(() => introRef.current?.focus());
+      const signal = unmounted.current?.signal;
+      void afterRender(signal).then(() => {
+        if (!signal?.aborted) introRef.current?.focus();
+      });
     },
   });
 
@@ -282,7 +292,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     setFound(null);
     setAddress('');
     setPassword('');
-    void afterRender().then(() => (on ? serverInput : addressInput).current?.focus());
+    const signal = unmounted.current?.signal;
+    void afterRender(signal).then(() => {
+      if (!signal?.aborted) (on ? serverInput : addressInput).current?.focus();
+    });
   };
 
   const pick = (picked: File | undefined) => {
@@ -449,7 +462,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
                   setFileTooLarge(false);
                   reset();
                   // The button goes with the file; the address field comes back and takes over.
-                  void afterRender().then(() => addressInput.current?.focus());
+                  const signal = unmounted.current?.signal;
+                  void afterRender(signal).then(() => {
+                    if (!signal?.aborted) addressInput.current?.focus();
+                  });
                 }}
               >
                 {t('admin.tv.dialog.fileRemove')}

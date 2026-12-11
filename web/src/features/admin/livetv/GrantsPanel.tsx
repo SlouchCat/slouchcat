@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { formatDateTime } from '@/lib/format';
@@ -44,6 +44,13 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   const grants = useQuery(liveGrantsQuery);
   const sources = useQuery(liveSourcesQuery);
   const list = grants.data?.grants ?? [];
@@ -63,9 +70,10 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
         }),
       );
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
-      await afterDialogsClosed();
-      await afterRender();
-      focusTitleIfLost(titleRef);
+      const signal = unmounted.current?.signal;
+      await afterDialogsClosed(signal);
+      await afterRender(signal);
+      if (!signal?.aborted) focusTitleIfLost(titleRef);
     },
   });
 
@@ -177,7 +185,11 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
           isOpen={confirmOpen}
           onOpenChange={(open) => {
             setConfirmOpen(open);
-            if (!open) void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+            if (open) return;
+            const signal = unmounted.current?.signal;
+            void afterDialogsClosed(signal).then(() => {
+              if (!signal?.aborted) focusTitleIfLost(titleRef);
+            });
           }}
           title={t('admin.tv.grants.revokeTitle', { target: grantText(t, revoking) })}
           body={t('admin.tv.grants.revokeBody', { name: nameOf(revoking.sourceId) })}
