@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
@@ -8,12 +8,32 @@ import {
   ConfirmDialog,
   DataTable,
   afterDialogsClosed,
+  afterRender,
   focusTitleIfLost,
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
 import styles from './LiveTv.module.css';
-import { deleteLiveSource, liveSourcesQuery, liveTvKeys, type LiveSource } from './queries';
+import {
+  deleteLiveSource,
+  liveSourcesQuery,
+  liveTvKeys,
+  refreshLiveSource,
+  updateLiveSourceFile,
+  type LiveSource,
+  type LiveSyncResult,
+} from './queries';
+import { errorVerdict, syncMessage } from './verdict';
+
+/** A sync by hand: by the address of a list, or by a new file of a list from a file. */
+interface Sync {
+  source: LiveSource;
+  file?: File;
+  force: boolean;
+}
+
+/** A list from a file: no address, so no sync by hand, only a new file (B.19). */
+const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
 
 /** The chip of a source's runtime state. */
 const stateTone = {
@@ -35,7 +55,9 @@ interface SourcesTabProps {
 /**
  * «Quellen» (concept 31, 11.6): every source as a row with its kind, origin (never the address),
  * channels, reception slots («1 von 2 belegt», 5.6) and state with the problem class; per row
- * «Bearbeiten» and «Entfernen», which asks first.
+ * «Aktualisieren» for a list by address or «Neue Datei» for a list from a file (9.3), then
+ * «Bearbeiten» and «Entfernen», which asks first. A sync the protection rule refuses keeps the old
+ * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04).
  */
 export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const { t } = useTranslation();
@@ -43,6 +65,34 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const sources = useQuery(liveSourcesQuery);
   const [removing, setRemoving] = useState<LiveSource | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [fileFor, setFileFor] = useState<LiveSource | null>(null);
+  // The refused sync, kept for «Trotzdem übernehmen» (with its file, for a list from a file).
+  const [refused, setRefused] = useState<{
+    sync: Sync;
+    reason: NonNullable<LiveSyncResult['refused']>;
+  } | null>(null);
+  const sync = useMutation({
+    mutationFn: ({ source, file, force }: Sync): Promise<LiveSyncResult> =>
+      file ? updateLiveSourceFile(source.id, file, force) : refreshLiveSource(source.id, force),
+    onSuccess: async (result, request) => {
+      if (result.refused) {
+        setRefused({ sync: request, reason: result.refused });
+        onMessage(null);
+      } else {
+        setRefused(null);
+        onMessage(syncMessage(t, request.source.name, result));
+      }
+      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      // «Trotzdem übernehmen» goes with its notice.
+      await afterRender();
+      focusTitleIfLost(titleRef);
+    },
+  });
+  const syncFailure = sync.error
+    ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
+    : null;
 
   const remove = useMutation({
     mutationFn: (source: LiveSource) => deleteLiveSource(source.id),
@@ -62,32 +112,31 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       cell: (source) => source.name,
     },
     {
+      // The kind and, below it, where the source comes from (origin only, never the address).
       key: 'kind',
-      width: '9rem',
+      width: '24%',
       header: t('admin.tv.columns.kind'),
-      cell: (source) => t(`admin.tv.kinds.${source.kind}`),
-    },
-    {
-      key: 'origin',
-      width: '22%',
-      header: t('admin.tv.columns.origin'),
-      cell: (source) =>
-        source.origin ? (
-          <span className={styles.origin}>{source.origin}</span>
-        ) : (
-          t('admin.tv.fromFile')
-        ),
+      cell: (source) => (
+        <span className={styles.kindCell}>
+          <span>{t(`admin.tv.kinds.${source.kind}`)}</span>
+          {source.origin ? (
+            <span className={styles.origin}>{source.origin}</span>
+          ) : (
+            <span className={styles.problem}>{t('admin.tv.fromFile')}</span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'channels',
-      width: '6rem',
+      width: '5rem',
       header: t('admin.tv.columns.channels'),
       align: 'end',
       cell: (source) => source.channelCount,
     },
     {
       key: 'slots',
-      width: '9rem',
+      width: '8rem',
       header: t('admin.tv.columns.slots'),
       cell: (source) =>
         source.kind === 'guide'
@@ -96,7 +145,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     },
     {
       key: 'state',
-      width: '12rem',
+      width: '10rem',
       header: t('admin.tv.columns.state'),
       cell: (source) => (
         <span className={styles.state}>
@@ -109,12 +158,37 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     },
     {
       key: 'actions',
-      width: '13rem',
+      width: '12rem',
       header: t('admin.tv.columns.actions'),
       hideHeader: true,
       align: 'end',
       cell: (source) => (
         <span className={styles.actions}>
+          {source.kind === 'list' &&
+            (isFileList(source) ? (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                aria-label={t('admin.tv.sync.fileLabel', { name: source.name })}
+                isPending={sync.isPending && sync.variables.source.id === source.id}
+                onPress={() => {
+                  setFileFor(source);
+                  fileInput.current?.click();
+                }}
+              >
+                {t('admin.tv.sync.file')}
+              </AriaButton>
+            ) : (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                aria-label={t('admin.tv.sync.refreshLabel', { name: source.name })}
+                isPending={sync.isPending && sync.variables.source.id === source.id}
+                onPress={() => sync.mutate({ source, force: false })}
+              >
+                {t('admin.tv.sync.refresh')}
+              </AriaButton>
+            ))}
           <AriaButton
             variant="ghost"
             size="sm"
@@ -144,6 +218,37 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   return (
     <div className={styles.tab}>
       {remove.error && <Notice tone="danger">{problemMessage(t, remove.error)}</Notice>}
+      {syncFailure && <Notice tone="danger">{syncFailure}</Notice>}
+      {refused && (
+        <Notice
+          tone="warning"
+          title={t('admin.tv.sync.refusedTitle', { name: refused.sync.source.name })}
+          actions={
+            <AriaButton
+              size="sm"
+              isPending={sync.isPending}
+              onPress={() => sync.mutate({ ...refused.sync, force: true })}
+            >
+              {t('admin.tv.sync.force')}
+            </AriaButton>
+          }
+        >
+          {`${t(`admin.tv.sync.refused.${refused.reason}`)} ${t('admin.tv.sync.refusedKept')}`}
+        </Notice>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".m3u,.m3u8,.txt,.gz,audio/x-mpegurl,application/vnd.apple.mpegurl"
+        hidden
+        aria-label={t('admin.tv.sync.file')}
+        onChange={(event) => {
+          const picked = event.currentTarget.files?.[0];
+          // The same file again is a new choice.
+          event.currentTarget.value = '';
+          if (picked && fileFor) sync.mutate({ source: fileFor, file: picked, force: false });
+        }}
+      />
       {sources.isError && <Notice tone="danger" title={problemMessage(t, sources.error)} />}
       {sources.isPending ? (
         <Skeleton shape="block" />

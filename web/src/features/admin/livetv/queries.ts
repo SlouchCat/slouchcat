@@ -50,3 +50,52 @@ export const updateLiveSource = (sourceId: number, body: LiveSourceUpdate): Prom
 
 export const deleteLiveSource = (sourceId: number) =>
   request(api.DELETE('/admin/live/sources/{sourceId}', { params: { path: { sourceId } } }));
+
+export type LiveProbe = components['schemas']['LiveProbe'];
+export type LiveSyncResult = components['schemas']['LiveSyncResult'];
+
+/**
+ * What an address is (9.1), without storing it. The address goes in the body only, never into a
+ * URL or a query key.
+ */
+export const probeLiveSource = (address: string, signal?: AbortSignal): Promise<LiveProbe> =>
+  request(api.POST('/admin/live/sources/probe', { body: { address }, signal }));
+
+// openapi-fetch sends a FormData as it is (with the CSRF header of every call); its type knows the
+// parts only as strings.
+type FileUpload = components['schemas']['LiveSourceFileUpload'];
+type FileUpdate = components['schemas']['LiveSourceFileUpdate'];
+
+/** A list from an uploaded M3U file (B.19): no address, no sync. */
+export const createLiveSourceFile = (name: string, file: File): Promise<LiveSource> => {
+  const form = new FormData();
+  form.append('name', name);
+  form.append('file', file);
+  return request(api.POST('/admin/live/sources/file', { body: form as unknown as FileUpload }));
+};
+
+/** A new version of a list from a file; `force` takes it although the protection rule refuses it. */
+export const updateLiveSourceFile = (
+  sourceId: number,
+  file: File,
+  force: boolean,
+): Promise<LiveSyncResult> => {
+  const form = new FormData();
+  if (force) form.append('force', 'true');
+  form.append('file', file);
+  return request(
+    api.PUT('/admin/live/sources/{sourceId}/file', {
+      params: { path: { sourceId } },
+      body: form as unknown as FileUpdate,
+    }),
+  );
+};
+
+/** Syncs a list by its address by hand (9.3); `force` is «Trotzdem übernehmen». */
+export const refreshLiveSource = (sourceId: number, force: boolean): Promise<LiveSyncResult> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/refresh', {
+      params: { path: { sourceId } },
+      body: force ? { force } : {},
+    }),
+  );

@@ -83,6 +83,7 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /admin/live/sources': () => json({ sources }),
   'GET /admin/live/channels': () => json({ channels }),
   'GET /admin/live/settings': () => json(settings),
+  'POST /admin/live/sources/probe': () => json({ kind: 'stream' }),
   ...extra,
 });
 
@@ -101,8 +102,7 @@ describe('admin live TV (concept 31 package 1)', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'Stream',
-      'http://tv.example:8080',
+      'Streamhttp://tv.example:8080',
       '1',
       '0 von 1 belegt',
       'GestörtAnmeldung abgelehnt',
@@ -217,7 +217,10 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(await screen.findByText('Neu ist hinzugefügt.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources').at(-1)
+        ?.body,
+    ).toEqual({
       name: 'Neu',
       address: 'https://stream.example/live.ts',
     });
@@ -246,7 +249,9 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(
       await within(dialog).findByText('Nur Adressen mit http oder https sind möglich.'),
     ).toBeVisible();
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
+    ).toHaveLength(1);
   });
 
   it('sends a source once while its save runs', async () => {
@@ -266,14 +271,22 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Eins');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
     await user.type(address, 'https://203.0.113.10/eins.ts{Enter}');
-    await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
+      ).toHaveLength(1),
+    );
     // A second submit while the first save runs sends nothing (the pending button already blocks a
     // click and Enter; the dialog ignores a submit of the form itself).
     fireEvent.submit(address.closest('form')!);
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
+    ).toHaveLength(1);
     answer(json({ ...sources[0], id: 3, name: 'Eins', state: 'idle' }, 201));
     expect(await screen.findByText('Eins ist hinzugefügt.')).toBeInTheDocument();
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
+    ).toHaveLength(1);
   });
 
   it('edits a source: an empty address keeps the stored one', async () => {

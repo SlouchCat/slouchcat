@@ -740,7 +740,9 @@
     },
     "tv": {
       "dialog": {
-        "nameHelp": "So heißt der Sender für alle Profile."
+        "nameHelp": "So heißt der Sender für alle Profile.",
+        "fileTooLarge": "Die Datei ist größer als 50 MB.",
+        "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst."
       }
     }
   },

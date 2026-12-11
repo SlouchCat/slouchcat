@@ -6,6 +6,13 @@
   gap: var(--sc-section-gap);
 }
 
+/* The kind of a source and its origin below it. */
+.kindCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
 /* The state chip and, while disturbed, the problem class beside it. */
 .state {
   display: flex;
@@ -41,5 +48,13 @@
 .dialogActions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--sc-space-2);
+}
+
+/* «oder» and the file buttons under the address. */
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sc-space-2);
 }

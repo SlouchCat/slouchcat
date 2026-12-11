@@ -1,16 +1,51 @@
-import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formErrors } from '@/api/errors';
-import { Notice } from '@/ui';
-import { AriaButton, Form, FormDialog, TextField } from '@/ui/aria';
+import { fieldMessage, formErrors } from '@/api/errors';
+import { isApiError } from '@/api/client';
+import { intlLocale } from '@/i18n';
+import { Notice, SelectField, Text } from '@/ui';
+import {
+  afterRender,
+  AriaButton,
+  CheckboxGroup,
+  DisclosureGroup,
+  Form,
+  FormDialog,
+  TextField,
+} from '@/ui/aria';
 import styles from './LiveTv.module.css';
 import {
   createLiveSource,
+  createLiveSourceFile,
+  liveSourcesQuery,
+  probeLiveSource,
   updateLiveSource,
+  type LiveProbe,
   type LiveSource,
+  type LiveSourceCreate,
   type LiveSourceUpdate,
 } from './queries';
+import { errorVerdict, probeVerdict, type Verdict } from './verdict';
+
+/** Typing waits this long before the address is checked (at most 10 checks a minute, B.17). */
+export const PROBE_DELAY_MS = 700;
+
+/** An address worth checking: a scheme and something after it. */
+const CHECKABLE = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
+
+/** The upload frame of a list: 50 MB after unpacking plus 1 MB (B.19); larger never fits. */
+const MAX_FILE_BYTES = 51 * 1024 * 1024;
+
+/** Reception slots and lock time a source may have (contract 1.59.0). */
+const SLOTS_MAX = 64;
+const LOCK_MAX = 30;
+
+/** The last check of an address, kept with the address it answers. */
+type ProbeState =
+  | { address: string; state: 'checking' }
+  | { address: string; state: 'done'; result: LiveProbe }
+  | { address: string; state: 'failed'; error: unknown };
 
 interface SourceDialogProps {
   /** The source to edit; none adds a new one. */
@@ -20,41 +55,161 @@ interface SourceDialogProps {
   onSaved: (source: LiveSource) => void;
 }
 
+/** A whole number from `min` to `max` as typed, or an empty field. */
+const inRange = (value: string, min: number, max: number) => {
+  const text = value.trim();
+  if (!text) return true;
+  if (!/^\d+$/.test(text)) return false;
+  const number = Number(text);
+  return number >= min && number <= max;
+};
+
 /**
- * «Quelle hinzufügen» and «Quelle bearbeiten» (concept 31 package 1, 11.6 «ein Feld»): a name and
- * the address of the stream. The address is never shown again: editing leaves it empty, and an
- * empty field keeps the stored one. The server checks the address (http or https, nothing in the
- * local network); its refusal stands at the field.
+ * «Quelle hinzufügen» and «Quelle bearbeiten» (concept 31, 9.1, 9.3 and 11.6): a name, and an
+ * address or a file. The address is checked by itself once typing pauses, and one sentence under
+ * it says what it is (a stream, a list with its channels and groups) or why it cannot become a
+ * source; a list's groups can be left out before it comes in. «Empfangsplätze» (collapsed) holds
+ * the slots, the lock time and «teilt Plätze mit» (5.6). The address is never shown again:
+ * editing leaves it empty, and an empty field keeps the stored one. A list from a file gets a new
+ * version from its row in «Quellen».
  */
 export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState(source?.name ?? '');
   const [address, setAddress] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [fileTooLarge, setFileTooLarge] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const addressInput = useRef<HTMLInputElement>(null);
+  const [probe, setProbe] = useState<ProbeState | null>(null);
+  const [leftOut, setLeftOut] = useState<readonly string[]>([]);
+  const [slots, setSlots] = useState(source ? String(source.slots) : '');
+  const [lock, setLock] = useState(source ? String(source.lockSeconds) : '');
+  const [shares, setShares] = useState(
+    source?.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith),
+  );
+  const sources = useQuery(liveSourcesQuery);
+
+  // An address field exists for a new source and for a source with an address of its own; a list
+  // from a file has none (its new version is a new file).
+  const hasAddress = !source || (source.origin !== '' && ['stream', 'list'].includes(source.kind));
+  const typed = address.trim();
+
+  // The check runs by itself once typing pauses; a newer address aborts the older check, and an
+  // answer counts only for the address it was asked for.
+  useEffect(() => {
+    if (file || !CHECKABLE.test(typed)) return undefined;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setProbe({ address: typed, state: 'checking' });
+      probeLiveSource(typed, controller.signal).then(
+        (result) => setProbe({ address: typed, state: 'done', result }),
+        (error: unknown) => {
+          if (!controller.signal.aborted) setProbe({ address: typed, state: 'failed', error });
+        },
+      );
+    }, PROBE_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [file, typed]);
+  const current = !file && probe?.address === typed ? probe : null;
+  const recognised = current?.state === 'done' ? current.result : undefined;
+  const groups = recognised?.kind === 'list' ? (recognised.groups ?? []) : [];
+
   const save = useMutation({
-    mutationFn: () => {
-      const trimmed = address.trim();
-      if (!source) return createLiveSource({ name: name.trim(), address: trimmed });
-      const body: LiveSourceUpdate = {
-        ...(name.trim() !== source.name ? { name: name.trim() } : {}),
-        ...(trimmed ? { address: trimmed } : {}),
-      };
+    mutationFn: (): Promise<LiveSource> => {
+      const trimmedName = name.trim();
+      if (!source && file) return createLiveSourceFile(trimmedName, file);
+      if (!source) {
+        const body: LiveSourceCreate = { name: trimmedName, address: typed };
+        if (recognised?.kind === 'xtream') body.asXtream = true;
+        const out = leftOut.filter((group) => groups.includes(group));
+        if (out.length > 0) body.disabledGroups = out;
+        if (slots.trim()) body.slots = Number(slots);
+        if (lock.trim()) body.lockSeconds = Number(lock);
+        if (shares) body.sharesSlotsWith = Number(shares);
+        return createLiveSource(body);
+      }
+      const body: LiveSourceUpdate = {};
+      if (trimmedName !== source.name) body.name = trimmedName;
+      if (typed) body.address = typed;
+      // An emptied field goes back to the default of the kind, to learning, to own slots.
+      if (slots.trim() !== String(source.slots)) body.slots = Number(slots.trim() || 0);
+      if (lock.trim() !== String(source.lockSeconds)) body.lockSeconds = Number(lock.trim() || 0);
+      if (shares !== (source.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith))) {
+        body.sharesSlotsWith = Number(shares || 0);
+      }
       return updateLiveSource(source.id, body);
     },
     onSuccess: onSaved,
   });
-  const errors = save.error ? formErrors(t, save.error) : null;
-  const change = (set: (value: string) => void) => (value: string) => {
-    set(value);
+
+  // A refusal that names a class stands at the address as the same sentence the check gives; for
+  // a file it stands above the form.
+  const refusal = save.error ? errorVerdict(t, save.error) : null;
+  const errors = save.error && !refusal ? formErrors(t, save.error) : null;
+  const fields = {
+    ...errors?.fields,
+    ...(refusal && !file ? { address: refusal.text } : {}),
+  };
+  const formError = errors?.form ?? (refusal && file ? refusal.text : null);
+
+  const reset = () => {
     // A server error sits on its field until the value changes (CreateStationDialog).
     if (save.error) save.reset();
+  };
+  const change = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    reset();
+  };
+
+  const pick = (picked: File | undefined) => {
+    if (!picked) return;
+    reset();
+    setFileTooLarge(picked.size > MAX_FILE_BYTES);
+    setFile(picked);
+    setAddress('');
+    if (!name.trim()) setName(picked.name.replace(/\.[^.]+$/, '').slice(0, 100));
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // A second Enter while the first save runs would store the source twice.
-    if (save.isPending) return;
+    if (save.isPending || fileTooLarge) return;
     save.mutate();
   };
+
+  const verdict = verdictOf();
+  function verdictOf(): Verdict | null {
+    if (file) {
+      if (fileTooLarge) return { tone: 'danger', text: t('admin.tv.dialog.fileTooLarge') };
+      const size = new Intl.NumberFormat(intlLocale(i18n.language), {
+        style: 'unit',
+        unit: 'kilobyte',
+        maximumFractionDigits: 0,
+      }).format(Math.max(1, Math.round(file.size / 1024)));
+      return { tone: 'info', text: t('admin.tv.verdict.file', { name: file.name, size }) };
+    }
+    if (!current) return null;
+    if (current.state === 'checking') return { tone: 'info', text: t('admin.tv.verdict.checking') };
+    if (current.state === 'done') return probeVerdict(t, current.result);
+    const known = errorVerdict(t, current.error);
+    if (known) return known;
+    const field =
+      isApiError(current.error) &&
+      current.error.problem?.errors?.find((entry) => entry.field === 'address');
+    return {
+      tone: 'danger',
+      text: field ? fieldMessage(t, field.code) : t('admin.tv.verdict.failed'),
+    };
+  }
+
+  const others = (sources.data ?? []).filter(
+    (other) => other.id !== source?.id && other.kind !== 'guide',
+  );
+  const showSlots = !(file && !source) && source?.kind !== 'guide';
 
   return (
     <FormDialog
@@ -64,8 +219,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       }}
       title={t(source ? 'admin.tv.dialog.editTitle' : 'admin.tv.dialog.createTitle')}
     >
-      <Form className={styles.form} onSubmit={onSubmit} validationErrors={errors?.fields}>
-        {errors?.form && <Notice tone="danger">{errors.form}</Notice>}
+      <Form className={styles.form} onSubmit={onSubmit} validationErrors={fields}>
+        {formError && <Notice tone="danger">{formError}</Notice>}
         <TextField
           name="name"
           label={t('admin.tv.dialog.name')}
@@ -77,27 +232,132 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           autoComplete="off"
           validate={(value) => (value.trim() ? null : t('errors.field.required'))}
         />
-        <TextField
-          name="address"
-          // Text with the URL keyboard: the browser's own URL check would stand in for the
-          // server's texts (invalid_address, scheme_not_supported).
-          type="text"
-          inputMode="url"
-          label={t('admin.tv.dialog.address')}
-          description={
-            source
-              ? `${t('admin.tv.dialog.addressHelp')} ${t('admin.tv.dialog.addressEditHelp')}`
-              : t('admin.tv.dialog.addressHelp')
-          }
-          value={address}
-          onChange={change(setAddress)}
-          autoComplete="off"
-          spellCheck="false"
-          mono
-          isRequired={!source}
-          maxLength={2048}
-          validate={(value) => (source || value.trim() ? null : t('errors.field.required'))}
-        />
+        {hasAddress && !file && (
+          <TextField
+            name="address"
+            // Text with the URL keyboard: the browser's own URL check would stand in for the
+            // server's texts (invalid_address, scheme_not_supported).
+            type="text"
+            inputMode="url"
+            label={t(source ? 'admin.tv.dialog.address' : 'admin.tv.dialog.addressOrFile')}
+            description={
+              source
+                ? `${t('admin.tv.dialog.addressHelp')} ${t('admin.tv.dialog.addressEditHelp')}`
+                : t('admin.tv.dialog.addressHelp')
+            }
+            value={address}
+            onChange={change(setAddress)}
+            inputRef={addressInput}
+            autoComplete="off"
+            spellCheck="false"
+            mono
+            isRequired={!source}
+            maxLength={2048}
+            validate={(value) => (source || value.trim() ? null : t('errors.field.required'))}
+          />
+        )}
+        {!source && (
+          <div className={styles.fileRow}>
+            {!file && <Text tone="secondary">{t('admin.tv.dialog.fileOr')}</Text>}
+            {/* One button for the first and every later choice keeps the focus where it is. */}
+            <AriaButton variant="secondary" size="sm" onPress={() => fileInput.current?.click()}>
+              {t(file ? 'admin.tv.dialog.filePickOther' : 'admin.tv.dialog.filePick')}
+            </AriaButton>
+            {file && (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  setFile(null);
+                  setFileTooLarge(false);
+                  reset();
+                  // The button goes with the file; the address field comes back and takes over.
+                  void afterRender().then(() => addressInput.current?.focus());
+                }}
+              >
+                {t('admin.tv.dialog.fileRemove')}
+              </AriaButton>
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".m3u,.m3u8,.txt,.gz,audio/x-mpegurl,application/vnd.apple.mpegurl"
+              hidden
+              aria-label={t('admin.tv.dialog.filePick')}
+              onChange={(event) => {
+                const picked = event.currentTarget.files?.[0];
+                // The same file again is a new choice.
+                event.currentTarget.value = '';
+                pick(picked);
+              }}
+            />
+          </div>
+        )}
+        <div aria-live="polite">
+          {verdict && (
+            <Notice tone={verdict.tone} live={false}>
+              {verdict.text}
+            </Notice>
+          )}
+        </div>
+        {groups.length > 0 && (
+          <DisclosureGroup
+            title={t('admin.tv.dialog.groups')}
+            count={t('admin.tv.dialog.groupsIn', {
+              in: groups.length - leftOut.filter((group) => groups.includes(group)).length,
+              all: groups.length,
+            })}
+          >
+            <CheckboxGroup
+              label={t('admin.tv.dialog.groupsLabel')}
+              description={t('admin.tv.dialog.groupsHelp')}
+              options={groups.map((group) => ({ value: group, label: group }))}
+              value={groups.filter((group) => !leftOut.includes(group))}
+              onChange={(kept) => setLeftOut(groups.filter((group) => !kept.includes(group)))}
+            />
+          </DisclosureGroup>
+        )}
+        {showSlots && (
+          <DisclosureGroup title={t('admin.tv.dialog.slotsSection')}>
+            <div className={styles.form}>
+              <TextField
+                name="slots"
+                label={t('admin.tv.dialog.slots')}
+                description={t('admin.tv.dialog.slotsHelp')}
+                inputMode="numeric"
+                value={slots}
+                onChange={change(setSlots)}
+                validate={(value) =>
+                  inRange(value, 1, SLOTS_MAX) ? null : t('admin.tv.dialog.slotsRange')
+                }
+              />
+              <TextField
+                name="lockSeconds"
+                label={t('admin.tv.dialog.lock')}
+                description={t('admin.tv.dialog.lockHelp')}
+                inputMode="numeric"
+                value={lock}
+                onChange={change(setLock)}
+                validate={(value) =>
+                  inRange(value, 0, LOCK_MAX) ? null : t('admin.tv.dialog.lockRange')
+                }
+              />
+              <SelectField
+                label={t('admin.tv.dialog.shares')}
+                value={shares}
+                options={[
+                  { value: '', label: t('admin.tv.dialog.sharesNone') },
+                  ...others.map((other) => ({ value: String(other.id), label: other.name })),
+                ]}
+                onChange={(value) => {
+                  setShares(value);
+                  reset();
+                }}
+              />
+              <Text tone="secondary">{t('admin.tv.dialog.sharesHelp')}</Text>
+            </div>
+          </DisclosureGroup>
+        )}
         <div className={styles.dialogActions}>
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}
