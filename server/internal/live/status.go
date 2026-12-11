@@ -1,0 +1,218 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// The overview of the administration (concept 31 section 11.6): the state and the slots of every
+// source, who watches what (with «Beenden»), the channels received without a viewer, the open
+// grants and the problems, each cause once. «Sender prüfen» (plan B.28) waits in memory for a free
+// slot, not over a restart.
+
+// checkEvery is how often the checks waiting for a slot try again.
+const checkEvery = 2 * time.Second
+
+// Status answers getLiveStatus. A problem names its class only, never a text of the other side
+// (K31-S-01; for targets in the home network the class is all there is, 11.6).
+func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
+	srcs, err := s.ListSources(ctx)
+	if err != nil {
+		return model.LiveStatus{}, err
+	}
+	grants, err := s.ListGrants(ctx)
+	if err != nil {
+		return model.LiveStatus{}, err
+	}
+	out := model.LiveStatus{Sources: make([]model.LiveStatusSource, 0, len(srcs)), OpenGrants: len(grants.Proposals),
+		Viewers: []model.LiveViewer{}, Warm: []model.LiveWarmChannel{}, Problems: []model.LiveStatusProblem{}}
+	cat := s.cat.Load()
+	name := func(id int64) string {
+		if c := cat.byID[id]; c != nil {
+			return c.name
+		}
+		return ""
+	}
+	for _, src := range srcs {
+		st := model.LiveStatusSource{ID: src.ID, Name: src.Name, Kind: src.Kind, State: src.State, Slots: src.Slots,
+			SlotsInUse: src.SlotsInUse}
+		// Another device uses the login: the provider counts more connections than this server holds.
+		if x := src.Xtream; x != nil && x.ActiveConnections != nil && *x.ActiveConnections > src.SlotsInUse {
+			st.Notice = "active_cons"
+		}
+		out.Sources = append(out.Sources, st)
+	}
+
+	s.vmu.Lock()
+	for w := range s.viewers {
+		out.Viewers = append(out.Viewers, model.LiveViewer{ID: w.seq, ChannelID: w.channelID, ChannelName: name(w.channelID),
+			ProfileName: w.profile.Name, Since: w.since, Form: w.form})
+	}
+	s.vmu.Unlock()
+	slices.SortFunc(out.Viewers, func(a, b model.LiveViewer) int { return int(a.ID - b.ID) })
+
+	type cause struct {
+		source int64
+		kind   problem
+	}
+	problems := map[cause]*model.LiveStatusProblem{}
+	s.mu.Lock()
+	for id, rc := range s.recs {
+		rank, _, idle := rc.yieldRank()
+		if !idle {
+			continue
+		}
+		reason := "linger"
+		switch rank {
+		case 2:
+			reason = "keep_warm"
+		case 0:
+			reason = "neighbour"
+		}
+		out.Warm = append(out.Warm, model.LiveWarmChannel{ChannelID: id, ChannelName: name(id), Reason: reason})
+	}
+	for id, rt := range s.chans {
+		c := cat.byID[id]
+		if c == nil || rt.problem == problemNone {
+			continue
+		}
+		k := cause{c.sourceID, rt.problem}
+		p := problems[k]
+		if p == nil {
+			p = &model.LiveStatusProblem{Kind: string(rt.problem), Since: rt.problemAt, SourceID: c.sourceID, Detail: string(rt.problem)}
+			problems[k] = p
+		}
+		p.Channels++
+		if rt.problemAt.Before(p.Since) {
+			p.Since = rt.problemAt
+		}
+	}
+	for id, rt := range s.srcs {
+		if rt.problem == problemNone || problems[cause{id, rt.problem}] != nil || cat.bySource[id] == nil {
+			continue
+		}
+		problems[cause{id, rt.problem}] = &model.LiveStatusProblem{Kind: string(rt.problem), Since: rt.problemAt, SourceID: id,
+			Detail: string(rt.problem)}
+	}
+	s.mu.Unlock()
+	slices.SortFunc(out.Warm, func(a, b model.LiveWarmChannel) int { return int(a.ChannelID - b.ChannelID) })
+
+	// «unruhige Quelle» (5.7): channels with unsteadyPerHour generations in the last hour, once
+	// per source.
+	unsteady := map[int64]int{}
+	for _, c := range cat.order {
+		if gens, _ := s.countsRead(c.id); gens >= unsteadyPerHour {
+			unsteady[c.sourceID]++
+		}
+	}
+	for id, n := range unsteady {
+		problems[cause{id, "unsteady"}] = &model.LiveStatusProblem{Kind: "unsteady", Since: s.now().Add(-time.Hour), SourceID: id,
+			Channels: n, Detail: "unsteady"}
+	}
+	for _, p := range problems {
+		out.Problems = append(out.Problems, *p)
+	}
+	slices.SortFunc(out.Problems, func(a, b model.LiveStatusProblem) int {
+		if a.SourceID != b.SourceID {
+			return int(a.SourceID - b.SourceID)
+		}
+		if a.Kind < b.Kind {
+			return -1
+		}
+		if a.Kind > b.Kind {
+			return 1
+		}
+		return 0
+	})
+	return out, nil
+}
+
+// EndViewer answers endLiveViewer: the fetch ends cleanly (the device sees the end like any end
+// of a fetch); model.ErrNotFound when no fetch has the id.
+func (s *Service) EndViewer(_ context.Context, viewerID int64) error {
+	s.vmu.Lock()
+	defer s.vmu.Unlock()
+	for w := range s.viewers {
+		if w.seq == viewerID {
+			w.cancel()
+			return nil
+		}
+	}
+	return model.ErrNotFound
+}
+
+// CheckChannel answers checkLiveChannel: the channel is received once without a viewer (its
+// formats are learned, a final problem is found anew); a running reception is the check. Without
+// a free slot the check waits in memory until one is free (plan B.28).
+func (s *Service) CheckChannel(_ context.Context, channelID int64) (model.LiveChannelCheck, error) {
+	c := s.channelOf(channelID)
+	if c == nil {
+		return model.LiveChannelCheck{}, model.ErrNotFound
+	}
+	_, err := s.startCheck(c)
+	switch {
+	case errors.Is(err, errSlotsBusy), errors.Is(err, errRestartHold):
+		s.cmu.Lock()
+		s.checks[channelID] = true
+		s.cmu.Unlock()
+		return model.LiveChannelCheck{State: "queued"}, nil
+	case err != nil:
+		return model.LiveChannelCheck{}, err
+	}
+	return model.LiveChannelCheck{State: "running"}, nil
+}
+
+// startCheck starts the reception of a check; false without an error when one runs already.
+func (s *Service) startCheck(c *channel) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped {
+		return false, model.ErrNotFound
+	}
+	if s.recs[c.id] != nil {
+		return false, nil
+	}
+	rt := s.receiverLocked(c)
+	rt.problem = problemNone // the administrator asks again: a final problem does not refuse it
+	rc, err := s.startLocked(c, rt, forWarm)
+	if err != nil {
+		if errors.Is(err, errNoReceiver) {
+			return false, model.ErrLiveNoSignal
+		}
+		return false, err
+	}
+	rc.start() // without a viewer it lingers, then ends (7.2)
+	return true, nil
+}
+
+// runChecks tries the waiting checks again; a channel gone meanwhile is dropped.
+func (s *Service) runChecks() {
+	s.cmu.Lock()
+	ids := make([]int64, 0, len(s.checks))
+	for id := range s.checks {
+		ids = append(ids, id)
+	}
+	s.cmu.Unlock()
+	for _, id := range ids {
+		c := s.channelOf(id)
+		if c != nil {
+			if _, err := s.startCheck(c); errors.Is(err, errSlotsBusy) || errors.Is(err, errRestartHold) {
+				continue
+			}
+		}
+		s.cmu.Lock()
+		delete(s.checks, id)
+		s.cmu.Unlock()
+	}
+}
+
+// checkQueued reports whether a check of the channel waits for a slot.
+func (s *Service) checkQueued(channelID int64) bool {
+	s.cmu.Lock()
+	defer s.cmu.Unlock()
+	return s.checks[channelID]
+}

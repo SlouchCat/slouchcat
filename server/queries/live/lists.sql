@@ -57,7 +57,8 @@ VALUES (@source_id, @source_key, @name, @number, @group_title, @tvg_id, @tvg_nam
 UPDATE live_channels
 SET name = @name, tvg_id = @tvg_id, tvg_name = @tvg_name, logo_url_enc = @logo_url_enc,
     http_user_agent = @http_user_agent, http_referrer = @http_referrer, stream_url_enc = @stream_url_enc,
-    unplayable = @unplayable, missing_since = NULL
+    unplayable = @unplayable, missing_since = NULL,
+    logo_state = CASE WHEN CAST(@logo_changed AS INTEGER) = 1 THEN 'none' ELSE logo_state END
 WHERE id = @id;
 
 -- name: MarkLiveChannelsMissing :exec

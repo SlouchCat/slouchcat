@@ -372,8 +372,9 @@ const updateLiveListChannel = `-- name: UpdateLiveListChannel :exec
 UPDATE live_channels
 SET name = ?1, tvg_id = ?2, tvg_name = ?3, logo_url_enc = ?4,
     http_user_agent = ?5, http_referrer = ?6, stream_url_enc = ?7,
-    unplayable = ?8, missing_since = NULL
-WHERE id = ?9
+    unplayable = ?8, missing_since = NULL,
+    logo_state = CASE WHEN CAST(?9 AS INTEGER) = 1 THEN 'none' ELSE logo_state END
+WHERE id = ?10
 `
 
 type UpdateLiveListChannelParams struct {
@@ -385,6 +386,7 @@ type UpdateLiveListChannelParams struct {
 	HttpReferrer  sql.NullString
 	StreamUrlEnc  string
 	Unplayable    sql.NullString
+	LogoChanged   int64
 	ID            int64
 }
 
@@ -400,6 +402,7 @@ func (q *Queries) UpdateLiveListChannel(ctx context.Context, arg UpdateLiveListC
 		arg.HttpReferrer,
 		arg.StreamUrlEnc,
 		arg.Unplayable,
+		arg.LogoChanged,
 		arg.ID,
 	)
 	return err

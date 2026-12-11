@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -25,6 +26,12 @@ const (
 	sourcesSyncEvery = 24 * time.Hour
 )
 
+// JobEpgLoad loads the programme data of every programme source (13.2).
+const JobEpgLoad = "live.epg.load"
+
+// epgLoadEvery is the default interval of the programme load (5.10: every 12 hours).
+const epgLoadEvery = 12 * time.Hour
+
 // sourcesSyncWindow is the window of the daily sync, 03:30 to 05:30 server time (before the radio's).
 var sourcesSyncWindow = jobs.Window{Start: 3*60 + 30, End: 5*60 + 30}
 
@@ -38,6 +45,56 @@ func (s *Service) RegisterTypes(r *jobs.Registry) {
 			return jobs.ScheduleSeed{Enabled: true, Window: &w}, nil
 		},
 	})
+	r.Register(jobs.Type{
+		Name: JobEpgLoad, Group: jobs.GroupMetadata, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: sourcesSyncPriority, Handler: s.handleEpgLoad, Run: runEpgLoad, Every: epgLoadEvery,
+	})
+	r.Register(jobs.Type{
+		Name: JobLogosFetch, Group: jobs.GroupMetadata, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: logosPriority, Handler: s.handleLogosFetch, Run: runLogosFetch, Every: logosEvery,
+	})
+}
+
+// runEpgLoad queues one scheduled programme load with prio (Type.Run).
+func runEpgLoad(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
+	id, err := enqueueEpgLoad(ctx, q, prio, false)
+	if err != nil {
+		return nil, err
+	}
+	return []int64{id}, nil
+}
+
+// epgLoadPayload says whether the administrator started the load (refreshLiveEpg): only then
+// does an Xtream login's xmltv.php run in sandbox mode (B.20).
+type epgLoadPayload struct {
+	ByHand bool `json:"byHand,omitempty"`
+}
+
+func enqueueEpgLoad(ctx context.Context, q *jobs.Queue, prio int, byHand bool) (int64, error) {
+	payload, err := json.Marshal(epgLoadPayload{ByHand: byHand})
+	if err != nil {
+		return 0, fmt.Errorf("payload %s: %w", JobEpgLoad, err)
+	}
+	key := JobEpgLoad
+	if byHand {
+		key += ".byhand"
+	}
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobEpgLoad, Priority: prio, IdempotencyKey: key, Payload: payload, MaxAttempts: 1})
+	if err != nil {
+		return 0, fmt.Errorf("enqueue %s: %w", JobEpgLoad, err)
+	}
+	if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
+		return 0, fmt.Errorf("raise %s: %w", JobEpgLoad, err)
+	}
+	return id, nil
+}
+
+func (s *Service) handleEpgLoad(ctx context.Context, j *jobs.Job) error {
+	var p epgLoadPayload
+	if j != nil && len(j.Payload) > 0 {
+		_ = json.Unmarshal(j.Payload, &p) // written by enqueueEpgLoad; an unreadable one is a scheduled run
+	}
+	return s.LoadGuides(ctx, p.ByHand)
 }
 
 // runSourcesSync queues one sync with prio (Type.Run); a waiting one is raised to prio.
@@ -56,6 +113,7 @@ func runSourcesSync(ctx context.Context, q *jobs.Queue, prio int) ([]int64, erro
 }
 
 func (s *Service) handleSourcesSync(ctx context.Context, _ *jobs.Job) error {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	return s.syncScheduled(ctx)
 }
 

@@ -308,3 +308,32 @@ func (e *env) insertXtream(name string) int64 {
 	}
 	return id
 }
+
+// TestSandboxLiveGuideXtreamByHand is plan B.20 for programme data: the xmltv.php of an Xtream
+// login carries the credentials and runs in sandbox mode only when the administrator starts the
+// load; the scheduled load skips it and ends with model.ErrSandbox.
+func TestSandboxLiveGuideXtreamByHand(t *testing.T) {
+	e, p, _ := panelEnv(t, WithSandbox(true), WithSandboxLiveSlots(1), WithCacheDir(t.TempDir()))
+	id := e.insertXtream("Panel")
+	if _, err := e.s.RefreshSource(t.Context(), id, false); err != nil { // the button brings the derived guide
+		t.Fatal(err)
+	}
+	if err := e.s.handleEpgLoad(t.Context(), nil); !errors.Is(err, model.ErrSandbox) {
+		t.Fatalf("scheduled load: %v", err)
+	}
+	p.mu.Lock()
+	n := p.xmltv
+	p.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d xmltv.php calls without the button", n)
+	}
+	if err := e.s.LoadGuides(t.Context(), true); err != nil {
+		t.Fatalf("load by hand: %v", err)
+	}
+	p.mu.Lock()
+	n = p.xmltv
+	p.mu.Unlock()
+	if n != 1 {
+		t.Fatalf("%d xmltv.php calls by hand", n)
+	}
+}

@@ -71,8 +71,9 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // of an http(s) address takes a reception slot of its login (5.6). A udp:// or rtp:// address is a
 // multicast stream with its one channel; it is not fetched (only the companion joins it, 8.2).
 // An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
-// (section 10). Programme data (package 6) is not built yet.
+// (section 10). Programme data (XMLTV) becomes a programme source of the kind guide (13.1).
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	if in.AsXtream || in.Xtream != nil {
 		return s.createXtream(ctx, in)
 	}
@@ -136,7 +137,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	switch kind {
 	case model.LiveProbeGuide:
-		return model.LiveSource{}, model.ErrLiveNotBuilt
+		return s.createGuide(ctx, name, address, f)
 	case model.LiveProbeList:
 	default: // stream or HLS: a single address
 		kind = model.LiveSourceStream

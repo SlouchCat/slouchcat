@@ -163,8 +163,12 @@ func (s *Service) reload(ctx context.Context) error {
 		if c.enabled {
 			sp := specs[c.login]
 			next.order = append(next.order, c)
-			next.list = append(next.list, model.LiveChannel{ID: c.id, Name: c.name, Number: c.number, Group: c.group,
-				Scarce: sp != nil && sp.capacity <= scarceSlots, Unplayable: c.unplayable})
+			lc := model.LiveChannel{ID: c.id, Name: c.name, Number: c.number, Group: c.group,
+				Scarce: sp != nil && sp.capacity <= scarceSlots, Unplayable: c.unplayable}
+			if row.LogoState == logoOK && row.LogoHash.Valid {
+				lc.LogoVersion = row.LogoHash.String // the logo in the cache (10.3, B.27)
+			}
+			next.list = append(next.list, lc)
 		}
 	}
 

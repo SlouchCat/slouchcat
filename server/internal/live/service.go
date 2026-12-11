@@ -16,8 +16,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
+	"github.com/slouchcat/slouchcat/server/internal/live/logo"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -71,6 +74,9 @@ type options struct {
 	companion    Companion          // nil: no multicast companion (companion_missing)
 	compat       CompatStarter      // nil: no conversion «Kompatibel»
 	repack       source.StartRepack // nil: HLS sources in fMP4 are refused (unsupported)
+	cacheDir     string             // programme downloads (and logos); "": the temporary folder
+	queue        *jobs.Queue        // the programme load and the logo job; nil: in the background
+	recoder      logo.Recoder       // encodes logos anew; nil: no logos
 }
 
 // Option configures New.
@@ -130,7 +136,13 @@ type Service struct {
 	testMulticast func(j companion.Join) receiver
 	own           []netip.Prefix
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
-	reloadRead    func()
+	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
+	// last programme load by channel (13.3 rule 3).
+	nowNext atomic.Pointer[nowNext]
+	// guideMu and logoMu let one programme load and one logo run work at a time.
+	guideMu, logoMu sync.Mutex
+	suggest         atomic.Pointer[map[int64][]epg.Candidate]
+	reloadRead      func()
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -152,10 +164,16 @@ type Service struct {
 	maxConv int                     // conversions at the same time (plan B.24)
 
 	vmu     sync.Mutex
-	seq     uint64 // order of the fetches (the oldest of a session ends first)
+	seq     int64 // order of the fetches (the oldest of a session ends first)
 	probes  probeLimiters
 	players players
 	viewers map[*watcher]struct{}
+
+	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
+	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
+	cmu    sync.Mutex
+	counts map[int64]*chanCounts
+	checks map[int64]bool
 
 	hmu      sync.Mutex
 	browsers map[playerKey]*browser // the viewers of the browser (HLS), by player
@@ -179,7 +197,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
+		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
@@ -258,8 +276,13 @@ func (s *Service) loop(ctx context.Context) {
 	defer recheck.Stop()
 	warm := time.NewTicker(keepWarmEvery)
 	defer warm.Stop()
+	guide := time.NewTicker(nowNextEvery)
+	defer guide.Stop()
+	checks := time.NewTicker(checkEvery)
+	defer checks.Stop()
 	s.prune(ctx)
 	s.refreshHome(ctx)
+	s.refreshNowNext(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -272,6 +295,10 @@ func (s *Service) loop(ctx context.Context) {
 			s.refreshHome(ctx)
 		case <-warm.C:
 			s.keepWarm()
+		case <-guide.C:
+			s.refreshNowNext(ctx)
+		case <-checks.C:
+			s.runChecks()
 		}
 	}
 }

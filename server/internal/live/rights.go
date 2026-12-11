@@ -49,7 +49,9 @@ func (s *Service) ListChannels(_ context.Context, session model.Session) ([]mode
 		return nil, model.ErrNotFound
 	}
 	list := s.cat.Load().list
-	return append(make([]model.LiveChannel, 0, len(list)), list...), nil
+	out := append(make([]model.LiveChannel, 0, len(list)), list...)
+	s.withNowNext(out, s.now()) // from the table in memory (13.4)
+	return out, nil
 }
 
 // Enabled reports SessionInfo.liveTv: the right of the account and of the profile and at least

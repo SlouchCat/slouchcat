@@ -103,6 +103,7 @@ func xtreamInput(in model.LiveSourceInput, stored *xtreamLogin) (xtreamLogin, *m
 type xtreamAnswer struct {
 	account  xtream.Account
 	httpOnly bool
+	guideURL string // xmltv.php of the login, a secret like the password
 	list     *m3u.List
 	keys     []string
 }
@@ -133,7 +134,7 @@ func (s *Service) xtreamCall(ctx context.Context, l xtreamLogin, key loginKey, u
 	if err != nil {
 		return xtreamAnswer{}, err
 	}
-	out := xtreamAnswer{account: a, httpOnly: c.HTTPOnly()}
+	out := xtreamAnswer{account: a, httpOnly: c.HTTPOnly(), guideURL: c.GuideURL()}
 	if !channels || a.Status == model.LiveXtreamExpired || a.Status == model.LiveXtreamLoginFailed {
 		return out, nil
 	}
@@ -318,8 +319,10 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
-		_, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, ans.list, ans.keys, true)
-		return err
+		if _, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, ans.list, ans.keys, true); err != nil {
+			return err
+		}
+		return s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL) // xmltv.php (13.1)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
@@ -432,8 +435,10 @@ func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtrea
 			}
 		}
 		var err error
-		res, err = s.syncLocked(ctx, q, src.ID, groupSet(src.DisabledGroups), true, ans.list, ans.keys, force)
-		return err
+		if res, err = s.syncLocked(ctx, q, src.ID, groupSet(src.DisabledGroups), true, ans.list, ans.keys, force); err != nil {
+			return err
+		}
+		return s.ensureDerivedGuide(ctx, q, src.ID, src.Name, ans.guideURL)
 	})
 	if err != nil {
 		return model.LiveSyncResult{}, err

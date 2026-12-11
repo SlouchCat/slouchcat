@@ -206,7 +206,7 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 const listLiveCatalog = `-- name: ListLiveCatalog :many
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent, c.http_referrer, c.formats,
-       s.kind AS source_kind, s.origin
+       c.logo_state, c.logo_hash, s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
 ORDER BY c.number IS NULL, c.number, c.id
@@ -227,6 +227,8 @@ type ListLiveCatalogRow struct {
 	HttpUserAgent sql.NullString
 	HttpReferrer  sql.NullString
 	Formats       sql.NullString
+	LogoState     string
+	LogoHash      sql.NullString
 	SourceKind    string
 	Origin        string
 }
@@ -259,6 +261,8 @@ func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, er
 			&i.HttpUserAgent,
 			&i.HttpReferrer,
 			&i.Formats,
+			&i.LogoState,
+			&i.LogoHash,
 			&i.SourceKind,
 			&i.Origin,
 		); err != nil {

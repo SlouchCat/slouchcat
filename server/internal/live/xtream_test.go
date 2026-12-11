@@ -32,6 +32,7 @@ type fakePanel struct {
 	redirect string // a stream redirects here
 	channels []map[string]any
 	api      int
+	xmltv    int
 	streams  map[string]int
 }
 
@@ -69,6 +70,12 @@ func (p *fakePanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		p.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(body)
+		return
+	}
+	if r.URL.Path == "/xmltv.php" {
+		p.xmltv++
+		p.mu.Unlock()
+		(&fakeGuide{}).ServeHTTP(w, r) // the programme data of the login, packed
 		return
 	}
 	p.streams[r.URL.Path]++

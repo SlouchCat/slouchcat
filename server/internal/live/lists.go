@@ -149,6 +149,7 @@ func groupsOf(entries []m3u.Entry) []string {
 // CreateSourceFile answers createLiveSourceFile: a list from an uploaded file (B.19), without an
 // address and without a sync.
 func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile) (model.LiveSource, error) {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	var name string
 	if in.Name != nil {
 		name = *in.Name
@@ -214,6 +215,7 @@ func readListFile(r io.Reader) (*m3u.List, error) {
 // UpdateSourceFile answers updateLiveSourceFile: a new version of a list from a file, synced by
 // the stable keys under the protection rule (force takes it anyway).
 func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model.LiveSourceFile) (model.LiveSyncResult, error) {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	row, err := s.sourceRow(ctx, sourceID)
 	if err != nil {
 		return model.LiveSyncResult{}, err
@@ -257,6 +259,7 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 // login and synced (9.3). A single address and a list from a file have nothing to sync (409
 // not_syncable).
 func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool) (model.LiveSyncResult, error) {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	row, err := s.sourceRow(ctx, sourceID)
 	if err != nil {
 		return model.LiveSyncResult{}, err
@@ -397,7 +400,8 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	var res model.LiveSyncResult
 	seen := map[int64]bool{}
-	if keys == nil {
+	isList := keys == nil
+	if isList {
 		keys = stableKeys(l.Entries)
 	}
 	for i, key := range keys {
@@ -411,7 +415,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 			if !c.MissingSince.Valid && c.Unplayable.Valid && c.Unplayable.String != model.LiveUnplayableDRM {
 				unplayable = c.Unplayable // what a reception found stays until it plays again
 			}
-			changed, err := s.channelChanged(c, e, unplayable)
+			changed, logoChanged, err := s.channelChanged(c, e, unplayable)
 			if err != nil {
 				return model.LiveSyncResult{}, err
 			}
@@ -425,7 +429,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 			}
 			if err := q.UpdateLiveListChannel(ctx, liveq.UpdateLiveListChannelParams{Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName,
 				LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
-				Unplayable: unplayable, ID: c.ID}); err != nil {
+				Unplayable: unplayable, LogoChanged: boolInt(logoChanged), ID: c.ID}); err != nil {
 				return model.LiveSyncResult{}, fmt.Errorf("update channel: %w", err)
 			}
 			continue
@@ -469,6 +473,20 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	if _, err := q.DeleteLiveChannelsMissingBefore(ctx, sql.NullInt64{Int64: now.Add(-missingKeep).UnixMilli(), Valid: true}); err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("remove missing: %w", err)
+	}
+	if isList {
+		// The url-tvg of the list is a programme source of its own that follows the list (13.1).
+		guide := ""
+		if len(l.GuideURLs) > 0 {
+			guide = l.GuideURLs[0]
+		}
+		src, err := q.GetLiveSource(ctx, sourceID)
+		if err != nil {
+			return model.LiveSyncResult{}, fmt.Errorf("get source: %w", err)
+		}
+		if err := s.ensureDerivedGuide(ctx, q, sourceID, src.Name, guide); err != nil {
+			return model.LiveSyncResult{}, err
+		}
 	}
 	state := model.LiveSyncOK
 	if res.Added == 0 && res.Changed == 0 && res.Missing == 0 {
@@ -523,23 +541,25 @@ func (s *Service) channelParams(e m3u.Entry) (liveq.InsertLiveListChannelParams,
 	return p, nil
 }
 
-// channelChanged reports whether an entry changes the stored channel.
-func (s *Service) channelChanged(c liveq.ListLiveSourceChannelsRow, e m3u.Entry, unplayable sql.NullString) (bool, error) {
-	if c.MissingSince.Valid || c.Name != e.Name || c.TvgID.String != e.TvgID || c.TvgName.String != e.TvgName ||
-		c.HttpUserAgent.String != e.UserAgent || c.HttpReferrer.String != e.Referrer || c.Unplayable != unplayable {
-		return true, nil
-	}
-	stream, err := s.keys.Decrypt(c.StreamUrlEnc)
-	if err != nil {
-		return true, nil //nolint:nilerr // an unreadable address is replaced by the list's
-	}
+// channelChanged reports whether an entry changes the stored channel and whether it brings
+// another logo address (the logo is fetched again, 10.3).
+func (s *Service) channelChanged(c liveq.ListLiveSourceChannelsRow, e m3u.Entry, unplayable sql.NullString) (changed, logoChanged bool, err error) {
 	logo := ""
 	if c.LogoUrlEnc.Valid {
 		if logo, err = s.keys.Decrypt(c.LogoUrlEnc.String); err != nil {
-			return true, nil //nolint:nilerr // as above
+			return true, true, nil //nolint:nilerr // an unreadable address is replaced by the list's
 		}
 	}
-	return stream != e.URL || logo != e.Logo, nil
+	logoChanged = logo != e.Logo
+	if logoChanged || c.MissingSince.Valid || c.Name != e.Name || c.TvgID.String != e.TvgID || c.TvgName.String != e.TvgName ||
+		c.HttpUserAgent.String != e.UserAgent || c.HttpReferrer.String != e.Referrer || c.Unplayable != unplayable {
+		return true, logoChanged, nil
+	}
+	stream, err := s.keys.Decrypt(c.StreamUrlEnc)
+	if err != nil {
+		return true, false, nil //nolint:nilerr // as above
+	}
+	return stream != e.URL, false, nil
 }
 
 // pruneMissing removes channels missing in their source for 14 days (9.3); once a day.
