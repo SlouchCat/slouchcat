@@ -289,6 +289,19 @@ export function LiveTvChannelPage() {
   }, []);
   const layerOpen = listOpen || guideOpen;
 
+  // Escape before the list's first line has the focus (it moves there a frame after opening)
+  // reaches no handler of the layer: the page closes the list then as well.
+  useEffect(() => {
+    if (!listOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      event.preventDefault();
+      closeList();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [listOpen, closeList]);
+
   // Space and `l` belong to the player even on a focused button (Space would press it), so they
   // are taken before the controls see them; Enter still presses a button.
   useEffect(() => {
