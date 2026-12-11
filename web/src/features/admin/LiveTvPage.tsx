@@ -93,10 +93,11 @@ function LiveTvContent() {
         <SourceDialog
           source={dialog === 'new' ? undefined : dialog}
           onClose={() => setDialog(null)}
-          onSaved={(saved) => {
-            setMessage(
-              t(dialog === 'new' ? 'admin.tv.created' : 'admin.tv.saved', { name: saved.name }),
-            );
+          onSaved={(saved, note) => {
+            const done = t(dialog === 'new' ? 'admin.tv.created' : 'admin.tv.saved', {
+              name: saved.name,
+            });
+            setMessage(note ? `${done} ${note}` : done);
             setDialog(null);
             if (dialog === 'new') selectTab('quellen');
             void queryClient.invalidateQueries({ queryKey: liveTvKeys.all });

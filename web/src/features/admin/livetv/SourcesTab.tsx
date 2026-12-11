@@ -13,9 +13,12 @@ import {
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import { proposalsOf } from './GrantDecisions';
+import { GrantDialog } from './GrantDialog';
 import styles from './LiveTv.module.css';
 import {
   deleteLiveSource,
+  liveGrantsQuery,
   liveSourcesQuery,
   liveTvKeys,
   refreshLiveSource,
@@ -23,7 +26,7 @@ import {
   type LiveSource,
   type LiveSyncResult,
 } from './queries';
-import { errorVerdict, syncMessage } from './verdict';
+import { errorVerdict, networkProblem, syncMessage } from './verdict';
 
 /** A sync by hand: by the address of a list, or by a new file of a list from a file. */
 interface Sync {
@@ -57,12 +60,17 @@ interface SourcesTabProps {
  * channels, reception slots («1 von 2 belegt», 5.6) and state with the problem class; per row
  * «Aktualisieren» for a list by address or «Neue Datei» for a list from a file (9.3), then
  * «Bearbeiten» and «Entfernen», which asks first. A sync the protection rule refuses keeps the old
- * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04).
+ * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04). Above the table, a source
+ * that waits for a network grant or names a network fault (8.4, 8.5) has a notice of one sentence
+ * with what to do; «Freigabe ansehen» opens its proposals.
  */
 export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const sources = useQuery(liveSourcesQuery);
+  // The proposals only add notices: without an answer the table stands as it is.
+  const grants = useQuery(liveGrantsQuery);
+  const [granting, setGranting] = useState<LiveSource | null>(null);
   const [removing, setRemoving] = useState<LiveSource | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -214,6 +222,11 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   ];
 
   const list = sources.data ?? [];
+  const waiting = list.flatMap((source) => {
+    const open = proposalsOf(grants.data?.proposals, source.id).length > 0;
+    const fault = networkProblem(t, source.problem);
+    return open || fault ? [{ source, open, fault }] : [];
+  });
 
   return (
     <div className={styles.tab}>
@@ -249,6 +262,38 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           if (picked && fileFor) sync.mutate({ source: fileFor, file: picked, force: false });
         }}
       />
+      {waiting.length > 0 && (
+        <div className={styles.notices}>
+          {waiting.map(({ source, open, fault }) => (
+            <Notice
+              key={source.id}
+              tone="warning"
+              live={false}
+              title={
+                source.problem && fault
+                  ? t('admin.tv.networkTitle', {
+                      name: source.name,
+                      problem: t(`admin.tv.problems.${source.problem}`),
+                    })
+                  : t('admin.tv.grants.waitingTitle', { name: source.name })
+              }
+              actions={
+                open && (
+                  <AriaButton
+                    size="sm"
+                    aria-label={t('admin.tv.grants.openLabel', { name: source.name })}
+                    onPress={() => setGranting(source)}
+                  >
+                    {t('admin.tv.grants.open')}
+                  </AriaButton>
+                )
+              }
+            >
+              {fault ?? t('admin.tv.grants.waiting')}
+            </Notice>
+          ))}
+        </div>
+      )}
       {sources.isError && <Notice tone="danger" title={problemMessage(t, sources.error)} />}
       {sources.isPending ? (
         <Skeleton shape="block" />
@@ -261,6 +306,17 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           rows={list}
           rowKey={(source) => String(source.id)}
           layout="fixed"
+        />
+      )}
+      {granting && (
+        <GrantDialog
+          source={granting}
+          onClose={() => {
+            setGranting(null);
+            // The last decision took the notice and its button, the dialog's opener, with it.
+            void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+          }}
+          onDecided={(sentence) => onMessage(sentence)}
         />
       )}
       {removing && (

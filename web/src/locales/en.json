@@ -7026,7 +7026,7 @@
         "name": "Name",
         "nameHelp": "The name of the channel for every profile.",
         "address": "Address",
-        "addressHelp": "A stream or a channel list (M3U) with http or https, also with user and password. The address is stored encrypted and never shown again. Addresses in the local network are not allowed.",
+        "addressHelp": "A stream or a channel list (M3U) with http or https, also with user and password, or multicast with udp or rtp. The address is stored encrypted and never shown again. Multicast and addresses in the home network need your grant.",
         "addressEditHelp": "Leave empty to keep the stored address.",
         "create": "Add",
         "save": "Save",
@@ -7056,8 +7056,8 @@
       "saved": "{{name}} is saved.",
       "addressErrors": {
         "invalid_address": "This is no valid address.",
-        "scheme_not_supported": "Only addresses with http or https are possible.",
-        "local_not_allowed": "Addresses in the local network are not allowed."
+        "scheme_not_supported": "Only addresses with http, https, udp or rtp are possible.",
+        "local_not_allowed": "This address is never grantable: the server itself, its Docker network or link-local."
       },
       "tabs": {
         "label": "Parts of TV",
@@ -7174,12 +7174,15 @@
         "rtsp_not_supported": "Not supported: Slouchcat cannot receive RTSP, RTMP and MMS.",
         "encrypted_hls": "Encrypted: Slouchcat does not decrypt streams.",
         "separate_audio": "Not supported: this HLS stream has a separate audio track.",
-        "local_not_allowed": "In the local network: addresses in the local network are not allowed.",
+        "local_not_allowed": "Never grantable: Slouchcat never allows the server itself, its Docker network and link-local addresses.",
         "login_failed": "Login failed: the provider refuses user or password.",
         "account_expired": "Expired: the login at the provider has expired.",
         "live_slots_busy": "All reception slots in use: the address can be checked once a slot is free.",
         "sandbox": "Sandbox mode: the server checks no addresses here.",
-        "live_too_many_requests": "Too many checks: it works again within a minute."
+        "live_too_many_requests": "Too many checks: it works again within a minute.",
+        "needs": "After adding, Slouchcat asks for the grant for {{what}}.",
+        "needsBoth": "After adding, Slouchcat asks for the grant for {{groups}} and {{addresses}}.",
+        "localStream": "In the home network: Slouchcat fetches the address only after your grant and takes it as a single stream; upload a channel list in the home network as a file."
       },
       "sync": {
         "refresh": "Refresh",
@@ -7196,6 +7199,99 @@
         },
         "refusedKept": "The old state stays.",
         "force": "Take it anyway"
+      },
+      "grants": {
+        "heading": {
+          "multicast": "Multicast groups",
+          "local": "Addresses in the home network"
+        },
+        "multicastWhat_one": "Granting opens {{count}} multicast group: {{range}}, {{ports}}, over interface {{iface}}, for {{channels}}.",
+        "multicastWhat_other": "Granting opens {{count}} multicast groups in {{range}}, {{ports}}, over interface {{iface}}, for {{channels}}.",
+        "multicastWhatNoInterface_one": "Granting opens {{count}} multicast group: {{range}}, {{ports}}, for {{channels}}.",
+        "multicastWhatNoInterface_other": "Granting opens {{count}} multicast groups in {{range}}, {{ports}}, for {{channels}}.",
+        "localWhat_one": "Granting opens {{count}} address in the home network, exactly with this port and path, for {{channels}}:",
+        "localWhat_other": "Granting opens {{count}} addresses in the home network, each exactly with its port and path, for {{channels}}:",
+        "mixedRange": "IPv4 and IPv6",
+        "ports_one": "port {{ports}}",
+        "ports_other": "ports {{ports}}",
+        "portsMany_one": "{{count}} port",
+        "portsMany_other": "{{count}} different ports",
+        "moreInDetails_one": "And {{count}} more address, listed under Details.",
+        "moreInDetails_other": "And {{count}} more addresses, listed under Details.",
+        "reason": {
+          "multicast": "Reason: receiving the channels of this source. Without a grant Slouchcat joins no multicast group.",
+          "local": "Reason: receiving the channels of this source. Without a grant Slouchcat blocks addresses in the home network."
+        },
+        "why": {
+          "multicast": "Slouchcat blocks multicast and addresses in the home network because a channel list comes from the provider and can name hundreds of addresses.",
+          "local": "Slouchcat blocks addresses in the home network because a channel list comes from the provider: without the block it could make the server fetch devices in your network."
+        },
+        "allows": {
+          "multicast": "The grant only allows joining exactly these groups with this port on this interface. Receiving a group acts on no device in the home network.",
+          "local": "The grant only allows fetching exactly these addresses with port and path, for the channels of this source. Other paths and ports of the same devices stay blocked."
+        },
+        "companionMissingTitle": "Companion missing",
+        "companionMissing": "Without the multicast companion nothing arrives, even with a grant: set up the extra file compose.multicast.yaml.",
+        "interface": "Interface",
+        "interfaceDefault": "{{name}} (default route)",
+        "grant": "Grant",
+        "refuse": "Refuse",
+        "details": "Details",
+        "granted": {
+          "multicast": "The multicast groups of {{name}} are granted.",
+          "local": "The addresses in the home network of {{name}} are granted."
+        },
+        "refused": {
+          "multicast": "The multicast groups of {{name}} are refused; their channels stay off.",
+          "local": "The addresses in the home network of {{name}} are refused; their channels stay off."
+        },
+        "onInterface": "{{target}} over {{iface}}",
+        "later": "Decide later",
+        "revokeLater": "You can revoke a grant at any time under Settings.",
+        "dialogTitle": "Network grant for {{name}}",
+        "intro": "Channels that need one of these grants stay off until you decide.",
+        "introCreated": "{{name}} is added. Channels that need one of these grants stay off until you decide.",
+        "waitingTitle": "{{name}} is waiting for a network grant",
+        "waiting": "Channels that need multicast or an address in the home network stay off until you decide.",
+        "open": "View grant",
+        "openLabel": "View grant for {{name}}",
+        "groupCount_one": "{{count}} multicast group",
+        "groupCount_other": "{{count}} multicast groups",
+        "addressCount_one": "{{count}} address in the home network",
+        "addressCount_other": "{{count}} addresses in the home network",
+        "title": "Network grants",
+        "count_one": "{{count}} grant",
+        "count_other": "{{count}} grants",
+        "help": "Which multicast groups Slouchcat may join and which addresses in the home network it may fetch, per source. Revoking ends running receptions at once.",
+        "empty": "No grant yet.",
+        "caption": "Grants of {{name}}",
+        "unknownSource": "Removed source",
+        "columns": {
+          "target": "Target",
+          "state": "Decision",
+          "decided": "Decided"
+        },
+        "states": {
+          "granted": "Granted",
+          "refused": "Refused"
+        },
+        "revoke": "Revoke",
+        "revokeLabel": "Revoke grant {{target}}",
+        "lift": "Lift",
+        "liftLabel": "Lift refusal {{target}}",
+        "revokeTitle": "Revoke grant {{target}}?",
+        "revokeBody": "Running receptions that need it end at once. The affected channels of {{name}} stay off until you grant again.",
+        "revoked": "The grant {{target}} is revoked.",
+        "lifted": "The refusal {{target}} is lifted; the target is proposed again."
+      },
+      "networkTitle": "{{name}}: {{problem}}",
+      "networkProblems": {
+        "grant_missing": "The network grant is missing: the affected channels stay off until you grant it or lift a refusal under Settings.",
+        "address_changed": "A granted name now points to another address: the affected channels stay off until you grant the new address.",
+        "companion_missing": "The multicast companion does not answer: set up the extra file compose.multicast.yaml or restart the companion.",
+        "no_multicast_data": "Not a single group delivers data: check the interface, the IGMP proxy of the router and the firewall.",
+        "multicast_stopped": "Reception ends after a few minutes: switch on an IGMP querier at the switch or at the host's bridge, or switch IGMP snooping off there.",
+        "some_groups_silent": "Some groups do not deliver: the channel is switched off or its address changed; sync the source."
       }
     }
   },

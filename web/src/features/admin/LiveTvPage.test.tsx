@@ -344,7 +344,9 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.type(address, 'http://127.0.0.1:9/x.ts');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(
-      await within(dialog).findByText('Adressen im lokalen Netz sind nicht erlaubt.'),
+      await within(dialog).findByText(
+        'Diese Adresse ist nie freigebbar: der Server selbst, sein Docker-Netz oder Link-local.',
+      ),
     ).toBeVisible();
     expect(refused).toBe(true);
 
@@ -383,7 +385,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.type(address, 'rtsp tv eins');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(
-      await within(dialog).findByText('Nur Adressen mit http oder https sind möglich.'),
+      await within(dialog).findByText('Nur Adressen mit http, https, udp oder rtp sind möglich.'),
     ).toBeVisible();
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
