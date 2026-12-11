@@ -7026,7 +7026,7 @@
         "name": "Name",
         "nameHelp": "So heisst der Sender für alle Profile.",
         "address": "Adresse",
-        "addressHelp": "Ein Stream oder eine Senderliste (M3U) mit http oder https, auch mit Benutzer und Passwort. Die Adresse wird verschlüsselt gespeichert und nie mehr angezeigt. Adressen im lokalen Netz sind nicht erlaubt.",
+        "addressHelp": "Ein Stream oder eine Senderliste (M3U) mit http oder https, auch mit Benutzer und Passwort, oder Multicast mit udp oder rtp. Die Adresse wird verschlüsselt gespeichert und nie mehr angezeigt. Multicast und Adressen im Heimnetz brauchen deine Freigabe.",
         "addressEditHelp": "Leer lassen, um die gespeicherte Adresse zu behalten.",
         "create": "Hinzufügen",
         "save": "Speichern",
@@ -7056,8 +7056,8 @@
       "saved": "{{name}} ist gespeichert.",
       "addressErrors": {
         "invalid_address": "Das ist keine gültige Adresse.",
-        "scheme_not_supported": "Nur Adressen mit http oder https sind möglich.",
-        "local_not_allowed": "Adressen im lokalen Netz sind nicht erlaubt."
+        "scheme_not_supported": "Nur Adressen mit http, https, udp oder rtp sind möglich.",
+        "local_not_allowed": "Diese Adresse ist nie freigebbar: der Server selbst, sein Docker-Netz oder Link-local."
       },
       "tabs": {
         "label": "Bereiche von Fernsehen",
@@ -7174,12 +7174,15 @@
         "rtsp_not_supported": "Nicht unterstützt: RTSP, RTMP und MMS kann Slouchcat nicht empfangen.",
         "encrypted_hls": "Verschlüsselt: Slouchcat entschlüsselt keine Streams.",
         "separate_audio": "Nicht unterstützt: Dieser HLS-Stream hat eine getrennte Tonspur.",
-        "local_not_allowed": "Im lokalen Netz: Adressen im lokalen Netz sind nicht erlaubt.",
+        "local_not_allowed": "Nicht freigebbar: Den Server selbst, sein Docker-Netz und Link-local-Adressen lässt Slouchcat nie zu.",
         "login_failed": "Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.",
         "account_expired": "Abgelaufen: Der Zugang beim Anbieter ist abgelaufen.",
         "live_slots_busy": "Alle Empfangsplätze belegt: Die Adresse lässt sich prüfen, sobald ein Platz frei ist.",
         "sandbox": "Testbetrieb: Hier prüft der Server keine Adressen.",
-        "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder."
+        "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder.",
+        "needs": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{what}}.",
+        "needsBoth": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{groups}} und {{addresses}}.",
+        "localStream": "Im Heimnetz: Slouchcat ruft die Adresse erst nach deiner Freigabe ab und nimmt sie als einzelnen Stream; eine Senderliste im Heimnetz lädst du als Datei hoch."
       },
       "sync": {
         "refresh": "Aktualisieren",
@@ -7196,6 +7199,99 @@
         },
         "refusedKept": "Der alte Stand bleibt.",
         "force": "Trotzdem übernehmen"
+      },
+      "grants": {
+        "heading": {
+          "multicast": "Multicast-Gruppen",
+          "local": "Adressen im Heimnetz"
+        },
+        "multicastWhat_one": "Freigeben öffnet {{count}} Multicast-Gruppe: {{range}}, {{ports}}, über Schnittstelle {{iface}}, für {{channels}}.",
+        "multicastWhat_other": "Freigeben öffnet {{count}} Multicast-Gruppen in {{range}}, {{ports}}, über Schnittstelle {{iface}}, für {{channels}}.",
+        "multicastWhatNoInterface_one": "Freigeben öffnet {{count}} Multicast-Gruppe: {{range}}, {{ports}}, für {{channels}}.",
+        "multicastWhatNoInterface_other": "Freigeben öffnet {{count}} Multicast-Gruppen in {{range}}, {{ports}}, für {{channels}}.",
+        "localWhat_one": "Freigeben öffnet {{count}} Adresse im Heimnetz, genau mit diesem Port und Pfad, für {{channels}}:",
+        "localWhat_other": "Freigeben öffnet {{count}} Adressen im Heimnetz, jede genau mit ihrem Port und Pfad, für {{channels}}:",
+        "mixedRange": "IPv4 und IPv6",
+        "ports_one": "Port {{ports}}",
+        "ports_other": "Ports {{ports}}",
+        "portsMany_one": "{{count}} Port",
+        "portsMany_other": "{{count}} verschiedenen Ports",
+        "moreInDetails_one": "Dazu {{count}} weitere Adresse, sie steht unter Details.",
+        "moreInDetails_other": "Dazu {{count}} weitere Adressen, sie stehen unter Details.",
+        "reason": {
+          "multicast": "Grund: Empfang der Sender dieser Quelle. Ohne Freigabe tritt Slouchcat keiner Multicast-Gruppe bei.",
+          "local": "Grund: Empfang der Sender dieser Quelle. Ohne Freigabe sperrt Slouchcat Adressen im Heimnetz."
+        },
+        "why": {
+          "multicast": "Slouchcat sperrt Multicast und Adressen im Heimnetz, weil eine Senderliste vom Anbieter kommt und hunderte Adressen nennen kann.",
+          "local": "Slouchcat sperrt Adressen im Heimnetz, weil eine Senderliste vom Anbieter kommt: Ohne Sperre könnte sie den Server Geräte in deinem Netz abrufen lassen."
+        },
+        "allows": {
+          "multicast": "Die Freigabe erlaubt nur, genau diesen Gruppen mit diesem Port auf dieser Schnittstelle beizutreten. Eine Gruppe zu empfangen wirkt auf kein Gerät im Heimnetz.",
+          "local": "Die Freigabe erlaubt nur Abrufe genau dieser Adressen mit Port und Pfad, für die Sender dieser Quelle. Andere Pfade und Ports derselben Geräte bleiben gesperrt."
+        },
+        "companionMissingTitle": "Begleiter fehlt",
+        "companionMissing": "Ohne den Multicast-Begleiter kommt auch mit Freigabe nichts an: Richte die Zusatzdatei compose.multicast.yaml ein.",
+        "interface": "Schnittstelle",
+        "interfaceDefault": "{{name}} (Standardroute)",
+        "grant": "Freigeben",
+        "refuse": "Ablehnen",
+        "details": "Details",
+        "granted": {
+          "multicast": "Die Multicast-Gruppen von {{name}} sind freigegeben.",
+          "local": "Die Adressen im Heimnetz von {{name}} sind freigegeben."
+        },
+        "refused": {
+          "multicast": "Die Multicast-Gruppen von {{name}} sind abgelehnt; ihre Sender bleiben aus.",
+          "local": "Die Adressen im Heimnetz von {{name}} sind abgelehnt; ihre Sender bleiben aus."
+        },
+        "onInterface": "{{target}} über {{iface}}",
+        "later": "Später entscheiden",
+        "revokeLater": "Entziehen kannst du eine Freigabe jederzeit unter Einstellungen.",
+        "dialogTitle": "Netzwerkfreigabe für {{name}}",
+        "intro": "Sender, die eine dieser Freigaben brauchen, bleiben aus, bis du entscheidest.",
+        "introCreated": "{{name}} ist hinzugefügt. Sender, die eine dieser Freigaben brauchen, bleiben aus, bis du entscheidest.",
+        "waitingTitle": "{{name}} wartet auf eine Netzwerkfreigabe",
+        "waiting": "Sender, die Multicast oder eine Adresse im Heimnetz brauchen, bleiben aus, bis du entscheidest.",
+        "open": "Freigabe ansehen",
+        "openLabel": "Freigabe für {{name}} ansehen",
+        "groupCount_one": "{{count}} Multicast-Gruppe",
+        "groupCount_other": "{{count}} Multicast-Gruppen",
+        "addressCount_one": "{{count}} Adresse im Heimnetz",
+        "addressCount_other": "{{count}} Adressen im Heimnetz",
+        "title": "Netzwerkfreigaben",
+        "count_one": "{{count}} Freigabe",
+        "count_other": "{{count}} Freigaben",
+        "help": "Welchen Multicast-Gruppen Slouchcat beitreten und welche Adressen im Heimnetz es abrufen darf, je Quelle. Ein Entzug beendet laufende Empfänge sofort.",
+        "empty": "Noch keine Freigabe.",
+        "caption": "Freigaben von {{name}}",
+        "unknownSource": "Entfernte Quelle",
+        "columns": {
+          "target": "Ziel",
+          "state": "Entscheid",
+          "decided": "Entschieden"
+        },
+        "states": {
+          "granted": "Freigegeben",
+          "refused": "Abgelehnt"
+        },
+        "revoke": "Entziehen",
+        "revokeLabel": "Freigabe {{target}} entziehen",
+        "lift": "Aufheben",
+        "liftLabel": "Ablehnung {{target}} aufheben",
+        "revokeTitle": "Freigabe {{target}} entziehen?",
+        "revokeBody": "Laufende Empfänge, die sie brauchen, enden sofort. Die betroffenen Sender von {{name}} bleiben aus, bis du wieder freigibst.",
+        "revoked": "Die Freigabe {{target}} ist entzogen.",
+        "lifted": "Die Ablehnung {{target}} ist aufgehoben; das Ziel steht wieder im Vorschlag."
+      },
+      "networkTitle": "{{name}}: {{problem}}",
+      "networkProblems": {
+        "grant_missing": "Die Netzwerkfreigabe fehlt: Die betroffenen Sender bleiben aus, bis du die Freigabe erteilst oder eine Ablehnung unter Einstellungen aufhebst.",
+        "address_changed": "Ein freigegebener Name zeigt jetzt auf eine andere Adresse: Die betroffenen Sender bleiben aus, bis du die neue Adresse freigibst.",
+        "companion_missing": "Der Multicast-Begleiter antwortet nicht: Richte die Zusatzdatei compose.multicast.yaml ein oder starte den Begleiter neu.",
+        "no_multicast_data": "Keine einzige Gruppe liefert Daten: Prüfe die Schnittstelle, den IGMP-Proxy des Routers und die Firewall.",
+        "multicast_stopped": "Der Empfang endet nach einigen Minuten: Schalte am Switch oder an der Bridge des Hosts einen IGMP-Querier ein oder dort IGMP-Snooping aus.",
+        "some_groups_silent": "Einzelne Gruppen liefern nicht: Der Sender ist abgeschaltet oder seine Adresse hat sich geändert; gleiche die Quelle ab."
       }
     }
   },

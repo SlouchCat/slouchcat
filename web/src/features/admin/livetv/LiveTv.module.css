@@ -89,3 +89,80 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A network proposal (8.4): framed and tinted like a warning callout, because granting opens the
+   home network; what it opens reads in the primary text colour, the reasons in the secondary. */
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-4);
+  border: var(--sc-notice-warning-border, var(--sc-notice-border, 0));
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-notice-warning-background, var(--sc-color-surface-1));
+}
+
+.proposalTitle {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.opens {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An address, a port and a path: mono, in full, never cut. */
+.target {
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.details[hidden] {
+  display: none;
+}
+
+/* The notices of the sources that wait for a decision or name a network fault. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+/* The sentence above the proposals; it takes the focus, so it shows the focus outline only when
+   the keyboard put it there. */
+.intro {
+  color: var(--sc-color-text-primary);
+}
+
+.intro:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* The target in the table of grants: on one line, so a narrow table scrolls instead of breaking
+   an address into single characters. */
+.targetCell {
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+  white-space: nowrap;
+}

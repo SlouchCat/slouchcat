@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessage, formErrors } from '@/api/errors';
@@ -14,10 +14,13 @@ import {
   FormDialog,
   TextField,
 } from '@/ui/aria';
+import { proposalsOf } from './GrantDecisions';
+import { GrantStep } from './GrantDialog';
 import styles from './LiveTv.module.css';
 import {
   createLiveSource,
   createLiveSourceFile,
+  liveGrantsQuery,
   liveSourcesQuery,
   probeLiveSource,
   updateLiveSource,
@@ -51,8 +54,11 @@ interface SourceDialogProps {
   /** The source to edit; none adds a new one. */
   source?: LiveSource;
   onClose: () => void;
-  /** The source as the server stored it. */
-  onSaved: (source: LiveSource) => void;
+  /**
+   * The source as the server stored it; `note` is the sentence of a network decision made in the
+   * step after «Hinzufügen».
+   */
+  onSaved: (source: LiveSource, note?: string) => void;
 }
 
 /** A whole number from `min` to `max` as typed, or an empty field. */
@@ -71,7 +77,9 @@ const inRange = (value: string, min: number, max: number) => {
  * source; a list's groups can be left out before it comes in. «Empfangsplätze» (collapsed) holds
  * the slots, the lock time and «teilt Plätze mit» (5.6). The address is never shown again:
  * editing leaves it empty, and an empty field keeps the stored one. A list from a file gets a new
- * version from its row in «Quellen».
+ * version from its row in «Quellen». A new source that needs network grants (8.4) is stored by
+ * «Hinzufügen»; the dialog then shows its proposals as the next step (11.6: five actions to the
+ * picture with a grant), and closing it leaves them open.
  */
 export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const { t, i18n } = useTranslation();
@@ -89,6 +97,14 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     source?.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith),
   );
   const sources = useQuery(liveSourcesQuery);
+  const queryClient = useQueryClient();
+  // The new source while its network proposals wait for a decision.
+  const [created, setCreated] = useState<LiveSource | null>(null);
+  const introRef = useRef<HTMLParagraphElement>(null);
+  // The sentences of the decisions made in that step, for the page's status line.
+  const [notes, setNotes] = useState<readonly string[]>([]);
+  const finish = (stored: LiveSource, all: readonly string[]) =>
+    onSaved(stored, all.length > 0 ? all.join(' ') : undefined);
 
   // An address field exists for a new source and for a source with an address of its own; a list
   // from a file has none (its new version is a new file).
@@ -143,7 +159,25 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       }
       return updateLiveSource(source.id, body);
     },
-    onSuccess: onSaved,
+    onSuccess: async (saved) => {
+      if (source) {
+        onSaved(saved);
+        return;
+      }
+      // Whether the new source waits for a grant: a list or a multicast address names its targets
+      // only once it is stored. Without an answer the dialog closes as without a proposal; the
+      // source's row in «Quellen» offers the proposal then.
+      const overview = await queryClient
+        .fetchQuery({ ...liveGrantsQuery, staleTime: 0 })
+        .catch(() => undefined);
+      if (proposalsOf(overview?.proposals, saved.id).length === 0) {
+        onSaved(saved);
+        return;
+      }
+      setCreated(saved);
+      // The form went with its submit button; the sentence of the step takes the focus.
+      void afterRender().then(() => introRef.current?.focus());
+    },
   });
 
   // A refusal that names a class stands at the address as the same sentence the check gives; for
@@ -211,12 +245,39 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   );
   const showSlots = !(file && !source) && source?.kind !== 'guide';
 
+  const close = (open: boolean) => {
+    if (open) return;
+    // Closing the step keeps the stored source; its proposals stay open.
+    if (created) finish(created, notes);
+    else onClose();
+  };
+
+  if (created) {
+    return (
+      <FormDialog
+        isOpen
+        onOpenChange={close}
+        title={t('admin.tv.grants.dialogTitle', { name: created.name })}
+      >
+        <GrantStep
+          source={created}
+          intro={t('admin.tv.grants.introCreated', { name: created.name })}
+          introRef={introRef}
+          onDecided={(sentence, open) => {
+            const all = [...notes, sentence];
+            setNotes(all);
+            if (open === 0) finish(created, all);
+          }}
+          onLater={() => finish(created, notes)}
+        />
+      </FormDialog>
+    );
+  }
+
   return (
     <FormDialog
       isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onOpenChange={close}
       title={t(source ? 'admin.tv.dialog.editTitle' : 'admin.tv.dialog.createTitle')}
     >
       <Form className={styles.form} onSubmit={onSubmit} validationErrors={fields}>

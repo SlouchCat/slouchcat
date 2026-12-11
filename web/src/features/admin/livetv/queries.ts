@@ -121,3 +121,45 @@ export const updateLiveChannels = (
 
 export const updateLiveSettings = (body: LiveSettingsUpdate): Promise<LiveSettings> =>
   request(api.PATCH('/admin/live/settings', { body }));
+
+// Network grants (concept 31, 8.4): a source names the multicast groups and the addresses in the
+// home network it needs; nothing of it is fetched or joined before the administrator grants it.
+
+export type LiveGrant = components['schemas']['LiveGrant'];
+export type LiveGrantKind = components['schemas']['LiveGrantKind'];
+export type LiveGrantOverview = components['schemas']['LiveGrantOverview'];
+export type LiveGrantProposal = components['schemas']['LiveGrantProposal'];
+export type LiveGrantTarget = components['schemas']['LiveGrantTarget'];
+export type LiveMulticast = components['schemas']['LiveMulticast'];
+
+/** The open proposals of every source per kind and every decided grant. */
+export const liveGrantsQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'grants'],
+  queryFn: ({ signal }): Promise<LiveGrantOverview> =>
+    request(api.GET('/admin/live/grants', { signal })),
+});
+
+/** Whether the multicast companion answers, and the interfaces it allows (8.2, 8.3). */
+export const liveMulticastQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'multicast'],
+  queryFn: ({ signal }): Promise<LiveMulticast> =>
+    request(api.GET('/admin/live/multicast', { signal })),
+});
+
+/** Grants or refuses the open proposal of one kind; `iface` overrides a multicast interface. */
+export const decideLiveGrants = (
+  sourceId: number,
+  kind: LiveGrantKind,
+  decision: 'grant' | 'refuse',
+  iface?: string,
+) =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/grants', {
+      params: { path: { sourceId } },
+      body: { kind, decision, ...(iface ? { interface: iface } : {}) },
+    }),
+  );
+
+/** Revokes a grant; a refused one is removed, so its target is proposed again. */
+export const revokeLiveGrant = (grantId: number) =>
+  request(api.DELETE('/admin/live/grants/{grantId}', { params: { path: { grantId } } }));

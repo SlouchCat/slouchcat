@@ -13,6 +13,7 @@ import {
   TextField,
   useStatusMessage,
 } from '@/ui/aria';
+import { GrantsPanel } from './GrantsPanel';
 import styles from './LiveTv.module.css';
 import {
   liveSettingsQuery,
@@ -53,7 +54,9 @@ interface SettingsTabProps {
 /**
  * «Einstellungen» (concept 31, 11.6 and 7.2): how long a channel stays received after its last
  * viewer («Nachlauf») and how many channels the server receives without a viewer at most. Both
- * take effect at once. Grants and the networks of the home network come with packages 2 and 8.
+ * take effect at once; they save together with «Speichern». Below the save bar, apart from that
+ * form, stand the network grants with «Entziehen» (package 2). The networks of the home network
+ * come with package 8.
  */
 export function SettingsTab({ titleRef }: SettingsTabProps) {
   const { t } = useTranslation();
@@ -141,6 +144,7 @@ function SettingsForm({
         }}
       />
       {save.error && <Notice tone="danger">{problemMessage(t, save.error)}</Notice>}
+      <GrantsPanel titleRef={titleRef} />
     </div>
   );
 }

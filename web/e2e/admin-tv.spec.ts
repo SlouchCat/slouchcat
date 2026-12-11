@@ -192,3 +192,120 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
     await removeSources(owner);
   }
 });
+
+// The network grant of a multicast source (concept 31, 8.4 and 11.6) by keyboard (rule 8): the
+// check says the address needs a grant, «Hinzufügen» stores the source and shows the proposal as
+// the next step, which says what it opens (the group with its port) before «Freigeben»; Tab from
+// its sentence reaches «Freigeben», Enter grants. In «Einstellungen» the grant stands in the
+// source's collapsed group, «Entziehen» asks first and revokes; the source waits for a grant
+// again. The e2e server runs without a companion and without any stream: the proposal names the
+// missing companion, and nothing is ever received.
+const MULTICAST = 'E2E Multicast';
+
+test('grant the multicast group of a new source and revoke it by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await page.goto('/admin');
+    await page.goto('/admin/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+
+    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    await resetFocus(page);
+    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
+    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
+    await page.keyboard.type(MULTICAST);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Adresse oder Datei/ }));
+    await page.keyboard.type('udp://@239.1.1.1:5000');
+    await expect(
+      dialog.getByText(
+        'Erkannt: ein Multicast-Stream mit einem Sender. Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für 1 Multicast-Gruppe.',
+      ),
+    ).toBeVisible();
+    await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen' }), 8);
+    await page.keyboard.press('Enter');
+
+    // The next step: the proposal, with what it opens before its buttons.
+    const step = page.getByRole('dialog', { name: `Netzwerkfreigabe für ${MULTICAST}` });
+    const intro = step.getByText(new RegExp(`^${MULTICAST} ist hinzugefügt\\. `));
+    await expectFocusOn(page, intro);
+    const proposal = step.getByRole('region', { name: 'Multicast-Gruppen' });
+    await expect(
+      proposal.getByText(
+        'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, für 1 Sender.',
+      ),
+    ).toBeVisible();
+    await expect(proposal.getByText('Begleiter fehlt')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, proposal.getByRole('button', { name: 'Freigeben' }));
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(step).toHaveCount(0);
+    await expect(
+      page.getByText(
+        `${MULTICAST} ist hinzugefügt. Die Multicast-Gruppen von ${MULTICAST} sind freigegeben.`,
+      ),
+    ).toBeVisible();
+    await expectFocusOn(page, add);
+    await expect(page.getByText(`${MULTICAST} wartet auf eine Netzwerkfreigabe`)).toHaveCount(0);
+
+    // «Einstellungen» by arrows; the grant stands in the collapsed group of its source.
+    const sources = page.getByRole('tab', { name: 'Quellen' });
+    await resetFocus(page);
+    await tabTo(page, sources, 30);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=einstellungen$/);
+    const group = page.getByRole('button', { name: new RegExp(`^${MULTICAST}`) });
+    await tabTo(page, group, 20);
+    await expect(group).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+    const table = page.getByRole('table', { name: `Freigaben von ${MULTICAST}` });
+    await expect(table.getByRole('rowheader', { name: 'udp://@239.1.1.1:5000' })).toBeVisible();
+    await expect(table).toContainText('Freigegeben');
+
+    // «Entziehen» asks first; Escape keeps the grant, Enter on the confirmation revokes it.
+    const revoke = table.getByRole('button', { name: 'Freigabe udp://@239.1.1.1:5000 entziehen' });
+    await tabTo(page, revoke, 10);
+    await page.keyboard.press('Enter');
+    const confirm = page.getByRole('alertdialog', {
+      name: 'Freigabe udp://@239.1.1.1:5000 entziehen?',
+    });
+    await expectFocusOn(page, confirm.getByRole('button', { name: 'Entziehen' }));
+    await page.keyboard.press('Escape');
+    await expect(confirm).toHaveCount(0);
+    await expectFocusOn(page, revoke);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Die Freigabe udp://@239.1.1.1:5000 ist entzogen.')).toBeVisible();
+    await expect(page.getByText('Noch keine Freigabe.')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement !== document.body))
+      .toBe(true);
+    await expect(page.locator('#content')).not.toContainText('{{');
+
+    // Back in «Quellen» the source waits for its grant again.
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('tab', { name: 'Einstellungen' }), 30);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    // The first tab is the page's default: the address carries no `?tab=` for it.
+    await expect(page).toHaveURL(/\/admin\/tv$/);
+    await expect(sources).toHaveAttribute('aria-selected', 'true');
+    // (The notice's title may name the companion's fault of the check after the grant instead.)
+    await expect(
+      page.getByRole('button', { name: `Freigabe für ${MULTICAST} ansehen` }),
+    ).toBeVisible();
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
