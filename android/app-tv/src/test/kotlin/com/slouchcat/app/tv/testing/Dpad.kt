@@ -92,9 +92,10 @@ class Dpad(private val compose: TvRule) {
     /**
      * Every control of the screen (all that can be clicked) is reached with the arrow keys from the
      * start focus, and none is a trap: from each one, some arrow leads elsewhere. [scope]: only the
-     * controls within it (an open menu).
+     * controls within it (an open menu). [directions]: the keys that move the focus there (a key
+     * that opens another view, such as Right in the channel list, is checked on its own).
      */
-    fun assertEveryControlReachable(scope: SemanticsMatcher? = null, max: Int = MAX_CONTROLS) {
+    fun assertEveryControlReachable(scope: SemanticsMatcher? = null, max: Int = MAX_CONTROLS, directions: List<Key> = ARROWS) {
         val controls = compose.onAllNodes(if (scope == null) hasClickAction() else hasClickAction() and scope).fetchSemanticsNodes()
             .filter { it.isEnabled() }
         assertTrue("no control on the screen", controls.isNotEmpty())
@@ -103,7 +104,6 @@ class Dpad(private val compose: TvRule) {
         assertTrue("no start focus", start != null)
         val seen = linkedSetOf(start!!.id)
         val queue = ArrayDeque(listOf(start.id))
-        val directions = listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
         // Lazy rows and lists compose only what is on the screen: a control far away comes and
         // goes while the focus travels, so it counts by what a person reads on it as well.
         val seenLabels = mutableSetOf(label(start))
@@ -152,9 +152,12 @@ class Dpad(private val compose: TvRule) {
 
     private fun SemanticsNode.isEnabled() = config.getOrNull(SemanticsProperties.Disabled) == null
 
-    private companion object {
-        const val FRAME_MS = 400L
-        const val MAX_CONTROLS = 40
+    companion object {
+        /** The four arrows. */
+        val ARROWS = listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
+        private const val FRAME_MS = 400L
+        private const val MAX_CONTROLS = 40
     }
 }
 

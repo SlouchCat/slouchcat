@@ -52,7 +52,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.ApiLiveGuide
+import com.slouchcat.core.player.LiveGuideSource
+import com.slouchcat.core.player.liveLogoUrl
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -65,8 +73,10 @@ import java.util.WeakHashMap
  * only when `getSession` says `liveTv` (the server decides, rule 12); OK opens the channel watched
  * last on this TV, else the one with the smallest number, in full screen ([LiveTvRoute], without
  * the rail): from the rail to the picture 2 presses (11.5, B.13). Starting TV stops the radio
- * (`AudioFeature`). [player], [channels], [codecs], [last]: tests bring fakes; [codecs] runs in
- * [background].
+ * (`AudioFeature`). Now and next, logos and the programme guide (package 6): the times show on the
+ * clock of the device ([wallClock], [zone], read again every [TICK_MS]), the logos come through the
+ * app's image loader. [player], [channels], [codecs], [last], [guide]: tests bring fakes; [codecs]
+ * runs in [background].
  */
 class LiveTvFeature(
     private val player: (Context, TvGraph) -> LiveTvPlayer = { context, graph -> LiveTvEngine(context, graph.http) },
@@ -74,6 +84,9 @@ class LiveTvFeature(
     private val codecs: (Context, TvGraph) -> String? = { context, graph -> LiveTvCodecs.of(TvFactsReader(context) { graph.device.name }.read()) },
     private val last: (Context) -> LastLiveChannel = ::DataStoreLastLiveChannel,
     private val background: CoroutineContext = Dispatchers.Default,
+    private val guide: (TvGraph) -> LiveGuideSource = { graph -> ApiLiveGuide(graph.api, graph.http) { graph.session.server } },
+    private val wallClock: () -> Instant = Instant::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : TvFeature {
     /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
     private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
@@ -128,7 +141,19 @@ class LiveTvFeature(
                     last = last(context),
                 )
             }
+            val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
             val ui by vm.ui.collectAsStateWithLifecycle()
+            val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+            // The clock of the device for now and next and the line «jetzt»; the zone may change while the page is open.
+            val clock by produceState(LiveTvClock(wallClock(), zone())) {
+                while (true) {
+                    delay(TICK_MS)
+                    value = LiveTvClock(wallClock(), zone())
+                    guideVm.tick()
+                }
+            }
+            val server = graph.session.server
+            val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             OutputGone(graph, vm)
@@ -157,8 +182,29 @@ class LiveTvFeature(
                     override fun onPlayPause() = vm.togglePause()
 
                     override fun onLive() = vm.live()
+
+                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
+                clock = clock,
+                logo = logo,
+                guide = guideUi,
+                guideEvents = object : LiveTvGuideEvents {
+                    override fun onMove(delta: Int) = guideVm.move(delta)
+
+                    override fun onStep(delta: Int) = guideVm.step(delta)
+
+                    override fun onJump(number: Int) = guideVm.jump(number)
+
+                    override fun onWatch(channelId: Long) {
+                        guideVm.close()
+                        vm.play(channelId)
+                    }
+
+                    override fun onClose() = guideVm.close()
+
+                    override fun onRetry() = guideVm.retry()
+                },
             )
         }
     }
@@ -168,6 +214,11 @@ class LiveTvFeature(
 
         /** Directly before the radio (`AudioFeature.RADIO_ORDER` = 1000), after the libraries. */
         const val ORDER = 999
+
+        /** The clock of now and next and of the guide is read again this often. */
+        const val TICK_MS = 15_000L
+
+        private const val GUIDE = "livetv-guide"
     }
 }
 

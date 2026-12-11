@@ -49,7 +49,9 @@ import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
@@ -66,15 +68,16 @@ object LiveTvListKeys {
 }
 
 /**
- * «Senderliste» over the picture (concept 31, 11.5; package 3): the group choice in a row («Alle»,
- * the groups of the server), below it the channels of the chosen group with number and name and
- * «Hier nicht abspielbar» where the server says so (B.14). No preview while browsing: every preview
+ * «Senderliste» over the picture (concept 31, 11.5; packages 3 and 6): the group choice in a row
+ * («Alle», the groups of the server), below it the channels of the chosen group with number, logo,
+ * name, the programme now with its progress and the one next, and «Hier nicht abspielbar» where the
+ * server says so (B.14). No preview while browsing: every preview
  * would be a reception. The chosen group is the ring of up and down in full screen. Keys: Up and
- * Down move by line, Channel +/− by page, Left goes to the group choice, OK watches the channel,
- * digits jump to the number, Back closes the list. The focus stays inside.
+ * Down move by line, Channel +/− by page, Left goes to the group choice, Right and Info open the programme guide at
+ * the line, Guide as well, OK watches the channel, digits jump to the number, Back closes the list. The focus stays inside.
  */
 @Composable
-fun ChannelListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit) {
+fun ChannelListPanel(ui: LiveTvUi, clock: LiveTvClock, logo: (LiveChannel) -> Any?, events: LiveTvEvents, onGuide: (channelId: Long?) -> Unit, onClose: () -> Unit) {
     val c = SlouchcatTheme.colors
     val ready = ui.list as? ChannelList.Ready ?: return
     val shown = ui.shown
@@ -116,6 +119,10 @@ fun ChannelListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit) {
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                     val digit = DIGITS[event.key]
                     when {
+                        event.key == Key.Guide -> {
+                            onGuide(shown.getOrNull(focused)?.id ?: ui.channel?.id)
+                            true
+                        }
                         digit != null -> {
                             // Jump to the number: the first channel at or after it.
                             typed = (typed + digit).takeLast(LiveTvZapping.MAX_DIGITS)
@@ -126,6 +133,11 @@ fun ChannelListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit) {
                         !inRows -> false
                         event.key == Key.DirectionLeft -> {
                             runCatching { chosen.requestFocus() }
+                            true
+                        }
+                        // Right and Info: the programme guide at this channel (11.5).
+                        event.key == Key.DirectionRight || event.key == Key.Info -> {
+                            onGuide(shown.getOrNull(focused)?.id)
                             true
                         }
                         event.key == Key.ChannelUp -> {
@@ -175,6 +187,10 @@ fun ChannelListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit) {
                         subtitle = if (channel.unplayable != null) number + separator + notPlayable else number,
                         chevron = false,
                         selected = channel.id == ui.live.channelId,
+                        leading = { LiveLogo(logo(channel), TvDimens.Menu.IconBox) },
+                        below = { focused ->
+                            NowAndNext(LiveNowNext.of(channel, clock.now), clock, TvDimens.Card.Wide, noGuide = false, tint = if (focused) c.bg else null)
+                        },
                         modifier = Modifier
                             .testTag(LiveTvListKeys.row(channel.id))
                             .focusRequester(rows.getOrPut(channel.id) { FocusRequester() })

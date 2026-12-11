@@ -2,7 +2,10 @@ package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -110,6 +113,20 @@ class LiveTvListScreenTest {
     private fun panel() = compose.onAllNodes(hasTestTag(LiveTvListKeys.PANEL)).fetchSemanticsNodes()
 
     private val inPanel = hasAnyAncestor(hasTestTag(LiveTvListKeys.PANEL))
+
+    private val isGroup = SemanticsMatcher("a group of the list") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("livetv-group-") == true }
+
+    /**
+     * Every control of the list reachable, none a trap: the lines with Up, Down and Left (Right on
+     * a line opens the programme guide, `LiveTvGuideScreenTest`), the groups with Left and Right.
+     */
+    private fun walkList() {
+        remote.assertEveryControlReachable(inPanel and !isGroup, directions = LIST_MOVES)
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_all))
+        remote.assertEveryControlReachable(inPanel and isGroup, directions = listOf(Key.DirectionLeft, Key.DirectionRight))
+        remote.down()
+    }
 
     @Test
     fun theEntryPlaysTheChannelWatchedLastAtOnce() {
@@ -292,7 +309,7 @@ class LiveTvListScreenTest {
         idle(FRAME)
         remote.ok()
         idle(FRAME)
-        remote.assertEveryControlReachable(inPanel)
+        walkList()
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and inPanel).fetchSemanticsNodes().forEach { node ->
             assertTrue("unlabelled control", label(node).isNotBlank())
         }
@@ -321,7 +338,7 @@ class LiveTvListScreenTest {
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvListKeys.PANEL)).assertIsDisplayed()
         remote.assertFocused("Das Erste")
-        remote.assertEveryControlReachable(inPanel)
+        walkList()
         remote.back()
         assertTrue(panel().isEmpty())
     }
@@ -335,5 +352,8 @@ class LiveTvListScreenTest {
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
+
+        /** The keys that move the focus in the list: Right opens the programme guide (`LiveTvGuideScreenTest`). */
+        val LIST_MOVES = listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft)
     }
 }

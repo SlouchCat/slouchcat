@@ -1,0 +1,341 @@
+package com.slouchcat.app.tv.livetv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import coil3.ImageLoader
+import coil3.fetch.Fetcher
+import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.player.PlayerFeature
+import com.slouchcat.app.tv.testing.FakeAuth
+import com.slouchcat.app.tv.testing.Pages
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.testing.TestAudio
+import com.slouchcat.app.tv.testing.label
+import com.slouchcat.app.tv.ui.LocalTvImageLoader
+import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvTheme
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveGuide
+import com.slouchcat.core.api.generated.models.LiveGuideChannel
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.browse.testing.FakeHome
+import com.slouchcat.core.browse.testing.FakeRadio
+import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.player.LiveGuideSource
+import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.testing.FakeLiveTvPlayer
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import kotlinx.coroutines.CompletableDeferred
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
+
+/**
+ * Now and next, logos and the programme guide on the TV (concept 31, 11.5 and 13; package 6;
+ * rule 8, K31-F-50): the overlay and the list with «Jetzt», its times and progress, «Danach»; the
+ * guide from full screen with the Guide key and from the list with Right, its keys, OK watches the
+ * channel, Back leads to where it was opened; every control reachable and labelled at two widths;
+ * «Keine Programmdaten». The clock is fixed: 20:47 in Zurich.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+@OptIn(ExperimentalTestApi::class)
+class LiveTvGuideScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val pages = Pages(compose)
+    private val remote = pages.remote
+    private val audio = TestAudio()
+    private val player = FakeLiveTvPlayer()
+    private val now = Instant.parse("2026-12-11T19:47:00Z")
+    private val zurich = ZoneId.of("Europe/Zurich")
+
+    private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
+
+    private fun brief(title: String, start: String, end: String) = LiveProgrammeBrief(title, at(start), at(end))
+
+    private fun channel(id: Long, name: String, number: Int, now: LiveProgrammeBrief? = null, next: LiveProgrammeBrief? = null) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, now = now, next = next)
+
+    private val channels = listOf(
+        channel(3, "Das Erste", 1, brief("Tagesschau", "2026-12-11T19:30:00Z", "2026-12-11T20:00:00Z"), brief("Krimi", "2026-12-11T20:00:00Z", "2026-12-11T21:30:00Z")),
+        channel(5, "ZDF", 2, brief("heute-show", "2026-12-11T19:30:00Z", "2026-12-11T20:30:00Z")),
+        channel(9, "Phoenix", 4),
+    )
+
+    private var programmes: Map<Long, List<LiveProgramme>> = mapOf(
+        3L to listOf(
+            LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:00:00Z"), "Tagesschau", description = "Nachrichten des Tages"),
+            LiveProgramme(at("2026-12-11T20:00:00Z"), at("2026-12-11T21:30:00Z"), "Krimi", subtitle = "Folge 3"),
+        ),
+        5L to listOf(LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:30:00Z"), "heute-show")),
+    )
+
+    private val asked = mutableListOf<Instant>()
+
+    private val live = LiveTvFeature(
+        player = { _, _ -> player },
+        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, emptyList())) } },
+        codecs = { _, _ -> null },
+        last = { LastLiveChannel.None },
+        background = EmptyCoroutineContext,
+        guide = {
+            LiveGuideSource { from, _ ->
+                asked += from
+                ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) }))
+            }
+        },
+        wallClock = { now },
+        zone = { zurich },
+    )
+
+    private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
+
+    /** A time as the device shows it: on the clock of Zurich, in the language of the device. */
+    private fun time(utc: String) = LiveGuideTimes.time(Instant.parse(utc), zurich, pages.context.resources.configuration.locales[0])
+
+    private fun idle(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        remote.settle()
+    }
+
+    private fun openTv() {
+        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
+        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio()) }, features = features, auth = auth)
+        pages.waitFor(s(R.string.nav_liveTv))
+        pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        player.picture()
+        idle(FRAME)
+    }
+
+    private fun guide() = compose.onAllNodes(hasTestTag(LiveTvGuideKeys.GUIDE)).fetchSemanticsNodes()
+
+    private fun panel() = compose.onAllNodes(hasTestTag(LiveTvListKeys.PANEL)).fetchSemanticsNodes()
+
+    private val inGuide = hasAnyAncestor(hasTestTag(LiveTvGuideKeys.GUIDE))
+
+    private fun openGuide() {
+        remote.press(Key.Guide)
+        idle(FRAME)
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodes(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNodes().isNotEmpty()
+        }
+        remote.settle()
+    }
+
+    @Test
+    fun theOverlayShowsNowWithItsTimesAndProgressAndNext() {
+        openTv()
+        val overlay = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        pages.waitFor(s(R.string.liveTv_now) + s(R.string.format_separator) + "Tagesschau")
+        compose.onNode(hasText(s(R.string.liveTv_times, time("2026-12-11T19:30:00Z"), time("2026-12-11T20:00:00Z"))) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag(LiveTvProgrammeKeys.PROGRESS) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag(LiveTvProgrammeKeys.NEXT) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        pages.waitFor(s(R.string.liveTv_next) + s(R.string.format_separator) + time("2026-12-11T20:00:00Z") + s(R.string.format_separator) + "Krimi")
+        // A channel without programme data says so; without a logo it is number and name, no image.
+        remote.press(Key.Four)
+        idle(FRAME)
+        player.picture()
+        idle(FRAME)
+        pages.waitFor("Phoenix")
+        compose.onNode(hasTestTag(LiveTvProgrammeKeys.NO_GUIDE) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        // Now and next come with the list: the guide was never asked for.
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun theListShowsNowAndNextAndRightOpensTheGuideAtTheLine() {
+        openTv()
+        remote.ok()
+        idle(FRAME)
+        val inPanel = hasAnyAncestor(hasTestTag(LiveTvListKeys.PANEL))
+        compose.onNode(hasText(s(R.string.liveTv_now) + s(R.string.format_separator) + "heute-show") and inPanel, useUnmergedTree = true).assertExists()
+        remote.down()
+        remote.assertFocused("ZDF")
+        remote.right()
+        idle(FRAME)
+        pages.waitFor("heute-show")
+        assertTrue(guide().isNotEmpty())
+        remote.assertFocused("ZDF")
+        remote.assertFocused("heute-show")
+        // Back leads to the list again, at the channel shown.
+        remote.back()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("Das Erste")
+        assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    fun theKeysOfTheGuideAndOkWatchesTheChannel() {
+        openTv()
+        openGuide()
+        // The guide opens at the channel shown on what runs now, with its description on top.
+        remote.assertFocused("Das Erste")
+        remote.assertFocused("Tagesschau")
+        pages.waitFor("Nachrichten des Tages")
+        compose.onNode(hasTestTag(LiveTvGuideKeys.NOW), useUnmergedTree = true).assertExists()
+        remote.right()
+        remote.assertFocused("Krimi")
+        pages.waitFor("Folge 3")
+        remote.left()
+        remote.assertFocused("Tagesschau")
+        // Down keeps the time: ZDF at 20:47 is the heute-show; then a channel without data.
+        remote.down()
+        remote.assertFocused("heute-show")
+        remote.down()
+        remote.assertFocused("Phoenix")
+        remote.assertFocused(s(R.string.liveTv_noGuide))
+        // The arrows never leave the grid.
+        remote.down()
+        remote.right()
+        remote.assertFocused("Phoenix")
+        // Digits jump to the number.
+        remote.press(Key.Two)
+        remote.assertFocused("ZDF")
+        // OK on any cell: watch this channel, in full screen.
+        val opened = player.opens.size
+        remote.ok()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        assertEquals(opened + 1, player.opens.size)
+        assertTrue(player.opens.last().contains("/live/channels/5/"))
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+    }
+
+    @Test
+    fun everyControlOfTheGuideIsReachableAndLabelledAndBackLeadsOut() {
+        openTv()
+        openGuide()
+        remote.assertEveryControlReachable(inGuide)
+        compose.onAllNodes(hasClickAction() and inGuide).fetchSemanticsNodes().forEach { node ->
+            assertTrue("unlabelled control", label(node).isNotBlank())
+        }
+        // The Guide key closes it as well; Back in full screen closes the overlay, then leaves.
+        remote.press(Key.Guide)
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        remote.assertFocused("Das Erste")
+        openGuide()
+        remote.back()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+        assertEquals(1, player.opens.size)
+        idle(OVERLAY_MS)
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun theGuideHoldsAtASecondWidth() {
+        openTv()
+        openGuide()
+        compose.onNode(hasTestTag(LiveTvGuideKeys.GRID)).assertIsDisplayed()
+        compose.onNode(hasTestTag(LiveTvGuideKeys.row(9))).assertIsDisplayed()
+        remote.assertFocused("Tagesschau")
+        remote.assertEveryControlReachable(inGuide)
+        remote.back()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+    }
+
+    @Test
+    fun withoutProgrammeDataTheGuideSaysSoAndBackLeadsOut() {
+        programmes = emptyMap()
+        openTv()
+        remote.press(Key.Guide)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_noGuide))
+        remote.assertFocused(s(R.string.common_back))
+        remote.assertEveryControlReachable(inGuide)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+    }
+
+    private companion object {
+        const val FRAME = 100L
+
+        /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
+        const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
+    }
+}
+
+/** A logo that does not load leaves nothing on the screen, never a broken image. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LiveTvGuideLogoTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private data class Broken(val id: Long)
+
+    @Test
+    fun aLogoThatFailsDisappearsAndNoneDrawsNothing() {
+        val gate = CompletableDeferred<Unit>()
+        val loader = ImageLoader.Builder(compose.activity)
+            .components {
+                add(
+                    Fetcher.Factory<Broken> { _, _, _ ->
+                        Fetcher {
+                            gate.await()
+                            throw IOException("gone")
+                        }
+                    },
+                    Broken::class,
+                )
+            }
+            .build()
+        compose.setContent {
+            TvTheme {
+                CompositionLocalProvider(LocalTvImageLoader provides loader) {
+                    LiveLogo(Broken(7), TvDimens.Menu.IconBox)
+                    LiveLogo(null, TvDimens.Menu.IconBox)
+                }
+            }
+        }
+        // While it loads, one logo is there (the one without an address never is) …
+        assertEquals(1, compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().size)
+        gate.complete(Unit)
+        // … and when it fails, it is gone.
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+}
