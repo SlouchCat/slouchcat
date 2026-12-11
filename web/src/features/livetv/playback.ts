@@ -17,6 +17,10 @@ export const GIVE_UP_MS = 60_000;
 export const STEADY_MS = 10_000;
 /** «Sender wird geladen» after this long without a picture (11.5). */
 export const LOADING_HINT_MS = 1_000;
+/** How often a pause asks the engine whether its buffer is full (12.2). */
+export const FULL_CHECK_MS = 1_000;
+/** A hint of the pause («Weiter geht es live») stays this long, as the overlay (11.5). */
+export const PAUSE_NOTICE_MS = 4_000;
 
 export interface LivePlaybackState {
   /** The channel that plays or is being opened; null: nothing. */
@@ -28,7 +32,25 @@ export interface LivePlaybackState {
   error: LiveTvError | null;
   /** 409 `live_slots_busy`: the channels that run without a new slot, to watch along (11.5). */
   running: readonly LiveChannelRef[];
+  /** The viewer paused (12.1); the engine keeps loading until its buffer is full. */
+  paused: boolean;
+  /** The lag behind live before the current pause; with `pausedAt` the whole lag (lagOf). */
+  behindMs: number;
+  /** When the current pause began; null while not paused. */
+  pausedAt: number | null;
+  /** «Pause-Speicher voll»: loading stopped, the stored part plays, then live (12.2). */
+  bufferFull: boolean;
+  /** The hint after the jump to live at the end of the stored part. */
+  notice: 'toLive' | null;
 }
+
+/** Live, not paused: what every new request and every ended one starts from. */
+const atLive = {
+  paused: false,
+  behindMs: 0,
+  pausedAt: null,
+  bufferFull: false,
+} as const satisfies Partial<LivePlaybackState>;
 
 const idle: LivePlaybackState = {
   channelId: null,
@@ -36,7 +58,17 @@ const idle: LivePlaybackState = {
   loading: false,
   error: null,
   running: [],
+  ...atLive,
+  notice: null,
 };
+
+/** The lag behind live at `now` (shown as «−4:12», 11.5); 0 at live. */
+export function lagOf(state: LivePlaybackState, now: number): number {
+  return state.behindMs + (state.pausedAt === null ? 0 : Math.max(0, now - state.pausedAt));
+}
+
+/** Whether the picture stands behind live: paused, or resumed after a pause. */
+export const isBehind = (state: LivePlaybackState) => state.paused || state.behindMs > 0;
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -57,6 +89,10 @@ export class LivePlayback {
   private giveUpTimer: Timer | undefined;
   private steadyTimer: Timer | undefined;
   private hintTimer: Timer | undefined;
+  private fullTimer: ReturnType<typeof setInterval> | undefined;
+  private noticeTimer: Timer | undefined;
+  /** Loading stopped with a full buffer: when the stored part runs out, live follows. */
+  private loadingStopped = false;
 
   constructor(
     private readonly urlOf: (channelId: number) => string,
@@ -117,6 +153,56 @@ export class LivePlayback {
     this.start(channelId);
   }
 
+  /**
+   * Pauses the picture (12.1): the server knows nothing of it, the engine keeps loading into its
+   * buffer, and once that is full it stops loading, so the slot goes free (12.2).
+   */
+  pause(): void {
+    if (!this.engine || !this.open || !this.state.playing || this.state.paused) return;
+    this.engine.pause();
+    this.set({ ...this.state, paused: true, pausedAt: this.now(), notice: null });
+    this.fullTimer = setInterval(() => {
+      if (!this.engine?.bufferFull()) return;
+      this.stopFullCheck();
+      this.engine.stopLoading();
+      this.loadingStopped = true;
+      this.set({ ...this.state, bufferFull: true });
+    }, FULL_CHECK_MS);
+  }
+
+  /** Plays on where the picture stopped, behind live by the pause; no catching up. */
+  resume(): void {
+    const { paused, pausedAt } = this.state;
+    if (!paused || !this.engine) return;
+    this.stopFullCheck();
+    const behindMs = this.state.behindMs + (pausedAt === null ? 0 : this.now() - pausedAt);
+    this.set({ ...this.state, paused: false, pausedAt: null, behindMs });
+    this.engine.resume();
+  }
+
+  /** Space and the pause button: pause, or resume. */
+  togglePause(): void {
+    if (this.state.paused) this.resume();
+    else this.pause();
+  }
+
+  /** `l` and «Zu Live»: to the live edge in the live setting; with `notice` the hint says so. */
+  toLive(notice: LivePlaybackState['notice'] = null): void {
+    const { channelId } = this.state;
+    if (channelId === null || !this.engine || !this.open || !isBehind(this.state)) return;
+    this.stopFullCheck();
+    this.loadingStopped = false;
+    this.set({ ...this.state, ...atLive, notice });
+    this.engine.goLive(this.urlOf(channelId));
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = notice
+      ? setTimeout(() => {
+          this.noticeTimer = undefined;
+          this.set({ ...this.state, notice: null });
+        }, PAUSE_NOTICE_MS)
+      : undefined;
+  }
+
   /** Leaving the full screen ends the request. */
   stop(): void {
     this.reset();
@@ -141,9 +227,16 @@ export class LivePlayback {
     this.set({ ...this.state, playing: true, loading: false, error: null, running: [] });
   };
 
-  /** A dropout: the last picture stands, after a second the hint, the request stays open. */
+  /**
+   * A dropout: the last picture stands, after a second the hint, the request stays open. After a
+   * full buffer it is the end of the stored part: live follows with a hint (12.2).
+   */
   readonly onStall = (): void => {
     if (!this.open) return;
+    if (this.loadingStopped && !this.state.paused) {
+      this.toLive('toLive');
+      return;
+    }
     this.set({ ...this.state, playing: false });
     this.disturbed();
     this.armHint();
@@ -196,7 +289,8 @@ export class LivePlayback {
     const now = this.now();
     const since = this.disturbedSince ?? now;
     const wait = WAITS_MS[Math.min(this.retries, WAITS_MS.length - 1)] ?? 0;
-    this.set({ ...this.state, playing: false });
+    // A new request starts at live: what a pause stored is gone with the old one.
+    this.set({ ...this.state, ...atLive, playing: false });
     this.armHint();
     // No attempt at or after the mark: the message comes there.
     if (now + wait - since >= GIVE_UP_MS) return;
@@ -212,7 +306,7 @@ export class LivePlayback {
     this.wanted = false;
     for (const timer of [this.giveUpTimer, this.steadyTimer, this.hintTimer]) clearTimeout(timer);
     this.giveUpTimer = this.steadyTimer = this.hintTimer = undefined;
-    this.set({ ...this.state, playing: false, loading: false, error });
+    this.set({ ...this.state, ...atLive, playing: false, loading: false, error });
   }
 
   private armHint(): void {
@@ -225,9 +319,16 @@ export class LivePlayback {
     }, LOADING_HINT_MS);
   }
 
+  private stopFullCheck(): void {
+    clearInterval(this.fullTimer);
+    this.fullTimer = undefined;
+  }
+
   private endRequest(): void {
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
+    this.stopFullCheck();
+    this.loadingStopped = false;
     if (this.open) this.engine?.stop();
     this.open = false;
   }
@@ -235,8 +336,10 @@ export class LivePlayback {
   private reset(): void {
     this.endRequest();
     this.wanted = false;
-    for (const timer of [this.giveUpTimer, this.steadyTimer, this.hintTimer]) clearTimeout(timer);
-    this.giveUpTimer = this.steadyTimer = this.hintTimer = undefined;
+    for (const timer of [this.giveUpTimer, this.steadyTimer, this.hintTimer, this.noticeTimer]) {
+      clearTimeout(timer);
+    }
+    this.giveUpTimer = this.steadyTimer = this.hintTimer = this.noticeTimer = undefined;
     this.disturbedSince = null;
     this.retries = 0;
   }

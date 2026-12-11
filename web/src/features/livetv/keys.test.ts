@@ -20,12 +20,19 @@ describe('the keys of the full screen (11.5)', () => {
     ['GoBack', { kind: 'back' }],
     ['0', { kind: 'digit', digit: 0 }],
     ['7', { kind: 'digit', digit: 7 }],
+    [' ', { kind: 'pause' }],
+    ['MediaPlayPause', { kind: 'pause' }],
+    ['l', { kind: 'live' }],
+    ['MediaFastForward', { kind: 'live' }],
   ])('%s', (key, action) => {
     expect(press(key)).toEqual(action);
   });
 
   it('leaves other keys and every shortcut to the browser', () => {
     expect(press('x')).toBeNull();
+    // `g` is the guide of package 6 (W-8), not built yet.
+    expect(press('g')).toBeNull();
+    expect(press('l', { ctrlKey: true })).toBeNull();
     expect(press('constructor')).toBeNull();
     expect(press('ArrowUp', { altKey: true })).toBeNull();
     expect(press('5', { ctrlKey: true })).toBeNull();

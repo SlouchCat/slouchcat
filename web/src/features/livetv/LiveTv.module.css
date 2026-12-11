@@ -251,3 +251,23 @@
     transition: none;
   }
 }
+
+/* The lag behind live in place of «LIVE» (11.5, 12.1): «−4:12». */
+.lag {
+  align-self: center;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--sc-radius-sm);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Pausiert», «Pause-Speicher voll» and the hint of the jump to live (12.2). */
+.pauseState {
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+}
+
+.pauseState:empty {
+  display: none;
+}
