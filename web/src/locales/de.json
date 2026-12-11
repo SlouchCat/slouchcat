@@ -6972,16 +6972,17 @@
     },
     "tv": {
       "title": "Fernsehen",
-      "intro": "Quellen für Fernsehsender. Eine Quelle ist die Adresse eines MPEG-TS-Streams über HTTP oder HTTPS und bringt einen Sender. Der Server empfängt sie erst, wenn jemand schaut.",
+      "intro": "Quellen und Sender für Fernsehen. Eine Quelle ist ein einzelner Stream oder eine Senderliste. Der Server empfängt einen Sender erst, wenn jemand schaut.",
       "add": "Quelle hinzufügen",
       "list": "Quellen",
       "empty": "Noch keine Quelle.",
       "columns": {
         "name": "Name",
-        "origin": "Adresse",
         "state": "Zustand",
-        "problem": "Fehler",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "kind": "Art und Adresse",
+        "channels": "Sender",
+        "slots": "Empfangsplätze"
       },
       "states": {
         "idle": "Bereit",
@@ -7009,14 +7010,13 @@
         "account_expired": "Zugang abgelaufen",
         "conversion_failed": "Umwandlung fehlgeschlagen"
       },
-      "noProblem": "Keiner",
       "edit": "Bearbeiten",
       "editLabel": "{{name}} bearbeiten",
       "remove": {
         "action": "Entfernen",
         "label": "{{name}} entfernen",
         "title": "{{name}} entfernen?",
-        "body": "Der Sender dieser Quelle verschwindet für alle Profile. Wer ihn gerade schaut, wird getrennt.",
+        "body": "Die Sender dieser Quelle verschwinden für alle Profile. Wer einen davon gerade schaut, wird getrennt.",
         "confirm": "Entfernen",
         "done": "{{name}} ist entfernt."
       },
@@ -7026,11 +7026,31 @@
         "name": "Name",
         "nameHelp": "So heisst der Sender für alle Profile.",
         "address": "Adresse",
-        "addressHelp": "Adresse des Streams mit http oder https, auch mit Benutzer und Passwort. Sie wird verschlüsselt gespeichert und nie mehr angezeigt. Adressen im lokalen Netz sind nicht erlaubt.",
+        "addressHelp": "Ein Stream oder eine Senderliste (M3U) mit http oder https, auch mit Benutzer und Passwort. Die Adresse wird verschlüsselt gespeichert und nie mehr angezeigt. Adressen im lokalen Netz sind nicht erlaubt.",
         "addressEditHelp": "Leer lassen, um die gespeicherte Adresse zu behalten.",
         "create": "Hinzufügen",
         "save": "Speichern",
-        "saving": "Wird gespeichert …"
+        "saving": "Wird gespeichert …",
+        "addressOrFile": "Adresse oder Datei",
+        "fileOr": "oder",
+        "filePick": "Datei wählen …",
+        "filePickOther": "Andere Datei wählen …",
+        "fileRemove": "Datei entfernen",
+        "fileTooLarge": "Die Datei ist grösser als 50 MB.",
+        "groups": "Gruppen",
+        "groupsIn": "{{in}} von {{all}}",
+        "groupsLabel": "Gruppen, die hereinkommen",
+        "groupsHelp": "Sender abgewählter Gruppen kommen nicht herein, auch nicht bei späteren Abgleichen.",
+        "slotsSection": "Empfangsplätze",
+        "slots": "Plätze",
+        "slotsHelp": "So viele Verbindungen erlaubt der Anbieter gleichzeitig. Leer: die Vorgabe der Art, meist 1.",
+        "slotsRange": "Eine ganze Zahl von 1 bis 64.",
+        "lock": "Sperrzeit in Sekunden",
+        "lockHelp": "So lange wartet der Server nach dem Schliessen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst.",
+        "lockRange": "Eine ganze Zahl von 0 bis 30.",
+        "shares": "Teilt Plätze mit",
+        "sharesNone": "Eigene Plätze",
+        "sharesHelp": "Quellen mit demselben Zugang beim Anbieter zählen ihre Plätze gemeinsam. Gleichen Host und Benutzer erkennt der Server selbst."
       },
       "created": "{{name}} ist hinzugefügt.",
       "saved": "{{name}} ist gespeichert.",
@@ -7038,6 +7058,144 @@
         "invalid_address": "Das ist keine gültige Adresse.",
         "scheme_not_supported": "Nur Adressen mit http oder https sind möglich.",
         "local_not_allowed": "Adressen im lokalen Netz sind nicht erlaubt."
+      },
+      "tabs": {
+        "label": "Bereiche von Fernsehen",
+        "sources": "Quellen",
+        "channels": "Sender",
+        "settings": "Einstellungen"
+      },
+      "kinds": {
+        "stream": "Stream",
+        "multicast": "Multicast",
+        "list": "Senderliste",
+        "xtream": "Xtream-Zugang",
+        "guide": "Programmdaten"
+      },
+      "fromFile": "Aus einer Datei",
+      "slotsValue": "{{inUse}} von {{slots}} belegt",
+      "channels": {
+        "caption": "Sender",
+        "empty": "Noch kein Sender.",
+        "count_one": "{{count}} Sender",
+        "count_other": "{{count}} Sender",
+        "columns": {
+          "number": "Nummer",
+          "name": "Name",
+          "group": "Gruppe",
+          "source": "Quelle",
+          "select": "Auswahl",
+          "enabled": "Ein",
+          "keepWarm": "Bereithalten",
+          "actions": "Aktionen"
+        },
+        "states": {
+          "missing": "Fehlt in der Quelle",
+          "unplayable": "Nicht abspielbar"
+        },
+        "selectLabel": "{{name}} auswählen",
+        "enabledLabel": "{{name}} eingeschaltet",
+        "keepWarmLabel": "{{name}} bereithalten",
+        "editLabel": "{{name}} bearbeiten",
+        "search": "Suchen",
+        "searchHelp": "Im Namen, im eigenen Namen und in der Gruppe.",
+        "source": "Quelle",
+        "allSources": "Alle Quellen",
+        "show": "Zeigen",
+        "filters": {
+          "all": "Alle Sender",
+          "enabled": "Eingeschaltete",
+          "disabled": "Ausgeschaltete",
+          "missing": "Fehlen in der Quelle",
+          "unplayable": "Nicht abspielbar",
+          "keep_warm": "Bereitgehaltene"
+        },
+        "noMatch": "Kein Sender passt zur Suche.",
+        "selected_one": "{{count}} ausgewählt",
+        "selected_other": "{{count}} ausgewählt",
+        "selectAll": "Alle auswählen",
+        "selectNone": "Auswahl aufheben",
+        "bulk": {
+          "on": "Einschalten",
+          "off": "Ausschalten",
+          "warmOn": "Bereithalten",
+          "warmOff": "Nicht bereithalten"
+        },
+        "bulkDone_one": "{{count}} Sender geändert.",
+        "bulkDone_other": "{{count}} Sender geändert.",
+        "switchedOn": "{{name}} ist eingeschaltet.",
+        "switchedOff": "{{name}} ist ausgeschaltet.",
+        "warmOn": "{{name}} wird bereitgehalten.",
+        "warmOff": "{{name}} wird nicht mehr bereitgehalten.",
+        "dialog": {
+          "title": "{{name}} bearbeiten",
+          "name": "Eigener Name",
+          "nameHelp": "Leer: der Name aus der Quelle, «{{name}}».",
+          "number": "Nummer",
+          "numberHelp": "Jede Nummer gibt es nur einmal; die Senderliste der Zuschauer folgt ihr.",
+          "numberRange": "Eine ganze Zahl von 1 bis 99999.",
+          "group": "Gruppe",
+          "groupHelp": "Leer: keine Gruppe. Zuschauer wählen Sender nach Gruppe."
+        },
+        "errors": {
+          "number_taken": "Diese Nummer hat schon ein anderer Sender.",
+          "keep_warm_exceeds_slots": "Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen."
+        }
+      },
+      "settings": {
+        "warmCard": "Empfang ohne Zuschauer",
+        "linger": "Nachlauf in Sekunden",
+        "maxWarm": "Sender ohne Zuschauer, höchstens",
+        "lingerHelp": "So lange bleibt ein Sender empfangen, nachdem der letzte Zuschauer gegangen ist; wer zurückschaltet, hat sofort Bild. 0 bis 300 Sekunden, Vorgabe 60.",
+        "lingerRange": "Eine ganze Zahl von 0 bis 300.",
+        "maxWarmHelp": "Bereitgehaltene Sender und Sender im Nachlauf zählen zusammen. Braucht ein Zuschauer einen Empfangsplatz, weichen sie. Vorgabe 8.",
+        "maxWarmRange": "Eine ganze Zahl von 0 bis 64.",
+        "saved": "Die Einstellungen sind gespeichert."
+      },
+      "verdict": {
+        "checking": "Wird geprüft …",
+        "stream": "Erkannt: ein einzelner Stream (MPEG-TS) mit einem Sender.",
+        "hls": "Erkannt: ein HLS-Stream mit einem Sender.",
+        "multicast": "Erkannt: ein Multicast-Stream mit einem Sender.",
+        "list_one": "Erkannt: eine Senderliste mit {{count}} Sender.",
+        "list_other": "Erkannt: eine Senderliste mit {{count}} Sendern.",
+        "listWithGroups_one": "Erkannt: eine Senderliste mit {{count}} Sender in {{groups}}.",
+        "listWithGroups_other": "Erkannt: eine Senderliste mit {{count}} Sendern in {{groups}}.",
+        "groups_one": "{{count}} Gruppe",
+        "groups_other": "{{count}} Gruppen",
+        "xtream": "Erkannt: ein Xtream-Zugang für {{username}}.",
+        "guide": "Erkannt: Programmdaten (XMLTV).",
+        "file": "{{name}} ({{size}}): Der Server liest die Datei beim Hinzufügen als Senderliste.",
+        "failed": "Prüfung fehlgeschlagen: Der Server konnte die Adresse nicht prüfen.",
+        "unreachable": "Nicht erreichbar: Der Server bekommt keine Verbindung zu dieser Adresse.",
+        "timeout": "Zeitüberschreitung: Die Adresse antwortet nicht rechtzeitig.",
+        "not_tv_data": "Keine Fernsehdaten: Hier liegt weder ein Stream noch eine Senderliste.",
+        "html_page": "Eine Webseite: Die Adresse liefert eine Web- oder Fehlerseite statt Fernsehdaten.",
+        "rtsp_not_supported": "Nicht unterstützt: RTSP, RTMP und MMS kann Slouchcat nicht empfangen.",
+        "encrypted_hls": "Verschlüsselt: Slouchcat entschlüsselt keine Streams.",
+        "separate_audio": "Nicht unterstützt: Dieser HLS-Stream hat eine getrennte Tonspur.",
+        "local_not_allowed": "Im lokalen Netz: Adressen im lokalen Netz sind nicht erlaubt.",
+        "login_failed": "Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.",
+        "account_expired": "Abgelaufen: Der Zugang beim Anbieter ist abgelaufen.",
+        "live_slots_busy": "Alle Empfangsplätze belegt: Die Adresse lässt sich prüfen, sobald ein Platz frei ist.",
+        "sandbox": "Testbetrieb: Hier prüft der Server keine Adressen.",
+        "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder."
+      },
+      "sync": {
+        "refresh": "Aktualisieren",
+        "refreshLabel": "{{name}} aktualisieren",
+        "file": "Neue Datei",
+        "fileLabel": "Neue Datei für {{name}}",
+        "done": "{{name}} ist abgeglichen: {{added}} neu, {{changed}} geändert, {{missing}} fehlen in der Quelle.",
+        "refusedTitle": "Abgleich von {{name}} verworfen",
+        "refused": {
+          "empty": "Die Antwort war leer.",
+          "not_a_list": "Die Antwort war keine Senderliste.",
+          "truncated": "Die Liste endet mitten in einem Eintrag.",
+          "shrunk": "Die neue Liste hat weniger als die Hälfte der bisherigen Sender."
+        },
+        "refusedKept": "Der alte Stand bleibt.",
+        "force": "Trotzdem übernehmen"
       }
     }
   },

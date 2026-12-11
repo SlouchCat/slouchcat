@@ -6972,16 +6972,17 @@
     },
     "tv": {
       "title": "TV",
-      "intro": "Sources of TV channels. A source is the address of an MPEG-TS stream over HTTP or HTTPS and brings one channel. The server receives it only while someone watches.",
+      "intro": "Sources and channels of TV. A source is a single stream or a channel list. The server receives a channel only while someone watches.",
       "add": "Add source",
       "list": "Sources",
       "empty": "No source yet.",
       "columns": {
         "name": "Name",
-        "origin": "Address",
         "state": "State",
-        "problem": "Error",
-        "actions": "Actions"
+        "actions": "Actions",
+        "kind": "Kind and address",
+        "channels": "Channels",
+        "slots": "Reception slots"
       },
       "states": {
         "idle": "Ready",
@@ -7009,14 +7010,13 @@
         "account_expired": "Access expired",
         "conversion_failed": "Conversion failed"
       },
-      "noProblem": "None",
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
       "remove": {
         "action": "Remove",
         "label": "Remove {{name}}",
         "title": "Remove {{name}}?",
-        "body": "The channel of this source disappears for every profile. Whoever watches it right now is disconnected.",
+        "body": "The channels of this source disappear for every profile. Whoever watches one of them right now is disconnected.",
         "confirm": "Remove",
         "done": "{{name}} is removed."
       },
@@ -7026,11 +7026,31 @@
         "name": "Name",
         "nameHelp": "The name of the channel for every profile.",
         "address": "Address",
-        "addressHelp": "Address of the stream with http or https, also with user and password. It is stored encrypted and never shown again. Addresses in the local network are not allowed.",
+        "addressHelp": "A stream or a channel list (M3U) with http or https, also with user and password. The address is stored encrypted and never shown again. Addresses in the local network are not allowed.",
         "addressEditHelp": "Leave empty to keep the stored address.",
         "create": "Add",
         "save": "Save",
-        "saving": "Saving …"
+        "saving": "Saving …",
+        "addressOrFile": "Address or file",
+        "fileOr": "or",
+        "filePick": "Choose file …",
+        "filePickOther": "Choose another file …",
+        "fileRemove": "Remove file",
+        "fileTooLarge": "The file is larger than 50 MB.",
+        "groups": "Groups",
+        "groupsIn": "{{in}} of {{all}}",
+        "groupsLabel": "Groups that come in",
+        "groupsHelp": "Channels of groups left out do not come in, also not with later syncs.",
+        "slotsSection": "Reception slots",
+        "slots": "Slots",
+        "slotsHelp": "As many connections as the provider allows at the same time. Empty: the default of the kind, mostly 1.",
+        "slotsRange": "A whole number from 1 to 64.",
+        "lock": "Lock time in seconds",
+        "lockHelp": "How long the server waits after closing a connection before it opens a new one. Empty or 0: the server learns it by itself.",
+        "lockRange": "A whole number from 0 to 30.",
+        "shares": "Shares slots with",
+        "sharesNone": "Own slots",
+        "sharesHelp": "Sources with the same login at the provider count their slots together. The server recognises the same host and user by itself."
       },
       "created": "{{name}} is added.",
       "saved": "{{name}} is saved.",
@@ -7038,6 +7058,144 @@
         "invalid_address": "This is no valid address.",
         "scheme_not_supported": "Only addresses with http or https are possible.",
         "local_not_allowed": "Addresses in the local network are not allowed."
+      },
+      "tabs": {
+        "label": "Parts of TV",
+        "sources": "Sources",
+        "channels": "Channels",
+        "settings": "Settings"
+      },
+      "kinds": {
+        "stream": "Stream",
+        "multicast": "Multicast",
+        "list": "Channel list",
+        "xtream": "Xtream login",
+        "guide": "Programme data"
+      },
+      "fromFile": "From a file",
+      "slotsValue": "{{inUse}} of {{slots}} in use",
+      "channels": {
+        "caption": "Channels",
+        "empty": "No channel yet.",
+        "count_one": "{{count}} channel",
+        "count_other": "{{count}} channels",
+        "columns": {
+          "number": "Number",
+          "name": "Name",
+          "group": "Group",
+          "source": "Source",
+          "select": "Selection",
+          "enabled": "On",
+          "keepWarm": "Keep warm",
+          "actions": "Actions"
+        },
+        "states": {
+          "missing": "Missing in the source",
+          "unplayable": "Cannot play"
+        },
+        "selectLabel": "Select {{name}}",
+        "enabledLabel": "{{name}} switched on",
+        "keepWarmLabel": "Keep {{name}} warm",
+        "editLabel": "Edit {{name}}",
+        "search": "Search",
+        "searchHelp": "In the name, the own name and the group.",
+        "source": "Source",
+        "allSources": "All sources",
+        "show": "Show",
+        "filters": {
+          "all": "All channels",
+          "enabled": "Switched on",
+          "disabled": "Switched off",
+          "missing": "Missing in the source",
+          "unplayable": "Cannot play",
+          "keep_warm": "Kept warm"
+        },
+        "noMatch": "No channel matches the search.",
+        "selected_one": "{{count}} selected",
+        "selected_other": "{{count}} selected",
+        "selectAll": "Select all",
+        "selectNone": "Clear selection",
+        "bulk": {
+          "on": "Switch on",
+          "off": "Switch off",
+          "warmOn": "Keep warm",
+          "warmOff": "Do not keep warm"
+        },
+        "bulkDone_one": "{{count}} channel changed.",
+        "bulkDone_other": "{{count}} channels changed.",
+        "switchedOn": "{{name}} is switched on.",
+        "switchedOff": "{{name}} is switched off.",
+        "warmOn": "{{name}} is kept warm.",
+        "warmOff": "{{name}} is no longer kept warm.",
+        "dialog": {
+          "title": "Edit {{name}}",
+          "name": "Own name",
+          "nameHelp": "Empty: the name from the source, “{{name}}”.",
+          "number": "Number",
+          "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
+          "numberRange": "A whole number from 1 to 99999.",
+          "group": "Group",
+          "groupHelp": "Empty: no group. Viewers choose channels by group."
+        },
+        "errors": {
+          "number_taken": "Another channel has this number already.",
+          "keep_warm_exceeds_slots": "A login can keep only as many channels warm as it has reception slots, less one."
+        }
+      },
+      "settings": {
+        "warmCard": "Reception without viewers",
+        "linger": "Run-on in seconds",
+        "maxWarm": "Channels without viewers, at most",
+        "lingerHelp": "How long a channel stays received after its last viewer left; whoever switches back has a picture at once. 0 to 300 seconds, default 60.",
+        "lingerRange": "A whole number from 0 to 300.",
+        "maxWarmHelp": "Channels kept warm and channels in their run-on count together. They give way when a viewer needs a reception slot. Default 8.",
+        "maxWarmRange": "A whole number from 0 to 64.",
+        "saved": "The settings are saved."
+      },
+      "verdict": {
+        "checking": "Checking …",
+        "stream": "Recognised: a single stream (MPEG-TS) with one channel.",
+        "hls": "Recognised: an HLS stream with one channel.",
+        "multicast": "Recognised: a multicast stream with one channel.",
+        "list_one": "Recognised: a channel list with {{count}} channel.",
+        "list_other": "Recognised: a channel list with {{count}} channels.",
+        "listWithGroups_one": "Recognised: a channel list with {{count}} channel in {{groups}}.",
+        "listWithGroups_other": "Recognised: a channel list with {{count}} channels in {{groups}}.",
+        "groups_one": "{{count}} group",
+        "groups_other": "{{count}} groups",
+        "xtream": "Recognised: an Xtream login for {{username}}.",
+        "guide": "Recognised: programme data (XMLTV).",
+        "file": "{{name}} ({{size}}): the server reads the file as a channel list when it is added.",
+        "failed": "Check failed: the server could not check the address.",
+        "unreachable": "Unreachable: the server gets no connection to this address.",
+        "timeout": "Timeout: the address does not answer in time.",
+        "not_tv_data": "No TV data: there is neither a stream nor a channel list here.",
+        "html_page": "A web page: the address delivers a web or error page instead of TV data.",
+        "rtsp_not_supported": "Not supported: Slouchcat cannot receive RTSP, RTMP and MMS.",
+        "encrypted_hls": "Encrypted: Slouchcat does not decrypt streams.",
+        "separate_audio": "Not supported: this HLS stream has a separate audio track.",
+        "local_not_allowed": "In the local network: addresses in the local network are not allowed.",
+        "login_failed": "Login failed: the provider refuses user or password.",
+        "account_expired": "Expired: the login at the provider has expired.",
+        "live_slots_busy": "All reception slots in use: the address can be checked once a slot is free.",
+        "sandbox": "Sandbox mode: the server checks no addresses here.",
+        "live_too_many_requests": "Too many checks: it works again within a minute."
+      },
+      "sync": {
+        "refresh": "Refresh",
+        "refreshLabel": "Refresh {{name}}",
+        "file": "New file",
+        "fileLabel": "New file for {{name}}",
+        "done": "{{name}} is synced: {{added}} new, {{changed}} changed, {{missing}} missing in the source.",
+        "refusedTitle": "Sync of {{name}} refused",
+        "refused": {
+          "empty": "The answer was empty.",
+          "not_a_list": "The answer was no channel list.",
+          "truncated": "The list ends in the middle of an entry.",
+          "shrunk": "The new list has less than half of the channels so far."
+        },
+        "refusedKept": "The old state stays.",
+        "force": "Take it anyway"
       }
     }
   },

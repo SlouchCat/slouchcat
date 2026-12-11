@@ -1,14 +1,22 @@
-import type { components } from '@slouchcat/api-client';
+import type { components, paths } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
 import { api, request } from '@/api/client';
 
-// The TV sources of the administration (concept 31 package 1, contract 1.58.0): a source is one
-// address of an MPEG-TS stream and brings one channel. The address never comes back; the list
+// The TV administration (concept 31, 11.6; contract 1.59.0): the sources with their reception
+// slots, the channels of every source, the settings. An address never comes back; a source
 // carries its origin, the runtime state and, while disturbed, the problem class.
 
 export type LiveSource = components['schemas']['LiveSource'];
 export type LiveSourceCreate = components['schemas']['LiveSourceCreate'];
 export type LiveSourceUpdate = components['schemas']['LiveSourceUpdate'];
+export type LiveAdminChannel = components['schemas']['LiveAdminChannel'];
+export type LiveSettings = components['schemas']['LiveSettings'];
+
+/** The narrowing of `listLiveAdminChannels`: source, search text, filter. */
+export type LiveChannelFilter = NonNullable<
+  paths['/admin/live/channels']['get']['parameters']['query']
+>;
+export type LiveChannelFilterKind = NonNullable<LiveChannelFilter['filter']>;
 
 export const liveTvKeys = { all: ['admin', 'live'] as const };
 
@@ -16,6 +24,22 @@ export const liveSourcesQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'sources'],
   queryFn: ({ signal }): Promise<LiveSource[]> =>
     request(api.GET('/admin/live/sources', { signal })).then((list) => list.sources),
+});
+
+/** Every channel of the filter, ordered by number (the server sorts). */
+export const liveChannelsQuery = (filter: LiveChannelFilter) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'channels', filter],
+    queryFn: ({ signal }): Promise<LiveAdminChannel[]> =>
+      request(api.GET('/admin/live/channels', { params: { query: filter }, signal })).then(
+        (list) => list.channels,
+      ),
+  });
+
+export const liveSettingsQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'settings'],
+  queryFn: ({ signal }): Promise<LiveSettings> =>
+    request(api.GET('/admin/live/settings', { signal })),
 });
 
 export const createLiveSource = (body: LiveSourceCreate): Promise<LiveSource> =>
@@ -26,3 +50,74 @@ export const updateLiveSource = (sourceId: number, body: LiveSourceUpdate): Prom
 
 export const deleteLiveSource = (sourceId: number) =>
   request(api.DELETE('/admin/live/sources/{sourceId}', { params: { path: { sourceId } } }));
+
+export type LiveProbe = components['schemas']['LiveProbe'];
+export type LiveSyncResult = components['schemas']['LiveSyncResult'];
+
+/**
+ * What an address is (9.1), without storing it. The address goes in the body only, never into a
+ * URL or a query key.
+ */
+export const probeLiveSource = (address: string, signal?: AbortSignal): Promise<LiveProbe> =>
+  request(api.POST('/admin/live/sources/probe', { body: { address }, signal }));
+
+// openapi-fetch sends a FormData as it is (with the CSRF header of every call); its type knows the
+// parts only as strings.
+type FileUpload = components['schemas']['LiveSourceFileUpload'];
+type FileUpdate = components['schemas']['LiveSourceFileUpdate'];
+
+/** A list from an uploaded M3U file (B.19): no address, no sync. */
+export const createLiveSourceFile = (name: string, file: File): Promise<LiveSource> => {
+  const form = new FormData();
+  form.append('name', name);
+  form.append('file', file);
+  return request(api.POST('/admin/live/sources/file', { body: form as unknown as FileUpload }));
+};
+
+/** A new version of a list from a file; `force` takes it although the protection rule refuses it. */
+export const updateLiveSourceFile = (
+  sourceId: number,
+  file: File,
+  force: boolean,
+): Promise<LiveSyncResult> => {
+  const form = new FormData();
+  if (force) form.append('force', 'true');
+  form.append('file', file);
+  return request(
+    api.PUT('/admin/live/sources/{sourceId}/file', {
+      params: { path: { sourceId } },
+      body: form as unknown as FileUpdate,
+    }),
+  );
+};
+
+/** Syncs a list by its address by hand (9.3); `force` is «Trotzdem übernehmen». */
+export const refreshLiveSource = (sourceId: number, force: boolean): Promise<LiveSyncResult> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/refresh', {
+      params: { path: { sourceId } },
+      body: force ? { force } : {},
+    }),
+  );
+
+export type LiveChannelUpdate = components['schemas']['LiveChannelUpdate'];
+export type LiveSettingsUpdate = components['schemas']['LiveSettingsUpdate'];
+
+/** Changes one channel; absent fields keep their value (9.3, 11.6). */
+export const updateLiveChannel = (
+  channelId: number,
+  body: LiveChannelUpdate,
+): Promise<LiveAdminChannel> =>
+  request(api.PATCH('/admin/live/channels/{channelId}', { params: { path: { channelId } }, body }));
+
+/** Switches several channels on or off, or keeps them warm, at once. */
+export const updateLiveChannels = (
+  ids: number[],
+  change: { enabled: boolean } | { keepWarm: boolean },
+): Promise<number> =>
+  request(api.PATCH('/admin/live/channels', { body: { ids, ...change } })).then(
+    (result) => result.updated,
+  );
+
+export const updateLiveSettings = (body: LiveSettingsUpdate): Promise<LiveSettings> =>
+  request(api.PATCH('/admin/live/settings', { body }));

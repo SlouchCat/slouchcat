@@ -1,0 +1,283 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { problemMessage } from '@/api/errors';
+import { Chip, Notice, Skeleton, Text } from '@/ui';
+import {
+  AriaButton,
+  ConfirmDialog,
+  DataTable,
+  afterDialogsClosed,
+  afterRender,
+  focusTitleIfLost,
+  type DataColumn,
+  type StatusMessage,
+} from '@/ui/aria';
+import styles from './LiveTv.module.css';
+import {
+  deleteLiveSource,
+  liveSourcesQuery,
+  liveTvKeys,
+  refreshLiveSource,
+  updateLiveSourceFile,
+  type LiveSource,
+  type LiveSyncResult,
+} from './queries';
+import { errorVerdict, syncMessage } from './verdict';
+
+/** A sync by hand: by the address of a list, or by a new file of a list from a file. */
+interface Sync {
+  source: LiveSource;
+  file?: File;
+  force: boolean;
+}
+
+/** A list from a file: no address, so no sync by hand, only a new file (B.19). */
+const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
+
+/** The chip of a source's runtime state. */
+const stateTone = {
+  idle: 'outline',
+  receiving: 'success',
+  recovering: 'warning',
+  disturbed: 'danger',
+} as const satisfies Record<LiveSource['state'], string>;
+
+interface SourcesTabProps {
+  /** The page's h1: it takes the focus when its control went (a removed row, ALL-2). */
+  titleRef: RefObject<HTMLHeadingElement | null>;
+  /** Opens the dialog of a source. */
+  onEdit: (source: LiveSource) => void;
+  /** The page's status line. */
+  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
+}
+
+/**
+ * «Quellen» (concept 31, 11.6): every source as a row with its kind, origin (never the address),
+ * channels, reception slots («1 von 2 belegt», 5.6) and state with the problem class; per row
+ * «Aktualisieren» for a list by address or «Neue Datei» for a list from a file (9.3), then
+ * «Bearbeiten» and «Entfernen», which asks first. A sync the protection rule refuses keeps the old
+ * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04).
+ */
+export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const sources = useQuery(liveSourcesQuery);
+  const [removing, setRemoving] = useState<LiveSource | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [fileFor, setFileFor] = useState<LiveSource | null>(null);
+  // The refused sync, kept for «Trotzdem übernehmen» (with its file, for a list from a file).
+  const [refused, setRefused] = useState<{
+    sync: Sync;
+    reason: NonNullable<LiveSyncResult['refused']>;
+  } | null>(null);
+  const sync = useMutation({
+    mutationFn: ({ source, file, force }: Sync): Promise<LiveSyncResult> =>
+      file ? updateLiveSourceFile(source.id, file, force) : refreshLiveSource(source.id, force),
+    onSuccess: async (result, request) => {
+      if (result.refused) {
+        setRefused({ sync: request, reason: result.refused });
+        onMessage(null);
+      } else {
+        setRefused(null);
+        onMessage(syncMessage(t, request.source.name, result));
+      }
+      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      // «Trotzdem übernehmen» goes with its notice.
+      await afterRender();
+      focusTitleIfLost(titleRef);
+    },
+  });
+  const syncFailure = sync.error
+    ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
+    : null;
+
+  const remove = useMutation({
+    mutationFn: (source: LiveSource) => deleteLiveSource(source.id),
+    onSuccess: async (_data, source) => {
+      onMessage(t('admin.tv.remove.done', { name: source.name }));
+      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await afterDialogsClosed();
+      focusTitleIfLost(titleRef);
+    },
+  });
+
+  const columns: DataColumn<LiveSource>[] = [
+    {
+      key: 'name',
+      header: t('admin.tv.columns.name'),
+      rowHeader: true,
+      cell: (source) => source.name,
+    },
+    {
+      // The kind and, below it, where the source comes from (origin only, never the address).
+      key: 'kind',
+      width: '24%',
+      header: t('admin.tv.columns.kind'),
+      cell: (source) => (
+        <span className={styles.kindCell}>
+          <span>{t(`admin.tv.kinds.${source.kind}`)}</span>
+          {source.origin ? (
+            <span className={styles.origin}>{source.origin}</span>
+          ) : (
+            <span className={styles.problem}>{t('admin.tv.fromFile')}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'channels',
+      width: '5rem',
+      header: t('admin.tv.columns.channels'),
+      align: 'end',
+      cell: (source) => source.channelCount,
+    },
+    {
+      key: 'slots',
+      width: '8rem',
+      header: t('admin.tv.columns.slots'),
+      cell: (source) =>
+        source.kind === 'guide'
+          ? '–'
+          : t('admin.tv.slotsValue', { inUse: source.slotsInUse, slots: source.slots }),
+    },
+    {
+      key: 'state',
+      width: '10rem',
+      header: t('admin.tv.columns.state'),
+      cell: (source) => (
+        <span className={styles.state}>
+          <Chip tone={stateTone[source.state]}>{t(`admin.tv.states.${source.state}`)}</Chip>
+          {source.problem && (
+            <span className={styles.problem}>{t(`admin.tv.problems.${source.problem}`)}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      width: '12rem',
+      header: t('admin.tv.columns.actions'),
+      hideHeader: true,
+      align: 'end',
+      cell: (source) => (
+        <span className={styles.actions}>
+          {source.kind === 'list' &&
+            (isFileList(source) ? (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                aria-label={t('admin.tv.sync.fileLabel', { name: source.name })}
+                isPending={sync.isPending && sync.variables.source.id === source.id}
+                onPress={() => {
+                  setFileFor(source);
+                  fileInput.current?.click();
+                }}
+              >
+                {t('admin.tv.sync.file')}
+              </AriaButton>
+            ) : (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                aria-label={t('admin.tv.sync.refreshLabel', { name: source.name })}
+                isPending={sync.isPending && sync.variables.source.id === source.id}
+                onPress={() => sync.mutate({ source, force: false })}
+              >
+                {t('admin.tv.sync.refresh')}
+              </AriaButton>
+            ))}
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.editLabel', { name: source.name })}
+            onPress={() => onEdit(source)}
+          >
+            {t('admin.tv.edit')}
+          </AriaButton>
+          <AriaButton
+            variant="dangerQuiet"
+            size="sm"
+            aria-label={t('admin.tv.remove.label', { name: source.name })}
+            onPress={() => {
+              setRemoving(source);
+              setConfirmOpen(true);
+            }}
+          >
+            {t('admin.tv.remove.action')}
+          </AriaButton>
+        </span>
+      ),
+    },
+  ];
+
+  const list = sources.data ?? [];
+
+  return (
+    <div className={styles.tab}>
+      {remove.error && <Notice tone="danger">{problemMessage(t, remove.error)}</Notice>}
+      {syncFailure && <Notice tone="danger">{syncFailure}</Notice>}
+      {refused && (
+        <Notice
+          tone="warning"
+          title={t('admin.tv.sync.refusedTitle', { name: refused.sync.source.name })}
+          actions={
+            <AriaButton
+              size="sm"
+              isPending={sync.isPending}
+              onPress={() => sync.mutate({ ...refused.sync, force: true })}
+            >
+              {t('admin.tv.sync.force')}
+            </AriaButton>
+          }
+        >
+          {`${t(`admin.tv.sync.refused.${refused.reason}`)} ${t('admin.tv.sync.refusedKept')}`}
+        </Notice>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".m3u,.m3u8,.txt,.gz,audio/x-mpegurl,application/vnd.apple.mpegurl"
+        hidden
+        aria-label={t('admin.tv.sync.file')}
+        onChange={(event) => {
+          const picked = event.currentTarget.files?.[0];
+          // The same file again is a new choice.
+          event.currentTarget.value = '';
+          if (picked && fileFor) sync.mutate({ source: fileFor, file: picked, force: false });
+        }}
+      />
+      {sources.isError && <Notice tone="danger" title={problemMessage(t, sources.error)} />}
+      {sources.isPending ? (
+        <Skeleton shape="block" />
+      ) : list.length === 0 ? (
+        !sources.isError && <Text tone="secondary">{t('admin.tv.empty')}</Text>
+      ) : (
+        <DataTable
+          caption={t('admin.tv.list')}
+          columns={columns}
+          rows={list}
+          rowKey={(source) => String(source.id)}
+          layout="fixed"
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          isOpen={confirmOpen}
+          onOpenChange={(open) => {
+            setConfirmOpen(open);
+            if (!open) void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+          }}
+          title={t('admin.tv.remove.title', { name: removing.name })}
+          body={t('admin.tv.remove.body')}
+          confirmLabel={t('admin.tv.remove.confirm')}
+          cancelLabel={t('common.cancel')}
+          tone="danger"
+          onConfirm={() => remove.mutate(removing)}
+        />
+      )}
+    </div>
+  );
+}
