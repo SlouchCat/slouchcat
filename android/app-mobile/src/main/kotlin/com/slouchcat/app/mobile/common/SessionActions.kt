@@ -103,7 +103,12 @@ class ShellNotices {
     private val _pending = MutableStateFlow<Int?>(null)
     val pending: StateFlow<Int?> = _pending.asStateFlow()
 
-    fun show(@StringRes text: Int) {
+    /** Format arguments of the pending text (a name in «{{name}}»); read together with [pending]. */
+    @Volatile var arguments: List<Any> = emptyList()
+        private set
+
+    fun show(@StringRes text: Int, vararg args: Any) {
+        arguments = args.toList()
         _pending.value = text
     }
 

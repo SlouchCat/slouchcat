@@ -102,7 +102,7 @@ sealed interface LiveTvGroup {
 /** A message of the page that shows once (a snackbar). */
 sealed interface LiveTvMessage {
     /** The server did not take a star: it is back as it was ([offline]: no connection). */
-    data class FavoriteFailed(val offline: Boolean) : LiveTvMessage
+    data class FavoriteFailed(val name: String) : LiveTvMessage
 }
 
 /** What [LiveTvScreen] draws. */
@@ -268,7 +268,9 @@ class LiveTvViewModel(
     fun toggleFavorite(channelId: Long) {
         val ready = withStars(list.value, starring.value) as? ChannelList.Ready ?: return
         if (channelId in starring.value) return
-        val on = !(ready.channels.firstOrNull { it.id == channelId } ?: return).favorite
+        val channel = ready.channels.firstOrNull { it.id == channelId } ?: return
+        val name = channel.name
+        val on = !channel.favorite
         starring.update { it + (channelId to on) }
         ring()
         viewModelScope.launch {
@@ -278,7 +280,7 @@ class LiveTvViewModel(
             }
             starring.update { it - channelId }
             ring()
-            if (answer !is ApiResult.Ok) notes.send(LiveTvMessage.FavoriteFailed(offline = answer == ApiResult.Offline))
+            if (answer !is ApiResult.Ok) notes.send(LiveTvMessage.FavoriteFailed(name))
         }
     }
 

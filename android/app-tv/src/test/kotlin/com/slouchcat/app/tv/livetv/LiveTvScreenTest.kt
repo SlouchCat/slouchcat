@@ -238,7 +238,7 @@ class LiveTvScreenTest {
         channels = list()
         open()
         openTv()
-        pages.waitFor(s(R.string.liveTv_noChannel))
+        pages.waitFor(s(R.string.liveTv_noChannelHere))
         assertTrue(player.opens.isEmpty())
     }
 

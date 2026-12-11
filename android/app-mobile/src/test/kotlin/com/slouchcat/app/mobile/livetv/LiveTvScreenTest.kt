@@ -251,7 +251,7 @@ class LiveTvScreenTest {
 
     /** No channel listed although the profile may watch (away from home only «Nur im Heimnetz» channels): one sentence, the way back. */
     private fun noChannel() {
-        states(ChannelList.NoChannel, R.string.liveTv_noChannel, retry = false)
+        states(ChannelList.NoChannel, R.string.liveTv_noChannelHere, retry = false)
         compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
         assertEquals(listOf("back"), events.calls)
     }
