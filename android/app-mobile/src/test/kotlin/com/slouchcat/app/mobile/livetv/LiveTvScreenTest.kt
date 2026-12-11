@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -22,6 +23,7 @@ import com.slouchcat.app.mobile.testing.reveal
 import androidx.compose.ui.test.onFirst
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveGuideData
 import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.player.LivePauseInfo
@@ -38,6 +40,7 @@ import org.robolectric.shadows.ShadowLooper
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
 /**
  * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; rule 8): hochkant the picture above the
@@ -473,6 +476,31 @@ class LiveTvScreenTest {
         assertTrue(!exists(LiveTvKeys.PANEL))
         assertTrue(!exists(LiveTvGuideKeys.GUIDE))
         assertEquals(listOf("guide", "close", "watch:5"), events.calls)
+    }
+
+    /** 21.6: «Tonspur» only with two tracks or more; the sheet of the player names them and a choice closes it. */
+    private fun audio() {
+        show(readyUi().copy(audio = listOf(LiveAudioTrack("de", null, 2, selected = true), LiveAudioTrack("en", "Original", 6))))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_audioTrack)).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText(Locale.GERMAN.getDisplayLanguage(Locale.ENGLISH))).assertIsSelected()
+        compose.onNode(hasText(Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH))).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("audio:1"), events.calls)
+        assertTrue(none(Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theSoundTrackChoicePhone() = audio()
+
+    @Test @Config(qualifiers = TABLET)
+    fun theSoundTrackChoiceTablet() = audio()
+
+    @Test @Config(qualifiers = PHONE)
+    fun oneSoundTrackOffersNoChoice() {
+        show(readyUi().copy(audio = listOf(LiveAudioTrack("de", null, 2, selected = true))))
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_audioTrack))).fetchSemanticsNodes().isEmpty())
     }
 
     private companion object {

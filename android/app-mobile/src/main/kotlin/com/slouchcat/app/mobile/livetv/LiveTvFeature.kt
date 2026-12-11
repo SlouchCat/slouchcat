@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -46,8 +47,10 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.ApiLiveFavorites
 import com.slouchcat.core.player.ApiLiveGuide
 import com.slouchcat.core.player.DeviceFactsReader
+import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.DeviceType
 import com.slouchcat.core.player.LiveTvCodecs
@@ -77,7 +80,8 @@ import kotlin.coroutines.CoroutineContext
  * abspielbar»). Leaving the screen ends the request (20.1, 12.2); the return starts the channel
  * again. Now and next, logos and the programme guide (package 6): the times show on the device's
  * clock ([wallClock], [zone]), now and next follow the programme boundaries on the same clock, the
- * logos come through the app's image loader. [player], [channels], [codecs], [last], [allowed],
+ * logos come through the app's image loader. Package 8: the star of a channel ([favorites]; a
+ * refusal shows as a snackbar) and the sound tracks of the stream. [player], [channels], [codecs], [last], [allowed],
  * [guide]: tests bring fakes; [codecs] runs in [background].
  */
 class LiveTvFeature(
@@ -90,6 +94,7 @@ class LiveTvFeature(
     private val guide: (AppGraph) -> LiveGuideSource = { graph -> ApiLiveGuide(graph.api, graph.http) { graph.session.server } },
     private val wallClock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val favorites: (AppGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
 ) : Feature {
     override val fullScreen = setOf(LiveTvRoute::class)
 
@@ -130,6 +135,7 @@ class LiveTvFeature(
                     codecs = { withContext(background) { codecs(context, type) } },
                     last = last(context),
                     wallClock = wallClock,
+                    favorites = favorites(graph),
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
@@ -145,6 +151,13 @@ class LiveTvFeature(
             }
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
+            LaunchedEffect(vm) {
+                vm.messages.collect { message ->
+                    when (message) {
+                        is LiveTvMessage.FavoriteFailed -> graph.notices.show(if (message.offline) R.string.errors_code_network else R.string.errors_code_unknown)
+                    }
+                }
+            }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             // A pause keeps the screen on: the screen going off would end the request and with it the pause.
@@ -156,7 +169,9 @@ class LiveTvFeature(
                     override fun onBack() = navigator.back()
                     override fun onPlay(channelId: Long) = vm.play(channelId)
                     override fun onStep(delta: Int) = vm.step(delta)
-                    override fun onGroup(name: String?) = vm.chooseGroup(name)
+                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
+                    override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
+                    override fun onAudio(index: Int) = vm.selectAudio(index)
                     override fun onPlayPause() = vm.togglePause()
                     override fun onLive() = vm.live()
                     override fun onListShown(shown: Boolean) = vm.listShown(shown)

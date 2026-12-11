@@ -59,6 +59,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.slouchcat.app.mobile.player.Choice
+import com.slouchcat.app.mobile.player.Choices
+import com.slouchcat.app.mobile.player.languageName
 import com.slouchcat.app.mobile.player.timecode
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
@@ -67,11 +70,15 @@ import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.EmptyState
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SheetActions
+import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
@@ -94,8 +101,14 @@ interface LiveTvEvents {
     /** A vertical swipe or «Vorheriger/Nächster Sender»: [delta] channels on in the ring. */
     fun onStep(delta: Int)
 
-    /** The group of the list; `null`: «Alle». */
-    fun onGroup(name: String?)
+    /** The group of the list. */
+    fun onGroup(choice: LiveTvGroup)
+
+    /** The star of a channel: on or off (K31-F-52). */
+    fun onFavorite(channelId: Long)
+
+    /** A sound track of the stream, by its place in [LiveTvUi.audio] (21.6). */
+    fun onAudio(index: Int)
 
     /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */
     fun onPlayPause()
@@ -153,6 +166,7 @@ fun LiveTvScreen(
         return
     }
     var listOpen by rememberSaveable { mutableStateOf(false) }
+    var audioOpen by rememberSaveable { mutableStateOf(false) }
     // «Diesen Sender schauen» in the guide watches the channel over the whole picture, also when the guide came from the panel.
     val inGuide = remember(guideEvents) {
         object : LiveTvGuideEvents by guideEvents {
@@ -166,12 +180,12 @@ fun LiveTvScreen(
         val full = maxWidth > maxHeight
         val width = maxWidth
         if (full) {
-            Picture(ui, events, surface, clock, logo, full = true, screenReader, onList = { listOpen = true }, Modifier.fillMaxSize())
+            Picture(ui, events, surface, clock, logo, full = true, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize())
             if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 // At least 16:9; a message at a large font makes it taller instead of cutting it.
-                Picture(ui, events, surface, clock, logo, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
+                Picture(ui, events, surface, clock, logo, full = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
                 LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f))
             }
         }
@@ -180,6 +194,45 @@ fun LiveTvScreen(
         // Over everything; its Back leads to where it was opened (the picture or the panel).
         if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide)
     }
+    if (audioOpen) AudioSheet(ui.audio, events, onClose = { audioOpen = false })
+}
+
+/**
+ * «Tonspur» (21.6): the sound tracks of the stream in the player's sheet, the one that plays
+ * marked. A choice closes the sheet; «Schliessen», Back and a tap outside as well.
+ */
+@Composable
+private fun AudioSheet(tracks: List<LiveAudioTrack>, events: LiveTvEvents, onClose: () -> Unit) {
+    val title = stringResource(R.string.liveTv_audioTrack)
+    val names = audioNames(tracks)
+    SlouchcatSheet(title, onDismiss = onClose) {
+        SheetTitle(title)
+        Choices {
+            tracks.forEachIndexed { n, track ->
+                Choice(names[n], null, track.selected) {
+                    events.onAudio(n)
+                    onClose()
+                }
+            }
+        }
+        SheetActions {
+            SlouchcatButton(stringResource(R.string.common_close), onClick = onClose, kind = ButtonKind.Ghost, block = true, modifier = Modifier.weight(1f))
+        }
+    }
+    // A new request without a choice (the stream ended): nothing left to choose.
+    LaunchedEffect(tracks.size) { if (tracks.size < 2) onClose() }
+}
+
+/**
+ * The names of the sound tracks, as on the TV: the language where the stream names it, else its
+ * title, else «Tonspur 2»; two tracks of one name get their number as well.
+ */
+@Composable
+private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
+    val numbered = tracks.indices.map { stringResource(R.string.liveTv_audioTrackNumber, (it + 1).toString()) }
+    val names = tracks.mapIndexed { n, track -> languageName(track.language) ?: track.label?.takeIf { it.isNotBlank() } ?: numbered[n] }
+    val separator = stringResource(R.string.format_separator)
+    return names.mapIndexed { n, name -> if (name != numbered[n] && names.count { it == name } > 1) name + separator + numbered[n] else name }
 }
 
 /** The page while the list loads or when there is nothing to watch: the bar with «Zurück» and what happened. */
@@ -236,6 +289,7 @@ private fun Picture(
     full: Boolean,
     screenReader: Boolean,
     onList: () -> Unit,
+    onAudio: () -> Unit,
     modifier: Modifier,
     minHeight: Dp = 0.dp,
 ) {
@@ -291,15 +345,15 @@ private fun Picture(
         if (notice == null && ui.live.loading && !playing) Busy(Modifier.align(Alignment.Center))
         if (notice != null) Message(notice, ui, events, full)
         when {
-            notice != null -> Overlay(ui, events, clock, logo, full, zaps, onList, Modifier.matchParentSize(), picture = false)
+            notice != null -> Overlay(ui, events, clock, logo, full, zaps, onList, onAudio, Modifier.matchParentSize(), picture = false)
             // Over the picture the overlay sets the height (at least that of the picture): its bottom row never covers the buttons.
-            overlay -> Overlay(ui, events, clock, logo, full, zaps, onList, if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight), picture = true)
+            overlay -> Overlay(ui, events, clock, logo, full, zaps, onList, onAudio, if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight), picture = true)
         }
     }
 }
 
 /**
- * The overlay: «Zurück», number, logo, name, «LIVE» or the lag, «Programmführer», quer
+ * The overlay: «Zurück», number, logo, name, «LIVE» or the lag, «Tonspur» with two tracks or more, «Programmführer», quer
  * «Senderliste»; below them now and next (over a picture); in the middle the previous channel,
  * «Pause»/«Fortsetzen» and the next channel; below the state of the pause and «Zu Live».
  * [picture]: over a picture (the shade, the pause); else over a message.
@@ -313,6 +367,7 @@ private fun Overlay(
     full: Boolean,
     zaps: Boolean,
     onList: () -> Unit,
+    onAudio: () -> Unit,
     modifier: Modifier,
     picture: Boolean,
 ) {
@@ -349,6 +404,8 @@ private fun Overlay(
                         Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
                     }
                 }
+                // 21.6: the sound tracks only when the stream carries more than one.
+                if (picture && ui.audio.size > 1) RoundButton(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), onAudio)
                 RoundButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
                 if (full) RoundButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
             }

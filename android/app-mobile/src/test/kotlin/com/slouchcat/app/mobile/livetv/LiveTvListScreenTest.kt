@@ -1,7 +1,11 @@
 package com.slouchcat.app.mobile.livetv
 
 import android.content.Context
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,15 +33,15 @@ internal const val TABLET = "w1280dp-h800dp-land"
 
 internal fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
-internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false, unplayable: LiveUnplayable? = null) =
-    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = false, group = group, unplayable = unplayable)
+internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false, unplayable: LiveUnplayable? = null, favorite: Boolean = false) =
+    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = favorite, group = group, unplayable = unplayable)
 
 internal val CHANNELS = listOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"))
 
 /** A list with [CHANNELS] and their groups; channel 3 plays unless [error] or [playing] say otherwise. */
 internal fun readyUi(
     channels: List<LiveChannel> = CHANNELS,
-    group: String? = null,
+    group: LiveTvGroup = LiveTvGroup.All,
     playing: Boolean = true,
     error: LiveTvError? = null,
     running: List<Long> = emptyList(),
@@ -54,7 +58,15 @@ internal class RecordedLiveTv : LiveTvEvents {
     override fun onBack() { calls += "back" }
     override fun onPlay(channelId: Long) { calls += "play:$channelId" }
     override fun onStep(delta: Int) { calls += "step:$delta" }
-    override fun onGroup(name: String?) { calls += "group:$name" }
+    override fun onGroup(choice: LiveTvGroup) {
+        calls += "group:" + when (choice) {
+            LiveTvGroup.Favorites -> "Favorites"
+            LiveTvGroup.All -> "All"
+            is LiveTvGroup.Named -> choice.name
+        }
+    }
+    override fun onFavorite(channelId: Long) { calls += "star:$channelId" }
+    override fun onAudio(index: Int) { calls += "audio:$index" }
     override fun onPlayPause() { calls += "playPause" }
     override fun onLive() { calls += "live" }
 
@@ -101,10 +113,10 @@ class LiveTvListScreenTest {
         compose.onNodeWithTag(LiveTvListKeys.row(3)).assertIsSelected()
         compose.onNodeWithTag(LiveTvListKeys.row(5)).assertIsNotSelected()
         compose.assertEveryControlLabelledAndTappable()
-        compose.onNodeWithTag(LiveTvListKeys.group("News")).performClick()
-        compose.onNodeWithTag(LiveTvListKeys.group(null)).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Named("News"))).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.All)).performClick()
         compose.onNodeWithText("ZDF").performClick()
-        assertEquals(listOf("group:News", "group:null", "play:5"), events.calls)
+        assertEquals(listOf("group:News", "group:All", "play:5"), events.calls)
         assertEquals(1, chosen)
     }
 
@@ -122,15 +134,15 @@ class LiveTvListScreenTest {
 
     @Test @Config(qualifiers = PHONE)
     fun aGroupShowsOnlyItsChannels() {
-        show(readyUi(group = "News"))
+        show(readyUi(group = LiveTvGroup.Named("News")))
         compose.onNodeWithText("n-tv").assertExists()
         compose.onNodeWithText("ZDF").assertDoesNotExist()
-        compose.onNodeWithTag(LiveTvListKeys.group("News")).assertIsSelected()
+        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Named("News"))).assertIsSelected()
     }
 
     @Test @Config(qualifiers = PHONE)
     fun anEmptyGroupSaysSo() {
-        show(readyUi(group = "Sport"))
+        show(readyUi(group = LiveTvGroup.Named("Sport")))
         compose.onNodeWithText(s(R.string.liveTv_emptyGroup)).assertExists()
     }
 
@@ -147,5 +159,44 @@ class LiveTvListScreenTest {
         show(readyUi(channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))))
         assertTrue(compose.onAllNodes(hasTestTag(LiveTvListKeys.GROUPS)).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText("ZDF").assertExists()
+    }
+
+    /** K31-F-52: the star is a button on every line, not a long press; «Favoriten» comes first while the profile has one. */
+    private fun stars() {
+        show(readyUi(channels = listOf(CHANNELS[0], CHANNELS[1].copy(favorite = true), CHANNELS[2])))
+        compose.onNodeWithTag(LiveTvListKeys.star(3)).assertContentDescriptionEquals(s(R.string.liveTv_addFavorite))
+        compose.onNodeWithTag(LiveTvListKeys.star(5)).assertContentDescriptionEquals(s(R.string.liveTv_removeFavorite))
+        compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren().onFirst().assertTextEquals(s(R.string.liveTv_favorites))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithTag(LiveTvListKeys.star(3)).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.star(5)).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Favorites)).performClick()
+        // The star does not play the channel.
+        assertEquals(listOf("star:3", "star:5", "group:Favorites"), events.calls)
+        assertEquals(0, chosen)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theStarIsAButtonPhone() = stars()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun theStarIsAButtonPhoneLargeFont() = stars()
+
+    @Test @Config(qualifiers = TABLET)
+    fun theStarIsAButtonTablet() = stars()
+
+    /** The last star went while «Favoriten» was chosen: the group stays and says how to fill it. */
+    @Test @Config(qualifiers = PHONE)
+    fun noFavoritesSaysHowToMarkOne() {
+        show(readyUi(group = LiveTvGroup.Favorites))
+        compose.onNodeWithText(s(R.string.liveTv_noFavorites)).assertExists()
+        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Favorites)).assertIsSelected()
+    }
+
+    /** Without a star there is no «Favoriten» (B.30). */
+    @Test @Config(qualifiers = PHONE)
+    fun withoutAStarThereIsNoFavoritesGroup() {
+        show()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvListKeys.group(LiveTvGroup.Favorites))).fetchSemanticsNodes().isEmpty())
     }
 }
