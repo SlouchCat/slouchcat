@@ -1,0 +1,116 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Job types of live TV (concept 31 section 5.10).
+
+// JobSourcesSync is the scheduled sync of the lists by address and of the Xtream logins.
+const JobSourcesSync = "live.sources.sync"
+
+const (
+	// sourcesSyncPriority is below the scans (jobs ladder rung 4), as the radio's catalog sync.
+	sourcesSyncPriority = 4
+	// sourcesSyncEvery is the default interval of the schedule (5.10: daily, the schedule can be
+	// changed on the jobs page).
+	sourcesSyncEvery = 24 * time.Hour
+)
+
+// sourcesSyncWindow is the window of the daily sync, 03:30 to 05:30 server time (before the radio's).
+var sourcesSyncWindow = jobs.Window{Start: 3*60 + 30, End: 5*60 + 30}
+
+// RegisterTypes registers the job types of live TV.
+func (s *Service) RegisterTypes(r *jobs.Registry) {
+	r.Register(jobs.Type{
+		Name: JobSourcesSync, Group: jobs.GroupMetadata, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: sourcesSyncPriority, Handler: s.handleSourcesSync, Run: runSourcesSync, Every: sourcesSyncEvery,
+		Seed: func(context.Context) (jobs.ScheduleSeed, error) {
+			w := sourcesSyncWindow
+			return jobs.ScheduleSeed{Enabled: true, Window: &w}, nil
+		},
+	})
+}
+
+// runSourcesSync queues one sync with prio (Type.Run); a waiting one is raised to prio.
+func runSourcesSync(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
+	// One attempt: a failed source waits for the next run; a provider is not asked again and
+	// again (10.2).
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobSourcesSync, Priority: prio, IdempotencyKey: JobSourcesSync,
+		Payload: []byte(`{}`), MaxAttempts: 1})
+	if err != nil {
+		return nil, fmt.Errorf("enqueue %s: %w", JobSourcesSync, err)
+	}
+	if _, err := q.RaiseQueuedPriority(ctx, id, prio); err != nil {
+		return nil, fmt.Errorf("raise %s: %w", JobSourcesSync, err)
+	}
+	return []int64{id}, nil
+}
+
+func (s *Service) handleSourcesSync(ctx context.Context, _ *jobs.Job) error {
+	return s.syncScheduled(ctx)
+}
+
+// syncScheduled syncs every list by address and every Xtream login (9.3, with the protection
+// rule; «Trotzdem übernehmen» only by hand). A login whose last state is a failed login or an
+// ended account is not asked (10.2: no automatic retry). In sandbox mode an Xtream login runs
+// only on the administrator's button (B.20): the run syncs the lists and ends with
+// model.ErrSandbox («übersprungen») when it skipped a login or the sandbox refused a fetch. The
+// error of a failed source names only its id and problem code, never a text of the other side
+// (5.10, K31-S-01).
+func (s *Service) syncScheduled(ctx context.Context) error {
+	rows, err := liveq.New(s.db.Read).ListLiveSourcesAdmin(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("live: list sources: %w", err)
+	}
+	skipped := false
+	var failed []string
+	for _, r := range rows {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		switch {
+		case r.Kind == model.LiveSourceList && !r.FromFile:
+		case r.Kind == model.LiveSourceXtream:
+			if r.XtreamStatus.String == model.LiveXtreamLoginFailed || r.XtreamStatus.String == model.LiveXtreamExpired {
+				continue
+			}
+			if s.o.sandbox {
+				skipped = true
+				continue
+			}
+		default:
+			continue
+		}
+		_, err := s.RefreshSource(ctx, r.ID, false)
+		switch {
+		case err == nil:
+		case errors.Is(err, model.ErrSandbox):
+			skipped = true
+		case ctx.Err() != nil:
+			return ctx.Err()
+		default:
+			code := errorCode(err)
+			if code == "" {
+				code = "failed"
+			}
+			failed = append(failed, fmt.Sprintf("source %d: %s", r.ID, code))
+			s.log.InfoContext(ctx, "live source not synced", "source_id", r.ID, "problem", code)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("live: %d sources not synced (%s)", len(failed), strings.Join(failed, ", "))
+	}
+	if skipped {
+		return model.ErrSandbox
+	}
+	return nil
+}

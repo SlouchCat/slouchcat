@@ -44,6 +44,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -520,24 +521,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			return langs[0]
 		}))
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
-	libSvc.RegisterTypes(registry)
-	metaSvc.RegisterTypes(registry)
-	adminSvc.RegisterTypes(registry)
-	offlineSvc.RegisterTypes(registry)
-	notifySvc.RegisterTypes(registry)
-	radioSvc.RegisterTypes(registry)
-	wishSvc.RegisterTypes(registry)
-	if err := scheduler.Start(ctx); err != nil {
-		return fmt.Errorf("start job scheduler: %w", err)
-	}
-	// The index of the catalog, and the first sync ten minutes ahead while it is empty (R-3).
-	if err := radioSvc.Start(ctx); err != nil {
-		return fmt.Errorf("start radio: %w", err)
-	}
 	// Live TV (concept 31): MPEG-TS sources passed through, received only while someone watches.
 	// Its streams count toward the stream limits of playback and its time toward the daily watch
 	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
-	// no job and no process (K31-N-09). Stop runs before the database closes (it writes the
+	// no process (K31-N-09); its jobs are the scheduled sync of lists and logins. Stop runs before the database closes (it writes the
 	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
 	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
 		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version),
@@ -549,7 +536,30 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 				return nil, err
 			}
 			return p, nil
+		}),
+		// HLS sources in fMP4 (5.3): ffmpeg only repacks, on pipes, in an empty folder.
+		live.WithRepack(func(ctx context.Context) (source.RepackProcess, error) {
+			p, err := runner.StartLiveRepack(ctx, liveWork, log)
+			if err != nil {
+				return nil, err
+			}
+			return p, nil
 		}))
+	libSvc.RegisterTypes(registry)
+	metaSvc.RegisterTypes(registry)
+	adminSvc.RegisterTypes(registry)
+	offlineSvc.RegisterTypes(registry)
+	notifySvc.RegisterTypes(registry)
+	radioSvc.RegisterTypes(registry)
+	wishSvc.RegisterTypes(registry)
+	liveSvc.RegisterTypes(registry)
+	if err := scheduler.Start(ctx); err != nil {
+		return fmt.Errorf("start job scheduler: %w", err)
+	}
+	// The index of the catalog, and the first sync ten minutes ahead while it is empty (R-3).
+	if err := radioSvc.Start(ctx); err != nil {
+		return fmt.Errorf("start radio: %w", err)
+	}
 	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
 	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).

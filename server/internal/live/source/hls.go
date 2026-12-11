@@ -136,7 +136,7 @@ func (h *HLS) Open(ctx context.Context) (io.ReadCloser, error) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	pr, pw := io.Pipe()
-	s := &hlsStream{h: h, ctx: ctx, cancel: cancel, media: media, pr: pr, pw: pw, lastSeq: -1}
+	s := &hlsStream{h: h, ctx: ctx, cancel: cancel, media: media, pr: pr, pw: pw, lastSeq: -1, target: pl.target}
 	go s.run(pl)
 	return s, nil
 }
@@ -225,6 +225,7 @@ type hlsStream struct {
 	pr     *io.PipeReader
 	pw     *io.PipeWriter
 
+	target    time.Duration
 	lastSeq   int64 // media sequence number of the last segment handed on, -1 before the first
 	lastFetch time.Time
 
@@ -237,6 +238,9 @@ type hlsStream struct {
 }
 
 func (s *hlsStream) Read(p []byte) (int, error) { return s.pr.Read(p) }
+
+// TargetDuration is the target duration of the media playlist the stream started with.
+func (s *hlsStream) TargetDuration() time.Duration { return s.target }
 
 // Close ends the reception.
 func (s *hlsStream) Close() error {

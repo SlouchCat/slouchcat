@@ -244,7 +244,8 @@ func TestSandboxLiveNoRejoinWait(t *testing.T) {
 
 // TestSandboxLiveXtreamOnlyByHand is plan B.20 (concept 31 section 5.11 point 3): in sandbox mode
 // every player_api.php call counts as a login and runs only on the administrator's button
-// (refreshLiveSource). Creating a login and new login fields answer 409 sandbox without a call, a
+// (refreshLiveSource); the scheduled sync ends with model.ErrSandbox. Creating a login and new
+// login fields answer 409 sandbox without a call, a
 // probe of an Xtream address is decided by its first bytes, and a refused stream does not ask the
 // panel by itself.
 func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
@@ -261,6 +262,10 @@ func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
 		t.Fatalf("%d player_api.php calls without the button", n)
 	}
 	id := e.insertXtream(name)
+	// The scheduled sync (live.sources.sync) skips the login and ends «übersprungen».
+	if err := e.s.handleSourcesSync(t.Context(), nil); !errors.Is(err, model.ErrSandbox) || p.apiCalls() != 0 {
+		t.Fatalf("scheduled sync: %v, %d calls", err, p.apiCalls())
+	}
 	if res, err := e.s.RefreshSource(t.Context(), id, false); err != nil || res.Added != 2 || p.apiCalls() != 3 {
 		t.Fatalf("the button: %+v %v, %d calls", res, err, p.apiCalls())
 	}

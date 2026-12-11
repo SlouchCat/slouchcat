@@ -229,8 +229,8 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 			src.problem, src.problemAt = pr, s.now()
 		}
 		s.mu.Unlock()
-		if pr == problemEncrypted && ch.unplayable == "" {
-			s.markUnplayable(ch.id, model.LiveUnplayableEncrypted)
+		if reason := unplayableOf(rc.endErr()); reason != "" && ch.unplayable == "" {
+			s.markUnplayable(ch.id, reason)
 		}
 		if pr == problemAuthRejected && ch.kind == model.LiveSourceXtream {
 			s.xtreamAfterFault(ch.sourceID)
