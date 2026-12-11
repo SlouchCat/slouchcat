@@ -7084,21 +7084,73 @@
           "name": "Name",
           "group": "Gruppe",
           "source": "Quelle",
-          "state": "Zustand"
+          "select": "Auswahl",
+          "enabled": "Ein",
+          "keepWarm": "Bereithalten",
+          "actions": "Aktionen"
         },
         "states": {
-          "on": "Ein",
-          "off": "Aus",
           "missing": "Fehlt in der Quelle",
           "unplayable": "Nicht abspielbar"
+        },
+        "selectLabel": "{{name}} auswählen",
+        "enabledLabel": "{{name}} eingeschaltet",
+        "keepWarmLabel": "{{name}} bereithalten",
+        "editLabel": "{{name}} bearbeiten",
+        "search": "Suchen",
+        "searchHelp": "Im Namen, im eigenen Namen und in der Gruppe.",
+        "source": "Quelle",
+        "allSources": "Alle Quellen",
+        "show": "Zeigen",
+        "filters": {
+          "all": "Alle Sender",
+          "enabled": "Eingeschaltete",
+          "disabled": "Ausgeschaltete",
+          "missing": "Fehlen in der Quelle",
+          "unplayable": "Nicht abspielbar",
+          "keep_warm": "Bereitgehaltene"
+        },
+        "noMatch": "Kein Sender passt zur Suche.",
+        "selected_one": "{{count}} ausgewählt",
+        "selected_other": "{{count}} ausgewählt",
+        "selectAll": "Alle auswählen",
+        "selectNone": "Auswahl aufheben",
+        "bulk": {
+          "on": "Einschalten",
+          "off": "Ausschalten",
+          "warmOn": "Bereithalten",
+          "warmOff": "Nicht bereithalten"
+        },
+        "bulkDone_one": "{{count}} Sender geändert.",
+        "bulkDone_other": "{{count}} Sender geändert.",
+        "switchedOn": "{{name}} ist eingeschaltet.",
+        "switchedOff": "{{name}} ist ausgeschaltet.",
+        "warmOn": "{{name}} wird bereitgehalten.",
+        "warmOff": "{{name}} wird nicht mehr bereitgehalten.",
+        "dialog": {
+          "title": "{{name}} bearbeiten",
+          "name": "Eigener Name",
+          "nameHelp": "Leer: der Name aus der Quelle, «{{name}}».",
+          "number": "Nummer",
+          "numberHelp": "Jede Nummer gibt es nur einmal; die Senderliste der Zuschauer folgt ihr.",
+          "numberRange": "Eine ganze Zahl von 1 bis 99999.",
+          "group": "Gruppe",
+          "groupHelp": "Leer: keine Gruppe. Zuschauer wählen Sender nach Gruppe."
+        },
+        "errors": {
+          "number_taken": "Diese Nummer hat schon ein anderer Sender.",
+          "keep_warm_exceeds_slots": "Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen."
         }
       },
       "settings": {
         "warmCard": "Empfang ohne Zuschauer",
-        "linger": "Nachlauf",
-        "seconds_one": "{{count}} Sekunde",
-        "seconds_other": "{{count}} Sekunden",
-        "maxWarm": "Sender ohne Zuschauer, höchstens"
+        "linger": "Nachlauf in Sekunden",
+        "maxWarm": "Sender ohne Zuschauer, höchstens",
+        "lingerHelp": "So lange bleibt ein Sender empfangen, nachdem der letzte Zuschauer gegangen ist; wer zurückschaltet, hat sofort Bild. 0 bis 300 Sekunden, Vorgabe 60.",
+        "lingerRange": "Eine ganze Zahl von 0 bis 300.",
+        "maxWarmHelp": "Bereitgehaltene Sender und Sender im Nachlauf zählen zusammen. Braucht ein Zuschauer einen Empfangsplatz, weichen sie. Vorgabe 8.",
+        "maxWarmRange": "Eine ganze Zahl von 0 bis 64.",
+        "saved": "Die Einstellungen sind gespeichert."
       },
       "verdict": {
         "checking": "Wird geprüft …",

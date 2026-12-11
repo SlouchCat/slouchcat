@@ -58,3 +58,34 @@
   align-items: center;
   gap: var(--sc-space-2);
 }
+
+/* «Sender»: the search and the two selects in one row that wraps. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-3) var(--sc-space-4);
+}
+
+/* The count, the selection and the actions for the selected channels above the table. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3) var(--sc-space-6);
+}
+
+/* A channel's name and its mark on one line (the rows of a virtual table are measured). */
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -80,12 +80,12 @@ function LiveTvContent() {
           {
             id: 'sender',
             label: t('admin.tv.tabs.channels'),
-            content: <ChannelsTab />,
+            content: <ChannelsTab titleRef={titleRef} onMessage={setMessage} />,
           },
           {
             id: 'einstellungen',
             label: t('admin.tv.tabs.settings'),
-            content: <SettingsTab />,
+            content: <SettingsTab titleRef={titleRef} />,
           },
         ]}
       />

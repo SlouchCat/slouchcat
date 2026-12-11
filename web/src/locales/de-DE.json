@@ -743,6 +743,11 @@
         "nameHelp": "So heißt der Sender für alle Profile.",
         "fileTooLarge": "Die Datei ist größer als 50 MB.",
         "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst."
+      },
+      "channels": {
+        "dialog": {
+          "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“."
+        }
       }
     }
   },

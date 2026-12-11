@@ -99,3 +99,25 @@ export const refreshLiveSource = (sourceId: number, force: boolean): Promise<Liv
       body: force ? { force } : {},
     }),
   );
+
+export type LiveChannelUpdate = components['schemas']['LiveChannelUpdate'];
+export type LiveSettingsUpdate = components['schemas']['LiveSettingsUpdate'];
+
+/** Changes one channel; absent fields keep their value (9.3, 11.6). */
+export const updateLiveChannel = (
+  channelId: number,
+  body: LiveChannelUpdate,
+): Promise<LiveAdminChannel> =>
+  request(api.PATCH('/admin/live/channels/{channelId}', { params: { path: { channelId } }, body }));
+
+/** Switches several channels on or off, or keeps them warm, at once. */
+export const updateLiveChannels = (
+  ids: number[],
+  change: { enabled: boolean } | { keepWarm: boolean },
+): Promise<number> =>
+  request(api.PATCH('/admin/live/channels', { body: { ids, ...change } })).then(
+    (result) => result.updated,
+  );
+
+export const updateLiveSettings = (body: LiveSettingsUpdate): Promise<LiveSettings> =>
+  request(api.PATCH('/admin/live/settings', { body }));

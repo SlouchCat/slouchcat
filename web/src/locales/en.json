@@ -7084,21 +7084,73 @@
           "name": "Name",
           "group": "Group",
           "source": "Source",
-          "state": "State"
+          "select": "Selection",
+          "enabled": "On",
+          "keepWarm": "Keep warm",
+          "actions": "Actions"
         },
         "states": {
-          "on": "On",
-          "off": "Off",
           "missing": "Missing in the source",
           "unplayable": "Cannot play"
+        },
+        "selectLabel": "Select {{name}}",
+        "enabledLabel": "{{name}} switched on",
+        "keepWarmLabel": "Keep {{name}} warm",
+        "editLabel": "Edit {{name}}",
+        "search": "Search",
+        "searchHelp": "In the name, the own name and the group.",
+        "source": "Source",
+        "allSources": "All sources",
+        "show": "Show",
+        "filters": {
+          "all": "All channels",
+          "enabled": "Switched on",
+          "disabled": "Switched off",
+          "missing": "Missing in the source",
+          "unplayable": "Cannot play",
+          "keep_warm": "Kept warm"
+        },
+        "noMatch": "No channel matches the search.",
+        "selected_one": "{{count}} selected",
+        "selected_other": "{{count}} selected",
+        "selectAll": "Select all",
+        "selectNone": "Clear selection",
+        "bulk": {
+          "on": "Switch on",
+          "off": "Switch off",
+          "warmOn": "Keep warm",
+          "warmOff": "Do not keep warm"
+        },
+        "bulkDone_one": "{{count}} channel changed.",
+        "bulkDone_other": "{{count}} channels changed.",
+        "switchedOn": "{{name}} is switched on.",
+        "switchedOff": "{{name}} is switched off.",
+        "warmOn": "{{name}} is kept warm.",
+        "warmOff": "{{name}} is no longer kept warm.",
+        "dialog": {
+          "title": "Edit {{name}}",
+          "name": "Own name",
+          "nameHelp": "Empty: the name from the source, “{{name}}”.",
+          "number": "Number",
+          "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
+          "numberRange": "A whole number from 1 to 99999.",
+          "group": "Group",
+          "groupHelp": "Empty: no group. Viewers choose channels by group."
+        },
+        "errors": {
+          "number_taken": "Another channel has this number already.",
+          "keep_warm_exceeds_slots": "A login can keep only as many channels warm as it has reception slots, less one."
         }
       },
       "settings": {
         "warmCard": "Reception without viewers",
-        "linger": "Run-on",
-        "seconds_one": "{{count}} second",
-        "seconds_other": "{{count}} seconds",
-        "maxWarm": "Channels without viewers, at most"
+        "linger": "Run-on in seconds",
+        "maxWarm": "Channels without viewers, at most",
+        "lingerHelp": "How long a channel stays received after its last viewer left; whoever switches back has a picture at once. 0 to 300 seconds, default 60.",
+        "lingerRange": "A whole number from 0 to 300.",
+        "maxWarmHelp": "Channels kept warm and channels in their run-on count together. They give way when a viewer needs a reception slot. Default 8.",
+        "maxWarmRange": "A whole number from 0 to 64.",
+        "saved": "The settings are saved."
       },
       "verdict": {
         "checking": "Checking …",

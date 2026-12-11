@@ -151,18 +151,154 @@ describe('admin live TV (concept 31 package 1)', () => {
     );
     const table = await screen.findByRole('table', { name: 'Sender' });
     expect(screen.getByText('3 Sender')).toBeVisible();
-    const arte = within(table).getByRole('rowheader', { name: 'Arte HD' }).closest('tr')!;
+    const arte = within(table)
+      .getByRole('rowheader', { name: /^Arte HD/ })
+      .closest('tr')!;
     expect(within(arte).getByText('Nicht abspielbar')).toBeVisible();
     const srf = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
     expect(within(srf).getByText('Schweiz')).toBeVisible();
-    expect(within(srf).getByText('Ein')).toBeVisible();
+    expect(within(srf).getByRole('switch', { name: 'SRF 1 eingeschaltet' })).toBeChecked();
+    expect(within(srf).getByRole('switch', { name: 'SRF 1 bereithalten' })).not.toBeChecked();
   });
 
-  it('shows the settings in «Einstellungen» and goes back to «Quellen» by its tab', async () => {
-    mockApi(routes());
-    const { router } = renderApp('/admin/tv?tab=einstellungen');
-    expect(await screen.findByText('60 Sekunden')).toBeVisible();
+  it('switches a channel off and keeps another warm, each at once', async () => {
+    const { calls } = mockApi(
+      routes({
+        'PATCH /admin/live/channels/*': (call) =>
+          json({ ...channels[0], ...(call.body as object) }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: 'SRF 1 eingeschaltet' }));
+    expect(await screen.findByText('SRF 1 ist ausgeschaltet.')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Arte bereithalten' }));
+    expect(await screen.findByText('Arte wird bereitgehalten.')).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.method === 'PATCH').map((call) => [call.path, call.body]),
+    ).toEqual([
+      ['/admin/live/channels/11', { enabled: false }],
+      ['/admin/live/channels/12', { keepWarm: true }],
+    ]);
+  });
+
+  it('says why keeping warm is refused', async () => {
+    mockApi(
+      routes({
+        'PATCH /admin/live/channels/12': () =>
+          problem(422, 'validation_failed', {
+            errors: [{ field: 'keepWarm', code: 'too_many' }],
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: 'Arte bereithalten' }));
+    expect(
+      await screen.findByText(
+        'Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('switches the selected channels together', async () => {
+    const { calls } = mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 2 }) }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Arte auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Arte HD auswählen' }));
+    expect(screen.getByText('2 ausgewählt')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Einschalten' }));
+    expect(await screen.findByText('2 Sender geändert.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      ids: [12, 13],
+      enabled: true,
+    });
+    await waitFor(() => expect(screen.queryByText('2 ausgewählt')).toBeNull());
+  });
+
+  it('searches and narrows the channels on the server', async () => {
+    const { fetchMock } = mockApi(routes());
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await screen.findByRole('table', { name: 'Sender' });
+    await user.type(screen.getByRole('textbox', { name: /^Suchen/ }), 'arte');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Zeigen' }), [
+      'Nicht abspielbar',
+    ]);
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([request]) => {
+          const url = new URL(request.url);
+          return (
+            url.pathname === '/api/v1/admin/live/channels' &&
+            url.searchParams.get('q') === 'arte' &&
+            url.searchParams.get('filter') === 'unplayable'
+          );
+        }),
+      ).toBe(true),
+    );
+  });
+
+  it('edits name, number and group of a channel; a taken number stays at its field', async () => {
+    let tries = 0;
+    const { calls } = mockApi(
+      routes({
+        'PATCH /admin/live/channels/11': () => {
+          tries += 1;
+          // The server of package 3 answers `validation_failed` with the field code `taken`.
+          return tries === 1
+            ? problem(422, 'validation_failed', { errors: [{ field: 'number', code: 'taken' }] })
+            : json({ ...channels[0], ownName: 'SRF eins', name: 'SRF eins', number: 7 });
+        },
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'SRF 1 bearbeiten' });
+    expect(within(dialog).getByText('Leer: der Name aus der Quelle, «SRF 1».')).toBeVisible();
+    await user.type(within(dialog).getByRole('textbox', { name: /^Eigener Name/ }), 'SRF eins');
+    const number = within(dialog).getByRole('textbox', { name: /^Nummer/ });
+    await user.clear(number);
+    await user.type(number, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(
+      await within(dialog).findByText('Diese Nummer hat schon ein anderer Sender.'),
+    ).toBeVisible();
+    await user.clear(number);
+    await user.type(number, '7');
+    await user.clear(within(dialog).getByRole('textbox', { name: /^Gruppe/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('SRF eins ist gespeichert.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
+      name: 'SRF eins',
+      number: 7,
+      group: '',
+    });
+  });
+
+  it('saves run-on and the limit of channels without viewers', async () => {
+    const { calls } = mockApi(
+      routes({
+        'PATCH /admin/live/settings': (call) => json({ ...settings, ...(call.body as object) }),
+      }),
+    );
+    const { router } = renderApp('/admin/tv?tab=einstellungen');
+    const user = userEvent.setup();
+    const linger = await screen.findByRole('textbox', { name: 'Nachlauf in Sekunden' });
+    expect(linger).toHaveValue('60');
+    await user.clear(linger);
+    await user.type(linger, '400');
+    expect(await screen.findByText('Eine ganze Zahl von 0 bis 300.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    await user.clear(linger);
+    await user.type(linger, '120');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ lingerSeconds: 120 });
+
     await user.click(screen.getByRole('tab', { name: 'Quellen' }));
     expect(await screen.findByRole('table', { name: 'Quellen' })).toBeVisible();
     // The default tab drops the parameter: the page's plain address stays the default.

@@ -1,33 +1,146 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
-import { FactList, Notice, Skeleton } from '@/ui';
-import { BandPanel } from '@/ui/aria';
+import { Notice, Skeleton } from '@/ui';
+import {
+  afterRender,
+  BandPanel,
+  focusTitleIfLost,
+  SaveBar,
+  SettingRow,
+  StatusRegion,
+  TextField,
+  useStatusMessage,
+} from '@/ui/aria';
 import styles from './LiveTv.module.css';
-import { liveSettingsQuery } from './queries';
+import {
+  liveSettingsQuery,
+  liveTvKeys,
+  updateLiveSettings,
+  type LiveSettings,
+  type LiveSettingsUpdate,
+} from './queries';
+
+/** The ranges of the contract: run-on 0 to 300 s, channels without viewers 0 to 64 (7.2). */
+const LINGER_MAX = 300;
+const WARM_MAX = 64;
+
+/** The form's state: numbers as typed. */
+interface Draft {
+  lingerSeconds: string;
+  maxWarm: string;
+}
+
+const draftOf = (settings: LiveSettings): Draft => ({
+  lingerSeconds: String(settings.lingerSeconds),
+  maxWarm: String(settings.maxWarm),
+});
+
+/** A whole number from 0 to `max` as typed, or undefined. */
+const parse = (value: string, max: number) => {
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const number = Number(text);
+  return number <= max ? number : undefined;
+};
+
+interface SettingsTabProps {
+  /** The page's h1: it takes the focus when «Verwerfen» went with the changes (ALL-2). */
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}
 
 /**
  * «Einstellungen» (concept 31, 11.6 and 7.2): how long a channel stays received after its last
- * viewer and how many channels the server receives without a viewer at most.
+ * viewer («Nachlauf») and how many channels the server receives without a viewer at most. Both
+ * take effect at once. Grants and the networks of the home network come with packages 2 and 8.
  */
-export function SettingsTab() {
+export function SettingsTab({ titleRef }: SettingsTabProps) {
   const { t } = useTranslation();
   const settings = useQuery(liveSettingsQuery);
   if (settings.isPending) return <Skeleton shape="block" />;
   if (settings.isError) return <Notice tone="danger" title={problemMessage(t, settings.error)} />;
+  return <SettingsForm settings={settings.data} titleRef={titleRef} />;
+}
+
+function SettingsForm({
+  settings,
+  titleRef,
+}: {
+  settings: LiveSettings;
+  titleRef: SettingsTabProps['titleRef'];
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useStatusMessage();
+  const [draft, setDraft] = useState(() => draftOf(settings));
+  const linger = parse(draft.lingerSeconds, LINGER_MAX);
+  const warm = parse(draft.maxWarm, WARM_MAX);
+  const update: LiveSettingsUpdate = {
+    ...(linger !== undefined && linger !== settings.lingerSeconds ? { lingerSeconds: linger } : {}),
+    ...(warm !== undefined && warm !== settings.maxWarm ? { maxWarm: warm } : {}),
+  };
+  const valid = linger !== undefined && warm !== undefined;
+  const dirty =
+    draft.lingerSeconds !== String(settings.lingerSeconds) ||
+    draft.maxWarm !== String(settings.maxWarm);
+
+  const save = useMutation({
+    mutationFn: () => updateLiveSettings(update),
+    onSuccess: async (next) => {
+      queryClient.setQueryData(liveSettingsQuery.queryKey, next);
+      setDraft(draftOf(next));
+      setMessage(t('admin.tv.settings.saved'));
+      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+    },
+  });
+
   return (
     <div className={styles.tab}>
+      <StatusRegion message={message} />
       <BandPanel title={t('admin.tv.settings.warmCard')} icon="activity">
-        <FactList
-          facts={[
-            [
-              t('admin.tv.settings.linger'),
-              t('admin.tv.settings.seconds', { count: settings.data.lingerSeconds }),
-            ],
-            [t('admin.tv.settings.maxWarm'), settings.data.maxWarm],
-          ]}
-        />
+        <SettingRow label={t('admin.tv.settings.linger')} help={t('admin.tv.settings.lingerHelp')}>
+          <TextField
+            label={t('admin.tv.settings.linger')}
+            hideLabel
+            inputMode="numeric"
+            value={draft.lingerSeconds}
+            onChange={(lingerSeconds) => setDraft((previous) => ({ ...previous, lingerSeconds }))}
+            validate={(value) =>
+              parse(value, LINGER_MAX) === undefined ? t('admin.tv.settings.lingerRange') : null
+            }
+            validationBehavior="aria"
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('admin.tv.settings.maxWarm')}
+          help={t('admin.tv.settings.maxWarmHelp')}
+        >
+          <TextField
+            label={t('admin.tv.settings.maxWarm')}
+            hideLabel
+            inputMode="numeric"
+            value={draft.maxWarm}
+            onChange={(maxWarm) => setDraft((previous) => ({ ...previous, maxWarm }))}
+            validate={(value) =>
+              parse(value, WARM_MAX) === undefined ? t('admin.tv.settings.maxWarmRange') : null
+            }
+            validationBehavior="aria"
+          />
+        </SettingRow>
       </BandPanel>
+      <SaveBar
+        dirty={dirty}
+        saving={save.isPending}
+        onSave={() => {
+          if (dirty && valid) save.mutate();
+        }}
+        onDiscard={() => {
+          setDraft(draftOf(settings));
+          void afterRender().then(() => focusTitleIfLost(titleRef));
+        }}
+      />
+      {save.error && <Notice tone="danger">{problemMessage(t, save.error)}</Notice>}
     </div>
   );
 }
