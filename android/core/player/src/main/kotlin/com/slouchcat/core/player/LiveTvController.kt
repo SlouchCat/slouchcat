@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Why live TV stopped; each has its message on the screen. */
 enum class LiveTvError(
@@ -36,8 +37,14 @@ enum class LiveTvError(
     /** 409 `sandbox`: the test mode lets no reception open (rule 13). */
     Sandbox(false),
 
-    /** The device cannot decode the channel's picture or sound, or read its stream: another attempt reads the same. */
+    /**
+     * The device cannot decode the channel's picture or sound, or read its stream; 415
+     * `live_not_playable`; a channel the server marks `unplayable`: another attempt reads the same.
+     */
     NotPlayable(false),
+
+    /** 409 `live_conversions_busy`: the server converts as many channels as it may (K31-N-10). */
+    ConversionsBusy(true),
 
     /** 401: the session is gone. No attempt follows (K31-N-05). */
     SignedOut(false),
@@ -55,6 +62,8 @@ data class LiveTvState(
     /** «Sender wird geladen»: no picture for [LiveTvController.LOADING_HINT_MS] (start, dropout, attempts). */
     val loading: Boolean = false,
     val error: LiveTvError? = null,
+    /** 409 `live_slots_busy`: the channels that run without a new slot, to watch along (11.5). */
+    val running: List<Long> = emptyList(),
 )
 
 /**
@@ -70,20 +79,31 @@ data class LiveTvState(
  * «Abstand zu Live halten» ([LiveEdgeRule]) sets the speed every [EDGE_CHECK_MS].
  *
  * [streamUrl] names the address of a channel's stream on the own server (`null` once signed out);
- * the stream request carries the bearer token of the shared client. [scope] lives as long as the
- * controller; [clock] is monotonic, in milliseconds.
+ * the stream request carries the bearer token of the shared client, the neighbours `prev` and
+ * `next` of [start], the decoders of the device ([codecs], `codecs`; `null`: not named) and
+ * [playerId] as `X-Slouchcat-Player` (6.4: the server runs only the newest request of a player).
+ * [scope] lives as long as the controller; [clock] is monotonic, in milliseconds.
  */
 class LiveTvController(
     private val scope: CoroutineScope,
     private val player: LiveTvPlayer,
     private val streamUrl: (channelId: Long) -> String?,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val codecs: () -> String? = { null },
+    val playerId: String = newPlayerId(),
 ) {
     private val mutable = MutableStateFlow(LiveTvState())
     val state: StateFlow<LiveTvState> = mutable.asStateFlow()
 
     private var loadId = NO_LOAD
     private var loads = 0L
+
+    /** The neighbours of the channel in the group the device shows (6.4, 7.2). */
+    private var prev: Long? = null
+    private var next: Long? = null
+
+    /** The channel shows, but its request waits for [start] ([hold]). */
+    private var held = false
 
     /**
      * When the picture went (or the start began); `null` once it held [STEADY_MS]. The message comes
@@ -127,15 +147,39 @@ class LiveTvController(
         }
     }
 
-    /** Plays [channelId] from its live edge; a channel already playing or being opened goes on. */
-    fun start(channelId: Long) {
+    /**
+     * Plays [channelId] from its live edge, with its neighbours [prev] and [next]; a channel already
+     * playing or being opened goes on. The request of the channel before ends at once (6.4).
+     */
+    fun start(channelId: Long, prev: Long? = null, next: Long? = null) {
         val current = mutable.value
-        if (current.channelId == channelId && current.error == null) return
+        if (current.channelId == channelId && current.error == null && !held) return
         reset()
+        this.prev = prev
+        this.next = next
         mutable.value = LiveTvState(channelId = channelId)
         edgeRefetchAt = null
         disturbed()
         open()
+    }
+
+    /**
+     * Shows [channelId] and ends the request of the channel before at once, without asking for
+     * [channelId] yet (6.4: a held key, a source with few slots); [start] asks. A channel already
+     * playing or shown goes on.
+     */
+    fun hold(channelId: Long) {
+        val current = mutable.value
+        if (current.channelId == channelId && current.error == null) return
+        reset()
+        held = true
+        mutable.value = LiveTvState(channelId = channelId)
+    }
+
+    /** A channel the server marks `unplayable` (B.14): never asked for, «hier nicht abspielbar». */
+    fun notPlayable(channelId: Long) {
+        reset()
+        mutable.value = LiveTvState(channelId = channelId, error = LiveTvError.NotPlayable)
     }
 
     /** «Nochmals» after a message: a new sequence of attempts. */
@@ -143,7 +187,7 @@ class LiveTvController(
         val current = mutable.value
         val channel = current.channelId ?: return
         if (current.error == null || current.error == LiveTvError.SignedOut || current.error == LiveTvError.AppTooOld) return
-        start(channel)
+        start(channel, prev, next)
     }
 
     /** Leaving the full screen ends the request. */
@@ -160,8 +204,8 @@ class LiveTvController(
 
     private fun open() {
         val channel = mutable.value.channelId ?: return
-        val url = streamUrl(channel)
-        if (url == null) {
+        val base = streamUrl(channel)
+        if (base == null) {
             fail(LiveTvError.SignedOut)
             return
         }
@@ -169,7 +213,7 @@ class LiveTvController(
         ready = false
         picture = false
         speed = 1f
-        player.open(url, loadId)
+        player.open(withQuery(base, prev, next, codecs()), loadId, mapOf(PLAYER_HEADER to playerId))
         armHint()
     }
 
@@ -192,6 +236,7 @@ class LiveTvController(
             }
             is LiveTvEvent.Failed -> {
                 Log.i(TAG, "stream failed", "failure" to event.failure.name, "status" to event.httpStatus, "code" to event.code)
+                if (event.code == SLOTS_BUSY) mutable.update { it.copy(running = event.channels) }
                 val final = finalError(event)
                 if (final != null) fail(final) else recover(
                     when (event.code) {
@@ -217,7 +262,7 @@ class LiveTvController(
         hintJob?.cancel()
         hintJob = null
         picture = true
-        mutable.update { it.copy(playing = !paused, loading = false, error = null) }
+        mutable.update { it.copy(playing = !paused, loading = false, error = null, running = emptyList()) }
         if (edgeJob?.isActive != true) edgeJob = scope.launch { keepLiveEdge() }
     }
 
@@ -347,6 +392,7 @@ class LiveTvController(
     }
 
     private fun reset() {
+        held = false
         endRequest()
         giveUpJob?.cancel()
         giveUpJob = null
@@ -362,8 +408,30 @@ class LiveTvController(
         private const val TAG = "livetv"
         private const val HTTP_CONFLICT = 409
         private val CLIENT_ERRORS = 400..499
+        private const val HTTP_UNSUPPORTED_MEDIA_TYPE = 415
+        private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val SLOTS_BUSY = "live_slots_busy"
         private const val NO_SIGNAL = "live_no_signal"
+
+        /** One value per player instance (contract 1.59.0, `LivePlayerHeader`). */
+        const val PLAYER_HEADER = "X-Slouchcat-Player"
+        private const val PLAYER_ID_LENGTH = 22
+        private val PLAYER_ID_CHARS = ('A'..'Z') + ('a'..'z') + ('0'..'9')
+
+        /** A random `X-Slouchcat-Player` value (`[A-Za-z0-9_-]{1,64}`). */
+        fun newPlayerId(random: java.util.Random = java.security.SecureRandom()): String =
+            String(CharArray(PLAYER_ID_LENGTH) { PLAYER_ID_CHARS[random.nextInt(PLAYER_ID_CHARS.size)] })
+
+        /** [base] with the query of the stream request: `prev`, `next`, `codecs` where given. */
+        internal fun withQuery(base: String, prev: Long?, next: Long?, codecs: String?): String {
+            if (prev == null && next == null && codecs == null) return base
+            val url = base.toHttpUrlOrNull() ?: return base
+            return url.newBuilder().apply {
+                prev?.let { addQueryParameter("prev", it.toString()) }
+                next?.let { addQueryParameter("next", it.toString()) }
+                codecs?.let { addQueryParameter("codecs", it) }
+            }.build().toString()
+        }
 
         /**
          * The waits before the attempts after a disturbance (5.7): at once, 0.5, 1, 2 s, then every
@@ -401,10 +469,11 @@ class LiveTvController(
 
         /**
          * The failures another attempt cannot change: they end at once (K31-N-05, concept 20.1). Of
-         * the client's refusals only `live_slots_busy` is worth another attempt; a 409 with another
-         * or no readable code and every other 4xx end, too. A stream the device cannot decode or read
-         * reads the same on the next request. The network, the server's own failures (5xx) and the
-         * end of a body stay in the sequence.
+         * the client's refusals only `live_slots_busy` and 429 (B.12: like 5xx) are worth another
+         * attempt; a 409 with another or no readable code and every other 4xx end, too. A stream the
+         * device cannot decode or read, and 415 `live_not_playable`, read the same on the next
+         * request. The network, the server's own failures (5xx) and the end of a body stay in the
+         * sequence.
          */
         internal fun finalError(failed: LiveTvEvent.Failed): LiveTvError? {
             when (failed.failure) {
@@ -421,8 +490,11 @@ class LiveTvController(
                     SLOTS_BUSY -> null
                     "stream_limit_reached" -> LiveTvError.StreamLimit
                     "sandbox" -> LiveTvError.Sandbox
+                    "live_conversions_busy" -> LiveTvError.ConversionsBusy
                     else -> LiveTvError.Disturbed
                 }
+                HTTP_UNSUPPORTED_MEDIA_TYPE -> LiveTvError.NotPlayable
+                HTTP_TOO_MANY_REQUESTS -> null
                 in CLIENT_ERRORS -> LiveTvError.Disturbed
                 else -> null
             }

@@ -209,6 +209,8 @@ class LiveTvControllerTest {
             Triple(403, "watch_limit_reached", LiveTvError.WatchLimit),
             Triple(409, "stream_limit_reached", LiveTvError.StreamLimit),
             Triple(409, "sandbox", LiveTvError.Sandbox),
+            Triple(409, "live_conversions_busy", LiveTvError.ConversionsBusy),
+            Triple(415, "live_not_playable", LiveTvError.NotPlayable),
         )
         for ((status, code, error) in cases) {
             val player = FakeLiveTvPlayer()
@@ -221,14 +223,15 @@ class LiveTvControllerTest {
             advanceTimeBy(10 * 60_000)
             runCurrent()
             assertEquals("$status $code", 1, player.opens.size)
-            assertFalse(error.offersRetry)
+            // «Nochmals» only where a later attempt may find a free conversion.
+            assertEquals("$status $code", error == LiveTvError.ConversionsBusy, error.offersRetry)
         }
     }
 
     @Test
     fun everyOtherRefusalOfTheClientEndsAtOnce() = runTest {
         // Concept 20.1: only `live_slots_busy` and the server's own failures are worth another attempt.
-        val cases = listOf(409 to "something_new", 409 to null, 400 to "bad_request", 410 to null, 429 to null)
+        val cases = listOf(409 to "something_new", 409 to null, 400 to "bad_request", 410 to null)
         for ((status, code) in cases) {
             val player = FakeLiveTvPlayer()
             val live = controller(player)
@@ -268,6 +271,8 @@ class LiveTvControllerTest {
             { emit(LiveTvEvent.Failed(EngineFailure.Other)) },
             { fail(500, null) },
             { fail(502, "bad_gateway") },
+            // B.12: the device treats 429 like 5xx.
+            { fail(429, "live_too_many_requests") },
             { end() },
         )
         for (failure in failures) {
@@ -563,5 +568,90 @@ class LiveTvControllerTest {
         assertEquals(2, player.opens.size)
         live.close()
         assertTrue(player.released)
+    }
+
+    @Test
+    fun everyRequestNamesThePlayerTheNeighboursAndTheCodecs() = runTest {
+        // 6.4: one value per player instance; B.16: the neighbours; B.23: the decoders.
+        val player = FakeLiveTvPlayer()
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, { testScheduler.currentTime }, { "h264,aac" }, playerId = "p-1")
+        runCurrent()
+        live.start(channel, prev = 6, next = 8)
+        runCurrent()
+        assertEquals("$url?prev=6&next=8&codecs=h264%2Caac", player.opens.single())
+        assertEquals(mapOf("X-Slouchcat-Player" to "p-1"), player.headers.single())
+        // «Nochmals» asks for the same neighbours again.
+        player.fail(404, "not_found")
+        runCurrent()
+        player.headers.clear()
+        live.start(9)
+        runCurrent()
+        assertEquals("http://server.test/api/v1/live/channels/9/stream?codecs=h264%2Caac", player.opens.last())
+        assertEquals("p-1", player.headers.single().getValue(LiveTvController.PLAYER_HEADER))
+    }
+
+    @Test
+    fun aRandomPlayerValueMatchesTheContract() {
+        val ids = List(50) { LiveTvController.newPlayerId() }
+        assertTrue(ids.all { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) })
+        assertEquals(50, ids.toSet().size)
+    }
+
+    @Test
+    fun busySlotsCarryTheChannelsThatRunUntilThePictureComes() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        runCurrent()
+        player.fail(409, "live_slots_busy", channels = listOf(3, 4))
+        runCurrent()
+        assertEquals(listOf(3L, 4L), live.state.value.running)
+        val opened = failEveryRequest(player, until = GIVE_UP + 1_000) { fail(409, "live_slots_busy", channels = listOf(4)) }
+        assertTrue(opened.size > 1)
+        assertEquals(LiveTvState(channelId = channel, error = LiveTvError.SlotsBusy, running = listOf(4)), live.state.value)
+        live.retry()
+        runCurrent()
+        player.picture()
+        runCurrent()
+        assertEquals(LiveTvState(channelId = channel, playing = true), live.state.value)
+    }
+
+    @Test
+    fun holdEndsTheRequestBeforeAtOnceAndStartAsksLater() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        live.hold(8)
+        runCurrent()
+        // The old picture and sound end at once; nothing is asked for 8 yet.
+        assertEquals(1, player.stops)
+        assertEquals(1, player.opens.size)
+        assertEquals(LiveTvState(channelId = 8), live.state.value)
+        advanceTimeBy(2 * GIVE_UP)
+        runCurrent()
+        assertEquals(LiveTvState(channelId = 8), live.state.value)
+        live.hold(8)
+        live.start(8)
+        runCurrent()
+        assertEquals(listOf(url, "http://server.test/api/v1/live/channels/8/stream"), player.opens)
+        assertEquals(1, player.stops)
+    }
+
+    @Test
+    fun anUnplayableChannelIsNeverAskedFor() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        live.start(channel)
+        player.picture()
+        runCurrent()
+        live.notPlayable(8)
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        assertEquals(1, player.opens.size)
+        assertEquals(LiveTvState(channelId = 8, error = LiveTvError.NotPlayable), live.state.value)
+        // The message offers no «Nochmals».
+        assertFalse(live.state.value.error!!.offersRetry)
     }
 }

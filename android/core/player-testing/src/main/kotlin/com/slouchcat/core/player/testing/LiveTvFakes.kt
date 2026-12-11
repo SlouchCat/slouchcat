@@ -24,6 +24,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     /** Every address opened, in order. */
     val opens = mutableListOf<String>()
 
+    /** The headers of every request, in the order of [opens]. */
+    val headers = mutableListOf<Map<String, String>>()
+
     /** Every speed the controller set, in order. */
     val speeds = mutableListOf<Float>()
     var stops = 0
@@ -38,9 +41,10 @@ class FakeLiveTvPlayer : LiveTvPlayer {
         signals.tryEmit(LiveTvSignal(load, event))
     }
 
-    override fun open(url: String, load: Long) {
+    override fun open(url: String, load: Long, headers: Map<String, String>) {
         current = load
         opens += url
+        this.headers += headers
         calls += "open"
         emit(LiveTvEvent.Buffering(true))
     }
@@ -60,9 +64,9 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     /** The body of the request ended. */
     fun end() = emit(LiveTvEvent.Ended)
 
-    /** The request failed; with [status] the server refused it with the problem [code]. */
-    fun fail(status: Int? = null, code: String? = null) =
-        emit(LiveTvEvent.Failed(if (status == null) EngineFailure.Network else EngineFailure.Refused, status, code))
+    /** The request failed; with [status] the server refused it with the problem [code] (and its [channels]). */
+    fun fail(status: Int? = null, code: String? = null, channels: List<Long> = emptyList()) =
+        emit(LiveTvEvent.Failed(if (status == null) EngineFailure.Network else EngineFailure.Refused, status, code, channels))
 
     override fun setSpeed(speed: Float) {
         speeds += speed

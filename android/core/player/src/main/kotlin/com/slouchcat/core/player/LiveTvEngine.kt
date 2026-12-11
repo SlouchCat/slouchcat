@@ -28,8 +28,10 @@ import com.slouchcat.core.api.SlouchcatApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 
 /**
@@ -47,11 +49,12 @@ interface LiveTvPlayer {
     val speedFixed: Boolean
 
     /**
-     * Opens the stream at [url] and plays it from its start (the server starts at an entry point).
-     * Its events carry [load]; what [stop] causes carries [PlayerEngine.NO_LOAD]. The speed is 1.
-     * The player holds its decoders from here until [background] (11.2).
+     * Opens the stream at [url] with the request [headers] and plays it from its start (the server
+     * starts at an entry point). Its events carry [load]; what [stop] causes carries
+     * [PlayerEngine.NO_LOAD]. The speed is 1. The player holds its decoders from here until
+     * [background] (11.2).
      */
-    fun open(url: String, load: Long)
+    fun open(url: String, load: Long, headers: Map<String, String> = emptyMap())
 
     fun setSpeed(speed: Float)
 
@@ -89,9 +92,15 @@ sealed interface LiveTvEvent {
 
     /**
      * The request or the player failed. [httpStatus] and [code] (the `code` of the server's problem
-     * answer) when the server refused the request.
+     * answer) when the server refused the request; [channels]: the ids of its `channels` (409
+     * `live_slots_busy`: the channels that run without a new slot, contract 1.59.0).
      */
-    data class Failed(val failure: EngineFailure, val httpStatus: Int? = null, val code: String? = null) : LiveTvEvent
+    data class Failed(
+        val failure: EngineFailure,
+        val httpStatus: Int? = null,
+        val code: String? = null,
+        val channels: List<Long> = emptyList(),
+    ) : LiveTvEvent
 }
 
 /**
@@ -115,12 +124,12 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
     override var speedFixed: Boolean = false
         private set
 
+    /** Carries the headers of the current request ([open]). */
+    private val dataSource = OkHttpDataSource.Factory(liveHttp(http))
+    private val sources = ProgressiveMediaSource.Factory(dataSource, liveExtractors()).setLoadErrorHandlingPolicy(NO_RETRY)
+
     /** The Media3 player, for the surface of the screen. */
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext, SlouchcatRenderersFactory(context.applicationContext))
-        .setMediaSourceFactory(
-            ProgressiveMediaSource.Factory(OkHttpDataSource.Factory(liveHttp(http)), liveExtractors())
-                .setLoadErrorHandlingPolicy(NO_RETRY),
-        )
         .setLoadControl(liveLoadControl())
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -174,13 +183,14 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
 
     override val aheadMs: Long get() = player.totalBufferedDuration
 
-    override fun open(url: String, load: Long) {
+    override fun open(url: String, load: Long, headers: Map<String, String>) {
         current = load
         speedFixed = false
         // The decoders stay while the screen is in front: a new request does not wait for them (11.2).
         player.setForegroundMode(true)
         player.playbackParameters = PlaybackParameters.DEFAULT
-        player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build())
+        dataSource.setDefaultRequestProperties(headers)
+        player.setMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build()))
         player.playWhenReady = true
         player.prepare()
     }
@@ -226,7 +236,8 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
                 -> EngineFailure.Container
                 else -> EngineFailure.Other
             }
-            return LiveTvEvent.Failed(failure, refusal?.responseCode, refusal?.responseBody?.let(::problemCode))
+            val body = refusal?.responseBody
+            return LiveTvEvent.Failed(failure, refusal?.responseCode, body?.let(::problemCode), body?.let(::problemChannels).orEmpty())
         }
 
         /** No retry inside Media3: [LiveTvController] owns the one bounded sequence of attempts. */
@@ -265,10 +276,16 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
             )
             .build()
 
-        /** The `code` of the server's RFC 9457 problem answer, if the body is one. */
-        fun problemCode(body: ByteArray): String? {
-            val problem = runCatching { SlouchcatApi.json.parseToJsonElement(body.decodeToString()) as? JsonObject }.getOrNull()
-            return (problem?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content
-        }
+        /** The server's RFC 9457 problem answer, if the body is one. */
+        private fun problem(body: ByteArray): JsonObject? =
+            runCatching { SlouchcatApi.json.parseToJsonElement(body.decodeToString()) as? JsonObject }.getOrNull()
+
+        /** The `code` of the server's problem answer, if the body is one. */
+        fun problemCode(body: ByteArray): String? =
+            (problem(body)?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        /** The ids of the top-level `channels` of the server's problem answer (`LiveChannelRef[]`). */
+        fun problemChannels(body: ByteArray): List<Long> =
+            (problem(body)?.get("channels") as? JsonArray).orEmpty().mapNotNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.longOrNull }
     }
 }

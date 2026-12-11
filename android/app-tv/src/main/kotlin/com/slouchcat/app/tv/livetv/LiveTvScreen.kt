@@ -180,6 +180,7 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
         LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, null, error.offersRetry)
         LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, null, error.offersRetry)
         LiveTvError.SlotsBusy -> Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
+        LiveTvError.ConversionsBusy -> Notice(R.string.liveTv_conversionsBusy, null, error.offersRetry)
         // The test mode opens no reception (rule 13): the app's own text for it.
         LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, null, retry = false)
         LiveTvError.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)

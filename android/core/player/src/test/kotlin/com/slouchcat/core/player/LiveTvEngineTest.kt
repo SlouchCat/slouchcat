@@ -57,6 +57,10 @@ class LiveTvEngineTest {
         assertEquals(LiveTvEvent.Failed(EngineFailure.Refused, 409, "live_slots_busy"), LiveTvEngine.failure(refusal(409, busy)))
         // A body that is no problem answer: the status alone.
         assertEquals(LiveTvEvent.Failed(EngineFailure.Refused, 409, null), LiveTvEngine.failure(refusal(409, "<html>busy</html>")))
+        // Contract 1.59.0: the channels that run without a new slot, top-level.
+        val running = """{"status":409,"code":"live_slots_busy","channels":[{"id":3,"name":"A"},{"id":"x"},{"id":5,"name":"B"}]}"""
+        assertEquals(LiveTvEvent.Failed(EngineFailure.Refused, 409, "live_slots_busy", listOf(3, 5)), LiveTvEngine.failure(refusal(409, running)))
+        assertEquals(LiveTvEvent.Failed(EngineFailure.Refused, 429, "live_too_many_requests"), LiveTvEngine.failure(refusal(429, """{"code":"live_too_many_requests"}""")))
     }
 
     @Test
