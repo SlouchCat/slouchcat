@@ -11,13 +11,15 @@ package live
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
-	"github.com/slouchcat/slouchcat/server/internal/netguard"
 	"github.com/slouchcat/slouchcat/server/internal/store"
 )
 
@@ -66,6 +68,7 @@ type options struct {
 	sandboxSlots int        // SLOUCHCAT_SANDBOX_LIVE_SLOTS: receptions in sandbox mode, all sources together
 	userAgent    string     // User-Agent of every request to a source
 	dialControl  source.DialControl
+	companion    Companion // nil: no multicast companion (companion_missing)
 }
 
 // Option configures New.
@@ -93,9 +96,9 @@ func WithDialControl(c source.DialControl) Option { return func(o *options) { o.
 
 // Service is the live TV service; it implements api.LiveService. Create it with New, then Start;
 // Stop ends every reception and writes the last watch time. The dial guard of the sources
-// (netguard.RefuseLocal) can be replaced only by tests (WithDialControl, guarded by
-// TestDialGuardNotBypassed); the local-address check of the administration (netguard.LocalHost)
-// only by the tests of this package (the unexported field localHost).
+// (the grants of each source over netguard.RefuseLocalUnless) can be replaced only by tests
+// (WithDialControl, guarded by TestDialGuardNotBypassed, and the unexported field testRoute); the
+// name lookup of the administration only by the tests of this package (the field lookup).
 type Service struct {
 	db   *store.DB
 	keys Keyring
@@ -111,9 +114,18 @@ type Service struct {
 	// the database read and the apply of a reload.
 	openFor func(sourceID int64) opener
 	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver.
-	probeOpen  func(address string) opener
-	localHost  func(ctx context.Context, rawURL string) bool
-	reloadRead func()
+	probeOpen func(address string) opener
+	// lookup resolves the host names of addresses for their grants (grants.DefaultLookup);
+	// testRoute, if not nil, routes the connections of the HTTP receivers to fake providers
+	// (source.WithTestDialer); own are the networks of the server's interfaces, never grantable.
+	lookup    grants.Lookup
+	testRoute func(address string) (seen, dial string)
+	// testMulticast, if not nil, is the receiver of a joined group in the tests of this package
+	// (a socket does not block durably under testing/synctest).
+	testMulticast func(j companion.Join) receiver
+	own           []netip.Prefix
+	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
+	reloadRead    func()
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -152,13 +164,18 @@ type sourceRT struct {
 
 // New returns the service. log is the redacting logger; keys seals the addresses.
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
-	s := &Service{db: db, keys: keys, log: log, now: time.Now, localHost: netguard.LocalHost,
+	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
 		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
 	s.stopFlush = s.flush
+	own, err := grants.OwnNetworks()
+	if err != nil {
+		log.Warn("live: own networks unreadable", "err", err)
+	}
+	s.own = own
 	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
 	s.slots.learned = s.storeLock
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
@@ -224,6 +241,7 @@ func (s *Service) loop(ctx context.Context) {
 	warm := time.NewTicker(keepWarmEvery)
 	defer warm.Stop()
 	s.prune(ctx)
+	s.refreshHome(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -233,6 +251,7 @@ func (s *Service) loop(ctx context.Context) {
 			s.prune(ctx)
 		case <-recheck.C:
 			s.recheck(ctx)
+			s.refreshHome(ctx)
 		case <-warm.C:
 			s.keepWarm()
 		}

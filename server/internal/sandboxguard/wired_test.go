@@ -118,9 +118,11 @@ func isConfig(t types.Type) bool {
 
 // TestDialGuardNotBypassed is the inverse of TestSandboxSwitchIsWired for the dial guard of live
 // TV (K31-S-03, review finding 16): live.WithDialControl and source.WithDialControl replace
-// netguard.RefuseLocal and exist only for tests. No non-test code calls live.WithDialControl;
-// source.WithDialControl is called only inside internal/live, which forwards the option. The check
-// of local addresses in the administration is an unexported field and not reachable from outside.
+// netguard.RefuseLocal and exist only for tests, and so does source.WithTestDialer (it routes the
+// connections of a test to fake providers). No non-test code calls live.WithDialControl; the two
+// options of package source are called only inside internal/live, which forwards the option or
+// its unexported test field. The name lookup of the administration is an unexported field and not
+// reachable from outside.
 func TestDialGuardNotBypassed(t *testing.T) {
 	pkgs := loadModule(t)
 	targets := map[*types.Func]string{}
@@ -129,12 +131,15 @@ func TestDialGuardNotBypassed(t *testing.T) {
 		if rel != "internal/live" && rel != "internal/live/source" {
 			continue
 		}
-		if fn, ok := p.Types.Scope().Lookup("WithDialControl").(*types.Func); ok {
-			targets[fn] = rel
+		for _, name := range []string{"WithDialControl", "WithTestDialer"} {
+			if fn, ok := p.Types.Scope().Lookup(name).(*types.Func); ok {
+				targets[fn] = rel
+			}
 		}
 	}
-	if len(targets) != 2 {
-		t.Fatalf("found WithDialControl in %v, want internal/live and internal/live/source", slices.Collect(maps.Values(targets)))
+	if len(targets) != 3 {
+		t.Fatalf("found WithDialControl and WithTestDialer in %v, want WithDialControl in internal/live and internal/live/source, WithTestDialer in internal/live/source",
+			slices.Collect(maps.Values(targets)))
 	}
 	for _, p := range pkgs {
 		rel := relPkg(p.PkgPath)
@@ -155,8 +160,8 @@ func TestDialGuardNotBypassed(t *testing.T) {
 				if !known || (owner == "internal/live/source" && rel == "internal/live") {
 					return true
 				}
-				t.Errorf("%s: non-test code uses %s.WithDialControl; it turns off the dial guard and is for tests only",
-					shortPos(p.Fset.Position(id.Pos())), owner)
+				t.Errorf("%s: non-test code uses %s.%s; it turns off the dial guard and is for tests only",
+					shortPos(p.Fset.Position(id.Pos())), owner, fn.Name())
 				return true
 			})
 		}

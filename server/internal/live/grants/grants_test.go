@@ -258,7 +258,7 @@ func TestMatch(t *testing.T) {
 // public addresses always.
 func TestControl(t *testing.T) {
 	s := NewSet([]Target{local("http", "10.0.0.5", 8080, "/a.ts"), local("http", "127.0.0.1", 8080, "/a.ts")})
-	control := s.Control()
+	control := s.Control(nil)
 	req := func(raw string) context.Context {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -270,19 +270,70 @@ func TestControl(t *testing.T) {
 		ctx     context.Context
 		address string
 		ok      bool
+		why     error
 	}{
-		{req("http://10.0.0.5:8080/a.ts"), "10.0.0.5:8080", true},
-		{req("http://tv.lan:8080/a.ts"), "10.0.0.5:8080", true}, // resolved name, granted address
-		{req("http://10.0.0.5:8080/cgi/x"), "10.0.0.5:8080", false},
-		{req("http://tv.lan:8080/a.ts"), "10.0.0.6:8080", false},
-		{context.Background(), "10.0.0.5:8080", false},
-		{req("http://127.0.0.1:8080/a.ts"), "127.0.0.1:8080", false}, // granted, but never grantable
-		{req("http://tv.example.org/a.ts"), "203.0.113.5:80", true},
+		{req("http://10.0.0.5:8080/a.ts"), "10.0.0.5:8080", true, nil},
+		{req("http://tv.lan:8080/a.ts"), "10.0.0.5:8080", true, nil}, // resolved name, granted address
+		{req("http://10.0.0.5:8080/cgi/x"), "10.0.0.5:8080", false, ErrGrantMissing},
+		{req("http://tv.lan:8080/a.ts"), "10.0.0.6:8080", false, ErrAddressChanged},
+		{context.Background(), "10.0.0.5:8080", false, ErrGrantMissing},
+		{req("http://127.0.0.1:8080/a.ts"), "127.0.0.1:8080", false, nil}, // granted, but never grantable
+		{req("http://tv.example.org/a.ts"), "203.0.113.5:80", true, nil},
 	} {
 		err := control(tc.ctx, "tcp", tc.address, nil)
 		if tc.ok != (err == nil) || err != nil && !errors.Is(err, netguard.ErrRefused) {
 			t.Errorf("%s: %v, want allowed %v", tc.address, err, tc.ok)
 		}
+		for _, e := range []error{ErrGrantMissing, ErrAddressChanged} {
+			if errors.Is(err, e) != (tc.why == e) {
+				t.Errorf("%s: %v, want %v", tc.address, err, tc.why)
+			}
+		}
+	}
+}
+
+// TestControlHome is plan B.7: a global IPv6 address in a prefix of the home network the companion
+// reports is local, so it needs a grant like a private address; other global addresses pass.
+func TestControlHome(t *testing.T) {
+	home := []netip.Prefix{netip.MustParsePrefix("2001:db8:1::/48")}
+	granted := local("http", "2001:db8:1::5", 80, "/a.ts")
+	s := NewSet([]Target{granted})
+	control := s.Control(func() []netip.Prefix { return home })
+	u, _ := url.Parse("http://[2001:db8:1::5]/a.ts")
+	other, _ := url.Parse("http://[2001:db8:1::5]/cgi")
+	if err := control(WithRequest(context.Background(), u), "tcp", "[2001:db8:1::5]:80", nil); err != nil {
+		t.Fatalf("granted: %v", err)
+	}
+	if err := control(WithRequest(context.Background(), other), "tcp", "[2001:db8:1::5]:80", nil); !errors.Is(err, ErrGrantMissing) {
+		t.Fatalf("other path: %v", err)
+	}
+	if err := control(WithRequest(context.Background(), u), "tcp", "[2001:db8:2::5]:80", nil); err != nil {
+		t.Fatalf("outside the home network: %v", err)
+	}
+	if err := Check(granted, nil, home...); err != nil {
+		t.Fatalf("Check with home: %v", err)
+	}
+	if err := Check(granted, nil); !errors.Is(err, ErrNotLocal) {
+		t.Fatalf("Check without home: %v", err)
+	}
+	ts, err := Parse(context.Background(), nil, Entry{Address: "http://[2001:db8:1::7]/b.ts"}, home...)
+	if err != nil || len(ts) != 1 {
+		t.Fatalf("Parse with home: %v %+v", err, ts)
+	}
+}
+
+// TestMulticastInterface: the interface of a group comes from its grant, whatever the address says.
+func TestMulticastInterface(t *testing.T) {
+	g := Target{Kind: model.LiveGrantMulticast, Scheme: "udp", IP: netip.MustParseAddr("239.1.1.1"), Port: 5000, Interface: "eth0.20"}
+	s := NewSet([]Target{g})
+	q := g
+	q.Interface = ""
+	if iface, ok := s.MulticastInterface(q); !ok || iface != "eth0.20" {
+		t.Fatalf("got %q %v", iface, ok)
+	}
+	q.Port = 5001
+	if _, ok := s.MulticastInterface(q); ok {
+		t.Fatal("another port matched")
 	}
 }
 

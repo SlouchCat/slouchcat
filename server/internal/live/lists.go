@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/m3u"
 	"github.com/slouchcat/slouchcat/server/internal/live/probe"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
@@ -66,13 +67,19 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		return model.LiveProbe{}, err
 	}
 	if kind == model.LiveProbeMulticast {
-		return model.LiveProbe{Kind: kind}, nil
+		return model.LiveProbe{Kind: kind, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
 	}
-	if s.localHost(ctx, address) {
+	switch needsGrant, refused := s.localState(ctx, address); {
+	case refused:
 		return model.LiveProbe{}, &model.LiveProbeError{Code: model.LiveProbeLocalNotAllowed}
+	case needsGrant:
+		// Nothing is fetched in the home network before a grant (K31-S-02): the probe names what the
+		// address needs, and it becomes a single address with its proposal.
+		return model.LiveProbe{Kind: model.LiveProbeStream,
+			GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address, HLS: isHLSAddress(address)}})}, nil
 	}
 	var out model.LiveProbe
-	err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), s.o.userAgent, func(k string, r io.Reader) error {
+	err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), s.o.userAgent, noGrants.set, func(k string, r io.Reader) error {
 		out.Kind = k
 		if k != model.LiveProbeList {
 			return nil
@@ -83,22 +90,25 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		}
 		n := len(l.Entries)
 		out.Channels, out.Groups = &n, groupsOf(l.Entries)
+		entries := make([]grants.Entry, 0, len(l.Entries))
+		for _, e := range l.Entries {
+			entries = append(entries, grants.Entry{Address: e.URL, HLS: isHLSAddress(e.URL)})
+		}
+		out.GrantsNeeded = s.grantCounts(ctx, entries)
 		return nil
 	})
 	return out, err
 }
 
-// fetchAddress fetches an address through a slot of the login key (B.17) and its guarded HTTP
-// receiver, and tells use what it is (probe.Run).
-func (s *Service) fetchAddress(ctx context.Context, address string, key loginKey, userAgent string, use func(kind string, r io.Reader) error) error {
+// fetchAddress fetches an address through a slot of the login key (B.17) and its HTTP receiver,
+// guarded by the grants of its source (none for a new one), and tells use what it is (probe.Run).
+func (s *Service) fetchAddress(ctx context.Context, address string, key loginKey, userAgent string, set *grants.Set, use func(kind string, r io.Reader) error) error {
 	var open opener
 	if s.probeOpen != nil {
 		open = s.probeOpen(address)
 	} else {
-		opts := []source.Option{source.WithUserAgent(userAgent)}
-		if s.o.dialControl != nil {
-			opts = append(opts, source.WithDialControl(s.o.dialControl))
-		}
+		opts := []source.Option{source.WithUserAgent(userAgent), source.WithGrants(set, s.homePrefixes)}
+		opts = append(opts, s.testDial()...)
 		src, err := source.NewHTTP(address, opts...)
 		if err != nil {
 			return (&model.ValidationError{}).Add("address", model.LiveAddressInvalid)
@@ -165,7 +175,7 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	if err := s.reload(ctx); err != nil {
+	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
 	return s.getSource(ctx, id)
@@ -237,7 +247,7 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	return res, s.reload(ctx)
+	return res, s.reloadAdopting(ctx, sourceID)
 }
 
 // RefreshSource answers refreshLiveSource: the list of the source is fetched through a slot of its
@@ -268,7 +278,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		key = loginOf(sourceID, src.Kind, address, "")
 	}
 	var res model.LiveSyncResult
-	err = s.fetchAddress(ctx, address, key, ua, func(kind string, r io.Reader) error {
+	err = s.fetchAddress(ctx, address, key, ua, s.cat.Load().grantsOf(sourceID).set, func(kind string, r io.Reader) error {
 		var l *m3u.List
 		if kind == model.LiveProbeList {
 			var err error
@@ -296,7 +306,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		s.markSync(ctx, sourceID, model.LiveSyncFailed)
 		return model.LiveSyncResult{}, err
 	}
-	return res, s.reload(ctx)
+	return res, s.reloadAdopting(ctx, sourceID)
 }
 
 // answeredNoList tells a probe code of an answer that is no list from a fetch that failed.

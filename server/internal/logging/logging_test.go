@@ -306,13 +306,18 @@ func TestRedactLiveTV(t *testing.T) {
 		"stream_url", "http://plain.example.org/stream-FAKE.ts",
 		"sourceUrl", "http://plain.example.org/source-FAKE.ts",
 		"source_address", "http://plain.example.org/address-FAKE.ts",
+		"guide_url", "http://plain.example.org/xmltv-FAKE.php",
+		"playlistUrl", "http://plain.example.org/playlist-FAKE.m3u8",
+		"segment_url", "http://plain.example.org/segment-FAKE.ts",
+		"logo_url", "http://plain.example.org/logo.png?token-FAKE",
 		"own", "/api/v1/live/channels/12/stream",
 		"radio", "/api/v1/radio/live/01JZZZZZZZZZZZZZZZZZZZZZZZ/index.m3u8",
 		"mail", "write to support@example.org about https://example.org/a",
 	)
 	out := buf.String()
 	for _, secret := range []string{"iptvuser", "iptv-FAKE-pass", "uname-FAKE", "pw-FAKE", "xuser-FAKE", "xpass-FAKE",
-		"u2-FAKE", "p2-FAKE", "xuser2-FAKE", "xpass2-FAKE", "stream-FAKE", "source-FAKE", "address-FAKE"} {
+		"u2-FAKE", "p2-FAKE", "xuser2-FAKE", "xpass2-FAKE", "stream-FAKE", "source-FAKE", "address-FAKE",
+		"xmltv-FAKE", "playlist-FAKE", "segment-FAKE", "token-FAKE"} {
 		if strings.Contains(out, secret) {
 			t.Errorf("output contains %q: %s", secret, out)
 		}
@@ -324,7 +329,8 @@ func TestRedactLiveTV(t *testing.T) {
 			t.Errorf("output lost %q: %s", keep, out)
 		}
 	}
-	for _, key := range []string{"stream_url", "streamUrl", "source_url", "sourceAddress", "source-address"} {
+	for _, key := range []string{"stream_url", "streamUrl", "source_url", "sourceAddress", "source-address",
+		"guide_url", "guideUrl", "playlist_url", "segmentUrl", "logo_url"} {
 		if !isSensitiveKey(key) {
 			t.Errorf("isSensitiveKey(%q) = false, want true", key)
 		}

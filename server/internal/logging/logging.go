@@ -66,7 +66,10 @@ const (
 // meeting point id (pair_id, meeting_point_id), the sealed packet and token (packet,
 // sealed_token) and the Google token of the app (fcm_token; "token" covers it too). Concept 31
 // (K31-S-01 a) adds the addresses of live TV sources, which can carry user and password
-// (stream_url, source_url, source_address).
+// (stream_url, source_url, source_address); packages 5 and 6 add the programme address of a login
+// (guide_url, xmltv.php with user and password), the playlist and segment addresses of an HLS
+// source (playlist_url, segment_url) and the logo address of a list (logo_url), whose query can
+// carry a token.
 var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorization", "secret", "pinhash", "tokenhash", "passwordhash",
 	"youtubeapikey", "tvdbapikey", "tvdbpin", "verifier", "clientid",
 	"smtppassword", "bottoken", "passphrase", "vapidprivatekey", "p256dh", "authsecret", "endpoint",
@@ -75,7 +78,7 @@ var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorizatio
 	"apptoken", "devicetoken", "slouchcatdevice",
 	"voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
 	"sealedtoken", "fcmtoken",
-	"streamurl", "sourceurl", "sourceaddress"}
+	"streamurl", "sourceurl", "sourceaddress", "guideurl", "playlisturl", "segmenturl", "logourl"}
 
 // sensitiveQuery matches the value of the query parameters api_key, apikey, key (YouTube Data API),
 // st (stream token), dt (download token, M5), rt (radio listen token, concept 16) and the credentials of private podcast feeds and their

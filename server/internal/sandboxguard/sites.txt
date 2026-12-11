@@ -33,6 +33,10 @@ webpush  internal/notify/push  GenerateVAPID  inside  generates the server's VAP
 
 live  internal/live/source  NewHTTP  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the dialer of a source's own transport (d.DialContext as value); it dials only for (*HTTP).Open
 live  internal/live/source  (*HTTP).Open  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer,TestSandboxLiveProbeNeedsSlot  the stream request of a reception and of a probe; a reception starts after slots.acquire for a viewer (kept warm, linger and neighbours never in sandbox mode), a probe after slots.acquire for the probe (B.17)
+live  internal/live/grants  (Transport).RoundTrip  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer,TestSandboxLiveProbeNeedsSlot  puts the URL of every request of a source's transport on its context for the dial guard (grants of the source) and hands it to the base transport; it wraps only the transport of source.NewHTTP (WithGrants), which dials only for (*HTTP).Open of a reception after slots.acquire or of a probe after slots.acquire for the probe
+live  internal/live/source  (*HLS).get  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  every playlist and segment request of an HLS source; reached only through (*HLS).Open of a reception, which the live service starts after slots.acquire for a viewer
+live  internal/live/companion  NewClient  inside  the dialer of the multicast companion client: a Unix socket in the socket folder of the installation, to the companion of the same installation (Join, Interfaces); nothing leaves the host, and the companion sends no data (concept 31 section 8.2)
+live  internal/live/logo  Fetch  reads  a GET of a channel logo through the plain guarded client (no grants, no credentials, no slot); only in the background job, never on a viewer's request (K31-S-05)
 
 # --- file: helpers (every caller below is a site of its own) ---------------------------------------
 
@@ -159,6 +163,11 @@ file  internal/transcode  *  inside  ffmpeg work directories below the cache (se
 file  internal/offline  (*Service).fetchSource  inside  fetches an enclosure (fetch.Fetch) below the offline downloads directory it opens (s.root(), below the cache root)
 file  internal/offline  *  inside  the offline packages below the cache root (copies, trickplay copies, fetched enclosures, removal of evicted packages)
 file  internal/radio  *  inside  radio buffers in the radio directory and logos and covers below <cache>/images/radio
+file  internal/live/companion  Listen  inside  the multicast companion's own Unix socket in its socket folder (removes a stale socket, creates the new one with mode 0600); stays in the installation
+file  internal/live/epg  Spool  inside  writes the temporary file of a programme download in the folder its caller passes (below the cache); stays in the installation
+file  internal/live/epg  (*File).Close  inside  removes the temporary file Spool wrote; stays in the installation
+file  internal/live/logo  Store  inside  writes the recoded logo of a channel below <cacheDir>/images/live/<channel>/ (temporary name, then rename); stays in the installation
+file  internal/live/logo  Remove  inside  removes the logo folder of a channel below <cacheDir>/images/live/; stays in the installation
 file  internal/updater  WriteJSONOwned  helper  writes a JSON file atomically at the path its caller passes
 file  internal/updater  WriteJSON  helper  writes a JSON file atomically at the path its caller passes (WriteJSONOwned)
 file  internal/updater  (*Recorder).write  inside  writes server.json into the folder shared with the updater companion (the recorder's own path, paper 8.2)

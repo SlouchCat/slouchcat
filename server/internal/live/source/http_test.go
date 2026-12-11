@@ -187,6 +187,28 @@ func TestReceiveUserAgent(t *testing.T) {
 	}
 }
 
+// TestReceiveReferrer: the http-referrer of a list entry goes with the first request only, never
+// to the target of a redirect (K31-S-01 c).
+func TestReceiveReferrer(t *testing.T) {
+	var first, second string
+	b := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		second = r.Header.Get("Referer")
+		_, _ = w.Write(livetest.Null())
+	}))
+	defer b.Close()
+	a := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		first = r.Header.Get("Referer")
+		http.Redirect(w, r, b.URL+"/stream.ts", http.StatusFound)
+	}))
+	defer a.Close()
+	if err := open(t, a.URL+"/a.ts", allow(addr(a), addr(b)), source.WithReferrer("https://portal.example/watch")); err != nil {
+		t.Fatal(err)
+	}
+	if first != "https://portal.example/watch" || second != "" {
+		t.Fatalf("Referer first %q, after the redirect %q", first, second)
+	}
+}
+
 // TestReceiveTransportPerSource is K31-S-12: two sources on the same address do not share a
 // connection; closing a source closes its idle connections, and it opens nothing afterwards.
 func TestReceiveTransportPerSource(t *testing.T) {

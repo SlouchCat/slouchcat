@@ -41,6 +41,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
 	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -94,6 +95,9 @@ func run(args []string) int {
 	if cmd == "scanbench" {
 		return scanbench(args) // own flags, temporary database
 	}
+	if cmd == "multicast" {
+		return multicast(args) // the multicast companion of live TV, own environment (concept 31 section 8.2)
+	}
 	cfg, err := config.Load(args, os.Getenv)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "usage: slouchcat [serve|healthcheck] [flags]")
@@ -113,7 +117,7 @@ func run(args []string) int {
 	case "watchbench":
 		return watchbench(args)
 	default:
-		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck or dump)\n", cmd)
+		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck, dump or multicast)\n", cmd)
 		return 2
 	}
 }
@@ -532,7 +536,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// no job and no process (K31-N-09). Stop runs before the database closes (it writes the
 	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
 	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
-		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version))
+		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version),
+		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)))
 	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
 	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).

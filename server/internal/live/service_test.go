@@ -12,7 +12,6 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
-	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
 // TestServiceAdmin covers the administration of sources (plan B.2): validation codes, the origin
@@ -72,7 +71,6 @@ func TestServiceAdmin(t *testing.T) {
 		t.Fatal("enabled without a channel")
 	}
 
-	e.s.localHost = netguard.LocalHost // IP literals only: no lookup
 	long := strings.Repeat("x", nameMaxLen+1)
 	for _, tc := range []struct {
 		name, address, field, code string
@@ -87,7 +85,7 @@ func TestServiceAdmin(t *testing.T) {
 		{"A", "http://198.51.100.7/a.ts#x", "address", model.LiveAddressInvalid},
 		{"A", "file:///etc/passwd", "address", model.LiveAddressSchemeNotSupported},
 		{"A", "http://127.0.0.1:8080/a.ts", "address", model.LiveAddressLocal},
-		{"A", "http://192.168.1.5/a.ts", "address", model.LiveAddressLocal},
+		{"A", "http://[::ffff:127.0.0.1]/a.ts", "address", model.LiveAddressLocal},
 		{"A", "http://169.254.169.254/latest", "address", model.LiveAddressLocal},
 		{"A", "http://[::1]/a.ts", "address", model.LiveAddressLocal},
 	} {
@@ -97,14 +95,11 @@ func TestServiceAdmin(t *testing.T) {
 			t.Errorf("create %q %q: %v, want %s %s", tc.name, tc.address, err, tc.field, tc.code)
 		}
 	}
-	// Since contract 1.59.0: RTSP has a probe code of its own (9.1), multicast comes with package 2.
-	rtsp, udp := "rtsp://198.51.100.7/a", "udp://@239.0.0.1:1234"
+	// Since contract 1.59.0: RTSP has a probe code of its own (9.1); multicast is TestMulticastSource.
+	rtsp := "rtsp://198.51.100.7/a"
 	var pe *model.LiveProbeError
 	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &rtsp}); !errors.As(err, &pe) || pe.Code != model.LiveProbeRTSPNotSupported {
 		t.Errorf("create rtsp: %v", err)
-	}
-	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &udp}); !errors.Is(err, model.ErrLiveNotBuilt) {
-		t.Errorf("create udp: %v", err)
 	}
 	if list, _ := e.s.ListSources(ctx); len(list) != 0 {
 		t.Fatalf("a refused source was stored: %+v", list)

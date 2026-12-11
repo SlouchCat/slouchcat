@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
@@ -61,6 +63,14 @@ const (
 	problemHTTPStatus   problem = "http_status"
 	problemNoData       problem = "no_data"
 	problemEncrypted    problem = "encrypted"
+	// Multicast (package 2, section 8.5).
+	problemCompanionMissing problem = "companion_missing"
+	problemNoMulticastData  problem = "no_multicast_data"
+	problemMulticastStopped problem = "multicast_stopped"
+	problemSomeGroupsSilent problem = "some_groups_silent"
+	// Network grants (package 2, section 8.4).
+	problemGrantMissing   problem = "grant_missing"
+	problemAddressChanged problem = "address_changed"
 )
 
 var (
@@ -78,6 +88,14 @@ var (
 	// time is set, one more attempt after it, then the viewer gets «Empfangsplätze belegt»).
 	errLimitRefused = errors.New("live: the provider refused the connection for its limit")
 )
+
+// receiver is the receiver of a channel: its HTTP receiver (*source.HTTP) or its multicast
+// receiver (*source.Multicast).
+type receiver interface {
+	Open(ctx context.Context) (io.ReadCloser, error)
+	CloseIdle()
+	Close()
+}
 
 // opener opens one connection to the source and returns its stream. The HTTP receiver of package
 // source is one; tests use a pipe.
@@ -135,7 +153,7 @@ func newReception(open opener, log *slog.Logger, scrub func(string) string, onEn
 // onEnd (if not nil) gets the problem of a disturbed source. Error texts of the reception are
 // logged only through the source's scrubber. open replaces src.Open when it is not nil (the
 // opener seam of the service tests, build plan D.9); src may then be nil.
-func prepare(sl *slots, key loginKey, p purpose, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
+func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
 	if err := sl.acquire(key, p); err != nil {
 		return nil, err
 	}
@@ -390,6 +408,7 @@ func (rc *reception) guardedLoop() (err error) {
 func (rc *reception) loop() error {
 	failures, refusals := 0, 0
 	connected := false
+	fault := problemNone // the multicast fault of the last attempt (8.5)
 	for {
 		body, err := rc.open(rc.ctx)
 		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {
@@ -410,7 +429,9 @@ func (rc *reception) loop() error {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}
 			connected = true
-			rc.setState(stateReceiving, problemNone)
+			if fault == problemNone {
+				rc.setState(stateReceiving, problemNone)
+			} // else the fault stays visible until data arrives (pump, 8.5)
 			began := time.Now()
 			var started bool
 			started, err = rc.pump(body)
@@ -425,7 +446,8 @@ func (rc *reception) loop() error {
 		if final(err) || failures == len(rc.waits) {
 			return err
 		}
-		rc.setState(stateRecovering, problemNone)
+		fault = multicastFault(err)
+		rc.setState(stateRecovering, fault)
 		rc.log.Info("live reception broken, reconnecting", "attempt", failures+1, "err", rc.scrub(err.Error()))
 		t := time.NewTimer(rc.waits[failures])
 		failures++
@@ -461,12 +483,17 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 
 	f := feeder{ring: rc.ring, checker: ts.NewChecker()}
 	buf := make([]byte, readChunk)
+	arrived := false
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
 			passed, ferr := f.feed(buf[:n])
 			if passed > 0 {
 				watchdog.Reset(noDataTimeout)
+				if !arrived {
+					arrived = true
+					rc.setState(stateReceiving, problemNone) // ends a fault of 8.5 shown while recovering
+				}
 			}
 			if ferr != nil {
 				return f.started, ferr
@@ -476,6 +503,8 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 			switch {
 			case silent.Load():
 				return f.started, errNoData
+			case multicastFault(err) != problemNone:
+				return f.started, err // a group without data is no answer of another kind (8.5)
 			case !f.aligner.Locked():
 				// A source that ends before a packet grid answered with something else.
 				return f.started, fmt.Errorf("%w: %w", ts.ErrNotMPEGTS, err)
@@ -595,10 +624,21 @@ func (c *streamClock) observe(wall time.Time, pcr uint64, has bool) bool {
 	return false
 }
 
+// multicastFault returns the fault of section 8.5 that err names (companion missing, a group
+// without data, a group that stopped), problemNone for every other error. A reception shows it
+// while it recovers, so the administration names it 5 s after the join (K31-F-33).
+func multicastFault(err error) problem {
+	switch p := classify(err); p {
+	case problemCompanionMissing, problemNoMulticastData, problemMulticastStopped:
+		return p
+	}
+	return problemNone
+}
+
 // final reports whether err ends the reception without a new attempt (5.7, plan D.4).
 func final(err error) bool {
 	switch classify(err) {
-	case problemAuthRejected, problemNotMPEGTS, problemEncrypted:
+	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged:
 		return true
 	}
 	return false
@@ -610,6 +650,10 @@ func classify(err error) problem {
 	switch {
 	case errors.Is(err, source.ErrAuthRejected):
 		return problemAuthRejected
+	case errors.Is(err, grants.ErrAddressChanged):
+		return problemAddressChanged
+	case errors.Is(err, grants.ErrGrantMissing):
+		return problemGrantMissing
 	case errors.Is(err, netguard.ErrRefused):
 		return problemLocalRefused
 	case errors.As(err, &status):
@@ -620,6 +664,12 @@ func classify(err error) problem {
 		return problemEncrypted
 	case errors.Is(err, errNoData):
 		return problemNoData
+	case errors.Is(err, companion.ErrMissing):
+		return problemCompanionMissing
+	case errors.Is(err, source.ErrNoMulticastData):
+		return problemNoMulticastData
+	case errors.Is(err, source.ErrMulticastStopped):
+		return problemMulticastStopped
 	}
 	return problemUnreachable
 }

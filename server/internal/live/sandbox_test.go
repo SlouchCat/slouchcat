@@ -34,6 +34,10 @@ func sandboxEnv(t *testing.T, slots int, upstreams ...*livetest.Upstream) (*env,
 	return e, srcs
 }
 
+// publicURL is a public address of the documentation range that the test route of a test takes to
+// its fake provider.
+const publicURL = "http://198.51.100.50:8080"
+
 // allowOnly is the dial guard of these tests: the fake providers pass, everything else local is
 // refused as in production.
 func allowOnly(allowed map[string]bool) source.DialControl {
@@ -169,7 +173,10 @@ func TestSandboxLiveProbeNeedsSlot(t *testing.T) {
 	u, _ := streamingUpstream(t)
 	e, _ := sandboxEnv(t, 0, u)
 	e.s.probeOpen = nil
-	if _, err := e.s.Probe(t.Context(), admin, u.URL+testAddressPath); !errors.Is(err, model.ErrSandbox) {
+	// The probe refuses a loopback address before a fetch (K31-S-08), so it names a public one and
+	// the test route takes the connection to the fake provider.
+	e.s.testRoute = func(address string) (string, string) { return address, u.Listener.Addr().String() }
+	if _, err := e.s.Probe(t.Context(), admin, publicURL+testAddressPath); !errors.Is(err, model.ErrSandbox) {
 		t.Fatalf("probe without slots: %v", err)
 	}
 	if requests(u) != 0 {
@@ -179,7 +186,8 @@ func TestSandboxLiveProbeNeedsSlot(t *testing.T) {
 	v, _ := streamingUpstream(t)
 	e, srcs := sandboxEnv(t, 1, v)
 	e.s.probeOpen = nil
-	if p, err := e.s.Probe(t.Context(), admin, v.URL+testAddressPath); err != nil || p.Kind != model.LiveProbeStream {
+	e.s.testRoute = func(address string) (string, string) { return address, v.Listener.Addr().String() }
+	if p, err := e.s.Probe(t.Context(), admin, publicURL+testAddressPath); err != nil || p.Kind != model.LiveProbeStream {
 		t.Fatalf("probe with a slot: %+v %v", p, err)
 	}
 	waitIdle(t, e, v)
@@ -188,7 +196,7 @@ func TestSandboxLiveProbeNeedsSlot(t *testing.T) {
 	}
 	f := e.fetch(viewerSession(1, 1, 10), srcs[0].ChannelID)
 	f.waitData(t)
-	if _, err := e.s.Probe(t.Context(), admin, v.URL+testAddressPath); !errors.Is(err, model.ErrLiveSlotsBusy) {
+	if _, err := e.s.Probe(t.Context(), admin, publicURL+testAddressPath); !errors.Is(err, model.ErrLiveSlotsBusy) {
 		t.Fatalf("probe with the slot watched: %v", err)
 	}
 	f.stop(t)
