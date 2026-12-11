@@ -811,11 +811,17 @@ const radioRoute = createRoute({
 const tvSearch = (search: Record<string, unknown>): { group?: string } =>
   typeof search.group === 'string' && search.group !== '' ? { group: search.group } : {};
 
+/** `/tv` also takes `view=guide`: the programme guide as the page's view (11.5). */
+const tvListSearch = (search: Record<string, unknown>): { group?: string; view?: 'guide' } => ({
+  ...tvSearch(search),
+  ...(search.view === 'guide' ? { view: 'guide' as const } : {}),
+});
+
 // concept 31: «Fernsehen», the channel list; the channel itself plays full screen (tvChannelRoute).
 const tvRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/tv',
-  validateSearch: tvSearch,
+  validateSearch: tvListSearch,
   component: lazyRouteComponent(() => import('@/features/livetv/LiveTvPage'), 'LiveTvPage'),
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppLink, ChoiceChips, SpatialGroup, setSpatialFocus, useSpatialItem } from '@/ui';
+import { ChannelLogo, NowNextLines } from './NowNext';
 import { channelsOf, type LiveChannel } from './queries';
 import styles from './LiveTv.module.css';
 
@@ -28,10 +29,12 @@ interface ChannelRowProps {
   focusKey: string;
   /** ← on the line: the group choice. */
   groupKey: string;
+  /** The clock of the progress bars. */
+  now: number;
   onWatch?: (channel: LiveChannel, event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-function ChannelRow({ channel, href, current, focusKey, groupKey, onWatch }: ChannelRowProps) {
+function ChannelRow({ channel, href, current, focusKey, groupKey, now, onWatch }: ChannelRowProps) {
   const { t } = useTranslation();
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({
     focusKey,
@@ -53,7 +56,11 @@ function ChannelRow({ channel, href, current, focusKey, groupKey, onWatch }: Cha
         onClick={(event) => onWatch?.(channel, event)}
       >
         <span className={styles.number}>{channel.number}</span>
-        <span className={styles.rowName}>{channel.name}</span>
+        <ChannelLogo channel={channel} />
+        <span className={styles.rowMain}>
+          <span className={styles.rowName}>{channel.name}</span>
+          <NowNextLines channel={channel} now={now} variant="list" />
+        </span>
         {channel.unplayable && (
           <span className={styles.rowNote}>{t('liveTv.notPlayableHere')}</span>
         )}
@@ -76,6 +83,8 @@ interface ChannelListProps {
   onWatch?: (channel: LiveChannel, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Prefix of the focus keys. */
   focusKey: string;
+  /** The clock of the progress bars (useProgrammeClock). */
+  now: number;
 }
 
 export function ChannelList({
@@ -87,6 +96,7 @@ export function ChannelList({
   current,
   onWatch,
   focusKey,
+  now,
 }: ChannelListProps) {
   const { t } = useTranslation();
   const shown = channelsOf(channels, group);
@@ -135,6 +145,7 @@ export function ChannelList({
               current={channel.id === current}
               focusKey={channelRowKey(focusKey, channel.id)}
               groupKey={groupChipKey(focusKey, group)}
+              now={now}
               onWatch={onWatch}
             />
           ))}

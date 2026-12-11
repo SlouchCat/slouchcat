@@ -748,6 +748,10 @@
         "dialog": {
           "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“."
         }
+      },
+      "guide": {
+        "derived": "Aus „{{name}}“",
+        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder „Keine“."
       }
     }
   },

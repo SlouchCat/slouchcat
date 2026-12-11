@@ -271,3 +271,354 @@
 .pauseState:empty {
   display: none;
 }
+
+/* ---------- now and next, logos (package 6) ---------- */
+
+/* A channel's logo from the server's cache; absent without one (never a broken picture). */
+.logo {
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 1.75rem;
+  object-fit: contain;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.nowNextList,
+.nowNextOverlay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-1);
+  min-width: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-regular);
+}
+
+.nowNextOverlay {
+  inline-size: min(32rem, 100%);
+  font-size: var(--sc-font-size-md);
+}
+
+.nowLine,
+.nextLine {
+  display: flex;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.nowLine {
+  color: var(--sc-color-text-primary);
+}
+
+.programmeLabel {
+  flex: none;
+  color: var(--sc-color-text-secondary);
+}
+
+.programmeTime {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.programmeTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.programmeProgress {
+  display: block;
+  max-inline-size: 16rem;
+}
+
+.noGuide {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- the programme guide (11.5) ---------- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.guide {
+  --guide-hour: 16rem;
+  --guide-channel: 13rem;
+  --guide-row: 3.5rem;
+  --guide-head: 3rem;
+  --guide-now-label: 1.5rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The page's view: as high as the screen leaves below the title. */
+.guidePage {
+  block-size: max(24rem, calc(100dvh - var(--sc-size-header-height) - 14rem));
+}
+
+/* Over the picture: the whole layer. */
+.guideLayer {
+  flex: 1;
+}
+
+.guideInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-block-size: 5.5rem;
+  max-inline-size: var(--sc-size-content-max);
+}
+
+.guideInfo p {
+  margin: 0;
+}
+
+.guideInfoTime {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.guideInfoTitle {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.guideInfoSubtitle {
+  color: var(--sc-color-text-secondary);
+}
+
+.guideInfoText {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* The grid scrolls in both directions inside itself; the page never gets wider than the screen. */
+.guideScroller {
+  flex: 1;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+  scroll-padding-block-start: var(--guide-head);
+  scroll-padding-inline-start: var(--guide-channel);
+}
+
+.guideGrid {
+  position: relative;
+  inline-size: calc(var(--guide-channel) + var(--guide-hours) * var(--guide-hour));
+}
+
+.guideHead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--sc-z-sticky);
+  display: flex;
+  block-size: var(--guide-head);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideCorner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-raised);
+  flex: none;
+  inline-size: var(--guide-channel);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideAxis {
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--guide-hours) * var(--guide-hour));
+}
+
+.guideSlot {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--offset) * var(--guide-hour));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-1);
+  padding-block-start: var(--sc-space-1);
+  padding-inline-start: var(--sc-space-2);
+  border-inline-start: 1px solid var(--sc-color-border-subtle);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.guideDay {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.guideRow {
+  display: flex;
+  block-size: var(--guide-row);
+  border-block-start: 1px solid var(--sc-color-border-subtle);
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--guide-row);
+}
+
+.guideChannel {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-2);
+  inline-size: var(--guide-channel);
+  padding-inline: var(--sc-space-3);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideChannelName {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guideTrack {
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--guide-hours) * var(--guide-hour));
+}
+
+.guideCell {
+  position: absolute;
+  inset-block: var(--sc-space-1);
+  inset-inline-start: calc(var(--offset) * var(--guide-hour));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  inline-size: calc(var(--length) * var(--guide-hour) - var(--sc-space-1));
+  min-inline-size: 0;
+  padding-inline: var(--sc-space-2);
+  overflow: hidden;
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-2);
+  cursor: pointer;
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.guideCell[data-running] {
+  background-color: var(--sc-color-surface-3);
+}
+
+.guideCell[data-none] {
+  color: var(--sc-color-text-secondary);
+  background-color: transparent;
+}
+
+.guideCell:hover,
+.guideCell:focus-visible {
+  background-color: var(--sc-color-surface-3);
+}
+
+/* The ring inside the cell: the scroller would cut one outside it. */
+.guideCell:focus-visible {
+  outline-offset: calc(-1 * var(--sc-focus-ring-width));
+}
+
+.guideCellTitle,
+.guideCellTime {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guideCellTitle {
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.guideCellTime {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line «jetzt» across every row. */
+.guideNow {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--guide-channel) + var(--offset) * var(--guide-hour));
+  z-index: var(--sc-z-sticky);
+  inline-size: 2px;
+  background-color: var(--sc-accent);
+  pointer-events: none;
+}
+
+/* Below the clock times of the axis, so it never covers one. */
+.guideNowLabel {
+  position: sticky;
+  inset-block-start: var(--guide-now-label);
+  margin-block-start: var(--guide-now-label);
+  display: block;
+  inline-size: max-content;
+  padding: 0 var(--sc-space-1);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-accent);
+  color: var(--sc-color-text-on-accent);
+  font-size: var(--sc-font-size-xs);
+}
+
+/* The guide over the picture: the whole screen. */
+.guideLayerFrame {
+  position: absolute;
+  inset: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  padding: var(--sc-space-6) var(--page-gutter);
+  background-color: var(--sc-color-bg-overlay);
+}
+
+@media (width < 768px) {
+  .guide {
+    --guide-hour: 12rem;
+    --guide-channel: 7.5rem;
+  }
+
+  .guideChannel .logo {
+    display: none;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guideCell {
+    transition: none;
+  }
+}

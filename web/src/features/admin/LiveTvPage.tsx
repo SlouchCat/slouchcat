@@ -13,6 +13,7 @@ import {
   useStatusMessage,
 } from '@/ui/aria';
 import { ChannelsTab } from './livetv/ChannelsTab';
+import { GuideTab } from './livetv/GuideTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
@@ -20,14 +21,15 @@ import { liveTvKeys, type LiveSource } from './livetv/queries';
 
 /**
  * The tabs of 11.6 that exist so far; the ids are part of links and stay stable. «Übersicht»
- * (package 8) and «Programmdaten» (package 6) come with their packages.
+ * comes with package 8.
  */
-const TABS = ['quellen', 'sender', 'einstellungen'] as const;
+const TABS = ['quellen', 'sender', 'programmdaten', 'einstellungen'] as const;
 
 /**
  * «Fernsehen» in the administration (concept 31, 11.6; tabs as on the radio page): «Quellen»
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
- * channel of every source) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
+ * channel of every source), «Programmdaten» (the mappings, their suggestions and the programme
+ * sources, package 6) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab; the new source stands in «Quellen».
  */
 export function LiveTvPage() {
@@ -83,6 +85,13 @@ function LiveTvContent() {
             content: <ChannelsTab titleRef={titleRef} onMessage={setMessage} />,
           },
           {
+            id: 'programmdaten',
+            label: t('admin.tv.tabs.guide'),
+            content: (
+              <GuideTab titleRef={titleRef} onAdd={() => setDialog('new')} onMessage={setMessage} />
+            ),
+          },
+          {
             id: 'einstellungen',
             label: t('admin.tv.tabs.settings'),
             content: <SettingsTab titleRef={titleRef} />,
@@ -99,7 +108,8 @@ function LiveTvContent() {
             });
             setMessage(note ? `${done} ${note}` : done);
             setDialog(null);
-            if (dialog === 'new') selectTab('quellen');
+            // A programme source added from «Programmdaten» shows there; any other in «Quellen».
+            if (dialog === 'new' && tab !== 'programmdaten') selectTab('quellen');
             void queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
           }}
         />

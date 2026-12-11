@@ -1,6 +1,5 @@
 // The keys of the full screen in the browser (concept 31, 11.5): the arrows as on the TV, digits,
-// Enter, Escape, Space (pause and resume) and `l` (live, 12.1). The guide (`g`) comes with
-// package 6 (step W-8) and gets its own action here.
+// Enter, Escape, Space (pause and resume), `l` (live, 12.1) and `g` (the programme guide).
 
 export type LiveTvKeyAction =
   /** Up, Down, Channel +/−: the next or the previous channel in the group. */
@@ -18,7 +17,9 @@ export type LiveTvKeyAction =
   /** Space, Play/Pause: pause, or resume where the picture stopped (12.1). */
   | { kind: 'pause' }
   /** `l`, Fast forward: to the live edge (12.1). */
-  | { kind: 'live' };
+  | { kind: 'live' }
+  /** `g`, the remote's Guide key: the programme guide over the picture. */
+  | { kind: 'guide' };
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey'>;
 
@@ -40,6 +41,8 @@ const named: Record<string, LiveTvKeyAction> = {
   MediaPlayPause: { kind: 'pause' },
   l: { kind: 'live' },
   MediaFastForward: { kind: 'live' },
+  g: { kind: 'guide' },
+  Guide: { kind: 'guide' },
 };
 
 /** The action of a key, or null for one the page leaves to the browser (and every shortcut). */

@@ -7063,7 +7063,8 @@
         "label": "Bereiche von Fernsehen",
         "sources": "Quellen",
         "channels": "Sender",
-        "settings": "Einstellungen"
+        "settings": "Einstellungen",
+        "guide": "Programmdaten"
       },
       "kinds": {
         "stream": "Stream",
@@ -7108,7 +7109,9 @@
           "disabled": "Ausgeschaltete",
           "missing": "Fehlen in der Quelle",
           "unplayable": "Nicht abspielbar",
-          "keep_warm": "Bereitgehaltene"
+          "keep_warm": "Bereitgehaltene",
+          "no_guide": "Ohne Programmdaten",
+          "guide_suggested": "Mit Vorschlag"
         },
         "noMatch": "Kein Sender passt zur Suche.",
         "selected_one": "{{count}} ausgewählt",
@@ -7326,6 +7329,50 @@
           "expiring": "Der Zugang läuft am {{date}} ab.",
           "httpOnly": "Der Anbieter spricht nur HTTP: Die Zugangsdaten gehen unverschlüsselt zum Anbieter."
         }
+      },
+      "guide": {
+        "counts": "Zuordnung der Programmdaten",
+        "automatic": "Automatisch",
+        "manual": "Von Hand",
+        "suggested": "Vorschläge",
+        "without": "Ohne",
+        "stale": "Veraltet",
+        "sources": "Programmquellen",
+        "refresh": "Jetzt aktualisieren",
+        "add": "Programmquelle hinzufügen",
+        "noSources": "Noch keine Programmquelle. Füge eine Adresse mit Programmdaten (XMLTV) hinzu; eine Senderliste mit Verweis auf Programmdaten und ein Xtream-Zugang bringen ihre eigene mit.",
+        "refreshing": "Die Programmdaten werden geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.",
+        "derived": "Aus «{{name}}»",
+        "columns": {
+          "origin": "Herkunft",
+          "channels": "Kanäle",
+          "programmes": "Sendungen",
+          "fetch": "Letzter Abruf",
+          "channel": "Sender",
+          "candidate": "Vorschlag"
+        },
+        "fetch": {
+          "ok": "Geladen",
+          "unchanged": "Unverändert",
+          "refused": "Abgelehnt",
+          "failed": "Fehlgeschlagen",
+          "never": "Noch nie abgerufen"
+        },
+        "suggestions": "Vorschläge",
+        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder «Keine».",
+        "noSuggestions": "Keine offenen Vorschläge.",
+        "running": "Jetzt: {{title}}, {{start}} – {{end}}",
+        "confirm": "Bestätigen",
+        "confirmLabel": "{{name}} für {{channel}} bestätigen",
+        "other": "Anderer …",
+        "otherLabel": "Anderen Vorschlag für {{channel}} wählen",
+        "none": "Keine",
+        "noneLabel": "Keine Programmdaten für {{channel}}",
+        "otherTitle": "Programmdaten für {{channel}}",
+        "candidates": "Kanäle in den Programmdaten",
+        "take": "Übernehmen",
+        "mapped": "{{channel}} bekommt die Programmdaten von {{name}}.",
+        "unmapped": "{{channel}} hat keine Programmdaten."
       }
     }
   },
@@ -8962,6 +9009,7 @@
     "conversionsBusy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
     "unmute": "Ton einschalten",
     "lag": "−{{time}}",
-    "pauseLowSpace": "Kurze Pause: wenig Speicher"
+    "pauseLowSpace": "Kurze Pause: wenig Speicher",
+    "progress": "Verlauf von {{title}}"
   }
 }

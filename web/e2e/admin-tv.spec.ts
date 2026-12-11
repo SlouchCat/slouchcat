@@ -262,6 +262,8 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
     const sources = page.getByRole('tab', { name: 'Quellen' });
     await resetFocus(page);
     await tabTo(page, sources, 30);
+    // «Sender», «Programmdaten», «Einstellungen».
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=einstellungen$/);
@@ -297,6 +299,7 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
     // Back in «Quellen» the source waits for its grant again.
     await resetFocus(page);
     await tabTo(page, page.getByRole('tab', { name: 'Einstellungen' }), 30);
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     // The first tab is the page's default: the address carries no `?tab=` for it.

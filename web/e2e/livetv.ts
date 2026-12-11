@@ -78,3 +78,95 @@ export async function mockPlaylist(
   });
   return requests;
 }
+
+/** A programme as the guide and now and next carry it. */
+export interface E2EProgramme {
+  title: string;
+  start: string;
+  end: string;
+  subtitle?: string;
+  description?: string;
+}
+
+/** Changes to a channel of the real list: logo version, now and next. */
+export interface ChannelExtras {
+  logoVersion?: string;
+  now?: E2EProgramme;
+  next?: E2EProgramme;
+}
+
+/**
+ * Programme data and logos without a programme source (build plan B.32: no real guide address):
+ * the real channel list comes from the server and gets `extras` by channel name; the guide
+ * answers `programmes` by channel name for every window it is asked; a logo answers a tiny PNG
+ * for the names in `logos` and 404 (no logo in the cache) for every other channel.
+ */
+export async function mockProgrammeData(
+  page: Page,
+  {
+    extras = {},
+    programmes = {},
+    logos = [],
+  }: {
+    extras?: Record<string, ChannelExtras>;
+    programmes?: Record<string, E2EProgramme[]>;
+    logos?: string[];
+  },
+): Promise<{ guideWindows: string[] }> {
+  const asked = { guideWindows: [] as string[] };
+  const ids = new Map<string, number>();
+  await page.route(
+    (url) => url.pathname === '/api/v1/live/channels',
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        channels: ({ id: number; name: string } & ChannelExtras)[];
+      };
+      for (const channel of body.channels) {
+        ids.set(channel.name, channel.id);
+        Object.assign(channel, extras[channel.name] ?? {});
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/live/guide',
+    async (route) => {
+      const url = new URL(route.request().url());
+      asked.guideWindows.push(`${url.searchParams.get('from')}/${url.searchParams.get('hours')}`);
+      const from = Date.parse(url.searchParams.get('from') ?? '');
+      const until = from + Number(url.searchParams.get('hours') ?? 4) * 3_600_000;
+      const channels = [...ids].map(([name, id]) => ({
+        id,
+        programmes: (programmes[name] ?? []).filter(
+          (programme) => Date.parse(programme.end) > from && Date.parse(programme.start) < until,
+        ),
+      }));
+      await route.fulfill({ json: { channels } });
+    },
+  );
+  await page.route('**/api/v1/live/channels/*/logo*', async (route) => {
+    const id = Number(/\/channels\/(\d+)\/logo/.exec(route.request().url())?.[1]);
+    const name = [...ids].find(([, channelId]) => channelId === id)?.[0];
+    if (name !== undefined && logos.includes(name)) {
+      await route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL_PNG });
+    } else {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'e2e', status: 404, code: 'not_found' }),
+      });
+    }
+  });
+  return asked;
+}
+
+/** A transparent PNG of one pixel. */
+const PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** An instant `minutes` from now as the server writes it. */
+export const minutesFromNow = (minutes: number): string =>
+  new Date(Date.now() + minutes * 60_000).toISOString();
