@@ -325,4 +325,22 @@ func TestXtreamUpdateLogin(t *testing.T) {
 	if p.apiCalls() != calls+3 {
 		t.Fatalf("%d calls for a new login", p.apiCalls()-calls)
 	}
+	// The stored server: scheme, host, port and path, without user info or query; an update without
+	// login fields keeps it.
+	name := "Panel neu"
+	got, err := e.s.UpdateSource(t.Context(), src.ID, model.LiveSourceInput{Name: &name})
+	if err != nil || got.Xtream == nil || got.Xtream.Server != xtreamServer+"/" {
+		t.Fatalf("server: %+v %v", got.Xtream, err)
+	}
+	if strings.Contains(got.Xtream.Server, xtreamPass) || strings.Contains(got.Xtream.Server, xtreamUser) {
+		t.Fatalf("server carries credentials: %q", got.Xtream.Server)
+	}
+	for raw, want := range map[string]string{
+		"http://u:pw-FAKE@198.51.100.7:8080/panel/?username=u&password=pw-FAKE#x": "http://198.51.100.7:8080/panel/",
+		"no address": "",
+	} {
+		if got := plainServer(raw); got != want {
+			t.Errorf("plainServer(%q) = %q, want %q", raw, got, want)
+		}
+	}
 }

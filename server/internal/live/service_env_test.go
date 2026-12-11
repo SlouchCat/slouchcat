@@ -199,6 +199,7 @@ func (e *env) fetch(session model.Session, channelID int64, header ...string) *f
 		}
 	}
 	r := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	r.RemoteAddr = "192.168.1.50:40000" // a device at home («Nur im Heimnetz», the default of multicast)
 	for i := 0; i+1 < len(header); i += 2 {
 		if header[i] != "?" {
 			r.Header.Set(header[i], header[i+1])

@@ -757,8 +757,7 @@ type LiveService interface {
 	// model.ErrNotFound for an unknown one.
 	DeleteSource(ctx context.Context, sourceID int64) error
 
-	// Contract 1.59.0 (concept 31 packages 2 to 8). Until a lane builds an operation it answers
-	// model.ErrLiveNotBuilt (501 not_built, server/internal/live/notbuilt_p<N>.go).
+	// Contract 1.59.0 (concept 31 packages 2 to 8).
 
 	// Viewers. The binary handlers check like ServeStream (404 when a check of 5.8 fails) and
 	// write the answer themselves once admitted.

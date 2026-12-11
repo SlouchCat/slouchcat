@@ -15055,6 +15055,11 @@ export interface components {
             activeConnections?: number;
             /** @description The provider speaks only HTTP; the credentials go to it unencrypted. */
             httpOnly: boolean;
+            /**
+             * @description Since contract 1.59.0. The stored server of the login (scheme, host, port and path), never
+             *     with user info or a query; the edit dialog shows it, an update without login fields keeps it.
+             */
+            readonly server?: string;
         };
         /**
          * @description A TV source as the administration sees it (contract 1.58.0); the address never appears. Since

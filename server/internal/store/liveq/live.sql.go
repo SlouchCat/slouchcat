@@ -206,7 +206,7 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 const listLiveCatalog = `-- name: ListLiveCatalog :many
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent, c.http_referrer, c.formats,
-       c.logo_state, c.logo_hash, s.kind AS source_kind, s.origin
+       c.logo_state, c.logo_hash, s.kind AS source_kind, s.origin, s.only_home
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
 ORDER BY c.number IS NULL, c.number, c.id
@@ -231,6 +231,7 @@ type ListLiveCatalogRow struct {
 	LogoHash      sql.NullString
 	SourceKind    string
 	Origin        string
+	OnlyHome      int64
 }
 
 // Every channel with its source: the in-memory catalog of package live, read at start and after every
@@ -265,6 +266,7 @@ func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, er
 			&i.LogoHash,
 			&i.SourceKind,
 			&i.Origin,
+			&i.OnlyHome,
 		); err != nil {
 			return nil, err
 		}
