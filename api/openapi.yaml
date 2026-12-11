@@ -174,9 +174,8 @@ info:
     (`/admin/live/channels`, `/admin/live/settings`), the probe of an input before it is stored, the
     conversion «compatible» and the HLS of the browser (`/live/channels/{channelId}/hls/…`), the
     programme guide and the channel logos (`/live/guide`, `/admin/live/epg`), the favourites of a
-    profile (`/live/favorites`) and the overview of the administration (`/admin/live/status`). An
-    operation the server has not built yet answers 501 `not_built`. Addresses, Xtream passwords and
-    every address that carries them stay write-only.
+    profile (`/live/favorites`) and the overview of the administration (`/admin/live/status`).
+    Addresses, Xtream passwords and every address that carries them stay write-only.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -13135,8 +13134,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
         "503":
           description: The channel delivers no picture (`live_no_signal`).
           content:
@@ -13179,8 +13176,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /live/channels/{channelId}/hls/seg/{n}:
     get:
@@ -13225,8 +13220,6 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /live/channels/{channelId}/logo:
     get:
@@ -13265,8 +13258,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /live/guide:
     get:
@@ -13318,8 +13309,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /live/favorites/{channelId}:
     put:
@@ -13342,8 +13331,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
     delete:
       operationId: deleteLiveFavorite
       summary: Remove a TV channel from the favourites of the profile (contract 1.59.0)
@@ -13363,8 +13350,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/sources:
     get:
@@ -13561,8 +13546,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/sources/file:
     post:
@@ -13603,8 +13586,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/sources/{sourceId}/file:
     put:
@@ -13648,8 +13629,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/sources/{sourceId}/refresh:
     post:
@@ -13692,8 +13671,6 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/LiveProbeFailed"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/sources/{sourceId}/grants:
     post:
@@ -13732,8 +13709,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/grants:
     get:
@@ -13755,8 +13730,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/grants/{grantId}:
     delete:
@@ -13786,8 +13759,6 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/multicast:
     get:
@@ -13809,8 +13780,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/channels:
     get:
@@ -13858,8 +13827,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
     patch:
       operationId: updateLiveChannels
       summary: Switch several TV channels at once (contract 1.59.0)
@@ -13888,8 +13855,6 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "422":
           $ref: "#/components/responses/LiveChannelInvalid"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/channels/{channelId}:
     patch:
@@ -13925,8 +13890,6 @@ paths:
           $ref: "#/components/responses/LiveAdminNotFound"
         "422":
           $ref: "#/components/responses/LiveChannelInvalid"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/channels/{channelId}/epg:
     put:
@@ -13967,8 +13930,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/channels/{channelId}/check:
     post:
@@ -14001,8 +13962,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/settings:
     get:
@@ -14023,8 +13982,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
     patch:
       operationId: updateLiveSettings
       summary: Change the settings of live TV (contract 1.59.0)
@@ -14057,8 +14014,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/epg:
     get:
@@ -14082,8 +14037,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/epg/refresh:
     post:
@@ -14101,8 +14054,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/status:
     get:
@@ -14126,8 +14077,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AdminOnly"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
   /admin/live/status/viewers/{viewerId}:
     delete:
@@ -14156,19 +14105,9 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
-        "501":
-          $ref: "#/components/responses/LiveNotBuilt"
 
 components:
   responses:
-    LiveNotBuilt:
-      description: |
-        Since contract 1.59.0 (concept 31 packages 2 to 8). The server does not implement this operation
-        yet (`not_built`); a later build of the same contract version does.
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
     LiveChannelNotFound:
       description: |
         No right of the account or the profile, an unknown or disabled channel, a channel of a source

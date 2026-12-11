@@ -15526,18 +15526,6 @@ export interface components {
     };
     responses: {
         /**
-         * @description Since contract 1.59.0 (concept 31 packages 2 to 8). The server does not implement this operation
-         *     yet (`not_built`); a later build of the same contract version does.
-         */
-        LiveNotBuilt: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
          * @description No right of the account or the profile, an unknown or disabled channel, a channel of a source
          *     with «only at home» from outside the home network, or a request with the cookie from another
          *     site (`not_found`, section 5.8).
@@ -28704,7 +28692,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
             /** @description The channel delivers no picture (`live_no_signal`). */
             503: {
                 headers: {
@@ -28748,7 +28735,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveHlsSegment: {
@@ -28792,7 +28778,6 @@ export interface operations {
             };
             404: components["responses"]["LiveChannelNotFound"];
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveChannelLogo: {
@@ -28822,7 +28807,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveGuide: {
@@ -28860,7 +28844,6 @@ export interface operations {
                 };
             };
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     putLiveFavorite: {
@@ -28885,7 +28868,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     deleteLiveFavorite: {
@@ -28910,7 +28892,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
             426: components["responses"]["AppTooOld"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     listLiveSources: {
@@ -29122,7 +29103,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     createLiveSourceFile: {
@@ -29161,7 +29141,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     updateLiveSourceFile: {
@@ -29201,7 +29180,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     refreshLiveSource: {
@@ -29242,7 +29220,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["LiveProbeFailed"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     decideLiveGrants: {
@@ -29283,7 +29260,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     listLiveGrants: {
@@ -29306,7 +29282,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     revokeLiveGrant: {
@@ -29331,7 +29306,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveMulticast: {
@@ -29354,7 +29328,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     listLiveAdminChannels: {
@@ -29387,7 +29360,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     updateLiveChannels: {
@@ -29415,7 +29387,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             422: components["responses"]["LiveChannelInvalid"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     updateLiveChannel: {
@@ -29447,7 +29418,6 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
             422: components["responses"]["LiveChannelInvalid"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     setLiveChannelEpg: {
@@ -29490,7 +29460,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     checkLiveChannel: {
@@ -29526,7 +29495,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveSettings: {
@@ -29549,7 +29517,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     updateLiveSettings: {
@@ -29588,7 +29555,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     listLiveEpg: {
@@ -29611,7 +29577,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     refreshLiveEpg: {
@@ -29632,7 +29597,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     getLiveStatus: {
@@ -29655,7 +29619,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
     endLiveViewer: {
@@ -29680,7 +29643,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            501: components["responses"]["LiveNotBuilt"];
         };
     };
 }
