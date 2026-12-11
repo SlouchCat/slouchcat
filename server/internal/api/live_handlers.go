@@ -38,7 +38,7 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
-	list, err := s.opts.Live.ListChannels(ctx, session)
+	list, err := s.opts.Live.ListChannels(ctx, requestFrom(ctx), session)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -336,7 +336,7 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	window := model.LiveGuideWindow{From: deref(req.Params.From), Hours: deref(req.Params.Hours)}
-	list, err := s.opts.Live.Guide(ctx, session, window)
+	list, err := s.opts.Live.Guide(ctx, requestFrom(ctx), session, window)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -360,7 +360,7 @@ func (s *server) PutLiveFavorite(ctx context.Context, req gen.PutLiveFavoriteReq
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
-	if err := s.opts.Live.PutFavorite(ctx, session, req.ChannelId); err != nil {
+	if err := s.opts.Live.PutFavorite(ctx, requestFrom(ctx), session, req.ChannelId); err != nil {
 		return s.problem(ctx, err), nil
 	}
 	return gen.PutLiveFavorite204Response{}, nil
@@ -374,7 +374,7 @@ func (s *server) DeleteLiveFavorite(ctx context.Context, req gen.DeleteLiveFavor
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
-	if err := s.opts.Live.DeleteFavorite(ctx, session, req.ChannelId); err != nil {
+	if err := s.opts.Live.DeleteFavorite(ctx, requestFrom(ctx), session, req.ChannelId); err != nil {
 		return s.problem(ctx, err), nil
 	}
 	return gen.DeleteLiveFavorite204Response{}, nil
@@ -726,7 +726,7 @@ func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestOb
 	}
 	for _, v := range st.Viewers {
 		out.Viewers = append(out.Viewers, gen.LiveViewer{Id: v.ID, ChannelId: v.ChannelID, ChannelName: v.ChannelName, ProfileName: v.ProfileName,
-			Device: v.Device, Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form)})
+			Device: optString(v.Device), Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form)})
 	}
 	for _, c := range st.Warm {
 		out.Warm = append(out.Warm, gen.LiveWarmChannel{ChannelId: c.ChannelID, ChannelName: c.ChannelName, Reason: gen.LiveWarmChannelReason(c.Reason)})

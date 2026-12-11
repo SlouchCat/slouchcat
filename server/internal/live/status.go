@@ -3,10 +3,12 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // The overview of the administration (concept 31 section 11.6): the state and the slots of every
@@ -48,11 +50,30 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	}
 
 	s.vmu.Lock()
+	sessions := make([]int64, 0, len(s.viewers))
+	bySession := map[int64][]int{}
 	for w := range s.viewers {
+		bySession[w.sessionID] = append(bySession[w.sessionID], len(out.Viewers))
 		out.Viewers = append(out.Viewers, model.LiveViewer{ID: w.seq, ChannelID: w.channelID, ChannelName: name(w.channelID),
 			ProfileName: w.profile.Name, Since: w.since, Form: w.form})
 	}
 	s.vmu.Unlock()
+	for id := range bySession {
+		sessions = append(sessions, id)
+	}
+	// The device of a viewer by its name only, as the page «Streams» names it; the device id is a
+	// secret (rule 10) and never leaves the service.
+	if len(sessions) > 0 {
+		rows, err := liveq.New(s.db.Read).ListLiveViewerDevices(ctx, sessions)
+		if err != nil {
+			return model.LiveStatus{}, fmt.Errorf("live: viewer devices: %w", err)
+		}
+		for _, r := range rows {
+			for _, i := range bySession[r.SessionID] {
+				out.Viewers[i].Device = r.DeviceName.String
+			}
+		}
+	}
 	slices.SortFunc(out.Viewers, func(a, b model.LiveViewer) int { return int(a.ID - b.ID) })
 
 	type cause struct {
@@ -112,6 +133,18 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	for id, n := range unsteady {
 		problems[cause{id, "unsteady"}] = &model.LiveStatusProblem{Kind: "unsteady", Since: s.now().Add(-time.Hour), SourceID: id,
 			Channels: n, Detail: "unsteady"}
+	}
+	// A device came recently through a proxy that is not trusted (8.6): it counts as away from home
+	// and does not see the channels «Nur im Heimnetz», the ones counted here. No source of its own.
+	if since, ok := s.untrusted.since(s.now()); ok {
+		n := 0
+		for _, c := range cat.order {
+			if c.onlyHome {
+				n++
+			}
+		}
+		problems[cause{0, problemUntrustedProxy}] = &model.LiveStatusProblem{Kind: string(problemUntrustedProxy), Since: since,
+			Channels: n, Detail: string(problemUntrustedProxy)}
 	}
 	for _, p := range problems {
 		out.Problems = append(out.Problems, *p)

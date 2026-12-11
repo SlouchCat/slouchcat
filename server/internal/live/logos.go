@@ -169,9 +169,9 @@ func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (h
 }
 
 // ServeLogo answers getLiveChannelLogo from the cache, checked like the stream (404 when the
-// profile may not watch the channel or it has no logo).
+// profile may not watch the channel, it is «Nur im Heimnetz» and the device away, or it has no logo).
 func (s *Service) ServeLogo(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error {
-	c, err := s.visibleChannel(session, channelID)
+	c, err := s.visibleChannel(r, session, channelID)
 	if err != nil {
 		return err
 	}
@@ -210,12 +210,13 @@ func (s *Service) ServeLogo(w http.ResponseWriter, r *http.Request, session mode
 	return nil
 }
 
-// visibleChannel returns the channel of the profile's list, model.ErrNotFound otherwise.
-func (s *Service) visibleChannel(session model.Session, channelID int64) (model.LiveChannel, error) {
+// visibleChannel returns the channel of the profile's list as the device at the place of r sees
+// it, model.ErrNotFound otherwise.
+func (s *Service) visibleChannel(r *http.Request, session model.Session, channelID int64) (model.LiveChannel, error) {
 	if !mayWatch(session) {
 		return model.LiveChannel{}, model.ErrNotFound
 	}
-	for _, c := range s.cat.Load().list {
+	for _, c := range s.seenFrom(r) {
 		if c.ID == channelID {
 			return c, nil
 		}

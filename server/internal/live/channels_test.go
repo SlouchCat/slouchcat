@@ -71,7 +71,7 @@ func TestChannelAdmin(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1]}}); fieldCode(err) != "enabled/required" {
 		t.Fatalf("bulk without a change: %v", err)
 	}
-	list, err := e.s.ListChannels(ctx, viewerSession(1, 1, 10))
+	list, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
 	if err != nil || len(list) != 3 || list[0].ID != ch[0] || list[1].ID != ch[2] || list[1].Number != 7 || list[1].Group != "Favoriten" ||
 		list[2].ID != single[0] || !list[0].Scarce {
 		t.Fatalf("viewers' list %+v %v", list, err)
@@ -102,7 +102,7 @@ func TestChannelAdminEncrypted(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		list, _ := e.s.ListChannels(t.Context(), viewerSession(1, 1, 10))
+		list, _ := e.s.ListChannels(t.Context(), nil, viewerSession(1, 1, 10))
 		if len(list) != 1 || list[0].Unplayable != model.LiveUnplayableEncrypted {
 			t.Fatalf("list %+v", list)
 		}

@@ -86,3 +86,13 @@ ON CONFLICT (profile_id, quarter) DO UPDATE SET
 -- name: DeleteOldLiveWatchTime :execrows
 -- Watch time older than the K-5 report needs (quarter < @before_quarter).
 DELETE FROM live_watch_time WHERE quarter < @before_quarter;
+
+-- name: ListLiveViewerDevices :many
+-- The name of the device of each login session of ids, for the viewers of the overview (11.6),
+-- like the stream overview names the device of a playback (devices.name: the name an app or TV
+-- gave at its login, the name a browser reported). Only the name: the device id is a secret. A
+-- session without a named device is absent.
+SELECT s.id AS session_id, d.name AS device_name
+FROM sessions AS s
+JOIN devices AS d ON d.id = s.device_id
+WHERE s.id IN (sqlc.slice('session_ids')) AND d.name IS NOT NULL AND d.name <> '';

@@ -514,9 +514,10 @@ func brief(p model.LiveProgramme) *model.LiveProgrammeBrief {
 }
 
 // Guide answers getLiveGuide: the programmes of the channels the profile sees in the window (from,
-// default now; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters.
-func (s *Service) Guide(ctx context.Context, session model.Session, w model.LiveGuideWindow) ([]model.LiveGuideChannel, error) {
-	list, err := s.ListChannels(ctx, session)
+// default now; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The channels
+// are those of ListChannels from the place of r.
+func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) ([]model.LiveGuideChannel, error) {
+	list, err := s.ListChannels(ctx, r, session)
 	if err != nil {
 		return nil, err
 	}
