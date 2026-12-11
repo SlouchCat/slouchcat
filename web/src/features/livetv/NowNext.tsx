@@ -12,12 +12,21 @@ import styles from './LiveTv.module.css';
 /**
  * The logo of a channel from the server's cache; nothing without one or when it does not load, so
  * number and name stand as before and there is never a broken picture. Decorative: the line names
- * the channel.
+ * the channel. `reserve` keeps the logo's place empty instead, so the lines of a list where some
+ * channels have a logo line up.
  */
-export function ChannelLogo({ channel }: { channel: Pick<LiveChannel, 'id' | 'logoVersion'> }) {
+export function ChannelLogo({
+  channel,
+  reserve = false,
+}: {
+  channel: Pick<LiveChannel, 'id' | 'logoVersion'>;
+  reserve?: boolean;
+}) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = liveLogoUrl(channel);
-  if (!src || failed === src) return null;
+  if (!src || failed === src) {
+    return reserve ? <span className={styles.logo} aria-hidden="true" /> : null;
+  }
   return (
     <img
       className={styles.logo}

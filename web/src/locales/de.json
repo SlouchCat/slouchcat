@@ -985,7 +985,6 @@
       "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
       "live_slots_busy": "Gerade sind alle Empfangsplätze belegt. Schau einen Sender, der schon läuft, oder versuch es später nochmals.",
       "live_no_signal": "Der Sender liefert gerade kein Bild.",
-      "not_built": "Diese Funktion des Fernsehens ist noch nicht gebaut.",
       "live_too_many_requests": "Zu viele Anfragen. Einen Moment, bitte.",
       "live_not_playable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen.",
       "live_conversions_busy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
@@ -6087,6 +6086,21 @@
           "name": "Bibliothek löschen",
           "description": "Löscht eine Bibliothek mit ihren Titeln und allem daran, nie eine Datei; vorher eine Sicherung der Datenbank.",
           "trigger": "«Bibliothek löschen …» in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
+        },
+        "live_sources_sync": {
+          "name": "TV-Quellen abgleichen",
+          "description": "Holt die Listen per Adresse und die Sender der Xtream-Zugänge und gleicht die Sender ab; eine Antwort, die mehr als die Hälfte verlöre, wird verworfen.",
+          "trigger": "täglich ab 03:30, «Aktualisieren» bei den TV-Quellen"
+        },
+        "live_epg_load": {
+          "name": "Programmdaten laden",
+          "description": "Lädt die Programmdaten aller Programmquellen, ordnet die Sender zu und erneuert Jetzt und Danach.",
+          "trigger": "alle 12 Stunden, «Jetzt aktualisieren» bei den Programmdaten"
+        },
+        "live_logos_fetch": {
+          "name": "Senderlogos holen",
+          "description": "Holt die Logos der Fernsehsender, die noch keines haben, und legt sie im Zwischenspeicher ab.",
+          "trigger": "täglich und nach jedem Abgleich der TV-Quellen"
         }
       },
       "tabs": {
@@ -7181,7 +7195,7 @@
         "login_failed": "Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.",
         "account_expired": "Abgelaufen: Der Zugang beim Anbieter ist abgelaufen.",
         "live_slots_busy": "Alle Empfangsplätze belegt: Die Adresse lässt sich prüfen, sobald ein Platz frei ist.",
-        "sandbox": "Testbetrieb: Hier prüft der Server keine Adressen.",
+        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server prüft Adressen erst, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder.",
         "needs": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{what}}.",
         "needsBoth": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{groups}} und {{addresses}}.",
@@ -7309,7 +7323,7 @@
         "foundTitle": "Xtream-Zugang erkannt",
         "found": "Server {{server}}, Benutzer {{username}}. Das Passwort aus der Adresse übernimmt der Server beim Hinzufügen; es wird nie mehr angezeigt.",
         "discard": "Verwerfen",
-        "sandbox": "Testbetrieb: Hier meldet sich der Server bei keinem Xtream-Anbieter an.",
+        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server meldet sich erst beim Anbieter an, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "check": "Anmeldung prüfen",
         "checkLabel": "Anmeldung von {{name}} prüfen",
         "user": "Benutzer {{username}}",
@@ -7372,7 +7386,30 @@
         "candidates": "Kanäle in den Programmdaten",
         "take": "Übernehmen",
         "mapped": "{{channel}} bekommt die Programmdaten von {{name}}.",
-        "unmapped": "{{channel}} hat keine Programmdaten."
+        "unmapped": "{{channel}} hat keine Programmdaten.",
+        "problems": {
+          "unreachable": "Nicht erreichbar",
+          "timeout": "Zeitüberschreitung beim Laden",
+          "local_not_allowed": "Adresse im lokalen Netz ohne Freigabe",
+          "login_failed": "Anmeldung abgelehnt",
+          "http_status": "Fehlerantwort des Anbieters",
+          "too_large": "Datei zu gross",
+          "truncated": "Datei unvollständig",
+          "not_tv_data": "Keine lesbaren Programmdaten"
+        },
+        "searchLabel": "Kanal suchen",
+        "searchHelp": "Mindestens 2 Zeichen, in allen Programmquellen.",
+        "hits": "Gefundene Kanäle",
+        "hitCount_one": "{{count}} Kanal gefunden.",
+        "hitCount_other": "{{count}} Kanäle gefunden.",
+        "noHits": "Kein Kanal passt zur Suche.",
+        "searching": "Wird gesucht …",
+        "hit": "{{name}} · {{source}} · {{evidence}}",
+        "unmappedHelp": "Diese Sender haben keine Programmdaten und keinen Vorschlag. Wähle einen Kanal aus den Programmquellen.",
+        "noUnmapped": "Jeder Sender hat Programmdaten oder einen Vorschlag.",
+        "assign": "Zuordnen …",
+        "assignLabel": "Programmdaten für {{channel}} wählen",
+        "unmappedTitle": "Ohne Programmdaten"
       }
     }
   },
@@ -9010,6 +9047,7 @@
     "unmute": "Ton einschalten",
     "lag": "−{{time}}",
     "pauseLowSpace": "Kurze Pause: wenig Speicher",
-    "progress": "Verlauf von {{title}}"
+    "progress": "Verlauf von {{title}}",
+    "noChannelHere": "Gerade ist hier kein Sender verfügbar; manche Sender gibt es nur im Heimnetz."
   }
 }

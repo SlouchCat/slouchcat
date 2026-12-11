@@ -193,3 +193,23 @@ export const setLiveChannelEpg = (
 
 /** «Jetzt aktualisieren»: the server starts loading every programme source; it answers first. */
 export const refreshLiveEpg = () => request(api.POST('/admin/live/epg/refresh', {}));
+
+export type LiveEpgChannelHit = components['schemas']['LiveEpgChannelHit'];
+
+/** The shortest search text `searchLiveEpgChannels` takes (after trimming). */
+export const EPG_SEARCH_MIN = 2;
+
+/**
+ * «Anderer …» (13.3 point 3): the channels of the programme data whose id or display name is
+ * like `q`, the most similar first, each with its programme source and what runs there now.
+ */
+export const liveEpgSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'epg', 'search', q],
+    queryFn: ({ signal }): Promise<LiveEpgChannelHit[]> =>
+      request(api.GET('/admin/live/epg/channels', { params: { query: { q } }, signal })).then(
+        (hits) => hits.channels,
+      ),
+    enabled: q.length >= EPG_SEARCH_MIN,
+    staleTime: 30_000,
+  });

@@ -985,7 +985,6 @@
       "sandbox": "This is switched off in sandbox mode: this server sends nothing and changes nothing in Seerr, Radarr and Sonarr.",
       "live_slots_busy": "All reception slots are busy right now. Watch a channel that is already running, or try again later.",
       "live_no_signal": "The channel delivers no picture right now.",
-      "not_built": "This TV feature is not built yet.",
       "live_too_many_requests": "Too many requests. One moment, please.",
       "live_not_playable": "This channel cannot be played on this device.",
       "live_conversions_busy": "The server is converting as many channels as it may. Try again later.",
@@ -6087,6 +6086,21 @@
           "name": "Delete library",
           "description": "Deletes a library with its titles and everything on them, never a file; backs the database up first.",
           "trigger": "“Delete library …” in the administration; if the run fails, the library is back"
+        },
+        "live_sources_sync": {
+          "name": "Sync TV sources",
+          "description": "Fetches the lists by address and the channels of the Xtream logins and syncs the channels; an answer that would lose more than half of them is refused.",
+          "trigger": "daily from 03:30, «Refresh» on the TV sources"
+        },
+        "live_epg_load": {
+          "name": "Load programme data",
+          "description": "Loads the programme data of every programme source, maps the channels and renews now and next.",
+          "trigger": "every 12 hours, «Update now» on the programme data"
+        },
+        "live_logos_fetch": {
+          "name": "Fetch channel logos",
+          "description": "Fetches the logos of the TV channels that have none yet and keeps them in the cache.",
+          "trigger": "daily and after every sync of the TV sources"
         }
       },
       "tabs": {
@@ -7181,7 +7195,7 @@
         "login_failed": "Login failed: the provider refuses user or password.",
         "account_expired": "Expired: the login at the provider has expired.",
         "live_slots_busy": "All reception slots in use: the address can be checked once a slot is free.",
-        "sandbox": "Sandbox mode: the server checks no addresses here.",
+        "sandbox": "Sandbox mode without reception slots: the server checks addresses only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "live_too_many_requests": "Too many checks: it works again within a minute.",
         "needs": "After adding, Slouchcat asks for the grant for {{what}}.",
         "needsBoth": "After adding, Slouchcat asks for the grant for {{groups}} and {{addresses}}.",
@@ -7309,7 +7323,7 @@
         "foundTitle": "Xtream login recognised",
         "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
         "discard": "Discard",
-        "sandbox": "Sandbox mode: the server logs in to no Xtream provider here.",
+        "sandbox": "Sandbox mode without reception slots: the server logs in to the provider only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "check": "Check login",
         "checkLabel": "Check the login of {{name}}",
         "user": "User {{username}}",
@@ -7372,7 +7386,30 @@
         "candidates": "Channels in the programme data",
         "take": "Use this one",
         "mapped": "{{channel}} gets the programme data of {{name}}.",
-        "unmapped": "{{channel}} has no programme data."
+        "unmapped": "{{channel}} has no programme data.",
+        "problems": {
+          "unreachable": "Unreachable",
+          "timeout": "Loading timed out",
+          "local_not_allowed": "Local address without a grant",
+          "login_failed": "Login refused",
+          "http_status": "Error response from the provider",
+          "too_large": "File too large",
+          "truncated": "File incomplete",
+          "not_tv_data": "No readable programme data"
+        },
+        "searchLabel": "Search channel",
+        "searchHelp": "At least 2 characters, in every programme source.",
+        "hits": "Channels found",
+        "hitCount_one": "{{count}} channel found.",
+        "hitCount_other": "{{count}} channels found.",
+        "noHits": "No channel matches the search.",
+        "searching": "Searching …",
+        "hit": "{{name}} · {{source}} · {{evidence}}",
+        "unmappedHelp": "These channels have neither programme data nor a suggestion. Choose a channel of the programme sources.",
+        "noUnmapped": "Every channel has programme data or a suggestion.",
+        "assign": "Assign …",
+        "assignLabel": "Choose programme data for {{channel}}",
+        "unmappedTitle": "Without programme data"
       }
     }
   },
@@ -9010,6 +9047,7 @@
     "unmute": "Turn sound on",
     "lag": "−{{time}}",
     "pauseLowSpace": "Short pause: little storage left",
-    "progress": "Progress of {{title}}"
+    "progress": "Progress of {{title}}",
+    "noChannelHere": "No channel is available here right now; some channels are only available at home."
   }
 }

@@ -40,7 +40,7 @@ const isEditable = (target: EventTarget | null) =>
  * channel in full screen; the chosen group goes with it as the ring of up and down. The second
  * view is the programme guide of the group (`?view=guide`, «Programmführer» or `g`); Enter on a
  * cell watches its channel, Escape returns to the list. What is listed is the server's answer
- * (rule 12): 404 means TV is not allowed.
+ * (rule 12): 404 means TV is not allowed; an empty list is a plain sentence, no error.
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -101,7 +101,11 @@ export function LiveTvPage() {
             }
           />
         ))}
-      {list.isSuccess && channels.length === 0 && <Notice title={t('liveTv.noChannel')} />}
+      {/* No channel although TV is allowed: none set up yet, or away from home only channels
+          «Nur im Heimnetz» (8.6); the list cannot tell which, so one plain sentence says both. */}
+      {list.isSuccess && channels.length === 0 && (
+        <p className={styles.empty}>{t('liveTv.noChannelHere')}</p>
+      )}
     </>
   );
 

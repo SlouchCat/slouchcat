@@ -595,6 +595,12 @@
         },
         "library_delete": {
           "trigger": "„Bibliothek löschen …“ in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
+        },
+        "live_sources_sync": {
+          "trigger": "täglich ab 03:30, „Aktualisieren“ bei den TV-Quellen"
+        },
+        "live_epg_load": {
+          "trigger": "alle 12 Stunden, „Jetzt aktualisieren“ bei den Programmdaten"
         }
       }
     },
@@ -751,7 +757,10 @@
       },
       "guide": {
         "derived": "Aus „{{name}}“",
-        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder „Keine“."
+        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder „Keine“.",
+        "problems": {
+          "too_large": "Datei zu groß"
+        }
       }
     }
   },

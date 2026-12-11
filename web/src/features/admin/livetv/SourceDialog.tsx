@@ -107,10 +107,11 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [found, setFound] = useState<FoundLogin | null>(null);
   // The three fields of an Xtream login (K31-F-05): «Xtream-Zugang eingeben» for a new source, the
-  // stored login of an Xtream source (server as its origin, the user; the password write-only).
+  // stored login of an Xtream source (the stored server with its path, the user; the password
+  // write-only).
   const isXtream = source?.kind === 'xtream';
   const [xtreamMode, setXtreamMode] = useState(false);
-  const loginServer = source?.origin ?? '';
+  const loginServer = source?.xtream?.server ?? source?.origin ?? '';
   const loginUser = source?.xtream?.username ?? '';
   const [server, setServer] = useState(loginServer);
   const [username, setUsername] = useState(loginUser);
@@ -228,7 +229,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   });
 
   // A refusal that names a class stands at the address as the same sentence the check gives; for
-  // a file or a login it stands above the form. Sandbox mode refuses a new login (B.20).
+  // a file or a login it stands above the form. Sandbox mode without reception slots refuses a
+  // login (B.20; with slots it logs in on this button).
   const onAddress = !file && !showLogin && !found;
   const refusal = save.error
     ? isApiError(save.error) && save.error.code === 'sandbox' && (showLogin || found)

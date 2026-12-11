@@ -9,6 +9,7 @@ import { addListFile, minutesFromNow, removeSources } from './livetv';
 // (and the address follows); the counts and the programme source with its last fetch show what
 // the server says; «Jetzt aktualisieren» starts the load; «Bestätigen» stores the first
 // candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
+// «Zuordnen …» of a channel without programme data searches them (mocked: no real guide);
 // «Programmquelle hinzufügen» opens the source dialog. Visible focus, no focus trap, Back leaves.
 
 const SOURCE = 'E2E Programmdaten';
@@ -62,7 +63,7 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
               name: 'E2E Programm',
               channels: 120,
               programmes: 340,
-              lastFetch: { at: minutesFromNow(-90), result: 'failed' },
+              lastFetch: { at: minutesFromNow(-90), result: 'failed', problem: 'timeout' },
             },
           ],
           counts: { automatic: 248, manual: 2, suggested: open.length, none: 33, stale: 1 },
@@ -88,6 +89,23 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
           epgMode: 'manual',
           generationsPerHour: 0,
           entriesWithoutIdr: 0,
+        },
+      });
+    });
+    const searched: (string | null)[] = [];
+    await page.route('**/api/v1/admin/live/epg/channels?*', async (route) => {
+      searched.push(new URL(route.request().url()).searchParams.get('q'));
+      await route.fulfill({
+        json: {
+          channels: [
+            {
+              sourceId: GUIDE_ID,
+              sourceName: 'E2E Programm',
+              id: 'eins.alt.e2e',
+              name: 'E2E Kanal Eins Alt',
+              now: { title: 'E2E Frühstück', start: minutesFromNow(-5), end: minutesFromNow(25) },
+            },
+          ],
         },
       });
     });
@@ -118,6 +136,7 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     const sources = page.getByRole('table', { name: 'Programmquellen' });
     await expect(sources.getByRole('rowheader', { name: 'E2E Programm' })).toBeVisible();
     await expect(sources).toContainText('Fehlgeschlagen');
+    await expect(sources).toContainText('Zeitüberschreitung beim Laden');
     await expect(sources).toContainText('340');
 
     // «Jetzt aktualisieren» starts the load.
@@ -188,6 +207,35 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(page.getByText('E2E Drei hat keine Programmdaten.')).toBeVisible();
     expect(mapped.at(-1)).toEqual({ channelId: ids['E2E Drei'], body: {} });
     await expect(page.getByText('Keine offenen Vorschläge.')).toBeVisible();
+
+    // A channel without programme data and without a suggestion: «Zuordnen …» searches every
+    // channel of the programme data; Space picks a hit, «Übernehmen» stores it.
+    const unmapped = page.getByRole('table', { name: 'Ohne Programmdaten' });
+    const assign = unmapped.getByRole('button', { name: 'Programmdaten für E2E Eins wählen' });
+    await resetFocus(page);
+    await tabTo(page, assign, 60);
+    await page.keyboard.press('Enter');
+    const search = page.getByRole('dialog', { name: 'Programmdaten für E2E Eins' });
+    await expect(search).toBeVisible();
+    await tabTo(page, search.getByRole('textbox', { name: /^Kanal suchen/ }), 5);
+    await page.keyboard.type('al');
+    const hit = search.getByRole('radio', { name: /^E2E Kanal Eins Alt · E2E Programm · Jetzt: / });
+    await expect(hit).toBeVisible();
+    expect(searched).toEqual(['al']);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, hit);
+    await page.keyboard.press('Space');
+    await expect(hit).toBeChecked();
+    await tabTo(page, search.getByRole('button', { name: 'Übernehmen' }), 5);
+    await page.keyboard.press('Enter');
+    await expect(search).toHaveCount(0);
+    await expect(
+      page.getByText('E2E Eins bekommt die Programmdaten von E2E Kanal Eins Alt.'),
+    ).toBeVisible();
+    expect(mapped.at(-1)).toEqual({
+      channelId: ids['E2E Eins'],
+      body: { epgSourceId: GUIDE_ID, epgChannelId: 'eins.alt.e2e' },
+    });
 
     // «Programmquelle hinzufügen» opens the dialog of a new source; Escape closes it.
     const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });

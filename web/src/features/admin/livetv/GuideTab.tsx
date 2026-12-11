@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
@@ -12,6 +12,7 @@ import {
   FormDialog,
   RadioGroup,
   StatusStrip,
+  TextField,
   afterDialogsClosed,
   afterRender,
   focusTitleIfLost,
@@ -20,12 +21,17 @@ import {
 } from '@/ui/aria';
 import styles from './LiveTv.module.css';
 import {
+  EPG_SEARCH_MIN,
+  liveChannelsQuery,
   liveEpgQuery,
+  liveEpgSearchQuery,
   liveSourcesQuery,
   liveTvKeys,
   refreshLiveEpg,
   setLiveChannelEpg,
+  type LiveAdminChannel,
   type LiveEpgCandidate,
+  type LiveEpgChannelHit,
   type LiveEpgSource,
   type LiveEpgSuggestion,
 } from './queries';
@@ -42,11 +48,29 @@ const fetchTone = {
   failed: 'danger',
 } as const satisfies Record<NonNullable<LiveEpgSource['lastFetch']>['result'], string>;
 
-/** A decision on a suggestion: a candidate, or null for «Keine». */
+/** Typing in the search of «Anderer …» waits this long before the server is asked. */
+const SEARCH_DELAY_MS = 300;
+
+/** A channel of the programme data to map to: a candidate or a hit of the search. */
+type Target = Pick<LiveEpgCandidate, 'epgSourceId' | 'epgChannelId' | 'name'>;
+
+/**
+ * A decision on a channel: a target, or null for «Keine». A suggestion stands in the work list; a
+ * channel without programme data in the list below it (`unmapped`) has no candidates.
+ */
 interface Decision {
   suggestion: LiveEpgSuggestion;
-  target: LiveEpgCandidate | null;
+  target: Target | null;
+  list: 'suggestions' | 'unmapped';
 }
+
+/** A channel without programme data as a suggestion without candidates, for the same dialog. */
+const asSuggestion = (channel: LiveAdminChannel): LiveEpgSuggestion => ({
+  channelId: channel.id,
+  channelName: channel.name,
+  number: channel.number,
+  candidates: [],
+});
 
 interface GuideTabProps {
   /** The page's h1: it takes the focus when its control went (a decided suggestion, ALL-2). */
@@ -64,7 +88,10 @@ interface GuideTabProps {
  * minute) and «Programmquelle hinzufügen» (the source dialog: an XMLTV address, or a list whose
  * reference the server follows). Below, the work list of the suggestions: each channel with the
  * best candidate and what runs there now, «Bestätigen», «Anderer …» (another candidate of the
- * server) and «Keine». The client suggests nothing itself; a mapping is what the server stores.
+ * server, or any channel of the programme data found by the search) and «Keine». Below it the
+ * channels without programme data and without a suggestion, each with «Zuordnen …» (the same
+ * dialog, the search alone). A failed load names its class (13.2). The client suggests nothing
+ * itself; a mapping is what the server stores.
  */
 export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const { t, i18n } = useTranslation();
@@ -82,8 +109,14 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   // still stands.
   const sources = useQuery(liveSourcesQuery);
   const sourceById = new Map((sources.data ?? []).map((source) => [source.id, source]));
-  const [other, setOther] = useState<LiveEpgSuggestion | null>(null);
+  // The channels without programme data; those with a suggestion stand in the work list.
+  const none = useQuery(liveChannelsQuery({ filter: 'no_guide' }));
+  const [other, setOther] = useState<{
+    suggestion: LiveEpgSuggestion;
+    list: Decision['list'];
+  } | null>(null);
   const worklist = useRef<HTMLDivElement>(null);
+  const unmappedList = useRef<HTMLDivElement>(null);
 
   const refresh = useMutation({
     mutationFn: refreshLiveEpg,
@@ -97,21 +130,21 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const decide = useMutation({
     mutationFn: ({ suggestion, target }: Decision) =>
       setLiveChannelEpg(suggestion.channelId, target),
-    onSuccess: async (_channel, { suggestion, target }) => {
-      const place = (epg.data?.suggestions ?? []).findIndex(
-        (entry) => entry.channelId === suggestion.channelId,
-      );
+    onSuccess: async (_channel, { suggestion, target, list }) => {
+      const rowsBefore = list === 'suggestions' ? (epg.data?.suggestions ?? []) : unmapped;
+      const place = rowsBefore.findIndex((entry) => entry.channelId === suggestion.channelId);
       onMessage(
         target
           ? t('admin.tv.guide.mapped', { channel: suggestion.channelName, name: target.name })
           : t('admin.tv.guide.unmapped', { channel: suggestion.channelName }),
       );
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
-      // The decided row leaves the work list, and its buttons with it: the focus goes to the
-      // first button of the row now in its place (the next suggestion), else to the title.
+      // The decided row leaves its list, and its buttons with it: the focus goes to the first
+      // button of the row now in its place (the next channel), else to the title.
       await afterDialogsClosed();
       await afterRender();
-      const rows = worklist.current?.querySelectorAll('tbody tr');
+      const container = list === 'suggestions' ? worklist.current : unmappedList.current;
+      const rows = container?.querySelectorAll('tbody tr');
       const next = rows && rows.length > 0 ? rows[Math.min(place, rows.length - 1)] : undefined;
       const button = next?.querySelector('button');
       if (button) button.focus();
@@ -124,8 +157,8 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       ? decide.variables.target
       : undefined;
 
-  /** «Jetzt: Tagesschau, 20:00 – 20:15» of a candidate; «Keine Angabe» without one. */
-  const evidence = (candidate: LiveEpgCandidate) =>
+  /** «Jetzt: Tagesschau, 20:00 – 20:15» of a candidate or a hit; «Keine Angabe» without one. */
+  const evidence = (candidate: Pick<LiveEpgCandidate, 'now'>) =>
     candidate.now
       ? t('admin.tv.guide.running', {
           title: candidate.now.title,
@@ -173,6 +206,8 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       header: t('admin.tv.guide.columns.fetch'),
       cell: (row) => {
         const problem = sourceById.get(row.id)?.problem;
+        // Why the last load failed (13.2); absent after a restart until the next load.
+        const failure = row.lastFetch?.result === 'failed' ? row.lastFetch.problem : undefined;
         return (
           <span className={styles.state}>
             {row.lastFetch ? (
@@ -185,6 +220,9 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
             ) : (
               <span className={styles.problem}>{t('admin.tv.guide.fetch.never')}</span>
             )}
+            {failure && (
+              <span className={styles.problem}>{t(`admin.tv.guide.problems.${failure}`)}</span>
+            )}
             {problem && <span className={styles.problem}>{t(`admin.tv.problems.${problem}`)}</span>}
           </span>
         );
@@ -192,20 +230,22 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     },
   ];
 
+  const numberColumn: DataColumn<LiveEpgSuggestion> = {
+    key: 'number',
+    width: '5rem',
+    align: 'end',
+    header: t('admin.tv.channels.columns.number'),
+    cell: (row) => row.number,
+  };
+  const channelColumn: DataColumn<LiveEpgSuggestion> = {
+    key: 'channel',
+    header: t('admin.tv.guide.columns.channel'),
+    rowHeader: true,
+    cell: (row) => row.channelName,
+  };
   const suggestionColumns: DataColumn<LiveEpgSuggestion>[] = [
-    {
-      key: 'number',
-      width: '5rem',
-      align: 'end',
-      header: t('admin.tv.channels.columns.number'),
-      cell: (row) => row.number,
-    },
-    {
-      key: 'channel',
-      header: t('admin.tv.guide.columns.channel'),
-      rowHeader: true,
-      cell: (row) => row.channelName,
-    },
+    numberColumn,
+    channelColumn,
     {
       key: 'candidate',
       width: '34%',
@@ -241,27 +281,27 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
                   name: best.name,
                 })}
                 isPending={pending !== undefined && pending !== null}
-                onPress={() => decide.mutate({ suggestion: row, target: best })}
+                onPress={() =>
+                  decide.mutate({ suggestion: row, target: best, list: 'suggestions' })
+                }
               >
                 {t('admin.tv.guide.confirm')}
-              </AriaButton>
-            )}
-            {row.candidates.length > 1 && (
-              <AriaButton
-                variant="ghost"
-                size="sm"
-                aria-label={t('admin.tv.guide.otherLabel', { channel: row.channelName })}
-                onPress={() => setOther(row)}
-              >
-                {t('admin.tv.guide.other')}
               </AriaButton>
             )}
             <AriaButton
               variant="ghost"
               size="sm"
+              aria-label={t('admin.tv.guide.otherLabel', { channel: row.channelName })}
+              onPress={() => setOther({ suggestion: row, list: 'suggestions' })}
+            >
+              {t('admin.tv.guide.other')}
+            </AriaButton>
+            <AriaButton
+              variant="ghost"
+              size="sm"
               aria-label={t('admin.tv.guide.noneLabel', { channel: row.channelName })}
               isPending={pending === null}
-              onPress={() => decide.mutate({ suggestion: row, target: null })}
+              onPress={() => decide.mutate({ suggestion: row, target: null, list: 'suggestions' })}
             >
               {t('admin.tv.guide.none')}
             </AriaButton>
@@ -270,6 +310,33 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       },
     },
   ];
+
+  const unmappedColumns: DataColumn<LiveEpgSuggestion>[] = [
+    numberColumn,
+    channelColumn,
+    {
+      key: 'actions',
+      width: '10rem',
+      header: t('admin.tv.columns.actions'),
+      hideHeader: true,
+      align: 'end',
+      cell: (row) => (
+        <AriaButton
+          variant="ghost"
+          size="sm"
+          aria-label={t('admin.tv.guide.assignLabel', { channel: row.channelName })}
+          isPending={deciding(row) !== undefined}
+          onPress={() => setOther({ suggestion: row, list: 'unmapped' })}
+        >
+          {t('admin.tv.guide.assign')}
+        </AriaButton>
+      ),
+    },
+  ];
+  const suggested = new Set((epg.data?.suggestions ?? []).map((entry) => entry.channelId));
+  const unmapped = (none.data ?? [])
+    .filter((channel) => !suggested.has(channel.id))
+    .map(asSuggestion);
 
   if (epg.isPending) return <Skeleton shape="block" />;
   if (epg.isError) return <Notice tone="danger" title={problemMessage(t, epg.error)} />;
@@ -352,14 +419,37 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         )}
       </BandPanel>
 
+      <BandPanel title={t('admin.tv.guide.unmappedTitle')} icon="list">
+        {none.isError && <Notice tone="danger" title={problemMessage(t, none.error)} />}
+        {none.isPending ? (
+          <Skeleton shape="block" />
+        ) : unmapped.length === 0 ? (
+          !none.isError && <Text tone="secondary">{t('admin.tv.guide.noUnmapped')}</Text>
+        ) : (
+          <>
+            <Text tone="secondary">{t('admin.tv.guide.unmappedHelp')}</Text>
+            <div ref={unmappedList}>
+              <DataTable
+                caption={t('admin.tv.guide.unmappedTitle')}
+                columns={unmappedColumns}
+                rows={unmapped}
+                rowKey={(row) => String(row.channelId)}
+                layout="fixed"
+                virtual
+              />
+            </div>
+          </>
+        )}
+      </BandPanel>
+
       {other && (
         <OtherDialog
-          suggestion={other}
+          suggestion={other.suggestion}
           evidence={evidence}
           pending={decide.isPending}
           onClose={() => setOther(null)}
           onPick={(target) => {
-            decide.mutate({ suggestion: other, target });
+            decide.mutate({ suggestion: other.suggestion, target, list: other.list });
             setOther(null);
           }}
         />
@@ -370,19 +460,23 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
 
 interface OtherDialogProps {
   suggestion: LiveEpgSuggestion;
-  evidence: (candidate: LiveEpgCandidate) => string;
+  evidence: (candidate: Pick<LiveEpgCandidate, 'now'>) => string;
   pending: boolean;
   onClose: () => void;
-  onPick: (target: LiveEpgCandidate) => void;
+  onPick: (target: Target) => void;
 }
 
-/** The key of a candidate among the radio buttons. */
+/** The key of a channel of the programme data among the radio buttons. */
+const targetKey = (sourceId: number, channelId: string) => `${sourceId}:${channelId}`;
 const candidateKey = (candidate: LiveEpgCandidate) =>
-  `${candidate.epgSourceId}:${candidate.epgChannelId}`;
+  targetKey(candidate.epgSourceId, candidate.epgChannelId);
+const hitKey = (hit: LiveEpgChannelHit) => targetKey(hit.sourceId, hit.id);
 
 /**
- * «Anderer …»: every candidate the server found for the channel, ordered by similarity, each with
- * what runs there now as the evidence (13.3 point 3).
+ * «Anderer …» and «Zuordnen …»: the candidates the server found for the channel, ordered by
+ * similarity, and a search over every channel of the programme data (`searchLiveEpgChannels`,
+ * from two characters on); each with what runs there now as the evidence (13.3 point 3). One
+ * choice across both lists; «Übernehmen» stores it.
  */
 function OtherDialog({ suggestion, evidence, pending, onClose, onPick }: OtherDialogProps) {
   const { t } = useTranslation();
@@ -390,11 +484,41 @@ function OtherDialog({ suggestion, evidence, pending, onClose, onPick }: OtherDi
     const second = suggestion.candidates[1] ?? suggestion.candidates[0];
     return second ? candidateKey(second) : '';
   });
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const search = useQuery(liveEpgSearchQuery(q));
+  const searched = q.length >= EPG_SEARCH_MIN;
+  const hits = searched ? (search.data ?? []) : [];
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const picked = suggestion.candidates.find((candidate) => candidateKey(candidate) === choice);
-    if (picked) onPick(picked);
+    const candidate = suggestion.candidates.find((entry) => candidateKey(entry) === choice);
+    if (candidate) {
+      onPick(candidate);
+      return;
+    }
+    const hit = hits.find((entry) => hitKey(entry) === choice);
+    if (hit) onPick({ epgSourceId: hit.sourceId, epgChannelId: hit.id, name: hit.name });
   };
+
+  // The choice is one radio of one of the two groups; the other has none checked (and so a Tab
+  // stop on its first radio).
+  const inCandidates = suggestion.candidates.some((entry) => candidateKey(entry) === choice);
+  const inHits = hits.some((entry) => hitKey(entry) === choice);
+
+  let found: string | null = null;
+  if (searched && search.isFetching && !search.data) found = t('admin.tv.guide.searching');
+  else if (searched && search.isSuccess) {
+    found =
+      hits.length === 0
+        ? t('admin.tv.guide.noHits')
+        : t('admin.tv.guide.hitCount', { count: hits.length });
+  }
+
   return (
     <FormDialog
       isOpen
@@ -404,20 +528,53 @@ function OtherDialog({ suggestion, evidence, pending, onClose, onPick }: OtherDi
       title={t('admin.tv.guide.otherTitle', { channel: suggestion.channelName })}
     >
       <Form className={styles.form} onSubmit={onSubmit}>
-        <RadioGroup
-          label={t('admin.tv.guide.candidates')}
-          value={choice}
-          onChange={setChoice}
-          options={suggestion.candidates.map((candidate) => ({
-            value: candidateKey(candidate),
-            label: `${candidate.name} · ${evidence(candidate)}`,
-          }))}
+        {suggestion.candidates.length > 0 && (
+          <RadioGroup
+            label={t('admin.tv.guide.candidates')}
+            value={inCandidates ? choice : null}
+            onChange={setChoice}
+            options={suggestion.candidates.map((candidate) => ({
+              value: candidateKey(candidate),
+              label: `${candidate.name} · ${evidence(candidate)}`,
+            }))}
+          />
+        )}
+        <TextField
+          label={t('admin.tv.guide.searchLabel')}
+          description={t('admin.tv.guide.searchHelp')}
+          value={text}
+          onChange={setText}
+          autoComplete="off"
+          spellCheck="false"
+          maxLength={100}
         />
+        <p className={styles.problem} aria-live="polite">
+          {found}
+        </p>
+        {search.isError && searched && (
+          <Notice tone="danger">{problemMessage(t, search.error)}</Notice>
+        )}
+        {hits.length > 0 && (
+          <RadioGroup
+            label={t('admin.tv.guide.hits')}
+            orientation="vertical"
+            value={inHits ? choice : null}
+            onChange={setChoice}
+            options={hits.map((hit) => ({
+              value: hitKey(hit),
+              label: t('admin.tv.guide.hit', {
+                name: hit.name,
+                source: hit.sourceName,
+                evidence: evidence(hit),
+              }),
+            }))}
+          />
+        )}
         <div className={styles.dialogActions}>
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}
           </AriaButton>
-          <AriaButton type="submit" variant="primary" isPending={pending}>
+          <AriaButton type="submit" variant="primary" isPending={pending} isDisabled={!choice}>
             {t('admin.tv.guide.take')}
           </AriaButton>
         </div>

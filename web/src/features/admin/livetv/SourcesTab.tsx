@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
@@ -68,8 +69,8 @@ interface SourcesTabProps {
  * that waits for a network grant or names a network fault (8.4, 8.5) has a notice of one sentence
  * with what to do; «Freigabe ansehen» opens its proposals. An Xtream login (section 10) shows its
  * user, state, end and the provider's connections in its row and «Anmeldung prüfen», which logs
- * in and syncs (also the only login in sandbox mode, B.20); a refused or ended login, an end within
- * 14 days and a provider with plain HTTP stand in a notice above the table.
+ * in and syncs (also in sandbox mode while it has reception slots, B.20); a refused or ended
+ * login, an end within 14 days and a provider with plain HTTP stand in a notice above the table.
  */
 export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const { t, i18n } = useTranslation();
@@ -108,8 +109,13 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       focusTitleIfLost(titleRef);
     },
   });
+  // «Anmeldung prüfen» in sandbox mode without reception slots: the login's own sentence (B.20).
   const syncFailure = sync.error
-    ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
+    ? isApiError(sync.error) &&
+      sync.error.code === 'sandbox' &&
+      sync.variables?.source.kind === 'xtream'
+      ? t('admin.tv.xtream.sandbox')
+      : (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
     : null;
 
   const remove = useMutation({

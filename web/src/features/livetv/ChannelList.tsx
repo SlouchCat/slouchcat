@@ -31,10 +31,21 @@ interface ChannelRowProps {
   groupKey: string;
   /** The clock of the progress bars. */
   now: number;
+  /** Another line of the list has a logo: this one keeps the logo's place, so the names line up. */
+  reserveLogo: boolean;
   onWatch?: (channel: LiveChannel, event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-function ChannelRow({ channel, href, current, focusKey, groupKey, now, onWatch }: ChannelRowProps) {
+function ChannelRow({
+  channel,
+  href,
+  current,
+  focusKey,
+  groupKey,
+  now,
+  reserveLogo,
+  onWatch,
+}: ChannelRowProps) {
   const { t } = useTranslation();
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({
     focusKey,
@@ -56,7 +67,7 @@ function ChannelRow({ channel, href, current, focusKey, groupKey, now, onWatch }
         onClick={(event) => onWatch?.(channel, event)}
       >
         <span className={styles.number}>{channel.number}</span>
-        <ChannelLogo channel={channel} />
+        <ChannelLogo channel={channel} reserve={reserveLogo} />
         <span className={styles.rowMain}>
           <span className={styles.rowName}>{channel.name}</span>
           <NowNextLines channel={channel} now={now} variant="list" />
@@ -100,6 +111,7 @@ export function ChannelList({
 }: ChannelListProps) {
   const { t } = useTranslation();
   const shown = channelsOf(channels, group);
+  const reserveLogo = shown.some((channel) => channel.logoVersion !== undefined);
   const typed = useRef('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -146,6 +158,7 @@ export function ChannelList({
               focusKey={channelRowKey(focusKey, channel.id)}
               groupKey={groupChipKey(focusKey, group)}
               now={now}
+              reserveLogo={reserveLogo}
               onWatch={onWatch}
             />
           ))}
