@@ -1,5 +1,34 @@
 # Aktueller Stand
 
+## Live-TV: Pakete 2 bis 8 von Konzept 31 lokal gebaut, warten auf Abnahme (11. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt noch Paket 1 auf ea35df682.
+Marcos Auftrag vom 11. Dezember 2026: alles fertig bauen, auf dev zeigen, CI erst nach seiner Freigabe.
+Vertrag 1.59.0 (additiv, 1.58.0 nie veröffentlicht), Migrationen 00102 bis 00105. Kein Tag, kein Release,
+nichts auf produktiv oder test. Die Entscheide beim Bau und alle Abweichungen stehen im Konzept, Abschnitt
+20.2.
+
+- **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
+  Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
+  Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn; Form «Kompatibel» und HLS für den Browser;
+  Programmdaten, Logos; Übersicht mit Problemen, Favoriten, «Nur im Heimnetz», Kennung je Quelle.
+- **Web:** Verwaltung `/admin/tv` mit Quellen, Freigaben, Sendern, Programmdaten und Einstellungen;
+  `/tv` und `/tv/$channelId` mit hls.js, Zappen, Jetzt/Danach, Programmführer und kurzer Pause. Übersicht,
+  Suche in der Sendertabelle, «Sender prüfen» und Favoriten im Browser (Schritt W-10) werden noch fertig.
+  <!-- W-10: nach dem Bericht der Web-Bahn prüfen -->
+- **TV-App:** Liste über dem Bild, Zappen mit Tasten und Ziffern, Jetzt/Danach, Logos, Programmführer,
+  Pause bis 30 min, Favoriten (langes OK), Tonspur.
+- **Handy-App:** Liste und Vollbild, Wischen, Jetzt/Danach, Programmführer, Pause solange die App sichtbar
+  ist, Favoriten, Tonspur.
+- **Offen:** Abnahme auf dev durch Marco. Nach seiner Freigabe: unabhängige Durchsichten, `task ci`,
+  Push, PR-CI. Paket 9 erst nach der Abnahme der Pakete 1 bis 8. Offene Frage an Marco: Mit
+  `SLOUCHCAT_TRUSTED_PROXIES=private` gelten Geräte, die direkt auf den Server zugreifen, als ausser Haus.
+- **Grenzen:** Nichts lief auf einem Gerät, einem Emulator oder mit einem echten Strom im Browser; kein
+  echter Anbieter, keine echte Multicast-Gruppe, kein echter Begleiter-Container, kein Image-Bau mit ihm.
+  In den Tests des Dienstes lief statt ffmpeg eine Attrappe (Form «Kompatibel», Logos); Firefox und
+  Safari ungeprüft.
+  Für keine Zahl gibt es einen Messwert (Konzept 20.2, «Nicht geprüft»).
+
 ## Live-TV: Paket 1 von Konzept 31 gebaut, wartet auf Abnahme und Merge (10. Dezember 2026)
 
 Zweig `claude/fernsehen-paket-1`. Marcos Bauauftrag vom 10. Dezember 2026 gilt für **Paket 1 (Kern:
