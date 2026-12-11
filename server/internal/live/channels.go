@@ -37,7 +37,7 @@ const (
 )
 
 // ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
-// a part of its name, or by a filter of the contract. guide_suggested are the channels with
+// a part of its name, own name or group, or by a filter of the contract. guide_suggested are the channels with
 // suggestions of the last programme load (13.3 rule 3; kept in memory).
 func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error) {
 	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{SourceID: f.SourceID})
@@ -48,7 +48,7 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 	out := make([]model.LiveAdminChannel, 0, len(rows))
 	for _, r := range rows {
 		c := s.adminChannel(r)
-		if q != "" && !strings.Contains(strings.ToLower(c.Name), q) && !strings.Contains(strings.ToLower(c.SourceName), q) {
+		if q != "" && !adminChannelMatches(c, q) {
 			continue
 		}
 		if !matchesFilter(c, f.Filter, s.suggested(c.ID)) {
@@ -57,6 +57,16 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// adminChannelMatches: q (lower case) is part of the name from the source, the own name or the group.
+func adminChannelMatches(c model.LiveAdminChannel, q string) bool {
+	for _, v := range []string{c.SourceName, c.OwnName, c.Group} {
+		if strings.Contains(strings.ToLower(v), q) {
+			return true
+		}
+	}
+	return false
 }
 
 func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool {

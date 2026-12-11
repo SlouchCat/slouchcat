@@ -85,6 +85,12 @@ func TestChannelAdmin(t *testing.T) {
 	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "sender 1"}); len(got) != 2 { // Sender 1 and Sender 10
 		t.Errorf("search: %d", len(got))
 	}
+	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "FAVORIT"}); len(got) != 1 || got[0].ID != ch[2] { // found by its group only
+		t.Errorf("search by group: %+v", got)
+	}
+	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "kinder"}); len(got) != 0 { // a word of another group
+		t.Errorf("search by another group: %+v", got)
+	}
 	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{SourceID: e.s.channelOf(single[0]).sourceID}); len(got) != 1 {
 		t.Errorf("by source: %d", len(got))
 	}
