@@ -1,0 +1,44 @@
+# Optional override: the multicast companion of live TV (concept 31 sections 8.2 and 8.3). Only
+# for multicast sources (IPTV of a provider in the home network); HTTP, HLS and Xtream sources do
+# not need it. Add it to every -f file you already use:
+#   docker compose -f compose.yaml [...] -f compose.multicast.yaml up -d
+# or put it into COMPOSE_FILE in .env. Before the first start create the socket folder for the
+# server's user: mkdir multicast && chown PUID:PGID multicast
+#
+# A container in Docker's bridge network receives no multicast from outside. The companion is the
+# same image with the subcommand `slouchcat multicast`, in the host's network: it joins a group on
+# the server's request and hands the open socket over a Unix socket in ./multicast to the server,
+# which reads it itself. It runs as the server's user, opens no network port, never sends data,
+# checks every request itself (no control ranges of the home network, ports from 1024, only its
+# interfaces, 60 joins a minute, only a peer with the same user ID) and gets nothing of the
+# server: no keys from its environment, not ./config, not ./cache, no media. Its file system is
+# read-only and it has no capabilities.
+services:
+  multicast:
+    image: ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION:-1.57.0}
+    container_name: slouchcat-multicast
+    restart: unless-stopped
+    command: ["multicast"]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # The image's health check asks the server's HTTP port; the companion has none.
+    healthcheck:
+      disable: true
+    volumes:
+      - ./multicast:/run/slouchcat-multicast
+    environment:
+      TZ: ${TZ:-Europe/Zurich}
+      # Interfaces the companion may join groups on, comma-separated (e.g. eth0,eth0.20); empty =
+      # the interface with the default route.
+      SLOUCHCAT_MULTICAST_INTERFACES: ${SLOUCHCAT_MULTICAST_INTERFACES:-}
+
+  slouchcat:
+    depends_on:
+      multicast:
+        condition: service_started
+    volumes:
+      - ./multicast:/run/slouchcat-multicast

@@ -1,0 +1,289 @@
+package source
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
+	"os"
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// tsPacket is a TS packet of pid with payload and continuity counter cc.
+func tsPacket(pid uint16, cc uint8) []byte {
+	p := make([]byte, 188)
+	p[0] = tsSync
+	binary.BigEndian.PutUint16(p[1:3], pid)
+	p[3] = 0x10 | cc&0x0F
+	for i := 4; i < 188; i++ {
+		p[i] = cc
+	}
+	return p
+}
+
+// rtp wraps payload into an RTP datagram with the given sequence number, csrc entries, an
+// extension of ext 32-bit words (-1: none) and pad bytes of padding.
+func rtp(seq uint16, payload []byte, csrc, ext, pad int) []byte {
+	d := []byte{0x80 | byte(csrc), rtpTypeMP2T, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2}
+	binary.BigEndian.PutUint16(d[2:4], seq)
+	d = append(d, make([]byte, 4*csrc)...)
+	if ext >= 0 {
+		d[0] |= 0x10
+		d = append(d, 0xBE, 0xDE, byte(ext>>8), byte(ext))
+		d = append(d, make([]byte, 4*ext)...)
+	}
+	d = append(d, payload...)
+	if pad > 0 {
+		d[0] |= 0x20
+		d = append(d, make([]byte, pad-1)...)
+		d = append(d, byte(pad))
+	}
+	return d
+}
+
+func TestRTP(t *testing.T) {
+	ts := slices.Concat(tsPacket(256, 0), tsPacket(256, 1))
+	wrongType := rtp(1, ts, 0, -1, 0)
+	wrongType[1] = 96
+	version1 := rtp(1, ts, 0, -1, 0)
+	version1[0] = 0x40
+	longExt := rtp(1, nil, 0, 0, 0)
+	longExt = append(longExt[:14], 0x00, 0x09) // extension of 9 words, none present
+	for _, tc := range []struct {
+		name string
+		d    []byte
+		want []byte
+		seq  uint16
+		ok   bool
+	}{
+		{"plain", rtp(7, ts, 0, -1, 0), ts, 7, true},
+		{"csrc", rtp(8, ts, 3, -1, 0), ts, 8, true},
+		{"extension", rtp(9, ts, 1, 2, 0), ts, 9, true},
+		{"empty extension", rtp(10, ts, 0, 0, 0), ts, 10, true},
+		{"padding", rtp(11, ts, 0, -1, 4), ts, 11, true},
+		{"all", rtp(65535, ts, 15, 3, 1), ts, 65535, true},
+		{"payload type 96", wrongType, nil, 0, false},
+		{"version 1", version1, nil, 0, false},
+		{"short", []byte{0x80, rtpTypeMP2T, 0, 1}, nil, 0, false},
+		{"csrc beyond the end", rtp(1, nil, 0, -1, 0)[:12:12], nil, 0, true},
+		{"extension beyond the end", longExt, nil, 0, false},
+		{"padding beyond the end", append(rtp(1, nil, 0, -1, 0), 0x40)[:13], nil, 0, false},
+	} {
+		d := tc.d
+		if tc.name == "csrc beyond the end" {
+			d = slices.Clone(d)
+			d[0] |= 0x02 // two CSRC entries announced, none there
+			tc.ok = false
+		}
+		if tc.name == "padding beyond the end" {
+			d[0] |= 0x20
+		}
+		got, seq, ok := ParseRTP(d)
+		if ok != tc.ok || ok && (seq != tc.seq || !bytes.Equal(got, tc.want)) {
+			t.Errorf("%s: %d bytes, seq %d, ok %v; want %d bytes, seq %d, ok %v", tc.name, len(got), seq, ok, len(tc.want), tc.seq, tc.ok)
+		}
+	}
+}
+
+// fakeConn is a PacketConn fed by the test; ReadFrom blocks on a channel, so synctest sees the
+// reader durably blocked.
+type fakeConn struct {
+	in     chan []byte
+	closed chan struct{}
+}
+
+func newFakeConn() *fakeConn { return &fakeConn{in: make(chan []byte), closed: make(chan struct{})} }
+
+func (c *fakeConn) ReadFrom(p []byte) (int, net.Addr, error) {
+	select {
+	case d := <-c.in:
+		return copy(p, d), nil, nil
+	case <-c.closed:
+		return 0, nil, net.ErrClosed
+	}
+}
+func (c *fakeConn) WriteTo([]byte, net.Addr) (int, error) { return 0, errors.New("read only") }
+func (c *fakeConn) Close() error                          { close(c.closed); return nil }
+func (c *fakeConn) LocalAddr() net.Addr                   { return &net.UDPAddr{} }
+func (c *fakeConn) SetDeadline(time.Time) error           { return nil }
+func (c *fakeConn) SetReadDeadline(time.Time) error       { return nil }
+func (c *fakeConn) SetWriteDeadline(time.Time) error      { return nil }
+
+func fakeMulticast(c *fakeConn) *Multicast {
+	return &Multicast{open: func(context.Context) (net.PacketConn, error) { return c, nil }}
+}
+
+// TestMulticastGaps: RTP gaps by sequence (a repeat dropped, a late one passed on), raw UDP gaps
+// by continuity counter; non-TS datagrams are dropped.
+func TestMulticastGaps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		m := fakeMulticast(c)
+		s, err := m.Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		p := func(cc uint8) []byte { return tsPacket(256, cc) }
+		var want []byte
+		send := func(d []byte, payload []byte) {
+			c.in <- d
+			want = append(want, payload...)
+		}
+		send(rtp(1, p(0), 0, -1, 0), p(0))
+		send(rtp(2, p(1), 0, -1, 0), p(1))
+		send(rtp(5, p(4), 0, -1, 0), p(4)) // 3 and 4 lost: 2 gaps
+		send(rtp(5, p(4), 0, -1, 0), nil)  // repeated: dropped
+		send(rtp(4, p(3), 0, -1, 0), p(3)) // late: passed on, not counted
+		send([]byte("<html>not a stream</html>"), nil)
+		got := make([]byte, len(want))
+		if _, err := io.ReadFull(s, got); err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("read %d bytes, %v", len(got), err)
+		}
+		if g := m.Gaps(); g != 2 {
+			t.Errorf("RTP gaps %d, want 2", g)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		m := fakeMulticast(c)
+		s, err := m.Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		disc := tsPacket(256, 9)
+		disc[3] = 0x30 | 9 // adaptation field and payload
+		disc[4], disc[5] = 1, 0x80
+		null := tsPacket(0x1FFF, 3)
+		datagrams := [][]byte{
+			slices.Concat(tsPacket(256, 14), tsPacket(256, 15), tsPacket(257, 0)),
+			slices.Concat(tsPacket(256, 2), null, tsPacket(256, 2)), // 0 and 1 lost: 2; repeat of 2: none
+			slices.Concat(disc, tsPacket(257, 1)),                   // discontinuity: none
+			slices.Concat(tsPacket(257, 5)),                         // 2, 3, 4 lost: 3
+		}
+		var n int
+		for _, d := range datagrams {
+			c.in <- d
+			n += len(d)
+		}
+		if _, err := io.ReadFull(s, make([]byte, n)); err != nil {
+			t.Fatal(err)
+		}
+		if g := m.Gaps(); g != 5 {
+			t.Errorf("CC gaps %d, want 5", g)
+		}
+	})
+}
+
+// TestMulticastSilence: 5 s without data since the join is «no data», 5 s after the last data is
+// «stopped»; data before the 5 s keep the stream alive (synctest).
+func TestMulticastSilence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		if _, err := s.Read(make([]byte, 188)); !errors.Is(err, ErrNoMulticastData) || time.Since(start) != multicastSilence {
+			t.Fatalf("Read = %v after %v, want no data after 5 s", err, time.Since(start))
+		}
+		_ = s.Close()
+	})
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		buf := make([]byte, 188)
+		for range 3 {
+			time.Sleep(4900 * time.Millisecond)
+			c.in <- tsPacket(256, 0)
+			if _, err := io.ReadFull(s, buf); err != nil {
+				t.Fatal(err)
+			}
+		}
+		start := time.Now()
+		if _, err := s.Read(buf); !errors.Is(err, ErrMulticastStopped) || time.Since(start) != multicastSilence {
+			t.Fatalf("Read = %v after %v, want stopped after 5 s", err, time.Since(start))
+		}
+	})
+}
+
+// The stream ends with its context, on Close, and a closed receiver opens nothing.
+func TestMulticastEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		c := newFakeConn()
+		m := fakeMulticast(c)
+		s, err := m.Open(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cancel()
+		if _, err := s.Read(make([]byte, 188)); !errors.Is(err, context.Canceled) {
+			t.Errorf("Read after cancel = %v", err)
+		}
+		_ = s.Close()
+		if _, err := s.Read(make([]byte, 188)); err == nil {
+			t.Error("Read after Close returned data")
+		}
+		m.Close()
+		if _, err := m.Open(t.Context()); !errors.Is(err, ErrClosed) {
+			t.Errorf("Open after Close = %v", err)
+		}
+	})
+	joinErr := errors.New("companion refused")
+	m := NewMulticast(func(context.Context) (*os.File, error) { return nil, joinErr })
+	if _, err := m.Open(t.Context()); !errors.Is(err, joinErr) {
+		t.Errorf("Open = %v, want the join error", err)
+	}
+}
+
+// TestMulticastLoopback reads datagrams the test sends to a UDP socket on 127.0.0.1 that a fake
+// join hands over as a file, like the companion's socket (plan B.9: no real group).
+func TestMulticastLoopback(t *testing.T) {
+	var target *net.UDPAddr
+	m := NewMulticast(func(context.Context) (*os.File, error) {
+		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = conn.Close() }()
+		target = conn.LocalAddr().(*net.UDPAddr)
+		return conn.File()
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	s, err := m.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	sender, err := net.DialUDP("udp4", nil, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sender.Close() }()
+	raw := slices.Concat(tsPacket(256, 0), tsPacket(256, 1))
+	for _, d := range [][]byte{raw, rtp(1, tsPacket(256, 2), 0, -1, 0)} {
+		if _, err := sender.Write(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := make([]byte, 3*188)
+	if _, err := io.ReadFull(s, got); err != nil {
+		t.Fatal(err)
+	}
+	if want := slices.Concat(raw, tsPacket(256, 2)); !bytes.Equal(got, want) {
+		t.Error("payload differs")
+	}
+}
