@@ -78,7 +78,7 @@ var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorizatio
 	"apptoken", "devicetoken", "slouchcatdevice",
 	"voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
 	"sealedtoken", "fcmtoken",
-	"streamurl", "sourceurl", "sourceaddress", "guideurl", "playlisturl", "segmenturl", "logourl"}
+	"streamurl", "sourceurl", "sourceaddress", "listurl", "guideurl", "playlisturl", "segmenturl", "logourl"}
 
 // sensitiveQuery matches the value of the query parameters api_key, apikey, key (YouTube Data API),
 // st (stream token), dt (download token, M5), rt (radio listen token, concept 16) and the credentials of private podcast feeds and their

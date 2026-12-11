@@ -114,8 +114,11 @@ type Service struct {
 	// localHost decides whether an address of the administration is local, reloadRead runs between
 	// the database read and the apply of a reload.
 	openFor func(sourceID int64) opener
-	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver.
+	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver;
+	// xtreamOff skips the player_api.php call of a probe whose address has Xtream marks (those
+	// tests answer probes through probeOpen, and the call would dial out).
 	probeOpen func(address string) opener
+	xtreamOff bool
 	// lookup resolves the host names of addresses for their grants (grants.DefaultLookup);
 	// testRoute, if not nil, routes the connections of the HTTP receivers to fake providers
 	// (source.WithTestDialer); own are the networks of the server's interfaces, never grantable.

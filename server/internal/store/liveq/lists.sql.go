@@ -231,6 +231,7 @@ func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([
 const listLiveSourcesAdmin = `-- name: ListLiveSourcesAdmin :many
 SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home, s.disabled_groups,
        s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
+       s.xtream_user_enc, s.xtream_status, s.xtream_expires_at, s.xtream_max_conn, s.xtream_active_cons, s.xtream_http_only,
        CAST((SELECT count(*) FROM live_channels AS c WHERE c.source_id = s.id) AS INTEGER) AS channel_count,
        CAST(COALESCE((SELECT c.id FROM live_channels AS c WHERE c.source_id = s.id AND c.source_key = 'stream'), 0) AS INTEGER) AS channel_id
 FROM live_sources AS s
@@ -239,27 +240,34 @@ ORDER BY s.name, s.id
 `
 
 type ListLiveSourcesAdminRow struct {
-	ID              int64
-	Kind            string
-	Name            string
-	Origin          string
-	Slots           sql.NullInt64
-	SharesSlotsWith sql.NullInt64
-	LockMs          int64
-	OnlyHome        int64
-	DisabledGroups  string
-	UserAgent       sql.NullString
-	GuideTimezone   sql.NullString
-	SyncAt          sql.NullInt64
-	SyncResult      sql.NullString
-	CreatedAt       int64
-	FromFile        bool
-	ChannelCount    int64
-	ChannelID       int64
+	ID               int64
+	Kind             string
+	Name             string
+	Origin           string
+	Slots            sql.NullInt64
+	SharesSlotsWith  sql.NullInt64
+	LockMs           int64
+	OnlyHome         int64
+	DisabledGroups   string
+	UserAgent        sql.NullString
+	GuideTimezone    sql.NullString
+	SyncAt           sql.NullInt64
+	SyncResult       sql.NullString
+	CreatedAt        int64
+	FromFile         bool
+	XtreamUserEnc    sql.NullString
+	XtreamStatus     sql.NullString
+	XtreamExpiresAt  sql.NullInt64
+	XtreamMaxConn    sql.NullInt64
+	XtreamActiveCons sql.NullInt64
+	XtreamHttpOnly   int64
+	ChannelCount     int64
+	ChannelID        int64
 }
 
 // Every source (id 0) or one, with the count of its channels and the one channel of a single address,
-// ordered by name, then id (listLiveSources). No secret column is read.
+// ordered by name, then id (listLiveSources). Of the secrets only the user of an Xtream login is read
+// (the administration shows it, section 10.3), never an address or a password.
 func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiveSourcesAdminRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourcesAdmin, id)
 	if err != nil {
@@ -285,6 +293,12 @@ func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiv
 			&i.SyncResult,
 			&i.CreatedAt,
 			&i.FromFile,
+			&i.XtreamUserEnc,
+			&i.XtreamStatus,
+			&i.XtreamExpiresAt,
+			&i.XtreamMaxConn,
+			&i.XtreamActiveCons,
+			&i.XtreamHttpOnly,
 			&i.ChannelCount,
 			&i.ChannelID,
 		); err != nil {

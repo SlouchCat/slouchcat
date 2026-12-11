@@ -70,10 +70,11 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // stream (MPEG-TS or HLS) with its one channel, or a list with its channels (9.2, 9.3). The fetch
 // of an http(s) address takes a reception slot of its login (5.6). A udp:// or rtp:// address is a
 // multicast stream with its one channel; it is not fetched (only the companion joins it, 8.2).
-// Xtream (package 5) and programme data (package 6) are not built yet.
+// An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
+// (section 10). Programme data (package 6) is not built yet.
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
 	if in.AsXtream || in.Xtream != nil {
-		return model.LiveSource{}, model.ErrLiveNotBuilt
+		return s.createXtream(ctx, in)
 	}
 	var name, address string
 	if in.Name != nil {
@@ -157,7 +158,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 		}
 		id = src.ID
 		if kind == model.LiveSourceList {
-			_, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, list, true)
+			_, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, list, nil, true)
 			return err
 		}
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
@@ -222,15 +223,24 @@ func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput,
 // reception ends and the idle connections of its transport are closed (K31-S-12). A list keeps
 // its kind; its channels follow at the next sync.
 func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.LiveSourceInput) (model.LiveSource, error) {
-	if in.Xtream != nil || in.AsXtream {
-		return model.LiveSource{}, model.ErrLiveNotBuilt
-	}
 	old, err := liveq.New(s.db.Read).GetLiveSource(ctx, sourceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.LiveSource{}, model.ErrNotFound
 	}
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: get source: %w", err)
+	}
+	if (in.Xtream != nil || in.AsXtream) && old.Kind != model.LiveSourceXtream {
+		return model.LiveSource{}, (&model.ValidationError{}).Add("xtream", "invalid_value") // the kind does not change
+	}
+	if in.Xtream != nil {
+		// New login fields log in first (409 sandbox in sandbox mode); the other fields follow.
+		if err := s.updateXtreamLogin(ctx, old, in); err != nil {
+			return model.LiveSource{}, err
+		}
+		if old, err = liveq.New(s.db.Read).GetLiveSource(ctx, sourceID); err != nil {
+			return model.LiveSource{}, fmt.Errorf("live: get source: %w", err)
+		}
 	}
 	if in.Address != nil && (!old.AddressEnc.Valid || (old.Kind != model.LiveSourceStream && old.Kind != model.LiveSourceList &&
 		old.Kind != model.LiveSourceMulticast)) {
@@ -503,6 +513,9 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	}
 	if r.Kind == model.LiveSourceList || r.Kind == model.LiveSourceXtream {
 		out.DisabledGroups = append([]string{}, decodeGroups(r.DisabledGroups)...)
+	}
+	if r.Kind == model.LiveSourceXtream {
+		out.Xtream = s.xtreamStateOut(r)
 	}
 	if r.SyncAt.Valid {
 		out.LastSync = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}

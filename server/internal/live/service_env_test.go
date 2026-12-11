@@ -108,6 +108,7 @@ func newEnv(t *testing.T, real bool, opts ...Option) *env {
 	e.s.lookup = publicLookup
 	e.s.own = nil // the networks of the machine that runs the test do not matter
 	e.s.probeOpen = func(string) opener { return tsAnswer }
+	e.s.xtreamOff = true // the made-up addresses of testAddress have Xtream marks
 	if !real {
 		e.s.openFor = func(int64) opener { return e.pipe.open }
 	}
