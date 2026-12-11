@@ -732,8 +732,9 @@ type RadioService interface {
 type LiveService interface {
 	// ListChannels returns the enabled channels, ordered by name, then id (since contract 1.59.0
 	// by number, then id; the handler takes the groups in this order). Without the right of the
-	// account and of the profile (Account.LiveTV, Profile.LiveTV): model.ErrNotFound.
-	ListChannels(ctx context.Context, session model.Session) ([]model.LiveChannel, error)
+	// account and of the profile (Account.LiveTV, Profile.LiveTV): model.ErrNotFound. r is the
+	// request: away from home the channels «Nur im Heimnetz» are left out (since contract 1.59.0).
+	ListChannels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error)
 	// ServeStream answers getLiveChannelStream. Before the first byte it writes nothing and returns
 	// the refusal for the handler to map: model.ErrNotFound (no right, unknown or disabled channel,
 	// a cookie request from another site), model.ErrLiveSlotsBusy, model.ErrSandbox,
@@ -776,11 +777,11 @@ type LiveService interface {
 	ServeLogo(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
 	// Guide answers getLiveGuide: the programmes per channel of ListChannels in the window;
 	// model.ErrNotFound without the right, *model.ValidationError on from and hours (package 6).
-	Guide(ctx context.Context, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)
+	Guide(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)
 	// PutFavorite and DeleteFavorite mark and unmark a channel for the active profile, idempotent;
-	// model.ErrNotFound for a channel the profile may not watch (package 8).
-	PutFavorite(ctx context.Context, session model.Session, channelID int64) error
-	DeleteFavorite(ctx context.Context, session model.Session, channelID int64) error
+	// model.ErrNotFound for a channel the profile may not watch from the place of r (package 8).
+	PutFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
+	DeleteFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
 
 	// Administration (x-visibility admin). session is the administrator's, for the rate limit and
 	// the log of a probe and for who decided a grant.

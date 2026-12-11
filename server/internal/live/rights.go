@@ -8,8 +8,9 @@ import (
 )
 
 // The first checks of a fetch (concept 31 section 5.8, build plan D.5 step 2). Each failure is
-// model.ErrNotFound, before every other code (K31-F-60, K31-S-04), and reads only the session and
-// the catalog. «Nur im Heimnetz» belongs to package 8 and is left out (plan A.3 no. 5).
+// model.ErrNotFound, before every other code (K31-F-60, K31-S-04), and reads only the session, the
+// catalog and the place of the request. «Nur im Heimnetz» is the last check (8.6, K31-S-10): every
+// viewer operation hides such a channel from a device away from home, so nothing reveals it.
 
 // mayWatch reports the right of the account and of the active profile (14: two levels; no age
 // rule, a child profile with the right may watch).
@@ -45,14 +46,34 @@ func (s *Service) admitChannel(r *http.Request, session model.Session, channelID
 	return c, nil
 }
 
-// ListChannels returns the enabled channels, ordered by number, then id; model.ErrNotFound without
-// the right of the account and of the profile.
-func (s *Service) ListChannels(ctx context.Context, session model.Session) ([]model.LiveChannel, error) {
+// seenFrom returns the watchable channels of the catalog a device at the place of r sees: away
+// from home without the channels «Nur im Heimnetz». The place is decided once, by atHome.
+func (s *Service) seenFrom(r *http.Request) []model.LiveChannel {
+	cat := s.cat.Load()
+	home, decided := false, false
+	out := make([]model.LiveChannel, 0, len(cat.list))
+	for i, c := range cat.list {
+		if cat.order[i].onlyHome {
+			if !decided {
+				home, decided = s.atHome(r), true
+			}
+			if !home {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// ListChannels returns the enabled channels the device at the place of r sees, ordered by number,
+// then id; model.ErrNotFound without the right of the account and of the profile. A favourite of a
+// channel hidden away from home is kept, only not listed.
+func (s *Service) ListChannels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error) {
 	if !mayWatch(session) {
 		return nil, model.ErrNotFound
 	}
-	list := s.cat.Load().list
-	out := append(make([]model.LiveChannel, 0, len(list)), list...)
+	out := s.seenFrom(r)
 	s.withNowNext(out, s.now()) // from the table in memory (13.4)
 	if err := s.withFavorites(ctx, session.Profile.ID, out); err != nil {
 		return nil, err

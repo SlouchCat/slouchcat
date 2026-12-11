@@ -30,7 +30,7 @@ func TestServiceAdmin(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %+v", err, list)
 	}
-	channels, err := e.s.ListChannels(ctx, viewerSession(1, 1, 10))
+	channels, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
 	if err != nil || len(channels) != 1 || channels[0].ID != src.ChannelID || channels[0].Name != "Das Erste" {
 		t.Fatalf("channels: %v %+v", err, channels)
 	}
@@ -152,7 +152,7 @@ func TestRightsNotFoundFirst(t *testing.T) {
 					t.Errorf("sandbox %v, %s: %v, want not found", sandbox, tc.name, err)
 				}
 			}
-			if _, err := e.s.ListChannels(t.Context(), noProfile); !isNotFound(err) {
+			if _, err := e.s.ListChannels(t.Context(), nil, noProfile); !isNotFound(err) {
 				t.Errorf("list without right: %v", err)
 			}
 			if e.s.Enabled(noAccount) || !e.s.Enabled(ok) {
@@ -527,7 +527,7 @@ func TestServiceWithoutSourcesStartsNothing(t *testing.T) {
 		if e.opens() != 0 || e.s.slots.inUse() != 0 {
 			t.Fatal("something started without a source")
 		}
-		if l, err := e.s.ListChannels(context.Background(), viewerSession(1, 1, 10)); err != nil || len(l) != 0 {
+		if l, err := e.s.ListChannels(context.Background(), nil, viewerSession(1, 1, 10)); err != nil || len(l) != 0 {
 			t.Fatalf("channels: %v %v", l, err)
 		}
 	})

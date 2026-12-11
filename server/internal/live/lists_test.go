@@ -95,7 +95,7 @@ func TestListFromAddress(t *testing.T) {
 		src.LastSync.Result != model.LiveSyncOK || len(src.DisabledGroups) != 1 || src.Origin != "http://198.51.100.9" {
 		t.Fatalf("source %+v", src)
 	}
-	list, err := e.s.ListChannels(t.Context(), viewerSession(1, 1, 10))
+	list, err := e.s.ListChannels(t.Context(), nil, viewerSession(1, 1, 10))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	if err := e.s.reload(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := e.s.ListChannels(t.Context(), viewerSession(1, 1, 10))
+	list, _ := e.s.ListChannels(t.Context(), nil, viewerSession(1, 1, 10))
 	if strings.Contains(strings.Join(names(list), ","), "ZDF") {
 		t.Fatal("a missing channel is watchable")
 	}

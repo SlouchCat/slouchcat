@@ -36,8 +36,13 @@ func (s *Service) setHomeNets(nets []string) {
 	s.homeNets.Store(&out)
 }
 
-// atHome reports whether the request comes from a device in the home network.
+// atHome reports whether the request comes from a device in the home network. It is the one place
+// that decides it for every viewer operation; without a request the device counts as away
+// («im Zweifel gesperrt», K31-S-10).
 func (s *Service) atHome(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
 	addr, ok := deviceAddr(r, s.o.trusted)
 	if !ok {
 		return false

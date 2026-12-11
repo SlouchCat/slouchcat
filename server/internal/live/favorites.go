@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -10,9 +11,10 @@ import (
 
 // Favourite channels of a profile (concept 31 sections 5.9 and 11.5, K31-F-52).
 
-// PutFavorite answers putLiveFavorite; a channel the profile does not see is 404.
-func (s *Service) PutFavorite(ctx context.Context, session model.Session, channelID int64) error {
-	if _, err := s.visibleChannel(session, channelID); err != nil {
+// PutFavorite answers putLiveFavorite; a channel the profile does not see from the place of r is
+// 404.
+func (s *Service) PutFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error {
+	if _, err := s.visibleChannel(r, session, channelID); err != nil {
 		return err
 	}
 	if err := liveq.New(s.db.Write).PutLiveFavorite(ctx, liveq.PutLiveFavoriteParams{ProfileID: session.Profile.ID, ChannelID: channelID}); err != nil {
@@ -21,9 +23,10 @@ func (s *Service) PutFavorite(ctx context.Context, session model.Session, channe
 	return nil
 }
 
-// DeleteFavorite answers deleteLiveFavorite; a channel that is no favourite stays none.
-func (s *Service) DeleteFavorite(ctx context.Context, session model.Session, channelID int64) error {
-	if _, err := s.visibleChannel(session, channelID); err != nil {
+// DeleteFavorite answers deleteLiveFavorite; a channel that is no favourite stays none, one the
+// profile does not see from the place of r is 404.
+func (s *Service) DeleteFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error {
+	if _, err := s.visibleChannel(r, session, channelID); err != nil {
 		return err
 	}
 	if err := liveq.New(s.db.Write).DeleteLiveFavorite(ctx, liveq.DeleteLiveFavoriteParams{ProfileID: session.Profile.ID, ChannelID: channelID}); err != nil {

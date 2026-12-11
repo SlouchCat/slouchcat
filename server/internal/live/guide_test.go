@@ -154,7 +154,7 @@ func TestNowNextWithoutGuideCall(t *testing.T) {
 	}
 	calls := g.count()
 	viewer := viewerSession(1, 1, 10)
-	guide, err := e.s.Guide(t.Context(), viewer, model.LiveGuideWindow{})
+	guide, err := e.s.Guide(t.Context(), nil, viewer, model.LiveGuideWindow{})
 	if err != nil || len(guide) != 1 || len(guide[0].Programmes) < 4 {
 		t.Fatalf("guide: %+v %v", guide, err)
 	}
@@ -163,12 +163,12 @@ func TestNowNextWithoutGuideCall(t *testing.T) {
 			t.Fatalf("description of %d runes", len([]rune(pr.Description)))
 		}
 	}
-	if _, err := e.s.Guide(t.Context(), viewer, model.LiveGuideWindow{Hours: 25}); !hasField(err, "hours", "invalid_value") {
+	if _, err := e.s.Guide(t.Context(), nil, viewer, model.LiveGuideWindow{Hours: 25}); !hasField(err, "hours", "invalid_value") {
 		t.Fatalf("25 hours: %v", err)
 	}
 	id := e.channelsOf(list.ID)["Eins"].id
 	for range 5 {
-		chs, err := e.s.ListChannels(t.Context(), viewer)
+		chs, err := e.s.ListChannels(t.Context(), nil, viewer)
 		if err != nil || len(chs) != 1 || chs[0].Now == nil || chs[0].Now.Title != "Sendung 0" || chs[0].Next == nil ||
 			chs[0].Next.Title != "Sendung 1" {
 			t.Fatalf("list: %+v %v", chs, err)
