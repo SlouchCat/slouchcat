@@ -188,7 +188,7 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_LOG_FORMAT` | `json` | `json` oder `text` |
 | `SLOUCHCAT_LOG_LEVEL` | `info` | Log-Stufe |
 | `SLOUCHCAT_HW` | leer | Grafikchip fürs Umwandeln: `auto`, `nvenc`, `qsv`, `vaapi` oder `software`. Leer = die Wahl aus dem Einrichtungsassistenten oder der Verwaltung (Integrationen › Server), sonst `auto`. Ein Wert hier hat Vorrang |
-| `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy». Fernsehen «Nur im Heimnetz» entscheidet mit derselben Liste, wo ein Gerät ist (siehe «Eigener Reverse-Proxy») |
+| `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy». Fernsehen «Nur im Heimnetz» entscheidet mit derselben Liste, wo ein Gerät ist (siehe «Eigener Reverse-Proxy»): Ein eingetragener Proxy muss `X-Forwarded-For` setzen, sonst gilt jedes Gerät dahinter als ausser Haus. Wer «Nur im Heimnetz» nutzt und Geräte des Heimnetzes direkt auf den Port des Servers lässt, trägt die genaue Adresse des Proxys ein (z. B. `192.168.1.10/32`), nicht `private` |
 | `SLOUCHCAT_MULTICAST_SOCKET` | `/run/slouchcat-multicast/multicast.sock` | Unix-Socket des Multicast-Begleiters, ein absoluter Pfad, sonst kein Start; lesen Server und Begleiter. Die mitgelieferten Compose-Dateien reichen die Variable nicht durch, es gilt dort immer der Standard |
 | `SLOUCHCAT_MULTICAST_INTERFACES` | leer | Nur beim Begleiter (`compose.multicast.yaml`): Schnittstellen, auf denen er Gruppen beitreten darf, kommagetrennt (`eth0,eth0.20`). Leer = die Schnittstelle mit der Standardroute. Eine Schnittstelle, die es nicht gibt, oder keine Standardroute verhindert seinen Start |
 | `SLOUCHCAT_DEPLOY_DIR`, `SLOUCHCAT_UPDATER_VERSION` | (nur Compose, `.env`) | Absoluter Host-Pfad von `deploy/` und Tag des Updater-Images; nur mit `compose.updater.yaml`, siehe «Updater-Begleiter» |
@@ -709,9 +709,18 @@ gibt es die Sender dieser Quellen nicht (Liste ohne sie, Abruf 404).
 - **Ein Proxy, der nicht eingetragen ist:** Trägt eine Anfrage `X-Forwarded-For` oder `Forwarded`
   und kommt nicht von einer Adresse aus `SLOUCHCAT_TRUSTED_PROXIES`, gilt das Gerät als ausser Haus.
   Die Übersicht von Fernsehen meldet dann das Problem `untrusted_proxy`, bis eine Stunde nach der
-  letzten solchen Anfrage, ohne Adresse und ohne Kopfzeile. Ein eingetragener Proxy muss
-  `X-Forwarded-For` setzen; `Forwarded` allein liest der Server nicht, dann zählt die Adresse des
-  Proxys selbst, und ein Proxy im Heimnetz liesse jedes Gerät als «zu Hause» durch.
+  letzten solchen Anfrage, ohne Adresse und ohne Kopfzeile. Die Verwaltung zeigt es als «Anfragen
+  über einen nicht eingetragenen Proxy».
+- **Ein eingetragener Proxy ohne Angabe des Geräts:** Ein Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` muss
+  `X-Forwarded-For` setzen. Fehlt die Kopfzeile, kennt der Server das Gerät nicht (seine eigene
+  Adresse sagt nichts darüber, `Forwarded` allein liest der Server nicht), und jedes Gerät dahinter
+  gilt als ausser Haus. Die Übersicht meldet dann das Problem `proxy_names_no_device`, ebenso bis eine
+  Stunde nach der letzten solchen Anfrage und ohne Adresse und Kopfzeile; die Verwaltung zeigt es als
+  «Anfragen von einem eingetragenen Proxy ohne Angabe des Geräts». Die zweite Ursache ist eine zu
+  weite Liste: Mit `SLOUCHCAT_TRUSTED_PROXIES=private` ist jedes Gerät des Heimnetzes ein
+  eingetragener Proxy, und wer direkt auf den Port des Servers geht, schickt kein `X-Forwarded-For`
+  und gilt als ausser Haus. Wer «Nur im Heimnetz» nutzt und Geräte direkt auf den Port lässt, trägt
+  deshalb die genaue Adresse des Proxys ein (z. B. `192.168.1.10/32`), nicht `private`.
 - **Cloudflare und ähnliche Dienste** (Risiko R-10 des Konzepts): Mit dem Proxy von Cloudflare (orange
   Wolke) geht jeder Fernsehstrom durch Cloudflare, und die Bedingungen der Tarife ohne Enterprise
   schliessen Video über das normale CDN aus. Die Entscheidung liegt beim Betreiber. Slouchcat baut kein

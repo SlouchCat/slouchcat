@@ -567,7 +567,17 @@ zählen weiter.
 `SLOUCHCAT_TRUSTED_PROXIES` eingetragen ist und `X-Forwarded-For` setzt. Kommt eine Anfrage mit
 `X-Forwarded-For` oder `Forwarded` von einem Proxy, der dort **nicht** eingetragen ist, gilt das
 Gerät als ausser Haus. Die Übersicht von Fernsehen meldet das bis eine Stunde nach der letzten
-solchen Anfrage, ohne Adresse und ohne Kopfzeile. Siehst du die Meldung, trag den Proxy ein.
+solchen Anfrage, ohne Adresse und ohne Kopfzeile, als «Anfragen über einen nicht eingetragenen
+Proxy». Siehst du die Meldung, trag den Proxy ein.
+
+**Der eingetragene Proxy muss das Gerät nennen.** Ein Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` muss
+`X-Forwarded-For` setzen. Fehlt die Kopfzeile, kennt der Server das Gerät nicht, und jedes Gerät
+hinter diesem Proxy gilt als ausser Haus. Dasselbe trifft Geräte, die direkt auf den Port des Servers
+gehen, wenn ihre Adresse in der Liste steht: Mit `SLOUCHCAT_TRUSTED_PROXIES=private` ist jedes Gerät
+des Heimnetzes ein eingetragener Proxy. Nutzt du «Nur im Heimnetz» und lässt Geräte des Heimnetzes
+direkt auf den Port, trag deshalb die genaue Adresse des Proxys ein (zum Beispiel
+`192.168.1.10/32`), nicht `private`. Die Übersicht von Fernsehen meldet diesen Fall ebenso, als
+«Anfragen von einem eingetragenen Proxy ohne Angabe des Geräts».
 
 **Zu Hause über den öffentlichen Namen.** Greifen deine Geräte auch zu Hause über einen fremden
 Proxy wie Cloudflare zu, kommen sie mit der öffentlichen Adresse deines Anschlusses an und gelten als
