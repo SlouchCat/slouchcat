@@ -59,6 +59,10 @@ type Option func(*HTTP)
 // WithUserAgent sets the User-Agent of every request (plan A.3 no. 13).
 func WithUserAgent(ua string) Option { return func(h *HTTP) { h.userAgent = ua } }
 
+// WithReferrer sets the Referer of the first request, the http-referrer of a list entry (section
+// 9.2); a redirect never carries it (K31-S-01 c).
+func WithReferrer(ref string) Option { return func(h *HTTP) { h.referrer = ref } }
+
 // WithDialControl replaces netguard.RefuseLocal as the dial guard. Only tests use it, to reach a
 // fake provider on loopback.
 func WithDialControl(c DialControl) Option { return func(h *HTTP) { h.control = c } }
@@ -67,6 +71,7 @@ func WithDialControl(c DialControl) Option { return func(h *HTTP) { h.control = 
 type HTTP struct {
 	address   string
 	userAgent string
+	referrer  string
 	control   DialControl
 	transport *http.Transport
 	client    *http.Client
@@ -135,6 +140,9 @@ func (h *HTTP) Open(ctx context.Context) (io.ReadCloser, error) {
 	}
 	if h.userAgent != "" {
 		req.Header.Set("User-Agent", h.userAgent)
+	}
+	if h.referrer != "" {
+		req.Header.Set("Referer", h.referrer)
 	}
 	resp, err := h.client.Do(req)
 	if err != nil {

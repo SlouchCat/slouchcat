@@ -94,6 +94,9 @@ func run(args []string) int {
 	if cmd == "scanbench" {
 		return scanbench(args) // own flags, temporary database
 	}
+	if cmd == "multicast" {
+		return multicast(args) // the multicast companion of live TV, own environment (concept 31 section 8.2)
+	}
 	cfg, err := config.Load(args, os.Getenv)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "usage: slouchcat [serve|healthcheck] [flags]")
@@ -113,7 +116,7 @@ func run(args []string) int {
 	case "watchbench":
 		return watchbench(args)
 	default:
-		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck or dump)\n", cmd)
+		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck, dump or multicast)\n", cmd)
 		return 2
 	}
 }

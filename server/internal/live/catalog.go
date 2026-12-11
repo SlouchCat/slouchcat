@@ -30,6 +30,7 @@ type channel struct {
 	kind       string // the kind of its source
 	address    string // the stream address (a secret)
 	userAgent  string // the User-Agent the provider sees for it
+	referrer   string // the http-referrer of its list entry, "" = none
 	login      loginKey
 }
 
@@ -47,11 +48,11 @@ type catalog struct {
 // chanRT is the receiver of one channel: its HTTP receiver (created at the first reception), its
 // scrubber and the final problem its last reception ended with, and when.
 type chanRT struct {
-	address, userAgent string
-	src                *source.HTTP // nil: no HTTP address (the opener seam of the tests, or a later kind)
-	sc                 *scrubber
-	problem            problem
-	problemAt          time.Time
+	address, userAgent, referrer string
+	src                          *source.HTTP // nil: no HTTP address (the opener seam of the tests, or a later kind)
+	sc                           *scrubber
+	problem                      problem
+	problemAt                    time.Time
 }
 
 // refusedLocked reports whether a new reception of the channel is refused without a connection
@@ -130,6 +131,7 @@ func (s *Service) reload(ctx context.Context) error {
 		if row.HttpUserAgent.Valid && row.HttpUserAgent.String != "" {
 			c.userAgent = row.HttpUserAgent.String
 		}
+		c.referrer = row.HttpReferrer.String
 		next.byID[c.id] = c
 		if c.enabled {
 			sp := specs[c.login]
@@ -147,15 +149,15 @@ func (s *Service) reload(ctx context.Context) error {
 	return nil
 }
 
-// apply replaces the catalog: the slots follow the logins, receivers whose address or User-Agent
-// changed are closed and their receptions end.
+// apply replaces the catalog: the slots follow the logins, receivers whose address, User-Agent or
+// Referer changed are closed and their receptions end.
 func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginKey]*loginSpec) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.slots.configure(specs)
 	for id, rt := range s.chans {
 		c := next.byID[id]
-		if c == nil || c.address != rt.address || c.userAgent != rt.userAgent {
+		if c == nil || c.address != rt.address || c.userAgent != rt.userAgent || c.referrer != rt.referrer {
 			rt.close()
 			delete(s.chans, id)
 			if rc := s.recs[id]; rc != nil {
@@ -176,9 +178,9 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 	if rt := s.chans[c.id]; rt != nil {
 		return rt
 	}
-	rt := &chanRT{address: c.address, userAgent: c.userAgent, sc: newScrubber(c.address)}
+	rt := &chanRT{address: c.address, userAgent: c.userAgent, referrer: c.referrer, sc: newScrubber(c.address)}
 	if strings.HasPrefix(c.address, "http://") || strings.HasPrefix(c.address, "https://") {
-		opts := []source.Option{source.WithUserAgent(c.userAgent)}
+		opts := []source.Option{source.WithUserAgent(c.userAgent), source.WithReferrer(c.referrer)}
 		if s.o.dialControl != nil {
 			opts = append(opts, source.WithDialControl(s.o.dialControl))
 		}
